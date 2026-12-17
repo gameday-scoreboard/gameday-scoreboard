@@ -88,6 +88,27 @@ inline void other_start_text(char *out, size_t n, const struct tm &kick, const s
     snprintf(out, n, "%s %d:%02d%c", day, h12, kick.tm_min, pm ? 'P' : 'A');
 }
 
+// The clock the area shows when the list has no game in it: "9:43" with
+// "PM" beside it in smaller letters, and "Wednesday, Dec 16" under them.
+// The date line is 17 characters at most, 102 px in the 6 px letters, so it
+// fits the area's 128.
+struct OtherClock {
+  char time[6];   // "12:59"
+  char ampm[3];   // "AM" or "PM"
+  char date[20];  // "Wednesday, Sep 30"
+};
+
+inline void other_clock(OtherClock &c, const struct tm &now) {
+  static const char *const kDays[7] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+  static const char *const kMonths[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+  const int h12 = now.tm_hour % 12 == 0 ? 12 : now.tm_hour % 12;
+  snprintf(c.time, sizeof(c.time), "%d:%02d", h12 % 100, now.tm_min % 100);
+  snprintf(c.ampm, sizeof(c.ampm), "%s", now.tm_hour < 12 ? "AM" : "PM");
+  snprintf(c.date, sizeof(c.date), "%s, %s %d", kDays[(now.tm_wday % 7 + 7) % 7],
+           kMonths[(now.tm_mon % 12 + 12) % 12], now.tm_mday % 100);
+}
+
 // Where a game sorts in the list: live, then to come, then final.
 inline int other_group(const GameSnapshot &g) {
   return g.state == GameState::IN ? 0 : g.state == GameState::PRE ? 1 : 2;
