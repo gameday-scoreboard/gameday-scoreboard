@@ -12405,12 +12405,14 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   // back the seq it has (?seq=) gets 204 when nothing changed since. 409
   // while the copying starts, which takes one loop, or when every try at a
   // copy met a redraw under way (the web server sends only a few codes, and
-  // anything else as 500). Effects draws straight into the
-  // HUB75 display with LVGL paused, so while it is up there is no picture
-  // here, and the answer says so as JSON in place of a stale one.
+  // anything else as 500). LVGL draws nothing while the screen is dark, and
+  // Effects draws straight into the HUB75 display with LVGL paused, so then
+  // there is no picture here, and the answer says which as JSON in place of
+  // a stale one (screen_answer.h).
   if (url == StringRef("/gameday/screen") && request->method() == HTTP_GET) {
-    if (this->fx_page_is_("Effects")) {
-      request->send(200, "application/json", "{\"drawn\":\"effects\"}");
+    const char *none = ::espn::screen_no_picture(this->mirror_.dark(), this->fx_page_is_("Effects"));
+    if (none != nullptr) {
+      request->send(200, "application/json", none);
       return;
     }
     if (!this->mirror_.asked(millis())) {

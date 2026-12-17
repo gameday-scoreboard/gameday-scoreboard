@@ -1401,9 +1401,21 @@ const homeColleges = (state) => {
   // X-Frame-Seq gets 204 when nothing changed. Firmware from before the
   // route answers 404, and the board keeps the page's name. Effects is drawn
   // outside the panel's own pages, so there is no picture of it to read: the
-  // board says which effect is playing instead.
+  // board says which effect is playing instead. A dark panel (Panel on off,
+  // or the night's screen-off) draws nothing, and the answer is
+  // {"drawn":"dark"} in place of the last lit picture: the board says so.
   const MIRROR_MS = 500;
-  const mirror = { want: false, seq: "", timer: 0, busy: false, gone: false, shown: false, buf: null, w: 0, h: 0 };
+  const mirror = { want: false, seq: "", timer: 0, busy: false, gone: false, shown: false, dark: false, buf: null, w: 0, h: 0 };
+  const mirrorDark = (dark) => {
+    if (dark === mirror.dark) return;
+    mirror.dark = dark;
+    if (dark) {
+      mirrorShow(false);
+      mirror.buf = null;
+      mirror.seq = "";
+    }
+    renderPage();
+  };
   const mirrorCanvas = $("#mirror");
   const mirrorShow = (on) => {
     mirror.shown = on;
@@ -1474,7 +1486,11 @@ const homeColleges = (state) => {
         mirrorShow(false);
       } else if (r.status === 409) {
         wait = 300;  // the panel starts copying on its next loop
+      } else if (r.ok && (r.headers.get("Content-Type") || "").startsWith("application/json")) {
+        const doc = await r.json().catch(() => ({}));
+        if (mirror.want) mirrorDark(doc.drawn === "dark");
       } else if (r.ok && r.status !== 204) {
+        if (mirror.want) mirrorDark(false);
         const size = /^(\d+)x(\d+)$/.exec(r.headers.get("X-Frame-Size") || "");
         const data = await r.arrayBuffer();
         const w = size ? +size[1] : 0, h = size ? +size[2] : 0;
@@ -1503,6 +1519,7 @@ const homeColleges = (state) => {
     if (!on) {
       mirrorShow(false);
       mirror.buf = null;
+      mirror.dark = false;
     }
     mirrorNext(0);
   };
@@ -1523,10 +1540,13 @@ const homeColleges = (state) => {
     $("#sportsFold").hidden = !away;
     $("#sportsFoldText").textContent = away ? "Your teams and Live games wait down here while " + (PAGE_UP[page] || page) + " is up." : "";
     $("#board").classList.toggle("away", away);
-    $("#pageView").hidden = !away || on;
     const effect = fx && entValue("Effect");
-    $("#pageView").textContent = !away || on ? "" : effect ? "Playing the " + effect + " effect" : PAGE_WORDS[page] || "Showing " + page;
-    $("#sbView").hidden = !on;
+    const dark = away && !fx && mirror.dark;
+    $("#pageView").hidden = !away || (on && !dark);
+    $("#pageView").textContent = !away || (on && !dark) ? ""
+      : dark ? "The panel's screen is off"
+      : effect ? "Playing the " + effect + " effect" : PAGE_WORDS[page] || "Showing " + page;
+    $("#sbView").hidden = !on || dark;
     if (!on) return;
     let any = false;
     $("#sbView").querySelectorAll(".sbrow").forEach((row, i) => {
@@ -4237,7 +4257,8 @@ const homeColleges = (state) => {
   const libAdd = async (f) => {
     const [maxW, maxH] = libFit();
     const name = f.name.replace(/\.[^.]*$/, "").slice(0, 31) || "Picture";
-    if (/^video\//.test(f.type)) { libNote(""); clipSheet(f, name); return; }
+    // A dropped file can come with no type (a .mov or .mkv on some computers); its ending says.
+    if (/^video\//.test(f.type) || (!f.type && /\.(mp4|m4v|mov|webm|mkv|avi|3gp)$/i.test(f.name))) { libNote(""); clipSheet(f, name); return; }
     let body = f;
     if (f.type === "image/gif") {
       const head = new Uint8Array(await f.slice(0, 10).arrayBuffer());
@@ -4356,6 +4377,9 @@ const homeColleges = (state) => {
       cur = k;
     }
     put(cur);
+    // A decoder adds a table entry for that last code too, and reads the
+    // end code one bit wider when the entry fills the table to the next width.
+    if (next === 1 << size && size < 12) size++;
     put(257);
     if (bits > 0) bytes.push(acc & 255);
     for (let i = 0; i < bytes.length; i += 255) {
