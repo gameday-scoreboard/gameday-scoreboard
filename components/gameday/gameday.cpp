@@ -5068,6 +5068,7 @@ std::shared_ptr<http_request::HttpContainer> GamedayComponent::open_(const std::
     ESP_LOGW(TAG, "Request failed: %s", url.c_str());
     return nullptr;
   }
+  this->espn_answers_++;  // any status, a refusal too: the link carries traffic
   if (container->status_code != 200) {
     ESP_LOGW(TAG, "HTTP %d for %s", container->status_code, url.c_str());
     if (::espn::is_throttle_status(container->status_code)) {
@@ -5213,16 +5214,22 @@ void GamedayComponent::captive_tick_() {
       return;
     this->probe_running_ = false;
     const auto r = (::espn::Probe) this->probe_result_.load();
-    // ESPN refusing (throttled) is an answer too: the link carries traffic.
-    const bool failing = this->reads_failing_(now) && !this->fail_run_.throttled;
+    // A refusal from ESPN is an answer: espn_answers_ counts it when it
+    // comes, so a 403 before the link died doesn't hold the leave off.
+    const bool failing = this->reads_failing_(now);
     const uint64_t now64 = (uint64_t) (esp_timer_get_time() / 1000);
     if (network::is_connected() && !this->demo_playing_() &&
-        this->dead_link_.probe(now64, this->probe_heard_.load(), failing, this->espn_ok_reads_.load(),
+        this->dead_link_.probe(now64, this->probe_heard_.load(), failing, this->espn_answers_.load(),
                                this->dead_link_blocked_())) {
       ESP_LOGW(TAG, "Wi-Fi is joined but nothing has answered for %u min: leaving it to join again",
                (unsigned) (::espn::kDeadLinkMs / 60000));
 #ifdef USE_WIFI
-      esp_wifi_disconnect();  // ESPHome's reconnect joins again, as SavedNetworks::leave_() relies on
+      // ESPHome's reconnect joins again, as SavedNetworks::leave_() relies on.
+      const esp_err_t err = esp_wifi_disconnect();
+      if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Leaving Wi-Fi failed: %s", esp_err_to_name(err));
+        this->dead_link_.undo_drop();
+      }
 #endif
       return;
     }

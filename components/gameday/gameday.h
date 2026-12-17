@@ -3212,6 +3212,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // ESPN answered 200 over HTTPS (open_), from any task: the network is open,
   // whatever the probe said.
   std::atomic<uint32_t> espn_ok_reads_{0};
+  // ESPN answered with any HTTP status (open_), from any task: the link
+  // carries traffic. The dead-link check's mark (captive.h, DeadLink).
+  std::atomic<uint32_t> espn_answers_{0};
   // The loop task, for its stack reading in /gameday/heap (set in setup()).
   TaskHandle_t loop_task_{nullptr};
   // The least stack any fetch task left untouched, read as each job ends; UINT32_MAX

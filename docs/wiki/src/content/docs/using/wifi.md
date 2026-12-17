@@ -106,7 +106,7 @@ A short drop, like a mesh system moving the panel to another access point, doesn
 
 When the network comes back, the panel rejoins and the board comes back by itself.
 
-Sometimes the panel stays joined to the Wi-Fi but nothing gets through, as when a mesh point loses its link to the router. When nothing has answered for half an hour, the panel leaves the network and joins it again, which usually clears it. It does this at most once every 4 hours, and never while it's switching networks, in setup or installing an update.
+Sometimes the panel stays joined to the Wi-Fi but nothing gets through, as when a mesh point loses its link to the router. When nothing has answered for half an hour, the panel leaves the network and joins it again, which usually clears it. It does this at most once every 4 hours, and never while it's switching networks, in setup or installing an update. If the network can't give the panel an address when it joins again, it goes on as after any drop above: **Lost Wi-Fi**, one restart after a minute, and back by itself when the network is.
 
 When the panel starts up and can't find its Wi-Fi, as after a power cut while the router is still starting, it says **Waiting for** the network and **Power cut? Routers take a few minutes to start** for its first 3 minutes, then **Lost Wi-Fi**. Bluetooth and the hotspot come on at the usual times meanwhile.
 

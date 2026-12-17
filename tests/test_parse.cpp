@@ -2096,7 +2096,8 @@ static void test_dead_link() {
     CHECK(d.probe(52 * MIN, false, true, 0, false));
   }
   {
-    // So does an ESPN read that answered between two probes.
+    // So does an ESPN read that got any answer between two probes, a refusal
+    // too (the count is of answers, whatever the status).
     DeadLink d;
     CHECK_EQ(first_drop(d, 0, 0, 28, false, 7), -1);
     CHECK(!d.probe(30 * MIN, false, true, 8, false));
@@ -2130,6 +2131,17 @@ static void test_dead_link() {
     CHECK(!d.probe(30 * MIN, false, true, 0, false));
     CHECK_EQ(first_drop(d, 0, 32, 58), -1);
     CHECK(d.probe(60 * MIN, false, true, 0, false));
+  }
+  {
+    // A leave that failed asks again at the next silent probe, and the
+    // hold-off runs from the leave that went through.
+    DeadLink d;
+    CHECK_EQ(first_drop(d, 0, 0, 28), -1);
+    CHECK(d.probe(30 * MIN, false, true, 0, false));
+    d.undo_drop();
+    CHECK(d.probe(32 * MIN, false, true, 0, false));
+    CHECK_EQ(first_drop(d, 0, 34, 270), -1);
+    CHECK(d.probe(272 * MIN, false, true, 0, false));
   }
   {
     // Past the 32-bit millisecond wrap (49.7 days): a run across it still
