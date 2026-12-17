@@ -1,6 +1,7 @@
-// Host tests for golf_card_look.h, the golf card's picture between games:
-// the hole a golfer is on, whether the board moved since the last turn, and
-// frames at 128x64 and 64x64 checked pixel by pixel. The boards are typed
+// Host tests for golf_card_look.h, the golf card's flip board between
+// games: the hole a golfer is on, whether the board moved since the last
+// turn, frames at 128x64 and 64x64 checked pixel by pixel, and the light a
+// turn gives. The boards are typed
 // in here; every expected place and colour below was worked out by hand
 // from the card's layout. Build with `make` in tests/.
 #include <cstdio>
@@ -136,36 +137,47 @@ static void test_changed() {
   CHECK(golf_card_changed(ra, rb));
 }
 
+static const uint32_t kOrange = kGolferColours[0];
+
 static void test_frames_wide() {
-  // Greyserman leads at -16 on the 15th (14 played from the 1st tee)
+  // Greyserman leads at -16 through 14, nothing to move from
   const GolfBoard now = board({row(1, "Greyserman", 1, false, "-16", 14, 1), row(2, "Li", 2, false, "-15", 15, 1),
-                               row(3, "Smalley", 3, false, "-13", 12, 1)});
+                               row(3, "Smalley", 3, false, "-13", 18, 1)});
   GolfCardTurn t = turn_of(now, nullptr, true);
   CHECK(!t.changed);
-  CHECK(strcmp(t.now[0].hole, "15") == 0);
   CHECK(strcmp(t.now[0].text.name, "GREYSER") == 0);
   Pic p(128, 64);
   golf_card_draw(p.c, t, 0, 0, true);
   CHECK(p.guard_ok());
-  CHECK(p.at(0, 0) == GolfCardCanvas::rgb565(kGolfCardGround));     // the strip
-  CHECK(p.count(0, 34, 128, 35, kGolfGold) == 128);                 // the gold rule under it
-  CHECK(p.count(4, 15, 5, 29, kGolfCardPin) == 14);                 // the pin below the flag
-  CHECK(p.count(0, 29, 10, 33, kGolfCardGreen) > 20);               // the green
-  CHECK(p.count(5, 2, 20, 15, kGolfCardFlag) > 100);                // the flag
-  CHECK(p.count(5, 2, 20, 15, kGolfWhite) > 5);                     // 15 on it
-  CHECK(p.count(24, 2, 80, 18, kGolfWhite) > 80);                   // GREYSER in 8x16
-  CHECK(p.count(24, 20, 40, 32, kGolfGold) > 5);                    // his place, gold
-  CHECK(p.count(80, 1, 128, 33, kGolfRed) > 150);                   // -16 twice the size, red
-  CHECK(p.count(0, 37, 128, 50, kGolfWhite) > 10);                  // LI on the second row
-  CHECK(p.count(100, 37, 128, 50, kGolfRed) > 15);                  // -15
-  CHECK(p.count(100, 51, 128, 64, kGolfRed) > 15);                  // -13 on the third
-  CHECK(p.count(0, 35, 128, 37, 0xFFFFFF) == 0);                    // nothing between strip and rows
+  CHECK(p.at(0, 0) == GolfCardCanvas::rgb565(kGolfFlipBoard));
+  CHECK(p.count(0, 0, 128, 9, kGolfFlipPlate) > 20);  // LEADERS
+  CHECK(p.count(0, 0, 128, 9, kGolfGold) == 0);
+  CHECK(p.count(0, 10, 18, 26, kGolfGold) > 5);         // 1, gold, on the board
+  CHECK(p.count(20, 10, 78, 26, kGolfFlipPlate) > 500);  // the cream plate
+  CHECK(p.count(20, 10, 78, 26, kGolfFlipInk) > 80);     // GREYSER on it
+  CHECK(p.count(80, 10, 96, 26, kGolfFlipSlot) > 150);   // the slot
+  CHECK(p.count(80, 10, 96, 26, kGolfFlipPlate) > 10);   // 14 in it
+  CHECK(p.count(98, 10, 128, 26, kGolfFlipTile) > 300);  // the score's tile
+  CHECK(p.count(98, 10, 128, 26, kGolfRed) > 30);        // 16, red, no minus
+  CHECK(p.count(98, 28, 128, 44, kGolfRed) > 30);        // Li's 15
+  CHECK(p.count(80, 46, 96, 62, kGolfFlipPlate) > 5);    // Smalley's F
+  CHECK(p.count(98, 46, 128, 62, kGolfRed) > 30);
+  CHECK(p.count(0, 26, 128, 28, kGolfFlipBoard) == 256);  // the board between rows
+  CHECK(p.count(0, 62, 128, 64, kGolfFlipBoard) == 256);
+  // No minus sign anywhere: the tile's text is two digits, 16 px wide
+  int xs = 128, xe = 0;
+  for (int x = 98; x < 128; x++)
+    if (p.count(x, 10, x + 1, 26, kGolfRed) > 0) {
+      xs = x < xs ? x : xs;
+      xe = x;
+    }
+  CHECK(xe - xs < 16);
 }
 
 static void test_frames_change() {
-  // At the last turn Greyserman led at -16 and Li was second at -15. Since
-  // then Greyserman bogeyed (-15) and Li, followed (orange), birdied to -16
-  // and leads alone.
+  // At the last turn Greyserman led at -16 and Li, followed (orange), was
+  // second at -15. Since then Greyserman bogeyed and Li birdied: Li leads
+  // alone.
   const uint32_t follow[] = {2};
   const GolfBoard was = board({row(1, "Greyserman", 1, false, "-16", 14, 1), row(2, "Li", 2, false, "-15", 15, 1, true),
                                row(3, "Smalley", 3, false, "-13", 12, 1)});
@@ -173,34 +185,51 @@ static void test_frames_change() {
                                row(3, "Smalley", 3, false, "-13", 13, 1)});
   GolfCardTurn t = turn_of(now, &was, true, follow, 1);
   CHECK(t.changed);
-  CHECK(t.now[0].text.name_rgb == kGolferColours[0]);
   Pic p(128, 64);
-  // 0.3 s: the board as the last turn left it, Greyserman in the strip
+  // 0.3 s: the board as the last turn left it
   golf_card_draw(p.c, t, 300, 300, true);
-  CHECK(p.count(24, 2, 80, 18, kGolfWhite) > 80);
-  CHECK(p.count(24, 2, 80, 18, kGolferColours[0]) == 0);
-  CHECK(p.count(20, 37, 64, 50, kGolferColours[0]) > 10);  // Li second, in his colour
-  // 1.1 s: half way, both leaders partly in the strip
-  golf_card_draw(p.c, t, 1100, 1100, true);
-  CHECK(p.count(0, 0, 128, 34, kGolferColours[0]) > 0);
-  // 3.0 s: Li leads, the glint is gone, Greyserman second
+  CHECK(p.count(20, 10, 78, 26, kGolfFlipPlate) > 500);
+  CHECK(p.count(20, 28, 78, 44, kOrange) > 500);  // Li's plate, second
+  CHECK(p.count(0, 0, 128, 9, kGolfGold) == 0);
+  // 0.89 s: the top plate a quarter through its flip, the old face squashed
+  // to 8 rows in the middle of its 16
+  golf_card_draw(p.c, t, 890, 890, true);
+  CHECK(p.count(20, 10, 78, 14, kGolfFlipPlate) == 0);
+  CHECK(p.count(20, 14, 78, 22, kGolfFlipPlate) > 200);
+  CHECK(p.count(20, 22, 78, 26, kGolfFlipPlate) == 0);
+  CHECK(p.count(20, 10, 78, 14, kGolfFlipBoard) == 58 * 4);
+  // 0.98 s: edge on, a dark line
+  golf_card_draw(p.c, t, 980, 980, true);
+  CHECK(p.count(20, 10, 78, 26, kGolfFlipPlate) == 0);
+  CHECK(p.count(20, 10, 78, 26, kOrange) == 0);
+  CHECK(p.count(20, 18, 78, 19, golf_card_mix(kOrange, 0, 0.6f)) == 58);
+  // 1.07 s: the new face opening, Li's orange
+  golf_card_draw(p.c, t, 1070, 1070, true);
+  CHECK(p.count(20, 14, 78, 22, kOrange) > 200);
+  CHECK(p.count(20, 10, 78, 14, kOrange) == 0);
+  // 3.0 s: Li leads, Greyserman second, the header says so in gold
   golf_card_draw(p.c, t, 3000, 3000, true);
-  CHECK(p.count(24, 2, 80, 18, kGolferColours[0]) > 30);
-  CHECK(p.count(24, 2, 80, 18, kGolfWhite) == 0);
-  CHECK(p.count(20, 37, 64, 50, kGolfWhite) > 30);
-  CHECK(p.count(100, 37, 128, 50, kGolfRed) > 15);
-  // 1.6 s: Greyserman's score went up, so it flashes blue; the glint lights
-  // part of the strip's text
-  golf_card_draw(p.c, t, 1600, 1600, true);
-  CHECK(p.count(100, 37, 128, 50, kGolfBlue) > 15);
-  CHECK(p.count(100, 37, 128, 50, kGolfRed) == 0);
-  golf_card_draw(p.c, t, 1900, 1900, true);  // off between flashes
-  CHECK(p.count(100, 37, 128, 50, kGolfBlue) == 0);
+  CHECK(p.count(20, 10, 78, 26, kOrange) > 500);
+  CHECK(p.count(20, 28, 78, 44, kGolfFlipPlate) > 500);
+  CHECK(p.count(98, 28, 128, 44, kGolfRed) > 30);
+  CHECK(p.count(39, 0, 89, 9, kGolfGold) > 20);  // NEW LEADER
+  CHECK(p.count(27, 0, 38, 9, kGolfGold) == 0);  // not the longer TIED AT THE TOP
+  // 4.0 s: back to LEADERS
+  golf_card_draw(p.c, t, 4000, 4000, true);
+  CHECK(p.count(0, 0, 128, 9, kGolfGold) == 0);
+  CHECK(p.count(0, 0, 128, 9, kGolfFlipPlate) > 20);
   CHECK(p.guard_ok());
+  // Li draws level instead: the same leader, and TIED AT THE TOP
+  const GolfBoard level = board({row(1, "Greyserman", 1, true, "-16", 15, 1), row(2, "Li", 1, true, "-16", 16, 1, true),
+                                 row(3, "Smalley", 3, false, "-13", 13, 1)});
+  GolfCardTurn tie = turn_of(level, &was, true, follow, 1);
+  golf_card_draw(p.c, tie, 3000, 3000, true);
+  CHECK(p.count(27, 0, 38, 9, kGolfGold) > 0);
+  CHECK(p.count(20, 10, 78, 26, kGolfFlipPlate) > 500);  // no flip on the top plate
 }
 
 static void test_frames_narrow_and_third() {
-  // A followed golfer far down the board slides into the third row
+  // A followed golfer far down the board flips into the third row
   const uint32_t follow[] = {9};
   const GolfBoard now = board({row(1, "Greyserman", 1, false, "-16", 14, 1), row(2, "Li", 2, false, "-15", 15, 1),
                                row(3, "Smalley", 3, false, "-13", 12, 1), row(9, "Koepka", 41, true, "-4", 11, 10, true)});
@@ -213,20 +242,60 @@ static void test_frames_narrow_and_third() {
   t.third = step1[2];
   CHECK(t.third.id == 9u);
   Pic p(64, 64);
-  golf_card_draw(p.c, t, 4000, 0, false);  // the slide starts: Smalley still there
-  CHECK(p.count(0, 48, 64, 61, kGolferColours[0]) == 0);
-  golf_card_draw(p.c, t, 5000, 1000, false);  // KOEPK in orange, 41st (no T on a single panel)
-  CHECK(p.count(11, 48, 64, 61, kGolferColours[0]) > 30);
-  CHECK(p.count(0, 50, 10, 58, kGolfDim) > 5);
-  CHECK(p.count(0, 30, 64, 31, kGolfGold) == 64);  // the rule under a 30 px strip
-  CHECK(p.count(40, 12, 64, 28, kGolfRed) > 40);    // -16 in 8x16
+  golf_card_draw(p.c, t, 4000, 0, false);  // the flip starts: Smalley still there
+  CHECK(p.count(10, 46, 44, 60, kGolfFlipPlate) > 200);
+  CHECK(p.count(10, 46, 44, 60, kOrange) == 0);
+  golf_card_draw(p.c, t, 5000, 1000, false);  // KOEPK's orange plate, 41st
+  CHECK(p.count(10, 46, 44, 60, kOrange) > 200);
+  CHECK(p.count(0, 46, 9, 60, kGolfFlipPlate) > 5);
+  CHECK(p.count(46, 46, 64, 60, kGolfFlipTile) > 100);
+  CHECK(p.count(46, 46, 64, 60, kGolfRed) > 5);
+  CHECK(p.count(0, 0, 64, 9, kGolfFlipPlate) > 20);  // LEADERS fits
   CHECK(p.guard_ok());
-  // A board of one: the rows that aren't there stay dark
+  // A board of one: the rows that aren't there are bare board
   const GolfBoard one = board({row(1, "Greyserman", 1, false, "-16", 14, 1)});
   GolfCardTurn t1 = turn_of(one, nullptr, false);
   golf_card_draw(p.c, t1, 0, 0, false);
-  CHECK(p.count(0, 31, 64, 64, 0x000000) == 64 * 33);
+  CHECK(p.count(0, 28, 64, 64, kGolfFlipBoard) == 64 * 36);
   CHECK(p.guard_ok());
+}
+
+// The light a turn gives, in full-white pixel equivalents (r + g + b over
+// 765, summed over the picture), averaged over the 8 s turn, and its
+// brightest frame of the change
+// above. Printed for the power check; the bound keeps a change that lights
+// far more from going by unseen.
+static double light(int w, bool wide, double &peak) {
+  const uint32_t follow[] = {2};
+  const GolfBoard was = board({row(1, "Greyserman", 1, false, "-16", 14, 1), row(2, "Li", 2, false, "-15", 15, 1, true),
+                               row(3, "Smalley", 3, false, "-13", 12, 1)});
+  const GolfBoard now = board({row(2, "Li", 1, true, "-16", 16, 1, true), row(1, "Greyserman", 1, true, "-16", 15, 1),
+                               row(3, "Smalley", 3, false, "-13", 13, 1)});
+  GolfCardTurn t = turn_of(now, &was, wide, follow, 1);
+  Pic p(w, 64);
+  double sum = 0;
+  int frames = 0;
+  peak = 0;
+  for (uint32_t ms = 0; ms < 8000; ms += 50, frames++) {
+    golf_card_draw(p.c, t, ms, ms, wide);
+    double f = 0;
+    for (int i = 0; i < w * 64; i++) {
+      const uint32_t v = GolfCardCanvas::rgb888(p.px[i]);
+      f += (((v >> 16) & 255) + ((v >> 8) & 255) + (v & 255)) / 765.0;
+    }
+    sum += f;
+    peak = f > peak ? f : peak;
+  }
+  return sum / frames;
+}
+
+static void test_light() {
+  double wide_peak = 0, narrow_peak = 0;
+  const double wide = light(128, true, wide_peak), narrow = light(64, false, narrow_peak);
+  printf("light over a turn, full-white pixel equivalents: 128x64 %.0f (brightest frame %.0f), 64x64 %.0f (%.0f)\n",
+         wide, wide_peak, narrow, narrow_peak);
+  CHECK(wide > 1500 && wide < 3600);
+  CHECK(narrow > 700 && narrow < 1900);
 }
 
 int main() {
@@ -235,6 +304,7 @@ int main() {
   test_frames_wide();
   test_frames_change();
   test_frames_narrow_and_third();
+  test_light();
   printf("test_golf_card: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

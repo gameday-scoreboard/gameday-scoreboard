@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // The golf card between games as a picture (golf.h has the turns and the
-// text): the leader alone on a strip of course with the score twice the
-// size, the pin flag carrying the hole they're on, and the next two under
-// it. When the board changed since the tour's last turn, the turn opens on
-// the board as that turn left it and moves to now: a new leader rolls up
-// into the strip and a glint crosses it, a golfer who climbed into a row
-// rolls in, and a score that went up flashes blue.
+// text): a hand-run leaderboard like the majors' boards. A green board, each
+// name on a cream plate (a followed golfer's in their colour), the holes
+// played in a slot and the score on a white tile, red under par and blue
+// over, with no minus sign. When the board changed since the tour's last
+// turn, the turn opens on the board as that turn left it and only what
+// changed flips; the header flips to NEW LEADER or TIED AT THE TOP and back.
 // The component (golf_card.cpp) paints a frame into the card's canvas
 // twenty times a second while the card is up.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
@@ -107,6 +107,9 @@ struct GolfCardCanvas {
   uint16_t *px{nullptr};
   int w{0}, h{0}, stride{0};
   int cx0{0}, cy0{0}, cx1{0}, cy1{0};
+  // A squashed copy (golf_flip_tile): row y lands at sq_to + (y - sq_from) * sq
+  float sq{1.0f};
+  int sq_from{0}, sq_to{0};
   void clip(int x0, int y0, int x1, int y1) {
     cx0 = x0 < 0 ? 0 : x0;
     cy0 = y0 < 0 ? 0 : y0;
@@ -123,6 +126,8 @@ struct GolfCardCanvas {
   }
   bool in(int x, int y) const { return px != nullptr && x >= cx0 && y >= cy0 && x < cx1 && y < cy1; }
   void put(int x, int y, uint32_t rgb) {
+    if (sq < 1.0f)
+      y = sq_to + (int) ((y - sq_from) * sq);
     if (in(x, y))
       px[y * stride + x] = rgb565(rgb);
   }
@@ -170,89 +175,140 @@ inline uint32_t golf_card_mix(uint32_t a, uint32_t b, float t) {
   return out;
 }
 
-// Smooth start and stop, 0 to 1
-inline float golf_card_ease(float u) {
-  u = u < 0 ? 0 : u > 1 ? 1 : u;
-  return u * u * (3 - 2 * u);
-}
-
 // ---- The look -----------------------------------------------------------------
 
-constexpr uint32_t kGolfCardGround = 0x041A08, kGolfCardGreen = 0x3CC440, kGolfCardFlag = 0xF01E1E,
-                   kGolfCardPin = 0xB4B4B4, kGolfCardGlint = 0xFFF4D0;
-// The turn opens on the board as the last turn left it for kGolfCardOldMs,
-// then moves to now over kGolfCardMoveMs; the turn is that much longer.
+constexpr uint32_t kGolfFlipBoard = 0x06300F, kGolfFlipPlate = 0xC8BE96, kGolfFlipInk = 0x082810,
+                   kGolfFlipSlot = 0x021A08, kGolfFlipTile = 0xDCDCDC;
+// The turn opens on the board as the last turn left it for kGolfCardOldMs;
+// then the rows flip, each a little after the one above, and the header
+// says what happened at the top. The turn is kGolfChangeMs longer.
 constexpr uint32_t kGolfCardOldMs = 700, kGolfCardMoveMs = 800;
 constexpr uint32_t kGolfChangeMs = kGolfCardOldMs + kGolfCardMoveMs;
+constexpr float kGolfFlipS = 0.36f;  // one tile's flip
+// The header's moment: it flips to the news, holds it, then flips back
+constexpr float kGolfFlipHeadIn = 1.4f, kGolfFlipHeadOut = 3.4f;
 
-// The pin flag, waving: each column lifts and drops by up to a pixel, the
-// hole's number on it moving as one.
-inline void golf_card_pennant(GolfCardCanvas &c, int x0, int y0, int pw, int ph, const char *num, float t) {
-  auto dy = [&](int xx) {
-    const float k = (xx - x0) / 4.0f < 1.0f ? (xx - x0) / 4.0f : 1.0f;
-    return (int) lroundf(k * sinf(2.0f * 3.14159265f * 1.2f * t - (xx - x0) * 0.5f));
-  };
-  for (int xx = x0; xx < x0 + pw; xx++) {
-    const int d = dy(xx);
-    for (int yy = y0; yy < y0 + ph; yy++) {
-      if (xx == x0 + pw - 1 && (yy == y0 + ph / 2 - 1 || yy == y0 + ph / 2))
-        continue;  // the swallow tail's notch
-      c.put(xx, yy + d, kGolfCardFlag);
-    }
-  }
-  if (num[0] == '\0')
+// One tile at x, y, w x h: draw_now paints its face. p from 0 to 1 flips
+// it: the old face squashes shut to a line, then the new one opens. p of 1
+// or more is the new face standing still; below 0, the old one.
+template <class Now, class Old>
+inline void golf_flip_tile(const GolfCardCanvas &c, int x, int y, int w, int h, float p, uint32_t edge_rgb, Now draw_now,
+                           Old draw_old) {
+  GolfCardCanvas t = c;
+  t.clip(x, y, x + w, y + h);
+  if (p >= 1.0f) {
+    draw_now(t);
     return;
-  const int nw = golf_card_text_w(num, GolfCardFont::F8);
-  const int tx = x0 + (pw - nw) / 2;
-  golf_card_text(c, tx, y0 + (ph - 7) / 2 + dy(tx + nw / 2), num, kGolfWhite, GolfCardFont::F8);
-}
-
-// The leader's strip, oy pixels down. score_rgb: the score's colour now.
-inline void golf_card_strip(GolfCardCanvas &c, const GolfCardRow &r, int oy, float t, bool wide, uint32_t score_rgb) {
-  const int W = c.w;
-  if (wide) {
-    c.rect(0, 29 + oy, 10, 4, kGolfCardGreen);
-    c.rect(3, 31 + oy, 3, 2, 0x000000);  // the cup
-    c.rect(4, 3 + oy, 1, 29, kGolfCardPin);
-    golf_card_pennant(c, 5, 3 + oy, 15, 11, r.hole, t);
-    golf_card_text(c, 24, 2 + oy, r.text.name, r.text.name_rgb, GolfCardFont::F16);
-    golf_card_text(c, 24, 20 + oy, r.text.place, r.text.place_rgb, GolfCardFont::F12);
-    golf_card_text_r(c, W, 1 + oy, r.text.score, score_rgb, GolfCardFont::F16, 2);
-  } else {
-    c.rect(0, 24 + oy, 7, 4, kGolfCardGreen);
-    c.rect(1, 26 + oy, 3, 2, 0x000000);
-    c.rect(2, 3 + oy, 1, 24, kGolfCardPin);
-    golf_card_pennant(c, 3, 3 + oy, 12, 10, r.hole, t);
-    golf_card_text(c, 17, 1 + oy, r.text.name, r.text.name_rgb, GolfCardFont::F12);
-    golf_card_text(c, 17, 17 + oy, r.text.place, r.text.place_rgb, GolfCardFont::F8);
-    golf_card_text_r(c, W, 12 + oy, r.text.score, score_rgb, GolfCardFont::F16);
   }
-}
-
-// A row under the strip, ox pixels across and y down.
-inline void golf_card_line(GolfCardCanvas &c, const GolfCardRow &r, int y, bool wide, int name_x, int ox,
-                           uint32_t score_rgb) {
-  const int W = c.w;
-  if (wide) {
-    if (r.favorite)
-      c.rect(ox, y, 2, 12, r.text.name_rgb);
-    golf_card_text_r(c, 16 + ox, y + 2, r.text.place, r.text.place_rgb, GolfCardFont::F8);
-    golf_card_text(c, 20 + ox, y, r.text.name, r.text.name_rgb, GolfCardFont::F12);
-  } else {
-    golf_card_text(c, ox, y + 2, r.text.place, r.text.place_rgb, GolfCardFont::F8);
-    golf_card_text(c, name_x + ox, y, r.text.name, r.text.name_rgb, GolfCardFont::F12);
+  p = p < 0 ? 0 : p;
+  const float k = fabsf(1.0f - 2.0f * p);  // 1 open, 0 edge on
+  const int hh = (int) lroundf(h * k);
+  if (hh == 0) {
+    t.rect(x, y + h / 2, w, 1, golf_card_mix(edge_rgb, 0x000000, 0.6f));
+    return;
   }
-  golf_card_text_r(c, W + ox, y, r.text.score, score_rgb, GolfCardFont::F12);
+  t.sq = k;
+  t.sq_from = y;
+  t.sq_to = y + (h - hh) / 2;
+  if (p < 0.5f)
+    draw_old(t);
+  else
+    draw_now(t);
 }
 
-// A golfer's score as the last turn showed it went up: it flashes blue for
-// a second after the board moves.
-inline uint32_t golf_card_score_rgb(const GolfCardTurn &turn, const GolfCardRow &r, float t) {
-  if (t >= 1.5f && t < 2.7f && ((int) ((t - 1.5f) / 0.3f)) % 2 == 0)
-    for (const GolfCardRow &w : turn.was)
-      if (w.id == r.id && w.scored && r.scored && r.to_par > w.to_par)
-        return kGolfBlue;
-  return r.text.score_rgb;
+// The score as the hand-run boards hang it: no minus sign, red under par,
+// blue over, E in ink. A golfer with no score keeps the card's text.
+inline uint32_t golf_flip_score(const GolfCardRow &r, char (&out)[5]) {
+  if (!r.scored) {
+    snprintf(out, sizeof(out), "%s", r.text.score);
+    return kGolfDim;
+  }
+  if (r.to_par == 0) {
+    snprintf(out, sizeof(out), "E");
+    return kGolfFlipInk;
+  }
+  snprintf(out, sizeof(out), "%d", r.to_par < 0 ? -r.to_par : r.to_par);
+  return r.to_par < 0 ? kGolfRed : kGolfBlue;
+}
+
+// Holes played, in the slot: F once the round is done, blank before it starts
+inline void golf_flip_thru(const GolfCardRow &r, char (&out)[3]) {
+  if (r.thru >= golf::kHoles)
+    snprintf(out, sizeof(out), "F");
+  else if (r.thru == 0)
+    out[0] = '\0';
+  else
+    snprintf(out, sizeof(out), "%u", (unsigned) r.thru);
+}
+
+// A followed golfer's plate is in their colour
+inline uint32_t golf_flip_plate(const GolfCardRow &r) { return r.favorite ? r.text.name_rgb : kGolfFlipPlate; }
+
+// One row y down: n as it is, o as the last turn (or step) showed it. Each
+// tile that changed flips, place first, the score last, from `start`
+// seconds; start below 0 draws n still.
+inline void golf_flip_row(GolfCardCanvas &c, const GolfCardRow &n, const GolfCardRow &o, int y, bool wide, float t,
+                          float start) {
+  const int h = wide ? 16 : 14;
+  auto p_of = [&](float delay, bool changed) { return start < 0 || !changed ? 1.0f : (t - start - delay) / kGolfFlipS; };
+  // The place sits on the board itself
+  const int pw = wide ? 18 : 9;
+  auto place = [&](const GolfCardRow &r) {
+    return [&r, pw, y, wide](GolfCardCanvas &k) {
+      k.rect(0, y, pw, wide ? 16 : 14, kGolfFlipBoard);
+      if (r.id != 0)
+        golf_card_text_r(k, pw, y + (wide ? 4 : 3), r.text.place,
+                         r.text.place_rgb == kGolfGold ? kGolfGold : kGolfFlipPlate,
+                         wide ? GolfCardFont::F12 : GolfCardFont::F8);
+    };
+  };
+  golf_flip_tile(c, 0, y, pw, h, p_of(0.0f, strcmp(o.text.place, n.text.place) != 0), kGolfFlipBoard, place(n), place(o));
+  // The name on its plate
+  const int nx = wide ? 20 : 10, nw = wide ? 58 : 34;
+  auto plate = [&](const GolfCardRow &r) {
+    return [&r, nx, nw, y, h, wide](GolfCardCanvas &k) {
+      if (r.id == 0)
+        return;
+      k.rect(nx, y, nw, h, golf_flip_plate(r));
+      golf_card_text(k, nx + (wide ? 1 : 2), y + (wide ? 0 : 1), r.text.name, kGolfFlipInk,
+                     wide ? GolfCardFont::F16 : GolfCardFont::F12);
+    };
+  };
+  golf_flip_tile(c, nx, y, nw, h, p_of(0.1f, o.id != n.id), golf_flip_plate(n), plate(n), plate(o));
+  // Holes played, in a slot (a wide display only)
+  if (wide) {
+    auto slot = [&](const GolfCardRow &r) {
+      return [&r, y](GolfCardCanvas &k) {
+        if (r.id == 0)
+          return;
+        k.rect(80, y, 16, 16, kGolfFlipSlot);
+        char s[3];
+        golf_flip_thru(r, s);
+        golf_card_text(k, 88 - golf_card_text_w(s, GolfCardFont::F8) / 2, y + 4, s, kGolfFlipPlate, GolfCardFont::F8);
+      };
+    };
+    golf_flip_tile(c, 80, y, 16, h, p_of(0.2f, o.thru != n.thru || o.id != n.id), kGolfFlipSlot, slot(n), slot(o));
+  }
+  // The score on its white tile
+  const int sx = wide ? 98 : 46, sw = wide ? 30 : 18;
+  auto score = [&](const GolfCardRow &r) {
+    return [&r, sx, sw, y, h, wide](GolfCardCanvas &k) {
+      if (r.id == 0)
+        return;
+      k.rect(sx, y, sw, h, kGolfFlipTile);
+      char s[5];
+      const uint32_t rgb = golf_flip_score(r, s);
+      const GolfCardFont f = wide ? GolfCardFont::F16 : GolfCardFont::F12;
+      golf_card_text(k, sx + sw / 2 - golf_card_text_w(s, f) / 2, y + (wide ? 0 : 1), s, rgb, f);
+    };
+  };
+  golf_flip_tile(c, sx, y, sw, h, p_of(0.3f, o.to_par != n.to_par || o.scored != n.scored || o.id != n.id),
+                 kGolfFlipTile, score(n), score(o));
+}
+
+// Two golfers level at the top
+inline bool golf_flip_tied(const GolfCardRow (&r)[kGolfCardLines]) {
+  return r[0].id != 0 && r[1].id != 0 && r[0].scored && r[1].scored && r[0].to_par == r[1].to_par;
 }
 
 // One frame. turn_ms: since the turn began (it begins kGolfChangeMs on when
@@ -261,66 +317,36 @@ inline void golf_card_draw(GolfCardCanvas &c, const GolfCardTurn &turn, uint32_t
   const int W = c.w;
   const float t = (turn.changed ? turn_ms : turn_ms + kGolfChangeMs) / 1000.0f;
   const float s = step_ms / 1000.0f;
-  const bool old = turn.changed && t < kGolfCardOldMs / 1000.0f;
-  const bool moving = turn.changed && !old && t < kGolfChangeMs / 1000.0f;
-  const float u = moving ? golf_card_ease((t - kGolfCardOldMs / 1000.0f) / (kGolfCardMoveMs / 1000.0f)) : 1.0f;
   c.unclip();
-  c.rect(0, 0, W, c.h, 0x000000);
-  const int bh = wide ? 34 : 30;
-  c.rect(0, 0, W, bh, kGolfCardGround);
-  c.rect(0, bh, W, 1, kGolfGold);
-  // The strip: the leader, or the old one rolling up and out for the new
-  const GolfCardRow &lead = turn.now[0], &lead_was = turn.changed ? turn.was[0] : turn.now[0];
-  const bool new_lead = turn.changed && lead_was.id != lead.id;
-  c.clip(0, 0, W, bh);
-  if (moving && new_lead) {
-    const int off = (int) lroundf(u * bh);
-    golf_card_strip(c, lead_was, -off, t, wide, lead_was.text.score_rgb);
-    golf_card_strip(c, lead, bh - off, t, wide, lead.text.score_rgb);
-  } else if (lead.id != 0 || lead_was.id != 0) {
-    const GolfCardRow &r = old ? lead_was : lead;
-    golf_card_strip(c, r, 0, t, wide, old ? r.text.score_rgb : golf_card_score_rgb(turn, r, t));
-  }
-  // A gold glint crosses the strip twice when the lead changed hands
-  if (new_lead && t >= 1.5f && t < 2.7f) {
-    const float pos = -20.0f + fmodf(t - 1.5f, 0.6f) / 0.6f * (float) (W + 40);
-    const int gw = wide ? 8 : 6;
-    const uint16_t lit[3] = {GolfCardCanvas::rgb565(kGolfWhite), GolfCardCanvas::rgb565(kGolfRed),
-                             GolfCardCanvas::rgb565(kGolfGold)};
-    for (int y = 0; y < bh; y++)
-      for (int x = 0; x < W; x++) {
-        const float d = x + y * 0.5f - pos;
-        const uint16_t v = c.get(x, y);
-        if (d < 0 || d >= gw || (v != lit[0] && v != lit[1] && v != lit[2]))
-          continue;
-        c.put(x, y, golf_card_mix(GolfCardCanvas::rgb888(v), kGolfCardGlint, 1.0f - fabsf(d - gw / 2.0f) / (gw / 2.0f) * 0.5f));
-      }
-  }
-  // The chase: the second row, and the third, which a followed golfer
-  // below the top three takes in turns, sliding in from the right
-  const int ys[2] = {wide ? 37 : 33, wide ? 51 : 48};
-  for (int k = 0; k < 2; k++) {
-    const int y = ys[k];
-    c.clip(0, y, W, y + 13);
-    const GolfCardRow &n = k == 1 ? turn.third : turn.now[1];
-    const GolfCardRow &o = turn.changed ? turn.was[k + 1] : turn.now[k + 1];
-    if (k == 1 && turn.third_was.id != turn.third.id && s < 0.35f) {
-      const int off = (int) lroundf(golf_card_ease(s / 0.35f) * W);
-      golf_card_line(c, turn.third_was, y, wide, turn.name_x, -off, turn.third_was.text.score_rgb);
-      golf_card_line(c, n, y, wide, turn.name_x, W - off, n.text.score_rgb);
+  c.rect(0, 0, W, c.h, kGolfFlipBoard);
+  // The header: LEADERS, flipping to what happened at the top and back
+  const bool tied = golf_flip_tied(turn.now);
+  const bool moment = turn.changed && (turn.was[0].id != turn.now[0].id || (tied && !golf_flip_tied(turn.was)));
+  const char *news = tied ? (wide ? "TIED AT THE TOP" : "TIED AT TOP") : "NEW LEADER";
+  auto head = [&](const char *txt) {
+    return [txt, W](GolfCardCanvas &k) {
+      k.rect(0, 0, W, 9, kGolfFlipBoard);
+      golf_card_text(k, W / 2 - golf_card_text_w(txt, GolfCardFont::F8) / 2, 1, txt,
+                     txt[0] == 'L' ? kGolfFlipPlate : kGolfGold, GolfCardFont::F8);
+    };
+  };
+  if (moment && t >= kGolfFlipHeadOut)
+    golf_flip_tile(c, 0, 0, W, 9, (t - kGolfFlipHeadOut) / kGolfFlipS, kGolfFlipBoard, head("LEADERS"), head(news));
+  else if (moment)
+    golf_flip_tile(c, 0, 0, W, 9, (t - kGolfFlipHeadIn) / kGolfFlipS, kGolfFlipBoard, head(news), head("LEADERS"));
+  else
+    head("LEADERS")(c);
+  // The rows, each flipping a little after the one above. A followed
+  // golfer below the top three takes the third row in turns, flipping in.
+  const int ys[kGolfCardLines] = {10, 28, 46};
+  const float first = kGolfCardOldMs / 1000.0f;
+  for (uint8_t j = 0; j < kGolfCardLines; j++) {
+    if (j == 2 && turn.third_was.id != turn.third.id) {
+      golf_flip_row(c, turn.third, turn.third_was, ys[j], wide, s, 0.0f);
       continue;
     }
-    if (moving && o.id != n.id) {
-      const int off = (int) lroundf(u * 14);
-      if (o.id != 0)
-        golf_card_line(c, o, y - off, wide, turn.name_x, 0, o.text.score_rgb);
-      if (n.id != 0)
-        golf_card_line(c, n, y + 14 - off, wide, turn.name_x, 0, n.text.score_rgb);
-      continue;
-    }
-    const GolfCardRow &r = old ? o : n;
-    if (r.id != 0)
-      golf_card_line(c, r, y, wide, turn.name_x, 0, old ? r.text.score_rgb : golf_card_score_rgb(turn, r, t));
+    const GolfCardRow &n = j == 2 ? turn.third : turn.now[j];
+    golf_flip_row(c, n, turn.changed ? turn.was[j] : n, ys[j], wide, t, turn.changed ? first + j * 0.12f : -1.0f);
   }
   c.unclip();
 }

@@ -46,31 +46,28 @@ If the panel can't read a tournament in progress for an hour, its leaderboard st
 
 ## What it looks like
 
-The leader stands on a strip of green course across the top: their surname in big letters, their place under it in gold, and their score twice the size on the right. A red pin flag waves on the green at the left, with the hole they're on (**F** once they've finished the round). A gold line runs under the strip, then second and third place below it, each with place, surname and score.
+The card looks like the hand-run leaderboards at the majors: a dark green board with **LEADERS** across the top, then the top three. Each golfer's place sits on the board in cream (gold for the leader), their surname is painted on a cream plate, and their score hangs on a white tile, in red under par and blue over par, with no minus sign, the way those boards write it. On a 128x64 display a dark slot between the plate and the score shows how many holes they've played today (**F** once they've finished the round).
 
-A golfer you follow is in their own color, and one who stands below the top three takes the third row: they slide in for a second and a half, then give the row back. With more than one, they take turns, so each comes up once a turn.
+A golfer you follow has their plate in their own color, and one who stands below the top three takes the third row: their row flips in for a second and a half, then flips back. With more than one, they take turns, so each comes up once a turn.
 
-When the board has moved since its last turn, the turn opens on the board as it was and changes in front of you:
+When the board has moved since its last turn, the turn opens on the board as it was, then only what changed flips over, tile by tile, from the top row down:
 
-- A new leader rolls into the strip, and a glint of light crosses their name.
-- A golfer who moved rolls to their new row.
-- A score that went up (a bogey) flashes blue twice.
+- A new name flips onto a plate when someone moves into that row.
+- A score that changed flips its tile, and so do the holes played.
+- When someone new takes the lead, **LEADERS** flips to **NEW LEADER** for two seconds, then back. When two golfers draw level at the top, it says **TIED AT THE TOP** (**TIED AT TOP** on a 64x64 panel).
 
 That turn runs a second and a half longer. A new tournament, or the first turn after the panel starts, opens on the board as it is.
 
-A single 64x64 panel shows five letters of the leader's surname, the place in small type and the leader's score in big type. A 128x64 display has room for seven letters and a **T** on a tied place:
+A single 64x64 panel shows five letters of the surname and has no holes-played slot. A 128x64 display has room for seven letters and a **T** on a tied place:
 
 ```
-[flag 15]  GREYSER        -16
-           1
--------------------------------
- 2 LI                     -15
-T3 SMALLEY                -13
+           LEADERS
+  1 [GREYSER ] [15] [16]
+ T2 [LI      ] [16] [15]
+T2 [SMALLEY ] [ F] [15]
 ```
 
-The hole on the flag needs ESPN to say where each golfer started their round, which it does for the PGA Tour. On a tour where it doesn't, and on a final, the flag has no number.
-
-Golfers on the same score share a place. After a playoff, the winner has first place and the golfers they beat share second. Scores are shown the way ESPN writes them: under par as a negative, level par as **E**, under par in red and over par in blue. The panel reads the top ten and up to six golfers you follow who stand below them.
+Golfers on the same score share a place. After a playoff, the winner has first place and the golfers they beat share second. Level par shows as **E**, under par in red and over par in blue. The panel reads the top ten and up to six golfers you follow who stand below them.
 
 A golfer you follow who is no longer playing shows this in place of their place, or on a 64x64 panel in place of their score:
 
