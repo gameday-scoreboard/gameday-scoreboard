@@ -7,6 +7,8 @@
 // or college halves and 5-minute overtimes in basketball; a column is
 // secs * width / span, a row ((100 - pct) * (h - 1) + 50) / 100.
 #include <cstdio>
+#include <fstream>
+#include <sstream>
 #include <string>
 
 #include "win_chart.h"
@@ -82,6 +84,78 @@ static void test_game_secs() {
   WinClock hc = win_clock(League::NHL, h);
   CHECK(hc.periods == 0);
   CHECK(win_game_secs(h, hc) == -1);
+}
+
+// A chance ESPN can't send (0 or 100: the parser keeps 1 to 99) or none
+// at all leaves the chart alone.
+static void test_out_of_range() {
+  WinCharts *cs = new WinCharts();
+  WinClock fc = win_clock(League::NFL, football("r", 1, "15:00", 50));
+  cs->read(football("r", 1, "14:00", 0), fc);
+  cs->read(football("r", 1, "13:00", 100), fc);
+  cs->read(football("r", 1, "12:00", -1), fc);
+  CHECK(cs->find("r") == nullptr && cs->version == 0);
+  cs->read(football("r", 1, "11:00", 1), fc);
+  cs->read(football("r", 1, "10:00", 99), fc);
+  const WinChart *c = cs->find("r");
+  CHECK(c != nullptr && c->n == 2 && c->pct[0] == 1 && c->pct[1] == 99);
+  // An invalid read or a game with no period yet adds nothing
+  GameSnapshot bad = football("r", 1, "9:00", 40);
+  bad.valid = false;
+  cs->read(bad, fc);
+  cs->read(football("r", 0, "9:00", 40), fc);
+  CHECK(c->n == 2);
+  delete cs;
+}
+
+static std::string slurp(const char *path) {
+  std::ifstream f(path, std::ios::binary);
+  std::stringstream ss;
+  ss << f.rdbuf();
+  return ss.str();
+}
+
+static std::string root_id(const std::string &json) {
+  size_t at = json.find("\"id\":\"");
+  if (at == std::string::npos)
+    return "";
+  at += 6;
+  return json.substr(at, json.find('"', at) - at);
+}
+
+// Real ESPN documents: football and basketball both send lastPlay's
+// probability, so both sports get the chart.
+static void test_fixtures() {
+  GameSnapshot kc;
+  std::string sack = slurp("fixtures/event_nfl_sack.json");
+  CHECK(parse_event_str(sack, Sport::FOOTBALL, 12, kc, root_id(sack)));  // KC at home, Q4 7:20
+  WinClock fc = win_clock(League::NFL, kc);
+  CHECK(win_game_secs(kc, fc) == 2700 + 460);
+  CHECK(kc.team_win_pct == 99);  // ESPN's 0.9989, held under 100
+
+  // WNBA: ATL at home, 4.5 left in the 2nd (10-minute quarters), then halftime
+  GameSnapshot atl, half;
+  std::string live = slurp("fixtures/event_wnba_live.json");
+  std::string ht = slurp("fixtures/event_wnba_half.json");
+  CHECK(parse_event_str(live, Sport::BASKETBALL, 20, atl, root_id(live)));
+  CHECK(parse_event_str(ht, Sport::BASKETBALL, 20, half, root_id(ht)));
+  WinClock wc = win_clock(League::WNBA, atl);
+  CHECK(wc.periods == 4 && wc.period_s == 600);
+  CHECK(win_game_secs(atl, wc) == 600 + 596);
+  CHECK(atl.team_win_pct == 65);
+  CHECK(win_game_secs(half, wc) == 1200);
+  CHECK(half.team_win_pct == 67);
+  CHECK(win_chart_due(half) && !win_chart_due(atl));
+  WinCharts *cs = new WinCharts();
+  cs->read(atl, wc);
+  cs->read(half, wc);
+  const WinChart *c = cs->find(atl.event_id);
+  CHECK(c != nullptr && c->n == 2 && c->secs[1] == 1200 && c->pct[1] == 67);
+  // From NY's side the same game reads 100 less
+  GameSnapshot ny;
+  CHECK(parse_event_str(ht, Sport::BASKETBALL, 9, ny, root_id(ht)));
+  CHECK(ny.team_win_pct == 33);
+  delete cs;
 }
 
 static void test_record() {
@@ -244,6 +318,8 @@ static void test_due() {
 
 int main() {
   test_game_secs();
+  test_out_of_range();
+  test_fixtures();
   test_record();
   test_full();
   test_games();
