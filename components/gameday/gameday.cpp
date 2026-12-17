@@ -270,7 +270,7 @@ class EspnConn {
   // Sends a GET. Returns the reply once its headers are in, whatever its
   // status, or nullptr when no answer came. A request on a connection the
   // server had already closed gets one more try on a new connection.
-  // headers and collect must outlive the connection (open_'s static lists):
+  // headers and collect must outlive the connection (the component's lists):
   // the client keeps the headers it was last given and skips setting the
   // same list again.
   std::shared_ptr<http_request::HttpContainer> get(const std::string &url,
@@ -617,6 +617,10 @@ static void on_wifi_disconnected(void *, esp_event_base_t, int32_t, void *data) 
 
 void GamedayComponent::setup() {
   this->loop_task_ = xTaskGetCurrentTaskHandle();  // setup() runs on the loop task
+  auto &lists = this->espn_lists_;
+  lists.headers[0] = {{"User-Agent", USER_AGENT}, {"Accept", "application/json"}};
+  lists.headers[1] = {{"User-Agent", USER_AGENT}, {"Accept", "application/json"}, {"Accept-Encoding", "gzip"}};
+  lists.collect = {"retry-after", "content-encoding"};
 #ifdef USE_PSRAM
   ::espn::set_json_allocator(&json_psram);
 #endif
@@ -5067,38 +5071,16 @@ bool GamedayComponent::live_leagues_changed_(const std::vector<League> &before) 
   return true;
 }
 
-// Every ESPN read sends one of these two header lists and keeps the same two
-// reply headers. Built once on first use, they stay in internal RAM for good
-// (about 400 B) instead of being built and freed on each read, 360 times an
-// hour on a live game. Read only once built, so the fetch tasks share them.
-static const std::vector<http_request::Header> &espn_headers(bool gzip) {
-  static const std::vector<http_request::Header> plain = {
-      {"User-Agent", USER_AGENT},
-      {"Accept", "application/json"},
-  };
-  static const std::vector<http_request::Header> zipped = {
-      {"User-Agent", USER_AGENT},
-      {"Accept", "application/json"},
-      {"Accept-Encoding", "gzip"},
-  };
-  return gzip ? zipped : plain;
-}
-
-static const std::vector<std::string> &espn_collect() {
-  static const std::vector<std::string> collect = {"retry-after", "content-encoding"};
-  return collect;
-}
-
 std::shared_ptr<http_request::HttpContainer> GamedayComponent::open_(const std::string &url, const EspnFetch *fetch,
                                                                      EspnConn *conn) {
-  const auto &headers = espn_headers(fetch != nullptr && fetch->work() != nullptr);
+  const auto &headers = this->espn_lists_.headers[fetch != nullptr && fetch->work() != nullptr ? 1 : 0];
   this->espn_requests_++;
   // A read on another connection closes this task's kept one first, so two
   // are never open at once.
   EspnConn *kept = this->kept_conn_();
   if (kept != nullptr && kept != conn)
     kept->close();
-  const auto &collect = espn_collect();
+  const auto &collect = this->espn_lists_.collect;
   const uint32_t had = conn != nullptr ? conn->connects() : 0;
   auto container = conn != nullptr ? conn->get(url, headers, collect, this->http_->get_timeout())
                                    : this->http_->get(url, headers, collect);

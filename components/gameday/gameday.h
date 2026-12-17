@@ -2519,6 +2519,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   }
   uint32_t our_id_() const;     // worker: the job's team id the snapshot is oriented around
   uint32_t orient_id_() const;  // main loop: works that id out for start_job_
+  // The ESPN reads' request headers, [0] plain and [1] asking for gzip, and
+  // the reply headers they keep. Filled once in setup(), before any fetch
+  // task starts, and only read after (open_ on the fetch tasks), so a read
+  // no longer builds and frees them, 360 times an hour on a live game. The
+  // lists' own objects in PSRAM: the component sits in static RAM.
+  struct EspnLists {
+    std::vector<http_request::Header> headers[2];
+    std::vector<std::string> collect;
+  };
+  EspnLists &espn_lists_{psram_object<EspnLists>()};
   // Sends the request; on a 200, returns the reply to read. With a fetch whose
   // PSRAM came through, it asks ESPN for gzip. With a conn, the request goes
   // over that kept connection instead of a new one; a refusal (403 or 429)
