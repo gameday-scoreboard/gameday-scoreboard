@@ -61,6 +61,48 @@ static void test_put_front_and_order() {
   CHECK(valid(l));
 }
 
+// front_change() says which rejoins the firmware saves at once (CONTENT) and
+// which wait (ORDER). Expected kinds follow from the list the test builds.
+static void test_front_change() {
+  NetworkList l;
+  clear(l);
+  CHECK(front_change(l, "Home", "pw-home") == Front::CONTENT);
+  put_front(l, "Home", "pw-home");
+  CHECK(front_change(l, "Home", "pw-home") == Front::SAME);
+  CHECK(front_change(l, "Home", "pw-other") == Front::CONTENT);
+  put_front(l, "Extender", "pw-ext");
+  // Home is second now, saved with this password: only the order changes.
+  CHECK(front_change(l, "Home", "pw-home") == Front::ORDER);
+  CHECK(front_change(l, "Home", "") == Front::CONTENT);
+  CHECK(front_change(l, "Home", nullptr) == Front::CONTENT);
+  CHECK(front_change(l, "Guest", "pw-home") == Front::CONTENT);
+  // An open network saved with no password.
+  put_front(l, "Cafe", "");
+  CHECK(front_change(l, "Cafe", nullptr) == Front::SAME);
+  CHECK(front_change(l, "Extender", "pw-ext") == Front::ORDER);
+
+  // A flaky network with two saved in range, rejoining one then the other 20
+  // times. Each rejoin reorders the list, which the firmware wrote to flash
+  // every time; none brings a new network or password.
+  NetworkList two;
+  clear(two);
+  put_front(two, "Extender", "pw-ext");
+  put_front(two, "Home", "pw-home");
+  int reorders = 0, now = 0;
+  for (int i = 0; i < 20; i++) {
+    const char *ssid = i % 2 == 0 ? "Extender" : "Home";
+    const char *password = i % 2 == 0 ? "pw-ext" : "pw-home";
+    const Front kind = front_change(two, ssid, password);
+    if (put_front(two, ssid, password))
+      reorders++;
+    if (kind == Front::CONTENT)
+      now++;
+  }
+  CHECK(reorders == 20);
+  CHECK(now == 0);
+  CHECK(names(two) == "Home,Extender");
+}
+
 static void test_cap_at_max() {
   NetworkList l;
   clear(l);
@@ -595,6 +637,7 @@ static void test_add_second() {
 int main() {
   test_add_second();
   test_put_front_and_order();
+  test_front_change();
   test_names_that_share_a_start();
   test_cap_at_max();
   test_remove();

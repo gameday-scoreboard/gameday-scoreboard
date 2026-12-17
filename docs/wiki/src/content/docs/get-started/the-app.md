@@ -325,6 +325,10 @@ On Android, **After the game** also has **Show flights** and **Show the weather*
 On iPhone and Android, **Customize** has **Pictures** after the message card, like the device page: the pictures on your panel, each with **Delete**, and **Add a picture**, which picks from your phone's photos. A photo is shrunk to fit the panel and a GIF up to 128 by 64 pixels goes as it is (see [Pictures](/using/pictures/)). It shows once the panel runs firmware with pictures.
 
 :::note[Coming in the next app update]
+On iPhone, a panel with a [picture library](/using/pictures/#the-picture-library) gets a fifth tab, **Pictures**, between **Teams** and **Display**: the library's pictures in tiles, **+** to add one from your phone's photos through a fit screen, **Select** to delete several, and each picture's **Show now**, **Edit fit**, **Rename** and **Delete picture**. Once the library has a picture, the Pictures card under **Customize** hides, as on the device page. A panel without the library keeps four tabs and the Pictures card.
+:::
+
+:::note[Coming in the next app update]
 On Android, **Flights** under **Display > Pages** has the device page's Flights settings: **Within**, **Facing** (or, once the panel runs firmware with rare planes, **Rare planes** and **Which planes**), **ADS-B receiver** and **adsb.lol key**, and the status line, like **8 planes nearby, from adsb.lol, read 20 s ago** (see [Setting it up](/using/flights/#setting-it-up)). Once a key is saved, it shows **Key saved** with **Clear**, never the key. With **Showing** on the Board set to **Flights**, the same status line and the page's settings show right under it. Flights shows once the panel runs firmware with the Flights page.
 :::
 

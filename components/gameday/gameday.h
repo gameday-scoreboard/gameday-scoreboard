@@ -3260,6 +3260,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The least stack any fetch task left untouched, read as each job ends; UINT32_MAX
   // until one has run.
   std::atomic<uint32_t> fetch_stack_low_{UINT32_MAX};
+  // The same for the Wi-Fi check: written by the probe task after each
+  // check, read by the web server task.
+  std::atomic<uint32_t> probe_stack_low_{UINT32_MAX};
 };
 
 class UpdateTrigger : public Trigger<const UpdateFields &> {

@@ -5208,6 +5208,10 @@ void GamedayComponent::probe_task_fn_(void *arg) {
   auto *self = static_cast<GamedayComponent *>(arg);
   while (true) {
     self->run_probe_();
+    // The least stack a check has left untouched, for /gameday/heap.
+    const uint32_t left = uxTaskGetStackHighWaterMark(nullptr);
+    if (left < self->probe_stack_low_.load())
+      self->probe_stack_low_.store(left);
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
   }
 }
@@ -5259,8 +5263,11 @@ void GamedayComponent::start_probe_() {
     xTaskNotifyGive(this->probe_task_.get_handle());
     return;
   }
-  // Plain HTTP and a 256 byte read, no TLS: a small stack is plenty. The new
-  // task makes this first probe at once.
+  // Plain HTTP and a 256 byte read, no TLS. The deepest check measured left
+  // 3,392 of these 6,144 bytes untouched (probe_stack in /gameday/heap, on
+  // 12/16 with ESPHome 2026.11.3): a redirect with a 1,500-character link,
+  // with 40 long headers, a failed DNS lookup, a connect timeout, a 4 KB page
+  // and a slow body all ran. The new task makes this first probe at once.
   if (!this->probe_task_.create(&GamedayComponent::probe_task_fn_, "gameday_probe", 6144, this, 1, true)) {
     ESP_LOGW(TAG, "Could not start the Wi-Fi check (largest free PSRAM block %u bytes)",
              (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
@@ -12501,26 +12508,28 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   if (url == StringRef("/gameday/heap") && request->method() == HTTP_GET) {
     // The stack figures are bytes each task has never touched since boot, the
     // margin left in its worst moment so far: the loop (16 KB, gameday-common.yaml),
-    // this web server task (5,632 B, web_stack.h) and the fetch tasks (16 KB); -1
-    // before there is a reading. "min" is the least free internal heap since
+    // this web server task (5,632 B, web_stack.h), the fetch tasks (16 KB) and the
+    // Wi-Fi check (6 KB, start_probe_()); -1 before there is a reading. "min" is the least free internal heap since
     // boot (KiB), for the nightly watch: a reading every few minutes misses
     // the short dip each ESPN read makes. "reads" and "conns" are the ESPN
     // reads since boot and the connections they opened: a read on a kept
     // connection opens none. This handler runs on the web server task, whose
-    // stack is the tightest, so the buffer stays at 160 (the longest reply is
-    // 153 bytes).
-    char body[160];
+    // stack is the tightest, so the buffer stays at 176 (the longest reply is
+    // 172 bytes).
+    char body[176];
     const uint32_t fetch = this->fetch_stack_low_.load();
+    const uint32_t probe = this->probe_stack_low_.load();
     snprintf(body, sizeof(body),
              "{\"internal\":%.1f,\"min\":%.1f,\"block\":%.1f,\"psram\":%.1f,\"loop_stack\":%d,"
-             "\"web_stack\":%u,\"fetch_stack\":%d,\"reads\":%u,\"conns\":%u}",
+             "\"web_stack\":%u,\"fetch_stack\":%d,\"probe_stack\":%d,\"reads\":%u,\"conns\":%u}",
              heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024.0f,
              heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024.0f,
              heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024.0f,
              heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024.0f,
              this->loop_task_ == nullptr ? -1 : (int) uxTaskGetStackHighWaterMark(this->loop_task_),
              (unsigned) uxTaskGetStackHighWaterMark(nullptr), fetch == UINT32_MAX ? -1 : (int) fetch,
-             (unsigned) this->espn_requests_.load(), (unsigned) this->espn_conns_.load());
+             probe == UINT32_MAX ? -1 : (int) probe, (unsigned) this->espn_requests_.load(),
+             (unsigned) this->espn_conns_.load());
     request->send(200, "application/json", body);
     return;
   }
