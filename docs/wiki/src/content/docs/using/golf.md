@@ -48,7 +48,7 @@ If the panel can't read a tournament in progress for an hour, its leaderboard st
 
 The leader stands on a strip of green course across the top: their surname in big letters, their place under it in gold, and their score twice the size on the right. A red pin flag waves on the green at the left, with the hole they're on (**F** once they've finished the round). A gold line runs under the strip, then second and third place below it, each with place, surname and score.
 
-A golfer you follow is in their own color, and one who stands below the top three takes the third row: they slide in for a second and a half, then give the row back. With more than one, they take turns, so each comes up once a turn.
+A golfer you follow is in their own color, and one who stands below the top three slides into the third row, stays a second and a half, then gives the row back. With more than one, they take turns, so each comes up once a turn.
 
 When the board has moved since its last turn, the turn opens on the board as it was and changes in front of you:
 
