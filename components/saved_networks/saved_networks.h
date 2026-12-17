@@ -57,7 +57,8 @@
 //
 // A switch that fails goes back to the network the panel was on, alone, and
 // the whole list comes back once it has rejoined it or after FALLBACK_MS
-// (switch_timeout_() says why not the whole list at once).
+// (switch_timeout_() says why not the whole list at once), unless a setup
+// from the app has the live list by then (fallback_timeout_()).
 
 #include <array>
 #include <atomic>
