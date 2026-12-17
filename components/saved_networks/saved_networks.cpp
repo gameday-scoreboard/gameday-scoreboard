@@ -312,13 +312,13 @@ void SavedNetworks::note_joined_(const std::string &ssid, const std::string &pas
   }
   if (changed) {
     ESP_LOGI(TAG, "%s is now the first network to try", ssid.c_str());
-    // A new network or password, or the owner's pick (a switch, a setup), is
-    // saved now. A rejoin that only lands on another saved network, which a
-    // flaky network with two in range can do on every drop, waits: the list
-    // is written at most once an hour for it. Lost to a restart first, the
-    // order costs one try of the old front network at boot (ESPHome gives
-    // way after one failed try, apply_()). No save at shutdown: after
-    // Factory Reset ESPHome's saves fail until the restart.
+    // Save a new network or password, or the owner's pick (a switch, a
+    // setup), now. Save a rejoin that only reorders the list within
+    // ORDER_SAVE_MS, so a flaky network with two saved in range costs one
+    // flash write an hour. A restart before then loses the new order, and
+    // the next boot tries the old front network once first (apply_()).
+    // There is no save at shutdown because ESPHome's saves fail after
+    // Factory Reset until the restart.
     if (kind == wifi_list::Front::ORDER && !switched && !was_setup && !fell_back) {
       if (!this->order_unsaved_) {
         this->order_unsaved_ = true;
