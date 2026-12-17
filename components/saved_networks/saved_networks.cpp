@@ -405,7 +405,10 @@ void SavedNetworks::hotspot_timeout_() {
     return;
   }
   ESP_LOGW(TAG, "The network saved on the hotspot page did not connect; back to the saved networks");
-  if (!this->in_setup_)
+  // With every saved network forgotten reapply() does nothing either, and
+  // the network typed stays the only one tried, so its try goes on until it
+  // joins, as after a Forget of the last one.
+  if (!this->in_setup_ && this->count() > 0)
     trying_unsaved(false);
   this->reapply();
 }

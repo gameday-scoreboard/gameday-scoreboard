@@ -530,6 +530,88 @@ static void test_hotspot_try_kept_out_of_the_advert() {
   CHECK(q.live() == "Home");
 }
 
+// Two ways the typo from the hotspot page was still tried after its try
+// ended, so its wrong password counted against the saved networks.
+static void test_hotspot_typo_not_tried_after_its_try() {
+  // The app's setup fails 15 s into the hotspot page's minute. It began with
+  // the typo live, but handing the list back ends the typo's try, so the
+  // panel goes back to Home with the password saved, not to the typo.
+  Panel p;
+  p.wifi.save_wifi_sta("Home", "pw-home");
+  p.boot();
+  p.join();
+  p.boot();  // the router is down: nothing joins
+  p.hotspot_save("Home", "typo");
+  p.run(15000);
+  CHECK(p.app.unsaved);
+  CHECK(p.live_pw() == "Home:typo");
+  p.app.send("Hotel", "pw-wrong");
+  CHECK(p.wifi.radio.get_ssid().str() == "Hotel");
+  p.app.give_up();
+  CHECK(!p.app.unsaved);
+  CHECK(p.live_pw() == "Home:pw-home");
+  CHECK(p.wifi.radio.get_ssid().str() == "Home");
+  CHECK(p.wifi.radio.get_password().str() == "pw-home");
+  // The minute's end has nothing left to do.
+  p.run(SavedNetworks::PENDING_MS);
+  CHECK(!p.app.unsaved);
+  CHECK(p.live_pw() == "Home:pw-home");
+
+  // The same after a restart in the typo's minute: the hand-back keeps the
+  // typo first for the rest of that minute, so its try goes on, and the
+  // panel goes back to it under the gate.
+  Panel r;
+  r.wifi.save_wifi_sta("Home", "pw-home");
+  r.boot();
+  r.join();
+  r.boot();
+  r.hotspot_save("Home", "typo");
+  r.boot();
+  r.run(15000);
+  CHECK(r.app.unsaved);
+  r.app.send("Hotel", "pw-wrong");
+  r.app.give_up();
+  CHECK(r.app.unsaved);
+  CHECK(r.live_pw() == "Home:typo");
+  CHECK(r.wifi.radio.get_password().str() == "typo");
+  r.run(SavedNetworks::PENDING_MS - 15000);
+  CHECK(!r.app.unsaved);
+  CHECK(r.live_pw() == "Home:pw-home");
+
+  // No hotspot page: a failed setup goes back to the network it began on.
+  Panel h;
+  h.wifi.save_wifi_sta("Home", "pw-home");
+  h.boot();
+  h.join();
+  h.wifi.on_air.clear();
+  h.app.send("Hotel", "pw-wrong");
+  h.app.give_up();
+  CHECK(!h.app.unsaved);
+  CHECK(h.wifi.radio.get_ssid().str() == "Home");
+  CHECK(h.wifi.radio.get_password().str() == "pw-home");
+
+  // The only saved network was forgotten, then a typo saved on the hotspot
+  // page. At the minute no saved network is left to go back to, so the typo
+  // stays the one tried and its try goes on until it joins.
+  Panel o;
+  o.wifi.save_wifi_sta("Home", "pw-home");
+  o.boot();
+  o.join();
+  o.nets->forget("Home");
+  o.run(0);
+  CHECK(o.saved().empty());
+  o.wifi.on_air.clear();  // the router goes down
+  o.hotspot_save("Home", "typo");
+  CHECK(o.app.unsaved);
+  o.run(SavedNetworks::PENDING_MS);
+  CHECK(o.saved().empty());
+  CHECK(o.live_pw() == "Home:typo");
+  CHECK(o.app.unsaved);
+  o.join();
+  CHECK(!o.app.unsaved);
+  CHECK(o.saved() == "Home");
+}
+
 // Save on the hotspot page with no network picked, or with more than a
 // network name or password can hold, saves nothing. A blank name with no
 // BSSID matches any open network in range (WiFiScanResult::matches()), so a
@@ -875,6 +957,7 @@ int main() {
   test_hotspot_typo_then_restart();
   test_hotspot_save_that_joins();
   test_hotspot_try_kept_out_of_the_advert();
+  test_hotspot_typo_not_tried_after_its_try();
   test_hotspot_save_needs_a_network();
   test_failed_switch_goes_home();
   test_old_scan_at_the_wrap();
