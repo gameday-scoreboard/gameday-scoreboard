@@ -153,9 +153,11 @@ static void test_frames_wide() {
   CHECK(p.count(0, 29, 10, 33, kGolfCardGreen) > 20);               // the green
   CHECK(p.count(5, 2, 20, 15, kGolfCardFlag) > 100);                // the flag
   CHECK(p.count(5, 2, 20, 15, kGolfWhite) > 5);                     // 15 on it
-  CHECK(p.count(24, 2, 80, 18, kGolfWhite) > 80);                   // GREYSER in 8x16
-  CHECK(p.count(24, 20, 40, 32, kGolfGold) > 5);                    // his place, gold
+  CHECK(p.count(22, 2, 78, 18, kGolfWhite) > 80);                   // GREYSER in 8x16
+  CHECK(p.count(22, 20, 40, 32, kGolfGold) > 5);                    // his place, gold
   CHECK(p.count(80, 1, 128, 33, kGolfRed) > 150);                   // -16 twice the size, red
+  CHECK(p.count(78, 1, 80, 33, kGolfWhite) == 0);                   // a gap between a 7 letter name and -16
+  CHECK(p.count(78, 1, 80, 33, kGolfRed) == 0);
   CHECK(p.count(0, 37, 128, 50, kGolfWhite) > 10);                  // LI on the second row
   CHECK(p.count(100, 37, 128, 50, kGolfRed) > 15);                  // -15
   CHECK(p.count(100, 51, 128, 64, kGolfRed) > 15);                  // -13 on the third
@@ -177,16 +179,16 @@ static void test_frames_change() {
   Pic p(128, 64);
   // 0.3 s: the board as the last turn left it, Greyserman in the strip
   golf_card_draw(p.c, t, 300, 300, true);
-  CHECK(p.count(24, 2, 80, 18, kGolfWhite) > 80);
-  CHECK(p.count(24, 2, 80, 18, kGolferColours[0]) == 0);
+  CHECK(p.count(22, 2, 78, 18, kGolfWhite) > 80);
+  CHECK(p.count(22, 2, 78, 18, kGolferColours[0]) == 0);
   CHECK(p.count(20, 37, 64, 50, kGolferColours[0]) > 10);  // Li second, in his colour
   // 1.1 s: half way, both leaders partly in the strip
   golf_card_draw(p.c, t, 1100, 1100, true);
   CHECK(p.count(0, 0, 128, 34, kGolferColours[0]) > 0);
   // 3.0 s: Li leads, the glint is gone, Greyserman second
   golf_card_draw(p.c, t, 3000, 3000, true);
-  CHECK(p.count(24, 2, 80, 18, kGolferColours[0]) > 30);
-  CHECK(p.count(24, 2, 80, 18, kGolfWhite) == 0);
+  CHECK(p.count(22, 2, 78, 18, kGolferColours[0]) > 30);
+  CHECK(p.count(22, 2, 78, 18, kGolfWhite) == 0);
   CHECK(p.count(20, 37, 64, 50, kGolfWhite) > 30);
   CHECK(p.count(100, 37, 128, 50, kGolfRed) > 15);
   // 1.6 s: Greyserman's score went up, so it flashes blue; the glint lights

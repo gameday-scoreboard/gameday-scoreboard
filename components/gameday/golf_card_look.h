@@ -215,8 +215,8 @@ inline void golf_card_strip(GolfCardCanvas &c, const GolfCardRow &r, int oy, flo
     c.rect(3, 31 + oy, 3, 2, 0x000000);  // the cup
     c.rect(4, 3 + oy, 1, 29, kGolfCardPin);
     golf_card_pennant(c, 5, 3 + oy, 15, 11, r.hole, t);
-    golf_card_text(c, 24, 2 + oy, r.text.name, r.text.name_rgb, GolfCardFont::F16);
-    golf_card_text(c, 24, 20 + oy, r.text.place, r.text.place_rgb, GolfCardFont::F12);
+    golf_card_text(c, 22, 2 + oy, r.text.name, r.text.name_rgb, GolfCardFont::F16);
+    golf_card_text(c, 22, 20 + oy, r.text.place, r.text.place_rgb, GolfCardFont::F12);
     golf_card_text_r(c, W, 1 + oy, r.text.score, score_rgb, GolfCardFont::F16, 2);
   } else {
     c.rect(0, 24 + oy, 7, 4, kGolfCardGreen);
