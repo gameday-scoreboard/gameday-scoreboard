@@ -76,6 +76,16 @@ The tiles take your panel's shape, so a 128x64 panel shows wide tiles and a 128x
 
 If the panel couldn't read the library's list when it started, the Pictures tab comes up empty, or shows only pictures added since, but your pictures are still on the panel. Unplug it and plug it back in, and they come back with their names and order, ahead of any you added since. If the list itself is damaged, they can't come back. To free their space, add any picture, then delete every picture on the tab: the panel removes the ones it couldn't list at the next restart.
 
+:::note[Coming in the next app update]
+The iPhone app gets a **Pictures** tab too, between **Teams** and **Display**, on a panel with the picture library. It has the same tiles and space line, and:
+
+- **+** adds a picture from your phone's photos. A photo opens a fit screen first: **Fill** crops it to the panel's whole shape (drag and pinch to pick the part), **Fit** shows all of it with black at the sides, **Stretch** fills the screen out of shape. Give it a name and tap **Add**. A GIF goes as it is, so make it the right size first.
+- **Select** picks several pictures, **Select all** every one, and **Delete** removes them together.
+- **Tap a picture** for **Show now**, **Edit fit** (a photo only), **Rename** and **Delete picture**.
+
+On a panel without the library, the app has no Pictures tab, and pictures stay on the Pictures card under **Customize**.
+:::
+
 ### Add a video clip
 
 The panel can't play a video, so the device page turns a few seconds of one into a GIF before it sends it. On your phone, open the device page, tap **+ Add** and pick a video from your phone; on a computer, pick or drop a video file. A **Video clip** sheet opens, makes a GIF of the first 3 seconds, and shows it as the panel will:

@@ -85,6 +85,15 @@ esp32:
     sdkconfig_options:
       CONFIG_BT_ALLOCATION_FROM_SPIRAM_FIRST: y
       CONFIG_BT_BLE_DYNAMIC_ENV_MEMORY: y
+      # Bluedroid's BTU and HCI task stacks (4,352 and 2,048 B) in PSRAM, made
+      # each time Bluetooth comes on: setup, and a Wi-Fi drop over 30 s. The
+      # option help (ESP-IDF 5.5.6, bt/host/bluedroid/Kconfig.in) says neither
+      # task touches NVS, which a PSRAM stack can't. The BTC task does and
+      # stays in internal RAM. Needs CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM,
+      # on in this build.
+      CONFIG_BT_BLUEDROID_TASK_STACK_IN_EXT_MEM: y
+      CONFIG_BT_BLUEDROID_BTU_TASK_STACK_IN_EXT_MEM: y
+      CONFIG_BT_BLUEDROID_HCI_TASK_STACK_IN_EXT_MEM: y
       CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC: y
       CONFIG_MBEDTLS_DYNAMIC_BUFFER: n
       # The first time request waits a random 0 to 5 s by default, all of it
