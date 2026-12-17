@@ -65,7 +65,7 @@ Try another network, like your home Wi-Fi or a phone hotspot.
 
 **Why:** the panel needs the time before it can read any scores, and it gets the time from the internet. Some guest, office and school networks block that.
 
-On a network that blocks time servers, the panel sets its clock from ESPN a few seconds after joining and shows today's games instead of **Getting ready**.
+On a network that blocks time servers, the panel sets its clock from ESPN a few seconds after joining and shows today's games instead of **Getting ready**. It checks the clock against ESPN again once a day, and a few minutes after a restart, so the clock stays right for as long as the panel runs there.
 
 **Getting ready** shows only for the first 30 seconds after the panel joins Wi-Fi. If it still has no clock by then, it says why: **Wi-Fi needs a sign-in** on a network that wants you to sign in on a web page, otherwise **No internet**. See the next section.
 
@@ -152,7 +152,7 @@ If it stays dark or keeps restarting, check that it's on the power supply that c
 
 ## The panel goes dark or dim at night
 
-Check **Night schedule** under **Screen** on the device page's Display tab. While it's on, the Home tab says **Night mode until** and the time it ends. Turn the schedule off, change its hours, or set **Screen at night** to On to keep the panel lit at its night brightness.
+Check **Night schedule** under **Schedule** on the device page's Display tab. While it's on, the Home tab says **Night mode until** and the time it ends. Turn the schedule off, change its hours, or set **Screen at night** to On to keep the panel lit at its night brightness.
 
 To light the panel for the rest of one night, press **Turn on for tonight** next to **Night mode until**, or **ON** on the remote.
 

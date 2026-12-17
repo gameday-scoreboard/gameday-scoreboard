@@ -5,6 +5,8 @@
 // The kinds and the owner's setting are celeb_plan.h, each sport's big plays
 // celeb_<sport>.h, the animations celebrate_fx.h.
 #pragma once
+#include <algorithm>
+#include <cstring>
 #include <cstdint>
 #include <string>
 
@@ -326,10 +328,41 @@ inline bool celeb_latched(CelebKind k) { return k == CelebKind::THREE || celeb_i
 // same answer for its label; the host renderer for its own text.
 struct CelebTextPlace {
   int y;         // top of the first line
-  int font;      // 16, 12 or 8: the Spleen size
-  int line2_y;   // top of the second line (the win), -1 when none
+  int font;      // 24, 16, 12 or 8: the Spleen size
+  int line2_y;   // top of the second part (the win's score), -1 when none
 };
-inline CelebTextPlace celeb_text_place(CelebKind kind, int w, int h) {
+
+// A screen two modules tall (128x128): the celebration fills all of it, and
+// the words get bigger letters and lines of their own (celeb_label).
+inline bool celeb_tall(int w, int h) { return w >= 128 && h >= 128; }
+
+// lines and lines2 are how many lines the words and the second part take
+// (celeb_label counts them); only a tall screen uses them, where font is the
+// size celeb_label picked.
+inline CelebTextPlace celeb_text_place(CelebKind kind, int w, int h, int font = 24, int lines = 1, int lines2 = 0) {
+  if (celeb_tall(w, h)) {
+    // Spleen's line height equals its size; the label adds 2 between lines.
+    const int lh = font, block = (lines + lines2) * (lh + 2) - 2;
+    CelebTextPlace t{(h - block) / 2, font, -1};
+    switch (kind) {
+      case CelebKind::TOUCHDOWN:
+        t.y = (h - 22 - block) / 2;  // in the middle of the sky over the goalposts (22 rows)
+        break;
+      case CelebKind::HOME_RUN:
+        t.y = (h * 7 / 16 - block) / 2;  // over the top of the ball's flight
+        break;
+      case CelebKind::THREE:
+        t.y = h - block - 14;  // the ball flies over it to the hoop
+        break;
+      default:
+        if (celeb_is_art(kind))
+          t.y = h + 4;  // the art draws its own title; the words sit off the board
+        break;
+    }
+    if (lines2 > 0 && !celeb_is_art(kind))
+      t.line2_y = t.y + lines * (lh + 2);
+    return t;
+  }
   const bool wide = w >= 128;
   CelebTextPlace t{0, wide ? 16 : 12, -1};
   const int lh = t.font;  // Spleen's line height equals its size
@@ -357,6 +390,96 @@ inline CelebTextPlace celeb_text_place(CelebKind kind, int w, int h) {
       break;
   }
   return t;
+}
+
+namespace detail {
+// Letters in s: UTF-8 lead bytes, so an accented letter counts once.
+inline int celeb_letters(const std::string &s, size_t from = 0, size_t to = std::string::npos) {
+  int n = 0;
+  for (size_t i = from; i < s.size() && i < to; i++)
+    n += ((uint8_t) s[i] & 0xC0) != 0x80;
+  return n;
+}
+// The longest word in s, in letters.
+inline int celeb_longest_word(const std::string &s) {
+  int most = 0;
+  size_t i = 0;
+  while (i < s.size()) {
+    size_t sp = s.find(' ', i);
+    size_t e = sp == std::string::npos ? s.size() : sp;
+    int n = celeb_letters(s, i, e);
+    most = n > most ? n : most;
+    i = e + 1;
+  }
+  return most;
+}
+// s broken at spaces into lines of at most per letters, onto out; returns
+// how many lines. A word longer than a line keeps a line to itself.
+inline int celeb_break(const std::string &s, int per, std::string &out) {
+  int lines = 0, used = 0;
+  size_t i = 0;
+  while (i < s.size()) {
+    size_t sp = s.find(' ', i);
+    size_t e = sp == std::string::npos ? s.size() : sp;
+    const int n = celeb_letters(s, i, e);
+    if (e > i) {
+      if (lines > 0 && used + 1 + n <= per) {
+        out += ' ';
+        used += 1 + n;
+      } else {
+        if (lines > 0)
+          out += '\n';
+        lines++;
+        used = n;
+      }
+      out.append(s, i, e - i);
+    }
+    i = e + 1;
+  }
+  return lines;
+}
+
+// The glyphs spleen_24 carries (gameday-common.yaml lists the same ones):
+// upper case, digits and the marks in a celebration's words and score, as
+// ESPN abbreviations ("TA&M", "M-OH") and the fixed words use them. Text
+// with any other letter takes 8x16, which has every panel glyph.
+inline constexpr const char *kCelebBigGlyphs = " !&'()+-.0123456789:?ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+inline bool celeb_big_glyphs(const std::string &s) {
+  for (char c : s)
+    if (c == '\0' || !std::strchr(kCelebBigGlyphs, c))
+      return false;
+  return true;
+}
+}  // namespace detail
+
+// The label's words and where they go. On a tall screen the words and the
+// second part are broken into lines here, in Spleen 12x24 when every word
+// fits the width and 8x16 when one doesn't ("INTERCEPTION!" is 13 letters,
+// and 12x24 fits 10 across 128) or has a letter 12x24 doesn't carry;
+// elsewhere the label wraps them itself.
+struct CelebLabel {
+  std::string words;  // "\n" between lines
+  CelebTextPlace place;
+};
+inline CelebLabel celeb_label(CelebKind kind, const std::string &text, const std::string &line2, int w, int h) {
+  CelebLabel l;
+  if (!celeb_tall(w, h)) {
+    l.words = line2.empty() ? text : text + "\n" + line2;
+    l.place = celeb_text_place(kind, w, h);
+    return l;
+  }
+  const int longest = std::max(detail::celeb_longest_word(text), detail::celeb_longest_word(line2));
+  const bool big = longest * 12 <= w && detail::celeb_big_glyphs(text) && detail::celeb_big_glyphs(line2);
+  const int font = big ? 24 : 16;
+  const int per = w / (font / 2);  // Spleen is half as wide as it is tall
+  const int lines = detail::celeb_break(text, per, l.words);
+  int lines2 = 0;
+  if (!line2.empty()) {
+    l.words += '\n';
+    lines2 = detail::celeb_break(line2, per, l.words);
+  }
+  l.place = celeb_text_place(kind, w, h, font, lines > 0 ? lines : 1, lines2);
+  return l;
 }
 
 }  // namespace espn

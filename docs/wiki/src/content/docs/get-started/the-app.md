@@ -84,7 +84,11 @@ In both apps the Board follows the device page's Home tab:
 - **Panel on**, **Brightness** and **Showing** sit together, with **Refresh scores**. When **Showing** is on **Effects**, the effect, palette, speed and intensity show under it.
 - **Customize** takes the place of **Message**. On Android it's in **Settings**, next to **Display** and **Device**.
 
-On iPhone, when **Showing** is on **Effects** and the panel has [effect playlists](/using/effects/#effect-playlists), **Effect playlist** shows under the effect controls, as on the device page's Home tab. Pick one to play it from the top, or **None** to stop it. While one plays, the picker names it. Picking an effect, palette, speed or intensity yourself stops it, and the panel keeps your pick. You make and change effect playlists on the device page's **Customize** tab.
+:::note[Coming in the next app update]
+On iPhone, **Home** starts with **Panel on**, **Brightness**, **Showing** and **Refresh scores**, then the mode, as on Android. Under the mode, **Message** has a box and **Show**: type a few words and tap **Show**, and they cross the panel as a banner for 10 seconds, over whatever it shows. The **Customize** row leaves **Home**. The banner with your own seconds, the message card, your pictures, the countdown and Flights are in **Customize**, at the bottom of the **Display** tab.
+:::
+
+On iPhone, when **Showing** is on **Effects** and the panel has [effect playlists](/using/effects/#effect-playlists), **Effect playlist** shows under the effect controls, as on the device page's Home tab. Pick one to play it from the top, or **None** to stop it. While one plays, the picker names it. Picking an effect, palette, speed or intensity yourself stops it, and the panel keeps your pick. You make and change effect playlists on the device page's **Display** tab, under **Pages**.
 
 :::note[Coming in the next app update]
 The Android app gets **Effect playlist** under the effect controls on the Board too.
@@ -201,7 +205,7 @@ On iPhone and Android, setup uses the panel as its second screen: each choice sh
 
 On iPhone, **Add network** under Wi-Fi networks in **Device** lists the networks the panel can see, strongest first, with how strong each signal is, as on the device page. It leaves out the network the panel is on and marks the ones it already knows **Saved**. Tap one to fill in its name, or type the name of a hidden network. **Look again** looks once more. The list shows once the panel runs firmware that sends it. See [Wi-Fi](/using/wifi/#add-a-network-from-the-device-page).
 
-In both apps, Settings has three pages for the panel, like the device page's tabs:
+In both apps, Settings has three pages for the panel. The [device page](/using/device-page/) has its own tabs, **Home**, **Teams**, **Display** and **Device**, with **Pictures** too on a panel with a picture library; its **Display** holds the apps' **Customize** cards, and its banner is on **Home**.
 
 - **Display**: ticker speed, the night schedule (iPhone), the ticker, celebrations and **Between games**. **Showing** moved to the Board. **Celebrations** has a **Celebrations** choice, **Full**, **Subtle** or **Off**, for how big the show is, above **Opponent scores too** (see [Celebrations](/using/device-page/#celebrations)). It shows once the panel runs firmware with that setting.
 - **Customize**: the banner, the message card, your pictures and the date countdown.
@@ -213,6 +217,17 @@ On Android, **Remote** and the panel size come after Wi-Fi networks and before *
 
 :::note[Coming in the next app update]
 In both apps, **Matrix** becomes **Panel size**: one row showing **128x64** or **64x64**. Tap it to see the two sizes, and change it only if you built your own with one 64x64 panel. Two 64x64 side by side count as 128x64. Changing it restarts the panel. The "Not on a single 64x64 panel" hints under **Live pictures** and **Team records** show only on a panel set to 64x64. See [Panel sizes and layouts](/using/panel-sizes/).
+:::
+
+:::note[Coming in the next app update]
+On iPhone, **Device** comes in groups. Each row shows its setting, like the firmware version or the Wi-Fi network, and opens a short page:
+
+- **This panel**: **Name**, with **Rename**, then **Home** (your town and time zone) and **Updates**.
+- **Connections**: **Wi-Fi networks**, with the panel's address and **Network name** at the top, then **Remote** and **Smart home events** (what was **Game events**).
+- **Keep it safe**: **Back up or copy settings**, and **Run setup again**, which is what **Walk through the settings again** was.
+- Then **Panel size**, **Panel health** (what was **Diagnostics**, now with **Log detail**), **Restart and reset**, **Show how to connect when the panel starts** and **FCC information**.
+
+**Teams > When favorites play** has the one **Two favorites at once**, with **Alternate every** under it while it alternates. **Alternate every** is the same timer as **Switch every** in **Live games**, so changing one changes both. **Teams > Live games** says where to find **Two favorites at once**.
 :::
 
 :::note[Coming in the next app update]

@@ -51,6 +51,11 @@ constexpr uint32_t kFlReceiverRetryMs = 60 * 1000;
 // A read older than this isn't drawn: the page says it is looking, or that
 // it can't reach the data.
 constexpr uint32_t kFlStaleMs = 150 * 1000;
+// The page coming up after kFlStaleMs or more down forgets the reads from
+// before (their millis() stamps): 49.7 days on, millis() comes round to them
+// again and they would pass for fresh. down_ms and now_ms are 64-bit
+// millis_64() times, which don't come round.
+inline bool fl_up_forgets(uint64_t down_ms, uint64_t now_ms) { return now_ms - down_ms >= kFlStaleMs; }
 // Routes: one lookup per 15 s at most, only for the card's plane, kept for
 // 3 hours (1 hour for a callsign adsbdb doesn't know).
 constexpr uint32_t kFlRouteGapMs = 15 * 1000;

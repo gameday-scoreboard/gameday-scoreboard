@@ -220,6 +220,7 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   void pending_timeout_();
   void leave_(const std::string &ssid);  // main loop only
   void end_scan_();  // a scan of scan()'s is over; main loop only
+  void forget_scan_later_();  // scanned_ms_ back to 0 SEEN_MS from now; main loop only
   // Puts a scan's networks in scanned_; under mutex_.
   void fill_scanned_(const wifi::wifi_scan_vector_t<wifi::WiFiScanResult> &results);
   // The network the panel is on, read from the driver; blank when on none.

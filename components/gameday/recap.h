@@ -130,6 +130,21 @@ struct RecapWalk {
     return true;
   }
 };
+
+// Live games with the finals rotation up: what to read next. The rescan for
+// a live game goes first once it is due (its wait is over, Refresh Now, or a
+// favorite's kickoff), then a day the rotation still needs (day_due fills the
+// job and says whether there was one), else nothing until the rescan. A day
+// read that failed is the same day again after the back-off (back_due), so
+// with the days first one that keeps failing would hold off a game that
+// kicked off for as long as it fails.
+enum class RecapRead : uint8_t { kWait, kDay, kScan };
+template<typename DayDue> RecapRead recap_next_read(bool rescan_due, DayDue &&day_due) {
+  if (rescan_due)
+    return RecapRead::kScan;
+  return day_due() ? RecapRead::kDay : RecapRead::kWait;
+}
+
 // Game cards in one loop, later today and finals together, shared between
 // the leagues shown. Two logos each, so 22 stays inside the 48-logo cache
 // (four are kept pinned) and a loop does not download the same logos again
