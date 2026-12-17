@@ -988,6 +988,27 @@ static void test_tape() {
   CHECK_EQ((int) m.height + m.reach + m.age, 0);
   CHECK(tape_of("{\"id\":\"7\",\"height\":6.1,\"reach\":740,\"age\":-3}", 7, m));
   CHECK_EQ((int) m.height + m.reach + m.age, 0);
+  // A read leaves the card to the caller, who stamps it
+  CHECK_EQ(o.event, 0u);
+}
+
+// A tape counts only for the fighter and the card it was read for: a
+// champion back in the red corner on a later card is read again, as the age
+// may have gone up a year since (made-up event ids 600001 and 600002)
+static void test_tape_for() {
+  UfcTape t = tape("fixtures/ufc/fighter_2504169.json", 2504169);
+  t.event = 600001;
+  CHECK(ufc_tape_for(t, 2504169, 600001));
+  CHECK(!ufc_tape_for(t, 2504169, 600002));
+  CHECK(!ufc_tape_for(t, 4881999, 600001));
+  CHECK(!ufc_tape_for(t, 0, 600001));
+  // Nothing read yet: no fighter's tape, on any card
+  const UfcTape none;
+  CHECK(!ufc_tape_for(none, 0, 0));
+  CHECK(!ufc_tape_for(none, 2504169, 0));
+  // A tape read before the scoreboard named a card (event 0) is no card's
+  t.event = 0;
+  CHECK(!ufc_tape_for(t, 2504169, 600001));
 }
 
 static std::string when_at(int64_t now) {
@@ -2664,6 +2685,7 @@ int main(int argc, char **argv) {
   test_rounds_said_over();
   test_frames();
   test_tape();
+  test_tape_for();
   test_when();
   test_week_frames();
   test_results();

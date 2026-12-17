@@ -9009,13 +9009,14 @@ void GamedayComponent::run_ufc_job_() {
     return;
   const uint32_t ids[2] = {b.red.id, b.blue.id};
   for (int i = 0; i < 2 && !this->job_moot_; i++) {
-    if (ids[i] == 0 || j.ufc_tape[i].id == ids[i])
+    if (ids[i] == 0 || ::espn::ufc_tape_for(j.ufc_tape[i], ids[i], j.ufc_card.event))
       continue;
     ::espn::ufc_fighter_url(url, sizeof(url), ids[i]);
     ::espn::UfcTape &to = j.ufc_tape[i];
     const uint32_t id = ids[i];
     if (!detail(url, [&to, id](::espn::WxSource &s) { return ::espn::parse_ufc_tape_from(s, id, to); }))
       return;
+    to.event = j.ufc_card.event;
   }
 }
 
