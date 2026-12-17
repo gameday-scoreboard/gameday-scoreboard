@@ -3836,7 +3836,7 @@ void GamedayComponent::leaders_turn_taken() {
   const ::espn::WinChart *c = this->win_charts_.find(this->game_.event_id);
   if (c == nullptr)
     return ::espn::WinPlot{};
-  return ::espn::win_plot(*c, w, h, this->game_.state == ::espn::GameState::POST);
+  return ::espn::win_plot(*c, this->game_.team_home, w, h, this->game_.state == ::espn::GameState::POST);
 }
 
 // Worker: the summary document, 400 KB to 1.2 MB, streamed through the

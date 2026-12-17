@@ -259,9 +259,9 @@ static void test_plot() {
   cs->read(football("p", 1, "10:00", 70), fc);   // 300 s, column 10
   cs->read(football("p", 2, "15:00", 40), fc);   // 900 s, column 32
   const WinChart *c = cs->find("p");
-  CHECK(!win_plot(*c, 128, 42, false).ok);
+  CHECK(!win_plot(*c, false, 128, 42, false).ok);
   cs->read(football("p", 2, "0:00", 30), fc);    // halftime, 1800 s, column 64
-  WinPlot p = win_plot(*c, 128, 42, false);
+  WinPlot p = win_plot(*c, false, 128, 42, false);
   CHECK(p.ok && p.w == 128 && p.h == 42 && p.mid == 21);
   CHECK(p.y[0] == -1 && p.y[1] == -1);
   CHECK(p.y[2] == win_row(60, 42));
@@ -276,24 +276,24 @@ static void test_plot() {
   // Quarter lines at 32, 64 and 96
   CHECK(p.nticks == 3 && p.ticks[0] == 32 && p.ticks[1] == 64 && p.ticks[2] == 96);
   // The final carries the last point to the right edge
-  WinPlot f = win_plot(*c, 128, 42, true);
+  WinPlot f = win_plot(*c, false, 128, 42, true);
   CHECK(f.y[127] == win_row(30, 42));
   // Q4 5:37 at 2%: column 116
   cs->read(football("p", 4, "5:37", 2), fc);
-  p = win_plot(*c, 128, 42, false);
+  p = win_plot(*c, false, 128, 42, false);
   CHECK(p.y[116] == win_row(2, 42) && p.y[117] == -1);
   // A single panel: two columns' worth of game a column, the later point wins
-  WinPlot n = win_plot(*c, 64, 46, false);
+  WinPlot n = win_plot(*c, false, 64, 46, false);
   CHECK(n.ok && n.y[1] == win_row(60, 46) && n.y[5] == win_row(70, 46) && n.y[58] == win_row(2, 46));
   CHECK(n.ticks[0] == 16);
   // Overtime: the span grows by a slot, so the end of regulation moves left
   cs->read(football("p", 5, "10:00", 80), fc);  // 3900 s of 4500
-  p = win_plot(*c, 128, 42, false);
+  p = win_plot(*c, false, 128, 42, false);
   CHECK(p.y[3900 * 128 / 4500] == win_row(80, 42));
   CHECK(p.nticks == 4 && p.ticks[3] == 3600 * 128 / 4500);
   // Sizes it can't draw
-  CHECK(!win_plot(*c, 200, 42, false).ok);
-  CHECK(!win_plot(*c, 128, 4, false).ok);
+  CHECK(!win_plot(*c, false, 200, 42, false).ok);
+  CHECK(!win_plot(*c, false, 128, 4, false).ok);
   delete cs;
 }
 
@@ -316,6 +316,41 @@ static void test_due() {
   CHECK(!win_chart_due(h));
 }
 
+// Two favorites in one game: the board can follow it from either side, and
+// ESPN's chance is for the side followed. Every point is kept for the side
+// the game was first read from, and the plot is laid out for the side the
+// board follows now.
+static GameSnapshot side(bool home, const char *clock, int period, int pct) {
+  GameSnapshot g = football("s", period, clock, pct);
+  g.team_home = home;
+  return g;
+}
+
+static void test_sides() {
+  WinCharts *cs = new WinCharts();
+  WinClock fc = win_clock(League::NFL, side(false, "15:00", 1, 50));
+  cs->read(side(false, "14:00", 1, 30), fc);  // away 30%, 60 s, column 2
+  cs->read(side(true, "13:00", 1, 70), fc);   // home 70% is away 30%, 120 s, column 4
+  cs->read(side(true, "10:00", 1, 80), fc);   // away 20%, 300 s, column 10
+  cs->read(side(false, "15:00", 2, 40), fc);  // away 40%, 900 s, column 32
+  const WinChart *c = cs->find("s");
+  CHECK(c != nullptr && !c->home && c->n == 4);
+  CHECK(c->pct[0] == 30 && c->pct[1] == 30 && c->pct[2] == 20 && c->pct[3] == 40);
+  WinPlot away = win_plot(*c, false, 128, 42, false);
+  CHECK(away.ok && away.y[2] == win_row(30, 42) && away.y[4] == win_row(30, 42));
+  CHECK(away.y[10] == win_row(20, 42) && away.y[32] == win_row(40, 42));
+  WinPlot home = win_plot(*c, true, 128, 42, false);
+  CHECK(home.ok && home.y[2] == win_row(70, 42) && home.y[4] == win_row(70, 42));
+  CHECK(home.y[10] == win_row(80, 42) && home.y[32] == win_row(60, 42));
+  // A game first read from the home side keeps home's chance
+  GameSnapshot h = football("h", 1, "14:00", 65);
+  h.team_home = true;
+  cs->read(h, fc);
+  const WinChart *hc = cs->find("h");
+  CHECK(hc != nullptr && hc->home && hc->n == 1 && hc->pct[0] == 65);
+  delete cs;
+}
+
 int main() {
   test_game_secs();
   test_out_of_range();
@@ -324,6 +359,7 @@ int main() {
   test_full();
   test_games();
   test_plot();
+  test_sides();
   test_due();
   printf("win chart: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;

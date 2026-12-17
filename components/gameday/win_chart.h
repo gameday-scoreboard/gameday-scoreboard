@@ -84,9 +84,13 @@ struct WinChart {
   char event[24]{};
   WinClock clock;
   uint8_t last_period{0};
+  // The side pct is for: the side the board followed when the game was
+  // first read. Two favorites in one game can follow it from either side,
+  // so a reading from the other side is kept as 100 minus it.
+  bool home{false};
   uint16_t n{0};
   uint16_t secs[kPoints]{};
-  uint8_t pct[kPoints]{};  // our side, 1 to 99
+  uint8_t pct[kPoints]{};  // home's side if home, else away's, 1 to 99
   uint32_t used{0};        // WinCharts' counter when last read, for which goes
 };
 
@@ -126,11 +130,12 @@ struct WinCharts {
       memset(c->event, 0, sizeof(c->event));
       memcpy(c->event, g.event_id.c_str(), g.event_id.size());
       c->last_period = 0;
+      c->home = g.team_home;
       c->n = 0;
     }
     c->clock = clk;
     c->used = ++this->tick;
-    const uint8_t pct = (uint8_t) g.team_win_pct;
+    const uint8_t pct = (uint8_t) (g.team_home == c->home ? g.team_win_pct : 100 - g.team_win_pct);
     if (g.period > c->last_period && g.period < 256) {
       c->last_period = (uint8_t) g.period;
       this->version++;
@@ -191,9 +196,10 @@ struct WinPlot {
 // turn: fewer is a game the panel joined at the half.
 constexpr int kWinPlotMinCols = 4;
 
-// Lays the chart out. A column takes the last point in it; the line carries
+// Lays the chart out for the side the board follows now (home): our side
+// above the middle. A column takes the last point in it; the line carries
 // on between points, and to the right edge once the game is over (final).
-inline WinPlot win_plot(const WinChart &c, int w, int h, bool final) {
+inline WinPlot win_plot(const WinChart &c, bool home, int w, int h, bool final) {
   WinPlot p;
   for (int8_t &v : p.y)
     v = -1;
@@ -212,7 +218,7 @@ inline WinPlot win_plot(const WinChart &c, int w, int h, bool final) {
       x = w - 1;
     if (p.y[x] < 0)
       filled++;
-    p.y[x] = (int8_t) win_row(c.pct[i], h);
+    p.y[x] = (int8_t) win_row(home == c.home ? c.pct[i] : 100 - c.pct[i], h);
     if (first < 0)
       first = x;
     last = x;
