@@ -1,8 +1,9 @@
 // What the boot screen shows while the panel is off Wi-Fi (startup.h:
-// off_wifi_screen, off_wifi_lines, BootQrTurns, boot_typed_network), run the
-// way boot_refresh in firmware/pages/boot.yaml runs them: twice a second, the
-// facts read from the Wi-Fi state, TypedJoin for a network typed by hand,
-// and the turns kept from one poll to the next.
+// off_wifi_screen, off_wifi_lines, BootQrTurns, boot_typed_network) and
+// once it is on (on_wifi_screen, on_wifi_lines), run the way boot_refresh in
+// firmware/pages/boot.yaml runs them: twice a second, the facts read from
+// the Wi-Fi state, TypedJoin for a network typed by hand, and the turns kept
+// from one poll to the next.
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -11,10 +12,14 @@
 
 using espn::BootLines;
 using espn::BootQrTurns;
+using espn::BootAddress;
 using espn::CantJoin;
 using espn::OffWifi;
 using espn::OffWifiFacts;
 using espn::OffWifiScreen;
+using espn::OnWifi;
+using espn::OnWifiFacts;
+using espn::OnWifiScreen;
 using espn::TypedJoin;
 
 static int checks = 0, failures = 0;
@@ -474,11 +479,127 @@ static void stories() {
   }
 }
 
+static void on_wifi_screens() {
+  struct Row {
+    const char *what;
+    OnWifiFacts f;
+    bool wide;
+    OnWifi screen;
+    int owner;
+    bool extra, side, mark;
+  };
+  // joined_on, button, captive, holding, invite, qr, addr, invited, hotspot_setup, screen_dark
+  const Row rows[] = {
+      {"the joined moment covers the invitation", {true, false, false, false, true, true, false, false, true, false},
+       true, OnWifi::JOINED, 0, false, false, false},
+      {"the boot button ends it", {true, true, false, false, true, true, false, false, true, false},
+       true, OnWifi::BUTTON, espn::QR_BUTTON, true, true, false},
+      {"the button on a sign-in Wi-Fi: no QR", {false, true, true, false, false, false, false, true, false, false},
+       true, OnWifi::BUTTON, 0, false, false, false},
+      {"a sign-in page beats the invitation", {false, false, true, false, true, true, false, false, true, false},
+       true, OnWifi::SIGN_IN, espn::QR_SIGN_IN, false, true, false},
+      {"sign-in on 64 px", {false, false, true, false, false, false, false, true, false, false},
+       false, OnWifi::SIGN_IN, espn::QR_SIGN_IN, false, false, false},
+      {"holding for the first scoreboard", {false, false, false, true, true, true, false, false, true, false},
+       true, OnWifi::LOADING, 0, false, false, false},
+      {"the invitation with its QR, marked", {false, false, false, false, true, true, false, true, true, false},
+       true, OnWifi::INVITE, espn::QR_INVITED, false, true, true},
+      {"the invitation from the app, marked", {false, false, false, false, true, false, false, false, false, false},
+       true, OnWifi::INVITE, 0, false, false, true},
+      {"shown again this join: not marked twice", {false, false, false, false, true, true, false, true, false, false},
+       false, OnWifi::INVITE, espn::QR_INVITED, false, false, false},
+      {"a dark screen: not marked", {false, false, false, false, true, true, false, false, true, true},
+       false, OnWifi::INVITE, espn::QR_INVITED, false, false, false},
+      {"the address", {false, false, false, false, false, false, true, true, false, false},
+       true, OnWifi::ADDRESS, 0, false, false, false},
+      {"nothing to show: Loading", {false, false, false, false, false, false, false, true, false, false},
+       true, OnWifi::LOADING, 0, false, false, false},
+  };
+  for (const Row &r : rows) {
+    const OnWifiScreen s = espn::on_wifi_screen(r.f, r.wide);
+    const bool ok = s.what == r.screen && s.owner == r.owner && s.extra == r.extra && s.side == r.side &&
+                    s.mark_invited == r.mark;
+    if (!ok)
+      std::printf("  %s: got %d owner %d extra %d side %d mark %d\n", r.what, (int) s.what, s.owner, s.extra, s.side,
+                  s.mark_invited);
+    check(ok, r.what);
+  }
+}
+
+static void on_wifi_text() {
+  BootAddress a, odd, short_name;
+  espn::boot_address(a, "gameday-2f6a70", "192.168.1.63");
+  espn::boot_address(odd, "scoreboard-in-the-garage", "10.0.0.7");
+  espn::boot_address(short_name, "den", "10.0.0.8");
+  check(!std::strcmp(a.h1, "gameday-") && !std::strcmp(a.h2, "2f6a70.local") && !std::strcmp(a.or_ip, "or 192.168.1.63"),
+        "the address splits after its dash");
+  check(!std::strcmp(odd.h1, "scoreboard-in-the-garage.local") && odd.h2[0] == '\0',
+        "a name that won't split stays on one line");
+  check(!std::strcmp(short_name.h1, "den.local") && short_name.h2[0] == '\0', "a short name isn't split");
+  struct Row {
+    const char *what;
+    OnWifi screen;
+    int owner;
+    int frame;
+    bool wide;
+    const BootAddress *a;
+    const char *l0, *l1, *l2, *l3;
+    bool qr, busy;
+  };
+  const Row rows[] = {
+      {"joined: blank under the moment", OnWifi::JOINED, 0, 0, true, &a, "", "", "", "", false, false},
+      {"button 64: the words", OnWifi::BUTTON, espn::QR_BUTTON, 0, false, &a, "Scan to open", "settings", "or type the",
+       "address", false, false},
+      {"button 64: the QR alone", OnWifi::BUTTON, espn::QR_BUTTON, 1, false, &a, "", "", "", "", true, false},
+      {"button 64: the address", OnWifi::BUTTON, espn::QR_BUTTON, 2, false, &a, "gameday-", "2f6a70.local",
+       "192.168.1.63", "", false, false},
+      {"button 128: the address beside the QR", OnWifi::BUTTON, espn::QR_BUTTON, 1, true, &a, "gameday-",
+       "2f6a70.local", "192.168.1.63", "", true, false},
+      {"button 128, a name that won't split", OnWifi::BUTTON, espn::QR_BUTTON, 2, true, &odd,
+       "scoreboard-in-the-garage.local", "10.0.0.7", "", "", true, false},
+      {"button on sign-in, 128", OnWifi::BUTTON, 0, 0, true, &a, "In a browser, open", "gameday-2f6a70.local",
+       "or 192.168.1.63", "", false, false},
+      {"button on sign-in, 64", OnWifi::BUTTON, 0, 0, false, &a, "gameday-", "2f6a70.local", "192.168.1.63", "", false,
+       false},
+      {"button on sign-in, 64, a short name", OnWifi::BUTTON, 0, 0, false, &short_name, "Open", "den.local", "10.0.0.8",
+       "", false, false},
+      {"sign-in 64: the words", OnWifi::SIGN_IN, espn::QR_SIGN_IN, 0, false, &a, "Wi-Fi needs", "sign-in",
+       "use home or", "a hotspot", false, false},
+      {"sign-in 64: the QR", OnWifi::SIGN_IN, espn::QR_SIGN_IN, 1, false, &a, "Wi-Fi needs", "sign-in", "use home or",
+       "a hotspot", true, false},
+      {"invitation 64: the words", OnWifi::INVITE, espn::QR_INVITED, 0, false, &a, "Scan to", "pick a team", "", "",
+       false, false},
+      {"invitation 64: the QR", OnWifi::INVITE, espn::QR_INVITED, 1, false, &a, "", "", "", "", true, false},
+      {"invitation 128: the QR beside", OnWifi::INVITE, espn::QR_INVITED, 0, true, &a, "Scan to", "pick a team", "", "",
+       true, false},
+      {"from the app, 64", OnWifi::INVITE, 0, 0, false, &a, "Next:", "Pick a team", "in the app", "", false, false},
+      {"from the app, 128", OnWifi::INVITE, 0, 0, true, &a, "Next:", "Pick a team", "in the Game Day app", "", false,
+       false},
+      {"address 64", OnWifi::ADDRESS, 0, 0, false, &a, "Browser:", "gameday-", "2f6a70.local", "", false, false},
+      {"address 128", OnWifi::ADDRESS, 0, 0, true, &a, "Open in a browser", "gameday-2f6a70.local", "", "", false,
+       false},
+      {"Loading 64", OnWifi::LOADING, 0, 0, false, &a, "", "Loading", "Bears", "", false, true},
+      {"Loading 128", OnWifi::LOADING, 0, 0, true, &a, "", "Loading scores", "Bears", "", false, true},
+  };
+  for (const Row &r : rows) {
+    const OnWifiScreen s{r.screen, r.owner, r.owner == espn::QR_BUTTON, false, false};
+    const BootLines l = espn::on_wifi_lines(s, r.frame, r.wide, *r.a, "Bears");
+    const bool ok = !std::strcmp(l.line[0], r.l0) && !std::strcmp(l.line[1], r.l1) && !std::strcmp(l.line[2], r.l2) &&
+                    !std::strcmp(l.line[3], r.l3) && l.qr == r.qr && l.busy == r.busy;
+    if (!ok)
+      std::printf("  %s: [%s|%s|%s|%s] qr %d busy %d\n", r.what, l.line[0], l.line[1], l.line[2], l.line[3], l.qr,
+                  l.busy);
+    check(ok, r.what);
+  }
+}
+
 int main() {
   turn_timing();
   typed_rule();
   screens();
   stories();
+  on_wifi_screens();
+  on_wifi_text();
   std::printf("boot screen: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

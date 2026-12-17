@@ -447,22 +447,11 @@ script:
             }
             return name;
           };
-          // The address as up to two lines of 12 characters, split after the
-          // dash in gameday-2f6a70.local. A name that will not split that way
-          // stays on one line and scrolls, slowly.
-          // Built, and copied into boot_set_lines, on each poll while the
-          // overlay is up: about a minute after a join or the boot button,
-          // never under the board.
-          const std::string host = id(gameday_ctl).hostname() + ".local";
-          std::string h1 = host, h2;
-          if (host.size() > 12) {
-            const size_t dash = host.rfind('-');
-            if (dash != std::string::npos && dash + 1 <= 12 && host.size() - dash - 1 <= 12) {
-              h1 = host.substr(0, dash + 1);
-              h2 = host.substr(dash + 1);
-            }
-          }
           if (w->is_connected()) {
+            // On Wi-Fi: which screen, its turns and its lines are
+            // espn::on_wifi_screen and espn::on_wifi_lines
+            // (components/gameday/startup.h, tests/test_boot_screen.cpp).
+            // This reads the facts, does what they change here and draws it.
             bool moment = false;
             if (id(boot_ip_shown_ms) == 0) {
               // A new join: every boot, and any network the panel was not on
@@ -515,97 +504,49 @@ script:
             }
             id(boot_last_connected_ms) = millis() == 0 ? 1 : millis();
             typed_join.clear();
+            ::espn::OnWifiFacts f;
+            f.joined_on = id(boot_joined_on);
             // boot_show_address keeps the button's address up for 20 s, and
             // boot_check's twice a second polls must not swap it back.
-            if (id(boot_joined_on) && !via_button && !id(boot_show_address).is_running()) {
-              // The joined moment covers the lines; the turns start after it.
-              id(boot_qr_cycle).execute(0, false);
-              id(boot_view).execute(false, false);
-              id(boot_set_lines).execute("", "", "", "", false);
-            } else if (via_button || id(boot_show_address).is_running()) {
-              // Boot button hold.
-              std::string ip;
-              for (auto &a : w->wifi_sta_ip_addresses()) {
-                if (a.is_set() && a.is_ip4()) {
-                  char buf[48];
-                  a.str_to(buf);
-                  ip = buf;
-                  break;
-                }
-              }
-              // The panel's QR, then the address and IP to type. On 64 they
-              // take turns: the words (5 s), the QR (8 s), the address
-              // (5 s). On 128 the QR stays on the left and the right half
-              // goes from the words to the address. A Wi-Fi that wants a
-              // sign-in often keeps phones from reaching the panel, so
-              // there the address alone, full width, as before.
-              const bool qr = !id(gameday_ctl).captive();
-              id(boot_qr_cycle).execute(qr ? 6 : 0, qr);
-              const int frame = id(boot_qr_frame);
-              id(boot_view).execute(wide && qr, qr && (wide || frame == 1));
-              if (!qr && wide)
-                id(boot_set_lines).execute("In a browser, open", host, "or " + ip, "", false);
-              else if (!qr)
-                id(boot_set_lines).execute(h2.empty() ? "Open" : h1, h2.empty() ? h1 : h2, ip, "", false);
-              else if (frame == 1 && !wide)
-                id(boot_set_lines).execute("", "", "", "", false);
-              else if (frame == 0)
-                id(boot_set_lines).execute("Scan to open", "settings", "or type the", "address", false);
-              else
-                id(boot_set_lines).execute(h1, h2.empty() ? ip : h2, h2.empty() ? "" : ip, "", false);
-            } else if (id(gameday_ctl).captive()) {
-              // On Wi-Fi, but it holds everything behind a sign-in page
-              // (components/gameday/captive.h). The panel can't sign in, so
-              // send the owner to another network: the QR opens the app,
-              // which hands the panel a home network or a phone hotspot.
-              id(boot_qr_cycle).execute(5, false);
-              id(boot_view).execute(wide, wide || id(boot_qr_frame) == 1);
-              id(boot_set_lines).execute("Wi-Fi needs", "sign-in", "use home or", "a hotspot", false);
-            } else if (id(boot_hold_since_ms) != 0) {
+            f.button = via_button || id(boot_show_address).is_running();
+            f.captive = id(gameday_ctl).captive();
+            f.holding = id(boot_hold_since_ms) != 0;
+            f.invite = id(boot_join_invite);
+            f.qr = id(boot_join_qr);
+            f.addr = id(boot_join_addr);
+            f.invited = id(boot_invited);
+            f.hotspot_setup = id(boot_hotspot_setup);
+            f.screen_dark = f.invite && id(gameday_ctl).screen_dark();
+            const ::espn::OnWifiScreen s = ::espn::on_wifi_screen(f, wide);
+            if (s.mark_invited) {
+              id(boot_invited) = true;
+              id(boot_hotspot_setup) = false;
+              id(boot_invited_save).execute();
+            }
+            if (s.what == ::espn::OnWifi::LOADING) {
+              // Holding for the first scoreboard, or nothing to show: a
+              // panel with nothing to show, or back on its network after a
+              // drop, hides straight away and only flashes this here.
               id(boot_hold_view).execute();
             } else {
-              // After the joined moment: the invitation, the address, or
-              // the board (see the hide timers below). A panel with nothing
-              // to show, or back on its network after a drop, hides
-              // straight away and only flashes the hold view here.
-              const bool qr = id(boot_join_qr);
-              if (id(boot_join_invite)) {
-                // Not while the screen is dark (the night schedule, the
-                // panel turned off): nobody saw it, so it waits for a
-                // later boot. The hotspot flag goes with it, also on a panel
-                // invited before (it gets the invitation again after a
-                // hotspot setup), so it shows once; this join keeps its QR
-                // through boot_join_qr.
-                if ((!id(boot_invited) || id(boot_hotspot_setup)) && !id(gameday_ctl).screen_dark()) {
-                  id(boot_invited) = true;
-                  id(boot_hotspot_setup) = false;
-                  id(boot_invited_save).execute();
+              id(boot_qr_cycle).execute(s.owner, s.extra);
+              // The address only for the screens that write it, on the
+              // stack: nothing allocated on the twice a second polls.
+              ::espn::BootAddress addr;
+              addr.host[0] = addr.h1[0] = addr.h2[0] = addr.ip[0] = addr.or_ip[0] = '\0';
+              if (s.what == ::espn::OnWifi::BUTTON || s.what == ::espn::OnWifi::ADDRESS) {
+                char ip[48] = "";
+                for (auto &a : w->wifi_sta_ip_addresses()) {
+                  if (a.is_set() && a.is_ip4()) {
+                    a.str_to(ip);
+                    break;
+                  }
                 }
-                if (!qr) {
-                  // Set up from the app, which is open on the phone that
-                  // did it: no QR and no address.
-                  id(boot_qr_cycle).execute(0, false);
-                  id(boot_view).execute(false, false);
-                  id(boot_set_lines).execute("Next:", "Pick a team", wide ? "in the Game Day app" : "in the app", "",
-                                             false);
-                } else {
-                  // The panel's own page: on 64 the words (5 s), then the
-                  // QR (8 s); on 128 the QR stays beside them.
-                  id(boot_qr_cycle).execute(1, false);
-                  const bool show_qr = wide || id(boot_qr_frame) == 1;
-                  id(boot_view).execute(wide, show_qr);
-                  if (show_qr && !wide)
-                    id(boot_set_lines).execute("", "", "", "", false);
-                  else
-                    id(boot_set_lines).execute("Scan to", "pick a team", "", "", false);
-                }
-              } else if (id(boot_join_addr)) {
-                id(boot_qr_cycle).execute(0, false);
-                id(boot_view).execute(false, false);
-                id(boot_set_lines).execute(wide ? "Open in a browser" : "Browser:", wide ? host : h1, wide ? "" : h2, "", false);
-              } else {
-                id(boot_hold_view).execute();
+                ::espn::boot_address(addr, App.get_name().c_str(), ip);
               }
+              const ::espn::BootLines l = ::espn::on_wifi_lines(s, id(boot_qr_frame), wide, addr, "");
+              id(boot_view).execute(s.side, l.qr);
+              id(boot_set_lines).execute(l.line[0], l.line[1], l.line[2], l.line[3], l.busy);
             }
             if (id(boot_ip_shown_ms) == 0) {
               id(boot_ip_shown_ms) = millis() == 0 ? 1 : millis();
@@ -621,8 +562,7 @@ script:
             }
             // Holding for the first scoreboard: boot_hide ends the hold once
             // the board is ready or the cap has run out.
-            if (id(boot_hold_since_ms) != 0 && !via_button && !id(boot_show_address).is_running() &&
-                !id(gameday_ctl).boot_hold(id(boot_hold_since_ms)))
+            if (id(boot_hold_since_ms) != 0 && !f.button && !id(gameday_ctl).boot_hold(id(boot_hold_since_ms)))
               id(boot_hide).execute();
           } else {
             // Off Wi-Fi: which screen, its turns and its lines are
@@ -710,7 +650,9 @@ script:
           // "Loading scores" and what: the team, "live NFL games", "your teams"
           // (components/gameday/showing.h). A long name scrolls.
           const bool wide = lv_disp_get_hor_res(lv_disp_get_default()) >= 128;
-          id(boot_set_lines).execute("", wide ? "Loading scores" : "Loading", id(gameday_ctl).looking_for(), "", true);
+          const std::string what = id(gameday_ctl).looking_for();
+          const ::espn::BootLines l = ::espn::loading_lines(wide, what.c_str());
+          id(boot_set_lines).execute(l.line[0], l.line[1], l.line[2], l.line[3], l.busy);
 
   - id: boot_hide
     then:
