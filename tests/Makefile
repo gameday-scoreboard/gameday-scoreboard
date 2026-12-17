@@ -15,7 +15,7 @@ endif
 # parsers read (fixtures/espn_fields.json, scripts/espn_fixture_trim.py).
 PYTHON ?= python3
 
-TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_wake_day build/test_schedule_walk build/test_flights build/test_flights_radar build/test_flights_sky build/test_flights_board build/test_flights_trip build/test_flights_rare build/test_flights_empty build/test_frame_bands build/test_weather_page build/test_weather_sky build/test_weather_big build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_racing_big build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_typed_join build/test_boot_button build/test_score_strip build/test_sport_turn build/test_panel_shape build/test_frame_rows build/test_frame_guard
+TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_wake_day build/test_schedule_walk build/test_flights build/test_flights_radar build/test_flights_sky build/test_flights_board build/test_flights_trip build/test_flights_rare build/test_flights_empty build/test_frame_bands build/test_weather_page build/test_weather_sky build/test_weather_big build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_racing_big build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_typed_join build/test_boot_button build/test_boot_screen build/test_score_strip build/test_sport_turn build/test_panel_shape build/test_frame_rows build/test_frame_guard
 # The media library's store (media_store.cpp).
 TEST_PROGRAMS += build/test_media_store build/test_media_store_asan
 # Shared storage (components/storage) and the Waveshare flash map.
@@ -89,6 +89,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_hotspot_page
 	./build/test_typed_join
 	./build/test_boot_button
+	./build/test_boot_screen
 
 programs: $(TEST_PROGRAMS)
 
@@ -460,6 +461,11 @@ build/test_hotspot_page: test_hotspot_page.cpp ../components/gameday/hotspot_pag
 build/test_typed_join: test_typed_join.cpp ../components/gameday/typed_join.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_typed_join.cpp -o $@ $(LDFLAGS)
+
+# What the boot screen shows off Wi-Fi, and its text and QR turns.
+build/test_boot_screen: test_boot_screen.cpp $(PARSER_OBJS) ../components/gameday/startup.h ../components/gameday/typed_join.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_boot_screen.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # Holding the button: what letting go does at each hold time, and the hold
 # lighting a panel the night schedule has dark.
