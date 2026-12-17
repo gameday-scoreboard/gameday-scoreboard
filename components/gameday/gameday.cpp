@@ -143,6 +143,10 @@ static void forget_rtc_after_power() {
 // ESPN's edge returns 403 to most unfamiliar agents, ESPHome's own among
 // them, but accepts curl.
 static const char *const USER_AGENT = "curl/8.0";
+// What every ESPN read accepts, and the reply headers it keeps (lower case,
+// as the readers ask for them).
+static const char *const ESPN_ACCEPT = "application/json";
+static const char *const ESPN_KEEP[] = {"retry-after", "content-encoding"};
 // adsb.lol and adsbdb ask callers to say who they are.
 #ifdef ESPHOME_PROJECT_VERSION
 static const char *const FL_USER_AGENT = "GameDayScoreboard/" ESPHOME_PROJECT_VERSION " (+https://gameday-scoreboard.com)";
@@ -267,15 +271,12 @@ class EspnConn {
   EspnConn(const EspnConn &) = delete;
   EspnConn &operator=(const EspnConn &) = delete;
 
-  // Sends a GET. Returns the reply once its headers are in, whatever its
+  // Sends a GET, asking for gzip when gzip is set, with open_()'s headers
+  // (ESPN_ACCEPT, the client's USER_AGENT) and keeping the reply headers
+  // ESPN_KEEP names. Returns the reply once its headers are in, whatever its
   // status, or nullptr when no answer came. A request on a connection the
   // server had already closed gets one more try on a new connection.
-  // headers and collect must outlive the connection (the component's lists):
-  // the client keeps the headers it was last given and skips setting the
-  // same list again.
-  std::shared_ptr<http_request::HttpContainer> get(const std::string &url,
-                                                   const std::vector<http_request::Header> &headers,
-                                                   const std::vector<std::string> &collect, uint32_t timeout_ms);
+  std::shared_ptr<http_request::HttpContainer> get(const std::string &url, bool gzip, uint32_t timeout_ms);
   // Connections opened so far.
   uint32_t connects() const { return this->connects_; }
   // A client is set up, open or not: its buffers are held.
@@ -286,7 +287,6 @@ class EspnConn {
       esp_http_client_cleanup(this->client_);
     this->client_ = nullptr;
     this->live_ = false;
-    this->headers_set_ = nullptr;
   }
 
  private:
@@ -294,11 +294,11 @@ class EspnConn {
   static esp_err_t event_(esp_http_client_event_t *evt);
 
   esp_http_client_handle_t client_{nullptr};
-  // While a reply's headers come in: the reply, and the headers to keep.
+  // While a reply's headers come in, the reply that keeps them.
   Reply *reply_{nullptr};
-  const std::vector<std::string> *collect_{nullptr};
-  // The header list set on client_, nullptr when none is yet.
-  const std::vector<http_request::Header> *headers_set_{nullptr};
+  // Whether client_ asks for gzip now; set with the client, changed only when
+  // a read wants the other (setting a header frees and copies its value).
+  bool gzip_set_{false};
   bool live_{false};  // a connection is open from an earlier read
   bool https_{false};  // the client was set up for https (its certificates)
   uint32_t connects_{0};
@@ -363,22 +363,18 @@ esp_err_t EspnConn::event_(esp_http_client_event_t *evt) {
     return ESP_OK;
   if (evt->event_id == HTTP_EVENT_ON_CONNECTED)
     self->connects_++;
-  else if (evt->event_id == HTTP_EVENT_ON_HEADER && self->reply_ != nullptr && self->collect_ != nullptr &&
-           evt->header_key != nullptr && evt->header_value != nullptr) {
-    std::string name = str_lower_case(evt->header_key);
-    for (const auto &c : *self->collect_)
-      if (c == name) {
-        self->reply_->add_header(std::move(name), evt->header_value);
+  else if (evt->event_id == HTTP_EVENT_ON_HEADER && self->reply_ != nullptr && evt->header_key != nullptr &&
+           evt->header_value != nullptr) {
+    for (const char *keep : ESPN_KEEP)
+      if (strcasecmp(evt->header_key, keep) == 0) {
+        self->reply_->add_header(keep, evt->header_value);
         break;
       }
   }
   return ESP_OK;
 }
 
-std::shared_ptr<http_request::HttpContainer> EspnConn::get(const std::string &url,
-                                                           const std::vector<http_request::Header> &headers,
-                                                           const std::vector<std::string> &collect,
-                                                           uint32_t timeout_ms) {
+std::shared_ptr<http_request::HttpContainer> EspnConn::get(const std::string &url, bool gzip, uint32_t timeout_ms) {
   if (!network::is_connected())
     return nullptr;
   // The client changes host by itself (esp_http_client_set_url closes the
@@ -406,29 +402,29 @@ std::shared_ptr<http_request::HttpContainer> EspnConn::get(const std::string &ur
       if (this->client_ == nullptr)
         return nullptr;
       this->https_ = https;
-      this->headers_set_ = nullptr;
+      esp_http_client_set_header(this->client_, "Accept", ESPN_ACCEPT);
+      this->gzip_set_ = false;
     } else if (esp_http_client_set_url(this->client_, url.c_str()) != ESP_OK) {
       return nullptr;
     }
-    // Headers stay set on the client from one read to the next. Setting
-    // one again frees its value and copies it anew (IDF's http_header_set),
-    // so only a change of list sets them.
-    if (this->headers_set_ != &headers) {
-      esp_http_client_delete_header(this->client_, "Accept-Encoding");
-      for (const auto &h : headers)
-        esp_http_client_set_header(this->client_, h.name.c_str(), h.value.c_str());
-      this->headers_set_ = &headers;
+    // Headers stay set on the client from one read to the next, so only a
+    // change of gzip touches them: setting one frees its value and copies it
+    // anew (IDF's http_header_set), in internal RAM.
+    if (gzip != this->gzip_set_) {
+      if (gzip)
+        esp_http_client_set_header(this->client_, "Accept-Encoding", "gzip");
+      else
+        esp_http_client_delete_header(this->client_, "Accept-Encoding");
+      this->gzip_set_ = gzip;
     }
     esp_http_client_set_timeout_ms(this->client_, (int) timeout_ms);
     auto reply = std::make_shared<Reply>(this->client_, &this->live_);
     this->reply_ = reply.get();
-    this->collect_ = &collect;
     const bool reused = this->live_;
     int64_t length = -1;
     if (esp_http_client_open(this->client_, 0) == ESP_OK)
       length = esp_http_client_fetch_headers(this->client_);
     this->reply_ = nullptr;
-    this->collect_ = nullptr;
     const int status = esp_http_client_get_status_code(this->client_);
     if (length >= 0 && status > 0) {
       this->live_ = true;
@@ -617,10 +613,6 @@ static void on_wifi_disconnected(void *, esp_event_base_t, int32_t, void *data) 
 
 void GamedayComponent::setup() {
   this->loop_task_ = xTaskGetCurrentTaskHandle();  // setup() runs on the loop task
-  auto &lists = this->espn_lists_;
-  lists.headers[0] = {{"User-Agent", USER_AGENT}, {"Accept", "application/json"}};
-  lists.headers[1] = {{"User-Agent", USER_AGENT}, {"Accept", "application/json"}, {"Accept-Encoding", "gzip"}};
-  lists.collect = {"retry-after", "content-encoding"};
 #ifdef USE_PSRAM
   ::espn::set_json_allocator(&json_psram);
 #endif
@@ -5073,17 +5065,26 @@ bool GamedayComponent::live_leagues_changed_(const std::vector<League> &before) 
 
 std::shared_ptr<http_request::HttpContainer> GamedayComponent::open_(const std::string &url, const EspnFetch *fetch,
                                                                      EspnConn *conn) {
-  const auto &headers = this->espn_lists_.headers[fetch != nullptr && fetch->work() != nullptr ? 1 : 0];
+  const bool gzip = fetch != nullptr && fetch->work() != nullptr;
   this->espn_requests_++;
   // A read on another connection closes this task's kept one first, so two
   // are never open at once.
   EspnConn *kept = this->kept_conn_();
   if (kept != nullptr && kept != conn)
     kept->close();
-  const auto &collect = this->espn_lists_.collect;
   const uint32_t had = conn != nullptr ? conn->connects() : 0;
-  auto container = conn != nullptr ? conn->get(url, headers, collect, this->http_->get_timeout())
-                                   : this->http_->get(url, headers, collect);
+  std::shared_ptr<http_request::HttpContainer> container;
+  if (conn != nullptr) {
+    // A kept connection sets its headers from constants (EspnConn::get), so
+    // the reads of a live game build no header lists.
+    container = conn->get(url, gzip, this->http_->get_timeout());
+  } else {
+    // http_request takes lists; it sets up a new client for each read anyway.
+    std::vector<http_request::Header> headers = {{"User-Agent", USER_AGENT}, {"Accept", ESPN_ACCEPT}};
+    if (gzip)
+      headers.push_back({"Accept-Encoding", "gzip"});
+    container = this->http_->get(url, headers, {ESPN_KEEP[0], ESPN_KEEP[1]});
+  }
   // A read through http_request opens its own connection, when it gets an
   // answer; a kept one counts each connect it made (EspnConn::event_).
   this->espn_conns_ += conn != nullptr ? conn->connects() - had : (container != nullptr ? 1 : 0);
