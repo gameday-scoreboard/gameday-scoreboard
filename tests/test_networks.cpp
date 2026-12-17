@@ -1,11 +1,14 @@
-// Host tests for the saved Wi-Fi network list (components/saved_networks/network_list.h)
-// and the setup window after "Reset Wi-Fi" (setup_window.h).
+// Host tests for the saved Wi-Fi network list (components/saved_networks/network_list.h),
+// the setup window after "Reset Wi-Fi" (setup_window.h) and why a panel that
+// lost its network can't get back on it (lost_reason.h).
 // Build with `make` in tests/.
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <string>
 
+#include "lost_reason.h"
 #include "network_list.h"
 #include "setup_window.h"
 
@@ -634,6 +637,81 @@ static void test_add_second() {
   CHECK(names(l) == "Home,Cabin");
 }
 
+// Steps a fresh state through the events in order and returns the reason.
+static LostReason after(std::initializer_list<LostEvent> events) {
+  uint8_t s = 0;
+  for (LostEvent e : events)
+    s = lost_step(s, e);
+  return lost_reason(s);
+}
+
+static void test_lost_reason() {
+  using E = LostEvent;
+  using R = LostReason;
+  // Nothing known yet: just dropped, or a scan that showed the network.
+  CHECK(after({}) == R::UNKNOWN);
+  CHECK(after({E::SCAN_SEEN}) == R::UNKNOWN);
+  // Router off or out of range: the scan has none of the saved networks.
+  CHECK(after({E::SCAN_NOT_SEEN}) == R::NOT_SEEN);
+  CHECK(after({E::SCAN_SEEN, E::SCAN_NOT_SEEN}) == R::NOT_SEEN);
+  // A changed password: in the scan, then the handshake fails, twice.
+  CHECK(after({E::SCAN_SEEN, E::JOIN_FAILED}) == R::UNKNOWN);
+  CHECK(after({E::SCAN_SEEN, E::JOIN_FAILED, E::JOIN_FAILED}) == R::JOIN_FAILS);
+  // ESPHome scans again between rounds of tries; a scan that shows the
+  // network keeps the count.
+  CHECK(after({E::SCAN_SEEN, E::JOIN_FAILED, E::SCAN_SEEN, E::JOIN_FAILED}) == R::JOIN_FAILS);
+  CHECK(after({E::SCAN_SEEN, E::JOIN_FAILED, E::JOIN_FAILED, E::SCAN_SEEN}) == R::JOIN_FAILS);
+  // Many failures stay JOIN_FAILS: the count stops at two and never wraps
+  // into the scan bits.
+  {
+    uint8_t s = 0;
+    for (int i = 0; i < 300; i++)
+      s = lost_step(s, E::JOIN_FAILED);
+    CHECK(lost_reason(s) == R::JOIN_FAILS);
+    CHECK(lost_fails(s) == JOIN_FAILS_NEEDED);
+    CHECK((s & LOST_SCAN_MASK) == LOST_SCAN_SEEN);
+  }
+  // The router went off after the password failures: the scan without it
+  // wins, and the count starts again.
+  CHECK(after({E::JOIN_FAILED, E::JOIN_FAILED, E::SCAN_NOT_SEEN}) == R::NOT_SEEN);
+  CHECK(after({E::JOIN_FAILED, E::SCAN_NOT_SEEN, E::JOIN_FAILED}) == R::UNKNOWN);
+  // A failed join means the network was there.
+  CHECK(after({E::SCAN_NOT_SEEN, E::JOIN_FAILED}) == R::UNKNOWN);
+  CHECK(after({E::SCAN_NOT_SEEN, E::JOIN_FAILED, E::JOIN_FAILED}) == R::JOIN_FAILS);
+  // Back on a network, or the app's handover began or ended: start over.
+  CHECK(after({E::JOIN_FAILED, E::JOIN_FAILED, E::START_OVER}) == R::UNKNOWN);
+  CHECK(after({E::SCAN_NOT_SEEN, E::START_OVER}) == R::UNKNOWN);
+  CHECK(lost_step(0x0E, E::START_OVER) == 0);
+  // The count after a connect starts from zero.
+  CHECK(after({E::JOIN_FAILED, E::START_OVER, E::JOIN_FAILED}) == R::UNKNOWN);
+
+  // Which disconnect reasons are failed joins (numbers from ESP-IDF 5.5's
+  // esp_wifi_types_generic.h). A wrong WPA2 password, a wrong WPA3 password,
+  // and a router changed to a security the panel can't use are; the drop
+  // itself, a network not found, one too weak and a leave are not.
+  CHECK(join_failure(15));   // 4-way handshake timeout
+  CHECK(join_failure(204));  // handshake timeout
+  CHECK(join_failure(202));  // auth fail
+  CHECK(join_failure(210));  // no AP with a compatible security
+  CHECK(join_failure(211));  // no AP above the auth mode threshold
+  CHECK(join_failure(2) && join_failure(14) && join_failure(23) && join_failure(203) && join_failure(205));
+  CHECK(!join_failure(200));  // beacon timeout: the drop
+  CHECK(!join_failure(201));  // no AP found
+  CHECK(!join_failure(212));  // too weak
+  CHECK(!join_failure(8));    // assoc leave, ESPHome's own
+  CHECK(!join_failure(0));
+  CHECK(!join_failure(255));
+  CHECK(!join_failure(15 + 256));  // ESP-IDF's reason is 16 bits; no wrap onto 15
+
+  // The advert's flags byte, worked out by hand: 0x80 always, 0x01 with a
+  // saved network, the reason times 2 on top.
+  CHECK(advert_flags(false, R::UNKNOWN) == 0x80);
+  CHECK(advert_flags(false, R::JOIN_FAILS) == 0x80);
+  CHECK(advert_flags(true, R::UNKNOWN) == 0x81);
+  CHECK(advert_flags(true, R::NOT_SEEN) == 0x83);
+  CHECK(advert_flags(true, R::JOIN_FAILS) == 0x85);
+}
+
 int main() {
   test_add_second();
   test_put_front_and_order();
@@ -653,6 +731,7 @@ int main() {
   test_forget_the_last_then_add();
   test_forget_leaves_now();
   test_setup_window();
+  test_lost_reason();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }
