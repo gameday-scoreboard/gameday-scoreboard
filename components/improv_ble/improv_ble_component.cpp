@@ -836,7 +836,11 @@ void ImprovBLEComponent::handle_get_wifi_networks_() {
   }
   this->networks_scan_empty_ = false;
   wifi_scan_config_t config{};
-  config.show_hidden = false;
+  // Networks that hide their name too, as in the Wi-Fi component's own
+  // scans: off Wi-Fi this scan also tells the advert whether a saved network
+  // is in range (components/saved_networks), and a hidden saved one missing
+  // from it read as out of range. The list sent leaves them out.
+  config.show_hidden = true;
   config.scan_type = WIFI_SCAN_TYPE_ACTIVE;
   config.scan_time.active.min = 100;
   config.scan_time.active.max = 300;
@@ -857,6 +861,8 @@ void ImprovBLEComponent::on_wifi_connect_state(StringRef ssid, std::span<const u
     this->joined_since_handover_ = true;
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
     this->lost_handover_ = false;
+    this->lost_unsaved_ = false;
+    this->lost_quiet_until_ = 0;
     this->lost_event_(wifi_list::LostEvent::START_OVER);
     this->check_lost_reason_();
 #endif
@@ -883,12 +889,32 @@ void ImprovBLEComponent::lost_event_(wifi_list::LostEvent e) {
 }
 
 void ImprovBLEComponent::lost_note_(wifi_list::LostEvent e) {
+  const uint32_t now = millis();
+  // A quiet that is over is cleared, so a turn of millis() later it can't
+  // read as ahead again (wifi_list::quiet_over()). Only the value read here:
+  // a new one set meanwhile stays.
+  uint32_t quiet = this->lost_quiet_until_.load();
+  if (quiet != 0 && wifi_list::quiet_over(quiet, now) && this->lost_quiet_until_.compare_exchange_strong(quiet, 0))
+    quiet = 0;
   wifi_list::LostGate g;
   g.handover = this->lost_handover_.load();
+  g.unsaved = this->lost_unsaved_.load();
   g.link_up = this->lost_link_up_.load();
-  g.quiet_until_ms = this->lost_quiet_until_.load();
-  if (wifi_list::lost_counts(g, e, millis()))
+  g.quiet_until_ms = quiet;
+  if (wifi_list::lost_counts(g, e, now))
     this->lost_event_(e);
+}
+
+void ImprovBLEComponent::set_trying_unsaved(bool trying) {
+  // Nothing to end: a join ended it already, or nothing was tried.
+  if (!trying && !this->lost_unsaved_.load())
+    return;
+  // The failure of the last join can still be on its way.
+  if (!trying)
+    this->lost_quiet_until_ = std::max<uint32_t>(millis() + wifi_list::HANDOVER_QUIET_MS, 1);
+  this->lost_unsaved_ = trying;
+  this->lost_event_(wifi_list::LostEvent::START_OVER);
+  this->check_lost_reason_();
 }
 
 void ImprovBLEComponent::on_wifi_event_(void *arg, esp_event_base_t base, int32_t id, void *data) {

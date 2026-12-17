@@ -42,6 +42,16 @@ static void names_to(const NetworkList &list, char *buf, size_t size) {
     n += snprintf(buf + n, size - n, "%s%s", i == 0 ? "" : ", ", list.nets[i].ssid);
 }
 
+// A network that isn't saved yet is being tried, or that try is over: its
+// failed joins stay out of the Bluetooth advert's reason, which is about the
+// saved networks (lost_reason.h). A join ends it too, in improv_ble.
+static void trying_unsaved(bool trying) {
+#ifdef USE_IMPROV_BLE
+  if (improv_ble::global_improv_component != nullptr)
+    improv_ble::global_improv_component->set_trying_unsaved(trying);
+#endif
+}
+
 void SavedNetworks::setup() {
   global_saved_networks = this;
   // v2 added slot_hash. v1 only ever ran on bench panels before release; a
@@ -119,8 +129,10 @@ void SavedNetworks::setup() {
   if (this->list_.count == 0 && w->has_sta() && w->get_sta().get_ssid().empty())
     w->set_sta(setup_network());
   this->apply_();
-  if (this->pending_.ssid[0] != '\0')
+  if (this->pending_.ssid[0] != '\0') {
+    trying_unsaved(true);
     this->set_timeout("pending", PENDING_MS, [this]() { this->pending_timeout_(); });
+  }
 }
 
 void SavedNetworks::reapply() {
@@ -150,6 +162,7 @@ void SavedNetworks::pending_timeout_() {
   ESP_LOGW(TAG, "A network set up since the last boot did not connect; back to the saved ones");
   ESP_LOGI(TAG, "The network set up was %s", this->pending_.ssid);
   this->pending_ = {};
+  trying_unsaved(false);
   this->reapply();
 }
 
@@ -357,6 +370,7 @@ bool SavedNetworks::hotspot_save(const std::string &ssid, const std::string &pas
     auto *w = wifi::global_wifi_component;
     if (w == nullptr)
       return;
+    trying_unsaved(true);
     w->save_wifi_sta(ssid.c_str(), password.c_str());
     this->set_timeout("hotspot", PENDING_MS, [this]() { this->hotspot_timeout_(); });
   });
@@ -364,16 +378,22 @@ bool SavedNetworks::hotspot_save(const std::string &ssid, const std::string &pas
 }
 
 // In setup after "Reset Wi-Fi" reapply() does nothing: the setup window
-// decides when the panel goes back to its saved networks.
+// decides when the panel goes back to its saved networks, by restarting, and
+// until then only the network typed is tried.
 void SavedNetworks::hotspot_timeout_() {
   auto *w = wifi::global_wifi_component;
-  if (w == nullptr || w->is_connected() || this->switching_)
+  if (w == nullptr || w->is_connected() || this->switching_) {
+    // On a network, or a switch has the live list now.
+    trying_unsaved(false);
     return;
+  }
   if (app_provisioning()) {
     this->set_timeout("hotspot", 10000, [this]() { this->hotspot_timeout_(); });
     return;
   }
   ESP_LOGW(TAG, "The network saved on the hotspot page did not connect; back to the saved networks");
+  if (!this->in_setup_)
+    trying_unsaved(false);
   this->reapply();
 }
 
@@ -405,6 +425,7 @@ AddResult SavedNetworks::add(const std::string &ssid, const std::string &passwor
     if (ssid == this->pending_.ssid) {
       this->pending_ = {};
       this->cancel_timeout("pending");
+      trying_unsaved(false);
     }
     this->save_();
     // Into the live list, so a drop from this network can land on it. Not
@@ -432,7 +453,11 @@ void SavedNetworks::scan() {
     w->set_keep_scan_results(true);
 #ifdef USE_ESP32
     wifi_scan_config_t config{};
-    config.show_hidden = false;
+    // As the component's own scans: networks that hide their name too. Its
+    // results reach the advert's reason (on_wifi_scan_results()) when the
+    // panel drops off Wi-Fi before they land, where a hidden saved network
+    // missing from them read as out of range.
+    config.show_hidden = true;
     config.scan_type = WIFI_SCAN_TYPE_ACTIVE;
     config.scan_time.active.min = 100;
     config.scan_time.active.max = 300;

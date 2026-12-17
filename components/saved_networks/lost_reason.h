@@ -44,8 +44,9 @@ enum class LostEvent : uint8_t {
   SCAN_NOT_SEEN,  // a scan finished without any of them, or found nothing at all
   SCAN_ONLY_HIDDEN,  // without any of them, but with a network that hides its name
   JOIN_FAILED,    // a join failed for a reason join_failure() accepts
-  START_OVER,     // on a network again, or the app's handover began or ended:
-                  // what came before is about other networks
+  START_OVER,     // on a network again, or the app's handover or a try of a
+                  // network not saved yet began or ended: what came before
+                  // is about other networks
 };
 
 static constexpr uint8_t JOIN_FAILS_NEEDED = 2;
@@ -127,8 +128,12 @@ inline bool join_failure(uint16_t reason) {
 // Which events count, given what else the panel is doing:
 // - While the app hands the panel a network (improv_ble's 30 seconds), a
 //   failed join is the app's network, not a saved one.
-// - For HANDOVER_QUIET_MS after the app's network fails, the failure of its
-//   last try can still be on its way from the event task.
+// - While a network that isn't saved yet is tried (the hotspot page's Save,
+//   for a minute, or one saved there before a restart, the first minute
+//   after it; components/saved_networks), a failed join is that network's.
+//   A typo there is not a saved network's changed password.
+// - For HANDOVER_QUIET_MS after either try ends, the failure of its last
+//   join can still be on its way from the event task.
 // - On a network, a scan says nothing about why it would be lost.
 // improv_ble keeps each field in a std::atomic, read on whichever task the
 // event arrives.
@@ -136,17 +141,29 @@ static constexpr uint32_t HANDOVER_QUIET_MS = 3000;
 
 struct LostGate {
   bool handover = false;        // the app's network is being tried
+  bool unsaved = false;         // a network not saved yet is being tried
   bool link_up = false;         // the station is connected to a network
-  uint32_t quiet_until_ms = 0;  // 0, or when the quiet after a failed handover ends
+  uint32_t quiet_until_ms = 0;  // 0, or when the quiet after a try ends
 };
+
+// The quiet is over: none set, its end reached, or an end further away than
+// a quiet ever is. A deadline is never set more than HANDOVER_QUIET_MS ahead,
+// so one further off is one that passed long ago: about 24.9 days on, the
+// signed difference alone reads it as ahead again, for half of each turn of
+// millis(). Signed, so a quiet across millis() coming round still holds.
+inline bool quiet_over(uint32_t quiet_until_ms, uint32_t now_ms) {
+  if (quiet_until_ms == 0)
+    return true;
+  const int32_t left = (int32_t) (quiet_until_ms - now_ms);
+  return left <= 0 || left > (int32_t) HANDOVER_QUIET_MS;
+}
 
 inline bool lost_counts(const LostGate &g, LostEvent e, uint32_t now_ms) {
   switch (e) {
     case LostEvent::JOIN_FAILED:
-      if (g.handover)
+      if (g.handover || g.unsaved)
         return false;
-      // Signed difference, so the quiet holds across millis() coming round.
-      return g.quiet_until_ms == 0 || (int32_t) (g.quiet_until_ms - now_ms) <= 0;
+      return quiet_over(g.quiet_until_ms, now_ms);
     case LostEvent::SCAN_SEEN:
     case LostEvent::SCAN_NOT_SEEN:
     case LostEvent::SCAN_ONLY_HIDDEN:
