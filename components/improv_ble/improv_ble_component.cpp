@@ -601,11 +601,28 @@ void ImprovBLEComponent::on_wifi_connect_timeout_() {
     // password offline until a power cycle and kept the offline restart in
     // gameday-common.yaml from firing. The handover narrowed the live list
     // to the new network, so the other saved networks come back too.
-    if (this->restore_networks_)
+    wifi::WiFiAP back = this->restore_sta_;
+    if (this->restore_networks_) {
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+      const bool unsaved = this->lost_unsaved_.load();
+#endif
       this->restore_networks_();
-    else
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+      // The handover began during the hotspot page's minute, so restore_sta_
+      // is the network typed there. Handing the list back ended that try
+      // (saved_networks apply_()), and joining it again now would count its
+      // wrong password against the saved networks once the quiet is over.
+      // The front saved network instead, as the hotspot minute's end does.
+      if (unsaved && !this->lost_unsaved_.load()) {
+        const wifi::WiFiAP front = wifi::global_wifi_component->get_sta();
+        if (!front.get_ssid().empty())
+          back = front;
+      }
+#endif
+    } else {
       wifi::global_wifi_component->set_sta(this->restore_sta_);
-    wifi::global_wifi_component->start_connecting(this->restore_sta_);
+    }
+    wifi::global_wifi_component->start_connecting(back);
   } else {
     // A new panel, nothing to go back to: back to setup, as upstream.
     wifi::global_wifi_component->clear_sta();

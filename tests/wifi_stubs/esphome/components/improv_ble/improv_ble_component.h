@@ -55,11 +55,18 @@ class ImprovBLEComponent {
   }
   void give_up() {
     auto *w = wifi::global_wifi_component;
-    if (this->restore_networks_)
+    wifi::WiFiAP back = this->restore_;
+    if (this->restore_networks_) {
+      // A hand-back that ended the hotspot page's try goes to the front
+      // saved network, not the network typed there.
+      const bool was_unsaved = this->unsaved;
       this->restore_networks_();
-    else
+      if (was_unsaved && !this->unsaved && !w->get_sta().get_ssid().empty())
+        back = w->get_sta();
+    } else {
       w->set_sta(this->restore_);
-    w->radio = this->restore_;  // start_connecting()
+    }
+    w->radio = back;  // start_connecting()
     this->state_ = improv::STATE_AUTHORIZED;
   }
   void succeeded() {
