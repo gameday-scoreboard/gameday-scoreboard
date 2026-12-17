@@ -363,7 +363,8 @@ static void stories() {
     p.wide = true;
     p.ap_active = true;
     p.now = 1000;
-    p.hold(40000, [](const Shot &s) { return s.s.what == OffWifi::SETUP; });
+    check(p.hold(40000, [](const Shot &s) { return s.s.what == OffWifi::SETUP; }),
+          "typed: setup before a network is typed");
     p.has_sta = true;
     p.ssid = "Home";
     p.password = "wrong";
@@ -381,7 +382,8 @@ static void stories() {
     Panel p;
     p.ap_active = true;
     p.now = 1000;
-    p.hold(20000, [](const Shot &s) { return s.s.what == OffWifi::SETUP; });
+    check(p.hold(20000, [](const Shot &s) { return s.s.what == OffWifi::SETUP; }),
+          "app: setup before the app hands a network over");
     p.provisioning = true;
     p.has_sta = true;
     p.ssid = "Home";
@@ -453,7 +455,8 @@ static void stories() {
     p.ever_connected = true;
     p.ap_active = true;
     p.now = 600000;
-    p.hold(620000, [](const Shot &s) { return s.s.what == OffWifi::LOST; });
+    check(p.hold(620000, [](const Shot &s) { return s.s.what == OffWifi::LOST; }),
+          "mid-outage handover: Lost before the app starts");
     p.provisioning = true;
     p.ssid = "New router";
     check(p.hold(640000, [](const Shot &s) {
