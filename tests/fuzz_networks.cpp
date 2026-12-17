@@ -187,11 +187,19 @@ void step(Input &in, NetworkList &list, Model &m) {
       require(changed || kind != Front::ORDER, "front_change() said reorder where put_front() changed nothing");
       require(!changed || kind != Front::SAME, "front_change() said same where put_front() changed the list");
       if (changed && kind == Front::ORDER) {
+        // The same entries, moved: each one appears as often after as
+        // before. A list from flash can hold a name twice.
         require(list.count == before.count, "a reorder changed the count");
         for (size_t i = 0; i < before.count; i++) {
-          const int at = find(list, before.nets[i].ssid);
-          require(at >= 0 && strcmp(list.nets[at].password, before.nets[i].password) == 0,
-                  "a reorder lost a network or changed a password");
+          auto same = [&before, i](const Network &n) {
+            return strcmp(n.ssid, before.nets[i].ssid) == 0 && strcmp(n.password, before.nets[i].password) == 0;
+          };
+          int was = 0, now = 0;
+          for (size_t j = 0; j < before.count; j++) {
+            was += same(before.nets[j]);
+            now += same(list.nets[j]);
+          }
+          require(was == now, "a reorder lost a network or changed a password");
         }
       }
       break;
