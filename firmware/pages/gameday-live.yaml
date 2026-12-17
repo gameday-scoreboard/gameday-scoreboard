@@ -1149,10 +1149,10 @@ script:
             return;
           }
           id(gd_wpc_ready) = true;
-          auto put = [](lv_obj_t *lbl, const std::string &text) {
+          auto put = [](lv_obj_t *lbl, const char *text) {
             const char *cur = lv_label_get_text(lbl);
-            if (cur == nullptr || text != cur)
-              lv_label_set_text(lbl, text.c_str());
+            if (cur == nullptr || strcmp(text, cur) != 0)
+              lv_label_set_text(lbl, text);
           };
           // A team color lifted until its brightest channel is at least 0xC0,
           // then that at a third for the fill.
@@ -1184,35 +1184,46 @@ script:
           // alone when half a single panel can't hold it (Spleen: 6 px a
           // character in spleen_12, 5 in spleen_8).
           const int room = (W / 2 - 1) / (wide ? 6 : 5);
-          auto side = [room](const std::string &abbr, int score) -> std::string {
-            const std::string n = std::to_string(score);
-            if ((int) (abbr.size() + 1 + n.size()) <= room)
-              return abbr + " " + n;
-            if ((int) (abbr.size() + n.size()) <= room)
-              return abbr + n;
-            return abbr;
+          auto side = [room](char *out, size_t cap, const std::string &abbr, int score) {
+            char n[12];
+            const int nl = snprintf(n, sizeof(n), "%d", score);
+            const int al = (int) abbr.size();
+            if (al + 1 + nl <= room)
+              snprintf(out, cap, "%s %s", abbr.c_str(), n);
+            else if (al + nl <= room)
+              snprintf(out, cap, "%s%s", abbr.c_str(), n);
+            else
+              snprintf(out, cap, "%s", abbr.c_str());
           };
-          put(team, side(team_abbr, team_score));
-          put(opp, side(opponent_abbr, opponent_score));
+          char text[24];
+          side(text, sizeof(text), team_abbr, team_score);
+          put(team, text);
+          side(text, sizeof(text), opponent_abbr, opponent_score);
+          put(opp, text);
           lv_obj_set_pos(team, 1, 0);
           lv_obj_set_width(team, W / 2 - 1);
           lv_obj_set_pos(opp, W / 2, 0);
           lv_obj_set_width(opp, W / 2 - 1);
           lv_obj_set_pos(cv, 0, top);
+          // The canvas holds 128 x 46; the box shows the chart's own W x H
+          // of it from the top left, so nothing hangs past the card.
+          lv_image_set_inner_align(cv, LV_IMAGE_ALIGN_TOP_LEFT);
+          lv_obj_set_size(cv, W, H);
           static bool drawn = false;
           static uint32_t drawn_ver = 0;
           static int drawn_w = 0;
           static uint32_t drawn_tc = 0, drawn_oc = 0;
-          static std::string drawn_key;
-          const std::string key = team_abbr + "/" + opponent_abbr + "/" + game_state;
+          static char drawn_key[24] = "";
+          char key[24];
+          snprintf(key, sizeof(key), "%s/%s/%s", team_abbr.c_str(), opponent_abbr.c_str(), game_state.c_str());
           const uint32_t ver = id(gameday_ctl).win_chart_version();
-          if (!drawn || ver != drawn_ver || W != drawn_w || tc != drawn_tc || oc != drawn_oc || key != drawn_key) {
+          if (!drawn || ver != drawn_ver || W != drawn_w || tc != drawn_tc || oc != drawn_oc || strcmp(key, drawn_key) != 0) {
             drawn = true;
             drawn_ver = ver;
             drawn_w = W;
             drawn_tc = tc;
             drawn_oc = oc;
-            drawn_key = key;
+            snprintf(drawn_key, sizeof(drawn_key), "%s", key);
             lv_canvas_fill_bg(cv, lv_color_hex(0x000000), LV_OPA_COVER);
             auto px = [&](int x, int y, uint32_t c) {
               if (x >= 0 && x < W && x < 128 && y >= 0 && y < H && y < 46)
