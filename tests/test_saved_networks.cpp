@@ -615,6 +615,33 @@ static void test_app_setup_fails_during_fallback() {
   CHECK(p.live() == "Home,iPhone,Library,Friend,Cabin");
 }
 
+// Off Wi-Fi, each scan tells improv_ble whether one of the saved networks was
+// in it, half of why the Bluetooth advert says the panel can't get back on
+// (lost_reason.h). On Wi-Fi it says nothing.
+static void test_scans_tell_the_advert() {
+  Panel p;
+  five_saved(p);
+  p.boot();  // the router is down: nothing joins
+  CHECK(!p.wifi.is_connected());
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Neighbor", -40), wifi::WiFiScanResult("Library", -70)});
+  CHECK(p.app.scans_seen == 1);
+  CHECK(p.app.scans_not_seen == 0);
+  // Only other people's networks, a hidden one, and a name that only starts
+  // like a saved one.
+  p.nets->on_wifi_scan_results(
+      {wifi::WiFiScanResult("Neighbor", -40), wifi::WiFiScanResult("", -50), wifi::WiFiScanResult("Home 5G", -45)});
+  CHECK(p.app.scans_seen == 1);
+  CHECK(p.app.scans_not_seen == 1);
+  p.nets->on_wifi_scan_results({});
+  CHECK(p.app.scans_not_seen == 2);
+  p.join();
+  CHECK(p.wifi.is_connected());
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Neighbor", -40)});
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Home", -40)});
+  CHECK(p.app.scans_seen == 1);
+  CHECK(p.app.scans_not_seen == 2);
+}
+
 int main() {
   test_reset_stays_in_setup();
   test_joining_ends_setup();
@@ -638,6 +665,7 @@ int main() {
   test_failed_switch_unknown_home();
   test_app_setup_during_fallback();
   test_app_setup_fails_during_fallback();
+  test_scans_tell_the_advert();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }
