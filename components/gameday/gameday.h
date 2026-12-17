@@ -1776,6 +1776,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ESPPreferenceObject pref;
     lv_obj_t *canvas{nullptr};
     bool big_tried{false};  // a screen-sized picture for the strip or the square was asked for (ufc_frame_)
+    // Each row's hash of the last frame, so only the rows that changed are
+    // sent to the panel (frame_rows.h). Main loop only.
+    ::espn::FrameRows rows;
     bool on{false};  // the page is up on a lit screen
     uint32_t tick_ms{0};
     uint32_t frame_ms{0};
