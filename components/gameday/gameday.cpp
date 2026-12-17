@@ -212,12 +212,6 @@ static const uint32_t FAV_SIDE_INTERVAL = 30 * 1000;
 // the 30 s ESPN keeps an idle connection, and it gives the 5 to 12 KB of
 // internal heap back soon after the game ends.
 static const uint32_t KEPT_CONN_IDLE_MS = 15 * 1000;
-// A fetch task's kept adsb.lol connection (fl_conn_()) closes after this
-// long without a read: past the 60 s between Flights reads with no key.
-// adsb.lol kept an idle connection open over 200 s (12/16); adsbdb (65 s)
-// and wheretheiss.at (2 s) close theirs before their next read, so those
-// read on a connection of their own as before.
-static const uint32_t FL_CONN_IDLE_MS = 70 * 1000;
 
 // One ESPN read's gzip state, made before the request goes out. It takes the
 // inflater's 44 KB (gz::Work: a 32 KB window, the decompressor, 1 KB of
@@ -397,10 +391,8 @@ std::shared_ptr<http_request::HttpContainer> EspnConn::get(const std::string &ur
     } else if (esp_http_client_set_url(this->client_, url.c_str()) != ESP_OK) {
       return nullptr;
     }
-    // Headers stay set on the client from one read to the next: drop those
-    // a read sends only sometimes (gzip to ESPN, the owner's adsb.lol key).
+    // Headers stay set on the client from one read to the next.
     esp_http_client_delete_header(this->client_, "Accept-Encoding");
-    esp_http_client_delete_header(this->client_, "x-api-key");
     for (const auto &h : headers)
       esp_http_client_set_header(this->client_, h.name.c_str(), h.value.c_str());
     esp_http_client_set_timeout_ms(this->client_, (int) timeout_ms);
@@ -5859,14 +5851,6 @@ EspnConn *GamedayComponent::kept_conn_() {
   return nullptr;
 }
 
-EspnConn *GamedayComponent::fl_conn_() {
-  TaskHandle_t me = xTaskGetCurrentTaskHandle();
-  for (auto &s : this->fetch_slots_)
-    if (s.task.is_created() && s.task.get_handle() == me)
-      return s.fl_conn;
-  return nullptr;
-}
-
 void GamedayComponent::worker_(void *arg) {
   auto *slot = static_cast<FetchSlot *>(arg);
   GamedayComponent *self = slot->owner;
@@ -5874,15 +5858,9 @@ void GamedayComponent::worker_(void *arg) {
   // task runs, which is for good.
   EspnConn conn;
   slot->conn = &conn;
-  EspnConn fl;
-  slot->fl_conn = &fl;
   while (true) {
     uint32_t mine = self->worker_seq_;
     const bool keep = self->job_.keep_conn;
-    // Kept only from one adsb.lol read to the next: any other job closes it
-    // first, so it never sits open beside that job's own connection.
-    if (self->job_.need_fl != 2)
-      fl.close();
     self->run_job_();
     if (!keep)
       conn.close();
@@ -5901,20 +5879,13 @@ void GamedayComponent::worker_(void *arg) {
     if (self->worker_seq_ == mine)
       self->job_done_ = true;
     // The next job within KEPT_CONN_IDLE_MS reads on a connection kept for
-    // a live game, and the next Flights read within FL_CONN_IDLE_MS on the
-    // adsb.lol one. A wait that ends with no job closes the ESPN one first,
-    // then the adsb.lol one; a wake while still idle (a poke from
+    // a live game. A wait that ends with none, or a wake while still idle (a poke from
     // drop_kept_conns_: start_worker_ clears idle before it wakes the task
-    // for a job) closes both, and the task waits on.
+    // for a job), closes it, and the task waits on.
     while (true) {
-      const TickType_t wait = conn.is_open() ? pdMS_TO_TICKS(KEPT_CONN_IDLE_MS)
-                              : fl.is_open() ? pdMS_TO_TICKS(FL_CONN_IDLE_MS)
-                                             : portMAX_DELAY;
-      uint32_t woke = ulTaskNotifyTake(pdTRUE, wait);
+      uint32_t woke = ulTaskNotifyTake(pdTRUE, conn.is_open() ? pdMS_TO_TICKS(KEPT_CONN_IDLE_MS) : portMAX_DELAY);
       if (woke != 0 && !slot->idle.load())
         break;
-      if (woke != 0 || !conn.is_open())
-        fl.close();
       conn.close();
     }
   }
@@ -8321,17 +8292,7 @@ void GamedayComponent::run_fl_job_() {
   if (!j.fl_key.empty())
     headers.push_back({"x-api-key", j.fl_key});
   ESP_LOGD(TAG, "Flights: reading %s", what);
-  const std::vector<std::string> collect = {"retry-after", "x-ratelimit-reset"};
-  // adsb.lol, read every 30 or 60 s for as long as the page is up, on the
-  // task's kept connection: a new one for each read was 60 to 120 TLS
-  // handshakes an hour. The others are read less often than their servers
-  // keep a connection (FL_CONN_IDLE_MS).
-  EspnConn *on = j.need_fl == 2 ? this->fl_conn_() : nullptr;
-  const uint32_t had = on != nullptr ? on->connects() : 0;
-  auto container = on != nullptr ? on->get(j.fl_url, headers, collect, this->http_->get_timeout())
-                                 : this->http_->get(j.fl_url, headers, collect);
-  if (on != nullptr)
-    ESP_LOGD(TAG, "Flights: adsb.lol on a %s connection", on->connects() != had ? "new" : "kept");
+  auto container = this->http_->get(j.fl_url, headers, {"retry-after", "x-ratelimit-reset"});
   if (container == nullptr) {
     ESP_LOGW(TAG, "Flights: no answer from %s", what);
     return;
