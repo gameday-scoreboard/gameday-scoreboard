@@ -8813,7 +8813,8 @@ void GamedayComponent::start_f1_job_(uint8_t kind) {
       // A bigger screen, or three in a row with its tower, shows every car's
       // gap at once, whatever scenes are picked
       const uint8_t scenes = d.every ? ::espn::kF1AllScenes : d.prefs.scenes;
-      j.f1_nids = ::espn::f1_pick_reads(d.race, scenes, this->f1_follow_(), now, j.f1_ids, ::espn::kF1StatReads);
+      j.f1_nids =
+          ::espn::f1_pick_reads(d.race, scenes, this->f1_follow_(), now, j.f1_ids, ::espn::kF1StatReads, d.cut_id);
     }
     this->f1_data_.round_ms = now;
   }
@@ -8837,9 +8838,10 @@ struct F1Source : ::espn::WxSource {
 void GamedayComponent::run_f1_job_() {
   Job &j = this->job_;
   EspnConn conn;
-  bool stop = false;
+  bool stop = false, cut = false;
+  j.f1_cut = 0;
   // One read: true when it answered and parsed.
-  auto one = [this, &j, &stop](const char *url, EspnConn *on, auto parse) -> bool {
+  auto one = [this, &j, &stop, &cut](const char *url, EspnConn *on, auto parse) -> bool {
     EspnFetch fetch;
     auto container = this->open_(url, &fetch, on);
     if (container == nullptr) {
@@ -8856,7 +8858,8 @@ void GamedayComponent::run_f1_job_() {
                reader.cut() ? ", cut off" : "");
       // The cut closed the connection, so each driver left would open a new
       // one and could wait out the timeout too: up to 24 minutes a round.
-      stop = ::espn::f1_round_stops(j.throttled, container->status_code, reader.cut());
+      cut = reader.cut();
+      stop = ::espn::f1_round_stops(j.throttled, container->status_code, cut);
     }
     return ok;
   };
@@ -8882,6 +8885,8 @@ void GamedayComponent::run_f1_job_() {
     ::espn::f1_url(url, sizeof(url), 2, j.f1_event, j.f1_comp, j.f1_ids[i]);
     if (one(url, &conn, [&j, i](::espn::WxSource &s) { return ::espn::parse_f1_stat_from(s, j.f1_stat[i]); }))
       ::espn::f1_stat_mark(j.f1_stat_ok, i);
+    else if (cut)
+      j.f1_cut = j.f1_ids[i];  // read last next round, so one reply that keeps being cut can't hold up the rest
   }
   j.f1_ms = millis() - start;
   j.f1_conns = (uint8_t) std::min<uint32_t>(conn.connects(), 255);
@@ -8981,6 +8986,8 @@ void GamedayComponent::apply_f1_job_() {
   const bool failed =
       week ? !j.f1_week_ok
            : j.f1_comp != 0 && ::espn::f1_round_failed(j.f1_order_ok, j.f1_status_ok, j.throttled, j.f1_nids, stats);
+  if (!week)
+    d.cut_id = j.f1_cut;
   if (failed) {
     f.ms = now;
     f.backoff_ms = f.b.fail(j.throttled, j.retry_after_ms, random_uint32());

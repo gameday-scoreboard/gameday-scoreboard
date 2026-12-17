@@ -511,6 +511,25 @@ static void test_missing_dark_logo_uses_the_plain_one() {
     CHECK(http.asked.size() == 4 && http.asked[3] == plain);
     CHECK(c.get(dark) != nullptr);
   }
+  // The dark address 404s and the plain one gets no answer: not missing, so
+  // the short wait, and the next try asks the dark address again first.
+  {
+    reset_fakes();
+    http_request::HttpRequestComponent http;
+    http.replies[dark] = {404, ""};
+    TestLogoCache c;
+    c.set_http(&http);
+    c.setup();
+    c.get(dark);
+    run_task(c);
+    CHECK(!c.loop());
+    CHECK(http.asked.size() == 2 && http.asked[1] == plain);
+    c.pin(dark, "");
+    tick(c, 31000);
+    run_task(c);
+    tick(c, 10);
+    CHECK(http.asked.size() == 4 && http.asked[2] == dark && http.asked[3] == plain);
+  }
   // A server error is not a missing logo.
   {
     reset_fakes();

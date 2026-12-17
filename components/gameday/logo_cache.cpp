@@ -223,16 +223,20 @@ void LogoCache::run_() {
     uint32_t retry_after_ms = 0;
     uint32_t start = millis();
     // Kept under the dark URL, so the next lookup finds it and nothing asks
-    // for the missing one again and again.
-    const std::string plain = ::espn::plain_logo_url(url);
-    const bool dark_first = !no_dark || plain.empty();
+    // for the missing one again and again. no_dark (the dark address answered
+    // 404 and the plain one answered too) skips the dark address from then on;
+    // a plain read that got no answer leaves both in play.
+    std::string plain;
     int status = 0;
-    bool ok = dark_first && this->download_(url, body, throttled, retry_after_ms, status);
-    if (!ok && !plain.empty() && (!dark_first || status == 404)) {
-      if (dark_first)
-        ESP_LOGD(TAG, "No dark logo, using %s", plain.c_str());
-      no_dark = true;
-      ok = this->download_(plain, body, throttled, retry_after_ms, status);
+    bool ok = !no_dark && this->download_(url, body, throttled, retry_after_ms, status);
+    if (!ok && (no_dark || status == 404)) {
+      plain = ::espn::plain_logo_url(url);
+      if (!plain.empty()) {
+        if (!no_dark)
+          ESP_LOGD(TAG, "No dark logo, using %s", plain.c_str());
+        ok = this->download_(plain, body, throttled, retry_after_ms, status);
+        no_dark = no_dark || ok || status == 404;
+      }
     }
     const bool missing = !ok && status == 404;
     size_t bytes = body.size();

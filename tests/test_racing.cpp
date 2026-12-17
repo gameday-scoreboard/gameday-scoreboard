@@ -685,6 +685,12 @@ static void test_reads() {
   CHECK_EQ(ids[1], 102u);
   n = f1_pick_reads(r, kF1AllScenes, -1, 1000, ids, 20);
   CHECK_EQ(ids[19], 100u);
+  // The driver whose reply was cut off last round goes last, after the
+  // leader, so the next round starts with the one after it
+  n = f1_pick_reads(r, kF1AllScenes, -1, 1000, ids, 20, 101);
+  CHECK_EQ(ids[0], 102u);
+  CHECK_EQ(ids[18], 100u);
+  CHECK_EQ(ids[19], 101u);
   // Your driver only: just the driver and the cars either side
   n = f1_pick_reads(r, 1 << (uint8_t) F1Scene::DRIVER, 8, 1000, ids, kF1StatReads);
   CHECK_EQ((int) n, 3);

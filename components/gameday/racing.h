@@ -873,8 +873,10 @@ inline void f1_apply_stat(F1Race &r, uint32_t id, const F1Stat &s, uint32_t now_
 // followed driver and the cars either side of it most, then the top 10
 // for the battle cam, then everyone for the gap ribbon and the track map.
 // The leader's gap is always 0, so it is read only for its laps, last.
+// cut_id, the driver whose reply was cut off last round, goes last of all:
+// it would be the longest unread every time, and a cut ends the round.
 inline uint8_t f1_pick_reads(const F1Race &r, uint8_t scenes, int follow, uint32_t now_ms, uint32_t *ids,
-                             uint8_t max) {
+                             uint8_t max, uint32_t cut_id = 0) {
   const bool all = (scenes & ((1 << (uint8_t) F1Scene::TRACK) | (1 << (uint8_t) F1Scene::RIBBON))) != 0;
   const bool battle = (scenes & (1 << (uint8_t) F1Scene::BATTLE)) != 0 && f1_racing(r.kind);
   const bool driver = (scenes & (1 << (uint8_t) F1Scene::DRIVER)) != 0;
@@ -893,7 +895,7 @@ inline uint8_t f1_pick_reads(const F1Race &r, uint8_t scenes, int follow, uint32
       continue;
     // Never read: first, in running order.
     const uint32_t age = r.car[i].stat_ms == 0 ? 0x00FFFFFFu - i : std::min<uint32_t>(now_ms - r.car[i].stat_ms, 0x00FFFFFFu) / 64;
-    score[i] = age * w + 1;
+    score[i] = r.car[i].id == cut_id && cut_id != 0 ? 1 : age * w + 1;
   }
   uint8_t k = 0;
   while (k < max) {
