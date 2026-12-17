@@ -5130,8 +5130,14 @@ std::shared_ptr<http_request::HttpContainer> GamedayComponent::open_(const std::
     this->espn_status_ = 0;  // no answer, as for a request that failed
     return nullptr;
   }
-  if (conn != nullptr)
-    conn->set_stop(this->read_stop_());
+  if (conn != nullptr) {
+    // The reply's cleanup also stops on job_moot_, which the body read
+    // stops on: a body cut short by a change of board or by the board's
+    // read coming due closes the connection instead of waiting on the rest.
+    ::espn::ReadStop stop = this->read_stop_();
+    stop.moot = &this->job_moot_;
+    conn->set_stop(stop);
+  }
   const bool gzip = fetch != nullptr && fetch->work() != nullptr;
   this->espn_requests_++;
   // A read on another connection closes this task's kept one first, so two

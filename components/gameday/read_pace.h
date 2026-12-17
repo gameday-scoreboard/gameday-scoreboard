@@ -47,15 +47,18 @@ inline bool read_time_up(uint32_t now, uint32_t since_ms, uint32_t limit_ms, boo
 
 // A job's stop where its fetch slot keeps it, for a read outside a
 // ReadPace: the cleanup after a body (EspnConn::Reply::end in gameday.cpp).
+// `moot` is the second flag a body read stops on (the job no longer wanted,
+// job_moot_ in gameday.h), so a body stopped by it isn't drained either.
 // Null pointers: no stop.
 struct ReadStop {
   const uint32_t *since_ms{nullptr};
   const uint32_t *limit_ms{nullptr};
   const std::atomic<bool> *abort{nullptr};
+  const std::atomic<bool> *moot{nullptr};
 
   bool up(uint32_t now) const {
     return read_time_up(now, since_ms != nullptr ? *since_ms : 0, limit_ms != nullptr ? *limit_ms : 0,
-                        abort != nullptr && abort->load());
+                        (abort != nullptr && abort->load()) || (moot != nullptr && moot->load()));
   }
 };
 

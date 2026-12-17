@@ -339,6 +339,51 @@ static void test_drain_after_stop() {
   CHECK(!none.up(UINT32_MAX));
 }
 
+// The body read stopped by the second flag (the job no longer wanted:
+// the owner changed the board, or the board's read came due) 30 s in,
+// with the job's limit still far off. Dev's cleanup then read 128 more
+// bytes, 640 s at a byte every 5 s; with the flag in the stop it reads
+// nothing and the task ends long before the deadline.
+static void test_drain_after_moot() {
+  const uint32_t limit = espn::read_limit_ms(kDeadlineMs);
+  g_us = 0;
+  uint32_t since = 0;
+  uint32_t lim = limit;
+  std::atomic<bool> abort{false};
+  std::atomic<bool> moot{false};
+  ReadStop slot_only{&since, &lim, &abort};
+  ReadStop stop{&since, &lim, &abort, &moot};
+  Link link = steady(1000000, 5 * kSec);
+  ReadPace pace(now_ms());
+  pace.set_limit(since, lim);
+  pace.add_abort(&abort);
+  pace.add_abort(&moot);
+  // Read until 30 s, then the loop sets the flag.
+  char buf[64];
+  while (now_ms() < 30 * 1000) {
+    const size_t n = pace.ask(now_ms(), sizeof(buf));
+    if (n == 0)
+      break;
+    pace.got((int) link.read(n), now_ms());
+  }
+  moot = true;
+  CHECK(pace.ask(now_ms(), sizeof(buf)) == 0);
+  CHECK(pace.aborted());
+  CHECK(!pace.timed_out());
+  const uint32_t stopped = now_ms();
+  CHECK(stopped < limit);
+  // The slot's own stop doesn't see the flag: dev's cleanup reads on.
+  CHECK(!slot_only.up(stopped));
+  CHECK(espn::drain_ask(slot_only.up(stopped), 128, false, 0) == 128);
+  // With it, the cleanup reads nothing.
+  CHECK(stop.up(stopped));
+  const int calls = link.calls;
+  CHECK(drain(link, stop, 1000000, true) == 0);
+  CHECK(link.calls == calls);
+  CHECK(now_ms() == stopped);
+  CHECK(now_ms() < kDeadlineMs);
+}
+
 // A parse that ended in time leaves a few bytes (gzip's 8-byte trailer):
 // the cleanup asks for exactly those, so it never waits on bytes that
 // aren't coming. A chunked body (length unknown) asks for up to 128.
@@ -493,6 +538,7 @@ int main() {
   test_hold_rule();
   test_against_loop();
   test_drain_after_stop();
+  test_drain_after_moot();
   test_drain_in_time();
   test_tighten_limit();
   test_bytes_with_headers();
