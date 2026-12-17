@@ -319,6 +319,7 @@ void GamedayComponent::ufc_frame_() {
       lv_canvas_set_draw_buf(cv, big);
       lv_obj_set_size(cv, dw, dh);  // the page's canvas was sized 128 x 64
       buf = big;
+      ::espn::frame_rows_reset(this->ufc_.rows);
     }
   }
   ::espn::UfcCanvas c;
@@ -328,7 +329,17 @@ void GamedayComponent::ufc_frame_() {
   c.w = w < (int32_t) buf->header.w ? (int) w : (int) buf->header.w;
   c.h = h < (int32_t) buf->header.h ? (int) h : (int) buf->header.h;
   this->ufc_draw(c);
-  lv_obj_invalidate(cv);
+  // Only the rows that changed go to the panel: between a bout's clock ticks
+  // most of the board stands still, and a frame the same as the last sends
+  // nothing
+  const ::espn::FrameBand band = ::espn::frame_rows_changed(this->ufc_.rows, c.px, c.stride, c.w, c.h);
+  if (band.any()) {
+    lv_area_t a;
+    lv_obj_get_coords(cv, &a);
+    a.y2 = a.y1 + band.y1;
+    a.y1 += band.y0;
+    lv_obj_invalidate_area(cv, &a);
+  }
 }
 
 // The bout's pictures from the logo cache at the size the board draws them
