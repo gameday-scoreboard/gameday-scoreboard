@@ -80,11 +80,20 @@ int GamedayComponent::ufc_pick_() const {
 }
 
 // Whether the page is up on a lit screen (only then does it read), and its
-// frames: four a second, enough for the round clock's seconds.
+// frames: four a second, enough for the round clock's seconds, and twenty a
+// second while a knockdown shakes a screen-sized picture (ufc_moment_frame_ms).
 void GamedayComponent::ufc_tick_() {
   UfcData &d = this->ufc_;
   const uint32_t now = millis();
-  if (d.on && now - d.frame_ms >= 250) {
+  bool fills = false;
+  if (d.on && d.moment.play != 0 && d.canvas != nullptr) {
+    const lv_draw_buf_t *buf = lv_canvas_get_draw_buf(d.canvas);
+    ::espn::UfcCanvas size;
+    size.w = buf == nullptr ? 0 : (int) buf->header.w;
+    size.h = buf == nullptr ? 0 : (int) buf->header.h;
+    fills = ::espn::ufc_fills(size);
+  }
+  if (d.on && now - d.frame_ms >= ::espn::ufc_moment_frame_ms(d.moment, fills, now)) {
     d.frame_ms = now;
     this->ufc_frame_();
   }

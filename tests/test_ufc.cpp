@@ -10,6 +10,8 @@
 //
 // Expected values come from the recordings read with Python's json module
 // (fixtures/ufc/README.md), not from the code under test.
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -1957,45 +1959,113 @@ static void test_moments() {
     CHECK_EQ(dark.lit(0, 18, 1, 63), 0);                  // the word clears the edges
     CHECK_EQ(dark.lit(w - 2, 18, w - 1, 63), 0);
   }
-  // A 256x64 or 128x128 screen: the whole board still flashes, with the
-  // letters twice the size. On the square KNOCK takes x 24 to 103 and DOWN
-  // 32 to 95; on the strip KNOCKDOWN takes 56 to 199.
+  // A 256x64 or 128x128 screen: the gold burst. It lights no more than the
+  // old all-gold flash did in any frame, has a white hot centre at first,
+  // shakes and settles, then holds the word in gold on the dimmed rays.
   {
-    Frame lit(128, 128), dark(128, 128), slit(256, 64), sdark(256, 64);
-    CHECK(ufc_moment_draw(lit.c, b, f, 142, f.start_ms));
-    CHECK(ufc_moment_draw(dark.c, b, f, 142, f.start_ms + kUfcDownStepMs));
-    CHECK(ufc_moment_draw(slit.c, b, f, 142, f.start_ms));
-    CHECK(ufc_moment_draw(sdark.c, b, f, 142, f.start_ms + kUfcDownStepMs));
-    lit.save("knockdown-lit-square");
-    dark.save("knockdown-dark-square");
-    slit.save("knockdown-lit-strip");
-    sdark.save("knockdown-dark-strip");
-    // Lit: all gold under the names, with the words cut out of it
-    CHECK(lit.count(kUfcGold) > 128 * 128 / 2);
-    CHECK_EQ(lit.lit(0, 9, 127, 127), lit.count(kUfcGold, 0, 9, 127, 127));
-    CHECK(slit.count(kUfcGold) > 256 * 64 / 2);
-    CHECK_EQ(slit.lit(0, 9, 255, 63), slit.count(kUfcGold, 0, 9, 255, 63));
-    // Dark: the words in gold, then the round and the clock in white
-    const int knock = dark.count(kUfcGold, 24, 22, 103, 53), down2 = dark.count(kUfcGold, 32, 58, 95, 89);
-    CHECK(knock > 300);
-    CHECK(down2 > 200);
-    CHECK_EQ(dark.count(kUfcGold), knock + down2);
-    CHECK(dark.count(kUfcWhite, 0, 94, 127, 125) > 150);
-    CHECK_EQ(dark.count(kUfcWhite), dark.count(kUfcWhite, 0, 94, 127, 125));
-    const int word = sdark.count(kUfcGold, 56, 13, 199, 44);
-    CHECK(word > 500);
-    CHECK_EQ(sdark.count(kUfcGold), word);
-    CHECK(sdark.count(kUfcWhite, 0, 49, 255, 60) > 30);
-    CHECK_EQ(sdark.count(kUfcWhite), sdark.count(kUfcWhite, 0, 49, 255, 60));
-    // The names in their corners' halves
-    for (const Frame *fr : {&lit, &dark}) {
-      CHECK(fr->count(kUfcRed, 0, 0, 63, 8) > 20);
-      CHECK(fr->count(kUfcBlue, 64, 0, 127, 8) > 20);
+    // Each pixel's red, green and blue added up, under the names
+    auto light = [](const Frame &fr) {
+      long n = 0;
+      for (int y = 9; y < fr.h; y++)
+        for (int x = 0; x < fr.w; x++) {
+          const uint16_t p = fr.px[(size_t) y * fr.w + x];
+          n += ((p >> 11) << 3) + (((p >> 5) & 0x3F) << 2) + ((p & 0x1F) << 3);
+        }
+      return n;
+    };
+    const uint16_t g = Frame::c565(kUfcGold);
+    const long gold_px = ((g >> 11) << 3) + (((g >> 5) & 0x3F) << 2) + ((g & 0x1F) << 3);
+    for (int sq = 0; sq < 2; sq++) {
+      const int w = sq ? 128 : 256, h = sq ? 128 : 64;
+      const std::string tail = sq ? "-square" : "-strip";
+      const long gold_fill = gold_px * w * (h - 9);
+      long brightest = 0;
+      for (uint32_t ms = 0; ms < kUfcDownMs; ms += 50) {
+        Frame fr(w, h);
+        CHECK(ufc_moment_draw(fr.c, b, f, 142, f.start_ms + ms));
+        brightest = std::max(brightest, light(fr));
+      }
+      CHECK(brightest > 0);
+      CHECK(brightest <= gold_fill);
+      printf("knockdown%s: brightest frame %ld of the old flash's %ld\n", tail.c_str(), brightest, gold_fill);
+      Frame hit(w, h), shook(w, h), settled(w, h), held(w, h), none(w, h);
+      CHECK(ufc_moment_draw(hit.c, b, f, 142, f.start_ms));
+      CHECK(ufc_moment_draw(shook.c, b, f, 142, f.start_ms + 50));
+      CHECK(ufc_moment_draw(settled.c, b, f, 142, f.start_ms + 1200));
+      CHECK(ufc_moment_draw(held.c, b, f, 142, f.start_ms + 2600));
+      CHECK(!ufc_moment_draw(none.c, b, f, 142, f.start_ms + kUfcDownMs));
+      hit.save(("knockdown-hit" + tail).c_str());
+      shook.save(("knockdown-shake" + tail).c_str());
+      settled.save(("knockdown-settled" + tail).c_str());
+      held.save(("knockdown-held" + tail).c_str());
+      // The white hot centre, gone once the shake settles
+      const int cx = w / 2, cy = sq ? 66 : 34, r = sq ? 24 : 16;
+      const int white = hit.count(0xFFFFFF, cx - r, cy - r, cx + r, cy + r);
+      CHECK(white > (sq ? 800 : 300));
+      CHECK(settled.count(0xFFFFFF, cx - r, cy - r, cx + r, cy + r) < white / 3);
+      // The shake moves the words between the first two frames
+      CHECK(hit.px != shook.px);
+      // The rays: gold and dark orange, and both lit under the words
+      CHECK(settled.count(kUfcGold) > w * (h - 9) / 4);
+      CHECK(settled.count(0x9A3C00) > w * (h - 9) / 4);
+      // Held: the only gold is the word, centred, the rays dimmed
+      int word, left, right;
+      if (sq) {
+        word = held.count(kUfcGold, 0, 22, 127, 93);
+        left = held.count(kUfcGold, 0, 22, 63, 93);
+        right = held.count(kUfcGold, 64, 22, 127, 93);
+        CHECK(word > 500);
+      } else {
+        word = held.count(kUfcGold, 0, 11, 255, 46);
+        left = held.count(kUfcGold, 0, 11, 127, 46);
+        right = held.count(kUfcGold, 128, 11, 255, 46);
+        CHECK(word > 500);
+        CHECK(held.lit(0, 11, 54, 46) + held.lit(201, 11, 255, 46) > 0);  // rays round it
+      }
+      CHECK_EQ(held.count(kUfcGold), word);
+      CHECK(std::abs(left - right) < word / 10);
+      CHECK(held.count(0x2A1600) > w * (h - 9) / 4);
+      CHECK(light(held) < gold_fill / 4);
+      CHECK(held.count(kUfcWhite, 0, sq ? 98 : 47, w - 1, sq ? 117 : 62) > 30);  // round and clock
+      // The names in their corners' halves, unshaken
+      for (const Frame *fr : {&hit, &held}) {
+        CHECK(fr->count(kUfcRed, 0, 0, w / 2 - 1, 8) > 20);
+        CHECK(fr->count(kUfcBlue, w / 2, 0, w - 1, 8) > 20);
+      }
     }
-    for (const Frame *fr : {&slit, &sdark}) {
-      CHECK(fr->count(kUfcRed, 0, 0, 127, 8) > 20);
-      CHECK(fr->count(kUfcBlue, 128, 0, 255, 8) > 20);
+    // The shake: its full size at first, nothing once it settles
+    CHECK_EQ(detail::ufc_shake(0, 4, 0), 4);
+    CHECK_EQ(detail::ufc_shake(kUfcShakeMs, 4, 0), 0);
+    int moves = 0;
+    for (uint32_t ms = 0; ms < kUfcShakeMs; ms += 50) {
+      const int v = detail::ufc_shake(ms, 4, 3);
+      CHECK(std::abs(v) <= 4);
+      moves += v != 0 ? 1 : 0;
     }
+    CHECK(moves > 6);
+    // The angle without atan2f: within 0.001 of a turn all the way round
+    double worst = 0;
+    for (int y = -40; y <= 40; y += 3)
+      for (int x = -40; x <= 40; x += 3) {
+        if (x == 0 && y == 0)
+          continue;
+        double want = atan2((double) y, (double) x) / (2 * M_PI);
+        if (want < 0)
+          want += 1;
+        double err = std::fabs(detail::ufc_turn((float) x, (float) y) - want);
+        worst = std::max(worst, std::min(err, 1 - err));
+      }
+    CHECK(worst < 0.001);
+    // Frames: every 50 ms while it shakes a big screen, else every 250 ms
+    CHECK_EQ(ufc_moment_frame_ms(f, true, f.start_ms), kUfcFastFrameMs);
+    CHECK_EQ(ufc_moment_frame_ms(f, true, f.start_ms + kUfcFastMs - 1), kUfcFastFrameMs);
+    CHECK_EQ(ufc_moment_frame_ms(f, true, f.start_ms + kUfcFastMs), kUfcFrameMs);
+    CHECK_EQ(ufc_moment_frame_ms(f, false, f.start_ms), kUfcFrameMs);
+    UfcMoment sub_m = f;
+    sub_m.knockdown = false;
+    CHECK_EQ(ufc_moment_frame_ms(sub_m, true, f.start_ms), kUfcFrameMs);
+    UfcMoment idle;
+    CHECK_EQ(ufc_moment_frame_ms(idle, true, 0), kUfcFrameMs);
   }
   // The submission attempt's line takes the weight class's place
   UfcPageIn in;
