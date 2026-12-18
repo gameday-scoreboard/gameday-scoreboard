@@ -123,7 +123,9 @@ inline void panel_text_append_(std::string &out, uint32_t cp) {
   }
 }
 
-inline std::string panel_text(const std::string &in) {
+// newline is what a line break becomes: a space for the ticker, which is one
+// line, or '\n' for a label that breaks its own lines.
+inline std::string panel_text(const std::string &in, char newline = ' ') {
   std::string out;
   out.reserve(in.size());
   size_t i = 0;
@@ -132,8 +134,10 @@ inline std::string panel_text(const std::string &in) {
     if (c < 0x80) {
       if (c >= 0x20 && c != 0x7F)
         out += (char) c;
-      else if (c == '\t' || c == '\n' || c == '\r')
-        out += ' ';  // the ticker is one line
+      else if (c == '\n')
+        out += newline;
+      else if (c == '\t' || c == '\r')
+        out += ' ';
       i++;
       continue;
     }

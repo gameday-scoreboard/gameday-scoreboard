@@ -106,6 +106,7 @@ The device page shows the panel's screen live, a Waveshare board keeps your GIFs
 - 📶 **Favorite teams** on a spotty connection: a favorite's game stays on the board when a read fails or comes back cut short during it, where the panel could swap it for the team's next game and not show this one again until it was over
 - 📶 On the device page after a restart, the **Firmware** line shows the version the panel runs before its first update check. **Wi-Fi networks** shows **Connected** beside the network the panel moved to after a **Forget**, and reads the list again after a restart. A network picked from **Networks nearby** whose name starts or ends with a space saves with it, where the name lost the space and the panel never found that network
 - 💬 On the device page, the notes under **Win chance**, **Show how to connect when the panel starts**, **College Top 25** and **FCC information**, and **Not checked yet** on the **Firmware** line, match what the panel does
+- 🏆 With a tournament row playing, like **Bowl season**, the card for the next game names the bowl or the round, like **Rose Bowl**, where it said only **Next:** with the teams and the time
 - 📰 **Other games' scores** on the ticker: a league whose day can't be read leaves the ticker after a few minutes, where its last scores stayed up as live for hours, and its reads slow down while they keep failing
 
 ## v2026.12.1

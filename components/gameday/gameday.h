@@ -3080,12 +3080,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::RecapWalk back, fwd;
     int64_t fwd_next{0};
     std::string fwd_match;
+    // That game's round with a tournament row playing ("Rose Bowl"), "" for
+    // none. Per league: a row reads the favorites' leagues too.
+    char fwd_round[::espn::kTourneyRoundMax + 1]{};
   };
   using RecapLeagues = std::array<RecapLeague, ::espn::kGameLeagueCount>;
   RecapLeagues &recap_walks_{psram_object<RecapLeagues>()};
-  // That game's round with a tournament row playing ("Rose Bowl"), for the
-  // Next card; one, since a row reads one league. "" for none.
-  char recap_fwd_round_[::espn::kTourneyRoundMax + 1]{};
+  uint8_t recap_tourney_{0};  // the tournament row the finals and walks were read for, 0 for none
+  void recap_follow_tourney_();  // before each job: drops them when that changes
   bool recap_job_(Job &j, int64_t tnow);  // fills j with the next walk step, if any
   void apply_recap_job_();
   void recap_absorb_(const Job &j, int64_t tnow);  // a scan's finals, games to come and next kickoff

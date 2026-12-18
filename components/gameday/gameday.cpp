@@ -1215,7 +1215,6 @@ void GamedayComponent::play_list_(uint8_t n, uint8_t row, bool announce, uint8_t
   if (owner_pick)
     this->wake_owner_pick_();
   const uint16_t sport_was = this->sport_list_();
-  const uint8_t tourney_was = this->prefs_tourney_.tourney;
   if (n > this->prefs9_.count)
     n = 0;
   if (n != 0)
@@ -1243,15 +1242,6 @@ void GamedayComponent::play_list_(uint8_t n, uint8_t row, bool announce, uint8_t
               : n == 0      ? "All favorites"
                             : this->list_name_(n),
               3, this->list_mark_(n));
-  if (tourney != tourney_was) {
-    // Finals read with or without a tournament's filter are the wrong ones
-    // now: the rotation reads its days again.
-    this->recap_days_.clear();
-    this->recap_cards_.clear();
-    for (auto &r : this->recap_walks_)
-      r = RecapLeague{};
-    this->recap_fwd_round_[0] = '\0';
-  }
   if (this->prefs2_.mode != (uint8_t) Mode::FAVORITES) {
     this->set_mode_((uint8_t) Mode::FAVORITES, owner_pick);
     return;
@@ -4782,7 +4772,8 @@ void GamedayComponent::reset_game_() {
   this->live_kept_ = false;
   this->live_fav_ = -1;
   this->take_scan_at_ = 0;
-  // The finals and the walks stay: they are per league, not per mode.
+  // The finals and the walks stay: they are per league, not per mode. A
+  // tournament row's go with it (recap_follow_tourney_).
   this->recap_on_ = false;
   this->recap_cards_.clear();
   this->recap_step_ = 0;
@@ -5677,6 +5668,7 @@ void GamedayComponent::start_job_() {
   j.scan_leagues = ::espn::scan_order(this->scan_leagues_(), this->scan_live_leagues_);
   j.top25 = this->every_league_();
   j.tourney = this->sport_list_() != 0 ? this->prefs_tourney_.tourney : 0;
+  this->recap_follow_tourney_();
   if (this->scan_rest_.stage != 0 && (this->scan_rest_.generation != this->generation_ || !this->live_mode_()))
     ::espn::reset_in_place(this->scan_rest_);  // the board follows something else now
   // This game's leaders at halftime and the final (game_leaders.h): one
@@ -9229,11 +9221,11 @@ void GamedayComponent::apply_recap_job_() {
       // The game the Next card names. The scan keeps a college day's ranked
       // games first, so the first kickoff may not be among them.
       this->recap_walks_[g].fwd_match.clear();
-      this->recap_fwd_round_[0] = '\0';
+      this->recap_walks_[g].fwd_round[0] = '\0';
       for (const auto &p : j.pending)
         if (p.kickoff_epoch == j.next_kickoff) {
           this->recap_walks_[g].fwd_match = ::espn::recap_matchup(p);
-          memcpy(this->recap_fwd_round_, p.round, sizeof(this->recap_fwd_round_));
+          memcpy(this->recap_walks_[g].fwd_round, p.round, sizeof(p.round));
           break;  // the first one kept at that time: best ranked, then ESPN's order
         }
     }
@@ -9241,7 +9233,7 @@ void GamedayComponent::apply_recap_job_() {
       ESP_LOGI(TAG, "No %s kickoff in the next week", ::espn::recap_league_word(i));
       this->recap_walks_[g].fwd_next = 0;
       this->recap_walks_[g].fwd_match.clear();
-      this->recap_fwd_round_[0] = '\0';
+      this->recap_walks_[g].fwd_round[0] = '\0';
     }
   } else {
     ::espn::RecapDay d;
@@ -9266,6 +9258,21 @@ void GamedayComponent::recap_absorb_(const Job &j, int64_t tnow) {
   this->recap_rebuild_();
 }
 
+// Finals and a next game read with a tournament row's filter are the wrong
+// ones without it, and the other way round: the rotation reads its days
+// again when a row starts or stops, or the mode changes to or from it. A
+// favorite's game held over the row changes nothing.
+void GamedayComponent::recap_follow_tourney_() {
+  const uint8_t t = this->prefs2_.mode == (uint8_t) Mode::FAVORITES ? this->prefs_tourney_.tourney : 0;
+  if (t == this->recap_tourney_)
+    return;
+  this->recap_tourney_ = t;
+  this->recap_days_.clear();
+  this->recap_cards_.clear();
+  for (auto &r : this->recap_walks_)
+    r = RecapLeague{};
+}
+
 int64_t GamedayComponent::recap_next_kickoff_(std::string *matchup, const char **round) const {
   int64_t tnow = (int64_t) this->time_->timestamp_now();
   int64_t best = this->recap_scan_next_ > tnow ? this->recap_scan_next_ : 0;
@@ -9280,7 +9287,7 @@ int64_t GamedayComponent::recap_next_kickoff_(std::string *matchup, const char *
     if (k > tnow && (best == 0 || k < best)) {
       best = k;
       match = this->recap_walks_[g].fwd_match;
-      rnd = this->recap_fwd_round_;
+      rnd = this->recap_walks_[g].fwd_round;
     }
   }
   if (best != 0 && best == this->recap_scan_next_)
@@ -9405,8 +9412,16 @@ void GamedayComponent::recap_show_() {
       }
       struct tm k = ESPTime::from_epoch_local((time_t) kick).to_c_tm();
       struct tm n = this->time_->now().to_c_tm();
-      std::string label = ::espn::recap_next_text(match, ::espn::kickoff_label(k, n));
-      this->recap_message_ = label;
+      const std::string when = ::espn::kickoff_label(k, n);
+      std::string label = ::espn::recap_next_text(match, when);
+      // No ticker shows under this card, so a tournament row's round goes on it.
+      if (round[0] != '\0') {
+        char card[80];
+        ::espn::recap_next_round_text(card, sizeof(card), round, match.c_str(), when.c_str());
+        this->recap_message_ = card;
+      } else {
+        this->recap_message_ = label;
+      }
       // A tournament row's round between, as on its finals: "... | Rose Bowl | Next: ...".
       this->recap_ticker_ = none;
       this->recap_ticker_.append(" | ");
