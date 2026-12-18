@@ -1552,6 +1552,31 @@ script:
           ::espn::OtherView v;
           memset((void *) &v, 0, sizeof(v));  // so the compare below sees only the text and colors
           id(gameday_ctl).other_scores_view(v);
+          // No other game to list: the time and date fill the area, so half
+          // the screen isn't dark. Written when the minute changes.
+          static int32_t clock_drawn = -1;
+          auto now = id(ha_time).now();  // to_c_tm() is not const
+          const bool clock = v.n == 0 && !narrow && now.is_valid();
+          if (clock) {
+            const int32_t minute = now.day_of_year * 1440 + now.hour * 60 + now.minute;
+            if (minute != clock_drawn) {
+              clock_drawn = minute;
+              ::espn::OtherClock c;
+              ::espn::other_clock(c, now.to_c_tm());
+              lv_label_set_text(id(tt_more_time), c.time);
+              lv_label_set_text(id(tt_more_ampm), c.ampm);
+              lv_label_set_text(id(tt_more_date), c.date);
+              // "12:59" in 16 px digits, a 4 px gap, "PM" in 8 px letters,
+              // centered; AM or PM sits 13 px down, on the digits' baseline.
+              const int32_t tw = (int32_t) strlen(c.time) * 16, x0 = (w - (tw + 4 + 16)) / 2;
+              lv_obj_set_x(id(tt_more_time), x0);
+              lv_obj_set_x(id(tt_more_ampm), x0 + tw + 4);
+            }
+          } else {
+            clock_drawn = -1;
+          }
+          for (lv_obj_t *l : {id(tt_more_time), id(tt_more_ampm), id(tt_more_date)})
+            lv_obj_set_hidden(l, !clock);
           if (memcmp(&v, &was, sizeof(v)) == 0)
             return;
           for (size_t i = 0; i < rows; i++) {
@@ -2835,6 +2860,10 @@ lvgl:
               - label: {id: tt_more_a6, x: 0, y: 52, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
               - label: {id: tt_more_h6, x: 42, y: 52, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
               - label: {id: tt_more_s6, x: 78, y: 52, width: 50, long_mode: CLIP, text_align: RIGHT, text_font: spleen_8, text: ""}
+              # The time and date when the list has no game (gd_more_draw).
+              - label: {id: tt_more_time, x: 0, y: 6, long_mode: CLIP, text_font: spleen_32, text_color: 0xFFFFFF, text: "", hidden: true}
+              - label: {id: tt_more_ampm, x: 0, y: 19, long_mode: CLIP, text_font: spleen_16, text_color: 0xC0C0C0, text: "", hidden: true}
+              - label: {id: tt_more_date, x: 0, y: 44, width: 128, long_mode: CLIP, text_align: CENTER, text_font: spleen_12, text_color: 0xA0A0A0, text: "", hidden: true}
 
       on_load:
         then:

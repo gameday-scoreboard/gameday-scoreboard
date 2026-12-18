@@ -239,7 +239,40 @@ static void test_list() {
   CHECK(v.n == 0);
 }
 
+// The clock an empty list shows. Expected texts are from the December 2026
+// calendar (the 16th is a Wednesday, the 20th a Sunday) and the 12-hour clock.
+static void test_clock() {
+  OtherClock c;
+  other_clock(c, dec(16, 21, 43));
+  CHECK_STR(c.time, "9:43");
+  CHECK_STR(c.ampm, "PM");
+  CHECK_STR(c.date, "Wednesday, Dec 16");
+  other_clock(c, dec(20, 0, 5));  // just past midnight is 12, AM
+  CHECK_STR(c.time, "12:05");
+  CHECK_STR(c.ampm, "AM");
+  CHECK_STR(c.date, "Sunday, Dec 20");
+  other_clock(c, dec(19, 12, 0));  // noon is 12, PM
+  CHECK_STR(c.time, "12:00");
+  CHECK_STR(c.ampm, "PM");
+  CHECK_STR(c.date, "Saturday, Dec 19");
+  other_clock(c, dec(31, 23, 59));
+  CHECK_STR(c.time, "11:59");
+  CHECK_STR(c.date, "Thursday, Dec 31");
+  other_clock(c, dec(32, 9, 7));  // January 1, 2027, a Friday
+  CHECK_STR(c.time, "9:07");
+  CHECK_STR(c.ampm, "AM");
+  CHECK_STR(c.date, "Friday, Jan 1");
+  // The longest date line fits the area's 128 px in 6 px letters.
+  struct tm longest = dec(30, 10, 0);
+  longest.tm_wday = 3;  // a Wednesday the 30th, as in September 2026
+  longest.tm_mon = 8;
+  other_clock(c, longest);
+  CHECK_STR(c.date, "Wednesday, Sep 30");
+  CHECK(strlen(c.date) * 6 <= 128);
+}
+
 int main() {
+  test_clock();
   test_live_status();
   test_start_text();
   test_row();
