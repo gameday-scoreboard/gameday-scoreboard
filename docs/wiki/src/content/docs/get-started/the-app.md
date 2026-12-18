@@ -86,7 +86,7 @@ In both apps the Board follows the device page's Home tab:
 - **Customize** takes the place of **Message**. On Android it's in **Settings**, next to **Display** and **Device**.
 
 :::note[Coming in the next app update]
-On iPhone, **Home** starts with **Panel on**, **Brightness**, **Showing** and **Refresh scores**, then the mode, as on Android. Under the mode, **Message** has a box and **Show**: type a few words and tap **Show**, and they cross the panel as a banner for 10 seconds, over whatever it shows. The **Customize** row leaves **Home**. The banner with your own seconds, the message card, your pictures, the countdown and Flights are in **Customize**, at the bottom of the **Display** tab.
+On iPhone, **Home** starts with **Panel on**, **Brightness**, **Showing** and **Refresh scores**, then the mode, as on Android. Under the mode, **Message** has a box and **Show**: type a few words and tap **Show**, and they cross the panel as a banner for 10 seconds, over whatever it shows. The **Customize** row leaves **Home**. The message card, your pictures and the countdown are on the **Display** tab under **Between games**, and Flights is there under **Pages**. To pick how long a banner stays up, or take it down early, use the [device page](/using/device-page/).
 :::
 
 On iPhone, when **Showing** is on **Effects** and the panel has [effect playlists](/using/effects/#effect-playlists), **Effect playlist** shows under the effect controls, as on the device page's Home tab. Pick one to play it from the top, or **None** to stop it. While one plays, the picker names it. Picking an effect, palette, speed or intensity yourself stops it, and the panel keeps your pick. You make and change effect playlists on the device page's **Display** tab, under **Pages**.
@@ -335,7 +335,7 @@ On Android, **After the game** also has **Show flights** and **Show the weather*
 On iPhone and Android, **Customize** has **Pictures** after the message card, like the device page: the pictures on your panel, each with **Delete**, and **Add a picture**, which picks from your phone's photos. A photo is shrunk to fit the panel and a GIF up to 128 by 64 pixels goes as it is (see [Pictures](/using/pictures/)). It shows once the panel runs firmware with pictures.
 
 :::note[Coming in the next app update]
-On iPhone, a panel with a [picture library](/using/pictures/#the-picture-library) gets a fifth tab, **Pictures**, between **Teams** and **Display**: the library's pictures in tiles, **+** to add one from your phone's photos through a fit screen, **Select** to delete several, and each picture's **Show now**, **Edit fit**, **Rename** and **Delete picture**. Once the library has a picture, the Pictures card under **Customize** hides, as on the device page. A panel without the library keeps four tabs and the Pictures card.
+On iPhone, a panel with a [picture library](/using/pictures/#the-picture-library) gets a fifth tab, **Pictures**, between **Teams** and **Display**: the library's pictures in tiles, **+** to add one from your phone's photos through a fit screen, **Select** to delete several, and each picture's **Show now**, **Edit fit**, **Rename** and **Delete picture**. Once the library has a picture, **Pictures** under **Between games** on the **Display** tab hides, as on the device page. A panel without the library keeps four tabs and that Pictures page.
 :::
 
 :::note[Coming in the next app update]
@@ -369,7 +369,7 @@ On iPhone and Android, **Flights** on **Customize** also has the device page's *
 :::
 
 :::note[Coming in the next app update]
-On iPhone, once the panel runs firmware with rare planes, **Flights** on **Customize** has **Rare planes** and **Which planes** in place of **Facing**, like the device page: **Rare planes** is **On Flights** or **Off**, and **Which planes** is **Military** or **Notable**, hidden while Rare planes is **Off**. With **Showing** on the Board set to **Flights**, the same two show under it. See [Flights](/using/flights/).
+On iPhone, once the panel runs firmware with rare planes, **Flights** on the **Display** tab has **Rare planes** and **Which planes** in place of **Facing**, like the device page: **Rare planes** is **On Flights** or **Off**, and **Which planes** is **Military** or **Notable**, hidden while Rare planes is **Off**. With **Showing** on the Board set to **Flights**, the same two show under it. See [Flights](/using/flights/).
 :::
 
 :::note[Coming in the next app update]

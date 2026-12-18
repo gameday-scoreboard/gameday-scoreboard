@@ -83,7 +83,7 @@ The iPhone app gets a **Pictures** tab too, between **Teams** and **Display**, o
 - **Select** picks several pictures, **Select all** every one, and **Delete** removes them together.
 - **Tap a picture** for **Show now**, **Edit fit** (a photo only), **Rename** and **Delete picture**.
 
-On a panel without the library, the app has no Pictures tab, and pictures stay on the Pictures card under **Customize**.
+On a panel without the library, the app has no Pictures tab, and pictures stay on **Pictures**, under **Between games** on the **Display** tab.
 :::
 
 ### Add a video clip
