@@ -4492,11 +4492,18 @@ const homeColleges = (state) => {
     q("len").value = String(Math.min(3, len[len.length - 1]));
     // One GIF at a time: one being made stops at its next frame when a
     // newer one is asked for, and the newer one starts after it.
-    let busy = Promise.resolve();
-    const make = () => {
-      const mine = ++turn;
+    let busy = Promise.resolve(), wait = 0;
+    // A change drops the GIF made before it and stops one being made, so Add
+    // can't send the old one.
+    const stale = () => {
+      clearTimeout(wait);
       made = null;
       q("add").disabled = true;
+      info("Making the GIF...");
+      return ++turn;
+    };
+    const make = () => {
+      const mine = stale();
       busy = busy.then(() => (mine === turn ? build(mine) : null)).catch(() => info("Couldn't make a GIF of that clip."));
     };
     const build = async (mine) => {
@@ -4542,8 +4549,8 @@ const homeColleges = (state) => {
       info(w + " by " + h + ", " + n / CLIP_FPS + " s, " + plural(gif.frames, "frame") + ", " + kb + " KB");
       q("add").disabled = false;
     };
-    let wait = 0;
-    const soon = () => { clearTimeout(wait); wait = setTimeout(make, 300); };
+    // The slider moves in many small steps: make one GIF when it rests.
+    const soon = () => { stale(); wait = setTimeout(make, 300); };
     q("start").oninput = () => { q("at").textContent = (+q("start").value).toFixed(1) + " s of " + dur.toFixed(1) + " s"; soon(); };
     q("len").onchange = make;
     q("fill").onclick = () => {
@@ -4556,7 +4563,7 @@ const homeColleges = (state) => {
       if (!made) return;
       q("add").disabled = true;
       if (await libSend(name, made, info)) shut();
-      else q("add").disabled = false;
+      else q("add").disabled = !made;
     };
     make();
   };
