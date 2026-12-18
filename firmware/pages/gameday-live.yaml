@@ -679,6 +679,39 @@ script:
             lv_obj_set_hidden(id(gd_clock_sub_lbl), true);
             lv_obj_set_hidden(id(gd_countdown_lbl), true);
           }
+          // One big game's screen (panel_shape.h): the message alone
+          // ("Today's NFL scores", "No upcoming game") takes the whole screen
+          // in the biggest letters it fits in, whole words to a line, as the
+          // banner does. The clock, countdown and weather cards keep the
+          // card's place in the middle (tt_apply_layout).
+          // Done once per change of text or of card: the box's size says
+          // which way it was last laid out, so tt_apply_layout putting it
+          // back is seen too, and a text that rolls isn't restarted.
+          if (id(gameday_ctl).big_game()) {
+            lv_display_t *disp = lv_display_get_default();
+            const int32_t sw = lv_display_get_horizontal_resolution(disp), sh = lv_display_get_vertical_resolution(disp);
+            lv_obj_t *box = id(tt_no_game_container), *lbl = id(tt_no_game_msg_lbl);
+            const bool filled = lv_obj_get_style_width(box, LV_PART_MAIN) == sw &&
+                                lv_obj_get_style_height(box, LV_PART_MAIN) == sh;
+            const bool fill = !lv_obj_is_hidden(box) && !clock_card && !countdown_card && !weather_card;
+            static char filled_text[96];
+            const char *text = lv_label_get_text(lbl);
+            if (fill && (!filled || strncmp(filled_text, text, sizeof(filled_text)) != 0)) {
+              const lv_font_t *fonts[3] = {id(spleen_32)->get_lv_font(), id(spleen_16)->get_lv_font(),
+                                           id(spleen_12)->get_lv_font()};
+              lv_obj_set_pos(box, 0, 0);
+              lv_obj_set_align(lbl, LV_ALIGN_TOP_LEFT);
+              gameday::board_text(box, lbl, text, fonts, 3, sh, sw, true);
+              snprintf(filled_text, sizeof(filled_text), "%s", lv_label_get_text(lbl));
+            } else if (!fill && filled) {
+              lv_anim_delete(lbl, gameday::board_roll_y_);
+              lv_obj_set_pos(box, sh >= 128 ? 0 : 64, sh >= 128 ? 32 : 0);
+              lv_obj_set_size(box, W, 64);
+              lv_obj_set_width(lbl, W);
+              lv_obj_set_style_text_font(lbl, id(spleen_12), 0);
+              lv_obj_align(lbl, LV_ALIGN_CENTER, 0, 0);
+            }
+          }
           // The component says when the records show (records.h): before and
           // after the game, and at its breaks unless the owner's Team records
           // during games says always or never. A single panel never has
@@ -1561,6 +1594,31 @@ script:
           ::espn::OtherView v;
           memset((void *) &v, 0, sizeof(v));  // so the compare below sees only the text and colors
           id(gameday_ctl).other_scores_view(v);
+          // No other game to list: the time and date fill the area, so half
+          // the screen isn't dark. Written when the minute changes.
+          static int32_t clock_drawn = -1;
+          auto now = id(ha_time).now();  // to_c_tm() is not const
+          const bool clock = v.n == 0 && !narrow && now.is_valid();
+          if (clock) {
+            const int32_t minute = now.day_of_year * 1440 + now.hour * 60 + now.minute;
+            if (minute != clock_drawn) {
+              clock_drawn = minute;
+              ::espn::OtherClock c;
+              ::espn::other_clock(c, now.to_c_tm());
+              lv_label_set_text(id(tt_more_time), c.time);
+              lv_label_set_text(id(tt_more_ampm), c.ampm);
+              lv_label_set_text(id(tt_more_date), c.date);
+              // "12:59" in 16 px digits, a 4 px gap, "PM" in 8 px letters,
+              // centered; AM or PM sits 13 px down, on the digits' baseline.
+              const int32_t tw = (int32_t) strlen(c.time) * 16, x0 = (w - (tw + 4 + 16)) / 2;
+              lv_obj_set_x(id(tt_more_time), x0);
+              lv_obj_set_x(id(tt_more_ampm), x0 + tw + 4);
+            }
+          } else {
+            clock_drawn = -1;
+          }
+          for (lv_obj_t *l : {id(tt_more_time), id(tt_more_ampm), id(tt_more_date)})
+            lv_obj_set_hidden(l, !clock);
           if (memcmp(&v, &was, sizeof(v)) == 0)
             return;
           for (size_t i = 0; i < rows; i++) {
@@ -2844,6 +2902,10 @@ lvgl:
               - label: {id: tt_more_a6, x: 0, y: 52, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
               - label: {id: tt_more_h6, x: 42, y: 52, width: 40, long_mode: CLIP, text_font: spleen_8, text: ""}
               - label: {id: tt_more_s6, x: 78, y: 52, width: 50, long_mode: CLIP, text_align: RIGHT, text_font: spleen_8, text: ""}
+              # The time and date when the list has no game (gd_more_draw).
+              - label: {id: tt_more_time, x: 0, y: 6, long_mode: CLIP, text_font: spleen_32, text_color: 0xFFFFFF, text: "", hidden: true}
+              - label: {id: tt_more_ampm, x: 0, y: 19, long_mode: CLIP, text_font: spleen_16, text_color: 0xC0C0C0, text: "", hidden: true}
+              - label: {id: tt_more_date, x: 0, y: 44, width: 128, long_mode: CLIP, text_align: CENTER, text_font: spleen_12, text_color: 0xA0A0A0, text: "", hidden: true}
 
       on_load:
         then:

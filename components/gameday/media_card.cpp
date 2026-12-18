@@ -176,7 +176,12 @@ void GamedayComponent::library_now_(uint32_t id) {
     return;
   }
   // The last tap wins: a load going, Show now's or a turn's, gives way, and
-  // its block is freed before this one is taken.
+  // its block is freed before this one is taken. A turn's picture keeps its
+  // place: it has the next turn, as when its turn ends before it is in.
+  if (v->load.active() && !v->load_now) {
+    ESP_LOGI(TAG, "Picture %u: its turn gave way to Show now", (unsigned) v->load.it.id);
+    v->last_id = v->prev_id;
+  }
   v->load.clear();
   v->load_now = true;
   v->load_pieces = 0;

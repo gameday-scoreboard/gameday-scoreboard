@@ -10,7 +10,9 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <iterator>
 #include <string>
 #include <vector>
@@ -201,6 +203,19 @@ inline std::string recap_later_ticker(const Pending &p, const std::string &when)
 // the matchup is not known.
 inline std::string recap_next_text(const std::string &matchup, const std::string &when) {
   return "Next: " + (matchup.empty() ? std::string() : matchup + " ") + when;
+}
+
+// The Next card with a tournament row's round: "Rose Bowl", "TBD vs WAKE" and
+// "Fri 7:00 PM", a line each. ESPN names some rounds for all their games
+// ("FCS Quarterfinals"); the card is one game, and "Quarterfinals" is a
+// letter wider than a 64-pixel line.
+inline void recap_next_round_text(char *out, size_t size, const char *round, const char *matchup, const char *when) {
+  static const char kFinals[] = "finals";
+  size_t len = strlen(round);
+  const size_t n = sizeof(kFinals) - 1;
+  if (len > n && strcmp(round + len - n, kFinals) == 0)
+    len--;
+  snprintf(out, size, "%.*s\n%s%s%s", (int) len, round, matchup, matchup[0] != '\0' ? "\n" : "", when);
 }
 
 // "BOS at NYR", or "UVA vs NU" at a neutral site (a bowl, a tournament),
