@@ -10,7 +10,9 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <iterator>
 #include <string>
 #include <vector>
@@ -207,16 +209,13 @@ inline std::string recap_next_text(const std::string &matchup, const std::string
 // "Fri 7:00 PM", a line each. ESPN names some rounds for all their games
 // ("FCS Quarterfinals"); the card is one game, and "Quarterfinals" is a
 // letter wider than a 64-pixel line.
-inline std::string recap_next_round_text(const char *round, const std::string &matchup, const std::string &when) {
+inline void recap_next_round_text(char *out, size_t size, const char *round, const char *matchup, const char *when) {
   static const char kFinals[] = "finals";
-  std::string out = round;
+  size_t len = strlen(round);
   const size_t n = sizeof(kFinals) - 1;
-  if (out.size() > n && out.compare(out.size() - n, n, kFinals) == 0)
-    out.pop_back();
-  out += '\n';
-  if (!matchup.empty())
-    out.append(matchup) += '\n';
-  return out += when;
+  if (len > n && strcmp(round + len - n, kFinals) == 0)
+    len--;
+  snprintf(out, size, "%.*s\n%s%s%s", (int) len, round, matchup, matchup[0] != '\0' ? "\n" : "", when);
 }
 
 // "BOS at NYR", or "UVA vs NU" at a neutral site (a bowl, a tournament),

@@ -9221,11 +9221,11 @@ void GamedayComponent::apply_recap_job_() {
       // The game the Next card names. The scan keeps a college day's ranked
       // games first, so the first kickoff may not be among them.
       this->recap_walks_[g].fwd_match.clear();
-      this->recap_fwd_round_[0] = '\0';
+      this->recap_walks_[g].fwd_round[0] = '\0';
       for (const auto &p : j.pending)
         if (p.kickoff_epoch == j.next_kickoff) {
           this->recap_walks_[g].fwd_match = ::espn::recap_matchup(p);
-          memcpy(this->recap_fwd_round_, p.round, sizeof(this->recap_fwd_round_));
+          memcpy(this->recap_walks_[g].fwd_round, p.round, sizeof(p.round));
           break;  // the first one kept at that time: best ranked, then ESPN's order
         }
     }
@@ -9233,7 +9233,7 @@ void GamedayComponent::apply_recap_job_() {
       ESP_LOGI(TAG, "No %s kickoff in the next week", ::espn::recap_league_word(i));
       this->recap_walks_[g].fwd_next = 0;
       this->recap_walks_[g].fwd_match.clear();
-      this->recap_fwd_round_[0] = '\0';
+      this->recap_walks_[g].fwd_round[0] = '\0';
     }
   } else {
     ::espn::RecapDay d;
@@ -9271,7 +9271,6 @@ void GamedayComponent::recap_follow_tourney_() {
   this->recap_cards_.clear();
   for (auto &r : this->recap_walks_)
     r = RecapLeague{};
-  this->recap_fwd_round_[0] = '\0';
 }
 
 int64_t GamedayComponent::recap_next_kickoff_(std::string *matchup, const char **round) const {
@@ -9288,7 +9287,7 @@ int64_t GamedayComponent::recap_next_kickoff_(std::string *matchup, const char *
     if (k > tnow && (best == 0 || k < best)) {
       best = k;
       match = this->recap_walks_[g].fwd_match;
-      rnd = this->recap_fwd_round_;
+      rnd = this->recap_walks_[g].fwd_round;
     }
   }
   if (best != 0 && best == this->recap_scan_next_)
@@ -9416,7 +9415,13 @@ void GamedayComponent::recap_show_() {
       const std::string when = ::espn::kickoff_label(k, n);
       std::string label = ::espn::recap_next_text(match, when);
       // No ticker shows under this card, so a tournament row's round goes on it.
-      this->recap_message_ = round[0] != '\0' ? ::espn::recap_next_round_text(round, match, when) : label;
+      if (round[0] != '\0') {
+        char card[80];
+        ::espn::recap_next_round_text(card, sizeof(card), round, match.c_str(), when.c_str());
+        this->recap_message_ = card;
+      } else {
+        this->recap_message_ = label;
+      }
       // A tournament row's round between, as on its finals: "... | Rose Bowl | Next: ...".
       this->recap_ticker_ = none;
       this->recap_ticker_.append(" | ");

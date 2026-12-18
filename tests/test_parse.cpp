@@ -6337,15 +6337,21 @@ static void test_later_today() {
   tv.neutral = false;
   CHECK_EQ(recap_next_text("", "Thu 6:00 PM"), std::string("Next: Thu 6:00 PM"));
   // A tournament row's: the round, the matchup and the time, a line each.
-  CHECK_EQ(recap_next_round_text("National Championship", "LOU vs PITT", "Sun 2:30 PM"),
+  auto round_text = [](const char *round, const char *matchup, const char *when, size_t size = 80) {
+    char out[80];
+    recap_next_round_text(out, size, round, matchup, when);
+    return std::string(out);
+  };
+  CHECK_EQ(round_text("National Championship", "LOU vs PITT", "Sun 2:30 PM"),
            std::string("National Championship\nLOU vs PITT\nSun 2:30 PM"));
-  CHECK_EQ(recap_next_round_text("Rose Bowl", "", "Fri 7:00 PM"), std::string("Rose Bowl\nFri 7:00 PM"));
+  CHECK_EQ(round_text("Rose Bowl", "", "Fri 7:00 PM"), std::string("Rose Bowl\nFri 7:00 PM"));
   // One game of the round, and 12 letters are the widest word a 64x64 panel
   // has room for.
-  CHECK_EQ(recap_next_round_text("FCS Quarterfinals", "MONT at NDSU", "Fri 8:00 PM"),
+  CHECK_EQ(round_text("FCS Quarterfinals", "MONT at NDSU", "Fri 8:00 PM"),
            std::string("FCS Quarterfinal\nMONT at NDSU\nFri 8:00 PM"));
-  CHECK_EQ(recap_next_round_text("Regional Final", "UK vs WIS", "Sat 5:00 PM"),
+  CHECK_EQ(round_text("Regional Final", "UK vs WIS", "Sat 5:00 PM"),
            std::string("Regional Final\nUK vs WIS\nSat 5:00 PM"));
+  CHECK_EQ(round_text("Rose Bowl", "TBD vs WAKE", "Fri 7:00 PM", 12), std::string("Rose Bowl\nT"));
   Final hockey = mkfinal(NHL, 99, 0, "BOS");
   CHECK(final_snapshot(hockey).sport == Sport::HOCKEY);
   CHECK(final_snapshot(mkfinal(NCAA, 99, 0, "OSU")).sport == Sport::FOOTBALL);
