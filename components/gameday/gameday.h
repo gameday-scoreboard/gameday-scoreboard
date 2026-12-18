@@ -56,6 +56,7 @@
 #include "flights_page.h"
 #include "frame_rows.h"
 #include "racing_page.h"
+#include "golf_card_look.h"
 #include "golf_page.h"
 #include "ufc_moment.h"
 #include "ufc_page.h"
@@ -802,10 +803,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // its header, "" while the card is down, and its rows. wide says the
   // display has room for today's score and thru.
   const char *golf_head() const { return this->golf_ != nullptr ? this->golf_->head : ""; }
-  // The card's columns (golf.h golf_card_col): 0 places, 1 names, 2 totals,
-  // and where the names start.
-  const char *golf_col(int col) const { return this->golf_ != nullptr ? this->golf_->col[col % 3] : ""; }
-  int golf_name_x() const { return this->golf_ != nullptr ? this->golf_->name_x : 11; }
+  // Puts the card's picture (golf_card_look.h) in `box`, made at the first
+  // turn, and draws its frame; golf_tick_ draws the rest while it is up.
+  void golf_card_up(lv_obj_t *box);
   void set_golf_wide(bool wide) { this->golf_wide_ = wide; }
   bool golf_on() const { return this->card_on(::espn::Card::GOLF); }
   // The news card's headline on the scoreboard page now, "" while it is
@@ -1140,8 +1140,20 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool shown{false};
     uint32_t since_ms{0};  // when the step went up, or the card last came down
     char head[::espn::kGolfHead]{};  // "PGA R2" for the log; "" while the card is down
-    char col[3][::espn::kGolfCardCol]{};
-    uint8_t name_x{11};
+    // The picture's rows this turn, and each tour's top three as its last
+    // turn left them (of the event last_event), to move from.
+    ::espn::GolfCardTurn turn;
+    ::espn::GolfCardRow last[::espn::kGolfSlots][::espn::kGolfCardLines];
+    uint32_t last_event[::espn::kGolfSlots]{};
+    uint32_t turn_ms{0};   // millis() when the turn began
+    uint32_t frame_ms{0};  // millis() of the last frame
+    // The picture: a canvas in gd_golf_card's box and its W x 64 buffer in
+    // PSRAM, made at the first turn and kept (the width is set at
+    // start-up). Main loop only.
+    lv_obj_t *canvas{nullptr};
+    uint16_t *px{nullptr};
+    int16_t px_w{0};
+    ::espn::FrameRows rows;
   };
   GolfCard *golf_{nullptr};
   GolfCard &golf_card_();
@@ -1164,6 +1176,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void golf_tick_();
   void golf_show_();
   void golf_hide_();
+  void golf_card_frame_();
+  void golf_card_free_();
   // The news card (news.h): the last read's headlines, one per line (PSRAM),
   // where they came from, and the card's turns. It and the message card take
   // turns with the board, never both up at once.

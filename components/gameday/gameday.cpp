@@ -11433,6 +11433,7 @@ void GamedayComponent::golf_free_() {
   if (this->golf_ == nullptr)
     return;
   this->golf_hide_();
+  this->golf_card_free_();
   this->golf_->~GolfCard();
   ::espn::psram_free(this->golf_);
   this->golf_ = nullptr;
@@ -11460,17 +11461,40 @@ void GamedayComponent::golf_show_() {
   for (uint8_t i = 0; i < FAV_MAX; i++)
     if (this->fav_id_(i) != 0 && (League) this->fav_league_(i) == b.league)
       follow[n++] = this->fav_id_(i);
-  ::espn::GolfCardText t;
-  ::espn::golf_card(b, c.step, this->golf_wide_, follow, n, t);
-  for (int k = 0; k < 3; k++)
-    ::espn::golf_card_col(t, k, c.col[k]);
-  c.name_x = t.name_x;
+  // The picture's rows (golf_card_look.h). The turn's first step takes the
+  // top three and what the tour's last turn showed of the same event, to
+  // move from; each step after it takes the third row.
+  ::espn::GolfCardTurn &turn = c.turn;
+  uint8_t name_x = 11;
+  if (c.step == 0) {
+    ::espn::GolfCardRow (&last)[::espn::kGolfCardLines] = c.last[c.slot];
+    ::espn::golf_card_rows(b, 0, this->golf_wide_, follow, n, turn.now, name_x);
+    const bool same_event = c.last_event[c.slot] == b.event_id;
+    turn.changed = same_event && ::espn::golf_card_changed(last, turn.now);
+    for (uint8_t i = 0; i < ::espn::kGolfCardLines; i++) {
+      turn.was[i] = turn.changed ? last[i] : ::espn::GolfCardRow{};
+      last[i] = turn.now[i];
+    }
+    c.last_event[c.slot] = b.event_id;
+    turn.third = turn.now[2];
+    turn.name_x = name_x;
+    c.turn_ms = millis();
+  }
+  ::espn::GolfCardRow step_rows[::espn::kGolfCardLines];
+  ::espn::golf_card_rows(b, c.step, this->golf_wide_, follow, n, step_rows, name_x);
+  turn.third_was = turn.third;
+  turn.third = step_rows[2];
+  // A long place in the third row moves a single panel's names over
+  turn.name_x = name_x > turn.name_x ? name_x : turn.name_x;
   c.since_ms = ::espn::ms_stamp(millis());  // 0 is never (golf_tick_)
   this->fire_action_("golf");
 }
 
 void GamedayComponent::golf_tick_() {
   const uint32_t now = millis();
+  // The card's picture moves twenty times a second while it is up
+  if (this->golf_ != nullptr && this->golf_->shown && now - this->golf_->frame_ms >= 50)
+    this->golf_card_frame_();
   if (now - this->golf_tick_ms_ < 250)
     return;
   this->golf_tick_ms_ = now;
@@ -11521,7 +11545,9 @@ void GamedayComponent::golf_tick_() {
   if (!between)
     return;  // only the page's reads
   if (c.shown) {
-    if (now - c.since_ms < ::espn::golf_card_step_ms(c.board[c.slot]))
+    // A turn that moves from the last one gives its first step the time
+    const uint32_t extra = c.step == 0 && c.turn.changed ? ::espn::kGolfChangeMs : 0;
+    if (now - c.since_ms < ::espn::golf_card_step_ms(c.board[c.slot]) + extra)
       return;
     if (c.step + 1 < c.steps && (slots & (1u << c.slot)) && ::espn::golf_fresh(c.board[c.slot], epoch)) {
       c.step++;

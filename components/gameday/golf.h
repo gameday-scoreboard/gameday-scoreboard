@@ -298,8 +298,8 @@ inline void golf_header(const GolfBoard &b, char (&out)[kGolfHead]) {
 
 // ---- The card between games ------------------------------------------------
 //
-// The top three in big type with no words over them, a gold bar on top
-// saying it's golf. A golfer the owner follows who is below the top three
+// The top three's text and the turns they're shown in; golf_card_look.h
+// draws them. A golfer the owner follows who is below the top three
 // takes the third row every other kGolfSwapMs, each in turn, so a turn
 // lasts until every one of them has come up once (at least kGolfTurnMs).
 // A turn is a run of steps: one step of kGolfTurnMs with nobody to bring
@@ -415,22 +415,6 @@ inline void golf_card(const GolfBoard &b, uint32_t step, bool wide, const uint32
       nm[chars] = '\0';
     for (size_t k = strlen(nm); k > 0 && nm[k - 1] == ' '; k--)
       nm[k - 1] = '\0';
-  }
-}
-
-// One column of the card (0 places, 1 names, 2 totals), a line a row, each
-// in its colour as an LVGL recolor label takes it: "#FFB000 1#\n...".
-constexpr size_t kGolfCardCol = kGolfCardLines * 18 + 1;
-inline void golf_card_col(const GolfCardText &t, int col, char (&out)[kGolfCardCol]) {
-  size_t at = 0;
-  out[0] = '\0';
-  for (uint8_t i = 0; i < t.n; i++) {
-    const GolfCardLine &l = t.line[i];
-    const char *s = col == 0 ? l.place : col == 1 ? l.name : l.score;
-    const uint32_t rgb = col == 0 ? l.place_rgb : col == 1 ? l.name_rgb : l.score_rgb;
-    at += (size_t) snprintf(out + at, sizeof(out) - at, "%s#%06X %s#", i != 0 ? "\n" : "", (unsigned) (rgb & 0xFFFFFF), s);
-    if (at >= sizeof(out))
-      break;
   }
 }
 

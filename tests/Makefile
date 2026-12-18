@@ -23,6 +23,8 @@ TEST_PROGRAMS += build/test_storage
 # saved_networks.cpp against ESPHome 2026.12's station list, sized as
 # components/saved_networks/__init__.py asks.
 TEST_PROGRAMS += build/test_saved_networks_slots
+# The golf card between games (golf_card_look.h).
+TEST_PROGRAMS += build/test_golf_card
 
 # The tests run one at a time, after every program is built, even under
 # `make -j`. `make programs` builds them without running anything.
@@ -88,6 +90,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_golf_holecam
 	./build/test_golf_moments
 	./build/test_golf_films
+	./build/test_golf_card
 	./build/test_scroll_speed
 	./build/test_hotspot_page
 	./build/test_typed_join
@@ -245,6 +248,13 @@ build/test_golf_scores: test_golf_scores.cpp $(PARSER_OBJS) $(wildcard ../compon
 build/test_golf_leaderboard: test_golf_leaderboard.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_golf_leaderboard.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The golf card's picture between games (golf_card_look.h): the hole a
+# golfer is on, whether the board moved, and frames checked pixel by pixel.
+# Header-only, no parser.
+build/test_golf_card: test_golf_card.cpp $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_golf_card.cpp -o $@ $(LDFLAGS)
 
 # The golf leaderboard made big: the race layout, the 23 s loop, country
 # flags and the painted race, climb chart and movers
