@@ -271,12 +271,12 @@ On iPhone, **Celebrations** under **Display** has a **Try it** row, as on the de
 On Android, the **Ticker** card under **Display** has an **Other games' scores** switch after **Pre-game season leaders**. After the game's own line, the ticker runs the scores of other games today in the leagues the panel follows, three at a time, in each team's colors (see [The ticker](/using/ticker/)). It's off until you turn it on, and the switch shows once the panel runs firmware with it.
 :::
 
-On Android, **Display** has a **Live pictures** card after the ticker, for what a 128-wide board draws under the clock during a game: the device page's **Field strip**, and **Win chance bar**, the app's name for the device page's **Win chance**, which turns the win chance line under the clock on or off ("ND 84% to win"). Its **Score margin** switch does nothing, since the chart it turned off is gone. Each switch shows when the panel follows a sport it draws for (see [Device page](/using/device-page/)). The card shows once the panel runs firmware with them.
+On Android, **Display** has a **Live pictures** card after the ticker, for what a 128-wide board draws under the clock during a game: the device page's **Field strip**, and **Win chance bar**, the app's name for the device page's **Win chance**, which turns the win chance line under the clock on or off ("ND 84% to win"). The same switch turns the win chance chart at halftime and the final on or off, on a single 64x64 panel too. The card's **Score margin** switch does nothing, since the chart it turned off is gone. Each switch shows when the panel follows a sport it draws for (see [Device page](/using/device-page/)). The card shows once the panel runs firmware with them.
 
 On iPhone, **Display** has a **Live pictures** section after the ticker, with the **Field strip** and **Win chance** switches. **Field strip** shows while the panel follows football and **Win chance** while it follows football or basketball, so a panel that follows only hockey, baseball or soccer has no section (see [Live pictures](/using/device-page/#live-pictures)). The section shows once the panel runs firmware with them.
 
 :::note[Coming in the next app update]
-On Android, the update renames **Win chance bar** to **Win chance** and drops **Score margin**.
+On Android, the update renames **Win chance bar** to **Win chance** and drops **Score margin**. The text under **Win chance** mentions the chart at halftime and the final.
 :::
 
 :::note[Coming in the next app update]
