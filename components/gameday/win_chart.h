@@ -142,7 +142,9 @@ struct WinCharts {
   }
 
   // One poll of a game: keeps its chance against the clock while it is on.
-  void read(const GameSnapshot &g, const WinClock &clk) {
+  // scripted is the demo build's game (demo.h): its steps jump minutes of game
+  // clock on purpose, so no jump counts as play the panel missed.
+  void read(const GameSnapshot &g, const WinClock &clk, bool scripted = false) {
     if (!g.valid || g.state != GameState::IN || g.team_win_pct < 1 || g.team_win_pct > 99)
       return;
     if (g.event_id.empty() || g.event_id.size() >= sizeof(WinChart::event))
@@ -166,7 +168,7 @@ struct WinCharts {
     c->clock = clk;
     c->used = ++this->tick;
     const uint8_t pct = (uint8_t) (g.team_home == c->home ? g.team_win_pct : 100 - g.team_win_pct);
-    const bool missed = win_missed(*c, clk, g.period, secs);
+    const bool missed = !scripted && win_missed(*c, clk, g.period, secs);
     if (g.period > c->last_period && g.period < 256) {
       c->last_period = (uint8_t) g.period;
       this->version++;
