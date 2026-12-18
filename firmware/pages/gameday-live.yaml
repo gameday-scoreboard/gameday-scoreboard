@@ -1159,6 +1159,141 @@ script:
             lv_obj_set_hidden(id(tt_leaders), false);
           else
             lv_obj_set_hidden(id(tt_leaders), true);
+      - lambda: |-
+          // Halftime and the final: the whole game's win chance as one line,
+          // a fourth card in the turns (gd_card_turn 3). Our side's chance
+          // runs above the middle row in its color, the other side's below
+          // in theirs, each with a dim fill back to the middle
+          // (components/gameday/win_chart.h). The scores sit over it. The
+          // canvas is drawn again only when the chart, the width, the colors
+          // or the game's state change.
+          const int W = gameday::card_w();
+          const bool wide = W >= 128;
+          const int top = wide ? 13 : 9;
+          const int H = 55 - top;
+          ::espn::WinPlot wp;
+          if (!clock_card && (game_state == "IN" || game_state == "POST"))
+            wp = id(gameday_ctl).win_chart(W, H);
+          if (!wp.ok) {
+            id(gd_wpc_ready) = false;
+            if (id(gd_card_turn) == 3)
+              id(gd_card_turn) = 0;
+            lv_obj_set_hidden(id(tt_wpc), true);
+            return;
+          }
+          id(gd_wpc_ready) = true;
+          auto put = [](lv_obj_t *lbl, const char *text) {
+            const char *cur = lv_label_get_text(lbl);
+            if (cur == nullptr || strcmp(text, cur) != 0)
+              lv_label_set_text(lbl, text);
+          };
+          // A team color lifted until its brightest channel is at least 0xC0,
+          // then that at a third for the fill.
+          auto lift = [](uint32_t c) -> uint32_t {
+            uint32_t r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
+            uint32_t m = std::max(r, std::max(g, b));
+            if (m == 0)
+              return 0xFFFFFF;
+            if (m < 0xC0) {
+              r = r * 0xC0 / m;
+              g = g * 0xC0 / m;
+              b = b * 0xC0 / m;
+            }
+            return (r << 16) | (g << 8) | b;
+          };
+          auto dim = [](uint32_t c) -> uint32_t {
+            return ((((c >> 16) & 0xFF) * 35 / 100) << 16) | ((((c >> 8) & 0xFF) * 35 / 100) << 8) |
+                   ((c & 0xFF) * 35 / 100);
+          };
+          const uint32_t tc = lift((uint32_t) team_color), oc = lift((uint32_t) opponent_color);
+          const lv_font_t *f = wide ? id(spleen_12)->get_lv_font() : id(spleen_8)->get_lv_font();
+          lv_obj_t *team = id(tt_wpc_team_lbl), *opp = id(tt_wpc_opp_lbl), *cv = id(tt_wpc_canvas);
+          lv_obj_set_size(id(tt_wpc), W, 55);
+          lv_obj_set_style_text_font(team, f, 0);
+          lv_obj_set_style_text_font(opp, f, 0);
+          lv_obj_set_style_text_color(team, lv_color_hex(tc), 0);
+          lv_obj_set_style_text_color(opp, lv_color_hex(oc), 0);
+          // "GB 27" a side, squeezed to "MIN112" and then the abbreviation
+          // alone when half a single panel can't hold it (Spleen: 6 px a
+          // character in spleen_12, 5 in spleen_8).
+          const int room = (W / 2 - 1) / (wide ? 6 : 5);
+          auto side = [room](char *out, size_t cap, const std::string &abbr, int score) {
+            char n[12];
+            const int nl = snprintf(n, sizeof(n), "%d", score);
+            const int al = (int) abbr.size();
+            if (al + 1 + nl <= room)
+              snprintf(out, cap, "%s %s", abbr.c_str(), n);
+            else if (al + nl <= room)
+              snprintf(out, cap, "%s%s", abbr.c_str(), n);
+            else
+              snprintf(out, cap, "%s", abbr.c_str());
+          };
+          char text[24];
+          side(text, sizeof(text), team_abbr, team_score);
+          put(team, text);
+          side(text, sizeof(text), opponent_abbr, opponent_score);
+          put(opp, text);
+          lv_obj_set_pos(team, 1, 0);
+          lv_obj_set_width(team, W / 2 - 1);
+          lv_obj_set_pos(opp, W / 2, 0);
+          lv_obj_set_width(opp, W / 2 - 1);
+          lv_obj_set_pos(cv, 0, top);
+          // The canvas holds 128 x 46; the box shows the chart's own W x H
+          // of it from the top left, so nothing hangs past the card.
+          lv_image_set_inner_align(cv, LV_IMAGE_ALIGN_TOP_LEFT);
+          lv_obj_set_size(cv, W, H);
+          static bool drawn = false;
+          static uint32_t drawn_ver = 0;
+          static int drawn_w = 0;
+          static uint32_t drawn_tc = 0, drawn_oc = 0;
+          static char drawn_key[24] = "";
+          char key[24];
+          snprintf(key, sizeof(key), "%s/%s/%s", team_abbr.c_str(), opponent_abbr.c_str(), game_state.c_str());
+          const uint32_t ver = id(gameday_ctl).win_chart_version();
+          if (!drawn || ver != drawn_ver || W != drawn_w || tc != drawn_tc || oc != drawn_oc || strcmp(key, drawn_key) != 0) {
+            drawn = true;
+            drawn_ver = ver;
+            drawn_w = W;
+            drawn_tc = tc;
+            drawn_oc = oc;
+            snprintf(drawn_key, sizeof(drawn_key), "%s", key);
+            lv_canvas_fill_bg(cv, lv_color_hex(0x000000), LV_OPA_COVER);
+            auto px = [&](int x, int y, uint32_t c) {
+              if (x >= 0 && x < W && x < 128 && y >= 0 && y < H && y < 46)
+                lv_canvas_set_px(cv, x, y, lv_color_hex(c), LV_OPA_COVER);
+            };
+            const int mid = wp.mid;
+            // The 50% row dotted, and each period's start dotted down the chart.
+            for (int x = 0; x < W; x += 2)
+              px(x, mid, 0x505050);
+            for (int i = 0; i < wp.nticks; i++)
+              for (int y = 0; y < H; y += 3)
+                px(wp.ticks[i], y, 0x303030);
+            const uint32_t tdim = dim(tc), odim = dim(oc);
+            auto line_px = [&](int x, int y) { px(x, y, y < mid ? tc : y > mid ? oc : 0xFFFFFF); };
+            int prev = -1;
+            for (int x = 0; x < W && x < 128; x++) {
+              const int y = wp.y[x];
+              if (y < 0) {
+                prev = -1;
+                continue;
+              }
+              for (int r = y + 1; r < mid; r++)
+                px(x, r, tdim);
+              for (int r = mid + 1; r < y; r++)
+                px(x, r, odim);
+              // The line, joined to the last column's row so a swing reads
+              // as one stroke.
+              const int from = prev < 0 ? y : prev;
+              for (int r = std::min(from, y); r <= std::max(from, y); r++)
+                line_px(x, r);
+              prev = y;
+            }
+          }
+          if (id(gd_card_turn) == 3)
+            lv_obj_set_hidden(id(tt_wpc), false);
+          else
+            lv_obj_set_hidden(id(tt_wpc), true);
       - if:
           condition:
             lambda: 'return !splash_text.empty();'
@@ -1648,20 +1783,22 @@ interval:
           id(gd_row_left) = r.line[id(gd_row_turn)].secs;
           id(gd_row_show).execute();
   # The cards' turns on the board, 10 s each: the board (0), the line score
-  # (1) and the game leaders (2), skipping a card that is not ready. The
+  # (1), the game leaders (2) and the win chance chart (3), skipping a card
+  # that is not ready. The
   # board always comes first, and the halftime leaders card has one turn,
   # counted as it ends: until then the polls in its 10 s keep it laid out.
   - interval: 10s
     then:
       - lambda: |-
-          if (!id(gd_line_ready) && !id(gd_leaders_ready))
+          if (!id(gd_line_ready) && !id(gd_leaders_ready) && !id(gd_wpc_ready))
             return;
           const int prev = id(gd_card_turn);
           int next = prev;
-          for (int i = 0; i < 3; i++) {
-            next = (next + 1) % 3;
+          for (int i = 0; i < 4; i++) {
+            next = (next + 1) % 4;
             if (next == 0 || (next == 1 && id(gd_line_ready)) ||
-                (next == 2 && id(gd_leaders_ready) && id(gameday_ctl).leaders_card_due()))
+                (next == 2 && id(gd_leaders_ready) && id(gameday_ctl).leaders_card_due()) ||
+                (next == 3 && id(gd_wpc_ready)))
               break;
           }
           id(gd_card_turn) = next;
@@ -1676,16 +1813,24 @@ interval:
             if (prev == 2)
               id(gameday_ctl).leaders_turn_taken();
           }
+          if (next == 3)
+            lv_obj_set_hidden(id(tt_wpc), false);
+          else
+            lv_obj_set_hidden(id(tt_wpc), true);
 
 globals:
   # The board has a line score (halftime or a final), the game leaders card
-  # (game_leaders.h), and whose turn it is: 0 the board, 1 the line score,
-  # 2 the leaders.
+  # (game_leaders.h), the win chance chart (win_chart.h), and whose turn it
+  # is: 0 the board, 1 the line score, 2 the leaders, 3 the chart.
   - id: gd_line_ready
     type: bool
     restore_value: no
     initial_value: 'false'
   - id: gd_leaders_ready
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+  - id: gd_wpc_ready
     type: bool
     restore_value: no
     initial_value: 'false'
@@ -2310,6 +2455,42 @@ lvgl:
                         long_mode: CLIP
                         text: ""
                         text_color: 0xFFFFFF
+
+              # Halftime and the final: the whole game's win chance, a fourth
+              # card in the turns. Laid out, drawn and shown by gd_update.
+              - obj:
+                  id: tt_wpc
+                  scrollbar_mode: "OFF"
+                  x: 0
+                  y: 0
+                  width: 64
+                  height: 55
+                  hidden: true
+                  bg_opa: COVER
+                  bg_color: 0x000000
+                  radius: 0
+                  pad_all: 0
+                  border_width: 0
+                  widgets:
+                    - label:
+                        id: tt_wpc_team_lbl
+                        text_align: LEFT
+                        long_mode: CLIP
+                        text: ""
+                    - label:
+                        id: tt_wpc_opp_lbl
+                        text_align: RIGHT
+                        long_mode: CLIP
+                        text: ""
+                    # Its 11.8 KB RGB565 buffer comes from ESPHome's LVGL
+                    # allocator, PSRAM first (lv_malloc_core in ESPHome
+                    # 2026.11.3), so the chart takes no internal RAM.
+                    - canvas:
+                        id: tt_wpc_canvas
+                        x: 0
+                        y: 13
+                        width: 128
+                        height: 46
 
               - label:
                   id: tt_game_status_lbl
