@@ -41,13 +41,14 @@ Where this page and others say, for Android:
 On iPhone and iPad, the tabs become **Home**, **Teams**, **Display** and **Device** too:
 
 - **Home** is the Board under a new name.
-- **Display** and **Device** are the pages that were under **Settings**, each a tab of its own now. **Customize** is at the bottom of **Display**, and so is the row named by the panel, on a panel that has its own extra controls.
+- **Display** and **Device** are the pages that were under **Settings**, each a tab of its own now.
+- **Display** is in the same four groups as on Android: **During a game** (Ticker, with its speed, Live pictures, Team records, Celebrations), **Between games** (Cards, Message card, Pictures, Your own countdown, Weather), **Pages** (Flights) and **Schedule** (Night schedule, Game-day wake, After the game, which holds **Holiday effects**). Each row shows its setting and opens a short page, and a card's page starts with **Show between games**. What was under Customize is here now. The row named by the panel, on a panel that has its own extra controls, is last.
 - The app's own settings (your panels, **Team logos**, **App icon**, **Help shape Game Day**, help, **Connection check** and **Copy diagnostics**) are under **App**, the button at the top of **Home**. **Connection check** is what **Diagnostics** was: what this phone can see.
 
 Where this page and others say, for iPhone:
 
-- **Settings > Display** or **Settings > Device**: open that tab.
-- **Settings > Customize**: open the **Display** tab and tap **Customize** at the bottom.
+- **Settings > Device**: open the **Device** tab.
+- **Settings > Display** or **Settings > Customize**: open the **Display** tab and find the card in its group (Flights under Pages, Pictures and the message card under Between games). Once the panel's picture library has a picture, your pictures are on the **Pictures** tab instead. F1, Golf and UFC are on the **Teams** tab, after **Live games**.
 - **Settings > App icon**, **Settings > Help**, **Settings > Panels** or **Copy diagnostics**: tap **App** at the top of **Home**.
 :::
 
@@ -85,7 +86,7 @@ In both apps the Board follows the device page's Home tab:
 - **Customize** takes the place of **Message**. On Android it's in **Settings**, next to **Display** and **Device**.
 
 :::note[Coming in the next app update]
-On iPhone, **Home** starts with **Panel on**, **Brightness**, **Showing** and **Refresh scores**, then the mode, as on Android. Under the mode, **Message** has a box and **Show**: type a few words and tap **Show**, and they cross the panel as a banner for 10 seconds, over whatever it shows. The **Customize** row leaves **Home**. The banner with your own seconds, the message card, your pictures, the countdown and Flights are in **Customize**, at the bottom of the **Display** tab.
+On iPhone, **Home** starts with **Panel on**, **Brightness**, **Showing** and **Refresh scores**, then the mode, as on Android. Under the mode, **Message** has a box and **Show**: type a few words and tap **Show**, and they cross the panel as a banner for 10 seconds, over whatever it shows. The **Customize** row leaves **Home**. The message card, your pictures and the countdown are on the **Display** tab under **Between games**, and Flights is there under **Pages**. Once the panel's picture library has a picture, your pictures are on the **Pictures** tab instead. To pick how long a banner stays up, or take it down early, use the [device page](/using/device-page/).
 :::
 
 On iPhone, when **Showing** is on **Effects** and the panel has [effect playlists](/using/effects/#effect-playlists), **Effect playlist** shows under the effect controls, as on the device page's Home tab. Pick one to play it from the top, or **None** to stop it. While one plays, the picker names it. Picking an effect, palette, speed or intensity yourself stops it, and the panel keeps your pick. You make and change effect playlists on the device page's **Display** tab, under **Pages**.
@@ -221,7 +222,7 @@ On Android, **Remote** and the panel size come after Wi-Fi networks and before *
 :::
 
 :::note[Coming in the next app update]
-In both apps, **Matrix** becomes **Panel size**: one row showing **128x64** or **64x64**. Tap it to see the two sizes, and change it only if you built your own with one 64x64 panel. Two 64x64 side by side count as 128x64. Changing it restarts the panel. The "Not on a single 64x64 panel" hints under **Live pictures** and **Team records** show only on a panel set to 64x64. **Win chance** under **Live pictures** still turns the [win chance chart](/using/football/#halftime-and-the-final) at halftime and the final on or off there. See [Panel sizes and layouts](/using/panel-sizes/).
+In both apps, **Matrix** becomes **Panel size**: one row showing **128x64** or **64x64**. Tap it to see the two sizes, and change it only if you built your own with one 64x64 panel. Two 64x64 side by side count as 128x64. Changing it restarts the panel. Only on a panel set to 64x64, the hint under **Live pictures** adds "On a single 64x64 panel, only the win chance chart at halftime and the final." and the one under **Team records** adds "Not on a single 64x64 panel." See [Panel sizes and layouts](/using/panel-sizes/).
 :::
 
 :::note[Coming in the next app update]
@@ -271,12 +272,12 @@ On iPhone, **Celebrations** under **Display** has a **Try it** row, as on the de
 On Android, the **Ticker** card under **Display** has an **Other games' scores** switch after **Pre-game season leaders**. After the game's own line, the ticker runs the scores of other games today in the leagues the panel follows, three at a time, in each team's colors (see [The ticker](/using/ticker/)). It's off until you turn it on, and the switch shows once the panel runs firmware with it.
 :::
 
-On Android, **Display** has a **Live pictures** card after the ticker, for what a 128-wide board draws under the clock during a game: the device page's **Field strip**, and **Win chance bar**, the app's name for the device page's **Win chance**, which turns the win chance line under the clock on or off ("ND 84% to win"). Its **Score margin** switch does nothing, since the chart it turned off is gone. Each switch shows when the panel follows a sport it draws for (see [Device page](/using/device-page/)). The card shows once the panel runs firmware with them.
+On Android, **Display** has a **Live pictures** card after the ticker, for what a 128-wide board draws under the clock during a game: the device page's **Field strip**, and **Win chance bar**, the app's name for the device page's **Win chance**, which turns the win chance line under the clock on or off ("ND 84% to win"). The same switch turns the win chance chart at halftime and the final on or off, on a single 64x64 panel too. The card's **Score margin** switch does nothing, since the chart it turned off is gone. Each switch shows when the panel follows a sport it draws for (see [Device page](/using/device-page/)). The card shows once the panel runs firmware with them.
 
 On iPhone, **Display** has a **Live pictures** section after the ticker, with the **Field strip** and **Win chance** switches. **Field strip** shows while the panel follows football and **Win chance** while it follows football or basketball, so a panel that follows only hockey, baseball or soccer has no section (see [Live pictures](/using/device-page/#live-pictures)). The section shows once the panel runs firmware with them.
 
 :::note[Coming in the next app update]
-On Android, the update renames **Win chance bar** to **Win chance** and drops **Score margin**.
+On Android, the update renames **Win chance bar** to **Win chance** and drops **Score margin**. The text under **Win chance** mentions the chart at halftime and the final.
 :::
 
 :::note[Coming in the next app update]
@@ -334,7 +335,7 @@ On Android, **After the game** also has **Show flights** and **Show the weather*
 On iPhone and Android, **Customize** has **Pictures** after the message card, like the device page: the pictures on your panel, each with **Delete**, and **Add a picture**, which picks from your phone's photos. A photo is shrunk to fit the panel and a GIF up to 128 by 64 pixels goes as it is (see [Pictures](/using/pictures/)). It shows once the panel runs firmware with pictures.
 
 :::note[Coming in the next app update]
-On iPhone, a panel with a [picture library](/using/pictures/#the-picture-library) gets a fifth tab, **Pictures**, between **Teams** and **Display**: the library's pictures in tiles, **+** to add one from your phone's photos through a fit screen, **Select** to delete several, and each picture's **Show now**, **Edit fit**, **Rename** and **Delete picture**. Once the library has a picture, the Pictures card under **Customize** hides, as on the device page. A panel without the library keeps four tabs and the Pictures card.
+On iPhone, a panel with a [picture library](/using/pictures/#the-picture-library) gets a fifth tab, **Pictures**, between **Teams** and **Display**: the library's pictures in tiles, **+** to add one from your phone's photos through a fit screen, **Select** to delete several, and each picture's **Show now**, **Edit fit**, **Rename** and **Delete picture**. Once the library has a picture, **Pictures** under **Between games** on the **Display** tab hides, as on the device page. A panel without the library keeps four tabs and that Pictures page.
 :::
 
 :::note[Coming in the next app update]
@@ -364,11 +365,11 @@ On Android, **Teams** has a **UFC** card after **Golf**, like the device page's,
 On iPhone, **Customize** has **Flights** after the date countdown, like the device page's Flights card: **Within**, **Facing**, **ADS-B receiver** and **adsb.lol key**, then a line that says what the page is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**. Once a key is saved the app shows only **Key saved**, with **Clear**. With no town set, **Set your town in Weather first** opens **Weather** in **Display**. When **Showing** on the Board is on **Flights**, the same line shows under it, with **Flights settings**. **After the game** also has **Show flights**: the Flights page between games, until the **Turns on** time before your next game. **Turns on** shows with it too. See [Flights](/using/flights/). They show once the panel runs firmware with the Flights page.
 
 :::note[Coming in the next app update]
-On iPhone and Android, **Flights** on **Customize** also has the device page's **Look**: **Take turns**, **Radar**, **Out the window**, **Flight board** or **The trip** (see [What the panel shows](/using/flights/#what-the-panel-shows)). It shows once the panel runs firmware with the setting.
+On iPhone and Android, **Flights** under **Pages** on the **Display** tab also has the device page's **Look**: **Take turns**, **Radar**, **Out the window**, **Flight board** or **The trip** (see [What the panel shows](/using/flights/#what-the-panel-shows)). It shows once the panel runs firmware with the setting.
 :::
 
 :::note[Coming in the next app update]
-On iPhone, once the panel runs firmware with rare planes, **Flights** on **Customize** has **Rare planes** and **Which planes** in place of **Facing**, like the device page: **Rare planes** is **On Flights** or **Off**, and **Which planes** is **Military** or **Notable**, hidden while Rare planes is **Off**. With **Showing** on the Board set to **Flights**, the same two show under it. See [Flights](/using/flights/).
+On iPhone, once the panel runs firmware with rare planes, **Flights** under **Pages** on the **Display** tab has **Rare planes** and **Which planes** in place of **Facing**, like the device page: **Rare planes** is **On Flights** or **Off**, and **Which planes** is **Military** or **Notable**, hidden while Rare planes is **Off**. With **Showing** on the Board set to **Flights**, the same two show under it. See [Flights](/using/flights/).
 :::
 
 :::note[Coming in the next app update]
@@ -384,17 +385,19 @@ On iPhone, with **Showing** on the Board set to **Flights**, **When the sky is e
 :::
 
 :::note[Coming in the next app update]
-On iPhone, **Showing** on the Board offers **F1** once the panel runs firmware with the F1 page. While it's on **F1**, a line under it says what the page is doing, like **QATAR GRAND PRIX, race, lap 34, read 4 s ago**, or once a session is over **QATAR GRAND PRIX, race over after lap 57, result read 150 s ago**, with **F1 settings**. **Customize** has **F1** after **Flights**, like the device page's F1 card: a switch for each scene, **Track map**, **Gap ribbon**, **Battle cam** and **Your driver**, where one stays on screen and two or more take turns (the last one on stays on), then **Moments**, and **Follow**, the driver **Your driver** shows, or **Nobody**. The same status line is at the bottom of the card. On a 256x64 or 128x128 screen, **Look** takes the place of the four scene switches: **Take turns**, **Big track** or **Timing tower**, for races and sprints (see [On a 256x64 or 128x128 screen](/using/f1/#on-a-256x64-or-128x128-screen)). It shows once the panel runs firmware with the setting.
+On iPhone, **Teams** has an **F1** card after **Live games**, like the device page's F1 card: a switch for each scene, **Track map**, **Gap ribbon**, **Battle cam** and **Your driver**, where one stays on screen and two or more take turns (the last one on stays on), then **Moments**, and **Follow**, the driver **Your driver** shows, or **Nobody**. A line at the bottom says what the page is doing, like **QATAR GRAND PRIX, race, lap 34, read 4 s ago**, or once a session is over **QATAR GRAND PRIX, race over after lap 57, result read 150 s ago**. The card shows once the panel runs firmware with the F1 page. On a 256x64 or 128x128 screen, **Look** takes the place of the four scene switches: **Take turns**, **Big track** or **Timing tower**, for races and sprints (see [On a 256x64 or 128x128 screen](/using/f1/#on-a-256x64-or-128x128-screen)). It shows once the panel runs firmware with the setting.
+
+**Live games** has **F1**, **Golf** and **UFC** chips after the leagues, as on Android, and **Showing** no longer offers the three. The chips show once the panel runs firmware with them.
 :::
 
 :::note[Coming in the next app update]
-On iPhone, **Showing** on the Board offers **Golf**, after **F1**, once the panel runs firmware with the [Golf page](/using/golf/#the-golf-page). While it's on **Golf**, the top of the Board says **Showing golf**, and a line under **Showing** says which scene is on the panel, like **On screen: the leaderboard**, **On screen: your golfer**, **On screen: the course map** or **On screen: the hole cam**, with **Golf settings**. **Customize** has **Golf page** after **F1**, like the device page's Golf page card: a switch for each scene, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, where one stays on screen and two or more take turns (the last one on stays on), then **Moments**, on to start with: a hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films. **Moments** shows once the panel runs firmware with the films.
+On iPhone, **Teams** has a **Golf** card after **F1**, like the device page's, once the panel runs firmware with the [Golf page](/using/golf/#the-golf-page): a switch for each scene, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, where one stays on screen and two or more take turns (the last one on stays on), then **Moments**, on to start with: a hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films. **Moments** shows once the panel runs firmware with the films.
 :::
 
 :::note[Coming in the next app update]
-On iPhone, **Showing** on the Board offers **UFC**, after **Golf**, once the panel runs firmware with the [UFC page](/using/ufc/). While it's on **UFC**, the top of the Board says **Showing UFC**, and a line under **Showing** says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. Between rounds, after a bout and before the next one it says so in place of the round, like **between rounds**, **fight over** or **up next**, and a bout later in the card says how many come first, like **in 3 bouts**. The demo panel has a fight card to try.
+On iPhone, **Teams** has a **UFC** card after **Golf**, like the device page's (see [What you follow](/using/ufc/#what-you-follow)): **Fight cards**, with **Main event**, **Main card**, **Whole card** and **Off**, then **Fighters**. Type three letters or more in **Search fighters** and tap a fighter to follow them, and again to stop, or press **✕** by their name. The search shows each fighter's picture where ESPN has one. The settings show once the panel runs firmware with them.
 
-**UFC settings** under **Showing** opens **UFC** on **Customize**, like the device page's UFC card (see [What you follow](/using/ufc/#what-you-follow)): **Fight cards**, with **Main event**, **Main card**, **Whole card** and **Off**, then **Fighters**. Type three letters or more in **Search fighters** and tap a fighter to follow them, and again to stop, or press **✕** by their name. The search shows each fighter's picture where ESPN has one. With **Fight cards** off, the line under **Showing** says when no fighter you follow is on the card. The settings show once the panel runs firmware with them, and the demo panel's fighter search finds the two fighters in its main event.
+A line at the bottom says what the [UFC page](/using/ufc/) is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. Between rounds, after a bout and before the next one it says so in place of the round, like **between rounds**, **fight over** or **up next**, and a bout later in the card says how many come first, like **in 3 bouts**. With **Fight cards** off, it says when no fighter you follow is on the card. The demo panel has a fight card to try, and its fighter search finds the two fighters in its main event.
 :::
 
 On Android, **Device** has a **Remote buttons** card after **Remote**. On iPhone, **Device** has **Buttons 1 to 4** under **Remote**. Both have the device page's picker for each of buttons 1 to 4: **Its own favorite**, a favorite team, a sport, a playlist, **All favorites** or **Nothing**. A button on its own favorite says which favorite that is, and one whose team, playlist or sport is gone says which favorite it plays for now. While a WiZmote is paired, your favorites and playlists show the buttons set to them. See [The numbered buttons](/using/remote/#the-numbered-buttons). They show once the panel runs firmware with the pickers.
