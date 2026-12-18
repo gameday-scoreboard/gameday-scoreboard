@@ -36,6 +36,7 @@ static GolfRow row(uint32_t id, const char *last, uint16_t place, bool tied, con
   r.thru = thru;
   r.scores.thru = thru;
   r.scores.start_hole = start;
+  r.scores.current_round = 4;  // board()'s round
   r.favorite = fav;
   return r;
 }
@@ -111,6 +112,26 @@ static void test_hole() {
   CHECK(strcmp(h, "F") == 0);
   golf_card_hole(b, row(1, "A", 1, false, "-3", 5, 0), h);
   CHECK(h[0] == '\0');  // no holes in the read: the LPGA, the DP World Tour
+  // Round 3 is on and the leader, who started round 2 on 10, hasn't teed
+  // off: the read's latest holes are round 2's, the board's thru is 0
+  GolfRow waiting = row(1, "A", 1, false, "-9", 0, 10);
+  waiting.scores.current_round = 2;
+  waiting.scores.thru = 18;
+  b.round = 3;
+  golf_card_hole(b, waiting, h);
+  CHECK(h[0] == '\0');
+  waiting.scores.current_round = 3;  // his first hole, off the 1st
+  waiting.scores.start_hole = 1;
+  waiting.thru = waiting.scores.thru = 1;
+  golf_card_hole(b, waiting, h);
+  CHECK(strcmp(h, "2") == 0);
+  // A playoff is ESPN's round 5, with no holes: the latest are round 4's
+  b.round = 5;
+  b.playoff = true;
+  golf_card_hole(b, row(1, "A", 1, true, "-16", 0, 1), h);
+  CHECK(h[0] == '\0');
+  b.round = 4;
+  b.playoff = false;
   b.state = GolfState::POST;
   golf_card_hole(b, row(1, "A", 1, false, "-3", 18, 1), h);
   CHECK(h[0] == '\0');  // a final has nobody on the course

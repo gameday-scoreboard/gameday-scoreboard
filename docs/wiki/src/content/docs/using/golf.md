@@ -68,7 +68,7 @@ A single 64x64 panel shows five letters of the leader's surname, the place in sm
 T3 SMALLEY                -13
 ```
 
-The hole on the flag needs ESPN to say where each golfer started their round, which it does for the PGA Tour. On a tour where it doesn't, and on a final, the flag has no number.
+The hole on the flag needs ESPN to say where each golfer started their round, which it does for the PGA Tour. The flag has no number on a tour where it doesn't, before the leader tees off for the round, in a playoff and on a final.
 
 Golfers on the same score share a place. After a playoff, the winner has first place and the golfers they beat share second. Scores are shown the way ESPN writes them: under par as a negative, level par as **E**, under par in red and over par in blue. The panel reads the top ten and up to six golfers you follow who stand below them.
 

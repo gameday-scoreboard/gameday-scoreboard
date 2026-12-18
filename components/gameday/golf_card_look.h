@@ -49,12 +49,13 @@ struct GolfCardTurn {
 };
 
 // The hole a golfer is on: the hole after the ones they've finished, from
-// the tee they started on. "F" once they've played 18, "" when the read has
-// no holes (the LPGA's and the DP World Tour's list none) or the
-// tournament is over.
+// the tee they started on. "F" once they've played 18. "" when they have no
+// hole in the board's round: not teed off yet (the tee ESPN last listed is
+// the round before's), a playoff (ESPN's round 5, which lists no holes), a
+// tour whose read has no holes (the LPGA, the DP World Tour), a final.
 inline void golf_card_hole(const GolfBoard &b, const GolfRow &r, char (&out)[3]) {
   out[0] = '\0';
-  if (b.state != GolfState::IN || r.scores.start_hole == 0)
+  if (b.state != GolfState::IN || r.scores.start_hole == 0 || r.scores.current_round != b.round)
     return;
   if (r.thru >= golf::kHoles) {
     snprintf(out, sizeof(out), "F");
