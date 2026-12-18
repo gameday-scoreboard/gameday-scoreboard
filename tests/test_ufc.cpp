@@ -10,6 +10,8 @@
 //
 // Expected values come from the recordings read with Python's json module
 // (fixtures/ufc/README.md), not from the code under test.
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -1978,45 +1980,109 @@ static void test_moments() {
     CHECK_EQ(dark.lit(0, 18, 1, 63), 0);                  // the word clears the edges
     CHECK_EQ(dark.lit(w - 2, 18, w - 1, 63), 0);
   }
-  // A 256x64 or 128x128 screen: the whole board still flashes, with the
-  // letters twice the size. On the square KNOCK takes x 24 to 103 and DOWN
-  // 32 to 95; on the strip KNOCKDOWN takes 56 to 199.
+  // A 256x64 or 128x128 screen: the knockdown hits. A gold and orange burst
+  // behind the word with a white hot centre, the frame shaking for its first
+  // 900 ms, then from 2000 ms the burst dims and the word turns gold. Settled,
+  // KNOCK takes x 24 to 103 and DOWN 32 to 95 on the square, and KNOCKDOWN 56
+  // to 199 on the strip.
   {
-    Frame lit(128, 128), dark(128, 128), slit(256, 64), sdark(256, 64);
-    CHECK(ufc_moment_draw(lit.c, b, f, 142, f.start_ms));
-    CHECK(ufc_moment_draw(dark.c, b, f, 142, f.start_ms + kUfcDownStepMs));
-    CHECK(ufc_moment_draw(slit.c, b, f, 142, f.start_ms));
-    CHECK(ufc_moment_draw(sdark.c, b, f, 142, f.start_ms + kUfcDownStepMs));
-    lit.save("knockdown-lit-square");
-    dark.save("knockdown-dark-square");
-    slit.save("knockdown-lit-strip");
-    sdark.save("knockdown-dark-strip");
-    // Lit: all gold under the names, with the words cut out of it
-    CHECK(lit.count(kUfcGold) > 128 * 128 / 2);
-    CHECK_EQ(lit.lit(0, 9, 127, 127), lit.count(kUfcGold, 0, 9, 127, 127));
-    CHECK(slit.count(kUfcGold) > 256 * 64 / 2);
-    CHECK_EQ(slit.lit(0, 9, 255, 63), slit.count(kUfcGold, 0, 9, 255, 63));
-    // Dark: the words in gold, then the round and the clock in white
-    const int knock = dark.count(kUfcGold, 24, 22, 103, 53), down2 = dark.count(kUfcGold, 32, 58, 95, 89);
-    CHECK(knock > 300);
-    CHECK(down2 > 200);
-    CHECK_EQ(dark.count(kUfcGold), knock + down2);
-    CHECK(dark.count(kUfcWhite, 0, 94, 127, 125) > 150);
-    CHECK_EQ(dark.count(kUfcWhite), dark.count(kUfcWhite, 0, 94, 127, 125));
-    const int word = sdark.count(kUfcGold, 56, 13, 199, 44);
-    CHECK(word > 500);
-    CHECK_EQ(sdark.count(kUfcGold), word);
-    CHECK(sdark.count(kUfcWhite, 0, 49, 255, 60) > 30);
-    CHECK_EQ(sdark.count(kUfcWhite), sdark.count(kUfcWhite, 0, 49, 255, 60));
-    // The names in their corners' halves
-    for (const Frame *fr : {&lit, &dark}) {
-      CHECK(fr->count(kUfcRed, 0, 0, 63, 8) > 20);
-      CHECK(fr->count(kUfcBlue, 64, 0, 127, 8) > 20);
+    auto light = [](const Frame &fr) {
+      long sum = 0;
+      for (uint16_t p : fr.px)
+        sum += ((p >> 11) << 3) + (((p >> 5) & 0x3F) << 2) + ((p & 0x1F) << 3);
+      return sum;
+    };
+    for (int sq = 1; sq >= 0; sq--) {
+      const int w = sq ? 128 : 256, h = sq ? 128 : 64;
+      const std::string tail = sq ? "-square" : "-strip";
+      // No frame lights more than the smaller boards' flash: gold under the names
+      Frame gold(w, h);
+      ufc_fill(gold.c, 0, 9, w - 1, h - 1, kUfcGold);
+      long brightest = 0;
+      for (uint32_t ms = 0; ms < kUfcDownMs; ms += kUfcFastFrameMs) {
+        Frame fr(w, h);
+        CHECK(ufc_moment_draw(fr.c, b, f, 142, f.start_ms + ms));
+        brightest = std::max(brightest, light(fr));
+      }
+      CHECK(brightest <= light(gold));
+      CHECK(brightest * 10 > light(gold) * 6);  // and still a flash
+      Frame hit(w, h), next(w, h), still(w, h), settled(w, h), held(w, h), none(w, h);
+      CHECK(ufc_moment_draw(hit.c, b, f, 142, f.start_ms));
+      CHECK(ufc_moment_draw(next.c, b, f, 142, f.start_ms + kUfcFastFrameMs));
+      CHECK(ufc_moment_draw(still.c, b, f, 142, f.start_ms + kUfcShakeMs + 100));
+      CHECK(ufc_moment_draw(settled.c, b, f, 142, f.start_ms + kUfcFadeMs + kUfcFadeLenMs));
+      CHECK(ufc_moment_draw(held.c, b, f, 142, f.start_ms + kUfcDownMs - 1));
+      CHECK(!ufc_moment_draw(none.c, b, f, 142, f.start_ms + kUfcDownMs));
+      hit.save(("knockdown-hit" + tail).c_str());
+      next.save(("knockdown-next" + tail).c_str());
+      settled.save(("knockdown-settled" + tail).c_str());
+      // The hit: white in the middle, both colours of ray round it, nothing
+      // dark under the names but the word
+      const int cx = w / 2, cy = sq ? 66 : 34;
+      CHECK(hit.count(0xFFFFFF, cx - 12, cy - 12, cx + 12, cy + 12) > 400);
+      CHECK(hit.count(kUfcGold) > w * h / 5);
+      CHECK(hit.count(0x9A3C00) > w * h / 5);
+      CHECK_EQ(hit.lit(0, 9, 3, h - 1), 4 * (h - 9));
+      CHECK(hit.px != next.px);  // it moves
+      // Settled: the word in gold and nothing else gold, the dim rays, the
+      // round and the clock in white under it
+      if (sq) {
+        const int knock = settled.count(kUfcGold, 24, 24, 103, 55), down2 = settled.count(kUfcGold, 32, 60, 95, 91);
+        CHECK(knock > 300);
+        CHECK(down2 > 200);
+        CHECK_EQ(settled.count(kUfcGold), knock + down2);
+        CHECK(settled.count(kUfcWhite, 0, 100, 127, 115) > 100);
+        CHECK_EQ(settled.count(kUfcWhite), settled.count(kUfcWhite, 0, 100, 127, 115));
+      } else {
+        const int word = settled.count(kUfcGold, 56, 13, 199, 44);
+        CHECK(word > 500);
+        CHECK_EQ(settled.count(kUfcGold), word);
+        CHECK(settled.count(kUfcWhite, 0, 49, 255, 60) > 30);
+        CHECK_EQ(settled.count(kUfcWhite), settled.count(kUfcWhite, 0, 49, 255, 60));
+      }
+      CHECK(settled.count(0x2A1600) > w * h / 5);
+      CHECK_EQ(settled.count(0xFFFFFF), 0);
+      // The shake has settled after the first second: the word stays put
+      CHECK_EQ(still.count(0xFFFFFF, cx - 20, 0, cx + 20, 8), 0);
+      // The names in their corners' halves
+      for (const Frame *fr : {&hit, &next, &settled, &held}) {
+        CHECK(fr->count(kUfcRed, 0, 0, w / 2 - 1, 8) > 20);
+        CHECK(fr->count(kUfcBlue, w / 2, 0, w - 1, 8) > 20);
+        CHECK_EQ(fr->count(kUfcRed, w / 2, 0, w - 1, 8), 0);
+      }
     }
-    for (const Frame *fr : {&slit, &sdark}) {
-      CHECK(fr->count(kUfcRed, 0, 0, 127, 8) > 20);
-      CHECK(fr->count(kUfcBlue, 128, 0, 255, 8) > 20);
+    // The shake dies away, a new offset each fast frame
+    CHECK(espn::detail::ufc_shake(0, 4, 0) == 4);
+    CHECK(espn::detail::ufc_shake(kUfcFastFrameMs, 4, 0) < 0);
+    CHECK_EQ(espn::detail::ufc_shake(kUfcShakeMs, 4, 0), 0);
+    CHECK_EQ(espn::detail::ufc_shake(kUfcShakeMs + 400, 4, 1), 0);
+    // Twenty frames a second for the knockdown's first second on the bigger
+    // screens only, else four
+    CHECK_EQ(ufc_frame_every(f, true, f.start_ms), kUfcFastFrameMs);
+    CHECK_EQ(ufc_frame_every(f, true, f.start_ms + kUfcFastMs - 1), kUfcFastFrameMs);
+    CHECK_EQ(ufc_frame_every(f, true, f.start_ms + kUfcFastMs), kUfcFrameMs);
+    CHECK_EQ(ufc_frame_every(f, false, f.start_ms), kUfcFrameMs);
+    UfcMoment sub_m = f, quiet;
+    sub_m.knockdown = false;
+    CHECK_EQ(ufc_frame_every(sub_m, true, f.start_ms), kUfcFrameMs);
+    CHECK_EQ(ufc_frame_every(quiet, true, 0), kUfcFrameMs);
+    // The quick atan2, and the rays drawn without one match rays drawn with it
+    // but for a pixel on a line between two
+    for (int i = 0; i < 3600; i++) {
+      const float t = i * 0.00174533f - 3.14159f, x = cosf(t) * (1 + i % 7), y = sinf(t) * (1 + i % 7);
+      CHECK(fabsf(espn::detail::ufc_atan2(y, x) - atan2f(y, x)) < 0.0003f);
     }
+    Frame rays(128, 128);
+    const float rcx = 66.5f, rcy = 61.f, rot = 0.7f;
+    espn::detail::ufc_rays(rays.c, 0, rcx, rcy, rot, kUfcGold, 0x9A3C00);
+    int off = 0;
+    for (int y = 0; y < 128; y++)
+      for (int x = 0; x < 128; x++) {
+        const float a = atan2f(y + 0.5f - rcy, x + 0.5f - rcx) + rot;
+        const int i = (int) floorf((a + 4 * 3.14159265f) / (2 * 3.14159265f / 16));
+        off += rays.px[(size_t) y * 128 + x] != Frame::c565((i % 2) ? kUfcGold : 0x9A3C00);
+      }
+    CHECK(off < 20);
   }
   // The submission attempt's line takes the weight class's place
   UfcPageIn in;
