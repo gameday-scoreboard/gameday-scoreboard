@@ -1215,7 +1215,6 @@ void GamedayComponent::play_list_(uint8_t n, uint8_t row, bool announce, uint8_t
   if (owner_pick)
     this->wake_owner_pick_();
   const uint16_t sport_was = this->sport_list_();
-  const uint8_t tourney_was = this->prefs_tourney_.tourney;
   if (n > this->prefs9_.count)
     n = 0;
   if (n != 0)
@@ -1243,15 +1242,6 @@ void GamedayComponent::play_list_(uint8_t n, uint8_t row, bool announce, uint8_t
               : n == 0      ? "All favorites"
                             : this->list_name_(n),
               3, this->list_mark_(n));
-  if (tourney != tourney_was) {
-    // Finals read with or without a tournament's filter are the wrong ones
-    // now: the rotation reads its days again.
-    this->recap_days_.clear();
-    this->recap_cards_.clear();
-    for (auto &r : this->recap_walks_)
-      r = RecapLeague{};
-    this->recap_fwd_round_[0] = '\0';
-  }
   if (this->prefs2_.mode != (uint8_t) Mode::FAVORITES) {
     this->set_mode_((uint8_t) Mode::FAVORITES, owner_pick);
     return;
@@ -3165,6 +3155,8 @@ void GamedayComponent::loop() {
         this->gave_up_ms_ = millis() == 0 ? 1 : millis();
         if (this->job_.need_msg)
           this->msg_fail_ms_ = this->gave_up_ms_;
+        if (this->job_.need_clock)
+          this->clock_check_ = false;  // apply_clock_job_ won't run for it
         if (this->job_.need_top25)
           this->top25_fail_ms_[this->job_.top25_slot] = this->gave_up_ms_;
         if (this->job_.need_strip) {
@@ -3495,6 +3487,8 @@ void GamedayComponent::apply_clock_job_() {
     this->schedule_next_(0);  // the board's first read, now there is a clock; a check leaves its time be
   if (this->time_server_answered_)
     return;  // a time server answered meanwhile
+  if (!again && this->clock_set_() && !this->clock_approx_)
+    return;  // the clock was set meanwhile, not from ESPN: keep it
   if (j.clock_epoch == 0) {
     if (again)
       ESP_LOGW(TAG, "No date from ESPN to check the clock against; trying again in %u min",
@@ -4778,7 +4772,8 @@ void GamedayComponent::reset_game_() {
   this->live_kept_ = false;
   this->live_fav_ = -1;
   this->take_scan_at_ = 0;
-  // The finals and the walks stay: they are per league, not per mode.
+  // The finals and the walks stay: they are per league, not per mode. A
+  // tournament row's go with it (recap_follow_tourney_).
   this->recap_on_ = false;
   this->recap_cards_.clear();
   this->recap_step_ = 0;
@@ -5673,6 +5668,7 @@ void GamedayComponent::start_job_() {
   j.scan_leagues = ::espn::scan_order(this->scan_leagues_(), this->scan_live_leagues_);
   j.top25 = this->every_league_();
   j.tourney = this->sport_list_() != 0 ? this->prefs_tourney_.tourney : 0;
+  this->recap_follow_tourney_();
   if (this->scan_rest_.stage != 0 && (this->scan_rest_.generation != this->generation_ || !this->live_mode_()))
     ::espn::reset_in_place(this->scan_rest_);  // the board follows something else now
   // This game's leaders at halftime and the final (game_leaders.h): one
@@ -8343,6 +8339,16 @@ void GamedayComponent::fl_tick_() {
     this->fl_read_ms_ = 0;
     this->fl_rx_ms_ = 0;
     this->fl_lol_ms_ = 0;
+    this->fl_route_ms_ = 0;
+    this->fl_data_.iss_try_ms = 0;
+    if (::espn::fl_up_forgets_waits(this->fl_down_ms_, millis_64())) {
+      // Every wait after an old failure has run out too, and with it the
+      // error it left on the page.
+      this->fl_err_ = ::espn::FlErr::NONE;
+      ::espn::fl_forget_wait(this->fl_fail_ms_, this->fl_backoff_ms_, this->fl_fail_);
+      ::espn::fl_forget_wait(this->fl_route_fail_ms_, this->fl_route_backoff_ms_, this->fl_route_fail_);
+      ::espn::fl_forget_wait(this->fl_data_.iss_fail_ms, this->fl_data_.iss_backoff_ms, this->fl_data_.iss_fail);
+    }
   }
   ESP_LOGI(TAG, on ? "Flights: up, reading the planes near home" : "Flights: down, no more reads");
   this->rebuild_state_(&this->last_fields_);
@@ -9009,13 +9015,14 @@ void GamedayComponent::run_ufc_job_() {
     return;
   const uint32_t ids[2] = {b.red.id, b.blue.id};
   for (int i = 0; i < 2 && !this->job_moot_; i++) {
-    if (ids[i] == 0 || j.ufc_tape[i].id == ids[i])
+    if (ids[i] == 0 || ::espn::ufc_tape_for(j.ufc_tape[i], ids[i], j.ufc_card.event))
       continue;
     ::espn::ufc_fighter_url(url, sizeof(url), ids[i]);
     ::espn::UfcTape &to = j.ufc_tape[i];
     const uint32_t id = ids[i];
     if (!detail(url, [&to, id](::espn::WxSource &s) { return ::espn::parse_ufc_tape_from(s, id, to); }))
       return;
+    to.event = j.ufc_card.event;
   }
 }
 
@@ -9214,11 +9221,11 @@ void GamedayComponent::apply_recap_job_() {
       // The game the Next card names. The scan keeps a college day's ranked
       // games first, so the first kickoff may not be among them.
       this->recap_walks_[g].fwd_match.clear();
-      this->recap_fwd_round_[0] = '\0';
+      this->recap_walks_[g].fwd_round[0] = '\0';
       for (const auto &p : j.pending)
         if (p.kickoff_epoch == j.next_kickoff) {
           this->recap_walks_[g].fwd_match = ::espn::recap_matchup(p);
-          memcpy(this->recap_fwd_round_, p.round, sizeof(this->recap_fwd_round_));
+          memcpy(this->recap_walks_[g].fwd_round, p.round, sizeof(p.round));
           break;  // the first one kept at that time: best ranked, then ESPN's order
         }
     }
@@ -9226,7 +9233,7 @@ void GamedayComponent::apply_recap_job_() {
       ESP_LOGI(TAG, "No %s kickoff in the next week", ::espn::recap_league_word(i));
       this->recap_walks_[g].fwd_next = 0;
       this->recap_walks_[g].fwd_match.clear();
-      this->recap_fwd_round_[0] = '\0';
+      this->recap_walks_[g].fwd_round[0] = '\0';
     }
   } else {
     ::espn::RecapDay d;
@@ -9251,6 +9258,21 @@ void GamedayComponent::recap_absorb_(const Job &j, int64_t tnow) {
   this->recap_rebuild_();
 }
 
+// Finals and a next game read with a tournament row's filter are the wrong
+// ones without it, and the other way round: the rotation reads its days
+// again when a row starts or stops, or the mode changes to or from it. A
+// favorite's game held over the row changes nothing.
+void GamedayComponent::recap_follow_tourney_() {
+  const uint8_t t = this->prefs2_.mode == (uint8_t) Mode::FAVORITES ? this->prefs_tourney_.tourney : 0;
+  if (t == this->recap_tourney_)
+    return;
+  this->recap_tourney_ = t;
+  this->recap_days_.clear();
+  this->recap_cards_.clear();
+  for (auto &r : this->recap_walks_)
+    r = RecapLeague{};
+}
+
 int64_t GamedayComponent::recap_next_kickoff_(std::string *matchup, const char **round) const {
   int64_t tnow = (int64_t) this->time_->timestamp_now();
   int64_t best = this->recap_scan_next_ > tnow ? this->recap_scan_next_ : 0;
@@ -9265,7 +9287,7 @@ int64_t GamedayComponent::recap_next_kickoff_(std::string *matchup, const char *
     if (k > tnow && (best == 0 || k < best)) {
       best = k;
       match = this->recap_walks_[g].fwd_match;
-      rnd = this->recap_fwd_round_;
+      rnd = this->recap_walks_[g].fwd_round;
     }
   }
   if (best != 0 && best == this->recap_scan_next_)
@@ -9390,8 +9412,16 @@ void GamedayComponent::recap_show_() {
       }
       struct tm k = ESPTime::from_epoch_local((time_t) kick).to_c_tm();
       struct tm n = this->time_->now().to_c_tm();
-      std::string label = ::espn::recap_next_text(match, ::espn::kickoff_label(k, n));
-      this->recap_message_ = label;
+      const std::string when = ::espn::kickoff_label(k, n);
+      std::string label = ::espn::recap_next_text(match, when);
+      // No ticker shows under this card, so a tournament row's round goes on it.
+      if (round[0] != '\0') {
+        char card[80];
+        ::espn::recap_next_round_text(card, sizeof(card), round, match.c_str(), when.c_str());
+        this->recap_message_ = card;
+      } else {
+        this->recap_message_ = label;
+      }
       // A tournament row's round between, as on its finals: "... | Rose Bowl | Next: ...".
       this->recap_ticker_ = none;
       this->recap_ticker_.append(" | ");
@@ -12416,12 +12446,14 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   // back the seq it has (?seq=) gets 204 when nothing changed since. 409
   // while the copying starts, which takes one loop, or when every try at a
   // copy met a redraw under way (the web server sends only a few codes, and
-  // anything else as 500). Effects draws straight into the
-  // HUB75 display with LVGL paused, so while it is up there is no picture
-  // here, and the answer says so as JSON in place of a stale one.
+  // anything else as 500). LVGL draws nothing while the screen is dark, and
+  // Effects draws straight into the HUB75 display with LVGL paused, so then
+  // there is no picture here, and the answer says which as JSON in place of
+  // a stale one (screen_answer.h).
   if (url == StringRef("/gameday/screen") && request->method() == HTTP_GET) {
-    if (this->fx_page_is_("Effects")) {
-      request->send(200, "application/json", "{\"drawn\":\"effects\"}");
+    const char *none = ::espn::screen_no_picture(this->mirror_.dark(), this->fx_page_is_("Effects"));
+    if (none != nullptr) {
+      request->send(200, "application/json", none);
       return;
     }
     if (!this->mirror_.asked(millis())) {

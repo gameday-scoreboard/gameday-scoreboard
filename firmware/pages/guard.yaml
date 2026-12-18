@@ -113,7 +113,13 @@ script:
     then:
       - if:
           condition:
-            lambda: 'return id(gameday_ctl).screen_dark() && espn::night_rule_on(id(qc_active), id(reg_active), id(boot_hold), id(gd_networks).in_setup()) && !id(gd_fx_on);'
+            lambda: |-
+              const bool dark = espn::screen_paused_dark(id(gameday_ctl).screen_dark(),
+                  espn::night_rule_on(id(qc_active), id(reg_active), id(boot_hold), id(gd_networks).in_setup()),
+                  id(gd_fx_on));
+              // GET /gameday/screen says the panel is dark, not the last lit picture
+              id(gameday_ctl).set_screen_paused_dark(dark);
+              return dark;
           then:
             - if:
                 condition:

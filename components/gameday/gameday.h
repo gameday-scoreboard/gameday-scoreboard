@@ -43,6 +43,7 @@
 #include "celebrate.h"
 #include "celebrate_lvgl.h"
 #include "page_change.h"
+#include "screen_answer.h"
 #include "screen_mirror.h"
 #include "countdown.h"
 #include "espn_parse.h"
@@ -538,6 +539,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The screen shows nothing: Power off, or the night schedule's screen-off.
   // pages/guard.yaml pauses LVGL on the "screen" action while it is.
   bool screen_dark() { return !(this->power_on_ && this->display_on()) || this->guard_brightness(255) == 0; }
+#ifdef USE_LVGL
+  // pages/guard.yaml, as it pauses LVGL for a dark screen (true) or resumes
+  // it: GET /gameday/screen says the panel is dark in place of the last lit
+  // picture while it is paused (screen_answer.h).
+  void set_screen_paused_dark(bool dark) { this->mirror_.set_dark(dark); }
+#endif
   // pages/smart_board.yaml's gd_sb_pinned, read for showing_now_().
   void set_sb_pinned_ref(const bool *pinned) { this->sb_pinned_ = pinned; }
   // The address at boot, off unless the owner turns it on (PrefsBoot).
@@ -2432,7 +2439,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::UfcBoutInfo ufc_info;
     ::espn::UfcResult ufc_result;
     // On fight day before the card, its two fighters' documents as well.
-    // ufc_tape starts as the ones the page has, and only others are read.
+    // ufc_tape starts as the ones the page has, and only others, or ones
+    // read for another card (ufc_tape_for), are read.
     int64_t ufc_now{0};  // epoch seconds when the job started, 0 with no clock
     ::espn::UfcTape ufc_tape[2];
     bool ufc_ok{false}, ufc_info_ok{false}, ufc_result_ok{false};
@@ -3086,12 +3094,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::RecapWalk back, fwd;
     int64_t fwd_next{0};
     std::string fwd_match;
+    // That game's round with a tournament row playing ("Rose Bowl"), "" for
+    // none. Per league: a row reads the favorites' leagues too.
+    char fwd_round[::espn::kTourneyRoundMax + 1]{};
   };
   using RecapLeagues = std::array<RecapLeague, ::espn::kGameLeagueCount>;
   RecapLeagues &recap_walks_{psram_object<RecapLeagues>()};
-  // That game's round with a tournament row playing ("Rose Bowl"), for the
-  // Next card; one, since a row reads one league. "" for none.
-  char recap_fwd_round_[::espn::kTourneyRoundMax + 1]{};
+  uint8_t recap_tourney_{0};  // the tournament row the finals and walks were read for, 0 for none
+  void recap_follow_tourney_();  // before each job: drops them when that changes
   bool recap_job_(Job &j, int64_t tnow);  // fills j with the next walk step, if any
   void apply_recap_job_();
   void recap_absorb_(const Job &j, int64_t tnow);  // a scan's finals, games to come and next kickoff

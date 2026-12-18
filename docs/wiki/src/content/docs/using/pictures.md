@@ -69,7 +69,7 @@ A Waveshare board installed over USB on the layout with an 11.5 MB storage area 
 - **Up to 200 pictures**, each up to 1 MB. A GIF can be up to 128 by 64 pixels with up to 1,500 frames, so a long animation fits.
 - **Add**: tap **+ Add**, or **Add your first GIF** on an empty library, or drop a file on the tab from your computer. A photo or other still picture (PNG, JPG or WebP) is shrunk to fit the panel and sent as a PNG; a GIF goes as it is, so make it the right size first; a video clip becomes a GIF (see [Add a video clip](#add-a-video-clip)). The picture takes its file's name.
 - **The space line** under the title says how much of the storage area your pictures use, like **3.2 MB of 11.5 MB used**. When the panel can't read the storage area's size, the line says so instead. A picture you delete gives its room back right away, even one the panel was just putting on the screen.
-- **Tap a picture** to rename it, to put it on the panel right now with **Show now**, or to delete it. **Show now** puts the picture on the whole screen, on black, over whatever the panel shows, for 10 seconds, with a GIF playing whole passes until those are up (a minute at most), then the panel goes back to what it was showing. A picture whose file is damaged doesn't play, and the panel keeps showing what it had up. Over **Effects**, the effect pauses for the picture and carries on after it, and an effect playlist picks up where it stopped. A banner you send, the heat or power warning, a Wi-Fi problem or the night's screen-off still takes the panel off Effects as it always does.
+- **Tap a picture** to rename it, to put it on the panel right now with **Show now**, or to delete it. **Show now** puts the picture on the whole screen, on black, over whatever the panel shows, for 10 seconds, with a GIF playing whole passes until those are up (a minute at most), then the panel goes back to what it was showing. A picture that was on its way to the screen for its turn when you tapped keeps its place and comes up at the next turn. A picture whose file is damaged doesn't play, and the panel keeps showing what it had up. Over **Effects**, the effect pauses for the picture and carries on after it, and an effect playlist picks up where it stopped. A banner you send, the heat or power warning, a Wi-Fi problem or the night's screen-off still takes the panel off Effects as it always does.
 - **Select** picks several pictures at once, and **Delete** removes them together. **Select all** picks every picture in the library. If the panel doesn't answer after a delete, the tab says its list may be out of date; try again in a minute.
 
 The tiles take your panel's shape, so a 128x64 panel shows wide tiles and a 128x128 screen square ones. The device page fetches the pictures only once you open the Pictures tab, and each one as it scrolls into view, so a big library of GIFs doesn't slow the panel's answers on the other tabs.
@@ -88,15 +88,19 @@ On a panel without the library, the app has no Pictures tab, and pictures stay o
 
 ### Add a video clip
 
-The panel can't play a video, so the device page turns a few seconds of one into a GIF before it sends it. On your phone, open the device page, tap **+ Add** and pick a video from your phone; on a computer, pick or drop a video file. A **Video clip** sheet opens, makes a GIF of the first 3 seconds, and shows it as the panel will:
+The panel can't play a video, so the device page turns a few seconds of one into a GIF before it sends it. On your phone, open the device page, tap **+ Add** and pick a video from your phone; on a computer, pick or drop a video file, such as an MP4, MOV, MKV or WebM. A **Video clip** sheet opens, makes a GIF of the first 3 seconds, and shows it as the panel will:
 
 - **Starts at**: slide to where the GIF begins.
 - **Length**: 1 to 10 seconds, 3 to start with.
 - **Fill the screen**: off, all of the video shows, as big as fits, with black at the sides; a video filmed upright is a narrow strip. On, the middle of the video is cropped to the panel's whole shape.
 
-Under the preview, the sheet says the GIF's size in pixels, its length, frames and file size. Tap **Add to panel** to send it. Each change makes the GIF again, which takes about as long as the part of the video it uses.
+Under the preview, the sheet says the GIF's size in pixels, its length, frames and file size. Tap **Add to panel** to send it. Each change makes the GIF again, which takes about as long as the part of the video it uses. **Add to panel** waits for the new GIF, so what you send is always the part you picked last.
 
 The GIF has 10 frames a second and up to 256 colors for the whole clip. A GIF can be up to 1 MB; if one comes out bigger, the sheet says so, and a shorter length fixes it. The device page reads the video with your browser, so it takes any video your browser can play. If it can't play one, the sheet says so: try another browser, or save the video as an MP4.
+
+:::note[Coming in the next app update]
+On iPhone, the app's **Pictures** tab adds a video clip too. Tap **+** and pick a video from your photos, and a **Video clip** screen opens with the same **Starts at**, **Length** and **Fill the screen**, plus a name. The phone makes the GIF the same way the device page does, so a clip comes out the same from either. Tap **Add to panel** to send it. A Live Photo goes as a photo.
+:::
 
 ### When the library's pictures show
 

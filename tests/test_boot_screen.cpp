@@ -1,8 +1,10 @@
 // What the boot screen shows while the panel is off Wi-Fi (startup.h:
-// off_wifi_screen, off_wifi_lines, BootQrTurns, boot_typed_network), run the
-// way boot_refresh in firmware/pages/boot.yaml runs them: twice a second, the
+// off_wifi_screen, off_wifi_lines, BootQrTurns, boot_typed_network) and
+// once it is on (boot_join, on_wifi_screen, on_wifi_lines), run the way
+// boot_refresh in firmware/pages/boot.yaml runs them: twice a second, the
 // facts read from the Wi-Fi state, TypedJoin for a network typed by hand,
-// and the turns kept from one poll to the next.
+// the turns kept from one poll to the next, and boot_invited and
+// boot_hotspot_setup kept through restarts.
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -11,10 +13,16 @@
 
 using espn::BootLines;
 using espn::BootQrTurns;
+using espn::BootAddress;
 using espn::CantJoin;
+using espn::Join;
+using espn::JoinFacts;
 using espn::OffWifi;
 using espn::OffWifiFacts;
 using espn::OffWifiScreen;
+using espn::OnWifi;
+using espn::OnWifiFacts;
+using espn::OnWifiScreen;
 using espn::TypedJoin;
 
 static int checks = 0, failures = 0;
@@ -474,11 +482,478 @@ static void stories() {
   }
 }
 
+// The QR links off Wi-Fi, written out by hand.
+static void qr_links() {
+  char url[48];
+  check(espn::lost_wifi_link(url, sizeof(url), "gameday-2f6a70") &&
+            std::strcmp(url, "https://app.gameday-scoreboard.com/w2f6a70") == 0,
+        "Lost Wi-Fi's link names the panel by its suffix");
+  check(std::strlen(url) == 42, "and is 42 bytes, the most a 2 px a module QR fits");
+  check(std::strlen(espn::QR_APP_LINK) == 40, "the setup link stays 40 bytes");
+  check(espn::lost_wifi_link(url, sizeof(url), "gameday-000000") &&
+            std::strcmp(url, "https://app.gameday-scoreboard.com/w000000") == 0,
+        "an all-digit suffix");
+  check(espn::lost_wifi_link(url, sizeof(url), "a-abcdef"), "any name ending in a suffix");
+  // Names that don't end in a panel suffix keep the app link.
+  std::strcpy(url, "untouched");
+  check(!espn::lost_wifi_link(url, sizeof(url), "gameday-2F6A70"), "uppercase is not a suffix");
+  check(!espn::lost_wifi_link(url, sizeof(url), "gameday-2f6a7"), "five characters");
+  check(!espn::lost_wifi_link(url, sizeof(url), "gameday-2f6a700"), "seven characters");
+  check(!espn::lost_wifi_link(url, sizeof(url), "gameday_2f6a70"), "no dash");
+  check(!espn::lost_wifi_link(url, sizeof(url), "-2f6a7g"), "not hex");
+  check(!espn::lost_wifi_link(url, sizeof(url), "2f6a70"), "nothing before the suffix");
+  check(!espn::lost_wifi_link(url, sizeof(url), ""), "empty");
+  check(!espn::lost_wifi_link(url, sizeof(url), nullptr), "null");
+  check(!espn::lost_wifi_link(url, 42, "gameday-2f6a70"), "no room for the end byte");
+  check(std::strcmp(url, "untouched") == 0, "a refusal writes nothing");
+  check(espn::lost_wifi_link(url, 43, "gameday-2f6a70"), "exactly room");
+
+  // The QR's owner is whoever the last turn was for, which is how the QR
+  // knows it is Lost Wi-Fi's.
+  BootQrTurns t;
+  check(t.owner() == espn::QR_NONE, "no run yet");
+  t.frame(1000, espn::QR_LOST, false);
+  check(t.owner() == espn::QR_LOST, "Lost Wi-Fi's run");
+  t.frame(1500, espn::QR_SETUP, true);
+  check(t.owner() == espn::QR_SETUP, "setup's run, with the hotspot turn");
+  t.frame(2000, espn::QR_NONE, false);
+  check(t.owner() == espn::QR_NONE, "no run");
+}
+
+static void joins() {
+  // A join's first poll: what it shows after the joined moment, and when the
+  // screen hides.
+  struct Row {
+    const char *what;
+    JoinFacts f;
+    bool same, app, moment, hotspot_setup, save, invite, qr, addr;
+    uint32_t hide_ms;
+  };
+  // ssid, joined, app, typed, was_setup, hotspot_setup, invited, setup_done, show_address
+  const Row rows[] = {
+      {"set up on the hotspot page", {"Home", "", "", "", true, false, false, false, false},
+       false, false, true, true, true, true, true, false, 49000},
+      {"typed on the hotspot page in an outage", {"Home", "Old", "", "Home", false, false, true, true, false},
+       false, false, true, true, true, true, true, false, 49000},
+      {"set up from the app: no QR", {"Home", "", "Home", "", true, false, false, false, false},
+       false, true, true, false, false, true, false, false, 49000},
+      {"the app clears a hotspot setup", {"Home", "", "Home", "", true, true, false, false, false},
+       false, true, true, false, true, true, false, false, 49000},
+      {"after a restart a put-off hotspot setup keeps its QR", {"Home", "", "", "", false, true, false, true, false},
+       false, false, false, true, false, true, true, false, 45000},
+      {"even when invited before", {"Home", "", "", "", false, true, true, true, false},
+       false, false, false, true, false, true, true, false, 45000},
+      {"a new panel's first boot on a saved network", {"Home", "", "", "", false, false, false, false, false},
+       false, false, false, false, false, true, false, false, 45000},
+      {"invited, with a team: the board", {"Home", "", "", "", false, false, true, true, false},
+       false, false, false, false, false, false, false, false, 0},
+      {"no team but invited: the board", {"Home", "", "", "", false, false, true, false, false},
+       false, false, false, false, false, false, false, false, 0},
+      {"Show address at boot", {"Home", "", "", "", false, false, true, true, true},
+       false, false, false, false, false, false, false, true, 8000},
+      {"back on the same network: no address", {"Home", "Home", "", "", false, false, true, true, true},
+       true, false, false, false, false, false, false, false, 0},
+      {"the same network handed over again: no moment", {"Home", "Home", "Home", "", true, false, true, true, false},
+       true, true, false, false, false, false, false, false, 0},
+      {"a fallback to another saved network: the address", {"Cabin", "Home", "", "", false, false, true, true, true},
+       false, false, false, false, false, false, false, true, 8000},
+      {"the app hands over a new router mid-outage", {"New", "Home", "New", "", false, false, true, true, true},
+       false, true, true, false, false, false, false, true, 12000},
+      {"a typed name matched only when on a network", {"", "", "", "", false, false, true, true, false},
+       false, false, false, false, false, false, false, false, 0},
+  };
+  for (const Row &r : rows) {
+    const Join j = espn::boot_join(r.f);
+    const uint32_t hide = espn::join_hide_ms(j);
+    const bool ok = j.same == r.same && j.app == r.app && j.moment == r.moment && j.hotspot_setup == r.hotspot_setup &&
+                    j.save == r.save && j.invite == r.invite && j.qr == r.qr && j.addr == r.addr && hide == r.hide_ms;
+    if (!ok)
+      std::printf("  %s: same %d app %d moment %d hotspot %d save %d invite %d qr %d addr %d hide %u\n", r.what, j.same,
+                  j.app, j.moment, j.hotspot_setup, j.save, j.invite, j.qr, j.addr, hide);
+    check(ok, r.what);
+  }
+}
+
+static void on_wifi_screens() {
+  struct Row {
+    const char *what;
+    OnWifiFacts f;
+    bool wide;
+    OnWifi screen;
+    int owner;
+    bool extra, side, mark;
+  };
+  // joined_on, button, captive, holding, invite, qr, addr, invited, hotspot_setup, screen_dark
+  const Row rows[] = {
+      {"the joined moment covers the invitation", {true, false, false, false, true, true, false, false, true, false},
+       true, OnWifi::JOINED, 0, false, false, false},
+      {"the boot button ends it", {true, true, false, false, true, true, false, false, true, false},
+       true, OnWifi::BUTTON, espn::QR_BUTTON, true, true, false},
+      {"the button on a sign-in Wi-Fi: no QR", {false, true, true, false, false, false, false, true, false, false},
+       true, OnWifi::BUTTON, 0, false, false, false},
+      {"a sign-in page beats the invitation", {false, false, true, false, true, true, false, false, true, false},
+       true, OnWifi::SIGN_IN, espn::QR_SIGN_IN, false, true, false},
+      {"sign-in on 64 px", {false, false, true, false, false, false, false, true, false, false},
+       false, OnWifi::SIGN_IN, espn::QR_SIGN_IN, false, false, false},
+      {"holding for the first scoreboard", {false, false, false, true, true, true, false, false, true, false},
+       true, OnWifi::LOADING, 0, false, false, false},
+      {"the invitation with its QR, marked", {false, false, false, false, true, true, false, true, true, false},
+       true, OnWifi::INVITE, espn::QR_INVITED, false, true, true},
+      {"the invitation from the app, marked", {false, false, false, false, true, false, false, false, false, false},
+       true, OnWifi::INVITE, 0, false, false, true},
+      {"shown again this join: not marked twice", {false, false, false, false, true, true, false, true, false, false},
+       false, OnWifi::INVITE, espn::QR_INVITED, false, false, false},
+      {"a dark screen: not marked", {false, false, false, false, true, true, false, false, true, true},
+       false, OnWifi::INVITE, espn::QR_INVITED, false, false, false},
+      {"the address", {false, false, false, false, false, false, true, true, false, false},
+       true, OnWifi::ADDRESS, 0, false, false, false},
+      {"nothing to show: Loading", {false, false, false, false, false, false, false, true, false, false},
+       true, OnWifi::LOADING, 0, false, false, false},
+  };
+  for (const Row &r : rows) {
+    const OnWifiScreen s = espn::on_wifi_screen(r.f, r.wide);
+    const bool ok = s.what == r.screen && s.owner == r.owner && s.extra == r.extra && s.side == r.side &&
+                    s.mark_invited == r.mark;
+    if (!ok)
+      std::printf("  %s: got %d owner %d extra %d side %d mark %d\n", r.what, (int) s.what, s.owner, s.extra, s.side,
+                  s.mark_invited);
+    check(ok, r.what);
+  }
+}
+
+static void on_wifi_text() {
+  BootAddress a, odd, short_name;
+  espn::boot_address(a, "gameday-2f6a70", "192.168.1.63");
+  espn::boot_address(odd, "scoreboard-in-the-garage", "10.0.0.7");
+  espn::boot_address(short_name, "den", "10.0.0.8");
+  check(!std::strcmp(a.h1, "gameday-") && !std::strcmp(a.h2, "2f6a70.local") && !std::strcmp(a.or_ip, "or 192.168.1.63"),
+        "the address splits after its dash");
+  check(!std::strcmp(odd.h1, "scoreboard-in-the-garage.local") && odd.h2[0] == '\0',
+        "a name that won't split stays on one line");
+  check(!std::strcmp(short_name.h1, "den.local") && short_name.h2[0] == '\0', "a short name isn't split");
+  struct Row {
+    const char *what;
+    OnWifi screen;
+    int owner;
+    int frame;
+    bool wide;
+    const BootAddress *a;
+    const char *l0, *l1, *l2, *l3;
+    bool qr, busy;
+  };
+  const Row rows[] = {
+      {"joined: blank under the moment", OnWifi::JOINED, 0, 0, true, &a, "", "", "", "", false, false},
+      {"button 64: the words", OnWifi::BUTTON, espn::QR_BUTTON, 0, false, &a, "Scan to open", "settings", "or type the",
+       "address", false, false},
+      {"button 64: the QR alone", OnWifi::BUTTON, espn::QR_BUTTON, 1, false, &a, "", "", "", "", true, false},
+      {"button 64: the address", OnWifi::BUTTON, espn::QR_BUTTON, 2, false, &a, "gameday-", "2f6a70.local",
+       "192.168.1.63", "", false, false},
+      {"button 128: the address beside the QR", OnWifi::BUTTON, espn::QR_BUTTON, 1, true, &a, "gameday-",
+       "2f6a70.local", "192.168.1.63", "", true, false},
+      {"button 128, a name that won't split", OnWifi::BUTTON, espn::QR_BUTTON, 2, true, &odd,
+       "scoreboard-in-the-garage.local", "10.0.0.7", "", "", true, false},
+      {"button on sign-in, 128", OnWifi::BUTTON, 0, 0, true, &a, "In a browser, open", "gameday-2f6a70.local",
+       "or 192.168.1.63", "", false, false},
+      {"button on sign-in, 64", OnWifi::BUTTON, 0, 0, false, &a, "gameday-", "2f6a70.local", "192.168.1.63", "", false,
+       false},
+      {"button on sign-in, 64, a short name", OnWifi::BUTTON, 0, 0, false, &short_name, "Open", "den.local", "10.0.0.8",
+       "", false, false},
+      {"sign-in 64: the words", OnWifi::SIGN_IN, espn::QR_SIGN_IN, 0, false, &a, "Wi-Fi needs", "sign-in",
+       "use home or", "a hotspot", false, false},
+      {"sign-in 64: the QR", OnWifi::SIGN_IN, espn::QR_SIGN_IN, 1, false, &a, "Wi-Fi needs", "sign-in", "use home or",
+       "a hotspot", true, false},
+      {"invitation 64: the words", OnWifi::INVITE, espn::QR_INVITED, 0, false, &a, "Scan to", "pick a team", "", "",
+       false, false},
+      {"invitation 64: the QR", OnWifi::INVITE, espn::QR_INVITED, 1, false, &a, "", "", "", "", true, false},
+      {"invitation 128: the QR beside", OnWifi::INVITE, espn::QR_INVITED, 0, true, &a, "Scan to", "pick a team", "", "",
+       true, false},
+      {"from the app, 64", OnWifi::INVITE, 0, 0, false, &a, "Next:", "Pick a team", "in the app", "", false, false},
+      {"from the app, 128", OnWifi::INVITE, 0, 0, true, &a, "Next:", "Pick a team", "in the Game Day app", "", false,
+       false},
+      {"address 64", OnWifi::ADDRESS, 0, 0, false, &a, "Browser:", "gameday-", "2f6a70.local", "", false, false},
+      {"address 128", OnWifi::ADDRESS, 0, 0, true, &a, "Open in a browser", "gameday-2f6a70.local", "", "", false,
+       false},
+      {"Loading 64", OnWifi::LOADING, 0, 0, false, &a, "", "Loading", "Bears", "", false, true},
+      {"Loading 128", OnWifi::LOADING, 0, 0, true, &a, "", "Loading scores", "Bears", "", false, true},
+  };
+  for (const Row &r : rows) {
+    const OnWifiScreen s{r.screen, r.owner, r.owner == espn::QR_BUTTON, false, false};
+    const BootLines l = espn::on_wifi_lines(s, r.frame, r.wide, *r.a, "Bears");
+    const bool ok = !std::strcmp(l.line[0], r.l0) && !std::strcmp(l.line[1], r.l1) && !std::strcmp(l.line[2], r.l2) &&
+                    !std::strcmp(l.line[3], r.l3) && l.qr == r.qr && l.busy == r.busy;
+    if (!ok)
+      std::printf("  %s: [%s|%s|%s|%s] qr %d busy %d\n", r.what, l.line[0], l.line[1], l.line[2], l.line[3], l.qr,
+                  l.busy);
+    check(ok, r.what);
+  }
+}
+
+// The two flags kept in flash through a restart.
+struct Flash {
+  bool invited = false, hotspot_setup = false;
+  int writes = 0;
+};
+
+// A panel on Wi-Fi, as boot_refresh, boot_hide and the joined moment run
+// it. A restart is a new OnPanel on the same Flash.
+struct OnPanel {
+  explicit OnPanel(Flash &flash) : flash(flash) {}
+  Flash &flash;
+  bool wide = false;
+  uint32_t now = 1000;
+  bool setup_done = true, show_address = false, captive = false, dark = false, board_ready = true;
+  std::string app_ssid, typed_ssid;
+  // In RAM, cleared by a restart.
+  bool was_setup = false;
+  std::string joined_ssid;
+  uint32_t ip_shown_ms = 0, joined_until = 0, hide_at = 0, hold_since = 0;
+  bool invite = false, qr = false, addr = false, hidden = false;
+  BootQrTurns turns;
+
+  // Off Wi-Fi with the screen off_wifi_screen picks, and what that screen
+  // changes (boot_wifi_lost clears the join; setup clears the hotspot flag).
+  OffWifi off(const OffWifiFacts &f) {
+    this->ip_shown_ms = this->hold_since = this->joined_until = this->hide_at = 0;
+    this->hidden = false;
+    const OffWifi what = espn::off_wifi_screen(f, this->wide).what;
+    if (what == OffWifi::SETUP) {
+      this->was_setup = true;
+      if (this->flash.hotspot_setup) {
+        this->flash.hotspot_setup = false;
+        this->flash.writes++;
+      }
+    }
+    return what;
+  }
+
+  void hide() {
+    this->joined_until = 0;
+    if (this->captive)
+      return;
+    if (this->hold_since == 0 && !this->board_ready)
+      this->hold_since = this->now;
+    if (!espn::boot_hold(this->board_ready, this->hold_since, this->now)) {
+      this->hold_since = 0;
+      this->hidden = true;
+    }
+  }
+
+  // One poll on `ssid`. Returns false with the screen hidden.
+  bool poll(const char *ssid, OnWifiScreen &s, BootLines &l, int &frame) {
+    if (this->hide_at != 0 && this->now >= this->hide_at) {
+      this->hide_at = 0;
+      this->hide();
+    }
+    if (this->joined_until != 0 && this->now >= this->joined_until)
+      this->joined_until = 0;
+    if (this->hidden)
+      return false;
+    Join join{};
+    if (this->ip_shown_ms == 0) {
+      join = espn::boot_join({ssid, this->joined_ssid.c_str(), this->app_ssid.c_str(), this->typed_ssid.c_str(),
+                              this->was_setup, this->flash.hotspot_setup, this->flash.invited, this->setup_done,
+                              this->show_address});
+      if (join.save) {
+        this->flash.hotspot_setup = join.hotspot_setup;
+        this->flash.writes++;
+      }
+      this->qr = join.qr;
+      this->was_setup = false;
+      this->app_ssid.clear();
+      this->joined_ssid = ssid;
+      this->invite = join.invite;
+      this->addr = join.addr;
+      if (join.moment)
+        this->joined_until = this->now + espn::BOOT_JOINED_MS;
+    }
+    s = espn::on_wifi_screen({this->joined_until != 0, false, this->captive, this->hold_since != 0, this->invite,
+                              this->qr, this->addr, this->flash.invited, this->flash.hotspot_setup,
+                              this->invite && this->dark},
+                             this->wide);
+    if (s.mark_invited) {
+      this->flash.invited = true;
+      this->flash.hotspot_setup = false;
+      this->flash.writes++;
+    }
+    frame = this->turns.frame(this->now, s.owner, s.extra);
+    BootAddress a;
+    espn::boot_address(a, "gameday-2f6a70", "192.168.1.63");
+    l = espn::on_wifi_lines(s, frame, this->wide, a, "Bears");
+    if (this->ip_shown_ms == 0) {
+      this->ip_shown_ms = this->now;
+      const uint32_t ms = espn::join_hide_ms(join);
+      if (ms == 0)
+        this->hide();
+      else
+        this->hide_at = this->now + ms;
+    }
+    if (this->hold_since != 0 && !espn::boot_hold(this->board_ready, this->hold_since, this->now))
+      this->hide();
+    return true;
+  }
+
+  // Polls every 500 ms until `until`, and checks each poll with ok(); a
+  // hidden screen is OnWifi::LOADING with every line null.
+  template <typename Ok> bool hold(const char *ssid, uint32_t until, Ok ok) {
+    bool all = true;
+    for (; this->now < until; this->now += 500) {
+      OnWifiScreen s{OnWifi::LOADING, 0, false, false, false};
+      BootLines l{{nullptr, nullptr, nullptr, nullptr}, false, false};
+      int frame = 0;
+      const bool shown = this->poll(ssid, s, l, frame);
+      if (!ok(shown, s, frame, l)) {
+        if (all)
+          std::printf("  at %u ms: shown %d screen %d frame %d [%s|%s|%s|%s]\n", this->now, shown, (int) s.what, frame,
+                      shown ? l.line[0] : "", shown ? l.line[1] : "", shown ? l.line[2] : "", shown ? l.line[3] : "");
+        all = false;
+      }
+    }
+    return all;
+  }
+};
+
+static bool says(const BootLines &l, const char *a, const char *b, const char *c, const char *d) {
+  return !std::strcmp(l.line[0], a) && !std::strcmp(l.line[1], b) && !std::strcmp(l.line[2], c) &&
+         !std::strcmp(l.line[3], d);
+}
+
+// The screen is hidden. A join with nothing to show draws one poll of
+// Loading before its hide, as boot_refresh does.
+static bool gone(bool shown, const OnWifiScreen &, int, const BootLines &) { return !shown; }
+static bool flash_loading(bool shown, const OnWifiScreen &s, int, const BootLines &) {
+  return shown && s.what == OnWifi::LOADING;
+}
+
+static void on_wifi_stories() {
+  // now, provisioning, typed, app_failed, switch_failed, had_creds, ever, grace, has_sta, ap, in_setup
+  const OffWifiFacts new_panel{1000, false, TypedJoin::Show::NONE, 0, 0, false, false, true, false, true, false};
+  const OffWifiFacts dropped{3000, false, TypedJoin::Show::NONE, 0, 0, true, true, true, true, false, false};
+  {
+    // Set up on the hotspot page, 64 px, dropped during the joined moment,
+    // so the invitation never drew. After a restart: the invitation with
+    // its QR, once.
+    Flash flash;
+    OnPanel p(flash);
+    p.setup_done = false;
+    check(p.off(new_panel) == OffWifi::SETUP, "hotspot: setup before the network is typed");
+    check(p.hold("Home", 3000, [](bool shown, const OnWifiScreen &s, int, const BootLines &l) {
+      return shown && s.what == OnWifi::JOINED && says(l, "", "", "", "") && !l.qr;
+    }), "hotspot: joined, the moment covers the lines");
+    check(flash.hotspot_setup && !flash.invited && flash.writes == 1, "hotspot: the setup is saved at the join");
+    check(p.off(dropped) == OffWifi::LOST, "hotspot: the drop is Lost, not setup");
+    check(flash.hotspot_setup && !flash.invited, "hotspot: the drop keeps the flag");
+    OnPanel r(flash);
+    r.setup_done = false;
+    check(r.hold("Home", 6000, [](bool shown, const OnWifiScreen &s, int, const BootLines &l) {
+      return shown && s.what == OnWifi::INVITE && says(l, "Scan to", "pick a team", "", "") && !l.qr;
+    }), "after the restart: no moment, the invitation's words");
+    check(flash.invited && !flash.hotspot_setup && flash.writes == 2, "the invitation is saved as drawn");
+    check(r.hold("Home", 14000, [](bool shown, const OnWifiScreen &s, int, const BootLines &l) {
+      return shown && s.what == OnWifi::INVITE && l.qr && says(l, "", "", "", "");
+    }), "then the panel's QR for 8 s");
+    check(r.hold("Home", 46000, [](bool shown, const OnWifiScreen &s, int, const BootLines &) {
+      return shown && s.what == OnWifi::INVITE;
+    }), "taking turns until 45 s");
+    check(r.hold("Home", 47000, gone),
+          "then the board");
+    OnPanel again(flash);
+    again.setup_done = false;
+    check(again.hold("Home", 1500, flash_loading), "the next restart: one poll of Loading as it hides");
+    check(again.hold("Home", 10000, gone), "then the board");
+    check(flash.writes == 2, "nothing more written");
+  }
+  {
+    // Set up from the app on a new panel, 128 px: the moment, then the
+    // invitation with no QR.
+    Flash flash;
+    OnPanel p(flash);
+    p.wide = true;
+    p.setup_done = false;
+    p.off(new_panel);
+    p.app_ssid = "Home";
+    check(p.hold("Home", 5000, [](bool shown, const OnWifiScreen &s, int, const BootLines &) {
+      return shown && s.what == OnWifi::JOINED;
+    }), "app: the joined moment for 4 s");
+    check(p.hold("Home", 50000, [](bool shown, const OnWifiScreen &s, int, const BootLines &l) {
+      return shown && s.what == OnWifi::INVITE && says(l, "Next:", "Pick a team", "in the Game Day app", "") && !l.qr;
+    }), "app: Next, pick a team in the app, no QR, to 49 s");
+    check(p.hold("Home", 51000, gone),
+          "app: then the board");
+    check(flash.invited && !flash.hotspot_setup, "app: invited, no hotspot flag");
+  }
+  {
+    // The invitation while the screen is dark waits for a later boot.
+    Flash flash;
+    flash.hotspot_setup = true;
+    OnPanel p(flash);
+    p.dark = true;
+    check(p.hold("Home", 47000, [](bool shown, const OnWifiScreen &s, int, const BootLines &) {
+      return !shown || s.what == OnWifi::INVITE;
+    }), "dark: the invitation runs unseen");
+    check(!flash.invited && flash.hotspot_setup && flash.writes == 0, "dark: not marked, kept for the next boot");
+  }
+  {
+    // "Show address at boot", 64 px: the address for 8 s; back on the same
+    // network after a drop, straight to the board.
+    Flash flash;
+    flash.invited = true;
+    OnPanel p(flash);
+    p.show_address = true;
+    check(p.hold("Home", 9000, [](bool shown, const OnWifiScreen &s, int, const BootLines &l) {
+      return shown && s.what == OnWifi::ADDRESS && says(l, "Browser:", "gameday-", "2f6a70.local", "");
+    }), "address for 8 s");
+    check(p.hold("Home", 10000, gone),
+          "then the board");
+    p.off(dropped);
+    p.now += 10000;
+    check(p.hold("Home", p.now + 500, flash_loading) && p.hold("Home", p.now + 10000, gone),
+          "back on the same network: the board at once");
+  }
+  {
+    // The board isn't ready when the screen would hide: Loading until it is,
+    // or for 10 s at most.
+    Flash flash;
+    flash.invited = true;
+    OnPanel p(flash);
+    p.board_ready = false;
+    check(p.hold("Home", 5000, [](bool shown, const OnWifiScreen &s, int, const BootLines &l) {
+      return shown && s.what == OnWifi::LOADING && says(l, "", "Loading", "Bears", "") && l.busy;
+    }), "Loading while the first scoreboard isn't ready");
+    p.board_ready = true;
+    check(p.hold("Home", 5500, flash_loading) && p.hold("Home", 6000, gone), "the board once it is");
+    OnPanel slow(flash);
+    slow.board_ready = false;
+    check(slow.hold("Home", 11500, flash_loading), "a slow board: Loading for 10 s");
+    check(slow.hold("Home", 12000, gone), "then the screen hides over whatever the board has");
+  }
+  {
+    // A Wi-Fi that wants a sign-in, 64 px: its words and the app's QR take
+    // turns, and no hide timer takes them down.
+    Flash flash;
+    flash.invited = true;
+    OnPanel p(flash);
+    p.captive = true;
+    check(p.hold("Hotel", 6000, [](bool shown, const OnWifiScreen &s, int, const BootLines &l) {
+      return shown && s.what == OnWifi::SIGN_IN && says(l, "Wi-Fi needs", "sign-in", "use home or", "a hotspot") && !l.qr;
+    }), "sign-in: the words");
+    check(p.hold("Hotel", 14000, [](bool shown, const OnWifiScreen &, int, const BootLines &l) { return shown && l.qr; }),
+          "then the QR");
+    check(p.hold("Hotel", 10 * 60000, [](bool shown, const OnWifiScreen &s, int, const BootLines &) {
+      return shown && s.what == OnWifi::SIGN_IN;
+    }), "sign-in stays up");
+  }
+}
+
 int main() {
   turn_timing();
   typed_rule();
   screens();
   stories();
+  qr_links();
+  joins();
+  on_wifi_screens();
+  on_wifi_text();
+  on_wifi_stories();
   std::printf("boot screen: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

@@ -258,7 +258,7 @@ void GamedayComponent::apply_ufc_job_() {
     ::espn::ufc_splash_cards(d.splash, d.card.bout[board], now - d.splash.start_ms);
   for (int i = 0; i < 2; i++) {
     const ::espn::UfcTape &t = j.ufc_tape[i];
-    if (t.id == d.tape[i].id)
+    if (t.id == d.tape[i].id && t.event == d.tape[i].event)
       continue;
     d.tape[i] = t;
     ESP_LOGI(TAG, "UFC: fighter %u's tape: %u in tall, reach %u.%u in, age %u", (unsigned) t.id, (unsigned) t.height,
@@ -420,7 +420,8 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
     wk.bout = pick;
     wk.info = info;
     wk.now = tnow;
-    if (b.red.id != 0 && b.blue.id != 0 && d.tape[0].id == b.red.id && d.tape[1].id == b.blue.id) {
+    if (::espn::ufc_tape_for(d.tape[0], b.red.id, d.card.event) &&
+        ::espn::ufc_tape_for(d.tape[1], b.blue.id, d.card.event)) {
       wk.red = &d.tape[0];
       wk.blue = &d.tape[1];
     }
