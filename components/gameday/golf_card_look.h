@@ -236,7 +236,9 @@ inline void golf_card_line(GolfCardCanvas &c, const GolfCardRow &r, int y, bool 
   if (wide) {
     if (r.favorite)
       c.rect(ox, y, 2, 12, r.text.name_rgb);
-    golf_card_text_r(c, 16 + ox, y + 2, r.text.place, r.text.place_rgb, GolfCardFont::F8);
+    // Three figures fill the place's 16 px, so a tie at 100th or lower has no T
+    const char *place = r.text.place[0] == 'T' && strlen(r.text.place) > 3 ? r.text.place + 1 : r.text.place;
+    golf_card_text_r(c, 16 + ox, y + 2, place, r.text.place_rgb, GolfCardFont::F8);
     golf_card_text(c, 20 + ox, y, r.text.name, r.text.name_rgb, GolfCardFont::F12);
   } else {
     golf_card_text(c, ox, y + 2, r.text.place, r.text.place_rgb, GolfCardFont::F8);
@@ -285,13 +287,13 @@ inline void golf_card_draw(GolfCardCanvas &c, const GolfCardTurn &turn, uint32_t
   if (new_lead && t >= 1.5f && t < 2.7f) {
     const float pos = -20.0f + fmodf(t - 1.5f, 0.6f) / 0.6f * (float) (W + 40);
     const int gw = wide ? 8 : 6;
-    const uint16_t lit[3] = {GolfCardCanvas::rgb565(kGolfWhite), GolfCardCanvas::rgb565(kGolfRed),
-                             GolfCardCanvas::rgb565(kGolfGold)};
+    const uint16_t lit[4] = {GolfCardCanvas::rgb565(kGolfWhite), GolfCardCanvas::rgb565(kGolfRed),
+                             GolfCardCanvas::rgb565(kGolfGold), GolfCardCanvas::rgb565(lead.text.name_rgb)};
     for (int y = 0; y < bh; y++)
       for (int x = 0; x < W; x++) {
         const float d = x + y * 0.5f - pos;
         const uint16_t v = c.get(x, y);
-        if (d < 0 || d >= gw || (v != lit[0] && v != lit[1] && v != lit[2]))
+        if (d < 0 || d >= gw || (v != lit[0] && v != lit[1] && v != lit[2] && v != lit[3]))
           continue;
         c.put(x, y, golf_card_mix(GolfCardCanvas::rgb888(v), kGolfCardGlint, 1.0f - fabsf(d - gw / 2.0f) / (gw / 2.0f) * 0.5f));
       }

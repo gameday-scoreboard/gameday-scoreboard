@@ -191,6 +191,10 @@ static void test_frames_change() {
   CHECK(p.count(22, 2, 78, 18, kGolfWhite) == 0);
   CHECK(p.count(20, 37, 64, 50, kGolfWhite) > 30);
   CHECK(p.count(100, 37, 128, 50, kGolfRed) > 15);
+  // 1.69 s: the glint is over LI in the strip, and lights his orange name
+  Pic still = p;
+  golf_card_draw(p.c, t, 1686, 1686, true);
+  CHECK(p.count(22, 2, 38, 18, kGolferColours[0]) < still.count(22, 2, 38, 18, kGolferColours[0]));
   // 1.6 s: Greyserman's score went up, so it flashes blue; the glint lights
   // part of the strip's text
   golf_card_draw(p.c, t, 1600, 1600, true);
@@ -231,12 +235,33 @@ static void test_frames_narrow_and_third() {
   CHECK(p.guard_ok());
 }
 
+static void test_place_past_100() {
+  // Tied 100th, followed: "100" ends at x = 16 with no T cut off at the left
+  // edge, so the row is the one an untied 100th has.
+  const uint32_t follow[] = {9};
+  Pic tied(128, 64), alone(128, 64);
+  for (Pic *p : {&tied, &alone}) {
+    const GolfBoard b = board({row(1, "Greyserman", 1, false, "-16", 14, 1), row(2, "Li", 2, false, "-15", 15, 1),
+                               row(3, "Smalley", 3, false, "-13", 12, 1),
+                               row(9, "Koepka", 100, p == &tied, "+4", 11, 10, true)});
+    GolfCardTurn t = turn_of(b, nullptr, true, follow, 1);
+    GolfCardRow step1[3];
+    uint8_t nx = 0;
+    golf_card_rows(b, 1, true, follow, 1, step1, nx);
+    t.third_was = t.third = step1[2];
+    golf_card_draw(p->c, t, 5000, 1000, true);
+  }
+  CHECK(tied.count(0, 51, 17, 64, kGolfDim) > 15);
+  CHECK(tied.px == alone.px);
+}
+
 int main() {
   test_hole();
   test_changed();
   test_frames_wide();
   test_frames_change();
   test_frames_narrow_and_third();
+  test_place_past_100();
   printf("test_golf_card: %d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

@@ -58,7 +58,7 @@ When the board has moved since its last turn, the turn opens on the board as it 
 
 That turn runs a second and a half longer. A new tournament, or the first turn after the panel starts, opens on the board as it is.
 
-A single 64x64 panel shows five letters of the leader's surname, the place in small type and the leader's score in big type. A 128x64 display has room for seven letters and a **T** on a tied place:
+A single 64x64 panel shows five letters of the leader's surname, the place in small type and the leader's score in big type. A 128x64 display has room for seven letters and a **T** on a tied place (a tie at 100th or lower has no room for it):
 
 ```
 [flag 15]  GREYSER        -16

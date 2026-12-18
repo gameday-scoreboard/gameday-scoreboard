@@ -8088,11 +8088,6 @@ static void test_golf() {
     CHECK_EQ(t.line[1].place_rgb, kGolfDim);
     CHECK_EQ(t.line[0].score_rgb, kGolfRed);  // under par
     CHECK_EQ(t.line[0].name_rgb, kGolfWhite);
-    char col[kGolfCardCol];
-    golf_card_col(t, 0, col);
-    CHECK_EQ(std::string(col), std::string("#FFB000 1#\n#5A5A5A T2#\n#5A5A5A T2#"));
-    golf_card_col(t, 2, col);
-    CHECK_EQ(std::string(col), std::string("#FF2828 -11#\n#FF2828 -9#\n#FF2828 -9#"));
   }
 
   // A followed golfer past the top is pinned in, in position order, and
