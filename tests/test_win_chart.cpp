@@ -509,6 +509,11 @@ static void test_gap() {
   cs->read(football("s", 1, "9:59", 40), fc);   // 301 s
   const WinChart *s = cs->find("s");
   CHECK(s->n == 3 && !s->gap(0) && !s->gap(1) && s->gap(2));
+  // Even the shortest gap leaves a column empty on a single panel, at 56 s a
+  // column: 180 s is column 3, 301 s column 5
+  cs->read(football("s", 1, "8:40", 45), fc);   // 380 s, column 6
+  WinPlot n = plot(*s, false, 64, 46, false);
+  CHECK(n.ok && n.y[3] == win_row(50, 46) && n.y[4] == -1 && n.y[5] == win_row(40, 46));
   delete cs;
 }
 
