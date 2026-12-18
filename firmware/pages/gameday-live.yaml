@@ -1174,8 +1174,8 @@ script:
           // runs above the middle row in its color, the other side's below
           // in theirs, each with a dim fill back to the middle
           // (components/gameday/win_chart.h). The scores sit over it. The
-          // canvas is drawn again only when the chart, the width, the colors
-          // or the game's state change.
+          // canvas is drawn again only when the chart, the width, the colors,
+          // the periods or the game's state change.
           const int W = gameday::card_w();
           const bool wide = W >= 128;
           const int top = wide ? 13 : 9;
@@ -1257,7 +1257,10 @@ script:
           static uint32_t drawn_tc = 0, drawn_oc = 0;
           static char drawn_key[24] = "";
           char key[24];
-          snprintf(key, sizeof(key), "%s/%s/%s", team_abbr.c_str(), opponent_abbr.c_str(), game_state.c_str());
+          // The period marks too: ESPN can correct a final's period, which
+          // moves the whole line and leaves the version alone.
+          snprintf(key, sizeof(key), "%d/%s/%s/%s", (int) wp.nticks, team_abbr.c_str(), opponent_abbr.c_str(),
+                   game_state.c_str());
           const uint32_t ver = id(gameday_ctl).win_chart_version();
           if (!drawn || ver != drawn_ver || W != drawn_w || tc != drawn_tc || oc != drawn_oc || strcmp(key, drawn_key) != 0) {
             drawn = true;

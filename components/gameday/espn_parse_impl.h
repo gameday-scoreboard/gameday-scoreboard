@@ -411,10 +411,11 @@ inline bool snapshot_from_event(JsonObjectConst ev, uint32_t our_team_id, GameSn
   s.venue = str_or_empty(comp["venue"]["fullName"]);
   s.game_name = short_game_name(str_or_empty(comp["notes"][0]["headline"]));
   s.headline = str_or_empty(comp["headlines"][0]["shortLinkText"]);
+  s.regular_season = (ev["season"]["type"] | 0) == 2;
   if (s.state == GameState::PRE) {
-    // The week only in the regular season (type 2): a playoff game has a name.
+    // The week only in the regular season: a playoff game has a name.
     int week = ev["week"]["number"] | 0;
-    if ((ev["season"]["type"] | 0) == 2 && week >= 1 && week <= 30)
+    if (s.regular_season && week >= 1 && week <= 30)
       s.week = (uint8_t) week;
     // A dome's forecast is the city's, not the game's.
     JsonVariantConst indoor = comp["venue"]["indoor"];
