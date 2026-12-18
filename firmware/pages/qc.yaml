@@ -55,7 +55,10 @@ script:
           if (id(qc_active)) return;
           // A finish left over from a run that timed out under it
           id(qc_finish).stop();
-          ESP_LOGI("qc", "QC mode on%s", id(qc_from_flag) ? " (factory flag)" : "");
+          // scripts/factory_flash.py reads the built-as shape back from this
+          // line before a unit passes. Change both together.
+          ESP_LOGI("qc", "QC mode on%s, built as %ux%u", id(qc_from_flag) ? " (factory flag)" : "",
+                   64u * id(gd_panels).built_cols(), 64u * id(gd_panels).built_rows());
           id(qc_active) = true;
           id(qc_since_ms) = millis();
           id(qc_button_ok) = false;
