@@ -251,6 +251,8 @@ struct GameSnapshot {
   // ESPN's neutralSite: a bowl, a tournament game. Neither side is at home,
   // whatever homeAway says.
   bool neutral_site{false};
+  // ESPN's season type 2. The NFL's overtime is 10 minutes in it, 15 after it.
+  bool regular_season{false};
   Baseball mlb;
   Soccer soc;
   Basketball nba;  // every basketball league
