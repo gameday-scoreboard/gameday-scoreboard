@@ -515,11 +515,11 @@ static void test_recap() {
   f.away_score = 1;
   f.home_score = 3;
   finals.push_back(f);
-  std::vector<RecapDay> days;
+  RecapDays days;
   recap_absorb(days, finals, {}, now);
   CHECK_EQ((int) recap_count(days, (uint8_t) League::WCVB), 1);
   CHECK_EQ(days.empty() ? std::string() : recap_header(days[0], now), std::string("Today's NCAAVB scores"));
-  std::vector<RecapCard> cards = recap_cards(days, recap_bit((uint8_t) League::WCVB), false, now);
+  RecapCards cards = recap_cards(days, recap_bit((uint8_t) League::WCVB), false, now);
   CHECK_EQ((int) cards.size(), 2);  // the header and the final
   GameSnapshot s = final_snapshot(f);
   CHECK(s.sport == Sport::VOLLEYBALL);

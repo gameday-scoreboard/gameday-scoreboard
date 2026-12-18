@@ -561,6 +561,16 @@ static void test_live_scan() {
   CHECK(scan_show_now(true, 2, 7));    // a game: show it, 7 leagues to go
   CHECK(!scan_show_now(true, 2, 0));   // the last league: that is the whole scan
   CHECK(!scan_show_now(false, 2, 7));  // a game is already up
+  // Worker, after each league: a read with no answer ends the scan; one
+  // that answered, even with an error, lets the rest be read.
+  CHECK(scan_stops(false, 0));    // no connection, or none within the timeout
+  CHECK(scan_stops(false, -1));   // the connection failed
+  CHECK(!scan_stops(false, 404));
+  CHECK(!scan_stops(false, 500));
+  CHECK(!scan_stops(false, 429)); // a refusal backs off through the job, as before
+  CHECK(!scan_stops(false, 200)); // answered but didn't parse
+  CHECK(!scan_stops(true, 200));
+  CHECK(!scan_stops(true, 0));    // read fine (a status left by another task)
 
   // The rest of the scan, Pick the best game off: the game shown stays,
   // whatever else turned up, so there is no switch on screen.
@@ -1623,13 +1633,13 @@ static void test_ha_fields() {
   HaFields f = ha_event_fields(e[0]);
   std::string keys;
   for (const auto &kv : f)
-    keys += std::string(kv.first) + "=" + kv.second + ";";
+    keys += std::string(kv.first) + "=" + kv.second.c_str() + ";";
   CHECK_EQ(keys, std::string("kind=score;league=nfl;sport=football;team=DAL;opponent=PHI;team_score=7;"
                              "opponent_score=0;my_team=true;team_color=#002A5C;team_rgb=0,42,92;"
                              "opponent_color=#004C54;opponent_rgb=0,76,84;game_id=1;play=touchdown;points=7;"));
   f = ha_event_fields(e[1]);
   CHECK_EQ(std::string(f.back().first), std::string("previous_leader"));
-  CHECK_EQ(ha_webhook_json(e[0], "gameday-\"x\""),
+  CHECK_EQ(std::string(ha_webhook_json(e[0], "gameday-\"x\"").c_str()),
            std::string("{\"event\":\"gameday_score\",\"panel\":\"gameday-\\\"x\\\"\",\"kind\":\"score\","
                        "\"league\":\"nfl\",\"sport\":\"football\",\"team\":\"DAL\",\"opponent\":\"PHI\","
                        "\"team_score\":\"7\",\"opponent_score\":\"0\",\"my_team\":\"true\","
@@ -1947,6 +1957,95 @@ static void test_status_text() {
 
 // The words for an empty board. "No upcoming game" (the empty answer) is only
 // right once ESPN said so; until then a failed read is ESPN out of reach.
+// A network that blocks the time server: the clock set from ESPN's Date
+// header is read again once a day while no time server has answered this
+// boot, and 5 minutes into a boot that kept the clock through a restart.
+static void test_clock_reread() {
+  CHECK_EQ(kClockRereadMs, (uint32_t) 86400000);
+  ClockReread c;
+  // The boot that set the clock from the header at 40 s.
+  c.clock_set = true;
+  c.read = true;
+  c.up_ms = 40000;
+  c.since_read_ms = 0;
+  CHECK(!clock_reread_due(c));
+  c.up_ms += kClockRereadMs - 1;
+  c.since_read_ms = kClockRereadMs - 1;
+  CHECK(!clock_reread_due(c));
+  // A day with no time server: due.
+  c.up_ms += 1;
+  c.since_read_ms = kClockRereadMs;
+  CHECK(clock_reread_due(c));
+  // A time server answered at any point this boot: never.
+  c.server_answered = true;
+  CHECK(!clock_reread_due(c));
+  c.server_answered = false;
+  // No clock at all is the boot's own read (wait_for_clock_), not this.
+  c.clock_set = false;
+  CHECK(!clock_reread_due(c));
+  c.clock_set = true;
+  // The read failed (no Date header): again 10 minutes after the try, not
+  // in a loop.
+  c.tried = true;
+  c.since_try_ms = 0;
+  CHECK(!clock_reread_due(c));
+  c.since_try_ms = kClockRereadRetryMs - 1;
+  CHECK(!clock_reread_due(c));
+  c.since_try_ms = kClockRereadRetryMs;
+  c.since_read_ms = kClockRereadMs + kClockRereadRetryMs;
+  CHECK(clock_reread_due(c));
+  // It worked: the next one a day on.
+  c.since_try_ms = 0;
+  c.since_read_ms = 0;
+  CHECK(!clock_reread_due(c));
+  c.since_try_ms = kClockRereadMs;
+  c.since_read_ms = kClockRereadMs - 1;
+  CHECK(!clock_reread_due(c));
+  // A restart kept the clock and nothing has read the header this boot:
+  // 5 minutes in, once a time server has had its chance.
+  ClockReread k;
+  k.clock_set = true;
+  k.up_ms = kClockKeptMs - 1;
+  CHECK(!clock_reread_due(k));
+  k.up_ms = kClockKeptMs;
+  CHECK(clock_reread_due(k));
+  k.server_answered = true;  // it answered in the first seconds, as it does on most networks
+  CHECK(!clock_reread_due(k));
+  // Dev's rule was "only while the clock is unset", so a set clock was
+  // never read again: the boot above would have kept its first read for good.
+}
+
+// Stamps judged by millis() differences around its wrap, every 49.7 days.
+static void test_wrap_stamps() {
+  // A banner sent near the wrap for 300 s is up for its 300 s across it,
+  // then over for good: 49.7 days later millis() comes round to the same
+  // reading, where the plain sum (dev's say_up_) called it up again.
+  bool on = true;
+  const uint32_t at = 0xFFFFF000u;
+  CHECK(say_up(on, at + 1000u, at, 300));
+  CHECK(say_up(on, at + 299999u, at, 300));  // past the wrap
+  CHECK(!say_up(on, at + 300000u, at, 300));
+  CHECK(!on);
+  const uint32_t later = at + 60000u;  // the same 32 bits as at + 2^32 + 60 s
+  CHECK(later - at < 300u * 1000u);     // what dev's sum saw
+  CHECK(!say_up(on, later, at, 300));
+  // A new banner starts it again.
+  on = true;
+  CHECK(say_up(on, later, later, 10));
+  // "0 means never": the millisecond when millis() reads 0 is stored as 1.
+  CHECK_EQ(ms_stamp(0), (uint32_t) 1);
+  CHECK_EQ(ms_stamp(1), (uint32_t) 1);
+  CHECK_EQ(ms_stamp(0xFFFFFFFFu), (uint32_t) 0xFFFFFFFFu);
+  CHECK_EQ(ms_stamp(123456), (uint32_t) 123456);
+  // The Top 25 card coming down at millis() == 0 waits its 10 minutes for
+  // the next turn, where a stored 0 read as "never" and started the
+  // first-turn minute (top25_tick_; golf_tick_ is the same).
+  const uint32_t since = ms_stamp(0);
+  CHECK(since != 0);
+  CHECK(60000u - since < kTop25EveryMs);
+  CHECK(kGolfEveryMs == kTop25EveryMs);
+}
+
 static void test_no_game_text() {
   // Favorites: ESPN said "no game" only once every favorite's read answered.
   // An off-season first favorite read before ESPN went away says nothing of
@@ -2051,6 +2150,112 @@ static void test_captive() {
   // every two while reads fail on one that looked open
   CHECK(!probe_due(true, false, true, kProbeFailingRecheckMs - 1));
   CHECK(probe_due(true, false, true, kProbeFailingRecheckMs));
+}
+
+// Joined Wi-Fi that carries nothing (captive.h, DeadLink). The panel probes
+// every 2 minutes while ESPN reads fail; the times below are worked out by
+// hand on that 2-minute step.
+static void test_dead_link() {
+  const uint64_t MIN = 60 * 1000;
+  // Probes every 2 minutes from `from` to `to` (both included), all silent
+  // with reads failing; the minute of the first drop, or -1.
+  auto first_drop = [&](DeadLink &d, uint64_t base, int from, int to, bool blocked = false, uint32_t ok = 0) {
+    for (int m = from; m <= to; m += 2)
+      if (d.probe(base + m * MIN, false, true, ok, blocked))
+        return m;
+    return -1;
+  };
+  {
+    // The first silent probe at minute 0 starts the run; the one at 30 leaves.
+    DeadLink d;
+    CHECK_EQ(first_drop(d, 0, 0, 28), -1);
+    CHECK(d.probe(30 * MIN, false, true, 0, false));
+    // Still silent after the rejoin: a new run starts at 32, and at 62 it is
+    // 30 minutes old, but the hold-off runs 4 hours from the drop at 30.
+    CHECK_EQ(first_drop(d, 0, 32, 268), -1);
+    CHECK(d.probe(270 * MIN, false, true, 0, false));
+    // and the next one 4 hours after that
+    CHECK_EQ(first_drop(d, 0, 272, 508), -1);
+    CHECK(d.probe(510 * MIN, false, true, 0, false));
+  }
+  {
+    // Never during an install, a switch or a setup: it waits, then leaves at
+    // the first probe after.
+    DeadLink d;
+    CHECK_EQ(first_drop(d, 0, 0, 120, true), -1);
+    CHECK(d.probe(122 * MIN, false, true, 0, false));
+  }
+  {
+    // Anything that answers the probe, even an error page, starts it over:
+    // a run from the next silent probe at 22 leaves at 52.
+    DeadLink d;
+    CHECK_EQ(first_drop(d, 0, 0, 18), -1);
+    CHECK(!d.probe(20 * MIN, true, true, 0, false));
+    CHECK_EQ(first_drop(d, 0, 22, 50), -1);
+    CHECK(d.probe(52 * MIN, false, true, 0, false));
+  }
+  {
+    // So does an ESPN read that got any answer between two probes, a refusal
+    // too (the count is of answers, whatever the status).
+    DeadLink d;
+    CHECK_EQ(first_drop(d, 0, 0, 28, false, 7), -1);
+    CHECK(!d.probe(30 * MIN, false, true, 8, false));
+    CHECK_EQ(first_drop(d, 0, 32, 58, false, 8), -1);
+    CHECK(d.probe(60 * MIN, false, true, 8, false));
+  }
+  {
+    // Reads that stopped failing end the run.
+    DeadLink d;
+    CHECK_EQ(first_drop(d, 0, 0, 28), -1);
+    CHECK(!d.probe(30 * MIN, false, false, 0, false));
+    CHECK_EQ(first_drop(d, 0, 32, 60), -1);
+    CHECK(d.probe(62 * MIN, false, true, 0, false));
+  }
+  {
+    // Probes 5 minutes apart or less are one run; further apart, two.
+    DeadLink d;
+    CHECK(!d.probe(0, false, true, 0, false));
+    CHECK(!d.probe(5 * MIN, false, true, 0, false));
+    CHECK(!d.probe(10 * MIN, false, true, 0, false));
+    CHECK(!d.probe(30 * MIN, false, true, 0, false));  // 20 minutes apart: a new run from 30
+    CHECK(!d.probe(59 * MIN, false, true, 0, false));          // 29 minutes apart: a new run from 59
+    CHECK_EQ(first_drop(d, 0, 61, 87), -1);
+    CHECK(d.probe(89 * MIN, false, true, 0, false));
+  }
+  {
+    // Wi-Fi going down ends the run, as a rejoin starts a new one.
+    DeadLink d;
+    CHECK_EQ(first_drop(d, 0, 0, 28), -1);
+    d.link_down();
+    CHECK(!d.probe(30 * MIN, false, true, 0, false));
+    CHECK_EQ(first_drop(d, 0, 32, 58), -1);
+    CHECK(d.probe(60 * MIN, false, true, 0, false));
+  }
+  {
+    // A leave that failed asks again at the next silent probe, and the
+    // hold-off runs from the leave that went through.
+    DeadLink d;
+    CHECK_EQ(first_drop(d, 0, 0, 28), -1);
+    CHECK(d.probe(30 * MIN, false, true, 0, false));
+    d.undo_drop();
+    CHECK(d.probe(32 * MIN, false, true, 0, false));
+    CHECK_EQ(first_drop(d, 0, 34, 270), -1);
+    CHECK(d.probe(272 * MIN, false, true, 0, false));
+  }
+  {
+    // Past the 32-bit millisecond wrap (49.7 days): a run across it still
+    // counts 30 minutes, and a drop 2^32 ms ago doesn't hold off a new one.
+    const uint64_t wrap = 1ULL << 32;
+    DeadLink d;
+    CHECK_EQ(first_drop(d, wrap - 10 * MIN, 0, 28), -1);
+    CHECK(d.probe(wrap + 20 * MIN, false, true, 0, false));
+    DeadLink e;
+    CHECK_EQ(first_drop(e, 0, 0, 28), -1);
+    CHECK(e.probe(30 * MIN, false, true, 0, false));
+    // 32-bit times would read this run's end as 30 minutes after that drop
+    CHECK_EQ(first_drop(e, wrap + 30 * MIN, 0, 28), -1);
+    CHECK(e.probe(wrap + 60 * MIN, false, true, 0, false));
+  }
 }
 
 static struct tm mk(int year, int yday, int wday, int hour, int min, int mon = 8, int mday = 5) {
@@ -5083,6 +5288,31 @@ static void test_logo_backoff() {
   for (int i = 0; i < 20; i++)
     espn::logo_failed(fails, wait, true, 0, 1800000);
   CHECK_EQ(wait, 3600000u);
+  // A 404 (ESPN has no such logo) waits like a refusal: 5 min to an hour.
+  fails = 0;
+  espn::logo_failed(fails, wait, false, 0, 0, true);
+  CHECK_EQ(wait, 150000u);
+  for (int i = 0; i < 20; i++)
+    espn::logo_failed(fails, wait, false, 0, 0, true);
+  CHECK_EQ(wait, 1800000u);
+  // A logo ESPN doesn't have, on screen for two hours at the shortest waits
+  // (rnd 0). Worked out by hand: before, tries at 0, 15, 45, 105, 225 and
+  // 465 s, then every 300 s to 7065 s, 28 tries of two requests (dark, then
+  // plain); now tries at 0, 150, 450, 1050, 2250, 4050 and 5850 s, the
+  // first two requests and the rest the plain one alone: 56 against 8.
+  for (int missing = 0; missing < 2; missing++) {
+    uint8_t n = 0;
+    uint32_t w8 = 0, failed_at = 0;
+    int requests = 0;
+    for (uint32_t t = 0; t < 7200000u; t += 1000) {
+      if (t != 0 && !espn::logo_retry_due(failed_at, w8, t))
+        continue;
+      requests += missing && t != 0 ? 1 : 2;
+      espn::logo_failed(n, w8, false, 0, 0, missing != 0);
+      failed_at = t;
+    }
+    CHECK_EQ(requests, missing ? 8 : 56);
+  }
   // Retry-After longer than the schedule is honored, up to the hour.
   fails = 0;
   espn::logo_failed(fails, wait, true, 900000, 0);
@@ -5557,6 +5787,28 @@ static void test_recap_walk() {
   back.back_read(mon, 4);
   CHECK(!back.back_due(mon, 4, day));
 
+  // Live games with the rotation up, and Sunday's read failing every time:
+  // a failed read leaves the walk where it was, so Sunday is due again after
+  // the back-off. Before the rescan's wait is over the day goes; once it is
+  // over (or a favorite's kickoff comes) the scan goes first, and the walk
+  // is not asked.
+  back = RecapWalk{};
+  int asked = 0;
+  auto sunday = [&] {
+    asked++;
+    return back.back_due(mon, 0, day);
+  };
+  CHECK(recap_next_read(false, sunday) == RecapRead::kDay && day == mon - 1);
+  CHECK(recap_next_read(false, sunday) == RecapRead::kDay && day == mon - 1);  // failed: the same day
+  CHECK_EQ(asked, 2);
+  const uint32_t rescan = 3u * 3600 * 1000, up_ms = 5000;
+  CHECK(recap_next_read(live_rescan_due(up_ms + rescan, up_ms, rescan, false), sunday) == RecapRead::kScan);
+  CHECK(recap_next_read(live_rescan_due(up_ms + 60000, up_ms, rescan, true), sunday) == RecapRead::kScan);
+  CHECK_EQ(asked, 2);
+  // With every day read, nothing until the rescan.
+  back.back_read(mon, 4);
+  CHECK(recap_next_read(false, sunday) == RecapRead::kWait);
+
   // Today's scan already had enough: no read at all.
   back = RecapWalk{};
   CHECK(!back.back_due(mon, 5, day));
@@ -5708,7 +5960,7 @@ static void test_recap() {
   }
 
   // Merge: newest day first, ranked games first, a rescan replaces the day
-  std::vector<RecapDay> days;
+  RecapDays days;
   RecapDay d1;
   d1.league = NCAA;
   d1.day = sat;
@@ -5771,7 +6023,7 @@ static void test_recap() {
 
   // Cards: header, finals, then the next kickoff. The cap is split between
   // the leagues that have finals.
-  std::vector<RecapDay> two;
+  RecapDays two;
   RecapDay c;
   c.league = NCAA;
   c.day = sat;
@@ -5780,7 +6032,7 @@ static void test_recap() {
   recap_merge(two, c);
   CHECK_EQ(two[0].finals.size(), (size_t) 22);  // a day keeps what one loop can show
   const uint8_t both = kRecapNfl | kRecapCollege;
-  std::vector<RecapCard> cards = recap_cards(two, both, true);
+  RecapCards cards = recap_cards(two, both, true);
   CHECK_EQ(cards.size(), (size_t) (1 + 22 + 1));
   CHECK(cards.front().kind == RecapKind::HEADER);
   CHECK(cards[1].kind == RecapKind::FINAL);
@@ -6084,6 +6336,22 @@ static void test_later_today() {
   CHECK_EQ(recap_next_text(recap_matchup(tv), "Thu 6:00 PM"), std::string("Next: BOS vs NYR Thu 6:00 PM"));
   tv.neutral = false;
   CHECK_EQ(recap_next_text("", "Thu 6:00 PM"), std::string("Next: Thu 6:00 PM"));
+  // A tournament row's: the round, the matchup and the time, a line each.
+  auto round_text = [](const char *round, const char *matchup, const char *when, size_t size = 80) {
+    char out[80];
+    recap_next_round_text(out, size, round, matchup, when);
+    return std::string(out);
+  };
+  CHECK_EQ(round_text("National Championship", "LOU vs PITT", "Sun 2:30 PM"),
+           std::string("National Championship\nLOU vs PITT\nSun 2:30 PM"));
+  CHECK_EQ(round_text("Rose Bowl", "", "Fri 7:00 PM"), std::string("Rose Bowl\nFri 7:00 PM"));
+  // One game of the round, and 12 letters are the widest word a 64x64 panel
+  // has room for.
+  CHECK_EQ(round_text("FCS Quarterfinals", "MONT at NDSU", "Fri 8:00 PM"),
+           std::string("FCS Quarterfinal\nMONT at NDSU\nFri 8:00 PM"));
+  CHECK_EQ(round_text("Regional Final", "UK vs WIS", "Sat 5:00 PM"),
+           std::string("Regional Final\nUK vs WIS\nSat 5:00 PM"));
+  CHECK_EQ(round_text("Rose Bowl", "TBD vs WAKE", "Fri 7:00 PM", 12), std::string("Rose Bowl\nT"));
   Final hockey = mkfinal(NHL, 99, 0, "BOS");
   CHECK(final_snapshot(hockey).sport == Sport::HOCKEY);
   CHECK(final_snapshot(mkfinal(NCAA, 99, 0, "OSU")).sport == Sport::FOOTBALL);
@@ -6091,7 +6359,7 @@ static void test_later_today() {
   // Three leagues at noon Thursday: seven games to come and yesterday's
   // finals.
   const int64_t h = 3600;
-  std::vector<RecapDay> days;
+  RecapDays days;
   auto finals_day = [](uint8_t league, int32_t day, int n) {
     RecapDay d;
     d.league = league;
@@ -6111,7 +6379,7 @@ static void test_later_today() {
   };
   recap_absorb(days, {}, later, noon);
   const uint16_t three = recap_bit(NBA) | recap_bit(NHL) | recap_bit(MLB);
-  std::vector<RecapCard> cards = recap_cards(days, three, true, noon);
+  RecapCards cards = recap_cards(days, three, true, noon);
   // "Later today" and the seven in kickoff order, then the finals: the
   // other 15 of the 22 shared out one by one (NBA has only 3), no Next card
   CHECK_EQ(cards.size(), (size_t) (1 + 7 + 3 + 15));
@@ -6195,7 +6463,7 @@ static void test_later_today() {
   // Every league with two to come and a full NFL day of finals: eight
   // games to come, one from each of the first eight leagues, and the
   // finals come down to the 14 left of the 22
-  std::vector<RecapDay> all;
+  RecapDays all;
   PendingList two_each;
   uint16_t every = 0;
   for (const auto &info : kLeagues) {
@@ -7492,6 +7760,18 @@ static void test_boot_log() {
   CHECK(classify_restart(kResetExternal, false, false) == Restart::POWER);
   CHECK(classify_restart(kResetDeepSleep, false, false) == Restart::OTHER);
   CHECK(classify_restart(99, false, false) == Restart::OTHER);
+  // RTC records: power and the reset button forget them; the nightly
+  // update's restart (a software reset, or the S3's watchdog stand-in for
+  // one), a crash, a watchdog and a brownout keep them.
+  CHECK(!rtc_state_kept(kResetPowerOn));
+  CHECK(!rtc_state_kept(kResetExternal));
+  CHECK(rtc_state_kept(kResetSoftware));
+  CHECK(rtc_state_kept(kResetWdt));
+  CHECK(rtc_state_kept(kResetPanic));
+  CHECK(rtc_state_kept(kResetTaskWdt));
+  CHECK(rtc_state_kept(kResetBrownout));
+  CHECK(rtc_state_kept(kResetUsb));
+  CHECK(rtc_state_kept(kResetUnknown));
   CHECK_EQ(std::string(restart_key(Restart::BROWNOUT)), std::string("brownout"));
   CHECK_EQ(std::string(restart_key(Restart::OTHER)), std::string("other"));
 }
@@ -9986,6 +10266,19 @@ static void test_weather() {
   // Not the geocoder's document: a failed read.
   json = "<html>";
   CHECK(!parse_geocode(json, p));
+  // A lookup cut off halfway through a 200 answer fails like that, and keeps
+  // 0, no answer: the card says nothing yet instead of "Town not found",
+  // and the device page says it couldn't reach Open-Meteo. Only an answer
+  // that parsed and named no place is not found.
+  json = slurp("fixtures/wx_geocode_75019.json");
+  json.resize(json.size() / 2);
+  CHECK(!parse_geocode(json, p));
+  CHECK_EQ(wx_failed_status(200), 0);
+  CHECK_EQ(wx_card_text(true, "75019", wx_failed_status(200) == 200, false), std::string(""));
+  CHECK_EQ(wx_card_text(true, "Nowhereville", true, false), std::string("Town not found"));
+  CHECK_EQ(wx_failed_status(503), 503);  // an error answer keeps its status
+  CHECK_EQ(wx_failed_status(429), 429);
+  CHECK_EQ(wx_failed_status(0), 0);      // no answer at all
   CHECK_EQ(place_text(std::string(50, 'y'), "", "Chile", "CL").size(), kPlaceMax);
   // Where the panel is, from its internet address (where_url): the town as
   // kept, the place as the geocoder would name it, its coordinates.
@@ -10312,6 +10605,17 @@ static void test_kickoff_weather() {
   CHECK_EQ(wx_due_in_ms(0, 60000, t), 0u);
   CHECK_EQ(wx_due_in_ms(t - 70000, 60000, t), 0u);
   CHECK(wx_gap_ok(kWxEspnGapMs) && !wx_gap_ok(kWxEspnGapMs - 1));
+  // Favorite teams while ESPN's reads back off: no favorite is read until
+  // the wait is over, so the gap is the wait left. Ten minutes started a
+  // minute ago leaves nine, room for the weather; with 20 s left there is
+  // none, and once it is over the favorites' own times decide.
+  CHECK_EQ(backoff_left_ms(t - 60000, 600000, t), 540000u);
+  CHECK(wx_gap_ok(backoff_left_ms(t - 60000, 600000, t)));
+  CHECK(!wx_gap_ok(backoff_left_ms(t - 580000, 600000, t)));
+  CHECK_EQ(backoff_left_ms(t - 600000, 600000, t), 0u);
+  CHECK_EQ(backoff_left_ms(t - 700000, 600000, t), 0u);
+  CHECK_EQ(backoff_left_ms(t, 0, t), 0u);                         // none running
+  CHECK_EQ(backoff_left_ms(0xFFFFFF00u, 600000, 0x100u), 599488u);  // across millis()' wrap
 
   // A new town's lookup and first forecast go during a live game: its polls
   // every 10 s leave no gap, and setup's Where's home waits on the place and
@@ -10572,6 +10876,9 @@ static void test_panel_text() {
   using esphome::gameday::panel_text;
   // An iPhone hotspot name (backlog #144)
   CHECK_EQ(panel_text("Sam\xE2\x80\x99s iPhone"), std::string("Sam's iPhone"));
+  // A line break is a space in the ticker, and stays one where it's asked for.
+  CHECK_EQ(panel_text("Rose Bowl\nFri 7:00 PM"), std::string("Rose Bowl Fri 7:00 PM"));
+  CHECK_EQ(panel_text("Hawai\xCA\xBBi Bowl\nFri\t7:00 PM", '\n'), std::string("Hawai'i Bowl\nFri 7:00 PM"));
   CHECK_EQ(panel_text("\xE2\x80\x98Hi\xE2\x80\x99"), std::string("'Hi'"));
   CHECK_EQ(panel_text("Hawai\xCA\xBBi"), std::string("Hawai'i"));
   CHECK_EQ(panel_text("\xE2\x80\x9CHail Mary\xE2\x80\x9D"), std::string("\"Hail Mary\""));
@@ -13207,6 +13514,9 @@ void test_tourney() {
            std::string("CFP Championship"));
   CHECK_EQ(tourney_round("Kinder's Texas Bowl"), std::string("Texas Bowl"));
   CHECK_EQ(tourney_round("Bucked Up LA Bowl"), std::string("Bucked Up LA Bowl"));
+  // 2026's two whose sponsor fills the line before the bowl's own name.
+  CHECK_EQ(tourney_round("Sanders Grossman Law Puerto Rico Bowl"), std::string("Puerto Rico Bowl"));
+  CHECK_EQ(tourney_round("San Diego County Credit Union Poinsettia Bowl"), std::string("Poinsettia Bowl"));
   CHECK_EQ(tourney_round("FCS Championship - Quarterfinals"), std::string("FCS Quarterfinals"));
   CHECK_EQ(tourney_round("NFC Wild Card Playoffs"), std::string("NFC Wild Card"));
   CHECK_EQ(tourney_round("Super Bowl LX"), std::string("Super Bowl LX"));
@@ -13525,7 +13835,10 @@ int main() {
   test_splash();
   test_status_text();
   test_no_game_text();
+  test_clock_reread();
+  test_wrap_stamps();
   test_captive();
+  test_dead_link();
   test_ha_status_text();
   test_short_game_name();
   test_kickoff_label();

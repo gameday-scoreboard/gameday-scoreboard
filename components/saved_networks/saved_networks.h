@@ -57,7 +57,8 @@
 //
 // A switch that fails goes back to the network the panel was on, alone, and
 // the whole list comes back once it has rejoined it or after FALLBACK_MS
-// (switch_timeout_() says why not the whole list at once).
+// (switch_timeout_() says why not the whole list at once), unless a setup
+// from the app has the live list by then (fallback_timeout_()).
 
 #include <array>
 #include <atomic>
@@ -184,8 +185,10 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   size_t count();
   static constexpr size_t max() { return MAX_NETWORKS; }
   // Hands the whole saved list to the Wi-Fi component again, after something
-  // narrowed it to one network. Main loop only.
-  void reapply();
+  // narrowed it to one network. False when it left the live list as it was:
+  // in setup, during a failed switch's fallback, or with nothing saved.
+  // Main loop only.
+  bool reapply();
   // The hotspot page's Save: into ESPHome's slot and the live list, as
   // ESPHome's own page does, and if the panel is not on Wi-Fi PENDING_MS
   // later the saved networks go back in memory. False, saving nothing, for a
@@ -213,13 +216,19 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // few seconds; the offline restart in gameday-common.yaml runs a minute
   // after the switch gave up.
   static constexpr uint32_t FALLBACK_MS = 20000;
+  // The longest a rejoin that only changed the order waits to be saved.
+  static constexpr uint32_t ORDER_SAVE_MS = 60 * 60 * 1000;
 
  protected:
-  void apply_();  // hands the list to the Wi-Fi component; main loop only
+  bool apply_();  // hands the list to the Wi-Fi component (false: nothing saved); main loop only
+  bool app_gave_up_();  // improv_ble's hand-back after a failed setup; main loop only
   void save_();   // main loop only
+  // note_connected() once it knows the network the driver joined.
+  void note_joined_(const std::string &ssid, const std::string &password);
   void pending_timeout_();
   void leave_(const std::string &ssid);  // main loop only
   void end_scan_();  // a scan of scan()'s is over; main loop only
+  void forget_scan_later_();  // scanned_ms_ back to 0 SEEN_MS from now; main loop only
   // Puts a scan's networks in scanned_; under mutex_.
   void fill_scanned_(const wifi::wifi_scan_vector_t<wifi::WiFiScanResult> &results);
   // The network the panel is on, read from the driver; blank when on none.
@@ -239,6 +248,12 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   ESPPreferenceObject setup_pref_;
   // Set and cleared on the main loop; switch_to() reads it on the HTTP task.
   std::atomic<bool> in_setup_{false};
+  // The hotspot page saved a network while a setup from the app ran, and
+  // nothing has joined since (app_gave_up_()). Main loop only.
+  bool hotspot_during_app_{false};
+  // list_'s order differs from flash and a save is due within
+  // ORDER_SAVE_MS. Main loop only.
+  bool order_unsaved_{false};
   // What the last scan found, one entry per name, strongest first, under
   // mutex_, and millis() when it finished. Fixed, so a scan never allocates.
   std::array<Nearby, MAX_SCANNED> scanned_{};

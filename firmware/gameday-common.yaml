@@ -85,6 +85,15 @@ esp32:
     sdkconfig_options:
       CONFIG_BT_ALLOCATION_FROM_SPIRAM_FIRST: y
       CONFIG_BT_BLE_DYNAMIC_ENV_MEMORY: y
+      # Bluedroid's BTU and HCI task stacks (4,352 and 2,048 B) in PSRAM, made
+      # each time Bluetooth comes on: setup, and a Wi-Fi drop over 30 s. The
+      # option help (ESP-IDF 5.5.6, bt/host/bluedroid/Kconfig.in) says neither
+      # task touches NVS, which a PSRAM stack can't. The BTC task does and
+      # stays in internal RAM. Needs CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM,
+      # on in this build.
+      CONFIG_BT_BLUEDROID_TASK_STACK_IN_EXT_MEM: y
+      CONFIG_BT_BLUEDROID_BTU_TASK_STACK_IN_EXT_MEM: y
+      CONFIG_BT_BLUEDROID_HCI_TASK_STACK_IN_EXT_MEM: y
       CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC: y
       CONFIG_MBEDTLS_DYNAMIC_BUFFER: n
       # The first time request waits a random 0 to 5 s by default, all of it
@@ -232,12 +241,16 @@ esphome:
             id(gameday_ctl).set_ufc_canvas(id(gd_ufc_canvas));
             // F1, Golf and UFC on the Scoreboard (components/gameday/
             // sport_turn.h): how the component puts a sport's page up while
-            // Showing stays on Scoreboard, and the board's page back (0).
-            id(gameday_ctl).set_sport_show([](uint8_t sport) {
-              lvgl::LvPageType *const pages[] = {id(gameday_live), id(gd_f1_page), id(gd_golfp_page), id(gd_ufc_page)};
-              lvgl::LvPageType *const p = pages[sport < 4 ? sport : 0];
-              p->get_parent()->show_page(p->index, LV_SCREEN_LOAD_ANIM_NONE, 0);
-            });
+            // Showing stays on Scoreboard, and the board's page back (0);
+            // and whether the board's page is on the screen, so a sport's
+            // page comes back after Scoreboard is picked again.
+            id(gameday_ctl).set_sport_show(
+                [](uint8_t sport) {
+                  lvgl::LvPageType *const pages[] = {id(gameday_live), id(gd_f1_page), id(gd_golfp_page), id(gd_ufc_page)};
+                  lvgl::LvPageType *const p = pages[sport < 4 ? sport : 0];
+                  p->get_parent()->show_page(p->index, LV_SCREEN_LOAD_ANIM_NONE, 0);
+                },
+                []() { return lv_screen_active() == id(gameday_live)->obj; });
             // Showing has no Golf or UFC any more: a pick saved by firmware
             // that had them is let go, so the panel starts on the Scoreboard.
             id(gameday_ctl).set_golf_pinned(false);
@@ -589,22 +602,10 @@ script:
 
   # A panel that has a saved network but cannot get back on it is stuck in a
   # way nothing else recovers from. ESPHome's own reboot_timeout is off
-  # (wifi: above), so restart from here one minute into an outage. Not armed on a
-  # panel with no network to fail to reach: a fresh unit, or one in setup
-  # after "Reset Wi-Fi", is legitimately sitting in setup mode
-  # (gd_setup_window below ends that one).
-  #
-  # Nor on a panel that has not been on its network yet this boot. Whole-house
-  # power restoration is the common case: the ESP32 is up in seconds and the
-  # router and the ISP take minutes. ESPHome's own Wi-Fi retry is the thing
-  # doing useful work in that window, so leave it to it. That also caps this
-  # at one restart per outage: gd_ever_connected is not restored, so the panel
-  # that comes back from the restart is a panel that has not connected this
-  # boot.
-  #
-  # Hold off while the Game Day app is connected over Bluetooth, and start the
-  # minute over once it leaves, so a restart never cuts off an owner who is
-  # picking a network or typing a password.
+  # (wifi: above), so restart from here one minute into an outage. When that
+  # holds off (no saved network, not on it yet this boot, a network switch, the
+  # app over Bluetooth) is in components/gameday/offline_restart.h, with its
+  # table test in tests/test_offline_restart.cpp.
   #
   # on_disconnect starts this and on_connect stops it, so the minute is
   # counted from the moment of the drop.
@@ -619,43 +620,28 @@ script:
             - lambda: |-
                 auto *w = wifi::global_wifi_component;
                 if (w == nullptr) return;
-                // A panel that has connected this boot has a real saved network,
-                // and "Reset Wi-Fi" restarts. get_sta() must not be checked here:
-                // it is blank while ESPHome rescans between reconnect attempts.
-                if (w->is_connected() || !w->has_sta()) {
-                  id(gd_offline_seconds) = 0;
-                  return;
-                }
-                // Never been on the network this boot: nothing has been lost, so
-                // there is nothing for a restart to recover. Keep waiting.
-                if (!id(gd_ever_connected)) {
-                  id(gd_offline_seconds) = 0;
-                  return;
-                }
-                const bool provisioning =
-                    improv_ble::global_improv_component != nullptr &&
-                    improv_ble::global_improv_component->get_improv_state() ==
-                        improv::STATE_PROVISIONING;
-                const bool app_connected =
-                    esp32_ble_server::global_ble_server != nullptr &&
-                    esp32_ble_server::global_ble_server->get_connected_client_count() > 0;
-                // Switching to a network from the device page or the app
-                // comes back to the old one by itself if it fails.
-                if (id(gd_networks).switching()) {
-                  id(gd_offline_seconds) = 0;
-                  return;
-                }
-                if (provisioning || app_connected) {
-                  if (id(gd_offline_seconds) > 0)
-                    ESP_LOGI("wifi", "App connected, holding the offline restart");
-                  id(gd_offline_seconds) = 0;
-                  return;
-                }
-                id(gd_offline_seconds) += 10;
-                ESP_LOGW("wifi", "Offline for %d s", id(gd_offline_seconds));
-                if (id(gd_offline_seconds) >= 60) {
+                // The rule is espn::offline_tick (components/gameday/offline_restart.h).
+                // has_sta() rather than get_sta(): the latter is blank while ESPHome
+                // rescans between reconnect attempts.
+                espn::OfflineFacts facts;
+                facts.connected = w->is_connected();
+                facts.has_network = w->has_sta();
+                facts.ever_connected = id(gd_ever_connected);
+                facts.switching = id(gd_networks).switching();
+                facts.app =
+                    (improv_ble::global_improv_component != nullptr &&
+                     improv_ble::global_improv_component->get_improv_state() ==
+                         improv::STATE_PROVISIONING) ||
+                    (esp32_ble_server::global_ble_server != nullptr &&
+                     esp32_ble_server::global_ble_server->get_connected_client_count() > 0);
+                const espn::OfflineTick tick = espn::offline_tick(facts, id(gd_offline_seconds));
+                if (tick.step == espn::OfflineStep::APP_HOLD && id(gd_offline_seconds) > 0)
+                  ESP_LOGI("wifi", "App connected, holding the offline restart");
+                if (tick.step == espn::OfflineStep::COUNT || tick.step == espn::OfflineStep::RESTART)
+                  ESP_LOGW("wifi", "Offline for %d s", tick.counted);
+                id(gd_offline_seconds) = tick.kept();
+                if (tick.step == espn::OfflineStep::RESTART) {
                   ESP_LOGW("wifi", "A minute with no Wi-Fi, restarting");
-                  id(gd_offline_seconds) = 0;
                   App.safe_reboot();
                 }
 
@@ -1090,7 +1076,9 @@ gameday:
         highlight: !lambda 'return x.highlight;'
         team_marks: !lambda 'return x.team_marks;'
         opp_marks: !lambda 'return x.opp_marks;'
-        message: !lambda 'return gameday::panel_text(x.message);'
+        message: !lambda |-
+          // A tournament's Next card breaks its own lines.
+          return gameday::panel_text(x.message, '\n');
         clock_card: !lambda 'return x.clock;'
         countdown_card: !lambda 'return x.countdown_at != 0;'
         weather_card: !lambda 'return x.wx_card;'

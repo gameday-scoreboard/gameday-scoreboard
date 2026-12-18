@@ -28,7 +28,7 @@ test("firmware without a library keeps the four-picture card and no Pictures tab
   for (const library of [undefined, { present: false }]) {
     await reset(request, library);
     await page.goto("/");
-    await tab(page, "customize");
+    await tab(page, "display");
     await expect(page.locator("#picCard")).toBeVisible();
     await expect(page.locator("#tab-pictures")).toBeHidden();
     await expect(page.locator("#pane-pictures")).toBeHidden();
@@ -50,7 +50,7 @@ test("an empty library: the tab, the space line, the first GIF and a still pictu
   await expect(page.locator("#pane-pictures")).toBeVisible();
   // An empty library leaves the four-picture card in view: its pictures
   // still take turns until the library has one.
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#picCard")).toBeVisible();
   await tab(page, "pictures");
@@ -58,7 +58,7 @@ test("an empty library: the tab, the space line, the first GIF and a still pictu
   await expect(page.locator("#libSpace")).toHaveText("0.0 MB of 11.5 MB used");
   await expect(page.locator("#libEmpty")).toBeVisible();
   await expect(page.locator("#libSelect")).toBeHidden();
-  // The Customize card's Show between games switch moves here with the pictures.
+  // The four-picture card's Show between games switch moves here with the pictures.
   const sw = page.locator('#pane-pictures .cardsw[data-card="picture"] .sw');
   await expect(sw).toBeVisible();
   const was = await sw.getAttribute("aria-checked");
@@ -78,7 +78,7 @@ test("an empty library: the tab, the space line, the first GIF and a still pictu
   await expect(page.locator("#toast")).toHaveText("Added box_d2. Turn on Show between games to give it a turn.");
   await sw.click();
   await expect(sw).toHaveAttribute("aria-checked", "true");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#picCard")).toBeHidden();
   await tab(page, "pictures");
   const [up] = await libPosts(request);
@@ -292,11 +292,33 @@ test("a panel that can't read its storage area's size says so instead of 0 MB", 
 
 test("the arrow keys skip the Pictures tab when the panel has no library", async ({ page, request }) => {
   await reset(request);
-  await page.goto("/#customize");
-  await page.locator("#tab-customize").focus();
+  await page.goto("/#teams");
+  await page.locator("#tab-teams").focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator("#tab-device")).toBeFocused();
-  await expect(page.locator("#pane-device")).toBeVisible();
+  await expect(page.locator("#tab-display")).toBeFocused();
+  await expect(page.locator("#pane-display")).toBeVisible();
+});
+
+test("the tabs put Pictures before Display, and Display's What plays when lists the library", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }, { n: "Cheers" }] });
+  await page.goto("/");
+  await expect(page.locator(".tabbar [role=tab]:not([hidden])")).toHaveText(["Home", "Teams", "Pictures", "Display", "Device"]);
+  await tab(page, "display");
+  const when = page.locator("#whenGroup");
+  await expect(when).toBeVisible();
+  await expect(when.locator(".grouph")).toHaveText("What plays when");
+  await expect(when.locator("#whenList label")).toHaveText(/^Between games\s*Fireworks, Cheers$/);
+  // The pictures' switch is on the Pictures tab; off, the list says so.
+  await when.getByRole("button", { name: "Open" }).click();
+  await expect(page.locator("#pane-pictures")).toBeVisible();
+  await page.locator('#pane-pictures .cardsw[data-card="picture"] .sw').click();
+  await tab(page, "display");
+  await expect(when.locator("#whenList small")).toHaveText("Off: Fireworks, Cheers. Turn on Show between games on the Pictures tab.");
+  // One picture: Open brings up its sheet.
+  await reset(request, { present: true, items: [{ n: "Fireworks" }] });
+  await page.reload();
+  await page.locator("#whenList").getByRole("button", { name: "Open" }).click();
+  await expect(page.getByRole("dialog", { name: "Picture" })).toBeVisible();
 });
 
 // A 4 s, 160 by 90 test clip (ffmpeg's testsrc2, VP8).
@@ -349,6 +371,74 @@ test("a video clip becomes a GIF at the panel's size, with a start, a length and
   await expect(page.locator(".libtile .libwhat")).toHaveText("GIF, " + shown + " frames");
 });
 
+test("Add right after moving the clip's start sends nothing until the new GIF is made", async ({ page, request }) => {
+  // The slider's 300 ms wait, held until the test lets it go.
+  await page.addInitScript(() => {
+    const real = window.setTimeout;
+    let held = null;
+    window.setTimeout = (fn, ms, ...a) => (ms === 300 ? ((held = fn), -1) : real(fn, ms, ...a));
+    window.isHeld = () => !!held;
+    window.letGo = () => held();
+  });
+  await reset(request, { present: true });
+  await page.goto("/#pictures");
+  await page.setInputFiles("#libFile", clip());
+  const sheet = page.getByRole("dialog", { name: "Video clip" });
+  const info = sheet.locator("[data-info]");
+  const add = sheet.getByRole("button", { name: "Add to panel" });
+  const bytes = () => sheet.locator("[data-gif]").evaluate(async (i) => [...new Uint8Array(await (await fetch(i.src)).arrayBuffer())]);
+  await expect(info).toHaveText(/ 3 s, .* KB$/, { timeout: 20000 });
+  const old = await bytes();
+
+  // Moves the slider and taps Add before the page gets another turn.
+  await sheet.evaluate((s) => {
+    window.moveAndAdd = (to) => {
+      const start = s.querySelector("[data-start]");
+      start.value = to;
+      start.dispatchEvent(new Event("input", { bubbles: true }));
+      s.querySelector("[data-add]").click();
+    };
+    window.moveAndAdd("0.5");
+  });
+  await expect(sheet.locator("[data-at]")).toHaveText("0.5 s of 4.0 s");
+  await expect(add).toBeDisabled();
+  await expect(sheet).toBeVisible();
+  expect(await page.evaluate(() => window.isHeld())).toBe(true);
+  expect(await libPosts(request)).toHaveLength(0);
+
+  // A GIF still being made when the slider moves, here at its first frame,
+  // never turns Add on: its clip pauses when its frames are done or it
+  // stops, and the GIF would be ready in that same turn.
+  await page.evaluate(() => {
+    const video = HTMLVideoElement.prototype;
+    const { pause, requestVideoFrameCallback: next } = video;
+    video.requestVideoFrameCallback = function (fn) {
+      video.requestVideoFrameCallback = next;
+      return next.call(this, (...a) => { window.moveAndAdd("1"); fn(...a); });
+    };
+    window.paused = new Promise((ok) => {
+      video.pause = function () { pause.call(this); setTimeout(ok, 0); };
+    });
+  });
+  await sheet.locator("[data-len]").selectOption("2");
+  await page.evaluate(() => window.paused);
+  await expect(sheet.locator("[data-at]")).toHaveText("1.0 s of 4.0 s");
+  await expect(add).toBeDisabled();
+  await expect(info).not.toHaveText(/KB$/);
+  expect(await libPosts(request)).toHaveLength(0);
+
+  // Once the new GIF is made, Add sends that one.
+  await page.evaluate(() => window.letGo());
+  await expect(info).toHaveText(/ 2 s, .* KB$/, { timeout: 20000 });
+  const made = await bytes();
+  expect(made).not.toEqual(old);
+  await add.click();
+  await expect(sheet).toBeHidden();
+  expect(await libPosts(request)).toHaveLength(1);
+  const id = (await libDoc(request)).items[0].id;
+  expect([...(await (await request.get("/gameday/library?file=" + id)).body())]).toEqual(made);
+});
+
 test("a clip the browser can't play, or one too big for the panel, says so and sends nothing", async ({ page, request }) => {
   await reset(request, { present: true });
   await page.goto("/#pictures");
@@ -373,6 +463,33 @@ test("a clip the browser can't play, or one too big for the panel, says so and s
   expect(await libPosts(request)).toHaveLength(0);
 });
 
+// A file dropped on the Pictures tab, made in the page so its type can be empty.
+const drop = (page, name, buffer) => page.evaluate(([name, b64]) => {
+  const dt = new DataTransfer();
+  dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], name, { type: "" }));
+  document.querySelector("#pane-pictures").dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+}, [name, buffer.toString("base64")]);
+
+test("a video dropped with no type opens the clip sheet by its ending, and other untyped files still say why", async ({ page, request }) => {
+  await reset(request, { present: true });
+  await page.goto("/#pictures");
+  await expect(page.locator("#libEmpty")).toBeVisible();
+  const sheet = page.getByRole("dialog", { name: "Video clip" });
+  // A desktop browser can hand over a .mov or .mkv with no type at all.
+  for (const name of ["Beach day.MOV", "clip.mkv"]) {
+    await drop(page, name, clip().buffer);
+    await expect(sheet.locator("[data-info]")).toHaveText(/^114 by 64, 3 s, \d+ frames, \d+ KB$/, { timeout: 20000 });
+    await sheet.getByRole("button", { name: "Cancel" }).click();
+    await expect(sheet).toBeHidden();
+  }
+  await expect(page.locator("#libNote")).toBeHidden();
+  // No type and no video ending: tried as a picture, which it isn't.
+  await drop(page, "notes.txt", Buffer.from("not a picture"));
+  await expect(page.locator("#libNote")).toHaveText("That file isn't a picture the browser can open.");
+  await expect(sheet).toBeHidden();
+  expect(await libPosts(request)).toHaveLength(0);
+});
+
 test("the library's pictures load only once the Pictures tab opens, each once", async ({ page, request }) => {
   const items = Array.from({ length: 40 }, (_, i) => ({ n: "P" + i }));
   await reset(request, { present: true, items });
@@ -384,7 +501,7 @@ test("the library's pictures load only once the Pictures tab opens, each once", 
   await expect(page.locator("#libCount")).toHaveText("Yours (40)");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   // Off the Pictures tab the grid has no picture in it, so nothing can ask for a file.
-  for (const name of ["teams", "display", "customize", "device", "board"]) {
+  for (const name of ["teams", "display", "device", "board"]) {
     await tab(page, name);
     await expect(page.locator("#libGrid img")).toHaveCount(0);
   }
@@ -412,7 +529,7 @@ test("the cards' link names the Pictures tab when the library answers after the 
   await tab(page, "display");
   const go = page.locator("#cardList .also .linkbtn");
   await expect(page.locator("#cardList .also")).toContainText("Also taking turns: your pictures.");
-  await expect(go).toHaveText("Change them under Customize");
+  await expect(go).toHaveText("Change them below");
   release();
   await expect(page.locator("#tab-pictures")).toBeVisible();
   await expect(go).toHaveText("Change them under Pictures");

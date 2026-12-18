@@ -20,6 +20,7 @@
 #include "golf_scores.h"
 #include "leagues.h"
 #include "psram.h"
+#include "score_strip.h"
 
 namespace espn {
 
@@ -232,6 +233,32 @@ inline void golf_course_read_done(GolfBoard &b, uint32_t course_id, uint8_t cour
 // stops reading for it, and the cut line film doesn't play this week.
 inline bool golf_cut_gave_up(const GolfBoard &b) {
   return b.cut.round == kGolfCutRound && !b.cut.made && b.cut.tries >= kGolfCutTries;
+}
+
+// Whether a tour's read may start now, off the Golf page's own gap rule
+// (page_reads: the page up, between ESPN's reads). Otherwise it waits for a
+// gap before the board's next read (board_in_ms, strip_quiet_ms_) as the
+// ticker's day read does, so it doesn't push a live poll back. paused: a
+// picked page or a dark screen; side_wait: the board's own read goes first.
+inline bool golf_read_may_start(bool page_reads, bool paused, bool side_wait, uint32_t board_in_ms) {
+  return page_reads || (!paused && !side_wait && board_in_ms >= kStripGapMs);
+}
+// Whether the main loop stops a tour's read in flight, called on each loop
+// while it runs; decided once, when the board's own read comes due
+// (board_in_ms 0; decided carries it from loop to loop). Stopped only if its
+// answer is arriving then (arriving): stopping frees the connection for the
+// board's read. A read still waiting on its first byte then holds the board
+// back either way, so it runs to its end and is kept, rather than thrown
+// away when its answer starts. A stopped read is read again at the next gap,
+// not counted as failed. Never the Golf page's own reads (page_read), which
+// have the weather's longer gap. Once only (cut_before: the last try was
+// stopped): a link too slow for the gap still gets the tour read, rather
+// than starting it again at every gap.
+inline bool golf_read_stop(bool &decided, uint32_t board_in_ms, bool page_read, bool cut_before, bool arriving) {
+  if (decided || board_in_ms != 0)
+    return false;
+  decided = true;
+  return !page_read && !cut_before && arriving;
 }
 
 // When a tour's board is read again, from its last read.

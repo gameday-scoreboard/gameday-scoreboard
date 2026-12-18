@@ -307,7 +307,7 @@ The four slots are `/gameday/picture`: `GET ?slot=1` to `4` downloads one, a `PO
 
 ## The screen: `/gameday/screen`
 
-`GET /gameday/screen` is the picture on the screen right now, the one the device page draws on its board, marked **Live from your panel** (see [The live board](/using/device-page/#the-live-board)). It's raw pixels, 2 bytes each (RGB565, little-endian), row by row, with the size in the `X-Frame-Size` header, like `128x64`. While **Effects** is up it answers `{"drawn":"effects"}` instead, and the first request after a while can answer `409` while the panel starts copying. Ask again a second later.
+`GET /gameday/screen` is the picture on the screen right now, the one the device page draws on its board, marked **Live from your panel** (see [The live board](/using/device-page/#the-live-board)). It's raw pixels, 2 bytes each (RGB565, little-endian), row by row, with the size in the `X-Frame-Size` header, like `128x64`. While the screen is dark (**Panel on** off, or the night schedule's screen off) it answers `{"drawn":"dark"}` instead, and while **Effects** is up `{"drawn":"effects"}`, and the first request after a while can answer `409` while the panel starts copying. Ask again a second later.
 
 ## Previews from the apps: `/gameday/preview`
 
