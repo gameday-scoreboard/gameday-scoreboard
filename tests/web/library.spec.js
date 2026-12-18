@@ -371,6 +371,74 @@ test("a video clip becomes a GIF at the panel's size, with a start, a length and
   await expect(page.locator(".libtile .libwhat")).toHaveText("GIF, " + shown + " frames");
 });
 
+test("Add right after moving the clip's start sends nothing until the new GIF is made", async ({ page, request }) => {
+  // The slider's 300 ms wait, held until the test lets it go.
+  await page.addInitScript(() => {
+    const real = window.setTimeout;
+    let held = null;
+    window.setTimeout = (fn, ms, ...a) => (ms === 300 ? ((held = fn), -1) : real(fn, ms, ...a));
+    window.isHeld = () => !!held;
+    window.letGo = () => held();
+  });
+  await reset(request, { present: true });
+  await page.goto("/#pictures");
+  await page.setInputFiles("#libFile", clip());
+  const sheet = page.getByRole("dialog", { name: "Video clip" });
+  const info = sheet.locator("[data-info]");
+  const add = sheet.getByRole("button", { name: "Add to panel" });
+  const bytes = () => sheet.locator("[data-gif]").evaluate(async (i) => [...new Uint8Array(await (await fetch(i.src)).arrayBuffer())]);
+  await expect(info).toHaveText(/ 3 s, .* KB$/, { timeout: 20000 });
+  const old = await bytes();
+
+  // Moves the slider and taps Add before the page gets another turn.
+  await sheet.evaluate((s) => {
+    window.moveAndAdd = (to) => {
+      const start = s.querySelector("[data-start]");
+      start.value = to;
+      start.dispatchEvent(new Event("input", { bubbles: true }));
+      s.querySelector("[data-add]").click();
+    };
+    window.moveAndAdd("0.5");
+  });
+  await expect(sheet.locator("[data-at]")).toHaveText("0.5 s of 4.0 s");
+  await expect(add).toBeDisabled();
+  await expect(sheet).toBeVisible();
+  expect(await page.evaluate(() => window.isHeld())).toBe(true);
+  expect(await libPosts(request)).toHaveLength(0);
+
+  // A GIF still being made when the slider moves, here at its first frame,
+  // never turns Add on: its clip pauses when its frames are done or it
+  // stops, and the GIF would be ready in that same turn.
+  await page.evaluate(() => {
+    const video = HTMLVideoElement.prototype;
+    const { pause, requestVideoFrameCallback: next } = video;
+    video.requestVideoFrameCallback = function (fn) {
+      video.requestVideoFrameCallback = next;
+      return next.call(this, (...a) => { window.moveAndAdd("1"); fn(...a); });
+    };
+    window.paused = new Promise((ok) => {
+      video.pause = function () { pause.call(this); setTimeout(ok, 0); };
+    });
+  });
+  await sheet.locator("[data-len]").selectOption("2");
+  await page.evaluate(() => window.paused);
+  await expect(sheet.locator("[data-at]")).toHaveText("1.0 s of 4.0 s");
+  await expect(add).toBeDisabled();
+  await expect(info).not.toHaveText(/KB$/);
+  expect(await libPosts(request)).toHaveLength(0);
+
+  // Once the new GIF is made, Add sends that one.
+  await page.evaluate(() => window.letGo());
+  await expect(info).toHaveText(/ 2 s, .* KB$/, { timeout: 20000 });
+  const made = await bytes();
+  expect(made).not.toEqual(old);
+  await add.click();
+  await expect(sheet).toBeHidden();
+  expect(await libPosts(request)).toHaveLength(1);
+  const id = (await libDoc(request)).items[0].id;
+  expect([...(await (await request.get("/gameday/library?file=" + id)).body())]).toEqual(made);
+});
+
 test("a clip the browser can't play, or one too big for the panel, says so and sends nothing", async ({ page, request }) => {
   await reset(request, { present: true });
   await page.goto("/#pictures");
