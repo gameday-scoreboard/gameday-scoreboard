@@ -391,31 +391,38 @@ test("Add right after moving the clip's start sends nothing until the new GIF is
   const old = await bytes();
 
   // Moves the slider and taps Add before the page gets another turn.
-  const moveAndAdd = (to) => sheet.evaluate((s, at) => {
-    const start = s.querySelector("[data-start]");
-    start.value = at;
-    start.dispatchEvent(new Event("input", { bubbles: true }));
-    s.querySelector("[data-add]").click();
-  }, to);
-  await moveAndAdd("0.5");
+  await sheet.evaluate((s) => {
+    window.moveAndAdd = (to) => {
+      const start = s.querySelector("[data-start]");
+      start.value = to;
+      start.dispatchEvent(new Event("input", { bubbles: true }));
+      s.querySelector("[data-add]").click();
+    };
+    window.moveAndAdd("0.5");
+  });
   await expect(sheet.locator("[data-at]")).toHaveText("0.5 s of 4.0 s");
   await expect(add).toBeDisabled();
   await expect(sheet).toBeVisible();
   expect(await page.evaluate(() => window.isHeld())).toBe(true);
   expect(await libPosts(request)).toHaveLength(0);
 
-  // A GIF still being made when the slider moves never turns Add on: its
-  // clip pauses, and the GIF would be ready in that same turn.
+  // A GIF still being made when the slider moves, here at its first frame,
+  // never turns Add on: its clip pauses when its frames are done or it
+  // stops, and the GIF would be ready in that same turn.
   await page.evaluate(() => {
-    const pause = HTMLMediaElement.prototype.pause;
+    const video = HTMLVideoElement.prototype;
+    const { pause, requestVideoFrameCallback: next } = video;
+    video.requestVideoFrameCallback = function (fn) {
+      video.requestVideoFrameCallback = next;
+      return next.call(this, (...a) => { window.moveAndAdd("1"); fn(...a); });
+    };
     window.paused = new Promise((ok) => {
-      HTMLMediaElement.prototype.pause = function () { pause.call(this); setTimeout(ok, 0); };
+      video.pause = function () { pause.call(this); setTimeout(ok, 0); };
     });
   });
   await sheet.locator("[data-len]").selectOption("2");
-  await expect(info).toHaveText(/%$/, { timeout: 20000 });
-  await moveAndAdd("1");
   await page.evaluate(() => window.paused);
+  await expect(sheet.locator("[data-at]")).toHaveText("1.0 s of 4.0 s");
   await expect(add).toBeDisabled();
   await expect(info).not.toHaveText(/KB$/);
   expect(await libPosts(request)).toHaveLength(0);
