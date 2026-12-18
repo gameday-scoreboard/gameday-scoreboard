@@ -110,6 +110,7 @@ On Android, when **Showing** is on another page than **Scoreboard**, the top of 
 On iPhone and Android, once the panel runs firmware with them:
 
 - On any page but **Scoreboard** and **Effects**, the top of the Board shows the panel's own screen, live, with **Live from your panel** under it. On **Effects** it names the effect playing, like "Playing the Matrix effect".
+- While the panel's screen is dark, with **Panel on** off or the night schedule's screen off, the top of the Board says **The panel's screen is off** in place of the last picture, and the live screen comes back when the panel lights.
 - On [Weather](/using/weather/) and [Flights](/using/flights/), a line under the board says what the page shows, like "Weather · Coppell, Texas · 71°F and cloudy · updated 1 min ago".
 - On Weather and Flights, your town and the page's settings sit right under **Showing**: **Look** as pictures of the panel, then **Degrees** and **Bottom line** for Weather, or **Within**, **Rare planes** and **Which planes** for Flights (**Your window faces** in their place on firmware from before rare planes). A new panel guesses its town from its internet address and asks **Is this your town?** Tap **Yes** to keep it or **Change** to type your own.
 - **Games take over** is there too. On, one of your games takes the panel near its start and the page comes back after the final. While a game has it, the Board says **Your game has the panel**, with **Back to Weather now** (or Flights).
@@ -146,6 +147,10 @@ On iPhone and Android, the chooser has an **NWSL** tab with the league's 16 club
 :::
 
 In the chooser's **On now** tab, a search that matches none of today's games lists the matching teams under a **Teams** heading instead, so a team that isn't playing today still turns up.
+
+:::note[Coming in the next app update]
+On iPhone, when the phone can't reach ESPN for today's games (no internet, or a network that blocks it), **On now** says **Couldn't load today's games. Check your connection.** in place of **No games today**. Tap **Try again** once you're back online.
+:::
 
 On iPhone, each league tab in the chooser starts with that league's games today, under the same headings as **On now**, with all of the league's teams after them under a **Teams** heading. Tap a side to add that team. **Final** and **Postponed or canceled** start folded, with a count, like **Final (3)**; tap the heading to open one. A league with no games today shows just its teams. A search still lists teams from every league, with no games.
 
@@ -296,6 +301,10 @@ On Android, the **Golf leaderboard** card in the **Between games** list under **
 
 On iPhone and Android, **Display** has a **Weather** section after **Between games**, like the device page's: type your town or a US ZIP code in **Town or ZIP code** and tap **Look up**. The line under the box says what the panel found, like **Found: Coppell, Texas**, and the last line says when the forecast was last read (see [Set your town](/using/weather/#set-your-town)). The section has its own **Weather card** switch until the panel runs firmware with the list of cards; then the switch is the list's **Weather** row. To forget the town, clear the box and tap **Look up**. The section shows once the panel runs firmware with the weather card.
 
+:::note[Coming in the next app update]
+On iPhone, a town you type and leave without tapping **Look up** isn't sent, and the box goes back to the panel's town. Tap **Look up**, or **search** on the keyboard, to send it.
+:::
+
 In both apps, the **Weather** section also has the device page's **Degrees**: **Auto**, **Fahrenheit (°F)** or **Celsius (°C)** (see [Fahrenheit or Celsius](/using/weather/#fahrenheit-or-celsius)). Before an outdoor game, the game on the Board also shows the forecast for kickoff under its start time, like "Forecast 57°F, Partly Cloudy", when the panel has one. Both show once the panel runs firmware with them.
 
 :::note[Coming in the next app update]
@@ -326,6 +335,10 @@ On iPhone and Android, **Customize** has **Pictures** after the message card, li
 
 :::note[Coming in the next app update]
 On iPhone, a panel with a [picture library](/using/pictures/#the-picture-library) gets a fifth tab, **Pictures**, between **Teams** and **Display**: the library's pictures in tiles, **+** to add one from your phone's photos through a fit screen, **Select** to delete several, and each picture's **Show now**, **Edit fit**, **Rename** and **Delete picture**. Once the library has a picture, the Pictures card under **Customize** hides, as on the device page. A panel without the library keeps four tabs and the Pictures card.
+:::
+
+:::note[Coming in the next app update]
+On iPhone, the **Pictures** tab's **+** takes a video too. A video opens **Video clip**, which turns a few seconds of it into a GIF, as the device page does: **Starts at**, **Length** (1 to 10 seconds, 3 to start with), **Fill the screen** and a name, with the GIF playing as the panel will show it and its size, length, frames and file size under it. Tap **Add to panel** to send it. See [Add a video clip](/using/pictures/#add-a-video-clip).
 :::
 
 :::note[Coming in the next app update]
@@ -409,7 +422,7 @@ On Android, the pickers also offer your [effect playlists](/using/effects/#effec
 **Settings > Device** also has **Game events**: how long before your game starts the panel sends its heads-up, a web address on your network the events also go to, and **Send a test event**. See [Game events for your smart home](/using/game-events/).
 
 :::note[Coming in the next app update]
-On iPhone and Android, **Settings > Help** has **Report a problem**, after **Email support**, for the panel you're looking at. It has **Email**, **What happened**, **Include recent log** (ticked to start) and a folded **What gets sent**; tap **Send** to send it. **What gets sent** opens the panel's report in plain words, with **Show the raw report** for exactly what goes. Untick **Include recent log** to leave the panel's recent warnings out. Nothing goes until you tap **Send**, and leaving the page sends nothing. On the demo panel, **Send** sends nothing. It needs firmware v2026.12.0 or newer on the panel; on older firmware the page says to update. See [what a report holds](https://install.gameday-scoreboard.com/privacy/#problem-reports).
+On iPhone and Android, **Settings > Help** has **Report a problem**, after **Email support**, for the panel you're looking at. It has **Email**, **What happened**, **Include recent log** (ticked to start) and a folded **What gets sent**; tap **Send** to send it. **What gets sent** opens the panel's report in plain words, with **Show the raw report** for exactly what goes. Untick **Include recent log** to leave the panel's recent warnings out. Nothing goes until you tap **Send**, and leaving the page sends nothing. On the demo panel, **Send** sends nothing. It needs firmware v2026.12.0 or newer on the panel; on older firmware the page says to update. On iPhone, when the panel doesn't answer, the top of the page says its report couldn't be read, with **Read it again**, and **Send** becomes **Email support**: it opens an email to support with what you typed and the app's details, which you see before it goes. See [what a report holds](https://install.gameday-scoreboard.com/privacy/#problem-reports).
 :::
 
 ### Help shape Game Day
@@ -440,6 +453,10 @@ On iPhone:
 
 :::note[Coming in the next app update]
 The Android app's panel list does the same, and suggests turning Wi-Fi off and on in Quick Settings.
+:::
+
+:::note[Coming in the next app update]
+On iPhone, when Local Network is off for Game Day, the top of the panel list says **Local Network is off for Game Day, so this phone can't reach your panels, even by their address.**, with **Open Settings** to turn it on. The list doesn't suggest turning Wi-Fi off and on then, since that doesn't help.
 :::
 
 :::note[Coming in the next app update]
@@ -492,7 +509,7 @@ The phone has to be on the same Wi-Fi network as the panel, or on a network your
 
 ## The QR code on the panel
 
-The QR code the panel shows during setup, when it has lost Wi-Fi, and on a Wi-Fi that wants a sign-in, opens `https://app.gameday-scoreboard.com/setup`. On an iPhone, point the Camera at it. It opens the Game Day app if you have it installed, and the setup page in your browser if you don't.
+The QR code the panel shows during setup and on a Wi-Fi that wants a sign-in opens `https://app.gameday-scoreboard.com/setup`. On **Lost Wi-Fi** the link also names the panel, by the six characters at the end of its name, like `https://app.gameday-scoreboard.com/w2f6a70`. On an iPhone, point the Camera at it. It opens the Game Day app if you have it installed, and the setup page in your browser if you don't.
 
 Once the panel is on your Wi-Fi, its QR code opens the panel's own device page instead: right after setup on the hotspot page, and whenever you hold the top button for about 1.5 seconds. Your phone has to be on the same Wi-Fi.
 

@@ -705,6 +705,7 @@ static const char *const kBowls[] = {
     "Las Vegas",  "Pinstripe",    "Military",   "New Mexico",  "Independence",    "Gasparilla",   "Frisco",
     "Fenway",     "Armed Forces", "Arizona",    "Hawai'i",     "Hawaii",          "Cure",         "New Orleans",
     "Camellia",   "Boca Raton",   "Birmingham", "Bahamas",     "First Responder", "Myrtle Beach",
+    "Puerto Rico", "Poinsettia",
 };
 
 static bool replace_first(std::string &s, const char *from, const char *to) {

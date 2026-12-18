@@ -4669,6 +4669,38 @@ test("the board shows the panel's own screen on a page other than the Scoreboard
   await expect(page.locator("#tA")).toBeVisible();
 });
 
+test("the board says the panel's screen is off in place of its last picture while it is dark", async ({ page, request }) => {
+  await reset(request, { mode: 5, game: { s: "NOT_FOUND", l: "nfl" }, next: [] });
+  await page.goto("/");
+  const mirror = page.locator("#mirror");
+  const view = page.locator("#pageView");
+  await request.post("/select/Select%20Page/set?option=Clock");
+  await expect(mirror).toBeVisible();
+  await expect(page.locator("#mirrorTag")).toHaveText("Live from your panel");
+  // Panel on off: the panel answers {"drawn":"dark"} and the picture goes
+  await page.getByRole("switch", { name: "Panel on" }).click();
+  await expect(mirror).toBeHidden();
+  await expect(page.locator("#mirrorTag")).toBeHidden();
+  await expect(view).toBeVisible();
+  await expect(view).toHaveText("The panel's screen is off");
+  // Another page while dark: still dark, no picture
+  await request.post("/select/Select%20Page/set?option=Smart%20board");
+  await expect(view).toHaveText("The panel's screen is off");
+  await expect(page.locator("#sbView")).toBeHidden();
+  await expect(mirror).toBeHidden();
+  // Lit again: the live picture comes back
+  await page.getByRole("switch", { name: "Panel on" }).click();
+  await expect(mirror).toBeVisible();
+  await expect(page.locator("#mirrorTag")).toHaveText("Live from your panel");
+  await expect(view).toBeHidden();
+  // The night's screen-off is dark too
+  await reset(request, { mode: 5, game: { s: "NOT_FOUND", l: "nfl" }, next: [], night: true, nightscreen: false, night_now: "off" });
+  await request.post("/select/Select%20Page/set?option=Flights");
+  await page.reload();
+  await expect(view).toHaveText("The panel's screen is off");
+  await expect(mirror).toBeHidden();
+});
+
 test("a 256x64 or 128x128 panel's live screen fits the board on a phone", async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const screen of ["256x64", "128x128", "128x64"]) {

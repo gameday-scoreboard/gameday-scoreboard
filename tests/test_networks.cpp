@@ -1,11 +1,14 @@
-// Host tests for the saved Wi-Fi network list (components/saved_networks/network_list.h)
-// and the setup window after "Reset Wi-Fi" (setup_window.h).
+// Host tests for the saved Wi-Fi network list (components/saved_networks/network_list.h),
+// the setup window after "Reset Wi-Fi" (setup_window.h) and why a panel that
+// lost its network can't get back on it (lost_reason.h).
 // Build with `make` in tests/.
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <string>
 
+#include "lost_reason.h"
 #include "network_list.h"
 #include "setup_window.h"
 
@@ -634,6 +637,196 @@ static void test_add_second() {
   CHECK(names(l) == "Home,Cabin");
 }
 
+// Steps a fresh state through the events in order and returns the reason.
+static LostReason after(std::initializer_list<LostEvent> events) {
+  uint8_t s = 0;
+  for (LostEvent e : events)
+    s = lost_step(s, e);
+  return lost_reason(s);
+}
+
+static void test_lost_reason() {
+  using E = LostEvent;
+  using R = LostReason;
+  // Nothing known yet: just dropped, or a scan that showed the network.
+  CHECK(after({}) == R::UNKNOWN);
+  CHECK(after({E::SCAN_SEEN}) == R::UNKNOWN);
+  // Router off or out of range: the scan has none of the saved networks.
+  CHECK(after({E::SCAN_NOT_SEEN}) == R::NOT_SEEN);
+  CHECK(after({E::SCAN_SEEN, E::SCAN_NOT_SEEN}) == R::NOT_SEEN);
+  // A changed password: in the scan, then the handshake fails, twice.
+  CHECK(after({E::SCAN_SEEN, E::JOIN_FAILED}) == R::UNKNOWN);
+  CHECK(after({E::SCAN_SEEN, E::JOIN_FAILED, E::JOIN_FAILED}) == R::JOIN_FAILS);
+  // ESPHome scans again between rounds of tries; a scan that shows the
+  // network keeps the count.
+  CHECK(after({E::SCAN_SEEN, E::JOIN_FAILED, E::SCAN_SEEN, E::JOIN_FAILED}) == R::JOIN_FAILS);
+  CHECK(after({E::SCAN_SEEN, E::JOIN_FAILED, E::JOIN_FAILED, E::SCAN_SEEN}) == R::JOIN_FAILS);
+  // Many failures stay JOIN_FAILS: the count stops at two and never wraps
+  // into the scan bits.
+  {
+    uint8_t s = 0;
+    for (int i = 0; i < 300; i++)
+      s = lost_step(s, E::JOIN_FAILED);
+    CHECK(lost_reason(s) == R::JOIN_FAILS);
+    CHECK(lost_fails(s) == JOIN_FAILS_NEEDED);
+    CHECK((s & LOST_SCAN_MASK) == LOST_SCAN_SEEN);
+  }
+  // The router went off after the password failures: the scan without it
+  // wins, and the count starts again.
+  CHECK(after({E::JOIN_FAILED, E::JOIN_FAILED, E::SCAN_NOT_SEEN}) == R::NOT_SEEN);
+  CHECK(after({E::JOIN_FAILED, E::SCAN_NOT_SEEN, E::JOIN_FAILED}) == R::UNKNOWN);
+  // A failed join means the network was there.
+  CHECK(after({E::SCAN_NOT_SEEN, E::JOIN_FAILED}) == R::UNKNOWN);
+  CHECK(after({E::SCAN_NOT_SEEN, E::JOIN_FAILED, E::JOIN_FAILED}) == R::JOIN_FAILS);
+  // Back on a network, or the app's handover began or ended: start over.
+  CHECK(after({E::JOIN_FAILED, E::JOIN_FAILED, E::START_OVER}) == R::UNKNOWN);
+  CHECK(after({E::SCAN_NOT_SEEN, E::START_OVER}) == R::UNKNOWN);
+  CHECK(lost_step(0x0E, E::START_OVER) == 0);
+  // The count after a connect starts from zero.
+  CHECK(after({E::JOIN_FAILED, E::START_OVER, E::JOIN_FAILED}) == R::UNKNOWN);
+
+  // Which disconnect reasons are failed joins (numbers from ESP-IDF 5.5's
+  // esp_wifi_types_generic.h). A wrong WPA2 password, a wrong WPA3 password,
+  // and a router changed to a security the panel can't use are; the drop
+  // itself, a network not found, one too weak and a leave are not.
+  CHECK(join_failure(15));   // 4-way handshake timeout
+  CHECK(join_failure(204));  // handshake timeout
+  CHECK(join_failure(202));  // auth fail
+  CHECK(join_failure(210));  // no AP with a compatible security
+  CHECK(join_failure(211));  // no AP above the auth mode threshold
+  CHECK(join_failure(2) && join_failure(14) && join_failure(23) && join_failure(203) && join_failure(205));
+  CHECK(!join_failure(200));  // beacon timeout: the drop
+  CHECK(!join_failure(201));  // no AP found
+  CHECK(!join_failure(212));  // too weak
+  CHECK(!join_failure(8));    // assoc leave, ESPHome's own
+  CHECK(!join_failure(0));
+  CHECK(!join_failure(255));
+  CHECK(!join_failure(15 + 256));  // ESP-IDF's reason is 16 bits; no wrap onto 15
+
+  // A network that hides its name, and no saved name: on its own it reads as
+  // not seen (a neighbor's hidden network beside a router that is off), and
+  // after a failed join it keeps the count (the saved network may be the
+  // hidden one, and the failure proved it in range).
+  CHECK(after({E::SCAN_ONLY_HIDDEN}) == R::NOT_SEEN);
+  CHECK(after({E::SCAN_SEEN, E::SCAN_ONLY_HIDDEN}) == R::NOT_SEEN);
+  CHECK(after({E::SCAN_ONLY_HIDDEN, E::JOIN_FAILED, E::SCAN_ONLY_HIDDEN}) == R::UNKNOWN);
+  CHECK(after({E::SCAN_ONLY_HIDDEN, E::JOIN_FAILED, E::SCAN_ONLY_HIDDEN, E::JOIN_FAILED}) == R::JOIN_FAILS);
+  CHECK(after({E::SCAN_ONLY_HIDDEN, E::JOIN_FAILED, E::JOIN_FAILED, E::SCAN_ONLY_HIDDEN}) == R::JOIN_FAILS);
+  // A scan with nothing at all still starts over: the hidden one is gone too.
+  CHECK(after({E::SCAN_ONLY_HIDDEN, E::JOIN_FAILED, E::JOIN_FAILED, E::SCAN_NOT_SEEN}) == R::NOT_SEEN);
+  // The app's Look again with a hidden saved network whose password changed,
+  // after two failed joins. Its scan left hidden networks out, so it read as
+  // the scan above, without the saved network: not in range. It lists them
+  // now, as the Wi-Fi component's own scans do, and the count stays.
+  CHECK(after({E::SCAN_ONLY_HIDDEN, E::JOIN_FAILED, E::JOIN_FAILED, E::SCAN_ONLY_HIDDEN}) == R::JOIN_FAILS);
+
+  // The advert's flags byte, worked out by hand: 0x80 always, 0x01 with a
+  // saved network, the reason times 2 on top.
+  CHECK(advert_flags(false, R::UNKNOWN) == 0x80);
+  CHECK(advert_flags(false, R::JOIN_FAILS) == 0x80);
+  CHECK(advert_flags(true, R::UNKNOWN) == 0x81);
+  CHECK(advert_flags(true, R::NOT_SEEN) == 0x83);
+  CHECK(advert_flags(true, R::JOIN_FAILS) == 0x85);
+}
+
+// Which events count, by hand: the app's handover and the quiet after it keep
+// failed joins out, and a scan counts only off Wi-Fi.
+static void test_lost_gate() {
+  using E = LostEvent;
+  LostGate off;  // off Wi-Fi, no handover
+  CHECK(lost_counts(off, E::JOIN_FAILED, 5000));
+  CHECK(lost_counts(off, E::SCAN_SEEN, 5000));
+  CHECK(lost_counts(off, E::SCAN_NOT_SEEN, 5000));
+  CHECK(lost_counts(off, E::START_OVER, 5000));
+
+  LostGate app = off;  // the app's network is being tried
+  app.handover = true;
+  CHECK(!lost_counts(app, E::JOIN_FAILED, 5000));
+  CHECK(lost_counts(app, E::SCAN_NOT_SEEN, 5000));  // scans still say whether a saved one is there
+  CHECK(lost_counts(app, E::START_OVER, 5000));
+
+  // The handover failed at 40000 ms: quiet until 43000.
+  LostGate quiet = off;
+  quiet.quiet_until_ms = 40000 + HANDOVER_QUIET_MS;
+  CHECK(quiet.quiet_until_ms == 43000);
+  CHECK(!lost_counts(quiet, E::JOIN_FAILED, 40000));
+  CHECK(!lost_counts(quiet, E::JOIN_FAILED, 42999));
+  CHECK(lost_counts(quiet, E::JOIN_FAILED, 43000));
+  CHECK(lost_counts(quiet, E::JOIN_FAILED, 100000));
+  CHECK(lost_counts(quiet, E::SCAN_SEEN, 41000));
+  // Across millis() coming round: failed at 0xFFFFFC00, 1024 ms before it,
+  // so quiet until 3000 - 1024 = 1976 = 0x7B8.
+  LostGate wrap = off;
+  wrap.quiet_until_ms = 0xFFFFFC00u + HANDOVER_QUIET_MS;
+  CHECK(wrap.quiet_until_ms == 0x000007B8u);
+  CHECK(!lost_counts(wrap, E::JOIN_FAILED, 0xFFFFFE00u));
+  CHECK(!lost_counts(wrap, E::JOIN_FAILED, 0x00000100u));
+  CHECK(!lost_counts(wrap, E::JOIN_FAILED, 0x000007B7u));
+  CHECK(lost_counts(wrap, E::JOIN_FAILED, 0x000007B8u));
+
+  // A quiet left set after it passed, read half a turn of millis() (2^31 ms,
+  // about 24.9 days) or more later. Its end at 43000 = 0xA7F8:
+  // - at 0x8000A7F8 the difference is -2^31: over;
+  // - at 0x8000A7F9, 2^31 + 1 ms on, the difference is 0x7FFFFFFF, positive,
+  //   which read as 24.9 days still to wait until the quiet's end is bounded;
+  // - at 0xFFFFA7F8, 2^32 - 2^16 ms on, the difference is 0x10000 = 65536 ms,
+  //   more than a quiet ever is: over;
+  // - at 0x0000A7F8 + 0xFFFFE890 = 0x00009088 (37000), a whole turn on less
+  //   6000 ms, it is 6000 ms ahead again, which the bound can't tell from a
+  //   real quiet. improv_ble clears a quiet once it is over (any event, a
+  //   join), so a stale one is never read that late.
+  CHECK(quiet_over(0, 5000));
+  CHECK(!quiet_over(43000, 42999));
+  CHECK(quiet_over(43000, 43000));
+  CHECK(quiet_over(43000, 43000u + 0x80000000u));
+  CHECK(quiet_over(43000, 0x8000A7F9u));
+  CHECK(lost_counts(quiet, E::JOIN_FAILED, 0x8000A7F9u));
+  CHECK(lost_counts(quiet, E::JOIN_FAILED, 0xFFFFA7F8u));
+  CHECK(!lost_counts(quiet, E::JOIN_FAILED, 40000u));
+  // The furthest a quiet is ever set, HANDOVER_QUIET_MS ahead, holds, and so
+  // does 1 ms more: where millis() + 3000 comes to 0 (millis() 0xFFFFF448)
+  // it is set to 1, which means 1 rather than none. So does one read against
+  // a time taken a moment before it was set. Twice the quiet, 6000 ms, is the
+  // furthest that still holds.
+  CHECK(!quiet_over(43000, 40000));
+  CHECK(!quiet_over(1, 0xFFFFF448u));
+  CHECK(!quiet_over(43001, 40000));
+  CHECK(!quiet_over(46000, 40000));
+  CHECK(quiet_over(46001, 40000));
+  // Across the wrap the bound still holds the real quiet: 0x7B8 at
+  // 0xFFFFFE00 is 2488 ms ahead.
+  CHECK(!quiet_over(0x000007B8u, 0xFFFFFE00u));
+
+  // A network not saved yet is being tried (the hotspot page): its failed
+  // joins are not the saved networks', scans still are, and either try on
+  // its own is enough to keep failed joins out.
+  LostGate unsaved = off;
+  unsaved.unsaved = true;
+  CHECK(!lost_counts(unsaved, E::JOIN_FAILED, 5000));
+  CHECK(lost_counts(unsaved, E::SCAN_SEEN, 5000));
+  CHECK(lost_counts(unsaved, E::SCAN_NOT_SEEN, 5000));
+  CHECK(lost_counts(unsaved, E::SCAN_ONLY_HIDDEN, 5000));
+  CHECK(lost_counts(unsaved, E::START_OVER, 5000));
+  LostGate both = unsaved;
+  both.handover = true;
+  CHECK(!lost_counts(both, E::JOIN_FAILED, 5000));
+  // Over, with the quiet after it: 43000 as above.
+  LostGate after_try = off;
+  after_try.quiet_until_ms = 43000;
+  CHECK(!lost_counts(after_try, E::JOIN_FAILED, 42000));
+  CHECK(lost_counts(after_try, E::JOIN_FAILED, 43000));
+
+  // On a network: scans say nothing; a failed join (the link dropping into a
+  // wrong password) still counts, and the disconnect clears link_up first.
+  LostGate on = off;
+  on.link_up = true;
+  CHECK(!lost_counts(on, E::SCAN_SEEN, 5000));
+  CHECK(!lost_counts(on, E::SCAN_NOT_SEEN, 5000));
+  CHECK(!lost_counts(on, E::SCAN_ONLY_HIDDEN, 5000));
+  CHECK(lost_counts(on, E::JOIN_FAILED, 5000));
+  CHECK(lost_counts(on, E::START_OVER, 5000));
+}
+
 int main() {
   test_add_second();
   test_put_front_and_order();
@@ -653,6 +846,8 @@ int main() {
   test_forget_the_last_then_add();
   test_forget_leaves_now();
   test_setup_window();
+  test_lost_reason();
+  test_lost_gate();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

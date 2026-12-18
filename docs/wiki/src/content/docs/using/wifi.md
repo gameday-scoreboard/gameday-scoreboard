@@ -53,7 +53,7 @@ If it's the only saved network, the panel stays on it, and the device page says 
 
 A network saved on the hotspot's setup page goes on the list only once the panel joins it, in case its name or password was mistyped, and a new password for a saved network doesn't replace the one that worked until then. The panel tries it for a minute, then goes back to your saved networks, so a typo made while your router is down doesn't keep it off Wi-Fi once the router is back. If the panel restarts before it joins, it tries the new network or password first for a minute again, then goes back to your saved networks. A typo never shows on the device page or pushes a saved network off a full list.
 
-When the list is full, adding a sixth network drops the one at the bottom. The panel always keeps one network to join, so forgetting the last one doesn't take it off Wi-Fi. [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi) keeps the saved networks. Only [Factory reset](/using/buttons-and-resets/#factory-reset) clears them.
+When the list is full, adding a sixth network drops the one at the bottom. The panel always keeps one network to join, so forgetting the last one doesn't take it off Wi-Fi. If the app then gives it a wrong name or password, the panel goes back to that network. [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi) keeps the saved networks. Only [Factory reset](/using/buttons-and-resets/#factory-reset) clears them.
 
 ## Adding a network
 

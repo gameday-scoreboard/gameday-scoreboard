@@ -1076,7 +1076,9 @@ gameday:
         highlight: !lambda 'return x.highlight;'
         team_marks: !lambda 'return x.team_marks;'
         opp_marks: !lambda 'return x.opp_marks;'
-        message: !lambda 'return gameday::panel_text(x.message);'
+        message: !lambda |-
+          // A tournament's Next card breaks its own lines.
+          return gameday::panel_text(x.message, '\n');
         clock_card: !lambda 'return x.clock;'
         countdown_card: !lambda 'return x.countdown_at != 0;'
         weather_card: !lambda 'return x.wx_card;'
