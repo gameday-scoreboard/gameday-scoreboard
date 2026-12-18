@@ -48,7 +48,7 @@ On iPhone and iPad, the tabs become **Home**, **Teams**, **Display** and **Devic
 Where this page and others say, for iPhone:
 
 - **Settings > Device**: open the **Device** tab.
-- **Settings > Display** or **Settings > Customize**: open the **Display** tab and find the card in its group (Flights under Pages, Pictures and the message card under Between games), with your pictures on the **Pictures** tab instead once its library has one). F1, Golf and UFC are on the **Teams** tab, after **Live games**.
+- **Settings > Display** or **Settings > Customize**: open the **Display** tab and find the card in its group (Flights under Pages, Pictures and the message card under Between games). Once the panel's picture library has a picture, your pictures are on the **Pictures** tab instead. F1, Golf and UFC are on the **Teams** tab, after **Live games**.
 - **Settings > App icon**, **Settings > Help**, **Settings > Panels** or **Copy diagnostics**: tap **App** at the top of **Home**.
 :::
 
@@ -86,7 +86,7 @@ In both apps the Board follows the device page's Home tab:
 - **Customize** takes the place of **Message**. On Android it's in **Settings**, next to **Display** and **Device**.
 
 :::note[Coming in the next app update]
-On iPhone, **Home** starts with **Panel on**, **Brightness**, **Showing** and **Refresh scores**, then the mode, as on Android. Under the mode, **Message** has a box and **Show**: type a few words and tap **Show**, and they cross the panel as a banner for 10 seconds, over whatever it shows. The **Customize** row leaves **Home**. The message card, your pictures and the countdown are on the **Display** tab under **Between games**, and Flights is there under **Pages**. To pick how long a banner stays up, or take it down early, use the [device page](/using/device-page/).
+On iPhone, **Home** starts with **Panel on**, **Brightness**, **Showing** and **Refresh scores**, then the mode, as on Android. Under the mode, **Message** has a box and **Show**: type a few words and tap **Show**, and they cross the panel as a banner for 10 seconds, over whatever it shows. The **Customize** row leaves **Home**. The message card, your pictures and the countdown are on the **Display** tab under **Between games**, and Flights is there under **Pages**. Once the panel's picture library has a picture, your pictures are on the **Pictures** tab instead. To pick how long a banner stays up, or take it down early, use the [device page](/using/device-page/).
 :::
 
 On iPhone, when **Showing** is on **Effects** and the panel has [effect playlists](/using/effects/#effect-playlists), **Effect playlist** shows under the effect controls, as on the device page's Home tab. Pick one to play it from the top, or **None** to stop it. While one plays, the picker names it. Picking an effect, palette, speed or intensity yourself stops it, and the panel keeps your pick. You make and change effect playlists on the device page's **Display** tab, under **Pages**.

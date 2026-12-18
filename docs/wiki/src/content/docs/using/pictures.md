@@ -16,6 +16,10 @@ On a Waveshare board with a storage area, the panel keeps a whole library of you
 
 The app has it too: on iPhone, **Settings > Customize > Pictures** (or **Customize** on the Board); on Android, **Pictures** under **Between games** on the **Display** tab. Then **Add a picture** picks one from your phone's photos. The app treats each file the same way as the device page, below.
 
+:::note[Coming in the next app update]
+On iPhone too, **Pictures** is under **Between games** on the **Display** tab.
+:::
+
 The panel keeps up to 4 pictures, and they stay through a restart and through updates. Nothing shows until you add one.
 
 What you can add:
