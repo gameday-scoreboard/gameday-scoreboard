@@ -7067,6 +7067,12 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   };
   std::string kickoff = kickoff_of(g);
   f.kickoff = kickoff;
+  if (g.valid && (g.state == GameState::PRE || g.state == GameState::POST) && this->time_ != nullptr &&
+      this->time_->now().is_valid()) {
+    const int64_t at = g.time_tbd ? ::espn::tbd_day_epoch(g.kickoff_epoch) : g.kickoff_epoch;
+    const struct tm kick = ESPTime::from_epoch_local((time_t) (at > 0 ? at : 0)).to_c_tm();
+    ::espn::big_board_word(f.board_word, sizeof(f.board_word), g, kick, this->time_->now().to_c_tm());
+  }
   this->kick_fields_(f, opts);  // the board's forecast, and the ticker's in the owner's degrees
   f.status_text = ::espn::status_text(g, opts, kickoff);
   // Halftime and the final: ESPN's headline (a final only) and the scores the

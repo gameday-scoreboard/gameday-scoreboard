@@ -36,6 +36,7 @@
 #include "auto_update.h"
 #include "badge.h"
 #include "best_game.h"
+#include "big_board.h"
 #include "captive.h"
 #include "cards.h"
 #include "gameday_card.h"
@@ -171,6 +172,9 @@ struct UpdateFields {
   uint32_t team_badge_rgb{0xFFFFFF};
   uint32_t opponent_badge_rgb{0xFFFFFF};
   std::string kickoff;  // "Sun 3:25 PM" style label while PRE, else empty
+  // One big game's clock row before the start ("Sat 7:20P") and after the
+  // end ("Final"), empty otherwise (big_board.h).
+  char board_word[11]{};
   // Other sports (football leaves these at their defaults).
   uint8_t sport{0};        // ::espn::Sport
   std::string situation;   // baseball: the count "2-1" while a half inning is on
