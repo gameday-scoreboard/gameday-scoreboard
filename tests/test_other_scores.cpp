@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "big_board.h"
 #include "other_scores.h"
 
 using namespace espn;
@@ -184,6 +185,52 @@ static void test_row() {
   CHECK_STR(r.status, "Postponed");
 }
 
+// One big game's clock row before the start and after the end
+// (big_board.h). Expected texts are ESPN's short details and the December
+// 2026 calendar (the 16th is a Wednesday, the 19th a Saturday).
+static void test_big_board_word() {
+  char w[11];
+  const struct tm now = dec(16, 18, 0);
+  GameSnapshot g = game("1", GameState::PRE, 1, "DAL", "PHI", true);
+  big_board_word(w, sizeof(w), g, dec(16, 19, 20), now);
+  CHECK_STR(w, "7:20 PM");
+  big_board_word(w, sizeof(w), g, dec(19, 12, 30), now);
+  CHECK_STR(w, "Sat 12:30P");
+  g.time_tbd = true;
+  big_board_word(w, sizeof(w), g, dec(19, 0, 0), now);
+  CHECK_STR(w, "Sat TBD");
+  g.time_tbd = false;
+  g.kickoff_epoch = 0;  // no start known: nothing to say
+  big_board_word(w, sizeof(w), g, dec(19, 12, 30), now);
+  CHECK_STR(w, "");
+  g = game("2", GameState::POST, 1, "DAL", "PHI", true);
+  g.short_detail = "Final";
+  big_board_word(w, sizeof(w), g, dec(16, 12, 0), now);
+  CHECK_STR(w, "Final");
+  g.short_detail = "Final/OT";
+  big_board_word(w, sizeof(w), g, dec(16, 12, 0), now);
+  CHECK_STR(w, "Final/OT");
+  g.short_detail = "FT";  // soccer
+  big_board_word(w, sizeof(w), g, dec(16, 12, 0), now);
+  CHECK_STR(w, "FT");
+  g.short_detail = "";  // ESPN gave none
+  big_board_word(w, sizeof(w), g, dec(16, 12, 0), now);
+  CHECK_STR(w, "Final");
+  g.short_detail = "Postponed";
+  big_board_word(w, sizeof(w), g, dec(16, 12, 0), now);
+  CHECK_STR(w, "Postponed");
+  g.short_detail = "Final/2OT, Delayed";  // longer than the row: cut at ten
+  big_board_word(w, sizeof(w), g, dec(16, 12, 0), now);
+  CHECK(strlen(w) == 10);
+  g = game("3", GameState::IN, 1, "DAL", "PHI", true);  // the clock has the row
+  g.short_detail = "4:12 - 3rd";
+  big_board_word(w, sizeof(w), g, dec(16, 12, 0), now);
+  CHECK_STR(w, "");
+  GameSnapshot none;  // no game
+  big_board_word(w, sizeof(w), none, dec(16, 12, 0), now);
+  CHECK_STR(w, "");
+}
+
 static void test_list() {
   const struct tm now = dec(8, 20, 15);
   GameSnapshot fin_old = game("f1", GameState::POST, 50, "A", "B", false);
@@ -277,6 +324,7 @@ int main() {
   test_start_text();
   test_row();
   test_list();
+  test_big_board_word();
   printf("other scores: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

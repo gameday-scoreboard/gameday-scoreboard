@@ -3830,6 +3830,15 @@ void GamedayComponent::leaders_turn_taken() {
     this->leaders_half_shown_ = true;
 }
 
+::espn::WinPlot GamedayComponent::win_chart(int w, int h) const {
+  if (!this->win_chance_on() || !::espn::win_chart_due(this->game_))
+    return ::espn::WinPlot{};
+  const ::espn::WinChart *c = this->win_charts_.find(this->game_.event_id);
+  if (c == nullptr)
+    return ::espn::WinPlot{};
+  return ::espn::win_plot(*c, this->game_.team_home, w, h, this->game_.state == ::espn::GameState::POST);
+}
+
 // Worker: the summary document, 400 KB to 1.2 MB, streamed through the
 // filter in game_leaders.h. The log line carries the internal heap before and
 // after, for the memory ledger.
@@ -7058,11 +7067,18 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   };
   std::string kickoff = kickoff_of(g);
   f.kickoff = kickoff;
+  if (g.valid && (g.state == GameState::PRE || g.state == GameState::POST) && this->time_ != nullptr &&
+      this->time_->now().is_valid()) {
+    const int64_t at = g.time_tbd ? ::espn::tbd_day_epoch(g.kickoff_epoch) : g.kickoff_epoch;
+    const struct tm kick = ESPTime::from_epoch_local((time_t) (at > 0 ? at : 0)).to_c_tm();
+    ::espn::big_board_word(f.board_word, sizeof(f.board_word), g, kick, this->time_->now().to_c_tm());
+  }
   this->kick_fields_(f, opts);  // the board's forecast, and the ticker's in the owner's degrees
   f.status_text = ::espn::status_text(g, opts, kickoff);
   // Halftime and the final: ESPN's headline (a final only) and the scores the
   // panel saw, behind the same switch as the last play.
   this->score_log_.update(g, millis());
+  this->win_charts_.read(g, ::espn::win_clock(this->board_league_(), g));
   if (opts.last_play && g.valid && (::espn::at_halftime(g) || (g.state == GameState::POST && g.completed)))
     f.status_text = ::espn::with_score_log(f.status_text, g.state == GameState::POST ? g.headline : "",
                                            this->score_log_.lines(g.event_id));

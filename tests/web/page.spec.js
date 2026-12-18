@@ -3778,7 +3778,7 @@ test("a panel set to 64x64 shows the row as 64x64 and the 64x64 hints", async ({
   await tab(page, "device");
   await expect(page.locator("#matrixSum")).toHaveText("64x64");
   await tab(page, "display");
-  await expect(page.locator("#vizCard > .hint")).toHaveText("Under the clock during a game. Not on a single 64x64 panel.");
+  await expect(page.locator("#vizCard > .hint")).toHaveText("Under the clock during a game. On a single 64x64 panel, only the win chance chart at halftime and the final.");
   await expect(page.getByText("Under the logos, before and after every game. Not on a single 64x64 panel.")).toBeVisible();
 
   // Picking 128x64 from the opened row restarts it the other way.

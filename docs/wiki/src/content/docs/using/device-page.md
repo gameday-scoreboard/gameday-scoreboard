@@ -163,12 +163,12 @@ Only the switches for sports your panel follows are shown. Hockey and basketball
 
 #### Live pictures
 
-Drawn in the row under the clock during a game, on a 128-wide board (not on a single 64x64 panel). Both start on. The card is hidden when the panel only follows sports with nothing to turn off here (hockey, baseball, soccer, volleyball).
+Drawn in the row under the clock during a game, on a 128-wide board. A single 64x64 panel has no room for that row, but **Win chance** still turns its halftime and final chart on or off there. Both start on. The card is hidden when the panel only follows sports with nothing to turn off here (hockey, baseball, soccer, volleyball).
 
 | Setting | What it does |
 | --- | --- |
 | **Field strip** | Football: the field across the row, with the ball, the line to gain and the direction of play. See [Football](/using/football/#during-the-game). |
-| **Win chance** | Football and basketball: the row under the clock takes turns with the team ESPN favors in words, like "ND 84% to win", when the game comes up, after a touchdown, field goal or turnover, and when the number moves 10 points or more (basketball: when it comes up and on a move). This switch turns that line on or off. |
+| **Win chance** | Football and basketball: the row under the clock takes turns with the team ESPN favors in words, like "ND 84% to win", when the game comes up, after a touchdown, field goal or turnover, and when the number moves 10 points or more (basketball: when it comes up and on a move). At halftime and the final it also turns on or off the [win chance card](/using/football/#halftime-and-the-final), the whole game drawn as one line, on every panel size. |
 
 #### Team records
 

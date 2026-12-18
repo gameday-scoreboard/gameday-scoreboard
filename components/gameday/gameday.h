@@ -36,6 +36,7 @@
 #include "auto_update.h"
 #include "badge.h"
 #include "best_game.h"
+#include "big_board.h"
 #include "captive.h"
 #include "cards.h"
 #include "gameday_card.h"
@@ -84,6 +85,7 @@
 #include "playlists.h"
 #include "tourney.h"
 #include "walk.h"
+#include "win_chart.h"
 #include "offseason.h"
 #include "recap.h"
 #include "records.h"
@@ -171,6 +173,9 @@ struct UpdateFields {
   uint32_t team_badge_rgb{0xFFFFFF};
   uint32_t opponent_badge_rgb{0xFFFFFF};
   std::string kickoff;  // "Sun 3:25 PM" style label while PRE, else empty
+  // One big game's clock row before the start ("Sat 7:20P") and after the
+  // end ("Final"), empty otherwise (big_board.h).
+  char board_word[11]{};
   // Other sports (football leaves these at their defaults).
   uint8_t sport{0};        // ::espn::Sport
   std::string situation;   // baseball: the count "2-1" while a half inning is on
@@ -582,6 +587,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool leaders_card_due() const;
   // The card's turn ended: at halftime it shows once, for a whole turn.
   void leaders_turn_taken();
+  // The win chance chart (win_chart.h) for the board's game, laid out w by
+  // h: not ok when none is due, Win chance is off or the panel saw too
+  // little of the game. pages/gameday-live.yaml draws it in turns with the
+  // line score and the leaders; it draws again only when the version moves.
+  ::espn::WinPlot win_chart(int w, int h) const;
+  uint32_t win_chart_version() const { return this->win_charts_.version; }
   // The college Top 25 card (rankings.h), on unless the owner turns it off.
   // It only takes turns while the panel follows a college team.
   bool top25_on() const { return this->card_on(::espn::Card::TOP25); }
@@ -2711,6 +2722,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The board game's scores as they went by, for the halftime and final
   // tickers (score_log.h): about 1 KB of internal RAM for two games.
   ::espn::ScoreLog score_log_;
+  // The board game's win chance over game time, for the chart at halftime
+  // and the final (win_chart.h): about 3 KB for four games, in PSRAM.
+  ::espn::WinCharts &win_charts_{psram_object<::espn::WinCharts>()};
   // The board game's last play worth reading (row_text.h), and the row's
   // news so far: the page jumps to the news when it changes.
   ::espn::RowHold row_hold_;
