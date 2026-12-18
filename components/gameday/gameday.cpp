@@ -9405,8 +9405,10 @@ void GamedayComponent::recap_show_() {
       }
       struct tm k = ESPTime::from_epoch_local((time_t) kick).to_c_tm();
       struct tm n = this->time_->now().to_c_tm();
-      std::string label = ::espn::recap_next_text(match, ::espn::kickoff_label(k, n));
-      this->recap_message_ = label;
+      const std::string when = ::espn::kickoff_label(k, n);
+      std::string label = ::espn::recap_next_text(match, when);
+      // No ticker shows under this card, so a tournament row's round goes on it.
+      this->recap_message_ = round[0] != '\0' ? ::espn::recap_next_round_text(round, match, when) : label;
       // A tournament row's round between, as on its finals: "... | Rose Bowl | Next: ...".
       this->recap_ticker_ = none;
       this->recap_ticker_.append(" | ");

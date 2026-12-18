@@ -6336,6 +6336,16 @@ static void test_later_today() {
   CHECK_EQ(recap_next_text(recap_matchup(tv), "Thu 6:00 PM"), std::string("Next: BOS vs NYR Thu 6:00 PM"));
   tv.neutral = false;
   CHECK_EQ(recap_next_text("", "Thu 6:00 PM"), std::string("Next: Thu 6:00 PM"));
+  // A tournament row's: the round, the matchup and the time, a line each.
+  CHECK_EQ(recap_next_round_text("National Championship", "LOU vs PITT", "Sun 2:30 PM"),
+           std::string("National Championship\nLOU vs PITT\nSun 2:30 PM"));
+  CHECK_EQ(recap_next_round_text("Rose Bowl", "", "Fri 7:00 PM"), std::string("Rose Bowl\nFri 7:00 PM"));
+  // One game of the round, and 12 letters are the widest word a 64x64 panel
+  // has room for.
+  CHECK_EQ(recap_next_round_text("FCS Quarterfinals", "MONT at NDSU", "Fri 8:00 PM"),
+           std::string("FCS Quarterfinal\nMONT at NDSU\nFri 8:00 PM"));
+  CHECK_EQ(recap_next_round_text("Regional Final", "UK vs WIS", "Sat 5:00 PM"),
+           std::string("Regional Final\nUK vs WIS\nSat 5:00 PM"));
   Final hockey = mkfinal(NHL, 99, 0, "BOS");
   CHECK(final_snapshot(hockey).sport == Sport::HOCKEY);
   CHECK(final_snapshot(mkfinal(NCAA, 99, 0, "OSU")).sport == Sport::FOOTBALL);
@@ -10860,6 +10870,9 @@ static void test_panel_text() {
   using esphome::gameday::panel_text;
   // An iPhone hotspot name (backlog #144)
   CHECK_EQ(panel_text("Sam\xE2\x80\x99s iPhone"), std::string("Sam's iPhone"));
+  // A line break is a space in the ticker, and stays one where it's asked for.
+  CHECK_EQ(panel_text("Rose Bowl\nFri 7:00 PM"), std::string("Rose Bowl Fri 7:00 PM"));
+  CHECK_EQ(panel_text("Hawai\xCA\xBBi Bowl\nFri\t7:00 PM", '\n'), std::string("Hawai'i Bowl\nFri 7:00 PM"));
   CHECK_EQ(panel_text("\xE2\x80\x98Hi\xE2\x80\x99"), std::string("'Hi'"));
   CHECK_EQ(panel_text("Hawai\xCA\xBBi"), std::string("Hawai'i"));
   CHECK_EQ(panel_text("\xE2\x80\x9CHail Mary\xE2\x80\x9D"), std::string("\"Hail Mary\""));
@@ -13495,6 +13508,9 @@ void test_tourney() {
            std::string("CFP Championship"));
   CHECK_EQ(tourney_round("Kinder's Texas Bowl"), std::string("Texas Bowl"));
   CHECK_EQ(tourney_round("Bucked Up LA Bowl"), std::string("Bucked Up LA Bowl"));
+  // 2026's two whose sponsor fills the line before the bowl's own name.
+  CHECK_EQ(tourney_round("Sanders Grossman Law Puerto Rico Bowl"), std::string("Puerto Rico Bowl"));
+  CHECK_EQ(tourney_round("San Diego County Credit Union Poinsettia Bowl"), std::string("Poinsettia Bowl"));
   CHECK_EQ(tourney_round("FCS Championship - Quarterfinals"), std::string("FCS Quarterfinals"));
   CHECK_EQ(tourney_round("NFC Wild Card Playoffs"), std::string("NFC Wild Card"));
   CHECK_EQ(tourney_round("Super Bowl LX"), std::string("Super Bowl LX"));

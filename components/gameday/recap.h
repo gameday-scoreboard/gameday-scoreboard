@@ -203,6 +203,22 @@ inline std::string recap_next_text(const std::string &matchup, const std::string
   return "Next: " + (matchup.empty() ? std::string() : matchup + " ") + when;
 }
 
+// The Next card with a tournament row's round: "Rose Bowl", "TBD vs WAKE" and
+// "Fri 7:00 PM", a line each. ESPN names some rounds for all their games
+// ("FCS Quarterfinals"); the card is one game, and "Quarterfinals" is a
+// letter wider than a 64-pixel line.
+inline std::string recap_next_round_text(const char *round, const std::string &matchup, const std::string &when) {
+  static const char kFinals[] = "finals";
+  std::string out = round;
+  const size_t n = sizeof(kFinals) - 1;
+  if (out.size() > n && out.compare(out.size() - n, n, kFinals) == 0)
+    out.pop_back();
+  out += '\n';
+  if (!matchup.empty())
+    out.append(matchup) += '\n';
+  return out += when;
+}
+
 // "BOS at NYR", or "UVA vs NU" at a neutral site (a bowl, a tournament),
 // where neither side is at home.
 inline std::string recap_matchup(const Pending &p) {
