@@ -730,7 +730,11 @@ script:
             const bool pressed = imp != nullptr && imp->needs_button() &&
                                  imp->get_improv_state() == improv::STATE_AUTHORIZED;
             const char *key = id(gd_networks).hotspot_password();
-            const bool hotspot = pressed && w->is_ap_active() && key[0] != '\0';
+            // Not while a phone is connected over Bluetooth: the app doesn't
+            // need the password, and on the bench it was taken for something
+            // to type into the app (card 1319, 2026-12-18).
+            const bool hotspot = pressed && w->is_ap_active() && key[0] != '\0' &&
+                                 improv_ble::ImprovBLEComponent::open_links() == 0;
             id(boot_qr_cycle).execute(provisioning ? 0 : 2, hotspot);
             id(boot_view).execute(wide && !provisioning,
                                   !provisioning && (wide || id(boot_qr_frame) == 1));
@@ -767,7 +771,12 @@ script:
               id(boot_hotspot_setup) = false;
               id(boot_invited_save).execute();
             }
-            id(boot_qr_cycle).execute(provisioning ? 0 : id(gd_networks).in_setup() ? 4 : 3, w->is_ap_active());
+            // A password turn sits out while a phone is connected over
+            // Bluetooth, as in an outage above. A new panel's open hotspot
+            // keeps its turn, so first setup looks as it always has.
+            id(boot_qr_cycle).execute(provisioning ? 0 : id(gd_networks).in_setup() ? 4 : 3,
+                                      w->is_ap_active() && (id(gd_networks).hotspot_password()[0] == '\0' ||
+                                                            improv_ble::ImprovBLEComponent::open_links() == 0));
             const int frame = id(boot_qr_frame);
             id(boot_view).execute(wide && !provisioning,
                                   !provisioning && (wide || frame == 1));
