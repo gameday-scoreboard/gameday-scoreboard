@@ -5518,6 +5518,114 @@ static void test_postseason() {
   CHECK_EQ(sea.game_name, std::string("Super Bowl LX"));
 }
 
+// Alabama's Gasparilla Bowl against Cincinnati (Fri 12/18/2026, 2:30 PM
+// Eastern in Tampa), recorded before, during and after the game: the reads a
+// My team panel makes of a bowl team, see fixtures/README.md.
+static void test_bowl_team() {
+  const uint32_t kAlabama = 333, kCincinnati = 2132;
+  const std::string kGasparilla = "401874406";
+  const int64_t kickoff = 1797622200;  // 2026-12-18 19:30 UTC: 20805 days of 86400 s, plus 19.5 h
+
+  // The team endpoint an hour before kickoff names the bowl.
+  Schedule s;
+  CHECK(parse_team_str(slurp("fixtures/team_ncaa_ala_bowl.json"), s));
+  CHECK_EQ(s.event_id, kGasparilla);
+  CHECK_EQ(s.kickoff_epoch, kickoff);
+  CHECK_EQ(s.group, (uint32_t) 8);
+  CHECK_EQ(s.team_record, std::string("9-3"));
+  CHECK_EQ(s.opp_id, kCincinnati);
+  CHECK_EQ(s.opp_abbr, std::string("CIN"));
+  CHECK(s.neutral && !s.time_tbd && !s.next_final);
+
+  // Three minutes after the listed kickoff it has no next game at all, so the day's
+  // conference scoreboard is the only place left to find the bowl.
+  Schedule on;
+  CHECK(parse_team_str(slurp("fixtures/team_ncaa_ala_bowl_live.json"), on));
+  CHECK(on.valid && on.event_id.empty());
+  CHECK_EQ(on.group, (uint32_t) 8);
+  CHECK_EQ(team_day_url(League::NCAA, 8, kickoff),
+           std::string("https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard"
+                       "?groups=8&dates=20261218"));
+  const std::string live_json = slurp("fixtures/scoreboard_ncaa_bowl_live.json");
+  Schedule day;
+  CHECK(parse_team_game_str(live_json, kAlabama, day));
+  CHECK_EQ(day.event_id, kGasparilla);
+  CHECK_EQ(day.kickoff_epoch, kickoff);
+  // The SEC's scoreboard lists the bowl for the Big 12 side too.
+  Schedule cin;
+  CHECK(parse_team_game_str(live_json, kCincinnati, cin));
+  CHECK_EQ(cin.event_id, kGasparilla);
+
+  GameSnapshot live;
+  CHECK(parse_scoreboard_str(live_json, kGasparilla, kAlabama, live));
+  CHECK(live.state == GameState::IN);
+  CHECK_EQ(live.team_score, 34);
+  CHECK_EQ(live.opp_score, 17);
+  CHECK_EQ(live.period, 4);
+  CHECK_EQ(live.possession, 2);  // Cincinnati has the ball
+  CHECK_EQ(live.short_down_distance, std::string("3rd & 9"));
+  CHECK_EQ(live.game_name, std::string("Gasparilla Bowl"));
+  CHECK_EQ(live.venue, std::string("Raymond James Stadium"));
+  CHECK(live.neutral_site);
+
+  // The final, from both sides. The records count the bowl here at once.
+  const std::string final_json = slurp("fixtures/scoreboard_ncaa_bowl_final.json");
+  GameSnapshot ala, bearcats;
+  CHECK(parse_scoreboard_str(final_json, kGasparilla, kAlabama, ala));
+  CHECK(ala.state == GameState::POST && ala.completed && ala.team_winner);
+  CHECK_EQ(ala.team_score, 37);
+  CHECK_EQ(ala.opp_score, 27);
+  CHECK_EQ(ala.game_name, std::string("Gasparilla Bowl"));
+  CHECK_EQ(status_text(ala, TickerOptions(), ""), std::string("Final | #13 ALA 10-3 | CIN 6-7"));
+  CHECK(parse_scoreboard_str(final_json, kGasparilla, kCincinnati, bearcats));
+  CHECK(bearcats.completed && !bearcats.team_winner);
+  CHECK_EQ(bearcats.team_score, 27);
+  Schedule over;
+  CHECK(!parse_team_game_str(final_json, kAlabama, over));  // nothing left to play that day
+
+  // The team's schedule once ESPN's season has moved on to the postseason
+  // (from 12/13 without asking for it): the bowl alone, no regular season, so
+  // the record comes from the team read.
+  SeasonRead bowl;
+  CHECK(parse_season_str(slurp("fixtures/schedule_ncaa_ala_2026_post.json"), kAlabama, bowl));
+  CHECK_EQ(bowl.year, 2026);
+  CHECK_EQ(bowl.type, 3);
+  CHECK(bowl.next.empty());
+  CHECK(bowl.post && bowl.post_won);
+  CHECK_EQ((int) bowl.finals(), 0);
+  CHECK_EQ(season_record(bowl, Sport::FOOTBALL, "9-3"), std::string("9-3"));
+  CHECK(!season_wants_post(bowl, Sport::FOOTBALL, false));
+
+  // The same scoreboard URL on 12/13 and 12/14 answered with every SEC bowl,
+  // 12/18 to 1/2, not the one day asked for. Each team's own game is still
+  // the one found, whichever side the SEC team is on.
+  const std::string sec = slurp("fixtures/scoreboard_ncaa_sec_bowls.json");
+  struct {
+    uint32_t team;
+    const char *event, *opp, *name;
+  } const kBowlGames[] = {
+      {333, "401874406", "CIN", "Gasparilla Bowl"},      // Alabama, Big 12 opponent
+      {2, "401874427", "LOU", "Gator Bowl"},             // Auburn, ACC
+      {96, "401874428", "PSU", "Music City Bowl"},       // Kentucky, Big Ten
+      {57, "401874429", "NEB", "ReliaQuest Bowl"},       // Florida, ESPN's away side
+      {30, "401874430", "MISS", "Las Vegas Bowl"},       // USC, the Big Ten side
+      {142, "401874431", "BAY", "Texas Bowl"},           // Missouri, Big 12
+  };
+  for (const auto &g : kBowlGames) {
+    Schedule found;
+    CHECK(parse_team_game_str(sec, g.team, found));
+    CHECK_EQ(found.event_id, std::string(g.event));
+    GameSnapshot snap;
+    CHECK(parse_scoreboard_str(sec, g.event, g.team, snap));
+    CHECK(snap.state == GameState::PRE);
+    CHECK_EQ(snap.opp_abbr, std::string(g.opp));
+    CHECK_EQ(snap.game_name, std::string(g.name));
+    CHECK(snap.neutral_site);
+  }
+  Schedule none;
+  CHECK(!parse_team_game_str(sec, 103, none));  // Boston College, no bowl
+}
+
 // Home Assistant's line: no per-play parts, so it only moves on state and score.
 static void test_ha_status_text() {
   GameSnapshot s = live(24, 21);
@@ -13930,6 +14038,7 @@ int main() {
   test_json_allocator();
   test_timezone_index();
   test_postseason();
+  test_bowl_team();
   test_badge();
   test_demo();
   test_recap();
