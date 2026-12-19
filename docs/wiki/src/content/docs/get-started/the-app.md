@@ -16,6 +16,10 @@ Get the iPhone app from the [App Store](https://apps.apple.com/us/app/game-day-s
 - **Picks your teams** and the mode, the same choices as the device page. See [Pick your team](/get-started/pick-your-team/).
 - **Changes the panel's settings**: the ticker, celebrations, favorites, brightness, the remote and the rest. They are the same settings as on the device page, and a change in one shows in the other.
 
+:::note[Coming in the next app update]
+On iPhone and Android, when a panel that lost its Wi-Fi asks for its button, the app waits for the press. Pick the panel and the app says **Press the top button on your scoreboard**. Press it once, or the **BOOT** button on the board of a panel you built, and the app goes on to the Wi-Fi networks by itself. Until the update, press the button first, then pick the panel in the app. A new panel, or one after Reset Wi-Fi, never asks. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password).
+:::
+
 ## Board, Teams and Settings
 
 Both apps have three tabs: **Board**, **Teams** and **Settings**. They show the panel you picked last. The iPhone app runs on iPad too, with the same tabs.
