@@ -541,7 +541,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   }
   // What the boot screen's hold says it is looking for (showing.h).
   std::string looking_for() const;
-  // The screen shows nothing: Power off, or the night schedule's screen-off.
+  // The screen shows nothing: the light is off, by hand or for the night.
   // pages/guard.yaml pauses LVGL on the "screen" action while it is.
   bool screen_dark() { return !(this->power_on_ && this->display_on()) || this->guard_brightness(255) == 0; }
 #ifdef USE_LVGL
@@ -645,19 +645,30 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_chip_temp(float c);
   // What the panel's corner says: 0 nothing, 1 running warm, 2 power dipped.
   uint8_t guard_mark() const { return (uint8_t) ::espn::guard_mark(this->heat_.hot, this->power_dipped_); }
-  // The night schedule (night.h). A remote press, a team pick or Power on
-  // from the page skips the rest of a night the schedule has dim or dark
-  // (false when it doesn't); the NIGHT button or the page goes back to it.
-  // Home Assistant never calls these, so its automations don't skip a night.
+  // The night schedule (night.h). A remote press, a team pick or the light
+  // turned on, from anywhere, skips the rest of a night the schedule has dim
+  // or dark (false when it doesn't); the NIGHT button or the page goes back
+  // to it.
   bool night_skip(const char *why);
   void night_resume();
-  bool night_holding() const { return ::espn::night_holding(this->night_now_); }
+  bool night_holding() const { return ::espn::night_holding(this->night_now_) || this->night_bye_up(); }
+  // The screen is off for the night, or the goodnight before it is up: the
+  // button lights the panel for the night in place of switching it off.
+  bool night_screen_off() const { return this->night_now_ == ::espn::Night::DARK || this->night_bye_up(); }
+  // The light is on, or off only for the night while a screen that lights the
+  // panel past the night is up (night_rule false: boot_button.h night_rule_on).
+  bool lit_past_night(bool night_rule) const { return this->display_on() || (this->night_light_.off && !night_rule); }
+  // The goodnight screen (night_screen.cpp), on the "night_bye" action. busy:
+  // QC, the FCC screen, a held button or setup has the panel.
+  bool night_bye_up() const { return this->night_light_.bye_ms != 0; }
+  void night_bye_draw(const lv_font_t *small, const lv_font_t *f12, const lv_font_t *mid, bool busy);
   bool night_skipped() const { return this->night_now_ == ::espn::Night::SKIPPED; }
   // Game-day wake and After the game (wake.h). The Power switch tells the
   // component when it turns on or off; the component asks for a turn with
   // the "wake_on" and "wake_off" actions. A panel After the game turned off
   // stays off through a restart (the nightly update), not a power cut:
-  // on_boot asks asleep_at_boot() before the panel lights.
+  // on_boot asks asleep_at_boot() before the panel lights. So does one off in
+  // the night schedule's hours.
   void set_power(bool on);
   static bool asleep_at_boot();
   // "Follow beta": the update entity reads the beta manifest instead of the
@@ -2850,6 +2861,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::Night night_now_{::espn::Night::DAY};
   int64_t night_skip_until_{0};  // night_skip_until(), 0 when no night is skipped
   void save_night_skip_();
+  ::espn::NightLight night_light_;
+  bool night_clock_seen_{false};  // night_tick_ has had a set clock
+  bool night_turning_{false};     // the schedule or the wake is turning the light, for set_power()
+  void save_night_light_();
+  bool night_kept_off_{false};    // off at this start, as somebody left it in the night hours
+  void night_turn_(::espn::Night next);
+  void night_turn_light_(bool on);
+  lv_obj_t *night_bye_box_{nullptr};
   // Live games: both sides of every game in progress at the last scan, so
   // a team or favorite changed between scans counts at once. A game of the
   // owner's that ends between scans keeps the panel lit until the next one,

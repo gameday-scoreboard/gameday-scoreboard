@@ -156,9 +156,9 @@ If it stays dark or keeps restarting, check that it's on the power supply that c
 
 Check **Night schedule** under **Schedule** on the device page's Display tab. While it's on, the Home tab says **Night mode until** and the time it ends. Turn the schedule off, change its hours, or set **Screen at night** to On to keep the panel lit at its night brightness.
 
-To light the panel for the rest of one night, press **Turn on for tonight** next to **Night mode until**, or **ON** on the remote.
+To light the panel for the rest of one night, press the top button, **Turn on for tonight** on the device page, or **ON** on the remote.
 
-**Why:** the night schedule dims the panel, or turns its screen off, between the times you set. A live game for your team or a favorite brings it back to normal brightness until the game ends. See [Night schedule](/using/brightness-and-clock/#night-schedule).
+**Why:** the night schedule dims the panel, or turns its screen off, between the times you set. Before the screen goes off, the panel says **Good night** for 8 seconds, with the time it comes back on. A live game for your team or a favorite brings it back to normal brightness until the game ends. See [Night schedule](/using/brightness-and-clock/#night-schedule).
 
 ## The panel shows a thermometer or a plug in the corner
 

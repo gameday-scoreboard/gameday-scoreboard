@@ -201,6 +201,7 @@ button { font: inherit; color: inherit; }
   display: flex; align-items: center; gap: 12px; padding: 10px 14px; color: #cfd6e0;
   background: #0a0c10; border: 1px solid #1c222c; border-top-color: #151a22; border-radius: 0 0 var(--radius) var(--radius);
 }
+.nightoff { display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; flex-wrap: wrap; padding: 8px 2px 0; color: var(--night-ink); font-size: 13px; }
 #quickCtls { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
 .boardctl .ctl { padding: 0; border: 0; gap: 8px; }
 .boardctl .c-power { order: -1; }

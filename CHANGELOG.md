@@ -48,8 +48,11 @@ The device page shows the panel's screen live, a Waveshare board keeps your GIFs
 - ✈️ **Flights** shows the plane highest in your sky, the easiest to spot, and one about to pass overhead goes first, so **Facing** on the Flights card is gone. **Out the window** says where to look, like **Look up 52° NE**
 - 🗂️ The device page's **Customize** tab is now part of **Display**, in four groups: **During a game**, **Between games**, **Pages** and **Schedule**. The banner moved to the bottom of **Home**, **Ticker speed** into **Ticker**, and the **Pictures** tab sits before **Display**.
 
+- 🌙 **Night schedule** with **Screen at night** off now really turns the panel's light off and back on, so **Panel on** and Home Assistant show it. Turning that light on from Home Assistant at night now turns the panel on until the next night, so check any automation that does
+
 ### ✨ New
 
+- 💤 Before the **Night schedule** turns the screen off, the panel says **Good night**, when it comes back on and how to keep it on
 - 📈 At halftime and the final, football and basketball games take turns with a chart of the whole game's win chance, so a comeback is one picture. **Win chance** turns it off
 - 📐 **Panel size** on the device page offers **256x64** and **128x128** for a panel you built, with **Layout** (**One game, full screen** or **Game + other scores**), and **Serpentine** on 128x128 for a bottom panel mounted upside down
 - 🏁 **F1**, **Golf** and **UFC** come up on the Scoreboard by themselves while they're on: in **Favorite teams** for the driver, golfer or fighter you follow, and in **Live games** with their new chips beside the leagues. They take turns with a live game, each turn showing the race or the bout as it is now

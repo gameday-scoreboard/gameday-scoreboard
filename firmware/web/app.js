@@ -164,6 +164,7 @@ const homeColleges = (state) => {
       <div id="quickCtls"></div>
       <div class="actions" id="quickActions"></div>
     </div>
+    <div class="nightoff" id="nightOff" role="status" hidden><span id="nightOffText"></span><button class="btn" id="nightOn">Turn on for tonight</button></div>
     <div class="card showcard">
       <div class="cbody">
         <div id="showCtls"></div>
@@ -3762,10 +3763,13 @@ const homeColleges = (state) => {
         : skipped ? "The panel is at normal brightness for the rest of tonight. Night mode starts again at " + clock12(S.nightstart, true) + "."
           : "Your game keeps the panel at normal brightness. Night mode comes back when it ends, until " + until + ".";
     const btn = $("#nightBtn");
-    btn.hidden = S.night_now === "game";
+    btn.hidden = S.night_now === "game" || S.night_now === "off";  // off: under Panel on
     btn.textContent = skipped ? "Back to night mode" : "Turn on for tonight";
+    // Why Panel on is off
+    $("#nightOff").hidden = S.night_now !== "off";
+    $("#nightOffText").textContent = "Screen off for the night, until " + until;
   };
-  $("#nightBtn").onclick = async () => {
+  $("#nightBtn").onclick = $("#nightOn").onclick = async () => {
     await doAction(S.night_now === "skipped" ? "night_resume" : "night_skip");
     scheduleState(300);
   };

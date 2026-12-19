@@ -5211,9 +5211,16 @@ test("night mode says it is on, until when, and when a live game holds it off", 
 test("night mode can be turned off for the rest of tonight and back on, from its bar or Panel on", async ({ page, request }) => {
   await reset(request, { night: true, nightscreen: false, night_now: "off" });
   await page.goto("/");
-  await expect(page.locator("#nightBtn")).toHaveText("Turn on for tonight");
-  await page.locator("#nightBtn").click();
+  // The screen off for the night: Panel on is off, says why, and has the button.
+  const power = page.getByRole("switch", { name: "Panel on" });
+  await expect(power).not.toBeChecked();
+  await expect(page.locator("#nightOffText")).toHaveText("Screen off for the night, until 7:00 AM");
+  await expect(page.locator("#nightBtn")).toBeHidden();
+  await expect(page.locator("#nightOn")).toHaveText("Turn on for tonight");
+  await page.locator("#nightOn").click();
   await expect.poll(() => actions(request)).toContainEqual({ do: "night_skip" });
+  await expect(power).toBeChecked();
+  await expect(page.locator("#nightOff")).toBeHidden();
   await expect(page.locator("#nightName")).toHaveText("Night mode off until 11:00 PM");
   await expect(page.locator("#nightText")).toHaveText(
     "The panel is at normal brightness for the rest of tonight. Night mode starts again at 11:00 PM.");
@@ -5221,6 +5228,11 @@ test("night mode can be turned off for the rest of tonight and back on, from its
   await page.locator("#nightBtn").click();
   await expect.poll(() => actions(request)).toContainEqual({ do: "night_resume" });
   await expect(page.locator("#nightName")).toHaveText("Night mode until 7:00 AM");
+  await expect(power).not.toBeChecked();
+  // Panel on itself does the same.
+  await power.click();
+  await expect(page.locator("#nightOff")).toBeHidden();
+  await expect(page.locator("#nightName")).toHaveText("Night mode off until 11:00 PM");
 
   // A live game already has it lit: nothing to turn on.
   await reset(request, { night: true, night_now: "game" });
@@ -5231,8 +5243,8 @@ test("night mode can be turned off for the rest of tonight and back on, from its
   // Panel on while the night has it dim skips the night too; off doesn't.
   await reset(request, { night: true, night_now: "dim" });
   await page.reload();
-  const power = page.getByRole("switch", { name: "Panel on" });
   await expect(power).toBeChecked();
+  await expect(page.locator("#nightOff")).toBeHidden();
   await power.click();
   await expect(power).not.toBeChecked();
   expect((await actions(request)).some((q) => q.do === "night_skip")).toBe(false);

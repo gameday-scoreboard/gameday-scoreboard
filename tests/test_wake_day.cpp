@@ -65,7 +65,10 @@ struct Panel {
   WakePrefs wake = wake_defaults();
   NightPrefs night = night_defaults();
   WakeState state;
-  bool power_on{true};
+  NightLight light;     // what the night schedule did with the panel's light
+  bool power_on{true};  // the light is on
+  bool night_dark{false};
+  std::vector<std::pair<int, NightLightDo>> turns;  // what the schedule did with the light, and when
   League last_live{League::NFL};  // the league of the owner's last live game, for its linger
   std::vector<std::pair<int, WakeStep>> steps;
 
@@ -76,7 +79,7 @@ struct Panel {
     f.now = at_minute(m);
     f.minute = m % 1440;
     f.has_team = true;
-    f.power_on = this->power_on;
+    f.power_on = this->power_on || this->light.off;
     f.standby = !this->power_on;
     WakeInputs in = wake_inputs(f);
     if (in.owner_live)
@@ -87,21 +90,16 @@ struct Panel {
     if (step != WakeStep::NONE)
       this->steps.push_back({m, step});
     // The component's wake_on and wake_off, then set_power.
-    if (step == WakeStep::WAKE && !this->power_on)
-      this->power_on = true;
-    if (step == WakeStep::SLEEP) {
-      if (this->power_on)
-        this->power_on = false;
-      else
-        this->state.asleep = false;
-    }
+    const WakeLight turn = wake_light(step, this->state, this->light, this->power_on, this->night_dark);
+    if (turn != WakeLight::NONE)
+      this->power_on = turn == WakeLight::ON;
+    f.power_on = this->power_on || this->light.off;
+    f.standby = !this->power_on;
+    const Night n = night_now(this->night, f, this->skipped);
+    this->night_light(m, n);
+    this->night_dark = n == Night::DARK;
     if (!this->power_on)
-      return this->state.asleep ? kAsleep : kOff;
-    f.power_on = true;
-    f.standby = false;
-    const Night n = night_now(this->night, f, false);
-    if (n == Night::DARK)
-      return kDark;
+      return this->light.off ? kDark : this->state.asleep ? kAsleep : kOff;
     if (in.owner_live)
       return n == Night::GAME ? kNightGame : kGame;
     if (this->state.ended_at != 0)
@@ -113,9 +111,26 @@ struct Panel {
     return kBetween;
   }
 
-  // The owner turns the panel off or on.
+  // night_tick_, again when the goodnight's 8 seconds are over.
+  void night_light(int m, Night n) {
+    const uint32_t ms = (uint32_t) m * 60000;
+    for (uint32_t at : {ms, ms + kNightByeMs}) {
+      const NightLightDo todo = night_light_step(this->light, n, this->power_on, true, at);
+      if (todo == NightLightDo::NONE)
+        continue;
+      this->turns.push_back({m, todo});
+      if (todo != NightLightDo::BYE)
+        this->power_on = todo == NightLightDo::ON;
+    }
+  }
+
+  // The owner turns the panel off or on. On in the night hours skips the
+  // rest of that night (set_power).
+  bool skipped{false};
   void power(bool on) {
     this->power_on = on;
+    if (on && this->night_dark)
+      this->skipped = true;
     if (!on)
       wake_unlit(this->state);
     else
@@ -694,7 +709,126 @@ static void test_after_game_move() {
   CHECK(after_game_move(false, false, false, false) == AfterMove::NONE);  // another page up
 }
 
+// The night schedule's own turns of the light (night_light_step): the
+// goodnight, off after its 8 seconds, and on again only what it turned off.
+static void test_night_light() {
+  using Do = NightLightDo;
+  const uint32_t t = 5000;
+  NightLight l;
+  CHECK(night_light_step(l, Night::DAY, true, true, t) == Do::NONE);
+  CHECK(night_light_step(l, Night::DARK, true, true, t) == Do::BYE);
+  CHECK(l.bye_ms != 0 && !l.off);
+  CHECK(night_light_step(l, Night::DARK, true, true, t + 7999) == Do::NONE);
+  CHECK(l.bye_ms != 0);
+  CHECK(night_light_step(l, Night::DARK, true, true, t + 8000) == Do::OFF);
+  CHECK(l.bye_ms == 0 && l.off);
+  CHECK(night_light_step(l, Night::DARK, false, true, t + 18000) == Do::NONE);
+  CHECK(l.off);  // still the schedule's to switch back on
+  CHECK(night_light_step(l, Night::DAY, false, true, t + 28000) == Do::ON);
+  CHECK(!l.off);
+  CHECK(night_light_step(l, Night::DAY, true, true, t + 38000) == Do::NONE);
+
+  // The clock's millis at 0 or wrapping doesn't lose the goodnight.
+  NightLight z;
+  CHECK(night_light_step(z, Night::DARK, true, true, 0) == Do::BYE && z.bye_ms != 0);
+  NightLight w;
+  CHECK(night_light_step(w, Night::DARK, true, true, 0xFFFFFF00u) == Do::BYE);
+  CHECK(night_light_step(w, Night::DARK, true, true, 0xFFFFFF00u + 7999u) == Do::NONE);
+  CHECK(night_light_step(w, Night::DARK, true, true, 0xFFFFFF00u + 8000u) == Do::OFF);
+
+  // A start inside the hours: no goodnight.
+  NightLight b;
+  CHECK(night_light_step(b, Night::DARK, true, false, t) == Do::OFF && b.off);
+
+  // Turned off by somebody before the hours, or while the goodnight is up:
+  // off in the morning too.
+  NightLight o;
+  CHECK(night_light_step(o, Night::DARK, false, true, t) == Do::NONE && !o.off);
+  CHECK(night_light_step(o, Night::DAY, false, true, t) == Do::NONE);
+  NightLight q;
+  CHECK(night_light_step(q, Night::DARK, true, true, t) == Do::BYE);
+  CHECK(night_light_step(q, Night::DARK, false, true, t + 3000) == Do::NONE && q.bye_ms == 0 && !q.off);
+  CHECK(night_light_step(q, Night::DAY, false, true, t) == Do::NONE);
+
+  // A press, or a game going live, while the goodnight is up: it stays on.
+  NightLight g;
+  CHECK(night_light_step(g, Night::DARK, true, true, t) == Do::BYE);
+  CHECK(night_light_step(g, Night::SKIPPED, true, true, t + 3000) == Do::NONE && g.bye_ms == 0 && !g.off);
+
+  // Screen at night switched to On in the night: lit again, at that level.
+  NightLight d;
+  d.off = true;
+  CHECK(night_light_step(d, Night::DIM, false, true, t) == Do::ON && !d.off);
+
+  // Somebody turned it on first (Home Assistant): nothing left to switch on.
+  NightLight h;
+  h.off = true;
+  CHECK(night_light_step(h, Night::SKIPPED, true, true, t) == Do::NONE && !h.off);
+}
+
+// The wake and After the game on a panel the schedule has off.
+static void test_wake_light() {
+  WakeState s;
+  NightLight l;
+  CHECK(wake_light(WakeStep::WAKE, s, l, false, false) == WakeLight::ON && !l.off);
+  CHECK(wake_light(WakeStep::WAKE, s, l, true, false) == WakeLight::NONE && !l.off);
+  // Off by hand in a dark night: the schedule has it from here, still dark
+  CHECK(wake_light(WakeStep::WAKE, s, l, false, true) == WakeLight::NONE && l.off);
+  // Already the schedule's
+  CHECK(wake_light(WakeStep::WAKE, s, l, false, true) == WakeLight::NONE && l.off);
+  // Turn off after the game takes it from the schedule: off in the morning
+  s.asleep = true;
+  CHECK(wake_light(WakeStep::SLEEP, s, l, false, true) == WakeLight::NONE && !l.off && s.asleep);
+  // Off by hand: no sleep to undo later
+  CHECK(wake_light(WakeStep::SLEEP, s, l, false, true) == WakeLight::NONE && !s.asleep);
+  s.asleep = true;
+  CHECK(wake_light(WakeStep::SLEEP, s, l, true, false) == WakeLight::OFF && s.asleep);
+  CHECK(wake_light(WakeStep::NONE, s, l, true, false) == WakeLight::NONE);
+}
+
+// 8 PM to noon with nothing on, the night schedule dark from 10 PM to 7 AM.
+// off_at and on_at: minutes somebody turns the panel off or on, -1 for never.
+static Panel quiet_night(const char *walk, int off_at, int on_at, std::vector<Stretch> plan) {
+  Panel p;
+  p.wake.on = 0;
+  p.night.on = 1;
+  p.night.start = 22 * 60;
+  p.night.screen_off = 1;
+  Expect e{walk, std::move(plan)};
+  for (int m = 20 * 60; m < 36 * 60; m++) {
+    if (m == off_at)
+      p.power(false);
+    if (m == on_at)
+      p.power(true);
+    WakeFacts f;
+    f.favorites = true;
+    e.check(m, p.tick(m, f, League::NFL, League::NFL));
+  }
+  return p;
+}
+
+static void test_quiet_nights() {
+  using Turns = std::vector<std::pair<int, NightLightDo>>;
+  const int start = 22 * 60, end = 31 * 60;
+  Panel p = quiet_night("a night", -1, -1, {{start, kBetween}, {end, kDark}, {36 * 60, kBetween}});
+  CHECK((p.turns == Turns{{start, NightLightDo::BYE}, {start, NightLightDo::OFF}, {end, NightLightDo::ON}}));
+  // Off by hand at 9 PM: no goodnight, and still off after 7 AM
+  p = quiet_night("off by hand", 21 * 60, -1, {{21 * 60, kBetween}, {36 * 60, kOff}});
+  CHECK(p.turns.empty());
+  // On at 1 AM from Home Assistant: lit to the morning, and the schedule
+  // does nothing more that night
+  p = quiet_night("on mid-night", -1, 25 * 60, {{start, kBetween}, {25 * 60, kDark}, {36 * 60, kBetween}});
+  CHECK(p.turns.size() == 2);
+  // On at 1 AM and off again at 2: a plain off
+  p = quiet_night("on, then off", 26 * 60, 25 * 60,
+                  {{start, kBetween}, {25 * 60, kDark}, {26 * 60, kBetween}, {36 * 60, kOff}});
+  CHECK(p.turns.size() == 2);
+}
+
 int main() {
+  test_night_light();
+  test_wake_light();
+  test_quiet_nights();
   test_take_over();
   test_after_game_move();
   test_take_over_after_game();

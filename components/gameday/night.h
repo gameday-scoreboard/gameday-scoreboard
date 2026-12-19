@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // The night schedule: between two times the owner sets, the panel runs at
-// its own night brightness or turns the screen off. A live game of the
+// its own night brightness or switches its light off. A live game of the
 // owner's team or one of their favorites lights it at the normal brightness
 // until the game ends, and the owner can skip the rest of a night (a remote
 // press, a team pick, Power on). Off out of the box. Pure, with no ESPHome includes,
@@ -193,6 +193,50 @@ inline uint8_t night_brightness(uint8_t day, Night state, const NightPrefs &p) {
     default:
       return day;
   }
+}
+
+// What the schedule does with the panel's light (the Display light, Panel on):
+// a screen-off night switches it off, and the end of the night, a game of the
+// owner's or a skip switches back on only what the schedule switched off.
+// Before it goes off the panel says good night (night_screen.cpp).
+static const uint32_t kNightByeMs = 8000;
+
+struct NightLight {
+  uint32_t bye_ms{0};  // when the goodnight screen went up, 0 while it isn't up
+  bool off{false};     // the schedule switched the light off
+};
+
+enum class NightLightDo : uint8_t {
+  NONE,
+  BYE,  // put the goodnight screen up; the step after kNightByeMs is OFF
+  OFF,
+  ON,
+};
+
+// One step, for what the schedule wants now. light_on: the Display light is
+// on. say_bye false goes dark at once: a start inside the night hours.
+inline NightLightDo night_light_step(NightLight &l, Night next, bool light_on, bool say_bye, uint32_t now_ms) {
+  if (next != Night::DARK) {
+    l.bye_ms = 0;
+    const bool ours = l.off;
+    l.off = false;
+    return ours && !light_on ? NightLightDo::ON : NightLightDo::NONE;
+  }
+  if (!light_on) {
+    // Off already: the schedule's doing (off stays set) or somebody else's,
+    // whose light stays off in the morning.
+    l.bye_ms = 0;
+    return NightLightDo::NONE;
+  }
+  if (say_bye && l.bye_ms == 0) {
+    l.bye_ms = now_ms == 0 ? 1 : now_ms;
+    return NightLightDo::BYE;
+  }
+  if (say_bye && now_ms - l.bye_ms < kNightByeMs)
+    return NightLightDo::NONE;
+  l.bye_ms = 0;
+  l.off = true;
+  return NightLightDo::OFF;
 }
 
 // For the state document's night_now and the log

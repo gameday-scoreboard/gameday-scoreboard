@@ -91,9 +91,15 @@ RTC_NOINIT_ATTR static ::espn::BootLog boot_log;  // NOLINT(cppcoreguidelines-av
 // and the mark catches memory a cut left random.
 struct NightSkipRtc {
   uint32_t mark;
+  // The panel's light inside the night hours, the same way: switched off by
+  // the schedule, which switches it back on, or by somebody else. Either way
+  // a restart in those hours leaves it off. Anything else in here is nothing.
+  uint32_t light;
   int64_t until;
 };
 static const uint32_t NIGHT_SKIP_MARK = 0x4E534B31;
+static const uint32_t NIGHT_LIGHT_OURS = 0x4E4C5431;
+static const uint32_t NIGHT_LIGHT_THEIRS = 0x4E4C5432;
 RTC_NOINIT_ATTR static NightSkipRtc night_skip_rtc;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 // The panel's UTC offset at an epoch, from its timezone: the local time
@@ -129,7 +135,7 @@ static bool wake_mark_known(uint32_t mark) {
 RTC_NOINIT_ATTR static WakeRtc wake_rtc;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 // ESP-IDF never clears RTC_NOINIT memory, and a short power cut can leave a
-// mark whole (health.h, rtc_state_kept). A start from power drops both
+// mark whole (health.h, rtc_state_kept). A start from power drops the
 // records, so the panel comes on and a skipped night ends, as after any
 // power cut. Runs from on_boot and from setup(); the second call finds
 // nothing left to clear.
@@ -137,6 +143,7 @@ static void forget_rtc_after_power() {
   if (::espn::rtc_state_kept((int) esp_reset_reason()))
     return;
   night_skip_rtc.mark = 0;
+  night_skip_rtc.light = 0;
   wake_rtc.mark = 0;
 }
 
@@ -838,6 +845,8 @@ void GamedayComponent::setup() {
   forget_rtc_after_power();
   if (night_skip_rtc.mark == NIGHT_SKIP_MARK)
     this->night_skip_until_ = night_skip_rtc.until;
+  this->night_light_.off = night_skip_rtc.light == NIGHT_LIGHT_OURS;
+  this->night_kept_off_ = night_skip_rtc.light == NIGHT_LIGHT_THEIRS;
   this->defer([this]() { this->night_tick_(); });
   if (wake_mark_known(wake_rtc.mark)) {
     memcpy(&this->wake_state_, wake_rtc.state, sizeof(this->wake_state_));
@@ -1624,13 +1633,13 @@ void GamedayComponent::fx_between_check_(uint32_t now) {
   ::espn::FxBetween in;
   in.between = this->wake_fx_;
   in.board_ready = this->board_ready_;
-  in.power_on = this->power_on_ && this->display_on();
+  in.power_on = (this->power_on_ && this->display_on()) || this->night_light_.off;
   in.screen_on = this->guard_brightness(255) != 0;
   in.wifi = network::is_connected();
   in.trouble = ::espn::msg_trouble(this->misses_, this->captive_,
                                    ::espn::clock_late(this->clock_set_(), this->since_join_ms_()));
   in.mark = this->guard_mark() != 0;
-  in.banner = this->say_up_(now);
+  in.banner = this->say_up_(now) || this->night_bye_up();
   in.card_turn = this->msg_shown_ ||
                  this->countdown_card_((int64_t) this->time_->timestamp_now()) != ::espn::CountdownCard::NONE;
   const bool want = ::espn::fx_between_want(in);
@@ -4038,7 +4047,7 @@ void GamedayComponent::follow_facts_(::espn::WakeFacts &f) const {
     f.minute = now.hour * 60 + now.minute;
   }
   f.has_team = this->fallback_team_() != nullptr && !this->demo_playing_();
-  f.power_on = this->power_on_;
+  f.power_on = this->power_on_ || this->night_light_.off;
   this->follow_facts_(f);
   if (!f.live || this->live_fallback_)
     return f;
@@ -4065,8 +4074,48 @@ void GamedayComponent::night_tick_() {
     this->save_night_skip_();
   }
   const ::espn::Night next = ::espn::night_now(this->night_, facts, this->night_skip_until_ != 0);
-  if (next == this->night_now_)
+  if (this->night_kept_off_) {
+    // asleep_at_boot() left it off for the night. It lights as after any
+    // other restart once the hours are over, and for setup after Reset Wi-Fi
+    // or a factory reset.
+    this->night_kept_off_ = false;
+    const auto *nets = saved_networks::global_saved_networks;
+    if ((next == ::espn::Night::DAY && !this->wake_state_.asleep) || (nets != nullptr && nets->in_setup()))
+      this->night_turn_light_(true);
+  }
+  // No goodnight on a start inside the hours: only once a look at the clock
+  // came before this one.
+  const bool say_bye = this->night_clock_seen_;
+  this->night_clock_seen_ |= facts.clock_valid;
+  const bool bye = this->night_bye_up();
+  const ::espn::NightLightDo todo =
+      ::espn::night_light_step(this->night_light_, next, this->display_on(), say_bye, millis());
+  if (todo == ::espn::NightLightDo::BYE) {
+    ESP_LOGI(TAG, "Night schedule: good night, the screen goes off in %u s", (unsigned) (::espn::kNightByeMs / 1000));
+    this->set_timeout("night_bye", ::espn::kNightByeMs, [this]() { this->night_tick_(); });
+  }
+  if (bye != this->night_bye_up())
+    this->fire_action_("night_bye");  // night_bye_draw
+  if (this->night_bye_up())
+    return;  // what it was doing holds until the screen goes off
+  if (next != this->night_now_)
+    this->night_turn_(next);
+  if (todo != ::espn::NightLightDo::NONE) {
+    this->night_turn_light_(todo == ::espn::NightLightDo::ON);
+    this->rebuild_state_(&this->last_fields_);
+  }
+  this->save_night_light_();
+}
+
+void GamedayComponent::night_turn_light_(bool on) {
+  if (this->display_ == nullptr)
     return;
+  this->night_turning_ = true;  // set_power: not somebody's press
+  this->display_->make_call().set_state(on).set_transition_length(0).perform();
+  this->night_turning_ = false;
+}
+
+void GamedayComponent::night_turn_(::espn::Night next) {
   const std::string until = ::espn::night_clock12(this->night_.end);
   switch (next) {
     case ::espn::Night::DIM:
@@ -4089,6 +4138,13 @@ void GamedayComponent::night_tick_() {
   this->night_now_ = next;
   this->fire_action_("guard");  // pages/guard.yaml applies the brightness
   this->rebuild_state_(&this->last_fields_);
+}
+
+// Off in the night hours for any reason is off through a restart there, the
+// nightly update's among them. After the game's own sleep has its mark too.
+void GamedayComponent::save_night_light_() {
+  const bool theirs = this->night_now_ != ::espn::Night::DAY && !this->display_on();
+  night_skip_rtc.light = this->night_light_.off ? NIGHT_LIGHT_OURS : theirs ? NIGHT_LIGHT_THEIRS : 0;
 }
 
 bool GamedayComponent::night_skip(const char *why) {
@@ -4122,6 +4178,8 @@ void GamedayComponent::save_night_skip_() {
 
 bool GamedayComponent::asleep_at_boot() {
   forget_rtc_after_power();
+  if (night_skip_rtc.light == NIGHT_LIGHT_OURS || night_skip_rtc.light == NIGHT_LIGHT_THEIRS)
+    return true;
   if (!wake_mark_known(wake_rtc.mark))
     return false;
   ::espn::WakeState s;
@@ -4155,11 +4213,16 @@ void GamedayComponent::set_wake_(const ::espn::WakePrefs &p) {
 
 // Every turn of the Power switch, from anywhere: the page, the remote, Home
 // Assistant, a team pick, or the wake itself. Any turn on ends a sleep After
-// the game started. The one at boot (ALWAYS_ON) comes before setup() and
-// doesn't, so the restart can turn the panel back off.
+// the game started, and in the night hours the rest of that night. The one at
+// boot (RESTORE_AND_ON) comes before setup() and doesn't, so the restart can
+// turn the panel back off.
 void GamedayComponent::set_power(bool on) {
   this->power_on_ = on;
-  if (!on && this->wake_loaded_ && this->wake_state_.lit) {
+  if (on && this->wake_loaded_ && !this->night_turning_)
+    this->night_skip("turning the panel on");
+  if (!on && this->night_bye_up())
+    this->night_tick_();  // somebody was quicker: the goodnight goes, and the morning leaves it off
+  if (!on && this->wake_loaded_ && this->wake_state_.lit && !this->night_light_.off) {
     // Off and on again between two of the wake's checks still counts: the
     // owner has the panel now, so a game called off no longer turns it off.
     ::espn::wake_unlit(this->wake_state_);
@@ -4257,29 +4320,40 @@ void GamedayComponent::wake_tick_() {
     return;
   const ::espn::WakeInputs in = this->wake_inputs_();
   const bool was_asleep = this->wake_state_.asleep;
-  switch (::espn::wake_step(this->wake_, this->wake_state_, in)) {
+  const bool night_had = this->night_light_.off;
+  const ::espn::WakeStep step = ::espn::wake_step(this->wake_, this->wake_state_, in);
+  const ::espn::WakeLight light = ::espn::wake_light(step, this->wake_state_, this->night_light_, this->power_on_,
+                                                     this->night_now_ == ::espn::Night::DARK);
+  switch (step) {
     case ::espn::WakeStep::WAKE:
-      if (this->power_on_) {
-        ESP_LOGD(TAG, "Game-day wake: a game is near and the panel is already on");
+      if (light == ::espn::WakeLight::NONE) {
+        ESP_LOGD(TAG, "Game-day wake: a game is near and the panel is %s",
+                 this->night_light_.off ? "dark for the night until it is live" : "already on");
       } else {
         if (in.owner_live)
           ESP_LOGI(TAG, "Game-day wake: a game of yours is live, turning the panel on");
         else
           ESP_LOGI(TAG, "Game-day wake: a game starts in %d min, turning the panel on",
                    (int) ((in.kick > in.now ? in.kick - in.now : 0) / 60));
+        this->night_turning_ = true;  // a dim night stays dim
         this->fire_action_("wake_on");
+        this->night_turning_ = false;
       }
       break;
     case ::espn::WakeStep::SLEEP:
-      if (this->power_on_) {
+      if (light == ::espn::WakeLight::OFF) {
         ESP_LOGI(TAG, "Game-day wake: the game is over or called off, turning the panel off as After the game asks");
         this->fire_action_("wake_off");
-      } else {
-        this->wake_state_.asleep = false;  // the owner turned it off already: nothing to undo later
+      } else if (night_had) {
+        ESP_LOGI(TAG, "Game-day wake: the game is over or called off, so the panel stays off after the night too");
       }
       break;
     case ::espn::WakeStep::NONE:
       break;
+  }
+  if (night_had != this->night_light_.off) {
+    this->save_night_light_();
+    this->rebuild_state_(&this->last_fields_);
   }
   this->save_wake_state_();
   // A Live games board on another game, anyone's, keeps that game: the
@@ -5039,7 +5113,7 @@ void GamedayComponent::standby_tick_() {
 bool GamedayComponent::standby_read_due_() const {
   // Lit, this is the picked Weather or Flights page's watch on the owner's games.
   const bool watch = !this->standby_ && this->games_watch_();
-  const bool night_dark = this->power_on_ && this->display_on();
+  const bool night_dark = this->night_light_.off;
   if (!watch && !night_dark && !this->wake_.on)
     return false;
   if (!this->clock_set_() || this->time_ == nullptr)
@@ -9778,7 +9852,10 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["nightend"] = ::espn::night_time_text(this->night_.end);
   doc["nightscreen"] = this->night_.screen_off == 0;
   doc["nightlevel"] = this->night_.level;
-  doc["night_now"] = ::espn::night_word(this->night_now_);
+  // "off" only while the schedule has the light off: one somebody else turned
+  // off isn't the night's, and stays off in the morning.
+  const bool night_mine = this->night_now_ != ::espn::Night::DARK || this->night_light_.off;
+  doc["night_now"] = night_mine ? ::espn::night_word(this->night_now_) : "";
   // Game-day wake (wake.h). wake_now is what After the game is doing: ""
   // (nothing), "asleep" (it turned the panel off) or "clock".
   doc["wake"] = this->wake_.on != 0;

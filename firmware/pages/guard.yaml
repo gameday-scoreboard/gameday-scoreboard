@@ -42,7 +42,7 @@ script:
       # for QC handing a switched-off panel back (qc_stop).
       - if:
           condition:
-            lambda: 'return id(gameday_ctl).display_on() || id(qc_active);'
+            lambda: 'return id(qc_active) || id(gameday_ctl).lit_past_night(espn::night_rule_on(id(qc_active), id(reg_active), id(boot_hold), id(gd_networks).in_setup()));'
           then:
             - hub75.set_brightness:
                 id: matrix
