@@ -47,13 +47,13 @@ If the app says your phone is on a different network from the panel and the pane
 
 The panel remembers up to five Wi-Fi networks, like your home, a phone hotspot and a friend's house. At start-up it joins whichever saved network it can see, trying the last one that worked first. Set it up on a phone hotspot for a tailgate and it still knows your home network when you get back.
 
-**Wi-Fi networks** on the device page's Device tab lists the saved networks, in the order the panel tries them, with **Connected** beside the one it's on, or **Tried first** beside the top one. **Forget** takes a network off the list. Forget the network the panel is on and it moves to your other saved networks straight away, no restart needed. The device page asks first and names the one it moves to, like "Forget Home? The panel moves to iPhone now.", and the panel joins it within a few seconds. It tries the next network on the list first, then any other saved network it can see. If that network is somewhere else, like a phone hotspot, the device page loses the panel while it moves; open it again from a phone or laptop on the new network. If none of the other saved networks is in range, the panel says **Lost Wi-Fi** with the name of the network it tries next until it finds one, and the app can reach it over Bluetooth to give it a network (see below).
+**Wi-Fi networks** on the device page's Device tab lists the saved networks, in the order the panel tries them, with **Connected** beside the one it's on, or **Tried first** beside the top one. **Forget** takes a network off the list. Forget the network the panel is on and it moves to your other saved networks straight away, no restart needed. The device page asks first and names the one it moves to, like "Forget Home? The panel moves to iPhone now.", and the panel joins it within a few seconds. The list shows **Connected** beside it once it has. It tries the next network on the list first, then any other saved network it can see. If that network is somewhere else, like a phone hotspot, the device page loses the panel while it moves; open it again from a phone or laptop on the new network. If none of the other saved networks is in range, the panel says **Lost Wi-Fi** with the name of the network it tries next until it finds one, and the app can reach it over Bluetooth to give it a network (see below).
 
 If it's the only saved network, the panel stays on it, and the device page says so before you confirm. It joins that network again after a restart and puts it back on the list, and adding another network puts it back on the list too, at the top. To take the panel off it, use [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi).
 
 A network saved on the hotspot's setup page goes on the list only once the panel joins it, in case its name or password was mistyped, and a new password for a saved network doesn't replace the one that worked until then. The panel tries it for a minute, then goes back to your saved networks, so a typo made while your router is down doesn't keep it off Wi-Fi once the router is back. If the panel restarts before it joins, it tries the new network or password first for a minute again, then goes back to your saved networks. A typo never shows on the device page or pushes a saved network off a full list.
 
-When the list is full, adding a sixth network drops the one at the bottom. The panel always keeps one network to join, so forgetting the last one doesn't take it off Wi-Fi. [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi) keeps the saved networks. Only [Factory reset](/using/buttons-and-resets/#factory-reset) clears them.
+When the list is full, adding a sixth network drops the one at the bottom. The panel always keeps one network to join, so forgetting the last one doesn't take it off Wi-Fi. If the app then gives it a wrong name or password, the panel goes back to that network. [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi) keeps the saved networks. Only [Factory reset](/using/buttons-and-resets/#factory-reset) clears them.
 
 ## Adding a network
 
@@ -70,7 +70,7 @@ Taking the panel somewhere new? Add that network on the device page before you g
 ### Add a network from the device page
 
 1. Open **Wi-Fi networks** on the device page's Device tab and tap **Add network**.
-2. Wait a few seconds while the panel looks for networks. **Networks nearby** lists the ones it can see, strongest first, with how strong each signal is. Tap one to fill in its name. Not in the list? Type the name in **Network name**.
+2. Wait a few seconds while the panel looks for networks. **Networks nearby** lists the ones it can see, strongest first, with how strong each signal is. Tap one to fill in its name, exactly as the network has it, even a space at its start or end. Not in the list? Type the name in **Network name**. Spaces at the start or end of a typed name are left off.
 3. Enter the password and tap **Save**. A network marked **Open** has no password, so leave it blank.
 
 The list only shows 2.4 GHz networks, because those are the only ones the panel can join. It leaves out the network the panel is on, and marks the ones it already knows **Saved**. Tap **Look again** to scan again, for example after you turn on a phone hotspot. The panel stays on its Wi-Fi while it looks.
@@ -107,6 +107,8 @@ A short drop, like a mesh system moving the panel to another access point, doesn
 - Without the app, join the panel's **Game Day** hotspot as above. It comes up within a few minutes of the panel losing Wi-Fi.
 
 When the network comes back, the panel rejoins and the board comes back by itself.
+
+Sometimes the panel stays joined to the Wi-Fi but nothing gets through, as when a mesh point loses its link to the router. When nothing has answered for half an hour, the panel leaves the network and joins it again, which usually clears it. It does this at most once every 4 hours, and never while it's switching networks, in setup or installing an update. If the network can't give the panel an address when it joins again, it goes on as after any drop above: **Lost Wi-Fi**, one restart after a minute, and back by itself when the network is.
 
 When the panel starts up and can't find its Wi-Fi, as after a power cut while the router is still starting, it says **Waiting for** the network and **Power cut? Routers take a few minutes to start** for its first 3 minutes, then **Lost Wi-Fi**. Bluetooth and the hotspot come on at the usual times meanwhile.
 

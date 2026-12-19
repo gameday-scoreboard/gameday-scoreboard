@@ -1,0 +1,91 @@
+// Host stand-in for components/improv_ble, for test_saved_networks.cpp: a
+// setup from the app over Bluetooth, as far as it touches the Wi-Fi
+// component. send() is the app's name and password arriving
+// (process_incoming_data_()), give_up() its 30 second timeout
+// (on_wifi_connect_timeout_() for a panel that had a network) and
+// succeeded() the join it reports (check_wifi_connection_()). The test moves
+// the clock between them.
+#pragma once
+
+#include <functional>
+#include <string>
+
+#include "esphome/components/wifi/wifi_component.h"
+
+namespace esphome::improv {
+enum State { STATE_STOPPED, STATE_AWAITING_AUTHORIZATION, STATE_AUTHORIZED, STATE_PROVISIONING, STATE_PROVISIONED };
+}  // namespace esphome::improv
+
+namespace esphome::improv_ble {
+
+class ImprovBLEComponent {
+ public:
+  void set_restore_networks(std::function<bool()> &&restore) { this->restore_networks_ = std::move(restore); }
+  void set_setup_mode(bool) {}
+  void set_has_saved_network(bool) {}
+  void remember_sta(const wifi::WiFiAP &) {}
+  improv::State get_improv_state() const { return this->state_; }
+  // What each scan off Wi-Fi told the advert (lost_reason.h), counted.
+  void note_lost_scan(bool seen, bool hidden) {
+    (seen ? this->scans_seen : hidden ? this->scans_only_hidden : this->scans_not_seen)++;
+  }
+  int scans_seen{0};
+  int scans_not_seen{0};
+  int scans_only_hidden{0};
+  // Whether a network not saved yet is being tried, which keeps its failed
+  // joins out of the advert (lost_reason.h), and how many tries began. A
+  // restart ends one too.
+  void set_trying_unsaved(bool trying) {
+    if (trying)
+      this->unsaved_tries++;
+    this->unsaved = trying;
+  }
+  bool unsaved{false};
+  int unsaved_tries{0};
+
+  void send(const char *ssid, const char *password) {
+    auto *w = wifi::global_wifi_component;
+    this->connecting_.set_ssid(ssid);
+    this->connecting_.set_password(password);
+    if (this->state_ != improv::STATE_PROVISIONING)
+      this->restore_ = w->get_sta();
+    w->set_sta(this->connecting_);
+    w->radio = this->connecting_;  // start_connecting()
+    this->state_ = improv::STATE_PROVISIONING;
+  }
+  // Keep in step with on_wifi_connect_timeout_() in
+  // components/improv_ble/improv_ble_component.cpp.
+  void give_up() {
+    auto *w = wifi::global_wifi_component;
+    wifi::WiFiAP back = this->restore_;
+    if (this->restore_networks_) {
+      // A hand-back that ended the hotspot page's try goes to the front
+      // saved network, not the network typed there. No list handed back:
+      // the network the setup began on becomes the live list.
+      const bool was_unsaved = this->unsaved;
+      if (!this->restore_networks_())
+        w->set_sta(this->restore_);
+      if (was_unsaved && !this->unsaved && !w->get_sta().get_ssid().empty())
+        back = w->get_sta();
+    } else {
+      w->set_sta(this->restore_);
+    }
+    w->radio = back;  // start_connecting()
+    this->state_ = improv::STATE_AUTHORIZED;
+  }
+  void succeeded() {
+    wifi::global_wifi_component->save_wifi_sta(this->connecting_.get_ssid().c_str(),
+                                               this->connecting_.get_password().c_str());
+    this->state_ = improv::STATE_PROVISIONED;
+  }
+
+ protected:
+  improv::State state_{improv::STATE_AUTHORIZED};
+  wifi::WiFiAP connecting_;
+  wifi::WiFiAP restore_;
+  std::function<bool()> restore_networks_;
+};
+
+inline ImprovBLEComponent *global_improv_component = nullptr;
+
+}  // namespace esphome::improv_ble

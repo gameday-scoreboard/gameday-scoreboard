@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
+#include <new>
 #include <string>
 
 #include "espn_parse.h"
@@ -805,12 +806,6 @@ inline void fill_plane_filter(JsonObject a) {
     a[k] = true;
 }
 
-// adsb.lol lists the planes under "ac", readsb and tar1090 under "aircraft".
-inline void fill_sky_filter(JsonDocument &f) {
-  fill_plane_filter(f["ac"].add<JsonObject>());
-  fill_plane_filter(f["aircraft"].add<JsonObject>());
-}
-
 inline void fill_route_filter(JsonDocument &f) {
   JsonObject r = f["response"]["flightroute"].to<JsonObject>();
   r["callsign"] = true;
@@ -925,45 +920,115 @@ inline void sky_insert(Sky &s, const Plane &p) {
   s.p[at] = p;
 }
 
+// The read parse_sky fills while the list streams in, kept in the JSON
+// documents' memory (PSRAM on the panel), so a reply cut off part way
+// leaves the caller's last read as it was.
+class SkyRead {
+ public:
+  SkyRead() : s_(static_cast<Sky *>(json_allocator()->allocate(sizeof(Sky)))) {
+    if (this->s_ != nullptr)
+      new (this->s_) Sky();
+  }
+  ~SkyRead() {
+    if (this->s_ != nullptr)
+      json_allocator()->deallocate(this->s_);
+  }
+  SkyRead(const SkyRead &) = delete;
+  SkyRead &operator=(const SkyRead &) = delete;
+  Sky *get() const { return this->s_; }
+
+ private:
+  Sky *s_;
+};
+
+// Reads the list of aircraft that comes next into s, one plane at a time
+// through filter into doc. limit is the nesting left, as JsonWalk counts it.
+template<typename TWalk>
+bool sky_list(TWalk &w, JsonDocument &doc, JsonVariantConst filter, uint8_t limit, float home_lat, float home_lon,
+              float radius_km, Sky &s) {
+  s.n = 0;
+  s.heard = 0;
+  s.airborne = 0;
+  if (!w.enter('[', limit))
+    return false;
+  Plane p;
+  float seen;
+  for (bool first = true; w.next_item(first);) {
+    if (!w.value(doc, filter, limit))
+      return false;
+    if (!read_plane(doc.as<JsonObjectConst>(), p, seen))
+      continue;
+    plane_advance(p, seen, home_lat, home_lon);
+    if (!(p.dist_km <= radius_km))
+      continue;
+    if (s.heard < UINT16_MAX)
+      s.heard++;
+    if (!p.ground && s.airborne < UINT16_MAX)
+      s.airborne++;
+    sky_insert(s, p);
+  }
+  return !w.failed();
+}
+
 }  // namespace detail
 
 // Parses a list of aircraft, adsb.lol's or a receiver's, into out: the planes
 // within radius_km of home, each moved on by the age of its position. False
 // when the document has no list of aircraft; out is untouched then.
+// The list ("ac" from adsb.lol, "aircraft" from readsb or tar1090) is walked
+// as it streams in and each plane is deserialized on its own, so a read holds
+// one plane's document at a time: a busy 43 nm reply over DFW at midday, 132
+// planes, held 74,276 B as one document on the host, over the JSON ceiling.
+// As in a whole document, "ac" wins over "aircraft" and a later key replaces
+// an earlier one. One case differs: a document with both lists that then
+// sets "ac" to something other than a list reads as having no list.
 template<typename TInput>
 bool parse_sky(TInput &input, float home_lat, float home_lon, float radius_km, Sky &out) {
+  detail::JsonWalk<TInput> w(input);
   JsonDocument filter(detail::json_allocator());
-  detail::fill_sky_filter(filter);
+  detail::fill_plane_filter(filter.to<JsonObject>());
+  // Give back the rest of the filter's first block, most of its 4 KB.
+  filter.shrinkToFit();
   JsonDocument doc(detail::json_allocator());
-  DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
-                                             DeserializationOption::NestingLimit(10));
-  if (err)
+  detail::SkyRead read;
+  if (read.get() == nullptr)
     return false;
-  JsonArrayConst list = doc["ac"];
-  if (list.isNull())
-    list = doc["aircraft"];
-  if (list.isNull())
+  // Which key's list read holds, and whether the last "ac" was a list.
+  enum class From : uint8_t { NONE, AC, AIRCRAFT };
+  From from = From::NONE;
+  bool ac_list = false;
+  char key[10];
+  // ArduinoJson's NestingLimit as the whole-document read had it.
+  uint8_t root = 10;
+  if (!w.enter('{', root))
     return false;
-  out.n = 0;
-  out.heard = 0;
-  out.airborne = 0;
-  Plane p;
-  float seen;
-  for (JsonObjectConst a : list) {
-    if (!detail::read_plane(a, p, seen))
+  for (bool first = true; w.next_key(first, key, sizeof(key));) {
+    const bool ac = strcmp(key, "ac") == 0;
+    if (!ac && strcmp(key, "aircraft") != 0) {
+      w.skip(root);
       continue;
-    plane_advance(p, seen, home_lat, home_lon);
-    if (!(p.dist_km <= radius_km))
+    }
+    const From mine = ac ? From::AC : From::AIRCRAFT;
+    const bool list = w.peek() == '[';
+    if (ac)
+      ac_list = list;
+    if (!list || (!ac && ac_list)) {
+      if (from == mine)
+        from = From::NONE;
+      w.skip(root);
       continue;
-    if (out.heard < UINT16_MAX)
-      out.heard++;
-    if (!p.ground && out.airborne < UINT16_MAX)
-      out.airborne++;
-    detail::sky_insert(out, p);
+    }
+    if (!detail::sky_list(w, doc, filter.as<JsonVariantConst>(), root, home_lat, home_lon, radius_km, *read.get()))
+      break;
+    from = mine;
   }
-  if (out.airborne > 0)
-    while (out.n > 0 && out.p[out.n - 1].ground)
-      out.n--;
+  if (w.failed() || from == From::NONE)
+    return false;
+  Sky &s = *read.get();
+  if (s.airborne > 0)
+    while (s.n > 0 && s.p[s.n - 1].ground)
+      s.n--;
+  out = s;
   return true;
 }
 

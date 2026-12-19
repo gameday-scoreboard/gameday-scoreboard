@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "big_board.h"
 #include "other_scores.h"
 
 using namespace espn;
@@ -184,6 +185,52 @@ static void test_row() {
   CHECK_STR(r.status, "Postponed");
 }
 
+// One big game's clock row before the start and after the end
+// (big_board.h). Expected texts are ESPN's short details and the December
+// 2026 calendar (the 16th is a Wednesday, the 19th a Saturday).
+static void test_big_board_word() {
+  char w[11];
+  const struct tm now = dec(16, 18, 0);
+  GameSnapshot g = game("1", GameState::PRE, 1, "DAL", "PHI", true);
+  big_board_word(w, sizeof(w), g, dec(16, 19, 20), now);
+  CHECK_STR(w, "7:20 PM");
+  big_board_word(w, sizeof(w), g, dec(19, 12, 30), now);
+  CHECK_STR(w, "Sat 12:30P");
+  g.time_tbd = true;
+  big_board_word(w, sizeof(w), g, dec(19, 0, 0), now);
+  CHECK_STR(w, "Sat TBD");
+  g.time_tbd = false;
+  g.kickoff_epoch = 0;  // no start known: nothing to say
+  big_board_word(w, sizeof(w), g, dec(19, 12, 30), now);
+  CHECK_STR(w, "");
+  g = game("2", GameState::POST, 1, "DAL", "PHI", true);
+  g.short_detail = "Final";
+  big_board_word(w, sizeof(w), g, dec(16, 12, 0), now);
+  CHECK_STR(w, "Final");
+  g.short_detail = "Final/OT";
+  big_board_word(w, sizeof(w), g, dec(16, 12, 0), now);
+  CHECK_STR(w, "Final/OT");
+  g.short_detail = "FT";  // soccer
+  big_board_word(w, sizeof(w), g, dec(16, 12, 0), now);
+  CHECK_STR(w, "FT");
+  g.short_detail = "";  // ESPN gave none
+  big_board_word(w, sizeof(w), g, dec(16, 12, 0), now);
+  CHECK_STR(w, "Final");
+  g.short_detail = "Postponed";
+  big_board_word(w, sizeof(w), g, dec(16, 12, 0), now);
+  CHECK_STR(w, "Postponed");
+  g.short_detail = "Final/2OT, Delayed";  // longer than the row: cut at ten
+  big_board_word(w, sizeof(w), g, dec(16, 12, 0), now);
+  CHECK(strlen(w) == 10);
+  g = game("3", GameState::IN, 1, "DAL", "PHI", true);  // the clock has the row
+  g.short_detail = "4:12 - 3rd";
+  big_board_word(w, sizeof(w), g, dec(16, 12, 0), now);
+  CHECK_STR(w, "");
+  GameSnapshot none;  // no game
+  big_board_word(w, sizeof(w), none, dec(16, 12, 0), now);
+  CHECK_STR(w, "");
+}
+
 static void test_list() {
   const struct tm now = dec(8, 20, 15);
   GameSnapshot fin_old = game("f1", GameState::POST, 50, "A", "B", false);
@@ -239,11 +286,45 @@ static void test_list() {
   CHECK(v.n == 0);
 }
 
+// The clock an empty list shows. Expected texts are from the December 2026
+// calendar (the 16th is a Wednesday, the 20th a Sunday) and the 12-hour clock.
+static void test_clock() {
+  OtherClock c;
+  other_clock(c, dec(16, 21, 43));
+  CHECK_STR(c.time, "9:43");
+  CHECK_STR(c.ampm, "PM");
+  CHECK_STR(c.date, "Wednesday, Dec 16");
+  other_clock(c, dec(20, 0, 5));  // just past midnight is 12, AM
+  CHECK_STR(c.time, "12:05");
+  CHECK_STR(c.ampm, "AM");
+  CHECK_STR(c.date, "Sunday, Dec 20");
+  other_clock(c, dec(19, 12, 0));  // noon is 12, PM
+  CHECK_STR(c.time, "12:00");
+  CHECK_STR(c.ampm, "PM");
+  CHECK_STR(c.date, "Saturday, Dec 19");
+  other_clock(c, dec(31, 23, 59));
+  CHECK_STR(c.time, "11:59");
+  CHECK_STR(c.date, "Thursday, Dec 31");
+  other_clock(c, dec(32, 9, 7));  // January 1, 2027, a Friday
+  CHECK_STR(c.time, "9:07");
+  CHECK_STR(c.ampm, "AM");
+  CHECK_STR(c.date, "Friday, Jan 1");
+  // The longest date line fits the area's 128 px in 6 px letters.
+  struct tm longest = dec(30, 10, 0);
+  longest.tm_wday = 3;  // a Wednesday the 30th, as in September 2026
+  longest.tm_mon = 8;
+  other_clock(c, longest);
+  CHECK_STR(c.date, "Wednesday, Sep 30");
+  CHECK(strlen(c.date) * 6 <= 128);
+}
+
 int main() {
+  test_clock();
   test_live_status();
   test_start_text();
   test_row();
   test_list();
+  test_big_board_word();
   printf("other scores: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

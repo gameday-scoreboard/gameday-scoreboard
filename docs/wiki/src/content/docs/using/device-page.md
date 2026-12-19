@@ -1,6 +1,6 @@
 ---
 title: "The device page"
-description: "The web page your panel serves: a live copy of the board, the team chooser, every setting and firmware updates, in five tabs."
+description: "The web page your panel serves: a live copy of the board, the team chooser, every setting and firmware updates, in four tabs, five with a picture library."
 sidebar:
   order: 2
 ---
@@ -15,7 +15,7 @@ Everything on the page is a web request to the panel, so a script or a command o
 
 If a change doesn't get through, the page says **Device did not respond** and the switch, dropdown, number, slider, time or day goes back to what the panel has. A panel that takes a change and doesn't answer within 8 seconds, as one losing power does, counts the same, and the changes you made after it go on to the panel instead of waiting behind it. A banner, **Show on panel** for the FCC information and **Send a test event** say they happened only once the panel has answered. A team, golfer or fighter you tapped stays as it was too, and the page says **Added** or **Following** only once the panel has the change. A message, list address or webhook address you typed stays in its box, so press **Save** again. So does a weather town or an ADS-B receiver address, and both also stay while you change other settings before pressing **Look up** or **Save**.
 
-The page is split into five tabs: **Home**, **Teams**, **Display**, **Customize** and **Device**, described below. A Waveshare board with a storage area has a sixth, **Pictures**, between **Customize** and **Device**: your [picture library](/using/pictures/#the-picture-library). On a phone they sit in a bar at the bottom of the screen; on a computer they're under the panel's name at the top. The open tab is kept in the page's address, so a reload stays on it. Each setting has one short line on the page, and the full rules are here in the docs. The page fits a phone's screen.
+The page is split into four tabs: **Home**, **Teams**, **Display** and **Device**, described below, the same as the Game Day app. A Waveshare board with a storage area has a fifth, **Pictures**, between **Teams** and **Display**: your [picture library](/using/pictures/#the-picture-library). On a phone they sit in a bar at the bottom of the screen; on a computer they're under the panel's name at the top. The open tab is kept in the page's address, so a reload stays on it. Each setting has one short line on the page, and the full rules are here in the docs. The page fits a phone's screen.
 
 ## The header
 
@@ -31,7 +31,7 @@ The board mirrors the panel: both logos, the score, the game clock, down and dis
 
 When nothing is on, the board says why, like **No upcoming game for this team**, **No live games right now** or **None of your favorites has a game coming up**.
 
-When the panel shows a page other than the Scoreboard, the board shows the panel's own screen in place of the game, live, as LED dots, with **Live from your panel** above it: the planes on Flights, the sky on Weather, the clock. The dots shrink to fit, so a 256x64 screen shows whole on a phone. Effects can't be copied that way, so on Effects the board names the effect that's playing, like **Playing the Matrix effect**, and the next one as soon as an effect playlist moves on. It updates about twice a second while the page is open in front of you, and the panel stops sending once nobody has looked for 30 seconds. A panel on older firmware names the page instead, like **Showing flights**, and draws the Smart board's four rows in their colors. On the Smart board the rows show under **Showing**, where **Edit** or **Add** on a row changes its words and color (see [Smart board](/using/smart-board/#the-rows)). Pick **Scoreboard** under **Showing** to put the game back on the panel and the board.
+When the panel shows a page other than the Scoreboard, the board shows the panel's own screen in place of the game, live, as LED dots, with **Live from your panel** above it: the planes on Flights, the sky on Weather, the clock. The dots shrink to fit, so a 256x64 screen shows whole on a phone. Effects can't be copied that way, so on Effects the board names the effect that's playing, like **Playing the Matrix effect**, and the next one as soon as an effect playlist moves on. While the panel's screen is dark, with **Panel on** off or the night schedule's screen off, the board says **The panel's screen is off** in place of the last picture, and the live screen comes back when the panel lights. It updates about twice a second while the page is open in front of you, and the panel stops sending once nobody has looked for 30 seconds. A panel on older firmware names the page instead, like **Showing flights**, and draws the Smart board's four rows in their colors. On the Smart board the rows show under **Showing**, where **Edit** or **Add** on a row changes its words and color (see [Smart board](/using/smart-board/#the-rows)). Pick **Scoreboard** under **Showing** to put the game back on the panel and the board.
 
 Two warnings can appear on the board:
 
@@ -58,7 +58,7 @@ Under it, **Showing** picks the page the panel shows, by picture: a tile for eac
 
 **F1**, **Golf** and **UFC** aren't pages under **Showing**: they're sports you follow, set up on their cards on the Teams tab, and the Scoreboard puts them up while they're on (see [F1](/using/f1/), [Golf](/using/golf/#the-golf-page) and [UFC](/using/ufc/)).
 
-**Effects**: one of 52 moving patterns fills the panel in place of the scoreboard, and **Effect**, **Palette**, **Speed** and **Intensity** controls appear under **Showing** while it is the page showing. The board comes back when you pick the Scoreboard again, or when the panel has something to tell you. Once you have an effect playlist, an **Effect playlist** picker there starts or stops one; you make them on the Customize tab under **Effect playlists**. See [Effects](/using/effects/).
+**Effects**: one of 52 moving patterns fills the panel in place of the scoreboard, and **Effect**, **Palette**, **Speed** and **Intensity** controls appear under **Showing** while it is the page showing. The board comes back when you pick the Scoreboard again, or when the panel has something to tell you. Once you have an effect playlist, an **Effect playlist** picker there starts or stops one; you make them on the Display tab under **Effect playlists**. See [Effects](/using/effects/).
 
 A line under the board says **Running warm** or **Power dipped** while the panel shows that mark in its corner, with one sentence on what to do and no button. The panel stays at your brightness for both, so there is nothing to clear. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
 
@@ -79,6 +79,10 @@ Two cards pick what the panel follows, each with one line on what it does: **Fav
 The line under them says why the panel shows what it shows, like **None of your teams are playing. Showing their next games.** or **Dallas Cowboys are on**. With no favorites it offers **Add a team**. In Favorite teams with [playlists](/using/favorites/#playlists), **Playing** there picks the playlist the panel plays. With a playlist that holds [sports](/using/favorites/#sports-in-a-playlist) playing, the line names it and its sports, like **Playing your Sunday playlist: live NFL games, and its teams while they play**.
 
 In Live games, a row of league chips picks the leagues Live games chooses from. Until you pick, it follows the leagues of your favorites; **Back to automatic** goes back to that.
+
+### Banner
+
+The last card on Home puts your words over whatever the panel shows, for **Seconds on screen** (10 to start). **Show** puts it up and **Take down** takes it down early. See [Your own messages](/using/messages/#a-banner).
 
 ## Teams
 
@@ -136,22 +140,17 @@ The chooser is for favorites only.
 
 ## Display
 
-### Screen
+Display holds how the panel looks, in the same groups as the app: **During a game**, **Between games**, **Pages** and **Schedule**. On a panel with a picture library, **What plays when** sits between **Between games** and **Pages**.
+
+### During a game
+
+#### Ticker
+
+What scrolls along the bottom of the panel during a game. The switches all start on except **Other games' scores**. See [The ticker](/using/ticker/).
 
 | Setting | What it does |
 | --- | --- |
 | **Ticker speed** | How fast the ticker scrolls, 1 to 20. A new panel starts at 10. See [The ticker](/using/ticker/#ticker-speed). |
-| **Night schedule** | Off to start. Dims the panel, or turns the screen off, between **Starts at** and **Ends at**. **Screen at night** On keeps it lit at **Night brightness**, Off turns it dark. A live game of your team or a favorite keeps it at normal brightness. The remote, a team pick or **Panel on** turns it off for the rest of the night. See [Night schedule](/using/brightness-and-clock/#night-schedule). |
-| **Game-day wake** | Off to start. Turns a panel you switched off back on before a game of your team or a favorite, **Turns on** 5 minutes to 2 hours before (15 to start). See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game). |
-| **After the game** | What the panel does once the final has been up a while: **Stay on the scoreboard** (to start), **Turn off**, **Show the clock**, **Show the Smart board**, **Show effects**, **Show flights** or **Show the weather** until your next game is close. |
-| **Holiday effects** | On to start, and only shown with **Show effects**. On July 4, Halloween and December 24 to 26, the effect between games is the holiday's. See [Holiday effects](/using/effects/#holiday-effects). |
-
-### Ticker
-
-What scrolls along the bottom of the panel during a game. All of them start on except **Other games' scores**. See [The ticker](/using/ticker/).
-
-| Setting | What it does |
-| --- | --- |
 | **Down and distance** | Football: the down, yards to go and where the ball is. |
 | **Count and at-bat** | Baseball: the count, outs, pitcher and batter. |
 | **Match stats** | Soccer: goals, cards, possession and shots. |
@@ -162,16 +161,16 @@ What scrolls along the bottom of the panel during a game. All of them start on e
 
 Only the switches for sports your panel follows are shown. Hockey and basketball have no game situation line, so they have no switch of their own.
 
-### Live pictures
+#### Live pictures
 
-Drawn in the row under the clock during a game, on a 128-wide board (not on a single 64x64 panel). Both start on. The card is hidden when the panel only follows sports with nothing to turn off here (hockey, baseball, soccer, volleyball).
+Drawn in the row under the clock during a game, on a 128-wide board. A single 64x64 panel has no room for that row, but **Win chance** still turns its halftime and final chart on or off there. Both start on. The card is hidden when the panel only follows sports with nothing to turn off here (hockey, baseball, soccer, volleyball).
 
 | Setting | What it does |
 | --- | --- |
 | **Field strip** | Football: the field across the row, with the ball, the line to gain and the direction of play. See [Football](/using/football/#during-the-game). |
-| **Win chance** | Football and basketball: the row under the clock takes turns with the team ESPN favors in words, like "ND 84% to win", when the game comes up, after a touchdown, field goal or turnover, and when the number moves 10 points or more (basketball: when it comes up and on a move). This switch turns that line on or off. |
+| **Win chance** | Football and basketball: the row under the clock takes turns with the team ESPN favors in words, like "ND 84% to win", when the game comes up, after a touchdown, field goal or turnover, and when the number moves 10 points or more (basketball: when it comes up and on a move). At halftime and the final it also turns on or off the [win chance card](/using/football/#halftime-and-the-final), the whole game drawn as one line, on every panel size. |
 
-### Team records
+#### Team records
 
 Each team's record sits under its logo on a 128-wide board before and after every game (a single 64x64 panel has no room for them). During a game it shares the row with the clock, so a long record like hockey's "16-11-3" can run into "12:30 3rd". **Team records during games** picks what happens then:
 
@@ -183,7 +182,7 @@ Each team's record sits under its logo on a 128-wide board before and after ever
 
 Football's timeout pips and soccer's red card marks stay under the logos either way.
 
-### Celebrations
+#### Celebrations
 
 The panel fills the screen with a splash when someone scores, in the scoring team's color. On a white or pale team color the words are dark so they stay readable. Your team's always show. **Opponent scores too** turns the other side's on or off in football, baseball, hockey, soccer and volleyball, where a set won is the score that splashes. Basketball celebrates the win and, on **Full**, your team's threes, dunks and alley-oops. The other side's show only in Live games, with the switch on.
 
@@ -205,9 +204,9 @@ Each score and each win celebrates once. When ESPN drops a score for a moment an
 
 What the panel shows when no game is on. **Countdown to the next game**, on unless you turn it off, counts down to your next game, like 2d 14h. See [Countdowns](/using/countdowns/).
 
-**Showing now, in this order** lists the cards that are on, in the order they take turns. Tap a card to see what it does, and for **Weather** and **Golf leaderboard** its settings; the **✕** beside it turns it off. **Add a card** lists the cards that are off, under **Game info**, **Sports news** and **More**, each with an **Add** button.
+On the **Cards** card, **Showing now, in this order** lists the cards that are on, in the order they take turns. Tap a card to see what it does, and for **Weather** and **Golf leaderboard** its settings; the **✕** beside it turns it off. **Add a card** lists the cards that are off, under **Game info**, **Sports news** and **More**, each with an **Add** button.
 
-The cards you make yourself, the date countdown, the message card and your pictures, are turned on and off with **Show between games** on their own cards on the Customize tab. While they're on, the list names them under **Also taking turns**, with a link to the Customize tab.
+The cards you make yourself, the date countdown, the message card and your pictures, are turned on and off with **Show between games** on their own cards, under **Cards** in the same group. While they're on, the list names them under **Also taking turns**, with a link down to them.
 
 The cards, in the order they take turns:
 
@@ -216,9 +215,9 @@ The cards, in the order they take turns:
 | **Next game** | The next game's board. Off, the panel shows the [clock](/using/brightness-and-clock/#the-off-season-clock) between games instead, with the next game under the time. |
 | **Clock** | The clock between seasons, when no game is coming up for weeks. Off, the next game's board stays up instead; in Live games with nothing in the last week and no favorite to show, the board says there are no live games. |
 | **Countdown to the next game** | The countdown to your next game. |
-| Date countdown | Your own countdown's turn at the end of every minute. Set and switched on the Customize tab. |
-| Message card | The [message card](/using/messages/)'s turns. Set and switched on the Customize tab. |
-| Pictures | Your [pictures](/using/pictures/)' turns. Added and switched on the Customize tab, or on the Pictures tab of a panel with a picture library; they stay saved while it's off. |
+| Date countdown | Your own countdown's turn at the end of every minute. Set and switched on its own card, below. |
+| Message card | The [message card](/using/messages/)'s turns. Set and switched on its own card, below. |
+| Pictures | Your [pictures](/using/pictures/)' turns. Added and switched on its own card, below, or on the Pictures tab of a panel with a picture library; they stay saved while it's off. |
 | **Game leaders** | Each team's top players at halftime and the final: passing, rushing and receiving in football, points and rebounds in basketball, goals and assists in hockey, the starting pitcher and top hitter in baseball. The card takes a turn with the board and the line score, 10 seconds each: once at halftime, and at the final for as long as the final is up. The panel reads the box score once at halftime and once at the final, never during play. In [Live games](/using/modes/#live-games) with **Switch every** at 15 seconds or less, the card doesn't show while another game is on: there's no time for the read and its turn before the panel moves to it. |
 | **College Top 25** | The AP poll between games while you follow a college football or men's college basketball team. See [College Top 25](/using/top-25/). |
 | **Schedule** | A favorite's next three games, for teams in every league but MLB. See [Schedule and season recap](/using/schedule/). |
@@ -232,18 +231,35 @@ Every card is on to start except News headlines, the Game Day card and Weather (
 
 The **Weather** card holds a **Town or ZIP code** box with **Look up**, the place the panel found, and when the forecast was last read and what it said. Setting a town turns the card on. **Degrees** picks °F, °C or Auto for the card and the kickoff forecast. **Bottom line** picks whether the [Weather page](/using/weather/#the-line-along-the-bottom)'s bottom line takes turns or stays on one thing. **Weather look** picks the page's [look](/using/weather/#pick-a-look): **Sky**, **Big picture**, **Day ahead**, or **Take turns**.
 
-## Customize
+Under **Cards**, the cards you make:
 
-Your own words, pictures and dates on the panel.
-
-- **Banner**: your words over whatever the panel shows, for **Seconds on screen**. **Show** puts it up and **Take down** takes it down early. See [Your own messages](/using/messages/).
 - **Message card**: your own text, or a list from a web address, that takes turns with the scoreboard between games, with **Show it** for how often. See [Your own messages](/using/messages/).
 - **Pictures**: up to 4 of your own pictures or GIFs for the panel to show between games. **Add a picture**, and **Delete** next to each one. See [Pictures](/using/pictures/). A panel with a picture library has its own **Pictures** tab in place of this card.
 - **Date countdown**: a **Name** and a **Day** to count down to, like Christmas, with **Clear the countdown** to remove it. See [Countdowns](/using/countdowns/#your-own-countdown).
+
+Each has a **Show between games** switch at the top, which turns that card's turns on or off.
+
+### What plays when
+
+Only on a panel with a [picture library](/using/pictures/#the-picture-library). It lists when the library's pictures come up, and nothing changes here: each picture is set on the **Pictures** tab. The pictures play **Between games**, in the Pictures card's turns, and the row names them. It says **Off** while the pictures' **Show between games** is off, and says when the message card holds the board between games so they wait. **Open** brings up that picture with its name, **Show now** and **Delete**, or the **Pictures** tab when there are several.
+
+### Pages
+
+Settings for pages you pick under **Showing** on Home.
+
 - **Effect playlists**: up to 4 named lists of effects the panel steps through on its Effects page, each effect with its own palette, speed, intensity and time on screen, and a **Shuffle** switch. **Play** starts one. See [Effects](/using/effects/#effect-playlists).
 - **Flights**: **Within**, **Look** (**Take turns**, **Radar**, **Out the window**, **Flight board** or **The trip**), an optional **ADS-B receiver** and an optional **adsb.lol key** for the Flights page, with a line saying what it's reading. See [Flights](/using/flights/).
 
-The Message card, Pictures and Date countdown each have a **Show between games** switch at the top, which turns that card's turns [between games](#between-games) on or off.
+### Schedule
+
+When the panel turns on, dims and turns off by itself, each on a card of its own.
+
+| Setting | What it does |
+| --- | --- |
+| **Night schedule** | Off to start. Dims the panel, or turns the screen off, between **Starts at** and **Ends at**. **Screen at night** On keeps it lit at **Night brightness**, Off turns it dark. A live game of your team or a favorite keeps it at normal brightness. The remote, a team pick or **Panel on** turns it off for the rest of the night. See [Night schedule](/using/brightness-and-clock/#night-schedule). |
+| **Game-day wake** | Off to start. Turns a panel you switched off back on before a game of your team or a favorite, **Turns on** 5 minutes to 2 hours before (15 to start). See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game). |
+| **After the game** | What the panel does once the final has been up a while: **Stay on the scoreboard** (to start), **Turn off**, **Show the clock**, **Show the Smart board**, **Show effects**, **Show flights** or **Show the weather** until your next game is close. |
+| **Holiday effects** | On to start, and only shown with **Show effects**. On July 4, Halloween and December 24 to 26, the effect between games is the holiday's. See [Holiday effects](/using/effects/#holiday-effects). |
 
 ## Device
 
