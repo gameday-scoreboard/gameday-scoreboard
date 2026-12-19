@@ -7079,7 +7079,7 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   // Halftime and the final: ESPN's headline (a final only) and the scores the
   // panel saw, behind the same switch as the last play.
   this->score_log_.update(g, millis());
-  this->win_charts_.read(g, ::espn::win_clock(this->board_league_(), g));
+  this->win_charts_.read(g, ::espn::win_clock(this->board_league_(), g), this->demo_playing_());
   if (opts.last_play && g.valid && (::espn::at_halftime(g) || (g.state == GameState::POST && g.completed)))
     f.status_text = ::espn::with_score_log(f.status_text, g.state == GameState::POST ? g.headline : "",
                                            this->score_log_.lines(g.event_id));

@@ -12,6 +12,7 @@
 #include <sstream>
 #include <string>
 
+#include "demo.h"
 #include "win_chart.h"
 
 using namespace espn;
@@ -577,6 +578,59 @@ static void test_full_gap() {
   delete cs;
 }
 
+// The demo build's script read the way the panel plays it (demo.h): its steps
+// jump up to 1305 s of game clock, and the final's chart is still one line from
+// kickoff to the right edge.
+static void play_demo(WinCharts *cs, const char *event, League league, bool scripted) {
+  for (const DemoStep &d : kDemoSteps) {
+    GameSnapshot g = football(event, d.period, d.clock, d.win);
+    g.state = d.state;
+    g.completed = d.state == GameState::POST;
+    g.team_home = true;
+    cs->read(g, win_clock(league, g), scripted);
+  }
+}
+
+static int empty_columns(const WinPlot &p) {
+  int n = 0;
+  for (int x = 0; x < p.w; x++)
+    n += p.y[x] < 0;
+  return n;
+}
+
+static void test_demo_script() {
+  const int period = kDemoSteps[kDemoStepCount - 1].period;
+  WinCharts *cs = new WinCharts();
+  for (League league : {League::NFL, League::NCAA}) {
+    const char *event = league == League::NFL ? "demo-1" : "demo-2";
+    play_demo(cs, event, league, true);
+    const WinChart *c = cs->find(event);
+    CHECK(c != nullptr);
+    if (c == nullptr)
+      continue;
+    // Every live step is a point of its own, with no gap before it
+    CHECK(c->n == kDemoStepCount - 2);
+    for (int i = 0; i < c->n; i++)
+      CHECK(!c->gap(i));
+    const WinPlot p = win_plot(*c, true, 128, 42, period, true);
+    CHECK(p.ok && empty_columns(p) == 0);
+    // Kickoff at 55%; 74% from Q1 9:35 (325 s, column 11) to the field goal
+    // at Q1 2:10 (770 s, column 27); halftime's 71% (column 64) up to Q4 8:15
+    // (3105 s, column 110); 96% from Q4 1:20 (3520 s, column 125) to the edge
+    CHECK(p.y[0] == win_row(55, 42) && p.y[10] == win_row(55, 42));
+    CHECK(p.y[11] == win_row(74, 42) && p.y[26] == win_row(74, 42) && p.y[27] == win_row(68, 42));
+    CHECK(p.y[64] == win_row(71, 42) && p.y[109] == win_row(71, 42) && p.y[110] == win_row(91, 42));
+    CHECK(p.y[125] == win_row(96, 42) && p.y[127] == win_row(96, 42));
+    const WinPlot n = win_plot(*c, true, 64, 46, period, true);
+    CHECK(n.ok && empty_columns(n) == 0);
+  }
+  // The same reads from a real game are play the panel missed
+  play_demo(cs, "real", League::NFL, false);
+  const WinChart *r = cs->find("real");
+  CHECK(r != nullptr && r->gap(1) && empty_columns(win_plot(*r, true, 128, 42, period, true)) > 0);
+  delete cs;
+}
+
 int main() {
   test_game_secs();
   test_out_of_range();
@@ -591,6 +645,7 @@ int main() {
   test_gap();
   test_overtime_start();
   test_full_gap();
+  test_demo_script();
   test_due();
   printf("win chart: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
