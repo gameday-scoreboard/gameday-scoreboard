@@ -111,6 +111,19 @@ void ImprovBLEComponent::setup() {
   if (this->authorizer_ != nullptr) {
     this->authorizer_->add_on_state_callback([this](bool state) {
       if (state) {
+        // GAMEDAY: a press while the panel is on its Wi-Fi is for the screen
+        // and opens nothing. Counted, it kept setup open for 3 minutes into
+        // an outage that began soon after, with no press at the panel (bench,
+        // 2026-12-18: a press 16 s before the outage).
+        // A press after the drop counts, also before Bluetooth is on.
+        // Every press that counts is for setup, not the display: also one
+        // before Bluetooth is on, and one with setup already open.
+        const bool on_wifi = wifi::global_wifi_component->is_connected();
+        this->authorizing_press_ = !on_wifi && this->needs_button();
+        if (on_wifi)
+          return;
+        if (this->state_ == improv::STATE_AWAITING_AUTHORIZATION && this->needs_button())
+          ESP_LOGI(TAG, "Button pressed, setup over Bluetooth is open");
         this->authorized_start_ = millis();
         this->identify_start_ = 0;
       }
@@ -272,7 +285,7 @@ void ImprovBLEComponent::loop() {
       break;
     case improv::STATE_AWAITING_AUTHORIZATION: {
 #ifdef USE_BINARY_SENSOR
-      if (this->authorizer_ == nullptr ||
+      if (!this->needs_button() ||  // GAMEDAY: was this->authorizer_ == nullptr
           (this->authorized_start_ != 0 && ((now - this->authorized_start_) < this->authorized_duration_))) {
         this->set_state_(improv::STATE_AUTHORIZED);
       } else {
@@ -287,7 +300,11 @@ void ImprovBLEComponent::loop() {
     }
     case improv::STATE_AUTHORIZED: {
 #ifdef USE_BINARY_SENSOR
-      if (this->authorizer_ != nullptr && now - this->authorized_start_ > this->authorized_duration_) {
+      // GAMEDAY: only a panel that asks for the button times out, and never
+      // while a phone is connected, so an owner typing a password isn't cut
+      // off (upstream: this->authorizer_ != nullptr).
+      if (this->needs_button() && open_links() == 0 &&
+          (this->authorized_start_ == 0 || now - this->authorized_start_ > this->authorized_duration_)) {
         ESP_LOGD(TAG, "Authorization timeout");
         this->set_state_(improv::STATE_AWAITING_AUTHORIZATION);
         return;
@@ -758,6 +775,14 @@ void ImprovBLEComponent::hang_up() {
     esp_ble_gatts_close(server->get_gatts_if(), ids[i]);
 }
 
+bool ImprovBLEComponent::needs_button() const {
+#ifdef USE_BINARY_SENSOR
+  return this->authorizer_ != nullptr && this->has_saved_network_ && !this->setup_mode_;
+#else
+  return false;
+#endif
+}
+
 void ImprovBLEComponent::set_has_saved_network(bool saved) {
   if (this->has_saved_network_ == saved)
     return;
@@ -812,7 +837,8 @@ void ImprovBLEComponent::release_advertising_() {
 improv::State ImprovBLEComponent::get_initial_state_() const {
 #ifdef USE_BINARY_SENSOR
   // If we have an authorizer, start in awaiting authorization state
-  return this->authorizer_ == nullptr ? improv::STATE_AUTHORIZED : improv::STATE_AWAITING_AUTHORIZATION;
+  // GAMEDAY: only when the panel asks for the button (needs_button()).
+  return this->needs_button() ? improv::STATE_AWAITING_AUTHORIZATION : improv::STATE_AUTHORIZED;
 #else
   // No binary_sensor support = no authorizer possible, start as authorized
   return improv::STATE_AUTHORIZED;
@@ -883,6 +909,11 @@ void ImprovBLEComponent::handle_get_wifi_networks_() {
 void ImprovBLEComponent::on_wifi_connect_state(StringRef ssid, std::span<const uint8_t, 6> bssid) {
   if (!ssid.empty()) {
     this->joined_since_handover_ = true;
+    // GAMEDAY: back on Wi-Fi, a press from the last outage opens nothing in
+    // the next one. A press held too long for a click never took its flag,
+    // which would swallow the next click.
+    this->authorized_start_ = 0;
+    this->authorizing_press_ = false;
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
     this->lost_handover_ = false;
     // Not lost_unsaved_: components/saved_networks ends that try once the

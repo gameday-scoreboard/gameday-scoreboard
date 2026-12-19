@@ -82,6 +82,7 @@ struct Panel {
   bool in_setup = false;
   bool was_setup = false;
   bool provisioning = false;
+  bool needs_press = false;  // Bluetooth setup waits for the button
   uint32_t app_failed_ms = 0, switch_failed_ms = 0;
   std::string app_failed_ssid, switch_failed_ssid;
   const char *suffix = "2f6a70";
@@ -116,6 +117,7 @@ struct Panel {
     f.has_sta = this->has_sta;
     f.ap_active = this->ap_active;
     f.in_setup = this->in_setup;
+    f.needs_press = this->needs_press;
     Shot shot{espn::off_wifi_screen(f, this->wide), 0, {}};
     if (shot.s.what == OffWifi::SETUP)
       this->was_setup = true;
@@ -135,7 +137,7 @@ struct Panel {
     else
       name = this->saved.empty() ? this->ssid : this->saved;
     this->name_ = name;
-    shot.l = espn::off_wifi_lines(shot.s, shot.frame, this->wide, this->now, this->name_.c_str());
+    shot.l = espn::off_wifi_lines(shot.s, shot.frame, this->wide, this->now, this->name_.c_str(), "top button");
     return shot;
   }
 
@@ -479,6 +481,27 @@ static void stories() {
     check(p.hold(30 * 60000, [](const Shot &s) {
       return s.s.what == OffWifi::LOST && s.says("Lost Wi-Fi", "Home", "Trying again", "Scan to fix");
     }), "then Lost, naming the saved network, never setup");
+  }
+  {
+    // An outage: Bluetooth comes on waiting for the button, which opens
+    // setup for 3 minutes. The hotspot coming up changes nothing.
+    Panel p;
+    p.has_sta = true;
+    p.ssid = p.saved = p.joined = "Home";
+    p.ever_connected = true;
+    p.now = 600000;
+    check(p.hold(630000, [](const Shot &s) { return s.says("Lost Wi-Fi", "Home", "Trying again", "Scan to fix"); }),
+          "no Bluetooth yet: trying again");
+    p.needs_press = true;
+    p.ap_active = true;
+    check(p.hold(700000, [](const Shot &s) { return s.says("Lost Wi-Fi", "Home", "Press the", "top button"); }),
+          "Bluetooth is on: press the button");
+    p.needs_press = false;
+    check(p.hold(880000, [](const Shot &s) { return s.says("Lost Wi-Fi", "Home", "Trying again", "Scan to fix"); }),
+          "pressed: scan to fix");
+    p.needs_press = true;
+    check(p.hold(900000, [](const Shot &s) { return s.says("Lost Wi-Fi", "Home", "Press the", "top button"); }),
+          "the 3 minutes are up: press again");
   }
 }
 

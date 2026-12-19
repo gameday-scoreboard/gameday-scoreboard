@@ -119,7 +119,14 @@ binary_sensor:
         # switch it off unseen and leave it off in the morning.
         - lambda: |-
             if (id(qc_active)) return;
-            if (id(gameday_ctl).guard_brightness(255) != 0) {
+            // A press for setup over Bluetooth on a panel that lost its
+            // Wi-Fi (improv_ble in gameday-common.yaml) leaves a lit screen
+            // on: it is telling the owner what to do next. A dark one lights.
+            const bool for_setup = improv_ble::global_improv_component != nullptr &&
+                                   improv_ble::global_improv_component->take_authorizing_press();
+            const bool night_dark = id(gameday_ctl).guard_brightness(255) == 0;
+            if (for_setup && id(gameday_ctl).display_on() && !night_dark) return;
+            if (!night_dark) {
               id(gd_display).toggle().perform();
               return;
             }
