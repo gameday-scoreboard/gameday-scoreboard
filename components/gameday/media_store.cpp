@@ -92,7 +92,19 @@ uint32_t file_id(const char *name) {
   return id;
 }
 
+#ifdef ESP_PLATFORM
+int unlink_file(const char *path) { return ::unlink(path); }
+#else
+int unlink_file(const char *path) {
+  return esphome::gameday::media_unlink_hook != nullptr ? esphome::gameday::media_unlink_hook(path) : ::unlink(path);
+}
+#endif
+
 }  // namespace
+
+#ifndef ESP_PLATFORM
+int (*media_unlink_hook)(const char *path) = nullptr;
+#endif
 
 void MediaStore::path_(uint32_t id, uint8_t kind, char *out, size_t n) const {
   snprintf(out, n, "%s/%08x.%s", this->dir_, (unsigned) id, ::espn::pic_kind_name((::espn::PicKind) kind));
@@ -405,8 +417,9 @@ bool MediaStore::read_space_() {
   // The read walks the area under LittleFS's lock, so it runs outside this
   // one: the main loop's find() never waits on it. Only the web server task
   // changes the files after setup, and this runs on it (or in setup), so
-  // nothing moves the figure between the read and its keeping. A read that
-  // fails leaves the kept figure as it was.
+  // nothing moves the figure between the read and its keeping, but for the
+  // main loop finishing a delete its read held up (retry_removes). A read
+  // that fails leaves the kept figure as it was.
   size_t t = 0, u = 0;
   if (this->space_fn_ == nullptr || !this->space_fn_(t, u))
     return false;
@@ -468,9 +481,25 @@ int MediaStore::try_next_turn(uint32_t after, LibItem &out) const {
   return 1;
 }
 
-bool MediaStore::read(const LibItem &it, ::espn::PsBytes &out) const {
+bool MediaStore::read(const LibItem &it, ::espn::PsBytes &out) {
   out.reset();
-  if (!this->ready_ || it.id == 0)
+  Load load;
+  if (!this->load_start(it, load) || this->load_piece(load, it.bytes) != 1)
+    return false;
+  out.swap(load.file);
+  return true;
+}
+
+void MediaStore::Load::clear() {
+  this->it = LibItem{};
+  this->held.store(0, std::memory_order_relaxed);
+  this->file.reset();
+  this->done = 0;
+}
+
+bool MediaStore::load_start(const LibItem &it, Load &load) const {
+  load.clear();
+  if (!this->ready_ || it.id == 0 || it.bytes == 0)
     return false;
 #ifdef ESP_PLATFORM
   // A picture that can't load waits for a turn when there is room, and
@@ -482,19 +511,41 @@ bool MediaStore::read(const LibItem &it, ::espn::PsBytes &out) const {
 #endif
   // Another task can take the room after that check, so the block is
   // asked for in a way that can fail.
-  if (!out.alloc(it.bytes)) {
+  if (!load.file.alloc(it.bytes)) {
     ESP_LOGW(TAG, "Picture %u: its %u-byte block went before it was taken", (unsigned) it.id, (unsigned) it.bytes);
     return false;
   }
+  load.it = it;
+  load.held.store(it.bytes, std::memory_order_relaxed);
+  return true;
+}
+
+int MediaStore::load_piece(Load &load, size_t most) {
+  if (!load.active())
+    return -1;
+  const size_t left = load.file.size() - load.done;
+  if (left == 0)
+    return 1;
+  const size_t n = left < most ? left : most;
   char path[64];
-  this->path_(it.id, it.kind, path, sizeof(path));
+  this->path_(load.it.id, load.it.kind, path, sizeof(path));
   const int fd = ::open(path, O_RDONLY);
-  const bool ok = fd >= 0 && read_all(fd, out.data(), out.size());
-  if (fd >= 0)
+  bool ok = fd >= 0;
+  if (ok && load.done > 0)
+    ok = ::lseek(fd, (off_t) load.done, SEEK_SET) == (off_t) load.done;
+  if (ok)
+    ok = read_all(fd, load.file.data() + load.done, n);
+  if (fd >= 0) {
     ::close(fd);
-  if (!ok)
-    out.reset();
-  return ok;
+    // A delete that came during the piece couldn't remove this file.
+    this->retry_removes(false);
+  }
+  if (!ok) {
+    load.clear();
+    return -1;
+  }
+  load.done += n;
+  return load.done == load.file.size() ? 1 : 0;
 }
 
 bool MediaStore::find(uint32_t id, LibItem &out) const {
@@ -751,16 +802,27 @@ int MediaStore::remove_many(const uint32_t *ids, int n, bool *saved) {
       this->drop_unread_index_();
   }
   // Out of the lock: ids are never reused, so nothing else touches these.
-  // A file left behind keeps its room until the next start removes it.
+  // A file left behind keeps its room in the kept figure until it goes.
   size_t freed = 0, shares = 0;
+  bool kept = false;
   for (int j = 0; j < found; j++) {
     char path[64];
     this->path_(gone[j], kind[j], path, sizeof(path));
-    if (::unlink(path) != 0)
-      ESP_LOGW(TAG, "Picture %u left its file %s behind (errno %d)", (unsigned) gone[j], path, errno);
-    else {
+    const int why = unlink_file(path) == 0 ? 0 : errno;
+    if (why == 0) {
       freed += ::espn::lib_file_bytes(bytes[j]) + ::espn::kLibMetaShare;
       shares += ::espn::kLibMetaShare;
+    } else if (why == EBUSY && this->keep_stuck_(gone[j], kind[j], bytes[j])) {
+      // The main loop is reading it (a turn or Show now): it goes, and its
+      // room comes off the figure, when the read ends.
+      kept = true;
+      ESP_LOGI(TAG, "Picture %u deleted; its file is being read and goes when the read ends", (unsigned) gone[j]);
+      continue;
+    } else {
+      // Any other failure, or no slot left: the next start removes files no
+      // list names.
+      ESP_LOGW(TAG, "Picture %u left its file %s behind until the next start (errno %d)", (unsigned) gone[j], path,
+               why);
     }
     ESP_LOGI(TAG, "Picture %u deleted", (unsigned) gone[j]);
   }
@@ -769,7 +831,64 @@ int MediaStore::remove_many(const uint32_t *ids, int n, bool *saved) {
     this->used_ = this->used_ > freed ? this->used_ - freed : 0;
     this->shares_off_ += shares;
   }
+  // A read that closed between the failed unlink and keep_stuck_() tried
+  // before the file was kept, so this one finishes it.
+  if (kept)
+    this->retry_removes();
   return found;
+}
+
+bool MediaStore::keep_stuck_(uint32_t id, uint8_t kind, size_t bytes) {
+  std::lock_guard<std::mutex> guard(this->lock_);
+  const int n = this->stuck_n_.load(std::memory_order_relaxed);
+  if (n >= kStuckMax)
+    return false;
+  this->stuck_id_[n] = id;
+  this->stuck_kind_[n] = kind;
+  this->stuck_bytes_[n] = bytes;
+  this->stuck_n_.store(n + 1, std::memory_order_relaxed);
+  return true;
+}
+
+void MediaStore::retry_removes(bool wait) {
+  if (this->stuck_n_.load(std::memory_order_relaxed) == 0)
+    return;
+  std::unique_lock<std::mutex> guard(this->lock_, std::defer_lock);
+  if (wait)
+    guard.lock();
+  else if (!guard.try_lock())
+    return;
+  const int n = this->stuck_n_.load(std::memory_order_relaxed);
+  int k = 0;
+  for (int i = 0; i < n; i++) {
+    char path[64];
+    this->path_(this->stuck_id_[i], this->stuck_kind_[i], path, sizeof(path));
+    const int why = unlink_file(path) == 0 ? 0 : errno;
+    if (why == 0) {
+      // Its room comes off the kept figure now. On the main loop this can
+      // land during a read of the area's space (read_space_, which walks
+      // outside lock_), and that read's figure may still count the file:
+      // high by one picture, which the next read near full puts right.
+      const size_t freed = ::espn::lib_file_bytes(this->stuck_bytes_[i]) + ::espn::kLibMetaShare;
+      this->used_ = this->used_ > freed ? this->used_ - freed : 0;
+      this->shares_off_ += ::espn::kLibMetaShare;
+      ESP_LOGI(TAG, "Picture %u's file is gone now", (unsigned) this->stuck_id_[i]);
+      continue;
+    }
+    if (why == ENOENT)
+      continue;  // removed some other way, its room with it
+    if (why != EBUSY) {
+      // Not a read in the way: the next start removes it.
+      ESP_LOGW(TAG, "Picture %u left its file %s behind until the next start (errno %d)",
+               (unsigned) this->stuck_id_[i], path, why);
+      continue;
+    }
+    // Still open: kept for the next try, without a log line each time.
+    this->stuck_id_[k] = this->stuck_id_[i];
+    this->stuck_bytes_[k] = this->stuck_bytes_[i];
+    this->stuck_kind_[k++] = this->stuck_kind_[i];
+  }
+  this->stuck_n_.store(k, std::memory_order_relaxed);
 }
 
 bool MediaStore::send(uint32_t id, bool (*sink)(void *ctx, const uint8_t *data, size_t len), void *ctx) {

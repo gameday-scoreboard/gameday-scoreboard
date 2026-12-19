@@ -28,7 +28,7 @@ These show on the start-up screen, under **GAME DAY**. On the 128x64 panel the Q
 | --- | --- | --- |
 | **Starting up** | The panel has power and is starting up. | Wait a few seconds. |
 | **Scan to set up or open the Game Day app**, with a QR code | The panel has no Wi-Fi network yet. | Set it up in the Game Day app, or scan the QR code. See [Set up your panel](/get-started/setup/). |
-| **Join Wi-Fi / Game Day / 2f6a70 / to set up**, or **pw** and eight letters and numbers in place of **to set up** | The panel's own hotspot is up, named `Game Day 2f6a70`. A panel that has been on Wi-Fi before gives it a password, shown here. | Join that network from any phone or laptop to set it up without the app, typing the password if the screen shows one. |
+| **Join Wi-Fi / Game Day / 2f6a70 / to set up** | The panel's own hotspot is up, named `Game Day 2f6a70`. | Join that network from any phone or laptop to set it up without the app. |
 | **Connecting to** and a network name | The panel is joining a network it already knows. | Wait. |
 | **Joining** and a network name | The panel was given a network, in the app, on its hotspot page or over USB, and it's joining it. | Wait. If the name is wrong, pick again where you picked it. |
 | **Connected** and your network's name, with confetti | The panel just joined the Wi-Fi you gave it. Setup worked. | Nothing. It shows for about 4 seconds. |
@@ -64,6 +64,7 @@ These show while setup is open on the device page or in the app, once the panel 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
 | **Lost Wi-Fi**, your network's name, **Trying again / Scan to fix** or **Press the top button**, with a QR code | The panel has been off its Wi-Fi for more than about 10 seconds. It keeps trying to rejoin. | If the router or internet is down, wait: the panel rejoins by itself. If you changed the router or the password, press the top button once, then give the panel the new one in the app, or hold the button on top of the scoreboard 10 seconds to reset its Wi-Fi. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password). |
+| **Join Wi-Fi / Game Day / 2f6a70 / pw** and eight letters and numbers, taking turns with **Lost Wi-Fi** | You pressed the top button, and the panel's own hotspot is up, named `Game Day 2f6a70`. The eight characters are its password, new each time the panel loses its Wi-Fi. | Without the app, join that network from any phone or laptop and type the password. If the phone says the password is wrong, it remembers an old one: forget the network and join again. With the app you don't need it. |
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
@@ -91,6 +92,7 @@ These show on the board or in the ticker.
 | **Later today** | A card before the games still to come today, each with both logos, the start time and the TV channel. | Nothing. |
 | **Yesterday's NHL scores**, or another day and league | A card before that day's final scores. | Nothing. |
 | **Next: BOS at NYR Thu 6:00 PM** | No game is left today. This is the next one. | Nothing. |
+| **National Championship**, or a bowl or round, over two teams and a time | No game is left today in the [tournament](/using/favorites/#tournament-rows-bowl-games-nfl-playoffs-and-ncaa-volleyball) the panel is playing. This is the next one. | Nothing. |
 | A clock, with **Next:** and a date, or only the date | Your team is between seasons. The clock is in your team's colors, or gray with no team picked. Under it is the next game once it's on the schedule. | Nothing. See [Brightness and the clock](/using/brightness-and-clock/). |
 | **Postponed**, **Canceled** or **Suspended** | The game ended without being played out. | Nothing. |
 | **Sat TBD** | ESPN hasn't set the game's start time yet. | Nothing. The time shows once ESPN has it. |

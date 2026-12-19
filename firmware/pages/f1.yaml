@@ -12,10 +12,11 @@
 #
 # A frame is pixels on one canvas (the track, the dots, the blocks) and up to
 # kF1Texts lines of text on labels over it, in the panel's Spleen fonts.
-# gd_f1_draw makes both the first time the page shows, the size of the
-# screen, in PSRAM. Each frame marks for LVGL only the canvas rows that
-# changed (components/gameday/frame_rows.h); the labels mark themselves when
-# their text or place changes.
+# gd_f1_draw makes both the first time the page shows. The canvas shows the
+# screen's picture, the one the Weather page's sky and the Flights radar draw
+# in too (components/gameday/screen_picture.h): each frame paints every pixel
+# of it, and marks for LVGL only the rows that changed. The labels mark
+# themselves when their text or place changes.
 #
 # The Scoreboard puts it up while a driver the owner follows is in a race,
 # a sprint or qualifying (Favorite teams), or with the F1 chip in Live games
@@ -35,35 +36,30 @@ script:
             uint32_t rgb;
             bool shown;
           };
-          // The canvas, its pixels, the frame, the labels and their last
-          // state, made once and kept in PSRAM (static internal RAM has no
-          // room for them). None are in the page's widgets, which would keep
-          // a pointer each in internal RAM and grow setup() on every panel.
+          // The canvas, the frame, the labels and their last state, made
+          // once and kept in PSRAM (static internal RAM has no room for
+          // them), and the canvas shows the screen's picture
+          // (screen_picture.h), so the page keeps no picture of its own.
+          // None are in the page's widgets, which would keep a pointer each
+          // in internal RAM and grow setup() on every panel.
           struct Keep {
             ::espn::F1Frame frame;
-            lv_draw_buf_t buf;
             lv_obj_t *canvas;
             Was was[::espn::kF1Texts];
             lv_obj_t *label[::espn::kF1Texts];
-            ::espn::FrameRows rows;  // each row's hash of the last frame (frame_rows.h)
           };
           static Keep *keep = nullptr;
           if (keep == nullptr) {
             keep = new (::espn::psram_alloc(sizeof(Keep))) Keep();
-            lv_display_t *disp = lv_display_get_default();
-            const int32_t W = lv_display_get_horizontal_resolution(disp);
-            const int32_t H = lv_display_get_vertical_resolution(disp);
-            const uint32_t size = LV_DRAW_BUF_SIZE(W, H, LV_COLOR_FORMAT_RGB565);
-            lv_draw_buf_init(&keep->buf, W, H, LV_COLOR_FORMAT_RGB565, 0, ::espn::psram_alloc(size), size);
-            lv_draw_buf_set_flag(&keep->buf, LV_IMAGE_FLAGS_MODIFIABLE);
+            lv_draw_buf_t *buf = gameday::screen_picture();
             lv_obj_t *page = id(gd_f1_page)->obj;
             keep->canvas = lv_canvas_create(page);
-            lv_canvas_set_draw_buf(keep->canvas, &keep->buf);
+            lv_canvas_set_draw_buf(keep->canvas, buf);
             lv_obj_set_pos(keep->canvas, 0, 0);
-            keep->frame.px = (uint16_t *) keep->buf.data;
-            keep->frame.stride = (int) (keep->buf.header.stride / 2);
-            keep->frame.w = (int) W;
-            keep->frame.h = (int) H;
+            keep->frame.px = (uint16_t *) buf->data;
+            keep->frame.stride = (int) (buf->header.stride / 2);
+            keep->frame.w = (int) buf->header.w;
+            keep->frame.h = (int) buf->header.h;
             for (uint8_t i = 0; i < ::espn::kF1Texts; i++) {
               lv_obj_t *l = lv_label_create(page);
               lv_label_set_long_mode(l, LV_LABEL_LONG_CLIP);
@@ -78,14 +74,7 @@ script:
           id(gameday_ctl).f1_draw(f);
           // Only the canvas rows that changed go to the panel: between
           // sessions the canvas holds still and only a label's words change
-          const ::espn::FrameBand band = ::espn::frame_rows_changed(keep->rows, f.px, f.stride, f.w, f.h);
-          if (band.any()) {
-            lv_area_t a;
-            lv_obj_get_coords(keep->canvas, &a);
-            a.y2 = a.y1 + band.y1;
-            a.y1 += band.y0;
-            lv_obj_invalidate_area(keep->canvas, &a);
-          }
+          gameday::screen_picture_send(keep->canvas);
 
           // The texts: each label keeps its last place, font, spacing,
           // colour and words, and only what changed is set again.
@@ -128,13 +117,15 @@ script:
           }
 
 interval:
-  # Five frames a second while the page is up on a lit screen, picked under
-  # Showing or put up by the Scoreboard for a driver followed: the dots glide
-  # between reads and Director takes its turns.
+  # Five frames a second while the Scoreboard has the page up for a driver
+  # followed, on a lit screen: the dots glide between reads and Director
+  # takes its turns. Only while the page is on the screen: f1_up() can stay
+  # true for a tick after the owner picks Weather or Flights, and a frame
+  # drawn then would go into the picture their page is showing.
   - interval: 200ms
     then:
       - lambda: |-
-          if (id(gameday_ctl).f1_up())
+          if (id(gameday_ctl).f1_up() && lv_screen_active() == id(gd_f1_page)->obj)
             id(gd_f1_draw).execute();
 
 lvgl:

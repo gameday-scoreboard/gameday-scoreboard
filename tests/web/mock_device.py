@@ -26,7 +26,9 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          list (400 for the one it is on); switch=<ssid> joins one at
                          once, or fails for a name in WIFI_BAD; scan=1. GET marks the
                          names in WIFI_NEARBY seen, and after a scan lists WIFI_SCAN
-                         under "nearby"
+                         under "nearby". With the reset body's "wifimove" (a count),
+                         a forget that moves lists no network connected in that many
+                         GETs after it, as while the panel joins the next one
   GET  /gameday/settings the settings backup (components/gameday/settings_doc.h)
   POST /gameday/settings a backup as a JSON body: checked whole, then applied through
                          apply_set; 400 with "error" when refused
@@ -36,7 +38,9 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          204 when ?seq= is the current one. The picture is a frame
                          in a color for the page in Select Page with a bar that
                          moves, or MOCK_SCREEN_DIR/<page>.rgb565 when that file
-                         exists (for screenshots). fail "screen" is firmware
+                         exists (for screenshots). {"drawn":"dark"} while the light
+                         is off or night_now is "off", {"drawn":"effects"} on
+                         Effects. fail "screen" is firmware
                          without it (404), "screen_starting" a panel that hasn't
                          started copying yet (409). The reset body's "screen", "256x64"
                          or "128x128", draws a bigger panel's screen
@@ -97,9 +101,10 @@ GET /_log lists the /gameday/set, /gameday/action,
 /gameday/wifi and /gameday/settings requests seen since the last reset, and
 the entity posts (/select/Effect/set and the like), which change the entity
 and go out on every open /events stream as the panel's do. POST
-/_push?name=<entity> sends that entity's state on every open stream; with no
-name it is Game Status, which the panel sends on every board update and the
-page takes as its cue to re-read the state.
+/_push?name=<entity> sends that entity's state on every open stream (with
+&state=<state>, that state instead); with no name it is Game Status, which the
+panel sends on every board update and the page takes as its cue to re-read
+the state.
 
 Started by playwright.config.js. Run by hand with `python mock_device.py 8765`
 and open http://127.0.0.1:8765/.
@@ -473,6 +478,15 @@ def entity_post_ok(path):
 # listener.
 PUSHED = []
 
+# ESPHome lists an entity whole (detail=all) only in a stream's first events;
+# a change after that leaves out its domain and name, and an update entity's
+# version and notes. The device page tells the two apart by the name.
+DETAIL_ALL_ONLY = ("domain", "name", "current_version", "title", "summary", "release_url")
+
+
+def state_event(e):
+    return {k: v for k, v in e.items() if k not in DETAIL_ALL_ONLY}
+
 
 def entity_post(path, q):
     """A control post the way ESPHome's web server applies it: the switch turns,
@@ -601,7 +615,9 @@ REPORT = copy.deepcopy(REPORT_INITIAL)
 # The saved Wi-Fi networks as GET /gameday/wifi lists them, the one tried first
 # first. None: firmware without the list.
 WIFI_INITIAL = [{"ssid": "Home", "connected": True}, {"ssid": "iPhone", "connected": False}]
-WIFI = {"list": copy.deepcopy(WIFI_INITIAL), "failed": None, "scanned": False}
+# "move_reads": how many GETs after a forget's move list no network connected,
+# and "join_in" how many are left (0: the next network shows connected).
+WIFI = {"list": copy.deepcopy(WIFI_INITIAL), "failed": None, "scanned": False, "move_reads": 0, "join_in": 0}
 # The networks the mock panel's scans see, and the ones a switch can't join.
 WIFI_NEARBY = {"Home", "iPhone", "Cabin", "Attic"}
 # What a scan finds, as GET /gameday/wifi lists it under "nearby" (strongest
@@ -2588,6 +2604,10 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/gameday/wifi":
             if WIFI["list"] is None:
                 return self._json(404, {"error": "unknown route"})
+            if WIFI["join_in"]:
+                WIFI["join_in"] -= 1
+                if not WIFI["join_in"] and WIFI["list"]:
+                    WIFI["list"][0]["connected"] = True
             doc = {"networks": [dict(n, seen=n["ssid"] in WIFI_NEARBY) for n in WIFI["list"]], "max": 5,
                    "scanning": False, "nearby": copy.deepcopy(WIFI_SCAN) if WIFI["scanned"] else []}
             if WIFI["failed"]:
@@ -2604,6 +2624,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(404, {"error": "unknown route"})
             if "screen_starting" in FAIL:
                 return self._json(409, {"error": "starting"})
+            # screen_answer.h: a dark screen first, then Effects
+            light = next(e for e in ENTITIES if e["domain"] == "light")
+            if light["state"] != "ON" or STATE.get("night_now") == "off":
+                return self._json(200, {"drawn": "dark"})
             if entity("Select Page")["value"] == "Effects":
                 return self._json(200, {"drawn": "effects"})
             seq = str(int(time.time() * 2))
@@ -2686,7 +2710,7 @@ class Handler(BaseHTTPRequestHandler):
                 # A reset empties the list under an open stream
                 sent = min(sent, len(PUSHED))
                 for e in PUSHED[sent:]:
-                    self.wfile.write(("event: state\ndata: " + json.dumps(e) + "\n\n").encode())
+                    self.wfile.write(("event: state\ndata: " + json.dumps(state_event(e)) + "\n\n").encode())
                 sent = len(PUSHED)
                 if tick % 10 == 9:
                     self.wfile.write(b"event: ping\ndata: \n\n")
@@ -2722,6 +2746,8 @@ class Handler(BaseHTTPRequestHandler):
             WIFI["list"] = body["wifi"] if "wifi" in body else copy.deepcopy(WIFI_INITIAL)
             WIFI["failed"] = None
             WIFI["scanned"] = False
+            WIFI["move_reads"] = int(body.get("wifimove") or 0)
+            WIFI["join_in"] = 0
             for e in ENTITIES:
                 e.update(copy.deepcopy(next(x for x in ENTITIES_INITIAL if x["id"] == e["id"])))
             WIZMOTE["mac"] = "7C:DF:A1:00:00:01"
@@ -2752,6 +2778,9 @@ class Handler(BaseHTTPRequestHandler):
             e = copy.deepcopy(entity(pairs.get("name", ["Game Status"])[0]))
             if e["name"] == "Game Status":
                 e["state"] = e["value"] = STATE.get("status", e["value"])
+            # state= sends it with another state, as an update's install does.
+            if "state" in pairs:
+                e["state"] = pairs["state"][0]
             PUSHED.append(e)
             return self._json(200, {"ok": True})
         if u.path == "/gameday/wifi":
@@ -2799,7 +2828,9 @@ class Handler(BaseHTTPRequestHandler):
             gone = next(n for n in WIFI["list"] if n["ssid"] == q["forget"])
             moving = gone["connected"] and len(keep) > 0
             if moving:
-                keep = [dict(n, connected=(i == 0)) for i, n in enumerate(keep)]
+                keep = [dict(n, connected=(i == 0 and not WIFI["move_reads"])) for i, n in enumerate(keep)]
+                # One more than the GETs that list none: the one that lists it connected.
+                WIFI["join_in"] = WIFI["move_reads"] + 1 if WIFI["move_reads"] else 0
             WIFI["list"] = keep
             return self._json(200, {"ok": True, "moving": moving})
         if u.path == "/gameday/picture":

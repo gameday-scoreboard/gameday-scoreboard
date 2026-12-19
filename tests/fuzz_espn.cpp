@@ -184,13 +184,13 @@ size_t recap(FinalList finals, PendingList pending, int64_t next_kickoff, int64_
     f.league = league;
   for (auto &p : pending)
     p.league = league;
-  std::vector<RecapDay> days;
+  RecapDays days;
   recap_absorb(days, finals, pending, now);
   // A second scan the next day with the same games, as the walk back reads.
   recap_absorb(days, finals, pending, now + 86400);
   size_t n = recap_count(days, league);
   int64_t next = recap_scan_next(next_kickoff, pending, now);
-  std::vector<RecapCard> cards = recap_cards(days, 0xFFFF, next != 0, now);
+  RecapCards cards = recap_cards(days, 0xFFFF, next != 0, now);
   for (const RecapCard &c : cards) {
     n += recap_card_ms(c.kind);
     switch (c.kind) {
@@ -536,11 +536,13 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         fprintf(stderr, "parse_golf kept %zu rows\n", a.rows.size());
         abort();
       }
-      char head[kGolfHead], text[kGolfText];
-      for (uint32_t pg = 0; pg < golf_pages(a); pg++)
+      char head[kGolfHead];
+      for (uint32_t st = 0; st < golf_card_steps(a); st++)
         for (bool wide : {false, true}) {
-          golf_page(a, pg, wide, text);
-          sink = sink + strlen(text);
+          GolfCardText t;
+          golf_card(a, st, wide, nullptr, 0, t);
+          for (const GolfCardLine &l : t.line)
+            sink = sink + strlen(l.place) + strlen(l.name) + strlen(l.score);
         }
       golf_header(a, head);
       GolfBoard kept;

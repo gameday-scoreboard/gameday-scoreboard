@@ -92,6 +92,10 @@ class ScreenMirror {
     }
     return nullptr;
   }
+  // LVGL paused for a dark screen (gd_dark_check in pages/guard.yaml), so the
+  // picture is the last lit one and GET /gameday/screen answers "dark".
+  void set_dark(bool dark) { this->dark_.store(dark); }
+  bool dark() const { return this->dark_.load(); }
   // Counts the redraws, so a request can ask whether anything changed.
   uint32_t seq() const { return this->seq_.load(); }
   int width() const { return this->w_; }
@@ -144,6 +148,9 @@ class ScreenMirror {
   std::atomic<uint32_t> asked_ms_{0};
   std::atomic<uint32_t> seq_{0};
   std::atomic<bool> on_{false};
+  // Written by the loop (gd_dark_check, through set_screen_paused_dark), read
+  // by the web server task; the atomic is the guard.
+  std::atomic<bool> dark_{false};
 };
 
 }  // namespace esphome::gameday

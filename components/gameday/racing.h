@@ -873,8 +873,10 @@ inline void f1_apply_stat(F1Race &r, uint32_t id, const F1Stat &s, uint32_t now_
 // followed driver and the cars either side of it most, then the top 10
 // for the battle cam, then everyone for the gap ribbon and the track map.
 // The leader's gap is always 0, so it is read only for its laps, last.
+// cut_id, the driver whose reply was cut off last round, goes last of all:
+// it would be the longest unread every time, and a cut ends the round.
 inline uint8_t f1_pick_reads(const F1Race &r, uint8_t scenes, int follow, uint32_t now_ms, uint32_t *ids,
-                             uint8_t max) {
+                             uint8_t max, uint32_t cut_id = 0) {
   const bool all = (scenes & ((1 << (uint8_t) F1Scene::TRACK) | (1 << (uint8_t) F1Scene::RIBBON))) != 0;
   const bool battle = (scenes & (1 << (uint8_t) F1Scene::BATTLE)) != 0 && f1_racing(r.kind);
   const bool driver = (scenes & (1 << (uint8_t) F1Scene::DRIVER)) != 0;
@@ -893,7 +895,7 @@ inline uint8_t f1_pick_reads(const F1Race &r, uint8_t scenes, int follow, uint32
       continue;
     // Never read: first, in running order.
     const uint32_t age = r.car[i].stat_ms == 0 ? 0x00FFFFFFu - i : std::min<uint32_t>(now_ms - r.car[i].stat_ms, 0x00FFFFFFu) / 64;
-    score[i] = age * w + 1;
+    score[i] = r.car[i].id == cut_id && cut_id != 0 ? 1 : age * w + 1;
   }
   uint8_t k = 0;
   while (k < max) {
@@ -1083,6 +1085,51 @@ inline uint32_t f1_weekend_every(const F1Weekend &w, int64_t now) {
   return kF1WeekendMs;
 }
 
+// With the page down, the Scoreboard reads the weekend only to see a
+// session start (sport_turn.h). With none within kF1WatchDayS it waits until
+// a day before the next one it knows of, or until kF1WatchNextGpS before the
+// next Grand Prix's race on the calendar: ESPN's scoreboard moves to that
+// weekend late on the Tuesday before. Never longer than kF1WatchMaxMs, so a
+// moved session or a new season's calendar is seen the same day.
+constexpr int64_t kF1WatchDayS = 24 * 3600;
+constexpr int64_t kF1WatchNextGpS = 4 * 24 * 3600;
+constexpr uint32_t kF1WatchMaxMs = 6u * 3600u * 1000u;
+
+// How long until the weekend read is due again with the page down.
+inline uint32_t f1_watch_every(const F1Weekend &w, int64_t now) {
+  const uint32_t every = f1_weekend_every(w, now);
+  if (!w.valid || every != kF1WeekendMs)
+    return every;
+  int64_t wake = INT64_MAX;  // when to read again
+  for (uint8_t i = 0; i < w.ns; i++) {
+    const F1Session &x = w.s[i];
+    if (x.state == F1State::IN)
+      return every;
+    if (x.state != F1State::PRE || x.start == 0 || now - x.start >= 4 * 3600)
+      continue;  // over, no time, or one ESPN never moved past "pre"
+    if (x.start - now < kF1WatchDayS)
+      return every;
+    wake = std::min(wake, x.start - kF1WatchDayS);
+  }
+  if (w.next_race > now)
+    wake = std::min(wake, w.next_race - kF1WatchNextGpS);
+  if (wake == INT64_MAX)
+    return kF1WatchMaxMs;
+  if (wake - now <= (int64_t) (kF1WeekendMs / 1000))
+    return every;
+  if (wake - now >= (int64_t) (kF1WatchMaxMs / 1000))
+    return kF1WatchMaxMs;
+  return (uint32_t) (wake - now) * 1000u;
+}
+
+// How long after the weekend read that started at read_at the next is due,
+// worked out at now. With the page up the weekend is read every few minutes
+// from now; with it down the wait is the one worked out at the last read,
+// as logged then, not one that shrinks as the next session nears.
+inline uint32_t f1_week_wait(const F1Weekend &w, bool page_up, int64_t read_at, int64_t now) {
+  return page_up ? f1_weekend_every(w, now) : f1_watch_every(w, read_at);
+}
+
 // Whether session s is over and its result read: the weekend and the
 // session's own status both say "post", and a round that could ask for the
 // drivers' statistics has read it.
@@ -1109,8 +1156,10 @@ inline uint8_t f1_stat_count(F1StatMask m, uint8_t n) {
 
 // Whether a round's reads stop before the rest of its statistics: ESPN
 // refused one (403 or 429), so the rest would only be refused too, or one
-// got no answer at all, so the rest would each wait out the timeout.
-inline bool f1_round_stops(bool refused, int status) { return refused || status <= 0; }
+// got no answer at all or its reply was cut off (cut), so the rest would
+// each wait out the timeout. A 404 or a 500 answers at once: the round
+// goes on.
+inline bool f1_round_stops(bool refused, int status, bool cut = false) { return refused || status <= 0 || cut; }
 
 // Whether a round failed, so the next waits out a backoff (a refusal's
 // longer one) instead of coming kF1RoundMs later. Its order or status

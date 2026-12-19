@@ -34,7 +34,8 @@ const test = base.test.extend({
 const reset = (request, state, fail, wifi) =>
   request.post("/_reset", { data: wifi === undefined ? { state, fail } : { state, fail, wifi } });
 // The panel's next board update: Game Status on every open event stream.
-const push = (request, name = "Game Status") => request.post("/_push?name=" + encodeURIComponent(name));
+const push = (request, name = "Game Status", state) =>
+  request.post("/_push?name=" + encodeURIComponent(name) + (state ? "&state=" + encodeURIComponent(state) : ""));
 // Playlists post to the settings import (app.js setRequest); a post of only
 // them reads back as the lists= text it stands for, so tests check it like a set.
 const playlistsPost = (p) => {
@@ -122,7 +123,8 @@ const staysAs = async (locator, texts, ms) => {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(100))
     expect(await locator.allTextContents()).toEqual(texts);
 };
-// The page is five tabs (Home, Teams, Display, Customize, Device) and only the
+// The page is four tabs (Home, Teams, Display, Device; Pictures too on a panel
+// with a picture library) and only the
 // open one shows, so a test opens a control's tab before it taps or sees it.
 // A reload stays on the tab, which the address keeps.
 const tab = (page, name) => page.locator(`.tabbar [data-tab="${name}"]`).click();
@@ -779,7 +781,7 @@ const lastFx = async (request) => (await fxPosts(request)).pop();
 test("effect playlists: made, edited, played, stopped by a hand pick, deleted", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   const card = page.locator("#fxCard");
   await expect(card).toBeVisible();
   await expect(card.getByRole("heading")).toHaveText("Effect playlists");
@@ -844,7 +846,7 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
 
   // Editing it while it plays keeps its place: another effect's change leaves
   // Drift up, and a change to Drift itself goes up at once.
-  await tab(page, "customize");
+  await tab(page, "display");
   await slideTo("Intensity 2 in Party", 40);
   await expect.poll(async () => (await lastFx(request))[0].fx[1].i).toBe(40);
   await slideTo("Speed 1 in Party", 90);
@@ -870,7 +872,7 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
   await expect.poll(async () => (await deviceState(request)).fxlist).toBe(0);
 
   // Deleted, after a yes.
-  await tab(page, "customize");
+  await tab(page, "display");
   page.once("dialog", (d) => d.accept());
   await card.getByRole("button", { name: "Delete Party" }).click();
   await expect.poll(() => lastFx(request)).toEqual([]);
@@ -880,7 +882,7 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
 test("effect playlists: an effect just changed stays through Move and Delete", async ({ page, request }) => {
   const fx = (e, w = 15) => ({ e, p: "Default", s: 128, i: 128, w });
   await reset(request, { fxlists: ["A", "B", "C"].map((n) => ({ n, shuffle: false, fx: [fx("Matrix")] })) });
-  await page.goto("/#customize");
+  await page.goto("/#display");
   const card = page.locator("#fxCard");
   const last = async () => ((await lastFx(request)) || []).map((l) => l.n + " " + l.fx.map((e) => e.e + " " + e.w).join());
   await choose(card.getByRole("combobox", { name: "Effect 1 in A" }), "Drift");
@@ -898,7 +900,9 @@ test("effect playlists: four at most, eight effects each, and none on older firm
   const fx = (e) => ({ e, p: "Default", s: 128, i: 128, w: 15 });
   const eight = Array.from({ length: 8 }, () => fx("Matrix"));
   await reset(request, { fxlists: ["A", "B", "C", "D"].map((n) => ({ n, shuffle: false, fx: n === "A" ? eight : [fx("DNA")] })) });
+  // An address saved from before Customize folded into Display still opens its cards.
   await page.goto("/#customize");
+  await expect(page.locator("#pane-display")).toBeVisible();
   const card = page.locator("#fxCard");
   await expect(card.getByRole("textbox", { name: "Effect playlist name" })).toHaveCount(4);
   await expect(card.getByRole("button", { name: "New effect playlist" })).toBeHidden();
@@ -1496,7 +1500,7 @@ test("a remote button picks an effect playlist; an emptied or deleted one says s
   await expect(b1).toHaveValue("fxlist:Party");
   await expect(b1.locator("option:checked")).toHaveText("Effect playlist: Party");
   // The effect playlist's row says which button plays it.
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#fxListCtls .fxlist").nth(0).locator(".pbtn")).toHaveText("Button 1");
   await expect(page.locator("#fxListCtls .fxlist").nth(1).locator(".pbtn")).toHaveText("Button 2");
   // Calm emptied and Party deleted: both buttons fall back to their own favorites, and say so.
@@ -1519,7 +1523,7 @@ test("a remote button set to an effect playlist follows it through a rename", as
     remote: [{ v: "fav" }, { v: "fav" }, { v: "fxlist:Party" }, { v: "fav" }],
   });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   const name = page.locator("#fxListCtls .fxlist").nth(0).locator(".pname");
   await name.fill("Disco");
   await name.press("Enter");
@@ -2205,7 +2209,7 @@ test("between games: a row per card that is on, in the panel's order, the rest b
   const want = (await deviceState(request)).cards;
   // Every card on to start but news and weather (on once a town is set) and the Game Day card.
   expect(want.filter((c) => !c.on).map((c) => c.id)).toEqual(["news", "weather", "gamedaycard"]);
-  // The cards you make are switched on the Customize tab, so the list only names them.
+  // The cards you make are switched on their own cards below the list, so it only names them.
   const own = ["custom", "message", "picture"];
   const shown = want.filter((c) => c.on && !own.includes(c.id));
   const rows = page.locator("#cardList .xrow");
@@ -2255,14 +2259,14 @@ test("between games: a card with nothing to show says what it needs, and its swi
   await page.goto("/");
   await tab(page, "display");
   const row = (id) => page.locator(`#cardList .xrow[data-card="${id}"]`);
-  const own = (id) => page.locator(`#pane-customize .cardsw[data-card="${id}"]`);
+  const own = (id) => page.locator(`#pane-display .cardsw[data-card="${id}"]`);
   await expect(row("next")).toBeVisible();
   await expect(row("next")).not.toHaveClass(/\bwaiting\b/);
   await expect(row("next").locator(".card-hint")).toBeHidden();
 
-  // The cards you make are switched where they are made, on the Customize tab.
-  await page.locator("#cardList .also").getByRole("button", { name: "Change them under Customize" }).click();
-  await expect(page.locator("#pane-customize")).toBeVisible();
+  // The cards you make are switched where they are made, below the list.
+  await page.locator("#cardList .also").getByRole("button", { name: "Change them below" }).click();
+  await expect(page.locator("#cdOwnCard")).toBeInViewport();
   // No day picked, no message and no picture yet.
   await expect(own("custom").locator(".card-hint")).toHaveText("Pick its day first");
   await expect(own("message").locator(".card-hint")).toHaveText("Add text or a list first");
@@ -2288,7 +2292,7 @@ test("between games: a card with nothing to show says what it needs, and its swi
 test("between games: the custom countdown posts its name and day", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#cdClear")).toBeHidden();
   await page.locator("#cdname").fill("Christmas");
   await page.locator("#cdname").press("Tab");
@@ -2321,7 +2325,7 @@ test("between games: firmware from before the list has a switch per card, each p
     await expectSet(request, { [key]: on ? "0" : "1" });
     await expect.poll(async () => (await deviceState(request))[key]).toBe(!on);
   }
-  // Nor the Customize cards' own switches.
+  // Nor the switches on the cards you make.
   await expect(page.locator(".cardsw:not([hidden])")).toHaveCount(0);
 
   // And firmware from before each card leaves its row out.
@@ -2494,7 +2498,7 @@ test("between games: firmware from before the degrees, bottom line and look sett
 test("pictures: adds a PNG and a GIF as they are, fits a big still, refuses a wide GIF, deletes", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#picCard")).toBeVisible();
   const pic = (name, mimeType) => ({ name, mimeType,
     buffer: fs.readFileSync(require("path").join(__dirname, "../fixtures/pictures", name)) });
@@ -2534,7 +2538,7 @@ test("pictures: adds a PNG and a GIF as they are, fits a big still, refuses a wi
   // Firmware from before the picture card leaves the card out.
   await reset(request, { pics: null, picroom: null });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#picCard")).toBeHidden();
 });
@@ -2564,7 +2568,7 @@ for (const [what, state, note] of [
     await reset(request, set);
     if (off) await request.post("/gameday/set?cards=" + off + ":0");
     await page.goto("/");
-    await tab(page, "customize");
+    await tab(page, "display");
     await expect(page.locator("#picCard")).toBeVisible();
     await page.setInputFiles("#picFile", { name: "blue.png", mimeType: "image/png",
       buffer: fs.readFileSync(require("path").join(__dirname, "../fixtures/pictures/blue.png")) });
@@ -2577,7 +2581,7 @@ for (const [what, state, note] of [
 test("pictures: the note follows Show it, and no other note does", async ({ page, request }) => {
   await reset(request, { msg: "Wings $5", msgevery: 0 });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   const pic = (name, mimeType) => ({ name, mimeType,
     buffer: fs.readFileSync(require("path").join(__dirname, "../fixtures/pictures", name)) });
   await page.setInputFiles("#picFile", pic("blue.png", "image/png"));
@@ -2600,7 +2604,7 @@ test("pictures: the add button says when the panel keeps 4", async ({ page, requ
   const four = [1, 2, 3, 4].map((s) => ({ s, k: "png", w: 64, h: 64, f: 1, b: 900, id: s }));
   await reset(request, { pics: four, picroom: 0 });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#picList .pic")).toHaveCount(4);
   await expect(page.locator("#picAdd")).toBeDisabled();
   await expect(page.locator("#picAdd")).toHaveText("4 pictures kept");
@@ -2742,6 +2746,27 @@ test("Check for updates presses the button, then shows what the panel found", as
   await expect(check).toBeEnabled();
   await expect(check).toHaveText("Check for updates");
   await expect(page.locator("#fwInstall")).toBeVisible();
+});
+
+// After a restart the update entity has no current_version until its first
+// check (update_interval: never), which can be minutes away; the state's
+// version is the same build's number.
+test("before the first update check, the firmware box shows the version from the state", async ({ page, request }) => {
+  const fw = { id: "update/Firmware", domain: "update", name: "Firmware", state: "UNKNOWN", summary: "", release_url: "",
+    value: "", current_version: "" };
+  await reset(request, { version: "v2026.12.1" });
+  await page.route("**/update/Firmware*", (route) => route.fulfill({ json: fw }));
+  await page.goto("/");
+  await tab(page, "device");
+  await expect(page.locator("#fwText")).toHaveText("Firmware v2026.12.1");
+  await expect(page.locator("#fwSub")).toContainText("Not checked yet.");
+  // Once a check has run, the entity's own version is the one shown.
+  await page.unroute("**/update/Firmware*");
+  await page.route("**/update/Firmware*", (route) =>
+    route.fulfill({ json: { ...fw, state: "NO UPDATE", value: "2026.12.1", current_version: "2026.12.1" } }));
+  await page.reload();
+  await tab(page, "device");
+  await expect(page.locator("#fwText")).toHaveText("You're up to date, v2026.12.1");
 });
 
 // The panel's update entity keeps the last answer it got when a check fails,
@@ -3536,7 +3561,30 @@ test("a panel size the panel never got doesn't say it's restarting, and can be p
 // A 128x64 owner sees no 64x64, bigger size or Serpentine wording anywhere
 // until the Panel size row is opened, and a panel set to 64x64 gets the hints.
 const visibleText = (page) => page.evaluate(() => document.body.innerText);
-const everyTab = ["board", "teams", "display", "customize", "device"];
+const everyTab = ["board", "teams", "display", "device"];
+
+// The page keeps the apps' map: Home, Teams, (Pictures,) Display, Device, and
+// Display in the apps' four groups, with what was Customize folded in.
+test("Display holds the apps' four groups, Ticker speed in Ticker and the banner on Home", async ({ page, request }) => {
+  await reset(request, { fxlists: [{ n: "Party", shuffle: false, fx: [{ e: "Matrix", p: "Default", s: 128, i: 128, w: 15 }] }] });
+  await page.goto("/");
+  await expect(page.locator(".tabbar [role=tab]:not([hidden])")).toHaveText(["Home", "Teams", "Display", "Device"]);
+  await expect(page.locator("#tab-customize")).toHaveCount(0);
+  await expect(page.locator("#pane-board #sayCard")).toBeVisible();
+  await tab(page, "display");
+  const groups = page.locator("#pane-display .group");
+  await expect(page.locator("#pane-display .group:visible > .grouph")).toHaveText(["During a game", "Between games", "Pages", "Schedule"]);
+  const cardsIn = (name) => groups.filter({ has: page.locator(".grouph", { hasText: name }) }).locator(".card:visible > h2");
+  await expect(cardsIn("During a game")).toHaveText(["Ticker", "Live pictures", "Team records", "Celebrations"]);
+  await expect(cardsIn("Between games")).toHaveText(["Cards", "Message card", "Pictures", "Date countdown"]);
+  await expect(cardsIn("Pages")).toHaveText(["Effect playlists", "Flights"]);
+  await expect(cardsIn("Schedule")).toHaveText(["Night schedule", "Game-day wake", "After the game"]);
+  // Ticker speed is the Ticker card's first row.
+  const ticker = groups.locator(".card").filter({ has: page.locator("h2", { hasText: "Ticker" }) });
+  await expect(ticker.getByRole("slider", { name: "Ticker speed" })).toBeVisible();
+  // What plays when is only for a panel with a picture library.
+  await expect(page.locator("#whenGroup")).toBeHidden();
+});
 
 test("a 128x64 panel shows no 64x64 or bigger size wording until Panel size is opened", async ({ page, request }) => {
   await reset(request);
@@ -3730,7 +3778,7 @@ test("a panel set to 64x64 shows the row as 64x64 and the 64x64 hints", async ({
   await tab(page, "device");
   await expect(page.locator("#matrixSum")).toHaveText("64x64");
   await tab(page, "display");
-  await expect(page.locator("#vizCard > .hint")).toHaveText("Under the clock during a game. Not on a single 64x64 panel.");
+  await expect(page.locator("#vizCard > .hint")).toHaveText("Under the clock during a game. On a single 64x64 panel, only the win chance chart at halftime and the final.");
   await expect(page.getByText("Under the logos, before and after every game. Not on a single 64x64 panel.")).toBeVisible();
 
   // Picking 128x64 from the opened row restarts it the other way.
@@ -4080,6 +4128,102 @@ test("the Add network form lists the networks the panel can see, and a tap fills
   await expect(picks).toHaveCount(0);
 });
 
+test("after a forget moves the panel, the list is read until the next network shows connected", async ({ page, request }) => {
+  // The mock panel lists no network connected for two reads after the forget, then iPhone.
+  await request.post("/_reset", { data: { wifi: [{ ssid: "Home", connected: true }, { ssid: "iPhone", connected: false }], wifimove: 2 } });
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#netsCard");
+  const rows = page.locator("#nets .ctl");
+  await expect(rows).toHaveCount(2);
+  const asked = [];
+  page.on("dialog", (d) => { asked.push(d.message()); d.accept(); });
+  await rows.nth(0).locator("button").click();
+  await expect(page.locator("#toast")).toContainText("Forgot Home. Moving to iPhone now");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.nth(0).locator("label small")).toHaveText("Connected", { timeout: 15000 });
+  // The next Forget knows the panel is on iPhone now.
+  await rows.nth(0).locator("button").click();
+  await expect.poll(() => asked.length).toBe(2);
+  expect(asked[1]).toContain("It's the only saved network, so the panel stays on it");
+});
+
+test("the saved networks are read again when the event stream opens again", async ({ page, request }) => {
+  await reset(request);
+  const isStream = (r) => new URL(r.url()).pathname === "/events";
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#netsCard");
+  const rows = page.locator("#nets .ctl");
+  await expect(rows.nth(0).locator("label")).toContainText("Home");
+  await expect(rows.nth(0).locator("label small")).toHaveText("Connected");
+  // The panel restarts and comes back on iPhone: the stream ends, then opens again.
+  const moved = [{ ssid: "iPhone", connected: true }, { ssid: "Home", connected: false }];
+  const ended = new Promise((ok) => {
+    for (const ev of ["requestfinished", "requestfailed"]) page.on(ev, (r) => isStream(r) && ok());
+  });
+  await reset(request, {}, ["events"], moved);
+  await ended;
+  const back = page.waitForResponse((r) => isStream(r) && r.status() === 200, { timeout: 20000 });
+  await reset(request, {}, [], moved);
+  await back;
+  await expect(rows.nth(0).locator("label")).toContainText("iPhone");
+  await expect(rows.nth(0).locator("label small")).toHaveText("Connected");
+});
+
+test("a nearby network whose name ends in a space is saved with it; a typed name is trimmed", async ({ page, request }) => {
+  const { msg, posts } = await netForm(page, request);
+  await page.route("**/gameday/wifi?_=*", async (route) => {
+    const r = await route.fetch();
+    const j = await r.json();
+    if (j.nearby.length) j.nearby = [{ ssid: "Home ", rssi: -50 }, ...j.nearby];
+    await route.fulfill({ response: r, json: j });
+  });
+  page.on("dialog", (d) => d.accept());
+  await page.locator("#netAdd").click();
+  const pick = page.locator("#netNearby .netpick").first();
+  await expect(pick).toHaveAttribute("data-ssid", "Home ");
+  await pick.click();
+  await expect(pick).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#netPass").fill("homepass1");
+  await page.locator("#netSave").click();
+  await expect(msg).toHaveText("Saved Home . The panel joins it wherever it can't find a network it already knows.");
+  expect(await posts()).toEqual([{ path: "/gameday/wifi", q: {}, form: { ssid: "Home ", password: "homepass1" } }]);
+
+  // A typed name loses the spaces at its ends.
+  await page.locator("#netAdd").click();
+  await page.locator("#netName").fill("  Lake ");
+  await page.locator("#netPass").fill("lakepass1");
+  await page.locator("#netSave").click();
+  await expect(msg).toHaveText("Saved Lake. The panel joins it wherever it can't find a network it already knows.");
+  expect((await posts())[1]).toEqual({ path: "/gameday/wifi", q: {}, form: { ssid: "Lake", password: "lakepass1" } });
+});
+
+test("a nearby name picked before Look again misses that network keeps its space", async ({ page, request }) => {
+  const { msg, posts } = await netForm(page, request);
+  let gone = false;  // the later scans don't see "Home "
+  await page.route("**/gameday/wifi?_=*", async (route) => {
+    const r = await route.fetch();
+    const j = await r.json();
+    if (j.nearby.length && !gone) j.nearby = [{ ssid: "Home ", rssi: -80 }, ...j.nearby];
+    await route.fulfill({ response: r, json: j });
+  });
+  page.on("dialog", (d) => d.accept());
+  await page.locator("#netAdd").click();
+  const picks = page.locator("#netNearby .netpick");
+  await expect(picks.first()).toHaveAttribute("data-ssid", "Home ");
+  await picks.first().click();
+  gone = true;
+  await page.locator("#netRescan").click();
+  await expect(page.locator("#netRescan")).toBeEnabled();
+  await expect(page.locator('#netNearby .netpick[data-ssid="Home "]')).toHaveCount(0);
+  await expect(page.locator("#netName")).toHaveValue("Home ");
+  await page.locator("#netPass").fill("homepass1");
+  await page.locator("#netSave").click();
+  await expect(msg).toHaveText("Saved Home . The panel joins it wherever it can't find a network it already knows.");
+  expect(await posts()).toEqual([{ path: "/gameday/wifi", q: {}, form: { ssid: "Home ", password: "homepass1" } }]);
+});
+
 test("the stale tag follows the device's consecutive misses", async ({ page, request }) => {
   await reset(request, { misses: 2 });
   await page.goto("/");
@@ -4286,8 +4430,8 @@ const actions = async (request) =>
 test("the banner posts its text and seconds, and Take down posts no text", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  await tab(page, "customize");
-  await expect(page.locator("#msgCard")).toBeVisible();
+  await tab(page, "board");
+  await expect(page.locator("#sayCard")).toBeVisible();
   await page.locator("#sayGo").click();
   await expect(page.locator("#toast")).toHaveText("Type the banner first");
   await page.locator("#sayText").fill("Pizza's here!");
@@ -4305,7 +4449,7 @@ test("the banner posts its text and seconds, and Take down posts no text", async
 test("a banner the box takes reaches the panel, emoji and all", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "board");
   await expect(page.locator("#sayCard")).toBeVisible();
   // 179 characters, 664 bytes as an address.
   const party = "🎉".repeat(10) + " HAPPY BIRTHDAY JAKE! " + "🎂".repeat(10) + " Wings $5 & pitchers $8 till 7, nachos half off! " +
@@ -4525,6 +4669,38 @@ test("the board shows the panel's own screen on a page other than the Scoreboard
   await expect(page.locator("#tA")).toBeVisible();
 });
 
+test("the board says the panel's screen is off in place of its last picture while it is dark", async ({ page, request }) => {
+  await reset(request, { mode: 5, game: { s: "NOT_FOUND", l: "nfl" }, next: [] });
+  await page.goto("/");
+  const mirror = page.locator("#mirror");
+  const view = page.locator("#pageView");
+  await request.post("/select/Select%20Page/set?option=Clock");
+  await expect(mirror).toBeVisible();
+  await expect(page.locator("#mirrorTag")).toHaveText("Live from your panel");
+  // Panel on off: the panel answers {"drawn":"dark"} and the picture goes
+  await page.getByRole("switch", { name: "Panel on" }).click();
+  await expect(mirror).toBeHidden();
+  await expect(page.locator("#mirrorTag")).toBeHidden();
+  await expect(view).toBeVisible();
+  await expect(view).toHaveText("The panel's screen is off");
+  // Another page while dark: still dark, no picture
+  await request.post("/select/Select%20Page/set?option=Smart%20board");
+  await expect(view).toHaveText("The panel's screen is off");
+  await expect(page.locator("#sbView")).toBeHidden();
+  await expect(mirror).toBeHidden();
+  // Lit again: the live picture comes back
+  await page.getByRole("switch", { name: "Panel on" }).click();
+  await expect(mirror).toBeVisible();
+  await expect(page.locator("#mirrorTag")).toHaveText("Live from your panel");
+  await expect(view).toBeHidden();
+  // The night's screen-off is dark too
+  await reset(request, { mode: 5, game: { s: "NOT_FOUND", l: "nfl" }, next: [], night: true, nightscreen: false, night_now: "off" });
+  await request.post("/select/Select%20Page/set?option=Flights");
+  await page.reload();
+  await expect(view).toHaveText("The panel's screen is off");
+  await expect(mirror).toBeHidden();
+});
+
 test("a 256x64 or 128x128 panel's live screen fits the board on a phone", async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const screen of ["256x64", "128x128", "128x64"]) {
@@ -4715,7 +4891,7 @@ test("the nickname box hides on firmware without it", async ({ page, request }) 
 test("the message card posts its text, address and timing, and Clear turns it off", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await page.locator("#msgText").fill("Wings $5 till 7\nPints $3");
   await page.locator("#msgEvery").selectOption("0");
   await page.locator("#msgSave").click();
@@ -4746,7 +4922,7 @@ const toastLog = (page) => page.evaluate(() => {
 test("a message and a list address that are both full still save", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   // 200 and 160 characters, what the boxes and the panel take: 702 bytes in an address
   const msg = "Wings $5, ".repeat(20).slice(0, 199) + "!";
   const url = "https://example.com/" + "a/".repeat(70);
@@ -4764,7 +4940,7 @@ test("a message and a list address that are both full still save", async ({ page
 test("a message card the panel never got isn't called saved, and what was typed stays to send again", async ({ page, request }) => {
   await reset(request, { msg: "Old text" }, ["set"]);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#msgText")).toHaveValue("Old text");
   await toastLog(page);
   await page.locator("#msgText").fill("Wings $5 till 7");
@@ -4860,21 +5036,21 @@ test("the message card says how the list's last read went, and hides on firmware
   const url = "https://example.com/messages.txt";
   await reset(request, { msgurl: url, msgread: { status: 200, entries: 412 } });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#msgUrl")).toHaveValue(url);
   await expect(page.locator("#msgRead")).toHaveText("The list has 412 entries.");
   await reset(request, { msgurl: url, msgread: { status: 404 } });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#msgRead")).toHaveText("That address answered with an error (HTTP 404). It tries again in a few minutes.");
   await reset(request, { msgurl: url, msgread: { status: 0 } });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#msgRead")).toHaveText("The panel couldn't reach that address. It tries again in a few minutes.");
 
   await reset(request, { msg: null, msgurl: null, msgevery: null, msgread: null });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#msgCard")).toBeHidden();
 });
@@ -5201,14 +5377,217 @@ test("Import of another panel's backup keeps this panel's Serpentine and names i
   expect((await deviceState(request)).serpentine).toBe(false);
 });
 
-test("the backup section hides on firmware without it", async ({ page, request }) => {
+test("the backup section shows without a download at page open, and hides when Export finds firmware without it", async ({ page, request }) => {
   await reset(request, {}, ["settings"]);
+  const reads = [];
+  page.on("request", (r) => { if (new URL(r.url()).pathname === "/gameday/settings") reads.push(r.method()); });
+  // Page open asked for the backup right after the saved networks.
+  const networks = page.waitForRequest((r) => new URL(r.url()).pathname === "/gameday/wifi");
   await page.goto("/");
+  await networks;
+  await settled(page);
+  expect(reads).toEqual([]);
   await tab(page, "device");
   await unfold(page, "#setupCard");
-  await expect(page.locator("#tzline")).toBeVisible();
-  await sleep(300);
+  await expect(page.locator("#backup")).toBeVisible();
+  await page.click("#bkExport");
   await expect(page.locator("#backup")).toBeHidden();
+  expect(reads).toEqual(["GET"]);
+});
+
+// Each state read is a copy of the whole document on the panel's one web
+// server task, the one that also takes saves. These tests count them on a
+// clock they move themselves, and count what the page has done: liveEvents,
+// the stream's events after its opening list (ESPHome's state shape, no
+// name) that the page has handled; stateRead, the state reads whose answer
+// it has taken in; setsHandled, the saves whose answer it has handled. A hidden tab is set by hand (tabHidden), as headless
+// Chromium shows every page.
+const stateReads = (page) => {
+  const reads = { n: 0 };
+  page.on("request", (r) => { if (new URL(r.url()).pathname === "/gameday/state") reads.n++; });
+  return reads;
+};
+const counted = (page) => page.addInitScript(() => {
+  window.tabHidden = false;
+  Object.defineProperty(Document.prototype, "hidden", { configurable: true, get: () => window.tabHidden });
+  Object.defineProperty(Document.prototype, "visibilityState", { configurable: true, get: () => (window.tabHidden ? "hidden" : "visible") });
+  window.liveEvents = 0;
+  const listen = EventSource.prototype.addEventListener;
+  EventSource.prototype.addEventListener = function (type, fn, opts) {
+    const f = type !== "state" ? fn : function (ev) {
+      try { fn.call(this, ev); } finally { if (JSON.parse(ev.data).name === undefined) window.liveEvents++; }
+    };
+    return listen.call(this, type, f, opts);
+  };
+  // A save's answer is handled in the promise callbacks that follow its
+  // fetch. A message is a task, which the page's clock doesn't hold, and it
+  // runs after those callbacks, so this counts saves the page has handled.
+  window.setsHandled = 0;
+  const fetch0 = window.fetch;
+  window.fetch = function (url, init) {
+    const p = fetch0.call(this, url, init);
+    if (String(url).startsWith("/gameday/set")) {
+      const done = () => { const c = new MessageChannel(); c.port1.onmessage = () => { window.setsHandled++; }; c.port2.postMessage(0); };
+      p.then(done, done);
+    }
+    return p;
+  };
+  // fetchState doesn't wait on anything after the body, so once this
+  // counts, the read is done.
+  window.stateRead = 0;
+  const json = Response.prototype.json;
+  Response.prototype.json = async function () {
+    const v = await json.call(this);
+    if (new URL(this.url).pathname === "/gameday/state") window.stateRead++;
+    return v;
+  };
+});
+const pageCount = (page, name) => page.evaluate((n) => window[n], name);
+// An entity's update, handled by the page. The mock sends updates after the
+// stream's opening list, so the first one handled means the list was too.
+const pushed = async (page, request, name, state) => {
+  const n = await pageCount(page, "liveEvents");
+  await push(request, name, state);
+  await expect.poll(() => pageCount(page, "liveEvents")).toBe(n + 1);
+};
+const setHidden = (page, on) => page.evaluate((on) => {
+  window.tabHidden = on;
+  document.dispatchEvent(new Event("visibilitychange"));
+}, on);
+// The page sends one more request and the test sees it, so every request
+// the page sent before it has been counted.
+const settled = async (page) => {
+  const mark = "/_settled" + Math.random().toString(36).slice(2);
+  const seen = page.waitForRequest((r) => r.url().includes(mark));
+  await page.evaluate((m) => { fetch(m).catch(() => {}); }, mark);
+  await seen;
+};
+// Opens the page and stops its clock once the first read is in and the
+// stream has listed every entity (an RSSI update, which reads nothing,
+// comes after the list).
+const openCounted = async (page, request) => {
+  await counted(page);
+  await page.clock.install();
+  const reads = stateReads(page);
+  await page.goto("/");
+  await expect(page.locator("#gstate")).toHaveText("UPCOMING");
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 200));
+  await expect.poll(() => pageCount(page, "stateRead")).toBe(1);
+  await pushed(page, request, "RSSI");
+  return reads;
+};
+
+test("page open reads the state once, not again for the stream's first events or its opening", async ({ page, request }) => {
+  await reset(request);
+  const reads = await openCounted(page, request);
+  // Past any read the stream's opening or its first events would ask for.
+  await page.clock.runFor(2000);
+  await settled(page);
+  expect(reads.n).toBe(1);
+  // A board update after that still reads it.
+  await pushed(page, request);
+  await page.clock.runFor(200);
+  await expect.poll(() => reads.n).toBe(2);
+});
+
+test("the 15 s poll runs only when no read came for 15 s, and a hidden tab reads nothing until it's shown", async ({ page, request }) => {
+  await reset(request);
+  const reads = await openCounted(page, request);
+  // A board update reads at once (150 ms) ...
+  await pushed(page, request);
+  await page.clock.runFor(200);
+  await expect.poll(() => pageCount(page, "stateRead")).toBe(2);
+  // ... and puts the poll 15 s after it: none at 14 s, one by 16 s.
+  await page.clock.runFor(14000);
+  await settled(page);
+  expect(reads.n).toBe(2);
+  await page.clock.runFor(2000);
+  await expect.poll(() => pageCount(page, "stateRead")).toBe(3);
+  // Hidden: board updates and a minute of polls read nothing.
+  await setHidden(page, true);
+  for (let i = 0; i < 3; i++) {
+    await pushed(page, request);
+    await page.clock.runFor(1000);
+  }
+  await page.clock.runFor(60000);
+  await settled(page);
+  expect(reads.n).toBe(3);
+  // Shown again: one read, at once, and nothing more before the next poll.
+  await setHidden(page, false);
+  await expect.poll(() => pageCount(page, "stateRead")).toBe(4);
+  await page.clock.runFor(14000);
+  await settled(page);
+  expect(reads.n).toBe(4);
+});
+
+test("a read asked for while one is out runs after it only to read back a save", async ({ page, request }) => {
+  await reset(request);
+  const reads = await openCounted(page, request);
+  await tab(page, "display");
+  const field = page.locator('.sw[data-set="field"]');
+  await expect(field).toHaveAttribute("aria-checked", "true");
+  // The next read is held until the test lets it go.
+  let release;
+  await page.route("**/gameday/state*", async (route) => {
+    const res = await route.fetch();
+    await new Promise((ok) => { release = ok; });
+    await route.fulfill({ response: res });
+  });
+  // A board update during a read brings nothing more.
+  await pushed(page, request);
+  await page.clock.runFor(200);
+  await expect.poll(() => reads.n).toBe(2);
+  await pushed(page, request);
+  await page.clock.runFor(200);
+  await expect.poll(() => !!release).toBe(true);
+  release();
+  await expect.poll(() => pageCount(page, "stateRead")).toBe(2);
+  await page.clock.runFor(2000);
+  await settled(page);
+  expect(reads.n).toBe(2);
+  // A save answered during a read gets one read after it.
+  release = null;
+  await pushed(page, request);
+  await page.clock.runFor(200);
+  await expect.poll(() => reads.n).toBe(3);
+  await field.click();
+  await expectSet(request, { field: "0" });
+  await expect.poll(() => pageCount(page, "setsHandled")).toBe(1);
+  await page.clock.runFor(500);  // its read-back, asked for while the read is held
+  await settled(page);
+  expect(reads.n).toBe(3);
+  await expect.poll(() => !!release).toBe(true);
+  const first = release;
+  release = null;
+  first();
+  await expect.poll(() => reads.n).toBe(4);
+  await expect.poll(() => !!release).toBe(true);
+  release();
+  await expect.poll(() => pageCount(page, "stateRead")).toBe(4);
+  await page.clock.runFor(2000);
+  await settled(page);
+  expect(reads.n).toBe(4);
+  await expect(field).toHaveAttribute("aria-checked", "false");
+});
+
+test("an install's progress events read the firmware detail only when its state changes", async ({ page, request }) => {
+  await reset(request);
+  const fw = { id: "update/Firmware", domain: "update", name: "Firmware", state: "INSTALLING", summary: "", release_url: "",
+    value: "1.5.4", current_version: "1.5.4" };
+  let detail = 0;
+  await page.route("**/update/Firmware*", (route) => { detail++; return route.fulfill({ json: fw }); });
+  await counted(page);
+  await page.goto("/");
+  await tab(page, "device");
+  await expect(page.locator("#fw")).toBeVisible();
+  // One read when the stream lists it, and one when the state changes.
+  await expect.poll(() => detail).toBe(1);
+  await pushed(page, request, "Firmware", "UPDATE AVAILABLE");
+  await expect.poll(() => detail).toBe(2);
+  // The install's progress events repeat the state that read came back with.
+  for (let i = 0; i < 3; i++) await pushed(page, request, "Firmware", "INSTALLING");
+  await settled(page);
+  expect(detail).toBe(2);
 });
 
 // These five were missing from the page's list of settings it holds while a
@@ -5306,7 +5685,7 @@ for (const { name, open, tap, said } of [
   {
     name: "a banner",
     open: async (page) => {
-      await tab(page, "customize");
+      await tab(page, "board");
       await page.locator("#sayText").fill("Pizza's here!");
     },
     tap: "#sayGo",
@@ -5404,7 +5783,7 @@ for (const { id, on, state, was, pick, sent, shown } of [
   { id: "#nightLevel", on: "display", state: { night: true, nightscreen: true, nightlevel: 16 }, was: "16", pick: "40", sent: { nightlevel: "40" }, shown: "#nightLevelVal" },
   { id: "#nightStart", on: "display", state: { night: true }, was: "23:00", pick: "22:30", sent: { nightstart: "22:30" } },
   { id: "#nightEnd", on: "display", state: { night: true }, was: "07:00", pick: "06:30", sent: { nightend: "06:30" } },
-  { id: "#cddate", on: "customize", state: { cdname: "Vacation", cddate: "2027-01-10" }, was: "2027-01-10", pick: "2027-02-14", sent: { cddate: "2027-02-14" } },
+  { id: "#cddate", on: "display", state: { cdname: "Vacation", cddate: "2027-01-10" }, was: "2027-01-10", pick: "2027-02-14", sent: { cddate: "2027-02-14" } },
 ]) {
   test(`${id}: a change the panel never got goes back, and the same one again is sent`, async ({ page, request }) => {
     await reset(request, state, ["set"]);
@@ -5562,7 +5941,7 @@ const flDoc = (o) => Object.assign({ on: false, src: "adsblol", n: 0, heard: 0, 
 test("flights: no card or After the game choice on firmware without the Flights page", async ({ page, request }) => {
   await reset(request, { flrad: null, flface: null, fllook: null, flrare: null, flkind: null, flrx: null, flkey_set: null, fl: null });
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#flCard")).toBeHidden();
   await tab(page, "display");
@@ -5827,7 +6206,7 @@ test("flights page: firmware without the empty sky and Space Station settings sh
 test("flights: Within and Look post, in the weather's units, and the card says where home is", async ({ page, request }) => {
   await reset(request, flTown);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   const card = page.locator("#flCard");
   await expect(card).toBeVisible();
   await expect(page.locator("#flHome")).toHaveText("Planes near Coppell, Texas");
@@ -5849,7 +6228,7 @@ test("flights: Within and Look post, in the weather's units, and the card says w
   // Celsius: the same steps in kilometers.
   await reset(request, Object.assign({ wxunit: 2, flrad: 3 }, flTown));
   await page.reload();
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(within.locator("option")).toHaveText(["10 km", "15 km", "25 km", "40 km", "80 km"]);
   await expect(within).toHaveValue("3");
 });
@@ -5857,7 +6236,7 @@ test("flights: Within and Look post, in the weather's units, and the card says w
 test("flights: with no town the card points to Weather", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#flHome")).toBeHidden();
   const go = page.getByRole("button", { name: "Set your town in Weather first" });
   await expect(go).toBeVisible();
@@ -5896,7 +6275,7 @@ test("a town typed and not looked up yet outlasts a setting changed beside it an
 test("flights: a receiver address typed and not saved yet outlasts a setting changed beside it and a failed save", async ({ page, request }) => {
   await reset(request, flTown);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   const rx = page.locator("#flRx");
   await rx.fill("192.168.1.50");
   await choose(page.locator("#flLook"), "3");
@@ -5919,7 +6298,7 @@ test("flights: a receiver address typed and not saved yet outlasts a setting cha
 test("flights: the receiver address saves and clears, and one with a space stays here", async ({ page, request }) => {
   await reset(request, flTown);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   const rx = page.getByRole("textbox", { name: /^ADS-B receiver/ });
   await expect(page.locator("#flRxClear")).toBeHidden();
   await rx.fill("192.168.1.50 ");
@@ -5938,7 +6317,7 @@ test("flights: the receiver address saves and clears, and one with a space stays
 test("flights: the adsb.lol key saves and clears and is never shown", async ({ page, request }) => {
   await reset(request, flTown);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   const key = page.locator("#flKey");
   await expect(key).toHaveAttribute("type", "password");
   await expect(page.locator("#flKeySet")).toBeHidden();
@@ -5956,7 +6335,7 @@ test("flights: the adsb.lol key saves and clears and is never shown", async ({ p
   expect(await page.content()).not.toContain("ab12-secret-key");
   // A reload shows the same, with nothing in the box.
   await page.reload();
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(page.locator("#flKeySet")).toBeVisible();
   await expect(page.locator("#flKeyNew")).toBeHidden();
   expect(await page.content()).not.toContain("ab12-secret-key");
@@ -5972,7 +6351,7 @@ test("flights: the status line says what the page is doing", async ({ page, requ
   await reset(request, flTown);
   await page.goto("/");
   const status = page.locator("#flStatus");
-  await tab(page, "customize");
+  await tab(page, "display");
   await expect(status).toHaveText("Not reading: Flights isn't on screen");
   // Up under Showing: the mock's first read, said under Showing too.
   await tab(page, "board");
@@ -6000,7 +6379,7 @@ for (const [o, want] of [
     await reset(request, Object.assign({}, flTown, o));
     await request.post("/select/Select%20Page/set?option=Flights");
     await page.goto("/");
-    await tab(page, "customize");
+    await tab(page, "display");
     await expect(page.locator("#flStatus")).toHaveText(want);
   });
 }
@@ -6008,7 +6387,7 @@ for (const [o, want] of [
 test("flights: the credit line and its links are always on the card", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  await tab(page, "customize");
+  await tab(page, "display");
   const card = page.locator("#flCard");
   await expect(card).toContainText(
     "Plane data from adsb.lol (ODbL) and routes from adsbdb, both free community services. If you enjoy this, please support them:");
@@ -6670,7 +7049,7 @@ test("a playlist's hours and Only today's games the panel never got go back to t
 
 test("an effect playlist's effect the panel never got goes back to the panel's", async ({ page, request }) => {
   const refused = await refuseSaves(page, request);
-  await tab(page, "customize");
+  await tab(page, "display");
   const effect = page.locator("#fxCard").getByRole("combobox", { name: "Effect 1 in Party" });
   await expect(effect).toHaveValue("Matrix");
   await choose(effect, "Drift");

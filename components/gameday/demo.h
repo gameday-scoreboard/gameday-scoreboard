@@ -39,7 +39,9 @@ struct DemoStep {
 
 // A believable drive-by-drive script. Splashes come from decide_splash on the
 // score deltas, so the panel celebrates exactly as it would in a real game.
-// The home side wins: in a bar that is the bar's team.
+// The home side wins: in a bar that is the bar's team. The last play is inside
+// kWinPlotEndSlack (win_chart.h) of the end, so the final's win chance line
+// runs to the chart's right edge.
 constexpr DemoStep kDemoSteps[] = {
     {GameState::PRE, 0, 0, "", 0, 0, "", false, "", 3500, 255, 0, -1},
     {GameState::IN, 0, 0, "15:00", 1, 1, "1st & 10", false, "Kickoff", 4000, 25, 10, 55},
@@ -51,7 +53,7 @@ constexpr DemoStep kDemoSteps[] = {
     {GameState::IN, 14, 10, "1:03", 2, 2, "", false, "Rush right end for 12 yards, TOUCHDOWN", 5000, 75, 0, 71},
     {GameState::IN, 14, 10, "0:00", 2, 0, "", false, "End of the 2nd quarter", 3500, 255, 0, 71},
     {GameState::IN, 21, 10, "8:15", 4, 2, "", false, "Interception returned 31 yards, TOUCHDOWN", 5000, 75, 0, 91},
-    {GameState::IN, 24, 10, "2:00", 4, 2, "4th & 9", true, "27 yard field goal is GOOD", 4000, 12, 9, 96},
+    {GameState::IN, 24, 10, "1:20", 4, 2, "4th & 9", true, "27 yard field goal is GOOD", 4000, 12, 9, 96},
     {GameState::POST, 24, 10, "", 4, 0, "", false, "", 6000, 255, 0, -1},
 };
 constexpr size_t kDemoStepCount = sizeof(kDemoSteps) / sizeof(kDemoSteps[0]);

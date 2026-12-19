@@ -43,6 +43,16 @@ static void names_to(const NetworkList &list, char *buf, size_t size) {
     n += snprintf(buf + n, size - n, "%s%s", i == 0 ? "" : ", ", list.nets[i].ssid);
 }
 
+// A network that isn't saved yet is being tried, or that try is over: its
+// failed joins stay out of the Bluetooth advert's reason, which is about the
+// saved networks (lost_reason.h). A join ends it too, in improv_ble.
+static void trying_unsaved(bool trying) {
+#ifdef USE_IMPROV_BLE
+  if (improv_ble::global_improv_component != nullptr)
+    improv_ble::global_improv_component->set_trying_unsaved(trying);
+#endif
+}
+
 void SavedNetworks::setup() {
   global_saved_networks = this;
   // v2 added slot_hash. v1 only ever ran on bench panels before release; a
@@ -61,16 +71,6 @@ void SavedNetworks::setup() {
     global_preferences->sync();
   }
 
-  // The hotspot's password, made the first time the panel joined a network
-  // (note_connected()). The hotspot starts later than this, at the earliest
-  // a second into the loop, so it comes up with it. Before this the panel's
-  // hotspot was open to anyone in range whenever its Wi-Fi was down, and the
-  // device page and firmware installs are open on it.
-  this->hotspot_pref_ = global_preferences->make_preference<wifi_list::HotspotKey>(fnv1_hash("gameday_ap_key_v1"), true);
-  if (!this->hotspot_pref_.load(&this->hotspot_key_) || !wifi_list::hotspot_key_valid(this->hotspot_key_))
-    this->hotspot_key_ = {};
-  this->hotspot_key_apply_();
-
   auto *w = wifi::global_wifi_component;
   if (w == nullptr)
     return;
@@ -81,7 +81,7 @@ void SavedNetworks::setup() {
   // A failed setup from the app hands the whole list back, not just the
   // network it was on.
   if (improv_ble::global_improv_component != nullptr)
-    improv_ble::global_improv_component->set_restore_networks([this]() { this->reapply(); });
+    improv_ble::global_improv_component->set_restore_networks([this]() { return this->app_gave_up_(); });
 #endif
   if (w->has_sta()) {
     // ESPHome's own slot, loaded by WiFiComponent::start() a moment ago with
@@ -129,18 +129,48 @@ void SavedNetworks::setup() {
   // nothing by itself (setup_network.h).
   if (this->list_.count == 0 && w->has_sta() && w->get_sta().get_ssid().empty())
     w->set_sta(setup_network());
+  // A panel with a network to join: its hotspot, up once it can't, asks for
+  // a password. The same panels wait for the button before setup over
+  // Bluetooth (on_boot in gameday-common.yaml). The hotspot starts at the
+  // earliest a second into the loop, so it comes up with it. Open, it let
+  // anyone in range onto the device page and firmware installs whenever the
+  // panel's Wi-Fi was down.
+  if (this->list_.count > 0 || (w->has_sta() && !w->get_sta().get_ssid().empty()))
+    this->new_hotspot_key_();
   this->apply_();
-  if (this->pending_.ssid[0] != '\0')
+  if (this->pending_.ssid[0] != '\0') {
+    trying_unsaved(true);
     this->set_timeout("pending", PENDING_MS, [this]() { this->pending_timeout_(); });
+  }
 }
 
-void SavedNetworks::reapply() {
+bool SavedNetworks::reapply() {
   // In setup mode the blank network is what keeps the panel in setup. After
   // a failed switch the network the panel was on is tried alone until it
   // joins or FALLBACK_MS pass, and both of those hand the list back
   // (switch_timeout_()).
-  if (!this->in_setup_ && !this->falling_back_)
-    this->apply_();
+  if (this->in_setup_ || this->falling_back_)
+    return false;
+  return this->apply_();
+}
+
+// A failed setup from the app narrowed the live list to its network. During
+// a failed switch's fallback that goes back to the fallback's network, which
+// the setup may have begun before (improv's restore_sta_ is then the switch's
+// target), until fallback_timeout_() hands the whole list over. False when
+// nothing was handed over (setup, nothing saved): improv puts back the
+// network the setup began on. With nothing saved, a network saved on the
+// hotspot page while the setup ran is the live list already and newer than
+// that one, so it stays (true).
+bool SavedNetworks::app_gave_up_() {
+  auto *w = wifi::global_wifi_component;
+  const bool hotspot = this->hotspot_during_app_;
+  this->hotspot_during_app_ = false;
+  if (this->falling_back_ && !this->in_setup_ && w != nullptr) {
+    w->set_sta(this->fallback_ap_());
+    return true;
+  }
+  return this->reapply() || hotspot;
 }
 
 // The network or password from the slot has had its minute and the panel
@@ -161,10 +191,11 @@ void SavedNetworks::pending_timeout_() {
   ESP_LOGW(TAG, "A network set up since the last boot did not connect; back to the saved ones");
   ESP_LOGI(TAG, "The network set up was %s", this->pending_.ssid);
   this->pending_ = {};
+  trying_unsaved(false);
   this->reapply();
 }
 
-void SavedNetworks::apply_() {
+bool SavedNetworks::apply_() {
   auto *w = wifi::global_wifi_component;
   // Copied out under the lock: the HTTP task may change the list meanwhile.
   NetworkList list{};
@@ -176,7 +207,7 @@ void SavedNetworks::apply_() {
   // after "Reset Wi-Fi" (a blank network that still counts as has_sta())
   // enter setup mode exactly as before.
   if (w == nullptr || list.count == 0)
-    return;
+    return false;
   // The order they are tried in: a pending network first, in place of the
   // saved entry for a network with a new password (ESPHome joins a scanned
   // network with the first entry that matches it, so two entries for one
@@ -227,6 +258,13 @@ void SavedNetworks::apply_() {
   char names[NAMES_SIZE];
   names_to(list, names, sizeof(names));
   ESP_LOGI(TAG, "Saved networks (%u), in order: %s", list.count, names);
+  // Only the saved networks are tried now, so a try of one that isn't saved
+  // yet is over: the hotspot page's (whatever handed the list back before
+  // its minute was up) or the restart's minute on it.
+  if (!pending) {
+    this->cancel_timeout("hotspot");
+    trying_unsaved(false);
+  }
 #ifdef USE_IMPROV_BLE
   // The network a failed setup from the app goes back to, until the panel
   // connects to something this boot. Without it a wrong password typed
@@ -238,6 +276,7 @@ void SavedNetworks::apply_() {
     improv_ble::global_improv_component->remember_sta(front);
   }
 #endif
+  return true;
 }
 
 // The network and password the driver last joined, or is joining; false
@@ -258,6 +297,7 @@ static bool driver_network(wifi_list::Network *out) {
 }
 
 void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
+  this->hotspot_during_app_ = false;
   std::string ssid = ap.get_ssid().str();
   std::string password = ap.get_password().str();
   // The network the join used, from the driver. ap is what is selected in
@@ -273,11 +313,20 @@ void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
   }
   if (ssid.empty())
     return;
+  this->note_joined_(ssid, password);
+}
+
+void SavedNetworks::note_joined_(const std::string &ssid, const std::string &password) {
   // Joining a network finishes setup after "Reset Wi-Fi". This must be
   // cleared here because nothing restarts the panel afterward, and Switch,
   // Forget and Add network are held off while it is set. The live list may
   // still be the blank setup network, so the saved ones go back below.
   const bool was_setup = this->in_setup_.exchange(false);
+  // This outage is over, and so is its hotspot password. The next one's is
+  // made now rather than at the drop, so the hotspot never comes up open or
+  // with the old one. The hotspot is off by now: ESPHome stops it when the
+  // join lands.
+  this->new_hotspot_key_();
   // switch_to() worked. It narrowed the live list to this network, so the
   // whole list goes back below, with this one now at the front.
   bool switched = false;
@@ -310,25 +359,36 @@ void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
     this->pending_ = {};
     this->cancel_timeout("pending");
   }
-  // On a network for the first time: the hotspot gets its password from now
-  // on. The hotspot is off once the panel is on Wi-Fi, so nobody on it is cut
-  // off.
-  if (!wifi_list::hotspot_key_valid(this->hotspot_key_)) {
-    wifi_list::hotspot_key_make(this->hotspot_key_, []() { return (uint32_t) esp_random(); });
-    this->hotspot_pref_.save(&this->hotspot_key_);
-    global_preferences->sync();
-    this->hotspot_key_apply_();
-    // Never the key itself: the device page streams the log to the network.
-    ESP_LOGI(TAG, "The setup hotspot has a password now; the panel's screen shows it");
-  }
+  // Joined, and no network that isn't saved is tried first any more: a
+  // hotspot page network that joined is saved below. A pending one still
+  // first in the live list (the panel joined a saved network in its
+  // minute) keeps its try until pending_timeout_().
+  if (this->pending_.ssid[0] == '\0')
+    trying_unsaved(false);
   bool changed;
+  wifi_list::Front kind;
   {
     std::lock_guard<std::mutex> lock(this->mutex_);
+    kind = wifi_list::front_change(this->list_, ssid.c_str(), password.c_str());
     changed = wifi_list::put_front(this->list_, ssid.c_str(), password.c_str());
   }
   if (changed) {
     ESP_LOGI(TAG, "%s is now the first network to try", ssid.c_str());
-    this->save_();
+    // Save a new network or password, or the owner's pick (a switch, a
+    // setup), now. Save a rejoin that only reorders the list within
+    // ORDER_SAVE_MS, so a flaky network with two saved in range costs one
+    // flash write an hour. A restart before then loses the new order, and
+    // the next boot tries the old front network once first (apply_()).
+    // There is no save at shutdown because ESPHome's saves fail after
+    // Factory Reset until the restart.
+    if (kind == wifi_list::Front::ORDER && !switched && !was_setup && !fell_back) {
+      if (!this->order_unsaved_) {
+        this->order_unsaved_ = true;
+        this->set_timeout("save-order", ORDER_SAVE_MS, [this]() { this->save_(); });
+      }
+    } else {
+      this->save_();
+    }
   }
   if (switched || was_setup || fell_back)
     this->apply_();
@@ -359,23 +419,34 @@ bool SavedNetworks::hotspot_save(const std::string &ssid, const std::string &pas
     auto *w = wifi::global_wifi_component;
     if (w == nullptr)
       return;
+    trying_unsaved(true);
     w->save_wifi_sta(ssid.c_str(), password.c_str());
+    this->hotspot_during_app_ = app_provisioning();  // see app_gave_up_()
     this->set_timeout("hotspot", PENDING_MS, [this]() { this->hotspot_timeout_(); });
   });
   return true;
 }
 
 // In setup after "Reset Wi-Fi" reapply() does nothing: the setup window
-// decides when the panel goes back to its saved networks.
+// decides when the panel goes back to its saved networks, by restarting, and
+// until then only the network typed is tried.
 void SavedNetworks::hotspot_timeout_() {
   auto *w = wifi::global_wifi_component;
-  if (w == nullptr || w->is_connected() || this->switching_)
+  if (w == nullptr || w->is_connected() || this->switching_) {
+    // On a network, or a switch has the live list now.
+    trying_unsaved(false);
     return;
+  }
   if (app_provisioning()) {
     this->set_timeout("hotspot", 10000, [this]() { this->hotspot_timeout_(); });
     return;
   }
   ESP_LOGW(TAG, "The network saved on the hotspot page did not connect; back to the saved networks");
+  // With every saved network forgotten reapply() does nothing either, and
+  // the network typed stays the only one tried, so its try goes on until it
+  // joins, as after a Forget of the last one.
+  if (!this->in_setup_ && this->count() > 0)
+    trying_unsaved(false);
   this->reapply();
 }
 
@@ -407,6 +478,7 @@ AddResult SavedNetworks::add(const std::string &ssid, const std::string &passwor
     if (ssid == this->pending_.ssid) {
       this->pending_ = {};
       this->cancel_timeout("pending");
+      trying_unsaved(false);
     }
     this->save_();
     // Into the live list, so a drop from this network can land on it. Not
@@ -434,7 +506,11 @@ void SavedNetworks::scan() {
     w->set_keep_scan_results(true);
 #ifdef USE_ESP32
     wifi_scan_config_t config{};
-    config.show_hidden = false;
+    // As the component's own scans: networks that hide their name too. Its
+    // results reach the advert's reason (on_wifi_scan_results()) when the
+    // panel drops off Wi-Fi before they land, where a hidden saved network
+    // missing from them read as out of range.
+    config.show_hidden = true;
     config.scan_type = WIFI_SCAN_TYPE_ACTIVE;
     config.scan_time.active.min = 100;
     config.scan_time.active.max = 300;
@@ -452,6 +528,7 @@ void SavedNetworks::scan() {
         this->scanned_n_ = 0;
         this->scanned_ms_ = std::max<uint32_t>(millis(), 1);
       }
+      this->forget_scan_later_();
       this->end_scan_();
     });
   });
@@ -466,6 +543,30 @@ void SavedNetworks::on_wifi_scan_results(const wifi::wifi_scan_vector_t<wifi::Wi
     std::lock_guard<std::mutex> lock(this->mutex_);
     this->fill_scanned_(results);
   }
+#ifdef USE_IMPROV_BLE
+  // Off Wi-Fi, whether a saved network was in range is half of what the
+  // Bluetooth advert says about why the panel can't get back on
+  // (saved_networks/lost_reason.h), with whether a network that hides its
+  // name was in it, which could be a saved one.
+  auto *w = wifi::global_wifi_component;
+  if (improv_ble::global_improv_component != nullptr && w != nullptr && !w->is_connected()) {
+    bool seen = false;
+    bool hidden = false;
+    {
+      std::lock_guard<std::mutex> lock(this->mutex_);
+      for (const auto &r : results) {
+        if (r.get_is_hidden() || r.get_ssid().empty()) {
+          hidden = true;
+        } else if (wifi_list::find(this->list_, r.get_ssid().c_str()) >= 0) {
+          seen = true;
+          break;
+        }
+      }
+    }
+    improv_ble::global_improv_component->note_lost_scan(seen, hidden);
+  }
+#endif
+  this->forget_scan_later_();
   if (this->scanning_) {
     this->cancel_timeout("scan");
     this->end_scan_();
@@ -517,6 +618,18 @@ void SavedNetworks::fill_scanned_(const wifi::wifi_scan_vector_t<wifi::WiFiScanR
   }
   this->scanned_n_ = n;
   this->scanned_ms_ = std::max<uint32_t>(millis(), 1);
+}
+
+// The scan and the failed switch are judged by their age in millis(), which
+// comes round every 49.7 days: a scan seven weeks old would read as new for
+// SEEN_MS. So each is forgotten once its time is up, on ESPHome's timers,
+// which don't come round.
+void SavedNetworks::forget_scan_later_() {
+  this->set_timeout("seen", SEEN_MS, [this]() {
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    this->scanned_n_ = 0;
+    this->scanned_ms_ = 0;
+  });
 }
 
 void SavedNetworks::end_scan_() {
@@ -632,6 +745,7 @@ void SavedNetworks::switch_timeout_() {
     this->switch_from_ = {};
   }
   this->switch_failed_ms_ = std::max<uint32_t>(millis(), 1);
+  this->set_timeout("failed", FAILED_MS, [this]() { this->switch_failed_ms_ = 0; });  // as forget_scan_later_()
   this->switching_ = false;
   // The names in info lines only, as in pending_timeout_().
   if (from.ssid[0] != '\0') {
@@ -671,9 +785,22 @@ wifi::WiFiAP SavedNetworks::fallback_ap_() {
 // The network the panel was on has not rejoined since the switch failed:
 // the router may have gone at the same moment. The whole list goes back, so
 // any saved network in range can be joined.
+//
+// Not over a setup from the app, which owns the live list until it ends, as
+// in pending_timeout_(): with the router down Bluetooth comes on 30 s after
+// the drop (gd_ble_grace), so the owner can send a network inside this
+// window. The saved list doesn't have that network yet, so handing it over
+// here left ESPHome's retries without it. The fallback just ends: if the
+// app's network fails, improv_ble's timeout hands the whole list back
+// through reapply().
 void SavedNetworks::fallback_timeout_() {
   if (!this->falling_back_.exchange(false))
     return;
+  if (app_provisioning()) {
+    ESP_LOGI(TAG, "Not back on its network after a failed switch; a setup from the app has the Wi-Fi, which tries "
+                  "every saved network if it fails");
+    return;
+  }
   ESP_LOGW(TAG, "Not back on its network after a failed switch; trying every saved network");
   this->apply_();
 }
@@ -705,8 +832,13 @@ Forgot SavedNetworks::forget(const std::string &ssid) {
     return Forgot::NOT_SAVED;
   ESP_LOGI(TAG, "Forgot %s%s", ssid.c_str(), leaves ? "; leaving it for the next saved network" : "");
   this->defer([this, rewrite_slot, leaves, ssid]() {
-    if (ssid == this->pending_.ssid)
+    // The network a restart is trying first for a minute: that try ends, and
+    // the networks left are tried at once.
+    const bool was_pending = ssid == this->pending_.ssid;
+    if (was_pending) {
       this->pending_ = {};
+      this->cancel_timeout("pending");
+    }
     // Forgetting the network a failed switch is going back to ends that:
     // every network left is tried, and joining that one would save it again.
     bool ends_fallback = false;
@@ -744,6 +876,10 @@ Forgot SavedNetworks::forget(const std::string &ssid) {
       }
     } else if (ends_fallback) {
       this->apply_();
+    } else if (was_pending) {
+      // apply_() ends the try. With no saved network left it does nothing,
+      // and the network still tried keeps its try until it joins.
+      this->reapply();
     }
     this->save_();
     // A second for the HTTP reply to reach the page or the app first.
@@ -810,17 +946,25 @@ size_t SavedNetworks::count() {
 }
 
 void SavedNetworks::save_() {
+  // The whole list goes, so a reorder waiting for its hour goes with it.
+  if (this->order_unsaved_) {
+    this->order_unsaved_ = false;
+    this->cancel_timeout("save-order");
+  }
   std::lock_guard<std::mutex> lock(this->mutex_);
   this->pref_.save(&this->list_);
   global_preferences->sync();
 }
 
-void SavedNetworks::hotspot_key_apply_() {
+// Not logged here: the device page streams the log to the network. ESPHome
+// prints it when the hotspot starts, at CONFIG, below the panel's INFO.
+void SavedNetworks::new_hotspot_key_() {
+  wifi_list::hotspot_key_make(this->hotspot_key_, []() { return (uint32_t) esp_random(); });
   auto *w = wifi::global_wifi_component;
   if (w == nullptr)
     return;
   wifi::WiFiAP ap = w->get_ap();
-  ap.set_password(this->hotspot_password());
+  ap.set_password(this->hotspot_key_);
   w->set_ap(ap);
 }
 
@@ -829,7 +973,6 @@ void SavedNetworks::dump_config() {
   char names[NAMES_SIZE];
   names_to(this->list_, names, sizeof(names));
   ESP_LOGCONFIG(TAG, "Saved networks: %u of %u: %s", this->list_.count, (unsigned) MAX_NETWORKS, names);
-  ESP_LOGCONFIG(TAG, "Setup hotspot: %s", this->hotspot_password()[0] != '\0' ? "password" : "open");
 }
 
 }  // namespace saved_networks

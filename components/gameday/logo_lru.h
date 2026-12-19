@@ -38,11 +38,14 @@ inline int pick_evict(const std::vector<LogoSlot> &slots, uint32_t now) {
 // A logo that fails waits longer after each failure in a row, counted per
 // logo so one missing logo never holds back the others or the score reads:
 // the same 30 s doubling to 10 min the ESPN reads use, and the longer 5 min
-// to an hour after a 403 or 429. A logo that loads starts over.
-inline void logo_failed(uint8_t &fails, uint32_t &wait_ms, bool throttled, uint32_t retry_after_ms, uint32_t rnd) {
+// to an hour after a 403 or 429, or a 404 (missing: ESPN has no such logo,
+// which a team's card on screen for days asked for about 12 times an hour at
+// the 10 min cap). A logo that loads starts over.
+inline void logo_failed(uint8_t &fails, uint32_t &wait_ms, bool throttled, uint32_t retry_after_ms, uint32_t rnd,
+                        bool missing = false) {
   if (fails < 255)
     fails++;
-  wait_ms = backoff_ms(fails, throttled, retry_after_ms, rnd);
+  wait_ms = backoff_ms(fails, throttled || missing, retry_after_ms, rnd);
 }
 
 inline void logo_loaded(uint8_t &fails, uint32_t &wait_ms) {

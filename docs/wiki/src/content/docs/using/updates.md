@@ -18,7 +18,7 @@ The **Firmware** line under it says what it found:
 | **You're up to date** and the version | The panel runs the newest release. |
 | **Update available** and the version | A newer release is out. The box lists what's in it, with a **Release notes** link, and shows an **Install** button. |
 | **You're ahead of the latest release** | The panel runs something newer than the published release, like a test build. Nothing to install. |
-| **Not checked yet** | The panel hasn't heard from the update server since it started. Tap **Check for updates**. |
+| **Not checked yet** | The panel hasn't heard from the update server since it started. The line shows the version the panel runs. Tap **Check for updates**. |
 
 If the check can't reach the update server, the page says **Could not reach the update server. Try again in a minute.** The **Firmware** line says it too, until a check gets through. A check on a slow connection can take up to a minute, and the button says **Checking** until it ends.
 
@@ -53,13 +53,14 @@ You can install an update at any time, during a game too. Your team, favorites a
 - only between 3 and 5 AM in the panel's timezone
 - each panel at its own minute in the first hour, so a house with several panels doesn't download all at once
 - never while a game the panel follows is live: it waits, and the second hour leaves room for a late game to finish
+- only with the panel online: it reads the release feed again first, unless it read it in the last two hours, and installs on that answer. If the network is down at its minute, it reads the feed as soon as the network is back, and if the feed doesn't answer, it asks again every 10 minutes until 5 AM, so a router that restarts at night doesn't cost the night
 - one try a night; if that try fails, it tries again the next night
 
 With the switch off, the panel still checks and the device page tells you when an update is out, but nothing installs until you tap **Install**. Home Assistant has the same switch; see [Home Assistant (optional)](/using/home-assistant/).
 
 ## An update that didn't take
 
-If a new version crashes as it starts, the panel goes back to the firmware it had. It remembers that version (only when the new version was fully installed; a download cut off partway doesn't count against it) and doesn't install it on its own again, so it never restarts into the same bad update every night. A later release still installs, and **Install** on the device page still tries the one that failed.
+If a new version crashes as it starts, the panel goes back to the firmware it had. It remembers that version (only when the new version was fully installed; a download cut off partway, or a power cut, brownout or power glitch in the new version's first minute, doesn't count against it) and doesn't install it on its own again, so it never restarts into the same bad update every night. A later release still installs, and **Install** on the device page still tries the one that failed.
 
 The **Firmware** line says when this happened: **The update to** a version **didn't take and the panel went back to** the version it runs now, with **Install tries it again.**
 

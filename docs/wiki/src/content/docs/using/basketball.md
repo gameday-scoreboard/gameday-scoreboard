@@ -73,4 +73,6 @@ At halftime and the final the board takes turns, 10 seconds each, with the line 
 
 A **Game leaders** card joins the turns: each team's logo and abbreviation with its top scorer and top rebounder, like "Tatum 40 pts" and "George 7 reb". It shows once at halftime and takes its turn at the final. On a 64x64 panel it's the top scorer only, under each abbreviation. Turn it off under **Between games** on the [device page](/using/device-page/).
 
+A **Win chance** card takes a turn too: the whole game as one line, ESPN's chance of your team winning from the tip to now, above the middle while your team is favored and below it while the other side is, with a dotted line at each quarter or half. It works as it does in [football](/using/football/#halftime-and-the-final). **Win chance** under **Live pictures** on the device page's Display tab turns it off.
+
 A postponed, canceled or suspended game shows ESPN's word for it and gets no victory splash.
