@@ -5594,6 +5594,7 @@ static void test_bowl_team() {
   CHECK(bowl.post && bowl.post_won);
   CHECK_EQ((int) bowl.finals(), 0);
   CHECK_EQ(season_record(bowl, Sport::FOOTBALL, "9-3"), std::string("9-3"));
+  CHECK_EQ(recap_body(bowl, Sport::FOOTBALL, "9-3"), std::string("9-3\nwon Gasparilla Bowl"));
   CHECK(!season_wants_post(bowl, Sport::FOOTBALL, false));
 
   // The same scoreboard URL on 12/13 and 12/14 answered with every SEC bowl,
