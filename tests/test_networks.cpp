@@ -9,6 +9,7 @@
 #include <string>
 
 #include "lost_reason.h"
+#include "hotspot_key.h"
 #include "network_list.h"
 #include "setup_window.h"
 
@@ -827,6 +828,36 @@ static void test_lost_gate() {
   CHECK(lost_counts(on, E::START_OVER, 5000));
 }
 
+// The hotspot's password: eight characters, five bits each from the random
+// source, a value past the 31-letter alphabet dropped. Expected keys worked
+// out by hand from the alphabet ABCDEFGHJKMNPQRSTUVWXYZ23456789.
+static void test_hotspot_key() {
+  HotspotKey k{};
+
+  // 1, 2, 3, 4, 5, 6 in the six 5-bit groups, then 7 and 8: B C D E F G H J
+  // (the alphabet skips I).
+  const uint32_t first[] = {1u | 2u << 5 | 3u << 10 | 4u << 15 | 5u << 20 | 6u << 25, 7u | 8u << 5};
+  size_t at = 0;
+  hotspot_key_make(k, [&]() { return first[at++]; });
+  CHECK(strcmp(k, "BCDEFGHJ") == 0);
+  CHECK(at == 2);
+
+  // All ones: every group is 31, past the alphabet, so the whole number is
+  // dropped. Then zeros: A for each group, six from one number, two from the
+  // next.
+  const uint32_t second[] = {0xFFFFFFFFu, 0u, 0u};
+  at = 0;
+  hotspot_key_make(k, [&]() { return second[at++]; });
+  CHECK(strcmp(k, "AAAAAAAA") == 0);
+  CHECK(at == 3);
+
+  // 30, the last letter, is kept: 9.
+  const uint32_t third[] = {30u | 30u << 5 | 30u << 10 | 30u << 15 | 30u << 20 | 30u << 25, 30u | 30u << 5};
+  at = 0;
+  hotspot_key_make(k, [&]() { return third[at++]; });
+  CHECK(strcmp(k, "99999999") == 0);
+}
+
 int main() {
   test_add_second();
   test_put_front_and_order();
@@ -848,6 +879,7 @@ int main() {
   test_setup_window();
   test_lost_reason();
   test_lost_gate();
+  test_hotspot_key();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

@@ -578,6 +578,12 @@ script:
             f.has_sta = w->has_sta();
             f.ap_active = w->is_ap_active();
             f.in_setup = id(gd_networks).in_setup();
+            // Setup over Bluetooth waits for the button on a panel with a
+            // saved network (improv_ble in gameday-common.yaml).
+            const auto setup_state = imp != nullptr ? imp->get_improv_state() : improv::STATE_STOPPED;
+            f.needs_press = setup_state == improv::STATE_AWAITING_AUTHORIZATION;
+            f.pressed = setup_state == improv::STATE_AUTHORIZED && imp->needs_button();
+            f.app_linked = improv_ble::ImprovBLEComponent::open_links() > 0;
             const ::espn::OffWifiScreen s = ::espn::off_wifi_screen(f, wide);
             using ::espn::CantJoin;
             using ::espn::OffWifi;
@@ -604,25 +610,28 @@ script:
                                                       : std::string();
             } else if (s.joining) {
               name = w->get_sta().get_ssid().str();
+            } else if (frame == 2) {
+              // The hotspot's turn, in setup and in an outage. It is
+              // "Game Day <suffix>", named in on_boot.
+              const std::string &app_name = App.get_name();
+              name = app_name.substr(app_name.rfind('-') + 1);
             } else if (lost) {
               if (id(boot_lost_count) != (int) id(gd_networks).count()) id(boot_lost_pick).execute();
-            } else if (s.what == OffWifi::SETUP) {
-              // The hotspot is "Game Day <suffix>", named in on_boot.
-              if (frame == 2) {
-                const std::string &app_name = App.get_name();
-                name = app_name.substr(app_name.rfind('-') + 1);
-              }
-            } else {
+            } else if (s.what != OffWifi::SETUP) {
               name = network();
             }
+            char pw[16];
+            snprintf(pw, sizeof(pw), "pw %s", id(gd_networks).hotspot_password());
             const ::espn::BootLines l =
-                ::espn::off_wifi_lines(s, frame, wide, f.now_ms, lost ? id(boot_lost_name).c_str() : name.c_str());
+                ::espn::off_wifi_lines(s, frame, wide, f.now_ms, lost && frame != 2 ? id(boot_lost_name).c_str() : name.c_str(),
+                                       "${setup_button}", pw);
             id(boot_view).execute(s.side, l.qr);
             // Lost only when the lines change: boot_set_lines takes copies of
             // its strings, and an outage can last hours.
             if (!lost || strcmp(lv_label_get_text(id(boot_la)), l.line[0]) != 0 ||
                 strcmp(lv_label_get_text(id(boot_lb)), l.line[1]) != 0 ||
-                strcmp(lv_label_get_text(id(boot_lc)), l.line[2]) != 0)
+                strcmp(lv_label_get_text(id(boot_lc)), l.line[2]) != 0 ||
+                strcmp(lv_label_get_text(id(boot_ld)), l.line[3]) != 0)
               id(boot_set_lines).execute(l.line[0], l.line[1], l.line[2], l.line[3], l.busy);
           }
 

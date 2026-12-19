@@ -80,6 +80,10 @@ class WiFiComponent {
   WiFiAP radio;              // what the driver was last told to join
   int disconnects{0};
 
+  WiFiAP ap;                 // the setup hotspot
+  WiFiAP get_ap() { return this->ap; }
+  void set_ap(const WiFiAP &a) { this->ap = a; }
+
   bool has_sta() const { return !this->live.empty(); }
   WiFiAP get_sta() const { return this->live.empty() ? WiFiAP{} : this->live[0]; }
   void set_sta(const WiFiAP &ap) { this->live = {ap}; }

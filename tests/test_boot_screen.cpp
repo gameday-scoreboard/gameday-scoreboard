@@ -82,6 +82,9 @@ struct Panel {
   bool in_setup = false;
   bool was_setup = false;
   bool provisioning = false;
+  // Bluetooth setup's button, and a phone connected over Bluetooth.
+  bool needs_press = false, pressed = false, app_linked = false;
+  std::string password_line = "pw K7MQ3XRD";
   uint32_t app_failed_ms = 0, switch_failed_ms = 0;
   std::string app_failed_ssid, switch_failed_ssid;
   const char *suffix = "2f6a70";
@@ -116,6 +119,9 @@ struct Panel {
     f.has_sta = this->has_sta;
     f.ap_active = this->ap_active;
     f.in_setup = this->in_setup;
+    f.needs_press = this->needs_press;
+    f.pressed = this->pressed;
+    f.app_linked = this->app_linked;
     Shot shot{espn::off_wifi_screen(f, this->wide), 0, {}};
     if (shot.s.what == OffWifi::SETUP)
       this->was_setup = true;
@@ -130,12 +136,15 @@ struct Panel {
                                                    : this->app_failed_ssid;
     else if (shot.s.joining)
       name = this->ssid;
+    else if (shot.frame == 2)
+      name = this->suffix;
     else if (shot.s.what == OffWifi::SETUP)
-      name = shot.frame == 2 ? this->suffix : "";
+      name = "";
     else
       name = this->saved.empty() ? this->ssid : this->saved;
     this->name_ = name;
-    shot.l = espn::off_wifi_lines(shot.s, shot.frame, this->wide, this->now, this->name_.c_str());
+    shot.l = espn::off_wifi_lines(shot.s, shot.frame, this->wide, this->now, this->name_.c_str(), "top button",
+                                  this->password_line.c_str());
     return shot;
   }
 
@@ -479,6 +488,47 @@ static void stories() {
     check(p.hold(30 * 60000, [](const Shot &s) {
       return s.s.what == OffWifi::LOST && s.says("Lost Wi-Fi", "Home", "Trying again", "Scan to fix");
     }), "then Lost, naming the saved network, never setup");
+  }
+  {
+    // An outage with no phone app, 64 px: press the button, then the
+    // hotspot and its password take a turn, until the 3 minutes run out or a
+    // phone connects over Bluetooth.
+    Panel p;
+    p.has_sta = true;
+    p.ssid = p.saved = p.joined = "Home";
+    p.ever_connected = true;
+    p.now = 600000;
+    const auto shows_pw = [](const Shot &s) { return s.line(3).rfind("pw ", 0) == 0; };
+    check(p.hold(630000, [](const Shot &s) { return s.says("Lost Wi-Fi", "Home", "Trying again", "Scan to fix"); }),
+          "no Bluetooth yet: trying again");
+    p.needs_press = true;
+    p.ap_active = true;
+    check(p.hold(700000, [](const Shot &s) { return s.says("Lost Wi-Fi", "Home", "Press the", "top button"); }),
+          "no press: the hotspot is up and its password isn't shown");
+    p.needs_press = false;
+    p.pressed = true;
+    p.turns = BootQrTurns();
+    check(p.hold(713000, [](const Shot &s) { return s.says("Lost Wi-Fi", "Home", "Trying again", "Scan to fix"); }),
+          "pressed: text and QR first");
+    check(p.hold(718000, [](const Shot &s) {
+      return s.frame == 2 && s.says("Join Wi-Fi", "Game Day", "2f6a70", "pw K7MQ3XRD") && !s.l.qr;
+    }), "then the hotspot and its password for 5 s");
+    p.app_linked = true;
+    check(p.hold(760000, [&](const Shot &s) { return !shows_pw(s) && s.frame != 2; }),
+          "a phone on Bluetooth: no password");
+    p.app_linked = false;
+    p.provisioning = true;
+    check(p.hold(780000, [&](const Shot &s) { return s.s.joining && !shows_pw(s); }), "the app hands over: Joining");
+    p.provisioning = false;
+    p.pressed = false;
+    p.needs_press = true;
+    check(p.hold(900000, [](const Shot &s) { return s.says("Lost Wi-Fi", "Home", "Press the", "top button"); }),
+          "the 3 minutes are up: press again");
+    // The button is pressed but the hotspot isn't up: nothing to join yet.
+    p.needs_press = false;
+    p.pressed = true;
+    p.ap_active = false;
+    check(p.hold(960000, [&](const Shot &s) { return s.frame != 2 && !shows_pw(s); }), "no hotspot, no hotspot turn");
   }
 }
 
