@@ -116,13 +116,14 @@ void ImprovBLEComponent::setup() {
         // an outage that began soon after, with no press at the panel (bench,
         // 2026-12-18: a press 16 s before the outage).
         // A press after the drop counts, also before Bluetooth is on.
-        if (wifi::global_wifi_component->is_connected())
+        // Every press that counts is for setup, not the display: also one
+        // before Bluetooth is on, and one with setup already open.
+        const bool on_wifi = wifi::global_wifi_component->is_connected();
+        this->authorizing_press_ = !on_wifi && this->needs_button();
+        if (on_wifi)
           return;
-        // GAMEDAY: a press that opens setup is for setup, not the display.
-        if (this->state_ == improv::STATE_AWAITING_AUTHORIZATION && this->needs_button()) {
-          this->authorizing_press_ = true;
+        if (this->state_ == improv::STATE_AWAITING_AUTHORIZATION && this->needs_button())
           ESP_LOGI(TAG, "Button pressed, setup over Bluetooth is open");
-        }
         this->authorized_start_ = millis();
         this->identify_start_ = 0;
       }
@@ -909,8 +910,10 @@ void ImprovBLEComponent::on_wifi_connect_state(StringRef ssid, std::span<const u
   if (!ssid.empty()) {
     this->joined_since_handover_ = true;
     // GAMEDAY: back on Wi-Fi, a press from the last outage opens nothing in
-    // the next one.
+    // the next one. A press held too long for a click never took its flag,
+    // which would swallow the next click.
     this->authorized_start_ = 0;
+    this->authorizing_press_ = false;
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
     this->lost_handover_ = false;
     // Not lost_unsaved_: components/saved_networks ends that try once the
