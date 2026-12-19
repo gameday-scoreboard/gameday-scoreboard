@@ -5594,6 +5594,7 @@ static void test_bowl_team() {
   CHECK(bowl.post && bowl.post_won);
   CHECK_EQ((int) bowl.finals(), 0);
   CHECK_EQ(season_record(bowl, Sport::FOOTBALL, "9-3"), std::string("9-3"));
+  CHECK_EQ(recap_body(bowl, Sport::FOOTBALL, "9-3"), std::string("9-3\nwon Gasparilla Bowl"));
   CHECK(!season_wants_post(bowl, Sport::FOOTBALL, false));
 
   // The same scoreboard URL on 12/13 and 12/14 answered with every SEC bowl,
@@ -10142,6 +10143,23 @@ static void test_season() {
   CHECK_EQ(season_round("", "Postseason"), std::string(""));
   CHECK_EQ(season_round("", "Western Conference Playoffs - Round One"), std::string("West Round One"));
   CHECK_EQ(season_round("Duke's Mayo Bowl Presented by Duke's", "Postseason"), std::string("Duke's Mayo Bowl"));
+  // ESPN's 2026 bowl and playoff headlines. A bowl behind a long sponsor goes
+  // by its own name; a playoff game at a bowl by its round.
+  CHECK_EQ(season_round("Union Home Mortgage Gasparilla Bowl", "Postseason"), std::string("Gasparilla Bowl"));
+  CHECK_EQ(season_round("Liberty Mutual Music City Bowl", "Postseason"), std::string("Music City Bowl"));
+  CHECK_EQ(season_round("San Diego County Credit Union Poinsettia Bowl", "Postseason"),
+           std::string("Poinsettia Bowl"));
+  CHECK_EQ(season_round("IS4S Salute to Veterans Bowl", "Postseason"), std::string("IS4S Salute to Veterans Bowl"));
+  CHECK_EQ(season_round("College Football Playoff First Round Game", "Postseason"),
+           std::string("CFP First Round Game"));
+  CHECK_EQ(season_round("College Football Playoff Quarterfinal at the Goodyear Cotton Bowl Classic", "Postseason"),
+           std::string("CFP Quarterfinal"));
+  CHECK_EQ(season_round("College Football Playoff Quarterfinal at the Rose Bowl Presented by Prudential", "Postseason"),
+           std::string("CFP Quarterfinal"));
+  CHECK_EQ(season_round("College Football Playoff Semifinal at the Allstate Sugar Bowl", "Postseason"),
+           std::string("CFP Semifinal"));
+  CHECK_EQ(season_round("College Football Playoff National Championship Presented by AT&T", "Postseason"),
+           std::string("CFP National Championship"));
   CHECK(season_round(std::string(60, 'x') + " y", "").size() <= kSeasonRoundMax);
   CHECK_EQ(season_round("NCAA Men's Basketball Championship - West Region - First Four", "Postseason"),
            std::string("NCAA First Four"));

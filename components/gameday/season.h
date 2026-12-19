@@ -23,6 +23,8 @@
 
 namespace espn {
 
+std::string short_game_name(const std::string &headline);  // espn_parse.cpp
+
 constexpr size_t kSeasonGames = 4;  // games kept: three to show, and one to spare once the first is played
 constexpr size_t kSeasonShown = 3;
 constexpr uint32_t kSeasonReadMs = 6u * 60 * 60 * 1000;  // a read is good this long
@@ -96,13 +98,18 @@ inline void season_take_post(SeasonRead &r, SeasonRead &post) { r.next = std::mo
 // else the season type's name. "ALDS - Game 3" is "ALDS", "East 1st Round
 // - Game 7" is "East 1st Round", "NFC Wild Card Playoffs" is "NFC Wild
 // Card", "College Football Playoff Quarterfinal at the Rose Bowl Presented
-// by Prudential" is "CFP Quarterfinal", "Eastern Conference Playoffs -
-// Semifinals" is "East Semifinals", "NCAA Men's Basketball Championship -
-// Midwest Region - Sweet 16" is "NCAA Sweet 16", "NCAA Men's Hockey
-// Championship - Worcester Regional Final" is "NCAA Regional Final". "" when
-// neither says more than "Postseason".
+// by Prudential" is "CFP Quarterfinal", "Union Home Mortgage Gasparilla
+// Bowl" is "Gasparilla Bowl", "Eastern Conference Playoffs - Semifinals" is
+// "East Semifinals", "NCAA Men's Basketball Championship - Midwest Region -
+// Sweet 16" is "NCAA Sweet 16", "NCAA Men's Hockey Championship - Worcester
+// Regional Final" is "NCAA Regional Final". "" when neither says more than
+// "Postseason".
 inline std::string season_round(const std::string &headline, const std::string &type_name) {
   std::string s = headline.empty() ? type_name : headline;
+  // A bowl goes by the board's name for it: a long sponsor in front would
+  // fill the line and cut off the bowl. A playoff game at a bowl is its round.
+  if (s.find(" Bowl") != std::string::npos && s.find("College Football Playoff") == std::string::npos)
+    s = short_game_name(s);
   // An NCAA tournament's name and region left off: its round alone. Hockey's
   // final is "NCAA Men's Hockey National Championship", with no dash.
   if (s.compare(0, 5, "NCAA ") == 0) {
