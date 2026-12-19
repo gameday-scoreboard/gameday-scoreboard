@@ -336,6 +336,29 @@ inline WakeStep wake_step(const WakePrefs &p, WakeState &s, const WakeInputs &in
   return WakeStep::NONE;
 }
 
+// What a step does to the panel's light, on or off now. A light the night
+// schedule switched off (NightLight) counts as on for the wake: the schedule
+// lights it once the game is live. Off for another reason inside a screen-off
+// night (night_dark), a wake hands it to the schedule, still dark. SLEEP takes
+// it from the schedule, so the morning leaves it off.
+enum class WakeLight : uint8_t { NONE, ON, OFF };
+inline WakeLight wake_light(WakeStep step, WakeState &s, NightLight &n, bool light_on, bool night_dark) {
+  if (step == WakeStep::WAKE) {
+    if (light_on || n.off)
+      return WakeLight::NONE;
+    n.off = night_dark;
+    return night_dark ? WakeLight::NONE : WakeLight::ON;
+  }
+  if (step == WakeStep::SLEEP) {
+    if (light_on)
+      return WakeLight::OFF;
+    if (!n.off)
+      s.asleep = false;  // the owner turned it off already: nothing to undo later
+    n.off = false;
+  }
+  return WakeLight::NONE;
+}
+
 // Between games: no game of the owner's live, no final still up, and the
 // next start not near.
 inline bool wake_between(const WakePrefs &p, const WakeState &s, const WakeInputs &in) {

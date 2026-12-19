@@ -18,7 +18,8 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          say keeps its cleaned text in "say" for tests to read (the
                          panel has no such key); night_skip turns a "dim" or "off"
                          night_now to "skipped" and night_resume a "skipped" one back
-                         to "dim" or "off"
+                         to "dim" or "off"; while "off" the light is off, and turning the
+                         light on skips the night too
   GET  /gameday/wifi     the saved networks (components/saved_networks), names only
   POST /gameday/wifi     forget=<ssid>; 404 when it is not saved; "moving" when it was
                          the connected one and another is left (it moves to that one).
@@ -488,6 +489,13 @@ def state_event(e):
     return {k: v for k, v in e.items() if k not in DETAIL_ALL_ONLY}
 
 
+def night_light(on):
+    """The night schedule turns the panel's light itself (night.h night_light_step)."""
+    light = next(e for e in ENTITIES if e["domain"] == "light")
+    light["state"] = "ON" if on else "OFF"
+    PUSHED.append(copy.deepcopy(light))
+
+
 def entity_post(path, q):
     """A control post the way ESPHome's web server applies it: the switch turns,
     the number takes value=, the select takes option= from its options. True when
@@ -507,6 +515,8 @@ def entity_post(path, q):
             else:
                 e["brightness"] = int(q["brightness"])
         on = action == "turn_on" or (action == "toggle" and e["state"] != "ON")
+        if on and e["state"] != "ON" and STATE.get("night_now") in ("dim", "off"):
+            STATE["night_now"] = "skipped"  # set_power(): on in the night hours ends that night
         e["state"] = "ON" if on else "OFF"
     elif domain == "number":
         m = re.fullmatch(r"-?\d+(\.\d+)?", q.get("value", ""))
@@ -2750,6 +2760,8 @@ class Handler(BaseHTTPRequestHandler):
             WIFI["join_in"] = 0
             for e in ENTITIES:
                 e.update(copy.deepcopy(next(x for x in ENTITIES_INITIAL if x["id"] == e["id"])))
+            if STATE.get("night_now") == "off":
+                next(e for e in ENTITIES if e["domain"] == "light")["state"] = "OFF"
             WIZMOTE["mac"] = "7C:DF:A1:00:00:01"
             if "wizmote" in body:
                 wiz = entity("WizMote Status")
@@ -2903,9 +2915,13 @@ class Handler(BaseHTTPRequestHandler):
             if q["do"] == "say":
                 STATE["say"] = message_clean(q.get("text", ""), LIMITS["kMsgTextMax"], True)
             if q["do"] == "night_skip" and STATE.get("night_now") in ("dim", "off"):
+                if STATE["night_now"] == "off":
+                    night_light(True)
                 STATE["night_now"] = "skipped"
             if q["do"] == "night_resume" and STATE.get("night_now") == "skipped":
                 STATE["night_now"] = "dim" if STATE.get("nightscreen") else "off"
+                if STATE["night_now"] == "off":
+                    night_light(False)
             return self._json(200, {"ok": True})
         if u.path == "/gameday/demo":
             q = {k: v[0] for k, v in pairs.items()}

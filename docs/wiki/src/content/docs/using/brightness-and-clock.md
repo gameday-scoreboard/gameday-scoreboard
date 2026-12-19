@@ -19,21 +19,23 @@ The night schedule dims the panel, or turns its screen off, between two times yo
 
 1. Turn on **Night schedule**.
 2. Set **Starts at** and **Ends at**. A new panel starts at 11 PM to 7 AM. The night can run past midnight.
-3. Pick **Screen at night**. On keeps the panel lit at the **Night brightness** below it, 1 to 255 like **Brightness** (16 to start). Off turns the screen dark for those hours.
+3. Pick **Screen at night**. On keeps the panel lit at the **Night brightness** below it, 1 to 255 like **Brightness** (16 to start). Off turns the panel off for those hours.
+
+With **Screen at night** off, the panel says so before it goes dark. For 8 seconds it shows **Good night**, **Screen off until 7:00 AM** and **Press the top button to turn it on** (**Good night**, **Off until** and the time on a 64x64 panel). Then it really turns off: **Panel on** goes off on the device page, in the app and in Home Assistant. In the morning it comes back on by itself. A panel you turned off yourself, or that [After the game](#game-day-wake-and-after-the-game) turned off, stays off in the morning too. A panel that starts up during those hours goes dark without the message.
 
 A live game for your team or one of your favorites keeps the panel at its normal brightness until the game ends, so a late game still shows. That holds when you pick another page, like the clock, during the game, in Favorite teams and Live games alike. Then the night setting comes back until the end time, on whatever page is up.
 
-While night mode is on, the device page says so under the board, like **Night mode until 7:00 AM**, so a dark panel doesn't look broken. While the screen is off at night, the panel rests: it draws nothing, turns no cards and sends Home Assistant nothing about games. It only watches for your next game, so it can light up when a game of yours goes live, and checks the score of a game it was showing once a minute while that game is live. When it lights up it's on the same game, with the score current. After an hour or more dark with no game on, it starts over instead and says **Loading scores** and your team, or the live games it follows, for the second or two it takes to catch up.
+While night mode is on, the device page says so under the board, like **Night mode until 7:00 AM**, so a dark panel doesn't look broken. With the screen off, the line under **Panel on** says **Screen off for the night, until 7:00 AM**. While the screen is off at night, the panel rests: it draws nothing, turns no cards and sends Home Assistant nothing about games. It only watches for your next game, so it can light up when a game of yours goes live, and checks the score of a game it was showing once a minute while that game is live. When it lights up it's on the same game, with the score current. After an hour or more dark with no game on, it starts over instead and says **Loading scores** and your team, or the live games it follows, for the second or two it takes to catch up.
 
 You can always get past the schedule. During its hours, any of these turns night mode off for the rest of that night and brings the panel back to its normal brightness:
 
 - **ON**, the brighter button, **NIGHT** (at the night level instead) or a numbered button on the [WiZmote](/using/remote/), except one set to **Nothing** or an empty slot
 - picking a team or a mode, or changing your favorites, in the app or on the device page
-- **Panel on** on the device page
-- **Turn on for tonight** next to **Night mode until** on the device page
+- **Panel on** on the device page, or the panel's light turned on in Home Assistant
+- **Turn on for tonight** on the device page: under **Panel on** while the screen is off, next to **Night mode until** while it's dimmed
 - a quick press of the [top button](/using/buttons-and-resets/), when **Screen at night** is off and the panel is dark
 
-The device page then says **Night mode off until 11:00 PM**, the next start time. To go back to the schedule before then, press **Back to night mode** there, or **NIGHT** on the remote. The next night the schedule runs as usual. On the night the clocks go back, night mode stays off until the end time, through the repeated hour too. Home Assistant automations don't turn night mode off, so one that runs at night can't wake the panel by mistake.
+The device page then says **Night mode off until 11:00 PM**, the next start time. To go back to the schedule before then, press **Back to night mode** there, or **NIGHT** on the remote. The next night the schedule runs as usual. On the night the clocks go back, night mode stays off until the end time, through the repeated hour too. An automation in Home Assistant that turns the panel's light on during the night counts too: the panel comes on and stays on until the next night. Turn it off again and it stays off, in the morning too.
 
 :::note[Coming in the next app update]
 The Android app gets these too: **Turn on for tonight** under **Night mode until** on its Board, and **Panel on** in the app, turn night mode off for the rest of the night. The Board then says **Night mode off until 11:00 PM**, with **Back to night mode**. See [The Game Day app](/get-started/the-app/#board).
@@ -53,19 +55,19 @@ You can also turn it off and on with:
 - **ON** and **OFF** on a WiZmote
 - the panel's light in Home Assistant
 
-A few things turn a dark panel back on by themselves, since they mean someone wants to look at it: picking a team or a mode in the app, on the device page or in Home Assistant, a numbered button or **NIGHT** on the remote, and the brighter button on the remote, which brings back the brightness the panel had. During the night schedule's hours the panel comes back at its night setting instead: at the night brightness, or with **Screen at night** off, still dark until the hours end or a game of yours goes live.
+A few things turn a dark panel back on by themselves, since they mean someone wants to look at it: picking a team or a mode in the app, on the device page or in Home Assistant, a numbered button or **NIGHT** on the remote, and the brighter button on the remote, which brings back the brightness the panel had.
 
-During the night schedule's hours, a team or mode picked in the app or on the device page, **Panel on** on the device page, and most presses on the remote turn night mode off for the rest of the night, so the panel comes back at its normal brightness. [Night schedule](#night-schedule) lists which remote buttons do it. Home Assistant still brings it back at its night setting.
+During the night schedule's hours, anything that turns the panel on also turns night mode off for the rest of the night, so it comes on at its normal brightness and stays on. [Night schedule](#night-schedule) lists them. Only **Game-day wake** leaves the night setting in place.
 
 The panel always comes back on after a restart or a power cut.
 
-One exception: a panel that **After the game** turned off stays off through a restart, like the nightly update, so it doesn't light up at 3 AM. A power cut still brings it back on.
+Two exceptions, so the nightly update doesn't light up a room at 3 AM: a panel that **After the game** turned off stays off through a restart, and so does one that is off during the night schedule's hours. A power cut still brings it back on, until the night schedule turns it off again.
 
 ## Game-day wake and after the game
 
 The panel can turn itself on before your games and decide what it does once they're over, so it doesn't have to be lit all day. Both are under **Schedule** on the device page's Display tab, and both are off on a new panel.
 
-**Game-day wake** turns a panel you switched off back on before a game of your team or one of your favorites starts. Pick how long before under **Turns on**: 5 minutes to 2 hours, 15 minutes to start. It wakes the panel once per game, so if you turn it off again before the start, it stays off for that game. In Live games it wakes for your first favorite's games, and with **Favorites take over** on, for any favorite's. If you turn the panel off in Live games while another team's game is on, it looks up your first favorite's next game once that one is over. During the night schedule's hours it still turns the panel on, but the night setting holds until the game is live: dimmed, or dark with **Screen at night** off.
+**Game-day wake** turns a panel you switched off back on before a game of your team or one of your favorites starts. Pick how long before under **Turns on**: 5 minutes to 2 hours, 15 minutes to start. It wakes the panel once per game, so if you turn it off again before the start, it stays off for that game. In Live games it wakes for your first favorite's games, and with **Favorites take over** on, for any favorite's. If you turn the panel off in Live games while another team's game is on, it looks up your first favorite's next game once that one is over. During the night schedule's hours it still turns the panel on, but the night setting holds until the game is live: dimmed, or off with **Screen at night** off.
 
 **After the game** picks what the panel does once the final has been up a while (30 minutes, 10 for baseball, so the second game of a doubleheader isn't missed):
 

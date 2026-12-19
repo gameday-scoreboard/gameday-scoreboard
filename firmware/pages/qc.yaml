@@ -97,7 +97,8 @@ script:
           lv_obj_set_hidden(id(qc_layer), true);
       - if:
           condition:
-            lambda: 'return !id(qc_power_was);'
+            # Off for the night meanwhile: the schedule's to switch back on
+            lambda: 'return !id(qc_power_was) || id(gameday_ctl).night_screen_off();'
           then:
             - light.turn_off: gd_display
           else:

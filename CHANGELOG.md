@@ -47,6 +47,7 @@ The device page shows the panel's screen live, a Waveshare board keeps your GIFs
 - 💾 A Waveshare board installed over USB gets a new flash layout with an 11.5 MB storage area for pictures and other files. A board that updates over Wi-Fi keeps its layout and works as before
 - ✈️ **Flights** shows the plane highest in your sky, the easiest to spot, and one about to pass overhead goes first, so **Facing** on the Flights card is gone. **Out the window** says where to look, like **Look up 52° NE**
 - 🗂️ The device page's **Customize** tab is now part of **Display**, in four groups: **During a game**, **Between games**, **Pages** and **Schedule**. The banner moved to the bottom of **Home**, **Ticker speed** into **Ticker**, and the **Pictures** tab sits before **Display**.
+- 🌙 **Night schedule** with **Screen at night** off says **Good night** and when the panel comes back on, then really turns its light off, so **Panel on** and Home Assistant show it. Turning that light on from Home Assistant at night now keeps the panel on until the next night, so check any automation that does
 
 ### ✨ New
 
