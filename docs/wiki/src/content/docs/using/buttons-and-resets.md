@@ -30,6 +30,8 @@ Holding longer resets the panel, but nothing resets until you let go. Hold it an
 
 Holding the top button on a panel that is off turns it on, so you can see the countdown. On a panel the [night schedule](/using/brightness-and-clock/#night-schedule) has dark, the hold lights these screens, and the panel goes dark again about 20 seconds after you let go.
 
+If a press and a hold both do nothing, the button is broken. See [If the top button doesn't work](/get-started/setup/#if-the-top-button-doesnt-work).
+
 ## Reset Wi-Fi
 
 Reset Wi-Fi is for a new router, a new Wi-Fi password, or moving the panel to another network. Start it by holding the top button past 10 seconds and letting go before 20, or with **Reset Wi-Fi** at the bottom of the device page's Device tab.

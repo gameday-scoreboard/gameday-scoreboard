@@ -8,6 +8,9 @@ substitutions:
   version: "2026.12.1"
   # Set by each board's top-level file; names the manifest folder.
   variant: "moonhub75"
+  # The button the factory check (pages/qc.yaml) must see pressed: the one an
+  # owner will have. A Waveshare board has two keys behind power_button.
+  qc_button: "power_button"
   # Where the panel looks for new releases. A bench build can point it at a
   # test manifest with -s update_source <url>.
   update_source: "https://install.gameday-scoreboard.com/firmware/${variant}/manifest.json"
