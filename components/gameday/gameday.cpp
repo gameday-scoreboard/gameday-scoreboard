@@ -4073,14 +4073,18 @@ void GamedayComponent::night_tick_() {
     this->night_skip_until_ = 0;
     this->save_night_skip_();
   }
+  const auto *nets = saved_networks::global_saved_networks;
+  const bool in_setup = nets != nullptr && nets->in_setup();
+  if (::espn::night_wait_clock((this->night_kept_off_ || this->night_light_.off) && !this->night_clock_seen_,
+                               facts.clock_valid, in_setup, millis()))
+    return;
   const ::espn::Night next = ::espn::night_now(this->night_, facts, this->night_skip_until_ != 0);
   if (this->night_kept_off_) {
     // asleep_at_boot() left it off for the night. It lights as after any
     // other restart once the hours are over, and for setup after Reset Wi-Fi
     // or a factory reset.
     this->night_kept_off_ = false;
-    const auto *nets = saved_networks::global_saved_networks;
-    if ((next == ::espn::Night::DAY && !this->wake_state_.asleep) || (nets != nullptr && nets->in_setup()))
+    if ((next == ::espn::Night::DAY && !this->wake_state_.asleep) || in_setup)
       this->night_turn_light_(true);
   }
   // No goodnight on a start inside the hours: only once a look at the clock
@@ -4143,7 +4147,7 @@ void GamedayComponent::night_turn_(::espn::Night next) {
 // Off in the night hours for any reason is off through a restart there, the
 // nightly update's among them. After the game's own sleep has its mark too.
 void GamedayComponent::save_night_light_() {
-  const bool theirs = this->night_now_ != ::espn::Night::DAY && !this->display_on();
+  const bool theirs = this->night_kept_off_ || (this->night_now_ != ::espn::Night::DAY && !this->display_on());
   night_skip_rtc.light = this->night_light_.off ? NIGHT_LIGHT_OURS : theirs ? NIGHT_LIGHT_THEIRS : 0;
 }
 

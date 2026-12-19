@@ -767,6 +767,17 @@ static void test_night_light() {
 }
 
 // The wake and After the game on a panel the schedule has off.
+// A restart in the night that lost the clock: the light stays as it was until
+// the time is back, but not for good, and never in setup.
+static void test_night_wait_clock() {
+  CHECK(night_wait_clock(true, false, false, 3000));
+  CHECK(night_wait_clock(true, false, false, 119999));
+  CHECK(!night_wait_clock(true, false, false, 120000));
+  CHECK(!night_wait_clock(true, true, false, 3000));
+  CHECK(!night_wait_clock(true, false, true, 3000));
+  CHECK(!night_wait_clock(false, false, false, 3000));
+}
+
 static void test_wake_light() {
   WakeState s;
   NightLight l;
@@ -828,6 +839,7 @@ static void test_quiet_nights() {
 int main() {
   test_night_light();
   test_wake_light();
+  test_night_wait_clock();
   test_quiet_nights();
   test_take_over();
   test_after_game_move();

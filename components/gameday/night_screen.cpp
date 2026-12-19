@@ -8,6 +8,8 @@
 // memory the rest of the day.
 #include "gameday.h"
 
+#ifdef USE_LVGL
+
 namespace esphome::gameday {
 
 void GamedayComponent::night_bye_draw(const lv_font_t *small, const lv_font_t *f12, const lv_font_t *mid, bool busy) {
@@ -47,3 +49,5 @@ void GamedayComponent::night_bye_draw(const lv_font_t *small, const lv_font_t *f
 }
 
 }  // namespace esphome::gameday
+
+#endif  // USE_LVGL

@@ -239,6 +239,15 @@ inline NightLightDo night_light_step(NightLight &l, Night next, bool light_on, b
   return NightLightDo::OFF;
 }
 
+// A start with the light already off for the night (RTC memory kept, but a
+// brownout can lose the clock): without the time nobody can tell whether the
+// night is over, so the light waits for it. Not past kNightClockWaitMs: a
+// dark panel that never gets the time lights, as night_state has it.
+static const uint32_t kNightClockWaitMs = 120000;
+inline bool night_wait_clock(bool kept_off, bool clock_valid, bool in_setup, uint32_t up_ms) {
+  return kept_off && !clock_valid && !in_setup && up_ms < kNightClockWaitMs;
+}
+
 // For the state document's night_now and the log
 inline const char *night_word(Night state) {
   switch (state) {

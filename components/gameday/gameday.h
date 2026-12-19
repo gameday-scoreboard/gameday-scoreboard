@@ -661,7 +661,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The goodnight screen (night_screen.cpp), on the "night_bye" action. busy:
   // QC, the FCC screen, a held button or setup has the panel.
   bool night_bye_up() const { return this->night_light_.bye_ms != 0; }
+#ifdef USE_LVGL
   void night_bye_draw(const lv_font_t *small, const lv_font_t *f12, const lv_font_t *mid, bool busy);
+#endif
   bool night_skipped() const { return this->night_now_ == ::espn::Night::SKIPPED; }
   // Game-day wake and After the game (wake.h). The Power switch tells the
   // component when it turns on or off; the component asks for a turn with
@@ -2868,7 +2870,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool night_kept_off_{false};    // off at this start, as somebody left it in the night hours
   void night_turn_(::espn::Night next);
   void night_turn_light_(bool on);
+#ifdef USE_LVGL
   lv_obj_t *night_bye_box_{nullptr};
+#endif
   // Live games: both sides of every game in progress at the last scan, so
   // a team or favorite changed between scans counts at once. A game of the
   // owner's that ends between scans keeps the panel lit until the next one,
