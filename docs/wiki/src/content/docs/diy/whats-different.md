@@ -27,13 +27,13 @@ Nothing resets until you let go of the button. Past 5 seconds the screen counts 
 
 ## No factory check
 
-Every Game Day Scoreboard runs a test screen at the factory before it ships. A board you built skips that, so check it yourself. Once your panel is on Wi-Fi, start the same test screen from a computer on your network:
+Every Game Day Scoreboard runs a test screen at the factory before it ships, and only a press of its top button passes it. A board you built skips that, so check it yourself. Once your panel is on Wi-Fi, start the same test screen from a computer on your network:
 
 ```sh
 curl -X POST -d "" "http://gameday-xxxxxx.local/gameday/action?do=qc"
 ```
 
-Put your panel's name in place of `gameday-xxxxxx`. The panel lights red, green, blue and white for 2 seconds each, walks a white line down all 64 rows, then shows the firmware version, the PSRAM size, the Wi-Fi signal and the panel size. It runs round and round. Press the button once to pass the button test and finish, or it stops by itself after 2 minutes.
+Put your panel's name in place of `gameday-xxxxxx`. The panel lights red, green, blue and white for 2 seconds each, walks a white line down all 64 rows, then shows the firmware version, the PSRAM size, the Wi-Fi signal and the panel size. It runs round and round. Press the button once, yours or the board's BOOT, to pass the button test and finish, or it stops by itself after 2 minutes.
 
 ## The FCC information isn't yours
 
