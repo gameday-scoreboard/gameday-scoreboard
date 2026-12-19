@@ -108,6 +108,13 @@ void ImprovBLEComponent::setup() {
   if (this->authorizer_ != nullptr) {
     this->authorizer_->add_on_state_callback([this](bool state) {
       if (state) {
+        // GAMEDAY: a press while the panel is on its Wi-Fi is for the screen
+        // and opens nothing. Counted, it kept setup open for 3 minutes into
+        // an outage that began soon after, with no press at the panel (bench
+        // check for card 1319, 2026-12-18: a press 16 s before the outage).
+        // A press after the drop counts, also before Bluetooth is on.
+        if (wifi::global_wifi_component->is_connected())
+          return;
         // GAMEDAY: a press that opens setup is for setup, not the display.
         if (this->state_ == improv::STATE_AWAITING_AUTHORIZATION && this->needs_button()) {
           this->authorizing_press_ = true;
@@ -836,8 +843,12 @@ void ImprovBLEComponent::handle_get_wifi_networks_() {
 }
 
 void ImprovBLEComponent::on_wifi_connect_state(StringRef ssid, std::span<const uint8_t, 6> bssid) {
-  if (!ssid.empty())
+  if (!ssid.empty()) {
     this->joined_since_handover_ = true;
+    // GAMEDAY: back on Wi-Fi, a press from the last outage opens nothing in
+    // the next one.
+    this->authorized_start_ = 0;
+  }
 }
 
 void ImprovBLEComponent::on_wifi_scan_results(const wifi::wifi_scan_vector_t<wifi::WiFiScanResult> &results) {
