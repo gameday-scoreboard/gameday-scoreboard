@@ -244,6 +244,8 @@ A panel that can't get back on its Wi-Fi restarts itself once, a minute into the
 
 A quick press turns the panel on or off, and a hold of about 1.5 seconds shows a QR code. If neither does anything, the button itself is broken, and no setting brings it back.
 
+While the panel is still on your Wi-Fi, you don't need the button to change networks: use **Add network** on the device page before the old network goes away. See [Add a network from the device page](/using/wifi/#add-a-network-from-the-device-page).
+
 - **A Game Day Scoreboard you bought:** it's a hardware fault, covered by the 1-year warranty. Start a claim with the [return and warranty form](https://support.gameday-scoreboard.com/claim) or email [support@gameday-scoreboard.com](mailto:support@gameday-scoreboard.com). See [Returns, warranty and missing orders](/help/support/#returns-warranty-and-missing-orders).
 - **A panel you built:** connect the board to a computer over USB and install the firmware again from the [installer](https://install.gameday-scoreboard.com/). When it finishes, the same window asks for your Wi-Fi, no button needed. The install erases the team and settings too, so you set those up again. See [Install the firmware](/diy/install/). If only a button you wired is dead, the board's own **BOOT** button still does everything it did.
 
