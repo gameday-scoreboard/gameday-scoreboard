@@ -129,6 +129,10 @@ On iPhone, while the night schedule has the panel dimmed or dark, the Board says
 
 Under **Night mode until**, **Turn on for tonight** puts the panel back at its normal brightness for the rest of the night. Turning **Panel on** back on during the night does the same. The Board then says **Night mode off until** the next start time, like **Night mode off until 11:00 PM**, and **Back to night mode** goes back to the schedule. During a live game of yours there's no button, since the game already has the panel lit. The next night the schedule runs as usual.
 
+:::note[Coming in the next app update]
+On iPhone, once the panel runs firmware where the night schedule turns **Panel on** off, a line under **Panel on** says why while the screen is off for the night, like **Screen off for the night, until 7:00 AM**. **Turn on for tonight** is there, in place of the one under **Night mode until**. A panel you turned off yourself in the night hours shows no line. The demo panel does this too.
+:::
+
 ### Teams
 
 - **Favorites**, in priority order. **Add a favorite** opens the team chooser. Each team can move up or down or come out of the list. See [Favorite teams](/using/favorites/).
