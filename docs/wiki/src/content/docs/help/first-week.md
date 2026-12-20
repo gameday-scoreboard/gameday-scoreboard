@@ -14,7 +14,7 @@ The short answers to what new owners ask most. Each one links to the full page i
 **How do I start?** Plug it in. After a few seconds the screen shows **Scan to set up** and a QR code. Point your phone's camera at it.
 
 - **iPhone:** the code opens the Game Day app, or, if you don't have it yet, a page with **Get the app for iPhone**, which opens the App Store. The app finds the scoreboard over Bluetooth, shows the Wi-Fi networks it can see, and asks for your password.
-- **Android:** the same, with **Get the app for Android**, which opens Google Play.
+- **Android:** the code opens a page with **Get the app for Android**, which opens Google Play. Once it's installed, open the app. It finds the scoreboard over Bluetooth, shows the Wi-Fi networks it can see, and asks for your password.
 - **Any phone or computer, no app:** the scoreboard also makes its own Wi-Fi network, named **Game Day** plus six letters and numbers, like `Game Day 2f6a70`. Join it and a setup page opens. Pick your Wi-Fi, type the password and tap **Save**.
 
 More detail: [Set up your panel](/get-started/setup/).
