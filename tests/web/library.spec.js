@@ -190,12 +190,12 @@ test("a delete of many goes 25 to a request, so the address stays short", async 
   expect(dels).toEqual([25, 5]);
 });
 
-test("Select all clears the whole library, and the Device tab says Factory reset keeps it", async ({ page, request }) => {
+test("Select all clears the whole library, and the Device tab says Factory reset erases it", async ({ page, request }) => {
   const items = Array.from({ length: 30 }, (_, i) => ({ n: "P" + i }));
   await reset(request, { present: true, items });
   await page.goto("/#device");
   await expect(page.locator("#resetLib")).toBeVisible();
-  await expect(page.locator("#resetLib")).toHaveText(" It keeps the pictures on the Pictures tab; to clear those too, delete them there first.");
+  await expect(page.locator("#resetLib")).toHaveText(" It erases the pictures on the Pictures tab too, so keep your own copies.");
   await expect(page.locator("#backup .hint").first()).toContainText("Your pictures aren't in the file.");
   await tab(page, "pictures");
   await expect(page.locator("#libCount")).toHaveText("Yours (30)");

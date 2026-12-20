@@ -53,7 +53,7 @@ Your [effect playlists](/using/effects/#effect-playlists) are in it too, each wi
 
 - **Wi-Fi networks.** Passwords never leave the panel. A new or reset panel joins Wi-Fi through the Game Day app or its own setup hotspot first, then you restore. See [Wi-Fi](/using/wifi/).
 - **The WiZmote pairing.** Pair the remote again. See [WiZmote remote](/using/remote/).
-- **Your pictures**. On a panel with the [picture library](/using/pictures/#the-picture-library), they stay on the panel through a factory reset, so a backup restored onto the same panel finds them there. On a new panel, or for the pictures on the Display tab's **Pictures** card, add them again from your own files. See [Factory reset and backups](/using/pictures/#factory-reset-and-backups).
+- **Your pictures**, in the [picture library](/using/pictures/#the-picture-library) or on the Display tab's **Pictures** card. A factory reset erases them from the panel, so keep your own files and add them again after a reset or on a new panel. See [Factory reset and backups](/using/pictures/#factory-reset-and-backups).
 - **Your adsb.lol key** for Flights. Paste it in again. See [Faster updates](/using/flights/#faster-updates).
 
 ## When it won't restore

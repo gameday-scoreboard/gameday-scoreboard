@@ -1,6 +1,7 @@
 // Shared storage (components/storage): the folder names features may use,
 // the checks that keep a failed mount from formatting an area with files in
-// it (or one it couldn't read), and the Waveshare flash map that holds the area
+// it (or one it couldn't read), a Factory Reset that empties it whatever
+// the power does, and the Waveshare flash map that holds the area
 // (firmware/partitions-waveshare.csv).
 //
 // The map's expected offsets are the table read back from a Waveshare panel
@@ -136,7 +137,7 @@ static void format_decision() {
   }
   // Gap 2: a superblock's name with no file system behind it.
   check(format_after_failed_mount(AreaRead::FILE_SYSTEM, MountedBefore::NO),
-        "an area that never mounted here (cut-off first format, or after a Factory Reset) isn't formatted");
+        "an area that never mounted here (cut-off first format) isn't formatted");
   check(!format_after_failed_mount(AreaRead::FILE_SYSTEM, MountedBefore::YES),
         "an area that mounted before (owner files may be in it) is formatted");
   check(!format_after_failed_mount(AreaRead::FILE_SYSTEM, MountedBefore::UNKNOWN),
@@ -148,6 +149,8 @@ static void format_decision() {
   // storage.cpp: 0 is written before a format starts, 1 after a mount.
   check(mounted_from_note(NoteRead::FOUND, 0) == MountedBefore::NO, "a note of 0 should say not mounted since");
   check(mounted_from_note(NoteRead::FOUND, 1) == MountedBefore::YES, "a note of 1 should say mounted before");
+  check(mounted_from_note(NoteRead::FOUND, 2) == MountedBefore::ERASE, "a note of 2 should say erase");
+  check(mounted_from_note(NoteRead::FOUND, 3) == MountedBefore::YES, "an unknown note never lets a format through");
   check(mounted_from_note(NoteRead::MISSING, 0) == MountedBefore::NO_NOTE, "a missing note should say no note");
   check(mounted_from_note(NoteRead::FAILED, 0) == MountedBefore::UNKNOWN, "a failed NVS read should say unknown");
 
@@ -156,12 +159,11 @@ static void format_decision() {
   // must stay: the missing note isn't proof it never held any.
   check(!format_after_failed_mount(read_area(superblock, erased, 16), mounted_from_note(NoteRead::MISSING, 0)),
         "a file system is formatted after NVS was erased");
-  // The ways back still work: a first format cut off by a power loss (the
-  // note of 0 went down before it), and a Factory Reset while the area
-  // wouldn't mount (it writes 0).
+  // A first format cut off by a power loss (the note of 0 went down before
+  // it) still formats again.
   check(format_after_failed_mount(read_area(superblock, erased, 16), mounted_from_note(NoteRead::FOUND, 0)),
-        "a cut-off first format, or a reset while unmounted, should format again");
-  // An area that mounted, after a Factory Reset that kept its note of 1.
+        "a cut-off first format should format again");
+  // An area that mounted before.
   check(!format_after_failed_mount(read_area(erased, superblock, 16), mounted_from_note(NoteRead::FOUND, 1)),
         "an area that has mounted is formatted");
 
@@ -175,6 +177,191 @@ static void format_decision() {
   check(note_after_mount(MountedBefore::NO, false), "a mount with a note of 0 should write 1");
   check(note_after_mount(MountedBefore::NO_NOTE, false), "a mount with no note should write 1");
   check(note_after_mount(MountedBefore::UNKNOWN, false), "a mount when NVS couldn't say should write 1");
+}
+
+// A panel's flash, as far as a Factory Reset goes, and the power running out
+// after a set number of writes to it. The rules here are LittleFS's and
+// ESP-IDF's, not storage.cpp's: the area mounts from either superblock, a
+// mount with neither fails, and an erase of NVS takes the note with it.
+struct PowerCut {};
+
+struct Panel {
+  bool super[2] = {true, true};  // a superblock in blocks 0 and 1
+  bool pictures = true;          // the old owner's files, behind the superblocks
+  bool settings = true;
+  int note = kNoteMounted;  // -1: none
+  bool present = false;     // the last start mounted the area
+
+  int writes_left = -1;       // -1: the power stays on
+  bool area_erases = true;    // the flash chip takes an erase of the area
+  bool note_saves = true;     // NVS takes a write
+  bool mount_fails = false;   // the next mount fails whatever is there
+
+  void write() {
+    if (writes_left == 0)
+      throw PowerCut{};
+    if (writes_left > 0)
+      writes_left--;
+  }
+  bool save_note(int value) {
+    if (!note_saves)
+      return false;
+    write();
+    note = value;
+    return true;
+  }
+  bool erase_start() {
+    for (bool &s : super) {
+      if (!area_erases)
+        return false;
+      write();
+      s = false;
+    }
+    return true;
+  }
+
+  // PanelLayout::factory_reset()'s steps, in its order.
+  void reset() {
+    erase_for_reset([this](int v) { return save_note(v); }, [this]() { return erase_start(); });
+    write();
+    settings = false;
+    note = -1;
+    save_note(kNoteErase);
+  }
+
+  // StorageComponent::setup()'s steps, in its order.
+  void start() {
+    present = false;
+    MountedBefore before =
+        note < 0 ? mounted_from_note(NoteRead::MISSING, 0) : mounted_from_note(NoteRead::FOUND, (unsigned char) note);
+    if (!finish_reset(before, [this](int v) { return save_note(v); }, [this]() { return erase_start(); }))
+      return;
+    const bool file_system = super[0] || super[1];
+    bool formatted = false;
+    if (!file_system || mount_fails) {
+      mount_fails = false;
+      if (!format_after_failed_mount(file_system ? AreaRead::FILE_SYSTEM : AreaRead::BLANK, before))
+        return;
+      if (before != MountedBefore::NO)
+        save_note(kNoteMayFormat);
+      write();
+      super[0] = super[1] = true;
+      pictures = false;
+      formatted = true;
+    }
+    if (note_after_mount(before, formatted))
+      save_note(kNoteMounted);
+    present = true;
+  }
+
+  bool shows_pictures() const { return present && pictures; }
+};
+
+// Runs a reset and the start after it with the power cut after n writes, then
+// starts again with the power on. False once n is past the last write.
+static bool reset_cut_after(Panel &p, int n) {
+  p.writes_left = n;
+  bool cut = false;
+  try {
+    p.reset();
+    p.start();
+  } catch (const PowerCut &) {
+    cut = true;
+  }
+  p.writes_left = -1;
+  if (cut)
+    p.start();
+  return cut;
+}
+
+static void factory_reset() {
+  // The whole reset: empty, usable, and still so at the starts after it.
+  Panel p;
+  p.reset();
+  p.start();
+  check(p.present && !p.pictures && !p.settings, "a reset should leave an empty area that works");
+  check(p.note == kNoteMounted, "the start after a reset should note the mount");
+  p.pictures = true;  // the new owner adds one
+  p.start();
+  check(p.shows_pictures(), "a restart after the reset should keep the new owner's pictures");
+  p.mount_fails = true;
+  p.start();
+  check(!p.present && p.pictures, "a failed mount after the reset should leave the new owner's pictures");
+  p.start();
+  check(p.shows_pictures(), "and they should be back at the next start that mounts");
+
+  // A power cut after every write of the reset and of the start after it.
+  int n = 0;
+  for (;; n++) {
+    Panel c;
+    const bool cut = reset_cut_after(c, n);
+    const std::string at = " (power cut after write " + std::to_string(n) + ")";
+    check(c.settings || !c.shows_pictures(), "pictures back on a panel whose settings were erased" + at);
+    // Once the reset has begun, no start mounts an area that lost one of its
+    // two superblocks: the files behind the other may be out of date.
+    check(n == 0 || !c.pictures, "a reset that began should empty the area" + at);
+    check(c.present, "the area should work after a cut-off reset" + at);
+    c.pictures = true;
+    c.start();
+    check(c.shows_pictures(), "pictures added after a cut-off reset should stay" + at);
+    if (!cut)
+      break;
+  }
+  // The note, two superblocks, NVS and the note again, then the start's two
+  // superblocks, note, format and note.
+  check(n == 10, "the cuts should cover all 10 writes, not " + std::to_string(n));
+  // With nothing written yet, nothing was reset.
+  Panel none;
+  reset_cut_after(none, 0);
+  check(none.settings && none.shows_pictures(), "a cut before the first write should change nothing");
+
+  // An area that wouldn't mount when the reset ran, and would at the start
+  // after it: its files must not come back.
+  Panel hidden;
+  hidden.mount_fails = true;
+  hidden.start();
+  check(!hidden.present && hidden.pictures, "a failed mount with no reset should leave the files");
+  hidden.reset();
+  hidden.start();
+  check(hidden.present && !hidden.pictures, "a reset of an area that wouldn't mount should empty it");
+
+  // Flash that won't erase: the area stays hidden, and a later start that
+  // can erase it does.
+  Panel stuck;
+  stuck.area_erases = false;
+  stuck.reset();
+  stuck.start();
+  check(!stuck.settings && !stuck.present, "an area that won't erase should stay hidden after the reset");
+  stuck.start();
+  check(!stuck.present, "and at the next start");
+  stuck.area_erases = true;
+  stuck.start();
+  check(stuck.present && !stuck.pictures, "and be emptied at the first start that can");
+
+  // A note that can't be changed from 2: no pictures may go in, since the
+  // next start would erase them.
+  Panel full;
+  full.reset();
+  full.note_saves = false;
+  full.start();
+  check(!full.present, "an area whose note still says erase should stay hidden");
+  // A note that couldn't be written at all: the superblocks went anyway.
+  Panel unsaved;
+  unsaved.note_saves = false;
+  unsaved.reset();
+  unsaved.start();
+  check(unsaved.present && !unsaved.pictures, "a reset that couldn't write its note should still empty the area");
+
+  // Without a reset nothing is erased: a start leaves every note but 2 alone.
+  const MountedBefore others[] = {MountedBefore::NO, MountedBefore::YES, MountedBefore::UNKNOWN,
+                                  MountedBefore::NO_NOTE};
+  for (MountedBefore m : others) {
+    MountedBefore note = m;
+    int calls = 0;
+    check(finish_reset(note, [&calls](int) { return ++calls > 0; }, [&calls]() { return ++calls > 0; }) &&
+              calls == 0 && note == m,
+          "a start with no reset behind it should erase and write nothing");
+  }
 }
 
 struct Row {
@@ -280,6 +467,7 @@ int main() {
   paths();
   magic();
   format_decision();
+  factory_reset();
   waveshare_map();
   space_figures();
   std::printf("test_storage: %d checks, %d failed\n", checks, failures);

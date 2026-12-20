@@ -318,7 +318,7 @@ Your browser reads the report from the panel and sends it to support.gameday-sco
 A red box near the bottom of the Device tab has the three buttons that restart the panel:
 
 - **Reboot** restarts the panel and keeps everything. The page says it's restarting and reconnects when the panel is back.
-- **Reset Wi-Fi** starts setup for 15 minutes and keeps the saved networks. **Factory reset** erases every setting and the saved networks. Both restart the panel into setup, so the page can't follow it. See [The top button and resets](/using/buttons-and-resets/).
+- **Reset Wi-Fi** starts setup for 15 minutes and keeps the saved networks. **Factory reset** erases every setting, the saved networks and your pictures. Both restart the panel into setup, so the page can't follow it. See [The top button and resets](/using/buttons-and-resets/).
 
 ### FCC information
 
