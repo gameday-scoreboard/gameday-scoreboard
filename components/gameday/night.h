@@ -248,6 +248,61 @@ inline bool night_wait_clock(bool kept_off, bool clock_valid, bool in_setup, uin
   return kept_off && !clock_valid && !in_setup && up_ms < kNightClockWaitMs;
 }
 
+// How the last run left the light in the night hours, kept until a look with
+// the time known has used it, and what happened to the light before that.
+enum class NightKept : uint8_t {
+  NONE = 0,
+  OURS,    // off, switched off by the schedule
+  THEIRS,  // off, switched off by anybody else
+};
+struct NightBoot {
+  NightKept kept{NightKept::NONE};
+  bool moved{false};     // the light has changed since: the wait ran out and lit it, or somebody switched it off
+  uint32_t taken_ms{0};  // when somebody switched it on, 0 for nobody
+};
+
+// One look at the kept light, before night_light_step, which handles the
+// schedule's own (OURS) from there. next is DAY while the time isn't known.
+// asleep: After the game switched the light off.
+inline NightLightDo night_boot_step(NightBoot &b, Night next, bool clock_valid, bool in_setup, bool asleep) {
+  const bool theirs = b.kept == NightKept::THEIRS;
+  if (clock_valid || in_setup)
+    b.kept = NightKept::NONE;
+  if (in_setup)  // Reset Wi-Fi or a factory reset: setup needs the screen
+    return theirs ? NightLightDo::ON : NightLightDo::NONE;
+  if (clock_valid && next != Night::DAY)
+    return theirs && b.moved ? NightLightDo::OFF : NightLightDo::NONE;
+  // The hours are over, so it lights as after any other restart, or the
+  // wait for the time is.
+  const bool light = theirs && !b.moved && !asleep;
+  b.moved = b.moved || b.kept != NightKept::NONE;
+  return light ? NightLightDo::ON : NightLightDo::NONE;
+}
+
+// Somebody switched the light before the time was known. On: the panel is
+// theirs and what was kept is dropped. Off: it stays off like any light
+// switched off by hand.
+inline void night_boot_hand(NightBoot &b, bool on, uint32_t now_ms) {
+  if (on) {
+    b.kept = NightKept::NONE;
+    b.taken_ms = now_ms == 0 ? 1 : now_ms;
+    return;
+  }
+  if (b.kept != NightKept::NONE || b.taken_ms != 0) {
+    b.kept = NightKept::THEIRS;
+    b.moved = true;
+  }
+  b.taken_ms = 0;
+}
+
+// The first look with the time known, after somebody switched the light on
+// ago_s seconds earlier: true when that was in this same night, which it then
+// skips like any other turn on in the hours.
+inline bool night_boot_skips(const NightPrefs &p, Night next, int minute, uint32_t ago_s) {
+  const uint32_t into = (uint32_t) ((minute - p.start + kMinutesPerDay) % kMinutesPerDay) * 60 + 59;
+  return night_holding(next) && ago_s <= into;
+}
+
 // For the state document's night_now and the log
 inline const char *night_word(Night state) {
   switch (state) {

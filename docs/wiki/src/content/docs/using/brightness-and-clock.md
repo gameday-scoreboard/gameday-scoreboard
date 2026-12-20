@@ -63,6 +63,8 @@ The panel always comes back on after a restart or a power cut.
 
 Two exceptions, so the nightly update doesn't light up a room at 3 AM: a panel that **After the game** turned off stays off through a restart, and so does one that is off during the night schedule's hours. A power cut still brings it back on, until the night schedule turns it off again.
 
+A dip in the power can also lose the panel's clock. A panel that was off in the night schedule's hours then stays off while it gets the time again, usually a few seconds. If that takes over two minutes, as when your internet is out too, it comes on, and goes back off once it has the time. The morning is the same as without the restart: a panel the schedule turned off comes back on, and one you turned off yourself stays off. If you turn it on before it has the time, it stays on for the rest of the night.
+
 ## Game-day wake and after the game
 
 The panel can turn itself on before your games and decide what it does once they're over, so it doesn't have to be lit all day. Both are under **Schedule** on the device page's Display tab, and both are off on a new panel.

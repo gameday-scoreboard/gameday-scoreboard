@@ -2867,7 +2867,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool night_clock_seen_{false};  // night_tick_ has had a set clock
   bool night_turning_{false};     // the schedule or the wake is turning the light, for set_power()
   void save_night_light_();
-  bool night_kept_off_{false};    // off at this start, as somebody left it in the night hours
+  ::espn::NightBoot night_boot_;  // the light as the last run left it, until the time is known
   void night_turn_(::espn::Night next);
   void night_turn_light_(bool on);
 #ifdef USE_LVGL
