@@ -80,6 +80,7 @@ The device page shows the panel's screen live, a Waveshare board keeps your GIFs
 - 📡 A panel still joined to Wi-Fi that carries nothing, like a mesh point that lost its link to the router, leaves the network and joins it again by itself after half an hour, where it could stay on **Can't reach ESPN** until it was unplugged
 - 🏁 **F1**: a lapped car no longer shows one lap too many just after the leader starts a new lap, so a **+2L** never sits above a **+1L**
 - 🥊 **UFC**: a round ESPN still calls over while it's being fought shows live with its clock running, where the board showed **END R2** for the whole round
+- 🥊 **UFC**: the round clock keeps counting down while ESPN repeats the same time, where it jumped back up and counted the same seconds again, about 7 times a round
 - 🥊 **UFC**: after a KO or a submission the board leaves the time out until ESPN posts the official one, a few minutes later, where it showed the time left on the round clock as the time the bout ended (**KO R1 4:04** for a 0:58 knockout)
 - 🥊 **UFC**: the tale of the tape reads both fighters again for each new card, where a fighter back on a later card kept their age from the last one
 - ⏱️ On the device page, **After the final** shows a time set from the app or a backup that its list doesn't offer, like **4 min**, where the box was blank
