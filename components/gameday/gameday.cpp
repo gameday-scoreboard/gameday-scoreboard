@@ -93,13 +93,15 @@ struct NightSkipRtc {
   uint32_t mark;
   // The panel's light inside the night hours, the same way: switched off by
   // the schedule, which switches it back on, or by somebody else. Either way
-  // a restart in those hours leaves it off. Anything else in here is nothing.
+  // a restart in those hours leaves it off. Or on, switched on by somebody
+  // before the time was known. Anything else in here is nothing.
   uint32_t light;
   int64_t until;
 };
 static const uint32_t NIGHT_SKIP_MARK = 0x4E534B31;
 static const uint32_t NIGHT_LIGHT_OURS = 0x4E4C5431;
 static const uint32_t NIGHT_LIGHT_THEIRS = 0x4E4C5432;
+static const uint32_t NIGHT_LIGHT_TAKEN = 0x4E4C5433;
 RTC_NOINIT_ATTR static NightSkipRtc night_skip_rtc;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 // The panel's UTC offset at an epoch, from its timezone: the local time
@@ -849,6 +851,8 @@ void GamedayComponent::setup() {
   this->night_boot_.kept = this->night_light_.off                        ? ::espn::NightKept::OURS
                            : night_skip_rtc.light == NIGHT_LIGHT_THEIRS ? ::espn::NightKept::THEIRS
                                                                         : ::espn::NightKept::NONE;
+  if (night_skip_rtc.light == NIGHT_LIGHT_TAKEN)
+    this->night_boot_.taken_ms = 1;  // when is lost: counted from this start
   this->defer([this]() { this->night_tick_(); });
   if (wake_mark_known(wake_rtc.mark)) {
     memcpy(&this->wake_state_, wake_rtc.state, sizeof(this->wake_state_));
@@ -4084,7 +4088,8 @@ void GamedayComponent::night_tick_() {
   if (facts.clock_valid && this->night_boot_.taken_ms != 0) {
     // Turned on before the time was known, when night_skip() couldn't tell
     // that it was night.
-    if (::espn::night_boot_skips(this->night_, next, facts.minute, (millis() - this->night_boot_.taken_ms) / 1000)) {
+    if (::espn::night_boot_skips(this->night_, next, facts.minute, facts.now,
+                                 (millis() - this->night_boot_.taken_ms) / 1000, utc_offset_at)) {
       this->night_skip_until_ = ::espn::night_skip_until(this->night_, facts.now, facts.minute,
                                                          (int) (facts.now % 60), utc_offset_at);
       this->save_night_skip_();
@@ -4164,10 +4169,24 @@ void GamedayComponent::save_night_light_() {
   const bool ours = this->night_light_.off || this->night_boot_.kept == ::espn::NightKept::OURS;
   const bool theirs = this->night_boot_.kept == ::espn::NightKept::THEIRS ||
                       (this->night_now_ != ::espn::Night::DAY && !this->display_on());
-  night_skip_rtc.light = ours ? NIGHT_LIGHT_OURS : theirs ? NIGHT_LIGHT_THEIRS : 0;
+  night_skip_rtc.light = this->night_boot_.taken_ms != 0 ? NIGHT_LIGHT_TAKEN
+                         : ours                          ? NIGHT_LIGHT_OURS
+                         : theirs                        ? NIGHT_LIGHT_THEIRS
+                                                         : 0;
+}
+
+// Somebody has the panel before the time is known (night_boot_hand).
+void GamedayComponent::night_hand_(bool on) {
+  ::espn::night_boot_hand(this->night_boot_, on, millis());
+  if (on)
+    this->night_light_.off = false;
+  this->save_night_light_();
 }
 
 bool GamedayComponent::night_skip(const char *why) {
+  // A dark panel counts once it lights (set_power).
+  if (this->wake_loaded_ && !this->night_clock_seen_ && this->display_on())
+    this->night_hand_(true);
   if (!this->night_holding() || this->time_ == nullptr)
     return false;
   ESPTime now = this->time_->now();
@@ -4238,12 +4257,8 @@ void GamedayComponent::set_wake_(const ::espn::WakePrefs &p) {
 // turn the panel back off.
 void GamedayComponent::set_power(bool on) {
   this->power_on_ = on;
-  if (this->wake_loaded_ && !this->night_turning_ && !this->night_clock_seen_) {
-    ::espn::night_boot_hand(this->night_boot_, on, millis());
-    if (on)
-      this->night_light_.off = false;
-    this->save_night_light_();
-  }
+  if (this->wake_loaded_ && !this->night_turning_ && !this->night_clock_seen_)
+    this->night_hand_(on);
   if (on && this->wake_loaded_ && !this->night_turning_)
     this->night_skip("turning the panel on");
   if (!on && this->night_bye_up())

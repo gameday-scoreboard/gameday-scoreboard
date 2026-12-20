@@ -269,7 +269,7 @@ inline NightLightDo night_boot_step(NightBoot &b, Night next, bool clock_valid, 
   if (clock_valid || in_setup)
     b.kept = NightKept::NONE;
   if (in_setup)  // Reset Wi-Fi or a factory reset: setup needs the screen
-    return theirs ? NightLightDo::ON : NightLightDo::NONE;
+    return theirs && !b.moved ? NightLightDo::ON : NightLightDo::NONE;
   if (clock_valid && next != Night::DAY)
     return theirs && b.moved ? NightLightDo::OFF : NightLightDo::NONE;
   // The hours are over, so it lights as after any other restart, or the
@@ -279,15 +279,18 @@ inline NightLightDo night_boot_step(NightBoot &b, Night next, bool clock_valid, 
   return light ? NightLightDo::ON : NightLightDo::NONE;
 }
 
-// Somebody switched the light before the time was known. On: the panel is
-// theirs and what was kept is dropped. Off: it stays off like any light
-// switched off by hand.
+// Somebody switched the light before the time was known, or picked something
+// on a lit panel. On: the panel is theirs and what was kept is dropped. Off:
+// it stays off like any light switched off by hand. ESPHome reports an off on
+// a light that is off already too, which changes nothing.
 inline void night_boot_hand(NightBoot &b, bool on, uint32_t now_ms) {
   if (on) {
     b.kept = NightKept::NONE;
     b.taken_ms = now_ms == 0 ? 1 : now_ms;
     return;
   }
+  if (b.kept != NightKept::NONE && !b.moved)
+    return;
   if (b.kept != NightKept::NONE || b.taken_ms != 0) {
     b.kept = NightKept::THEIRS;
     b.moved = true;
@@ -295,12 +298,14 @@ inline void night_boot_hand(NightBoot &b, bool on, uint32_t now_ms) {
   b.taken_ms = 0;
 }
 
-// The first look with the time known, after somebody switched the light on
-// ago_s seconds earlier: true when that was in this same night, which it then
-// skips like any other turn on in the hours.
-inline bool night_boot_skips(const NightPrefs &p, Night next, int minute, uint32_t ago_s) {
-  const uint32_t into = (uint32_t) ((minute - p.start + kMinutesPerDay) % kMinutesPerDay) * 60 + 59;
-  return night_holding(next) && ago_s <= into;
+// The first look with the time known, at `now` (local minute `minute`), after
+// somebody switched the light on ago_s seconds earlier: true when that was in
+// this same night, which it then skips like any other turn on in the hours.
+// The offsets (night_skip_until) count a clock change in between.
+inline bool night_boot_skips(const NightPrefs &p, Night next, int minute, int64_t now, uint32_t ago_s,
+                             NightUtcOffset offset) {
+  const int64_t into = (int64_t) ((minute - p.start + kMinutesPerDay) % kMinutesPerDay) * 60 + now % 60;
+  return night_holding(next) && (int64_t) ago_s + offset(now) - offset(now - ago_s) <= into;
 }
 
 // For the state document's night_now and the log

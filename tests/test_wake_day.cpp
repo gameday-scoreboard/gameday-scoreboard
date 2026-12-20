@@ -34,6 +34,9 @@ static int checks = 0;
 static const int64_t kMidnight = 1797638400;
 
 static int64_t at_minute(int m) { return kMidnight + (int64_t) m * 60; }
+static int32_t no_offset(int64_t) { return 0; }
+// The clocks go back an hour at 2 AM, 6 hours into the walked day's UTC
+static int32_t fall_back(int64_t epoch) { return epoch < kMidnight + 6 * 3600 ? -4 * 3600 : -5 * 3600; }
 
 // "11:45 AM", and "1:05 AM +1" for the next day.
 static std::string clock_text(int m) {
@@ -807,7 +810,8 @@ struct LostClock {
       return this->on;
     Night next = night_state(this->p, valid, minute, false, this->skipped);
     if (valid && this->boot.taken_ms != 0) {
-      this->skipped = night_boot_skips(this->p, next, minute, (ms - this->boot.taken_ms) / 1000);
+      this->skipped = night_boot_skips(this->p, next, minute, at_minute(minute), (ms - this->boot.taken_ms) / 1000,
+                                       no_offset);
       this->boot.taken_ms = 0;
       next = night_state(this->p, valid, minute, false, this->skipped);
     }
@@ -914,6 +918,34 @@ static void test_night_hand_before_clock() {
   LostClock midnight(NightKept::NONE);
   midnight.hand(60, true);
   CHECK(midnight.look(60 + 120 * 60, 60) && midnight.skipped);
+  // To the second: on at 9:59:50, the time back at 10:00:05
+  NightPrefs p = evening.p;
+  CHECK(!night_boot_skips(p, Night::DARK, 22 * 60, at_minute(22 * 60) + 5, 15, no_offset));
+  CHECK(night_boot_skips(p, Night::DARK, 22 * 60, at_minute(22 * 60) + 5, 5, no_offset));
+  // Nothing to skip in a game or in the day
+  CHECK(!night_boot_skips(p, Night::GAME, k2am, at_minute(k2am), 5, no_offset));
+  CHECK(!night_boot_skips(p, Night::DAY, k9am, at_minute(k9am), 5, no_offset));
+  // Hours from 1 AM on the night the clocks go back, the time back at the
+  // second 1:20: on at the first 1:30 counts, on at 12:59 doesn't.
+  p.start = 60;
+  const int64_t second_120 = kMidnight + 6 * 3600 + 20 * 60;
+  CHECK(night_boot_skips(p, Night::DARK, 80, second_120, 50 * 60, fall_back));
+  CHECK(!night_boot_skips(p, Night::DARK, 80, second_120, 81 * 60, fall_back));
+
+  // An off sent to a panel that is dark already changes nothing
+  LostClock again(NightKept::OURS);
+  again.look(1, -1);
+  again.hand(3, false);
+  CHECK(!again.look(10, -1) && !again.look(119, -1) && !again.look(125, k2am) && again.look(18000, k7am));
+  // In setup a light turned off by hand stays off
+  LostClock setup(NightKept::NONE);
+  setup.in_setup = true;
+  setup.on = true;
+  setup.look(1, -1);
+  setup.hand(5, false);
+  setup.hand(6, true);
+  setup.hand(7, false);
+  CHECK(!setup.look(10, -1) && !setup.look(20, -1));
   // A start at 0 ms still counts as a turn on
   NightBoot b;
   night_boot_hand(b, true, 0);
