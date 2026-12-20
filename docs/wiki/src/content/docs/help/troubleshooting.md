@@ -132,7 +132,7 @@ After a Wi-Fi reset the panel keeps its saved networks and stays in setup for 15
 
 ## Start over from scratch
 
-Use **Factory reset** in the red box at the bottom of the device page's Device tab. It erases every setting: Wi-Fi, team, favorites and the rest. The panel restarts into setup the way it came out of the box. Do this before you sell or give the panel away. Pictures in the [picture library](/using/pictures/#the-picture-library) stay, so delete those on the Pictures tab first.
+Use **Factory reset** in the red box at the bottom of the device page's Device tab. It erases every setting (Wi-Fi, team, favorites and the rest) and your [pictures](/using/pictures/#factory-reset-and-backups), so keep your own copies of those. The panel restarts into setup the way it came out of the box. Do this before you sell or give the panel away.
 
 After a reset from the device page, leave the page open. Once the app puts the panel back on your Wi-Fi, the page reloads by itself, and after a factory reset setup opens on it.
 

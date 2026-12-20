@@ -64,7 +64,7 @@ To stop the pictures for a while without deleting them, turn off **Show between 
 
 Pictures live in the same memory as the panel's settings. The panel always keeps room for its settings, so on a panel with a lot saved it may take fewer or smaller pictures; the device page says so when one doesn't fit.
 
-Because of that, **Factory Reset** deletes the pictures along with the settings. A [settings backup](/using/backup/) doesn't carry pictures either: keep your files, and add them again on a new or reset panel. The [picture library](#the-picture-library) is different: its pictures stay through a factory reset.
+Because of that, **Factory Reset** deletes the pictures along with the settings. A [settings backup](/using/backup/) doesn't carry pictures either: keep your files, and add them again on a new or reset panel.
 
 ## The picture library
 
@@ -116,8 +116,8 @@ While the library has pictures, any you added to the Pictures card on the Displa
 
 ### Factory reset and backups
 
-The library's pictures stay through a [factory reset](/using/buttons-and-resets/#factory-reset). They're kept in the storage area, apart from the settings, so the panel comes back from the reset with every picture, its name and its order, and they take turns between games again once the panel is set up. **Show between games** comes back on, like every other setting.
+A [factory reset](/using/buttons-and-resets/#factory-reset) erases the whole library: every picture, its name and its order. The panel comes back with an empty Pictures tab, ready for new ones, and the next owner can't see or open yours. Like **Delete**, it doesn't overwrite the old picture data, which stays on the board's flash chip until new pictures take its place, so someone who reads the chip itself could still recover some. A restart, an update and **Reset Wi-Fi** leave the library alone.
 
-To clear the library, before you sell the panel or give it away, say, delete the pictures on the Pictures tab: tap **Select**, then **Select all**, then **Delete**. A factory reset doesn't do it for you.
+A [settings backup](/using/backup/) doesn't carry the library's pictures. Keep your own files, and add them again after a factory reset or on a new panel.
 
-A [settings backup](/using/backup/) doesn't carry the library's pictures. The panel keeps them through a reset, so a backup restored onto the same panel finds them there. For a new panel, keep your own files and add them again.
+To clear the library and keep your settings, delete the pictures on the Pictures tab: tap **Select**, then **Select all**, then **Delete**.

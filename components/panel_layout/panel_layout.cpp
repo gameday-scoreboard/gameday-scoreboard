@@ -254,6 +254,13 @@ void PanelLayout::factory_reset() {
     ESP_LOGI(TAG, "Factory reset: erasing every setting, keeping the built-as byte 0x%02X", this->built_byte_);
   else
     ESP_LOGI(TAG, "Factory reset: erasing every setting");
+#ifdef USE_STORAGE
+  // The storage area's files (the picture library) aren't in NVS. They go
+  // first, so a power cut can't leave them on a panel whose settings are
+  // erased (components/storage/storage_path.h erase_for_reset). One that
+  // won't erase doesn't stop the reset: the next start tries again.
+  storage::erase_for_reset();
+#endif
   // ESPHome's own reset, as its factory_reset button does it: erases the
   // whole NVS partition and stops ESPHome's saves until the restart, so no
   // pending setting is written back. It leaves NVS shut down (ESPHome
@@ -264,12 +271,10 @@ void PanelLayout::factory_reset() {
   // built at home has none to keep. A power cut between the erase and this
   // write loses it: the unit then starts in the build's default, as every
   // reset did before, and setup treats it as built at home.
-  // The storage area's files (the picture library) aren't in NVS, so the
-  // erase leaves them; its note goes back too (components/storage): "has
-  // mounted" for a mounted area, so a start where it doesn't mount can't
-  // format it, and "may format" for one that isn't, so the next start
-  // formats it if it still won't mount. A power cut before this write leaves
-  // no note: the area is then left as it is if the next mount fails.
+  // The storage area's note is written again too, since the erase took it: it
+  // has the next start empty the area before it mounts. A power cut before
+  // this write leaves no note, and the next start formats the area because
+  // it reads blank, unless the flash refused both erases above.
   bool keep = this->built_byte_present_;
 #ifdef USE_STORAGE
   keep = true;
