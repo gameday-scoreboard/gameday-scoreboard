@@ -762,7 +762,7 @@ const homeColleges = (state) => {
       </div>
       <div class="card dangercard">
         <div class="cbody">
-          <p class="hint">Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. Factory reset erases every setting and the saved networks.<span id="resetLib" hidden> It erases the pictures on the Pictures tab too, so keep your own copies.</span></p>
+          <p class="hint">Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. Factory reset erases every setting, the saved networks and your pictures, so keep your own copies of those.</p>
           <div class="actions" id="resetActions"></div>
         </div>
       </div>
@@ -4110,7 +4110,6 @@ const homeColleges = (state) => {
     }
     if ($("#libNote").textContent === LIB_STALE) libNote("");
     $("#tab-pictures").hidden = !L;
-    $("#resetLib").hidden = !L;
     if (L && askedPane === "pictures" && curPane === "board") showPane("pictures");
     askedPane = "";
     if (!L && curPane === "pictures") showPane("board");

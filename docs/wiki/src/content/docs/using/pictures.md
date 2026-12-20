@@ -116,7 +116,7 @@ While the library has pictures, any you added to the Pictures card on the Displa
 
 ### Factory reset and backups
 
-A [factory reset](/using/buttons-and-resets/#factory-reset) erases the whole library: every picture, its name and its order. The panel comes back with an empty Pictures tab, ready for new ones, so a panel you sell or give away doesn't take your pictures with it. A restart, an update and **Reset Wi-Fi** leave the library alone.
+A [factory reset](/using/buttons-and-resets/#factory-reset) erases the whole library: every picture, its name and its order. The panel comes back with an empty Pictures tab, ready for new ones, and the next owner can't see or open yours. Like **Delete**, it doesn't overwrite the old picture data, which stays on the board's flash chip until new pictures take its place, so someone who reads the chip itself could still recover some. A restart, an update and **Reset Wi-Fi** leave the library alone.
 
 A [settings backup](/using/backup/) doesn't carry the library's pictures. Keep your own files, and add them again after a factory reset or on a new panel.
 

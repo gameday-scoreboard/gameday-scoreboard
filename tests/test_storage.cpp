@@ -194,6 +194,8 @@ struct Panel {
 
   int writes_left = -1;       // -1: the power stays on
   bool area_erases = true;    // the flash chip takes an erase of the area
+  int refused = 0;            // erases it refuses before it takes one
+  bool cut_with_settings = false;  // the power goes right after the settings do
   bool note_saves = true;     // NVS takes a write
   bool mount_fails = false;   // the next mount fails whatever is there
 
@@ -211,6 +213,10 @@ struct Panel {
     return true;
   }
   bool erase_start() {
+    if (refused > 0) {
+      refused--;
+      return false;
+    }
     for (bool &s : super) {
       if (!area_erases)
         return false;
@@ -226,6 +232,8 @@ struct Panel {
     write();
     settings = false;
     note = -1;
+    if (cut_with_settings)
+      throw PowerCut{};
     save_note(kNoteErase);
   }
 
@@ -337,6 +345,14 @@ static void factory_reset() {
   stuck.area_erases = true;
   stuck.start();
   check(stuck.present && !stuck.pictures, "and be emptied at the first start that can");
+
+  // One refused erase is tried again before the settings go, so a power cut
+  // right after them still finds a blank area.
+  Panel once;
+  once.refused = 1;
+  once.cut_with_settings = true;
+  check(reset_cut_after(once, -1), "the power should go with the settings");
+  check(!once.settings && once.present && !once.pictures, "a refused erase should be tried again before the settings go");
 
   // A note that can't be changed from 2: no pictures may go in, since the
   // next start would erase them.

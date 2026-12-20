@@ -130,10 +130,12 @@ inline MountedBefore mounted_from_note(NoteRead read, unsigned char value) {
 // The first half, while the settings are still there. The note goes down
 // first: a cut between the two superblocks can leave one the area mounts
 // from, and the note has the next start finish the job. Erasing NVS takes
-// the note with it, so the superblocks go before that. True when they did.
+// the note with it, so the superblocks go before that, with a second try:
+// after the NVS erase only the note written again would have the next start
+// try. True when they did.
 template<typename SaveNote, typename EraseStart> bool erase_for_reset(SaveNote save_note, EraseStart erase_start) {
   save_note(kNoteErase);
-  return erase_start();
+  return erase_start() || erase_start();
 }
 
 // The second half, at the start after the reset, before the mount: does

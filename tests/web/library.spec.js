@@ -32,10 +32,10 @@ test("firmware without a library keeps the four-picture card and no Pictures tab
     await expect(page.locator("#picCard")).toBeVisible();
     await expect(page.locator("#tab-pictures")).toBeHidden();
     await expect(page.locator("#pane-pictures")).toBeHidden();
-    // Factory reset erases the four-picture card's pictures with the settings.
+    // Factory reset erases the four-picture card's pictures with the settings, and a library that
+    // didn't mount, so the warning shows here too.
     await tab(page, "device");
-    await expect(page.locator(".dangercard .hint")).toContainText("Factory reset erases every setting");
-    await expect(page.locator("#resetLib")).toBeHidden();
+    await expect(page.locator(".dangercard .hint")).toContainText("Factory reset erases every setting, the saved networks and your pictures, so keep your own copies of those.");
   }
   // An address that asks for the tab lands on Home.
   await page.goto("about:blank");
@@ -194,8 +194,7 @@ test("Select all clears the whole library, and the Device tab says Factory reset
   const items = Array.from({ length: 30 }, (_, i) => ({ n: "P" + i }));
   await reset(request, { present: true, items });
   await page.goto("/#device");
-  await expect(page.locator("#resetLib")).toBeVisible();
-  await expect(page.locator("#resetLib")).toHaveText(" It erases the pictures on the Pictures tab too, so keep your own copies.");
+  await expect(page.locator(".dangercard .hint")).toContainText("Factory reset erases every setting, the saved networks and your pictures, so keep your own copies of those.");
   await expect(page.locator("#backup .hint").first()).toContainText("Your pictures aren't in the file.");
   await tab(page, "pictures");
   await expect(page.locator("#libCount")).toHaveText("Yours (30)");

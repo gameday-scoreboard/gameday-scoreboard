@@ -274,7 +274,7 @@ void PanelLayout::factory_reset() {
   // The storage area's note is written again too, since the erase took it: it
   // has the next start empty the area before it mounts. A power cut before
   // this write leaves no note, and the next start formats the area because
-  // it reads blank.
+  // it reads blank, unless the flash refused both erases above.
   bool keep = this->built_byte_present_;
 #ifdef USE_STORAGE
   keep = true;
