@@ -1125,6 +1125,12 @@ static_assert(improv::RPC_RESPONSE_MAX_SIZE >= 3 + wifi_list::MAX_NETWORKS * wif
               "the saved names answer must hold every saved name");
 
 void ImprovBLEComponent::handle_saved_names_() {
+  // A network list is going out on the same characteristic: answer after its
+  // end marker, or a list result replaces the names (send_next_wifi_network_).
+  if (this->networks_pending_ || this->networks_wait_scan_) {
+    this->names_after_list_ = true;
+    return;
+  }
   // Copied out: each_saved() holds the list's lock only while it runs.
   char copy[wifi_list::MAX_NETWORKS][wifi_list::SSID_SIZE];
   const char *names[wifi_list::MAX_NETWORKS];
@@ -1222,13 +1228,21 @@ void ImprovBLEComponent::send_next_wifi_network_(uint32_t now) {
   }
   // A result with no strings marks the end of the list.
   this->send_response_(improv::build_rpc_response(improv::GET_WIFI_NETWORKS, std::vector<std::string>{}));
+  const bool names = this->names_after_list_;
   this->cancel_wifi_networks_();
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  if (names)
+    this->handle_saved_names_();
+#endif
 }
 
 void ImprovBLEComponent::cancel_wifi_networks_() {
   this->networks_pending_ = false;
   this->networks_wait_scan_ = false;
   this->networks_sent_ = 0;
+  // A names answer waiting on the list goes too: a settings answer or a
+  // closed link ended the list.
+  this->names_after_list_ = false;
   std::vector<std::vector<uint8_t>>().swap(this->networks_to_send_);  // give the memory back
 }
 // GAMEDAY: end
