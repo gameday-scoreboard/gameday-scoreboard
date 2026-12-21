@@ -934,6 +934,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // (hotspot_save.cpp).
   static bool is_hotspot_save_(AsyncWebServerRequest *request);
   void handle_hotspot_save_(AsyncWebServerRequest *request);
+  // GET / on the hotspot's address while its page is up, answered with the
+  // setup form in the device page's place (hotspot_save.cpp).
+  static bool is_hotspot_root_(AsyncWebServerRequest *request);
+  static void handle_hotspot_root_(AsyncWebServerRequest *request);
 #endif
 #ifdef USE_GAMEDAY_CRASH_REPORT
   void handle_report_(AsyncWebServerRequest *request);

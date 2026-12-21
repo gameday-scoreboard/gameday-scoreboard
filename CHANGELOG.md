@@ -35,6 +35,14 @@ change, a panel that won't start) starts its summary line with
 says "Important update ready" instead of "Update ready", and the app is told
 through `update_important` in the panel's state.
 
+## Unreleased
+
+On a panel's **Game Day** hotspot, the address 192.168.4.1 opens the Wi-Fi setup page, also on a panel that was set up before.
+
+### 🐛 Fixes
+
+- 📶 If the setup page doesn't open by itself on the panel's **Game Day** hotspot, type `192.168.4.1` in the browser: it opens the Wi-Fi setup page on every panel. On one that was set up before, it used to open the device page
+
 ## v2026.12.2
 
 The device page shows the panel's screen live, a Waveshare board keeps your GIFs, a panel finds its own town, your team's game takes over Flights or Weather, and Panel size offers 256x64 and 128x128, which Golf, UFC and F1 fill.

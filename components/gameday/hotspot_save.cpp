@@ -11,6 +11,8 @@
 
 #include <cstring>
 
+#include <lwip/sockets.h>
+
 #include "esphome/components/captive_portal/captive_portal.h"
 #include "esphome/components/wifi/wifi_component.h"
 #include "esphome/core/log.h"
@@ -37,6 +39,40 @@ bool GamedayComponent::is_hotspot_save_(AsyncWebServerRequest *request) {
   const char *uri = static_cast<httpd_req_t *>(*request)->uri;
   static const char PATH[] = "/wifisave";
   return strncmp(uri, PATH, sizeof(PATH) - 1) == 0 && (uri[sizeof(PATH) - 1] == '\0' || uri[sizeof(PATH) - 1] == '?');
+}
+
+// GET / from a phone on the hotspot while its page is up: the setup form, the
+// portal's own page, where the web server would answer with the device page.
+// The side is told by the panel's own address on the connection, not by the
+// phone's: some home routers hand out 192.168.4.x too, but the panel is never
+// the hotspot's .1 there.
+bool GamedayComponent::is_hotspot_root_(AsyncWebServerRequest *request) {
+  if (request->method() != HTTP_GET || captive_portal::global_captive_portal == nullptr ||
+      !captive_portal::global_captive_portal->is_active())
+    return false;
+  httpd_req_t *req = *request;
+  if (req->uri[0] != '/' || (req->uri[1] != '\0' && req->uri[1] != '?'))
+    return false;
+  sockaddr_storage local{};
+  socklen_t len = sizeof(local);
+  if (getsockname(httpd_req_to_sockfd(req), reinterpret_cast<sockaddr *>(&local), &len) != 0)
+    return false;
+  uint32_t addr = 0;
+  if (local.ss_family == AF_INET)
+    addr = reinterpret_cast<sockaddr_in *>(&local)->sin_addr.s_addr;
+#if LWIP_IPV6
+  // The server listens on IPv6, so an IPv4 connection's address is the last
+  // four bytes of a mapped one (::ffff:192.168.4.1).
+  else if (local.ss_family == AF_INET6)
+    memcpy(&addr, reinterpret_cast<const uint8_t *>(&reinterpret_cast<sockaddr_in6 *>(&local)->sin6_addr) + 12,
+           sizeof(addr));
+#endif
+  const esp_ip4_addr_t hotspot = wifi::global_wifi_component->wifi_soft_ap_ip();
+  return addr != 0 && addr == hotspot.addr;
+}
+
+void GamedayComponent::handle_hotspot_root_(AsyncWebServerRequest *request) {
+  captive_portal::global_captive_portal->handleRequest(request);
 }
 
 // The answer to a Save with no network picked, or a name or password too

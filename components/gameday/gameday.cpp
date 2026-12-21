@@ -12531,7 +12531,7 @@ static StringRef request_path(AsyncWebServerRequest *request) {
 
 bool GamedayComponent::canHandle(AsyncWebServerRequest *request) const {
 #ifdef USE_CAPTIVE_PORTAL
-  if (is_hotspot_save_(request))
+  if (is_hotspot_save_(request) || is_hotspot_root_(request))
     return true;
 #endif
   return request_path(request).starts_with("/gameday/");
@@ -12542,6 +12542,10 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
 #ifdef USE_CAPTIVE_PORTAL
   if (is_hotspot_save_(request)) {
     this->handle_hotspot_save_(request);  // hotspot_save.cpp
+    return;
+  }
+  if (is_hotspot_root_(request)) {
+    handle_hotspot_root_(request);
     return;
   }
 #endif
