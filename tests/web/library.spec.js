@@ -344,7 +344,7 @@ test("a picture's sheet sets when it plays, and its tile and What plays when say
   await dated.click();
   await expect(dated).toHaveAttribute("aria-checked", "true");
   await expect(tiles.nth(1)).toHaveText("Between games, " + today);
-  expect((await libPosts(request)).at(-1).q).toEqual({ set: "101", r: "17", m: String(now.getMonth() + 1), d: String(now.getDate()) });
+  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "101", r: "17", m: String(now.getMonth() + 1), d: String(now.getDate()) });
   await sheet.getByLabel("Month").selectOption("12");
   await sheet.getByLabel("Day").selectOption("25");
   await expect(tiles.nth(1)).toHaveText("Between games, Dec 25");
@@ -354,7 +354,7 @@ test("a picture's sheet sets when it plays, and its tile and What plays when say
   await sheet.getByLabel("Day").selectOption("25");
   await between.click();
   await expect(tiles.nth(1)).toHaveText("Dec 25");
-  expect((await libDoc(request)).items[1]).toMatchObject({ r: 16, m: 12, d: 25 });
+  await expect.poll(async () => (await libDoc(request)).items[1]).toMatchObject({ r: 16, m: 12, d: 25 });
 
   // Display lists each rule with its pictures.
   await page.keyboard.press("Escape");
@@ -417,10 +417,11 @@ test("a rule the panel saved stays on the sheet when the list doesn't come back 
   await page.route("**/gameday/library?_=*", (route) => route.abort());
   await between.click();
   await expect(between).toHaveAttribute("aria-checked", "false");
-  expect((await libDoc(request)).items[0]).toMatchObject({ r: 0 });
+  // Read from the mock once the tap's request has reached it.
+  await expect.poll(async () => (await libDoc(request)).items[0].r).toBe(0);
   // The next tap turns it back on.
   await between.click();
-  expect((await libPosts(request)).at(-1).q).toEqual({ set: "100", r: "1" });
+  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "100", r: "1" });
   await expect(between).toHaveAttribute("aria-checked", "true");
 });
 
