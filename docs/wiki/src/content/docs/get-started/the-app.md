@@ -126,7 +126,7 @@ On Android, if that panel is close by and offering Bluetooth setup, the Board sa
 :::
 
 :::note[Coming in the next app update]
-On iPhone, a panel that can't answer on your Wi-Fi and can't be heard over Bluetooth either is most likely off: the Board says your panel's name and **isn't answering. Is it plugged in?**. A panel that lost its Wi-Fi gets a card in place of its controls instead. See [When a panel loses its Wi-Fi](#when-a-panel-loses-its-wi-fi).
+On iPhone, with Bluetooth on and allowed for Game Day, a panel that can't answer on your Wi-Fi and can't be heard over Bluetooth either is most likely off: the Board says your panel's name and **isn't answering. Is it plugged in?**. With Bluetooth off, the Board says **Can't reach** as before, since the app can't tell an unplugged panel from one that lost its Wi-Fi. A panel that lost its Wi-Fi gets a card in place of its controls instead. See [When a panel loses its Wi-Fi](#when-a-panel-loses-its-wi-fi).
 :::
 
 When the panel shows its thermometer or plug in the corner, the Board shows the same words under the game, **Running warm** or **Power dipped**, with what to do. There's nothing to press: it goes when the panel's icon does. See [Icons in the corner](/help/panel-messages/#icons-in-the-corner).
@@ -494,7 +494,7 @@ On iPhone and Android, setup asks for the name first, as **Where is this scorebo
 ## When a panel loses its Wi-Fi
 
 :::note[Coming in the next app update]
-On iPhone, when a panel you've saved loses its Wi-Fi, Home shows one card in place of the panel's controls, in the same words as the panel's screen: **can't find its Wi-Fi** when the panel can't see your network, **can't join its Wi-Fi** when it can see it and the password no longer works. Under it is how long it's been, like **Since 6:15 PM**, and **Fix**.
+On iPhone, when a panel you've saved loses its Wi-Fi, Home shows one card in place of the panel's controls. While the panel's screen says **Lost Wi-Fi**, the card says which of two cases it is: the panel's name and **can't find its Wi-Fi** when the panel can't see your network, or **can't join its Wi-Fi** when it can see it and the password no longer works. Under it is how long it's been, like **Since 6:15 PM**, and **Fix**.
 
 Tap **Fix**. Everything happens on one screen, which follows what the panel is doing:
 
