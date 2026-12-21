@@ -359,16 +359,14 @@ test("a picture's sheet sets when it plays, and its tile and What plays when say
 
 test("a panel without play rules shows no switches, and a refused rule leaves the switch as it was", async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "Tree" }] });
-  await page.goto("/#pictures");
   // Firmware before play rules sends no rules and no r: every picture takes turns.
   await page.route("**/gameday/library?_=*", async (route) => {
-    const r = await route.fetch();
-    const j = await r.json();
+    const j = await (await route.fetch()).json();
     delete j.rules;
     j.items.forEach((it) => delete it.r);
-    route.fulfill({ response: r, json: j });
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(j) });
   });
-  await page.reload();
+  await page.goto("/#pictures");
   await page.locator(".libtile").click();
   const sheet = page.getByRole("dialog", { name: "Picture" });
   await expect(sheet.locator("[data-rules]")).toBeHidden();
