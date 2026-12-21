@@ -8,6 +8,10 @@ substitutions:
   version: "2026.12.1"
   # Set by each board's top-level file; names the manifest folder.
   variant: "moonhub75"
+  # What the panel's screen calls the button that opens setup over Bluetooth
+  # on a panel that lost its Wi-Fi (improv_ble below): the board's BOOT key
+  # on a DIY build, the button on top of the case on a ready-made one.
+  setup_button: "BOOT button"
   # The button the factory check (pages/qc.yaml) must see pressed: the one an
   # owner will have. A Waveshare board has two keys behind power_button.
   qc_button: "power_button"
@@ -691,8 +695,18 @@ improv_serial:
 esp32_ble:
   enable_on_boot: false
 
+# A set-up panel that loses its Wi-Fi asks for a press of its button before
+# the app can hand it a new network, so a stranger in Bluetooth range can't
+# move it onto theirs during an outage. A new panel, and one in setup after
+# "Reset Wi-Fi" (itself a button hold, or the device page), take the app at
+# once: the first setup needs no press (needs_button() in
+# components/improv_ble). The press opens setup for 3 minutes, and stays
+# open while the phone is connected. The screen says to press it
+# (pages/boot.yaml, lost Wi-Fi), and the press doesn't turn the screen off
+# (the button's on_click in controllers/).
 improv_ble:
-  authorizer: none
+  authorizer: power_button
+  authorized_duration: 3min
   # Ready when Bluetooth comes on (gd_ble_grace) and well before the offline
   # restart, so the app can reach a panel early in an outage.
   wifi_timeout: 30s

@@ -63,7 +63,8 @@ These show while setup is open on the device page or in the app, once the panel 
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
-| **Lost Wi-Fi**, your network's name, **Trying again / Scan to fix**, with a QR code | The panel has been off its Wi-Fi for more than about 10 seconds. It keeps trying to rejoin. | If the router or internet is down, wait: the panel rejoins by itself. If you changed the router or the password, give the panel the new one in the app, or hold the button on top of the scoreboard 10 seconds to reset its Wi-Fi. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password). |
+| **Lost Wi-Fi**, your network's name, **Trying again / Scan to fix** or **Press the top button**, with a QR code | The panel has been off its Wi-Fi for more than about 10 seconds. It keeps trying to rejoin. | If the router or internet is down, wait: the panel rejoins by itself. If you changed the router or the password, press the top button once, then give the panel the new one in the app, or hold the button on top of the scoreboard 10 seconds to reset its Wi-Fi. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password). |
+| **Join Wi-Fi / Game Day / 2f6a70 / pw** and eight letters and numbers, taking turns with **Lost Wi-Fi** | You pressed the top button, and the panel's own hotspot is up, named `Game Day 2f6a70`. The eight characters are its password, new each time the panel loses its Wi-Fi. | Without the app, join that network from any phone or laptop and type the password. If the phone says the password is wrong, it remembers an old one: forget the network and join again. With the app you don't need it. |
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |

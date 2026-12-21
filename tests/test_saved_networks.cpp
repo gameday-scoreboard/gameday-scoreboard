@@ -1048,6 +1048,93 @@ static void test_scans_tell_the_advert() {
   CHECK(last_scan_config.show_hidden);
 }
 
+// What the setup hotspot asks for: the password handed to the Wi-Fi
+// component, which is also the one the screen shows. Blank for an open one.
+static std::string hotspot_key(Panel &p) {
+  CHECK(p.wifi.ap.get_password().str() == p.nets->hotspot_password());
+  return p.nets->hotspot_password();
+}
+
+static bool in_flash(const std::string &text) {
+  for (const auto &b : fake_flash::blobs)
+    if (b.second.find(text) != std::string::npos)
+      return true;
+  return false;
+}
+
+// Each outage has its own hotspot password, and none of them is in flash.
+static void test_hotspot_password_each_outage() {
+  Panel p;
+  p.wifi.save_wifi_sta("Home", "pw-home");
+  p.boot();
+  p.join();
+  CHECK(in_flash("pw-home"));  // in_flash() does find a saved password
+
+  // Two outages in one boot: the password changes at the join between them,
+  // and stays put during each.
+  p.wifi.on_air.clear();
+  const std::string first = hotspot_key(p);
+  CHECK(first.size() == 8);
+  p.run(10 * 60000);
+  CHECK(hotspot_key(p) == first);
+  p.join();
+  p.wifi.on_air.clear();
+  const std::string second = hotspot_key(p);
+  CHECK(second.size() == 8);
+  CHECK(second != first);
+
+  // A restart in the outage makes another: nothing was kept to load.
+  p.boot();
+  const std::string third = hotspot_key(p);
+  CHECK(third.size() == 8);
+  CHECK(third != first && third != second);
+
+  // A typo on the hotspot page doesn't change the one the phone joined with.
+  CHECK(p.hotspot_save("Cabin", "typo"));
+  p.run(2 * 60000);
+  CHECK(hotspot_key(p) == third);
+
+  CHECK(!in_flash(first));
+  CHECK(!in_flash(second));
+  CHECK(!in_flash(third));
+}
+
+// Setup takes no password: a new panel, also after a wrong password on its
+// hotspot page, and one after "Reset Wi-Fi", "Reset Wi-Fi" in older firmware
+// (a blank slot and no list) or Factory Reset.
+static void test_hotspot_open_for_setup() {
+  Panel p;
+  p.boot();
+  CHECK(hotspot_key(p).empty());
+  CHECK(p.hotspot_save("Home", "typo"));
+  p.run(2 * 60000);
+  CHECK(hotspot_key(p).empty());
+  p.wifi.save_wifi_sta("Home", "pw-home");
+  p.join();
+  const std::string before = hotspot_key(p);
+  CHECK(before.size() == 8);
+
+  p.nets->start_setup();
+  p.boot();
+  CHECK(p.nets->in_setup());
+  CHECK(hotspot_key(p).empty());
+  // Unplugged instead of set up: off its saved network, so a password again.
+  p.boot();
+  CHECK(hotspot_key(p).size() == 8);
+  // Set up again with no restart: the next outage has one too.
+  p.nets->start_setup();
+  p.boot();
+  p.wifi.save_wifi_sta("IoT", "pw-iot");
+  p.join();
+  CHECK(hotspot_key(p).size() == 8);
+  CHECK(hotspot_key(p) != before);
+
+  fake_flash::blobs.clear();
+  p.wifi.slot = wifi::WiFiAP{};
+  p.boot();
+  CHECK(hotspot_key(p).empty());
+}
+
 int main() {
   test_reset_stays_in_setup();
   test_joining_ends_setup();
@@ -1076,6 +1163,8 @@ int main() {
   test_app_setup_fails_during_fallback();
   test_app_setup_from_a_switch_fails_in_its_fallback();
   test_scans_tell_the_advert();
+  test_hotspot_password_each_outage();
+  test_hotspot_open_for_setup();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

@@ -11,6 +11,7 @@
 #include "esphome/components/improv_ble/improv_ble_component.h"
 #endif
 #ifdef USE_ESP32
+#include <esp_random.h>
 #include <esp_wifi.h>
 #endif
 
@@ -128,6 +129,14 @@ void SavedNetworks::setup() {
   // nothing by itself (setup_network.h).
   if (this->list_.count == 0 && w->has_sta() && w->get_sta().get_ssid().empty())
     w->set_sta(setup_network());
+  // A panel with a network to join: its hotspot, up once it can't, asks for
+  // a password. The same panels wait for the button before setup over
+  // Bluetooth (on_boot in gameday-common.yaml). The hotspot starts at the
+  // earliest a second into the loop, so it comes up with it. Open, it let
+  // anyone in range onto the device page and firmware installs whenever the
+  // panel's Wi-Fi was down.
+  if (this->list_.count > 0 || (w->has_sta() && !w->get_sta().get_ssid().empty()))
+    this->new_hotspot_key_();
   this->apply_();
   if (this->pending_.ssid[0] != '\0') {
     trying_unsaved(true);
@@ -313,6 +322,11 @@ void SavedNetworks::note_joined_(const std::string &ssid, const std::string &pas
   // Forget and Add network are held off while it is set. The live list may
   // still be the blank setup network, so the saved ones go back below.
   const bool was_setup = this->in_setup_.exchange(false);
+  // This outage is over, and so is its hotspot password. The next one's is
+  // made now rather than at the drop, so the hotspot never comes up open or
+  // with the old one. The hotspot is off by now: ESPHome stops it when the
+  // join lands.
+  this->new_hotspot_key_();
   // switch_to() worked. It narrowed the live list to this network, so the
   // whole list goes back below, with this one now at the front.
   bool switched = false;
@@ -940,6 +954,18 @@ void SavedNetworks::save_() {
   std::lock_guard<std::mutex> lock(this->mutex_);
   this->pref_.save(&this->list_);
   global_preferences->sync();
+}
+
+// Not logged here: the device page streams the log to the network. ESPHome
+// prints it when the hotspot starts, at CONFIG, below the panel's INFO.
+void SavedNetworks::new_hotspot_key_() {
+  wifi_list::hotspot_key_make(this->hotspot_key_, []() { return (uint32_t) esp_random(); });
+  auto *w = wifi::global_wifi_component;
+  if (w == nullptr)
+    return;
+  wifi::WiFiAP ap = w->get_ap();
+  ap.set_password(this->hotspot_key_);
+  w->set_ap(ap);
 }
 
 void SavedNetworks::dump_config() {

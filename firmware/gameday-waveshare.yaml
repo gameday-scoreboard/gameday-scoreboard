@@ -4,6 +4,7 @@
 # package differs. The installer offers it first.
 substitutions:
   variant: "waveshare"
+  setup_button: "top button"
   # The factory check passes on the top button, not the board's BOOT key
   qc_button: "top_key"
   # Bench target is one 128x64 panel, so boot (and Factory Reset) as 128 wide.
