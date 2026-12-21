@@ -128,7 +128,7 @@ On Android, if that panel is close by and was reset, the Board says so, with **S
 #### A panel that lost its Wi-Fi
 
 :::note[Coming in the next app update]
-On Android, when the panel you're looking at loses its Wi-Fi and is close enough for Bluetooth, the Board swaps its controls for one card: **Den can't find its Wi-Fi** when its network is out of range, **Den can't join its Wi-Fi** when the network is there but won't take it, with the time it lost it and **Fix**.
+On Android, when the panel you're looking at loses its Wi-Fi and is close enough for Bluetooth, the Board swaps its controls for one card: **Den can't find its Wi-Fi** when its network is out of range, **Den can't join its Wi-Fi** when the network is there but won't take it, with the time it lost it and **Fix**. If the router was only off, you don't need to press anything: once the panel rejoins by itself, the card goes and the Board says **Den is back on its Wi-Fi**.
 
 **Fix** is one screen that follows what the panel is doing:
 
