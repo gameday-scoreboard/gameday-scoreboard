@@ -37,11 +37,11 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-Each picture in the library on the Pictures tab says when it plays, and turning off Between games on one keeps it saved without giving it a turn.
+Each picture in the library on the Pictures tab says when it plays: between games, all day on a date you pick, or not at all.
 
 ### ✨ New
 
-- 🗓️ Each picture on the **Pictures** tab has **When it plays**, with a **Between games** switch to keep a picture saved without giving it a turn. The tile says when it plays, and **What plays when** on the Display tab lists them all
+- 🗓️ Each picture on the **Pictures** tab has **When it plays**: **Between games**, or **On a date** to have every turn that day each year, like a birthday GIF. The tile says when it plays, and **What plays when** on the Display tab lists them all
 
 ### 🐛 Fixes
 
