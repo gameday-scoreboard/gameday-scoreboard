@@ -1,6 +1,7 @@
 // Host tests for the saved Wi-Fi network list (components/saved_networks/network_list.h),
 // the setup window after "Reset Wi-Fi" (setup_window.h) and why a panel that
-// lost its network can't get back on it (lost_reason.h).
+// lost its network can't get back on it (lost_reason.h), and which step of
+// the fix it is on (fix_step.h).
 // Build with `make` in tests/.
 #include <cstdint>
 #include <cstdio>
@@ -8,6 +9,7 @@
 #include <initializer_list>
 #include <string>
 
+#include "fix_step.h"
 #include "lost_reason.h"
 #include "hotspot_key.h"
 #include "network_list.h"
@@ -858,6 +860,286 @@ static void test_hotspot_key() {
   CHECK(strcmp(k, "99999999") == 0);
 }
 
+
+// A panel through an outage, one event at a time, the way improv_ble gathers
+// its facts. Times are made up; only the order and the gaps matter.
+struct FixPanel {
+  FixFacts f;
+  uint32_t authorized_until = 0;  // the press holds for 3 minutes, as the YAML sets
+  uint8_t last = FIX_NONE;
+  bool was_on = true;  // it had been on Wi-Fi this boot before the outage
+  FixPanel() {
+    f.saved = true;
+    f.on_wifi = true;
+    f.now_ms = 600000;
+  }
+  uint8_t step() {
+    f.pressed = authorized_until != 0 && (int32_t) (authorized_until - f.now_ms) > 0;
+    // Improv doesn't time out the press while a phone is connected.
+    if (f.ble_link && authorized_until != 0)
+      f.pressed = true;
+    last = fix_step(f);
+    return last;
+  }
+  void wait(uint32_t s) { f.now_ms += s * 1000; }
+  void drop(LostReason r) {
+    f.on_wifi = false;
+    f.back_on_ms = 0;
+    f.reason = r;
+  }
+  void press() { authorized_until = f.now_ms + 180000; }
+  void join() {
+    const uint8_t before = step();
+    f.on_wifi = true;
+    f.joining = false;
+    f.failed_ms = 0;
+    f.ble_link = false;
+    authorized_until = 0;
+    f.back_on_ms = fix_back_on(before, was_on, true) ? f.now_ms : 0;
+  }
+};
+
+static void test_fix_step() {
+  using R = LostReason;
+  // Router off: lost, press, no phone, the press times out, the router comes
+  // back, and a few seconds later the board.
+  {
+    FixPanel p;
+    CHECK(p.step() == FIX_NONE);
+    p.drop(R::NOT_SEEN);
+    CHECK(p.step() == 1);
+    p.press();
+    CHECK(p.step() == 3);
+    p.wait(25);
+    CHECK(p.step() == 3);
+    p.wait(180);
+    CHECK(p.step() == 1);
+    p.join();
+    CHECK(p.step() == 6);
+    p.wait(10);
+    CHECK(p.step() == 0);
+  }
+  // Password changed: 1 while the reason is unknown, 2 after two failed
+  // joins, press, the phone connects and sends the new password, back on.
+  {
+    FixPanel p;
+    p.drop(R::UNKNOWN);
+    CHECK(p.step() == 1);
+    p.f.reason = R::JOIN_FAILS;
+    CHECK(p.step() == 2);
+    p.press();
+    CHECK(p.step() == 3);
+    p.f.ble_link = true;
+    CHECK(p.step() == 4);
+    p.f.joining = true;
+    CHECK(p.step() == 5);
+    p.wait(6);
+    p.join();
+    CHECK(p.step() == 6);
+    p.wait(10);
+    CHECK(p.step() == 0);
+  }
+  // New router: the old network is gone, a phone on the hotspot sends the new
+  // one.
+  {
+    FixPanel p;
+    p.drop(R::NOT_SEEN);
+    CHECK(p.step() == 1);
+    p.press();
+    CHECK(p.step() == 3);
+    p.f.hotspot_client = true;
+    CHECK(p.step() == 4);
+    p.f.joining = true;
+    CHECK(p.step() == 5);
+    p.join();
+    CHECK(p.step() == 6);
+    p.wait(10);
+    CHECK(p.step() == 0);
+  }
+  // A wrong password typed: didn't join for 30 s, then back to the phone,
+  // which sends it again right.
+  {
+    FixPanel p;
+    p.drop(R::JOIN_FAILS);
+    p.press();
+    p.f.ble_link = true;
+    CHECK(p.step() == 4);
+    p.f.joining = true;
+    CHECK(p.step() == 5);
+    p.wait(30);
+    p.f.joining = false;
+    p.f.failed_ms = p.f.now_ms;
+    CHECK(p.step() == 7);
+    p.wait(29);
+    CHECK(p.step() == 7);
+    p.wait(6);
+    CHECK(p.step() == 4);
+    p.f.joining = true;
+    CHECK(p.step() == 5);
+    p.join();
+    CHECK(p.step() == 6);
+    p.wait(10);
+    CHECK(p.step() == 0);
+  }
+  // No press: a phone connects over Bluetooth and nothing moves, then the
+  // router comes back by itself, which is back on too.
+  {
+    FixPanel p;
+    p.drop(R::JOIN_FAILS);
+    CHECK(p.step() == 2);
+    p.f.ble_link = true;
+    CHECK(p.step() == 2);
+    p.wait(200);
+    CHECK(p.step() == 2);
+    p.join();
+    CHECK(p.step() == 6);
+    p.wait(10);
+    CHECK(p.step() == 0);
+  }
+  // A failed join with the phone gone afterwards goes back to the press while
+  // it holds, then to the lost step.
+  {
+    FixFacts f;
+    f.saved = true;
+    f.now_ms = 100000;
+    f.failed_ms = 100000 - FIX_DIDNT_JOIN_MS;
+    f.pressed = true;
+    CHECK(fix_step(f) == 3);
+    f.pressed = false;
+    f.reason = R::JOIN_FAILS;
+    CHECK(fix_step(f) == 2);
+    f.failed_ms = 100000 - FIX_DIDNT_JOIN_MS + 1;
+    CHECK(fix_step(f) == 7);
+  }
+  // Joining outranks a failure still showing: the second try is on its way.
+  {
+    FixFacts f;
+    f.saved = true;
+    f.now_ms = 50000;
+    f.failed_ms = 45000;
+    f.joining = true;
+    f.ble_link = true;
+    f.pressed = true;
+    CHECK(fix_step(f) == 5);
+  }
+  // First setup is never a fix: a new panel, or one after "Reset Wi-Fi",
+  // whatever else is going on.
+  {
+    FixFacts f;
+    f.now_ms = 50000;
+    f.joining = true;
+    f.ble_link = true;
+    f.hotspot_client = true;
+    f.pressed = true;
+    f.failed_ms = 49000;
+    f.reason = R::JOIN_FAILS;
+    CHECK(fix_step(f) == 0);
+  }
+  // On Wi-Fi: back on for 5 s after the join, then nothing; a join with no
+  // time saved is nothing at once.
+  {
+    FixFacts f;
+    f.saved = true;
+    f.on_wifi = true;
+    f.now_ms = 70000;
+    CHECK(fix_step(f) == 0);
+    f.back_on_ms = 70000;
+    CHECK(fix_step(f) == 6);
+    f.now_ms = 70000 + FIX_BACK_ON_MS - 1;
+    CHECK(fix_step(f) == 6);
+    f.now_ms = 70000 + FIX_BACK_ON_MS;
+    CHECK(fix_step(f) == 0);
+    // Across millis() coming round.
+    f.back_on_ms = 0xFFFFF000u;
+    f.now_ms = 0x00000100u;  // 0x1100 = 4352 ms later
+    CHECK(fix_step(f) == 6);
+    f.now_ms = 0x00000800u;  // 6144 ms later
+    CHECK(fix_step(f) == 0);
+  }
+  // Which joins are back on: not the first one after power-up with the
+  // router there; yes after a drop, or once Bluetooth came on at boot.
+  CHECK(!fix_back_on(FIX_LOST_NOT_SEEN, false, false));
+  CHECK(fix_back_on(FIX_LOST_NOT_SEEN, true, false));
+  CHECK(fix_back_on(FIX_LOST_JOIN_FAILS, false, true));
+  CHECK(!fix_back_on(FIX_NONE, true, true));  // first setup
+
+  // The step byte, by hand: 0x80 plus the step.
+  CHECK(fix_step_byte(0) == 0x80);
+  CHECK(fix_step_byte(1) == 0x81);
+  CHECK(fix_step_byte(4) == 0x84);
+  CHECK(fix_step_byte(7) == 0x87);
+
+  // Names go out only after the press, on a panel that asks for it.
+  CHECK(fix_names_readable(true, true));
+  CHECK(!fix_names_readable(true, false));
+  CHECK(!fix_names_readable(false, true));
+  CHECK(!fix_names_readable(false, false));
+}
+
+static void test_fix_names_answer() {
+  uint8_t out[300];
+  // Two names, worked out by hand: A0, payload 7 (1+4 for "Home", 1+1 for
+  // "B"), then 04 'H' 'o' 'm' 'e' 01 'B', then the sum's low byte.
+  {
+    const char *names[] = {"Home", "B"};
+    const size_t n = fix_names_answer(out, sizeof(out), names, 2);
+    const uint8_t want[] = {0xA0, 0x07, 0x04, 'H', 'o', 'm', 'e', 0x01, 'B', 0x00};
+    unsigned sum = 0;
+    for (size_t i = 0; i + 1 < sizeof(want); i++)
+      sum += want[i];
+    CHECK(n == sizeof(want));
+    CHECK(memcmp(out, want, sizeof(want) - 1) == 0);
+    CHECK(out[n - 1] == (uint8_t) sum);
+    CHECK((uint8_t) sum == 0x77);  // A0+07+04+48+6F+6D+65+01+42 = 0x277
+  }
+  // Before the press: an empty list, A0 00 A0.
+  {
+    const size_t n = fix_names_answer(out, sizeof(out), nullptr, 0);
+    CHECK(n == 3);
+    CHECK(out[0] == 0xA0 && out[1] == 0x00 && out[2] == 0xA0);
+  }
+  // Five networks with 32-character names, the most the panel keeps: 165
+  // bytes of payload, all of them fit.
+  {
+    char a[5][33];
+    const char *names[5];
+    for (int i = 0; i < 5; i++) {
+      memset(a[i], 'a' + i, 32);
+      a[i][32] = 0;
+      names[i] = a[i];
+    }
+    const size_t n = fix_names_answer(out, sizeof(out), names, 5);
+    CHECK(n == 3 + 5 * 33);
+    CHECK(out[1] == 165);
+    CHECK(out[2 + 4 * 33] == 32 && out[3 + 4 * 33] == 'e');
+  }
+  // A buffer too small: the names that fit, the rest left out, never past
+  // the end. 10 bytes hold "Home" (5) but not "Cabin" (6) after it.
+  {
+    const char *names[] = {"Home", "Cabin"};
+    memset(out, 0xEE, sizeof(out));
+    const size_t n = fix_names_answer(out, 10, names, 2);
+    CHECK(n == 8);
+    CHECK(out[1] == 5);
+    CHECK(out[10] == 0xEE);
+    CHECK(fix_names_answer(out, 2, names, 2) == 0);
+    CHECK(fix_names_answer(nullptr, 10, names, 2) == 0);
+  }
+  // The payload caps at 255 bytes: a ninth 32-character name would make 297.
+  {
+    char a[9][33];
+    const char *names[9];
+    for (int i = 0; i < 9; i++) {
+      memset(a[i], 'k', 32);
+      a[i][32] = 0;
+      names[i] = a[i];
+    }
+    const size_t n = fix_names_answer(out, sizeof(out), names, 9);
+    CHECK(out[1] == 7 * 33);  // 231; an eighth would make 264
+    CHECK(n == 3 + 7 * 33);
+  }
+}
+
 int main() {
   test_add_second();
   test_put_front_and_order();
@@ -879,6 +1161,8 @@ int main() {
   test_setup_window();
   test_lost_reason();
   test_lost_gate();
+  test_fix_step();
+  test_fix_names_answer();
   test_hotspot_key();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
