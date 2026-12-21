@@ -136,7 +136,7 @@ On Android, when the panel you're looking at loses its Wi-Fi and is close enough
 2. If the password stopped working, it asks for the **Password for** your network, with **Use a different network** under it. If the network isn't in range, it lists the networks the panel can see, under **Home isn't in range. Got new Wi-Fi? Pick it here.** If the router was only off, you don't need to do anything: the panel rejoins by itself.
 3. It says **Joining** the network, then **Den is back on Home** with **Done**. If the password was wrong it says **Didn't join Home** and **Check the password.**, and you can type it again.
 
-The words are the ones on the panel's screen at each step. A panel on older firmware opens Bluetooth setup from **Fix** instead, as before.
+**Fix** follows the step the panel is on, so it moves on when the panel does, though its words aren't the same as the panel's: the panel itself says **Lost Wi-Fi** or **Can't join**. A panel on older firmware opens Bluetooth setup from **Fix** instead, as before.
 
 In the panel list, a saved panel that lost its Wi-Fi stays in its place with a red **Can't reach Wi-Fi** line and a **Fix** button. On the demo panel, the menu under its name plays each case: **Lost Wi-Fi: Router off**, **Password changed**, **New router**, **Wrong password typed** and **No press**, with buttons that stand in for the panel's top button and the router.
 :::
