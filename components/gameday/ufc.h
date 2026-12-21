@@ -19,9 +19,10 @@
 //   scoreboard doesn't say who has a headshot: ESPN answers 404 for one it
 //   doesn't have.
 //
-// ESPN's live round clock counts down with the fight (about one second a
-// second between reads), so the page counts it down between reads too
-// (ufc_clock_left). A finished bout's clock is when it ended in its round.
+// ESPN's live round clock counts down with the fight, but ESPN moves it only
+// about every 40 seconds, so the page counts it down by itself from the read
+// where it last moved (ufc_clock_from, ufc_clock_left). A finished bout's
+// clock is when it ended in its round.
 //
 // Fixed-size throughout, so a read allocates nothing outside its JSON
 // document. Pure, with no ESPHome includes, so the host tests compile it.
@@ -72,8 +73,8 @@ constexpr uint32_t kUfcHoldMs = 3 * 60 * 1000;
 // The same for the night's last bout. ESPN took four minutes to correct a
 // 12/5/2026 result (ufc_result.h).
 constexpr uint32_t kUfcLastHoldMs = 15 * 60 * 1000;
-// The round clock stops counting this long after the read it came from, so a
-// read that fails doesn't run the clock out
+// The round clock stops counting this long after the last read that worked,
+// so failing reads don't run the clock out
 constexpr uint32_t kUfcStaleMs = 60 * 1000;
 
 // ESPN's play types, as a scoreboard's details[].type.id
@@ -135,6 +136,9 @@ struct UfcFighter {
 
 struct UfcBout {
   uint32_t id{0};    // ESPN's competition id
+  // millis() at the read where the state, round or clock last changed, 0
+  // before ufc_clock_from sets it
+  uint32_t clock_ms{0};
   int64_t start{0};  // epoch seconds: its card part's start, not the bout's
   UfcState state{UfcState::SCHEDULED};
   uint8_t round{0};   // the round on, or the one it ended in
@@ -142,7 +146,7 @@ struct UfcBout {
   // LIVE although ESPN said STATUS_END_OF_ROUND: its round is being fought
   // (ufc_fix_rounds)
   bool fought{false};
-  // LIVE: seconds left in the round at the read. FINAL: when in its round
+  // LIVE: seconds left in the round at clock_ms. FINAL: when in its round
   // it ended (5:00 for one that went the distance)
   uint16_t clock_s{0};
   char weight[kUfcWeightMax]{};  // ESPN's weight class in capitals: "W STRAWWEIGHT"
@@ -696,15 +700,34 @@ inline void ufc_fix_rounds(UfcCard &card, const UfcCard *before) {
   }
 }
 
-// Seconds left in the round now, counted down from the read at read_ms
-// while the round is on
-inline uint16_t ufc_clock_left(const UfcBout &b, uint32_t read_ms, uint32_t now_ms) {
-  if (b.state != UfcState::LIVE || read_ms == 0)
+// Sets when each bout's clock started counting, for a card read at now_ms
+// (never 0). A clock ESPN repeats keeps the count it had: on UFC 335
+// (12/12/2026) about half came back the same in the next read, 20 seconds on,
+// and one stood at 4:28 for 140 seconds of fighting, then went to 1:59. Any
+// other clock, a correction up included, counts from this read. `before` is
+// the card in hand, after ufc_fix_rounds has settled the new one's states.
+inline void ufc_clock_from(UfcCard &card, const UfcCard &before, uint32_t now_ms) {
+  const bool same_card = before.valid && before.event == card.event;
+  for (uint8_t i = 0; i < card.n; i++) {
+    UfcBout &b = card.bout[i];
+    b.clock_ms = now_ms;
+    const int k = same_card ? ufc_find(before, b.id) : -1;
+    if (k < 0)
+      continue;
+    const UfcBout &was = before.bout[k];
+    if (was.clock_ms != 0 && was.state == b.state && was.round == b.round && was.clock_s == b.clock_s)
+      b.clock_ms = was.clock_ms;
+  }
+}
+
+// Seconds left in the round now, counted down from clock_ms while the round
+// is on, until kUfcStaleMs after the last read that worked (ok_ms). ESPN
+// doesn't say when the referee stops the clock, so the count runs on then.
+inline uint16_t ufc_clock_left(const UfcBout &b, uint32_t ok_ms, uint32_t now_ms) {
+  if (b.state != UfcState::LIVE || b.clock_ms == 0 || ok_ms == 0)
     return b.clock_s;
-  uint32_t gone = now_ms - read_ms;
-  if (gone > kUfcStaleMs)
-    gone = kUfcStaleMs;
-  const uint32_t s = gone / 1000;
+  const uint32_t since = now_ms - ok_ms;
+  const uint32_t s = (ok_ms - b.clock_ms + (since > kUfcStaleMs ? kUfcStaleMs : since)) / 1000;
   return (uint16_t) (s >= b.clock_s ? 0 : b.clock_s - s);
 }
 

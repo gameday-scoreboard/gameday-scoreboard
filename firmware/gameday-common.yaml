@@ -12,6 +12,9 @@ substitutions:
   # on a panel that lost its Wi-Fi (improv_ble below): the board's BOOT key
   # on a DIY build, the button on top of the case on a ready-made one.
   setup_button: "BOOT button"
+  # The button the factory check (pages/qc.yaml) must see pressed: the one an
+  # owner will have. A Waveshare board has two keys behind power_button.
+  qc_button: "power_button"
   # Where the panel looks for new releases. A bench build can point it at a
   # test manifest with -s update_source <url>.
   update_source: "https://install.gameday-scoreboard.com/firmware/${variant}/manifest.json"
@@ -136,8 +139,9 @@ esphome:
     # should be nothing dropped to redraw.
     - priority: 300.0
       then:
-        # After the game turned the panel off and it restarted (the nightly
-        # update): it stays off until the wake, or the owner, turns it on.
+        # After the game turned the panel off, or it was off in the night
+        # schedule's hours, and it restarted (the nightly update): it stays
+        # off until the wake, the schedule or the owner turns it on.
         - if:
             condition:
               lambda: 'return gameday::GamedayComponent::asleep_at_boot();'
@@ -851,6 +855,10 @@ gameday:
           id(gameday_ctl).walk_draw(logo, id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(),
                                     id(spleen_16)->get_lv_font(), id(spleen_32)->get_lv_font(),
                                     id(gd_logo_blank), id(qc_active));
+        // Good night, before the night schedule turns the screen off (night_screen.cpp)
+        if (x == "night_bye")
+          id(gameday_ctl).night_bye_draw(id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(), id(spleen_16)->get_lv_font(),
+                                         !espn::night_rule_on(id(qc_active), id(reg_active), id(boot_hold), id(gd_networks).in_setup()));
     # Game-day wake: a game is near (the component only asks while Power is
     # off), and After the game's Off once the final has lingered.
     - if:
@@ -1154,10 +1162,10 @@ output:
       - lambda: |-
           static bool dark = true;
           if (state <= 0.0f) {
-            if (!id(qc_active)) {
+            if (id(qc_active)) return;
+            dark = true;
+            if (!id(gameday_ctl).lit_past_night(espn::night_rule_on(id(qc_active), id(reg_active), id(boot_hold), id(gd_networks).in_setup())))
               id(matrix).set_brightness(0);
-              dark = true;
-            }
             return;
           }
           long v = lroundf(state * 255.0f);
@@ -1273,12 +1281,12 @@ button:
       - delay: 500ms
       - lambda: |-
           App.safe_reboot();
-  # ESPHome's factory_reset button, plus what it keeps: the size a
-  # ready-made unit was built as at the bench, so it comes back laid out for
-  # its panels, and the storage area's files, the picture library, which
-  # aren't in NVS (components/panel_layout, components/storage). Same name,
-  # icon and class as ESPHome's, so Home Assistant, the apps and the device
-  # page see the same button.
+  # ESPHome's factory_reset button, plus the storage area's files, the
+  # picture library, which aren't in NVS (components/storage). It keeps one
+  # thing: the size a ready-made unit was built as at the bench, so it comes
+  # back laid out for its panels (components/panel_layout). Same name, icon
+  # and class as ESPHome's, so Home Assistant, the apps and the device page
+  # see the same button.
   - platform: template
     name: "Factory Reset"
     id: factory_reset_btn

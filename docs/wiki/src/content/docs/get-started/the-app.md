@@ -7,7 +7,7 @@ sidebar:
 
 The Game Day app is the companion app for your panel, for iPhone and Android. It has no account and no cloud service. The app talks to the panel directly, over Bluetooth during setup and over your Wi-Fi after that.
 
-Get the iPhone app from the [App Store](https://apps.apple.com/us/app/game-day-scoreboard-app/id6822542820). The Android app is on its way to Google Play. Until then, set your panel up in your browser, as in [Set up your panel](/get-started/setup/).
+Get it free from the [App Store](https://apps.apple.com/us/app/game-day-scoreboard-app/id6822542820) for iPhone or [Google Play](https://play.google.com/store/apps/details?id=app.gamedayscoreboard.scoreboard) for Android. Without the app, you can set your panel up in your browser, as in [Set up your panel](/get-started/setup/).
 
 ## What the app does
 
@@ -119,11 +119,21 @@ On iPhone and Android, once the panel runs firmware with them:
 
 If the app loses its connection to the panel for a moment while the panel still answers, **Reconnecting…** shows at the top of the Board until it's back. If the panel doesn't answer at all, the Board says **Can't reach** and the panel's name, with what to check.
 
+:::note[Coming in the next app update]
+On iPhone and Android, a panel that stops answering after the Board has loaded, because it was unplugged or your phone left home, keeps its last scores up under **Reconnecting…** for about 45 seconds. Then the Board says **Can't reach** and the panel's name, with what to check, **Last read** and the time the panel last answered, and **Retry**. The live picture of the panel's screen goes a few seconds after the panel stops answering, so an old picture is never called live. The Board comes back by itself once the panel answers. On the demo panel, **Unplug the demo** in the menu under its name shows this, and **Plug the demo back in** brings it back.
+
+On Android, if that panel is close by and offering Bluetooth setup, the Board says it can't reach its Wi-Fi or that it was reset, with **Set up Wi-Fi again** or **Set it up again** in place of **Retry**.
+:::
+
 When the panel shows its thermometer or plug in the corner, the Board shows the same words under the game, **Running warm** or **Power dipped**, with what to do. There's nothing to press: it goes when the panel's icon does. See [Icons in the corner](/help/panel-messages/#icons-in-the-corner).
 
 On iPhone, while the night schedule has the panel dimmed or dark, the Board says so under the game, like **Night mode until 7:00 AM**, with what brings the panel back. See [Night schedule](/using/brightness-and-clock/#night-schedule).
 
 Under **Night mode until**, **Turn on for tonight** puts the panel back at its normal brightness for the rest of the night. Turning **Panel on** back on during the night does the same. The Board then says **Night mode off until** the next start time, like **Night mode off until 11:00 PM**, and **Back to night mode** goes back to the schedule. During a live game of yours there's no button, since the game already has the panel lit. The next night the schedule runs as usual.
+
+:::note[Coming in the next app update]
+On iPhone and Android, once the panel runs firmware where the night schedule switches **Panel on** off, a line under **Panel on** says why while the screen is off for the night, like **Screen off for the night, until 7:00 AM**. **Turn on for tonight** is there, in place of the one under **Night mode until**. A panel you turned off yourself in the night hours shows no line. The demo panel does this too.
+:::
 
 ### Teams
 
@@ -242,6 +252,10 @@ On iPhone and Android, **Panel size** offers four sizes: **128x64**, **64x64**, 
 
 :::note[Coming in the next app update]
 On iPhone and Android, when **Check for updates** in **Device** can't reach the update server, the app says **Could not reach the update server. Try again in a minute.**, as the device page does, instead of **You're up to date**. The firmware line under it says the same until a check gets through, and reads **Checking for updates** while a check runs. An update the panel already found still shows there with **Install**. A check on a slow connection can take up to a minute. The panel needs firmware that tells the app how the check went. On the demo panel every second check fails, so you can see both. See [Firmware updates](/using/updates/).
+:::
+
+:::note[Coming in the next app update]
+On iPhone, if an update starts but doesn't install, for example because the download broke, the app says **The update didn't install**, with the version the panel is still on, within about 10 seconds, and you can tap **Install** again. A panel that does restart for the update shows **Restarting** until it's back.
 :::
 
 :::note[Coming in the next app update]

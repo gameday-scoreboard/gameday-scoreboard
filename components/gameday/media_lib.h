@@ -42,7 +42,7 @@ struct LibItem {
   uint32_t id{0};  // never 0, never reused while the library lives
   uint8_t kind{0};  // PicKind
   uint8_t rules{LIB_BETWEEN};
-  uint8_t keep{1};   // kept through a factory reset
+  uint8_t keep{1};   // saved but never read: a factory reset erases every picture
   uint8_t month{0};  // LIB_DATE: 1 to 12
   uint8_t day{0};    // LIB_DATE: 1 to 31
   uint8_t spare{0};

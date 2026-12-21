@@ -10,10 +10,12 @@ label in factory/labels/<name>.svg, 50 x 25 mm, ready to print.
 
 The same write also leaves the QC flag in the panel's NVS, so its first boot
 goes straight into QC mode (firmware/pages/qc.yaml). One press of the button
-there passes the button test and clears the flag. Until then the panel runs
-QC on every boot. With a test panel on the ribbon, the script waits for that
-press in the log, asks whether the colors looked right, and only writes the
-label for a unit that passed. --print-cmd sends each label to a printer.
+there passes the button test and clears the flag. On a Waveshare board that is
+the top button: a press of BOOT shows "Wrong button" and passes nothing. Until
+then the panel runs QC on every boot. With a test panel on the ribbon, the
+script waits for that press in the log, asks whether the colors looked right,
+and only writes the label for a unit that passed. --print-cmd sends each label
+to a printer.
 
 Run it with the ESPHome venv's python, which has esptool and pyserial:
 
@@ -62,6 +64,10 @@ BOOT_VERSION_RE = re.compile(r"Project Game Day\.Scoreboard version (\d+\.\d+\.\
 BOOT_QC_RE = re.compile(r"QC mode on \(factory flag\)")
 # And this when the QC press clears the flag
 QC_PRESS_RE = re.compile(r"Factory flag cleared")
+# And this when the press wasn't the button the check needs
+QC_WRONG_RE = re.compile(r"Wrong button")
+# The button the operator presses, by variant (qc_button in firmware/)
+QC_BUTTON = {"waveshare": "top button", "moonhub75": "button"}
 # The flag the firmware reads (components/gameday/qc.h). Change both together.
 QC_FLAG_NAMESPACE = "gameday"
 QC_FLAG_KEY = "qc_pending"
@@ -282,7 +288,7 @@ def pick_port():
 QC_START_GRACE_S = 10
 
 
-def watch_boot(port, seconds, want_qc, press_wait=0):
+def watch_boot(port, seconds, want_qc, press_wait=0, button="button"):
     """(version, qc, pressed) from the boot log: the version the firmware logs,
     or None if it isn't seen in time, whether QC mode started from the flag,
     and whether the QC button press cleared it.
@@ -301,6 +307,7 @@ def watch_boot(port, seconds, want_qc, press_wait=0):
     version = None
     qc = False
     pressed = False
+    wrong = False
     while time.monotonic() < deadline:
         try:
             with serial.Serial(port, 115200, timeout=0.5) as ser:
@@ -316,8 +323,12 @@ def watch_boot(port, seconds, want_qc, press_wait=0):
                         qc = True
                         if press_wait:
                             print(f"  QC is on the panel. Check red, green, blue and white, then press the "
-                                  f"button (waiting {press_wait} s).")
+                                  f"{button} (waiting {press_wait} s).")
                             deadline = time.monotonic() + press_wait
+                    if qc and not wrong and QC_WRONG_RE.search(buf):
+                        wrong = True
+                        print(f"  That press wasn't the {button}. If the {button} does nothing, it's dead or "
+                              "not wired.")
                     pressed = pressed or (qc and bool(QC_PRESS_RE.search(buf)))
                     if version is not None and (not want_qc or (qc and (pressed or not press_wait))):
                         return version, qc, pressed
@@ -414,7 +425,8 @@ def flash_one(args, image, image_sha, version, out, qc_flag):
 
     if args.boot_check > 0 and not args.dry_run:
         press_wait = args.qc_wait if qc_flag else 0
-        seen, qc, pressed = watch_boot(port, args.boot_check, bool(qc_flag), press_wait)
+        seen, qc, pressed = watch_boot(port, args.boot_check, bool(qc_flag), press_wait,
+                                       QC_BUTTON[args.variant])
         if seen is None:
             row["boot_log"] = "not seen"
             print("  Boot log: no version line seen. Check the panel lights up.")
@@ -560,6 +572,9 @@ def selftest():
     try:
         FakeSerial.script = boot + ["[I][qc:189]: Button OK\n[I][qc:193]: Factory flag cleared\n"]
         assert watch_boot("COM7", 5, True, press_wait=5) == ("1.5.5", True, True)
+        # A press of the wrong key passes nothing
+        FakeSerial.script = boot + ["[W][qc:201]: Wrong button: the factory check needs top_key\n"]
+        assert watch_boot("COM7", 5, True, press_wait=1) == ("1.5.5", True, False)
         FakeSerial.script = list(boot)
         assert watch_boot("COM7", 5, True) == ("1.5.5", True, False)
         FakeSerial.script = list(boot)
