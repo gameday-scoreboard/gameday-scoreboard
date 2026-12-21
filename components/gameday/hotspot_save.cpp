@@ -3,9 +3,9 @@
 #include "esphome/core/defines.h"
 #ifdef USE_CAPTIVE_PORTAL
 
-// The hotspot page's Save and its fix mode, in a file of its own like the
-// problem report page (report_page.cpp), so gameday.cpp doesn't grow for
-// handlers that only run on the hotspot.
+// The hotspot page's Save, its bare address and its fix mode, in a file of
+// their own like the problem report page (report_page.cpp), so gameday.cpp
+// doesn't grow for handlers that only run on the hotspot.
 
 #include "gameday.h"
 

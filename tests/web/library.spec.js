@@ -394,8 +394,8 @@ test("a rule the panel saved stays on the sheet when the list doesn't come back 
   expect((await libDoc(request)).items[0]).toMatchObject({ r: 0 });
   // The next tap turns it back on.
   await between.click();
-  expect((await libPosts(request)).at(-1).q).toEqual({ set: "100", r: "1" });
   await expect(between).toHaveAttribute("aria-checked", "true");
+  expect((await libPosts(request)).at(-1).q).toEqual({ set: "100", r: "1" });
 });
 
 // A 4 s, 160 by 90 test clip (ffmpeg's testsrc2, VP8).
