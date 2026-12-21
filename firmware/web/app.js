@@ -3971,11 +3971,13 @@ const homeColleges = (state) => {
       host.appendChild(r);
     };
     if (!items.length) return row("No pictures yet", [], "Add them on the Pictures tab.");
-    // Pictures that take the picture card's turns wait for its switch and the message card.
+    // The rules that take the picture card's turns wait for its switch and the message card.
     const turns = (names) => card && !card.on ? "Off: " + names + ". Turn on Show between games on the Pictures tab."
       : msgHolds() ? names + ". The message card holds the board between games, so they wait for it." : names;
     const between = items.filter((it) => libRules(it) & 1);
     if (between.length) row("Between games", between, turns(between.map((it) => it.n).join(", ")));
+    const dated = items.filter((it) => libRules(it) & 16).sort((x, y) => x.m - y.m || x.d - y.d);
+    if (dated.length) row("On a date", dated, turns(dated.map((it) => libDate(it) + ": " + it.n).join(", ")));
     const idle = items.filter((it) => !(libRules(it) & (L.rules || 1)));
     if (idle.length) row("Not playing", idle, idle.map((it) => it.n).join(", ") + ". Only Show now puts them up.");
   };
@@ -4099,12 +4101,15 @@ const homeColleges = (state) => {
   // plays every picture between games.
   const LIB_RULES = [
     { bit: 1, name: "Between games", hint: "Takes turns with your cards between games." },
+    { bit: 16, name: "On a date", hint: "Has every turn between games that day, each year." },
   ];
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const libRules = (it) => (it.r === undefined ? 1 : it.r);
+  const libDate = (it) => MONTHS[it.m - 1] + " " + it.d;
   // A tile's line: the rules it plays by, or Not playing.
   const libPlays = (it) => {
     const r = libRules(it) & (L.rules || 1);
-    const said = LIB_RULES.filter((x) => r & x.bit).map((x) => x.name);
+    const said = LIB_RULES.filter((x) => r & x.bit).map((x) => (x.bit === 16 ? libDate(it) : x.name));
     return said.length ? said.join(", ") : "Not playing";
   };
   const libMB = (b) => (b / 1048576).toFixed(1) + " MB";
@@ -4247,23 +4252,36 @@ const homeColleges = (state) => {
       <p class="hint" data-kind></p>
       <label class="fl">Name<input class="field" maxlength="31" data-n></label>
       <div class="actions"><button class="btn primary" data-play>Show now</button></div>
-      <div data-rules${rules.length ? "" : " hidden"}><div class="sub">When it plays</div>${rules.map((x) => `<div class="ctl"><label>${x.name}<small>${x.hint}</small></label><button class="sw" role="switch" data-r${x.bit} aria-label="${x.name}"></button></div>`).join("")}
+      <div data-rules${rules.length ? "" : " hidden"}><div class="sub">When it plays</div>${rules.map((x) => `<div class="ctl"><label>${x.name}<small>${x.hint}</small></label><button class="sw" role="switch" data-r${x.bit} aria-label="${x.name}"></button></div>`
+        + (x.bit === 16 ? `<div class="ctl" data-drow><label>Date</label><span><select data-m aria-label="Month"></select> <select data-d aria-label="Day"></select></span></div>` : "")).join("")}
       <p class="hint" data-none>Not playing: it comes up only when you tap Show now.</p></div>
       <div class="actions"><button class="btn danger" data-del>Delete</button></div>`);
     q("x").onclick = close;
     q("kind").textContent = it.k === "gif" && it.f > 1 ? "GIF, " + it.f + " frames" : it.k.toUpperCase();
+    if (q("m")) MONTHS.forEach((m, i) => q("m").appendChild(new Option(m, i + 1)));
     const sync = () => {
       it = (L && L.items.find((x) => x.id === id)) || it;
       if (document.activeElement !== q("n")) q("n").value = it.n;
       for (const x of rules) setOn(q("r" + x.bit), !!(libRules(it) & x.bit), "aria-checked");
       q("none").hidden = !!(libRules(it) & (L.rules || 0));
+      if (!q("m")) return;
+      q("drow").hidden = !(libRules(it) & 16);
+      const m = it.m || new Date().getMonth() + 1;
+      q("m").value = String(m);
+      const days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+      q("d").textContent = "";
+      for (let i = 1; i <= days; i++) q("d").appendChild(new Option(i, i));
+      q("d").value = String(Math.min(days, it.d || new Date().getDate()));
     };
     // A change goes to the panel and the sheet shows what it kept. A saved
     // rule is kept on the sheet even when the list doesn't come back after it.
     const save = async (change) => {
       const j = await libPost(qs(Object.assign({ set: id }, change)));
       toast(j.error || "Saved");
-      if (!j.error && change.r !== undefined) it.r = change.r;
+      if (!j.error) {
+        if (change.r !== undefined) it.r = change.r;
+        if (change.m !== undefined) Object.assign(it, { m: change.m, d: change.d });
+      }
       await libLoad();
       sync();
     };
@@ -4274,7 +4292,22 @@ const homeColleges = (state) => {
     };
     q("n").onkeydown = (ev) => { if (ev.key === "Enter") q("n").blur(); };
     for (const x of rules) {
-      q("r" + x.bit).onclick = () => save({ r: libRules(it) ^ x.bit });
+      q("r" + x.bit).onclick = () => {
+        const r = libRules(it) ^ x.bit;
+        // On a date starts on today until another day is picked.
+        if (x.bit === 16 && r & 16 && !it.d) {
+          const now = new Date();
+          return save({ r, m: now.getMonth() + 1, d: now.getDate() });
+        }
+        save({ r });
+      };
+    }
+    if (q("m")) {
+      q("m").onchange = () => {
+        const days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][Number(q("m").value) - 1];
+        save({ m: Number(q("m").value), d: Math.min(days, Number(q("d").value)) });
+      };
+      q("d").onchange = () => save({ m: Number(q("m").value), d: Number(q("d").value) });
     }
     q("play").onclick = async () => {
       const j = await libPost("play=" + id);

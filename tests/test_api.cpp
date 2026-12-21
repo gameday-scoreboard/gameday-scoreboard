@@ -499,7 +499,7 @@ void test_types() {
 }
 
 // GET /gameday/library as the firmware writes it (lib_head_json,
-// lib_item_json): two pictures, the second with every rule off.
+// lib_item_json): two pictures, one with every rule field set.
 std::string library_json() {
   char buf[256];
   std::string out;
@@ -509,8 +509,10 @@ std::string library_json() {
   a.id = 1;
   espn::lib_set_name(a, "Fireworks");
   b.id = 2;
-  b.rules = 0;
-  espn::lib_set_name(b, "Trophy");
+  b.rules = espn::LIB_DATE;
+  b.month = 12;
+  b.day = 25;
+  espn::lib_set_name(b, "Christmas tree");
   espn::lib_item_json(buf, sizeof(buf), a, "gif", true);
   out += buf;
   espn::lib_item_json(buf, sizeof(buf), b, "png", false);

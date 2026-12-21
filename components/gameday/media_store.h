@@ -79,13 +79,13 @@ class MediaStore {
   uint32_t version() const;
 
   // Main loop, every few hundred ms: find(), and the next picture to take
-  // its turn between games after the one whose id is `after`
-  // (lib_next_turn), that never wait. The web server task holds the lock
-  // through each save of the list to flash, which held the main loop up to
-  // a second during uploads on a Waveshare panel. 1 found, 0 not (or none
+  // its turn between games after the one whose id is `after`, by the date
+  // in `now` (lib_next_turn), that never wait. The web server task holds
+  // the lock through each save of the list to flash, which held the main
+  // loop up to a second during uploads on a Waveshare panel. 1 found, 0 not (or none
   // takes turns), -1 busy (the list is being changed: ask again next time).
   int try_find(uint32_t id, ::espn::LibItem &out) const;
-  int try_next_turn(uint32_t after, ::espn::LibItem &out) const;
+  int try_next_turn(uint32_t after, const ::espn::LibNow &now, ::espn::LibItem &out) const;
   // Main loop: the file of a picture try_find() or try_next_turn() gave,
   // as uploaded, into out in PSRAM, all at once. Takes no lock. False,
   // with out empty, when PSRAM has no block that big free or it couldn't

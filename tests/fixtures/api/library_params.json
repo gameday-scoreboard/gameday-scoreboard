@@ -4,5 +4,7 @@
   "delete",
   "play",
   "set",
-  "r"
+  "r",
+  "m",
+  "d"
 ]
