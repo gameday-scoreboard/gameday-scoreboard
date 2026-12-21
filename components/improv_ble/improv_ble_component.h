@@ -226,10 +226,12 @@ class ImprovBLEComponent final : public Component,
   // Works the step out again and sends it when it changed: on the step
   // characteristic and in the advert. Main loop only.
   void update_fix_step_(bool advertise);
-  uint32_t fix_back_on_ms_{0};  // joined after an outage (fix_back_on()); 0 for none
-  // A network handed over this outage failed to join (the app's, the
-  // hotspot page's, or one typed in note_typed_join()); 0 for none.
-  uint32_t fix_failed_ms_{0};
+  // millis() when the panel joined a network after an outage
+  // (fix_back_on()), or, with fix_mark_failed_, when a network handed over
+  // this outage failed to join (the app's, the hotspot page's, or one typed
+  // in note_typed_join()); 0 for none. One field for both: "back on" only
+  // counts on Wi-Fi and "didn't join" only off it.
+  uint32_t fix_mark_ms_{0};
   // The answer to the app's request for the saved names (RPC 0xA0).
   void handle_saved_names_();
   // Puts a new reason in the advert. Main loop only.
@@ -245,12 +247,12 @@ class ImprovBLEComponent final : public Component,
   // when it was stopped).
   bool service_stopped_{false};
   // The fix step's: on a network at some point this boot, and the step last
-  // sent (wifi_list::fix_step_byte()), in the advert and on step_. Main loop
+  // sent (wifi_list::fix_step_byte()), in the advert and on the step
+  // characteristic (FIX_STEP_UUID, looked up when it changes). Main loop
   // only. Here for the alignment gap before the next word.
   bool fix_was_on_{false};
   uint8_t fix_sent_{0x80};
   uint32_t service_stopped_ms_{0};
-  BLECharacteristic *step_{nullptr};
   // GAMEDAY: end
 
   BLEService *service_{nullptr};
@@ -297,6 +299,7 @@ class ImprovBLEComponent final : public Component,
   size_t networks_sent_{0};
   bool networks_pending_{false};     // list queued, terminator not sent yet
   bool networks_wait_scan_{false};   // 0x04 received, waiting for a scan to finish
+  bool fix_mark_failed_{false};      // GAMEDAY: see fix_mark_ms_; in the gap before the next word
   uint32_t networks_scan_start_{0};  // when we started waiting for that scan
   uint32_t networks_last_sent_{0};
   // A scan ended with no results, which the Wi-Fi component does not pass to

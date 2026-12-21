@@ -218,10 +218,10 @@ void ImprovBLEComponent::setup_characteristics() {
 #endif
   this->capabilities_->set_value(ByteBuffer::wrap(capabilities));
   // GAMEDAY: begin
-  this->step_ = this->service_->create_characteristic(ESPBTUUID::from_raw(FIX_STEP_UUID),
-                                                      BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY);
-  this->step_->add_descriptor(new BLE2902());
-  this->step_->set_value(ByteBuffer::wrap(this->fix_sent_));
+  BLECharacteristic *step = this->service_->create_characteristic(
+      ESPBTUUID::from_raw(FIX_STEP_UUID), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY);
+  step->add_descriptor(new BLE2902());
+  step->set_value(ByteBuffer::wrap(this->fix_sent_));
   // GAMEDAY: end
   this->setup_complete_ = true;
 }
@@ -633,7 +633,8 @@ void ImprovBLEComponent::on_wifi_connect_timeout_() {
   this->lost_handover_ = false;
   this->lost_event_(wifi_list::LostEvent::START_OVER);
   this->check_lost_reason_();
-  this->fix_failed_ms_ = std::max<uint32_t>(millis(), 1);  // "didn't join" (fix_step.h)
+  this->fix_mark_ms_ = std::max<uint32_t>(millis(), 1);  // "didn't join" (fix_step.h)
+  this->fix_mark_failed_ = true;
 #endif
   this->failed_ssid_ = this->connecting_sta_.get_ssid().str();
   this->failed_ms_ = std::max<uint32_t>(millis(), 1);
@@ -957,12 +958,12 @@ void ImprovBLEComponent::on_wifi_connect_state(StringRef ssid, std::span<const u
     const uint32_t now = millis();
     wifi_list::FixFacts before = this->fix_facts_(now);
     before.on_wifi = false;
-    this->fix_back_on_ms_ =
+    this->fix_mark_ms_ =
         wifi_list::fix_back_on(wifi_list::fix_step(before), this->fix_was_on_, this->state_ != improv::STATE_STOPPED)
             ? std::max<uint32_t>(now, 1)
             : 0;
+    this->fix_mark_failed_ = false;
     this->fix_was_on_ = true;
-    this->fix_failed_ms_ = 0;
     this->typed_joining_ = false;
 #endif
     // GAMEDAY: end
@@ -1036,8 +1037,10 @@ void ImprovBLEComponent::set_trying_unsaved(bool trying) {
   if (!trying)
     this->lost_quiet_until_ = std::max<uint32_t>(millis() + wifi_list::HANDOVER_QUIET_MS, 1);
   // Over with the panel still off Wi-Fi: the network typed didn't join.
-  if (!trying && !wifi::global_wifi_component->is_connected())
-    this->fix_failed_ms_ = std::max<uint32_t>(millis(), 1);
+  if (!trying && !wifi::global_wifi_component->is_connected()) {
+    this->fix_mark_ms_ = std::max<uint32_t>(millis(), 1);
+    this->fix_mark_failed_ = true;
+  }
   this->lost_unsaved_ = trying;
   this->lost_event_(wifi_list::LostEvent::START_OVER);
   this->check_lost_reason_();
@@ -1074,17 +1077,18 @@ static uint32_t later_ms(uint32_t a, uint32_t b, uint32_t now) {
 
 void ImprovBLEComponent::note_typed_join(bool joining, uint32_t failed_ms) {
   this->typed_joining_ = joining;
-  if (failed_ms != 0)
-    this->fix_failed_ms_ = later_ms(this->fix_failed_ms_, failed_ms, millis());
+  if (failed_ms != 0) {
+    this->fix_mark_ms_ = this->fix_mark_failed_ ? later_ms(this->fix_mark_ms_, failed_ms, millis()) : failed_ms;
+    this->fix_mark_failed_ = true;
+  }
 }
 
 wifi_list::FixFacts ImprovBLEComponent::fix_facts_(uint32_t now) {
   // Times that are over are cleared, so a turn of millis() can't bring them
   // back (the start-up screen asks while Bluetooth is off too).
-  if (this->fix_back_on_ms_ != 0 && now - this->fix_back_on_ms_ >= wifi_list::FIX_BACK_ON_MS)
-    this->fix_back_on_ms_ = 0;
-  if (this->fix_failed_ms_ != 0 && now - this->fix_failed_ms_ >= wifi_list::FIX_DIDNT_JOIN_MS)
-    this->fix_failed_ms_ = 0;
+  const uint32_t span = this->fix_mark_failed_ ? wifi_list::FIX_DIDNT_JOIN_MS : wifi_list::FIX_BACK_ON_MS;
+  if (this->fix_mark_ms_ != 0 && now - this->fix_mark_ms_ >= span)
+    this->fix_mark_ms_ = 0;
   auto *w = wifi::global_wifi_component;
   auto *nets = saved_networks::global_saved_networks;
   wifi_list::FixFacts f;
@@ -1102,8 +1106,9 @@ wifi_list::FixFacts ImprovBLEComponent::fix_facts_(uint32_t now) {
   f.hotspot_client = esp_wifi_ap_get_sta_list(&hotspot) == ESP_OK && hotspot.num > 0;
   f.reason = wifi_list::lost_reason(this->lost_state_.load());
   f.now_ms = now;
-  f.back_on_ms = this->fix_back_on_ms_;
-  f.failed_ms = later_ms(this->fix_failed_ms_, nets != nullptr ? nets->switch_failed_ms() : 0, now);
+  f.back_on_ms = this->fix_mark_failed_ ? 0 : this->fix_mark_ms_;
+  f.failed_ms =
+      later_ms(this->fix_mark_failed_ ? this->fix_mark_ms_ : 0, nets != nullptr ? nets->switch_failed_ms() : 0, now);
   return f;
 }
 
@@ -1113,10 +1118,12 @@ void ImprovBLEComponent::update_fix_step_(bool advertise) {
     return;
   this->fix_sent_ = b;
   ESP_LOGI(TAG, "Wi-Fi fix step: %u", (unsigned) (b & 0x7F));
-  if (this->step_ != nullptr) {
-    this->step_->set_value(ByteBuffer::wrap(b));
+  BLECharacteristic *step =
+      this->service_ != nullptr ? this->service_->get_characteristic(ESPBTUUID::from_raw(FIX_STEP_UUID)) : nullptr;
+  if (step != nullptr) {
+    step->set_value(ByteBuffer::wrap(b));
     if (this->state_ != improv::STATE_STOPPED)
-      this->step_->notify();
+      step->notify();
   }
   // Already advertising: send it now rather than at the next state change
   if (advertise && this->state_ != improv::STATE_STOPPED && this->state_ != improv::STATE_PROVISIONED &&
