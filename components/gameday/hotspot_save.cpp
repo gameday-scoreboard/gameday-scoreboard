@@ -28,31 +28,10 @@ namespace gameday {
 
 static const char *const TAG = "gameday";
 
-// GET /wifisave while the hotspot page is up. GamedayComponent's handler is
-// added in setup, ahead of the captive portal's (added when the hotspot
-// starts), so it answers in the portal's place. The path is read in place,
-// as request_path in gameday.cpp does, to keep it off the HTTP task's stack.
-bool GamedayComponent::is_hotspot_save_(AsyncWebServerRequest *request) {
-  if (request->method() != HTTP_GET || captive_portal::global_captive_portal == nullptr ||
-      !captive_portal::global_captive_portal->is_active())
-    return false;
-  const char *uri = static_cast<httpd_req_t *>(*request)->uri;
-  static const char PATH[] = "/wifisave";
-  return strncmp(uri, PATH, sizeof(PATH) - 1) == 0 && (uri[sizeof(PATH) - 1] == '\0' || uri[sizeof(PATH) - 1] == '?');
-}
-
-// GET / from a phone on the hotspot while its page is up: the setup form, the
-// portal's own page, where the web server would answer with the device page.
-// The side is told by the panel's own address on the connection, not by the
-// phone's: some home routers hand out 192.168.4.x too, but the panel is never
-// the hotspot's .1 there.
-bool GamedayComponent::is_hotspot_root_(AsyncWebServerRequest *request) {
-  if (request->method() != HTTP_GET || captive_portal::global_captive_portal == nullptr ||
-      !captive_portal::global_captive_portal->is_active())
-    return false;
-  httpd_req_t *req = *request;
-  if (req->uri[0] != '/' || (req->uri[1] != '\0' && req->uri[1] != '?'))
-    return false;
+// Whether the request came in on the hotspot. Told by the panel's own address
+// on the connection, not by the phone's: some home routers hand out
+// 192.168.4.x too, but the panel is never the hotspot's .1 there.
+static bool on_hotspot(httpd_req_t *req) {
   sockaddr_storage local{};
   socklen_t len = sizeof(local);
   if (getsockname(httpd_req_to_sockfd(req), reinterpret_cast<sockaddr *>(&local), &len) != 0)
@@ -71,8 +50,45 @@ bool GamedayComponent::is_hotspot_root_(AsyncWebServerRequest *request) {
   return addr != 0 && addr == hotspot.addr;
 }
 
-void GamedayComponent::handle_hotspot_root_(AsyncWebServerRequest *request) {
-  captive_portal::global_captive_portal->handleRequest(request);
+// The path is path, with or without a query. Read in place, as request_path
+// in gameday.cpp does, to keep it off the HTTP task's stack.
+static bool path_is(const char *uri, const char *path) {
+  const size_t n = strlen(path);
+  return strncmp(uri, path, n) == 0 && (uri[n] == '\0' || uri[n] == '?');
+}
+
+// Answers two requests while the hotspot page is up: its Save, and "/" on the
+// hotspot, which gets the setup page where the web server would send the
+// device page. A handler of its own because it has to be asked first: the web
+// server claims "/" and is added before GamedayComponent's setup, and on a
+// panel with no network saved the captive portal, which claims every GET, is
+// added before both.
+class HotspotHandler : public AsyncWebHandler {
+ public:
+  explicit HotspotHandler(GamedayComponent *parent) : parent_(parent) {}
+  bool canHandle(AsyncWebServerRequest *request) const override {
+    if (request->method() != HTTP_GET || captive_portal::global_captive_portal == nullptr ||
+        !captive_portal::global_captive_portal->is_active())
+      return false;
+    httpd_req_t *req = *request;
+    return path_is(req->uri, "/wifisave") || (path_is(req->uri, "/") && on_hotspot(req));
+  }
+  void handleRequest(AsyncWebServerRequest *request) override {
+    if (path_is(static_cast<httpd_req_t *>(*request)->uri, "/wifisave")) {
+      this->parent_->handle_hotspot_save_(request);
+    } else {
+      captive_portal::global_captive_portal->handleRequest(request);
+    }
+  }
+
+ protected:
+  GamedayComponent *parent_;
+};
+
+// Called as the components are configured, before any setup, so it is first
+// in the web server's list.
+void GamedayComponent::add_hotspot_handler_() {
+  this->base_->add_handler_without_auth(new HotspotHandler(this));  // NOLINT(cppcoreguidelines-owning-memory)
 }
 
 // The answer to a Save with no network picked, or a name or password too

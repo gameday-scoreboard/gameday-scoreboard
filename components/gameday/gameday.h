@@ -352,7 +352,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void walk_draw(bool logo, const lv_font_t *small, const lv_font_t *f12, const lv_font_t *mid,
                  const lv_font_t *big, image::Image *blank, bool qc);
   void set_time(time::RealTimeClock *time) { this->time_ = time; }
-  void set_web_server_base(web_server_base::WebServerBase *base) { this->base_ = base; }
+  void set_web_server_base(web_server_base::WebServerBase *base) {
+    this->base_ = base;
+#ifdef USE_CAPTIVE_PORTAL
+    this->add_hotspot_handler_();
+#endif
+  }
   void set_panel_layout(panel_layout::PanelLayout *p) { this->panels_ = p; }
   // The Display light, the panel's on/off and brightness in one entity
   // (gameday-common.yaml). Its brightness and Scroll Speed are kept in the
@@ -929,15 +934,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void handle_wifi_(AsyncWebServerRequest *request);
 #endif
 #ifdef USE_CAPTIVE_PORTAL
-  // The hotspot page's Save (GET /wifisave while it is up), answered in the
-  // captive portal's place with a page that links to the panel
+  // The hotspot page's Save (GET /wifisave) and its address (GET /) while it
+  // is up, answered in the captive portal's and the web server's place
   // (hotspot_save.cpp).
-  static bool is_hotspot_save_(AsyncWebServerRequest *request);
+  friend class HotspotHandler;
+  void add_hotspot_handler_();
   void handle_hotspot_save_(AsyncWebServerRequest *request);
-  // GET / on the hotspot's address while its page is up, answered with the
-  // setup form in the device page's place (hotspot_save.cpp).
-  static bool is_hotspot_root_(AsyncWebServerRequest *request);
-  static void handle_hotspot_root_(AsyncWebServerRequest *request);
 #endif
 #ifdef USE_GAMEDAY_CRASH_REPORT
   void handle_report_(AsyncWebServerRequest *request);

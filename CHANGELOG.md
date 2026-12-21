@@ -42,6 +42,7 @@ On a panel's **Game Day** hotspot, the address 192.168.4.1 opens the Wi-Fi setup
 ### 🐛 Fixes
 
 - 📶 If the setup page doesn't open by itself on the panel's **Game Day** hotspot, type `192.168.4.1` in the browser: it opens the Wi-Fi setup page on every panel. On one that was set up before, it used to open the device page
+- 📶 On a new panel's **Game Day** hotspot, **Save** now ends on the page with the big **Open my scoreboard** button, as it already did on a panel that was set up before
 
 ## v2026.12.2
 
