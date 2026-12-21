@@ -5,8 +5,9 @@
 // (ESPHome is GPLv3 for C++, MIT for Python; https://github.com/esphome/esphome).
 // Game Day changes: answers Improv RPC 0x04 (Get Wi-Fi Networks) over BLE, keeps
 // the password out of the log, goes back to the saved network after a failed handover,
-// and says in the advert whether the panel has a saved network and why it can't
-// get back on it.
+// says in the advert whether the panel has a saved network and why it can't
+// get back on it, sends the lost Wi-Fi fix's step, and after the button press
+// tells the app the saved networks' names.
 // Every change from upstream sits between "GAMEDAY: begin" and "GAMEDAY: end".
 
 #include "esphome/core/component.h"
@@ -46,6 +47,7 @@
 
 // GAMEDAY: begin
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
+#include "esphome/components/saved_networks/fix_step.h"
 #include "esphome/components/saved_networks/lost_reason.h"
 #endif
 // GAMEDAY: end
@@ -209,6 +211,20 @@ class ImprovBLEComponent final : public Component,
   void lost_event_(wifi_list::LostEvent e);
   // lost_event_() for the events wifi_list::lost_counts() lets through.
   void lost_note_(wifi_list::LostEvent e);
+  // The fix step's facts, gathered now (wifi_list::FixFacts).
+  wifi_list::FixFacts fix_facts_(uint32_t now);
+  // Works out which step of fixing a lost Wi-Fi network the panel is on
+  // (components/saved_networks/fix_step.h) and sends it when it changed: on
+  // the step characteristic and in the advert. Main loop only.
+  void update_fix_step_(bool advertise);
+  // millis() when the panel joined a network after an outage
+  // (fix_back_on()), or, with fix_mark_failed_, when a network handed over
+  // this outage failed to join (the app's or the hotspot page's); 0 for
+  // none. One field for both: "back on" only
+  // counts on Wi-Fi and "didn't join" only off it.
+  uint32_t fix_mark_ms_{0};
+  // The answer to the app's request for the saved names (RPC 0xA0).
+  void handle_saved_names_();
   // Puts a new reason in the advert. Main loop only.
   void check_lost_reason_();
   // Every Wi-Fi driver event, on the event task.
@@ -221,6 +237,12 @@ class ImprovBLEComponent final : public Component,
   // itself, so loop() starts a stopped one again (service_stopped_ms_ is
   // when it was stopped).
   bool service_stopped_{false};
+  // The fix step's: on a network at some point this boot, and the step last
+  // sent (wifi_list::fix_step_byte()), in the advert and on the step
+  // characteristic (FIX_STEP_UUID, looked up when it changes). Main loop
+  // only. Here for the alignment gap before the next word.
+  bool fix_was_on_{false};
+  uint8_t fix_sent_{0x80};
   uint32_t service_stopped_ms_{0};
   // GAMEDAY: end
 
@@ -268,6 +290,7 @@ class ImprovBLEComponent final : public Component,
   size_t networks_sent_{0};
   bool networks_pending_{false};     // list queued, terminator not sent yet
   bool networks_wait_scan_{false};   // 0x04 received, waiting for a scan to finish
+  bool fix_mark_failed_{false};      // GAMEDAY: see fix_mark_ms_; in the gap before the next word
   uint32_t networks_scan_start_{0};  // when we started waiting for that scan
   uint32_t networks_last_sent_{0};
   // A scan ended with no results, which the Wi-Fi component does not pass to
@@ -276,6 +299,13 @@ class ImprovBLEComponent final : public Component,
   bool networks_scan_handler_{false};  // the event handler is registered
   // This connection already asked once, so another ask is a refresh.
   bool networks_answered_{false};
+  // GAMEDAY: millis() / FIX_CHECK_MS, low byte, when loop() last worked the
+  // fix step out. One byte, in the gap before the next word.
+  uint8_t fix_tick_{0};
+  // GAMEDAY: the app asked for the saved names (0xA0) while a network list
+  // was going out; the answer follows the list's end marker, since each
+  // result replaces the last on the one characteristic. In the same gap.
+  bool names_after_list_{false};
   // millis() of the last scan results the Wi-Fi component passed on, from its
   // own scans or ours.
   uint32_t networks_results_at_{0};
