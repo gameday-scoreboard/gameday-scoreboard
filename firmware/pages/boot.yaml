@@ -175,8 +175,8 @@ globals:
   - id: boot_qr_frame
     type: int
     initial_value: '0'
-  # Which layout boot_layout last applied: 1 for the QR-left, lines-right
-  # split of a 128 px chain, 0 for full width.
+  # Which layout boot_layout last applied: 0 full width, 1 the QR-left,
+  # lines-right split of a 128 px chain, 2 the lead line big.
   - id: boot_layout_side
     type: int
     initial_value: '0'
