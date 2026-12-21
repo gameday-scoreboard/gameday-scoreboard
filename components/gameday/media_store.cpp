@@ -741,20 +741,20 @@ bool MediaStore::commit(const char *name, uint32_t &id, char *err, size_t n) {
   return true;
 }
 
-bool MediaStore::rename(uint32_t id, const char *name) {
+MediaStore::Change MediaStore::change(uint32_t id, const ::espn::LibChange &c, const char **why) {
   std::lock_guard<std::mutex> guard(this->lock_);
   for (int i = 0; i < this->count_; i++) {
     if (this->items_[i].id != id)
       continue;
-    char old[sizeof(this->items_[i].name)];
-    std::memcpy(old, this->items_[i].name, sizeof(old));
-    ::espn::lib_set_name(this->items_[i], name);
+    const LibItem old = this->items_[i];
+    if (!::espn::lib_change(this->items_[i], c, why))
+      return Change::REFUSED;
     if (this->save_index_())
-      return true;
-    std::memcpy(this->items_[i].name, old, sizeof(old));  // the name the saved list still has
-    return false;
+      return Change::SAVED;
+    this->items_[i] = old;  // as the saved list still has it
+    return Change::NOT_SAVED;
   }
-  return false;
+  return Change::NO_PICTURE;
 }
 
 bool MediaStore::remove(uint32_t id) { return this->remove_many(&id, 1) == 1; }

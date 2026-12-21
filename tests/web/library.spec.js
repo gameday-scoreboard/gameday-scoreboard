@@ -74,7 +74,11 @@ test("an empty library: the tab, the space line, the first GIF and a still pictu
   await expect(page.locator("#libCount")).toHaveText("Yours (1)");
   await expect(page.locator("#libEmpty")).toBeHidden();
   await expect(page.locator(".libtile .libname")).toHaveText("box_d2");
-  await expect(page.locator(".libtile .libwhat")).toHaveText("GIF, 4 frames");
+  // A new picture takes turns between games; its sheet says what it is.
+  await expect(page.locator(".libtile .libwhat")).toHaveText("Between games");
+  await page.locator(".libtile").click();
+  await expect(page.getByRole("dialog", { name: "Picture" }).locator("[data-kind]")).toHaveText("GIF, 4 frames");
+  await page.keyboard.press("Escape");
   await expect(page.locator("#toast")).toHaveText("Added box_d2. Turn on Show between games to give it a turn.");
   await sw.click();
   await expect(sw).toHaveAttribute("aria-checked", "true");
@@ -320,6 +324,66 @@ test("the tabs put Pictures before Display, and Display's What plays when lists 
   await expect(page.getByRole("dialog", { name: "Picture" })).toBeVisible();
 });
 
+test("a picture's sheet sets when it plays, and its tile and What plays when say so", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }, { n: "Tree" }] });
+  await page.goto("/#pictures");
+  const tiles = page.locator(".libtile .libwhat");
+  await expect(tiles).toHaveText(["Between games", "Between games"]);
+  await page.locator(".libtile").nth(1).click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  const between = sheet.getByRole("button", { name: "Between games" });
+  await expect(between).toHaveAttribute("aria-checked", "true");
+  await expect(sheet.locator("[data-none]")).toBeHidden();
+
+  // Off: Not playing, on the tile, the sheet and Display.
+  await between.click();
+  await expect(between).toHaveAttribute("aria-checked", "false");
+  expect((await libPosts(request)).at(-1).q).toEqual({ set: "101", r: "0" });
+  await expect(sheet.locator("[data-none]")).toBeVisible();
+  await expect(tiles.nth(1)).toHaveText("Not playing");
+  expect((await libDoc(request)).items[1]).toMatchObject({ r: 0 });
+  await page.keyboard.press("Escape");
+  await tab(page, "display");
+  await expect(page.locator("#whenList label")).toHaveText([/^Between games\s*Fireworks$/, /^Not playing\s*Tree\. Only Show now puts them up\.$/]);
+
+  // Back on, it takes turns again.
+  await tab(page, "pictures");
+  await page.locator(".libtile").nth(1).click();
+  await between.click();
+  await expect(between).toHaveAttribute("aria-checked", "true");
+  await expect(tiles.nth(1)).toHaveText("Between games");
+  await page.keyboard.press("Escape");
+  await tab(page, "display");
+  await expect(page.locator("#whenList label")).toHaveText([/^Between games\s*Fireworks, Tree$/]);
+});
+
+test("a panel without play rules shows no switches, and a refused rule leaves the switch as it was", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Tree" }] });
+  await page.goto("/#pictures");
+  // Firmware before play rules sends no rules and no r: every picture takes turns.
+  await page.route("**/gameday/library?_=*", async (route) => {
+    const r = await route.fetch();
+    const j = await r.json();
+    delete j.rules;
+    j.items.forEach((it) => delete it.r);
+    route.fulfill({ response: r, json: j });
+  });
+  await page.reload();
+  await page.locator(".libtile").click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  await expect(sheet.locator("[data-rules]")).toBeHidden();
+  await expect(page.locator(".libtile .libwhat")).toHaveText("Between games");
+  await page.keyboard.press("Escape");
+  await page.unroute("**/gameday/library?_=*");
+  await page.reload();
+  await page.locator(".libtile").click();
+  await page.route("**/gameday/library?set=*", (route) => route.fulfill({ status: 400, json: { error: "This panel's firmware doesn't play that rule. Update the panel first." } }));
+  await sheet.getByRole("button", { name: "Between games" }).click();
+  await expect(page.locator("#toast")).toHaveText("This panel's firmware doesn't play that rule. Update the panel first.");
+  await expect(sheet.getByRole("button", { name: "Between games" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator(".libtile .libwhat")).toHaveText("Between games");
+});
+
 // A 4 s, 160 by 90 test clip (ffmpeg's testsrc2, VP8).
 const clip = () => pic("clip.webm", "video/webm");
 
@@ -367,7 +431,8 @@ test("a video clip becomes a GIF at the panel's size, with a start, a length and
   expect(item).toMatchObject({ n: "clip", k: "gif", w: 128, h: 64, f: shown, b: up.bytes });
   // Every frame waits a tenth of a second; a frame kept for two waits two.
   expect(item.ms).toBe(2000);
-  await expect(page.locator(".libtile .libwhat")).toHaveText("GIF, " + shown + " frames");
+  await page.locator(".libtile").click();
+  await expect(page.getByRole("dialog", { name: "Picture" }).locator("[data-kind]")).toHaveText("GIF, " + shown + " frames");
 });
 
 test("Add right after moving the clip's start sends nothing until the new GIF is made", async ({ page, request }) => {

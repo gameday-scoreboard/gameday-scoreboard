@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // GET and POST /gameday/library: the media library's list, files, uploads,
-// renames and deletes (media_store.h). In a file of its own so gameday.cpp's
+// changes and deletes (media_store.h). In a file of its own so gameday.cpp's
 // literal pool stays in range.
 //
-//   GET  /gameday/library             {"present":bool,"used","total","max","w","h","frames","items":[...]}
+//   GET  /gameday/library             {"present":bool,"used","total","max","w","h","frames","rules","items":[...]}
+//                                     (lib_head_json and lib_item_json in media_lib.h)
 //   GET  /gameday/library?file=<id>   the file as uploaded; 500 when it couldn't be read
 //   POST /gameday/library?name=<n>    the body is a GIF or PNG: {"ok":true,"id":N} or {"error":...}
-//   POST /gameday/library?set=<id>&name=<n>   renames
+//   POST /gameday/library?set=<id>&name=<n>&r=<rules>
+//                                             changes what it carries (lib_change): 400
+//                                             with {"error"} for a rule refused
 //   POST /gameday/library?delete=<id>,<id>    {"ok":true,"deleted":N}, or 500 with
 //                                             {"error","deleted","kept"} when a save failed
 //   POST /gameday/library?play=<id>           Show now: over any page, for the picture's time
@@ -107,7 +110,7 @@ bool send_chunk(void *ctx, const uint8_t *data, size_t len) {
 }
 
 // The library's work (an upload's writes and check, sending a file, a
-// delete, a rename) runs below the main loop. The web server's task sits
+// delete, a change) runs below the main loop. The web server's task sits
 // above it (priority 5 to the loop's 1) and lands on the loop's core, so
 // an upload's flash writes, the free-space read and the list's save held
 // the screen for as long as they took, up to a second on a fuller library.
@@ -132,12 +135,8 @@ struct ListOut {
 
 void list_item(void *ctx, const ::espn::LibItem &it) {
   auto *l = static_cast<ListOut *>(ctx);
-  char buf[160];
-  // Names never hold a quote, a backslash or a control character
-  // (lib_set_name), so they go out as they are.
-  snprintf(buf, sizeof(buf), "%s{\"id\":%u,\"n\":\"%s\",\"k\":\"%s\",\"w\":%u,\"h\":%u,\"f\":%u,\"b\":%u,\"ms\":%u}",
-           l->first ? "" : ",", (unsigned) it.id, it.name, ::espn::pic_kind_name((::espn::PicKind) it.kind), it.w,
-           it.h, it.frames, (unsigned) it.bytes, (unsigned) it.loop_ms);
+  char buf[192];
+  ::espn::lib_item_json(buf, sizeof(buf), it, ::espn::pic_kind_name((::espn::PicKind) it.kind), l->first);
   *l->out += buf;
   l->first = false;
 }
@@ -224,11 +223,8 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
     size_t total = 0, used = 0;
     if (store == nullptr || !store->space(total, used))
       total = used = 0;
-    char head[160];
-    snprintf(head, sizeof(head),
-             "{\"present\":%s,\"used\":%u,\"total\":%u,\"max\":%u,\"w\":%d,\"h\":%d,\"frames\":%u,\"items\":[",
-             store != nullptr ? "true" : "false", (unsigned) used, (unsigned) total, (unsigned) ::espn::kLibMaxBytes, ::espn::kPicMaxW,
-             ::espn::kPicMaxH, (unsigned) ::espn::kLibMaxFrames);
+    char head[192];
+    ::espn::lib_head_json(head, sizeof(head), store != nullptr, used, total, ::espn::kPicMaxW, ::espn::kPicMaxH);
     out += head;
     if (store != nullptr) {
       ListOut l{&out, true};
@@ -329,16 +325,35 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
   }
   if (query.has("set")) {
     const uint32_t id = query.id("set");
-    ::espn::LibItem it;
-    if (!store->find(id, it)) {
-      request->send(404, "application/json", "{\"error\":\"no picture there\"}");
-      return;
+    // Each field only when the request carries it: name, and r (the
+    // rules, LibRule switches).
+    ::espn::LibChange c;
+    if (query.has("r")) {
+      const uint32_t r = query.id("r");
+      c.has_rules = true;
+      c.rules = r > 255 ? 255 : (uint8_t) r;  // past a byte: refused as a rule not played
     }
-    if (!store->rename(id, query.get("name"))) {
-      request->send(500, "application/json", "{\"error\":\"The panel couldn't save its list of pictures. Try again.\"}");
-      return;
+    // Last: the name stays in the query's one value buffer, which each get() reuses.
+    if (query.has("name"))
+      c.name = query.get("name");
+    const char *why = "";
+    switch (store->change(id, c, &why)) {
+      case MediaStore::Change::SAVED:
+        request->send(200, "application/json", "{\"ok\":true}");
+        return;
+      case MediaStore::Change::NO_PICTURE:
+        request->send(404, "application/json", "{\"error\":\"no picture there\"}");
+        return;
+      case MediaStore::Change::REFUSED: {
+        char buf[160];
+        snprintf(buf, sizeof(buf), "{\"error\":\"%s\"}", why);
+        request->send(400, "application/json", buf);
+        return;
+      }
+      case MediaStore::Change::NOT_SAVED:
+        break;
     }
-    request->send(200, "application/json", "{\"ok\":true}");
+    request->send(500, "application/json", "{\"error\":\"The panel couldn't save its list of pictures. Try again.\"}");
     return;
   }
   // An upload: library_body_ wrote it to a file as it arrived.
