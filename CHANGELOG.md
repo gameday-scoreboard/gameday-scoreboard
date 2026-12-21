@@ -35,14 +35,22 @@ change, a panel that won't start) starts its summary line with
 says "Important update ready" instead of "Update ready", and the app is told
 through `update_important` in the panel's state.
 
+## Unreleased
+
+A panel that lost its Wi-Fi walks you through the fix on its own screen, one step at a time, in the same words as the Game Day app.
+
+### ✨ New
+
+- 🛜 A panel that lost its Wi-Fi says whether it **Can't find** or **Can't join** your network and walks you through the fix on its screen one step at a time, in the same words as the app. After a press of the top button, a 128x64 panel shows a QR code that joins your phone to its hotspot in one scan
+
 ## v2026.12.2
 
 The device page shows the panel's screen live, a Waveshare board keeps your GIFs, a panel finds its own town, your team's game takes over Flights or Weather, and Panel size offers 256x64 and 128x128, which Golf, UFC and F1 fill.
 
 ### ⚠️ Heads up
 
-- 🔒 A panel that lost its Wi-Fi now asks you to press its top button before the Game Day app can give it a new network, so nobody nearby can take it over during an outage, then walks you through the fix on its screen one step at a time, in the same words as the app. Setting up a new panel needs no press
-- 🔑 On a panel that lost its Wi-Fi, the **Game Day** hotspot now asks for a password, a new one each time, shown on the panel's screen after a press of the top button, with a QR code that joins your phone in one scan on the 128x64 panel. The hotspot stays open on a new panel and after **Reset Wi-Fi**
+- 🔒 A panel that lost its Wi-Fi now asks you to press its top button before the Game Day app can give it a new network, so nobody nearby can take it over during an outage. Setting up a new panel needs no press
+- 🔑 On a panel that lost its Wi-Fi, the **Game Day** hotspot now asks for a password, a new one each time, shown on the panel's screen after a press of the top button. The hotspot stays open on a new panel and after **Reset Wi-Fi**
 - 🏈 With **Flights** or **Weather** picked under **Showing**, your own team's game now takes the panel near its start and hands it back after the final. Turn off **Games take over** under **Showing** to keep the page up
 - 🏁 **F1**, **Golf** and **UFC** are no longer pages under **Showing**: they're sports you follow, set up on their cards on the Teams tab, and the Scoreboard puts them up while they're on. A panel left on one comes back on the Scoreboard, and a Home Assistant automation that sets **Select Page** to one of them needs changing
 - 📜 **Score ticker** is gone from **Showing**. A panel left on it comes back on the Scoreboard. **Other games' scores** on the ticker still runs the day's other games under the board
