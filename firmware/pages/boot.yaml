@@ -787,7 +787,7 @@ script:
           // show none of this. Read only on the way to 1.5 s.
           const bool early = held >= espn::kHoldAddressMs && held < espn::kHoldWarnMs && hold.stage < espn::HOLD_ADDRESS;
           const auto t = hold.tick(now, early && id(gameday_ctl).guard_brightness(255) == 0,
-                                   !early || id(gameday_ctl).display_on());
+                                   !early || id(gameday_ctl).lit_past_night(false));
           if (t.address) {
             if (t.turn_on) id(gd_display).turn_on().perform();
             if (t.night_lift) id(gd_guard).execute();

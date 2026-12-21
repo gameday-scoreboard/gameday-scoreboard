@@ -210,6 +210,7 @@ void GamedayComponent::apply_ufc_job_() {
   const bool fresh = !new_card && d.ok_ms != 0 && now - d.ok_ms <= ::espn::kUfcPlayFreshMs;
   // A round ESPN calls over while its clock runs is shown as fought
   ::espn::ufc_fix_rounds(j.ufc_card, fresh ? &d.card : nullptr);
+  ::espn::ufc_clock_from(j.ufc_card, d.card, now);
   const int on = ::espn::ufc_find(j.ufc_card, d.shown);
   if (on >= 0 && j.ufc_card.bout[on].fought && (was < 0 || !d.card.bout[was].fought))
     ESP_LOGI(TAG, "UFC: ESPN says round %u is over but its clock runs (%u:%02u), showing it live",

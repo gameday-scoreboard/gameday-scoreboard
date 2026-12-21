@@ -762,6 +762,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     ChunkSource s(data, size, chunk);
     info_ok = parse_ufc_bout_from(s, ufc_doc_id(data, size), info);
   }
+  if (card_ok)
+    ufc_clock_from(card, UfcCard{}, 1000);
   if (card_ok || info_ok)
     sink = sink + ufc_run(card, card_ok, info, info_ok, knobs, now);
   UfcTape tape;

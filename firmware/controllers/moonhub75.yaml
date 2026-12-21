@@ -115,8 +115,8 @@ binary_sensor:
       then:
         # QC mode (pages/qc.yaml) has the button while it runs. A panel the
         # night schedule has dark lights for the rest of the night, as ON on
-        # the remote does: its Display light is still on, so a toggle would
-        # switch it off unseen and leave it off in the morning.
+        # the remote does. During the goodnight before it the light is still
+        # on, so a toggle would switch it off and leave it off in the morning.
         - lambda: |-
             if (id(qc_active)) return;
             // A press for setup over Bluetooth on a panel that lost its
@@ -124,7 +124,7 @@ binary_sensor:
             // on: it is telling the owner what to do next. A dark one lights.
             const bool for_setup = improv_ble::global_improv_component != nullptr &&
                                    improv_ble::global_improv_component->take_authorizing_press();
-            const bool night_dark = id(gameday_ctl).guard_brightness(255) == 0;
+            const bool night_dark = id(gameday_ctl).night_screen_off();
             if (for_setup && id(gameday_ctl).display_on() && !night_dark) return;
             if (!night_dark) {
               id(gd_display).toggle().perform();

@@ -95,6 +95,19 @@ box stepping 20 px right over four 128x64 frames cropped to what changed,
 disposal 2 and 3), `still.gif` (a yellow box on a transparent 40x30),
 `wide.gif` (129x64), `blue.png` (64x32) and `tall.png` (64x65).
 
+A bowl team's reads, college football 2026-12-13 to 12-18: Alabama (333, SEC,
+`groups=8`) against Cincinnati (Big 12) in the Gasparilla Bowl, 12/18 at
+2:30 PM Eastern. `test_bowl_team` reads all six:
+
+| File | Source |
+| --- | --- |
+| `team_ncaa_ala_bowl.json` | `.../college-football/teams/333` at 2:03 PM Eastern on 12/18: the bowl is `nextEvent`, at a neutral site |
+| `team_ncaa_ala_bowl_live.json` | The same at 2:33 PM, 3 minutes after the listed kickoff: no `nextEvent`, and the record still 9-3 |
+| `scoreboard_ncaa_bowl_live.json` | `.../college-football/scoreboard?groups=8&dates=20261218` at 5:33 PM Eastern: the bowl live, 34-17 in the 4th |
+| `scoreboard_ncaa_bowl_final.json` | The same at 6:18 PM: Final, 37-27, the records 10-3 and 6-7 |
+| `schedule_ncaa_ala_2026_post.json` | `.../college-football/teams/333/schedule` at 6:18 PM on 12/18. Since 12/13 the URL answers with the postseason (`type` 3) alone: the bowl, final |
+| `scoreboard_ncaa_sec_bowls.json` | The 12/18 scoreboard URL above, recorded 2026-12-13. For a day and a half ESPN answered it with all 12 SEC bowl and playoff games, 12/18 to 1/2 |
+
 Game summaries (`.../summary?event=<id>`, the document the Game leaders card
 reads at halftime and the final), recorded 2026-10-28. Each is trimmed to its
 `header`, `leaders` and `boxscore`; the plays, drives, videos and news that

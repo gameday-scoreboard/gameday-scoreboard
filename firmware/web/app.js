@@ -164,6 +164,7 @@ const homeColleges = (state) => {
       <div id="quickCtls"></div>
       <div class="actions" id="quickActions"></div>
     </div>
+    <div class="nightoff" id="nightOff" role="status" hidden><span id="nightOffText"></span><button class="btn" id="nightOn">Turn on for tonight</button></div>
     <div class="card showcard">
       <div class="cbody">
         <div id="showCtls"></div>
@@ -761,7 +762,7 @@ const homeColleges = (state) => {
       </div>
       <div class="card dangercard">
         <div class="cbody">
-          <p class="hint">Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. Factory reset erases every setting and the saved networks.<span id="resetLib" hidden> It keeps the pictures on the Pictures tab; to clear those too, delete them there first.</span></p>
+          <p class="hint">Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. Factory reset erases every setting, the saved networks and your pictures, so keep your own copies of those.</p>
           <div class="actions" id="resetActions"></div>
         </div>
       </div>
@@ -3762,10 +3763,13 @@ const homeColleges = (state) => {
         : skipped ? "The panel is at normal brightness for the rest of tonight. Night mode starts again at " + clock12(S.nightstart, true) + "."
           : "Your game keeps the panel at normal brightness. Night mode comes back when it ends, until " + until + ".";
     const btn = $("#nightBtn");
-    btn.hidden = S.night_now === "game";
+    btn.hidden = S.night_now === "game" || S.night_now === "off";  // off: under Panel on
     btn.textContent = skipped ? "Back to night mode" : "Turn on for tonight";
+    // Why Panel on is off
+    $("#nightOff").hidden = S.night_now !== "off";
+    $("#nightOffText").textContent = "Screen off for the night, until " + until;
   };
-  $("#nightBtn").onclick = async () => {
+  $("#nightBtn").onclick = $("#nightOn").onclick = async () => {
     await doAction(S.night_now === "skipped" ? "night_resume" : "night_skip");
     scheduleState(300);
   };
@@ -4106,7 +4110,6 @@ const homeColleges = (state) => {
     }
     if ($("#libNote").textContent === LIB_STALE) libNote("");
     $("#tab-pictures").hidden = !L;
-    $("#resetLib").hidden = !L;
     if (L && askedPane === "pictures" && curPane === "board") showPane("pictures");
     askedPane = "";
     if (!L && curPane === "pictures") showPane("board");
@@ -4175,8 +4178,7 @@ const homeColleges = (state) => {
   };
   $("#libSelect").onclick = () => { libPick = libPick ? null : new Set(); libRender(); };
   $("#libSelDone").onclick = () => { libPick = null; libRender(); };
-  // The whole library at once, to clear it before the panel goes to someone
-  // else: Factory Reset keeps the pictures.
+  // The whole library at once, to clear it without a Factory Reset.
   $("#libAll").onclick = () => {
     const items = (L && L.items) || [];
     libPick = libPick && libPick.size === items.length ? new Set() : new Set(items.map((it) => it.id));

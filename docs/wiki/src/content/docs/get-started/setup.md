@@ -86,9 +86,9 @@ When that happens, the app sees the panel join and moves on to it by itself, on 
 On iPhone the app also says which problem it most likely is: **Check the password** when the panel can see the network (passwords are case sensitive), or **The panel can't see** it when it isn't in the panel's list, which usually means a 5 GHz network. A network that isn't in the list, like a hidden one, goes in with **Type a network name** at the bottom of the list (**Other network...** on Android).
 
 :::note[Coming in the next app update]
-On iPhone, after the panel can't join, the round arrow above the list looks again and the list keeps refreshing by itself, so a network you just switched on, like your router's 2.4 GHz band, shows up there.
+After the panel can't join, the round arrow above the list looks again on iPhone and Android, and the list keeps refreshing by itself, so a network you just switched on, like your router's 2.4 GHz band, shows up there.
 
-On iPhone, **Join** waits for a password the panel can use: 8 to 63 characters (or a 64-character hex key), or none for an open network. A shorter or longer one gets **A Wi-Fi password is 8 to 63 characters.** under the box, and a typed network name longer than 32 characters gets **A network name is 1 to 32 characters.**
+On iPhone and Android, **Join** waits for a password the panel can use: 8 to 63 characters (or a 64-character hex key), or none for an open network. A shorter or longer one gets **A Wi-Fi password is 8 to 63 characters.** under the box, and a typed network name longer than 32 characters gets **A network name is 1 to 32 characters.**
 :::
 
 After those 30 seconds a new panel goes back to **Scan to set up**.
@@ -96,7 +96,9 @@ After those 30 seconds a new panel goes back to **Scan to set up**.
 About a second after the panel joins your Wi-Fi, it ends the Bluetooth connection with the app and turns Bluetooth off, and the app carries on over Wi-Fi.
 
 :::note[Coming in the next app update]
-If the Bluetooth connection drops while the panel is joining, before it says it got on, the iPhone app looks for the panel on your Wi-Fi for about 10 seconds. When it answers, setup carries on as usual. When it doesn't, the app says it lost the Bluetooth link and asks you to look at the panel. If it's still asking to be set up, tap **Try again**. If it shows scores, it joined, and the app finds it once your phone is on the same network.
+If the Bluetooth connection drops while the panel is joining, before it says it got on, the app looks for the panel on your Wi-Fi for about 10 seconds, on iPhone and Android. When it answers, setup carries on as usual. When it doesn't, the app says it lost the Bluetooth link and asks you to look at the panel. If it's still asking to be set up, tap **Try again**. If it shows scores, it joined, and the app finds it once your phone is on the same network.
+
+If Bluetooth gets turned off on an Android phone during setup, the app says so right away. Turn it back on and tap **Try again**.
 :::
 
 ## Without the app: use the panel's hotspot
@@ -241,6 +243,15 @@ Moving the panel to a new network while the old one still works, or the app can'
 If the app hands the panel a wrong password while it's in an outage, the panel goes back to the network it had. Without the app, join the panel's **Game Day** hotspot as above. It comes up within a few minutes of the panel losing Wi-Fi.
 
 A panel that can't get back on its Wi-Fi restarts itself once, a minute into the outage, and not again however long the outage lasts. It never does that while you're connected to it from the app.
+
+### If the top button doesn't work
+
+A quick press turns the panel on or off, and a hold of about 1.5 seconds shows a QR code. If neither does anything, the button itself is broken, and no setting brings it back.
+
+While the panel is still on your Wi-Fi, you don't need the button to change networks: use **Add network** on the device page before the old network goes away. See [Add a network from the device page](/using/wifi/#add-a-network-from-the-device-page).
+
+- **A Game Day Scoreboard you bought:** it's a hardware fault, covered by the 1-year warranty. Start a claim with the [return and warranty form](https://support.gameday-scoreboard.com/claim) or email [support@gameday-scoreboard.com](mailto:support@gameday-scoreboard.com). See [Returns, warranty and missing orders](/help/support/#returns-warranty-and-missing-orders).
+- **A panel you built:** connect the board to a computer over USB and install the firmware again from the [installer](https://install.gameday-scoreboard.com/). When it finishes, the same window asks for your Wi-Fi, no button needed. The install erases the team and settings too, so you set those up again. See [Install the firmware](/diy/install/). If only a button you wired is dead, the board's own **BOOT** button still does everything it did.
 
 ## The panel remembers up to five networks
 
