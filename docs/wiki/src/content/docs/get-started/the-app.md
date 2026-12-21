@@ -125,6 +125,10 @@ On iPhone and Android, a panel that stops answering after the Board has loaded, 
 On Android, if that panel is close by and offering Bluetooth setup, the Board says it can't reach its Wi-Fi or that it was reset, with **Set up Wi-Fi again** or **Set it up again** in place of **Retry**.
 :::
 
+:::note[Coming in the next app update]
+On iPhone, a panel that can't answer on your Wi-Fi and can't be heard over Bluetooth either is most likely off: the Board says your panel's name and **isn't answering. Is it plugged in?**. A panel that lost its Wi-Fi gets a card in place of its controls instead. See [When a panel loses its Wi-Fi](#when-a-panel-loses-its-wi-fi).
+:::
+
 When the panel shows its thermometer or plug in the corner, the Board shows the same words under the game, **Running warm** or **Power dipped**, with what to do. There's nothing to press: it goes when the panel's icon does. See [Icons in the corner](/help/panel-messages/#icons-in-the-corner).
 
 On iPhone, while the night schedule has the panel dimmed or dark, the Board says so under the game, like **Night mode until 7:00 AM**, with what brings the panel back. See [Night schedule](/using/brightness-and-clock/#night-schedule).
@@ -477,7 +481,7 @@ On iPhone, when Local Network is off for Game Day, the top of the panel list say
 :::
 
 :::note[Coming in the next app update]
-On iPhone and Android, a panel you've saved keeps its row when it goes back into setup mode. While it still has saved Wi-Fi (after [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi), or when its network is down), its row and its Board say **Can't reach its Wi-Fi. Tap to set up Wi-Fi again.** With no saved Wi-Fi (after a [factory reset](/using/buttons-and-resets/#factory-reset)), they say **This panel was reset. Tap to set it up again.** Tap either to set it up over Bluetooth. Afterwards it's the same entry in your list, with its nickname and its place. The app never lists it as a new panel and never removes it for you: to remove a panel, swipe its row to the left.
+On iPhone and Android, a panel you've saved keeps its row when it goes back into setup mode. While it still has saved Wi-Fi (after [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi), or when its network is down), its row and its Board say **Can't reach its Wi-Fi. Tap to set up Wi-Fi again.** on Android. On iPhone the row says **Can't reach Wi-Fi** in red with a **Fix** button, in its usual place in the list, and the Board says **Can't reach Wi-Fi. Tap to fix it.** (see [When a panel loses its Wi-Fi](#when-a-panel-loses-its-wi-fi)). With no saved Wi-Fi (after a [factory reset](/using/buttons-and-resets/#factory-reset)), they say **This panel was reset. Tap to set it up again.** Tap either to set it up over Bluetooth. Afterwards it's the same entry in your list, with its nickname and its place. The app never lists it as a new panel and never removes it for you: to remove a panel, swipe its row to the left.
 :::
 
 - **Nickname**: give each panel a name like "Living room", in **Settings > Device > Nickname**. The nickname is saved on the panel, so every phone and the device page see the same name.
@@ -486,6 +490,24 @@ On iPhone and Android, a panel you've saved keeps its row when it goes back into
 On iPhone and Android, setup asks for the name first, as **Where is this scoreboard?** (see [Set up your panel](/get-started/setup/)). To change it from the list, touch and hold a panel's row and tap **Rename**, or swipe the row to the right (on iPhone, then tap **Rename**).
 :::
 - **Order**: with two or more panels, put the list in your own order (**Edit** on iPhone, the handle on each row on Android). The order is kept on each phone.
+
+## When a panel loses its Wi-Fi
+
+:::note[Coming in the next app update]
+On iPhone, when a panel you've saved loses its Wi-Fi, Home shows one card in place of the panel's controls, in the same words as the panel's screen: **can't find its Wi-Fi** when the panel can't see your network, **can't join its Wi-Fi** when it can see it and the password no longer works. Under it is how long it's been, like **Since 6:15 PM**, and **Fix**.
+
+Tap **Fix**. Everything happens on one screen, which follows what the panel is doing:
+
+1. The app connects to the panel over Bluetooth.
+2. It shows the top button on a picture of the scoreboard and asks you to press it (the **BOOT** button on a panel you built). Press it once. The press keeps anyone nearby from moving your panel onto their own network.
+3. The screen moves on by itself. When the password changed, it says **Password for** your network, with **Use a different network**. When the panel can't see your network, it says your network **isn't in range. Got new Wi-Fi? Pick it here.**, with the networks the panel can see. If your router is only off, close Fix: the panel rejoins by itself when the router is back.
+4. The panel joins. A wrong password says **Didn't join** your network, and you can type it again.
+5. **Back on** your network ends it. Tap **Done**.
+
+Fix needs firmware that tells the app which step the panel is on. With older firmware, **Fix** sets up the Wi-Fi again, as before. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password) for what the panel's screen says.
+
+The demo panel shows each case: tap its name at the top of the Board, choose **Lose the demo's Wi-Fi** and pick one, like **Password changed** or **New router**.
+:::
 
 ## The Live score widget
 
