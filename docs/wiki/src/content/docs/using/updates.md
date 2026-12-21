@@ -11,6 +11,10 @@ The panel updates its own firmware over Wi-Fi. There is nothing to plug in. What
 
 When it starts, the panel checks for a new release once its first scores and logos are in, or 2 minutes after it starts if that takes longer, and then every 6 hours. **Check for updates** on the device page's Device tab checks right away.
 
+The update section is in the **Panel** box at the top of the **Device** tab: **Check for updates**, the **Firmware** line with what the panel found, then **Install updates automatically** and **Follow beta**.
+
+<img src="/updates/device-tab-firmware.png" alt="The device page on a phone, on the Device tab. The Panel box shows the panel's nickname, address and name, a Check for updates button, a Firmware line that says You're up to date, v2026.12.2, with a Release notes link, and the switches Install updates automatically and Follow beta, both off." width="420" height="640" style="width:320px;max-width:100%;height:auto;border-radius:6px">
+
 The **Firmware** line under it says what it found:
 
 | The box says | What it means |
@@ -21,6 +25,19 @@ The **Firmware** line under it says what it found:
 | **Not checked yet** | The panel hasn't heard from the update server since it started. The line shows the version the panel runs. Tap **Check for updates**. |
 
 If the check can't reach the update server, the page says **Could not reach the update server. Try again in a minute.** The **Firmware** line says it too, until a check gets through. A check on a slow connection can take up to a minute, and the button says **Checking** until it ends.
+
+In the Game Day app on iPhone, the update section is in **Settings > Device**, in the **Panel** box: **Check for updates**, the line with what the panel found, **Install updates automatically** and **Follow beta**.
+
+<img src="/updates/app-iphone-device.png" alt="The Game Day app on an iPhone, on Settings > Device. The Panel box shows the nickname Game room, the address and name, Firmware v2026.12.1, a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off." width="560" height="1218" style="width:280px;max-width:100%;height:auto;border-radius:6px">
+
+:::note[Coming in the next app update]
+On iPhone and Android, the update section gets a page of its own: tap **Updates** on the **Device** tab. The row shows the version the panel runs, with **automatic** after it while **Install updates automatically** is on. The page has **Check for updates**, the line with what the panel found, **Install updates automatically** and **Follow beta**.
+
+<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start">
+<img src="/updates/app-iphone-updates.png" alt="The Updates page of the Game Day app on an iPhone: Firmware v2026.12.1, a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off. The Device tab is picked at the bottom." width="440" height="957" style="width:220px;max-width:calc(50% - 6px);height:auto;border-radius:6px;margin:0">
+<img src="/updates/app-android-updates.png" alt="The Updates page of the Game Day app on an Android phone: a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off." width="440" height="978" style="width:220px;max-width:calc(50% - 6px);height:auto;border-radius:6px;margin:0">
+</div>
+:::
 
 ## Update ready on the ticker
 
@@ -68,4 +85,12 @@ The **Firmware** line says when this happened: **The update to** a version **did
 
 Beta versions are test builds of the next release, for test panels. They can have bugs. Panels you own run the published releases. **Follow beta** on the device page's Device tab switches a panel to them.
 
-A beta carries the number of the release it's building toward, like 2026.11.1-beta.5 before 2026.11.1. Turn **Follow beta** off and the panel stays on its beta until that release comes out, then installs it like any update.
+1. Open the device page and tap **Device** at the bottom.
+2. Turn on **Follow beta**, under **Install updates automatically** in the **Panel** box. The panel looks for the newest beta right away.
+3. Tap **Check for updates** if the **Firmware** line doesn't show a beta yet. When one is out, it says **Update available** and the beta's version, with an **Install** button.
+
+In the Game Day app, **Follow beta** is the last switch of the update section, under **Install updates automatically**. The pictures under [How the panel checks](#how-the-panel-checks) show where it is on iPhone and Android.
+
+<img src="/updates/follow-beta.gif" alt="A short clip of the Panel box on the Device tab. Follow beta is turned on, then Check for updates is tapped. The button says Checking, and the Firmware line changes from You're up to date, v2026.12.2 to Update available: v2026.12.3-beta.3274, with an Install button and You have v2026.12.2." width="520" height="396" style="width:420px;max-width:100%;height:auto;border-radius:6px">
+
+A beta carries the number of the release it's building toward, then `-beta.` and a build number: 2026.12.2-beta.3260 is build 3260, a beta of 2026.12.2. The build number keeps counting up from one beta to the next and never starts over at 1, so a big number is normal, and a later beta always has a bigger one. Turn **Follow beta** off and the panel stays on its beta until that release comes out, then installs it like any update.

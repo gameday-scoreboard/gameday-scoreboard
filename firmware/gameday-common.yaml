@@ -5,7 +5,7 @@ substitutions:
   # The MAC suffix keeps two panels on one network apart: gameday-2f6a70.local
   name: "gameday"
   friendly_name: "Game Day Scoreboard"
-  version: "2026.12.1"
+  version: "2026.12.2"
   # Set by each board's top-level file; names the manifest folder.
   variant: "moonhub75"
   # What the panel's screen calls the button that opens setup over Bluetooth
