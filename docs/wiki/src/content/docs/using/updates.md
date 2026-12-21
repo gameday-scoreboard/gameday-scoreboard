@@ -11,6 +11,10 @@ The panel updates its own firmware over Wi-Fi. There is nothing to plug in. What
 
 When it starts, the panel checks for a new release once its first scores and logos are in, or 2 minutes after it starts if that takes longer, and then every 6 hours. **Check for updates** on the device page's Device tab checks right away.
 
+The update section is in the **Panel** box at the top of the **Device** tab: **Check for updates**, the **Firmware** line with what the panel found, then **Install updates automatically** and **Follow beta**.
+
+<img src="/updates/device-tab-firmware.png" alt="The device page on a phone, on the Device tab. The Panel box shows the panel's nickname, address and name, a Check for updates button, a Firmware line that says You're up to date, v2026.12.2, with a Release notes link, and the switches Install updates automatically and Follow beta, both off." width="420" height="640" style="width:320px;max-width:100%;height:auto;border-radius:6px">
+
 The **Firmware** line under it says what it found:
 
 | The box says | What it means |
@@ -67,5 +71,11 @@ The **Firmware** line says when this happened: **The update to** a version **did
 ## Beta versions
 
 Beta versions are test builds of the next release, for test panels. They can have bugs. Panels you own run the published releases. **Follow beta** on the device page's Device tab switches a panel to them.
+
+1. Open the device page and tap **Device** at the bottom.
+2. Turn on **Follow beta**, under **Install updates automatically** in the **Panel** box. The panel looks for the newest beta right away.
+3. Tap **Check for updates** if the **Firmware** line doesn't show a beta yet. When one is out, it says **Update available** and the beta's version, with an **Install** button.
+
+<img src="/updates/follow-beta.gif" alt="A short clip of the Panel box on the Device tab. Follow beta is turned on, then Check for updates is tapped. The button says Checking, and the Firmware line changes from You're up to date, v2026.12.2 to Update available: v2026.12.3-beta.3274, with an Install button and You have v2026.12.2." width="520" height="396" style="width:420px;max-width:100%;height:auto;border-radius:6px">
 
 A beta carries the number of the release it's building toward, then `-beta.` and a build number: 2026.12.2-beta.3260 is build 3260, a beta of 2026.12.2. The build number keeps counting up from one beta to the next and never starts over at 1, so a big number is normal, and a later beta always has a bigger one. Turn **Follow beta** off and the panel stays on its beta until that release comes out, then installs it like any update.
