@@ -320,6 +320,10 @@ class ImprovBLEComponent final : public Component,
   // GAMEDAY: millis() / FIX_CHECK_MS, low byte, when loop() last worked the
   // fix step out. One byte, in the gap before the next word.
   uint8_t fix_tick_{0};
+  // GAMEDAY: the app asked for the saved names (0xA0) while a network list
+  // was going out; the answer follows the list's end marker, since each
+  // result replaces the last on the one characteristic. In the same gap.
+  bool names_after_list_{false};
   // millis() of the last scan results the Wi-Fi component passed on, from its
   // own scans or ours.
   uint32_t networks_results_at_{0};
