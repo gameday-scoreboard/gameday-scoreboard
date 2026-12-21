@@ -5,8 +5,9 @@
 // (ESPHome is GPLv3 for C++, MIT for Python; https://github.com/esphome/esphome).
 // Game Day changes: answers Improv RPC 0x04 (Get Wi-Fi Networks) over BLE, keeps
 // the password out of the log, goes back to the saved network after a failed handover,
-// and says in the advert whether the panel has a saved network and why it can't
-// get back on it.
+// says in the advert whether the panel has a saved network and why it can't
+// get back on it, sends the lost Wi-Fi fix's step, and after the button press
+// tells the app the saved networks' names.
 // Every change from upstream sits between "GAMEDAY: begin" and "GAMEDAY: end".
 
 #include "esphome/core/component.h"
@@ -46,6 +47,7 @@
 
 // GAMEDAY: begin
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
+#include "esphome/components/saved_networks/fix_step.h"
 #include "esphome/components/saved_networks/lost_reason.h"
 #endif
 // GAMEDAY: end
@@ -133,6 +135,18 @@ class ImprovBLEComponent final : public Component,
   // main loop, which ends it once that network is out of the live list or
   // saved.
   void set_trying_unsaved(bool trying);
+  // A network typed by hand (the hotspot page, or sent over USB) is being
+  // joined, or millis() when its join failed (0 for none), as the start-up
+  // screen works it out (components/gameday/typed_join.h). Main loop only.
+  void note_typed_join(bool joining, uint32_t failed_ms) {
+    this->typed_joining_ = joining;
+    this->typed_failed_ms_ = failed_ms;
+  }
+  // Which step of fixing a lost Wi-Fi network the panel is on
+  // (components/saved_networks/fix_step.h): what the Bluetooth advert and the
+  // step characteristic carry, and what the start-up screen shows, so the
+  // panel and the app never disagree. Main loop only.
+  uint8_t fix_step();
 #endif
   // Whether setup over Bluetooth waits for a press of the authorizer (the
   // button on top of the panel). Only a panel that has a saved network and is
@@ -209,6 +223,19 @@ class ImprovBLEComponent final : public Component,
   void lost_event_(wifi_list::LostEvent e);
   // lost_event_() for the events wifi_list::lost_counts() lets through.
   void lost_note_(wifi_list::LostEvent e);
+  // The fix step's facts, gathered now (wifi_list::FixFacts).
+  wifi_list::FixFacts fix_facts_(uint32_t now);
+  // Works the step out again and sends it when it changed: on the step
+  // characteristic and in the advert. Main loop only.
+  void update_fix_step_(bool advertise);
+  uint32_t fix_back_on_ms_{0};  // joined after an outage (fix_back_on()); 0 for none
+  uint32_t fix_failed_ms_{0};   // a network handed over this outage failed to join; 0 for none
+  uint32_t typed_failed_ms_{0};  // see note_typed_join()
+  uint32_t fix_checked_ms_{0};   // update_fix_step_()'s last run from loop()
+  bool typed_joining_{false};    // see note_typed_join()
+  bool fix_was_on_{false};       // on a network at some point this boot
+  // The answer to the app's request for the saved names (RPC 0xA0).
+  void handle_saved_names_();
   // Puts a new reason in the advert. Main loop only.
   void check_lost_reason_();
   // Every Wi-Fi driver event, on the event task.
@@ -222,6 +249,10 @@ class ImprovBLEComponent final : public Component,
   // when it was stopped).
   bool service_stopped_{false};
   uint32_t service_stopped_ms_{0};
+  // The step last sent (wifi_list::fix_step_byte()), in the advert and on
+  // step_. Main loop only.
+  uint8_t fix_sent_{0x80};
+  BLECharacteristic *step_{nullptr};
   // GAMEDAY: end
 
   BLEService *service_{nullptr};

@@ -4,7 +4,9 @@
 // Game Day changes: answers Improv RPC 0x04 (Get Wi-Fi Networks) over BLE, keeps
 // the password out of the log, goes back to the saved network after a failed handover,
 // says in the advert whether the panel has a saved network and why it can't
-// get back on it, and hangs up on
+// get back on it, sends the lost Wi-Fi fix's step (in the advert and on a
+// characteristic of its own), tells the app the saved networks' names after
+// the button press, and hangs up on
 // phones and counts open links so Bluetooth can be turned off without a stall.
 // Every change from upstream sits between "GAMEDAY: begin" and "GAMEDAY: end".
 
@@ -21,6 +23,7 @@
 #endif
 // GAMEDAY: begin
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
+#include "esphome/components/saved_networks/saved_networks.h"
 #include "esphome/components/saved_networks/setup_network.h"
 #endif
 // GAMEDAY: end
@@ -102,6 +105,20 @@ static void on_scan_done(void *arg, esp_event_base_t base, int32_t id, void *dat
 static constexpr uint8_t ADV_FLAGS_INDEX = 7;
 static constexpr uint8_t ADV_FLAGS_PRESENT = 0x80;
 static constexpr uint8_t ADV_FLAG_SAVED_NETWORK = 0x01;
+// The first reserved service data byte: the lost Wi-Fi fix's step
+// (wifi_list::fix_step_byte()), so the app shows the same step as the panel
+// before it connects. While a phone is connected the advert can stop, so the
+// step characteristic carries the same byte, with a notification at each
+// change.
+static constexpr uint8_t ADV_STEP_INDEX = 4;
+static constexpr char FIX_STEP_UUID[] = "3bc2a95e-941e-4a1a-88d0-54b8188232e4";
+// Improv's five characteristics with a descriptor each take 16 handles with
+// the service's own; the step characteristic takes 3 more. ESPHome's default
+// is 15.
+static constexpr uint16_t SERVICE_HANDLES = 20;
+// How often loop() works the step out again: some facts only change with
+// time (the press runs out, "back on" and "didn't join" end).
+static constexpr uint32_t FIX_CHECK_MS = 250;
 // GAMEDAY: end
 
 ImprovBLEComponent::ImprovBLEComponent() { global_improv_component = this; }
@@ -200,6 +217,12 @@ void ImprovBLEComponent::setup_characteristics() {
     capabilities |= improv::CAPABILITY_IDENTIFY;
 #endif
   this->capabilities_->set_value(ByteBuffer::wrap(capabilities));
+  // GAMEDAY: begin
+  this->step_ = this->service_->create_characteristic(ESPBTUUID::from_raw(FIX_STEP_UUID),
+                                                      BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY);
+  this->step_->add_descriptor(new BLE2902());
+  this->step_->set_value(ByteBuffer::wrap(this->fix_sent_));
+  // GAMEDAY: end
   this->setup_complete_ = true;
 }
 
@@ -219,7 +242,9 @@ void ImprovBLEComponent::loop() {
   if (this->service_ == nullptr) {
     // Setup the service
     ESP_LOGD(TAG, "Creating Improv service");
-    this->service_ = global_ble_server->create_service(ESPBTUUID::from_raw(improv::SERVICE_UUID), true);
+    // GAMEDAY: room for the step characteristic (SERVICE_HANDLES)
+    this->service_ =
+        global_ble_server->create_service(ESPBTUUID::from_raw(improv::SERVICE_UUID), true, SERVICE_HANDLES);
     this->setup_characteristics();
   }
 
@@ -240,6 +265,10 @@ void ImprovBLEComponent::loop() {
     this->send_next_wifi_network_(now);
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
   this->check_lost_reason_();
+  if (now - this->fix_checked_ms_ >= FIX_CHECK_MS) {
+    this->fix_checked_ms_ = now;
+    this->update_fix_step_(true);
+  }
 #endif
   // GAMEDAY: end
 
@@ -385,6 +414,10 @@ void ImprovBLEComponent::set_state_(improv::State state, bool update_advertising
            this->state_to_string_(state), state);
 #endif
   this->state_ = state;
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  // GAMEDAY: a new state can be a new step; the advert below carries it.
+  this->update_fix_step_(false);
+#endif
   if (this->status_ != nullptr && (this->status_->get_value().empty() || this->status_->get_value()[0] != state)) {
     this->status_->set_value(ByteBuffer::wrap(static_cast<uint8_t>(state)));
     if (state != improv::STATE_STOPPED)
@@ -570,6 +603,12 @@ void ImprovBLEComponent::process_incoming_data_() {
         this->incoming_data_.clear();
         this->handle_get_wifi_networks_();
         break;
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+      case static_cast<improv::Command>(wifi_list::FIX_NAMES_COMMAND):
+        this->incoming_data_.clear();
+        this->handle_saved_names_();
+        break;
+#endif
       // GAMEDAY: end
       default:
         ESP_LOGW(TAG, "Unknown Improv payload");
@@ -593,6 +632,7 @@ void ImprovBLEComponent::on_wifi_connect_timeout_() {
   this->lost_handover_ = false;
   this->lost_event_(wifi_list::LostEvent::START_OVER);
   this->check_lost_reason_();
+  this->fix_failed_ms_ = std::max<uint32_t>(millis(), 1);  // "didn't join" (fix_step.h)
 #endif
   this->failed_ssid_ = this->connecting_sta_.get_ssid().str();
   this->failed_ms_ = std::max<uint32_t>(millis(), 1);
@@ -745,6 +785,7 @@ void ImprovBLEComponent::advertise_service_data_() {
   // service_data[4-7] are already 0 (Reserved)
   // GAMEDAY: begin
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
+  service_data[ADV_STEP_INDEX] = this->fix_sent_;
   service_data[ADV_FLAGS_INDEX] = wifi_list::advert_flags(this->has_saved_network_, this->advertised_lost_);
 #else
   service_data[ADV_FLAGS_INDEX] = ADV_FLAGS_PRESENT | (this->has_saved_network_ ? ADV_FLAG_SAVED_NETWORK : 0);
@@ -908,6 +949,23 @@ void ImprovBLEComponent::handle_get_wifi_networks_() {
 
 void ImprovBLEComponent::on_wifi_connect_state(StringRef ssid, std::span<const uint8_t, 6> bssid) {
   if (!ssid.empty()) {
+    // GAMEDAY: begin
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+    // "Back on" when the step just before this join was a fix's, worked out
+    // as if still off Wi-Fi. Before the resets below, which change the facts.
+    const uint32_t now = millis();
+    wifi_list::FixFacts before = this->fix_facts_(now);
+    before.on_wifi = false;
+    this->fix_back_on_ms_ =
+        wifi_list::fix_back_on(wifi_list::fix_step(before), this->fix_was_on_, this->state_ != improv::STATE_STOPPED)
+            ? std::max<uint32_t>(now, 1)
+            : 0;
+    this->fix_was_on_ = true;
+    this->fix_failed_ms_ = 0;
+    this->typed_joining_ = false;
+    this->typed_failed_ms_ = 0;
+#endif
+    // GAMEDAY: end
     this->joined_since_handover_ = true;
     // GAMEDAY: back on Wi-Fi, a press from the last outage opens nothing in
     // the next one. A press held too long for a click never took its flag,
@@ -977,6 +1035,9 @@ void ImprovBLEComponent::set_trying_unsaved(bool trying) {
   // The failure of the last join can still be on its way.
   if (!trying)
     this->lost_quiet_until_ = std::max<uint32_t>(millis() + wifi_list::HANDOVER_QUIET_MS, 1);
+  // Over with the panel still off Wi-Fi: the network typed didn't join.
+  if (!trying && !wifi::global_wifi_component->is_connected())
+    this->fix_failed_ms_ = std::max<uint32_t>(millis(), 1);
   this->lost_unsaved_ = trying;
   this->lost_event_(wifi_list::LostEvent::START_OVER);
   this->check_lost_reason_();
@@ -998,6 +1059,91 @@ void ImprovBLEComponent::on_wifi_event_(void *arg, esp_event_base_t base, int32_
     if (done != nullptr && done->status == 0 && done->number == 0)
       self->lost_note_(wifi_list::LostEvent::SCAN_NOT_SEEN);
   }
+}
+
+uint8_t ImprovBLEComponent::fix_step() { return wifi_list::fix_step(this->fix_facts_(millis())); }
+
+// The later of two times, by how long ago each was; 0 counts as none.
+static uint32_t later_ms(uint32_t a, uint32_t b, uint32_t now) {
+  if (a == 0)
+    return b;
+  if (b == 0)
+    return a;
+  return now - a <= now - b ? a : b;
+}
+
+wifi_list::FixFacts ImprovBLEComponent::fix_facts_(uint32_t now) {
+  // Times that are over are cleared, so a turn of millis() can't bring them
+  // back (the start-up screen asks while Bluetooth is off too).
+  if (this->fix_back_on_ms_ != 0 && now - this->fix_back_on_ms_ >= wifi_list::FIX_BACK_ON_MS)
+    this->fix_back_on_ms_ = 0;
+  if (this->fix_failed_ms_ != 0 && now - this->fix_failed_ms_ >= wifi_list::FIX_DIDNT_JOIN_MS)
+    this->fix_failed_ms_ = 0;
+  auto *w = wifi::global_wifi_component;
+  auto *nets = saved_networks::global_saved_networks;
+  wifi_list::FixFacts f;
+  f.saved = this->has_saved_network_ && !this->setup_mode_;
+  f.on_wifi = w != nullptr && w->is_connected();
+  f.joining = this->state_ == improv::STATE_PROVISIONING || this->lost_unsaved_.load() || this->typed_joining_ ||
+              (nets != nullptr && nets->switching());
+  // A press counts before Bluetooth is on too (setup()'s authorizer
+  // callback), and Improv keeps it while a phone is connected.
+  const bool press_holds = this->authorized_start_ != 0 && now - this->authorized_start_ < this->authorized_duration_;
+  f.pressed = this->needs_button() && (this->state_ == improv::STATE_AUTHORIZED ||
+                                       this->state_ == improv::STATE_PROVISIONING || press_holds);
+  f.ble_link = open_links() > 0;
+  wifi_sta_list_t hotspot{};
+  f.hotspot_client = esp_wifi_ap_get_sta_list(&hotspot) == ESP_OK && hotspot.num > 0;
+  f.reason = wifi_list::lost_reason(this->lost_state_.load());
+  f.now_ms = now;
+  f.back_on_ms = this->fix_back_on_ms_;
+  f.failed_ms = later_ms(later_ms(this->fix_failed_ms_, this->typed_failed_ms_, now),
+                         nets != nullptr ? nets->switch_failed_ms() : 0, now);
+  return f;
+}
+
+void ImprovBLEComponent::update_fix_step_(bool advertise) {
+  const uint8_t b = wifi_list::fix_step_byte(wifi_list::fix_step(this->fix_facts_(millis())));
+  if (b == this->fix_sent_)
+    return;
+  this->fix_sent_ = b;
+  ESP_LOGI(TAG, "Wi-Fi fix step: %u", (unsigned) (b & 0x7F));
+  if (this->step_ != nullptr) {
+    this->step_->set_value(ByteBuffer::wrap(b));
+    if (this->state_ != improv::STATE_STOPPED)
+      this->step_->notify();
+  }
+  // Already advertising: send it now rather than at the next state change
+  if (advertise && this->state_ != improv::STATE_STOPPED && this->state_ != improv::STATE_PROVISIONED &&
+      !this->advertising_device_name_)
+    this->advertise_service_data_();
+}
+
+void ImprovBLEComponent::handle_saved_names_() {
+  // Copied out: each_saved() holds the list's lock only while it runs.
+  char copy[wifi_list::MAX_NETWORKS][wifi_list::SSID_SIZE];
+  const char *names[wifi_list::MAX_NETWORKS];
+  size_t n = 0;
+  auto *nets = saved_networks::global_saved_networks;
+  const bool readable = wifi_list::fix_names_readable(this->needs_button(), this->state_ == improv::STATE_AUTHORIZED);
+  if (readable && nets != nullptr) {
+    nets->each_saved([&](const char *ssid) {
+      if (n >= wifi_list::MAX_NETWORKS)
+        return;
+      strncpy(copy[n], ssid, wifi_list::SSID_SIZE - 1);
+      copy[n][wifi_list::SSID_SIZE - 1] = '\0';
+      names[n] = copy[n];
+      n++;
+    });
+  }
+  std::array<uint8_t, improv::RPC_RESPONSE_MAX_SIZE> buf;
+  const size_t len = wifi_list::fix_names_answer(buf.data(), buf.size(), names, n);
+  // The count only: the web page streams this log to anyone on the network.
+  if (readable)
+    ESP_LOGD(TAG, "Sending the %u saved network names", (unsigned) n);
+  else
+    ESP_LOGD(TAG, "Saved network names asked for before the button press; none sent");
+  this->send_response_(std::span<const uint8_t>(buf.data(), len));
 }
 
 void ImprovBLEComponent::check_lost_reason_() {
