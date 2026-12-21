@@ -182,7 +182,7 @@ The app shows your home teams' logos and their count on the panel once it's upda
 
 ### Pick the panel size
 
-On a panel you built, setup's first screen asks **Which panels does it drive?** and shows four pictures: **128x64**, **64x64**, **256x64** and **128x128**. Pick the one that matches the panels on your board. Go by the total size: it doesn't matter how many panels make it, so two 64x64 panels side by side are **128x64**, and two 128x64 panels side by side are **256x64**.
+On a panel you built, setup's first screen asks **Which panels does it drive?** and shows five pictures: **128x64**, **64x64**, **192x64**, **256x64** and **128x128**. Pick the one that matches the panels on your board. Go by the total size: it doesn't matter how many panels make it, so two 64x64 panels side by side are **128x64**, three are **192x64**, and two 128x64 panels side by side are **256x64**.
 
 Nothing is picked when the screen opens, so **Next** waits until you tap a picture. Then **Next** restarts the panel at that size, which takes about 10 seconds, and setup goes on at **Where is this scoreboard?** once the page is back. If you pick the size the panel already runs at, **Next** just goes on. **Skip** keeps the size it started at. If the panel couldn't save the size, the page says so within a few seconds and the screen stays open, so you can tap **Next** again or **Skip**.
 

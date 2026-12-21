@@ -42,6 +42,7 @@ Each picture in the library on the Pictures tab says when it plays, and turning 
 ### ✨ New
 
 - 🗓️ Each picture on the **Pictures** tab has **When it plays**, with a **Between games** switch to keep a picture saved without giving it a turn. The tile says when it plays, and **What plays when** on the Display tab lists them all
+- 📐 **Panel size** on the device page and setup's **Which panels does it drive?** offer **192x64**, for three 64x64 panels in a row: the game with two more scores beside it, and Weather, Flights, Golf and F1 use the extra column
 
 ## v2026.12.2
 
