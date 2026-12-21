@@ -49,7 +49,9 @@ A 192x64 screen is a 128x64 panel's worth with a 64 pixel column beside it. Most
 - **Golf**: the scene on the left, and the top seven of the leaderboard in the column, with the place, the surname and the total. A golfer you follow who isn't in the top seven takes the last line, in their color. Messages use the whole width.
 - **F1**: the race picture on the left, and six rows of the timing tower in the column, or the next six beside the running order. Messages and the next session use the whole width.
 - **Banner**, **Smart board** and **Effects**: across the whole width.
-- **UFC**, **celebrations**, **the cards that take turns between games** and the scoreboard's messages between games, like **Today's NFL scores**, keep the 128x64 picture, with the rest of the screen dark.
+- **Celebrations**, **the cards that take turns between games** and the scoreboard's messages between games, like **Today's NFL scores**, take the left 128x64, and your other favorites' games stay in the column beside them (dark when there are none).
+- **Pictures** sit in the middle of the screen, with black around them.
+- **UFC** keeps the 128x64 picture on the left, with the column dark.
 
 ### Bigger screen: 256x64 and 128x128
 
