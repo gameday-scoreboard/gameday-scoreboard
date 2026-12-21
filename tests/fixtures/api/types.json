@@ -542,5 +542,26 @@
     "time": "int",
     "variant": "string",
     "version": "string"
+  },
+  "library": {
+    "present": "bool",
+    "used": "int",
+    "total": "int",
+    "max": "int",
+    "w": "int",
+    "h": "int",
+    "frames": "int",
+    "rules": "int",
+    "items": "array",
+    "items[]": "object",
+    "items[].id": "int",
+    "items[].n": "string",
+    "items[].k": "string",
+    "items[].w": "int",
+    "items[].h": "int",
+    "items[].f": "int",
+    "items[].b": "int",
+    "items[].ms": "int",
+    "items[].r": "int"
   }
 }

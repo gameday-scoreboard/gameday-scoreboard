@@ -3940,8 +3940,8 @@ const homeColleges = (state) => {
     picAdded = true;
   };
   // Display's What plays when, on a panel with a picture library: when the
-  // library's pictures come up, read only. They play in the picture card's
-  // turns between games; each is changed on the Pictures tab.
+  // library's pictures come up, a row for each rule with pictures, read
+  // only. Each rule is changed on its picture's sheet, in one place.
   const renderWhen = () => {
     $("#whenGroup").hidden = !libOn();
     if (!libOn()) return;
@@ -3949,22 +3949,31 @@ const homeColleges = (state) => {
     host.textContent = "";
     const items = L.items || [];
     const card = (S.cards || []).find((c) => c.id === "picture");
-    const row = el("div", "ctl");
-    const label = el("label", "", items.length ? "Between games" : "No pictures yet");
-    const names = items.map((it) => it.n).join(", ");
-    label.appendChild(el("small", "", !items.length ? "Add them on the Pictures tab."
-      : card && !card.on ? "Off: " + names + ". Turn on Show between games on the Pictures tab."
-        : msgHolds() ? names + ". The message card holds the board between games, so they wait for it."
-          : names));
-    // One picture opens its sheet; several open the tab.
-    const open = el("button", "linkbtn", "Open");
-    open.onclick = () => {
-      if (items.length === 1) return libSheet(items[0].id);
-      showPane("pictures");
-      window.scrollTo(0, 0);
+    const row = (title, list, text) => {
+      const r = el("div", "ctl");
+      const label = el("label", "", title);
+      label.appendChild(el("small", "", text));
+      r.appendChild(label);
+      // One picture opens its sheet; several open the tab.
+      if (list.length) {
+        const open = el("button", "linkbtn", "Open");
+        open.onclick = () => {
+          if (list.length === 1) return libSheet(list[0].id);
+          showPane("pictures");
+          window.scrollTo(0, 0);
+        };
+        r.appendChild(open);
+      }
+      host.appendChild(r);
     };
-    row.append(label, open);
-    host.appendChild(row);
+    if (!items.length) return row("No pictures yet", [], "Add them on the Pictures tab.");
+    // Pictures that take the picture card's turns wait for its switch and the message card.
+    const turns = (names) => card && !card.on ? "Off: " + names + ". Turn on Show between games on the Pictures tab."
+      : msgHolds() ? names + ". The message card holds the board between games, so they wait for it." : names;
+    const between = items.filter((it) => libRules(it) & 1);
+    if (between.length) row("Between games", between, turns(between.map((it) => it.n).join(", ")));
+    const idle = items.filter((it) => !(libRules(it) & (L.rules || 1)));
+    if (idle.length) row("Not playing", idle, idle.map((it) => it.n).join(", ") + ". Only Show now puts them up.");
   };
   let picShown = null;
   const renderPics = () => {
@@ -4081,6 +4090,19 @@ const homeColleges = (state) => {
   let libPick = null;    // Select mode: the ids picked, null outside it
   let libGridKey = "";   // what the grid's tiles show, so the same list isn't built again
   const libOn = () => !!(L && L.present);
+  // When a picture plays: its rules, switches in the list's r. The panel
+  // says which it plays in the list's rules; firmware older than rules
+  // plays every picture between games.
+  const LIB_RULES = [
+    { bit: 1, name: "Between games", hint: "Takes turns with your cards between games." },
+  ];
+  const libRules = (it) => (it.r === undefined ? 1 : it.r);
+  // A tile's line: the rules it plays by, or Not playing.
+  const libPlays = (it) => {
+    const r = libRules(it) & (L.rules || 1);
+    const said = LIB_RULES.filter((x) => r & x.bit).map((x) => x.name);
+    return said.length ? said.join(", ") : "Not playing";
+  };
   const libMB = (b) => (b / 1048576).toFixed(1) + " MB";
   const plural = (n, one) => n + " " + one + (n === 1 ? "" : "s");
   const libNote = (t) => { $("#libNote").textContent = t; $("#libNote").hidden = !t; };
@@ -4137,7 +4159,7 @@ const homeColleges = (state) => {
     // sends one at a time, so the tiles wait for the tab: a page open on Home
     // asks for none, and the panel stays free to answer its saves.
     if (curPane !== "pictures") return;
-    const key = JSON.stringify([items.map((it) => [it.id, it.n, it.k, it.f]), libPick && [...libPick]]);
+    const key = JSON.stringify([items.map((it) => [it.id, it.n, libPlays(it)]), libPick && [...libPick]]);
     if (key === libGridKey) return;
     libGridKey = key;
     const grid = $("#libGrid");
@@ -4151,8 +4173,7 @@ const homeColleges = (state) => {
       img.src = "/gameday/library?file=" + it.id;
       img.alt = "";
       pic.appendChild(img);
-      const what = it.k === "gif" && it.f > 1 ? "GIF, " + it.f + " frames" : it.k.toUpperCase();
-      tile.append(pic, el("span", "libname", it.n), el("small", "libwhat", what));
+      tile.append(pic, el("span", "libname", it.n), el("small", "libwhat", libPlays(it)));
       if (libPick) {
         const on = libPick.has(it.id);
         tile.setAttribute("role", "checkbox");
@@ -4213,25 +4234,44 @@ const homeColleges = (state) => {
     document.body.appendChild(sh);
     return [sh, close, (k) => sh.querySelector("[data-" + k + "]")];
   };
-  // One picture: its name, Show now and Delete.
+  // One picture: its name, Show now, when it plays and Delete.
   const libSheet = (id) => {
     let it = L.items.find((x) => x.id === id);
+    const rules = LIB_RULES.filter((x) => (L.rules || 0) & x.bit);
     const [, close, q] = libLayer("Picture", `<div class="lhead"><h3>Picture</h3><button class="btn" data-x>Done</button></div>
       <div class="libimg big" style="--ar:${$("#libGrid").style.getPropertyValue("--ar") || "2/1"}"><img alt="" src="/gameday/library?file=${id}"></div>
+      <p class="hint" data-kind></p>
       <label class="fl">Name<input class="field" maxlength="31" data-n></label>
-      <div class="actions"><button class="btn primary" data-play>Show now</button><button class="btn danger" data-del>Delete</button></div>`);
+      <div class="actions"><button class="btn primary" data-play>Show now</button></div>
+      <div data-rules${rules.length ? "" : " hidden"}><div class="sub">When it plays</div>${rules.map((x) => `<div class="ctl"><label>${x.name}<small>${x.hint}</small></label><button class="sw" role="switch" data-r${x.bit} aria-label="${x.name}"></button></div>`).join("")}
+      <p class="hint" data-none>Not playing: it comes up only when you tap Show now.</p></div>
+      <div class="actions"><button class="btn danger" data-del>Delete</button></div>`);
     q("x").onclick = close;
-    q("n").value = it.n;
-    q("n").onchange = async () => {
+    q("kind").textContent = it.k === "gif" && it.f > 1 ? "GIF, " + it.f + " frames" : it.k.toUpperCase();
+    const sync = () => {
+      it = (L && L.items.find((x) => x.id === id)) || it;
+      if (document.activeElement !== q("n")) q("n").value = it.n;
+      for (const x of rules) setOn(q("r" + x.bit), !!(libRules(it) & x.bit), "aria-checked");
+      q("none").hidden = !!(libRules(it) & (L.rules || 0));
+    };
+    // A change goes to the panel and the sheet shows what it kept. A saved
+    // rule is kept on the sheet even when the list doesn't come back after it.
+    const save = async (change) => {
+      const j = await libPost(qs(Object.assign({ set: id }, change)));
+      toast(j.error || "Saved");
+      if (!j.error && change.r !== undefined) it.r = change.r;
+      await libLoad();
+      sync();
+    };
+    q("n").onchange = () => {
       const n = q("n").value.trim();
       if (!n || n === it.n) { q("n").value = it.n; return; }
-      const j = await libPost(qs({ set: id, name: n }));
-      toast(j.error || "Saved");
-      await libLoad();
-      it = (L && L.items.find((x) => x.id === id)) || it;
-      q("n").value = it.n;
+      save({ name: n });
     };
     q("n").onkeydown = (ev) => { if (ev.key === "Enter") q("n").blur(); };
+    for (const x of rules) {
+      q("r" + x.bit).onclick = () => save({ r: libRules(it) ^ x.bit });
+    }
     q("play").onclick = async () => {
       const j = await libPost("play=" + id);
       toast(j.error || "Showing on the panel");
@@ -4244,6 +4284,7 @@ const homeColleges = (state) => {
       close();
       libLoad();
     };
+    sync();
     q("x").focus();
   };
   // The biggest picture this panel shows: its shape, within the library's limit.

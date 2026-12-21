@@ -73,7 +73,7 @@ A Waveshare board installed over USB on the layout with an 11.5 MB storage area 
 - **Up to 200 pictures**, each up to 1 MB. A GIF can be up to 128 by 64 pixels with up to 1,500 frames, so a long animation fits.
 - **Add**: tap **+ Add**, or **Add your first GIF** on an empty library, or drop a file on the tab from your computer. A photo or other still picture (PNG, JPG or WebP) is shrunk to fit the panel and sent as a PNG; a GIF goes as it is, so make it the right size first; a video clip becomes a GIF (see [Add a video clip](#add-a-video-clip)). The picture takes its file's name.
 - **The space line** under the title says how much of the storage area your pictures use, like **3.2 MB of 11.5 MB used**. When the panel can't read the storage area's size, the line says so instead. A picture you delete gives its room back right away, even one the panel was just putting on the screen.
-- **Tap a picture** to rename it, to put it on the panel right now with **Show now**, or to delete it. **Show now** puts the picture on the whole screen, on black, over whatever the panel shows, for 10 seconds, with a GIF playing whole passes until those are up (a minute at most), then the panel goes back to what it was showing. A picture that was on its way to the screen for its turn when you tapped keeps its place and comes up at the next turn. A picture whose file is damaged doesn't play, and the panel keeps showing what it had up. Over **Effects**, the effect pauses for the picture and carries on after it, and an effect playlist picks up where it stopped. A banner you send, the heat or power warning, a Wi-Fi problem or the night's screen-off still takes the panel off Effects as it always does.
+- **Tap a picture** to rename it, to set [when it plays](#when-each-picture-plays), to put it on the panel right now with **Show now**, or to delete it. **Show now** puts the picture on the whole screen, on black, over whatever the panel shows, for 10 seconds, with a GIF playing whole passes until those are up (a minute at most), then the panel goes back to what it was showing. A picture that was on its way to the screen for its turn when you tapped keeps its place and comes up at the next turn. A picture whose file is damaged doesn't play, and the panel keeps showing what it had up. Over **Effects**, the effect pauses for the picture and carries on after it, and an effect playlist picks up where it stopped. A banner you send, the heat or power warning, a Wi-Fi problem or the night's screen-off still takes the panel off Effects as it always does.
 - **Select** picks several pictures at once, and **Delete** removes them together. **Select all** picks every picture in the library. If the panel doesn't answer after a delete, the tab says its list may be out of date; try again in a minute.
 
 The tiles take your panel's shape, so a 128x64 panel shows wide tiles and a 128x128 screen square ones. The device page fetches the pictures only once you open the Pictures tab, and each one as it scrolls into view, so a big library of GIFs doesn't slow the panel's answers on the other tabs.
@@ -108,9 +108,19 @@ On iPhone, the app's **Pictures** tab adds a video clip too. Tap **+** and pick 
 
 ### When the library's pictures show
 
-Every 3 minutes between games, the next picture in the library takes the screen, in the order you added them, round and round. Each stays up for 10 seconds, and an animated GIF plays whole passes until those are up, a minute at most. They follow the same rules as the [picture card](#when-it-shows): never over a live game, a celebration or a trouble message, and one card at a time with the message card, the news and the College Top 25.
+Every 3 minutes between games, the next picture in the library takes the screen, in the order you added them, round and round, skipping any whose rules don't have it playing now (see [When each picture plays](#when-each-picture-plays)). Each stays up for 10 seconds, and an animated GIF plays whole passes until those are up, a minute at most. They follow the same rules as the [picture card](#when-it-shows): never over a live game, a celebration or a trouble message, and one card at a time with the message card, the news and the College Top 25.
 
 **Show between games** at the top of the Pictures tab turns the library's turns off and on, without deleting anything.
+
+#### When each picture plays
+
+Each picture has its own rules, set on its sheet under **When it plays**: tap the picture on the Pictures tab. The line under each tile says its rules, and **What plays when** on the Display tab lists every rule with its pictures, read only; each row's **Open** brings up the picture to change it.
+
+- **Between games**: the picture takes its turn with the others, every 3 minutes between games. A new picture starts with this on.
+
+With every rule off, the tile says **Not playing**, and the picture stays in the library but comes up only when you tap **Show now**.
+
+**Between games** plays in the picture card's turns, so **Show between games** has to be on, and a message card on **Whenever no game is on** holds the pictures back as it does every picture. A panel on firmware from before **When it plays** shows no switches, and every picture in its library takes turns between games.
 
 While the library has pictures, any you added to the Pictures card on the Display tab before sit out. They stay saved, and come back once the library is empty. Until then that card takes no new pictures, from the device page or the phone app.
 

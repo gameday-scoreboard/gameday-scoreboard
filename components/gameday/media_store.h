@@ -134,9 +134,17 @@ class MediaStore {
       this->abort();
   }
 
-  // False when there is no such picture or the list couldn't be saved; the
-  // picture is then as it was.
-  bool rename(uint32_t id, const char *name);
+  // A change to a picture's name or rules (lib_change), saved with the
+  // list. When it isn't saved the picture is as it was.
+  enum class Change { SAVED, NO_PICTURE, REFUSED, NOT_SAVED };
+  Change change(uint32_t id, const ::espn::LibChange &c, const char **why);
+  // False when there is no such picture or the list couldn't be saved.
+  bool rename(uint32_t id, const char *name) {
+    ::espn::LibChange c;
+    c.name = name;
+    const char *why = nullptr;
+    return this->change(id, c, &why) == Change::SAVED;
+  }
   bool remove(uint32_t id);
   // Deletes up to kLibRemoveBatch pictures with one save of the list, and
   // removes their files after letting go of the lock, so a delete of many
