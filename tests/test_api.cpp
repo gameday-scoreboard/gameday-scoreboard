@@ -255,8 +255,8 @@ std::string full_health_json() {
 // cause in the last day, the newest one over.
 // The ages object, spliced the way ages_json_ does.
 std::string full_ages_json() {
-  char buf[128];
-  espn::ages_json(buf, sizeof(buf), 312, 20, 0, 4, 45);
+  char buf[152];
+  espn::ages_json(buf, sizeof(buf), 312, 0, 20, 0, 4, 45);
   return buf;
 }
 
@@ -582,7 +582,9 @@ std::vector<std::vector<std::string>> calls_to(const std::string &body, const st
 // A playlist's schedule and a tournament row that ends change what the panel
 // follows with nobody at it, so they leave a panel that is off dark. Each call
 // on the way to restart_board_ has to carry owner_pick, or its default (true)
-// fires user_pick, which turns the panel on (gameday-common.yaml).
+// fires user_pick, which turns the panel on (gameday-common.yaml). The
+// schedule passes playlists.h's schedule_tick owner_pick, which
+// test_schedule_walk checks is never true.
 void test_timed_changes_leave_the_panel_off() {
   const std::string src = strip_comments(slurp(kSource));
   // The call, and how many arguments it has with owner_pick, the last one.
@@ -599,10 +601,31 @@ void test_timed_changes_leave_the_panel_off() {
       }
     SCHECK(found >= least, "the source scan found %zu of %s's %zu calls; update test_api.cpp", found, fn.c_str(), least);
   };
-  check("schedule_tick_", "false", 3);
+  check("schedule_tick_", "t.owner_pick", 3);
   check("tourney_tick_", "false", 1);
   check("play_list_", "owner_pick", 2);
   check("set_mode_", "owner_pick", 1);
+}
+
+// The schedule's flash writes in the order test_schedule_walk's power cuts
+// model: the mark before anything plays, the schedule's fields after the
+// last write that changes what plays (save_playing_, set_active_list_,
+// play_list_, set_mode_), so a cut between them leaves the mark or a
+// playlist that isn't playing, both of which the next tick finishes.
+void test_schedule_writes_in_order() {
+  const std::string body =
+      function_body(strip_comments(slurp(kSource)), "void GamedayComponent::schedule_tick_(");
+  const size_t mark = body.find("put_sched_(this->prefs10_, t.mark)");
+  const size_t saved = body.find("put_sched_(this->prefs10_, t.saved)");
+  SCHECK(mark != std::string::npos && saved != std::string::npos,
+         "the source scan found no mark or saved fields in schedule_tick_; update test_api.cpp");
+  SCHECK(body.find("put_sched_", saved + 1) == std::string::npos, "schedule_tick_ saves its fields more than twice");
+  for (const char *call : {"this->save_playing_(", "this->set_active_list_(", "this->play_list_(", "this->set_mode_("}) {
+    const size_t at = body.find(call);
+    SCHECK(at != std::string::npos, "the source scan found no %s in schedule_tick_; update test_api.cpp", call);
+    SCHECK(at > mark || std::string(call) == "this->save_playing_(", "schedule_tick_: %s comes before the mark", call);
+    SCHECK(at < saved, "schedule_tick_: %s comes after the schedule's fields are saved", call);
+  }
 }
 
 // A remote button's team that isn't a favorite is read only while its button
@@ -626,6 +649,7 @@ int main() {
   test_state();
   test_setters_rebuild_state();
   test_timed_changes_leave_the_panel_off();
+  test_schedule_writes_in_order();
   test_button_team_leaves_gaps();
   test_wifi_route();
   test_set_params();

@@ -26,7 +26,8 @@ namespace golf {
 // Golfers in one race: the top six before the change and the top six after,
 // so twelve when none of them overlap.
 constexpr int kRaceRows = 12;
-// Lanes on the screen; a golfer sorted below the sixth is off the bottom.
+// Lanes on the screen at most; a golfer sorted below the last lane is off
+// the bottom. 64 x 64 and 128 x 64 show three (RaceLayout::lanes).
 constexpr int kRaceLanes = 6;
 constexpr int kLaneTop = 9;  // y of the first lane, under the 8 px header
 constexpr int kLaneH = 9;
@@ -52,19 +53,71 @@ struct RaceRow {
   uint8_t thru;          // holes played in the round, 18 when done
 };
 
-// Where the race sits on a panel of a given width.
+// Where the race sits on a panel of a given size.
 struct RaceLayout {
   int16_t name_x;   // left edge of the name
   int16_t track_x;  // where the mowed lane starts
   int16_t cup_x;    // the flag: a ball here is leading
   int16_t step;     // pixels a stroke behind the lead
+  int16_t track_end{0};        // first x past the mowed lane; 0 for cup_x + 6
+  int16_t lane_top{kLaneTop};  // y of the first lane
+  int16_t lane_h{kLaneH};      // a lane's height, words and mowed lane together
+  int8_t track_y{0};           // the mowed lane's top within its lane
+  int8_t track_h{kLaneH - 1};  // the mowed lane's height
+  int8_t green{4};             // the green's reach either side of the cup
+  int8_t ball{2};              // the ball's size, and its trail's spacing
+  int16_t flag_x{0};           // the country flag
+  int8_t flag_y{1};
+  int16_t place_r{0};          // right edge of the place; 0 for none
+  int8_t name_chars{3};        // letters of the name
+  bool big{false};             // words in the 12 px font
+  int8_t lanes{kRaceLanes};    // lanes on the screen
+  // The top three, big: three tall lanes with the name and total beside
+  // each and no flag, place or header (the golf page draws the words).
+  bool top_three{false};
 };
 
-// 128 wide shows place, flag and seven letters of the name; 64 wide a flag
-// and three letters. Anything narrower than 128 gets the 64 layout.
-inline RaceLayout race_layout(int width) {
-  if (width >= 128) return RaceLayout{25, 62, 104, 7};
-  return RaceLayout{8, 25, 43, 4};
+// 128 x 64 and 64 x 64 show the top three, big: three 19 px lanes from
+// y 4, the mowed lane filling each but its top and bottom rows, seven
+// letters of the name beside it on 128 (the total in the 12 px font at the
+// right), three on 64 (the total under the name's line, right of the lane).
+// Anything narrower than 128 gets the 64 layout. The 256 x 64 strip shows
+// six lanes with place, flag and the whole name; the 128 x 128 square puts
+// each golfer's words in the bigger font over a mowed lane as wide as the
+// screen.
+inline RaceLayout race_layout(int width, int height = 64) {
+  if (width >= 128 && height >= 128) {
+    RaceLayout l{29, 0, 118, 14};
+    l.track_end = 128;
+    l.lane_top = 8;
+    l.lane_h = 20;
+    l.track_y = 12;
+    l.track_h = 7;
+    l.green = 5;
+    l.ball = 3;
+    l.flag_x = 20;
+    l.flag_y = 4;
+    l.place_r = 18;
+    l.name_chars = 12;
+    l.big = true;
+    return l;
+  }
+  if (width >= 256) {
+    RaceLayout l{25, 90, 226, 14};
+    l.flag_x = 17;
+    l.place_r = 15;
+    l.name_chars = 12;
+    return l;
+  }
+  RaceLayout l = width >= 128 ? RaceLayout{0, 38, 104, 8} : RaceLayout{0, 17, 43, 4};
+  l.lanes = 3;
+  l.top_three = true;
+  l.lane_top = 4;
+  l.lane_h = 19;
+  l.track_y = 1;
+  l.track_h = 17;
+  l.name_chars = width >= 128 ? 7 : 3;
+  return l;
 }
 
 inline float clamp01(float t) { return t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t); }
@@ -166,8 +219,8 @@ inline size_t race_frame(const RaceRow *rows, size_t count, const RaceLayout &l,
     const RaceRow &r = rows[i];
     LaneFrame &f = out[i];
     f.slot = lerp(o.slot_before[i], o.slot_after[i], k);
-    f.visible = f.slot <= kRaceLanes - 0.5f;
-    f.y = static_cast<int16_t>(kLaneTop + std::lround(f.slot * kLaneH));
+    f.visible = f.slot <= l.lanes - 0.5f;
+    f.y = static_cast<int16_t>(l.lane_top + std::lround(f.slot * l.lane_h));
     float arrive = clamp01((t - kArriveStart - o.slot_before[i] * kArriveStagger) / kArriveLen);
     f.total = lerp(r.prev_total, r.total, k);
     f.ball_x = lerp(l.track_x - 2, ball_x(l, f.total - lead), ease_out(arrive));
@@ -182,15 +235,20 @@ inline size_t race_frame(const RaceRow *rows, size_t count, const RaceLayout &l,
 // The climb chart's y for a place: places 1 to 5 on fixed rows 9 px apart,
 // below that a log scale from 46 down to the bottom row (62) at 60th, so
 // 17th and 45th still read as far apart. Place 0 (unknown) is drawn at 60th.
-inline float climb_y(int place) {
+// A screen 128 or more tall takes twice the room: rows 20 px apart, the log
+// scale from 90 down to 124.
+inline float climb_y(int place, int height = 64) {
+  const bool tall = height >= 128;
+  const float row = tall ? 20.0f : 9.0f, fifth = tall ? 90.0f : 46.0f, bottom = tall ? 124.0f : 62.0f;
   if (place <= 0) place = 60;
-  if (place <= 5) return 10.0f + (place - 1) * 9.0f;
-  float y = 46.0f + 16.0f * std::log(place / 5.0f) / std::log(60.0f / 5.0f);
-  return y < 62.0f ? y : 62.0f;
+  if (place <= 5) return 10.0f + (place - 1) * row;
+  float y = fifth + (bottom - fifth) * std::log(place / 5.0f) / std::log(60.0f / 5.0f);
+  return y < bottom ? y : bottom;
 }
 
 // The climb chart's four columns (after rounds 1, 2, 3 and now).
 inline std::array<int16_t, 4> climb_cols(int width) {
+  if (width >= 256) return {6, 56, 106, 156};
   if (width >= 128) return {6, 26, 46, 66};
   return {2, 12, 22, 32};
 }

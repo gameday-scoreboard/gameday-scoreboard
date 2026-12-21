@@ -1,0 +1,1612 @@
+// Host tests for the media library's store (components/gameday/media_store.cpp)
+// on a folder of this computer, its names and room rules (media_lib.h), and
+// the upload check with the library's limits (picture.h). Build with `make`
+// in tests/. Frame counts and sizes of the fixtures were read with Pillow.
+#include <cerrno>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <mutex>
+#include <string>
+#include <vector>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include "media_lib.h"
+#include "media_store.h"
+#include "picture.h"
+
+using namespace espn;
+using esphome::gameday::MediaStore;
+using esphome::gameday::file_send_end;
+using esphome::gameday::FileSendEnd;
+
+static int failures = 0;
+static int checks = 0;
+
+#define CHECK(cond)                                          \
+  do {                                                       \
+    checks++;                                                \
+    if (!(cond)) {                                           \
+      failures++;                                            \
+      printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+    }                                                        \
+  } while (0)
+
+static std::vector<uint8_t> load(const char *name) {
+  std::ifstream f(std::string("fixtures/pictures/") + name, std::ios::binary);
+  std::vector<uint8_t> d((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+  if (d.empty())
+    printf("FAIL missing fixture %s\n", name);
+  return d;
+}
+
+// The storage area's size and used bytes, as the test sets them, and how
+// many times the store read them (on the panel each read walks the area).
+static const size_t kArea = 11776u * 1024u;
+static size_t g_used = 0;
+static bool g_space_reads = true;
+static int g_space_calls = 0;
+static bool area_space(size_t &total, size_t &used) {
+  g_space_calls++;
+  total = g_space_reads ? kArea : 0;
+  used = g_space_reads ? g_used : 0;
+  return g_space_reads;
+}
+static int g_png_checks = 0;
+static bool g_png_ok = true;
+static bool png_check(const uint8_t *, size_t, uint32_t, uint32_t) {
+  g_png_checks++;
+  return g_png_ok;
+}
+
+static std::string g_dir;
+
+static void wipe_dir() {
+  DIR *d = opendir(g_dir.c_str());
+  if (d == nullptr)
+    return;
+  while (dirent *e = readdir(d)) {
+    if (e->d_name[0] == '.')
+      continue;
+    unlink((g_dir + "/" + e->d_name).c_str());
+  }
+  closedir(d);
+}
+
+static int files_in_dir() {
+  int n = 0;
+  DIR *d = opendir(g_dir.c_str());
+  while (dirent *e = readdir(d))
+    if (e->d_name[0] != '.')
+      n++;
+  closedir(d);
+  return n;
+}
+
+static bool exists(const std::string &name) {
+  struct stat st;
+  return stat((g_dir + "/" + name).c_str(), &st) == 0;
+}
+
+// An upload in pieces of `piece` bytes, as the web server hands them over.
+static std::string upload(MediaStore &s, const std::vector<uint8_t> &d, const char *name, uint32_t &id,
+                          size_t piece = 1000, size_t send = SIZE_MAX) {
+  s.begin(d.size());
+  const size_t n = send < d.size() ? send : d.size();
+  for (size_t at = 0; at < n; at += piece)
+    s.append(d.data() + at, (n - at) < piece ? n - at : piece);
+  char err[128];
+  const bool kept = s.commit(name, id, err, sizeof(err));
+  CHECK(kept == (err[0] == '\0'));
+  return err;
+}
+
+struct Listed {
+  std::vector<LibItem> items;
+};
+static void collect(void *ctx, const LibItem &it) { static_cast<Listed *>(ctx)->items.push_back(it); }
+static std::vector<LibItem> listed(const MediaStore &s) {
+  Listed l;
+  s.each(collect, &l);
+  return l.items;
+}
+
+struct Sink {
+  std::vector<uint8_t> got;
+  int calls{0};
+  int stop_after{-1};
+};
+static bool sink(void *ctx, const uint8_t *data, size_t len) {
+  Sink *k = static_cast<Sink *>(ctx);
+  if (k->stop_after >= 0 && k->calls >= k->stop_after)
+    return false;
+  k->calls++;
+  k->got.insert(k->got.end(), data, data + len);
+  return true;
+}
+
+// A sink that stands for the web server's send_chunk (media_http.cpp): it
+// records a failed send to the client the way FileOut does.
+struct ClientSink {
+  size_t sent{0};
+  bool send_failed{false};
+  int fail_at{-1};  // the call whose send fails, counted from 0
+  int calls{0};
+};
+static bool client_sink(void *ctx, const uint8_t *, size_t len) {
+  ClientSink *c = static_cast<ClientSink *>(ctx);
+  if (c->calls++ == c->fail_at) {
+    c->send_failed = true;
+    return false;
+  }
+  c->sent += len;
+  return true;
+}
+
+static void test_names() {
+  LibItem it;
+  lib_set_name(it, "Fireworks");
+  CHECK(std::strcmp(it.name, "Fireworks") == 0);
+  // Quotes, backslashes and control characters go; the JSON list never needs escaping.
+  lib_set_name(it, "Go \"team\"\\\n!");
+  CHECK(std::strcmp(it.name, "Go team!") == 0);
+  // Cut to 31 bytes and the terminating zero.
+  lib_set_name(it, "abcdefghijklmnopqrstuvwxyz0123456789");
+  CHECK(std::strcmp(it.name, "abcdefghijklmnopqrstuvwxyz01234") == 0);
+  // A two-byte letter that would be cut in half goes whole: 30 letters, then "é".
+  lib_set_name(it, "abcdefghijklmnopqrstuvwxyz0123\xC3\xA9");
+  CHECK(std::strcmp(it.name, "abcdefghijklmnopqrstuvwxyz0123") == 0);
+  // One that fits stays.
+  lib_set_name(it, "Caf\xC3\xA9");
+  CHECK(std::strcmp(it.name, "Caf\xC3\xA9") == 0);
+  // Broken UTF-8 goes: a stray continuation byte, a lead byte with no
+  // follower, an overlong form and a byte no UTF-8 uses. The letters around stay.
+  lib_set_name(it, "a\x80" "b\xC3" "c\xC0\xAF" "d\xFF" "e\xE2\x82" "f\xF0\x9F\x8F\x88");
+  CHECK(std::strcmp(it.name, "abcdef\xF0\x9F\x8F\x88") == 0);
+  // A four-byte letter that would be cut goes whole: 28 letters, then one.
+  lib_set_name(it, "abcdefghijklmnopqrstuvwxyz01\xF0\x9F\x8F\x88");
+  CHECK(std::strcmp(it.name, "abcdefghijklmnopqrstuvwxyz01") == 0);
+  // Nothing left: a plain name.
+  lib_set_name(it, "\"\"");
+  CHECK(std::strcmp(it.name, "Picture") == 0);
+  lib_set_name(it, nullptr);
+  CHECK(std::strcmp(it.name, "Picture") == 0);
+}
+
+static void test_fits() {
+  // A 75 KB GIF takes 19 blocks plus 2: 86,016 bytes, and 64 KB stays free.
+  CHECK(lib_fits(75 * 1024, 86016 + 65536));
+  CHECK(!lib_fits(75 * 1024, 86016 + 65535));
+  CHECK(!lib_fits(1, 0));
+  // The 11.5 MiB area takes a 1 MB file with room to spare.
+  CHECK(lib_fits(kLibMaxBytes, 11776u * 1024u));
+}
+
+// LittleFS's blocks for a file, counted by hand. Block 0 holds 4,096
+// bytes; block k after it gives up 4 bytes for each pointer it keeps,
+// 1 + (the times k divides by 2): blocks 1 and 3 hold 4,092, block 2 holds
+// 4,088, block 4 holds 4,084. n blocks hold 4,096n - 4(2(n - 1) - ones in
+// the binary of n - 1).
+static void test_file_bytes() {
+  CHECK(lib_file_bytes(0) == 0);
+  CHECK(lib_file_bytes(512) == 0);  // kept in the folder's metadata
+  CHECK(lib_file_bytes(513) == 4096);
+  CHECK(lib_file_bytes(4096) == 4096);
+  CHECK(lib_file_bytes(4097) == 8192);
+  CHECK(lib_file_bytes(8188) == 8192);  // 4,096 + 4,092
+  CHECK(lib_file_bytes(8189) == 12288);
+  CHECK(lib_file_bytes(12276) == 12288);  // + 4,088
+  CHECK(lib_file_bytes(12277) == 16384);
+  // 75 KB: 19 blocks hold 77,824 - 4(36 - 2) = 77,688; 18 hold 73,728 - 4(34 - 2) = 73,600.
+  CHECK(lib_file_bytes(75 * 1024) == 19 * 4096);
+  // 1 MB: 257 blocks hold 1,052,672 - 4(512 - 1) = 1,050,628; 256 hold 1,048,576 - 4(510 - 8) = 1,046,568.
+  CHECK(lib_file_bytes(kLibMaxBytes) == 257 * 4096);
+}
+
+// The store reads the area's space once, at setup, and keeps it: saves and
+// deletes move the figure by their files' blocks (test_file_bytes) and 256
+// bytes a picture for the folder's metadata, and a list or an upload never
+// reads it again.
+static void test_space_kept() {
+  const auto at = [](size_t blocks, size_t pictures) { return blocks * 4096 + pictures * 256; };
+  wipe_dir();
+  g_used = 10 * 4096;  // other files in the area
+  g_space_calls = 0;
+  MediaStore s;
+  CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+  CHECK(g_space_calls == 1);
+  size_t total = 0, used = 0;
+  CHECK(s.space(total, used) && total == kArea && used == 10 * 4096);
+
+  // noise.gif is 7,009 bytes: 2 blocks. box_d3.gif is 640: 1. box_d2.gif
+  // (472) and still.gif (150) stay in the folder's metadata, as does an
+  // index of up to 8 pictures (16 + 60 x 8 = 496 bytes).
+  std::vector<uint8_t> noise = load("noise.gif"), d3 = load("box_d3.gif"), d2 = load("box_d2.gif"),
+                       still = load("still.gif");
+  CHECK(noise.size() == 7009 && d3.size() == 640 && d2.size() == 472 && still.size() == 150);
+  uint32_t in = 0, i3 = 0, i2 = 0, id = 0;
+  CHECK(upload(s, noise, "Noise", in) == "");
+  CHECK(s.space(total, used) && used == at(12, 1));
+  CHECK(upload(s, d3, "Three", i3) == "");
+  CHECK(s.space(total, used) && used == at(13, 2));
+  CHECK(upload(s, d2, "Two", i2) == "");
+  CHECK(s.space(total, used) && used == at(13, 3));
+  std::vector<uint32_t> stills;
+  for (int i = 0; i < 5; i++) {
+    CHECK(upload(s, still, "Still", id) == "");
+    stills.push_back(id);
+  }
+  CHECK(s.count() == 8);
+  CHECK(s.space(total, used) && used == at(13, 8));
+  // The ninth picture makes the index 556 bytes: a block of its own.
+  CHECK(upload(s, still, "Still", id) == "");
+  stills.push_back(id);
+  CHECK(s.space(total, used) && used == at(14, 9));
+  // A rename changes no file's size.
+  CHECK(s.rename(in, "Static"));
+  CHECK(s.space(total, used) && used == at(14, 9));
+  // Deleting noise.gif frees its 2 blocks, and the index of 8 is back in
+  // the metadata.
+  CHECK(s.remove(in));
+  CHECK(s.space(total, used) && used == at(11, 8));
+  // A refused upload (a file that isn't a picture) leaves it as it was.
+  std::vector<uint8_t> text(5000, 'x');
+  CHECK(upload(s, text, "Notes", id) == "Pictures can be PNG or GIF files.");
+  CHECK(s.space(total, used) && used == at(11, 8));
+  // Deleting the rest in one go leaves the area as the store found it.
+  std::vector<uint32_t> rest = stills;
+  rest.push_back(i3);
+  rest.push_back(i2);
+  CHECK(s.remove_many(rest.data(), (int) rest.size()) == 8);
+  CHECK(s.count() == 0);
+  CHECK(s.space(total, used) && total == kArea && used == 10 * 4096);
+  // One read in all: setup's.
+  CHECK(g_space_calls == 1);
+  g_used = 0;
+}
+
+// Close to full, an upload reads the area afresh, so a kept figure that
+// drifted low (LittleFS keeping folder metadata after deletes) can't let a
+// file into a full area. With room to spare it never reads.
+static void test_space_recheck() {
+  wipe_dir();
+  std::vector<uint8_t> noise = load("noise.gif");  // 7,009 bytes: 2 blocks
+  // noise.gif may need 4 blocks (lib_fits): with the 64 KB reserve and the
+  // 256 KB margin, under 336 KB free is close to full.
+  CHECK(::espn::lib_need(noise.size()) == 16384);
+  CHECK(::espn::lib_tight(noise.size(), 336 * 1024 - 1));
+  CHECK(!::espn::lib_tight(noise.size(), 336 * 1024));
+  g_used = kArea - 300 * 1024;
+  g_space_calls = 0;
+  MediaStore s;
+  CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+  CHECK(g_space_calls == 1);
+  size_t total = 0, used = 0;
+  uint32_t a = 0, b = 0, c = 0, id = 0;
+
+  // 300 KB free: close, so it reads again, finds the same and takes it.
+  CHECK(upload(s, noise, "First", a) == "");
+  CHECK(g_space_calls == 2);
+  CHECK(s.space(total, used) && used == kArea - 300 * 1024 + 2 * 4096 + 256);
+
+  // The area is fuller than the kept figure says: only 70 KB free. The
+  // fresh read refuses the file, and the kept figure is now the read's.
+  g_used = kArea - 70 * 1024;
+  CHECK(upload(s, noise, "Second", id) == "The library has no room for that file. Delete a picture or two first.");
+  CHECK(id == 0);
+  CHECK(g_space_calls == 3);
+  CHECK(s.count() == 1);
+  CHECK(s.space(total, used) && used == kArea - 70 * 1024);
+
+  // Something freed a megabyte: the next upload reads it and fits.
+  g_used = kArea - 1024 * 1024;
+  CHECK(upload(s, noise, "Third", b) == "");
+  CHECK(g_space_calls == 4);
+  CHECK(s.space(total, used) && used == kArea - 1024 * 1024 + 2 * 4096 + 256);
+
+  // Room to spare: no read.
+  CHECK(upload(s, noise, "Fourth", c) == "");
+  CHECK(g_space_calls == 4);
+
+  CHECK(s.count() == 3);
+  uint32_t all[] = {a, b, c};
+  CHECK(s.remove_many(all, 3) == 3);
+
+  // Close to full and the fresh read fails: the kept figure decides, and a
+  // failed read is never taken for a full area.
+  g_used = kArea - 300 * 1024;
+  MediaStore t;
+  CHECK(t.setup(g_dir.c_str(), area_space, png_check));
+  CHECK(g_space_calls == 5);
+  g_space_reads = false;
+  CHECK(upload(t, noise, "Fifth", id) == "");
+  CHECK(g_space_calls == 6);
+  g_space_reads = true;
+  CHECK(t.space(total, used) && used == kArea - 300 * 1024 + 2 * 4096 + 256);
+  CHECK(t.remove(id));
+
+  // Rounds of uploads and deletes with no restart: LittleFS may keep the
+  // folder metadata each delete took a share off for, so those shares count
+  // as used in the near-full check until the next read. Under 336 KB free
+  // is close for noise.gif; start 8 KB above it.
+  const size_t room = 336 * 1024 + 8 * 1024;
+  g_used = kArea - room;
+  MediaStore u;
+  CHECK(u.setup(g_dir.c_str(), area_space, png_check));
+  CHECK(g_space_calls == 7);
+  std::vector<uint8_t> still = load("still.gif");  // 150 bytes: no block
+  for (int i = 0; i < 40; i++) {
+    CHECK(upload(u, still, "Still", id) == "");
+    CHECK(u.remove(id));
+  }
+  CHECK(g_space_calls == 7);  // still.gif needs less: never close
+  CHECK(u.space(total, used) && used == kArea - room);
+  // By the kept figure 344 KB is free, not close, but 40 deletes took
+  // 10 KB of shares off: counted as used, it is close, so it reads. The
+  // area shows the 10 KB LittleFS kept.
+  g_used = kArea - room + 40 * 256;
+  CHECK(upload(u, noise, "Rounds", id) == "");
+  CHECK(g_space_calls == 8);
+  CHECK(u.space(total, used) && used == kArea - room + 40 * 256 + 2 * 4096 + 256);
+  CHECK(u.remove(id));
+  g_used = 0;
+}
+
+static void test_check_limits() {
+  // The picture card keeps its own limits; the library takes a bigger file.
+  std::vector<uint8_t> big(70 * 1024, 0);
+  std::memcpy(big.data(), "GIF89a", 6);
+  CHECK(pic_check(big.data(), big.size()).error == "That file is too big; a picture can be up to 64 KB.");
+  CHECK(pic_check(big.data(), big.size(), kLibMaxBytes, kLibMaxFrames).error == "That GIF file is damaged.");
+  std::vector<uint8_t> huge(kLibMaxBytes + 1, 0);
+  CHECK(pic_check(huge.data(), huge.size(), kLibMaxBytes, kLibMaxFrames).error ==
+        "That file is too big; a picture can be up to 1024 KB.");
+  // box_d2.gif has 4 frames: a limit of 3 refuses it, 4 takes it.
+  std::vector<uint8_t> gif = load("box_d2.gif");
+  CHECK(pic_check(gif.data(), gif.size(), kLibMaxBytes, 4).error.empty());
+  CHECK(pic_check(gif.data(), gif.size(), kLibMaxBytes, 3).error ==
+        "That GIF has too many frames; it can have up to 3.");
+}
+
+static void test_upload_list_send() {
+  wipe_dir();
+  MediaStore s;
+  CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+  CHECK(s.ready());
+  CHECK(s.count() == 0);
+  const uint32_t v0 = s.version();
+
+  std::vector<uint8_t> gif = load("box_d2.gif");
+  uint32_t id = 0;
+  CHECK(upload(s, gif, "Fireworks", id, 100) == "");
+  CHECK(id != 0);
+  CHECK(s.count() == 1);
+  CHECK(s.version() != v0);
+  LibItem it;
+  CHECK(s.find(id, it));
+  CHECK(std::strcmp(it.name, "Fireworks") == 0);
+  CHECK(it.kind == (uint8_t) PicKind::GIF);
+  CHECK(it.w == 128 && it.h == 64);
+  CHECK(it.frames == 4);
+  CHECK(it.bytes == gif.size());
+  CHECK(it.rules == LIB_BETWEEN);  // a new picture takes turns between games
+  CHECK(it.keep == 1);
+  CHECK(!exists("upload.tmp"));
+  char want[32];
+  snprintf(want, sizeof(want), "%08x.gif", (unsigned) id);
+  CHECK(exists(want));
+
+  // A PNG is decoded once before it's kept.
+  std::vector<uint8_t> png = load("blue.png");
+  uint32_t pid = 0;
+  g_png_checks = 0;
+  CHECK(upload(s, png, "Blue", pid) == "");
+  CHECK(g_png_checks == 1);
+  CHECK(pid > id);
+  CHECK(s.find(pid, it) && it.kind == (uint8_t) PicKind::PNG && it.w == 64 && it.h == 32);
+
+  // The list in the order added.
+  std::vector<LibItem> l = listed(s);
+  CHECK(l.size() == 2);
+  CHECK(l.size() == 2 && l[0].id == id && l[1].id == pid);
+
+  // The file comes back byte for byte, in 4 KB pieces.
+  std::vector<uint8_t> noise = load("noise.gif");
+  uint32_t nid = 0;
+  CHECK(upload(s, noise, "Noise", nid, 4096) == "");
+  Sink k;
+  CHECK(s.send(nid, sink, &k));
+  CHECK(k.got == noise);
+  CHECK(k.calls == (int) ((noise.size() + 4095) / 4096));
+  // A sink that stops ends the send.
+  Sink stop;
+  stop.stop_after = 1;
+  CHECK(!s.send(nid, sink, &stop));
+  CHECK(stop.calls == 1);
+  // No such picture.
+  Sink none;
+  CHECK(!s.send(12345, sink, &none));
+  CHECK(none.calls == 0);
+}
+
+static void test_refusals() {
+  wipe_dir();
+  MediaStore s;
+  s.setup(g_dir.c_str(), area_space, png_check);
+  uint32_t id = 99;
+
+  // Not a picture: refused, and nothing is left behind.
+  std::vector<uint8_t> text(500, 'x');
+  CHECK(upload(s, text, "Notes", id) == "Pictures can be PNG or GIF files.");
+  CHECK(id == 0);
+  CHECK(s.count() == 0);
+  CHECK(files_in_dir() == 0);
+
+  // Too big for the library: refused before a byte is written.
+  std::vector<uint8_t> huge(kLibMaxBytes + 1, 0);
+  CHECK(upload(s, huge, "Huge", id) == "That file is too big; a picture can be up to 1024 KB.");
+  CHECK(files_in_dir() == 0);
+
+  // A body that broke off short of its length.
+  std::vector<uint8_t> gif = load("box_d2.gif");
+  CHECK(upload(s, gif, "Cut", id, 100, gif.size() / 2) == "The upload broke off. Try again.");
+  CHECK(s.count() == 0);
+  CHECK(files_in_dir() == 0);
+
+  // No room left in the storage area (64 KB stays free for other things).
+  {
+    g_used = kArea - 64 * 1024;
+    MediaStore full;
+    full.setup(g_dir.c_str(), area_space, png_check);
+    CHECK(upload(full, gif, "Full", id) == "The library has no room for that file. Delete a picture or two first.");
+    CHECK(files_in_dir() == 0);
+    g_used = 0;
+  }
+
+  // The free space couldn't be read: never taken for a full library, and
+  // read again at the next upload.
+  {
+    g_space_reads = false;
+    MediaStore unread;
+    unread.setup(g_dir.c_str(), area_space, png_check);
+    size_t total = 1, used = 1;
+    CHECK(!unread.space(total, used) && total == 0 && used == 0);
+    CHECK(upload(unread, gif, "Unread", id) == "The panel couldn't read its storage area. Try again.");
+    CHECK(id == 0);
+    CHECK(unread.count() == 0);
+    CHECK(files_in_dir() == 0);
+    g_space_reads = true;
+    g_space_calls = 0;
+    CHECK(upload(unread, gif, "Read", id) == "");
+    CHECK(g_space_calls == 1);
+    CHECK(unread.remove(id));
+    unlink((g_dir + "/index.bin").c_str());  // the empty list it saved
+  }
+
+  // A damaged PNG.
+  g_png_ok = false;
+  std::vector<uint8_t> png = load("blue.png");
+  CHECK(upload(s, png, "Broken", id) == "That PNG file is damaged.");
+  g_png_ok = true;
+  CHECK(files_in_dir() == 0);
+
+  // Too wide for the panel.
+  std::vector<uint8_t> wide = load("wide.gif");
+  CHECK(upload(s, wide, "Wide", id) == pic_too_big_text());
+
+  // A commit with no upload begun says the file was empty.
+  char err[128];
+  CHECK(!s.commit("Nothing", id, err, sizeof(err)));
+  CHECK(std::strcmp(err, "That file is empty.") == 0);
+
+  // The library keeps 200 pictures.
+  std::vector<uint8_t> still = load("still.gif");
+  int added = 0;
+  for (int i = 0; i < kLibMax; i++)
+    added += upload(s, still, "Still", id) == "" ? 1 : 0;
+  CHECK(added == kLibMax);
+  CHECK(upload(s, still, "One more", id) == "The library is full: it keeps 200 pictures. Delete one to add another.");
+  CHECK(s.count() == kLibMax);
+  CHECK(files_in_dir() == kLibMax + 1);  // and the index
+}
+
+static void test_rename_delete_restart() {
+  wipe_dir();
+  std::vector<uint8_t> a = load("box_d2.gif"), b = load("box_d3.gif"), c = load("still.gif");
+  uint32_t ia = 0, ib = 0, ic = 0;
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), area_space, png_check);
+    upload(s, a, "A", ia);
+    upload(s, b, "B", ib);
+    upload(s, c, "C", ic);
+    CHECK(s.rename(ib, "Birthday \"cake\""));
+    CHECK(!s.rename(777, "Nobody"));
+    CHECK(s.remove(ia));
+    CHECK(!s.remove(ia));
+    CHECK(s.count() == 2);
+    char gone[32];
+    snprintf(gone, sizeof(gone), "%08x.gif", (unsigned) ia);
+    CHECK(!exists(gone));
+  }
+  // A restart reads the index back: names, order and what was deleted.
+  {
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+    std::vector<LibItem> l = listed(s);
+    CHECK(l.size() == 2);
+    if (l.size() == 2) {
+      CHECK(l[0].id == ib && std::strcmp(l[0].name, "Birthday cake") == 0);
+      CHECK(l[1].id == ic && std::strcmp(l[1].name, "C") == 0);
+    }
+    // Ids are never reused: the next is past every one given out.
+    uint32_t id = 0;
+    upload(s, a, "A again", id);
+    CHECK(id > ic);
+  }
+  // A file lost (a power cut between the file and the index) leaves the
+  // list at the next start, and an upload a restart broke off is removed.
+  {
+    char path[64];
+    snprintf(path, sizeof(path), "%s/%08x.gif", g_dir.c_str(), (unsigned) ib);
+    unlink(path);
+    FILE *f = fopen((g_dir + "/upload.tmp").c_str(), "wb");
+    fputs("half", f);
+    fclose(f);
+    MediaStore s;
+    s.setup(g_dir.c_str(), area_space, png_check);
+    CHECK(s.count() == 2);
+    LibItem it;
+    CHECK(!s.find(ib, it));
+    CHECK(s.find(ic, it));
+    CHECK(!exists("upload.tmp"));
+    // And that drop was saved.
+    MediaStore again;
+    again.setup(g_dir.c_str(), area_space, png_check);
+    CHECK(again.count() == 2);
+  }
+  // A damaged index starts an empty list rather than a wrong one, and is
+  // kept as index.bad with every picture file, through later restarts and
+  // uploads too.
+  {
+    FILE *f = fopen((g_dir + "/index.bin").c_str(), "wb");
+    fputs("not an index", f);
+    fclose(f);
+    CHECK(files_in_dir() == 3);
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+    CHECK(s.count() == 0);
+    CHECK(exists("index.bad") && !exists("index.bin"));
+    CHECK(files_in_dir() == 3);  // two pictures and index.bad
+    uint32_t id = 0;
+    std::vector<uint8_t> a = load("box_d2.gif");
+    CHECK(upload(s, a, "New", id) == "");
+    CHECK(files_in_dir() == 5);  // and the new picture with its index
+  }
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), area_space, png_check);
+    CHECK(s.count() == 1);
+    CHECK(files_in_dir() == 5);
+  }
+}
+
+static void test_index_not_set_aside() {
+  // An unread index that can't be set aside keeps the library off for that
+  // start, so no save replaces it and no later start takes its pictures for
+  // strays.
+  wipe_dir();
+  std::vector<uint8_t> a = load("box_d2.gif"), b = load("box_d3.gif");
+  uint32_t ia = 0, ib = 0;
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), area_space, png_check);
+    upload(s, a, "A", ia);
+    upload(s, b, "B", ib);
+  }
+  FILE *f = fopen((g_dir + "/index.bin").c_str(), "wb");
+  fputs("not an index", f);
+  fclose(f);
+  // A folder that isn't empty where index.bad goes makes the rename fail.
+  CHECK(mkdir((g_dir + "/index.bad").c_str(), 0755) == 0);
+  FILE *g = fopen((g_dir + "/index.bad/x").c_str(), "wb");
+  fclose(g);
+  {
+    MediaStore s;
+    CHECK(!s.setup(g_dir.c_str(), area_space, png_check));
+    CHECK(!s.ready());
+    uint32_t id = 0;
+    CHECK(upload(s, a, "C", id) == "This panel has no room set aside for a picture library.");
+  }
+  unlink((g_dir + "/index.bad/x").c_str());
+  rmdir((g_dir + "/index.bad").c_str());
+  {
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+    CHECK(s.count() == 0 && exists("index.bad"));
+  }
+  char fa[32], fb[32];
+  snprintf(fa, sizeof(fa), "%08x.gif", (unsigned) ia);
+  snprintf(fb, sizeof(fb), "%08x.gif", (unsigned) ib);
+  CHECK(exists(fa) && exists(fb));
+}
+
+static void test_many_strays() {
+  // Every stray goes, however many: each pass removes one after the folder
+  // is closed.
+  wipe_dir();
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), area_space, png_check);
+    uint32_t id = 0;
+    std::vector<uint8_t> a = load("box_d2.gif");
+    upload(s, a, "A", id);
+  }
+  for (int i = 0; i < 30; i++) {
+    char name[32];
+    snprintf(name, sizeof(name), "/%08x.png", 0x100 + i);
+    FILE *f = fopen((g_dir + name).c_str(), "wb");
+    fputs("x", f);
+    fclose(f);
+  }
+  CHECK(files_in_dir() == 32);
+  MediaStore s;
+  s.setup(g_dir.c_str(), area_space, png_check);
+  CHECK(s.count() == 1);
+  CHECK(files_in_dir() == 2);
+}
+
+static void test_newer_index() {
+  // An index a later release wrote (a newer version) is kept, not read, and
+  // the pictures' files stay for that release.
+  wipe_dir();
+  std::vector<uint8_t> a = load("box_d2.gif"), b = load("blue.png");
+  uint32_t ia = 0, ib = 0;
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), area_space, png_check);
+    upload(s, a, "A", ia);
+    upload(s, b, "B", ib);
+  }
+  FILE *f = fopen((g_dir + "/index.bin").c_str(), "r+b");
+  LibIndexHead head{};
+  CHECK(fread(&head, sizeof(head), 1, f) == 1);
+  head.version = kLibIndexVersion + 1;
+  fseek(f, 0, SEEK_SET);
+  fwrite(&head, sizeof(head), 1, f);
+  fclose(f);
+  MediaStore s;
+  s.setup(g_dir.c_str(), area_space, png_check);
+  CHECK(s.count() == 0);
+  char fa[32], fb[32];
+  snprintf(fa, sizeof(fa), "%08x.gif", (unsigned) ia);
+  snprintf(fb, sizeof(fb), "%08x.png", (unsigned) ib);
+  CHECK(exists(fa) && exists(fb) && exists("index.bad"));
+  // index.bad is the later release's file, byte for byte.
+  FILE *g = fopen((g_dir + "/index.bad").c_str(), "rb");
+  LibIndexHead kept{};
+  CHECK(g != nullptr && fread(&kept, sizeof(kept), 1, g) == 1 && kept.version == kLibIndexVersion + 1 && kept.count == 2);
+  if (g)
+    fclose(g);
+}
+
+
+static LibItem item(uint32_t id, uint8_t rules) {
+  LibItem it;
+  it.id = id;
+  it.rules = rules;
+  return it;
+}
+
+static void test_turns() {
+  // 10 and 13 take turns between games; 11 and 12 don't (rules for later).
+  LibItem items[4] = {item(10, LIB_BETWEEN), item(11, LIB_WIN), item(12, LIB_PIN), item(13, LIB_BETWEEN)};
+  CHECK(lib_next_turn(items, 4, 0) == 0);    // from the top
+  CHECK(lib_next_turn(items, 4, 10) == 3);   // skips the two that don't take turns
+  CHECK(lib_next_turn(items, 4, 13) == 0);   // round the end
+  CHECK(lib_next_turn(items, 4, 11) == 3);   // after one that doesn't take turns
+  CHECK(lib_next_turn(items, 4, 999) == 0);  // a picture since deleted: from the top
+  CHECK(lib_next_turn(items, 1, 10) == 0);   // one alone comes round again
+  CHECK(lib_next_turn(items + 1, 2, 0) == -1);  // none takes turns
+  CHECK(lib_next_turn(items, 0, 0) == -1);
+}
+
+static void test_page_time() {
+  CHECK(lib_page_ms(0) == 10000);       // a still picture: 10 s
+  CHECK(lib_page_ms(3000) == 12000);    // four passes of a 3 s loop reach 10 s
+  CHECK(lib_page_ms(10000) == 10000);
+  CHECK(lib_page_ms(45000) == 45000);   // one pass of a long GIF
+  CHECK(lib_page_ms(150000) == 60000);  // a minute at most
+}
+
+static void test_play_reads() {
+  wipe_dir();
+  MediaStore s;
+  s.setup(g_dir.c_str(), area_space, png_check);
+  std::vector<uint8_t> a = load("box_d2.gif"), b = load("noise.gif");
+  uint32_t ia = 0, ib = 0;
+  upload(s, a, "A", ia);
+  upload(s, b, "B", ib);
+  LibItem next;
+  CHECK(s.try_next_turn(0, next) == 1 && next.id == ia);
+  CHECK(s.try_next_turn(ia, next) == 1 && next.id == ib);
+  CHECK(s.try_next_turn(ib, next) == 1 && next.id == ia);
+  // The file comes back whole for the picture card.
+  PsBytes file;
+  CHECK(s.try_find(ib, next) == 1 && s.read(next, file));
+  CHECK(std::vector<uint8_t>(file.data(), file.data() + file.size()) == b);
+  // Deleted after the lookup gave it: no file, and out is left empty,
+  // whatever it held before.
+  CHECK(s.try_find(ia, next) == 1);
+  s.remove(ia);
+  CHECK(!s.read(next, file));
+  CHECK(file.empty() && file.data() == nullptr);
+  CHECK(s.try_find(ib, next) == 1 && s.read(next, file) && file.size() == b.size());
+  CHECK(!s.read(LibItem{}, file));  // no picture at all
+  CHECK(file.empty());
+  s.remove(ib);
+  CHECK(s.try_next_turn(0, next) == 0);
+}
+
+// Open files of this process, to see a load keeps none open between pieces.
+static int open_fds() {
+  int n = 0;
+  if (DIR *d = opendir("/proc/self/fd")) {
+    while (readdir(d) != nullptr)
+      n++;
+    closedir(d);
+  }
+  return n;
+}
+
+// A file read in pieces across loop passes comes back the same as in one
+// read, with no file left open between pieces, and a picture deleted part
+// way stops the load with its block freed.
+static void test_load_pieces() {
+  wipe_dir();
+  MediaStore s;
+  s.setup(g_dir.c_str(), area_space, png_check);
+  std::vector<uint8_t> b = load("noise.gif"), a = load("box_d2.gif");
+  uint32_t ib = 0, ia = 0;
+  upload(s, b, "B", ib);
+  upload(s, a, "A", ia);
+  LibItem it;
+  CHECK(s.try_find(ib, it) == 1 && it.bytes == 7009);  // the fixture's size on disk
+  MediaStore::Load ld;
+  CHECK(!ld.active());
+  const int fds = open_fds();
+  CHECK(s.load_start(it, ld) && ld.active() && ld.done == 0 && ld.file.size() == 7009);
+  CHECK(ld.held.load() == 7009);  // the web server task counts this block as free for Show now
+  // 7009 bytes in pieces of 1000: seven whole pieces, then the last 9.
+  int pieces = 0, got = 0;
+  while ((got = s.load_piece(ld, 1000)) == 0) {
+    pieces++;
+    CHECK(ld.done == (size_t) pieces * 1000);
+    CHECK(open_fds() == fds);
+  }
+  CHECK(got == 1 && pieces == 7 && ld.done == 7009);
+  CHECK(open_fds() == fds);
+  CHECK(std::vector<uint8_t>(ld.file.data(), ld.file.data() + ld.file.size()) == b);
+  CHECK(s.load_piece(ld, 1000) == 1);  // in: asking again reads nothing more
+  CHECK(ld.done == 7009);
+  // One piece bigger than the file reads it in one.
+  CHECK(s.load_start(it, ld) && s.load_piece(ld, 32 * 1024) == 1);
+  CHECK(std::vector<uint8_t>(ld.file.data(), ld.file.data() + ld.file.size()) == b);
+  // A second start drops what the first held.
+  LibItem ia_it;
+  CHECK(s.try_find(ia, ia_it) == 1 && s.load_start(ia_it, ld) && ld.it.id == ia && ld.done == 0);
+  CHECK(s.load_piece(ld, 100) == 0 && s.load_piece(ld, 1000) == 1);
+  CHECK(std::vector<uint8_t>(ld.file.data(), ld.file.data() + ld.file.size()) == a);
+  // Deleted part way: the next piece fails, and the load is emptied.
+  CHECK(s.load_start(it, ld) && s.load_piece(ld, 1000) == 0);
+  CHECK(s.remove(ib));
+  CHECK(s.load_piece(ld, 1000) == -1);
+  CHECK(!ld.active() && ld.file.empty() && ld.done == 0 && ld.held.load() == 0);
+  CHECK(s.load_piece(ld, 1000) == -1);  // nothing going
+  CHECK(open_fds() == fds);
+  // No picture, an empty item, or a store that never set up: nothing starts.
+  CHECK(!s.load_start(LibItem{}, ld) && !ld.active());
+  LibItem empty = ia_it;
+  empty.bytes = 0;
+  CHECK(!s.load_start(empty, ld) && !ld.active());
+  MediaStore none;
+  CHECK(!none.load_start(ia_it, ld) && !ld.active());
+  // clear() frees the block.
+  CHECK(s.load_start(ia_it, ld) && ld.active());
+  ld.clear();
+  CHECK(!ld.active() && ld.file.data() == nullptr && ld.done == 0 && ld.held.load() == 0);
+  s.remove(ia);
+}
+
+// A delete of several: one save of the list, the files gone after it, and
+// none gone when the save fails.
+static void test_remove_many() {
+  wipe_dir();
+  std::vector<uint8_t> a = load("box_d2.gif"), b = load("box_d3.gif"), c = load("still.gif");
+  MediaStore s;
+  s.setup(g_dir.c_str(), area_space, png_check);
+  uint32_t id[5] = {};
+  const std::vector<uint8_t> *files[5] = {&a, &b, &c, &a, &b};
+  const char *names[5] = {"A", "B", "C", "D", "E"};
+  for (int i = 0; i < 5; i++)
+    upload(s, *files[i], names[i], id[i]);
+  CHECK(s.count() == 5);
+  // B and D, D named twice, and an id the library never had.
+  const uint32_t del[4] = {id[1], id[3], id[3], 4242};
+  const uint32_t v = s.version();
+  bool saved = false;
+  CHECK(s.remove_many(del, 4, &saved) == 2);
+  CHECK(saved);
+  CHECK(s.version() == v + 1);  // one save of the list
+  std::vector<LibItem> l = listed(s);
+  CHECK(l.size() == 3);
+  if (l.size() == 3)
+    CHECK(l[0].id == id[0] && l[1].id == id[2] && l[2].id == id[4]);
+  char file[32];
+  snprintf(file, sizeof(file), "%08x.gif", (unsigned) id[1]);
+  CHECK(!exists(file));
+  snprintf(file, sizeof(file), "%08x.gif", (unsigned) id[0]);
+  CHECK(exists(file));
+  CHECK(files_in_dir() == 4);  // three pictures and the index
+  // The saved list matches: a restart lists the same three in order.
+  {
+    MediaStore again;
+    CHECK(again.setup(g_dir.c_str(), area_space, png_check));
+    std::vector<LibItem> r = listed(again);
+    CHECK(r.size() == 3);
+    if (r.size() == 3)
+      CHECK(r[0].id == id[0] && std::strcmp(r[0].name, "A") == 0 && r[1].id == id[2] && r[2].id == id[4] &&
+            std::strcmp(r[2].name, "E") == 0);
+  }
+  // Nothing listed among the ids: nothing saved, nothing gone.
+  const uint32_t none[2] = {id[1], 4242};
+  CHECK(s.remove_many(none, 2, &saved) == 0 && saved && s.count() == 3);
+  // A save that fails takes none of them.
+  CHECK(mkdir((g_dir + "/index.tmp").c_str(), 0755) == 0);
+  const uint32_t two[2] = {id[0], id[4]};
+  CHECK(s.remove_many(two, 2, &saved) == 0);
+  CHECK(!saved && s.count() == 3);
+  snprintf(file, sizeof(file), "%08x.gif", (unsigned) id[4]);
+  CHECK(exists(file));
+  rmdir((g_dir + "/index.tmp").c_str());
+  // With the save working again, both go.
+  CHECK(s.remove_many(two, 2, &saved) == 2 && saved && s.count() == 1);
+  // More ids than a batch: the first kLibRemoveBatch go, the rest stay.
+  std::vector<uint32_t> many(::espn::kLibRemoveBatch + 2);
+  for (uint32_t &i : many)
+    upload(s, c, "Many", i);
+  CHECK(s.count() == 1 + (int) many.size());
+  CHECK(s.remove_many(many.data(), (int) many.size(), &saved) == ::espn::kLibRemoveBatch && saved);
+  CHECK(s.count() == 3);
+  LibItem it;
+  CHECK(s.find(many.back(), it) && !s.find(many.front(), it));
+}
+
+// The main loop's lookups never wait: while another task holds the store's
+// lock (a save of the list), they answer -1 and the caller asks again later.
+struct HeldStore : MediaStore {
+  std::mutex &lock() { return this->lock_; }
+};
+
+// LittleFS on the panel refuses to unlink a file that is open (EBUSY);
+// POSIX removes it. These paths answer EBUSY, as files the main loop is
+// reading would.
+static std::vector<std::string> g_busy;
+static int g_fail_errno = EBUSY;  // what a path in g_busy answers
+// Called once, inside the next refused unlink, then cleared.
+static void (*g_on_refuse)() = nullptr;
+static int busy_unlink(const char *path) {
+  for (const std::string &b : g_busy)
+    if (b == path) {
+      if (void (*f)() = g_on_refuse) {
+        g_on_refuse = nullptr;
+        f();
+      }
+      errno = g_fail_errno;
+      return -1;
+    }
+  return unlink(path);
+}
+
+static std::string pic_path(uint32_t id, const char *kind = "gif") {
+  char name[32];
+  snprintf(name, sizeof(name), "/%08x.%s", (unsigned) id, kind);
+  return g_dir + name;
+}
+
+static bool on_disk(const std::string &path) {
+  struct stat st;
+  return stat(path.c_str(), &st) == 0;
+}
+
+// A delete while the main loop reads the picture's file: the picture leaves
+// the list at once, and its file goes when the read ends or at the next
+// library request, not at the next start.
+static void test_delete_while_read() {
+  wipe_dir();
+  esphome::gameday::media_unlink_hook = busy_unlink;
+  std::vector<uint8_t> a = load("noise.gif"), b = load("box_d3.gif"), c = load("still.gif");
+  HeldStore s;
+  s.setup(g_dir.c_str(), area_space, png_check);
+  uint32_t ia = 0, ib = 0, ic = 0;
+  upload(s, a, "A", ia);
+  upload(s, b, "B", ib);
+  upload(s, c, "C", ic);
+
+  // The kept space figure, and A's room in it worked out by hand: 7009
+  // bytes take two 4 KB blocks (the first holds 4096 bytes, the second
+  // 4092 after its pointer back), plus a picture's 256-byte share of the
+  // folder's metadata.
+  size_t total = 0, used0 = 0, used = 0;
+  CHECK(a.size() == 7009);
+  CHECK(s.space(total, used0));
+  const size_t a_room = 2 * 4096 + 256;
+
+  // A is open: the delete still answers that it went, and A's room stays
+  // counted while its file is there.
+  g_busy = {pic_path(ia)};
+  CHECK(s.remove(ia));
+  CHECK(s.count() == 2 && s.removes_left() == 1);
+  CHECK(on_disk(pic_path(ia)));
+  CHECK(s.space(total, used) && used == used0);
+  // A library request while A is still open keeps it for later.
+  s.retry_removes();
+  CHECK(on_disk(pic_path(ia)) && s.removes_left() == 1);
+  CHECK(s.space(total, used) && used == used0);
+  // The read ends (A closed): the next read finishes the delete, and A's
+  // room comes off the figure.
+  g_busy.clear();
+  ::espn::PsBytes file;
+  LibItem bi;
+  CHECK(s.try_find(ib, bi) == 1 && s.read(bi, file) && file.size() == b.size());
+  CHECK(!on_disk(pic_path(ia)) && s.removes_left() == 0);
+  CHECK(s.space(total, used) && used == used0 - a_room);
+  CHECK(on_disk(pic_path(ib)) && on_disk(pic_path(ic)));
+
+  // The main loop never waits for it: with the store's lock held (a save
+  // of the list on the web server task) it leaves the file for later.
+  g_busy = {pic_path(ib)};
+  CHECK(s.remove(ib));
+  g_busy.clear();
+  {
+    std::lock_guard<std::mutex> held(s.lock());
+    s.retry_removes(false);
+    CHECK(on_disk(pic_path(ib)) && s.removes_left() == 1);
+  }
+  // The next library request removes it.
+  s.retry_removes();
+  CHECK(!on_disk(pic_path(ib)) && s.removes_left() == 0);
+
+  // A delete during one piece of a load read in pieces: the end of the
+  // next piece's read finishes it, and the piece after that stops the load
+  // with its block freed. A (7009 bytes) comes back for it.
+  CHECK(upload(s, a, "A", ia).empty());
+  {
+    LibItem ai;
+    CHECK(s.try_find(ia, ai) == 1);
+    MediaStore::Load ld;
+    CHECK(s.load_start(ai, ld) && s.load_piece(ld, 1000) == 0);
+    g_busy = {pic_path(ia)};
+    CHECK(s.remove(ia));
+    CHECK(s.removes_left() == 1 && on_disk(pic_path(ia)));
+    g_busy.clear();  // the piece reading it has closed it
+    CHECK(s.load_piece(ld, 1000) == 0 && ld.done == 2000);
+    CHECK(!on_disk(pic_path(ia)) && s.removes_left() == 0);
+    CHECK(s.load_piece(ld, 1000) == -1 && !ld.active() && ld.file.empty());
+  }
+
+  // A kept file that is gone some other way just leaves the list; the
+  // figure isn't moved for it.
+  g_busy = {pic_path(ic)};
+  CHECK(s.remove(ic));
+  CHECK(s.removes_left() == 1);
+  g_busy.clear();
+  CHECK(unlink(pic_path(ic).c_str()) == 0);
+  size_t before = 0;
+  CHECK(s.space(total, before));
+  s.retry_removes();
+  CHECK(s.removes_left() == 0 && s.count() == 0);
+  CHECK(s.space(total, used) && used == before);
+
+  // More open files than the store keeps: the extra one waits for the next
+  // start, which removes it as a file no list names.
+  uint32_t ids[6] = {};
+  for (uint32_t &i : ids)
+    upload(s, a, "Many", i);
+  g_busy.clear();
+  for (uint32_t i : ids)
+    g_busy.push_back(pic_path(i));
+  CHECK(s.remove_many(ids, 5) == 5);
+  CHECK(s.count() == 1 && s.removes_left() == 4);
+  for (int i = 0; i < 5; i++)
+    CHECK(on_disk(pic_path(ids[i])));
+  g_busy.clear();
+  s.retry_removes();
+  CHECK(s.removes_left() == 0);
+  for (int i = 0; i < 4; i++)
+    CHECK(!on_disk(pic_path(ids[i])));
+  CHECK(on_disk(pic_path(ids[4])));
+  {
+    MediaStore again;
+    again.setup(g_dir.c_str(), area_space, png_check);
+    CHECK(again.count() == 1 && !on_disk(pic_path(ids[4])) && on_disk(pic_path(ids[5])));
+  }
+  esphome::gameday::media_unlink_hook = nullptr;
+}
+
+// The main loop's read closes, and its retry runs, after a delete's unlink
+// was refused but before the store kept the file: the delete's own retry
+// removes it, with no other request or read after it.
+static HeldStore *g_racing = nullptr;
+static void read_ends_now() {
+  g_busy.clear();
+  g_racing->retry_removes(false);  // finds nothing kept yet
+}
+
+static void test_delete_race_and_other_errors() {
+  wipe_dir();
+  esphome::gameday::media_unlink_hook = busy_unlink;
+  std::vector<uint8_t> a = load("box_d2.gif");
+  HeldStore s;
+  s.setup(g_dir.c_str(), area_space, png_check);
+  uint32_t ia = 0, ib = 0, ic = 0;
+  upload(s, a, "A", ia);
+  upload(s, a, "B", ib);
+  upload(s, a, "C", ic);
+
+  g_racing = &s;
+  g_busy = {pic_path(ia)};
+  g_on_refuse = read_ends_now;
+  CHECK(s.remove(ia));
+  CHECK(!on_disk(pic_path(ia)) && s.removes_left() == 0);
+  CHECK(g_on_refuse == nullptr);
+
+  // A failure that isn't a read in the way (EIO) isn't kept: the file
+  // waits for the next start, as before.
+  g_busy = {pic_path(ib)};
+  g_fail_errno = EIO;
+  CHECK(s.remove(ib));
+  CHECK(on_disk(pic_path(ib)) && s.removes_left() == 0 && s.count() == 1);
+
+  // A kept file whose retry fails with another error leaves the list of
+  // kept files, so it never holds a slot until the next start.
+  g_busy = {pic_path(ic)};
+  g_fail_errno = EBUSY;
+  CHECK(s.remove(ic));
+  CHECK(s.removes_left() == 1);
+  g_fail_errno = EIO;
+  s.retry_removes();
+  CHECK(s.removes_left() == 0 && on_disk(pic_path(ic)));
+  g_busy.clear();
+  g_fail_errno = EBUSY;
+  esphome::gameday::media_unlink_hook = nullptr;
+  {
+    MediaStore again;
+    again.setup(g_dir.c_str(), area_space, png_check);
+    CHECK(again.count() == 0 && !on_disk(pic_path(ib)) && !on_disk(pic_path(ic)));
+  }
+}
+
+// An upload whose body broke off never reaches commit(): its file stays
+// open until a library GET drops it.
+static void test_broken_upload() {
+  wipe_dir();
+  MediaStore s;
+  s.setup(g_dir.c_str(), area_space, png_check);
+  std::vector<uint8_t> a = load("noise.gif");
+  s.begin(a.size());
+  s.append(a.data(), a.size() / 2);
+  CHECK(exists("upload.tmp"));
+  s.drop_broken_upload();
+  CHECK(!exists("upload.tmp") && s.count() == 0);
+  // Nothing open: nothing changes, and the next upload is kept.
+  s.drop_broken_upload();
+  uint32_t id = 0;
+  CHECK(upload(s, a, "Whole", id) == "");
+  CHECK(id != 0 && s.count() == 1 && on_disk(pic_path(id)));
+  s.drop_broken_upload();
+  CHECK(s.count() == 1 && on_disk(pic_path(id)) && !exists("upload.tmp"));
+  // A commit after a dropped upload says it broke off and keeps nothing.
+  s.begin(a.size());
+  s.append(a.data(), 1000);
+  s.drop_broken_upload();
+  char err[128];
+  uint32_t none = 0;
+  CHECK(!s.commit("Late", none, err, sizeof(err)) && none == 0);
+  CHECK(std::strcmp(err, "The upload broke off. Try again.") == 0);
+  CHECK(s.count() == 1 && !exists("upload.tmp"));
+}
+
+static void test_try_lookups() {
+  wipe_dir();
+  HeldStore s;
+  s.setup(g_dir.c_str(), area_space, png_check);
+  std::vector<uint8_t> a = load("box_d2.gif"), b = load("noise.gif");
+  uint32_t ia = 0, ib = 0;
+  upload(s, a, "A", ia);
+  upload(s, b, "B", ib);
+  LibItem it;
+  CHECK(s.try_find(ib, it) == 1 && it.id == ib && std::strcmp(it.name, "B") == 0);
+  CHECK(s.try_find(4242, it) == 0);
+  CHECK(s.try_next_turn(ia, it) == 1 && it.id == ib);
+  {
+    std::lock_guard<std::mutex> held(s.lock());
+    LibItem untouched;
+    untouched.id = 7;
+    CHECK(s.try_find(ia, untouched) == -1 && untouched.id == 7);
+    CHECK(s.try_next_turn(0, untouched) == -1 && untouched.id == 7);
+    CHECK(s.count() == 2);  // count() takes no lock
+  }
+  s.remove(ia);
+  s.remove(ib);
+  CHECK(s.try_next_turn(0, it) == 0);
+  CHECK(s.count() == 0);
+}
+
+static void test_save_fails() {
+  wipe_dir();
+  std::vector<uint8_t> a = load("box_d2.gif"), b = load("box_d3.gif"), c = load("blue.png");
+  uint32_t ia = 0, ib = 0, ic = 0;
+  MediaStore s;
+  s.setup(g_dir.c_str(), area_space, png_check);
+  upload(s, a, "A", ia);
+  upload(s, b, "B", ib);
+  upload(s, c, "C", ic);
+  // A folder where the index's temporary file goes makes every save fail.
+  CHECK(mkdir((g_dir + "/index.tmp").c_str(), 0755) == 0);
+  CHECK(!s.rename(ib, "New"));
+  LibItem it;
+  CHECK(s.find(ib, it) && std::strcmp(it.name, "B") == 0);
+  CHECK(!s.remove(ib));
+  CHECK(s.count() == 3);
+  std::vector<LibItem> l = listed(s);
+  CHECK(l.size() == 3 && l[1].id == ib);
+  char file[32];
+  snprintf(file, sizeof(file), "%08x.gif", (unsigned) ib);
+  CHECK(exists(file));
+  // An upload that can't be listed leaves no file behind.
+  uint32_t id = 0;
+  CHECK(upload(s, a, "D", id) == "The panel couldn't save that picture.");
+  CHECK(id == 0 && s.count() == 3);
+  rmdir((g_dir + "/index.tmp").c_str());
+  // After a restart the list is the one last saved, every file still there.
+  MediaStore again;
+  again.setup(g_dir.c_str(), area_space, png_check);
+  l = listed(again);
+  CHECK(l.size() == 3);
+  if (l.size() == 3)
+    CHECK(l[0].id == ia && l[1].id == ib && std::strcmp(l[1].name, "B") == 0 && l[2].id == ic);
+  CHECK(files_in_dir() == 4);  // three pictures and the index
+}
+
+static void test_strays() {
+  // A power cut between a picture's move and the index's save leaves a file
+  // no list names: the next start removes it and keeps the rest.
+  wipe_dir();
+  std::vector<uint8_t> a = load("box_d2.gif");
+  uint32_t ia = 0;
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), area_space, png_check);
+    upload(s, a, "A", ia);
+  }
+  char stray[32];
+  snprintf(stray, sizeof(stray), "%08x.png", (unsigned) (ia + 1));
+  for (const char *name : {(const char *) stray, "notes.txt", "0000001.gif", "0000000g.gif"}) {
+    FILE *f = fopen((g_dir + "/" + name).c_str(), "wb");
+    fputs("left over", f);
+    fclose(f);
+  }
+  MediaStore s;
+  s.setup(g_dir.c_str(), area_space, png_check);
+  CHECK(s.count() == 1);
+  CHECK(!exists(stray));
+  // Files that aren't the store's own picture names stay.
+  CHECK(exists("notes.txt") && exists("0000001.gif") && exists("0000000g.gif"));
+  // The next picture never takes the stray's id.
+  uint32_t id = 0;
+  CHECK(upload(s, a, "B", id) == "");
+  CHECK(id > ia + 1);
+}
+
+// How a GET ?file= ends (file_send_end), through the store's real send().
+// A client that goes away on the first piece sends 0 bytes, the same count
+// as a file that can't be opened, and must not be blamed on the file.
+static void test_file_send_end() {
+  wipe_dir();
+  MediaStore s;
+  CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+  std::vector<uint8_t> noise = load("noise.gif");  // more than one 4 KB piece
+  CHECK(noise.size() > 4096 + 100);
+  uint32_t id = 0;
+  CHECK(upload(s, noise, "Noise", id, 4096) == "");
+
+  ClientSink all;
+  CHECK(file_send_end(s.send(id, client_sink, &all), all.send_failed, all.sent) == FileSendEnd::SENT);
+  CHECK(all.sent == noise.size());
+
+  // The client went away on the first piece: nothing counted as sent.
+  ClientSink first;
+  first.fail_at = 0;
+  const bool ok_first = s.send(id, client_sink, &first);
+  CHECK(!ok_first && first.sent == 0);
+  CHECK(file_send_end(ok_first, first.send_failed, first.sent) == FileSendEnd::CLIENT_GONE);
+  // And on the second.
+  ClientSink second;
+  second.fail_at = 1;
+  const bool ok_second = s.send(id, client_sink, &second);
+  CHECK(!ok_second && second.sent == 4096);
+  CHECK(file_send_end(ok_second, second.send_failed, second.sent) == FileSendEnd::CLIENT_GONE);
+
+  // The file cut short after its first piece: the read fails part way.
+  char path[64];
+  snprintf(path, sizeof(path), "%s/%08x.gif", g_dir.c_str(), (unsigned) id);
+  CHECK(truncate(path, 4096 + 100) == 0);
+  ClientSink part;
+  const bool ok_part = s.send(id, client_sink, &part);
+  CHECK(!ok_part && part.sent == 4096 && !part.send_failed);
+  CHECK(file_send_end(ok_part, part.send_failed, part.sent) == FileSendEnd::UNREAD_PART);
+
+  // The file gone: nothing read, nothing sent, an error reply.
+  CHECK(unlink(path) == 0);
+  ClientSink none;
+  const bool ok_none = s.send(id, client_sink, &none);
+  CHECK(!ok_none && none.sent == 0 && none.calls == 0);
+  CHECK(file_send_end(ok_none, none.send_failed, none.sent) == FileSendEnd::UNREAD);
+}
+
+static void test_no_storage() {
+  // A store that was never set up (a board with no storage area) refuses
+  // everything without touching a file.
+  MediaStore s;
+  CHECK(!s.ready());
+  s.begin(100);
+  uint8_t byte = 0;
+  s.append(&byte, 1);
+  uint32_t id = 5;
+  char err[128];
+  CHECK(!s.commit("X", id, err, sizeof(err)));
+  CHECK(std::strcmp(err, "This panel has no room set aside for a picture library.") == 0);
+  // A short buffer gets a cut text, never more than it holds.
+  char small[8];
+  CHECK(!s.commit("X", id, small, sizeof(small)));
+  CHECK(std::strcmp(small, "This pa") == 0);
+  CHECK(id == 0);
+  CHECK(!s.remove(1));
+  CHECK(!s.rename(1, "Y"));
+  Sink k;
+  CHECK(!s.send(1, sink, &k));
+  // A folder name too long for the store is refused.
+  std::string long_dir(40, 'd');
+  CHECK(!s.setup(long_dir.c_str(), area_space, png_check));
+}
+
+static std::string pic_name(uint32_t id, const char *ext = "gif") {
+  char name[32];
+  snprintf(name, sizeof(name), "%08x.%s", (unsigned) id, ext);
+  return name;
+}
+
+static void put_file(const std::string &name, const char *text = "left over") {
+  FILE *f = fopen((g_dir + "/" + name).c_str(), "wb");
+  fputs(text, f);
+  fclose(f);
+}
+
+// A library of two pictures, A (GIF) and B (PNG), and a stray file no list
+// names: the setup the index.bad tests start from.
+static void two_pictures(uint32_t &ia, uint32_t &ib, std::string &stray) {
+  wipe_dir();
+  std::vector<uint8_t> a = load("box_d2.gif"), b = load("blue.png");
+  MediaStore s;
+  s.setup(g_dir.c_str(), area_space, png_check);
+  upload(s, a, "A", ia);
+  upload(s, b, "B", ib);
+  stray = pic_name(ib + 7);
+}
+
+static void test_set_aside_index_back() {
+  uint32_t ia = 0, ib = 0;
+  std::string stray;
+  // An index an earlier start set aside, with none in its place: the next
+  // start puts it back, with every picture, name and order.
+  two_pictures(ia, ib, stray);
+  CHECK(rename((g_dir + "/index.bin").c_str(), (g_dir + "/index.bad").c_str()) == 0);
+  put_file(stray);
+  {
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+    std::vector<LibItem> l = listed(s);
+    CHECK(l.size() == 2);
+    if (l.size() == 2)
+      CHECK(l[0].id == ia && std::strcmp(l[0].name, "A") == 0 && l[1].id == ib && std::strcmp(l[1].name, "B") == 0);
+    CHECK(exists("index.bin") && !exists("index.bad"));
+    // With the list back, a file it doesn't name goes.
+    CHECK(!exists(stray) && exists(pic_name(ia)) && exists(pic_name(ib, "png")));
+    // The next picture's id is past every id the set-aside index gave out.
+    uint32_t id = 0;
+    std::vector<uint8_t> c = load("still.gif");
+    CHECK(upload(s, c, "C", id) == "");
+    CHECK(id > ib);
+  }
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), area_space, png_check);
+    CHECK(s.count() == 3);
+  }
+
+  // The whole way round: one start where the index won't open sets it
+  // aside, and the start after, with the error gone, takes it back.
+  // (Root opens a file of mode 000, so this part needs another user.)
+  if (geteuid() != 0) {
+    two_pictures(ia, ib, stray);
+    CHECK(chmod((g_dir + "/index.bin").c_str(), 0) == 0);
+    {
+      MediaStore s;
+      CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+      CHECK(s.count() == 0 && exists("index.bad") && !exists("index.bin"));
+    }
+    {
+      // Still unreadable: it stays set aside, the files with it.
+      MediaStore s;
+      CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+      CHECK(s.count() == 0 && exists("index.bad") && exists(pic_name(ia)) && exists(pic_name(ib, "png")));
+    }
+    CHECK(chmod((g_dir + "/index.bad").c_str(), 0644) == 0);
+    {
+      MediaStore s;
+      CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+      CHECK(s.count() == 2 && exists("index.bin") && !exists("index.bad"));
+      LibItem it;
+      CHECK(s.find(ia, it) && s.find(ib, it));
+    }
+  }
+
+  // A set-aside index this build can't read (a later release's) stays set
+  // aside, start after start, with every picture file.
+  two_pictures(ia, ib, stray);
+  {
+    FILE *f = fopen((g_dir + "/index.bin").c_str(), "r+b");
+    LibIndexHead head{};
+    CHECK(fread(&head, sizeof(head), 1, f) == 1);
+    head.version = kLibIndexVersion + 1;
+    fseek(f, 0, SEEK_SET);
+    fwrite(&head, sizeof(head), 1, f);
+    fclose(f);
+  }
+  for (int start = 0; start < 2; start++) {
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+    CHECK(s.count() == 0 && exists("index.bad") && !exists("index.bin"));
+    CHECK(exists(pic_name(ia)) && exists(pic_name(ib, "png")));
+  }
+
+  // A picture added on the start that set the list aside: the next start
+  // joins the two lists, the older pictures first, and index.bad goes.
+  if (geteuid() != 0) {
+    two_pictures(ia, ib, stray);
+    CHECK(chmod((g_dir + "/index.bin").c_str(), 0) == 0);
+    uint32_t ic = 0;
+    {
+      MediaStore s;
+      CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+      CHECK(s.count() == 0 && exists("index.bad"));
+      std::vector<uint8_t> c = load("still.gif");
+      CHECK(upload(s, c, "C", ic) == "");
+    }
+    CHECK(chmod((g_dir + "/index.bad").c_str(), 0644) == 0);
+    put_file(stray);
+    {
+      MediaStore s;
+      CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+      std::vector<LibItem> l = listed(s);
+      CHECK(l.size() == 3);
+      if (l.size() == 3)
+        CHECK(l[0].id == ia && l[1].id == ib && l[2].id == ic && std::strcmp(l[2].name, "C") == 0);
+      CHECK(!exists("index.bad") && !exists(stray));
+    }
+    {
+      MediaStore s;
+      s.setup(g_dir.c_str(), area_space, png_check);
+      CHECK(s.count() == 3);
+    }
+  }
+
+  // A copy of the list beside it, as a power cut between the joined list's
+  // save and index.bad's removal leaves: nothing is listed twice, and a
+  // picture deleted since doesn't come back.
+  two_pictures(ia, ib, stray);
+  {
+    std::ifstream in(g_dir + "/index.bin", std::ios::binary);
+    std::ofstream out(g_dir + "/index.bad", std::ios::binary);
+    out << in.rdbuf();
+  }
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), area_space, png_check);
+    CHECK(s.count() == 2 && !exists("index.bad"));
+    CHECK(s.remove(ia));
+  }
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), area_space, png_check);
+    CHECK(s.count() == 1);
+  }
+
+  // An older set-aside list that reads, when this start's index doesn't:
+  // the older pictures are taken back and saved, and the new unread index
+  // is what stays set aside.
+  two_pictures(ia, ib, stray);
+  CHECK(rename((g_dir + "/index.bin").c_str(), (g_dir + "/index.bad").c_str()) == 0);
+  put_file("index.bin", "not an index");
+  {
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+    CHECK(s.count() == 2 && exists("index.bin") && exists("index.bad"));
+  }
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), area_space, png_check);
+    CHECK(s.count() == 2 && exists("index.bad"));
+    CHECK(exists(pic_name(ia)) && exists(pic_name(ib, "png")));
+  }
+
+  // A set-aside list cut short after its head never reads, so deleting the
+  // last picture clears it like any damaged one.
+  two_pictures(ia, ib, stray);
+  CHECK(rename((g_dir + "/index.bin").c_str(), (g_dir + "/index.bad").c_str()) == 0);
+  CHECK(truncate((g_dir + "/index.bad").c_str(), sizeof(LibIndexHead) + 8) == 0);
+  {
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+    CHECK(s.count() == 0 && exists("index.bad"));
+    std::vector<uint8_t> c = load("still.gif");
+    uint32_t ic = 0;
+    CHECK(upload(s, c, "C", ic) == "");
+    CHECK(s.remove(ic));
+    CHECK(!exists("index.bad"));
+  }
+  {
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+    CHECK(!exists(pic_name(ia)) && !exists(pic_name(ib, "png")));
+  }
+
+  // An index.bad whose lookup fails (a link to itself, ELOOP; on the panel
+  // a flash read error) counts as kept: no stray sweep deletes its pictures.
+  two_pictures(ia, ib, stray);
+  CHECK(unlink((g_dir + "/index.bin").c_str()) == 0);
+  CHECK(symlink("index.bad", (g_dir + "/index.bad").c_str()) == 0);
+  {
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+    CHECK(s.count() == 0);
+    CHECK(exists(pic_name(ia)) && exists(pic_name(ib, "png")));
+  }
+  unlink((g_dir + "/index.bad").c_str());
+}
+
+static void test_set_aside_way_out() {
+  // A set-aside index that never reads keeps its pictures' files out of
+  // reach. Deleting every picture the list has removes it, and the next
+  // start removes those files.
+  uint32_t ia = 0, ib = 0;
+  std::string stray;
+  two_pictures(ia, ib, stray);
+  put_file("index.bin", "not an index");
+  std::vector<uint8_t> c = load("still.gif");
+  uint32_t ic = 0, id = 0;
+  {
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+    CHECK(s.count() == 0 && exists("index.bad"));
+    CHECK(upload(s, c, "C", ic) == "");
+    CHECK(upload(s, c, "D", id) == "");
+    // One of two deleted: the list isn't empty, so index.bad stays.
+    CHECK(s.remove(ic));
+    CHECK(exists("index.bad"));
+  }
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), area_space, png_check);
+    CHECK(s.count() == 1 && exists(pic_name(ia)) && exists(pic_name(ib, "png")));
+    CHECK(s.remove(id));
+    CHECK(s.count() == 0 && !exists("index.bad"));
+  }
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), area_space, png_check);
+    CHECK(s.count() == 0);
+    CHECK(!exists(pic_name(ia)) && !exists(pic_name(ib, "png")));
+    CHECK(files_in_dir() == 1);  // the index
+  }
+}
+
+static void test_stat_error_keeps_picture() {
+  // A picture whose file can't be looked up at start (here a link that
+  // loops, ELOOP; on the panel a flash read error) stays listed, and that
+  // start removes no strays: its file may still be there.
+  uint32_t ia = 0, ib = 0;
+  std::string stray;
+  two_pictures(ia, ib, stray);
+  const std::string a_path = g_dir + "/" + pic_name(ia);
+  CHECK(rename(a_path.c_str(), (g_dir + "/a.keep").c_str()) == 0);
+  CHECK(symlink(pic_name(ia).c_str(), a_path.c_str()) == 0);  // points at itself
+  put_file(stray);
+  {
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+    CHECK(s.count() == 2);
+    LibItem it;
+    CHECK(s.find(ia, it) && s.find(ib, it));
+    CHECK(exists(stray));
+    struct stat st;
+    CHECK(lstat(a_path.c_str(), &st) == 0);  // the unreadable file wasn't removed
+  }
+  // The error gone: the picture is there and the stray goes.
+  CHECK(unlink(a_path.c_str()) == 0);
+  CHECK(rename((g_dir + "/a.keep").c_str(), a_path.c_str()) == 0);
+  {
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+    CHECK(s.count() == 2 && !exists(stray));
+    PsBytes file;
+    LibItem a{};
+    CHECK(s.try_find(ia, a) == 1 && s.read(a, file) && file.size() == load("box_d2.gif").size());
+  }
+  // A file that is gone, or a different size, still leaves the list.
+  CHECK(unlink(a_path.c_str()) == 0);
+  CHECK(truncate((g_dir + "/" + pic_name(ib, "png")).c_str(), 10) == 0);
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), area_space, png_check);
+    CHECK(s.count() == 0);
+  }
+}
+
+int main() {
+  char tmpl[] = "/tmp/media_store_XXXXXX";
+  const char *dir = mkdtemp(tmpl);
+  if (dir == nullptr) {
+    printf("FAIL couldn't make a folder\n");
+    return 1;
+  }
+  g_dir = dir;
+  test_names();
+  test_fits();
+  test_file_bytes();
+  test_space_kept();
+  test_space_recheck();
+  test_check_limits();
+  test_upload_list_send();
+  test_refusals();
+  test_rename_delete_restart();
+  test_turns();
+  test_page_time();
+  test_play_reads();
+  test_load_pieces();
+  test_remove_many();
+  test_try_lookups();
+  test_delete_while_read();
+  test_delete_race_and_other_errors();
+  test_broken_upload();
+  test_save_fails();
+  test_strays();
+  test_newer_index();
+  test_index_not_set_aside();
+  test_many_strays();
+  test_set_aside_index_back();
+  test_set_aside_way_out();
+  test_stat_error_keeps_picture();
+  test_file_send_end();
+  test_no_storage();
+  wipe_dir();
+  rmdir(dir);
+  printf("test_media_store: %d checks, %d failed\n", checks, failures);
+  return failures == 0 ? 0 : 1;
+}

@@ -31,6 +31,9 @@
 # What shows while an effect runs: the effect, nothing else. The panel's own
 # pages are LVGL, which is paused, so a score, the countdown, the line score,
 # a favorite's score banner and the message card wait until the page changes.
+# Show now (the picture library's "show it at once") is the one thing drawn
+# over an effect without leaving it: the effect and its playlist pause for
+# the picture's time and carry on after (gd_fx_hold, gd_fx_unhold).
 # Anything that tells the owner something is wrong, or is the owner asking
 # for the screen, takes it back by putting the Scoreboard page up, with the
 # reason in the log (gd_fx_yield): Wi-Fi lost and a Wi-Fi that wants a sign-in
@@ -381,7 +384,6 @@ script:
           condition:
             lambda: 'return id(gd_fx_arm);'
           then:
-            - lvgl.pause:
             - lambda: |-
                 id(gd_fx_arm) = false;
                 id(gd_fx_on) = true;
@@ -390,16 +392,87 @@ script:
                 // After the game only puts one up on a lit panel.
                 if (!id(gameday_ctl).display_on() && !id(gameday_ctl).fx_between_up())
                   id(gd_display).turn_on().perform();
-                // ESPHome's 16 ms tick rounds a 23 ms frame up to 32 ms. Ask
-                // for a shorter tick only while an effect runs.
-                id(gd_fx_saved_loop_ms) = App.get_loop_interval();
-                App.set_loop_interval(8);
-                id(gd_fx).reset_frame_clock();
-                // Start a fresh profiler window; wled_fx only restarts it on
-                // an effect change.
-                id(gd_fx).reset_profile(millis());
-                id(gd_fx).enable_loop();
-                ESP_LOGI("effects", "Effects on: %s", id(gd_fx).current_effect_name().c_str());
+            # A Show now picture is up (somebody picked Effects, a playlist
+            # or After the game put it up during one): the picture keeps the
+            # screen for its time, and the effect starts after it
+            # (gd_fx_unhold).
+            - if:
+                condition:
+                  lambda: 'return id(gameday_ctl).show_now_up();'
+                then:
+                  - lambda: |-
+                      id(gd_fx_saved_loop_ms) = App.get_loop_interval();
+                      id(gameday_ctl).set_fx_held(true);
+                      ESP_LOGI("effects", "Effects on, paused until the Show now picture is done: %s",
+                               id(gd_fx).current_effect_name().c_str());
+                  # Picked on a panel dark for the night, which this pick
+                  # lights (night_skip above): the dark check leaves LVGL
+                  # to an effect once gd_fx_on is set.
+                  - if:
+                      condition:
+                        lvgl.is_paused:
+                      then:
+                        - lvgl.resume:
+                        - script.execute: gd_repaint
+                else:
+                  - lvgl.pause:
+                  - script.execute: gd_fx_run
+
+  # The effect draws: wled_fx's loop on, with LVGL already paused.
+  - id: gd_fx_run
+    then:
+      - lambda: |-
+          // ESPHome's 16 ms tick rounds a 23 ms frame up to 32 ms. Ask
+          // for a shorter tick only while an effect runs.
+          id(gd_fx_saved_loop_ms) = App.get_loop_interval();
+          App.set_loop_interval(8);
+          id(gd_fx).reset_frame_clock();
+          // Start a fresh profiler window; wled_fx only restarts it on
+          // an effect change.
+          id(gd_fx).reset_profile(millis());
+          id(gd_fx).enable_loop();
+          ESP_LOGI("effects", "Effects on: %s", id(gd_fx).current_effect_name().c_str());
+
+  # Show now over the Effects page (components/gameday/media_card.cpp): the
+  # effect draws with LVGL paused, so the picture on LVGL's top layer would
+  # play where nobody sees it. The effect pauses instead, and LVGL draws the
+  # picture over the black Effects page. Showing stays Effects, so the
+  # effect playlist stays on, its clock stopped (set_fx_held). gd_fx_on stays
+  # true: a yield (a banner, the heat mark, Wi-Fi, the night's screen-off,
+  # Power off) still takes the panel off Effects, and nothing starts the
+  # effect again after it.
+  - id: gd_fx_hold
+    then:
+      - if:
+          condition:
+            lambda: 'return id(gd_fx_on) && !id(gameday_ctl).fx_held();'
+          then:
+            - lambda: |-
+                id(gameday_ctl).set_fx_held(true);
+                id(gd_fx).disable_loop();
+                App.set_loop_interval(id(gd_fx_saved_loop_ms));
+                ESP_LOGI("effects", "Effect paused for Show now: it and its playlist carry on after the picture");
+            - lvgl.resume:
+            # LVGL marked nothing dirty while paused
+            - script.execute: gd_repaint
+
+  # The Show now picture is done: the effect carries on, if Showing is still
+  # on Effects. A yield whose change to the Scoreboard is held for a fresh
+  # read (page_change.h) has already left Effects: the effect stays off, and
+  # gd_fx_stop ends the hold when the change goes ahead.
+  - id: gd_fx_unhold
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return id(gd_fx_on) && id(gameday_ctl).fx_held() &&
+                     id(page_manager).current_option() == "Effects";
+          then:
+            - lambda: |-
+                id(gameday_ctl).set_fx_held(false);
+                ESP_LOGI("effects", "Show now is done: back to the effect");
+            - lvgl.pause:
+            - script.execute: gd_fx_run
 
   # The page select left Effects. LVGL's pending page change (it was paused)
   # runs once it resumes; the repaint covers the board's own screen.
@@ -411,6 +484,9 @@ script:
           then:
             - lambda: |-
                 id(gd_fx_on) = false;
+                // Paused under Show now: the loop is parked already, and
+                // LVGL runs; the steps below are no-ops then.
+                id(gameday_ctl).set_fx_held(false);
                 id(gd_fx).disable_loop();
                 App.set_loop_interval(id(gd_fx_saved_loop_ms));
             - lvgl.resume:
@@ -440,8 +516,9 @@ lvgl_page_manager:
 gameday:
   on_action:
     # The heat or power mark went up (pages/guard.yaml), or the night
-    # schedule turned the screen off: guard_brightness is 0 only for the
-    # night's screen-off (Power off is its own rule in gameday-common.yaml).
+    # schedule turned the screen off or is about to (its goodnight):
+    # guard_brightness is 0 only for the night's screen-off (Power off is its
+    # own rule in gameday-common.yaml).
     - if:
         condition:
           lambda: 'return x == "guard" && id(gameday_ctl).guard_mark() != 0;'
@@ -451,7 +528,9 @@ gameday:
               reason: "the heat or power mark"
     - if:
         condition:
-          lambda: 'return x == "guard" && id(gameday_ctl).guard_brightness(255) == 0;'
+          lambda: |-
+            return (x == "guard" && id(gameday_ctl).guard_brightness(255) == 0) ||
+                   (x == "night_bye" && id(gameday_ctl).night_bye_up());
         then:
           - script.execute:
               id: gd_fx_yield
@@ -480,6 +559,17 @@ gameday:
           - script.execute:
               id: gd_fx_yield
               reason: "No internet"
+    # Show now over an effect (gd_fx_hold above)
+    - if:
+        condition:
+          lambda: 'return x == "show_now";'
+        then:
+          - script.execute: gd_fx_hold
+    - if:
+        condition:
+          lambda: 'return x == "show_now_done";'
+        then:
+          - script.execute: gd_fx_unhold
     # Screens somebody asked for: the factory check and the FCC information
     - if:
         condition:

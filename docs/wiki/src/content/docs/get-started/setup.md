@@ -25,12 +25,16 @@ Open the [Game Day app](/get-started/the-app/). It finds the new panel over Blue
 
 Setting it up on your phone's hotspot? An iPhone's Personal Hotspot only shows up while its settings screen is open, so open **Settings > Personal Hotspot** on that iPhone and leave it open while you pick from the list. If it's still missing, tap the round arrow above the list. The panel looks again, which takes about 10 seconds. A hotspot you just turned on can take a minute to show, so tap it again if you need to.
 
+In the iPhone app the list refreshes by itself. While it's on screen the app asks the panel to look again every 30 seconds, so a hotspot you just turned on shows up within about a minute with no tap. Networks already on the list keep their place, new ones are added under them, and the network you picked stays picked. The round arrow still looks again right away.
+
+Right after **Reset Wi-Fi** the panel can take a few seconds to see any networks. The iPhone app keeps asking until the list comes in, which takes up to about 20 seconds. If the panel still sees none, the app says so: tap the round arrow to look again, or type your network's name.
+
 :::note[Coming in the next app update]
-In the iPhone and Android apps the list refreshes by itself. While it's on screen the app asks the panel to look again every 30 seconds, so a hotspot you just turned on shows up within about a minute with no tap. Networks already on the list keep their place, new ones are added under them, and the network you picked stays picked. The round arrow still looks again right away.
+The Android app's list refreshes by itself every 30 seconds too.
 :::
 
 :::note[Coming in the next app update]
-Right after **Reset Wi-Fi** the panel can take a few seconds to see any networks. The iPhone and Android apps keep asking until the list comes in, which takes up to about 20 seconds. If the panel still sees none, the app says so: tap the round arrow to look again, or type your network's name.
+After **Reset Wi-Fi**, the Android app keeps asking until the list comes in too, and says so if the panel still sees none.
 :::
 
 While the panel joins, it shows **Joining** and the name of the network the app sent it. If that's the wrong network, you can see it right there. Once the panel is on your Wi-Fi, the app opens it so you can add your teams. On iPhone a short walkthrough takes you through your teams, what the panel shows, the ticker and the timezone.
@@ -45,9 +49,9 @@ The Android app has setup too. After a first setup, once the panel answers, it o
 
 Each choice goes to the panel as you make it, and **Skip** moves on and leaves that setting as it is. While setup is open the panel shows each choice on its own screen, and moving the **Brightness** slider changes the panel while your finger moves (see [What the panel shows during setup](#what-the-panel-shows-during-setup)). **You're all set** plays the panel's **ALL SET** with your teams' logos, then your next game. On firmware from before the panel's setup screen it plays a score celebration instead (none when **Celebrations** is off or a game is on the panel). It says in a sentence what the panel does now and lists your teams' next games under **Your week**.
 
-**Where's home?** starts with **Use my location**, and **Type a city instead** under it. Android asks for your approximate location only when you tap it, and the app fills in your town from it and puts the panel's clock on your phone's timezone. Then it asks **Add all 5?** with the number of home teams it found, while the panel shows their logos; **Add all** adds them and **No thanks** leaves them out. If you say no to the location, or the phone can't tell where it is, the city box opens: type your city or town and tap **Find**. The panel gets only the town's name, and the app doesn't keep your location after setup.
+**Where's home?** starts with **Use my location**, and **Type a city instead** under it. Android asks for your approximate location only when you tap it, and the app fills in your town from it and puts the panel's clock on your phone's timezone. Then it asks **Add all 5?** with the number of home teams it found, while the panel shows their logos; **Add all** adds them and **No thanks** leaves them out. If you say no to the location, or the phone can't tell where it is, the city box opens: type your city or town and tap **Find**. The line under the box says what the panel found, like **Found Coppell, Texas.**, or **Couldn't find** and the town when there's no such place. If the panel can't reach Open-Meteo, the weather service that looks the town up, it says **Couldn't reach Open-Meteo** instead and tries again by itself. The panel gets only the town's name, and the app doesn't keep your location after setup.
 
-On older firmware the app takes you through your teams, what the panel shows, the ticker and switching, and the timezone, one page each. Setup doesn't come up after **Set up Wi-Fi again**. To go through it later, open **Settings > Device > Setup** and tap **Walk through the settings again**.
+On older firmware the app takes you through your teams, what the panel shows, the ticker and switching, and the timezone, one page each. Setup doesn't come up after **Set up Wi-Fi again**. To go through it later, open the **Device** tab and tap **Run setup again**.
 :::
 
 :::note[Coming in the next app update]
@@ -62,7 +66,7 @@ On iPhone, once the panel runs firmware with setup on its device page, the walkt
 
 **Where is this scoreboard?** names the panel. Tap **Living room**, **Office**, **Game room**, **Garage** or **Bar**, and that's its name right away. For another name, type it under **Or type a name** and tap **Next**. The name shows at the top of the Board and in your panel list instead of the panel's own name with its six letters and numbers, the same on every phone and on the device page. It's the panel's **Nickname**: up to 32 characters, fewer with accents. Running setup again shows the name the panel already has, and **Skip** keeps it. **Want to make it yours?** on **You're all set** doesn't ask for the name again.
 
-Each choice goes to the panel as you make it, and **Skip** moves on and leaves that setting as it is. **You're all set** plays the panel's payoff: **ALL SET** with your teams' logos, then your next game. It says in a sentence what the panel does now and lists your teams' next games under **Your week**.
+Each choice goes to the panel as you make it, and **Skip** moves on and leaves that setting as it is. Past the first screen, **Back** at the bottom goes to the screen before, and **Close setup** leaves setup, like **Skip setup**, and gives the panel its own screen back. **You're all set** plays the panel's payoff: **ALL SET** with your teams' logos, then your next game. It says in a sentence what the panel does now and lists your teams' next games under **Your week**.
 
 **Where's home?** starts with **Use my location**, and **Type a city instead** under it. The iPhone asks to use your location only when you tap it, and the app fills in your town from it and sets the panel's timezone. Then it asks **Add all 5?** with the number of home teams it found; **Add all** adds them and **No thanks** leaves them out. If you say no to the location, or the phone can't tell where it is, the city box opens: type your city or town and tap **Find**. The app doesn't send your location to the panel: it gets only the town, as a ZIP code in the US, and the timezone. On older firmware the walkthrough stays as it is. To go through it later, open **Settings > Device > Setup** and tap **Walk through the settings again**.
 :::
@@ -75,11 +79,27 @@ If the panel can't join, it says **Can't join**, the network's name and **Check 
 
 On Wi-Fi that's slow to let the panel in, the panel can still finish joining a few seconds after it says **Can't join**. It keeps that network and its password, and tries it first after a drop or a restart, like any network it joins.
 
-On iPhone the app also says which problem it most likely is: **Check the password** when the panel can see the network (passwords are case sensitive), or **The panel can't see** it when it isn't in the panel's list, which usually means a 5 GHz network. A network that isn't in the list, like a hidden one, goes in with **Type a network name** at the bottom of the list.
+:::note[Coming in the next app update]
+When that happens, the app sees the panel join and moves on to it by itself, on iPhone and Android, so you don't type the password again.
+:::
+
+On iPhone the app also says which problem it most likely is: **Check the password** when the panel can see the network (passwords are case sensitive), or **The panel can't see** it when it isn't in the panel's list, which usually means a 5 GHz network. A network that isn't in the list, like a hidden one, goes in with **Type a network name** at the bottom of the list (**Other network...** on Android).
+
+:::note[Coming in the next app update]
+After the panel can't join, the round arrow above the list looks again on iPhone and Android, and the list keeps refreshing by itself, so a network you just switched on, like your router's 2.4 GHz band, shows up there.
+
+On iPhone and Android, **Join** waits for a password the panel can use: 8 to 63 characters (or a 64-character hex key), or none for an open network. A shorter or longer one gets **A Wi-Fi password is 8 to 63 characters.** under the box, and a typed network name longer than 32 characters gets **A network name is 1 to 32 characters.**
+:::
 
 After those 30 seconds a new panel goes back to **Scan to set up**.
 
 About a second after the panel joins your Wi-Fi, it ends the Bluetooth connection with the app and turns Bluetooth off, and the app carries on over Wi-Fi.
+
+:::note[Coming in the next app update]
+If the Bluetooth connection drops while the panel is joining, before it says it got on, the app looks for the panel on your Wi-Fi for about 10 seconds, on iPhone and Android. When it answers, setup carries on as usual. When it doesn't, the app says it lost the Bluetooth link and asks you to look at the panel. If it's still asking to be set up, tap **Try again**. If it shows scores, it joined, and the app finds it once your phone is on the same network.
+
+If Bluetooth gets turned off on an Android phone during setup, the app says so right away. Turn it back on and tap **Try again**.
+:::
 
 ## Without the app: use the panel's hotspot
 
@@ -88,6 +108,8 @@ While it shows **Scan to set up**, the panel also starts its own Wi-Fi network, 
 1. On any phone or laptop, join that network. A setup page opens.
 2. Pick your Wi-Fi network and enter the password.
 3. Save.
+
+If the setup page doesn't open by itself, which is common on laptops and on phones with a VPN on, stay on the **Game Day** network, open a browser and go to `http://192.168.4.1/wifi`. It's the same page: the networks the panel can see, then **SSID** and **Password** boxes and **Save**.
 
 The page says **Saved**, names the network the panel is joining and what the panel shows once it's on, **Connected**, and ends with a big **Open my scoreboard** button. As the panel joins your Wi-Fi it turns its hotspot off, and your phone goes back to your own Wi-Fi. Once the panel shows **Connected**, tap **Open my scoreboard**: it opens the panel's device page, where you [pick your team](/get-started/pick-your-team/). Nothing to type.
 
@@ -119,10 +141,10 @@ When the panel starts after that, it goes straight to the board. It says **Loadi
 
 Until you pick a team or a mode, the ticker along the bottom says **Pick a team in the Game Day app, or hold the button for a code to scan**.
 
-To get back to the device page any time, hold the button on the controller for about 1.5 seconds and let go. For 20 seconds the panel shows the QR code for its device page, **Scan to open settings or type the address**, and its address and IP address. More on the button in [Buttons and resets](/using/buttons-and-resets/).
+To get back to the device page any time, hold the button on top of the scoreboard for about 1.5 seconds and let go. For 20 seconds the panel shows the QR code for its device page, **Scan to open settings or type the address**, and its address and IP address. More on the button in [Buttons and resets](/using/buttons-and-resets/).
 
 :::tip
-To see the address for a few seconds every time the panel starts, turn on **Show how to connect when the panel starts** under **Setup** on the device page's Device tab. It's off unless you turn it on.
+To see the address for a few seconds every time the panel starts, turn on **Show how to connect when the panel starts** under **Setup** on the device page's Device tab. It's off unless you turn it on. Holding the panel's button shows the address whether it's on or off, with a code to scan.
 :::
 
 ## Set up on the device page
@@ -134,7 +156,7 @@ The first time you open the device page of a panel nobody has set up yet, setup 
 
 On a panel you built, both ways start with **Which panels does it drive?** (see [Pick the panel size](#pick-the-panel-size) below). A Game Day Scoreboard never asks: its size is set when it's made.
 
-Each choice goes to the panel as you make it. **Skip** leaves that setting as it is and moves on, **Back** goes to the screen before, and **Skip setup** on the first screen closes it. Everything can be changed later on the page's tabs, and **Run setup** under **Setup** on the Device tab opens it again. If a choice doesn't get to the panel, the page says **Device did not respond** near the bottom of the screen and most questions go back to what the panel has: tap the choice again. On **What's this panel for?** and **Between games** your choice stays marked, and **Next** sends it again.
+Each choice goes to the panel as you make it. **Skip** leaves that setting as it is and moves on, **Back** goes to the screen before, and **Skip setup** on the first screen closes it. Everything can be changed later on the page's tabs, and **Run setup** under **Setup** on the Device tab opens it again. If a choice doesn't get to the panel, the page says **Device did not respond** near the bottom of the screen and most questions go back to what the panel has: tap the choice again. On **What's this panel for?** and **Between games** your choice stays marked, and **Next** sends it again. If you tapped **Next** before the panel answered, the page sends your choice again by itself once it hears the panel didn't get it.
 
 ### What the panel shows during setup
 
@@ -162,7 +184,7 @@ The app shows your home teams' logos and their count on the panel once it's upda
 
 On a panel you built, setup's first screen asks **Which panels does it drive?** and shows four pictures: **128x64**, **64x64**, **256x64** and **128x128**. Pick the one that matches the panels on your board. Go by the total size: it doesn't matter how many panels make it, so two 64x64 panels side by side are **128x64**, and two 128x64 panels side by side are **256x64**.
 
-Nothing is picked when the screen opens, so **Next** waits until you tap a picture. Then **Next** restarts the panel at that size, which takes about 10 seconds, and setup goes on at **Where is this scoreboard?** once the page is back. If you pick the size the panel already runs at, **Next** just goes on. **Skip** keeps the size it started at.
+Nothing is picked when the screen opens, so **Next** waits until you tap a picture. Then **Next** restarts the panel at that size, which takes about 10 seconds, and setup goes on at **Where is this scoreboard?** once the page is back. If you pick the size the panel already runs at, **Next** just goes on. **Skip** keeps the size it started at. If the panel couldn't save the size, the page says so within a few seconds and the screen stays open, so you can tap **Next** again or **Skip**.
 
 The panel's own screen stays laid out for the size it started at until the restart. A [factory reset](/using/buttons-and-resets/#factory-reset) erases the size along with everything else, so setup asks it again. The bigger sizes and how to wire them are on [Panels](/diy/panels/#bigger-screens-256x64-and-128x128).
 
@@ -187,7 +209,7 @@ A name can be up to 32 characters, fewer with accents, and the box stops there. 
    - A town with no metro area or state the table knows says **No home teams near** it.
    - **Start a playlist** offers one chip per league among your teams, like **NFL**: a playlist of every live game in that league, your teams in it taking over. Making it doesn't start it; play it from **Playing** on the Home tab.
 
-   **Search for another team** opens the team chooser, and the teams you pick show under **Your teams**.
+   **Search for another team** opens the team chooser, and the teams you pick show under **Your teams**. Close it with its close button or **Escape** to go back to setup.
 3. **What's this panel for?** Tap one of four:
    - **My teams**: your teams' games, and their next game in between. This is **Favorite teams** with **Game-day wake** off and **After the game** on **Stay on the scoreboard**.
    - **Every game**: every live game in your sports, all day. Your teams take over when they play. This is **Live games** with **Favorites take over** on; the leagues stay as they were.
@@ -211,14 +233,25 @@ A name can be up to 32 characters, fewer with accents, and the box stops there. 
 
 When the panel loses its Wi-Fi for more than about 10 seconds, it covers the score and says **Lost Wi-Fi**, your network's name and **Trying again / Scan to fix** next to the QR code for the app. A shorter drop, like a mesh system moving the panel to another access point, never covers the score.
 
-1. Open the Game Day app. About 30 seconds into the outage the panel turns Bluetooth back on, so the app can find it.
-2. Give it the new network or password, the same way as the first time.
+1. About 30 seconds into the outage the panel turns Bluetooth back on and says **Press the top button**. Press it once. The screen switches to **Scan to fix**.
+2. Within 3 minutes, open the Game Day app and give the panel the new network or password, the same way as the first time.
 
-Moving the panel to a new network while the old one still works, or the app can't find the panel? Hold the button on the panel past 10 seconds and let go when the screen says **Let go to reset Wi-Fi**. The panel goes back to **Scan to set up**, and your team and settings stay. See [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi).
+The press keeps anyone nearby from moving your panel onto their own network while your Wi-Fi is down. A new panel, or one after Reset Wi-Fi, needs no press. On a DIY panel, press the board's **BOOT** button.
 
-If the app hands the panel a wrong password while it's in an outage, the panel goes back to the network it had. Without the app, join the panel's **Game Day** hotspot as above. It comes up within a few minutes of the panel losing Wi-Fi.
+Moving the panel to a new network while the old one still works, or the app can't find the panel? Hold the top button past 10 seconds and let go when the screen says **Let go to reset Wi-Fi**. The panel goes back to **Scan to set up**, and your team and settings stay. See [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi).
+
+If the app hands the panel a wrong password while it's in an outage, the panel goes back to the network it had. Without the app, join the panel's **Game Day** hotspot as above. It comes up within a few minutes of the panel losing Wi-Fi. Press the top button first: the screen then shows the hotspot's password. The password is new each time the panel loses its Wi-Fi, so if your phone remembers the hotspot from last time and can't join, forget that network on the phone and join again with the password on the screen.
 
 A panel that can't get back on its Wi-Fi restarts itself once, a minute into the outage, and not again however long the outage lasts. It never does that while you're connected to it from the app.
+
+### If the top button doesn't work
+
+A quick press turns the panel on or off, and a hold of about 1.5 seconds shows a QR code. If neither does anything, the button itself is broken, and no setting brings it back.
+
+While the panel is still on your Wi-Fi, you don't need the button to change networks: use **Add network** on the device page before the old network goes away. See [Add a network from the device page](/using/wifi/#add-a-network-from-the-device-page).
+
+- **A Game Day Scoreboard you bought:** it's a hardware fault, covered by the 1-year warranty. Start a claim with the [return and warranty form](https://support.gameday-scoreboard.com/claim) or email [support@gameday-scoreboard.com](mailto:support@gameday-scoreboard.com). See [Returns, warranty and missing orders](/help/support/#returns-warranty-and-missing-orders).
+- **A panel you built:** connect the board to a computer over USB and install the firmware again from the [installer](https://install.gameday-scoreboard.com/). When it finishes, the same window asks for your Wi-Fi, no button needed. The install erases the team and settings too, so you set those up again. See [Install the firmware](/diy/install/). If only a button you wired is dead, the board's own **BOOT** button still does everything it did.
 
 ## The panel remembers up to five networks
 
@@ -226,4 +259,4 @@ Every network you set up is added to a list of up to five. Set the panel up on a
 
 **Wi-Fi networks** on the device page's Device tab lists the saved networks. **Connected** marks the one in use, and **Tried first** marks the one it tries first. **Forget** takes a network off the list, and **Add network** saves another one without setting the panel up again. See [Wi-Fi](/using/wifi/) for more.
 
-**Reset Wi-Fi** keeps the saved networks. The panel restarts into setup for 15 minutes so you can give it a new network. If you unplug it and plug it back in, or the 15 minutes run out, it goes back to the networks it already knows. While it's in setup, the panel takes a turn saying **Unplug it to use saved Wi-Fi again**. **Factory reset** still erases everything.
+**Reset Wi-Fi** keeps the saved networks. The panel restarts into setup for 15 minutes so you can give it a new network. If you unplug it and plug it back in, or the 15 minutes run out, it goes back to the networks it already knows. While it's in setup, the panel takes a turn saying **Unplug it to use saved Wi-Fi again**. **Factory reset** still erases every setting.

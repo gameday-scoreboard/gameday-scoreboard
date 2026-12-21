@@ -1,6 +1,6 @@
 ---
 title: "FAQ"
-description: "Common questions about Game Day Scoreboard: the offseason, using it outside, Home Assistant, how often it checks scores, running costs, favorites, the remote, updates and how fast support answers."
+description: "Common questions about Game Day Scoreboard: the offseason, 24-hour time, using it outside, Home Assistant, how often it checks scores, running costs, favorites, the remote, updates and how fast support answers."
 sidebar:
   order: 4
 ---
@@ -15,9 +15,13 @@ To keep the board busy, add favorites from leagues that are in season, or switch
 
 Yes. Between seasons it shows the clock above, with your team's next game when ESPN has one. You can also show the clock page any time: set **Showing** under the board on the device page's Home tab. See [Brightness and the clock](/using/brightness-and-clock/).
 
+## Can it show 24-hour time?
+
+No. Every time on the panel is 12-hour, like **7:05 PM**: the clock, kickoff times and the rest. There's no 24-hour setting, even with a UK, Central Europe or Australia timezone. See [The Clock page](/using/brightness-and-clock/#the-clock-page).
+
 ## Can it turn off at night?
 
-Yes. Turn on **Night schedule** under **Screen** on the device page's Display tab and pick the hours. It can dim the panel to a night brightness or turn the screen off, and a live game for your team or a favorite keeps it bright until the game ends. See [Night schedule](/using/brightness-and-clock/#night-schedule).
+Yes. Turn on **Night schedule** under **Schedule** on the device page's Display tab and pick the hours. It can dim the panel to a night brightness or turn the screen off, and a live game for your team or a favorite keeps it bright until the game ends. See [Night schedule](/using/brightness-and-clock/#night-schedule).
 
 ## Can I use it outside?
 
@@ -69,6 +73,10 @@ See [Remote](/using/remote/).
 It checks for a new release every six hours, and the device page shows an **Install** button when one is out. If you turn on **Install updates automatically** on the device page's Device tab, the panel installs a new release on its own between 3 and 5 AM, never during a live game it's showing. That switch is off unless you turn it on. While it's off and a release is waiting, the ticker says **Update ready: open the Game Day app** for an hour a day from 5 PM, never during a live game the panel follows.
 
 Your team and settings stay through an update. See [Updates](/using/updates/).
+
+## How do I return it or make a warranty claim?
+
+You can return it within 30 days of delivery for a refund, and it has a 1-year warranty. Start either one with the [return and warranty form](https://support.gameday-scoreboard.com/claim), which also takes an order that didn't arrive. We email you a return label. For a warranty claim the label is free; for a return, its cost comes out of your refund. See [Get support](/help/support/#returns-warranty-and-missing-orders).
 
 ## How fast does support answer?
 

@@ -1,4 +1,4 @@
-# Golf: the tournament as a page under "Showing" after F1. The component
+# Golf: the tournament as a page the Scoreboard puts up. The component
 # reads the tour's leaderboard (the golf card's read, components/gameday/
 # golf.h) for the page's tours while it is up on a lit screen, every few
 # minutes while a round is played. What each frame holds is components/
@@ -8,18 +8,20 @@
 #
 # A frame is one canvas, text and all: golf_page.h paints the words in the
 # panel's Spleen fonts too. The canvas is allocated two panels wide; a
-# single panel draws its left half.
+# single panel draws its left half. On a bigger screen (the 256 x 64 strip,
+# the 128 x 128 square) the component gives it a picture the screen's size
+# in PSRAM the first time the page draws (golf_page.cpp).
 #
-# Picked under Showing, Golf stays up through restarts and power cuts (the
-# component saves the pick with the page's scenes) until somebody picks
-# something else there, as F1 does. The screens that tell the owner
+# The Scoreboard puts it up while a golfer the owner follows is on the course (Favorite teams), or with the
+# Golf chip in Live games (live_sports.h); Showing stays on Scoreboard
+# (components/gameday/sport_turn.h). The screens that tell the owner
 # something (Wi-Fi, a banner, the night schedule) are on LVGL's top layer
 # and show over it.
 #
 # The component draws the canvas from its loop while the page is up on a lit
 # screen; no scripts, interval, globals or on_boot here, whose objects would
-# sit in internal RAM. The canvas goes to the component, and the pick comes
-# back after a restart, in gameday-common.yaml's on_boot with the Clock's.
+# sit in internal RAM. The canvas goes to the component in
+# gameday-common.yaml's on_boot.
 
 lvgl:
   pages:
@@ -34,9 +36,3 @@ lvgl:
             y: 0
             width: 128
             height: 64
-
-lvgl_page_manager:
-  pages:
-    - page: gd_golfp_page
-      friendly_name: "Golf"
-      order: 51

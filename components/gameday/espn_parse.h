@@ -251,6 +251,8 @@ struct GameSnapshot {
   // ESPN's neutralSite: a bowl, a tournament game. Neither side is at home,
   // whatever homeAway says.
   bool neutral_site{false};
+  // ESPN's season type 2. The NFL's overtime is 10 minutes in it, 15 after it.
+  bool regular_season{false};
   Baseball mlb;
   Soccer soc;
   Basketball nba;  // every basketball league
@@ -438,6 +440,8 @@ std::string schedule_url(League league, uint32_t espn_id);  // the season's game
 // The season read's (season.h): schedule_url, but a soccer team's results
 // rather than its fixtures with results, for the recap between seasons.
 std::string season_url(League league, uint32_t espn_id, bool results);
+// The same team's postseason (season type 3) alone: its bowl or playoff games.
+std::string season_post_url(League league, uint32_t espn_id);
 // time_tbd: kickoff_epoch is a TBD game's midnight Eastern placeholder.
 std::string scoreboard_url(League league, uint32_t group, int64_t kickoff_epoch, bool time_tbd = false);
 // Every game of the day for one league. top25: men's college basketball
@@ -499,9 +503,9 @@ bool parse_scoreboard_str(const std::string &json, const std::string &event_id, 
 bool parse_team_game_str(const std::string &json, uint32_t our_team_id, Schedule &out,
                          const std::string &skip_event = "");
 // The single-event document from event_url(). With event_id, a document for
-// some other game reads as a failure.
+// some other game reads as a failure. parsed: as parse_event's.
 bool parse_event_str(const std::string &json, Sport sport, uint32_t our_team_id, GameSnapshot &out,
-                     const std::string &event_id = "");
+                     const std::string &event_id = "", bool *parsed = nullptr);
 // parse_news into a std::string, for the host tests.
 int parse_news_str(const std::string &json, std::string &list);
 
@@ -539,6 +543,36 @@ constexpr uint32_t kClockGraceMs = 30 * 1000;
 inline bool clock_late(bool clock_set, uint32_t since_join_ms) {
   return !clock_set && since_join_ms >= kClockGraceMs;
 }
+// On a network that blocks the time server, the clock is ESPN's Date header,
+// or the time a restart kept, and only the crystal keeps it after that:
+// about a second a day off by Espressif's 10 ppm, and a restart can add a
+// step. So while no time server has answered this boot, the header is read
+// again kClockRereadMs after the last read that set the clock, and
+// kClockKeptMs into a boot that kept the clock without reading it (a time
+// server that works answers well before then). A failed read is tried
+// again after kClockRereadRetryMs.
+constexpr uint32_t kClockRereadMs = 24u * 3600u * 1000u;
+constexpr uint32_t kClockKeptMs = 5u * 60u * 1000u;
+constexpr uint32_t kClockRereadRetryMs = 10u * 60u * 1000u;
+struct ClockReread {
+  bool clock_set{false};
+  bool server_answered{false};  // a time server answered this boot
+  uint32_t up_ms{0};            // millis() since boot
+  bool read{false};             // the Date header set the clock this boot
+  uint32_t since_read_ms{0};    // since it last did
+  bool tried{false};            // the header was asked for once the clock was set
+  uint32_t since_try_ms{0};     // since the last ask
+};
+inline bool clock_reread_due(const ClockReread &c) {
+  if (!c.clock_set || c.server_answered)
+    return false;
+  if (c.tried && c.since_try_ms < kClockRereadRetryMs)
+    return false;
+  return c.read ? c.since_read_ms >= kClockRereadMs : c.up_ms >= kClockKeptMs;
+}
+// A millis() time stamp where 0 means never: the one millisecond every
+// 49.7 days when millis() reads 0 is stored as 1, so it isn't taken for never.
+inline uint32_t ms_stamp(uint32_t now) { return now == 0 ? 1 : now; }
 // The board and ticker with no game on the board, in place of the page's
 // "No upcoming game": "Getting ready" until the clock is set (nothing can
 // be read from ESPN before it), "No internet" once that has taken
@@ -607,6 +641,11 @@ const char *state_name(GameState s);
 // lags those fields by a poll or two, so it is only used for the states that
 // have no clock (Halftime, End of 3rd, Delayed).
 std::string clock_text(const GameSnapshot &s);
+// ESPN's shortDetail as the clock row shows it: " - " made a space ("4:12 3rd"),
+// and the end of an overtime in the board's own period names, "End 2OT" for
+// "End of 2nd OT" or "End of 2OT". The row holds 10 characters between the
+// records on a wide board and 12 on a single panel; "End of 2nd OT" is 13.
+std::string clock_detail(const std::string &short_detail);
 
 // The team endpoint does not say which league answered, so a freshly parsed
 // Schedule carries league 0 (NFL). Favorites and the live modes choose the
@@ -758,6 +797,27 @@ inline bool today_game_first(const Schedule &team, const Schedule &today) {
   if (today.event_id.empty() || today.event_id == team.event_id)
     return false;
   return team.event_id.empty() || today.kickoff_epoch < team.kickoff_epoch;
+}
+
+// A team read's game once today's scoreboard was read for one on now.
+// found is parse_team_game's answer for that day: 1 a game, 0 none, -1 the
+// read failed or was cut short. A game on now replaces the team endpoint's
+// and returns true. A failed day read returns false and leaves team as it
+// is: the team read fails with it, so the board keeps the game it had (the
+// one on now, perhaps) and the read is tried again, instead of taking the
+// next game and not reading this one again until it is over.
+inline bool take_today_game(Schedule &team, int found, const Schedule &today) {
+  if (found < 0)
+    return false;
+  if (found > 0 && today_game_first(team, today)) {
+    team.event_id = today.event_id;
+    team.kickoff_epoch = today.kickoff_epoch;
+    team.time_tbd = today.time_tbd;
+    // The team endpoint's opponent belongs to the next game.
+    team.opp_id = 0;
+    team.opp_abbr.clear();
+  }
+  return true;
 }
 
 // The NFL's team endpoint keeps naming a game through its final (NE @ CHI on

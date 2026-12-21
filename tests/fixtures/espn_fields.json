@@ -563,6 +563,7 @@
   }
  ],
  "requestedSeason": {
+  "type": true,
   "year": true
  },
  "response": {
@@ -663,6 +664,7 @@
   "state": true
  },
  "uid": true,
+ "utc_offset_seconds": true,
  "weather": {
   "conditionId": true,
   "displayValue": true,

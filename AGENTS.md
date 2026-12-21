@@ -49,7 +49,7 @@ people; this file is the short version.
 
 ## Build and test
 
-- ESPHome 2026.11.2, the version CI pins (`ESPHOME_VERSION` in
+- ESPHome 2026.11.3, the version CI pins (`ESPHOME_VERSION` in
   `.github/workflows/build.yml`). Use `esphome compile
   firmware/gameday-waveshare.yaml` (and gameday.yaml) to check a change;
   `esphome config` misses C++ errors.
@@ -113,7 +113,10 @@ people; this file is the short version.
   tag is a later release tag and that the baseline matches what its Build
   run measured.
 - Device page tests: in `tests/web`, `npm ci` and
-  `npx playwright install chromium` once, then `npm test`.
+  `npx playwright install chromium` once, then `npm test`. The mock
+  answers every request at once; `"serial": true` in a test's reset body
+  has it answer one at a time on 7 sockets, as a panel does, for a change
+  to what the page asks for and when (`mock_device.py` explains it).
 - After editing `firmware/web/app.js` or `app.css`, run
   `python scripts/build_web.py` and commit `bundle.js` and `bundle-demo.js`.
   CI fails if either is stale.
@@ -272,6 +275,10 @@ over is its own PR, never a side effect of another change.
   passwords or keys to the default build. The README section "On your
   network" explains why.
 - Team logos come from ESPN at runtime. Don't commit league or team logos.
+- Showing (the page select) lists screens: Scoreboard, Clock, Effects, Smart
+  board, Flights, Weather. A new sport or event is followed under Favorites
+  or Live games and drawn by the Scoreboard, not added as a Showing option.
+  CI holds a PR that adds one until the maintainers label it `showing-ok`.
 - A PR that changes what an owner sees or does adds one bullet under
   `## Unreleased` at the top of CHANGELOG.md, in its group (`### ⚠️ Heads
   up`, `### ✨ New` or `### 🐛 Fixes`): one short line for the owner,

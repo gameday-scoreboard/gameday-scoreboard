@@ -133,8 +133,8 @@ const homeColleges = (state) => {
     <nav class="tabbar" role="tablist" aria-label="Sections">
       <button role="tab" id="tab-board" data-tab="board" aria-controls="pane-board" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h5v-5.5h3V20h5V9.5"/></svg><span>Home</span></button>
       <button role="tab" id="tab-teams" data-tab="teams" aria-controls="pane-teams" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3.5L3 6.5l2 4 2-1V20h10V9.5l2 1 2-4-5.5-3c-.6 1.6-2 2.6-3.5 2.6S9.1 5.1 8.5 3.5z"/></svg><span>Teams</span></button>
+      <button role="tab" id="tab-pictures" data-tab="pictures" aria-controls="pane-pictures" aria-selected="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 3.5 3.5L15 14l5 4.5"/></svg><span>Pictures</span></button>
       <button role="tab" id="tab-display" data-tab="display" aria-controls="pane-display" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><g class="dots"><circle cx="7" cy="8" r="1.1"/><circle cx="7" cy="11" r="1.1"/><circle cx="7" cy="14" r="1.1"/><circle cx="12" cy="8" r="1.1"/><circle cx="12" cy="11" r="1.1"/><circle cx="12" cy="14" r="1.1"/><circle cx="17" cy="8" r="1.1"/><circle cx="17" cy="11" r="1.1"/><circle cx="17" cy="14" r="1.1"/></g></svg><span>Display</span></button>
-      <button role="tab" id="tab-customize" data-tab="customize" aria-controls="pane-customize" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 3.5c-3 1.6-7.4 5.8-9.3 8.4l1.9 1.9c2.6-1.9 6.8-6.3 8.4-9.3z"/><path d="M9.6 13.1c-2.1 0-3.6 1.6-3.6 3.6 0 1.2-.8 2.2-2.5 2.8 4.7 1.4 8.5-.6 8.5-3.9z"/></svg><span>Customize</span></button>
       <button role="tab" id="tab-device" data-tab="device" aria-controls="pane-device" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.15 10.55 21.52 10.76 21.52 13.24 19.15 13.45 18.08 16.03 19.61 17.85 17.85 19.61 16.03 18.08 13.45 19.15 13.24 21.52 10.76 21.52 10.55 19.15 7.97 18.08 6.15 19.61 4.39 17.85 5.92 16.03 4.85 13.45 2.48 13.24 2.48 10.76 4.85 10.55 5.92 7.97 4.39 6.15 6.15 4.39 7.97 5.92 10.55 4.85 10.76 2.48 13.24 2.48 13.45 4.85 16.03 5.92 17.85 4.39 19.61 6.15 18.08 7.97z"/><circle cx="12" cy="12" r="3"/></svg><span>Device</span></button>
     </nav>
 
@@ -155,6 +155,8 @@ const homeColleges = (state) => {
       </div>
       <div class="sbview" id="sbView" hidden><div class="sbrow"></div><div class="sbrow"></div><div class="sbrow"></div><div class="sbrow"></div><div class="sbhint">Send rows from Home Assistant</div></div>
       <div class="pageview" id="pageView" hidden></div>
+      <canvas class="mirror" id="mirror" hidden aria-label="What the panel shows now"></canvas>
+      <div class="mirrortag" id="mirrorTag" hidden><i></i>Live from your panel</div>
       <div class="gname" id="gname" hidden></div>
       <div class="msg" id="msg" hidden></div>
       <div class="ticker" id="ticker">Waiting for the device</div>
@@ -162,46 +164,57 @@ const homeColleges = (state) => {
       <div class="play" id="play"></div>
       <div class="splash" id="splash"></div>
     </section>
+    <div class="pagestatus" id="pageStatus" hidden><i></i><span></span></div>
     <div class="boardctl">
       <div id="quickCtls"></div>
       <div class="actions" id="quickActions"></div>
     </div>
+    <div class="nightoff" id="nightOff" role="status" hidden><span id="nightOffText"></span><button class="btn" id="nightOn">Turn on for tonight</button></div>
     <div class="card showcard">
       <div class="cbody">
         <div id="showCtls"></div>
+        <div class="pgask" id="takeBack" hidden><div><b>Your game has the panel</b><small></small></div>
+          <div class="pgbtns"><button class="btn" id="takeBackNow"></button></div></div>
         <div id="fxCtls" hidden>
           <div class="ctl" id="fxPickRow" hidden><label for="fxPick">Effect playlist</label><select id="fxPick"></select></div>
-          <p class="hint">The effect stays on until you pick another page.</p>
         </div>
         <div id="sbCtls" hidden>
-          <p class="hint">The Smart board stays up, through restarts too, until you pick another page. Home Assistant usually fills its rows, and writes over a row you change here the next time it updates it.</p>
+          <p class="hint">Home Assistant usually fills its rows, and writes over a row you change here the next time it updates it.</p>
           <div class="sbrows" id="sbRows"></div>
         </div>
+        <div id="pageTown" hidden>
+          <div class="pgplace" id="ptPlace" hidden><div><b></b><small></small></div><button class="linkbtn" id="ptChange">Change</button></div>
+          <div class="pgask" id="ptGuess" hidden><div><b></b><small>Your panel found it from its internet address. Weather, Flights and your home teams use the same town.</small></div>
+            <div class="pgbtns"><button class="btn primary" id="ptYes">Yes</button><button class="btn" id="ptNo">Change</button></div></div>
+          <div class="pgask col" id="ptAsk" hidden><div><b>Where's the panel?</b><small></small></div>
+            <div class="pgrow"><input type="text" id="ptTown" maxlength="40" placeholder="ZIP code or town" autocomplete="off" aria-label="Town or ZIP code"><button class="btn primary" id="ptGo">Show weather</button></div></div>
+        </div>
+        <div class="ctl" id="takeRow" hidden><label>Games take over<small>When one of your teams plays, the game takes the panel near its start, and this page comes back after the final.</small></label><button class="sw" data-set="takeover" aria-label="Games take over"></button></div>
         <div id="flCtls" hidden>
-          <p class="hint">Flights stays up, through restarts too, until you pick another page.</p>
-          <p class="hint" id="flNow" hidden></p>
-          <button class="linkbtn" id="flGo">Flights settings under Customize</button>
-        </div>
-        <div id="f1Ctls" hidden>
-          <p class="hint">F1 stays up, through restarts too, until you pick another page.</p>
-          <p class="hint" id="f1Now" hidden></p>
-          <button class="linkbtn" id="f1Go">F1 settings under Customize</button>
-        </div>
-        <div id="golfpCtls" hidden>
-          <p class="hint">Golf stays up, through restarts too, until you pick another page. It shows the tours your golf leaderboards and followed golfers are on, or the PGA Tour.</p>
-          <button class="linkbtn" id="golfpGo">Golf settings under Customize</button>
-        </div>
-        <div id="ufcCtls" hidden>
-          <p class="hint">UFC stays up, through restarts too, until you pick another page.</p>
-          <p class="hint" id="ufcNow" hidden></p>
-          <button class="linkbtn" id="ufcGo" hidden>UFC settings under Customize</button>
-        </div>
-        <div id="tkrCtls" hidden>
-          <p class="hint">Score ticker stays up, through restarts too, until you pick another page. It runs today's games in your favorites' leagues, and in Live games the leagues it plays. Ticker speed on the Display tab sets its pace.</p>
+          <div class="pgsub">Look</div>
+          <div class="looktiles" id="flLookChips" role="group" aria-label="Flights look"></div>
+          <div class="pgsub" id="flRadSub">Within</div>
+          <div class="chips pgchips" id="flRadChips" role="group" aria-label="Within"></div>
+          <div class="pgsub" id="flRareSub">Rare planes</div>
+          <div class="chips pgchips" id="flRareChips" role="group" aria-label="Rare planes"></div>
+          <div class="pgsub" id="flKindSub">Which planes</div>
+          <div class="chips pgchips" id="flKindChips" role="group" aria-label="Which planes"></div>
+          <p class="hint" id="flRareHint">A rare plane takes the card first, with a banner for 20 seconds. Notable adds NASA and government planes and standout types like the A380 and 747.</p>
+          <div class="pgsub" id="flEmptySub">When the sky is empty</div>
+          <div class="chips pgchips" id="flEmptyChips" role="group" aria-label="When the sky is empty"></div>
+          <div class="ctl" id="flIssRow"><label>Show the Space Station passing over<small>While it's over 10° up from home, even with planes around, with where to look and whether it's bright enough to see.</small></label><button class="sw" data-set="fliss" aria-label="Show the Space Station passing over"></button></div>
+          <button class="linkbtn" id="flGo">Own an ADS-B receiver? Set it up under Display</button>
         </div>
         <div id="wxpCtls" hidden>
-          <p class="hint" id="wxpHint"></p>
-          <button class="linkbtn" id="wxpTown">Change your town</button>
+          <div id="wxpSet">
+            <div class="pgsub" id="wxpLookSub">Look</div>
+            <div class="looktiles" id="wxpLookChips" role="group" aria-label="Weather look"></div>
+            <div class="pgsub" id="wxpUnitSub">Degrees</div>
+            <div class="chips pgchips" id="wxpUnitChips" role="group" aria-label="Degrees"></div>
+            <div class="pgsub" id="wxpLineSub">Bottom line</div>
+            <div class="chips pgchips" id="wxpLineChips" role="group" aria-label="Bottom line"></div>
+          </div>
+          <p class="hint">Your town goes to Open-Meteo for the forecast.</p>
         </div>
       </div>
     </div>
@@ -215,6 +228,7 @@ const homeColleges = (state) => {
       <button class="btn" id="nightBtn" hidden></button>
     </div>
 
+    <div id="sportsHome">
     <section class="upnext" id="upnext" hidden>
       <div class="uh">Up next</div>
       <div class="ul" id="upnextList"></div>
@@ -231,6 +245,20 @@ const homeColleges = (state) => {
       <div class="cur"><div><div class="name" id="favName">None of your teams are playing. Showing their next games.</div><button class="linkbtn" id="favStart" hidden>Add a team</button></div></div>
       <div class="favctls">
         <div class="stepper" id="favListRow" hidden><label for="favList">Playing</label><span id="favListMark" hidden></span><select id="favList"></select></div>
+      </div>
+    </div>
+    </div>
+    <div class="teambar sportsfold" id="sportsFold" hidden>
+      <div class="lg" id="sportsFoldText"></div>
+      <button class="linkbtn" id="sportsBack">Back to scores</button>
+    </div>
+    <div class="card saycard" id="sayCard" hidden>
+      <h2>Banner</h2>
+      <div class="cbody">
+        <p class="hint">Your words over whatever the panel shows, for a few seconds.</p>
+        <textarea id="sayText" class="field" rows="2" maxlength="200" placeholder="Pizza's here!" aria-label="Banner text"></textarea>
+        <div class="ctl"><label for="saySecs">Seconds on screen</label><input type="number" id="saySecs" class="num" min="1" max="600" step="1" value="10"></div>
+        <div class="actions"><button class="btn primary" id="sayGo">Show</button><button class="btn" id="sayStop">Take down</button></div>
       </div>
     </div>
     </section>
@@ -286,41 +314,74 @@ const homeColleges = (state) => {
           </div>
         </div>
       </div>
+      <div class="card" id="f1Card" hidden>
+        <h2>F1</h2>
+        <div class="cbody">
+          <p class="hint" id="f1ScenesHint">Pick the scenes the F1 page shows. One stays on screen; two or more take turns.</p>
+          <div class="ctl" id="f1LookRow" hidden><label for="f1Look">Look<small>During races and sprints. The rest of the weekend shows the running order either way.</small></label><select id="f1Look">
+            <option value="0">Take turns</option><option value="1">Big track</option><option value="2">Timing tower</option>
+          </select></div>
+          <div class="ctl"><label>Track map<small>Every car as a dot in its team's colour, going round the circuit.</small></label><button class="sw" data-f1="track" aria-label="Track map"></button></div>
+          <div class="ctl"><label>Gap ribbon<small>The whole field on one line, spaced by the gap to the leader.</small></label><button class="sw" data-f1="ribbon" aria-label="Gap ribbon"></button></div>
+          <div class="ctl"><label>Battle cam<small>The closest fight in the top 10, and whether the gap is closing.</small></label><button class="sw" data-f1="battle" aria-label="Battle cam"></button></div>
+          <div class="ctl"><label>Your driver<small>Your driver's place and the cars either side, with the gap to each.</small></label><button class="sw" data-f1="driver" aria-label="Your driver"></button></div>
+          <div class="ctl"><label>Moments<small>Lights out, overtakes at the front and the chequered flag with the podium cut in when they happen.</small></label><button class="sw" data-set="f1moments" aria-label="Moments"></button></div>
+          <div class="ctl"><label for="f1Driver">Follow<small id="f1DriverHint">The driver Your driver shows and overtakes are told for.</small></label><select id="f1Driver"></select></div>
+          <p class="hint" id="f1Status"></p>
+        </div>
+      </div>
+      <div class="card" id="golfpCard" hidden>
+        <h2>Golf</h2>
+        <div class="cbody">
+          <p class="hint">Pick the scenes the Golf page shows. One stays on screen; more take turns.</p>
+          <div class="ctl"><label>Leaderboard<small>The top six racing to the flag, then the day's movers.</small></label><button class="sw" data-golfp="board" aria-label="Leaderboard"></button></div>
+          <div class="ctl"><label>Your golfer<small>The first golfer you follow, while they are on the PGA Tour leaderboard: their place, score and today's round.</small></label><button class="sw" data-golfp="golfer" aria-label="Your golfer"></button></div>
+          <div class="ctl"><label>Course map<small>All 18 holes, with every golfer on the board as a dot on the hole they're playing, while a round is on. On the courses the panel has a map of, it's the real course: map data © OpenStreetMap contributors.</small></label><button class="sw" data-golfp="course" aria-label="Course map"></button></div>
+          <div class="ctl"><label>Hole cam<small>The last hole your golfer (or the leader) finished, replayed from above with their real score on it. ESPN sends the strokes, not the shots, so where each shot lands is drawn to fit.</small></label><button class="sw" data-golfp="holecam" aria-label="Hole cam"></button></div>
+          <div class="ctl"><label>Moments<small>A hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films when a read shows them. ESPN sends the scores, not the shots, so the shots are drawn to fit them.</small></label><button class="sw" data-set="golfmoments" aria-label="Moments"></button></div>
+        </div>
+      </div>
+      <div class="card" id="ufcCard" hidden>
+        <h2>UFC</h2>
+        <div class="cbody">
+          <div class="ctl"><label for="ufcCards">Fight cards<small>The bouts the UFC page shows on every card.</small></label><select id="ufcCards">
+            <option value="main">Main event</option><option value="maincard">Main card</option><option value="all">Whole card</option><option value="off">Off</option>
+          </select></div>
+          <div class="sub">Fighters</div>
+          <p class="hint">A fighter you follow shows wherever their bout is on the card, with Fight cards off too.</p>
+          <div id="ufcMine"></div>
+          <input type="search" id="ufcQ" class="field" maxlength="40" placeholder="Search fighters" aria-label="Search fighters" autocomplete="off" spellcheck="false">
+          <div class="tiles" id="ufcFound"></div>
+          <p class="hint" id="ufcStatus"></p>
+        </div>
+      </div>
     </div>
     </section>
 
-    <section class="pane" id="pane-display" data-tab="display" role="tabpanel" aria-labelledby="tab-display" hidden>
-    <div class="grid">
-      <div class="card">
-        <h2>Screen</h2>
+    <section class="pane" id="pane-pictures" data-tab="pictures" role="tabpanel" aria-labelledby="tab-pictures" hidden>
+      <div class="card libcard">
+        <div class="libhead"><h2 id="libCount">Yours</h2><div class="actions"><button class="btn" id="libSelect">Select</button><button class="btn primary" id="libAdd">+ Add</button></div></div>
         <div class="cbody">
-          <div id="panelCtls"></div>
-          <div id="nightCtls" hidden>
-            <div class="ctl"><label>Night schedule<small>Dims or turns off the panel overnight.</small></label><button class="sw" data-set="night" aria-label="Night schedule"></button></div>
-            <div id="nightSet" hidden>
-              <div class="ctl"><label for="nightStart">Starts at</label><input type="time" id="nightStart" class="num time" required></div>
-              <div class="ctl"><label for="nightEnd">Ends at</label><input type="time" id="nightEnd" class="num time" required></div>
-              <div class="ctl"><label>Screen at night<small id="nightScreenHint"></small></label><button class="sw" data-set="nightscreen" aria-label="Screen at night"></button></div>
-              <div class="ctl" id="nightLevelRow"><label for="nightLevel">Night brightness<small id="nightLevelHint"></small></label><input type="range" id="nightLevel" min="1" max="255" step="1"><span class="val" id="nightLevelVal" aria-hidden="true"></span></div>
-            </div>
-          </div>
-          <div id="wakeCtls" hidden>
-            <div class="ctl"><label>Game-day wake<small>Turns the panel on before your team plays.</small></label><button class="sw" data-set="wake" aria-label="Game-day wake"></button></div>
-            <div class="ctl" id="wakeLeadRow" hidden><label for="wakeLead">Turns on</label><select id="wakeLead">
-              <option value="5">5 minutes before</option><option value="10">10 minutes before</option><option value="15">15 minutes before</option>
-              <option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option>
-            </select></div>
-            <div class="ctl"><label for="afterGame">After the game<small id="afterHint"></small></label><select id="afterGame">
-              <option value="scoreboard">Stay on the scoreboard</option><option value="off">Turn off</option><option value="clock">Show the clock</option><option value="smartboard">Show the Smart board</option><option value="effects">Show effects</option><option value="flights">Show flights</option><option value="weather">Show the weather</option>
-            </select></div>
-            <div class="ctl" id="holidayRow" hidden><label>Holiday effects<small>On July 4, Halloween and December 24 to 26, the effect between games is the holiday's: fireworks, ghosts or falling snow. Your own effect comes back the next day.</small></label><button class="sw" data-set="holidayfx" aria-label="Holiday effects"></button></div>
-          </div>
+          <div class="ctl cardsw" data-card="picture" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show your pictures between games"></button></div>
+          <div class="libspace"><span id="libSpace"></span><div class="meter"><i id="libMeter"></i></div></div>
+          <button class="libempty" id="libEmpty" hidden>Add your first GIF<small>Or drop a GIF, picture or video clip here. GIF, PNG, JPEG, WebP or a video, made into a GIF.</small></button>
+          <div class="libgrid" id="libGrid"></div>
+          <div class="actions libselbar" id="libSelBar" hidden><button class="btn danger" id="libDel" disabled>Delete 0</button><button class="btn" id="libAll">Select all</button><button class="btn" id="libSelDone">Done</button></div>
+          <p class="hint" id="libNote" hidden></p>
+          <input type="file" id="libFile" accept="image/gif,image/png,image/jpeg,image/webp,video/*" hidden>
         </div>
       </div>
+    </section>
+
+    <section class="pane" id="pane-display" data-tab="display" role="tabpanel" aria-labelledby="tab-display" hidden>
+    <div class="group">
+    <h2 class="grouph">During a game</h2>
+    <div class="grid">
       <div class="card">
         <h2>Ticker</h2>
         <div class="cbody">
           <p class="hint">What scrolls along the bottom of the panel during a game.</p>
+          <div id="panelCtls"></div>
           <div id="tickerCtls">
             <div class="ctl" data-sport="football"><label>Down and distance<small>Football: the down, yards to go and where the ball is.</small></label><button class="sw" data-set="down" aria-label="Down and distance"></button></div>
             <div class="ctl" data-sport="baseball"><label>Count and at-bat<small>Baseball: the count, outs, pitcher and batter.</small></label><button class="sw" data-set="count" aria-label="Count and at-bat"></button></div>
@@ -334,10 +395,10 @@ const homeColleges = (state) => {
       </div>
       <div class="card" id="vizCard">
         <h2>Live pictures</h2>
-        <p class="hint">Under the clock during a game.<span class="only64" hidden> Not on a single 64x64 panel.</span></p>
+        <p class="hint">Under the clock during a game.<span class="only64" hidden> On a single 64x64 panel, only the win chance chart at halftime and the final.</span></p>
         <div id="vizCtls">
           <div class="ctl" data-sport="football"><label>Field strip<small>Football: where the ball is and the line to gain.</small></label><button class="sw" data-set="field" aria-label="Field strip"></button></div>
-          <div class="ctl" data-sport="football basketball"><label>Win chance<small>Football and basketball: ESPN's favorite in words, "ND 84% to win", when the game comes up, after a touchdown, field goal or turnover, and on a swing of 10 points or more (basketball: the swing only).</small></label><button class="sw" data-set="winbar" aria-label="Win chance"></button></div>
+          <div class="ctl" data-sport="football basketball"><label>Win chance<small>Football and basketball: ESPN's favorite in words, "ND 84% to win", when the game comes up, after a touchdown, field goal or turnover, and on a swing of 10 points or more (basketball: when it comes up and on a swing). At halftime and the final, a chart of the whole game's win chance takes a turn too.</small></label><button class="sw" data-set="winbar" aria-label="Win chance"></button></div>
         </div>
       </div>
       <div class="card">
@@ -361,8 +422,13 @@ const homeColleges = (state) => {
           </div>
         </div>
       </div>
+    </div>
+    </div>
+    <div class="group">
+    <h2 class="grouph">Between games</h2>
+    <div class="grid">
       <div class="card" id="cdCard" hidden>
-        <h2>Between games</h2>
+        <h2>Cards</h2>
         <div class="cbody">
           <p class="hint">What shows when no game is on. The cards take turns.</p>
           <div id="cardList"></div>
@@ -395,20 +461,6 @@ const homeColleges = (state) => {
             <p class="hint" id="wxRead" hidden></p>
             <p class="hint">Your town goes to Open-Meteo for the forecast.</p>
           </div>
-        </div>
-      </div>
-    </div>
-    </section>
-
-    <section class="pane" id="pane-customize" data-tab="customize" role="tabpanel" aria-labelledby="tab-customize" hidden>
-    <div class="grid">
-      <div class="card" id="sayCard" hidden>
-        <h2>Banner</h2>
-        <div class="cbody">
-          <p class="hint">Your words over whatever the panel shows, for a few seconds.</p>
-          <textarea id="sayText" class="field" rows="2" maxlength="200" placeholder="Pizza's here!" aria-label="Banner text"></textarea>
-          <div class="ctl"><label for="saySecs">Seconds on screen</label><input type="number" id="saySecs" class="num" min="1" max="600" step="1" value="10"></div>
-          <div class="actions"><button class="btn primary" id="sayGo">Show</button><button class="btn" id="sayStop">Take down</button></div>
         </div>
       </div>
       <div class="card" id="msgCard" hidden>
@@ -448,6 +500,22 @@ const homeColleges = (state) => {
           <button class="btn" id="cdClear" hidden>Clear the countdown</button>
         </div>
       </div>
+    </div>
+    </div>
+    <div class="group" id="whenGroup" hidden>
+    <h2 class="grouph">What plays when</h2>
+    <div class="grid">
+      <div class="card" id="whenCard">
+        <div class="cbody">
+          <div id="whenList"></div>
+          <p class="hint">Read only. Each picture's turns are set on the Pictures tab.</p>
+        </div>
+      </div>
+    </div>
+    </div>
+    <div class="group">
+    <h2 class="grouph">Pages</h2>
+    <div class="grid">
       <div class="card" id="fxCard" hidden>
         <h2>Effect playlists</h2>
         <div class="cbody">
@@ -462,12 +530,8 @@ const homeColleges = (state) => {
           <p class="hint" id="flHome"></p>
           <button class="linkbtn" id="flTown" hidden>Set your town in Weather first</button>
           <div class="ctl"><label for="flRad">Within</label><select id="flRad"></select></div>
-          <div class="ctl"><label for="flFace">Facing<small>Pick the way your window faces to show the plane you can see.</small></label><select id="flFace">
-            <option value="0">Any direction</option><option value="1">North</option><option value="2">Northeast</option><option value="3">East</option>
-            <option value="4">Southeast</option><option value="5">South</option><option value="6">Southwest</option><option value="7">West</option><option value="8">Northwest</option>
-          </select></div>
           <div class="ctl"><label for="flLook">Look<small>How the panel draws the planes.</small></label><select id="flLook">
-            <option value="0">Take turns</option><option value="1">Radar</option><option value="2">Out the window</option><option value="3">Flight board</option>
+            <option value="0">Take turns</option><option value="1">Radar</option><option value="2">Out the window</option><option value="3">Flight board</option><option value="4">The trip</option>
           </select></div>
           <label class="fl" for="flRx">ADS-B receiver<small>Optional. A tar1090 or readsb address on your network, like 192.168.1.50, or a full aircraft.json address.</small></label>
           <input type="text" id="flRx" class="field" maxlength="63" placeholder="192.168.1.50" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -483,43 +547,43 @@ const homeColleges = (state) => {
           <p class="hint"><a href="https://www.adsb.lol/sponsor" target="_blank" rel="noopener">Sponsor adsb.lol</a> &middot; <a href="https://www.adsb.lol/docs/get-started/introduction" target="_blank" rel="noopener">Share your receiver</a></p>
         </div>
       </div>
-      <div class="card" id="f1Card" hidden>
-        <h2>F1</h2>
+    </div>
+    </div>
+    <div class="group">
+    <h2 class="grouph">Schedule</h2>
+    <div class="grid">
+      <div class="card" id="nightCtls" hidden>
+        <h2>Night schedule</h2>
         <div class="cbody">
-          <p class="hint">Pick the scenes the F1 page shows. One stays on screen; two or more take turns.</p>
-          <div class="ctl"><label>Track map<small>Every car as a dot in its team's colour, going round the circuit.</small></label><button class="sw" data-f1="track" aria-label="Track map"></button></div>
-          <div class="ctl"><label>Gap ribbon<small>The whole field on one line, spaced by the gap to the leader.</small></label><button class="sw" data-f1="ribbon" aria-label="Gap ribbon"></button></div>
-          <div class="ctl"><label>Battle cam<small>The closest fight in the top 10, and whether the gap is closing.</small></label><button class="sw" data-f1="battle" aria-label="Battle cam"></button></div>
-          <div class="ctl"><label>Your driver<small>Your driver's place and the cars either side, with the gap to each.</small></label><button class="sw" data-f1="driver" aria-label="Your driver"></button></div>
-          <div class="ctl"><label>Moments<small>Lights out, overtakes at the front and the chequered flag with the podium cut in when they happen.</small></label><button class="sw" data-set="f1moments" aria-label="Moments"></button></div>
-          <div class="ctl"><label for="f1Driver">Follow<small>The driver Your driver shows and overtakes are told for.</small></label><select id="f1Driver"></select></div>
-          <p class="hint" id="f1Status"></p>
+            <div class="ctl"><label>Night schedule<small>Dims or turns off the panel overnight.</small></label><button class="sw" data-set="night" aria-label="Night schedule"></button></div>
+            <div id="nightSet" hidden>
+              <div class="ctl"><label for="nightStart">Starts at</label><input type="time" id="nightStart" class="num time" required></div>
+              <div class="ctl"><label for="nightEnd">Ends at</label><input type="time" id="nightEnd" class="num time" required></div>
+              <div class="ctl"><label>Screen at night<small id="nightScreenHint"></small></label><button class="sw" data-set="nightscreen" aria-label="Screen at night"></button></div>
+              <div class="ctl" id="nightLevelRow"><label for="nightLevel">Night brightness<small id="nightLevelHint"></small></label><input type="range" id="nightLevel" min="1" max="255" step="1"><span class="val" id="nightLevelVal" aria-hidden="true"></span></div>
+            </div>
         </div>
       </div>
-      <div class="card" id="golfpCard" hidden>
-        <h2>Golf page</h2>
+      <div class="card" id="wakeCtls" hidden>
+        <h2>Game-day wake</h2>
         <div class="cbody">
-          <p class="hint">Pick the scenes the Golf page shows. One stays on screen; more take turns.</p>
-          <div class="ctl"><label>Leaderboard<small>The top six racing to the flag, then the day's movers.</small></label><button class="sw" data-golfp="board" aria-label="Leaderboard"></button></div>
-          <div class="ctl"><label>Your golfer<small>The first golfer you follow, while they are on the PGA Tour leaderboard: their place, score and today's round.</small></label><button class="sw" data-golfp="golfer" aria-label="Your golfer"></button></div>
-          <div class="ctl"><label>Course map<small>All 18 holes, with every golfer on the board as a dot on the hole they're playing, while a round is on. On the courses the panel has a map of, it's the real course: map data © OpenStreetMap contributors.</small></label><button class="sw" data-golfp="course" aria-label="Course map"></button></div>
-          <div class="ctl"><label>Hole cam<small>The last hole your golfer (or the leader) finished, replayed from above with their real score on it. ESPN sends the strokes, not the shots, so where each shot lands is drawn to fit.</small></label><button class="sw" data-golfp="holecam" aria-label="Hole cam"></button></div>
-          <div class="ctl"><label>Moments<small>A hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films when a read shows them. ESPN sends the scores, not the shots, so the shots are drawn to fit them.</small></label><button class="sw" data-set="golfmoments" aria-label="Moments"></button></div>
+            <div class="ctl"><label>Game-day wake<small>Turns the panel on before your team plays.</small></label><button class="sw" data-set="wake" aria-label="Game-day wake"></button></div>
+            <div class="ctl" id="wakeLeadRow" hidden><label for="wakeLead">Turns on</label><select id="wakeLead">
+              <option value="5">5 minutes before</option><option value="10">10 minutes before</option><option value="15">15 minutes before</option>
+              <option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option>
+            </select></div>
         </div>
       </div>
-      <div class="card" id="ufcCard" hidden>
-        <h2>UFC</h2>
+      <div class="card" id="afterCard" hidden>
+        <h2>After the game</h2>
         <div class="cbody">
-          <div class="ctl"><label for="ufcCards">Fight cards<small>The bouts the UFC page shows on every card.</small></label><select id="ufcCards">
-            <option value="main">Main event</option><option value="maincard">Main card</option><option value="all">Whole card</option><option value="off">Off</option>
-          </select></div>
-          <div class="sub">Fighters</div>
-          <p class="hint">A fighter you follow shows wherever their bout is on the card, with Fight cards off too.</p>
-          <div id="ufcMine"></div>
-          <input type="search" id="ufcQ" class="field" maxlength="40" placeholder="Search fighters" aria-label="Search fighters" autocomplete="off" spellcheck="false">
-          <div class="tiles" id="ufcFound"></div>
+            <div class="ctl"><label for="afterGame">After the game<small id="afterHint"></small></label><select id="afterGame">
+              <option value="scoreboard">Stay on the scoreboard</option><option value="off">Turn off</option><option value="clock">Show the clock</option><option value="smartboard">Show the Smart board</option><option value="effects">Show effects</option><option value="flights">Show flights</option><option value="weather">Show the weather</option>
+            </select></div>
+            <div class="ctl" id="holidayRow" hidden><label>Holiday effects<small>On July 4, Halloween and December 24 to 26, the effect between games is the holiday's: fireworks, ghosts or falling snow. Your own effect comes back the next day.</small></label><button class="sw" data-set="holidayfx" aria-label="Holiday effects"></button></div>
         </div>
       </div>
+    </div>
     </div>
     </section>
 
@@ -567,12 +631,12 @@ const homeColleges = (state) => {
           <div class="ctl" id="tzpick" hidden><label for="tzsel">Timezone</label><select id="tzsel"></select></div>
           <div class="sub">Startup</div>
           <div class="ctl">
-            <label>Show how to connect when the panel starts<small>Off unless you turn it on. Shows this page's address for a few seconds at startup. Holding the button on the back always shows it, with a code to scan.</small></label>
+            <label>Show how to connect when the panel starts<small>Off unless you turn it on. Shows this page's address for a few seconds at startup. Holding the panel's button always shows it, with a code to scan.</small></label>
             <button class="sw" data-set="bootaddr" aria-label="Show how to connect when the panel starts"></button>
           </div>
-          <div id="backup" hidden>
+          <div id="backup">
             <div class="sub">Backup</div>
-            <p class="hint">Save settings to a file, or copy them to another panel.</p>
+            <p class="hint">Save settings to a file, or copy them to another panel. Your pictures aren't in the file.</p>
             <div class="actions"><button class="btn" id="bkExport">Export settings</button><button class="btn" id="bkImport">Import settings</button></div>
             <input type="file" id="bkFile" accept=".json,application/json" hidden>
             <p class="hint" id="bkNote" role="status" hidden></p>
@@ -636,7 +700,7 @@ const homeColleges = (state) => {
       <details class="card fold" id="matrixCard">
         <summary><h2>Panel size</h2><span class="fsum" id="matrixSum"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
         <div class="cbody">
-          <p class="hint">Only change this if you built your own with one 64x64 panel.</p>
+          <p class="hint">Only change this if you built your own panel.</p>
           <div class="panels" id="panels">
             <button class="panelpick" data-cols="2">
               <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="12" y="6" width="72" height="36" rx="3"/></svg>
@@ -646,8 +710,26 @@ const homeColleges = (state) => {
               <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="30" y="6" width="36" height="36" rx="3"/></svg>
               <span>64x64</span>
             </button>
+            <button class="panelpick" data-cols="4">
+              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="4" y="14" width="88" height="22" rx="3"/><line x1="48" y1="14" x2="48" y2="36"/></svg>
+              <span>256x64</span>
+            </button>
+            <button class="panelpick" data-cols="2x2">
+              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="26" y="2" width="44" height="44" rx="3"/><line x1="26" y1="24" x2="70" y2="24"/></svg>
+              <span>128x128</span>
+            </button>
           </div>
-          <p class="hint">Go by the total size. It doesn't matter how many panels make it. Changing it restarts the panel.</p>
+          <div id="bigRows" hidden>
+            <div class="bigrow" id="bigShowsRow">
+              <label id="bigShowsLabel">Layout</label>
+              <div class="panels" role="radiogroup" aria-labelledby="bigShowsLabel">
+                <button class="panelpick bigpick" role="radio" data-big="game">One game, full screen</button>
+                <button class="panelpick bigpick" role="radio" data-big="scores">Game + other scores</button>
+              </div>
+            </div>
+            <div class="ctl bigrow" id="serpRow" hidden><label>Serpentine<small>Turn on if one panel is mounted upside down because the HUB75 cable between them is short.</small></label><button class="sw" id="serpSw" role="switch" aria-label="Serpentine"></button></div>
+          </div>
+          <p class="hint" id="panelsHint">Two 64x64 side by side count as 128x64. Changing it restarts the panel.</p>
         </div>
       </details>
       <details class="card fold" id="diagCard">
@@ -685,14 +767,14 @@ const homeColleges = (state) => {
       </div>
       <div class="card dangercard">
         <div class="cbody">
-          <p class="hint">Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. Factory reset erases every setting and the saved networks.</p>
+          <p class="hint">Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. Factory reset erases every setting, the saved networks and your pictures, so keep your own copies of those.</p>
           <div class="actions" id="resetActions"></div>
         </div>
       </div>
       <details class="card fold" id="fccCard">
         <summary><h2>FCC information</h2><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
         <div class="cbody">
-          <div class="ctl"><label>Shows the FCC ID on the panel for a minute.</label><button class="btn" id="fccShow">Show on panel</button></div>
+          <div class="ctl"><label>Shows the FCC ID on the panel for about 80 seconds.</label><button class="btn" id="fccShow">Show on panel</button></div>
         </div>
       </details>
     </div>
@@ -802,12 +884,16 @@ const homeColleges = (state) => {
     .observe($("#devname"));
 
   // ---- tabs ------------------------------------------------------------
-  // Home, Teams, Display, Customize and Device. The open one is
-  // in the address (#teams), so a reload stays on it.
+  // Home, Teams, Pictures (only on a panel with a picture library), Display
+  // and Device, the apps' tabs. The open one is in the address (#teams), so a
+  // reload stays on it; an old #customize opens Display, where its cards went.
   const paneTabs = Array.from(document.querySelectorAll(".tabbar [role=tab]"));
   let curPane = "";
+  // What a tab does when it opens: the Pictures tab builds its grid then.
+  const paneOpens = {};
   const showPane = (k) => {
-    if (!paneTabs.some((b) => b.dataset.tab === k)) k = "board";
+    if (k === "customize") k = "display";
+    if (!paneTabs.some((b) => b.dataset.tab === k && !b.hidden)) k = "board";
     if (k === curPane) return;
     curPane = k;
     for (const b of paneTabs) {
@@ -817,8 +903,9 @@ const homeColleges = (state) => {
     }
     for (const p of document.querySelectorAll(".pane")) p.hidden = p.dataset.tab !== k;
     history.replaceState(null, "", k === "board" ? location.pathname + location.search : "#" + k);
+    if (paneOpens[k]) paneOpens[k]();
   };
-  paneTabs.forEach((b, i) => {
+  paneTabs.forEach((b) => {
     b.onclick = () => {
       showPane(b.dataset.tab);
       window.scrollTo(0, 0);
@@ -826,12 +913,15 @@ const homeColleges = (state) => {
     b.onkeydown = (ev) => {
       const step = ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0;
       if (!step) return;
-      const next = paneTabs[(i + step + paneTabs.length) % paneTabs.length];
+      let next = b;
+      do next = paneTabs[(paneTabs.indexOf(next) + step + paneTabs.length) % paneTabs.length]; while (next.hidden);
       next.focus();
       next.click();
     };
   });
-  showPane(location.hash.slice(1));
+  // The Pictures tab shows once the library answers, so the address keeps the ask.
+  let askedPane = location.hash.slice(1);
+  showPane(askedPane);
 
   // ---- helpers ---------------------------------------------------------
   let toastTimer;
@@ -847,6 +937,21 @@ const homeColleges = (state) => {
   // (older builds). Control URLs are /{domain}/{entity name}/{action}, matched
   // against the entity's name, so the name is what goes in the URL.
   const domainOf = (e) => e.domain || String(e.id || "").split(/[\/-]/)[0];
+  // A panel that lost power takes the connection and never answers, so every
+  // post to it gives up after 8 seconds: a tap, the toast after it and the
+  // settings posts queued behind it all wait on the answer. read(r) runs
+  // inside the limit, for an answer whose body is read too.
+  const ANSWER_MS = 8000;
+  const fetchIn = async (url, init, read = (r) => r) => {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), ANSWER_MS);
+    try {
+      return await read(await fetch(url, Object.assign({}, init, { signal: ctl.signal })));
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  const whyNot = (e) => (e.name === "AbortError" ? "no answer" : e.message || "network");
   const post = async (id, action, params, attempt = 0) => {
     const e = ents[id] || { id };
     const domain = domainOf(e);
@@ -855,16 +960,18 @@ const homeColleges = (state) => {
       ? "?" + Object.entries(params).map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&")
       : "";
     try {
-      const r = await fetch(`/${domain}/${encodeURIComponent(target)}/${action}${qs}`, { method: "POST" });
+      const r = await fetchIn(`/${domain}/${encodeURIComponent(target)}/${action}${qs}`, { method: "POST" });
       if (!r.ok) throw new Error("HTTP " + r.status);
       return true;
     } catch (e) {
-      if (attempt < 1) {
-        // The device only has a handful of sockets; a busy moment is normal.
+      const why = whyNot(e);
+      // The device only has a handful of sockets; a busy moment is normal.
+      // 8 seconds of silence isn't, and gets no second try.
+      if (attempt < 1 && why !== "no answer") {
         await new Promise((res) => setTimeout(res, 500));
         return post(id, action, params, attempt + 1);
       }
-      toast("Device did not respond (" + (e.message || "network") + "). Try again.");
+      toast("Device did not respond (" + why + "). Try again.");
       return false;
     }
   };
@@ -900,11 +1007,13 @@ const homeColleges = (state) => {
       return lbText(m);
     },
     // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
-    flrad: Number, flface: Number, fllook: Number, flrx: String,
+    flrad: Number, flface: Number, fllook: Number, flempty: Number, fliss: (v) => v === "1", flrx: String,
+    flrare: Number, flkind: Number,
     golfscenes: String, golfmoments: (v) => v === "1",
     ufccards: String, ufcfighters: String,
-    f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(),
+    f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(), f1look: Number,
     live: (v) => v.split(",").filter(Boolean),
+    livesp: String,
     // An athlete's name rides after the id; a list sent without one keeps the name the panel has.
     favs: (v) => v.split(",").filter(Boolean).map((k) => {
       const r = ref(k);
@@ -928,7 +1037,7 @@ const homeColleges = (state) => {
     msg: String, msgurl: String, msgevery: Number, nick: String,
     hook: String, pregame: Number,
     night: (v) => v === "1", nightscreen: (v) => v === "1", nightstart: String, nightend: String, nightlevel: Number,
-    wake: (v) => v === "1", wakelead: Number, after: String, holidayfx: (v) => v === "1",
+    wake: (v) => v === "1", wakelead: Number, after: String, holidayfx: (v) => v === "1", takeover: (v) => v === "1",
   };
   const sameForm = {
     mode: (a, b) => (a || 0) === (b || 0),
@@ -941,21 +1050,47 @@ const homeColleges = (state) => {
     cards: (a, b) => (a || []).map((c) => c.id + ":" + c.on).join() === (b || []).map((c) => c.id + ":" + c.on).join(),
   };
   const same = (k, a, b) => (sameForm[k] ? sameForm[k](a, b) : a === b);
+  // A playlist's teams are places in one list of favorites: the panel's
+  // (D.favs) for its playlists, the page's at the tap for held ones. While
+  // a moved or removed favorite is held, those places name other teams in
+  // S.favs, so each team is found again by key there. The places are sorted,
+  // as the panel and stateForm.lists list them.
+  const replaceLists = (ls, from, to) => ls.map((l) => Object.assign({}, l, {
+    f: l.f.map((i) => (from[i] ? to.indexOf(from[i]) : -1)).filter((i) => i >= 0).sort((a, b) => a - b),
+  }));
   const overlay = () => {
     if (!D) return;
     S = Object.assign({}, D);
     for (const k of Object.keys(held)) S[k] = held[k].v;
+    const from = held.lists ? held.lists.slots : (D.favs || []).map(refKey);
+    const to = (S.favs || []).map(refKey);
+    if (S.lists && from.join() !== to.join()) S.lists = replaceLists(S.lists, from, to);
     game = S.game || null;
   };
 
+  // Each read is a copy of the whole document on the panel's one web server
+  // task, the one that also takes saves, so the page reads only when it needs
+  // to. The board's events ask for most reads; the poll is the fallback for a
+  // missed one, so it runs only after 15 s with no read. A hidden tab reads
+  // nothing and catches up once when it's shown again.
+  const POLL_MS = 15000;
   let stateTimer = null;
+  let stateTimerPost = false;
+  let pollTimer = null;
   let stateInflight = false;
   let stateAgain = false;
-  const fetchState = async () => {
+  let stateLanded = 0;
+  let stateMissed = false;
+  // post: this read is to read back a post the panel answered.
+  const fetchState = async (post = false) => {
     if (stopped) return;
-    // A read asked for during another one runs after it, so it sees the latest post.
-    if (stateInflight) { stateAgain = true; return; }
+    if (document.hidden) { stateMissed = true; return; }
+    // A read asked for during another one runs after it only to read back a
+    // post: the one in flight may have left before the panel applied it.
+    // Anything else gets what the read in flight brings back.
+    if (stateInflight) { if (post) stateAgain = true; return; }
     stateInflight = true;
+    clearTimeout(pollTimer);
     const left = Date.now();
     // A panel that lost power never closes the connection, so give up on it.
     const ctl = new AbortController();
@@ -974,6 +1109,7 @@ const homeColleges = (state) => {
         const ages = D.ages;
         if (ages) {
           if (D.wx && D.wx.read_s !== undefined && ages.wx_read_s !== undefined) D.wx.read_s = ages.wx_read_s;
+          if (D.wx && ages.wx_wait_s !== undefined) D.wx.wait_s = ages.wx_wait_s;
           if (D.fl && ages.fl_read_s !== undefined) {
             D.fl.read_s = ages.fl_read_s;
             D.fl.wait_s = ages.fl_wait_s;
@@ -987,7 +1123,11 @@ const homeColleges = (state) => {
         }
         overlay();
         renderAll();
-        if (Object.values(held).some((h) => h.ack)) scheduleState(APPLY_MS + 100);
+        // A follow-up read already on its way (stateAgain) left after the post too.
+        if (Object.values(held).some((h) => h.ack)) { if (!stateAgain) scheduleState(APPLY_MS + 100); }
+        // A panel just started answers before its first build, without the
+        // settings, and the board may say nothing new for a while.
+        else if (D.mode === undefined) scheduleState(1000, false);
       }
     } catch (_) {
       // The poll comes back around.
@@ -995,9 +1135,27 @@ const homeColleges = (state) => {
     }
     clearTimeout(timer);
     stateInflight = false;
-    if (stateAgain) { stateAgain = false; fetchState(); }
+    stateLanded = Date.now();
+    pollTimer = setTimeout(fetchState, POLL_MS);
+    if (stateAgain) { stateAgain = false; fetchState(true); }
   };
-  const scheduleState = (ms) => { clearTimeout(stateTimer); stateTimer = setTimeout(fetchState, ms); };
+  // A read in ms. Every call reads back a post except the board's events,
+  // which pass post false. A post's read-back survives an event read
+  // scheduled over it.
+  const scheduleState = (ms, post = true) => {
+    clearTimeout(stateTimer);
+    stateTimerPost = stateTimerPost || post;
+    stateTimer = setTimeout(() => {
+      const p = stateTimerPost;
+      stateTimerPost = false;
+      fetchState(p);
+    }, ms);
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !stateMissed) return;
+    stateMissed = false;
+    fetchState();
+  });
   // Playlists run to about 5 KB, past the 512 bytes the panel takes in a URL
   // (and ESPHome reads a form body in one piece, so a long one can arrive cut
   // short). They go to the settings import instead, which reads a JSON body
@@ -1038,26 +1196,19 @@ const homeColleges = (state) => {
     return ["/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(doc) }];
   };
   const postSet = async (params, attempt = 0) => {
-    // A panel that lost power never answers; the next post in the queue
-    // can't wait on it forever.
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 8000);
     let why = "";
     try {
       const [url, opts] = setRequest(params);
-      const r = await fetch(url, Object.assign({ signal: ctl.signal }, opts));
+      const r = await fetchIn(url, opts, async (r) => ({ ok: r.ok, status: r.status, no: r.status === 409 && (await r.json().catch(() => ({}))) }));
       if (r.ok) return true;
       // The panel said no and why (celebnow): its words, and no second try.
-      if (r.status === 409) {
-        const j = await r.json().catch(() => ({}));
-        toast(j.error || "The panel can't do that now.");
+      if (r.no) {
+        toast(r.no.error || "The panel can't do that now.");
         return false;
       }
       why = "HTTP " + r.status;
     } catch (e) {
-      why = e.name === "AbortError" ? "no answer" : e.message || "network";
-    } finally {
-      clearTimeout(timer);
+      why = whyNot(e);
     }
     // A busy moment gets one more try; 8 seconds of silence doesn't.
     if (attempt < 1 && why !== "no answer") {
@@ -1071,6 +1222,16 @@ const homeColleges = (state) => {
   // retry) never lands after a later one. The device applies them on its main
   // loop, so re-read shortly after.
   let setQueue = Promise.resolve();
+  // A redraw that throws still reports the error, after the post and its
+  // answer have gone through.
+  const redraw = () => {
+    try {
+      overlay();
+      renderAll();
+    } catch (e) {
+      setTimeout(() => { throw e; });
+    }
+  };
   // also: settings the panel changes by itself for this post, held the same
   // way but not posted.
   const setGD = (params, also) => {
@@ -1081,13 +1242,15 @@ const homeColleges = (state) => {
       if (!stateForm[k]) continue;
       mine[k] = held[k] = { v: stateForm[k](String(hold[k])), ack: 0 };
     }
+    // The favorites its places count in (overlay).
+    if (mine.lists) mine.lists.slots = favSlots.slice();
     // A league list turns automatic off and an empty one turns it back on.
     // The automatic list itself is the device's to work out, so hold only the flag.
     if (mine.live) {
       mine.live_auto = held.live_auto = { v: !mine.live.v.length, ack: 0 };
       if (!mine.live.v.length) { delete mine.live; delete held.live; }
     }
-    if (Object.keys(mine).length) { overlay(); renderAll(); }
+    // The post is queued before the redraw, so a drawing bug can't stop a save.
     const run = setQueue.then(() => postSet(params)).then((ok) => {
       for (const k of Object.keys(mine)) {
         if (held[k] !== mine[k]) continue;  // a later tap posted this key again
@@ -1096,31 +1259,43 @@ const homeColleges = (state) => {
       }
       if (!ok) {
         // A redraw skips the box with the focus, and a dropdown keeps it after
-        // a choice (a number box after Enter). So the box this came from gives
-        // it up for the redraw, or it would keep what the panel never got.
-        const box = from === document.activeElement && from.matches("select, input[type=number]") && from;
+        // a choice (a number box after Enter, a slider, time or day box after
+        // a change). So the box this came from gives it up for the redraw, or
+        // it would keep what the panel never got.
+        const box = from === document.activeElement
+          && from.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") && from;
         if (box) box.blur();
-        overlay();
-        renderAll();
+        // The playlist, effect playlist and remote cards redraw only when
+        // their signature changes, and they skipped the redraw the tap made
+        // (the focus was in them). Back on the panel's value, the signature
+        // matches again, so forget it or they'd keep the tapped choice.
+        listSig = fxSig = remoteSig = "";
+        redraw();
         if (box && box.isConnected) box.focus({ preventScroll: true });
       }
       scheduleState(APPLY_MS + 100);
       return ok;
     });
     setQueue = run;
+    if (Object.keys(mine).length) redraw();
     return run;
   };
   // The rest of an action's params go as a form body: a banner can pass the
   // 512 bytes the panel takes in an address, and the panel reads a body first.
+  // true once the panel has answered, so a toast that says it happened waits for that.
   const doAction = async (name, params) => {
+    let why;
     try {
       const init = { method: "POST" };
       if (params) Object.assign(init, { headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: qs(params) });
-      const r = await fetch("/gameday/action?do=" + encodeURIComponent(name), init);
-      if (!r.ok) throw new Error("HTTP " + r.status);
+      const r = await fetchIn("/gameday/action?do=" + encodeURIComponent(name), init);
+      if (r.ok) return true;
+      why = "HTTP " + r.status;
     } catch (e) {
-      toast("Device did not respond (" + (e.message || "network") + ")");
+      why = whyNot(e);
     }
+    toast("Device did not respond (" + why + ")");
+    return false;
   };
 
   // Every ping calls this. A panel that stops answering says so on the board.
@@ -1216,18 +1391,163 @@ const homeColleges = (state) => {
   // What the board says while the panel shows a page other than the
   // Scoreboard, by the page's name in Select Page. A page without a line here
   // reads "Showing <its name>".
-  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather", F1: "Showing F1", Golf: "Showing golf", UFC: "Showing UFC", "Score ticker": "Showing the score ticker" };
+  const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather" };
   // The board stands in for the panel's screen: its game on the Scoreboard,
   // the Smart board's rows on that page, and the page's name on any other.
   // Before the entity arrives (or on the Scoreboard) it draws the game.
+  // ---- the panel's screen, live (GET /gameday/screen, screen_mirror.h) ----
+  // While a page other than the Scoreboard is up, the board shows the panel's
+  // own pixels, read twice a second while this tab is in view. The answer is
+  // RGB565, little-endian, X-Frame-Size "WxH"; ?seq= with the last
+  // X-Frame-Seq gets 204 when nothing changed. Firmware from before the
+  // route answers 404, and the board keeps the page's name. Effects is drawn
+  // outside the panel's own pages, so there is no picture of it to read: the
+  // board says which effect is playing instead. A dark panel (Panel on off,
+  // or the night's screen-off) draws nothing, and the answer is
+  // {"drawn":"dark"} in place of the last lit picture: the board says so.
+  const MIRROR_MS = 500;
+  const mirror = { want: false, seq: "", timer: 0, busy: false, gone: false, shown: false, dark: false, buf: null, w: 0, h: 0 };
+  const mirrorDark = (dark) => {
+    if (dark === mirror.dark) return;
+    mirror.dark = dark;
+    if (dark) {
+      mirrorShow(false);
+      mirror.buf = null;
+      mirror.seq = "";
+    }
+    renderPage();
+  };
+  const mirrorCanvas = $("#mirror");
+  const mirrorShow = (on) => {
+    mirror.shown = on;
+    mirrorCanvas.hidden = !on;
+    $("#mirrorTag").hidden = !on;
+    $("#board").classList.toggle("mirrored", on);
+  };
+  // Each pixel a round LED, the size the board's width allows, no taller
+  // than 384 CSS pixels for a square screen.
+  const mirrorDraw = () => {
+    const { buf, w, h } = mirror;
+    if (!buf) return;
+    // Under 2 pixels an LED (a 256 wide screen on a phone), the LEDs shrink
+    // to whatever fits, so the whole screen shows.
+    const room = Math.max(160, $("#board").clientWidth - 36);
+    const whole = Math.min(Math.floor(room / w), Math.floor(384 / h), 8);
+    const p = whole >= 2 ? whole : Math.min(room / w, 384 / h);
+    const dpr = window.devicePixelRatio || 1;
+    const cw = w * p, ch = h * p;
+    if (mirrorCanvas.width !== Math.round(cw * dpr) || mirrorCanvas.height !== Math.round(ch * dpr)) {
+      mirrorCanvas.width = Math.round(cw * dpr);
+      mirrorCanvas.height = Math.round(ch * dpr);
+      mirrorCanvas.style.width = cw + "px";
+      mirrorCanvas.style.height = ch + "px";
+    }
+    const g = mirrorCanvas.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, cw, ch);
+    const r = p * 0.42;
+    // The dark LEDs first, in one path, then each lit one in its color.
+    g.fillStyle = "#0d1015";
+    g.beginPath();
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (buf[y * w + x]) continue;
+        g.moveTo(x * p + p / 2 + r, y * p + p / 2);
+        g.arc(x * p + p / 2, y * p + p / 2, r, 0, 2 * Math.PI);
+      }
+    }
+    g.fill();
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const v = buf[y * w + x];
+        if (!v) continue;
+        g.fillStyle = `rgb(${((v >> 11) * 255 / 31) | 0},${(((v >> 5) & 63) * 255 / 63) | 0},${((v & 31) * 255 / 31) | 0})`;
+        g.beginPath();
+        g.arc(x * p + p / 2, y * p + p / 2, r, 0, 2 * Math.PI);
+        g.fill();
+      }
+    }
+  };
+  const mirrorNext = (ms) => {
+    clearTimeout(mirror.timer);
+    mirror.timer = mirror.want && !mirror.gone ? setTimeout(mirrorRead, ms) : 0;
+  };
+  const mirrorRead = async () => {
+    if (!mirror.want || mirror.gone || mirror.busy) return;
+    if (document.hidden) return mirrorNext(MIRROR_MS);
+    mirror.busy = true;
+    let wait = MIRROR_MS;
+    const ctl = new AbortController();
+    const kill = setTimeout(() => ctl.abort(), 4000);
+    try {
+      const r = await fetch("/gameday/screen?seq=" + encodeURIComponent(mirror.seq), { cache: "no-store", signal: ctl.signal });
+      if (r.status === 404) {
+        mirror.gone = true;
+        mirrorShow(false);
+      } else if (r.status === 409) {
+        wait = 300;  // the panel starts copying on its next loop
+      } else if (r.ok && (r.headers.get("Content-Type") || "").startsWith("application/json")) {
+        const doc = await r.json().catch(() => ({}));
+        if (mirror.want) mirrorDark(doc.drawn === "dark");
+      } else if (r.ok && r.status !== 204) {
+        if (mirror.want) mirrorDark(false);
+        const size = /^(\d+)x(\d+)$/.exec(r.headers.get("X-Frame-Size") || "");
+        const data = await r.arrayBuffer();
+        const w = size ? +size[1] : 0, h = size ? +size[2] : 0;
+        if (w > 0 && h > 0 && data.byteLength === w * h * 2) {
+          mirror.buf = new Uint16Array(data);  // little-endian, as the panel keeps it
+          mirror.w = w;
+          mirror.h = h;
+          mirror.seq = r.headers.get("X-Frame-Seq") || "";
+          if (mirror.want) {
+            mirrorShow(true);
+            mirrorDraw();
+          }
+        }
+      }
+    } catch (e) {
+      wait = 2000;
+    }
+    clearTimeout(kill);
+    mirror.busy = false;
+    mirrorNext(wait);
+  };
+  const mirrorWant = (on) => {
+    if (on === mirror.want) return;
+    mirror.want = on;
+    mirror.seq = "";
+    if (!on) {
+      mirrorShow(false);
+      mirror.buf = null;
+      mirror.dark = false;
+    }
+    mirrorNext(0);
+  };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) mirrorNext(0); });
+  window.addEventListener("resize", () => { if (mirror.shown) mirrorDraw(); });
+
+  // How the fold line under Showing names a page other than the Scoreboard.
+  const PAGE_UP = { Clock: "the clock", Effects: "an effect", "Smart board": "the Smart board" };
   const renderPage = () => {
     const page = entValue("Select Page");
     const away = !!page && page !== "Scoreboard";
     const on = page === "Smart board";
+    const fx = page === "Effects";
+    mirrorWant(away && !fx);
+    // Up next, the mode buttons and their bars are about the Scoreboard: on
+    // another page they fold into one line with the way back.
+    $("#sportsHome").hidden = away;
+    $("#sportsFold").hidden = !away;
+    $("#sportsFoldText").textContent = away ? "Your teams and Live games wait down here while " + (PAGE_UP[page] || page) + " is up." : "";
     $("#board").classList.toggle("away", away);
-    $("#pageView").hidden = !away || on;
-    $("#pageView").textContent = away && !on ? PAGE_WORDS[page] || "Showing " + page : "";
-    $("#sbView").hidden = !on;
+    const effect = fx && entValue("Effect");
+    const dark = away && !fx && mirror.dark;
+    $("#pageView").hidden = !away || (on && !dark);
+    $("#pageView").textContent = !away || (on && !dark) ? ""
+      : dark ? "The panel's screen is off"
+      : effect ? "Playing the " + effect + " effect" : PAGE_WORDS[page] || "Showing " + page;
+    $("#sbView").hidden = !on || dark;
     if (!on) return;
     let any = false;
     $("#sbView").querySelectorAll(".sbrow").forEach((row, i) => {
@@ -1401,8 +1721,11 @@ const homeColleges = (state) => {
   const renderLiveChips = () => {
     const host = $("#liveChips");
     const on = liveKeys();
+    // F1, Golf and UFC (livesp): with one on, the board puts that sport up
+    // while a race, a round or a bout is on, taking turns with the live game.
+    const sp = String(S.livesp || "").split(",").filter(Boolean);
     if (host.children.length) {
-      for (const b of host.children) setOn(b, on.includes(b.dataset.lg), "aria-pressed");
+      for (const b of host.children) setOn(b, b.dataset.sp ? sp.includes(b.dataset.sp) : on.includes(b.dataset.lg), "aria-pressed");
       return;
     }
     for (const lg of Object.keys(LEAGUES)) {
@@ -1422,6 +1745,22 @@ const homeColleges = (state) => {
       };
       host.appendChild(b);
     }
+    if (S.livesp === undefined) return;
+    for (const [key, name] of [["f1", "F1"], ["golf", "Golf"], ["ufc", "UFC"]]) {
+      const b = el("button", "chip", name);
+      b.dataset.sp = key;
+      setOn(b, sp.includes(key), "aria-pressed");
+      b.onclick = () => {
+        // From the value as it is now (a tap held until the panel has it),
+        // in the panel's order, so the state reads back the same text.
+        const cur = String(S.livesp || "").split(",").filter(Boolean);
+        const on = cur.includes(key) ? cur.filter((k) => k !== key) : cur.concat([key]);
+        const params = { livesp: ["f1", "golf", "ufc"].filter((k) => on.includes(k)).join(",") };
+        if (String(S.mode || 0) !== "5") params.mode = 5;
+        setGD(params);
+      };
+      host.appendChild(b);
+    }
   };
   const renderMode = () => {
     if (!S) return;
@@ -1435,7 +1774,18 @@ const homeColleges = (state) => {
     if (document.activeElement !== rotateInput) rotateInput.value = String(rotateSecs());
     if (document.activeElement !== favRotate) favRotate.value = String(rotateSecs());
     if (document.activeElement !== lockonInput) lockonInput.value = S.lockon || 15;
-    if (document.activeElement !== releaseSelect) releaseSelect.value = String(S.release || 30);
+    if (document.activeElement !== releaseSelect) {
+      // The app, a backup or a request can save any time from 30 s to an
+      // hour (45, 240): shown as its own choice, in order, not as a blank.
+      const v = String(S.release || 30);
+      if (!Array.from(releaseSelect.options).some((o) => o.value === v)) {
+        const w = Number(v);
+        const o = el("option", null, w < 60 ? w + " s" : Math.floor(w / 60) + " min" + (w % 60 ? " " + (w % 60) + " s" : ""));
+        o.value = v;
+        releaseSelect.insertBefore(o, Array.from(releaseSelect.options).find((x) => Number(x.value) > w) || null);
+      }
+      releaseSelect.value = v;
+    }
     // Firmware without the setting sends no celebrate key: it celebrates in full.
     if (document.activeElement !== celebrateSelect) celebrateSelect.value = String(S.celebrate === undefined ? 2 : S.celebrate);
     // Firmware without the setting sends no records key: it shows them always.
@@ -1448,7 +1798,9 @@ const homeColleges = (state) => {
     if (document.activeElement !== liveCollide) liveCollide.value = String(S.collide || 0);
     if (favs) {
       const set = (S.next || []).filter((n) => n.t && n.t.id).length;
-      const shown = (S.next || []).find((n) => n.slot === S.shown);
+      // Only a favorite's row: the team's upcoming games ride in next too,
+      // with no slot, and shown is left out outside Favorite teams.
+      const shown = (S.next || []).find((n) => n.t && n.slot === S.shown);
       const playing = playingList();
       // Says why the board shows what it does. Locked covers the lead-in
       // before kickoff and the stretch after the final, not only the game.
@@ -1488,8 +1840,8 @@ const homeColleges = (state) => {
   // order the panel shows them), and the rest behind Add a card. A card newer
   // firmware adds shows with no change here. A card with nothing to show yet
   // is greyed with what it needs. The cards you make (the date countdown, the
-  // message card, pictures) are switched on the Customize tab, where they are
-  // made, and only named here.
+  // message card, pictures) are switched on their own cards below the list,
+  // where they are made, and only named here.
   const cardAbout = {
     next: "The next game's board: the teams, the day and the time.",
     clock: "The time in your team's colors, when no game is coming up for weeks. With Next game off, the clock shows instead of the next game.",
@@ -1502,6 +1854,7 @@ const homeColleges = (state) => {
     golf: "The tournament leaderboard between games: the top ten and the golfers you follow, a page every 5 seconds, every 10 minutes. Pick the tours here; following a golfer adds their tour too.",
   };
   const OWN_CARDS = { custom: "the date countdown", message: "the message card", picture: "your pictures" };
+  const OWN_CARD_EL = { custom: "#cdOwnCard", message: "#msgCard", picture: "#picCard" };
   const CARD_GROUPS = [["Game info", ["next", "countdown", "clock", "gameleaders"]], ["Sports news", ["top25", "news", "golf"]]];
   const CARD_ICONS = {
     next: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
@@ -1606,7 +1959,8 @@ const homeColleges = (state) => {
     const cards = S.cards;
     renderOwnCards(cards);
     renderGolfChips();
-    const key = cards.map((c) => [c.id, c.on, c.ok, c.hint].join(":")).join();
+    // The library's answer moves the pictures' switch to its own tab.
+    const key = libOn() + "|" + cards.map((c) => [c.id, c.on, c.ok, c.hint].join(":")).join();
     if (key === cardsKey) return renderAddSheet();
     cardsKey = key;
     // Moving a card's controls takes the focus off them (the town being
@@ -1652,8 +2006,14 @@ const homeColleges = (state) => {
     const own = cards.filter((c) => c.on && OWN_CARDS[c.id]).map((c) => OWN_CARDS[c.id]);
     if (own.length) {
       const also = el("p", "hint also", "Also taking turns: " + own.join(", ").replace(/, ([^,]*)$/, " and $1") + ". ");
-      const go = el("button", "linkbtn", "Change them under Customize");
-      go.onclick = () => { showPane("customize"); window.scrollTo(0, 0); };
+      // A picture library has its own tab, with the pictures' switch on it.
+      const tab = libOn() && own.length === 1 && OWN_CARDS.picture === own[0] ? "pictures" : "display";
+      const go = el("button", "linkbtn", tab === "pictures" ? "Change them under Pictures" : "Change them below");
+      go.onclick = () => {
+        if (tab === "pictures") { showPane(tab); window.scrollTo(0, 0); return; }
+        const first = cards.find((c) => c.on && OWN_CARDS[c.id] && !$(OWN_CARD_EL[c.id]).hidden);
+        if (first) $(OWN_CARD_EL[first.id]).scrollIntoView({ block: "start" });
+      };
       also.appendChild(go);
       host.appendChild(also);
     }
@@ -1671,7 +2031,7 @@ const homeColleges = (state) => {
       if (sel) had.setSelectionRange(sel[0], sel[1]);
     }
   };
-  // The Show between games switch on each Customize card.
+  // The Show between games switch on the cards you make.
   const renderOwnCards = (cards) => {
     for (const row of document.querySelectorAll(".cardsw")) {
       const c = cards.find((x) => x.id === row.dataset.card);
@@ -1756,7 +2116,6 @@ const homeColleges = (state) => {
   const FL_MI = [5, 10, 15, 25, 50];
   const FL_KM = [10, 15, 25, 40, 80];
   const flRad = $("#flRad");
-  const flFace = $("#flFace");
   const flLook = $("#flLook");
   const flRx = $("#flRx");
   const rxSeen = { flrx: null };
@@ -1765,7 +2124,6 @@ const homeColleges = (state) => {
   // A receiver address or key the panel takes: printable, no spaces, 63 at most.
   const flTextOk = (v) => v.length <= 63 && /^[!-~]*$/.test(v);
   flRad.onchange = () => setGD({ flrad: flRad.value });
-  flFace.onchange = () => setGD({ flface: flFace.value });
   flLook.onchange = () => setGD({ fllook: flLook.value });
   const postRx = () => {
     const v = flRx.value.trim();
@@ -1800,17 +2158,275 @@ const homeColleges = (state) => {
     $("#town").focus();
   };
   $("#flTown").onclick = openTown;
-  $("#wxpTown").onclick = openTown;
-  // Under Showing while Weather is up: what it shows, or that it needs a town.
-  const renderWeatherPage = () => {
-    if (!S) return;
-    const noTown = !S.town;
-    $("#wxpHint").textContent = noTown
-      ? "Weather shows the forecast for your town. Set your town first."
-      : "Weather stays up, through restarts too, until you pick another page." + (S.wx && S.wx.place ? " The forecast for " + S.wx.place + "." : "");
-    $("#wxpTown").textContent = noTown ? "Set your town" : "Change your town";
+  $("#sportsBack").onclick = () => post(byName["Select Page"], "set", { option: "Scoreboard" });
+  $("#flGo").onclick = () => { showPane("display"); $("#flCard").scrollIntoView({ block: "start" }); };
+
+  // ---- Weather and Flights set up under Showing ---------------------------
+  // The page picked is set up where it was picked: its town (found by the
+  // panel from its internet address, townguess, or asked for here) and its
+  // settings as chips that post as they're tapped, the panel redrawing at
+  // once. The same settings stay in their cards under Display.
+  // A row of chips for one setting: opts [value, label]; get reads the
+  // state's value, post sends a new one.
+  const chipRow = (host, opts, get, post) => {
+    host.textContent = "";
+    const chips = opts.map(([v, label]) => {
+      const c = el("button", "chip", label);
+      c.type = "button";
+      c.onclick = () => { post(v); paint(); };
+      host.appendChild(c);
+      return [String(v), c];
+    });
+    const paint = () => {
+      const now = String(get());
+      chips.forEach(([v, c]) => { c.classList.toggle("on", v === now); c.setAttribute("aria-pressed", v === now ? "true" : "false"); });
+    };
+    return paint;
   };
-  $("#flGo").onclick = () => { showPane("customize"); $("#flCard").scrollIntoView({ block: "start" }); };
+  // Each look as the panel draws it on 128x64, read from a test panel's own
+  // screen (GET /gameday/screen): what a tap on the tile puts up.
+  const LOOK_PICS = {
+    wx1: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAkFBMVEX////Nys3/vlpqnuNzfZRZhLxicYtRdahaZXtGaZpJWXRCUGVBTGpBTGI5TGI5SGI5RF4xRFoxQFoxPFoxPFIpPFIpOFIpOEopNFIpNEogNFIgNEogMEogMEEgLEogLEEYLEoYLEEYKEoYKEEYKDkGKg8VITwAIggAHBgAHAgQGDEQGCkAGAgAEQQACAAABBCSMD2hAAAGOElEQVR42sVYiXbiOBCUaYSDJw7YSZyYeAjM8ZZlduP//7tVHzp9BJJ5O/XAklrdqrLUwsLq10Uop/Drs/Fqxj9o930fhm0I0woG8QmCeFWmTqG741dK9RsbtnEIaebiPekgngT0yQ32EZDfFE5BCEcyt0Ih/SBelefz2dxgLEAF6M8zAswQZ8TkGnPnZhoKR5gXUFoBNWGzqR2sgpk1dvw+Jor3AoI1wraAeygH6hGwAEu6NBjkyLkM6QfxarPBKeb5RUYqXcpJrTYdk0MsGbZcJjlynqZHqHpTfnECEiHWQp73Al/Der0cIsmR+XhVb29vkWZrGljW262Xt7U99cM4xviXSx+/NaPPxtfq4eH2DmmwaUuHXiyPU0C6FcOWK2NyA1S3d7dz8Y+PqnngiR4TQPzG0iBeBL728uLpLbUUBDMCJuBMvDGrptnSRKOPLQXMv9lWTRgUYhmzD2CWYDsXbxSYXbDltTdNLH0n89cVLmEXA2y5Wt0whFF7cmAFYTwMBug6VUvy3bdti2VrIfyYtI/5Q9e9CrAGUoeEn1nDKsc/JvG+Xinsdj88VHZ7BDdMljzcN41umtcRLAHJi6IQztUKlj4taTY4vhmPf32t75WsffDTy13Eb7MB2naEfrkidhIgiQBBUgAlRo7x7Vi8ASZh2z49TQnAlXh62u06I6D9Lnh95RI5iL8s470QClgtNcZ3I/EIFNDRcvfBErAD1jtKhpevBl33I4Hw48898d+kMOtjBMBUvIHJ9E6ZRDwc1h3pQlIrjgRgp+TMVwnSP9bCj8vPD78xeoaZhyQ+BCpT3w7H41EfD4cRAYcDdh4O376ZrBQ7fM95BXD8sszxcWD5zYTYspD6Ko0Pgcmujggw3xEBxxBOAFB5w/OvjQDmLzy0LXmDRvEh0KxkVEe6DgREzqkAyr8aatoMIX0goLjRtBWC+HRMFRqQNJ8QkIImoK5haTcDJySVwKlRgKnyz/T0OLEAAwjqcwKQLa9bzn9htwBbWgGrNHo9EGAtOXy/EIZAt638GnjyPD4dAm2FgYLcC5AU01LC8UKsyVnyT9hMQpaaSwOSUsh2dDEpjUosMEcYQrMAzn/LaQCuhhukLEMBekzAmp88iH2ApLnfa7FggV/YY+SN7MY6/CdDDZFSyi8CjQH7IZSmQRcGsYBFIgDEggV+Ya9JAO9GGoGHMUWPl9Y8QKyAYkYA8KADEF0wM+At4g/cS7uRLAu58oeeI7gIpROg3xOwcLfBAqKZEQELngHmwl5KOtHcpwLamnZGUawnZwAfOI4zugu005B8diJLRx3eq0cBdY1PVJp2UUF1BgrQZaHjgxhizUcyGbvvxwTwyoYCOhaAVi+AT3B41z0x42D2ZIeJCGXCTdAsgI6fi56uNBELOx10LpWKc6LCyiRPOcD2tkeOtOvg7AvrNfiW7WGT2hmYML76lfR5SX22Wwq7zj2Zds66c947vQugw5atA13Vs4EJw2uUhL2vPhPIgr4uW7jbdaJnL+3nZ3gOAGEr6nnmQykfP8NdGDT8/xSsD/p9Zw+Nd4fgH04DYcvW6bjaqOaPQbOAsT+M+eN1uNafAfzndKxLXzmU/pAkEWBeE+T3CeD+KuTkH42i3w+SEv8ban6GMbAG9VXQYJ+++fChPBnkXtEYb3oHJSp6V7sY4K76cgHWQ1VVBUiqev9ujPRUFwPcFa4NqioUUIkAp4I+1QcAVX5tiAigm5frJwRUlR61njysySo1b0g2J2aky8YJoJdsLm5zIWBoOiVgq7avatHkckD1J1wDamJHMQwcQz4t4DSKwJEFePg6duSJhrtxaPPN7wYepxncgTip2A5xU5OGcCpGBcDJ+l2O4jQq4DTQo0+naPhiQM+y9ZUCcrkfNSvSzslP/dMiN98vDpNz986oXvCoAKb661Kw++lD+KkcX8z4N+KfS0CeQz3jioZUKmL0lP8i3qaRuRp5zugZImJSEeOAMsuydwRk3oUqWSZ6jN1c6JMgYlJvb+/dZ4afTEbP+BKwhs4ZX97CsGyW4R0BdFN+YK8nmgGvI6j+JgEhdyZ6siwUEEyCTFKoLPH8tAA3DWMCssGKfF6AX/k0Edyd+iXIJDmy3yjgf8AfF/AfHuJSxiZjCmkAAAAASUVORK5CYII=",
+    wx2: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAMFBMVEX////Nys3/vlqsts17sv+UobRSqv+DkaRqmd5zfZRSgb1ibYNBaZRKWXM5SGIAAADlFXK6AAAC4UlEQVR42sWXzW7aQBSFPzuRKouQuih7RsO+ZsE2EuoL5BWyqpfxNk/Asmx5jz5ApG4jFXXvyOqq6iIKhuK0ItwujI1tsDHQn1lYM2Pf43vOHN8ZG8JxzeRfA0yMIwHaYufGp7sCjJVI8Ys3FSsCzPqc3e2TkSGZUM4+9iGPkGYg8WViy3aAWX89eV8BULoKmfhcP+Ff5pdEg1kCqFgGswM06GEqWH5VwDLIqGBIJvNyCjNMFb+/yhuT1+VOjENXTZcA2E+lGvR1jsJF7QQSALMOBVvKPyaVp2DWTiBdRpWjoHr3ORMYUpbAKoNekYLu7VUPZnqDgk7cKCJCRdk6BXinihQeuNgjg7naWAVdu9LEz22hwHU9gFPg2mSTgvpePwPz71DITEhJPUwoKBMUhg0ysQF5Ug+ob3tSMGyILxiHUDCy1f5NgcIuAGVCfrewqRufUCjsV2sK00531UluTTt0Ol06GYBrtF0sw4mRLv1xAfvS7zZ9pn4387FUNEck1E6onVAk1E4y54QS96UI8Lkw1loccRxxQklCtEgoolcPFFcrAMhk3fTX/U8xb7/LJfgl23sA4xiFjGrTTgzW3X3AuIOgAND0x82MlEWQTd0+yNUWEUWL1iIioU7VEBHZ3Kx+NDjkfPBycuQha5lXf3wIQFb9YG+ARV79YD8NXk6An6/W8u0hpJkKsKCRcl/Ht1S88dUAaGxzMudfaEEQtioBFlVO5lGFikdVBdAod3L4lhbnVSIUjfwss+ywPZlIW9oTaZcUjI3iu6CwAuctCHda+WAnJ0Y62MkZgMOcnIh4Jb/kOSNk/WbIcU7edvr9kz9dkRfV1GDV5u9FRObp+CbXF5H3N/O4U2akkRd5WLgeEHmA5+F6kQvgAdYAdwcFa4CLNQCsQRQxHEYjboe1NXCHkccwEcCyAFywgCgColtGlb99ozSc9L0jvNUtsIbRrlUYeDHbuIflWq73H31Qo/0GXwEwRzCNTl0AAAAASUVORK5CYII=",
+    wx3: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAkFBMVEX////Nys3/vlqgq8CUkZRUmdAIsOIIquYIo+oAvtkAtuUAsuZndpBKWXMIUnkAanQAZXMAYXEAXXcAWXUAW2QAUm0AUlwATF8sR2QASGAARF4ARU4AQFYAPFUAPkYAN0wANUEANjgAMD8AMDEALDkAKDQAKSkAJC4AICoAISAAHCMAGB0AFCAAFBgAFBAAAAAaQTNXAAADJElEQVR42tWZDVvaMBCA0whPFQsioGN2fkzZUDaX///vltzl4/LRktpKt/ep12spvTeXgDzAxMiw/Et5wyHvKcC0A0Mg0Xfm/KgAjwXUszg+N3I7O4MAu1hAB6bbwp0FBl+KdoCTB+CQu71X3uELGAlBO8Cj23lD4na05HG/Ny31rUFCwLXS9JLTDsRTwIXtuWioHddPC9D6tgN0SOTOPGy4PyMiKTCZQIBdQsCrH60Bgb3wFhuc89eASC8/KSDrVhUEtSMCevUH9QdGDbwimB7QoX+mgOp8VSUMTiaA45/PIcAOZ6FFoCgKl/cVgKmfE2A1tL8VF7gVCZ/u4PDn2y0EtVNncgSsRdGrD6r+1mN+XACGrGNfAWmwjQRERgd02f4CH/h3bNYA9mEwgQq2j3we6F8YmMI2gsDUF6hGEwgOTycg/gGByl8NpxfQcz8dRaDSAsEaPJ3A1N9PRxMQYwmEi0+M/TLsJjCzwe5OLTDTQccRBQbvAMv5KDqTYBh+DUguFB1WQRslxtLluQKG3gKlsFuOAbtCMhyyMFXL7A4skatGkW7vFGWp2l+W+Wtgs7lWEAtvRi5gimadeiDKLotwg1xrrhzGQP7NLHkCZX4LjMDGiSyDWZE4gUvLUC/DW8R3cLMiIemSCFyWhkEEbmORlePaSZlTRKCZbIG6TipQlzWwStAicG5pFqh9pMEXjaku0xvD2mKdklJa7TzBEQGJEXAqjpsE60acynmjCntAYo/6ziFL26RVJqkms9VqoQkt2HfJg0ddNzpRqbuvGtShuTlOSS0WvgoIGJ6enh4a+BaiFFyWRhsSWZBaUNgLEGiESINHwBndW1CD5ubY1w29PAHLbrdrVbE8ZnCfwPmhDfuJvMTsWnm2oBDNzXGOlBEg/IiROpjsOvGcIBRibz6v7ewt0sZlafY5euyA6PqHtySvfdknQEv2HnE4/AK02gFTes5k/nUR5JFmNfYHeT8VvwPYf/Sz3XgC6icWAd9t49Z8oQ4513YSUBsG/Iq9UVSHjGu7TkGWgOvA4AKZbf2sKYAbkdHldGAUARz4ZDK8wGfyF/Co2Evee40OAAAAAElFTkSuQmCC",
+    fl1: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAkFBMVEX///9B4v/FwsX/sgCUkZR73v8An0IAlD4AiTkAgTkAdjEAbTEAbSkxWWoAYykAWSAAVSB7UABiRABBQEEjSFMAUCAATCAASCAASBgARBgAQBgAPBgoLBsAOBgANBgANBAAMBAALBAAKBAAJBAAJAgAIAgAHAggGAAAGAgAFAgAEAgAEAAADAAACAAABAAAAABjrC30AAAEeUlEQVR42s2Zi3aiMBCGg6JSba203j0q1prqWpv3f7vN/YKZEAW7y7EBgfJ//DMEM0Gk5vJe8//RfwywMEsFAGKLWSNzUbNb7FQt0ucgWJxvYPerF0CquGupjwyF5zsA0O0aNWwz3Qpg3SgR1sQA9LrdAfEAAAhBAFICMNoIBOj1RqPBwAvAEPwAIqhm7eaAtWEYAYBebzIZjV4hAA9CMAeM0aiUlEAIetMpAxjBABThDgDXCOdRsQGybDYVBMYC7HtCagP4kzDL5vNZ2QJMKgiaA8iyxWI+kwQ6DTGpIPAAEKR7JPvBK+0vd0RZtlwyAhGE1yCATdBYV/y0WioCboEL0AEzsSmAp9XKIVAWAACGoCGA/nq9NgSWBQKg0wEJmgLYGgJhgUxDLPU7nYcC9IvtdqMIeBC4BYVYfCHQBBQgJfwvTflGuZVHgwCDPpXZKhNkELpcmTlAD3bAJ4EBcBkh5GnTCIDdbscQNobgKRNZAOaAsgACSG8AeH7++OAIzARB0KdBsABeqA2ABe9CMHUCYe9RWyGAz/1eIWw4QX8us0AAjFlT+C3QAEzavetU7qkEGB4OB4EgTRgs6aMwKQFcExgArkjATEjDAMMjxvhw+FQIm2cWBUqgAMYCwE/QBMDpeDwyBGYDRRhu14xAWMAANurkAgTwPoY2RghgdP5zUgzUht2wYGFYzrkFFGBPKgDqdkST7+/v8/nEIBjDK3NhywmoBe7bsHgEwOzn53K5SAjKMDlQFzjBbFIBwAjqA4j+5IdhcIj5kdqwpwir5fQXAYjEuKwoxYkyUIQ1JSj9ICkeDCAkKAaFwIfddhkF0KILa9UWX/iGaW4CkG5cznhnja0CAOxjGqHv2QcBYGcpnG8UIHAU6xC0iJKxHWixthW2AHaA5GyJccDWVnFw5O8DyHPVVAIoZcvsW0Lgl2DKbdoT5pEAMuH0obuTUGrkGiD/zX7AAmD67TbtiB4O4I9BzvXb7SBA5LtA1CaiAYQKl2UhsAGgt2GpJuMMPqX27QC+HAAAzA2KMoxuDEC5QwsCaAt4DgT0TQiQfUE+TLZKIMKQ0G9CgCAnbySv0pc5YPuNNENkCK4BFMFbnmNYXwNIu62/qxBUAAAE1AHzeyAwLlD1Ty3mSUICJQEiXgsIH5cZgKIIjIxqVZ0RUP7jI8IvPTYkobFhA6NjoBD8pUfHJDQ6rlWPR97inxyKfkE1olJ94Lr21RAAiQPwdT+yMoxCfZDD5xBYo3FcoW/6AdnjI6tTLj+QwQgtHH1NgCv0dQjkB90PsLgKQSeyToi058QXgkgAh6AC4KpSev0OVDd/A4B1WREB3sbUimvNiCH/hV9UJsRUyxucNdOXHsMhWDx02k7f3RgA8M2YkCSBLu8eYOclVWGSCmNvDvjnjPhlxbWTRDWWamJoEnGmtRP5pgylAy+Rs2YGwEKxbzmxHEncHd5E5UIbAREzb2hpsztL3BCUeaRJJGLmdBw5c6rcl0oggLNKmpw7ThLTlBywHRc3T9ws+eez538BJuAQlClhGiEAAAAASUVORK5CYII=",
+    fl2: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAkFBMVEX////u6vZB4v/FwsWwwu60srSsvu6svtWgteiHoNeUkZRzkc1qicU5gb05fb0xebQxdbQxcbQpbawpaawpZawgYaQgXaQgWaQYVZwYUJwYTJQQSJRBQEEpPFoQRJQQQIsIPIsIOIsIOIMINIMIMHsILHsILHMIKHPNHCkICBAAJGoAIGoAIGIAHGIAGFoAAABUD0lEAAACiUlEQVR42u2Wi1bcIBBAZ0GbNl1ttVWrru9HTVub//+7BhgCww4hbkI4p8frhoRHmJuB5Ah/CwO731rNI/C6C5XmdQ5g1xvnCd8J/FmOimuE38thFi5ohF9LUm03LSvAAD8LA88cLx3Py8ALLGgATzzK4GkJ4JFHCbysHvMTE9AGq2HmEXhgWY3mYSJJgavh39VUBViv1587Pmk+Kj7s7d2v3sT9BOCOZTvIfk/YczcJuI3Cx98yu50G3IxChd5obmYGrsew7wSuZwYuR4DZv8wBXKTB+BdZgPMkJvx5JuBHYeBskOosN3A6iPk/8jQjcJKgOskLfC8MfFueRoMVOOYwQ5rjPJDJ4YgDBY5mIpiNVOGrAUOytQHGDQtmI1X4YsCQQY00EvwB0e6GGexmNScwp8PGP9Nac8hAhkfa+56GnZUIHDT+mdb6anPgIMMj7cF0/KzQFqYTAFAWugTXqhpMR2t7DbU56lpfhCX2vkUAglKHsxL02gjoMCYQU9ZzCNBMeCJRgTqPADgJ11fjn1sIv8VeDSHUIZyAXmssiQB4+6ENBFRo+tQ1tiQFVGz8dZdDGYBwGewmrOtehV+OZAaE0hCpJcgpILAMBFrz6uFL572AI15DX2NEBszzi7bAh0gIfHhhMlD+S/gu8L8ISNkdyUGMgJTq1hYLKcmMtKQXOqK7lczvT5kUaMNfP3a73Q3QV65o0Z/tNIURltwS+PZBBiSm1j25/zi63RQuDc7BqulsebKhgB/aLYS0k/RlYGDbpZtXBhsCnzkhIL3cBo8QWwLv8JegJWlyjd4SRAXsZgu2dWQTul1HN6EdF+xQ6xkR2OGNm/Gm9y9heQFRiA1STAATsCmegX93hiQ4I2p8FQAAAABJRU5ErkJggg==",
+    fl3: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAIVBMVEX////u6vb/sgCsqrRB0kGUkZQAedViYWIpPFrFABgAAAD5QH4GAAACuUlEQVR42u2WsW7bQAyGvxiW6mrrK/gV+gIdunnRIg2eblKATAEyRKNGd/MUwJo4eZCWW7R1yFNdlbug6CDJlm3ZseshQVFCBHwnkkf+x5/yTcJ1MuLqAFYsYnObY3NysWKRo+Y5ViwgNheEHEas5+SsExLxfZuo9fyEv01kPQcsJFhsIl0JVi7K28cHH2xTAgm+IlddqDknS2iPVMAaRviNI0nzplsOS7J5vwZQm1uY54C1fi6A/0b+uVjbmitu3r0Prpab1ZUBxl/enwvXlnCm3esz349kkFJndZrS15Q6OzB9PpFBtqizuqeDdq/HMBgwH9zj5zkYZJPjOJTl7nrVBkhb15RFWgMpk26v730Y8JZVd41ZmpEtsowsg0V2NIf7TzvP4+09Y5ikk8miXgDQFTBJB0tZ7j4/+LXfSMcPX3Y/ptPpdLqFYQRkAyUfRPq86rXu7+3eeANg3Wp6LIcmwg9g/NCjc3FZ678sYfzt6+Vc6EPxcAUbX4DHa+i83Pe/GIMPOJE+wkw0igIghuBJUXTrQ4kJpNNeBqqQ5oNbCKoQtVnviwkK02m/hO64N+8zkHMwUK2W6OavzClxDRfi7nBVxAYwgIuGiwhMHBxk0NVsAlDSKDgHyG7WSkxQmMDE4NClptwpQQkENKq15w0k0KJVACXejEjv01lMo6EHYHdBUMUgiDGAUW+3jAn6thGuahpJ4u0NSkxh2vVMhwL9njAxgYk3QHqh29I5/gtW6/D/PPhAAVR7xz0+olBnB2iGw13RecilGbQMMQBxfFZTD2JwBxAEKjg5QUrttCs1UOJ26GzkcDINSEQ1IwJcpKuZi/QmwN7Bxgz6exBWHoBXhmjcwTUKp6F0ITNcWJYu0i6kghHGgOIp7lxMA8ZwgAoNFVHUpnMxG3XoqlCHQBm5Kiyjf4HOfwCdZh+yLYNNZgAAAABJRU5ErkJggg==",
+    fl4: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAFVBMVEX////Gw8ZC4///sgCUkpRCQUIAAABYuUyjAAAB10lEQVR42u2XS5KEIAyGs2LvxgO46CPMCSyOMGukqNz/CP0nIKKopUPVVM+UCDE90/nyaAQkbmzUDiAyzjDJED2PqwA1litBMqxoU9dx14uEjgs6JFrXzwCaDXkXwFPsovfdouNKhoZELgC3qc00d4lG7Po+A5J3dtJj/s7QBtDDs0gYTepeM1hS0AK6XExHhrYBzEYSP4pRRGB2BvEpYKcGfPor8MRTK0DSrQCrGvx4In3As/AAPgCQJlA9+86c4nHVoYC4GnEDgA4B5hIAq5EA4oK2tr8I0CiYXRXA0RMlC9cGsB8BHRbF7QBiDb7KhupwYFv1M0BzBJdqUAMOJtLhr0BxB4i7wNmMMc/j/FcA343tXxRxGJLqC3kD4FsjEMAweHgeRIH0w2sJ6xIA1gLwGr6fP94CzObw3QZI998FaAW1fP4l5YOUgr5aJ5JvA/j2CJ4lrRXgrtkG2anJYQt0rrTDm0s+iKy/PlrcR2gQaJY3gLQf4yMpTv+RGTbgcMByYEgaBoglgDj6TmaQ8vaUQ7DaQ7B2hIA2agTwuqSgAElBzWBfAoJ8n5O9zSkwbwGGFVCnoDGsUtAa6BujOsKJz+n5IZrREkssYkyiLCLuN+dBqP7yBjwTxfL5FDqnAAAAAElFTkSuQmCC"
+  };
+  // A row of looks as pictures: opts [value, label, pictures]; more than one
+  // picture (Take turns) shows them in turn while the tile is on screen.
+  const lookTiles = (host, opts, get, post) => {
+    host.textContent = "";
+    const tiles = opts.map(([v, label, pics]) => {
+      const t = el("button", "looktile");
+      t.type = "button";
+      const img = el("img");
+      img.alt = "";
+      img.src = pics[0];
+      img.dataset.pics = pics.join(" ");
+      t.append(img, el("span", null, label));
+      t.onclick = () => { post(v); paint(); };
+      host.appendChild(t);
+      return [String(v), t];
+    });
+    const paint = () => {
+      const now = String(get());
+      tiles.forEach(([v, t]) => { t.classList.toggle("on", v === now); t.setAttribute("aria-pressed", v === now ? "true" : "false"); });
+    };
+    return paint;
+  };
+  let lookTurn = 0;
+  setInterval(() => {
+    if (document.hidden) return;
+    lookTurn++;
+    document.querySelectorAll(".looktile img").forEach((img) => {
+      const pics = img.dataset.pics.split(" ");
+      if (pics.length > 1 && img.offsetParent) img.src = pics[lookTurn % pics.length];
+    });
+  }, 2000);
+  // Each page under Showing as the panel draws it on 128x64, read from a test
+  // panel's screen like the looks above: the Scoreboard is the demo build's
+  // made-up teams (no real team's logo) and Smart board four example rows.
+  // Weather and Flights use their first look's picture.
+  const PAGE_PICS = {
+    "Weather": LOOK_PICS.wx2,
+    "Flights": LOOK_PICS.fl1,
+    "Scoreboard": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAJFBMVEX///+9yr3/0gC9vr05iUopaTEgZcUYWawIOBDNECm0DCAAAABtKEqUAAACJ0lEQVR42u2VMW7rMAyGNRbQpM1z1zdq1AV6hJ4gV8jwlqehgK9g9AbtItRDYOty7ydlyZJjJ1bykIcCJQSFosRPJMXAwt8p4gewDjj50+n4GyMsPz5HDD/WAXiEJfmO4+dDAccjpVACxvoIYg3gjhqM96bgPx4MyGrAb1j1jI/vxEXnXZPufcDwQwnIiua/nif5tQog32F4/6eAsvOuSQAM5xHsrQHcUYPhQgpkF0KmhZPeCbGIwHeXAeSVFrJYrwPOajA7uAWA37B4xlXJAI4AWUr7OlEULOFqAVkJGCBcJUCUMCHvBfj/CUATybyRfj6u3wPg2Cqj4qZDcjdAxlmyKmdDHcDNrmijjb/jKoC6ThIgBS95VEQg8wiAuQmAf0CswW0A7/ytACfCI041CKHUFPHxnYiPqceXlH52SHn6/ggOh0PL8krTWzvPbGhfosFitskc5q7rZsBSrLKqbSwASrWkMSRJswn48xSP2LZRls9Ca8hDNUARp6ELtgBiCVBE4Cvt5Is92r0KQOCqDZFzBgkA5AVAnsIEoCvtXkBWRAC4iE0sYqtSDdQZ4MozNqV5fsZ97dKfWQxshjvR9BqqNl5DDUZ20RcApgCwyr6YTAIAB6hhECbSgs5+vAFPHQB6FeBhCxHFXVrhcG94iZXpiwi0BmFOge71bMCupt0J4BNA620AuYVUQwQc8BTaHIEXequIdBfnntUg5haWiI5qUCH9iu0v9IhsOX6yDsgAAAAASUVORK5CYII=",
+    "Clock": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABAAQMAAADoGO08AAAABlBMVEX///8AAABVwtN+AAAAfElEQVR42mP4jwYYRgXoJfDz/ef7z+4jCXw7/3b+LXkkgS/va++jCHwCajmEouX9+/u3kAV+Hk/sRxEYJL799v//j///3yIEPpyp/50sf7YeIbB1/++o/28RAt+AAk7/39gjCez+Hff/PZKKs7t/PJY/Xo9k7ffRNEZPAQCKBOpdsd7TuAAAAABJRU5ErkJggg==",
+    "Smart board": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAElBMVEX///8A4uYg4kH/0gD/ICAAAAAacL+0AAAB3UlEQVR42uWXXZKDIAzHefEAPHgBZzwB4w3cd6zN/a+yBAiEL4tru9vpMqKWIT//CQSogItFPAUghCiIvI3KfV0bANBDAWBtVFa4f70OoI1kUwfhEazNthNgNW4YV+wzi4Ee8C78h4X9HWsAsJorcAABFUB0oQmgjl0AdKEJqLqQK4gBLQEsiP0AH2kXBydBxBEIQ4sTKYwCB5wp69Vc+HsAvCuA0qVWbtM0w1S0zgngSMgUbq8G6Dgfw7zkAOOKdYdqCtDYmTI/XQUIYMznCehZKIgrAmXEaUDMR/+euYBG6MZk5PcBsiA6o6jiuYC4GkAyEmEi3ewIoHyojkJZ9HAxFy4Cajvjm6dzd1FLG5CsCTaGMZBKGcsdLwW74hTRCHwOQGvlAKrpQjFyvGFfdvywqYcA2qPAXHxNsIB98WqOAJQD4Z1UKGT4eCw/AKBxrwJMpAAgFxT0A+wLV/NrgLAWWhfSldnG0EdPfejm+gGA2nk9lG2ETcrk9zmAHEFyq7OATY65VR0Q/jFk54NtiwA5SqcouJQoyPdGr8raOgOJtI27VDkf5Jur7ev7twHaGbmjtVsHEoBX3AaEczrf5tkwjo8AwzGADCQ8ioF3QTMXzCQaTdQZQJaAf52N39/xm3FGjF34AAAAAElFTkSuQmCC",
+  };
+  // A 128x64 picture drawn here: Effects draws past the panel's screen copy,
+  // so its tile is a wave pattern like its Distortion Waves effect, and a
+  // page with no picture yet shows its name.
+  const drawnPic = (draw) => {
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 64;
+    const g = c.getContext("2d");
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, 128, 64);
+    draw(g);
+    return c.toDataURL();
+  };
+  const pagePics = {};
+  const pagePic = (page) => {
+    if (PAGE_PICS[page]) return PAGE_PICS[page];
+    if (!pagePics[page]) {
+      pagePics[page] = drawnPic((g) => {
+        if (page === "Effects") {
+          for (let y = 0; y < 64; y++) {
+            for (let x = 0; x < 128; x++) {
+              const v = Math.sin(x / 9) + Math.sin(y / 7) + Math.sin((x + y) / 13) + Math.sin(Math.hypot(x - 64, y - 32) / 8);
+              g.fillStyle = `hsl(${Math.round((v + 4) * 45)},100%,50%)`;
+              g.fillRect(x, y, 1, 1);
+            }
+          }
+          return;
+        }
+        g.fillStyle = "#fff";
+        g.font = "12px monospace";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(page, 64, 32);
+      });
+    }
+    return pagePics[page];
+  };
+  const WX_LOOKS = [LOOK_PICS.wx1, LOOK_PICS.wx2, LOOK_PICS.wx3];
+  const FL_LOOKS = [LOOK_PICS.fl1, LOOK_PICS.fl2, LOOK_PICS.fl3, LOOK_PICS.fl4];
+  const wxpLook = lookTiles($("#wxpLookChips"),
+    [[1, "Sky", [WX_LOOKS[0]]], [2, "Big picture", [WX_LOOKS[1]]], [3, "Day ahead", [WX_LOOKS[2]]], [0, "Take turns", WX_LOOKS]],
+    () => S.wxlook || 0, (v) => setGD({ wxlook: v }));
+  const wxpUnit = chipRow($("#wxpUnitChips"), [[0, "Auto"], [1, "°F"], [2, "°C"]],
+    () => S.wxunit || 0, (v) => setGD({ wxunit: v }));
+  const wxpLine = chipRow($("#wxpLineChips"), [[0, "Takes turns"], [1, "High and low"], [2, "Rain and wind"], [3, "Next hours"], [4, "Humidity"], [5, "Sunset"]],
+    () => S.wxline || 0, (v) => setGD({ wxline: v }));
+  const flLookHome = lookTiles($("#flLookChips"),
+    [[1, "Radar", [FL_LOOKS[0]]], [2, "Out the window", [FL_LOOKS[1]]], [3, "Flight board", [FL_LOOKS[2]]], [4, "The trip", [FL_LOOKS[3]]], [0, "Take turns", FL_LOOKS]],
+    () => S.fllook || 0, (v) => setGD({ fllook: v }));
+  const flEmptyHome = chipRow($("#flEmptyChips"), [[0, "Look farther out"], [1, "Show the weather"], [2, "Show the clock"]],
+    () => S.flempty || 0, (v) => setGD({ flempty: v }));
+  let flRadHome = null, flRadUnit = "";
+  const flRareHome = chipRow($("#flRareChips"), [[1, "Off"], [0, "On Flights"]], () => S.flrare || 0, (v) => setGD({ flrare: v }));
+  const flKindHome = chipRow($("#flKindChips"), [[1, "Military"], [0, "Notable"]], () => S.flkind || 0, (v) => setGD({ flkind: v }));
+  // The town: asked for when there is none, or when its lookup found nothing;
+  // a guess asks whether it's right; otherwise the place with Change.
+  let townEdit = false;      // Change was tapped or a town typed: the box is open
+  let townSaidYes = "";      // the guess said yes to, until the state stops asking
+  const ptTown = $("#ptTown");
+  // A phone's keyboard closing takes the focus away before Show weather is
+  // tapped; what was typed stays through the state reads until then.
+  ptTown.oninput = () => { townEdit = true; };
+  const postPageTown = async () => {
+    const v = ptTown.value.trim();
+    if (!v) return ptTown.focus();
+    townEdit = false;
+    // A town the panel never got opens the box again with what was typed.
+    if (!(await setGD({ town: v }))) {
+      townEdit = true;
+      ptTown.value = v;
+    }
+    renderPageSetup();
+  };
+  $("#ptGo").onclick = postPageTown;
+  ptTown.onkeydown = (e) => { if (e.key === "Enter") postPageTown(); };
+  const openTownBox = () => {
+    townEdit = true;
+    ptTown.value = S.town || "";
+    renderPageSetup();
+    ptTown.focus();
+    ptTown.select();
+  };
+  $("#ptChange").onclick = openTownBox;
+  $("#ptNo").onclick = openTownBox;
+  $("#ptYes").onclick = async () => {
+    // The same town again: the owner's from now on. Asked again if the panel never got it.
+    const town = S.town;
+    if (await setGD({ town })) townSaidYes = town;
+    renderPageSetup();
+  };
+  // The page's town line and the strip under the board, in words.
+  const wxAgo = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "1 min ago" : mins(s) + " min ago");
+  // A town with no place yet, in the town box's own tests: -1 is a lookup
+  // on its way, 200 an answer that found no such place, anything else no answer.
+  const townLookText = () => {
+    if (!S.town) return "waiting for your town";
+    const look = (S.wx || {}).lookup;
+    if (look === -1) return "looking up " + S.town;
+    if (look === 200) return "no place found for " + S.town;
+    return "couldn't reach Open-Meteo";
+  };
+  const pageStatusText = (page) => {
+    if (page === "Flights" && S.fl) {
+      const f = S.fl;
+      if (!f.place) return townLookText();
+      return flStatus(f).replace(/^Not reading: /, "") + (f.place ? " · near " + f.place : "");
+    }
+    if (page === "Weather") {
+      const w = S.wx;
+      if (!S.town || !w || !w.place) return townLookText();
+      if (w.read_s === undefined) return w.place + " · reading the forecast";
+      return w.place + " · " + w.temp + "°" + (w.unit || "F") + (w.cond ? " and " + w.cond.toLowerCase() : "") + " · updated " + wxAgo(w.read_s);
+    }
+    return "";
+  };
+  const renderPageSetup = () => {
+    if (!S) return;
+    const page = entValue("Select Page");
+    const wx = page === "Weather", fl = page === "Flights" && !!S.fl;
+    const status = $("#pageStatus");
+    const words = pageStatusText(page);
+    status.hidden = !words;
+    if (words) {
+      const span = status.querySelector("span");
+      span.textContent = " · " + words;
+      span.prepend(el("b", null, page));
+    }
+    // Games take over (wake.h): its switch on Weather and Flights, and while
+    // a game of the owner's has the panel, the page that comes back after
+    $("#takeRow").hidden = S.takeover === undefined || !(wx || page === "Flights");
+    const back = { flights: "Flights", weather: "Weather" }[S.takeback] || "";
+    $("#takeBack").hidden = !back || page !== "Scoreboard";
+    if (back) {
+      $("#takeBack small").textContent = back + " comes back after the final.";
+      $("#takeBackNow").textContent = "Back to " + back + " now";
+      $("#takeBackNow").onclick = () => post(byName["Select Page"] || "select/Select Page", "set", { option: back });
+    }
+    const box = $("#pageTown");
+    box.hidden = S.town === undefined || !(wx || fl);  // firmware from before the town
+    if (box.hidden) return;
+    const w = S.wx || {};
+    const guess = !!S.townguess && S.town !== townSaidYes;
+    if (!S.townguess) townSaidYes = "";
+    const notFound = !!S.town && !w.place && w.lookup === 200;
+    const ask = townEdit || !S.town || notFound;
+    $("#ptAsk").hidden = !ask;
+    $("#ptGuess").hidden = ask || !guess;
+    $("#ptPlace").hidden = ask || guess;
+    $("#ptGo").textContent = fl ? "Show planes" : "Show weather";
+    if (ask) {
+      $("#ptAsk b").textContent = S.town && !notFound ? "Your town" : "Where's the panel?";
+      $("#ptAsk small").textContent = notFound
+        ? `No place found for "${S.town}". Try the town and state, or a ZIP code.`
+        : "A ZIP code is enough. Weather, Flights and your home teams all use it.";
+      if (!townEdit && document.activeElement !== ptTown) ptTown.value = notFound ? S.town : "";
+    } else if (guess) {
+      $("#ptGuess b").textContent = "Is this your town? " + (w.place || S.town);
+    } else {
+      const retry = w.wait_s > 0 ? `, tries again in ${mins(w.wait_s)} min` : "";
+      $("#ptPlace b").textContent = w.place ? (fl ? "Planes near " : "Weather for ") + w.place
+        : w.lookup === -1 ? "Looking up " + S.town + "..." : "Couldn't reach Open-Meteo" + retry;
+      $("#ptPlace small").textContent = w.place ? "The same town as " + (fl ? "Weather" : "Flights") + " and your home teams." : "";
+      $("#ptPlace small").hidden = !w.place;
+    }
+    if (wx) {
+      $("#wxpLookSub").hidden = $("#wxpLookChips").hidden = S.wxlook === undefined;
+      $("#wxpUnitSub").hidden = $("#wxpUnitChips").hidden = S.wxunit === undefined;
+      $("#wxpLineSub").hidden = $("#wxpLineChips").hidden = S.wxline === undefined;
+      wxpLook(); wxpUnit(); wxpLine();
+      $("#wxpSet").hidden = !w.place;
+    }
+    if (fl) {
+      flLookHome();
+      const unit = /km$/.test(S.fl.radius || "") ? "km" : "mi";
+      if (unit !== flRadUnit) {
+        flRadUnit = unit;
+        flRadHome = chipRow($("#flRadChips"), (unit === "km" ? FL_KM : FL_MI).map((d, i) => [i, d + " " + unit]),
+          () => S.flrad || 0, (v) => setGD({ flrad: v }));
+      }
+      flRadHome();
+      // A panel from before rare planes sends no flrare: no rows for them.
+      const rare = S.flrare !== undefined;
+      $("#flRareSub").hidden = $("#flRareChips").hidden = !rare;
+      $("#flKindSub").hidden = $("#flKindChips").hidden = $("#flRareHint").hidden = !rare || S.flrare === 1;
+      flRareHome(); flKindHome();
+      // Firmware without them leaves them out of its state
+      $("#flEmptySub").hidden = $("#flEmptyChips").hidden = S.flempty === undefined;
+      $("#flIssRow").hidden = S.fliss === undefined;
+      flEmptyHome();
+    }
+  };
   const flAgo = (s) => (s < 60 ? s + " s ago" : mins(s) + " min ago");
   const flWait = (s) => (s < 3600 ? mins(s) + " min" : Math.round(s / 3600) + " h");
   // What the page is doing, for the card and under Showing.
@@ -1829,7 +2445,6 @@ const homeColleges = (state) => {
   const renderFlights = () => {
     const f = S.fl;
     $("#flCard").hidden = !f;  // firmware from before the Flights page
-    $("#flNow").hidden = !f;
     if (!f) return;
     $("#flHome").textContent = f.place ? "Planes near " + f.place : "";
     $("#flHome").hidden = !f.place;
@@ -1841,13 +2456,12 @@ const homeColleges = (state) => {
       (unit === "km" ? FL_KM : FL_MI).forEach((d, i) => flRad.add(new Option(d + " " + unit, String(i))));
     }
     if (document.activeElement !== flRad) flRad.value = String(S.flrad);
-    if (document.activeElement !== flFace) flFace.value = String(S.flface);
     if (document.activeElement !== flLook) flLook.value = String(S.fllook || 0);
     fillField(flRx, "flrx", rxSeen);
     $("#flRxClear").hidden = !S.flrx;
     $("#flKeyNew").hidden = !!S.flkey_set;
     $("#flKeySet").hidden = !S.flkey_set;
-    $("#flStatus").textContent = $("#flNow").textContent = flStatus(f);
+    $("#flStatus").textContent = flStatus(f);
   };
   // ---- the F1 page (components/gameday/racing.h) ------------------------
   // The scenes in the panel's order (racing_settings.h f1_scenes_text), so
@@ -1864,10 +2478,15 @@ const homeColleges = (state) => {
       setGD({ f1scenes: F1_SCENES.filter((k) => on.has(k)).join(",") });
     };
   });
-  const f1Driver = $("#f1Driver");
-  f1Driver.onchange = () => setGD({ f1driver: f1Driver.value });
-  $("#f1Go").onclick = () => { showPane("customize"); $("#f1Card").scrollIntoView({ block: "start" }); };
-  // What the page is doing, for the card and under Showing.
+  // Follow, on the card.
+  const f1Drivers = [$("#f1Driver")];
+  f1Drivers.forEach((s) => { s.onchange = () => setGD({ f1driver: s.value }); });
+  const f1Look = $("#f1Look");
+  f1Look.onchange = () => setGD({ f1look: f1Look.value });
+  // A 256x64 or 128x128 screen (racing_page.h f1_big) has the looks in
+  // place of the scenes; firmware from before Look has no f1look.
+  const f1Big = () => S.f1look !== undefined && (64 * (S.panels || 1) >= 256 || (S.rows || 1) > 1);
+  // What the page is doing, for the card and the strip under the board.
   const f1Status = (f) => {
     if (!f.on) return "Not reading: F1 isn't on screen";
     if (f.fails > 0 && f.read_s < 0) return "No race data right now, trying again";
@@ -1882,25 +2501,35 @@ const homeColleges = (state) => {
   const renderF1 = () => {
     const f = S.f1;
     $("#f1Card").hidden = !f;  // firmware from before the F1 page
-    $("#f1Now").hidden = !f;
     if (!f) return;
     const picked = f1Picked();
-    document.querySelectorAll(".sw[data-f1]").forEach((sw) => setOn(sw, picked.includes(sw.dataset.f1), "aria-checked"));
+    const big = f1Big();
+    $("#f1LookRow").hidden = !big;
+    $("#f1ScenesHint").textContent = big ? "Pick how the F1 page looks on this screen." : "Pick the scenes the F1 page shows. One stays on screen; two or more take turns.";
+    if (big && document.activeElement !== f1Look) f1Look.value = String(S.f1look || 0);
+    $("#f1DriverHint").textContent = big
+      ? "The driver the big track's line is about and overtakes are told for." : "The driver Your driver shows and overtakes are told for.";
+    document.querySelectorAll(".sw[data-f1]").forEach((sw) => {
+      setOn(sw, picked.includes(sw.dataset.f1), "aria-checked");
+      sw.closest(".ctl").hidden = big;
+    });
     // This weekend's drivers, and the one followed even when it isn't listed
     const codes = (f.drivers || []).slice().sort();
     if (S.f1driver && !codes.includes(S.f1driver)) codes.unshift(S.f1driver);
     const sig = codes.join(",");
     if (sig !== f1DriverSig) {
       f1DriverSig = sig;
-      f1Driver.textContent = "";
-      f1Driver.add(new Option("Nobody", ""));
-      codes.forEach((c) => f1Driver.add(new Option(c, c)));
+      f1Drivers.forEach((s) => {
+        s.textContent = "";
+        s.add(new Option("Nobody", ""));
+        codes.forEach((c) => s.add(new Option(c, c)));
+      });
     }
-    if (document.activeElement !== f1Driver) f1Driver.value = S.f1driver || "";
-    $("#f1Status").textContent = $("#f1Now").textContent = f1Status(f);
+    f1Drivers.forEach((s) => { if (document.activeElement !== s) s.value = S.f1driver || ""; });
+    $("#f1Status").textContent = f1Status(f);
   };
   // ---- the UFC page (components/gameday/ufc.h) ------------------------
-  // What the page is doing, under Showing.
+  // What the page is doing, for the strip under the board.
   const UFC_STATE = { scheduled: "up next", prefight: "up next", walkout: "walkouts", intro: "introductions",
                       break: "between rounds", end: "fight over", final: "final", canceled: "cancelled" };
   const ufcStatus = (u) => {
@@ -1930,87 +2559,91 @@ const homeColleges = (state) => {
     const on = mine.some((f) => f.id === id);
     if (!on && mine.length >= UFC_FIGHTERS_MAX) return toast("That's the most fighters the panel follows");
     const next = on ? mine.filter((f) => f.id !== id) : mine.concat([{ id, name: name.replace(/[,;]/g, "") }]);
-    setGD({ ufcfighters: next.map((f) => f.id + ":" + f.name).join(",") });
-    toast((on ? "Stopped following " : "Following ") + name);
+    setGD({ ufcfighters: next.map((f) => f.id + ":" + f.name).join(",") })
+      .then((ok) => { if (ok) toast((on ? "Stopped following " : "Following ") + name); });
   };
   // ESPN's search covers every sport unless asked for one; its fighters have
   // sport "mma". Two can share a name, so a tile has the fighter's picture
   // where ESPN has one. ESPN sends at most SEARCH_MAX: a full page says to
   // type more of the name, since the one wanted may be past it.
   const SEARCH_MAX = 25;
-  let ufcFound = [];
-  let ufcNote = "";
-  let ufcSeq = 0;
-  let ufcTimer = 0;
-  const renderUfcFound = () => {
-    const box = $("#ufcFound");
-    const mine = ufcMine();
-    box.textContent = "";
-    if (ufcNote) box.appendChild(el("p", "hint", ufcNote));
-    for (const it of ufcFound) {
-      const on = mine.some((f) => f.id === it.id);
-      const tile = el("button", "tile" + (on ? " on" : ""));
-      tile.setAttribute("aria-pressed", String(on));
-      if (it.img) {
-        const img = el("img");
-        img.alt = "";
-        img.onerror = () => img.remove();
-        img.src = it.img;
-        tile.appendChild(img);
+  // The fighters followed with a search box, on the card and under Showing
+  // while UFC is up: each place keeps its own search. Returns its redraw.
+  const ufcFinder = (mineBox, q, foundBox) => {
+    let found = [];
+    let note = "";
+    let seq = 0;
+    let timer = 0;
+    let sig = null;
+    const renderFound = () => {
+      const mine = ufcMine();
+      foundBox.textContent = "";
+      if (note) foundBox.appendChild(el("p", "hint", note));
+      for (const it of found) {
+        const on = mine.some((f) => f.id === it.id);
+        const tile = el("button", "tile" + (on ? " on" : ""));
+        tile.setAttribute("aria-pressed", String(on));
+        if (it.img) {
+          const img = el("img");
+          img.alt = "";
+          img.onerror = () => img.remove();
+          img.src = it.img;
+          tile.appendChild(img);
+        }
+        tile.appendChild(el("div", "n", it.name));
+        tile.onclick = () => ufcToggle(it.id, it.name);
+        foundBox.appendChild(tile);
       }
-      tile.appendChild(el("div", "n", it.name));
-      tile.onclick = () => ufcToggle(it.id, it.name);
-      box.appendChild(tile);
-    }
+    };
+    const show = (n, f) => { note = n; found = f || []; renderFound(); };
+    q.oninput = () => {
+      const text = q.value.trim();
+      clearTimeout(timer);
+      const mySeq = ++seq;
+      if (text.length < 3) return show("");
+      show("Searching ESPN...");
+      timer = setTimeout(() => {
+        fetch(ESPN_COMMON + "search?type=player&sport=mma&limit=" + SEARCH_MAX + "&query=" + encodeURIComponent(text))
+          .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+          .then((j) => {
+            if (mySeq !== seq) return;
+            const items = j.items || [];
+            const fighters = items.filter((it) => it.sport === "mma" && Number(it.id) > 0 && it.displayName)
+              .map((it) => ({ id: String(Number(it.id)), name: it.displayName, img: it.headshot && it.headshot.href }));
+            show(items.length >= SEARCH_MAX ? "More fighters match than ESPN sends at once. Type more of the name to find others."
+              : fighters.length ? "" : "No fighter matches", fighters);
+          })
+          .catch(() => { if (mySeq === seq) show("Couldn't reach ESPN's search. Try again in a moment."); });
+      }, 300);
+    };
+    return () => {
+      if (S.ufcfighters === sig) return;
+      sig = S.ufcfighters;
+      mineBox.textContent = "";
+      for (const f of ufcMine()) {
+        const row = el("div", "ctl");
+        row.appendChild(el("label", null, f.name));
+        const ctl = el("span", "favmove");
+        const b = el("button", null, "✕");
+        b.title = "Stop following";
+        b.setAttribute("aria-label", "Stop following " + f.name);
+        b.onclick = () => ufcToggle(f.id, f.name);
+        ctl.appendChild(b);
+        row.appendChild(ctl);
+        mineBox.appendChild(row);
+      }
+      renderFound();
+    };
   };
-  const ufcShow = (note, found) => { ufcNote = note; ufcFound = found || []; renderUfcFound(); };
-  $("#ufcQ").oninput = () => {
-    const q = $("#ufcQ").value.trim();
-    clearTimeout(ufcTimer);
-    const seq = ++ufcSeq;
-    if (q.length < 3) return ufcShow("");
-    ufcShow("Searching ESPN...");
-    ufcTimer = setTimeout(() => {
-      fetch(ESPN_COMMON + "search?type=player&sport=mma&limit=" + SEARCH_MAX + "&query=" + encodeURIComponent(q))
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-        .then((j) => {
-          if (seq !== ufcSeq) return;
-          const items = j.items || [];
-          const found = items.filter((it) => it.sport === "mma" && Number(it.id) > 0 && it.displayName)
-            .map((it) => ({ id: String(Number(it.id)), name: it.displayName, img: it.headshot && it.headshot.href }));
-          ufcShow(items.length >= SEARCH_MAX ? "More fighters match than ESPN sends at once. Type more of the name to find others."
-            : found.length ? "" : "No fighter matches", found);
-        })
-        .catch(() => { if (seq === ufcSeq) ufcShow("Couldn't reach ESPN's search. Try again in a moment."); });
-    }, 300);
-  };
+  const ufcFighters = [ufcFinder($("#ufcMine"), $("#ufcQ"), $("#ufcFound"))];
   $("#ufcCards").onchange = (e) => setGD({ ufccards: e.target.value });
-  $("#ufcGo").onclick = () => { showPane("customize"); $("#ufcCard").scrollIntoView({ block: "start" }); };
-  let ufcSig = null;
   const renderUfc = () => {
-    const u = S.ufc;
-    $("#ufcNow").hidden = !u;  // firmware from before the UFC page
-    if (u) $("#ufcNow").textContent = ufcStatus(u);
-    $("#ufcCard").hidden = $("#ufcGo").hidden = !S.ufccards;  // and from before its settings
+    // firmware from before the UFC page's settings
+    $("#ufcCard").hidden = !S.ufccards;
     if (!S.ufccards) return;
     $("#ufcCards").value = S.ufccards;
-    if (S.ufcfighters === ufcSig) return;
-    ufcSig = S.ufcfighters;
-    const box = $("#ufcMine");
-    box.textContent = "";
-    for (const f of ufcMine()) {
-      const row = el("div", "ctl");
-      row.appendChild(el("label", null, f.name));
-      const ctl = el("span", "favmove");
-      const b = el("button", null, "✕");
-      b.title = "Stop following";
-      b.setAttribute("aria-label", "Stop following " + f.name);
-      b.onclick = () => ufcToggle(f.id, f.name);
-      ctl.appendChild(b);
-      row.appendChild(ctl);
-      box.appendChild(row);
-    }
-    renderUfcFound();
+    $("#ufcStatus").textContent = S.ufc ? ufcStatus(S.ufc) : "";
+    ufcFighters.forEach((r) => r());
   };
   // ---- the golf page (components/gameday/golf_page.h) -----------------
   // The scenes in the panel's order (golf_settings.h golf_scenes_text).
@@ -2026,9 +2659,9 @@ const homeColleges = (state) => {
       setGD({ golfscenes: GOLF_SCENES.filter((k) => on.has(k)).join(",") });
     };
   });
-  $("#golfpGo").onclick = () => { showPane("customize"); $("#golfpCard").scrollIntoView({ block: "start" }); };
   const renderGolfPage = () => {
-    $("#golfpCard").hidden = !S.golfscenes;  // firmware from before the golf page
+    // firmware from before the golf page
+    $("#golfpCard").hidden = !S.golfscenes;
     if (!S.golfscenes) return;
     const picked = golfPicked();
     document.querySelectorAll(".sw[data-golfp]").forEach((sw) => setOn(sw, picked.includes(sw.dataset.golfp), "aria-checked"));
@@ -2192,16 +2825,15 @@ const homeColleges = (state) => {
   const toggleFav = (t) => {
     const key = keyOf(t);
     if (btnKeys.includes(key)) {
-      setGD({ keepfav: key });
-      return toast("The " + t[3] + " are a favorite now");
+      setGD({ keepfav: key }).then((ok) => { if (ok) toast("The " + t[3] + " are a favorite now"); });
+      return;
     }
     if (favKeys.includes(key)) {
-      postFavs(favKeys.filter((k) => k !== key));
-      return toast("Removed the " + t[3]);
+      postFavs(favKeys.filter((k) => k !== key)).then((ok) => { if (ok) toast("Removed the " + t[3]); });
+      return;
     }
     if (favKeys.length >= favMax()) return toast("That's the most favorites the panel holds");
-    postFavs(favKeys.concat([key]));
-    toast("Added the " + t[3]);
+    postFavs(favKeys.concat([key])).then((ok) => { if (ok) toast("Added the " + t[3]); });
   };
   // A playlist's color and icon (playlists.h kListColors, kListIcons, copied
   // into the bundle as LIST_LOOKS by scripts/build_web.py): the panel shows
@@ -2819,8 +3451,10 @@ const homeColleges = (state) => {
       if (document.activeElement) document.activeElement.blur();
       return renderRemote();
     }
-    setGD({ ["remote" + (b + 1)]: "team:" + key });
-    toast("The " + (t ? t[3] : key) + " are on button " + (b + 1) + " only, not in your favorites elsewhere");
+    // Said once the panel has it; a failed post has its own toast.
+    setGD({ ["remote" + (b + 1)]: "team:" + key }).then((ok) => {
+      if (ok) toast("The " + (t ? t[3] : key) + " are on button " + (b + 1) + " only, not in your favorites elsewhere");
+    });
   };
   const fxOpen = new Set();  // buttons whose Change controls are open
   const fxParse = (v) => {
@@ -3063,7 +3697,7 @@ const homeColleges = (state) => {
     renderF1();
     renderUfc();
     renderGolfPage();
-    renderWeatherPage();
+    renderPageSetup();
     // Firmware that can't install updates (older, or the demo build) leaves it out.
     $("#autoupdRow").hidden = S.autoupd === undefined;
     // Older firmware and the demo build have no beta to follow.
@@ -3071,7 +3705,7 @@ const homeColleges = (state) => {
     // The rollback line and the important mark in the firmware box read this
     // document, which can land after the update entity does.
     if (((S.update_failed || "") !== fwFailed || !!S.update_important !== fwImportant ||
-        (S.update_check === "failed") !== fwUnreached) && ents[byName["Firmware"]])
+        (S.update_check === "failed") !== fwUnreached || (S.version || "") !== fwStateVer) && ents[byName["Firmware"]])
       renderUpdate(ents[byName["Firmware"]]);
     $("#ticker").textContent = S.status || "";
     $("#play").textContent = game && game.lp ? "Last play: " + game.lp : "";
@@ -3134,10 +3768,13 @@ const homeColleges = (state) => {
         : skipped ? "The panel is at normal brightness for the rest of tonight. Night mode starts again at " + clock12(S.nightstart, true) + "."
           : "Your game keeps the panel at normal brightness. Night mode comes back when it ends, until " + until + ".";
     const btn = $("#nightBtn");
-    btn.hidden = S.night_now === "game";
+    btn.hidden = S.night_now === "game" || S.night_now === "off";  // off: under Panel on
     btn.textContent = skipped ? "Back to night mode" : "Turn on for tonight";
+    // Why Panel on is off
+    $("#nightOff").hidden = S.night_now !== "off";
+    $("#nightOffText").textContent = "Screen off for the night, until " + until;
   };
-  $("#nightBtn").onclick = async () => {
+  $("#nightBtn").onclick = $("#nightOn").onclick = async () => {
     await doAction(S.night_now === "skipped" ? "night_resume" : "night_skip");
     scheduleState(300);
   };
@@ -3203,13 +3840,11 @@ const homeColleges = (state) => {
     if (!text) return toast("Type the banner first");
     const secs = Math.min(600, Math.max(1, Number($("#saySecs").value) || 10));
     $("#saySecs").value = secs;
-    doAction("say", { text: sayFit(text), secs });
-    toast("Banner up for " + secs + " s");
+    doAction("say", { text: sayFit(text), secs }).then((ok) => { if (ok) toast("Banner up for " + secs + " s"); });
   };
   $("#sayStop").onclick = () => doAction("say", { text: "" });
   $("#fccShow").onclick = () => {
-    doAction("regulatory");
-    toast("FCC information on the panel");
+    doAction("regulatory").then((ok) => { if (ok) toast("FCC information on the panel"); });
   };
   // The panel keeps an address of plain ASCII only (msg_url_ok, hook_url_ok)
   // and drops any other, so say so here rather than look saved.
@@ -3236,7 +3871,7 @@ const homeColleges = (state) => {
   const renderWake = () => {
     if (!S) return;
     // Older firmware has no wake.
-    $("#wakeCtls").hidden = S.wake === undefined;
+    $("#wakeCtls").hidden = $("#afterCard").hidden = S.wake === undefined;
     if (S.wake === undefined) return;
     // The lead also ends After the game's clock, and keeps Off from turning
     // the panel off just before the next game, so it shows for those too.
@@ -3309,10 +3944,41 @@ const homeColleges = (state) => {
       : "Added. It's up next between games.");
     picAdded = true;
   };
+  // Display's What plays when, on a panel with a picture library: when the
+  // library's pictures come up, read only. They play in the picture card's
+  // turns between games; each is changed on the Pictures tab.
+  const renderWhen = () => {
+    $("#whenGroup").hidden = !libOn();
+    if (!libOn()) return;
+    const host = $("#whenList");
+    host.textContent = "";
+    const items = L.items || [];
+    const card = (S.cards || []).find((c) => c.id === "picture");
+    const row = el("div", "ctl");
+    const label = el("label", "", items.length ? "Between games" : "No pictures yet");
+    const names = items.map((it) => it.n).join(", ");
+    label.appendChild(el("small", "", !items.length ? "Add them on the Pictures tab."
+      : card && !card.on ? "Off: " + names + ". Turn on Show between games on the Pictures tab."
+        : msgHolds() ? names + ". The message card holds the board between games, so they wait for it."
+          : names));
+    // One picture opens its sheet; several open the tab.
+    const open = el("button", "linkbtn", "Open");
+    open.onclick = () => {
+      if (items.length === 1) return libSheet(items[0].id);
+      showPane("pictures");
+      window.scrollTo(0, 0);
+    };
+    row.append(label, open);
+    host.appendChild(row);
+  };
   let picShown = null;
   const renderPics = () => {
     // Older firmware has no picture card.
-    $("#picCard").hidden = S.pics === undefined;
+    // A library with pictures takes the card's turns, so the four sit out
+    // and their card hides; an empty one leaves them on and in view.
+    $("#picCard").hidden = S.pics === undefined || (libOn() && (L.items || []).length > 0);
+    renderWhen();
+    $("#libGrid").style.setProperty("--ar", (S.panels || 2) + "/" + (S.rows || 1));
     if (S.pics === undefined) return;
     if (picAdded) picAddedNote();
     const pics = S.pics || [];
@@ -3412,6 +4078,499 @@ const homeColleges = (state) => {
     scheduleState(APPLY_MS + 100);
   };
 
+  // ---- picture library (GET /gameday/library) ------------------------------------
+  // On a panel with a storage area, the owner's own GIFs and pictures live in
+  // a library on a tab of their own, and Display's four-picture card goes
+  // away. Firmware without the area answers "present": false, or nothing.
+  let L = null;          // the library as the panel last answered, null when it has none
+  let libPick = null;    // Select mode: the ids picked, null outside it
+  let libGridKey = "";   // what the grid's tiles show, so the same list isn't built again
+  const libOn = () => !!(L && L.present);
+  const libMB = (b) => (b / 1048576).toFixed(1) + " MB";
+  const plural = (n, one) => n + " " + one + (n === 1 ? "" : "s");
+  const libNote = (t) => { $("#libNote").textContent = t; $("#libNote").hidden = !t; };
+  const LIB_STALE = "The panel didn't answer, so this list may be out of date. Try again in a minute.";
+  // A POST to the library: the panel's answer, or {error} for the owner.
+  const libPost = async (query, body) => {
+    try {
+      const r = await fetch("/gameday/library?" + query, body ? { method: "POST", headers: { "Content-Type": body.type }, body } : { method: "POST" });
+      const j = await r.json().catch(() => ({}));
+      return r.ok ? j : { error: j.error || "The panel answered " + r.status + "." };
+    } catch (_) {
+      return { error: "Device did not respond. Try again." };
+    }
+  };
+  // tries: how many more times to ask when the panel doesn't answer.
+  const libLoad = async (tries = 0) => {
+    try {
+      const r = await fetch("/gameday/library?_=" + Date.now(), { cache: "no-store" });
+      // Firmware older than the library has no such route.
+      const j = r.ok ? await r.json() : null;
+      L = j && j.present ? j : null;
+    } catch (_) {
+      if (tries > 0) { setTimeout(() => libLoad(tries - 1), 5000); return; }
+      // The tiles on the page may be ones just deleted: say so.
+      if (L) { libNote(LIB_STALE); libRender(); }
+      return;
+    }
+    if ($("#libNote").textContent === LIB_STALE) libNote("");
+    $("#tab-pictures").hidden = !L;
+    if (L && askedPane === "pictures" && curPane === "board") showPane("pictures");
+    askedPane = "";
+    if (!L && curPane === "pictures") showPane("board");
+    if (S) { renderPics(); renderCards(); }
+    libRender();
+  };
+  const libRender = () => {
+    if (!L) return;
+    const items = L.items || [];
+    $("#libCount").textContent = "Yours (" + items.length + ")";
+    // The panel sends a total of 0 when it couldn't read its storage area's size.
+    $("#libSpace").textContent = L.total ? libMB(L.used) + " of " + libMB(L.total) + " used" : "The panel couldn't read how much room is left.";
+    $("#libMeter").parentElement.hidden = !L.total;
+    $("#libMeter").style.width = Math.min(100, (100 * L.used) / (L.total || 1)) + "%";
+    $("#libEmpty").hidden = items.length > 0;
+    $("#libSelect").hidden = !items.length;
+    if (libPick) libPick = new Set([...libPick].filter((id) => items.some((it) => it.id === id)));
+    $("#libSelect").textContent = libPick ? "Cancel" : "Select";
+    $("#libSelBar").hidden = !libPick;
+    $("#libDel").textContent = "Delete " + (libPick ? libPick.size : 0);
+    $("#libDel").disabled = !libPick || !libPick.size;
+    const all = !!libPick && items.length > 0 && libPick.size === items.length;
+    $("#libAll").textContent = all ? "Select none" : "Select all";
+    // Each tile asks the panel for its whole file, and the panel's web server
+    // sends one at a time, so the tiles wait for the tab: a page open on Home
+    // asks for none, and the panel stays free to answer its saves.
+    if (curPane !== "pictures") return;
+    const key = JSON.stringify([items.map((it) => [it.id, it.n, it.k, it.f]), libPick && [...libPick]]);
+    if (key === libGridKey) return;
+    libGridKey = key;
+    const grid = $("#libGrid");
+    grid.textContent = "";
+    grid.classList.toggle("picking", !!libPick);
+    for (const it of items) {
+      const tile = el("button", "libtile");
+      const pic = el("span", "libimg");
+      const img = el("img");
+      img.loading = "lazy";
+      img.src = "/gameday/library?file=" + it.id;
+      img.alt = "";
+      pic.appendChild(img);
+      const what = it.k === "gif" && it.f > 1 ? "GIF, " + it.f + " frames" : it.k.toUpperCase();
+      tile.append(pic, el("span", "libname", it.n), el("small", "libwhat", what));
+      if (libPick) {
+        const on = libPick.has(it.id);
+        tile.setAttribute("role", "checkbox");
+        tile.setAttribute("aria-checked", String(on));
+        tile.classList.toggle("on", on);
+        tile.onclick = () => { on ? libPick.delete(it.id) : libPick.add(it.id); libRender(); };
+      } else {
+        tile.onclick = () => libSheet(it.id);
+      }
+      grid.appendChild(tile);
+    }
+  };
+  paneOpens.pictures = () => libRender();
+  const libFilePick = () => { $("#libFile").value = ""; $("#libFile").click(); };
+  $("#libAdd").onclick = libFilePick;
+  $("#libEmpty").onclick = libFilePick;
+  $("#libFile").onchange = () => { const f = $("#libFile").files[0]; if (f) libAdd(f); };
+  $("#pane-pictures").ondragover = (ev) => ev.preventDefault();
+  $("#pane-pictures").ondrop = (ev) => {
+    ev.preventDefault();
+    const f = ev.dataTransfer.files[0];
+    if (f && L) libAdd(f);
+  };
+  $("#libSelect").onclick = () => { libPick = libPick ? null : new Set(); libRender(); };
+  $("#libSelDone").onclick = () => { libPick = null; libRender(); };
+  // The whole library at once, to clear it without a Factory Reset.
+  $("#libAll").onclick = () => {
+    const items = (L && L.items) || [];
+    libPick = libPick && libPick.size === items.length ? new Set() : new Set(items.map((it) => it.id));
+    libRender();
+  };
+  $("#libDel").onclick = async () => {
+    const ids = [...libPick];
+    if (!ids.length || !confirm("Delete " + plural(ids.length, "picture") + " from the panel?")) return;
+    // 25 ids a request: the panel's web server refuses an address over
+    // 512 characters, and an id runs to 8 digits.
+    let j = { deleted: 0 };
+    for (let i = 0; i < ids.length; i += 25) {
+      const r = await libPost("delete=" + ids.slice(i, i + 25).join(","));
+      j = { ...r, deleted: j.deleted + (r.deleted || 0) };
+      if (r.error) break;
+    }
+    libPick = null;
+    libRender();
+    // Some may have gone before a failed save: the list comes back from the
+    // panel either way.
+    libLoad();
+    if (j.error) { toast(j.error); return; }
+    toast("Deleted " + plural(j.deleted ?? ids.length, "picture"));
+  };
+  // A sheet over the page; Escape, the backdrop or close() takes it down.
+  const libLayer = (label, html) => {
+    const sh = el("div", "lsheet");
+    sh.innerHTML = `<div class="lpanel libpanel" role="dialog" aria-modal="true" aria-label="${label}">${html}</div>`;
+    const close = () => sh.remove();
+    sh.onclick = (ev) => { if (ev.target === sh) close(); };
+    sh.onkeydown = (ev) => { if (ev.key === "Escape") close(); };
+    document.body.appendChild(sh);
+    return [sh, close, (k) => sh.querySelector("[data-" + k + "]")];
+  };
+  // One picture: its name, Show now and Delete.
+  const libSheet = (id) => {
+    let it = L.items.find((x) => x.id === id);
+    const [, close, q] = libLayer("Picture", `<div class="lhead"><h3>Picture</h3><button class="btn" data-x>Done</button></div>
+      <div class="libimg big" style="--ar:${$("#libGrid").style.getPropertyValue("--ar") || "2/1"}"><img alt="" src="/gameday/library?file=${id}"></div>
+      <label class="fl">Name<input class="field" maxlength="31" data-n></label>
+      <div class="actions"><button class="btn primary" data-play>Show now</button><button class="btn danger" data-del>Delete</button></div>`);
+    q("x").onclick = close;
+    q("n").value = it.n;
+    q("n").onchange = async () => {
+      const n = q("n").value.trim();
+      if (!n || n === it.n) { q("n").value = it.n; return; }
+      const j = await libPost(qs({ set: id, name: n }));
+      toast(j.error || "Saved");
+      await libLoad();
+      it = (L && L.items.find((x) => x.id === id)) || it;
+      q("n").value = it.n;
+    };
+    q("n").onkeydown = (ev) => { if (ev.key === "Enter") q("n").blur(); };
+    q("play").onclick = async () => {
+      const j = await libPost("play=" + id);
+      toast(j.error || "Showing on the panel");
+    };
+    q("del").onclick = async () => {
+      if (!confirm("Delete " + it.n + " from the panel?")) return;
+      const j = await libPost("delete=" + id);
+      if (j.error) { toast(j.error); return; }
+      toast("Deleted");
+      close();
+      libLoad();
+    };
+    q("x").focus();
+  };
+  // The biggest picture this panel shows: its shape, within the library's limit.
+  const libFit = () => [Math.min(L.w || 128, 64 * ((S && S.panels) || 2)), Math.min(L.h || 64, 64 * ((S && S.rows) || 1))];
+  // A file into the library. A GIF that fits the panel goes as it is; a
+  // still picture is fitted to the panel here and sent as a PNG; a video
+  // clip opens the clip sheet, which makes it a GIF.
+  const libAdd = async (f) => {
+    const [maxW, maxH] = libFit();
+    const name = f.name.replace(/\.[^.]*$/, "").slice(0, 31) || "Picture";
+    // A dropped file can come with no type (a .mov or .mkv on some computers); its ending says.
+    if (/^video\//.test(f.type) || (!f.type && /\.(mp4|m4v|mov|webm|mkv|avi|3gp)$/i.test(f.name))) { libNote(""); clipSheet(f, name); return; }
+    let body = f;
+    if (f.type === "image/gif") {
+      const head = new Uint8Array(await f.slice(0, 10).arrayBuffer());
+      const w = head[6] | (head[7] << 8), h = head[8] | (head[9] << 8);
+      if (w > maxW || h > maxH) { libNote("That GIF is " + w + " by " + h + " pixels. A GIF can be up to " + maxW + " by " + maxH + "; resize it first."); return; }
+    } else {
+      try {
+        // A PNG that already fits goes as it is, so pixel art stays exact.
+        const fits = f.type === "image/png" && await new Promise((ok) => {
+          const u = URL.createObjectURL(f);
+          const i = new Image();
+          i.onload = () => { URL.revokeObjectURL(u); ok(i.naturalWidth <= maxW && i.naturalHeight <= maxH); };
+          i.onerror = () => { URL.revokeObjectURL(u); ok(false); };
+          i.src = u;
+        });
+        if (!fits) body = await fitPicture(f, maxW, maxH);
+      } catch (_) {
+        libNote("That file isn't a picture the browser can open.");
+        return;
+      }
+    }
+    if (body.size > L.max) { libNote("That file is " + Math.round(body.size / 1024) + " KB. A picture can be up to " + Math.round(L.max / 1048576) + " MB."); return; }
+    libSend(name, body);
+  };
+  // Sends one picture and says how it will come up; false when the panel refused it.
+  const libSend = async (name, body, note = libNote) => {
+    note("Sending...");
+    const j = await libPost(qs({ name }), body);
+    if (j.error) { note("Not added: " + j.error); return false; }
+    note("");
+    // S is null until the panel's state first reads.
+    const card = ((S && S.cards) || []).find((c) => c.id === "picture");
+    toast(S && msgHolds()
+      ? "Added " + name + ", but the message card holds the board between games, so it won't come up yet."
+      : card && !card.on
+        ? "Added " + name + ". Turn on Show between games to give it a turn."
+        : "Added " + name + ". It takes turns between games.");
+    libLoad();
+    return true;
+  };
+
+  // ---- video clips: a few seconds of a video, made into a GIF here --------------
+  // The panel can't read video, so the page draws the clip a frame at a time
+  // from a <video>, cuts the colors to one table of 256 for the whole clip
+  // and writes a GIF at the panel's size. No dithering: its dots crawl from
+  // frame to frame on LEDs.
+  const CLIP_FPS = 10;  // a frame every 10 hundredths of a second, the GIF delay
+  const CLIP_LENS = [1, 2, 3, 4, 5, 6, 8, 10];  // seconds the owner can pick
+  // One table of up to 256 colors for every frame, by median cut over colors
+  // counted at 5 bits a channel. Returns the table (r, g, b in a row) and
+  // each 15-bit color's index in it.
+  const clipColors = (frames) => {
+    const count = new Uint32Array(32768);
+    for (const f of frames) for (let i = 0; i < f.length; i += 4) count[((f[i] >> 3) << 10) | ((f[i + 1] >> 3) << 5) | (f[i + 2] >> 3)]++;
+    const all = [];
+    for (let c = 0; c < 32768; c++) if (count[c]) all.push(c);
+    const part = (c, k) => (c >> (10 - 5 * k)) & 31;
+    const boxes = [all];
+    while (boxes.length < 256) {
+      // Split the box that spans most on one channel, weighted by how many
+      // pixels it holds, at the pixel count's middle.
+      let pick = -1, along = 0, most = 0;
+      boxes.forEach((b, i) => {
+        if (b.length < 2) return;
+        let px = 0;
+        for (const c of b) px += count[c];
+        for (let k = 0; k < 3; k++) {
+          let lo = 31, hi = 0;
+          for (const c of b) { const v = part(c, k); if (v < lo) lo = v; if (v > hi) hi = v; }
+          if ((hi - lo) * px > most) { most = (hi - lo) * px; pick = i; along = k; }
+        }
+      });
+      if (pick < 0) break;
+      const b = boxes[pick].sort((x, y) => part(x, along) - part(y, along));
+      let half = 0, at = 0;
+      for (const c of b) half += count[c];
+      half /= 2;
+      for (let seen = 0; at < b.length - 1 && seen + count[b[at]] <= half; at++) seen += count[b[at]];
+      // A cut between two colors of the same value would leave a box with
+      // no width on that channel to split again; move it to a change.
+      while (at > 0 && part(b[at - 1], along) === part(b[at], along)) at--;
+      if (at === 0) at = b.findIndex((c) => part(c, along) !== part(b[0], along));
+      boxes.splice(pick, 1, b.slice(0, at), b.slice(at));
+    }
+    const table = new Uint8Array(768), index = new Uint8Array(32768);
+    boxes.forEach((b, i) => {
+      let px = 0, r = 0, g = 0, bl = 0;
+      for (const c of b) { const n = count[c]; px += n; r += part(c, 0) * n; g += part(c, 1) * n; bl += part(c, 2) * n; index[c] = i; }
+      // 5-bit averages back to 8 bits, 31 to 255.
+      table.set([r, g, bl].map((v) => Math.round((v / px) * 255 / 31)), i * 3);
+    });
+    return [table, index];
+  };
+  // A frame's color indexes as GIF LZW data in sub-blocks, 8-bit codes.
+  const clipLzw = (px, out) => {
+    out.push(8);
+    const bytes = [];
+    let acc = 0, bits = 0, size = 9, next = 258, dict = new Map();
+    const put = (code) => {
+      acc |= code << bits;
+      for (bits += size; bits >= 8; bits -= 8) { bytes.push(acc & 255); acc >>>= 8; }
+    };
+    put(256);
+    let cur = px[0];
+    for (let i = 1; i < px.length; i++) {
+      const k = px[i], key = (cur << 8) | k, hit = dict.get(key);
+      if (hit !== undefined) { cur = hit; continue; }
+      put(cur);
+      if (next === 4096) {
+        put(256);
+        size = 9; next = 258; dict = new Map();
+      } else {
+        if (next >= 1 << size) size++;
+        dict.set(key, next++);
+      }
+      cur = k;
+    }
+    put(cur);
+    // A decoder adds a table entry for that last code too, and reads the
+    // end code one bit wider when the entry fills the table to the next width.
+    if (next === 1 << size && size < 12) size++;
+    put(257);
+    if (bits > 0) bytes.push(acc & 255);
+    for (let i = 0; i < bytes.length; i += 255) {
+      const n = Math.min(255, bytes.length - i);
+      out.push(n);
+      for (let j = 0; j < n; j++) out.push(bytes[i + j]);
+    }
+    out.push(0);
+  };
+  // RGBA frames of w x h as a looping GIF, delay in hundredths of a second.
+  // A frame the same as the one before only makes that one last longer.
+  const clipGif = (frames, w, h, delay) => {
+    const [table, index] = clipColors(frames);
+    const shown = [];
+    for (const f of frames) {
+      const px = new Uint8Array(w * h);
+      for (let i = 0; i < px.length; i++) px[i] = index[((f[i * 4] >> 3) << 10) | ((f[i * 4 + 1] >> 3) << 5) | (f[i * 4 + 2] >> 3)];
+      const last = shown[shown.length - 1];
+      if (last && last.px.every((v, i) => v === px[i])) last.delay += delay;
+      else shown.push({ px, delay });
+    }
+    const le = (v) => [v & 255, v >> 8];
+    const out = [...new TextEncoder().encode("GIF89a"), ...le(w), ...le(h), 0xf7, 0, 0, ...table,
+      0x21, 0xff, 11, ...new TextEncoder().encode("NETSCAPE2.0"), 3, 1, 0, 0, 0];
+    for (const f of shown) {
+      out.push(0x21, 0xf9, 4, 4, ...le(f.delay), 0, 0, 0x2c, 0, 0, 0, 0, ...le(w), ...le(h), 0);
+      clipLzw(f.px, out);
+    }
+    out.push(0x3b);
+    return { blob: new Blob([new Uint8Array(out)], { type: "image/gif" }), frames: shown.length };
+  };
+  // Waits for the video to show time t; a browser that never says gives up after 3 s.
+  const clipSeek = (v, t) => new Promise((ok) => {
+    const done = () => { clearTimeout(wait); v.removeEventListener("seeked", done); ok(); };
+    const wait = setTimeout(done, 3000);
+    v.addEventListener("seeked", done);
+    v.currentTime = t;
+  });
+  // Calls grab() for the frame on screen at each of n times a tenth of a
+  // second apart from `from`, and resolves when done or when stop() turns
+  // true. Plays the clip and takes frames as they show, which costs the
+  // clip's own length; a seek per frame decodes from the last key frame
+  // every time (about half a second a frame for a 1080p clip in Chrome), so
+  // it is only for a browser that can't say when a frame shows, or a play
+  // that stalls.
+  const clipFrames = async (v, from, n, grab, stop) => {
+    await clipSeek(v, from);
+    let i = 0;
+    if (v.requestVideoFrameCallback) {
+      await new Promise((ok) => {
+        let quiet = 0;
+        const end = () => { clearInterval(watch); v.pause(); ok(); };
+        // Played muted, a phone may still refuse; then no frame comes.
+        const watch = setInterval(() => { if (++quiet > 3) end(); }, 1000);
+        const shown = (_, meta) => {
+          quiet = 0;
+          if (stop()) { end(); return; }
+          // This frame stands for every time up to halfway to the next one.
+          while (i < n && meta.mediaTime + 0.5 / CLIP_FPS >= from + i / CLIP_FPS) { grab(i / n); i++; }
+          if (i >= n || v.ended) end();
+          else v.requestVideoFrameCallback(shown);
+        };
+        v.requestVideoFrameCallback(shown);
+        v.play().catch(end);
+      });
+    }
+    for (; i < n && !stop() && from + i / CLIP_FPS < v.duration; i++) {
+      await clipSeek(v, from + i / CLIP_FPS);
+      if (!stop()) grab(i / n);
+    }
+  };
+  // The clip sheet: where the clip starts, how long it runs and whether it
+  // fills the screen, the GIF as the panel will show it, and Add.
+  const clipSheet = async (file, name) => {
+    const ar = $("#libGrid").style.getPropertyValue("--ar") || "2/1";
+    const [sh, close, q] = libLayer("Video clip", `<div class="lhead"><h3>Video clip</h3><button class="btn" data-x>Cancel</button></div>
+      <div class="libimg big" style="--ar:${ar}"><img alt="The GIF as the panel will show it" data-gif></div>
+      <p class="hint" data-info>Opening the clip...</p>
+      <label class="fl">Starts at <span data-at>0.0 s</span><input type="range" class="cliprange" min="0" max="0" step="0.1" value="0" data-start></label>
+      <label class="fl">Length<select class="field" data-len>${CLIP_LENS.map((s) => `<option value="${s}">${s} s</option>`).join("")}</select></label>
+      <div class="ctl"><label>Fill the screen<small>Crops the clip to the panel's shape. Off, all of it shows, with black at the sides.</small></label><button class="sw" role="switch" aria-checked="false" aria-label="Fill the screen" data-fill></button></div>
+      <div class="actions"><button class="btn primary" data-add disabled>Add to panel</button></div>`);
+    const info = (t) => { q("info").textContent = t; };
+    const v = el("video");
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "auto";
+    const url = URL.createObjectURL(file);
+    let made = null, turn = 0, gifUrl = "";  // turn: the newest make() asked for
+    const gone = () => !sh.isConnected;
+    const shut = () => { turn++; close(); URL.revokeObjectURL(url); if (gifUrl) URL.revokeObjectURL(gifUrl); v.removeAttribute("src"); v.load(); };
+    q("x").onclick = shut;
+    sh.onclick = (ev) => { if (ev.target === sh) shut(); };
+    sh.onkeydown = (ev) => { if (ev.key === "Escape") shut(); };
+    q("x").focus();
+    const opened = await new Promise((ok) => {
+      v.onloadedmetadata = () => ok(true);
+      v.onerror = () => ok(false);
+      v.src = url;
+    });
+    if (gone()) return;
+    if (!opened || !v.videoWidth) { info("This browser can't play that clip. Try another browser, or save it as an MP4."); return; }
+    // Some phones load no frame until the video has played; muted, it may.
+    await v.play().then(() => v.pause(), () => {});
+    // A recording that doesn't say its length learns it at its end.
+    if (!isFinite(v.duration)) await clipSeek(v, 1e7);
+    const dur = isFinite(v.duration) ? v.duration : 0;
+    const len = CLIP_LENS.filter((s) => s <= Math.max(1, Math.ceil(dur)));
+    q("len").innerHTML = len.map((s) => `<option value="${s}">${s} s</option>`).join("");
+    q("len").value = String(Math.min(3, len[len.length - 1]));
+    // One GIF at a time: one being made stops at its next frame when a
+    // newer one is asked for, and the newer one starts after it.
+    let busy = Promise.resolve(), wait = 0;
+    // A change drops the GIF made before it and stops one being made, so Add
+    // can't send the old one.
+    const stale = () => {
+      clearTimeout(wait);
+      made = null;
+      q("add").disabled = true;
+      info("Making the GIF...");
+      return ++turn;
+    };
+    const make = () => {
+      const mine = stale();
+      busy = busy.then(() => (mine === turn ? build(mine) : null)).catch(() => info("Couldn't make a GIF of that clip."));
+    };
+    const build = async (mine) => {
+      const secs = +q("len").value;
+      const from = Math.min(+q("start").value, Math.max(0, dur - secs));
+      q("start").max = String(Math.max(0, dur - secs).toFixed(1));
+      q("at").textContent = from.toFixed(1) + " s of " + dur.toFixed(1) + " s";
+      info("Making the GIF...");
+      // Fill crops the middle of the clip to the panel's shape; off, all of
+      // the clip is drawn as big as fits, as a still picture is.
+      const [maxW, maxH] = libFit();
+      const fill = q("fill").classList.contains("on");
+      const vw = v.videoWidth, vh = v.videoHeight;
+      const s = Math.min(maxW / vw, maxH / vh);
+      const w = fill ? maxW : Math.max(1, Math.round(vw * s)), h = fill ? maxH : Math.max(1, Math.round(vh * s));
+      const cut = fill ? Math.min(vw / maxW, vh / maxH) : 0;
+      const [cw, ch] = fill ? [maxW * cut, maxH * cut] : [vw, vh];
+      const c = el("canvas");
+      c.width = w;
+      c.height = h;
+      const g = c.getContext("2d", { willReadFrequently: true });
+      g.imageSmoothingQuality = "high";
+      const frames = [];
+      await clipFrames(v, from, Math.max(1, Math.round(Math.min(secs, dur || secs) * CLIP_FPS)), (done) => {
+        g.drawImage(v, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, w, h);
+        frames.push(g.getImageData(0, 0, w, h).data);
+        info("Making the GIF... " + Math.round(done * 100) + "%");
+      }, () => mine !== turn);
+      if (mine !== turn) return;
+      if (!frames.length) { info("This browser can't play that clip. Try another browser, or save it as an MP4."); return; }
+      const n = frames.length;
+      const gif = clipGif(frames, w, h, 100 / CLIP_FPS);
+      if (mine !== turn) return;
+      if (gifUrl) URL.revokeObjectURL(gifUrl);
+      gifUrl = URL.createObjectURL(gif.blob);
+      q("gif").src = gifUrl;
+      const kb = Math.round(gif.blob.size / 1024);
+      if (gif.blob.size > L.max) {
+        info(n / CLIP_FPS + " s makes a GIF of " + kb + " KB, and a picture can be up to " + (L.max >= 1048576 ? Math.round(L.max / 1048576) + " MB" : Math.round(L.max / 1024) + " KB") + ". Pick a shorter length.");
+        return;
+      }
+      made = gif.blob;
+      info(w + " by " + h + ", " + n / CLIP_FPS + " s, " + plural(gif.frames, "frame") + ", " + kb + " KB");
+      q("add").disabled = false;
+    };
+    // The slider moves in many small steps: make one GIF when it rests.
+    const soon = () => { stale(); wait = setTimeout(make, 300); };
+    q("start").oninput = () => { q("at").textContent = (+q("start").value).toFixed(1) + " s of " + dur.toFixed(1) + " s"; soon(); };
+    q("len").onchange = make;
+    q("fill").onclick = () => {
+      const on = !q("fill").classList.contains("on");
+      q("fill").classList.toggle("on", on);
+      q("fill").setAttribute("aria-checked", String(on));
+      make();
+    };
+    q("add").onclick = async () => {
+      if (!made) return;
+      q("add").disabled = true;
+      if (await libSend(name, made, info)) shut();
+      else q("add").disabled = !made;
+    };
+    make();
+  };
+  libLoad(2);
+
   // ---- game events: the heads-up and the webhook ---------------------------------
   const evSeen = { hook: null, pregame: null };
   const renderEvents = () => {
@@ -3454,8 +4613,8 @@ const homeColleges = (state) => {
     saveBoxes(evSeen, { hook: url }).then((ok) => { if (ok) toast(url ? "Events go to that address too" : "Webhook off"); });
   };
   $("#evTest").onclick = () => {
-    doAction("event_test");
-    toast(S.hook ? "Test event sent to Home Assistant and your address" : "Test event sent to Home Assistant");
+    const hook = S.hook;
+    doAction("event_test").then((ok) => { if (ok) toast(hook ? "Test event sent to Home Assistant and your address" : "Test event sent to Home Assistant"); });
   };
 
   // ---- nickname: the header, the tab title and the box ---------------------------
@@ -3509,60 +4668,112 @@ const homeColleges = (state) => {
 
   // ---- panel picker ------------------------------------------------------------
   // Picking a layout restarts the device; the page waits it out.
+  // The tiles' set values ("2", "1", "4", "2x2") and their names.
+  const PANEL_NAMES = { 2: "128x64", 1: "64x64", 4: "256x64", "2x2": "128x128" };
+  const BIG_NAMES = { game: "One game, full screen", scores: "Game + other scores" };
+  // What a restart promised to show, read back from the panel's state:
+  // panels as a tile's value, and the other keys as the state has them.
+  const shapeOf = (st) => ((st.rows || 1) > 1 ? st.panels + "x" + st.rows : String(st.panels));
+  const landedAs = (want) => (st) => Object.keys(want).every((k) => (k === "panels" ? shapeOf(st) : st[k]) === want[k]);
+  // A change the panel restarted for, kept over the reload for this tab and 10
+  // minutes: the first state after it says whether the change is there.
+  const WANT_KEY = "restartWant";
+  const keepWant = (want) => {
+    try { sessionStorage.setItem(WANT_KEY, JSON.stringify({ want, at: Date.now() })); } catch (_) {}
+  };
+  let wantChecked = false;
+  const checkWant = () => {
+    if (wantChecked) return;
+    wantChecked = true;
+    let w = null;
+    try {
+      w = JSON.parse(sessionStorage.getItem(WANT_KEY) || "null");
+      sessionStorage.removeItem(WANT_KEY);
+    } catch (_) {}
+    if (w && w.want && Date.now() - w.at < 10 * 60 * 1000 && !landedAs(w.want)(S))
+      toast("The panel restarted without that change. Try again.");
+  };
+  let panelSending = false;  // a Panel size change is on its way to the panel
   const renderPanels = () => {
     if (!S || !S.panels) return;
-    // The buttons are the one-row sizes. A panel set to another shape (more
-    // modules wide, or two rows) shows its size with neither button on, and
-    // either button puts it back in one row.
+    checkWant();
     const rows = S.rows || 1;
-    const cur = rows === 1 ? String(S.panels) : "";
+    const cur = shapeOf(S);
     $("#matrixSum").textContent = `${64 * S.panels}x${64 * rows}`;
     // A 128x64 owner never needs the 64x64 wording, so these hints show only
     // on a panel set to one 64x64.
     document.querySelectorAll(".only64").forEach((n) => (n.hidden = cur !== "1"));
+    // Layout and Serpentine are for the bigger sizes only, and
+    // Serpentine for two rows only: firmware from before them sends neither.
+    const bigger = rows > 1 || S.panels >= 4;
+    const hasBig = bigger && typeof S.big === "string";
+    const hasSerp = rows > 1 && typeof S.serpentine === "boolean";
+    $("#bigShowsRow").hidden = !hasBig;
+    $("#serpRow").hidden = !hasSerp;
+    $("#bigRows").hidden = !hasBig && !hasSerp;
+    $("#panelsHint").textContent = "Two 64x64 side by side count as 128x64. Changing " + (hasBig || hasSerp ? "any of these" : "it") + " restarts the panel.";
+    const all = () => document.querySelectorAll("#matrixCard .panelpick, #serpSw");
+    const wait = (on) => all().forEach((x) => (x.disabled = on));
+    // Not sending one or waiting on its restart (one that never came
+    // included): every choice is open.
+    if (!panelSending && !restart) wait(false);
+    // One change at a time: each one restarts the panel.
+    const change = async (q, want, as) => {
+      wait(true);
+      panelSending = true;
+      const ok = await setGD(q);
+      panelSending = false;
+      if (!ok) return wait(false);
+      toast(as);
+      waitForReboot("", as + ". This page reconnects when the panel is back.", want);
+      toBoard();
+    };
     document.querySelectorAll("#panels .panelpick").forEach((b) => {
       setOn(b, b.dataset.cols === cur, "aria-pressed");
-      b.onclick = async () => {
+      b.onclick = () => {
         if (b.dataset.cols === cur) return;
-        const wait = (on) => document.querySelectorAll("#panels .panelpick").forEach((x) => (x.disabled = on));
-        wait(true);
-        if (!(await setGD({ panels: b.dataset.cols }))) return wait(false);
-        const as = "Restarting as " + (b.dataset.cols === "2" ? "128x64" : "64x64");
-        toast(as);
-        waitForReboot("", as + ". This page reconnects when the panel is back.");
-        toBoard();
+        change({ panels: b.dataset.cols }, { panels: b.dataset.cols }, "Restarting as " + PANEL_NAMES[b.dataset.cols]);
       };
     });
+    document.querySelectorAll("#bigShowsRow .bigpick").forEach((b) => {
+      b.setAttribute("aria-checked", String(b.dataset.big === S.big));
+      b.onclick = () => {
+        if (b.dataset.big === S.big) return;
+        change({ big: b.dataset.big }, { big: b.dataset.big }, "Restarting to show " + BIG_NAMES[b.dataset.big]);
+      };
+    });
+    const serp = $("#serpSw");
+    setOn(serp, !!S.serpentine, "aria-checked");
+    serp.onclick = () => {
+      const on = !S.serpentine;
+      change({ serpentine: on ? "1" : "0" }, { serpentine: on }, "Restarting with Serpentine " + (on ? "on" : "off"));
+    };
   };
 
   // ---- settings backup ---------------------------------------------------------
   // GET /gameday/settings is the file; POST takes one back, checked whole on
-  // the panel before anything changes. Firmware without it answers 404 and the
-  // section stays hidden.
+  // the panel before anything changes. The page ships in the same firmware as
+  // the route, so the file is read only for Export. A 404 there (firmware
+  // without it) hides the section.
   // The panel takes a backup of up to 16384 bytes (settings_doc.h
   // kSettingsMaxBytes), sent compact. A file can be bigger than that on disk:
   // pages before this one saved it indented.
   const BACKUP_MAX = 16384;
   const BACKUP_FILE_MAX = 65536;
   const backupNote = (t) => { const n = $("#bkNote"); n.textContent = t; n.hidden = !t; };
-  // tries: how many more times to ask when the panel doesn't answer.
-  const probeBackup = async (tries = 0) => {
+  const readBackup = async () => {
     try {
       const r = await fetch("/gameday/settings?_=" + Date.now(), { cache: "no-store" });
       // Only a 404 is firmware without it; a 500 is a panel still starting.
       if (r.status === 404) { $("#backup").hidden = true; return null; }
       if (!r.ok) throw new Error("HTTP " + r.status);
-      const doc = await r.json();
-      $("#backup").hidden = false;
-      return doc;
+      return await r.json();
     } catch (_) {
-      // A panel still starting or busy, or a dropped request: ask again.
-      if (tries > 0) setTimeout(() => probeBackup(tries - 1), 5000);
       return null;
     }
   };
   $("#bkExport").onclick = async () => {
-    const doc = await probeBackup();
+    const doc = await readBackup();
     if (!doc) { toast("Device did not respond. Try again."); return; }
     const day = new Date();
     const pad = (n) => String(n).padStart(2, "0");
@@ -3596,7 +4807,9 @@ const homeColleges = (state) => {
     }
     const other = !!S && doc.name !== S.name;
     const from = other && typeof doc.name === "string" ? " (saved from " + doc.name + ")" : "";
-    const own = other ? ", and so do this panel's nickname and panel size" : "";
+    // Serpentine is how this panel's rows are cabled, so it stays too: named
+    // only on a panel of two rows, the one place the page shows it.
+    const own = other ? ", and so do this panel's " + ((S.rows || 1) > 1 ? "nickname, panel size and Serpentine" : "nickname and panel size") : "";
     if (!confirm("Replace this panel's settings with " + f.name + from + "? Wi-Fi networks and the WiZmote pairing stay as they are" + own + ".")) return;
     let r, j;
     try {
@@ -3608,11 +4821,19 @@ const homeColleges = (state) => {
     }
     if (!r.ok) { backupNote("Not restored: " + (j.error || "the panel answered " + r.status + ".") + " Nothing was changed."); return; }
     const left = (j.skipped || []).join(", ");
-    const kept = (j.kept || []).map((k) => ({ nick: "nickname", panels: "panel size" })[k] || k).join(" and ");
+    const kept = (j.kept || []).map((k) => ({ nick: "nickname", panels: "panel size", serpentine: "Serpentine setting" })[k] || k).join(" and ");
     backupNote("Restored." + (kept ? " This panel kept its own " + kept + "." : "") +
       (left ? " This panel's firmware doesn't have: " + left + "." : ""));
     if (j.restart) {
-      waitForReboot("", "Restarting with the restored panel size. This page reconnects when the panel is back.");
+      // A restart is for the panel size, Layout or Serpentine: the
+      // ones the panel took are read back to tell a save that failed.
+      const want = {};
+      const took = (k) => !(j.kept || []).includes(k) && !(j.skipped || []).some((x) => x === k || x.startsWith(k + "="));
+      if (typeof doc.panels === "number" && took("panels")) want.panels = (doc.rows || 1) > 1 ? doc.panels + "x" + doc.rows : String(doc.panels);
+      if (typeof doc.big === "string" && took("big")) want.big = doc.big;
+      if (typeof doc.serpentine === "boolean" && took("serpentine")) want.serpentine = doc.serpentine;
+      const size = want.panels !== undefined && (!S || want.panels !== shapeOf(S));
+      waitForReboot("", "Restarting with the restored " + (size ? "panel size" : "settings") + ". This page reconnects when the panel is back.", want);
       toBoard();
       return;
     }
@@ -3631,16 +4852,12 @@ const homeColleges = (state) => {
     // onValue: the effect controls show only while the panel is on its Effects
     // page, whoever put it there (this page, Home Assistant, or the panel
     // taking the screen back), so it follows the entity's value, not the tap.
-    { name: "Select Page", into: "#showCtls", label: "Showing", onValue: (v) => {
+    { name: "Select Page", into: "#showCtls", label: "Showing", tiles: true, onValue: (v) => {
       $("#fxCtls").hidden = v !== "Effects";
       $("#sbCtls").hidden = v !== "Smart board";
       $("#flCtls").hidden = v !== "Flights";
-      $("#f1Ctls").hidden = v !== "F1";
-      $("#golfpCtls").hidden = v !== "Golf";
-      $("#ufcCtls").hidden = v !== "UFC";
-      $("#tkrCtls").hidden = v !== "Score ticker";
       $("#wxpCtls").hidden = v !== "Weather";
-      if (v === "Weather") renderWeatherPage();
+      renderPageSetup();
     } },
     { name: "Effect", into: "#fxCtls", label: "Effect" },
     { name: "Smart board row 1", into: "#sbRows", label: "Row 1", sbRow: true },
@@ -3846,6 +5063,61 @@ const homeColleges = (state) => {
     return { update(ev) { raw = String(ev.value ?? ev.state ?? ""); if (form.hidden) show(); } };
   };
 
+  // Showing as a tile per page, each with a picture of what the panel draws
+  // there (pagePic), in place of a dropdown. The pages come from the
+  // entity's options, so a page newer than this list still gets a tile,
+  // after the others.
+  const PAGE_ORDER = ["Scoreboard", "Clock", "Weather", "Flights", "Effects", "Smart board"];
+  const pageTiles = (def, e, host) => {
+    host.appendChild(el("div", "pgsub pghead", def.label));
+    const grid = el("div", "looktiles pagetiles");
+    grid.setAttribute("role", "group");
+    grid.setAttribute("aria-label", def.label);
+    host.appendChild(grid);
+    let known = "";  // what the panel last said
+    let shown = "";  // the tile marked, a tap's page until the panel answers
+    let opts = [];
+    const paint = (v) => {
+      shown = v;
+      grid.querySelectorAll(".looktile").forEach((t) => {
+        const on = t.dataset.page === v;
+        t.classList.toggle("on", on);
+        t.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    };
+    const build = (options) => {
+      opts = options.slice();
+      grid.textContent = "";
+      const order = PAGE_ORDER.filter((p) => opts.includes(p)).concat(opts.filter((p) => !PAGE_ORDER.includes(p)));
+      for (const p of order) {
+        const t = el("button", "looktile");
+        t.type = "button";
+        t.dataset.page = p;
+        const img = el("img");
+        img.alt = "";
+        img.src = pagePic(p);
+        img.dataset.pics = img.src;
+        t.append(img, el("span", null, p));
+        // A tap the panel never got goes back to what it last said.
+        t.onclick = async () => {
+          if (p === shown) return;
+          paint(p);
+          if (!(await post(e.id, "set", { option: p })) && shown === p) paint(known);
+        };
+        grid.appendChild(t);
+      }
+      paint(shown);
+    };
+    build(e.option || []);
+    return {
+      update(ev) {
+        if (ev.option && ev.option.join("\n") !== opts.join("\n")) build(ev.option);
+        known = ev.value;
+        paint(known);
+      },
+    };
+  };
+
   const buildControl = (def, e) => {
     const domain = domainOf(e);
     const host = $(def.into);
@@ -3872,6 +5144,7 @@ const homeColleges = (state) => {
       return { update() {} };
     }
     if (domain === "light") return buildLight(def, e, host);
+    if (def.tiles) return pageTiles(def, e, host);
     const row = el("div", def.icon ? "ctl c-" + def.icon : "ctl");
     const label = el("label", null, def.label);
     const id ="ctl-" + def.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
@@ -4152,13 +5425,13 @@ const homeColleges = (state) => {
     tile.appendChild(el("div", "a", LEAGUES[tour].name));
     tile.onclick = () => {
       if (favKeys.includes(key)) {
-        postFavs(favKeys.filter((k) => k !== key));
-        return toast("Stopped following " + name);
+        postFavs(favKeys.filter((k) => k !== key)).then((ok) => { if (ok) toast("Stopped following " + name); });
+        return;
       }
       if (favKeys.length >= favMax()) return toast("That's the most favorites the panel holds");
       // The name goes with the follow; the panel keeps it (fav_names.h).
-      postFavs(favKeys.concat([key + ":" + name.replace(/[,;]/g, "")]));
-      toast("Following " + name);
+      postFavs(favKeys.concat([key + ":" + name.replace(/[,;]/g, "")]))
+        .then((ok) => { if (ok) toast("Following " + name); });
     };
     return tile;
   };
@@ -4284,7 +5557,13 @@ const homeColleges = (state) => {
   const closePicker = () => $("#modal").classList.remove("open");
   $("#close").onclick = closePicker;
   $("#modal").onclick = (ev) => { if (ev.target.id === "modal") closePicker(); };
-  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && $("#modal").classList.contains("open")) closePicker(); });
+  // Escape closes only the chooser: setup, which can open it, listens for
+  // Escape on the document after this and would close too.
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape" || !$("#modal").classList.contains("open")) return;
+    closePicker();
+    ev.stopImmediatePropagation();
+  });
 
   // ---- timezone suggestion from the browser --------------------------------
   // Browsers report an IANA zone; the device's list carries one IANA name per
@@ -4315,7 +5594,12 @@ const homeColleges = (state) => {
   };
   // The panel follows the browser's zone unless someone picked one by hand.
   // The Time card is a single line; the dropdown only appears on request.
+  // tzApplied: the browser's zone was sent (or is on its way) this visit.
   let tzApplied = false;
+  // A zone the panel didn't take goes again on a read after this long. The
+  // read right after a failed post comes within a second, and going again on
+  // that one would toast a failure every second while the panel says no.
+  const TZ_RETRY_MS = 5000;
   const tzsel = $("#tzsel");
   TZS.forEach((z, i) => { const o = el("option", null, z[0]); o.value = String(i); tzsel.appendChild(o); });
   tzsel.onchange = () => { setGD({ tzauto: 0, tz: tzsel.value }); $("#tzpick").hidden = true; };
@@ -4347,8 +5631,10 @@ const homeColleges = (state) => {
       tzLink.textContent = "choose manually";
       if (mine && mine !== cur && mineIdx >= 0 && !tzApplied) {
         tzApplied = true;
-        setGD({ tz: mineIdx });
-        toast("Timezone set to " + mine + " from this browser");
+        setGD({ tz: mineIdx }).then((ok) => {
+          if (ok) toast("Timezone set to " + mine + " from this browser");
+          else setTimeout(() => { tzApplied = false; }, TZ_RETRY_MS);
+        });
       }
     } else {
       tzNote.textContent = " · chosen by hand";
@@ -4606,10 +5892,35 @@ const homeColleges = (state) => {
     showPane("board");
     $("#board").scrollIntoView({ behavior: "smooth", block: "start" });
   };
-  const waitForReboot = (fromVersion, line) => {
+  // want: for a settings change, what the panel's state should read once it
+  // took it (landedAs). The panel answers a set before it saves, and a save
+  // that fails skips the restart, so a panel still up 5 seconds on without it
+  // never took it. One that went down is checked again after the reload.
+  // gaveUp, if given, runs when the page stops waiting without a reload: the
+  // change didn't save, the update didn't install, or five minutes passed.
+  const waitForReboot = (fromVersion, line, want, gaveUp) => {
+    // The 5 second read assumes a panel that took the change is down by then:
+    // panel_layout restarts 1 second after the save. A panel still up then,
+    // without the change, never took it.
+    const landed = want && Object.keys(want).length ? landedAs(want) : null;
     const started = Date.now();
     let sawDown = false;
     let sawInstalling = false;
+    let saved = false;  // the change was seen on the panel, so only the restart is left
+    const notSaved = async () => {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 1500);
+      try {
+        const r = await fetch("/gameday/state?_=" + Date.now(), { cache: "no-store", signal: ctl.signal });
+        if (!r.ok) return false;
+        saved = landed(await r.json());
+        return !saved;
+      } catch (_) {
+        return false;
+      } finally {
+        clearTimeout(timer);
+      }
+    };
     if (es) { es.close(); es = null; }
     setConn(false);
     showRestart(line);
@@ -4626,12 +5937,25 @@ const homeColleges = (state) => {
           const changed = j.current_version && fromVersion !== "" && j.current_version !== fromVersion;
           const settled = !String(j.state || "").toUpperCase().includes("INSTALLING");
           // Once the device has been seen down, a settled answer means it is back.
-          if (changed || (sawDown && settled)) { location.reload(); return; }
+          if (changed || (sawDown && settled)) {
+            if (landed) keepWant(want);
+            location.reload();
+            return;
+          }
           sawInstalling = sawInstalling || !settled;
           // An install that stops with the panel never down and on the same
           // version failed (a download or checksum error): say so now. One
           // that failed before the first look was never seen installing, so
           // 10 seconds with nothing under way counts too.
+          if (landed && !saved && !sawDown && Date.now() - started >= 5000 && (await notSaved())) {
+            clearTimeout(timer);
+            restart = "";
+            renderGone();
+            toast("The panel didn't save that change, so it isn't restarting. Try again.");
+            connect();
+            if (gaveUp) gaveUp();
+            return;
+          }
           if (installing && settled && !sawDown && (sawInstalling || Date.now() - started > 10000)) {
             clearTimeout(timer);
             installing = false;
@@ -4639,6 +5963,7 @@ const homeColleges = (state) => {
             renderGone();
             toast("The update didn't install. Try again.");
             connect();
+            if (gaveUp) gaveUp();
             return;
           }
         }
@@ -4650,6 +5975,7 @@ const homeColleges = (state) => {
       restart = "";
       renderGone();
       connect();
+      if (gaveUp) gaveUp();
     };
     setTimeout(tick, 3000);
   };
@@ -4661,7 +5987,7 @@ const homeColleges = (state) => {
   const intoSetup = (why) => {
     stopped = true;
     if (es) { es.close(); es = null; }
-    clearInterval(pollTimer);
+    clearTimeout(pollTimer);
     clearTimeout(stateTimer);
     setConn(false);
     const tail = S && S.name && S.name.includes("-") ? S.name.slice(S.name.lastIndexOf("-") + 1) : "";
@@ -4693,8 +6019,8 @@ const homeColleges = (state) => {
     const until = Date.now() + 70000;
     for (let wait = 4000; ; wait = 2000) {
       await new Promise((r) => setTimeout(r, wait));
-      const r = await fetch("/gameday/state?_=" + Date.now(), { cache: "no-store" });
-      const how = r.ok ? (await r.json()).update_check : "checking";
+      const how = await fetchIn("/gameday/state?_=" + Date.now(), { cache: "no-store" },
+        async (r) => (r.ok ? (await r.json()).update_check : "checking"));
       if (how !== "checking") return how;
       if (Date.now() > until) return "failed";
     }
@@ -4721,9 +6047,9 @@ const homeColleges = (state) => {
       checking = false;
       if (S) { S.update_check = how; D.update_check = how; }
       // detail=all carries current_version; the plain state does not
-      const r = await fetch("/update/Firmware?detail=all&_=" + Date.now(), { cache: "no-store" });
-      if (r.ok && uid) {
-        const j = await r.json();
+      const j = await fetchIn("/update/Firmware?detail=all&_=" + Date.now(), { cache: "no-store" },
+        async (r) => (r.ok ? r.json() : null));
+      if (j && uid) {
         onState(Object.assign({ id: uid }, j));
         const st = String(j.state || "").toUpperCase();
         // The firmware row shows the result; only shout when there is something to do
@@ -4753,9 +6079,9 @@ const homeColleges = (state) => {
     if (fwDetailInflight) return;
     fwDetailInflight = true;
     try {
-      const r = await fetch("/update/Firmware?detail=all&_=" + Date.now(), { cache: "no-store" });
-      if (r.ok) {
-        const j = await r.json();
+      const j = await fetchIn("/update/Firmware?detail=all&_=" + Date.now(), { cache: "no-store" },
+        async (r) => (r.ok ? r.json() : null));
+      if (j) {
         ents[id] = Object.assign(ents[id] || {}, j, { id });
         renderUpdate(ents[id]);
       }
@@ -4815,12 +6141,24 @@ const homeColleges = (state) => {
   let fwFailed = "";     // S.update_failed as the firmware box last drew it
   let fwImportant = false;  // S.update_important as it last drew it
   let fwWaiting = false;    // the box offers Install: a newer release is out
+  let fwStateVer = "";      // S.version as it last drew
+  // Diagnostics' ticker row shows while a release waits, so it follows the box.
   const renderUpdate = (u) => {
+    const was = fwWaiting;
+    drawUpdate(u);
+    if (fwWaiting !== was && S) renderHealth();
+  };
+  const drawUpdate = (u) => {
     const box = $("#fw");
     box.hidden = false;
     box.classList.remove("important");
     fwWaiting = false;
-    const cur = u.current_version ? "v" + u.current_version : "";
+    fwStateVer = (S && S.version) || "";
+    // The update entity has no current_version until its first check, up to
+    // a few minutes after a restart (update_interval: never); the state's
+    // version ("v2026.12.1") is the same build's number.
+    const curVer = u.current_version || fwStateVer.replace(/^v/, "");
+    const cur = curVer ? "v" + curVer : "";
     const latest = u.value ? "v" + u.value : "";
     const st = String(u.state || "").toUpperCase();
     const btn = $("#fwInstall");
@@ -4837,7 +6175,7 @@ const homeColleges = (state) => {
     if (st.includes("INSTALLING") || installing) {
       $("#fwText").textContent = "Installing " + (latest || "update");
       sub.textContent = "Keep the panel powered. It reboots when done and this page reconnects.";
-    } else if (st.includes("AVAILABLE") && isNewer(u.value, u.current_version) === false) {
+    } else if (st.includes("AVAILABLE") && isNewer(u.value, curVer) === false) {
       // The device offers any different version; a lower one is a downgrade.
       $("#fwText").textContent = "You're ahead of the latest release, " + cur;
       sub.textContent = "The newest published version is " + latest + ". Nothing to install.";
@@ -4873,7 +6211,7 @@ const homeColleges = (state) => {
           renderUpdate(ents[u.id] || u);
           return;
         }
-        waitForReboot(u.current_version, "Installing " + latest + ". This page reloads when the panel is back.");
+        waitForReboot(curVer, "Installing " + latest + ". This page reloads when the panel is back.");
       };
     } else if (fwUnreached) {
       $("#fwText").textContent = "Firmware " + cur;
@@ -4883,7 +6221,7 @@ const homeColleges = (state) => {
       sub.textContent = "";
     } else {
       $("#fwText").textContent = "Firmware " + cur;
-      sub.textContent = "Not checked yet. It checks a few seconds after the clock syncs, or tap Check for updates.";
+      sub.textContent = "Not checked yet. The panel checks once its first scores and logos are in, within 2 minutes of starting, or tap Check for updates.";
     }
     const notesUrl = notesLink(u);
     if (notesUrl && !st.includes("INSTALLING")) {
@@ -4931,7 +6269,11 @@ const homeColleges = (state) => {
           const r = await fetch("/gameday/wifi?forget=" + encodeURIComponent(n.ssid), { method: "POST" });
           const j = r.ok ? await r.json().catch(() => ({})) : null;
           if (!j) toast("Could not forget " + n.ssid);
-          else if (j.moving) toast("Forgot " + n.ssid + ". Moving to " + (others.length > 1 ? "the next saved network" : next) + " now");
+          else if (j.moving) {
+            toast("Forgot " + n.ssid + ". Moving to " + (others.length > 1 ? "the next saved network" : next) + " now");
+            followMove();
+            return;
+          }
           else if (n.connected && !others.length) toast("Forgot " + n.ssid + ". It's the only saved network, so the panel stays on it");
           else toast("Forgot " + n.ssid);
         } catch (_) {
@@ -4982,6 +6324,24 @@ const homeColleges = (state) => {
   };
   const nap = (ms) => new Promise((r) => setTimeout(r, ms));
   const bytes = (s) => new TextEncoder().encode(s).length;
+  // After a forget that moves the panel, it's off Wi-Fi a few seconds and
+  // lists no network as connected until it joins the next. Ask again until
+  // one is, so Connected shows and the next Forget warns about the right one.
+  let moveRun = 0;  // a newer forget ends the one before
+  const followMove = async () => {
+    const run = ++moveRun;
+    const until = Date.now() + 90000;
+    while (Date.now() < until) {
+      try {
+        const j = await wifiDoc(3000);
+        if (run !== moveRun) return;
+        renderNetworks(j);
+        if ((j.networks || []).some((x) => x.connected)) return;
+      } catch (_) {}
+      await nap(3000);
+      if (run !== moveRun) return;
+    }
+  };
   // Networks nearby: opening the form asks the panel to scan (POST scan=1,
   // about 4 s, the panel stays on its network) and lists what GET then names
   // under "nearby", strongest first. Tapping one fills in the name. The
@@ -4993,8 +6353,19 @@ const homeColleges = (state) => {
   };
   // The same line as the Wi-Fi card's: weak below -75 dBm.
   const signalWord = (rssi) => (rssi >= -60 ? "Strong" : rssi >= -75 ? "Good" : "Weak");
+  // The name as typed loses spaces at its ends; one picked from the nearby
+  // list, or the same as a saved one, keeps them, since a network's name can
+  // start or end with a space and the panel needs it exactly. A pick stays
+  // exact after Look again misses that network.
+  let netPicked = "";  // the name last tapped in Networks nearby, this form
+  const netNameValue = () => {
+    const raw = $("#netName").value;
+    const exact = raw === netPicked || [...document.querySelectorAll("#netNearby .netpick")].some((b) => b.dataset.ssid === raw) ||
+      (netsDoc.networks || []).some((n) => n.ssid === raw);
+    return exact ? raw : raw.trim();
+  };
   const markNetPick = () => {
-    const name = $("#netName").value.trim();
+    const name = netNameValue();
     document.querySelectorAll("#netNearby .netpick").forEach((b) => setOn(b, b.dataset.ssid === name, "aria-pressed"));
   };
   const renderNearby = (j) => {
@@ -5014,6 +6385,7 @@ const homeColleges = (state) => {
       b.appendChild(name);
       b.appendChild(el("span", "val", n.open ? "Open, " + signalWord(n.rssi).toLowerCase() : signalWord(n.rssi)));
       b.onclick = () => {
+        netPicked = n.ssid;
         $("#netName").value = n.ssid;
         $("#netPass").value = "";
         markNetPick();
@@ -5056,6 +6428,7 @@ const homeColleges = (state) => {
     $("#netAddRow").hidden = open;
     scanRun++;
     if (!open) return;
+    netPicked = "";
     $("#netName").value = "";
     $("#netPass").value = "";
     $("#netNearby").innerHTML = "";
@@ -5128,7 +6501,7 @@ const homeColleges = (state) => {
   };
 
   $("#netSave").onclick = async () => {
-    const ssid = $("#netName").value.trim();
+    const ssid = netNameValue();
     const pass = $("#netPass").value;
     if (!ssid || bytes(ssid) > 32) return netMsg("A network name is 1 to 32 characters.");
     if (pass && (pass.length < 8 || bytes(pass) > 64 || (pass.length === 64 && !/^[0-9a-f]{64}$/i.test(pass))))
@@ -5238,19 +6611,35 @@ const homeColleges = (state) => {
   // A setup other than the one the panel ran undoes those. A second one picked
   // in the same run also puts back what the first one set and it doesn't, as
   // it was when the walkthrough opened.
-  const applySetup = (k) => {
+  const applySetup = (k, w = wiz) => {
     const to = SETUPS.find((s) => s.k === k);
     const params = {};
-    const from = SETUPS.find((s) => s.k === wiz.applied && s.k !== k);
-    const base = k === wiz.was ? wiz.before : Object.assign({}, wiz.before, wiz.left);
-    const back = Object.keys(from ? from.set : {}).concat(from || k !== wiz.was ? Object.keys(wiz.left) : []);
+    const from = SETUPS.find((s) => s.k === w.applied && s.k !== k);
+    const base = k === w.was ? w.before : Object.assign({}, w.before, w.left);
+    const back = Object.keys(from ? from.set : {}).concat(from || k !== w.was ? Object.keys(w.left) : []);
     for (const key of back) if (!(key in to.set)) params[key] = base[key];
     Object.assign(params, to.set);
-    const w = wiz;
     const was = w.applied;
     w.setup = w.applied = k;
     // One the panel never got isn't applied, so Next sends it again.
-    setGD(params).then((ok) => { if (!ok && w.applied === k) w.applied = was; });
+    const sent = setGD(params).then((ok) => {
+      if (!ok && w.applied === k) w.applied = was;
+      return ok;
+    });
+    w.sending = { k, sent };
+  };
+  // Next sends the marked setup unless the panel has it. A Next tapped before
+  // the panel answered the pick sends it again once the panel says it never
+  // got it, though the walkthrough has moved on (or closed), unless another
+  // setup was picked or another walkthrough opened in the meantime.
+  const setupNext = () => {
+    const w = wiz;
+    if (w.setup !== w.applied) return applySetup(w.setup);
+    const s = w.sending;
+    if (!s) return;
+    s.sent.then((ok) => {
+      if (!ok && w.setup === s.k && w.applied !== s.k && (!wiz || wiz === w)) applySetup(s.k, w);
+    });
   };
   // onPick can return its post's answer: one the panel never got puts the mark
   // back on the last choice it has.
@@ -5294,7 +6683,15 @@ const homeColleges = (state) => {
     const show = () => (val.textContent = Math.round((r.value - 1) / 254 * 100) + "%");
     show();
     r.oninput = show;
-    r.onchange = () => onSet(Number(r.value));
+    // A level the panel didn't take goes back to the last one it did (an
+    // onSet that answers false; Brightness answers nothing and sends again).
+    let known = r.value;
+    r.onchange = async () => {
+      const v = r.value;
+      const ok = await onSet(Number(v));
+      if (ok === false && r.value === v) { r.value = known; show(); }
+      else if (ok === true) known = v;
+    };
     row.append(l, r, val);
     return row;
   };
@@ -5339,7 +6736,7 @@ const homeColleges = (state) => {
   let walkOn = false;
   const walkPost = (on) => {
     walkOn = on;
-    setQueue = setQueue.then(() => fetch("/gameday/set?walk=" + (on ? 1 : 0), { method: "POST" }).catch(() => {}));
+    setQueue = setQueue.then(() => fetchIn("/gameday/set?walk=" + (on ? 1 : 0), { method: "POST" }).catch(() => {}));
   };
   // Where's home on the panel's setup screen says how many home teams Add
   // all offers (hometeams=), the same number as the button, so the panel and
@@ -5351,7 +6748,7 @@ const homeColleges = (state) => {
   const homeCount = (n) => {
     if (!walkOn || wiz.homeN === n) return;
     wiz.homeN = n;
-    setQueue = setQueue.then(() => fetch("/gameday/set?hometeams=" + n, { method: "POST" }).catch(() => {}));
+    setQueue = setQueue.then(() => fetchIn("/gameday/set?hometeams=" + n, { method: "POST" }).catch(() => {}));
   };
   const teamWord = () => {
     const keys = realFavKeys();
@@ -5625,7 +7022,7 @@ const homeColleges = (state) => {
   const payoff = () => {
     walkOn = false;
     const celeb = S.celebrate === 0 ? "" : "/gameday/set?celebnow=" + encodeURIComponent(realFavKeys()[0] || "panel");
-    const post = (url) => fetch(url, { method: "POST" }).then((r) => r.ok).catch(() => false);
+    const post = (url) => fetchIn(url, { method: "POST" }).then((r) => r.ok).catch(() => false);
     setQueue = setQueue.then(async () => {
       if (await post("/gameday/set?walk=2")) return;
       await post("/gameday/set?walk=0");
@@ -5703,20 +7100,30 @@ const homeColleges = (state) => {
         const z = SIZES.find((x) => x.v === wiz.size);
         if (!z || z.v === sizeNow()) return true;
         const path = wiz.path, i = wiz.i;
-        for (const b of $("#wizBody").querySelectorAll(".panelpick")) b.disabled = true;
-        $("#wizNext").disabled = $("#wizSkip").disabled = true;
+        const here = () => wiz && wiz.path === path && wiz.i === i;
+        const hold = (on) => {
+          for (const b of $("#wizBody").querySelectorAll(".panelpick")) b.disabled = on;
+          $("#wizNext").disabled = $("#wizSkip").disabled = on;
+        };
+        hold(true);
         setGD({ panels: z.v }).then((ok) => {
-          if (!wiz || wiz.path !== path || wiz.i !== i) return;
+          if (!here()) return;
           if (!ok) {
-            for (const b of $("#wizBody").querySelectorAll(".panelpick")) b.disabled = false;
-            $("#wizNext").disabled = $("#wizSkip").disabled = false;
+            hold(false);
             toast("The panel didn't take the size. Try again.");
             return;
           }
           // The restart reloads this page; setup opens again at the screen after this one.
           saveResume(path, i + 1);
           $("#wizSizeLine").textContent = "Restarting as " + z.name + ". Setup goes on when the panel is back, in about 10 seconds.";
-          waitForReboot("", "Restarting as " + z.name + ". This page reconnects when the panel is back.");
+          // The size is read back: a save that failed, or a panel not back in
+          // five minutes, leaves this screen as it was to try again.
+          waitForReboot("", "Restarting as " + z.name + ". This page reconnects when the panel is back.", { panels: z.v }, () => {
+            takeResume();
+            if (!here()) return;
+            hold(false);
+            $("#wizSizeLine").textContent = z.v === sizeNow() ? "Next keeps it at " + z.name + "." : "Next restarts the panel as " + z.name + ".";
+          });
         });
         return false;
       },
@@ -5791,7 +7198,7 @@ const homeColleges = (state) => {
         body.appendChild(setupCards(SETUPS.map((s) => s.k), (s) => [s.name, s.about]));
         body.appendChild(brightnessRow());
       },
-      next: () => { if (wiz.setup !== wiz.applied) applySetup(wiz.setup); },
+      next: () => setupNext(),
     },
     Y1: {
       title: "What you watch",
@@ -5886,7 +7293,7 @@ const homeColleges = (state) => {
         body.appendChild(el("p", "wizask", "When your teams aren't playing, show what?"));
         body.appendChild(setupCards(BETWEEN_ORDER, (s) => [s.between, ""]));
       },
-      next: () => { if (wiz.setup !== wiz.applied) applySetup(wiz.setup); },
+      next: () => setupNext(),
     },
     Y4: {
       title: "Big moments",
@@ -6061,6 +7468,12 @@ const homeColleges = (state) => {
 
   // ---- event stream ------------------------------------------------------
   const onState = (e) => {
+    // An entity's first event on each stream lists it whole, with its name
+    // (ESPHome's detail=all); a change after that carries only its state.
+    // The page reads the state document as the stream opens, so the first
+    // look at the board needs no read of its own.
+    const first = e.name !== undefined && (stateInflight || (!!D && D.mode !== undefined));
+    const was = ents[e.id] ? ents[e.id].state + "\n" + ents[e.id].value : "";
     ents[e.id] = Object.assign(ents[e.id] || {}, e);
     if (e.name) byName[e.name] = e.id;
     const name = ents[e.id].name;
@@ -6070,20 +7483,28 @@ const homeColleges = (state) => {
       built[e.id].update(ents[e.id]);
       if (def.onValue) def.onValue(ents[e.id].value);
     }
-    if (name === "Select Page" || /^Smart board row [1-4]$/.test(name || "")) renderPage();
+    // Effect too: the board names the effect playing, and a playlist moves it on.
+    if (name === "Select Page" || name === "Effect" || /^Smart board row [1-4]$/.test(name || "")) renderPage();
     // The Effects buttons' Change controls list these entities' options.
     if ((name === "Effect" || name === "Effect Palette") && S) renderRemote();
     switch (name) {
       // Sent on every board update: re-read the state document. Its value is
       // Home Assistant's shorter line, so the ticker and last play come from there.
-      case "Game Status": scheduleState(150); break;
+      case "Game Status": if (!first) scheduleState(150, false); break;
       // The panel publishes it whenever an effect playlist starts or stops
       // (a hand pick, Showing leaving Effects): re-read which one plays.
-      case "Effect playlist": if (S && S.fxlists !== undefined) scheduleState(150); break;
+      case "Effect playlist": if (!first && S && S.fxlists !== undefined) scheduleState(150, false); break;
       // Flights reads only while it is up: re-read whether it is.
       // So does F1.
-      case "Select Page": if (S && (S.fl || S.f1)) scheduleState(500); break;
-      case "Firmware": renderUpdate(ents[e.id]); refreshFirmwareDetail(e.id); break;
+      case "Select Page": if (!first && S && (S.fl || S.f1)) scheduleState(500, false); break;
+      // The detail (current_version, the notes) is read when the stream
+      // lists the update and when its state or the version offered changes.
+      // An install sends the same state with each step of its progress, and
+      // that needs no read.
+      case "Firmware":
+        renderUpdate(ents[e.id]);
+        if (e.name !== undefined || was !== e.state + "\n" + e.value) refreshFirmwareDetail(e.id);
+        break;
       case "WizMote Status": {
         $("#wizStatus").textContent = e.value || "";
         // While the panel listens the status says Listening whether or not a
@@ -6430,6 +7851,7 @@ const homeColleges = (state) => {
     reportSend.textContent = "Try again";
   };
 
+  let streamOpened = false;  // the event stream has opened once this page load
   const connect = () => {
     if (es) es.close();
     streamAt = Date.now();
@@ -6447,7 +7869,16 @@ const homeColleges = (state) => {
     es.addEventListener("state", (ev) => {
       try { onState(JSON.parse(ev.data)); } catch (_) {}
     });
-    es.onopen = () => { setConn(true); answered(); fetchState(); };
+    // A stream that opens again follows a restart or a move to another
+    // network, either of which can change the saved networks list.
+    es.onopen = () => {
+      setConn(true);
+      answered();
+      // At page open the first read is usually still on its way.
+      if (Date.now() - stateLanded > 1000) fetchState();
+      if (streamOpened) loadNetworks(2);
+      streamOpened = true;
+    };
     // A dropped stream is often only a phone waking up; ask the panel before
     // saying it's gone.
     es.onerror = () => { setConn(false); fetchState(); };
@@ -6455,7 +7886,4 @@ const homeColleges = (state) => {
   connect();
   fetchState();
   loadNetworks(3);
-  probeBackup(3);
-  // Fallback poll in case an event is missed; the ticker event is the fast path.
-  const pollTimer = setInterval(fetchState, 15000);
 })();

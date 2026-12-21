@@ -18,7 +18,8 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          say keeps its cleaned text in "say" for tests to read (the
                          panel has no such key); night_skip turns a "dim" or "off"
                          night_now to "skipped" and night_resume a "skipped" one back
-                         to "dim" or "off"
+                         to "dim" or "off"; while "off" the light is off, and turning the
+                         light on skips the night too
   GET  /gameday/wifi     the saved networks (components/saved_networks), names only
   POST /gameday/wifi     forget=<ssid>; 404 when it is not saved; "moving" when it was
                          the connected one and another is left (it moves to that one).
@@ -26,16 +27,35 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          list (400 for the one it is on); switch=<ssid> joins one at
                          once, or fails for a name in WIFI_BAD; scan=1. GET marks the
                          names in WIFI_NEARBY seen, and after a scan lists WIFI_SCAN
-                         under "nearby"
+                         under "nearby". With the reset body's "wifimove" (a count),
+                         a forget that moves lists no network connected in that many
+                         GETs after it, as while the panel joins the next one
   GET  /gameday/settings the settings backup (components/gameday/settings_doc.h)
   POST /gameday/settings a backup as a JSON body: checked whole, then applied through
                          apply_set; 400 with "error" when refused
   GET  /gameday/picture  ?slot=N, a kept picture's file as uploaded; 404 for an empty slot
+  GET  /gameday/screen   the screen as drawn (screen_mirror.h): RGB565 little-endian,
+                         X-Frame-Size "128x64", X-Frame-Seq (two a second here);
+                         204 when ?seq= is the current one. The picture is a frame
+                         in a color for the page in Select Page with a bar that
+                         moves, or MOCK_SCREEN_DIR/<page>.rgb565 when that file
+                         exists (for screenshots). {"drawn":"dark"} while the light
+                         is off or night_now is "off", {"drawn":"effects"} on
+                         Effects. fail "screen" is firmware
+                         without it (404), "screen_starting" a panel that hasn't
+                         started copying yet (409). The reset body's "screen", "256x64"
+                         or "128x128", draws a bigger panel's screen
   GET  /gameday/report   the problem report (components/gameday/report_page.cpp): a
                          report recorded from a Waveshare panel,
                          tests/fixtures/report/report-waveshare.json
   POST /gameday/picture  a PNG or GIF body kept in the first free slot, or delete=N;
                          400 with "error" when refused (picture.h)
+  GET  /gameday/library  the picture library: {"present", "used", "total", "max", "w", "h",
+                         "frames", "items"}; ?file=<id> is one file as uploaded.
+                         404 (firmware without it) unless the reset body has "library"
+  POST /gameday/library  a PNG or GIF body with name= adds one; delete=<id>[,<id>...],
+                         set=<id> with name=, or play=<id> (Show now, kept in "showing"
+                         for the tests); 400 with "error" when refused (media_store.cpp)
 
 /?demo loads bundle-demo.js instead, the demo build's page, and
 GET/POST /gameday/demo answer as demo.cpp does.
@@ -48,21 +68,44 @@ gone does: "events" for the event stream (an open one ends within half a
 second), "down" for every route but the test hooks. "wifi" replaces the saved
 network list; null stands for firmware without the list, whose /gameday/wifi
 answers 404. "wizmote" sets the WizMote Status line ("No remote paired");
-the panel starts paired. POST /_wizmote {"press": "<mac>"} is a WiZmote
+the panel starts paired. POST /_sportup?s=f1|golf|ufc has the Scoreboard put
+that sport's page up, as a followed driver, golfer or fighter would (s= for
+none; /_reset clears it). POST /_wizmote {"press": "<mac>"} is a WiZmote
 button: it pairs that remote while WizMote Auto-Discovery is on and does
 nothing otherwise; {"timeout": true} is the panel's pairing window running
 out (pages/wizmote.yaml). Both send the switch and the status as the panel
-does, the switch first. "report" in the reset body replaces top-level keys of
+does, the switch first. "library" in the reset body is the picture library:
+{"present": false} for a board without the storage area, or {"present": true,
+"items": [...], "total": <bytes>, "frames": <most frames>} (items' files are tests/fixtures/pictures
+box_d2.gif or blue.png until uploaded). "report" in the reset body replaces top-level keys of
 the recorded problem report; fail "report" is firmware without it (404),
 "report_full" a panel with no PSRAM left for it (500, as report_page.cpp), and
-"report_stall" sends the headers and half the report, then nothing. "settings" is firmware without the backup: /gameday/settings
-answers 404. GET /_log lists the /gameday/set, /gameday/action,
+"report_stall" sends the headers and half the report, then nothing. "hang"
+in the reset body is the start of an address, query included ("/switch/",
+"/gameday/set?walk=", "/" for all but the test hooks): each request to one is logged with
+"hung": true and gets no answer at all, the connection held open, the way a
+panel that lost power mid-request keeps it, until the page drops it. A later
+reset stops holding new ones and leaves the held ones held. "settings" is firmware without the backup: /gameday/settings
+answers 404. "nosave" is a panel whose flash write fails for Panel size, Big
+screen shows and Serpentine: the request is answered and nothing changes;
+"nosave_restart" is the same save failing with the panel restarting anyway
+(4 seconds of no answers, then back as it was).
+"serial" in the reset body is the panel's web server, which answers one
+request at a time on 7 sockets: true, or the milliseconds each answer takes
+(100 for true). Every route but /events and the test hooks waits its turn
+behind one lock, a "hang" holding it, and an eighth connection closes the
+least recently used one that isn't being answered, unanswered, as ESP-IDF's
+lru_purge does. GET /_serial is {"ms", "open": connections counted,
+"served": ["GET /gameday/state?_=...", ...]}, the requests answered since the
+reset, in order.
+GET /_log lists the /gameday/set, /gameday/action,
 /gameday/wifi and /gameday/settings requests seen since the last reset, and
 the entity posts (/select/Effect/set and the like), which change the entity
 and go out on every open /events stream as the panel's do. POST
-/_push?name=<entity> sends that entity's state on every open stream; with no
-name it is Game Status, which the panel sends on every board update and the
-page takes as its cue to re-read the state.
+/_push?name=<entity> sends that entity's state on every open stream (with
+&state=<state>, that state instead); with no name it is Game Status, which the
+panel sends on every board update and the page takes as its cue to re-read
+the state.
 
 Started by playwright.config.js. Run by hand with `python mock_device.py 8765`
 and open http://127.0.0.1:8765/.
@@ -79,7 +122,11 @@ import itertools
 import json
 import os
 import re
+import select
+import socket
+import struct
 import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -280,7 +327,7 @@ INITIAL = {
     "remote": [{"v": "fav"}, {"v": "fav"}, {"v": "fav"}, {"v": "fav"}],
     # Effect playlists (fx_playlists.h), the one playing (0 none), the limits and wait steps.
     "fxlists": [], "fxlist": 0, "fxlistmax": LIMITS["kFxListMax"], "fxmax": LIMITS["kFxEntryMax"],
-    "fxwaits": FX_WAITS, "today": False, "jump": False, "banner": True, "favtake": False, "live": ["nfl", "ncaa"], "live_auto": True,
+    "fxwaits": FX_WAITS, "today": False, "jump": False, "banner": True, "favtake": False, "live": ["nfl", "ncaa"], "live_auto": True, "livesp": "",
     "tz": 1, "tz_name": "US Central", "tz_auto": True,
     "down": True, "count": True, "match": True, "play": True, "odds": True, "leaders": True, "scores": False, "field": True, "winbar": True, "spark": True, "records": "breaks", "opp": True, "celebrate": 2, "walk": False, "bigplays": True, "best": False, "bootaddr": False,
     "autoupd": False, "beta": False, "countdown": True, "top25": True, "news": False, "cdname": "", "cddate": "",
@@ -302,15 +349,16 @@ INITIAL = {
     "leaderboards": "golf:",
     "lbleagues": LB_LEAGUES,
     # The Flights page (flights.h): distance step, facing, receiver, whether
-    # an adsb.lol key is set (the key itself is never sent), and fl, what the
-    # page is doing: rebuilt by state_doc() from these.
-    "flrad": FL_RADIUS_DEFAULT, "flface": 0, "fllook": 0, "flrx": "", "flkey_set": False,
+    # an adsb.lol key is set (the key itself is never sent), what an empty
+    # sky shows, whether the Space Station does, and fl, what the page is
+    # doing: rebuilt by state_doc() from these.
+    "flrad": FL_RADIUS_DEFAULT, "flface": 0, "fllook": 0, "flrare": 0, "flkind": 0, "flempty": 0, "fliss": True, "flrx": "", "flkey_set": False,
     "fl": {"on": False, "src": "adsblol", "n": 0, "heard": 0, "read_s": -1, "wait_s": 0, "err": "none",
-           "place": "", "radius": ""},
+           "place": "", "radius": "", "far": False, "iss_up": -90},
     # The F1 page (racing.h): the scenes picked in the panel's order, moments,
     # the followed driver, and f1, what the page is doing: rebuilt by
     # state_doc() while it is up.
-    "f1scenes": "track,ribbon,battle,driver", "f1moments": True, "f1driver": "",
+    "f1scenes": "track,ribbon,battle,driver", "f1moments": True, "f1driver": "", "f1look": 0,
     "f1": {"on": False, "gp": "", "session": "", "lap": 0, "cars": 0, "read_s": -1, "over": False, "fails": 0, "scene": "",
            "drivers": []},
     # The golf page (golf_page.h): the scenes picked in the panel's order, and
@@ -326,7 +374,7 @@ INITIAL = {
     # night.h: the schedule, and what it is doing now ("", "dim", "off", "game", "skipped")
     "night": False, "nightstart": "23:00", "nightend": "07:00", "nightscreen": True, "nightlevel": 16, "night_now": "",
     # wake.h: Game-day wake, After the game, and what it is doing now ("", "asleep", "clock")
-    "wake": False, "wakelead": 15, "after": "scoreboard", "holidayfx": True, "wake_now": "",
+    "wake": False, "wakelead": 15, "after": "scoreboard", "holidayfx": True, "takeover": True, "takeback": "", "wake_now": "",
     "misses": 0, "captive": False, "stale_s": 4, "fallback": False, "recap": False, "espn_kb": 412, "espn_reads": 23,
     # GamedayComponent::health_json_(), added at the end of each read.
     "health": {"up": 7260, "start": "restart", "boots": 2, "fault": "crash", "fault_ago": 90000,
@@ -364,7 +412,7 @@ ENTITIES = [
     {"id": "number/Scroll Speed", "domain": "number", "name": "Scroll Speed", "state": "10", "value": "10",
      "min_value": "1", "max_value": "20", "step": "1"},
     {"id": "select/Select Page", "domain": "select", "name": "Select Page", "state": "Scoreboard",
-     "value": "Scoreboard", "option": ["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather", "F1", "Golf", "UFC", "Score ticker"]},
+     "value": "Scoreboard", "option": ["Scoreboard", "Clock", "Effects", "Smart board", "Flights", "Weather"]},
     # The Smart board's rows (firmware/pages/smart_board.yaml), which Home Assistant fills
     *({"id": f"text/Smart board row {n}", "domain": "text", "name": f"Smart board row {n}", "state": "",
        "value": "", "max_length": 255} for n in range(1, 5)),
@@ -431,6 +479,22 @@ def entity_post_ok(path):
 # listener.
 PUSHED = []
 
+# ESPHome lists an entity whole (detail=all) only in a stream's first events;
+# a change after that leaves out its domain and name, and an update entity's
+# version and notes. The device page tells the two apart by the name.
+DETAIL_ALL_ONLY = ("domain", "name", "current_version", "title", "summary", "release_url")
+
+
+def state_event(e):
+    return {k: v for k, v in e.items() if k not in DETAIL_ALL_ONLY}
+
+
+def night_light(on):
+    """The night schedule turns the panel's light itself (night.h night_light_step)."""
+    light = next(e for e in ENTITIES if e["domain"] == "light")
+    light["state"] = "ON" if on else "OFF"
+    PUSHED.append(copy.deepcopy(light))
+
 
 def entity_post(path, q):
     """A control post the way ESPHome's web server applies it: the switch turns,
@@ -451,6 +515,8 @@ def entity_post(path, q):
             else:
                 e["brightness"] = int(q["brightness"])
         on = action == "turn_on" or (action == "toggle" and e["state"] != "ON")
+        if on and e["state"] != "ON" and STATE.get("night_now") in ("dim", "off"):
+            STATE["night_now"] = "skipped"  # set_power(): on in the night hours ends that night
         e["state"] = "ON" if on else "OFF"
     elif domain == "number":
         m = re.fullmatch(r"-?\d+(\.\d+)?", q.get("value", ""))
@@ -495,13 +561,73 @@ def entity_post(path, q):
 
 STATE = copy.deepcopy(INITIAL)
 FAIL = set()
+# The /gameday/screen size: 128x64 unless the reset body asks for another layout.
+SCREEN = {"w": 128, "h": 64}
+# Until when (time.time()) the panel is restarting under fail "nosave_restart".
+DOWN_UNTIL = [0.0]
+# The reset's "hang": requests whose address starts with it are never answered.
+HANG = [""]
 LOG = []
+
+# The reset's "serial": the panel's web server, which runs one handler at a
+# time (ESP-IDF httpd, one task) on 7 sockets (WEB_SERVER_MAX_OPEN_SOCKETS,
+# ESPHome 2026.11 web_server_idf). "ms" is how long each answer takes; 0 is off,
+# and every request is answered at once on its own thread. The test hooks
+# (/_...) are never held. Every handler thread reads and writes CONNS, the
+# records in it and SERVED under CONNS_LOCK; SERIAL_LOCK is the one handler.
+SERIAL = {"ms": 0}
+SERIAL_MS_DEFAULT = 100
+SOCKETS_MAX = 7
+SERIAL_LOCK = threading.Lock()
+CONNS_LOCK = threading.Lock()
+# Open connections: {"sock", "used", "busy", "dropped"}. "used" is httpd's LRU
+# counter: set when the connection opens, moved on when an answer goes out, and
+# kept moving on a live event stream (AsyncEventSourceResponse::refresh_lru_).
+CONNS = []
+USED = [0]
+# The addresses answered since the reset, in the order they went out.
+SERVED = []
+
+
+def conn_open(sock):
+    """Counts a connection in; past 7 the least recently used one not being answered is closed, as httpd's lru_purge does."""
+    with CONNS_LOCK:
+        if len(CONNS) >= SOCKETS_MAX:
+            idle = [c for c in CONNS if not c["busy"]]
+            if idle:
+                old = min(idle, key=lambda c: c["used"])
+                old["dropped"] = True
+                CONNS.remove(old)
+                try:
+                    old["sock"].shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+        c = {"sock": sock, "used": USED[0], "busy": False, "dropped": False}
+        CONNS.append(c)
+        return c
+
+
+def conn_used(c, busy=False):
+    with CONNS_LOCK:
+        USED[0] += 1
+        c["used"] = USED[0]
+        c["busy"] = busy
+
+
+def conn_close(c):
+    with CONNS_LOCK:
+        if c in CONNS:
+            CONNS.remove(c)
+
+
 REPORT_INITIAL = json.loads((REPO / "tests/fixtures/report/report-waveshare.json").read_text())
 REPORT = copy.deepcopy(REPORT_INITIAL)
 # The saved Wi-Fi networks as GET /gameday/wifi lists them, the one tried first
 # first. None: firmware without the list.
 WIFI_INITIAL = [{"ssid": "Home", "connected": True}, {"ssid": "iPhone", "connected": False}]
-WIFI = {"list": copy.deepcopy(WIFI_INITIAL), "failed": None, "scanned": False}
+# "move_reads": how many GETs after a forget's move list no network connected,
+# and "join_in" how many are left (0: the next network shows connected).
+WIFI = {"list": copy.deepcopy(WIFI_INITIAL), "failed": None, "scanned": False, "move_reads": 0, "join_in": 0}
 # The networks the mock panel's scans see, and the ones a switch can't join.
 WIFI_NEARBY = {"Home", "iPhone", "Cabin", "Attic"}
 # What a scan finds, as GET /gameday/wifi lists it under "nearby" (strongest
@@ -544,6 +670,106 @@ def add_picture(raw):
     STATE["pics"].sort(key=lambda p: p["s"])
     STATE["picroom"] = 0 if len(PIC_FILES) == 4 else PIC_MAX
     return 200, {"ok": True, "slot": slot}
+
+
+# The picture library (/gameday/library): None is firmware without it (404).
+LIB = {"doc": None, "files": {}, "next": 100}
+LIB_MAX = 1024 * 1024
+PICS = REPO / "tests" / "fixtures" / "pictures"
+
+
+def lib_reset(conf):
+    LIB["files"] = {}
+    LIB["next"] = 100
+    if conf is None:
+        LIB["doc"] = None
+        return
+    doc = {"present": bool(conf.get("present")), "used": 0, "total": conf.get("total", 12058624) if conf.get("present") else 0,
+           "max": LIB_MAX, "w": 128, "h": 64, "frames": conf.get("frames", 1500), "items": []}
+    LIB["showing"] = 0
+    for it in conf.get("items", []) if doc["present"] else []:
+        item = {"id": LIB["next"], "n": "Picture", "k": "gif", "w": 128, "h": 64, "f": 4, "b": 0, "ms": 400}
+        item.update(it)
+        raw = (PICS / ("box_d2.gif" if item["k"] == "gif" else "blue.png")).read_bytes()
+        item["b"] = len(raw)
+        LIB["files"][item["id"]] = raw
+        LIB["next"] = max(LIB["next"], item["id"]) + 1
+        doc["items"].append(item)
+    LIB["doc"] = doc
+    lib_used()
+
+
+def lib_used():
+    LIB["doc"]["used"] = sum(len(v) for v in LIB["files"].values())
+
+
+def lib_rules(item, q):
+    """A name the request carries, checked as the panel would (lib_set_name cuts it to 31 bytes)."""
+    if "name" in q:
+        name = q["name"].replace('"', "").replace("\\", "").strip()
+        item["n"] = name.encode()[:31].decode("utf-8", "ignore") or "Picture"
+    return ""
+
+
+def lib_add(raw, q):
+    doc = LIB["doc"]
+    if not raw:
+        return 400, {"error": "That file is empty."}
+    if len(raw) > LIB_MAX:
+        return 400, {"error": "That file is too big; a picture can be up to 1024 KB."}
+    if raw[:8] == b"\x89PNG\r\n\x1a\n" and raw[12:16] == b"IHDR":
+        kind, w, h, frames, ms = "png", int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big"), 1, 0
+    elif raw[:6] in (b"GIF87a", b"GIF89a"):
+        kind, w, h = "gif", int.from_bytes(raw[6:8], "little"), int.from_bytes(raw[8:10], "little")
+        delays = [raw[i + 4] | raw[i + 5] << 8 for i in range(len(raw) - 6) if raw[i:i + 3] == b"\x21\xf9\x04"]
+        frames = max(1, len(delays))
+        ms = sum(100 if d <= 1 else d * 10 for d in delays) if frames > 1 else 0
+    else:
+        return 400, {"error": "Pictures can be PNG or GIF files."}
+    if w > doc["w"] or h > doc["h"]:
+        return 400, {"error": "Pictures can be up to 128 by 64 pixels."}
+    if doc["used"] + len(raw) > doc["total"]:
+        return 400, {"error": "The library has no room for that file. Delete a picture or two first."}
+    item = {"id": LIB["next"], "n": "Picture", "k": kind, "w": w, "h": h, "f": frames, "b": len(raw), "ms": ms}
+    why = lib_rules(item, q)
+    if why:
+        return 400, {"error": why}
+    LIB["next"] += 1
+    LIB["files"][item["id"]] = raw
+    doc["items"].append(item)
+    lib_used()
+    return 200, {"ok": True, "id": item["id"]}
+
+
+def lib_post(raw, q):
+    doc = LIB["doc"]
+    if not doc["present"]:
+        return 404, {"error": "This panel has no room set aside for a picture library."}
+    if "delete" in q:
+        ids = {atoi(x) for x in q["delete"].split(",")}
+        before = len(doc["items"])
+        doc["items"] = [it for it in doc["items"] if it["id"] not in ids]
+        for i in ids:
+            LIB["files"].pop(i, None)
+        if LIB["showing"] in ids:
+            LIB["showing"] = 0
+        lib_used()
+        return 200, {"ok": True, "deleted": before - len(doc["items"])}
+    for verb in ("set", "play"):
+        if verb in q:
+            item = next((it for it in doc["items"] if it["id"] == atoi(q[verb])), None)
+            if item is None:
+                return 404, {"error": "no picture there"}
+            if verb == "play":
+                LIB["showing"] = item["id"]
+                return 200, {"ok": True}
+            trial = dict(item)
+            why = lib_rules(trial, {k: v for k, v in q.items() if k != "set"})
+            if why:
+                return 400, {"error": why}
+            item.update(trial)
+            return 200, {"ok": True}
+    return lib_add(raw, q)
 
 
 # The adsb.lol key the page set: kept here, never in the state (set_key_secret).
@@ -744,20 +970,20 @@ def state_doc():
         # (tests/fixtures/f1): lap 34, the track map on screen. A test that
         # sets gp, read_s or fails keeps its own.
         light = next(e for e in ENTITIES if e["domain"] == "light")
-        f1["on"] = entity("Select Page")["value"] == "F1" and light["state"] == "ON"
+        f1["on"] = board_has("f1", light)
         if f1["on"] and not f1["gp"] and f1["read_s"] < 0 and f1["fails"] == 0:
             f1.update(gp="QATAR GRAND PRIX", session="RACE", lap=34, cars=22, read_s=4,
                       scene=STATE["f1scenes"].split(",")[0], drivers=list(F1_DRIVERS))
     gp = STATE.get("golfpage")
     if gp is not None:
         light = next(e for e in ENTITIES if e["domain"] == "light")
-        gp["on"] = entity("Select Page")["value"] == "Golf" and light["state"] == "ON"
+        gp["on"] = board_has("golf", light)
         gp["scene"] = STATE["golfscenes"].split(",")[0] if gp["on"] else ""
     ufc = STATE.get("ufc")
     if ufc is not None:
         light = next(e for e in ENTITIES if e["domain"] == "light")
         was = ufc["on"]
-        ufc["on"] = entity("Select Page")["value"] == "UFC" and light["state"] == "ON"
+        ufc["on"] = board_has("ufc", light)
         # Coming up on a lit screen it reads the 12/5/2026 card from the
         # recording (tests/fixtures/ufc/card_main_r3.json): the main event in
         # round 3 with 2:17 left. A test that sets ufc with on keeps its own.
@@ -765,6 +991,34 @@ def state_doc():
             ufc.update(card="UFC FIGHT NIGHT: ADESANYA VS KOPYLOV", bouts=14, red="ADESANYA", blue="KOPYLOV",
                        state="live", round=3, clock=137, read_s=6)
     return STATE
+
+
+def favorites_mode(s):
+    """favorites_mode_(): Favorite teams with a favorite set and no sport
+    playlist or tournament row playing (sport_list_())."""
+    if s["mode"] != 4 or not any(counts(t) for t in s["favs"]) or s.get("tourney"):
+        return False
+    pl = s["lists"][s["list"] - 1] if 0 < s.get("list", 0) <= len(s["lists"]) else None
+    return not (pl and pl.get("lg"))
+
+
+def state_view():
+    """GET /gameday/state: rebuild_state_() writes shown and locked only in
+    Favorite teams mode, though next lists the team's upcoming games in every mode."""
+    s = state_doc()
+    if favorites_mode(s):
+        return s
+    return {k: v for k, v in s.items() if k not in ("shown", "locked")}
+
+
+# Which of F1, Golf and UFC the Scoreboard has up (sport_turn.h), "" for the
+# board itself: the firmware works it out from what's on; here a test sets it
+# with POST /_sportup?s=f1|golf|ufc (s= for none).
+SPORT_UP = [""]
+
+
+def board_has(sport, light):
+    return SPORT_UP[0] == sport and entity("Select Page")["value"] == "Scoreboard" and light["state"] == "ON"
 
 
 # The golf tours in kLeagues order: PGA, LPGA, DP World Tour.
@@ -1158,6 +1412,15 @@ def apply_set(kv):
     # request, even one refused below.
     sport_pick = any((k == "sport" and v in SPORT_KEYS) or (k == "tourney" and v in TOURNEY_KEYS) for k, v in kv)
     for k, v in kv:
+        # fail "nosave": the panel layout's own saves fail (panel_layout.cpp
+        # store_), so the panel keeps what it had and doesn't restart.
+        if "nosave" in FAIL and k in ("panels", "big", "serpentine"):
+            continue
+        # fail "nosave_restart": the save failed and the panel restarts anyway,
+        # 4 seconds of no answers, then back as it was.
+        if "nosave_restart" in FAIL and k in ("panels", "big", "serpentine"):
+            DOWN_UNTIL[0] = time.time() + 4
+            continue
         before = fav_refs()
         if k == "mode":
             # read_mode(): My team's 0 is Favorites.
@@ -1297,6 +1560,10 @@ def apply_set(kv):
             keys = [lg for lg in GAME_LEAGUES if lg in v.split(",")]
             STATE["live_auto"] = not keys
             LIVE_LIST[0] = keys
+        elif k == "livesp":
+            # live_sports.h: f1, golf and ufc in the chips' order, the rest skipped
+            words = [w.strip() for w in v.split(",")]
+            STATE["livesp"] = ",".join(sp for sp in ("f1", "golf", "ufc") if sp in words)
         elif k == "tz":
             i = timezone_index(v)
             if i >= 0:
@@ -1326,6 +1593,7 @@ def apply_set(kv):
             # set_town(): a new town turns the card on and is looked up; the
             # same town again leaves the switch alone.
             town = message_clean(v.replace("\ufffd", ""), LIMITS["kTownMax"], False)
+            STATE.pop("townguess", None)  # the owner's town now, the same one too
             if town != STATE.get("town", ""):
                 STATE["town"], STATE["wxon"] = town, bool(town)
                 wx_lookup(town)
@@ -1355,8 +1623,16 @@ def apply_set(kv):
             if whole_int(v) and 0 <= int(v) <= 8:
                 STATE["flface"] = int(v)
         elif k == "fllook":
-            if whole_int(v) and 0 <= int(v) <= 3:
+            if whole_int(v) and 0 <= int(v) <= 4:
                 STATE["fllook"] = int(v)
+        elif k in ("flrare", "flkind"):
+            if whole_int(v) and 0 <= int(v) <= 1:
+                STATE[k] = int(v)
+        elif k == "flempty":
+            if whole_int(v) and 0 <= int(v) <= 2:
+                STATE["flempty"] = int(v)
+        elif k == "fliss":
+            STATE["fliss"] = v == "1"
         elif k == "flrx":
             if fl_text_ok(v):
                 STATE["flrx"] = v
@@ -1386,6 +1662,9 @@ def apply_set(kv):
                 STATE["golfscenes"] = ",".join(w for w in GOLF_SCENES if w in words)
         elif k == "f1moments":
             STATE["f1moments"] = v == "1"
+        elif k == "f1look":
+            if whole_int(v) and 0 <= int(v) <= 2:
+                STATE["f1look"] = int(v)
         elif k == "f1driver":
             # f1_code_ok: two or three letters, lower case read as upper, "" for none
             if re.fullmatch(r"([A-Za-z]{2,3})?", v):
@@ -1462,6 +1741,10 @@ def apply_set(kv):
                 STATE["big"] = v
         elif k == "holidayfx":
             STATE["holidayfx"] = v == "1"
+        elif k == "takeover":
+            STATE["takeover"] = v == "1"
+            if v != "1":
+                STATE["takeback"] = ""
         elif k == "celebrate":
             if v in ("0", "1", "2"):
                 STATE["celebrate"] = int(v)
@@ -1800,7 +2083,7 @@ def import_settings(doc):
             lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "collide": (0, 1),
                       "msgevery": (0, LIMITS["kMsgEveryMax"]), "nightlevel": (1, 255), "celebrate": (0, 2),
                       "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2), "wxline": (0, 5), "wxlook": (0, 3),
-                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 3),
+                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 4), "flrare": (0, 1), "flkind": (0, 1), "flempty": (0, 2), "f1look": (0, 2),
                       "list": (0, LIMITS["kListMax"]), "fxlist": (0, LIMITS["kFxListMax"])}.get(k, (None, None))
             if k in ranges:
                 lo, hi = LIMITS[ranges[k][0]], LIMITS[ranges[k][1]]
@@ -2134,6 +2417,22 @@ def selftest():
         e.update(copy.deepcopy(next(x for x in ENTITIES_INITIAL if x["id"] == e["id"])))
     PUSHED.clear()
     print(f"entity URLs: {bad} failures in all")
+    # The picture library: add, rename (a long name cut to 31 bytes, quotes dropped), delete two at once.
+    lib_reset({"present": True, "items": [{"n": "Old"}]})
+    gif = (PICS / "box_d2.gif").read_bytes()
+    code, j = lib_post(gif, {"name": "Fireworks"})
+    item = LIB["doc"]["items"][-1]
+    ok = (code == 200 and item["id"] == j["id"] and item["k"] == "gif" and item["f"] == 4 and item["n"] == "Fireworks"
+          and lib_post(b"", {"set": str(j["id"]), "name": 'Go "team"'})[0] == 200 and item["n"] == "Go team"
+          and lib_post(b"", {"set": str(j["id"]), "name": "x" * 40})[0] == 200 and item["n"] == "x" * 31
+          and lib_post(b"", {"play": "999"})[0] == 404
+          and LIB["doc"]["used"] == 2 * len(gif)
+          and lib_post(b"", {"delete": "100," + str(j["id"])}) == (200, {"ok": True, "deleted": 2})
+          and LIB["doc"]["items"] == [] and LIB["doc"]["used"] == 0)
+    lib_reset(None)
+    if not ok:
+        bad += 1
+        print("FAIL the picture library mock")
     return bad == 0
 
 
@@ -2175,6 +2474,25 @@ def apply_demo(q):
         DEMO["kind"] = "off"
 
 
+def screen_frame(page, seq):
+    """The /gameday/screen picture: MOCK_SCREEN_DIR/<page>.rgb565 when there is one, else a frame in
+    a color for the page and a bar at a column that moves with seq."""
+    d = os.environ.get("MOCK_SCREEN_DIR")
+    if d:
+        f = Path(d) / (page + ".rgb565")
+        if f.is_file():
+            return f.read_bytes()
+    w, h = SCREEN["w"], SCREEN["h"]
+    color = (0xF800, 0x07E0, 0x001F, 0xFFE0, 0xF81F, 0x07FF)[sum(page.encode()) % 6]
+    px = [0] * (w * h)
+    for x in range(w):
+        px[x] = px[(h - 1) * w + x] = color
+    for y in range(h):
+        px[y * w] = px[y * w + w - 1] = color
+        px[y * w + 2 + seq % (w - 4)] = 0xFFFF
+    return struct.pack("<%dH" % (w * h), *px)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -2205,18 +2523,71 @@ class Handler(BaseHTTPRequestHandler):
             pass
         self.close_connection = True
 
+    def _hung(self, u):
+        """True when the panel is set to hang on this address: logged, then held unanswered until the page drops it."""
+        if not HANG[0] or u.path.startswith("/_") or not (u.path + ("?" + u.query if u.query else "")).startswith(HANG[0]):
+            return False
+        LOG.append({"path": u.path, "q": {k: v[0] for k, v in parse_qs(u.query, keep_blank_values=True).items()}, "hung": True})
+        self._held = True
+        try:
+            while self.rfile.read(1):
+                pass
+        except OSError:
+            pass
+        self.close_connection = True
+        return True
+
     def _gone(self, path):
         """True when the panel is set to not answer this path; the connection closes unanswered."""
-        if path in ("/_reset", "/_log", "/_push"):
+        if path in ("/_reset", "/_log", "/_push", "/_serial"):
             return False
-        if "down" in FAIL or ("events" in FAIL and path == "/events"):
+        if "down" in FAIL or ("events" in FAIL and path == "/events") or time.time() < DOWN_UNTIL[0]:
             self.close_connection = True
             return True
         return False
 
+    def _serially(self, answer):
+        """Answers the request, one at a time and each taking SERIAL["ms"] in serial mode."""
+        path = urlparse(self.path).path
+        if not SERIAL["ms"] or path.startswith("/_"):
+            return answer()
+        conn = self._conn = conn_open(self.connection)
+        try:
+            # The stream's first answer is quick on the panel, and its events
+            # go out from the main loop, not the handler.
+            if path == "/events":
+                return answer()
+            with SERIAL_LOCK:
+                with CONNS_LOCK:
+                    # Closed by an eighth connection while it waited.
+                    gone = conn["dropped"]
+                    conn["busy"] = not gone
+                if gone:
+                    self.close_connection = True
+                    return
+                time.sleep(SERIAL["ms"] / 1000)
+                try:
+                    answer()
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                    # The page went while the request stood in line.
+                    self.close_connection = True
+                    return
+                if not getattr(self, "_held", False):
+                    with CONNS_LOCK:
+                        SERVED.append(self.command + " " + self.path)
+                conn_used(conn)
+        finally:
+            conn_close(conn)
+
     def do_GET(self):
+        self._serially(self._get)
+
+    def do_POST(self):
+        self._serially(self._post)
+
+    def _get(self):
         u = urlparse(self.path)
-        if self._gone(u.path):
+        if self._gone(u.path) or self._hung(u):
             return
         if u.path == "/":
             js = "/0.js?demo" if "demo" in parse_qs(u.query, keep_blank_values=True) else "/0.js"
@@ -2233,7 +2604,7 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/gameday/state":
             if "state" in FAIL:
                 return self._send(500, "text/plain", "")
-            return self._json(200, state_doc())
+            return self._json(200, state_view())
         if u.path == "/update/Firmware":
             return self._json(200, FIRMWARE)
         if u.path == "/gameday/settings":
@@ -2243,6 +2614,10 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/gameday/wifi":
             if WIFI["list"] is None:
                 return self._json(404, {"error": "unknown route"})
+            if WIFI["join_in"]:
+                WIFI["join_in"] -= 1
+                if not WIFI["join_in"] and WIFI["list"]:
+                    WIFI["list"][0]["connected"] = True
             doc = {"networks": [dict(n, seen=n["ssid"] in WIFI_NEARBY) for n in WIFI["list"]], "max": 5,
                    "scanning": False, "nearby": copy.deepcopy(WIFI_SCAN) if WIFI["scanned"] else []}
             if WIFI["failed"]:
@@ -2254,6 +2629,40 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(404, {"error": "no picture there"})
             kind = next(p["k"] for p in STATE["pics"] if p["s"] == slot)
             return self._send(200, "image/" + kind, PIC_FILES[slot])
+        if u.path == "/gameday/screen":
+            if "screen" in FAIL:
+                return self._json(404, {"error": "unknown route"})
+            if "screen_starting" in FAIL:
+                return self._json(409, {"error": "starting"})
+            # screen_answer.h: a dark screen first, then Effects
+            light = next(e for e in ENTITIES if e["domain"] == "light")
+            if light["state"] != "ON" or STATE.get("night_now") == "off":
+                return self._json(200, {"drawn": "dark"})
+            if entity("Select Page")["value"] == "Effects":
+                return self._json(200, {"drawn": "effects"})
+            seq = str(int(time.time() * 2))
+            if parse_qs(u.query).get("seq", [""])[0] == seq:
+                self.send_response(204)
+                self.end_headers()
+                return
+            body = screen_frame(entity("Select Page")["value"], int(seq))
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Frame-Size", "%dx%d" % (SCREEN["w"], SCREEN["h"]))
+            self.send_header("X-Frame-Seq", seq)
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if u.path == "/gameday/library" and LIB["doc"] is not None:
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            if "file" in q:
+                fid = atoi(q["file"])
+                if fid not in LIB["files"]:
+                    return self._json(404, {"error": "no picture there"})
+                kind = next(it["k"] for it in LIB["doc"]["items"] if it["id"] == fid)
+                return self._send(200, "image/" + kind, LIB["files"][fid])
+            return self._json(200, LIB["doc"])
         if u.path == "/gameday/report":
             if "report" in FAIL:
                 return self._json(404, {"error": "unknown route"})
@@ -2266,7 +2675,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._events()
         if u.path == "/_log":
             return self._json(200, LOG)
+        if u.path == "/_serial":
+            with CONNS_LOCK:
+                return self._json(200, {"ms": SERIAL["ms"], "open": len(CONNS), "served": list(SERVED)})
         self._send(404, "text/plain", "Not Found")
+
+    def _peer_closed(self):
+        try:
+            ready, _, _ = select.select([self.connection], [], [], 0)
+            return bool(ready) and not self.connection.recv(1, socket.MSG_PEEK)
+        except OSError:
+            return True
 
     def _events(self):
         self.send_response(200)
@@ -2289,10 +2708,19 @@ class Handler(BaseHTTPRequestHandler):
                 time.sleep(0.5)
                 if "down" in FAIL or "events" in FAIL:
                     return
+                conn = getattr(self, "_conn", None)
+                if conn:
+                    # httpd closes a session the browser closed at once, not
+                    # at the next write, so it stops counting against the 7.
+                    with CONNS_LOCK:
+                        dropped = conn["dropped"]
+                    if dropped or self._peer_closed():
+                        return
+                    conn_used(conn)
                 # A reset empties the list under an open stream
                 sent = min(sent, len(PUSHED))
                 for e in PUSHED[sent:]:
-                    self.wfile.write(("event: state\ndata: " + json.dumps(e) + "\n\n").encode())
+                    self.wfile.write(("event: state\ndata: " + json.dumps(state_event(e)) + "\n\n").encode())
                 sent = len(PUSHED)
                 if tick % 10 == 9:
                     self.wfile.write(b"event: ping\ndata: \n\n")
@@ -2300,9 +2728,9 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             return
 
-    def do_POST(self):
+    def _post(self):
         u = urlparse(self.path)
-        if self._gone(u.path):
+        if self._gone(u.path) or self._hung(u):
             return
         pairs = parse_qs(u.query, keep_blank_values=True)
         if u.path == "/_reset":
@@ -2312,23 +2740,40 @@ class Handler(BaseHTTPRequestHandler):
             reset_state(body.get("state") or {})
             FAIL.clear()
             FAIL.update(body.get("fail") or [])
+            DOWN_UNTIL[0] = 0.0
+            HANG[0] = body.get("hang") or ""
+            serial = body.get("serial")
+            SERIAL["ms"] = SERIAL_MS_DEFAULT if serial is True else int(serial or 0)
+            with CONNS_LOCK:
+                SERVED.clear()
+            SCREEN["w"], SCREEN["h"] = (int(n) for n in (body.get("screen") or "128x64").split("x"))
             REPORT.clear()
             REPORT.update(copy.deepcopy(REPORT_INITIAL))
             REPORT.update(body.get("report") or {})
             DEMO.clear()
             DEMO.update(copy.deepcopy(DEMO_INITIAL))
+            lib_reset(body.get("library"))
             WIFI["list"] = body["wifi"] if "wifi" in body else copy.deepcopy(WIFI_INITIAL)
             WIFI["failed"] = None
             WIFI["scanned"] = False
+            WIFI["move_reads"] = int(body.get("wifimove") or 0)
+            WIFI["join_in"] = 0
             for e in ENTITIES:
                 e.update(copy.deepcopy(next(x for x in ENTITIES_INITIAL if x["id"] == e["id"])))
+            if STATE.get("night_now") == "off":
+                next(e for e in ENTITIES if e["domain"] == "light")["state"] = "OFF"
             WIZMOTE["mac"] = "7C:DF:A1:00:00:01"
             if "wizmote" in body:
                 wiz = entity("WizMote Status")
                 wiz["state"] = wiz["value"] = body["wizmote"]
                 WIZMOTE["mac"] = body["wizmote"][len("Paired: "):] if body["wizmote"].startswith("Paired: ") else ""
             PUSHED.clear()
+            SPORT_UP[0] = ""
             return self._json(200, {"ok": True})
+        if u.path == "/_sportup":
+            s = pairs.get("s", [""])[0]
+            SPORT_UP[0] = s if s in ("f1", "golf", "ufc") else ""
+            return self._json(200, {"ok": True, "up": SPORT_UP[0]})
         if u.path == "/_wizmote":
             n = int(self.headers.get("Content-Length") or 0)
             body = json.loads(self.rfile.read(n) or b"{}")
@@ -2345,6 +2790,9 @@ class Handler(BaseHTTPRequestHandler):
             e = copy.deepcopy(entity(pairs.get("name", ["Game Status"])[0]))
             if e["name"] == "Game Status":
                 e["state"] = e["value"] = STATE.get("status", e["value"])
+            # state= sends it with another state, as an update's install does.
+            if "state" in pairs:
+                e["state"] = pairs["state"][0]
             PUSHED.append(e)
             return self._json(200, {"ok": True})
         if u.path == "/gameday/wifi":
@@ -2392,7 +2840,9 @@ class Handler(BaseHTTPRequestHandler):
             gone = next(n for n in WIFI["list"] if n["ssid"] == q["forget"])
             moving = gone["connected"] and len(keep) > 0
             if moving:
-                keep = [dict(n, connected=(i == 0)) for i, n in enumerate(keep)]
+                keep = [dict(n, connected=(i == 0 and not WIFI["move_reads"])) for i, n in enumerate(keep)]
+                # One more than the GETs that list none: the one that lists it connected.
+                WIFI["join_in"] = WIFI["move_reads"] + 1 if WIFI["move_reads"] else 0
             WIFI["list"] = keep
             return self._json(200, {"ok": True, "moving": moving})
         if u.path == "/gameday/picture":
@@ -2408,6 +2858,12 @@ class Handler(BaseHTTPRequestHandler):
                 STATE["picroom"] = PIC_MAX
                 return self._json(200, {"ok": True})
             return self._json(*add_picture(raw))
+        if u.path == "/gameday/library" and LIB["doc"] is not None:
+            n = int(self.headers.get("Content-Length") or 0)
+            raw = self.rfile.read(n)
+            q = {k: v[0] for k, v in pairs.items()}
+            LOG.append({"path": u.path, "q": q, "bytes": n, "type": self.headers.get("Content-Type", "")})
+            return self._json(*lib_post(raw, q))
         if u.path == "/gameday/settings":
             n = int(self.headers.get("Content-Length") or 0)
             raw = self.rfile.read(n)
@@ -2459,9 +2915,13 @@ class Handler(BaseHTTPRequestHandler):
             if q["do"] == "say":
                 STATE["say"] = message_clean(q.get("text", ""), LIMITS["kMsgTextMax"], True)
             if q["do"] == "night_skip" and STATE.get("night_now") in ("dim", "off"):
+                if STATE["night_now"] == "off":
+                    night_light(True)
                 STATE["night_now"] = "skipped"
             if q["do"] == "night_resume" and STATE.get("night_now") == "skipped":
                 STATE["night_now"] = "dim" if STATE.get("nightscreen") else "off"
+                if STATE["night_now"] == "off":
+                    night_light(False)
             return self._json(200, {"ok": True})
         if u.path == "/gameday/demo":
             q = {k: v[0] for k, v in pairs.items()}

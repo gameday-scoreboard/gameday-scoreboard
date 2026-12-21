@@ -12,6 +12,9 @@
 // and its weight class, gold for a title fight.
 // 64x64, one panel: the faces in the top corners with the round and its pips
 // between them, a name a line, the clock and the weight class.
+// 128x128 and 256x64: bigger faces and the clock in a font twice the size
+// (ufc_faces_square, ufc_faces_strip), the flags board's rows in bigger
+// letters (ufc_rows_big) and Up next around the bigger faces (ufc_next_big).
 //
 // Flags and rows, when ESPN has no picture of one of them: a row per fighter
 // with the corner's colour, the country's flag and the name, then the state,
@@ -139,6 +142,41 @@ inline void ufc_fill(UfcCanvas &c, int x0, int y0, int x1, int y1, uint32_t rgb)
   for (int y = y0; y <= y1; y++)
     for (int x = x0; x <= x1; x++)
       c.put(x, y, rgb);
+}
+
+// ---- Bigger screens --------------------------------------------------------
+
+// The 256x64 strip and the 128x128 square get a canvas their own size and
+// layouts of their own. Three panels in a row (192x64) keep the 128x64
+// board in their left two, as the Golf page does.
+inline bool ufc_fills(const UfcCanvas &c) { return c.w >= 256 || c.h >= 128; }
+inline bool ufc_square(const UfcCanvas &c) { return c.h >= 128; }
+
+// The face the bout board draws, in pixels a side: 22 on one panel, 28 on
+// two, 48 on the square, 56 on the strip (ufc_face_url asks ESPN for that size)
+inline int ufc_face_side(const UfcCanvas &c) {
+  if (ufc_fills(c))
+    return ufc_square(c) ? 48 : 56;
+  return c.w >= 128 ? 28 : 22;
+}
+
+// A w x h part of a canvas with its top left at (x, y), to draw a scene in:
+// what the scene draws lands in the canvas, at the canvas's stride
+inline UfcCanvas ufc_view(const UfcCanvas &c, int x, int y, int w, int h) {
+  UfcCanvas v = c;
+  const int stride = c.stride != 0 ? c.stride : c.w;
+  v.px = c.px != nullptr ? c.px + (size_t) y * stride + x : nullptr;
+  v.w = w, v.h = h, v.stride = stride;
+  return v;
+}
+
+// A fighter's picture in a spot `side` pixels a side: the face, red's facing
+// right and blue's left, or the 28 pixel flag in the middle of the spot
+inline void ufc_spot(UfcCanvas &c, int x, int y, int side, const UfcPic &pic, bool face, bool blue) {
+  if (face)
+    ufc_pic(c, x, y, pic, side, blue);
+  else
+    ufc_pic(c, x + (side - 28) / 2, y + (side - 28) / 2, pic, 28, false, 200);
 }
 
 // ---- What a frame says -----------------------------------------------------
@@ -282,10 +320,11 @@ inline void ufc_state_text(char *out, size_t n, const UfcBout &b, const UfcCard 
 }
 
 // The big line: the round clock (`clock_s`, counted down since the read),
-// where the round stopped, when the bout ended, or VS before it
-inline void ufc_big_text(char *out, size_t n, const UfcBout &b, uint16_t clock_s) {
-  if (b.state == UfcState::FINAL && b.clock_s == 0)
-    out[0] = '\0';  // ESPN hasn't put the finish time in yet ("-")
+// where the round stopped, when the bout ended (once ufc_finish_time_in says
+// ESPN has put it in, by the result read `r`), or VS before it
+inline void ufc_big_text(char *out, size_t n, const UfcBout &b, uint16_t clock_s, const UfcResult *r) {
+  if (b.state == UfcState::FINAL && !ufc_finish_time_in(b, r))
+    out[0] = '\0';
   else if (ufc_on(b.state) || b.state == UfcState::FINAL)
     ufc_clock_text(out, n, b.state == UfcState::LIVE ? clock_s : b.clock_s);
   else if (b.state == UfcState::CANCELED)
@@ -337,7 +376,10 @@ inline void ufc_message(UfcCanvas &c, const UfcPageIn &in) {
   size_t len[kMaxLines];
   int n = 0;
   const char *s = in.msg_sub != nullptr ? in.msg_sub : "";
-  const size_t max = (size_t) (w / 5);
+  // A line holds the letters that fit across, 51 on the strip, up to what
+  // `line` below holds
+  constexpr size_t kLineMax = 55;
+  const size_t fit = (size_t) (w / 5), max = fit < kLineMax ? fit : kLineMax;
   while (n < kMaxLines) {
     while (*s == ' ')
       s++;
@@ -356,8 +398,9 @@ inline void ufc_message(UfcCanvas &c, const UfcPageIn &in) {
     s += cut;
   }
   // The title's top: 14, or higher by what the last line would hang over
-  // the bottom row (each line 8 rows, 9 apart, the first 22 under the title)
-  int top = 14;
+  // the bottom row (each line 8 rows, 9 apart, the first 22 under the title).
+  // The square has it 32 lower, in the middle.
+  int top = c.h >= 128 ? 46 : 14;
   const int over = top + 22 + (n > 0 ? (n - 1) * 9 + 8 : 0) - c.h;
   if (over > 0)
     top = over > top ? 0 : top - over;
@@ -366,7 +409,7 @@ inline void ufc_message(UfcCanvas &c, const UfcPageIn &in) {
     const int y = top + 22 + i * 9;
     if (y + 8 > c.h)
       break;
-    char line[32];
+    char line[kLineMax + 1];
     const size_t k = len[i] < sizeof(line) ? len[i] : sizeof(line) - 1;
     memcpy(line, at[i], k);
     line[k] = '\0';
@@ -383,20 +426,20 @@ inline void ufc_state_c(UfcCanvas &c, int cx, int y, const char *s, int room) {
 }
 
 // The weight class on the bottom line, gold for a title fight, or the cue in white
-inline void ufc_weight_line(UfcCanvas &c, int cx, const UfcPageIn &in, const UfcBout &b, size_t max) {
+inline void ufc_weight_line(UfcCanvas &c, int cx, const UfcPageIn &in, const UfcBout &b, size_t max, int y = 56) {
   if (in.cue != nullptr) {
-    ufc_text_c(c, cx, 56, in.cue, kUfcWhite, UfcFont::F8);
+    ufc_text_c(c, cx, y, in.cue, kUfcWhite, UfcFont::F8);
     return;
   }
   char text[48];
   const bool title = in.info != nullptr && in.info->title;
   ufc_weight_text(text, sizeof(text), b.weight, title, max);
-  ufc_text_c(c, cx, 56, text, title ? kUfcGold : kUfcDim, UfcFont::F8);
+  ufc_text_c(c, cx, y, text, title ? kUfcGold : kUfcDim, UfcFont::F8);
 }
 
 // The big line is a time (ufc_big_text), not VS or nothing
-inline bool ufc_has_clock(const UfcBout &b) {
-  return ufc_on(b.state) || (b.state == UfcState::FINAL && b.clock_s != 0);
+inline bool ufc_has_clock(const UfcBout &b, const UfcResult *r) {
+  return ufc_on(b.state) || ufc_finish_time_in(b, r);
 }
 
 inline void ufc_faces_wide(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
@@ -416,7 +459,7 @@ inline void ufc_faces_wide(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) 
   }
   ufc_state_text(text, sizeof(text), b, *in.card, in.when, in.result);
   ufc_state_c(c, 64, 10, text, 126 - 2 * kFace);
-  ufc_big_text(big, sizeof(big), b, in.clock_s);
+  ufc_big_text(big, sizeof(big), b, in.clock_s, in.result);
   ufc_text_c(c, 64, 22, big, b.state == UfcState::LIVE ? kUfcWhite : kUfcGrey, UfcFont::F16);
   ufc_pips(c, 64, 40, b);
   ufc_text_c(c, 64, 47, ufc_place_text(*in.card, in.bout, in.info), kUfcGrey, UfcFont::F8);
@@ -435,11 +478,11 @@ inline void ufc_faces_narrow(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b
   // Between the faces: the round on, or VS before the bout, over the pips. A
   // longer state (FINAL R4, a start time) goes under the names.
   ufc_state_text(text, sizeof(text), b, *in.card, in.when, in.result);
-  ufc_big_text(big, sizeof(big), b, in.clock_s);
+  ufc_big_text(big, sizeof(big), b, in.clock_s, in.result);
   if (b.state == UfcState::LIVE) {
     ufc_text_c(c, 32, 2, text, kUfcWhite, UfcFont::F8);
     ufc_text_c(c, 32, 39, big, kUfcWhite, UfcFont::F16);
-  } else if (ufc_has_clock(b)) {
+  } else if (ufc_has_clock(b, in.result)) {
     ufc_text_c(c, 32, 39, text, kUfcWhite, UfcFont::F8);
     ufc_text_c(c, 32, 47, big, kUfcGrey, UfcFont::F8);
   } else {
@@ -448,6 +491,93 @@ inline void ufc_faces_narrow(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b
   }
   ufc_pips(c, 32, 12, b, 2, 1);
   ufc_weight_line(c, 32, in, b, 12);
+}
+
+// A name over `room` pixels centred on cx at y: the 6x12 font where it
+// fits, else the 5x8 two rows lower
+inline void ufc_name_c(UfcCanvas &c, int cx, int y, const char *s, uint32_t rgb, int room) {
+  if (ufc_text_w(s, UfcFont::F12) <= room)
+    ufc_text_c(c, cx, y, s, rgb, UfcFont::F12);
+  else
+    ufc_text_c(c, cx, y + 2, s, rgb, UfcFont::F8);
+}
+
+// The 128x128 square: the faces 48 pixels a side in the top corners with
+// the round and its pips between them, each name and record under its
+// face, the round clock across the middle in the 8x16 font doubled, then
+// where the bout sits on the card and the weight class. A state too wide
+// for the 32 pixels between the faces (FINAL R4, a start time) takes the
+// place line.
+inline void ufc_faces_square(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
+  constexpr int kFace = 48, kGap = 128 - 2 * kFace;
+  char text[48], big[12];
+  const UfcFighter *corner[2] = {&b.red, &b.blue};
+  for (int i = 0; i < 2; i++) {
+    const UfcFighter &f = *corner[i];
+    ufc_pic(c, i == 0 ? 0 : 128 - kFace, 0, in.pic[i], kFace, i == 1);
+    ufc_fit(text, sizeof(text), ufc_name_or_tba(f), 12);
+    ufc_name_c(c, 32 + i * 64, 50, text, ufc_corner_rgb(b, f, i == 0 ? kUfcRed : kUfcBlue, in.result), 64);
+    ufc_fit(text, sizeof(text), f.record, 7);
+    ufc_text_c(c, 32 + i * 64, 64, text, kUfcSoft, UfcFont::F8);
+  }
+  ufc_state_text(text, sizeof(text), b, *in.card, in.when, in.result);
+  const bool between = ufc_text_w(text, UfcFont::F8) <= kGap;
+  if (ufc_text_w(text, UfcFont::F12) <= kGap)
+    ufc_text_c(c, 64, 6, text, kUfcWhite, UfcFont::F12);
+  else if (between)
+    ufc_text_c(c, 64, 8, text, kUfcWhite, UfcFont::F8);
+  ufc_pips(c, 64, 24, b, 4, 2);
+  ufc_big_text(big, sizeof(big), b, in.clock_s, in.result);
+  ufc_text_big(c, 64, 74, big, b.state == UfcState::LIVE ? kUfcWhite : kUfcGrey);
+  if (between)
+    ufc_text_c(c, 64, 109, ufc_place_text(*in.card, in.bout, in.info), kUfcGrey, UfcFont::F8);
+  else
+    ufc_state_c(c, 64, 106, text, 128);
+  ufc_weight_line(c, 64, in, b, 25, 119);
+}
+
+// The 256x64 strip: the faces 56 pixels a side at the ends with the records
+// under them, and between them the names over their halves, the state, the
+// pips, the round clock in the 8x16 font doubled, and where the bout sits
+// on the card beside the weight class.
+inline void ufc_faces_strip(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
+  constexpr int kFace = 56, kMid = 256 - 2 * kFace;
+  char text[48], big[12];
+  const UfcFighter *corner[2] = {&b.red, &b.blue};
+  for (int i = 0; i < 2; i++) {
+    const UfcFighter &f = *corner[i];
+    ufc_pic(c, i == 0 ? 0 : 256 - kFace, 0, in.pic[i], kFace, i == 1);
+    ufc_fit(text, sizeof(text), f.record, 7);
+    ufc_text_c(c, i == 0 ? kFace / 2 : 256 - kFace / 2, 56, text, kUfcSoft, UfcFont::F8);
+    ufc_fit(text, sizeof(text), ufc_name_or_tba(f), 12);
+    ufc_name_c(c, kFace + kMid / 4 + i * kMid / 2, 0, text,
+               ufc_corner_rgb(b, f, i == 0 ? kUfcRed : kUfcBlue, in.result), kMid / 2 - 2);
+  }
+  ufc_state_text(text, sizeof(text), b, *in.card, in.when, in.result);
+  ufc_text_c(c, 128, 13, text, kUfcWhite, UfcFont::F8);
+  ufc_pips(c, 128, 22, b);
+  ufc_big_text(big, sizeof(big), b, in.clock_s, in.result);
+  ufc_text_big(c, 128, 25, big, b.state == UfcState::LIVE ? kUfcWhite : kUfcGrey);
+  if (in.cue != nullptr) {
+    ufc_text_c(c, 128, 56, in.cue, kUfcWhite, UfcFont::F8);
+    return;
+  }
+  // The place and the weight class on one line where the place leaves room
+  // for the weight class as the whole line would have it, else the weight
+  // class alone ("MIDDLEWEIGHT TITLE" over "MAIN EVENT  TITLE FIGHT")
+  const char *place = ufc_place_text(*in.card, in.bout, in.info);
+  const bool title = in.info != nullptr && in.info->title;
+  const int line = (kMid - 4) / 5, room = line - (int) strlen(place) - 2;
+  char weight[48], whole[48];
+  ufc_weight_text(whole, sizeof(whole), b.weight, title, (size_t) line);
+  ufc_weight_text(weight, sizeof(weight), b.weight, title, room > 0 ? (size_t) room : 1);
+  if (place[0] == '\0' || strcmp(weight, whole) != 0) {
+    ufc_weight_line(c, 128, in, b, (size_t) line);
+    return;
+  }
+  const int pw = ufc_text_w(place, UfcFont::F8) + 10, x = 128 - (pw + ufc_text_w(weight, UfcFont::F8)) / 2;
+  ufc_text(c, x, 56, place, kUfcGrey, UfcFont::F8);
+  ufc_text(c, x + pw, 56, weight, title ? kUfcGold : kUfcDim, UfcFont::F8);
 }
 
 inline void ufc_rows(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
@@ -468,9 +598,9 @@ inline void ufc_rows(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
   }
   ufc_fill(c, 0, 31, c.w - 1, 31, kUfcOff);
   ufc_state_text(text, sizeof(text), b, *in.card, in.when, in.result);
-  ufc_big_text(big, sizeof(big), b, in.clock_s);
+  ufc_big_text(big, sizeof(big), b, in.clock_s, in.result);
   const uint32_t rgb = b.state == UfcState::LIVE ? kUfcWhite : kUfcGrey;
-  if (!ufc_has_clock(b)) {
+  if (!ufc_has_clock(b, in.result)) {
     // A start time, CANCELED: no round or clock to put beside it
     ufc_state_c(c, c.w / 2, 38, text, c.w);
     ufc_weight_line(c, c.w / 2, in, b, wide ? 25 : 12);
@@ -491,6 +621,43 @@ inline void ufc_rows(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
   }
   ufc_pips(c, wide ? 31 : 32, 51, b);
   ufc_weight_line(c, wide ? 31 : 32, in, b, 12);
+}
+
+// The flags board on a bigger screen: a 28 pixel row per fighter, with the
+// corner's stripe, the flag and the name in the 8x16 letters, the record
+// under it. Under the rows on the square, and right of them on the strip: the
+// state, the dots (square), the clock in letters twice the size, the place on
+// the card and the weight class.
+inline void ufc_rows_big(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
+  const bool square = ufc_square(c);
+  const int rw = square ? c.w : 144, cx = square ? c.w / 2 : 200, room = square ? c.w : 112;
+  char text[48], big[12];
+  const UfcFighter *corner[2] = {&b.red, &b.blue};
+  for (int i = 0; i < 2; i++) {
+    const UfcFighter &f = *corner[i];
+    const int y = i * 29;
+    ufc_fill(c, 0, y, 2, y + 27, i == 0 ? kUfcRed : kUfcBlue);
+    ufc_pic(c, 3, y, in.pic[i], 28, false, 200);
+    ufc_fit(text, sizeof(text), ufc_name_or_tba(f), (size_t) ((rw - 33) / 8));
+    ufc_text(c, 33, y + 1, text, ufc_corner_rgb(b, f, kUfcWhite, in.result), UfcFont::F16);
+    ufc_fit(text, sizeof(text), f.record, 7);
+    ufc_text(c, 33, y + 19, text, kUfcSoft, UfcFont::F8);
+  }
+  if (square)
+    ufc_fill(c, 0, 57, c.w - 1, 57, kUfcOff);
+  ufc_state_text(text, sizeof(text), b, *in.card, in.when, in.result);
+  if (!ufc_has_clock(b, in.result)) {
+    // A start time, CANCELED: no round or clock to put beside it
+    ufc_state_c(c, cx, square ? 76 : 20, text, room);
+  } else {
+    ufc_big_text(big, sizeof(big), b, in.clock_s, in.result);
+    ufc_state_c(c, cx, square ? 59 : 0, text, room);
+    if (square)
+      ufc_pips(c, cx, 72, b, 4, 2);
+    ufc_text_big(c, cx, square ? 77 : 13, big, b.state == UfcState::LIVE ? kUfcWhite : kUfcGrey);
+  }
+  ufc_text_c(c, cx, square ? 110 : 47, ufc_place_text(*in.card, in.bout, in.info), kUfcGrey, UfcFont::F8);
+  ufc_weight_line(c, cx, in, b, (size_t) (room / 5), square ? 119 : 56);
 }
 
 // A row per fighter: the name in the corner's colour, the record at the right
@@ -597,6 +764,49 @@ inline void ufc_next_wide(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
   ufc_text_c(c, 64, 56, text, kUfcGrey, UfcFont::F8);
 }
 
+// Up next on a bigger screen: the faces as the bout board has them, or the
+// flags in their place when ESPN has no face of one. The names go under the
+// faces on the square and between them on the strip, then the records, how
+// far through the card the bout is, and the last result.
+inline void ufc_next_big(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
+  const bool square = ufc_square(c);
+  const int face = square ? 48 : 56, top = square ? 10 : 0, right = c.w - face;
+  char text[48], last[40], name[16];
+  const char *place = ufc_next_place(in);
+  snprintf(text, sizeof(text), "UP NEXT%s%s", place[0] != '\0' ? ": " : "", place);
+  ufc_text_c(c, c.w / 2, 0, text, kUfcGold, UfcFont::F8);
+  const UfcFighter *corner[2] = {&b.red, &b.blue};
+  for (int i = 0; i < 2; i++) {
+    const int x = i == 0 ? 0 : right;
+    if (in.faces)
+      ufc_pic(c, x, top, in.pic[i], face, i == 1);
+    else
+      ufc_pic(c, x + (face - 28) / 2, top + (face - 28) / 2, in.pic[i], 28, false, 200);
+    const uint32_t rgb = i == 0 ? kUfcRed : kUfcBlue;
+    ufc_fit(name, sizeof(name), ufc_name_or_tba(*corner[i]), 12);
+    if (square)
+      ufc_name_c(c, 32 + i * 64, 60, name, rgb, 64);
+    else
+      ufc_text_c(c, 128, 10 + i * 22, name, rgb, UfcFont::F12);
+    ufc_fit(name, sizeof(name), corner[i]->record, 7);
+    ufc_text_c(c, square ? 32 + i * 64 : x + face / 2, square ? 74 : 56, name, kUfcSoft, UfcFont::F8);
+  }
+  ufc_text_c(c, c.w / 2, square ? 28 : 23, "vs", kUfcGrey, square ? UfcFont::F12 : UfcFont::F8);
+  const uint32_t rgb = ufc_next_text(text, sizeof(text), *in.card, in.bout);
+  ufc_text_c(c, c.w / 2, square ? 88 : 46, text, rgb, square ? UfcFont::F12 : UfcFont::F8);
+  // 25 letters a line on the square, 28 between the strip's faces
+  const size_t line = square ? 25 : 28;
+  ufc_last_text(last, sizeof(last), *in.card, in.bout, line - 6, in.last);
+  if (last[0] != '\0') {
+    snprintf(text, sizeof(text), "LAST: %s", last);
+    ufc_text_c(c, c.w / 2, square ? 106 : 56, text, kUfcGrey, UfcFont::F8);
+  }
+  if (square || last[0] == '\0') {
+    ufc_weight_text(text, sizeof(text), b.weight, false, line);
+    ufc_text_c(c, c.w / 2, square ? 117 : 56, text, square ? kUfcDim : kUfcGrey, UfcFont::F8);
+  }
+}
+
 // One panel with both faces: the names under them, then the state. No room
 // for the records or the last result.
 inline void ufc_next_faces(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b) {
@@ -633,7 +843,8 @@ inline void ufc_next_narrow(UfcCanvas &c, const UfcPageIn &in, const UfcBout &b)
 }  // namespace detail
 
 // One frame: the bout on the board, or the message when there is none. The
-// canvas's width picks the layout: 128 two panels, 64 one.
+// canvas's size picks the layout: 128 wide two panels, 64 one, and the
+// strip and the square their own for the faces and the message.
 inline void ufc_draw(UfcCanvas &c, const UfcPageIn &in) {
   ufc_fill(c, 0, 0, c.w - 1, c.h - 1, 0x000000);
   if (in.card == nullptr || in.bout < 0 || in.bout >= in.card->n) {
@@ -642,16 +853,25 @@ inline void ufc_draw(UfcCanvas &c, const UfcPageIn &in) {
   }
   const UfcBout &b = in.card->bout[in.bout];
   if (ufc_between(*in.card, b)) {
-    if (c.w >= 128)
+    if (ufc_fills(c)) {
+      detail::ufc_next_big(c, in, b);
+    } else if (c.w >= 128) {
       detail::ufc_next_wide(c, in, b);
-    else if (in.faces)
+    } else if (in.faces) {
       detail::ufc_next_faces(c, in, b);
-    else
+    } else {
       detail::ufc_next_narrow(c, in, b);
+    }
     return;
   }
-  if (!in.faces)
+  if (!in.faces && ufc_fills(c))
+    detail::ufc_rows_big(c, in, b);
+  else if (!in.faces)
     detail::ufc_rows(c, in, b);
+  else if (ufc_fills(c) && ufc_square(c))
+    detail::ufc_faces_square(c, in, b);
+  else if (ufc_fills(c))
+    detail::ufc_faces_strip(c, in, b);
   else if (c.w >= 128)
     detail::ufc_faces_wide(c, in, b);
   else

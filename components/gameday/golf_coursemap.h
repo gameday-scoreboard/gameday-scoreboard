@@ -49,10 +49,22 @@ struct TileLayout {
   int16_t y0;
   int16_t tile_w;
   int16_t tile_h;
+  int16_t per_row = 9;
 };
 
+// Two rows of nine under the header; on a 256 x 64 screen all 18 in one
+// row, under a row of hole numbers (kMapNumbers tall) the page writes.
+constexpr int kMapNumbers = 10;
 inline TileLayout tile_layout(int w, int h) {
   TileLayout l;
+  if (w >= 256 && h < 128) {
+    l.per_row = kMapHoles;
+    l.tile_w = static_cast<int16_t>(w / kMapHoles);
+    l.y0 = kMapHeader + kMapNumbers;
+    l.tile_h = static_cast<int16_t>(h - l.y0);
+    l.x0 = static_cast<int16_t>((w - l.tile_w * kMapHoles) / 2);
+    return l;
+  }
   l.tile_w = static_cast<int16_t>(w / 9);
   l.tile_h = static_cast<int16_t>((h - kMapHeader) / 2);
   l.x0 = static_cast<int16_t>((w - l.tile_w * 9) / 2);
@@ -65,7 +77,8 @@ inline int tile_index(int hole) { return (hole >= 1 && hole <= kMapHoles) ? hole
 
 // The top left of a tile.
 inline MapPx tile_origin(const TileLayout &l, int index) {
-  return {static_cast<int16_t>(l.x0 + (index % 9) * l.tile_w), static_cast<int16_t>(l.y0 + (index / 9) * l.tile_h)};
+  return {static_cast<int16_t>(l.x0 + (index % l.per_row) * l.tile_w),
+          static_cast<int16_t>(l.y0 + (index / l.per_row) * l.tile_h)};
 }
 
 inline float map_clamp01(float f) { return (f >= 0.0f) ? (f <= 1.0f ? f : 1.0f) : 0.0f; }  // NaN gives 0
@@ -97,8 +110,23 @@ struct MapBox {
 // panel it sits on the left at full height unless that would leave less than
 // kMapSideMin for the top five; then it is narrowed and centered up and down.
 // Narrower panels have no room for the list: the course takes the full width.
+// A 128 x 128 screen puts the course across the whole width over two lines
+// of kMapFooter for the leader and your golfer, centered across.
+constexpr int kMapFooter = 26;
 inline MapBox course_box(int w, int h, uint16_t aspect_milli) {
   const float a = (aspect_milli ? aspect_milli : 1000) / 1000.0f;
+  if (h >= 128) {
+    const int ah = h - kMapHeader - kMapFooter;
+    int cw = w, ch = static_cast<int>(std::lround(w / a));
+    if (ch > ah) {
+      ch = ah;
+      cw = static_cast<int>(std::lround(ah * a));
+    }
+    cw = cw < 1 ? 1 : cw > w ? w : cw;
+    ch = ch < 1 ? 1 : ch;
+    return {static_cast<int16_t>((w - cw) / 2), static_cast<int16_t>(kMapHeader + (ah - ch) / 2),
+            static_cast<int16_t>(cw), static_cast<int16_t>(ch)};
+  }
   const int ah = h - kMapHeader;
   int cw, ch;
   if (w >= 128) {

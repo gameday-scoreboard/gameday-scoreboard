@@ -31,7 +31,8 @@ weekend, for `test_racing.cpp`.
   "k": "order" | "status" | "stat", "id": athlete id for a stat, "d": the
   document}`. The order documents keep only `competitors` (id, order,
   startOrder, vehicle), the statistics only place, gapToLeader,
-  lapsCompleted and pitsTaken, and each driver's statistics at most one
+  lapsCompleted, behindLaps (ESPN's laps down for a lapped car, in 1,025
+  of them) and pitsTaken, and each driver's statistics at most one
   every 30 s.
 
 Values the tests expect were read from these files with Python's `json`

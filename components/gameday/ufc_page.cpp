@@ -9,6 +9,9 @@
 #include "ufc_splash.h"
 
 #include <cstring>
+#include <new>
+
+#include "esp_heap_caps.h"
 
 #include "esphome/core/hal.h"
 #include "esphome/core/helpers.h"
@@ -88,25 +91,23 @@ void GamedayComponent::ufc_tick_() {
   if (now - d.tick_ms < 250)
     return;
   d.tick_ms = now;
-  bool on = false;
-  const FxState *f = this->fx_state_;
-  if (f != nullptr && f->page != nullptr) {
-    auto at = f->page->active_index();
-    const char *page = at.has_value() ? f->page->option_at(*at) : nullptr;
-    on = page != nullptr && strcmp(page, "UFC") == 0;
-  }
-  on = on && this->power_on_ && this->display_on() && this->guard_brightness(255) != 0;
+  // Up only when the Scoreboard puts it up (sport_up.cpp): Showing has no
+  // page of its own for it.
+  const bool on = this->sport_up_(::espn::SportUp::UFC) && this->power_on_ && this->display_on() && this->guard_brightness(255) != 0;
   if (on == d.on)
     return;
   d.on = on;
+  if (!on)
+    d.down_ms = now == 0 ? 1 : now;
   // Up again: read at once, and a card older than its next read isn't drawn
-  // as current while that read runs (picked again days later): the page and
+  // as current while that read runs (up again hours later): the page and
   // /gameday/state say it is loading, and no bout that ended meanwhile is
-  // held as if it just had. Failures from the last visit don't carry over,
-  // unless ESPN refused reads (403 or 429): that wait stands.
+  // held as if it just had. The last failure's wait is let go only when the
+  // page was down longer than it, so a turn against a live game doesn't
+  // retry a failing read every turn (ufc_up_clears_fail).
   if (on) {
     d.read_ms = 0;
-    if (!d.fail.b.throttled) {
+    if (::espn::ufc_up_clears_fail(d.fail.b.throttled, d.down_ms, now, d.fail.backoff_ms)) {
       d.fail.ms = 0;
       d.fail.b.streak = 0;
     }
@@ -207,6 +208,14 @@ void GamedayComponent::apply_ufc_job_() {
   }
   // A knockdown or a submission attempt in the bout on, against the card before
   const bool fresh = !new_card && d.ok_ms != 0 && now - d.ok_ms <= ::espn::kUfcPlayFreshMs;
+  // A round ESPN calls over while its clock runs is shown as fought
+  ::espn::ufc_fix_rounds(j.ufc_card, fresh ? &d.card : nullptr);
+  ::espn::ufc_clock_from(j.ufc_card, d.card, now);
+  const int on = ::espn::ufc_find(j.ufc_card, d.shown);
+  if (on >= 0 && j.ufc_card.bout[on].fought && (was < 0 || !d.card.bout[was].fought))
+    ESP_LOGI(TAG, "UFC: ESPN says round %u is over but its clock runs (%u:%02u), showing it live",
+             (unsigned) j.ufc_card.bout[on].round, (unsigned) (j.ufc_card.bout[on].clock_s / 60),
+             (unsigned) (j.ufc_card.bout[on].clock_s % 60));
   if (::espn::ufc_moment_read(d.moment, j.ufc_card, fresh ? &d.card : nullptr, now)) {
     const ::espn::UfcBout &b = j.ufc_card.bout[::espn::ufc_find(j.ufc_card, d.moment.bout)];
     ESP_LOGI(TAG, "UFC: %s, %s vs %s, R%u %u:%02u, play %u", d.moment.knockdown ? "knockdown" : "submission attempt",
@@ -250,7 +259,7 @@ void GamedayComponent::apply_ufc_job_() {
     ::espn::ufc_splash_cards(d.splash, d.card.bout[board], now - d.splash.start_ms);
   for (int i = 0; i < 2; i++) {
     const ::espn::UfcTape &t = j.ufc_tape[i];
-    if (t.id == d.tape[i].id)
+    if (t.id == d.tape[i].id && t.event == d.tape[i].event)
       continue;
     d.tape[i] = t;
     ESP_LOGI(TAG, "UFC: fighter %u's tape: %u in tall, reach %u.%u in, age %u", (unsigned) t.id, (unsigned) t.height,
@@ -279,33 +288,72 @@ void GamedayComponent::apply_ufc_job_() {
   this->rebuild_state_(&this->last_fields_);
 }
 
-// One frame into the canvas at the card's width (card_size.h): a single panel draws
-// the left half.
+// One frame into the canvas at the card's width (card_size.h): a single
+// panel draws the left half. The 256x64 strip and the 128x128 square get a
+// picture their own size in PSRAM the first time the page draws, made once
+// and kept, as the Golf page's: the size is set at start-up.
 void GamedayComponent::ufc_frame_() {
   lv_obj_t *cv = this->ufc_.canvas;
   lv_draw_buf_t *buf = cv == nullptr ? nullptr : lv_canvas_get_draw_buf(cv);
   if (buf == nullptr || buf->data == nullptr)
     return;
-  const int32_t w = card_w();
+  lv_display_t *disp = lv_display_get_default();
+  const int32_t dw = lv_display_get_horizontal_resolution(disp), dh = lv_display_get_vertical_resolution(disp);
+  ::espn::UfcCanvas screen;
+  screen.w = (int) dw;
+  screen.h = (int) dh;
+  const bool fills = ::espn::ufc_fills(screen);
+  if (fills && (dw > (int32_t) buf->header.w || dh > (int32_t) buf->header.h) && !this->ufc_.big_tried) {
+    this->ufc_.big_tried = true;
+    const uint32_t size = LV_DRAW_BUF_SIZE(dw, dh, LV_COLOR_FORMAT_RGB565);
+    void *data = heap_caps_malloc(size, MALLOC_CAP_SPIRAM);
+    void *head = heap_caps_malloc(sizeof(lv_draw_buf_t), MALLOC_CAP_SPIRAM);
+    if (data == nullptr || head == nullptr) {
+      // Without it the page keeps its 128 x 64 picture
+      ESP_LOGW(TAG, "UFC page: no room for a %dx%d picture", (int) dw, (int) dh);
+      heap_caps_free(data);
+      heap_caps_free(head);
+    } else {
+      lv_draw_buf_t *big = new (head) lv_draw_buf_t();
+      lv_draw_buf_init(big, dw, dh, LV_COLOR_FORMAT_RGB565, 0, data, size);
+      lv_draw_buf_set_flag(big, LV_IMAGE_FLAGS_MODIFIABLE);
+      lv_canvas_set_draw_buf(cv, big);
+      lv_obj_set_size(cv, dw, dh);  // the page's canvas was sized 128 x 64
+      buf = big;
+      ::espn::frame_rows_reset(this->ufc_.rows);
+    }
+  }
   ::espn::UfcCanvas c;
   c.px = (uint16_t *) buf->data;
   c.stride = (int) (buf->header.stride / 2);
+  const int32_t w = fills ? dw : card_w(), h = fills ? dh : kCardH;
   c.w = w < (int32_t) buf->header.w ? (int) w : (int) buf->header.w;
-  c.h = 64;
+  c.h = h < (int32_t) buf->header.h ? (int) h : (int) buf->header.h;
   this->ufc_draw(c);
-  lv_obj_invalidate(cv);
+  // Only the rows that changed go to the panel: between a bout's clock ticks
+  // most of the board stands still, and a frame the same as the last sends
+  // nothing
+  const ::espn::FrameBand band = ::espn::frame_rows_changed(this->ufc_.rows, c.px, c.stride, c.w, c.h);
+  if (band.any()) {
+    lv_area_t a;
+    lv_obj_get_coords(cv, &a);
+    a.y2 = a.y1 + band.y1;
+    a.y1 += band.y0;
+    lv_obj_invalidate_area(cv, &a);
+  }
 }
 
-// The bout's pictures from the logo cache, asked for the first time it is
+// The bout's pictures from the logo cache at the size the board draws them
+// (`face` pixels a side, the flags `flag`), asked for the first time it is
 // drawn. Faces unless ESPN has no picture of one of them, then both flags.
 // The cache asks again for a failed one, so a face missed over a bad
 // connection comes up later.
-void GamedayComponent::ufc_pictures_(const ::espn::UfcBout &b, bool wide, ::espn::UfcPageIn &in) {
+void GamedayComponent::ufc_pictures_(const ::espn::UfcBout &b, int face, int flag, ::espn::UfcPageIn &in) {
   const ::espn::UfcFighter *corner[2] = {&b.red, &b.blue};
   char url[2][128];
   int none = -1;  // a corner with no face
   for (int i = 0; i < 2; i++) {
-    ::espn::ufc_face_url(url[i], sizeof(url[i]), corner[i]->id, wide);
+    ::espn::ufc_face_url(url[i], sizeof(url[i]), corner[i]->id, face);
     this->ufc_picture_(url[i], in.pic[i]);
     if (url[i][0] == '\0' || this->logos_.missing(url[i]))
       none = i;
@@ -313,7 +361,7 @@ void GamedayComponent::ufc_pictures_(const ::espn::UfcBout &b, bool wide, ::espn
   in.faces = none < 0;
   if (!in.faces)
     for (int i = 0; i < 2; i++) {
-      ::espn::ufc_flag_url(url[i], sizeof(url[i]), corner[i]->country);
+      ::espn::ufc_flag_url(url[i], sizeof(url[i]), corner[i]->country, flag);
       this->ufc_picture_(url[i], in.pic[i]);
     }
   UfcData &d = this->ufc_;
@@ -373,9 +421,17 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
     wk.bout = pick;
     wk.info = info;
     wk.now = tnow;
-    if (b.red.id != 0 && b.blue.id != 0 && d.tape[0].id == b.red.id && d.tape[1].id == b.blue.id) {
+    if (::espn::ufc_tape_for(d.tape[0], b.red.id, d.card.event) &&
+        ::espn::ufc_tape_for(d.tape[1], b.blue.id, d.card.event)) {
       wk.red = &d.tape[0];
       wk.blue = &d.tape[1];
+    }
+    if (::espn::ufc_fills(c)) {
+      // The faces (or flags) at the bout board's size
+      ::espn::UfcPageIn pics;
+      this->ufc_pictures_(b, ::espn::ufc_face_side(c), 28, pics);
+      wk.pic[0] = pics.pic[0], wk.pic[1] = pics.pic[1];
+      wk.faces = pics.faces;
     }
     ::espn::ufc_week_draw(c, wk);
     return;
@@ -385,8 +441,13 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
   in.info = info;
   in.result = d.result.bout == b.id ? &d.result : nullptr;
   in.last = &d.result;
+  // On a bigger screen the splash shows the faces too, so they're asked for
+  // before it there
+  const bool fills = ::espn::ufc_fills(c);
+  if (fills)
+    this->ufc_pictures_(b, ::espn::ufc_face_side(c), 28, in);
   if (in.result != nullptr && d.splash.bout == b.id && this->ufc_held_() == b.id &&
-      ::espn::ufc_splash_draw(c, b, d.result, d.splash, millis() - d.splash.start_ms))
+      ::espn::ufc_splash_draw(c, b, d.result, d.splash, millis() - d.splash.start_ms, &in))
     return;
   in.clock_s = ::espn::ufc_clock_left(b, d.ok_ms, millis());
   if (tnow != 0 && b.start > tnow) {
@@ -394,7 +455,8 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
     ::espn::ufc_when_text(when, sizeof(when), b.start, tnow);
     in.when = when;
   }
-  this->ufc_pictures_(b, c.w >= 128, in);
+  if (!fills)
+    this->ufc_pictures_(b, ::espn::ufc_face_side(c), 14, in);
   if (::espn::ufc_moment_draw(c, b, d.moment, in.clock_s, millis()))
     return;
   in.cue = ::espn::ufc_moment_cue(b, d.moment, millis());

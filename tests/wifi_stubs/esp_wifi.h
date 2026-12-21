@@ -36,7 +36,14 @@ struct wifi_ap_record_t {
 };
 
 inline const char *esp_err_to_name(esp_err_t) { return ""; }
-inline esp_err_t esp_wifi_scan_start(const wifi_scan_config_t *, bool) { return ESP_OK; }
+// The settings of the last scan started, and how many were.
+inline wifi_scan_config_t last_scan_config{};
+inline int scans_started = 0;
+inline esp_err_t esp_wifi_scan_start(const wifi_scan_config_t *config, bool) {
+  last_scan_config = *config;
+  scans_started++;
+  return ESP_OK;
+}
 inline esp_err_t esp_wifi_disconnect() {
   auto *w = esphome::wifi::global_wifi_component;
   w->on_air.clear();

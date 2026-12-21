@@ -29,12 +29,28 @@ inline uint8_t f1_big_scenes(const F1Race &r) {
   return r.flag == F1Flag::CHECKER ? 0 : (uint8_t) (1 << (uint8_t) F1Scene::TRACK);
 }
 
+// Three modules in a row (192x64): the 128x64 page with a short timing
+// tower beside it (f1_three_wide below).
+inline bool f1_tower_beside(const F1Frame &f) { return !f1_big(f) && f.w >= 192 && f.h == 64; }
+
+// Whether the screen shows gaps for cars the owner's scenes may not need,
+// a bigger screen or three in a row with its tower: then each round reads
+// drivers for every scene (f1_pick_reads), not only the ones picked.
+inline bool f1_reads_every_car(const F1Frame &f) { return f1_big(f) || f1_tower_beside(f); }
+
 enum class F1Look : uint8_t { TRACK, TOWER, COUNT };
 // How long each look stays up, as the Flights page's do.
 constexpr uint32_t kF1LookMs = 24000;
 
-// The look for this frame: the big track first, then each in turn.
-inline F1Look f1_big_look(F1PageState &ps, uint32_t now_ms) {
+// The look for this frame: the one the owner picked (f1look, racing_settings.h),
+// or in turns the big track first, then each in turn. A pick holds the turn at
+// its look, so back on turns that look has a whole turn before the other.
+inline F1Look f1_big_look(F1PageState &ps, uint32_t now_ms, uint8_t pick = 0) {
+  if (pick >= 1 && pick < kF1LookPicks) {
+    ps.look = (uint8_t) (pick - 1);
+    ps.look_ms = now_ms == 0 ? 1 : now_ms;
+    return (F1Look) ps.look;
+  }
   if (ps.look_ms == 0) {
     ps.look_ms = now_ms;
   } else if (now_ms - ps.look_ms >= kF1LookMs) {
@@ -506,12 +522,36 @@ inline void f1_big_message(F1Frame &f, const F1PageIn &in) {
   f1_wrap(f, y + (square ? 8 : 4), in.msg_sub, F1Font::F12, kF1Grey, square ? 3 : 2);
 }
 
+// Three modules in a row (192x64), racing: the 128x64 page on the left and
+// a short timing tower in the 64 pixels beside it, the order's first six,
+// or beside the order itself the next six. A message or the next session
+// centres on the whole screen.
+inline F1Screen f1_three_wide(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
+  if (in.msg_title[0] != '\0' || !in.live || in.race == nullptr || in.race->n == 0 || in.dir == nullptr)
+    return f1_draw(f, in, ps);
+  const int w = f.w, stride = f.stride;
+  f.stride = stride > 0 ? stride : w;
+  f.w = 128;
+  const F1Screen s = f1_draw(f, in, ps);
+  f.w = w;
+  f.stride = stride;
+  const F1Race &r = *in.race;
+  f1_line(f, 129, 0, 129, f.h - 1, kF1Dim);
+  const bool order = s == F1Screen::ORDER;
+  // The order's last row is your driver when further back, so its sixth
+  // place goes on this side
+  const uint8_t from = !order ? 0 : (in.follow >= 6 ? 5 : 6);
+  for (uint8_t k = 0; k < 6 && from + k < r.n; k++)
+    f1_big_tower_row(f, in, (uint8_t) (from + k), 133, order ? 9 + k * 9 : 2 + k * 10);
+  return s;
+}
+
 }  // namespace detail
 
 // Draws one frame of the F1 page at any size.
 inline F1Screen f1_page_draw(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
   if (!f1_big(f))
-    return f1_draw(f, in, ps);
+    return f1_tower_beside(f) ? detail::f1_three_wide(f, in, ps) : f1_draw(f, in, ps);
   f.nt = 0;
   if (f.px != nullptr)
     memset(f.px, 0, sizeof(uint16_t) * (f.stride > 0 ? f.stride : f.w) * f.h);
@@ -531,7 +571,7 @@ inline F1Screen f1_page_draw(F1Frame &f, const F1PageIn &in, F1PageState &ps) {
     return F1Screen::MOMENT;
   }
   if (in.dir->scene == F1Scene::TRACK) {
-    if (f1_big_look(ps, in.now_ms) == F1Look::TOWER)
+    if (f1_big_look(ps, in.now_ms, in.look) == F1Look::TOWER)
       detail::f1_big_tower(f, in, ps);
     else
       detail::f1_big_track(f, in, ps);

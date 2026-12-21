@@ -33,7 +33,7 @@ Between seasons the board shows a clock instead of an empty scoreboard. See [Fav
 
 A new panel has no favorites. Until you add one, it shows live games as Live games would, and when nothing is on, the latest final scores and the games still to come (see [When nothing is live](#when-nothing-is-live)). Add your first favorite and the panel puts that team's game up right away, even while the final scores are turning. The ticker asks you to pick a team until you choose a mode or a favorite. The panel asks once, right after it joins Wi-Fi, and never covers the board to ask again. In Favorite teams with no favorites, the ticker starts with "Favorites: add teams in the app or on the page". See [Pick your team](/get-started/pick-your-team/).
 
-A panel with no favorites follows live games in every league it supports, not only football: NFL, college football, MLB, MLS, Premier League, NWSL, NBA, WNBA, men's and women's college basketball, NHL, men's college hockey and women's college volleyball. On a weeknight in October that means the hockey, basketball and baseball games that are on. Men's college basketball comes from the Top 25 games until you add a favorite, and once you add a college basketball team, or choose men's college basketball in Live games, the panel follows every Division I game. When nothing is live, the Later today games and the final scores cover every league too.
+A panel with no favorites follows live games in every league it supports, not only football: NFL, college football, MLB, MLS, Premier League, NWSL, NBA, WNBA, men's and women's college basketball, NHL, men's college hockey and women's college volleyball. On a weeknight in October that means the hockey, basketball and baseball games that are on. Men's and women's college basketball come from the Top 25 games until you add a favorite, and once you add a college basketball team, or choose men's or women's college basketball in Live games, the panel follows every Division I game in that league. When nothing is live, the Later today games and the final scores cover every league too.
 
 ## Live games
 
@@ -72,7 +72,9 @@ With **Stick with the higher team**, the panel also checks every **Switch every*
 
 ### Choosing the leagues
 
-The league chips under the mode cards on the Home tab pick the leagues. Until you pick any, Live games follows the leagues of your favorites, and the page says so. With no favorites it follows every league, as a new panel does, with men's college basketball from the Top 25 games, so tapping Live games on a new panel keeps what it was showing. Tapping a league then follows only that league; tap more to add them. Tap a league to choose by hand; **Back to automatic** goes back to following your favorites. At least one league stays on.
+The league chips under the mode cards on the Home tab pick the leagues. Until you pick any, Live games follows the leagues of your favorites, and the page says so. With no favorites it follows every league, as a new panel does, with men's and women's college basketball from the Top 25 games, so tapping Live games on a new panel keeps what it was showing. Tapping a league then follows only that league; tap more to add them. Tap a league to choose by hand; **Back to automatic** goes back to following your favorites. At least one league stays on.
+
+After the leagues come **F1**, **Golf** and **UFC**. With one on, the Scoreboard puts that sport's page up by itself while a race, a sprint or qualifying ([F1](/using/f1/)), a round on the Golf page's tours ([Golf](/using/golf/#the-golf-page)) or a bout ([UFC](/using/ufc/)) is on, whoever is in it, and goes back to the live games after. With a live game on too, the two take turns, each for **Switch every** (at least 30 seconds). They're apart from the leagues: turning one on or off leaves your leagues as they are, and **Showing** stays on **Scoreboard**.
 
 ### When nothing is live
 
@@ -85,7 +87,7 @@ A ranked college team has its AP rank on the tickers of the Later today and fina
 
 The panel waits for the next kickoff before it checks again, instead of checking every few minutes, and never waits more than 3 hours.
 
-A check that fails, on a slow or dropped connection, is tried again within a few minutes instead of waiting for that kickoff.
+A check that fails, on a slow or dropped connection, is tried again within a few minutes instead of waiting for that kickoff. The check for a live game comes first: a day of final scores that won't load is tried again after it, so it never holds up a game that kicked off.
 
 When there has been no game in the last week and none is coming, the board shows a gray clock and the ticker says "No live games right now".
 

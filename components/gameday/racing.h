@@ -500,6 +500,7 @@ struct F1Stat {
   int32_t gap_ms{-1};  // gapToLeader (behindTime after the session), -1 when ESPN has none (the leader, a lapped car)
   uint8_t place{0};
   uint8_t laps{0};  // lapsCompleted
+  int8_t behind{-1};  // behindLaps: laps down, -1 when ESPN has none (a car on the lead lap, some reads of a lapped one)
   uint8_t pits{0};  // pitsTaken
 };
 
@@ -533,6 +534,8 @@ template<typename TInput> bool parse_f1_stat(TInput &input, F1Stat &out) {
         s.place = (uint8_t) v;
       else if (!strcmp(name, "lapsCompleted") && v < 250)
         s.laps = (uint8_t) v;
+      else if (!strcmp(name, "behindLaps") && v < 100)
+        s.behind = (int8_t) v;
       else if (!strcmp(name, "pitsTaken") && v < 100)
         s.pits = (uint8_t) v;
     }
@@ -566,6 +569,7 @@ struct F1Car {
   uint8_t laps{0};
   uint8_t pits{0};
   uint8_t laps_lap{0};  // the race's lap when `laps` last moved
+  uint8_t down{0};      // laps down as of this car's last read (f1_laps_down)
   bool out{false};
 };
 
@@ -684,12 +688,14 @@ inline int32_t f1_gap(const F1Race &r, uint8_t i) {
   return shown;
 }
 
-// Laps down, for a car ESPN gives no gap: the leader's laps less its own.
+// Laps down, for a car ESPN gives no gap, as of the car's own last read
+// (f1_apply_stat). Not the leader's laps now less the car's: the leader's
+// new lap can land before the car's next read, and the car would read one
+// lap too many until then (LAW +2L above BOR +1L, recorded Qatar race).
 inline uint8_t f1_laps_down(const F1Race &r, uint8_t i) {
   if (i == 0 || i >= r.n || r.car[i].stat_ms == 0 || r.car[i].gap_ms >= 0)
     return 0;
-  const uint8_t lead = f1_leader_laps(r);
-  return r.car[i].laps < lead ? (uint8_t) (lead - r.car[i].laps) : 0;
+  return r.car[i].down;
 }
 
 // The competition document's order, merged into the race. Cars keep what
@@ -836,6 +842,11 @@ inline uint8_t f1_apply_round(F1Race &r, const F1Status &s, const F1Order &o, co
 // driver, too many reads to make), and stays out until it does another lap.
 // ESPN takes laps off a retired car after the flag (Qatar 2026: Stroll 26 to
 // 25, Alonso 36 to 34), which isn't one.
+// Laps down are ESPN's own behindLaps, read with the car's laps. ESPN leaves
+// it out of a few reads of a car with no gap (84 of 3,069 in the Qatar race);
+// then they are the leader's laps as they stood at this read, less the car's.
+// The leader is read last in a round, so its new lap counts for a car from
+// the car's next read on.
 inline void f1_apply_stat(F1Race &r, uint32_t id, const F1Stat &s, uint32_t now_ms) {
   F1Car *c = f1_find(r, id);
   if (c == nullptr)
@@ -848,6 +859,8 @@ inline void f1_apply_stat(F1Race &r, uint32_t id, const F1Stat &s, uint32_t now_
   c->place = s.place;
   c->laps = s.laps;
   c->pits = s.pits;
+  const uint8_t lead = f1_leader_laps(r);
+  c->down = s.behind >= 0 ? (uint8_t) s.behind : s.laps < lead ? (uint8_t) (lead - s.laps) : 0;
   const bool stood = f1_racing(r.kind) && r.state == F1State::IN && r.lap >= c->laps_lap + kF1OutLaps &&
                      c->laps + kF1OutLaps <= r.lap;
   c->out = stood || (c->out && !lapped_on);
@@ -860,8 +873,10 @@ inline void f1_apply_stat(F1Race &r, uint32_t id, const F1Stat &s, uint32_t now_
 // followed driver and the cars either side of it most, then the top 10
 // for the battle cam, then everyone for the gap ribbon and the track map.
 // The leader's gap is always 0, so it is read only for its laps, last.
+// cut_id, the driver whose reply was cut off last round, goes last of all:
+// it would be the longest unread every time, and a cut ends the round.
 inline uint8_t f1_pick_reads(const F1Race &r, uint8_t scenes, int follow, uint32_t now_ms, uint32_t *ids,
-                             uint8_t max) {
+                             uint8_t max, uint32_t cut_id = 0) {
   const bool all = (scenes & ((1 << (uint8_t) F1Scene::TRACK) | (1 << (uint8_t) F1Scene::RIBBON))) != 0;
   const bool battle = (scenes & (1 << (uint8_t) F1Scene::BATTLE)) != 0 && f1_racing(r.kind);
   const bool driver = (scenes & (1 << (uint8_t) F1Scene::DRIVER)) != 0;
@@ -880,7 +895,7 @@ inline uint8_t f1_pick_reads(const F1Race &r, uint8_t scenes, int follow, uint32
       continue;
     // Never read: first, in running order.
     const uint32_t age = r.car[i].stat_ms == 0 ? 0x00FFFFFFu - i : std::min<uint32_t>(now_ms - r.car[i].stat_ms, 0x00FFFFFFu) / 64;
-    score[i] = age * w + 1;
+    score[i] = r.car[i].id == cut_id && cut_id != 0 ? 1 : age * w + 1;
   }
   uint8_t k = 0;
   while (k < max) {
@@ -1070,6 +1085,51 @@ inline uint32_t f1_weekend_every(const F1Weekend &w, int64_t now) {
   return kF1WeekendMs;
 }
 
+// With the page down, the Scoreboard reads the weekend only to see a
+// session start (sport_turn.h). With none within kF1WatchDayS it waits until
+// a day before the next one it knows of, or until kF1WatchNextGpS before the
+// next Grand Prix's race on the calendar: ESPN's scoreboard moves to that
+// weekend late on the Tuesday before. Never longer than kF1WatchMaxMs, so a
+// moved session or a new season's calendar is seen the same day.
+constexpr int64_t kF1WatchDayS = 24 * 3600;
+constexpr int64_t kF1WatchNextGpS = 4 * 24 * 3600;
+constexpr uint32_t kF1WatchMaxMs = 6u * 3600u * 1000u;
+
+// How long until the weekend read is due again with the page down.
+inline uint32_t f1_watch_every(const F1Weekend &w, int64_t now) {
+  const uint32_t every = f1_weekend_every(w, now);
+  if (!w.valid || every != kF1WeekendMs)
+    return every;
+  int64_t wake = INT64_MAX;  // when to read again
+  for (uint8_t i = 0; i < w.ns; i++) {
+    const F1Session &x = w.s[i];
+    if (x.state == F1State::IN)
+      return every;
+    if (x.state != F1State::PRE || x.start == 0 || now - x.start >= 4 * 3600)
+      continue;  // over, no time, or one ESPN never moved past "pre"
+    if (x.start - now < kF1WatchDayS)
+      return every;
+    wake = std::min(wake, x.start - kF1WatchDayS);
+  }
+  if (w.next_race > now)
+    wake = std::min(wake, w.next_race - kF1WatchNextGpS);
+  if (wake == INT64_MAX)
+    return kF1WatchMaxMs;
+  if (wake - now <= (int64_t) (kF1WeekendMs / 1000))
+    return every;
+  if (wake - now >= (int64_t) (kF1WatchMaxMs / 1000))
+    return kF1WatchMaxMs;
+  return (uint32_t) (wake - now) * 1000u;
+}
+
+// How long after the weekend read that started at read_at the next is due,
+// worked out at now. With the page up the weekend is read every few minutes
+// from now; with it down the wait is the one worked out at the last read,
+// as logged then, not one that shrinks as the next session nears.
+inline uint32_t f1_week_wait(const F1Weekend &w, bool page_up, int64_t read_at, int64_t now) {
+  return page_up ? f1_weekend_every(w, now) : f1_watch_every(w, read_at);
+}
+
 // Whether session s is over and its result read: the weekend and the
 // session's own status both say "post", and a round that could ask for the
 // drivers' statistics has read it.
@@ -1096,8 +1156,10 @@ inline uint8_t f1_stat_count(F1StatMask m, uint8_t n) {
 
 // Whether a round's reads stop before the rest of its statistics: ESPN
 // refused one (403 or 429), so the rest would only be refused too, or one
-// got no answer at all, so the rest would each wait out the timeout.
-inline bool f1_round_stops(bool refused, int status) { return refused || status <= 0; }
+// got no answer at all or its reply was cut off (cut), so the rest would
+// each wait out the timeout. A 404 or a 500 answers at once: the round
+// goes on.
+inline bool f1_round_stops(bool refused, int status, bool cut = false) { return refused || status <= 0 || cut; }
 
 // Whether a round failed, so the next waits out a backoff (a refusal's
 // longer one) instead of coming kF1RoundMs later. Its order or status

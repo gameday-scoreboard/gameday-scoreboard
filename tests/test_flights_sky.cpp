@@ -135,22 +135,25 @@ static void test_not_overhead() {
     sc.s.cpa = c;
     for (const Size &z : kSizes) {
       F1Frame f = draw(z, sc);
-      CHECK(text(f, "1.2 mi N") != nullptr);  // 2 km north
+      // 1,875 ft (0.5715 km) up 2 km north: atan(0.5715 / 2) is 16 degrees
+      // The words where they fit: not on 64 wide, nor on 128x128 beside the
+      // altitude and speed
+      CHECK(text(f, z.w < 128 || z.h > 64 ? "16\u00B0 N" : "Look up 16\u00B0 N") != nullptr);
       CHECK(count(f, kFlCyan) == 0);
       for (int i = 0; i < f.nt; i++)
         CHECK(f.t[i].rgb != kFlCyan);
     }
   }
   F1Frame f = draw(kSizes[0], sc);
-  CHECK(said(f, "1.2 mi N", 1, 55, F1Font::F8, kFlLight));
+  CHECK(said(f, "16\u00B0 N", 1, 55, F1Font::F8, kFlLight));
   f = draw(kSizes[1], sc);
-  CHECK(said(f, "1.2 mi N", 1, 56, F1Font::F8, kFlWhite));
+  CHECK(said(f, "Look up 16\u00B0 N", 1, 56, F1Font::F8, kFlWhite));
   CHECK(said(f, "Southwest", 128 - 45, 56, F1Font::F8, kFlGrey));
   f = draw(kSizes[2], sc);
-  CHECK(said(f, "1.2 mi N", 254 - 40, 44, F1Font::F8, kFlWhite));
+  CHECK(said(f, "Look up 16\u00B0 N", 254 - 65, 44, F1Font::F8, kFlWhite));  // 13 letters
   CHECK(said(f, "Boeing 737-700", 2, 44, F1Font::F8, kFlWhite));  // room for the maker
   f = draw(kSizes[3], sc);
-  CHECK(said(f, "1.2 mi N", 127 - 40, 117, F1Font::F8, kFlLight));
+  CHECK(said(f, "16\u00B0 N", 127 - 25, 117, F1Font::F8, kFlLight));
 }
 
 // 1,875 ft is 571.5 m and 161 kt is 298.2 km/h.
@@ -163,7 +166,7 @@ static void test_metric() {
     F1Frame f = draw(kSizes[i], sc);
     CHECK(text(f, i == 2 ? "572 m" : "572m") != nullptr);
     CHECK(text(f, i == 2 ? "298 km/h" : "298km/h") != nullptr);
-    CHECK(text(f, "2.0 km N") != nullptr);
+    CHECK(text(f, i == 3 ? "16\u00B0 N" : "Look up 16\u00B0 N") != nullptr);  // the same in metric
   }
   sc.s.ms = 9000;  // where, airline, type, altitude
   F1Frame f = draw(kSizes[0], sc);
@@ -328,7 +331,8 @@ static void test_private_plane() {
   CHECK(!is(f, 63 - 24, 16 + 5, kBody));
   CHECK(text(f, "N5NR") != nullptr);
   // No route and no registration: the first detail takes their line
-  CHECK(said(f, "6.0 mi SE", 1, 46, F1Font::F8, kFlLight));
+  // 2,150 ft (0.655 km) up 6 mi (9.66 km) out is under 4 degrees: low
+  CHECK(said(f, "Low SE", 1, 46, F1Font::F8, kFlLight));
   CHECK(said(f, "C172", 1, 55, F1Font::F8, kFlLight));
 }
 
@@ -397,7 +401,10 @@ static void check_texts(const F1Frame &f) {
   CHECK(f.nt > 0 && f.nt <= kF1Texts);
   for (int i = 0; i < f.nt; i++) {
     const F1Text &t = f.t[i];
-    const int cw = t.font == F1Font::F8 ? 5 : t.font == F1Font::F12 ? 6 : 8, n = (int) strlen(t.s);
+    int n = 0;  // letters, not bytes: "°" is two in UTF-8
+    for (const char *c = t.s; *c; c++)
+      n += ((unsigned char) *c & 0xC0) != 0x80;
+    const int cw = t.font == F1Font::F8 ? 5 : t.font == F1Font::F12 ? 6 : 8;
     const int ch = t.font == F1Font::F8 ? 8 : t.font == F1Font::F12 ? 12 : 16;
     b[i] = {t.x, t.y, t.x + n * cw + (n - 1) * t.space, t.y + ch};
     const bool in = b[i].x0 >= 0 && b[i].y0 >= 0 && b[i].x1 <= f.w && b[i].y1 <= f.h;
@@ -430,7 +437,10 @@ static void test_texts_fit() {
       {"AWI12345", "BCS3", "KDAL", "KHOU", -1200, 99, 9.4f},   {"N5NR", "C172", "T31", "X", 400, 60, 0.0f},
       {"RCH4521", "K35R", "KTIK", "KADW", 51000, 600, 79.6f},  {"DAL9", "", "ATL", "LAX", kAltUnknown, NAN, 5.0f},
       {"", "ZZZZ", "", "", 35000, 450, 80.0f}};
-  for (const Size &z : kSizes)
+  // Three modules in a row too: it takes the strip's layout with less room,
+  // so a long airline (Air Wisconsin, China Southern) meets the route
+  const Size sizes[5] = {kSizes[0], kSizes[1], kSizes[2], kSizes[3], {192, 64, 64, 18, 42, 0, 0}};
+  for (const Size &z : sizes)
     for (const auto &p : planes)
       for (int k = 0; k < 16; k++)
         for (float secs : {NAN, 3.0f, 24.0f, 179.9f})

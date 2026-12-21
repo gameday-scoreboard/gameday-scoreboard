@@ -411,10 +411,11 @@ inline bool snapshot_from_event(JsonObjectConst ev, uint32_t our_team_id, GameSn
   s.venue = str_or_empty(comp["venue"]["fullName"]);
   s.game_name = short_game_name(str_or_empty(comp["notes"][0]["headline"]));
   s.headline = str_or_empty(comp["headlines"][0]["shortLinkText"]);
+  s.regular_season = (ev["season"]["type"] | 0) == 2;
   if (s.state == GameState::PRE) {
-    // The week only in the regular season (type 2): a playoff game has a name.
+    // The week only in the regular season: a playoff game has a name.
     int week = ev["week"]["number"] | 0;
-    if ((ev["season"]["type"] | 0) == 2 && week >= 1 && week <= 30)
+    if (s.regular_season && week >= 1 && week <= 30)
       s.week = (uint8_t) week;
     // A dome's forecast is the city's, not the game's.
     JsonVariantConst indoor = comp["venue"]["indoor"];
@@ -1510,6 +1511,7 @@ bool parse_upcoming(TInput &input, uint32_t our_team_id, size_t max, std::vector
 namespace detail {
 inline void fill_season_filter(JsonDocument &f) {
   f["requestedSeason"]["year"] = true;
+  f["requestedSeason"]["type"] = true;
   f["season"]["year"] = true;
   JsonObject ev = f["events"].add<JsonObject>();
   ev["date"] = true;
@@ -1550,6 +1552,7 @@ template<typename TInput> bool parse_season(TInput &input, uint32_t our_team_id,
     return false;
   out = SeasonRead{};
   out.year = (uint16_t) (doc["requestedSeason"]["year"] | (doc["season"]["year"] | 0));
+  out.type = (uint8_t) (doc["requestedSeason"]["type"] | 0);
   int64_t last_post = 0;
   for (JsonObjectConst ev : doc["events"].as<JsonArrayConst>()) {
     JsonObjectConst comp = ev["competitions"][0];
@@ -1832,10 +1835,14 @@ int parse_team_game(TInput &input, uint32_t our_team_id, const std::string &skip
 // ESPN serves it with the same fields as the event's entry in the day's
 // scoreboard, at a tenth of the size or less. Returns false on a JSON error,
 // when our team is not in it, or when event_id is given and the document is
-// some other game.
+// some other game. parsed, when given, says whether the JSON read through
+// whole: false for a reply cut short or broken, true when the document was
+// rejected for what it holds.
 template<typename TInput>
 bool parse_event(TInput &input, Sport sport, uint32_t our_team_id, GameSnapshot &out,
-                 const std::string &event_id = "") {
+                 const std::string &event_id = "", bool *parsed = nullptr) {
+  if (parsed != nullptr)
+    *parsed = false;
   JsonDocument filter(detail::json_allocator());
   detail::fill_event_filter(filter.to<JsonObject>());
   if (sport != Sport::SOCCER && sport != Sport::VOLLEYBALL)
@@ -1855,6 +1862,8 @@ bool parse_event(TInput &input, Sport sport, uint32_t our_team_id, GameSnapshot 
                                               DeserializationOption::NestingLimit(40));
   if (err)
     return false;
+  if (parsed != nullptr)
+    *parsed = true;
   if (!event_id.empty() && detail::str_or_empty(doc["id"]) != event_id)
     return false;
   GameSnapshot s;

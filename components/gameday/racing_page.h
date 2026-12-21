@@ -169,7 +169,9 @@ inline uint8_t f1_letter_space(const char *s, F1Font font) {
 
 // As LVGL measures a label: the cells, and the spacing between letters.
 inline int f1_text_w(const char *s, F1Font font) {
-  const int n = (int) strlen(s);
+  int n = 0;  // letters, not bytes: "°" is two in UTF-8
+  for (const char *c = s; *c; c++)
+    n += ((uint8_t) *c & 0xC0) != 0x80;
   return n * f1_cell_w(font) + (n > 1 ? (n - 1) * f1_letter_space(s, font) : 0);
 }
 
@@ -480,6 +482,7 @@ struct F1PageIn {
   const F1Director *dir{nullptr};
   F1Outline outline{};
   int follow{-1};          // the followed driver's index in race->car
+  uint8_t look{0};         // the owner's f1look on a bigger screen (racing_settings.h)
   uint32_t now_ms{0};
   bool live{false};        // a session is being followed and its reads are fresh
   const char *session{""};  // f1_session_word of the session followed

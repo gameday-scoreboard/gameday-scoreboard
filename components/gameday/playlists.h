@@ -594,6 +594,139 @@ inline uint32_t sched_backup(int applied, int active, bool other, uint8_t mode, 
   return 1u << 24 | (uint32_t) back.sport << 16 | (uint32_t) back.list << 8 | (other ? mode : mode_before);
 }
 
+// ---- A playlist's schedule, tick by tick -----------------------------------
+
+// The schedule's own saved fields (the component's Prefs10): the playlist it
+// put on (applied, 1 up, 0 none) and what played before it, to go back to when
+// the hours end: a playlist, sport row, tournament row and mode. pending is a
+// start or an end saved but not yet done (a SchedDo, 0 none): a power cut
+// between saving it and playing leaves it, and the next tick does it again.
+struct SchedSaved {
+  int applied{0};
+  int before{0};
+  uint8_t sport{0};
+  uint8_t tourney{0};
+  uint8_t mode{0};
+  uint8_t pending{0};
+};
+
+// What the panel plays when the schedule tick runs.
+struct SchedPanel {
+  int active{0};           // the playlist playing, 1 up, 0 every favorite
+  uint8_t sport{0};        // the sport row playing, if Playing still offers it, else 0
+  uint8_t tourney{0};      // the tournament row playing, 0 none
+  uint8_t mode{0};         // a Mode
+  bool locked{false};      // Favorite teams locked on a game: the hours wait for it to finish
+  bool other{false};       // Live games, or a held remote button's team (schedule_step's other)
+  uint8_t sport_rows{0};   // the sport rows Playing offers now, a bit each
+  uint8_t tourney_rows{0}; // the tournament rows Playing offers now, a bit each
+};
+
+enum class SchedDo : uint8_t {
+  NOTHING,  // the saved fields stay as they are
+  START,    // play `list`
+  LET_GO,   // the hours are over and the owner picked something else meanwhile: it stays
+  GO_BACK,  // the hours are over: play `back`, then `mode` if it isn't -1
+};
+
+struct SchedTick {
+  SchedDo what{SchedDo::NOTHING};
+  // START and GO_BACK: saved first, with pending set, before anything plays.
+  // A power cut before the end of the tick leaves it, and the next tick does
+  // the same again. Saving the schedule's fields after playing would lose
+  // what to go back to; before playing, without the mark, a cut leaves them
+  // saying a playlist plays that doesn't, and each tick does nothing.
+  SchedSaved mark;
+  SchedSaved saved;  // the saved fields after the tick, pending 0: save them unless what is NOTHING
+  int list{0};       // START: the playlist to play
+  SchedBack back;    // GO_BACK: what plays now. LET_GO with settle: what Favorite teams plays next
+  bool settle{false};
+  int mode{-1};      // GO_BACK: the mode to go back to, -1 to stay in Favorite teams
+  // Does what the tick plays count as the owner's pick, which turns a panel
+  // that is off back on? Never: hours that start or end at 2:00 AM leave a
+  // panel that was turned off dark.
+  bool owner_pick{false};
+};
+
+// The end of the hours that goes back to what played before (GO_BACK).
+inline SchedTick schedule_go_back(const SchedSaved &saved, const SchedPanel &panel) {
+  SchedTick t;
+  t.what = SchedDo::GO_BACK;
+  t.mark = saved;
+  t.mark.pending = (uint8_t) SchedDo::GO_BACK;
+  t.back = schedule_back({(uint8_t) saved.before, saved.sport, saved.tourney}, panel.sport_rows, panel.tourney_rows);
+  if (saved.mode != (uint8_t) Mode::FAVORITES && read_mode(saved.mode) >= 0)
+    t.mode = saved.mode;
+  return t;
+}
+
+// One schedule tick: the list the schedules want now (scheduled_list, 0 none),
+// the saved fields and what plays. The start remembers what played before,
+// unless a schedule's playlist already plays (one set of hours running into
+// another goes back to what played before the first). The end puts it back,
+// with the mode the panel was in, unless the owner picked something else
+// meanwhile (schedule_step). A start or end a power cut stopped halfway
+// (pending) is done again first, whatever the hours say now: the next tick
+// then sees the panel as that start or end left it.
+inline SchedTick schedule_tick(int want, const SchedSaved &saved, const SchedPanel &panel) {
+  SchedTick t;
+  t.saved = saved;
+  t.saved.pending = 0;
+  if (saved.pending != 0 && saved.applied != 0) {
+    if (panel.locked)
+      return t;
+    if (saved.pending == (uint8_t) SchedDo::START) {
+      t.what = SchedDo::START;
+      t.list = saved.applied;
+      t.mark = saved;
+      return t;
+    }
+    if (saved.pending == (uint8_t) SchedDo::GO_BACK)
+      return schedule_go_back(saved, panel);
+  }
+  const SchedStep st = schedule_step(want, saved.applied, panel.active, panel.locked, panel.other);
+  if (st.start) {
+    if (saved.applied == 0) {
+      t.saved.before = panel.active;
+      t.saved.sport = panel.sport;
+      t.saved.tourney = panel.tourney;
+      t.saved.mode = panel.mode;
+    }
+    t.saved.applied = want;
+    t.what = SchedDo::START;
+    t.list = want;
+    t.mark = t.saved;
+    t.mark.pending = (uint8_t) SchedDo::START;
+    return t;
+  }
+  if (want != 0 || saved.applied == 0 || panel.locked)
+    return t;
+  if (st.restore)
+    return schedule_go_back(saved, panel);
+  // LET_GO saves once, after what Favorite teams plays next: a cut between
+  // the two leaves the schedule's playlist applied but not playing, which the
+  // next tick lets go of (no settle).
+  t.back = schedule_back({(uint8_t) saved.before, saved.sport, saved.tourney}, panel.sport_rows, panel.tourney_rows);
+  t.saved = SchedSaved{};  // the mode is only read while a schedule's playlist is on
+  t.what = SchedDo::LET_GO;
+  t.settle = st.settle;
+  return t;
+}
+
+// The saved fields once the playlists were posted again (old names, new
+// names): the playlist a schedule put on follows its name through a rename;
+// gone, the schedule lets go and what plays stays. So does the one to go
+// back to: a deleted one gives way to every favorite, since its old number
+// could point at another playlist, or past the end of the list.
+inline SchedSaved sched_after_lists(const std::vector<std::string> &old_names,
+                                    const std::vector<std::string> &new_names, SchedSaved s) {
+  s.applied = list_place_after(old_names, new_names, s.applied);
+  s.before = list_place_after(old_names, new_names, s.before);
+  if (s.applied == 0)
+    s.before = s.sport = s.tourney = s.pending = 0;
+  return s;
+}
+
 // ---- Button-only teams -----------------------------------------------------
 
 // A remote button set to a team that isn't a favorite adds it to the

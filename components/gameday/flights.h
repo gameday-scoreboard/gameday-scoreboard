@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
+#include <new>
 #include <string>
 
 #include "espn_parse.h"
@@ -45,12 +46,9 @@ constexpr float kRouteFitSlackKm = 150.0f;
 // "Overhead in 40 s": the plane passes within 2 km in the next 3 minutes.
 constexpr float kOverheadKm = 2.0f;
 constexpr float kOverheadS = 180.0f;
-// The owner's window takes in 60 degrees either side of where it faces.
-constexpr float kFacingHalfDeg = 60.0f;
-// The card keeps its plane until another is nearer by more than 25% of its
-// distance, and by at least 1 km.
-constexpr float kKeepRatio = 0.25f;
-constexpr float kKeepKm = 1.0f;
+// The card keeps its plane until another is higher in the sky by more than
+// this many degrees.
+constexpr float kKeepDeg = 5.0f;
 // Climbing or descending at this rate or more gets an arrow.
 constexpr int16_t kVrateLevelFpm = 250;
 // The geometry is all single precision: the ESP32-S3 does float in hardware,
@@ -60,13 +58,18 @@ constexpr float kKmPerNm = 1.852f;
 constexpr float kKmPerMi = 1.609344f;
 
 // Look on the device page's Flights card: 0 the looks take turns, 1 the
-// radar, 2 out the window, 3 the flight board (flights_looks.h).
-constexpr uint8_t kFlLookPicks = 4;
+// radar, 2 out the window, 3 the flight board, 4 the trip (flights_looks.h).
+constexpr uint8_t kFlLookPicks = 5;
 // The flrad setting's steps, the default second.
 constexpr uint8_t kFlRadiusSteps = 5;
 constexpr uint8_t kFlRadiusDefault = 1;
 constexpr uint8_t kFlRadiusMi[kFlRadiusSteps] = {5, 10, 15, 25, 50};
 constexpr uint8_t kFlRadiusKm[kFlRadiusSteps] = {10, 15, 25, 40, 80};
+// When the sky is empty (the flempty setting): 0 the page looks farther
+// out, 1 it shows the weather, 2 the clock.
+constexpr uint8_t kFlEmptyPicks = 3;
+// How far looking farther out reads: 50 mi, or 80 km.
+constexpr uint8_t kFlFarMi = 50, kFlFarKm = 80;
 
 struct Plane {
   char hex[8]{};   // ICAO address, lowercase; a leading "~" marks one the receiver made up
@@ -77,6 +80,7 @@ struct Plane {
   bool ground{false};
   bool emergency{false};
   uint8_t military{0};
+  uint8_t interesting{0};  // adsb.lol's "interesting" flag: government, NASA, a famous plane
   int16_t vrate_fpm{0};
   float gs_kt{NAN};
   float track{NAN};  // degrees true
@@ -151,15 +155,6 @@ inline const char *compass8(float deg) {
   return std::isfinite(d) ? kDirs[(int) ((d + 22.5f) / 45.0f) % 8] : "";
 }
 
-// Whether a bearing is in view of a window facing `facing`: 0 any way, 1 to 8
-// for N, NE, E, SE, S, SW, W, NW.
-inline bool facing_ok(float brg_deg, uint8_t facing) {
-  if (facing == 0 || facing > 8)
-    return true;
-  float diff = fabsf(fl_wrap360(brg_deg - (facing - 1) * 45.0f + 180.0f) - 180.0f);
-  return diff <= kFacingHalfDeg;
-}
-
 inline void plane_locate(Plane &p, float home_lat, float home_lon) {
   p.dist_km = haversine_km(home_lat, home_lon, p.lat, p.lon);
   p.brg_deg = bearing_deg(home_lat, home_lon, p.lat, p.lon);
@@ -210,33 +205,128 @@ inline Cpa plane_cpa(const Plane &p) {
 
 inline bool cpa_overhead(const Cpa &c) { return c.km < kOverheadKm && c.secs > 0 && c.secs < kOverheadS; }
 
+// How high the plane is in the owner's sky, in degrees over the horizon; -90
+// on the ground or with no altitude. Flat earth: at the page's 80 km at most,
+// the curve takes a fraction of a degree.
+inline float plane_elev_deg(const Plane &p) {
+  if (p.ground || p.alt_ft == kAltUnknown)
+    return -90.0f;
+  return atan2f((float) p.alt_ft * 0.0003048f, p.dist_km > 0.01f ? p.dist_km : 0.01f) / kFlRadPerDeg;
+}
+
+// ---- Rare planes -------------------------------------------------------------
+
+// Which planes count as rare (the flkind setting): military ones only, or
+// those and the notable ones too (adsb.lol's interesting flag and the types
+// in kRareTypes). Stored so that 0, an old blob's spare byte, is Notable.
+enum class FlRareKind : uint8_t { NOTABLE = 0, MILITARY = 1 };
+constexpr uint8_t kFlRareKinds = 2;
+// What the rare planes do (the flrare setting): jump to the card on Flights
+// with a banner, or nothing. Stored so that 0, an old blob's spare byte, is
+// On Flights.
+enum class FlRareMode : uint8_t { ON_FLIGHTS = 0, OFF = 1 };
+constexpr uint8_t kFlRareModes = 2;
+
+// Why a plane is rare, for its banner.
+enum class FlRare : uint8_t { NONE, MILITARY, NOTABLE, TYPE };
+
+// Standout types by ICAO type code, each the code and a line about it with a
+// NUL after each, laid out as kAirlines is. At most 20 characters a line.
+constexpr char kRareTypes[] =
+    "A388\0" "Biggest airliner\0"
+    "B748\0" "Jumbo jet\0"
+    "B744\0" "Jumbo jet\0"
+    "B742\0" "Jumbo jet\0"
+    "A3ST\0" "Airbus Beluga\0"
+    "A337\0" "Airbus BelugaXL\0"
+    "BLCF\0" "747 Dreamlifter\0"
+    "A124\0" "Antonov An-124\0"
+    "A225\0" "Antonov An-225\0"
+    "C5M\0" "C-5 Galaxy\0"
+    "B52\0" "B-52 bomber\0"
+    "B1\0" "B-1 bomber\0"
+    "B2\0" "B-2 stealth bomber\0"
+    "U2\0" "U-2 spy plane\0"
+    "E3TF\0" "AWACS radar plane\0"
+    "E3CF\0" "AWACS radar plane\0"
+    "E6\0" "E-6 Mercury\0"
+    "V22\0" "V-22 Osprey\0"
+    "H47\0" "Chinook\0"
+    "H60\0" "Black Hawk\0"
+    "CONC\0" "Concorde\0"
+    "DC3\0" "Douglas DC-3\0"
+    "B17\0" "B-17 bomber\0"
+    "B29\0" "B-29 bomber\0"
+    "P51\0" "P-51 Mustang\0"
+    "SPIT\0" "Spitfire\0"
+    "MD11\0" "MD-11\0"
+    "DC10\0" "DC-10\0";
+
+// The line about a standout type; nullptr for any other.
+inline const char *rare_type_line(const char *type) {
+  if (type == nullptr || type[0] == '\0')
+    return nullptr;
+  for (const char *e = kRareTypes; *e;) {
+    const char *line = e + strlen(e) + 1;
+    if (strcmp(e, type) == 0)
+      return line;
+    e = line + strlen(line) + 1;
+  }
+  return nullptr;
+}
+
+// Why the plane is rare for the owner's kind, NONE when it isn't. On the
+// ground it isn't: it has to be up there to look at.
+inline FlRare plane_rare(const Plane &p, FlRareKind kind) {
+  if (p.ground)
+    return FlRare::NONE;
+  if (p.military)
+    return FlRare::MILITARY;
+  if (kind == FlRareKind::MILITARY)
+    return FlRare::NONE;
+  if (rare_type_line(p.type) != nullptr)
+    return FlRare::TYPE;
+  return p.interesting ? FlRare::NOTABLE : FlRare::NONE;
+}
+
 // ---- Which plane gets the card -----------------------------------------------
 
-// The index of the plane for the card, -1 for none. With a facing set, only
-// planes in view of the window count, unless none is. The current plane
-// (current_hex, "" or nullptr for none) stays while it is in the read and in
-// view, until another is nearer by the keep margin.
-inline int pick_card(const Sky &sky, const char *current_hex, uint8_t facing) {
-  bool any_in_view = false;
-  for (uint8_t i = 0; i < sky.n && !any_in_view; i++)
-    any_in_view = facing_ok(sky.p[i].brg_deg, facing);
-  auto eligible = [&](uint8_t i) { return !any_in_view || facing_ok(sky.p[i].brg_deg, facing); };
-  int best = -1;
-  for (uint8_t i = 0; i < sky.n; i++)
-    if (eligible(i) && (best < 0 || sky.p[i].dist_km < sky.p[best].dist_km))
-      best = i;
-  if (best < 0 || current_hex == nullptr || current_hex[0] == '\0')
-    return best;
+// How much the card wants the plane: a rare one first (when rare planes are
+// on), then one about to pass overhead, then the highest in the sky.
+inline float card_score(const Plane &p, FlRareMode mode, FlRareKind kind) {
+  float score = plane_elev_deg(p);
+  if (cpa_overhead(plane_cpa(p)))
+    score += 180.0f;
+  if (mode != FlRareMode::OFF && plane_rare(p, kind) != FlRare::NONE)
+    score += 360.0f;
+  return score;
+}
+
+// The index of the plane for the card, -1 for none. The current plane
+// (current_hex, "" or nullptr for none) stays while it is in the read, until
+// another scores higher by kKeepDeg; one about to pass overhead or a rare one
+// always takes the card from one that isn't. Only planes within within_km
+// count (a read farther out holds planes beyond the owner's distance).
+inline int pick_card(const Sky &sky, const char *current_hex, FlRareMode mode = FlRareMode::OFF,
+                     FlRareKind kind = FlRareKind::NOTABLE, float within_km = INFINITY) {
+  int best = -1, cur = -1;
+  float best_score = 0, cur_score = 0;
   for (uint8_t i = 0; i < sky.n; i++) {
-    if (strcmp(sky.p[i].hex, current_hex) != 0)
+    if (sky.p[i].dist_km > within_km)
       continue;
-    if (!eligible(i))
-      return best;
-    float cur = sky.p[i].dist_km;
-    float margin = fmaxf(cur * kKeepRatio, kKeepKm);
-    return sky.p[best].dist_km < cur - margin ? best : i;
+    const float sc = card_score(sky.p[i], mode, kind);
+    if (best < 0 || sc > best_score) {
+      best = i;
+      best_score = sc;
+    }
+    if (current_hex != nullptr && current_hex[0] != '\0' && strcmp(sky.p[i].hex, current_hex) == 0) {
+      cur = i;
+      cur_score = sc;
+    }
   }
-  return best;
+  if (cur < 0)
+    return best;
+  return best_score > cur_score + kKeepDeg ? best : cur;
 }
 
 // ---- Names -------------------------------------------------------------------
@@ -595,6 +685,18 @@ inline const char *where_text(char *out, size_t n, const Plane &p, bool metric) 
   return out;
 }
 
+// Where to look for the plane: "Look up 52° NE", or "52° NE" short; "Low in
+// the NE" ("Low NE") under 5 degrees.
+inline const char *look_text(char *out, size_t n, const Plane &p, bool words) {
+  const float e = plane_elev_deg(p);
+  const char *dir = compass8(p.brg_deg);
+  if (e < 5.0f)
+    snprintf(out, n, words ? "Low in the %s" : "Low %s", dir);
+  else
+    snprintf(out, n, words ? "Look up %d\u00B0 %s" : "%d\u00B0 %s", (int) lroundf(e), dir);
+  return out;
+}
+
 // 1 climbing, -1 descending, 0 level.
 inline int vrate_dir(int16_t fpm) { return fpm >= kVrateLevelFpm ? 1 : fpm <= -kVrateLevelFpm ? -1 : 0; }
 
@@ -605,6 +707,13 @@ inline float fl_radius_km(uint8_t step, bool metric) {
   if (step >= kFlRadiusSteps)
     step = kFlRadiusDefault;
   return metric ? (float) kFlRadiusKm[step] : kFlRadiusMi[step] * kKmPerMi;
+}
+
+// How far looking farther out reads, in km: kFlFarMi or kFlFarKm by the
+// owner's unit, or the distance they set when that is already as far.
+inline float fl_far_km(uint8_t step, bool metric) {
+  const float far = metric ? (float) kFlFarKm : kFlFarMi * kKmPerMi, near = fl_radius_km(step, metric);
+  return far > near ? far : near;
 }
 
 // The radius adsb.lol is asked for: whole nautical miles, rounded up.
@@ -630,9 +739,23 @@ inline bool fl_ends_with(const std::string &s, const char *tail) {
   return s.size() >= n && s.compare(s.size() - n, n, tail) == 0;
 }
 
+// Ends with tail, any case; tail is lowercase.
+inline bool fl_ends_with_nocase(const std::string &s, const char *tail) {
+  size_t n = strlen(tail);
+  if (s.size() < n)
+    return false;
+  for (size_t i = 0; i < n; i++) {
+    char c = s[s.size() - n + i];
+    if ((c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c) != tail[i])
+      return false;
+  }
+  return true;
+}
+
 // The owner's receiver (the flrx setting): a bare host or IP reads tar1090's
 // aircraft.json; its map's address, copied from the browser, the one under
-// that page; a full http:// address ending in .json is used as is. "" for
+// that page, with a page file on the end (dump1090's gmap.html, index.html)
+// dropped; a full http:// address ending in .json is used as is. "" for
 // nothing set or an address with a space in it.
 inline std::string receiver_url(const std::string &addr) {
   size_t a = addr.find_first_not_of(" \t"), b = addr.find_last_not_of(" \t");
@@ -648,9 +771,16 @@ inline std::string receiver_url(const std::string &addr) {
   if (fl_ends_with(s, ".json"))
     return s;
   s = s.substr(0, s.find_first_of("?#"));  // the plane picked on the map
+  const size_t host = s.find("://") + 3, slash = s.rfind('/');
+  // The map's data sits beside its page, even a page at the top (SkyAware's
+  // http://192.168.1.50:8080/index.html)
+  const bool file = slash != std::string::npos && slash >= host &&
+                    (fl_ends_with_nocase(s, ".html") || fl_ends_with_nocase(s, ".htm"));
+  if (file)
+    s.erase(slash);
   while (!s.empty() && s.back() == '/')
     s.pop_back();
-  const bool page = s.find('/', s.find("://") + 3) != std::string::npos;
+  const bool page = file || s.find('/', host) != std::string::npos;
   return s + (page ? "/data/aircraft.json" : "/tar1090/data/aircraft.json");
 }
 
@@ -674,12 +804,6 @@ inline void fill_plane_filter(JsonObject a) {
   for (const char *k : {"hex", "flight", "r", "t", "alt_baro", "alt_geom", "gs", "track", "baro_rate", "geom_rate",
                         "squawk", "emergency", "lat", "lon", "seen_pos", "dbFlags"})
     a[k] = true;
-}
-
-// adsb.lol lists the planes under "ac", readsb and tar1090 under "aircraft".
-inline void fill_sky_filter(JsonDocument &f) {
-  fill_plane_filter(f["ac"].add<JsonObject>());
-  fill_plane_filter(f["aircraft"].add<JsonObject>());
 }
 
 inline void fill_route_filter(JsonDocument &f) {
@@ -761,6 +885,7 @@ inline bool read_plane(JsonObjectConst a, Plane &p, float &seen_s) {
   p.emergency = plane_emergency(fl_text(a, "squawk"), fl_text(a, "emergency"));
   float flags = fl_num(a, "dbFlags", 0, 65535);
   p.military = (uint8_t) (std::isfinite(flags) ? (int) flags & 1 : 0);
+  p.interesting = (uint8_t) (std::isfinite(flags) ? ((int) flags >> 1) & 1 : 0);
   seen_s = std::isfinite(seen) ? seen : 0.0f;
   return true;
 }
@@ -795,45 +920,115 @@ inline void sky_insert(Sky &s, const Plane &p) {
   s.p[at] = p;
 }
 
+// The read parse_sky fills while the list streams in, kept in the JSON
+// documents' memory (PSRAM on the panel), so a reply cut off part way
+// leaves the caller's last read as it was.
+class SkyRead {
+ public:
+  SkyRead() : s_(static_cast<Sky *>(json_allocator()->allocate(sizeof(Sky)))) {
+    if (this->s_ != nullptr)
+      new (this->s_) Sky();
+  }
+  ~SkyRead() {
+    if (this->s_ != nullptr)
+      json_allocator()->deallocate(this->s_);
+  }
+  SkyRead(const SkyRead &) = delete;
+  SkyRead &operator=(const SkyRead &) = delete;
+  Sky *get() const { return this->s_; }
+
+ private:
+  Sky *s_;
+};
+
+// Reads the list of aircraft that comes next into s, one plane at a time
+// through filter into doc. limit is the nesting left, as JsonWalk counts it.
+template<typename TWalk>
+bool sky_list(TWalk &w, JsonDocument &doc, JsonVariantConst filter, uint8_t limit, float home_lat, float home_lon,
+              float radius_km, Sky &s) {
+  s.n = 0;
+  s.heard = 0;
+  s.airborne = 0;
+  if (!w.enter('[', limit))
+    return false;
+  Plane p;
+  float seen;
+  for (bool first = true; w.next_item(first);) {
+    if (!w.value(doc, filter, limit))
+      return false;
+    if (!read_plane(doc.as<JsonObjectConst>(), p, seen))
+      continue;
+    plane_advance(p, seen, home_lat, home_lon);
+    if (!(p.dist_km <= radius_km))
+      continue;
+    if (s.heard < UINT16_MAX)
+      s.heard++;
+    if (!p.ground && s.airborne < UINT16_MAX)
+      s.airborne++;
+    sky_insert(s, p);
+  }
+  return !w.failed();
+}
+
 }  // namespace detail
 
 // Parses a list of aircraft, adsb.lol's or a receiver's, into out: the planes
 // within radius_km of home, each moved on by the age of its position. False
 // when the document has no list of aircraft; out is untouched then.
+// The list ("ac" from adsb.lol, "aircraft" from readsb or tar1090) is walked
+// as it streams in and each plane is deserialized on its own, so a read holds
+// one plane's document at a time: a busy 43 nm reply over DFW at midday, 132
+// planes, held 74,276 B as one document on the host, over the JSON ceiling.
+// As in a whole document, "ac" wins over "aircraft" and a later key replaces
+// an earlier one. One case differs: a document with both lists that then
+// sets "ac" to something other than a list reads as having no list.
 template<typename TInput>
 bool parse_sky(TInput &input, float home_lat, float home_lon, float radius_km, Sky &out) {
+  detail::JsonWalk<TInput> w(input);
   JsonDocument filter(detail::json_allocator());
-  detail::fill_sky_filter(filter);
+  detail::fill_plane_filter(filter.to<JsonObject>());
+  // Give back the rest of the filter's first block, most of its 4 KB.
+  filter.shrinkToFit();
   JsonDocument doc(detail::json_allocator());
-  DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
-                                             DeserializationOption::NestingLimit(10));
-  if (err)
+  detail::SkyRead read;
+  if (read.get() == nullptr)
     return false;
-  JsonArrayConst list = doc["ac"];
-  if (list.isNull())
-    list = doc["aircraft"];
-  if (list.isNull())
+  // Which key's list read holds, and whether the last "ac" was a list.
+  enum class From : uint8_t { NONE, AC, AIRCRAFT };
+  From from = From::NONE;
+  bool ac_list = false;
+  char key[10];
+  // ArduinoJson's NestingLimit as the whole-document read had it.
+  uint8_t root = 10;
+  if (!w.enter('{', root))
     return false;
-  out.n = 0;
-  out.heard = 0;
-  out.airborne = 0;
-  Plane p;
-  float seen;
-  for (JsonObjectConst a : list) {
-    if (!detail::read_plane(a, p, seen))
+  for (bool first = true; w.next_key(first, key, sizeof(key));) {
+    const bool ac = strcmp(key, "ac") == 0;
+    if (!ac && strcmp(key, "aircraft") != 0) {
+      w.skip(root);
       continue;
-    plane_advance(p, seen, home_lat, home_lon);
-    if (!(p.dist_km <= radius_km))
+    }
+    const From mine = ac ? From::AC : From::AIRCRAFT;
+    const bool list = w.peek() == '[';
+    if (ac)
+      ac_list = list;
+    if (!list || (!ac && ac_list)) {
+      if (from == mine)
+        from = From::NONE;
+      w.skip(root);
       continue;
-    if (out.heard < UINT16_MAX)
-      out.heard++;
-    if (!p.ground && out.airborne < UINT16_MAX)
-      out.airborne++;
-    detail::sky_insert(out, p);
+    }
+    if (!detail::sky_list(w, doc, filter.as<JsonVariantConst>(), root, home_lat, home_lon, radius_km, *read.get()))
+      break;
+    from = mine;
   }
-  if (out.airborne > 0)
-    while (out.n > 0 && out.p[out.n - 1].ground)
-      out.n--;
+  if (w.failed() || from == From::NONE)
+    return false;
+  Sky &s = *read.get();
+  if (s.airborne > 0)
+    while (s.n > 0 && s.p[s.n - 1].ground)
+      s.n--;
+  out = s;
   return true;
 }
 

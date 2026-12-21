@@ -108,6 +108,7 @@ struct Settings {
   uint16_t solo{0};
   RemoteTarget remote[4];  // the WizMote's buttons (Prefs11)
   uint16_t live_mask{0};
+  uint8_t live_sports{0};
   std::string msg, msgurl, nick, hook;
   std::string town;
   bool wxon{false};
@@ -117,13 +118,15 @@ struct Settings {
   uint32_t leaderboards{0};  // the leaderboards blob, a bit per League (leaderboards.h)
   // The Flights page (flights.h): its distance step, facing, receiver and
   // adsb.lol key, which the state gives back only as flkey_set.
-  int flrad{kFlRadiusDefault}, flface{0}, fllook{0};
+  int flrad{kFlRadiusDefault}, flface{0}, fllook{0}, flrare{0}, flkind{0}, flempty{0};
+  bool fliss{true};
   std::string flrx, flkey;
   // The F1 page (racing_settings.h): its scenes as bits, moments, the
   // followed driver.
   int f1scenes{kF1AllScenes};
   bool f1moments{true};
   std::string f1driver;
+  int f1look{0};
   // The golf page (golf_settings.h): its scenes as bits.
   int golfscenes{kGolfAllScenes};
   bool golfmoments{true};
@@ -249,6 +252,8 @@ void load(Settings &s, JsonObjectConst o) {
       list += std::string(l.as<const char *>()) + ",";
     s.live_mask = o["live_auto"].as<bool>() ? 0 : live_mask_from_keys(list);
   }
+  if (o["livesp"].is<const char *>())
+    s.live_sports = live_sports_from_keys(o["livesp"].as<const char *>());
   auto num = [&](const char *k, int &v) {
     if (o[k].is<int>())
       v = o[k].as<int>();
@@ -277,6 +282,12 @@ void load(Settings &s, JsonObjectConst o) {
   num("flrad", s.flrad);
   num("flface", s.flface);
   num("fllook", s.fllook);
+  num("flrare", s.flrare);
+  num("flkind", s.flkind);
+  num("flempty", s.flempty);
+  if (o["fliss"].is<bool>())
+    s.fliss = o["fliss"].as<bool>();
+  num("f1look", s.f1look);
   if (o["flrx"].is<const char *>())
     s.flrx = o["flrx"].as<const char *>();
   if (o["f1scenes"].is<const char *>())
@@ -378,6 +389,9 @@ void load(Settings &s, JsonObjectConst o) {
   bool holidayfx = s.wake.noholiday == 0;
   flag("holidayfx", holidayfx);
   s.wake.noholiday = holidayfx ? 0 : 1;
+  bool takeover = s.wake.notake == 0;
+  flag("takeover", takeover);
+  s.wake.notake = takeover ? 0 : 1;
   // Effect playlists as the state has them, through their set text.
   if (o["fxlists"].is<JsonArrayConst>()) {
     std::string text;
@@ -441,6 +455,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::COLLIDE: s.collide = op.on; break;
     case SetKind::TODAY: s.today = op.on; break;
     case SetKind::LIVE: s.live_mask = op.mask; break;
+    case SetKind::LIVESP: s.live_sports = (uint8_t) op.mask; break;
     case SetKind::FAVS: {
       for (int i = 0; i < kFavMax; i++)
         s.favs[i] = i < (int) op.teams.size() ? op.teams[i] : TeamRef{};
@@ -646,11 +661,16 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::FL_RADIUS: s.flrad = op.value; break;
     case SetKind::FL_FACE: s.flface = op.value; break;
     case SetKind::FL_LOOK: s.fllook = op.value; break;
+    case SetKind::FL_RARE: s.flrare = op.value; break;
+    case SetKind::FL_KIND: s.flkind = op.value; break;
+    case SetKind::FL_EMPTY: s.flempty = op.value; break;
+    case SetKind::FL_ISS: s.fliss = op.on; break;
     case SetKind::FL_RX: s.flrx = op.text; break;
     case SetKind::FL_KEY: s.flkey = op.text; break;
     case SetKind::F1_SCENES: s.f1scenes = op.mask; break;
     case SetKind::F1_MOMENTS: s.f1moments = op.on; break;
     case SetKind::F1_DRIVER: s.f1driver = op.text; break;
+    case SetKind::F1_LOOK: s.f1look = op.value; break;
     case SetKind::GOLF_SCENES: s.golfscenes = op.mask; break;
     case SetKind::GOLF_MOMENTS: s.golfmoments = op.on; break;
     case SetKind::UFC_CARDS: s.ufc.cards = (uint8_t) op.value; break;
@@ -666,6 +686,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::RECORDS: s.records = op.value; break;
     case SetKind::BIG: s.big = op.value; break;
     case SetKind::HOLIDAYFX: s.wake.noholiday = op.on ? 0 : 1; break;
+    case SetKind::TAKEOVER: s.wake.notake = op.on ? 0 : 1; break;
     case SetKind::CELEB_NOW: break;  // a show on the panel, no setting
     case SetKind::WALK: s.walk = op.on; break;
     case SetKind::PANELS:
@@ -784,6 +805,9 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   for (League l : no_team ? no_team_leagues() : live_leagues(s.live_mask, fav_leagues))
     live.add(league_key(l));
   doc["live_auto"] = s.live_mask == 0;
+  char sp[16];
+  live_sports_keys(s.live_sports, sp);
+  doc["livesp"] = sp;
   doc["tz"] = s.tz;
   doc["tz_auto"] = s.tz_auto;
   doc["down"] = s.down;
@@ -837,6 +861,10 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["flrad"] = s.flrad;
   doc["flface"] = s.flface;
   doc["fllook"] = s.fllook;
+  doc["flrare"] = s.flrare;
+  doc["flkind"] = s.flkind;
+  doc["flempty"] = s.flempty;
+  doc["fliss"] = s.fliss;
   doc["flrx"] = s.flrx;
   doc["flkey_set"] = !s.flkey.empty();
   {
@@ -846,6 +874,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   }
   doc["f1moments"] = s.f1moments;
   doc["f1driver"] = s.f1driver;
+  doc["f1look"] = s.f1look;
   {
     char scenes[48];
     golf_scenes_text((uint8_t) s.golfscenes, scenes, sizeof(scenes));
@@ -865,6 +894,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["wakelead"] = s.wake.lead;
   doc["after"] = after_word(s.wake.after);
   doc["holidayfx"] = s.wake.noholiday == 0;
+  doc["takeover"] = s.wake.notake == 0;
 }
 
 void test_fixture_cases() {
@@ -1153,6 +1183,9 @@ void test_parse_set() {
   SCHECK(!parse_set("f1scenes", "track,", op, kFavMax), "f1scenes refuses a missing word");
   SCHECK(!parse_set("f1scenes", "track,map", op, kFavMax), "f1scenes refuses an unknown scene");
   SCHECK(parse_set("f1moments", "0", op, kFavMax) && op.kind == SetKind::F1_MOMENTS && !op.on, "f1moments 0");
+  SCHECK(parse_set("f1look", "2", op, kFavMax) && op.kind == SetKind::F1_LOOK && op.value == 2, "f1look 2 the tower");
+  SCHECK(!parse_set("f1look", "3", op, kFavMax), "f1look past the last is refused");
+  SCHECK(!parse_set("f1look", "tower", op, kFavMax), "f1look takes no name");
   SCHECK(parse_set("f1driver", "nor", op, kFavMax) && op.kind == SetKind::F1_DRIVER && op.text == "NOR",
          "f1driver reads lower case as upper");
   SCHECK(parse_set("f1driver", "", op, kFavMax) && op.text.empty(), "f1driver empty follows nobody");

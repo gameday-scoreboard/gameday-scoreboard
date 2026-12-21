@@ -2,7 +2,9 @@
 // (weather.h), what the page says (weather_page.h), and its place under
 // Showing and After the game (showing.h, wake.h). Build with `make` in tests/.
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -175,6 +177,207 @@ static void test_parse_hours() {
   CHECK_EQ(rolled.hour0, f.hour0);  // hours are kept by the clock, not the day
 }
 
+// The panel's UTC offset in its POSIX TZ, as utc_offset_at gives the parse.
+static int32_t tz_offset_at(int64_t epoch) {
+  time_t t = (time_t) epoch;
+  struct tm lt{};
+  localtime_r(&t, &lt);
+  return (int32_t) lt.tm_gmtoff;
+}
+
+// Local minutes since 1970 of a wall time.
+static int32_t wall(int y, unsigned m, unsigned d, int hour, int minute) {
+  return wx_days_from_civil(y, m, d) * 1440 + hour * 60 + minute;
+}
+
+// A 15-hour reply as Open-Meteo sends it: every label with the one offset in
+// force when it answered, from 9 PM on the date given. Hour i's temperature
+// is 50 + i degrees; entry wet_i carries rain at 80% (for the hour before it).
+static std::string clock_change_reply(int offset_s, int y, unsigned m, unsigned d, int wet_i, const char *days,
+                                      const char *sunrise, const char *sunset) {
+  std::string times, temps, codes, pops;
+  const int32_t first = wall(y, m, d, 21, 0);
+  for (int i = 0; i < 15; i++) {
+    const int32_t t = first + 60 * i;
+    const int32_t day = t / 1440;
+    char date[24];
+    const int dd = (int) d + (day - first / 1440);  // neither change is near a month's end
+    snprintf(date, sizeof(date), "\"%04d-%02u-%02dT%02d:00\"", y, m, dd, (int) (t % 1440) / 60);
+    times += (i ? "," : "") + std::string(date);
+    temps += (i ? "," : "") + std::to_string(50 + i);
+    codes += std::string(i ? "," : "") + (i == wet_i ? "61" : "0");
+    pops += std::string(i ? "," : "") + (i == wet_i ? "80" : "0");
+  }
+  return "{\"utc_offset_seconds\":" + std::to_string(offset_s) +
+         ",\"current\":{\"temperature_2m\":50,\"weather_code\":0,\"is_day\":0},\"daily\":{\"time\":[" + days +
+         "],\"weather_code\":[0,0,0,0],\"temperature_2m_max\":[60,61,62,63],\"temperature_2m_min\":[40,41,42,43],"
+         "\"sunrise\":[" + sunrise + "],\"sunset\":[" + sunset + "]},\"hourly\":{\"time\":[" + times +
+         "],\"temperature_2m\":[" + temps + "],\"weather_code\":[" + codes + "],\"precipitation_probability\":[" +
+         pops + "],\"is_day\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}}";
+}
+
+// A forecast read the evening before a daylight saving change labels the
+// hours past it with the offset from before; the panel's clock doesn't.
+// US Central, both 2027 changes and Open-Meteo's own reply across 11/1/2026.
+static void test_clock_change() {
+  const char *was = getenv("TZ");
+  const std::string saved = was != nullptr ? was : "";
+  setenv("TZ", "CST6CDT,M3.2.0,M11.1.0", 1);
+  tzset();
+  char line[48];
+  uint32_t rgb = 0;
+
+  // Spring, 3/14/2027: read at 9:15 PM CST, every label at -6. The entry
+  // labeled 02:00 is 3 AM CDT, so 2 AM stays empty and every hour after it
+  // moves on one; rain in the hour labeled 3:00 (stamped 04:00) is 4 AM's.
+  std::string json = clock_change_reply(-21600, 2027, 3, 13, 7,
+                                        "\"2027-03-13\",\"2027-03-14\",\"2027-03-15\",\"2027-03-16\"",
+                                        "\"2027-03-13T06:47\",\"2027-03-14T06:46\",\"2027-03-15T06:44\","
+                                        "\"2027-03-16T06:43\"",
+                                        "\"2027-03-13T18:33\",\"2027-03-14T18:34\",\"2027-03-15T18:34\","
+                                        "\"2027-03-16T18:35\"");
+  WxForecast spring;
+  CHECK(parse_forecast(json, spring, tz_offset_at));
+  CHECK_EQ(spring.hour0, wall(2027, 3, 13, 21, 0) / 60);
+  CHECK_EQ((int) spring.n_hours, 15);  // the entry labeled 11:00 (noon) is past the 15 kept
+  CHECK_EQ((int) wx_hour_at(spring, wall(2027, 3, 14, 1, 0) / 60)->t10, 540);
+  CHECK(wx_hour_at(spring, wall(2027, 3, 14, 2, 0) / 60) == nullptr);  // the clock skips it
+  for (size_t k = 0; k < spring.n_hours; k++)
+    CHECK_EQ(spring.hours[k].skipped, spring.hour0 + (int32_t) k == wall(2027, 3, 14, 2, 0) / 60);
+  CHECK_EQ(wx_hour_on(spring, wall(2027, 3, 14, 1, 0) / 60, 1), wall(2027, 3, 14, 3, 0) / 60);
+  CHECK_EQ((int) wx_hour_at(spring, wall(2027, 3, 14, 3, 0) / 60)->t10, 550);  // labeled 02:00
+  CHECK_EQ((int) wx_hour_at(spring, wall(2027, 3, 14, 11, 0) / 60)->t10, 630);  // labeled 10:00
+  CHECK_EQ((int) spring.sunrise[0], 6 * 60 + 47);   // before the change, as labeled
+  CHECK_EQ((int) spring.sunrise[1], 7 * 60 + 46);   // labeled 06:46 CST
+  const int32_t spring_nine = wall(2027, 3, 13, 21, 15) / 60;
+  CHECK(wx_rain_text(line, sizeof(line), rgb, spring, spring_nine, true));
+  CHECK_STR(line, "Rain after 4 AM");
+  // The day ahead counts the hours that come: the sixth after 9:15 PM is
+  // 4 AM, with the 4 AM entry's temperature (labeled 03:00), and no point
+  // is left for the 2 AM the clock skips
+  WxPageIn in = page_in(wall(2027, 3, 13, 21, 15), 256, 64);
+  WxPageView v;
+  CHECK(wx_day_fill(v, in, spring, spring_nine));
+  CHECK_STR(v.mark[1].time, "1AM");
+  CHECK_STR(v.mark[2].time, "4AM");
+  CHECK_STR(v.mark[2].temp, "56\xC2\xB0");
+  CHECK_EQ((int) v.day10[5], 550);  // 3 AM, labeled 02:00
+  CHECK_EQ((int) v.day10[6], 560);
+  for (int i = 1; i <= kWxDayHours; i++)
+    CHECK(v.day10[i] != kWxNoFact);
+  // So do the columns and the held line: 2, 4 and 6 hours after 10:10 PM
+  // are 12, 3 and 5 AM, never a "2AM --" for the hour that doesn't come
+  in = page_in(wall(2027, 3, 13, 22, 10), 256, 64);
+  wx_page_compose(in, spring, v);
+  CHECK_EQ((int) v.cols, (int) kWxCols);
+  CHECK_STR(v.col[0].time, "12AM");
+  CHECK_STR(v.col[0].temp, "53\xC2\xB0");
+  CHECK_STR(v.col[1].time, "3AM");
+  CHECK_STR(v.col[1].temp, "55\xC2\xB0");
+  CHECK_STR(v.col[2].time, "5AM");
+  CHECK_STR(v.col[2].temp, "57\xC2\xB0");
+  CHECK_STR(v.col[5].time, "11AM");
+  for (size_t i = 0; i < v.cols; i++)
+    CHECK(v.col[i].on);
+  WxFact fact = WxFact::HOURS;
+  wx_fact_text(line, sizeof(line), rgb, fact, in, spring, 0);
+  CHECK_STR(line, "12AM 53\xC2\xB0 3AM 55\xC2\xB0 5AM 57\xC2\xB0");
+  // On a 128x64 the held hours take turns, all three of them
+  in = page_in(wall(2027, 3, 13, 22, 10), 128, 64);
+  wx_fact_text(line, sizeof(line), rgb, fact, in, spring, 1);
+  CHECK_STR(line, "3 AM  55\xC2\xB0");
+  wx_fact_text(line, sizeof(line), rgb, fact, in, spring, 2);
+  CHECK_STR(line, "5 AM  57\xC2\xB0");
+  // From 12:10 AM, the first column is 3 AM, and so is the day's first mark
+  in = page_in(wall(2027, 3, 14, 0, 10), 256, 64);
+  wx_page_compose(in, spring, v);
+  CHECK_STR(v.col[0].time, "3AM");
+  CHECK_STR(v.col[0].temp, "55\xC2\xB0");
+  CHECK_STR(v.col[1].time, "5AM");
+  CHECK(wx_day_fill(v, in, spring, wall(2027, 3, 14, 0, 10) / 60));
+  CHECK_STR(v.mark[0].time, "3AM");
+  CHECK_STR(v.mark[0].temp, "55\xC2\xB0");
+  // From 3:10 AM CDT the clock is past it: 5, 7 and 9 AM
+  in = page_in(wall(2027, 3, 14, 3, 10), 256, 64);
+  wx_page_compose(in, spring, v);
+  CHECK_STR(v.col[0].time, "5AM");
+  CHECK_STR(v.col[0].temp, "57\xC2\xB0");
+  // With no offset function the labels are kept, as a host build without a
+  // clock has them
+  WxForecast as_labeled;
+  CHECK(parse_forecast(json, as_labeled));
+  CHECK_EQ((int) wx_hour_at(as_labeled, wall(2027, 3, 14, 2, 0) / 60)->t10, 550);
+  CHECK(wx_rain_text(line, sizeof(line), rgb, as_labeled, spring_nine, true));
+  CHECK_STR(line, "Rain after 3 AM");
+
+  // Fall, 11/7/2027: read at 9:15 PM CDT, every label at -5. 1 AM comes
+  // twice: the first is kept, and the entry labeled 03:00 is 2 AM CST.
+  json = clock_change_reply(-18000, 2027, 11, 6, 7, "\"2027-11-06\",\"2027-11-07\",\"2027-11-08\",\"2027-11-09\"",
+                            "\"2027-11-06T07:49\",\"2027-11-07T07:50\",\"2027-11-08T07:51\",\"2027-11-09T07:52\"",
+                            "\"2027-11-06T18:37\",\"2027-11-07T18:36\",\"2027-11-08T18:35\",\"2027-11-09T18:34\"");
+  WxForecast fall;
+  CHECK(parse_forecast(json, fall, tz_offset_at));
+  CHECK_EQ(fall.hour0, wall(2027, 11, 6, 21, 0) / 60);
+  CHECK_EQ((int) fall.n_hours, 14);
+  CHECK_EQ((int) wx_hour_at(fall, wall(2027, 11, 7, 1, 0) / 60)->t10, 540);  // 1 AM CDT
+  CHECK_EQ((int) wx_hour_at(fall, wall(2027, 11, 7, 2, 0) / 60)->t10, 560);  // labeled 03:00
+  CHECK_EQ((int) wx_hour_at(fall, wall(2027, 11, 7, 10, 0) / 60)->t10, 640);  // labeled 11:00
+  CHECK(wx_hour_at(fall, wall(2027, 11, 7, 11, 0) / 60) == nullptr);
+  for (size_t k = 0; k < fall.n_hours; k++)
+    CHECK(!fall.hours[k].skipped);  // nothing is skipped in the fall
+  CHECK_EQ((int) fall.sunrise[0], 7 * 60 + 49);
+  CHECK_EQ((int) fall.sunrise[1], 6 * 60 + 50);  // labeled 07:50 CDT
+  CHECK_EQ((int) fall.sunrise[2], 6 * 60 + 51);  // labeled 07:51
+  CHECK_EQ((int) fall.sunset[1], 17 * 60 + 36);  // labeled 18:36
+  const int32_t fall_nine = wall(2027, 11, 6, 21, 15) / 60;
+  CHECK(wx_rain_text(line, sizeof(line), rgb, fall, fall_nine, true));
+  CHECK_STR(line, "Rain after 2 AM");
+  in = page_in(wall(2027, 11, 6, 21, 15), 256, 64);
+  CHECK(wx_day_fill(v, in, fall, fall_nine));
+  CHECK_STR(v.mark[2].time, "3AM");
+  CHECK_EQ((int) v.day10[6], 570);  // 3 AM CST, labeled 04:00
+  // After 4 AM the sun line names tomorrow's sunrise by the clock
+  CHECK(wx_sun_text(line, sizeof(line), fall, wall(2027, 11, 7, 4, 0), true));
+  CHECK_STR(line, "Sunrise 6:50 AM");
+
+  // Open-Meteo's own reply across 11/1/2026, asked on 12/15 (CST): every
+  // label at -6, so the hours before the change are an hour behind the
+  // clock. Its labels 00:00 and 01:00 are both 1 AM; 21:00 on 10/31 is 10 PM.
+  json = slurp("fixtures/wx_forecast_fall_back.json");
+  WxForecast real;
+  CHECK(parse_forecast(json, real, tz_offset_at));
+  CHECK_EQ(real.hour0, wall(2026, 10, 31, 22, 0) / 60);
+  CHECK_EQ((int) real.n_hours, 14);
+  CHECK_EQ((int) wx_hour_at(real, wall(2026, 10, 31, 22, 0) / 60)->t10, 687);
+  CHECK_EQ((int) wx_hour_at(real, wall(2026, 11, 1, 1, 0) / 60)->t10, 663);  // labeled 00:00, CDT
+  CHECK_EQ((int) wx_hour_at(real, wall(2026, 11, 1, 2, 0) / 60)->t10, 645);  // labeled 02:00, CST
+  CHECK(wx_hour_at(real, wall(2026, 11, 1, 6, 0) / 60)->night);
+  CHECK(!wx_hour_at(real, wall(2026, 11, 1, 7, 0) / 60)->night);  // after the 6:46 sunrise
+  CHECK_EQ((int) real.sunrise[0], 7 * 60 + 45);  // labeled 06:45: the clock said 7:45 CDT
+  CHECK_EQ((int) real.sunset[0], 18 * 60 + 37);
+  CHECK_EQ((int) real.sunrise[1], 6 * 60 + 46);
+  CHECK(wx_sun_text(line, sizeof(line), real, wall(2026, 10, 31, 7, 0), true));
+  CHECK_STR(line, "Sunrise 7:45 AM");
+
+  // A reply with no offset, or one no place has, keeps its labels
+  WxForecast bare;
+  const std::string no_off = json.substr(0, json.find("\"utc_offset_seconds\"")) +
+                             json.substr(json.find(",", json.find("\"utc_offset_seconds\"")) + 1);
+  CHECK(parse_forecast(no_off, bare, tz_offset_at));
+  CHECK_EQ(bare.hour0, wall(2026, 10, 31, 21, 0) / 60);
+  CHECK_EQ((int) bare.sunrise[0], 6 * 60 + 45);
+  std::string far_off = json;
+  far_off.replace(far_off.find("-21600"), 6, "-90000");
+  CHECK(parse_forecast(far_off, bare, tz_offset_at));
+  CHECK_EQ(bare.hour0, wall(2026, 10, 31, 21, 0) / 60);
+
+  if (saved.empty())
+    unsetenv("TZ");
+  else
+    setenv("TZ", saved.c_str(), 1);
+  tzset();
+}
+
 static void test_text() {
   char b[32];
   wx_hour_text(b, sizeof(b), 0);
@@ -278,7 +481,7 @@ static void test_page() {
   CHECK_STR(line_at(in, f, 4), "Rain 0%");
   CHECK_STR(line_at(in, f, 5, &fact), "Hi 56  Lo 40");
   CHECK(fact == WxFact::HILO);
-  CHECK_STR(line_at(in, f, 10, &fact), "5AM 42\xC2\xB0 7AM 41\xC2\xB0 9AM 45\xC2\xB0");
+  CHECK_STR(line_at(in, f, 10, &fact), "5 AM  42\xC2\xB0");
   CHECK(fact == WxFact::HOURS);
   uint32_t rgb = 0;
   CHECK_STR(line_at(in, f, 15, &fact, &rgb), "Sunrise 7:05 AM");
@@ -286,12 +489,20 @@ static void test_page() {
   CHECK_EQ(rgb, kWxsLight);
   CHECK_STR(line_at(in, f, 20), "Rain 0%");
   CHECK_EQ((int) wx_line_facts(in, f).n, 4);
+  // The next hours turn is one hour, a later one each time round: 2 hours
+  // out, then 4, then 6, then 2 again
+  CHECK_STR(line_at(in, f, 30), "7 AM  41\xC2\xB0");
+  CHECK_STR(line_at(in, f, 50, &fact), "9 AM  45\xC2\xB0");
+  CHECK(fact == WxFact::HOURS);
+  CHECK_STR(line_at(in, f, 70), "5 AM  42\xC2\xB0");
 
   // A 64x64 panel: shorter words, one next hour
   WxPageIn small = page_in(at(3, 20), 64, 64);
   CHECK_STR(line_at(small, f, 0), "Rain 0%");
   CHECK_STR(line_at(small, f, 5), "Hi 56 Lo 40");
   CHECK_STR(line_at(small, f, 10), "5 AM 42\xC2\xB0");
+  CHECK_STR(line_at(small, f, 30), "7 AM 41\xC2\xB0");
+  CHECK_STR(line_at(small, f, 50), "9 AM 45\xC2\xB0");
   CHECK_STR(line_at(small, f, 15), "Sunrise 7:05");
 
   // The bigger screens: six columns, 12 hours, and no next hours turn
@@ -361,8 +572,8 @@ static void test_sky_facts() {
   CHECK_STR(v.words, "Clear");  // clear now, mostly clear for the day
   CHECK_EQ((int) v.icon, (int) WxIcon::MOON);
   // All five, in the order picked
-  const std::vector<std::string> want = {"Rain 0%  Wind 7 mph", "Hi 62  Lo 43",
-                                         "9PM 47\xC2\xB0 11PM 45\xC2\xB0 1AM 46\xC2\xB0", "Humidity 44%",
+  const std::vector<std::string> want = {"Rain 0%  Wind 7 mph", "Hi 62  Lo 43", "9 PM  47\xC2\xB0",
+                                         "Humidity 44%",
                                          "Sunrise 7:20 AM"};
   CHECK(round_of(in, f) == want);
   // Celsius: the wind in km/h
@@ -400,8 +611,7 @@ static void test_sky_facts() {
   part.humidity = kWxNoFact;
   part.wind10 = kWxNoFact;
   CHECK(round_of(page_in(now), part) ==
-        std::vector<std::string>({"Rain 0%", "Hi 62  Lo 43", "9PM 47\xC2\xB0 11PM 45\xC2\xB0 1AM 46\xC2\xB0",
-                                  "Sunrise 7:20 AM"}));
+        std::vector<std::string>({"Rain 0%", "Hi 62  Lo 43", "9 PM  47\xC2\xB0", "Sunrise 7:20 AM"}));
   part.feel10 = kWxNoFact;
   wx_page_compose(page_in(now), part, v);
   CHECK_STR(v.feels, "");
@@ -435,7 +645,7 @@ static void test_rain_and_live() {
   // ... and the high and low and the next hours still come up
   auto r = round_of(in, s);
   CHECK_EQ(r.size(), (size_t) 4);
-  CHECK(has(r, "Hi 56  Lo 40") && has(r, "7AM 41\xC2\xB0 9AM 45\xC2\xB0 11AM 49\xC2\xB0") &&
+  CHECK(has(r, "Hi 56  Lo 40") && has(r, "7 AM  41\xC2\xB0") &&
         has(r, "Sunrise 7:05 AM"));
   CHECK(has(round_of(page_in(at(10, 15), 64, 64), s), "Storms 3 PM"));
   CHECK(has(round_of(page_in(at(16, 40)), s), "Storms now"));
@@ -456,7 +666,7 @@ static void test_rain_and_live() {
   }
   r = round_of(page_in(at(5, 0)), wet);
   CHECK(r.front() == "Rain now");
-  CHECK(has(r, "Hi 56  Lo 40") && has(r, "7AM 41\xC2\xB0 9AM 45\xC2\xB0 11AM 49\xC2\xB0"));
+  CHECK(has(r, "Hi 56  Lo 40") && has(r, "7 AM  41\xC2\xB0"));
 
   // A live game of the owner's comes up every other turn; two take those
   // turns in turn
@@ -482,7 +692,7 @@ static void test_rain_and_live() {
   CHECK_STR(r[1], "DAL 21 PHI 17  4:12 - 3rd");
   CHECK_STR(r[2], "Hi 56  Lo 40");
   CHECK_STR(r[3], "DAL 21 PHI 17  4:12 - 3rd");
-  CHECK_STR(r[4], "7AM 41\xC2\xB0 9AM 45\xC2\xB0 11AM 49\xC2\xB0");
+  CHECK_STR(r[4], "7 AM  41\xC2\xB0");
   CHECK_STR(r[6], "Sunrise 7:05 AM");
   CHECK_STR(line_at(live, s, 5, &fact, &rgb), "DAL 21 PHI 17  4:12 - 3rd");
   CHECK(fact == WxFact::LIVE);
@@ -506,6 +716,15 @@ static void test_rain_and_live() {
   CHECK_STR(v.title, "Weather");
   CHECK_STR(v.sub, "Set your town on the device page");
   CHECK_STR(v.line, "");
+  // With the device page's address: where to go, by name
+  m.addr = "gameday-74de74.local";
+  wx_page_compose(m, s, v);
+  CHECK_STR(v.sub, "Pick your town at gameday-74de74.local");
+  // One too long for the line says the old words
+  m.addr = "a-very-long-panel-name-indeed.local";
+  wx_page_compose(m, s, v);
+  CHECK_STR(v.sub, "Set your town on the device page");
+  m.addr = nullptr;
   m.town = true;
   m.not_found = true;
   wx_page_compose(m, s, v);
@@ -563,15 +782,22 @@ static void test_held() {
     in.fahrenheit = fahr;
     in.hold = hold;
     uint32_t rgb = 0;
-    const std::string s = line_at(in, fc, 0, nullptr, &rgb);
+    WxFact fact = WxFact::HILO;
+    const std::string s = line_at(in, fc, 0, &fact, &rgb);
     CHECK(wx_letters(s.c_str()) <= wx_line_max(w));
     CHECK_EQ(rgb, kWxsLight);
-    // Two minutes of turns, with and without a live game
+    // Two minutes of turns, with and without a live game. Held on the next
+    // hours of a 64x64 or 128x64, the hours take turns: 2, 4 and 6 hours out
+    const bool hours = fact == WxFact::HOURS && !wx_page_big(w, h);
     for (uint8_t live = 0; live < 2; live++) {
       in.n_live = live;
       in.live[0] = &g;
       for (int64_t e = 0; e < 120; e += kWxFactTurnS)
-        CHECK_STR(line_at(in, fc, e), s);
+        CHECK_STR(line_at(in, fc, e), hours ? line_at(in, fc, e % (3 * kWxFactTurnS)) : s);
+    }
+    if (hours) {
+      CHECK(line_at(in, fc, kWxFactTurnS) != s);
+      CHECK(line_at(in, fc, 2 * kWxFactTurnS) != line_at(in, fc, kWxFactTurnS));
     }
     return s;
   };
@@ -579,19 +805,24 @@ static void test_held() {
     WxHold hold;
     const char *wide, *small;
   };
+  // The next hours on a 256x64 or 128x128, beside their columns: all three
+  CHECK_STR(held(f, now, WxHold::HOURS, 256, 64), "9PM 47\xC2\xB0 11PM 45\xC2\xB0 1AM 46\xC2\xB0");
+  CHECK_STR(held(f, now, WxHold::HOURS, 128, 128), "9PM 47\xC2\xB0 11PM 45\xC2\xB0 1AM 46\xC2\xB0");
   const Want want[] = {
       {WxHold::HILO, "Hi 62  Lo 43", "Hi 62 Lo 43"},
       {WxHold::RAIN_WIND, "Rain 0%  Wind 7 mph", "0% 7 mph"},
-      {WxHold::HOURS, "9PM 47\xC2\xB0 11PM 45\xC2\xB0 1AM 46\xC2\xB0", "9 PM 47\xC2\xB0"},
+      {WxHold::HOURS, "9 PM  47\xC2\xB0", "9 PM 47\xC2\xB0"},
       {WxHold::HUMIDITY, "Humidity 44%", "Humidity 44%"},
       {WxHold::SUN, "Sunrise 7:20 AM", "Sunrise 7:20"},
   };
   CHECK_EQ(sizeof(want) / sizeof(want[0]), (size_t) kWxHolds - 1);
   for (const Want &x : want) {
     CHECK_STR(held(f, now, x.hold, 128, 64), x.wide);
-    // The bigger screens too, the next hours beside their columns
-    CHECK_STR(held(f, now, x.hold, 256, 64), x.wide);
-    CHECK_STR(held(f, now, x.hold, 128, 128), x.wide);
+    // The bigger screens too
+    if (x.hold != WxHold::HOURS) {
+      CHECK_STR(held(f, now, x.hold, 256, 64), x.wide);
+      CHECK_STR(held(f, now, x.hold, 128, 128), x.wide);
+    }
     CHECK_STR(held(f, now, x.hold, 64, 64), x.small);
   }
   // After 9 PM the high and low are tomorrow's, as in its turn
@@ -619,6 +850,39 @@ static void test_held() {
   part = s;
   part.n_hours = 0;
   CHECK_STR(held(part, at(5, 0), WxHold::RAIN_WIND, 64, 64), "Wind 20 mph");
+
+  // A sunrise from 10:00 on, as in Anchorage in December (10:15 AM, sunset
+  // 3:41 PM): "Sunrise 10:15" is 13 letters, so 64 wide says "Rise 10:15".
+  // The wider screens and a sunrise before 10 keep "Sunrise".
+  WxForecast north = f;
+  for (size_t i = 0; i < kWxSunDays; i++) {
+    north.sunrise[i] = 10 * 60 + 15;
+    north.sunset[i] = 15 * 60 + 41;
+  }
+  CHECK_STR(held(north, now, WxHold::SUN, 64, 64), "Rise 10:15");
+  CHECK_STR(held(north, now, WxHold::SUN, 128, 64), "Sunrise 10:15 AM");
+  CHECK_STR(held(north, now, WxHold::SUN, 256, 64), "Sunrise 10:15 AM");
+  CHECK_STR(held(north, now, WxHold::SUN, 128, 128), "Sunrise 10:15 AM");
+  // The fuzz input that found it: a sunrise at 12:06 PM
+  for (size_t i = 0; i < kWxSunDays; i++)
+    north.sunrise[i] = 12 * 60 + 6;
+  CHECK_STR(held(north, now, WxHold::SUN, 64, 64), "Rise 12:06");
+  CHECK_STR(held(north, now, WxHold::SUN, 128, 64), "Sunrise 12:06 PM");
+  for (size_t i = 0; i < kWxSunDays; i++)
+    north.sunrise[i] = 9 * 60 + 59;
+  CHECK_STR(held(north, now, WxHold::SUN, 64, 64), "Sunrise 9:59");
+  // In the turns too
+  north.sunrise[1] = north.sunrise[2] = 10 * 60 + 15;
+  const std::vector<std::string> turns = round_of(page_in(now, 64, 64), north);
+  CHECK(has(turns, "Rise 10:15") && !has(turns, "Sunrise 10:15"));
+  // A sunset from 10:00 on is 12 letters and keeps its word
+  WxForecast late = f;
+  for (size_t i = 0; i < kWxSunDays; i++) {
+    late.sunrise[i] = 6 * 60;
+    late.sunset[i] = 22 * 60 + 15;
+  }
+  CHECK_STR(held(late, now, WxHold::SUN, 64, 64), "Sunset 10:15");
+  CHECK_STR(held(late, now, WxHold::SUN, 128, 64), "Sunset 10:15 PM");
 
   // A fact the read hasn't: the high and low, never bare ground
   WxForecast bare = f;
@@ -688,14 +952,20 @@ static void test_layout() {
               // Inside the screen, a pixel of outline too
               const int pad = a.outlined ? 1 : 0;
               CHECK(a.x - pad >= 0 && a.x + w + pad <= fr.w);
-              CHECK(a.y + h <= fr.h);
+              // The next hours turn's 6x12 hangs nothing below the line: its
+              // ink ends 3 rows above the cell's bottom, on the screen
+              const bool hours = !a.outlined && a.font == WxsFont::F12;
+              if (hours)
+                CHECK(strpbrk(a.s, "gjpqy,") == nullptr);
+              CHECK(a.y + h - (hours ? 3 : 0) <= fr.h);
               // The weather now stays in the sky, the line on the ground
               if (a.outlined)
                 CHECK(a.y + h <= floor + (a.font == WxsFont::F8 ? 1 : 0));
               // Spleen 5x8's top row is blank, so the line's letters are on
-              // the ground from wx_sky_ground_top() down
+              // the ground from wx_sky_ground_top() down. The hours in 6x12
+              // a row higher reach its lit edge, as a 5x8 "%" does.
               if (!a.outlined && a.y >= floor - 1)
-                CHECK(a.y + 1 >= wx_sky_ground_top(fr));
+                CHECK(a.y + 1 + (hours ? 1 : 0) >= wx_sky_ground_top(fr));
               for (uint8_t j = i + 1; j < out.n; j++) {
                 const WxsText &b = out.t[j];
                 const int bw = wxs_text_w(b.s, b.font), bh = wxs_cell_h(b.font);
@@ -747,11 +1017,11 @@ static void test_layout() {
     if (wh[0] == 64) {
       CHECK(out.t[0].font == WxsFont::F24 && out.t[0].x == 2 && out.t[0].y == 0);
       CHECK_STR(out.t[1].s, "Feels 57\xC2\xB0");
-      CHECK(out.t[1].x == 2 && out.t[1].y == 25);
+      CHECK(out.t[1].x == 3 && out.t[1].y == 25);
       CHECK(out.t[2].y == 39);
       CHECK(out.n == 4 && out.t[3].y == 55);
     } else if (wh[1] == 128) {
-      CHECK(out.t[0].x == 4 && out.t[0].y == 22);
+      CHECK(out.t[0].x == 3 && out.t[0].y == 22);
       CHECK(out.t[2].font == WxsFont::F12 && out.t[2].y == 69);
       // 7 and 9 PM are past the read, and 5 PM, its last hour, has its chance
       // in the entry after it: no chance of rain under those three
@@ -766,10 +1036,72 @@ static void test_layout() {
       CHECK_EQ((int) out.t[out.n - 1].y, 55);
     }
     // The degree ring is white right after the digits
-    const int rx = wh[0] == 64 ? 3 + 24 + 1 : wh[1] == 128 ? 6 + 32 + 2 : 5 + 32 + 2;
+    const int rx = wh[0] == 64 ? 3 + 24 + 1 : 5 + 32 + 2;
     const int ry = wh[0] == 64 ? 3 : wh[1] == 128 ? 26 : 2;
     CHECK_EQ(px[ry * fr.w + rx], f1_565(kWxsWhite));
     CHECK_EQ(px[(ry + 1) * fr.w + rx], f1_565(wx_sky_outline(WxIcon::PART, false)));  // its middle
+    // The temperature, Feels like and the words start their ink on one
+    // edge: x 3 on 64x64, else x 5
+    const int e = wh[0] == 64 ? 3 : 5;
+    for (uint8_t i = 0; i < 3; i++)
+      CHECK_EQ(out.t[i].x + wxs_lead(out.t[i].s, out.t[i].font), e);
+  }
+
+  // The edge holds for a minus, a 1 and an I, which start further in
+  struct Lead {
+    const char *s;
+    WxsFont font;
+    int lead;
+  };
+  const Lead leads[] = {{"62", WxsFont::F32, 2},     {"104", WxsFont::F32, 3}, {"-12", WxsFont::F32, 2},
+                        {"7", WxsFont::F24, 1},      {"-4", WxsFont::F24, 2},  {"12", WxsFont::F24, 2},
+                        {"Feels 1\xC2\xB0", WxsFont::F12, 0}, {"Icy rain", WxsFont::F8, 1},
+                        {"Icy drizzle", WxsFont::F12, 1},       {"Snow", WxsFont::F8, 0}};
+  for (const Lead &l : leads)
+    CHECK_EQ(wxs_lead(l.s, l.font), l.lead);
+
+  // The next hours turn on a 64x64 or 128x64: 6x12, centered, its ink on
+  // the line's rows; the bigger screens keep the line in 5x8
+  for (const auto &wh : sizes) {
+    WxPageIn in = page_in(at(9, 0), wh[0], wh[1]);
+    in.hold = WxHold::HOURS;
+    WxPageView v;
+    wx_page_compose(in, base, v);
+    F1Frame fr;
+    fr.w = wh[0];
+    fr.h = wh[1];
+    fr.px = px;
+    WxsTexts out;
+    wx_page_draw(fr, v, 0, out);
+    const WxsText &line = out.t[out.n - 1];
+    CHECK_STR(line.s, v.line);
+    const bool big = wx_page_big(wh[0], wh[1]);
+    CHECK(line.font == (big ? WxsFont::F8 : WxsFont::F12));
+    CHECK_EQ((int) line.y, wh[1] - (big ? 9 : 10));
+    CHECK_EQ(line.x + wxs_text_w(line.s, line.font) / 2, wh[0] / 2);
+  }
+  // Its widest, below zero and three digits, fit with room to spare
+  for (int t10 : {-120, 1040}) {
+    WxForecast f = base;
+    for (size_t i = 0; i < f.n_hours; i++)
+      f.hours[i].t10 = (int16_t) t10;
+    for (int w : {64, 128}) {
+      WxPageIn in = page_in(at(9, 0), w, 64);
+      in.hold = WxHold::HOURS;
+      WxPageView v;
+      wx_page_compose(in, f, v);
+      F1Frame fr;
+      fr.w = w;
+      fr.h = 64;
+      fr.px = px;
+      WxsTexts out;
+      wx_page_draw(fr, v, 0, out);
+      const WxsText &line = out.t[out.n - 1];
+      CHECK_STR(line.s, t10 < 0 ? (w == 64 ? "11 AM -12\xC2\xB0" : "11 AM  -12\xC2\xB0")
+                                : (w == 64 ? "11 AM 104\xC2\xB0" : "11 AM  104\xC2\xB0"));
+      CHECK(line.font == WxsFont::F12);
+      CHECK(line.x >= 2 && line.x + wxs_text_w(line.s, WxsFont::F12) <= w - 2);
+    }
   }
 }
 
@@ -855,7 +1187,7 @@ static void ink_rows(const WxsText &t, int &top, int &bottom) {
 // coldest temperatures in F and C.
 static void test_big_layout() {
   static uint16_t px[256 * 128], pic[256 * 128];
-  const int sizes[4][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}};
+  const int sizes[5][2] = {{64, 64}, {128, 64}, {192, 64}, {256, 64}, {128, 128}};
   const WxForecast base = coppell();
   int drawn = 0;
   for (const auto &wh : sizes) {
@@ -970,6 +1302,12 @@ static void test_big_layout() {
         CHECK_EQ((int) out.n, 4 + 15);
         CHECK_EQ((int) out.t[3].y, 15);
         CHECK_EQ(out.t[3].x + wxs_text_w(out.t[3].s, WxsFont::F8) / 2, 128 + 10);
+      } else if (wh[0] == 192) {
+        // Three modules in a row: three columns in the right 64
+        CHECK_EQ((int) out.n, 4 + 9);
+        CHECK_EQ((int) out.t[3].y, 15);
+        CHECK_EQ(out.t[3].x + wxs_text_w(out.t[3].s, WxsFont::F8) / 2, 128 + 10);
+        CHECK_EQ(out.t[9].x + wxs_text_w(out.t[9].s, WxsFont::F8) / 2, 128 + 42 + 10);
       } else {
         CHECK_EQ((int) out.n, 4);
       }
@@ -995,6 +1333,36 @@ static void test_big_layout() {
     CHECK(out.t[0].font == WxsFont::F16 && out.t[0].x == 36 && out.t[0].y == 9);
     CHECK_EQ(px[11 * 64 + 37 + 24 + 1], f1_565(kWxsWhite));  // the ring's top
   }
+}
+
+// Three modules in a row, 192x64: the big picture has three hour columns in
+// the 64 pixels right of its words and leaves the next hours off its line;
+// the sky and the day ahead fill the width as they are and keep the line's
+// next hours turn.
+static void test_three_wide() {
+  const WxForecast f = coppell();
+  WxPageIn in = page_in(at(3, 20), 192, 64);
+  WxPageView sky;
+  wx_page_compose(in, f, sky);
+  CHECK_EQ((int) sky.cols, 0);
+  CHECK(has(round_of(in, f), "5 AM  42\xC2\xB0"));
+  in.look = WxLook::BIG;
+  WxPageView big;
+  wx_page_compose(in, f, big);
+  CHECK(big.look == WxLook::BIG);
+  CHECK_EQ((int) big.cols, (int) kWxColsThreeWide);
+  CHECK_STR(big.col[0].time, "5AM");
+  CHECK_STR(big.col[0].temp, "42\xC2\xB0");
+  CHECK_STR(big.col[2].time, "9AM");
+  const auto r = round_of(in, f);
+  CHECK_EQ(r.size(), (size_t) 3);
+  CHECK(!has(r, "5 AM  42\xC2\xB0"));
+  // The other shapes are as they were
+  CHECK_EQ((int) wx_page_cols(128, 64, WxLook::BIG), 0);
+  CHECK_EQ((int) wx_page_cols(64, 64, WxLook::BIG), 0);
+  CHECK_EQ((int) wx_page_cols(256, 64, WxLook::SKY), (int) kWxCols);
+  CHECK_EQ((int) wx_page_cols(128, 128, WxLook::DAY), (int) kWxCols);
+  CHECK_EQ((int) wx_page_cols(192, 64, WxLook::DAY), 0);
 }
 
 static void test_showing_and_after() {
@@ -1309,6 +1677,7 @@ static void test_day() {
 int main() {
   test_kick_reads();
   test_parse_hours();
+  test_clock_change();
   test_text();
   test_page();
   test_sky_facts();
@@ -1317,6 +1686,7 @@ int main() {
   test_layout();
   test_looks();
   test_big_layout();
+  test_three_wide();
   test_day();
   test_showing_and_after();
   printf("test_weather_page: %d checks, %d failures\n", checks, failures);

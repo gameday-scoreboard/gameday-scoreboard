@@ -22,7 +22,7 @@ Your browser saves a small file named after the panel and the day, like `gameday
 
 The page says **Restored** when the panel has the settings. A file from another panel works the same way; the page tells you which panel it came from before you say yes.
 
-If the backup has a different panel size (one 64x64 panel against a 128x64 one), the panel restarts with the new size and the page reconnects when it's back.
+If the backup has a different panel size (one 64x64 panel against a 128x64 one, or a 256x64 screen against a 128x128 one), the panel restarts with the new size and the page reconnects when it's back.
 
 A backup from another panel leaves this panel's nickname and panel size as they are, so a second panel doesn't take the first one's name and a 64x64 panel's backup doesn't turn a 128x64 panel into half a board. The page says which it kept, like **This panel kept its own nickname**, and asks first. A backup this panel saved itself, restored after a factory reset, still brings both back, and a different size still restarts it.
 
@@ -30,18 +30,19 @@ A backup from another panel leaves this panel's nickname and panel size as they 
 
 - The panel's **Nickname**.
 - What the panel shows: **Favorite teams** or **Live games**. A backup saved in **My team** comes back in Favorite teams, and its team is left out. A backup saved in Live games comes back in Live games.
-- Your favorites in their order, with the WiZmote's buttons 1 to 4 on the same teams
+- Your favorites in their order, and what the WiZmote's buttons 1 to 4 are set to: a team, a playlist, a league's live games or a page
 - **Only today's games**, **Jump to the action**, **Score banner** and **Favorites take over**
 - The Live games leagues, **Switch every** and **Pick the best game**. A backup saved on v2026.11.2 or older brings **Pick the best game** back only when it was off. The switch started on in those releases, so a saved on may not be your choice, and the panel keeps its own setting instead.
 - **Take over**, **After the final** and **Two games at once**
 - Every ticker switch and **Opponent scores too**
 - **Team records during games** and **Game leaders**
+- The **Live pictures** switches, like **Field strip** and **Win chance**
 - **Celebrations** (Off, Subtle or Full), and **Big plays**
 - The timezone, and whether it follows your browser
 - The night schedule: its times, the screen and the night brightness
-- Game-day wake, its **Turns on** time, **After the game** and **Holiday effects**
+- Game-day wake, its **Turns on** time, **After the game**, **Holiday effects** and **Games take over**
 - The message card's text, list address and timing
-- **Panel size**, **Brightness** and **Ticker speed**
+- **Panel size**, **Brightness** and **Ticker speed**. The size includes the rows, so a 128x128 screen comes back as two rows. On a [bigger screen](/using/panel-sizes/#bigger-screen-256x64-and-128x128) the file also keeps the Scoreboard's bigger-screen layout and how the two rows are cabled; another panel's backup leaves the cabling as it is, like the size.
 - **Show how to connect when the panel starts**, **Install updates automatically** and **Follow beta**
 
 The file also has your playlists, with their teams and their order, and the one Favorite teams is playing (or the [sport row](/using/favorites/#a-row-for-each-sport) it's playing). A backup saved during a playlist's **Plays on** hours has what you picked yourself, not the playlist the hours put on. Restored while a playlist's **Plays on** hours are on, the panel plays that playlist again, as a new panel would, and goes back to what you picked when the hours end. See [Playlists](/using/favorites/#playlists). It keeps the [countdowns](/using/countdowns/) too: **Countdown to the next game**, and your own countdown's name and day. It also keeps the [news card](/using/news/)'s **News headlines** switch, the [weather card](/using/weather/)'s town, switch, **Degrees**, **Bottom line** and **Weather look**, the tours you picked on the [Golf leaderboard](/using/golf/) card, **Fight cards** and the **Fighters** you follow on the [UFC](/using/ufc/) page, and every switch in the **Between games** list. Golfers you follow come back by name. The [F1](/using/f1/) card's scenes, **Moments** and driver, the [Golf page](/using/golf/#the-golf-page) card's scenes and **Moments**, the [Flights](/using/flights/) card's settings except your adsb.lol key, and the [Game events](/using/game-events/) heads-up and webhook address are in it too. A restored town is looked up again only if the panel doesn't have it already, and a backup from older firmware leaves the cards it doesn't name as they are.
@@ -52,7 +53,7 @@ Your [effect playlists](/using/effects/#effect-playlists) are in it too, each wi
 
 - **Wi-Fi networks.** Passwords never leave the panel. A new or reset panel joins Wi-Fi through the Game Day app or its own setup hotspot first, then you restore. See [Wi-Fi](/using/wifi/).
 - **The WiZmote pairing.** Pair the remote again. See [WiZmote remote](/using/remote/).
-- **Your pictures**. Add them again from your own files. See [Pictures](/using/pictures/).
+- **Your pictures**, in the [picture library](/using/pictures/#the-picture-library) or on the Display tab's **Pictures** card. A factory reset erases them from the panel, so keep your own files and add them again after a reset or on a new panel. See [Factory reset and backups](/using/pictures/#factory-reset-and-backups).
 - **Your adsb.lol key** for Flights. Paste it in again. See [Faster updates](/using/flights/#faster-updates).
 
 ## When it won't restore
@@ -69,7 +70,7 @@ The panel checks the whole file before it changes anything. If a setting in it h
 
 A backup from a panel on a later release usually restores fine. If it has something this panel's firmware doesn't have yet, like a team, a league, a timezone, a scene on the F1 or Golf page, a **Fight cards** choice for UFC or a setting, or a number past what this panel takes, the page lists what it left out, like **This panel's firmware doesn't have: favs=epl:9999** or **mode=6**, and restores everything else. A favorite it leaves out leaves its slot empty, so the teams after it keep their remote buttons. A team listed in two favorite slots comes back once, in the first, with the second slot empty.
 
-**Ticker speed** from a backup saved when it ran 1 to 10 is left out and listed as **scroll**, since a number on that scale isn't the same speed now. The panel keeps its own; set it again under **Screen** if you like. See [Ticker speed](/using/ticker/#ticker-speed).
+**Ticker speed** from a backup saved when it ran 1 to 10 is left out and listed as **scroll**, since a number on that scale isn't the same speed now. The panel keeps its own; set it again in the **Ticker** card if you like. See [Ticker speed](/using/ticker/#ticker-speed).
 
 A message list address this panel's firmware can't read, like one from a later release that takes another kind of address, is left out and listed the same way instead of stopping the whole restore.
 
@@ -84,4 +85,4 @@ curl -X POST -H "Content-Type: application/json" --data-binary @backup.json http
 
 The restore answers `{"ok":true,"restart":false,"skipped":[]}`, or an `error` with the reason and nothing changed. Send it as `application/json`, as above.
 
-The answer also has `kept`, like `"kept":["nick"]`: the settings this panel kept as its own because the file came from another panel, `nick` and `panels`.
+The answer also has `kept`, like `"kept":["nick"]`: the settings this panel kept as its own because the file came from another panel: `nick`, `panels` and `serpentine`.
