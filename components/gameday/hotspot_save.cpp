@@ -22,9 +22,6 @@
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
 #include "esphome/components/saved_networks/saved_networks.h"
 #endif
-#ifdef USE_WEBSERVER
-#include "esphome/components/web_server/web_server.h"
-#endif
 #ifdef USE_IMPROV_BLE
 #include "esphome/components/improv_ble/improv_ble_component.h"
 #endif
@@ -69,23 +66,24 @@ static bool portal_up() {
 
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
 // A page asked for on the hotspot of a panel that lost its saved network:
-// "/", and every GET the captive portal would answer with its own page. The
-// device page's requests stay the web server's. /config.json is the portal's
-// list of networks, which /wifi?list shows.
+// "/", and the single names the captive portal would answer with its own page
+// ("/wifi", a phone's "/generate_204"). The rest is the device page's:
+// "/0.js", "/0.css", "/events", and "/sensor/<name>" and "/gameday/<name>" in
+// two parts. /config.json is the portal's list of networks, which /wifi?list
+// shows.
 static bool is_hotspot_fix(AsyncWebServerRequest *request) {
   auto *nets = saved_networks::global_saved_networks;
   if (nets == nullptr || !(portal_up() || nets->hotspot_held()))
     return false;
   httpd_req_t *req = *request;
-  if (!on_hotspot(req) || path_is(req->uri, "/config.json") || strcmp(req->uri, "/wifi?list") == 0 ||
-      path_is(req->uri, "/events") || strncmp(req->uri, "/gameday/", 9) == 0)
+  const char *uri = req->uri;
+  if (path_is(uri, "/config.json") || strcmp(uri, "/wifi?list") == 0 || path_is(uri, "/events") ||
+      strncmp(uri, "/0.", 3) == 0)
     return false;
-#ifdef USE_WEBSERVER
-  if (!path_is(req->uri, "/") && web_server::global_web_server != nullptr &&
-      web_server::global_web_server->canHandle(request))
+  const char *slash = uri[0] == '/' ? strchr(uri + 1, '/') : uri;
+  if (slash != nullptr && slash < uri + strcspn(uri, "?"))
     return false;
-#endif
-  return nets->hotspot_fix(false).active;
+  return on_hotspot(req) && nets->hotspot_fix(false).active;
 }
 #endif
 
