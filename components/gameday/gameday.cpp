@@ -12533,6 +12533,10 @@ bool GamedayComponent::canHandle(AsyncWebServerRequest *request) const {
 #ifdef USE_CAPTIVE_PORTAL
   if (is_hotspot_save_(request))
     return true;
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  if (is_hotspot_fix_(request))
+    return true;
+#endif
 #endif
   return request_path(request).starts_with("/gameday/");
 }
@@ -12544,6 +12548,12 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
     this->handle_hotspot_save_(request);  // hotspot_save.cpp
     return;
   }
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  if (is_hotspot_fix_(request)) {
+    this->handle_hotspot_fix_(request);  // hotspot_save.cpp
+    return;
+  }
+#endif
 #endif
   // A preview upload that broke off never gets here (the web server drops
   // the request), so the next request on this task frees what it left.
