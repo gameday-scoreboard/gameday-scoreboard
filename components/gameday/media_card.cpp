@@ -399,8 +399,16 @@ void GamedayComponent::library_tick_() {
     }
     return;
   }
+  // The date rule plays by the panel's local date, once the clock is set.
+  ::espn::LibNow ln;
+  if (this->time_ != nullptr) {
+    const ESPTime t = this->time_->now();
+    ln.clock_ok = t.is_valid();
+    ln.month = t.month;
+    ln.day = t.day_of_month;
+  }
   LibItem next;
-  const int any = this->media_->try_next_turn(v->last_id, next);
+  const int any = this->media_->try_next_turn(v->last_id, ln, next);
   if (any < 0)
     return;
   const bool on = any > 0 && this->card_on(::espn::Card::PICTURE);
