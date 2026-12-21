@@ -239,7 +239,7 @@ When the panel loses its Wi-Fi for more than about 10 seconds, it covers the sco
 The press keeps anyone nearby from moving your panel onto their own network while your Wi-Fi is down. A new panel, or one after Reset Wi-Fi, needs no press. On a DIY panel, press the board's **BOOT** button.
 
 :::note[Coming in the next app update]
-On iPhone and Android, the app's Home tab says the panel can't find or can't join its Wi-Fi, with **Fix**. **Fix** connects first, asks for the press, then asks for the new password or lists the networks the panel can see, and ends on **back on** your network. On iPhone, pointing the Camera at the panel's QR code opens **Fix** for that panel. See [A panel that lost its Wi-Fi](/get-started/the-app/#a-panel-that-lost-its-wi-fi).
+On iPhone and Android, the app's Home tab says the panel can't find or can't join its Wi-Fi, with **Fix**. **Fix** connects first, asks for the press, then asks for the new password or lists the networks the panel can see, and ends on **back on** your network. If your router was only off, there's nothing to do: the Home tab says when the panel is back on your Wi-Fi. On iPhone, pointing the Camera at the panel's QR code opens **Fix** for that panel. See [A panel that lost its Wi-Fi](/get-started/the-app/#a-panel-that-lost-its-wi-fi).
 :::
 
 Moving the panel to a new network while the old one still works, or the app can't find the panel? Hold the top button past 10 seconds and let go when the screen says **Let go to reset Wi-Fi**. The panel goes back to **Scan to set up**, and your team and settings stay. See [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi).
