@@ -15,16 +15,6 @@ The update section is in the **Panel** box at the top of the **Device** tab: **C
 
 <img src="/updates/device-tab-firmware.png" alt="The device page on a phone, on the Device tab. The Panel box shows the panel's nickname, address and name, a Check for updates button, a Firmware line that says You're up to date, v2026.12.2, with a Release notes link, and the switches Install updates automatically and Follow beta, both off." width="420" height="640" style="width:320px;max-width:100%;height:auto;border-radius:6px">
 
-In the Game Day app on iPhone, the same section is in **Settings > Device**, in the **Panel** box, with the same buttons, line and switches.
-
-<img src="/updates/app-iphone-device.png" alt="The Game Day app on an iPhone, on Settings > Device. The Panel box shows the nickname Game room, the address and name, Firmware v2026.12.1, a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off." width="560" height="1218" style="width:280px;max-width:100%;height:auto;border-radius:6px">
-
-:::note[Coming in the next app update]
-On iPhone and Android, the update section gets a page of its own: tap **Updates** on the **Device** tab. The row shows the version the panel runs, with **automatic** after it while **Install updates automatically** is on. The page has **Check for updates**, the line with what the panel found, **Install updates automatically** and **Follow beta**.
-
-<img src="/updates/app-iphone-updates.png" alt="The Updates page of the Game Day app on an iPhone: Firmware v2026.12.1, a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off. The Device tab is picked at the bottom." width="440" height="957" style="width:220px;max-width:100%;height:auto;border-radius:6px;margin-right:12px"> <img src="/updates/app-android-updates.png" alt="The Updates page of the Game Day app on an Android phone: a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off." width="440" height="978" style="width:220px;max-width:100%;height:auto;border-radius:6px">
-:::
-
 The **Firmware** line under it says what it found:
 
 | The box says | What it means |
@@ -35,6 +25,19 @@ The **Firmware** line under it says what it found:
 | **Not checked yet** | The panel hasn't heard from the update server since it started. The line shows the version the panel runs. Tap **Check for updates**. |
 
 If the check can't reach the update server, the page says **Could not reach the update server. Try again in a minute.** The **Firmware** line says it too, until a check gets through. A check on a slow connection can take up to a minute, and the button says **Checking** until it ends.
+
+In the Game Day app on iPhone, the update section is in **Settings > Device**, in the **Panel** box: **Check for updates**, the line with what the panel found, **Install updates automatically** and **Follow beta**.
+
+<img src="/updates/app-iphone-device.png" alt="The Game Day app on an iPhone, on Settings > Device. The Panel box shows the nickname Game room, the address and name, Firmware v2026.12.1, a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off." width="560" height="1218" style="width:280px;max-width:100%;height:auto;border-radius:6px">
+
+:::note[Coming in the next app update]
+On iPhone and Android, the update section gets a page of its own: tap **Updates** on the **Device** tab. The row shows the version the panel runs, with **automatic** after it while **Install updates automatically** is on. The page has **Check for updates**, the line with what the panel found, **Install updates automatically** and **Follow beta**.
+
+<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start">
+<img src="/updates/app-iphone-updates.png" alt="The Updates page of the Game Day app on an iPhone: Firmware v2026.12.1, a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off. The Device tab is picked at the bottom." width="440" height="957" style="width:220px;max-width:calc(50% - 6px);height:auto;border-radius:6px;margin:0">
+<img src="/updates/app-android-updates.png" alt="The Updates page of the Game Day app on an Android phone: a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off." width="440" height="978" style="width:220px;max-width:calc(50% - 6px);height:auto;border-radius:6px;margin:0">
+</div>
+:::
 
 ## Update ready on the ticker
 
