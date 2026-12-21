@@ -117,6 +117,7 @@ enum class AddResult {
 
 class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
  public:
+  SavedNetworks();
   void setup() override;
   void dump_config() override;
   // Right after the Wi-Fi component (setup_priority::WIFI), which loads
@@ -282,8 +283,8 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // nothing has joined since (app_gave_up_()). Main loop only.
   bool hotspot_during_app_{false};
   // Under mutex_: the HTTP task starts a try and reads it, the event task
-  // counts refusals and the main loop ends it.
-  wifi_list::HotspotTry try_{};
+  // counts refusals and the main loop ends it. In PSRAM, made once.
+  wifi_list::HotspotTry &try_;
   // The hotspot is up past its join. Written on the main loop, read on the
   // HTTP task.
   std::atomic<bool> hotspot_held_{false};

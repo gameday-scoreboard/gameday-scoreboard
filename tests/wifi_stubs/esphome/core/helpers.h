@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstdlib>
 
 namespace esphome {
 inline uint32_t fnv1_hash(const char *s) {
@@ -9,4 +10,7 @@ inline uint32_t fnv1_hash(const char *s) {
     h = (h * 16777619UL) ^ (uint8_t) *s;
   return h;
 }
+template<class T> struct RAMAllocator {
+  T *allocate(size_t n) { return static_cast<T *>(malloc(n * sizeof(T))); }
+};
 }  // namespace esphome

@@ -18,6 +18,8 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <cstdlib>
+#include <new>
 #include <span>
 
 namespace esphome {
@@ -52,6 +54,15 @@ static void trying_unsaved(bool trying) {
     improv_ble::global_improv_component->set_trying_unsaved(trying);
 #endif
 }
+
+static wifi_list::HotspotTry &make_try() {
+  auto *p = RAMAllocator<wifi_list::HotspotTry>().allocate(1);
+  if (p == nullptr)
+    abort();
+  return *new (p) wifi_list::HotspotTry();
+}
+
+SavedNetworks::SavedNetworks() : try_(make_try()) {}
 
 void SavedNetworks::setup() {
   global_saved_networks = this;
