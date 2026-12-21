@@ -332,29 +332,50 @@ test("a picture's sheet sets when it plays, and its tile and What plays when say
   await page.locator(".libtile").nth(1).click();
   const sheet = page.getByRole("dialog", { name: "Picture" });
   const between = sheet.getByRole("switch", { name: "Between games" });
+  const dated = sheet.getByRole("switch", { name: "On a date" });
   await expect(between).toHaveAttribute("aria-checked", "true");
+  await expect(dated).toHaveAttribute("aria-checked", "false");
+  await expect(sheet.locator("[data-drow]")).toBeHidden();
   await expect(sheet.locator("[data-none]")).toBeHidden();
 
-  // Off: Not playing, on the tile, the sheet and Display.
+  // On a date starts on today, then takes the day picked; Feb has 29 days.
+  const now = new Date();
+  const today = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][now.getMonth()] + " " + now.getDate();
+  await dated.click();
+  await expect(dated).toHaveAttribute("aria-checked", "true");
+  await expect(tiles.nth(1)).toHaveText("Between games, " + today);
+  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "101", r: "17", m: String(now.getMonth() + 1), d: String(now.getDate()) });
+  await sheet.getByLabel("Month").selectOption("12");
+  await sheet.getByLabel("Day").selectOption("25");
+  await expect(tiles.nth(1)).toHaveText("Between games, Dec 25");
+  await sheet.getByLabel("Month").selectOption("2");
+  await expect(sheet.getByLabel("Day").locator("option")).toHaveCount(29);
+  await sheet.getByLabel("Month").selectOption("12");
+  await sheet.getByLabel("Day").selectOption("25");
   await between.click();
-  await expect(between).toHaveAttribute("aria-checked", "false");
-  expect((await libPosts(request)).at(-1).q).toEqual({ set: "101", r: "0" });
-  await expect(sheet.locator("[data-none]")).toBeVisible();
-  await expect(tiles.nth(1)).toHaveText("Not playing");
-  expect((await libDoc(request)).items[1]).toMatchObject({ r: 0 });
+  await expect(tiles.nth(1)).toHaveText("Dec 25");
+  await expect.poll(async () => (await libDoc(request)).items[1]).toMatchObject({ r: 16, m: 12, d: 25 });
+
+  // Display lists each rule with its pictures.
   await page.keyboard.press("Escape");
   await tab(page, "display");
-  await expect(page.locator("#whenList label")).toHaveText([/^Between games\s*Fireworks$/, /^Not playing\s*Tree\. Only Show now puts them up\.$/]);
+  await expect(page.locator("#whenList label")).toHaveText([/^Between games\s*Fireworks$/, /^On a date\s*Dec 25: Tree$/]);
 
-  // Back on, it takes turns again.
+  // Every rule off: Not playing, on the tile, the sheet and Display.
   await tab(page, "pictures");
   await page.locator(".libtile").nth(1).click();
-  await between.click();
-  await expect(between).toHaveAttribute("aria-checked", "true");
-  await expect(tiles.nth(1)).toHaveText("Between games");
+  await dated.click();
+  await expect(dated).toHaveAttribute("aria-checked", "false");
+  await expect(sheet.locator("[data-none]")).toBeVisible();
+  await expect(tiles.nth(1)).toHaveText("Not playing");
   await page.keyboard.press("Escape");
   await tab(page, "display");
-  await expect(page.locator("#whenList label")).toHaveText([/^Between games\s*Fireworks, Tree$/]);
+  await expect(page.locator("#whenList label").nth(1)).toHaveText(/^Not playing\s*Tree\. Only Show now puts them up\.$/);
+  // Turned back on, the date it had comes back.
+  await tab(page, "pictures");
+  await page.locator(".libtile").nth(1).click();
+  await dated.click();
+  await expect(tiles.nth(1)).toHaveText("Dec 25");
 });
 
 test("a panel without play rules shows no switches, and a refused rule leaves the switch as it was", async ({ page, request }) => {
@@ -380,6 +401,11 @@ test("a panel without play rules shows no switches, and a refused rule leaves th
   await expect(page.locator("#toast")).toHaveText("This panel's firmware doesn't play that rule. Update the panel first.");
   await expect(sheet.getByRole("switch", { name: "Between games" })).toHaveAttribute("aria-checked", "true");
   await expect(page.locator(".libtile .libwhat")).toHaveText("Between games");
+  await page.unroute("**/gameday/library?set=*");
+  await page.route("**/gameday/library?set=*", (route) => route.fulfill({ status: 400, json: { error: "That date isn't one. Pick a month and a day in it." } }));
+  await sheet.getByRole("switch", { name: "On a date" }).click();
+  await expect(page.locator("#toast")).toHaveText("That date isn't one. Pick a month and a day in it.");
+  await expect(sheet.getByRole("switch", { name: "On a date" })).toHaveAttribute("aria-checked", "false");
 });
 
 test("a rule the panel saved stays on the sheet when the list doesn't come back after it", async ({ page, request }) => {
@@ -391,10 +417,11 @@ test("a rule the panel saved stays on the sheet when the list doesn't come back 
   await page.route("**/gameday/library?_=*", (route) => route.abort());
   await between.click();
   await expect(between).toHaveAttribute("aria-checked", "false");
-  expect((await libDoc(request)).items[0]).toMatchObject({ r: 0 });
+  // Read from the mock once the tap's request has reached it.
+  await expect.poll(async () => (await libDoc(request)).items[0].r).toBe(0);
   // The next tap turns it back on.
   await between.click();
-  expect((await libPosts(request)).at(-1).q).toEqual({ set: "100", r: "1" });
+  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "100", r: "1" });
   await expect(between).toHaveAttribute("aria-checked", "true");
 });
 

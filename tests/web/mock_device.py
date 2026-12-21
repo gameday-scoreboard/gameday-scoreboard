@@ -54,7 +54,7 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          "frames", "rules", "items"}; ?file=<id> is one file as uploaded.
                          404 (firmware without it) unless the reset body has "library"
   POST /gameday/library  a PNG or GIF body with name= adds one; delete=<id>[,<id>...],
-                         set=<id> with name= and r= (rules), or play=<id> (Show now, kept in "showing"
+                         set=<id> with name=, r= (rules), m= and d= (On a date), or play=<id> (Show now, kept in "showing"
                          for the tests); 400 with "error" when refused (media_store.cpp)
 
 /?demo loads bundle-demo.js instead, the demo build's page, and
@@ -675,7 +675,8 @@ def add_picture(raw):
 # The picture library (/gameday/library): None is firmware without it (404).
 LIB = {"doc": None, "files": {}, "next": 100}
 LIB_MAX = 1024 * 1024
-LIB_PLAYED = 1  # kLibRulesPlayed in media_lib.h: Between games
+LIB_PLAYED = 1 | 16  # kLibRulesPlayed in media_lib.h: Between games, On a date
+LIB_DAYS = [0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 PICS = REPO / "tests" / "fixtures" / "pictures"
 
 
@@ -690,7 +691,7 @@ def lib_reset(conf):
     LIB["showing"] = 0
     for it in conf.get("items", []) if doc["present"] else []:
         item = {"id": LIB["next"], "n": "Picture", "k": "gif", "w": 128, "h": 64, "f": 4, "b": 0, "ms": 400,
-                "r": 1}
+                "r": 1, "m": 0, "d": 0}
         item.update(it)
         raw = (PICS / ("box_d2.gif" if item["k"] == "gif" else "blue.png")).read_bytes()
         item["b"] = len(raw)
@@ -714,6 +715,15 @@ def lib_rules(item, q):
         if r & ~LIB_PLAYED:
             return "This panel's firmware doesn't play that rule. Update the panel first."
         item["r"] = r
+    if "m" in q or "d" in q:
+        if not all(q.get(k, "").isascii() and q.get(k, "").isdigit() and len(q[k]) <= 3 and int(q[k]) <= 255 for k in "md"):
+            return "m and d are a month and a day, as numbers"
+        m, d = int(q["m"]), int(q["d"])
+        if not (1 <= m <= 12 and 1 <= d <= LIB_DAYS[m]):
+            return "That date isn't one. Pick a month and a day in it."
+        item["m"], item["d"] = m, d
+    if item.get("r", 0) & 16 and not item.get("d"):
+        return "Pick a date for On a date."
     if "name" in q:
         name = q["name"].replace('"', "").replace("\\", "").strip()
         item["n"] = name.encode()[:31].decode("utf-8", "ignore") or "Picture"
@@ -740,7 +750,7 @@ def lib_add(raw, q):
     if doc["used"] + len(raw) > doc["total"]:
         return 400, {"error": "The library has no room for that file. Delete a picture or two first."}
     item = {"id": LIB["next"], "n": "Picture", "k": kind, "w": w, "h": h, "f": frames, "b": len(raw), "ms": ms,
-            "r": 1}
+            "r": 1, "m": 0, "d": 0}
     why = lib_rules(item, {"name": q["name"]} if "name" in q else {})
     if why:
         return 400, {"error": why}
@@ -2437,10 +2447,14 @@ def selftest():
           and lib_post(b"", {"set": str(j["id"]), "name": "x" * 40})[0] == 200 and item["n"] == "x" * 31
           and lib_post(b"", {"play": "999"})[0] == 404
           and lib_post(b"", {"set": str(j["id"]), "r": "17"})[0] == 400 and item["r"] == 1
+          and lib_post(b"", {"set": str(j["id"]), "r": "17", "m": "2", "d": "30"})[0] == 400
           and lib_post(b"", {"set": str(j["id"]), "r": "2"})[0] == 400
           and lib_post(b"", {"set": str(j["id"]), "r": "x", "name": "Other"})[0] == 400 and item["n"] != "Other"
           and lib_post(b"", {"set": str(j["id"]), "r": "0"})[0] == 200 and item["r"] == 0
           and lib_post(b"", {"set": str(j["id"]), "r": "1"})[0] == 200 and item["r"] == 1
+          and lib_post(b"", {"set": str(j["id"]), "r": "16", "m": "x", "d": "1"})[0] == 400 and item["r"] == 1
+          and lib_post(b"", {"set": str(j["id"]), "r": "16", "m": "2", "d": "29"})[0] == 200
+          and (item["r"], item["m"], item["d"]) == (16, 2, 29)
           and LIB["doc"]["used"] == 2 * len(gif)
           and lib_post(b"", {"delete": "100," + str(j["id"])}) == (200, {"ok": True, "deleted": 2})
           and LIB["doc"]["items"] == [] and LIB["doc"]["used"] == 0)
