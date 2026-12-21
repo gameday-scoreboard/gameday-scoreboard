@@ -154,6 +154,11 @@ void ImprovBLEComponent::setup() {
     this->networks_answered_ = false;  // the next phone's first ask uses the last scan
     // Half a command from a phone that left must not prefix the next one's.
     this->incoming_data_.clear();
+    // The last answer stays readable on the characteristic, and the saved
+    // names (0xA0) are only for the phone that was there after the press:
+    // the next one starts with nothing to read.
+    if (this->rpc_response_ != nullptr)
+      this->rpc_response_->set_value(std::vector<uint8_t>{});
     // GAMEDAY: end
   });
   // GAMEDAY: begin
