@@ -231,16 +231,19 @@ A name can be up to 32 characters, fewer with accents, and the box stops there. 
 
 ## New router or Wi-Fi password
 
-When the panel loses its Wi-Fi for more than about 10 seconds, it covers the score and says **Lost Wi-Fi**, your network's name and **Trying again / Scan to fix** next to the QR code for the app. A shorter drop, like a mesh system moving the panel to another access point, never covers the score.
+When the panel loses its Wi-Fi for more than about 10 seconds, it covers the score and says **Can't find** your network, **Still trying.** and **New Wi-Fi? Press the top button**. When it can see your network and the password no longer works, it says **Can't join** your network and **Password changed?** instead. A shorter drop, like a mesh system moving the panel to another access point, never covers the score.
 
-1. About 30 seconds into the outage the panel turns Bluetooth back on and says **Press the top button**. Press it once. The screen switches to **Scan to fix**.
-2. Within 3 minutes, open the Game Day app and give the panel the new network or password, the same way as the first time.
+1. Press the top button once. The screen says **Got it! / Now open / the Game Day / app**, with a bar for the 3 minutes the press lasts. The panel turns Bluetooth back on about 30 seconds into the outage, so if it doesn't say **Got it!**, press again a moment later.
+2. Open the Game Day app. The panel says **Phone connected** and what to do on your phone: **Type the password** when the password changed, **Pick your Wi-Fi** when it can't see your network.
+3. Give it the new network or password, the same way as the first time. The panel says **Joining** and your network, then **Back on** your network, and the board comes back.
 
 The press keeps anyone nearby from moving your panel onto their own network while your Wi-Fi is down. A new panel, or one after Reset Wi-Fi, needs no press. On a DIY panel, press the board's **BOOT** button.
 
 Moving the panel to a new network while the old one still works, or the app can't find the panel? Hold the top button past 10 seconds and let go when the screen says **Let go to reset Wi-Fi**. The panel goes back to **Scan to set up**, and your team and settings stay. See [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi).
 
-If the app hands the panel a wrong password while it's in an outage, the panel goes back to the network it had. Without the app, join the panel's **Game Day** hotspot as above. It comes up within a few minutes of the panel losing Wi-Fi. Press the top button first: the screen then shows the hotspot's password. The password is new each time the panel loses its Wi-Fi, so if your phone remembers the hotspot from last time and can't join, forget that network on the phone and join again with the password on the screen.
+If the app hands the panel a wrong password while it's in an outage, the panel says **Didn't join** your network and **Check the password on your phone**, and goes back to the network it had.
+
+Without the app, press the top button, then wait about 20 seconds. The panel says **No app? / Scan to / connect / your phone** beside a QR code: scan it with your phone's camera to join the panel's own Wi-Fi, and the page that opens lets you pick your network. It takes turns with **Wi-Fi name:** and **Password:**, for a phone that won't scan. The hotspot comes up within a few minutes of the panel losing Wi-Fi. On a 64x64 panel there is no code to scan: join `Game Day` and the panel's six characters in your phone's Wi-Fi settings and type the password on the screen. The password is new each time the panel loses its Wi-Fi, so if your phone remembers the hotspot from last time and can't join, forget that network on the phone and join again with the password on the screen. It leaves the screen when the press's 3 minutes run out; press the top button again to see it.
 
 A panel that can't get back on its Wi-Fi restarts itself once, a minute into the outage, and not again however long the outage lasts. It never does that while you're connected to it from the app.
 

@@ -9,6 +9,7 @@
 #include <cstring>
 #include <string>
 
+#include "fix_step.h"
 #include "startup.h"
 
 using espn::BootLines;
@@ -24,6 +25,29 @@ using espn::OnWifi;
 using espn::OnWifiFacts;
 using espn::OnWifiScreen;
 using espn::TypedJoin;
+
+static_assert(espn::BOOT_BACK_ON_MS == wifi_list::FIX_BACK_ON_MS, "Back on shows as long as the step lasts");
+static_assert(espn::BOOT_CANT_JOIN_MS == wifi_list::FIX_DIDNT_JOIN_MS, "Didn't join shows as long as the step lasts");
+
+// The fix's step from the facts boot_refresh has, the way improv_ble's
+// fix_step() gathers them: a join is the app's, a typed network's or a
+// switch; a failed one is the app's or a switch's last failure, or a typed
+// network's while it says so.
+static uint8_t step_of(const OffWifiFacts &f, bool hotspot_client = false,
+                       wifi_list::LostReason reason = wifi_list::LostReason::UNKNOWN) {
+  wifi_list::FixFacts x;
+  x.saved = f.had_creds;
+  x.joining = f.provisioning || f.typed == TypedJoin::Show::JOINING;
+  x.pressed = f.pressed;
+  x.ble_link = f.app_linked;
+  x.hotspot_client = hotspot_client;
+  x.reason = reason;
+  x.now_ms = f.now_ms;
+  x.failed_ms = f.app_failed_ms > f.switch_failed_ms ? f.app_failed_ms : f.switch_failed_ms;
+  if (f.typed == TypedJoin::Show::FAILED)
+    x.failed_ms = f.now_ms;
+  return wifi_list::fix_step(x);
+}
 
 static int checks = 0, failures = 0;
 
@@ -43,8 +67,8 @@ static const char *name_of(OffWifi w) {
       return "CANT_JOIN";
     case OffWifi::WAITING:
       return "WAITING";
-    case OffWifi::LOST:
-      return "LOST";
+    case OffWifi::FIX:
+      return "FIX";
     case OffWifi::SETUP:
       return "SETUP";
     case OffWifi::CONNECTING:
@@ -82,16 +106,21 @@ struct Panel {
   bool in_setup = false;
   bool was_setup = false;
   bool provisioning = false;
-  // Bluetooth setup's button, and a phone connected over Bluetooth.
-  bool needs_press = false, pressed = false, app_linked = false;
-  std::string password_line = "pw K7MQ3XRD";
+  // Bluetooth setup's button, and a phone connected over Bluetooth or on
+  // the hotspot.
+  bool needs_press = false, pressed = false, app_linked = false, hotspot_client = false;
+  wifi_list::LostReason reason = wifi_list::LostReason::UNKNOWN;
+  std::string hotspot_pw = "K7MQ3XRD";
   uint32_t app_failed_ms = 0, switch_failed_ms = 0;
   std::string app_failed_ssid, switch_failed_ssid;
   const char *suffix = "2f6a70";
 
   bool had_creds = false;
+  bool join_fails = false;
   TypedJoin typed_join;
   BootQrTurns turns;
+  espn::PressClock press_clock;
+  espn::FixText text;
 
   Shot poll() {
     // The facts, as boot_refresh works them out.
@@ -122,21 +151,29 @@ struct Panel {
     f.needs_press = this->needs_press;
     f.pressed = this->pressed;
     f.app_linked = this->app_linked;
+    f.step = step_of(f, this->hotspot_client, this->reason);
+    f.join_fails = this->join_fails;
+    f.press_ms = this->press_clock.update(f.pressed, f.now_ms);
     Shot shot{espn::off_wifi_screen(f, this->wide), 0, {}};
+    const bool fix = shot.s.what == OffWifi::FIX;
+    if (fix && (shot.s.step == 1 || shot.s.step == 2))
+      this->join_fails = shot.s.step == 2;
     if (shot.s.what == OffWifi::SETUP)
       this->was_setup = true;
     shot.frame = this->turns.frame(this->now, shot.s.owner, shot.s.extra);
     // The one network the screen names.
     std::string name;
-    if (shot.s.what == OffWifi::TYPED_JOINING)
+    const bool joining = shot.s.joining || (fix && shot.s.step == 5);
+    const bool cant_join = shot.s.what == OffWifi::CANT_JOIN || (fix && shot.s.step == 7);
+    if (shot.s.what == OffWifi::TYPED_JOINING || (joining && shot.s.typed))
       name = this->typed_join.ssid();
-    else if (shot.s.what == OffWifi::CANT_JOIN)
+    else if (cant_join)
       name = shot.s.cant_join == CantJoin::SWITCH  ? this->switch_failed_ssid
              : shot.s.cant_join == CantJoin::TYPED ? std::string(this->typed_join.ssid())
                                                    : this->app_failed_ssid;
-    else if (shot.s.joining)
+    else if (joining)
       name = this->ssid;
-    else if (shot.frame == 2)
+    else if (shot.frame == 2 && shot.s.what == OffWifi::SETUP)
       name = this->suffix;
     else if (shot.s.what == OffWifi::SETUP)
       name = "";
@@ -144,7 +181,7 @@ struct Panel {
       name = this->saved.empty() ? this->ssid : this->saved;
     this->name_ = name;
     shot.l = espn::off_wifi_lines(shot.s, shot.frame, this->wide, this->now, this->name_.c_str(), "top button",
-                                  this->password_line.c_str());
+                                  &this->text, this->suffix, this->hotspot_pw.c_str());
     return shot;
   }
 
@@ -256,6 +293,7 @@ static void screens() {
     int owner;
     bool extra;
     bool side;
+    int step = 0;
   };
   using S = TypedJoin::Show;
   // now, provisioning, typed, app_failed, switch_failed, had_creds, ever, grace, has_sta, ap, in_setup
@@ -267,15 +305,15 @@ static void screens() {
       {"power cut boot at 3 min: still waiting", {180000, false, S::NONE, 0, 0, true, false, true, true, true, false},
        false, OffWifi::WAITING, false, 0, false, false},
       {"power cut boot past 3 min: lost", {180001, false, S::NONE, 0, 0, true, false, true, true, true, false},
-       true, OffWifi::LOST, false, espn::QR_LOST, false, true},
+       true, OffWifi::FIX, false, 0, false, false, 1},
       {"software restart at 31 s: lost, never waiting", {31000, false, S::NONE, 0, 0, true, false, false, true, false, false},
-       false, OffWifi::LOST, false, espn::QR_LOST, false, false},
+       false, OffWifi::FIX, false, 0, false, false, 1},
       {"a drop after joining: lost at once", {2000, false, S::NONE, 0, 0, true, true, true, true, false, false},
-       true, OffWifi::LOST, false, espn::QR_LOST, false, true},
+       true, OffWifi::FIX, false, 0, false, false, 1},
       {"lost with the hotspot up stays lost", {600000, false, S::NONE, 0, 0, true, true, true, true, true, false},
-       true, OffWifi::LOST, false, espn::QR_LOST, false, true},
-      {"the app handing over in an outage: Joining on lost", {600000, true, S::NONE, 0, 0, true, true, true, true, true, false},
-       true, OffWifi::LOST, true, 0, false, false},
+       true, OffWifi::FIX, false, 0, false, false, 1},
+      {"the app handing over in an outage: Joining", {600000, true, S::NONE, 0, 0, true, true, true, true, true, false},
+       true, OffWifi::FIX, false, 0, false, false, 5},
       {"a new panel: setup", {1000, false, S::NONE, 0, 0, false, false, true, false, false, false},
        true, OffWifi::SETUP, false, espn::QR_SETUP, false, true},
       {"a new panel with the hotspot up", {1000, false, S::NONE, 0, 0, false, false, true, false, true, false},
@@ -288,35 +326,37 @@ static void screens() {
        true, OffWifi::SETUP, true, 0, true, false},
       {"a network typed by hand", {1000, false, S::JOINING, 0, 0, false, false, true, true, true, false},
        true, OffWifi::TYPED_JOINING, false, 0, false, false},
-      {"typed beats lost", {600000, false, S::JOINING, 0, 0, true, true, true, true, true, false},
-       true, OffWifi::TYPED_JOINING, false, 0, false, false},
+      {"typed in an outage: Joining", {600000, false, S::JOINING, 0, 0, true, true, true, true, true, false},
+       true, OffWifi::FIX, false, 0, false, false, 5},
       {"a typed network failed", {1000, false, S::FAILED, 0, 0, false, false, true, true, true, false},
        true, OffWifi::CANT_JOIN, false, 0, false, false},
       {"the app's handover failed 29.5 s ago", {30500, false, S::NONE, 1000, 0, false, false, true, false, true, false},
        true, OffWifi::CANT_JOIN, false, 0, false, false},
       {"the app's handover failed 30 s ago: back to setup", {31000, false, S::NONE, 1000, 0, false, false, true, false, true, false},
        true, OffWifi::SETUP, false, espn::QR_SETUP, true, true},
-      {"Can't join beats lost", {600000, false, S::NONE, 590000, 0, true, true, true, false, true, false},
-       true, OffWifi::CANT_JOIN, false, 0, false, false},
-      {"a failed switch says Can't join", {600000, false, S::NONE, 0, 599000, true, true, true, true, false, false},
-       true, OffWifi::CANT_JOIN, false, 0, false, false},
+      {"the app's network failed in an outage: Didn't join", {600000, false, S::NONE, 590000, 0, true, true, true, false, true, false},
+       true, OffWifi::FIX, false, 0, false, false, 7},
+      {"a failed switch in an outage: Didn't join", {600000, false, S::NONE, 0, 599000, true, true, true, true, false, false},
+       true, OffWifi::FIX, false, 0, false, false, 7},
       {"not while the app is handing over again", {600000, true, S::NONE, 590000, 0, true, true, true, true, true, false},
-       true, OffWifi::LOST, true, 0, false, false},
+       true, OffWifi::FIX, false, 0, false, false, 5},
       {"a saved network, before the grace runs out, hotspot up: setup", {20000, false, S::NONE, 0, 0, true, false, true, true, true, false},
        false, OffWifi::SETUP, false, espn::QR_SETUP, true, false},
   };
   for (const Row &r : rows) {
-    const OffWifiScreen s = espn::off_wifi_screen(r.f, r.wide);
+    OffWifiFacts f = r.f;
+    f.step = step_of(f);
+    const OffWifiScreen s = espn::off_wifi_screen(f, r.wide);
     const bool ok = s.what == r.screen && s.joining == r.joining && s.owner == r.owner && s.extra == r.extra &&
-                    s.side == r.side;
+                    s.side == r.side && s.step == r.step;
     if (!ok)
-      std::printf("  %s: got %s joining %d owner %d extra %d side %d\n", r.what, name_of(s.what), s.joining, s.owner,
-                  s.extra, s.side);
+      std::printf("  %s: got %s joining %d owner %d extra %d side %d step %d\n", r.what, name_of(s.what), s.joining,
+                  s.owner, s.extra, s.side, s.step);
     check(ok, r.what);
   }
   {
     // Which network Can't join names, and how it says it.
-    OffWifiFacts f{600000, false, TypedJoin::Show::FAILED, 590000, 599000, true, true, true, true, true, false};
+    OffWifiFacts f{600000, false, TypedJoin::Show::FAILED, 590000, 599000, false, false, true, true, true, false};
     check(espn::off_wifi_screen(f, true).cant_join == CantJoin::SWITCH, "a failed switch is named first");
     f.switch_failed_ms = 0;
     check(espn::off_wifi_screen(f, true).cant_join == CantJoin::TYPED, "then a network typed by hand");
@@ -436,8 +476,8 @@ static void stories() {
     check(p.hold(180500, [](const Shot &s) { return s.s.what == OffWifi::WAITING && !s.l.qr; }),
           "waiting to 3 minutes, the hotspot up or not, no QR");
     check(p.hold(60 * 60000, [](const Shot &s) {
-      return s.s.what == OffWifi::LOST && s.says("Lost Wi-Fi", "Home", "Trying again", "Scan to fix");
-    }), "then Lost for the rest of the hour");
+      return s.s.what == OffWifi::FIX && s.says("Can't find", "Home", "Press the", "top button") && !s.l.qr;
+    }), "then can't find it for the rest of the hour, no QR");
   }
   {
     // The offline restart in between, 128 px: Lost, the restart, Connecting
@@ -448,8 +488,10 @@ static void stories() {
     p.ssid = p.saved = p.joined = "Home";
     p.ever_connected = true;
     p.now = 600000;
-    check(p.hold(660000, [](const Shot &s) { return s.s.what == OffWifi::LOST && s.l.qr && s.s.side; }),
-          "a drop: Lost at once, QR beside it");
+    check(p.hold(660000, [](const Shot &s) {
+      return s.s.what == OffWifi::FIX && !s.l.qr && s.l.lead &&
+             s.says("Can't find Home", "Still trying.", "New Wi-Fi? Press", "the top button");
+    }), "a drop: can't find it at once, full width, no QR");
     Panel r;  // the restart: a software one, so no power cut grace
     r.wide = true;
     r.has_sta = true;
@@ -460,8 +502,8 @@ static void stories() {
       return s.s.what == OffWifi::CONNECTING && s.says("Connecting to", "Home", "", "");
     }), "after the restart: Connecting for 30 s");
     r.ap_active = true;
-    check(r.hold(30 * 60000, [](const Shot &s) { return s.s.what == OffWifi::LOST; }),
-          "then Lost for half an hour, never Waiting");
+    check(r.hold(30 * 60000, [](const Shot &s) { return s.s.what == OffWifi::FIX && s.s.step == 1; }),
+          "then lost for half an hour, never Waiting");
   }
   {
     // A failed app handover in the middle of an outage, 64 px: Can't join,
@@ -472,63 +514,158 @@ static void stories() {
     p.ever_connected = true;
     p.ap_active = true;
     p.now = 600000;
-    check(p.hold(620000, [](const Shot &s) { return s.s.what == OffWifi::LOST; }),
-          "mid-outage handover: Lost before the app starts");
+    check(p.hold(620000, [](const Shot &s) { return s.s.what == OffWifi::FIX && s.s.step == 1; }),
+          "mid-outage handover: lost before the app starts");
     p.provisioning = true;
     p.ssid = "New router";
     check(p.hold(640000, [](const Shot &s) {
-      return s.s.what == OffWifi::LOST && s.s.joining && s.says("Joining", "New router", "", "");
+      return s.s.what == OffWifi::FIX && s.s.step == 5 && s.says("Joining", "New router", "", "") && s.l.busy;
     }), "the app hands over a new router's network: Joining");
     p.provisioning = false;
     p.has_sta = false;
     p.ssid.clear();
     p.app_failed_ms = p.now;
     p.app_failed_ssid = "New router";
-    check(p.hold(670000, [](const Shot &s) { return s.s.what == OffWifi::CANT_JOIN; }), "Can't join for 30 s");
+    check(p.hold(670000, [](const Shot &s) {
+      return s.s.step == 7 && s.says("Didn't join", "New router", "Check the", "password");
+    }), "Didn't join for 30 s");
     check(p.hold(30 * 60000, [](const Shot &s) {
-      return s.s.what == OffWifi::LOST && s.says("Lost Wi-Fi", "Home", "Trying again", "Scan to fix");
-    }), "then Lost, naming the saved network, never setup");
+      return s.s.what == OffWifi::FIX && s.says("Can't find", "Home", "Press the", "top button");
+    }), "then lost, naming the saved network, never setup");
   }
   {
-    // An outage with no phone app, 64 px: press the button, then the
-    // hotspot and its password take a turn, until the 3 minutes run out or a
-    // phone connects over Bluetooth.
+    // Router off, 128 px, nobody with the app: press the button, the app's
+    // link, then after 20 s the hotspot's join code and its name and
+    // password, until the 3 minutes run out.
+    Panel p;
+    p.wide = true;
+    p.has_sta = true;
+    p.ssid = p.saved = p.joined = "Home";
+    p.ever_connected = true;
+    p.reason = wifi_list::LostReason::NOT_SEEN;
+    p.now = 600000;
+    const auto shows_pw = [](const Shot &s) {
+      for (int i = 0; i < 4; i++)
+        if (s.line(i) == "K7MQ3XRD")
+          return true;
+      return false;
+    };
+    check(p.hold(630000, [](const Shot &s) {
+      return s.s.step == 1 && s.says("Can't find Home", "Still trying.", "New Wi-Fi? Press", "the top button") &&
+             !s.l.qr && s.l.lead && s.l.busy;
+    }), "step 1: can't find it, no QR");
+    p.needs_press = true;
+    p.ap_active = true;
+    check(p.hold(700000, [&](const Shot &s) { return s.s.step == 1 && !shows_pw(s); }),
+          "the hotspot is up and its password isn't shown before the press");
+    p.needs_press = false;
+    p.pressed = true;
+    check(p.hold(720000, [](const Shot &s) {
+      return s.s.step == 3 && s.says("Got it!", "Now open", "the Game Day", "app") && s.l.qr &&
+             s.l.code == espn::QR_CODE_LOST && s.s.side && !s.l.busy && s.l.left > 88;
+    }), "step 3: the app's link beside Got it for 20 s, the 3 minutes as a bar");
+    check(p.hold(725000, [](const Shot &s) {
+      return s.s.owner == espn::QR_LOST_JOIN && s.l.side == 0 && !s.l.qr &&
+             s.says("Wi-Fi name:", "Game Day 2f6a70", "Password:", "K7MQ3XRD");
+    }), "then the hotspot's name and password, full width, 5 s");
+    check(p.hold(733000, [](const Shot &s) {
+      return s.says("No app?", "Scan to", "connect", "your phone") && s.l.qr && s.l.code == espn::QR_CODE_WIFI &&
+             s.s.side && s.l.side < 0;
+    }), "then the join code beside No app?, 8 s");
+    check(p.hold(780000, [](const Shot &s) { return s.s.step == 3 && s.l.left >= 0 && s.l.left < 90; }),
+          "the bar shrinks");
+    p.hotspot_client = true;
+    check(p.hold(800000, [&](const Shot &s) {
+      return s.s.step == 4 && s.says("Phone connected", "Pick your Wi-Fi", "on your phone", "") && !s.l.qr &&
+             !shows_pw(s) && s.l.left < 0;
+    }), "a phone on the hotspot: step 4, pick a network, no code, no password");
+    p.hotspot_client = false;
+    p.pressed = false;
+    p.needs_press = true;
+    check(p.hold(900000, [&](const Shot &s) { return s.s.step == 1 && !shows_pw(s); }),
+          "the 3 minutes are up: press again");
+    // Pressed again, but the hotspot isn't up: the app's link only.
+    p.needs_press = false;
+    p.pressed = true;
+    p.ap_active = false;
+    p.press_clock = espn::PressClock();
+    check(p.hold(960000, [&](const Shot &s) { return s.s.owner == espn::QR_LOST && !shows_pw(s); }),
+          "no hotspot, no join code");
+  }
+  {
+    // The same on 64 px: the link takes turns with Got it, then after 20 s
+    // the name and the password take a turn each; never a join code.
     Panel p;
     p.has_sta = true;
     p.ssid = p.saved = p.joined = "Home";
     p.ever_connected = true;
-    p.now = 600000;
-    const auto shows_pw = [](const Shot &s) { return s.line(3).rfind("pw ", 0) == 0; };
-    check(p.hold(630000, [](const Shot &s) { return s.says("Lost Wi-Fi", "Home", "Trying again", "Scan to fix"); }),
-          "no Bluetooth yet: trying again");
-    p.needs_press = true;
     p.ap_active = true;
-    check(p.hold(700000, [](const Shot &s) { return s.says("Lost Wi-Fi", "Home", "Press the", "top button"); }),
-          "no press: the hotspot is up and its password isn't shown");
-    p.needs_press = false;
     p.pressed = true;
+    p.now = 600000;
+    check(p.hold(605000, [](const Shot &s) { return s.says("Got it!", "Now open", "the Game Day", "app") && !s.l.qr; }),
+          "64: Got it, 5 s");
+    check(p.hold(613000, [](const Shot &s) { return s.l.qr && s.l.code == espn::QR_CODE_LOST; }), "64: the link, 8 s");
+    check(p.hold(620000, [](const Shot &s) { return s.s.owner == espn::QR_LOST; }), "64: round, until 20 s");
     p.turns = BootQrTurns();
-    check(p.hold(713000, [](const Shot &s) { return s.says("Lost Wi-Fi", "Home", "Trying again", "Scan to fix"); }),
-          "pressed: text and QR first");
-    check(p.hold(718000, [](const Shot &s) {
-      return s.frame == 2 && s.says("Join Wi-Fi", "Game Day", "2f6a70", "pw K7MQ3XRD") && !s.l.qr;
-    }), "then the hotspot and its password for 5 s");
+    bool name = false, pw = false, wifi_code = false;
+    p.hold(660000, [&](const Shot &s) {
+      name |= s.says("Wi-Fi name:", "Game Day", "2f6a70", "");
+      pw |= s.says("Password:", "K7MQ3XRD", "", "");
+      wifi_code |= s.l.qr && s.l.code == espn::QR_CODE_WIFI;
+      return true;
+    });
+    check(name && pw && !wifi_code, "64: the name and the password take turns, no join code");
     p.app_linked = true;
-    check(p.hold(760000, [&](const Shot &s) { return !shows_pw(s) && s.frame != 2; }),
-          "a phone on Bluetooth: no password");
-    p.app_linked = false;
-    p.provisioning = true;
-    check(p.hold(780000, [&](const Shot &s) { return s.s.joining && !shows_pw(s); }), "the app hands over: Joining");
-    p.provisioning = false;
-    p.pressed = false;
-    p.needs_press = true;
-    check(p.hold(900000, [](const Shot &s) { return s.says("Lost Wi-Fi", "Home", "Press the", "top button"); }),
-          "the 3 minutes are up: press again");
-    // The button is pressed but the hotspot isn't up: nothing to join yet.
-    p.needs_press = false;
+    check(p.hold(680000, [](const Shot &s) { return s.says("Connected!", "Look at", "your phone", ""); }),
+          "64: a phone on Bluetooth after the press");
+  }
+  {
+    // Password changed, 128 px: two failed joins say so, the press, a phone
+    // over Bluetooth, the app's network, back on.
+    Panel p;
+    p.wide = true;
+    p.has_sta = true;
+    p.ssid = p.saved = p.joined = "Home";
+    p.ever_connected = true;
+    p.ap_active = true;
+    p.now = 600000;
+    check(p.hold(610000, [](const Shot &s) { return s.s.step == 1; }), "unknown at first: step 1");
+    p.reason = wifi_list::LostReason::JOIN_FAILS;
+    check(p.hold(640000, [](const Shot &s) {
+      return s.s.step == 2 && s.says("Can't join Home", "Password changed?", "Press the top button", "") && s.l.lead;
+    }), "step 2: can't join, password changed");
+    p.app_linked = true;
+    check(p.hold(650000, [](const Shot &s) { return s.s.step == 2; }), "a phone before the press: still press");
     p.pressed = true;
-    p.ap_active = false;
-    check(p.hold(960000, [&](const Shot &s) { return s.frame != 2 && !shows_pw(s); }), "no hotspot, no hotspot turn");
+    check(p.hold(700000, [](const Shot &s) {
+      return s.s.step == 4 && s.says("Phone connected", "Type the password", "for Home", "on your phone") && !s.l.qr;
+    }), "step 4 from step 2: type the password");
+    p.reason = wifi_list::LostReason::UNKNOWN;  // the handover starts the reason over
+    p.provisioning = true;
+    check(p.hold(710000, [](const Shot &s) { return s.s.step == 5 && s.says("", "Joining Home", "", "") && s.l.busy; }),
+          "step 5: Joining on one line");
+    p.provisioning = false;
+    p.app_failed_ms = p.now;
+    p.app_failed_ssid = "Home";
+    check(p.hold(740000, [](const Shot &s) {
+      return s.s.step == 7 && s.says("Didn't join Home", "Check the password", "on your phone", "") && s.l.lead;
+    }), "step 7: didn't join, 30 s");
+    check(p.hold(760000, [](const Shot &s) {
+      return s.s.step == 4 && s.says("Phone connected", "Type the password", "for Home", "on your phone");
+    }), "then step 4 again while the phone stays, still the password");
+  }
+  {
+    // A press in the power cut wait ends it (fix step 3), 128 px.
+    Panel p;
+    p.wide = true;
+    p.has_sta = true;
+    p.ssid = p.saved = "Home";
+    p.ap_active = true;
+    p.now = 100000;
+    check(p.hold(101000, [](const Shot &s) { return s.s.what == OffWifi::WAITING; }), "waiting at 100 s");
+    p.pressed = true;
+    check(p.hold(110000, [](const Shot &s) { return s.s.step == 3 && s.says("Got it!", "Now open", "the Game Day", "app"); }),
+          "the press ends the wait: Got it");
   }
 }
 
@@ -558,12 +695,25 @@ static void qr_links() {
   check(std::strcmp(url, "untouched") == 0, "a refusal writes nothing");
   check(espn::lost_wifi_link(url, 43, "gameday-2f6a70"), "exactly room");
 
+  // The hotspot's join code, written out by hand.
+  check(espn::wifi_join_qr(url, sizeof(url), "2f6a70", "K7MQ3XRD") &&
+            std::strcmp(url, "WIFI:T:WPA;S:Game Day 2f6a70;P:K7MQ3XRD;;") == 0,
+        "the join code names the hotspot and its password");
+  check(std::strlen(url) == 41, "and is 41 bytes, inside what a 2 px a module QR fits");
+  std::strcpy(url, "untouched");
+  check(!espn::wifi_join_qr(url, sizeof(url), "2f6a70", ""), "no password: no code");
+  check(!espn::wifi_join_qr(url, sizeof(url), "2f6a70", "K7MQ3XR;"), "a character outside the alphabet");
+  check(!espn::wifi_join_qr(url, sizeof(url), "2f6a7", "K7MQ3XRD"), "a short suffix");
+  check(std::strcmp(url, "untouched") == 0, "a refusal writes nothing");
+  check(!espn::wifi_join_qr(url, 41, "2f6a70", "K7MQ3XRD") && url[0] == '\0', "no room for the end byte");
+  check(espn::wifi_join_qr(url, 42, "2f6a70", "K7MQ3XRD"), "exactly room");
+
   // The QR's owner is whoever the last turn was for, which is how the QR
   // knows it is Lost Wi-Fi's.
   BootQrTurns t;
   check(t.owner() == espn::QR_NONE, "no run yet");
   t.frame(1000, espn::QR_LOST, false);
-  check(t.owner() == espn::QR_LOST, "Lost Wi-Fi's run");
+  check(t.owner() == espn::QR_LOST, "the fix's run after the press");
   t.frame(1500, espn::QR_SETUP, true);
   check(t.owner() == espn::QR_SETUP, "setup's run, with the hotspot turn");
   t.frame(2000, espn::QR_NONE, false);
@@ -611,6 +761,12 @@ static void joins() {
        false, true, true, false, false, false, false, true, 12000},
       {"a typed name matched only when on a network", {"", "", "", "", false, false, true, true, false},
        false, false, false, false, false, false, false, false, 0},
+      {"back on after a fix the screen showed: Back on, 5 s", {"Home", "Home", "", "", false, false, true, true, true, true},
+       true, false, false, false, false, false, false, false, 5000},
+      {"the app's new router ends a fix: Back on, not the moment", {"New", "Home", "New", "", false, false, true, true, false, true},
+       false, true, false, false, false, false, false, false, 5000},
+      {"a fix on the hotspot page: Back on, then the panel's QR", {"Home", "Home", "", "Home", false, false, true, true, false, true},
+       true, false, false, true, true, true, true, false, 50000},
   };
   for (const Row &r : rows) {
     const Join j = espn::boot_join(r.f);
@@ -621,6 +777,7 @@ static void joins() {
       std::printf("  %s: same %d app %d moment %d hotspot %d save %d invite %d qr %d addr %d hide %u\n", r.what, j.same,
                   j.app, j.moment, j.hotspot_setup, j.save, j.invite, j.qr, j.addr, hide);
     check(ok, r.what);
+    check(j.back_on == r.f.fix, "Back on only after a fix the screen showed");
   }
 }
 
@@ -758,6 +915,10 @@ struct OnPanel {
   std::string joined_ssid;
   uint32_t ip_shown_ms = 0, joined_until = 0, hide_at = 0, hold_since = 0;
   bool invite = false, qr = false, addr = false, hidden = false;
+  // A step of the Wi-Fi fix showed off Wi-Fi, and when Back on ends.
+  bool fix_shown = false;
+  uint32_t back_on_until = 0;
+  espn::FixText text;
   BootQrTurns turns;
 
   // Off Wi-Fi with the screen off_wifi_screen picks, and what that screen
@@ -766,6 +927,8 @@ struct OnPanel {
     this->ip_shown_ms = this->hold_since = this->joined_until = this->hide_at = 0;
     this->hidden = false;
     const OffWifi what = espn::off_wifi_screen(f, this->wide).what;
+    if (what == OffWifi::FIX)
+      this->fix_shown = true;
     if (what == OffWifi::SETUP) {
       this->was_setup = true;
       if (this->flash.hotspot_setup) {
@@ -802,7 +965,9 @@ struct OnPanel {
     if (this->ip_shown_ms == 0) {
       join = espn::boot_join({ssid, this->joined_ssid.c_str(), this->app_ssid.c_str(), this->typed_ssid.c_str(),
                               this->was_setup, this->flash.hotspot_setup, this->flash.invited, this->setup_done,
-                              this->show_address});
+                              this->show_address, this->fix_shown});
+      this->fix_shown = false;
+      this->back_on_until = join.back_on ? this->now + espn::BOOT_BACK_ON_MS : 0;
       if (join.save) {
         this->flash.hotspot_setup = join.hotspot_setup;
         this->flash.writes++;
@@ -818,7 +983,7 @@ struct OnPanel {
     }
     s = espn::on_wifi_screen({this->joined_until != 0, false, this->captive, this->hold_since != 0, this->invite,
                               this->qr, this->addr, this->flash.invited, this->flash.hotspot_setup,
-                              this->invite && this->dark},
+                              this->invite && this->dark, this->now < this->back_on_until},
                              this->wide);
     if (s.mark_invited) {
       this->flash.invited = true;
@@ -828,7 +993,8 @@ struct OnPanel {
     frame = this->turns.frame(this->now, s.owner, s.extra);
     BootAddress a;
     espn::boot_address(a, "gameday-2f6a70", "192.168.1.63");
-    l = espn::on_wifi_lines(s, frame, this->wide, a, "Bears");
+    l = s.what == OnWifi::BACK_ON ? espn::back_on_lines(this->wide, ssid, this->text)
+                                  : espn::on_wifi_lines(s, frame, this->wide, a, "Bears");
     if (this->ip_shown_ms == 0) {
       this->ip_shown_ms = this->now;
       const uint32_t ms = espn::join_hide_ms(join);
@@ -890,7 +1056,7 @@ static void on_wifi_stories() {
       return shown && s.what == OnWifi::JOINED && says(l, "", "", "", "") && !l.qr;
     }), "hotspot: joined, the moment covers the lines");
     check(flash.hotspot_setup && !flash.invited && flash.writes == 1, "hotspot: the setup is saved at the join");
-    check(p.off(dropped) == OffWifi::LOST, "hotspot: the drop is Lost, not setup");
+    check(p.off(dropped) == OffWifi::FIX, "hotspot: the drop is the fix's first step, not setup");
     check(flash.hotspot_setup && !flash.invited, "hotspot: the drop keeps the flag");
     OnPanel r(flash);
     r.setup_done = false;
@@ -956,8 +1122,17 @@ static void on_wifi_stories() {
           "then the board");
     p.off(dropped);
     p.now += 10000;
-    check(p.hold("Home", p.now + 500, flash_loading) && p.hold("Home", p.now + 10000, gone),
-          "back on the same network: the board at once");
+    check(p.hold("Home", p.now + 5000, [](bool shown, const OnWifiScreen &s, int, const BootLines &l) {
+      return shown && s.what == OnWifi::BACK_ON && says(l, "Back on", "Home", "", "") && !l.qr && !l.busy;
+    }), "back on the same network after the drop showed: Back on for 5 s");
+    check(p.hold("Home", p.now + 10000, gone), "then the board");
+    p.wide = true;
+    p.off(dropped);
+    p.now += 10000;
+    check(p.hold("Home", p.now + 5000, [](bool shown, const OnWifiScreen &s, int, const BootLines &l) {
+      return shown && s.what == OnWifi::BACK_ON && says(l, "", "Back on Home", "", "");
+    }), "on 128 px: Back on <network> on one line");
+    p.wide = false;
   }
   {
     // The board isn't ready when the screen would hide: Loading until it is,

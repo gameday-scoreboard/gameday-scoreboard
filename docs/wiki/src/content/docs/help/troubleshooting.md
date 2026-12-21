@@ -43,15 +43,15 @@ Stay on the panel's **Game Day** network, open a browser and go to `http://192.1
 
 **Why:** most phones open the setup page by themselves when they join, but laptops often don't, and a VPN can stop it. The panel's hotspot is always at 192.168.4.1. On a panel that was set up before, that address alone opens the device page instead, so add `/wifi` for the setup page.
 
-## The panel says Lost Wi-Fi
+## The panel says Can't find or Can't join your Wi-Fi
 
-If your router restarted or the internet dropped, wait. The panel rejoins by itself when the network comes back and the score returns.
+If your router restarted or the internet dropped, wait. The panel rejoins by itself when the network comes back, says **Back on** your network and the score returns.
 
-If you changed your router or your Wi-Fi password, open the Game Day app and give the panel the new network or password, the same way as the first time. Without the app, join the panel's **Game Day** hotspot once it comes up, within a few minutes. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password).
+If you changed your router or your Wi-Fi password, press the top button once, then open the Game Day app and give the panel the new network or password, the same way as the first time. Without the app, join the panel's **Game Day** hotspot once it comes up, within a few minutes. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password).
 
 **Why:** the panel says so when it has been off its network for more than about 10 seconds. It turns Bluetooth back on so the app can reach it, and restarts itself once, a minute into the outage.
 
-Right after a power cut, the panel says **Waiting for** your network and **Power cut? Routers take a few minutes to start** instead, while your router starts. Wait. The panel joins by itself once the router is back, and only says **Lost Wi-Fi** if it still can't after 3 minutes.
+Right after a power cut, the panel says **Waiting for** your network and **Power cut? Routers take a few minutes to start** instead, while your router starts. Wait. The panel joins by itself once the router is back, and only says **Can't find** or **Can't join** if it still can't after 3 minutes.
 
 ## The panel says Can't reach ESPN
 

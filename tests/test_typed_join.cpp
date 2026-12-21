@@ -31,8 +31,10 @@ int main() {
     check(j.update(69999, true, "Home", "wrong", true) == Show::JOINING, "Joining for 30 s");
     check(j.update(70000, true, "Home", "wrong", true) == Show::FAILED, "Can't join at 30 s");
     check(j.update(99999, true, "", "", false) == Show::FAILED, "for 30 s");
+    check(j.failed_ms() == 70000, "failed at 70 s, for the fix's step");
     check(std::string(j.ssid()) == "Home", "Can't join names the network typed");
     check(j.update(100000, true, "Home", "wrong", true) == Show::NONE, "then back to the setup lines");
+    check(j.failed_ms() == 0, "no failure once it stops saying so");
     check(j.update(900000, true, "Home", "wrong", true) == Show::NONE, "and it stays there while it keeps trying");
     check(j.update(900500, true, "Home", "right", true) == Show::JOINING, "a new password is a new try");
     j.clear();

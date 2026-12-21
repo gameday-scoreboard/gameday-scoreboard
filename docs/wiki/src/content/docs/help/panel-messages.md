@@ -13,7 +13,7 @@ Pick the picture that matches the screen.
 
 <div class="not-content" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:1rem 0 1.5rem">
 <a href="#while-it-starts-and-sets-up" style="text-decoration:none;color:inherit"><img src="/panel-help/setup.png" alt="The panel showing Scan to set up and a QR code" width="512" height="256" style="width:100%;height:auto;border-radius:6px"><strong>Ready to set up</strong><br><small>Scan to set up and a QR code: new or reset, not on Wi-Fi yet</small></a>
-<a href="#when-the-wi-fi-is-the-problem" style="text-decoration:none;color:inherit"><img src="/panel-help/wifi-lost.png" alt="The panel showing Lost Wi-Fi, the network name and a QR code" width="512" height="256" style="width:100%;height:auto;border-radius:6px"><strong>Lost its Wi-Fi</strong><br><small>Set up before, can't reach your Wi-Fi now</small></a>
+<a href="#when-the-wi-fi-is-the-problem" style="text-decoration:none;color:inherit"><img src="/panel-help/wifi-lost.png" alt="The panel showing Can't find, the network name, Still trying and New Wi-Fi? Press the top button" width="512" height="256" style="width:100%;height:auto;border-radius:6px"><strong>Lost its Wi-Fi</strong><br><small>Set up before, can't reach your Wi-Fi now</small></a>
 <a href="/help/troubleshooting/#the-screen-is-dark" style="text-decoration:none;color:inherit"><img src="/panel-help/dark.png" alt="A dark panel" width="512" height="256" style="width:100%;height:auto;border-radius:6px"><strong>A dark screen</strong><br><small>Turned off, no power, or its night schedule</small></a>
 <a href="#red-green-blue-and-white-screens" style="text-decoration:none;color:inherit"><img src="/panel-help/color-test.png" alt="The panel lit red, green, blue and white" width="512" height="256" style="width:100%;height:auto;border-radius:6px"><strong>The color test</strong><br><small>Red, green, blue, white, at each power-up until the button is pressed</small></a>
 </div>
@@ -43,7 +43,7 @@ These show on the start-up screen, under **GAME DAY**. On the 128x64 panel the Q
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
-| **Can't join**, a network name, **Check the name and password in the app** (**Check the name and password** for a network typed on the hotspot page or sent over USB, **Check name / and password** on a 64x64 panel) | The network the panel was just given didn't work: the name or the password is wrong, or the panel can't see that network. It shows for 30 seconds. | Check both in the app, which asks for them again, or type them again on the hotspot page. After a Wi-Fi reset, close the app instead and the panel goes back to its saved networks a minute later. |
+| **Can't join**, a network name, **Check the name and password in the app** (**Check the name and password** for a network typed on the hotspot page or sent over USB, **Check name / and password** on a 64x64 panel) | During first setup or after a Wi-Fi reset, the network the panel was just given didn't work: the name or the password is wrong, or the panel can't see that network. It shows for 30 seconds. | Check both in the app, which asks for them again, or type them again on the hotspot page. After a Wi-Fi reset, close the app instead and the panel goes back to its saved networks a minute later. |
 
 After **Can't join**, a new panel goes back to **Scan to set up**.
 
@@ -61,14 +61,25 @@ These show while setup is open on the device page or in the app, once the panel 
 
 ## When the Wi-Fi is the problem
 
-| The panel says | What it means | What to do |
-| --- | --- | --- |
-| **Lost Wi-Fi**, your network's name, **Trying again / Scan to fix** or **Press the top button**, with a QR code | The panel has been off its Wi-Fi for more than about 10 seconds. It keeps trying to rejoin. | If the router or internet is down, wait: the panel rejoins by itself. If you changed the router or the password, press the top button once, then give the panel the new one in the app, or hold the button on top of the scoreboard 10 seconds to reset its Wi-Fi. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password). |
-| **Join Wi-Fi / Game Day / 2f6a70 / pw** and eight letters and numbers, taking turns with **Lost Wi-Fi** | You pressed the top button, and the panel's own hotspot is up, named `Game Day 2f6a70`. The eight characters are its password, new each time the panel loses its Wi-Fi. | Without the app, join that network from any phone or laptop and type the password. If the phone says the password is wrong, it remembers an old one: forget the network and join again. With the app you don't need it. |
+A panel that was on your Wi-Fi and lost it walks you through the fix on its screen, one step at a time, and the Game Day app shows the same words at each step. The panel shows no QR code until you press the top button, and none once your phone is connected. Your network's name stands in for `HarveyIoT` here. On a 64x64 panel the words are shorter, and the hotspot's name and password show as words only, with no code to scan.
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
-| **Waiting for** and a network name, with **Power cut? Routers take a few minutes to start** | The panel just started and hasn't found its Wi-Fi yet. After a power cut the panel is up in seconds, and the router takes a few minutes. | Wait. The panel joins by itself once the router is back. If it still can't after 3 minutes, it says **Lost Wi-Fi**. |
+| **Can't find HarveyIoT / Still trying. / New Wi-Fi? Press / the top button** (**Can't find / HarveyIoT / Press the / top button** on a 64x64 panel) | The panel has been off its Wi-Fi for more than about 10 seconds, and it can't see your network. Most often the router is off or restarting. It keeps trying. | If the router or internet is down, wait: the panel rejoins by itself. If you have a new router, press the top button once. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password). |
+| **Can't join HarveyIoT / Password changed? / Press the top button** (**Can't join / HarveyIoT / Press the / top button** on a 64x64 panel) | The panel can see your network, and joining it fails, again and again. Most often its password changed. | Press the top button once, then give the panel the new password. |
+| **Got it! / Now open / the Game Day / app**, with a QR code and a bar that shrinks | You pressed the top button. For 3 minutes, the bar, the app can give the panel a network. The QR code opens the app, or a page about the fix on a phone without it. | Open the Game Day app on your phone. |
+| **No app? / Scan to / connect / your phone**, with a QR code, taking turns with **Wi-Fi name: / Game Day 2f6a70 / Password:** and eight letters and numbers | About 20 seconds after the press, with no phone connected yet. The QR code joins your phone to the panel's own Wi-Fi, named `Game Day 2f6a70`. The eight characters are its password, new each time the panel loses its Wi-Fi. On a 64x64 panel the name and the password take turns with **Got it!** and its QR code. | Without the app, scan the code with your phone's camera, or join that network in your phone's Wi-Fi settings and type the password. A page opens where you pick your network. If the phone says the password is wrong, it remembers an old one: forget the network and join again. With the app you don't need it. |
+| **Phone connected / Type the password / for HarveyIoT / on your phone** (**Connected! / Look at / your phone** on a 64x64 panel) | Your phone is connected to the panel, in the app or on the panel's own Wi-Fi, and the panel couldn't join because of the password. | Type your network's password on your phone. |
+| **Phone connected / Pick your Wi-Fi / on your phone** (**Connected! / Look at / your phone** on a 64x64 panel) | Your phone is connected to the panel, and the panel couldn't see your network. | Pick your network on your phone, or close the app if your router was only off: the panel rejoins by itself. |
+| **Joining HarveyIoT** (**Joining / HarveyIoT** on a 64x64 panel) | The panel is joining the network you gave it. | Wait. If the name is wrong, pick again on your phone. |
+| **Didn't join HarveyIoT / Check the password / on your phone** (**Didn't join / HarveyIoT / Check the / password** on a 64x64 panel) | The network you gave the panel didn't work. It shows for 30 seconds, then the panel asks again while your phone stays connected. | Check the password on your phone and send it again. |
+| **Back on HarveyIoT** (**Back on / HarveyIoT** on a 64x64 panel) | The panel is on your Wi-Fi again, by itself or after you gave it a network. It shows for about 5 seconds, then the board comes back. | Nothing. |
+
+The press lasts 3 minutes. Once the bar runs out, the hotspot's password leaves the screen and the panel says to press the top button again. Press it again to see the password.
+
+| The panel says | What it means | What to do |
+| --- | --- | --- |
+| **Waiting for** and a network name, with **Power cut? Routers take a few minutes to start** | The panel just started and hasn't found its Wi-Fi yet. After a power cut the panel is up in seconds, and the router takes a few minutes. | Wait. The panel joins by itself once the router is back. If it still can't after 3 minutes, it says **Can't find** or **Can't join** and your network. With a new router or password, press the top button: the panel stops waiting and says **Got it!**. |
 | **Wi-Fi needs sign-in / use home or a hotspot**, with a QR code, or **Wi-Fi needs a sign-in** on the board | The network wants a sign-in on a web page, like many bar, hotel and dorm networks. The panel can't sign in. | Set it up on a home network or a phone hotspot. The message goes by itself once scores come through. |
 
 ## On the scoreboard
@@ -100,7 +111,7 @@ These show on the board or in the ticker.
 
 Your own [message card](/using/messages/) also steps aside while three reads from ESPN in a row have failed (**no update** in the ticker), while the Wi-Fi wants a sign-in, and while the panel says **No internet**.
 
-A running [effect](/using/effects/) gives the screen back for **Lost Wi-Fi**, **Wi-Fi needs sign-in**, **No internet**, the heat and power marks, a banner, the button's address and a firmware install: the panel puts **Showing** back to the Scoreboard, the board shows the line, and the device page and Home Assistant show the page change.
+A running [effect](/using/effects/) gives the screen back when the Wi-Fi is lost, **Wi-Fi needs sign-in**, **No internet**, the heat and power marks, a banner, the button's address and a firmware install: the panel puts **Showing** back to the Scoreboard, the board shows the line, and the device page and Home Assistant show the page change.
 
 **Can't reach ESPN** also shows in Favorite teams until ESPN has answered for every favorite, not only the first, and after **No live NFL games, showing CHI** when your team's card can't be read. The panel says **No upcoming game** only once ESPN itself has answered that there is none, so a panel that can't reach ESPN for days keeps saying **Can't reach ESPN**.
 
