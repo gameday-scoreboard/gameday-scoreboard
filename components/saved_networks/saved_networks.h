@@ -209,8 +209,9 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // from_page: the page that waits for the join is asking. Safe from the HTTP
   // task.
   HotspotFix hotspot_fix(bool from_page);
-  // A join was refused over its password. Two in a row on the network typed on
-  // the hotspot page end its minute early. Called on the event task.
+  // A join was refused over its password. For the network typed on the hotspot
+  // page, the first one has it tried again at once and the second ends its
+  // minute early. Called on the event task.
   void note_password_refused();
   // ESPHome takes the hotspot down as the panel joins. True when it stays up
   // a little longer, for the page to say so; end_hotspot_hold_() takes it down
@@ -265,6 +266,7 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   void fallback_timeout_();
   wifi::WiFiAP fallback_ap_();  // fallback_to_ for set_sta(); main loop only
   void hotspot_timeout_();
+  void hotspot_try_again_();
   void end_hotspot_hold_();  // main loop only
 
   NetworkList list_{};

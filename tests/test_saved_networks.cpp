@@ -1164,6 +1164,19 @@ static void home_lost(Panel &p) {
   radio_mode = WIFI_MODE_APSTA;
 }
 
+// A second Save lands between the first one's refusal and its second try.
+static void test_second_save_beats_the_retry() {
+  Panel p;
+  home_lost(p);
+  p.hotspot_save("Home", "typo");
+  p.wifi.radio = p.wifi.get_sta();
+  p.nets->note_password_refused();
+  p.hotspot_save("Home", "new-pw");
+  p.run(0);
+  CHECK(p.live_pw() == "Home:new-pw");
+  CHECK(page_asks(p) == "joining Home");
+}
+
 // Fix mode, start to end: a wrong password, then the right one.
 static void test_hotspot_page_follows_the_try() {
   Panel p;
@@ -1175,13 +1188,18 @@ static void test_hotspot_page_follows_the_try() {
   // The saved password's last join can fail after the new one was typed.
   p.wifi.radio.set_ssid("Home");
   p.wifi.radio.set_password("pw-home");
+  p.wifi.no_wait = false;
   p.nets->note_password_refused();
   p.nets->note_password_refused();
   p.run(0);
   CHECK(page_asks(p) == "joining Home");
-  // One refusal can be a router starting up; two are the password.
+  CHECK(!p.wifi.no_wait);
+  // One refusal can be a router starting up, so the panel tries again at
+  // once; two are the password.
   refused(p);
   CHECK(page_asks(p) == "joining Home");
+  CHECK(p.wifi.no_wait);
+  CHECK(p.live_pw() == "Home:typo");
   refused(p);
   CHECK(page_asks(p) == "failed Home");
   CHECK(p.live_pw() == "Home:pw-home");
@@ -1270,6 +1288,7 @@ static void test_no_fix_mode_in_setup() {
 
 int main() {
   test_hotspot_page_follows_the_try();
+  test_second_save_beats_the_retry();
   test_hotspot_not_held_for_nobody();
   test_hotspot_try_runs_out();
   test_no_fix_mode_in_setup();

@@ -498,14 +498,36 @@ void SavedNetworks::note_password_refused() {
   wifi_list::Network tried{};
   if (!driver_network(&tried))
     return;
+  uint8_t refused;
   {
     std::lock_guard<std::mutex> lock(this->mutex_);
     if (this->try_.state != wifi_list::TryState::JOINING || this->in_setup_ || this->list_.count == 0 ||
-        strcmp(tried.ssid, this->try_.net.ssid) != 0 || strcmp(tried.password, this->try_.net.password) != 0 ||
-        ++this->try_.refused != wifi_list::JOIN_FAILS_NEEDED)
+        strcmp(tried.ssid, this->try_.net.ssid) != 0 || strcmp(tried.password, this->try_.net.password) != 0)
       return;
+    refused = ++this->try_.refused;
   }
-  this->set_timeout("hotspot", 0, [this]() { this->hotspot_timeout_(); });
+  if (refused < wifi_list::JOIN_FAILS_NEEDED) {
+    this->defer([this]() { this->hotspot_try_again_(); });
+  } else if (refused == wifi_list::JOIN_FAILS_NEEDED) {
+    this->set_timeout("hotspot", 0, [this]() { this->hotspot_timeout_(); });
+  }
+}
+
+// ESPHome 2026.11.3 waits 30 seconds between joins while the hotspot is up
+// (WIFI_COOLDOWN_WITH_AP_ACTIVE_MS), and set_sta() ends that wait.
+void SavedNetworks::hotspot_try_again_() {
+  auto *w = wifi::global_wifi_component;
+  if (w == nullptr || w->is_connected() || this->switching_ || app_provisioning())
+    return;
+  wifi::WiFiAP ap;
+  {
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    if (this->try_.state != wifi_list::TryState::JOINING)
+      return;
+    ap.set_ssid(this->try_.net.ssid);
+    ap.set_password(this->try_.net.password);
+  }
+  w->set_sta(ap);
 }
 
 bool SavedNetworks::hold_hotspot() {
