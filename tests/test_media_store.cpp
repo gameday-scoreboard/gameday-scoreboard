@@ -703,17 +703,70 @@ static LibItem item(uint32_t id, uint8_t rules) {
   return it;
 }
 
+static const LibNow kNoClock{};  // the clock not set yet
+
+static LibNow on(uint8_t month, uint8_t day) {
+  LibNow now;
+  now.clock_ok = true;
+  now.month = month;
+  now.day = day;
+  return now;
+}
+
+static LibItem dated(uint32_t id, uint8_t rules, uint8_t month, uint8_t day) {
+  LibItem it = item(id, rules);
+  it.month = month;
+  it.day = day;
+  return it;
+}
+
 static void test_turns() {
   // 10 and 13 take turns between games; 11 and 12 don't (rules for later).
   LibItem items[4] = {item(10, LIB_BETWEEN), item(11, LIB_WIN), item(12, LIB_PIN), item(13, LIB_BETWEEN)};
-  CHECK(lib_next_turn(items, 4, 0) == 0);    // from the top
-  CHECK(lib_next_turn(items, 4, 10) == 3);   // skips the two that don't take turns
-  CHECK(lib_next_turn(items, 4, 13) == 0);   // round the end
-  CHECK(lib_next_turn(items, 4, 11) == 3);   // after one that doesn't take turns
-  CHECK(lib_next_turn(items, 4, 999) == 0);  // a picture since deleted: from the top
-  CHECK(lib_next_turn(items, 1, 10) == 0);   // one alone comes round again
-  CHECK(lib_next_turn(items + 1, 2, 0) == -1);  // none takes turns
-  CHECK(lib_next_turn(items, 0, 0) == -1);
+  CHECK(lib_next_turn(items, 4, 0, kNoClock) == 0);    // from the top
+  CHECK(lib_next_turn(items, 4, 10, kNoClock) == 3);   // skips the two that don't take turns
+  CHECK(lib_next_turn(items, 4, 13, kNoClock) == 0);   // round the end
+  CHECK(lib_next_turn(items, 4, 11, kNoClock) == 3);   // after one that doesn't take turns
+  CHECK(lib_next_turn(items, 4, 999, kNoClock) == 0);  // a picture since deleted: from the top
+  CHECK(lib_next_turn(items, 1, 10, kNoClock) == 0);   // one alone comes round again
+  CHECK(lib_next_turn(items + 1, 2, 0, kNoClock) == -1);  // none takes turns
+  CHECK(lib_next_turn(items, 0, 0, kNoClock) == -1);
+}
+
+// Which picture has the turn when two rules match: a picture dated today
+// takes every turn that day, ahead of the ones that take turns between
+// games, and dated pictures share the day among themselves.
+static void test_rule_order() {
+  // 20 and 23 take turns between games, 21 is dated Dec 25, 22 is dated
+  // Dec 25 and takes turns between games too, 24 is dated Jul 4 only.
+  LibItem items[5] = {item(20, LIB_BETWEEN), dated(21, LIB_DATE, 12, 25), dated(22, LIB_DATE | LIB_BETWEEN, 12, 25),
+                      item(23, LIB_BETWEEN), dated(24, LIB_DATE, 7, 4)};
+  const LibNow xmas = on(12, 25), other = on(3, 9);
+  // Dec 25: the two dated pictures take every turn, round and round.
+  CHECK(lib_next_turn(items, 5, 0, xmas) == 1);
+  CHECK(lib_next_turn(items, 5, 21, xmas) == 2);
+  CHECK(lib_next_turn(items, 5, 22, xmas) == 1);
+  CHECK(lib_next_turn(items, 5, 20, xmas) == 1);  // after one that took turns before the day began
+  CHECK(lib_next_turn(items, 5, 24, xmas) == 1);  // from the end, round to the top
+  // Another day: only the pictures that take turns between games, 22 among them.
+  CHECK(lib_next_turn(items, 5, 0, other) == 0);
+  CHECK(lib_next_turn(items, 5, 20, other) == 2);
+  CHECK(lib_next_turn(items, 5, 22, other) == 3);
+  CHECK(lib_next_turn(items, 5, 23, other) == 0);
+  // Jul 4: the one dated picture has every turn.
+  CHECK(lib_next_turn(items, 5, 24, on(7, 4)) == 4);
+  // No clock yet: a date can't match, so a dated picture waits.
+  CHECK(lib_next_turn(items, 5, 20, kNoClock) == 2);
+  CHECK(lib_next_turn(items + 1, 1, 0, kNoClock) == -1);
+  // A date with On a date off plays no part.
+  LibItem off = dated(30, LIB_BETWEEN, 3, 9);
+  LibItem pair[2] = {item(31, LIB_BETWEEN), off};
+  CHECK(lib_next_turn(pair, 2, 0, other) == 0);
+  CHECK(lib_next_turn(pair, 2, 31, other) == 1);
+  // A dated picture alone and no picture between games: it plays only on its day.
+  LibItem only[1] = {dated(40, LIB_DATE, 2, 29)};
+  CHECK(lib_next_turn(only, 1, 40, on(2, 29)) == 0);
+  CHECK(lib_next_turn(only, 1, 40, on(3, 1)) == -1);
 }
 
 // A change from POST ?set=: what it takes and what it refuses, with the
@@ -722,43 +775,76 @@ static void test_change() {
   LibItem it = item(1, LIB_BETWEEN);
   lib_set_name(it, "Cake");
   const char *why = nullptr;
-  // Every rule off: kept, the picture plays only when Show now puts it up.
-  LibChange off;
-  off.has_rules = true;
-  off.rules = 0;
-  CHECK(lib_change(it, off, &why) && it.rules == 0);
+  LibChange c;
+  c.has_rules = true;
+  c.rules = LIB_BETWEEN | LIB_DATE;  // On a date with no date yet
+  CHECK(!lib_change(it, c, &why) && std::strcmp(why, "Pick a date for On a date.") == 0);
+  CHECK(it.rules == LIB_BETWEEN && it.day == 0);
+  c.has_date = true;
+  c.month = 2;
+  c.day = 29;  // a leap day is a date
+  CHECK(lib_change(it, c, &why));
+  CHECK(it.rules == (LIB_BETWEEN | LIB_DATE) && it.month == 2 && it.day == 29);
   CHECK(std::strcmp(it.name, "Cake") == 0);  // no name in the change: kept
+  // Dates that aren't: Feb 30, Apr 31, month 0 and 13, day 0.
+  const uint8_t bad[][2] = {{2, 30}, {4, 31}, {0, 1}, {13, 1}, {6, 0}};
+  for (const auto &b : bad) {
+    LibChange d;
+    d.has_date = true;
+    d.month = b[0];
+    d.day = b[1];
+    d.has_rules = true;
+    d.rules = LIB_BETWEEN;  // with a rule change, both are refused together
+    CHECK(!lib_change(it, d, &why) && std::strcmp(why, "That date isn't one. Pick a month and a day in it.") == 0);
+    CHECK(it.rules == (LIB_BETWEEN | LIB_DATE) && it.month == 2 && it.day == 29);
+  }
+  // Dec 31 and Jan 1, the ends of the year.
+  LibChange e;
+  e.has_date = true;
+  e.month = 12;
+  e.day = 31;
+  CHECK(lib_change(it, e, &why) && it.month == 12 && it.day == 31);
+  e.month = 1;
+  e.day = 1;
+  CHECK(lib_change(it, e, &why) && it.month == 1 && it.day == 1);
   // A rule this build doesn't play is refused, the rest of the change too.
-  const uint8_t unplayed[] = {LIB_WIN, LIB_MORNING, LIB_TIME, LIB_DATE, LIB_PIN, 64, 128, 255};
+  const uint8_t unplayed[] = {LIB_WIN, LIB_MORNING, LIB_TIME, LIB_PIN, 64, 128, 255};
   for (uint8_t r : unplayed) {
     LibChange u;
     u.has_rules = true;
     u.rules = (uint8_t) (LIB_BETWEEN | r);
     u.name = "Other";
     CHECK(!lib_change(it, u, &why) && std::strstr(why, "doesn't play that rule") != nullptr);
-    CHECK(it.rules == 0 && std::strcmp(it.name, "Cake") == 0);
+    CHECK(it.rules == (LIB_BETWEEN | LIB_DATE) && std::strcmp(it.name, "Cake") == 0);
   }
-  LibChange on;
-  on.has_rules = true;
-  on.rules = LIB_BETWEEN;
-  CHECK(lib_change(it, on, &why) && it.rules == LIB_BETWEEN);
+  // Every rule off: kept, the picture waits until one is on.
+  LibChange none;
+  none.has_rules = true;
+  none.rules = 0;
+  CHECK(lib_change(it, none, &why) && it.rules == 0);
+  // Off, the date stays for when On a date comes back on.
+  CHECK(it.month == 1 && it.day == 1);
+  LibChange back;
+  back.has_rules = true;
+  back.rules = LIB_DATE;
+  CHECK(lib_change(it, back, &why) && it.rules == LIB_DATE);
   // A name alone.
   LibChange n;
   n.name = "Party";
-  CHECK(lib_change(it, n, &why) && std::strcmp(it.name, "Party") == 0 && it.rules == LIB_BETWEEN);
+  CHECK(lib_change(it, n, &why) && std::strcmp(it.name, "Party") == 0 && it.rules == LIB_DATE);
 }
 
-// A set's r as the request carries it: digits only, 0 to 255.
+// A set's r, m or d as the request carries it: digits only, 0 to 255.
 static void test_parse_rules() {
   uint8_t r = 99;
-  CHECK(lib_parse_rules("0", r) && r == 0);
-  CHECK(lib_parse_rules("1", r) && r == 1);
-  CHECK(lib_parse_rules("017", r) && r == 17);
-  CHECK(lib_parse_rules("255", r) && r == 255);
+  CHECK(lib_parse_byte("0", r) && r == 0);
+  CHECK(lib_parse_byte("1", r) && r == 1);
+  CHECK(lib_parse_byte("017", r) && r == 17);
+  CHECK(lib_parse_byte("255", r) && r == 255);
   r = 99;
   const char *const bad[] = {"", "256", "1000", "-1", "+1", "1x", "x", " 1", "1 ", "0x1", "99999999999"};
   for (const char *b : bad)
-    CHECK(!lib_parse_rules(b, r));
+    CHECK(!lib_parse_byte(b, r));
   CHECK(r == 99);  // a refused value leaves it as it was
 }
 
@@ -771,23 +857,27 @@ static void test_change_saved() {
     s.setup(g_dir.c_str(), area_space, png_check);
     std::vector<uint8_t> a = load("box_d2.gif");
     upload(s, a, "A", ia);
-    LibItem next;
-    CHECK(s.try_next_turn(0, next) == 1 && next.id == ia);
     LibChange c;
     c.has_rules = true;
-    c.rules = 0;
+    c.rules = LIB_DATE;
+    c.has_date = true;
+    c.month = 10;
+    c.day = 31;
     const char *why = nullptr;
     CHECK(s.change(ia, c, &why) == MediaStore::Change::SAVED);
     CHECK(s.change(ia + 1, c, &why) == MediaStore::Change::NO_PICTURE);
     c.rules = LIB_PIN;
     CHECK(s.change(ia, c, &why) == MediaStore::Change::REFUSED);
-    // Between games off: it no longer takes turns.
-    CHECK(s.try_next_turn(0, next) == 0);
+    // Oct 31 only: no turn before the clock is set or on another day.
+    LibItem next;
+    CHECK(s.try_next_turn(0, kNoClock, next) == 0);
+    CHECK(s.try_next_turn(0, on(10, 30), next) == 0);
+    CHECK(s.try_next_turn(0, on(10, 31), next) == 1 && next.id == ia);
   }
   MediaStore s;
   s.setup(g_dir.c_str(), area_space, png_check);
   LibItem it;
-  CHECK(s.find(ia, it) && it.rules == 0);
+  CHECK(s.find(ia, it) && it.rules == LIB_DATE && it.month == 10 && it.day == 31);
 }
 
 static void test_page_time() {
@@ -807,9 +897,9 @@ static void test_play_reads() {
   upload(s, a, "A", ia);
   upload(s, b, "B", ib);
   LibItem next;
-  CHECK(s.try_next_turn(0, next) == 1 && next.id == ia);
-  CHECK(s.try_next_turn(ia, next) == 1 && next.id == ib);
-  CHECK(s.try_next_turn(ib, next) == 1 && next.id == ia);
+  CHECK(s.try_next_turn(0, kNoClock, next) == 1 && next.id == ia);
+  CHECK(s.try_next_turn(ia, kNoClock, next) == 1 && next.id == ib);
+  CHECK(s.try_next_turn(ib, kNoClock, next) == 1 && next.id == ia);
   // The file comes back whole for the picture card.
   PsBytes file;
   CHECK(s.try_find(ib, next) == 1 && s.read(next, file));
@@ -824,7 +914,7 @@ static void test_play_reads() {
   CHECK(!s.read(LibItem{}, file));  // no picture at all
   CHECK(file.empty());
   s.remove(ib);
-  CHECK(s.try_next_turn(0, next) == 0);
+  CHECK(s.try_next_turn(0, kNoClock, next) == 0);
 }
 
 // Open files of this process, to see a load keeps none open between pieces.
@@ -1207,18 +1297,18 @@ static void test_try_lookups() {
   LibItem it;
   CHECK(s.try_find(ib, it) == 1 && it.id == ib && std::strcmp(it.name, "B") == 0);
   CHECK(s.try_find(4242, it) == 0);
-  CHECK(s.try_next_turn(ia, it) == 1 && it.id == ib);
+  CHECK(s.try_next_turn(ia, kNoClock, it) == 1 && it.id == ib);
   {
     std::lock_guard<std::mutex> held(s.lock());
     LibItem untouched;
     untouched.id = 7;
     CHECK(s.try_find(ia, untouched) == -1 && untouched.id == 7);
-    CHECK(s.try_next_turn(0, untouched) == -1 && untouched.id == 7);
+    CHECK(s.try_next_turn(0, kNoClock, untouched) == -1 && untouched.id == 7);
     CHECK(s.count() == 2);  // count() takes no lock
   }
   s.remove(ia);
   s.remove(ib);
-  CHECK(s.try_next_turn(0, it) == 0);
+  CHECK(s.try_next_turn(0, kNoClock, it) == 0);
   CHECK(s.count() == 0);
 }
 
@@ -1236,13 +1326,16 @@ static void test_save_fails() {
   CHECK(!s.rename(ib, "New"));
   LibItem it;
   CHECK(s.find(ib, it) && std::strcmp(it.name, "B") == 0);
-  // A rule change that isn't saved: the picture keeps its rules.
+  // A rule change that isn't saved: the picture keeps its rules and date.
   LibChange rc;
   rc.has_rules = true;
-  rc.rules = 0;
+  rc.rules = LIB_DATE;
+  rc.has_date = true;
+  rc.month = 5;
+  rc.day = 5;
   const char *why = nullptr;
   CHECK(s.change(ib, rc, &why) == MediaStore::Change::NOT_SAVED);
-  CHECK(s.find(ib, it) && it.rules == LIB_BETWEEN);
+  CHECK(s.find(ib, it) && it.rules == LIB_BETWEEN && it.month == 0 && it.day == 0);
   CHECK(!s.remove(ib));
   CHECK(s.count() == 3);
   std::vector<LibItem> l = listed(s);
@@ -1668,6 +1761,7 @@ int main() {
   test_refusals();
   test_rename_delete_restart();
   test_turns();
+  test_rule_order();
   test_change();
   test_parse_rules();
   test_change_saved();

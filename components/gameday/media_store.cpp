@@ -470,11 +470,11 @@ void MediaStore::each(void (*f)(void *ctx, const LibItem &it), void *ctx) const 
     f(ctx, this->items_[i]);
 }
 
-int MediaStore::try_next_turn(uint32_t after, LibItem &out) const {
+int MediaStore::try_next_turn(uint32_t after, const ::espn::LibNow &now, LibItem &out) const {
   std::unique_lock<std::mutex> guard(this->lock_, std::try_to_lock);
   if (!guard.owns_lock())
     return -1;
-  const int k = ::espn::lib_next_turn(this->items_, this->count_, after);
+  const int k = ::espn::lib_next_turn(this->items_, this->count_, after, now);
   if (k < 0)
     return 0;
   out = this->items_[k];

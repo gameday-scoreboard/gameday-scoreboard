@@ -562,6 +562,8 @@
     "items[].f": "int",
     "items[].b": "int",
     "items[].ms": "int",
-    "items[].r": "int"
+    "items[].r": "int",
+    "items[].m": "int",
+    "items[].d": "int"
   }
 }
