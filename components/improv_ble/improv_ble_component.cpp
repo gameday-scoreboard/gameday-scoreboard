@@ -964,7 +964,6 @@ void ImprovBLEComponent::on_wifi_connect_state(StringRef ssid, std::span<const u
             : 0;
     this->fix_mark_failed_ = false;
     this->fix_was_on_ = true;
-    this->typed_joining_ = false;
 #endif
     // GAMEDAY: end
     this->joined_since_handover_ = true;
@@ -1037,7 +1036,7 @@ void ImprovBLEComponent::set_trying_unsaved(bool trying) {
   if (!trying)
     this->lost_quiet_until_ = std::max<uint32_t>(millis() + wifi_list::HANDOVER_QUIET_MS, 1);
   // Over with the panel still off Wi-Fi: the network typed didn't join.
-  if (!trying && !wifi::global_wifi_component->is_connected()) {
+  if (!trying && wifi::global_wifi_component != nullptr && !wifi::global_wifi_component->is_connected()) {
     this->fix_mark_ms_ = std::max<uint32_t>(millis(), 1);
     this->fix_mark_failed_ = true;
   }
@@ -1064,8 +1063,6 @@ void ImprovBLEComponent::on_wifi_event_(void *arg, esp_event_base_t base, int32_
   }
 }
 
-uint8_t ImprovBLEComponent::fix_step() { return wifi_list::fix_step(this->fix_facts_(millis())); }
-
 // The later of two times, by how long ago each was; 0 counts as none.
 static uint32_t later_ms(uint32_t a, uint32_t b, uint32_t now) {
   if (a == 0)
@@ -1075,17 +1072,9 @@ static uint32_t later_ms(uint32_t a, uint32_t b, uint32_t now) {
   return now - a <= now - b ? a : b;
 }
 
-void ImprovBLEComponent::note_typed_join(bool joining, uint32_t failed_ms) {
-  this->typed_joining_ = joining;
-  if (failed_ms != 0) {
-    this->fix_mark_ms_ = this->fix_mark_failed_ ? later_ms(this->fix_mark_ms_, failed_ms, millis()) : failed_ms;
-    this->fix_mark_failed_ = true;
-  }
-}
-
 wifi_list::FixFacts ImprovBLEComponent::fix_facts_(uint32_t now) {
-  // Times that are over are cleared, so a turn of millis() can't bring them
-  // back (the start-up screen asks while Bluetooth is off too).
+  // A time that is over is cleared, so a turn of millis() can't bring it
+  // back.
   const uint32_t span = this->fix_mark_failed_ ? wifi_list::FIX_DIDNT_JOIN_MS : wifi_list::FIX_BACK_ON_MS;
   if (this->fix_mark_ms_ != 0 && now - this->fix_mark_ms_ >= span)
     this->fix_mark_ms_ = 0;
@@ -1094,7 +1083,7 @@ wifi_list::FixFacts ImprovBLEComponent::fix_facts_(uint32_t now) {
   wifi_list::FixFacts f;
   f.saved = this->has_saved_network_ && !this->setup_mode_;
   f.on_wifi = w != nullptr && w->is_connected();
-  f.joining = this->state_ == improv::STATE_PROVISIONING || this->lost_unsaved_.load() || this->typed_joining_ ||
+  f.joining = this->state_ == improv::STATE_PROVISIONING || this->lost_unsaved_.load() ||
               (nets != nullptr && nets->switching());
   // A press counts before Bluetooth is on too (setup()'s authorizer
   // callback), and Improv keeps it while a phone is connected.
@@ -1130,6 +1119,10 @@ void ImprovBLEComponent::update_fix_step_(bool advertise) {
       !this->advertising_device_name_)
     this->advertise_service_data_();
 }
+
+// Five names of the longest length fit one answer, so none is ever left out.
+static_assert(improv::RPC_RESPONSE_MAX_SIZE >= 3 + wifi_list::MAX_NETWORKS * wifi_list::SSID_SIZE,
+              "the saved names answer must hold every saved name");
 
 void ImprovBLEComponent::handle_saved_names_() {
   // Copied out: each_saved() holds the list's lock only while it runs.

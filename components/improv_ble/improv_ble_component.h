@@ -135,15 +135,6 @@ class ImprovBLEComponent final : public Component,
   // main loop, which ends it once that network is out of the live list or
   // saved.
   void set_trying_unsaved(bool trying);
-  // A network typed by hand (the hotspot page, or sent over USB) is being
-  // joined, or millis() when its join failed (0 for none), as the start-up
-  // screen works it out (components/gameday/typed_join.h). Main loop only.
-  void note_typed_join(bool joining, uint32_t failed_ms);
-  // Which step of fixing a lost Wi-Fi network the panel is on
-  // (components/saved_networks/fix_step.h): what the Bluetooth advert and the
-  // step characteristic carry, and what the start-up screen shows, so the
-  // panel and the app never disagree. Main loop only.
-  uint8_t fix_step();
 #endif
   // Whether setup over Bluetooth waits for a press of the authorizer (the
   // button on top of the panel). Only a panel that has a saved network and is
@@ -186,7 +177,6 @@ class ImprovBLEComponent final : public Component,
   bool status_indicator_state_{false};
   bool advertising_device_name_{false};
   bool advertising_requested_{false};
-  bool typed_joining_{false};  // GAMEDAY: see note_typed_join(); fills the gap before restore_sta_
   // GAMEDAY: begin
   // The network the panel was using before a handover, put back if the new
   // one fails, so a wrong password does not leave the panel with none.
@@ -223,13 +213,14 @@ class ImprovBLEComponent final : public Component,
   void lost_note_(wifi_list::LostEvent e);
   // The fix step's facts, gathered now (wifi_list::FixFacts).
   wifi_list::FixFacts fix_facts_(uint32_t now);
-  // Works the step out again and sends it when it changed: on the step
-  // characteristic and in the advert. Main loop only.
+  // Works out which step of fixing a lost Wi-Fi network the panel is on
+  // (components/saved_networks/fix_step.h) and sends it when it changed: on
+  // the step characteristic and in the advert. Main loop only.
   void update_fix_step_(bool advertise);
   // millis() when the panel joined a network after an outage
   // (fix_back_on()), or, with fix_mark_failed_, when a network handed over
-  // this outage failed to join (the app's, the hotspot page's, or one typed
-  // in note_typed_join()); 0 for none. One field for both: "back on" only
+  // this outage failed to join (the app's or the hotspot page's); 0 for
+  // none. One field for both: "back on" only
   // counts on Wi-Fi and "didn't join" only off it.
   uint32_t fix_mark_ms_{0};
   // The answer to the app's request for the saved names (RPC 0xA0).

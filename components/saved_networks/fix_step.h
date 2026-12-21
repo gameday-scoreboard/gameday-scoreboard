@@ -42,7 +42,7 @@ static constexpr uint32_t FIX_BACK_ON_MS = 5000;
 // own "can't join" line stays up (BOOT_CANT_JOIN_MS in components/gameday/startup.h).
 static constexpr uint32_t FIX_DIDNT_JOIN_MS = 30000;
 
-// What the panel knows, gathered by the caller (improv_ble's fix_step(), or a
+// What the panel knows, gathered by the caller (improv_ble's fix_facts_(), or a
 // test). Times are millis(); 0 means none.
 struct FixFacts {
   // A saved network to get back on. False on a new panel and in setup after
