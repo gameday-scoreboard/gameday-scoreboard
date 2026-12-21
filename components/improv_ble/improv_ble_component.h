@@ -135,6 +135,15 @@ class ImprovBLEComponent final : public Component,
   // main loop, which ends it once that network is out of the live list or
   // saved.
   void set_trying_unsaved(bool trying);
+  // A network typed by hand (the hotspot page, or sent over USB) is being
+  // joined, or millis() when its join failed (0 for none), as the start-up
+  // screen works it out (components/gameday/typed_join.h). Main loop only.
+  void note_typed_join(bool joining, uint32_t failed_ms);
+  // Which step of fixing a lost Wi-Fi network the panel is on
+  // (components/saved_networks/fix_step.h): what the Bluetooth advert and the
+  // step characteristic carry, and what the start-up screen shows, so the
+  // panel and the app never disagree. Main loop only.
+  uint8_t fix_step();
 #endif
   // Whether setup over Bluetooth waits for a press of the authorizer (the
   // button on top of the panel). Only a panel that has a saved network and is
@@ -177,6 +186,11 @@ class ImprovBLEComponent final : public Component,
   bool status_indicator_state_{false};
   bool advertising_device_name_{false};
   bool advertising_requested_{false};
+  // GAMEDAY: note_typed_join()'s facts, in the gap before restore_sta_. Main
+  // loop only. typed_failed_: the hand-typed join tried now failed, and its
+  // "didn't join" is already marked; set once a try.
+  bool typed_joining_ : 1 {false};
+  bool typed_failed_ : 1 {false};
   // GAMEDAY: begin
   // The network the panel was using before a handover, put back if the new
   // one fails, so a wrong password does not leave the panel with none.

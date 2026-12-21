@@ -33,19 +33,47 @@ static_assert(espn::BOOT_CANT_JOIN_MS == wifi_list::FIX_DIDNT_JOIN_MS, "Didn't j
 // fix_step() gathers them: a join is the app's, a typed network's or a
 // switch; a failed one is the app's or a switch's last failure, or a typed
 // network's while it says so.
+// What improv_ble keeps for the step about a network handed over by hand
+// (set_trying_unsaved(), note_typed_join()), written out again here.
+struct Handover {
+  bool unsaved = false;       // saved_networks still waits on it (60 s)
+  bool typed_failed = false;  // the screen called this try failed
+  uint32_t failed_ms = 0;     // its "didn't join" mark
+  void start() {
+    this->unsaved = true;
+    this->typed_failed = false;
+  }
+  // saved_networks gives up on it, off Wi-Fi.
+  void over(uint32_t now) {
+    if (this->unsaved && !this->typed_failed)
+      this->failed_ms = now;
+    this->unsaved = false;
+    this->typed_failed = false;
+  }
+  void note(TypedJoin::Show show, uint32_t typed_failed_ms) {
+    if (show == TypedJoin::Show::JOINING) {
+      this->typed_failed = false;
+    } else if (typed_failed_ms != 0 && !this->typed_failed) {
+      this->typed_failed = true;
+      this->failed_ms = typed_failed_ms;
+    }
+  }
+};
+
+static uint32_t later(uint32_t a, uint32_t b) { return a > b ? a : b; }
+
 static uint8_t step_of(const OffWifiFacts &f, bool hotspot_client = false,
-                       wifi_list::LostReason reason = wifi_list::LostReason::UNKNOWN) {
+                       wifi_list::LostReason reason = wifi_list::LostReason::UNKNOWN, const Handover &h = Handover{}) {
   wifi_list::FixFacts x;
   x.saved = f.had_creds;
-  x.joining = f.provisioning || f.typed == TypedJoin::Show::JOINING;
+  x.joining = wifi_list::fix_joining(f.provisioning, h.unsaved, f.typed == TypedJoin::Show::JOINING, h.typed_failed,
+                                     false);
   x.pressed = f.pressed;
   x.ble_link = f.app_linked;
   x.hotspot_client = hotspot_client;
   x.reason = reason;
   x.now_ms = f.now_ms;
-  x.failed_ms = f.app_failed_ms > f.switch_failed_ms ? f.app_failed_ms : f.switch_failed_ms;
-  if (f.typed == TypedJoin::Show::FAILED)
-    x.failed_ms = f.now_ms;
+  x.failed_ms = later(later(f.app_failed_ms, f.switch_failed_ms), h.failed_ms);
   return wifi_list::fix_step(x);
 }
 
@@ -118,6 +146,7 @@ struct Panel {
   bool had_creds = false;
   bool join_fails = false;
   TypedJoin typed_join;
+  Handover handover;
   BootQrTurns turns;
   espn::PressClock press_clock;
   espn::FixText text;
@@ -151,7 +180,8 @@ struct Panel {
     f.needs_press = this->needs_press;
     f.pressed = this->pressed;
     f.app_linked = this->app_linked;
-    f.step = step_of(f, this->hotspot_client, this->reason);
+    this->handover.note(typed_show, this->typed_join.failed_ms());
+    f.step = step_of(f, this->hotspot_client, this->reason, this->handover);
     f.join_fails = this->join_fails;
     f.press_ms = this->press_clock.update(f.pressed, f.now_ms);
     Shot shot{espn::off_wifi_screen(f, this->wide), 0, {}};
@@ -653,6 +683,37 @@ static void stories() {
     check(p.hold(760000, [](const Shot &s) {
       return s.s.step == 4 && s.says("Phone connected", "Type the password", "for Home", "on your phone");
     }), "then step 4 again while the phone stays, still the password");
+  }
+  {
+    // Router gone, 128 px: after the press a phone on the hotspot types a
+    // new network on its page with the wrong password. saved_networks waits
+    // 60 s on it, the screen calls it failed at 30 s: the step says didn't
+    // join with the screen, once, for 30 s.
+    Panel p;
+    p.wide = true;
+    p.has_sta = true;
+    p.ssid = p.saved = p.joined = "Home";
+    p.ever_connected = true;
+    p.ap_active = true;
+    p.now = 600000;
+    p.pressed = true;
+    p.hotspot_client = true;
+    check(p.hold(605000, [](const Shot &s) { return s.s.step == 4; }), "typed: a phone on the hotspot, step 4");
+    p.handover.start();
+    p.ssid = "Newnet";
+    p.password = "wrong-one";
+    const uint32_t typed_at = p.now;
+    check(p.hold(typed_at + TypedJoin::FAILED_MS, [](const Shot &s) {
+      return s.s.step == 5 && s.says("", "Joining Newnet", "", "");
+    }), "typed: Joining Newnet for 30 s");
+    check(p.hold(typed_at + 2 * TypedJoin::FAILED_MS, [](const Shot &s) {
+      return s.s.step == 7 && s.says("Didn't join Newnet", "Check the password", "on your phone", "");
+    }), "typed: TypedJoin says failed, so the step is 7 while saved_networks still waits");
+    p.handover.over(p.now);  // its 60 s are up: the saved network back in memory
+    p.ssid = "Home";
+    p.password = "";
+    check(p.hold(typed_at + 3 * TypedJoin::FAILED_MS, [](const Shot &s) { return s.s.step == 4; }),
+          "typed: then step 4 again, didn't join not started over");
   }
   {
     // A press in the power cut wait ends it (fix step 3), 128 px.
