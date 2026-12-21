@@ -1041,10 +1041,14 @@ void ImprovBLEComponent::set_trying_unsaved(bool trying) {
   // When the start-up screen already called a hand-typed join failed
   // (note_typed_join()), its "didn't join" started then and isn't started
   // again here, 30 s later, at this component's own timeout.
+  // The network in memory is still the one tried (saved_networks calls
+  // this before reapply()), and Didn't join names it: a saved name typed
+  // with a new password on the hotspot page is no TypedJoin of the screen's.
   if (!trying && !this->typed_failed_ && wifi::global_wifi_component != nullptr &&
       !wifi::global_wifi_component->is_connected()) {
     this->fix_mark_ms_ = std::max<uint32_t>(millis(), 1);
     this->fix_mark_failed_ = true;
+    this->failed_ssid_ = wifi::global_wifi_component->get_sta().get_ssid().str();
   }
   // A new try, or the end of this one.
   this->typed_failed_ = false;

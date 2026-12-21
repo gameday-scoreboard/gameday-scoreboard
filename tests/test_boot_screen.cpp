@@ -43,12 +43,15 @@ struct Handover {
     this->unsaved = true;
     this->typed_failed = false;
   }
-  // saved_networks gives up on it, off Wi-Fi.
-  void over(uint32_t now) {
-    if (this->unsaved && !this->typed_failed)
+  // saved_networks gives up on it, off Wi-Fi. True when that marks the
+  // failure (the screen hadn't called it failed already).
+  bool over(uint32_t now) {
+    const bool marks = this->unsaved && !this->typed_failed;
+    if (marks)
       this->failed_ms = now;
     this->unsaved = false;
     this->typed_failed = false;
+    return marks;
   }
   void note(TypedJoin::Show show, uint32_t typed_failed_ms) {
     if (show == TypedJoin::Show::JOINING) {
@@ -148,7 +151,16 @@ struct Panel {
   TypedJoin typed_join;
   Handover handover;
   BootQrTurns turns;
-  espn::PressClock press_clock;
+  // millis() of the latest accepted press (improv_ble's press_start_ms()):
+  // set when pressed goes true, again by press_again(), 0 when not pressed.
+  uint32_t press_at = 0;
+  void press_again() { this->press_at = this->now == 0 ? 1 : this->now; }
+  // saved_networks gives up on the network handed over; improv_ble names it
+  // when it marks the failure.
+  void handover_over() {
+    if (this->handover.over(this->now))
+      this->app_failed_ssid = this->ssid;
+  }
   espn::FixText text;
 
   Shot poll() {
@@ -183,7 +195,11 @@ struct Panel {
     this->handover.note(typed_show, this->typed_join.failed_ms());
     f.step = step_of(f, this->hotspot_client, this->reason, this->handover);
     f.join_fails = this->join_fails;
-    f.press_ms = this->press_clock.update(f.pressed, f.now_ms);
+    if (!f.pressed)
+      this->press_at = 0;
+    else if (this->press_at == 0)
+      this->press_again();
+    f.press_ms = f.pressed ? std::max<uint32_t>(f.now_ms - this->press_at, 1) : 0;
     Shot shot{espn::off_wifi_screen(f, this->wide), 0, {}};
     const bool fix = shot.s.what == OffWifi::FIX;
     if (fix && (shot.s.step == 1 || shot.s.step == 2))
@@ -618,7 +634,6 @@ static void stories() {
     p.needs_press = false;
     p.pressed = true;
     p.ap_active = false;
-    p.press_clock = espn::PressClock();
     check(p.hold(960000, [&](const Shot &s) { return s.s.owner == espn::QR_LOST && !shows_pw(s); }),
           "no hotspot, no join code");
   }
@@ -709,11 +724,54 @@ static void stories() {
     check(p.hold(typed_at + 2 * TypedJoin::FAILED_MS, [](const Shot &s) {
       return s.s.step == 7 && s.says("Didn't join Newnet", "Check the password", "on your phone", "");
     }), "typed: TypedJoin says failed, so the step is 7 while saved_networks still waits");
-    p.handover.over(p.now);  // its 60 s are up: the saved network back in memory
+    p.handover_over();  // its 60 s are up: the saved network back in memory
     p.ssid = "Home";
     p.password = "";
     check(p.hold(typed_at + 3 * TypedJoin::FAILED_MS, [](const Shot &s) { return s.s.step == 4; }),
           "typed: then step 4 again, didn't join not started over");
+  }
+  {
+    // Password changed, 128 px, no app: after the press a phone on the
+    // hotspot types the saved name with a new password that is wrong too.
+    // A saved name is no TypedJoin, so the step joins until saved_networks
+    // gives up at 60 s; Didn't join then names that network.
+    Panel p;
+    p.wide = true;
+    p.has_sta = true;
+    p.ssid = p.saved = p.joined = "Home";
+    p.ever_connected = true;
+    p.ap_active = true;
+    p.reason = wifi_list::LostReason::JOIN_FAILS;
+    p.now = 600000;
+    p.pressed = true;
+    p.hotspot_client = true;
+    check(p.hold(605000, [](const Shot &s) { return s.s.step == 4; }), "saved name typed: step 4");
+    p.handover.start();
+    p.password = "still-wrong";
+    check(p.hold(665000, [](const Shot &s) { return s.s.step == 5 && s.says("", "Joining Home", "", ""); }),
+          "saved name typed: Joining Home until saved_networks gives up");
+    p.handover_over();
+    check(p.hold(695000, [](const Shot &s) {
+      return s.s.step == 7 && s.says("Didn't join Home", "Check the password", "on your phone", "");
+    }), "saved name typed: Didn't join names it");
+  }
+  {
+    // A second press while setup is open starts its 3 minutes again, and the
+    // bar with it, 128 px.
+    Panel p;
+    p.wide = true;
+    p.has_sta = true;
+    p.ssid = p.saved = p.joined = "Home";
+    p.ever_connected = true;
+    p.ap_active = true;
+    p.now = 600000;
+    p.pressed = true;
+    check(p.hold(750000, [](const Shot &s) { return s.s.step == 3; }), "pressed: step 3 for 150 s");
+    p.press_again();
+    check(p.hold(780000, [](const Shot &s) { return s.l.left >= 83; }),
+          "pressed again at 150 s: 30 s later the bar is still 5/6 full");
+    check(p.hold(927000, [](const Shot &s) { return s.l.left > 0; }),
+          "and it runs out 3 minutes after the second press, not the first");
   }
   {
     // A press in the power cut wait ends it (fix step 3), 128 px.

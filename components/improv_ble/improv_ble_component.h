@@ -144,6 +144,10 @@ class ImprovBLEComponent final : public Component,
   // step characteristic carry, and what the start-up screen shows, so the
   // panel and the app never disagree. Main loop only.
   uint8_t fix_step();
+  // millis() when the latest press of the authorizer was accepted, 0 for
+  // none: a press while setup is open starts its window again. Main loop
+  // only.
+  uint32_t press_start_ms() const { return this->authorized_start_; }
 #endif
   // Whether setup over Bluetooth waits for a press of the authorizer (the
   // button on top of the panel). Only a panel that has a saved network and is

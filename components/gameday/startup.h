@@ -405,29 +405,10 @@ struct OffWifiScreen {
 static const uint32_t FIX_NO_PHONE_MS = 20 * 1000;
 static const uint32_t FIX_PRESS_MS = 3 * 60 * 1000;
 
-// Counts how long the press has been held open, from the polls that see it.
-class PressClock {
- public:
-  uint32_t update(bool pressed, uint32_t now_ms) {
-    if (!pressed) {
-      this->since_ms_ = 0;
-      return 0;
-    }
-    if (this->since_ms_ == 0)
-      this->since_ms_ = now_ms == 0 ? 1 : now_ms;
-    const uint32_t ms = now_ms - this->since_ms_;
-    return ms == 0 ? 1 : ms;
-  }
-
- private:
-  uint32_t since_ms_{0};
-};
-
 // What the boot screen (firmware/pages/boot.yaml) keeps between polls for
 // the fix, in one static where YAML globals cost a component apiece. All
 // zero at start, so it sits in .bss with no copy in flash. Main loop only.
 struct BootFixKeep {
-  PressClock press;
   uint32_t back_on_ms = 0;  // millis() when Back on started, 0 for none
   uint8_t bar_still = 0;    // the bar stands still at BootLines.left + 1 percent, 0 while it moves
   bool shown = false;       // a step of the fix showed since the panel last joined

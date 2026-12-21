@@ -574,13 +574,11 @@ script:
               }
               // Back on names the network it is on (fix step 6).
               ::espn::FixText t;
-              std::string net;
-              if (s.what == ::espn::OnWifi::BACK_ON) {
-                char buf[wifi::SSID_BUFFER_SIZE];
-                net = w->wifi_ssid_to(buf);
-              }
+              char net[wifi::SSID_BUFFER_SIZE] = "";
+              if (s.what == ::espn::OnWifi::BACK_ON)
+                w->wifi_ssid_to(net);
               const ::espn::BootLines l = s.what == ::espn::OnWifi::BACK_ON
-                                              ? ::espn::back_on_lines(wide, net.c_str(), t)
+                                              ? ::espn::back_on_lines(wide, net, t)
                                               : ::espn::on_wifi_lines(s, id(boot_qr_frame), wide, addr, "");
               id(boot_view).execute(s.side, l.qr ? ::espn::QR_CODE_LINK : ::espn::QR_CODE_NONE);
               id(boot_set_lines).execute(l.line[0], l.line[1], l.line[2], l.line[3], l.busy);
@@ -633,9 +631,11 @@ script:
             if (imp != nullptr) imp->note_typed_join(typed_show == ::espn::TypedJoin::Show::JOINING, typed_join.failed_ms());
             f.step = imp != nullptr ? imp->fix_step() : 0;
             f.join_fails = keep.join_fails;
-            // From the press, also one made before Bluetooth was up, which
-            // the rule counts as step 3 though Improv waits to open.
-            f.press_ms = keep.press.update(f.pressed || f.step == 3, f.now_ms);
+            // From the latest press, also one made before Bluetooth was up,
+            // which the rule counts as step 3 though Improv waits to open. A
+            // press while setup is open starts its 3 minutes again.
+            const uint32_t press_at = imp != nullptr ? imp->press_start_ms() : 0;
+            f.press_ms = (f.pressed || f.step == 3) && press_at != 0 ? std::max<uint32_t>(f.now_ms - press_at, 1) : 0;
             const ::espn::OffWifiScreen s = ::espn::off_wifi_screen(f, wide);
             using ::espn::CantJoin;
             using ::espn::OffWifi;
@@ -652,7 +652,12 @@ script:
             id(boot_qr_cycle).execute(s.owner, s.extra);
             const int frame = id(boot_qr_frame);
             // The one network the screen names, fetched only for the screen
-            // that names it: some are copies of the saved list.
+            // that names it: some are copies of the saved list. A copy is
+            // made only on the screens that last seconds (joining, a join
+            // that failed) and the setup screens; the lost steps, which can
+            // last hours, name boot_lost_name with none (switching_ssid()
+            // and switch_failed() hand back copies taken under the list's
+            // lock).
             std::string name;
             const bool joining = s.joining || (fix && s.step == 5);
             const bool cant_join = s.what == OffWifi::CANT_JOIN || (fix && s.step == 7);
