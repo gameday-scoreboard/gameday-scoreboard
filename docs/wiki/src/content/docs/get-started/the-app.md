@@ -122,7 +122,23 @@ If the app loses its connection to the panel for a moment while the panel still 
 :::note[Coming in the next app update]
 On iPhone and Android, a panel that stops answering after the Board has loaded, because it was unplugged or your phone left home, keeps its last scores up under **Reconnecting…** for about 45 seconds. Then the Board says **Can't reach** and the panel's name, with what to check, **Last read** and the time the panel last answered, and **Retry**. The live picture of the panel's screen goes a few seconds after the panel stops answering, so an old picture is never called live. The Board comes back by itself once the panel answers. On the demo panel, **Unplug the demo** in the menu under its name shows this, and **Plug the demo back in** brings it back.
 
-On Android, if that panel is close by and offering Bluetooth setup, the Board says it can't reach its Wi-Fi or that it was reset, with **Set up Wi-Fi again** or **Set it up again** in place of **Retry**.
+On Android, if that panel is close by and was reset, the Board says so, with **Set it up again** in place of **Retry**. If it lost its Wi-Fi, see [A panel that lost its Wi-Fi](#a-panel-that-lost-its-wi-fi). If your phone's Bluetooth is on and doesn't hear the panel either, the Board says the panel **isn't answering** and asks **Is it plugged in?**
+:::
+
+#### A panel that lost its Wi-Fi
+
+:::note[Coming in the next app update]
+On Android, when the panel you're looking at loses its Wi-Fi and is close enough for Bluetooth, the Board swaps its controls for one card: **Den can't find its Wi-Fi** when its network is out of range, **Den can't join its Wi-Fi** when the network is there but won't take it, with the time it lost it and **Fix**.
+
+**Fix** is one screen that follows what the panel is doing:
+
+1. It connects to the panel over Bluetooth and shows a picture of the button to press: **Press the top button on your scoreboard** (the **BOOT button** on a DIY build). It moves on the moment the panel takes the press.
+2. If the password stopped working, it asks for the **Password for** your network, with **Use a different network** under it. If the network isn't in range, it lists the networks the panel can see, under **Home isn't in range. Got new Wi-Fi? Pick it here.** If the router was only off, you don't need to do anything: the panel rejoins by itself.
+3. It says **Joining** the network, then **Den is back on Home** with **Done**. If the password was wrong it says **Didn't join Home** and **Check the password.**, and you can type it again.
+
+**Fix** follows the step the panel is on, so it moves on when the panel does, though its words aren't the same as the panel's: the panel itself says **Lost Wi-Fi** or **Can't join**. A panel on older firmware opens Bluetooth setup from **Fix** instead, as before.
+
+In the panel list, a saved panel that lost its Wi-Fi stays in its place with a red **Can't reach Wi-Fi** line and a **Fix** button. On the demo panel, the menu under its name plays each case: **Lost Wi-Fi: Router off**, **Password changed**, **New router**, **Wrong password typed** and **No press**, with buttons that stand in for the panel's top button and the router.
 :::
 
 When the panel shows its thermometer or plug in the corner, the Board shows the same words under the game, **Running warm** or **Power dipped**, with what to do. There's nothing to press: it goes when the panel's icon does. See [Icons in the corner](/help/panel-messages/#icons-in-the-corner).
@@ -478,6 +494,8 @@ On iPhone, when Local Network is off for Game Day, the top of the panel list say
 
 :::note[Coming in the next app update]
 On iPhone and Android, a panel you've saved keeps its row when it goes back into setup mode. While it still has saved Wi-Fi (after [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi), or when its network is down), its row and its Board say **Can't reach its Wi-Fi. Tap to set up Wi-Fi again.** With no saved Wi-Fi (after a [factory reset](/using/buttons-and-resets/#factory-reset)), they say **This panel was reset. Tap to set it up again.** Tap either to set it up over Bluetooth. Afterwards it's the same entry in your list, with its nickname and its place. The app never lists it as a new panel and never removes it for you: to remove a panel, swipe its row to the left.
+
+On Android, a saved panel that lost its Wi-Fi says **Can't reach Wi-Fi** in red instead, with a **Fix** button (see [A panel that lost its Wi-Fi](#a-panel-that-lost-its-wi-fi)), and one this phone never saved is listed under **Nearby** with the same line.
 :::
 
 - **Nickname**: give each panel a name like "Living room", in **Settings > Device > Nickname**. The nickname is saved on the panel, so every phone and the device page see the same name.
