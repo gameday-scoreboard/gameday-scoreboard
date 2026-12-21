@@ -37,10 +37,11 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-Fixing a lost Wi-Fi network from the panel's hotspot takes one password, and the page says when the panel is back on.
+Each picture in the library says when it plays and can be kept without a turn between games, and fixing a lost Wi-Fi network from the panel's hotspot takes one password.
 
 ### ✨ New
 
+- 🗓️ Each picture on the **Pictures** tab has **When it plays**, with a **Between games** switch to keep a picture saved without giving it a turn. The tile says when it plays, and **What plays when** on the Display tab lists them all
 - 🛜 On a panel that lost its Wi-Fi, the **Game Day** hotspot's page asks only for that network's password and says why it's off. It stays open until the panel is **Back on** your network, or asks again if it **Couldn't join**
 
 ### 🐛 Fixes
