@@ -50,7 +50,7 @@ If your router restarted or the internet dropped, wait. The panel rejoins by its
 If you changed your router or your Wi-Fi password, open the Game Day app and give the panel the new network or password, the same way as the first time. Without the app, join the panel's **Game Day** hotspot once it comes up, within a few minutes. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password).
 
 :::note[Coming in the next app update]
-On Android, the app's Home tab says the same, with **Fix**, which walks you through it. See [A panel that lost its Wi-Fi](/get-started/the-app/#a-panel-that-lost-its-wi-fi).
+On iPhone and Android, the app's Home tab says the same, with **Fix**, which walks you through it. See [A panel that lost its Wi-Fi](/get-started/the-app/#a-panel-that-lost-its-wi-fi).
 :::
 
 **Why:** the panel says so when it has been off its network for more than about 10 seconds. It turns Bluetooth back on so the app can reach it, and restarts itself once, a minute into the outage.

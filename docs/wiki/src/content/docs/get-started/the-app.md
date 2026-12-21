@@ -122,13 +122,13 @@ If the app loses its connection to the panel for a moment while the panel still 
 :::note[Coming in the next app update]
 On iPhone and Android, a panel that stops answering after the Board has loaded, because it was unplugged or your phone left home, keeps its last scores up under **Reconnecting…** for about 45 seconds. Then the Board says **Can't reach** and the panel's name, with what to check, **Last read** and the time the panel last answered, and **Retry**. The live picture of the panel's screen goes a few seconds after the panel stops answering, so an old picture is never called live. The Board comes back by itself once the panel answers. On the demo panel, **Unplug the demo** in the menu under its name shows this, and **Plug the demo back in** brings it back.
 
-On Android, if that panel is close by and was reset, the Board says so, with **Set it up again** in place of **Retry**. If it lost its Wi-Fi, see [A panel that lost its Wi-Fi](#a-panel-that-lost-its-wi-fi). If your phone's Bluetooth is on and doesn't hear the panel either, the Board says the panel **isn't answering** and asks **Is it plugged in?**
+On Android, if that panel is close by and was reset, the Board says so, with **Set it up again** in place of **Retry**. On iPhone and Android, if it lost its Wi-Fi, see [A panel that lost its Wi-Fi](#a-panel-that-lost-its-wi-fi). If your phone's Bluetooth is on and doesn't hear the panel either, the Board says the panel **isn't answering** and asks **Is it plugged in?** On iPhone, with Bluetooth off or not allowed for Game Day, the Board says **Can't reach** as before, since the app can't tell an unplugged panel from one that lost its Wi-Fi.
 :::
 
 #### A panel that lost its Wi-Fi
 
 :::note[Coming in the next app update]
-On Android, when the panel you're looking at loses its Wi-Fi and is close enough for Bluetooth, the Board swaps its controls for one card: **Den can't find its Wi-Fi** when its network is out of range, **Den can't join its Wi-Fi** when the network is there but won't take it, with the time it lost it and **Fix**. If the router was only off, you don't need to press anything: once the panel rejoins by itself, the card goes and the Board says **Den is back on its Wi-Fi**.
+On iPhone and Android, when the panel you're looking at loses its Wi-Fi and is close enough for Bluetooth, the Board swaps its controls for one card: **Den can't find its Wi-Fi** when its network is out of range, **Den can't join its Wi-Fi** when the network is there but won't take it, with the time it lost it and **Fix**.
 
 **Fix** is one screen that follows what the panel is doing:
 
@@ -138,7 +138,11 @@ On Android, when the panel you're looking at loses its Wi-Fi and is close enough
 
 **Fix** follows the step the panel is on, so it moves on when the panel does, though its words aren't the same as the panel's: the panel itself says **Lost Wi-Fi** or **Can't join**. A panel on older firmware opens Bluetooth setup from **Fix** instead, as before.
 
-In the panel list, a saved panel that lost its Wi-Fi stays in its place with a red **Can't reach Wi-Fi** line and a **Fix** button. On the demo panel, the menu under its name plays each case: **Lost Wi-Fi: Router off**, **Password changed**, **New router**, **Wrong password typed** and **No press**, with buttons that stand in for the panel's top button and the router.
+In the panel list, a saved panel that lost its Wi-Fi stays in its place with a red **Can't reach Wi-Fi** line and a **Fix** button. On iPhone, the strip at the top of the Board also says **Can't reach Wi-Fi. Tap to fix it.**, which opens the same **Fix**.
+
+On iPhone and Android, when the panel gets back on its Wi-Fi by itself, like after the router comes back on, the Board says **Den is back on your Wi-Fi**. On iPhone, in the few seconds before the panel answers again, it says **Checking on Den** and **It may be back on its Wi-Fi.**
+
+On the demo panel, the menu under its name plays each case: **Lost Wi-Fi: Router off**, **Password changed**, **New router**, **Wrong password typed** and **No press**, with buttons that stand in for the panel's top button and the router. On iPhone the cases are under **Lose the demo's Wi-Fi** in that menu, and the demo presses its own top button a few seconds after **Fix** asks. While a case plays, **Turn the demo's router back on** shows the panel coming back by itself, and on iPhone **Scan the demo's QR code** opens **Fix** the way the panel's QR code does.
 :::
 
 When the panel shows its thermometer or plug in the corner, the Board shows the same words under the game, **Running warm** or **Power dipped**, with what to do. There's nothing to press: it goes when the panel's icon does. See [Icons in the corner](/help/panel-messages/#icons-in-the-corner).
@@ -495,7 +499,7 @@ On iPhone, when Local Network is off for Game Day, the top of the panel list say
 :::note[Coming in the next app update]
 On iPhone and Android, a panel you've saved keeps its row when it goes back into setup mode. While it still has saved Wi-Fi (after [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi), or when its network is down), its row and its Board say **Can't reach its Wi-Fi. Tap to set up Wi-Fi again.** With no saved Wi-Fi (after a [factory reset](/using/buttons-and-resets/#factory-reset)), they say **This panel was reset. Tap to set it up again.** Tap either to set it up over Bluetooth. Afterwards it's the same entry in your list, with its nickname and its place. The app never lists it as a new panel and never removes it for you: to remove a panel, swipe its row to the left.
 
-On Android, a saved panel that lost its Wi-Fi says **Can't reach Wi-Fi** in red instead, with a **Fix** button (see [A panel that lost its Wi-Fi](#a-panel-that-lost-its-wi-fi)), and one this phone never saved is listed under **Nearby** with the same line.
+On iPhone and Android, a saved panel that lost its Wi-Fi says **Can't reach Wi-Fi** in red instead, with a **Fix** button (see [A panel that lost its Wi-Fi](#a-panel-that-lost-its-wi-fi)). On Android, one this phone never saved is listed under **Nearby** with the same line.
 :::
 
 - **Nickname**: give each panel a name like "Living room", in **Settings > Device > Nickname**. The nickname is saved on the panel, so every phone and the device page see the same name.
@@ -545,6 +549,10 @@ The phone has to be on the same Wi-Fi network as the panel, or on a network your
 ## The QR code on the panel
 
 The QR code the panel shows during setup and on a Wi-Fi that wants a sign-in opens `https://app.gameday-scoreboard.com/setup`. On **Lost Wi-Fi** the link also names the panel, by the six characters at the end of its name, like `https://app.gameday-scoreboard.com/w2f6a70`. On an iPhone, point the Camera at it. It opens the Game Day app if you have it installed, and the setup page in your browser if you don't.
+
+:::note[Coming in the next app update]
+On iPhone, the QR code on **Lost Wi-Fi** opens the app on that panel and goes straight to **Fix** once your phone hears the panel over Bluetooth, even on a phone that never saved it. See [A panel that lost its Wi-Fi](#a-panel-that-lost-its-wi-fi).
+:::
 
 Once the panel is on your Wi-Fi, its QR code opens the panel's own device page instead: right after setup on the hotspot page, and whenever you hold the top button for about 1.5 seconds. Your phone has to be on the same Wi-Fi.
 
