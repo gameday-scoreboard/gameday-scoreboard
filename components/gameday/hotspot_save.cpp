@@ -11,6 +11,8 @@
 
 #include <cstring>
 
+#include <lwip/sockets.h>
+
 #include "esphome/components/captive_portal/captive_portal.h"
 #include "esphome/components/wifi/wifi_component.h"
 #include "esphome/core/log.h"
@@ -19,6 +21,9 @@
 
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
 #include "esphome/components/saved_networks/saved_networks.h"
+#endif
+#ifdef USE_WEBSERVER
+#include "esphome/components/web_server/web_server.h"
 #endif
 #ifdef USE_IMPROV_BLE
 #include "esphome/components/improv_ble/improv_ble_component.h"
@@ -29,39 +34,105 @@ namespace gameday {
 
 static const char *const TAG = "gameday";
 
-// GET /wifisave while the hotspot page is up. GamedayComponent's handler is
-// added in setup, ahead of the captive portal's (added when the hotspot
-// starts), so it answers in the portal's place. The path is read in place,
-// as request_path in gameday.cpp does, to keep it off the HTTP task's stack.
-bool GamedayComponent::is_hotspot_save_(AsyncWebServerRequest *request) {
-  if (request->method() != HTTP_GET || captive_portal::global_captive_portal == nullptr ||
-      !captive_portal::global_captive_portal->is_active())
+// Whether the request came in on the hotspot. Told by the panel's own address
+// on the connection, not by the phone's: some home routers hand out
+// 192.168.4.x too, but the panel is never the hotspot's .1 there.
+static bool on_hotspot(httpd_req_t *req) {
+  sockaddr_storage local{};
+  socklen_t len = sizeof(local);
+  if (getsockname(httpd_req_to_sockfd(req), reinterpret_cast<sockaddr *>(&local), &len) != 0)
     return false;
-  const char *uri = static_cast<httpd_req_t *>(*request)->uri;
-  static const char PATH[] = "/wifisave";
-  return strncmp(uri, PATH, sizeof(PATH) - 1) == 0 && (uri[sizeof(PATH) - 1] == '\0' || uri[sizeof(PATH) - 1] == '?');
+  uint32_t addr = 0;
+  if (local.ss_family == AF_INET)
+    addr = reinterpret_cast<sockaddr_in *>(&local)->sin_addr.s_addr;
+#if LWIP_IPV6
+  // The server listens on IPv6, so an IPv4 connection's address is the last
+  // four bytes of a mapped one (::ffff:192.168.4.1).
+  else if (local.ss_family == AF_INET6)
+    memcpy(&addr, reinterpret_cast<const uint8_t *>(&reinterpret_cast<sockaddr_in6 *>(&local)->sin6_addr) + 12,
+           sizeof(addr));
+#endif
+  const esp_ip4_addr_t hotspot = wifi::global_wifi_component->wifi_soft_ap_ip();
+  return addr != 0 && addr == hotspot.addr;
 }
 
-#ifdef USE_GAMEDAY_SAVED_NETWORKS
+// The path is path, with or without a query. Read in place, as request_path
+// in gameday.cpp does, to keep it off the HTTP task's stack.
 static bool path_is(const char *uri, const char *path) {
   const size_t n = strlen(path);
   return strncmp(uri, path, n) == 0 && (uri[n] == '\0' || uri[n] == '?');
 }
 
-// Every GET the captive portal would answer with its own page. The device
-// page's handler comes before this one, so its paths never get here.
-// /config.json is the portal's list of networks, which /wifi?list shows.
-bool GamedayComponent::is_hotspot_fix_(AsyncWebServerRequest *request) {
-  auto *nets = saved_networks::global_saved_networks;
-  auto *portal = captive_portal::global_captive_portal;
-  if (request->method() != HTTP_GET || nets == nullptr || portal == nullptr ||
-      !(portal->is_active() || nets->hotspot_held()))
-    return false;
-  const char *uri = static_cast<httpd_req_t *>(*request)->uri;
-  return !path_is(uri, "/config.json") && strcmp(uri, "/wifi?list") != 0 && strncmp(uri, "/gameday/", 9) != 0 &&
-         nets->hotspot_fix(false).active;
+static bool portal_up() {
+  return captive_portal::global_captive_portal != nullptr && captive_portal::global_captive_portal->is_active();
 }
 
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+// A page asked for on the hotspot of a panel that lost its saved network:
+// "/", and every GET the captive portal would answer with its own page. The
+// device page's requests stay the web server's. /config.json is the portal's
+// list of networks, which /wifi?list shows.
+static bool is_hotspot_fix(AsyncWebServerRequest *request) {
+  auto *nets = saved_networks::global_saved_networks;
+  if (nets == nullptr || !(portal_up() || nets->hotspot_held()))
+    return false;
+  httpd_req_t *req = *request;
+  if (!on_hotspot(req) || path_is(req->uri, "/config.json") || strcmp(req->uri, "/wifi?list") == 0 ||
+      path_is(req->uri, "/events") || strncmp(req->uri, "/gameday/", 9) == 0)
+    return false;
+#ifdef USE_WEBSERVER
+  if (!path_is(req->uri, "/") && web_server::global_web_server != nullptr &&
+      web_server::global_web_server->canHandle(request))
+    return false;
+#endif
+  return nets->hotspot_fix(false).active;
+}
+#endif
+
+// Answers the hotspot's requests: the page's Save, "/", which gets the setup
+// page where the web server would send the device page, and every page of a
+// panel that lost its saved network. A handler of its own because it has to
+// be asked first: the web server claims "/" and is added before
+// GamedayComponent's setup, and on a panel with no network saved the captive
+// portal, which claims every GET, is added before both.
+class HotspotHandler : public AsyncWebHandler {
+ public:
+  explicit HotspotHandler(GamedayComponent *parent) : parent_(parent) {}
+  bool canHandle(AsyncWebServerRequest *request) const override {
+    if (request->method() != HTTP_GET)
+      return false;
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+    if (is_hotspot_fix(request))
+      return true;
+#endif
+    httpd_req_t *req = *request;
+    return portal_up() && (path_is(req->uri, "/wifisave") || (path_is(req->uri, "/") && on_hotspot(req)));
+  }
+  void handleRequest(AsyncWebServerRequest *request) override {
+    if (portal_up() && path_is(static_cast<httpd_req_t *>(*request)->uri, "/wifisave")) {
+      this->parent_->handle_hotspot_save_(request);
+      return;
+    }
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+    if (is_hotspot_fix(request)) {
+      this->parent_->handle_hotspot_fix_(request);
+      return;
+    }
+#endif
+    captive_portal::global_captive_portal->handleRequest(request);
+  }
+
+ protected:
+  GamedayComponent *parent_;
+};
+
+// Called as the components are configured, before any setup, so it is first
+// in the web server's list.
+void GamedayComponent::add_hotspot_handler_() {
+  this->base_->add_handler_without_auth(new HotspotHandler(this));  // NOLINT(cppcoreguidelines-owning-memory)
+}
+
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
 void GamedayComponent::handle_hotspot_fix_(AsyncWebServerRequest *request) {
   using wifi_list::TryState;
   auto *nets = saved_networks::global_saved_networks;

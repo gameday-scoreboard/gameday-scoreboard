@@ -43,6 +43,11 @@ Fixing a lost Wi-Fi network from the panel's hotspot takes one password, and the
 
 - 🛜 On a panel that lost its Wi-Fi, the **Game Day** hotspot's page asks only for that network's password and says why it's off. It stays open until the panel is **Back on** your network, or asks again if it **Couldn't join**
 
+### 🐛 Fixes
+
+- 📶 If the setup page doesn't open by itself on the panel's **Game Day** hotspot, type `192.168.4.1` in the browser: it opens the Wi-Fi setup page on every panel. On one that was set up before, it used to open the device page
+- 📶 On a new panel's **Game Day** hotspot, **Save** now ends on the page with the big **Open my scoreboard** button, as it already did on a panel that was set up before
+
 ## v2026.12.2
 
 The device page shows the panel's screen live, a Waveshare board keeps your GIFs, a panel finds its own town, your team's game takes over Flights or Weather, and Panel size offers 256x64 and 128x128, which Golf, UFC and F1 fill.
