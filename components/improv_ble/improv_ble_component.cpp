@@ -265,8 +265,9 @@ void ImprovBLEComponent::loop() {
     this->send_next_wifi_network_(now);
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
   this->check_lost_reason_();
-  if (now - this->fix_checked_ms_ >= FIX_CHECK_MS) {
-    this->fix_checked_ms_ = now;
+  const uint8_t fix_tick = (uint8_t) (now / FIX_CHECK_MS);
+  if (fix_tick != this->fix_tick_) {
+    this->fix_tick_ = fix_tick;
     this->update_fix_step_(true);
   }
 #endif
@@ -963,7 +964,6 @@ void ImprovBLEComponent::on_wifi_connect_state(StringRef ssid, std::span<const u
     this->fix_was_on_ = true;
     this->fix_failed_ms_ = 0;
     this->typed_joining_ = false;
-    this->typed_failed_ms_ = 0;
 #endif
     // GAMEDAY: end
     this->joined_since_handover_ = true;
@@ -1072,6 +1072,12 @@ static uint32_t later_ms(uint32_t a, uint32_t b, uint32_t now) {
   return now - a <= now - b ? a : b;
 }
 
+void ImprovBLEComponent::note_typed_join(bool joining, uint32_t failed_ms) {
+  this->typed_joining_ = joining;
+  if (failed_ms != 0)
+    this->fix_failed_ms_ = later_ms(this->fix_failed_ms_, failed_ms, millis());
+}
+
 wifi_list::FixFacts ImprovBLEComponent::fix_facts_(uint32_t now) {
   // Times that are over are cleared, so a turn of millis() can't bring them
   // back (the start-up screen asks while Bluetooth is off too).
@@ -1097,8 +1103,7 @@ wifi_list::FixFacts ImprovBLEComponent::fix_facts_(uint32_t now) {
   f.reason = wifi_list::lost_reason(this->lost_state_.load());
   f.now_ms = now;
   f.back_on_ms = this->fix_back_on_ms_;
-  f.failed_ms = later_ms(later_ms(this->fix_failed_ms_, this->typed_failed_ms_, now),
-                         nets != nullptr ? nets->switch_failed_ms() : 0, now);
+  f.failed_ms = later_ms(this->fix_failed_ms_, nets != nullptr ? nets->switch_failed_ms() : 0, now);
   return f;
 }
 

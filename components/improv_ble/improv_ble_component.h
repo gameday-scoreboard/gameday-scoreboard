@@ -138,10 +138,7 @@ class ImprovBLEComponent final : public Component,
   // A network typed by hand (the hotspot page, or sent over USB) is being
   // joined, or millis() when its join failed (0 for none), as the start-up
   // screen works it out (components/gameday/typed_join.h). Main loop only.
-  void note_typed_join(bool joining, uint32_t failed_ms) {
-    this->typed_joining_ = joining;
-    this->typed_failed_ms_ = failed_ms;
-  }
+  void note_typed_join(bool joining, uint32_t failed_ms);
   // Which step of fixing a lost Wi-Fi network the panel is on
   // (components/saved_networks/fix_step.h): what the Bluetooth advert and the
   // step characteristic carry, and what the start-up screen shows, so the
@@ -189,6 +186,7 @@ class ImprovBLEComponent final : public Component,
   bool status_indicator_state_{false};
   bool advertising_device_name_{false};
   bool advertising_requested_{false};
+  bool typed_joining_{false};  // GAMEDAY: see note_typed_join(); fills the gap before restore_sta_
   // GAMEDAY: begin
   // The network the panel was using before a handover, put back if the new
   // one fails, so a wrong password does not leave the panel with none.
@@ -229,11 +227,9 @@ class ImprovBLEComponent final : public Component,
   // characteristic and in the advert. Main loop only.
   void update_fix_step_(bool advertise);
   uint32_t fix_back_on_ms_{0};  // joined after an outage (fix_back_on()); 0 for none
-  uint32_t fix_failed_ms_{0};   // a network handed over this outage failed to join; 0 for none
-  uint32_t typed_failed_ms_{0};  // see note_typed_join()
-  uint32_t fix_checked_ms_{0};   // update_fix_step_()'s last run from loop()
-  bool typed_joining_{false};    // see note_typed_join()
-  bool fix_was_on_{false};       // on a network at some point this boot
+  // A network handed over this outage failed to join (the app's, the
+  // hotspot page's, or one typed in note_typed_join()); 0 for none.
+  uint32_t fix_failed_ms_{0};
   // The answer to the app's request for the saved names (RPC 0xA0).
   void handle_saved_names_();
   // Puts a new reason in the advert. Main loop only.
@@ -248,10 +244,12 @@ class ImprovBLEComponent final : public Component,
   // itself, so loop() starts a stopped one again (service_stopped_ms_ is
   // when it was stopped).
   bool service_stopped_{false};
-  uint32_t service_stopped_ms_{0};
-  // The step last sent (wifi_list::fix_step_byte()), in the advert and on
-  // step_. Main loop only.
+  // The fix step's: on a network at some point this boot, and the step last
+  // sent (wifi_list::fix_step_byte()), in the advert and on step_. Main loop
+  // only. Here for the alignment gap before the next word.
+  bool fix_was_on_{false};
   uint8_t fix_sent_{0x80};
+  uint32_t service_stopped_ms_{0};
   BLECharacteristic *step_{nullptr};
   // GAMEDAY: end
 
@@ -307,6 +305,9 @@ class ImprovBLEComponent final : public Component,
   bool networks_scan_handler_{false};  // the event handler is registered
   // This connection already asked once, so another ask is a refresh.
   bool networks_answered_{false};
+  // GAMEDAY: millis() / FIX_CHECK_MS, low byte, when loop() last worked the
+  // fix step out. One byte, in the gap before the next word.
+  uint8_t fix_tick_{0};
   // millis() of the last scan results the Wi-Fi component passed on, from its
   // own scans or ours.
   uint32_t networks_results_at_{0};
