@@ -350,6 +350,7 @@ static void test_hotspot_try_kept_out_of_the_advert() {
   p.hotspot_save("Home", "typo");
   CHECK(p.app.unsaved);
   CHECK(p.app.unsaved_tries == 1);
+  CHECK(p.app.tried == "Home");
   // 59.999 s on, only the typo is still tried.
   p.run(SavedNetworks::PENDING_MS - 1);
   CHECK(p.app.unsaved);
@@ -379,6 +380,7 @@ static void test_hotspot_try_kept_out_of_the_advert() {
   j.boot();
   j.hotspot_save("Cabin", "pw-cabin");
   CHECK(j.app.unsaved);
+  CHECK(j.app.tried == "Cabin");
   j.join();
   CHECK(!j.app.unsaved);
   j.run(SavedNetworks::PENDING_MS);
@@ -396,9 +398,13 @@ static void test_hotspot_try_kept_out_of_the_advert() {
   const int tries = r.app.unsaved_tries;
   r.hotspot_save("Hoem", "pw-Home");
   CHECK(r.app.unsaved_tries == tries + 1);
+  r.app.tried.clear();
   r.boot();
   CHECK(r.app.unsaved);
   CHECK(r.app.unsaved_tries == tries + 2);
+  // The restart's try is named from the slot, not from the live list,
+  // where five saved networks follow it.
+  CHECK(r.app.tried == "Hoem");
   CHECK(r.live() == "Hoem,Home,iPhone,Library,Friend,Cabin");
   r.run(SavedNetworks::PENDING_MS - 1);
   CHECK(r.app.unsaved);

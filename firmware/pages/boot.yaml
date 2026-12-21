@@ -671,7 +671,14 @@ script:
                      : imp != nullptr                 ? imp->failed_ssid()
                                                       : std::string();
             } else if (joining) {
-              name = id(gd_networks).switching() ? id(gd_networks).switching_ssid() : w->get_sta().get_ssid().str();
+              // A network not saved yet is named from its try's start, as
+              // get_sta() is blank while ESPHome rescans. Not the app's.
+              const char *tried = imp != nullptr && imp->get_improv_state() != improv::STATE_PROVISIONING
+                                      ? imp->unsaved_ssid()
+                                      : nullptr;
+              name = id(gd_networks).switching()     ? id(gd_networks).switching_ssid()
+                     : tried != nullptr && *tried != '\0' ? std::string(tried)
+                                                           : w->get_sta().get_ssid().str();
             } else if (frame == 2 && s.what == OffWifi::SETUP) {
               // The hotspot's turn in setup. It is "Game Day <suffix>",
               // named in on_boot.

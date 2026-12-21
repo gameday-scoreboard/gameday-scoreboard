@@ -38,10 +38,14 @@ static_assert(espn::BOOT_CANT_JOIN_MS == wifi_list::FIX_DIDNT_JOIN_MS, "Didn't j
 struct Handover {
   bool unsaved = false;       // saved_networks still waits on it (60 s)
   bool typed_failed = false;  // the screen called this try failed
+  bool stale = false;         // the screen's failure is from the try before
   uint32_t failed_ms = 0;     // its "didn't join" mark
-  void start() {
+  std::string tried;          // named at the start (failed_ssid_)
+  void start(const std::string &ssid) {
     this->unsaved = true;
     this->typed_failed = false;
+    this->stale = true;
+    this->tried = ssid;
   }
   // saved_networks gives up on it, off Wi-Fi. True when that marks the
   // failure (the screen hadn't called it failed already).
@@ -51,12 +55,14 @@ struct Handover {
       this->failed_ms = now;
     this->unsaved = false;
     this->typed_failed = false;
+    this->stale = false;
     return marks;
   }
   void note(TypedJoin::Show show, uint32_t typed_failed_ms) {
     if (show == TypedJoin::Show::JOINING) {
       this->typed_failed = false;
-    } else if (typed_failed_ms != 0 && !this->typed_failed) {
+      this->stale = false;
+    } else if (typed_failed_ms != 0 && !this->typed_failed && !this->stale) {
       this->typed_failed = true;
       this->failed_ms = typed_failed_ms;
     }
@@ -155,11 +161,16 @@ struct Panel {
   // set when pressed goes true, again by press_again(), 0 when not pressed.
   uint32_t press_at = 0;
   void press_again() { this->press_at = this->now == 0 ? 1 : this->now; }
-  // saved_networks gives up on the network handed over; improv_ble names it
-  // when it marks the failure.
+  // saved_networks gives up on the network handed over; improv_ble named
+  // it at the start. ESPHome's station list may be blank by now (a rescan),
+  // which handover_over_rescan() stands in for.
   void handover_over() {
-    if (this->handover.over(this->now))
-      this->app_failed_ssid = this->ssid;
+    this->handover.over(this->now);
+    this->app_failed_ssid = this->handover.tried;
+  }
+  void handover_over_rescan() {
+    this->ssid = "";
+    this->handover_over();
   }
   espn::FixText text;
 
@@ -218,7 +229,8 @@ struct Panel {
              : shot.s.cant_join == CantJoin::TYPED ? std::string(this->typed_join.ssid())
                                                    : this->app_failed_ssid;
     else if (joining)
-      name = this->ssid;
+      name = this->handover.unsaved && !this->handover.tried.empty() && !this->provisioning ? this->handover.tried
+                                                                                          : this->ssid;
     else if (shot.frame == 2 && shot.s.what == OffWifi::SETUP)
       name = this->suffix;
     else if (shot.s.what == OffWifi::SETUP)
@@ -714,7 +726,7 @@ static void stories() {
     p.pressed = true;
     p.hotspot_client = true;
     check(p.hold(605000, [](const Shot &s) { return s.s.step == 4; }), "typed: a phone on the hotspot, step 4");
-    p.handover.start();
+    p.handover.start("Newnet");
     p.ssid = "Newnet";
     p.password = "wrong-one";
     const uint32_t typed_at = p.now;
@@ -729,6 +741,39 @@ static void stories() {
     p.password = "";
     check(p.hold(typed_at + 3 * TypedJoin::FAILED_MS, [](const Shot &s) { return s.s.step == 4; }),
           "typed: then step 4 again, didn't join not started over");
+  }
+  {
+    // Router gone, 128 px: the hotspot page's network didn't join, and the
+    // owner saves the same name and password again (the router was only
+    // restarting). TypedJoin sees nothing new and keeps its first failure,
+    // which isn't this try's: the step joins again, and says didn't join
+    // only when saved_networks gives up on the new try.
+    Panel p;
+    p.wide = true;
+    p.has_sta = true;
+    p.ssid = p.saved = p.joined = "Home";
+    p.ever_connected = true;
+    p.ap_active = true;
+    p.now = 600000;
+    p.pressed = true;
+    p.hotspot_client = true;
+    check(p.hold(605000, [](const Shot &s) { return s.s.step == 4; }), "again: step 4");
+    p.handover.start("Newnet");
+    p.ssid = "Newnet";
+    p.password = "pw1";
+    const uint32_t typed_at = p.now;
+    check(p.hold(typed_at + TypedJoin::FAILED_MS, [](const Shot &s) { return s.s.step == 5; }),
+          "again: the first try joins for 30 s");
+    check(p.hold(typed_at + 40000, [](const Shot &s) { return s.s.step == 7; }), "again: then Didn't join");
+    p.handover.start("Newnet");  // Save again, same name and password
+    const uint32_t again_at = p.now;
+    check(p.hold(again_at + 60000, [](const Shot &s) {
+      return s.s.step == 5 && s.says("", "Joining Newnet", "", "");
+    }), "again: Joining Newnet for the whole of the new try's minute, not the first try's Didn't join");
+    p.handover_over();
+    check(p.hold(p.now + 20000, [](const Shot &s) {
+      return s.s.step == 7 && s.says("Didn't join Newnet", "Check the password", "on your phone", "");
+    }), "again: and its own Didn't join when that minute is up");
   }
   {
     // Password changed, 128 px, no app: after the press a phone on the
@@ -746,11 +791,16 @@ static void stories() {
     p.pressed = true;
     p.hotspot_client = true;
     check(p.hold(605000, [](const Shot &s) { return s.s.step == 4; }), "saved name typed: step 4");
-    p.handover.start();
+    p.handover.start("Home");
     p.password = "still-wrong";
-    check(p.hold(665000, [](const Shot &s) { return s.s.step == 5 && s.says("", "Joining Home", "", ""); }),
+    check(p.hold(640000, [](const Shot &s) { return s.s.step == 5 && s.says("", "Joining Home", "", ""); }),
           "saved name typed: Joining Home until saved_networks gives up");
-    p.handover_over();
+    // ESPHome rescans between tries, and its station list reads blank.
+    p.ssid = "";
+    check(p.hold(665000, [](const Shot &s) { return s.s.step == 5 && s.says("", "Joining Home", "", ""); }),
+          "saved name typed: still Joining Home while ESPHome rescans");
+    // The 60 s are up in a rescan: Didn't join still names the network.
+    p.handover_over_rescan();
     check(p.hold(695000, [](const Shot &s) {
       return s.s.step == 7 && s.says("Didn't join Home", "Check the password", "on your phone", "");
     }), "saved name typed: Didn't join names it");
