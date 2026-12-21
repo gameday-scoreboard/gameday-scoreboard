@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 
 namespace espn {
@@ -26,8 +27,9 @@ constexpr int kLibNameLen = 32;               // with its terminating zero
 // other features that keep files there have room to write.
 constexpr size_t kLibReserve = 64 * 1024;
 
-// When a picture plays. More than one may be on. A new picture takes turns
-// between games.
+// When a picture plays: its rules, switches kept in LibItem::rules, so more
+// than one may be on. A new picture takes turns between games. Each rule
+// plays once this build has the code for it: kLibRulesPlayed.
 enum LibRule : uint8_t {
   LIB_BETWEEN = 1,  // takes turns between games, as the picture card does
   LIB_WIN = 2,      // after the owner's team wins
@@ -36,6 +38,11 @@ enum LibRule : uint8_t {
   LIB_DATE = 16,    // takes turns, first, all day on a date (month, day)
   LIB_PIN = 32,     // stays up between games, as the idle screen
 };
+
+// The rules this build plays, the only ones a set may turn on. The list
+// (GET /gameday/library) sends it as "rules", so a page or an app shows a
+// switch only for a rule the panel plays.
+constexpr uint8_t kLibRulesPlayed = LIB_BETWEEN;
 
 // One picture in the library, as kept in its index file (media_store.cpp).
 struct LibItem {
@@ -180,6 +187,64 @@ inline int lib_next_turn(const LibItem *items, int n, uint32_t after) {
       return j;
   }
   return -1;
+}
+
+// A change to a picture, from POST /gameday/library?set=ID: each field
+// only when the request carries it.
+struct LibChange {
+  const char *name{nullptr};
+  bool has_rules{false};
+  uint8_t rules{0};
+};
+
+// A set's r: a whole number from 0 to 255 in decimal digits, or false (an
+// empty value, a sign, a letter, or past a byte).
+inline bool lib_parse_rules(const char *s, uint8_t &out) {
+  unsigned v = 0;
+  int n = 0;
+  for (; s[n] != '\0'; n++) {
+    if (s[n] < '0' || s[n] > '9' || n == 3)
+      return false;
+    v = v * 10 + (unsigned) (s[n] - '0');
+  }
+  if (n == 0 || v > 255)
+    return false;
+  out = (uint8_t) v;
+  return true;
+}
+
+// The change on it, or false with the reason for the owner and it as it
+// was. A rule this build doesn't play is refused.
+inline bool lib_change(LibItem &it, const LibChange &c, const char **why) {
+  if (c.has_rules && (c.rules & ~kLibRulesPlayed) != 0) {
+    *why = "This panel's firmware doesn't play that rule. Update the panel first.";
+    return false;
+  }
+  if (c.has_rules)
+    it.rules = c.rules;
+  if (c.name != nullptr)
+    lib_set_name(it, c.name);
+  return true;
+}
+
+// The list's opening (GET /gameday/library), up to "items":[ . The keys are
+// the API the apps read: tests/fixtures/api/library.json lists them.
+inline int lib_head_json(char *buf, size_t size, bool present, size_t used, size_t total, int w, int h) {
+  return snprintf(buf, size,
+                  "{\"present\":%s,\"used\":%u,\"total\":%u,\"max\":%u,\"w\":%d,\"h\":%d,\"frames\":%u,"
+                  "\"rules\":%u,\"items\":[",
+                  present ? "true" : "false", (unsigned) used, (unsigned) total, (unsigned) kLibMaxBytes, w, h,
+                  (unsigned) kLibMaxFrames, (unsigned) kLibRulesPlayed);
+}
+
+// One picture in the list, after a comma unless it is the first. kind is
+// its kind's name (pic_kind_name). The name needs no escaping
+// (lib_set_name).
+inline int lib_item_json(char *buf, size_t size, const LibItem &it, const char *kind, bool first) {
+  return snprintf(buf, size,
+                  "%s{\"id\":%u,\"n\":\"%s\",\"k\":\"%s\",\"w\":%u,\"h\":%u,\"f\":%u,\"b\":%u,\"ms\":%u,\"r\":%u}",
+                  first ? "" : ",", (unsigned) it.id, it.name, kind, it.w, it.h, it.frames, (unsigned) it.bytes,
+                  (unsigned) it.loop_ms, it.rules);
 }
 
 }  // namespace espn

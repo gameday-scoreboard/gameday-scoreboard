@@ -716,6 +716,80 @@ static void test_turns() {
   CHECK(lib_next_turn(items, 0, 0) == -1);
 }
 
+// A change from POST ?set=: what it takes and what it refuses, with the
+// picture left as it was.
+static void test_change() {
+  LibItem it = item(1, LIB_BETWEEN);
+  lib_set_name(it, "Cake");
+  const char *why = nullptr;
+  // Every rule off: kept, the picture plays only when Show now puts it up.
+  LibChange off;
+  off.has_rules = true;
+  off.rules = 0;
+  CHECK(lib_change(it, off, &why) && it.rules == 0);
+  CHECK(std::strcmp(it.name, "Cake") == 0);  // no name in the change: kept
+  // A rule this build doesn't play is refused, the rest of the change too.
+  const uint8_t unplayed[] = {LIB_WIN, LIB_MORNING, LIB_TIME, LIB_DATE, LIB_PIN, 64, 128, 255};
+  for (uint8_t r : unplayed) {
+    LibChange u;
+    u.has_rules = true;
+    u.rules = (uint8_t) (LIB_BETWEEN | r);
+    u.name = "Other";
+    CHECK(!lib_change(it, u, &why) && std::strstr(why, "doesn't play that rule") != nullptr);
+    CHECK(it.rules == 0 && std::strcmp(it.name, "Cake") == 0);
+  }
+  LibChange on;
+  on.has_rules = true;
+  on.rules = LIB_BETWEEN;
+  CHECK(lib_change(it, on, &why) && it.rules == LIB_BETWEEN);
+  // A name alone.
+  LibChange n;
+  n.name = "Party";
+  CHECK(lib_change(it, n, &why) && std::strcmp(it.name, "Party") == 0 && it.rules == LIB_BETWEEN);
+}
+
+// A set's r as the request carries it: digits only, 0 to 255.
+static void test_parse_rules() {
+  uint8_t r = 99;
+  CHECK(lib_parse_rules("0", r) && r == 0);
+  CHECK(lib_parse_rules("1", r) && r == 1);
+  CHECK(lib_parse_rules("017", r) && r == 17);
+  CHECK(lib_parse_rules("255", r) && r == 255);
+  r = 99;
+  const char *const bad[] = {"", "256", "1000", "-1", "+1", "1x", "x", " 1", "1 ", "0x1", "99999999999"};
+  for (const char *b : bad)
+    CHECK(!lib_parse_rules(b, r));
+  CHECK(r == 99);  // a refused value leaves it as it was
+}
+
+// The store saves a change, and a restart reads it back.
+static void test_change_saved() {
+  wipe_dir();
+  uint32_t ia = 0;
+  {
+    MediaStore s;
+    s.setup(g_dir.c_str(), area_space, png_check);
+    std::vector<uint8_t> a = load("box_d2.gif");
+    upload(s, a, "A", ia);
+    LibItem next;
+    CHECK(s.try_next_turn(0, next) == 1 && next.id == ia);
+    LibChange c;
+    c.has_rules = true;
+    c.rules = 0;
+    const char *why = nullptr;
+    CHECK(s.change(ia, c, &why) == MediaStore::Change::SAVED);
+    CHECK(s.change(ia + 1, c, &why) == MediaStore::Change::NO_PICTURE);
+    c.rules = LIB_PIN;
+    CHECK(s.change(ia, c, &why) == MediaStore::Change::REFUSED);
+    // Between games off: it no longer takes turns.
+    CHECK(s.try_next_turn(0, next) == 0);
+  }
+  MediaStore s;
+  s.setup(g_dir.c_str(), area_space, png_check);
+  LibItem it;
+  CHECK(s.find(ia, it) && it.rules == 0);
+}
+
 static void test_page_time() {
   CHECK(lib_page_ms(0) == 10000);       // a still picture: 10 s
   CHECK(lib_page_ms(3000) == 12000);    // four passes of a 3 s loop reach 10 s
@@ -1162,6 +1236,13 @@ static void test_save_fails() {
   CHECK(!s.rename(ib, "New"));
   LibItem it;
   CHECK(s.find(ib, it) && std::strcmp(it.name, "B") == 0);
+  // A rule change that isn't saved: the picture keeps its rules.
+  LibChange rc;
+  rc.has_rules = true;
+  rc.rules = 0;
+  const char *why = nullptr;
+  CHECK(s.change(ib, rc, &why) == MediaStore::Change::NOT_SAVED);
+  CHECK(s.find(ib, it) && it.rules == LIB_BETWEEN);
   CHECK(!s.remove(ib));
   CHECK(s.count() == 3);
   std::vector<LibItem> l = listed(s);
@@ -1587,6 +1668,9 @@ int main() {
   test_refusals();
   test_rename_delete_restart();
   test_turns();
+  test_change();
+  test_parse_rules();
+  test_change_saved();
   test_page_time();
   test_play_reads();
   test_load_pieces();

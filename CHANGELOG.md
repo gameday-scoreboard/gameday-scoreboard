@@ -35,6 +35,14 @@ change, a panel that won't start) starts its summary line with
 says "Important update ready" instead of "Update ready", and the app is told
 through `update_important` in the panel's state.
 
+## Unreleased
+
+Each picture in the library on the Pictures tab says when it plays, and turning off Between games on one keeps it saved without giving it a turn.
+
+### ✨ New
+
+- 🗓️ Each picture on the **Pictures** tab has **When it plays**, with a **Between games** switch to keep a picture saved without giving it a turn. The tile says when it plays, and **What plays when** on the Display tab lists them all
+
 ## v2026.12.2
 
 The device page shows the panel's screen live, a Waveshare board keeps your GIFs, a panel finds its own town, your team's game takes over Flights or Weather, and Panel size offers 256x64 and 128x128, which Golf, UFC and F1 fill.
