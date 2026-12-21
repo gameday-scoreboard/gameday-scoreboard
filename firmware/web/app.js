@@ -4243,7 +4243,7 @@ const homeColleges = (state) => {
       <p class="hint" data-kind></p>
       <label class="fl">Name<input class="field" maxlength="31" data-n></label>
       <div class="actions"><button class="btn primary" data-play>Show now</button></div>
-      <div data-rules${rules.length ? "" : " hidden"}><div class="sub">When it plays</div>${rules.map((x) => `<div class="ctl"><label>${x.name}<small>${x.hint}</small></label><button class="sw" data-r${x.bit} aria-label="${x.name}"></button></div>`).join("")}
+      <div data-rules${rules.length ? "" : " hidden"}><div class="sub">When it plays</div>${rules.map((x) => `<div class="ctl"><label>${x.name}<small>${x.hint}</small></label><button class="sw" role="switch" data-r${x.bit} aria-label="${x.name}"></button></div>`).join("")}
       <p class="hint" data-none>Not playing: it comes up only when you tap Show now.</p></div>
       <div class="actions"><button class="btn danger" data-del>Delete</button></div>`);
     q("x").onclick = close;
@@ -4254,10 +4254,12 @@ const homeColleges = (state) => {
       for (const x of rules) setOn(q("r" + x.bit), !!(libRules(it) & x.bit), "aria-checked");
       q("none").hidden = !!(libRules(it) & (L.rules || 0));
     };
-    // A change goes to the panel and the sheet shows what it kept.
+    // A change goes to the panel and the sheet shows what it kept. A saved
+    // rule is kept on the sheet even when the list doesn't come back after it.
     const save = async (change) => {
       const j = await libPost(qs(Object.assign({ set: id }, change)));
       toast(j.error || "Saved");
+      if (!j.error && change.r !== undefined) it.r = change.r;
       await libLoad();
       sync();
     };

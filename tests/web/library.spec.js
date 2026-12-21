@@ -331,7 +331,7 @@ test("a picture's sheet sets when it plays, and its tile and What plays when say
   await expect(tiles).toHaveText(["Between games", "Between games"]);
   await page.locator(".libtile").nth(1).click();
   const sheet = page.getByRole("dialog", { name: "Picture" });
-  const between = sheet.getByRole("button", { name: "Between games" });
+  const between = sheet.getByRole("switch", { name: "Between games" });
   await expect(between).toHaveAttribute("aria-checked", "true");
   await expect(sheet.locator("[data-none]")).toBeHidden();
 
@@ -376,10 +376,26 @@ test("a panel without play rules shows no switches, and a refused rule leaves th
   await page.reload();
   await page.locator(".libtile").click();
   await page.route("**/gameday/library?set=*", (route) => route.fulfill({ status: 400, json: { error: "This panel's firmware doesn't play that rule. Update the panel first." } }));
-  await sheet.getByRole("button", { name: "Between games" }).click();
+  await sheet.getByRole("switch", { name: "Between games" }).click();
   await expect(page.locator("#toast")).toHaveText("This panel's firmware doesn't play that rule. Update the panel first.");
-  await expect(sheet.getByRole("button", { name: "Between games" })).toHaveAttribute("aria-checked", "true");
+  await expect(sheet.getByRole("switch", { name: "Between games" })).toHaveAttribute("aria-checked", "true");
   await expect(page.locator(".libtile .libwhat")).toHaveText("Between games");
+});
+
+test("a rule the panel saved stays on the sheet when the list doesn't come back after it", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Tree" }] });
+  await page.goto("/#pictures");
+  await page.locator(".libtile").click();
+  const between = page.getByRole("dialog", { name: "Picture" }).getByRole("switch", { name: "Between games" });
+  await expect(between).toHaveAttribute("aria-checked", "true");
+  await page.route("**/gameday/library?_=*", (route) => route.abort());
+  await between.click();
+  await expect(between).toHaveAttribute("aria-checked", "false");
+  expect((await libDoc(request)).items[0]).toMatchObject({ r: 0 });
+  // The next tap turns it back on.
+  await between.click();
+  expect((await libPosts(request)).at(-1).q).toEqual({ set: "100", r: "1" });
+  await expect(between).toHaveAttribute("aria-checked", "true");
 });
 
 // A 4 s, 160 by 90 test clip (ffmpeg's testsrc2, VP8).

@@ -708,7 +708,9 @@ def lib_used():
 def lib_rules(item, q):
     """The fields a set carries, checked as the panel would (lib_change, lib_set_name)."""
     if "r" in q:
-        r = atoi(q["r"])
+        if not (q["r"].isascii() and q["r"].isdigit()) or len(q["r"]) > 3 or int(q["r"]) > 255:
+            return "r is a number from 0 to 255"
+        r = int(q["r"])
         if r & ~LIB_PLAYED:
             return "This panel's firmware doesn't play that rule. Update the panel first."
         item["r"] = r
@@ -2436,6 +2438,7 @@ def selftest():
           and lib_post(b"", {"play": "999"})[0] == 404
           and lib_post(b"", {"set": str(j["id"]), "r": "17"})[0] == 400 and item["r"] == 1
           and lib_post(b"", {"set": str(j["id"]), "r": "2"})[0] == 400
+          and lib_post(b"", {"set": str(j["id"]), "r": "x", "name": "Other"})[0] == 400 and item["n"] != "Other"
           and lib_post(b"", {"set": str(j["id"]), "r": "0"})[0] == 200 and item["r"] == 0
           and lib_post(b"", {"set": str(j["id"]), "r": "1"})[0] == 200 and item["r"] == 1
           and LIB["doc"]["used"] == 2 * len(gif)

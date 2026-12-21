@@ -748,6 +748,20 @@ static void test_change() {
   CHECK(lib_change(it, n, &why) && std::strcmp(it.name, "Party") == 0 && it.rules == LIB_BETWEEN);
 }
 
+// A set's r as the request carries it: digits only, 0 to 255.
+static void test_parse_rules() {
+  uint8_t r = 99;
+  CHECK(lib_parse_rules("0", r) && r == 0);
+  CHECK(lib_parse_rules("1", r) && r == 1);
+  CHECK(lib_parse_rules("017", r) && r == 17);
+  CHECK(lib_parse_rules("255", r) && r == 255);
+  r = 99;
+  const char *const bad[] = {"", "256", "1000", "-1", "+1", "1x", "x", " 1", "1 ", "0x1", "99999999999"};
+  for (const char *b : bad)
+    CHECK(!lib_parse_rules(b, r));
+  CHECK(r == 99);  // a refused value leaves it as it was
+}
+
 // The store saves a change, and a restart reads it back.
 static void test_change_saved() {
   wipe_dir();
@@ -1655,6 +1669,7 @@ int main() {
   test_rename_delete_restart();
   test_turns();
   test_change();
+  test_parse_rules();
   test_change_saved();
   test_page_time();
   test_play_reads();

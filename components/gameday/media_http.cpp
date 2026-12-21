@@ -329,9 +329,11 @@ void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {
     // rules, LibRule switches).
     ::espn::LibChange c;
     if (query.has("r")) {
-      const uint32_t r = query.id("r");
       c.has_rules = true;
-      c.rules = r > 255 ? 255 : (uint8_t) r;  // past a byte: refused as a rule not played
+      if (!::espn::lib_parse_rules(query.get("r"), c.rules)) {
+        request->send(400, "application/json", "{\"error\":\"r is a number from 0 to 255\"}");
+        return;
+      }
     }
     // Last: the name stays in the query's one value buffer, which each get() reuses.
     if (query.has("name"))

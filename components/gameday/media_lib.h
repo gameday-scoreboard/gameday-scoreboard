@@ -197,6 +197,22 @@ struct LibChange {
   uint8_t rules{0};
 };
 
+// A set's r: a whole number from 0 to 255 in decimal digits, or false (an
+// empty value, a sign, a letter, or past a byte).
+inline bool lib_parse_rules(const char *s, uint8_t &out) {
+  unsigned v = 0;
+  int n = 0;
+  for (; s[n] != '\0'; n++) {
+    if (s[n] < '0' || s[n] > '9' || n == 3)
+      return false;
+    v = v * 10 + (unsigned) (s[n] - '0');
+  }
+  if (n == 0 || v > 255)
+    return false;
+  out = (uint8_t) v;
+  return true;
+}
+
 // The change on it, or false with the reason for the owner and it as it
 // was. A rule this build doesn't play is refused.
 inline bool lib_change(LibItem &it, const LibChange &c, const char **why) {
