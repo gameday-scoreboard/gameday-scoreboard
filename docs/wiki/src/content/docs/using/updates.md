@@ -68,4 +68,4 @@ The **Firmware** line says when this happened: **The update to** a version **did
 
 Beta versions are test builds of the next release, for test panels. They can have bugs. Panels you own run the published releases. **Follow beta** on the device page's Device tab switches a panel to them.
 
-A beta carries the number of the release it's building toward, like 2026.11.1-beta.5 before 2026.11.1. Turn **Follow beta** off and the panel stays on its beta until that release comes out, then installs it like any update.
+A beta carries the number of the release it's building toward, then `-beta.` and a build number: 2026.12.2-beta.3260 is build 3260, a beta of 2026.12.2. The build number keeps counting up from one beta to the next and never starts over at 1, so a big number is normal, and a later beta always has a bigger one. Turn **Follow beta** off and the panel stays on its beta until that release comes out, then installs it like any update.
