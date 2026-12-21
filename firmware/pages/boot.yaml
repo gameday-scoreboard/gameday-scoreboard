@@ -671,11 +671,12 @@ script:
                      : imp != nullptr                 ? imp->failed_ssid()
                                                       : std::string();
             } else if (joining) {
-              // A network not saved yet is named from its try's start, as
-              // get_sta() is blank while ESPHome rescans. Not the app's.
-              const char *tried = imp != nullptr && imp->get_improv_state() != improv::STATE_PROVISIONING
-                                      ? imp->unsaved_ssid()
-                                      : nullptr;
+              // Named from the try's start, as get_sta() is blank while
+              // ESPHome rescans: the app's network as on_provisioning read
+              // it (right after set_sta()), a network not saved yet as
+              // saved_networks handed it over.
+              const bool app = imp != nullptr && imp->get_improv_state() == improv::STATE_PROVISIONING;
+              const char *tried = app ? id(boot_app_ssid).c_str() : imp != nullptr ? imp->unsaved_ssid() : nullptr;
               name = id(gd_networks).switching()     ? id(gd_networks).switching_ssid()
                      : tried != nullptr && *tried != '\0' ? std::string(tried)
                                                            : w->get_sta().get_ssid().str();

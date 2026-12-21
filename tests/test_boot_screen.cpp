@@ -150,6 +150,10 @@ struct Panel {
   std::string hotspot_pw = "K7MQ3XRD";
   uint32_t app_failed_ms = 0, switch_failed_ms = 0;
   std::string app_failed_ssid, switch_failed_ssid;
+  // boot_app_ssid: the station's name when the app's handover starts
+  // (on_provisioning), read once.
+  std::string app_ssid;
+  bool was_provisioning = false;
   const char *suffix = "2f6a70";
 
   bool had_creds = false;
@@ -178,6 +182,9 @@ struct Panel {
     // The facts, as boot_refresh works them out.
     auto typed_show = TypedJoin::Show::NONE;
     const bool have_creds = this->has_sta && !this->ssid.empty();
+    if (this->provisioning && !this->was_provisioning)
+      this->app_ssid = this->ssid;
+    this->was_provisioning = this->provisioning;
     bool typed = false;
     if (this->provisioning) {
       this->typed_join.clear();
@@ -228,6 +235,8 @@ struct Panel {
       name = shot.s.cant_join == CantJoin::SWITCH  ? this->switch_failed_ssid
              : shot.s.cant_join == CantJoin::TYPED ? std::string(this->typed_join.ssid())
                                                    : this->app_failed_ssid;
+    else if (joining && this->provisioning && !this->app_ssid.empty())
+      name = this->app_ssid;
     else if (joining)
       name = this->handover.unsaved && !this->handover.tried.empty() && !this->provisioning ? this->handover.tried
                                                                                           : this->ssid;
@@ -576,9 +585,12 @@ static void stories() {
           "mid-outage handover: lost before the app starts");
     p.provisioning = true;
     p.ssid = "New router";
-    check(p.hold(640000, [](const Shot &s) {
+    check(p.hold(630000, [](const Shot &s) {
       return s.s.what == OffWifi::FIX && s.s.step == 5 && s.says("Joining", "New router", "", "") && s.l.busy;
     }), "the app hands over a new router's network: Joining");
+    p.ssid = "";  // ESPHome rescans between tries: its station list reads blank
+    check(p.hold(640000, [](const Shot &s) { return s.s.step == 5 && s.says("Joining", "New router", "", ""); }),
+          "still Joining New router while ESPHome rescans");
     p.provisioning = false;
     p.has_sta = false;
     p.ssid.clear();
