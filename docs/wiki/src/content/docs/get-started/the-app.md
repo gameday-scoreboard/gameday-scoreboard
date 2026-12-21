@@ -140,7 +140,9 @@ On iPhone and Android, when the panel you're looking at loses its Wi-Fi and is c
 
 In the panel list, a saved panel that lost its Wi-Fi stays in its place with a red **Can't reach Wi-Fi** line and a **Fix** button. On iPhone, the strip at the top of the Board also says **Can't reach Wi-Fi. Tap to fix it.**, which opens the same **Fix**.
 
-On the demo panel, the menu under its name plays each case: **Lost Wi-Fi: Router off**, **Password changed**, **New router**, **Wrong password typed** and **No press**, with buttons that stand in for the panel's top button and the router. On iPhone the cases are under **Lose the demo's Wi-Fi** in that menu, and the demo presses its own top button a few seconds after **Fix** asks.
+On iPhone, when the panel gets back on its Wi-Fi by itself, like after the router comes back on, the Board says **Den is back on your Wi-Fi**. In the few seconds before the panel answers again, it says **Checking on Den** and **It may be back on its Wi-Fi.**
+
+On the demo panel, the menu under its name plays each case: **Lost Wi-Fi: Router off**, **Password changed**, **New router**, **Wrong password typed** and **No press**, with buttons that stand in for the panel's top button and the router. On iPhone the cases are under **Lose the demo's Wi-Fi** in that menu, and the demo presses its own top button a few seconds after **Fix** asks. While a case plays, **Turn the demo's router back on** shows the panel coming back by itself, and **Scan the demo's QR code** opens **Fix** the way the panel's QR code does.
 :::
 
 When the panel shows its thermometer or plug in the corner, the Board shows the same words under the game, **Running warm** or **Power dipped**, with what to do. There's nothing to press: it goes when the panel's icon does. See [Icons in the corner](/help/panel-messages/#icons-in-the-corner).
@@ -547,6 +549,10 @@ The phone has to be on the same Wi-Fi network as the panel, or on a network your
 ## The QR code on the panel
 
 The QR code the panel shows during setup and on a Wi-Fi that wants a sign-in opens `https://app.gameday-scoreboard.com/setup`. On **Lost Wi-Fi** the link also names the panel, by the six characters at the end of its name, like `https://app.gameday-scoreboard.com/w2f6a70`. On an iPhone, point the Camera at it. It opens the Game Day app if you have it installed, and the setup page in your browser if you don't.
+
+:::note[Coming in the next app update]
+On iPhone, the QR code on **Lost Wi-Fi** opens the app on that panel and goes straight to **Fix** once your phone hears the panel over Bluetooth, even on a phone that never saved it. See [A panel that lost its Wi-Fi](#a-panel-that-lost-its-wi-fi).
+:::
 
 Once the panel is on your Wi-Fi, its QR code opens the panel's own device page instead: right after setup on the hotspot page, and whenever you hold the top button for about 1.5 seconds. Your phone has to be on the same Wi-Fi.
 
