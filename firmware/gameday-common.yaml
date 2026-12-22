@@ -855,6 +855,9 @@ gameday:
           id(gameday_ctl).walk_draw(logo, id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(),
                                     id(spleen_16)->get_lv_font(), id(spleen_32)->get_lv_font(),
                                     id(gd_logo_blank), id(qc_active));
+        // Keep score is up (keep_score_screen.cpp): not over a held button, the FCC information or setup
+        if (x == "keep")
+          id(gameday_ctl).keep_busy(!espn::night_rule_on(id(qc_active), id(reg_active), id(boot_hold), id(gd_networks).in_setup()));
         // Good night, before the night schedule turns the screen off (night_screen.cpp)
         if (x == "night_bye")
           id(gameday_ctl).night_bye_draw(id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(), id(spleen_16)->get_lv_font(),

@@ -483,6 +483,9 @@
     "on": true,
     "left": 22
   },
+  "keep": {
+    "on": false
+  },
   "ages": {
     "wx_read_s": 312,
     "wx_wait_s": 0,

@@ -32,6 +32,7 @@ You control the panel from three places. The **Game Day app** sets it up and cha
 - [The ticker](/using/ticker/): the scrolling line along the bottom.
 - [Panel sizes and layouts](/using/panel-sizes/): from one 64x64 panel to 256x64 and 128x128, and what each layout shows.
 - [WiZmote remote](/using/remote/): pairing and what each button does.
+- [Keep score](/using/keep-score/): the scoreboard for your own game, like cornhole or ping-pong, run from a phone or the remote.
 - [Your own messages](/using/messages/): a banner over the board, or a message card between games.
 - [Effects](/using/effects/): a moving pattern in place of the scoreboard.
 - [Smart board](/using/smart-board/): up to four rows of your own live text, usually from Home Assistant.

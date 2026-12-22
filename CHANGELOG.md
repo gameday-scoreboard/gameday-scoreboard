@@ -37,10 +37,11 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-Each picture in the library on the Pictures tab says when it plays: between games, on the morning of a game day, all day on a date you pick, or not at all.
+The panel keeps score of your own games, like cornhole and ping-pong, from your phone or the WiZmote remote, and each picture in the library on the Pictures tab says when it plays.
 
 ### ✨ New
 
+- 🏓 **Keep score** on the Home tab turns the panel into the scoreboard for your own game: cornhole, ping-pong, pickleball, horseshoes, volleyball, basketball or anything with two sides. Run it from a phone, or set a WiZmote button to **Keep score** and use the remote
 - 🗓️ Each picture on the **Pictures** tab has **When it plays**: **Between games**, **Game day morning** before a favorite's game, or **On a date** to have every turn that day each year, like a birthday GIF. The tile says when it plays, and **What plays when** on the Display tab lists them all
 - 🌈 In **Effects**, **Colored Bursts** and **Rotozoomer** fill a 128x64 display, **Plasma Ball** is redrawn and runs faster there, and **Metaballs**, **Polar Lights**, **Sun Radiation** and **Crazy Bees** are drawn to fit the display's size
 

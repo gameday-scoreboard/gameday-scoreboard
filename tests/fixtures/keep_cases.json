@@ -1,0 +1,65 @@
+{
+  "about": "Keep score, step by step: what a phone posts to /gameday/keep, and what the panel's answer then says. tests/test_keep_score.cpp runs it through the firmware's rules (components/gameday/keep_score.h) and tests/web/mock_device.py --selftest through the mock's. score, points (this round's), wins, name and rgb are [left, right]; refused is a 400. Worked out by hand from each game's rules.",
+  "cases": [
+    {"name": "cornhole counts the difference of a round, and wins at the end of one", "steps": [
+      ["do=start&game=cornhole", {"on": true, "game": "cornhole", "to": 21, "by": 1, "round": 1, "rounds": true, "serve": -1, "clock": -1}],
+      ["do=add&side=0&n=3", {"score": [0, 0], "points": [3, 0]}],
+      ["do=add&side=0&n=1", {"points": [4, 0]}],
+      ["do=add&side=1&n=1", {"points": [4, 1]}],
+      ["do=round", {"score": [3, 0], "points": [0, 0], "round": 2, "over": false}],
+      ["do=add&side=1&n=9", {"points": [0, 9]}],
+      ["do=add&side=1&n=9", {"points": [0, 12]}],
+      ["do=round", {"score": [3, 12], "round": 3}],
+      ["do=add&side=1&n=9", {"over": false}],
+      ["do=round", {"score": [3, 21], "over": true, "winner": 1, "wins": [0, 1]}],
+      ["do=add&side=0&n=1", {"refused": true, "score": [3, 21]}],
+      ["do=new", {"score": [0, 0], "over": false, "winner": -1, "wins": [0, 1], "round": 1}]
+    ]},
+    {"name": "ping-pong: the serve changes every two points, and a take back undoes a win", "steps": [
+      ["do=start&game=pingpong", {"to": 11, "by": 2, "serve": 0}],
+      ["do=serve&side=1", {"serve": 1}],
+      ["do=add&side=0&n=1", {"serve": 1}],
+      ["do=add&side=0&n=1", {"serve": 0}],
+      ["do=add&side=0&n=8", {"score": [10, 0], "over": false}],
+      ["do=add&side=1&n=9", {"score": [10, 9]}],
+      ["do=add&side=1&n=1", {"score": [10, 10], "serve": 1}],
+      ["do=add&side=0&n=1", {"score": [11, 10], "over": false, "serve": 0}],
+      ["do=add&side=1&n=1", {"score": [11, 11], "over": false, "serve": 1}],
+      ["do=add&side=1&n=2", {"score": [11, 13], "over": true, "winner": 1, "wins": [0, 1], "serve": -1}],
+      ["do=add&side=1&n=-1", {"score": [11, 12], "over": false, "wins": [0, 0]}]
+    ]},
+    {"name": "the owner's own end, names and colors", "steps": [
+      ["do=start&game=hoops&to=5&by=2&left=Sam&right=uncle+ray&lc=20c060&rc=%23FF7A00", {"to": 5, "by": 2, "name": ["SAM", "UNCLE RAY"], "rgb": ["20C060", "FF7A00"]}],
+      ["do=add&side=0&n=5", {"over": true, "winner": 0}],
+      ["do=swap", {"score": [0, 5], "winner": 1, "wins": [0, 1], "name": ["UNCLE RAY", "SAM"], "rgb": ["FF7A00", "20C060"]}],
+      ["do=names&left=+++", {"name": ["UNCLE RAY", "SAM"]}],
+      ["do=names&left=The+Bag+Boys", {"name": ["THE BAG BO", "SAM"]}],
+      ["do=end", {"on": false}],
+      ["do=add&side=0&n=1", {"refused": true}],
+      ["do=start", {"on": true, "game": "hoops", "to": 21, "by": 1, "wins": [0, 0], "name": ["THE BAG BO", "SAM"]}]
+    ]},
+    {"name": "a clock that hasn't started", "steps": [
+      ["do=start&game=timed&mins=5", {"mins": 5, "clock": 300, "running": false}],
+      ["do=clock", {"running": true}],
+      ["do=clock", {"running": false}],
+      ["do=reset", {"clock": 300, "running": false}],
+      ["do=start&game=score", {"clock": -1, "to": 0}],
+      ["do=clock", {"running": true, "clock": 0}],
+      ["do=reset", {"running": false, "clock": 0}]
+    ]},
+    {"name": "refused, and nothing changes", "steps": [
+      ["", {"refused": true}],
+      ["do=round", {"refused": true}],
+      ["do=start&game=curling", {"refused": true, "on": false}],
+      ["do=start&game=cornhole&to=100", {"refused": true, "on": false}],
+      ["do=start&game=cornhole&by=3", {"refused": true, "on": false}],
+      ["do=start&game=cornhole&mins=1.5", {"refused": true, "on": false}],
+      ["do=start&game=cornhole&lc=red", {"refused": true, "on": false}],
+      ["do=start&game=cornhole", {"on": true}],
+      ["do=add&side=2&n=1", {"refused": true}],
+      ["do=add&side=0&n=10", {"refused": true}],
+      ["do=add&side=0&n=0", {"refused": true, "points": [0, 0]}],
+      ["do=dance", {"refused": true, "on": true}]
+    ]}
+  ]
+}

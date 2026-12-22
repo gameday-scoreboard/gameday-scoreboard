@@ -10,6 +10,7 @@ const HOME={"max_km":400,"metros":[{"name":"Phoenix","region":"AZ","country":"US
 //   GET  /gameday/state           one JSON document with the game and every setting
 //   POST /gameday/set?key=value   change settings (mode=4, favs=nfl:6,ncaa:333, tz=3 ...)
 //   POST /gameday/settings        a settings document as JSON; the playlists go this way
+//   GET, POST /gameday/keep       Keep score: do=start, add, round, clock ... (keep_score.h)
 //   POST /gameday/action?do=name  refresh, say with text=...&secs=N as a form body (the banner), regulatory
 //                                 (the FCC information on the panel),
 //                                 night_skip / night_resume (the rest of tonight)
@@ -251,6 +252,26 @@ const homeColleges = (state) => {
     <div class="teambar sportsfold" id="sportsFold" hidden>
       <div class="lg" id="sportsFoldText"></div>
       <button class="linkbtn" id="sportsBack">Back to scores</button>
+    </div>
+    <div class="card keepcard" id="keepCard" hidden>
+      <h2>Keep score</h2>
+      <div class="cbody" id="keepSetup">
+        <p class="hint">Turns the panel into the scoreboard for a game of your own. Your teams' scores come back when you're done.</p>
+        <div class="chips pgchips" id="keepGames" role="group" aria-label="Game"></div>
+        <p class="hint" id="keepAbout"></p>
+        <div class="ctl"><label for="keepTo">Play to<small>0 for no end</small></label><input type="number" id="keepTo" class="num" min="0" max="99" step="1" inputmode="numeric"></div>
+        <div class="ctl"><label>Win by 2</label><button class="sw" id="keepBy" role="switch" aria-checked="false" aria-label="Win by 2"></button></div>
+        <div class="ctl"><label for="keepMins">Clock, in minutes<small>0 for no clock</small></label><input type="number" id="keepMins" class="num" min="0" max="99" step="1" inputmode="numeric"></div>
+        <div class="keepnames" id="keepNames"></div>
+        <div class="actions"><button class="btn primary" id="keepStart">Start the game</button></div>
+      </div>
+      <div class="cbody" id="keepPlay" hidden>
+        <div class="keephead"><b id="keepName"></b><span id="keepLine" role="status"></span></div>
+        <div class="keepsides" id="keepSides"></div>
+        <div class="actions keepacts" id="keepActs"></div>
+        <div class="actions"><button class="btn" id="keepEdit" aria-expanded="false">Names and colors</button><button class="btn danger" id="keepEnd">End Keep score</button></div>
+        <div class="keepnames" id="keepNames2" hidden></div>
+      </div>
     </div>
     <div class="card saycard" id="sayCard" hidden>
       <h2>Banner</h2>
@@ -3432,6 +3453,7 @@ const homeColleges = (state) => {
       groups.push([title, opts]);
     }
     groups.push(["", [["all", "All favorites"], ["live", "Live games"], ["none", "Nothing"]]]);
+    if (S.keep) groups.push(["Your own games", [["keep", "Keep score"]]]);
     // Effect playlists, in full so they never read as a team playlist; one
     // with no effects can't play, so it isn't offered.
     groups.push(["Showing", [["scoreboard", "Scoreboard"], ["clock", "Clock"], ["smartboard", "Smart board"], ["fx", "Effects"]]
@@ -3545,6 +3567,7 @@ const homeColleges = (state) => {
         : isFx ? "This panel doesn't have that effect" : "That team left your favorites")
         + ", so it is " + own.toLowerCase() + " for now." : r.v === "fav" ? own + "."
           : solo ? "Button only: not in All favorites, playlists or take over." + inUse
+            : r.v === "keep" ? "Starts a new game of the last kind you played. Until it ends, 1 and 2 add a point, 3 and 4 take one back, NIGHT ends the round or runs the clock, and OFF twice ends it."
             : r.v.startsWith("league:") ? "Leaves your own Live games leagues as they are." + inUse : "";
       if (note) label.appendChild(el("small", null, note));
       row.appendChild(label);
@@ -3710,6 +3733,7 @@ const homeColleges = (state) => {
     $("#ticker").textContent = S.status || "";
     $("#play").textContent = game && game.lp ? "Last play: " + game.lp : "";
     renderMsg();
+    renderKeep();
     renderPics();
     renderEvents();
   };
@@ -3809,6 +3833,238 @@ const homeColleges = (state) => {
       input.insertBefore(o, Array.from(input.options).find((x) => Number(x.value) > Number(v)) || null);
     }
     input.value = v;
+  };
+  // ---- Keep score (/gameday/keep, components/gameday/keep_score.h) -------
+  // The panel as the scoreboard for people's own games. Every tap is one
+  // POST, and its answer is the whole game as it is now, so two phones and
+  // the remote never disagree for longer than a read. Read once a second
+  // while a game is on and this page is in front.
+  // [key, name, to, by, minutes, points a tap adds, what it is]; the panel's
+  // own list is kKeepGames.
+  const KEEP_GAMES = [
+    ["score", "Just keep score", 0, 1, 0, [1, 2, 3, 6], "Two sides and their points, for anything."],
+    ["cornhole", "Cornhole", 21, 1, 0, [1, 3], "Tap in each round's points: 1 on the board, 3 in the hole. End the round and only the difference counts."],
+    ["pingpong", "Ping-pong", 11, 2, 0, [1], "The dot shows who serves. It changes every 2 points, and every point from 10-10."],
+    ["pickleball", "Pickleball", 11, 2, 0, [1], "Only the side that serves scores."],
+    ["horseshoes", "Horseshoes", 21, 1, 0, [1, 3], "Tap in each round's points: 1 for closest, 3 for a ringer. End the round and only the difference counts."],
+    ["volleyball", "Volleyball", 25, 2, 0, [1], "A point on every serve."],
+    ["hoops", "Basketball to 21", 21, 1, 0, [1, 2, 3], "First to 21."],
+    ["timed", "Timed game", 0, 1, 10, [1, 2, 3, 6], "Most points when the clock runs out. A tie plays on, and the next point wins."]
+  ];
+  const KEEP_RGB = ["E8303A", "2F7BFF", "20C060", "FFC020", "FF7A00", "A050F0", "FF60B0", "F0F0F0"];
+  const KEEP_RGB_NAMES = ["Red", "Blue", "Green", "Gold", "Orange", "Purple", "Pink", "White"];
+  let K = null;        // the panel's game, as its last answer had it
+  let keepAt = 0;      // when that came, for the clock between reads
+  let keepPick = "";   // the game chosen on the start form
+  let keepChain = Promise.resolve();
+  let keepTimer = 0;
+  let keepAsked = false;
+  const keepGame = (key) => KEEP_GAMES.find((g) => g[0] === key) || KEEP_GAMES[0];
+  const keepTake = (k) => {
+    K = k;
+    keepAt = Date.now();
+    if (S.keep) S.keep.on = K.on;
+    if (D && D.keep) D.keep.on = K.on;
+    drawKeep();
+  };
+  // Taps go out one after another, so three quick ones are three points.
+  const keepPost = (params) => {
+    keepChain = keepChain.then(async () => {
+      let why;
+      try {
+        const r = await fetchIn("/gameday/keep", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: qs(params) },
+          async (a) => ({ ok: a.ok, status: a.status, body: await a.json().catch(() => ({})) }));
+        if (r.ok) { keepTake(r.body); return true; }
+        why = r.body.error || "The panel didn't take that (HTTP " + r.status + ")";
+      } catch (e) {
+        why = "Device did not respond (" + whyNot(e) + ")";
+      }
+      toast(why);
+      // It may have landed: show what the panel has.
+      keepRead();
+      return false;
+    });
+    return keepChain;
+  };
+  const keepRead = async () => {
+    const left = keepChain;
+    try {
+      const k = await fetchIn("/gameday/keep", { cache: "no-store" }, (a) => (a.ok ? a.json() : null));
+      if (k && left === keepChain) keepTake(k);  // a tap since is newer than this
+    } catch (e) { /* the next one, or the board says the panel has gone */ }
+  };
+  const keepNext = () => {
+    clearTimeout(keepTimer);
+    keepTimer = 0;
+    if (!K || !K.on || document.hidden || curPane !== "board" || stopped) return;
+    keepTimer = setTimeout(async () => { await keepRead(); keepNext(); }, 1000);
+  };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && K && K.on) keepRead().then(keepNext); });
+  const renderKeep = () => {
+    // Older firmware has no Keep score.
+    $("#keepCard").hidden = !S.keep;
+    if (!S.keep) return;
+    if (!K ? !keepAsked : K.on !== S.keep.on) {
+      keepAsked = true;
+      keepRead().then(keepNext);
+    } else if (!keepTimer) {
+      keepNext();
+    }
+  };
+  const keepInk = (rgb) => {
+    const n = parseInt(rgb, 16);
+    return (((n >> 16) & 255) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 140 ? "#000" : "#fff";
+  };
+  // Each side's name and color. save(i, params) keeps them; drawn again only
+  // when they change, never under somebody typing.
+  const keepNameRows = (host, save) => {
+    const sig = K.sides.map((x) => x.name + x.rgb).join();
+    if (host.dataset.sig === sig || host.contains(document.activeElement)) return;
+    host.dataset.sig = sig;
+    host.textContent = "";
+    K.sides.forEach((side, i) => {
+      const row = el("div", "keepname");
+      const which = i ? "Right" : "Left";
+      const name = el("input", "field");
+      name.type = "text";
+      name.maxLength = 10;
+      name.value = side.name;
+      name.setAttribute("aria-label", which + " side's name");
+      name.onchange = () => save({ [i ? "right" : "left"]: name.value.trim() || side.name });
+      const dots = el("div", "keepdots");
+      dots.setAttribute("role", "group");
+      dots.setAttribute("aria-label", which + " side's color");
+      KEEP_RGB.forEach((rgb, c) => {
+        const b = el("button", "keepdot" + (rgb === side.rgb ? " on" : ""));
+        b.type = "button";
+        b.style.background = "#" + rgb;
+        b.setAttribute("aria-label", KEEP_RGB_NAMES[c]);
+        b.setAttribute("aria-pressed", String(rgb === side.rgb));
+        b.onclick = () => { b.blur(); save({ [i ? "rc" : "lc"]: rgb }); };
+        dots.appendChild(b);
+      });
+      row.append(name, dots);
+      host.appendChild(row);
+    });
+  };
+  const keepSaveNames = (params) => keepPost(Object.assign({ do: "names" }, params));
+  const keepChoose = (key) => {
+    const g = keepGame(key);
+    keepPick = g[0];
+    $("#keepTo").value = g[2];
+    $("#keepBy").classList.toggle("on", g[3] === 2);
+    $("#keepBy").setAttribute("aria-checked", String(g[3] === 2));
+    $("#keepMins").value = g[4];
+    $("#keepAbout").textContent = g[6];
+    for (const c of $("#keepGames").children) {
+      c.classList.toggle("on", c.dataset.game === key);
+      c.setAttribute("aria-pressed", String(c.dataset.game === key));
+    }
+  };
+  for (const g of KEEP_GAMES) {
+    const c = el("button", "chip", g[1]);
+    c.type = "button";
+    c.dataset.game = g[0];
+    c.onclick = () => keepChoose(g[0]);
+    $("#keepGames").appendChild(c);
+  }
+  $("#keepBy").onclick = () => {
+    const on = $("#keepBy").classList.toggle("on");
+    $("#keepBy").setAttribute("aria-checked", String(on));
+  };
+  $("#keepStart").onclick = () => {
+    const whole = (sel) => String(Math.min(99, Math.max(0, Math.round(Number($(sel).value) || 0))));
+    keepPost({ do: "start", game: keepPick, to: whole("#keepTo"), by: $("#keepBy").classList.contains("on") ? "2" : "1", mins: whole("#keepMins") })
+      .then((ok) => { if (ok) { keepNext(); $("#keepCard").scrollIntoView({ block: "start" }); } });
+  };
+  $("#keepEnd").onclick = () => keepPost({ do: "end" }).then((ok) => { if (ok) toast("Back to what the panel was showing"); });
+  $("#keepEdit").onclick = () => {
+    const open = $("#keepNames2").hidden;
+    $("#keepNames2").hidden = !open;
+    $("#keepEdit").setAttribute("aria-expanded", String(open));
+  };
+  const keepClock = () => {
+    if (K.clock < 0) return "";
+    const ran = K.running ? Math.floor((Date.now() - keepAt) / 1000) : 0;
+    const t = Math.max(0, K.mins > 0 ? K.clock - ran : K.clock + ran);
+    return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
+  };
+  const keepBtn = (text, params, cls) => {
+    const b = el("button", "btn" + (cls ? " " + cls : ""), text);
+    b.type = "button";
+    b.onclick = () => keepPost(params);
+    return b;
+  };
+  let keepSig = "";
+  const drawKeep = () => {
+    const card = $("#keepCard");
+    $("#keepSetup").hidden = K.on;
+    $("#keepPlay").hidden = !K.on;
+    // A game being played comes first on Home; otherwise it waits over the banner.
+    const home = $("#pane-board");
+    if (K.on && home.firstElementChild !== card) home.prepend(card);
+    if (!K.on && $("#sayCard").previousElementSibling !== card) home.insertBefore(card, $("#sayCard"));
+    if (!K.on) {
+      if (!keepPick) keepChoose(K.game);
+      keepNameRows($("#keepNames"), keepSaveNames);
+      keepSig = "";
+      return;
+    }
+    const g = keepGame(K.game);
+    const names = K.sides.map((x) => x.name);
+    const lead = K.sides[0].round - K.sides[1].round;
+    $("#keepName").textContent = g[1];
+    const parts = [];
+    if (K.over) parts.push(names[K.winner] + " won");
+    else if (K.rounds) parts.push("Round " + K.round);
+    if (K.to && !K.over) parts.push("to " + K.to + (K.by === 2 ? ", win by 2" : ""));
+    const time = keepClock();
+    if (time) parts.push(time);
+    const line = parts.join(" \u00b7 ");
+    if ($("#keepLine").textContent !== line) $("#keepLine").textContent = line;
+    keepNameRows($("#keepNames2"), keepSaveNames);
+    // The rest only when it changed, so a tap never lands on a button being redrawn.
+    const sig = JSON.stringify([K.game, K.sides, K.over, K.winner, K.serve, K.running, K.clock >= 0, K.round]);
+    if (sig === keepSig) return;
+    keepSig = sig;
+    const host = $("#keepSides");
+    host.textContent = "";
+    K.sides.forEach((side, i) => {
+      const box = el("div", "keepside");
+      const head = el("div", "keepbar", side.name + (K.serve === i ? " \u25cf" : ""));
+      head.style.background = "#" + side.rgb;
+      head.style.color = keepInk(side.rgb);
+      if (K.serve === i) head.setAttribute("aria-label", side.name + " serves");
+      const score = el("div", "keepscore" + (K.over && K.winner !== i ? " lost" : ""), String(side.score));
+      score.setAttribute("aria-label", side.name + " " + side.score);
+      box.append(head, score);
+      const under = [];
+      if (K.rounds && !K.over) under.push("+" + side.round + " this round");
+      if (side.wins) under.push(side.wins + (side.wins === 1 ? " game" : " games"));
+      box.appendChild(el("div", "keepunder", under.join(" \u00b7 ") || "\u00a0"));
+      const pad = el("div", "keeppad");
+      if (!K.over) for (const n of g[5]) {
+        const b = keepBtn("+" + n, { do: "add", side: i, n }, "keepadd");
+        b.setAttribute("aria-label", "Add " + n + " to " + side.name);
+        pad.appendChild(b);
+      }
+      const back = keepBtn("\u2212" + 1, { do: "add", side: i, n: -1 }, "keepback");
+      back.setAttribute("aria-label", "Take 1 back from " + side.name);
+      if (!K.over || K.winner === i) pad.appendChild(back);
+      box.appendChild(pad);
+      host.appendChild(box);
+    });
+    const acts = $("#keepActs");
+    acts.textContent = "";
+    if (K.rounds && !K.over) acts.appendChild(keepBtn("End round: " + (lead ? names[lead > 0 ? 0 : 1] + " +" + Math.abs(lead) : "no points"), { do: "round" }, "primary"));
+    if (K.over) acts.appendChild(keepBtn("Next game", { do: "new" }, "primary"));
+    if (!K.over) {
+      acts.appendChild(keepBtn(K.running ? "Stop the clock" : "Start the clock", { do: "clock" }));
+      if (K.clock >= 0) acts.appendChild(keepBtn("Reset the clock", { do: "reset" }));
+      if (K.serve >= 0) acts.appendChild(keepBtn(names[1 - K.serve] + " serves", { do: "serve", side: 1 - K.serve }));
+      acts.appendChild(keepBtn("Start over", { do: "new" }));
+    }
+    acts.appendChild(keepBtn("Switch sides", { do: "swap" }));
   };
   const renderMsg = () => {
     // Older firmware has no message card.

@@ -1235,9 +1235,9 @@ test("the Remote card sets each button: a favorite, a sport, a playlist, all, Li
   // Grouped by sport, every league: each league's live games, the sport
   // row with two favorites in it, the favorites, then another team of each
   // league; the pages under Showing last.
-  await expect(b1.locator("optgroup")).toHaveCount(8);
+  await expect(b1.locator("optgroup")).toHaveCount(9);
   expect(await b1.locator("optgroup").evaluateAll((gs) => gs.map((g) => g.label))).toEqual(
-    ["Your playlists", "Football", "Baseball", "Basketball", "Hockey", "Soccer", "Volleyball", "Showing"]);
+    ["Your playlists", "Football", "Baseball", "Basketball", "Hockey", "Soccer", "Volleyball", "Your own games", "Showing"]);
   await expect(b1.locator("optgroup[label=Football] option")).toHaveText(["All NFL live games", "All college football live games",
     "My football teams", "Dallas Cowboys", "Texas Longhorns", "Another NFL team...", "Another college football team..."]);
   // One basketball favorite: no row of its own.
@@ -7836,4 +7836,93 @@ test("games take over: its switch on Weather and Flights, and the page that come
   await request.post("/select/Select%20Page/set?option=Flights");
   await expect(page.locator("#pageTown")).toBeVisible();
   await expect(row).toBeHidden();
+});
+
+// Keep score posts to its own route, which answers with the game.
+const keeps = async (request) =>
+  (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/keep").map((p) => p.q);
+const keepDoc = async (request) => (await request.get("/gameday/keep")).json();
+
+test("Keep score: a cornhole game from the start form to the next game", async ({ page, request }) => {
+  await reset(request, {});
+  await page.goto("/");
+  const card = page.locator("#keepCard");
+  await expect(card).toBeVisible();
+  await expect(page.locator("#keepPlay")).toBeHidden();
+  await card.getByRole("button", { name: "Cornhole", exact: true }).click();
+  await expect(page.locator("#keepTo")).toHaveValue("21");
+  await expect(page.locator("#keepBy")).toHaveAttribute("aria-checked", "false");
+  await page.locator("#keepTo").fill("5");
+  await page.getByLabel("Left side's name").fill("Dad");
+  await page.getByLabel("Left side's name").press("Tab");
+  await expect.poll(() => keeps(request)).toContainEqual({ do: "names", left: "Dad" });
+  await page.getByRole("group", { name: "Right side's color" }).getByRole("button", { name: "Gold" }).click();
+  await expect.poll(() => keeps(request)).toContainEqual({ do: "names", rc: "FFC020" });
+  await page.locator("#keepStart").click();
+  await expect.poll(() => keeps(request)).toContainEqual({ do: "start", game: "cornhole", to: "5", by: "1", mins: "0" });
+  await expect(page.locator("#keepPlay")).toBeVisible();
+  await expect(page.locator("#keepSetup")).toBeHidden();
+  // A game being played is the first thing on Home
+  expect(await page.locator("#pane-board > :first-child").getAttribute("id")).toBe("keepCard");
+  await expect(page.locator("#keepLine")).toHaveText("Round 1 \u00b7 to 5");
+  // Two quick taps are two bags
+  const add3 = page.getByRole("button", { name: "Add 3 to DAD" });
+  await add3.click();
+  await add3.click();
+  await page.getByRole("button", { name: "Add 1 to AWAY" }).click();
+  await expect(page.locator(".keepunder").first()).toHaveText("+6 this round");
+  await page.getByRole("button", { name: "Take 1 back from DAD" }).click();
+  const end = page.getByRole("button", { name: "End round: DAD +4" });
+  await end.click();
+  await expect(page.locator(".keepscore").first()).toHaveText("4");
+  await page.getByRole("button", { name: "Add 1 to DAD" }).click();
+  await page.getByRole("button", { name: "End round: DAD +1" }).click();
+  await expect(page.locator("#keepLine")).toHaveText("DAD won");
+  await expect(page.locator(".keepadd")).toHaveCount(0);
+  await expect(page.locator(".keepunder").first()).toHaveText("1 game");
+  await page.getByRole("button", { name: "Next game" }).click();
+  await expect(page.locator(".keepscore").first()).toHaveText("0");
+  await page.locator("#keepEnd").click();
+  await expect(page.locator("#keepSetup")).toBeVisible();
+  expect((await keepDoc(request)).on).toBe(false);
+});
+
+test("Keep score follows a game started and scored somewhere else", async ({ page, request }) => {
+  await reset(request, {});
+  await request.post("/gameday/keep", { form: { do: "start", game: "pingpong", left: "Sam", right: "Alex" } });
+  await page.goto("/");
+  await expect(page.locator("#keepName")).toHaveText("Ping-pong");
+  await expect(page.locator(".keepbar").first()).toHaveAttribute("aria-label", "SAM serves");
+  await request.post("/gameday/keep", { form: { do: "add", side: "0", n: "2" } });
+  await expect(page.locator(".keepscore").first()).toHaveText("2");
+  await expect(page.locator(".keepbar").last()).toHaveAttribute("aria-label", "ALEX serves");
+  await request.post("/gameday/keep", { form: { do: "end" } });
+  await expect(page.locator("#keepSetup")).toBeVisible();
+});
+
+test("Keep score says why the panel refused, and a remote button can start it", async ({ page, request }) => {
+  await reset(request, {});
+  await request.post("/gameday/keep", { form: { do: "start", game: "hoops", to: "2" } });
+  await page.goto("/");
+  await expect(page.locator("#keepPlay")).toBeVisible();
+  await page.route("**/gameday/keep", (route) => route.request().method() === "POST"
+    ? route.fulfill({ status: 400, json: { error: "This game is over. Start the next one, or take the last point back." } }) : route.fallback());
+  await page.getByRole("button", { name: "Add 1 to HOME" }).click();
+  await expect(page.locator("#toast")).toContainText("This game is over.");
+  await expect(page.locator(".keepscore").first()).toHaveText("0");
+  await tab(page, "device");
+  await unfold(page, "#remoteCard");
+  const pick = page.locator("#remoteBtns .rbtn").first().locator("select");
+  await choose(pick, "keep");
+  await expectSet(request, { remote1: "keep" });
+  // Firmware from before it: no card, and no choice for a button
+  await reset(request, { keep: null });
+  await page.reload();
+  await tab(page, "board");
+  await expect(page.locator("#sayCard")).toBeVisible();
+  await expect(page.locator("#keepCard")).toBeHidden();
+  await tab(page, "device");
+  await unfold(page, "#remoteCard");
+  await expect(page.locator("#remoteBtns .rbtn")).toHaveCount(4);
+  await expect(pick.locator('option[value="keep"]')).toHaveCount(0);
 });

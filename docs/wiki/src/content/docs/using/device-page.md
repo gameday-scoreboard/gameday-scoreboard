@@ -80,6 +80,10 @@ The line under them says why the panel shows what it shows, like **None of your 
 
 In Live games, a row of league chips picks the leagues Live games chooses from. Until you pick, it follows the leagues of your favorites; **Back to automatic** goes back to that.
 
+### Keep score
+
+Turns the panel into the scoreboard for a game of your own, like cornhole or ping-pong: pick the game, set **Play to**, **Win by 2** and **Clock, in minutes** if you play it another way, name the two sides and tap **Start the game**. While a game is on, the card moves to the top of Home with a button for every point. See [Keep score](/using/keep-score/).
+
 ### Banner
 
 The last card on Home puts your words over whatever the panel shows, for **Seconds on screen** (10 to start). **Show** puts it up and **Take down** takes it down early. See [Your own messages](/using/messages/#a-banner).

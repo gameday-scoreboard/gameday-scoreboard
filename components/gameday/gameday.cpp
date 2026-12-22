@@ -788,6 +788,7 @@ void GamedayComponent::setup() {
   this->load_golf_page_();
   this->load_ufc_();
   this->load_sport_();
+  this->load_keep_();
   this->pref_boot_ = global_preferences->make_preference<PrefsBoot>(fnv1_hash("gameday_prefs_boot_v1"));
   if (!this->pref_boot_.load(&this->prefs_boot_) || this->prefs_boot_.addr > 1)
     this->prefs_boot_ = PrefsBoot{};
@@ -2143,13 +2144,19 @@ void GamedayComponent::remote_number(uint8_t n) {
     ESP_LOGI(TAG, "Remote button %u: %s is gone, so favorite %u", (unsigned) n,
              ::espn::remote_text(this->prefs11_.btn[n - 1]).c_str(), (unsigned) n);
   // A press that picks what the panel follows lets go of a button in use;
-  // Nothing and a page (it only changes what Showing shows) leave it.
-  if (a.kind != ::espn::RemoteKind::NONE && a.kind != ::espn::RemoteKind::LIVE && !::espn::remote_is_page((uint8_t) a.kind) &&
+  // Nothing, Keep score and a page (it only changes what Showing shows) leave it.
+  if (a.kind != ::espn::RemoteKind::NONE && a.kind != ::espn::RemoteKind::LIVE &&
+      a.kind != ::espn::RemoteKind::KEEP && !::espn::remote_is_page((uint8_t) a.kind) &&
       !(a.kind == ::espn::RemoteKind::LEAGUE || (a.kind == ::espn::RemoteKind::TEAM && a.solo)))
     this->clear_held_(false);
   switch (a.kind) {
     case ::espn::RemoteKind::NONE:
       ESP_LOGI(TAG, "Remote button %u: nothing", (unsigned) n);
+      return;
+    case ::espn::RemoteKind::KEEP:
+      // Over whatever is showing, which stays as it is under it.
+      ESP_LOGI(TAG, "Remote button %u: Keep score", (unsigned) n);
+      this->keep_start_remote_();
       return;
     case ::espn::RemoteKind::SCOREBOARD:
     case ::espn::RemoteKind::CLOCK:
@@ -2997,7 +3004,7 @@ void GamedayComponent::dump_config() {
 
 void GamedayComponent::on_shutdown() {
   ::espn::boot_log_planned(boot_log);
-  bool sync = false;
+  bool sync = this->save_keep_();  // a score from the last few seconds
   // An effect picked just before Reboot or an install, still waiting out
   // kFxKeepMs (fx_kept.h), is kept too. Factory Reset stops every save
   // until the restart, so there the save fails and the log says so.
@@ -3098,6 +3105,7 @@ void GamedayComponent::loop() {
 #endif
     this->picture_tick_();
   this->preview_tick_();  // before the demo's early return, so a preview plays in the demo build too
+  this->keep_tick_();
   this->fx_between_tick_();  // after the cards' ticks, so a card's turn takes the screen at once
   this->fl_tick_();
   this->sport_tick_();
@@ -4054,6 +4062,7 @@ void GamedayComponent::follow_facts_(::espn::WakeFacts &f) const {
   }
   f.has_team = this->fallback_team_() != nullptr && !this->demo_playing_();
   f.power_on = this->power_on_ || this->night_light_.off;
+  f.keep = this->keep_up() && this->display_on();
   this->follow_facts_(f);
   if (!f.live || this->live_fallback_)
     return f;
@@ -4358,6 +4367,9 @@ int64_t GamedayComponent::owner_next_kick_(int64_t now, League *league) const {
 
 void GamedayComponent::wake_tick_() {
   if (!this->wake_loaded_)
+    return;
+  // People keeping score on a lit panel: After the game waits until they are done.
+  if (this->keep_up() && this->display_on())
     return;
   const ::espn::WakeInputs in = this->wake_inputs_();
   const bool was_asleep = this->wake_state_.asleep;
@@ -4743,6 +4755,8 @@ void GamedayComponent::update_state_changed_() {
 
 // A game the panel follows is in progress (wake.h followed_live).
 bool GamedayComponent::followed_game_live_() const {
+  if (this->keep_up())
+    return true;  // somebody is keeping score on it
   ::espn::WakeFacts f;
   this->follow_facts_(f);
   return ::espn::followed_live(f);
@@ -12560,6 +12574,8 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
         body += ",\"preview\":";
         body += preview;
       }
+      body += ",\"keep\":";
+      body += ::espn::keep_state_json(this->keep_up());
       body += '}';
     }
     request->send(200, "application/json", body.c_str());
@@ -12576,7 +12592,7 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   // there is no picture here, and the answer says which as JSON in place of
   // a stale one (screen_answer.h).
   if (url == StringRef("/gameday/screen") && request->method() == HTTP_GET) {
-    const char *none = ::espn::screen_no_picture(this->mirror_.dark(), this->fx_page_is_("Effects"));
+    const char *none = ::espn::screen_no_picture(this->mirror_.dark(), this->fx_page_is_("Effects") && !this->keep_up());
     if (none != nullptr) {
       request->send(200, "application/json", none);
       return;
@@ -12675,6 +12691,8 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
         this->night_resume();
       else if (name == "event_test")
         this->send_test_event_();
+      else if (name == "qc")
+        this->keep_end_();  // the QC screen has the panel to itself
 #ifdef GAMEDAY_DEMO
       else if (name == "demo")
         this->start_demo((uint8_t) ::espn::DemoKind::PRO);
@@ -12692,6 +12710,10 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   }
   if (url == StringRef("/gameday/library")) {
     this->handle_library_(request);  // media_http.cpp
+    return;
+  }
+  if (url == StringRef("/gameday/keep")) {
+    this->handle_keep_(request);  // keep_score_screen.cpp
     return;
   }
   if (url == StringRef("/gameday/preview") || url == StringRef("/gameday/preview/stop")) {

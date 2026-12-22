@@ -10,6 +10,8 @@
     "preview": "object",
     "preview.left": "int",
     "preview.on": "bool",
+    "keep": "object",
+    "keep.on": "bool",
     "ages.fl_read_s": "int",
     "ages.f1_read_s": "int",
     "ages.fl_wait_s": "int",

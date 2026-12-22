@@ -224,7 +224,7 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 | `beta` | `1` or `0` | **Follow beta**. Beta versions are test builds for test panels; leave it off. |
 | `hook` | An `http` address, or empty | The web address the game events are posted to. See [Game events](/using/game-events/). |
 | `pregame` | Minutes, `0` to `120` | The heads-up event before the start. `0` sends none. |
-| `remote1`, `remote2`, `remote3`, `remote4` | `fav`, `all`, `none`, `live`, `scoreboard`, `clock`, `smartboard`, `team:nfl:6`, `list:<name>`, `sport:<sport>` and more | What each WiZmote button does. Easiest to set on the device page; `remote` in `/gameday/state` shows each button's value. |
+| `remote1`, `remote2`, `remote3`, `remote4` | `fav`, `all`, `none`, `live`, `scoreboard`, `clock`, `smartboard`, `keep`, `team:nfl:6`, `list:<name>`, `sport:<sport>` and more | What each WiZmote button does. Easiest to set on the device page; `remote` in `/gameday/state` shows each button's value. |
 | `fxlists` | Like `Party=Matrix\|Party\|128\|128\|15,@shuffle` | Your effect playlists: a name, then each effect as effect, palette, speed, intensity and seconds split by `\|`, and `@shuffle` to shuffle. Playlists are split by `;`. |
 | `fxlist` | `0` to `4` | Plays an effect playlist from the top, counting from 1. `0` stops it. |
 
@@ -263,6 +263,32 @@ Invoke-WebRequest -UseBasicParsing -Method Post "http://PANEL-IP/gameday/action?
 ```
 
 An action the panel doesn't have answers `404` with `unknown action`, and a request with no `do` answers `400`.
+
+## Keep score: `/gameday/keep`
+
+`GET /gameday/keep` is the game on the panel ([Keep score](/using/keep-score/)) as JSON: whether it's `on`, the `game`, its rules, the `clock` in seconds (-1 for none), and the two `sides`, left first, each with its `name`, `rgb`, `score`, points this `round` and games won in `wins`.
+
+`POST /gameday/keep` changes it, and answers with the game after the change. A request it refuses answers `400` with an `error` that says why, and changes nothing.
+
+| `do` | What it does |
+| --- | --- |
+| `start` | Starts `game`: `score`, `cornhole`, `pingpong`, `pickleball`, `horseshoes`, `volleyball`, `hoops` or `timed`. `to` (0 to 99), `by` (1 or 2) and `mins` (0 to 99) replace that game's own rules. |
+| `add` | `n` points, 1 to 9, to `side` 0 (left) or 1 (right). -1 to -9 takes them back. |
+| `round` | Ends the round in cornhole and horseshoes. |
+| `clock`, `reset` | Starts or stops the clock, and puts it back to its start. |
+| `serve` | Gives the serve to `side`. |
+| `new` | The next game, keeping the games won. |
+| `swap` | Switches the two sides. |
+| `names` | Sets `left`, `right`, `lc` and `rc`: names of up to 10 letters, and colors like `E8303A`. They work with any other `do` as well. |
+| `end` | Ends it. |
+
+```sh
+curl -X POST -d "do=start&game=cornhole&left=Dad&right=Uncle%20Ray" "http://PANEL-IP/gameday/keep"
+```
+
+```powershell
+Invoke-RestMethod -Method Post -Body "do=start&game=cornhole&left=Dad&right=Uncle%20Ray" "http://PANEL-IP/gameday/keep"
+```
 
 ## Wi-Fi networks: `/gameday/wifi`
 

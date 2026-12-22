@@ -76,6 +76,7 @@
 #include "health.h"
 #include "hook.h"
 #include "leaderboards.h"
+#include "keep_score.h"
 #include "line_score.h"
 #include "live_scan.h"
 #include "message.h"
@@ -320,6 +321,8 @@ class GamedaySelect : public select::Select, public Component {
 //                                    (30 when left out), then back; a new one replaces it.
 //                                    400 with "error" when refused (preview.h gdpv_check)
 //   POST /gameday/preview/stop       ends it now
+//   GET, POST /gameday/keep          Keep score (keep_score.h): the game as it is, and
+//                                    do=start, add, round, clock ... to change it
 //   GET  /gameday/screen?seq=N       the screen as drawn (screen_mirror.h): RGB565 little-endian,
 //                                    X-Frame-Size "WxH", X-Frame-Seq; 204 when seq is still the
 //                                    latest, 409 while the copying starts (asking starts it, and
@@ -856,6 +859,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   const uint8_t *preview_pixels() const {
     return this->preview_on() ? this->preview_now_.frame(this->preview_info_, this->preview_frame_) : nullptr;
   }
+  // Keep score (keep_score.h): the panel as a scoreboard for people's own
+  // games, over every page. keep_remote takes a press of the remote while it
+  // is up, false for one that does what it always does; keep_busy says a
+  // page somebody asked for by hand needs the screen, on the "keep" action.
+  bool keep_up() const { return this->keep_.up.load(); }
+  bool keep_remote(uint8_t button);
+  void keep_busy(bool busy) { this->keep_.busy = busy; }
   // The controller the build is for (gameday-common.yaml, ${variant}):
   // waveshare or moonhub75. The state's "board".
   void set_board(const char *board) { this->board_ = board; }
@@ -1094,6 +1104,43 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     std::array<lv_obj_t *, FAV_MAX> imgs{};
   };
   WalkScreen &walk_{psram_object<WalkScreen>()};
+  // Keep score (keep_score.h, keep_score_screen.cpp), in PSRAM like the
+  // setup screen: only the reference is in internal RAM.
+  struct KeepScreen {
+    // g and run: the web server task (handle_keep_) and the main loop (the
+    // remote, the clock) both read and change them, under mutex. The atomics
+    // are set by either. Everything else is the main loop's only.
+    std::mutex mutex;
+    ::espn::KeepGame g;
+    ::espn::KeepRun run;
+    std::atomic<bool> changed{false};  // somebody changed it: draw, and save soon
+    std::atomic<uint32_t> changed_ms{0};
+    std::atomic<bool> light{false};  // light a dark panel for it
+    std::atomic<bool> up{false};     // on the panel, for the web server task and the pages to ask
+    ::espn::KeepGame saved;  // as in flash
+    ESPPreferenceObject pref;
+    bool unsaved{false};
+    bool busy{false};  // a held button, the FCC information or setup has the screen
+    bool was_over{false};
+    uint32_t asked_ms{0};
+    uint32_t px_tried_ms{0};
+    uint32_t drawn{0};  // keep_picture_key of the picture on the canvas, 0 for none
+    uint32_t frame_ms{0};
+    lv_obj_t *box{nullptr}, *canvas{nullptr};
+    uint16_t *px{nullptr};
+    ::espn::Celebration *show{nullptr};  // the win's confetti, while it plays
+  };
+  KeepScreen &keep_{psram_object<KeepScreen>()};
+  void load_keep_();
+  bool save_keep_();  // true when there was something to save
+  void keep_changed_();
+  void handle_keep_(AsyncWebServerRequest *request);
+  void keep_start_remote_();
+  void keep_end_();
+  void keep_tick_();
+  void keep_draw_(const ::espn::KeepGame &g, const ::espn::KeepRun &r, uint32_t now, bool changed);
+  void keep_down_();
+  void keep_show_end_();
   // The favorites as fav_refs_all_() gives them, on the stack: the set
   // request path keeps them without a heap allocation.
   using FavRefs = std::array<::espn::TeamRef, FAV_MAX>;

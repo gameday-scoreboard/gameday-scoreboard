@@ -191,6 +191,7 @@ struct WakeFacts {
   bool scan_board{false};   // the last Live games scan had the owner's game on the board on
   bool scan_other{false};   // and another game of the owner's
   int64_t kick{0};          // the soonest start of a game of the owner's still ahead
+  bool keep{false};         // Keep score is up on a lit panel (keep_score.h)
 };
 
 // The picked Weather page reads the owner's games for its bottom row.
@@ -254,10 +255,11 @@ inline WakeInputs wake_inputs(const WakeFacts &f) {
 }
 
 // The night schedule's state now. A game of the owner's is only asked about
-// inside the hours, where it matters.
+// inside the hours, where it matters. A game people keep score of on the
+// panel holds the night off as the owner's does.
 inline Night night_now(const NightPrefs &n, const WakeFacts &f, bool skipped) {
   const bool owner_live = n.on && f.clock_valid && night_window(n.start, n.end, f.minute) &&
-                          owner_live_night(owner_games(f));
+                          (f.keep || owner_live_night(owner_games(f)));
   return night_state(n, f.clock_valid, f.minute, owner_live, skipped);
 }
 

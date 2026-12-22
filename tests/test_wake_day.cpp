@@ -418,6 +418,14 @@ static void test_facts() {
   CHECK(night_now(night, n, false) == Night::DAY);
   n.clock_valid = true;
   CHECK(night_now(night, n, false) == Night::DIM);
+  // People keeping score on the panel hold the night off, inside its hours only
+  n.keep = true;
+  CHECK(night_now(night, n, false) == Night::GAME);
+  n.minute = 12 * 60;
+  CHECK(night_now(night, n, false) == Night::DAY);
+  n.minute = 2 * 60;
+  n.keep = false;
+  CHECK(night_now(night, n, false) == Night::DIM);
   // Any page picked counts as away for the wake, the Weather page too
   n.showing = Showing::PICKED;
   n.weather = true;

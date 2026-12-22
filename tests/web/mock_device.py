@@ -50,6 +50,12 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          tests/fixtures/report/report-waveshare.json
   POST /gameday/picture  a PNG or GIF body kept in the first free slot, or delete=N;
                          400 with "error" when refused (picture.h)
+  GET  /gameday/keep     Keep score (components/gameday/keep_score.h): the game as it is
+  POST /gameday/keep     do=start, add, round, clock ... from a form body; the answer is
+                         the game after it, or 400 with "error". The rules here are
+                         checked against the panel's by tests/fixtures/keep_cases.json.
+                         404 with the reset body's "state": {"keep": null}, firmware
+                         from before it
   GET  /gameday/library  the picture library: {"present", "used", "total", "max", "w", "h",
                          "frames", "rules", "items"}; ?file=<id> is one file as uploaded.
                          404 (firmware without it) unless the reset body has "library"
@@ -326,6 +332,7 @@ INITIAL = {
     # The WizMote's buttons (set_request.h RemoteTarget), each on its own favorite until set.
     "remote": [{"v": "fav"}, {"v": "fav"}, {"v": "fav"}, {"v": "fav"}],
     # Effect playlists (fx_playlists.h), the one playing (0 none), the limits and wait steps.
+    "keep": {"on": False},
     "fxlists": [], "fxlist": 0, "fxlistmax": LIMITS["kFxListMax"], "fxmax": LIMITS["kFxEntryMax"],
     "fxwaits": FX_WAITS, "today": False, "jump": False, "banner": True, "favtake": False, "live": ["nfl", "ncaa"], "live_auto": True, "livesp": "",
     "tz": 1, "tz_name": "US Central", "tz_auto": True,
@@ -797,6 +804,7 @@ FL_KEY = [""]
 
 
 def reset_state(overrides):
+    keep_reset()
     PIC_FILES.clear()
     FAV_NAMES.clear()
     STATE.clear()
@@ -847,6 +855,148 @@ def set_rotate_seconds(v):
 
 # message.h's emoji(): left out of a message rather than drawn as '?'.
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE00-\uFE0F\u200D\u20E3\U000E0000-\U000E007F]")
+
+
+# Keep score's games: key, to, win by, the most a side makes in a round, serve, minutes.
+KEEP_GAMES = [(k, int(to), int(by), int(most), serve == "true", int(mins)) for k, to, by, most, serve, mins in re.findall(
+    r'\{"(\w+)",\s*"[^"]*",\s*"[^"]*",\s*(\d+),\s*(\d+),\s*(\d+),\s*(true|false),\s*(\d+)\}',
+    (REPO / "components/gameday/keep_score.h").read_text(encoding="utf-8"))]
+KEEP = {}
+
+
+def keep_reset():
+    KEEP.clear()
+    KEEP.update(on=False, game=KEEP_GAMES[0], to=0, by=1, mins=0, score=[0, 0], round=[0, 0], wins=[0, 0], round_n=1,
+                over=False, winner=0, serve=0, name=["HOME", "AWAY"], rgb=["E8303A", "2F7BFF"],
+                clock=-1, since=None, buzzer=False)
+
+
+def keep_clock():
+    k = KEEP
+    ran = int(time.time() - k["since"]) if k["since"] is not None else 0
+    return k["clock"] if k["clock"] < 0 else max(0, k["clock"] - ran) if k["mins"] else min(5999, k["clock"] + ran)
+
+
+def keep_server():
+    k = KEEP
+    total, close = sum(k["score"]), 2 * (k["to"] - 1)
+    deuce = k["to"] > 0 and min(k["score"]) >= k["to"] - 1
+    return (k["serve"] + (close // 2 + total - close if deuce else total // 2)) % 2
+
+
+def keep_doc():
+    k = KEEP
+    return {"on": k["on"], "game": k["game"][0], "to": k["to"], "by": k["by"], "mins": k["mins"],
+            "rounds": k["game"][3] > 0, "round": k["round_n"], "over": k["over"],
+            "winner": k["winner"] if k["over"] else -1,
+            "serve": keep_server() if k["game"][4] and not k["over"] else -1,
+            "clock": keep_clock(), "running": k["since"] is not None,
+            "sides": [{"name": k["name"][i], "rgb": k["rgb"][i], "score": k["score"][i], "round": k["round"][i],
+                       "wins": k["wins"][i]} for i in (0, 1)]}
+
+
+def keep_stop():
+    KEEP["clock"], KEEP["since"] = keep_clock(), None
+
+
+def keep_check():
+    k = KEEP
+    lead = 0 if k["score"][0] > k["score"][1] else 1
+    ahead = k["score"][lead] - k["score"][1 - lead]
+    if k["over"] or ahead == 0 or not (k["to"] and k["score"][lead] >= k["to"] and ahead >= k["by"] or k["buzzer"]):
+        return
+    keep_stop()
+    k["over"], k["winner"] = True, lead
+    k["wins"][lead] += 1
+
+
+def keep_new():
+    k = KEEP
+    k.update(score=[0, 0], round=[0, 0], round_n=1, over=False, serve=1 - k["serve"], since=None, buzzer=False)
+    k["clock"] = k["mins"] * 60 if k["mins"] else 0 if k["clock"] >= 0 else -1
+
+
+def keep_request(q):
+    """keep_request() and what it calls in keep_score.h: None, or why not."""
+    k, act = KEEP, q.get("do", "")
+    q = {a: v for a, v in q.items() if v != ""}
+
+    def whole(a, lo, hi, default=None):
+        if a not in q:
+            return default
+        return int(q[a]) if re.fullmatch(r"-?[0-9]{1,4}", q[a]) and lo <= int(q[a]) <= hi else None
+
+    if not act:
+        return "do is required"
+    rgb = {i: q[a].lstrip("#").upper() for i, a in enumerate(("lc", "rc")) if a in q}
+    if any(not re.fullmatch("[0-9A-F]{6}", c) for c in rgb.values()):
+        return "A color is six hex digits, like E8303A."
+    if act == "start":
+        game = next((g for g in KEEP_GAMES if g[0] == q.get("game", k["game"][0])), None)
+        if game is None:
+            return "This panel doesn't know that game."
+        to, by, mins = whole("to", 0, 99, game[1]), whole("by", 1, 2, game[2]), whole("mins", 0, 99, game[5])
+        if to is None:
+            return "A game goes to 1 to 99 points, or 0 for no end."
+        if by is None:
+            return "Win by 1 or 2."
+        if mins is None:
+            return "The clock counts down from 1 to 99 minutes, or 0 for no clock."
+        k.update(on=True, game=game, to=to, by=by, mins=mins, wins=[0, 0], serve=1, clock=-1)
+        keep_new()
+    elif act != "names":
+        if not k["on"]:
+            return "Start a game first."
+        side, n = whole("side", 0, 1), whole("n", -9, 9)
+        if act in ("add", "serve") and side is None:
+            return "side is 0 or 1."
+        if act == "add":
+            if not n:
+                return "n is 1 to 9, or -1 to -9 to take points back."
+            if k["over"] and n > 0:
+                return "This game is over. Start the next one, or take the last point back."
+            if k["over"]:
+                k["over"] = False
+                k["wins"][k["winner"]] -= 1
+            if k["game"][3] and (n > 0 or k["round"][side]):
+                k["round"][side] = min(k["game"][3], max(0, k["round"][side] + n))
+            else:
+                k["score"][side] = min(199, max(0, k["score"][side] + n))
+            keep_check()
+        elif act == "serve":
+            k["serve"] ^= keep_server() != side
+        elif act == "round":
+            if k["game"][3] and not k["over"]:
+                net = k["round"][0] - k["round"][1]
+                k["score"][0 if net > 0 else 1] += abs(net)
+                k["round"], k["round_n"] = [0, 0], k["round_n"] + 1
+                keep_check()
+        elif act == "clock":
+            if k["since"] is not None:
+                keep_stop()
+            elif not k["over"]:
+                k["clock"] = max(0, k["clock"])
+                if not k["mins"] or k["clock"]:
+                    k["since"] = time.time()
+        elif act == "reset":
+            k.update(since=None, buzzer=False, clock=k["mins"] * 60 if k["mins"] else min(0, k["clock"]))
+        elif act == "new":
+            keep_new()
+        elif act == "swap":
+            for a in ("score", "round", "wins", "name", "rgb"):
+                k[a].reverse()
+            k["winner"], k["serve"] = 1 - k["winner"], 1 - k["serve"]
+        elif act == "end":
+            keep_stop()
+            k["on"] = False
+        else:
+            return "unknown do"
+    for i, a in enumerate(("left", "right")):
+        name = "".join(c for c in q.get(a, "") if " " <= c <= "~").lstrip(" ")[:10].rstrip(" ").upper()
+        k["name"][i] = name or k["name"][i]
+        k["rgb"][i] = rgb.get(i, k["rgb"][i])
+    STATE["keep"] = {"on": k["on"]}
+    return None
 
 
 def message_clean(v, cap, lines):
@@ -1166,7 +1316,7 @@ def remote_fx_parse(v):
 
 def remote_parse(v):
     """remote_parse(): the text of a button's target, canonical, or None when the panel refuses it."""
-    if v in ("fav", "all", "live", "none", "scoreboard", "clock", "smartboard"):
+    if v in ("fav", "all", "live", "none", "scoreboard", "clock", "smartboard", "keep"):
         return v
     if v.startswith("fx:"):
         return remote_fx_parse(v[3:])
@@ -2312,6 +2462,23 @@ def selftest():
     reset_state({})
     print(f"{len(fx['cases'])} set cases, {bad} failures")
 
+    # Keep score's cases, the table tests/test_keep_score.cpp checks the panel's rules against.
+    games = json.loads((REPO / "tests/fixtures/keep_cases.json").read_text(encoding="utf-8"))["cases"]
+    for case in games:
+        reset_state({})
+        for i, (post, want) in enumerate(case["steps"]):
+            why = keep_request({a: v[0] for a, v in parse_qs(post, keep_blank_values=True).items()})
+            doc = keep_doc()
+            have = {"refused": True} if why else {}
+            # "points" is each side's points in the round; "round" is which round it is
+            have.update({a: [x["round" if a == "points" else a] for x in doc["sides"]]
+                         if a in ("score", "points", "wins", "name", "rgb") else doc[a] for a in want if a != "refused"})
+            if have != want:
+                bad += 1
+                print(f"FAIL {case['name']}, step {i + 1} ({post}): {json.dumps(have)}, expected {json.dumps(want)}")
+    reset_state({})
+    print(f"{len(games)} Keep score cases, {bad} failures")
+
     # The export of the API fixture's state is the API fixture's backup, as in
     # tests/test_settings.cpp, and the backup comes back with nothing left out.
     api = REPO / "tests/fixtures/api"
@@ -2636,6 +2803,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, state_view())
         if u.path == "/update/Firmware":
             return self._json(200, FIRMWARE)
+        if u.path == "/gameday/keep" and "keep" in STATE:
+            return self._json(200, keep_doc())
         if u.path == "/gameday/settings":
             if "settings" in FAIL:
                 return self._json(404, {"error": "unknown route"})
@@ -2893,6 +3062,12 @@ class Handler(BaseHTTPRequestHandler):
             q = {k: v[0] for k, v in pairs.items()}
             LOG.append({"path": u.path, "q": q, "bytes": n, "type": self.headers.get("Content-Type", "")})
             return self._json(*lib_post(raw, q))
+        if u.path == "/gameday/keep" and "keep" in STATE:
+            n = int(self.headers.get("Content-Length") or 0)
+            q = {k: v[0] for k, v in parse_qs(self.rfile.read(n).decode("utf-8", "replace"), keep_blank_values=True).items()}
+            LOG.append({"path": u.path, "q": q})
+            why = keep_request(q)
+            return self._json(400, {"error": why}) if why else self._json(200, keep_doc())
         if u.path == "/gameday/settings":
             n = int(self.headers.get("Content-Length") or 0)
             raw = self.rfile.read(n)
