@@ -325,6 +325,9 @@ test("the tabs put Pictures before Display, and Display's What plays when lists 
 });
 
 test("a picture's sheet sets when it plays, and its tile and What plays when say so", async ({ page, request }) => {
+  // 7:30 PM Central on Dec 21 is already Dec 22 in UTC: the page's today
+  // comes from its own clock in the config's timezone, never the runner's.
+  await page.clock.setFixedTime(new Date("2026-12-21T19:30:00-06:00"));
   await reset(request, { present: true, items: [{ n: "Fireworks" }, { n: "Tree" }] });
   await page.goto("/#pictures");
   const tiles = page.locator(".libtile .libwhat");
@@ -339,12 +342,10 @@ test("a picture's sheet sets when it plays, and its tile and What plays when say
   await expect(sheet.locator("[data-none]")).toBeHidden();
 
   // On a date starts on today, then takes the day picked; Feb has 29 days.
-  const now = new Date();
-  const today = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][now.getMonth()] + " " + now.getDate();
   await dated.click();
   await expect(dated).toHaveAttribute("aria-checked", "true");
-  await expect(tiles.nth(1)).toHaveText("Between games, " + today);
-  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "101", r: "17", m: String(now.getMonth() + 1), d: String(now.getDate()) });
+  await expect(tiles.nth(1)).toHaveText("Between games, Dec 21");
+  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "101", r: "17", m: "12", d: "21" });
   await sheet.getByLabel("Month").selectOption("12");
   await sheet.getByLabel("Day", { exact: true }).selectOption("25");
   await expect(tiles.nth(1)).toHaveText("Between games, Dec 25");
