@@ -354,12 +354,13 @@ inline RotDo rot_step(const RotList &l, RotPlay &p, const RotIn &in) {
 }
 
 // Show now on a row: up at once for its time, and the rotation goes on from
-// it. During a game it is up for its time and the game comes back.
-inline RotDo rot_show_now(const RotList &l, RotPlay &p, uint8_t row, uint32_t now) {
+// it. During a game it is up for its time and the game comes back. game is
+// as it is now: the player may not have looked since the rotation went on.
+inline RotDo rot_show_now(const RotList &l, RotPlay &p, uint8_t row, uint32_t now, bool game) {
   if (row >= l.count)
     return RotDo::NONE;
   p.tick_ms = now;
-  p.now = p.game;
+  p.game = p.now = game;
   return rot_put(l, p, row);
 }
 

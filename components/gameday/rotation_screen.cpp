@@ -192,7 +192,7 @@ void GamedayComponent::rot_show_now_(int place, const std::string &what) {
 #ifdef USE_STORAGE
   this->library_untap_();  // the last tap wins, over a picture's own Show now too
 #endif
-  this->rot_do_(::espn::rot_show_now(l, r->play, (uint8_t) row, millis()));
+  this->rot_do_(::espn::rot_show_now(l, r->play, (uint8_t) row, millis(), r->game));
 }
 
 // The page select to a page of the rotation's, as the panel's own change:

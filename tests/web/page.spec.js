@@ -7934,6 +7934,20 @@ test("the rotation: a game has the panel, a deleted picture, a full one, a page 
   await page.getByRole("button", { name: "Show Clock now" }).click();
   await expect(page.locator("#toast")).toHaveText("The panel's screen is dark right now, so there's nothing to see.");
   await expect.poll(() => rotRows(page)).toBe("Weather/60* Clock/30");
+  // Another phone takes Weather out while its time is open here: the choice
+  // doesn't land on the row now in its place
+  await reset(request, { rot: true, rots: "Mine=weather|60,clock|30" });
+  await page.reload();
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Clock/30");
+  const time = page.getByLabel("How long Weather stays up");
+  await time.focus();
+  await request.post("/gameday/set?rots=" + encodeURIComponent("Mine=clock|30"));
+  await push(request);  // the panel's next update: the page reads the rows again
+  await expect(page.locator("#rotLap")).toHaveText("Once around takes 30 s.");
+  await time.selectOption("300");
+  await expect(page.locator("#toast")).toHaveText("The rotation just changed, so nothing was saved. Try again.");
+  await expect.poll(() => rotRows(page)).toMatch(/^Clock\/30\*?$/);
+  expect((await deviceState(request)).rots).toBe("Mine=clock|30");
   // Full
   await reset(request, { rot: true, rots: "Mine=" + Array(16).fill("clock|30").join(",") });
   await page.reload();

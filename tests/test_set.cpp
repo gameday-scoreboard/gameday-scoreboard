@@ -658,7 +658,8 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       break;
     case SetKind::ROT_GO:
       if (s.rots.playing != 0)
-        rot_show_now(s.rots.list[0], s.rot, (uint8_t) rot_find(s.rots.list[0], op.value, op.text), 0);
+        rot_show_now(s.rots.list[0], s.rot, (uint8_t) rot_find(s.rots.list[0], op.value, op.text), 0,
+                     s.rot.game);
       break;
     case SetKind::BOOTADDR: s.bootaddr = op.on; break;
     case SetKind::AUTOUPD: s.autoupd = op.on; break;

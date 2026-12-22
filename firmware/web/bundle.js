@@ -2591,6 +2591,17 @@ const homeColleges = (state) => {
     if (sig === rotSig || (document.activeElement && document.activeElement.tagName === "SELECT" && host.contains(document.activeElement))) return mark();
     rotSig = sig;
     host.textContent = "";
+    // A row's controls know its place as drawn. The rows can change on another
+    // phone while a dropdown here has the focus, which keeps the old ones.
+    const drawn = rotText(rows);
+    const edit = (fn) => {
+      const box = document.activeElement;
+      if (box && host.contains(box) && box.tagName === "SELECT") box.blur();
+      if (rotText(rotRows()) === drawn) return rotPut(fn(rotRows()));
+      rotSig = "";
+      renderRotation();
+      toast("The rotation just changed, so nothing was saved. Try again.");
+    };
     rows.forEach((r, i) => {
       const pic = pics.find((p) => p.k === r.k);
       const name = ROT_WORDS[r.k] || (pic ? pic.n : "A picture that was deleted");
@@ -2611,8 +2622,7 @@ const homeColleges = (state) => {
       });
       time.onchange = () => {
         const s = Number(time.value);
-        time.blur();
-        rotPut(rotRows().map((x, k) => (k === i ? { k: x.k, s } : x)));
+        edit((all) => all.map((x, k) => (k === i ? { k: x.k, s } : x)));
       };
       const now = el("button", "btn", "Show now");
       now.setAttribute("aria-label", "Show " + name + " now");
@@ -2630,14 +2640,13 @@ const homeColleges = (state) => {
         b.onclick = fn;
         mv.appendChild(b);
       };
-      const swap = (j) => {
-        const next = rotRows();
-        [next[i], next[j]] = [next[j], next[i]];
-        rotPut(next);
-      };
+      const swap = (j) => edit((all) => {
+        [all[i], all[j]] = [all[j], all[i]];
+        return all;
+      });
       mk("▲", "Move up", () => swap(i - 1), i === 0);
       mk("▼", "Move down", () => swap(i + 1), i === rows.length - 1);
-      mk("✕", "Take out", () => rotPut(rotRows().filter((_, k) => k !== i)), rows.length === 1);
+      mk("✕", "Take out", () => edit((all) => all.filter((_, k) => k !== i)), rows.length === 1);
       const act = el("div", "rotact");
       act.append(time, now, mv);
       row.append(img, what, act);

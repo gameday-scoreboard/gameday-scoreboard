@@ -154,7 +154,7 @@ struct Panel {
       act(rot_step(l(), p, in));
     }
   }
-  void now(uint8_t row) { act(rot_show_now(l(), p, row, in.now)); }
+  void now(uint8_t row) { act(rot_show_now(l(), p, row, in.now, in.game)); }
   void edit(const std::string &text) {
     const RotList was = l();
     rot_parse(text, st);
@@ -264,6 +264,15 @@ static void test_show_now() {
   a.in.game = true;
   a.run(1);
   CHECK(a.on == -1);
+  // Turned on during a game with Show now in the same request, before the
+  // player's first look: up for its time all the same, then the game
+  Panel b("A=clock|30,weather|10");
+  b.in.game = true;
+  b.now(0);
+  b.run(29);
+  CHECK(b.on == 0);
+  b.run(2);
+  CHECK(b.on == -1 && b.p.game);
   // No such row
   const int moves = a.moves;
   a.now(3);
