@@ -117,11 +117,12 @@ Every 3 minutes between games, the next picture in the library takes the screen,
 Each picture has its own rules, set on its sheet under **When it plays**: tap the picture on the Pictures tab. The line under each tile says its rules, and **What plays when** on the Display tab lists every rule with its pictures, read only; each row's **Open** brings up the picture to change it. A picture can have more than one rule on.
 
 - **Between games**: the picture takes its turn with the others, every 3 minutes between games. A new picture starts with this on.
+- **Game day morning**: from 6 AM until noon by the panel's clock, on a day one of your [favorites](/using/favorites/) plays, the picture joins the turns of the pictures on **Between games**, until the game starts. It counts with the panel on [Favorite teams](/using/modes/#favorite-teams), not in **Live games**. A game that starts before 6 AM or the next day doesn't make a game day morning.
 - **On a date**: pick a month and a day. All that day, from midnight to midnight by the panel's clock, the picture has every turn between games, ahead of the pictures that take turns between games, which wait for the next day. Two pictures on the same date take turns with each other. It comes back every year; a picture on Feb 29 plays only in a leap year. Turning it on starts on today's date.
 
 With every rule off, the tile says **Not playing**, and the picture comes up only when you tap **Show now**. Turning **On a date** back on brings back the date it had.
 
-Both rules play in the picture card's turns, so **Show between games** has to be on, and a message card on **Whenever no game is on** holds them back as it does every picture. A panel on firmware from before **When it plays** shows no switches, and every picture in its library takes turns between games.
+Every rule plays in the picture card's turns, so **Show between games** has to be on, and a message card on **Whenever no game is on** holds them back as it does every picture. A panel on firmware from before **When it plays** shows no switches, and every picture in its library takes turns between games.
 
 While the library has pictures, any you added to the Pictures card on the Display tab before sit out. They stay saved, and come back once the library is empty. Until then that card takes no new pictures, from the device page or the phone app.
 

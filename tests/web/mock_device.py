@@ -675,7 +675,7 @@ def add_picture(raw):
 # The picture library (/gameday/library): None is firmware without it (404).
 LIB = {"doc": None, "files": {}, "next": 100}
 LIB_MAX = 1024 * 1024
-LIB_PLAYED = 1 | 16  # kLibRulesPlayed in media_lib.h: Between games, On a date
+LIB_PLAYED = 1 | 4 | 16  # kLibRulesPlayed in media_lib.h: Between games, Game day morning, On a date
 LIB_DAYS = [0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 PICS = REPO / "tests" / "fixtures" / "pictures"
 
