@@ -719,6 +719,7 @@ jobs:
           python3 scripts/site_seo.py --selftest
           python3 scripts/beta_version.py --selftest
           python3 scripts/newest_release.py --selftest
+          python3 scripts/discord_post.py --selftest
           bash scripts/add_beta_channel.sh --selftest
           python3 scripts/changelog_check.py --selftest
           python3 scripts/showing_check.py --selftest
