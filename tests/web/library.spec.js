@@ -339,12 +339,13 @@ test("a picture's sheet sets when it plays, and its tile and What plays when say
   await expect(sheet.locator("[data-none]")).toBeHidden();
 
   // On a date starts on today, then takes the day picked; Feb has 29 days.
-  const now = new Date();
-  const today = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][now.getMonth()] + " " + now.getDate();
+  // The page's clock: its time zone is set in playwright.config.js.
+  const [month, day] = await page.evaluate(() => [new Date().getMonth(), new Date().getDate()]);
+  const today = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month] + " " + day;
   await dated.click();
   await expect(dated).toHaveAttribute("aria-checked", "true");
   await expect(tiles.nth(1)).toHaveText("Between games, " + today);
-  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "101", r: "17", m: String(now.getMonth() + 1), d: String(now.getDate()) });
+  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "101", r: "17", m: String(month + 1), d: String(day) });
   await sheet.getByLabel("Month").selectOption("12");
   await sheet.getByLabel("Day").selectOption("25");
   await expect(tiles.nth(1)).toHaveText("Between games, Dec 25");
