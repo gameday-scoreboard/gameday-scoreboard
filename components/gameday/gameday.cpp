@@ -788,6 +788,7 @@ void GamedayComponent::setup() {
   this->load_golf_page_();
   this->load_ufc_();
   this->load_sport_();
+  this->load_team_();
   this->pref_boot_ = global_preferences->make_preference<PrefsBoot>(fnv1_hash("gameday_prefs_boot_v1"));
   if (!this->pref_boot_.load(&this->prefs_boot_) || this->prefs_boot_.addr > 1)
     this->prefs_boot_ = PrefsBoot{};
@@ -2565,6 +2566,7 @@ std::vector<::espn::FavGame> GamedayComponent::fav_games_() const {
   int64_t now = (int64_t) this->time_->timestamp_now();
   for (const auto &e : this->fav_)
     out.push_back(this->fav_game_(e, now));
+  this->team_favorites_(out);  // Team up: not a game another panel has
   return out;
 }
 
@@ -2988,6 +2990,8 @@ void GamedayComponent::dump_config() {
   ESP_LOGCONFIG(TAG, "  Game-day wake: %s, %u min before; after the game: %s%s", this->wake_.on ? "on" : "off",
                 (unsigned) this->wake_.lead, ::espn::after_word(this->wake_.after),
                 this->wake_state_.asleep ? " (off since the last game)" : "");
+  ESP_LOGCONFIG(TAG, "  Team up: %s%s", ::espn::team_up_word(this->team_mode_),
+                this->team_word_set_ ? ", with a team word" : "");
   ESP_LOGCONFIG(TAG, "  Weather: %s, town %s, place %s", this->weather_on() ? "on" : "off",
                 this->wx_.town[0] ? this->wx_.town : "(none)", this->wx_.place[0] ? this->wx_.place : "(none)");
 #ifdef GAMEDAY_BETA_CHANNEL
@@ -2997,6 +3001,7 @@ void GamedayComponent::dump_config() {
 
 void GamedayComponent::on_shutdown() {
   ::espn::boot_log_planned(boot_log);
+  this->team_leave_();  // another panel can have this one's game now
   bool sync = false;
   // An effect picked just before Reboot or an install, still waiting out
   // kFxKeepMs (fx_kept.h), is kept too. Factory Reset stops every save
@@ -3105,6 +3110,7 @@ void GamedayComponent::loop() {
   this->golf_page_tick_();
   this->ufc_tick_();
   this->wxp_tick_();
+  this->team_tick_();
   // The game events' clock-driven part (the reminder before the start), and
   // the webhook's posts. Before the demo's early return too.
   if (millis() - this->ha_tick_ms_ >= 15000) {
@@ -5863,6 +5869,10 @@ void GamedayComponent::start_job_() {
       j.our_id = this->orient_id_();
     }
   }
+  if (this->team_repick_(j, now)) {
+    this->start_worker_();
+    return;
+  }
   if (this->live_mode_() && this->recap_on_) {
     // The finals rotation is up: rescan for a live game when the wait is
     // over, and in between read the days it still needs one by one.
@@ -5953,8 +5963,9 @@ void GamedayComponent::start_job_() {
       j.scan_early =
           j.need_scan && !this->standby_ && ::espn::scan_may_show_early(this->schedule_.valid, this->live_none_);
       // With no team, nothing live means the finals rotation: the scan keeps
-      // today's finals for it. A switch from the kept list read no finals.
-      j.want_finals = j.team == nullptr && !j.scan_cached;
+      // today's finals for it, and for a panel every live game is taken from
+      // (Team up). A switch from the kept list read no finals.
+      j.want_finals = (j.team == nullptr || this->team_splits_()) && !j.scan_cached;
       j.schedule = this->schedule_;
       this->start_worker_();
       return;
@@ -6568,7 +6579,7 @@ void GamedayComponent::apply_job_() {
     // failed in counts too: without its list, every switch would read all
     // the leagues again while ESPN is refusing one.
     if (!part && !j.scan_cached) {
-      if (this->rotate_s() < 60 && j.generation == this->generation_) {
+      if ((this->rotate_s() < 60 || this->team_splits_()) && j.generation == this->generation_) {
         this->rot_.list = j.live;
         this->rot_.list_ms = now == 0 ? 1 : now;
         this->rot_.list_gen = j.generation;
@@ -6592,6 +6603,9 @@ void GamedayComponent::apply_job_() {
       this->scan_live_sides_.push_back({g.away_id, g.league});
       this->scan_live_sides_.push_back({g.home_id, g.league});
     }
+    // Team up: without the games other panels have. After the lines above,
+    // which are about the owner's games wherever they show.
+    const bool extra = this->team_filter_(j.live, part);
     // Prefer a different game than the one we just showed.
     std::vector<size_t> pick;
     for (size_t i = 0; i < j.live.size(); i++)
@@ -6613,12 +6627,15 @@ void GamedayComponent::apply_job_() {
       // league the mode reads.
       this->live_rescan_ms_ = ::espn::no_live_rescan_ms((int64_t) this->time_->timestamp_now(), j.next_kickoff,
                                                         NO_LIVE_RESCAN, NO_GAMES_RESCAN);
-      if (dark_team)
-        this->live_rescan_ms_ = NO_LIVE_RESCAN;  // lit again, the live games are a scan away
+      if (dark_team || extra)
+        this->live_rescan_ms_ = NO_LIVE_RESCAN;  // lit again, or a game free, the live games are a scan away
       if (this->live_rescan_ms_ > NO_LIVE_RESCAN)
         ESP_LOGI(TAG, "Next scan in %u min", (unsigned) (this->live_rescan_ms_ / MINUTE));
-      const ::espn::Team *saved = this->live_team_();
+      // An extra panel shows the finals: the owner's team may be what another
+      // panel has.
+      const ::espn::Team *saved = extra ? nullptr : this->live_team_();
       if (saved != nullptr) {
+        this->recap_on_ = false;
         // Nothing live, but the owner has a team: show that team's card and
         // keep scanning. The mode they picked is untouched.
         bool already = this->live_fallback_;
@@ -6657,7 +6674,7 @@ void GamedayComponent::apply_job_() {
       // game kicks off. The scan clock times the next scan from here.
       bool already = this->recap_on_;
       if (!already)
-        ESP_LOGI(TAG, "No live games right now: showing recent finals");
+        ESP_LOGI(TAG, "No live games %s: showing recent finals", extra ? "for this panel" : "right now");
       this->live_none_ = true;
       this->live_fallback_ = false;
       this->live_started_ms_ = now == 0 ? 1 : now;
@@ -7125,6 +7142,7 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   // back. The picked Weather page shows the owner's games, so it keeps them.
   if (this->standby_ || (this->showing_ == ::espn::Showing::PICKED && !this->wxp_watch_()))
     celeb = ::espn::CelebPlan{};
+  this->team_score_(splash, neutral, celeb);  // Team up: the other panels celebrate it too
   // A walk-off in the same read as the final: the walk-off plays now and the
   // win screen when it ends (loop() calls back with walk_off_release_ set).
   if (this->walk_off_release_) {
@@ -7351,12 +7369,16 @@ void GamedayComponent::celebrate_now_(uint8_t league, uint32_t id) {
       ::espn::celeb_now_plan(this->celebrations(), has_team, ::espn::league_sport((::espn::League) league),
                              has_team ? this->fav_color_(league, id) : 0);
   ESP_LOGI(TAG, "Celebration now: %s", plan.text.c_str());
+  this->play_plan_(plan);
+}
+
+void GamedayComponent::play_plan_(const ::espn::CelebPlan &plan) {
   UpdateFields f = this->last_fields_;
   f.splash_text = plan.text;
   f.splash_color = plan.color;
   f.celeb_kind = (uint8_t) plan.kind;
   f.celeb_alt = plan.alt;
-  f.celeb_line2.clear();
+  f.celeb_line2 = plan.line2;
   f.celeb_ms = plan.duration_ms;
   this->splash_up_(plan.duration_ms);
   this->draw_(f);
@@ -9483,7 +9505,8 @@ void GamedayComponent::recap_show_() {
   this->post_since_ms_ = 0;
   int64_t tnow = (int64_t) this->time_->timestamp_now();
   std::string word = this->live_word_();
-  std::string none = "No live " + word + "games right now";
+  std::string none = this->team_extra_() ? "Your other panels have the live " + word + "games"
+                                         : "No live " + word + "games right now";
   if (this->recap_cards_.empty()) {
     // Nothing in the last week and no kickoff in the next: the off season.
     ::espn::reset_in_place(this->game_);
@@ -9841,6 +9864,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["spark"] = false;
   doc["opp"] = this->opponent_splashes();
   doc["records"] = ::espn::records_live_word(this->records_live());
+  this->team_state_(doc.as<JsonObject>());
   doc["celebrate"] = (int) this->celebrations();
   // The setup screen is up: a phone's setup walkthrough is open (walk.h).
   doc["walk"] = this->walk_open();
@@ -13448,6 +13472,14 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::BIGPLAYS:
         this->set_big_plays(op.on);
+        break;
+      case ::espn::SetKind::TEAM_UP:
+        this->set_team_(op.value, nullptr);
+        dirty = true;
+        break;
+      case ::espn::SetKind::TEAM_WORD:
+        this->set_team_(-1, &op.text);
+        dirty = true;
         break;
       case ::espn::SetKind::RECORDS:
         this->set_records_live((::espn::RecordsLive) op.value);

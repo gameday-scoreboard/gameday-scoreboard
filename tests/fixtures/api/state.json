@@ -136,6 +136,14 @@
   "field": true,
   "winbar": true,
   "records": "breaks",
+  "teamup": "split",
+  "teamword_set": false,
+  "team": [
+    {
+      "name": "Garage",
+      "game": "DAL vs PHI"
+    }
+  ],
   "spark": true,
   "opp": true,
   "celebrate": 2,

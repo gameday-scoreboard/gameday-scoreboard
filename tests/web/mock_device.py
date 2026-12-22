@@ -206,6 +206,10 @@ BIG = ("game", "scores")
 # Team records during games (records.h records_live_word).
 RECORDS = tuple(re.findall(r'return "(\w+)";', re.search(r"records_live_word\(.*?\n}\n",
                            (REPO / "components/gameday/records.h").read_text(encoding="utf-8"), re.S).group(0)))
+# Team up (team_up.h team_up_word) and its longest team word.
+TEAM_UP_H = (REPO / "components/gameday/team_up.h").read_text(encoding="utf-8")
+TEAM_UP = tuple(re.findall(r'return "(\w+)";', re.search(r"team_up_word\(.*?\n}\n", TEAM_UP_H, re.S).group(0)))
+TEAM_WORD_MAX = int(re.search(r"kTeamWordMax = (\d+);", TEAM_UP_H)[1])
 FAV_MAX = int(re.search(r"FAV_MAX = (\d+);", (REPO / "components/gameday/gameday.h").read_text(encoding="utf-8"))[1])
 # The Flights page's distance steps (flights.h): miles, km and the default step.
 FLIGHTS_H = (REPO / "components/gameday/flights.h").read_text(encoding="utf-8")
@@ -329,7 +333,7 @@ INITIAL = {
     "fxlists": [], "fxlist": 0, "fxlistmax": LIMITS["kFxListMax"], "fxmax": LIMITS["kFxEntryMax"],
     "fxwaits": FX_WAITS, "today": False, "jump": False, "banner": True, "favtake": False, "live": ["nfl", "ncaa"], "live_auto": True, "livesp": "",
     "tz": 1, "tz_name": "US Central", "tz_auto": True,
-    "down": True, "count": True, "match": True, "play": True, "odds": True, "leaders": True, "scores": False, "field": True, "winbar": True, "spark": True, "records": "breaks", "opp": True, "celebrate": 2, "walk": False, "bigplays": True, "best": False, "bootaddr": False,
+    "down": True, "count": True, "match": True, "play": True, "odds": True, "leaders": True, "scores": False, "field": True, "winbar": True, "spark": True, "records": "breaks", "teamup": "off", "teamword_set": False, "team": [], "opp": True, "celebrate": 2, "walk": False, "bigplays": True, "best": False, "bootaddr": False,
     "autoupd": False, "beta": False, "countdown": True, "top25": True, "news": False, "cdname": "", "cddate": "",
     "gameleaders": True,
     # cards.h: the Between games list, rebuilt by state_doc() from these choices.
@@ -794,6 +798,7 @@ def lib_post(raw, q):
 
 # The adsb.lol key the page set: kept here, never in the state (set_key_secret).
 FL_KEY = [""]
+TEAM_WORD = [""]
 
 
 def reset_state(overrides):
@@ -805,6 +810,9 @@ def reset_state(overrides):
     FL_KEY[0] = STATE.pop("flkey", "")
     if FL_KEY[0]:
         STATE["flkey_set"] = True
+    TEAM_WORD[0] = STATE.pop("teamword", "")
+    if TEAM_WORD[0]:
+        STATE["teamword_set"] = True
     # A null override drops the key, like firmware that doesn't send it.
     for k in [k for k, v in STATE.items() if v is None]:
         del STATE[k]
@@ -1756,6 +1764,15 @@ def apply_set(kv):
         elif k == "records":
             if v in RECORDS:
                 STATE["records"] = v
+        elif k == "teamup":
+            if v in TEAM_UP:
+                STATE["teamup"] = v
+                # One other panel hears this one, as in a house with two.
+                STATE["team"] = [] if v == "off" else [{"name": "Garage", "game": "DAL vs PHI"}]
+        elif k == "teamword":
+            if len(v.encode()) <= TEAM_WORD_MAX and re.fullmatch(r"[ -~]*", v):
+                TEAM_WORD[0] = v
+                STATE["teamword_set"] = bool(v)
         elif k == "big":
             if v in BIG:
                 STATE["big"] = v
@@ -1966,7 +1983,7 @@ def import_settings(doc):
         if k not in doc or doc[k] is None:
             continue
         # set_key_once: no setting to restore; set_key_secret: never in a backup
-        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey"):
+        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey", "teamword"):
             continue
         v, kind = doc[k], SETTINGS_TYPES.get(k)
         if k == "lists":
@@ -2138,7 +2155,7 @@ def import_settings(doc):
                 kv.append((k, v if r == 1 else "none"))
             elif (k == "tz" and timezone_index(v) < 0) or (k == "msgurl" and not msg_url_ok(v)) or (
                     k == "hook" and not hook_url_ok(v)) or (k == "sport" and v != "none" and v not in SPORT_KEYS) or (
-                    k == "after" and v not in AFTER) or (k == "records" and v not in RECORDS) or (k == "big" and v not in BIG) or (
+                    k == "after" and v not in AFTER) or (k == "records" and v not in RECORDS) or (k == "teamup" and v not in TEAM_UP) or (k == "big" and v not in BIG) or (
                     k == "ufccards" and v not in UFC_CARDS) or (
                     re.fullmatch(r"remote[1-4]", k) and remote_parse(v) is None):
                 skipped.append(f"{k}={v}")
@@ -2202,7 +2219,7 @@ def import_settings(doc):
                 skipped.append(f"{name}={doc[name]}")
                 continue
             numbers[ent] = doc[name]
-    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
+    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey", "teamword"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
     skipped += [k for k in doc if k not in known]
     restart = any(k == "panels" and parse_shape(v) != (STATE.get("panels"), STATE.get("rows", 1)) for k, v in kv) or any(
         k == "big" and v != STATE.get("big") and (STATE.get("rows", 1) >= 2 or STATE.get("panels", 1) >= 4) for k, v in kv) or any(
@@ -2391,6 +2408,16 @@ def selftest():
     if state_doc()["flkey_set"]:
         bad += 1
         print("FAIL an empty key didn't clear it")
+    reset_state({})
+
+    # So does Team up's team word.
+    apply_set([("teamword", "back bar"), ("teamup", "split")])
+    if not state_doc()["teamword_set"] or "back bar" in json.dumps(state_doc()) or "back bar" in json.dumps(settings_doc()):
+        bad += 1
+        print("FAIL the team word wasn't kept, or came back in the state or the backup")
+    if state_doc()["teamup"] != "split" or settings_doc()["teamup"] != "split" or not state_doc()["team"]:
+        bad += 1
+        print("FAIL Team up wasn't kept, or isn't in the backup")
     reset_state({})
 
     for path, want in (("/button/Reset%20Wi-Fi/press", True), ("/light/Game%20Day%20Scoreboard%202f6a70/turn_off", True),

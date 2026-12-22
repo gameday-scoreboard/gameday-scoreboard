@@ -118,9 +118,13 @@ Groups your favorites into named playlists you can switch between. **New playlis
 | **Pick the best game** | Off to start. Off, the panel picks a random live game and moves to another every **Switch every**; on, it follows the closest game with the least time left and never leaves it mid-play, moving only at a break. See [Live games](/using/modes/#live-games). |
 | **Favorites take over** | Off to start. On, a game one of your favorites is playing gets the panel until it ends, and **Two favorites at once** picks between two of them. See [Favorites take over](/using/modes/#favorites-take-over). |
 
+### Team up
+
+For two or more panels on the same Wi-Fi, off to start. **Split the games** keeps any two from showing the same live game, and either choice has them celebrate together. While it's on, the card lists the other panels and the game each is showing, and **Team word** keeps a neighbor's panels out. See [Team up](/using/team-up/).
+
 ### F1, Golf and UFC
 
-After **Live games**, a card each for F1, Golf and UFC. The **F1**, **Golf** and **UFC** chips that put their page up in Live games are on Home, after the league chips (see [Choosing the leagues](/using/modes/#choosing-the-leagues)).
+After **Team up**, a card each for F1, Golf and UFC. The **F1**, **Golf** and **UFC** chips that put their page up in Live games are on Home, after the league chips (see [Choosing the leagues](/using/modes/#choosing-the-leagues)).
 
 - **F1**: a switch for each scene on the F1 page (**Track map**, **Gap ribbon**, **Battle cam**, **Your driver**), **Moments**, and **Follow** for the driver Your driver shows, with a line saying what it's reading. On a 256x64 or 128x128 screen, **Look** takes the place of the scene switches: **Take turns**, **Big track** or **Timing tower**, during races and sprints. See [F1](/using/f1/#on-a-256x64-or-128x128-screen).
 - **Golf**: a switch for each scene on the Golf page, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, then **Moments** for the short films. See [Golf](/using/golf/#the-golf-page).

@@ -1,0 +1,53 @@
+---
+title: "Team up: several panels together"
+description: "Two or more panels on one Wi-Fi split the live games between them and celebrate together."
+sidebar:
+  order: 3.5
+---
+
+With two or more Game Day panels on the same Wi-Fi, **Team up** has them work together. Each shows a different live game, and a touchdown for one of your teams goes off on all of them. There is no main panel and nothing to pair: the panels find each other within a few seconds.
+
+## Turn it on
+
+1. Open the device page of one panel and go to the **Teams** tab.
+2. On the **Team up** card, set **Together, they** to **Split the games**.
+3. Do the same on each of your other panels.
+
+The card then lists the other panels by name, each with the game it's showing. Give your panels names under **Device** to tell them apart.
+
+| Choice | What the panels do |
+| --- | --- |
+| **Off** | Each panel works alone. This is how a panel starts. |
+| **Split the games** | No two panels show the same live game, and they celebrate together. |
+| **Same games** | Each panel picks its games as it would alone. They only celebrate together. |
+
+## Who gets which game
+
+- **A favorite comes first.** A panel showing a game for one of its favorites keeps it, and a panel that only picked that game moves to another one. The game you put up with a remote button beats both.
+- **Otherwise, first come, first served.** The panel that had the game first keeps it.
+- **More panels than games?** The panels left over show final scores, and one of them takes the next game that starts.
+- **In Favorite teams**, two panels following the same teams take different games when more than one of those teams is playing. When there's only one game to show, both show it: a panel never gives up its last game.
+
+A panel that turned to another page, like Weather, or whose screen is off, isn't showing a game, so another panel may take it.
+
+## Celebrations
+
+A touchdown, home run, goal or win of a favorite on one panel plays on the others in the same moment, in the team's colors and at each panel's own **Celebrations** setting. A panel with **Celebrations** off, its screen off or another page up stays as it is. A smaller score, like a field goal or a basket, stays on the panel showing the game.
+
+## When a panel drops out
+
+Unplug a panel, or let it lose its Wi-Fi, and after about 16 seconds the others count it as gone and its game is free. A panel that you restart or turn **Team up** off on says goodbye, so the others take over right away. When it comes back, it joins again by itself.
+
+A panel that loses its Wi-Fi goes on as it would alone.
+
+## Sharing Wi-Fi with others
+
+In an apartment building, a dorm or a bar with a shared network, somebody else's panels could join yours. Set the same **Team word** on each of your panels, and only those team up. The word can have up to 32 plain letters, numbers and signs. The card then says **Team word saved**, with **Clear** to take it off. The panel never shows it back, and a [backup](/using/backup/) leaves it out.
+
+The panels only tell each other their name, the game on their board and those big scores. They never change each other's settings, and nothing leaves your network.
+
+## If the panels don't see each other
+
+- Check that **Team up** is on at each of them, with the same **Team word** or none.
+- They have to be on the same network. A guest network, a separate network for smart home devices, or a router setting like **AP isolation** or **client isolation** keeps them apart.
+- Up to 16 panels can team up.

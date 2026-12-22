@@ -9,7 +9,7 @@ from pathlib import Path
 
 from esphome import automation
 import esphome.codegen as cg
-from esphome.components import http_request, light, number, runtime_image, time, web_server_base
+from esphome.components import http_request, light, number, runtime_image, socket, time, web_server_base
 from esphome.components.esp32 import add_src_cmake
 from esphome.components.http_request.update import HttpRequestUpdate
 from esphome.components.panel_layout import PanelLayout
@@ -22,7 +22,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 DEPENDENCIES = ["network", "http_request", "time"]
-AUTO_LOAD = ["json", "runtime_image", "select", "web_server_base"]
+AUTO_LOAD = ["json", "runtime_image", "select", "socket", "web_server_base"]
 CODEOWNERS = ["@bharvey88"]
 
 CONF_HTTP_REQUEST_ID = "http_request_id"
@@ -156,7 +156,9 @@ CONFIG_SCHEMA = cv.All(cv.Schema(
             {cv.GenerateID(CONF_TRIGGER_ID): cv.declare_id(FinalTrigger)}
         ),
     }
-).extend(cv.COMPONENT_SCHEMA), _not_demo_and_beta)
+).extend(cv.COMPONENT_SCHEMA), _not_demo_and_beta,
+    # Team up's (team_up.cpp)
+    socket.consume_sockets(1, "gameday", socket.SocketType.UDP))
 
 
 def _literals_beside_code():

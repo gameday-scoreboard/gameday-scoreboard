@@ -279,6 +279,7 @@ button { font: inherit; color: inherit; }
 .card > h2 { font-size: 20px; margin: 8px 4px; }
 .cbody { background: var(--panel); border-radius: var(--radius); padding: 4px 16px 10px; }
 .cbody > p.hint:first-child { padding-top: 10px; }
+.teamgame { color: var(--muted); font-size: 13px; }
 /* A card folded shut: its title, a line on what is inside, and a chevron */
 .card.fold summary { display: flex; align-items: center; gap: 10px; padding: 11px 4px; cursor: pointer; list-style: none; }
 .card.fold summary::-webkit-details-marker { display: none; }

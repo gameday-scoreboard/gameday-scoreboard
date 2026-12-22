@@ -108,6 +108,7 @@
 #include "update_nudge.h"
 #include "weather.h"
 #include "sport_turn.h"
+#include "team_up.h"
 #include "weather_page.h"
 #include "wifi_history.h"
 #ifdef GAMEDAY_DEMO
@@ -1125,6 +1126,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // A favorite's color as the panel last read it (its game, else its
   // schedule), 0 when it hasn't read one: what a score of theirs plays in.
   uint32_t fav_color_(uint8_t league, uint32_t id) const;
+  void play_plan_(const ::espn::CelebPlan &plan);  // a celebration over the board as it is
   // The Top 25 card: football's poll and basketball's (rankings.h slots),
   // each read once a day while the panel follows that league.
   ::espn::Poll top25_[2];
@@ -2805,6 +2807,34 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     int back_fav{-1};
   };
   RotateState &rot_{psram_object<RotateState>()};
+  // Team up (team_up.h, team_up.cpp): the panels on this network that share
+  // the live games out and celebrate together. TeamRun is in PSRAM, made
+  // when it is first turned on. Main loop only, all of it.
+  struct TeamRun;
+  TeamRun *team_{nullptr};
+  ESPPreferenceObject team_pref_;
+  ::espn::TeamUp team_mode_{::espn::TeamUp::OFF};
+  bool team_word_set_{false};
+  void load_team_();
+  void set_team_(int mode, const std::string *word);  // -1 or null leaves that one as it is
+  void team_tick_();   // from loop()
+  void team_leave_();  // says goodbye to the others
+  TeamRun *team_run_();
+  bool team_open_();
+  void team_hear_(uint32_t now, int64_t epoch);
+  void team_settle_(uint32_t now, int64_t epoch);
+  void team_send_(::espn::TeamNote &note);
+  void team_play_(const ::espn::TeamScore &s, uint32_t now);
+  void team_score_(const ::espn::Splash &splash, bool neutral, ::espn::CelebPlan &celeb);
+  ::espn::GameClaim team_claim_() const;
+  bool team_splits_() const;  // Split the games, with other panels here
+  bool team_extra_() const;   // every live game is on another panel
+  bool team_taken_(uint8_t league, const std::string &event, ::espn::ClaimRank rank) const;
+  size_t team_free_() const;
+  bool team_repick_(Job &j, uint32_t now);
+  bool team_filter_(::espn::LiveList &live, bool part);
+  void team_favorites_(std::vector<::espn::FavGame> &games) const;
+  void team_state_(JsonObject doc) const;
   select::Select *mode_select_{nullptr};
   select::Select *playlist_select_{nullptr};
   ESPPreferenceObject pref3_;

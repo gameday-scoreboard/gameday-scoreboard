@@ -37,10 +37,11 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-Each picture in the library on the Pictures tab says when it plays: between games, on the morning of a game day, all day on a date you pick, or not at all.
+Panels on the same Wi-Fi can team up to show different games and celebrate together, and each picture in the library says when it plays: between games, on game day mornings or on a date you pick.
 
 ### ✨ New
 
+- 🤝 Two or more panels on the same Wi-Fi can **Team up**, on the Teams tab: they split the live games so no two show the same one, and a touchdown, home run, goal or win of a favorite goes off on all of them
 - 🗓️ Each picture on the **Pictures** tab has **When it plays**: **Between games**, **Game day morning** before a favorite's game, or **On a date** to have every turn that day each year, like a birthday GIF. The tile says when it plays, and **What plays when** on the Display tab lists them all
 - 🌈 In **Effects**, **Colored Bursts** and **Rotozoomer** fill a 128x64 display, **Plasma Ball** is redrawn and runs faster there, and **Metaballs**, **Polar Lights**, **Sun Radiation** and **Crazy Bees** are drawn to fit the display's size
 

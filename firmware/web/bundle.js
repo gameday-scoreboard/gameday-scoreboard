@@ -314,6 +314,25 @@ const homeColleges = (state) => {
           </div>
         </div>
       </div>
+      <div class="card" id="teamCard" hidden>
+        <h2>Team up</h2>
+        <div class="cbody">
+          <p class="hint">Got two or more Game Day panels on this Wi-Fi? They can work as a team. Turn it on at each one.</p>
+          <div class="ctl"><label for="teamUp">Together, they<small>Split the games: no two show the same live game. Same games: each picks as it would alone. Either way, a touchdown, home run, goal or win of a favorite on one goes off on all of them.</small></label><select id="teamUp">
+            <option value="off">Off</option><option value="split">Split the games</option><option value="same">Same games</option>
+          </select></div>
+          <div id="teamOn" hidden>
+            <p class="hint" id="teamNone">No other panel heard yet. Turn Team up on there too.</p>
+            <div id="teamList" aria-live="off"></div>
+            <label class="fl" for="teamWord">Team word<small>Optional, for Wi-Fi you share with neighbors or other bars. Only panels with the same word team up.</small></label>
+            <div id="teamWordNew">
+              <input type="text" id="teamWord" class="field" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <div class="actions"><button class="btn primary" id="teamWordSave">Save</button></div>
+            </div>
+            <div class="ctl" id="teamWordSet" hidden><label>Team word saved</label><button class="btn" id="teamWordClear">Clear</button></div>
+          </div>
+        </div>
+      </div>
       <div class="card" id="f1Card" hidden>
         <h2>F1</h2>
         <div class="cbody">
@@ -993,7 +1012,7 @@ const homeColleges = (state) => {
     best: (v) => v === "1",
     bootaddr: (v) => v === "1", today: (v) => v === "1", jump: (v) => v === "1", banner: (v) => v === "1", favtake: (v) => v === "1",
     countdown: (v) => v === "1", top25: (v) => v === "1", news: (v) => v === "1", gameleaders: (v) => v === "1",
-    field: (v) => v === "1", winbar: (v) => v === "1", records: String, autoupd: (v) => v === "1", beta: (v) => v === "1",
+    field: (v) => v === "1", winbar: (v) => v === "1", records: String, teamup: String, autoupd: (v) => v === "1", beta: (v) => v === "1",
     // "next:0,clock:1" onto the list the page shows: the cards named change, the rest stay.
     cards: (v) => {
       const pairs = new Map(v.split(",").map((p) => p.split(":")));
@@ -1656,6 +1675,39 @@ const homeColleges = (state) => {
   celebrateSelect.onchange = () => setGD({ celebrate: celebrateSelect.value });
   const recordsSelect = $("#records");
   recordsSelect.onchange = () => setGD({ records: recordsSelect.value });
+  // Team up (components/gameday/team_up.h). The word goes to the panel and
+  // nowhere else: the state only says whether one is set.
+  const teamUp = $("#teamUp");
+  const teamWord = $("#teamWord");
+  teamUp.onchange = () => setGD({ teamup: teamUp.value });
+  const postTeamWord = () => {
+    const v = teamWord.value.trim();
+    if (!v) return;
+    if (!/^[ -~]*$/.test(v)) return toast("The team word can only have plain letters, numbers and signs.");
+    teamWord.value = "";
+    setGD({ teamword: v }).then((ok) => { if (ok) toast("Team word saved"); });
+  };
+  $("#teamWordSave").onclick = postTeamWord;
+  teamWord.onkeydown = (e) => { if (e.key === "Enter") postTeamWord(); };
+  $("#teamWordClear").onclick = () => setGD({ teamword: "" }).then((ok) => { if (ok) toast("Team word cleared"); });
+  const renderTeam = () => {
+    // Firmware without Team up sends no teamup key.
+    $("#teamCard").hidden = S.teamup === undefined;
+    if (S.teamup === undefined) return;
+    if (document.activeElement !== teamUp) teamUp.value = S.teamup;
+    const team = S.team || [];
+    $("#teamOn").hidden = S.teamup === "off";
+    $("#teamNone").hidden = team.length > 0;
+    const list = $("#teamList");
+    list.textContent = "";
+    for (const p of team) {
+      const row = el("div", "ctl");
+      row.append(el("label", null, p.name), el("span", "teamgame", p.game || "No live game"));
+      list.append(row);
+    }
+    $("#teamWordNew").hidden = !!S.teamword_set;
+    $("#teamWordSet").hidden = !S.teamword_set;
+  };
   // The first favorite's score show, or the panel's own with none; a no comes back as a toast.
   $("#celebTry").onclick = () => {
     const first = ((S && S.favs) || []).find((f) => f && f.id && !f.btn);
@@ -1790,6 +1842,7 @@ const homeColleges = (state) => {
     if (document.activeElement !== celebrateSelect) celebrateSelect.value = String(S.celebrate === undefined ? 2 : S.celebrate);
     // Firmware without the setting sends no records key: it shows them always.
     if (document.activeElement !== recordsSelect) recordsSelect.value = S.records || "always";
+    renderTeam();
     if (document.activeElement !== collideSelect) {
       collideSelect.value = String(S.collide || 0);
       showFavRotate();

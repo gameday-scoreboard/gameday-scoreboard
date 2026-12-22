@@ -15,7 +15,7 @@ endif
 # parsers read (fixtures/espn_fields.json, scripts/espn_fixture_trim.py).
 PYTHON ?= python3
 
-TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_wake_day build/test_schedule_walk build/test_flights build/test_flights_radar build/test_flights_sky build/test_flights_board build/test_flights_trip build/test_flights_rare build/test_flights_empty build/test_frame_bands build/test_weather_page build/test_weather_sky build/test_weather_big build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_racing_big build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_typed_join build/test_boot_button build/test_boot_screen build/test_offline_restart build/test_score_strip build/test_sport_turn build/test_win_chart build/test_panel_shape build/test_frame_rows build/test_frame_guard build/test_screen_answer build/test_board_text
+TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_wake_day build/test_schedule_walk build/test_flights build/test_flights_radar build/test_flights_sky build/test_flights_board build/test_flights_trip build/test_flights_rare build/test_flights_empty build/test_frame_bands build/test_weather_page build/test_weather_sky build/test_weather_big build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_racing_big build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_typed_join build/test_boot_button build/test_boot_screen build/test_offline_restart build/test_score_strip build/test_sport_turn build/test_win_chart build/test_panel_shape build/test_frame_rows build/test_frame_guard build/test_screen_answer build/test_board_text build/test_team_up
 # The media library's store (media_store.cpp).
 TEST_PROGRAMS += build/test_media_store build/test_media_store_asan
 # Shared storage (components/storage) and the Waveshare flash map.
@@ -70,6 +70,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_panel_shape
 	./build/test_frame_rows
 	./build/test_board_text
+	./build/test_team_up
 	./build/test_frame_guard
 	./build/test_screen_answer
 	./build/test_storage
@@ -228,6 +229,11 @@ build/test_f1_circuits: test_f1_circuits.cpp $(PARSER_OBJS) $(wildcard ../compon
 build/test_racing_big: test_racing_big.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_racing_big.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The panels on one network that share the live games out (team_up.h).
+build/test_team_up: test_team_up.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_team_up.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # The UFC page (ufc.h, ufc_page.h) on scoreboards recorded on fight night
 # and before a card, and the bout board's frames at both widths.
@@ -537,9 +543,9 @@ build/heap_budget: heap_budget.cpp $(PARSER_SRCS_OBJS) $(wildcard ../components/
 # uploads in pieces through the body it keeps and its checks, fuzz_networks
 # random add, forget and switch steps and flash reads through the saved
 # Wi-Fi list, against a model of it, fuzz_feeds mutated F1, weather, flights
-# and UFC documents through their readers and the pages they feed. All build
-# with the address
-# and undefined behavior sanitizers, seeded from fixtures/ (fuzz_seeds.cpp).
+# and UFC documents through their readers and the pages they feed, fuzz_team
+# Team up's notes, signed and not. All build with the address and
+# undefined behavior sanitizers, seeded from fixtures/ (fuzz_seeds.cpp).
 # With clang's libFuzzer the run is coverage guided; without it (g++, Apple
 # clang) fuzz_main.cpp mutates at random. A failure leaves its input in
 # build/crash-*, or with libFuzzer timeout-*, leak-* or oom-*;
@@ -588,6 +594,8 @@ FUZZ_MAX_PREVIEW = 4096
 FUZZ_MAX_NETWORKS = 4096
 # The feeds' seeds: an F1 weekend cut to six drivers a session, eight planes.
 FUZZ_MAX_FEEDS = 8192
+# A few dozen notes, each up to 96 bytes on the wire.
+FUZZ_MAX_TEAM = 4096
 
 build/fuzz_espn: fuzz_espn.cpp $(FUZZ_DEPS) $(PARSER_SRCS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
@@ -621,6 +629,10 @@ build/fuzz_networks: fuzz_networks.cpp $(FUZZ_DEPS) $(wildcard ../components/sav
 	@mkdir -p build
 	$(FUZZ_CXX) $(FUZZ_CXXFLAGS) -I../components/saved_networks $(FUZZ_ENGINE) fuzz_networks.cpp -o $@
 
+build/fuzz_team: fuzz_team.cpp $(FUZZ_DEPS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(FUZZ_CXX) $(FUZZ_CXXFLAGS) $(FUZZ_ENGINE) fuzz_team.cpp -o $@
+
 build/fuzz_seeds: fuzz_seeds.cpp build/miniz.o $(PARSER_SRCS_OBJS) $(wildcard ../components/gameday/*.h) miniz.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) fuzz_seeds.cpp $(PARSER_SRCS_OBJS) build/miniz.o -o $@ $(LDFLAGS)
@@ -632,7 +644,7 @@ build/seeds/.done: build/fuzz_seeds $(wildcard fixtures/*.json) $(wildcard fixtu
 
 # `make fuzz-build` builds the fuzz targets and their seeds without running
 # them, so CI builds them beside the tests.
-fuzz-build: build/fuzz_espn build/fuzz_set build/fuzz_settings build/fuzz_picture build/fuzz_report build/fuzz_preview build/fuzz_networks build/fuzz_feeds build/seeds/.done
+fuzz-build: build/fuzz_espn build/fuzz_set build/fuzz_settings build/fuzz_picture build/fuzz_report build/fuzz_preview build/fuzz_networks build/fuzz_feeds build/fuzz_team build/seeds/.done
 
 fuzz: fuzz-build
 	@echo "Fuzzing with $(if $(LIBFUZZER),libFuzzer,fuzz_main.cpp) ($(FUZZ_CXX))"
@@ -652,6 +664,8 @@ fuzz: fuzz-build
 	./build/fuzz_networks $(FUZZ_RUN) -max_len=$(FUZZ_MAX_NETWORKS) build/corpus/networks fixtures/networks
 	@mkdir -p build/corpus/feeds
 	./build/fuzz_feeds $(FUZZ_RUN) -max_len=$(FUZZ_MAX_FEEDS) -dict=fuzz_feeds.dict build/corpus/feeds build/seeds/feeds
+	@mkdir -p build/corpus/team
+	./build/fuzz_team $(FUZZ_RUN) -max_len=$(FUZZ_MAX_TEAM) build/corpus/team fixtures/team
 
 fuzz-long:
 	$(MAKE) fuzz FUZZ_TIME=$(FUZZ_LONG_TIME)
