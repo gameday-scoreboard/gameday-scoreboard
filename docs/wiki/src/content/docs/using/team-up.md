@@ -28,6 +28,8 @@ The card then lists the other panels by name, each with the game it's showing. G
 - **More panels than games?** The panels left over show final scores, each a different one, and one of them takes the next game that starts.
 - **In Favorite teams**, two panels following the same teams take different games when more than one of those teams is playing. When there's only one game to show, both show it: a panel never gives up its last game.
 
+A panel with **Games on screen** set to two or four counts with one game, the one its board follows. The others on it can be on another panel too, so mix that with **Team up** when you want one screen for an overview.
+
 A panel that turned to another page, like Weather, or whose screen is off, isn't showing a game, so another panel may take it.
 
 ## Celebrations

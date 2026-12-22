@@ -1,0 +1,437 @@
+// Host tests for the two and four game screens (games_board.h, games_wall.h,
+// games_field.h, games_ground.h): each screen
+// and number of games drawn whole, inside its own picture, with the right
+// team where the layout says, and the sweep when two games trade places.
+// Build with `make` in tests/.
+#include <cstdio>
+#include <cstring>
+#include <vector>
+
+#include "games_field.h"
+
+using namespace espn;
+
+static int failures = 0;
+static int checks = 0;
+
+#define CHECK(cond)                                          \
+  do {                                                       \
+    checks++;                                                \
+    if (!(cond)) {                                           \
+      failures++;                                            \
+      printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+    }                                                        \
+  } while (0)
+
+constexpr uint16_t kPaint = 0xABCD;  // no color here comes out as this
+
+// A screen with a margin around it, so a pixel drawn outside is seen.
+struct Screen {
+  static constexpr int kMargin = 8;
+  int w, h, stride;
+  std::vector<uint16_t> px;
+  Screen(int sw, int sh) : w(sw), h(sh), stride(sw + 2 * kMargin), px((size_t) (sw + 16) * (sh + 16), kPaint) {}
+  GamesCanvas canvas() {
+    GamesCanvas c;
+    c.px = this->px.data() + kMargin * this->stride + kMargin;
+    c.w = this->w, c.h = this->h, c.stride = this->stride;
+    return c;
+  }
+  uint16_t at(int x, int y) const { return this->px[(size_t) (y + kMargin) * this->stride + x + kMargin]; }
+  bool margin_clean() const {
+    for (int y = -kMargin; y < this->h + kMargin; y++)
+      for (int x = -kMargin; x < this->w + kMargin; x++)
+        if ((x < 0 || y < 0 || x >= this->w || y >= this->h) && this->at(x, y) != kPaint)
+          return false;
+    return true;
+  }
+  bool all_painted() const {
+    for (int y = 0; y < this->h; y++)
+      for (int x = 0; x < this->w; x++)
+        if (this->at(x, y) == kPaint)
+          return false;
+    return true;
+  }
+  // Pixels in a box that are mostly the one color channel: 0 red, 1 green, 2 blue
+  int mostly(int channel, int x0, int y0, int bw, int bh) const {
+    int n = 0;
+    for (int y = y0; y < y0 + bh; y++)
+      for (int x = x0; x < x0 + bw; x++) {
+        const int v = this->at(x, y), c[3] = {(v >> 11) * 2, v >> 5 & 63, (v & 31) * 2};
+        n += c[channel] > 16 && c[channel] > 2 * c[(channel + 1) % 3] && c[channel] > 2 * c[(channel + 2) % 3] ? 1 : 0;
+      }
+    return n;
+  }
+};
+
+struct Size {
+  int w, h;
+};
+static const Size kSizes[] = {{128, 64}, {256, 64}, {128, 128}};
+
+static Spot spot(uint32_t event, uint32_t away, uint32_t home) {
+  Spot g;
+  g.event = event;
+  snprintf(g.side[0].abbr, sizeof(g.side[0].abbr), "HBR");
+  snprintf(g.side[1].abbr, sizeof(g.side[1].abbr), "IRN");
+  g.side[0].rgb = away, g.side[1].rgb = home;
+  g.side[0].score = 24, g.side[1].score = 17;
+  snprintf(g.when, sizeof(g.when), "Q4");
+  snprintf(g.clock, sizeof(g.clock), "2:07");
+  return g;
+}
+
+using Draw = void (*)(GamesCanvas &, const GamesIn &);
+static const Draw kLooks[] = {games_board_draw, games_wall_draw, games_field_draw};
+
+// Every state, sport and length of text, in every place on every screen.
+static void test_every_board() {
+  static const char *const kClocks[] = {"", "12.3", "FINAL", "90'+12'", "12/29", "HALF"};
+  static const char *const kWords[] = {"", "TOUCHDOWN", "FIELD GOAL", "GOAL", "4 RUNS"};
+  std::vector<uint8_t> logo(64 * 64 * 3, 0xFF);
+  for (const Size &z : kSizes)
+    for (int n = 0; n <= 4; n++)
+      for (int k = 0; k < 360; k++) {
+        Spot s[kTilesMax];
+        for (int i = 0; i < (int) kTilesMax; i++) {
+          s[i] = spot(i + 1, 0xC00000, 0x0000C0);
+          const int v = k + i * 7;
+          s[i].sport = (Sport) (v % 6);
+          s[i].state = (TileState) (v / 2 % 3);
+          snprintf(s[i].clock, sizeof(s[i].clock), "%s", kClocks[v % 6]);
+          s[i].side[0].score = (int16_t) (v % 4 == 0 ? 0 : v % 4 == 1 ? 188 : v % 4 == 2 ? 11 : 9999);
+          s[i].poss = (int8_t) (v % 3 - 1);
+          s[i].ball = (int8_t) (v % 102 - 1);
+          s[i].first = (int8_t) (v % 101);
+          s[i].outs = (int8_t) (v % 5 - 1);
+          s[i].bases = (uint8_t) (v % 8);
+          s[i].threat = v % 2 != 0;
+          s[i].hit = (int8_t) (v % 3 - 1);
+          s[i].hit_ms = (uint32_t) (v * 97 % 4000);
+          s[i].word = kWords[v % 5];
+          if (v % 4 != 0)
+            s[i].side[v % 2].pic = SpotPic{logo.data(), v % 8 < 4 ? 64 : 32, v % 8 < 4 ? 64 : 32};
+        }
+        GamesIn in;
+        in.spot = s;
+        in.n = (uint8_t) n;
+        in.t = (uint32_t) k * 131;
+        in.traded_ms = k % 5 == 0 ? (uint32_t) (k * 5 % 500) : UINT32_MAX;
+        in.order = {1, 0, 2, 3};
+        if (n < 2)
+          in.order = in.was;
+        for (int look = 0; look < 3; look++) {
+          Screen scr(z.w, z.h);
+          GamesCanvas c = scr.canvas();
+          kLooks[look](c, in);
+          const bool ok = scr.margin_clean() && scr.all_painted();
+          CHECK(ok);
+          if (!ok)
+            printf("  look %d, %dx%d, %d games, case %d\n", look, z.w, z.h, n, k);
+        }
+      }
+}
+
+// The big place and a row show the game the order says: a red game big and a
+// blue one in a row, then the other way around once they traded.
+static void test_places() {
+  Spot s[kTilesMax] = {spot(1, 0xE00000, 0xE00000), spot(2, 0x0000E0, 0x0000E0), spot(3, 0x0000E0, 0x0000E0),
+                       spot(4, 0x0000E0, 0x0000E0)};
+  for (Spot &g : s) {
+    g.sport = Sport::VOLLEYBALL;  // no color on its court but the sides'
+    g.side[1].alt = 0;
+  }
+  // Which box holds the big game with four on, and the third row's
+  struct Box {
+    int x, y, w, h;
+  };
+  const Box big[] = {{0, 0, 79, 64}, {0, 0, 127, 64}, {0, 0, 128, 64}};
+  const Box row[] = {{80, 0, 48, 20}, {129, 0, 127, 20}, {0, 65, 128, 20}};
+  for (int z = 0; z < 3; z++) {
+    GamesIn in;
+    in.spot = s;
+    in.n = 4;
+    const Box &b = big[z], &r = row[z];
+    Screen a(kSizes[z].w, kSizes[z].h);
+    GamesCanvas c = a.canvas();
+    games_board_draw(c, in);
+    CHECK(a.mostly(0, b.x, b.y, b.w, b.h) > b.w * b.h / 8);
+    CHECK(a.mostly(2, b.x, b.y, b.w, b.h) == 0);
+    CHECK(a.mostly(2, r.x, r.y, r.w, r.h) > r.w * r.h / 16);
+    CHECK(a.mostly(0, r.x, r.y, r.w, r.h) == 0);
+
+    in.order = {1, 0, 2, 3};
+    in.traded_ms = 0;  // the sweep hasn't started: still the board from before
+    Screen before(kSizes[z].w, kSizes[z].h);
+    c = before.canvas();
+    games_board_draw(c, in);
+    CHECK(before.px == a.px);
+
+    in.traded_ms = kGamesSweepMs;
+    Screen after(kSizes[z].w, kSizes[z].h);
+    c = after.canvas();
+    games_board_draw(c, in);
+    CHECK(after.mostly(2, b.x, b.y, b.w, b.h) > b.w * b.h / 8);
+    CHECK(after.mostly(0, r.x, r.y, r.w, r.h) > r.w * r.h / 16);
+
+    // Half way: the new board at the bottom left, the old one at the top right
+    in.traded_ms = kGamesSweepMs / 2;
+    Screen half(kSizes[z].w, kSizes[z].h);
+    c = half.canvas();
+    games_board_draw(c, in);
+    bool left = true, right = true;
+    for (int y = 0; y < half.h; y++)
+      for (int x = 0; x < half.w; x++) {
+        const int along = (x - y + half.h) * 100 / (half.w + half.h);
+        left = left && (along > 40 || half.at(x, y) == after.at(x, y));
+        right = right && (along < 60 || half.at(x, y) == a.at(x, y));
+      }
+    CHECK(left);
+    CHECK(right);
+  }
+}
+
+// The even looks give every game the same room, in the order's places: one red
+// game among blue ones is red in its own part of the screen and nowhere else.
+static void test_even_places() {
+  struct Even {
+    int w, h, n, cols;
+  };
+  const Even all[] = {{128, 64, 2, 1}, {128, 64, 4, 2}, {256, 64, 2, 2}, {256, 64, 4, 2}, {128, 128, 2, 1}, {128, 128, 4, 1}};
+  for (const Even &e : all)
+    for (int look = 1; look < 3; look++)
+      for (int red = 0; red < e.n; red++) {
+        Spot s[kTilesMax];
+        for (int i = 0; i < (int) kTilesMax; i++) {
+          s[i] = spot(i + 1, i == red ? 0xE00000 : 0x0000E0, i == red ? 0xE00000 : 0x0000E0);
+          s[i].side[1].alt = 0;
+          s[i].sport = Sport::VOLLEYBALL;  // the ground around the court is the sides' colors
+        }
+        GamesIn in;
+        in.spot = s;
+        in.n = (uint8_t) e.n;
+        Screen a(e.w, e.h);
+        GamesCanvas c = a.canvas();
+        kLooks[look](c, in);
+        const int w = e.w / e.cols, h = e.h / (e.n / e.cols);
+        for (int i = 0; i < e.n; i++) {
+          const int n = a.mostly(0, i % e.cols * w, i / e.cols * h, w, h);
+          CHECK(i == red ? n > w * h / 20 : n == 0);
+        }
+      }
+}
+
+static bool gold_px(uint16_t v) { return (v >> 11) == 0xFF >> 3 && (v >> 5 & 63) == 0xC4 >> 2 && (v & 31) == 0; }
+
+// Each sport's ground, on a tile with no other color of its own: grass for
+// football, baseball and soccer, wood for the courts, ice for hockey.
+static void test_grounds() {
+  for (int sp = 0; sp < 6; sp++) {
+    Spot g = spot(1, 0x202020, 0x202020);
+    g.sport = (Sport) sp;
+    Screen a(128, 64);
+    GamesCanvas c = a.canvas();
+    c.fill(0, 0, 128, 64, 0);
+    espn::detail::games_ground(c, 40, 63, g, games_colors(g, 40), 0, 16);
+    int green = 0, wood = 0, ice = 0;
+    for (int y = 40; y < 64; y++)
+      for (int x = 0; x < 128; x++) {
+        const int v = a.at(x, y), r8 = (v >> 11) * 8, g8 = (v >> 5 & 63) * 4, b8 = (v & 31) * 8;
+        green += g8 > 2 * r8 && g8 > 2 * b8 ? 1 : 0;
+        wood += r8 > g8 && g8 > b8 + 16 && r8 > 60 ? 1 : 0;
+        ice += b8 >= r8 && r8 > 90 && g8 > 90 ? 1 : 0;
+      }
+    const bool grass = sp == 0 || sp == 1 || sp == 4, court = sp == 2 || sp == 5;
+    CHECK((green > 1000) == grass);
+    CHECK((wood > 1000) == court);
+    CHECK((ice > 1000) == (sp == 3));
+  }
+  // A runner on second is gold there, and the bag is white without one
+  Spot g = spot(1, 0x202020, 0x202020);
+  g.sport = Sport::BASEBALL;
+  int gold[2] = {};
+  for (int on = 0; on < 2; on++) {
+    g.bases = on != 0 ? Baseball::SECOND : 0;
+    Screen a(128, 64);
+    GamesCanvas c = a.canvas();
+    espn::detail::games_ground(c, 40, 63, g, games_colors(g, 40), 0, 16);
+    for (int y = 36; y < 46; y++)
+      for (int x = 60; x < 69; x++)
+        gold[on] += gold_px(a.at(x, y)) ? 1 : 0;
+  }
+  CHECK(gold[0] == 0 && gold[1] >= 6);
+}
+
+// Fewer games than places leaves no stale one behind: two games on 128x64
+// are one above the other.
+static void test_two_games() {
+  Spot s[kTilesMax] = {spot(1, 0xE00000, 0xE00000), spot(2, 0x0000E0, 0x0000E0)};
+  s[0].sport = s[1].sport = Sport::VOLLEYBALL;
+  GamesIn in;
+  in.spot = s;
+  in.n = 2;
+  Screen a(128, 64);
+  GamesCanvas c = a.canvas();
+  games_board_draw(c, in);
+  CHECK(a.mostly(0, 0, 0, 128, 42) > 500 && a.mostly(2, 0, 0, 128, 42) == 0);
+  CHECK(a.mostly(2, 0, 43, 128, 20) > 300 && a.mostly(0, 0, 43, 128, 20) == 0);
+  // Both big on the bigger screens
+  Screen strip(256, 64), square(128, 128);
+  c = strip.canvas();
+  games_board_draw(c, in);
+  CHECK(strip.mostly(0, 0, 0, 127, 64) > 800 && strip.mostly(2, 128, 0, 128, 64) > 800);
+  c = square.canvas();
+  games_board_draw(c, in);
+  CHECK(square.mostly(0, 0, 0, 128, 63) > 800 && square.mostly(2, 0, 65, 128, 63) > 800);
+}
+
+// A team in near black shows its second color, and two sides in one color
+// don't look alike.
+static void test_colors() {
+  Spot g = spot(1, 0x000000, 0x101010);
+  g.side[0].alt = 0xFFB612;
+  CHECK(games_colors(g, 200).side[0] == 0xFFB612);
+  CHECK(games_peak(games_colors(g, 200).side[1]) >= 120);  // no second color: gray, not black
+  g = spot(1, 0x0C2340, 0x0C2340);
+  g.side[1].alt = 0xFFD520;
+  CHECK(games_colors(g, 200).side[0] != games_colors(g, 200).side[1]);
+  CHECK(games_colors(g, 200).side[1] == 0xFFD520);
+  CHECK(games_dark_ink(0xFFD520) && !games_dark_ink(0x0C2340));
+}
+
+// No two digits look alike at any size the boards use.
+static void test_digits() {
+  const GamesNum sizes[] = {{16, 26, 4, 4, 2}, {13, 24, 3, 3, 2}, {11, 23, 4, 3, 1}, {11, 17, 3, 3, 2},
+                            {10, 18, 4, 3, 1}, {9, 14, 3, 2, 2},  {8, 18, 3, 3, 1},  {8, 14, 3, 2, 2}};
+  for (const GamesNum &n : sizes)
+    for (int a = 0; a < 10; a++)
+      for (int b = a + 1; b < 10; b++) {
+        int differ = 0;
+        for (int y = 0; y < n.h; y++)
+          for (int x = 0; x < n.w; x++)
+            differ += games_digit_on(a, x, y, n) != games_digit_on(b, x, y, n) ? 1 : 0;
+        CHECK(differ >= n.tx * 2);
+      }
+}
+
+// The small letters in bold keep their holes: a 0 isn't an 8, and a 4 is open.
+static void test_bold_digits() {
+  bool px[10][8][8] = {};
+  for (int d = 0; d < 10; d++) {
+    Screen a(8, 8);
+    GamesCanvas c = a.canvas();
+    c.fill(0, 0, 8, 8, 0);
+    games_letter(c, 0, 0, (char) ('0' + d), 0xFFFFFF, GamesFont::F8, true);
+    for (int y = 0; y < 8; y++)
+      for (int x = 0; x < 8; x++)
+        px[d][y][x] = a.at(x, y) != 0;
+  }
+  for (int a = 0; a < 10; a++)
+    for (int b = a + 1; b < 10; b++) {
+      int differ = 0;
+      for (int i = 0; i < 64; i++)
+        differ += px[a][i / 8][i % 8] != px[b][i / 8][i % 8] ? 1 : 0;
+      CHECK(differ >= 2);
+    }
+  for (int y = 2; y < 6; y++)  // the 0 is open all the way down
+    CHECK(px[0][y][1] && !px[0][y][2] && px[0][y][3]);
+  bool open = false;  // dark with the 4 lit on both sides of it
+  for (int y = 0; y < 8; y++)
+    for (int x = 1; x < 7; x++)
+      open |= !px[4][y][x] && px[4][y][x - 1] && px[4][y][x + 1];
+  CHECK(open);
+}
+
+// Hot seat's rows say who has the ball: gold on that side of the clock, and
+// none with nobody on it.
+static void test_row_ball() {
+  Spot s[kTilesMax] = {spot(1, 0xE00000, 0xE00000), spot(2, 0x0000E0, 0x0000E0)};
+  auto red_px = [](uint16_t v) { return v == 0xFA08; };
+  for (int k = 0; k < 6; k++) {
+    const int poss = k % 3 - 1;
+    const bool near = k > 2;  // ... and red in the red zone
+    s[1].poss = (int8_t) poss;
+    s[1].threat = near;
+    GamesIn in;
+    in.spot = s;
+    in.n = 2;
+    Screen a(128, 64);
+    GamesCanvas c = a.canvas();
+    games_board_draw(c, in);
+    int gold[2] = {};
+    for (int y = 43; y < 53; y++)
+      for (int x = 48; x < 80; x++)
+        gold[x < 64 ? 0 : 1] += (near ? red_px(a.at(x, y)) : gold_px(a.at(x, y))) ? 1 : 0;
+    CHECK((gold[0] >= 10) == (poss == 0) && (gold[1] >= 10) == (poss == 1));
+  }
+}
+
+// Every field's clock keeps two columns clear of the scores beside it, with a
+// down under it and without: "Q1 15:00" ran into them on a real panel. What the words
+// lit is found by drawing the same games without them.
+static void test_field_clock_clear() {
+  static const char *const kText[][3] = {{"1st", "15:00", "1&10"}, {"Q1", "15:00", ""}, {"Q1", "15:00", "4&GOAL"},
+                                         {"2OT", "10:00", "3&12"}, {"Q4", "2:07", "3&7"}, {"B10", "", "2 OUT"}};
+  static const int16_t kScores[][2] = {{0, 0}, {24, 17}, {88, 88}, {108, 111}};
+  struct Even {
+    int w, h, n;
+  };
+  const Even all[] = {{128, 64, 2}, {128, 64, 4}, {256, 64, 2}, {256, 64, 4}, {128, 128, 2}, {128, 128, 4}};
+  for (const Even &e : all)
+    for (const auto &text : kText)
+      for (const auto &score : kScores)
+        for (uint32_t t : {0u, 3000u}) {
+          const auto draw = [&](bool words, int away, int home) {
+            Spot s[kTilesMax];
+            for (int i = 0; i < (int) kTilesMax; i++) {
+              s[i] = spot(i + 1, 0xC00000, 0x0000C0);
+              s[i].side[0].score = (int16_t) away, s[i].side[1].score = (int16_t) home;
+              snprintf(s[i].when, sizeof(s[i].when), "%s", words ? text[0] : "");
+              snprintf(s[i].clock, sizeof(s[i].clock), "%s", words ? text[1] : "");
+              snprintf(s[i].note, sizeof(s[i].note), "%s", words ? text[2] : "");
+            }
+            GamesIn in;
+            in.spot = s;
+            in.n = (uint8_t) e.n;
+            in.t = t;
+            Screen scr(e.w, e.h);
+            GamesCanvas c = scr.canvas();
+            games_field_draw(c, in);
+            return scr;
+          };
+          // A score's pixels change with the score: against all ones and all sevens
+          const auto same = [](int v, int digit) { return v > 99 ? 100 + digit * 11 : digit * 11; };
+          const Screen on = draw(true, score[0], score[1]), off = draw(false, score[0], score[1]);
+          const Screen ones = draw(false, same(score[0], 1), same(score[1], 1));
+          const Screen sevens = draw(false, same(score[0], 7), same(score[1], 7));
+          int lit = 0, touching = 0;
+          for (int y = 0; y < e.h; y++)
+            for (int x = 2; x < e.w - 2; x++) {
+              if (on.at(x, y) == off.at(x, y))
+                continue;
+              lit++;
+              for (int k = x - 2; k <= x + 2; k++)
+                touching += off.at(k, y) != 0 && (off.at(k, y) != ones.at(k, y) || off.at(k, y) != sevens.at(k, y));
+            }
+          CHECK(lit > 0);
+          CHECK(touching == 0);
+          if (touching != 0)
+            printf("  %dx%d, %d games, %s %s %s, %d to %d, at %u ms\n", e.w, e.h, e.n, text[0], text[1], text[2], score[0],
+                   score[1], (unsigned) t);
+        }
+}
+
+int main() {
+  test_every_board();
+  test_bold_digits();
+  test_row_ball();
+  test_field_clock_clear();
+  test_places();
+  test_two_games();
+  test_even_places();
+  test_grounds();
+  test_colors();
+  test_digits();
+  printf("games board: %d checks, %d failures\n", checks, failures);
+  return failures ? 1 : 0;
+}

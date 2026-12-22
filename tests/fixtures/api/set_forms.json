@@ -23,6 +23,8 @@
   "today": {"form": "1 on, anything else off", "ok": ["1", "0"]},
   "live": {"form": "league keys, comma separated, like nfl,mlb; empty puts Live games back on automatic", "ok": ["nfl,mlb", ""]},
   "livesp": {"form": "the F1, Golf and UFC chips in Live games: f1, golf and ufc, comma separated, any order; unknown words are skipped; empty turns them off", "ok": ["f1,golf,ufc", "ufc", ""]},
+  "games": {"form": "games at once on the Scoreboard: 1, 2 or 4; anything else is refused; a 64x64 screen shows one whatever it says", "ok": ["1", "2", "4"], "bad": ["3", "0", "8", "two", ""]},
+  "gameslook": {"form": "how two or four games are drawn: 0 Hot seat, one big game and the rest in rows; 1 Color wall and 2 Every field, all the same size; anything else is refused", "ok": ["0", "1", "2"], "bad": ["3", "-1", "wall", ""]},
   "autoupd": {"form": "1 on, anything else off", "ok": ["1", "0"]},
   "count": {"form": "1 on, anything else off", "ok": ["1", "0"]},
   "match": {"form": "1 on, anything else off", "ok": ["1", "0"]},
