@@ -372,6 +372,18 @@ const homeColleges = (state) => {
     <div class="group">
     <h2 class="grouph">During a game</h2>
     <div class="grid">
+      <div class="card" id="gamesCard" hidden>
+        <h2>Games on screen</h2>
+        <div class="cbody">
+          <p class="hint">Puts two or four games on the panel together while more than one is on.</p>
+          <div class="ctl"><label for="games">How many games<small>Your favorites first, then the closest games. With one game on, the panel looks as it always does.</small></label><select id="games">
+            <option value="1">One game</option><option value="2">Two games</option><option value="4">Four games</option>
+          </select></div>
+          <div class="ctl" id="gamesLookRow" hidden><label for="gamesLook">Look<small id="gamesLookHint"></small></label><select id="gamesLook">
+            <option value="0">Hot seat</option><option value="1">Color wall</option><option value="2">Every field</option>
+          </select></div>
+        </div>
+      </div>
       <div class="card">
         <h2>Ticker</h2>
         <div class="cbody">
@@ -1008,7 +1020,7 @@ const homeColleges = (state) => {
     ufccards: String, ufcfighters: String,
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(), f1look: Number,
     live: (v) => v.split(",").filter(Boolean),
-    livesp: String,
+    livesp: String, games: Number, gameslook: Number,
     // An athlete's name rides after the id; a list sent without one keeps the name the panel has.
     favs: (v) => v.split(",").filter(Boolean).map((k) => {
       const r = ref(k);
@@ -1669,6 +1681,16 @@ const homeColleges = (state) => {
   // Live games' Favorites take over uses the same rule.
   const liveCollide = $("#liveCollide");
   liveCollide.onchange = () => setGD({ collide: liveCollide.value });
+  const gamesSelect = $("#games");
+  gamesSelect.onchange = () => setGD({ games: gamesSelect.value });
+  const gamesLook = $("#gamesLook");
+  gamesLook.onchange = () => setGD({ gameslook: gamesLook.value });
+  // games_feed.h GamesLook, in its order
+  const GAMES_LOOKS = [
+    "The game to watch is big and has the full board. A game that scores takes its place.",
+    "Every game the same size, in its teams' colors with big scores.",
+    "Every game the same size, over its own field, court or rink.",
+  ];
   fillRotate(favRotate);
   favRotate.onchange = () => setGD({ rotsec: favRotate.value });
   // Leagues Live mode follows. An old football live mode reads as its leagues.
@@ -1789,6 +1811,13 @@ const homeColleges = (state) => {
       collideSelect.value = String(S.collide || 0);
       showFavRotate();
     }
+    // A single 64x64 panel has room for one game, and firmware without the
+    // setting sends no games key.
+    $("#gamesCard").hidden = S.games === undefined || (S.panels || 1) < 2;
+    if (document.activeElement !== gamesSelect) gamesSelect.value = String(S.games || 1);
+    $("#gamesLookRow").hidden = S.gameslook === undefined || (S.games || 1) < 2;
+    if (document.activeElement !== gamesLook) gamesLook.value = String(S.gameslook || 0);
+    $("#gamesLookHint").textContent = GAMES_LOOKS[S.gameslook || 0] || "";
     $("#liveCollideRow").hidden = !S.favtake;
     if (document.activeElement !== liveCollide) liveCollide.value = String(S.collide || 0);
     if (favs) {

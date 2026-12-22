@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "espn_parse.h"
+#include "game_tiles.h"
 #include "espn_parse_impl.h"
 
 using namespace espn;
@@ -154,6 +155,54 @@ static void test_parse_other_days() {
   CHECK(!parse_strip_day(junk, 0, bad));
   std::string cut = slurp("day_ncaa_20261017.json").substr(0, 5000);
   CHECK(!parse_strip_day(cut, 1, bad));
+}
+
+// The same Saturday for two or four games on one screen: the three live
+// games, the closest first, then the next kickoff or a favorite's.
+static std::vector<uint32_t> day_picks(const StripList &v, size_t spots, uint32_t fav) {
+  std::vector<TileGame> all;
+  for (const auto &g : v) {
+    TileGame t;
+    t.event = g.event;
+    t.state = g.state == StripState::LIVE    ? TileState::LIVE
+              : g.state == StripState::LATER ? TileState::PRE
+                                             : TileState::FINAL;
+    t.interest = g.interest;
+    t.start = g.kickoff;
+    t.fav = g.away_id == fav || g.home_id == fav ? 0 : kTileNotFav;
+    t.ended_s = UINT32_MAX;
+    all.push_back(t);
+  }
+  const TilePick p = pick_tiles(all.data(), all.size(), spots, {});
+  std::vector<uint32_t> out;
+  for (size_t i = 0; i < p.n; i++)
+    out.push_back(all[p.at[i]].event);
+  return out;
+}
+
+static void test_games_at_once() {
+  StripList v;
+  CHECK(read_day("day_ncaa_20261017.json", League::NCAA, v));
+  const StripGame *fla = find(v, "FLA"), *cit = find(v, "CIT"), *msst = find(v, "MSST"), *aub = find(v, "AUB");
+  CHECK(fla != nullptr && cit != nullptr && msst != nullptr && aub != nullptr);
+  if (fla == nullptr || cit == nullptr || msst == nullptr || aub == nullptr)
+    return;
+  CHECK(fla->event == 401856724 && cit->event == 401856725 && aub->event == 401856719);
+  // Texas is one score up at the half, LSU three
+  CHECK(fla->interest > msst->interest && msst->interest > 0);
+  CHECK(aub->interest == 0);
+  const std::vector<uint32_t> four = day_picks(v, 4, 0);
+  CHECK(four.size() == 4 && four[0] == 401856724);
+  const std::vector<uint32_t> live = {401856720, 401856724, 401856725};
+  for (uint32_t e : live)
+    CHECK(std::count(four.begin(), four.begin() + 3, e) == 1);
+  CHECK(four.size() == 4 && four[3] == 401856719);  // the first of three at 2:30 PM Central
+  // Oklahoma's 6:30 PM game goes ahead of the 2:30 ones for its fan, and
+  // LSU's goes first of all
+  const std::vector<uint32_t> ou = day_picks(v, 4, 201);
+  CHECK(ou.size() == 4 && ou[3] == 401856722);
+  const std::vector<uint32_t> lsu = day_picks(v, 2, 99);
+  CHECK(lsu.size() == 2 && lsu[0] == 401856720 && lsu[1] == 401856724);
 }
 
 // The volleyball tournament's first round, 12/3: most matches at a neutral
@@ -749,6 +798,7 @@ static void test_stale_drops() {
 int main() {
   test_parse_college_saturday();
   test_parse_other_days();
+  test_games_at_once();
   test_parse_neutral();
   test_order();
   test_game_text();
