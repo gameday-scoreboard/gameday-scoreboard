@@ -42,7 +42,7 @@ jobs:
             exit 0
           fi
           python3 scripts/discord_post.py merge "$GITHUB_EVENT_PATH" > post.json
-          curl -sS --fail-with-body --retry 3 -H 'Content-Type: application/json' -d @post.json "$WEBHOOK"
+          curl -sS --fail-with-body --retry 3 -H 'Content-Type: application/json' -d @post.json "$WEBHOOK?with_components=true"
 
   release:
     name: Post the release
@@ -82,4 +82,4 @@ jobs:
             exit 0
           fi
           python3 scripts/discord_post.py release release.json > post.json
-          curl -sS --fail-with-body --retry 3 -H 'Content-Type: application/json' -d @post.json "$WEBHOOK"
+          curl -sS --fail-with-body --retry 3 -H 'Content-Type: application/json' -d @post.json "$WEBHOOK?with_components=true"
