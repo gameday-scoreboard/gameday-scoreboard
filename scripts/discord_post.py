@@ -37,18 +37,26 @@ def cut(text, limit):
 
 
 def first_paragraph(body):
-    """The first paragraph of a pull request's text that isn't a heading or one of the template's comments."""
+    """The first paragraph of a pull request's text that isn't a heading or one of the template's comments.
+    A list keeps a line for each item."""
     text = re.sub(r"<!--.*?(-->|\Z)", "", (body or "").replace("\r\n", "\n"), flags=re.S)
     for part in re.split(r"\n\s*\n", text):
-        lines = [ln.strip() for ln in part.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
+        # "#12 broke this" is a sentence: a heading has a space after its marks.
+        lines = [ln.strip() for ln in part.splitlines() if ln.strip() and not re.match(r"\s*#{1,6}(\s|$)", ln)]
         if lines:
-            return " ".join(lines)
+            out = []
+            for ln in lines:
+                if out and not re.match(r"([-*+]|\d+\.) ", ln):
+                    out[-1] += " " + ln
+                else:
+                    out.append(ln)
+            return "\n".join(out)
     return ""
 
 
 def plain(text):
-    """text with Discord's markdown switched off, for a title inside a link."""
-    return re.sub(r"([\\\[\]()*_~`|<>#])", r"\\\1", text)
+    """text with Discord's markdown switched off. Not for the words of a link: Discord shows the backslashes there."""
+    return re.sub(r"([\\\[\]*_~`|<])", r"\\\1", text)
 
 
 def when(stamp, style):
@@ -67,8 +75,7 @@ def message(color, *parts):
 
 def merge(event):
     pr = event["pull_request"]
-    title = cut(f"#{pr['number']} {pr['title']}", TITLE)
-    lines = [f"### [{plain(title)}]({pr['html_url']})"]
+    lines = [f"### [#{pr['number']}]({pr['html_url']}) {plain(cut(pr['title'], TITLE))}"]
     text = cut(first_paragraph(pr.get("body")), SHORT)
     if text:
         lines.append(text)
@@ -150,7 +157,7 @@ def selftest():
 
     card = merge({"pull_request": pr})
     lines = shown(pr)
-    check("a merge names and links the pull request", lines[0] == "### [\\#7 Say hello](https://github.com/o/r/pull/7)")
+    check("a merge names and links the pull request", lines[0] == "### [#7](https://github.com/o/r/pull/7) Say hello")
     check("its text is the first paragraph under the template's heading", lines[1] == "The panel now says hello.")
     check("it says who, where to and when", lines[2] == "-# Merged into dev by someone, <t:1797917216:f>")
     check("nothing in a post can ping", card["allowed_mentions"] == {"parse": []})
@@ -158,10 +165,12 @@ def selftest():
           card["flags"] == 32768 and set(card) == {"flags", "allowed_mentions", "components"})
     for body in (None, "", "<!-- only a comment -->", "<!-- never closed\n\nhidden", "## Only a heading"):
         check(f"no text for {body!r}", len(shown({**pr, "body": body})) == 2)
-    check("a bracket in a title can't break its link",
-          shown({**pr, "title": "Fix [x](y)"})[0] == r"### [\#7 Fix \[x\]\(y\)](https://github.com/o/r/pull/7)")
+    check("a link or bold in a title shows as typed",
+          shown({**pr, "title": "Fix [x](y) *now* (#6)"})[0] == r"### [#7](https://github.com/o/r/pull/7) Fix \[x\](y) \*now\* (#6)")
+    check("a paragraph can start with a number sign", shown({**pr, "body": "## Why\n\n#6 broke this."})[1] == "#6 broke this.")
+    check("a list keeps its lines", shown({**pr, "body": "- one\n  and more\n- two"})[1:3] == ["- one and more", "- two"])
     long = shown({**pr, "title": "t " * 300, "body": "word " * 400})
-    check("a long title is cut", len(long[0]) < 330 and "...](" in long[0])
+    check("a long title is cut", len(long[0]) < 330 and long[0].endswith("..."))
     check("a long paragraph is cut at a word", len(long[1]) <= 350 and long[1].endswith("word..."))
 
     url = "https://github.com/o/r/releases/tag/v2026.12.1"
