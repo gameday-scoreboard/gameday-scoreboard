@@ -59,6 +59,8 @@ routes with the response shapes from components/gameday/gameday.cpp:
   GET  /gameday/pet      Fed the dog (components/gameday/pet_meals.h), the state's "pet"
   POST /gameday/pet      do=fed, undo, set or off from a form body. The reset body's
                          "state": {"pet_minute": 840} sets the panel's clock for it
+  GET  /gameday/groceries  the grocery list (components/gameday/groceries.h)
+  POST /gameday/groceries  do=add, set, done, undo, remove, clear, title or show from a form body
   GET  /gameday/timer    Timers (components/gameday/timers.h), the state's "timer"
   POST /gameday/timer    do=start, pause, resume, add, next or end from a form body. Its
                          clock is this computer's; POST /_timer?s=N moves it N seconds on
@@ -141,6 +143,8 @@ import struct
 import sys
 import threading
 import time
+import unicodedata
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -342,6 +346,8 @@ INITIAL = {
     "keep": {"on": False},
     # Fed the dog (pet_meals.h), its document made by pet_doc().
     "pet": {},
+    # The grocery list (groceries.h), made by grocery_state().
+    "groceries": {},
     # Timers (timers.h), its document made by timer_doc().
     "timer": {},
     "fxlists": [], "fxlist": 0, "fxlistmax": LIMITS["kFxListMax"], "fxmax": LIMITS["kFxEntryMax"],
@@ -816,6 +822,7 @@ FL_KEY = [""]
 
 def reset_state(overrides):
     keep_reset()
+    grocery_reset()
     timer_reset()
     pet_reset(overrides.pop("pet_minute", 7 * 60 + 12))
     PIC_FILES.clear()
@@ -1117,6 +1124,89 @@ def pet_request(q):
     return None
 
 
+# The grocery list (components/gameday/groceries.h).
+GROCERIES = {}
+
+
+def grocery_reset():
+    GROCERIES.update(title="GROCERIES", items=[], next=1)
+
+
+grocery_reset()
+
+
+def grocery_state():
+    items = GROCERIES["items"]
+    return {"count": len(items), "left": sum(not i["done"] for i in items), "rev": zlib.crc32(json.dumps(GROCERIES).encode()) >> 1}
+
+
+def grocery_doc():
+    s = grocery_state()
+    return {"title": GROCERIES["title"], "left": s["left"], "max": 40, "rev": s["rev"],
+            "items": sorted(GROCERIES["items"], key=lambda i: i["done"])}
+
+
+def grocery_clean(text):
+    """grocery_clean(): accents off, spaces one, 20 letters."""
+    text = unicodedata.normalize("NFD", text.replace("\u2018", "'").replace("\u2019", "'"))
+    return re.sub(" +", " ", "".join(c for c in text if " " <= c <= "~")).strip(" ")[:20].strip(" ")
+
+
+def grocery_add(items, text):
+    names = [n for n in (grocery_clean(t) for t in re.split("[,\r\n]", text)) if n]
+    for n in names:
+        old = next((i for i in items if i["text"].lower() == n.lower()), None)
+        if old:
+            old["done"] = False
+            continue
+        if len(items) == 40:
+            gone = next((i for i in items if i["done"]), None)
+            if gone is None:
+                return "The list is full. It holds 40."
+            items.remove(gone)
+        items.append({"id": GROCERIES["next"], "done": False, "text": n})
+        GROCERIES["next"] += 1
+    return None if names else "Type something to add."
+
+
+def grocery_request(q):
+    """grocery_request() and grocery_change() in groceries.h: None, or why not."""
+    act, items = q.get("do", ""), copy.deepcopy(GROCERIES["items"])
+    if act == "add":
+        why = grocery_add(items, q.get("text", ""))
+        if why:
+            return why
+    elif act == "set":
+        was, items = {i["text"].lower(): i for i in items}, []
+        why = grocery_add(items, q.get("text", ""))
+        if why and items:
+            return why
+        for i in items:
+            old = was.get(i["text"].lower())
+            if old:
+                i.update(id=old["id"], done=old["done"])
+    elif act == "clear":
+        items = [i for i in items if not i["done"]]
+    elif act == "title":
+        if not q.get("title"):
+            return "title is required"
+        GROCERIES["title"] = "".join(c for c in q["title"] if " " <= c <= "~").strip(" ")[:10].upper() or GROCERIES["title"]
+    elif act in ("done", "undo", "remove"):
+        if not re.fullmatch(r"[1-9]\d*", q.get("id", "")):
+            return "id is required"
+        at = next((i for i in items if i["id"] == int(q["id"])), None)
+        if at is None:
+            return "That isn't on the list any more."
+        if act == "remove":
+            items.remove(at)
+        else:
+            at["done"] = act == "done"
+    elif act != "show":
+        return "unknown do" if act else "do is required"
+    GROCERIES["items"] = items
+    return None
+
+
 # Timers (components/gameday/timers.h).
 TIMER = {}
 TIMER_BLINDS = [1, 2, 3, 4, 6, 8, 12, 16, 20, 30, 40, 60, 80, 120, 160, 200]
@@ -1403,6 +1493,8 @@ def state_view():
         s["pet"] = pet_doc()
     if "timer" in s:
         s["timer"] = timer_doc()
+    if "groceries" in s:
+        s["groceries"] = grocery_state()
     if favorites_mode(s):
         return s
     return {k: v for k, v in s.items() if k not in ("shown", "locked")}
@@ -1484,6 +1576,8 @@ def card_ok(cid):
         return not no_team_default() and bool(leagues & {"ncaa", "mcbb"})
     if cid == "pet":
         return PET["on"]
+    if cid == "groceries":
+        return grocery_state()["left"] > 0
     if cid == "golf":
         # golf_slots_(): a tour picked on the card, or a followed golfer's tour.
         return bool(leaderboards_on().get("golf")) or any(t.get("l") in GOLF_TOURS for t in STATE["favs"] if t)
@@ -1545,7 +1639,7 @@ def remote_fx_parse(v):
 
 def remote_parse(v):
     """remote_parse(): the text of a button's target, canonical, or None when the panel refuses it."""
-    if v in ("fav", "all", "live", "none", "scoreboard", "clock", "smartboard", "keep", "pet", "timer"):
+    if v in ("fav", "all", "live", "none", "scoreboard", "clock", "smartboard", "keep", "pet", "timer", "groceries"):
         return v
     if v.startswith("fx:"):
         return remote_fx_parse(v[3:])
@@ -3038,6 +3132,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, pet_doc())
         if u.path == "/gameday/timer" and "timer" in STATE:
             return self._json(200, timer_doc())
+        if u.path == "/gameday/groceries" and "groceries" in STATE:
+            return self._json(200, grocery_doc())
         if u.path == "/gameday/settings":
             if "settings" in FAIL:
                 return self._json(404, {"error": "unknown route"})
@@ -3316,6 +3412,12 @@ class Handler(BaseHTTPRequestHandler):
             LOG.append({"path": u.path, "q": q})
             why = timer_request(q)
             return self._json(400, {"error": why}) if why else self._json(200, timer_doc())
+        if u.path == "/gameday/groceries" and "groceries" in STATE:
+            n = int(self.headers.get("Content-Length") or 0)
+            q = {k: v[0] for k, v in parse_qs(self.rfile.read(n).decode("utf-8", "replace"), keep_blank_values=True).items()}
+            LOG.append({"path": u.path, "q": q})
+            why = grocery_request(q)
+            return self._json(400, {"error": why}) if why else self._json(200, grocery_doc())
         if u.path == "/gameday/settings":
             n = int(self.headers.get("Content-Length") or 0)
             raw = self.rfile.read(n)

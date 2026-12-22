@@ -6,6 +6,8 @@
 //   POST /gameday/set?key=value   change settings (mode=4, favs=nfl:6,ncaa:333, tz=3 ...)
 //   POST /gameday/settings        a settings document as JSON; the playlists go this way
 //   GET, POST /gameday/pet        Fed the dog: do=fed, undo, set, off (pet_meals.h); its GET is the state's pet
+//   GET, POST /gameday/groceries  the grocery list: do=add, set, done, undo, remove, clear, title, show
+//                                 (groceries.h); the state's groceries.rev says when to read it again
 //   GET, POST /gameday/timer      Timers: do=start, pause, resume, add, next, end (timers.h); its GET is the state's timer
 //   GET, POST /gameday/keep       Keep score: do=start, add, round, clock ... (keep_score.h)
 //   POST /gameday/action?do=name  refresh, say with text=...&secs=N as a form body (the banner), regulatory
@@ -271,6 +273,18 @@ const homeColleges = (state) => {
         <div class="actions keepacts" id="keepActs"></div>
         <div class="actions"><button class="btn" id="keepEdit" aria-expanded="false">Names and colors</button><button class="btn danger" id="keepEnd">End Keep score</button></div>
         <div class="keepnames" id="keepNames2" hidden></div>
+      </div>
+    </div>
+    <div class="card grocerycard" id="groceryCard" hidden>
+      <h2>Grocery list</h2>
+      <div class="cbody">
+        <p class="hint" id="groceryHint">Anybody at home can add to it here, and the panel shows it between games.</p>
+        <form class="groceryadd" id="groceryForm"><input type="text" id="groceryText" class="field" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Milk, eggs" aria-label="Add to the list"><button class="btn primary" id="groceryAdd">Add</button></form>
+        <div id="groceryItems" role="group" aria-label="The list"></div>
+        <div id="groceryMore" hidden>
+          <div class="actions"><button class="btn" id="groceryShow">Show on the panel</button><a class="btn" id="grocerySms">Text it</a><button class="btn" id="groceryClear">Clear crossed off</button></div>
+          <div class="ctl"><label for="groceryTitle">Name<small>What the panel calls it, up to 10 letters</small></label><input type="text" id="groceryTitle" class="field petname" maxlength="10" autocomplete="off"></div>
+        </div>
       </div>
     </div>
     <div class="card timercard" id="timerCard" hidden>
@@ -1915,6 +1929,7 @@ const homeColleges = (state) => {
     news: "ESPN's latest headlines for your teams, or your leagues on Live games, one every 3 minutes. Read once an hour.",
     weather: "Your town's forecast for 10 seconds every minute: the temperature now, today's high and low, and the next two days.",
     gamedaycard: "A QR code for gameday-scoreboard.com with a few words on getting a scoreboard, for 10 seconds every 20 minutes. For a panel that other people see, like one in a shop or an office.",
+    groceries: "What's still to buy on your grocery list, for 10 seconds every 3 minutes.",
     pet: "Who's been fed today and when, for 10 seconds every 2 minutes.",
     golf: "The tournament leaderboard between games: the top ten and the golfers you follow, a page every 5 seconds, every 10 minutes. Pick the tours here; following a golfer adds their tour too.",
   };
@@ -1930,6 +1945,7 @@ const homeColleges = (state) => {
     news: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7 9h10M7 12.5h10M7 16h6"/>',
     gamedaycard: '<rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>',
     golf: '<path d="M8 21V3l9 4-9 4M4 21h8"/>',
+    groceries: '<path d="M4 5h2l2.2 10.5h9.3L20 8H7"/><circle cx="9.5" cy="19" r="1.3"/><circle cx="16" cy="19" r="1.3"/>',
     pet: '<path d="M8 19c-2.2 0-3-2-1.6-3.6L9 12.5c1.6-1.8 4.4-1.8 6 0l2.6 2.9C19 17 18.2 19 16 19c-1.5 0-2.5-.7-4-.7s-2.5.7-4 .7z"/><path d="M5 11h.01M9 7h.01M15 7h.01M19 11h.01"/>',
     weather: '<circle cx="9" cy="9" r="3.5"/><path d="M9 2.5v1.5M2.5 9H4M4.4 4.4l1 1M13.6 4.4l-1 1M8 20h9a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.4A2.8 2.8 0 0 0 8 20z"/>',
   };
@@ -3499,7 +3515,7 @@ const homeColleges = (state) => {
     }
     groups.push(["", [["all", "All favorites"], ["live", "Live games"], ["none", "Nothing"]]]);
     if (S.keep) groups.push(["Your own games", [["keep", "Keep score"]]]);
-    const house = [S.pet && ["pet", "Fed the dog"], S.timer && ["timer", "Timer"]].filter(Boolean);
+    const house = [S.pet && ["pet", "Fed the dog"], S.timer && ["timer", "Timer"], S.groceries && ["groceries", "Grocery list"]].filter(Boolean);
     if (house.length) groups.push(["Around the house", house]);
     // Effect playlists, in full so they never read as a team playlist; one
     // with no effects can't play, so it isn't offered.
@@ -3615,6 +3631,7 @@ const homeColleges = (state) => {
         + ", so it is " + own.toLowerCase() + " for now." : r.v === "fav" ? own + "."
           : solo ? "Button only: not in All favorites, playlists or take over." + inUse
             : r.v === "pet" ? "Marks the meal it's time for and shows it for a few seconds, on a dark panel too. A second press says it's already done, and when."
+            : r.v === "groceries" ? "Shows the list for a few seconds, on a dark panel too. Press again for the next page."
             : r.v === "timer" ? "Starts the last timer you ran, pauses it and goes on. Once it's done, any of buttons 1 to 4 stops the flashing."
             : r.v === "keep" ? "Starts a new game of the last kind you played. Until it ends, 1 and 2 add a point, 3 and 4 take one back, NIGHT ends the round or runs the clock, and OFF twice ends it."
             : r.v.startsWith("league:") ? "Leaves your own Live games leagues as they are." + inUse : "";
@@ -3783,6 +3800,7 @@ const homeColleges = (state) => {
     $("#play").textContent = game && game.lp ? "Last play: " + game.lp : "";
     renderMsg();
     renderKeep();
+    renderGroceries();
     renderTimer();
     renderPet();
     renderPics();
@@ -4145,6 +4163,83 @@ const homeColleges = (state) => {
       if (again) again.focus({ preventScroll: true });
     }
   };
+  // ---- Grocery list (/gameday/groceries, components/gameday/groceries.h) --
+  // The state says only how many there are and a number that changes with the
+  // list, so the page reads the list itself when somebody changed it.
+  let groceries = null, groceryAsking = false;
+  const groceryPost = async (params) => {
+    let why;
+    try {
+      const r = await fetchIn("/gameday/groceries", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: qs(params) },
+        async (a) => ({ ok: a.ok, status: a.status, body: await a.json().catch(() => ({})) }));
+      if (r.ok) {
+        groceries = r.body;
+        drawGroceries();
+        return true;
+      }
+      why = r.body.error || "The panel didn't take that (HTTP " + r.status + ")";
+    } catch (e) {
+      why = "Device did not respond (" + whyNot(e) + ")";
+    }
+    toast(why);
+    return false;
+  };
+  const renderGroceries = () => {
+    // Older firmware has no grocery list.
+    $("#groceryCard").hidden = !S.groceries;
+    if (!S.groceries || groceryAsking || (groceries && groceries.rev === S.groceries.rev)) return;
+    groceryAsking = true;
+    fetchIn("/gameday/groceries", {}, async (a) => {
+      if (!a.ok) return;
+      groceries = await a.json();
+      drawGroceries();
+    }).catch(() => {}).finally(() => { groceryAsking = false; });
+  };
+  const drawGroceries = () => {
+    const g = groceries, host = $("#groceryItems");
+    const was = host.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+    host.textContent = "";
+    for (const i of g.items) {
+      const row = el("div", "groceryrow" + (i.done ? " done" : ""));
+      const box = el("input");
+      box.type = "checkbox";
+      box.checked = i.done;
+      box.id = "grocery" + i.id;
+      box.dataset.key = "box" + i.id;
+      box.onchange = () => groceryPost({ do: box.checked ? "done" : "undo", id: i.id }).then((ok) => { if (!ok) drawGroceries(); });
+      const label = el("label", "", i.text);
+      label.htmlFor = box.id;
+      const x = el("button", "gone", "\u2715");
+      x.type = "button";
+      x.dataset.key = "x" + i.id;
+      x.setAttribute("aria-label", "Remove " + i.text);
+      x.onclick = () => groceryPost({ do: "remove", id: i.id });
+      row.append(box, label, x);
+      host.appendChild(row);
+      if (was === box.dataset.key) box.focus({ preventScroll: true });
+    }
+    const left = g.items.filter((i) => !i.done).map((i) => i.text);
+    $("#groceryHint").hidden = g.items.length > 0;
+    $("#groceryMore").hidden = !g.items.length;
+    $("#groceryClear").hidden = left.length === g.items.length;
+    $("#grocerySms").hidden = !left.length;
+    // The page opens only at home, so the list goes to the store as a text.
+    // Both phones take this form; a web page can't share or copy without https.
+    $("#grocerySms").href = "sms:?&body=" + encodeURIComponent(left.join("\n"));
+    if (document.activeElement !== $("#groceryTitle")) $("#groceryTitle").value = g.title;
+  };
+  $("#groceryForm").onsubmit = (e) => {
+    e.preventDefault();
+    const box = $("#groceryText"), text = box.value.trim();
+    if (!text) return box.focus();
+    groceryPost({ do: "add", text }).then((ok) => {
+      if (ok && box.value.trim() === text) box.value = "";
+      box.focus({ preventScroll: true });
+    });
+  };
+  $("#groceryShow").onclick = () => groceryPost({ do: "show" });
+  $("#groceryClear").onclick = () => groceryPost({ do: "clear" });
+  $("#groceryTitle").onchange = (e) => groceryPost({ do: "title", title: e.target.value.trim() });
   // ---- Timers (/gameday/timer, components/gameday/timers.h) --------------
   // The state has the timer whole. Between its reads the page counts by
   // itself, and asks again when a round or the timer runs out.

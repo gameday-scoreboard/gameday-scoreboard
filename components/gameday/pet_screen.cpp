@@ -136,11 +136,8 @@ void GamedayComponent::pet_tick_() {
   }
   // Its turn between games, by the message card's rules (message.h).
   if (p.said == PetSay::NONE) {
-    const bool between = this->board_between_(now) && !this->screen_dark() && !this->over_up_but_pet_() &&
-                         !this->gdcard_shown_ && !this->msg_shown_ && now - this->msg_since_ms_ >= ::espn::kMsgPageMs &&
-                         !this->news_shown_ && now - this->news_since_ms_ >= ::espn::kMsgPageMs &&
-                         !this->list_card_up_() && !this->pic_shown_ &&
-                         now - this->pic_since_ms_ >= ::espn::kMsgPageMs && !this->season_shown_;
+    const bool between = this->house_turn_(now) && !this->groceries_.up &&
+                         now - this->groceries_.since_ms >= ::espn::kMsgPageMs;
     const bool on = g.on && c.ok && this->card_on(::espn::Card::PET);
     const ::espn::MsgTurn turn =
         ::espn::msg_turn(on, between, p.up, now - p.since_ms, ::espn::kPetEveryMin, ::espn::kMsgPageMs);
@@ -186,6 +183,13 @@ void GamedayComponent::unlight_panel_(PanelLit &l) {
     this->save_wake_state_();
     this->rebuild_state_(&this->last_fields_);
   }
+}
+
+bool GamedayComponent::house_turn_(uint32_t now) {
+  auto gone = [now](uint32_t since) { return now - since >= ::espn::kMsgPageMs; };
+  return this->board_between_(now) && !this->screen_dark() && !this->over_up_but_house_() && !this->gdcard_shown_ &&
+         !this->msg_shown_ && gone(this->msg_since_ms_) && !this->news_shown_ && gone(this->news_since_ms_) &&
+         !this->list_card_up_() && !this->pic_shown_ && gone(this->pic_since_ms_) && !this->season_shown_;
 }
 
 void GamedayComponent::pet_down_(uint32_t now) {

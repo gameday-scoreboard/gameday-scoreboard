@@ -161,7 +161,7 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 
 | Key | Values | Sets |
 | --- | --- | --- |
-| `cards` | Cards and `1` or `0`, like `news:1,clock:0` | Turns cards on or off in **Between games**. The cards are `next`, `clock`, `countdown`, `custom`, `message`, `picture`, `gameleaders`, `top25`, `schedule`, `seasonrecap`, `news`, `weather`, `gamedaycard`, `golf` and `pet`. Cards left out keep their setting. |
+| `cards` | Cards and `1` or `0`, like `news:1,clock:0` | Turns cards on or off in **Between games**. The cards are `next`, `clock`, `countdown`, `custom`, `message`, `picture`, `gameleaders`, `top25`, `schedule`, `seasonrecap`, `news`, `weather`, `gamedaycard`, `golf`, `pet` and `groceries`. Cards left out keep their setting. |
 | `cdname` | Text | The date countdown's name. |
 | `cddate` | A date, like `2026-12-25`, or empty | The date countdown's day. Empty clears it. |
 | `msg` | Text | The message card's text. Each line is an entry; send a line break as `%0A`. Empty clears it. |
@@ -224,7 +224,7 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 | `beta` | `1` or `0` | **Follow beta**. Beta versions are test builds for test panels; leave it off. |
 | `hook` | An `http` address, or empty | The web address the game events are posted to. See [Game events](/using/game-events/). |
 | `pregame` | Minutes, `0` to `120` | The heads-up event before the start. `0` sends none. |
-| `remote1`, `remote2`, `remote3`, `remote4` | `fav`, `all`, `none`, `live`, `scoreboard`, `clock`, `smartboard`, `keep`, `pet`, `timer`, `team:nfl:6`, `list:<name>`, `sport:<sport>` and more | What each WiZmote button does. Easiest to set on the device page; `remote` in `/gameday/state` shows each button's value. |
+| `remote1`, `remote2`, `remote3`, `remote4` | `fav`, `all`, `none`, `live`, `scoreboard`, `clock`, `smartboard`, `keep`, `pet`, `timer`, `groceries`, `team:nfl:6`, `list:<name>`, `sport:<sport>` and more | What each WiZmote button does. Easiest to set on the device page; `remote` in `/gameday/state` shows each button's value. |
 | `fxlists` | Like `Party=Matrix\|Party\|128\|128\|15,@shuffle` | Your effect playlists: a name, then each effect as effect, palette, speed, intensity and seconds split by `\|`, and `@shuffle` to shuffle. Playlists are split by `;`. |
 | `fxlist` | `0` to `4` | Plays an effect playlist from the top, counting from 1. `0` stops it. |
 
@@ -290,6 +290,30 @@ curl -X POST -d "do=start&game=cornhole&left=Dad&right=Uncle%20Ray" "http://PANE
 
 ```powershell
 Invoke-RestMethod -Method Post -Body "do=start&game=cornhole&left=Dad&right=Uncle%20Ray" "http://PANEL-IP/gameday/keep"
+```
+
+## Grocery list: `/gameday/groceries`
+
+`GET /gameday/groceries` is the [list](/using/groceries/) as JSON: its `title`, how many are `left`, the most it holds in `max`, and the `items` in the order they show, each with an `id`, its `text` and whether it's `done`. `rev` changes whenever the list does. `/gameday/state` has `count`, `left` and `rev` under `groceries`.
+
+`POST /gameday/groceries` changes it, and answers with the list after the change. A request it refuses answers `400` with an `error` that says why, and changes nothing. The body takes up to 1024 bytes, so send a long list in parts with `add`.
+
+| `do` | What it does |
+| --- | --- |
+| `add` | Adds each line of `text`, and each part of a line between commas. Something already on the list isn't added twice, and comes back if it was crossed off. |
+| `set` | Makes the list what `text` says, for one kept somewhere else. What stays on it stays crossed off. An empty `text` empties it. |
+| `done`, `undo` | Crosses off the item with that `id`, or brings it back. |
+| `remove` | Takes the item with that `id` off the list. |
+| `clear` | Takes the crossed off ones off. |
+| `title` | Sets `title`, up to 10 letters. |
+| `show` | Puts the list on the panel for a few seconds, or turns its page. |
+
+```sh
+curl -X POST -d "do=add&text=Milk,Eggs" "http://PANEL-IP/gameday/groceries"
+```
+
+```powershell
+Invoke-RestMethod -Method Post -Body "do=add&text=Milk,Eggs" "http://PANEL-IP/gameday/groceries"
 ```
 
 ## Timers: `/gameday/timer`

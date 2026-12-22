@@ -852,6 +852,7 @@ inline RemoteAction remote_resolve(uint8_t button, const RemoteTarget &t, const 
     case RemoteKind::KEEP:
     case RemoteKind::PET:
     case RemoteKind::TIMER:
+    case RemoteKind::GROCERIES:
       a.kind = (RemoteKind) t.kind;
       return a;
     case RemoteKind::EFFECTS: {

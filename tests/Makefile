@@ -31,6 +31,8 @@ TEST_PROGRAMS += build/test_keep_score
 TEST_PROGRAMS += build/test_pet_meals
 # Timers (timers.h).
 TEST_PROGRAMS += build/test_timers
+# The grocery list (groceries.h).
+TEST_PROGRAMS += build/test_groceries
 
 # The tests run one at a time, after every program is built, even under
 # `make -j`. `make programs` builds them without running anything.
@@ -59,6 +61,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_keep_score
 	./build/test_pet_meals
 	./build/test_timers
+	./build/test_groceries
 	./build/test_wake_day
 	./build/test_schedule_walk
 	./build/test_score_strip
@@ -219,6 +222,12 @@ build/test_pet_meals: test_pet_meals.cpp ../components/gameday/pet_meals.h ../co
 build/test_timers: test_timers.cpp ../components/gameday/timers.h ../components/gameday/timers_draw.h ../components/gameday/keep_score.h ../components/gameday/keep_score_draw.h ../components/gameday/celebrate_fx.h ../components/gameday/celebrate.h ../components/gameday/pixel_font.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_timers.cpp -o $@ $(LDFLAGS)
+
+# The grocery list: what a phone sends, the order it shows in and the picture
+# (groceries.h, groceries_draw.h).
+build/test_groceries: test_groceries.cpp ../components/gameday/groceries.h ../components/gameday/groceries_draw.h ../components/gameday/keep_score.h ../components/gameday/keep_score_draw.h ../components/gameday/celebrate_fx.h ../components/gameday/celebrate.h ../components/gameday/pixel_font.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_groceries.cpp -o $@ $(LDFLAGS)
 
 # The Smart board's rows: color tags, layout and font (smart_board.h).
 build/test_smart_board: test_smart_board.cpp ../components/gameday/smart_board.h ../components/gameday/panel_text.h ../components/gameday/showing.h ../components/gameday/favorites.h

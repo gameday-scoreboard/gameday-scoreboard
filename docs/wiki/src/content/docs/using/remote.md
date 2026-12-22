@@ -89,9 +89,10 @@ The rest of the choices:
 - **Keep score**: starts a game of your own on the panel, and turns the remote into its scorekeeper until the game ends. See [Keep score](/using/keep-score/#from-the-wizmote).
 - **Fed the dog**: marks the meal it's time for as given and shows it on the panel for a few seconds. See [Fed the dog](/using/fed-the-dog/#from-the-wizmote).
 - **Timer**: starts the last timer you ran. Press again to pause it, and again to go on. See [Timers](/using/timers/#from-the-wizmote).
+- **Grocery list**: shows the list for a few seconds. Press again for the next page. See [Grocery list](/using/groceries/#on-the-panel).
 - One of your [effect playlists](/using/effects/#effect-playlists), listed under **Showing** by name, like **Effect playlist: Party**. See [A button that plays an effect playlist](#a-button-that-plays-an-effect-playlist).
 
-The Game Day app on iPhone has all of these choices except **Keep score**, **Fed the dog** and **Timer**, the sports with **All NFL live games** and **Another NFL team...** included.
+The Game Day app on iPhone has all of these choices except **Keep score**, **Fed the dog**, **Timer** and **Grocery list**, the sports with **All NFL live games** and **Another NFL team...** included.
 
 :::note[Coming in the next app update]
 On Android, Remote gets the **Live games** choice, the **Showing** pages, an Effects button's own effect, the effect playlists and the sports. Until then, set them on the device page.

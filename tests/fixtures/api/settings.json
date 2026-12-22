@@ -63,7 +63,8 @@
     "weather": true,
     "gamedaycard": false,
     "golf": true,
-    "pet": true
+    "pet": true,
+    "groceries": true
   },
   "countdown": true,
   "top25": true,

@@ -80,6 +80,7 @@
 #include "line_score.h"
 #include "live_scan.h"
 #include "message.h"
+#include "groceries.h"
 #include "pet_meals.h"
 #include "news.h"
 #include "season.h"
@@ -330,6 +331,8 @@ class GamedaySelect : public select::Select, public Component {
 //                                    undo, set or off to change them
 //   GET, POST /gameday/timer         Timers (timers.h): the one that is up, and do=start, pause,
 //                                    resume, add, next or end to run it
+//   GET, POST /gameday/groceries     the grocery list (groceries.h), and do=add, set, done, undo,
+//                                    remove, clear, title or show to change it
 //   GET  /gameday/screen?seq=N       the screen as drawn (screen_mirror.h): RGB565 little-endian,
 //                                    X-Frame-Size "WxH", X-Frame-Seq; 204 when seq is still the
 //                                    latest, 409 while the copying starts (asking starts it, and
@@ -884,7 +887,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool timer_up() const { return this->timer_.up; }
   bool timer_remote(uint8_t button);
   // Something somebody asked for is over the pages, so an effect under it waits.
-  bool over_up() const { return this->over_up_but_pet_() || this->pet_up(); }
+  bool over_up() const { return this->over_up_but_house_() || this->house_up_(); }
   // The controller the build is for (gameday-common.yaml, ${variant}):
   // waveshare or moonhub75. The state's "board".
   void set_board(const char *board) { this->board_ = board; }
@@ -1203,7 +1206,43 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void pet_tick_();
   void pet_down_(uint32_t now);
   void pet_draw_(const ::espn::PetMeals &g, const ::espn::PetClock &c, uint32_t now);
-  bool over_up_but_pet_() const { return this->show_now_up() || this->own_screen_up_(); }
+  bool over_up_but_house_() const { return this->show_now_up() || this->own_screen_up_(); }
+  // Fed the dog or the grocery list is up, asked for or for its turn between games.
+  bool house_up_() const { return this->pet_.up || this->groceries_.up; }
+  // Nothing else is up between games, nor was in the last few seconds, so one
+  // of those two can have its turn.
+  bool house_turn_(uint32_t now);
+  // The grocery list (groceries.h, groceries_screen.cpp), in PSRAM like Keep score.
+  struct GroceryScreen {
+    // g: the web server task (handle_groceries_) and the main loop both read
+    // it, and the first changes it, under mutex. next is the web server
+    // task's, under it too. The atomics are set by either. Everything else is
+    // the main loop's only.
+    std::mutex mutex;
+    ::espn::Groceries g, next;
+    std::atomic<uint8_t> left{0};      // grocery_left(g)
+    std::atomic<bool> changed{false};  // save it, and draw it again
+    std::atomic<bool> asked{false};    // somebody wants to see it, or its next page
+    ESPPreferenceObject pref;
+    ::espn::Groceries drawing;  // the main loop's copy
+    bool up{false};
+    bool by_hand{false};  // up because somebody asked, not for its turn
+    PanelLit lit;
+    int page{0};
+    uint32_t since_ms{0};  // when it last went up or down, or was asked for again
+    uint32_t page_ms{0};
+    uint32_t tick_ms{0};
+#ifdef USE_LVGL
+    TopCanvas top;
+#endif
+  };
+  GroceryScreen &groceries_{psram_object<GroceryScreen>()};
+  void load_groceries_();
+  void groceries_state_(char *out, size_t size);
+  void handle_groceries_(AsyncWebServerRequest *request);
+  void groceries_tick_();
+  void groceries_draw_(bool fresh);
+  void groceries_down_(uint32_t now);
   // Timers (timers.h, timers_screen.cpp), in PSRAM like Keep score.
   struct TimerScreen {
     // t and r: the web server task (handle_timer_) and the main loop (the

@@ -8076,3 +8076,56 @@ test("Timers: workout rounds and poker blinds, a refusal, and older firmware", a
   await expect(page.locator("#keepCard")).toBeVisible();
   await expect(page.locator("#timerCard")).toBeHidden();
 });
+
+const groceryLog = async (request) =>
+  (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/groceries").map((p) => p.q);
+
+test("Grocery list: add, cross off, bring back, remove, clear, name and text it", async ({ page, request }) => {
+  await reset(request, {});
+  await page.goto("/");
+  const rows = page.locator("#groceryItems .groceryrow");
+  await expect(page.locator("#groceryCard")).toBeVisible();
+  await expect(page.locator("#groceryMore")).toBeHidden();
+  await page.locator("#groceryText").fill("Milk, eggs, Bananas");
+  await page.locator("#groceryText").press("Enter");
+  await expect(rows).toHaveText([/Milk/, /eggs/, /Bananas/]);
+  await expect(page.locator("#groceryText")).toHaveValue("");
+  await expect(page.locator("#groceryText")).toBeFocused();
+  await page.getByLabel("eggs", { exact: true }).check();
+  await expect(rows).toHaveText([/Milk/, /Bananas/, /eggs/]);
+  await expect(rows.nth(2)).toHaveClass(/done/);
+  await expect(page.locator("#grocerySms")).toHaveAttribute("href", "sms:?&body=Milk%0ABananas");
+  // Typing it again brings it back.
+  await page.locator("#groceryText").fill("Eggs");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByLabel("eggs", { exact: true })).not.toBeChecked();
+  await expect(rows).toHaveCount(3);
+  await page.getByRole("button", { name: "Remove Bananas" }).click();
+  await expect(rows).toHaveCount(2);
+  await page.getByLabel("Milk", { exact: true }).check();
+  await page.getByRole("button", { name: "Clear crossed off" }).click();
+  await expect(rows).toHaveText([/eggs/]);
+  await page.getByRole("button", { name: "Show on the panel" }).click();
+  await expect.poll(() => groceryLog(request)).toContainEqual({ do: "show" });
+  await page.locator("#groceryTitle").fill("Costco");
+  await page.locator("#groceryTitle").press("Tab");
+  await expect(page.locator("#groceryTitle")).toHaveValue("COSTCO");
+});
+
+test("Grocery list: somebody else's change shows, a full list says so, and older firmware has none", async ({ page, request }) => {
+  await reset(request, {});
+  await page.goto("/");
+  await expect(page.locator("#groceryCard")).toBeVisible();
+  await request.post("/gameday/groceries", { form: { do: "add", text: "Dog food" } });
+  await expect(page.locator("#groceryItems .groceryrow")).toHaveText([/Dog food/], { timeout: 20000 });
+  await request.post("/gameday/groceries", { form: { do: "set", text: Array.from({ length: 40 }, (_, i) => "Item " + (i + 1)).join("\n") } });
+  await page.locator("#groceryText").fill("One more");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.locator("#toast")).toContainText("The list is full. It holds 40.");
+  await expect(page.locator("#groceryText")).toHaveValue("One more");
+
+  await reset(request, { groceries: null });
+  await page.goto("/");
+  await expect(page.locator("#keepCard")).toBeVisible();
+  await expect(page.locator("#groceryCard")).toBeHidden();
+});

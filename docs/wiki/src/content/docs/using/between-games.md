@@ -29,6 +29,7 @@ On the scoreboard, the panel shows your teams' next games and takes turns with t
 - [Weather](/using/weather/): your town's forecast.
 - [Pictures](/using/pictures/): your own picture or animated GIF.
 - [Your own messages](/using/messages/): a message card between games, or a banner over the board.
+- [Grocery list](/using/groceries/): what's still to buy.
 - [Fed the dog](/using/fed-the-dog/): whether the dog has eaten today.
 - [News headlines](/using/news/), [Schedule and season recap](/using/schedule/), [College Top 25](/using/top-25/) and [Golf leaderboards](/using/golf/).
 

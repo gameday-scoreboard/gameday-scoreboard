@@ -185,7 +185,8 @@
     {"id": "weather", "name": "Weather", "on": true, "ok": true, "hint": "Set your town below first"},
     {"id": "gamedaycard", "name": "Game Day card", "on": false, "ok": true, "hint": ""},
     {"id": "golf", "name": "Golf leaderboard", "on": true, "ok": true, "hint": "Pick a tour below, or follow a golfer"},
-    {"id": "pet", "name": "Fed the dog", "on": true, "ok": true, "hint": "Set it up on Home first"}
+    {"id": "pet", "name": "Fed the dog", "on": true, "ok": true, "hint": "Set it up on Home first"},
+    {"id": "groceries", "name": "Grocery list", "on": true, "ok": true, "hint": "Add something to it on Home first"}
   ],
   "town": "75019",
   "townguess": 1,
@@ -513,6 +514,11 @@
     "rounds": 8,
     "mins": 15,
     "chip": 25
+  },
+  "groceries": {
+    "count": 7,
+    "left": 6,
+    "rev": 1290310451
   },
   "ages": {
     "wx_read_s": 312,

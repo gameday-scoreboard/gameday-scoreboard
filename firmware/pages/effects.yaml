@@ -434,8 +434,9 @@ script:
           ESP_LOGI("effects", "Effects on: %s", id(gd_fx).current_effect_name().c_str());
 
   # Show now over the Effects page (components/gameday/media_card.cpp), and
-  # Keep score, Fed the dog and Timers, which fire the same two actions
-  # (keep_score_screen.cpp, pet_screen.cpp, timers_screen.cpp): the
+  # Keep score, Fed the dog, Timers and the grocery list, which fire the same two actions
+  # (keep_score_screen.cpp, pet_screen.cpp, timers_screen.cpp,
+  # groceries_screen.cpp): the
   # effect draws with LVGL paused, so the picture on LVGL's top layer would
   # play where nobody sees it. The effect pauses instead, and LVGL draws the
   # picture over the black Effects page. Showing stays Effects, so the

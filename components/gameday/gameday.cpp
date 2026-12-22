@@ -783,6 +783,7 @@ void GamedayComponent::setup() {
   this->load_keep_();
   this->load_pet_();
   this->load_timer_();
+  this->load_groceries_();
   this->load_nick_();
   this->load_hook_();
   this->load_wx_();
@@ -2146,11 +2147,11 @@ void GamedayComponent::remote_number(uint8_t n) {
     ESP_LOGI(TAG, "Remote button %u: %s is gone, so favorite %u", (unsigned) n,
              ::espn::remote_text(this->prefs11_.btn[n - 1]).c_str(), (unsigned) n);
   // A press that picks what the panel follows lets go of a button in use;
-  // Nothing, Keep score, Fed the dog, Timer and a page (it only changes what
-  // Showing shows) leave it.
+  // Nothing, Keep score, Fed the dog, Timer, Grocery list and a page (it only
+  // changes what Showing shows) leave it.
   if (a.kind != ::espn::RemoteKind::NONE && a.kind != ::espn::RemoteKind::LIVE &&
       a.kind != ::espn::RemoteKind::KEEP && a.kind != ::espn::RemoteKind::PET &&
-      a.kind != ::espn::RemoteKind::TIMER && !::espn::remote_is_page((uint8_t) a.kind) &&
+      a.kind != ::espn::RemoteKind::TIMER && a.kind != ::espn::RemoteKind::GROCERIES && !::espn::remote_is_page((uint8_t) a.kind) &&
       !(a.kind == ::espn::RemoteKind::LEAGUE || (a.kind == ::espn::RemoteKind::TEAM && a.solo)))
     this->clear_held_(false);
   switch (a.kind) {
@@ -2169,6 +2170,10 @@ void GamedayComponent::remote_number(uint8_t n) {
     case ::espn::RemoteKind::TIMER:
       ESP_LOGI(TAG, "Remote button %u: Timer", (unsigned) n);
       this->timer_press_remote_();
+      return;
+    case ::espn::RemoteKind::GROCERIES:
+      ESP_LOGI(TAG, "Remote button %u: Grocery list", (unsigned) n);
+      this->groceries_.asked.store(true);
       return;
     case ::espn::RemoteKind::SCOREBOARD:
     case ::espn::RemoteKind::CLOCK:
@@ -2248,8 +2253,9 @@ void GamedayComponent::remote_number(uint8_t n) {
 
 bool GamedayComponent::remote_does(uint8_t n) const {
   const ::espn::RemoteAction a = this->remote_action_(n);
-  // Fed the dog and Timer light a dark panel themselves, for as long as they are up (light_panel_).
-  if (a.kind == ::espn::RemoteKind::NONE || a.kind == ::espn::RemoteKind::PET || a.kind == ::espn::RemoteKind::TIMER)
+  // Fed the dog, Timer and Grocery list light a dark panel themselves, for as long as they are up (light_panel_).
+  if (a.kind == ::espn::RemoteKind::NONE || a.kind == ::espn::RemoteKind::PET ||
+      a.kind == ::espn::RemoteKind::TIMER || a.kind == ::espn::RemoteKind::GROCERIES)
     return false;
   if (a.kind == ::espn::RemoteKind::FAVORITE || (a.kind == ::espn::RemoteKind::TEAM && !a.solo))
     return !this->fav_empty_((uint8_t) a.fav_slot);
@@ -3123,6 +3129,7 @@ void GamedayComponent::loop() {
   this->keep_tick_();
   this->timer_tick_();
   this->pet_tick_();
+  this->groceries_tick_();
   this->fx_between_tick_();  // after the cards' ticks, so a card's turn takes the screen at once
   this->fl_tick_();
   this->sport_tick_();
@@ -3774,6 +3781,8 @@ bool GamedayComponent::card_ok_(::espn::Card c) const {
       return this->top25_slots_() != 0;
     case ::espn::Card::PET:
       return this->pet_.on.load();
+    case ::espn::Card::GROCERIES:
+      return this->groceries_.left.load() != 0;
     case ::espn::Card::GOLF:
       return this->golf_slots_() != 0;
     case ::espn::Card::PICTURE: {
@@ -10900,9 +10909,9 @@ void GamedayComponent::msg_show_(const std::string &page) {
 }
 
 // Not over a live game, the demo, a splash, the panel's trouble line, the
-// Game Day card or Fed the dog.
+// Game Day card, Fed the dog or the grocery list.
 bool GamedayComponent::card_between_(uint32_t now) const {
-  return !this->gdcard_shown_ && !this->pet_up() && this->board_between_(now);
+  return !this->gdcard_shown_ && !this->house_up_() && this->board_between_(now);
 }
 
 bool GamedayComponent::board_between_(uint32_t now) const {
@@ -10969,7 +10978,7 @@ void GamedayComponent::gdcard_tick_() {
   if (now - this->gdcard_tick_ms_ < 250)
     return;
   this->gdcard_tick_ms_ = now;
-  const bool between = this->board_between_(now) && !this->pet_up() && !this->msg_shown_ &&
+  const bool between = this->board_between_(now) && !this->house_up_() && !this->msg_shown_ &&
                        now - this->msg_since_ms_ >= ::espn::kMsgPageMs && !this->news_shown_ &&
                        now - this->news_since_ms_ >= ::espn::kMsgPageMs && !this->list_card_up_() &&
                        !this->pic_shown_ && now - this->pic_since_ms_ >= ::espn::kMsgPageMs && !this->season_shown_;
@@ -12603,6 +12612,10 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
       this->timer_json_(timer, sizeof(timer));
       body += ",\"timer\":";
       body += timer;
+      char groceries[::espn::kGroceryStateMax];
+      this->groceries_state_(groceries, sizeof(groceries));
+      body += ",\"groceries\":";
+      body += groceries;
       body += '}';
     }
     request->send(200, "application/json", body.c_str());
@@ -12749,6 +12762,10 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   }
   if (url == StringRef("/gameday/timer")) {
     this->handle_timer_(request);  // timers_screen.cpp
+    return;
+  }
+  if (url == StringRef("/gameday/groceries")) {
+    this->handle_groceries_(request);  // groceries_screen.cpp
     return;
   }
   if (url == StringRef("/gameday/preview") || url == StringRef("/gameday/preview/stop")) {

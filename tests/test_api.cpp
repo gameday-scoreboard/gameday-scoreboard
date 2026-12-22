@@ -26,6 +26,7 @@
 
 #include "fx_names_stub.h"
 #include "guard.h"
+#include "groceries.h"
 #include "health.h"
 #include "keep_score.h"
 #include "media_lib.h"
@@ -291,6 +292,15 @@ std::string full_timer_json() {
   return buf;
 }
 
+std::string full_groceries_json() {
+  espn::Groceries g;
+  espn::grocery_defaults(g);
+  espn::grocery_add(g, "Milk,Eggs");
+  char buf[espn::kGroceryStateMax];
+  espn::grocery_state_json(buf, sizeof(buf), g);
+  return buf;
+}
+
 std::string full_wifi_json() {
   static int8_t rssi[espn::kWifiMinutes];
   static espn::WifiDrop drops[espn::kWifiDrops];
@@ -340,7 +350,7 @@ void test_state() {
   for (const auto &k : appended)
     firmware.insert(k);
   // Their contents, from the headers that write them
-  const std::pair<const char *, std::string> parts[] = {{"health", full_health_json()}, {"wifi", full_wifi_json()}, {"ages", full_ages_json()}, {"preview", full_preview_json()}, {"keep", espn::keep_state_json(true)}, {"pet", full_pet_json()}, {"timer", full_timer_json()}};
+  const std::pair<const char *, std::string> parts[] = {{"health", full_health_json()}, {"wifi", full_wifi_json()}, {"ages", full_ages_json()}, {"preview", full_preview_json()}, {"keep", espn::keep_state_json(true)}, {"pet", full_pet_json()}, {"timer", full_timer_json()}, {"groceries", full_groceries_json()}};
   for (const auto &p : parts) {
     JsonDocument doc;
     DeserializationError err = deserializeJson(doc, p.second);
@@ -505,7 +515,7 @@ void test_types() {
   if (deserializeJson(lib, library_json()) == DeserializationError::Ok)
     check_types("the firmware's library list", lib.as<JsonVariantConst>(), types["library"], "");
   JsonObjectConst state = types["state"];
-  const std::pair<const char *, std::string> parts[] = {{"health", full_health_json()}, {"wifi", full_wifi_json()}, {"ages", full_ages_json()}, {"preview", full_preview_json()}, {"keep", espn::keep_state_json(true)}, {"pet", full_pet_json()}, {"timer", full_timer_json()}};
+  const std::pair<const char *, std::string> parts[] = {{"health", full_health_json()}, {"wifi", full_wifi_json()}, {"ages", full_ages_json()}, {"preview", full_preview_json()}, {"keep", espn::keep_state_json(true)}, {"pet", full_pet_json()}, {"timer", full_timer_json()}, {"groceries", full_groceries_json()}};
   for (const auto &p : parts) {
     JsonDocument doc;
     if (deserializeJson(doc, p.second) == DeserializationError::Ok)
