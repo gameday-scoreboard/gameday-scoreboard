@@ -1297,6 +1297,18 @@ static void test_new_save_outlives_the_old_refusals() {
   p.run(0);
   CHECK(page_asks(p) == "joining Home");
   CHECK(p.live_pw() == "Home:new-pw");
+  p.run(SavedNetworks::PENDING_MS);  // it has a minute of its own
+  CHECK(page_asks(p) == "failed Home");
+
+  // A network added on the device page just before the Save: handing the list
+  // back is still queued when the new try begins.
+  Panel q;
+  home_lost(q);
+  CHECK(q.nets->add("Cabin", "pw-cabin") == AddResult::ADDED);
+  CHECK(q.nets->hotspot_save("Home", "new-pw"));
+  q.run(0);
+  CHECK(page_asks(q) == "joining Home");
+  CHECK(q.live_pw() == "Home:new-pw");
 }
 
 // The driver won't take the held hotspot down the first time.

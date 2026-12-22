@@ -340,7 +340,7 @@ test("a picture's sheet sets when it plays, and its tile and What plays when say
 
   // On a date starts on today, then takes the day picked; Feb has 29 days.
   // The page's clock: its time zone is set in playwright.config.js.
-  const [month, day] = await page.evaluate(() => [new Date().getMonth(), new Date().getDate()]);
+  const [month, day] = await page.evaluate(() => { const d = new Date(); return [d.getMonth(), d.getDate()]; });
   const today = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month] + " " + day;
   await dated.click();
   await expect(dated).toHaveAttribute("aria-checked", "true");

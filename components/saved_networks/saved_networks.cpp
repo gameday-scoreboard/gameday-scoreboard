@@ -55,6 +55,8 @@ static void trying_unsaved(bool trying) {
 #endif
 }
 
+// ESPHome's allocator, because psram.h belongs to the gameday component and
+// this one builds without it.
 static wifi_list::HotspotTry &make_try() {
   auto *p = RAMAllocator<wifi_list::HotspotTry>().allocate(1);
   if (p == nullptr)
@@ -437,6 +439,12 @@ bool SavedNetworks::hotspot_save(const std::string &ssid, const std::string &pas
     auto *w = wifi::global_wifi_component;
     if (w == nullptr)
       return;
+    {
+      // The end of an earlier try, queued before this, ends this one too
+      std::lock_guard<std::mutex> lock(this->mutex_);
+      if (this->try_.state != wifi_list::TryState::JOINING)
+        this->try_.begin(ssid.c_str(), password.c_str());
+    }
     trying_unsaved(true);
     w->save_wifi_sta(ssid.c_str(), password.c_str());
     this->hotspot_during_app_ = app_provisioning();  // see app_gave_up_()
@@ -511,13 +519,14 @@ void SavedNetworks::note_password_refused() {
   if (refused < wifi_list::JOIN_FAILS_NEEDED) {
     this->defer([this]() { this->hotspot_try_again_(); });
   } else if (refused == wifi_list::JOIN_FAILS_NEEDED) {
-    this->set_timeout("hotspot", 0, [this]() {
+    this->defer([this]() {
       {
         // Another Save can have begun a new try since.
         std::lock_guard<std::mutex> lock(this->mutex_);
         if (this->try_.refused < wifi_list::JOIN_FAILS_NEEDED)
           return;
       }
+      this->cancel_timeout("hotspot");
       this->hotspot_timeout_();
     });
   }

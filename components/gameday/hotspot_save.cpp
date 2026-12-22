@@ -179,7 +179,7 @@ static const char NOT_SAVED_PAGE[] =
     "a.go{display:block;margin:26px auto;max-width:340px;padding:18px 12px;border-radius:14px;"
     "background:#ffd000;color:#000;font-size:21px;font-weight:700;text-decoration:none}"
     "</style></head><body><h1>Not saved</h1><p>Pick your Wi-Fi from the list, check its password, and tap Save "
-    "again.</p><a class=go href=\"/\">Back to the list</a></body></html>";
+    "again.</p><a class=go href=\"/wifi?list\">Back to the list</a></body></html>";
 
 // Saved the way ESPHome's own page saves it (captive_portal.cpp), on the
 // main loop, and through the saved networks when the build has them, which
