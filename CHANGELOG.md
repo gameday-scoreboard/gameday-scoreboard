@@ -42,6 +42,7 @@ Each picture in the library on the Pictures tab says when it plays: between game
 ### ✨ New
 
 - 🗓️ Each picture on the **Pictures** tab has **When it plays**: **Between games**, or **On a date** to have every turn that day each year, like a birthday GIF. The tile says when it plays, and **What plays when** on the Display tab lists them all
+- 🌈 In **Effects**, **Colored Bursts** and **Rotozoomer** fill a 128x64 display, **Plasma Ball** is redrawn and runs faster there, and **Metaballs**, **Polar Lights**, **Sun Radiation** and **Crazy Bees** are drawn to fit the display's size
 
 ### 🐛 Fixes
 
