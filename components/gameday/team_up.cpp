@@ -60,28 +60,28 @@ struct GamedayComponent::TeamRun {
 };
 
 void GamedayComponent::load_team_() {
-  this->team_pref_ = global_preferences->make_preference<::espn::PrefsTeam>(fnv1_hash("gameday_team_v1"));
+  this->team_.pref = global_preferences->make_preference<::espn::PrefsTeam>(fnv1_hash("gameday_team_v1"));
   ::espn::PrefsTeam p{};
-  if (!this->team_pref_.load(&p) || p.mode >= ::espn::kTeamUpCount || strnlen(p.word, sizeof(p.word)) >= sizeof(p.word))
+  if (!this->team_.pref.load(&p) || p.mode >= ::espn::kTeamUpCount || strnlen(p.word, sizeof(p.word)) >= sizeof(p.word))
     p = ::espn::PrefsTeam{};
-  this->team_mode_ = (::espn::TeamUp) p.mode;
-  this->team_word_set_ = p.word[0] != '\0';
-  if (this->team_mode_ != ::espn::TeamUp::OFF)
+  this->team_.mode = (::espn::TeamUp) p.mode;
+  this->team_.word_set = p.word[0] != '\0';
+  if (this->team_.mode != ::espn::TeamUp::OFF)
     this->team_run_()->key = ::espn::team_key(p.word);
 }
 
 GamedayComponent::TeamRun *GamedayComponent::team_run_() {
-  if (this->team_ == nullptr) {
-    this->team_ = &psram_object<TeamRun>();
-    get_mac_address_raw(this->team_->mates.me.b);
-    strncpy(this->team_->host, this->hostname().c_str(), ::espn::kNickMax);
+  if (this->team_.run == nullptr) {
+    this->team_.run = &psram_object<TeamRun>();
+    get_mac_address_raw(this->team_.run->mates.me.b);
+    strncpy(this->team_.run->host, this->hostname().c_str(), ::espn::kNickMax);
   }
-  return this->team_;
+  return this->team_.run;
 }
 
 void GamedayComponent::set_team_(int mode, const std::string *word) {
   ::espn::PrefsTeam p{};
-  if (!this->team_pref_.load(&p))
+  if (!this->team_.pref.load(&p))
     p = ::espn::PrefsTeam{};
   const ::espn::PrefsTeam before = p;
   if (mode >= 0)
@@ -92,22 +92,22 @@ void GamedayComponent::set_team_(int mode, const std::string *word) {
   }
   if (memcmp(&p, &before, sizeof(p)) == 0)
     return;
-  this->team_pref_.save(&p);
+  this->team_.pref.save(&p);
   this->sync_prefs_();  // written now, so a power cut within the minute keeps it
-  const ::espn::TeamUp was = this->team_mode_;
-  this->team_mode_ = (::espn::TeamUp) p.mode;
-  this->team_word_set_ = p.word[0] != '\0';
-  ESP_LOGI(TAG, "Team up: %s%s", ::espn::team_up_word(this->team_mode_), this->team_word_set_ ? ", with a team word" : "");
-  if (this->team_mode_ == ::espn::TeamUp::OFF && this->team_ == nullptr)
+  const ::espn::TeamUp was = this->team_.mode;
+  this->team_.mode = (::espn::TeamUp) p.mode;
+  this->team_.word_set = p.word[0] != '\0';
+  ESP_LOGI(TAG, "Team up: %s%s", ::espn::team_up_word(this->team_.mode), this->team_.word_set ? ", with a team word" : "");
+  if (this->team_.mode == ::espn::TeamUp::OFF && this->team_.run == nullptr)
     return;
   TeamRun *t = this->team_run_();
-  if (this->team_mode_ == ::espn::TeamUp::OFF || memcmp(p.word, before.word, sizeof(p.word)) != 0) {
+  if (this->team_.mode == ::espn::TeamUp::OFF || memcmp(p.word, before.word, sizeof(p.word)) != 0) {
     this->team_leave_();  // signed with the old word, so the panels that know it hear it
     t->other_word = false;
   }
   // Also with the word unchanged: one set while Team up was off has no key yet.
   t->key = ::espn::team_key(p.word);
-  if (was == ::espn::TeamUp::SPLIT && this->team_mode_ != ::espn::TeamUp::SPLIT && t->extra) {
+  if (was == ::espn::TeamUp::SPLIT && this->team_.mode != ::espn::TeamUp::SPLIT && t->extra) {
     t->extra = false;
     t->repick = true;  // the live games are this panel's to pick again
     this->schedule_next_(0);
@@ -118,7 +118,7 @@ void GamedayComponent::set_team_(int mode, const std::string *word) {
 // Off, a new word, a shutdown: the others take over at once instead of
 // waiting for this one to go quiet.
 void GamedayComponent::team_leave_() {
-  TeamRun *t = this->team_;
+  TeamRun *t = this->team_.run;
   if (t == nullptr)
     return;
   if (t->sock != nullptr) {
@@ -133,7 +133,7 @@ void GamedayComponent::team_leave_() {
 }
 
 bool GamedayComponent::team_open_() {
-  TeamRun *t = this->team_;
+  TeamRun *t = this->team_.run;
   t->sock = socket::socket_udp(AF_INET, IPPROTO_IP);
   int on = 1;
   struct sockaddr_storage any {};
@@ -154,7 +154,7 @@ bool GamedayComponent::team_open_() {
 }
 
 void GamedayComponent::team_send_(::espn::TeamNote &note) {
-  TeamRun *t = this->team_;
+  TeamRun *t = this->team_.run;
   note.from = t->mates.me;
   note.time = (uint32_t) this->time_->timestamp_now();
   note.seq = ++t->seq;
@@ -197,7 +197,7 @@ void GamedayComponent::team_send_(::espn::TeamNote &note) {
 }
 
 void GamedayComponent::team_hear_(uint32_t now, int64_t epoch) {
-  TeamRun *t = this->team_;
+  TeamRun *t = this->team_.run;
   uint8_t buf[::espn::kNoteMax * 2];
   for (int i = 0; i < kTeamReads; i++) {
     const ssize_t n = t->sock->read(buf, sizeof(buf));
@@ -234,7 +234,7 @@ void GamedayComponent::team_play_(const ::espn::TeamScore &s, uint32_t now) {
       (this->splash_ms_ != 0 && now - this->splash_ms_ < kTeamSplashMs))
     return;
   const ::espn::CelebPlan plan = ::espn::team_celeb_plan(s, this->celebrations());
-  if (plan.kind == ::espn::CelebKind::NONE || !this->team_->scores.take(s, now))
+  if (plan.kind == ::espn::CelebKind::NONE || !this->team_.run->scores.take(s, now))
     return;
   ESP_LOGI(TAG, "Team up: celebrating with the others: %s", plan.text.c_str());
   this->play_plan_(plan);
@@ -244,8 +244,8 @@ void GamedayComponent::team_play_(const ::espn::TeamScore &s, uint32_t now) {
 // scored on this panel's board, so the others hear of it; one they told this
 // panel of first was celebrated already and isn't again.
 void GamedayComponent::team_score_(const ::espn::Splash &splash, bool neutral, ::espn::CelebPlan &celeb) {
-  TeamRun *t = this->team_;
-  if (this->team_mode_ == ::espn::TeamUp::OFF || t == nullptr || t->sock == nullptr || neutral ||
+  TeamRun *t = this->team_.run;
+  if (this->team_.mode == ::espn::TeamUp::OFF || t == nullptr || t->sock == nullptr || neutral ||
       splash.text.empty() || this->demo_playing_() || this->standby_)
     return;
   const GameSnapshot &g = this->game_;
@@ -272,7 +272,7 @@ void GamedayComponent::team_score_(const ::espn::Splash &splash, bool neutral, :
 }
 
 void GamedayComponent::team_tick_() {
-  TeamRun *t = this->team_;
+  TeamRun *t = this->team_.run;
   const uint32_t now = millis();
   if (t == nullptr || now - t->tick_ms < kTeamTickMs)
     return;
@@ -282,7 +282,7 @@ void GamedayComponent::team_tick_() {
     t->state_ms = now;
     this->rebuild_state_(&this->last_fields_);
   }
-  if (this->team_mode_ == ::espn::TeamUp::OFF)
+  if (this->team_.mode == ::espn::TeamUp::OFF)
     return;
   if (!network::is_connected() || !this->clock_set_()) {
     // Off Wi-Fi this panel is on its own, and picks as it would alone.
@@ -331,14 +331,14 @@ void GamedayComponent::team_tick_() {
 }
 
 bool GamedayComponent::team_splits_() const {
-  return this->team_mode_ == ::espn::TeamUp::SPLIT && this->team_ != nullptr && this->team_->mates.size() != 0;
+  return this->team_.mode == ::espn::TeamUp::SPLIT && this->team_.run != nullptr && this->team_.run->mates.size() != 0;
 }
 
 // Split the games: a panel whose game another one keeps picks again, and one
 // left without a game takes the first that comes free.
 void GamedayComponent::team_settle_(uint32_t now, int64_t epoch) {
-  TeamRun *t = this->team_;
-  if (this->team_mode_ != ::espn::TeamUp::SPLIT || this->busy_ || now - t->repick_ms < kTeamRepickMs)
+  TeamRun *t = this->team_.run;
+  if (this->team_.mode != ::espn::TeamUp::SPLIT || this->busy_ || now - t->repick_ms < kTeamRepickMs)
     return;
   const bool lost = t->mates.taken(t->claim);
   if (this->favorites_mode_()) {
@@ -368,12 +368,12 @@ bool GamedayComponent::team_taken_(uint8_t league, const std::string &event, ::e
   c.rank = rank;
   c.league = league;
   c.event = ::espn::event_number(event);
-  const ::espn::GameClaim &mine = this->team_->claim;
+  const ::espn::GameClaim &mine = this->team_.run->claim;
   if (c.same_game(mine))
     c.since = mine.since;
   else
     c = c.later();
-  return this->team_->mates.taken(c);
+  return this->team_.run->mates.taken(c);
 }
 
 // The last scan's games no other panel has.
@@ -387,7 +387,7 @@ size_t GamedayComponent::team_free_() const {
 // From start_job_(): the job for a new pick, from the last scan's games
 // while they are fresh, else from a whole scan. False when none is asked for.
 bool GamedayComponent::team_repick_(Job &j, uint32_t now) {
-  TeamRun *t = this->team_;
+  TeamRun *t = this->team_.run;
   if (t == nullptr || !t->repick)
     return false;
   t->repick = false;
@@ -408,9 +408,9 @@ bool GamedayComponent::team_repick_(Job &j, uint32_t now) {
 // From apply_job_(): leaves the games other panels have out of a scan's
 // list. True when that was all of them, and this panel is an extra one.
 bool GamedayComponent::team_filter_(::espn::LiveList &live, bool part) {
-  if (this->team_ == nullptr)
+  if (this->team_.run == nullptr)
     return false;
-  this->team_->extra = false;
+  this->team_.run->extra = false;
   if (!this->team_splits_() || live.empty())
     return false;
   std::vector<::espn::FavRef> favs;
@@ -431,9 +431,9 @@ bool GamedayComponent::team_filter_(::espn::LiveList &live, bool part) {
   live.erase(std::remove_if(live.begin(), live.end(), taken), live.end());
   if (free == 0) {
     ESP_LOGI(TAG, "Team up: every live game is on another panel, showing finals here");
-    this->team_->extra = true;
+    this->team_.run->extra = true;
   }
-  return this->team_->extra;
+  return this->team_.run->extra;
 }
 
 // From fav_games_(): a favorite's game another panel keeps counts as one with
@@ -455,22 +455,22 @@ void GamedayComponent::team_favorites_(std::vector<::espn::FavGame> &games) cons
     games = alone;
 }
 
-bool GamedayComponent::team_extra_() const { return this->team_ != nullptr && this->team_->extra; }
+bool GamedayComponent::team_extra_() const { return this->team_.run != nullptr && this->team_.run->extra; }
 
 void GamedayComponent::team_state_(JsonObject doc) const {
   // Team up (team_up.h): "off", "split" (no two panels on one live game) or
   // "same" (they only celebrate together). teamword_set: a team word is set;
   // the word itself is never sent. team: the other panels heard now, each
   // with its name and the game it shows, "" for none.
-  doc["teamup"] = ::espn::team_up_word(this->team_mode_);
-  doc["teamword_set"] = this->team_word_set_;
+  doc["teamup"] = ::espn::team_up_word(this->team_.mode);
+  doc["teamword_set"] = this->team_.word_set;
   JsonArray team = doc["team"].to<JsonArray>();
-  if (this->team_mode_ == ::espn::TeamUp::OFF || this->team_ == nullptr)
+  if (this->team_.mode == ::espn::TeamUp::OFF || this->team_.run == nullptr)
     return;
-  for (size_t i = 0; i < this->team_->mates.size(); i++) {
-    const ::espn::GameClaim &c = this->team_->mates.at(i).claim;
+  for (size_t i = 0; i < this->team_.run->mates.size(); i++) {
+    const ::espn::GameClaim &c = this->team_.run->mates.at(i).claim;
     JsonObject o = team.add<JsonObject>();
-    o["name"] = this->team_->mates.name(i);
+    o["name"] = this->team_.run->mates.name(i);
     const ::espn::Team *l = c.on() ? ::espn::team_up_team(c.league, c.left) : nullptr;
     const ::espn::Team *r = c.on() ? ::espn::team_up_team(c.league, c.right) : nullptr;
     char game[24] = "";

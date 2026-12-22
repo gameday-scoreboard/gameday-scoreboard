@@ -9,7 +9,7 @@ from pathlib import Path
 
 from esphome import automation
 import esphome.codegen as cg
-from esphome.components import http_request, light, number, runtime_image, socket, time, web_server_base
+from esphome.components import http_request, light, number, runtime_image, time, web_server_base
 from esphome.components.esp32 import add_src_cmake
 from esphome.components.http_request.update import HttpRequestUpdate
 from esphome.components.panel_layout import PanelLayout
@@ -156,9 +156,11 @@ CONFIG_SCHEMA = cv.All(cv.Schema(
             {cv.GenerateID(CONF_TRIGGER_ID): cv.declare_id(FinalTrigger)}
         ),
     }
-).extend(cv.COMPONENT_SCHEMA), _not_demo_and_beta,
-    # Team up's (team_up.cpp)
-    socket.consume_sockets(1, "gameday", socket.SocketType.UDP))
+).extend(cv.COMPONENT_SCHEMA), _not_demo_and_beta)
+# Team up's socket (team_up.cpp) isn't counted with socket.consume_sockets():
+# each one counted takes 32 bytes of static internal RAM. It is only open on
+# Wi-Fi, and the captive portal's four, which are counted, are only in use
+# while the panel's hotspot is up.
 
 
 def _literals_beside_code():

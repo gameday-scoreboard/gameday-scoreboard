@@ -2808,13 +2808,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   };
   RotateState &rot_{psram_object<RotateState>()};
   // Team up (team_up.h, team_up.cpp): the panels on this network that share
-  // the live games out and celebrate together. TeamRun is in PSRAM, made
+  // the live games out and celebrate together. In PSRAM; TeamRun is made
   // when it is first turned on. Main loop only, all of it.
   struct TeamRun;
-  TeamRun *team_{nullptr};
-  ESPPreferenceObject team_pref_;
-  ::espn::TeamUp team_mode_{::espn::TeamUp::OFF};
-  bool team_word_set_{false};
+  struct TeamKeep {
+    TeamRun *run{nullptr};
+    ESPPreferenceObject pref;
+    ::espn::TeamUp mode{::espn::TeamUp::OFF};
+    bool word_set{false};
+  };
+  TeamKeep &team_{psram_object<TeamKeep>()};
   void load_team_();
   void set_team_(int mode, const std::string *word);  // -1 or null leaves that one as it is
   void team_tick_();   // from loop()
