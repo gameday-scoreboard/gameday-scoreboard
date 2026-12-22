@@ -346,6 +346,15 @@ inline int live_fav_rank(const LiveGame &g, const std::vector<FavRef> &favs) {
   return -1;
 }
 
+// The favorite that is the board's own side, for a game back after a restart;
+// -1 when it is no favorite.
+inline int live_fav_side(uint8_t league, uint32_t team, const std::vector<FavRef> &favs) {
+  LiveGame g;
+  g.league = league;
+  g.away_id = team;
+  return live_fav_rank(g, favs);
+}
+
 // The live game to lock onto, as an index into live, or -1 to leave the pick
 // to the rotation. current is the game on the board; skip_current leaves it
 // out (it ended, though the scan may still list it as in progress). With
