@@ -8086,7 +8086,7 @@ test("Grocery list: an empty one shows its name without a read of its own, and o
   const reads = [];
   page.on("request", (r) => { if (r.method() === "GET" && r.url().includes("/gameday/groceries")) reads.push(r.url()); });
   await page.goto("/");
-  await expect(page.locator("#groceryTitle")).toHaveValue("Costco");
+  await expect(page.locator("#groceryTitle")).toHaveValue("COSTCO");
   await expect(page.locator("#groceryHint")).toBeVisible();
   expect(reads).toEqual([]);
   await request.post("/gameday/groceries", { form: { do: "add", text: "Milk" } });
