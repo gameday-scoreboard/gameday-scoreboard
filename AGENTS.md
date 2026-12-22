@@ -246,7 +246,10 @@ over is its own PR, never a side effect of another change.
   name stays in the merge commit, so CI's Branch rules job refuses a head
   branch with a tracker's ticket in it, like `card-123-...`.
 - Before opening a PR, commit, write its description to a file outside the
-  checkout and run `python3 scripts/pr_check.py --body-file <file>`. CI's
+  checkout, run `git fetch origin dev` and then
+  `python3 scripts/pr_check.py --body-file <file>`. It checks the merge with
+  your copy of `origin/dev`, so an old copy can pass here and fail in CI;
+  from a fork, fetch this repo's `dev` and add `--base upstream/dev`. CI's
   branch, docs, changelog and Not tested jobs run the same rules, so a pass
   there is a pass in CI. A new rule about a PR goes in that script, not in
   a workflow.

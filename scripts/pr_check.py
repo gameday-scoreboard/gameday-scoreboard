@@ -116,7 +116,8 @@ class PR:
         self.firmware = [p for p in self.changed if FIRMWARE.match(p) and not GENERATED.match(p)]
 
     def files(self, *paths, ref=None):
-        return [p for p in text("ls-tree", "-r", "--name-only", "-z", ref or self.tree, "--", *paths).split("\0") if p]
+        return [p for p in text("ls-tree", "-r", "--full-tree", "--name-only", "-z", ref or self.tree, "--", *paths)
+                .split("\0") if p]
 
     def read(self, paths, ref=None):
         """{path: text} for files in the merge, or in ref."""
@@ -278,6 +279,34 @@ RULES = {
 }
 
 
+def other_repo(env):
+    """The repo a PR comes from, or "" when it is this one. HEAD_REPO unset is
+    a run on someone's own checkout. Set but empty is what GitHub sends when
+    the PR's fork was deleted, and that is never this repo."""
+    if "HEAD_REPO" not in env:
+        return ""
+    head = env["HEAD_REPO"]
+    if head and head == env.get("GITHUB_REPOSITORY"):
+        return ""
+    return head or "a deleted fork"
+
+
+def branch_of(ref):
+    """The branch a ref names, without its remote: upstream/dev is dev. A ref
+    that isn't a branch (HEAD^1, a commit) stays as given."""
+    full = git("rev-parse", "--symbolic-full-name", ref, check=False).stdout.decode().strip()
+    if full.startswith("refs/heads/"):
+        return full.removeprefix("refs/heads/")
+    if full.startswith("refs/remotes/"):
+        rest = full.removeprefix("refs/remotes/")
+        # A remote's name may hold a slash, so match the remotes there are.
+        for remote in sorted(text("remote").split(), key=len, reverse=True):
+            if rest.startswith(remote + "/"):
+                return rest.removeprefix(remote + "/")
+        return rest.split("/", 1)[-1]
+    return ref
+
+
 def report(tag, title, *lines):
     print(f"{tag}  {title}")
     for line in lines:
@@ -340,6 +369,13 @@ def selftest():
     assert NO_CHANGELOG.search("No changelog line: too small to list")
     assert NO_CHANGELOG.search("No owner-visible change, no docs: refactor only")
     assert not NO_CHANGELOG.search("- No changelog line: n/a")
+    here_repo = {"GITHUB_REPOSITORY": "gameday-scoreboard/gameday-scoreboard"}
+    for env, want in (({}, ""), (here_repo, ""),
+                      ({**here_repo, "HEAD_REPO": "gameday-scoreboard/gameday-scoreboard"}, ""),
+                      ({**here_repo, "HEAD_REPO": ""}, "a deleted fork"),
+                      ({**here_repo, "HEAD_REPO": "someone/gameday-scoreboard"}, "someone/gameday-scoreboard"),
+                      ({"HEAD_REPO": "someone/gameday-scoreboard"}, "someone/gameday-scoreboard")):
+        assert other_repo(env) == want, (env, other_repo(env), want)
 
     dc = docs_coverage
     log = "# Changelog\n\n## Unreleased\n\nHockey.\n\n### ✨ New\n\n- 🏒 Hat tricks\n\n## v2026.12.0\n\nOld.\n"
@@ -385,6 +421,8 @@ def selftest():
         ("dev into beta", fw, "", {"base_name": "beta", "head_name": "dev"}, []),
         ("feature into beta", fw, "", {"base_name": "beta"}, ["promotion"]),
         ("a fork's dev into beta", fw, "", {"base_name": "beta", "head_name": "dev", "other_repo": "a/b"}, ["promotion"]),
+        ("a deleted fork's beta into main", fw, "",
+         {**beta_ok, "other_repo": other_repo({**here_repo, "HEAD_REPO": ""})}, ["promotion"]),
         ("dev into main", fw, "", {"base_name": "main", "head_name": "dev"}, ["promotion", "esphome-final"]),
         ("beta into main, ESPHome beta", fw, "", {"base_name": "main", "head_name": "beta"}, ["esphome-final"]),
         ("beta into main, OK'd", fw, "", beta_ok, []),
@@ -425,6 +463,25 @@ def selftest():
                 except Bad:
                     got = ["conflict"]
                 assert got == want, (what, got, want)
+            # From a subfolder, the whole tree still counts.
+            git("checkout", "-q", "--detach", fork)
+            head = commit({"plans/x.md": "x\n"})
+            os.chdir("components")
+            try:
+                private_notes(PR(base, head, "dev", "espn-gzip"))
+                raise AssertionError("private-notes missed plans/x.md from a subfolder")
+            except Bad as e:
+                assert "plans/x.md" in e.args[0], e.args
+            finally:
+                os.chdir(tmp)
+            # --base names a branch, with or without its remote.
+            git("update-ref", "refs/heads/dev", base)
+            for remote in ("upstream", "my/fork"):
+                git("remote", "add", remote, "https://example.com/x.git")
+                git("update-ref", f"refs/remotes/{remote}/dev", base)
+            for ref, want in (("dev", "dev"), ("upstream/dev", "dev"), ("my/fork/dev", "dev"),
+                              ("origin/dev", "origin/dev"), (base, base), ("HEAD^1", "HEAD^1")):
+                assert branch_of(ref) == want, (ref, branch_of(ref), want)
             # No description yet: what it needs one for is skipped, unless asked for by name.
             git("checkout", "-q", "--detach", fork)
             head = commit(fw)
@@ -466,22 +523,24 @@ def main():
     if args.body_file:
         body = Path(args.body_file).read_text(encoding="utf-8")
     labels = args.label + [x for x in env.get("LABELS", "").split("|") if x]
-    head_repo = env.get("HEAD_REPO", "")
-    other_repo = head_repo if head_repo != env.get("GITHUB_REPOSITORY", head_repo) else ""
 
     def make_pr():
-        return PR(args.base, args.head, args.base_name or args.base.removeprefix("origin/"),
+        return PR(args.base, args.head, args.base_name or branch_of(args.base),
                   args.head_name or text("rev-parse", "--abbrev-ref", args.head).strip(),
-                  body, labels, env.get("OPENED", ""), other_repo)
+                  body, labels, env.get("OPENED", ""), other_repo(env))
 
     try:
+        # Paths in the rules are from the top of the repo, wherever this runs.
+        os.chdir(text("rev-parse", "--show-toplevel").strip())
         if args.docs_only:
             pr = make_pr()
             print("true" if pr.base_name == "dev" and all(DOCS_ONLY.search(p) for p in pr.changed) else "false")
             return 0
         return run(args.rules, make_pr)
     except (Bad, CantRun, OSError) as e:
-        print(f"{'::error::' if 'GITHUB_ACTIONS' in env else ''}pr_check couldn't run: {e}")
+        # --docs-only's output is read into a variable, so its errors go where the log shows them.
+        print(f"{'::error::' if 'GITHUB_ACTIONS' in env else ''}pr_check couldn't run: {e}",
+              file=sys.stderr if args.docs_only else sys.stdout)
         return 2
 
 
