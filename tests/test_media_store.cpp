@@ -769,6 +769,66 @@ static void test_rule_order() {
   CHECK(lib_next_turn(only, 1, 40, on(3, 1)) == -1);
 }
 
+// Game day morning: which games make now a morning, and where the morning
+// pictures take their turns.
+static void test_morning() {
+  // 9:30 AM on Dec 22, as epoch seconds; the game's own local date is
+  // given apart, as the firmware works it out.
+  const int64_t now = 1766395800;
+  LibNow at = on(12, 22);
+  LibGame g;
+  g.pre = true;
+  g.kickoff = now + 9 * 3600;  // 6:30 PM
+  g.month = 12;
+  g.day = 22;
+  CHECK(lib_game_morning(at, 9, now, g));
+  CHECK(lib_game_morning(at, 6, now, g));    // from 6 AM
+  CHECK(!lib_game_morning(at, 5, now, g));   // not before
+  CHECK(lib_game_morning(at, 11, now, g));   // to 11:59
+  CHECK(!lib_game_morning(at, 12, now, g));  // noon ends it
+  CHECK(!lib_game_morning(kNoClock, 9, now, g));  // no clock yet
+  LibGame t = g;
+  t.day = 23;  // tomorrow's game
+  CHECK(!lib_game_morning(at, 9, now, t));
+  t = g;
+  t.month = 1;  // the 22nd of another month
+  CHECK(!lib_game_morning(at, 9, now, t));
+  t = g;
+  t.pre = false;  // running or over
+  CHECK(!lib_game_morning(at, 9, now, t));
+  t = g;
+  t.kickoff = now + 1800;  // a 10 AM tip still to come
+  CHECK(lib_game_morning(at, 9, now, t));
+  t.kickoff = now;  // its kickoff, not started: a delay, the morning is over
+  CHECK(!lib_game_morning(at, 9, now, t));
+  t.kickoff = now - 600;
+  CHECK(!lib_game_morning(at, 9, now, t));
+
+  // Where they take turns: 50 between games, 51 game day morning, 52
+  // both, 53 dated Dec 22, 54 morning and dated another day.
+  LibItem items[5] = {item(50, LIB_BETWEEN), item(51, LIB_MORNING), item(52, LIB_MORNING | LIB_BETWEEN),
+                      dated(53, LIB_DATE, 12, 22), dated(54, LIB_MORNING | LIB_DATE, 7, 4)};
+  LibNow plain = on(3, 9), morning = on(3, 9);
+  morning.morning = true;
+  // No morning: the morning-only ones wait.
+  CHECK(lib_next_turn(items, 5, 50, plain) == 2);
+  CHECK(lib_next_turn(items, 5, 52, plain) == 0);
+  // A morning: they join the turns of the ones between games, in order.
+  CHECK(lib_next_turn(items, 5, 50, morning) == 1);
+  CHECK(lib_next_turn(items, 5, 51, morning) == 2);
+  CHECK(lib_next_turn(items, 5, 52, morning) == 4);
+  CHECK(lib_next_turn(items, 5, 54, morning) == 0);
+  // The morning of a picture's date: the dated one still has every turn.
+  LibNow both = on(12, 22);
+  both.morning = true;
+  CHECK(lib_next_turn(items, 5, 50, both) == 3);
+  CHECK(lib_next_turn(items, 5, 53, both) == 3);
+  // Morning pictures alone: none takes turns until a morning.
+  LibItem only[1] = {item(60, LIB_MORNING)};
+  CHECK(lib_next_turn(only, 1, 0, plain) == -1);
+  CHECK(lib_next_turn(only, 1, 0, morning) == 0);
+}
+
 // A change from POST ?set=: what it takes and what it refuses, with the
 // picture left as it was.
 static void test_change() {
@@ -808,7 +868,7 @@ static void test_change() {
   e.day = 1;
   CHECK(lib_change(it, e, &why) && it.month == 1 && it.day == 1);
   // A rule this build doesn't play is refused, the rest of the change too.
-  const uint8_t unplayed[] = {LIB_WIN, LIB_MORNING, LIB_TIME, LIB_PIN, 64, 128, 255};
+  const uint8_t unplayed[] = {LIB_WIN, LIB_TIME, LIB_PIN, 64, 128, 255};
   for (uint8_t r : unplayed) {
     LibChange u;
     u.has_rules = true;
@@ -1762,6 +1822,7 @@ int main() {
   test_rename_delete_restart();
   test_turns();
   test_rule_order();
+  test_morning();
   test_change();
   test_parse_rules();
   test_change_saved();
