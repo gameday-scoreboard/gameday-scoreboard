@@ -112,6 +112,132 @@ static void test_cornhole() {
   CHECK(q.is(0, 0));  // never under 0
 }
 
+// NIGHT pressed too soon: the round comes back with the points it had, the
+// winning one too, and only while the score is still what it left.
+static void test_round_back() {
+  Panel p("cornhole");
+  CHECK(p.ask(act("back")) != nullptr);  // no round has ended
+  p.one(4);
+  p.two(1);
+  p.press(KEEP_NIGHT);
+  p.two(5);
+  CHECK(p.ask(act("back")) != nullptr && p.is(3, 0) && p.g.round[1] == 5);  // the next one is under way
+  p.four(5);
+  CHECK(p.ask(act("back")) == nullptr);
+  CHECK(p.is(0, 0) && p.g.round[0] == 4 && p.g.round[1] == 1 && p.g.round_n == 1);
+  CHECK(p.ask(act("back")) != nullptr);  // one round, not all of them
+  p.press(KEEP_NIGHT);
+  p.three();  // a point taken off the score: that round is settled
+  CHECK(p.is(2, 0) && p.ask(act("back")) != nullptr);
+
+  // The remote's take back after a round that won, whichever side it is for
+  for (int button : {18, 19}) {
+    Panel w("cornhole");
+    for (int i = 0; i < 2; i++) {
+      w.one(12);
+      w.press(KEEP_NIGHT);
+    }
+    CHECK(w.is(24, 0) && w.g.over && w.g.wins[0] == 1);
+    w.press(button);
+    CHECK(w.is(12, 0) && !w.g.over && w.g.wins[0] == 0 && w.g.round[0] == 12 && w.g.round_n == 2);
+  }
+
+  // Sides switched between the round and taking it back
+  Panel s("horseshoes");
+  s.one(6);
+  s.two(1);
+  s.press(KEEP_NIGHT);
+  CHECK(s.ask(act("swap")) == nullptr && s.is(0, 5) && s.ask(act("back")) == nullptr);
+  CHECK(s.is(0, 0) && s.g.round[0] == 1 && s.g.round[1] == 6);
+
+  // An empty round has nothing to give back, and a new game none of the last one's
+  Panel e("cornhole");
+  e.press(KEEP_NIGHT);
+  CHECK(e.g.round_n == 2 && e.ask(act("back")) != nullptr);
+  e.one();
+  e.press(KEEP_NIGHT);
+  CHECK(e.ask(act("new")) == nullptr && e.ask(act("back")) != nullptr);
+}
+
+// The same button tapped on two phones at once does what one tap does.
+static void test_two_phones() {
+  Panel p("cornhole");
+  p.one(3);
+  KeepArgs round = act("round");
+  round.at = "1";
+  CHECK(p.ask(round) == nullptr && p.ask(round) == nullptr);
+  CHECK(p.is(3, 0) && p.g.round_n == 2);
+  p.two(2);  // the second phone still says round 1: round 2 goes on
+  CHECK(p.ask(round) == nullptr && p.g.round[1] == 2);
+  round.at = "0";
+  CHECK(p.ask(round) != nullptr);
+
+  Panel c("timed");
+  KeepArgs clock = act("clock");
+  clock.on = "1";
+  CHECK(c.ask(clock) == nullptr && c.ask(clock) == nullptr && c.r.running);
+  c.wait(5000);
+  CHECK(c.ask(clock) == nullptr && keep_clock_s(c.g, c.r, c.now) == 595);  // still counting from the first tap
+  clock.on = "0";
+  CHECK(c.ask(clock) == nullptr && c.ask(clock) == nullptr && !c.r.running);
+  clock.on = "2";
+  CHECK(c.ask(clock) != nullptr && !c.r.running);
+
+  Panel n("pingpong");
+  n.one(11);
+  CHECK(n.g.over && n.ask(act("new")) == nullptr && n.ask(act("new")) == nullptr);
+  CHECK(keep_server(n.g) == 1 && n.g.wins[0] == 1);  // the serve changed once
+}
+
+// Whole afternoons of anybody pressing anything: what is kept always makes
+// sense, always reads as JSON, and a round ended and taken back is the round.
+static void test_long_afternoons() {
+  static const char *const kActs[] = {"add", "add", "add", "add", "round", "back", "clock", "reset", "new", "swap", "serve"};
+  uint32_t seed = 12345;
+  auto roll = [&seed](uint32_t n) {
+    seed = seed * 1664525u + 1013904223u;
+    return (seed >> 16) % n;
+  };
+  int wins = 0, backs = 0;
+  for (const KeepRules &rules : kKeepGames) {
+    Panel p(rules.key);
+    for (int i = 0; i < 20000; i++) {
+      const bool was_over = p.g.over;
+      if (roll(3) == 0) {
+        p.press(roll(12) == 0 ? (int) KEEP_NIGHT : 16 + (int) roll(4));
+      } else {
+        KeepArgs a = act(kActs[roll(sizeof(kActs) / sizeof(kActs[0]))]);
+        char n[4];
+        snprintf(n, sizeof(n), "%d", (int) roll(12) - 2);
+        a.side = roll(2) ? "1" : "0";
+        a.n = n;
+        p.ask(a);
+      }
+      p.wait(roll(20000));
+      wins += p.g.over && !was_over;
+      if (!keep_valid(p.g) || !p.g.on) {
+        CHECK(!"a game that makes sense, still on");
+        return;
+      }
+      if (i % 100 == 0) {
+        JsonDocument doc;
+        CHECK(!deserializeJson(doc, p.json()) && doc["undo"].is<bool>());
+      }
+      if (rules.round != 0 && !p.g.over && (p.g.round[0] | p.g.round[1]) != 0) {
+        Panel q = p;
+        q.press(KEEP_NIGHT);
+        if (q.g.undo) {
+          backs++;
+          CHECK(q.ask(act("back")) == nullptr && q.is(p.g.score[0], p.g.score[1]) && q.g.round_n == p.g.round_n &&
+                q.g.round[0] == p.g.round[0] && q.g.round[1] == p.g.round[1] && q.g.over == p.g.over &&
+                q.g.wins[0] == p.g.wins[0] && q.g.wins[1] == p.g.wins[1]);
+        }
+      }
+    }
+  }
+  CHECK(wins > 100 && backs > 1000);  // it was played, not idle
+}
+
 // Horseshoes: two ringers are 6, the most one side makes in an inning.
 static void test_horseshoes() {
   Panel p("horseshoes");
@@ -211,7 +337,7 @@ static void test_clock() {
   p.two();
   p.press(KEEP_NIGHT);
   CHECK(p.wait(601000));
-  CHECK(keep_clock_s(p.g, p.r, p.now) == 0 && p.r.buzzer && p.g.over && p.g.winner == 0);
+  CHECK(keep_clock_s(p.g, p.r, p.now) == 0 && keep_buzzer(p.g, p.r) && p.g.over && p.g.winner == 0);
 
   // Tied when it runs out: the next point wins
   Panel t("timed");
@@ -219,14 +345,19 @@ static void test_clock() {
   t.two(3);
   t.press(KEEP_NIGHT);
   t.wait(600000);
-  CHECK(t.r.buzzer && !t.g.over && !t.r.running);
+  CHECK(keep_buzzer(t.g, t.r) && !t.g.over && !t.r.running);
+  // A power cut here keeps only the game (KeepGame): the next point still wins
+  Panel cut;
+  cut.g = t.g;
+  cut.two();
+  CHECK(cut.g.over && cut.g.winner == 1);
   t.press(KEEP_NIGHT);
   CHECK(!t.r.running);  // nothing left to run
   t.two();
   CHECK(t.g.over && t.g.winner == 1 && t.is(3, 4));
   t.now += 5000;
   t.one();
-  CHECK(!t.g.over && keep_clock_s(t.g, t.r, t.now) == 600 && !t.r.buzzer);
+  CHECK(!t.g.over && keep_clock_s(t.g, t.r, t.now) == 600 && !keep_buzzer(t.g, t.r));
 
   // A game with no clock gets one that counts up, over the 49.7 day wrap too
   Panel u("score");
@@ -423,12 +554,12 @@ static void test_cases() {
       steps++;
       // A form body: + for a space, %23 the only escape used
       const std::string post = step[0].as<const char *>();
-      static const char *const kNames[] = {"do", "game", "to", "by", "mins", "side", "n", "left", "right", "lc", "rc"};
-      std::string v[11];
-      const char *a[11]{};
+      static const char *const kNames[] = {"do", "game", "to", "by", "mins", "side", "n", "left", "right", "lc", "rc", "at", "on"};
+      std::string v[13];
+      const char *a[13]{};
       for (size_t at = 0; at < post.size();) {
         const size_t end = std::min(post.find('&', at), post.size()), eq = post.find('=', at);
-        for (int i = 0; i < 11; i++)
+        for (int i = 0; i < 13; i++)
           if (post.compare(at, eq - at, kNames[i]) == 0) {
             for (size_t k = eq + 1; k < end; k++) {
               const bool hash = post.compare(k, 3, "%23") == 0;
@@ -439,7 +570,7 @@ static void test_cases() {
           }
         at = end + 1;
       }
-      const char *why = p.ask({a[0], a[1], a[2], a[3], a[4], a[5], a[6], {a[7], a[8]}, {a[9], a[10]}});
+      const char *why = p.ask({a[0], a[1], a[2], a[3], a[4], a[5], a[6], {a[7], a[8]}, {a[9], a[10]}, a[11], a[12]});
       JsonDocument doc;
       CHECK(!deserializeJson(doc, p.json()));
       JsonObjectConst want = step[1];
@@ -460,7 +591,7 @@ static void test_cases() {
       CHECK(ok);
     }
   }
-  CHECK(steps == 50);
+  CHECK(steps == 82);
 }
 
 // A game read from flash that a build never wrote is refused.
@@ -530,7 +661,8 @@ static void test_pictures_stay_inside() {
           p.r.ask_ms = what == 1 ? p.now : 0;
           p.r.help_ms = what == 2 ? p.now : 0;
           p.g.over = what == 3;
-          p.r.buzzer = what == 4;
+          p.g.clock = (uint8_t) (what == 4 ? KeepClock::DOWN : KeepClock::UP);
+          p.g.clock_s = what == 4 ? 0 : 5999;
           p.r.touched_ms = p.now;
           keep_draw(s.f, p.g, p.r, p.now);
           CHECK(s.inside());
@@ -609,6 +741,9 @@ int main() {
   test_pingpong();
   test_other_games();
   test_clock();
+  test_round_back();
+  test_two_phones();
+  test_long_afternoons();
   test_off_and_leaving();
   test_remote_start();
   test_requests();

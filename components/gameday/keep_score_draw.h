@@ -250,7 +250,7 @@ inline void keep_draw_board(CelebFrame &f, const KeepGame &g, const KeepRun &r, 
   char mid[16];
   keep_middle(mid, sizeof(mid), g, r, now, f.w >= 128);
   const bool clock = g.clock != (uint8_t) KeepClock::NONE && !g.over;
-  const uint32_t mc = g.over ? kKeepGold : !clock ? kKeepGrey : r.buzzer ? 0xFF3030 : r.running ? kKeepWhite : kKeepGrey;
+  const uint32_t mc = g.over ? kKeepGold : !clock ? kKeepGrey : keep_buzzer(g, r) ? 0xFF3030 : r.running ? kKeepWhite : kKeepGrey;
   if (l.column) {
     const int x0 = l.side, x1 = f.w - l.side - 1;
     if (clock) {
@@ -276,7 +276,7 @@ inline void keep_draw_board(CelebFrame &f, const KeepGame &g, const KeepRun &r, 
   }
 
   // The clock ran out: a red border for a moment
-  if (r.buzzer && now - r.touched_ms < kKeepBuzzMs && (now / 250) % 2 == 0) {
+  if (keep_buzzer(g, r) && now - r.touched_ms < kKeepBuzzMs && (now / 250) % 2 == 0) {
     f.rect(0, 0, f.w - 1, 1, 0xFF2020);
     f.rect(0, f.h - 2, f.w - 1, f.h - 1, 0xFF2020);
     f.rect(0, 0, 1, f.h - 1, 0xFF2020);
@@ -343,7 +343,7 @@ inline uint32_t keep_picture_key(const KeepGame &g, const KeepRun &r, uint32_t n
     k |= keep_clock_s(g, r, now);  // 5,999 at most: 13 bits
   if (r.moved_ms != 0 && now - r.moved_ms < kKeepFlashMs)
     k |= 1u << 16;
-  if (r.buzzer && now - r.touched_ms < kKeepBuzzMs)
+  if (keep_buzzer(g, r) && now - r.touched_ms < kKeepBuzzMs)
     k |= 1u << 17 | ((now / 250) % 2) << 18;
   if (g.over)
     k |= ((now / 500) % 2) << 19;

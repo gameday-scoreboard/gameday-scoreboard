@@ -12,7 +12,8 @@
 //             difference counts: 5 points against 3 is 2 for the first side.
 //             Points go into the round, and ending the round (Next round, the
 //             remote's NIGHT) adds the difference. The most one side can
-//             make in a round caps it.
+//             make in a round caps it. The last round ended can be taken
+//             back, which puts its points in the corners again.
 //   serve     ping-pong's serve changes every two points, and every point
 //             once both sides are a point from the end
 //   clock     minutes to count down from, 0 for none
@@ -96,7 +97,9 @@ struct KeepGame {
   uint16_t clock_s{0};  // seconds on the clock when it last stopped
   char name[2][kKeepNameMax + 1]{};
   uint32_t rgb[2]{};
-  uint8_t spare[8]{};
+  uint8_t last[2]{};  // the points of the round that ended last
+  uint8_t undo{0};    // and that round can still be taken back
+  uint8_t spare[5]{};
 
   const KeepRules &rules() const { return kKeepGames[game < kKeepGameCount ? game : 0]; }
   bool rounds() const { return rules().round != 0; }
@@ -114,7 +117,6 @@ struct KeepRun {
   uint32_t help_ms{0};     // the remote's buttons card went up, 0 when it isn't
   uint32_t moved_ms{0};    // a score moved, for its flash of color
   uint8_t moved{0};        // and whose
-  bool buzzer{false};      // the clock ran out in this game
 };
 
 constexpr uint32_t kKeepRgb[2] = {0xE8303A, 0x2F7BFF};  // red and blue, until somebody picks
@@ -132,7 +134,7 @@ inline void keep_defaults(KeepGame &g) {
 // A game read from flash: true when every field makes sense.
 inline bool keep_valid(const KeepGame &g) {
   return g.on <= 1 && g.game < kKeepGameCount && g.to <= kKeepToMax && (g.by == 1 || g.by == 2) &&
-         g.score[0] <= kKeepScoreMax && g.score[1] <= kKeepScoreMax && g.over <= 1 && g.winner <= 1 && g.serve <= 1 &&
+         g.score[0] <= kKeepScoreMax && g.score[1] <= kKeepScoreMax && g.over <= 1 && g.winner <= 1 && g.undo <= 1 && g.serve <= 1 &&
          g.clock <= (uint8_t) KeepClock::DOWN && g.minutes <= kKeepMinutesMax && g.clock_s <= kKeepClockMaxS &&
          g.name[0][kKeepNameMax] == '\0' && g.name[1][kKeepNameMax] == '\0';
 }
@@ -187,9 +189,14 @@ inline void keep_clock_stop(KeepGame &g, KeepRun &r, uint32_t now) {
   r.running = false;
 }
 
+// The clock ran out in this game. Read from what is saved, so a tie still goes
+// to the next point after a power cut.
+inline bool keep_buzzer(const KeepGame &g, const KeepRun &r) {
+  return g.clock == (uint8_t) KeepClock::DOWN && g.clock_s == 0 && !r.running;
+}
+
 inline void keep_clock_reset(KeepGame &g, KeepRun &r) {
   r.running = false;
-  r.buzzer = false;
   g.clock_s = g.clock == (uint8_t) KeepClock::DOWN ? (uint16_t) (g.minutes * 60) : 0;
 }
 
@@ -213,6 +220,8 @@ inline void keep_clock_toggle(KeepGame &g, KeepRun &r, uint32_t now) {
 }
 
 // ---- The score ----
+
+inline uint8_t keep_clamp(int v, int most) { return (uint8_t) (v < 0 ? 0 : v > most ? most : v); }
 
 // Which side serves (rules().serve): it changes every two points, then every
 // point once both sides are a point from the end.
@@ -241,33 +250,62 @@ inline void keep_check(KeepGame &g, KeepRun &r, uint32_t now) {
     return;
   const uint8_t lead = g.score[0] > g.score[1] ? 0 : 1;
   const int ahead = g.score[lead] - g.score[1 - lead];
-  if ((g.to > 0 && g.score[lead] >= g.to && ahead >= g.by) || r.buzzer)
+  if ((g.to > 0 && g.score[lead] >= g.to && ahead >= g.by) || keep_buzzer(g, r))
     keep_win(g, r, lead, now);
 }
 
-inline uint8_t keep_clamp(int v, int most) { return (uint8_t) (v < 0 ? 0 : v > most ? most : v); }
+inline void keep_moved(KeepRun &r, uint8_t side, uint32_t now) {
+  r.moved = side;
+  r.moved_ms = now == 0 ? 1 : now;
+}
+
+inline void keep_unwin(KeepGame &g) {
+  g.over = 0;
+  if (g.wins[g.winner] > 0)
+    g.wins[g.winner]--;
+}
+
+// The round that ended last is on again, with the points it had. False when
+// there is none, or the next one has points in it already.
+inline bool keep_round_back(KeepGame &g, KeepRun &r, uint32_t now) {
+  if (!g.rounds() || !g.undo || g.round[0] != 0 || g.round[1] != 0)
+    return false;
+  if (g.over)
+    keep_unwin(g);
+  const int net = (int) g.last[0] - (int) g.last[1];
+  const uint8_t side = net > 0 ? 0 : 1;
+  g.score[side] = keep_clamp(g.score[side] - (net > 0 ? net : -net), kKeepScoreMax);
+  g.round[0] = g.last[0];
+  g.round[1] = g.last[1];
+  if (g.round_n > 1)
+    g.round_n--;
+  g.undo = 0;
+  keep_moved(r, side, now);
+  return true;
+}
 
 // n points to a side, or taken back when n is negative. In a game played in
 // rounds they go to the round, and a take back with nothing in the round
-// comes off the score. Taking back the winning point puts the game back on.
+// comes off the score. Taking back the winning point puts the game back on,
+// and in a game won by a round it is that round that comes back.
 inline void keep_add(KeepGame &g, KeepRun &r, uint8_t side, int n, uint32_t now) {
   side &= 1;
   if (g.over) {
     if (n >= 0)
       return;  // the next game starts with keep_new, not a stray point
-    g.over = 0;
-    if (g.wins[g.winner] > 0)
-      g.wins[g.winner]--;
+    if (keep_round_back(g, r, now))
+      return;
+    keep_unwin(g);
   }
   const uint8_t was_score = g.score[side], was_round = g.round[side];
   if (g.rounds() && (n > 0 || g.round[side] > 0))
     g.round[side] = keep_clamp(g.round[side] + n, g.rules().round);
   else
     g.score[side] = keep_clamp(g.score[side] + n, kKeepScoreMax);
-  if (g.score[side] != was_score || g.round[side] != was_round) {
-    r.moved = side;
-    r.moved_ms = now == 0 ? 1 : now;
-  }
+  if (g.score[side] != was_score)
+    g.undo = 0;  // the score isn't what that round left any more
+  if (g.score[side] != was_score || g.round[side] != was_round)
+    keep_moved(r, side, now);
   keep_check(g, r, now);
 }
 
@@ -276,14 +314,18 @@ inline void keep_round(KeepGame &g, KeepRun &r, uint32_t now) {
   if (!g.rounds() || g.over)
     return;
   const int net = (int) g.round[0] - (int) g.round[1];
+  const uint8_t side = net > 0 ? 0 : 1;
+  const int score = g.score[side] + (net > 0 ? net : -net);
+  // At the most a score or the round's number can be, there is no way back.
+  g.undo = score <= kKeepScoreMax && g.round_n < 99 && (g.round[0] | g.round[1]) != 0;
+  g.last[0] = g.round[0];
+  g.last[1] = g.round[1];
   g.round[0] = g.round[1] = 0;
   if (g.round_n < 99)
     g.round_n++;
   if (net != 0) {
-    const uint8_t side = net > 0 ? 0 : 1;
-    g.score[side] = keep_clamp(g.score[side] + (net > 0 ? net : -net), kKeepScoreMax);
-    r.moved = side;
-    r.moved_ms = now == 0 ? 1 : now;
+    g.score[side] = keep_clamp(score, kKeepScoreMax);
+    keep_moved(r, side, now);
   }
   keep_check(g, r, now);
 }
@@ -294,9 +336,16 @@ inline void keep_new(KeepGame &g, KeepRun &r) {
   g.score[0] = g.score[1] = g.round[0] = g.round[1] = 0;
   g.round_n = 1;
   g.over = 0;
+  g.undo = 0;
   g.serve ^= 1;
   r.moved_ms = 0;
   keep_clock_reset(g, r);
+}
+
+// Nobody has scored, ended a round or run the clock since the game began.
+inline bool keep_fresh(const KeepGame &g, const KeepRun &r) {
+  return !g.over && !r.running && g.round_n == 1 && (g.score[0] | g.score[1] | g.round[0] | g.round[1]) == 0 &&
+         g.clock_s == (g.clock == (uint8_t) KeepClock::DOWN ? g.minutes * 60 : 0);
 }
 
 // The two sides change ends, everything with them.
@@ -305,6 +354,7 @@ inline void keep_swap(KeepGame &g) {
   for (int i = 0; i < 2; i++) {
     g.score[i] = was.score[1 - i];
     g.round[i] = was.round[1 - i];
+    g.last[i] = was.last[1 - i];
     g.wins[i] = was.wins[1 - i];
     g.rgb[i] = was.rgb[1 - i];
     memcpy(g.name[i], was.name[1 - i], sizeof(g.name[i]));
@@ -349,7 +399,6 @@ inline bool keep_tick(KeepGame &g, KeepRun &r, uint32_t now) {
   bool changed = false;
   if (r.running && g.clock == (uint8_t) KeepClock::DOWN && keep_clock_s(g, r, now) == 0) {
     keep_clock_stop(g, r, now);
-    r.buzzer = true;
     r.touched_ms = now;
     keep_check(g, r, now);  // a tie plays on: the next point wins
     changed = true;
@@ -429,6 +478,7 @@ struct KeepArgs {
   const char *to{nullptr}, *by{nullptr}, *mins{nullptr};
   const char *side{nullptr}, *n{nullptr};
   const char *name[2]{}, *rgb[2]{};
+  const char *at{nullptr}, *on{nullptr};
 };
 
 // A whole number from lo to hi; false for anything else.
@@ -448,7 +498,13 @@ inline bool keep_int(const char *v, int lo, int hi, int &out) {
 //   do=start  game=, and optionally to=, by=, mins= (0 for no clock) in place
 //             of that game's own
 //   do=add    side=0 or 1, n=-9 to 9
-//   do=round, clock, reset (the clock back to its start), new, swap, end
+//   do=round  at= is the round it ends: nothing when that one is over already
+//   do=back   the round that ended last is on again
+//   do=clock  on=1 or 0, or left out to turn it over
+//   do=reset (the clock back to its start), new, swap, end
+// at= and on= are for two phones tapping the same button at once: the second
+// tap finds it done. For the same reason new does nothing to a game nobody has
+// scored in yet.
 //   do=serve  side= serves first
 //   do=names  (or with any other) left=, right=, lc=, rc= (RRGGBB)
 inline const char *keep_request(KeepGame &g, KeepRun &r, const KeepArgs &a, uint32_t now) {
@@ -479,9 +535,13 @@ inline const char *keep_request(KeepGame &g, KeepRun &r, const KeepArgs &a, uint
   } else if (!is("names")) {
     if (!g.on)
       return "Start a game first.";
-    int side = 0, n = 0;
+    int side = 0, n = 0, at = g.round_n, on = !r.running;
     if ((is("add") || is("serve")) && !keep_int(a.side, 0, 1, side))
       return "side is 0 or 1.";
+    if (a.at != nullptr && !keep_int(a.at, 1, 99, at))
+      return "at is the round to end, 1 to 99.";
+    if (a.on != nullptr && !keep_int(a.on, 0, 1, on))
+      return "on is 1 or 0.";
     if (is("add")) {
       if (!keep_int(a.n, -9, 9, n) || n == 0)
         return "n is 1 to 9, or -1 to -9 to take points back.";
@@ -493,13 +553,19 @@ inline const char *keep_request(KeepGame &g, KeepRun &r, const KeepArgs &a, uint
       if (keep_server(g) != side)
         g.serve ^= 1;
     } else if (is("round")) {
-      keep_round(g, r, now);
+      if (at == g.round_n)
+        keep_round(g, r, now);
+    } else if (is("back")) {
+      if (!keep_round_back(g, r, now))
+        return "There's no round to take back.";
     } else if (is("clock")) {
-      keep_clock_toggle(g, r, now);
+      if ((on != 0) != r.running)
+        keep_clock_toggle(g, r, now);
     } else if (is("reset")) {
       keep_clock_reset(g, r);
     } else if (is("new")) {
-      keep_new(g, r);
+      if (!keep_fresh(g, r))
+        keep_new(g, r);
     } else if (is("swap")) {
       keep_swap(g);
     } else if (is("end")) {
@@ -526,8 +592,8 @@ inline const char *keep_request(KeepGame &g, KeepRun &r, const KeepArgs &a, uint
 inline const char *keep_state_json(bool up) { return up ? "{\"on\":true}" : "{\"on\":false}"; }
 
 // GET /gameday/keep, and every POST's answer. A name can hold a quote or a
-// backslash, the only two of its letters JSON escapes. 420 bytes at most.
-constexpr size_t kKeepJsonMax = 448;
+// backslash, the only two of its letters JSON escapes. 435 bytes at most.
+constexpr size_t kKeepJsonMax = 464;
 inline size_t keep_json(char *out, size_t size, const KeepGame &g, const KeepRun &r, uint32_t now) {
   char name[2][2 * kKeepNameMax + 1];
   for (int i = 0; i < 2; i++) {
@@ -542,12 +608,13 @@ inline size_t keep_json(char *out, size_t size, const KeepGame &g, const KeepRun
   const int serve = g.rules().serve && !g.over ? keep_server(g) : -1;
   const int n = snprintf(
       out, size,
-      "{\"on\":%s,\"game\":\"%s\",\"to\":%u,\"by\":%u,\"mins\":%u,\"rounds\":%s,\"round\":%u,\"over\":%s,"
+      "{\"on\":%s,\"game\":\"%s\",\"to\":%u,\"by\":%u,\"mins\":%u,\"rounds\":%s,\"round\":%u,\"undo\":%s,\"over\":%s,"
       "\"winner\":%d,\"serve\":%d,\"clock\":%d,\"running\":%s,\"sides\":["
       "{\"name\":\"%s\",\"rgb\":\"%06X\",\"score\":%u,\"round\":%u,\"wins\":%u},"
       "{\"name\":\"%s\",\"rgb\":\"%06X\",\"score\":%u,\"round\":%u,\"wins\":%u}]}",
       g.on ? "true" : "false", g.rules().key, (unsigned) g.to, (unsigned) g.by, (unsigned) g.minutes,
-      g.rounds() ? "true" : "false", (unsigned) g.round_n, g.over ? "true" : "false", g.over ? (int) g.winner : -1,
+      g.rounds() ? "true" : "false", (unsigned) g.round_n,
+      g.undo && (g.round[0] | g.round[1]) == 0 ? "true" : "false", g.over ? "true" : "false", g.over ? (int) g.winner : -1,
       serve, g.clock == (uint8_t) KeepClock::NONE ? -1 : (int) keep_clock_s(g, r, now), r.running ? "true" : "false",
       name[0], (unsigned) (g.rgb[0] & 0xFFFFFF), (unsigned) g.score[0], (unsigned) g.round[0], (unsigned) g.wins[0],
       name[1], (unsigned) (g.rgb[1] & 0xFFFFFF), (unsigned) g.score[1], (unsigned) g.round[1], (unsigned) g.wins[1]);

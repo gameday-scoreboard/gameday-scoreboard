@@ -780,6 +780,7 @@ void GamedayComponent::setup() {
   if (this->prefs11_.held > 4)
     this->prefs11_.held = 0;
   this->load_msg_();
+  this->load_keep_();
   this->load_nick_();
   this->load_hook_();
   this->load_wx_();
@@ -788,7 +789,6 @@ void GamedayComponent::setup() {
   this->load_golf_page_();
   this->load_ufc_();
   this->load_sport_();
-  this->load_keep_();
   this->pref_boot_ = global_preferences->make_preference<PrefsBoot>(fnv1_hash("gameday_prefs_boot_v1"));
   if (!this->pref_boot_.load(&this->prefs_boot_) || this->prefs_boot_.addr > 1)
     this->prefs_boot_ = PrefsBoot{};
@@ -3004,7 +3004,7 @@ void GamedayComponent::dump_config() {
 
 void GamedayComponent::on_shutdown() {
   ::espn::boot_log_planned(boot_log);
-  bool sync = this->save_keep_();  // a score from the last few seconds
+  bool sync = false;
   // An effect picked just before Reboot or an install, still waiting out
   // kFxKeepMs (fx_kept.h), is kept too. Factory Reset stops every save
   // until the restart, so there the save fails and the log says so.
@@ -3029,6 +3029,8 @@ void GamedayComponent::on_shutdown() {
     sync = true;
   }
 #endif
+  if (this->save_keep_())  // a score from the last few seconds
+    sync = true;
   if (sync && !global_preferences->sync())
     fx_ok = false;
   if (fx_ok) {

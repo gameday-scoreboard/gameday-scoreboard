@@ -7877,10 +7877,19 @@ test("Keep score: a cornhole game from the start form to the next game", async (
   const end = page.getByRole("button", { name: "End round: DAD +4" });
   await end.click();
   await expect(page.locator(".keepscore").first()).toHaveText("4");
+  await expect.poll(() => keeps(request)).toContainEqual({ do: "round", at: "1" });
+  // Too soon: the round comes back with its points, and ends again
+  await page.getByRole("button", { name: "Take round 1 back" }).click();
+  await expect(page.locator(".keepunder").first()).toHaveText("+5 this round");
+  await expect(page.locator(".keepscore").first()).toHaveText("0");
+  await expect(page.getByRole("button", { name: /^Take round/ })).toHaveCount(0);
+  await end.click();
   await page.getByRole("button", { name: "Add 1 to DAD" }).click();
   await page.getByRole("button", { name: "End round: DAD +1" }).click();
   await expect(page.locator("#keepLine")).toHaveText("DAD won");
   await expect(page.locator(".keepadd")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Take 1 back from DAD" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Take round 2 back" })).toBeVisible();
   await expect(page.locator(".keepunder").first()).toHaveText("1 game");
   await page.getByRole("button", { name: "Next game" }).click();
   await expect(page.locator(".keepscore").first()).toHaveText("0");
@@ -7903,6 +7912,11 @@ test("Keep score follows a game started and scored somewhere else", async ({ pag
   await request.post("/gameday/keep", { form: { do: "add", side: "0", n: "2" } });
   await expect(page.locator(".keepscore").first()).toHaveText("2");
   await expect(page.locator(".keepbar").last()).toHaveAttribute("aria-label", "ALEX serves");
+  // The clock's button says which way it goes, so a second phone's tap can't turn it back
+  await page.getByRole("button", { name: "Start the clock" }).click();
+  await expect.poll(() => keeps(request)).toContainEqual({ do: "clock", on: "1" });
+  await page.getByRole("button", { name: "Stop the clock" }).click();
+  await expect.poll(() => keeps(request)).toContainEqual({ do: "clock", on: "0" });
   await request.post("/gameday/keep", { form: { do: "end" } });
   await expect(page.locator("#keepSetup")).toBeVisible();
 });

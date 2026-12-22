@@ -642,9 +642,12 @@ script:
                          improv::STATE_PROVISIONING) ||
                     (esp32_ble_server::global_ble_server != nullptr &&
                      esp32_ble_server::global_ble_server->get_connected_client_count() > 0);
+                facts.playing = id(gameday_ctl).keep_playing();
                 const espn::OfflineTick tick = espn::offline_tick(facts, id(gd_offline_seconds));
                 if (tick.step == espn::OfflineStep::APP_HOLD && id(gd_offline_seconds) > 0)
                   ESP_LOGI("wifi", "App connected, holding the offline restart");
+                if (tick.step == espn::OfflineStep::PLAY_HOLD && id(gd_offline_seconds) > 0)
+                  ESP_LOGI("wifi", "Somebody is keeping score, holding the offline restart");
                 if (tick.step == espn::OfflineStep::COUNT || tick.step == espn::OfflineStep::RESTART)
                   ESP_LOGW("wifi", "Offline for %d s", tick.counted);
                 id(gd_offline_seconds) = tick.kept();

@@ -864,6 +864,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // is up, false for one that does what it always does; keep_busy says a
   // page somebody asked for by hand needs the screen, on the "keep" action.
   bool keep_up() const { return this->keep_.up.load(); }
+  // Somebody changed the game in the last ten minutes (offline_restart.h).
+  bool keep_playing() const {
+    return this->keep_up() && millis() - this->keep_.changed_ms.load() < ::espn::kKeepOverMs;
+  }
   bool keep_remote(uint8_t button);
   void keep_busy(bool busy) { this->keep_.busy = busy; }
   // The controller the build is for (gameday-common.yaml, ${variant}):
@@ -1122,6 +1126,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool unsaved{false};
     bool busy{false};  // a held button, the FCC information or setup has the screen
     bool was_over{false};
+    uint32_t saved_ms{0};  // save_keep_ last looked
     uint32_t asked_ms{0};
     uint32_t px_tried_ms{0};
     uint32_t drawn{0};  // keep_picture_key of the picture on the canvas, 0 for none

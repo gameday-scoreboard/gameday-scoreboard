@@ -4042,7 +4042,7 @@ const homeColleges = (state) => {
     if ($("#keepLine").textContent !== line) $("#keepLine").textContent = line;
     keepNameRows($("#keepNames2"), keepSaveNames);
     // The rest only when it changed, so a tap never lands on a button being redrawn.
-    const sig = JSON.stringify([K.game, K.sides, K.over, K.winner, K.serve, K.running, K.clock >= 0, K.round]);
+    const sig = JSON.stringify([K.game, K.sides, K.over, K.winner, K.serve, K.running, K.clock >= 0, K.round, K.undo]);
     if (sig === keepSig) return;
     keepSig = sig;
     const host = $("#keepSides");
@@ -4068,16 +4068,18 @@ const homeColleges = (state) => {
       }
       const back = keepBtn("\u2212" + 1, { do: "add", side: i, n: -1 }, "keepback");
       back.setAttribute("aria-label", "Take 1 back from " + side.name);
-      if (!K.over || K.winner === i) pad.appendChild(back);
+      // A game won by a round takes the round back, under both sides.
+      if (!K.over || (K.winner === i && !K.undo)) pad.appendChild(back);
       box.appendChild(pad);
       host.appendChild(box);
     });
     const acts = $("#keepActs");
     acts.textContent = "";
-    if (K.rounds && !K.over) acts.appendChild(keepBtn("End round: " + (lead ? names[lead > 0 ? 0 : 1] + " +" + Math.abs(lead) : "no points"), { do: "round" }, "primary"));
+    if (K.rounds && !K.over) acts.appendChild(keepBtn("End round: " + (lead ? names[lead > 0 ? 0 : 1] + " +" + Math.abs(lead) : "no points"), { do: "round", at: K.round }, "primary"));
     if (K.over) acts.appendChild(keepBtn("Next game", { do: "new" }, "primary"));
+    if (K.undo) acts.appendChild(keepBtn("Take round " + (K.round - 1) + " back", { do: "back" }));
     if (!K.over) {
-      acts.appendChild(keepBtn(K.running ? "Stop the clock" : "Start the clock", { do: "clock" }));
+      acts.appendChild(keepBtn(K.running ? "Stop the clock" : "Start the clock", { do: "clock", on: K.running ? 0 : 1 }));
       if (K.clock >= 0) acts.appendChild(keepBtn("Reset the clock", { do: "reset" }));
       if (K.serve >= 0) acts.appendChild(keepBtn(names[1 - K.serve] + " serves", { do: "serve", side: 1 - K.serve }));
       acts.appendChild(keepBtn("Start over", { do: "new" }));

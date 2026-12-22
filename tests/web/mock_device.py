@@ -868,7 +868,7 @@ def keep_reset():
     KEEP.clear()
     KEEP.update(on=False, game=KEEP_GAMES[0], to=0, by=1, mins=0, score=[0, 0], round=[0, 0], wins=[0, 0], round_n=1,
                 over=False, winner=0, serve=0, name=["HOME", "AWAY"], rgb=["E8303A", "2F7BFF"],
-                clock=-1, since=None, buzzer=False)
+                clock=-1, since=None, last=[0, 0], undo=False)
 
 
 def keep_clock():
@@ -887,7 +887,7 @@ def keep_server():
 def keep_doc():
     k = KEEP
     return {"on": k["on"], "game": k["game"][0], "to": k["to"], "by": k["by"], "mins": k["mins"],
-            "rounds": k["game"][3] > 0, "round": k["round_n"], "over": k["over"],
+            "rounds": k["game"][3] > 0, "round": k["round_n"], "undo": k["undo"] and not any(k["round"]), "over": k["over"],
             "winner": k["winner"] if k["over"] else -1,
             "serve": keep_server() if k["game"][4] and not k["over"] else -1,
             "clock": keep_clock(), "running": k["since"] is not None,
@@ -899,11 +899,32 @@ def keep_stop():
     KEEP["clock"], KEEP["since"] = keep_clock(), None
 
 
+def keep_buzzer():
+    return KEEP["mins"] > 0 and KEEP["clock"] == 0 and KEEP["since"] is None
+
+
+def keep_unwin():
+    KEEP["over"] = False
+    KEEP["wins"][KEEP["winner"]] -= 1
+
+
+def keep_round_back():
+    k = KEEP
+    if not k["undo"] or any(k["round"]):
+        return False
+    if k["over"]:
+        keep_unwin()
+    net = k["last"][0] - k["last"][1]
+    k["score"][0 if net > 0 else 1] -= abs(net)
+    k.update(round=list(k["last"]), round_n=k["round_n"] - 1, undo=False)
+    return True
+
+
 def keep_check():
     k = KEEP
     lead = 0 if k["score"][0] > k["score"][1] else 1
     ahead = k["score"][lead] - k["score"][1 - lead]
-    if k["over"] or ahead == 0 or not (k["to"] and k["score"][lead] >= k["to"] and ahead >= k["by"] or k["buzzer"]):
+    if k["over"] or ahead == 0 or not (k["to"] and k["score"][lead] >= k["to"] and ahead >= k["by"] or keep_buzzer()):
         return
     keep_stop()
     k["over"], k["winner"] = True, lead
@@ -912,7 +933,7 @@ def keep_check():
 
 def keep_new():
     k = KEEP
-    k.update(score=[0, 0], round=[0, 0], round_n=1, over=False, serve=1 - k["serve"], since=None, buzzer=False)
+    k.update(score=[0, 0], round=[0, 0], round_n=1, over=False, serve=1 - k["serve"], since=None, undo=False)
     k["clock"] = k["mins"] * 60 if k["mins"] else 0 if k["clock"] >= 0 else -1
 
 
@@ -950,40 +971,56 @@ def keep_request(q):
         side, n = whole("side", 0, 1), whole("n", -9, 9)
         if act in ("add", "serve") and side is None:
             return "side is 0 or 1."
+        at, on = whole("at", 1, 99), whole("on", 0, 1)
+        if "at" in q and at is None:
+            return "at is the round to end, 1 to 99."
+        if "on" in q and on is None:
+            return "on is 1 or 0."
+        on = None if on is None else on == 1
         if act == "add":
             if not n:
                 return "n is 1 to 9, or -1 to -9 to take points back."
             if k["over"] and n > 0:
                 return "This game is over. Start the next one, or take the last point back."
             if k["over"]:
-                k["over"] = False
-                k["wins"][k["winner"]] -= 1
+                if keep_round_back():
+                    return None
+                keep_unwin()
             if k["game"][3] and (n > 0 or k["round"][side]):
                 k["round"][side] = min(k["game"][3], max(0, k["round"][side] + n))
             else:
-                k["score"][side] = min(199, max(0, k["score"][side] + n))
+                was = k["score"][side]
+                k["score"][side] = min(199, max(0, was + n))
+                k["undo"] = k["undo"] and k["score"][side] == was
             keep_check()
         elif act == "serve":
             k["serve"] ^= keep_server() != side
         elif act == "round":
-            if k["game"][3] and not k["over"]:
+            if k["game"][3] and not k["over"] and at in (None, k["round_n"]):
                 net = k["round"][0] - k["round"][1]
                 k["score"][0 if net > 0 else 1] += abs(net)
-                k["round"], k["round_n"] = [0, 0], k["round_n"] + 1
+                k.update(last=k["round"], undo=any(k["round"]), round=[0, 0], round_n=k["round_n"] + 1)
                 keep_check()
+        elif act == "back":
+            if not keep_round_back():
+                return "There's no round to take back."
         elif act == "clock":
-            if k["since"] is not None:
+            if on == (k["since"] is not None):
+                pass
+            elif k["since"] is not None:
                 keep_stop()
             elif not k["over"]:
                 k["clock"] = max(0, k["clock"])
                 if not k["mins"] or k["clock"]:
                     k["since"] = time.time()
         elif act == "reset":
-            k.update(since=None, buzzer=False, clock=k["mins"] * 60 if k["mins"] else min(0, k["clock"]))
+            k.update(since=None, clock=k["mins"] * 60 if k["mins"] else min(0, k["clock"]))
         elif act == "new":
-            keep_new()
+            fresh = k["round_n"] == 1 and not any(k["score"] + k["round"]) and k["clock"] in (-1, k["mins"] * 60)
+            if k["over"] or k["since"] is not None or not fresh:
+                keep_new()
         elif act == "swap":
-            for a in ("score", "round", "wins", "name", "rgb"):
+            for a in ("score", "round", "last", "wins", "name", "rgb"):
                 k[a].reverse()
             k["winner"], k["serve"] = 1 - k["winner"], 1 - k["serve"]
         elif act == "end":

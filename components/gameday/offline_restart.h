@@ -20,7 +20,9 @@
 //   itself if the new one fails.
 // The Game Day app connected over Bluetooth, or handing over a network, holds
 // it too and starts the minute over, so a restart never cuts off an owner
-// picking a network or typing a password.
+// picking a network or typing a password. So does a game people are keeping
+// score of on the panel (keep_score.h), which a restart would take off the
+// screen in the middle of a point.
 //
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 
@@ -37,11 +39,13 @@ struct OfflineFacts {
   bool ever_connected;  // on its network at some point this boot
   bool switching;       // a switch to another network is running
   bool app;             // the app is connected over Bluetooth or handing over a network
+  bool playing{false};  // somebody is keeping score on the panel
 };
 
 enum class OfflineStep : uint8_t {
   CLEAR,     // nothing to count: the count goes back to 0
   APP_HOLD,  // the app holds it: the count goes back to 0
+  PLAY_HOLD,  // a game holds it, the same way
   COUNT,     // another 10 s off Wi-Fi, short of the minute
   RESTART,   // a minute off Wi-Fi: restart
 };
@@ -60,6 +64,8 @@ inline OfflineTick offline_tick(const OfflineFacts &f, int seconds) {
     return {OfflineStep::CLEAR, 0};
   if (f.app)
     return {OfflineStep::APP_HOLD, 0};
+  if (f.playing)
+    return {OfflineStep::PLAY_HOLD, 0};
   const int counted = seconds + OFFLINE_TICK_S;
   return {counted >= OFFLINE_RESTART_S ? OfflineStep::RESTART : OfflineStep::COUNT, counted};
 }

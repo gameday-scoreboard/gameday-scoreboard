@@ -29,6 +29,8 @@ const char *const TAG = "gameday.keep";
 // A game being played is saved this long after its last change, so a run of
 // points is one write to flash.
 constexpr uint32_t kKeepSaveMs = 4000;
+// A running clock is saved this often, so a power cut costs it a minute at most.
+constexpr uint32_t kKeepClockSaveMs = 60000;
 constexpr uint32_t kKeepFrameMs = 33;
 // How often the main loop asks the pages whether something somebody asked
 // for by hand (a held button, the FCC information, setup) needs the screen.
@@ -53,12 +55,13 @@ bool GamedayComponent::save_keep_() {
   KeepGame g;
   {
     std::lock_guard<std::mutex> lock(k.mutex);
-    if (memcmp(&k.g, &k.saved, sizeof(k.g)) == 0)
-      return false;
-    k.saved = k.g;
     g = k.g;
     g.clock_s = (uint16_t) ::espn::keep_clock_s(k.g, k.run, millis());
   }
+  k.saved_ms = millis();
+  if (memcmp(&g, &k.saved, sizeof(g)) == 0)
+    return false;
+  k.saved = g;
   k.pref.save(&g);
   return true;
 }
@@ -75,14 +78,14 @@ void GamedayComponent::handle_keep_(AsyncWebServerRequest *request) {
   const char *why = nullptr;
   char body[::espn::kKeepJsonMax];
   if (request->method() == HTTP_POST) {
-    static const char *const kNames[] = {"do", "game", "to", "by", "mins", "side", "n", "left", "right", "lc", "rc"};
-    std::string v[11];
-    const char *p[11];
-    for (int i = 0; i < 11; i++) {
+    static const char *const kNames[] = {"do", "game", "to", "by", "mins", "side", "n", "left", "right", "lc", "rc", "at", "on"};
+    std::string v[13];
+    const char *p[13];
+    for (int i = 0; i < 13; i++) {
       v[i] = request->arg(kNames[i]);
       p[i] = v[i].empty() ? nullptr : v[i].c_str();
     }
-    const ::espn::KeepArgs a{p[0], p[1], p[2], p[3], p[4], p[5], p[6], {p[7], p[8]}, {p[9], p[10]}};
+    const ::espn::KeepArgs a{p[0], p[1], p[2], p[3], p[4], p[5], p[6], {p[7], p[8]}, {p[9], p[10]}, p[11], p[12]};
     std::lock_guard<std::mutex> lock(k.mutex);
     const bool was_on = k.g.on;
     why = ::espn::keep_request(k.g, k.run, a, millis());
@@ -117,8 +120,12 @@ void GamedayComponent::keep_start_remote_() {
 
 bool GamedayComponent::keep_remote(uint8_t button) {
   KeepScreen &k = this->keep_;
-  if (!k.up.load())
-    return false;
+  {
+    // The game itself, not k.up: that one turns a loop after a phone starts it.
+    std::lock_guard<std::mutex> lock(k.mutex);
+    if (!k.g.on)
+      return false;
+  }
   if (this->screen_dark()) {
     // Nobody can see the score: a numbered button lights the panel and
     // scores nothing. ON, OFF, NIGHT and the brightness do what they always do.
@@ -162,7 +169,8 @@ void GamedayComponent::keep_tick_() {
     r = k.run;
   }
   k.unsaved = k.unsaved || changed;
-  if (k.unsaved && (!g.on || now - k.changed_ms.load() >= kKeepSaveMs)) {
+  if ((k.unsaved && (!g.on || now - k.changed_ms.load() >= kKeepSaveMs)) ||
+      (r.running && now - k.saved_ms >= kKeepClockSaveMs)) {
     k.unsaved = false;
     if (this->save_keep_())
       this->sync_prefs_();
