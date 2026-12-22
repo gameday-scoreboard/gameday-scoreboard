@@ -132,15 +132,19 @@ SELFTEST = {
     "good_global": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
                     "script:\n  - id: s1\n    then:\n      - lambda: 'id(gameday_ctl).sync_soon();'\n"
                     "interval:\n  - interval: 1s\n    then:\n      - lambda: 'id(g1) = true; id(s1).execute();'\n", 0),
+    # The bad number again, in the copy of a remote package a local build leaves: not ours, skipped.
+    "esphome_copy": ("number:\n  - platform: template\n    id: n1\n    restore_value: yes\n"
+                     "    set_action:\n      - lambda: 'x = 1;'\n", 0, ".esphome/packages/0a1b/t.yaml"),
 }
 
 
 def selftest():
     bad = 0
-    for name, (yaml, want) in SELFTEST.items():
+    for name, (yaml, want, *where) in SELFTEST.items():
         with tempfile.TemporaryDirectory() as d:
-            (Path(d) / "firmware").mkdir()
-            (Path(d) / "firmware" / "t.yaml").write_text(yaml, encoding="utf-8")
+            path = Path(d) / "firmware" / (where[0] if where else "t.yaml")
+            path.parent.mkdir(parents=True)
+            path.write_text(yaml, encoding="utf-8")
             got = len(check(Path(d)))
         print(f"{'ok ' if got == want else 'BAD'}  {name}: {got} found, want {want}")
         bad += got != want
