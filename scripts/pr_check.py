@@ -205,9 +205,12 @@ def docs_named(pr):
     pr.into_dev()
     dc = docs_coverage
     pages = [p for p in pr.files(dc.PAGES) if p.endswith((".md", ".mdx"))]
-    got = pr.read([dc.APP_JS, dc.SET_KEYS, dc.ALLOW, *pages])
+    # No allowlist is an empty one, as docs_coverage.py reads a checkout.
+    allow = pr.files(dc.ALLOW)
+    got = pr.read([dc.APP_JS, dc.SET_KEYS, *allow, *pages])
     problems = dc.problems(got[dc.APP_JS], json.loads(got[dc.SET_KEYS]),
-                           {p[len(dc.PAGES) + 1:]: got[p] for p in pages}, json.loads(got[dc.ALLOW]))
+                           {p[len(dc.PAGES) + 1:]: got[p] for p in pages},
+                           json.loads(got[dc.ALLOW]) if allow else {})
     if problems:
         raise Bad(*problems)
     return "Every device page row and set key is on a page, or allowlisted with a reason."
@@ -412,6 +415,7 @@ def selftest():
         ("next release note", {dc.PAGES + "/page.md": start[dc.PAGES + "/page.md"] + NEXT_RELEASE}, "", {}, ["docs"]),
         ("released section edited", {"CHANGELOG.md": log.replace("Old.", "New.")}, "", {}, ["changelog"]),
         ("undocumented set key", {dc.SET_KEYS: '["night", "big"]\n'}, ok, {}, ["docs-named"]),
+        ("allowlist deleted", {dc.ALLOW: None}, ok, {}, []),
         ("private note", {"plans/x.md": "x\n"}, "", {}, ["private-notes"]),
         ("ticket branch", doc, "", {"head_name": "card-12-x"}, ["branch-name"]),
         ("Showing option", {"firmware/pages/f1.yaml": page.replace("Clock", "F1")}, none, {}, ["showing"]),
@@ -434,6 +438,9 @@ def selftest():
 
             def commit(files):
                 for p, body in files.items():
+                    if body is None:
+                        Path(p).unlink()
+                        continue
                     Path(p).parent.mkdir(parents=True, exist_ok=True)
                     Path(p).write_text(body, encoding="utf-8", newline="\n")
                 git("add", "-A")
@@ -502,7 +509,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("rules", nargs="*", metavar="rule", help="only these rules: " + ", ".join(RULES))
     ap.add_argument("--base", default="origin/dev", help="commit the PR merges into")
-    ap.add_argument("--base-name", help="the base branch's name (default: --base without origin/)")
+    ap.add_argument("--base-name", help="the base branch's name (default: --base without its remote, so upstream/dev is dev)")
     ap.add_argument("--head", default="HEAD", help="commit the PR is made of")
     ap.add_argument("--head-name", help="the head branch's name (default: the branch checked out)")
     ap.add_argument("--body-file", help="the PR description (default: BODY from the environment)")
