@@ -1,0 +1,348 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
+// Two or four games on one screen: which games are up and where, and when
+// each is read. The component (games_page.cpp) lists the games there are and
+// hands in each read; game_tiles.h picks among them, and this keeps the
+// screen steady: a new game goes up once it has been read, the one it
+// replaces staying until then, and the big place changes hands in a trade.
+//
+// Pure, with no ESPHome includes, so the host tests compile it directly
+// (tests/test_games_feed.cpp). It lives in PSRAM, and nothing here allocates.
+#pragma once
+
+#include <array>
+#include <cstdint>
+
+#include "games_board.h"
+
+namespace espn {
+
+// Games it chooses among: a college Saturday has sixty, the ones past this
+// being the least worth showing or already over (the callers list the best
+// first).
+constexpr size_t kGamesCandMax = 48;
+// Games it keeps a read of: the ones on the screen and the ones coming.
+constexpr size_t kGamesPool = 8;
+// How often a live game is read: the big one, and the rest. The board's own
+// game is read by the board.
+constexpr uint32_t kGamesHotMs = 10u * 1000, kGamesLiveMs = 20u * 1000;
+constexpr uint32_t kGamesSoonMs = 60u * 1000, kGamesLaterMs = 5u * 60 * 1000;
+constexpr uint32_t kGamesFailMs = 15u * 1000;
+// A score after a longer gap than this between two reads is old news.
+constexpr uint32_t kGamesFreshMs = 90u * 1000;
+// A row's own show plays this far before its game takes the big place.
+constexpr uint32_t kGamesTradeMs = 2300;
+
+// How many games the panel shows at once: 1, 2 or 4.
+inline uint8_t games_at_once(int v) { return v == 2 || v == 4 ? (uint8_t) v : 1; }
+
+struct GamesCand {
+  TileGame t;
+  uint8_t league{0};
+  uint32_t away_id{0}, home_id{0};
+};
+
+// A game it has read, or is about to.
+struct GamesRead {
+  GamesCand c;
+  Spot spot;
+  bool ok{false};          // spot is a read of it
+  uint8_t fails{0};        // reads failed in a row
+  uint32_t read_ms{0};     // the last try
+  uint32_t scored_ms{0};   // the last score seen, 0 for none
+  uint32_t final_ms{0};    // when it was seen to end, 0 if it was over at its first read
+  char logo[2][160]{};     // the two logos' addresses, made at the first read
+};
+
+struct GamesFeed {
+  std::array<GamesCand, kGamesCandMax> cand;
+  size_t cands{0};
+  std::array<GamesRead, kGamesPool> pool;
+  std::array<uint32_t, kTilesMax> want{};  // the games picked, by event
+  // The games on the screen by place, the big one first, and before the last
+  // trade.
+  std::array<uint32_t, kTilesMax> place{};
+  std::array<uint32_t, kTilesMax> was{};
+  uint8_t n{0};
+  bool up{false};         // enough is on for the page
+  bool traded{false};     // `was` holds a board
+  uint32_t traded_ms{0};  // when
+  uint32_t big_ms{0};     // when the big place last changed hands
+
+  const GamesRead *find(uint32_t event) const {
+    for (const GamesRead &r : this->pool)
+      if (event != 0 && r.c.t.event == event)
+        return &r;
+    return nullptr;
+  }
+  GamesRead *find(uint32_t event) { return const_cast<GamesRead *>(static_cast<const GamesFeed *>(this)->find(event)); }
+
+  bool wanted(uint32_t event) const { return in_(this->want, event); }
+  bool shown(uint32_t event) const { return in_(this->place, event); }
+
+  // A new list of games: clear, then add each. The same game from two lists
+  // is one, as far along as either has it.
+  void clear() { this->cands = 0; }
+  void add(const GamesCand &c) {
+    if (c.t.event == 0)
+      return;
+    for (size_t i = 0; i < this->cands; i++) {
+      TileGame &t = this->cand[i].t;
+      if (t.event != c.t.event)
+        continue;
+      t.fav = c.t.fav < t.fav ? c.t.fav : t.fav;
+      t.interest = c.t.interest > t.interest ? c.t.interest : t.interest;
+      t.state = along_(c.t.state) > along_(t.state) ? c.t.state : t.state;
+      return;
+    }
+    if (this->cands < kGamesCandMax)
+      this->cand[this->cands++] = c;
+  }
+
+  // Picks from the list, `spots` of them, and moves the screen toward it.
+  // equal: both places are the same size (games_both_big), so no trades.
+  void step(uint8_t spots, bool equal, uint32_t now) {
+    for (size_t i = 0; i < this->cands; i++)
+      this->cand[i].t = this->fresh_(this->cand[i].t, now);
+    std::array<TileGame, kGamesCandMax> &all = this->tiles_;
+    for (size_t i = 0; i < this->cands; i++)
+      all[i] = this->cand[i].t;
+    const TilePick pick = pick_tiles(all.data(), this->cands, spots, this->want);
+    size_t live = 0, held = 0;
+    for (size_t k = 0; k < kTilesMax; k++) {
+      this->want[k] = k < pick.n ? all[pick.at[k]].event : 0;
+      if (k >= pick.n)
+        continue;
+      const TileGame &t = all[pick.at[k]];
+      live += t.state == TileState::LIVE ? 1 : 0;
+      held += t.state == TileState::FINAL && t.ended_s < kTileFinalHoldS ? 1 : 0;
+      this->keep_(this->cand[pick.at[k]]);
+    }
+    this->seat_(pick.n, now);
+    // One game on is the normal board's. A second that just ended stays with
+    // it until its final has been seen.
+    size_t ready = 0, tried = 0;
+    for (size_t k = 0; k < pick.n; k++) {
+      const GamesRead *r = this->find(this->want[k]);
+      ready += r != nullptr && r->ok ? 1 : 0;
+      tried += r != nullptr && (r->ok || r->fails > 0) ? 1 : 0;
+    }
+    const bool enough = live >= 2 || (this->up && live == 1 && held >= 1);
+    this->up = spots >= 2 && enough && this->n >= 2 && (this->up || (ready >= 2 && tried == pick.n));
+    if (this->n >= 2)
+      this->trade_(equal, now);
+  }
+
+  // The game to read next, null when none is due. own: the game the board
+  // reads itself. tnow: epoch seconds.
+  GamesRead *due(uint32_t own, uint32_t now, int64_t tnow) {
+    GamesRead *best = nullptr;
+    uint32_t most = 0;
+    for (GamesRead &r : this->pool) {
+      if (!this->wanted(r.c.t.event) || r.c.t.event == own)
+        continue;
+      const uint32_t every = this->every_(r, tnow);
+      const uint32_t since = r.read_ms == 0 ? UINT32_MAX : now - r.read_ms;
+      if (every == 0 || since < every)
+        continue;
+      const uint32_t late = r.read_ms == 0 ? UINT32_MAX : since - every;
+      if (best == nullptr || late > most) {
+        best = &r;
+        most = late;
+      }
+    }
+    return best;
+  }
+
+  void read_ok(uint32_t event, const Spot &spot, uint32_t now) {
+    GamesRead *r = this->find(event);
+    if (r == nullptr)
+      return;
+    now = now == 0 ? 1 : now;
+    const Spot before = r->spot;
+    const bool fresh = r->ok && now - r->read_ms < kGamesFreshMs;
+    r->spot = spot;
+    r->spot.hit = before.hit;
+    r->spot.word = before.word;
+    const int side = fresh ? spot_scored(before, spot) : -1;
+    if (side >= 0) {
+      const char *word = spot_score_word(spot.sport, spot.side[side].score - before.side[side].score);
+      // An extra point doesn't cut its touchdown's show short
+      if (word[0] != '\0' || r->scored_ms == 0 || now - r->scored_ms >= kGamesShowMs) {
+        r->spot.hit = (int8_t) side;
+        r->spot.word = word;
+        r->scored_ms = now;
+      }
+    }
+    if (spot.state == TileState::FINAL && r->ok && before.state != TileState::FINAL)
+      r->final_ms = now;
+    r->ok = true;
+    r->fails = 0;
+    r->read_ms = now;
+  }
+
+  void read_failed(uint32_t event, uint32_t now) {
+    GamesRead *r = this->find(event);
+    if (r == nullptr)
+      return;
+    r->read_ms = now == 0 ? 1 : now;
+    r->fails += r->fails < 255 ? 1 : 0;
+  }
+
+  // What the board draws: spot i is the game at place i.
+  GamesIn board(std::array<Spot, kTilesMax> &spots, uint32_t now) const {
+    GamesIn in;
+    in.n = this->n;
+    in.t = now;
+    in.spot = spots.data();
+    for (size_t p = 0; p < this->n; p++) {
+      const GamesRead *r = this->find(this->place[p]);
+      spots[p] = r != nullptr ? r->spot : Spot{};
+      if (r != nullptr && r->scored_ms != 0)
+        spots[p].hit_ms = now - r->scored_ms;
+    }
+    if (this->traded && now - this->traded_ms < kGamesSweepMs) {
+      in.traded_ms = now - this->traded_ms;
+      for (size_t p = 0; p < this->n; p++)
+        for (size_t q = 0; q < this->n; q++)
+          if (this->was[p] == this->place[q])
+            in.was[p] = (uint8_t) q;
+    }
+    return in;
+  }
+
+  // A score's show or a trade is on: it moves, so it is drawn more often.
+  bool moving(uint32_t now) const {
+    if (this->traded && now - this->traded_ms < kGamesSweepMs + 100)
+      return true;
+    for (size_t p = 0; p < this->n; p++) {
+      const GamesRead *r = this->find(this->place[p]);
+      if (r != nullptr && r->scored_ms != 0 && r->spot.word[0] != '\0' && now - r->scored_ms < kGamesShowMs + 100)
+        return true;
+    }
+    return false;
+  }
+
+ protected:
+  std::array<TileGame, kGamesCandMax> tiles_;  // step's own, here so it isn't on the stack
+
+  static bool in_(const std::array<uint32_t, kTilesMax> &a, uint32_t event) {
+    for (uint32_t e : a)
+      if (event != 0 && e == event)
+        return true;
+    return false;
+  }
+  static int along_(TileState s) { return s == TileState::PRE ? 0 : s == TileState::LIVE ? 1 : 2; }
+
+  // A listed game as its own last read has it, when that is further along.
+  TileGame fresh_(TileGame t, uint32_t now) const {
+    t.ended_s = UINT32_MAX;
+    const GamesRead *r = this->find(t.event);
+    if (r == nullptr || !r->ok)
+      return t;
+    if (along_(r->spot.state) > along_(t.state))
+      t.state = r->spot.state;
+    if (r->final_ms != 0)
+      t.ended_s = (now - r->final_ms) / 1000;
+    else if (t.state == TileState::FINAL && r->spot.state != TileState::FINAL && r->fails < 4)
+      t.ended_s = 0;  // the list has the end first: its own read is next
+    t.threat = r->spot.threat;
+    t.scored_ms = r->scored_ms != 0 && r->spot.word[0] != '\0' ? now - r->scored_ms : UINT32_MAX;
+    return t;
+  }
+
+  void keep_(const GamesCand &c) {
+    GamesRead *r = this->find(c.t.event);
+    if (r == nullptr) {
+      for (GamesRead &e : this->pool) {
+        if (this->wanted(e.c.t.event) || this->shown(e.c.t.event))
+          continue;
+        if (r == nullptr || e.c.t.event == 0 || (r->c.t.event != 0 && e.read_ms < r->read_ms))
+          r = &e;
+      }
+      if (r == nullptr)
+        return;  // four wanted and four on the screen: next step
+      *r = GamesRead{};
+    }
+    r->c = c;
+  }
+
+  uint32_t every_(const GamesRead &r, int64_t tnow) const {
+    if (r.fails > 0)
+      return kGamesFailMs << (r.fails > 4 ? 3 : r.fails - 1);
+    if (!r.ok)
+      return 1;
+    if (along_(r.c.t.state) > along_(r.spot.state))
+      return kGamesHotMs;  // the list saw it start, or end
+    if (r.spot.state == TileState::FINAL)
+      return 0;
+    if (r.spot.state == TileState::LIVE)
+      return r.c.t.event == this->place[0] ? kGamesHotMs : kGamesLiveMs;
+    return r.c.t.start - tnow < 600 ? kGamesSoonMs : kGamesLaterMs;
+  }
+
+  // Puts the wanted games that have been read on the screen. Each keeps its
+  // place, and a new one takes the place of one that left.
+  void seat_(size_t most, uint32_t now) {
+    std::array<uint32_t, kTilesMax> on{};
+    size_t c = 0;
+    for (uint32_t e : this->want) {
+      const GamesRead *r = this->find(e);
+      if (r != nullptr && r->ok)
+        on[c++] = e;
+    }
+    for (size_t p = 0; p < this->n && c < most; p++)  // still up until the new one is read
+      if (!in_(on, this->place[p]) && this->find(this->place[p]) != nullptr)
+        on[c++] = this->place[p];
+    std::array<uint32_t, kTilesMax> next{};
+    for (size_t p = 0; p < this->n; p++)
+      next[p] = in_(on, this->place[p]) ? this->place[p] : 0;
+    for (size_t k = 0; k < c; k++) {
+      if (in_(next, on[k]))
+        continue;
+      for (uint32_t &e : next)
+        if (e == 0) {
+          e = on[k];
+          break;
+        }
+    }
+    size_t w = 0;  // close up what is left empty
+    for (size_t p = 0; p < kTilesMax; p++)
+      if (next[p] != 0)
+        next[w++] = next[p];
+    for (size_t p = w; p < kTilesMax; p++)
+      next[p] = 0;
+    if (next == this->place)
+      return;
+    if (next[0] != this->place[0])
+      this->big_ms = now;
+    this->place = next;
+    this->n = (uint8_t) w;
+    this->traded = false;
+  }
+
+  void trade_(bool equal, uint32_t now) {
+    if (equal)
+      return;
+    std::array<TileGame, kTilesMax> on;
+    TilePick at;
+    at.n = this->n;
+    for (size_t p = 0; p < this->n; p++) {
+      const GamesRead *r = this->find(this->place[p]);
+      on[p] = r != nullptr ? this->fresh_(r->c.t, now) : TileGame{};
+      at.at[p] = (int8_t) p;
+    }
+    const int big = pick_hot(on.data(), at, 0, now - this->big_ms);
+    if (big <= 0 || on[big].scored_ms < kGamesTradeMs)
+      return;  // its row's show goes first
+    this->was = this->place;
+    this->traded = true;
+    this->traded_ms = now;
+    this->big_ms = now;
+    const uint32_t e = this->place[0];
+    this->place[0] = this->place[big];
+    this->place[big] = e;
+  }
+};
+
+}  // namespace espn

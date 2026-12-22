@@ -93,9 +93,12 @@ static void test_games_stay_put() {
   CHECK(spots({live("a", 1), live("b", 500), live("c", 40), live("d", 90)}, 4, {"c", "a", "d", "b"}) == "c a d b");
   // A favorite's game going live takes the least interesting spot
   CHECK(spots({live("a", 10), live("b", 5), live("mine", 0, 0)}, 2, {"a", "b", "", ""}) == "a mine");
-  // A final keeps its spot for two minutes, unless a live game needs it
+  // A final keeps its spot for two minutes, or half a minute with another
+  // live game waiting, or not at all when that is a favorite's
+  CHECK(spots({fin("a", 29), live("b", 5), live("c", 1)}, 2, {"a", "b", "", ""}) == "a b");
+  CHECK(spots({fin("a", 5), live("b", 5), live("mine", 1, 0)}, 2, {"a", "b", "", ""}) == "mine b");
   CHECK(spots({fin("a", 60), live("b", 5), pre("next", 100, 0)}, 2, {"a", "b", "", ""}) == "a b");
-  CHECK(spots({fin("a", 60), live("b", 5), live("c", 1)}, 2, {"a", "b", "", ""}) == "c b");
+  CHECK(spots({fin("a", 30), live("b", 5), live("c", 1)}, 2, {"a", "b", "", ""}) == "c b");
   CHECK(spots({fin("a", 120), live("b", 5), pre("next", 100, 0)}, 2, {"a", "b", "", ""}) == "next b");
   // Going from four games to two keeps the best two
   CHECK(spots({live("a", 10), live("b", 5), live("c", 90), live("d", 70)}, 2, {"a", "b", "c", "d"}) == "a b");

@@ -54,7 +54,7 @@ inline bool games_lost(const Spot &g, int i) {
 inline uint32_t games_score_rgb(const Spot &g, int i, uint32_t t) {
   if (games_lost(g, i))
     return kGamesGrey;
-  return g.hit == i && g.hit_ms < kGamesBlinkMs && games_blink(t, 300) ? kGamesGold : kGamesWhite;
+  return g.hit == i && g.hit_ms < kGamesBlinkMs && games_blink(t, 250) ? kGamesGold : kGamesWhite;
 }
 
 // A triangle pointing left (dir -1) or right, n pixels long
@@ -125,7 +125,7 @@ inline void games_crowd(GamesCanvas &c, int y0, int y1, const GamesColors &col, 
       h ^= h >> 15;
       const uint32_t r = h % 100, team = col.side[x + (y - y0) < c.w / 2 ? 0 : 1];
       uint32_t v = r < 34 ? games_dim(team, 90) : r < 44 ? 0x262626 : r < 60 ? games_dim(team, 40) : 0x05070C;
-      if ((h >> 8) % 400 == t / 120 % 400)
+      if ((h >> 8) % 400 == t / 250 % 400)
         v = kGamesWhite;
       c.put(x, y, v);
     }
@@ -148,7 +148,7 @@ inline void games_football(GamesCanvas &c, int y0, int y1, const Spot &g, const 
       uint32_t v = yd < 0 ? col.side[0] : yd >= 1000 ? col.side[1] : yd / 100 % 2 != 0 ? 0x0F7A2A : 0x0A5A1E;
       v = games_dim(v, lit);
       if (g.threat && ((g.ball >= 80 && yd >= 800 && yd < 1000) || (g.ball >= 0 && g.ball <= 20 && yd >= 0 && yd < 200)))
-        v = games_mix(v, 0xFF1010, games_blink(t, 420) ? 150 : 90);
+        v = games_mix(v, 0xFF1010, games_blink(t, 500) ? 150 : 90);
       c.put(x, y, v);
     }
     for (int k = 0; k <= 10; k++) {
@@ -167,7 +167,7 @@ inline void games_football(GamesCanvas &c, int y0, int y1, const Spot &g, const 
   const int bx = at(g.ball * 10, my);
   for (int k = 1; k <= 3; k++)
     games_arrow(c, bx + dir * (4 + k * 5), my, dir, 3,
-                (int) (t / 160 % 4) == k ? kGamesWhite : games_mix(col.side[g.poss], 0xFFFFFF, 90));
+                (int) (t / 250 % 4) == k ? kGamesWhite : games_mix(col.side[g.poss], 0xFFFFFF, 90));
   static const uint8_t kBall[5] = {0x38, 0x7C, 0xFE, 0x7C, 0x38};
   for (int r = 0; r < 5; r++)
     for (int k = 0; k < 7; k++)

@@ -16,8 +16,9 @@ namespace espn {
 
 constexpr size_t kTilesMax = 4;
 constexpr uint8_t kTileNotFav = 255;
-// A game that just ended keeps its spot this long, so the final is seen.
-constexpr uint32_t kTileFinalHoldS = 120;
+// A game that just ended keeps its spot this long, so the final is seen, or
+// this long when another live game is waiting for it.
+constexpr uint32_t kTileFinalHoldS = 120, kTileFinalSeenS = 30;
 // The big spot stays put this long, unless another game scores.
 constexpr uint32_t kHotDwellMs = 30u * 1000;
 // After a score takes the big spot, it stays at least this long.
@@ -88,11 +89,12 @@ inline TilePick pick_tiles(const TileGame *games, size_t count, size_t spots,
     }
     return false;
   };
-  // A game on the screen goes ahead of its equals, and a new final ahead of
-  // everything that isn't live.
+  // A game on the screen goes ahead of its equals. One that just ended goes
+  // ahead of all but a favorite's live game at first, then of everything that
+  // isn't live.
   auto rank = [&](const TileGame &g) {
     if (g.state == TileState::FINAL && g.ended_s < kTileFinalHoldS && on_screen(g.event))
-      return 4;
+      return g.ended_s < kTileFinalSeenS ? 2 : 4;
     return detail::tile_group(g) * 2 + (on_screen(g.event) ? 0 : 1);
   };
   auto before = [&](const TileGame &a, const TileGame &b) {
