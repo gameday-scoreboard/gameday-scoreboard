@@ -1,0 +1,85 @@
+name: Discord
+
+# Posts each merged pull request in the Discord server's dev-feed channel and
+# each release's notes in its releases channel. Each channel's webhook address
+# is a repository secret, since anyone who has it can post there; with no
+# secret set, the job says so and passes.
+#
+# A release is made with Build's own token, which starts no "release" event,
+# so this waits for Build to finish on the tag instead.
+#
+# pull_request_target, not pull_request: a merged PR from a fork has no secrets
+# otherwise. It is safe because nothing here checks out or runs the PR's code,
+# and its title and text only go to the script as a file.
+on:
+  pull_request_target:
+    types: [closed]
+    branches: [dev, beta, main]
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  merge:
+    name: Post the merge
+    if: github.event_name == 'pull_request_target' && github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Send it to Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_DEV_FEED_WEBHOOK }}
+        run: |
+          set -euo pipefail
+          if [ -z "$WEBHOOK" ]; then
+            echo "::notice::DISCORD_DEV_FEED_WEBHOOK isn't set, so nothing is posted."
+            exit 0
+          fi
+          python3 scripts/discord_post.py merge "$GITHUB_EVENT_PATH" > post.json
+          curl -sS --fail-with-body --retry 3 -H 'Content-Type: application/json' -d @post.json "$WEBHOOK"
+
+  release:
+    name: Post the release
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event != 'pull_request' &&
+      startsWith(github.event.workflow_run.head_branch, 'v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Send it to Discord
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
+          TAG: ${{ github.event.workflow_run.head_branch }}
+          STARTED: ${{ github.event.workflow_run.run_started_at }}
+        run: |
+          set -euo pipefail
+          if ! grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$' <<< "$TAG"; then
+            echo "$TAG isn't a release tag."
+            exit 0
+          fi
+          if [ -z "$WEBHOOK" ]; then
+            echo "::notice::DISCORD_RELEASES_WEBHOOK isn't set, so nothing is posted."
+            exit 0
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
+          # Build run again on a tag that is already out finds the release
+          # older than its own start, and that one was posted the first time.
+          published=$(jq -r .published_at release.json)
+          if [[ "$published" < "$STARTED" ]]; then
+            echo "$TAG went out at $published, before this Build started, so it isn't posted again."
+            exit 0
+          fi
+          python3 scripts/discord_post.py release release.json > post.json
+          curl -sS --fail-with-body --retry 3 -H 'Content-Type: application/json' -d @post.json "$WEBHOOK"
