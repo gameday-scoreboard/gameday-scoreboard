@@ -6849,8 +6849,8 @@ void GamedayComponent::apply_job_() {
     }
     ESP_LOGI(TAG, "Back on %s vs %s, the game it followed before the restart", j.game.team_abbr.c_str(),
              j.game.opp_abbr.c_str());
-    // The favorite's game it was locked on, still so: without this its scores
-    // aren't the owner's own until the next scan, up to Switch every later.
+    // The favorite's game it was locked on, still so: without this the other
+    // side's scores celebrate too, until the next look for a game.
     if (this->take_over_())
       this->live_fav_ = ::espn::live_fav_side(this->schedule_.league, j.game.team_id, this->fav_refs_());
   }

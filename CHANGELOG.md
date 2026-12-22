@@ -47,7 +47,7 @@ Panels on the same Wi-Fi can team up to show different games and celebrate toget
 
 ### 🐛 Fixes
 
-- 🔌 With **Favorites take over** on, a panel back from a power cut during your favorite's game is locked on it right away again, and celebrates its scores as yours.
+- 🔌 With **Favorites take over** on, a panel back from a power cut during your favorite's game is locked on it again right away. Until its next look for a game, it used to celebrate the other team's scores as big as yours
 - 📶 If the setup page doesn't open by itself on the panel's **Game Day** hotspot, type `192.168.4.1` in the browser: it opens the Wi-Fi setup page on every panel. On one that was set up before, it used to open the device page
 - 📶 On a new panel's **Game Day** hotspot, **Save** now ends on the page with the big **Open my scoreboard** button, as it already did on a panel that was set up before
 
