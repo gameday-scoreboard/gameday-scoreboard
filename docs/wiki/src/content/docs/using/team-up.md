@@ -5,7 +5,7 @@ sidebar:
   order: 3.5
 ---
 
-With two or more Game Day panels on the same Wi-Fi, **Team up** has them work together. Each shows a different live game, and a touchdown for one of your teams goes off on all of them. There is no main panel and nothing to pair: the panels find each other within a few seconds.
+With two or more Game Day panels on the same Wi-Fi, **Team up** has them work together. Each shows a different live game, and a touchdown for one of your teams runs across all of them. There is no main panel and nothing to pair: the panels find each other within a few seconds.
 
 ## Turn it on
 
@@ -32,7 +32,13 @@ A panel that turned to another page, like Weather, or whose screen is off, isn't
 
 ## Celebrations
 
-A touchdown, home run, goal or win of a favorite on one panel plays on the others in the same moment, in the team's colors and at each panel's own **Celebrations** setting. A panel with **Celebrations** off, its screen off or another page up stays as it is. A smaller score, like a field goal or a basket, stays on the panel showing the game.
+A touchdown, home run, goal or win of a favorite runs from panel to panel like a stadium wave. It starts on the panel that follows the team and crosses to the next one about every third of a second, in the team's colors and at each panel's own **Celebrations** setting.
+
+**Name your panels in the order they hang**, and it runs along the row: **Bar 1**, **Bar 2**, **Bar 3**, from left to right. The panels go by name, numbers counted the way you would, so **Bar 10** comes after **Bar 9**. Names like **Den** and **Kitchen** go in alphabetical order.
+
+**Rivals in the house?** When one panel follows a team and another follows the side it just scored on, that second panel goes gray for five seconds while the rest celebrate. Turn off **Opponent scores too** there and it stays as it is. It goes the other way too: a panel hears about its own team's scores even when only the rival's panel has the game up.
+
+A panel with **Celebrations** off, its screen off or another page up stays as it is. A smaller score, like a field goal or a basket, stays on the panel showing the game.
 
 ## When a panel drops out
 

@@ -7146,7 +7146,7 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   // back. The picked Weather page shows the owner's games, so it keeps them.
   if (this->standby_ || (this->showing_ == ::espn::Showing::PICKED && !this->wxp_watch_()))
     celeb = ::espn::CelebPlan{};
-  this->team_score_(splash, neutral, celeb);  // Team up: the other panels celebrate it too
+  this->team_score_(celeb);  // Team up: the other panels celebrate it too
   // A walk-off in the same read as the final: the walk-off plays now and the
   // win screen when it ends (loop() calls back with walk_off_release_ set).
   if (this->walk_off_release_) {
@@ -7167,6 +7167,7 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   f.splash_text = celeb.kind == ::espn::CelebKind::NONE ? std::string() : celeb.text;
   f.splash_color = celeb.color;
   f.celeb_kind = (uint8_t) celeb.kind;
+  f.celeb_sweep = celeb.sweep;
   f.celeb_alt = celeb.alt;
   f.celeb_line2 = celeb.line2;
   f.celeb_ms = celeb.duration_ms;
@@ -7381,6 +7382,7 @@ void GamedayComponent::play_plan_(const ::espn::CelebPlan &plan) {
   f.splash_text = plan.text;
   f.splash_color = plan.color;
   f.celeb_kind = (uint8_t) plan.kind;
+  f.celeb_sweep = plan.sweep;
   f.celeb_alt = plan.alt;
   f.celeb_line2 = plan.line2;
   f.celeb_ms = plan.duration_ms;

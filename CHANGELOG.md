@@ -41,7 +41,7 @@ Panels on the same Wi-Fi can team up to show different games and celebrate toget
 
 ### ✨ New
 
-- 🤝 Two or more panels on the same Wi-Fi can **Team up**, on the Teams tab: they split the live games so no two show the same one, and a touchdown, home run, goal or win of a favorite goes off on all of them
+- 🤝 Two or more panels on the same Wi-Fi can **Team up**, on the Teams tab: they split the live games so no two show the same one, and a touchdown, home run, goal or win of a favorite runs from one to the next while a rival's panel goes gray
 - 🗓️ Each picture on the **Pictures** tab has **When it plays**: **Between games**, **Game day morning** before a favorite's game, or **On a date** to have every turn that day each year, like a birthday GIF. The tile says when it plays, and **What plays when** on the Display tab lists them all
 - 🌈 In **Effects**, **Colored Bursts** and **Rotozoomer** fill a 128x64 display, **Plasma Ball** is redrawn and runs faster there, and **Metaballs**, **Polar Lights**, **Sun Radiation** and **Crazy Bees** are drawn to fit the display's size
 

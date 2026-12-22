@@ -88,6 +88,9 @@ constexpr uint32_t kTeamSendGapMs = 200;      // never two notes closer than thi
 constexpr int64_t kTeamSkewS = 30;            // a note from further off this panel's clock is old, or a replay
 constexpr uint32_t kTeamCelebGapMs = 8000;    // between two celebrations another panel asked for
 constexpr uint32_t kTeamCelebKeepMs = 90000;  // how long a celebrated score is remembered
+constexpr uint32_t kTeamWaveMs = 350;         // a celebration reaches the next panel along this much later
+constexpr uint32_t kTeamGrayMs = 5000;        // how long the other side's panel goes gray
+constexpr uint32_t kTeamGray = 0x383838;
 
 struct PanelId {
   uint8_t b[6]{};
@@ -157,6 +160,7 @@ struct TeamScore {
   uint64_t event{0};
   uint16_t us{0}, them{0};
   uint32_t rgb{0};
+  uint32_t other{0};  // the team it was scored on
   // The same score as another panel read it. A touchdown's extra point can be
   // in one panel's read and not in the other's.
   bool same_score(const TeamScore &o) const {
@@ -184,6 +188,8 @@ struct TeamNote {
   GameClaim claim;   // BEAT
   char name[kNickMax + 1]{};  // BEAT: for the device page, as it came (Teammates::name cleans it)
   TeamScore score;   // SCORE
+  bool ours{false};    // SCORE: the owner's team, for every panel. Else only for one that follows it
+  uint16_t age_ms{0};  // SCORE: how long ago the sender celebrated it, so a later copy starts nothing late
 };
 
 namespace detail {
@@ -271,7 +277,7 @@ inline size_t note_write(const TeamNote &t, const TeamKey &key, uint8_t (&out)[k
   w.u(kNoteMagic, 4);
   w.u(kTeamVersion, 1);
   w.u((uint8_t) t.kind, 1);
-  w.u(t.ask ? 1 : 0, 2);
+  w.u((t.ask ? 1 : 0) | (t.ours ? 2 : 0), 2);
   for (uint8_t b : t.from.b)
     w.u(b, 1);
   w.u(0, 2);
@@ -296,6 +302,8 @@ inline size_t note_write(const TeamNote &t, const TeamKey &key, uint8_t (&out)[k
     w.u(t.score.us, 2);
     w.u(t.score.them, 2);
     w.u(t.score.rgb, 3);
+    w.u(t.score.other, 4);
+    w.u(t.age_ms, 2);
   }
   const uint64_t sig = detail::siphash24(key.k0, key.k1, out, w.n);
   w.cap = kNoteMax;
@@ -319,7 +327,9 @@ inline NoteRead note_read(const uint8_t *in, size_t len, const TeamKey &key, Tea
     return NoteRead::OTHER_VERSION;
   const uint8_t kind = (uint8_t) r.u(1);
   t = TeamNote{};
-  t.ask = (r.u(2) & 1) != 0;
+  const uint64_t flags = r.u(2);
+  t.ask = (flags & 1) != 0;
+  t.ours = (flags & 2) != 0;
   for (uint8_t &b : t.from.b)
     b = (uint8_t) r.u(1);
   r.u(2);
@@ -349,12 +359,47 @@ inline NoteRead note_read(const uint8_t *in, size_t len, const TeamKey &key, Tea
     t.score.us = (uint16_t) r.u(2);
     t.score.them = (uint16_t) r.u(2);
     t.score.rgb = (uint32_t) r.u(3);
+    t.score.other = (uint32_t) r.u(4);
+    t.age_ms = (uint16_t) r.u(2);
   } else if (kind == (uint8_t) NoteKind::BYE) {
     t.kind = NoteKind::BYE;
   } else {
     return NoteRead::NOT_OURS;
   }
   return r.ok ? NoteRead::OK : NoteRead::NOT_OURS;
+}
+
+// The panels in a row, by name, the way a person counts them: "Bar 2" before
+// "Bar 10". Below 0 when a comes first, 0 for names that read the same.
+inline int team_name_order(const char *a, const char *b) {
+  auto digit = [](char c) { return c >= '0' && c <= '9'; };
+  auto lower = [](char c) { return (int) (uint8_t) (c >= 'A' && c <= 'Z' ? c + 32 : c); };
+  while (*a != '\0' && *b != '\0') {
+    if (digit(*a) && digit(*b)) {
+      while (*a == '0' && digit(a[1]))
+        a++;
+      while (*b == '0' && digit(b[1]))
+        b++;
+      size_t n = 0, m = 0;
+      while (digit(a[n]))
+        n++;
+      while (digit(b[m]))
+        m++;
+      if (n != m)
+        return n < m ? -1 : 1;
+      const int d = memcmp(a, b, n);
+      if (d != 0)
+        return d;
+      a += n;
+      b += m;
+    } else {
+      if (lower(*a) != lower(*b))
+        return lower(*a) - lower(*b);
+      a++;
+      b++;
+    }
+  }
+  return (*a != '\0') - (*b != '\0');
 }
 
 // The other panels, and what this one makes of their notes. About 1.3 KB, in
@@ -453,6 +498,32 @@ class Teammates {
     return n;
   }
 
+  // How many panels along the row from this one from is: 1 for the panel
+  // before it, -1 for the one after. mine is this panel's name as it sends
+  // it, so every panel sees one row.
+  int apart(const PanelId &from, const char *mine) const {
+    const char *name = nullptr;
+    for (size_t i = 0; i < this->n_; i++)
+      if (this->peers_[i].id == from)
+        name = this->peers_[i].name;
+    if (name == nullptr || name[0] == '\0')
+      return 1;  // it scored before its first beat got here
+    auto before = [](const char *a, const PanelId &a_id, const char *b, const PanelId &b_id) {
+      const int d = team_name_order(a, b);
+      return d != 0 ? d < 0 : a_id < b_id;
+    };
+    const bool up = before(name, from, mine, this->me);
+    int n = 1;
+    for (size_t i = 0; i < this->n_; i++) {
+      const Peer &p = this->peers_[i];
+      if (p.id == from || p.name[0] == '\0')
+        continue;
+      n += up ? before(name, from, p.name, p.id) && before(p.name, p.id, mine, this->me)
+              : before(mine, this->me, p.name, p.id) && before(p.name, p.id, name, from);
+    }
+    return up ? n : -n;
+  }
+
  protected:
   Peer *find_(const PanelId &id) {
     for (size_t i = 0; i < this->n_; i++)
@@ -477,6 +548,13 @@ inline size_t team_card(int64_t epoch, size_t place, size_t cards) {
   return cards == 0 ? 0 : (size_t) (epoch / kTeamCardS + (int64_t) place) % cards;
 }
 
+// A celebration runs along the row from the panel with the game: how long
+// this one, apart panels away, still waits when a note that old comes in.
+inline uint32_t team_wave_wait(int apart, uint32_t age_ms) {
+  const uint32_t at = (uint32_t) std::min(std::abs(apart), (int) kTeamPeers) * kTeamWaveMs;
+  return at > age_ms ? at - age_ms : 0;
+}
+
 // The scores already celebrated here, whoever read them first, so a panel on
 // the same game doesn't celebrate again when its own read comes in, and the
 // limit on what other panels can set off.
@@ -491,7 +569,7 @@ class TeamScores {
   }
   void keep(const TeamScore &s, uint32_t now_ms) {
     this->last_[this->next_] = {s, now_ms == 0 ? 1 : now_ms};
-    this->next_ = (this->next_ + 1) % 4;
+    this->next_ = (this->next_ + 1) % kKeep;
   }
   // Another panel's score: true to celebrate it now.
   bool take(const TeamScore &s, uint32_t now_ms) {
@@ -505,11 +583,12 @@ class TeamScores {
   }
 
  protected:
+  static constexpr size_t kKeep = 8;
   struct Entry {
     TeamScore score;
     uint32_t ms{0};
   };
-  Entry last_[4];
+  Entry last_[kKeep];
   size_t next_{0};
   uint32_t heard_ms_{0};
 };
@@ -523,8 +602,9 @@ inline const Team *team_up_team(uint8_t league, uint32_t id) {
 
 // What this panel plays for another's score: the team's name first, since
 // the board under it is on another game. NONE for a team it doesn't know, a
-// score the team's sport doesn't have, or Celebrations off.
-inline CelebPlan team_celeb_plan(const TeamScore &s, CelebLevel level) {
+// score the team's sport doesn't have, or Celebrations off. gray: this panel
+// roots for the side it was scored on, so it says so in gray.
+inline CelebPlan team_celeb_plan(const TeamScore &s, CelebLevel level, bool gray = false) {
   CelebPlan p;
   const Team *t = team_up_team(s.league, s.team);
   if (t == nullptr || level == CelebLevel::OFF)
@@ -562,7 +642,12 @@ inline CelebPlan team_celeb_plan(const TeamScore &s, CelebLevel level) {
   p.text = std::string(t->abbr) + what;
   p.color = celeb_bright(s.rgb);
   p.alt = celeb_alt_for(p.color);
-  if (level == CelebLevel::SUBTLE) {
+  if (gray) {
+    p.kind = CelebKind::MUTED;
+    p.color = p.alt = kTeamGray;
+    p.line2.clear();
+    p.duration_ms = kTeamGrayMs;
+  } else if (level == CelebLevel::SUBTLE) {
     p.kind = CelebKind::FLASH;
     p.line2.clear();
     p.duration_ms = kCelebFlashMs;

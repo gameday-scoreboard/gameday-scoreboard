@@ -152,6 +152,7 @@ struct UpdateFields {
   // The celebration for this splash (celebrate.h decide_celebration): the
   // kind, its second color, the win's second line and how long it holds.
   uint8_t celeb_kind{0};
+  int8_t celeb_sweep{0};  // CelebPlan::sweep
   uint32_t celeb_alt{0xFFFFFF};
   std::string celeb_line2;
   uint32_t celeb_ms{0};
@@ -2827,8 +2828,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void team_hear_(uint32_t now, int64_t epoch);
   void team_settle_(uint32_t now, int64_t epoch);
   void team_send_(::espn::TeamNote &note);
-  void team_play_(const ::espn::TeamScore &s, uint32_t now);
-  void team_score_(const ::espn::Splash &splash, bool neutral, ::espn::CelebPlan &celeb);
+  const char *team_name_() const;
+  bool team_can_play_(uint32_t now);
+  void team_take_(const ::espn::TeamNote &note, uint32_t now);
+  void team_play_(uint32_t now);
+  void team_score_(::espn::CelebPlan &celeb);
+  void team_say_(const ::espn::TeamScore &s, bool ours, uint32_t now);
+  bool team_follows_(uint8_t league, uint32_t id) const;
   ::espn::GameClaim team_claim_() const;
   bool team_splits_() const;  // Split the games, with other panels here
   bool team_extra_() const;   // every live game is on another panel

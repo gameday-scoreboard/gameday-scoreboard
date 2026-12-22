@@ -43,7 +43,7 @@ static TeamNote beat(uint8_t from, uint32_t seq, const GameClaim &c, int64_t at 
   return t;
 }
 static TeamScore touchdown(int us, int them) {
-  return {CelebKind::TOUCHDOWN, NFL, DAL, 401772980, (uint16_t) us, (uint16_t) them, 0x003B75};
+  return {CelebKind::TOUCHDOWN, NFL, DAL, 401772980, (uint16_t) us, (uint16_t) them, 0x003B75, PHI};
 }
 
 // The published SipHash-2-4 test vectors: key 00 to 0f, input 00, 01, 02...
@@ -79,10 +79,13 @@ static void test_notes() {
   s.kind = NoteKind::SCORE;
   s.from = panel(7);
   s.score = touchdown(20, 14);
+  s.age_ms = 700;
+  s.ours = true;
   n = note_write(s, none, buf);
   CHECK(note_read(buf, n, none, in) == NoteRead::OK && in.kind == NoteKind::SCORE);
   CHECK(in.score.kind == CelebKind::TOUCHDOWN && in.score.team == DAL && in.score.event == 401772980 &&
-        in.score.us == 20 && in.score.them == 14 && in.score.rgb == 0x003B75);
+        in.score.us == 20 && in.score.them == 14 && in.score.rgb == 0x003B75 &&
+        in.score.other == PHI && in.age_ms == 700 && in.ours && !in.ask);
 
   // Another word, one changed byte, a note cut short at any length, noise.
   CHECK(note_read(buf, n, ours, in) == NoteRead::OTHER_WORD);
@@ -260,6 +263,66 @@ static void test_scores() {
   odd = touchdown(20, 14);
   odd.league = NBA;  // Dallas is team 6 there too, and basketball has no touchdowns
   CHECK(team_celeb_plan(odd, CelebLevel::FULL).kind == CelebKind::NONE);
+}
+
+// The other side's panel: gray and quiet about the numbers, at every level
+// but Off.
+static void test_other_side() {
+  CelebPlan p = team_celeb_plan(touchdown(20, 14), CelebLevel::FULL, true);
+  CHECK(p.kind == CelebKind::MUTED && p.color == 0x383838 && p.text == "DAL TOUCHDOWN!" && p.duration_ms == 5000);
+  TeamScore win = touchdown(21, 14);
+  win.kind = CelebKind::WIN;
+  p = team_celeb_plan(win, CelebLevel::SUBTLE, true);
+  CHECK(p.kind == CelebKind::MUTED && p.text == "DAL WINS!" && p.line2.empty() && p.duration_ms == 5000);
+  CHECK(team_celeb_plan(win, CelebLevel::OFF, true).kind == CelebKind::NONE);
+}
+
+// The row the panels hang in, from their names, and the celebration running
+// along it: worked out by hand for a touchdown on Bar 5 of 12.
+static void test_wave() {
+  auto before = [](const char *a, const char *b) { return team_name_order(a, b) < 0 && team_name_order(b, a) > 0; };
+  CHECK(before("Bar 2", "Bar 10") && before("bar 2", "Bar 10") && before("Bar", "Bar 1") && before("Den", "kitchen"));
+  CHECK(before("Bar 9 left", "Bar 10") && before("Bar 199999999999999999998", "Bar 199999999999999999999"));
+  CHECK(before("", "a") && team_name_order("Bar 02", "bar 2") == 0 && team_name_order("", "") == 0);
+
+  // Ids run against the names, so an order by id would come out wrong.
+  auto name = [](int n) { return "Bar " + std::to_string(n); };
+  auto id = [](int n) { return panel((uint8_t) (100 - n)); };
+  for (int me = 1; me <= 12; me++) {
+    Teammates m;
+    m.me = id(me);
+    for (int o = 12; o >= 1; o--)
+      if (o != me)
+        m.hear(beat((uint8_t) (100 - o), 1, claim(0, 0), kNow, name(o).c_str()), 1000, kNow);
+    CHECK(m.size() == 11);
+    if (me == 5)
+      continue;
+    const int apart = m.apart(id(5), name(me).c_str());
+    CHECK(apart == me - 5);  // right of it, it comes in from the left
+    // The copy that got through first can be any of the five; each starts the
+    // celebration at the same moment, or at once when that has passed.
+    for (uint32_t age : {0u, 250u, 700u, 1400u, 2200u})
+      CHECK(age + team_wave_wait(apart, age) == std::max<uint32_t>(age, (uint32_t) std::abs(apart) * 350));
+  }
+
+  // Three panels the owner never named, or gave one name: still one order.
+  Teammates m;
+  m.me = panel(2);
+  m.hear(beat(1, 1, claim(0, 0), kNow, "Den"), 1000, kNow);
+  m.hear(beat(3, 1, claim(0, 0), kNow, "Den"), 1000, kNow);
+  CHECK(m.apart(panel(1), "Den") == 1 && m.apart(panel(3), "Den") == -1);
+  m.me = panel(4);
+  CHECK(m.apart(panel(1), "Den") == 2 && m.apart(panel(3), "Den") == 1);
+  // One not heard from yet, and one whose name hasn't come.
+  TeamNote s;
+  s.kind = NoteKind::SCORE;
+  s.from = panel(9);
+  s.time = (uint32_t) kNow;
+  s.seq = 1;
+  CHECK(m.apart(panel(9), "Den") == 1);
+  m.hear(s, 1000, kNow);
+  CHECK(m.size() == 3 && m.apart(panel(9), "Den") == 1 && m.apart(panel(1), "Den") == 2);
+  CHECK(team_wave_wait(9999, 0) == 15 * 350);
 }
 
 static void test_settings() {
@@ -461,6 +524,8 @@ int main() {
   test_coming_and_going();
   test_strangers();
   test_scores();
+  test_other_side();
+  test_wave();
   test_settings();
   test_room();
   test_bar();

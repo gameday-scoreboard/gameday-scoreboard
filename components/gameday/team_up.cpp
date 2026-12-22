@@ -54,7 +54,13 @@ struct GamedayComponent::TeamRun {
   uint32_t state_ms{0};
   ::espn::TeamScore out;  // the score being sent
   uint32_t out_ms{0};
+  bool out_ours{false};
   uint8_t out_n{0xFF};    // how many times it went; past the list, nothing to send
+  ::espn::TeamScore next; // another panel's score, waiting for its turn in the row
+  uint32_t next_ms{0};    // when it plays
+  int8_t next_sweep{0};   // the side it comes in from (CelebPlan::sweep)
+  bool next_on{false};
+  bool next_gray{false};  // it was scored on one of this panel's teams
   bool other_word{false}; // said once: a panel here signs with another word
   bool changed{false};    // the others changed since the last look at the picks
   char host[::espn::kNickMax + 1]{};  // this panel's name while the owner gave it none
@@ -130,6 +136,7 @@ void GamedayComponent::team_leave_() {
   }
   t->mates.clear();
   t->claim = {};
+  t->next_on = false;
   t->dirty = true;
 }
 
@@ -224,52 +231,107 @@ void GamedayComponent::team_hear_(uint32_t now, int64_t epoch) {
       ESP_LOGI(TAG, "Team up: a panel %s, %u with this one", t->mates.size() > before ? "joined" : "left",
                (unsigned) t->mates.size() + 1);
     if (note.kind == ::espn::NoteKind::SCORE)
-      this->team_play_(note.score, now);
+      this->team_take_(note, now);
   }
 }
 
-// Another panel's score. Not over a celebration of this panel's own, a dark
-// screen or another page.
-void GamedayComponent::team_play_(const ::espn::TeamScore &s, uint32_t now) {
-  if (this->screen_dark() || this->showing_ != ::espn::Showing::BOARD ||
-      (this->splash_ms_ != 0 && now - this->splash_ms_ < kTeamSplashMs))
+const char *GamedayComponent::team_name_() const {
+  return this->nick_.empty() ? this->team_.run->host : this->nick_.c_str();
+}
+
+// Whether another panel's score would show here: not over a celebration of
+// this panel's own, on a dark screen or on another page.
+bool GamedayComponent::team_can_play_(uint32_t now) {
+  return !this->screen_dark() && this->showing_ == ::espn::Showing::BOARD &&
+         (this->splash_ms_ == 0 || now - this->splash_ms_ >= kTeamSplashMs);
+}
+
+bool GamedayComponent::team_follows_(uint8_t league, uint32_t id) const {
+  for (const auto &e : this->fav_)
+    if (!e.solo && (uint8_t) e.team->league == league && e.team->espn_id == id)
+      return true;
+  return false;
+}
+
+// A score every panel should hear of.
+void GamedayComponent::team_say_(const ::espn::TeamScore &s, bool ours, uint32_t now) {
+  TeamRun *t = this->team_.run;
+  t->out = s;
+  t->out_ours = ours;
+  t->out_ms = now;
+  t->out_n = 0;
+}
+
+// Another panel's score. The celebration runs along the row of panels, so it
+// waits for this one's turn. On a panel that follows the side it was scored
+// on, and not the side that scored, the board goes gray instead, or with
+// Opponent scores too off nothing happens. A score from a game nobody there
+// follows starts here when this panel does: it passes it on as its own.
+void GamedayComponent::team_take_(const ::espn::TeamNote &note, uint32_t now) {
+  TeamRun *t = this->team_.run;
+  const ::espn::TeamScore &s = note.score;
+  const bool mine = this->team_follows_(s.league, s.team);
+  const bool gray = !mine && this->team_follows_(s.league, s.other);
+  if ((!note.ours && !mine) || !this->team_can_play_(now) || (gray && !this->opponent_splashes()) ||
+      ::espn::team_celeb_plan(s, this->celebrations(), gray).kind == ::espn::CelebKind::NONE || !t->scores.take(s, now))
     return;
-  const ::espn::CelebPlan plan = ::espn::team_celeb_plan(s, this->celebrations());
-  if (plan.kind == ::espn::CelebKind::NONE || !this->team_.run->scores.take(s, now))
+  t->next = s;
+  t->next_gray = gray;
+  const int apart = note.ours ? t->mates.apart(note.from, this->team_name_()) : 0;
+  t->next_ms = now + ::espn::team_wave_wait(apart, note.age_ms);
+  t->next_sweep = (int8_t) ((apart > 0) - (apart < 0));
+  if (!note.ours)
+    this->team_say_(s, true, now);
+  t->next_on = true;
+}
+
+void GamedayComponent::team_play_(uint32_t now) {
+  TeamRun *t = this->team_.run;
+  if (!t->next_on || (int32_t) (now - t->next_ms) < 0)
     return;
-  ESP_LOGI(TAG, "Team up: celebrating with the others: %s", plan.text.c_str());
+  t->next_on = false;
+  ::espn::CelebPlan plan = ::espn::team_celeb_plan(t->next, this->celebrations(), t->next_gray);
+  plan.sweep = t->next_sweep;
+  if (!this->team_can_play_(now) || plan.kind == ::espn::CelebKind::NONE)
+    return;
+  ESP_LOGI(TAG, "Team up: %s: %s", t->next_gray ? "gone gray for the other side" : "celebrating with the others",
+           plan.text.c_str());
   this->play_plan_(plan);
 }
 
-// From emit_(): celeb is what this read plays here. One of the owner's teams
-// scored on this panel's board, so the others hear of it; one they told this
-// panel of first was celebrated already and isn't again.
-void GamedayComponent::team_score_(const ::espn::Splash &splash, bool neutral, ::espn::CelebPlan &celeb) {
+// From emit_(): celeb is what this read plays here. The others hear of a big
+// score of either side: every one of them celebrates a team followed here,
+// and the other side's is for a panel that follows it. One this panel heard
+// of first was celebrated already and isn't again.
+void GamedayComponent::team_score_(::espn::CelebPlan &celeb) {
   TeamRun *t = this->team_.run;
-  if (this->team_.mode == ::espn::TeamUp::OFF || t == nullptr || t->sock == nullptr || neutral ||
-      splash.text.empty() || this->demo_playing_() || this->standby_)
+  if (this->team_.mode == ::espn::TeamUp::OFF || t == nullptr || t->sock == nullptr || this->demo_playing_() ||
+      this->standby_)
     return;
   const GameSnapshot &g = this->game_;
-  // What it is on Full with no big plays, whatever this panel's own settings.
-  const ::espn::CelebPlan p =
-      ::espn::decide_celebration(this->prev_, g, splash, ::espn::CelebLevel::FULL, false, false, false);
+  // What it is for either side, on Full with no big plays, whatever this
+  // panel's own settings.
+  const ::espn::CelebPlan p = ::espn::decide_celebration(
+      this->prev_, g, ::espn::decide_splash(this->prev_, g, true, true), ::espn::CelebLevel::FULL, true, true, false);
   if (!::espn::team_celeb_kind(p.kind))
     return;
+  const bool left = p.kind == ::espn::CelebKind::WIN ? ::espn::celeb_team_won(g) : g.team_score > this->prev_.team_score;
+  const uint16_t us = (uint16_t) std::max(g.team_score, 0), them = (uint16_t) std::max(g.opp_score, 0);
   const ::espn::TeamScore s = {p.kind,
                                (uint8_t) this->board_league_(),
-                               g.team_id,
+                               left ? g.team_id : g.opp_id,
                                ::espn::event_number(g.event_id),
-                               (uint16_t) std::max(g.team_score, 0),
-                               (uint16_t) std::max(g.opp_score, 0),
-                               ::espn::parse_color(g.team_color)};
-  if (t->scores.seen(s, millis())) {
+                               left ? us : them,
+                               left ? them : us,
+                               ::espn::parse_color(left ? g.team_color : g.opp_color),
+                               left ? g.opp_id : g.team_id};
+  const uint32_t now = millis();
+  if (t->scores.seen(s, now)) {
     celeb = ::espn::CelebPlan{};
     return;
   }
-  t->scores.keep(s, millis());
-  t->out = s;
-  t->out_ms = millis();
-  t->out_n = 0;
+  t->scores.keep(s, now);
+  this->team_say_(s, this->team_follows_(s.league, s.team), now);
 }
 
 void GamedayComponent::team_tick_() {
@@ -289,6 +351,7 @@ void GamedayComponent::team_tick_() {
     // Off Wi-Fi this panel is on its own, and picks as it would alone.
     if (t->sock != nullptr) {
       t->sock.reset();
+      t->next_on = false;
       t->dirty = t->dirty || t->mates.size() != 0;
       t->mates.clear();
     }
@@ -298,6 +361,7 @@ void GamedayComponent::team_tick_() {
     return;
   const int64_t epoch = (int64_t) this->time_->timestamp_now();
   this->team_hear_(now, epoch);
+  this->team_play_(now);
   if (t->mates.forget(now)) {
     t->dirty = t->changed = true;
     ESP_LOGI(TAG, "Team up: a panel went quiet, %u with this one", (unsigned) t->mates.size() + 1);
@@ -320,11 +384,13 @@ void GamedayComponent::team_tick_() {
     t->out_n++;
     note.kind = ::espn::NoteKind::SCORE;
     note.score = t->out;
+    note.ours = t->out_ours;
+    note.age_ms = (uint16_t) std::min<uint32_t>(now - t->out_ms, UINT16_MAX);
     this->team_send_(note);
   } else if (t->news || now - t->beat_ms >= ::espn::kTeamBeatMs) {
     note.ask = t->ask;
     note.claim = t->claim;
-    strncpy(note.name, this->nick_.empty() ? t->host : this->nick_.c_str(), ::espn::kNickMax);
+    strncpy(note.name, this->team_name_(), ::espn::kNickMax);
     t->ask = t->news = false;
     t->beat_ms = now;
     this->team_send_(note);

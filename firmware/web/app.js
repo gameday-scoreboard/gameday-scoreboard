@@ -313,7 +313,7 @@ const homeColleges = (state) => {
         <h2>Team up</h2>
         <div class="cbody">
           <p class="hint">Got two or more Game Day panels on this Wi-Fi? They can work as a team. Turn it on at each one.</p>
-          <div class="ctl"><label for="teamUp">Together, they<small>Split the games: no two show the same live game. Same games: each picks as it would alone. Either way, a touchdown, home run, goal or win of a favorite on one goes off on all of them.</small></label><select id="teamUp">
+          <div class="ctl"><label for="teamUp">Together, they<small>Split the games: no two show the same live game. Same games: each picks as it would alone. Either way, a touchdown, home run, goal or win of a favorite runs from one to the next.</small></label><select id="teamUp">
             <option value="off">Off</option><option value="split">Split the games</option><option value="same">Same games</option>
           </select></div>
           <div id="teamOn" hidden>

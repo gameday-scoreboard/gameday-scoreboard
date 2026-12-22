@@ -1091,6 +1091,7 @@ gameday:
         celeb_alt: !lambda 'return (int) x.celeb_alt;'
         celeb_line2: !lambda 'return x.celeb_line2;'
         celeb_ms: !lambda 'return (int) x.celeb_ms;'
+        celeb_sweep: !lambda 'return (int) x.celeb_sweep;'
         sport: !lambda 'return (int) x.sport;'
         situation: !lambda 'return x.situation;'
         outs: !lambda 'return x.outs;'

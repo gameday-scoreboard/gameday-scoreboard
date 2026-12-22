@@ -56,7 +56,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     uint8_t again[kNoteMax];
     const size_t wrote = note_write(n, key, again);
     TeamNote back;
-    require(note_read(again, wrote, key, back) == NoteRead::OK && back.claim == n.claim && back.kind == n.kind,
+    require(note_read(again, wrote, key, back) == NoteRead::OK && back.claim == n.claim && back.kind == n.kind &&
+                back.score.other == n.score.other && back.age_ms == n.age_ms && back.ours == n.ours,
             "a note that doesn't read back");
     mates.hear(n, now, (int64_t) n.time);
     require(mates.size() <= kTeamPeers, "more panels than the list holds");
@@ -66,7 +67,11 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     mates.taken(n.claim);
     if (n.kind == NoteKind::SCORE) {
       team_celeb_plan(n.score, CelebLevel::FULL);
+      team_celeb_plan(n.score, CelebLevel::FULL, true);
       scores.take(n.score, now);
+      const int apart = mates.apart(n.from, "Bar 7");
+      require(apart != 0 && std::abs(apart) <= (int) kTeamPeers, "a place outside the row");
+      require(team_wave_wait(apart, n.age_ms) <= kTeamPeers * kTeamWaveMs, "a celebration that waits too long");
     }
     mates.forget(now);
   }
