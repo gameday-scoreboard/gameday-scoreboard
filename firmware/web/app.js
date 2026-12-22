@@ -4164,8 +4164,9 @@ const homeColleges = (state) => {
     }
   };
   // ---- Grocery list (/gameday/groceries, components/gameday/groceries.h) --
-  // The state says only how many there are and a number that changes with the
-  // list, so the page reads the list itself when somebody changed it.
+  // The state says only its name, how many there are and a number that changes
+  // with the list, so the page reads the list itself when somebody changed it
+  // and there's something on it.
   let groceries = null, groceryAsking = false;
   const groceryPost = async (params) => {
     let why;
@@ -4188,6 +4189,10 @@ const homeColleges = (state) => {
     // Older firmware has no grocery list.
     $("#groceryCard").hidden = !S.groceries;
     if (!S.groceries || groceryAsking || (groceries && groceries.rev === S.groceries.rev)) return;
+    if (!S.groceries.count) {
+      groceries = { ...S.groceries, items: [] };
+      return drawGroceries();
+    }
     groceryAsking = true;
     fetchIn("/gameday/groceries", {}, async (a) => {
       if (!a.ok) return;

@@ -294,7 +294,7 @@ Invoke-RestMethod -Method Post -Body "do=start&game=cornhole&left=Dad&right=Uncl
 
 ## Grocery list: `/gameday/groceries`
 
-`GET /gameday/groceries` is the [list](/using/groceries/) as JSON: its `title`, how many are `left`, the most it holds in `max`, and the `items` in the order they show, each with an `id`, its `text` and whether it's `done`. `rev` changes whenever the list does. `/gameday/state` has `count`, `left` and `rev` under `groceries`.
+`GET /gameday/groceries` is the [list](/using/groceries/) as JSON: its `title`, how many are `left`, the most it holds in `max`, and the `items` in the order they show, each with an `id`, its `text` and whether it's `done`. `rev` changes whenever the list does. `/gameday/state` has `title`, `count`, `left` and `rev` under `groceries`.
 
 `POST /gameday/groceries` changes it, and answers with the list after the change. A request it refuses answers `400` with an `error` that says why, and changes nothing. The body takes up to 1024 bytes, so send a long list in parts with `add`.
 

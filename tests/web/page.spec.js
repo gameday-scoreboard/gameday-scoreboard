@@ -8080,6 +8080,21 @@ test("Timers: workout rounds and poker blinds, a refusal, and older firmware", a
 const groceryLog = async (request) =>
   (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/groceries").map((p) => p.q);
 
+test("Grocery list: an empty one shows its name without a read of its own, and one added elsewhere is read", async ({ page, request }) => {
+  await reset(request, {});
+  await request.post("/gameday/groceries", { form: { do: "title", title: "Costco" } });
+  const reads = [];
+  page.on("request", (r) => { if (r.method() === "GET" && r.url().includes("/gameday/groceries")) reads.push(r.url()); });
+  await page.goto("/");
+  await expect(page.locator("#groceryTitle")).toHaveValue("Costco");
+  await expect(page.locator("#groceryHint")).toBeVisible();
+  expect(reads).toEqual([]);
+  await request.post("/gameday/groceries", { form: { do: "add", text: "Milk" } });
+  await page.reload();
+  await expect(page.locator("#groceryItems .groceryrow")).toHaveText([/Milk/]);
+  expect(reads.length).toBe(1);
+});
+
 test("Grocery list: add, cross off, bring back, remove, clear, name and text it", async ({ page, request }) => {
   await reset(request, {});
   await page.goto("/");

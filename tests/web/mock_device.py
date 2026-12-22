@@ -1137,7 +1137,7 @@ grocery_reset()
 
 def grocery_state():
     items = GROCERIES["items"]
-    return {"count": len(items), "left": sum(not i["done"] for i in items), "rev": zlib.crc32(json.dumps(GROCERIES).encode()) >> 1}
+    return {"title": GROCERIES["title"], "count": len(items), "left": sum(not i["done"] for i in items), "rev": zlib.crc32(json.dumps(GROCERIES).encode()) >> 1}
 
 
 def grocery_doc():

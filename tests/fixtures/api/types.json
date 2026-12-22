@@ -24,6 +24,7 @@
     "groceries.count": "int",
     "groceries.left": "int",
     "groceries.rev": "int",
+    "groceries.title": "string",
     "timer": "object",
     "timer.on": "bool",
     "timer.kind": "string",

@@ -178,6 +178,12 @@ static void test_json() {
   grocery_state_json(state, sizeof(state), g);
   JsonDocument s;
   CHECK(deserializeJson(s, state) == DeserializationError::Ok && s["rev"] == doc["rev"] && s["count"] == 40);
+  // The longest state: a name that is all quotes, and the longest numbers.
+  Groceries q = g;
+  memset(q.title, '"', sizeof(q.title) - 1);
+  q.title[sizeof(q.title) - 1] = '\0';
+  grocery_state_json(state, sizeof(state), q);
+  CHECK(deserializeJson(s, state) == DeserializationError::Ok && s["title"] == "\"\"\"\"\"\"\"\"\"\"" && s["left"] == 40);
   const uint32_t rev = grocery_rev(g);
   g.items[3].done = 1;
   CHECK(grocery_rev(g) != rev && rev <= 0x7FFFFFFF);

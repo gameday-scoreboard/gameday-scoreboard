@@ -516,6 +516,7 @@
     "chip": 25
   },
   "groceries": {
+    "title": "Groceries",
     "count": 7,
     "left": 6,
     "rev": 1290310451

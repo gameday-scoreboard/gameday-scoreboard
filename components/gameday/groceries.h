@@ -239,9 +239,19 @@ inline uint32_t grocery_rev(const Groceries &g) {
 }
 
 // "groceries" in /gameday/state: the list itself is /gameday/groceries's.
-constexpr size_t kGroceryStateMax = 64;
+// The name is in it so the page needn't read an empty list to show one.
+constexpr size_t kGroceryStateMax = 112;
 inline void grocery_state_json(char *out, size_t size, const Groceries &g) {
-  snprintf(out, size, "{\"count\":%u,\"left\":%d,\"rev\":%u}", (unsigned) g.count, grocery_left(g), (unsigned) grocery_rev(g));
+  char name[2 * sizeof(g.title)];
+  size_t n = 0;
+  for (const char *s = g.title; *s != '\0'; s++) {
+    if (*s == '"' || *s == '\\')
+      name[n++] = '\\';
+    name[n++] = *s;
+  }
+  name[n] = '\0';
+  snprintf(out, size, "{\"title\":\"%s\",\"count\":%u,\"left\":%d,\"rev\":%u}", name, (unsigned) g.count,
+           grocery_left(g), (unsigned) grocery_rev(g));
 }
 
 // GET /gameday/groceries and every POST's answer, in the order it shows. A
