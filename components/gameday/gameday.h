@@ -2827,7 +2827,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool team_open_();
   void team_hear_(uint32_t now, int64_t epoch);
   void team_settle_(uint32_t now, int64_t epoch);
-  void team_send_(::espn::TeamNote &note);
+  void team_send_(::espn::TeamNote &note, bool all = true);
   const char *team_name_() const;
   bool team_can_play_(uint32_t now);
   void team_take_(const ::espn::TeamNote &note, uint32_t now);

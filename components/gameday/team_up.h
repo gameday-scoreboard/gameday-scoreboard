@@ -84,6 +84,11 @@ constexpr uint32_t kTeamBeatMs = 1500;        // how often a panel says what it 
 // of 12 took somebody for gone 17 times in five minutes. A panel shutting
 // down says so and isn't waited for.
 constexpr uint32_t kTeamGoneMs = 16000;
+// Broadcasts aren't sent again when Wi-Fi loses them, and on an access point
+// that doesn't pass them on only some panels hear them at all. So a note also
+// goes straight to each panel heard: a beat to a third of them each time, news
+// and scores to them all.
+constexpr uint32_t kTeamDirectBeats = 3;
 constexpr uint32_t kTeamSendGapMs = 200;      // never two notes closer than this
 constexpr int64_t kTeamSkewS = 30;            // a note from further off this panel's clock is old, or a replay
 constexpr uint32_t kTeamCelebGapMs = 8000;    // between two celebrations another panel asked for
@@ -408,6 +413,7 @@ class Teammates {
  public:
   struct Peer {
     PanelId id;
+    uint32_t addr{0};  // where its last note came from (IPv4, network order), 0 for not known
     uint32_t heard_ms{0};
     uint32_t time{0}, seq{0};
     GameClaim claim;
@@ -429,7 +435,7 @@ class Teammates {
   void clear() { this->n_ = 0; }
 
   // now_epoch is this panel's clock; a note is only read once it is set.
-  Heard hear(const TeamNote &t, uint32_t now_ms, int64_t now_epoch) {
+  Heard hear(const TeamNote &t, uint32_t now_ms, int64_t now_epoch, uint32_t addr = 0) {
     if (t.from == this->me)
       return Heard::NOTHING;  // our own broadcast, back
     const int64_t off = (int64_t) t.time - now_epoch;
@@ -458,12 +464,19 @@ class Teammates {
     p->time = t.time;
     p->seq = t.seq;
     p->heard_ms = now_ms;
+    if (addr != 0)
+      p->addr = addr;  // only from a note that is signed and new
     if (t.kind != NoteKind::BEAT)
       return fresh ? Heard::CHANGED : Heard::BEAT;
     const bool same = !fresh && p->claim == t.claim && strcmp(p->name, t.name) == 0;
     p->claim = t.claim;
     memcpy(p->name, t.name, sizeof(p->name));
     return same ? Heard::BEAT : Heard::CHANGED;
+  }
+
+  // Whether beat number n goes straight to panel i as well.
+  bool direct(size_t i, uint32_t n) const {
+    return this->peers_[i].addr != 0 && (i + n) % kTeamDirectBeats == 0;
   }
 
   // Panels not heard for kTeamGoneMs are gone. True when one was.

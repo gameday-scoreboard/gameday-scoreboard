@@ -197,6 +197,27 @@ static void test_coming_and_going() {
   CHECK(!w.forget(0x100) && w.size() == 1);
 }
 
+// A note also goes straight to each panel heard, at the address its last good one came from.
+static void test_straight_to_a_panel() {
+  Teammates t;
+  t.me = panel(2);
+  t.hear(beat(1, 1, claim(9, 100)), 1000, kNow, 0x0A01A8C0);
+  t.hear(beat(3, 1, claim(8, 100)), 1000, kNow, 0x0B01A8C0);
+  t.hear(beat(4, 1, claim(7, 100)), 1000, kNow);
+  CHECK(t.at(0).addr == 0x0A01A8C0 && t.at(1).addr == 0x0B01A8C0 && t.at(2).addr == 0);
+  // Each gets one in three beats, and never on the same beat with three or fewer; one with no address none.
+  for (uint32_t n = 0; n < 6; n++) {
+    CHECK(t.direct(0, n) == (n == 0 || n == 3));
+    CHECK(t.direct(1, n) == (n == 2 || n == 5));
+    CHECK(!t.direct(2, n));
+  }
+  // The same note again from somewhere else moves nothing; its next one does, after a new address from the router.
+  CHECK(t.hear(beat(1, 1, claim(9, 100)), 1100, kNow, 0x6301A8C0) == Teammates::Heard::NOTHING);
+  CHECK(t.at(0).addr == 0x0A01A8C0);
+  t.hear(beat(1, 2, claim(9, 100)), 2500, kNow + 1, 0x0C01A8C0);
+  CHECK(t.at(0).addr == 0x0C01A8C0);
+}
+
 static void test_strangers() {
   Teammates t;
   t.me = panel(2);
@@ -522,6 +543,7 @@ int main() {
   test_other_firmware();
   test_who_keeps();
   test_coming_and_going();
+  test_straight_to_a_panel();
   test_strangers();
   test_scores();
   test_other_side();

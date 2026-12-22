@@ -45,6 +45,7 @@ struct GamedayComponent::TeamRun {
   uint32_t beat_ms{0};    // the last beat sent
   uint32_t sent_ms{0};    // the last note of any kind
   uint32_t seq{0};
+  uint32_t beats{0};      // sent since boot, for whose turn it is to get one straight
   bool ask{false};        // the next beat asks the others to answer
   bool news{false};       // something to say before the next beat is due
   bool extra{false};      // every live game is another panel's: this one shows finals
@@ -61,6 +62,7 @@ struct GamedayComponent::TeamRun {
   int8_t next_sweep{0};   // the side it comes in from (CelebPlan::sweep)
   bool next_on{false};
   bool next_gray{false};  // it was scored on one of this panel's teams
+  bool unsent{false};     // said once: a note this panel couldn't send
   bool other_word{false}; // said once: a panel here signs with another word
   bool changed{false};    // the others changed since the last look at the picks
   char host[::espn::kNickMax + 1]{};  // this panel's name while the owner gave it none
@@ -161,7 +163,9 @@ bool GamedayComponent::team_open_() {
   return true;
 }
 
-void GamedayComponent::team_send_(::espn::TeamNote &note) {
+// To every panel by broadcast, and straight to those already heard: all of
+// them, or with a quiet beat the ones whose turn it is.
+void GamedayComponent::team_send_(::espn::TeamNote &note, bool all) {
   TeamRun *t = this->team_.run;
   note.from = t->mates.me;
   note.time = (uint32_t) this->time_->timestamp_now();
@@ -171,8 +175,20 @@ void GamedayComponent::team_send_(::espn::TeamNote &note) {
   struct sockaddr_storage to {};
   const socklen_t len =
       socket::set_sockaddr((struct sockaddr *) &to, sizeof(to), "255.255.255.255", ::espn::kTeamPort);
-  // One that doesn't go out is a lost note like any other.
-  t->sock->sendto(buf, n, 0, (struct sockaddr *) &to, len);
+  // One that doesn't go out is a lost note like any other; the first is said, since the panel is on its own if none do.
+  if (t->sock->sendto(buf, n, 0, (struct sockaddr *) &to, len) < 0 && !t->unsent) {
+    t->unsent = true;
+    ESP_LOGW(TAG, "Team up: a note didn't go out (errno %d)", errno);
+  }
+  for (size_t i = 0; i < t->mates.size(); i++) {
+    if (t->mates.at(i).addr == 0 || (!all && !t->mates.direct(i, t->beats)))
+      continue;
+    struct sockaddr_in one {};
+    one.sin_family = AF_INET;
+    one.sin_port = htons(::espn::kTeamPort);
+    one.sin_addr.s_addr = t->mates.at(i).addr;
+    t->sock->sendto(buf, n, 0, (struct sockaddr *) &one, sizeof(one));
+  }
   t->sent_ms = millis();
 }
 
@@ -208,7 +224,9 @@ void GamedayComponent::team_hear_(uint32_t now, int64_t epoch) {
   TeamRun *t = this->team_.run;
   uint8_t buf[::espn::kNoteMax * 2];
   for (int i = 0; i < kTeamReads; i++) {
-    const ssize_t n = t->sock->read(buf, sizeof(buf));
+    struct sockaddr_in who {};
+    socklen_t who_len = sizeof(who);
+    const ssize_t n = t->sock->recvfrom(buf, sizeof(buf), (struct sockaddr *) &who, &who_len);
     if (n < 0)
       return;
     ::espn::TeamNote note;
@@ -220,7 +238,7 @@ void GamedayComponent::team_hear_(uint32_t now, int64_t epoch) {
     if (read != ::espn::NoteRead::OK)
       continue;
     const size_t before = t->mates.size();
-    const ::espn::Teammates::Heard heard = t->mates.hear(note, now, epoch);
+    const ::espn::Teammates::Heard heard = t->mates.hear(note, now, epoch, who.sin_addr.s_addr);
     if (heard == ::espn::Teammates::Heard::NOTHING)
       continue;
     if (note.ask)
@@ -388,12 +406,14 @@ void GamedayComponent::team_tick_() {
     note.age_ms = (uint16_t) std::min<uint32_t>(now - t->out_ms, UINT16_MAX);
     this->team_send_(note);
   } else if (t->news || now - t->beat_ms >= ::espn::kTeamBeatMs) {
+    const bool all = t->news || t->ask;
     note.ask = t->ask;
     note.claim = t->claim;
     strncpy(note.name, this->team_name_(), ::espn::kNickMax);
     t->ask = t->news = false;
     t->beat_ms = now;
-    this->team_send_(note);
+    t->beats++;
+    this->team_send_(note, all);
   }
 }
 
