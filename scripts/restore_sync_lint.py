@@ -72,7 +72,10 @@ def lambdas(text):
 
 def check(root):
     """Every restored YAML value under root/firmware with no flash write."""
-    files = sorted((root / "firmware").rglob("*.yaml"))
+    # A local build leaves ESPHome's copies of remote packages under firmware/.esphome; CI's
+    # checkout has none, and they aren't this repo's YAML.
+    files = sorted(p for p in (root / "firmware").rglob("*.yaml")
+                   if ".esphome" not in p.relative_to(root).parts)
     texts = {p: p.read_text(encoding="utf-8") for p in files}
     all_lambdas = [lb for t in texts.values() for lb in lambdas(t)]
     # A script whose steps sync counts as a sync where it is started.
