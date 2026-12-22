@@ -12530,21 +12530,11 @@ static StringRef request_path(AsyncWebServerRequest *request) {
 }
 
 bool GamedayComponent::canHandle(AsyncWebServerRequest *request) const {
-#ifdef USE_CAPTIVE_PORTAL
-  if (is_hotspot_save_(request))
-    return true;
-#endif
   return request_path(request).starts_with("/gameday/");
 }
 
 void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   StringRef url = request_path(request);
-#ifdef USE_CAPTIVE_PORTAL
-  if (is_hotspot_save_(request)) {
-    this->handle_hotspot_save_(request);  // hotspot_save.cpp
-    return;
-  }
-#endif
   // A preview upload that broke off never gets here (the web server drops
   // the request), so the next request on this task frees what it left.
   if (this->preview_in_.partial() && url != StringRef("/gameday/preview"))
