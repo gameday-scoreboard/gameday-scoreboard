@@ -87,9 +87,10 @@ The rest of the choices:
 - **Nothing**. The press changes nothing on the panel, and a dark panel stays dark.
 - A page under **Showing**: **Scoreboard**, **Clock**, **Smart board** or **Effects**. The button puts the panel on that page, the same as picking it under **Showing** on the device page. Pressing it while that page is already up leaves it there.
 - **Keep score**: starts a game of your own on the panel, and turns the remote into its scorekeeper until the game ends. See [Keep score](/using/keep-score/#from-the-wizmote).
+- **Fed the dog**: marks the meal it's time for as given and shows it on the panel for a few seconds. See [Fed the dog](/using/fed-the-dog/#from-the-wizmote).
 - One of your [effect playlists](/using/effects/#effect-playlists), listed under **Showing** by name, like **Effect playlist: Party**. See [A button that plays an effect playlist](#a-button-that-plays-an-effect-playlist).
 
-The Game Day app on iPhone has all of these choices except **Keep score**, the sports with **All NFL live games** and **Another NFL team...** included.
+The Game Day app on iPhone has all of these choices except **Keep score** and **Fed the dog**, the sports with **All NFL live games** and **Another NFL team...** included.
 
 :::note[Coming in the next app update]
 On Android, Remote gets the **Live games** choice, the **Showing** pages, an Effects button's own effect, the effect playlists and the sports. Until then, set them on the device page.

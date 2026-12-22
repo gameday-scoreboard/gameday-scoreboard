@@ -1235,9 +1235,9 @@ test("the Remote card sets each button: a favorite, a sport, a playlist, all, Li
   // Grouped by sport, every league: each league's live games, the sport
   // row with two favorites in it, the favorites, then another team of each
   // league; the pages under Showing last.
-  await expect(b1.locator("optgroup")).toHaveCount(9);
+  await expect(b1.locator("optgroup")).toHaveCount(10);
   expect(await b1.locator("optgroup").evaluateAll((gs) => gs.map((g) => g.label))).toEqual(
-    ["Your playlists", "Football", "Baseball", "Basketball", "Hockey", "Soccer", "Volleyball", "Your own games", "Showing"]);
+    ["Your playlists", "Football", "Baseball", "Basketball", "Hockey", "Soccer", "Volleyball", "Your own games", "Around the house", "Showing"]);
   await expect(b1.locator("optgroup[label=Football] option")).toHaveText(["All NFL live games", "All college football live games",
     "My football teams", "Dallas Cowboys", "Texas Longhorns", "Another NFL team...", "Another college football team..."]);
   // One basketball favorite: no row of its own.
@@ -7946,4 +7946,55 @@ test("Keep score says why the panel refused, and a remote button can start it", 
   await unfold(page, "#remoteCard");
   await expect(page.locator("#remoteBtns .rbtn")).toHaveCount(4);
   await expect(pick.locator('option[value="keep"]')).toHaveCount(0);
+});
+
+const pets = async (request) =>
+  (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/pet").map((p) => p.q);
+
+test("Fed the dog: set up, a meal marked, taken back, and removed", async ({ page, request }) => {
+  await reset(request, {});
+  await page.goto("/");
+  const card = page.locator("#petCard");
+  await expect(card).toBeVisible();
+  await expect(page.locator("#petHint")).toBeVisible();
+  await expect(page.locator("#petMeals .petrow")).toHaveCount(0);
+  await card.getByRole("button", { name: "Set it up" }).click();
+  await page.getByLabel("Name", { exact: false }).and(page.locator("#petName")).fill("Biscuit");
+  await page.locator("#petCount").selectOption("3");
+  await page.locator("#petSave").click();
+  await expect.poll(() => pets(request)).toEqual([{ do: "set", name: "Biscuit", meals: "3" }]);
+  await expect(page.locator("#petForm")).toBeHidden();
+  const rows = page.locator("#petMeals .petrow");
+  await expect(rows).toHaveCount(3);
+  // The mock's clock is 7:12 AM.
+  await expect(rows.nth(0)).toContainText("Not yet");
+  await expect(rows.nth(1)).toContainText("Later");
+  await card.getByRole("button", { name: "Fed: breakfast" }).click();
+  await expect(rows.nth(0)).toContainText("Fed at 7:12 AM");
+  await expect.poll(() => pets(request)).toContainEqual({ do: "fed", meal: "0" });
+  await card.getByRole("button", { name: "Undo breakfast" }).click();
+  await expect(rows.nth(0)).toContainText("Not yet");
+  await card.getByRole("button", { name: "Name and meals" }).click();
+  await expect(page.locator("#petName")).toHaveValue("BISCUIT");
+  await expect(page.locator("#petCount")).toHaveValue("3");
+  await page.locator("#petOff").click();
+  await expect(rows).toHaveCount(0);
+  await expect(page.locator("#petHint")).toBeVisible();
+});
+
+test("Fed the dog: a remote's press shows, its button and its card between games, and older firmware has none", async ({ page, request }) => {
+  await reset(request, { pet_minute: 18 * 60 });
+  await page.goto("/");
+  await expect(page.locator("#petCard")).toBeVisible();
+  // Somebody else's press, seen at the page's next read of the state.
+  await request.post("/gameday/pet", { form: { do: "fed" } });
+  await expect(page.locator("#petMeals .petrow").nth(1)).toContainText("Fed at 6:00 PM", { timeout: 20000 });
+  await expect(page.locator("#petMeals .petrow").nth(0)).toContainText("Nobody marked it");
+  await tab(page, "display");
+  await expect(page.locator('#cardList .xrow[data-card="pet"]')).toContainText("Fed the dog");
+
+  await reset(request, { pet: null });
+  await page.goto("/");
+  await expect(page.locator("#keepCard")).toBeVisible();
+  await expect(page.locator("#petCard")).toBeHidden();
 });

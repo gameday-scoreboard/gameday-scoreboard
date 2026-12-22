@@ -336,7 +336,7 @@ void GamedayComponent::library_now_end_(bool tell) {
   this->pictures_.hide();
   this->pic_since_ms_ = millis();  // the card's next turn counts from here
   ESP_LOGI(TAG, "Show now: done");
-  if (tell && !this->keep_up())  // Keep score is still over it
+  if (tell && !this->over_up())  // Keep score or Fed the dog is still over it
     this->fire_action_("show_now_done");
 }
 

@@ -781,6 +781,7 @@ void GamedayComponent::setup() {
     this->prefs11_.held = 0;
   this->load_msg_();
   this->load_keep_();
+  this->load_pet_();
   this->load_nick_();
   this->load_hook_();
   this->load_wx_();
@@ -2144,9 +2145,9 @@ void GamedayComponent::remote_number(uint8_t n) {
     ESP_LOGI(TAG, "Remote button %u: %s is gone, so favorite %u", (unsigned) n,
              ::espn::remote_text(this->prefs11_.btn[n - 1]).c_str(), (unsigned) n);
   // A press that picks what the panel follows lets go of a button in use;
-  // Nothing, Keep score and a page (it only changes what Showing shows) leave it.
+  // Nothing, Keep score, Fed the dog and a page (it only changes what Showing shows) leave it.
   if (a.kind != ::espn::RemoteKind::NONE && a.kind != ::espn::RemoteKind::LIVE &&
-      a.kind != ::espn::RemoteKind::KEEP && !::espn::remote_is_page((uint8_t) a.kind) &&
+      a.kind != ::espn::RemoteKind::KEEP && a.kind != ::espn::RemoteKind::PET && !::espn::remote_is_page((uint8_t) a.kind) &&
       !(a.kind == ::espn::RemoteKind::LEAGUE || (a.kind == ::espn::RemoteKind::TEAM && a.solo)))
     this->clear_held_(false);
   switch (a.kind) {
@@ -2157,6 +2158,10 @@ void GamedayComponent::remote_number(uint8_t n) {
       // Over whatever is showing, which stays as it is under it.
       ESP_LOGI(TAG, "Remote button %u: Keep score", (unsigned) n);
       this->keep_start_remote_();
+      return;
+    case ::espn::RemoteKind::PET:
+      ESP_LOGI(TAG, "Remote button %u: Fed the dog", (unsigned) n);
+      this->pet_press_remote_();
       return;
     case ::espn::RemoteKind::SCOREBOARD:
     case ::espn::RemoteKind::CLOCK:
@@ -2236,7 +2241,8 @@ void GamedayComponent::remote_number(uint8_t n) {
 
 bool GamedayComponent::remote_does(uint8_t n) const {
   const ::espn::RemoteAction a = this->remote_action_(n);
-  if (a.kind == ::espn::RemoteKind::NONE)
+  // Fed the dog lights a dark panel itself, for its answer only (pet_light_).
+  if (a.kind == ::espn::RemoteKind::NONE || a.kind == ::espn::RemoteKind::PET)
     return false;
   if (a.kind == ::espn::RemoteKind::FAVORITE || (a.kind == ::espn::RemoteKind::TEAM && !a.solo))
     return !this->fav_empty_((uint8_t) a.fav_slot);
@@ -3108,6 +3114,7 @@ void GamedayComponent::loop() {
     this->picture_tick_();
   this->preview_tick_();  // before the demo's early return, so a preview plays in the demo build too
   this->keep_tick_();
+  this->pet_tick_();
   this->fx_between_tick_();  // after the cards' ticks, so a card's turn takes the screen at once
   this->fl_tick_();
   this->sport_tick_();
@@ -3757,6 +3764,8 @@ bool GamedayComponent::card_ok_(::espn::Card c) const {
       return !this->msg_src_().empty() || !this->msg_text_.empty();
     case ::espn::Card::TOP25:
       return this->top25_slots_() != 0;
+    case ::espn::Card::PET:
+      return this->pet_.on.load();
     case ::espn::Card::GOLF:
       return this->golf_slots_() != 0;
     case ::espn::Card::PICTURE: {
@@ -10882,10 +10891,10 @@ void GamedayComponent::msg_show_(const std::string &page) {
   this->fire_action_("msg");  // gd_msg_card in firmware/pages/gameday-live.yaml
 }
 
-// Not over a live game, the demo, a splash, the panel's trouble line or the
-// Game Day card.
+// Not over a live game, the demo, a splash, the panel's trouble line, the
+// Game Day card or Fed the dog.
 bool GamedayComponent::card_between_(uint32_t now) const {
-  return !this->gdcard_shown_ && this->board_between_(now);
+  return !this->gdcard_shown_ && !this->pet_up() && this->board_between_(now);
 }
 
 bool GamedayComponent::board_between_(uint32_t now) const {
@@ -10952,7 +10961,7 @@ void GamedayComponent::gdcard_tick_() {
   if (now - this->gdcard_tick_ms_ < 250)
     return;
   this->gdcard_tick_ms_ = now;
-  const bool between = this->board_between_(now) && !this->msg_shown_ &&
+  const bool between = this->board_between_(now) && !this->pet_up() && !this->msg_shown_ &&
                        now - this->msg_since_ms_ >= ::espn::kMsgPageMs && !this->news_shown_ &&
                        now - this->news_since_ms_ >= ::espn::kMsgPageMs && !this->list_card_up_() &&
                        !this->pic_shown_ && now - this->pic_since_ms_ >= ::espn::kMsgPageMs && !this->season_shown_;
@@ -12578,6 +12587,10 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
       }
       body += ",\"keep\":";
       body += ::espn::keep_state_json(this->keep_up());
+      char pet[::espn::kPetJsonMax];
+      this->pet_json_(pet, sizeof(pet));
+      body += ",\"pet\":";
+      body += pet;
       body += '}';
     }
     request->send(200, "application/json", body.c_str());
@@ -12594,7 +12607,7 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   // there is no picture here, and the answer says which as JSON in place of
   // a stale one (screen_answer.h).
   if (url == StringRef("/gameday/screen") && request->method() == HTTP_GET) {
-    const char *none = ::espn::screen_no_picture(this->mirror_.dark(), this->fx_page_is_("Effects") && !this->keep_up());
+    const char *none = ::espn::screen_no_picture(this->mirror_.dark(), this->fx_page_is_("Effects") && !this->over_up());
     if (none != nullptr) {
       request->send(200, "application/json", none);
       return;
@@ -12716,6 +12729,10 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   }
   if (url == StringRef("/gameday/keep")) {
     this->handle_keep_(request);  // keep_score_screen.cpp
+    return;
+  }
+  if (url == StringRef("/gameday/pet")) {
+    this->handle_pet_(request);  // pet_screen.cpp
     return;
   }
   if (url == StringRef("/gameday/preview") || url == StringRef("/gameday/preview/stop")) {

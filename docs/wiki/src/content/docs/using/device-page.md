@@ -84,6 +84,10 @@ In Live games, a row of league chips picks the leagues Live games chooses from. 
 
 Turns the panel into the scoreboard for a game of your own, like cornhole or ping-pong: tap **Set up a game**, pick the game, set **Play to**, **Win by 2** and **Clock, in minutes** if you play it another way, name the two sides and tap **Start the game**. While a game is on, the card moves to the top of Home with a button for every point. See [Keep score](/using/keep-score/).
 
+### Fed the dog
+
+Says whether the dog has eaten, and when. Tap **Set it up**, type a name, pick **Meals a day** and tap **Save**. After that each meal has a **Fed** button, which becomes **Undo** once somebody tapped it. See [Fed the dog](/using/fed-the-dog/).
+
 ### Banner
 
 The last card on Home puts your words over whatever the panel shows, for **Seconds on screen** (10 to start). **Show** puts it up and **Take down** takes it down early. See [Your own messages](/using/messages/#a-banner).
@@ -229,6 +233,7 @@ The cards, in the order they take turns:
 | **News headlines** | ESPN headlines for your teams or leagues. See [News headlines](/using/news/). |
 | **Weather** | The forecast for your town. See [Weather](/using/weather/). |
 | **Game Day card** | A QR code for gameday-scoreboard.com every 20 minutes, for a panel other people see. See [Game Day card](/using/gameday-card/). |
+| **Fed the dog** | Whether today's meals were given, every 2 minutes, once you set it up on the Home tab. See [Fed the dog](/using/fed-the-dog/). |
 | **Golf leaderboard** | PGA Tour, LPGA and DP World Tour leaderboards, for the tours you tap inside the card and the tours of golfers you follow. The panel lists the tours it has, so the chips match its firmware. See [Golf](/using/golf/). |
 
 Every card is on to start except News headlines, the Game Day card and Weather (on once you set a town). A card with nothing to show yet says what it needs under its name: a day for the date countdown, text or a list for the message card, a picture for Pictures, a college football or men's college basketball team for College Top 25, a team outside MLB in Favorite teams for Schedule and Season recap, a town for Weather. You can still turn it off before then. The list is part of the [settings backup](/using/backup/).

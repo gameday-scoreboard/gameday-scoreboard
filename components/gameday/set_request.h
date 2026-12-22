@@ -289,6 +289,8 @@ inline bool live_scan_changed(uint8_t mode, const std::vector<League> &before, c
 //                    (fx_playlists.h) by name from its start
 //   keep             Keep score (keep_score.h): a new game of the kind last
 //                    played, over whatever is showing
+//   pet              Fed the dog (pet_meals.h): marks the meal it is time for, and
+//                    shows it for a few seconds
 // The pages (scoreboard to fxlist:) pick what Showing shows; the rest pick
 // what the panel follows. A button whose team, playlist, sport row, effect
 // or effect playlist is gone does what its default does, and the state says
@@ -308,10 +310,11 @@ enum class RemoteKind : uint8_t {
   LEAGUE = 11,
   FXLIST = 12,
   KEEP = 13,
+  PET = 14,
 };
 // The highest kind this firmware knows; a saved button past it (flash from a
 // newer build) goes back to its own favorite at boot.
-constexpr uint8_t kRemoteKindLast = (uint8_t) RemoteKind::KEEP;
+constexpr uint8_t kRemoteKindLast = (uint8_t) RemoteKind::PET;
 constexpr size_t kRemoteNameMax = 16;  // a playlist's or effect playlist's name (playlists.h kListNameMax)
 // EFFECTS keeps its setup in the fields the other kinds use, so a saved
 // button stays the same size: name is the effect (the panel's spelling; the
@@ -430,7 +433,8 @@ inline bool remote_parse(const std::string &v, RemoteTarget &t) {
                 {"scoreboard", RemoteKind::SCOREBOARD},
                 {"clock", RemoteKind::CLOCK},
                 {"smartboard", RemoteKind::SMART},
-                {"keep", RemoteKind::KEEP}};
+                {"keep", RemoteKind::KEEP},
+                {"pet", RemoteKind::PET}};
   for (const auto &w : kWords)
     if (v == w.word) {
       t.kind = (uint8_t) w.kind;
@@ -514,6 +518,8 @@ inline std::string remote_text(const RemoteTarget &t) {
       return "smartboard";
     case RemoteKind::KEEP:
       return "keep";
+    case RemoteKind::PET:
+      return "pet";
     case RemoteKind::EFFECTS:
       return "fx:" + remote_name(t) + "," + remote_fx_palette(t) + "," + std::to_string((unsigned) t.sport) + "," +
              std::to_string((unsigned) (t.id & 0xFF));

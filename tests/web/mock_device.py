@@ -56,6 +56,9 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          checked against the panel's by tests/fixtures/keep_cases.json.
                          404 with the reset body's "state": {"keep": null}, firmware
                          from before it
+  GET  /gameday/pet      Fed the dog (components/gameday/pet_meals.h), the state's "pet"
+  POST /gameday/pet      do=fed, undo, set or off from a form body. The reset body's
+                         "state": {"pet_minute": 840} sets the panel's clock for it
   GET  /gameday/library  the picture library: {"present", "used", "total", "max", "w", "h",
                          "frames", "rules", "items"}; ?file=<id> is one file as uploaded.
                          404 (firmware without it) unless the reset body has "library"
@@ -333,6 +336,8 @@ INITIAL = {
     "remote": [{"v": "fav"}, {"v": "fav"}, {"v": "fav"}, {"v": "fav"}],
     # Effect playlists (fx_playlists.h), the one playing (0 none), the limits and wait steps.
     "keep": {"on": False},
+    # Fed the dog (pet_meals.h), its document made by pet_doc().
+    "pet": {},
     "fxlists": [], "fxlist": 0, "fxlistmax": LIMITS["kFxListMax"], "fxmax": LIMITS["kFxEntryMax"],
     "fxwaits": FX_WAITS, "today": False, "jump": False, "banner": True, "favtake": False, "live": ["nfl", "ncaa"], "live_auto": True, "livesp": "",
     "tz": 1, "tz_name": "US Central", "tz_auto": True,
@@ -805,6 +810,7 @@ FL_KEY = [""]
 
 def reset_state(overrides):
     keep_reset()
+    pet_reset(overrides.pop("pet_minute", 7 * 60 + 12))
     PIC_FILES.clear()
     FAV_NAMES.clear()
     STATE.clear()
@@ -1045,6 +1051,65 @@ def keep_request(q):
     return None
 
 
+# Fed the dog (components/gameday/pet_meals.h). A test sets the panel's clock
+# with the reset body's "pet_minute"; the day never turns over here.
+PET = {}
+PET_NAMES = {1: ["Today"], 2: ["Breakfast", "Dinner"], 3: ["Breakfast", "Lunch", "Dinner"]}
+
+
+def pet_reset(minute=7 * 60 + 12):
+    PET.update(on=False, name="DOG", meals=2, at=[-1, -1, -1], minute=minute)
+
+
+pet_reset()
+
+
+def pet_meal_now(meals, minute):
+    t = (minute - 240) % 1440
+    starts = {1: [], 2: [840], 3: [660, 960]}[meals]
+    return sum(t >= s - 240 for s in starts)
+
+
+def pet_doc():
+    p = PET
+    return {"on": p["on"], "name": p["name"], "now": pet_meal_now(p["meals"], p["minute"]),
+            "meals": [{"name": n, "at": a} for n, a in zip(PET_NAMES[p["meals"]], p["at"])]}
+
+
+def pet_request(q):
+    """pet_request() in pet_meals.h: None, or why not."""
+    p, act = PET, q.get("do", "")
+    q = {a: v for a, v in q.items() if v != ""}
+    if "meal" in q and q["meal"] not in ("0", "1", "2")[:p["meals"]]:
+        return "That isn't one of the day's meals."
+    if "meals" in q and q["meals"] not in ("1", "2", "3"):
+        return "1 to 3 meals a day."
+    now = pet_meal_now(p["meals"], p["minute"])
+    if act == "fed":
+        meal = int(q.get("meal", now))
+        p["on"] = True
+        if p["at"][meal] < 0:
+            p["at"][meal] = p["minute"]
+    elif act == "undo":
+        if "meal" not in q:
+            return "meal is required"
+        p["at"][int(q["meal"])] = -1
+    elif act == "set":
+        p["on"] = True
+        p["name"] = "".join(c for c in q.get("name", "") if " " <= c <= "~").lstrip(" ")[:10].rstrip(" ").upper() or p["name"]
+        was, p["meals"] = p["at"], int(q.get("meals", p["meals"]))
+        if len([a for a in was if a >= 0]):
+            p["at"] = [-1, -1, -1]
+            for a in was:
+                if a >= 0 and p["at"][pet_meal_now(p["meals"], a)] < 0:
+                    p["at"][pet_meal_now(p["meals"], a)] = a
+    elif act == "off":
+        p.update(on=False, at=[-1, -1, -1])
+    else:
+        return "unknown do" if act else "do is required"
+    return None
+
+
 def message_clean(v, cap, lines):
     """message_clean() in components/gameday/message.h."""
     v = EMOJI.sub("", v).replace("\t", " ")
@@ -1222,6 +1287,8 @@ def state_view():
     """GET /gameday/state: rebuild_state_() writes shown and locked only in
     Favorite teams mode, though next lists the team's upcoming games in every mode."""
     s = state_doc()
+    if "pet" in s:
+        s["pet"] = pet_doc()
     if favorites_mode(s):
         return s
     return {k: v for k, v in s.items() if k not in ("shown", "locked")}
@@ -1301,6 +1368,8 @@ def card_ok(cid):
     if cid == "top25":
         leagues = {t["l"] for t in STATE["favs"] if counts(t)} | (set(STATE.get("live", [])) if STATE["mode"] == 5 else set())
         return not no_team_default() and bool(leagues & {"ncaa", "mcbb"})
+    if cid == "pet":
+        return PET["on"]
     if cid == "golf":
         # golf_slots_(): a tour picked on the card, or a followed golfer's tour.
         return bool(leaderboards_on().get("golf")) or any(t.get("l") in GOLF_TOURS for t in STATE["favs"] if t)
@@ -1362,7 +1431,7 @@ def remote_fx_parse(v):
 
 def remote_parse(v):
     """remote_parse(): the text of a button's target, canonical, or None when the panel refuses it."""
-    if v in ("fav", "all", "live", "none", "scoreboard", "clock", "smartboard", "keep"):
+    if v in ("fav", "all", "live", "none", "scoreboard", "clock", "smartboard", "keep", "pet"):
         return v
     if v.startswith("fx:"):
         return remote_fx_parse(v[3:])
@@ -2851,6 +2920,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, FIRMWARE)
         if u.path == "/gameday/keep" and "keep" in STATE:
             return self._json(200, keep_doc())
+        if u.path == "/gameday/pet" and "pet" in STATE:
+            return self._json(200, pet_doc())
         if u.path == "/gameday/settings":
             if "settings" in FAIL:
                 return self._json(404, {"error": "unknown route"})
@@ -3114,6 +3185,12 @@ class Handler(BaseHTTPRequestHandler):
             LOG.append({"path": u.path, "q": q})
             why = keep_request(q)
             return self._json(400, {"error": why}) if why else self._json(200, keep_doc())
+        if u.path == "/gameday/pet" and "pet" in STATE:
+            n = int(self.headers.get("Content-Length") or 0)
+            q = {k: v[0] for k, v in parse_qs(self.rfile.read(n).decode("utf-8", "replace"), keep_blank_values=True).items()}
+            LOG.append({"path": u.path, "q": q})
+            why = pet_request(q)
+            return self._json(400, {"error": why}) if why else self._json(200, pet_doc())
         if u.path == "/gameday/settings":
             n = int(self.headers.get("Content-Length") or 0)
             raw = self.rfile.read(n)

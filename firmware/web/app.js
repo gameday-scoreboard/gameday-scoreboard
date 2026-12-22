@@ -5,6 +5,7 @@
 //   GET  /gameday/state           one JSON document with the game and every setting
 //   POST /gameday/set?key=value   change settings (mode=4, favs=nfl:6,ncaa:333, tz=3 ...)
 //   POST /gameday/settings        a settings document as JSON; the playlists go this way
+//   GET, POST /gameday/pet        Fed the dog: do=fed, undo, set, off (pet_meals.h); its GET is the state's pet
 //   GET, POST /gameday/keep       Keep score: do=start, add, round, clock ... (keep_score.h)
 //   POST /gameday/action?do=name  refresh, say with text=...&secs=N as a form body (the banner), regulatory
 //                                 (the FCC information on the panel),
@@ -269,6 +270,19 @@ const homeColleges = (state) => {
         <div class="actions keepacts" id="keepActs"></div>
         <div class="actions"><button class="btn" id="keepEdit" aria-expanded="false">Names and colors</button><button class="btn danger" id="keepEnd">End Keep score</button></div>
         <div class="keepnames" id="keepNames2" hidden></div>
+      </div>
+    </div>
+    <div class="card petcard" id="petCard" hidden>
+      <h2>Fed the dog</h2>
+      <div class="cbody">
+        <p class="hint" id="petHint">Did anybody feed the dog? One tap here or one press of the WiZmote, and the panel says so, with the time. Works for the cat too.</p>
+        <div id="petMeals" role="group" aria-label="Today's meals"></div>
+        <div class="actions"><button class="btn" id="petEdit" aria-expanded="false" aria-controls="petForm">Set it up</button></div>
+        <div id="petForm" hidden>
+          <div class="ctl"><label for="petName">Name<small>Up to 10 letters</small></label><input type="text" id="petName" class="field petname" maxlength="10" autocomplete="off"></div>
+          <div class="ctl"><label for="petCount">Meals a day</label><select id="petCount"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+          <div class="actions"><button class="btn primary" id="petSave">Save</button><button class="btn danger" id="petOff" hidden>Remove</button></div>
+        </div>
       </div>
     </div>
     <div class="card saycard" id="sayCard" hidden>
@@ -1870,6 +1884,7 @@ const homeColleges = (state) => {
     news: "ESPN's latest headlines for your teams, or your leagues on Live games, one every 3 minutes. Read once an hour.",
     weather: "Your town's forecast for 10 seconds every minute: the temperature now, today's high and low, and the next two days.",
     gamedaycard: "A QR code for gameday-scoreboard.com with a few words on getting a scoreboard, for 10 seconds every 20 minutes. For a panel that other people see, like one in a shop or an office.",
+    pet: "Who's been fed today and when, for 10 seconds every 2 minutes.",
     golf: "The tournament leaderboard between games: the top ten and the golfers you follow, a page every 5 seconds, every 10 minutes. Pick the tours here; following a golfer adds their tour too.",
   };
   const OWN_CARDS = { custom: "the date countdown", message: "the message card", picture: "your pictures" };
@@ -1884,6 +1899,7 @@ const homeColleges = (state) => {
     news: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7 9h10M7 12.5h10M7 16h6"/>',
     gamedaycard: '<rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>',
     golf: '<path d="M8 21V3l9 4-9 4M4 21h8"/>',
+    pet: '<path d="M8 19c-2.2 0-3-2-1.6-3.6L9 12.5c1.6-1.8 4.4-1.8 6 0l2.6 2.9C19 17 18.2 19 16 19c-1.5 0-2.5-.7-4-.7s-2.5.7-4 .7z"/><path d="M5 11h.01M9 7h.01M15 7h.01M19 11h.01"/>',
     weather: '<circle cx="9" cy="9" r="3.5"/><path d="M9 2.5v1.5M2.5 9H4M4.4 4.4l1 1M13.6 4.4l-1 1M8 20h9a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.4A2.8 2.8 0 0 0 8 20z"/>',
   };
   const cardIcon = (id) => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + (CARD_ICONS[id] || '<circle cx="12" cy="12" r="8"/>') + "</svg>";
@@ -3452,6 +3468,7 @@ const homeColleges = (state) => {
     }
     groups.push(["", [["all", "All favorites"], ["live", "Live games"], ["none", "Nothing"]]]);
     if (S.keep) groups.push(["Your own games", [["keep", "Keep score"]]]);
+    if (S.pet) groups.push(["Around the house", [["pet", "Fed the dog"]]]);
     // Effect playlists, in full so they never read as a team playlist; one
     // with no effects can't play, so it isn't offered.
     groups.push(["Showing", [["scoreboard", "Scoreboard"], ["clock", "Clock"], ["smartboard", "Smart board"], ["fx", "Effects"]]
@@ -3565,6 +3582,7 @@ const homeColleges = (state) => {
         : isFx ? "This panel doesn't have that effect" : "That team left your favorites")
         + ", so it is " + own.toLowerCase() + " for now." : r.v === "fav" ? own + "."
           : solo ? "Button only: not in All favorites, playlists or take over." + inUse
+            : r.v === "pet" ? "Marks the meal it's time for and shows it for a few seconds, on a dark panel too. A second press says it's already done, and when."
             : r.v === "keep" ? "Starts a new game of the last kind you played. Until it ends, 1 and 2 add a point, 3 and 4 take one back, NIGHT ends the round or runs the clock, and OFF twice ends it."
             : r.v.startsWith("league:") ? "Leaves your own Live games leagues as they are." + inUse : "";
       if (note) label.appendChild(el("small", null, note));
@@ -3732,6 +3750,7 @@ const homeColleges = (state) => {
     $("#play").textContent = game && game.lp ? "Last play: " + game.lp : "";
     renderMsg();
     renderKeep();
+    renderPet();
     renderPics();
     renderEvents();
   };
@@ -4092,6 +4111,66 @@ const homeColleges = (state) => {
       if (again) again.focus({ preventScroll: true });
     }
   };
+  // ---- Fed the dog (/gameday/pet, components/gameday/pet_meals.h) --------
+  // The state has it whole, so a press of the remote shows at the next read.
+  const petPost = async (params) => {
+    let why;
+    try {
+      const r = await fetchIn("/gameday/pet", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: qs(params) },
+        async (a) => ({ ok: a.ok, status: a.status, body: await a.json().catch(() => ({})) }));
+      if (r.ok) {
+        S.pet = r.body;
+        if (D) D.pet = r.body;
+        renderPet();
+        return true;
+      }
+      why = r.body.error || "The panel didn't take that (HTTP " + r.status + ")";
+    } catch (e) {
+      why = "Device did not respond (" + whyNot(e) + ")";
+    }
+    toast(why);
+    return false;
+  };
+  const petTime = (m) => (Math.floor(m / 60) % 12 || 12) + ":" + String(m % 60).padStart(2, "0") + (m < 720 ? " AM" : " PM");
+  let petSig = "";
+  const petFold = (open) => {
+    $("#petForm").hidden = !open;
+    $("#petEdit").setAttribute("aria-expanded", String(open));
+    if (!open) return;
+    $("#petName").value = S.pet.on || S.pet.name !== "DOG" ? S.pet.name : "";
+    $("#petCount").value = String(S.pet.meals.length);
+  };
+  const renderPet = () => {
+    // Older firmware has no Fed the dog.
+    $("#petCard").hidden = !S.pet;
+    if (!S.pet) return;
+    const sig = JSON.stringify(S.pet);
+    if (sig === petSig) return;
+    petSig = sig;
+    const p = S.pet, host = $("#petMeals");
+    $("#petHint").hidden = p.on;
+    $("#petOff").hidden = !p.on;
+    $("#petEdit").textContent = p.on ? "Name and meals" : "Set it up";
+    const was = host.contains(document.activeElement) ? document.activeElement.dataset.meal : null;
+    host.textContent = "";
+    if (p.on) p.meals.forEach((m, i) => {
+      const row = el("div", "ctl petrow" + (i === p.now ? " now" : ""));
+      const label = el("label", "", m.name);
+      const said = m.at >= 0 ? "Fed at " + petTime(m.at) : p.now < 0 ? "The panel doesn't know the time yet" : i === p.now ? "Not yet" : i > p.now ? "Later" : "Nobody marked it";
+      label.appendChild(el("small", "", said));
+      const b = el("button", "btn" + (m.at < 0 && i === p.now ? " primary" : ""), m.at >= 0 ? "Undo" : "Fed");
+      b.type = "button";
+      b.dataset.meal = String(i);
+      b.setAttribute("aria-label", (m.at >= 0 ? "Undo " : "Fed: ") + (m.name === "Today" ? "today" : m.name.toLowerCase()));
+      b.onclick = () => petPost({ do: m.at >= 0 ? "undo" : "fed", meal: i });
+      row.append(label, b);
+      host.appendChild(row);
+      if (was === String(i)) b.focus({ preventScroll: true });
+    });
+  };
+  $("#petEdit").onclick = () => petFold($("#petForm").hidden);
+  $("#petSave").onclick = () => petPost({ do: "set", name: $("#petName").value.trim(), meals: $("#petCount").value }).then((ok) => { if (ok) petFold(false); });
+  $("#petOff").onclick = () => petPost({ do: "off" }).then((ok) => { if (ok) petFold(false); });
   const renderMsg = () => {
     // Older firmware has no message card.
     $("#msgCard").hidden = $("#sayCard").hidden = S.msg === undefined;
