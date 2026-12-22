@@ -871,6 +871,9 @@ def keep_reset():
                 clock=-1, since=None, last=[0, 0], undo=False)
 
 
+keep_reset()
+
+
 def keep_clock():
     k = KEEP
     ran = int(time.time() - k["since"]) if k["since"] is not None else 0
@@ -886,6 +889,9 @@ def keep_server():
 
 def keep_doc():
     k = KEEP
+    if k["since"] is not None and k["mins"] and keep_clock() == 0:  # keep_tick(): the clock ran out
+        keep_stop()
+        keep_check()
     return {"on": k["on"], "game": k["game"][0], "to": k["to"], "by": k["by"], "mins": k["mins"],
             "rounds": k["game"][3] > 0, "round": k["round_n"], "undo": k["undo"] and not any(k["round"]), "over": k["over"],
             "winner": k["winner"] if k["over"] else -1,
@@ -998,8 +1004,11 @@ def keep_request(q):
         elif act == "round":
             if k["game"][3] and not k["over"] and at in (None, k["round_n"]):
                 net = k["round"][0] - k["round"][1]
-                k["score"][0 if net > 0 else 1] += abs(net)
-                k.update(last=k["round"], undo=any(k["round"]), round=[0, 0], round_n=k["round_n"] + 1)
+                lead = 0 if net > 0 else 1
+                score = k["score"][lead] + abs(net)
+                k.update(last=k["round"], undo=score <= 199 and k["round_n"] < 99 and any(k["round"]), round=[0, 0],
+                         round_n=min(99, k["round_n"] + 1))
+                k["score"][lead] = min(199, score)
                 keep_check()
         elif act == "back":
             if not keep_round_back():

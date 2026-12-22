@@ -111,6 +111,7 @@ static_assert(sizeof(KeepGame) == 56,
 struct KeepRun {
   bool running{false};
   uint32_t since_ms{0};    // running: when it started
+  uint16_t part_ms{0};     // stopped: how far into the next second it was
   uint32_t touched_ms{0};  // the last press, from either
   uint32_t over_ms{0};     // when the game was won
   uint32_t ask_ms{0};      // "End the game?" went up, 0 when it isn't
@@ -185,7 +186,10 @@ inline uint32_t keep_clock_s(const KeepGame &g, const KeepRun &r, uint32_t now) 
 }
 
 inline void keep_clock_stop(KeepGame &g, KeepRun &r, uint32_t now) {
+  if (!r.running)
+    return;
   g.clock_s = (uint16_t) keep_clock_s(g, r, now);
+  r.part_ms = (uint16_t) ((now - r.since_ms) % 1000);
   r.running = false;
 }
 
@@ -197,6 +201,7 @@ inline bool keep_buzzer(const KeepGame &g, const KeepRun &r) {
 
 inline void keep_clock_reset(KeepGame &g, KeepRun &r) {
   r.running = false;
+  r.part_ms = 0;
   g.clock_s = g.clock == (uint8_t) KeepClock::DOWN ? (uint16_t) (g.minutes * 60) : 0;
 }
 
@@ -216,7 +221,7 @@ inline void keep_clock_toggle(KeepGame &g, KeepRun &r, uint32_t now) {
   if (g.clock == (uint8_t) KeepClock::DOWN && g.clock_s == 0)
     return;
   r.running = true;
-  r.since_ms = now;
+  r.since_ms = now - r.part_ms;
 }
 
 // ---- The score ----
@@ -431,8 +436,12 @@ enum KeepButton : uint8_t { KEEP_ON = 1, KEEP_OFF = 2, KEEP_NIGHT = 3, KEEP_ONE 
 // dimmer).
 inline bool keep_press(KeepGame &g, KeepRun &r, uint8_t button, uint32_t now) {
   const bool number = button >= KEEP_ONE && button <= KEEP_FOUR;
-  if (!g.on || !(number || button == KEEP_OFF || button == KEEP_NIGHT))
+  if (!g.on)
     return false;
+  if (!(number || button == KEEP_OFF || button == KEEP_NIGHT)) {
+    r.ask_ms = 0;  // keeps playing, as any other button does
+    return false;
+  }
   r.touched_ms = now;
   r.help_ms = 0;
   if (button == KEEP_OFF) {

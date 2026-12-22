@@ -3862,6 +3862,7 @@ const homeColleges = (state) => {
   let keepChain = Promise.resolve();
   let keepTimer = 0;
   let keepAsked = false;  // renderKeep's read is out
+  let keepTaps = 0;       // answers to taps so far
   const keepGame = (key) => KEEP_GAMES.find((g) => g[0] === key) || KEEP_GAMES[0];
   const keepTake = (k) => {
     K = k;
@@ -3877,7 +3878,7 @@ const homeColleges = (state) => {
       try {
         const r = await fetchIn("/gameday/keep", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: qs(params) },
           async (a) => ({ ok: a.ok, status: a.status, body: await a.json().catch(() => ({})) }));
-        if (r.ok) { keepTake(r.body); return true; }
+        if (r.ok) { keepTaps++; keepTake(r.body); return true; }
         why = r.body.error || "The panel didn't take that (HTTP " + r.status + ")";
       } catch (e) {
         why = "Device did not respond (" + whyNot(e) + ")";
@@ -3890,10 +3891,10 @@ const homeColleges = (state) => {
     return keepChain;
   };
   const keepRead = async () => {
-    const left = keepChain;
+    const left = keepChain, taps = keepTaps;
     try {
       const k = await fetchIn("/gameday/keep", { cache: "no-store" }, (a) => (a.ok ? a.json() : null));
-      if (k && left === keepChain) keepTake(k);  // a tap since is newer than this
+      if (k && left === keepChain && taps === keepTaps) keepTake(k);  // a tap since is newer than this
     } catch (e) { /* the next one, or the board says the panel has gone */ }
   };
   const keepNext = () => {
@@ -3902,6 +3903,7 @@ const homeColleges = (state) => {
     if (!K || !K.on || document.hidden || curPane !== "board" || stopped) return;
     keepTimer = setTimeout(async () => { await keepRead(); keepNext(); }, 1000);
   };
+  paneOpens.board = () => { if (K && K.on) keepRead().then(keepNext); };
   document.addEventListener("visibilitychange", () => { if (!document.hidden && K && K.on) keepRead().then(keepNext); });
   const renderKeep = () => {
     // Older firmware has no Keep score.
@@ -3936,7 +3938,10 @@ const homeColleges = (state) => {
       name.maxLength = 10;
       name.value = side.name;
       name.setAttribute("aria-label", which + " side's name");
-      name.onchange = () => save({ [i ? "right" : "left"]: name.value.trim() || side.name });
+      name.onchange = async () => {
+        await save({ [i ? "right" : "left"]: name.value.trim() || side.name });
+        name.value = K.sides[i].name;  // as the panel can draw it
+      };
       const dots = el("div", "keepdots");
       dots.setAttribute("role", "group");
       dots.setAttribute("aria-label", which + " side's color");
@@ -4045,6 +4050,8 @@ const homeColleges = (state) => {
     const sig = JSON.stringify([K.game, K.sides, K.over, K.winner, K.serve, K.running, K.clock >= 0, K.round, K.undo]);
     if (sig === keepSig) return;
     keepSig = sig;
+    // The button somebody tabbed to is drawn again with the rest: go back to it.
+    const was = card.contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : null;
     const host = $("#keepSides");
     host.textContent = "";
     K.sides.forEach((side, i) => {
@@ -4085,6 +4092,10 @@ const homeColleges = (state) => {
       acts.appendChild(keepBtn("Start over", { do: "new" }));
     }
     acts.appendChild(keepBtn("Switch sides", { do: "swap" }));
+    if (was && document.activeElement === document.body) {
+      const again = Array.from(host.querySelectorAll("button")).find((b) => b.getAttribute("aria-label") === was);
+      if (again) again.focus({ preventScroll: true });
+    }
   };
   const renderMsg = () => {
     // Older firmware has no message card.

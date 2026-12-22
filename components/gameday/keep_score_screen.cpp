@@ -156,11 +156,12 @@ void GamedayComponent::keep_tick_() {
   bool changed = k.changed.exchange(false);
   if (!k.up.load() && !changed && !k.unsaved)
     return;
-  const uint32_t now = millis();
+  uint32_t now;
   KeepGame g;
   KeepRun r;
   {
     std::lock_guard<std::mutex> lock(k.mutex);
+    now = millis();  // under the lock: never before a tap it can already see
     if (::espn::keep_tick(k.g, k.run, now)) {
       k.changed_ms.store(now);
       changed = true;
@@ -175,10 +176,12 @@ void GamedayComponent::keep_tick_() {
     if (this->save_keep_())
       this->sync_prefs_();
   }
-  if (k.light.exchange(false) && g.on) {
-    this->night_skip("Keep score");
-    if (!this->display_on())
-      this->fire_action_("wake_on");  // gameday-common.yaml lights the panel
+  // The night schedule waits while the game is up on a lit panel (wake.h).
+  // Turning a panel on that the night has dark skips the rest of the night
+  // (set_power), so that is taken back when the game ends.
+  if (k.light.exchange(false) && g.on && !this->display_on()) {
+    k.night = this->night_holding();
+    this->fire_action_("wake_on");  // gameday-common.yaml lights the panel
   }
   if (g.on != 0 && !k.up.exchange(true)) {
     ESP_LOGI(TAG, "Keep score: %s", g.rules().name);
@@ -186,6 +189,9 @@ void GamedayComponent::keep_tick_() {
     ESP_LOGI(TAG, "Keep score: done, %s %u, %s %u", g.name[0], (unsigned) g.score[0], g.name[1],
              (unsigned) g.score[1]);
     this->keep_down_();
+    if (k.night)
+      this->night_resume();
+    k.night = false;
     if (!this->show_now_up())
       this->fire_action_("show_now_done");
     return;

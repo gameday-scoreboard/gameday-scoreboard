@@ -4757,7 +4757,7 @@ void GamedayComponent::update_state_changed_() {
 
 // A game the panel follows is in progress (wake.h followed_live).
 bool GamedayComponent::followed_game_live_() const {
-  if (this->keep_up())
+  if (this->keep_up() && this->display_on())
     return true;  // somebody is keeping score on it
   ::espn::WakeFacts f;
   this->follow_facts_(f);

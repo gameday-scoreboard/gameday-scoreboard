@@ -359,6 +359,15 @@ static void test_clock() {
   t.one();
   CHECK(!t.g.over && keep_clock_s(t.g, t.r, t.now) == 600 && !keep_buzzer(t.g, t.r));
 
+  // Stopping it ten times in the middle of a second gives nobody time back
+  Panel s("timed");
+  for (int i = 0; i < 10; i++) {
+    s.press(KEEP_NIGHT);
+    s.now += 1500 - 200;  // press() adds 200 ms
+    s.press(KEEP_NIGHT);
+  }
+  CHECK(keep_clock_s(s.g, s.r, s.now) == 585);
+
   // A game with no clock gets one that counts up, over the 49.7 day wrap too
   Panel u("score");
   u.now = 0xFFFFF000u;
@@ -386,6 +395,13 @@ static void test_off_and_leaving() {
   p.press(KEEP_OFF);
   CHECK(!p.g.on);
   CHECK(!p.press(16) && !p.press(KEEP_OFF));  // down: the remote is the panel's again
+
+  // Brighter after OFF keeps playing too: the next OFF asks again
+  Panel b("score");
+  b.press(KEEP_OFF);
+  CHECK(!b.press(9) && b.r.ask_ms == 0);
+  b.press(KEEP_OFF);
+  CHECK(b.g.on);
 
   // Buttons it leaves alone while it is up: ON, dimmer, brighter
   Panel q("score");

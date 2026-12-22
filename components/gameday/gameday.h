@@ -1124,6 +1124,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::KeepGame saved;  // as in flash
     ESPPreferenceObject pref;
     bool unsaved{false};
+    bool night{false};  // it lit a panel the night schedule had dark
     bool busy{false};  // a held button, the FCC information or setup has the screen
     bool was_over{false};
     uint32_t saved_ms{0};  // save_keep_ last looked

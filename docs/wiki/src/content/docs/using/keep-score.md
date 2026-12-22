@@ -24,14 +24,14 @@ On the device page's Home tab, under **Keep score**:
 3. Type a name for each side, up to 10 letters, and tap its color. The panel remembers them for next time.
 4. Tap **Start the game**.
 
-If the panel is off, or the night schedule has it dark, starting a game lights it, and the night schedule waits until you're done.
+If the panel is off, or the night schedule has it dark, starting a game lights it, and the night schedule waits until you're done. Started with the remote, the panel stays on for the rest of the night, as after any press of it.
 
 | Game | Play to | How it scores |
 | --- | --- | --- |
 | **Just keep score** | No end | A point at a time, or 2, 3 and 6 from the phone. For anything. |
 | **Cornhole** | 21 | In rounds, and only the difference counts. See [below](#cornhole-and-horseshoes). |
 | **Ping-pong** | 11, win by 2 | A dot shows who serves. It changes every 2 points, and every point from 10-10. |
-| **Pickleball** | 11, win by 2 | Give the point to the side that won it. The panel doesn't track the serve. |
+| **Pickleball** | 11, win by 2 | Only the serving side scores, so add a point when it wins the rally. The panel doesn't track the serve. |
 | **Horseshoes** | 21 | In rounds, like cornhole. |
 | **Volleyball** | 25, win by 2 | A point on every serve. |
 | **Basketball to 21** | 21 | 1, 2 or 3 at a time from the phone. |
@@ -73,7 +73,7 @@ After a win, **1** or **2** starts the next game, and **3** or **4** takes the l
 
 - A game stays on until you end it. If nobody touches it for 3 hours, or for 10 minutes after a win, the panel goes back to what it was showing.
 - If the Wi-Fi drops, the game and its clock stay on the screen, and phones can score again once the panel is back on it.
-- The score survives a power cut. The clock comes back stopped, less than a minute from where it was.
+- The score survives a power cut, once it has stood for about 4 seconds. The clock comes back stopped, less than a minute from where it was.
 - Your teams' games don't take the panel over while you keep score, and the panel doesn't install an update.
 - It works on every [panel size](/using/panel-sizes/), and with no internet: the phone only has to be on the same Wi-Fi as the panel.
 - Scripts can keep score too. See [Local API](/using/local-api/#keep-score-gamedaykeep).
