@@ -58,7 +58,7 @@ email, which answers faster than an issue.
 3. Commit and write the pull request's description to a file. Fetch this
    repo's latest `dev` (once: `git remote add upstream
    https://github.com/gameday-scoreboard/gameday-scoreboard.git`, then
-   `git fetch upstream dev`) and run
+   `git fetch --tags upstream dev`) and run
    `python3 scripts/pr_check.py --base upstream/dev --body-file <file>`. It
    checks the branch, docs, changelog and description by the same rules as
    CI, on the merge with the `dev` you fetched.
