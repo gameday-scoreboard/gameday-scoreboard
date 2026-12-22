@@ -1,0 +1,375 @@
+// The owner's rotation (components/gameday/rotation.h): the set text and the
+// saved blob, then the player, driven with a clock the test sets: the order
+// and each row's time, a game taking the panel, Show now, rows that can't go
+// up, and edits while it plays.
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+#include "rotation.h"
+#include "settings_doc.h"
+#include "showing.h"
+
+using namespace espn;
+
+static int checks = 0, failures = 0;
+#define CHECK(cond)                                         \
+  do {                                                      \
+    checks++;                                               \
+    if (!(cond)) {                                          \
+      failures++;                                           \
+      printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+    }                                                       \
+  } while (0)
+#define CHECK_TEXT(got, want)                                                                       \
+  do {                                                                                              \
+    checks++;                                                                                       \
+    if (std::string(got) != (want)) {                                                               \
+      failures++;                                                                                   \
+      printf("FAIL %s:%d: got  %s\n       want %s\n", __FILE__, __LINE__, std::string(got).c_str(), \
+             std::string(want).c_str());                                                            \
+    }                                                                                               \
+  } while (0)
+
+static std::string text_of(const RotStore &st) {
+  char out[kRotTextMax];
+  rot_text(st, out, sizeof(out));
+  return out;
+}
+
+static RotStore from(const std::string &text) {
+  RotStore st{};
+  rot_parse(text, st);
+  return st;
+}
+
+static void test_text() {
+  const char *full = "My rotation=weather|60,lib:12|20,pic:3|15,scoreboard|120,clock|30,smartboard|45,effects|300,flights|10";
+  RotStore st = from(full);
+  CHECK(st.count == 1 && st.list[0].count == 8);
+  CHECK(st.list[0].row[0].kind == 6 && st.list[0].row[0].secs == 60);
+  CHECK(st.list[0].row[1].kind == 8 && st.list[0].row[1].id == 12);
+  CHECK(st.list[0].row[2].kind == 7 && st.list[0].row[2].id == 3);
+  CHECK_TEXT(text_of(st), full);
+
+  // Seconds: 5 to 3600, 30 when left out or not a number
+  CHECK_TEXT(text_of(from("A=clock|1,weather|9999,flights,scoreboard|x,effects|-5")),
+             "A=clock|5,weather|3600,flights|30,scoreboard|30,effects|5");
+  // What this firmware can't show is left out; the rest stays
+  CHECK_TEXT(text_of(from("A=standings|30,clock|30,lib:|20,lib:0|20,lib:4294967296|20,pic:1x|20,lib:4294967295|20,,|9")),
+             "A=clock|30,lib:4294967295|20");
+  CHECK_TEXT(text_of(from("")), "");
+  CHECK_TEXT(text_of(from("=clock|30")), "");
+  CHECK_TEXT(text_of(from("A=")), "A=");
+  CHECK_TEXT(text_of(from("A")), "A=");
+  // One rotation in this firmware
+  CHECK_TEXT(text_of(from("A=clock|30;B=weather|30")), "A=clock|30");
+
+  // 16 rows and no more, and the longest text there can be fits
+  std::string many = "ABCDEFGHIJKLMNOP=", want;
+  for (int i = 0; i < 20; i++) {
+    many += (i ? ",lib:429496729" : "lib:429496729") + std::to_string(i % 6) + "|3600";
+    if (i == 15)
+      want = many;
+  }
+  CHECK_TEXT(text_of(from(many)), want);
+  CHECK(want.size() < kRotTextMax);
+  // A short buffer is cut off, never run past
+  char small[12];
+  memset(small, 'z', sizeof(small));
+  rot_text(from(full), small, 11);
+  CHECK(strlen(small) <= 10 && small[11] == 'z');
+}
+
+static void test_saved() {
+  // What plays is kept through an edit, unless nothing is left to play
+  RotStore st = from("A=clock|30");
+  st.playing = 1;
+  rot_parse("A=weather|30", st);
+  CHECK(st.playing == 1);
+  rot_parse("A=", st);
+  CHECK(st.playing == 0);
+
+  st = from("A=clock|30,weather|60");
+  st.playing = 1;
+  RotStore ok = st;
+  rot_sanitize(ok);
+  CHECK(memcmp(&ok, &st, sizeof(st)) == 0);
+  RotStore empty{};
+  rot_sanitize(empty);  // nothing saved yet
+  CHECK(empty.count == 0 && empty.playing == 0 && empty.version == kRotStoreVersion);
+  RotStore junk;
+  memset(&junk, 0xA5, sizeof(junk));
+  rot_sanitize(junk);
+  CHECK(junk.count == 0 && junk.playing == 0);
+  // Newer firmware's blob: four rotations, a row kind this one doesn't know
+  RotStore newer = st;
+  newer.count = 4;
+  newer.playing = 3;
+  newer.list[0].row[0].kind = 40;
+  rot_sanitize(newer);
+  CHECK(newer.count == 1 && newer.playing == 0);
+  CHECK_TEXT(text_of(newer), "A=weather|60");
+  // A name with no end in the blob
+  RotStore named = st;
+  memset(named.list[0].name, 'N', sizeof(named.list[0].name));
+  rot_sanitize(named);
+  CHECK(strlen(named.list[0].name) == kListNameMax);
+}
+
+// A panel with a clock the test moves: what is on it, from the player's steps.
+struct Panel {
+  RotStore st;
+  RotPlay p;
+  RotIn in;
+  int on{-1};  // the row on the screen, -1 the Scoreboard for a game or for want of a row
+  int moves{0};
+
+  explicit Panel(const std::string &text) : st(from(text)) {
+    in.now = 4294960000u;  // millis() wraps 7 s in
+    in.can = 0xFFFF;
+    p.tick_ms = in.now;
+  }
+  RotList &l() { return st.list[0]; }
+  void act(RotDo d) {
+    if (d == RotDo::NONE)
+      return;
+    moves++;
+    on = d == RotDo::SHOW ? p.row : -1;
+    in.lost = false;
+  }
+  void run(int secs) {
+    for (int i = 0; i < secs * 4; i++) {
+      in.now += 250;
+      act(rot_step(l(), p, in));
+    }
+  }
+  void now(uint8_t row) { act(rot_show_now(l(), p, row, in.now)); }
+  void edit(const std::string &text) {
+    const RotRow was = l().row[p.row];
+    rot_parse(text, st);
+    rot_after_edit(l(), p, was);
+  }
+};
+
+static void test_order() {
+  Panel a("A=weather|60,lib:12|20,scoreboard|30");
+  a.run(1);
+  CHECK(a.on == 0);
+  a.run(58);
+  CHECK(a.on == 0);
+  a.run(2);
+  CHECK(a.on == 1);
+  a.run(20);
+  CHECK(a.on == 2);
+  a.run(30);
+  CHECK(a.on == 0);  // round again
+  CHECK(a.moves == 4);
+  // One row stays up with no page change
+  Panel one("A=clock|5");
+  one.run(60);
+  CHECK(one.on == 0 && one.moves == 1);
+  // The same screen twice is two rows
+  Panel twice("A=clock|10,weather|10,clock|10");
+  twice.run(25);
+  CHECK(twice.on == 2);
+}
+
+static void test_hold() {
+  Panel a("A=weather|60,clock|60");
+  a.run(30);
+  a.in.hold = true;  // the screen is dark for ten minutes
+  a.run(600);
+  CHECK(a.on == 0 && a.moves == 1);
+  a.in.hold = false;
+  a.run(28);
+  CHECK(a.on == 0);
+  a.run(4);
+  CHECK(a.on == 1);
+  // Held before the first row: nothing goes up
+  Panel b("A=weather|60");
+  b.in.hold = true;
+  b.run(30);
+  CHECK(b.moves == 0);
+  b.in.hold = false;
+  b.run(1);
+  CHECK(b.on == 0);
+}
+
+static void test_game() {
+  Panel a("A=weather|60,lib:12|20,clock|30");
+  a.run(10);
+  a.in.game = true;
+  a.run(1);
+  CHECK(a.on == -1 && a.moves == 2);
+  a.run(3 * 3600);
+  CHECK(a.on == -1 && a.moves == 2);  // three hours of game, the Scoreboard put up once
+  a.in.game = false;
+  a.run(1);
+  CHECK(a.on == 1);  // on with the next row
+  // On at the start of the rotation: the game has the panel, then the top row
+  Panel b("A=weather|60,clock|30");
+  b.in.game = true;
+  b.run(5);
+  CHECK(b.on == -1 && b.moves == 1);
+  b.in.game = false;
+  b.run(1);
+  CHECK(b.on == 0);
+}
+
+static void test_show_now() {
+  Panel a("A=weather|60,lib:12|20,clock|30");
+  a.run(10);
+  a.now(1);
+  CHECK(a.on == 1);
+  a.run(19);
+  CHECK(a.on == 1);
+  a.run(2);
+  CHECK(a.on == 2);  // goes on from there
+  // Over a game: its own time, then the game again
+  a.in.game = true;
+  a.run(10);
+  a.now(1);
+  CHECK(a.on == 1);
+  a.run(19);
+  CHECK(a.on == 1);
+  a.run(2);
+  CHECK(a.on == -1);
+  // A second tap during the first
+  a.now(1);
+  a.run(5);
+  a.now(0);
+  CHECK(a.on == 0);
+  a.run(61);
+  CHECK(a.on == -1);
+  // The final comes while one is up: it has its time, then the next row
+  a.now(1);
+  a.in.game = false;
+  a.run(19);
+  CHECK(a.on == 1);
+  a.run(2);
+  CHECK(a.on == 2);
+  // A game starts while one is up outside a game: the game doesn't wait
+  a.now(0);
+  a.in.game = true;
+  a.run(1);
+  CHECK(a.on == -1);
+  // No such row
+  const int moves = a.moves;
+  a.now(3);
+  CHECK(a.moves == moves);
+}
+
+static void test_skips() {
+  // A deleted picture is passed over, and one that comes back has its turn
+  Panel a("A=weather|10,lib:12|10,clock|10");
+  a.in.can = 0b101;
+  a.run(11);
+  CHECK(a.on == 2);
+  a.in.can = 0b111;
+  a.run(20);
+  CHECK(a.on == 1);
+  // Deleted while it is up
+  a.in.can = 0b101;
+  a.run(1);
+  CHECK(a.on == 2);
+  // The page was taken (a banner over Effects): on to the next row at once
+  a.in.lost = true;
+  a.run(1);
+  CHECK(a.on == 0);
+  // Nothing can go up: the Scoreboard, once
+  a.in.can = 0;
+  const int moves = a.moves;
+  a.run(60);
+  CHECK(a.on == -1 && a.moves == moves + 1);
+  a.in.can = 0b111;
+  a.run(1);
+  CHECK(a.on == 1);
+  // Nothing from the start
+  Panel b("A=lib:9|10");
+  b.in.can = 0;
+  b.run(30);
+  CHECK(b.on == -1 && b.moves == 1);
+  // The only row, taken and back
+  Panel c("A=effects|30");
+  c.run(5);
+  c.in.can = 0;
+  c.in.lost = true;
+  c.run(5);
+  CHECK(c.on == -1);
+  c.in.can = 1;
+  c.run(1);
+  CHECK(c.on == 0);
+}
+
+static void test_edit() {
+  // The row up moves in the order and keeps the time it had left
+  Panel a("A=weather|60,lib:12|60,clock|60");
+  a.run(10);
+  a.edit("A=clock|60,weather|60,lib:12|60");
+  CHECK(a.p.row == 1 && a.p.up);
+  a.run(48);
+  CHECK(a.p.row == 1 && a.moves == 1);
+  a.run(4);
+  CHECK(a.p.row == 2 && a.moves == 2);
+  // Its time cut short counts now
+  a.edit("A=clock|60,weather|60,lib:12|5");
+  a.run(6);
+  CHECK(a.p.row == 0);
+  // Taken out while it is up: the row now in its place is next
+  a.edit("A=weather|60,lib:12|5");
+  a.run(1);
+  CHECK(a.on == 0 && a.l().row[0].kind == (uint8_t) RotKind::WEATHER);
+  a.run(60);
+  CHECK(a.on == 1);
+  a.edit("A=weather|60");  // the last row, up, taken out
+  a.run(1);
+  CHECK(a.on == 0);
+  // The same screen twice: the one up stays the one up
+  Panel t("A=clock|10,weather|10,clock|60");
+  t.run(25);
+  CHECK(t.on == 2);
+  t.edit("A=clock|10,weather|10,clock|60,flights|10");
+  CHECK(t.p.row == 2);
+}
+
+static void test_showing() {
+  // A screen the rotation puts up keeps the reads that see the next game
+  // coming; the same screen picked by hand doesn't.
+  for (const auto &p : kRotPages) {
+    const Showing on = showing_now(p.option, false, false, false, false, true);
+    CHECK(on == (p.kind == RotKind::BOARD ? Showing::BOARD : Showing::AUTO));
+  }
+  CHECK(showing_now("Clock", false, false, false, false, false) == Showing::PICKED);
+  CHECK(showing_now("Weather", false, false, false, true, true) == Showing::AUTO);
+}
+
+static void test_set() {
+  SetOp op;
+  CHECK(parse_set("rots", "A=clock|30", op, 16) && op.kind == SetKind::ROTS && op.text == "A=clock|30");
+  CHECK(parse_set("rots", "", op, 16) && op.kind == SetKind::ROTS);
+  CHECK(parse_set("rot", "1", op, 16) && op.kind == SetKind::ROT && op.on);
+  CHECK(parse_set("rot", "0", op, 16) && !op.on);
+  CHECK(parse_set("rotgo", "1", op, 16) && op.kind == SetKind::ROT_GO && op.value == 1);
+  CHECK(parse_set("rotgo", "16", op, 16) && op.value == kRotRows);
+  for (const char *bad : {"0", "17", "-1", "", "x", "1.5"})
+    CHECK(!parse_set("rotgo", bad, op, 16));
+  // Kept in the settings backup: the rows. Whether it plays isn't.
+  CHECK(!set_key_once("rots") && setting_type("rots") == SettingType::TEXT);
+  CHECK(set_key_once("rot") && set_key_once("rotgo"));
+}
+
+int main() {
+  test_text();
+  test_saved();
+  test_order();
+  test_hold();
+  test_game();
+  test_show_now();
+  test_skips();
+  test_edit();
+  test_showing();
+  test_set();
+  printf("rotation: %d checks, %d failures\n", checks, failures);
+  return failures == 0 ? 0 : 1;
+}

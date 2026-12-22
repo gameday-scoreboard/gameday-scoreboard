@@ -227,6 +227,9 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 | `remote1`, `remote2`, `remote3`, `remote4` | `fav`, `all`, `none`, `live`, `scoreboard`, `clock`, `smartboard`, `team:nfl:6`, `list:<name>`, `sport:<sport>` and more | What each WiZmote button does. Easiest to set on the device page; `remote` in `/gameday/state` shows each button's value. |
 | `fxlists` | Like `Party=Matrix\|Party\|128\|128\|15,@shuffle` | Your effect playlists: a name, then each effect as effect, palette, speed, intensity and seconds split by `\|`, and `@shuffle` to shuffle. Playlists are split by `;`. |
 | `fxlist` | `0` to `4` | Plays an effect playlist from the top, counting from 1. `0` stops it. |
+| `rots` | Like `My rotation=weather\|60,lib:12\|20,scoreboard\|60` | [Your rotation](/using/rotation/): a name, then up to 16 rows, each `scoreboard`, `clock`, `weather`, `flights`, `effects`, `smartboard`, `pic:` and the id of one of the four pictures (`pics` in the state) or `lib:` and the id of a picture in the library, with its seconds up, 5 to 3600. Empty clears it. |
+| `rot` | `1` or `0` | Turns the rotation on or off. |
+| `rotgo` | `1` to `16` | Puts that row of the rotation up now, over a game too. |
 
 ### Used by the apps' setup
 

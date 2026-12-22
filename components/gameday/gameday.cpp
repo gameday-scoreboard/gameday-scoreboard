@@ -774,6 +774,7 @@ void GamedayComponent::setup() {
       this->prefs13_.names != ::espn::list_names_sum(this->prefs9_.name, this->prefs9_.count))
     this->prefs13_ = Prefs13{};  // no sports (or sports of playlists since changed): every playlist plays its teams
   this->load_fx_();
+  this->load_rotation_();
   for (auto &b : this->prefs11_.btn)
     if (b.kind > ::espn::kRemoteKindLast)
       b = ::espn::RemoteTarget{};
@@ -1534,6 +1535,8 @@ void GamedayComponent::set_fx_controls(select::Select *effect, select::Select *p
     // ends the effect between games until after the next game's final.
     if (this->fx_own_change_)
       return;
+    if (!this->fx_yielding_)
+      this->rot_hand_pick_("a page was picked under Showing");
     this->fx_ours_ = false;
     if (this->fx_yielding_ || !this->wake_fx_ || this->wake_state_.held)
       return;
@@ -1866,6 +1869,7 @@ void GamedayComponent::play_fx_list_(uint8_t n) {
     return;
   }
   ESP_LOGI(TAG, "Effect playlist on: %s", f.store.list[n - 1].name);
+  this->rot_hand_pick_("an effect playlist was picked");
   this->fx_show_();
   // Showing goes to Effects for it, as picking Effects there does; the
   // Effects page's own checks (the heat mark, a Wi-Fi sign-in) can still
@@ -2116,6 +2120,7 @@ void GamedayComponent::keep_favorite_(uint8_t league, uint32_t id) {
 }
 
 void GamedayComponent::remote_show_(::espn::RemoteKind page, const ::espn::RemoteTarget &fx) {
+  this->rot_hand_pick_("the remote picked a page");
   if (page == ::espn::RemoteKind::SCOREBOARD &&
       (this->wake_clock_ || this->wake_smart_ || this->wake_fx_ || this->wake_fl_ || this->wake_wxp_) &&
       !this->wake_state_.held) {
@@ -3097,6 +3102,7 @@ void GamedayComponent::loop() {
   else
 #endif
     this->picture_tick_();
+  this->rotation_tick_();  // the owner's rotation (rotation_screen.cpp)
   this->preview_tick_();  // before the demo's early return, so a preview plays in the demo build too
   this->fx_between_tick_();  // after the cards' ticks, so a card's turn takes the screen at once
   this->fl_tick_();
@@ -4397,14 +4403,20 @@ void GamedayComponent::wake_tick_() {
     this->rebuild_state_(&this->last_fields_);
   }
   this->save_wake_state_();
+  // The owner's rotation (rotation.h) has the time between games: After the
+  // game puts no page of its own up, though it can still turn the panel off.
+  // A game of the owner's takes the panel from it as from a picked page.
+  const bool rotating = this->rotating();
+  this->rot_game_(rotating && this->wake_.notake == 0 &&
+                  ::espn::take_game_time(this->wake_, this->wake_state_, in));
   // A Live games board on another game, anyone's, keeps that game: the
   // clock is only for its own team's card.
-  const bool live_other = this->live_mode_() && !this->live_fallback_;
-  const bool clock = ::espn::wake_clock(this->wake_, this->wake_state_, in) && !live_other;
-  const bool smart = ::espn::wake_smart(this->wake_, this->wake_state_, in) && !live_other;
-  const bool fx = ::espn::wake_effects(this->wake_, this->wake_state_, in) && !live_other;
-  const bool flights = ::espn::wake_flights(this->wake_, this->wake_state_, in) && !live_other;
-  const bool weather = ::espn::wake_weather(this->wake_, this->wake_state_, in) && !live_other;
+  const bool no_page = rotating || (this->live_mode_() && !this->live_fallback_);
+  const bool clock = ::espn::wake_clock(this->wake_, this->wake_state_, in) && !no_page;
+  const bool smart = ::espn::wake_smart(this->wake_, this->wake_state_, in) && !no_page;
+  const bool fx = ::espn::wake_effects(this->wake_, this->wake_state_, in) && !no_page;
+  const bool flights = ::espn::wake_flights(this->wake_, this->wake_state_, in) && !no_page;
+  const bool weather = ::espn::wake_weather(this->wake_, this->wake_state_, in) && !no_page;
   const bool changed = clock != this->wake_clock_ || smart != this->wake_smart_ || fx != this->wake_fx_ ||
                        flights != this->wake_fl_ || weather != this->wake_wxp_ || was_asleep != this->wake_state_.asleep;
   // Games take over first, so a page it took comes back at the final before
@@ -4453,6 +4465,10 @@ void GamedayComponent::take_tick_(const ::espn::WakeInputs &in) {
   const FxState *f = this->fx_state_;
   if (f == nullptr || f->page == nullptr)
     return;
+  if (this->rotating()) {
+    this->take_from_ = 0;  // the rotation goes on after the final, not a page picked before it
+    return;
+  }
   const bool fl_pick = this->fl_pinned_ != nullptr && *this->fl_pinned_;
   const bool wx_pick = this->wxp_pinned_ != nullptr && *this->wxp_pinned_;
   ::espn::TakeInputs t;
@@ -5010,7 +5026,7 @@ void GamedayComponent::keep_fallback_card_() {
   }
   return ::espn::showing_now(page, this->fx_ours_, this->sb_pinned_ != nullptr && *this->sb_pinned_,
                              this->fl_pinned_ != nullptr && *this->fl_pinned_,
-                             this->wxp_pinned_ != nullptr && *this->wxp_pinned_);
+                             this->wxp_pinned_ != nullptr && *this->wxp_pinned_, this->rotating());
 }
 
 void GamedayComponent::showing_tick_() {
@@ -9916,6 +9932,18 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["wake_now"] =
       ::espn::wake_word(this->wake_state_.asleep, this->wake_clock_, this->wake_smart_, this->wake_fx_, this->wake_fl_,
                         this->wake_wxp_);
+  // The owner's rotation (rotation.h): its rows as rots= takes them, whether
+  // it is on, the row up now (from 1, 0 none), whether a game has the panel
+  // from it, and how many rows it can have.
+  char rots[::espn::kRotTextMax];
+  int rot_row = 0;
+  bool rot_game = false;
+  this->rot_state_(rots, sizeof(rots), rot_row, rot_game);
+  doc["rots"] = (char *) rots;
+  doc["rot"] = this->rotating();
+  doc["rotrow"] = rot_row;
+  doc["rotgame"] = rot_game;
+  doc["rotrows"] = ::espn::kRotRows;
 #if defined(USE_UPDATE)
   // Left out where nothing can be installed (the demo build), so the page
   // and the app hide the switch.
@@ -12310,7 +12338,7 @@ void GamedayComponent::picture_tick_() {
                        now - this->news_since_ms_ >= ::espn::kMsgPageMs && !this->list_card_up_() &&
                        !this->season_shown_;
   const int next = ::espn::pic_next_slot(slots, this->pic_last_);
-  const bool on = next >= 0 && this->card_on(::espn::Card::PICTURE);
+  const bool on = next >= 0 && this->card_on(::espn::Card::PICTURE) && !this->rot_pictures_();
   ::espn::MsgTurn turn = ::espn::msg_turn(on, between, this->pic_shown_, now - this->pic_since_ms_,
                                           ::espn::kPicEveryMin, this->pictures_.page_ms());
   if (turn == ::espn::MsgTurn::NONE)
@@ -13466,6 +13494,15 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
           ESP_LOGW(TAG, "No effect playlist %d", op.value);
         else
           this->play_fx_list_((uint8_t) op.value);
+        break;
+      case ::espn::SetKind::ROTS:
+        this->set_rotations_(op.text);
+        break;
+      case ::espn::SetKind::ROT:
+        this->set_rotation_(op.on);
+        break;
+      case ::espn::SetKind::ROT_GO:
+        this->rot_show_now_(op.value);
         break;
       case ::espn::SetKind::CELEBRATE:
         this->set_celebrations((::espn::CelebLevel) op.value);

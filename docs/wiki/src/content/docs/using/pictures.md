@@ -122,6 +122,8 @@ Each picture has its own rules, set on its sheet under **When it plays**: tap th
 
 With every rule off, the tile says **Not playing**, and the picture comes up only when you tap **Show now**. Turning **On a date** back on brings back the date it had.
 
+To have a picture take turns with whole screens, like the Weather and the Clock, for as long as you say, put it in [your own rotation](/using/rotation/). It shows there whatever its rules are.
+
 Every rule plays in the picture card's turns, so **Show between games** has to be on, and a message card on **Whenever no game is on** holds them back as it does every picture. A panel on firmware from before **When it plays** shows no switches, and every picture in its library takes turns between games.
 
 While the library has pictures, any you added to the Pictures card on the Display tab before sit out. They stay saved, and come back once the library is empty. Until then that card takes no new pictures, from the device page or the phone app.

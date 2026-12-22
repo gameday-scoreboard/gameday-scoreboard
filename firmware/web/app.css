@@ -190,6 +190,34 @@ button { font: inherit; color: inherit; }
 .pagetiles { grid-template-columns: repeat(5, 1fr); margin-bottom: 6px; }
 @media (max-width: 560px) { .pagetiles { grid-template-columns: repeat(3, 1fr); } }
 .pgchips .chip { font-size: 13px; padding: 6px 12px; }
+/* The rotation (rotation.h): One screen or Rotation, then its rows */
+.rothead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.rothead .pgsub { margin: 0; }
+.rothead[hidden] { display: none; }
+.rothead:not([hidden]) ~ #showCtls .pghead { display: none; }
+.seg3.two { grid-template-columns: repeat(2, auto); }
+.showcard.rotating #showCtls, .showcard.rotating #sbCtls, .showcard.rotating #pageTown, .showcard.rotating #flCtls, .showcard.rotating #wxpCtls { display: none; }
+.card #rotBox p.hint { margin: 10px 0; }
+#rotAddLib { margin: 2px 0 12px; }
+.rotrow { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 10px 0 10px 8px; border-top: 1px solid var(--rule); border-left: 3px solid transparent; }
+.rotrow.on { border-left-color: var(--accent); }
+.rotrow img { width: 84px; aspect-ratio: 2 / 1; object-fit: contain; image-rendering: pixelated; border-radius: 5px; background: #000; }
+.rotwhat b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rotwhat small { display: block; font-size: 12px; color: var(--muted); }
+.rotwhat .rotup { color: var(--accent); }
+.rotwhat small:empty { display: none; }
+.rotact { display: flex; align-items: center; gap: 8px; }
+.rotact select { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 14px; }
+.rotact .btn { flex: none; padding: 6px 12px; }
+.rotact .favmove { margin-left: 0; }
+.rotact .favmove button { width: 30px; height: 30px; }
+.favmove button:disabled { opacity: .35; cursor: default; }
+.looktile:disabled { opacity: .45; cursor: default; }
+@media (max-width: 560px) {
+  .rotrow { grid-template-columns: 84px minmax(0, 1fr); }
+  .rotact { grid-column: 1 / -1; }
+  .rotact .favmove { margin-left: auto; }
+}
 .pageview { display: flex; align-items: center; justify-content: center; min-height: 150px; text-align: center; color: var(--muted); font-size: 20px; font-weight: 600; }
 .sbrow, .sbhint {
   text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

@@ -5,7 +5,7 @@ sidebar:
   order: 4.6
 ---
 
-When none of your teams is playing, the panel doesn't have to sit on a scoreboard. There are two ways to fill the time, and they work together.
+When none of your teams is playing, the panel doesn't have to sit on a scoreboard. There are two ways to fill the time, and they work together. To mix them yourself, with your own order and times, make [your own rotation](/using/rotation/).
 
 ## A page that takes over after the final
 
@@ -33,4 +33,4 @@ On the scoreboard, the panel shows your teams' next games and takes turns with t
 
 Your own countdown, the weather and the message card keep their turns while the clock or an effect is up, so the two mix.
 
-You can also pick any of these pages yourself at any time, under **Showing** on the Home tab.
+You can also pick any of these pages yourself at any time, under **Showing** on the Home tab, or have several take turns in [your own rotation](/using/rotation/).

@@ -37,10 +37,11 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-Each picture in the library on the Pictures tab says when it plays: between games, on the morning of a game day, all day on a date you pick, or not at all.
+Make your own rotation: pick the screens and pictures the panel goes round, their order and how long each stays up. Your games still take over. And each picture on the Pictures tab says when it plays.
 
 ### ✨ New
 
+- 🔁 Beside **Showing** on the Home tab, **Rotation** has the panel go round your own screens and pictures, in your order, each for as long as you pick. Your team's game takes over and the rotation goes on after the final, and **Show now** puts any row up right away, even over a game
 - 🗓️ Each picture on the **Pictures** tab has **When it plays**: **Between games**, **Game day morning** before a favorite's game, or **On a date** to have every turn that day each year, like a birthday GIF. The tile says when it plays, and **What plays when** on the Display tab lists them all
 - 🌈 In **Effects**, **Colored Bursts** and **Rotozoomer** fill a 128x64 display, **Plasma Ball** is redrawn and runs faster there, and **Metaballs**, **Polar Lights**, **Sun Radiation** and **Crazy Bees** are drawn to fit the display's size
 

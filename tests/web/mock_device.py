@@ -187,6 +187,7 @@ LIMITS = {k: int(v) for k, v in re.findall(r"(?:constexpr|static const) (?:int|s
                                              (REPO / "components/gameday/startup.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/playlists.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/fx_playlists.h").read_text(encoding="utf-8") +
+                                             (REPO / "components/gameday/rotation.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/hook.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/weather.h").read_text(encoding="utf-8") +
                                              (REPO / "components/gameday/wake.h").read_text(encoding="utf-8"))}
@@ -375,6 +376,7 @@ INITIAL = {
     "night": False, "nightstart": "23:00", "nightend": "07:00", "nightscreen": True, "nightlevel": 16, "night_now": "",
     # wake.h: Game-day wake, After the game, and what it is doing now ("", "asleep", "clock")
     "wake": False, "wakelead": 15, "after": "scoreboard", "holidayfx": True, "takeover": True, "takeback": "", "wake_now": "",
+    "rots": "", "rot": False, "rotrow": 0, "rotgame": False, "rotrows": LIMITS["kRotRows"],
     "misses": 0, "captive": False, "stale_s": 4, "fallback": False, "recap": False, "espn_kb": 412, "espn_reads": 23,
     # GamedayComponent::health_json_(), added at the end of each read.
     "health": {"up": 7260, "start": "restart", "boots": 2, "fault": "crash", "fault_ago": 90000,
@@ -531,6 +533,9 @@ def entity_post(path, q):
             return False
         was = e["value"]
         e["state"] = e["value"] = q["option"]
+        # A page picked by hand stops the rotation (rot_hand_pick_).
+        if e["name"] == "Select Page" and was != q["option"] and STATE.get("rot"):
+            STATE["rot"], STATE["rotrow"] = False, 0
         # Showing leaving Effects ends the effect playlist (set_fx_controls).
         if e["name"] == "Select Page" and q["option"] != "Effects":
             STATE["fxlist"] = 0
@@ -809,6 +814,9 @@ def reset_state(overrides):
     for k in [k for k, v in STATE.items() if v is None]:
         del STATE[k]
     LIVE_LIST[0] = [] if STATE.get("live_auto", True) else list(STATE.get("live", []))
+    # A rotation that is on starts with its first row up.
+    if STATE.get("rot") and not STATE["rotrow"] and not STATE["rotgame"]:
+        rot_put(1)
 
 
 def atoi(v):
@@ -1381,6 +1389,46 @@ def fx_play(n):
         PUSHED.append(copy.deepcopy(page))
 
 
+# rotation.h kRotPages: a screen's word and its option in Select Page.
+ROT_PAGES = dict(re.findall(r'\{RotKind::\w+, "(\w+)", "([^"]+)"\}',
+                            (REPO / "components/gameday/rotation.h").read_text(encoding="utf-8")))
+
+
+def rot_rows(text):
+    return [r.split("|")[0] for r in text.partition("=")[2].split(",") if r]
+
+
+def rot_parse(v):
+    """rot_parse() and rot_text() in components/gameday/rotation.h: the first rotation
+    with a name, without the rows the panel can't show."""
+    for part in v.split(";"):
+        name, _eq, body = part.partition("=")
+        name = message_clean(name, LIMITS["kListNameMax"], False)
+        if not name:
+            continue
+        rows = []
+        for tok in body.split(","):
+            what, _bar, secs = tok.partition("|")
+            m = re.fullmatch(r"(?:lib|pic):(\d+)", what)
+            if len(rows) == LIMITS["kRotRows"] or not (what in ROT_PAGES or (m and 0 < int(m[1]) < 2**32)):
+                continue
+            if m:
+                what = what[:4] + str(int(m[1]))
+            rows.append(f"{what}|{min(3600, max(5, int(secs))) if whole_int(secs) else 30}")
+        return name + "=" + ",".join(rows)
+    return ""
+
+
+def rot_put(n):
+    """A row of the rotation up, from 1: its page, or the Scoreboard under a picture. 0: off."""
+    STATE["rotrow"] = n
+    page = entity("Select Page")
+    want = ROT_PAGES.get(rot_rows(STATE["rots"])[n - 1], "Scoreboard") if n else "Scoreboard"
+    if page["value"] != want:
+        page["state"] = page["value"] = want
+        PUSHED.append(copy.deepcopy(page))
+
+
 def night_time(v):
     """night_parse_time() in components/gameday/night.h, as the state document writes it."""
     m = re.fullmatch(r"(\d{1,2}):(\d{2})", v)
@@ -1553,6 +1601,29 @@ def apply_set(kv):
                 elif at < 0 and n <= len(STATE["fxlists"]) and STATE["fxlists"][n - 1]["fx"] and \
                         same(before, STATE["fxlists"][n - 1]):
                     STATE["fxlist"] = n
+        elif k == "rots":
+            # set_rotations_(): the row up stays up, wherever it moved to.
+            rows = rot_rows(STATE["rots"])
+            up = rows[STATE["rotrow"] - 1] if STATE["rotrow"] else None
+            STATE["rots"] = rot_parse(v)
+            rows = rot_rows(STATE["rots"])
+            if STATE["rot"] and not rows:
+                STATE["rot"] = False
+                rot_put(0)
+            elif STATE["rot"] and up not in rows:
+                rot_put(min(STATE["rotrow"], len(rows)) or 1)
+            elif STATE["rot"] and rows[min(STATE["rotrow"], len(rows)) - 1] != up:
+                STATE["rotrow"] = rows.index(up) + 1
+            elif STATE["rotrow"] > len(rows):
+                STATE["rotrow"] = rows.index(up) + 1
+        elif k == "rot":
+            on = v == "1" and bool(rot_rows(STATE["rots"]))
+            if on != STATE["rot"] and (on or v != "1"):
+                STATE["rot"] = on
+                rot_put(1 if on else 0)
+        elif k == "rotgo":
+            if whole_int(v) and STATE["rot"] and 1 <= int(v) <= len(rot_rows(STATE["rots"])):
+                rot_put(int(v))
         elif k == "fxlist":
             # play_fx_list_(): 0 stops; one past the last playlist is refused.
             if whole_int(v) and 0 <= int(v) <= LIMITS["kFxListMax"] and int(v) <= len(STATE["fxlists"]):
@@ -2202,7 +2273,7 @@ def import_settings(doc):
                 skipped.append(f"{name}={doc[name]}")
                 continue
             numbers[ent] = doc[name]
-    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
+    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey", "rot", "rotgo"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
     skipped += [k for k in doc if k not in known]
     restart = any(k == "panels" and parse_shape(v) != (STATE.get("panels"), STATE.get("rows", 1)) for k, v in kv) or any(
         k == "big" and v != STATE.get("big") and (STATE.get("rows", 1) >= 2 or STATE.get("panels", 1) >= 4) for k, v in kv) or any(

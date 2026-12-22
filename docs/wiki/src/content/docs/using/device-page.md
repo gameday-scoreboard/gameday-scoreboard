@@ -50,6 +50,8 @@ A strip along the bottom edge of the board has:
 
 Under it, **Showing** picks the page the panel shows, by picture: a tile for each page, **Scoreboard**, **Clock**, **Weather**, **Flights**, **Effects** and **Smart board**, each with a picture of what the panel draws there. Tap a tile to put that page up; the page showing now has a check mark, and the mark moves when the page is changed from the app or Home Assistant. The pictures are examples, so the clock, the scores and the rows on your panel are your own. The Game Day app and Home Assistant have the same controls. See [Brightness and the clock](/using/brightness-and-clock/).
 
+Beside **Showing**, **One screen** and **Rotation** pick between one page and [your own rotation](/using/rotation/): your screens and pictures in turn, each with its own time and a **Show now** button.
+
 **Weather** and **Flights** are set up right under **Showing**, with nothing to open elsewhere:
 
 - **The town.** With no town, a box asks **Where's the panel?**: type a ZIP code or a town and tap **Show weather** (or **Show planes**). A town the panel found by itself asks **Is this your town?** with **Yes** and **Change** (see [Weather](/using/weather/#set-your-town)). Once it's set, the town shows with a **Change** button.

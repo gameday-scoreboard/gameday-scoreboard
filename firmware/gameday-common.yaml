@@ -241,7 +241,8 @@ esphome:
         - lambda: |-
             id(page_manager).add_on_state_callback([](size_t index) {
               const char *page = id(page_manager).option_at(index);
-              const bool clock = page != nullptr && strcmp(page, "Clock") == 0;
+              // The Clock as a row of the owner's rotation is no pick
+              const bool clock = page != nullptr && strcmp(page, "Clock") == 0 && !id(gameday_ctl).rotation_moving();
               if (clock != id(gd_clock_pinned)) {
                 id(gd_clock_pinned) = clock;
                 id(gd_clock_pin_sync).execute();

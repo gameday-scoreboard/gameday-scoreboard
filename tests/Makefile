@@ -25,6 +25,8 @@ TEST_PROGRAMS += build/test_storage
 TEST_PROGRAMS += build/test_saved_networks_slots
 # The golf card between games (golf_card_look.h).
 TEST_PROGRAMS += build/test_golf_card
+# The owner's rotation (rotation.h).
+TEST_PROGRAMS += build/test_rotation
 
 # The tests run one at a time, after every program is built, even under
 # `make -j`. `make programs` builds them without running anything.
@@ -50,6 +52,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_volleyball
 	./build/test_college_hockey
 	./build/test_smart_board
+	./build/test_rotation
 	./build/test_wake_day
 	./build/test_schedule_walk
 	./build/test_score_strip
@@ -192,6 +195,11 @@ build/test_sport_turn: test_sport_turn.cpp $(PARSER_OBJS) $(wildcard ../componen
 build/test_win_chart: test_win_chart.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_win_chart.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The owner's rotation: its text, its blob and the player (rotation.h).
+build/test_rotation: test_rotation.cpp $(wildcard ../components/gameday/*.h) ArduinoJson.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_rotation.cpp -o $@ $(LDFLAGS)
 
 # The Smart board's rows: color tags, layout and font (smart_board.h).
 build/test_smart_board: test_smart_board.cpp ../components/gameday/smart_board.h ../components/gameday/panel_text.h ../components/gameday/showing.h ../components/gameday/favorites.h

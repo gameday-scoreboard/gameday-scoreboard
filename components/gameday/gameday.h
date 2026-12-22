@@ -100,6 +100,7 @@
 #include "settings_change.h"
 #include "offline_restart.h"
 #include "startup.h"
+#include "rotation.h"
 #include "typed_join.h"
 #include "wake.h"
 #include "fx_theme.h"
@@ -290,6 +291,8 @@ class GamedaySelect : public select::Select, public Component {
 //                                    a playlist's teams may carry its options as @ tokens (playlists.h ListOpt)
 //                                    fxlists=Name=Matrix|Party|128|128|15,...,@shuffle;Name2=... (every
 //                                    effect playlist, fx_playlists.h) fxlist=0-4 (play one, 0 stops)
+//                                    rots=Name=weather|60,lib:12|20,... (the rotation, rotation.h)
+//                                    rot=0/1 (off, on) rotgo=1-16 (that row now)
 //                                    remote1..remote4=fav|team:nfl:6|list:Name|sport:football|all|none
 //                                    (what a WizMote button does, set_request.h RemoteTarget)
 //   POST /gameday/action?do=refresh|qc   (qc: the factory check, firmware/pages/qc.yaml)
@@ -786,6 +789,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
 #else
   bool show_now_up() const { return false; }
 #endif
+  // The owner's rotation (rotation_screen.cpp) is on; the page change going
+  // on is its own, so no page is pinned for it (gameday-common.yaml).
+  bool rotating() const;
+  bool rotation_moving() const;
   bool fx_held() const { return this->fx_state_ != nullptr && this->fx_state_->held; }
   void set_fx_held(bool on);
   int say_secs() const { return this->say_secs_; }
@@ -1282,7 +1289,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool library_show_(const ::espn::LibItem &it);  // the picture card: starts reading its file
   void library_show_in_();                        // the card's file is in: puts it up
   void library_hide_();
-  void library_now_(uint32_t id);   // Show now: starts reading its file
+  void library_now_(uint32_t id, bool rot = false);  // Show now, or a row of the rotation: starts reading its file
   bool library_now_in_();           // Show now's file is in: puts it up
   void library_load_tick_();        // a piece of the file loading, each loop pass
   size_t library_load_held_() const;  // web server task: the block that load holds
@@ -1290,9 +1297,15 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // taken by the main loop (library_tick_) with exchange, so the last tap
   // wins and taps before the loop takes one make one load. 0 when none waits.
   std::atomic<uint32_t> now_want_{0};
-  void library_now_up_(const ::espn::LibItem &it, uint32_t since_ms);
+  void library_now_up_(const ::espn::LibItem &it, uint32_t since_ms, bool rot);
   bool library_reload_(int slot, const ::espn::LibItem &it);  // a picture Show now took down
   void library_now_end_(bool tell = true);  // tell: fire "show_now_done" for pages/effects.yaml
+  // A library picture as a row of the rotation (rotation_screen.cpp)
+  int library_rot_has_(uint32_t id) const;
+  bool library_rot_up_(uint32_t id) const;
+  bool library_rot_loading_(uint32_t id) const;
+  bool library_tapped_() const;  // one somebody tapped Show now on has the screen, or will
+  void library_rot_end_();
 #endif
   void library_setup_();
   void handle_library_(AsyncWebServerRequest *request);
@@ -2091,6 +2104,29 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   };
   FxState *fx_state_{nullptr};
   ::espn::FxPlayer fx_player_;
+  // The owner's rotation (rotation.h, rotation_screen.cpp): in PSRAM, made
+  // at setup, main loop only.
+  struct RotState;
+  RotState *rotation_{nullptr};
+  void load_rotation_();
+  void rotation_tick_();
+  void set_rotations_(const std::string &text);
+  void set_rotation_(bool on);
+  void rot_show_now_(int row);  // from 1
+  void rot_hand_pick_(const char *who);
+  void rot_game_(bool game);
+  void rot_state_(char *text, size_t cap, int &row, bool &game) const;
+  bool rot_pictures_() const;  // on, with a picture in it
+  uint32_t rot_left_ms_() const;
+  void rot_slot_down_();
+  void rot_picture_down_();
+  void rot_store_off_(const char *why, bool board);
+  void rot_save_();
+  void rot_page_(const char *option);
+  void rot_bad_(uint32_t id);
+  void rot_do_(::espn::RotDo what);
+  int rot_slot_(uint32_t id) const;
+  bool rot_can_(const ::espn::RotRow &row, uint32_t now);
   FxState &fx_();
   void load_fx_();
   // Plays effect playlist n (1..count) from the top, putting the panel on

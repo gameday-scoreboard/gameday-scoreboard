@@ -165,6 +165,7 @@
       ]
     }
   ],
+  "rots": "My rotation=weather|60,pic:2849137201|20,scoreboard|60",
   "big": "game",
   "serpentine": false,
   "panels": 2,
