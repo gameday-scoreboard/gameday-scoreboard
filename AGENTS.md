@@ -245,6 +245,11 @@ over is its own PR, never a side effect of another change.
 - Name the branch after the change (`espn-gzip`, `power-cut-boot`). The
   name stays in the merge commit, so CI's Branch rules job refuses a head
   branch with a tracker's ticket in it, like `card-123-...`.
+- Before opening a PR, commit, write its description to a file outside the
+  checkout and run `python3 scripts/pr_check.py --body-file <file>`. CI's
+  branch, docs, changelog and Not tested jobs run the same rules, so a pass
+  there is a pass in CI. A new rule about a PR goes in that script, not in
+  a workflow.
 - One PR, one change, small enough to read in a sitting: aim for under
   400 changed lines, not counting generated files and recorded fixtures.
   A bigger feature goes in as a series of PRs that each build and pass

@@ -19,16 +19,12 @@ jobs:
     name: Branch rules
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
       - name: PRs into beta come from dev, PRs into main from beta
         env:
           BASE_REF: ${{ github.base_ref }}
           HEAD_REF: ${{ github.head_ref }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-        run: |
-          want=dev
-          [ "$BASE_REF" = main ] && want=beta
-          if [ "$HEAD_REF" != "$want" ] || [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
-            echo "::error::$BASE_REF only takes PRs from $want (this one is from $HEAD_REPO:$HEAD_REF). Target $( [ "$BASE_REF" = main ] && echo beta || echo dev ) instead."
-            exit 1
-          fi
-          echo "$BASE_REF from $want: fine."
+        run: python3 scripts/pr_check.py promotion --base HEAD^1 --base-name="$BASE_REF" --head-name="$HEAD_REF"

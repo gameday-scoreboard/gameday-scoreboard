@@ -1,0 +1,489 @@
+#!/usr/bin/env python3
+"""The rules a pull request has to meet, in one place.
+
+CI's "Branch rules", "Docs updated", "Changelog ready to release" and "Says
+what wasn't tested" jobs run the rules below by name, and the same command
+runs them all before a PR is opened, so what passes here passes there:
+
+    python3 scripts/pr_check.py --body-file pr.md            every rule, into dev
+    python3 scripts/pr_check.py                              before there is a description
+    python3 scripts/pr_check.py docs changelog --body-file pr.md
+    python3 scripts/pr_check.py --docs-only --base HEAD^1    "true" when no firmware build is needed
+    python3 scripts/pr_check.py --selftest
+
+It judges the merge of --head into --base, as GitHub does, from git's own
+objects: uncommitted changes don't count. Labels, the description and the
+rest can come from the environment (BODY, LABELS separated by |, OPENED,
+HEAD_REPO), which is how the workflows pass text they don't control.
+
+Exit code: 0 passes, 1 a rule fails, 2 it couldn't run.
+"""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import changelog_check  # noqa: E402
+import docs_coverage  # noqa: E402
+import not_tested_check  # noqa: E402
+import showing_check  # noqa: E402
+
+# The head branch's name stays in the merge commit for good, and this repo is
+# public, so a branch is named after the change, not a ticket in a private
+# tracker.
+TICKET = re.compile(r"(^|[/_.-])card-[0-9]", re.I)
+
+# Work lands in dev, beta only takes dev, and main only takes beta.
+PROMOTED_FROM = {"beta": "dev", "main": "beta"}
+
+# Handoffs, session notes, plans, reviews and specs are kept privately.
+PRIVATE = re.compile(r"(^|/)([^/]*HANDOFF[^/]*|[^/]*SESSION[^/]*|CLAUDE\.local)\.md$"
+                     r"|(^|/)(plans|reviews|specs|notes)/|^docs/superpowers/", re.I)
+
+# main and release tags build only on a final ESPHome, like 2026.10.0.
+WORKFLOW = ".github/workflows/build.yml"
+PIN = re.compile(r'^  ESPHOME_VERSION: "(.*)"$', re.M)
+FINAL = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
+
+# A PR into dev that changes nothing else skips the firmware builds.
+DOCS_ONLY = re.compile(r"^docs/|^[^/]+\.md$")
+
+# What counts as a firmware change. The generated web bundles don't.
+FIRMWARE = re.compile(r"^(firmware|components)/")
+GENERATED = re.compile(r"^firmware/web/(bundle|bundle-demo)\.js$")
+DOCS_PAGE = re.compile(r"^docs/wiki/src/content/docs/")
+NEXT_RELEASE = "Coming in the next release"
+
+
+def reason_line(words):
+    """A description line `<words>: <why>`. It may be a bullet, and the reason
+    is four characters or more, not the template's <why>."""
+    return re.compile(rf"^[ \t]*(?:[-*][ \t]+)?(?:{words}):[ \t]*[^\s<].{{3,}}$", re.I | re.M)
+
+
+NO_DOCS = reason_line("no owner-visible change, no docs")
+NO_CHANGELOG = reason_line("no owner-visible change, no docs|no changelog line")
+
+
+class CantRun(Exception):
+    pass
+
+
+class Bad(Exception):
+    """The rule fails; args are the problems, one message each."""
+
+
+class DoesNotApply(Exception):
+    pass
+
+
+class Missing(Exception):
+    """What could be checked passes, and the rest needs something not given."""
+
+
+def git(*args, stdin=None, check=True):
+    r = subprocess.run(["git", *args], input=stdin, capture_output=True)
+    if check and r.returncode:
+        raise CantRun(f"git {' '.join(args)} failed: {r.stderr.decode('utf-8', 'replace').strip()}")
+    return r
+
+
+def text(*args):
+    return git(*args).stdout.decode("utf-8")
+
+
+class PR:
+    def __init__(self, base, head, base_name, head_name, body=None, labels=(), opened="", other_repo=""):
+        self.base, self.base_name, self.head_name = base, base_name, head_name
+        self.body = None if body is None else body.replace("\r\n", "\n").replace("\r", "\n")
+        self.labels, self.opened, self.other_repo = set(labels), opened, other_repo
+        r = git("merge-tree", "--write-tree", base, head, check=False)
+        if r.returncode == 1:
+            raise Bad(f"{head_name} conflicts with {base_name}, and GitHub runs no checks until it merges. "
+                      f"Bring it up to date with {base_name} first.")
+        if r.returncode:
+            raise CantRun("git merge-tree failed (it needs git 2.38 or newer and both commits' history): "
+                          + r.stderr.decode("utf-8", "replace").strip())
+        self.tree = r.stdout.decode().split()[0]
+        # Without rename detection a moved file counts at its old path too.
+        self.changed = [p for p in text("diff", "--name-only", "--no-renames", "-z", base, self.tree).split("\0") if p]
+        self.firmware = [p for p in self.changed if FIRMWARE.match(p) and not GENERATED.match(p)]
+
+    def files(self, *paths, ref=None):
+        return [p for p in text("ls-tree", "-r", "--name-only", "-z", ref or self.tree, "--", *paths).split("\0") if p]
+
+    def read(self, paths, ref=None):
+        """{path: text} for files in the merge, or in ref."""
+        ask = "".join(f"{ref or self.tree}:{p}\n" for p in paths).encode()
+        out, at, found = git("cat-file", "--batch", stdin=ask).stdout, 0, {}
+        for p in paths:
+            end = out.index(b"\n", at)
+            head = out[at:end].split()
+            if head[-1] == b"missing":
+                raise CantRun(f"{p} isn't in {ref or 'the merge'}.")
+            at = end + 1 + int(head[-1])
+            found[p] = out[end + 1:at].decode("utf-8")
+            at += 1
+        return found
+
+    def need_body(self, said):
+        if self.body is None:
+            raise Missing(f"{said} The rest needs the PR description.")
+
+    def into_dev(self):
+        if self.base_name != "dev":
+            raise DoesNotApply("Only for PRs into dev.")
+
+
+# --- The rules. Each returns what it found when it passes. ---------------------
+
+def branch_name(pr):
+    if TICKET.search(pr.head_name):
+        raise Bad(f"The branch {pr.head_name} names a ticket. Push the change to a branch named after it, "
+                  "like espn-gzip, and open the PR from there.")
+    return pr.head_name
+
+
+def promotion(pr):
+    want = PROMOTED_FROM.get(pr.base_name)
+    if not want:
+        raise DoesNotApply("Only for PRs into beta and main.")
+    if pr.head_name != want or pr.other_repo:
+        come_from = f"{pr.other_repo}:{pr.head_name}" if pr.other_repo else pr.head_name
+        raise Bad(f"{pr.base_name} only takes PRs from {want} (this one is from {come_from}). "
+                  f"Target {want if pr.base_name == 'main' else 'dev'} instead.")
+    return f"{pr.base_name} from {want}."
+
+
+def private_notes(pr):
+    found = [p for p in pr.files() if PRIVATE.search(p)]
+    if found:
+        raise Bad(*(f"{p}: private notes don't belong in this public repo. Remove the file." for p in found))
+    return "None in the repo."
+
+
+def esphome_final(pr):
+    if pr.base_name != "main":
+        raise DoesNotApply("Only for main and release tags.")
+    m = PIN.search(pr.read([WORKFLOW])[WORKFLOW])
+    if not m:
+        raise CantRun(f"No ESPHOME_VERSION in {WORKFLOW}.")
+    if FINAL.fullmatch(m.group(1)):
+        return f"ESPHome {m.group(1)} is a final release."
+    if "esphome-beta-ok" in pr.labels:
+        return f"ESPHome {m.group(1)} is a beta, taken: the PR has the esphome-beta-ok label."
+    raise Bad(f"ESPHOME_VERSION is {m.group(1)}, a beta. main and release tags build only on a final ESPHome "
+              "release: move the pin to a final release on dev, then promote again. To ship this beta anyway, "
+              "the maintainer adds the esphome-beta-ok label to the promotion PR and re-runs this job.")
+
+
+def showing(pr):
+    pr.into_dev()
+
+    def options(ref):
+        yaml = [p for p in pr.files("firmware", ref=ref) if p.endswith(".yaml")]
+        return showing_check.options(pr.read(yaml, ref=ref).values())
+
+    added = sorted(options(pr.tree) - options(pr.base))
+    if not added:
+        return "Adds no Showing option."
+    if "showing-ok" in pr.labels:
+        return f"Showing adds {', '.join(added)}, taken: the PR has the showing-ok label."
+    raise Bad(f"Showing adds {', '.join(added)}. Showing is for screens; a sport or an event goes under Favorites "
+              "or Live games and the Scoreboard draws it. If this one belongs in Showing, the repo owner adds the "
+              "showing-ok label and re-runs this job.")
+
+
+def docs_named(pr):
+    pr.into_dev()
+    dc = docs_coverage
+    pages = [p for p in pr.files(dc.PAGES) if p.endswith((".md", ".mdx"))]
+    got = pr.read([dc.APP_JS, dc.SET_KEYS, dc.ALLOW, *pages])
+    problems = dc.problems(got[dc.APP_JS], json.loads(got[dc.SET_KEYS]),
+                           {p[len(dc.PAGES) + 1:]: got[p] for p in pages}, json.loads(got[dc.ALLOW]))
+    if problems:
+        raise Bad(*problems)
+    return "Every device page row and set key is on a page, or allowlisted with a reason."
+
+
+def docs(pr):
+    pr.into_dev()
+    diff = text("diff", "-U0", pr.base, pr.tree, "--", "docs/wiki/src")
+    if any(NEXT_RELEASE in line for line in diff.splitlines() if re.match(r"\+[^+]", line)):
+        raise Bad(f"This PR adds a '{NEXT_RELEASE}' note. The docs publish from main with the release, so write the "
+                  "new behavior in the page plainly and drop the note. A phone app feature that waits for an app "
+                  "update uses ':::note[Coming in the next app update]'.")
+    if not pr.firmware:
+        return "No firmware or component change, so no docs change is needed."
+    if any(DOCS_PAGE.match(p) for p in pr.changed):
+        return "This PR also changes the docs."
+    if "docs: not needed" in pr.labels:
+        return "Labeled 'docs: not needed'."
+    pr.need_body("It changes the firmware and no docs page.")
+    line = NO_DOCS.search(pr.body)
+    if line:
+        return f"The description says: {line.group(0).strip()}"
+    raise Bad("This PR changes the firmware but not the docs. Add or update a page under "
+              "docs/wiki/src/content/docs/, or, if nothing an owner or DIY builder can see changed, add a line to "
+              "the PR description: 'No owner-visible change, no docs: <why>'.")
+
+
+def changelog(pr):
+    pr.into_dev()
+    cl, name = changelog_check, "CHANGELOG.md"
+    now, was = pr.read([name])[name], pr.read([name], ref=pr.base)[name]
+    line = NO_CHANGELOG.search(pr.body or "")
+    owes = bool(pr.firmware) and not line and pr.body is not None
+    problems = cl.check_unreleased(now) + cl.check_against(was, now, owes, cl.release_tags())
+    if problems:
+        raise Bad(*problems, "Add or fold this PR's line under '## Unreleased' in CHANGELOG.md, in the shape its top "
+                  "note gives (a summary line, the groups, an emoji on each bullet). If owners won't notice it, add "
+                  "a line to the PR description: 'No changelog line: <why>'.")
+    if pr.firmware and cl.check_against(was, now, True, cl.release_tags()):
+        pr.need_body("The section is in shape, with no line for this firmware change.")
+        return f"The description says: {line.group(0).strip()}"
+    return "The Unreleased section is ready to release as it stands."
+
+
+def not_tested(pr):
+    pr.into_dev()
+    nt = not_tested_check
+    if nt.predates(pr.opened):
+        return f"Opened {pr.opened}, before the rule began."
+    if not nt.checked_paths(pr.changed):
+        return "No change under firmware/, components/ or tests/."
+    pr.need_body("It changes firmware/, components/ or tests/.")
+    if nt.answer(pr.body):
+        return f"Not tested: {nt.answer(pr.body)}"
+    near = nt.ANY.findall(nt.clean(pr.body))
+    raise Bad(*(f"Not an answer yet: {n.strip()}" for n in near), nt.ERROR)
+
+
+RULES = {
+    "branch-name": ("Branch names say what the change is", branch_name),
+    "promotion": ("PRs into beta come from dev, PRs into main from beta", promotion),
+    "private-notes": ("No private notes", private_notes),
+    "esphome-final": ("main builds on a final ESPHome", esphome_final),
+    "showing": ("Showing gets the owner's OK", showing),
+    "docs-named": ("Every row and set key is named on a page", docs_named),
+    "docs": ("Docs updated with the firmware", docs),
+    "changelog": ("Changelog ready to release", changelog),
+    "not-tested": ("Says what wasn't tested", not_tested),
+}
+
+
+def report(tag, title, *lines):
+    print(f"{tag}  {title}")
+    for line in lines:
+        # An annotation is one line; GitHub reads %0A as a line break.
+        print("::error::" + line.replace("%", "%25").replace("\n", "%0A")
+              if tag == "FAIL" and "GITHUB_ACTIONS" in os.environ else f"      {line}")
+
+
+def run(names, make_pr):
+    """Exit code for the rules named, or for all of them when names is empty.
+    A rule asked for by name has to be answered: one that lacks the
+    description it needs is an error, not a pass."""
+    try:
+        pr = make_pr()
+    except Bad as e:
+        report("FAIL", "Merges cleanly", *e.args)
+        return 1
+    failed = unanswered = 0
+    for name in names or RULES:
+        title, rule = RULES[name]
+        try:
+            report("PASS", title, rule(pr))
+        except DoesNotApply as e:
+            report("SKIP", title, str(e))
+        except Missing as e:
+            unanswered += bool(names)
+            report("SKIP", title, str(e))
+        except Bad as e:
+            failed += 1
+            report("FAIL", title, *e.args)
+    return 1 if failed else 2 if unanswered else 0
+
+
+# --- Selftest ----------------------------------------------------------------
+
+def selftest():
+    for b in ("card-123-ha-log-noise", "fix/card-7", "Card-12", "fix/CARD-7-gzip"):
+        assert TICKET.search(b), b
+    for b in ("dev", "espn-gzip", "scorecard-2x", "power-cut-boot", "Scorecard-2x"):
+        assert not TICKET.search(b), b
+    for f in ("firmware-HANDOFF.md", "HANDOFF.md", "SESSION-2026-10-14.md", "CLAUDE.local.md",
+              "firmware/CLAUDE.local.md", "plans/x.md", "reviews/x.md", "specs/x.md", "notes/x.md",
+              "docs/plans/x.md", "docs/superpowers/x.md", "handoff.md", "session-notes.md", "docs/Reviews/x.md"):
+        assert PRIVATE.search(f), f
+    for f in ("CLAUDE.md", "README.md", "docs/release-notes.md", "firmware/plans.yaml", "specs.md"):
+        assert not PRIVATE.search(f), f
+    for v in ("2026.10.0", "2026.9.12"):
+        assert FINAL.fullmatch(v), v
+    for v in ("2026.10.0b3", "2026.10.0-dev", "beta", "latest", ""):
+        assert not FINAL.fullmatch(v), v
+    for f in ("docs/wiki/x.md", "docs/site/index.html", "README.md", "CHANGELOG.md"):
+        assert DOCS_ONLY.search(f), f
+    for f in ("firmware/gameday.yaml", "components/gameday/x.h", WORKFLOW, "scripts/x.py", "firmware/README.md"):
+        assert not DOCS_ONLY.search(f), f
+    assert NO_DOCS.search("x\n- No owner-visible change, no docs: test fixtures only\n")
+    assert NO_DOCS.search("* no OWNER-visible change, no docs:refactor")
+    for body in ("No owner-visible change, no docs: <why>", "No owner-visible change, no docs:\nfixtures only",
+                 "so No owner-visible change, no docs: fixtures", "No changelog line: too small to list"):
+        assert not NO_DOCS.search(body), body
+    assert NO_CHANGELOG.search("No changelog line: too small to list")
+    assert NO_CHANGELOG.search("No owner-visible change, no docs: refactor only")
+    assert not NO_CHANGELOG.search("- No changelog line: n/a")
+
+    dc = docs_coverage
+    log = "# Changelog\n\n## Unreleased\n\nHockey.\n\n### ✨ New\n\n- 🏒 Hat tricks\n\n## v2026.12.0\n\nOld.\n"
+    page = 'lvgl_page_manager:\n  pages:\n    - page: gd_x\n      friendly_name: "Clock"\n'
+    start = {
+        WORKFLOW: 'env:\n  ESPHOME_VERSION: "2026.12.0b1"\n',
+        "CHANGELOG.md": log,
+        "firmware/pages/clock.yaml": page,
+        "components/gameday/a.cpp": "int a;\n",
+        dc.APP_JS: "<label>Night schedule</label>\n",
+        dc.SET_KEYS: '["night"]\n',
+        dc.ALLOW: '{"rows": {}, "keys": {}}\n',
+        dc.PAGES + "/page.md": "The **Night schedule**, or `night`.\n",
+    }
+    fw = {"components/gameday/a.cpp": "int a = 1;\n"}
+    line = {"CHANGELOG.md": log.replace("Hat tricks\n", "Hat tricks\n- ⛳ Golf\n")}
+    doc = {dc.PAGES + "/page.md": start[dc.PAGES + "/page.md"] + "More.\n"}
+    ok = "- Not tested: the Waveshare board\n"
+    none = ok + "No owner-visible change, no docs: a refactor\n"
+    beta_ok = {"labels": ["esphome-beta-ok"], "base_name": "main", "head_name": "beta"}
+    # (what, files the branch writes, description, PR arguments, the rules that fail)
+    cases = [
+        ("a full PR", {**fw, **line, **doc}, ok, {}, []),
+        ("a refactor", fw, none, {}, []),
+        ("a refactor, CRLF", fw, none.replace("\n", "\r\n"), {}, []),
+        ("nothing said", fw, "", {}, ["docs", "changelog", "not-tested"]),
+        ("template lines left empty", fw, "- Not tested:\nNo changelog line: <why>\n", {},
+         ["docs", "changelog", "not-tested"]),
+        ("no changelog line", {**fw, **doc}, ok + "No changelog line: too small\n", {}, []),
+        ("docs label", {**fw, **line}, ok, {"labels": ["docs: not needed"]}, []),
+        ("opened before the Not tested rule", fw, none.replace(ok, ""), {"opened": "2026-11-20T08:00:00Z"}, []),
+        ("docs only", doc, "", {}, []),
+        ("web bundle only", {"firmware/web/bundle.js": "x\n"}, "", {}, []),
+        ("next release note", {dc.PAGES + "/page.md": start[dc.PAGES + "/page.md"] + NEXT_RELEASE}, "", {}, ["docs"]),
+        ("released section edited", {"CHANGELOG.md": log.replace("Old.", "New.")}, "", {}, ["changelog"]),
+        ("undocumented set key", {dc.SET_KEYS: '["night", "big"]\n'}, ok, {}, ["docs-named"]),
+        ("private note", {"plans/x.md": "x\n"}, "", {}, ["private-notes"]),
+        ("ticket branch", doc, "", {"head_name": "card-12-x"}, ["branch-name"]),
+        ("Showing option", {"firmware/pages/f1.yaml": page.replace("Clock", "F1")}, none, {}, ["showing"]),
+        ("Showing option, OK'd", {"firmware/pages/f1.yaml": page.replace("Clock", "F1")}, none,
+         {"labels": ["showing-ok"]}, []),
+        ("conflict", {"base.txt": "branch\n"}, "", {}, ["conflict"]),
+        ("dev into beta", fw, "", {"base_name": "beta", "head_name": "dev"}, []),
+        ("feature into beta", fw, "", {"base_name": "beta"}, ["promotion"]),
+        ("a fork's dev into beta", fw, "", {"base_name": "beta", "head_name": "dev", "other_repo": "a/b"}, ["promotion"]),
+        ("dev into main", fw, "", {"base_name": "main", "head_name": "dev"}, ["promotion", "esphome-final"]),
+        ("beta into main, ESPHome beta", fw, "", {"base_name": "main", "head_name": "beta"}, ["esphome-final"]),
+        ("beta into main, OK'd", fw, "", beta_ok, []),
+    ]
+    here = os.getcwd()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        try:
+            os.chdir(tmp)
+
+            def commit(files):
+                for p, body in files.items():
+                    Path(p).parent.mkdir(parents=True, exist_ok=True)
+                    Path(p).write_text(body, encoding="utf-8", newline="\n")
+                git("add", "-A")
+                git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "x")
+                return text("rev-parse", "HEAD").strip()
+
+            git("init", "-q")
+            git("config", "core.autocrlf", "false")
+            fork = commit(start)
+            git("tag", "v2026.12.0")
+            # The base moves on after the branch leaves: its own changes aren't the PR's.
+            base = commit({"base.txt": "base\n", "components/gameday/other.cpp": "int o;\n"})
+            for what, files, body, args, want in cases:
+                git("checkout", "-q", "--detach", fork)
+                head = commit(files)
+                args = {"base_name": "dev", "head_name": "espn-gzip", **args}
+                got = []
+                try:
+                    pr = PR(base, head, body=body, **args)
+                    for name, (_, rule) in RULES.items():
+                        try:
+                            rule(pr)
+                        except DoesNotApply:
+                            pass
+                        except Bad:
+                            got.append(name)
+                except Bad:
+                    got = ["conflict"]
+                assert got == want, (what, got, want)
+            # No description yet: what it needs one for is skipped, unless asked for by name.
+            git("checkout", "-q", "--detach", fork)
+            head = commit(fw)
+            quiet, sys.stdout = sys.stdout, open(os.devnull, "w", encoding="utf-8")
+            try:
+                codes = [run(names, lambda: PR(base, head, "dev", "espn-gzip"))
+                         for names in ([], ["docs"], ["changelog"], ["not-tested"], ["private-notes"])]
+            finally:
+                sys.stdout.close()
+                sys.stdout = quiet
+            assert codes == [0, 2, 2, 2, 0], codes
+        finally:
+            os.chdir(here)
+    print("pr_check selftest ok")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("rules", nargs="*", metavar="rule", help="only these rules: " + ", ".join(RULES))
+    ap.add_argument("--base", default="origin/dev", help="commit the PR merges into")
+    ap.add_argument("--base-name", help="the base branch's name (default: --base without origin/)")
+    ap.add_argument("--head", default="HEAD", help="commit the PR is made of")
+    ap.add_argument("--head-name", help="the head branch's name (default: the branch checked out)")
+    ap.add_argument("--body-file", help="the PR description (default: BODY from the environment)")
+    ap.add_argument("--label", action="append", default=[], help="a label the PR has")
+    ap.add_argument("--docs-only", action="store_true", help="print true when the PR needs no firmware build")
+    ap.add_argument("--selftest", action="store_true")
+    args = ap.parse_args()
+    # Windows' console encoding can't print an emoji from the changelog.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if args.selftest:
+        selftest()
+        return 0
+    unknown = [r for r in args.rules if r not in RULES]
+    if unknown:
+        ap.error(f"no rule {', '.join(unknown)}; there are {', '.join(RULES)}")
+    env = os.environ
+    body = env.get("BODY")
+    if args.body_file:
+        body = Path(args.body_file).read_text(encoding="utf-8")
+    labels = args.label + [x for x in env.get("LABELS", "").split("|") if x]
+    head_repo = env.get("HEAD_REPO", "")
+    other_repo = head_repo if head_repo != env.get("GITHUB_REPOSITORY", head_repo) else ""
+
+    def make_pr():
+        return PR(args.base, args.head, args.base_name or args.base.removeprefix("origin/"),
+                  args.head_name or text("rev-parse", "--abbrev-ref", args.head).strip(),
+                  body, labels, env.get("OPENED", ""), other_repo)
+
+    try:
+        if args.docs_only:
+            pr = make_pr()
+            print("true" if pr.base_name == "dev" and all(DOCS_ONLY.search(p) for p in pr.changed) else "false")
+            return 0
+        return run(args.rules, make_pr)
+    except (Bad, CantRun, OSError) as e:
+        print(f"{'::error::' if 'GITHUB_ACTIONS' in env else ''}pr_check couldn't run: {e}")
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
