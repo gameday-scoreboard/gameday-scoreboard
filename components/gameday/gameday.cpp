@@ -3104,6 +3104,7 @@ void GamedayComponent::loop() {
   this->f1_tick_();
   this->golf_page_tick_();
   this->ufc_tick_();
+  this->games_frame_();
   this->wxp_tick_();
   // The game events' clock-driven part (the reminder before the start), and
   // the webhook's posts. Before the demo's early return too.
@@ -3182,6 +3183,8 @@ void GamedayComponent::loop() {
           if (r != nullptr)
             ::espn::strip_failed(*r, this->gave_up_ms_, false, 0, random_uint32());
         }
+        if (this->job_.need_games)
+          this->sport_.games.feed.read_failed(this->job_.games_event, this->gave_up_ms_);
         if (this->job_.need_golf)
           this->golf_card_().fail_ms[this->job_.golf_slot] = this->gave_up_ms_;
         if (this->job_.need_news)
@@ -3291,6 +3294,16 @@ void GamedayComponent::loop() {
     if (lg >= 0) {
       this->start_strip_job_((uint8_t) lg);
       return;
+    }
+    // One of two or four games on the screen, in the same gap.
+    SportPick::Games &games = this->sport_.games;
+    if (this->games_spots_() > 1 && this->sport_board_() && !games.refused.waiting(millis())) {
+      const ::espn::GamesRead *r = games.feed.due(::espn::spot_event(this->game_.event_id), millis(),
+                                                  (int64_t) this->time_->timestamp_now());
+      if (r != nullptr) {
+        this->start_games_job_(*r);
+        return;
+      }
     }
   }
   // The golf card's leaderboard and the followed golfers' tours, the same
@@ -4926,6 +4939,7 @@ void GamedayComponent::restart_board_(bool keep_cards, bool owner_pick) {
   if (!keep_cards)
     this->rebuild_favorites_(false);
   this->scan_live_sides_.clear();  // until the next scan
+  this->sport_.games.live.clear();
   this->generation_++;  // a scan in flight read what the board followed before
   this->board_changed_(true);
   // Live games puts favorite #1's card up if the panel holds a fresh one;
@@ -5214,7 +5228,7 @@ void GamedayComponent::board_changed_(bool board_cleared) {
 ::espn::JobKind GamedayComponent::job_kind_() const {
   const Job &j = this->job_;
   if (j.need_msg || j.need_top25 || j.need_strip || j.need_news || j.need_wx != 0 || j.need_fl != 0 ||
-      j.need_f1 != 0 || j.need_ufc || j.need_clock)
+      j.need_f1 != 0 || j.need_ufc || j.need_games || j.need_clock)
     return ::espn::JobKind::SIDE;
   if (j.need_season)
     return ::espn::JobKind::SEASON;
@@ -6247,6 +6261,10 @@ void GamedayComponent::run_job_() {
     this->run_ufc_job_();
     return;
   }
+  if (j.need_games) {
+    this->run_games_job_();
+    return;
+  }
   if (j.need_clock) {
     // Any status will do, a 404 or a 503 carries the date just the same.
     std::vector<http_request::Header> headers = {{"User-Agent", USER_AGENT}};
@@ -6474,6 +6492,10 @@ void GamedayComponent::apply_job_() {
     this->apply_f1_job_();  // the race is the same whatever the board follows
     return;
   }
+  if (j.need_games) {
+    this->apply_games_job_();  // kept by game, whatever the board follows
+    return;
+  }
   if (j.need_ufc) {
     this->apply_ufc_job_();  // the card is the same whatever the board follows
     return;
@@ -6583,6 +6605,8 @@ void GamedayComponent::apply_job_() {
         this->rot_.list_ms = 0;
       }
     }
+    if (!part && !j.scan_cached && j.scan_ok && j.generation == this->generation_)
+      this->sport_.games.live = j.live;
     const int had_fav = this->live_fav_;  // whose game a switch from the kept list leaves
     this->live_fav_ = -1;
     // For the night schedule: a game of the owner's on now, whichever game
@@ -9824,6 +9848,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   char live_sports[16];
   ::espn::live_sports_keys(this->live_sports(), live_sports);
   doc["livesp"] = live_sports;
+  doc["games"] = this->games_at_once();
   doc["tz"] = this->prefs_.tz_index;
   doc["tz_name"] = ::espn::kTimezones[this->prefs_.tz_index].name;
   doc["tz_iana"] = ::espn::kTimezones[this->prefs_.tz_index].iana;
@@ -11203,9 +11228,12 @@ void GamedayComponent::set_ticker_scores(bool on) {
   if (on == this->ticker_scores())
     return;
   if (!on) {
-    // Off: the lists go, and the next time it's on every league reads afresh.
-    ::espn::reset_in_place(this->strip_.games);
-    this->strip_.reads = {};
+    // Off: the lists go, unless games at once are picked from them, and the
+    // next time it's on every league reads afresh.
+    if (this->games_at_once() == 1) {
+      ::espn::reset_in_place(this->strip_.games);
+      this->strip_.reads = {};
+    }
     this->strip_.turn = 0;
   }
   ESP_LOGI(TAG, "Ticker: other games' scores %s", on ? "on" : "off");
@@ -11241,7 +11269,12 @@ size_t GamedayComponent::strip_leagues_(uint8_t out[::espn::kStripKept]) const {
 }
 
 int GamedayComponent::strip_due_() const {
-  if (!this->clock_set_() || !this->ticker_scores() || !this->strip_.board)
+  // Two or four games at once are picked from these days too, also while the
+  // board has no game of its own. In Live games they come from its own look
+  // at the leagues.
+  const bool games = this->games_spots_() > 1 && !this->live_mode_() && !this->standby_ && this->power_on_ &&
+                     this->showing_now_() == ::espn::Showing::BOARD;
+  if (!this->clock_set_() || (!(this->ticker_scores() && this->strip_.board) && !games))
     return -1;
   uint8_t lg[::espn::kStripKept];
   const size_t n = this->strip_leagues_(lg);
@@ -11277,6 +11310,26 @@ void GamedayComponent::run_strip_job_() {
   container->end();
   j.strip_bytes = (uint32_t) reader.total();
   j.strip_ms = millis() - t0;
+}
+
+// Worker task. One of two or four games on the screen, by its own document as
+// the board's game is read, on the same connection.
+void GamedayComponent::run_games_job_() {
+  Job &j = this->job_;
+  const ::espn::LeagueInfo *info = ::espn::league_info((League) j.games_league);
+  if (info == nullptr)
+    return;
+  char id[12];
+  snprintf(id, sizeof(id), "%u", (unsigned) j.games_event);
+  EspnFetch fetch;
+  auto container = this->open_(::espn::event_url((League) j.games_league, id, j.games_comp), &fetch, this->kept_conn_());
+  if (container == nullptr)
+    return;
+  ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
+  j.game_ok = ::espn::parse_event(reader, info->sport, j.games_away, j.game, id);
+  container->end();
+  if (!j.game_ok)
+    ESP_LOGW(TAG, "Games at once: %s not read (%s)", id, reader.stats());
 }
 
 void GamedayComponent::apply_strip_job_() {
@@ -13337,6 +13390,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::LIVESP:
         this->set_live_sports((uint8_t) op.mask);
+        break;
+      case ::espn::SetKind::GAMES:
+        this->set_games_at_once(op.value);
         break;
       case ::espn::SetKind::FAVS: {
         for (const auto &bad : op.refused)

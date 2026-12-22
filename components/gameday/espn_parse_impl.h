@@ -12,12 +12,16 @@
 #include <cstring>
 
 #include "badge.h"
+#include "best_game.h"
 #include "message.h"
 #include "news.h"
 #include "score_strip.h"
 #include "season.h"
 
 namespace espn {
+// Declared here too: best_game.h includes this file, so it may not have got to it yet.
+inline int live_interest(const LiveGame &g);
+
 namespace detail {
 
 inline ArduinoJson::Allocator *&json_allocator_slot() {
@@ -614,7 +618,10 @@ template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
 template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, StripList &out) {
   JsonDocument filter(detail::json_allocator());
   JsonObject ev = filter["events"].add<JsonObject>();
+  ev["id"] = true;
   ev["date"] = true;
+  ev["status"]["period"] = true;
+  ev["status"]["clock"] = true;
   ev["status"]["type"]["state"] = true;
   ev["status"]["type"]["completed"] = true;
   ev["status"]["type"]["shortDetail"] = true;
@@ -653,7 +660,12 @@ template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, St
     } else {
       continue;
     }
+    g.event = (uint32_t) strtoul(detail::str_or_empty(e["id"]).c_str(), nullptr, 10);
     g.kickoff = parse_iso8601_z(detail::str_or_empty(e["date"]));
+    LiveGame live;  // where it stands, for its interest
+    live.league = league;
+    live.period = (uint8_t) (e["status"]["period"] | 0);
+    live.clock_s = (int32_t) (e["status"]["clock"] | -1.0f);
     JsonObjectConst comp = e["competitions"][0];
     g.tbd = g.state == StripState::LATER && detail::time_tbd(comp);
     g.neutral = comp["neutralSite"] | false;
@@ -670,7 +682,12 @@ template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, St
       (home ? g.home_id : g.away_id) = id;
       (home ? g.home_rgb : g.away_rgb) = rgb;
       (home ? g.home_score : g.away_score) = pts;
+      (home ? live.home_score : live.away_score) = pts;
+      if (r >= 1 && r < 99)
+        (home ? live.home_rank : live.away_rank) = (uint8_t) r;
     }
+    if (g.state == StripState::LIVE)
+      g.interest = (int16_t) live_interest(live);
     if (g.away_id != 0 && g.home_id != 0 && g.away[0] != '\0' && g.home[0] != '\0')
       out.push_back(g);
   }

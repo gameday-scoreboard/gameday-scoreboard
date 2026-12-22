@@ -1930,6 +1930,22 @@ test("F1, Golf and UFC chips in Live games post livesp, apart from the leagues",
   await expectSet(request, { livesp: "ufc" });
 });
 
+test("Games on screen posts how many, and a single 64x64 panel has no such row", async ({ page, request }) => {
+  await reset(request, { games: 1, panels: 2 });
+  await page.goto("/#display");
+  const many = page.locator("#games");
+  await expect(many).toBeVisible();
+  await expect(many).toHaveValue("1");
+  await many.selectOption({ label: "Four games" });
+  await expectSet(request, { games: "4" });
+  await many.selectOption({ label: "Two games" });
+  await expectSet(request, { games: "2" });
+  await reset(request, { games: 4, panels: 1 });
+  await page.reload();
+  await expect(page.locator("#celebrate")).toBeVisible();
+  await expect(page.locator("#gamesCard")).toBeHidden();
+});
+
 const chip = (page, tab) => page.locator("#liveChips .chip", { hasText: new RegExp("^" + tab + "$") });
 const chipsOn = (page) => page.locator("#liveChips .chip.on");
 

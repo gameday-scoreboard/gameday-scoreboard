@@ -254,8 +254,11 @@ esphome:
             // page comes back after Scoreboard is picked again.
             id(gameday_ctl).set_sport_show(
                 [](uint8_t sport) {
-                  lvgl::LvPageType *const pages[] = {id(gameday_live), id(gd_f1_page), id(gd_golfp_page), id(gd_ufc_page)};
-                  lvgl::LvPageType *const p = pages[sport < 4 ? sport : 0];
+                  // Two or four games at once share the UFC page's canvas
+                  // (games_page.cpp): the two are never up together.
+                  lvgl::LvPageType *const pages[] = {id(gameday_live), id(gd_f1_page), id(gd_golfp_page), id(gd_ufc_page),
+                                                     id(gd_ufc_page)};
+                  lvgl::LvPageType *const p = pages[sport < 5 ? sport : 0];
                   p->get_parent()->show_page(p->index, LV_SCREEN_LOAD_ANIM_NONE, 0);
                 },
                 []() { return lv_screen_active() == id(gameday_live)->obj; });

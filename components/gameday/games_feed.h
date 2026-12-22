@@ -40,6 +40,7 @@ struct GamesCand {
   TileGame t;
   uint8_t league{0};
   uint32_t away_id{0}, home_id{0};
+  const char *comp{nullptr};  // the cup it is in (Schedule::comp_slug), null for the league
 };
 
 // A game it has read, or is about to.

@@ -61,7 +61,8 @@ inline void live_sports_keys(uint8_t mask, char out[16]) {
 // Saved under its own preference key (gameday.h SportPick).
 struct PrefsLiveSports {
   uint8_t mask;
-  uint8_t spare[3];
+  uint8_t games;  // Games at once: 2 or 4, anything else one (games_feed.h games_at_once)
+  uint8_t spare[2];
 };
 static_assert(sizeof(PrefsLiveSports) == 4,
               "PrefsLiveSports is saved: a new size needs a new preference key or a migration, not a new number");

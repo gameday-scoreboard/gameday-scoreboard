@@ -120,6 +120,7 @@
   "favtake": true,
   "live": ["nfl", "ncaa", "mlb", "mls", "epl", "nwsl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"],
   "livesp": "",
+  "games": 1,
   "live_auto": true,
   "live_only": "",
   "tz": 1,
