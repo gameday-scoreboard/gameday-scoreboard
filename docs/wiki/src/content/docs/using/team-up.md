@@ -56,4 +56,5 @@ The panels only tell each other their name, the game on their board and those bi
 
 - Check that **Team up** is on at each of them, with the same **Team word** or none.
 - They have to be on the same network. A guest network, a separate network for smart home devices, or a router setting like **AP isolation** or **client isolation** keeps them apart.
+- With more than one Wi-Fi access point, a single one can keep the devices on it apart while the others work. Panels that find each other in another room, but not in this one, point to that.
 - Up to 16 panels can team up.

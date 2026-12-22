@@ -3200,7 +3200,7 @@ test("team up: the choice, the other panels, the team word, and older firmware",
   await page.reload();
   await tab(page, "teams");
   await expect(select).toHaveValue("same");
-  await expect(page.locator("#teamNone")).toHaveText("No other panel heard yet. Turn Team up on there too.");
+  await expect(page.locator("#teamNone")).toHaveText("No other panel heard yet. Turn Team up on there too. If it is on, the Wi-Fi may be keeping them apart.");
   // Firmware from before Team up sends no teamup key.
   await reset(request, { teamup: null });
   await page.reload();
