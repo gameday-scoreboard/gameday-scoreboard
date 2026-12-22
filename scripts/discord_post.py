@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""Write the Discord message for a merged pull request or a release.
+
+  python3 scripts/discord_post.py merge event.json   # GitHub's pull_request event
+  python3 scripts/discord_post.py release rel.json   # GitHub's API answer for one release
+  python3 scripts/discord_post.py --selftest
+
+Prints the JSON body for a Discord webhook. discord.yml sends it. The body is
+Discord's component layout, which needs ?with_components=true on the address.
+
+A pull request's title and text can come from anyone, so they are only ever
+read as data here, and allowed_mentions is empty: a post can't ping anybody.
+"""
+
+import json
+import re
+import sys
+from datetime import datetime
+
+# Discord allows 4000 characters of text in one message, title and all:
+# https://docs.discord.com/developers/components/reference
+TEXT = 4000 - 100  # room for emoji, which Discord counts as two
+TITLE = 256
+COMPONENTS_V2 = 1 << 15  # the message flag for the layout
+SECTION, TEXT_DISPLAY, THUMBNAIL, SEPARATOR, CONTAINER = 9, 10, 11, 14, 17
+# What one card shows of a pull request: a few lines, the rest is a click away.
+SHORT = 350
+GOLD = 0xF2A900
+PURPLE = 0x8957E5
+
+
+def cut(text, limit):
+    """text, ended at a word with "..." when it's over limit."""
+    if len(text) <= limit:
+        return text
+    return text[: limit - 3].rsplit(" ", 1)[0].rstrip(" ,;:") + "..."
+
+
+def first_paragraph(body):
+    """The first paragraph of a pull request's text that isn't a heading or one of the template's comments."""
+    text = re.sub(r"<!--.*?(-->|\Z)", "", (body or "").replace("\r\n", "\n"), flags=re.S)
+    for part in re.split(r"\n\s*\n", text):
+        lines = [ln.strip() for ln in part.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
+        if lines:
+            return " ".join(lines)
+    return ""
+
+
+def plain(text):
+    """text with Discord's markdown switched off, for a title inside a link."""
+    return re.sub(r"([\\\[\]()*_~`|<>#])", r"\\\1", text)
+
+
+def when(stamp, style):
+    """GitHub's time as one Discord shows in each reader's own time zone."""
+    return f"<t:{int(datetime.fromisoformat(stamp.replace('Z', '+00:00')).timestamp())}:{style}>"
+
+
+def words(content):
+    return {"type": TEXT_DISPLAY, "content": content}
+
+
+def message(color, *parts):
+    return {"flags": COMPONENTS_V2, "allowed_mentions": {"parse": []},
+            "components": [{"type": CONTAINER, "accent_color": color, "components": list(parts)}]}
+
+
+def merge(event):
+    pr = event["pull_request"]
+    title = cut(f"#{pr['number']} {pr['title']}", TITLE)
+    lines = [f"### [{plain(title)}]({pr['html_url']})"]
+    text = cut(first_paragraph(pr.get("body")), SHORT)
+    if text:
+        lines.append(text)
+    lines.append(f"-# Merged into {pr['base']['ref']} by {plain(pr['user']['login'])}, {when(pr['merged_at'], 'f')}")
+    return message(PURPLE, {
+        "type": SECTION,
+        "components": [words("\n".join(lines))],
+        "accessory": {"type": THUMBNAIL, "media": {"url": pr["user"]["avatar_url"]}},
+    })
+
+
+def notes(body, url, limit=TEXT):
+    """The release notes, whole when they fit. Over the limit, each group keeps its first bullets, takes
+    turns with the others for the room there is, and says how many more there are."""
+    body = body.replace("\r\n", "\n").strip()
+    if len(body) <= limit:
+        return body
+    lead, groups = [], []
+    for ln in body.splitlines():
+        if ln.startswith("#"):
+            groups.append((ln, []))
+        elif groups and ln.startswith("- "):
+            groups[-1][1].append(ln)
+        elif groups and groups[-1][1] and ln.strip():
+            groups[-1][1][-1] += "\n" + ln
+        elif not groups and ln.strip():
+            lead.append(ln)
+    end = f"[Read all the notes]({url})"
+
+    def text(shown):
+        parts = [" ".join(lead)] if lead else []
+        for (head, bullets), n in zip(groups, shown):
+            left = len(bullets) - n
+            more = [f"- and {left} more"] if left else []
+            parts.append("\n".join([head] + bullets[:n] + more))
+        return "\n\n".join(parts + [end])
+
+    shown = [0] * len(groups)
+    if not groups or len(text(shown)) > limit:
+        return cut(body, limit - len(end) - 2) + "\n\n" + end
+    full = set()
+    while len(full) < len(groups):
+        for i, (_, bullets) in enumerate(groups):
+            if i in full:
+                continue
+            shown[i] += 1
+            if shown[i] > len(bullets) or len(text(shown)) > limit:
+                shown[i] -= 1
+                full.add(i)
+    return text(shown)
+
+
+def release(rel):
+    url = rel["html_url"]
+    head = f"## [Game Day Scoreboard {plain(rel['tag_name'])}]({url})\n-# {when(rel['published_at'], 'D')}"
+    body = notes(rel.get("body") or "", url, TEXT - len(head))
+    parts = [words(head)]
+    if body:
+        parts += [{"type": SEPARATOR}, words(body)]
+    return message(GOLD, *parts)
+
+
+def selftest():
+    bad = 0
+
+    def check(name, ok):
+        nonlocal bad
+        print(f"{'ok ' if ok else 'BAD'}  {name}")
+        bad += not ok
+
+    template = "<!-- PRs go into dev. -->\r\n\r\n## What and why\r\n\r\n<!-- Start with\nplain words. -->\r\n\r\nThe panel now\r\nsays hello.\r\n\r\n- a detail"
+    pr = {"number": 7, "title": "Say hello", "html_url": "https://github.com/o/r/pull/7", "body": template,
+          "user": {"login": "someone", "avatar_url": "https://a/1"}, "base": {"ref": "dev"},
+          "merged_at": "2026-12-22T05:26:56Z"}
+
+    def shown(event_pr):
+        """The lines a merge card shows."""
+        return merge({"pull_request": event_pr})["components"][0]["components"][0]["components"][0]["content"].split("\n")
+
+    card = merge({"pull_request": pr})
+    lines = shown(pr)
+    check("a merge names and links the pull request", lines[0] == "### [\\#7 Say hello](https://github.com/o/r/pull/7)")
+    check("its text is the first paragraph under the template's heading", lines[1] == "The panel now says hello.")
+    check("it says who, where to and when", lines[2] == "-# Merged into dev by someone, <t:1797917216:f>")
+    check("nothing in a post can ping", card["allowed_mentions"] == {"parse": []})
+    check("it is the new layout, which allows no old content or embeds",
+          card["flags"] == 32768 and set(card) == {"flags", "allowed_mentions", "components"})
+    for body in (None, "", "<!-- only a comment -->", "<!-- never closed\n\nhidden", "## Only a heading"):
+        check(f"no text for {body!r}", len(shown({**pr, "body": body})) == 2)
+    check("a bracket in a title can't break its link",
+          shown({**pr, "title": "Fix [x](y)"})[0] == r"### [\#7 Fix \[x\]\(y\)](https://github.com/o/r/pull/7)")
+    long = shown({**pr, "title": "t " * 300, "body": "word " * 400})
+    check("a long title is cut", len(long[0]) < 330 and "...](" in long[0])
+    check("a long paragraph is cut at a word", len(long[1]) <= 350 and long[1].endswith("word..."))
+
+    url = "https://github.com/o/r/releases/tag/v2026.12.1"
+    small = "One line.\n\n### New\n\n- a\n- b"
+    check("short notes stay whole", notes(small, url) == small)
+    new = [f"- new {i} " + "n" * 150 for i in range(40)]
+    fixes = [f"- fix {i} " + "f" * 150 for i in range(60)]
+    big = notes("One line.\n\n### New\n\n" + "\n".join(new) + "\n\n### Fixes\n\n" + "\n".join(fixes), url)
+    check("long notes fit Discord's limit", 3500 < len(big) <= 4000)
+    check("they start with the summary line", big.startswith("One line.\n\n### New\n- new 0 "))
+    n, f = big.count("- new "), big.count("- fix ")
+    check("both groups get their share", n > 5 and abs(n - f) <= 1)
+    check("each says how many are left", f"- and {40 - n} more" in big and f"- and {60 - f} more" in big)
+    check("and links the whole notes", big.endswith(f"[Read all the notes]({url})"))
+    check("no bullet is cut in half", all(ln in new + fixes for ln in big.splitlines() if ln.startswith(("- new", "- fix"))))
+    check("one huge bullet still fits", len(notes("### New\n\n- " + "x " * 5000, url)) <= 4000)
+    check("notes with no groups still fit", len(notes("x " * 5000, url)) <= 4000)
+    rel = {"tag_name": "v2026.12.1", "html_url": url, "published_at": "2026-12-19T01:02:03Z",
+           "body": "One line.\n\n### New\n\n" + "\n".join(new)}
+    box = release(rel)["components"][0]["components"]
+    check("a release is its title, a line and the notes", [p["type"] for p in box] == [10, 14, 10])
+    check("all its text together fits", 3500 < sum(len(p.get("content", "")) for p in box) <= 4000)
+    check("a release with no notes is only its title", len(release({**rel, "body": None})["components"][0]["components"]) == 1)
+    return 1 if bad else 0
+
+
+def main():
+    if sys.argv[1:] == ["--selftest"]:
+        return selftest()
+    if len(sys.argv) != 3 or sys.argv[1] not in ("merge", "release"):
+        raise SystemExit(__doc__)
+    with open(sys.argv[2], encoding="utf-8") as f:
+        data = json.load(f)
+    print(json.dumps((merge if sys.argv[1] == "merge" else release)(data)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
