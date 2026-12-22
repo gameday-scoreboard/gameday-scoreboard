@@ -9626,7 +9626,9 @@ void GamedayComponent::save_live_cache_() {
       following && this->time_ != nullptr
           ? ::espn::live_cache_save(this->schedule_, this->live_away_id_, (int64_t) this->time_->timestamp_now())
           : ::espn::LiveCache{};
-  if (memcmp(c.event_id, this->live_saved_.event_id, sizeof(c.event_id)) == 0 && c.league == this->live_saved_.league)
+  // The side too: a favorite added during its game turns the board around.
+  if (memcmp(c.event_id, this->live_saved_.event_id, sizeof(c.event_id)) == 0 &&
+      c.league == this->live_saved_.league && c.away_id == this->live_saved_.away_id)
     return;
   this->live_saved_ = c;
   this->live_cache_pref_.save(&c);
