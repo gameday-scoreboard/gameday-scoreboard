@@ -6856,6 +6856,10 @@ void GamedayComponent::apply_job_() {
     }
     ESP_LOGI(TAG, "Back on %s vs %s, the game it followed before the restart", j.game.team_abbr.c_str(),
              j.game.opp_abbr.c_str());
+    // The favorite's game it was locked on, still so: without this the other
+    // side's scores celebrate too, until the next look for a game.
+    if (this->take_over_())
+      this->live_fav_ = ::espn::live_fav_side(this->schedule_.league, j.game.team_id, this->fav_refs_());
   }
   if (!j.game_ok) {
     // A switch from the kept list whose new game couldn't be read: the board
@@ -9646,7 +9650,9 @@ void GamedayComponent::save_live_cache_() {
       following && this->time_ != nullptr
           ? ::espn::live_cache_save(this->schedule_, this->live_away_id_, (int64_t) this->time_->timestamp_now())
           : ::espn::LiveCache{};
-  if (memcmp(c.event_id, this->live_saved_.event_id, sizeof(c.event_id)) == 0 && c.league == this->live_saved_.league)
+  // The side too: a favorite added during its game turns the board around.
+  if (memcmp(c.event_id, this->live_saved_.event_id, sizeof(c.event_id)) == 0 &&
+      c.league == this->live_saved_.league && c.away_id == this->live_saved_.away_id)
     return;
   this->live_saved_ = c;
   this->live_cache_pref_.save(&c);

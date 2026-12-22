@@ -24,6 +24,10 @@ Include what you can of this:
 
 A photo of the panel showing the problem helps too.
 
+## Ask other owners
+
+The [Game Day Scoreboard Discord](https://discord.gg/zvCpKDwKab) has a help channel, a place for ideas and channels for each sport. It's public, so for an order, a return or anything with your name or address in it, email us instead.
+
 ## Built your own, or found a bug?
 
 Email support is for Game Day Scoreboards we sold. For a panel you built on a MoonHub75 board or your own ESP32-S3 board, open an issue on [GitHub](https://github.com/gameday-scoreboard/gameday-scoreboard/issues). Bug reports from any panel are welcome there.
