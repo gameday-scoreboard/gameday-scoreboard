@@ -3873,8 +3873,8 @@ const homeColleges = (state) => {
   ];
   // A round's two places for a bag: [what it's called, where, where for a screen reader]
   const KEEP_LANDS = {
-    cornhole: { thing: "bag", hole: ["In the hole", "in the hole"], on: ["On the board", "on the board"] },
-    horseshoes: { thing: "shoe", hole: ["Ringer", "around the stake"], on: ["Closest", "closest to the stake"] }
+    cornhole: { thing: "bag", hole: ["3 points each", "in the hole"], on: ["1 point each", "on the board"] },
+    horseshoes: { thing: "shoe", hole: ["Ringer: 3 points", "around the stake"], on: ["Closest: 1 point", "closest to the stake"] }
   };
   const KEEP_RGB = ["E8303A", "2F7BFF", "20C060", "FFC020", "FF7A00", "A050F0", "FF60B0", "F0F0F0"];
   const KEEP_RGB_NAMES = ["Red", "Blue", "Green", "Gold", "Orange", "Purple", "Pink", "White"];
@@ -3994,9 +3994,9 @@ const homeColleges = (state) => {
     const back = shoes
       ? `<rect x="4" y="6" width="152" height="224" rx="12" fill="#${side.rgb}"/><rect x="11" y="13" width="138" height="210" rx="8" fill="#c9a36a"/><circle cx="80" cy="54" r="36" fill="none" stroke="#8a6233" stroke-width="2" stroke-dasharray="5 4"/><rect x="75" y="24" width="10" height="42" rx="4" fill="#59616e"/>`
       : `<path d="M10 6h140l8 224H2z" fill="#${side.rgb}"/><path d="M18 14h124l7 208H11z" fill="#d9ab6c"/><path d="M59 14L57 222M101 14L103 222" stroke="#c09356" stroke-width="1.5"/><circle cx="80" cy="54" r="33" fill="#8a6233"/><circle cx="80" cy="54" r="30" fill="#15100a"/>`;
-    let h = `<div class="kbwrap"><div class="kboard"><svg viewBox="0 0 160 236" aria-hidden="true">${back}<g text-anchor="middle" font-weight="700" fill="#3b2509" font-size="15"><text x="80" y="107">${lands.hole[0]}: 3</text><text x="80" y="215">${lands.on[0]}: 1</text></g></svg>`
+    let h = `<div class="kbwrap"><div class="kboard"><svg viewBox="0 0 160 236" aria-hidden="true">${back}<g text-anchor="middle" font-weight="700" fill="#3b2509" font-size="15"><text x="80" y="107">${lands.hole[0]}</text><text x="80" y="215">${lands.on[0]}</text></g></svg>`
       + `<button class="kface" data-a="bag" data-side="${i}" data-hole="0" aria-label="${name}, a ${lands.thing} ${lands.on[1]}, 1 point"></button>`
-      + `<button class="khole" data-a="bag" data-side="${i}" data-hole="1" aria-label="${name}, a ${lands.thing} ${lands.hole[1]}, 3 points">${holes ? `<b style="${keepTint(side)}">${holes}</b>` : ""}</button>`;
+      + `<button class="khole" data-a="bag" data-side="${i}" data-hole="1" aria-label="${name}, a ${lands.thing} ${lands.hole[1]}, 3 points">${holes ? `<b style="${keepTint(side)}">\u00d7${holes}</b>` : ""}</button>`;
     for (let k = 0; k < Math.min(now.on[i], KEEP_SPOTS.length); k++) {
       const [x, y, turn] = KEEP_SPOTS[k];
       h += `<button class="kbag" style="left:${x}%;top:${y}%;transform:rotate(${turn}deg)" data-a="unbag" data-side="${i}" data-hole="0" data-k="${k}" aria-label="Take back one of ${name}'s ${lands.thing}s ${lands.on[1]}">${shoes ? keepShoe(i) : keepBag(i)}</button>`;
