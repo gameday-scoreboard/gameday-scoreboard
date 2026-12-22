@@ -12,7 +12,7 @@ The panel can show your words as well as scores, in two ways:
 
 Nothing shows until you set a message.
 
-The panel draws letters, numbers, punctuation and accented letters like é and ñ. Emoji are left out. Text takes the biggest size that fits the screen, and a page too long for it rolls up slowly.
+The panel draws letters, numbers, punctuation and accented letters like é and ñ. Emoji are left out. Text takes the biggest size that fits the screen, and a page too long for it rolls up slowly. A banner with a long word goes to smaller letters to keep the word on one line: on a single 64x64 panel, a word of 9 letters or more. One too long for the smallest letters, over 12 on a 64x64 panel and over 25 on a 128x64, wraps onto the next line.
 
 ## A banner
 
