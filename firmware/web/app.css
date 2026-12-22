@@ -504,6 +504,7 @@ button { font: inherit; color: inherit; }
   .panshot { grid-column: 1; border-radius: 6px; overflow: hidden; font-size: 11px; text-align: center; }
   .pantext { padding: 0; }
   .panname { flex-wrap: wrap; gap: 0 8px; }
+  .panline { white-space: normal; }
   .panpower, .panforget { margin: 0 10px 0 0; }
   .panmeta { padding: 6px 10px 0 0; }
   .pansfoot { flex-direction: column; align-items: stretch; text-align: center; }

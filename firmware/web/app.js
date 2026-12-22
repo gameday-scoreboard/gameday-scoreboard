@@ -6112,6 +6112,7 @@ const homeColleges = (state) => {
     if (es) { es.close(); es = null; }
     clearTimeout(pollTimer);
     clearTimeout(stateTimer);
+    pans.stop();
     setConn(false);
     const tail = S && S.name && S.name.includes("-") ? S.name.slice(S.name.lastIndexOf("-") + 1) : "";
     showRestart(why + " To set it up again, use the Game Day app or join its \"Game Day" + (tail ? " " + tail : "")

@@ -37,6 +37,7 @@ const makePanelFinder = (changed) => {
   let watching = false;
   let looking = true;
   let timer = 0;
+  let stopped = false;
   let scanning = null;      // {done, total, found, stop}
 
   const load = () => {
@@ -112,6 +113,7 @@ const makePanelFinder = (changed) => {
 
   const round = async (everyone) => {
     clearTimeout(timer);
+    if (stopped) return;
     if (!document.hidden) {
       const mine = rows.get(self);
       if (!got("", await ask("/gameday/panels")) && mine) mine.misses++;
@@ -127,6 +129,7 @@ const makePanelFinder = (changed) => {
       changed();
     }
     clearTimeout(timer);
+    if (stopped) return;
     // The panel's search takes 3 seconds, so the answer after it has the rest.
     timer = setTimeout(() => round(looking), watching || looking ? WATCH_MS : IDLE_MS);
   };
@@ -140,6 +143,11 @@ const makePanelFinder = (changed) => {
       load();
       for (const ip of from) if (okIp(ip) && maybe.size < MAX) maybe.add(ip);
       timer = setTimeout(() => round(true), 1200);  // after the page's own first reads
+    },
+    // The panel is going into setup, so this page asks nobody any more.
+    stop() {
+      stopped = true;
+      clearTimeout(timer);
     },
     // Asks everyone every few seconds while the list is open.
     watch(on) {
