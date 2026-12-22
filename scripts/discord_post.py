@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the Discord message for a merged pull request or a release.
 
-  python3 scripts/discord_post.py merge event.json   # GitHub's pull_request event
+  python3 scripts/discord_post.py merge event.json   # {"pull_request": GitHub's API answer for it}
   python3 scripts/discord_post.py release rel.json   # GitHub's API answer for one release
   python3 scripts/discord_post.py --selftest
 
