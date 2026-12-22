@@ -37,11 +37,12 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-Make your own rotation: pick the screens and pictures the panel goes round, their order and how long each stays up. Your games still take over. And each picture on the Pictures tab says when it plays.
+Make your own rotation of screens and pictures, in your order, each up for as long as you pick. The panel can show two or four live games at once. And each picture on the Pictures tab says when it plays.
 
 ### ✨ New
 
 - 🔁 Beside **Showing** on the Home tab, **Rotation** has the panel go round your own screens and pictures, in your order, each for as long as you pick. Your team's game takes over and the rotation goes on after the final, and **Show now** puts any row up right away, even over a game
+- 🏈 **Games on screen** on the Display tab puts **Two games** or **Four games** on the panel together while more than one is on: your favorites first, then the closest ones. Pick a **Look**: **Hot seat**, one big game that changes with the action, **Color wall** or **Every field**. On 128x64, 256x64 and 128x128
 - 🗓️ Each picture on the **Pictures** tab has **When it plays**: **Between games**, **Game day morning** before a favorite's game, or **On a date** to have every turn that day each year, like a birthday GIF. The tile says when it plays, and **What plays when** on the Display tab lists them all
 - 🌈 In **Effects**, **Colored Bursts** and **Rotozoomer** fill a 128x64 display, **Plasma Ball** is redrawn and runs faster there, and **Metaballs**, **Polar Lights**, **Sun Radiation** and **Crazy Bees** are drawn to fit the display's size
 
@@ -49,6 +50,7 @@ Make your own rotation: pick the screens and pictures the panel goes round, thei
 
 - 🔌 With **Favorites take over** on, a panel back from a power cut during your favorite's game is locked on it again right away. Until its next look for a game, it used to celebrate the other team's scores as big as yours
 - 📶 If the setup page doesn't open by itself on the panel's **Game Day** hotspot, type `192.168.4.1` in the browser: it opens the Wi-Fi setup page on every panel. On one that was set up before, it used to open the device page
+- 🔤 On a single 64x64 panel, a banner like **NCAA volleyball is over** keeps each word on one line, in smaller letters when it has to. It used to break a long word in two
 - 📶 On a new panel's **Game Day** hotspot, **Save** now ends on the page with the big **Open my scoreboard** button, as it already did on a panel that was set up before
 
 ## v2026.12.2

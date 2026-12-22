@@ -77,7 +77,7 @@ inline SettingType setting_type(const char *k) {
                                       "serpentine", "fliss"};
   static const char *const kInt[] = {"mode",  "rotate",   "rotsec",   "panels",    "lockon",
                                      "release", "collide", "msgevery", "nightlevel", "list", "pregame",
-                                     "wakelead", "celebrate", "wxunit", "wxline", "wxlook", "flrad", "flface", "fllook", "flrare", "flkind", "flempty", "f1look"};
+                                     "wakelead", "celebrate", "wxunit", "wxline", "wxlook", "flrad", "flface", "fllook", "flrare", "flkind", "flempty", "f1look", "games", "gameslook"};
   static const char *const kText[] = {"fav1", "fav2", "fav3",       "fav4",     "tz",   "msg",
                                       "msgurl", "nightstart", "nightend", "nick", "cdname", "cddate", "hook",
                                       "sport", "livesp", "town", "after", "records", "remote1", "remote2", "remote3", "remote4", "flrx",
@@ -146,7 +146,7 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
   // In the device page's order. Ints, switches and text have the state's
   // key and type; the rest are converted.
   static const char *const kKeys[] = {"nick",     "mode",     "favs",     "rotate",      "rotsec",     "lockon",     "release",
-                                      "collide",  "today",    "jump",     "banner",      "favtake",    "live",       "livesp",
+                                      "collide",  "today",    "jump",     "banner",      "favtake",    "live",       "livesp",     "games", "gameslook",
                                       "tz",       "tzauto",   "down",     "count",       "match",      "play",
                                       "odds",     "leaders",  "scores",   "field",    "winbar",      "spark",      "records",    "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
                                       "nightstart", "nightend", "nightscreen", "nightlevel", "wake", "wakelead",
