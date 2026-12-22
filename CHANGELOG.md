@@ -44,6 +44,11 @@ Each picture in the library on the Pictures tab says when it plays: between game
 - 🗓️ Each picture on the **Pictures** tab has **When it plays**: **Between games**, or **On a date** to have every turn that day each year, like a birthday GIF. The tile says when it plays, and **What plays when** on the Display tab lists them all
 - 🌈 In **Effects**, **Colored Bursts** and **Rotozoomer** fill a 128x64 display, **Plasma Ball** is redrawn and runs faster there, and **Metaballs**, **Polar Lights**, **Sun Radiation** and **Crazy Bees** are drawn to fit the display's size
 
+### 🐛 Fixes
+
+- 📶 If the setup page doesn't open by itself on the panel's **Game Day** hotspot, type `192.168.4.1` in the browser: it opens the Wi-Fi setup page on every panel. On one that was set up before, it used to open the device page
+- 📶 On a new panel's **Game Day** hotspot, **Save** now ends on the page with the big **Open my scoreboard** button, as it already did on a panel that was set up before
+
 ## v2026.12.2
 
 The device page shows the panel's screen live, a Waveshare board keeps your GIFs, a panel finds its own town, your team's game takes over Flights or Weather, and Panel size offers 256x64 and 128x128, which Golf, UFC and F1 fill.

@@ -3,13 +3,15 @@
 #include "esphome/core/defines.h"
 #ifdef USE_CAPTIVE_PORTAL
 
-// The hotspot page's Save, in a file of its own like the problem report
-// page (report_page.cpp), so gameday.cpp doesn't grow for a handler that
-// only runs during setup.
+// The hotspot page's Save and its bare address, in a file of their own like
+// the problem report page (report_page.cpp), so gameday.cpp doesn't grow for
+// a handler that only runs during setup.
 
 #include "gameday.h"
 
 #include <cstring>
+
+#include <lwip/sockets.h>
 
 #include "esphome/components/captive_portal/captive_portal.h"
 #include "esphome/components/wifi/wifi_component.h"
@@ -26,17 +28,67 @@ namespace gameday {
 
 static const char *const TAG = "gameday";
 
-// GET /wifisave while the hotspot page is up. GamedayComponent's handler is
-// added in setup, ahead of the captive portal's (added when the hotspot
-// starts), so it answers in the portal's place. The path is read in place,
-// as request_path in gameday.cpp does, to keep it off the HTTP task's stack.
-bool GamedayComponent::is_hotspot_save_(AsyncWebServerRequest *request) {
-  if (request->method() != HTTP_GET || captive_portal::global_captive_portal == nullptr ||
-      !captive_portal::global_captive_portal->is_active())
+// Whether the request came in on the hotspot. Told by the panel's own address
+// on the connection, not by the phone's: some home routers hand out
+// 192.168.4.x too, but the panel is never the hotspot's .1 there.
+static bool on_hotspot(httpd_req_t *req) {
+  sockaddr_storage local{};
+  socklen_t len = sizeof(local);
+  if (getsockname(httpd_req_to_sockfd(req), reinterpret_cast<sockaddr *>(&local), &len) != 0)
     return false;
-  const char *uri = static_cast<httpd_req_t *>(*request)->uri;
-  static const char PATH[] = "/wifisave";
-  return strncmp(uri, PATH, sizeof(PATH) - 1) == 0 && (uri[sizeof(PATH) - 1] == '\0' || uri[sizeof(PATH) - 1] == '?');
+  uint32_t addr = 0;
+  if (local.ss_family == AF_INET)
+    addr = reinterpret_cast<sockaddr_in *>(&local)->sin_addr.s_addr;
+#if LWIP_IPV6
+  // The server listens on IPv6, so an IPv4 connection's address is the last
+  // four bytes of a mapped one (::ffff:192.168.4.1).
+  else if (local.ss_family == AF_INET6)
+    memcpy(&addr, reinterpret_cast<const uint8_t *>(&reinterpret_cast<sockaddr_in6 *>(&local)->sin6_addr) + 12,
+           sizeof(addr));
+#endif
+  const esp_ip4_addr_t hotspot = wifi::global_wifi_component->wifi_soft_ap_ip();
+  return addr != 0 && addr == hotspot.addr;
+}
+
+// The path is path, with or without a query. Read in place, as request_path
+// in gameday.cpp does, to keep it off the HTTP task's stack.
+static bool path_is(const char *uri, const char *path) {
+  const size_t n = strlen(path);
+  return strncmp(uri, path, n) == 0 && (uri[n] == '\0' || uri[n] == '?');
+}
+
+// Answers two requests while the hotspot page is up: its Save, and "/" on the
+// hotspot, which gets the setup page where the web server would send the
+// device page. A handler of its own because it has to be asked first: the web
+// server claims "/" and is added before GamedayComponent's setup, and on a
+// panel with no network saved the captive portal, which claims every GET, is
+// added before both.
+class HotspotHandler : public AsyncWebHandler {
+ public:
+  explicit HotspotHandler(GamedayComponent *parent) : parent_(parent) {}
+  bool canHandle(AsyncWebServerRequest *request) const override {
+    if (request->method() != HTTP_GET || captive_portal::global_captive_portal == nullptr ||
+        !captive_portal::global_captive_portal->is_active())
+      return false;
+    httpd_req_t *req = *request;
+    return path_is(req->uri, "/wifisave") || (path_is(req->uri, "/") && on_hotspot(req));
+  }
+  void handleRequest(AsyncWebServerRequest *request) override {
+    if (path_is(static_cast<httpd_req_t *>(*request)->uri, "/wifisave")) {
+      this->parent_->handle_hotspot_save_(request);
+    } else {
+      captive_portal::global_captive_portal->handleRequest(request);
+    }
+  }
+
+ protected:
+  GamedayComponent *parent_;
+};
+
+// Called as the components are configured, before any setup, so it is first
+// in the web server's list.
+void GamedayComponent::add_hotspot_handler_() {
+  this->base_->add_handler_without_auth(new HotspotHandler(this));  // NOLINT(cppcoreguidelines-owning-memory)
 }
 
 // The answer to a Save with no network picked, or a name or password too
