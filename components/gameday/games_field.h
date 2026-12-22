@@ -73,7 +73,7 @@ inline void games_field_bar(GamesCanvas &c, const Spot &g, const GamesColors &co
   }
   games_text(c, m, note ? 0 : 4, s, kGamesWhite, GamesFont::F8);
   if (note)
-    games_text(c, m, 8, g.note, g.threat ? 0xFF4040 : kGamesGold, GamesFont::F8);
+    games_text(c, m, 8, g.note, g.threat ? kGamesNear : kGamesGold, GamesFont::F8);
 }
 
 // 64x32: a quarter of a 128x64 panel

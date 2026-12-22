@@ -25,7 +25,7 @@
 namespace espn {
 
 constexpr uint32_t kGamesWhite = 0xF4F4F4, kGamesSoft = 0xB8B8B8, kGamesGrey = 0x808080, kGamesGold = 0xFFC400,
-                   kGamesRed = 0xC01010;
+                   kGamesRed = 0xC01010, kGamesNear = 0xFF4040;  // near: the red zone, on black
 
 // A tile of the screen's RGB565 picture: w x h with its top left at (ox, oy).
 // Writes outside it are dropped.
@@ -143,6 +143,8 @@ inline int games_text_w(const char *s, GamesFont f, uint8_t style = GAMES_PLAIN)
 inline void games_letter(GamesCanvas &c, int x, int y, char ch, uint32_t rgb, GamesFont f, bool bold) {
   if (ch < kPixelFontFirst || ch > kPixelFontLast)
     ch = '?';
+  if (bold && f == GamesFont::F8 && ch == '0')
+    ch = 'O';  // the font's 0 has a dot in it, and in bold reads as an 8
   const int i = ch - kPixelFontFirst;
   const uint8_t *rows = f == GamesFont::F8 ? kSpleen5x8[i] : f == GamesFont::F12 ? kSpleen6x12[i] : kSpleen8x16[i];
   const int h = f == GamesFont::F8 ? 8 : f == GamesFont::F12 ? 12 : 16;
@@ -152,7 +154,9 @@ inline void games_letter(GamesCanvas &c, int x, int y, char ch, uint32_t rgb, Ga
     for (int k = 0; k < 8; k++)
       if (rows[r] & (0x80 >> k)) {
         c.put(x + k, y + r, rgb);
-        if (bold)
+        // Bold is a second column, but never into a gap one wide: a small 4
+        // or N filled in can't be read.
+        if (bold && (k > 5 || (rows[r] & (0x20 >> k)) == 0))
           c.put(x + k + 1, y + r, rgb);
       }
 }

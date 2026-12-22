@@ -314,8 +314,62 @@ static void test_digits() {
       }
 }
 
+// The small letters in bold keep their holes: a 0 isn't an 8, and a 4 is open.
+static void test_bold_digits() {
+  bool px[10][8][8] = {};
+  for (int d = 0; d < 10; d++) {
+    Screen a(8, 8);
+    GamesCanvas c = a.canvas();
+    c.fill(0, 0, 8, 8, 0);
+    games_letter(c, 0, 0, (char) ('0' + d), 0xFFFFFF, GamesFont::F8, true);
+    for (int y = 0; y < 8; y++)
+      for (int x = 0; x < 8; x++)
+        px[d][y][x] = a.at(x, y) != 0;
+  }
+  for (int a = 0; a < 10; a++)
+    for (int b = a + 1; b < 10; b++) {
+      int differ = 0;
+      for (int i = 0; i < 64; i++)
+        differ += px[a][i / 8][i % 8] != px[b][i / 8][i % 8] ? 1 : 0;
+      CHECK(differ >= 2);
+    }
+  for (int y = 2; y < 6; y++)  // the 0 is open all the way down
+    CHECK(px[0][y][1] && !px[0][y][2] && px[0][y][3]);
+  bool open = false;  // dark with the 4 lit on both sides of it
+  for (int y = 0; y < 8; y++)
+    for (int x = 1; x < 7; x++)
+      open |= !px[4][y][x] && px[4][y][x - 1] && px[4][y][x + 1];
+  CHECK(open);
+}
+
+// Hot seat's rows say who has the ball: gold on that side of the clock, and
+// none with nobody on it.
+static void test_row_ball() {
+  Spot s[kTilesMax] = {spot(1, 0xE00000, 0xE00000), spot(2, 0x0000E0, 0x0000E0)};
+  auto red_px = [](uint16_t v) { return v == 0xFA08; };
+  for (int k = 0; k < 6; k++) {
+    const int poss = k % 3 - 1;
+    const bool near = k > 2;  // ... and red in the red zone
+    s[1].poss = (int8_t) poss;
+    s[1].threat = near;
+    GamesIn in;
+    in.spot = s;
+    in.n = 2;
+    Screen a(128, 64);
+    GamesCanvas c = a.canvas();
+    games_board_draw(c, in);
+    int gold[2] = {};
+    for (int y = 43; y < 53; y++)
+      for (int x = 48; x < 80; x++)
+        gold[x < 64 ? 0 : 1] += (near ? red_px(a.at(x, y)) : gold_px(a.at(x, y))) ? 1 : 0;
+    CHECK((gold[0] >= 10) == (poss == 0) && (gold[1] >= 10) == (poss == 1));
+  }
+}
+
 int main() {
   test_every_board();
+  test_bold_digits();
+  test_row_ball();
   test_places();
   test_two_games();
   test_even_places();

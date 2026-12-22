@@ -189,8 +189,14 @@ inline void games_row_wide(GamesCanvas &c, const Spot &g, uint32_t t) {
     games_text(c, m, g.when[0] != '\0' ? 1 : 6, g.clock, kGamesWhite, small);
     games_text(c, m, 10, g.when, kGamesSoft, small);
   } else {
-    games_text(c, m, 1, g.when, kGamesSoft, small, g.state == TileState::LIVE ? GAMES_BOLD : GAMES_PLAIN);
+    const uint8_t style = g.state == TileState::LIVE ? GAMES_BOLD : GAMES_PLAIN;
+    games_text(c, m, 1, g.when, kGamesSoft, small, style);
     games_text(c, m, g.when[0] != '\0' ? 10 : 6, g.clock, kGamesWhite, small);
+    // Who has the ball or is at bat, beside the quarter where there's room:
+    // red in the red zone, or with a runner in scoring position
+    const int at = games_text_w(g.when, small, style) / 2 + 3;
+    if (g.state == TileState::LIVE && g.poss >= 0 && g.when[0] != '\0' && at + 4 <= half)
+      games_arrow(c, m + (g.poss == 0 ? -at : at), 5, g.poss == 0 ? -1 : 1, 4, g.threat ? kGamesNear : kGamesGold);
   }
 }
 
@@ -226,7 +232,7 @@ inline void games_row_narrow(GamesCanvas &c, const Spot &g, uint32_t t) {
       *mark = '\0';  // a soccer minute
     games_text(c, 41, g.poss == 0 ? 11 : 1, s, kGamesSoft, small);
     if (g.poss >= 0)
-      games_arrow(c, 39, g.poss * 10 + 4, 1, 4, kGamesGold);
+      games_arrow(c, 39, g.poss * 10 + 4, 1, 4, g.threat ? kGamesNear : kGamesGold);
   }
 }
 
