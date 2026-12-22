@@ -58,4 +58,6 @@ With **Hot seat**:
 
 With **Color wall** and **Every field** the games are always the same size. Two are side by side on 256x64 and one over the other on the rest. Four are two by two on 128x64 and 256x64, and one over the other on 128x128.
 
+Where Every field has no room for both, the clock and the quarter take turns every few seconds.
+
 The ticker, the full-screen [celebrations](/using/football/#scoring-splashes) and the cards between games wait while more than one game is up.

@@ -64,14 +64,18 @@ inline void games_field_bar(GamesCanvas &c, const Spot &g, const GamesColors &co
   }
   games_wall_scores(c, g, 37, c.w - 37, 1, {8, 13, 2, 2, 0}, {6, 13, 2, 2, 0}, t);
   const bool note = g.state == TileState::LIVE && g.note[0] != '\0';
-  const int room = 2 * (m - 37 - 8 - (g.side[0].score > 99 || g.side[1].score > 99 ? 3 : 0));
-  if (!note && games_text_w(s, GamesFont::F8) > room) {  // on two lines
+  // Between the scores, two clear columns each side
+  const int room = 2 * (m - 37 - 10 - (g.side[0].score > 99 || g.side[1].score > 99 ? 3 : 0));
+  const bool wide = games_text_w(s, GamesFont::F8) > room;
+  if (!note && wide) {  // on two lines
     const bool final = g.state == TileState::FINAL;
     games_text(c, m, 0, final ? g.clock : g.when, kGamesSoft, GamesFont::F8);
     games_text(c, m, 8, final ? g.when : g.clock, kGamesWhite, GamesFont::F8);
     return;
   }
-  games_text(c, m, note ? 0 : 4, s, kGamesWhite, GamesFont::F8);
+  // The note has the second line: the clock and the period in turn, as a quarter has them
+  const char *line = !wide || !note ? s : g.when[0] != '\0' && (g.clock[0] == '\0' || t / 3000 % 2 != 0) ? g.when : g.clock;
+  games_text(c, m, note ? 0 : 4, line, kGamesWhite, GamesFont::F8);
   if (note)
     games_text(c, m, 8, g.note, g.threat ? kGamesNear : kGamesGold, GamesFont::F8);
 }

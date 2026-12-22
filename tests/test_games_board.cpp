@@ -366,10 +366,66 @@ static void test_row_ball() {
   }
 }
 
+// Every field's clock keeps two columns clear of the scores beside it, with a
+// down under it and without: "Q1 15:00" ran into them on a real panel. What the words
+// lit is found by drawing the same games without them.
+static void test_field_clock_clear() {
+  static const char *const kText[][3] = {{"1st", "15:00", "1&10"}, {"Q1", "15:00", ""}, {"Q1", "15:00", "4&GOAL"},
+                                         {"2OT", "10:00", "3&12"}, {"Q4", "2:07", "3&7"}, {"B10", "", "2 OUT"}};
+  static const int16_t kScores[][2] = {{0, 0}, {24, 17}, {88, 88}, {108, 111}};
+  struct Even {
+    int w, h, n;
+  };
+  const Even all[] = {{128, 64, 2}, {128, 64, 4}, {256, 64, 2}, {256, 64, 4}, {128, 128, 2}, {128, 128, 4}};
+  for (const Even &e : all)
+    for (const auto &text : kText)
+      for (const auto &score : kScores)
+        for (uint32_t t : {0u, 3000u}) {
+          const auto draw = [&](bool words, int away, int home) {
+            Spot s[kTilesMax];
+            for (int i = 0; i < (int) kTilesMax; i++) {
+              s[i] = spot(i + 1, 0xC00000, 0x0000C0);
+              s[i].side[0].score = (int16_t) away, s[i].side[1].score = (int16_t) home;
+              snprintf(s[i].when, sizeof(s[i].when), "%s", words ? text[0] : "");
+              snprintf(s[i].clock, sizeof(s[i].clock), "%s", words ? text[1] : "");
+              snprintf(s[i].note, sizeof(s[i].note), "%s", words ? text[2] : "");
+            }
+            GamesIn in;
+            in.spot = s;
+            in.n = (uint8_t) e.n;
+            in.t = t;
+            Screen scr(e.w, e.h);
+            GamesCanvas c = scr.canvas();
+            games_field_draw(c, in);
+            return scr;
+          };
+          // A score's pixels change with the score: against all ones and all sevens
+          const auto same = [](int v, int digit) { return v > 99 ? 100 + digit * 11 : digit * 11; };
+          const Screen on = draw(true, score[0], score[1]), off = draw(false, score[0], score[1]);
+          const Screen ones = draw(false, same(score[0], 1), same(score[1], 1));
+          const Screen sevens = draw(false, same(score[0], 7), same(score[1], 7));
+          int lit = 0, touching = 0;
+          for (int y = 0; y < e.h; y++)
+            for (int x = 2; x < e.w - 2; x++) {
+              if (on.at(x, y) == off.at(x, y))
+                continue;
+              lit++;
+              for (int k = x - 2; k <= x + 2; k++)
+                touching += off.at(k, y) != 0 && (off.at(k, y) != ones.at(k, y) || off.at(k, y) != sevens.at(k, y));
+            }
+          CHECK(lit > 0);
+          CHECK(touching == 0);
+          if (touching != 0)
+            printf("  %dx%d, %d games, %s %s %s, %d to %d, at %u ms\n", e.w, e.h, e.n, text[0], text[1], text[2], score[0],
+                   score[1], (unsigned) t);
+        }
+}
+
 int main() {
   test_every_board();
   test_bold_digits();
   test_row_ball();
+  test_field_clock_clear();
   test_places();
   test_two_games();
   test_even_places();
