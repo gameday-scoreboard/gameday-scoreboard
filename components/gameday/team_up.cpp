@@ -457,6 +457,11 @@ void GamedayComponent::team_favorites_(std::vector<::espn::FavGame> &games) cons
 
 bool GamedayComponent::team_extra_() const { return this->team_.run != nullptr && this->team_.run->extra; }
 
+size_t GamedayComponent::team_card_() const {
+  return ::espn::team_card((int64_t) this->time_->timestamp_now(), this->team_.run->mates.place(),
+                           this->recap_cards_.size());
+}
+
 void GamedayComponent::team_state_(JsonObject doc) const {
   // Team up (team_up.h): "off", "split" (no two panels on one live game) or
   // "same" (they only celebrate together). teamword_set: a team word is set;

@@ -1673,19 +1673,19 @@ const homeColleges = (state) => {
   // Team up (components/gameday/team_up.h). The word goes to the panel and
   // nowhere else: the state only says whether one is set.
   const teamUp = $("#teamUp");
-  const teamWord = $("#teamWord");
+  const teamWordBox = $("#teamWord");
   teamUp.onchange = () => setGD({ teamup: teamUp.value });
   const postTeamWord = () => {
-    const v = teamWord.value.trim();
+    const v = teamWordBox.value.trim();
     if (!v) return;
     if (!/^[ -~]*$/.test(v)) return toast("The team word can only have plain letters, numbers and signs.");
-    teamWord.value = "";
+    teamWordBox.value = "";
     setGD({ teamword: v }).then((ok) => { if (ok) toast("Team word saved"); });
   };
   $("#teamWordSave").onclick = postTeamWord;
-  teamWord.onkeydown = (e) => { if (e.key === "Enter") postTeamWord(); };
+  teamWordBox.onkeydown = (e) => { if (e.key === "Enter") postTeamWord(); };
   $("#teamWordClear").onclick = () => setGD({ teamword: "" }).then((ok) => { if (ok) toast("Team word cleared"); });
-  const renderTeam = () => {
+  const renderTeamUp = () => {
     // Firmware without Team up sends no teamup key.
     $("#teamCard").hidden = S.teamup === undefined;
     if (S.teamup === undefined) return;
@@ -1837,7 +1837,7 @@ const homeColleges = (state) => {
     if (document.activeElement !== celebrateSelect) celebrateSelect.value = String(S.celebrate === undefined ? 2 : S.celebrate);
     // Firmware without the setting sends no records key: it shows them always.
     if (document.activeElement !== recordsSelect) recordsSelect.value = S.records || "always";
-    renderTeam();
+    renderTeamUp();
     if (document.activeElement !== collideSelect) {
       collideSelect.value = String(S.collide || 0);
       showFavRotate();

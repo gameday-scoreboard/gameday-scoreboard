@@ -2832,6 +2832,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::GameClaim team_claim_() const;
   bool team_splits_() const;  // Split the games, with other panels here
   bool team_extra_() const;   // every live game is on another panel
+  size_t team_card_() const;  // then the finals card this one shows now
   bool team_taken_(uint8_t league, const std::string &event, ::espn::ClaimRank rank) const;
   size_t team_free_() const;
   bool team_repick_(Job &j, uint32_t now);

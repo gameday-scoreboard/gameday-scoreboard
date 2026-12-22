@@ -406,6 +406,53 @@ static void test_room() {
   CHECK(lossy < 0.01 && right);
 }
 
+// A bar on Wi-Fi that loses three notes in ten: 12 panels that never leave
+// aren't taken for gone. At a note every three seconds it happened 17 times in
+// five minutes in the simulator.
+static void test_bar() {
+  long gone = 0;
+  for (uint32_t seed = 1; seed <= 20; seed++) {
+    Room r;
+    r.rnd = seed * 104729;
+    r.lose_pct = 30;
+    r.live = {11, 12, 13, 14, 15};
+    for (uint8_t id = 1; id <= 12; id++)
+      r.add(id);
+    r.run(kSettle);
+    for (int i = 0; i < 3000; i++) {
+      r.step();
+      for (const auto &[id, p] : r.panels)
+        gone += p.mates.size() != 11;
+    }
+  }
+  // Out of 720,000 looks, 20 bars for five minutes each.
+  printf("  a bar on bad Wi-Fi: somebody missing in %ld of 720000 looks\n", gone);
+  CHECK(gone < 720);
+}
+
+// Seven panels with nothing live, and 14 cards: at every second all seven
+// differ, and each card moves one panel along at the next turn.
+static void test_finals() {
+  Room r;
+  r.live = {11, 12, 13, 14, 15};
+  for (uint8_t id = 1; id <= 12; id++)
+    r.add(id);
+  r.run(kSettle);
+  std::vector<size_t> extras;
+  for (const auto &[id, p] : r.panels)
+    if (!p.show.on())
+      extras.push_back(p.mates.place());
+  CHECK(extras.size() == 7);
+  for (int64_t t = kNow; t < kNow + 200; t++) {
+    std::map<size_t, int> up;
+    for (size_t place : extras)
+      CHECK(++up[team_card(t, place, 14)] == 1);
+  }
+  CHECK(team_card(700, 0, 14) == 2 && team_card(706, 0, 14) == 2 && team_card(707, 0, 14) == 3);
+  CHECK(team_card(700, 1, 14) == team_card(707, 0, 14));
+  CHECK(team_card(700, 5, 0) == 0 && team_card(700, 5, 1) == 0);
+}
+
 int main() {
   test_siphash();
   test_notes();
@@ -416,6 +463,8 @@ int main() {
   test_scores();
   test_settings();
   test_room();
+  test_bar();
+  test_finals();
   printf("test_team_up: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

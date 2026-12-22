@@ -6849,6 +6849,10 @@ void GamedayComponent::apply_job_() {
     }
     ESP_LOGI(TAG, "Back on %s vs %s, the game it followed before the restart", j.game.team_abbr.c_str(),
              j.game.opp_abbr.c_str());
+    // The favorite's game it was locked on, still so: without this its scores
+    // aren't the owner's own until the next scan, up to Switch every later.
+    if (this->take_over_())
+      this->live_fav_ = ::espn::live_fav_side(this->schedule_.league, j.game.team_id, this->fav_refs_());
   }
   if (!j.game_ok) {
     // A switch from the kept list whose new game couldn't be read: the board
@@ -9481,6 +9485,8 @@ void GamedayComponent::recap_rebuild_() {
     return;
   if (this->recap_step_ >= this->recap_cards_.size())
     this->recap_step_ = 0;
+  if (this->recap_step_ms_ == 0 && this->team_extra_())
+    this->recap_step_ = this->team_card_();
   if (this->recap_step_ms_ == 0 || this->recap_cards_.size() < 2)
     this->recap_show_();
 }
@@ -9488,6 +9494,14 @@ void GamedayComponent::recap_rebuild_() {
 void GamedayComponent::recap_tick_() {
   if (this->recap_cards_.size() < 2 || this->recap_step_ms_ == 0)
     return;
+  if (this->team_extra_()) {
+    const size_t step = this->team_card_();
+    if (step != this->recap_step_) {
+      this->recap_step_ = step;
+      this->recap_show_();
+    }
+    return;
+  }
   const ::espn::RecapCard &c = this->recap_cards_[this->recap_step_];
   if (millis() - this->recap_step_ms_ < ::espn::recap_card_ms(c.kind))
     return;

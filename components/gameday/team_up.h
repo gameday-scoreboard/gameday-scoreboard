@@ -78,11 +78,11 @@ static_assert(sizeof(PrefsTeam) == 40,
 constexpr uint16_t kTeamPort = 28412;
 constexpr uint8_t kTeamVersion = 1;
 constexpr size_t kTeamPeers = 15;             // other panels kept; one more is not heard
-constexpr uint32_t kTeamBeatMs = 3000;        // how often a panel says what it shows
-// No word for this long, five beats, and a panel is gone. Broadcasts aren't
-// sent again when Wi-Fi loses them: at three beats and one in five lost, a
-// room of six thought somebody gone about twice in half a minute
-// (tests/test_team_up.cpp). A panel shutting down says so and isn't waited for.
+constexpr uint32_t kTeamBeatMs = 1500;        // how often a panel says what it shows
+// No word for this long, ten beats, and a panel is gone. Broadcasts aren't
+// sent again when Wi-Fi loses them: at five beats and three in ten lost, a bar
+// of 12 took somebody for gone 17 times in five minutes. A panel shutting
+// down says so and isn't waited for.
 constexpr uint32_t kTeamGoneMs = 16000;
 constexpr uint32_t kTeamSendGapMs = 200;      // never two notes closer than this
 constexpr int64_t kTeamSkewS = 30;            // a note from further off this panel's clock is old, or a replay
@@ -445,6 +445,14 @@ class Teammates {
     return false;
   }
 
+  // This panel's place among those with no live game, 0 first.
+  size_t place() const {
+    size_t n = 0;
+    for (size_t i = 0; i < this->n_; i++)
+      n += !this->peers_[i].claim.on() && this->peers_[i].id < this->me;
+    return n;
+  }
+
  protected:
   Peer *find_(const PanelId &id) {
     for (size_t i = 0; i < this->n_; i++)
@@ -460,6 +468,14 @@ class Teammates {
   Peer peers_[kTeamPeers];
   size_t n_{0};
 };
+
+// The finals card up on a panel with no live game: every panel turns to its
+// next one on the same second, each a card on from the panel before it, so a
+// row of them shows different finals and each final moves along the row.
+constexpr int64_t kTeamCardS = 7;
+inline size_t team_card(int64_t epoch, size_t place, size_t cards) {
+  return cards == 0 ? 0 : (size_t) (epoch / kTeamCardS + (int64_t) place) % cards;
+}
 
 // The scores already celebrated here, whoever read them first, so a panel on
 // the same game doesn't celebrate again when its own read comes in, and the

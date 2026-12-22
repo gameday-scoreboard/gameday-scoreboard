@@ -25,7 +25,7 @@ The card then lists the other panels by name, each with the game it's showing. G
 
 - **A favorite comes first.** A panel showing a game for one of its favorites keeps it, and a panel that only picked that game moves to another one. The game you put up with a remote button beats both.
 - **Otherwise, first come, first served.** The panel that had the game first keeps it.
-- **More panels than games?** The panels left over show final scores, and one of them takes the next game that starts.
+- **More panels than games?** The panels left over show final scores, each a different one, and one of them takes the next game that starts.
 - **In Favorite teams**, two panels following the same teams take different games when more than one of those teams is playing. When there's only one game to show, both show it: a panel never gives up its last game.
 
 A panel that turned to another page, like Weather, or whose screen is off, isn't showing a game, so another panel may take it.

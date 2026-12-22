@@ -13000,6 +13000,11 @@ static void test_take_over() {
   CHECK_EQ(live_fav_rank(live[1], favs), 1);  // the Mavericks at home
   CHECK_EQ(live_fav_rank(live[2], favs), 2);  // the Stars away
   CHECK_EQ(live_fav_rank(live[3], favs), 0);
+  // A game back after a restart: only the board's own side counts.
+  CHECK_EQ(live_fav_side(live[1].league, live[1].home_id, favs), 1);
+  CHECK_EQ(live_fav_side(live[1].league, live[1].away_id, favs), -1);
+  CHECK_EQ(live_fav_side((uint8_t) League::MLB, 6, favs), -1);  // MLB 6 isn't a favorite
+  CHECK_EQ(live_fav_side(live[1].league, 0, favs), -1);
   CHECK_EQ(live_fav_rank(take_lg(League::NBA, 19, 7, "x"), favs), -1);
   CHECK_EQ(live_fav_rank(take_lg(League::MLB, 6, 1, "x"), favs), -1);  // MLB 6 isn't a favorite
 
