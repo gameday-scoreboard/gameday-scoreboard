@@ -1930,6 +1930,29 @@ test("F1, Golf and UFC chips in Live games post livesp, apart from the leagues",
   await expectSet(request, { livesp: "ufc" });
 });
 
+test("Games on screen posts how many, and a single 64x64 panel has no such row", async ({ page, request }) => {
+  await reset(request, { games: 1, panels: 2 });
+  await page.goto("/#display");
+  const many = page.locator("#games");
+  await expect(many).toBeVisible();
+  await expect(many).toHaveValue("1");
+  await many.selectOption({ label: "Four games" });
+  await expectSet(request, { games: "4" });
+  await many.selectOption({ label: "Two games" });
+  await expectSet(request, { games: "2" });
+  const look = page.locator("#gamesLook");
+  await expect(look).toHaveValue("0");
+  await look.selectOption({ label: "Every field" });
+  await expectSet(request, { gameslook: "2" });
+  await expect(page.locator("#gamesLookHint")).toContainText("own field");
+  await many.selectOption({ label: "One game" });
+  await expect(look).toBeHidden();
+  await reset(request, { games: 4, panels: 1 });
+  await page.reload();
+  await expect(page.locator("#celebrate")).toBeVisible();
+  await expect(page.locator("#gamesCard")).toBeHidden();
+});
+
 const chip = (page, tab) => page.locator("#liveChips .chip", { hasText: new RegExp("^" + tab + "$") });
 const chipsOn = (page) => page.locator("#liveChips .chip.on");
 
@@ -2814,10 +2837,14 @@ test("Check for updates waits for a slow check to end", async ({ page, request }
 test("Check for updates that never got to the panel stops there", async ({ page, request }) => {
   await reset(request);
   await page.route("**/button/**", (route) => route.abort());
+  // The page reads the firmware's detail once the stream lists it, which
+  // can be after the button shows: count only once that read is back.
+  const firstRead = page.waitForResponse((r) => r.url().includes("/update/Firmware"));
   await page.goto("/");
   await tab(page, "device");
   const check = page.locator("#actions button");
   await expect(check).toBeVisible();
+  await firstRead;
   let results = 0;
   page.on("request", (r) => { if (r.url().includes("/update/Firmware")) results++; });
   await check.click();
@@ -3575,7 +3602,7 @@ test("Display holds the apps' four groups, Ticker speed in Ticker and the banner
   const groups = page.locator("#pane-display .group");
   await expect(page.locator("#pane-display .group:visible > .grouph")).toHaveText(["During a game", "Between games", "Pages", "Schedule"]);
   const cardsIn = (name) => groups.filter({ has: page.locator(".grouph", { hasText: name }) }).locator(".card:visible > h2");
-  await expect(cardsIn("During a game")).toHaveText(["Ticker", "Live pictures", "Team records", "Celebrations"]);
+  await expect(cardsIn("During a game")).toHaveText(["Games on screen", "Ticker", "Live pictures", "Team records", "Celebrations"]);
   await expect(cardsIn("Between games")).toHaveText(["Cards", "Message card", "Pictures", "Date countdown"]);
   await expect(cardsIn("Pages")).toHaveText(["Effect playlists", "Flights"]);
   await expect(cardsIn("Schedule")).toHaveText(["Night schedule", "Game-day wake", "After the game"]);

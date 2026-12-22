@@ -11,6 +11,7 @@
 
 #ifdef USE_LVGL
 #include <cstdint>
+#include <cstring>
 
 #include <lvgl.h>
 
@@ -23,9 +24,11 @@ static constexpr uint32_t kBoardRollHoldMs = 2000;
 
 inline void board_roll_y_(void *label, int32_t v) { lv_obj_set_y((lv_obj_t *) label, v); }
 
-// True when every word of text (split at spaces and line breaks) fits on a
-// line w wide in font, so wrapping never cuts one in two. A word is measured
-// from a copy on the stack; one longer than the copy holds doesn't fit.
+// True when every word of text fits on a line w wide in font, so wrapping
+// never cuts one in two. A word ends where LVGL may wrap: at a space or a line
+// break, or after one of LV_TXT_BREAK_CHARS ("-", ",", "."), which stays on
+// the word's line. A word is measured from a copy on the stack; one longer
+// than the copy holds doesn't fit.
 inline bool board_words_fit(const char *text, const lv_font_t *font, int32_t w) {
   char word[48];
   size_t n = 0;
@@ -34,7 +37,8 @@ inline bool board_words_fit(const char *text, const lv_font_t *font, int32_t w) 
       if (n + 1 >= sizeof(word))
         return false;
       word[n++] = *p;
-      continue;
+      if (strchr(LV_TXT_BREAK_CHARS, *p) == nullptr)
+        continue;
     }
     if (n > 0) {
       word[n] = '\0';

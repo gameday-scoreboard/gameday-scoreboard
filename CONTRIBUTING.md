@@ -55,7 +55,14 @@ email, which answers faster than an issue.
 1. Fork the repo and branch from `dev`. Name the branch after the change,
    like `espn-gzip`.
 2. Make the change and test it (below).
-3. Open a pull request against `dev`. `beta` and `main` only take
+3. Commit and write the pull request's description to a file. Fetch this
+   repo's latest `dev` (once: `git remote add upstream
+   https://github.com/gameday-scoreboard/gameday-scoreboard.git`, then
+   `git fetch --tags upstream dev`) and run
+   `python3 scripts/pr_check.py --base upstream/dev --body-file <file>`. It
+   checks the branch, docs, changelog and description by the same rules as
+   CI, on the merge with the `dev` you fetched.
+4. Open a pull request against `dev`. `beta` and `main` only take
    promotion PRs from the maintainers, and CI fails anything else.
 
 For anything bigger than a fix, open an issue first so we can agree on
@@ -125,7 +132,7 @@ A fix we want that is only in an ESPHome beta, in order:
 
 ### Setup
 
-- [ESPHome](https://esphome.io/) 2026.11.3, the version CI builds with.
+- [ESPHome](https://esphome.io/) 2026.12.2, the version CI builds with.
 - g++ for the host tests.
 - Node and Python 3 for the device page tests.
 

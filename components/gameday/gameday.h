@@ -58,6 +58,7 @@
 #include "racing_page.h"
 #include "golf_card_look.h"
 #include "golf_page.h"
+#include "games_feed.h"
 #include "ufc_moment.h"
 #include "ufc_page.h"
 #include "ufc_week.h"
@@ -437,6 +438,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The F1, Golf and UFC chips in Live games (live_sports.h), a bit each.
   void set_live_sports(uint8_t mask);
   uint8_t live_sports() const { return this->sport_.live.mask; }
+  // Games at once: 1, 2 or 4 on one screen (games_feed.h). A single 64x64
+  // panel keeps the setting and shows one.
+  uint8_t games_at_once() const { return ::espn::games_at_once(this->sport_.live.games); }
+  void set_games_at_once(int games);
+  // How they are drawn (games_feed.h)
+  ::espn::GamesLook games_look() const { return ::espn::games_look(this->sport_.live.look); }
+  void set_games_look(int look);
   void set_live_mask_(uint16_t mask);
   // The leagues Live mode scans: a league button's one while it is in use
   // (held_league_), else the owner's own (own_live_leagues_).
@@ -1925,6 +1933,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool (*board_shown)(){nullptr};
     ::espn::PrefsLiveSports live{};  // the chips in Live games, saved
     ESPPreferenceObject live_pref;
+    // Two or four games on the board's turn (games_page.cpp). Main loop only.
+    struct Games {
+      ::espn::GamesFeed feed;
+      ::espn::LiveList live;  // Live games: the games its last look found
+      std::array<::espn::Spot, ::espn::kTilesMax> spots;  // the frame being drawn
+      bool page{false};       // its page is the one put up
+      uint32_t frame_ms{0};
+      uint32_t board_ms{0};   // game_read_ms_ of the board's read taken in
+      F1Data::Fail refused;   // the wait after ESPN refused a read
+    } games;
   };
   SportPick &sport_{psram_object<SportPick>()};
   void sport_tick_();          // from loop()
@@ -1938,6 +1956,24 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool sport_live_() const;    // Live games: the chips decide, not the followed driver, golfers and fighters
   bool f1_follows_() const;    // F1 is followed in this mode
   bool ufc_follows_() const;   // UFC is followed in this mode
+  void sport_put_(::espn::SportUp was);  // the page of what is up now, after `was`
+  ::espn::SportUp sport_page_() const;   // which page that is
+  bool games_step_(uint32_t now);  // two or four games: which are up; true when the page goes up or down
+  void games_list_();
+  void games_take_board_(uint32_t now);
+  void games_took_(::espn::GamesRead &r, const GameSnapshot &g, uint32_t now);
+  void games_frame_();
+  void start_games_job_(const ::espn::GamesRead &r);
+  void run_games_job_();
+  void apply_games_job_();
+  uint8_t games_spots_() const;  // how many this screen shows, 1 for the board alone
+  // The owner's place for a game, kTileNotFav for nobody's.
+  int games_fav_(uint8_t league, uint32_t away_id, uint32_t home_id) const;
+  // The UFC page's canvas at the size `fills` says: its own screen-sized
+  // picture on a bigger screen. Null when there is none. Two or four games
+  // are drawn into it too, since both are never up at once.
+  lv_draw_buf_t *ufc_canvas_(bool fills);
+  void ufc_send_(const lv_draw_buf_t *buf, int w, int h);
   void ufc_frame_();
   void ufc_pictures_(const ::espn::UfcBout &b, int face, int flag, ::espn::UfcPageIn &in);
   void ufc_picture_(const char *url, ::espn::UfcPic &out);
@@ -2514,6 +2550,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t f1_ms{0};                 // how long the round's reads took
     uint8_t f1_conns{0};               // connections the round opened (1 when every read rode the first)
     uint32_t f1_cut{0};                // the driver whose statistics reply was cut off, 0 = none
+    // One of two or four games on one screen (games_feed.h), read into game
+    bool need_games{false};
+    uint32_t games_event{0};
+    uint32_t games_away{0};
+    uint8_t games_league{0};
+    const char *games_comp{nullptr};
     // The UFC page (ufc.h): the card from the site scoreboard, then the
     // document of the bout the board will show when ufc_have isn't it, and
     // how that bout ended once it is final (ufc_result.h).

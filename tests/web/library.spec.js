@@ -23,6 +23,10 @@ const reset = (request, library, state) => request.post("/_reset", { data: libra
 const libDoc = async (request) => (await request.get("/gameday/library")).json();
 const libPosts = async (request) => (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/library");
 const tab = (page, name) => page.locator(`.tabbar [data-tab="${name}"]`).click();
+// The page shows the Pictures tab once the library has answered. A file
+// picked before that has no library to go in, so a test waits for the tab
+// after each load before it picks one.
+const libShown = (page) => expect(page.locator("#pane-pictures")).toBeVisible();
 
 test("firmware without a library keeps the four-picture card and no Pictures tab", async ({ page, request }) => {
   for (const library of [undefined, { present: false }]) {
@@ -104,6 +108,7 @@ test("an empty library: the tab, the space line, the first GIF and a still pictu
 test("files the panel can't take say why and send nothing", async ({ page, request }) => {
   await reset(request, { present: true });
   await page.goto("/#pictures");
+  await libShown(page);
   await page.setInputFiles("#libFile", { name: "notes.png", mimeType: "image/png", buffer: Buffer.from("not a picture") });
   await expect(page.locator("#libNote")).toHaveText("That file isn't a picture the browser can open.");
   // A GIF wider than the panel: 256 by 64 in its header.
@@ -115,7 +120,8 @@ test("files the panel can't take say why and send nothing", async ({ page, reque
 
   // The panel's own refusal comes through as it said it.
   await reset(request, { present: true, total: 100 });
-  await page.goto("/#pictures");
+  await page.reload();
+  await libShown(page);
   await page.setInputFiles("#libFile", pic("box_d2.gif"));
   await expect(page.locator("#libNote")).toHaveText("Not added: The library has no room for that file. Delete a picture or two first.");
   await expect(page.locator("#libCount")).toHaveText("Yours (0)");
@@ -522,6 +528,7 @@ test("Add right after moving the clip's start sends nothing until the new GIF is
   });
   await reset(request, { present: true });
   await page.goto("/#pictures");
+  await libShown(page);
   await page.setInputFiles("#libFile", clip());
   const sheet = page.getByRole("dialog", { name: "Video clip" });
   const info = sheet.locator("[data-info]");
@@ -582,6 +589,7 @@ test("Add right after moving the clip's start sends nothing until the new GIF is
 test("a clip the browser can't play, or one too big for the panel, says so and sends nothing", async ({ page, request }) => {
   await reset(request, { present: true });
   await page.goto("/#pictures");
+  await libShown(page);
   await page.setInputFiles("#libFile", { name: "phone.mp4", mimeType: "video/mp4", buffer: Buffer.from("not a video") });
   const sheet = page.getByRole("dialog", { name: "Video clip" });
   await expect(sheet.locator("[data-info]")).toHaveText("This browser can't play that clip. Try another browser, or save it as an MP4.");
@@ -595,6 +603,7 @@ test("a clip the browser can't play, or one too big for the panel, says so and s
     await route.fulfill({ response: r, json: { ...(await r.json()), max: 4096 } });
   });
   await page.reload();
+  await libShown(page);
   await page.setInputFiles("#libFile", clip());
   await expect(sheet.locator("[data-info]")).toHaveText(/^3 s makes a GIF of \d+ KB, and a picture can be up to 4 KB\. Pick a shorter length\.$/, { timeout: 20000 });
   await expect(sheet.getByRole("button", { name: "Add to panel" })).toBeDisabled();
