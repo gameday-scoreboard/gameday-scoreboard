@@ -4180,7 +4180,8 @@ const homeColleges = (state) => {
     for (const box of document.querySelectorAll("#timerForm [data-kind]")) box.hidden = box.dataset.kind !== $("#timerKind").value;
   };
   const timerTick = () => {
-    const t = S.timer;
+    // It ticks from the start, so also before the panel's first answer.
+    const t = S && S.timer;
     if (!t || !t.on) return;
     const gone = t.running ? Math.floor((performance.now() - timerAt) / 1000) : 0;
     const left = Math.max(0, t.left - gone);

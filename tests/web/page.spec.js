@@ -8032,6 +8032,22 @@ test("Timers: a kitchen timer counts, takes a minute more, pauses and ends", asy
   await expect(page.locator("#timerMin")).toHaveValue("25");
 });
 
+test("Timers: a panel slow to answer at first gives no errors, then the timer shows", async ({ page, request }) => {
+  await reset(request, {});
+  await request.post("/gameday/timer", { form: { do: "start", kind: "timer", secs: "720", name: "Pizza" } });
+  await page.clock.install();
+  let answer;
+  const first = new Promise((go) => (answer = go));
+  await page.route("**/gameday/state*", async (route) => {
+    await first;
+    await route.continue();
+  });
+  await page.goto("/");
+  await page.clock.runFor(1000);
+  answer();
+  await expect(page.locator("#timerLeft")).toHaveText(/^1[12]:/);
+});
+
 test("Timers: workout rounds and poker blinds, a refusal, and older firmware", async ({ page, request }) => {
   await reset(request, {});
   await page.goto("/");
