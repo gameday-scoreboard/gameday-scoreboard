@@ -3598,7 +3598,7 @@ test("Display holds the apps' four groups, Ticker speed in Ticker and the banner
   const groups = page.locator("#pane-display .group");
   await expect(page.locator("#pane-display .group:visible > .grouph")).toHaveText(["During a game", "Between games", "Pages", "Schedule"]);
   const cardsIn = (name) => groups.filter({ has: page.locator(".grouph", { hasText: name }) }).locator(".card:visible > h2");
-  await expect(cardsIn("During a game")).toHaveText(["Ticker", "Live pictures", "Team records", "Celebrations"]);
+  await expect(cardsIn("During a game")).toHaveText(["Games on screen", "Ticker", "Live pictures", "Team records", "Celebrations"]);
   await expect(cardsIn("Between games")).toHaveText(["Cards", "Message card", "Pictures", "Date countdown"]);
   await expect(cardsIn("Pages")).toHaveText(["Effect playlists", "Flights"]);
   await expect(cardsIn("Schedule")).toHaveText(["Night schedule", "Game-day wake", "After the game"]);
