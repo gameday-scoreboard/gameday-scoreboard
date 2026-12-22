@@ -43,7 +43,12 @@ inline esp_err_t esp_wifi_get_mode(wifi_mode_t *mode) {
   *mode = radio_mode;
   return ESP_OK;
 }
+inline int set_mode_failures = 0;  // how many of the next calls fail
 inline esp_err_t esp_wifi_set_mode(wifi_mode_t mode) {
+  if (set_mode_failures > 0) {
+    set_mode_failures--;
+    return ESP_FAIL;
+  }
   radio_mode = mode;
   return ESP_OK;
 }

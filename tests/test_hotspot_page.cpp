@@ -19,9 +19,9 @@ static void check(bool ok, const char *what) {
 static bool has(const std::string &s, const char *part) { return s.find(part) != std::string::npos; }
 
 int main() {
-  const std::string p = espn::hotspot_saved_page("HarveyIoT", "gameday-2f6a70");
+  const std::string p = espn::hotspot_saved_page("Home", "gameday-2f6a70");
   check(has(p, "<a class=go href=\"http://gameday-2f6a70.local/\">Open my scoreboard</a>"), "button to the .local page");
-  check(has(p, "joining <b>HarveyIoT</b>"), "names the network");
+  check(has(p, "joining <b>Home</b>"), "names the network");
   // The word the panel puts up (boot_joined_show in firmware/pages/boot.yaml).
   check(has(p, "It shows <b>Connected</b> when it's on."), "says to look for the panel's own word");
   check(!has(p, "https://") && !has(p, "src="), "nothing loads from outside");
@@ -39,15 +39,15 @@ int main() {
     return f;
   };
   using Why = espn::FixReason;
-  const std::string off = form("HarveyIoT", Why::NOT_SEEN), pw = form("HarveyIoT", Why::JOIN_FAILS),
-                    no = form("HarveyIoT", Why::DIDNT_JOIN), unknown = form("HarveyIoT", Why::UNKNOWN);
+  const std::string off = form("Home", Why::NOT_SEEN), pw = form("Home", Why::JOIN_FAILS),
+                    no = form("Home", Why::DIDNT_JOIN), unknown = form("Home", Why::UNKNOWN);
   check(has(off, "Your router looks off, the panel rejoins by itself."), "router off: says so");
   check(has(pw, "Wi-Fi password changed?"), "join fails: asks about the password");
-  check(has(no, "Couldn't join <b>HarveyIoT</b>. Check the password."), "a failed try names the network");
+  check(has(no, "Couldn't join <b>Home</b>. Check the password."), "a failed try names the network");
   check(!has(unknown, "class=why"), "no reason yet: none given");
   for (const auto &f : {off, pw, no, unknown}) {
-    check(has(f, "<h1>Password for HarveyIoT</h1>"), "asks for the saved network's password");
-    check(has(f, "name=ssid value=\"HarveyIoT\""), "sends that network's name");
+    check(has(f, "<h1>Password for Home</h1>"), "asks for the saved network's password");
+    check(has(f, "name=ssid value=\"Home\""), "sends that network's name");
     check(has(f, "href=\"http://192.168.4.1/wifi?list\">Use a different network</a>"), "links to the list");
     check(!has(f, "https://") && !has(f, "src="), "the form loads nothing from outside");
   }

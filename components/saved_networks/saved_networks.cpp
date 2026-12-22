@@ -275,6 +275,8 @@ bool SavedNetworks::apply_() {
   if (!pending) {
     this->cancel_timeout("hotspot");
     trying_unsaved(false);
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    this->try_.fail(millis());
   }
 #ifdef USE_IMPROV_BLE
   // The network a failed setup from the app goes back to, until the panel
@@ -509,7 +511,15 @@ void SavedNetworks::note_password_refused() {
   if (refused < wifi_list::JOIN_FAILS_NEEDED) {
     this->defer([this]() { this->hotspot_try_again_(); });
   } else if (refused == wifi_list::JOIN_FAILS_NEEDED) {
-    this->set_timeout("hotspot", 0, [this]() { this->hotspot_timeout_(); });
+    this->set_timeout("hotspot", 0, [this]() {
+      {
+        // Another Save can have begun a new try since.
+        std::lock_guard<std::mutex> lock(this->mutex_);
+        if (this->try_.refused < wifi_list::JOIN_FAILS_NEEDED)
+          return;
+      }
+      this->hotspot_timeout_();
+    });
   }
 }
 
@@ -551,9 +561,18 @@ void SavedNetworks::end_hotspot_hold_() {
   if (!this->hotspot_held_.exchange(false))
     return;
 #ifdef USE_ESP32
+  // ESPHome was told the hotspot is off as the panel joined, so nothing else
+  // takes it down.
   wifi_mode_t mode;
-  if (esp_wifi_get_mode(&mode) == ESP_OK && mode == WIFI_MODE_APSTA)
-    esp_wifi_set_mode(WIFI_MODE_STA);
+  esp_err_t err = esp_wifi_get_mode(&mode);
+  if (err == ESP_OK && mode == WIFI_MODE_APSTA)
+    err = esp_wifi_set_mode(WIFI_MODE_STA);
+  if (err != ESP_OK) {
+    ESP_LOGW(TAG, "The hotspot didn't go off (%s); trying again", esp_err_to_name(err));
+    this->hotspot_held_ = true;
+    this->set_timeout("hotspot-hold", 5000, [this]() { this->end_hotspot_hold_(); });
+    return;
+  }
 #endif
   ESP_LOGI(TAG, "Hotspot off");
 }

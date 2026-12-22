@@ -1255,6 +1255,66 @@ static void test_hotspot_not_held_for_nobody() {
   CHECK(radio_mode == WIFI_MODE_STA);
 }
 
+// Something else hands the saved networks back in the middle of a try. The
+// panel has stopped trying the network typed, so the page asks for it again.
+static void test_hotspot_page_when_the_try_is_cut_short() {
+  // A network is added on the device page.
+  Panel p;
+  home_lost(p);
+  p.hotspot_save("Home", "typo");
+  p.run(1000);
+  CHECK(page_asks(p) == "joining Home");
+  p.wifi.radio = p.wifi.get_sta();
+  CHECK(p.nets->add("Cabin", "pw-cabin") == AddResult::ADDED);
+  p.run(100);
+  CHECK(page_asks(p) == "failed Home");
+  // The typo's last join is refused after that.
+  p.nets->note_password_refused();
+  p.run(0);
+  CHECK(p.live_pw() == "Home:pw-home,Cabin:pw-cabin");
+
+  // The app's setup fails.
+  Panel q;
+  home_lost(q);
+  q.hotspot_save("Home", "typo");
+  q.run(15000);
+  q.app.send("Hotel", "pw-wrong");
+  CHECK(page_asks(q) == "joining Home");
+  q.app.give_up();
+  CHECK(page_asks(q) == "failed Home");
+  CHECK(q.live_pw() == "Home:pw-home");
+}
+
+// A Save that lands just as the last one's second refusal ends its try.
+static void test_new_save_outlives_the_old_refusals() {
+  Panel p;
+  home_lost(p);
+  p.hotspot_save("Home", "typo");
+  refused(p);
+  p.wifi.radio = p.wifi.get_sta();
+  p.nets->note_password_refused();
+  CHECK(p.nets->hotspot_save("Home", "new-pw"));
+  p.run(0);
+  CHECK(page_asks(p) == "joining Home");
+  CHECK(p.live_pw() == "Home:new-pw");
+}
+
+// The driver won't take the held hotspot down the first time.
+static void test_held_hotspot_goes_off_on_the_next_try() {
+  Panel p;
+  home_lost(p);
+  p.hotspot_save("Home", "new-pw");
+  page_asks(p);
+  join_from_hotspot(p);
+  set_mode_failures = 1;
+  p.run(wifi_list::HOTSPOT_HOLD_MS);
+  CHECK(radio_mode == WIFI_MODE_APSTA);
+  CHECK(p.nets->hotspot_held());
+  p.run(5000);
+  CHECK(radio_mode == WIFI_MODE_STA);
+  CHECK(!p.nets->hotspot_held());
+}
+
 // A name no scan finds has no refusal, so it gets its whole minute. "Couldn't
 // join" stays on the form for two more.
 static void test_hotspot_try_runs_out() {
@@ -1290,6 +1350,9 @@ int main() {
   test_hotspot_page_follows_the_try();
   test_second_save_beats_the_retry();
   test_hotspot_not_held_for_nobody();
+  test_hotspot_page_when_the_try_is_cut_short();
+  test_new_save_outlives_the_old_refusals();
+  test_held_hotspot_goes_off_on_the_next_try();
   test_hotspot_try_runs_out();
   test_no_fix_mode_in_setup();
   test_reset_stays_in_setup();

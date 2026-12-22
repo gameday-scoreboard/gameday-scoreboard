@@ -149,7 +149,8 @@ template<typename Str> inline void hotspot_joining_page(Str &p, const char *ssid
        "function ask(){var c=new AbortController(),t=setTimeout(function(){c.abort()},3000);fetch('";
   p += HOTSPOT_TRY_URL;
   p += "',{signal:c.signal,cache:'no-store'}).then(function(r){return r.text()}).then(function(x){"
-       "clearTimeout(t);heard=Date.now();var i=x.indexOf(' '),s=x.slice(0,i);"
+       "clearTimeout(t);var i=x.indexOf(' '),s=x.slice(0,i);"
+       "if(['none','joining','failed','back'].indexOf(s)<0)throw 0;heard=Date.now();"
        "if(s=='failed'||s=='none'){location.replace('";
   p += HOTSPOT_FORM_URL;
   p += "');return}"
