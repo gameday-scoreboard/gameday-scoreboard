@@ -7849,6 +7849,8 @@ test("Keep score: a cornhole game from the start form to the next game", async (
   const card = page.locator("#keepCard");
   await expect(card).toBeVisible();
   await expect(page.locator("#keepPlay")).toBeHidden();
+  await expect(page.locator("#keepForm")).toBeHidden();
+  await page.getByRole("button", { name: "Set up a game" }).click();
   await card.getByRole("button", { name: "Cornhole", exact: true }).click();
   await expect(page.locator("#keepTo")).toHaveValue("21");
   await expect(page.locator("#keepBy")).toHaveAttribute("aria-checked", "false");
@@ -7883,7 +7885,7 @@ test("Keep score: a cornhole game from the start form to the next game", async (
   await page.getByRole("button", { name: "Next game" }).click();
   await expect(page.locator(".keepscore").first()).toHaveText("0");
   await page.locator("#keepEnd").click();
-  await expect(page.locator("#keepSetup")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Set up a game" })).toBeVisible();
   expect((await keepDoc(request)).on).toBe(false);
 });
 

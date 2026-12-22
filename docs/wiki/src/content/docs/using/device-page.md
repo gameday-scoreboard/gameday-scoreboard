@@ -82,7 +82,7 @@ In Live games, a row of league chips picks the leagues Live games chooses from. 
 
 ### Keep score
 
-Turns the panel into the scoreboard for a game of your own, like cornhole or ping-pong: pick the game, set **Play to**, **Win by 2** and **Clock, in minutes** if you play it another way, name the two sides and tap **Start the game**. While a game is on, the card moves to the top of Home with a button for every point. See [Keep score](/using/keep-score/).
+Turns the panel into the scoreboard for a game of your own, like cornhole or ping-pong: tap **Set up a game**, pick the game, set **Play to**, **Win by 2** and **Clock, in minutes** if you play it another way, name the two sides and tap **Start the game**. While a game is on, the card moves to the top of Home with a button for every point. See [Keep score](/using/keep-score/).
 
 ### Banner
 

@@ -257,6 +257,8 @@ const homeColleges = (state) => {
       <h2>Keep score</h2>
       <div class="cbody" id="keepSetup">
         <p class="hint">Turns the panel into the scoreboard for a game of your own. Your teams' scores come back when you're done.</p>
+        <div class="actions" id="keepOpenRow"><button class="btn" id="keepOpen" aria-expanded="false" aria-controls="keepForm">Set up a game</button></div>
+        <div id="keepForm" hidden>
         <div class="chips pgchips" id="keepGames" role="group" aria-label="Game"></div>
         <p class="hint" id="keepAbout"></p>
         <div class="ctl"><label for="keepTo">Play to<small>0 for no end</small></label><input type="number" id="keepTo" class="num" min="0" max="99" step="1" inputmode="numeric"></div>
@@ -264,6 +266,7 @@ const homeColleges = (state) => {
         <div class="ctl"><label for="keepMins">Clock, in minutes<small>0 for no clock</small></label><input type="number" id="keepMins" class="num" min="0" max="99" step="1" inputmode="numeric"></div>
         <div class="keepnames" id="keepNames"></div>
         <div class="actions"><button class="btn primary" id="keepStart">Start the game</button></div>
+        </div>
       </div>
       <div class="cbody" id="keepPlay" hidden>
         <div class="keephead"><b id="keepName"></b><span id="keepLine" role="status"></span></div>
@@ -3858,7 +3861,7 @@ const homeColleges = (state) => {
   let keepPick = "";   // the game chosen on the start form
   let keepChain = Promise.resolve();
   let keepTimer = 0;
-  let keepAsked = false;
+  let keepAsked = false;  // renderKeep's read is out
   const keepGame = (key) => KEEP_GAMES.find((g) => g[0] === key) || KEEP_GAMES[0];
   const keepTake = (k) => {
     K = k;
@@ -3891,11 +3894,7 @@ const homeColleges = (state) => {
     try {
       const k = await fetchIn("/gameday/keep", { cache: "no-store" }, (a) => (a.ok ? a.json() : null));
       if (k && left === keepChain) keepTake(k);  // a tap since is newer than this
-    } catch (e) {
-      // The next one, or the board says the panel has gone. The first is asked
-      // for again at the next update: the start form is empty without it.
-      if (!K) keepAsked = false;
-    }
+    } catch (e) { /* the next one, or the board says the panel has gone */ }
   };
   const keepNext = () => {
     clearTimeout(keepTimer);
@@ -3908,9 +3907,12 @@ const homeColleges = (state) => {
     // Older firmware has no Keep score.
     $("#keepCard").hidden = !S.keep;
     if (!S.keep) return;
-    if (!K ? !keepAsked : K.on !== S.keep.on) {
+    // Read only while a game is on, or once somebody opens the start form: a
+    // panel answers one request at a time, and Home has enough to ask for.
+    if ((K !== null && K.on) !== S.keep.on) {
+      if (keepAsked) return;
       keepAsked = true;
-      keepRead().then(keepNext);
+      keepRead().then(() => { keepAsked = false; keepNext(); });
     } else if (!keepTimer) {
       keepNext();
     }
@@ -3972,6 +3974,17 @@ const homeColleges = (state) => {
     c.onclick = () => keepChoose(g[0]);
     $("#keepGames").appendChild(c);
   }
+  const keepFold = (open) => {
+    $("#keepForm").hidden = !open;
+    $("#keepOpenRow").hidden = open;
+    $("#keepOpen").setAttribute("aria-expanded", String(open));
+  };
+  // The panel remembers the last game, names and colors: the form starts from them.
+  $("#keepOpen").onclick = async () => {
+    await keepRead();
+    if (!K) toast("Device did not respond");
+    else if (!K.on) keepFold(true);
+  };
   $("#keepBy").onclick = () => {
     const on = $("#keepBy").classList.toggle("on");
     $("#keepBy").setAttribute("aria-checked", String(on));
@@ -4008,6 +4021,7 @@ const homeColleges = (state) => {
     const home = $("#pane-board");
     if (K.on && home.firstElementChild !== card) home.prepend(card);
     if (!K.on && $("#sayCard").previousElementSibling !== card) home.insertBefore(card, $("#sayCard"));
+    if (K.on) keepFold(false);
     if (!K.on) {
       if (!keepPick) keepChoose(K.game);
       keepNameRows($("#keepNames"), keepSaveNames);

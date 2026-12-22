@@ -19,7 +19,7 @@ You can run it two ways, and both at once: from the [device page](/using/device-
 
 On the device page's Home tab, under **Keep score**:
 
-1. Tap a game. It fills in that game's own rules.
+1. Tap **Set up a game**, then the game. It fills in that game's own rules.
 2. Change **Play to**, **Win by 2** or **Clock, in minutes** if you play it another way. 0 is no end, or no clock.
 3. Type a name for each side, up to 10 letters, and tap its color. The panel remembers them for next time.
 4. Tap **Start the game**.
