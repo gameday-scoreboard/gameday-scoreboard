@@ -16,7 +16,7 @@
 
 #include <array>
 
-#include "games_canvas.h"
+#include "games_ground.h"
 
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC push_options
@@ -47,7 +47,6 @@ inline bool games_both_big(int w, int h) { return w >= 256 || h >= 128; }
 
 namespace detail {
 
-inline bool games_blink(uint32_t t, uint32_t every) { return (t / every) % 2 == 0; }
 inline bool games_lost(const Spot &g, int i) {
   return g.state == TileState::FINAL && g.side[i].score < g.side[1 - i].score;
 }
@@ -55,13 +54,6 @@ inline uint32_t games_score_rgb(const Spot &g, int i, uint32_t t) {
   if (games_lost(g, i))
     return kGamesGrey;
   return g.hit == i && g.hit_ms < kGamesBlinkMs && games_blink(t, 250) ? kGamesGold : kGamesWhite;
-}
-
-// A triangle pointing left (dir -1) or right, n pixels long
-inline void games_arrow(GamesCanvas &c, int x, int y, int dir, int n, uint32_t rgb) {
-  for (int i = 0; i < n; i++)
-    for (int j = -(n - 1 - i); j <= n - 1 - i; j++)
-      c.put(x + dir * i, y + j, rgb);
 }
 
 // The scoring side's color, in slanted stripes that drift, sweeping in from
@@ -113,101 +105,7 @@ inline void games_takeover(GamesCanvas &c, const Spot &g) {
     games_number(c, 43, c.h - 19, s.score, {11, 17, 3, 3, 2}, kGamesGold);
 }
 
-// ---- What the game is played on --------------------------------------------
-
-// Rows y0 to y1 of a crowd in the two sides' colors, with a camera flash now
-// and then
-inline void games_crowd(GamesCanvas &c, int y0, int y1, const GamesColors &col, uint32_t t) {
-  for (int y = y0; y <= y1; y++)
-    for (int x = 0; x < c.w; x++) {
-      uint32_t h = (uint32_t) x * 73856093u ^ (uint32_t) y * 19349663u;
-      h = (h ^ h >> 13) * 0x5BD1E995u;
-      h ^= h >> 15;
-      const uint32_t r = h % 100, team = col.side[x + (y - y0) < c.w / 2 ? 0 : 1];
-      uint32_t v = r < 34 ? games_dim(team, 90) : r < 44 ? 0x262626 : r < 60 ? games_dim(team, 40) : 0x05070C;
-      if ((h >> 8) % 400 == t / 250 % 400)
-        v = kGamesWhite;
-      c.put(x, y, v);
-    }
-}
-
-// A football field from the stands, rows y0 to y1, its far side `inset`
-// pixels narrower at each end: end zones in the sides' colors, the red zone,
-// the line to gain, and the ball with the way it is going.
-inline void games_football(GamesCanvas &c, int y0, int y1, const Spot &g, const GamesColors &col, uint32_t t,
-                           int inset) {
-  const int n = y1 - y0 > 0 ? y1 - y0 : 1;
-  const bool on = g.state == TileState::LIVE;
-  // Tenths of a yard from the left goal line, 12 yards of end zone each side
-  auto edge = [&](int y) { return inset * (y1 - y) / n; };
-  auto at = [&](int yd10, int y) { return edge(y) + (yd10 + 120) * (c.w - 1 - 2 * edge(y)) / 1240; };
-  for (int y = y0; y <= y1; y++) {
-    const int in = edge(y), lit = (170 + 86 * (y - y0) / n) * (on ? 256 : 110) / 256;
-    for (int x = in; x < c.w - in; x++) {
-      const int yd = (x - in) * 1240 / (c.w - 1 - 2 * in) - 120;
-      uint32_t v = yd < 0 ? col.side[0] : yd >= 1000 ? col.side[1] : yd / 100 % 2 != 0 ? 0x0F7A2A : 0x0A5A1E;
-      v = games_dim(v, lit);
-      if (g.threat && ((g.ball >= 80 && yd >= 800 && yd < 1000) || (g.ball >= 0 && g.ball <= 20 && yd >= 0 && yd < 200)))
-        v = games_mix(v, 0xFF1010, games_blink(t, 500) ? 150 : 90);
-      c.put(x, y, v);
-    }
-    for (int k = 0; k <= 10; k++) {
-      const int x = at(k * 100, y);
-      c.put(x, y, games_mix(c.get(x, y), 0xFFFFFF, k == 0 || k == 10 ? 256 : 110));
-    }
-  }
-  c.fill(inset, y0, c.w - 2 * inset, 1, 0xC8C8C8);
-  c.fill(0, y1, c.w, 1, on ? 0xE0E0E0 : 0x606060);
-  if (!on || g.ball < 0 || g.poss < 0)
-    return;
-  const int my = (y0 + y1) / 2 + 1, dir = g.poss == 0 ? 1 : -1;
-  if (g.first >= 0)
-    for (int y = y0 + 1; y < y1; y++)
-      c.put(at(g.first * 10, y), y, 0xFFE000);
-  const int bx = at(g.ball * 10, my);
-  for (int k = 1; k <= 3; k++)
-    games_arrow(c, bx + dir * (4 + k * 5), my, dir, 3,
-                (int) (t / 250 % 4) == k ? kGamesWhite : games_mix(col.side[g.poss], 0xFFFFFF, 90));
-  static const uint8_t kBall[5] = {0x38, 0x7C, 0xFE, 0x7C, 0x38};
-  for (int r = 0; r < 5; r++)
-    for (int k = 0; k < 7; k++)
-      if (kBall[r] & (0x80 >> k))
-        c.put(bx - 3 + k, my - 2 + r, r == 2 && k >= 2 && k <= 4 ? 0xFFFFFF : 0xC8641E);
-  for (int x = bx - 5; x <= bx + 5; x++)  // its shadow
-    c.put(x, my + 3, games_dim(c.get(x, my + 3), 110));
-}
-
-// The other sports: a floor, lighter toward the front, that each side's color
-// spills onto from its end
-inline void games_floor(GamesCanvas &c, int y0, int y1, const GamesColors &col, int inset) {
-  const int n = y1 - y0 > 0 ? y1 - y0 : 1;
-  for (int y = y0; y <= y1; y++) {
-    const int in = inset * (y1 - y) / n, m = c.w / 2;
-    for (int x = in; x < c.w - in; x++) {
-      const int from = x < m ? m - x : x - m;
-      c.put(x, y, games_dim(games_mix(0x505050, col.side[x < m ? 0 : 1], 60 + 196 * from / m), 90 + 120 * (y - y0) / n));
-    }
-  }
-  c.fill(inset, y0, c.w - 2 * inset, 1, 0xC8C8C8);
-}
-
 // ---- Hot seat --------------------------------------------------------------
-
-// Three small bases, the ones with a runner gold, and the outs under them
-inline void games_bases(GamesCanvas &c, int cx, int y, const Spot &g) {
-  static const int8_t kAt[3][2] = {{5, 5}, {0, 0}, {-5, 5}};
-  static const uint8_t kOn[3] = {Baseball::FIRST, Baseball::SECOND, Baseball::THIRD};
-  c.fill(cx - 9, y - 1, 19, 15, 0);
-  for (int b = 0; b < 3; b++)
-    for (int r = -3; r <= 3; r++)
-      for (int k = -3; k <= 3; k++) {
-        const int d = (r < 0 ? -r : r) + (k < 0 ? -k : k);
-        if (d <= 3)
-          c.put(cx + kAt[b][0] + k, y + 3 + kAt[b][1] + r, (g.bases & kOn[b]) != 0 ? kGamesGold : d == 3 ? 0x909090 : 0);
-      }
-  for (int o = 0; o < 3; o++)
-    c.fill(cx - 5 + o * 4, y + 12, 2, 2, o < g.outs ? kGamesRed : 0x383838);
-}
 
 inline void games_hero(GamesCanvas c, const Spot &g, uint32_t t) {
   const GamesColors col = games_colors(g, 215);
@@ -224,10 +122,7 @@ inline void games_hero(GamesCanvas c, const Spot &g, uint32_t t) {
       c.put(x, y, games_dim(col.side[i], games_lost(g, i) ? k / 2 : k));
     }
   games_crowd(c, ground - 4, ground + 1, col, t);
-  if (g.sport == Sport::FOOTBALL)
-    games_football(c, ground, c.h - 1, g, col, t, wide ? 14 : 8);
-  else
-    games_floor(c, ground, c.h - 1, col, wide ? 14 : 8);
+  games_ground(c, ground, c.h - 1, g, col, t, wide ? 14 : 8);
 
   const int logo = low ? 38 : wide ? 50 : 32, off = low ? 2 : wide ? 8 : 7, ly = low ? -3 : wide ? -4 : 2;
   games_logo(c, -off, ly, g.side[0], logo, games_lost(g, 0) ? 130 : 256);
@@ -254,15 +149,13 @@ inline void games_hero(GamesCanvas c, const Spot &g, uint32_t t) {
   c.fill(m - w / 2, y, w, 9, 0);
   games_text(c, m, y + 1, s, kGamesWhite, small, style);
   if (!low && g.state == TileState::LIVE) {
-    if (g.outs >= 0) {
-      games_bases(c, m, y + 11, g);
-    } else if (g.note[0] != '\0' && wide) {
+    if (g.poss >= 0 && g.sport != Sport::FOOTBALL)  // football's ball is on the field
+      games_arrow(c, m + (g.poss == 0 ? -1 : 1) * (w / 2 + 3), y + 4, g.poss == 0 ? -1 : 1, 4, kGamesGold);
+    if (g.note[0] != '\0' && (wide || g.outs >= 0)) {
       w = games_text_w(g.note, small) + 6;
       c.fill(m - w / 2, y + 9, w, 8, g.threat ? kGamesRed : 0x181818);
       games_text(c, m, y + 9, g.note, g.threat ? kGamesWhite : kGamesGold, small);
     }
-    if (g.poss >= 0 && g.sport != Sport::FOOTBALL)
-      games_arrow(c, m + (g.poss == 0 ? -1 : 1) * (w / 2 + 3), y + 4, g.poss == 0 ? -1 : 1, 4, kGamesGold);
   }
   games_takeover(c, g);
 }
