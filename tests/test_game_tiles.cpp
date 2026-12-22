@@ -22,12 +22,24 @@ static int checks = 0;
     }                                                        \
   } while (0)
 
-using Shown = std::array<const char *, kTilesMax>;
+// An event id that reads as a name: each name gets the next number.
+static std::vector<std::string> names{""};
+static uint32_t id(const std::string &name) {
+  for (size_t i = 0; i < names.size(); i++)
+    if (names[i] == name)
+      return (uint32_t) i;
+  names.push_back(name);
+  return (uint32_t) names.size() - 1;
+}
+struct Shown {
+  std::array<uint32_t, kTilesMax> v;
+  Shown(const char *a, const char *b, const char *c, const char *d) : v{id(a), id(b), id(c), id(d)} {}
+};
 static const Shown kEmpty{"", "", "", ""};
 
 static TileGame live(const char *event, int interest, uint8_t fav = kTileNotFav) {
   TileGame g;
-  g.event = event;
+  g.event = id(event);
   g.interest = interest;
   g.fav = fav;
   return g;
@@ -47,12 +59,12 @@ static TileGame fin(const char *event, uint32_t ended_s, int64_t start = 0, uint
 
 // The spots as text, "a b c d", "-" for an empty one.
 static std::string spots(const std::vector<TileGame> &games, size_t n, const Shown &shown = kEmpty) {
-  const TilePick p = pick_tiles(games.data(), games.size(), n, shown);
+  const TilePick p = pick_tiles(games.data(), games.size(), n, shown.v);
   std::string out;
   for (size_t i = 0; i < n; i++) {
     if (i)
       out += ' ';
-    out += p.at[i] < 0 ? "-" : games[p.at[i]].event;
+    out += p.at[i] < 0 ? "-" : names[games[p.at[i]].event];
     CHECK((p.at[i] >= 0) == (i < p.n));
   }
   return out;
@@ -92,7 +104,7 @@ static void test_games_stay_put() {
 }
 
 static int hot(std::vector<TileGame> games, int current, uint32_t held_ms) {
-  const TilePick p = pick_tiles(games.data(), games.size(), 4, kEmpty);
+  const TilePick p = pick_tiles(games.data(), games.size(), 4, kEmpty.v);
   // Listed best first, so each game sits in the spot it is listed at
   for (size_t i = 0; i < p.n; i++)
     CHECK(p.at[i] == (int) i);

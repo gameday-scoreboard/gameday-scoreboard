@@ -11,7 +11,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 
 namespace espn {
 
@@ -26,9 +25,9 @@ constexpr uint32_t kHotScoreMs = 15u * 1000;
 
 enum class TileState : uint8_t { LIVE, PRE, FINAL };
 
-// One game that could take a spot. event points at the caller's text.
+// One game that could take a spot.
 struct TileGame {
-  const char *event{""};
+  uint32_t event{0};  // ESPN's id, 0 for none
   TileState state{TileState::LIVE};
   uint8_t fav{kTileNotFav};  // the owner's place for it, 0 first
   int interest{0};           // live_interest (best_game.h), live games only
@@ -45,8 +44,6 @@ struct TilePick {
 };
 
 namespace detail {
-
-inline bool same_event(const char *a, const char *b) { return a[0] != '\0' && strcmp(a, b) == 0; }
 
 // Lower goes first: a favorite's live game, any live game, a final still
 // held, a favorite's next or finished game, the next kickoffs, old finals.
@@ -69,24 +66,24 @@ inline bool tile_before(const TileGame &a, const TileGame &b) {
     return a.interest > b.interest;
   if (a.start != b.start)
     return a.state == TileState::FINAL ? a.start > b.start : a.start < b.start;
-  return strcmp(a.event, b.event) < 0;
+  return a.event < b.event;
 }
 
 }  // namespace detail
 
 // Fill up to spots tiles from count games. shown holds the event ids on the
-// screen now, "" for an empty spot. The same game listed twice (two
+// screen now, 0 for an empty spot. The same game listed twice (two
 // favorites playing each other) takes one spot, at its better place.
 inline TilePick pick_tiles(const TileGame *games, size_t count, size_t spots,
-                           const std::array<const char *, kTilesMax> &shown) {
+                           const std::array<uint32_t, kTilesMax> &shown) {
   TilePick out;
   if (spots > kTilesMax)
     spots = kTilesMax;
   if (count > 127)
     count = 127;
-  auto on_screen = [&](const char *event) {
+  auto on_screen = [&](uint32_t event) {
     for (size_t i = 0; i < spots; i++) {
-      if (detail::same_event(shown[i], event))
+      if (shown[i] == event)
         return true;
     }
     return false;
@@ -108,9 +105,9 @@ inline TilePick pick_tiles(const TileGame *games, size_t count, size_t spots,
   while (n < spots) {
     int next = -1;
     for (size_t i = 0; i < count; i++) {
-      bool taken = games[i].event[0] == '\0';
+      bool taken = games[i].event == 0;
       for (size_t k = 0; k < n && !taken; k++)
-        taken = detail::same_event(games[best[k]].event, games[i].event);
+        taken = games[best[k]].event == games[i].event;
       if (!taken && (next < 0 || before(games[i], games[next])))
         next = (int) i;
     }
@@ -123,7 +120,7 @@ inline TilePick pick_tiles(const TileGame *games, size_t count, size_t spots,
   std::array<bool, kTilesMax> placed{};
   for (size_t s = 0; s < n; s++) {
     for (size_t k = 0; k < n; k++) {
-      if (!placed[k] && detail::same_event(shown[s], games[best[k]].event)) {
+      if (!placed[k] && shown[s] == games[best[k]].event) {
         out.at[s] = best[k];
         placed[k] = true;
       }
