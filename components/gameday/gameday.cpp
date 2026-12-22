@@ -4467,6 +4467,8 @@ void GamedayComponent::take_tick_(const ::espn::WakeInputs &in) {
     return;
   if (this->rotating()) {
     this->take_from_ = 0;  // the rotation goes on after the final, not a page picked before it
+    // A page picked during this game stays, as ever: only a start takes it
+    this->take_was_game_ = ::espn::take_game_time(this->wake_, this->wake_state_, in);
     return;
   }
   const bool fl_pick = this->fl_pinned_ != nullptr && *this->fl_pinned_;
@@ -12883,6 +12885,12 @@ void GamedayComponent::handle_set_(AsyncWebServerRequest *request) {
     request->send(409, "application/json", body);
     return;
   }
+  // The rotation's Show now on a dark screen, refused as the library's is
+  if (this->preview_dark_.load() && request->hasParam("rotgo")) {
+    request->send(409, "application/json",
+                  "{\"error\":\"The panel's screen is dark right now, so there's nothing to see.\",\"why\":\"dark\"}");
+    return;
+  }
   this->defer([this, kv]() { this->apply_set_(kv); });
   request->send(200, "application/json", "{\"ok\":true}");
 }
@@ -13502,7 +13510,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         this->set_rotation_(op.on);
         break;
       case ::espn::SetKind::ROT_GO:
-        this->rot_show_now_(op.value);
+        this->rot_show_now_(op.value, op.text);
         break;
       case ::espn::SetKind::CELEBRATE:
         this->set_celebrations((::espn::CelebLevel) op.value);

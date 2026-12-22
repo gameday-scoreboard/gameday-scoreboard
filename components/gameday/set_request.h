@@ -607,7 +607,7 @@ enum class SetKind : uint8_t {
   FX_LIST,      // value, the effect playlist to play from the top, 0 = stop the one playing
   ROTS,         // text, the owner's rotation (rotation.h rot_parse); "" clears it
   ROT,          // on, the rotation plays
-  ROT_GO,       // value, the row of the rotation to put up now, from 1
+  ROT_GO,       // value, the row of the rotation to put up now, from 1; text, what it shows ("lib:12"), "" when not said
   F1_SCENES,    // mask, the F1 page's scenes picked (racing_settings.h f1_scenes_from); at least one
   F1_MOMENTS,   // on, the F1 page's moments (lights out, overtakes, the chequered flag)
   F1_DRIVER,    // text, the driver the F1 page follows, "NOR"; "" for none
@@ -905,10 +905,13 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
   if (k == "rot")
     return on(SetKind::ROT);
   if (k == "rotgo") {
-    // 1 to 16 (rotation.h kRotRows); one past the last row, or with the
-    // rotation off, does nothing where the rows are known.
+    // "2" or "2:lib:12": a row's place, 1 to 16 (rotation.h kRotRows), and
+    // what it shows, so rows moved since still find it. One that isn't there,
+    // or with the rotation off, does nothing where the rows are known.
     op.kind = SetKind::ROT_GO;
-    return parse_whole_int(v, op.value) && op.value >= 1 && op.value <= 16;
+    const size_t colon = v.find(':');
+    op.text = colon == std::string::npos ? "" : v.substr(colon + 1);
+    return parse_whole_int(v.substr(0, colon), op.value) && op.value >= 1 && op.value <= 16;
   }
   if (k == "f1scenes") {
     // "track,battle": the scene words in any order, at least one

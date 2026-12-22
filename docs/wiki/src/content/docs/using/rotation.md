@@ -12,7 +12,7 @@ A rotation shows more than one thing: the Scoreboard for a minute, the weather, 
 1. Open the [device page](/using/device-page/)'s Home tab.
 2. Beside **Showing**, tap **Rotation**. The first time, it starts with the Scoreboard, the Weather, the Clock and up to four of your [pictures](/using/pictures/), so there is something to change.
 3. Under **Add to it**, tap a screen or a picture to add it at the end. A Waveshare board with a **Pictures** tab has **Add pictures**, which opens all of yours.
-4. On each row, pick how long it stays up, from 5 seconds to an hour, and move it with **▲** and **▼**. **✕** takes it out.
+4. On each row, pick how long it stays up, from 5 seconds to an hour, and move it with **▲** and **▼**. **✕** takes it out. The last row can't be taken out: add another first, or tap **One screen**.
 
 A rotation has up to 16 rows, and the same screen can be in it more than once. The row with **On the panel now** is the one you'd see. Changes count right away: the row that's up stays up, wherever you move it.
 
@@ -20,7 +20,7 @@ A rotation has up to 16 rows, and the same screen can be in it more than once. T
 
 ## See a picture right now
 
-**Show now** on a row puts it on the panel at once, for its own time, even over a game. The rotation goes on from there, or the game comes back. It's the quick way to check a new picture without waiting for its turn.
+**Show now** on a row puts it on the panel at once, for its own time, even over a game. The rotation goes on from there, or the game comes back. It's the quick way to check a new picture without waiting for its turn. While the screen is dark, the page tells you so instead.
 
 ## When your team plays
 

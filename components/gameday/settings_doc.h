@@ -49,6 +49,7 @@
 #include "espn_parse.h"
 #include "fx_playlists.h"
 #include "playlists.h"
+#include "rotation.h"
 #include "scroll_speed.h"
 #include "set_request.h"
 
@@ -518,6 +519,9 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
             continue;
           break;
         }
+        if (k == "rots")  // rows from newer firmware are left out and listed
+          for (const auto &row : rot_left_out(text))
+            out.skipped.push_back(k + "=" + row);
         if (k == "f1scenes" || k == "golfscenes") {
           // A scene from newer firmware is left out and listed; the scenes
           // this one has still restore. A missing word isn't a scene.

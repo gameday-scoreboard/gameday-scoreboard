@@ -640,9 +640,9 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       break;
     case SetKind::ROTS: {
       // set_rotations_: the row up stays up, wherever it moved to.
-      const RotRow was = s.rots.list[0].row[s.rot.row];
+      const RotList was = s.rots.list[0];
       rot_parse(op.text, s.rots);
-      rot_after_edit(s.rots.list[0], s.rot, was);
+      rot_after_edit(was, s.rots.list[0], s.rot);
       if (s.rots.playing == 0)
         s.rot = RotPlay{};
       break;
@@ -652,7 +652,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       break;
     case SetKind::ROT_GO:
       if (s.rots.playing != 0)
-        rot_show_now(s.rots.list[0], s.rot, (uint8_t) (op.value - 1), 0);
+        rot_show_now(s.rots.list[0], s.rot, (uint8_t) rot_find(s.rots.list[0], op.value, op.text), 0);
       break;
     case SetKind::BOOTADDR: s.bootaddr = op.on; break;
     case SetKind::AUTOUPD: s.autoupd = op.on; break;

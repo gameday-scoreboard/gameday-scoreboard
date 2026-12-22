@@ -463,6 +463,19 @@ bool GamedayComponent::library_tapped_() const {
                           this->now_want_.load(std::memory_order_relaxed) != 0);
 }
 
+// The rotation's Show now takes over from one tapped on a picture: that one
+// is let go, up, on its way or waiting.
+void GamedayComponent::library_untap_() {
+  LibView *v = this->lib_view_;
+  this->now_want_.store(0);
+  if (v == nullptr)
+    return;
+  if (v->load.active() && v->load_now && !v->load_rot)
+    v->load.clear();
+  if (!v->now_rot)
+    this->library_now_end_();
+}
+
 void GamedayComponent::library_rot_end_() {
   LibView *v = this->lib_view_;
   if (v == nullptr)

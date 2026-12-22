@@ -58,6 +58,15 @@ static void test_text() {
   // What this firmware can't show is left out; the rest stays
   CHECK_TEXT(text_of(from("A=standings|30,clock|30,lib:|20,lib:0|20,lib:4294967296|20,pic:1x|20,lib:4294967295|20,,|9")),
              "A=clock|30,lib:4294967295|20");
+  auto left_out = [](const std::string &v) {
+    std::string all;
+    for (const auto &row : rot_left_out(v))
+      all += row + "/";
+    return all;
+  };
+  CHECK_TEXT(left_out("A=standings|30,clock|30,lib:0|20,;=x|1;B=clock|30"), "standings|30/lib:0|20/B/");
+  CHECK_TEXT(left_out(full), "");
+  CHECK_TEXT(left_out(""), "");
   CHECK_TEXT(text_of(from("")), "");
   CHECK_TEXT(text_of(from("=clock|30")), "");
   CHECK_TEXT(text_of(from("A=")), "A=");
@@ -73,6 +82,7 @@ static void test_text() {
       want = many;
   }
   CHECK_TEXT(text_of(from(many)), want);
+  CHECK(rot_left_out(many).size() == 4);
   CHECK(want.size() < kRotTextMax);
   // A short buffer is cut off, never run past
   char small[12];
@@ -146,9 +156,9 @@ struct Panel {
   }
   void now(uint8_t row) { act(rot_show_now(l(), p, row, in.now)); }
   void edit(const std::string &text) {
-    const RotRow was = l().row[p.row];
+    const RotList was = l();
     rot_parse(text, st);
-    rot_after_edit(l(), p, was);
+    rot_after_edit(was, l(), p);
   }
 };
 
@@ -331,6 +341,51 @@ static void test_edit() {
   CHECK(t.on == 2);
   t.edit("A=clock|10,weather|10,clock|60,flights|10");
   CHECK(t.p.row == 2);
+  // ... with only its time changed, with a row like it taken out above it,
+  // and with one like it, time and all, still above it
+  t.edit("A=clock|10,weather|10,clock|45,flights|10");
+  CHECK(t.p.row == 2 && t.moves == 3);
+  t.edit("A=weather|10,clock|45,flights|10");
+  CHECK(t.p.row == 1);
+  Panel d("A=clock|10,weather|10,clock|10,flights|10");
+  d.run(25);
+  d.edit("A=flights|10,clock|10,weather|10,clock|10");
+  CHECK(d.p.row == 3 && d.p.up && d.moves == 3);
+  // Taken out with no other row that can go up: its picture comes down
+  Panel only("A=lib:3|20,lib:4|20");
+  only.in.can = 0b01;
+  only.run(2);
+  CHECK(only.on == 0);
+  only.edit("A=lib:4|20");
+  only.in.can = 0;
+  only.run(1);
+  CHECK(only.on == -1);
+  // Taken out while Show now had it up over a game: the game comes back
+  Panel g("A=weather|60,lib:12|20,clock|30");
+  g.run(1);
+  g.in.game = true;
+  g.run(1);
+  g.now(1);
+  CHECK(g.on == 1);
+  g.edit("A=weather|60,clock|30");
+  g.run(1);
+  CHECK(g.on == -1 && g.moves == 4);
+  g.run(600);
+  CHECK(g.moves == 4);
+  g.in.game = false;
+  g.run(1);
+  CHECK(g.on == 1);
+}
+
+static void test_find() {
+  const RotStore st = from("A=weather|60,lib:12|20,clock|30,lib:12|10");
+  const RotList &l = st.list[0];
+  CHECK(rot_find(l, 2, "") == 1 && rot_find(l, 5, "") == -1 && rot_find(l, 0, "") == -1);
+  CHECK(rot_find(l, 4, "lib:12") == 3);  // the one tapped, of two the same
+  CHECK(rot_find(l, 1, "lib:12") == 1);  // moved since the page drew it
+  CHECK(rot_find(l, 9, "clock") == 2);
+  CHECK(rot_find(l, 2, "lib:13") == -1);  // gone: not the row in its place
+  CHECK(rot_find(l, 2, "standings") == -1);
 }
 
 static void test_showing() {
@@ -351,8 +406,9 @@ static void test_set() {
   CHECK(parse_set("rot", "1", op, 16) && op.kind == SetKind::ROT && op.on);
   CHECK(parse_set("rot", "0", op, 16) && !op.on);
   CHECK(parse_set("rotgo", "1", op, 16) && op.kind == SetKind::ROT_GO && op.value == 1);
-  CHECK(parse_set("rotgo", "16", op, 16) && op.value == kRotRows);
-  for (const char *bad : {"0", "17", "-1", "", "x", "1.5"})
+  CHECK(parse_set("rotgo", "16", op, 16) && op.value == kRotRows && op.text.empty());
+  CHECK(parse_set("rotgo", "3:lib:12", op, 16) && op.value == 3 && op.text == "lib:12");
+  for (const char *bad : {"0", "17", "-1", "", "x", "1.5", "17:clock", ":clock"})
     CHECK(!parse_set("rotgo", bad, op, 16));
   // Kept in the settings backup: the rows. Whether it plays isn't.
   CHECK(!set_key_once("rots") && setting_type("rots") == SettingType::TEXT);
@@ -368,6 +424,7 @@ int main() {
   test_show_now();
   test_skips();
   test_edit();
+  test_find();
   test_showing();
   test_set();
   printf("rotation: %d checks, %d failures\n", checks, failures);

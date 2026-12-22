@@ -23,6 +23,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "playlists.h"
 
@@ -166,6 +167,38 @@ inline void rot_parse(const std::string &v, RotStore &st) {
     st.playing = 0;
 }
 
+// What a set text or a backup holds that rot_parse leaves out, for the log
+// and a restore's reply: a row this firmware can't show, a row past
+// kRotRows, a rotation past kRotLists.
+inline std::vector<std::string> rot_left_out(const std::string &v) {
+  std::vector<std::string> out;
+  int lists = 0;
+  for (size_t start = 0; start < v.size();) {
+    size_t end = v.find(';', start);
+    end = end == std::string::npos ? v.size() : end;
+    const std::string part = v.substr(start, end - start);
+    start = end + 1;
+    const size_t eq = part.find('=');
+    if (list_name_clean(part.substr(0, eq)).empty())
+      continue;
+    if (++lists > kRotLists) {
+      out.push_back(part.substr(0, eq));
+      continue;
+    }
+    int rows = 0;
+    for (size_t p = eq == std::string::npos ? part.size() : eq + 1; p < part.size();) {
+      size_t comma = part.find(',', p);
+      comma = comma == std::string::npos ? part.size() : comma;
+      const std::string row = part.substr(p, comma - p);
+      p = comma + 1;
+      RotRow r;
+      if (!row.empty() && (!rot_parse_row(row, r) || ++rows > kRotRows))
+        out.push_back(row);
+    }
+  }
+  return out;
+}
+
 // The longest text rot_text writes, with its terminator.
 constexpr size_t kRotTextMax = (size_t) kRotLists * (kListNameMax + 2 + (size_t) kRotRows * 21) + 1;
 
@@ -236,6 +269,7 @@ struct RotPlay {
   bool started{false};  // a row has been up since the rotation was turned on
   bool game{false};     // a game has the panel
   bool now{false};      // row is up because Show now was tapped, over a game
+  bool left{false};     // what is on the screen was a row that has been taken out
   uint32_t left_ms{0};  // what is left of its time
   uint32_t tick_ms{0};  // the last step
 };
@@ -259,6 +293,7 @@ inline bool rot_can(const RotIn &in, uint8_t row) { return (in.can >> row) & 1u;
 inline RotDo rot_put(const RotList &l, RotPlay &p, uint8_t row) {
   p.row = row;
   p.up = p.started = true;
+  p.left = false;
   p.left_ms = (uint32_t) l.row[row].secs * 1000u;
   return RotDo::SHOW;
 }
@@ -277,8 +312,8 @@ inline RotDo rot_next(const RotList &l, RotPlay &p, const RotIn &in) {
     }
     return rot_put(l, p, row);
   }
-  const bool was = p.up || !p.started;
-  p.up = false;
+  const bool was = p.up || p.left || !p.started;
+  p.up = p.left = false;
   p.started = true;
   return was ? RotDo::BOARD : RotDo::NONE;
 }
@@ -298,7 +333,7 @@ inline RotDo rot_step(const RotList &l, RotPlay &p, const RotIn &in) {
       return RotDo::NONE;
     p.now = false;
     if (in.game) {
-      p.up = false;
+      p.up = p.left = false;
       return RotDo::BOARD;
     }
   }
@@ -306,7 +341,7 @@ inline RotDo rot_step(const RotList &l, RotPlay &p, const RotIn &in) {
     if (p.game)
       return RotDo::NONE;
     p.game = true;
-    p.up = false;
+    p.up = p.left = false;
     return RotDo::BOARD;
   }
   if (p.game) {
@@ -328,23 +363,65 @@ inline RotDo rot_show_now(const RotList &l, RotPlay &p, uint8_t row, uint32_t no
   return rot_put(l, p, row);
 }
 
-// The rows changed while one was up: the same one stays up with the time it
-// had left, no more than its new time, wherever it moved to. Gone, the row now
-// in its place is next. was is the row that was up.
-inline void rot_after_edit(const RotList &l, RotPlay &p, const RotRow &was) {
-  if (!p.started)
-    return;
-  uint8_t at = l.count;
+// The row a "Show now" means, from its place (from 1) and what the page
+// drew there ("" for none said): the rows may have moved since. -1 when it
+// is gone.
+inline int rot_find(const RotList &l, int place, const std::string &what) {
+  RotRow want;
+  if (what.empty())
+    return place >= 1 && place <= l.count ? place - 1 : -1;
+  if (!rot_parse_row(what, want))
+    return -1;
+  if (place >= 1 && place <= l.count && rot_same(l.row[place - 1], want))
+    return place - 1;
   for (uint8_t i = 0; i < l.count; i++)
-    if (rot_same(l.row[i], was) && (at == l.count || i == p.row))
-      at = i;
-  if (at < l.count) {
-    p.row = at;
+    if (rot_same(l.row[i], want))
+      return i;
+  return -1;
+}
+
+// Where the row up (at in the old rows) is in the new ones, -1 when it was
+// taken out. The same screen can be in more than one row: with only times
+// changed it is in its old place; else it is the row with its time too, the
+// same one of those from the top; else any row of it.
+inline int rot_moved_to(const RotList &was, uint8_t at, const RotList &l) {
+  const RotRow up = was.row[at];
+  bool times = was.count == l.count;
+  for (uint8_t i = 0; times && i < l.count; i++)
+    times = rot_same(was.row[i], l.row[i]);
+  if (times)
+    return at;
+  int nth = 0, found = -1;
+  for (uint8_t i = 0; i < at; i++)
+    nth += rot_same(was.row[i], up) && was.row[i].secs == up.secs;
+  for (uint8_t i = 0; i < l.count && nth >= 0; i++)
+    if (rot_same(l.row[i], up) && l.row[i].secs == up.secs) {
+      found = i;
+      nth--;
+    }
+  for (uint8_t i = 0; i < l.count && found < 0; i++)
+    if (rot_same(l.row[i], up))
+      found = i;
+  return found;
+}
+
+// The rows changed while one was up: it stays up with the time it had left,
+// no more than its new time, wherever it moved to. Taken out, the row now in
+// its place is next, or the game it was up over comes back.
+inline void rot_after_edit(const RotList &was, const RotList &l, RotPlay &p) {
+  if (!p.started || p.row >= was.count)
+    return;
+  const int at = rot_moved_to(was, p.row, l);
+  if (at >= 0) {
+    p.row = (uint8_t) at;
     const uint32_t most = (uint32_t) l.row[at].secs * 1000u;
     if (p.left_ms > most)
       p.left_ms = most;
     return;
   }
+  p.left = p.left || p.up;
+  if (p.now)
+    p.game = false;  // the next step sees the game start again
   p.up = p.now = false;
   if (p.row == 0 || l.count == 0)
     p.started = false;  // from the top

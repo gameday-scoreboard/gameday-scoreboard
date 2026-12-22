@@ -7849,7 +7849,7 @@ const rotRows = (page) => page.locator(".rotrow").evaluateAll((rows) => rows.map
 test("the rotation: turned on with rows to change, then its order, times, Show now, adding and taking out", async ({ page, request }) => {
   await reset(request, {});
   for (const f of ["box_d2.gif", "blue.png"])
-    await request.post("/gameday/picture", { data: fs.readFileSync(path.join(__dirname, "../fixtures/pictures", f)) });
+    await request.post("/gameday/picture", { data: fs.readFileSync(require("path").join(__dirname, "../fixtures/pictures", f)) });
   await page.goto("/");
   const pick = page.getByRole("radiogroup", { name: "Showing" });
   await expect(pick.getByRole("radio", { name: "One screen" })).toHaveAttribute("aria-checked", "true");
@@ -7863,7 +7863,7 @@ test("the rotation: turned on with rows to change, then its order, times, Show n
   await page.getByRole("button", { name: "Move up Weather" }).click();
   await expect.poll(() => rotRows(page)).toBe("Weather/60 Scoreboard/60* Clock/60 Picture 1/20 Picture 2/20");
   await page.getByRole("button", { name: "Show Picture 1 now" }).click();
-  await expectSet(request, { rotgo: "4" });
+  await expectSet(request, { rotgo: expect.stringMatching(/^4:pic:\d+$/) });
   await expect.poll(() => rotRows(page)).toBe("Weather/60 Scoreboard/60 Clock/60 Picture 1/20* Picture 2/20");
   await page.getByLabel("How long Clock stays up").selectOption("300");
   await expect.poll(async () => (await deviceState(request)).rots).toMatch(/^My rotation=weather\|60,scoreboard\|60,clock\|300,pic:\d+\|20,pic:\d+\|20$/);
@@ -7899,6 +7899,18 @@ test("the rotation: a game has the panel, a deleted picture, a full one, a page 
   await request.post("/select/Select%20Page/set?option=Clock");
   await expect(page.locator("#rotBox")).toBeHidden();
   await expect(pageTiles(page).getByRole("button", { name: "Clock" })).toHaveAttribute("aria-pressed", "true");
+  // Both buttons are in the Tab order, and a dark screen says so
+  await request.post("/_reset", { data: { state: { rot: true, rots: "Mine=weather|60,clock|30" } } });
+  await page.reload();
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Clock/30");
+  const pick = page.getByRole("radiogroup", { name: "Showing" });
+  await pick.getByRole("radio", { name: "Rotation" }).focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(pick.getByRole("radio", { name: "One screen" })).toBeFocused();
+  await reset(request, { rot: true, rots: "Mine=weather|60,clock|30", night_now: "off" });
+  await page.getByRole("button", { name: "Show Clock now" }).click();
+  await expect(page.locator("#toast")).toHaveText("The panel's screen is dark right now, so there's nothing to see.");
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Clock/30");
   // Full
   await reset(request, { rot: true, rots: "Mine=" + Array(16).fill("clock|30").join(",") });
   await page.reload();

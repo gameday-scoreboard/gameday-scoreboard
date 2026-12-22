@@ -2522,7 +2522,6 @@ const homeColleges = (state) => {
     $("#rotSwitch").querySelectorAll("button").forEach((b) => {
       const mine = (b.dataset.rot === "1") === on;
       b.setAttribute("aria-checked", mine ? "true" : "false");
-      b.tabIndex = mine ? 0 : -1;
     });
     if (!on) {
       if (rotSig) $("#fxCtls").hidden = entValue("Select Page") !== "Effects";
@@ -2585,7 +2584,8 @@ const homeColleges = (state) => {
       now.setAttribute("aria-label", "Show " + name + " now");
       now.disabled = !pic && !ROT_WORDS[r.k];
       now.onclick = async () => {
-        if (await setGD({ rotgo: i + 1 }, { rotrow: i + 1 })) toast("Showing on the panel");
+        rotSeen = 0;  // its time starts over, on the row up already too
+        if (await setGD({ rotgo: i + 1 + ":" + r.k }, { rotrow: i + 1 })) toast("Showing on the panel");
       };
       const mv = el("span", "favmove");
       const mk = (label, title, fn, off) => {

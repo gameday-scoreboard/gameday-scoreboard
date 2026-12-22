@@ -12,6 +12,7 @@
 
 #include <cstring>
 #include <new>
+#include <utility>
 
 #include "esphome/components/network/util.h"
 #include "esphome/core/hal.h"
@@ -111,16 +112,16 @@ void GamedayComponent::set_rotations_(const std::string &text) {
   if (memcmp(&r->edit, &r->store, sizeof(r->store)) == 0)
     return;
   const bool was_on = this->rotating();
-  const RotRow was = was_on ? row_of(r->store.list[r->store.playing - 1], r->play) : RotRow{};
-  r->store = r->edit;
+  std::swap(r->store, r->edit);  // edit has the old rows now
   if (was_on && !this->rotating()) {
     this->rot_store_off_("no rows are left", true);
     return;
   }
   if (was_on)
-    ::espn::rot_after_edit(r->store.list[r->store.playing - 1], r->play, was);
+    ::espn::rot_after_edit(r->edit.list[r->store.playing - 1], r->store.list[r->store.playing - 1], r->play);
   ESP_LOGI(TAG, "Rotation saved, %u rows", (unsigned) r->store.list[0].count);
   this->rot_save_();
+  this->rebuild_state_(&this->last_fields_);
 }
 
 void GamedayComponent::set_rotation_(bool on) {
@@ -140,10 +141,13 @@ void GamedayComponent::set_rotation_(bool on) {
   r->play = ::espn::RotPlay{};
   r->bad_id = 0;
   this->rot_save_();
-  // After the game's page comes down now, and a game on now has the panel
-  // before the first row would.
+  // After the game's page comes down now, which is no pick of the owner's,
+  // and a game on now has the panel before the first row would.
+  r->moving = true;
   this->wake_tick_();
+  r->moving = false;
   r->tick_ms = millis();
+  this->rebuild_state_(&this->last_fields_);
 }
 
 // Off: its picture comes down, and with board the Scoreboard goes up. A
@@ -166,16 +170,17 @@ void GamedayComponent::rot_store_off_(const char *why, bool board) {
 
 // Somebody picked a page: under Showing, in Home Assistant, on the remote.
 void GamedayComponent::rot_hand_pick_(const char *who) {
-  // Before the first row is up, a page change is After the game's page
-  // coming down, not a pick (set_rotation_).
-  if (this->rotating() && !this->rotation_->moving && this->rotation_->play.started)
+  // In the first seconds, before a row is up, a page going up can be one from
+  // before the restart.
+  if (this->rotating() && !this->rotation_->moving && (this->rotation_->play.started || millis() > 10000))
     this->rot_store_off_(who, false);
 }
 
-void GamedayComponent::rot_show_now_(int row) {
+void GamedayComponent::rot_show_now_(int place, const std::string &what) {
   RotState *r = this->rotation_;
-  if (!this->rotating() || row < 1 || row > r->store.list[r->store.playing - 1].count) {
-    ESP_LOGW(TAG, "Show now: no row %d playing", row);
+  const int row = this->rotating() ? ::espn::rot_find(r->store.list[r->store.playing - 1], place, what) : -1;
+  if (row < 0) {
+    ESP_LOGW(TAG, "Show now: no row %d playing", place);
     return;
   }
   if (this->screen_dark()) {
@@ -185,9 +190,9 @@ void GamedayComponent::rot_show_now_(int row) {
   const RotList &l = r->store.list[r->store.playing - 1];
   r->bad_id = 0;  // asked for: try it again
 #ifdef USE_STORAGE
-  this->now_want_.store(0);
+  this->library_untap_();  // the last tap wins, over a picture's own Show now too
 #endif
-  this->rot_do_(::espn::rot_show_now(l, r->play, (uint8_t) (row - 1), millis()));
+  this->rot_do_(::espn::rot_show_now(l, r->play, (uint8_t) row, millis()));
 }
 
 // The page select to a page of the rotation's, as the panel's own change:

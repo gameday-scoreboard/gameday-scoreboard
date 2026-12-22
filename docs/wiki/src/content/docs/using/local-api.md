@@ -229,7 +229,7 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 | `fxlist` | `0` to `4` | Plays an effect playlist from the top, counting from 1. `0` stops it. |
 | `rots` | Like `My rotation=weather\|60,lib:12\|20,scoreboard\|60` | [Your rotation](/using/rotation/): a name, then up to 16 rows, each `scoreboard`, `clock`, `weather`, `flights`, `effects`, `smartboard`, `pic:` and the id of one of the four pictures (`pics` in the state) or `lib:` and the id of a picture in the library, with its seconds up, 5 to 3600. Empty clears it. |
 | `rot` | `1` or `0` | Turns the rotation on or off. |
-| `rotgo` | `1` to `16` | Puts that row of the rotation up now, over a game too. |
+| `rotgo` | `1` to `16`, or with what the row shows, like `2:lib:12` | Puts that row of the rotation up now, over a game too. With what it shows, a row that has moved is found where it is now. While the screen is dark it answers `409` with the reason. |
 
 ### Used by the apps' setup
 
