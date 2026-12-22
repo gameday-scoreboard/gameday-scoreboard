@@ -29,8 +29,9 @@ static constexpr uint32_t kTeamStateMs = 1000;       // the state document follo
 static constexpr uint32_t kTeamListMs = 60 * 1000;   // a scan's list of live games is picked from this long
 static constexpr uint32_t kTeamSocketMs = 30 * 1000; // a socket that wouldn't open is tried again after this
 static constexpr uint32_t kTeamSplashMs = 5000;      // a celebration of this panel's own isn't cut short
-// A note can be lost on Wi-Fi, so a score goes out three times.
-static constexpr uint32_t kTeamScoreAgainMs[] = {0, 250, 700};
+// A note can be lost on Wi-Fi, so a score goes out five times: with three in ten
+// lost, a panel misses all of them once in about 400 scores.
+static constexpr uint32_t kTeamScoreAgainMs[] = {0, 250, 700, 1400, 2200};
 
 // About 2 KB in PSRAM, made only once Team up is first on.
 struct GamedayComponent::TeamRun {
