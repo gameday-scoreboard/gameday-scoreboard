@@ -21,6 +21,7 @@
   "live": [],
   "livesp": "",
   "games": 1,
+  "gameslook": 0,
   "tz": "US Central",
   "tzauto": true,
   "down": true,

@@ -8,6 +8,7 @@
 #include "best_game.h"
 #include "card_size.h"
 #include "gameday.h"
+#include "games_field.h"
 #include "in_place.h"
 
 #include <algorithm>
@@ -173,8 +174,9 @@ bool GamedayComponent::games_step_(uint32_t now) {
   this->games_list_();
   this->games_take_board_(now);
   lv_display_t *disp = lv_display_get_default();
-  const bool equal = spots == 2 && ::espn::games_both_big(lv_display_get_horizontal_resolution(disp),
-                                                          lv_display_get_vertical_resolution(disp));
+  const bool equal = this->games_look() != ::espn::GamesLook::HOT_SEAT ||
+                     (spots == 2 && ::espn::games_both_big(lv_display_get_horizontal_resolution(disp),
+                                                           lv_display_get_vertical_resolution(disp)));
   p.feed.step(spots, equal, now);
   if (p.feed.up == p.page)
     return false;
@@ -217,7 +219,17 @@ void GamedayComponent::games_frame_() {
         p.spots[i].side[s].pic = ::espn::SpotPic{im->get_data_start(), im->get_width(), im->get_height()};
     }
   }
-  ::espn::games_board_draw(c, in);
+  switch (this->games_look()) {
+    case ::espn::GamesLook::COLOR_WALL:
+      ::espn::games_wall_draw(c, in);
+      break;
+    case ::espn::GamesLook::EVERY_FIELD:
+      ::espn::games_field_draw(c, in);
+      break;
+    default:
+      ::espn::games_board_draw(c, in);
+      break;
+  }
   this->ufc_send_(buf, c.w, c.h);
 }
 

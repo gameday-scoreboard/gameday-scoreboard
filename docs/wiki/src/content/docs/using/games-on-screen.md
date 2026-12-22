@@ -5,13 +5,15 @@ sidebar:
   order: 4.4
 ---
 
-On a football Sunday the panel can show two or four games together instead of one at a time. The game to watch is big, the others sit in rows beside or under it, and a game that scores takes the big place.
+On a football Sunday the panel can show two or four games together instead of one at a time. You pick how they look: one big game with the others in rows, or every game the same size.
 
 ## Turn it on
 
 1. Open the device page and go to the Display tab.
 2. Under **During a game**, find **Games on screen**.
 3. Set **How many games** to **Two games** or **Four games**. **One game**, the choice to start with, is the board as it always was.
+
+4. Pick a **Look**.
 
 It works in **Favorite teams** and in **Live games**. The panel shows the games together while two or more are on, and goes back to its normal board when one is left. The setting is kept through restarts and is in your [settings backup](/using/backup/).
 
@@ -26,20 +28,34 @@ A single 64x64 panel has no room for a second game, so the setting isn't on its 
 
 A [playlist](/using/favorites/#playlists) with **Only this list's games** on, or a remote button's team, shows its own teams' games alone.
 
-## The big game
+## The three looks
 
-A game's touchdown plays in its own row first, then the game sweeps into the big place. Otherwise the panel gives the big place to the game with the most going on, like a team in the red zone, and leaves it there for at least 30 seconds.
+- **Hot seat**, the one to start with: the game to watch is big and has the full board, the others sit in rows beside or under it, and a game that scores takes the big place.
+- **Color wall**: every game the same size, its two teams' colors meeting in the middle with big scores. The easiest one to read from across the room.
+- **Every field**: every game the same size, over what it is played on.
 
-In football the big game has a field with the ball on it, the line to gain and the red zone, and the down and distance. The rows have the score, the clock, who has the ball, and a red mark for a team in the red zone.
+Every field, and Hot seat's big game, draw the sport's own ground: a football field with the ball, the line to gain and the red zone, a diamond with its runners, a basketball or volleyball court, a rink, or a soccer pitch.
 
-The big game is read from ESPN every 10 seconds and the others every 20.
+A touchdown or a goal plays in its game's own place in all three.
+
+## The big game in Hot seat
+
+A game that scores sweeps into the big place. Otherwise the panel gives the big place to the game with the most going on, like a team in the red zone, and leaves it there for at least 30 seconds.
+
+In football the big game has the down and distance too. The rows have the score, the clock, who has the ball, and a red mark for a team in the red zone.
+
+The big game, or the first one in the other looks, is read from ESPN every 10 seconds and the others every 20.
 
 ## What each size shows
+
+With **Hot seat**:
 
 | Screen | Two games | Four games |
 | --- | --- | --- |
 | **128x64** | One big on top, one in a row under it | One big on the left, three in rows on the right |
 | **256x64** | Side by side, the same size | One big on the left half, three in rows on the right |
 | **128x128** | One over the other, the same size | One big on top, three in rows under it |
+
+With **Color wall** and **Every field** the games are always the same size. Two are side by side on 256x64 and one over the other on the rest. Four are two by two on 128x64 and 256x64, and one over the other on 128x128.
 
 The ticker, the full-screen [celebrations](/using/football/#scoring-splashes) and the cards between games wait while more than one game is up.

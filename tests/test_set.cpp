@@ -110,6 +110,7 @@ struct Settings {
   uint16_t live_mask{0};
   uint8_t live_sports{0};
   int games{1};
+  int gameslook{0};
   std::string msg, msgurl, nick, hook;
   std::string town;
   bool wxon{false};
@@ -284,6 +285,7 @@ void load(Settings &s, JsonObjectConst o) {
   num("flface", s.flface);
   num("fllook", s.fllook);
   num("games", s.games);
+  num("gameslook", s.gameslook);
   num("flrare", s.flrare);
   num("flkind", s.flkind);
   num("flempty", s.flempty);
@@ -459,6 +461,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::LIVE: s.live_mask = op.mask; break;
     case SetKind::LIVESP: s.live_sports = (uint8_t) op.mask; break;
     case SetKind::GAMES: s.games = op.value; break;
+    case SetKind::GAMES_LOOK: s.gameslook = op.value; break;
     case SetKind::FAVS: {
       for (int i = 0; i < kFavMax; i++)
         s.favs[i] = i < (int) op.teams.size() ? op.teams[i] : TeamRef{};
@@ -812,6 +815,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   live_sports_keys(s.live_sports, sp);
   doc["livesp"] = sp;
   doc["games"] = s.games;
+  doc["gameslook"] = s.gameslook;
   doc["tz"] = s.tz;
   doc["tz_auto"] = s.tz_auto;
   doc["down"] = s.down;

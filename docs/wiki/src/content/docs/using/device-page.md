@@ -146,7 +146,7 @@ Display holds how the panel looks, in the same groups as the app: **During a gam
 
 #### Games on screen
 
-**How many games** puts **Two games** or **Four games** on the panel together while more than one is on, your favorites first. **One game** to start. Not on a single 64x64 panel. See [Two or four games at once](/using/games-on-screen/).
+**How many games** puts **Two games** or **Four games** on the panel together while more than one is on, your favorites first. **One game** to start. With more than one, **Look** picks how they are drawn: **Hot seat**, **Color wall** or **Every field**. Not on a single 64x64 panel. See [Two or four games at once](/using/games-on-screen/).
 
 #### Ticker
 

@@ -113,6 +113,7 @@ How it reads a request:
 | `live` | Leagues, like `nfl,nba`, or empty | The Live games league chips. Empty goes back to automatic, the leagues of your favorites. |
 | `livesp` | Any of `f1`, `golf`, `ufc`, or empty | The F1, Golf and UFC chips in Live games. |
 | `games` | `1`, `2` or `4` | **How many games** under **Games on screen**. Anything else is refused, and a single 64x64 panel shows one game whatever it says. |
+| `gameslook` | `0` to `2` | **Look** under **Games on screen**: `0` Hot seat, `1` Color wall, `2` Every field. Anything else is refused. |
 | `lists` | Playlists, like `Football=nfl:6,ncaa:251;Hoops=nba:6` | Your playlists, all of them: one left out is deleted. See below. |
 | `list` | `0` to `16` | The playlist Favorite teams plays, counting from 1. `0` plays every favorite. |
 | `sport` | `football`, `baseball`, `basketball`, `hockey`, `soccer`, `volleyball`, `golf` or `none` | Plays one sport's row under **Playing**. `none` stops it. |

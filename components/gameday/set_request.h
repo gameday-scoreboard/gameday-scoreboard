@@ -42,7 +42,7 @@ namespace espn {
 constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   "fav2",    "fav3",
                                     "fav4",   "tz",       "tzauto", "down",    "play",    "odds",
                                     "opp",    "panels",   "bootaddr", "lockon", "release", "collide",
-                                    "favs",   "today",    "live",   "livesp", "games", "autoupd", "count",   "match",
+                                    "favs",   "today",    "live",   "livesp", "games", "gameslook", "autoupd", "count",   "match",
                                     "beta",   "countdown", "top25", "cdname", "cddate", "gameleaders", "msg",
                                     "msgurl",
                                     "msgevery", "best",   "jump",   "banner",  "leaders", "night",
@@ -543,6 +543,7 @@ enum class SetKind : uint8_t {
   LIVE,      // mask, 0 = auto
   LIVESP,    // mask: F1, Golf and UFC chips in Live games (live_sports.h)
   GAMES,     // value: 1, 2 or 4 games on one screen (games_feed.h games_at_once)
+  GAMES_LOOK,  // value, how two or four games are drawn: a GamesLook (games_feed.h)
   AUTOUPD,   // on
   COUNT,     // on, baseball
   MATCH,     // on, soccer
@@ -740,6 +741,10 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
   if (k == "games") {
     op.kind = SetKind::GAMES;
     return parse_whole_int(v, op.value) && (op.value == 1 || op.value == 2 || op.value == 4);
+  }
+  if (k == "gameslook") {
+    op.kind = SetKind::GAMES_LOOK;
+    return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kGamesLooks;
   }
   if (k == "favs") {
     // "mlb:15,nfl:6,..." in priority order; "" clears the list. Unknown teams

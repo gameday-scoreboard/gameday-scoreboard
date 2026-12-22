@@ -14,6 +14,7 @@
 #include <cstdint>
 
 #include "games_board.h"
+#include "live_sports.h"
 
 namespace espn {
 
@@ -35,6 +36,15 @@ constexpr uint32_t kGamesTradeMs = 2300;
 
 // How many games the panel shows at once: 1, 2 or 4.
 inline uint8_t games_at_once(int v) { return v == 2 || v == 4 ? (uint8_t) v : 1; }
+
+// How two or four games are drawn, saved and sent by number.
+enum class GamesLook : uint8_t {
+  HOT_SEAT = 0,     // one big, the rest in rows (games_board.h)
+  COLOR_WALL = 1,   // even places in the teams' colors (games_wall.h)
+  EVERY_FIELD = 2,  // even places over what each is played on (games_field.h)
+};
+inline GamesLook games_look(int v) { return v >= 0 && v < kGamesLooks ? (GamesLook) v : GamesLook::HOT_SEAT; }
+static_assert((int) GamesLook::EVERY_FIELD + 1 == kGamesLooks, "a look per number");
 
 struct GamesCand {
   TileGame t;
@@ -101,7 +111,8 @@ struct GamesFeed {
   }
 
   // Picks from the list, `spots` of them, and moves the screen toward it.
-  // equal: both places are the same size (games_both_big), so no trades.
+  // equal: the places are the same size (games_both_big, or an even look), so
+  // no trades.
   void step(uint8_t spots, bool equal, uint32_t now) {
     for (size_t i = 0; i < this->cands; i++)
       this->cand[i].t = this->fresh_(this->cand[i].t, now);

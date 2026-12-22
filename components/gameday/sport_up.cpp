@@ -45,6 +45,19 @@ void GamedayComponent::set_games_at_once(int games) {
   this->rebuild_state_(&this->last_fields_);
 }
 
+void GamedayComponent::set_games_look(int look) {
+  SportPick &p = this->sport_;
+  const ::espn::GamesLook l = ::espn::games_look(look);
+  if (l == this->games_look())
+    return;
+  p.live.look = (uint8_t) l;
+  p.live_pref.save(&p.live);
+  p.games.frame_ms = millis() - 250;  // drawn the new way at once
+  ESP_LOGI(TAG, "Games look: %u", (unsigned) l);
+  this->sync_prefs_();
+  this->rebuild_state_(&this->last_fields_);
+}
+
 void GamedayComponent::set_live_sports(uint8_t mask) {
   mask &= ::espn::kLiveSportsAll;
   SportPick &p = this->sport_;

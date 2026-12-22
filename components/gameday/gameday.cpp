@@ -9849,6 +9849,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   ::espn::live_sports_keys(this->live_sports(), live_sports);
   doc["livesp"] = live_sports;
   doc["games"] = this->games_at_once();
+  doc["gameslook"] = (int) this->games_look();
   doc["tz"] = this->prefs_.tz_index;
   doc["tz_name"] = ::espn::kTimezones[this->prefs_.tz_index].name;
   doc["tz_iana"] = ::espn::kTimezones[this->prefs_.tz_index].iana;
@@ -13393,6 +13394,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::GAMES:
         this->set_games_at_once(op.value);
+        break;
+      case ::espn::SetKind::GAMES_LOOK:
+        this->set_games_look(op.value);
         break;
       case ::espn::SetKind::FAVS: {
         for (const auto &bad : op.refused)

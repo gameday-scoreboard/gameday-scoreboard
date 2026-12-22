@@ -439,6 +439,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // panel keeps the setting and shows one.
   uint8_t games_at_once() const { return ::espn::games_at_once(this->sport_.live.games); }
   void set_games_at_once(int games);
+  // How they are drawn (games_feed.h)
+  ::espn::GamesLook games_look() const { return ::espn::games_look(this->sport_.live.look); }
+  void set_games_look(int look);
   void set_live_mask_(uint16_t mask);
   // The leagues Live mode scans: a league button's one while it is in use
   // (held_league_), else the owner's own (own_live_leagues_).

@@ -34,7 +34,7 @@ A backup from another panel leaves this panel's nickname and panel size as they 
 - **Only today's games**, **Jump to the action**, **Score banner** and **Favorites take over**
 - The Live games leagues, **Switch every** and **Pick the best game**. A backup saved on v2026.11.2 or older brings **Pick the best game** back only when it was off. The switch started on in those releases, so a saved on may not be your choice, and the panel keeps its own setting instead.
 - **Take over**, **After the final** and **Two games at once**
-- **How many games** under **Games on screen**
+- **How many games** and **Look** under **Games on screen**
 - Every ticker switch and **Opponent scores too**
 - **Team records during games** and **Game leaders**
 - The **Live pictures** switches, like **Field strip** and **Win chance**
