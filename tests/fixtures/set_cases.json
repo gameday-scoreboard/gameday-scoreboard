@@ -16,11 +16,11 @@
   "base": {
     "mode": 5, "rotate": 1, "rotsec": 60, "lockon": 15, "release": 30, "collide": 0,
     "favs": ["", "", "", ""], "lists": [], "list": 0, "sport": "", "today": false, "jump": false, "banner": true, "favtake": false, "live": [], "live_auto": true, "livesp": "", "tz": 1, "tz_auto": true,
-    "down": true, "count": true, "match": true, "play": true, "odds": true, "leaders": true, "field": true, "winbar": true, "spark": true, "records": "breaks", "teamup": "off", "teamword_set": false, "opp": true, "celebrate": 2, "bigplays": true, "best": false, "bootaddr": true,
+    "down": true, "count": true, "match": true, "play": true, "odds": true, "leaders": true, "field": true, "winbar": true, "spark": true, "records": "breaks", "opp": true, "celebrate": 2, "bigplays": true, "best": false, "bootaddr": true,
     "autoupd": false, "beta": false, "panels": 1, "rows": 1, "big": "game", "serpentine": false, "countdown": true, "top25": true, "schedule": true, "seasonrecap": true, "news": false, "cdname": "", "cddate": "", "msg": "", "msgurl": "", "msgevery": 2, "nick": "", "hook": "", "pregame": 15, "town": "", "wxon": false, "wxunit": 0, "wxline": 0, "wxlook": 1, "leaderboards": "golf:", "favnames": {},
     "flrad": 1, "flface": 0, "fllook": 0, "flrare": 0, "flkind": 0, "flempty": 0, "fliss": true, "flrx": "", "f1scenes": "track,ribbon,battle,driver", "f1moments": true, "f1driver": "", "f1look": 0, "golfscenes": "board,golfer,course,holecam", "golfmoments": true, "ufccards": "main", "ufcfighters": "",
     "night": false, "nightstart": "23:00", "nightend": "07:00", "nightscreen": true, "nightlevel": 16,
-    "wake": false, "wakelead": 15, "after": "scoreboard", "holidayfx": true, "takeover": true
+    "teamup": "off", "teamword_set": false, "wake": false, "wakelead": 15, "after": "scoreboard", "holidayfx": true, "takeover": true
   },
   "cases": [
     {"name": "mode 5 is Live games", "set": [["mode", "5"]], "expect": {"mode": 5}},
