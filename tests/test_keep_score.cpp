@@ -32,6 +32,7 @@ static int checks = 0;
 struct Panel {
   KeepGame g;
   KeepRun r;
+  KeepUndo u;
   uint32_t now{10000};
   explicit Panel(const char *game = nullptr) {
     keep_defaults(this->g);
@@ -40,7 +41,7 @@ struct Panel {
   }
   bool press(int button) {  // 1 to 4, or KEEP_OFF and KEEP_NIGHT as they are named
     this->now += 200;
-    return keep_press(this->g, this->r, (uint8_t) button, this->now);
+    return keep_press(this->g, this->r, this->u, (uint8_t) button, this->now);
   }
   void one(int times = 1) { while (times-- > 0) this->press(16); }
   void two(int times = 1) { while (times-- > 0) this->press(17); }
@@ -51,10 +52,10 @@ struct Panel {
     this->now += ms;
     return keep_tick(this->g, this->r, this->now);
   }
-  const char *ask(KeepArgs a) { return keep_request(this->g, this->r, a, this->now); }
+  const char *ask(KeepArgs a) { return keep_request(this->g, this->r, this->u, a, this->now); }
   std::string json() const {
     char out[kKeepJsonMax];
-    keep_json(out, sizeof(out), this->g, this->r, this->now);
+    keep_json(out, sizeof(out), this->g, this->r, this->u, this->now);
     return out;
   }
 };
@@ -68,6 +69,20 @@ static KeepArgs add(const char *side, const char *n) {
   KeepArgs a = act("add");
   a.side = side;
   a.n = n;
+  return a;
+}
+
+static KeepArgs bag(const char *side, const char *hole, const char *n = "1") {
+  KeepArgs a = add(side, n);
+  a.act = "bag";
+  a.hole = hole;
+  return a;
+}
+static KeepArgs fix(const char *at, const char *l, const char *right) {
+  KeepArgs a = act("fix");
+  a.at = at;
+  a.l = l;
+  a.r = right;
   return a;
 }
 
@@ -100,35 +115,161 @@ static void test_cornhole() {
   // The phone's Next round with the game won does nothing
   CHECK(p.ask(act("round")) == nullptr && p.is(2, 24) && p.g.round_n == 6);
 
-  // Taking back: from the round first, then from the score
+  // Taking back: from the round, then the round before is open again
   Panel q("cornhole");
   q.one(3);
   q.three();
   CHECK(q.g.round[0] == 2 && q.is(0, 0));
   q.press(KEEP_NIGHT);
+  CHECK(q.is(2, 0) && q.g.round_n == 2);
   q.three();
-  CHECK(q.is(1, 0));
+  CHECK(q.is(0, 0) && q.g.round_n == 1 && q.g.round[0] == 2);
   q.three(5);
-  CHECK(q.is(0, 0));  // never under 0
+  CHECK(q.is(0, 0) && q.g.round[0] == 0);  // never under 0
 }
 
-// NIGHT pressed too soon: the round comes back with the points it had, the
-// winning one too, and only while the score is still what it left.
+// The bags themselves: 3 in the hole, 1 on the board, four a side.
+static void test_bags() {
+  Panel p("cornhole");
+  CHECK(p.ask(bag("0", "1")) == nullptr && p.ask(bag("0", "0")) == nullptr && p.ask(bag("0", "0")) == nullptr);
+  CHECK(p.g.round[0] == 5 && p.g.hole[0] == 1 && keep_board(p.g, 0) == 2);
+  CHECK(p.ask(bag("0", "1")) == nullptr && p.g.round[0] == 8);
+  CHECK(p.ask(bag("0", "0")) != nullptr && p.ask(bag("0", "1")) != nullptr && p.g.round[0] == 8);  // all four
+  CHECK(p.ask(bag("0", "0", "-1")) == nullptr && p.g.round[0] == 7 && p.g.hole[0] == 2);
+  CHECK(p.ask(bag("1", "1", "-1")) == nullptr && p.g.round[1] == 0);  // none there: nothing happens
+  CHECK(p.ask(bag("1", "2")) != nullptr && p.ask(bag("1", "1", "2")) != nullptr && p.ask(bag("2", "1")) != nullptr);
+  p.press(KEEP_NIGHT);
+  CHECK(p.is(7, 0) && p.g.hole[0] == 0);
+  // The remote counts points: more than 4 of them can't all be on the board
+  const int want[] = {0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 3, 4};  // bags in the hole after 1 to 12 presses
+  for (int i = 0; i < 12; i++) {
+    p.two();
+    CHECK(p.g.round[1] == i + 1 && p.g.hole[1] == want[i]);
+  }
+  p.four(11);
+  CHECK(p.g.round[1] == 1 && p.g.hole[1] == 0);
+  // Other games have no bags, and a won game takes none
+  Panel k("pingpong");
+  CHECK(k.ask(bag("0", "1")) != nullptr && k.is(0, 0));
+  Panel h("horseshoes");
+  CHECK(h.ask(bag("0", "1")) == nullptr && h.ask(bag("0", "1")) == nullptr && h.ask(bag("0", "1")) != nullptr);
+  CHECK(h.g.round[0] == 6);
+}
+
+// Undo takes back one tap at a time, the winning one and Start over too.
+static void test_undo() {
+  Panel p("cornhole");
+  CHECK(p.ask(act("undo")) != nullptr);
+  p.ask(bag("0", "1"));
+  p.ask(bag("1", "0"));
+  p.press(KEEP_NIGHT);
+  CHECK(p.is(2, 0) && keep_undo_next(p.g, p.u) == KeepDid::ROUND);
+  p.ask(bag("1", "1"));
+  CHECK(p.ask(act("undo")) == nullptr && p.is(2, 0) && p.g.round[1] == 0 && p.g.round_n == 2);
+  CHECK(p.ask(act("undo")) == nullptr && p.is(0, 0) && p.g.round[0] == 3 && p.g.hole[0] == 1 && p.g.round_n == 1);
+  CHECK(p.ask(act("undo")) == nullptr && p.g.round[1] == 0 && p.g.round[0] == 3);
+  CHECK(p.ask(act("undo")) == nullptr && p.g.round[0] == 0);
+  CHECK(p.ask(act("undo")) != nullptr);
+
+  // A name changed since stays changed, and sides switched in between are switched back first
+  Panel s("cornhole");
+  s.ask(bag("0", "1"));
+  KeepArgs names = act("names");
+  names.name[0] = "Sam";
+  names.rgb[0] = "20C060";
+  s.ask(names);
+  s.ask(act("swap"));
+  CHECK(s.g.round[1] == 3 && !strcmp(s.g.name[1], "Sam"));
+  CHECK(s.ask(act("undo")) == nullptr && s.g.round[0] == 3 && !strcmp(s.g.name[0], "Sam"));
+  CHECK(s.ask(act("undo")) == nullptr && s.g.round[0] == 0 && !strcmp(s.g.name[0], "Sam") && s.g.rgb[0] == 0x20C060);
+
+  // Start over by mistake: the score and the time come back
+  Panel t("timed");
+  t.one(3);
+  t.press(KEEP_NIGHT);
+  t.wait(90000);
+  CHECK(t.ask(act("new")) == nullptr && t.is(0, 0) && keep_clock_s(t.g, t.r, t.now) == 600);
+  CHECK(t.ask(act("undo")) == nullptr && t.is(3, 0) && keep_clock_s(t.g, t.r, t.now) == 510 && !t.r.running);
+  // A point taken back leaves the clock running where it is
+  t.press(KEEP_NIGHT);
+  t.two();
+  t.wait(10000);
+  CHECK(t.ask(act("undo")) == nullptr && t.is(3, 0) && t.r.running && keep_clock_s(t.g, t.r, t.now) == 500);
+
+  // The next game started, then back to the win before it
+  Panel w("hoops");
+  w.one(21);
+  w.now += 5000;
+  w.one();
+  CHECK(w.is(0, 0) && w.g.wins[0] == 1);
+  CHECK(w.ask(act("undo")) == nullptr && w.is(21, 0) && w.g.over && w.g.wins[0] == 1);
+  CHECK(w.ask(act("undo")) == nullptr && w.is(20, 0) && !w.g.over && w.g.wins[0] == 0);
+
+  // After a power cut only the game is left (KeepGame): the last round, or the winning point
+  Panel cut("cornhole");
+  cut.one(12);
+  cut.press(KEEP_NIGHT);
+  cut.u = KeepUndo{};
+  CHECK(cut.ask(act("undo")) == nullptr && cut.g.round[0] == 12 && cut.is(0, 0) && cut.ask(act("undo")) != nullptr);
+  w.one();
+  w.u = KeepUndo{};
+  CHECK(w.g.over && w.ask(act("undo")) == nullptr && w.is(20, 0) && w.ask(act("undo")) != nullptr);
+
+  // The last 24, and the ones before them stay as they were
+  Panel l("score");
+  for (int i = 0; i < 30; i++)
+    l.ask(add("0", "1"));
+  int back = 0;
+  while (l.ask(act("undo")) == nullptr)
+    back++;
+  CHECK(back == 24 && l.is(6, 0));
+  CHECK(l.ask(act("clock")) == nullptr && l.ask(act("undo")) != nullptr);  // the clock isn't something to undo
+}
+
+// A round written down wrong is put right later, and the score with it.
+static void test_fix() {
+  Panel p("cornhole");
+  p.one(5), p.two(3), p.press(KEEP_NIGHT);   // 2 to 0
+  p.two(6), p.press(KEEP_NIGHT);             // 2 to 6
+  p.one(4), p.press(KEEP_NIGHT);             // 6 to 6
+  CHECK(p.is(6, 6) && p.g.hist_n == 3);
+  CHECK(p.ask(fix("1", "5,1", "6,2")) == nullptr && p.is(4, 7));  // round 1 was 5 to 6
+  CHECK(p.g.round_n == 4 && keep_undo_next(p.g, p.u) == KeepDid::FIX);
+  CHECK(p.ask(act("undo")) == nullptr && p.is(6, 6));
+  for (const char *no : {"13,4", "5,2", "-1,0", "5", "5,1,", "5, 1x", "", "a,b"})
+    CHECK(p.ask(fix("1", no, "0,0")) != nullptr && p.is(6, 6));
+  CHECK(p.ask(fix("4", "1,0", "0,0")) != nullptr);  // the one being played
+  CHECK(p.ask(fix("0", "1,0", "0,0")) != nullptr && p.ask(act("fix")) != nullptr);
+  // It can win the game, and take a win back
+  p.one(12), p.press(KEEP_NIGHT);
+  CHECK(p.is(18, 6));
+  CHECK(p.ask(fix("2", "0,0", "0,0")) == nullptr && p.is(18, 0));
+  CHECK(p.ask(fix("2", "3,1", "0,0")) == nullptr && p.is(21, 0) && p.g.over && p.g.wins[0] == 1);
+  CHECK(p.ask(fix("2", "0,0", "6,2")) == nullptr && p.is(18, 6) && !p.g.over && p.g.wins[0] == 0);
+  // A game longer than the rounds kept: the first ones go, the rest keep their numbers
+  Panel l("cornhole");
+  KeepArgs a = act("start");
+  a.game = "cornhole";
+  a.to = "0";
+  l.ask(a);
+  for (int i = 0; i < 60; i++)
+    (i % 2 ? l.one() : l.two()), l.press(KEEP_NIGHT);
+  CHECK(l.is(30, 30) && l.g.round_n == 61 && l.g.hist_n == kKeepHistMax && keep_valid(l.g));
+  CHECK(l.ask(fix("12", "1,0", "0,0")) != nullptr);
+  CHECK(l.ask(fix("13", "1,0", "0,0")) == nullptr && l.is(31, 29));  // round 13 was the right side's
+}
+
+// NIGHT pressed too soon: Undo, or the remote's take back, opens the round
+// again with the points it had, the winning one too.
 static void test_round_back() {
   Panel p("cornhole");
-  CHECK(p.ask(act("back")) != nullptr);  // no round has ended
   p.one(4);
   p.two(1);
   p.press(KEEP_NIGHT);
   p.two(5);
-  CHECK(p.ask(act("back")) != nullptr && p.is(3, 0) && p.g.round[1] == 5);  // the next one is under way
   p.four(5);
-  CHECK(p.ask(act("back")) == nullptr);
+  p.four();
   CHECK(p.is(0, 0) && p.g.round[0] == 4 && p.g.round[1] == 1 && p.g.round_n == 1);
-  CHECK(p.ask(act("back")) != nullptr);  // one round, not all of them
-  p.press(KEEP_NIGHT);
-  p.three();  // a point taken off the score: that round is settled
-  CHECK(p.is(2, 0) && p.ask(act("back")) != nullptr);
 
   // The remote's take back after a round that won, whichever side it is for
   for (int button : {18, 19}) {
@@ -147,16 +288,19 @@ static void test_round_back() {
   s.one(6);
   s.two(1);
   s.press(KEEP_NIGHT);
-  CHECK(s.ask(act("swap")) == nullptr && s.is(0, 5) && s.ask(act("back")) == nullptr);
-  CHECK(s.is(0, 0) && s.g.round[0] == 1 && s.g.round[1] == 6);
+  CHECK(s.ask(act("swap")) == nullptr && s.is(0, 5));
+  s.three();
+  CHECK(s.is(0, 0) && s.g.round[0] == 1 && s.g.round[1] == 6 && s.g.hole[1] == 2);
 
-  // An empty round has nothing to give back, and a new game none of the last one's
+  // A round nobody scored in comes back empty, and a new game has none of the last one's
   Panel e("cornhole");
   e.press(KEEP_NIGHT);
-  CHECK(e.g.round_n == 2 && e.ask(act("back")) != nullptr);
+  CHECK(e.g.round_n == 2);
+  e.three();
+  CHECK(e.g.round_n == 1 && e.g.hist_n == 0);
   e.one();
   e.press(KEEP_NIGHT);
-  CHECK(e.ask(act("new")) == nullptr && e.ask(act("back")) != nullptr);
+  CHECK(e.ask(act("new")) == nullptr && e.g.hist_n == 0 && e.g.round_n == 1);
 }
 
 // The same button tapped on two phones at once does what one tap does.
@@ -190,27 +334,41 @@ static void test_two_phones() {
 }
 
 // Whole afternoons of anybody pressing anything: what is kept always makes
-// sense, always reads as JSON, and a round ended and taken back is the round.
+// sense, always reads as JSON, and undoing a tap gives the game before it.
 static void test_long_afternoons() {
-  static const char *const kActs[] = {"add", "add", "add", "add", "round", "back", "clock", "reset", "new", "swap", "serve"};
+  static const char *const kActs[] = {"add", "add", "bag", "bag", "round", "fix", "undo", "clock", "reset", "new", "swap", "serve"};
   uint32_t seed = 12345;
   auto roll = [&seed](uint32_t n) {
     seed = seed * 1664525u + 1013904223u;
     return (seed >> 16) % n;
   };
-  int wins = 0, backs = 0;
+  int wins = 0, undone = 0;
   for (const KeepRules &rules : kKeepGames) {
     Panel p(rules.key);
     for (int i = 0; i < 20000; i++) {
       const bool was_over = p.g.over;
+      const KeepGame before = p.g;
+      const bool full = p.u.n == kKeepUndoMax;
+      const int had = p.u.n;
+      bool undo = false;
       if (roll(3) == 0) {
         p.press(roll(12) == 0 ? (int) KEEP_NIGHT : 16 + (int) roll(4));
       } else {
         KeepArgs a = act(kActs[roll(sizeof(kActs) / sizeof(kActs[0]))]);
         char n[4];
-        snprintf(n, sizeof(n), "%d", (int) roll(12) - 2);
+        char at[4], l[8], rr[8];
+        undo = !strcmp(a.act, "undo");
+        snprintf(n, sizeof(n), "%d", !strcmp(a.act, "bag") ? (roll(4) ? 1 : -1) : (int) roll(12) - 2);
         a.side = roll(2) ? "1" : "0";
         a.n = n;
+        a.hole = roll(2) ? "1" : "0";
+        if (!strcmp(a.act, "fix")) {
+          snprintf(at, sizeof(at), "%u", (unsigned) (p.g.round_n > 1 ? 1 + roll(p.g.round_n - 1) : 1));
+          const unsigned hl = roll(3), hr = roll(3);
+          snprintf(l, sizeof(l), "%u,%u", hl * 3 + (unsigned) roll(2), hl);
+          snprintf(rr, sizeof(rr), "%u,%u", hr * 3 + (unsigned) roll(2), hr);
+          a.at = at, a.l = l, a.r = rr;
+        }
         p.ask(a);
       }
       p.wait(roll(20000));
@@ -221,21 +379,33 @@ static void test_long_afternoons() {
       }
       if (i % 100 == 0) {
         JsonDocument doc;
-        CHECK(!deserializeJson(doc, p.json()) && doc["undo"].is<bool>());
+        CHECK(!deserializeJson(doc, p.json()) && doc["undo"].is<const char *>() && doc["hist"].size() == p.g.hist_n);
       }
-      if (rules.round != 0 && !p.g.over && (p.g.round[0] | p.g.round[1]) != 0) {
+      if (rules.bags != 0 && p.g.hist_n + 1 == p.g.round_n) {
+        // Every round is here, so the score is what they add up to
+        int sum[2]{};
+        for (int k = 0; k < p.g.hist_n; k++) {
+          const KeepRound x = keep_unpack(p.g.hist[k]);
+          const int net = x.points[0] - x.points[1];
+          sum[net > 0 ? 0 : 1] += net > 0 ? net : -net;
+        }
+        if (!p.is(sum[0], sum[1])) {
+          CHECK(!"the rounds add up to the score");
+          return;
+        }
+      }
+      if (!undo && (full ? !keep_same_score(before, p.g) : p.u.n > had)) {
         Panel q = p;
-        q.press(KEEP_NIGHT);
-        if (q.g.undo) {
-          backs++;
-          CHECK(q.ask(act("back")) == nullptr && q.is(p.g.score[0], p.g.score[1]) && q.g.round_n == p.g.round_n &&
-                q.g.round[0] == p.g.round[0] && q.g.round[1] == p.g.round[1] && q.g.over == p.g.over &&
-                q.g.wins[0] == p.g.wins[0] && q.g.wins[1] == p.g.wins[1]);
+        undone++;
+        if (q.ask(act("undo")) != nullptr || !keep_same_score(before, q.g) || q.g.wins[0] != before.wins[0] ||
+            q.g.wins[1] != before.wins[1] || keep_server(q.g) != keep_server(before) || strcmp(q.g.name[0], before.name[0])) {
+          CHECK(!"undo gives the game before the tap");
+          return;
         }
       }
     }
   }
-  CHECK(wins > 100 && backs > 1000);  // it was played, not idle
+  CHECK(wins > 100 && undone > 10000);  // it was played, not idle
 }
 
 // Horseshoes: two ringers are 6, the most one side makes in an inning.
@@ -433,7 +603,7 @@ static void test_remote_start() {
   p.press(KEEP_OFF);
   keep_start_again(p.g, p.r, p.now);
   // The same game to the same points with the same names, from nothing
-  CHECK(p.g.on && p.is(0, 0) && p.g.to == 21 && p.g.by == 2 && p.g.clock == 0 && !strcmp(p.g.name[0], "SAM"));
+  CHECK(p.g.on && p.is(0, 0) && p.g.to == 21 && p.g.by == 2 && p.g.clock == 0 && !strcmp(p.g.name[0], "Sam"));
   Panel t;
   keep_start_again(t.g, t.r, t.now);  // a panel that never played: just keep score
   CHECK(t.g.on && t.g.game == 0 && t.g.to == 0 && keep_valid(t.g));
@@ -475,7 +645,7 @@ static void test_requests() {
   a.to = "15";
   a.mins = "5";
   CHECK(p.ask(a) == nullptr);
-  CHECK(p.g.on && p.g.to == 15 && p.g.rgb[1] == 0x20C060 && !strcmp(p.g.name[1], "UNCLE RAY"));
+  CHECK(p.g.on && p.g.to == 15 && p.g.rgb[1] == 0x20C060 && !strcmp(p.g.name[1], "Uncle Ray"));
   CHECK(keep_clock_s(p.g, p.r, p.now) == 300);
 
   for (const char *n : {"0", "10", "-10", "", "one", "99999999999999999999"})
@@ -502,7 +672,7 @@ static void test_requests() {
   s.two();
   const int serving = keep_server(s.g);
   CHECK(s.ask(act("swap")) == nullptr);
-  CHECK(s.is(1, 3) && !strcmp(s.g.name[0], "ALEX") && s.g.rgb[0] == kKeepRgb[1] && keep_server(s.g) == 1 - serving);
+  CHECK(s.is(1, 3) && !strcmp(s.g.name[0], "Alex") && s.g.rgb[0] == kKeepRgb[1] && keep_server(s.g) == 1 - serving);
   KeepArgs serve = act("serve");
   for (const char *side : {"0", "1"}) {
     serve.side = side;
@@ -514,17 +684,37 @@ static void test_requests() {
 static void test_names() {
   char name[kKeepNameMax + 1] = "HOME";
   keep_name(name, "  the bag boys  ");
-  CHECK(!strcmp(name, "THE BAG BO"));
+  CHECK(!strcmp(name, "the bag bo"));
   keep_name(name, "Jos\xC3\xA9");
-  CHECK(!strcmp(name, "JOS"));  // letters the panel's fonts don't have are left out
+  CHECK(!strcmp(name, "Jos"));  // letters the panel's fonts don't have are left out
   keep_name(name, "\xF0\x9F\x8C\xBD");
-  CHECK(!strcmp(name, "JOS"));  // nothing left: the one it had
+  CHECK(!strcmp(name, "Jos"));  // nothing left: the one it had
   keep_name(name, "   ");
-  CHECK(!strcmp(name, "JOS"));
+  CHECK(!strcmp(name, "Jos"));
   keep_name(name, nullptr);
-  CHECK(!strcmp(name, "JOS"));
+  CHECK(!strcmp(name, "Jos"));
   keep_name(name, "Team A   x");
-  CHECK(!strcmp(name, "TEAM A   X"));
+  CHECK(!strcmp(name, "Team A   x"));
+  char caps[kKeepNameMax + 1];
+  keep_caps(caps, sizeof(caps), "Uncle Ray!");
+  CHECK(!strcmp(caps, "UNCLE RAY!"));  // as the panel draws it
+  // A game of their own has a name to give, and - takes it away
+  Panel p("score");
+  KeepArgs a = act("names");
+  a.title = "  Backyard darts ";
+  CHECK(p.ask(a) == nullptr && !strcmp(p.g.called(), "Backyard dar"));
+  char mid[16];
+  keep_middle(mid, sizeof(mid), p.g, p.r, p.now, true);
+  CHECK(!strcmp(mid, "BACKYARD DAR"));
+  p.g.wins[0] = 1;
+  keep_middle(mid, sizeof(mid), p.g, p.r, p.now, false);
+  CHECK(mid[0] == '\0');  // no room beside the squares on a 64 wide screen
+  a.title = "-";
+  CHECK(p.ask(a) == nullptr && p.g.called()[0] == '\0');
+  Panel other("cornhole");
+  other.ask(a);
+  memcpy(other.g.title, "Darts", 6);
+  CHECK(other.g.called()[0] == '\0');  // cornhole is cornhole
 }
 
 static void test_json() {
@@ -537,12 +727,22 @@ static void test_json() {
   p.g.wins[0] = p.g.wins[1] = 99;
   p.g.clock = (uint8_t) KeepClock::UP;
   p.g.clock_s = 5999;
+  memset(p.g.title, '"', kKeepTitleMax);
+  p.g.game = (uint8_t) keep_game_index("cornhole");  // the longest answer: every round kept, at its most
+  p.g.to = p.g.minutes = p.g.round_n = 99;
+  p.g.round[0] = p.g.round[1] = 12;
+  p.g.hist_n = kKeepHistMax;
+  for (uint16_t &x : p.g.hist)
+    x = keep_pack({{12, 12}, {4, 4}});
   const std::string text = p.json();
+  p.g.hist_n--;
+  printf("the longest answer is %u bytes\n", (unsigned) text.size());
   CHECK(text.size() < kKeepJsonMax - 1);
   JsonDocument doc;
   CHECK(!deserializeJson(doc, text));
-  CHECK(doc["on"] == true && doc["game"] == "pingpong" && doc["to"] == 11 && doc["by"] == 2 && doc["clock"] == 5999);
+  CHECK(doc["on"] == true && doc["game"] == "cornhole" && doc["to"] == 99 && doc["by"] == 2 && doc["clock"] == 5999);
   CHECK(doc["sides"][0]["name"] == "\"\"\"\"\"\"\"\"\"\"" && doc["sides"][1]["name"] == "\\\\\\\\\\\\\\\\\\\\");
+  CHECK(doc["hist"].size() == kKeepHistMax && doc["hist"][47][0] == 12 && doc["hist"][47][3] == 4 && doc["first"] == 51);
   CHECK(doc["sides"][0]["rgb"] == "E8303A" && doc["sides"][1]["score"] == 199 && doc["winner"] == -1);
   Panel q;
   JsonDocument off;
@@ -570,13 +770,12 @@ static void test_cases() {
       steps++;
       // A form body: + for a space, %23 the only escape used
       const std::string post = step[0].as<const char *>();
-      static const char *const kNames[] = {"do", "game", "to", "by", "mins", "side", "n", "left", "right", "lc", "rc", "at", "on"};
-      std::string v[13];
-      const char *a[13]{};
+      std::string v[kKeepArgCount];
+      const char *a[kKeepArgCount]{};
       for (size_t at = 0; at < post.size();) {
         const size_t end = std::min(post.find('&', at), post.size()), eq = post.find('=', at);
-        for (int i = 0; i < 13; i++)
-          if (post.compare(at, eq - at, kNames[i]) == 0) {
+        for (size_t i = 0; i < kKeepArgCount; i++)
+          if (post.compare(at, eq - at, kKeepArgNames[i]) == 0) {
             for (size_t k = eq + 1; k < end; k++) {
               const bool hash = post.compare(k, 3, "%23") == 0;
               v[i] += hash ? '#' : post[k] == '+' ? ' ' : post[k];
@@ -586,7 +785,7 @@ static void test_cases() {
           }
         at = end + 1;
       }
-      const char *why = p.ask({a[0], a[1], a[2], a[3], a[4], a[5], a[6], {a[7], a[8]}, {a[9], a[10]}, a[11], a[12]});
+      const char *why = p.ask(keep_args(a));
       JsonDocument doc;
       CHECK(!deserializeJson(doc, p.json()));
       JsonObjectConst want = step[1];
@@ -595,7 +794,7 @@ static void test_cases() {
         const std::string key = w.key().c_str();
         if (key == "refused")
           continue;
-        if (w.value().is<JsonArrayConst>()) {
+        if (w.value().is<JsonArrayConst>() && key != "hist") {
           const char *field = key == "points" ? "round" : w.key().c_str();
           ok = ok && doc["sides"][0][field] == w.value()[0] && doc["sides"][1][field] == w.value()[1];
         } else {
@@ -607,7 +806,7 @@ static void test_cases() {
       CHECK(ok);
     }
   }
-  CHECK(steps == 82);
+  CHECK(steps == 122);
 }
 
 // A game read from flash that a build never wrote is refused.
@@ -627,6 +826,10 @@ static void test_saved() {
   CHECK(bad([](KeepGame &g) { g.clock = 3; }));
   CHECK(bad([](KeepGame &g) { g.clock_s = 6000; }));
   CHECK(bad([](KeepGame &g) { g.name[1][kKeepNameMax] = 'X'; }));
+  CHECK(bad([](KeepGame &g) { g.hist_n = 49; }));
+  CHECK(bad([](KeepGame &g) { g.round[0] = 13; }));
+  CHECK(bad([](KeepGame &g) { g.round[0] = 5, g.hole[0] = 2; }));
+  CHECK(bad([](KeepGame &g) { g.title[kKeepTitleMax] = 'X'; }));
   CHECK(bad([](KeepGame &g) { memset((void *) &g, 0xFF, sizeof(g)); }));
 }
 
@@ -757,6 +960,9 @@ int main() {
   test_pingpong();
   test_other_games();
   test_clock();
+  test_bags();
+  test_undo();
+  test_fix();
   test_round_back();
   test_two_phones();
   test_long_afternoons();

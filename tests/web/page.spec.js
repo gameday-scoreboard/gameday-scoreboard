@@ -7843,59 +7843,132 @@ const keeps = async (request) =>
   (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/keep").map((p) => p.q);
 const keepDoc = async (request) => (await request.get("/gameday/keep")).json();
 
-test("Keep score: a cornhole game from the start form to the next game", async ({ page, request }) => {
+const keeper = (page) => page.locator("#keeper");
+// A button by its whole name, or by a pattern
+const keepTap = (page, name) => keeper(page).getByRole("button", { name, exact: typeof name === "string" }).click();
+
+test("Keep score: a cornhole game, from picking it to the next one", async ({ page, request }) => {
   await reset(request, {});
   await page.goto("/");
-  const card = page.locator("#keepCard");
-  await expect(card).toBeVisible();
-  await expect(page.locator("#keepPlay")).toBeHidden();
-  await expect(page.locator("#keepForm")).toBeHidden();
-  await page.getByRole("button", { name: "Set up a game" }).click();
-  await card.getByRole("button", { name: "Cornhole", exact: true }).click();
-  await expect(page.locator("#keepTo")).toHaveValue("21");
-  await expect(page.locator("#keepBy")).toHaveAttribute("aria-checked", "false");
-  await page.locator("#keepTo").fill("5");
+  await expect(page.locator("#keepCard")).toBeVisible();
+  await page.getByRole("button", { name: "Pick a game" }).click();
+  await expect(keeper(page)).toBeVisible();
+  await keepTap(page, /^Cornhole/);
   await page.getByLabel("Left side's name").fill("Dad");
-  await page.getByLabel("Left side's name").press("Tab");
-  await expect.poll(() => keeps(request)).toContainEqual({ do: "names", left: "Dad" });
-  await page.getByRole("group", { name: "Right side's color" }).getByRole("button", { name: "Gold" }).click();
-  await expect.poll(() => keeps(request)).toContainEqual({ do: "names", rc: "FFC020" });
-  await page.locator("#keepStart").click();
-  await expect.poll(() => keeps(request)).toContainEqual({ do: "start", game: "cornhole", to: "5", by: "1", mins: "0" });
-  await expect(page.locator("#keepPlay")).toBeVisible();
-  await expect(page.locator("#keepSetup")).toBeHidden();
-  // A game being played is the first thing on Home
-  expect(await page.locator("#pane-board > :first-child").getAttribute("id")).toBe("keepCard");
-  await expect(page.locator("#keepLine")).toHaveText("Round 1 \u00b7 to 5");
-  // Two quick taps are two bags
-  const add3 = page.getByRole("button", { name: "Add 3 to DAD" });
-  await add3.click();
-  await add3.click();
-  await page.getByRole("button", { name: "Add 1 to AWAY" }).click();
-  await expect(page.locator(".keepunder").first()).toHaveText("+6 this round");
-  await page.getByRole("button", { name: "Take 1 back from DAD" }).click();
-  const end = page.getByRole("button", { name: "End round: DAD +4" });
-  await end.click();
-  await expect(page.locator(".keepscore").first()).toHaveText("4");
+  // The other side's color: the two trade, and what was typed stays
+  await page.getByRole("group", { name: "Left side's color" }).getByRole("button", { name: "Blue" }).click();
+  await expect(page.getByLabel("Left side's name")).toHaveValue("Dad");
+  await keepTap(page, "Play it another way");
+  await page.getByLabel("First to, 0 for no end").fill("5");
+  await keepTap(page, "Start the game");
+  await expect.poll(() => keeps(request)).toContainEqual({ do: "start", game: "cornhole", to: "5", by: "1", mins: "0",
+    left: "Dad", right: "Away", lc: "2F7BFF", rc: "E8303A" });
+  await expect(page.locator("#kTitle")).toHaveText("Round 1, first to 5");
+  // Tap where the bags landed: two quick taps are two bags
+  const hole = keeper(page).getByRole("button", { name: "Dad, a bag in the hole, 3 points" });
+  await hole.click();
+  await hole.click();
+  await keepTap(page, "Away, a bag on the board, 1 point");
+  await expect(page.locator(".ksay")).toHaveText("Dad 6, Away 1. The difference counts.");
+  await keepTap(page, "Take back one of Dad's bags in the hole");
+  await keepTap(page, /^Round done\s*Dad gets 2$/);
+  await expect(page.locator(".kplate b").first()).toHaveText("2");
   await expect.poll(() => keeps(request)).toContainEqual({ do: "round", at: "1" });
-  // Too soon: the round comes back with its points, and ends again
-  await page.getByRole("button", { name: "Take round 1 back" }).click();
-  await expect(page.locator(".keepunder").first()).toHaveText("+5 this round");
-  await expect(page.locator(".keepscore").first()).toHaveText("0");
-  await expect(page.getByRole("button", { name: /^Take round/ })).toHaveCount(0);
-  await end.click();
-  await page.getByRole("button", { name: "Add 1 to DAD" }).click();
-  await page.getByRole("button", { name: "End round: DAD +1" }).click();
-  await expect(page.locator("#keepLine")).toHaveText("DAD won");
-  await expect(page.locator(".keepadd")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Take 1 back from DAD" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Take round 2 back" })).toBeVisible();
-  await expect(page.locator(".keepunder").first()).toHaveText("1 game");
-  await page.getByRole("button", { name: "Next game" }).click();
-  await expect(page.locator(".keepscore").first()).toHaveText("0");
-  await page.locator("#keepEnd").click();
-  await expect(page.getByRole("button", { name: "Set up a game" })).toBeVisible();
+  // Too soon: the round is open again with its bags, and ends again
+  await keepTap(page, "Undo");
+  await expect(page.locator("#toast")).toHaveText("Round 1 is open again");
+  await expect(page.locator(".kbag")).toHaveCount(1);
+  await keepTap(page, /^Round done/);
+  // Written down wrong: put right without touching the round being played
+  await keepTap(page, /^Round 1: Dad \+2/);
+  await expect(page.locator(".kfixing")).toHaveText("Fixing round 1");
+  await keepTap(page, "Dad, a bag on the board, 1 point");
+  await keepTap(page, /^Save round 1/);
+  await expect(page.locator(".kplate b").first()).toHaveText("3");
+  await expect.poll(() => keeps(request)).toContainEqual({ do: "fix", at: "1", l: "4,1", r: "1,0" });
+  // Four bags are all there are
+  for (let i = 0; i < 4; i++) await keepTap(page, "Dad, a bag on the board, 1 point");
+  await expect(page.locator(".ksum").first()).toHaveText("4 points");
+  await keepTap(page, "Dad, a bag on the board, 1 point");
+  await expect(page.locator("#toast")).toHaveText("That's all 4 bags");
+  await keepTap(page, /^Round done/);
+  await expect(page.locator(".kwin h2")).toHaveText("Dad wins");
+  await keepTap(page, "That's not right, go back");
+  await expect(page.locator(".kwin")).toHaveCount(0);
+  await keepTap(page, /^Round done/);
+  await keepTap(page, "Play again");
+  await expect(page.locator(".kplate > span").first()).toHaveText("1 game won");
+  // Back leaves the game on; Home says so, first thing
+  await keepTap(page, "Back");
+  await expect(keeper(page)).toBeHidden();
+  expect(await page.locator("#pane-board > :first-child").getAttribute("id")).toBe("keepCard");
+  await page.getByRole("button", { name: "Back to your game, 0 to 0" }).click();
+  await keepTap(page, "Options");
+  await keepTap(page, "Stop keeping score");
+  expect((await keepDoc(request)).on).toBe(true);  // asked first
+  await keeper(page).getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(keeper(page)).toBeHidden();
   expect((await keepDoc(request)).on).toBe(false);
+});
+
+test("Keep score: a name is changed by tapping it, and Start over asks first", async ({ page, request }) => {
+  await reset(request, {});
+  await request.post("/gameday/keep", { form: { do: "start", game: "hoops", left: "Sam", right: "Alex" } });
+  await page.goto("/#keep");  // the address for another phone opens the game
+  await keepTap(page, "Change Sam's name or color");
+  await expect(page.getByLabel("Left side's name")).toBeFocused();
+  await page.getByLabel("Left side's name").fill("Sammy");
+  await page.keyboard.press("Enter");
+  await expect(keeper(page).getByRole("button", { name: "Change Sammy's name or color" })).toBeVisible();
+  await keepTap(page, "3 points for Alex");
+  await keepTap(page, "A point for Alex, now 3");
+  await expect(page.locator(".khalf b").last()).toHaveText("4");
+  await keepTap(page, "Options");
+  await keepTap(page, "Start this game over");
+  await keepTap(page, "Keep playing");
+  expect((await keepDoc(request)).sides[1].score).toBe(4);
+  await keepTap(page, "Options");
+  await keepTap(page, "Start this game over");
+  await keepTap(page, "Start over");
+  await expect(page.locator(".khalf b").last()).toHaveText("0");
+  await keepTap(page, "Undo");
+  await expect(page.locator(".khalf b").last()).toHaveText("4");
+  await keepTap(page, "Options");
+  await keepTap(page, /^Switch sides/);
+  await expect(page.locator(".khalf b").first()).toHaveText("4");
+  // The phone's own Back closes the scorekeeper and stays on the page
+  await keepTap(page, "Back");
+  await page.locator("#keepOpen").click();
+  await expect(keeper(page)).toBeVisible();
+  await page.goBack();
+  await expect(keeper(page)).toBeHidden();
+  await expect(page.locator("#keepOpen")).toBeVisible();
+});
+
+test("Keep score fits a small phone with nothing cut off", async ({ page, request }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await reset(request, {});
+  await page.goto("/");
+  await page.locator("#keepOpen").click();
+  const fits = async () => {
+    expect(await keeper(page).evaluate((k) => k.scrollWidth - k.clientWidth)).toBe(0);
+    // Every button is big enough for a thumb and says something
+    const small = await keeper(page).locator("button:visible").evaluateAll((bs) => bs
+      .filter((b) => { const r = b.getBoundingClientRect(); return r.height < 32 || r.width < 32; }).map((b) => b.outerHTML.slice(0, 90)));
+    expect(small).toEqual([]);
+  };
+  await fits();
+  await keepTap(page, /^Horseshoes/);
+  await page.getByLabel("Left side's name").fill("WWWWWWWWWW");
+  await fits();
+  await keepTap(page, "Start the game");
+  await keepTap(page, "WWWWWWWWWW, a shoe around the stake, 3 points");
+  await keepTap(page, "Away, a shoe closest to the stake, 1 point");
+  await fits();
+  // Both boards and the button that ends the round are on the screen without scrolling
+  for (const at of [".kboard >> nth=0", ".kboard >> nth=1", ".kgo"]) await expect(page.locator(at)).toBeInViewport({ ratio: 0.9 });
+  await keepTap(page, "Options");
+  await fits();
 });
 
 test("Keep score follows a game started and scored somewhere else", async ({ page, request }) => {
@@ -7907,30 +7980,41 @@ test("Keep score follows a game started and scored somewhere else", async ({ pag
   await page.goto("/");
   await expect.poll(() => lost).toBe(1);
   await push(request);
-  await expect(page.locator("#keepName")).toHaveText("Ping-pong");
-  await expect(page.locator(".keepbar").first()).toHaveAttribute("aria-label", "SAM serves");
+  await page.getByRole("button", { name: "Back to your game, 0 to 0" }).click();
+  await expect(page.locator("#kTitle")).toHaveText("Ping-pong, first to 11");
+  await expect(page.locator(".khalf span").first()).toHaveText("Serving");
   await request.post("/gameday/keep", { form: { do: "add", side: "0", n: "2" } });
-  await expect(page.locator(".keepscore").first()).toHaveText("2");
-  await expect(page.locator(".keepbar").last()).toHaveAttribute("aria-label", "ALEX serves");
+  await expect(page.locator(".khalf b").first()).toHaveText("2");
+  await expect(page.locator(".khalf span").last()).toHaveText("Serving");
   // The clock's button says which way it goes, so a second phone's tap can't turn it back
-  await page.getByRole("button", { name: "Start the clock" }).click();
+  await keepTap(page, "Options");
+  await keepTap(page, /^Start a clock/);
   await expect.poll(() => keeps(request)).toContainEqual({ do: "clock", on: "1" });
-  await page.getByRole("button", { name: "Stop the clock" }).click();
+  await keepTap(page, "Stop the clock");
   await expect.poll(() => keeps(request)).toContainEqual({ do: "clock", on: "0" });
   await request.post("/gameday/keep", { form: { do: "end" } });
-  await expect(page.locator("#keepSetup")).toBeVisible();
+  await expect(keeper(page)).toBeHidden();
+  // The same two again, and a game of their own with a name
+  await page.locator("#keepOpen").click();
+  await expect(keeper(page).getByRole("button", { name: /^Ping-pong again/ })).toBeVisible();
+  await keepTap(page, /^Anything else/);
+  await page.getByLabel("What's the game called?").fill("Darts");
+  await keepTap(page, "Start the game");
+  await expect(page.locator("#kTitle")).toHaveText("Darts");
+  expect((await keepDoc(request)).title).toBe("Darts");
 });
 
 test("Keep score says why the panel refused, and a remote button can start it", async ({ page, request }) => {
   await reset(request, {});
   await request.post("/gameday/keep", { form: { do: "start", game: "hoops", to: "2" } });
-  await page.goto("/");
-  await expect(page.locator("#keepPlay")).toBeVisible();
+  await page.goto("/#keep");
+  await expect(keeper(page)).toBeVisible();
   await page.route("**/gameday/keep", (route) => route.request().method() === "POST"
     ? route.fulfill({ status: 400, json: { error: "This game is over. Start the next one, or take the last point back." } }) : route.fallback());
-  await page.getByRole("button", { name: "Add 1 to HOME" }).click();
+  await keepTap(page, "A point for Home, now 0");
   await expect(page.locator("#toast")).toContainText("This game is over.");
-  await expect(page.locator(".keepscore").first()).toHaveText("0");
+  await expect(page.locator(".khalf b").first()).toHaveText("0");
+  await keepTap(page, "Back");
   await tab(page, "device");
   await unfold(page, "#remoteCard");
   const pick = page.locator("#remoteBtns .rbtn").first().locator("select");

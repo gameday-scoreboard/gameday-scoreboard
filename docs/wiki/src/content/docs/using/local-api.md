@@ -266,22 +266,24 @@ An action the panel doesn't have answers `404` with `unknown action`, and a requ
 
 ## Keep score: `/gameday/keep`
 
-`GET /gameday/keep` is the game on the panel ([Keep score](/using/keep-score/)) as JSON: whether it's `on`, the `game`, its rules, the `clock` in seconds (-1 for none), and the two `sides`, left first, each with its `name`, `rgb`, `score`, points this `round` and games won in `wins`. `undo` is true while the last round can be taken back.
+`GET /gameday/keep` is the game on the panel ([Keep score](/using/keep-score/)) as JSON: whether it's `on`, the `game`, its rules, the `clock` in seconds (-1 for none), and the two `sides`, left first, each with its `name`, `rgb`, `score`, points this `round`, bags in the `hole` of those, and games won in `wins`. `bags` is how many each side throws in a round, 0 for a game without rounds. `hist` has the rounds played, each as the left side's points, the right side's, and each one's bags in the hole; the first of them is round `first`. `undo` names what `undo` would take back, and is empty when there is nothing.
 
 `POST /gameday/keep` changes it, and answers with the game after the change. A request it refuses answers `400` with an `error` that says why, and changes nothing.
 
 | `do` | What it does |
 | --- | --- |
 | `start` | Starts `game`: `score`, `cornhole`, `pingpong`, `pickleball`, `horseshoes`, `volleyball`, `hoops` or `timed`. `to` (0 to 99), `by` (1 or 2) and `mins` (0 to 99) replace that game's own rules. |
+| `bag` | A bag for `side`, in the hole with `hole=1` or on the board with `hole=0`. `n=1` adds it, `n=-1` takes it off. Cornhole and horseshoes only. |
 | `add` | `n` points, 1 to 9, to `side` 0 (left) or 1 (right). -1 to -9 takes them back. |
 | `round` | Ends the round in cornhole and horseshoes. With `at`, only if that is the round being played, so a request sent twice ends one round. |
-| `back` | Takes the last round back, with the points it had. |
+| `fix` | Changes round `at` after it ended. `l` and `r` are what the left and the right side made: `5,1` is 5 points with 1 bag in the hole. |
+| `undo` | Takes back the last change to the score, up to 24 of them. |
 | `clock` | Starts the clock with `on=1`, stops it with `on=0`, or turns it over with neither. |
 | `reset` | Puts the clock back to its start. |
 | `serve` | Gives the serve to `side`. |
 | `new` | The next game, keeping the games won. Does nothing to a game nobody has scored in yet. |
 | `swap` | Switches the two sides. |
-| `names` | Sets `left`, `right`, `lc` and `rc`: names of up to 10 letters, and colors like `E8303A`. They work with any other `do` as well. |
+| `names` | Sets `left`, `right`, `lc` and `rc`: names of up to 10 letters, and colors like `E8303A`. `title` is what a `score` game is called, up to 12 letters, or `-` for no name. They work with any other `do` as well. |
 | `end` | Ends it. |
 
 ```sh

@@ -147,12 +147,21 @@ inline void keep_number(CelebFrame &f, int x, int y, int w, int h, int v, uint32
 // Black or white, whichever reads on a bar of this color (celeb_plan.h).
 inline uint32_t keep_ink(uint32_t rgb) { return celeb_words_rgb(CelebKind::FLASH, rgb); }
 
+// A name as it is drawn: capitals, cut to `most` letters.
+inline void keep_caps(char *out, size_t size, const char *in, size_t most = SIZE_MAX) {
+  size_t n = 0;
+  for (; in[n] != '\0' && n + 1 < size && n < most; n++)
+    out[n] = in[n] >= 'a' && in[n] <= 'z' ? (char) (in[n] - 'a' + 'A') : in[n];
+  out[n] = '\0';
+}
+
 inline void keep_clock_text(char *out, size_t size, uint32_t s) {
   snprintf(out, size, "%u:%02u", (unsigned) (s / 60), (unsigned) (s % 60));
 }
 
 // What stands between the two sides: the clock when there is one, else the
-// round, else what the game goes to. Long says it in full on a wide screen.
+// round, else what the game goes to, else what they called it. Long says it in
+// full on a wide screen.
 inline void keep_middle(char *out, size_t size, const KeepGame &g, const KeepRun &r, uint32_t now, bool longer) {
   if (g.over)
     snprintf(out, size, "FINAL");
@@ -162,6 +171,8 @@ inline void keep_middle(char *out, size_t size, const KeepGame &g, const KeepRun
     snprintf(out, size, longer ? "ROUND %u" : "R%u", (unsigned) g.round_n);
   else if (g.to > 0)
     snprintf(out, size, "TO %u", (unsigned) g.to);
+  else if (longer || strlen(g.called()) <= (g.wins[0] | g.wins[1] ? 8 : 12))
+    keep_caps(out, size, g.called());  // whole or not at all, clear of the squares for games won
   else
     out[0] = '\0';
 }
@@ -205,7 +216,7 @@ inline void keep_draw_board(CelebFrame &f, const KeepGame &g, const KeepRun &r, 
     const uint32_t ink = blink ? 0x000000 : keep_ink(rgb);
     // The name cut to whole letters where the bar is short, clear of the serve mark
     char name[kKeepNameMax + 1];
-    snprintf(name, sizeof(name), "%s", g.name[i]);
+    keep_caps(name, sizeof(name), g.name[i]);
     const int room = b1 - b0 + 1 - (g.rules().serve ? 7 : 1);
     KeepFont nf = l.name;
     if (nf.h == 16 && keep_text_w(name, nf) > room)
@@ -308,7 +319,8 @@ inline void keep_draw_help(CelebFrame &f, const KeepGame &g) {
   const bool wide = f.w >= 128;
   const int half = f.w / 2;
   const char *night = g.rounds() ? (wide ? "NIGHT: end round" : "NIGHT: round") : "NIGHT: clock";
-  keep_text_mid(f, 0, f.w - 1, top + 1, wide ? g.rules().name : g.rules().small, wide ? kKeepF12 : kKeepF8, kKeepGold);
+  const char *name = g.called()[0] != '\0' ? g.called() : wide ? g.rules().name : g.rules().small;
+  keep_text_mid(f, 0, f.w - 1, top + 1, name, wide ? kKeepF12 : kKeepF8, kKeepGold);
   for (int i = 0; i < 2; i++) {
     const int x0 = i * half, x1 = x0 + half - 1;
     char s[12];
@@ -352,7 +364,8 @@ inline uint32_t keep_picture_key(const KeepGame &g, const KeepRun &r, uint32_t n
 
 // The win's words over the frame the celebration just drew.
 inline void keep_draw_win(CelebFrame &f, const KeepGame &g) {
-  char line[24], score[12];
+  char line[24], score[12], name[kKeepNameMax + 1];
+  keep_caps(name, sizeof(name), g.name[g.winner]);
   snprintf(score, sizeof(score), "%u-%u", (unsigned) g.score[g.winner], (unsigned) g.score[1 - g.winner]);
   const int top = (f.h - 64) / 2;
   // Black round each letter keeps the words clear of the confetti.
@@ -365,11 +378,11 @@ inline void keep_draw_win(CelebFrame &f, const KeepGame &g) {
     keep_text(f, x, y, s, font, rgb, scale);
   };
   if (f.w >= 128) {
-    snprintf(line, sizeof(line), "%s WINS!", g.name[g.winner]);
+    snprintf(line, sizeof(line), "%s WINS!", name);
     edged(top + 8, line, keep_text_w(line, kKeepF16) <= f.w - 2 ? kKeepF16 : kKeepF12, kKeepWhite, 1);
     edged(top + 28, score, kKeepF16, kKeepGold, 2);
   } else {
-    edged(top + 5, g.name[g.winner], keep_text_w(g.name[g.winner], kKeepF12) <= 62 ? kKeepF12 : kKeepF8, kKeepWhite, 1);
+    edged(top + 5, name, keep_text_w(name, kKeepF12) <= 62 ? kKeepF12 : kKeepF8, kKeepWhite, 1);
     edged(top + 19, "WINS!", kKeepF12, kKeepWhite, 1);
     edged(top + 39, score, kKeepF16, kKeepGold, 1);
   }

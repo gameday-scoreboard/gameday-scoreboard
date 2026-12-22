@@ -277,24 +277,102 @@ button { font: inherit; color: inherit; }
 .saycard { margin-top: 14px; }
 .keepcard { margin-top: 14px; }
 .panes .pane > .keepcard:first-child { margin: 0 0 14px; }
-.keephead { display: flex; align-items: baseline; gap: 10px; padding-top: 10px; }
-.keephead span { flex: 1; text-align: right; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
-.keepsides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
-.keepside { background: var(--well); border-radius: 10px; overflow: hidden; text-align: center; }
-.keepbar { font-weight: 700; padding: 6px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.keepscore { font-size: 72px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; }
-.keepscore.lost { color: var(--muted); }
-.keepunder { color: var(--muted); font-size: 13px; }
-.keeppad { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; }
-.keeppad .btn { min-height: 52px; font-size: 20px; font-weight: 700; touch-action: manipulation; }
-.keeppad .keepadd:first-child { grid-column: 1 / -1; min-height: 64px; font-size: 26px; }
-.keeppad .keepback { color: var(--muted); }
-.keepacts { flex-wrap: wrap; }
-.keepname { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; }
-.card .keepname .field { flex: 1 1 120px; width: auto; margin: 0; }
-.keepdots { display: flex; gap: 6px; }
-.keepdot { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line); padding: 0; cursor: pointer; }
-.keepdot.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
+/* The scorekeeper, over the whole page: one screen, big enough to tap from a lawn chair */
+.keeper { position: fixed; inset: 0; z-index: 9; background: var(--bg); overflow: auto; overscroll-behavior: contain; }
+body.keeping { overflow: hidden; }
+body.keeping .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)); }
+.keeper button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.keeper button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.keeper h2 { font-size: 24px; line-height: 1.15; margin: 6px 0 12px; }
+.keeper h3 { font-size: 15px; margin: 12px 0 4px; }
+.keeper .btn { border-radius: 14px; min-height: 48px; font-size: 16px; font-weight: 700; }
+.keeper .btn small { display: block; font-size: 14px; font-weight: 500; }
+.keeper .btn:disabled { opacity: .45; cursor: default; }
+.kapp { min-height: 100%; max-width: 620px; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; padding: env(safe-area-inset-top) 14px env(safe-area-inset-bottom); }
+.kbar { display: flex; align-items: center; gap: 8px; min-height: 52px; }
+.kbar b { flex: 1; min-width: 0; text-align: center; font-size: 16px; font-variant-numeric: tabular-nums; outline: none; }
+.kbar span { width: 44px; }
+.kbar .btn { min-height: 40px; padding: 4px 14px; }
+.kback { width: 44px; height: 44px; border: 0; background: none; padding: 10px; }
+.kback svg, .kpen { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.kpen { width: 18px; height: 18px; flex: none; }
+.ktwo, .ktiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ktwo > *, .ktiles > * { min-width: 0; }
+/* A side: its name is a button with a pencil on it */
+.kname { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 40px; padding: 4px 10px; border: 1px solid; border-radius: 10px; background: rgba(0,0,0,.14); color: var(--k); font-size: 17px; font-weight: 700; }
+.kname span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kplate { border-radius: 14px; padding: 6px 6px 4px; background: var(--c); color: var(--k); text-align: center; }
+.kplate b { display: block; margin-top: 4px; font-size: 58px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.kplate > span { display: block; min-height: 19px; font-size: 13px; font-weight: 600; }
+/* Scored point by point: the side itself is the button */
+.khalf { width: 100%; min-height: 38vh; margin-top: 2px; border: 0; border-radius: 0 0 18px 18px; background: var(--c); color: var(--k); display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; }
+.khalf:active { filter: brightness(1.15); }
+.khalf b { font-size: clamp(84px, 26vw, 150px); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.khalf span { font-size: 15px; font-weight: 600; }
+.khalf:not(:first-child) { min-height: 38vh; }
+.ktwo > div > .kname { border-color: transparent; border-radius: 18px 18px 0 0; background: var(--c); min-height: 52px; font-size: 20px; }
+.ktwo > .kplate > .kname { border-color: currentColor; border-radius: 10px; background: rgba(0,0,0,.14); min-height: 40px; font-size: 17px; }
+.kextra { display: flex; gap: 8px; margin-top: 8px; }
+.kextra button { flex: 1; min-height: 54px; border: 2px solid var(--c); border-radius: 12px; background: var(--panel); font-size: 20px; font-weight: 800; }
+.kclock { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 10px; }
+.kclock b { font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; }
+/* Scored in rounds: the board, and the bags on it */
+.ksay { text-align: center; margin: 8px 0 6px; min-height: 22px; }
+.kfixing { margin: 10px 0 0; padding: 8px; border-radius: 12px; background: var(--panel-2); text-align: center; font-weight: 650; }
+.kbwrap { display: flex; flex-direction: column; align-items: center; }
+.kboard { position: relative; width: min(100%, calc(clamp(196px, 34vh, 360px) * .678)); aspect-ratio: 160 / 236; }
+.kboard > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.kboard button { position: absolute; padding: 0; border: 0; background: none; }
+.kface { inset: 0; border-radius: 12px; }
+.kboard .khole { left: 25%; top: 6%; width: 50%; height: 35%; border-radius: 50%; }
+.khole b { display: inline-block; width: 1.7em; border-radius: .4em; background: var(--c); color: var(--k); font-size: 24px; line-height: 1.7; }
+.kbag { width: 25%; height: 17%; }
+.kbag svg { display: block; width: 100%; height: 100%; }
+.kboard .kless { left: 68%; top: 5%; width: 32%; height: 21%; display: grid; place-items: center; }
+.kless i { width: 32px; height: 32px; border-radius: 50%; border: 1px solid #fff; background: #111827; color: #fff; font: 700 22px/29px sans-serif; }
+.ksum { padding: 4px 0 2px; font-size: 15px; font-weight: 650; }
+.krounds { list-style: none; margin: 0 0 16px; padding: 0; }
+.krounds button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 4px 2px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; }
+.krounds i { width: 14px; height: 14px; flex: none; border: 1px solid var(--line); border-radius: 4px; }
+.krounds span { flex: 1; }
+.krounds em { font-style: normal; font-weight: 600; color: var(--accent); }
+/* What to do next, always in reach of a thumb */
+.kfoot { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 16px 0 12px; background: linear-gradient(transparent, var(--bg) 14px); }
+.kfoot p { flex: 1; margin: 0; color: var(--muted); }
+.kundo { align-self: stretch; padding: 8px 18px; }
+.keeper .kgo { flex: 1; min-height: 60px; font-size: 18px; line-height: 1.2; }
+.kagain { margin-bottom: 14px; padding: 10px; }
+.ktile { padding: 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); text-align: left; }
+.ktile.last { border-color: var(--accent); }
+.ktile svg { display: block; width: 100%; height: 74px; margin-bottom: 6px; }
+.ktile b { display: block; font-size: 17px; }
+.ktile small { color: var(--muted); font-size: 14px; }
+.ktiles { padding-bottom: 20px; }
+.kwho { margin-bottom: 10px; padding: 12px; border-left: 10px solid var(--c, var(--line)); border-radius: 16px; background: var(--panel); }
+.kwho label { color: var(--muted); font-size: 14px; }
+.kwho .field { width: 100%; min-height: 48px; margin: 2px 0 0; font-size: 20px; font-weight: 700; }
+.kdots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 10px; justify-items: center; }
+.kdots button { width: 32px; height: 32px; margin: 4px 0; border: 1px solid rgba(128,128,128,.6); border-radius: 50%; padding: 0; }
+.kdots [aria-pressed=true] { box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--text); }
+.kseg { display: flex; gap: 8px; }
+.kseg button { flex: 1; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-weight: 700; }
+.kseg [aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.keeper .krules { align-self: flex-start; min-height: 44px; font-size: 15px; }
+.kmore { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; }
+.kwin { flex: 1; display: flex; flex-direction: column; margin: 0 -14px; padding: 24px 20px 16px; background: var(--c); color: var(--k); text-align: center; }
+.keeper .kwin h2 { margin: auto 0 0; font-size: 40px; overflow-wrap: anywhere; outline: none; }
+.kfinal { font-size: 68px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.kwin p { margin: 4px 0 auto; }
+.kwin .btn { margin-top: 10px; border-color: transparent; background: rgba(0,0,0,.22); color: inherit; }
+.keeper .kwin .kgo { flex: none; background: #fff; color: #111; }
+.ksheet { position: fixed; inset: 0; z-index: 3; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.6); }
+.ksheet > div { width: 100%; max-width: 560px; max-height: 92%; overflow: auto; box-sizing: border-box; padding: 16px 16px calc(22px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: var(--panel); }
+.ksheet p { margin: 0 0 12px; color: var(--muted); }
+.ksheet .btn { display: block; width: 100%; margin-top: 8px; text-align: left; }
+.ksheet .btn small { color: var(--muted); }
+.ksheet .kmid { text-align: center; }
+.ksheet .kaddr { color: var(--text); font-size: 18px; font-weight: 700; overflow-wrap: anywhere; user-select: all; }
+@media (min-width: 900px) { .ksheet { align-items: center; } .ksheet > div { border-radius: 20px; } }
 @media (max-width: 560px) { .grid { columns: 1; } .team img { width: 64px; height: 64px; } .score { font-size: 42px; } .mid { min-width: 120px; } }
 .card > h2 { font-size: 20px; margin: 8px 4px; }
 .cbody { background: var(--panel); border-radius: var(--radius); padding: 4px 16px 10px; }

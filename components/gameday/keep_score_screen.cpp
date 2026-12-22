@@ -39,7 +39,7 @@ constexpr uint32_t kKeepAskPagesMs = 250;
 
 void GamedayComponent::load_keep_() {
   KeepScreen &k = this->keep_;
-  k.pref = global_preferences->make_preference<KeepGame>(fnv1_hash("gameday_keep_v1"));
+  k.pref = global_preferences->make_preference<KeepGame>(fnv1_hash("gameday_keep_v2"));
   if (!k.pref.load(&k.g) || !::espn::keep_valid(k.g))
     ::espn::keep_defaults(k.g);
   // A game a power cut or an update broke off comes back as it was saved,
@@ -76,34 +76,32 @@ void GamedayComponent::keep_changed_() {
 void GamedayComponent::handle_keep_(AsyncWebServerRequest *request) {
   KeepScreen &k = this->keep_;
   const char *why = nullptr;
-  char body[::espn::kKeepJsonMax];
   if (request->method() == HTTP_POST) {
-    static const char *const kNames[] = {"do", "game", "to", "by", "mins", "side", "n", "left", "right", "lc", "rc", "at", "on"};
-    std::string v[13];
-    const char *p[13];
-    for (int i = 0; i < 13; i++) {
-      v[i] = request->arg(kNames[i]);
+    std::string v[::espn::kKeepArgCount];
+    const char *p[::espn::kKeepArgCount];
+    for (size_t i = 0; i < ::espn::kKeepArgCount; i++) {
+      v[i] = request->arg(::espn::kKeepArgNames[i]);
       p[i] = v[i].empty() ? nullptr : v[i].c_str();
     }
-    const ::espn::KeepArgs a{p[0], p[1], p[2], p[3], p[4], p[5], p[6], {p[7], p[8]}, {p[9], p[10]}, p[11], p[12]};
+    const ::espn::KeepArgs a = ::espn::keep_args(p);
     std::lock_guard<std::mutex> lock(k.mutex);
     const bool was_on = k.g.on;
-    why = ::espn::keep_request(k.g, k.run, a, millis());
+    why = ::espn::keep_request(k.g, k.run, k.undo, a, millis());
     if (why == nullptr && k.g.on && (!was_on || v[0] == "start"))
       k.light.store(true);
   }
   if (why != nullptr) {
-    snprintf(body, sizeof(body), "{\"error\":\"%s\"}", why);
-    request->send(400, "application/json", body);
+    snprintf(k.json, sizeof(k.json), "{\"error\":\"%s\"}", why);
+    request->send(400, "application/json", k.json);
     return;
   }
   {
     std::lock_guard<std::mutex> lock(k.mutex);
-    ::espn::keep_json(body, sizeof(body), k.g, k.run, millis());
+    ::espn::keep_json(k.json, sizeof(k.json), k.g, k.run, k.undo, millis());
   }
   if (request->method() == HTTP_POST)
     this->keep_changed_();
-  request->send(200, "application/json", body);
+  request->send(200, "application/json", k.json);
 }
 
 void GamedayComponent::keep_start_remote_() {
@@ -112,6 +110,7 @@ void GamedayComponent::keep_start_remote_() {
     std::lock_guard<std::mutex> lock(k.mutex);
     const uint32_t now = millis();
     ::espn::keep_start_again(k.g, k.run, now);
+    k.undo.n = 0;
     k.run.help_ms = now == 0 ? 1 : now;
   }
   k.light.store(true);
@@ -136,7 +135,7 @@ bool GamedayComponent::keep_remote(uint8_t button) {
     return true;
   }
   std::lock_guard<std::mutex> lock(k.mutex);
-  if (!::espn::keep_press(k.g, k.run, button, millis()))
+  if (!::espn::keep_press(k.g, k.run, k.undo, button, millis()))
     return false;
   this->keep_changed_();
   return true;

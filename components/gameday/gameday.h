@@ -1111,12 +1111,15 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Keep score (keep_score.h, keep_score_screen.cpp), in PSRAM like the
   // setup screen: only the reference is in internal RAM.
   struct KeepScreen {
-    // g and run: the web server task (handle_keep_) and the main loop (the
+    // g, run and undo: the web server task (handle_keep_) and the main loop (the
     // remote, the clock) both read and change them, under mutex. The atomics
     // are set by either. Everything else is the main loop's only.
     std::mutex mutex;
     ::espn::KeepGame g;
     ::espn::KeepRun run;
+    ::espn::KeepUndo undo;
+    // The answer being sent: the web server task's only, and too big for its stack.
+    char json[::espn::kKeepJsonMax];
     std::atomic<bool> changed{false};  // somebody changed it: draw, and save soon
     std::atomic<uint32_t> changed_ms{0};
     std::atomic<bool> light{false};  // light a dark panel for it
