@@ -65,8 +65,8 @@ static void test_notes() {
   TeamNote out = beat(7, 42, c), in;
   out.ask = true;
   size_t n = note_write(out, ours, buf);
-  // A note is one small packet: 24 of header, 22 of claim, the name, 8 of signature.
-  CHECK(n == 24 + 22 + 1 + 3 + 8);
+  // A note is one small packet: 24 of header, 22 of claim, the name, 10 of another panel, 8 of signature.
+  CHECK(n == 24 + 22 + 1 + 3 + 10 + 8);
   CHECK(note_read(buf, n, ours, in) == NoteRead::OK);
   CHECK(in.kind == NoteKind::BEAT && in.from == panel(7) && in.time == (uint32_t) kNow && in.seq == 42 && in.ask);
   CHECK(in.claim == c && std::string(in.name) == "Den");
@@ -216,6 +216,57 @@ static void test_straight_to_a_panel() {
   CHECK(t.at(0).addr == 0x0A01A8C0);
   t.hear(beat(1, 2, claim(9, 100)), 2500, kNow + 1, 0x0C01A8C0);
   CHECK(t.at(0).addr == 0x0C01A8C0);
+}
+
+// 192.168.1.<last> as a socket has it.
+static uint32_t home(uint8_t last) {
+  const uint8_t b[4] = {192, 168, 1, last};
+  uint32_t a;
+  memcpy(&a, b, 4);
+  return a;
+}
+
+// Panels 1 and 2 are on an access point that passes no broadcast on; panel 3
+// hears both and tells each of the other.
+static void test_introduced() {
+  Teammates three;
+  three.me = panel(3);
+  three.hear(beat(1, 1, claim(9, 100)), 1000, kNow, home(11));
+  three.hear(beat(2, 1, claim(8, 100)), 1000, kNow, home(12));
+  TeamNote a = beat(3, 1, claim(7, 100)), b = beat(3, 2, claim(7, 100));
+  three.tell(a, 0);
+  three.tell(b, 1);
+  CHECK(a.other == panel(1) && a.other_addr == home(11) && b.other == panel(2) && b.other_addr == home(12));
+  uint8_t out[kNoteMax];
+  TeamNote read;
+  const TeamKey key = team_key("");
+  CHECK(note_read(out, note_write(b, key, out), key, read) == NoteRead::OK);
+  CHECK(read.other == panel(2) && read.other_addr == home(12));
+
+  Teammates one;
+  one.me = panel(1);
+  CHECK(one.hello(a, home(13)) == 0);         // that's this panel
+  CHECK(one.hello(b, home(13)) == home(12));  // says hello to panel 2
+  one.hear(beat(2, 5, claim(8, 100)), 1000, kNow, home(12));
+  CHECK(one.hello(b, home(13)) == 0);  // which answered
+  // Nowhere but beside the teller: not on another network, not to every device at once.
+  Teammates new_one;
+  new_one.me = panel(4);
+  TeamNote bad = b;
+  const uint8_t away[4] = {8, 8, 8, 8};
+  memcpy(&bad.other_addr, away, 4);
+  CHECK(new_one.hello(bad, home(13)) == 0);
+  bad.other_addr = home(255);
+  CHECK(new_one.hello(bad, home(13)) == 0);
+  bad.other_addr = 0xFFFFFFFFu;
+  CHECK(new_one.hello(bad, home(13)) == 0);
+  bad.other_addr = 0;
+  CHECK(new_one.hello(bad, home(13)) == 0);
+  // Alone there is nobody to tell of.
+  Teammates alone;
+  TeamNote c = beat(1, 1, claim(9, 100));
+  alone.tell(c, 7);
+  CHECK(c.other_addr == 0);
 }
 
 static void test_strangers() {
@@ -544,6 +595,7 @@ int main() {
   test_who_keeps();
   test_coming_and_going();
   test_straight_to_a_panel();
+  test_introduced();
   test_strangers();
   test_scores();
   test_other_side();

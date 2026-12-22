@@ -12,7 +12,8 @@
 // no words that reach the screen: a team is an ESPN id this panel looks up in
 // its own table. The worst a made-up note does is send the panel to another
 // live game or play a real team's celebration, at most one every
-// kTeamCelebGapMs. A Team word keeps other people's panels out: notes are
+// kTeamCelebGapMs, or have it send one small packet a beat to an address on
+// its own network (Teammates::hello). A Team word keeps other people's panels out: notes are
 // signed with it and one signed with another word is dropped.
 //
 // Pure logic, no ESPHome includes, so the host tests cover all of it. The
@@ -84,10 +85,11 @@ constexpr uint32_t kTeamBeatMs = 1500;        // how often a panel says what it 
 // of 12 took somebody for gone 17 times in five minutes. A panel shutting
 // down says so and isn't waited for.
 constexpr uint32_t kTeamGoneMs = 16000;
-// Broadcasts aren't sent again when Wi-Fi loses them, and on an access point
-// that doesn't pass them on only some panels hear them at all. So a note also
-// goes straight to each panel heard: a beat to a third of them each time, news
-// and scores to them all.
+// Broadcasts aren't sent again when Wi-Fi loses them, and some access points
+// don't pass them on at all: on 2026-12-22 three panels on one (a UniFi U7
+// Pro XGS) never heard each other in an hour. So a note also goes straight to
+// each panel heard: a beat to a third of them each time, news and scores to
+// them all.
 constexpr uint32_t kTeamDirectBeats = 3;
 constexpr uint32_t kTeamSendGapMs = 200;      // never two notes closer than this
 constexpr int64_t kTeamSkewS = 30;            // a note from further off this panel's clock is old, or a replay
@@ -192,6 +194,11 @@ struct TeamNote {
   bool ask{false};   // it just joined: answer now instead of at the next beat
   GameClaim claim;   // BEAT
   char name[kNickMax + 1]{};  // BEAT: for the device page, as it came (Teammates::name cleans it)
+  // BEAT: another panel the sender hears, and where (IPv4, network order; 0
+  // for none). An access point that passes no broadcast on keeps two panels
+  // from ever hearing each other, and a third one that hears both tells them.
+  PanelId other;
+  uint32_t other_addr{0};
   TeamScore score;   // SCORE
   bool ours{false};    // SCORE: the owner's team, for every panel. Else only for one that follows it
   uint16_t age_ms{0};  // SCORE: how long ago the sender celebrated it, so a later copy starts nothing late
@@ -274,7 +281,7 @@ inline TeamKey team_key(const std::string &word) {
 // signature over all of it in the last 8 bytes. Later firmware may add
 // fields before the signature; this version reads past them. A change that
 // can't be read that way takes a new version, which this one doesn't answer.
-constexpr size_t kNoteMax = 96;
+constexpr size_t kNoteMax = 104;
 constexpr uint32_t kNoteMagic = 0x55544447;  // "GDTU"
 
 inline size_t note_write(const TeamNote &t, const TeamKey &key, uint8_t (&out)[kNoteMax]) {
@@ -299,6 +306,9 @@ inline size_t note_write(const TeamNote &t, const TeamKey &key, uint8_t (&out)[k
     w.u(n, 1);
     for (size_t i = 0; i < n; i++)
       w.u((uint8_t) t.name[i], 1);
+    for (uint8_t b : t.other.b)
+      w.u(b, 1);
+    w.u(t.other_addr, 4);
   } else if (t.kind == NoteKind::SCORE) {
     w.u((uint8_t) t.score.kind, 1);
     w.u(t.score.league, 1);
@@ -354,6 +364,9 @@ inline NoteRead note_read(const uint8_t *in, size_t len, const TeamKey &key, Tea
       return NoteRead::NOT_OURS;
     for (size_t i = 0; i < n; i++)
       t.name[i] = (char) r.u(1);
+    for (uint8_t &b : t.other.b)
+      b = (uint8_t) r.u(1);
+    t.other_addr = (uint32_t) r.u(4);
   } else if (kind == (uint8_t) NoteKind::SCORE) {
     t.kind = NoteKind::SCORE;
     const uint8_t k = (uint8_t) r.u(1);
@@ -477,6 +490,29 @@ class Teammates {
   // Whether beat number n goes straight to panel i as well.
   bool direct(size_t i, uint32_t n) const {
     return this->peers_[i].addr != 0 && (i + n) % kTeamDirectBeats == 0;
+  }
+
+  // Beat number n tells of one panel this one hears, each in turn.
+  void tell(TeamNote &t, uint32_t n) const {
+    if (this->n_ == 0)
+      return;
+    const Peer &p = this->peers_[n % this->n_];
+    t.other = p.id;
+    t.other_addr = p.addr;
+  }
+  // Where to say hello after a note from addr that told of another panel: 0
+  // when this one hears it already. Only to an address beside the teller's
+  // own, so a note can't have panels send anywhere else.
+  uint32_t hello(const TeamNote &t, uint32_t addr) const {
+    uint8_t to[4], from[4];
+    memcpy(to, &t.other_addr, 4);
+    memcpy(from, &addr, 4);
+    if (t.other_addr == 0 || t.other == this->me || memcmp(to, from, 2) != 0 || to[3] == 0 || to[3] == 255)
+      return 0;
+    for (size_t i = 0; i < this->n_; i++)
+      if (this->peers_[i].id == t.other)
+        return 0;
+    return t.other_addr;
   }
 
   // Panels not heard for kTeamGoneMs are gone. True when one was.

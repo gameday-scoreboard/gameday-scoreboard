@@ -46,6 +46,7 @@ struct GamedayComponent::TeamRun {
   uint32_t sent_ms{0};    // the last note of any kind
   uint32_t seq{0};
   uint32_t beats{0};      // sent since boot, for whose turn it is to get one straight
+  uint32_t hello{0};      // a panel another one told of: the next note goes there too
   bool ask{false};        // the next beat asks the others to answer
   bool news{false};       // something to say before the next beat is due
   bool extra{false};      // every live game is another panel's: this one shows finals
@@ -180,13 +181,18 @@ void GamedayComponent::team_send_(::espn::TeamNote &note, bool all) {
     t->unsent = true;
     ESP_LOGW(TAG, "Team up: a note didn't go out (errno %d)", errno);
   }
+  struct sockaddr_in one {};
+  one.sin_family = AF_INET;
+  one.sin_port = htons(::espn::kTeamPort);
   for (size_t i = 0; i < t->mates.size(); i++) {
     if (t->mates.at(i).addr == 0 || (!all && !t->mates.direct(i, t->beats)))
       continue;
-    struct sockaddr_in one {};
-    one.sin_family = AF_INET;
-    one.sin_port = htons(::espn::kTeamPort);
     one.sin_addr.s_addr = t->mates.at(i).addr;
+    t->sock->sendto(buf, n, 0, (struct sockaddr *) &one, sizeof(one));
+  }
+  if (t->hello != 0) {
+    one.sin_addr.s_addr = t->hello;
+    t->hello = 0;
     t->sock->sendto(buf, n, 0, (struct sockaddr *) &one, sizeof(one));
   }
   t->sent_ms = millis();
@@ -243,6 +249,8 @@ void GamedayComponent::team_hear_(uint32_t now, int64_t epoch) {
       continue;
     if (note.ask)
       t->news = true;
+    if (const uint32_t to = t->mates.hello(note, who.sin_addr.s_addr); to != 0)
+      t->hello = to;
     if (heard == ::espn::Teammates::Heard::CHANGED)
       t->dirty = t->changed = true;
     if (t->mates.size() != before)
@@ -412,7 +420,7 @@ void GamedayComponent::team_tick_() {
     strncpy(note.name, this->team_name_(), ::espn::kNickMax);
     t->ask = t->news = false;
     t->beat_ms = now;
-    t->beats++;
+    t->mates.tell(note, t->beats++);
     this->team_send_(note, all);
   }
 }

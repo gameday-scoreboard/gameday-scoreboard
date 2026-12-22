@@ -57,9 +57,13 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     const size_t wrote = note_write(n, key, again);
     TeamNote back;
     require(note_read(again, wrote, key, back) == NoteRead::OK && back.claim == n.claim && back.kind == n.kind &&
-                back.score.other == n.score.other && back.age_ms == n.age_ms && back.ours == n.ours,
+                back.score.other == n.score.other && back.age_ms == n.age_ms && back.ours == n.ours &&
+                back.other == n.other && back.other_addr == n.other_addr,
             "a note that doesn't read back");
-    mates.hear(n, now, (int64_t) n.time);
+    const uint32_t from = 0x0A01A8C0;
+    const uint32_t to = mates.hello(n, from);
+    require(to == 0 || (to & 0xFFFF) == (from & 0xFFFF), "a hello to another network");
+    mates.hear(n, now, (int64_t) n.time, from);
     require(mates.size() <= kTeamPeers, "more panels than the list holds");
     for (size_t i = 0; i < mates.size(); i++)
       for (char c : std::string(mates.name(i)))
