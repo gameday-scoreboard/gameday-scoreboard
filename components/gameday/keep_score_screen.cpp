@@ -192,7 +192,7 @@ void GamedayComponent::keep_tick_() {
     if (k.night)
       this->night_resume();
     k.night = false;
-    if (!this->show_now_up())
+    if (!this->over_up())
       this->fire_action_("show_now_done");
     return;
   }

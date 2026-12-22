@@ -161,7 +161,7 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 
 | Key | Values | Sets |
 | --- | --- | --- |
-| `cards` | Cards and `1` or `0`, like `news:1,clock:0` | Turns cards on or off in **Between games**. The cards are `next`, `clock`, `countdown`, `custom`, `message`, `picture`, `gameleaders`, `top25`, `schedule`, `seasonrecap`, `news`, `weather`, `gamedaycard` and `golf`. Cards left out keep their setting. |
+| `cards` | Cards and `1` or `0`, like `news:1,clock:0` | Turns cards on or off in **Between games**. The cards are `next`, `clock`, `countdown`, `custom`, `message`, `picture`, `gameleaders`, `top25`, `schedule`, `seasonrecap`, `news`, `weather`, `gamedaycard`, `golf` and `pet`. Cards left out keep their setting. |
 | `cdname` | Text | The date countdown's name. |
 | `cddate` | A date, like `2026-12-25`, or empty | The date countdown's day. Empty clears it. |
 | `msg` | Text | The message card's text. Each line is an entry; send a line break as `%0A`. Empty clears it. |
@@ -224,7 +224,7 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 | `beta` | `1` or `0` | **Follow beta**. Beta versions are test builds for test panels; leave it off. |
 | `hook` | An `http` address, or empty | The web address the game events are posted to. See [Game events](/using/game-events/). |
 | `pregame` | Minutes, `0` to `120` | The heads-up event before the start. `0` sends none. |
-| `remote1`, `remote2`, `remote3`, `remote4` | `fav`, `all`, `none`, `live`, `scoreboard`, `clock`, `smartboard`, `keep`, `team:nfl:6`, `list:<name>`, `sport:<sport>` and more | What each WiZmote button does. Easiest to set on the device page; `remote` in `/gameday/state` shows each button's value. |
+| `remote1`, `remote2`, `remote3`, `remote4` | `fav`, `all`, `none`, `live`, `scoreboard`, `clock`, `smartboard`, `keep`, `pet`, `team:nfl:6`, `list:<name>`, `sport:<sport>` and more | What each WiZmote button does. Easiest to set on the device page; `remote` in `/gameday/state` shows each button's value. |
 | `fxlists` | Like `Party=Matrix\|Party\|128\|128\|15,@shuffle` | Your effect playlists: a name, then each effect as effect, palette, speed, intensity and seconds split by `\|`, and `@shuffle` to shuffle. Playlists are split by `;`. |
 | `fxlist` | `0` to `4` | Plays an effect playlist from the top, counting from 1. `0` stops it. |
 
@@ -290,6 +290,27 @@ curl -X POST -d "do=start&game=cornhole&left=Dad&right=Uncle%20Ray" "http://PANE
 
 ```powershell
 Invoke-RestMethod -Method Post -Body "do=start&game=cornhole&left=Dad&right=Uncle%20Ray" "http://PANEL-IP/gameday/keep"
+```
+
+## Fed the dog: `/gameday/pet`
+
+`GET /gameday/pet` is the day's meals ([Fed the dog](/using/fed-the-dog/)) as JSON: whether it's `on`, the `name`, `now`, the meal it's time for (0 is the first, -1 while the panel doesn't know the time), and the `meals`, each with its `name` and `at`, the minute of the day it was given, or -1 for not yet. `/gameday/state` has the same under `pet`.
+
+`POST /gameday/pet` changes it, and answers with the meals after the change. A request it refuses answers `400` with an `error` that says why, and changes nothing.
+
+| `do` | What it does |
+| --- | --- |
+| `fed` | Marks the meal it's time for as given now, or the one in `meal`. A meal already given keeps its time, and the panel says **ALREADY FED**. |
+| `undo` | Takes `meal` back. |
+| `set` | Sets `name`, up to 10 letters, and `meals`, 1 to 3 a day. |
+| `off` | Puts it away and forgets today's meals. |
+
+```sh
+curl -X POST -d "do=fed" "http://PANEL-IP/gameday/pet"
+```
+
+```powershell
+Invoke-RestMethod -Method Post -Body "do=fed" "http://PANEL-IP/gameday/pet"
 ```
 
 ## Wi-Fi networks: `/gameday/wifi`

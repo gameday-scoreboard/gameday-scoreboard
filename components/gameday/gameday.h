@@ -80,10 +80,12 @@
 #include "line_score.h"
 #include "live_scan.h"
 #include "message.h"
+#include "pet_meals.h"
 #include "news.h"
 #include "season.h"
 #include "night.h"
 #include "playlists.h"
+#include "top_canvas.h"
 #include "tourney.h"
 #include "walk.h"
 #include "win_chart.h"
@@ -323,6 +325,8 @@ class GamedaySelect : public select::Select, public Component {
 //   POST /gameday/preview/stop       ends it now
 //   GET, POST /gameday/keep          Keep score (keep_score.h): the game as it is, and
 //                                    do=start, add, round, clock ... to change it
+//   GET, POST /gameday/pet           Fed the dog (pet_meals.h): the day's meals, and do=fed,
+//                                    undo, set or off to change them
 //   GET  /gameday/screen?seq=N       the screen as drawn (screen_mirror.h): RGB565 little-endian,
 //                                    X-Frame-Size "WxH", X-Frame-Seq; 204 when seq is still the
 //                                    latest, 409 while the copying starts (asking starts it, and
@@ -870,6 +874,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   }
   bool keep_remote(uint8_t button);
   void keep_busy(bool busy) { this->keep_.busy = busy; }
+  // Fed the dog (pet_meals.h) is on the panel, over every page.
+  bool pet_up() const { return this->pet_.up; }
+  // Something somebody asked for is over the pages, so an effect under it waits.
+  bool over_up() const { return this->over_up_but_pet_() || this->pet_up(); }
   // The controller the build is for (gameday-common.yaml, ${variant}):
   // waveshare or moonhub75. The state's "board".
   void set_board(const char *board) { this->board_ = board; }
@@ -1147,6 +1155,41 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void keep_draw_(const ::espn::KeepGame &g, const ::espn::KeepRun &r, uint32_t now, bool changed);
   void keep_down_();
   void keep_show_end_();
+  // Fed the dog (pet_meals.h, pet_screen.cpp), in PSRAM like Keep score.
+  struct PetScreen {
+    // g: the web server task (handle_pet_) and the main loop (the remote, a
+    // new day) both read and change it, under mutex. The atomics are set by
+    // either. Everything else is the main loop's only.
+    std::mutex mutex;
+    ::espn::PetMeals g;
+    std::atomic<bool> on{false};       // g.on
+    std::atomic<bool> changed{false};  // save it, and draw it again
+    std::atomic<uint8_t> say{0};       // PetSay: a press for the panel to answer
+    ESPPreferenceObject pref;
+    bool up{false};
+    ::espn::PetSay said{::espn::PetSay::NONE};  // the press it is up for, NONE for its turn between games
+    // A press lit a dark panel, and how the panel was
+    bool lit{false}, night{false}, night_dark{false}, asleep{false};
+    uint32_t since_ms{0};  // when it last went up or down
+    uint32_t tick_ms{0};
+    uint32_t drawn{0};  // pet_picture_key of the picture up, 0 for none
+#ifdef USE_LVGL
+    TopCanvas top;
+#endif
+  };
+  PetScreen &pet_{psram_object<PetScreen>()};
+  void load_pet_();
+  ::espn::PetClock pet_clock_() const;
+  size_t pet_json_(char *out, size_t size);
+  void pet_changed_(::espn::PetSay say);
+  void handle_pet_(AsyncWebServerRequest *request);
+  void pet_press_remote_();
+  void pet_tick_();
+  void pet_light_();
+  void pet_unlight_();
+  void pet_down_(uint32_t now);
+  void pet_draw_(const ::espn::PetMeals &g, const ::espn::PetClock &c, uint32_t now);
+  bool over_up_but_pet_() const { return this->show_now_up() || this->keep_up(); }
   // The favorites as fav_refs_all_() gives them, on the stack: the set
   // request path keeps them without a heap allocation.
   using FavRefs = std::array<::espn::TeamRef, FAV_MAX>;

@@ -29,6 +29,7 @@ On the scoreboard, the panel shows your teams' next games and takes turns with t
 - [Weather](/using/weather/): your town's forecast.
 - [Pictures](/using/pictures/): your own picture or animated GIF.
 - [Your own messages](/using/messages/): a message card between games, or a banner over the board.
+- [Fed the dog](/using/fed-the-dog/): whether the dog has eaten today.
 - [News headlines](/using/news/), [Schedule and season recap](/using/schedule/), [College Top 25](/using/top-25/) and [Golf leaderboards](/using/golf/).
 
 Your own countdown, the weather and the message card keep their turns while the clock or an effect is up, so the two mix.

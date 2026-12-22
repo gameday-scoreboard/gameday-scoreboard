@@ -275,7 +275,10 @@ button { font: inherit; color: inherit; }
 .grouph + .grid { margin-top: 8px; }
 .group:not(:has(.card:not([hidden]))) { display: none; }
 .saycard { margin-top: 14px; }
-.keepcard { margin-top: 14px; }
+.keepcard, .petcard { margin-top: 14px; }
+.petrow .btn { min-width: 84px; }
+.petrow.now label { font-weight: 700; }
+.card .ctl .petname { width: 150px; margin: 0; }
 .panes .pane > .keepcard:first-child { margin: 0 0 14px; }
 .keephead { display: flex; align-items: baseline; gap: 10px; padding-top: 10px; }
 .keephead span { flex: 1; text-align: right; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }

@@ -1959,7 +1959,14 @@ void test_remote() {
   a = remote_resolve(4, t, {}, {});
   SCHECK(a.kind == RemoteKind::KEEP && !a.gone && !remote_is_page((uint8_t) a.kind),
          "Keep score needs no favorites, and Showing stays as it is");
-  SCHECK(kRemoteKindLast == (uint8_t) RemoteKind::KEEP, "KEEP is the last kind a saved button can hold");
+
+  // pet, a meal marked given.
+  SCHECK(remote_parse("pet", t) && t.kind == 14 && remote_text(t) == "pet", "pet both ways");
+  SCHECK(!remote_parse("Pet", t) && !remote_parse("pet:", t), "only the word itself");
+  remote_parse("pet", t);
+  a = remote_resolve(1, t, {}, {});
+  SCHECK(a.kind == RemoteKind::PET && !a.gone && !remote_is_page((uint8_t) a.kind), "Fed the dog needs no favorites");
+  SCHECK(kRemoteKindLast == (uint8_t) RemoteKind::PET, "PET is the last kind a saved button can hold");
 
   // Button-only teams: the solo mask marks them among the favorites.
   const uint16_t solo = 1u << 3;  // favs[3], NHL 25

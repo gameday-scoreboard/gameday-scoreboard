@@ -184,7 +184,8 @@
     {"id": "news", "name": "News headlines", "on": false, "ok": true, "hint": ""},
     {"id": "weather", "name": "Weather", "on": true, "ok": true, "hint": "Set your town below first"},
     {"id": "gamedaycard", "name": "Game Day card", "on": false, "ok": true, "hint": ""},
-    {"id": "golf", "name": "Golf leaderboard", "on": true, "ok": true, "hint": "Pick a tour below, or follow a golfer"}
+    {"id": "golf", "name": "Golf leaderboard", "on": true, "ok": true, "hint": "Pick a tour below, or follow a golfer"},
+    {"id": "pet", "name": "Fed the dog", "on": true, "ok": true, "hint": "Set it up on Home first"}
   ],
   "town": "75019",
   "townguess": 1,
@@ -485,6 +486,15 @@
   },
   "keep": {
     "on": false
+  },
+  "pet": {
+    "on": true,
+    "name": "BISCUIT",
+    "now": 1,
+    "meals": [
+      {"name": "Breakfast", "at": 432},
+      {"name": "Dinner", "at": -1}
+    ]
   },
   "ages": {
     "wx_read_s": 312,
