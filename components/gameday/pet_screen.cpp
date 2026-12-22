@@ -131,7 +131,7 @@ void GamedayComponent::pet_tick_() {
     p.since_ms = now;
     p.drawn = 0;
     if (!p.up)
-      this->pet_light_();
+      this->light_panel_(p.lit);
     p.up = true;
   }
   // Its turn between games, by the message card's rules (message.h).
@@ -158,31 +158,29 @@ void GamedayComponent::pet_tick_() {
     this->pet_draw_(g, c, now);
 }
 
-// Lights a dark panel for the answer to a press, and notes how it was, for
-// pet_unlight_ to put back.
-void GamedayComponent::pet_light_() {
-  PetScreen &p = this->pet_;
-  p.lit = !this->display_on();
-  if (!p.lit)
+// Lights a dark panel for something somebody asked to see, and notes how it
+// was, for unlight_panel_ to put back. Fed the dog's and the timers'.
+void GamedayComponent::light_panel_(PanelLit &l) {
+  if (this->display_on())
     return;
-  p.night = this->night_holding();
-  p.night_dark = this->night_light_.off;
-  p.asleep = this->wake_state_.asleep;
+  l.lit = true;
+  l.night = this->night_holding();
+  l.night_dark = this->night_light_.off;
+  l.asleep = this->wake_state_.asleep;
   this->fire_action_("wake_on");  // gameday-common.yaml lights the panel
 }
 
-void GamedayComponent::pet_unlight_() {
-  PetScreen &p = this->pet_;
-  if (!p.lit)
+void GamedayComponent::unlight_panel_(PanelLit &l) {
+  if (!l.lit)
     return;
-  p.lit = false;
-  if (this->keep_up())
-    return;  // somebody started a game meanwhile
-  if (p.night)
+  l.lit = false;
+  if (this->own_screen_up_())
+    return;  // somebody started a game or a timer meanwhile
+  if (l.night)
     this->night_resume();
-  if (!p.night_dark && this->display_on())
+  if (!l.night_dark && this->display_on())
     this->fire_action_("wake_off");
-  if (p.asleep && this->wake_loaded_ && !this->display_on()) {
+  if (l.asleep && this->wake_loaded_ && !this->display_on()) {
     // After the game had it dark, and still does (set_power took the mark).
     this->wake_state_.asleep = true;
     this->save_wake_state_();
@@ -202,7 +200,7 @@ void GamedayComponent::pet_down_(uint32_t now) {
       this->fire_action_("show_now_done");
   }
 #endif
-  this->pet_unlight_();
+  this->unlight_panel_(p.lit);
 }
 
 void GamedayComponent::pet_draw_(const PetMeals &g, const PetClock &c, uint32_t now) {

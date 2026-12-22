@@ -224,7 +224,7 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 | `beta` | `1` or `0` | **Follow beta**. Beta versions are test builds for test panels; leave it off. |
 | `hook` | An `http` address, or empty | The web address the game events are posted to. See [Game events](/using/game-events/). |
 | `pregame` | Minutes, `0` to `120` | The heads-up event before the start. `0` sends none. |
-| `remote1`, `remote2`, `remote3`, `remote4` | `fav`, `all`, `none`, `live`, `scoreboard`, `clock`, `smartboard`, `keep`, `pet`, `team:nfl:6`, `list:<name>`, `sport:<sport>` and more | What each WiZmote button does. Easiest to set on the device page; `remote` in `/gameday/state` shows each button's value. |
+| `remote1`, `remote2`, `remote3`, `remote4` | `fav`, `all`, `none`, `live`, `scoreboard`, `clock`, `smartboard`, `keep`, `pet`, `timer`, `team:nfl:6`, `list:<name>`, `sport:<sport>` and more | What each WiZmote button does. Easiest to set on the device page; `remote` in `/gameday/state` shows each button's value. |
 | `fxlists` | Like `Party=Matrix\|Party\|128\|128\|15,@shuffle` | Your effect playlists: a name, then each effect as effect, palette, speed, intensity and seconds split by `\|`, and `@shuffle` to shuffle. Playlists are split by `;`. |
 | `fxlist` | `0` to `4` | Plays an effect playlist from the top, counting from 1. `0` stops it. |
 
@@ -290,6 +290,28 @@ curl -X POST -d "do=start&game=cornhole&left=Dad&right=Uncle%20Ray" "http://PANE
 
 ```powershell
 Invoke-RestMethod -Method Post -Body "do=start&game=cornhole&left=Dad&right=Uncle%20Ray" "http://PANEL-IP/gameday/keep"
+```
+
+## Timers: `/gameday/timer`
+
+`GET /gameday/timer` is the [timer](/using/timers/) as JSON: whether one is `on` and `running`, its `kind` (`timer`, `workout` or `poker`), its `phase` (`count`, `ready`, `work`, `rest`, `level` or `done`), the seconds `left` of it, the seconds `ago` it was done, the `round` or level, and the small `blind`. The rest is what the next one starts with: `name`, `quiet`, `secs`, `work`, `rest`, `rounds`, `mins` and `chip`. `/gameday/state` has the same under `timer`.
+
+`POST /gameday/timer` changes it, and answers with the timer after the change. A request it refuses answers `400` with an `error` that says why, and changes nothing.
+
+| `do` | What it does |
+| --- | --- |
+| `start` | Starts a `kind`. A `timer` takes `secs`, 1 to 35940, a `name` of up to 10 letters, and `quiet=1` to leave the scores up until its last minute. A `workout` takes `work` and `rest` in seconds and `rounds`, 1 to 50. `poker` takes `mins` a level, 1 to 60, and `chip`, the first small blind: 1, 5, 10, 25, 50 or 100. Anything left out is as last time. |
+| `pause`, `resume` | Stops the clock, and starts it again. |
+| `add` | `n` more seconds, 1 to 3600, on a `timer`. |
+| `next` | Goes to the next part of a workout, or the next poker level. |
+| `end` | Puts it away. |
+
+```sh
+curl -X POST -d "do=start&kind=timer&secs=720&name=Pizza" "http://PANEL-IP/gameday/timer"
+```
+
+```powershell
+Invoke-RestMethod -Method Post -Body "do=start&kind=timer&secs=720&name=Pizza" "http://PANEL-IP/gameday/timer"
 ```
 
 ## Fed the dog: `/gameday/pet`

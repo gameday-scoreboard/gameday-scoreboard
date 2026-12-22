@@ -85,6 +85,7 @@
 #include "season.h"
 #include "night.h"
 #include "playlists.h"
+#include "timers.h"
 #include "top_canvas.h"
 #include "tourney.h"
 #include "walk.h"
@@ -327,6 +328,8 @@ class GamedaySelect : public select::Select, public Component {
 //                                    do=start, add, round, clock ... to change it
 //   GET, POST /gameday/pet           Fed the dog (pet_meals.h): the day's meals, and do=fed,
 //                                    undo, set or off to change them
+//   GET, POST /gameday/timer         Timers (timers.h): the one that is up, and do=start, pause,
+//                                    resume, add, next or end to run it
 //   GET  /gameday/screen?seq=N       the screen as drawn (screen_mirror.h): RGB565 little-endian,
 //                                    X-Frame-Size "WxH", X-Frame-Seq; 204 when seq is still the
 //                                    latest, 409 while the copying starts (asking starts it, and
@@ -876,6 +879,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void keep_busy(bool busy) { this->keep_.busy = busy; }
   // Fed the dog (pet_meals.h) is on the panel, over every page.
   bool pet_up() const { return this->pet_.up; }
+  // A timer (timers.h) has the screen. timer_remote takes the press that puts
+  // away one that is done; false for any other.
+  bool timer_up() const { return this->timer_.up; }
+  bool timer_remote(uint8_t button);
   // Something somebody asked for is over the pages, so an effect under it waits.
   bool over_up() const { return this->over_up_but_pet_() || this->pet_up(); }
   // The controller the build is for (gameday-common.yaml, ${variant}):
@@ -1155,6 +1162,15 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void keep_draw_(const ::espn::KeepGame &g, const ::espn::KeepRun &r, uint32_t now, bool changed);
   void keep_down_();
   void keep_show_end_();
+  // How the panel was before a press or a timer lit it (light_panel_).
+  struct PanelLit {
+    bool lit{false}, night{false}, night_dark{false}, asleep{false};
+  };
+  void light_panel_(PanelLit &l);
+  void unlight_panel_(PanelLit &l);
+  // A game being scored or a timer has the screen: the night schedule and
+  // After the game wait until it is done.
+  bool own_screen_up_() const { return this->keep_up() || this->timer_up(); }
   // Fed the dog (pet_meals.h, pet_screen.cpp), in PSRAM like Keep score.
   struct PetScreen {
     // g: the web server task (handle_pet_) and the main loop (the remote, a
@@ -1169,7 +1185,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool up{false};
     ::espn::PetSay said{::espn::PetSay::NONE};  // the press it is up for, NONE for its turn between games
     // A press lit a dark panel, and how the panel was
-    bool lit{false}, night{false}, night_dark{false}, asleep{false};
+    PanelLit lit;
     uint32_t since_ms{0};  // when it last went up or down
     uint32_t tick_ms{0};
     uint32_t drawn{0};  // pet_picture_key of the picture up, 0 for none
@@ -1185,11 +1201,41 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void handle_pet_(AsyncWebServerRequest *request);
   void pet_press_remote_();
   void pet_tick_();
-  void pet_light_();
-  void pet_unlight_();
   void pet_down_(uint32_t now);
   void pet_draw_(const ::espn::PetMeals &g, const ::espn::PetClock &c, uint32_t now);
-  bool over_up_but_pet_() const { return this->show_now_up() || this->keep_up(); }
+  bool over_up_but_pet_() const { return this->show_now_up() || this->own_screen_up_(); }
+  // Timers (timers.h, timers_screen.cpp), in PSRAM like Keep score.
+  struct TimerScreen {
+    // t and r: the web server task (handle_timer_) and the main loop (the
+    // remote, the end) both read and change them, under mutex. The atomics
+    // are set by either. Everything else is the main loop's only.
+    std::mutex mutex;
+    ::espn::TimerSet t;
+    ::espn::TimerRun r;
+    std::atomic<bool> on{false};       // t.on
+    std::atomic<bool> changed{false};  // save it, and draw it again
+    ESPPreferenceObject pref;
+    bool settled{false};  // read from flash, and the time of day it needed is known
+    bool up{false};
+    bool rang{false};  // done, and a dark panel was lit for it
+    PanelLit lit;
+    uint32_t tick_ms{0};
+    uint32_t asked_ms{0};
+    uint32_t drawn{0};  // timer_picture_key of the picture up, 0 for none
+#ifdef USE_LVGL
+    TopCanvas top;
+#endif
+  };
+  TimerScreen &timer_{psram_object<TimerScreen>()};
+  void load_timer_();
+  uint32_t timer_epoch_() const;
+  bool timer_settle_(bool must);
+  void timer_changed_();
+  size_t timer_json_(char *out, size_t size);
+  void handle_timer_(AsyncWebServerRequest *request);
+  void timer_press_remote_();
+  void timer_tick_();
+  void timer_show_(bool show);
   // The favorites as fav_refs_all_() gives them, on the stack: the set
   // request path keeps them without a heap allocation.
   using FavRefs = std::array<::espn::TeamRef, FAV_MAX>;

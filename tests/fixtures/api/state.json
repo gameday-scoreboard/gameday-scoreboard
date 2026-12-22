@@ -496,6 +496,24 @@
       {"name": "Dinner", "at": -1}
     ]
   },
+  "timer": {
+    "on": true,
+    "kind": "timer",
+    "running": true,
+    "phase": "count",
+    "left": 754,
+    "ago": 0,
+    "round": 0,
+    "blind": 0,
+    "name": "PIZZA",
+    "quiet": false,
+    "secs": 1500,
+    "work": 30,
+    "rest": 15,
+    "rounds": 8,
+    "mins": 15,
+    "chip": 25
+  },
   "ages": {
     "wx_read_s": 312,
     "wx_wait_s": 0,

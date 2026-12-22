@@ -5,8 +5,9 @@
 # Buttons: ON/OFF = panel power, 1-4 = what the owner set each to (a favorite,
 # a playlist, a sport row, all favorites, Live games or nothing; or a page
 # under Showing: Scoreboard, Clock, Smart board, or Effects with an effect of
-# its own; or Fed the dog, which marks a meal; or Keep score, which then has 1-4, NIGHT and OFF until its game
-# ends; its own favorite until then, set_request.h RemoteTarget),
+# its own; or Fed the dog, which marks a meal; or Timer, which starts and
+# pauses the last one; or Keep score, which then has 1-4, NIGHT and OFF until
+# its game ends; its own favorite until then, set_request.h RemoteTarget),
 # brightness up/down, NIGHT = dim to the night level. In the demo build 1-4 run the demo instead (remote_number in
 # components/gameday/demo.cpp).
 #
@@ -242,8 +243,9 @@ espnow:
           }
           ESP_LOGI("wizmote", "Button %d (%d dBm)", button, info.rx_ctrl->rssi);
           // While Keep score is up, its buttons are the scorekeeper's
-          // (keep_press in components/gameday/keep_score.h).
-          if (!id(gameday_ctl).keep_remote(button))
+          // (keep_press in components/gameday/keep_score.h). A timer that is
+          // done and flashing takes any of buttons 1 to 4 first, to stop it.
+          if (!id(gameday_ctl).timer_remote(button) && !id(gameday_ctl).keep_remote(button))
             id(process_wizmote_button).execute(button);
 
 text:

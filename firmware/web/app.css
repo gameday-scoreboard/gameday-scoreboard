@@ -275,7 +275,9 @@ button { font: inherit; color: inherit; }
 .grouph + .grid { margin-top: 8px; }
 .group:not(:has(.card:not([hidden]))) { display: none; }
 .saycard { margin-top: 14px; }
-.keepcard, .petcard { margin-top: 14px; }
+.keepcard, .petcard, .timercard { margin-top: 14px; }
+.timerhead { display: flex; align-items: baseline; gap: 10px; padding-top: 10px; font-size: 18px; }
+.timerhead span { flex: 1; text-align: right; font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .petrow .btn { min-width: 84px; }
 .petrow.now label { font-weight: 700; }
 .card .ctl .petname { width: 150px; margin: 0; }

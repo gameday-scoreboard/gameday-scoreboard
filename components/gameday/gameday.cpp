@@ -782,6 +782,7 @@ void GamedayComponent::setup() {
   this->load_msg_();
   this->load_keep_();
   this->load_pet_();
+  this->load_timer_();
   this->load_nick_();
   this->load_hook_();
   this->load_wx_();
@@ -2145,9 +2146,11 @@ void GamedayComponent::remote_number(uint8_t n) {
     ESP_LOGI(TAG, "Remote button %u: %s is gone, so favorite %u", (unsigned) n,
              ::espn::remote_text(this->prefs11_.btn[n - 1]).c_str(), (unsigned) n);
   // A press that picks what the panel follows lets go of a button in use;
-  // Nothing, Keep score, Fed the dog and a page (it only changes what Showing shows) leave it.
+  // Nothing, Keep score, Fed the dog, Timer and a page (it only changes what
+  // Showing shows) leave it.
   if (a.kind != ::espn::RemoteKind::NONE && a.kind != ::espn::RemoteKind::LIVE &&
-      a.kind != ::espn::RemoteKind::KEEP && a.kind != ::espn::RemoteKind::PET && !::espn::remote_is_page((uint8_t) a.kind) &&
+      a.kind != ::espn::RemoteKind::KEEP && a.kind != ::espn::RemoteKind::PET &&
+      a.kind != ::espn::RemoteKind::TIMER && !::espn::remote_is_page((uint8_t) a.kind) &&
       !(a.kind == ::espn::RemoteKind::LEAGUE || (a.kind == ::espn::RemoteKind::TEAM && a.solo)))
     this->clear_held_(false);
   switch (a.kind) {
@@ -2162,6 +2165,10 @@ void GamedayComponent::remote_number(uint8_t n) {
     case ::espn::RemoteKind::PET:
       ESP_LOGI(TAG, "Remote button %u: Fed the dog", (unsigned) n);
       this->pet_press_remote_();
+      return;
+    case ::espn::RemoteKind::TIMER:
+      ESP_LOGI(TAG, "Remote button %u: Timer", (unsigned) n);
+      this->timer_press_remote_();
       return;
     case ::espn::RemoteKind::SCOREBOARD:
     case ::espn::RemoteKind::CLOCK:
@@ -2241,8 +2248,8 @@ void GamedayComponent::remote_number(uint8_t n) {
 
 bool GamedayComponent::remote_does(uint8_t n) const {
   const ::espn::RemoteAction a = this->remote_action_(n);
-  // Fed the dog lights a dark panel itself, for its answer only (pet_light_).
-  if (a.kind == ::espn::RemoteKind::NONE || a.kind == ::espn::RemoteKind::PET)
+  // Fed the dog and Timer light a dark panel themselves, for as long as they are up (light_panel_).
+  if (a.kind == ::espn::RemoteKind::NONE || a.kind == ::espn::RemoteKind::PET || a.kind == ::espn::RemoteKind::TIMER)
     return false;
   if (a.kind == ::espn::RemoteKind::FAVORITE || (a.kind == ::espn::RemoteKind::TEAM && !a.solo))
     return !this->fav_empty_((uint8_t) a.fav_slot);
@@ -3114,6 +3121,7 @@ void GamedayComponent::loop() {
     this->picture_tick_();
   this->preview_tick_();  // before the demo's early return, so a preview plays in the demo build too
   this->keep_tick_();
+  this->timer_tick_();
   this->pet_tick_();
   this->fx_between_tick_();  // after the cards' ticks, so a card's turn takes the screen at once
   this->fl_tick_();
@@ -4073,7 +4081,7 @@ void GamedayComponent::follow_facts_(::espn::WakeFacts &f) const {
   }
   f.has_team = this->fallback_team_() != nullptr && !this->demo_playing_();
   f.power_on = this->power_on_ || this->night_light_.off;
-  f.keep = this->keep_up() && this->display_on();
+  f.keep = this->own_screen_up_() && this->display_on();
   this->follow_facts_(f);
   if (!f.live || this->live_fallback_)
     return f;
@@ -4379,8 +4387,8 @@ int64_t GamedayComponent::owner_next_kick_(int64_t now, League *league) const {
 void GamedayComponent::wake_tick_() {
   if (!this->wake_loaded_)
     return;
-  // People keeping score on a lit panel: After the game waits until they are done.
-  if (this->keep_up() && this->display_on())
+  // People keeping score or running a timer on a lit panel: After the game waits until they are done.
+  if (this->own_screen_up_() && this->display_on())
     return;
   const ::espn::WakeInputs in = this->wake_inputs_();
   const bool was_asleep = this->wake_state_.asleep;
@@ -4766,8 +4774,8 @@ void GamedayComponent::update_state_changed_() {
 
 // A game the panel follows is in progress (wake.h followed_live).
 bool GamedayComponent::followed_game_live_() const {
-  if (this->keep_up() && this->display_on())
-    return true;  // somebody is keeping score on it
+  if (this->own_screen_up_() && this->display_on())
+    return true;  // somebody is keeping score or running a timer on it
   ::espn::WakeFacts f;
   this->follow_facts_(f);
   return ::espn::followed_live(f);
@@ -12591,6 +12599,10 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
       this->pet_json_(pet, sizeof(pet));
       body += ",\"pet\":";
       body += pet;
+      char timer[::espn::kTimerJsonMax];
+      this->timer_json_(timer, sizeof(timer));
+      body += ",\"timer\":";
+      body += timer;
       body += '}';
     }
     request->send(200, "application/json", body.c_str());
@@ -12733,6 +12745,10 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
   }
   if (url == StringRef("/gameday/pet")) {
     this->handle_pet_(request);  // pet_screen.cpp
+    return;
+  }
+  if (url == StringRef("/gameday/timer")) {
+    this->handle_timer_(request);  // timers_screen.cpp
     return;
   }
   if (url == StringRef("/gameday/preview") || url == StringRef("/gameday/preview/stop")) {

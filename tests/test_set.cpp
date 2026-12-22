@@ -1966,7 +1966,14 @@ void test_remote() {
   remote_parse("pet", t);
   a = remote_resolve(1, t, {}, {});
   SCHECK(a.kind == RemoteKind::PET && !a.gone && !remote_is_page((uint8_t) a.kind), "Fed the dog needs no favorites");
-  SCHECK(kRemoteKindLast == (uint8_t) RemoteKind::PET, "PET is the last kind a saved button can hold");
+
+  // timer, the last timer again.
+  SCHECK(remote_parse("timer", t) && t.kind == 15 && remote_text(t) == "timer", "timer both ways");
+  SCHECK(!remote_parse("Timer", t) && !remote_parse("timer:", t), "only the word itself");
+  remote_parse("timer", t);
+  a = remote_resolve(1, t, {}, {});
+  SCHECK(a.kind == RemoteKind::TIMER && !a.gone && !remote_is_page((uint8_t) a.kind), "Timer needs no favorites");
+  SCHECK(kRemoteKindLast == (uint8_t) RemoteKind::TIMER, "TIMER is the last kind a saved button can hold");
 
   // Button-only teams: the solo mask marks them among the favorites.
   const uint16_t solo = 1u << 3;  // favs[3], NHL 25

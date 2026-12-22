@@ -59,6 +59,9 @@ routes with the response shapes from components/gameday/gameday.cpp:
   GET  /gameday/pet      Fed the dog (components/gameday/pet_meals.h), the state's "pet"
   POST /gameday/pet      do=fed, undo, set or off from a form body. The reset body's
                          "state": {"pet_minute": 840} sets the panel's clock for it
+  GET  /gameday/timer    Timers (components/gameday/timers.h), the state's "timer"
+  POST /gameday/timer    do=start, pause, resume, add, next or end from a form body. Its
+                         clock is this computer's; POST /_timer?s=N moves it N seconds on
   GET  /gameday/library  the picture library: {"present", "used", "total", "max", "w", "h",
                          "frames", "rules", "items"}; ?file=<id> is one file as uploaded.
                          404 (firmware without it) unless the reset body has "library"
@@ -129,6 +132,7 @@ import copy
 import datetime
 import itertools
 import json
+import math
 import os
 import re
 import select
@@ -338,6 +342,8 @@ INITIAL = {
     "keep": {"on": False},
     # Fed the dog (pet_meals.h), its document made by pet_doc().
     "pet": {},
+    # Timers (timers.h), its document made by timer_doc().
+    "timer": {},
     "fxlists": [], "fxlist": 0, "fxlistmax": LIMITS["kFxListMax"], "fxmax": LIMITS["kFxEntryMax"],
     "fxwaits": FX_WAITS, "today": False, "jump": False, "banner": True, "favtake": False, "live": ["nfl", "ncaa"], "live_auto": True, "livesp": "",
     "tz": 1, "tz_name": "US Central", "tz_auto": True,
@@ -810,6 +816,7 @@ FL_KEY = [""]
 
 def reset_state(overrides):
     keep_reset()
+    timer_reset()
     pet_reset(overrides.pop("pet_minute", 7 * 60 + 12))
     PIC_FILES.clear()
     FAV_NAMES.clear()
@@ -1110,6 +1117,111 @@ def pet_request(q):
     return None
 
 
+# Timers (components/gameday/timers.h).
+TIMER = {}
+TIMER_BLINDS = [1, 2, 3, 4, 6, 8, 12, 16, 20, 30, 40, 60, 80, 120, 160, 200]
+
+
+def timer_reset():
+    TIMER.update(on=False, kind="timer", running=False, quiet=False, secs=600, extra=0, work=30, rest=15, rounds=8,
+                 mins=15, chip=25, name="", ran=0.0, since=0.0)
+
+
+timer_reset()
+
+
+def timer_ran():
+    return TIMER["ran"] + (time.monotonic() - TIMER["since"] if TIMER["running"] else 0)
+
+
+def timer_at():
+    """timer_at() in timers.h: the phase, seconds left, the round and when the phase ends."""
+    t, ran = TIMER, timer_ran()
+    if t["kind"] == "poker":
+        span = t["mins"] * 60
+        n = min(int(ran // span), len(TIMER_BLINDS) - 1)
+        return "level", max(0, (n + 1) * span - ran), n + 1, (n + 1) * span
+    if t["kind"] == "timer":
+        total = t["secs"] + t["extra"]
+        return ("count", total - ran, 0, total) if ran < total else ("done", 0, 0, total)
+    both = t["work"] + t["rest"]
+    if ran >= 10 + t["rounds"] * both - t["rest"]:
+        return "done", 0, t["rounds"], 0
+    if ran < 10:
+        return "ready", 10 - ran, 1, 10
+    i = int((ran - 10) // both)
+    work_ends = 10 + i * both + t["work"]
+    return ("work", work_ends - ran, i + 1, work_ends) if ran < work_ends else ("rest", 10 + (i + 1) * both - ran, i + 1, 10 + (i + 1) * both)
+
+
+def timer_doc():
+    t = TIMER
+    phase, left, n, _ = timer_at() if t["on"] else ("", 0, 0, 0)
+    ago = int(timer_ran() - t["secs"] - t["extra"]) if phase == "done" and t["kind"] == "timer" else 0
+    return {"on": t["on"], "kind": t["kind"], "running": t["running"], "phase": phase, "left": math.ceil(left), "ago": ago,
+            "round": n, "blind": TIMER_BLINDS[n - 1] * t["chip"] if phase == "level" else 0, "name": t["name"],
+            "quiet": t["quiet"], **{k: t[k] for k in ("secs", "work", "rest", "rounds", "mins", "chip")}}
+
+
+def timer_put(ran, running):
+    TIMER.update(ran=ran, running=running, since=time.monotonic())
+
+
+def timer_request(q):
+    """timer_request() in timers.h: None, or why not."""
+    t, act = TIMER, q.get("do", "")
+
+    def bad(k, lo, hi):
+        return q.get(k, "") != "" and not (re.fullmatch(r"\d+", q[k]) and lo <= int(q[k]) <= hi)
+
+    if act == "start":
+        if q.get("kind") and q["kind"] not in ("timer", "workout", "poker"):
+            return "kind is timer, workout or poker"
+        for k, lo, hi, why in (("secs", 1, 35940, "A timer runs from 1 second to 9 hours 59 minutes."),
+                               ("work", 1, 3600, "Work is 1 second to an hour."),
+                               ("rest", 0, 3600, "Rest is up to an hour, or 0 for none."),
+                               ("rounds", 1, 50, "1 to 50 rounds."), ("mins", 1, 60, "A level is 1 to 60 minutes."),
+                               ("quiet", 0, 1, "quiet is 0 or 1")):
+            if bad(k, lo, hi):
+                return why
+        if q.get("chip") and q["chip"] not in ("1", "5", "10", "25", "50", "100"):
+            return "The smallest chip is 1, 5, 10, 25, 50 or 100."
+        t["kind"] = q.get("kind") or t["kind"]
+        for k in ("secs", "work", "rest", "rounds", "mins", "chip"):
+            t[k] = int(q.get(k) or t[k])
+        if q.get("quiet"):
+            t["quiet"] = q["quiet"] == "1"
+        if "name" in q:
+            t["name"] = "".join(c for c in q["name"] if " " <= c <= "~").strip(" ")[:10].upper()
+        t.update(on=True, extra=0)
+        timer_put(0.0, True)
+        return None
+    if act not in ("pause", "resume", "end", "add", "next"):
+        return "unknown do" if act else "do is required"
+    if act == "end":
+        t.update(on=False, running=False, extra=0, ran=0.0)
+        return None
+    if not t["on"]:
+        return "No timer is running."
+    phase, _, _, ends = timer_at()
+    if act == "add":
+        if not q.get("n") or bad("n", 1, 3600):
+            return "n is 1 to 3600 seconds"
+        if t["kind"] != "timer":
+            return "Only a timer takes more time."
+        t["extra"] += int(q["n"]) + timer_doc()["ago"]
+        return None
+    if phase == "done":
+        return "The timer is done."
+    if act == "next":
+        if t["kind"] == "timer":
+            return "A timer has no rounds."
+        timer_put(float(ends), t["running"])
+    else:
+        timer_put(timer_ran(), act == "resume")
+    return None
+
+
 def message_clean(v, cap, lines):
     """message_clean() in components/gameday/message.h."""
     v = EMOJI.sub("", v).replace("\t", " ")
@@ -1289,6 +1401,8 @@ def state_view():
     s = state_doc()
     if "pet" in s:
         s["pet"] = pet_doc()
+    if "timer" in s:
+        s["timer"] = timer_doc()
     if favorites_mode(s):
         return s
     return {k: v for k, v in s.items() if k not in ("shown", "locked")}
@@ -1431,7 +1545,7 @@ def remote_fx_parse(v):
 
 def remote_parse(v):
     """remote_parse(): the text of a button's target, canonical, or None when the panel refuses it."""
-    if v in ("fav", "all", "live", "none", "scoreboard", "clock", "smartboard", "keep", "pet"):
+    if v in ("fav", "all", "live", "none", "scoreboard", "clock", "smartboard", "keep", "pet", "timer"):
         return v
     if v.startswith("fx:"):
         return remote_fx_parse(v[3:])
@@ -2922,6 +3036,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, keep_doc())
         if u.path == "/gameday/pet" and "pet" in STATE:
             return self._json(200, pet_doc())
+        if u.path == "/gameday/timer" and "timer" in STATE:
+            return self._json(200, timer_doc())
         if u.path == "/gameday/settings":
             if "settings" in FAIL:
                 return self._json(404, {"error": "unknown route"})
@@ -3191,6 +3307,15 @@ class Handler(BaseHTTPRequestHandler):
             LOG.append({"path": u.path, "q": q})
             why = pet_request(q)
             return self._json(400, {"error": why}) if why else self._json(200, pet_doc())
+        if u.path == "/_timer":
+            TIMER["ran"] += float(parse_qs(u.query)["s"][0])
+            return self._json(200, timer_doc())
+        if u.path == "/gameday/timer" and "timer" in STATE:
+            n = int(self.headers.get("Content-Length") or 0)
+            q = {k: v[0] for k, v in parse_qs(self.rfile.read(n).decode("utf-8", "replace"), keep_blank_values=True).items()}
+            LOG.append({"path": u.path, "q": q})
+            why = timer_request(q)
+            return self._json(400, {"error": why}) if why else self._json(200, timer_doc())
         if u.path == "/gameday/settings":
             n = int(self.headers.get("Content-Length") or 0)
             raw = self.rfile.read(n)

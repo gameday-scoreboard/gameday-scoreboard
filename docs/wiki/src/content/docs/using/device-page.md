@@ -84,6 +84,10 @@ In Live games, a row of league chips picks the leagues Live games chooses from. 
 
 Turns the panel into the scoreboard for a game of your own, like cornhole or ping-pong: tap **Set up a game**, pick the game, set **Play to**, **Win by 2** and **Clock, in minutes** if you play it another way, name the two sides and tap **Start the game**. While a game is on, the card moves to the top of Home with a button for every point. See [Keep score](/using/keep-score/).
 
+### Timers
+
+A countdown as tall as the panel. Under **What for** pick **Timer**, **Workout rounds** or **Poker blinds**, set it and tap **Start**. While one runs, the card shows it with **Pause** and **End**, and **+1 minute**, **Next** or **Next level**. See [Timers](/using/timers/).
+
 ### Fed the dog
 
 Says whether the dog has eaten, and when. Tap **Set it up**, type a name, pick **Meals a day** and tap **Save**. After that each meal has a **Fed** button, which becomes **Undo** once somebody tapped it. See [Fed the dog](/using/fed-the-dog/).

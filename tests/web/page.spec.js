@@ -7998,3 +7998,65 @@ test("Fed the dog: a remote's press shows, its button and its card between games
   await expect(page.locator("#keepCard")).toBeVisible();
   await expect(page.locator("#petCard")).toBeHidden();
 });
+
+const timers = async (request) =>
+  (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/timer").map((p) => p.q);
+
+test("Timers: a kitchen timer counts, takes a minute more, pauses and ends", async ({ page, request }) => {
+  await reset(request, {});
+  await page.goto("/");
+  await expect(page.locator("#timerCard")).toBeVisible();
+  await expect(page.locator("#timerMin")).toHaveValue("10");
+  await page.locator("#timerMin").fill("25");
+  await page.locator("#timerSec").fill("30");
+  await page.locator("#timerName").fill("Pizza");
+  await page.locator("#timerQuiet").click();
+  await page.locator("#timerStart").click();
+  await expect.poll(() => timers(request)).toEqual([{ do: "start", kind: "timer", secs: "1530", name: "Pizza", quiet: "1" }]);
+  await expect(page.locator("#timerForm")).toBeHidden();
+  await expect(page.locator("#timerWhat")).toHaveText("PIZZA");
+  await expect(page.locator("#timerLeft")).toHaveText(/^25:[0-3]\d$/);
+  await page.locator("#timerMore").click();
+  await expect(page.locator("#timerLeft")).toHaveText(/^26:[0-3]\d$/);
+  await page.locator("#timerPause").click();
+  await expect(page.locator("#timerPause")).toHaveText("Resume");
+  await page.locator("#timerPause").click();
+  await expect(page.locator("#timerPause")).toHaveText("Pause");
+  // Its end, which the page asks the panel about when its own count runs out.
+  await request.post("/_timer?s=1700");
+  await expect(page.locator("#timerLeft")).toHaveText("Done", { timeout: 20000 });
+  await expect(page.locator("#timerPause")).toBeHidden();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(page.locator("#timerForm")).toBeVisible();
+  await expect(page.locator("#timerName")).toHaveValue("PIZZA");
+  await expect(page.locator("#timerMin")).toHaveValue("25");
+});
+
+test("Timers: workout rounds and poker blinds, a refusal, and older firmware", async ({ page, request }) => {
+  await reset(request, {});
+  await page.goto("/");
+  await page.locator("#timerKind").selectOption("workout");
+  await expect(page.locator("#timerMin")).toBeHidden();
+  await page.locator("#timerRounds").fill("51");
+  await page.locator("#timerStart").click();
+  await expect(page.locator("#toast")).toContainText("1 to 50 rounds.");
+  await page.locator("#timerWork").fill("40");
+  await page.locator("#timerRounds").fill("6");
+  await page.locator("#timerStart").click();
+  await expect(page.locator("#timerWhat")).toHaveText("Get ready");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.locator("#timerWhat")).toHaveText("Work");
+  await expect(page.locator("#timerNote")).toHaveText("Round 1 of 6");
+  await page.getByRole("button", { name: "End", exact: true }).click();
+  await page.locator("#timerKind").selectOption("poker");
+  await page.locator("#timerChip").selectOption("25");
+  await page.locator("#timerStart").click();
+  await expect(page.locator("#timerNote")).toHaveText("Blinds 25/50");
+  await page.getByRole("button", { name: "Next level" }).click();
+  await expect(page.locator("#timerNote")).toHaveText("Blinds 50/100");
+
+  await reset(request, { timer: null });
+  await page.goto("/");
+  await expect(page.locator("#keepCard")).toBeVisible();
+  await expect(page.locator("#timerCard")).toBeHidden();
+});
