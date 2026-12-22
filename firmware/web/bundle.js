@@ -3891,7 +3891,11 @@ const homeColleges = (state) => {
     try {
       const k = await fetchIn("/gameday/keep", { cache: "no-store" }, (a) => (a.ok ? a.json() : null));
       if (k && left === keepChain) keepTake(k);  // a tap since is newer than this
-    } catch (e) { /* the next one, or the board says the panel has gone */ }
+    } catch (e) {
+      // The next one, or the board says the panel has gone. The first is asked
+      // for again at the next update: the start form is empty without it.
+      if (!K) keepAsked = false;
+    }
   };
   const keepNext = () => {
     clearTimeout(keepTimer);

@@ -7890,7 +7890,12 @@ test("Keep score: a cornhole game from the start form to the next game", async (
 test("Keep score follows a game started and scored somewhere else", async ({ page, request }) => {
   await reset(request, {});
   await request.post("/gameday/keep", { form: { do: "start", game: "pingpong", left: "Sam", right: "Alex" } });
+  // The page's first read of it gets lost: the panel's next update asks again
+  let lost = 0;
+  await page.route("**/gameday/keep", (route) => (lost++ ? route.fallback() : route.abort()));
   await page.goto("/");
+  await expect.poll(() => lost).toBe(1);
+  await push(request);
   await expect(page.locator("#keepName")).toHaveText("Ping-pong");
   await expect(page.locator(".keepbar").first()).toHaveAttribute("aria-label", "SAM serves");
   await request.post("/gameday/keep", { form: { do: "add", side: "0", n: "2" } });
