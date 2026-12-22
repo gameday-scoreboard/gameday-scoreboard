@@ -286,7 +286,7 @@ body.keeping .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)); 
 .keeper h2 { font-size: 24px; line-height: 1.15; margin: 6px 0 12px; }
 .keeper h3 { font-size: 15px; margin: 12px 0 4px; }
 .keeper .btn { border-radius: 14px; min-height: 48px; font-size: 16px; font-weight: 700; }
-.keeper .btn small { display: block; font-size: 14px; font-weight: 500; }
+.keeper .btn small { display: block; white-space: normal; font-size: 14px; font-weight: 500; }
 .keeper .btn:disabled { opacity: .45; cursor: default; }
 .kapp { min-height: 100%; max-width: 620px; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; padding: env(safe-area-inset-top) 14px env(safe-area-inset-bottom); }
 .kbar { display: flex; align-items: center; gap: 8px; min-height: 52px; }
@@ -305,11 +305,10 @@ body.keeping .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)); 
 .kplate b { display: block; margin-top: 4px; font-size: 58px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
 .kplate > span { display: block; min-height: 19px; font-size: 13px; font-weight: 600; }
 /* Scored point by point: the side itself is the button */
-.khalf { width: 100%; min-height: 38vh; margin-top: 2px; border: 0; border-radius: 0 0 18px 18px; background: var(--c); color: var(--k); display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; }
+.khalf { width: 100%; min-height: 38vh; min-height: max(38vh, 100dvh - 340px); margin-top: 2px; border: 0; border-radius: 0 0 18px 18px; background: var(--c); color: var(--k); display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; }
 .khalf:active { filter: brightness(1.15); }
 .khalf b { font-size: clamp(84px, 26vw, 150px); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
 .khalf span { font-size: 15px; font-weight: 600; }
-.khalf:not(:first-child) { min-height: 38vh; }
 .ktwo > div > .kname { border-color: transparent; border-radius: 18px 18px 0 0; background: var(--c); min-height: 52px; font-size: 20px; }
 .ktwo > .kplate > .kname { border-color: currentColor; border-radius: 10px; background: rgba(0,0,0,.14); min-height: 40px; font-size: 17px; }
 .kextra { display: flex; gap: 8px; margin-top: 8px; }
@@ -350,7 +349,7 @@ body.keeping .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)); 
 .ktiles { padding-bottom: 20px; }
 .kwho { margin-bottom: 10px; padding: 12px; border-left: 10px solid var(--c, var(--line)); border-radius: 16px; background: var(--panel); }
 .kwho label { color: var(--muted); font-size: 14px; }
-.kwho .field { width: 100%; min-height: 48px; margin: 2px 0 0; font-size: 20px; font-weight: 700; }
+.kwho .field { width: 100%; min-height: 48px; margin: 4px 0 0; padding: 6px 12px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); color: var(--text); font-family: inherit; font-size: 20px; font-weight: 700; }
 .kdots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 10px; justify-items: center; }
 .kdots button { width: 32px; height: 32px; margin: 4px 0; border: 1px solid rgba(128,128,128,.6); border-radius: 50%; padding: 0; }
 .kdots [aria-pressed=true] { box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--text); }
