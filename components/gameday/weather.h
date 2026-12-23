@@ -1141,7 +1141,7 @@ inline int wx_venue_dark(int64_t kickoff, const std::string &place) {
 // ---- Whose weather -------------------------------------------------------------
 
 // The owner's pick (wxsrc). The usual sources need no key.
-enum WxSrc : uint8_t { kWxSrcUsual = 0, kWxSrcPirate = 1, kWxSrcs = 2 };
+enum WxSrc : uint8_t { kWxSrcUsual = 0, kWxSrcPirate = 1, kWxSrcTomorrow = 2, kWxSrcs = 3 };
 
 // ---- When a weather read may start --------------------------------------------
 

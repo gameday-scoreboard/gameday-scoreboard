@@ -496,19 +496,19 @@ const homeColleges = (state) => {
               <option value="1">Sky</option><option value="2">Big picture</option><option value="3">Day ahead</option><option value="0">Take turns</option>
             </select></div>
             <p class="hint" id="wxRead" hidden></p>
-            <div class="ctl" id="wxSrcRow" hidden><label for="wxSrc">Weather from<small>Pirate Weather needs a key from a free account of your own.</small></label><select id="wxSrc">
-              <option value="0">The usual sources</option><option value="1">Pirate Weather</option>
+            <div class="ctl" id="wxSrcRow" hidden><label for="wxSrc">Weather from<small>Pirate Weather and Tomorrow.io each need a key from a free account of your own.</small></label><select id="wxSrc">
+              <option value="0">The usual sources</option><option value="1">Pirate Weather</option><option value="2">Tomorrow.io</option>
             </select></div>
             <div id="wxKeyBox" hidden>
               <div id="wxKeyNew">
-                <label class="fl" for="wxKey">Pirate Weather key<small><a href="https://pirateweather.net/" target="_blank" rel="noopener">Get a free key</a>. A new key can take 20 minutes to start working.</small></label>
+                <label class="fl" for="wxKey"><span id="wxKeyName"></span> key<small><a id="wxKeyGet" target="_blank" rel="noopener">Get a free key</a>.<span id="wxKeySlow"> A new key can take 20 minutes to start working.</span></small></label>
                 <input type="password" id="wxKey" class="field" maxlength="63" autocomplete="off" autocapitalize="off" spellcheck="false">
                 <div class="actions"><button class="btn primary" id="wxKeySave">Save</button></div>
               </div>
               <div class="ctl" id="wxKeySet" hidden><label>Key saved</label><button class="btn" id="wxKeyClear">Clear</button></div>
               <p class="hint" id="wxOwn" hidden></p>
             </div>
-            <p class="hint" id="wxGoes">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now and, in the US, to the National Weather Service for the days ahead.</p>
+            <p class="hint" id="wxGoes">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now and, in the US, to the National Weather Service for the days ahead.<span id="wxGoesOwn"></span></p>
           </div>
         </div>
       </div>
@@ -2212,6 +2212,8 @@ const homeColleges = (state) => {
   wxLook.onchange = () => setGD({ wxlook: wxLook.value });
   // Whose weather. The key goes to the panel and nowhere else, as the
   // adsb.lol key does (postKey below).
+  const WX_OWN = { 1: ["Pirate Weather", "https://pirateweather.net/"], 2: ["Tomorrow.io", "https://www.tomorrow.io/weather-api/"] };
+  const wxOwnName = () => (WX_OWN[S.wxsrc] || ["Your source"])[0];
   const wxSrc = $("#wxSrc");
   wxSrc.onchange = () => setGD({ wxsrc: wxSrc.value });
   const wxKey = $("#wxKey");
@@ -2230,8 +2232,8 @@ const homeColleges = (state) => {
     if (!S.wxkey_set) return "Until you save a key, the weather is from the usual sources.";
     const st = (S.wx || {}).own;
     if (st === undefined || st === 200) return "";
-    return (st === 401 || st === 403 ? "Pirate Weather didn't take the key." : st === 429 ? "This key's free calls are used up for now."
-      : "Pirate Weather didn't answer.") + " The weather is from the usual sources until it works. The panel keeps trying.";
+    return (st === 401 || st === 403 ? wxOwnName() + " didn't take the key." : st === 429 ? "This key's free calls are used up for now."
+      : wxOwnName() + " didn't answer.") + " The weather is from the usual sources until it works. The panel keeps trying.";
   };
   // The weather block: the place the lookup found and how the reads go.
   const mins = (s) => Math.max(1, Math.round(s / 60));
@@ -2256,8 +2258,12 @@ const homeColleges = (state) => {
     $("#wxKeyBox").hidden = !S.wxsrc;
     $("#wxKeyNew").hidden = !!S.wxkey_set;
     $("#wxKeySet").hidden = !S.wxkey_set;
+    $("#wxKeyName").textContent = wxOwnName();
+    $("#wxKeyGet").href = (WX_OWN[S.wxsrc] || ["", ""])[1];
+    $("#wxKeySlow").hidden = S.wxsrc !== 1;
     const own = S.wxsrc ? wxOwnText() : "";
     $("#wxOwn").hidden = !own;
+    $("#wxGoesOwn").textContent = S.wxsrc && S.wxkey_set ? ` With your key saved, its place goes to ${wxOwnName()} instead of those two while that works.` : "";
     $("#wxOwn").textContent = own;
     const w = S.wx;
     const place = $("#wxPlace");
@@ -2276,6 +2282,8 @@ const homeColleges = (state) => {
       read.textContent = `Read ${ago(w.read_s)}: ${w.temp}°${w.unit || "F"}, ${w.cond ? w.cond.toLowerCase() + ", " : ""}high ${w.hi}, low ${w.lo}.${wxFrom(w)}`;
       if (w.held) read.textContent += " The next read waits for the game to end.";
       else if (w.read !== 200 && w.read !== -1) read.textContent += ` The last read failed${retry}.`;
+      const credit = wxCredit(w);
+      if (credit) read.append(" ", credit, ".");
     } else if (w.held) {
       read.textContent = "Not read yet: waiting for the game to end.";
     } else if (w.read !== -1) {
@@ -2501,11 +2509,21 @@ const homeColleges = (state) => {
     renderPageSetup();
   };
   // Whose forecast days they are; "" on firmware from before it said.
+  // Tomorrow.io's own words are a link beside it (wxCredit).
   const wxFrom = (w) => w.src === "pirate" ? " Forecast from Pirate Weather."
     : w.src === "nws" ? " Forecast from the National Weather Service."
     : w.src !== "open-meteo" ? ""
     : w.nws === undefined || w.nws === 200 || w.nws === 404 ? " Forecast from Open-Meteo."
     : " Forecast from Open-Meteo, since the National Weather Service didn't answer.";
+  // Tomorrow.io's terms want its name, linked, wherever its weather is shown.
+  const wxCredit = (w) => {
+    if (!w || w.src !== "tomorrow") return "";
+    const a = el("a", null, "Powered by Tomorrow.io");
+    a.href = "https://www.tomorrow.io/";
+    a.target = "_blank";
+    a.rel = "noopener";
+    return a;
+  };
   // The page's town line and the strip under the board, in words.
   const wxAgo = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "1 min ago" : mins(s) + " min ago");
   // A town with no place yet, in the town box's own tests: -1 is a lookup
@@ -2542,6 +2560,8 @@ const homeColleges = (state) => {
       const span = status.querySelector("span");
       span.textContent = " · " + words;
       span.prepend(el("b", null, page));
+      const credit = page === "Weather" ? wxCredit(S.wx) : "";
+      if (credit) span.append(" · ", credit);
     }
     // Games take over (wake.h): its switch on Weather and Flights, and while
     // a game of the owner's has the panel, the page that comes back after

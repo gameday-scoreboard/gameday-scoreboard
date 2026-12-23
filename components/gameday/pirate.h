@@ -7,8 +7,7 @@
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
-#include "poll_timing.h"
-#include "weather.h"
+#include "weather_own.h"
 
 namespace espn {
 
@@ -56,15 +55,6 @@ inline void fill_pirate_filter(JsonDocument &f) {
 
 inline uint8_t pirate_sky(JsonObjectConst o) { return pirate_code(o["icon"], o["cloudCover"] | -1.0f); }
 
-// Its times are epochs; this is one on the panel's clock, as minutes since
-// 1970-01-01, or 0 when it isn't a time.
-inline int32_t pirate_minutes(JsonVariantConst t, WxUtcOffset offset) {
-  const int64_t at = t | (int64_t) 0;
-  if (at <= 0 || at > 32503680000LL)  // the year 3000
-    return 0;
-  return (int32_t) ((at + offset(at)) / 60);
-}
-
 }  // namespace detail
 
 // Parses the reply. False when it lacks the reading now or three days. A
@@ -82,7 +72,7 @@ bool parse_pirate(TInput &input, float lat, float lon, WxForecast &out, WxUtcOff
   f.own = kWxSrcPirate;
   JsonObjectConst cur = doc["currently"];
   const int64_t now = cur["time"] | (int64_t) 0;
-  if (!detail::wx_degrees(cur["temperature"], f.t10) || detail::pirate_minutes(cur["time"], offset) == 0)
+  if (!detail::wx_degrees(cur["temperature"], f.t10) || own_minutes(now, offset) == 0)
     return false;
   f.code = detail::pirate_sky(cur);
   f.night = wx_sun_down(now, lat, lon);
@@ -105,7 +95,7 @@ bool parse_pirate(TInput &input, float lat, float lon, WxForecast &out, WxUtcOff
     JsonObjectConst r = days[i];
     WxDay &d = i == 0 ? f.today : i < 3 ? f.next[i - 1] : f.later;
     const int64_t noon = (r["time"] | (int64_t) 0) + 12 * 3600 + (int64_t) (town_h * 3600.0f);
-    const int32_t date = detail::pirate_minutes(r["time"], offset) == 0 ? 0 : (int32_t) (noon / 86400);
+    const int32_t date = own_minutes(r["time"] | (int64_t) 0, offset) == 0 ? 0 : (int32_t) (noon / 86400);
     if (date == 0 || (i > 0 && date != f.day0 + (int32_t) i) || !detail::wx_degrees(r["temperatureHigh"], d.hi10) ||
         !detail::wx_degrees(r["temperatureLow"], d.lo10)) {
       if (i < 3)
@@ -118,44 +108,17 @@ bool parse_pirate(TInput &input, float lat, float lon, WxForecast &out, WxUtcOff
     d.code = detail::pirate_sky(r);
     d.wday = (uint8_t) ((date + 4) % 7);  // 1970-01-01 was a Thursday
     f.has_later = i == 3;
-    const int32_t rise = detail::pirate_minutes(r["sunriseTime"], offset) - date * 1440;
-    const int32_t set = detail::pirate_minutes(r["sunsetTime"], offset) - date * 1440;
-    if (rise >= 0 && rise < 1440)
-      f.sunrise[i] = (int16_t) rise;
-    if (set >= 0 && set < 1440)
-      f.sunset[i] = (int16_t) set;
+    own_suns(f, i, date, r["sunriseTime"] | (int64_t) 0, r["sunsetTime"] | (int64_t) 0, offset);
   }
   // The numbers side by side agree, as with a station's report.
   f.today.hi10 = std::max(f.today.hi10, f.t10);
   f.today.lo10 = std::min(f.today.lo10, f.t10);
 
-  // The hours, on the panel's clock. In the fall two are 1 AM and the first is
-  // kept; in the spring 2 AM never comes and is marked skipped (wx_hour_on).
-  JsonArrayConst hours = doc["hourly"]["data"];
-  f.hour0 = detail::pirate_minutes(hours[0]["time"], offset) / 60;
-  int32_t last = -1;
-  for (JsonObjectConst r : hours) {
-    const int64_t at = r["time"] | (int64_t) 0;
-    const int32_t minutes = detail::pirate_minutes(r["time"], offset);
-    const int32_t k = minutes / 60 - f.hour0;
-    if (f.hour0 == 0 || minutes == 0 || k >= (int32_t) kWxHours)
-      break;
-    if (k <= last)
-      continue;
-    const int32_t before = (int32_t) ((at - 3600 + offset(at - 3600)) / 3600) - f.hour0;
-    if (last >= 0 && k == last + 2 && before == last)
-      f.hours[k - 1].skipped = true;
-    last = k;
-    f.n_hours = (uint8_t) (k + 1);
-    int t10 = 0;
-    if (!detail::wx_degrees(r["temperature"], t10))
-      continue;
-    WxHourly &h = f.hours[k];
-    h.t10 = (int16_t) t10;
-    h.code = detail::pirate_sky(r);
+  OwnHours hours(f, offset, lat, lon);
+  for (JsonObjectConst r : doc["hourly"]["data"].as<JsonArrayConst>()) {
     const float pop = r["precipProbability"] | -1.0f;
-    h.pop = (int8_t) (pop >= 0.0f && pop <= 1.0f ? (int) (pop * 100.0f + 0.5f) : -1);
-    h.night = wx_sun_down(at, lat, lon);
+    if (!hours.add(r["time"] | (int64_t) 0, r["temperature"], detail::pirate_sky(r), pop * 100.0f))
+      break;
   }
   f.valid = true;
   out = f;
@@ -164,27 +127,5 @@ bool parse_pirate(TInput &input, float lat, float lon, WxForecast &out, WxUtcOff
 
 // Compiled once for the HTTP reply, in espn_parse.cpp (weather.h WxSource).
 bool parse_pirate_from(WxSource &input, float lat, float lon, WxForecast &out, WxUtcOffset offset);
-
-// How the owner's source is doing. In PSRAM, main loop only.
-struct WxOwnReads {
-  int status{-1};        // the last read's HTTP status, 0 no answer, -1 none yet
-  uint32_t fail_ms{0};   // millis() of the last failure, 0 for none since a good read
-  uint32_t backoff_ms{0};
-  Backoff fail;          // failed reads in a row
-
-  bool ready(uint32_t now) const { return this->fail_ms == 0 || now - this->fail_ms >= this->backoff_ms; }
-  void answered() {
-    *this = WxOwnReads{};
-    this->status = 200;
-  }
-  // A key it doesn't take (401) waits like a used-up one (429), up to 5
-  // minutes at first and an hour at most: a new key can take 20 minutes to
-  // start working.
-  void failed(int http_status, uint32_t retry_after_ms, uint32_t now, uint32_t rnd) {
-    this->status = http_status;
-    this->backoff_ms = this->fail.fail(http_status == 401 || is_throttle_status(http_status), retry_after_ms, rnd);
-    this->fail_ms = now == 0 ? 1 : now;
-  }
-};
 
 }  // namespace espn

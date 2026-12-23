@@ -408,3 +408,10 @@ Colorado, at 7:19 AM on 2023-09-12, recorded by the
 [Huginn](https://github.com/huginn/huginn) project
 (`spec/data_fixtures/weather.json`, MIT license) and cut here to the fields
 `pirate.h` reads, numbers unchanged.
+
+`tomorrow_florida.json` is one Tomorrow.io reply with the weather now, the
+hours and the days, put together from three replies recorded on 2022-04-16
+by the [pytomorrowio](https://github.com/raman325/pytomorrowio) project
+(`tests/fixtures/timelines_*.json`, MIT license), cut to the fields
+`tomorrow_io.h` reads. The place isn't recorded; the times are in US Eastern.
+The numbers are as recorded; the sunrises and sunsets were added by hand.

@@ -56,7 +56,7 @@ Your [effect playlists](/using/effects/#effect-playlists) are in it too, each wi
 - **The WiZmote pairing.** Pair the remote again. See [WiZmote remote](/using/remote/).
 - **Your pictures**, in the [picture library](/using/pictures/#the-picture-library) or on the Display tab's **Pictures** card. A factory reset erases them from the panel, so keep your own files and add them again after a reset or on a new panel. See [Factory reset and backups](/using/pictures/#factory-reset-and-backups).
 - **Your adsb.lol key** for Flights. Paste it in again. See [Faster updates](/using/flights/#faster-updates).
-- **Your Pirate Weather key** for the weather. Paste it in again. See [Use Pirate Weather with your own key](/using/weather/#use-pirate-weather-with-your-own-key).
+- **Your Pirate Weather or Tomorrow.io key** for the weather. Paste it in again. See [Use Pirate Weather or Tomorrow.io with your own key](/using/weather/#use-pirate-weather-or-tomorrowio-with-your-own-key).
 
 ## When it won't restore
 

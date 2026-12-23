@@ -27,6 +27,7 @@
 #include "golf_status.h"
 #include "nws.h"
 #include "pirate.h"
+#include "tomorrow_io.h"
 #include "racing.h"
 #include "ufc.h"
 #include "ufc_result.h"
@@ -317,6 +318,14 @@ int main() {
       Source source(json);
       WxForecast f;
       return parse_pirate_from(source, 39.06f, -108.57f, f, [](int64_t) { return (int32_t) -6 * 3600; });
+    });
+  }
+  {
+    std::string json = slurp("fixtures/tomorrow_florida.json");
+    measure("weather_tomorrow", [&] {
+      Source source(json);
+      WxForecast f;
+      return parse_tomorrow_from(source, 25.77f, -80.19f, f, [](int64_t) { return (int32_t) -4 * 3600; });
     });
   }
   {
