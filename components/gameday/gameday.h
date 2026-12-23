@@ -2886,10 +2886,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ESPPreferenceObject pref;
     ::espn::TeamUp mode{::espn::TeamUp::OFF};
     bool word_set{false};
+    bool answered{false};  // turned on, or Not now said (PrefsTeam)
   };
   TeamKeep &team_{psram_object<TeamKeep>()};
   void load_team_();
-  void set_team_(int mode, const std::string *word);  // -1 or null leaves that one as it is
+  void set_team_(int mode, const std::string *word, int answered = -1);  // -1 or null leaves that one as it is
   void team_tick_();   // from loop()
   void team_leave_();  // says goodbye to the others
   TeamRun *team_run_();
@@ -2902,6 +2903,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void team_take_(const ::espn::TeamNote &note, uint32_t now);
   void team_play_(uint32_t now);
   void team_score_(::espn::CelebPlan &celeb);
+  void team_sample_(uint8_t league, uint32_t id, const ::espn::CelebPlan &plan);
   void team_say_(const ::espn::TeamScore &s, bool ours, uint32_t now);
   bool team_follows_(uint8_t league, uint32_t id) const;
   ::espn::GameClaim team_claim_() const;
