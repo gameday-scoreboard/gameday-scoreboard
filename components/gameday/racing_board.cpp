@@ -134,34 +134,6 @@ void GamedayComponent::apply_board_points_(BoardData &d) {
   return screen;
 }
 
-// nascardriver, "4480:Chris Buescher" or "" for none; and nascar, what the
-// page is doing, as f1 says it. race: the race followed now, or the next one.
-// moved_s: how long ago the order can last have moved, -1 for not known.
-// drivers: the cars entered, "4480:BUESCHER", for picking the one to follow.
-void GamedayComponent::nascar_state_(JsonDocument &doc) const {
-  const BoardData &d = this->nascar_;
-  char text[40];
-  ::espn::board_driver_text(d.driver, text, sizeof(text));
-  doc["nascardriver"] = text;
-  const int s = this->f1_session_(d);
-  const bool followed = s >= 0 && d.race.comp == d.week.s[s].comp;
-  JsonObject o = doc["nascar"].to<JsonObject>();
-  o["on"] = d.on;
-  o["race"] = d.week.valid ? (const char *) d.week.name : "";
-  o["racing"] = s >= 0;
-  o["lap"] = followed ? d.race.lap : 0;
-  o["cars"] = followed ? d.race.n : 0;
-  o["read_s"] = d.round_ok_ms != 0 ? (int32_t) ((millis() - d.round_ok_ms) / 1000) : -1;
-  o["moved_s"] = followed && d.since_ms != 0 ? (int32_t) ((millis() - d.since_ms) / 1000) : -1;
-  o["over"] = ::espn::f1_over(d.week, s, d.race, d.round_ok_ms);
-  o["fails"] = std::max(d.fail.b.streak, d.week_fail.b.streak);
-  JsonArray drivers = o["drivers"].to<JsonArray>();
-  for (uint8_t i = 0; i < d.week.nn; i++) {
-    snprintf(text, sizeof(text), "%u:%s", (unsigned) d.week.names[i].id, d.week.names[i].code);
-    drivers.add(text);
-  }
-}
-
 }  // namespace gameday
 }  // namespace esphome
 
