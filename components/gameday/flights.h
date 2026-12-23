@@ -222,10 +222,11 @@ inline float plane_elev_deg(const Plane &p) {
 enum class FlRareKind : uint8_t { NOTABLE = 0, MILITARY = 1 };
 constexpr uint8_t kFlRareKinds = 2;
 // What the rare planes do (the flrare setting): jump to the card on Flights
-// with a banner, or nothing. Stored so that 0, an old blob's spare byte, is
-// On Flights.
-enum class FlRareMode : uint8_t { ON_FLIGHTS = 0, OFF = 1 };
-constexpr uint8_t kFlRareModes = 2;
+// with a banner, nothing, or that and take the panel from any other page
+// (wake.h rare_take_step). Stored so that 0, an old blob's spare byte, is
+// On Flights: only somebody picking it turns TAKE on.
+enum class FlRareMode : uint8_t { ON_FLIGHTS = 0, OFF = 1, TAKE = 2 };
+constexpr uint8_t kFlRareModes = 3;
 
 // Why a plane is rare, for its banner.
 enum class FlRare : uint8_t { NONE, MILITARY, NOTABLE, TYPE };

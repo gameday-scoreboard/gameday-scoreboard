@@ -49,6 +49,16 @@ constexpr uint32_t kFlLolKeyMs = 30 * 1000;
 // first time it answers.
 constexpr uint8_t kFlReceiverFails = 2;
 constexpr uint32_t kFlReceiverRetryMs = 60 * 1000;
+// Whether a failed read of the receiver is what the page should say: not once
+// adsb.lol has taken over (fails, before this one) and its last read worked.
+inline bool fl_receiver_error_counts(uint8_t fails, bool lol_read, bool lol_failing) {
+  return fails < kFlReceiverFails || !lol_read || lol_failing;
+}
+// With Flights down and rare planes taking the panel (wake.h rare_take_step),
+// the receiver keeps its 10 s and adsb.lol is read this often, key or not:
+// at most 288 reads a day, so the free 500 leave about 3.5 hours of Flights
+// on screen.
+constexpr uint32_t kFlWatchLolMs = 5 * 60 * 1000;
 // A read older than this isn't drawn: the page says it is looking, or that
 // it can't reach the data.
 constexpr uint32_t kFlStaleMs = 150 * 1000;

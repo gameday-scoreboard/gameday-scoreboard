@@ -771,6 +771,16 @@ static void test_text() {
   CHECK_EQ(vrate_dir(-768), -1);
 }
 
+// Which failed read of the receiver the page tells about.
+static void test_receiver_error() {
+  CHECK(fl_receiver_error_counts(0, false, false));
+  CHECK(fl_receiver_error_counts(1, true, false));   // the second in a row hands over to adsb.lol
+  CHECK(fl_receiver_error_counts(2, false, false));  // which hasn't been read yet
+  CHECK(fl_receiver_error_counts(2, true, true));    // or fails too
+  CHECK(!fl_receiver_error_counts(2, true, false));
+  CHECK(!fl_receiver_error_counts(255, true, false));
+}
+
 // The page's screens (flights_page.h).
 static void test_page() {
   FlPageIn in;
@@ -930,6 +940,7 @@ int main() {
   test_pick();
   test_names();
   test_text();
+  test_receiver_error();
   test_page();
   printf("test_flights: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
