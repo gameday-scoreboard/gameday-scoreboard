@@ -139,7 +139,9 @@ void GamedayComponent::games_list_() {
 // as the feed's.
 void GamedayComponent::games_take_board_(uint32_t now) {
   SportPick::Games &p = this->sport_.games;
-  if (!this->game_.valid || this->game_read_failed_)
+  if (!this->game_.valid ||
+      !::espn::games_board_read_counts(this->game_read_failed_, this->misses_, this->game_.state == GameState::IN,
+                                       now - this->game_read_ms_))
     return;
   ::espn::GamesRead *r = p.feed.find(::espn::spot_event(this->game_.event_id));
   if (r == nullptr || (r->ok && this->game_read_ms_ == p.board_ms))

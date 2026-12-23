@@ -243,6 +243,113 @@ static void test_replaced() {
   CHECK(moved == 0);
 }
 
+// ESPN stops answering: a score from hours ago never stays up as a live one.
+// The games leave for the board, whose ticker says how old its score is,
+// about three minutes after the last good reads, and come back by themselves.
+static void test_outage() {
+  for (uint8_t spots : {(uint8_t) 2, (uint8_t) 4}) {
+    for (bool equal : {false, true}) {
+      Sunday s;
+      s.spots = spots;
+      s.equal = equal;
+      s.run(60);
+      CHECK(s.feed->up && s.feed->n == spots);
+      for (Game &x : s.g)
+        x.fails = true;
+      bool kept = true;
+      for (int i = 0; i < 150; i++) {
+        s.run(1);
+        kept = kept && s.feed->up && s.feed->n == spots;
+      }
+      CHECK(kept);  // a couple of minutes without a read isn't an old score
+      s.run(60);
+      CHECK(!s.feed->up && s.feed->n == 0);
+      bool down = true;
+      for (int i = 0; i < 3 * 3600; i++) {
+        s.run(1);
+        down = down && !s.feed->up;
+      }
+      CHECK(down);
+      // Reads work again. The scores since then are old news
+      for (Game &x : s.g) {
+        x.fails = false;
+        x.home += x.state == TileState::LIVE ? 7 : 0;
+      }
+      s.run(130);
+      CHECK(s.feed->up && s.feed->n == spots);
+      for (size_t p = 0; p < s.feed->n; p++) {
+        const GamesRead *r = s.feed->find(s.feed->place[p]);
+        CHECK(r->spot.side[1].score == s.at(r->c.t.event).home && r->scored_ms == 0);
+      }
+    }
+  }
+}
+
+// Reads that fail now and then, up to three in a row, never take a game off.
+static void test_no_flicker() {
+  Sunday s;
+  s.run(5);
+  bool steady = true;
+  for (int i = 0; i < 1800; i++) {
+    for (Game &x : s.g)
+      x.fails = x.reads % 4 != 0;
+    s.run(1);
+    steady = steady && s.feed->up && s.feed->n == 4;
+  }
+  CHECK(steady);
+}
+
+// One game that can't be read leaves alone. With two up, the other is the
+// board's, and next games to come don't hold the page up for it.
+static void test_one_stops_answering() {
+  Sunday s;
+  s.equal = true;
+  s.run(5);
+  s.at(102).fails = true;
+  s.run(200);
+  CHECK(s.feed->up && s.feed->n == 3 && !s.feed->shown(102));
+  s.at(102).fails = false;
+  s.run(130);
+  CHECK(s.feed->n == 4 && s.feed->shown(102));
+
+  Sunday two;
+  for (uint32_t e : {101u, 104u, 105u})
+    two.at(e).state = TileState::PRE;
+  two.run(5);
+  CHECK(two.feed->up && two.feed->n == 4);  // two on, two to come
+  two.at(102).fails = true;
+  two.run(200);
+  CHECK(!two.feed->up);
+}
+
+// The board's own game, which only the board reads: it leaves too when the
+// board's reads stop, and the others don't wait for it to come back.
+static void test_boards_own_stops() {
+  Sunday s;
+  s.own = 103;
+  s.tick();
+  s.feed->read_ok(103, Sunday::spot(s.at(103)), s.now);
+  s.run(5);
+  CHECK(s.feed->up && s.feed->shown(103));
+  for (Game &x : s.g)
+    x.fails = true;
+  s.run(200);
+  CHECK(!s.feed->up);
+  for (Game &x : s.g)
+    x.fails = false;
+  s.run(130);
+  CHECK(s.feed->up && s.feed->n == 3 && !s.feed->shown(103));
+  s.feed->read_ok(103, Sunday::spot(s.at(103)), s.now);
+  s.tick();
+  CHECK(s.feed->n == 4 && s.feed->shown(103));
+
+  CHECK(games_board_read_counts(false, 0, true, 10 * 1000));
+  CHECK(!games_board_read_counts(true, 0, true, 10 * 1000));
+  CHECK(!games_board_read_counts(false, 1, true, 10 * 1000));  // another favorite's read worked, not this one's
+  CHECK(!games_board_read_counts(false, 0, true, 10 * 60 * 1000));
+  CHECK(games_board_read_counts(false, 0, false, 10 * 60 * 1000));  // one to come is read every 15 minutes
+}
+
 // Every quarter hour of an afternoon with scores, endings and starts at odd
 // times: a game is up once, never two at one place, and never one not read.
 static void test_afternoon() {
@@ -318,6 +425,10 @@ int main() {
   test_touchdown_takes_the_big_place();
   test_old_score();
   test_replaced();
+  test_outage();
+  test_no_flicker();
+  test_one_stops_answering();
+  test_boards_own_stops();
   test_afternoon();
   test_list();
   printf("games feed: %d checks, %d failures (%u B in PSRAM)\n", checks, failures, (unsigned) sizeof(GamesFeed));
