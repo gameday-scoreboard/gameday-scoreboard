@@ -54,6 +54,10 @@ inline Regulation regulation(League league) {
       return {2, 2700};
     case League::WCVB:
       return {5, 0};
+    case League::PGA:
+    case League::LPGA:
+    case League::EUR:
+      break;  // golf has no head to head game
   }
   return {4, 900};
 }

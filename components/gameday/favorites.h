@@ -299,6 +299,7 @@ inline std::string fav_score_banner(const GameSnapshot &prev, const GameSnapshot
       word = "SET";
       break;
     case Sport::BASKETBALL:
+    case Sport::GOLF:
       break;
   }
   if (word.empty())
