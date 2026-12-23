@@ -3984,13 +3984,20 @@ void GamedayComponent::set_custom_countdown_day(uint32_t ymd) {
 // back without it. An owner's change is written now. sync() reads each
 // pending blob back and writes only the ones that changed, and returns at
 // once when nothing is pending, so the setters that run together inside
-// apply_ops_ share one write at its end.
+// apply_ops_ share one write at its end (end_batch_).
 void GamedayComponent::sync_prefs_() {
   if (this->sync_gate_.request())
     global_preferences->sync();
 }
 
-void GamedayComponent::end_sync_batch_() {
+void GamedayComponent::begin_batch_() {
+  this->sync_gate_.begin();
+  this->state_gate_.begin();
+}
+
+void GamedayComponent::end_batch_() {
+  if (this->state_gate_.end())
+    this->rebuild_state_(&this->last_fields_);
   if (this->sync_gate_.end())
     global_preferences->sync();
 }
@@ -10042,8 +10049,12 @@ static void put_team(JsonObject o, uint8_t league, uint32_t id, const char *name
 }
 
 // Serialises everything the page shows into state_json_. Main loop only; the
-// HTTP task copies the finished string under the mutex.
+// HTTP task copies the finished string under the mutex. A build takes about
+// 10 ms, so inside a batch it waits for the end (end_batch_), which builds from
+// last_fields_: emit_ stores its fields there before it asks.
 void GamedayComponent::rebuild_state_(const UpdateFields *f) {
+  if (!this->state_gate_.request())
+    return;
   JsonDocument doc(::espn::detail::json_allocator());
   const GameSnapshot &g = this->game_;
   doc["name"] = this->hostname();
@@ -13697,7 +13708,7 @@ uint32_t GamedayComponent::walk_sample_() {
 }
 
 void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool announce) {
-  this->sync_gate_.begin();  // the keys below share one flash write
+  this->begin_batch_();  // the keys below share one flash write and one state build
   bool dirty = false;
   // The message card's keys are saved together, once.
   std::string msg_text, msg_url;
@@ -14124,7 +14135,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
     this->set_msg_((msg_keys & 1) ? &msg_text : nullptr, (msg_keys & 2) ? &msg_url : nullptr, msg_every);
   if (dirty)
     this->rebuild_state_(&this->last_fields_);
-  this->end_sync_batch_();
+  this->end_batch_();
   if (celeb_now)
     this->celebrate_now_(celeb_team.league, celeb_team.id);
 }
@@ -14265,7 +14276,8 @@ void GamedayComponent::apply_settings_(const ::espn::SettingsImport &in) {
     ESP_LOGI(TAG, "Kept this panel's own %s", k.c_str());
   // One flash write for the whole restore, the Display light's brightness and
   // Scroll Speed included, so a panel unplugged right after "Restored" keeps it.
-  this->sync_gate_.begin();
+  // One state build too, so no reader gets a half-restored document.
+  this->begin_batch_();
   this->apply_ops_(in.ops);
   // A restored pick lets go of a schedule's playlist, as on a new panel: the
   // next tick starts the hours again and goes back to the restored pick when
@@ -14292,7 +14304,7 @@ void GamedayComponent::apply_settings_(const ::espn::SettingsImport &in) {
   if (in.scroll >= 0 && this->scroll_number_ != nullptr)
     this->scroll_number_->make_call().set_value((float) in.scroll).perform();
   this->sync_gate_.request();
-  this->end_sync_batch_();
+  this->end_batch_();
 }
 
 }  // namespace gameday
