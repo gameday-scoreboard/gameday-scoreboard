@@ -419,7 +419,7 @@ sensor:
                            "lacks"),
         "a page the firmware dropped": (dict(fixture, **{"select/Select Page": fixture["select/Select Page"] + ["Old"]}),
                                         src, None, '"Old", which the firmware no longer offers'),
-        "an option app.js compares": (fixture, src.replace('v !== "Weather"', 'v !== "Weather 2"'), None,
+        "an option app.js compares": (fixture, src + '\nentValue("Select Page") === "Weather 2";', None,
                                       '"Weather 2"'),
         "a mock option": (fixture, src, mock + [{"domain": "select", "name": "Effect", "option": ["Nope"]}],
                           'mock_device.py offers "Nope"'),

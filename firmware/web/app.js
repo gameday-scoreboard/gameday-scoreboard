@@ -1510,6 +1510,7 @@ const homeColleges = (state) => {
   // retry) never lands after a later one. The device applies them on its main
   // loop, so re-read shortly after.
   let setQueue = Promise.resolve();
+  let posting = 0;  // settings on their way to the panel
   // A redraw that throws still reports the error, after the post and its
   // answer have gone through.
   const redraw = () => {
@@ -1539,7 +1540,10 @@ const homeColleges = (state) => {
       if (!mine.live.v.length) { delete mine.live; delete held.live; }
     }
     // The post is queued before the redraw, so a drawing bug can't stop a save.
+    posting++;
+    mirror.held = Date.now();
     const run = setQueue.then(() => postSet(params)).then((ok) => {
+      posting--;
       for (const k of Object.keys(mine)) {
         if (held[k] !== mine[k]) continue;  // a later tap posted this key again
         if (ok) held[k].ack = Date.now();
@@ -1693,7 +1697,8 @@ const homeColleges = (state) => {
   // board says which effect is playing instead. A dark panel (Panel on off,
   // or the night's screen-off) draws nothing, and the answer is
   // {"drawn":"dark"} in place of the last lit picture: the board says so.
-  const mirror = { want: false, ms: PLAN.live.page, seq: "", timer: 0, busy: false, gone: false, shown: false, dark: false, buf: null, w: 0, h: 0 };
+  const mirror = { want: false, ms: PLAN.live.page, seq: "", timer: 0, busy: false, gone: false, shown: false, dark: false, buf: null, w: 0, h: 0, held: Date.now() };
+  const saving = () => posting || stateTimerPost || stateAgain || Object.values(held).some((h) => h.ack);
   const mirrorDark = (dark) => {
     if (dark === mirror.dark) return;
     mirror.dark = dark;
@@ -1765,6 +1770,9 @@ const homeColleges = (state) => {
   };
   const mirrorRead = async () => {
     if (!mirror.want || mirror.gone || mirror.busy) return;
+    // A panel answers one request at a time, so the picture waits for the
+    // page's own opening reads, and for a change to be saved and read back.
+    if ((!D || saving()) && Date.now() - mirror.held < 6000) return mirrorNext(200);
     if (document.hidden || keepScreen || !$("#stage").offsetParent) return mirrorNext(mirror.ms);  // nobody sees it: under the scorekeeper, or on a page without it
     mirror.busy = true;
     let wait = mirror.ms;
@@ -1777,6 +1785,7 @@ const homeColleges = (state) => {
         mirrorShow(false);
       } else if (r.status === 409) {
         wait = 300;  // the panel starts copying on its next loop
+        if (mirror.stale) mirrorShow(false);  // the last picture is of another page
       } else if (r.ok && (r.headers.get("Content-Type") || "").startsWith("application/json")) {
         const doc = await r.json().catch(() => ({}));
         if (mirror.want) mirrorDark(doc.drawn === "dark");
@@ -1790,6 +1799,7 @@ const homeColleges = (state) => {
           mirror.w = w;
           mirror.h = h;
           mirror.seq = r.headers.get("X-Frame-Seq") || "";
+          mirror.stale = false;
           if (mirror.want) {
             mirrorShow(true);
             mirrorDraw();
@@ -1804,7 +1814,12 @@ const homeColleges = (state) => {
     mirrorNext(wait);
   };
   const mirrorWant = (on, away) => {
-    mirror.ms = away ? PLAN.live.page : PLAN.live.scoreboard;
+    const ms = away ? PLAN.live.page : PLAN.live.scoreboard;
+    if (ms !== mirror.ms) {
+      mirror.ms = ms;
+      mirror.stale = true;
+      if (mirror.want && !mirror.busy) mirrorNext(100);
+    }
     if (on === mirror.want) return;
     mirror.want = on;
     mirror.seq = "";
@@ -2727,6 +2742,8 @@ const homeColleges = (state) => {
       $("#flKindSub").hidden = $("#flKindChips").hidden = $("#flRareHint").hidden = !rare || S.flrare === 1;
       $("#flTakeHint").hidden = S.flrare !== 2;
       flRareHome(); flKindHome();
+      // Firmware that can put a rare plane over any page says so with fl.watch
+      if (S.fl.watch === undefined && S.flrare !== 2) $("#flRareChips").lastElementChild.hidden = true;
       // Firmware without them leaves them out of its state
       $("#flEmptySub").hidden = $("#flEmptyChips").hidden = S.flempty === undefined;
       $("#flIssRow").hidden = S.fliss === undefined;
@@ -9358,7 +9375,7 @@ const homeColleges = (state) => {
     const now = partsNow();
     // The live picture in words, for a screen reader.
     const away = $("#board").classList.contains("away");
-    const said = "On your panel: " + (away ? entValue("Select Page") || "a picture" : game && game.s !== "NOT_FOUND"
+    const said = "On your panel: " + (rotPicUp() ? "a picture" : away ? entValue("Select Page") : game && game.s !== "NOT_FOUND"
       ? game.ta + " " + game.ts + ", " + game.oa + " " + game.os + ", " + $("#clock").textContent : $("#msg").textContent);
     if (mirrorCanvas.getAttribute("aria-label") !== said) mirrorCanvas.setAttribute("aria-label", said);
     const list = (PLAN.parts[now] || []).filter(([id]) => lives(id));

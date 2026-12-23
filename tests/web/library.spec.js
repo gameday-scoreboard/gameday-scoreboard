@@ -673,7 +673,7 @@ test("the cards' link opens the pictures, also when the library answers after th
 // every request the page sends stands in line ahead of a save.
 const served = async (request) => (await (await request.get("/_serial")).json()).served;
 // What the page reads as it opens, which may still be in line at the tap.
-const OPENING_READS = ["GET /gameday/state?", "GET /gameday/settings?", "GET /gameday/wifi?", "GET /update/Firmware?", "GET /gameday/library?_="];
+const OPENING_READS = ["GET /gameday/state?", "GET /gameday/settings?", "GET /gameday/wifi?", "GET /update/Firmware?", "GET /gameday/library?_=", "GET /gameday/panels"];
 
 test("on a panel that answers one at a time, a switch tapped at load is saved and read back next", async ({ page, request }) => {
   const items = Array.from({ length: 30 }, (_, i) => ({ n: "P" + i }));
@@ -698,7 +698,9 @@ test("on a panel that answers one at a time, a switch tapped at load is saved an
     // Ahead of the read back: the save and what the page was still reading as
     // it opened. A picture file, or anything else the page didn't need yet,
     // would stand in line there, and on a panel each one is sent whole.
-    const ahead = after.slice(0, back).filter((s, i) => i !== save);
+    // The live picture steps aside too: only frames already in line at the
+    // tap come before the save, and none between it and the read back.
+    const ahead = after.slice(0, back).filter((s, i) => i !== save && !(i < save && s.startsWith("GET /gameday/screen")));
     expect(ahead.filter((s) => !OPENING_READS.some((p) => s.startsWith(p))),
       "answered between the tap and the read back: " + after.slice(0, back + 1).join(", ")).toEqual([]);
   } finally {

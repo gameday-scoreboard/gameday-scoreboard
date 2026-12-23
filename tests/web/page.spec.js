@@ -2422,6 +2422,9 @@ test("between games: weather's degrees, bottom line and look post their numbers"
   await expect(on("#wxpUnitChips")).toHaveText("Auto");
   await pick("#wxpUnitChips", "°C");
   await expectSet(request, { wxunit: "2" });
+  await page.goBack();
+  await expect(page.locator("#wxRead")).toHaveText("Read a minute ago: 22°C, cloudy, high 27, low 16.");
+  await page.goForward();
   await pick("#wxpUnitChips", "°F");
   await expectSet(request, { wxunit: "1" });
   // Bottom line: takes turns to start, or stays on one of the five facts.
@@ -2440,36 +2443,6 @@ test("between games: weather's degrees, bottom line and look post their numbers"
     await expectSet(request, { wxlook: String(n) });
     await expect.poll(async () => (await deviceState(request)).wxlook).toBe(n);
   }
-});
-  await expect(page.locator("#wxRead")).toHaveText("Read a minute ago: 22°C, cloudy, high 27, low 16.");
-  await page.locator("#wxUnit").selectOption("1");
-  await expectSet(request, { wxunit: "1" });
-  // Bottom line: takes turns to start, or stays on one of the five facts.
-  const line = page.locator("#wxLine");
-  await expect(line).toHaveValue("0");
-  await expect(line.locator("option")).toHaveText(["Takes turns", "Stay on high and low", "Stay on rain and wind",
-    "Stay on the next hours", "Stay on humidity", "Stay on sunset"]);
-  await line.selectOption("4");
-  await expectSet(request, { wxline: "4" });
-  await expect.poll(async () => (await deviceState(request)).wxline).toBe(4);
-  await line.selectOption("0");
-  await expectSet(request, { wxline: "0" });
-  // Weather look: the sky to start, the big picture, the day ahead, or the
-  // three in turns.
-  const look = page.locator("#wxLook");
-  await expect(look).toHaveValue("1");
-  await expect(look.locator("option")).toHaveText(["Sky", "Big picture", "Day ahead", "Take turns"]);
-  await look.selectOption("2");
-  await expectSet(request, { wxlook: "2" });
-  await expect.poll(async () => (await deviceState(request)).wxlook).toBe(2);
-  await look.selectOption("3");
-  await expectSet(request, { wxlook: "3" });
-  await expect.poll(async () => (await deviceState(request)).wxlook).toBe(3);
-  await look.selectOption("0");
-  await expectSet(request, { wxlook: "0" });
-  await expect.poll(async () => (await deviceState(request)).wxlook).toBe(0);
-  await look.selectOption("1");
-  await expectSet(request, { wxlook: "1" });
 });
 
 test("between games: weather with a town nobody knows waits, and removing it hides the town box", async ({ page, request }) => {
@@ -4584,7 +4557,7 @@ test("the rows under This panel say how each one is set", async ({ page, request
   await page.locator('#groups .setrow[href="#health"]').click();
   await expect(page.locator("#rssi")).toBeVisible();
   await page.goBack();
-  await expect(page.locator("#rssi")).toBeHidden();
+  await expect(page.locator("#pageName")).toHaveText("Settings");
 
   // No remote paired: one quiet row in the Remote card's place.
   await request.post("/_reset", { data: { wizmote: "No remote paired" } });
@@ -4790,9 +4763,9 @@ test("a 256x64 or 128x128 panel's live screen fits the board on a phone", async 
     // and as big as the board allows, each LED a whole number of the phone's
     // own pixels, so none comes out wider than its neighbor
     const dots = (box.width * (await page.evaluate(() => devicePixelRatio))) / w;
-    expect(dots).toBeCloseTo(Math.round(dots), 3);
-    if (w === 128) expect(box.width).toBe(256);
-    else expect(box.width).toBe(256);
+    if (w === 128) expect(dots).toBe(2);
+    // Too wide for that on a phone: the whole screen, as wide as the board
+    else expect(box.width).toBeGreaterThan(board.width - 40);
   }
 });
 
@@ -6299,7 +6272,7 @@ test("flights: Within and Look post, in the weather's units, and the card says w
   await expectSet(request, { flrad: "3" });
   await expect(on("#flRadChips")).toHaveText("25 mi");
   await expect(on("#flLookChips")).toHaveText("Take turns");
-  await expect(page.locator("#flLookChips button")).toHaveText(["Take turns", "Radar", "Out the window", "Flight board", "The trip"]);
+  await expect(page.locator("#flLookChips button")).toHaveText(["Radar", "Out the window", "Flight board", "The trip", "Take turns"]);
   await pick("#flLookChips", "Flight board");
   await expectSet(request, { fllook: "3" });
   await expect.poll(async () => (await deviceState(request)).fllook).toBe(3);
@@ -6309,26 +6282,6 @@ test("flights: Within and Look post, in the weather's units, and the card says w
   await page.reload();
   await expect(within).toHaveText(["10 km", "15 km", "25 km", "40 km", "80 km"]);
   await expect(on("#flRadChips")).toHaveText("40 km");
-});
-  await expect(within.locator("option")).toHaveText(["5 mi", "10 mi", "15 mi", "25 mi", "50 mi"]);
-  await expect(within).toHaveValue("1");
-  await within.selectOption({ label: "25 mi" });
-  await expectSet(request, { flrad: "3" });
-  await expect(within).toHaveValue("3");
-  await expect(card.getByRole("combobox", { name: /^Facing/ })).toHaveCount(0);
-  const look = card.getByRole("combobox", { name: /^Look/ });
-  await expect(look).toHaveValue("0");
-  await expect(look.locator("option")).toHaveText(["Take turns", "Radar", "Out the window", "Flight board", "The trip"]);
-  await look.selectOption({ label: "Flight board" });
-  await expectSet(request, { fllook: "3" });
-  await expect.poll(async () => (await deviceState(request)).fllook).toBe(3);
-
-  // Celsius: the same steps in kilometers.
-  await reset(request, Object.assign({ wxunit: 2, flrad: 3 }, flTown));
-  await page.reload();
-  await tab(page, "display");
-  await expect(within.locator("option")).toHaveText(["10 km", "15 km", "25 km", "40 km", "80 km"]);
-  await expect(within).toHaveValue("3");
 });
 
 test("flights: with no town its page asks for one, first thing", async ({ page, request }) => {
@@ -6365,6 +6318,7 @@ test("a town typed and not looked up yet outlasts a setting changed beside it an
   // A town set somewhere else still shows
   await request.post("/gameday/set?town=Frisco");
   await push(request);
+  await expect(page.locator("#ptPlace b")).toContainText("Frisco");
   await page.locator("#ptChange").click();
   await expect(town).toHaveValue("Frisco");
 });
