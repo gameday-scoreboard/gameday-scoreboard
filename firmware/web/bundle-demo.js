@@ -544,20 +544,25 @@ const homeColleges = (state) => {
   const some = (names) => names.slice(0, 2).join(", ") + (names.length > 2 ? " +" + (names.length - 2) : "");
   const picked = (id) => { const o = $(id).selectedOptions[0]; return o ? o.textContent : ""; };
   const setNames = (host) => some([...document.querySelectorAll(host + " .sw.on")].map((b) => b.getAttribute("aria-label")));
+  // How many of a page's switches are on: a name when it is one.
+  const howMany = (host) => {
+    const all = [...document.querySelectorAll(host + " .sw")].filter((b) => !b.closest("[hidden]")), on = all.filter((b) => b.classList.contains("on"));
+    return !on.length ? "Off" : on.length === all.length ? "On" : on.length === 1 ? on[0].getAttribute("aria-label") : on.length + " on";
+  };
   const NOW = {
     "teams/favorites": () => some(favKeys.map((k) => { const t = teamByKey(k); return t ? shortTeam(t) : golferName(k); })) || "None yet",
     "teams/playlists": () => { const p = playingList(); return p ? p.n + " playing" : lists().length ? lists().length + " saved" : "None yet"; },
     "teams/play": () => (S.lockon || 15) + " min before",
     "teams/two": () => (S.collide ? "Take turns" : "The higher team"),
     "teams/live": () => (liveAuto() ? "Follows your teams" : some(liveKeys().map(liveName))),
-    "teams/f1": () => setNames("#f1Card"),
-    "teams/golf": () => setNames("#golfpCard"),
+    "teams/f1": () => howMany("#f1Card"),
+    "teams/golf": () => howMany("#golfpCard"),
     "teams/ufc": () => picked("#ufcCards"),
     "teams/teamup": () => picked("#teamUp"),
     "display/wake": () => (S.wake ? picked("#wakeLead") : "Off"),
     "display/games": () => picked("#games"),
-    "display/line": () => setNames("#tickerCtls") || "Nothing extra",
-    "display/field": () => setNames("#vizCtls") || "Off",
+    "display/line": () => howMany("#tickerCtls"),
+    "display/field": () => howMany("#vizCtls"),
     "display/records": () => picked("#records"),
     "display/celebrations": () => picked("#celebrate"),
     "display/after": () => picked("#afterGame"),
@@ -1076,7 +1081,7 @@ const homeColleges = (state) => {
             <button class="sw" data-set="bootaddr" aria-label="Show how to connect when the panel starts"></button></div>
         </div>
       </div>
-      <div class="card" id="pansRow" hidden><p id="pansHint"></p><button class="btn" id="pansOpen" aria-haspopup="dialog">Show</button></div>
+      <div class="card" id="pansRow" hidden><p id="pansHint"></p><button class="btn" id="pansOpen" aria-haspopup="dialog">See the panels</button></div>
       <div class="card" id="fwCard">
         <div class="cbody">
           <div class="fw" id="fw" hidden>
@@ -1577,11 +1582,18 @@ const homeColleges = (state) => {
     const f = n.matches("button, input, select, textarea") ? n : n.querySelector("button:not([hidden]), input, select, textarea");
     if (f && f.offsetParent) f.focus({ preventScroll: true });
   };
-  // A tab by itself: its list, or Home.
+  // A tab by itself: its list, or Home. The first tab after Home is a step, so
+  // Back goes Home and then away. A tap on Home from there leaves a second
+  // Home in the history, which Back steps over.
+  const twinState = () => !!(history.state && history.state.twin);
+  let twin = twinState();
   const showPane = (k) => {
     if (finding) closeFind();
+    const was = here();
     route(k);
-    history.replaceState(null, "", hashOf(here()));
+    const step = was === "board" && here() !== was && !twin;
+    twin = here() === "board" && (twin || !!(history.state && history.state.tab));
+    history[step ? "pushState" : "replaceState"]({ twin, tab: here() !== "board" && (step || was === "board" || !!(history.state && history.state.tab)) }, "", hashOf(here()));
   };
   paneTabs.forEach((b) => {
     b.onclick = () => {
@@ -1602,7 +1614,10 @@ const homeColleges = (state) => {
     if (at === "keep") return;
     if (at === "find") return openFind();
     if (finding) closeFind();
+    const over = twin && !twinState() && !at;
+    twin = twinState();
     backTo(at);
+    if (over) history.back();
   });
   wide.addEventListener("change", () => { drawRows(); paintBack(); });
 
@@ -2670,6 +2685,8 @@ const homeColleges = (state) => {
     // Firmware without the setting sends no celebrate key: it celebrates in full.
     if (document.activeElement !== celebrateSelect) celebrateSelect.value = String(S.celebrate === undefined ? 2 : S.celebrate);
     // Firmware without the setting sends no records key: it shows them always.
+    // Firmware without the setting always shows them, so there is nothing to pick.
+    $("#recCard").hidden = S.records === undefined;
     if (document.activeElement !== recordsSelect) recordsSelect.value = S.records || "always";
     renderTeamUp();
     if (document.activeElement !== collideSelect) {
@@ -4877,7 +4894,7 @@ const homeColleges = (state) => {
     if (!S) return;
     // Older firmware has no night schedule.
     $("#nightCtls").hidden = S.night === undefined;
-    $("#nightbar").hidden = !S.night_now;
+    $("#nightbar").hidden = !S.night_now || S.night_now === "off";
     if (S.night === undefined) return;
     $("#nightSet").hidden = !S.night;
     if (document.activeElement !== nightStart) nightStart.value = S.nightstart;
@@ -4895,16 +4912,15 @@ const homeColleges = (state) => {
     const skipped = S.night_now === "skipped";
     $("#nightName").textContent = S.night_now === "game" ? "Night mode paused for a live game"
       : skipped ? "Night mode off until " + clock12(S.nightstart, true) : "Night mode until " + until;
-    $("#nightText").textContent = S.night_now === "off" ? "The screen is off for the night. A live game of your team or a favorite turns it back on."
-      : S.night_now === "dim" ? "The panel is dimmed for the night. A live game of your team or a favorite brings it back to normal brightness."
+    $("#nightText").textContent = S.night_now === "dim" ? "The panel is dimmed for the night. A live game of your team or a favorite brings it back to normal brightness."
         : skipped ? "The panel is at normal brightness for the rest of tonight. Night mode starts again at " + clock12(S.nightstart, true) + "."
           : "Your game keeps the panel at normal brightness. Night mode comes back when it ends, until " + until + ".";
     const btn = $("#nightBtn");
-    btn.hidden = S.night_now === "game" || S.night_now === "off";  // off: under Panel on
+    btn.hidden = S.night_now === "game" || S.night_now === "off";
     btn.textContent = skipped ? "Back to night mode" : "Turn on for tonight";
     // Why Panel on is off
     $("#nightOff").hidden = S.night_now !== "off";
-    $("#nightOffText").textContent = "Screen off for the night, until " + until;
+    $("#nightOffText").textContent = "Screen off for the night, until " + until + ". A live game of your team turns it back on.";
   };
   $("#nightBtn").onclick = $("#nightOn").onclick = async () => {
     await doAction(S.night_now === "skipped" ? "night_resume" : "night_skip");

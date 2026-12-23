@@ -1,0 +1,204 @@
+// The ways through the page: the lists and their pages, Back, addresses, the
+// search, the wide layout, and what a panel with older firmware shows.
+const base = require("@playwright/test");
+const { expect } = base;
+
+const test = base.test.extend({
+  page: async ({ page, baseURL }, use) => {
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route((url) => url.origin !== new URL(baseURL).origin, (route) => route.fulfill({ status: 404, body: "" }));
+    await page.route("https://site.api.espn.com/**", (route) => route.fulfill({ json: { events: [] } }));
+    await use(page);
+    expect(errors, "uncaught errors on the page").toEqual([]);
+  },
+});
+const reset = (request, state, more) => request.post("/_reset", { data: Object.assign({ state }, more) });
+const tab = (page, name) => page.locator(`.tabbar [data-tab="${name}"]`).click();
+const row = (page, at) => page.locator("#row-" + at.replace("/", "-"));
+const panel = (page, at) => page.locator("#page-" + at.replace("/", "-"));
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("a row opens its page, and Back returns to the row it came from", async ({ page, request }) => {
+    await reset(request);
+    await page.goto("/");
+    await tab(page, "display");
+    await row(page, "display/night").click();
+    await expect(page).toHaveURL(/#display\/night$/);
+    await expect(panel(page, "display/night").getByRole("heading", { name: "Night schedule" })).toBeFocused();
+    await expect(row(page, "display/night")).toBeHidden();
+    // The phone's Back, then the button at the top of the page.
+    await page.goBack();
+    await expect(page).toHaveURL(/#display$/);
+    await expect(row(page, "display/night")).toBeFocused();
+    await row(page, "display/turns").click();
+    await panel(page, "display/turns").locator(".back").click();
+    await expect(page).toHaveURL(/#display$/);
+    await expect(row(page, "display/turns")).toBeInViewport();
+    await expect(row(page, "display/turns")).toBeFocused();
+    await page.goBack();
+    await expect(page.locator("#pane-board")).toBeVisible();
+  });
+
+  test("Back from a tab goes Home, and from Home leaves the page", async ({ page, request }) => {
+    await reset(request);
+    await page.goto("/");
+    const from = await page.evaluate(() => history.length);
+    await tab(page, "teams");
+    await tab(page, "device");
+    await page.goBack();
+    await expect(page.locator("#pane-board")).toBeVisible();
+    // Home by its tab is no extra step.
+    await tab(page, "display");
+    await tab(page, "board");
+    await tab(page, "teams");
+    await tab(page, "board");
+    expect(await page.evaluate(() => history.length)).toBe(from + 1);
+    await page.goBack();
+    await expect(page).toHaveURL("about:blank");
+  });
+
+  test("a page opened by its address goes Back to its list", async ({ page, request }) => {
+    await reset(request);
+    await page.goto("/#device/wifi");
+    await expect(panel(page, "device/wifi")).toBeVisible();
+    await panel(page, "device/wifi").locator(".back").click();
+    await expect(page).toHaveURL(/#device$/);
+    await expect(row(page, "device/wifi")).toBeVisible();
+  });
+
+  test("old and wrong addresses open the nearest list", async ({ page, request }) => {
+    await reset(request);
+    for (const [at, pane] of [["#display", "display"], ["#customize", "display"], ["#device", "device"], ["#teams", "teams"], ["#display/nothing", "display"], ["#nothing", "board"]]) {
+      await page.goto("/" + at);
+      await page.reload();
+      await expect(page.locator("#pane-" + pane), at).toBeVisible();
+      await expect(page.locator(".rowpage:visible"), at).toHaveCount(0);
+    }
+  });
+
+  test("each list row says what it is set to", async ({ page, request }) => {
+    await reset(request, { night: true, nightstart: "22:00", nightend: "07:00" });
+    await page.goto("/#display");
+    await expect(row(page, "display/night").locator(".rv")).toContainText("10 PM to 7 AM");
+    await reset(request, { night: false });
+    await page.reload();
+    await expect(row(page, "display/night").locator(".rv")).toHaveText("Off");
+  });
+});
+
+test("the search finds a setting by its name and by what it does", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Find a setting" }).click();
+  const box = page.getByRole("searchbox", { name: "Find a setting" });
+  const found = page.locator("#findList .row");
+  await expect(box).toBeFocused();
+  for (const [ask, name] of [["night", "Night schedule"], ["dark", "Night schedule"], ["confetti", "Celebrations"], ["town", "Weather"], ["ssid", "Wi-Fi"], ["cornhole", "Keep score"], ["ticker", "Line at the bottom"]]) {
+    await box.fill(ask);
+    await expect(found.locator(".rn > span").filter({ hasText: new RegExp("^" + name + "$") }), ask).toHaveCount(1);
+  }
+  await box.fill("zzzz");
+  await expect(found).toHaveCount(0);
+  await expect(page.locator("#findNote")).toContainText("Nothing found");
+  // The keyboard alone: type, down, Enter.
+  await box.fill("confetti");
+  await box.press("ArrowDown");
+  await expect(found.first()).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#display\/celebrations$/);
+  await expect(panel(page, "display/celebrations")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("#pane-board")).toBeVisible();
+  await expect(page.locator("#finder")).toBeHidden();
+});
+
+test("Escape closes the search where it was opened", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/#device");
+  await page.getByRole("button", { name: "Find a setting" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#pane-device")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Find a setting" })).toBeFocused();
+});
+
+test.describe("on a computer", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("the list stays beside the page it opens", async ({ page, request }) => {
+    await reset(request);
+    await page.goto("/");
+    await tab(page, "display");
+    // Something is open from the start, so the right side is never empty.
+    await expect(page.locator("#pane-display .rowpage:visible")).toHaveCount(1);
+    await row(page, "display/night").click();
+    await expect(row(page, "display/night")).toBeVisible();
+    await expect(row(page, "display/night")).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("#pane-display .row[aria-current]")).toHaveCount(1);
+    const list = await row(page, "display/night").boundingBox(), right = await panel(page, "display/night").boundingBox();
+    expect(right.x).toBeGreaterThanOrEqual(list.x + list.width);
+    // Rows in one list are one step in the history.
+    await row(page, "display/turns").click();
+    await page.goBack();
+    await expect(page.locator("#pane-board")).toBeVisible();
+  });
+});
+
+test("a panel that never sent a setting has no row for it", async ({ page, request }) => {
+  await reset(request, { games: null, records: null, teamup: null, f1: null, golfp: null, ufc: null, wakeon: null });
+  await page.goto("/#display");
+  await expect(row(page, "display/night")).toBeVisible();
+  await expect(row(page, "display/games")).toBeHidden();
+  await expect(row(page, "display/records")).toBeHidden();
+  await tab(page, "teams");
+  await expect(row(page, "teams/favorites")).toBeVisible();
+  await expect(row(page, "teams/teamup")).toBeHidden();
+  await expect(row(page, "teams/f1")).toBeHidden();
+  // Nor a heading over nothing.
+  for (const name of ["teams", "display", "device"]) {
+    await tab(page, name);
+    const empty = await page.locator(`#list-${name} > *`).evaluateAll((gs) => gs.filter((g) => g.offsetParent && g.querySelector(".row") && ![...g.querySelectorAll(".row")].some((r) => r.offsetParent)).length);
+    expect(empty, name).toBe(0);
+  }
+});
+
+test("Home says which part of the connection broke, and the check lists each part", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await expect(page.locator("#board")).toBeVisible();
+  await expect(page.locator("#trouble")).toBeHidden();
+  for (const [link, name] of [["wifi", "Wi-Fi needs a look"], ["internet", "No internet"], ["espn", "ESPN isn't answering"], ["weather", "The weather isn't answering"]]) {
+    await reset(request, { town: "75019", link });
+    await page.reload();
+    await expect(page.locator("#troubleName")).toHaveText(name);
+  }
+  await reset(request, { link: "espn" });
+  await page.reload();
+  await page.getByRole("button", { name: "Check the connection" }).click();
+  await expect(panel(page, "device/check")).toBeVisible();
+  await expect(page.locator("#checkList .checkrow.bad")).toContainText("Scores from ESPN");
+  await expect(page.locator("#checkList .checkrow.good").first()).toContainText("Wi-Fi");
+});
+
+test("firmware with a rotation shows the list in place of Showing", async ({ page, request }) => {
+  await reset(request, {}, { rotation: "My rotation=weather|60,clock|30" });
+  await page.goto("/");
+  await expect(page.locator("#rotRows .rotrow")).toHaveCount(2);
+  await expect(page.locator("#rotRows .rotrow").first()).toContainText("Weather");
+});
+
+test("Take the panel is there once the firmware can do it", async ({ page, request }) => {
+  const rare = page.locator("#flRareChips .chip");
+  await reset(request);
+  await page.goto("/#display/flights");
+  await expect(rare).toHaveText(["Off", "On Flights"]);
+  await reset(request, {}, { takeover: true });
+  await page.reload();
+  await expect(rare).toHaveText(["Off", "On Flights", "Take the panel"]);
+  await rare.nth(2).click();
+  await expect(rare.nth(2)).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => (await (await request.get("/gameday/state")).json()).flrare).toBe(2);
+  await expect(page.locator("#flTakeHint")).toBeVisible();
+});

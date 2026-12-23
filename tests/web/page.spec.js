@@ -3389,9 +3389,10 @@ test("team records during games: at breaks by default, always and never, and old
   await expect(select).toHaveValue("always");
   // Firmware from before the setting sends no records key and shows them always.
   await reset(request, { records: null });
+  await page.goto("/#display");
   await page.reload();
-  await open(page, "display/records");
-  await expect(select).toHaveValue("always");
+  await expect(page.locator("#row-display-celebrations")).toBeVisible();
+  await expect(page.locator("#row-display-records")).toBeHidden();
 });
 
 test("pictures switches: field strip and win chance, by sport", async ({ page, request }) => {
@@ -4748,6 +4749,7 @@ test("Show on panel puts the FCC information on the panel", async ({ page, reque
 });
 
 test("the Device tab's rows say what they are set to, and a row opens its own page", async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await reset(request);
   await page.goto("/");
   await tab(page, "device");
@@ -5467,9 +5469,8 @@ test("holiday effects: shown only with Show effects, on by default, posts holida
 test("night mode says it is on, until when, and when a live game holds it off", async ({ page, request }) => {
   await reset(request, { night: true, nightscreen: false, night_now: "off" });
   await page.goto("/");
-  await expect(page.locator("#nightbar")).toBeVisible();
-  await expect(page.locator("#nightName")).toHaveText("Night mode until 7:00 AM");
-  await expect(page.locator("#nightText")).toContainText("The screen is off for the night");
+  await expect(page.locator("#nightbar")).toBeHidden();
+  await expect(page.locator("#nightOffText")).toHaveText("Screen off for the night, until 7:00 AM. A live game of your team turns it back on.");
 
   await reset(request, { night: true, nightend: "06:30", night_now: "dim" });
   await page.reload();
@@ -5494,7 +5495,7 @@ test("night mode can be turned off for the rest of tonight and back on, from its
   // The screen off for the night: Panel on is off, says why, and has the button.
   const power = page.getByRole("switch", { name: "Panel on" });
   await expect(power).not.toBeChecked();
-  await expect(page.locator("#nightOffText")).toHaveText("Screen off for the night, until 7:00 AM");
+  await expect(page.locator("#nightOffText")).toContainText("Screen off for the night, until 7:00 AM");
   await expect(page.locator("#nightBtn")).toBeHidden();
   await expect(page.locator("#nightOn")).toHaveText("Turn on for tonight");
   await page.locator("#nightOn").click();
@@ -5507,7 +5508,7 @@ test("night mode can be turned off for the rest of tonight and back on, from its
   await expect(page.locator("#nightBtn")).toHaveText("Back to night mode");
   await page.locator("#nightBtn").click();
   await expect.poll(() => actions(request)).toContainEqual({ do: "night_resume" });
-  await expect(page.locator("#nightName")).toHaveText("Night mode until 7:00 AM");
+  await expect(page.locator("#nightOffText")).toContainText("until 7:00 AM");
   await expect(power).not.toBeChecked();
   // Panel on itself does the same.
   await power.click();

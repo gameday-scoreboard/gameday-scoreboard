@@ -1055,16 +1055,16 @@ body.wizopen { overflow: hidden; }
 .hcol + .hcol { margin-top: 14px; }
 .hcol .card { margin: 0; }
 .hcol .card > h2, .upnext h2, .rgh, .rowpage h3 { margin: 4px 4px 8px; font-size: var(--group-text); font-weight: 650; line-height: 1.3; letter-spacing: 0; text-transform: none; color: var(--muted); }
-.rgroup { margin-top: var(--group-gap); }
-.rgroup:first-child { margin-top: 6px; }
+.rgroup { margin-top: 6px; }
+.rgroup:not([hidden]) ~ .rgroup { margin-top: var(--group-gap); }
 .rlist, .hcol .rlist { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .rlist:empty { display: none; }
 .row {
   display: flex; align-items: center; gap: var(--row-gap); width: 100%; min-height: var(--row-h); padding: var(--row-pad);
-  background: none; border: 0; border-top: 1px solid var(--line); color: var(--text); font-size: var(--row-text); line-height: 1.3; text-align: left; cursor: pointer;
+  background: none; border: 0; color: var(--text); font-size: var(--row-text); line-height: 1.3; text-align: left; cursor: pointer;
 }
 .row[hidden] { display: none; }
-.row:first-child { border-top: 0; }
+.row:not([hidden]) ~ .row { border-top: 1px solid var(--line); }
 .rico { flex: none; width: var(--row-icon); height: var(--row-icon); fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .rn { flex: 1 1 auto; min-width: 0; font-weight: 600; }
 .rn small { display: block; color: var(--muted); font-size: 14px; font-weight: 400; }
@@ -1170,3 +1170,7 @@ body.wizopen { overflow: hidden; }
 .rowpage #resetActions .btn { flex: none; }
 .rowpage .looktiles .tname, .rowpage .looktiles button { font-size: 14px; }
 .rowpage .lrow b, .rowpage .lname { font-size: 16px; }
+@media (max-width: 330px) { .ctl.fav { flex-wrap: wrap; } }
+.trouble { flex-direction: column; align-items: stretch; border-color: var(--warn); }
+.trouble .name { white-space: normal; }
+.trouble .lg { font-size: 14px; }
