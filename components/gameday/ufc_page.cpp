@@ -241,6 +241,8 @@ void GamedayComponent::apply_ufc_job_() {
     d.info = j.ufc_info;
   if (j.ufc_result_ok && ::espn::ufc_take_result(d.result, j.ufc_result, on_board))
     d.result = j.ufc_result;
+  if (j.ufc_result_ok)
+    d.methods.take(j.ufc_result);
   // A bout that ended on the board gets its splash once ESPN has the result,
   // and another if ESPN changes who won or how
   if (board >= 0 && on_board == this->ufc_held_() && ::espn::ufc_splash_due(d.splash, d.card.bout[board], d.result)) {
@@ -288,9 +290,9 @@ void GamedayComponent::apply_ufc_job_() {
   this->rebuild_state_(&this->last_fields_);
 }
 
-// The canvas to draw into. The 256x64 strip and the 128x128 square get a
-// picture their own size in PSRAM the first time the page draws, made once
-// and kept, as the Golf page's: the size is set at start-up.
+// The canvas to draw into. A screen bigger than 128x64 gets a picture its
+// own size in PSRAM the first time the page draws, made once and kept, as
+// the Golf page's: the size is set at start-up.
 lv_draw_buf_t *GamedayComponent::ufc_canvas_(bool fills) {
   lv_obj_t *cv = this->ufc_.canvas;
   lv_draw_buf_t *buf = cv == nullptr ? nullptr : lv_canvas_get_draw_buf(cv);
@@ -345,7 +347,7 @@ void GamedayComponent::ufc_frame_() {
   ::espn::UfcCanvas screen;
   screen.w = (int) dw;
   screen.h = (int) dh;
-  const bool fills = ::espn::ufc_fills(screen);
+  const bool fills = ::espn::ufc_fills(screen) || ::espn::ufc_side_column(screen);
   lv_draw_buf_t *buf = this->ufc_canvas_(fills);
   if (buf == nullptr)
     return;
@@ -402,8 +404,9 @@ void GamedayComponent::ufc_picture_(const char *url, ::espn::UfcPic &out) {
     out = ::espn::UfcPic{im->get_data_start(), im->get_width(), im->get_height()};
 }
 
-void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
+void GamedayComponent::ufc_draw(const ::espn::UfcCanvas &screen) {
   const UfcData &d = this->ufc_;
+  ::espn::UfcCanvas c = screen;
   ::espn::UfcPageIn in;
   char when[24] = "";
   in.msg_title = "UFC";
@@ -427,6 +430,13 @@ void GamedayComponent::ufc_draw(::espn::UfcCanvas &c) {
       in.msg_sub = "Fight cards is off in UFC settings";
     ::espn::ufc_draw(c, in);
     return;
+  }
+  // Three panels in a row: the scene in the left two, the card beside it. A
+  // message, above, has the whole width.
+  if (::espn::ufc_side_column(screen)) {
+    ::espn::UfcCanvas side = ::espn::ufc_view(screen, 128, 0, screen.w - 128, screen.h);
+    ::espn::ufc_column_draw(side, d.card, pick, d.methods);
+    c = ::espn::ufc_view(screen, 0, 0, 128, screen.h);
   }
   const ::espn::UfcBout &b = d.card.bout[pick];
   const ::espn::UfcBoutInfo *info = d.info.bout == b.id ? &d.info : nullptr;
