@@ -11,14 +11,14 @@ Favorites are the only way to pick a team.
 
 ## From the Game Day app
 
-Once the app has put the panel on your Wi-Fi, it opens the panel so you can add your teams. Later, open the **Teams** tab and tap **Add a favorite** to add more. The app's team chooser has the same league tabs, search and **On now** tab as the device page's. See [The Game Day app](/get-started/the-app/).
+Once the app has put the panel on your Wi-Fi, it opens the panel so you can add your teams. Later, open the **Teams** tab and tap **Add a favorite** to add more. The app's team chooser has a tab for each league, with the same search and **On now** tab as the device page's. See [The Game Day app](/get-started/the-app/).
 
 ## From the device page
 
 1. Open the panel's device page. Hold the button on top of the scoreboard for about 1.5 seconds and point your phone's camera at the QR code the panel shows. Or type the address shown under the code in a browser on any phone or computer on the same Wi-Fi: the `gameday-xxxxxx.local` name, with your panel's own six characters, or the IP address if your phone won't open a `.local` address.
 2. Make sure **Favorite teams** is on, the first of the two cards under the board on the Home tab.
 3. On the Teams tab, under **Favorites**, tap **Add a favorite**.
-4. Pick a league tab and tap a logo, or type in **Search teams** to find a team in any league. Add more if you like, then tap **Done**. On the **PGA**, **LPGA** and **DPWT** tabs there are no logos: search for a golfer by name (see [Golf](/using/golf/)).
+4. Tap a sport, then a league, then your team's logo. Or type in **Search every team** to find a team in any league. Add more if you like, then tap **Done**. The golf tours, under **Golf**, have no logos: search for a golfer by name (see [Golf](/using/golf/)).
 
 The page says **Added the** and the team's name, and the panel switches to it within a few seconds.
 
@@ -51,13 +51,21 @@ Soccer clubs are followed into their cup competitions too: Premier League clubs 
 
 Each sport has its own board. See [Football](/using/football/), [Baseball](/using/baseball/), [Basketball](/using/basketball/), [Hockey](/using/hockey/), [Soccer](/using/soccer/) and [Volleyball](/using/volleyball/).
 
+## Finding a league
+
+On the device page, the team chooser opens on a list of sports, each with its leagues under it in small text, until you have a team. Tap a sport to see its leagues, and a league to see its teams.
+
+Once you have teams, it has a tab for each of their leagues, with **On now** first and **More leagues** last. **More leagues** is the same list of sports. A league you open from there gets a tab of its own until you close the chooser, and keeps it once you pick a team in it.
+
+The search box looks through every league, whichever of these you're on.
+
 ## The On now tab
 
-The first tab in the team picker, **On now**, lists today's games across the leagues, straight from ESPN. They're grouped as **Live now**, **Later today**, **Final** and **Postponed or canceled**. Tap the side you want to follow to add that team.
+The first tab in the team chooser, **On now**, lists today's games across the leagues, straight from ESPN. They're grouped as **Live now**, **Later today**, **Final** and **Postponed or canceled**. Tap the side you want to follow to add that team.
 
 Your browser reads this list from ESPN, so the tab needs your phone or computer to be online, not only the panel.
 
-Search on **On now** finds a team that isn't playing today. When nothing on today's list matches what you typed, the teams that do match show under a **Teams** heading, with their league, and a tap adds one. Today's games still come first when one matches.
+Search on **On now** finds a team that isn't playing today. Today's games that match come first, then the other teams that match under a **Teams** heading, with their league, and a tap adds one.
 
 On the device page, each league tab starts with that league's games today, the same way **On now** shows them, with all of its teams under them. **Final** and **Postponed or canceled** start folded; tap the heading to open one. A league with no games today shows just its teams.
 

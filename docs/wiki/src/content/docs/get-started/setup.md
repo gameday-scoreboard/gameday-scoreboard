@@ -209,7 +209,7 @@ A name can be up to 32 characters, fewer with accents, and the box stops there. 
    - A town with no metro area or state the table knows says **No home teams near** it.
    - **Start a playlist** offers one chip per league among your teams, like **NFL**: a playlist of every live game in that league, your teams in it taking over. Making it doesn't start it; play it from **Playing** on the Home tab.
 
-   **Search for another team** opens the team chooser, and the teams you pick show under **Your teams**. Close it with its close button or **Escape** to go back to setup.
+   **Search for another team** opens the team chooser, where you find a team by name or by its sport and league, and the teams you pick show under **Your teams**. Close it with its close button or **Escape** to go back to setup.
 3. **What's this panel for?** Tap one of four:
    - **My teams**: your teams' games, and their next game in between. This is **Favorite teams** with **Game-day wake** off and **After the game** on **Stay on the scoreboard**.
    - **Every game**: every live game in your sports, all day. Your teams take over when they play. This is **Live games** with **Favorites take over** on; the leagues stay as they were.

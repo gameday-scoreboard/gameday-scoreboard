@@ -72,9 +72,13 @@ With **Stick with the higher team**, the panel also checks every **Switch every*
 
 ### Choosing the leagues
 
-The league chips under the mode cards on the Home tab pick the leagues. Until you pick any, Live games follows the leagues of your favorites, and the page says so. With no favorites it follows every league, as a new panel does, with men's and women's college basketball from the Top 25 games, so tapping Live games on a new panel keeps what it was showing. Tapping a league then follows only that league; tap more to add them. Tap a league to choose by hand; **Back to automatic** goes back to following your favorites. At least one league stays on.
+The leagues Live games follows are the chips under the mode cards on the Home tab. Tap one to turn it off. **More leagues** under them opens the list of sports: tap a sport to see its leagues, and a league to turn it on or off.
 
-After the leagues come **F1**, **Golf** and **UFC**. With one on, the Scoreboard puts that sport's page up by itself while a race, a sprint or qualifying ([F1](/using/f1/)), a round on the Golf page's tours ([Golf](/using/golf/#the-golf-page)) or a bout ([UFC](/using/ufc/)) is on, whoever is in it, and goes back to the live games after. With a live game on too, the two take turns, each for **Switch every** (at least 30 seconds). They're apart from the leagues: turning one on or off leaves your leagues as they are, and **Showing** stays on **Scoreboard**.
+Until you pick any, Live games follows the leagues of your favorites, and the page says so. The first tap chooses by hand; **Back to automatic** goes back to following your favorites. At least one league stays on.
+
+With no favorites it follows every league, as a new panel does, with men's and women's college basketball from the Top 25 games, so tapping Live games on a new panel keeps what it was showing. No league shows as a chip then. Tapping one under **More leagues** follows only that league; tap more to add them.
+
+**F1**, **Golf** and **UFC** are in the same list, under **Racing**, **Golf** and **Fighting**. With one on, the Scoreboard puts that sport's page up by itself while a race, a sprint or qualifying ([F1](/using/f1/)), a round on the Golf page's tours ([Golf](/using/golf/#the-golf-page)) or a bout ([UFC](/using/ufc/)) is on, whoever is in it, and goes back to the live games after. With a live game on too, the two take turns, each for **Switch every** (at least 30 seconds). They're apart from the leagues: turning one on or off leaves your leagues as they are, and **Showing** stays on **Scoreboard**.
 
 ### When nothing is live
 
