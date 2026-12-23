@@ -219,6 +219,8 @@
     "wx.code": "int",
     "wx.cond": "string",
     "wx.night": "bool",
+    "wx.src": "string",
+    "wx.nws": "int",
     "wx.days": "array",
     "wx.days[]": "object",
     "wx.days[].d": "string",
