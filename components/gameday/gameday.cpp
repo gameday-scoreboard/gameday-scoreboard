@@ -3264,6 +3264,8 @@ void GamedayComponent::loop() {
         } else if (this->job_.need_wx == 6) {
           if (this->wx_job_current_())
             this->wx_station_.failed(this->gave_up_ms_, false, 0, random_uint32());
+        } else if (this->job_.need_wx >= 9) {
+          this->kicks_.nws_failed(this->job_.wx_town, 0, this->gave_up_ms_);
         } else if (this->job_.need_wx >= 7) {
           if (this->wx_job_current_())
             this->nws_failed_(0, 0);
@@ -8148,15 +8150,17 @@ void GamedayComponent::run_wx_job_() {
              : j.need_wx == 5                ? ::espn::parse_where_from(source, j.wx_place)
              : j.need_wx == 4                ? ::espn::parse_hour_from(source, j.wx_hour)
              : stations ? ::espn::parse_stations_from(source, j.wx_lat, j.wx_lon, j.wx_at, j.wx_station)
-             : j.need_wx == 7                ? ::espn::parse_nws_grid_from(source, j.nws_grid)
+             : j.need_wx == 10               ? ::espn::parse_nws_hour_from(source, j.wx_at, j.wx_hour)
+             : j.need_wx == 7 || j.need_wx == 9 ? ::espn::parse_nws_grid_from(source, j.nws_grid)
              : j.need_wx == 8                ? ::espn::parse_nws_days_from(source, j.nws_days)
                                              : ::espn::parse_forecast_from(source, j.wx_forecast, utc_offset_at);
   container->end();
   if (!ok) {
     static const char *const kWhat[] = {"",          "the lookup",       "the forecast", "the venue's lookup",
                                         "the kickoff hour", "where the panel is", "the stations' reports",
-                                        "the forecast square", "the forecast days"};
-    ESP_LOGW(TAG, "Weather: %s didn't parse after %u bytes", kWhat[j.need_wx < 9 ? j.need_wx : 0],
+                                        "the forecast square", "the forecast days",
+                                        "the venue's forecast square", "the kickoff hour"};
+    ESP_LOGW(TAG, "Weather: %s didn't parse after %u bytes", kWhat[j.need_wx < 11 ? j.need_wx : 0],
              (unsigned) reader.total());
     return;
   }
@@ -8173,7 +8177,7 @@ void GamedayComponent::apply_wx_job_() {
     this->apply_station_job_();
     return;
   }
-  if (j.need_wx >= 7) {
+  if (j.need_wx == 7 || j.need_wx == 8) {
     this->apply_nws_job_();
     return;
   }
@@ -8559,7 +8563,7 @@ uint32_t GamedayComponent::strip_quiet_ms_() const {
 // ---- The kickoff forecast (weather.h) --------------------------------------------
 
 // Main loop: what the next game's forecast needs read now, if anything. A
-// game Open-Meteo can't forecast yet (more than 15 days off) waits until it
+// game nobody can forecast yet (more than 15 days off) waits until it
 // can; one ESPN sends a forecast for needs nothing.
 uint8_t GamedayComponent::kick_due_() {
   if (this->busy_ || this->demo_playing_() || !this->clock_set_())
@@ -8574,7 +8578,7 @@ uint8_t GamedayComponent::kick_due_() {
   const uint32_t now = millis();
   if (this->kick_fail_ms_ != 0 && now - this->kick_fail_ms_ < this->kick_backoff_ms_)
     return 0;
-  return this->kicks_.due(g.event_id, g.kickoff_epoch, g.venue_place, now);
+  return this->kicks_.due(g.event_id, g.kickoff_epoch, g.venue_place, now, (int64_t) this->time_->timestamp_now());
 }
 
 void GamedayComponent::start_kick_job_(uint8_t kind) {
@@ -8591,7 +8595,9 @@ void GamedayComponent::start_kick_job_(uint8_t kind) {
     const ::espn::WxKicks::Venue *v = this->kicks_.venue(g.venue_place);
     this->job_.wx_lat = v->lat;
     this->job_.wx_lon = v->lon;
-    this->job_.wx_url = ::espn::hour_url(v->lat, v->lon, g.kickoff_epoch);
+    this->job_.wx_url = kind == 9    ? ::espn::nws_grid_url(v->lat, v->lon)
+                        : kind == 10 ? ::espn::nws_hours_url(v->grid)
+                                     : ::espn::hour_url(v->lat, v->lon, g.kickoff_epoch);
   }
   this->start_worker_();
 }
@@ -8599,6 +8605,15 @@ void GamedayComponent::start_kick_job_(uint8_t kind) {
 void GamedayComponent::apply_kick_job_() {
   Job &j = this->job_;
   const uint32_t now = millis() == 0 ? 1 : millis();
+  if (!j.wx_ok && j.need_wx >= 9) {
+    this->kicks_.nws_failed(j.wx_town, ::espn::wx_failed_status(j.wx_status), now);
+    ESP_LOGW(TAG, "Kickoff forecast: nothing from the National Weather Service, so Open-Meteo's");
+    return;  // Open-Meteo's hour is read next (kick_due_)
+  }
+  if (j.need_wx == 9) {
+    this->kicks_.put_grid(j.wx_town, j.nws_grid, now);
+    return;  // the hour is read next
+  }
   if (!j.wx_ok) {
     this->kick_status_ = ::espn::wx_failed_status(j.wx_status);
     this->kick_fail_ms_ = now;
@@ -8614,7 +8629,8 @@ void GamedayComponent::apply_kick_job_() {
   if (j.need_wx == 3) {
     // Kept whatever the board shows now: the next poll's game is likely the same.
     const ::espn::WxKicks::Venue &v =
-        this->kicks_.put_venue(j.wx_town, !j.wx_place.name.empty(), j.wx_place.lat, j.wx_place.lon);
+        this->kicks_.put_venue(j.wx_town, !j.wx_place.name.empty(), j.wx_place.lat, j.wx_place.lon,
+                                ::espn::nws_country(j.wx_place.country));
     if (v.found)
       ESP_LOGI(TAG, "Kickoff forecast: %s is %s", v.place.c_str(), j.wx_place.name.c_str());
     else {
@@ -8624,11 +8640,14 @@ void GamedayComponent::apply_kick_job_() {
     }
     return;  // the hour is read next (kick_due_)
   }
+  if (j.wx_hour.nws)
+    j.wx_hour.night = ::espn::wx_sun_down(j.wx_at, j.wx_lat, j.wx_lon);
   // Kept even if the board has moved on, for the next time that game's card
   // comes up.
   const ::espn::WxKicks::Slot *slot = this->kicks_.put_slot(j.wx_event, j.wx_at, j.wx_town, j.wx_hour, now);
-  ESP_LOGI(TAG, "Kickoff forecast for %s: %.1f F, code %u%s", j.wx_town.c_str(), j.wx_hour.t10 / 10.0,
-           (unsigned) j.wx_hour.code, j.wx_hour.night ? ", after dark" : "");
+  ESP_LOGI(TAG, "Kickoff forecast for %s: %.1f F, code %u%s, from %s", j.wx_town.c_str(), j.wx_hour.t10 / 10.0,
+           (unsigned) j.wx_hour.code, j.wx_hour.night ? ", after dark" : "",
+           j.wx_hour.nws ? "the National Weather Service" : "Open-Meteo");
   if (this->game_.valid && this->kick_slot_(this->game_) == slot)
     this->redraw_board_();  // the board's forecast and the ticker now
 }
@@ -10473,8 +10492,8 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     }
   }
   // The next game's forecast on the board (weather.h), before the start:
-  // src "espn" for the event's own, or "open-meteo" for the panel's at the
-  // venue's place with read, the last read's HTTP status (0 no answer, -1
+  // src "espn" for the event's own, or "nws" (a venue in the US) or
+  // "open-meteo" for the panel's at the venue's place with read, the last read's HTTP status (0 no answer, -1
   // none yet). temp and cond once there is one, in unit.
   {
     const GameSnapshot &g = this->game_;
@@ -10482,7 +10501,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     const ::espn::WxKicks::Slot *slot = g.valid ? this->kick_slot_(g) : nullptr;
     if (g.valid && g.state == GameState::PRE && (espn_has || slot != nullptr)) {
       JsonObject k = doc["kick"].to<JsonObject>();
-      k["src"] = espn_has ? "espn" : "open-meteo";
+      k["src"] = espn_has ? "espn" : slot->hour.nws ? "nws" : "open-meteo";
       k["unit"] = wx_f ? "F" : "C";
       if (espn_has) {
         k["temp"] = ::espn::wx_deg(g.weather_f * 10, wx_f);
