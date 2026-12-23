@@ -142,6 +142,7 @@ import struct
 import sys
 import threading
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -189,6 +190,13 @@ F1_SCENES = ("track", "ribbon", "battle", "driver")
 # golf_settings.h kGolfSceneKeys, in the panel's order
 GOLF_SCENES = ("board", "golfer", "course", "holecam")
 F1_DRIVERS = ("ANT", "RUS", "PIA", "NOR", "VER", "LEC", "HAM", "ALO")
+# Features the page has a place for before this firmware does: a panel's own
+# list of screens (rots), and rare planes over any page. The page shows them
+# only when the state carries them, so they are off here unless a test's reset
+# body has them, or the file named by MOCK_START does: a reset body to start
+# the mock with, for trying the page on a panel with things on it.
+ROT_ROWS = 16
+ROT_KEYS = ("rots", "rot", "rotgo", "rothold")
 SET_KEYS = tuple(re.findall(r'"(\w+)"', re.search(r"kSetKeys\[\] = \{(.*?)\};", SET_H, re.S).group(1)))
 # celebnow's refusals (celeb_now.h celeb_now_words), by their "why".
 CELEB_NOW_WORDS = {why.lower(): words for why, words in re.findall(
@@ -550,6 +558,9 @@ def entity_post(path, q):
             return False
         was = e["value"]
         e["state"] = e["value"] = q["option"]
+        # A page picked by hand stops the rotation (rot_hand_pick_).
+        if e["name"] == "Select Page" and was != q["option"] and STATE.get("rot"):
+            STATE["rot"], STATE["rotrow"], STATE["rothold"] = False, 0, False
         # Showing leaving Effects ends the effect playlist (set_fx_controls).
         if e["name"] == "Select Page" and q["option"] != "Effects":
             STATE["fxlist"] = 0
@@ -836,6 +847,9 @@ def reset_state(overrides):
     # A null override drops the key, like firmware that doesn't send it.
     for k in [k for k, v in STATE.items() if v is None]:
         del STATE[k]
+    if "rots" in STATE:
+        for k, v in (("rot", False), ("rotrow", 0), ("rotgame", False), ("rothold", False), ("rotrows", ROT_ROWS)):
+            STATE.setdefault(k, v)
     LIVE_LIST[0] = [] if STATE.get("live_auto", True) else list(STATE.get("live", []))
 
 
@@ -1687,6 +1701,84 @@ def fx_play(n):
         PUSHED.append(copy.deepcopy(page))
 
 
+# rotation.h kRotPages: a screen's word and its option in Select Page.
+ROT_PAGES = {"scoreboard": "Scoreboard", "clock": "Clock", "weather": "Weather", "flights": "Flights",
+             "effects": "Effects", "smartboard": "Smart board"}
+
+
+def rot_rows(text):
+    return [r.split("|")[0] for r in text.partition("=")[2].split(",") if r]
+
+
+def rot_plays(text):
+    """rot_plays(): the Scoreboard alone is the panel as it is with no rotation."""
+    return rot_rows(text) not in ([], ["scoreboard"])
+
+
+def rot_row(tok):
+    """rot_parse_row(): a row as the panel writes it, None for one it can't show."""
+    what, _bar, secs = tok.partition("|")
+    m = re.fullmatch(r"(?:lib|pic):(\d+)", what)
+    if not (what in ROT_PAGES or (m and 0 < int(m[1]) < 2**32)):
+        return None
+    if m:
+        what = what[:4] + str(int(m[1]))
+    return f"{what}|{min(3600, max(5, int(secs))) if whole_int(secs) else 30}"
+
+
+def rot_moved_to(was, at, now):
+    """rot_moved_to(): where row at (from 0) of the rows was is in now, None when taken out."""
+    kinds = [[r.split("|")[0] for r in rows] for rows in (was, now)]
+    if kinds[0] == kinds[1]:
+        return at
+    same = [i for i, r in enumerate(now) if r == was[at]]
+    if same:
+        return same[min(was[:at].count(was[at]), len(same) - 1)]
+    return kinds[1].index(kinds[0][at]) if kinds[0][at] in kinds[1] else None
+
+
+def rot_left_out(v):
+    """rot_left_out(): the rows and rotations of a set text rot_parse() leaves out."""
+    out, lists = [], 0
+    for part in v.split(";"):
+        name, _eq, body = part.partition("=")
+        if not message_clean(name, LIMITS["kListNameMax"], False):
+            continue
+        lists += 1
+        if lists > 1:
+            out.append(name)
+            continue
+        rows = 0
+        for tok in filter(None, body.split(",")):
+            rows += rot_row(tok) is not None
+            if rot_row(tok) is None or rows > ROT_ROWS:
+                out.append(tok)
+    return out
+
+
+def rot_parse(v):
+    """rot_parse() and rot_text() in components/gameday/rotation.h: the first rotation
+    with a name, without the rows the panel can't show."""
+    for part in v.split(";"):
+        name, _eq, body = part.partition("=")
+        name = message_clean(name, LIMITS["kListNameMax"], False)
+        if not name:
+            continue
+        rows = [r for r in map(rot_row, body.split(",")) if r]
+        return name + "=" + ",".join(rows[:ROT_ROWS])
+    return ""
+
+
+def rot_put(n):
+    """A row of the rotation up, from 1: its page, or the Scoreboard under a picture. 0: off."""
+    STATE["rotrow"] = n
+    page = entity("Select Page")
+    want = ROT_PAGES.get(rot_rows(STATE["rots"])[n - 1], "Scoreboard") if n else "Scoreboard"
+    if page["value"] != want:
+        page["state"] = page["value"] = want
+        PUSHED.append(copy.deepcopy(page))
+
+
 def night_time(v):
     """night_parse_time() in components/gameday/night.h, as the state document writes it."""
     m = re.fullmatch(r"(\d{1,2}):(\d{2})", v)
@@ -1859,6 +1951,47 @@ def apply_set(kv):
                 elif at < 0 and n <= len(STATE["fxlists"]) and STATE["fxlists"][n - 1]["fx"] and \
                         same(before, STATE["fxlists"][n - 1]):
                     STATE["fxlist"] = n
+        elif k == "rots":
+            # set_rotations_(): the row up stays up, wherever it moved to.
+            was = [r for r in STATE["rots"].partition("=")[2].split(",") if r]
+            STATE["rots"] = rot_parse(v)
+            rows = [r for r in STATE["rots"].partition("=")[2].split(",") if r]
+            up = STATE["rotrow"]
+            if STATE["rot"] and not rot_plays(STATE["rots"]):
+                STATE["rot"] = STATE["rothold"] = False
+                rot_put(0)
+            elif STATE["rot"] and up:
+                at = rot_moved_to(was, up - 1, rows)
+                if at is not None:
+                    STATE["rotrow"] = at + 1
+                else:  # the row now in its place, or the game it was up over
+                    STATE["rothold"] = False
+                    rot_put(0 if STATE["rotgame"] else up if up <= len(rows) else 1)
+        elif k == "rot":
+            on = v == "1" and rot_plays(STATE["rots"])
+            if v == "1" and not on and rot_rows(STATE["rots"]):
+                rot_put(1)  # the Scoreboard alone: its page goes up
+                STATE["rotrow"] = 0
+            if on != STATE["rot"] and (on or v != "1"):
+                STATE["rot"], STATE["rothold"] = on, False
+                rot_put(1 if on else 0)
+        elif k == "rothold" and v == "0":
+            # rot_play_on_(): the row has its time, or the game it was up over is back.
+            if STATE["rot"] and STATE["rothold"]:
+                STATE["rothold"] = False
+                if STATE["rotgame"]:
+                    rot_put(0)
+        elif k in ("rotgo", "rothold"):
+            # rot_show_now_() and rot_find(): the place, or where the row it names is now.
+            place, colon, what = v.partition(":")
+            rows = rot_rows(STATE["rots"])
+            if STATE["rot"] and whole_int(place) and 1 <= int(place) <= ROT_ROWS:
+                at = int(place)
+                if colon and what and rows[at - 1:at] != [what]:
+                    at = rows.index(what) + 1 if what in rows else 0
+                if 1 <= at <= len(rows):
+                    STATE["rothold"] = k == "rothold"
+                    rot_put(at)
         elif k == "fxlist":
             # play_fx_list_(): 0 stops; one past the last playlist is refused.
             if whole_int(v) and 0 <= int(v) <= LIMITS["kFxListMax"] and int(v) <= len(STATE["fxlists"]):
@@ -1958,7 +2091,7 @@ def apply_set(kv):
             if whole_int(v) and 0 <= int(v) <= 4:
                 STATE["fllook"] = int(v)
         elif k in ("flrare", "flkind"):
-            if whole_int(v) and 0 <= int(v) <= 1:
+            if whole_int(v) and 0 <= int(v) <= (2 if k == "flrare" and "watch" in STATE["fl"] else 1):
                 STATE[k] = int(v)
         elif k == "flempty":
             if whole_int(v) and 0 <= int(v) <= 2:
@@ -2139,14 +2272,17 @@ def wizmote_listen_off():
     wizmote_status()
 
 
+def screen_dark():
+    return next(e for e in ENTITIES if e["domain"] == "light")["state"] != "ON" or STATE.get("night_now") == "off"
+
+
 def celeb_now_block():
     """celeb_now.h celeb_now_block for the mock panel: the "why" it won't play
     a celebration now, "" when it will. Off, a dark screen (the light off or
     the night's screen-off), a live game on the board, another page up."""
-    light = next(e for e in ENTITIES if e["domain"] == "light")
     if STATE.get("celebrate") == 0:
         return "off"
-    if light["state"] != "ON" or STATE.get("night_now") == "off":
+    if screen_dark():
         return "dark"
     if (STATE.get("game") or {}).get("s") == "IN":
         return "live"
@@ -2469,6 +2605,9 @@ def import_settings(doc):
                     k == "ufccards" and v not in UFC_CARDS) or (
                     re.fullmatch(r"remote[1-4]", k) and remote_parse(v) is None):
                 skipped.append(f"{k}={v}")
+            elif k == "rots":
+                skipped += [f"{k}={row}" for row in rot_left_out(v)]
+                kv.append((k, v))
             elif k == "ufcfighters" and v:
                 # A ninth fighter, or one the panel can't read, is left out and listed.
                 taken = []
@@ -2599,6 +2738,8 @@ def selftest():
         if "cards" in start:
             start["cards"] = [{"id": cid, "on": on} for cid, on in start["cards"].items()]
         reset_state(start)
+        if STATE.get("rot"):
+            rot_put(1)
         # Names already kept, followed or not, then the start's favorites with theirs.
         for ref, name in names.items():
             FAV_NAMES[parse_team_ref(ref)] = name
@@ -3183,6 +3324,9 @@ class Handler(BaseHTTPRequestHandler):
                 e.update(copy.deepcopy(next(x for x in ENTITIES_INITIAL if x["id"] == e["id"])))
             if STATE.get("night_now") == "off":
                 next(e for e in ENTITIES if e["domain"] == "light")["state"] = "OFF"
+            # A rotation that is on starts with its first row up.
+            if STATE.get("rot") and not STATE["rotrow"] and not STATE["rotgame"]:
+                rot_put(1)
             WIZMOTE["mac"] = "7C:DF:A1:00:00:01"
             if "wizmote" in body:
                 wiz = entity("WizMote Status")
@@ -3316,13 +3460,15 @@ class Handler(BaseHTTPRequestHandler):
             LOG.append({"path": u.path, "q": q})
             if "set" in FAIL:
                 return self._send(500, "text/plain", "")
-            kv = [(k, q[k]) for k in SET_KEYS if k in q]
+            kv = [(k, q[k]) for k in SET_KEYS + (ROT_KEYS if "rots" in STATE else ()) if k in q]
             if not kv:
                 return self._json(400, {"error": "nothing to set"})
             # handle_set_: celebnow the panel won't play now refuses the whole request.
             why = celeb_now_block() if "celebnow" in q else ""
             if why:
                 return self._json(409, {"error": CELEB_NOW_WORDS[why], "why": why})
+            if ("rotgo" in q or q.get("rothold", "0") != "0") and screen_dark():
+                return self._json(409, {"error": "The panel's screen is dark right now, so there's nothing to see.", "why": "dark"})
             apply_set(kv)
             return self._json(200, {"ok": True})
         if u.path == "/gameday/panels":
@@ -3391,4 +3537,8 @@ if __name__ == "__main__":
     # Python queues 5 connections by default, and Windows resets the ones past that.
     ThreadingHTTPServer.request_queue_size = 128
     host = sys.argv[2] if len(sys.argv) > 2 else "127.0.0.1"
-    ThreadingHTTPServer((host, port), Handler).serve_forever()
+    server = ThreadingHTTPServer((host, port), Handler)
+    if os.environ.get("MOCK_START"):
+        start = Path(os.environ["MOCK_START"]).read_bytes()
+        threading.Thread(target=lambda: urllib.request.urlopen("http://127.0.0.1:%d/_reset" % port, start).close(), daemon=True).start()
+    server.serve_forever()
