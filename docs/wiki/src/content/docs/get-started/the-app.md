@@ -267,6 +267,12 @@ On iPhone, **Device** comes in groups. Each row shows its setting, like the firm
 :::
 
 :::note[Coming in the next app update]
+On iPhone, **Device > Home** has three more timezones: **British Columbia and Yukon**, **Alberta and Saskatchewan**, and **Manitoba**. British Columbia, Alberta and Manitoba stopped changing their clocks in 2026, and these stay on the same time all year. A panel that follows your phone gets the right one when you open the app there.
+
+The panel needs firmware that has them. Until then the app sets the closest US timezone, which can be an hour slow in winter: US Pacific for British Columbia and Yukon, US Mountain for Alberta, and US Central for Manitoba. A phone in Saskatchewan gets US Central. If you pick one of the three by hand, the app says it needs newer firmware and which timezone the panel is on for now.
+:::
+
+:::note[Coming in the next app update]
 On iPhone and Android, **Panel size** offers four sizes: **128x64**, **64x64**, **256x64** and **128x128**. Tap the row to see them, and change it only if you built your own panel. On **256x64** or **128x128**, **Layout** picks **One game, full screen** or **Game + other scores**. On **128x128**, turn on **Serpentine** if one panel is mounted upside down because the HUB75 cable between them is short. Each change asks first, then restarts the panel. If the panel doesn't save a change, the app says **The panel didn't save that change, so it isn't restarting. Try again.** On a 128x64 or 64x64 panel, nothing new shows until you open the row. The demo panel can switch to every size. See [Panel sizes and layouts](/using/panel-sizes/).
 :::
 
