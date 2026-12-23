@@ -30,6 +30,7 @@
 #include "ufc_result.h"
 #include "ufc_week.h"
 #include "weather.h"
+#include "weather_station.h"
 
 using namespace espn;
 
@@ -263,6 +264,14 @@ int main() {
     measure("weather_forecast", [&] {
       WxForecast f;
       return parse_forecast(json, f);
+    });
+  }
+  {
+    // The weather stations' reports, every 15 minutes (weather_station.h)
+    std::string json = slurp("fixtures/wx_stations_gulf.json");
+    measure("weather_stations", [&] {
+      WxStation s;
+      return parse_stations(json, 29.99f, -90.24f, 1797999240, s) && s.valid;
     });
   }
   {
