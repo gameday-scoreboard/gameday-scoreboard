@@ -49,7 +49,7 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
                                     "msgevery", "best",   "jump",   "banner",  "leaders", "night",
                                     "nightstart", "nightend", "nightscreen", "nightlevel", "favtake",
                                     "nick",   "lists",    "list",   "sport",   "tourney", "hook",    "pregame",
-                                    "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "flrad",   "flface",  "fllook",  "flrare", "flkind", "flempty", "fliss", "flrx",
+                                    "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "wxsrc",   "wxkey",   "flrad",   "flface",  "fllook",  "flrare", "flkind", "flempty", "fliss", "flrx",
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
                                     "after",   "holidayfx", "takeover", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
@@ -72,12 +72,15 @@ inline bool set_key_once(const char *k) {
 }
 
 // Set keys whose value is a secret: never in the state document or the
-// settings backup. flkey, the owner's adsb.lol key, and teamword, Team up's
-// team word; the state says only whether one is set (flkey_set,
-// teamword_set).
-inline bool set_key_secret(const char *k) { return strcmp(k, "flkey") == 0 || strcmp(k, "teamword") == 0; }
+// settings backup. flkey, the owner's adsb.lol key, wxkey, their weather
+// source's, and teamword, Team up's team word; the state says only whether
+// one is set (flkey_set, wxkey_set, teamword_set).
+inline bool set_key_secret(const char *k) {
+  return strcmp(k, "flkey") == 0 || strcmp(k, "wxkey") == 0 || strcmp(k, "teamword") == 0;
+}
 
-// The Flights page's receiver address and adsb.lol key (flights.h): at most
+// The Flights page's receiver address and adsb.lol key (flights.h), and the
+// weather source's key: at most
 // this many bytes of printable ASCII with no spaces; "" clears either.
 constexpr int kFlTextMax = 63;
 
@@ -588,6 +591,8 @@ enum class SetKind : uint8_t {
   WXUNIT,       // value, the weather's degrees: kWxUnitAuto, kWxUnitF or kWxUnitC (weather.h)
   WXLINE,       // value, the Weather page's bottom line: a WxHold (weather.h), 0 the facts take turns
   WXLOOK,       // value, the Weather page's look: 0 they take turns, 1 sky, 2 big picture, 3 day ahead (weather.h, kWxLookPicks)
+  WXSRC,        // value, whose weather: a WxSrc (weather.h), 0 the usual sources
+  WXKEY,        // text, the owner's key for the source picked; "" for none, and nothing with the usual ones
   LEADERBOARDS, // value, the leaderboard leagues picked, a bit per League; named, the leagues the request sets (leaderboards.h)
   FL_RADIUS,    // value, the Flights page's distance step, 0 to kFlRadiusSteps - 1 (flights.h)
   FL_FACE,      // value, kept and ignored: the window's way (0 any, 1 to 8 for N to NW); the card's plane is the highest now (flights.h pick_card)
@@ -1063,6 +1068,15 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
   if (k == "wxlook") {
     op.kind = SetKind::WXLOOK;
     return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kWxLookPicks;
+  }
+  if (k == "wxsrc") {
+    op.kind = SetKind::WXSRC;
+    return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kWxSrcs;
+  }
+  if (k == "wxkey") {
+    op.kind = SetKind::WXKEY;
+    op.text = v;
+    return fl_text_ok(v);
   }
   if (k == "flrad") {
     op.kind = SetKind::FL_RADIUS;

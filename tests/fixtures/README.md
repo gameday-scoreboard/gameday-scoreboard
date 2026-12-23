@@ -402,3 +402,9 @@ in ESPHome's slot, forgets the network it is on and reboots through a
 damaged byte. `flash.in` starts from a two-network list in flash. An input
 the fuzzer stops on goes here too, as a regression case, named after what
 it found.
+
+`pirate_grand_junction.json` is a Pirate Weather reply for Grand Junction,
+Colorado, at 7:19 AM on 2023-09-12, recorded by the
+[Huginn](https://github.com/huginn/huginn) project
+(`spec/data_fixtures/weather.json`, MIT license) and cut here to the fields
+`pirate.h` reads, numbers unchanged.

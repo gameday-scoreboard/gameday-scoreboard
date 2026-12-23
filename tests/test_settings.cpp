@@ -722,6 +722,10 @@ void test_fx_playlists() {
   SCHECK(in.error.empty() && find(in, SetKind::FL_KEY) == nullptr && in.skipped.size() == 1 &&
              in.skipped[0] == "flkey" && find(in, SetKind::FL_RADIUS) != nullptr,
          "flkey in a backup should be left out");
+  in = import(R"({"schema":1,"wxkey":"abc123","wxsrc":1})");
+  SCHECK(in.error.empty() && find(in, SetKind::WXKEY) == nullptr && in.skipped.size() == 1 &&
+             in.skipped[0] == "wxkey" && find(in, SetKind::WXSRC) != nullptr,
+         "wxkey in a backup should be left out");
 }
 
 // Playlists come back by name and team, as lists= text in the order given.

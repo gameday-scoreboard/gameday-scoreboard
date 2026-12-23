@@ -1,6 +1,6 @@
 ---
 title: "Weather"
-description: "Your town's forecast between games or as a full Weather page with a moving sky, a big picture of the weather or the day ahead as a colored line, feels like, wind, humidity, the next hours, rain chance and sunset, and the forecast for kickoff on the next game's board, in °F or °C, from the nearest weather station, ESPN, the National Weather Service in the US, and Open-Meteo."
+description: "Your town's forecast between games or as a full Weather page with a moving sky, a big picture of the weather or the day ahead as a colored line, feels like, wind, humidity, the next hours, rain chance and sunset, and the forecast for kickoff on the next game's board, in °F or °C, from the nearest weather station, ESPN, the National Weather Service in the US, and Open-Meteo, or from Pirate Weather with your own free API key."
 sidebar:
   order: 12.6
 ---
@@ -168,4 +168,30 @@ Neither one needs an account or key. Your town and the panel's time zone go to O
 
 To find its town when none is set, the panel asks [freeipapi.com](https://freeipapi.com/), a free service with no account or key, where its internet address is. The request carries the address it comes from and nothing else. It asks up to three times each time it starts, and stops for good once it has a town or you set or clear one.
 
-The town, the switch, **Degrees**, **Bottom line** and **Weather look** are kept in a [settings backup](/using/backup/).
+## Use Pirate Weather with your own key
+
+The sources above need nothing from you, and a new panel uses them. If you'd rather have your weather from [Pirate Weather](https://pirateweather.net/), a forecast service that covers the whole world, the panel can read it with an API key from a free account of your own:
+
+1. Sign up at [pirateweather.net](https://pirateweather.net/) and copy your API key.
+2. On the device page's Display tab, open **Weather** under **Between games** and set **Weather from** to **Pirate Weather**.
+3. Paste the key into **Pirate Weather key** and press **Save**.
+
+The weather now, the next hours, the chance of rain, the highs and lows, and sunrise and sunset then all come from Pirate Weather, and the line under your town says **Forecast from Pirate Weather**. The high is the day's and the low is that night's. Finding your town and the [forecast for kickoff](#the-forecast-for-kickoff) stay with the usual sources.
+
+If Pirate Weather can't be used, the panel goes back to the usual sources by itself, keeps trying, and says why under the key:
+
+| What it says | What to do |
+|---|---|
+| **Pirate Weather didn't take the key** | A new key can take 20 minutes to start working. After that, press **Clear** and paste it in again. |
+| **This key's free calls are used up for now** | Wait for your account's next month, or use the key on fewer panels. |
+| **Pirate Weather didn't answer** | Nothing. The panel uses it again once it answers. |
+
+The panel reads it every 30 minutes, about 1,500 times a month. A free account has 10,000 calls a month, so up to six panels can share one key.
+
+The key stays on the panel and goes only to Pirate Weather. The device page shows that one is saved, never the key itself, and it isn't in a settings backup or a problem report. **Clear** removes it, and so does a factory reset. Pirate Weather gets the key, your town's location and the panel's firmware version, and nothing else about you or the panel.
+
+Set **Weather from** back to **The usual sources** at any time. The key stays saved for the next time you pick Pirate Weather.
+
+## In a backup
+
+The town, the switch, **Degrees**, **Bottom line**, **Weather look** and **Weather from** are kept in a [settings backup](/using/backup/). The key isn't: paste it in again on a panel you restore onto. Until you do, the weather comes from the usual sources.

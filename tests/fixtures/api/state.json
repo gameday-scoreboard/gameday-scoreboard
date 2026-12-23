@@ -204,6 +204,8 @@
   "wxunit": 0,
   "wxline": 0,
   "wxlook": 1,
+  "wxsrc": 1,
+  "wxkey_set": true,
   "leaderboards": "golf:pga",
   "lbleagues": [
     {"key": "pga", "name": "PGA Tour", "sport": "golf"},
@@ -228,6 +230,7 @@
     "night": false,
     "src": "nws",
     "nws": 200,
+    "own": 401,
     "days": [
       {"d": "Thu", "hi": 80, "lo": 66, "code": 61},
       {"d": "Fri", "hi": 75, "lo": 67, "code": 2}

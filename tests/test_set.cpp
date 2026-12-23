@@ -120,12 +120,14 @@ struct Settings {
   int wxunit{0};
   int wxline{0};
   int wxlook{kWxLookDefault};
+  int wxsrc{0};
   uint32_t leaderboards{0};  // the leaderboards blob, a bit per League (leaderboards.h)
   // The Flights page (flights.h): its distance step, facing, receiver and
   // adsb.lol key, which the state gives back only as flkey_set.
   int flrad{kFlRadiusDefault}, flface{0}, fllook{0}, flrare{0}, flkind{0}, flempty{0};
   bool fliss{true};
   std::string flrx, flkey;
+  std::string wxkeys[kWxSrcs];  // by source; as flkey, only wxkey_set comes back
   // The F1 page (racing_settings.h): its scenes as bits, moments, the
   // followed driver.
   int f1scenes{kF1AllScenes};
@@ -284,6 +286,7 @@ void load(Settings &s, JsonObjectConst o) {
   num("wxunit", s.wxunit);
   num("wxline", s.wxline);
   num("wxlook", s.wxlook);
+  num("wxsrc", s.wxsrc);
   num("flrad", s.flrad);
   num("flface", s.flface);
   num("fllook", s.fllook);
@@ -314,6 +317,8 @@ void load(Settings &s, JsonObjectConst o) {
   // A case starts with a key set by its own value; the state has only flkey_set.
   if (o["flkey"].is<const char *>())
     s.flkey = o["flkey"].as<const char *>();
+  if (o["wxkey"].is<const char *>())
+    s.wxkeys[s.wxsrc] = o["wxkey"].as<const char *>();
   if (o["teamup"].is<const char *>())
     s.teamup = team_up_parse(o["teamup"].as<const char *>());
   if (o["teamword"].is<const char *>())
@@ -666,6 +671,11 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::WXUNIT: s.wxunit = op.value; break;
     case SetKind::WXLINE: s.wxline = op.value; break;
     case SetKind::WXLOOK: s.wxlook = op.value; break;
+    case SetKind::WXSRC: s.wxsrc = op.value; break;
+    case SetKind::WXKEY:
+      if (s.wxsrc != 0)
+        s.wxkeys[s.wxsrc] = op.text;
+      break;
     case SetKind::LEADERBOARDS: {
       LeaderboardsText t;
       t.on = (uint32_t) op.value;
@@ -883,6 +893,8 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["wxunit"] = s.wxunit;
   doc["wxline"] = s.wxline;
   doc["wxlook"] = s.wxlook;
+  doc["wxsrc"] = s.wxsrc;
+  doc["wxkey_set"] = !s.wxkeys[s.wxsrc].empty();
   doc["leaderboards"] = boards_text(s.leaderboards);
   doc["flrad"] = s.flrad;
   doc["flface"] = s.flface;

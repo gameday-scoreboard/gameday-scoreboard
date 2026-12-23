@@ -111,6 +111,7 @@
 #include "showing.h"
 #include "update_nudge.h"
 #include "nws.h"
+#include "pirate.h"
 #include "weather.h"
 #include "sport_turn.h"
 #include "team_up.h"
@@ -1588,6 +1589,32 @@ class GamedayComponent : public Component, public AsyncWebHandler {
                 "PrefsWxPage is saved: a new size needs a new preference key or a migration, not a new number");
   ESPPreferenceObject wx_page_pref_;
   PrefsWxPage wx_page_{};
+  // The owner's own weather source and its key, in their own blob: PrefsWx is
+  // full. A panel without one has zeros, the usual sources. Each source keeps
+  // a key of its own, so none is ever sent to another service.
+  struct PrefsWxSrc {
+    uint8_t src;  // ::espn::WxSrc
+    uint8_t spare[3];
+    char keys[2][::espn::kFlTextMax + 1];  // by source, from kWxSrcPirate; never sent back
+    // The picked source's; nullptr with the usual ones.
+    char *key() { return this->src == 0 ? nullptr : this->keys[this->src - 1]; }
+    bool has_key() const { return this->src != 0 && this->keys[this->src - 1][0] != '\0'; }
+  } __attribute__((packed));
+  static_assert(sizeof(PrefsWxSrc) == 132,
+                "PrefsWxSrc is saved: a new size needs a new preference key or a migration, not a new number");
+  static_assert(::espn::kWxSrcs - 1 <= 2, "a key for each source");
+  struct WxOwn {
+    PrefsWxSrc saved{};
+    ESPPreferenceObject pref;
+    ::espn::WxOwnReads reads;
+  };
+  WxOwn &wx_own_{psram_object<WxOwn>()};  // main loop only
+  void load_wx_src_();
+  void set_wx_src_(const PrefsWxSrc &p);
+  // The next forecast read is the owner's source's: picked, with a key, and
+  // not waiting after a failed read.
+  bool wx_own_ready_() const { return this->wx_own_.saved.has_key() && this->wx_own_.reads.ready(millis()); }
+  void wx_own_failed_(int status, uint32_t retry_after_ms, uint32_t now);
   void load_wx_();
   void save_wx_();
   bool wx_place_known_() const { return this->wx_.place[0] != '\0'; }
@@ -1621,12 +1648,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The weather stations' reports (weather_station.h), read between
   // forecasts for the weather now. Main loop only.
   ::espn::WxStationReads &wx_station_{psram_object<::espn::WxStationReads>()};
-  bool wx_station_due_() const { return this->wx_forecast_.valid && this->wx_station_.due(millis()); }
+  bool wx_station_due_() const {
+    return this->wx_forecast_.valid && this->wx_forecast_.own == 0 && this->wx_station_.due(millis());
+  }
   // The forecast to show: with the nearest station's report as the weather
   // now, when there is a fresh one.
   ::espn::WxForecast wx_now_() const;
   // The job's read is for the town set now, not the one before.
   bool wx_job_current_() const { return this->job_.wx_lat == this->wx_.lat && this->job_.wx_lon == this->wx_.lon; }
+  // And, for the owner's source, for the key set now.
+  bool wx_own_job_current_() const {
+    return this->wx_job_current_() && this->wx_own_.saved.has_key() && this->job_.wx_key == this->wx_own_.saved.key();
+  }
   void apply_station_job_();
   void wx_redraw_();  // the state document and whatever shows the weather
   // A new town's reads, which go between two live polls (wx_read_may_start):
@@ -2519,9 +2552,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // the town from the panel's internet address, 6 reads the weather
     // stations' reports, 7 looks the town up with the National Weather
     // Service, 8 reads its forecast (nws.h), 9 and 10 the same for a kickoff
-    // hour at the venue, on this task so it never runs alongside an ESPN read.
+    // hour at the venue, 11 reads the owner's own source (pirate.h), on this
+    // task so it never runs alongside an ESPN read.
     uint8_t need_wx{0};
     std::string wx_url;
+    std::string wx_key;   // the owner's key for a read of their source
     std::string wx_town;  // the town the lookup is for
     float wx_lat{0}, wx_lon{0};  // the place the forecast is for
     ::espn::WxPlace wx_place;

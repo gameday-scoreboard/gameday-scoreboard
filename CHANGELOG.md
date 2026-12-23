@@ -49,6 +49,7 @@ The panel can show two or four live games at once, your favorites first, with th
 - 🌈 In **Effects**, **Colored Bursts** and **Rotozoomer** fill a 128x64 display, **Plasma Ball** is redrawn and runs faster there, and **Metaballs**, **Polar Lights**, **Sun Radiation** and **Crazy Bees** are drawn to fit the display's size
 - 🛜 On a panel that lost its Wi-Fi, the **Game Day** hotspot's page asks only for that network's password and says why it's off. It stays open until the panel is **Back on** your network, or asks again if it **Couldn't join**
 - 🌤️ In the US, the Weather card's and Weather page's highs, lows and skies for each day, and the forecast for kickoff when ESPN has none, now come from the National Weather Service. Open-Meteo fills in if it doesn't answer, and still has every other country
+- 🔑 **Weather from** on the Display tab can be **Pirate Weather**, with a key from a free account of your own. If it stops answering, the usual weather fills in and the page says why. Nothing changes unless you pick it
 
 ### 🐛 Fixes
 

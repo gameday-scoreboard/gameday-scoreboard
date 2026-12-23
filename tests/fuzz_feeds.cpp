@@ -24,6 +24,7 @@
 #include "flights_page.h"
 #include "flights_trip.h"
 #include "nws.h"
+#include "pirate.h"
 #include "racing.h"
 #include "racing_big.h"
 #include "racing_page.h"
@@ -751,6 +752,12 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     if (parse_stations_from(s, 29.99f, -90.24f, then, station) && station.valid && forecast_ok)
       forecast = wx_with_station(forecast, station, then);
     sink = sink + station.code + (size_t) station.km;
+  }
+  // Pirate Weather's, all of it, in place of Open-Meteo's
+  {
+    ChunkSource s(data, size, chunk);
+    if (parse_pirate_from(s, 39.06f, -108.57f, forecast, [](int64_t) { return (int32_t) -6 * 3600; }))
+      forecast_ok = true;
   }
   // The National Weather Service's days, over the forecast's own
   NwsGrid grid;

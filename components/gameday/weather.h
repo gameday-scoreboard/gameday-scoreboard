@@ -90,6 +90,7 @@ constexpr int16_t kWxNoFact = INT16_MIN;
 struct WxForecast {
   bool valid{false};
   bool nws{false};  // the days are the National Weather Service's (nws.h), not Open-Meteo's
+  uint8_t own{0};   // all of it is from the owner's own source, a WxSrc; 0 the usual ones
   int t10{0};  // now
   // The Weather page's facts now: feels like (tenths of a degree F), the
   // humidity in percent and the wind in tenths of a km/h; each kWxNoFact
@@ -1136,6 +1137,11 @@ inline int wx_venue_dark(int64_t kickoff, const std::string &place) {
     return -1;
   return wx_sun_down(kickoff, lat, lon) ? 1 : 0;
 }
+
+// ---- Whose weather -------------------------------------------------------------
+
+// The owner's pick (wxsrc). The usual sources need no key.
+enum WxSrc : uint8_t { kWxSrcUsual = 0, kWxSrcPirate = 1, kWxSrcs = 2 };
 
 // ---- When a weather read may start --------------------------------------------
 

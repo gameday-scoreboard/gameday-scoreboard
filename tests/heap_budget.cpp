@@ -26,6 +26,7 @@
 #include "golf_scores.h"
 #include "golf_status.h"
 #include "nws.h"
+#include "pirate.h"
 #include "racing.h"
 #include "ufc.h"
 #include "ufc_result.h"
@@ -308,6 +309,14 @@ int main() {
       Source source(json);
       NwsDays d;
       return parse_nws_days_from(source, d);
+    });
+  }
+  {
+    std::string json = slurp("fixtures/pirate_grand_junction.json");
+    measure("weather_pirate", [&] {
+      Source source(json);
+      WxForecast f;
+      return parse_pirate_from(source, 39.06f, -108.57f, f, [](int64_t) { return (int32_t) -6 * 3600; });
     });
   }
   {

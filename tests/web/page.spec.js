@@ -2579,8 +2579,68 @@ test("between games: firmware from before the weather card leaves the block out"
   await expect(page.locator("#wxBox")).toBeHidden();
 });
 
+test("weather: Pirate Weather with a key, which is never shown", async ({ page, request }) => {
+  await reset(request, { town: "75019", wxon: true });
+  await page.goto("/");
+  await tab(page, "display");
+  await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
+  const src = page.locator("#wxSrc");
+  await expect(src).toHaveValue("0");
+  await expect(page.locator("#wxKeyBox")).toBeHidden();
+  await src.selectOption("1");
+  await expectSet(request, { wxsrc: "1" });
+  await expect(page.locator("#wxOwn")).toHaveText("Until you save a key, the weather is from the usual sources.");
+  const key = page.locator("#wxKey");
+  await expect(key).toHaveAttribute("type", "password");
+  await key.fill("two words");
+  await page.locator("#wxKeySave").click();
+  await expect(page.locator("#toast")).toHaveText("The key can't have spaces.");
+  await key.fill("ab12-secret-key");
+  await page.locator("#wxKeySave").click();
+  await expectSet(request, { wxsrc: "1", wxkey: "ab12-secret-key" });
+  await expect(key).toHaveValue("");
+  await expect(page.locator("#wxKeySet")).toContainText("Key saved");
+  await expect(page.locator("#wxKeyNew")).toBeHidden();
+  await expect(page.locator("#wxOwn")).toBeHidden();
+  expect(JSON.stringify(await deviceState(request))).not.toContain("ab12-secret-key");
+  await page.reload();
+  await tab(page, "display");
+  await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
+  await expect(page.locator("#wxKeySet")).toBeVisible();
+  expect(await page.content()).not.toContain("ab12-secret-key");
+
+  await page.locator("#wxKeyClear").click();
+  await expectSet(request, { wxsrc: "1", wxkey: "" });
+  await expect(page.locator("#wxKeyNew")).toBeVisible();
+  await page.locator("#wxSrc").selectOption("0");
+  await expectSet(request, { wxsrc: "0" });
+  await expect(page.locator("#wxKeyBox")).toBeHidden();
+});
+
+test("weather: says why Pirate Weather isn't the source", async ({ page, request }) => {
+  const wx = { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: 200, read_s: 60, unit: "F",
+    temp: 71, hi: 81, lo: 61, code: 3, cond: "Cloudy", night: false, src: "nws", nws: 200, days: [] };
+  const own = page.locator("#wxOwn");
+  const after = " The weather is from the usual sources until it works. The panel keeps trying.";
+  for (const [status, why] of [[401, "Pirate Weather didn't take the key."], [429, "This key's free calls are used up for now."],
+    [0, "Pirate Weather didn't answer."], [500, "Pirate Weather didn't answer."]]) {
+    await reset(request, { town: "75019", wxon: true, wxsrc: 1, wxkey: "k", wx: { ...wx, own: status } });
+    await page.goto("/");
+    await tab(page, "display");
+    await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
+    await expect(own).toHaveText(why + after);
+    await expect(page.locator("#wxRead")).toContainText("Forecast from the National Weather Service.");
+  }
+  await reset(request, { town: "75019", wxon: true, wxsrc: 1, wxkey: "k", wx: { ...wx, src: "pirate", own: 200 } });
+  await page.goto("/");
+  await tab(page, "display");
+  await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
+  await expect(page.locator("#wxRead")).toContainText("Forecast from Pirate Weather.");
+  await expect(own).toBeHidden();
+});
+
 test("between games: firmware from before the degrees, bottom line and look settings leaves their rows out", async ({ page, request }) => {
-  await reset(request, { town: "75019", wxon: true, wxunit: null, wxline: null, wxlook: null });
+  await reset(request, { town: "75019", wxon: true, wxunit: null, wxline: null, wxlook: null, wxsrc: null });
   await page.goto("/");
   await tab(page, "display");
   await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
@@ -2588,6 +2648,7 @@ test("between games: firmware from before the degrees, bottom line and look sett
   await expect(page.locator("#wxUnitRow")).toBeHidden();
   await expect(page.locator("#wxLineRow")).toBeHidden();
   await expect(page.locator("#wxLookRow")).toBeHidden();
+  await expect(page.locator("#wxSrcRow")).toBeHidden();
 });
 
 test("pictures: adds a PNG and a GIF as they are, fits a big still, refuses a wide GIF, deletes", async ({ page, request }) => {
