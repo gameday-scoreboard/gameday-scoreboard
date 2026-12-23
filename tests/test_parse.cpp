@@ -561,6 +561,16 @@ static void test_live_scan() {
   CHECK(scan_show_now(true, 2, 7));    // a game: show it, 7 leagues to go
   CHECK(!scan_show_now(true, 2, 0));   // the last league: that is the whole scan
   CHECK(!scan_show_now(false, 2, 7));  // a game is already up
+  // Worker, after each league: a read with no answer ends the scan; one
+  // that answered, even with an error, lets the rest be read.
+  CHECK(scan_stops(false, 0));    // no connection, or none within the timeout
+  CHECK(scan_stops(false, -1));   // the connection failed
+  CHECK(!scan_stops(false, 404));
+  CHECK(!scan_stops(false, 500));
+  CHECK(!scan_stops(false, 429)); // a refusal backs off through the job, as before
+  CHECK(!scan_stops(false, 200)); // answered but didn't parse
+  CHECK(!scan_stops(true, 200));
+  CHECK(!scan_stops(true, 0));    // read fine (a status left by another task)
 
   // The rest of the scan, Pick the best game off: the game shown stays,
   // whatever else turned up, so there is no switch on screen.
@@ -5278,6 +5288,31 @@ static void test_logo_backoff() {
   for (int i = 0; i < 20; i++)
     espn::logo_failed(fails, wait, true, 0, 1800000);
   CHECK_EQ(wait, 3600000u);
+  // A 404 (ESPN has no such logo) waits like a refusal: 5 min to an hour.
+  fails = 0;
+  espn::logo_failed(fails, wait, false, 0, 0, true);
+  CHECK_EQ(wait, 150000u);
+  for (int i = 0; i < 20; i++)
+    espn::logo_failed(fails, wait, false, 0, 0, true);
+  CHECK_EQ(wait, 1800000u);
+  // A logo ESPN doesn't have, on screen for two hours at the shortest waits
+  // (rnd 0). Worked out by hand: before, tries at 0, 15, 45, 105, 225 and
+  // 465 s, then every 300 s to 7065 s, 28 tries of two requests (dark, then
+  // plain); now tries at 0, 150, 450, 1050, 2250, 4050 and 5850 s, the
+  // first two requests and the rest the plain one alone: 56 against 8.
+  for (int missing = 0; missing < 2; missing++) {
+    uint8_t n = 0;
+    uint32_t w8 = 0, failed_at = 0;
+    int requests = 0;
+    for (uint32_t t = 0; t < 7200000u; t += 1000) {
+      if (t != 0 && !espn::logo_retry_due(failed_at, w8, t))
+        continue;
+      requests += missing && t != 0 ? 1 : 2;
+      espn::logo_failed(n, w8, false, 0, 0, missing != 0);
+      failed_at = t;
+    }
+    CHECK_EQ(requests, missing ? 8 : 56);
+  }
   // Retry-After longer than the schedule is honored, up to the hour.
   fails = 0;
   espn::logo_failed(fails, wait, true, 900000, 0);
@@ -5481,6 +5516,115 @@ static void test_postseason() {
   CHECK_EQ(duke.game_name, std::string("ACC Championship"));
   CHECK_EQ(chi.game_name, std::string("NFC Wild Card"));
   CHECK_EQ(sea.game_name, std::string("Super Bowl LX"));
+}
+
+// Alabama's Gasparilla Bowl against Cincinnati (Fri 12/18/2026, 2:30 PM
+// Eastern in Tampa), recorded before, during and after the game: the reads a
+// My team panel makes of a bowl team, see fixtures/README.md.
+static void test_bowl_team() {
+  const uint32_t kAlabama = 333, kCincinnati = 2132;
+  const std::string kGasparilla = "401874406";
+  const int64_t kickoff = 1797622200;  // 2026-12-18 19:30 UTC: 20805 days of 86400 s, plus 19.5 h
+
+  // The team endpoint an hour before kickoff names the bowl.
+  Schedule s;
+  CHECK(parse_team_str(slurp("fixtures/team_ncaa_ala_bowl.json"), s));
+  CHECK_EQ(s.event_id, kGasparilla);
+  CHECK_EQ(s.kickoff_epoch, kickoff);
+  CHECK_EQ(s.group, (uint32_t) 8);
+  CHECK_EQ(s.team_record, std::string("9-3"));
+  CHECK_EQ(s.opp_id, kCincinnati);
+  CHECK_EQ(s.opp_abbr, std::string("CIN"));
+  CHECK(s.neutral && !s.time_tbd && !s.next_final);
+
+  // Three minutes after the listed kickoff it has no next game at all, so the day's
+  // conference scoreboard is the only place left to find the bowl.
+  Schedule on;
+  CHECK(parse_team_str(slurp("fixtures/team_ncaa_ala_bowl_live.json"), on));
+  CHECK(on.valid && on.event_id.empty());
+  CHECK_EQ(on.group, (uint32_t) 8);
+  CHECK_EQ(team_day_url(League::NCAA, 8, kickoff),
+           std::string("https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard"
+                       "?groups=8&dates=20261218"));
+  const std::string live_json = slurp("fixtures/scoreboard_ncaa_bowl_live.json");
+  Schedule day;
+  CHECK(parse_team_game_str(live_json, kAlabama, day));
+  CHECK_EQ(day.event_id, kGasparilla);
+  CHECK_EQ(day.kickoff_epoch, kickoff);
+  // The SEC's scoreboard lists the bowl for the Big 12 side too.
+  Schedule cin;
+  CHECK(parse_team_game_str(live_json, kCincinnati, cin));
+  CHECK_EQ(cin.event_id, kGasparilla);
+
+  GameSnapshot live;
+  CHECK(parse_scoreboard_str(live_json, kGasparilla, kAlabama, live));
+  CHECK(live.state == GameState::IN);
+  CHECK_EQ(live.team_score, 34);
+  CHECK_EQ(live.opp_score, 17);
+  CHECK_EQ(live.period, 4);
+  CHECK_EQ(live.possession, 2);  // Cincinnati has the ball
+  CHECK_EQ(live.short_down_distance, std::string("3rd & 9"));
+  CHECK_EQ(live.game_name, std::string("Gasparilla Bowl"));
+  CHECK_EQ(live.venue, std::string("Raymond James Stadium"));
+  CHECK(live.neutral_site);
+
+  // The final, from both sides. The records count the bowl here at once.
+  const std::string final_json = slurp("fixtures/scoreboard_ncaa_bowl_final.json");
+  GameSnapshot ala, bearcats;
+  CHECK(parse_scoreboard_str(final_json, kGasparilla, kAlabama, ala));
+  CHECK(ala.state == GameState::POST && ala.completed && ala.team_winner);
+  CHECK_EQ(ala.team_score, 37);
+  CHECK_EQ(ala.opp_score, 27);
+  CHECK_EQ(ala.game_name, std::string("Gasparilla Bowl"));
+  CHECK_EQ(status_text(ala, TickerOptions(), ""), std::string("Final | #13 ALA 10-3 | CIN 6-7"));
+  CHECK(parse_scoreboard_str(final_json, kGasparilla, kCincinnati, bearcats));
+  CHECK(bearcats.completed && !bearcats.team_winner);
+  CHECK_EQ(bearcats.team_score, 27);
+  Schedule over;
+  CHECK(!parse_team_game_str(final_json, kAlabama, over));  // nothing left to play that day
+
+  // The team's schedule once ESPN's season has moved on to the postseason
+  // (from 12/13 without asking for it): the bowl alone, no regular season, so
+  // the record comes from the team read.
+  SeasonRead bowl;
+  CHECK(parse_season_str(slurp("fixtures/schedule_ncaa_ala_2026_post.json"), kAlabama, bowl));
+  CHECK_EQ(bowl.year, 2026);
+  CHECK_EQ(bowl.type, 3);
+  CHECK(bowl.next.empty());
+  CHECK(bowl.post && bowl.post_won);
+  CHECK_EQ((int) bowl.finals(), 0);
+  CHECK_EQ(season_record(bowl, Sport::FOOTBALL, "9-3"), std::string("9-3"));
+  CHECK_EQ(recap_body(bowl, Sport::FOOTBALL, "9-3"), std::string("9-3\nwon Gasparilla Bowl"));
+  CHECK(!season_wants_post(bowl, Sport::FOOTBALL, false));
+
+  // The same scoreboard URL on 12/13 and 12/14 answered with every SEC bowl,
+  // 12/18 to 1/2, not the one day asked for. Each team's own game is still
+  // the one found, whichever side the SEC team is on.
+  const std::string sec = slurp("fixtures/scoreboard_ncaa_sec_bowls.json");
+  struct {
+    uint32_t team;
+    const char *event, *opp, *name;
+  } const kBowlGames[] = {
+      {333, "401874406", "CIN", "Gasparilla Bowl"},      // Alabama, Big 12 opponent
+      {2, "401874427", "LOU", "Gator Bowl"},             // Auburn, ACC
+      {96, "401874428", "PSU", "Music City Bowl"},       // Kentucky, Big Ten
+      {57, "401874429", "NEB", "ReliaQuest Bowl"},       // Florida, ESPN's away side
+      {30, "401874430", "MISS", "Las Vegas Bowl"},       // USC, the Big Ten side
+      {142, "401874431", "BAY", "Texas Bowl"},           // Missouri, Big 12
+  };
+  for (const auto &g : kBowlGames) {
+    Schedule found;
+    CHECK(parse_team_game_str(sec, g.team, found));
+    CHECK_EQ(found.event_id, std::string(g.event));
+    GameSnapshot snap;
+    CHECK(parse_scoreboard_str(sec, g.event, g.team, snap));
+    CHECK(snap.state == GameState::PRE);
+    CHECK_EQ(snap.opp_abbr, std::string(g.opp));
+    CHECK_EQ(snap.game_name, std::string(g.name));
+    CHECK(snap.neutral_site);
+  }
+  Schedule none;
+  CHECK(!parse_team_game_str(sec, 103, none));  // Boston College, no bowl
 }
 
 // Home Assistant's line: no per-play parts, so it only moves on state and score.
@@ -6301,6 +6445,22 @@ static void test_later_today() {
   CHECK_EQ(recap_next_text(recap_matchup(tv), "Thu 6:00 PM"), std::string("Next: BOS vs NYR Thu 6:00 PM"));
   tv.neutral = false;
   CHECK_EQ(recap_next_text("", "Thu 6:00 PM"), std::string("Next: Thu 6:00 PM"));
+  // A tournament row's: the round, the matchup and the time, a line each.
+  auto round_text = [](const char *round, const char *matchup, const char *when, size_t size = 80) {
+    char out[80];
+    recap_next_round_text(out, size, round, matchup, when);
+    return std::string(out);
+  };
+  CHECK_EQ(round_text("National Championship", "LOU vs PITT", "Sun 2:30 PM"),
+           std::string("National Championship\nLOU vs PITT\nSun 2:30 PM"));
+  CHECK_EQ(round_text("Rose Bowl", "", "Fri 7:00 PM"), std::string("Rose Bowl\nFri 7:00 PM"));
+  // One game of the round, and 12 letters are the widest word a 64x64 panel
+  // has room for.
+  CHECK_EQ(round_text("FCS Quarterfinals", "MONT at NDSU", "Fri 8:00 PM"),
+           std::string("FCS Quarterfinal\nMONT at NDSU\nFri 8:00 PM"));
+  CHECK_EQ(round_text("Regional Final", "UK vs WIS", "Sat 5:00 PM"),
+           std::string("Regional Final\nUK vs WIS\nSat 5:00 PM"));
+  CHECK_EQ(round_text("Rose Bowl", "TBD vs WAKE", "Fri 7:00 PM", 12), std::string("Rose Bowl\nT"));
   Final hockey = mkfinal(NHL, 99, 0, "BOS");
   CHECK(final_snapshot(hockey).sport == Sport::HOCKEY);
   CHECK(final_snapshot(mkfinal(NCAA, 99, 0, "OSU")).sport == Sport::FOOTBALL);
@@ -8037,11 +8197,6 @@ static void test_golf() {
     CHECK_EQ(t.line[1].place_rgb, kGolfDim);
     CHECK_EQ(t.line[0].score_rgb, kGolfRed);  // under par
     CHECK_EQ(t.line[0].name_rgb, kGolfWhite);
-    char col[kGolfCardCol];
-    golf_card_col(t, 0, col);
-    CHECK_EQ(std::string(col), std::string("#FFB000 1#\n#5A5A5A T2#\n#5A5A5A T2#"));
-    golf_card_col(t, 2, col);
-    CHECK_EQ(std::string(col), std::string("#FF2828 -11#\n#FF2828 -9#\n#FF2828 -9#"));
   }
 
   // A followed golfer past the top is pinned in, in position order, and
@@ -9988,6 +10143,23 @@ static void test_season() {
   CHECK_EQ(season_round("", "Postseason"), std::string(""));
   CHECK_EQ(season_round("", "Western Conference Playoffs - Round One"), std::string("West Round One"));
   CHECK_EQ(season_round("Duke's Mayo Bowl Presented by Duke's", "Postseason"), std::string("Duke's Mayo Bowl"));
+  // ESPN's 2026 bowl and playoff headlines. A bowl behind a long sponsor goes
+  // by its own name; a playoff game at a bowl by its round.
+  CHECK_EQ(season_round("Union Home Mortgage Gasparilla Bowl", "Postseason"), std::string("Gasparilla Bowl"));
+  CHECK_EQ(season_round("Liberty Mutual Music City Bowl", "Postseason"), std::string("Music City Bowl"));
+  CHECK_EQ(season_round("San Diego County Credit Union Poinsettia Bowl", "Postseason"),
+           std::string("Poinsettia Bowl"));
+  CHECK_EQ(season_round("IS4S Salute to Veterans Bowl", "Postseason"), std::string("IS4S Salute to Veterans Bowl"));
+  CHECK_EQ(season_round("College Football Playoff First Round Game", "Postseason"),
+           std::string("CFP First Round Game"));
+  CHECK_EQ(season_round("College Football Playoff Quarterfinal at the Goodyear Cotton Bowl Classic", "Postseason"),
+           std::string("CFP Quarterfinal"));
+  CHECK_EQ(season_round("College Football Playoff Quarterfinal at the Rose Bowl Presented by Prudential", "Postseason"),
+           std::string("CFP Quarterfinal"));
+  CHECK_EQ(season_round("College Football Playoff Semifinal at the Allstate Sugar Bowl", "Postseason"),
+           std::string("CFP Semifinal"));
+  CHECK_EQ(season_round("College Football Playoff National Championship Presented by AT&T", "Postseason"),
+           std::string("CFP National Championship"));
   CHECK(season_round(std::string(60, 'x') + " y", "").size() <= kSeasonRoundMax);
   CHECK_EQ(season_round("NCAA Men's Basketball Championship - West Region - First Four", "Postseason"),
            std::string("NCAA First Four"));
@@ -10825,6 +10997,9 @@ static void test_panel_text() {
   using esphome::gameday::panel_text;
   // An iPhone hotspot name (backlog #144)
   CHECK_EQ(panel_text("Sam\xE2\x80\x99s iPhone"), std::string("Sam's iPhone"));
+  // A line break is a space in the ticker, and stays one where it's asked for.
+  CHECK_EQ(panel_text("Rose Bowl\nFri 7:00 PM"), std::string("Rose Bowl Fri 7:00 PM"));
+  CHECK_EQ(panel_text("Hawai\xCA\xBBi Bowl\nFri\t7:00 PM", '\n'), std::string("Hawai'i Bowl\nFri 7:00 PM"));
   CHECK_EQ(panel_text("\xE2\x80\x98Hi\xE2\x80\x99"), std::string("'Hi'"));
   CHECK_EQ(panel_text("Hawai\xCA\xBBi"), std::string("Hawai'i"));
   CHECK_EQ(panel_text("\xE2\x80\x9CHail Mary\xE2\x80\x9D"), std::string("\"Hail Mary\""));
@@ -12825,6 +13000,11 @@ static void test_take_over() {
   CHECK_EQ(live_fav_rank(live[1], favs), 1);  // the Mavericks at home
   CHECK_EQ(live_fav_rank(live[2], favs), 2);  // the Stars away
   CHECK_EQ(live_fav_rank(live[3], favs), 0);
+  // A game back after a restart: only the board's own side counts.
+  CHECK_EQ(live_fav_side(live[1].league, live[1].home_id, favs), 1);
+  CHECK_EQ(live_fav_side(live[1].league, live[1].away_id, favs), -1);
+  CHECK_EQ(live_fav_side((uint8_t) League::MLB, 6, favs), -1);  // MLB 6 isn't a favorite
+  CHECK_EQ(live_fav_side(live[1].league, 0, favs), -1);
   CHECK_EQ(live_fav_rank(take_lg(League::NBA, 19, 7, "x"), favs), -1);
   CHECK_EQ(live_fav_rank(take_lg(League::MLB, 6, 1, "x"), favs), -1);  // MLB 6 isn't a favorite
 
@@ -13460,6 +13640,9 @@ void test_tourney() {
            std::string("CFP Championship"));
   CHECK_EQ(tourney_round("Kinder's Texas Bowl"), std::string("Texas Bowl"));
   CHECK_EQ(tourney_round("Bucked Up LA Bowl"), std::string("Bucked Up LA Bowl"));
+  // 2026's two whose sponsor fills the line before the bowl's own name.
+  CHECK_EQ(tourney_round("Sanders Grossman Law Puerto Rico Bowl"), std::string("Puerto Rico Bowl"));
+  CHECK_EQ(tourney_round("San Diego County Credit Union Poinsettia Bowl"), std::string("Poinsettia Bowl"));
   CHECK_EQ(tourney_round("FCS Championship - Quarterfinals"), std::string("FCS Quarterfinals"));
   CHECK_EQ(tourney_round("NFC Wild Card Playoffs"), std::string("NFC Wild Card"));
   CHECK_EQ(tourney_round("Super Bowl LX"), std::string("Super Bowl LX"));
@@ -13861,6 +14044,7 @@ int main() {
   test_json_allocator();
   test_timezone_index();
   test_postseason();
+  test_bowl_team();
   test_badge();
   test_demo();
   test_recap();

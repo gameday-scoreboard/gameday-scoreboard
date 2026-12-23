@@ -14,6 +14,12 @@
 #
 # One press is the button test and the finish: the readout comes up with
 # "Button OK" in green for 3 s, then QC ends. That press clears the flag.
+# A run the flag started takes only the button an owner will have
+# (${qc_button}: the top button on a Waveshare board, where the BOOT key feeds
+# power_button too), and only once it has been seen up, so a dead or shorted
+# top button can't pass. Any other press says "Wrong button" in red and QC
+# goes on. A run started over Wi-Fi takes either key: a panel someone built
+# may have only BOOT.
 # Unplugging first, or the 2 minute timeout, leaves the flag set, so the
 # panel runs QC again on its next boot and can't skip the check unnoticed.
 # Leaving puts the screen and the Display light back the way they were; it
@@ -43,6 +49,14 @@ globals:
   - id: qc_button_ok
     type: bool
     initial_value: 'false'
+  # This run has seen ${qc_button} up, so it isn't shorted
+  - id: qc_button_up
+    type: bool
+    initial_value: 'false'
+  # The last press in this run wasn't ${qc_button}
+  - id: qc_button_wrong
+    type: bool
+    initial_value: 'false'
   # The Display light's on/off when QC mode started, put back when it ends
   - id: qc_power_was
     type: bool
@@ -59,6 +73,8 @@ script:
           id(qc_active) = true;
           id(qc_since_ms) = millis();
           id(qc_button_ok) = false;
+          id(qc_button_up) = false;
+          id(qc_button_wrong) = false;
           id(qc_power_was) = id(gameday_ctl).display_on();
           lv_obj_move_foreground(id(qc_layer));
           lv_obj_set_hidden(id(qc_layer), false);
@@ -81,7 +97,8 @@ script:
           lv_obj_set_hidden(id(qc_layer), true);
       - if:
           condition:
-            lambda: 'return !id(qc_power_was);'
+            # Off for the night meanwhile: the schedule's to switch back on
+            lambda: 'return !id(qc_power_was) || id(gameday_ctl).night_screen_off();'
           then:
             - light.turn_off: gd_display
           else:
@@ -145,8 +162,9 @@ script:
           snprintf(buf, sizeof(buf), "Panel %dx%d", (int) lv_disp_get_hor_res(d), (int) lv_disp_get_ver_res(d));
           lv_label_set_text(id(qc_l5), buf);
           const bool ok = id(qc_button_ok);
-          lv_label_set_text(id(qc_l6), ok ? "Button OK" : "Press button");
-          lv_obj_set_style_text_color(id(qc_l6), lv_color_hex(ok ? 0x00FF00 : 0xFFFFFF), LV_PART_MAIN);
+          const bool wrong = id(qc_button_wrong);
+          lv_label_set_text(id(qc_l6), ok ? "Button OK" : wrong ? "Wrong button" : "Press button");
+          lv_obj_set_style_text_color(id(qc_l6), lv_color_hex(ok ? 0x00FF00 : wrong ? 0xFF0000 : 0xFFFFFF), LV_PART_MAIN);
           ESP_LOGD("qc", "PSRAM %u MB, RSSI %d, panel %dx%d, button %s", (unsigned) mb, rssi,
                    (int) lv_disp_get_hor_res(d), (int) lv_disp_get_ver_res(d), ok ? "OK" : "not pressed");
 
@@ -156,6 +174,7 @@ interval:
     then:
       - lambda: |-
           if (!id(qc_active)) return;
+          if (id(${qc_button}).has_state() && !id(${qc_button}).state) id(qc_button_up) = true;
           const uint32_t now = millis();
           if (now - id(qc_since_ms) >= 2 * 60 * 1000) {
             id(qc_stop).execute();
@@ -190,6 +209,12 @@ binary_sensor:
           if (!id(qc_active)) return;
           id(boot_hold).forget_press();
           if (id(qc_button_ok)) return;
+          if (id(qc_from_flag) && !(id(qc_button_up) && id(${qc_button}).state)) {
+            ESP_LOGW("qc", "Wrong button: the factory check needs ${qc_button}");
+            id(qc_button_wrong) = true;
+            id(qc_show).execute(5);
+            return;
+          }
           ESP_LOGI("qc", "Button OK");
           id(qc_button_ok) = true;
           if (id(qc_from_flag)) {

@@ -46,23 +46,29 @@ If the panel can't read a tournament in progress for an hour, its leaderboard st
 
 ## What it looks like
 
-A gold bar along the top, then the top three: each golfer's place, surname and score, in big type. A golfer you follow is in their own color, and one who stands below the top three takes the third row every other second and a half, then gives it back. With more than one, they take turns, so each comes up once a turn.
+The leader stands on a strip of green course across the top: their surname in big letters, their place under it in gold, and their score twice the size on the right. A red pin flag waves on the green at the left, with the hole they're on (**F** once they've finished the round). A gold line runs under the strip, then second and third place below it, each with place, surname and score.
 
-A single 64x64 panel shows the place in small type and five letters of the surname:
+A golfer you follow is in their own color, and one who stands below the top three slides into the third row, stays a second and a half, then gives the row back. With more than one, they take turns, so each comes up once a turn.
+
+When the board has moved since its last turn, the turn opens on the board as it was and changes in front of you:
+
+- A new leader rolls into the strip, and a glint of light crosses their name.
+- A golfer who moved rolls to their new row.
+- A score that went up (a bogey) flashes blue twice.
+
+That turn runs a second and a half longer. A new tournament, or the first turn after the panel starts, opens on the board as it is.
+
+A single 64x64 panel shows five letters of the leader's surname, the place in small type and the leader's score in big type. A 128x64 display has room for seven letters and a **T** on a tied place (a tie at 100th or lower has no room for it):
 
 ```
-1 JAMES  -11
-2 YELLA   -9
-2 ECKRO   -9
+[flag 15]  GREYSER        -16
+           1
+-------------------------------
+ 2 LI                     -15
+T3 SMALLEY                -13
 ```
 
-A 128x64 display has room for seven letters of the surname, with a **T** on a tied place:
-
-```
-  1 JAMES    -11
- T2 YELLAMA   -9
-T97 FISK       E
-```
+The hole on the flag needs ESPN to say where each golfer started their round, which it does for the PGA Tour. The flag has no number on a tour where it doesn't, before the leader tees off for the round, in a playoff and on a final.
 
 Golfers on the same score share a place. After a playoff, the winner has first place and the golfers they beat share second. Scores are shown the way ESPN writes them: under par as a negative, level par as **E**, under par in red and over par in blue. The panel reads the top ten and up to six golfers you follow who stand below them.
 

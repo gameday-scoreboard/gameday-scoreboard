@@ -52,7 +52,7 @@ In the days before a card, the panel counts down to the main event, or to the fi
 
 The time is when that part of the card starts, not the bout itself. ESPN doesn't list a time for each bout, and a main event usually walks out a few hours after the main card begins.
 
-On fight day the countdown takes turns with the **tale of the tape**, ten seconds each: both fighters' records, heights, reaches and ages side by side. One 64x64 panel shortens the labels to **REC**, **HT** and **RCH**, and leaves draws off when both records won't fit. A number ESPN doesn't have shows as **--**. If the panel can't read the fighters' numbers, the countdown stays up by itself and the panel tries again in a few minutes. If ESPN turns it away, the panel waits longer each time it's turned away.
+On fight day the countdown takes turns with the **tale of the tape**, ten seconds each: both fighters' records, heights, reaches and ages side by side. One 64x64 panel shortens the labels to **REC**, **HT** and **RCH**, and leaves draws off when both records won't fit. A number ESPN doesn't have shows as **--**. If the panel can't read the fighters' numbers, the countdown stays up by itself and the panel tries again in a few minutes. If ESPN turns it away, the panel waits longer each time it's turned away. Each card reads its fighters' numbers on its own fight day, so a fighter back for a later card shows their age as it is then.
 
 Both make way for the bout board when the first fighters of the night walk out, or when the listed start time for that part of the card passes, even if nobody has walked out yet.
 
@@ -133,6 +133,7 @@ On one 64x64 panel the faces take the room: it shows **UP NEXT** (**NEXT: TITLE*
 
 The panel reads ESPN's fight data every 20 seconds while a bout is on and counts the clock down in between, so it runs a little behind the broadcast. A few things to know:
 
+- ESPN moves its round clock only about every 40 seconds, sometimes after two minutes or more. The panel keeps counting down through that, then goes to ESPN's new time when it comes, so the clock can jump a few seconds, or more after a long wait. ESPN doesn't say when the referee stops the clock, so the panel counts on through a stop until ESPN's clock moves again.
 - ESPN doesn't give the round clock during the break between rounds, so the board shows **END R2** and **0:00** until the next round starts.
 - Sometimes ESPN keeps saying the last round is over after the next one starts, while that round's clock runs. The panel goes by the clock: once it sees the round number go up, or the clock run down between two reads, it shows the round live, like **R2** and **1:47**. If the panel comes on in the middle of a round like that, it shows **END R2** until ESPN's clock moves, which can take up to about 40 seconds.
 - After a bout ends, the board shows **FIGHT OVER** until ESPN posts the winner. It says **FINAL** until ESPN posts how the bout ended. After a KO or a submission, ESPN first posts the time left on the round clock and puts in the official time 2 to 4 minutes later, along with how it happened (**Punch**, **Rear Naked Choke**). So for those minutes the board shows **KO R1** with no time, and the splash shows the round alone, then the official time, like **0:58**, once ESPN has it.

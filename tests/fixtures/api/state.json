@@ -120,6 +120,8 @@
   "favtake": true,
   "live": ["nfl", "ncaa", "mlb", "mls", "epl", "nwsl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"],
   "livesp": "",
+  "games": 1,
+  "gameslook": 0,
   "live_auto": true,
   "live_only": "",
   "tz": 1,
@@ -136,6 +138,15 @@
   "field": true,
   "winbar": true,
   "records": "breaks",
+  "teamup": "split",
+  "teamword_set": false,
+  "teamask": false,
+  "team": [
+    {
+      "name": "Garage",
+      "game": "DAL vs PHI"
+    }
+  ],
   "spark": true,
   "opp": true,
   "celebrate": 2,

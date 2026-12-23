@@ -15,6 +15,10 @@ Check that your phone is on the same Wi-Fi network as the panel. If the panel is
 In the Android and iPhone apps, the app checks that a panel answers at the address before saving it, and says so if none does. See [If the app doesn't list your panel](/get-started/the-app/#if-the-app-doesnt-list-your-panel).
 :::
 
+:::note[Coming in the next app update]
+On iPhone, if the panel list says **Local Network is off for Game Day**, tap **Open Settings** and turn on **Local Network**. Without it the app can't reach any panel on your Wi-Fi, even by its address.
+:::
+
 A panel that isn't set up yet shows **Scan to set up**. The app finds that one over Bluetooth, so keep Bluetooth on and the phone near the panel.
 
 **Why:** the app finds a new panel over Bluetooth and a panel that's already set up over your Wi-Fi. A guest network, or a phone on mobile data, can keep the phone and the panel apart. Some phones won't open `.local` names, and the IP address works there.
@@ -35,15 +39,19 @@ If the panel says **Wi-Fi needs sign-in, use home or a hotspot**, the network wa
 
 ## The setup page doesn't open on the panel's hotspot
 
-Stay on the panel's **Game Day** network, open a browser and go to `http://192.168.4.1/wifi`. See [Without the app: use the panel's hotspot](/get-started/setup/#without-the-app-use-the-panels-hotspot).
+Stay on the panel's **Game Day** network, open a browser and go to `http://192.168.4.1`. See [Without the app: use the panel's hotspot](/get-started/setup/#without-the-app-use-the-panels-hotspot).
 
-**Why:** most phones open the setup page by themselves when they join, but laptops often don't, and a VPN can stop it. The panel's hotspot is always at 192.168.4.1. On a panel that was set up before, that address alone opens the device page instead, so add `/wifi` for the setup page.
+**Why:** most phones open the setup page by themselves when they join, but laptops often don't, and a VPN can stop it. The panel's hotspot is always at 192.168.4.1, and while you're on it that address opens the setup page. The panel's device page opens once the panel is on your Wi-Fi.
 
 ## The panel says Lost Wi-Fi
 
 If your router restarted or the internet dropped, wait. The panel rejoins by itself when the network comes back and the score returns.
 
 If you changed your router or your Wi-Fi password, open the Game Day app and give the panel the new network or password, the same way as the first time. Without the app, join the panel's **Game Day** hotspot once it comes up, within a few minutes. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password).
+
+:::note[Coming in the next app update]
+On iPhone and Android, the app's Home tab says the same, with **Fix**, which walks you through it. See [A panel that lost its Wi-Fi](/get-started/the-app/#a-panel-that-lost-its-wi-fi).
+:::
 
 **Why:** the panel says so when it has been off its network for more than about 10 seconds. It turns Bluetooth back on so the app can reach it, and restarts itself once, a minute into the outage.
 
@@ -54,6 +62,8 @@ Right after a power cut, the panel says **Waiting for** your network and **Power
 Check that other devices on the same network can get online. The panel keeps trying by itself and waits a little longer after each failed try. Once the internet is back, tap **Refresh scores** on the device page to try right away.
 
 **Why:** the panel is on your Wi-Fi but can't get an answer from ESPN, where the scores come from. That's usually the internet connection, and sometimes ESPN itself. When nothing at all gets through for half an hour, as with a mesh point that lost its link to the router, the panel leaves the Wi-Fi and joins it again by itself. See [When Wi-Fi drops](/using/wifi/#when-wi-fi-drops).
+
+On a very slow connection, the panel stops a read that takes too long and tries again after the usual wait for a failed try, so one slow read never runs into the next. Most reads stop after about a minute and a half. A check of many leagues, or a search for your team's next game, can take several minutes.
 
 When ESPN answers but no longer has your team's next game under the number it had, as can happen when a game is rescheduled, the panel looks up your team again right away instead of waiting and trying the same game for hours.
 
@@ -128,7 +138,7 @@ After a Wi-Fi reset the panel keeps its saved networks and stays in setup for 15
 
 ## Start over from scratch
 
-Use **Factory reset** in the red box at the bottom of the device page's Device tab. It erases every setting: Wi-Fi, team, favorites and the rest. The panel restarts into setup the way it came out of the box. Do this before you sell or give the panel away. Pictures in the [picture library](/using/pictures/#the-picture-library) stay, so delete those on the Pictures tab first.
+Use **Factory reset** in the red box at the bottom of the device page's Device tab. It erases every setting (Wi-Fi, team, favorites and the rest) and your [pictures](/using/pictures/#factory-reset-and-backups), so keep your own copies of those. The panel restarts into setup the way it came out of the box. Do this before you sell or give the panel away.
 
 After a reset from the device page, leave the page open. Once the app puts the panel back on your Wi-Fi, the page reloads by itself, and after a factory reset setup opens on it.
 
@@ -152,9 +162,9 @@ If it stays dark or keeps restarting, check that it's on the power supply that c
 
 Check **Night schedule** under **Schedule** on the device page's Display tab. While it's on, the Home tab says **Night mode until** and the time it ends. Turn the schedule off, change its hours, or set **Screen at night** to On to keep the panel lit at its night brightness.
 
-To light the panel for the rest of one night, press **Turn on for tonight** next to **Night mode until**, or **ON** on the remote.
+To light the panel for the rest of one night, press the top button, **Turn on for tonight** on the device page, or **ON** on the remote.
 
-**Why:** the night schedule dims the panel, or turns its screen off, between the times you set. A live game for your team or a favorite brings it back to normal brightness until the game ends. See [Night schedule](/using/brightness-and-clock/#night-schedule).
+**Why:** the night schedule dims the panel, or turns its screen off, between the times you set. Before the screen goes off, the panel says **Good night** for 8 seconds, with the time it comes back on. A live game for your team or a favorite brings it back to normal brightness until the game ends. See [Night schedule](/using/brightness-and-clock/#night-schedule).
 
 ## The panel shows a thermometer or a plug in the corner
 

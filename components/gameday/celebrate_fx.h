@@ -149,6 +149,10 @@ struct CelebParticle {
   uint8_t size;  // 1 or 2 pixels
 };
 
+// How long a celebration takes to cross a panel on its way along a row of
+// them (Team up); the next one starts as it gets there (kTeamWaveMs).
+constexpr float kCelebSweepS = 0.35f;
+
 class Celebration {
  public:
   void start(const CelebPlan &plan, int w, int h, uint32_t seed = 0x9E3779B9) {
@@ -277,6 +281,8 @@ class Celebration {
         break;
     }
     render_particles_(f);
+    if (plan_.sweep != 0)
+      render_sweep_(f);
   }
 
  private:
@@ -445,6 +451,19 @@ class Celebration {
         c = u < 1.0f ? 0 : base;
       c = rgb_scale(c, (int) (256 * fade));
       f.vline(x, 0, h_ - 1, c);
+    }
+  }
+
+  // Coming in from the next panel: a block of the team's color with a white
+  // edge crosses the board, and the show starts behind it. Dark ahead of it.
+  void render_sweep_(CelebFrame &f) const {
+    const int tail = w_ / 3, head = (int) (t_ / kCelebSweepS * (float) (w_ + tail)) + 3;
+    for (int x = 0; x < w_ && head - tail < w_; x++) {
+      const int d = head - (plan_.sweep > 0 ? x : w_ - 1 - x);
+      if (d < 0)
+        f.vline(x, 0, h_ - 1, 0);
+      else if (d < tail)
+        f.vline(x, 0, h_ - 1, d < 3 ? 0xFFFFFF : plan_.color);
     }
   }
 

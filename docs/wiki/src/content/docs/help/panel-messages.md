@@ -63,12 +63,27 @@ These show while setup is open on the device page or in the app, once the panel 
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
-| **Lost Wi-Fi**, your network's name, **Trying again / Scan to fix**, with a QR code | The panel has been off its Wi-Fi for more than about 10 seconds. It keeps trying to rejoin. | If the router or internet is down, wait: the panel rejoins by itself. If you changed the router or the password, give the panel the new one in the app, or hold the button on top of the scoreboard 10 seconds to reset its Wi-Fi. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password). |
+| **Lost Wi-Fi**, your network's name, **Trying again / Scan to fix** or **Press the top button**, with a QR code | The panel has been off its Wi-Fi for more than about 10 seconds. It keeps trying to rejoin. | If the router or internet is down, wait: the panel rejoins by itself. If you changed the router or the password, press the top button once, then give the panel the new one in the app, or hold the button on top of the scoreboard 10 seconds to reset its Wi-Fi. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password). |
+| **Join Wi-Fi / Game Day / 2f6a70 / pw** and eight letters and numbers, taking turns with **Lost Wi-Fi** | You pressed the top button, and the panel's own hotspot is up, named `Game Day 2f6a70`. The eight characters are its password, new each time the panel loses its Wi-Fi. | Without the app, join that network from any phone or laptop and type the password. If the phone says the password is wrong, it remembers an old one: forget the network and join again. With the app you don't need it. |
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
 | **Waiting for** and a network name, with **Power cut? Routers take a few minutes to start** | The panel just started and hasn't found its Wi-Fi yet. After a power cut the panel is up in seconds, and the router takes a few minutes. | Wait. The panel joins by itself once the router is back. If it still can't after 3 minutes, it says **Lost Wi-Fi**. |
 | **Wi-Fi needs sign-in / use home or a hotspot**, with a QR code, or **Wi-Fi needs a sign-in** on the board | The network wants a sign-in on a web page, like many bar, hotel and dorm networks. The panel can't sign in. | Set it up on a home network or a phone hotspot. The message goes by itself once scores come through. |
+
+### On the hotspot page
+
+When you join the panel's own hotspot on a phone or laptop, a page opens. On a panel that lost its Wi-Fi it asks for that network's password and says these:
+
+| The page says | What it means | What to do |
+| --- | --- | --- |
+| **Password for** and your network's name | The panel can't get back on this network. | Type the network's password and tap **Save**. To move the panel to another network, tap **Use a different network** and pick it from the list. |
+| **Your router looks off, the panel rejoins by itself** | The panel can't see your network at all. | If the router is off or restarting, wait: there's nothing to type. If you have a new router or a new network name, tap **Use a different network**. |
+| **Wi-Fi password changed?** | The panel sees your network but can't join it, most often because the password changed. | Type the new password. If it's the same as before, check the Wi-Fi security setting on your router. |
+| **Joining** and a network name | The panel is trying the network. It takes up to a minute. | Keep the page open. |
+| **Couldn't join** a network, **Check the password** | The network turned the password down, or the panel couldn't join it within a minute. | Type the password again. **Show password** shows what you type. |
+| **Back on** and a network name | The panel is on your Wi-Fi again. | Tap **Open my scoreboard**, or close the page. |
+| **Look at your scoreboard** | Your phone left the panel's hotspot before the panel could answer. | Check the scoreboard: when your board is back, it's done. If it still says **Lost Wi-Fi**, join the hotspot again. |
 
 ## On the scoreboard
 
@@ -83,6 +98,7 @@ These show on the board or in the ticker.
 | **Update ready: open the Game Day app** at the start of the ticker, or **Important update ready** | A new release is waiting and **Install updates automatically** is off. It shows for an hour a day from 5 PM, never during a live game the panel follows or with the screen off for the night. **Important** marks a release that fixes something broken, like scores that stopped. | Install it from the app, or with **Install** on the device page. See [Updates](/using/updates/). |
 | **no update yet** at the end of the ticker | Three reads from ESPN in a row failed, and none has worked since the panel started. | Check the internet connection. |
 | **no update for 12 min** at the end of the ticker | Three reads in a row failed. The score on the board is from that many minutes ago. | Check the internet connection. The board catches up once a read works. |
+| **Good night**, **Screen off until 7:00 AM**, **Press the top button to turn it on** (**Good night**, **Off until** and the time on a 64x64 panel) | The [night schedule](/using/brightness-and-clock/#night-schedule) is about to turn the screen off. It shows for 8 seconds. | Nothing. The panel comes back on at that time. To keep it on tonight, press the top button. |
 | **No upcoming game** | ESPN lists no next game for your team. | Nothing. Between seasons the panel shows a clock instead, below. |
 | **Looking for a live game** | In Live games, the panel is checking what's on. With one league picked, it names it, like **Looking for a live NHL game**. With favorites, your first favorite's card usually shows instead while it checks. | Wait. |
 | **No live games right now** | In Live games, nothing is being played in the leagues you picked. | Nothing. The panel shows today's later games and recent final scores, and picks up the next game when it starts. |
@@ -91,6 +107,7 @@ These show on the board or in the ticker.
 | **Later today** | A card before the games still to come today, each with both logos, the start time and the TV channel. | Nothing. |
 | **Yesterday's NHL scores**, or another day and league | A card before that day's final scores. | Nothing. |
 | **Next: BOS at NYR Thu 6:00 PM** | No game is left today. This is the next one. | Nothing. |
+| **National Championship**, or a bowl or round, over two teams and a time | No game is left today in the [tournament](/using/favorites/#tournament-rows-bowl-games-nfl-playoffs-and-ncaa-volleyball) the panel is playing. This is the next one. | Nothing. |
 | A clock, with **Next:** and a date, or only the date | Your team is between seasons. The clock is in your team's colors, or gray with no team picked. Under it is the next game once it's on the schedule. | Nothing. See [Brightness and the clock](/using/brightness-and-clock/). |
 | **Postponed**, **Canceled** or **Suspended** | The game ended without being played out. | Nothing. |
 | **Sat TBD** | ESPN hasn't set the game's start time yet. | Nothing. The time shows once ESPN has it. |

@@ -12,6 +12,7 @@
 #include <cstring>
 
 #include "flights.h"
+#include "poll_timing.h"
 
 // Built for size, as flights.h is.
 #if defined(__GNUC__) && !defined(__clang__)
@@ -64,6 +65,21 @@ constexpr uint32_t kFlRouteMissMs = 3600 * 1000;
 constexpr size_t kFlRouteCache = 16;
 // A daily limit's wait is kept up to a day.
 constexpr uint32_t kFlLimitMaxMs = 24 * 3600 * 1000;
+// The waits after failed reads (adsb.lol's, a route's, the Space Station's)
+// are kept through a shorter time down, since one may still be running: a
+// limit's wait goes up to a day (kFlLimitMaxMs). Down longer than that and
+// the fetch task's deadline for a read still running when the page went
+// down, every one has run out; 49.7 days on, millis() comes round to the old
+// failure and its wait would run again, so the page coming up forgets them.
+constexpr uint32_t kFlWaitsForgetMs = kFlLimitMaxMs + 10 * 60 * 1000;
+inline bool fl_up_forgets_waits(uint64_t down_ms, uint64_t now_ms) { return now_ms - down_ms >= kFlWaitsForgetMs; }
+// A failed read's wait forgotten: no failure, no wait left, no failures in
+// a row.
+inline void fl_forget_wait(uint32_t &fail_ms, uint32_t &backoff_ms, Backoff &streak) {
+  fail_ms = 0;
+  backoff_ms = 0;
+  streak.clear();
+}
 // With more than one plane, the card and the list of the nearest take turns
 // this long each. A plane about to pass overhead keeps the card.
 constexpr uint32_t kFlTurnMs = 8000;
