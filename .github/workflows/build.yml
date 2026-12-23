@@ -612,6 +612,7 @@ jobs:
           python3 scripts/burnin_monitor.py --selftest
           python3 scripts/improv_scan.py --selftest
           python3 scripts/crash_report.py --selftest
+          bash scripts/check_site_firmware.sh --selftest
           python3 scripts/site_seo.py --selftest
           python3 scripts/beta_version.py --selftest
           python3 scripts/newest_release.py --selftest
