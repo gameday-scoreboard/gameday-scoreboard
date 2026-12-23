@@ -23,9 +23,12 @@ void GamedayComponent::champ_note_(const GameSnapshot &g) {
   if (g.state != GameState::POST || this->demo_playing_() || !this->clock_set_())
     return;
   const ::espn::Champ c = ::espn::champ_from_final(g);
-  if (!::espn::champ_on(c, (int64_t) this->time_->now().timestamp) ||
-      (this->champ_ != nullptr && ::espn::champ_same(this->champ_->c, c)))
+  if (!::espn::champ_on(c, (int64_t) this->time_->now().timestamp))
     return;
+  if (this->champ_ != nullptr && ::espn::champ_same(this->champ_->c, c)) {
+    ::espn::champ_rescore(this->champ_->c, c);
+    return;
+  }
   this->champ_free_();
   this->champ_ = new (::espn::psram_alloc(sizeof(ChampCard))) ChampCard();
   ChampCard &card = *this->champ_;
@@ -38,22 +41,24 @@ void GamedayComponent::champ_note_(const GameSnapshot &g) {
 }
 
 // The champion's own fans, and a panel playing the tournament's row, unless
-// it follows the team that lost.
+// it follows the team that lost. A team kept for a remote button only is no
+// favorite, but while its button holds the panel (fav_off_).
 bool GamedayComponent::champ_wanted_() const {
   if (this->celebrations() == ::espn::CelebLevel::OFF)
     return false;
   const ::espn::Champ &c = this->champ_->c;
   const uint8_t league = (uint8_t) ::espn::champ_league(c.tourney);
+  const int held = this->held_fav_();
   bool lost = false;
   for (uint8_t i = 0; i < FAV_MAX; i++) {
-    if (this->fav_league_(i) != league || this->fav_id_(i) == 0)
+    if (this->fav_league_(i) != league || this->fav_id_(i) == 0 || (this->fav_solo_(i) && held != (int) i))
       continue;
     if (this->fav_id_(i) == c.id)
       return true;
     lost = lost || this->fav_id_(i) == c.title().opp_id;
   }
-  // Not favorites_mode_(), which is false while a row plays
-  return !lost && this->prefs2_.mode == (uint8_t) Mode::FAVORITES && this->prefs_tourney_.tourney == c.tourney;
+  // sport_list_ is 0 while a mode or a button has the row waiting
+  return !lost && this->sport_list_() != 0 && this->prefs_tourney_.tourney == c.tourney;
 }
 
 void GamedayComponent::champ_tick_() {
@@ -211,7 +216,17 @@ void GamedayComponent::apply_champ_job_() {
     if (card_w() >= ::espn::kChampWide)
       this->logos_.prefetch(card.logo[1 + i]);
   }
+  ::espn::champ_rescore(j.champ, card.c);  // the title's score may have changed during the read
   card.c = j.champ;
+  if (card.shown) {
+    // In time for a turn already up: its games start from the first one, and
+    // the turn is long enough for them
+    const uint32_t now = millis();
+    const uint32_t open = this->celebrations() == ::espn::CelebLevel::FULL ? ::espn::kChampOpenMs : 0;
+    if (now - card.turn_ms > open)
+      card.turn_ms = now - open;
+    card.up_ms = ::espn::champ_up_ms(card.c, card_w() >= ::espn::kChampWide);
+  }
   char line[::espn::kChampLine];
   ::espn::champ_road_line(card.c, line);
   ESP_LOGI(TAG, "Champions: %s's road: %s", card.c.abbr, line);

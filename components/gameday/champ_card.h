@@ -101,6 +101,13 @@ inline bool champ_same(const Champ &a, const Champ &b) {
   return a.tourney == b.tourney && a.kickoff == b.kickoff && a.id == b.id;
 }
 
+// The title game's score from a later look at the same final: ESPN corrects one
+// now and then.
+inline void champ_rescore(Champ &c, const Champ &from) {
+  c.game[c.n - 1].us = from.title().us;
+  c.game[c.n - 1].them = from.title().them;
+}
+
 // Still up at now: from the final until kTourneyLinger after its kickoff.
 inline bool champ_on(const Champ &c, int64_t now) {
   return c.tourney != 0 && now >= c.kickoff && now < c.kickoff + kTourneyLinger;

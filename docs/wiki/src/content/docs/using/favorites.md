@@ -109,6 +109,12 @@ While a tournament is on, **Playing** has a **Tournaments** group with a row for
 - When the row's time is over, at the end of its dates or two days after the title game is final, a panel playing it says so ("Bowl season is over") and goes back to **All favorites** by itself, after a restart too. A panel you've moved to another mode, or to a remote button, stays where it is.
 - You don't make or edit these rows, and they aren't on the remote's buttons. Home Assistant's Playlist select lists the ones on offer by name; see [Home Assistant](/using/home-assistant/).
 
+The Game Day app on iPhone shows the tournament rows in **Playing**.
+
+:::note[Coming in the next app update]
+The Android app shows the tournament rows in **Playing** too. Until then, pick one on the device page.
+:::
+
 ### The Champions card
 
 When the College Football Playoff title game or the Super Bowl is final, a card for the winner takes turns on the scoreboard between games: the logo, **NATIONAL CHAMPIONS** or **SUPER BOWL CHAMPIONS**, the final score and the team's road there, each playoff game with its round, its score and who they beat. It has a turn every 2 minutes, for about 20 seconds, until two days after the title game kicked off.
@@ -117,12 +123,6 @@ When the College Football Playoff title game or the Super Bowl is final, a card 
 - There is nothing to turn on. It follows **Celebrations** on the device page's Display tab: **Full** opens it with **CHAMPIONS** on the team's color and drops confetti in the team's colors, **Subtle** shows the card with neither, and **Off** leaves it out.
 - On a 128x64 panel the road is up to three rows. A team that played four playoff games has the first three there, with the title game's score above them. On a single 64x64 panel the road scrolls along the bottom, and a 128x128 screen shows each game under the other team's logo.
 - If ESPN is slow with the winner's earlier games, the card shows without them until they come.
-
-The Game Day app on iPhone shows the tournament rows in **Playing**.
-
-:::note[Coming in the next app update]
-The Android app shows the tournament rows in **Playing** too. Until then, pick one on the device page.
-:::
 
 While a playlist plays, the cards between games are its teams only, with the same rules as above. A favorite outside the playlist still takes the panel near its kickoff, so a playlist never makes you miss a game. The Up next list dims the favorites outside it.
 

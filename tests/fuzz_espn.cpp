@@ -591,6 +591,21 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     sink = sink + id + courses + (uint32_t) cut.score;
   }
 
+  // The Champions card (champ_card.h): the document as the road of each of the
+  // 2025 season's champions, whose schedules are seeds, and the card drawn from
+  // it at each size.
+  for (uint8_t t = 1; t <= 2; t++) {
+    Champ c;
+    c.tourney = t;
+    c.kickoff = t == 1 ? 1768869000 : 1770593400;  // Jan 19 and Feb 8, 2026
+    c.id = t == 1 ? 84 : 26;                       // Indiana, Seattle
+    c.n = 1;                                       // the title game, which the read keeps
+    c.game[0].at = c.kickoff;
+    ChunkSource src(data, size, chunk);
+    if (parse_champ_road(src, c))
+      sink = sink + champ(c, (uint32_t) size);
+  }
+
   GameSnapshot prev;
   for (const Pick &p : picks) {
     {
@@ -599,17 +614,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
       ChunkSource src(data, size, chunk);
       if (parse_season_from(src, p.team_id, s))
         sink = sink + season(s, now);
-    }
-    {
-      // The Champions card (champ_card.h): the same schedule as a champion's
-      // road, and the card drawn from it at each size.
-      Champ c;
-      c.tourney = 1 + size % 2;
-      c.kickoff = 1768869000;  // the 2025 season's title game, Jan 19, 2026
-      c.id = p.team_id;
-      ChunkSource src(data, size, chunk);
-      if (parse_champ_road(src, c))
-        sink = sink + champ(c, (uint32_t) size);
     }
 
     std::vector<Upcoming> up;

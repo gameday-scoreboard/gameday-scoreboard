@@ -93,6 +93,19 @@ static void test_who() {
   CHECK(champ_same(sea, from_ne) && is(from_ne.title(), "SB", 29, 13, "NE", 17));
   CHECK(sea.rgb == from_ne.rgb && !champ_same(sea, iu));
 
+  // ESPN corrects the final's score: the same title, with the new score, and
+  // the road it already has kept
+  GameSnapshot fixed = cfp();
+  fixed.team_score = 28;
+  Champ kept = iu;
+  kept.game[1] = kept.game[0];
+  kept.game[0].us = 38;
+  kept.n = 2;
+  const Champ again = champ_from_final(fixed);
+  CHECK(champ_same(kept, again));
+  champ_rescore(kept, again);
+  CHECK(is(kept.title(), "Title", 28, 21, "MIA", 2390) && kept.n == 2 && kept.game[0].us == 38);
+
   // Not over, not played to the end, no winner, another game, another sport
   GameSnapshot g = cfp();
   g.state = GameState::IN;
