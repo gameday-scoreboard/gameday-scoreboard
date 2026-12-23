@@ -655,15 +655,15 @@ static void test_show() {
       r.n = (uint8_t) n;
       in.follow = follow;
       int last = -1;
-      for (int k = 0; k <= detail::kFieldStops; k++) {
-        const int i = detail::field_car(in, detail::field_stop(in, k));
+      for (int k = 0; k <= espn::detail::kFieldStops; k++) {
+        const int i = espn::detail::field_car(in, espn::detail::field_stop(in, k));
         CHECK(i >= 0 && i < n && i >= last);
         last = i;
       }
       if (follow >= 0)
         CHECK(follow < 9 || last == follow);
       for (int slot = -9; slot < 30; slot++)
-        CHECK(detail::field_car(in, slot) < n);
+        CHECK(espn::detail::field_car(in, slot) < n);
     }
 
   // A number changes the car, and no two are the same
@@ -733,12 +733,12 @@ static void test_show() {
       f.w = z.w;
       f.h = z.h;
       ShowTrack &t = show.track;
-      detail::show_track_fit(f, t, name);
+      espn::detail::show_track_fit(f, t, name);
       CHECK(t.n > 3 && t.w * t.h <= kShowGround);
       for (float u = 0; u < 1; u += 0.01f)
         for (float side : {-1.0f, 1.0f}) {
           float x, y;
-          detail::track_spot(t, u, side, x, y);
+          espn::detail::track_spot(t, u, side, x, y);
           CHECK(x >= t.x0 && y >= t.y0 && x <= t.x0 + t.w - 1 && y <= t.y0 + t.h - 1);
         }
     }
