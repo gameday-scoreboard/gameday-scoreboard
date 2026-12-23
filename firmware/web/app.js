@@ -90,9 +90,10 @@ const homeColleges = (state) => {
   const isGolf = (lg) => !!(LEAGUES[lg] && LEAGUES[lg].golf);
   const sportOf = (lg) => lgInfo(lg).path.split("/")[0];
   // The sports in the order the page lists them: the first part of a league's
-  // path, and its name. One with no league in this build shows nowhere.
-  const SPORTS = [["football", "Football"], ["basketball", "Basketball"], ["baseball", "Baseball"], ["hockey", "Hockey"],
-    ["soccer", "Soccer"], ["volleyball", "Volleyball"], ["lacrosse", "Lacrosse"], ["golf", "Golf"], ["racing", "Racing"], ["mma", "Fighting"]];
+  // path, its name and its emoji. One with no league in this build shows nowhere.
+  const SPORTS = [["football", "Football", "🏈"], ["basketball", "Basketball", "🏀"], ["baseball", "Baseball", "⚾"], ["hockey", "Hockey", "🏒"],
+    ["soccer", "Soccer", "⚽"], ["volleyball", "Volleyball", "🏐"], ["lacrosse", "Lacrosse", "🥍"], ["golf", "Golf", "⛳"], ["racing", "Racing", "🏎️"],
+    ["mma", "Fighting", "🥊"]];
   // What a team, or a golfer, can be picked from: [key, name, sport].
   const pickLeagues = Object.keys(LEAGUES).filter((lg) => isGolf(lg) || TEAMS.some((t) => t[0] === lg))
     .map((lg) => [lg, LEAGUES[lg].name, sportOf(lg)]);
@@ -117,7 +118,7 @@ const homeColleges = (state) => {
   // button for one of items, which are like pickLeagues.
   const sportList = (items, chip) => {
     const list = el("div", "sports");
-    for (const [sp, title] of SPORTS) {
+    for (const [sp, title, emoji] of SPORTS) {
       const mine = items.filter((it) => it[2] === sp);
       if (!mine.length) continue;
       const name = sp === "baseball" && mine.some((it) => /softball/i.test(it[1])) ? "Baseball and softball" : title;
@@ -127,7 +128,11 @@ const homeColleges = (state) => {
       body.append(...mine.map(chip));
       // "Men's college" is enough under Basketball.
       const small = mine.map((it) => it[1].replace(/( college) \w+$/, "$1")).join(", ");
-      list.appendChild(foldRow(name, small === name ? "" : small, body));
+      const row = foldRow(name, small === name ? "" : small, body);
+      const icon = el("span", "emoji", emoji);
+      icon.setAttribute("aria-hidden", "true");
+      $(".xbtn", row).prepend(icon);
+      list.appendChild(row);
     }
     return list;
   };

@@ -104,6 +104,29 @@ const serveBuild = async (page, { planned = false, off = [] }) => {
 };
 const sorted = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, [...v].sort()]));
 
+test("each sport has its emoji in the chooser and in Live games, and a screen reader hears only its name", async ({ page, request }) => {
+  await reset(request, { mode: 5, favs: NONE, live: ["nfl"], live_auto: false, livesp: "" });
+  await openChooser(page);
+  const EMOJI = { Football: "🏈", Basketball: "🏀", Baseball: "⚾", Hockey: "🏒", Soccer: "⚽", Volleyball: "🏐",
+    Lacrosse: "🥍", Golf: "⛳", Racing: "🏎️", Fighting: "🥊" };
+  const check = async (host) => {
+    const rows = host.locator(".sports .xbtn");
+    for (let i = 0; i < await rows.count(); i++) {
+      const name = await rows.nth(i).locator(".xname span").textContent();
+      await expect(rows.nth(i).locator(".emoji")).toHaveText(EMOJI[name.split(" ")[0]]);
+      await expect(rows.nth(i)).toHaveAccessibleName(new RegExp("^" + name));
+    }
+    return rows.count();
+  };
+  expect(await check(page.locator("#tiles"))).toBeGreaterThan(5);
+  await page.locator("#close").click();
+  await page.goto("/");
+  await expect(page.locator("#liveMore .sports")).toHaveCount(1);
+  await openMore(page);
+  expect(await check(page.locator("#liveMore"))).toBeGreaterThan(7);
+  await expect(sportRow(page.locator("#liveMore"), "Racing").locator(".emoji")).toBeVisible();
+});
+
 test("with no favorite the chooser opens on the sports, a sport on its leagues, a league on its teams", async ({ page, request }) => {
   // A game is on, and it still stays on the sports.
   await liveNow(page);

@@ -818,6 +818,7 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .sports .xbtn[aria-expanded="true"] small { display: none; }
 .sports .xbody, #liveMore .xbody { margin-top: 0; padding: 0 0 12px; }
 .sports .chip { font-size: 13px; padding: 6px 12px; }
+.sports .emoji { flex: none; width: 28px; font-size: 21px; line-height: 1; text-align: center; }
 #liveMore .sports { margin-top: 0; }
 .xbody .ctl:first-of-type { border-top: 1px solid var(--rule); }
 .xrow.waiting .xname > span { color: var(--muted); }
