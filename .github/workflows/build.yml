@@ -612,11 +612,13 @@ jobs:
           python3 scripts/burnin_monitor.py --selftest
           python3 scripts/improv_scan.py --selftest
           python3 scripts/crash_report.py --selftest
+          bash scripts/check_site_firmware.sh --selftest
           python3 scripts/site_seo.py --selftest
           python3 scripts/beta_version.py --selftest
           python3 scripts/newest_release.py --selftest
           python3 scripts/discord_post.py --selftest
           bash scripts/add_beta_channel.sh --selftest
+          bash scripts/check_live_site.sh --selftest
           python3 scripts/changelog_check.py --selftest
           python3 scripts/showing_check.py --selftest
           python3 scripts/promote.py --selftest
@@ -735,6 +737,14 @@ jobs:
     needs: [build, host-tests, web-tests, notes]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    # site.yml's group: one deploy of the site at a time. A Site run beside
+    # this job reads the release before as the latest one, since this one is
+    # created after the deploy, and could put it back on the site. queue: max
+    # keeps a waiting release from being canceled by the next Site run.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
       pages: write
@@ -843,6 +853,9 @@ jobs:
           } > release/body.md
           gh release create "$GITHUB_REF_NAME" $ASSETS --title "$GITHUB_REF_NAME" --notes-file release/body.md || \
           { gh release upload "$GITHUB_REF_NAME" $ASSETS --clobber; gh release edit "$GITHUB_REF_NAME" --notes-file release/body.md; }
+      # After the release is created, so a slow CDN doesn't hold it back.
+      - name: The site serves this release
+        run: bash scripts/check_live_site.sh site
       - name: The site has the Follow beta channel
         if: steps.beta.outputs.missing != ''
         env:
