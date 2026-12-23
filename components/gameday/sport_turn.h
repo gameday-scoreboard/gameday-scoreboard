@@ -105,6 +105,18 @@ inline bool ufc_any_on(const UfcCard &c, uint32_t held) {
   return false;
 }
 
+// Whether the F1 up keeps the panel at its normal brightness in the night
+// schedule's hours, as a game of the owner's teams does (wake.h night_now): a
+// driver followed and the session not over. The page stays up for hours after
+// the flag (f1_active); the night setting doesn't wait for that, as it
+// doesn't for a team's final. A followed fighter's bout (ufc_on_for) counts
+// too. In Live games a chip alone doesn't, as somebody else's game there
+// doesn't. Golf never does: a followed golfer is out for four or five hours,
+// four days running, and tours in Asia and Europe play through the US night.
+inline bool f1_lights_night(const F1Weekend &w, int64_t now, bool follows_driver) {
+  return f1_on_for(w, now, follows_driver) && w.s[f1_active(w, now)].state != F1State::POST;
+}
+
 // Whether F1, Golf and UFC go by the Live games chips (live_sports.h) or by
 // the driver, golfers and fighters the owner follows. live: the panel runs
 // Live games. Favorite teams runs as Live games in two cases: with no team

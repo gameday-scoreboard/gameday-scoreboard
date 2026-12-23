@@ -191,6 +191,12 @@ struct WakeFacts {
   bool scan_board{false};   // the last Live games scan had the owner's game on the board on
   bool scan_other{false};   // and another game of the owner's
   int64_t kick{0};          // the soonest start of a game of the owner's still ahead
+  // F1, Golf and UFC on the Scoreboard (sport_turn.h), true through a team
+  // game's turns too. Only the night schedule and the automatic update ask:
+  // they aren't games, so they never start or end anything for Game-day wake
+  // or After the game.
+  bool sport_on{false};     // one of the three is on
+  bool sport_night{false};  // a race or a bout of the owner's (f1_lights_night)
 };
 
 // The picked Weather page reads the owner's games for its bottom row.
@@ -214,6 +220,10 @@ inline bool followed_live(const WakeFacts &f) {
     return false;
   return f.board_in || f.awaits_read || f.fav_in;
 }
+
+// What the automatic update waits for: a game the panel follows, or the race,
+// golf round or bout the Scoreboard has on.
+inline bool update_waits(const WakeFacts &f) { return f.sport_on || followed_live(f); }
 
 // Whether a game of a favorite is in progress, for owner_live_night and
 // owner_live_wake. Favorites only follows those, and Live games' fallback
@@ -253,11 +263,11 @@ inline WakeInputs wake_inputs(const WakeFacts &f) {
   return in;
 }
 
-// The night schedule's state now. A game of the owner's is only asked about
-// inside the hours, where it matters.
+// The night schedule's state now. A game of the owner's, or a race or bout of
+// theirs, is only asked about inside the hours, where it matters.
 inline Night night_now(const NightPrefs &n, const WakeFacts &f, bool skipped) {
   const bool owner_live = n.on && f.clock_valid && night_window(n.start, n.end, f.minute) &&
-                          owner_live_night(owner_games(f));
+                          (f.sport_night || owner_live_night(owner_games(f)));
   return night_state(n, f.clock_valid, f.minute, owner_live, skipped);
 }
 

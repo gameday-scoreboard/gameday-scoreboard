@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "auto_update.h"
 #include "leagues.h"
 #include "night.h"
 #include "showing.h"
@@ -1010,7 +1011,85 @@ static void test_quiet_nights() {
   CHECK(p.turns.size() == 2);
 }
 
+// No team game anywhere: a followed fighter's bout, walkouts at 10:50 PM and
+// the result down at 12:20 AM, over a night schedule of 11 PM to 7 AM with
+// the screen off, Game-day wake on and After the game on Turn off.
+static Panel bout_night(const char *walk, bool lights_night, const std::vector<Stretch> &plan) {
+  Panel p;
+  p.night.on = 1;
+  p.night.screen_off = 1;
+  p.wake.on = 1;
+  p.wake.after = (uint8_t) After::OFF;
+  Expect e{walk, plan};
+  for (int m = 21 * 60; m < 32 * 60; m++) {
+    WakeFacts f;
+    f.favorites = true;
+    // The Scoreboard puts it up only on a lit screen (sport_board_)
+    f.sport_on = p.power_on && m >= 22 * 60 + 50 && m < 24 * 60 + 20;
+    f.sport_night = f.sport_on && lights_night;
+    e.check(m, p.tick(m, f, League::NFL, League::NFL));
+  }
+  return p;
+}
+
+static void test_followed_bout_at_night() {
+  using Turns = std::vector<std::pair<int, NightLightDo>>;
+  const int over = 24 * 60 + 20, start = 23 * 60, end = 31 * 60;
+  Panel p = bout_night("a followed bout past 11 PM", true, {{over, kBetween}, {end, kDark}, {32 * 60, kBetween}});
+  CHECK((p.turns == Turns{{over, NightLightDo::BYE}, {over, NightLightDo::OFF}, {end, NightLightDo::ON}}));
+  // It isn't a game: no wake, and no Turn off after it
+  CHECK(p.steps.empty());
+  // A golf round, or a bout a Live games chip has up: dark at 11 PM
+  p = bout_night("a golf round past 11 PM", false, {{start, kBetween}, {end, kDark}, {32 * 60, kBetween}});
+  CHECK((p.turns == Turns{{start, NightLightDo::BYE}, {start, NightLightDo::OFF}, {end, NightLightDo::ON}}));
+
+  // Dimmed, not dark: the same bout at 12:15 AM has the normal brightness,
+  // and a skipped night stays skipped
+  NightPrefs n = night_defaults();
+  n.on = 1;
+  WakeFacts f;
+  f.clock_valid = true;
+  f.minute = 15;
+  f.favorites = true;
+  CHECK(night_now(n, f, false) == Night::DIM);
+  f.sport_on = f.sport_night = true;
+  CHECK(night_now(n, f, false) == Night::GAME);
+  CHECK(night_now(n, f, true) == Night::SKIPPED);
+  f.minute = 12 * 60;
+  CHECK(night_now(n, f, false) == Night::DAY);
+  // Nothing for Game-day wake and After the game
+  CHECK(!wake_inputs(f).owner_live);
+}
+
+static void test_update_waits_for_sport() {
+  // 3:59 AM, a release out since yesterday, its minute 10 past
+  AutoUpdateInputs a;
+  a.enabled = a.clock_valid = a.network = a.available = a.newer = true;
+  a.hour = 3;
+  a.minute = 59;
+  a.slot = 10;
+  a.today = 2027100;
+  a.tried_day = 2027099;
+  a.now = kMidnight;
+  a.answered = a.checked = a.now - 60;
+  WakeFacts f;
+  f.favorites = true;
+  a.live = update_waits(f);
+  CHECK(auto_update_step(a) == AutoUpdateStep::INSTALL);
+  // A race on, or a golf round, which leaves the night setting alone
+  f.sport_on = true;
+  a.live = update_waits(f);
+  CHECK(auto_update_step(a) == AutoUpdateStep::WAIT_GAME);
+  // A team's game, as before
+  f.sport_on = false;
+  f.fav_in = true;
+  a.live = update_waits(f);
+  CHECK(auto_update_step(a) == AutoUpdateStep::WAIT_GAME);
+}
+
 int main() {
+  test_followed_bout_at_night();
+  test_update_waits_for_sport();
   test_night_light();
   test_wake_light();
   test_night_wait_clock();

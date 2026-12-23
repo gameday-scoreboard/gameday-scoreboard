@@ -25,6 +25,10 @@ With **Screen at night** off, the panel says so before it goes dark. For 8 secon
 
 A live game for your team or one of your favorites keeps the panel at its normal brightness until the game ends, so a late game still shows. That holds when you pick another page, like the clock, during the game, in Favorite teams and Live games alike. Then the night setting comes back until the end time, on whatever page is up.
 
+An [F1](/using/f1/) race, sprint or qualifying with a driver you follow, and the bout of a [UFC](/using/ufc/) fighter you follow, do the same while the Scoreboard has them up. The night setting comes back when the session or the bout is over, or when you pick another page. In Live games that takes the **F1** or **UFC** chip as well as a driver or fighter you follow; the chip alone doesn't hold off the night. With **Screen at night** off, one that starts after the screen has gone off doesn't turn it back on: use **Turn on for tonight** to see it.
+
+[Golf](/using/golf/) never holds off the night, since a round can run for hours in the middle of it. With the panel dimmed, the Golf page still comes up, at the night brightness.
+
 While night mode is on, the device page says so under the board, like **Night mode until 7:00 AM**, so a dark panel doesn't look broken. With the screen off, the line under **Panel on** says **Screen off for the night, until 7:00 AM**. While the screen is off at night, the panel rests: it draws nothing, turns no cards and sends Home Assistant nothing about games. It only watches for your next game, so it can light up when a game of yours goes live, and checks the score of a game it was showing once a minute while that game is live. When it lights up it's on the same game, with the score current. After an hour or more dark with no game on, it starts over instead and says **Loading scores** and your team, or the live games it follows, for the second or two it takes to catch up.
 
 You can always get past the schedule. During its hours, any of these turns night mode off for the rest of that night and brings the panel back to its normal brightness:

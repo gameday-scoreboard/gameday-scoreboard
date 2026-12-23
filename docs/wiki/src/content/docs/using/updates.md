@@ -69,7 +69,7 @@ You can install an update at any time, during a game too. Your team, favorites a
 
 - only between 3 and 5 AM in the panel's timezone
 - each panel at its own minute in the first hour, so a house with several panels doesn't download all at once
-- never while a game the panel follows is live: it waits, and the second hour leaves room for a late game to finish
+- never while a game the panel follows is live, or while the Scoreboard has [F1](/using/f1/), [Golf](/using/golf/) or [UFC](/using/ufc/) up: it waits, and the second hour leaves room for a late game to finish
 - only with the panel online: it reads the release feed again first, unless it read it in the last two hours, and installs on that answer. If the network is down at its minute, it reads the feed as soon as the network is back, and if the feed doesn't answer, it asks again every 10 minutes until 5 AM, so a router that restarts at night doesn't cost the night
 - one try a night; if that try fails, it tries again the next night
 

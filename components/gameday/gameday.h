@@ -1923,6 +1923,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Scoreboard has up of the three, and how to put a page up.
   struct SportPick {
     ::espn::SportTurn turn;
+    // For the night schedule and the automatic update (follow_facts_), set at
+    // each tick, through a team game's turns too. Main loop only.
+    bool on{false};     // F1, Golf or UFC is on
+    bool night{false};  // and it keeps a night panel lit (f1_lights_night)
     uint32_t tick_ms{0};
     void (*show)(uint8_t sport){nullptr};
     bool (*board_shown)(){nullptr};

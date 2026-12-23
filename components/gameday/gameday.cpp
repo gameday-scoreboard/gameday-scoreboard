@@ -4046,8 +4046,8 @@ bool GamedayComponent::owner_team_(uint8_t league, uint32_t id) const {
   return false;
 }
 
-// What followed_live (wake.h) reads: the page, the mode, and the games at
-// their last read.
+// What followed_live and update_waits (wake.h) read: the page, the mode, the
+// games at their last read, and F1, Golf or UFC on the Scoreboard.
 void GamedayComponent::follow_facts_(::espn::WakeFacts &f) const {
   f.standby = this->standby_;
   f.showing = this->showing_;
@@ -4057,6 +4057,8 @@ void GamedayComponent::follow_facts_(::espn::WakeFacts &f) const {
   f.live_fallback = this->live_fallback_;
   f.read_age_ms = millis() - this->game_read_ms_;
   f.board_in = this->game_.valid && this->game_.state == GameState::IN;
+  f.sport_on = this->sport_.on;
+  f.sport_night = this->sport_.night;
   if (f.live)
     f.awaits_read = ::espn::pick_awaits_read(
         this->schedule_.valid && !this->live_none_ && !this->live_fallback_ && !this->recap_on_, this->game_.valid,
@@ -4176,7 +4178,7 @@ void GamedayComponent::night_turn_(::espn::Night next) {
       ESP_LOGI(TAG, "Night schedule: screen off until %s", until.c_str());
       break;
     case ::espn::Night::GAME:
-      ESP_LOGI(TAG, "Night schedule: a game of yours is live, normal brightness until it ends");
+      ESP_LOGI(TAG, "Night schedule: a game, race or bout of yours is on, normal brightness until it ends");
       break;
     case ::espn::Night::SKIPPED:
       ESP_LOGI(TAG, "Night schedule: off for the rest of the night, back at %s",
@@ -4798,7 +4800,9 @@ void GamedayComponent::auto_update_tick_() {
   in.checked = this->auto_update_check_s_;
   in.available = u->state == update::UPDATE_STATE_AVAILABLE;
   in.newer = ::espn::version_newer(u->update_info.latest_version, u->update_info.current_version);
-  in.live = this->followed_game_live_();
+  ::espn::WakeFacts facts;
+  this->follow_facts_(facts);
+  in.live = ::espn::update_waits(facts);
   in.failed = ::espn::update_failed_here(this->update_mark_, u->update_info.latest_version);
   switch (::espn::auto_update_step(in)) {
     case ::espn::AutoUpdateStep::IDLE:
@@ -4818,7 +4822,7 @@ void GamedayComponent::auto_update_tick_() {
       break;
     case ::espn::AutoUpdateStep::WAIT_GAME:
       if (!this->auto_update_waiting_)
-        ESP_LOGI(TAG, "Auto update: %s is out, waiting for the live game to end",
+        ESP_LOGI(TAG, "Auto update: %s is out, waiting for what's on to end",
                  u->update_info.latest_version.c_str());
       this->auto_update_waiting_ = true;
       break;

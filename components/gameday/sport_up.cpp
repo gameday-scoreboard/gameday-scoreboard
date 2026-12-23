@@ -156,6 +156,7 @@ void GamedayComponent::sport_tick_() {
     return;
   p.tick_ms = now;
   ::espn::SportUp want = ::espn::SportUp::NONE;
+  bool night = false;
   if (this->sport_board_()) {
     const int64_t t = (int64_t) this->time_->timestamp_now();
     const bool live = this->sport_live_();
@@ -171,7 +172,13 @@ void GamedayComponent::sport_tick_() {
     const bool ufc = this->ufc_follows_() && (live ? ::espn::ufc_any_on(this->ufc_.card, held)
                                                    : ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held));
     want = ::espn::sport_want(p.turn.up, f1, golf, ufc);
+    // Only one that is on: in Live games a sport with its chip off isn't read,
+    // so what it had last says nothing.
+    night = (f1 && ::espn::f1_lights_night(this->f1_data_.week, t, this->f1_data_.prefs.driver[0] != '\0')) ||
+            (ufc && ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held));
   }
+  p.on = want != ::espn::SportUp::NONE;
+  p.night = night;
   const ::espn::SportUp was = this->sport_page_();
   const bool games = this->games_step_(now);
   // Turns are with a live game of the owner's teams or sport playlist. With

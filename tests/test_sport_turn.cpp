@@ -152,6 +152,23 @@ static void test_live_chips() {
   CHECK(f1_on_for(weekend(F1Kind::RACE, F1State::IN, kNow - 60), kNow, true));
 }
 
+// F1 keeps a panel lit in the night schedule's hours
+static void test_f1_at_night() {
+  // From just before the start to the end of the session
+  CHECK(f1_lights_night(weekend(F1Kind::RACE, F1State::PRE, kNow + 120), kNow, true));
+  CHECK(f1_lights_night(weekend(F1Kind::RACE, F1State::IN, kNow - 3600), kNow, true));
+  CHECK(f1_lights_night(weekend(F1Kind::QUALI, F1State::IN, kNow - 600), kNow, true));
+  // Qualifying over an hour and a half after its start: the page is still up,
+  // but it no longer holds off the night
+  CHECK(f1_on_for(weekend(F1Kind::QUALI, F1State::POST, kNow - 5400), kNow, true));
+  CHECK(!f1_lights_night(weekend(F1Kind::QUALI, F1State::POST, kNow - 5400), kNow, true));
+  // No driver followed (only the F1 chip has it up), practice, nothing on
+  CHECK(!f1_lights_night(weekend(F1Kind::RACE, F1State::IN, kNow - 3600), kNow, false));
+  CHECK(!f1_lights_night(weekend(F1Kind::PRACTICE, F1State::IN, kNow - 600), kNow, true));
+  CHECK(!f1_lights_night(weekend(F1Kind::RACE, F1State::PRE, kNow + 86400), kNow, true));
+  CHECK(!f1_lights_night(F1Weekend{}, kNow, true));
+}
+
 // Chips or picks, by the mode the owner picked (sport_by_chips's cases)
 static void test_by_chips() {
   // Live games: the chips
@@ -369,6 +386,7 @@ int main() {
   test_ufc();
   test_live_chips();
   test_by_chips();
+  test_f1_at_night();
   test_want();
   test_step();
   test_reads();
