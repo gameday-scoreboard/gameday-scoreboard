@@ -1944,7 +1944,7 @@ test("Games on screen posts how many, and a single 64x64 panel has no such row",
   await expect(look).toHaveValue("0");
   await look.selectOption({ label: "Every field" });
   await expectSet(request, { gameslook: "2" });
-  await expect(page.locator("#gamesLookHint")).toContainText("own field");
+  await expect(page.locator("#gamesLookHint")).toContainText("Three or four get a line each");
   await many.selectOption({ label: "One game" });
   await expect(look).toBeHidden();
   await reset(request, { games: 4, panels: 1 });
@@ -3192,6 +3192,43 @@ test("pre-game leaders switch: every sport but soccer, posts leaders", async ({ 
   await reset(request, { favs: [{ l: "epl", id: 359, abbr: "ARS", name: "Arsenal" }, {}, {}, {}] });
   await page.reload();
   await expect(sw).toBeHidden();
+});
+
+test("team up: the choice, the other panels, the team word, and older firmware", async ({ page, request }) => {
+  const card = page.locator("#teamCard");
+  const select = card.getByLabel("Together, they");
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "teams");
+  await expect(card.getByRole("heading", { name: "Team up" })).toBeVisible();
+  // A new panel works alone, so there is nothing to list yet.
+  await expect(select).toHaveValue("off");
+  await expect(page.locator("#teamOn")).toBeHidden();
+  await select.selectOption("split");
+  await expectSet(request, { teamup: "split" });
+  await expect(page.locator("#teamList .ctl")).toHaveText(["GarageDAL vs PHI"]);
+  await expect(page.locator("#teamNone")).toBeHidden();
+  // The word goes to the panel, and the page only learns that one is set.
+  await card.getByLabel("Team word").fill("back bar");
+  await card.getByRole("button", { name: "Save" }).click();
+  await expectSet(request, { teamword: "back bar" });
+  await expect(page.locator("#teamWordSet")).toBeVisible();
+  await expect(page.locator("#teamWordNew")).toBeHidden();
+  expect(JSON.stringify(await deviceState(request))).not.toContain("back bar");
+  await card.getByRole("button", { name: "Clear" }).click();
+  await expectSet(request, { teamword: "" });
+  await expect(page.locator("#teamWordNew")).toBeVisible();
+  // On, with nobody else heard.
+  await reset(request, { teamup: "same" });
+  await page.reload();
+  await tab(page, "teams");
+  await expect(select).toHaveValue("same");
+  await expect(page.locator("#teamNone")).toHaveText("No other panel heard yet. Turn Team up on there too. If it is on, the Wi-Fi may be keeping them apart.");
+  // Firmware from before Team up sends no teamup key.
+  await reset(request, { teamup: null });
+  await page.reload();
+  await tab(page, "teams");
+  await expect(card).toBeHidden();
 });
 
 test("team records during games: at breaks by default, always and never, and older firmware", async ({ page, request }) => {

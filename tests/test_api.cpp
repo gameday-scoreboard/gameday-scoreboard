@@ -303,6 +303,14 @@ void test_state() {
     SCHECK(false, "rebuild_state_ writes keys through %s, which test_api.cpp can't follow; teach written_keys it",
            v.c_str());
 
+  // Team up's keys, which rebuild_state_ has team_up.cpp write.
+  const char *const team = "../components/gameday/team_up.cpp";
+  const std::string team_body = function_body(strip_comments(slurp(team)), "void GamedayComponent::team_state_(");
+  SCHECK(!team_body.empty() && body.find("team_state_(doc") != std::string::npos,
+         "can't find team_state_ in %s, or rebuild_state_ no longer calls it; update test_api.cpp", team);
+  for (const auto &k : written_keys(team_body, "doc", helpers, unknown))
+    firmware.insert(k);
+
   // GET /gameday/state appends objects to the cached document: ,"health":...
   size_t at = src.find("StringRef(\"/gameday/state\")");
   size_t next = src.find("StringRef(\"/gameday/", at + 1);

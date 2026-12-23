@@ -20,7 +20,7 @@
     "autoupd": false, "beta": false, "panels": 1, "rows": 1, "big": "game", "serpentine": false, "countdown": true, "top25": true, "schedule": true, "seasonrecap": true, "news": false, "cdname": "", "cddate": "", "msg": "", "msgurl": "", "msgevery": 2, "nick": "", "hook": "", "pregame": 15, "town": "", "wxon": false, "wxunit": 0, "wxline": 0, "wxlook": 1, "leaderboards": "golf:", "favnames": {},
     "flrad": 1, "flface": 0, "fllook": 0, "flrare": 0, "flkind": 0, "flempty": 0, "fliss": true, "flrx": "", "f1scenes": "track,ribbon,battle,driver", "f1moments": true, "f1driver": "", "f1look": 0, "golfscenes": "board,golfer,course,holecam", "golfmoments": true, "ufccards": "main", "ufcfighters": "",
     "night": false, "nightstart": "23:00", "nightend": "07:00", "nightscreen": true, "nightlevel": 16,
-    "wake": false, "wakelead": 15, "after": "scoreboard", "holidayfx": true, "takeover": true
+    "teamup": "off", "teamword_set": false, "wake": false, "wakelead": 15, "after": "scoreboard", "holidayfx": true, "takeover": true
   },
   "cases": [
     {"name": "mode 5 is Live games", "set": [["mode", "5"]], "expect": {"mode": 5}},
@@ -295,6 +295,13 @@
     {"name": "team records always during games", "set": [["records", "always"]], "expect": {"records": "always"}},
     {"name": "team records never during games", "set": [["records", "never"]], "expect": {"records": "never"}},
     {"name": "team records back to at breaks", "start": {"records": "never"}, "set": [["records", "breaks"]], "expect": {"records": "breaks"}},
+    {"name": "team up splits the games", "set": [["teamup", "split"]], "expect": {"teamup": "split"}},
+    {"name": "team up on the same games", "set": [["teamup", "same"]], "expect": {"teamup": "same"}},
+    {"name": "team up off again", "start": {"teamup": "split"}, "set": [["teamup", "off"]], "expect": {"teamup": "off"}},
+    {"name": "team up takes a word this firmware has", "start": {"teamup": "split"}, "set": [["teamup", "wall"]], "expect": {"teamup": "split"}},
+    {"name": "the team word is never echoed", "set": [["teamword", "back bar"], ["teamup", "split"]], "expect": {"teamword_set": true, "teamword": null, "teamup": "split"}},
+    {"name": "an empty team word clears it", "start": {"teamword": "back bar"}, "set": [["teamword", ""]], "expect": {"teamword_set": false}},
+    {"name": "a team word past 32 bytes is refused", "set": [["teamword", "012345678901234567890123456789012"]], "expect": {"teamword_set": false}},
     {"name": "team records take a word this firmware has", "start": {"records": "always"}, "set": [["records", "hidden"]], "expect": {"records": "always"}},
     {"name": "night brightness", "set": [["nightlevel", "40"]], "expect": {"nightlevel": 40}},
     {"name": "night brightness 0 is 1", "set": [["nightlevel", "0"]], "expect": {"nightlevel": 1}},

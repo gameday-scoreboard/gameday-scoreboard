@@ -377,6 +377,10 @@ On iPhone, the **Pictures** tab's **+** takes a video too. A video opens **Video
 :::
 
 :::note[Coming in the next app update]
+On iPhone, a picture's sheet on the **Pictures** tab has **When it plays**, with a switch for **Between games**, **Game day morning** and **On a date**. **What plays when** on the **Display** tab lists each rule with its pictures; tap a row to open the picture and change it. Both show once the panel runs firmware with play rules. See [When each picture plays](/using/pictures/#when-each-picture-plays).
+:::
+
+:::note[Coming in the next app update]
 On Android, **Flights** under **Display > Pages** has the device page's Flights settings: **Within**, **Facing** (or, once the panel runs firmware with rare planes, **Rare planes** and **Which planes**), **ADS-B receiver** and **adsb.lol key**, and the status line, like **8 planes nearby, from adsb.lol, read 20 s ago** (see [Setting it up](/using/flights/#setting-it-up)). Once a key is saved, it shows **Key saved** with **Clear**, never the key. With **Showing** on the Board set to **Flights**, the same status line and the page's settings show right under it. Flights shows once the panel runs firmware with the Flights page.
 :::
 

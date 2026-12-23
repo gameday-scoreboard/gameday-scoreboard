@@ -139,6 +139,8 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 | `banner` | `1` or `0` | **Score banner**. |
 | `best` | `1` or `0` | **Pick the best game**. |
 | `favtake` | `1` or `0` | **Favorites take over**. |
+| `teamup` | `off`, `split` or `same` | [Team up](/using/team-up/): the panels here split the live games, or only celebrate together. The state's `team` lists the other panels heard, each with its `name` and `game`. |
+| `teamword` | Up to 32 letters, numbers and signs, or empty | Team up's **Team word**. The panel never shows it back; the state's `teamword_set` says whether one is set. |
 
 ### On the board
 
@@ -340,6 +342,20 @@ The four slots are `/gameday/picture`: `GET ?slot=1` to `4` downloads one, a `PO
 ## The screen: `/gameday/screen`
 
 `GET /gameday/screen` is the picture on the screen right now, the one the device page draws on its board, marked **Live from your panel** (see [The live board](/using/device-page/#the-live-board)). It's raw pixels, 2 bytes each (RGB565, little-endian), row by row, with the size in the `X-Frame-Size` header, like `128x64`. While the screen is dark (**Panel on** off, or the night schedule's screen off) it answers `{"drawn":"dark"}` instead, and while **Effects** is up `{"drawn":"effects"}`, and the first request after a while can answer `409` while the panel starts copying. Ask again a second later.
+
+## Your panels: `/gameday/panels`
+
+`GET /gameday/panels` is what the device page's list of [your panels](/using/device-page/#your-panels) reads. `me` is this panel: its `name`, `nick`, `ip`, firmware `version`, the `update` waiting (empty for none), the `page` under **Showing**, the game in one `line`, its size as `w` and `h`, `on` for **Panel on**, and `dark` when nothing is on the screen. `panels` lists the other Game Day panels it has heard from, each with its `name`, `ip` and `age`, the seconds since it last answered.
+
+```sh
+curl "http://PANEL-IP/gameday/panels"
+```
+
+Asking is what makes the panel look for the others, so the first answer can be short: ask again a few seconds later while `looking` is `true`. Add `?me=1` to read `me` without starting a search.
+
+`POST /gameday/panels?on=0` turns the panel off and `on=1` turns it on.
+
+A web page on another panel, or anywhere else on your home network, can use this address and `/gameday/screen`. The panel answers `403` to pages from the internet, and to other pages for every other address here.
 
 ## Previews from the apps: `/gameday/preview`
 

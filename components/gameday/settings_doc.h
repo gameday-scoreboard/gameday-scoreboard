@@ -79,7 +79,7 @@ inline SettingType setting_type(const char *k) {
                                      "wakelead", "celebrate", "wxunit", "wxline", "wxlook", "flrad", "flface", "fllook", "flrare", "flkind", "flempty", "f1look", "games", "gameslook"};
   static const char *const kText[] = {"fav1", "fav2", "fav3",       "fav4",     "tz",   "msg",
                                       "msgurl", "nightstart", "nightend", "nick", "cdname", "cddate", "hook",
-                                      "sport", "livesp", "town", "after", "records", "remote1", "remote2", "remote3", "remote4", "flrx",
+                                      "sport", "livesp", "town", "after", "records", "teamup", "remote1", "remote2", "remote3", "remote4", "flrx",
                                       "f1scenes", "f1driver", "golfscenes", "leaderboards", "big", "ufccards", "ufcfighters"};
   static const char *const kList[] = {"favs", "live"};
   for (const char *b : kBool)
@@ -147,7 +147,7 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
   static const char *const kKeys[] = {"nick",     "mode",     "favs",     "rotate",      "rotsec",     "lockon",     "release",
                                       "collide",  "today",    "jump",     "banner",      "favtake",    "live",       "livesp",     "games", "gameslook",
                                       "tz",       "tzauto",   "down",     "count",       "match",      "play",
-                                      "odds",     "leaders",  "scores",   "field",    "winbar",      "spark",      "records",    "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
+                                      "odds",     "leaders",  "scores",   "field",    "winbar",      "spark",      "records",    "teamup",   "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
                                       "nightstart", "nightend", "nightscreen", "nightlevel", "wake", "wakelead",
                                       "after",    "holidayfx",    "takeover", "cards",    "countdown",
                                       "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "wxline",   "wxlook",   "flrad",    "flface",   "fllook",   "flrare",   "flkind",   "flempty",  "fliss",    "flrx",     "f1scenes", "f1moments", "f1driver", "f1look", "golfscenes", "golfmoments", "ufccards", "ufcfighters", "gameleaders",
@@ -491,6 +491,7 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
             (k == "hook" && !hook_url_ok(text)) ||
             (k == "sport" && text != "none" && sport_row_from_key(text.c_str()) == 0) ||
             (k == "after" && after_parse(text) < 0) || (k == "records" && records_live_parse(text) < 0) ||
+            (k == "teamup" && team_up_parse(text) < 0) ||
             (k == "big" && panel_shape::big_parse(text.c_str()) < 0) ||
             (k == "ufccards" && ufc_cards_from(text) < 0)) {
           out.skipped.push_back(k + "=" + text);

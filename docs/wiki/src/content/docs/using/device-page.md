@@ -21,6 +21,30 @@ The page is split into four tabs: **Home**, **Teams**, **Display** and **Device*
 
 The top of the page shows the panel's name, big, or its nickname if you gave it one. It shrinks into a slim bar as you scroll down. A red **Not answering** pill shows next to it only while the page can't reach the panel.
 
+With another Game Day panel on your network, a button at the right end of the header says how many there are, like **4 panels**. It opens [Your panels](#your-panels). With just one panel there's no button.
+
+### Your panels
+
+The list has a card for every Game Day panel on your network, this one first with **You're here** beside its name:
+
+- **A picture** of what its screen shows right now, a new one every few seconds. It says **Screen off** while the panel is off, and **Playing an effect** on Effects, which can't be copied.
+- **Its name**, the nickname if you gave it one, or **Game Day** and its six characters if you didn't, with what it's showing under it: the game and score, the weather, the clock.
+- **Its addresses**, the IP address and the `gameday-xxxxxx.local` name. Tap one to copy it.
+- **Its size and firmware version**, or **Update ready** when a newer one is out.
+- **A power button**, the same as **Panel on** on that panel's own page.
+
+Tap a card to open that panel's page, on the tab you were on. **Turn all off** at the top turns every panel off at once, and **Turn all on** turns them back on.
+
+A panel that stops answering stays at the end of the list, with **Not answering** and when it was last seen, so you can tell an unplugged one from a missing one. **Remove** takes it off the list; it comes back by itself if it answers again.
+
+The panels find each other, and the page puts together what each one has found with the ones your browser has seen before. A new panel shows up within a few seconds of joining your Wi-Fi. If one is missing:
+
+- Its firmware may be older than this list. Open its own page once and update it.
+- Your Wi-Fi may not let devices look for each other, as some routers and access points don't. **Search the whole network** at the bottom of the list asks every address on the panel's network, about 250 of them, and takes around 15 seconds. The browser remembers what it finds.
+- It may be on another network, like a separate [IoT network](/using/wifi/#iot-network-iot-vlan-or-iot-subnet). The search looks only at the network this panel is on.
+
+Only pages on your home network can read the list or use its buttons; a website can't.
+
 ## Home
 
 Home is the page as it opens: the board, the controls you reach for most, and what the panel is doing.
@@ -122,9 +146,13 @@ Groups your favorites into named playlists you can switch between. **New playlis
 | **Pick the best game** | Off to start. Off, the panel picks a random live game and moves to another every **Switch every**; on, it follows the closest game with the least time left and never leaves it mid-play, moving only at a break. See [Live games](/using/modes/#live-games). |
 | **Favorites take over** | Off to start. On, a game one of your favorites is playing gets the panel until it ends, and **Two favorites at once** picks between two of them. See [Favorites take over](/using/modes/#favorites-take-over). |
 
+### Team up
+
+For two or more panels on the same Wi-Fi, off to start. **Split the games** keeps any two from showing the same live game, and either choice has them celebrate together. While it's on, the card lists the other panels and the game each is showing, and **Team word** keeps a neighbor's panels out. See [Team up](/using/team-up/).
+
 ### F1, Golf and UFC
 
-After **Live games**, a card each for F1, Golf and UFC. The **F1**, **Golf** and **UFC** chips that put their page up in Live games are on Home, after the league chips (see [Choosing the leagues](/using/modes/#choosing-the-leagues)).
+After **Team up**, a card each for F1, Golf and UFC. The **F1**, **Golf** and **UFC** chips that put their page up in Live games are on Home, after the league chips (see [Choosing the leagues](/using/modes/#choosing-the-leagues)).
 
 - **F1**: a switch for each scene on the F1 page (**Track map**, **Gap ribbon**, **Battle cam**, **Your driver**), **Moments**, and **Follow** for the driver Your driver shows, with a line saying what it's reading. On a 256x64 or 128x128 screen, **Look** takes the place of the scene switches: **Take turns**, **Big track** or **Timing tower**, during races and sprints. See [F1](/using/f1/#on-a-256x64-or-128x128-screen).
 - **Golf**: a switch for each scene on the Golf page, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, then **Moments** for the short films. See [Golf](/using/golf/#the-golf-page).
@@ -275,6 +303,7 @@ When the panel turns on, dims and turns off by itself, each on a card of its own
 
 - **Nickname**: give each panel a name, like "Living room" or "Garage", so you can tell them apart. Setup asks for it first, as [Where is this scoreboard?](/get-started/setup/#name-the-panel). The page's header and the browser tab show it, and so does the panel list in the iPhone app. Up to 32 characters (fewer with accents); emoji are left out. Clear the box to go back to the panel's own name. The nickname doesn't change the panel's network name, its address, its Wi-Fi hotspot or its name in Home Assistant.
 - **Address** and **Name**: the panel's IP address and its name on your network.
+- **Your panels**: how many Game Day panels are on your network. **Show** opens [the list](#your-panels), where you can also search for one that's missing.
 - **Check for updates** asks the update server now. The **Firmware** line under it says what it found, with **Install** when a new release is out. See [Firmware updates](/using/updates/).
 - **Install updates automatically**: off unless you turn it on. Installs a new release between 3 and 5 AM, never during a game the panel follows.
 - **Follow beta** can show here too. Beta versions are test builds for test panels and can have bugs. Leave it off.

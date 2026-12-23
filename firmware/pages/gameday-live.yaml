@@ -485,6 +485,7 @@ script:
       celeb_alt: int
       celeb_line2: string
       celeb_ms: int
+      celeb_sweep: int
       sport: int
       situation: string
       outs: int
@@ -1340,6 +1341,7 @@ script:
                   plan.text = splash_text;
                   plan.line2 = celeb_line2;
                   plan.duration_ms = (uint32_t) celeb_ms;
+                  plan.sweep = (int8_t) celeb_sweep;
                   lv_obj_set_hidden(id(tt_fx_canvas), false);
                   gameday::celebration_player().start(id(tt_fx_canvas), plan);
                 } else {
