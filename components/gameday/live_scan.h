@@ -14,35 +14,30 @@
 #include <vector>
 
 #include "espn_parse.h"
-#include "leagues.h"
+#include "league_mask.h"
 
 namespace espn {
 
-// A 17th league needs every 16-bit league mask widened. The saved ones
-// (gameday.h Prefs7 live_mask and Prefs13) must move to a new preference key
-static_assert(kLeagueCount <= 16, "scan_league_bit holds a bit per League value in 16 bits");
-inline uint16_t scan_league_bit(uint8_t league) { return league < 16 ? (uint16_t) (1u << league) : 0; }
-
-// The leagues with a game in progress in a scan's list, a bit per league.
-inline uint16_t scan_live_leagues(const LiveList &live) {
-  uint16_t mask = 0;
+// The leagues with a game in progress in a scan's list.
+inline LeagueMask scan_live_leagues(const LiveList &live) {
+  LeagueMask mask = 0;
   for (const auto &g : live)
-    mask |= scan_league_bit(g.league);
+    mask |= league_bit(g.league);
   return mask;
 }
 
 // What the panel remembers after a scan: every league read answered
 // (complete), so the list is the whole truth; a scan that showed a game
 // early or lost a league only adds to what it knew.
-inline uint16_t scan_live_after(uint16_t before, uint16_t found, bool complete) {
-  return complete ? found : (uint16_t) (before | found);
+inline LeagueMask scan_live_after(LeagueMask before, LeagueMask found, bool complete) {
+  return complete ? found : before | found;
 }
 
 // The order a scan reads its leagues in: those with a game on at the last
 // scan (live_last) first, each group in the owner's own order.
-inline std::vector<League> scan_order(std::vector<League> leagues, uint16_t live_last) {
+inline std::vector<League> scan_order(std::vector<League> leagues, LeagueMask live_last) {
   std::stable_partition(leagues.begin(), leagues.end(),
-                        [live_last](League l) { return (live_last & scan_league_bit((uint8_t) l)) != 0; });
+                        [live_last](League l) { return (live_last & league_bit(l)) != 0; });
   return leagues;
 }
 

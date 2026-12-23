@@ -33,7 +33,7 @@ void require(bool ok, const char *what, const std::string &k, const std::string 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   std::string body((const char *) data, size);
   std::vector<uint8_t> fav_leagues;
-  uint16_t mask = 0;
+  LeagueMask mask = 0;
   size_t start = 0;
   while (start <= body.size()) {
     size_t amp = body.find('&', start);

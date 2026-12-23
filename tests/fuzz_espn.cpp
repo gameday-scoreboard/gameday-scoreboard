@@ -190,7 +190,7 @@ size_t recap(FinalList finals, PendingList pending, int64_t next_kickoff, int64_
   recap_absorb(days, finals, pending, now + 86400);
   size_t n = recap_count(days, league);
   int64_t next = recap_scan_next(next_kickoff, pending, now);
-  RecapCards cards = recap_cards(days, 0xFFFF, next != 0, now);
+  RecapCards cards = recap_cards(days, ~0ull, next != 0, now);
   for (const RecapCard &c : cards) {
     n += recap_card_ms(c.kind);
     switch (c.kind) {

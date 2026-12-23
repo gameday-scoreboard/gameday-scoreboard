@@ -126,7 +126,7 @@ void test_export() {
   deserializeJson(s2, R"({"favs":[{"l":"nfl","id":6},{},{"l":"mlb","id":15},{},{}],
     "live":["nfl","ncaa","mlb","mls","epl","nba","wnba","mcbb","nhl"],"live_auto":false,"panels":0,
     "tz_name":"US Eastern","tz_auto":false})");
-  uint16_t mask = (uint16_t) ((1u << (uint8_t) League::MLB) | (1u << (uint8_t) League::NHL));
+  LeagueMask mask = league_bit(League::MLB) | league_bit(League::NHL);
   settings_from_state(s2.as<JsonObjectConst>(), mask, -1, -1, out2);
   std::string got2;
   serializeJson(out2, got2);

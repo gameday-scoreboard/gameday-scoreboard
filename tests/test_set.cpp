@@ -110,7 +110,7 @@ struct Settings {
   // Button-only teams (playlists.h, Prefs11 solo): a bit per place in favs.
   uint16_t solo{0};
   RemoteTarget remote[4];  // the WizMote's buttons (Prefs11)
-  uint16_t live_mask{0};
+  LeagueMask live_mask{0};
   uint8_t live_sports{0};
   int games{1};
   int gameslook{0};
@@ -467,7 +467,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::RELEASE: s.release = op.value; break;
     case SetKind::COLLIDE: s.collide = op.on; break;
     case SetKind::TODAY: s.today = op.on; break;
-    case SetKind::LIVE: s.live_mask = op.mask; break;
+    case SetKind::LIVE: s.live_mask = live_mask_after(s.live_mask, op.mask); break;
     case SetKind::LIVESP: s.live_sports = (uint8_t) op.mask; break;
     case SetKind::GAMES: s.games = op.value; break;
     case SetKind::GAMES_LOOK: s.gameslook = op.value; break;
@@ -508,7 +508,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
         memset(b.name, 0, sizeof(b.name));
         memcpy(b.name, to.data(), std::min(to.size(), sizeof(b.name)));
       }
-      uint16_t old_leagues[kListMax] = {};
+      LeagueMask old_leagues[kListMax] = {};
       for (size_t n = 0; n < s.lists.size() && n < (size_t) kListMax; n++)
         old_leagues[n] = s.lists[n].leagues;
       s.lists.clear();
@@ -1352,26 +1352,27 @@ void test_live_leagues() {
   SCHECK(!live_every_league(0, 1u << (uint8_t) League::NHL), "auto with a favorite reads its league");
   SCHECK(!live_every_league(1u << (uint8_t) League::MLB, 0), "a picked league reads that league");
   SCHECK(!live_every_league(1u << (uint8_t) League::MLB, 1u << (uint8_t) League::NHL), "a picked league over a favorite");
-  // Every bit of the 16 names a league since the NWSL took 15; a golf tour's
-  // bit names no game league, the way an unknown one did.
-  const uint16_t golf = (uint16_t) (1u << (uint8_t) League::PGA);
+  // A golf tour's bit names no game league, and neither does one no row has.
+  const LeagueMask golf = league_bit(League::PGA), gone = 1ull << 63;
   SCHECK(live_every_league(golf, 0), "a mask of only golf tours reads every league");
+  SCHECK(live_every_league(gone, 0), "a mask of only a league this firmware lacks reads every league");
   // live_every_league and live_leagues agree on when the list is every league.
-  for (uint16_t mask : {(uint16_t) 0, (uint16_t) (1u << (uint8_t) League::NBA), golf})
-    for (uint16_t fav : {(uint16_t) 0, (uint16_t) (1u << (uint8_t) League::NHL), golf}) {
+  for (LeagueMask mask : {(LeagueMask) 0, league_bit(League::NBA), golf, gone})
+    for (LeagueMask fav : {(LeagueMask) 0, league_bit(League::NHL), golf, gone}) {
       std::vector<uint8_t> favs;
-      for (uint8_t b = 0; b < 16; b++)
-        if (fav & (1u << b))
+      for (uint8_t b = 0; b < 64; b++)
+        if (fav & (1ull << b))
           favs.push_back(b);
       SCHECK(live_every_league(mask, fav) == live_mask_leagues(mask, favs).empty(),
-             "every league agrees with the list, mask %04x favorites %04x", (unsigned) mask, (unsigned) fav);
+             "every league agrees with the list, mask %llx favorites %llx", (unsigned long long) mask,
+             (unsigned long long) fav);
     }
   SCHECK(keys(live_leagues(0, {(uint8_t) League::NHL, (uint8_t) League::NCAA})) == "ncaa,nhl",
          "auto, the favorites' leagues in league order");
   SCHECK(keys(live_leagues(0, {200})) == keys(no_team_leagues()), "auto, an unknown league falls back to every league");
   SCHECK(live_mask_leagues(0, {200}).empty(), "auto, only an unknown league names none");
   SCHECK(keys(live_leagues(0, {200, (uint8_t) League::EPL})) == "epl", "auto, an unknown league skipped");
-  uint16_t mlb_nba = (uint16_t) ((1u << (uint8_t) League::MLB) | (1u << (uint8_t) League::NBA));
+  LeagueMask mlb_nba = league_bit(League::MLB) | league_bit(League::NBA);
   SCHECK(keys(live_leagues(mlb_nba, {(uint8_t) League::NHL})) == "mlb,nba", "an explicit mask ignores the favorites");
   SCHECK(keys(live_leagues(golf, none)) == keys(no_team_leagues()), "a mask of only golf tours is every league");
 
@@ -1385,14 +1386,14 @@ void test_live_leagues() {
   SCHECK(live_mask_from_keys("pga,lpga,eur") == 0, "live=pga is auto, not a list that scans nothing");
   SCHECK(live_mask_from_keys("pga,nhl") == (1u << (uint8_t) League::NHL), "a golf key beside a league is dropped");
   SCHECK(keys(live_leagues(0, {pga})) == keys(no_team_leagues()), "auto with only a golfer followed reads every league");
-  SCHECK(live_every_league(0, (uint16_t) (1u << pga)), "a golfer's tour counts as no favorite's league");
+  SCHECK(live_every_league(0, league_bit(pga)), "a golfer's tour counts as no favorite's league");
   SCHECK(keys(live_leagues(0, {pga, (uint8_t) League::NBA})) == "nba", "auto skips a golfer's tour");
-  SCHECK(!live_every_league(0, (uint16_t) ((1u << pga) | (1u << (uint8_t) League::NBA))), "a team beside a golfer reads its league");
-  SCHECK(keys(live_leagues((uint16_t) (1u << pga), none)) == keys(no_team_leagues()),
+  SCHECK(!live_every_league(0, league_bit(pga) | league_bit(League::NBA)), "a team beside a golfer reads its league");
+  SCHECK(keys(live_leagues(league_bit(pga), none)) == keys(no_team_leagues()),
          "a saved golf-only mask reads every league");
   SCHECK(keys(scan_leagues((uint8_t) Mode::LIVE, live_leagues(0, {pga}))) == keys(no_team_leagues()),
          "Live games following only a golfer scans every game league");
-  SCHECK(live_mask_games((uint16_t) ((1u << pga) | (1u << (uint8_t) League::MLB))) == (1u << (uint8_t) League::MLB),
+  SCHECK(live_mask_games(league_bit(pga) | league_bit(League::MLB)) == league_bit(League::MLB),
          "a saved mask loses its golf bits");
   RemoteTarget t;
   SCHECK(!remote_parse("league:pga", t), "a remote button can't hold Live games on a golf tour");
@@ -1527,9 +1528,9 @@ void test_playlists() {
              sport_bit((uint8_t) League::MCBB) == 1u << (uint8_t) Sport::BASKETBALL && sport_bit(200) == 0,
          "a bit per sport, none for an unknown league");
   SCHECK(sport_bit((uint8_t) League::PGA) == 0 && sport_bit((uint8_t) League::EUR) == 0, "no sport row for a golfer");
-  uint16_t lgs = 0;
+  LeagueMask lgs = 0;
   SCHECK(list_league_token("@lg:pga", lgs) && lgs == 0 && list_league_token("@lg:nfl", lgs) &&
-             lgs == 1u << (uint8_t) League::NFL && list_leagues_known(0xffff) == (uint16_t) (list_leagues_known(0xffff) & ~(0x7u << (uint8_t) League::PGA)),
+             lgs == league_bit(League::NFL) && (game_leagues(~0ull) & (0x7ull << (uint8_t) League::PGA)) == 0,
          "a playlist takes no golf tour");
   uint8_t football = sport_bit((uint8_t) League::NFL), hoops = sport_bit((uint8_t) League::NBA);
   SCHECK(sport_rows(0) == 0 && sport_rows(football) == 0, "one sport or none: no rows");
@@ -1588,8 +1589,7 @@ void test_list_marks() {
 // plays as Live games, what its scan reads and keeps, and whose games take
 // the panel.
 void test_list_sports() {
-  const uint16_t NFL = 1u << (uint8_t) League::NFL, NBA = 1u << (uint8_t) League::NBA,
-                 NHL = 1u << (uint8_t) League::NHL;
+  const LeagueMask NFL = league_bit(League::NFL), NBA = league_bit(League::NBA), NHL = league_bit(League::NHL);
   std::vector<ListDef> l = parse_lists("Sunday=nfl:6,nba:6,@lg:nfl,@c:blue,@d:0;Teams=nfl:6;Hockey=@lg:nhl", kFavMax);
   SCHECK(l.size() == 3 && l[0].teams.size() == 2 && l[0].leagues == NFL, "a sport beside teams: %04x", l[0].leagues);
   SCHECK(l[0].opt.days == 1 && list_color(l[0].mark) == 6, "options and look still read beside it");
@@ -1604,11 +1604,11 @@ void test_list_sports() {
   for (const auto &lg : kLeagues) {
     if (leaderboard_sport(lg.sport))
       continue;
-    uint16_t m = 0;
-    SCHECK(list_league_token(std::string("@lg:") + lg.key, m) && m == (1u << (uint8_t) lg.league), "%s reads", lg.key);
+    LeagueMask m = 0;
+    SCHECK(list_league_token(std::string("@lg:") + lg.key, m) && m == league_bit(lg.league), "%s reads", lg.key);
     SCHECK(list_leagues_text(m) == std::string(",@lg:") + lg.key, "%s back", lg.key);
   }
-  SCHECK(list_leagues_known((uint16_t) (1u << (uint8_t) League::PGA) | NFL) == NFL, "a golf tour's bit is dropped");
+  SCHECK(game_leagues(league_bit(League::PGA) | NFL) == NFL, "a golf tour's bit is dropped");
   // A full list of teams keeps the sport after it.
   std::string full = "Full=";
   for (int i = 1; i <= (int) kFavMax + 2; i++)
@@ -1616,7 +1616,7 @@ void test_list_sports() {
   SCHECK(parse_lists(full + "@lg:nba", kFavMax)[0].leagues == NBA, "a sport after a full list of teams");
 
   // Which playlist plays as Live games.
-  uint16_t lg[kListMax] = {NFL, 0, (uint16_t) (NHL | (1u << (uint8_t) League::PGA))};
+  LeagueMask lg[kListMax] = {NFL, 0, NHL | league_bit(League::PGA)};
   SCHECK(sport_list_playing(true, false, 1, 3, lg) == NFL, "playlist 1 has a sport");
   SCHECK(sport_list_playing(true, false, 2, 3, lg) == 0, "playlist 2 is teams only: Favorite teams as ever");
   SCHECK(sport_list_playing(true, false, 3, 3, lg) == NHL, "only leagues with games");
@@ -1647,7 +1647,7 @@ void test_list_sports() {
   // '@lg' alone (the settings import, for a playlist sent without sports)
   // keeps the sports the playlist of that name has.
   const std::vector<std::string> old_names = {"Sunday", "Hockey", "Teams"};
-  const uint16_t old_lg[] = {NFL, NHL, 0};
+  const LeagueMask old_lg[] = {NFL, NHL, 0};
   l = parse_lists("Teams=nfl:6,@lg;Sunday=nfl:6,@lg;New=@lg;Hockey=@lg:nba", kFavMax);
   SCHECK(l[1].keep_leagues && l[1].leagues == 0 && !l[3].keep_leagues, "@lg reads as keep");
   SCHECK(list_leagues_after(l, 1, old_names, old_lg) == NFL, "Sunday keeps NFL through a move");

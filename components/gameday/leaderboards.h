@@ -20,7 +20,13 @@
 
 namespace espn {
 
-static_assert(kLeagueCount <= 32, "the leaderboards mask holds a bit per League value");
+constexpr bool leaderboards_fit() {
+  for (const auto &l : kLeagues)
+    if (leaderboard_sport(l.sport) && (uint8_t) l.league >= 32)
+      return false;
+  return true;
+}
+static_assert(leaderboards_fit(), "the leaderboards mask holds a bit per leaderboard League value in 32 bits");
 
 constexpr uint32_t league_bit32(League l) { return 1u << (uint8_t) l; }
 
