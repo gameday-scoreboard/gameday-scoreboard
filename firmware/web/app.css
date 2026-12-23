@@ -1134,3 +1134,5 @@ body:not(.wide) .wrap { max-width: 640px; }
   .phead { flex-wrap: wrap; }
   .setval { display: none; }
 }
+#tzline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.chips + p.hint { margin-top: 8px; }

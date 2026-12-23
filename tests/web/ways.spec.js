@@ -213,3 +213,19 @@ test("a picture just added can go up on the panel at once", async ({ page, reque
   expect(posts.some((q) => Number(q.play) > 0)).toBe(true);
   await expect(now).toBeHidden();
 });
+
+test("every page's own address opens it, however late the panel answers", async ({ page, request }) => {
+  await reset(request, {});
+  // The network list comes last, after the page has drawn itself.
+  await page.route("**/gameday/wifi*", async (r) => { await page.waitForFunction(() => document.querySelector("#hostname").textContent); await r.continue(); });
+  await page.goto("/#wifi");
+  await expect(page.locator("#netsCard")).toBeVisible();
+  await expect(title(page)).toHaveText("Wi-Fi");
+  for (const id of ["teams", "night", "health", "update", "pictures", "weather"]) {
+    await page.goto("/#" + id);
+    await page.reload();
+    await expect(page.locator("#hostname")).not.toBeEmpty();
+    await expect(page.locator("#pageBody > .card:not([hidden])").first()).toBeVisible();
+    await expect(page).toHaveURL(new RegExp("#" + id + "$"));
+  }
+});

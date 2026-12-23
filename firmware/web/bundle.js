@@ -1988,9 +1988,9 @@ const homeColleges = (state) => {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = "#000";
     g.fillRect(0, 0, cw, ch);
-    // Round LEDs need room: under 5 of the screen's pixels each, a dot with a
+    // Round LEDs need room: under 6 of the screen's pixels each, a dot with a
     // gap around it loses half its light, so those fill their square.
-    if (p * dpr < 5) {
+    if (p * dpr < 6) {
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
           const v = buf[y * w + x];
@@ -2001,7 +2001,7 @@ const homeColleges = (state) => {
       }
       return;
     }
-    const r = p * 0.42;
+    const r = p * 0.46;
     // The dark LEDs first, in one path, then each lit one in its color.
     g.fillStyle = "#0d1015";
     g.beginPath();
@@ -7719,15 +7719,18 @@ const homeColleges = (state) => {
   };
   // Only firmware without the list (404) hides the card. Another failure
   // leaves it as it was, and asks again while tries last.
+  let netsAnswered = false;
   const loadNetworks = async (tries = 0) => {
     try {
       const r = await fetch("/gameday/wifi?_=" + Date.now(), { cache: "no-store" });
-      if (r.status === 404) { $("#netsCard").hidden = true; return; }
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      renderNetworks(await r.json());
+      if (r.status === 404) $("#netsCard").hidden = true;
+      else if (!r.ok) throw new Error("HTTP " + r.status);
+      else renderNetworks(await r.json());
     } catch (_) {
-      if (tries > 0) setTimeout(() => loadNetworks(tries - 1), 5000);
+      if (tries > 0) { setTimeout(() => loadNetworks(tries - 1), 5000); return; }
     }
+    netsAnswered = true;
+    renderNav();
   };
 
   // Add network saves a name and password without joining it (POST
@@ -9768,8 +9771,9 @@ const homeColleges = (state) => {
     }
     settings.querySelectorAll(".setgroup").forEach((g) => { g.hidden = !g.querySelector(".setrow:not([hidden])"); });
     document.querySelectorAll("#acts a").forEach((a) => { a.hidden = !lives(a.getAttribute("href").slice(1)); });
-    // A page this panel has nothing for: back Home, once the picture library had its say.
-    if (!lives(curPane) && curPane !== "board" && libAnswered) {
+    // A page this panel has nothing for: back Home, once the picture library
+    // and the network list had their say.
+    if (!lives(curPane) && curPane !== "board" && libAnswered && (curPane !== "wifi" || netsAnswered)) {
       history.replaceState(null, "", location.pathname + location.search);
       show("board");
     }
