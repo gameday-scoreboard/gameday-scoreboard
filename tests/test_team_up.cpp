@@ -297,6 +297,18 @@ static void test_strangers() {
     CHECK((uint8_t) c >= ' ' && (uint8_t) c < 0x7f);
 }
 
+static void test_offer() {
+  PrefsTeam off{}, split{};
+  split.mode = (uint8_t) TeamUp::SPLIT;
+  // A new panel may be offered it; Not now ends that, and 1 brings it back.
+  CHECK(team_answered(off, off, -1) == 0 && team_answered(off, off, 1) == 1);
+  PrefsTeam no = off;
+  no.answered = 1;
+  CHECK(team_answered(no, no, -1) == 1 && team_answered(no, no, 0) == 0);
+  // Turned on, or off again, there's nothing left to offer.
+  CHECK(team_answered(split, off, -1) == 1 && team_answered(off, split, -1) == 1 && team_answered(split, split, 0) == 1);
+}
+
 static void test_scores() {
   TeamScores s;
   // This panel read it first: nothing the others say plays it again, with
@@ -319,6 +331,15 @@ static void test_scores() {
   TeamScore wave = touchdown(60, 0);
   wave.kind = CelebKind::WAVE;
   CHECK(!s.take(wave, 400000));
+
+  // One the owner asked to see isn't any real score, and the next isn't the last.
+  TeamScores t;
+  TeamScore sample = touchdown(0, 0);
+  sample.event = kTeamSampleEvent | 5000;
+  CHECK(team_sample(sample) && !team_sample(touchdown(0, 0)) && t.take(sample, 5000) && !t.take(sample, 5250));
+  sample.event = kTeamSampleEvent | 20000;
+  CHECK(t.take(sample, 20000));
+  CHECK(team_celeb_plan(sample, CelebLevel::FULL).text == "DAL TOUCHDOWN!");
 
   // The words are this panel's own.
   CelebPlan p = team_celeb_plan(touchdown(20, 14), CelebLevel::FULL);
@@ -597,6 +618,7 @@ int main() {
   test_straight_to_a_panel();
   test_introduced();
   test_strangers();
+  test_offer();
   test_scores();
   test_other_side();
   test_wave();

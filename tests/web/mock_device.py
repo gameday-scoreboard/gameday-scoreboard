@@ -48,7 +48,7 @@ routes with the response shapes from components/gameday/gameday.cpp:
   GET  /gameday/panels   this panel's line and the other panels it has heard from
                          (components/gameday/panels_near.h panels_json): the reset
                          body's "panels", [{"name", "ip", "age"}], none by default.
-  POST /gameday/panels   on=1|0, Panel on. These two and /gameday/screen answer a page
+  POST /gameday/panels   on=1|0, Panel on; teamup= and teamask=0, Team up. These two and /gameday/screen answer a page
                          on the home network at any address; every other route answers
                          403 to a page from another address, as ESPHome 2026.12 does
   GET  /gameday/report   the problem report (components/gameday/report_page.cpp): a
@@ -348,7 +348,7 @@ INITIAL = {
     "fxlists": [], "fxlist": 0, "fxlistmax": LIMITS["kFxListMax"], "fxmax": LIMITS["kFxEntryMax"],
     "fxwaits": FX_WAITS, "today": False, "jump": False, "banner": True, "favtake": False, "live": ["nfl", "ncaa"], "live_auto": True, "livesp": "", "games": 1, "gameslook": 0,
     "tz": 1, "tz_name": "US Central", "tz_auto": True,
-    "down": True, "count": True, "match": True, "play": True, "odds": True, "leaders": True, "scores": False, "field": True, "winbar": True, "spark": True, "records": "breaks", "teamup": "off", "teamword_set": False, "team": [], "opp": True, "celebrate": 2, "walk": False, "bigplays": True, "best": False, "bootaddr": False,
+    "down": True, "count": True, "match": True, "play": True, "odds": True, "leaders": True, "scores": False, "field": True, "winbar": True, "spark": True, "records": "breaks", "teamup": "off", "teamword_set": False, "teamask": True, "team": [], "opp": True, "celebrate": 2, "walk": False, "bigplays": True, "best": False, "bootaddr": False,
     "autoupd": False, "beta": False, "countdown": True, "top25": True, "news": False, "cdname": "", "cddate": "",
     "gameleaders": True,
     # cards.h: the Between games list, rebuilt by state_doc() from these choices.
@@ -2071,8 +2071,13 @@ def apply_set(kv):
         elif k == "teamup":
             if v in TEAM_UP:
                 STATE["teamup"] = v
+                if v != "off":
+                    STATE["teamask"] = False
                 # One other panel hears this one, as in a house with two.
                 STATE["team"] = [] if v == "off" else [{"name": "Garage", "game": "DAL vs PHI"}]
+        elif k == "teamask":
+            if v in ("0", "1"):
+                STATE["teamask"] = v == "1" and STATE["teamup"] == "off"
         elif k == "teamword":
             if len(v.encode()) <= TEAM_WORD_MAX and re.fullmatch(r"[ -~]*", v):
                 TEAM_WORD[0] = v
@@ -2287,7 +2292,7 @@ def import_settings(doc):
         if k not in doc or doc[k] is None:
             continue
         # set_key_once: no setting to restore; set_key_secret: never in a backup
-        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey", "teamword"):
+        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "teamask", "flkey", "teamword"):
             continue
         v, kind = doc[k], SETTINGS_TYPES.get(k)
         if k == "lists":
@@ -2524,7 +2529,7 @@ def import_settings(doc):
                 skipped.append(f"{name}={doc[name]}")
                 continue
             numbers[ent] = doc[name]
-    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey", "teamword"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
+    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "teamask", "flkey", "teamword"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
     skipped += [k for k in doc if k not in known]
     restart = any(k == "panels" and parse_shape(v) != (STATE.get("panels"), STATE.get("rows", 1)) for k, v in kv) or any(
         k == "big" and v != STATE.get("big") and (STATE.get("rows", 1) >= 2 or STATE.get("panels", 1) >= 4) for k, v in kv) or any(
@@ -2864,7 +2869,8 @@ def panels_doc(ip):
     return {"me": {"name": STATE["name"], "nick": STATE.get("nick", ""), "ip": ip, "version": STATE["version"].lstrip("v"),
                    "update": fw.get("latest_version", "") if fw.get("state") == "UPDATE AVAILABLE" else "",
                    "page": entity("Select Page")["value"], "line": line, "w": SCREEN["w"], "h": SCREEN["h"],
-                   "on": on, "dark": not on or STATE.get("night_now") == "off"},
+                   "on": on, "dark": not on or STATE.get("night_now") == "off",
+                   "teamup": STATE.get("teamup", "off"), "teamask": STATE.get("teamask", False)},
             "panels": [p for p in PANELS if p["name"] != STATE["name"]], "looking": False}
 
 
@@ -3320,6 +3326,13 @@ class Handler(BaseHTTPRequestHandler):
             apply_set(kv)
             return self._json(200, {"ok": True})
         if u.path == "/gameday/panels":
+            team = {k: pairs[k][0] for k in ("teamup", "teamask") if pairs.get(k, [""])[0]}
+            if team:
+                LOG.append({"path": u.path, "q": team})
+                if team.get("teamup", "off") not in TEAM_UP or team.get("teamask", "0") != "0":
+                    return self._json(400, {"error": "teamup is off, split or same, and teamask is 0"})
+                apply_set([("teamask", "0")] + [(k, v) for k, v in team.items() if k == "teamup"])
+                return self._json(200, {"ok": True})
             on = (pairs.get("on") or [""])[0]
             LOG.append({"path": u.path, "q": {"on": on}})
             if on not in ("0", "1"):
