@@ -28,8 +28,10 @@ const test = base.test.extend({
       }
       if (url.pathname !== "/gameday/panels") return route.fulfill({ status: 403, headers: CORS, body: "" });
       if (route.request().method() === "POST") {
-        p.me.on = url.searchParams.get("on") === "1";
-        p.me.dark = !p.me.on;
+        const team = url.searchParams.get("teamup");
+        if (team) p.me.teamup = team;
+        if (team || url.searchParams.get("teamask")) p.me.teamask = false;
+        if (url.searchParams.has("on")) p.me.dark = !(p.me.on = url.searchParams.get("on") === "1");
         return route.fulfill({ json: { ok: true }, headers: CORS });
       }
       return route.fulfill({ json: { me: p.me, panels: p.panels || [], looking: false }, headers: CORS });
@@ -203,3 +205,99 @@ test("on a phone the list fits the screen", async ({ page, request, net }) => {
   const width = await cards(page).evaluateAll((ns) => ns.map((n) => n.getBoundingClientRect().right));
   for (const r of width) expect(r).toBeLessThanOrEqual(320);
 });
+
+// ---- Team up's offer
+const teamed = (ip, name, nick, more = {}) => panel(ip, name, nick, { teamup: "off", teamask: true, ...more });
+const offer = (page) => page.locator("#teamOffer");
+const posts = (asked) => asked.filter((a) => a.startsWith("POST"));
+const KITCHEN = "192.168.1.21";
+const GARAGE = "192.168.1.22";
+const COWBOYS = [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}];
+
+test("a second panel brings up Team up's offer: on at both, a touchdown to see, and Undo", async ({ page, request, net, asked }) => {
+  net[KITCHEN] = teamed(KITCHEN, "gameday-61dd00", "Kitchen");
+  await reset(request, { state: { nick: "Den", favs: COWBOYS }, panels: [heard(KITCHEN, "gameday-61dd00")] });
+  await page.goto("/");
+  await expect(offer(page).getByRole("heading")).toHaveText("Two panels here. Want them to team up?");
+  await expect(offer(page).locator(".ctl label")).toHaveText(["DenYou're here", "KitchenNot yours? Switch it off."]);
+  await expect(offer(page).locator("canvas")).toHaveCount(2);
+  await offer(page).getByRole("button", { name: "Team them up" }).click();
+  await expect(offer(page).getByRole("heading")).toHaveText("Your panels are a team now");
+  expect(posts(asked)).toEqual([`POST ${KITCHEN}/gameday/panels?teamup=split`]);
+  const state = async () => (await request.get("/gameday/state")).json();
+  expect(await state()).toMatchObject({ teamup: "split", teamask: false });
+  // The show waits until the panels have heard each other.
+  await offer(page).getByRole("button", { name: "Show me a touchdown" }).click();
+  await expect.poll(async () => (await (await request.get("/_log")).json()).some((e) => e.q && e.q.celebnow === "nfl:6")).toBe(true);
+  await offer(page).getByRole("button", { name: "Undo" }).click();
+  await expect(offer(page).getByRole("heading")).toHaveText("OK, each panel stays on its own");
+  expect(net[KITCHEN].me.teamup).toBe("off");
+  expect(await state()).toMatchObject({ teamup: "off", teamask: false });
+  await page.reload();
+  await expect(page.locator("#pansPill")).toHaveText("2 panels");
+  await expect(offer(page)).toBeHidden();
+});
+
+test("No thanks is asked once, and leaves a neighbor's panel alone", async ({ page, request, net, asked }) => {
+  net[KITCHEN] = teamed(KITCHEN, "gameday-61dd00", "Kitchen");
+  net[GARAGE] = teamed(GARAGE, "gameday-aba970", "Next door");
+  await reset(request, { panels: [heard(KITCHEN, "gameday-61dd00"), heard(GARAGE, "gameday-aba970")] });
+  await page.goto("/");
+  await expect(offer(page).getByRole("heading")).toHaveText("Three panels here. Want them to team up?");
+  await page.getByRole("button", { name: "Team up Next door" }).click();
+  await offer(page).getByRole("button", { name: "No thanks" }).click();
+  await expect(offer(page).getByRole("heading")).toHaveText("OK, each panel stays on its own");
+  expect(posts(asked)).toEqual([`POST ${KITCHEN}/gameday/panels?teamask=0`]);
+  await page.locator("#tab-teams").click();
+  await page.locator("#tab-board").click();
+  await expect(offer(page)).toBeHidden();
+  // Still in the panel list, for later.
+  await open(page);
+  await page.getByRole("button", { name: "Team up", exact: true }).click();
+  await expect(page.locator("#pansTeamSw")).toHaveClass(/on/);
+  expect(net[KITCHEN].me.teamup).toBe("split");
+});
+
+test("nobody picked, nothing to turn on", async ({ page, request, net }) => {
+  net[KITCHEN] = teamed(KITCHEN, "gameday-61dd00", "Kitchen");
+  await reset(request, { panels: [heard(KITCHEN, "gameday-61dd00")] });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Team up Kitchen" }).click();
+  await expect(offer(page).getByRole("button", { name: "Team them up" })).toBeDisabled();
+});
+
+test("a panel put beside a team is asked to join it, the way the team plays", async ({ page, request, net, asked }) => {
+  net[KITCHEN] = teamed(KITCHEN, "gameday-61dd00", "Kitchen", { teamup: "same", teamask: false });
+  await reset(request, { panels: [heard(KITCHEN, "gameday-61dd00")] });
+  await page.goto("/");
+  await expect(offer(page).getByRole("heading")).toHaveText("Add this panel to your team?");
+  await offer(page).getByRole("button", { name: "Add it" }).click();
+  await expect(offer(page).getByRole("heading")).toHaveText("Your panels are a team now");
+  expect(await (await request.get("/gameday/state")).json()).toMatchObject({ teamup: "same" });
+  expect(posts(asked)).toEqual([]);
+});
+
+test("a panel that doesn't take it is named, and this one stays off", async ({ page, request, net }) => {
+  net[KITCHEN] = teamed(KITCHEN, "gameday-61dd00", "Kitchen");
+  await reset(request, { panels: [heard(KITCHEN, "gameday-61dd00")] });
+  await page.goto("/");
+  await expect(offer(page)).toBeVisible();
+  net[KITCHEN].down = true;
+  await offer(page).getByRole("button", { name: "Team them up" }).click();
+  await expect(page.locator("#toast")).toHaveText("Kitchen did not respond. Try again.");
+  expect(await (await request.get("/gameday/state")).json()).toMatchObject({ teamup: "off", teamask: true });
+});
+
+for (const [why, other, state] of [
+  ["answered at the other panel", { teamup: "off", teamask: false }, {}],
+  ["the other panel needs an update first", {}, {}],
+  ["this panel's firmware has no offer", { teamup: "off", teamask: true }, { teamask: null }],
+  ["this panel isn't set up yet", { teamup: "off", teamask: true }, { setup: false }],
+])
+  test("no offer: " + why, async ({ page, request, net }) => {
+    net[KITCHEN] = panel(KITCHEN, "gameday-61dd00", "Kitchen", other);
+    await reset(request, { state, panels: [heard(KITCHEN, "gameday-61dd00")] });
+    await page.goto("/");
+    await expect(page.locator("#pansPill")).toHaveText("2 panels");
+    await expect(offer(page)).toBeHidden();
+  });

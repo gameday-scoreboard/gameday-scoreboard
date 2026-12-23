@@ -71,10 +71,20 @@ inline bool team_word_ok(const std::string &v) {
 struct PrefsTeam {
   uint8_t mode;  // a TeamUp
   char word[kTeamWordMax + 1];
-  uint8_t spare[6];
+  uint8_t answered;  // 1 once the owner turned Team up on or said not now, so nothing offers it again
+  uint8_t spare[5];
 };
 static_assert(sizeof(PrefsTeam) == 40,
               "PrefsTeam is saved: a new size needs a new preference key or a migration, not a new number");
+
+// Whether Team up's offer counts as answered after a change: always once it has
+// been on, by whatever way it was turned on, else as the owner said last.
+// asked is -1 when the change says nothing about it.
+inline uint8_t team_answered(const PrefsTeam &now, const PrefsTeam &before, int asked) {
+  if (now.mode != (uint8_t) TeamUp::OFF || before.mode != (uint8_t) TeamUp::OFF)
+    return 1;
+  return asked >= 0 ? (uint8_t) (asked != 0) : now.answered;
+}
 
 constexpr uint16_t kTeamPort = 28412;
 constexpr uint8_t kTeamVersion = 1;
@@ -603,6 +613,12 @@ inline uint32_t team_wave_wait(int apart, uint32_t age_ms) {
   const uint32_t at = (uint32_t) std::min(std::abs(apart), (int) kTeamPeers) * kTeamWaveMs;
   return at > age_ms ? at - age_ms : 0;
 }
+
+// A celebration somebody asked to see (celebnow) goes from panel to panel too.
+// Its event is a number ESPN never gives a game, new each time, so it's told
+// from a real score: a panel with a live game up leaves it out.
+constexpr uint64_t kTeamSampleEvent = 1ull << 63;
+inline bool team_sample(const TeamScore &s) { return (s.event & kTeamSampleEvent) != 0; }
 
 // The scores already celebrated here, whoever read them first, so a panel on
 // the same game doesn't celebrate again when its own read comes in, and the
