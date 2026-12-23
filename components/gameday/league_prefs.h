@@ -10,7 +10,9 @@
 //   that knew a league decides it: leagues 0 to 15 as the old copy says, the
 //   later ones, which older firmware can't show or change, as this one says.
 // - The power went between the two writes. This copy goes first, marked
-//   pending, and it is whole, so it wins.
+//   pending, so it wins. The playlists themselves are written after it. A cut
+//   between those two brings back one the edit dropped with its leagues 0 to
+//   15, but without its own later ones. That loss is accepted.
 // Pure, no ESPHome includes, so the host tests cover it.
 #pragma once
 

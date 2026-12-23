@@ -1100,7 +1100,8 @@ void GamedayComponent::save_leagues_() {
     old.leagues[n] = (uint16_t) this->leagues_.lists[n];
   old.names = ::espn::list_names_sum(this->prefs9_.name, this->prefs9_.count);
   this->pref13_.save(&old);
-  // Last: sync() writes in the order of the saves.
+  // Last: sync() writes in the order of the saves. Read in ESPHome 2026.12.2;
+  // look again when the version changes.
   this->leagues_.pending = 0;
   this->league_pref_.save(&this->leagues_);
 }

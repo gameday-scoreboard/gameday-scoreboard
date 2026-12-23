@@ -272,14 +272,16 @@ static void test_step_back_lists() {
     check_settled(cut);
   }
   // And in one that renames and drops playlists. The names are the second
-  // write: with the old ones still there each keeps its sports, with the new
-  // ones there the edit is whole.
+  // write: with the new ones there the edit is whole. With the old ones still
+  // there each has its leagues 0 to 15, but Sunday and Teams, which the edit
+  // dropped, lose league 40: the loss league_prefs.h accepts.
   for (int writes = 0; writes <= 5; writes++) {
     Flash cut = f;
     new_fw::set_lists(cut, "Soccer=@lg;Sundown=@lg:nba,@lg:madeup", writes);
     p = new_fw::boot(cut);
     if (writes < 2)
-      CHECK(p.count == 4 && p.lists[0] == (NFL | (writes == 0 ? L40 : 0)) && p.lists[1] == NHL && p.lists[3] == NWSL);
+      CHECK(p.count == 4 && p.lists[0] == (NFL | (writes == 0 ? L40 : 0)) && p.lists[1] == NHL &&
+            p.lists[2] == (writes == 0 ? L40 : 0) && p.lists[3] == NWSL);
     else
       CHECK(p.count == 2 && p.lists[0] == NWSL && p.lists[1] == (NBA | L40) && p.lists[2] == 0);
     check_settled(cut);
