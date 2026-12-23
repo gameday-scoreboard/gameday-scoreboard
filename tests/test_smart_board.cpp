@@ -304,11 +304,10 @@ static void test_games_known() {
   const int64_t now = 1'800'000'000;
   FavRead r;
   CHECK(!fav_known(r, 10 * min, now, six));  // just restarted
-  r.fetched_ms = 9 * min;
-  CHECK(!fav_known(r, 10 * min, now, six));  // asked, no answer yet
   r.answered = true;
+  r.answered_ms = 9 * min;
   CHECK(fav_known(r, 10 * min, now, six));
-  // A read that is late by over half an hour
+  // Its answer is over half an hour past the next read, late or failed
   CHECK(fav_known(r, 9 * min + six + 29 * min, now, six));
   CHECK(!fav_known(r, 9 * min + six + 30 * min, now, six));
   FavRead b = r;
@@ -317,9 +316,7 @@ static void test_games_known() {
   // ESPN still names Sunday's football final: nothing is on, while that
   // answer is no older than a team read may be
   b.same_final = true;
-  b.final_ms = 9 * min;
   CHECK(fav_known(b, 10 * min, now, six));
-  b.fetched_ms = 9 * min + six;  // tried again since, with no answer
   CHECK(fav_known(b, 9 * min + six + 29 * min, now, six));
   CHECK(!fav_known(b, 9 * min + six + 30 * min, now, six));
   b = r;

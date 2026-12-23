@@ -2685,7 +2685,15 @@ bool GamedayComponent::fav_missing_(const FavEntry &e, bool released) const {
 
 bool GamedayComponent::fav_team_due_(const FavEntry &e, uint32_t now, bool released) const {
   return ::espn::fav_read_due(this->fav_missing_(e, released), e.fetched_ms, now,
-                              this->standby_ ? ::espn::kFavDarkRetryMs : RETRY_INTERVAL, SCHEDULE_INTERVAL);
+                              this->standby_ ? ::espn::kFavDarkRetryMs : RETRY_INTERVAL, SCHEDULE_INTERVAL) ||
+         this->fav_unsure_due_(e, now);
+}
+
+// Rare planes stay off the panel until every favorite's game is known, so a
+// team or cup read that failed is tried again sooner than in six hours.
+bool GamedayComponent::fav_unsure_due_(const FavEntry &e, uint32_t now) const {
+  return (e.failed || e.cup_failed) && this->rare_takes_() && !this->standby_ &&
+         now - e.fetched_ms >= ::espn::kFavDarkRetryMs;
 }
 
 // Main loop: refresh a stale entry, else poll the locked game when due, else tick.
@@ -2853,6 +2861,7 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     this->fav_poll_ms_ = now == 0 ? 1 : now;
   if (j.need_schedule) {
     if (!j.schedule_ok) {
+      e.failed = true;
       // Another favorite's failed team read retries on its own clock
       // (RETRY_INTERVAL), not the board's.
       ::espn::FavPollEffect fx = ::espn::fav_poll_effect(false, false, j.throttled, board);
@@ -2866,7 +2875,9 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
       return;
     }
     this->clear_backoff_();
-    e.answered = true;
+    e.answered_ms = now == 0 ? 1 : now;
+    e.failed = false;
+    e.cup_failed = false;
     e.sched = j.schedule;
     ::espn::adopt_league(e.sched, e.team->league);
     e.stale = false;
@@ -2881,6 +2892,7 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     }
   }
   if (j.comp > 0) {
+    e.cup_failed = e.cup_failed || !j.cup_ok;
     e.comps = j.comps;
     e.comp_next = j.comp + 1 < (int) j.comps.size() ? j.comp + 1 : -1;
     e.sched = j.schedule;
@@ -2916,11 +2928,9 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
   const GameSnapshot &old = j.game;
   this->goal_holds_.update(e.game);
   this->stories_.read(e.game, millis());
-  if (j.need_schedule) {
+  if (j.need_schedule)
     e.same_final = old.valid && old.event_id == e.game.event_id && old.state == GameState::POST &&
                    e.game.state == GameState::POST;
-    e.final_ms = now;
-  }
   // A refresh that came back with the same final backs off instead of
   // retrying every minute: six hours when the look-ahead found no game in the
   // coming days, 15 minutes when a read failed or the league does not look
@@ -5040,7 +5050,8 @@ void GamedayComponent::keep_fallback_card_() {
     e.game = this->game_;
     e.fetched_ms = this->schedule_fetched_ms_;
     e.stale = false;
-    e.answered = true;
+    e.answered_ms = e.fetched_ms;
+    e.failed = false;
     ESP_LOGD(TAG, "Favorites: %s keeps the card Live games showed", t->abbr);
   }
 }
@@ -5222,8 +5233,9 @@ bool GamedayComponent::standby_read_due_() const {
 }
 
 // The same under a picked page that watches the owner's games. A favorite
-// that was asked and has no game to show is asked again as seldom as in the
-// dark, and Live games looks for a game as often as it does on the board.
+// whose read failed, or whose final ESPN still names, is asked again as
+// seldom as in the dark, and Live games looks for a game as often as it does
+// on the board.
 bool GamedayComponent::watch_owed_(int64_t now_epoch) const {
   const uint32_t now = millis();
   if (this->favorites_mode_()) {
@@ -5231,7 +5243,7 @@ bool GamedayComponent::watch_owed_(int64_t now_epoch) const {
       if (!this->fav_off_(e) &&
           (::espn::fav_read_due(this->fav_missing_(e, this->fav_released_(e, now, now_epoch)), e.fetched_ms, now,
                                 ::espn::kFavDarkRetryMs, SCHEDULE_INTERVAL) ||
-           (e.comp_next > 0 && e.comp_next < (int) e.comps.size())))
+           this->fav_unsure_due_(e, now) || (e.comp_next > 0 && e.comp_next < (int) e.comps.size())))
         return true;
     return false;
   }
@@ -5251,15 +5263,14 @@ bool GamedayComponent::games_known_(int64_t now_epoch) const {
       if (this->fav_off_(e))
         continue;
       ::espn::FavRead r;
-      r.answered = e.answered;
+      r.answered = e.answered_ms != 0;
       r.over = e.stale || this->fav_released_(e, now, now_epoch);
       r.same_final = e.same_final;
-      r.final_ms = e.final_ms;
       r.no_game = !e.sched.event_id.empty() && e.game.event_id != e.sched.event_id;
-      r.cups = e.comp_next > 0 && e.comp_next < (int) e.comps.size();
+      r.cups = e.cup_failed || (e.comp_next > 0 && e.comp_next < (int) e.comps.size());
       r.tbd = e.game.valid && e.game.state == GameState::PRE && e.game.time_tbd;
       r.kickoff = e.game.kickoff_epoch;
-      r.fetched_ms = e.fetched_ms;
+      r.answered_ms = e.answered_ms;
       if (!::espn::fav_known(r, now, now_epoch, SCHEDULE_INTERVAL))
         return false;
     }

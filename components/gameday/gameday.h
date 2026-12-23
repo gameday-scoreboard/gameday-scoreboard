@@ -3193,9 +3193,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     int64_t action_epoch{0};  // the last poll that found the game at its action, 0 = none
     uint32_t side_ms{0};      // the last poll while another favorite had the board
     uint8_t side_fails{0};    // those polls failed in a row (poll_timing.h, side_poll_wait_ms)
-    bool answered{false};     // a team read has worked, whatever it named
-    bool same_final{false};   // the last team read that worked named the final already here
-    uint32_t final_ms{0};     // millis() of that read
+    uint32_t answered_ms{0};  // the last team read that worked, whatever it named, 0 for none
+    bool same_final{false};   // it named the final already here
+    bool failed{false};       // a team read since then didn't work
+    bool cup_failed{false};   // soccer: one of the cup reads after it didn't
     bool solo{false};         // a button-only team (playlists.h): plays only while its button is in use
   };
   // A button-only entry that isn't the one in use: no favorite anywhere.
@@ -3251,6 +3252,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Its team read is due. released: count it as missing its next game.
   bool fav_missing_(const FavEntry &e, bool released) const;
   bool fav_team_due_(const FavEntry &e, uint32_t now, bool released) const;
+  bool fav_unsure_due_(const FavEntry &e, uint32_t now) const;
   int fav_pinned_{-1};
   bool fav_locked_{false};
   uint32_t fav_poll_ms_{0};
