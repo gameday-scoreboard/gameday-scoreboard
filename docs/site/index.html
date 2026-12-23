@@ -35,7 +35,7 @@
       "url": "https://gameday-scoreboard.com/products/game-day-scoreboard",
       "price": "199.99",
       "priceCurrency": "USD",
-      "availability": "https://schema.org/OutOfStock"
+      "availability": "https://schema.org/InStock"
     }
   }
   </script>
@@ -69,14 +69,6 @@
     footer { margin-top: 40px; font-size: 0.85rem; color: #6f7a86; }
     .demo { display: block; width: 100%; border-radius: 12px; border: 1px solid #262e38; background: #000; margin: 0 0 6px; }
     .demo-note { margin: 0 0 28px; }
-    .signup { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; }
-    .signup input[type=email] { flex: 1 1 220px; min-width: 0; font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid #262e38; background: #0b0f14; color: #e6edf3; }
-    .signup button { font: inherit; font-weight: 600; padding: 10px 18px; border-radius: 8px; border: 0; background: #f2b632; color: #0b0f14; cursor: pointer; }
-    .signup button[disabled] { opacity: 0.6; }
-    .signup[hidden] { display: none; }
-    .signup-msg { margin: 0 0 12px; }
-    .signup-msg:empty { display: none; }
-    .sr, .trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
   </style>
   <!-- Pinned with an integrity hash. To move versions: fetch the new file, compute
        sha384 (openssl dgst -sha384 -binary | openssl base64 -A) and update both. -->
@@ -92,18 +84,9 @@
   <video class="demo" src="media/demo.mp4" poster="media/demo-poster.jpg" autoplay muted loop playsinline preload="metadata"></video>
   <p class="note demo-note">What it looks like during a game: a scripted game recorded on a panel, with the real celebrations.</p>
 
-  <div class="card" id="signup">
-    <h2>Get one when they're ready</h2>
-    <p>Ready-made Game Day Scoreboards go on sale soon. Leave your email and we'll tell you the day you can order.</p>
-    <form class="signup" method="post" action="https://support.gameday-scoreboard.com/signup">
-      <input type="hidden" name="page" value="/">
-      <label for="signup-email" class="sr">Email</label>
-      <input type="email" id="signup-email" name="email" required maxlength="200" autocomplete="email" placeholder="you@example.com">
-      <button>Join the launch list</button>
-      <div class="trap" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
-    </form>
-    <p class="signup-msg" role="status" aria-live="polite"></p>
-    <p class="note">One email when it's ready to order, plus the odd launch update. Every email has an unsubscribe link. Our store on Shopify keeps the list; see <a href="/privacy/#launch-list">Privacy</a>.</p>
+  <div class="card" id="buy">
+    <h2>Get one ready-made</h2>
+    <p>Don't want to build it? The <a href="https://gameday-scoreboard.com/products/game-day-scoreboard">Game Day Scoreboard</a> comes assembled, with its power supply and this firmware already on it.</p>
   </div>
 
   <div class="card">
@@ -154,7 +137,7 @@
 
   <div class="card">
     <h2>3. Pick your team</h2>
-    <p>Once it's online, the panel shows <strong>Scan to pick a team</strong> and a QR code. Scan it with your phone's camera to open the panel's own page. If the code is gone, or you want the page on a computer, hold the button on the controller for about 1.5 seconds and let go: for 20 seconds the panel shows the code again and the page's address, like <code>gameday-2f6a70.local</code>, with a numeric one to type if that doesn't open.</p>
+    <p>Once it's online, the panel shows <strong>Scan to pick a team</strong> and a QR code. Scan it with your phone's camera to open the panel's own page. If the code is gone, or you want the page on a computer, hold the button on top of the scoreboard (on a board you built, its <strong>BOOT</strong> button) for about 1.5 seconds and let go: for 20 seconds the panel shows the code again and the page's address, like <code>gameday-2f6a70.local</code>, with a numeric one to type if that doesn't open.</p>
     <p>The page opens setup by itself. Pick <strong>Quick start</strong> or <strong>Make it yours</strong>; on a board you built, it first asks <strong>Which panels does it drive?</strong>, so click the picture that matches your panels. Setup finds your home teams and picks what the panel is for. To do it by hand instead, tap <strong>Skip setup</strong> and use these steps:</p>
     <ol>
       <li>In the <strong>Favorites</strong> card, tap <strong>Add a favorite</strong> and pick from the logos, a tab per league, or use the <strong>On now</strong> tab to add a team that's playing now. One favorite follows one team; add more and the panel takes turns.</li>
@@ -172,30 +155,5 @@
     <a href="https://app.gameday-scoreboard.com/setup/">Setup</a> &middot; <a href="/changelog/">What's new</a> &middot; <a href="/privacy/">Privacy</a> &middot; <a href="/support/">Support</a> &middot; <a href="https://discord.gg/zvCpKDwKab">Discord</a> &middot; <a href="https://support.gameday-scoreboard.com/claim">Returns and warranty</a> &middot; <a href="https://docs.gameday-scoreboard.com/fcc/">Safety and FCC</a>
   </footer>
 </main>
-<script>
-  // With JavaScript the thank-you shows in place. Without it, or if the request fails, the form posts as usual
-  // and the browser lands on a thank-you page that links back here.
-  document.querySelectorAll("form.signup").forEach(function (form) {
-    form.addEventListener("submit", function (e) {
-      if (!window.fetch || !window.URLSearchParams) return;
-      e.preventDefault();
-      var button = form.querySelector("button");
-      var msg = form.parentNode.querySelector(".signup-msg");
-      button.disabled = true;
-      fetch(form.action, { method: "POST", headers: { Accept: "application/json" }, body: new URLSearchParams(new FormData(form)) })
-        .then(function (r) { return r.json(); })
-        .then(function (j) {
-          if (j.ok) {
-            form.hidden = true;
-            msg.textContent = "You're on the list. We'll email you when it's ready to order.";
-          } else {
-            msg.textContent = j.error || "That didn't go through. Try again.";
-            button.disabled = false;
-          }
-        })
-        .catch(function () { form.submit(); });
-    });
-  });
-</script>
 </body>
 </html>
