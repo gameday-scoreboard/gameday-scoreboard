@@ -104,6 +104,7 @@ least recently used one that isn't being answered, unanswered, as ESP-IDF's
 lru_purge does. GET /_serial is {"ms", "open": connections counted,
 "served": ["GET /gameday/state?_=...", ...]}, the requests answered since the
 reset, in order.
+GET /_leagues is every league this build has, as the page names it.
 GET /_log lists the /gameday/set, /gameday/action,
 /gameday/wifi and /gameday/settings requests seen since the last reset, and
 the entity posts (/select/Effect/set and the like), which change the entity
@@ -144,16 +145,16 @@ REPO = Path(__file__).resolve().parents[2]
 WEB = Path(os.environ.get("GAMEDAY_WEB", REPO / "firmware" / "web"))
 
 # Same tables the firmware and scripts/build_web.py read.
-TEAM_RE = re.compile(r'\{League::([A-Z]+),\s*(\d+),\s*"([^"]*)",\s*"([^"]*)",\s*(\d+)\}')
+TEAM_RE = re.compile(r'\{League::(\w+),\s*(\d+),\s*"([^"]*)",\s*"([^"]*)",\s*(\d+)\}')
 TZ_RE = re.compile(r'\{"([^"]+)",\s*"([^"]+)",\s*"([^"]+)"\}')
-TEAMS = {}
-for lg, tid, abbr, name, _ in TEAM_RE.findall((REPO / "components/gameday/teams.h").read_text(encoding="utf-8")):
-    TEAMS[(lg.lower(), int(tid))] = (abbr, name)
 # kLeagues order, which is the order the firmware lists live leagues in.
 sys.path.insert(0, str(REPO / "components" / "gameday"))
-from leagues_table import leagues  # noqa: E402
+from leagues_table import leagues, switches  # noqa: E402
 
 LEAGUES = [row["key"] for row in leagues()]
+# teams.h holds the leagues that are off too.
+TEAMS = {(lg.lower(), int(tid)): (abbr, name) for lg, tid, abbr, name, _ in TEAM_RE.findall(
+    (REPO / "components/gameday/teams.h").read_text(encoding="utf-8")) if lg.lower() in LEAGUES}
 LEAGUE_SPORT = {row["key"]: row["sport"].lower() for row in leagues()}
 # leagues.h leaderboard_sport(): golf ranks a field, so its tours have no Live games.
 LEADERBOARD_SPORTS = ("golf",)
@@ -2342,6 +2343,8 @@ def selftest():
             bad += 1
             print(f"FAIL {case['name']}: status {status} {why}")
         for key, want in case["expect"].items():
+            if want == "every":
+                want = [k for k in fx["every"] if switches()[k.upper()]]
             if key == "favnames":
                 have = favnames(got["favs"])
             elif key == "favbtn":
@@ -2648,7 +2651,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _gone(self, path):
         """True when the panel is set to not answer this path; the connection closes unanswered."""
-        if path in ("/_reset", "/_log", "/_push", "/_serial"):
+        if path in ("/_reset", "/_log", "/_leagues", "/_push", "/_serial"):
             return False
         if "down" in FAIL or ("events" in FAIL and path == "/events") or time.time() < DOWN_UNTIL[0]:
             self.close_connection = True
@@ -2791,6 +2794,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._events()
         if u.path == "/_log":
             return self._json(200, LOG)
+        if u.path == "/_leagues":
+            return self._json(200, [{"key": r["key"], "tab": r["prefix"], "name": r["live_name"][0].upper() + r["live_name"][1:],
+                                     "sport": LEAGUE_SPORT[r["key"]], "games": r["key"] in GAME_LEAGUES,
+                                     "college": r["logo_dir"] == "ncaa"} for r in leagues()])
         if u.path == "/_serial":
             with CONNS_LOCK:
                 return self._json(200, {"ms": SERIAL["ms"], "open": len(CONNS), "served": list(SERVED)})

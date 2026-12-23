@@ -634,6 +634,8 @@ jobs:
           python3 scripts/psram_gap_check.py --selftest
           python3 scripts/entity_fixture.py --selftest
           python3 scripts/build_home_teams.py --selftest
+          python3 scripts/build_web.py --selftest
+          python3 scripts/switch_leagues.py --selftest
           python3 scripts/osm_golf_course.py --selftest
           python3 scripts/espn_fixture_trim.py --selftest
           python3 scripts/build_f1_circuits.py --selftest
@@ -692,31 +694,37 @@ jobs:
             echo "::error::firmware/web/bundle.js or bundle-demo.js is out of date or missing. Run python scripts/build_web.py and commit both."
             exit 1
           fi
-      - uses: actions/setup-node@v7
+      - &node
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: tests/web/package-lock.json
-      - run: npm ci
+      - &node-packages
+        run: npm ci
       # The browser comes from Playwright's download host and its system
       # libraries from Ubuntu's apt mirrors, and a DNS blip on the runner
       # failed whole runs at that step. So the browser is cached per
       # Playwright version, downloads are retried, and apt runs only when a
       # library is missing (the runner image normally has them all).
-      - name: Playwright version
+      - &playwright-version
+        name: Playwright version
         id: playwright
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-      - name: Chromium from the cache
+      - &chromium-cache
+        name: Chromium from the cache
         id: chromium-cache
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
-      - name: Download Chromium
+      - &chromium
+        name: Download Chromium
         if: steps.chromium-cache.outputs.cache-hit != 'true'
         # Headless runs use only the headless shell, so skip full Chromium.
         run: ../../scripts/retry.sh npx playwright install --only-shell chromium
-      - name: Chromium's system libraries
+      - &chromium-libraries
+        name: Chromium's system libraries
         run: |
           # Playwright checks the same way at launch: ldd on the browser and
           # its .so files.
@@ -732,6 +740,76 @@ jobs:
           fi
           echo "$missing"
           ../../scripts/retry.sh npx playwright install-deps chromium
+      - run: npm test
+
+  # The same firmware and tests with every league on, the ones an owner build
+  # leaves out included (components/gameday/league_switches.h), so a league
+  # that is off can't break unseen. Nothing waits for these three jobs, and
+  # none leaves an artifact: this firmware never reaches a panel's update.
+  every-league-build:
+    name: Build waveshare, every league on
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - &every-league
+        name: Every league on
+        working-directory: .
+        run: python3 scripts/switch_leagues.py all
+      - name: External components from the last build
+        uses: actions/cache/restore@v6
+        with:
+          path: firmware/.esphome/external_components
+          key: esphome-components-${{ env.ESPHOME_VERSION }}-${{ hashFiles('firmware/**/*.yaml') }}
+          restore-keys: esphome-components-${{ env.ESPHOME_VERSION }}-
+      - name: buildkit from a mirror, pinned
+        uses: ./.github/actions/docker-hub-mirror
+      - name: Build firmware
+        id: esphome
+        uses: esphome/build-action@v7
+        with:
+          yaml-file: firmware/gameday-waveshare.yaml
+          version: ${{ env.ESPHOME_VERSION }}
+      # Not held to the budget, which is for what owners get.
+      - name: Flash and static RAM
+        env:
+          BUILD: ${{ steps.esphome.outputs.name }}
+        run: |
+          python3 scripts/size_budget.py firmware "$BUILD" waveshare every-league.json
+          { echo "Every league on, waveshare:"; echo '```json'; cat every-league.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  every-league-host-tests:
+    name: Parser tests, every league on
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - *every-league
+      - run: |
+          make -j"$(nproc)" --output-sync=line -C tests programs
+          make -C tests
+      - name: Device page mock matches the firmware's set table
+        run: python3 tests/web/mock_device.py --selftest
+
+  every-league-web-tests:
+    name: Device page tests, every league on
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tests/web
+    steps:
+      - uses: actions/checkout@v7
+      - *every-league
+      - *node
+      - *node-packages
+      - *playwright-version
+      - *chromium-cache
+      - *chromium
+      - *chromium-libraries
       - run: npm test
 
   publish:
