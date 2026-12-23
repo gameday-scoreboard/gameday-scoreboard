@@ -4,6 +4,7 @@
 const fs = require("fs");
 const base = require("@playwright/test");
 const { expect } = base;
+const { stopClock } = require("./clock");
 
 // Answer every off-device request locally so the suite needs no network.
 // ESPN's scoreboard feeds the picker's "On now" tab and has no games unless a test routes one.
@@ -2392,7 +2393,7 @@ test("between games: weather is added from the sheet, a town is looked up, and t
   await page.locator("#townGo").click();
   await expectSet(request, { town: "75019" });
   await expect(page.locator("#wxPlace")).toHaveText("Found: Coppell, Texas");
-  await expect(page.locator("#wxRead")).toHaveText("Read a minute ago: 71°F, cloudy, high 81, low 61.");
+  await expect(page.locator("#wxRead")).toHaveText("Read a minute ago: 71°F, cloudy, high 81, low 61. Forecast from the National Weather Service.");
   await expect(row).not.toHaveClass(/\bwaiting\b/);
   await expect(row.locator("#wxBox")).toBeVisible();
 });
@@ -2419,7 +2420,7 @@ test("between games: weather's degrees, bottom line and look post their numbers"
   await expect(page.locator("#wxUnit option").first()).toHaveText("Auto (°F now)");
   await page.locator("#wxUnit").selectOption("2");
   await expectSet(request, { wxunit: "2" });
-  await expect(page.locator("#wxRead")).toHaveText("Read a minute ago: 22°C, cloudy, high 27, low 16.");
+  await expect(page.locator("#wxRead")).toHaveText("Read a minute ago: 22°C, cloudy, high 27, low 16. Forecast from the National Weather Service.");
   await page.locator("#wxUnit").selectOption("1");
   await expectSet(request, { wxunit: "1" });
   // Bottom line: takes turns to start, or stays on one of the five facts.
@@ -2474,6 +2475,10 @@ test("between games: weather with a town nobody knows waits, and removing it hid
 for (const [what, wx, words] of [
   ["a read that failed waits to try again", { read: 0, wait_s: 240 }, "Couldn't reach Open-Meteo, tries again in 4 minutes."],
   ["a read held for a live game waits for it to end", { read: -1, held: true }, "Not read yet: waiting for the game to end."],
+  ["Open-Meteo filled in", { read: 200, read_s: 60, unit: "F", temp: 71, hi: 81, lo: 61, code: 3, cond: "Cloudy", night: false, src: "open-meteo", nws: 0 },
+    "Read a minute ago: 71°F, cloudy, high 81, low 61. Forecast from Open-Meteo, since the National Weather Service didn't answer."],
+  ["a town outside the US has Open-Meteo's days", { read: 200, read_s: 60, unit: "F", temp: 71, hi: 81, lo: 61, code: 3, cond: "Cloudy", night: false, src: "open-meteo" }, "Read a minute ago: 71°F, cloudy, high 81, low 61. Forecast from Open-Meteo."],
+  ["nothing about the source on firmware that doesn't send it", { read: 200, read_s: 60, unit: "F", temp: 71, hi: 81, lo: 61, code: 3, cond: "Cloudy", night: false }, "Read a minute ago: 71°F, cloudy, high 81, low 61."],
 ]) {
   test("between games: weather says " + what, async ({ page, request }) => {
     await reset(request, { town: "75019", wxon: true, wx: Object.assign({ place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200 }, wx) });
@@ -3570,7 +3575,7 @@ test.describe("in New York", () => {
     await expect.poll(() => refused).toBe(2);  // the post and its one retry
     // From here only the test moves the clock. Three reads inside the 5 s
     // wait send nothing.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 200));
+    await stopClock(page);
     for (let i = 0; i < 3; i++) await read();
     expect(refused).toBe(2);
     expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
@@ -5547,7 +5552,7 @@ const openCounted = async (page, request) => {
   const reads = stateReads(page);
   await page.goto("/");
   await expect(page.locator("#gstate")).toHaveText("UPCOMING");
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 200));
+  await stopClock(page);
   await expect.poll(() => pageCount(page, "stateRead")).toBe(1);
   await pushed(page, request, "RSSI");
   return reads;

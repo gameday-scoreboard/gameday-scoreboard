@@ -48,9 +48,11 @@ The panel can show two or four live games at once, your favorites first, with th
 - 🌈 In **Effects**, **Colored Bursts** and **Rotozoomer** fill a 128x64 display, **Plasma Ball** is redrawn and runs faster there, and **Metaballs**, **Polar Lights**, **Sun Radiation** and **Crazy Bees** are drawn to fit the display's size
 - 🕰️ The **Clock** has a **Look** to pick under **Showing**: **Nixie tubes**, **Wall clock**, **Night dial**, **Flip cards**, **Team jersey**, **Old scoreboard** or **Ballpark sky**. It stays **Plain** until you pick one
 - 🛜 On a panel that lost its Wi-Fi, the **Game Day** hotspot's page asks only for that network's password and says why it's off. It stays open until the panel is **Back on** your network, or asks again if it **Couldn't join**
+- 🌤️ In the US, the Weather card's and Weather page's highs, lows and skies for each day now come from the National Weather Service. Open-Meteo fills in if it doesn't answer, and still has every other country
 
 ### 🐛 Fixes
 
+- ⛈️ When it's storming or raining, the weather says so: the temperature and sky now come from the weather station nearest your town instead of a forecast
 - 🔌 With **Favorites take over** on, a panel back from a power cut during your favorite's game is locked on it again right away. Until its next look for a game, it used to celebrate the other team's scores as big as yours
 - 📶 If the setup page doesn't open by itself on the panel's **Game Day** hotspot, type `192.168.4.1` in the browser: it opens the Wi-Fi setup page on every panel. On one that was set up before, it used to open the device page
 - 🔤 On a single 64x64 panel, a banner like **NCAA volleyball is over** keeps each word on one line, in smaller letters when it has to. It used to break a long word in two

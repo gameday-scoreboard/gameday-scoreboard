@@ -110,10 +110,12 @@
 #include "smart_board.h"
 #include "showing.h"
 #include "update_nudge.h"
+#include "nws.h"
 #include "weather.h"
 #include "sport_turn.h"
 #include "team_up.h"
 #include "weather_page.h"
+#include "weather_station.h"
 #include "wifi_history.h"
 #ifdef GAMEDAY_DEMO
 #include "demo.h"
@@ -1611,7 +1613,21 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t wx_backoff_ms_{0}; // the wait that failure started (poll_timing.h, the weather's own run)
   ::espn::Backoff wx_fail_;
   uint32_t wx_wait_s_() const;  // left on the weather's wait, 0 for none
-  bool wx_due_() const;      // a lookup or a forecast read is due now
+  bool wx_due_() const;      // a lookup, a forecast read or a station read is due now
+  bool wx_wanted_() const;   // something shows the town's forecast, and it may be read now
+  bool wx_waiting_() const;  // a failed lookup or forecast read waits to try again
+  bool wx_forecast_due_() const;
+  // The weather stations' reports (weather_station.h), read between
+  // forecasts for the weather now. Main loop only.
+  ::espn::WxStationReads &wx_station_{psram_object<::espn::WxStationReads>()};
+  bool wx_station_due_() const { return this->wx_forecast_.valid && this->wx_station_.due(millis()); }
+  // The forecast to show: with the nearest station's report as the weather
+  // now, when there is a fresh one.
+  ::espn::WxForecast wx_now_() const;
+  // The job's read is for the town set now, not the one before.
+  bool wx_job_current_() const { return this->job_.wx_lat == this->wx_.lat && this->job_.wx_lon == this->wx_.lon; }
+  void apply_station_job_();
+  void wx_redraw_();  // the state document and whatever shows the weather
   // A new town's reads, which go between two live polls (wx_read_may_start):
   // its lookup, or the first forecast for the place it found.
   bool wx_new_town_due_() const {
@@ -1621,6 +1637,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void start_wx_job_();
   void run_wx_job_();
   void apply_wx_job_();
+  // The National Weather Service's days for a town in the US (nws.h), on top
+  // of Open-Meteo's. Read before it when both are due, so the card changes once.
+  ::espn::NwsTown &nws_{psram_object<::espn::NwsTown>()};
+  // nws_ is about the town set now, not the one before it.
+  bool nws_here_() const { return this->nws_.lat == this->wx_.lat && this->nws_.lon == this->wx_.lon; }
+  uint8_t nws_due_();  // 1 the location lookup, 2 the forecast, 0 nothing
+  void start_nws_job_(uint8_t kind);
+  void apply_nws_job_();
+  void nws_failed_(int status, uint32_t retry_after_ms);
+  void wx_use_nws_();  // the Weather Service's days onto wx_forecast_, while they are fresh
   void wx_fields_(UpdateFields &f);
   void wx_day_tick_();
   bool wx_fahrenheit_() const;
@@ -2488,8 +2514,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool season_cut{false};  // a settings change stopped it (settings_change.h)
     // The weather (weather.h): 1 looks the town up, 2 reads the forecast,
     // 3 looks the next game's venue up, 4 reads its kickoff hour, 5 guesses
-    // the town from the panel's internet address, on this task so it never
-    // runs alongside an ESPN read.
+    // the town from the panel's internet address, 6 reads the weather
+    // stations' reports, 7 looks the town up with the National Weather
+    // Service, 8 reads its forecast (nws.h), on this task so it never runs
+    // alongside an ESPN read.
     uint8_t need_wx{0};
     std::string wx_url;
     std::string wx_town;  // the town the lookup is for
@@ -2497,8 +2525,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::WxPlace wx_place;
     ::espn::WxForecast wx_forecast;
     std::string wx_event;  // the game a kickoff read is for, and its kickoff
-    int64_t wx_at{0};
+    int64_t wx_at{0};  // for a station read, the time it started
     ::espn::WxHour wx_hour;
+    ::espn::WxStation wx_station;
+    ::espn::NwsGrid nws_grid;
+    ::espn::NwsDays nws_days;
     bool wx_ok{false};
     int wx_status{0};  // HTTP status, 0 for no answer
     uint32_t wx_retry_after_ms{0};
