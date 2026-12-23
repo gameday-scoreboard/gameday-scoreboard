@@ -55,9 +55,11 @@ The panel can show two or four live games at once, your favorites first, with th
 - 🔌 With **Favorites take over** on, a panel back from a power cut during your favorite's game is locked on it again right away. Until its next look for a game, it used to celebrate the other team's scores as big as yours
 - 📶 If the setup page doesn't open by itself on the panel's **Game Day** hotspot, type `192.168.4.1` in the browser: it opens the Wi-Fi setup page on every panel. On one that was set up before, it used to open the device page
 - 🔤 On a single 64x64 panel, a banner like **NCAA volleyball is over** keeps each word on one line, in smaller letters when it has to. It used to break a long word in two
+- 🤼 When two of your favorites play each other, the teams keep their places on the board for the whole game, and each score and the final are celebrated once. They used to swap sides every **Switch every** and celebrate again
 - 📶 On a new panel's **Game Day** hotspot, **Save** now ends on the page with the big **Open my scoreboard** button, as it already did on a panel that was set up before
 - 🐢 On a very slow connection, a read from ESPN or for a card that can't finish in time stops and is tried again, where it could run on into the next read and restart the panel, mix two reads on the board, or stop every read for minutes
 - 🕰️ Put back on the Scoreboard after more than three weeks on a page like the **Clock**, the panel reads your games right away. One that had restarted on that page could go up to 25 days without reading any
+- ⭐ On the device page, **Add a favorite** and **New playlist** wait until the page has read the panel's settings. On slow Wi-Fi, a tap before that could replace all your favorites or playlists with the new one
 
 ## v2026.12.2
 

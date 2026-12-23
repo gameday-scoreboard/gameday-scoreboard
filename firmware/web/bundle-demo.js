@@ -535,7 +535,7 @@ const homeColleges = (state) => {
           <div class="ctl"><label>Jump to the action<small>Jumps to the big moments when two favorites play at once.</small></label><button class="sw" data-set="jump" aria-label="Jump to the action"></button></div>
           <div class="ctl"><label>Score banner<small>Shows scores from your other favorites along the bottom.</small></label><button class="sw" data-set="banner" aria-label="Score banner"></button></div>
           <div id="favCtls"></div>
-          <button class="btn" id="favAdd">Add a favorite</button>
+          <button class="btn" id="favAdd" disabled>Add a favorite</button>
         </div>
       </div>
       <div class="card">
@@ -543,7 +543,7 @@ const homeColleges = (state) => {
         <div class="cbody">
           <p class="hint">Groups of favorites and sports you can switch between.</p>
           <div id="listCtls"></div>
-          <div class="actions" id="listActions"><button class="btn" id="listAdd">New playlist</button></div>
+          <div class="actions" id="listActions"><button class="btn" id="listAdd" disabled>New playlist</button></div>
         </div>
       </div>
       <div class="card">
@@ -1546,9 +1546,29 @@ const homeColleges = (state) => {
       setTimeout(() => { throw e; });
     }
   };
+  // The panel's last answer carried its settings: false until the first one,
+  // and for one from a panel that just started (fetchState).
+  const settingsRead = () => !!D && D.mode !== undefined;
+  // A dropdown, number, slider, time or day box with the focus, which a
+  // redraw skips; null for anything else.
+  const focusedBox = () => {
+    const a = document.activeElement;
+    return a && a.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") ? a : null;
+  };
   // also: settings the panel changes by itself for this post, held the same
   // way but not posted.
   const setGD = (params, also) => {
+    // Favorites and playlists post whole, so one added to a list not read yet
+    // would replace the panel's list with itself.
+    if (!settingsRead()) {
+      toast("Still reading the panel's settings. Try again in a moment.");
+      // The box gives up the focus, so the read puts the panel's value in it.
+      // The cards with a signature forget it, or they'd skip that redraw.
+      const box = focusedBox();
+      if (box) box.blur();
+      listSig = fxSig = remoteSig = "";
+      return Promise.resolve(false);
+    }
     const from = document.activeElement;
     const mine = {};
     const hold = Object.assign({}, also, params);
@@ -1576,8 +1596,7 @@ const homeColleges = (state) => {
         // a choice (a number box after Enter, a slider, time or day box after
         // a change). So the box this came from gives it up for the redraw, or
         // it would keep what the panel never got.
-        const box = from === document.activeElement
-          && from.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") && from;
+        const box = from === document.activeElement && focusedBox();
         if (box) box.blur();
         // The playlist, effect playlist and remote cards redraw only when
         // their signature changes, and they skipped the redraw the tap made
@@ -1941,8 +1960,8 @@ const homeColleges = (state) => {
     b.onclick = () => {
       const cur = S ? String(S.mode || 0) : "";
       if (cur === b.dataset.mode || (b.dataset.mode === "5" && isLive(cur))) return;
-      setGD({ mode: b.dataset.mode });
-      toast(b.firstChild.textContent);  // the name, not its line underneath
+      const name = b.firstChild.textContent;  // not its line underneath
+      setGD({ mode: b.dataset.mode }).then((ok) => { if (ok) toast(name); });
     };
   });
   // Switch every's steps, in seconds (startup.h kRotateSecondSteps, then 1 to 30 minutes).
@@ -2050,8 +2069,7 @@ const homeColleges = (state) => {
   const noFavs = () => !(S.favs || []).some((t) => t && t.id && !t.btn);
   const everyAuto = () => liveAuto() && noFavs();
   $("#liveAuto").onclick = () => {
-    setGD({ live: "" });
-    toast("Leagues follow your favorites");
+    setGD({ live: "" }).then((ok) => { if (ok) toast("Leagues follow your favorites"); });
   };
   const everyText = (s) => (s < 60 ? s + " seconds" : s > 60 ? s / 60 + " minutes" : "minute");
   const renderLiveBar = () => {
@@ -4019,6 +4037,7 @@ const homeColleges = (state) => {
   };
   const renderSettings = () => {
     if (!S) return;
+    $("#favAdd").disabled = $("#listAdd").disabled = !settingsRead();
     document.querySelectorAll(".sw[data-set]").forEach((sw) => setOn(sw, !!S[sw.dataset.set], "aria-checked"));
     favSlots = (S.favs || []).map(refKey);
     btnKeys = (S.favs || []).filter((f) => f && f.id && f.btn).map(refKey);
