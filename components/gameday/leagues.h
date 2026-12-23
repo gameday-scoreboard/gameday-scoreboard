@@ -93,7 +93,7 @@ struct LeagueInfo {
 #define LEAGUE_ROW_1(name, ...) {League::name, __VA_ARGS__},
 #define LEAGUE_ROW_0(name, ...)
 
-constexpr LeagueInfo kLeagues[] = {
+inline constexpr LeagueInfo kLeagues[] = {
     LEAGUE_ROW(NFL, "nfl", "football/nfl", "NFL", "nfl", Sport::FOOTBALL, true, false, 30)
     LEAGUE_ROW(NCAA, "ncaa", "football/college-football", "NCAAF", "ncaa", Sport::FOOTBALL, true, true, 30,
                "college football")
