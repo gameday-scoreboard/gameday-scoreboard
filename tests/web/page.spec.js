@@ -889,9 +889,7 @@ test("effect playlists: four at most, eight effects each, and none on older firm
   const fx = (e) => ({ e, p: "Default", s: 128, i: 128, w: 15 });
   const eight = Array.from({ length: 8 }, () => fx("Matrix"));
   await reset(request, { fxlists: ["A", "B", "C", "D"].map((n) => ({ n, shuffle: false, fx: n === "A" ? eight : [fx("DNA")] })) });
-  // An address saved from before Customize folded into Display still opens its cards.
-  await page.goto("/#customize");
-  await expect(page.locator("#pane-display")).toBeVisible();
+  await page.goto("/");
   const card = page.locator("#fxCard");
   await expect(card.getByRole("textbox", { name: "Effect playlist name" })).toHaveCount(4);
   await expect(card.getByRole("button", { name: "New effect playlist" })).toBeHidden();
@@ -909,10 +907,10 @@ test("effect playlists: four at most, eight effects each, and none on older firm
   await expect(card.getByRole("textbox", { name: "Effect playlist name" }).nth(1)).toHaveValue("B");
   expect(await fxPosts(request)).toEqual([]);
 
-  // Firmware without effect playlists: no card, no picker.
+  // Firmware without effect playlists: no playlists, no picker, only the effect.
   await reset(request, { fxlists: null, fxlist: null, fxlistmax: null, fxmax: null, fxwaits: null });
   await page.reload();
-  await expect(page.locator("#fxCard")).toBeHidden();
+  await expect(page.locator("#fxLists")).toBeHidden();
   await expect(page.locator("#fxPickRow")).toBeHidden();
 });
 
@@ -921,15 +919,15 @@ test("a screen reader gets each control's name, role and state", async ({ page, 
   await page.goto("/");
   await expect(page.locator("#toast")).toHaveAttribute("role", "status");
 
-  // The section tabs: Home open, the arrow keys move between them.
-  const sections = page.getByRole("tablist", { name: "Sections" });
-  await expect(sections.getByRole("tab", { selected: true })).toHaveText("Home");
-  await sections.getByRole("tab", { name: "Home" }).press("ArrowRight");
-  await expect(sections.getByRole("tab", { selected: true })).toHaveText("Teams");
-  await expect(page.getByRole("tabpanel", { name: "Teams" })).toBeVisible();
+  // The pages: links, the open one marked.
+  const pages = page.getByRole("navigation", { name: "Pages" });
+  await expect(pages.locator("[aria-current=page]")).toHaveText("Home");
+  await pages.getByRole("link", { name: "Teams" }).press("Enter");
+  await expect(pages.locator("[aria-current=page]")).toHaveText("Teams");
+  await expect(page.getByRole("region", { name: "Teams" })).toBeVisible();
   await expect(page).toHaveURL(/#teams$/);
 
-  await tab(page, "display");
+  await goTo(page, "game/line");
   await expect(page.getByRole("switch", { name: "Down and distance" })).toBeChecked();
   await expect(page.getByRole("switch", { name: "Last play" })).not.toBeChecked();
   await page.getByRole("switch", { name: "Last play" }).click();
@@ -2271,13 +2269,13 @@ test("between games: a card with nothing to show says what it needs, and its swi
   await page.goto("/");
   await tab(page, "display");
   const row = (id) => page.locator(`#cardList .xrow[data-card="${id}"]`);
-  const own = (id) => page.locator(`#pane-display .cardsw[data-card="${id}"]`);
+  const own = (id) => page.locator(`#pane-between .cardsw[data-card="${id}"]`);
   await expect(row("next")).toBeVisible();
   await expect(row("next")).not.toHaveClass(/\bwaiting\b/);
   await expect(row("next").locator(".card-hint")).toBeHidden();
 
   // The cards you make are switched where they are made, below the list.
-  await page.locator("#cardList .also").getByRole("button", { name: "Change them below" }).click();
+  await page.locator("#cardList .also").getByRole("button", { name: "Change them" }).click();
   await expect(page.locator("#cdOwnCard")).toBeInViewport();
   // No day picked, no message and no picture yet.
   await expect(own("custom").locator(".card-hint")).toHaveText("Pick its day first");
@@ -2892,7 +2890,7 @@ test("with no remote paired, Remote is one Add a remote row; a tap listens and a
   await expect(get).toHaveAttribute("target", "_blank");
   // No button settings, no status, no switch: the card isn't there.
   await expect(page.locator("#remoteCard")).toBeHidden();
-  await expect(page.locator("#pane-device details.card summary h2", { hasText: "Remote" })).toBeHidden();
+  await expect(page.locator("#pane-panel details.card summary h2", { hasText: "Remote" })).toBeHidden();
   await expect(page.locator("#remotePair")).toBeHidden();
   const paths = async () => (await entityPosts(request)).map((p) => p.path);
   expect(await paths()).not.toContain(LISTEN);
@@ -3600,7 +3598,7 @@ test("a panel size the panel never got doesn't say it's restarting, and can be p
   await expect(one).toBeDisabled();
   await expect(page.locator("#toast")).toHaveText(FAILED);
   expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
-  await expect(page.locator("#pane-device")).toBeVisible();
+  await expect(page.locator("#pane-panel")).toBeVisible();
   await expect(page.locator("#panels .panelpick:disabled")).toHaveCount(0);
   await expect(page.locator('#panels .panelpick[data-cols="2"]')).toHaveAttribute("aria-pressed", "true");
 
@@ -3614,41 +3612,18 @@ test("a panel size the panel never got doesn't say it's restarting, and can be p
 // A 128x64 owner sees no 64x64, bigger size or Serpentine wording anywhere
 // until the Panel size row is opened, and a panel set to 64x64 gets the hints.
 const visibleText = (page) => page.evaluate(() => document.body.innerText);
-const everyTab = ["board", "teams", "display", "device"];
-
-// The page keeps the apps' map: Home, Teams, (Pictures,) Display, Device, and
-// Display in the apps' four groups, with what was Customize folded in.
-test("Display holds the apps' four groups, Ticker speed in Ticker and the banner on Home", async ({ page, request }) => {
-  await reset(request, { fxlists: [{ n: "Party", shuffle: false, fx: [{ e: "Matrix", p: "Default", s: 128, i: 128, w: 15 }] }] });
-  await page.goto("/");
-  await expect(page.locator(".tabbar [role=tab]:not([hidden])")).toHaveText(["Home", "Teams", "Display", "Device"]);
-  await expect(page.locator("#tab-customize")).toHaveCount(0);
-  await expect(page.locator("#pane-board #sayCard")).toBeVisible();
-  await tab(page, "display");
-  const groups = page.locator("#pane-display .group");
-  await expect(page.locator("#pane-display .group:visible > .grouph")).toHaveText(["During a game", "Between games", "Pages", "Schedule"]);
-  const cardsIn = (name) => groups.filter({ has: page.locator(".grouph", { hasText: name }) }).locator(".card:visible > h2");
-  await expect(cardsIn("During a game")).toHaveText(["Games on screen", "Ticker", "Live pictures", "Team records", "Celebrations"]);
-  await expect(cardsIn("Between games")).toHaveText(["Cards", "Message card", "Pictures", "Date countdown"]);
-  await expect(cardsIn("Pages")).toHaveText(["Effect playlists", "Flights"]);
-  await expect(cardsIn("Schedule")).toHaveText(["Night schedule", "Game-day wake", "After the game"]);
-  // Ticker speed is the Ticker card's first row.
-  const ticker = groups.locator(".card").filter({ has: page.locator("h2", { hasText: "Ticker" }) });
-  await expect(ticker.getByRole("slider", { name: "Ticker speed" })).toBeVisible();
-  // What plays when is only for a panel with a picture library.
-  await expect(page.locator("#whenGroup")).toBeHidden();
-});
+const everyPage = ["home", "before", "game", "after", "between", "night", "screens", "teams", "panel"];
 
 test("a 128x64 panel shows no 64x64 or bigger size wording until Panel size is opened", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  for (const t of everyTab) {
+  for (const t of everyPage) {
     await tab(page, t);
     await expect(page.locator("#pane-" + t)).toBeVisible();
     const text = await visibleText(page);
     for (const w of ["64x64", "256x64", "128x128", "Serpentine", "Layout", "One game, full screen", "Game + other scores"]) expect(text, "tab " + t).not.toContain(w);
   }
-  await expect(page.locator("#matrixCard summary h2")).toHaveText("Panel size");
+  await expect(page.locator("#matrixCard .secn")).toHaveText("Panel size");
   await expect(page.locator("#v-size")).toHaveText("128x64");
   await expect(page.locator(".only64")).toHaveCount(2);
   for (const n of await page.locator(".only64").all()) await expect(n).toBeHidden();
@@ -4382,7 +4357,7 @@ test("Reboot says it's restarting and reloads when the panel is back", async ({ 
   const restarting = "Restarting. This page reconnects when the panel is back.";
   await expect(page.locator("#gone")).toHaveText(restarting);
   await expect(page.locator("#board")).toHaveClass(/dim/);
-  await expect(page.locator("#pane-board")).toBeVisible();
+  await expect(page.locator("#pane-home")).toBeVisible();
 
   // Down for a few seconds, then back: the page reloads on its own.
   await reset(request, {}, ["down"]);
@@ -4410,8 +4385,8 @@ test("both resets say the panel restarts into setup and the page stops reading i
     + " This page opens again by itself once the panel is back on this Wi-Fi.");
   await expect(page.locator("#board")).toHaveClass(/dim/);
   // The page goes to the Home tab, where that line is.
-  await expect(page.locator("#pane-board")).toBeVisible();
-  await expect(page.locator("#pane-device")).toBeHidden();
+  await expect(page.locator("#pane-home")).toBeVisible();
+  await expect(page.locator("#pane-panel")).toBeHidden();
 
   await page.reload();
   await tab(page, "device");
@@ -4529,7 +4504,7 @@ test("Show on panel puts the FCC information on the panel", async ({ page, reque
   await page.goto("/");
   await tab(page, "device");
   // It sits folded shut at the bottom of the Device tab, under the untitled card of resets.
-  const cards = page.locator("#pane-device .grid > .card");
+  const cards = page.locator("#pane-panel .grid > .card");
   await expect(cards.last()).toHaveId("fccCard");
   await expect(cards.nth(-2)).toHaveClass(/dangercard/);
   await expect(cards.nth(-2).locator("h2")).toHaveCount(0);
@@ -4549,7 +4524,7 @@ test("the Device tab's rarely used cards are folded shut, each with a line on wh
   await reset(request);
   await page.goto("/");
   await tab(page, "device");
-  const folds = page.locator("#pane-device details.card");
+  const folds = page.locator("#pane-panel details.card");
   await expect(folds.locator("summary h2")).toHaveText(["Setup", "Game events", "Wi-Fi networks", "Remote", "Panel size", "Diagnostics", "FCC information"]);
   for (const d of await folds.all()) expect(await d.evaluate((n) => n.open)).toBe(false);
   await expect(page.locator("#setupCard .fsum")).toHaveText("Time zone, startup, backup");
@@ -4829,21 +4804,17 @@ test("on firmware without the live screen the board names the page the panel sho
 test("on a page other than the Scoreboard, the sports parts of Home fold into one line", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  const sports = page.locator("#sportsHome");
+  const sports = page.locator("#followLine");
   const fold = page.locator("#sportsFold");
-  await expect(page.locator("#modes")).toBeVisible();
-  await expect(page.locator("#favbar")).toBeVisible();
+  await expect(sports).toHaveText(/^None of your teams are playing.*Change$/);
   await expect(fold).toBeHidden();
   const pages = [["Weather", "Weather"], ["Flights", "Flights"],
     ["Clock", "the clock"], ["Effects", "an effect"], ["Smart board", "the Smart board"]];
   for (const [name, words] of pages) {
     await request.post("/select/Select%20Page/set?option=" + encodeURIComponent(name));
     await expect(fold).toBeVisible();
-    await expect(page.locator("#sportsFoldText")).toHaveText("Your teams and Live games wait down here while " + words + " is up.");
+    await expect(page.locator("#sportsFoldText")).toHaveText("Your teams and Live games wait while " + words + " is up.");
     await expect(sports).toBeHidden();
-    await expect(page.locator("#modes")).toBeHidden();
-    await expect(page.locator("#favName")).toBeHidden();
-    await expect(page.getByText("None of your teams are playing")).toBeHidden();
   }
   // Every page's Showing card is free of the old "stays up" filler
   for (const id of ["#fxCtls", "#sbCtls", "#flCtls", "#wxpCtls"])
@@ -4853,8 +4824,7 @@ test("on a page other than the Scoreboard, the sports parts of Home fold into on
   await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/select/Select%20Page/set", q: { option: "Scoreboard" } });
   await expectPage(page, "Scoreboard");
   await expect(fold).toBeHidden();
-  await expect(page.locator("#modes")).toBeVisible();
-  await expect(page.locator("#favbar")).toBeVisible();
+  await expect(sports).toBeVisible();
 });
 
 test("a live game on the board gives way to the page the panel shows", async ({ page, request }) => {
@@ -6305,10 +6275,8 @@ test("flights: with no town the card points to Weather", async ({ page, request 
   await expect(page.locator("#flHome")).toBeHidden();
   const go = page.getByRole("button", { name: "Set your town in Weather first" });
   await expect(go).toBeVisible();
-  // The Weather card is off, so the sheet that adds it opens on Display.
   await go.click();
-  await expect(page.locator("#pane-display")).toBeVisible();
-  await expect(page.locator(".lsheet").getByRole("button", { name: "Add Weather" })).toBeVisible();
+  await expect(page.locator("#town")).toBeFocused();
 });
 
 test("a town typed and not looked up yet outlasts a setting changed beside it and a failed look up", async ({ page, request }) => {
@@ -7954,7 +7922,7 @@ test("Keep score: a cornhole game, from picking it to the next one", async ({ pa
   // Back leaves the game on; Home says so, first thing
   await keepTap(page, "Back");
   await expect(keeper(page)).toBeHidden();
-  expect(await page.locator("#pane-board > :first-child").getAttribute("id")).toBe("keepCard");
+  expect(await page.locator("#pane-home > :first-child").getAttribute("id")).toBe("keepCard");
   await page.getByRole("button", { name: "Back to your game, 0 to 0" }).click();
   await keepTap(page, "Options");
   await keepTap(page, "Stop keeping score");

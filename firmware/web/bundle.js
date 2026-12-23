@@ -6713,17 +6713,18 @@ ${NOW.show}
   };
   let found = [];
   const findDraw = () => {
-    const words = $("#findQ").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const plain = (t) => t.toLowerCase().replace(/[-']/g, "");
+    const words = plain($("#findQ").value).trim().split(/\s+/).filter(Boolean);
     const list = $("#findList");
     list.textContent = "";
     let hits = words.length ? found.map((f) => {
-      const name = f.name.toLowerCase();
-      const rest = (f.words + " " + f.where).toLowerCase();
+      const name = plain(f.name);
+      const rest = plain(f.words + " " + f.where);
       let n = 0;
       for (const w of words) {
         if (name.startsWith(w)) n += 6;
         else if (name.includes(w)) n += 4;
-        else if (rest.split(/[^a-z0-9-]+/).some((x) => x.startsWith(w))) n += 2;
+        else if (rest.split(/[^a-z0-9]+/).some((x) => x.startsWith(w))) n += 2;
         else return null;
       }
       return [n + (f.top ? 1 : 0), f];

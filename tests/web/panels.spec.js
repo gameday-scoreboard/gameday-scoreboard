@@ -114,9 +114,9 @@ test("arriving from another panel's page opens its tab and knows its panels", as
   net["8.8.8.8"] = panel("8.8.8.8", "gameday-000001", "Outside");
   await reset(request, {});  // this panel has heard nobody
   await page.goto("/#device;p=192.168.1.22,8.8.8.8,evil.com");
-  await expect(page.locator("#pane-device")).toBeVisible();
+  await expect(page.locator("#pane-panel")).toBeVisible();
   await expect(page.locator("#pansPill")).toHaveText("2 panels");
-  expect(new URL(page.url()).hash).toBe("#device");
+  expect(new URL(page.url()).hash).toBe("#panel");
   // Only addresses a home network uses are asked.
   expect(asked.filter((a) => !a.includes("192.168.1.22"))).toEqual([]);
 });
@@ -249,7 +249,7 @@ test("No thanks is asked once, and leaves a neighbor's panel alone", async ({ pa
   await expect(offer(page).getByRole("heading")).toHaveText("OK, each panel stays on its own");
   expect(posts(asked)).toEqual([`POST ${KITCHEN}/gameday/panels?teamask=0`]);
   await page.locator("#tab-teams").click();
-  await page.locator("#tab-board").click();
+  await page.locator("#tab-home").click();
   await expect(offer(page)).toBeHidden();
   // Still in the panel list, for later.
   await open(page);
