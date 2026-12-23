@@ -344,10 +344,8 @@ bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead 
     const std::string &s;
     size_t at{0};
     explicit StringSource(const std::string &str) : s(str) {}
-    int read() override { return at < s.size() ? (unsigned char) s[at++] : -1; }
-    size_t readBytes(char *dst, size_t n) override {
-      size_t k = std::min(n, s.size() - at);
-      memcpy(dst, s.data() + at, k);
+    size_t next_block(char *buf, size_t n) override {
+      const size_t k = s.copy(buf, n, at);
       at += k;
       return k;
     }
@@ -355,25 +353,25 @@ bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead 
   return parse_season_from(src, our_team_id, out);
 }
 
-bool parse_geocode_from(WxSource &input, WxPlace &out) { return parse_geocode(input, out); }
-bool parse_where_from(WxSource &input, WxPlace &out) { return parse_where(input, out); }
-bool parse_forecast_from(WxSource &input, WxForecast &out, WxUtcOffset offset) {
+bool parse_geocode_from(ByteSource &input, WxPlace &out) { return parse_geocode(input, out); }
+bool parse_where_from(ByteSource &input, WxPlace &out) { return parse_where(input, out); }
+bool parse_forecast_from(ByteSource &input, WxForecast &out, WxUtcOffset offset) {
   return parse_forecast(input, out, offset);
 }
-bool parse_hour_from(WxSource &input, WxHour &out) { return parse_hour(input, out); }
-bool parse_sky_from(WxSource &input, float home_lat, float home_lon, float radius_km, Sky &out) {
+bool parse_hour_from(ByteSource &input, WxHour &out) { return parse_hour(input, out); }
+bool parse_sky_from(ByteSource &input, float home_lat, float home_lon, float radius_km, Sky &out) {
   return parse_sky(input, home_lat, home_lon, radius_km, out);
 }
-bool parse_route_from(WxSource &input, Route &out) { return parse_route(input, out); }
-bool parse_iss_from(WxSource &input, Iss &out) { return parse_iss(input, out); }
-bool parse_f1_weekend_from(WxSource &input, int64_t now, F1Weekend &out) { return parse_f1_weekend(input, now, out); }
-bool parse_f1_order_from(WxSource &input, F1Order &out) { return parse_f1_order(input, out); }
-bool parse_f1_status_from(WxSource &input, F1Status &out) { return parse_f1_status(input, out); }
-bool parse_f1_stat_from(WxSource &input, F1Stat &out) { return parse_f1_stat(input, out); }
-bool parse_ufc_card_from(WxSource &input, UfcCard &out) { return parse_ufc_card(input, out); }
-bool parse_ufc_bout_from(WxSource &input, uint32_t bout, UfcBoutInfo &out) { return parse_ufc_bout(input, bout, out); }
-bool parse_ufc_result_from(WxSource &input, uint32_t bout, UfcResult &out) { return parse_ufc_result(input, bout, out); }
-bool parse_ufc_tape_from(WxSource &input, uint32_t fighter, UfcTape &out) {
+bool parse_route_from(ByteSource &input, Route &out) { return parse_route(input, out); }
+bool parse_iss_from(ByteSource &input, Iss &out) { return parse_iss(input, out); }
+bool parse_f1_weekend_from(ByteSource &input, int64_t now, F1Weekend &out) { return parse_f1_weekend(input, now, out); }
+bool parse_f1_order_from(ByteSource &input, F1Order &out) { return parse_f1_order(input, out); }
+bool parse_f1_status_from(ByteSource &input, F1Status &out) { return parse_f1_status(input, out); }
+bool parse_f1_stat_from(ByteSource &input, F1Stat &out) { return parse_f1_stat(input, out); }
+bool parse_ufc_card_from(ByteSource &input, UfcCard &out) { return parse_ufc_card(input, out); }
+bool parse_ufc_bout_from(ByteSource &input, uint32_t bout, UfcBoutInfo &out) { return parse_ufc_bout(input, bout, out); }
+bool parse_ufc_result_from(ByteSource &input, uint32_t bout, UfcResult &out) { return parse_ufc_result(input, bout, out); }
+bool parse_ufc_tape_from(ByteSource &input, uint32_t fighter, UfcTape &out) {
   return parse_ufc_tape(input, fighter, out);
 }
 

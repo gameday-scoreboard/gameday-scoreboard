@@ -8239,8 +8239,7 @@ static void test_golf() {
       const std::string &s;
       size_t at{0};
       explicit Src(const std::string &str) : s(str) {}
-      int read() override { return at < s.size() ? (unsigned char) s[at++] : -1; }
-      size_t readBytes(char *dst, size_t n) override {
+      size_t next_block(char *dst, size_t n) override {
         size_t k = std::min(n, s.size() - at);
         memcpy(dst, s.data() + at, k);
         at += k;
@@ -10431,11 +10430,10 @@ static void test_weather() {
   CHECK(!parse_where(json, p));
   json = "<html>";
   CHECK(!parse_where(json, p));
-  // The firmware's entry points read through a WxSource, a byte at a time.
-  struct StringSource : WxSource {
+  // The firmware's entry points read through a ByteSource, a byte at a time.
+  struct StringSource : ByteSource {
     explicit StringSource(const std::string &s) : s(s) {}
-    int read() override { return pos < s.size() ? (unsigned char) s[pos++] : -1; }
-    size_t readBytes(char *dst, size_t n) override {
+    size_t next_block(char *dst, size_t n) override {
       size_t take = std::min(n, s.size() - pos);
       memcpy(dst, s.data() + pos, take);
       pos += take;

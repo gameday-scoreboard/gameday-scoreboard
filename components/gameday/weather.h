@@ -528,17 +528,9 @@ inline bool wx_roll_day(WxForecast &f, int32_t today) {
 // socket (gameday.cpp). They are compiled once for it, in espn_parse.cpp:
 // instantiated in gameday.cpp, their literal pools landed out of reach of
 // their code and the link failed.
-class WxSource {
- public:
-  virtual int read() = 0;
-  virtual size_t readBytes(char *dst, size_t n) = 0;
-
- protected:
-  ~WxSource() = default;
-};
-bool parse_geocode_from(WxSource &input, WxPlace &out);
-bool parse_where_from(WxSource &input, WxPlace &out);
-bool parse_forecast_from(WxSource &input, WxForecast &out, WxUtcOffset offset = nullptr);
+bool parse_geocode_from(ByteSource &input, WxPlace &out);
+bool parse_where_from(ByteSource &input, WxPlace &out);
+bool parse_forecast_from(ByteSource &input, WxForecast &out, WxUtcOffset offset = nullptr);
 
 // ---- The kickoff forecast ------------------------------------------------------
 
@@ -699,7 +691,7 @@ template<typename TInput> bool parse_hour(TInput &input, WxHour &out) {
   out = w;
   return true;
 }
-bool parse_hour_from(WxSource &input, WxHour &out);
+bool parse_hour_from(ByteSource &input, WxHour &out);
 
 // Whether the next game gets a forecast of the panel's own: before the start
 // with a real kickoff time, in a sport played outside (football, baseball,
