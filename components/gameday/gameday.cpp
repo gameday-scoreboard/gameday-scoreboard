@@ -2967,9 +2967,13 @@ void GamedayComponent::take_fav_read_(int index, GameSnapshot &g, bool team_read
     this->mark_good_poll_();
   else if (fx.clear_backoff)
     this->clear_backoff_();
-  // Two favorites playing each other: this read is the other one's too.
+  // Two favorites playing each other: this read is the other one's too. Not
+  // the board's while the owner's delay is on: that one gets its own reads
+  // when they are due (tv_tick_).
+  const FavEntry *held = shown || this->fav_shown_ < 0 || this->tv_delay() == 0 ? &e : &this->fav_[this->fav_shown_];
   for (auto &o : this->fav_) {
-    if (&o == &e || o.team->league != e.team->league || !o.game.valid || o.game.event_id != e.game.event_id)
+    if (&o == &e || &o == held || o.team->league != e.team->league || !o.game.valid ||
+        o.game.event_id != e.game.event_id)
       continue;
     if (e.game.state == GameState::POST && o.game.state != GameState::POST)
       o.final_epoch = tnow;
