@@ -2814,6 +2814,7 @@ void GamedayComponent::fav_no_event_(FavEntry &e, bool shown, int64_t now_epoch)
     this->misses_ = 0;
   ::espn::reset_in_place(e.game);
   e.final_epoch = 0;
+  e.same_final = false;
   if (shown)
     ::espn::reset_in_place(this->game_);
   bool switched = this->fav_choose_(now_epoch);
@@ -2915,6 +2916,11 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
   const GameSnapshot &old = j.game;
   this->goal_holds_.update(e.game);
   this->stories_.read(e.game, millis());
+  if (j.need_schedule) {
+    e.same_final = old.valid && old.event_id == e.game.event_id && old.state == GameState::POST &&
+                   e.game.state == GameState::POST;
+    e.final_ms = now;
+  }
   // A refresh that came back with the same final backs off instead of
   // retrying every minute: six hours when the look-ahead found no game in the
   // coming days, 15 minutes when a read failed or the league does not look
@@ -5247,6 +5253,8 @@ bool GamedayComponent::games_known_(int64_t now_epoch) const {
       ::espn::FavRead r;
       r.answered = e.answered;
       r.over = e.stale || this->fav_released_(e, now, now_epoch);
+      r.same_final = e.same_final;
+      r.final_ms = e.final_ms;
       r.no_game = !e.sched.event_id.empty() && e.game.event_id != e.sched.event_id;
       r.cups = e.comp_next > 0 && e.comp_next < (int) e.comps.size();
       r.tbd = e.game.valid && e.game.state == GameState::PRE && e.game.time_tbd;

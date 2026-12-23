@@ -60,20 +60,25 @@ inline bool fav_tried_before(uint32_t a, uint32_t b, uint32_t now) {
 // What the panel has read about a favorite's game.
 struct FavRead {
   bool answered{false};  // a team read has worked
-  bool over{false};      // its game is done and gone: the next one isn't read yet
+  bool over{false};      // its game is done and gone
+  bool same_final{false};  // and a team read since then named that final again
   bool no_game{false};   // the team read named a game whose own read hasn't worked
   bool cups{false};      // soccer: a cup is still to be asked for a sooner game
   bool tbd{false};       // the game has no start time yet
   int64_t kickoff{0};
   uint32_t fetched_ms{0};  // the last team read
+  uint32_t final_ms{0};    // the last one that named the same final
 };
 
 // Whether the panel can say if the favorite is playing now or soon: not
 // before its team read, with half an hour for a late one, and not on the day
-// of a game whose start isn't set.
+// of a game whose start isn't set. ESPN keeps a football final as the team's
+// next game for days: a read that names it again says nothing is on.
 inline bool fav_known(const FavRead &r, uint32_t now_ms, int64_t now, uint32_t refresh_ms) {
-  if (!r.answered || r.over || r.no_game || r.cups ||
-      now_ms - r.fetched_ms >= refresh_ms + 30u * 60u * 1000u)
+  const uint32_t late_ms = refresh_ms + 30u * 60u * 1000u;
+  if (!r.answered || r.no_game || r.cups || now_ms - r.fetched_ms >= late_ms)
+    return false;
+  if (r.over && (!r.same_final || now_ms - r.final_ms >= late_ms))
     return false;
   return !r.tbd || r.kickoff - now > 24 * 3600 || now - r.kickoff > 24 * 3600;
 }

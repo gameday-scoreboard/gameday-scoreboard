@@ -3192,6 +3192,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t side_ms{0};      // the last poll while another favorite had the board
     uint8_t side_fails{0};    // those polls failed in a row (poll_timing.h, side_poll_wait_ms)
     bool answered{false};     // a team read has worked, whatever it named
+    bool same_final{false};   // the last team read that worked named the final already here
+    uint32_t final_ms{0};     // millis() of that read
     bool solo{false};         // a button-only team (playlists.h): plays only while its button is in use
   };
   // A button-only entry that isn't the one in use: no favorite anywhere.

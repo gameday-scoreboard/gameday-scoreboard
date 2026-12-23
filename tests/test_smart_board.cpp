@@ -314,6 +314,14 @@ static void test_games_known() {
   FavRead b = r;
   b.over = true;
   CHECK(!fav_known(b, 10 * min, now, six));
+  // ESPN still names Sunday's football final: nothing is on, while that
+  // answer is no older than a team read may be
+  b.same_final = true;
+  b.final_ms = 9 * min;
+  CHECK(fav_known(b, 10 * min, now, six));
+  b.fetched_ms = 9 * min + six;  // tried again since, with no answer
+  CHECK(fav_known(b, 9 * min + six + 29 * min, now, six));
+  CHECK(!fav_known(b, 9 * min + six + 30 * min, now, six));
   b = r;
   b.no_game = true;
   CHECK(!fav_known(b, 10 * min, now, six));
