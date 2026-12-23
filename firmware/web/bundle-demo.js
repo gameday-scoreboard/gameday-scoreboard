@@ -584,7 +584,7 @@ const homeColleges = (state) => {
             <option value="off">Off</option><option value="split">Split the games</option><option value="same">Same games</option>
           </select></div>
           <div id="teamOn" hidden>
-            <p class="hint" id="teamNone">No other panel heard yet. Turn Team up on there too. If it is on, the Wi-Fi may be keeping them apart.</p>
+            <p class="hint" id="teamNone">No other panel heard yet. Turn Team up on there too, with the same Team word or none. If they match, the Wi-Fi may be keeping them apart.</p>
             <div id="teamList" aria-live="off"></div>
             <label class="fl" for="teamWord">Team word<small>Optional, for Wi-Fi you share with neighbors or other bars. Only panels with the same word team up.</small></label>
             <div id="teamWordNew">
@@ -8639,7 +8639,7 @@ const homeColleges = (state) => {
     if (offer.said === "on") {
       $("#toTitle").textContent = "Your panels are a team now";
       $("#toText").textContent = heard ? "Change it any time on the Teams tab."
-        : late ? "They haven't heard each other yet. Your Wi-Fi may keep devices apart: the Teams tab says when they do."
+        : late ? "They haven't heard each other yet. If the others have a Team word, set the same one on the Teams tab. If not, your Wi-Fi may keep devices apart."
           : "They find each other in a few seconds.";
       if (show && heard) {
         acts.append(offerBtn("Show me " + show.what, "primary", async () => {
