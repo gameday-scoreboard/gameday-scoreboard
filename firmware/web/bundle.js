@@ -444,6 +444,10 @@ const homeColleges = (state) => {
             <div class="pgrow"><input type="text" id="ptTown" maxlength="40" placeholder="ZIP code or town" autocomplete="off" aria-label="Town or ZIP code"><button class="btn primary" id="ptGo">Show weather</button></div></div>
         </div>
         <div class="ctl" id="takeRow" hidden><label>Games take over<small>When one of your teams plays, the game takes the panel near its start, and this page comes back after the final.</small></label><button class="sw" data-set="takeover" aria-label="Games take over"></button></div>
+        <div id="clkCtls" hidden>
+          <div class="pgsub">Look</div>
+          <div class="chips pgchips" id="clkLookChips" role="group" aria-label="Clock look"></div>
+        </div>
         <div id="flCtls" hidden>
           <div class="pgsub">Look</div>
           <div class="looktiles" id="flLookChips" role="group" aria-label="Flights look"></div>
@@ -1306,7 +1310,7 @@ const homeColleges = (state) => {
       return ((S && S.cards) || []).map((c) => (pairs.has(c.id) ? Object.assign({}, c, { on: pairs.get(c.id) === "1" }) : c));
     },
     cdname: String, cddate: (v) => (v === "none" ? "" : v),
-    town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number, wxlook: Number,
+    town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number, wxlook: Number, clklook: Number,
     leaderboards: (v) => {
       const m = lbParse(S && S.leaderboards);
       for (const [sport, keys] of lbParse(v)) m.set(sport, keys);
@@ -2646,6 +2650,10 @@ const homeColleges = (state) => {
   const flLookHome = lookTiles($("#flLookChips"),
     [[1, "Radar", [FL_LOOKS[0]]], [2, "Out the window", [FL_LOOKS[1]]], [3, "Flight board", [FL_LOOKS[2]]], [4, "The trip", [FL_LOOKS[3]]], [0, "Take turns", FL_LOOKS]],
     () => S.fllook || 0, (v) => setGD({ fllook: v }));
+  // The live picture above shows each one as it's picked (clock_look.h's numbers)
+  const clkLook = chipRow($("#clkLookChips"),
+    [[0, "Plain"], [1, "Nixie tubes"], [2, "Wall clock"], [3, "Night dial"], [4, "Flip cards"], [5, "Team color"], [6, "Old scoreboard"], [7, "Ballpark sky"]],
+    () => S.clklook || 0, (v) => setGD({ clklook: v }));
   const flEmptyHome = chipRow($("#flEmptyChips"), [[0, "Look farther out"], [1, "Show the weather"], [2, "Show the clock"]],
     () => S.flempty || 0, (v) => setGD({ flempty: v }));
   let flRadHome = null, flRadUnit = "";
@@ -2734,6 +2742,7 @@ const homeColleges = (state) => {
       $("#takeBackNow").textContent = "Back to " + back + " now";
       $("#takeBackNow").onclick = () => post(byName["Select Page"] || "select/Select Page", "set", { option: back });
     }
+    clkLook();
     const box = $("#pageTown");
     box.hidden = S.town === undefined || !(wx || fl);  // firmware from before the town
     if (box.hidden) return;
@@ -5293,6 +5302,7 @@ const homeColleges = (state) => {
     { name: "Select Page", into: "#showCtls", label: "Showing", tiles: true, onValue: (v) => {
       $("#fxCtls").hidden = v !== "Effects";
       $("#sbCtls").hidden = v !== "Smart board";
+      $("#clkCtls").hidden = v !== "Clock" || !S || S.clklook === undefined;  // firmware from before the looks
       $("#flCtls").hidden = v !== "Flights";
       $("#wxpCtls").hidden = v !== "Weather";
       renderPageSetup();

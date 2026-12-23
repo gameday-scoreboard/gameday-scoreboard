@@ -7952,6 +7952,41 @@ void GamedayComponent::weather_view(::espn::WxPageView &v, int w, int h) const {
   ::espn::wx_page_compose(in, this->wx_forecast_, v);
 }
 
+// The time for the Clock page's looks (clock_looks.h), with what two of them
+// follow: the first favorite's color, and when the sun rises and sets.
+// False until the clock is set.
+bool GamedayComponent::clock_now(::espn::ClkNow &t) const {
+  const ESPTime now = this->time_->now();
+  if (!now.is_valid())
+    return false;
+  t.hour = now.hour;
+  t.minute = now.minute;
+  t.second = now.second;
+  t.wday = now.day_of_week - 1;
+  t.month = now.month;
+  t.mday = now.day_of_month;
+  // Favorite #1 as fallback_team_() has it, by its schedule's color; a panel
+  // on Live games has read only the one team's schedule.
+  const std::string *color = &this->schedule_.team_color;
+  if (this->favorites_mode_()) {
+    for (const auto &e : this->fav_)
+      if (!e.solo) {
+        color = &e.sched.team_color;
+        break;
+      }
+  }
+  // No color until ESPN's first read: the look has one of its own
+  t.team = color->empty() ? 0 : ::espn::clock_color(true, ::espn::parse_color(*color));
+  const ::espn::WxForecast &f = this->wx_forecast_;
+  const int32_t day = ::espn::wx_days_from_civil(now.year, now.month, now.day_of_month) - f.day0;
+  if (f.valid && day >= 0 && day < (int32_t) ::espn::kWxSunDays && f.sunrise[day] != ::espn::kWxNoSun &&
+      f.sunset[day] > f.sunrise[day]) {
+    t.sunrise = f.sunrise[day];
+    t.sunset = f.sunset[day];
+  }
+  return true;
+}
+
 void GamedayComponent::other_scores_view(::espn::OtherView &v) const {
   v.n = 0;
   if (!this->favorites_mode_() || !this->clock_set_() || this->time_ == nullptr)
@@ -10134,6 +10169,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["wxunit"] = this->wx_.unit;
   doc["wxline"] = this->wx_page_.line;
   doc["wxlook"] = ::espn::wx_look_from_stored(this->wx_page_.look);
+  doc["clklook"] = this->wake_.clock_look;
   // Every leaderboard sport's leagues, "golf:pga,lpga", and the leagues the
   // page and the apps draw as chips. lbleagues has its own key so the backup
   // never copies the list (settings_doc.h settings_from_state).
@@ -13820,6 +13856,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::TAKEOVER:
         wake.notake = op.on ? 0 : 1;
+        break;
+      case ::espn::SetKind::CLOCK_LOOK:
+        wake.clock_look = (uint8_t) op.value;
         break;
       case ::espn::SetKind::FL_RADIUS:
         fl.rad = (uint8_t) op.value;

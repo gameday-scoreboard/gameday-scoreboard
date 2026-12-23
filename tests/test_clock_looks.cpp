@@ -1,0 +1,369 @@
+// Host tests for the Clock page's looks (components/gameday/clock_looks.h) at
+// each screen size: nothing is drawn outside the picture, a look coming up
+// covers every pixel another page left, a digit that has changed leaves
+// nothing of the old one behind, and the hands, bulbs and bars are where the
+// time puts them. Places and colors are worked out by hand from the dial's
+// size and the clock. Build with `make` in tests/.
+#include "clock_looks.h"
+
+#include <cstdio>
+#include <vector>
+
+using namespace espn;
+
+static int failed = 0, checked = 0;
+#define CHECK(cond, ...) \
+  do { \
+    checked++; \
+    if (!(cond)) { \
+      failed++; \
+      printf("FAIL %s:%d: ", __FILE__, __LINE__); \
+      printf(__VA_ARGS__); \
+      printf("\n"); \
+    } \
+  } while (0)
+
+static const int kSizes[5][2] = {{64, 64}, {128, 64}, {128, 128}, {192, 64}, {256, 64}};
+static const char *const kNames[kClkLooks] = {"plain", "nixie", "wall", "night", "flip", "team", "bulbs", "sky"};
+
+// A picture with a margin of marked pixels all round, so a write outside it
+// shows, and rows longer than the picture, as LVGL's buffers can have.
+constexpr int kMargin = 8;
+constexpr uint16_t kMark = 0xBEEF;
+struct Screen {
+  std::vector<uint16_t> mem;
+  ClkFrame f;
+  ClkKeep k;
+  Screen(int w, int h, uint16_t fill) : mem((size_t) (w + 2 * kMargin) * (size_t) (h + 2 * kMargin), kMark) {
+    this->f.w = w;
+    this->f.h = h;
+    this->f.stride = w + 2 * kMargin;
+    this->f.px = this->mem.data() + kMargin * this->f.stride + kMargin;
+    this->fill(fill);
+  }
+  ~Screen() {
+    psram_free(this->k.digits.d);
+    psram_free(this->k.small.d);
+    psram_free(this->k.back);
+  }
+  Screen(const Screen &) = delete;
+  Screen &operator=(const Screen &) = delete;
+  void fill(uint16_t v) {
+    for (int y = 0; y < this->f.h; y++)
+      for (int x = 0; x < this->f.w; x++)
+        this->f.px[y * this->f.stride + x] = v;
+  }
+  uint16_t at(int x, int y) const { return this->f.px[y * this->f.stride + x]; }
+  bool margin_kept() const {
+    for (int y = -kMargin; y < this->f.h + kMargin; y++)
+      for (int x = -kMargin; x < this->f.w + kMargin; x++)
+        if ((x < 0 || y < 0 || x >= this->f.w || y >= this->f.h) && this->f.px[y * this->f.stride + x] != kMark)
+          return false;
+    return true;
+  }
+  // How many pixels differ, and the first
+  int differs(const Screen &o, int &fx, int &fy) const {
+    int n = 0;
+    for (int y = 0; y < this->f.h; y++)
+      for (int x = 0; x < this->f.w; x++)
+        if (this->at(x, y) != o.at(x, y) && n++ == 0) {
+          fx = x;
+          fy = y;
+        }
+    return n;
+  }
+};
+static int red(uint16_t c) { return (c >> 11) * 255 / 31; }
+static int green(uint16_t c) { return (c >> 5 & 63) * 255 / 63; }
+static int blue(uint16_t c) { return (c & 31) * 255 / 31; }
+
+// Seconds into Wednesday, Dec 23, 2026, and how far into that second. The
+// panel had been up 100 s at midnight.
+static ClkNow when(int second, int into = 0) {
+  ClkNow t;
+  const int day = second / 86400;
+  second %= 86400;
+  t.hour = second / 3600;
+  t.minute = second / 60 % 60;
+  t.second = second % 60;
+  t.sec_ms = 100000 + (uint32_t) (day * 86400 + second) * 1000;
+  t.ms = t.sec_ms + (uint32_t) into;
+  t.wday = (3 + day) % 7;
+  t.month = 12;
+  t.mday = 23 + day;
+  return t;
+}
+static int hms(int h, int m, int s) { return h * 3600 + m * 60 + s; }
+
+// Draws as the page does: when a look asked for its next frame, or when the
+// second turned, on a 50 ms tick.
+static void run(Screen &s, uint8_t look, int from, int ms, uint32_t team = 0) {
+  uint32_t due = 0;
+  int second = -1;
+  for (int i = 0; i <= ms; i += 50) {
+    ClkNow t = when(from + i / 1000, i % 1000);
+    t.team = team;
+    if (t.second == second && (int32_t) (t.ms - due) < 0)
+      continue;
+    second = t.second;
+    due = t.ms + clk_draw(s.f, s.k, look, t);
+  }
+}
+
+// ---- Every look, every size ------------------------------------------------
+
+static void test_bounds() {
+  // The widest words and the narrowest: September's and May's days, one and
+  // two digits, at each hour
+  for (const auto &z : kSizes)
+    for (uint8_t look = 1; look < kClkLooks; look++) {
+      Screen a(z[0], z[1], 0x0000), b(z[0], z[1], 0xFFFF);
+      for (int i = 0; i < 48; i++) {
+        ClkNow t = when(i * 1800 + i, i * 37 % 1000);
+        t.wday = i % 7;
+        t.month = i % 12 + 1;
+        t.mday = i % 31 + 1;
+        t.team = i % 3 == 0 ? 0 : 0x00338D * (uint32_t) (i % 5 + 1) & 0xFFFFFF;
+        a.fill(0x0000);
+        b.fill(0xFFFF);
+        a.k.fresh = b.k.fresh = true;
+        const uint32_t next = clk_draw(a.f, a.k, look, t);
+        clk_draw(b.f, b.k, look, t);
+        CHECK(next >= 1 && next <= 1000, "%s %dx%d asks for a frame in %u ms", kNames[look], z[0], z[1], (unsigned) next);
+        int x = 0, y = 0;
+        const int n = a.differs(b, x, y);
+        CHECK(n == 0, "%s %dx%d at %02d:%02d leaves %d pixels of the page before, first %d,%d", kNames[look], z[0], z[1],
+              t.hour, t.minute, n, x, y);
+      }
+      CHECK(a.margin_kept() && b.margin_kept(), "%s %dx%d draws outside the picture", kNames[look], z[0], z[1]);
+    }
+}
+
+// Through a change, then drawn afresh a few seconds later: the same picture
+static void test_nothing_left() {
+  static const struct {
+    int from;
+    const char *what;
+  } kTurns[] = {{hms(9, 59, 56), "9:59 to 10:00"},
+                {hms(12, 59, 56), "12:59 to 1:00"},
+                {hms(11, 59, 56), "AM to PM"},
+                {hms(23, 59, 56), "one day to the next"},
+                {hms(15, 7, 56), "3:07 to 3:08"}};
+  for (const auto &z : kSizes)
+    for (uint8_t look = 1; look < kClkLooks; look++)
+      for (const auto &turn : kTurns) {
+        Screen s(z[0], z[1], 0x1234), fresh(z[0], z[1], 0x4321);
+        run(s, look, turn.from, 7900, 0xFFB612);
+        ClkNow t = when(turn.from + 7, 900);
+        t.team = 0xFFB612;
+        clk_draw(s.f, s.k, look, t);
+        clk_draw(fresh.f, fresh.k, look, t);
+        int x = 0, y = 0;
+        const int n = s.differs(fresh, x, y);
+        CHECK(n == 0, "%s %dx%d, %s: %d pixels are not a fresh drawing's, first %d,%d", kNames[look], z[0], z[1],
+              turn.what, n, x, y);
+        CHECK(s.margin_kept(), "%s %dx%d, %s: drew outside the picture", kNames[look], z[0], z[1], turn.what);
+      }
+}
+
+// Picking one after another on the same page: each is the look it would be
+// had it come up first
+static void test_switching() {
+  for (const auto &z : kSizes) {
+    Screen s(z[0], z[1], 0);
+    for (int i = 0; i < 40; i++) {
+      const uint8_t look = (uint8_t) (1 + i * 3 % 7);
+      const ClkNow t = when(hms(10, 8, i), 700);
+      clk_draw(s.f, s.k, look, t);
+      Screen fresh(z[0], z[1], 0xFFFF);
+      clk_draw(fresh.f, fresh.k, look, t);
+      int x = 0, y = 0;
+      const int n = s.differs(fresh, x, y);
+      CHECK(n == 0, "%s %dx%d after another look: %d pixels off, first %d,%d", kNames[look], z[0], z[1], n, x, y);
+    }
+  }
+}
+
+// ---- The time each one shows -----------------------------------------------
+
+static bool is_red(uint16_t c) { return red(c) > 120 && green(c) < 90 && blue(c) < 90; }
+static bool is_ink(uint16_t c) { return red(c) < 90 && green(c) < 90 && blue(c) < 90; }
+
+// The 128x64 dial's middle is 31.5,31.5 and its rim is 31.5 out. The second
+// hand reaches 84% of the way, the minute hand 78%, the hour hand 50%.
+static void test_wall_hands() {
+  Screen s(128, 64, 0);
+  // 6:00:15: the hour hand straight down, the minute hand straight up, the
+  // second hand at three
+  clk_draw(s.f, s.k, (uint8_t) ClkLook::WALL, when(hms(6, 0, 15), 900));
+  CHECK(is_red(s.at(50, 31)), "the second hand is not at three: %04x", s.at(50, 31));
+  CHECK(!is_red(s.at(13, 31)), "the second hand's tail reaches nine");
+  CHECK(is_ink(s.at(31, 12)) || is_ink(s.at(32, 12)), "the minute hand is not at twelve");
+  CHECK(is_ink(s.at(31, 44)), "the hour hand is not at six");
+  // 9:30:45: the second hand at nine, the minute hand down, the hour hand
+  // half way from nine to ten
+  clk_draw(s.f, s.k, (uint8_t) ClkLook::WALL, when(hms(9, 30, 45), 900));
+  CHECK(is_red(s.at(13, 31)), "the second hand is not at nine: %04x", s.at(13, 31));
+  CHECK(!is_red(s.at(50, 31)), "the second hand is still at three");
+  // Half past nine is 285 degrees round: 12 px out is 11.6 left and 3.1 up
+  CHECK(is_ink(s.at(20, 28)), "the hour hand is not between nine and ten: %04x", s.at(20, 28));
+  // 30.75 minutes is 184.5 degrees: 20 px out is 1.6 left and 19.9 down
+  CHECK(is_ink(s.at(30, 51)), "the minute hand is not just past six: %04x", s.at(30, 51));
+}
+
+// The second hand leaves its old mark as the second turns and rests on the
+// new one within the tick
+static void test_second_hand_steps() {
+  ClkNow t = when(hms(8, 20, 30), 0);
+  CHECK(fabsf(clk_second_turn(t) * 60 - 29) < 0.01f, "at the turn the hand is on %f, not 29", (double) (clk_second_turn(t) * 60));
+  t.ms += 200;
+  CHECK(fabsf(clk_second_turn(t) * 60 - 30) < 0.01f, "200 ms on the hand is on %f, not 30", (double) (clk_second_turn(t) * 60));
+  t.ms += 700;
+  CHECK(fabsf(clk_second_turn(t) * 60 - 30) < 0.01f, "the hand moved between seconds");
+}
+
+// The night dial is for a dark room: little light in all, and none of it
+// brighter than its marks
+static float light(const Screen &s) {
+  float sum = 0;
+  for (int y = 0; y < s.f.h; y++)
+    for (int x = 0; x < s.f.w; x++)
+      sum += (float) (red(s.at(x, y)) + green(s.at(x, y)) + blue(s.at(x, y)));
+  return sum / (float) (s.f.w * s.f.h) / 765.0f;
+}
+static void test_light() {
+  for (const auto &z : kSizes) {
+    float at[kClkLooks] = {};
+    for (uint8_t look = 1; look < kClkLooks; look++) {
+      Screen s(z[0], z[1], 0);
+      clk_draw(s.f, s.k, look, when(hms(12, 38, 28), 900));
+      at[look] = light(s);
+      // A celebration's flash is near full white; a clock is up all day
+      CHECK(at[look] < 0.65f, "%s %dx%d is %.0f%% of full white", kNames[look], z[0], z[1], (double) (at[look] * 100));
+    }
+    printf("light %dx%d, %% of full white:", z[0], z[1]);
+    for (uint8_t look = 1; look < kClkLooks; look++)
+      printf(" %s %.0f", kNames[look], (double) (at[look] * 100));
+    printf("\n");
+    CHECK(at[(int) ClkLook::NIGHT] < 0.15f, "the night dial is %.0f%% of full white", (double) (at[(int) ClkLook::NIGHT] * 100));
+  }
+}
+
+// Old scoreboard at 128x64: bulbs 4 px apart, digits 7 bulbs apart, the first
+// at 3,5. A 1 has bulbs at columns 2 and 3 of its third row down and none at
+// column 5; a 7 has its whole top row.
+static bool bulb_lit(const Screen &s, int digit, int col, int row) {
+  const int x = 3 + (digit * 7 + (digit >= 2 ? 3 : 0) + col) * 4 + 1, y = 5 + row * 4 + 1;
+  return red(s.at(x, y)) > 200;
+}
+static void test_bulbs() {
+  Screen s(128, 64, 0);
+  clk_draw(s.f, s.k, (uint8_t) ClkLook::BULBS, when(hms(23, 17, 0), 900));  // 11:17 PM
+  CHECK(bulb_lit(s, 0, 2, 3) && bulb_lit(s, 0, 3, 3) && !bulb_lit(s, 0, 5, 3), "the first digit is not a 1");
+  CHECK(bulb_lit(s, 1, 2, 3) && !bulb_lit(s, 1, 0, 3), "the second digit is not a 1");
+  bool top = true;
+  for (int c = 0; c < 6; c++)
+    top = top && bulb_lit(s, 3, c, 0);
+  CHECK(top && !bulb_lit(s, 3, 0, 5), "the last digit is not a 7");
+  // Before ten the first digit is dark
+  clk_draw(s.f, s.k, (uint8_t) ClkLook::BULBS, when(hms(5, 17, 0), 900));
+  Screen one(128, 64, 0);
+  clk_draw(one.f, one.k, (uint8_t) ClkLook::BULBS, when(hms(5, 17, 0), 900));
+  bool dark = true;
+  for (int r = 0; r < 10; r++)
+    for (int c = 0; c < 6; c++)
+      dark = dark && !bulb_lit(one, 0, c, r);
+  CHECK(dark, "5:17 has a digit in the tens");
+}
+
+// Team color's bar: at 29 s, half of the 128 pixels along the bottom are the
+// team's gold and the rest dim
+static void test_team() {
+  Screen s(128, 64, 0);
+  ClkNow t = when(hms(10, 10, 29), 900);
+  t.team = 0xFFB612;
+  clk_draw(s.f, s.k, (uint8_t) ClkLook::TEAM, t);
+  constexpr uint16_t kGold = 0xFDA2;  // FFB612: 31, 45, 2
+  CHECK(s.at(0, 63) == kGold && s.at(63, 63) == kGold, "the bar is not the team's color: %04x", s.at(0, 63));
+  CHECK(red(s.at(64, 63)) < 64, "the bar is past half at 30 s: %04x", s.at(64, 63));
+  // Nobody's favorite yet: blue
+  t.team = 0;
+  clk_draw(s.f, s.k, (uint8_t) ClkLook::TEAM, t);
+  CHECK(blue(s.at(0, 63)) > 240 && red(s.at(0, 63)) < 100, "no team is not blue: %04x", s.at(0, 63));
+}
+
+// Ballpark sky: bright at noon, dark at midnight, warm at sunset. The corner
+// above the digits is sky on every size.
+static void test_sky() {
+  for (const auto &z : kSizes) {
+    Screen s(z[0], z[1], 0);
+    clk_draw(s.f, s.k, (uint8_t) ClkLook::SKY, when(hms(12, 38, 0)));
+    const uint16_t noon = s.at(z[0] / 2 + 1, 0);
+    clk_draw(s.f, s.k, (uint8_t) ClkLook::SKY, when(hms(23, 38, 0)));
+    const uint16_t night = s.at(z[0] / 2 + 1, 0);
+    CHECK(blue(noon) > 100, "%dx%d: noon's sky is %04x", z[0], z[1], noon);
+    CHECK(blue(night) < 40, "%dx%d: midnight's sky is %04x", z[0], z[1], night);
+  }
+  // The day's own sunrise and sunset move it: 7:30 PM is night in December
+  // (sunset 5:25 PM) and day in June (8:37 PM)
+  Screen s(128, 64, 0);
+  ClkNow t = when(hms(19, 30, 0));
+  t.sunrise = 445;
+  t.sunset = 1045;
+  clk_draw(s.f, s.k, (uint8_t) ClkLook::SKY, t);
+  const int december = blue(s.at(64, 0));
+  s.k.fresh = true;
+  t.sunrise = 380;
+  t.sunset = 1237;
+  clk_draw(s.f, s.k, (uint8_t) ClkLook::SKY, t);
+  CHECK(december < 40 && blue(s.at(64, 0)) > 80, "7:30 PM is %d blue in December and %d in June", december, blue(s.at(64, 0)));
+}
+
+// Nixie tubes run through their digits on the hour and rest by two seconds in
+static void test_nixie_hour() {
+  Screen s(128, 64, 0), rest(128, 64, 0);
+  clk_draw(rest.f, rest.k, (uint8_t) ClkLook::NIXIE, when(hms(15, 0, 4), 900));
+  clk_draw(s.f, s.k, (uint8_t) ClkLook::NIXIE, when(hms(14, 59, 59), 900));
+  clk_draw(s.f, s.k, (uint8_t) ClkLook::NIXIE, when(hms(15, 0, 0), 0));
+  clk_draw(s.f, s.k, (uint8_t) ClkLook::NIXIE, when(hms(15, 0, 0), 500));
+  int x = 0, y = 0;
+  CHECK(s.differs(rest, x, y) > 200, "the tubes don't run on the hour");
+  Screen m(128, 64, 0);
+  run(m, (uint8_t) ClkLook::NIXIE, hms(14, 59, 58), 6900);
+  CHECK(m.differs(rest, x, y) == 0, "the tubes haven't settled by 3:00:04");
+}
+
+// The digit table: every digit's strokes stay inside their box, and no two
+// digits are the same shape
+static void test_digits() {
+  ClkDigits g{};
+  clk_digits_make(g, 24, 40, 3, 3);
+  for (int a = 0; a < 10; a++) {
+    const uint8_t *d = g.at(a);
+    for (int x = 0; x < 24; x++)
+      CHECK(d[x] > 16 && d[39 * 24 + x] > 16, "digit %d touches its box's edge", a);
+    for (int b = a + 1; b < 10; b++) {
+      int far = 0;
+      for (int i = 0; i < 24 * 40; i++)
+        far += (d[i] < 24) != (g.at(b)[i] < 24);
+      CHECK(far > 40, "digits %d and %d are alike", a, b);
+    }
+  }
+  psram_free(g.d);
+}
+
+int main() {
+  test_bounds();
+  test_nothing_left();
+  test_switching();
+  test_wall_hands();
+  test_second_hand_steps();
+  test_light();
+  test_bulbs();
+  test_team();
+  test_sky();
+  test_nixie_hour();
+  test_digits();
+  printf("clock looks: %d checks, %d failed\n", checked, failed);
+  return failed == 0 ? 0 : 1;
+}

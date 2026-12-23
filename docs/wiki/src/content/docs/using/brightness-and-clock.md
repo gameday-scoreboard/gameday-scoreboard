@@ -93,14 +93,27 @@ The app and the settings backup have the same settings.
 
 ### The Clock page
 
-The Clock page shows the time and the date in the panel's timezone, the one under **Time** in Setup on the [device page](/using/device-page/#the-folded-sections). How it looks depends on the size of the screen:
+The Clock page shows the time and the date in the panel's timezone, the one under **Time** in Setup on the [device page](/using/device-page/#the-folded-sections). Pick how it looks under **Look**, right under **Showing** while the Clock is up:
+
+- **Plain:** the time and date in plain letters, as below. A new panel starts on it.
+- **Nixie tubes:** orange digits glowing in glass tubes, like a clock from the 1960s. On the hour the tubes run through all ten digits.
+- **Wall clock:** a cream dial with a red second hand, and a calendar page beside it where there's room.
+- **Night dial:** a black dial with green glowing hands and marks, for a dark room.
+- **Flip cards:** white digits on split cards that flip over as the time changes.
+- **Team color:** big digits in your first favorite's color, blue until you have a favorite. A bar along the bottom fills over each minute.
+- **Old scoreboard:** digits made of light bulbs on a green board. A bulb lights along the bottom each second.
+- **Ballpark sky:** the time in the sky over a ballpark. The sun and moon cross it, and it turns to sunset and night with the time of day, by your town's sunrise and sunset when you've set a town for the weather.
+
+Every look fills the screen on each panel size. On 192x64 and 256x64, Nixie tubes and Flip cards show the seconds too. The looks follow **Brightness** and the night schedule like any other page. Your pick stays through restarts and is in the settings backup.
+
+How **Plain** looks depends on the size of the screen:
 
 - **64x64 and 128x64:** two lines in the middle, the time with AM or PM, like **07:05 PM**, and the date under it, like **Fri, Dec 05**.
 - **128x128:** the day on top, like **Friday**, then the time in big digits with a small AM or PM beside it, then the date, like **December 5**.
 - **256x64:** the time in big digits across most of the screen, like **7:05**, with a column to its right holding AM or PM, the day and the date, like **Dec 5**.
 - **192x64:** the same as 256x64 with a narrower column of three short lines: AM or PM, the day (**Fri**) and the day of the month (**5**).
 
-The time changes on the minute. Every time on the panel, on this page and everywhere else, is 12-hour. There's no 24-hour setting, whichever timezone you pick.
+On **Plain** the time changes on the minute. Every time on the panel, on this page and everywhere else, is 12-hour. There's no 24-hour setting, whichever timezone you pick.
 
 ### The off-season clock
 

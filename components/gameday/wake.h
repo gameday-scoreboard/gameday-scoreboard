@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <string>
 
+#include "clock_look.h"
 #include "night.h"
 #include "showing.h"
 
@@ -78,7 +79,10 @@ struct WakePrefs {
   // from a Flights or Weather page picked under Showing (take_over_due). An
   // "off" byte, so a spare byte from before it reads as on.
   uint8_t notake;
-  uint8_t spare[3];
+  // The Clock page's look (clock_look.h, ClkLook). 0 is the plain one, so
+  // a spare byte from before it is what the Clock has always shown.
+  uint8_t clock_look;
+  uint8_t spare[2];
 } __attribute__((packed));
 static_assert(sizeof(WakePrefs) == 8,
               "WakePrefs is saved: a new size needs a new preference key or a migration, not a new number");
@@ -99,6 +103,8 @@ inline void wake_sanitize(WakePrefs &p) {
     p.after = (uint8_t) After::SCOREBOARD;
   p.noholiday = p.noholiday ? 1 : 0;
   p.notake = p.notake ? 1 : 0;
+  if (p.clock_look >= kClkLooks)
+    p.clock_look = 0;
 }
 
 // True from lead minutes before the kickoff until kWakeLateS after it.
