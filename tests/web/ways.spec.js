@@ -185,3 +185,31 @@ test("rare planes can take the panel on firmware that offers it", async ({ page,
   await expect.poll(() => posts(request)).toContainEqual({ flrare: "2" });
   await expect(page.locator("#flTakeHint")).toContainText("your own receiver every 10 seconds, or adsb.lol every 5 minutes");
 });
+
+test("Is everything working? answers in plain words before the numbers", async ({ page, request }) => {
+  const rows = page.locator("#okList .okrow");
+  await reset(request, { misses: 0 });
+  await page.goto("/#health");
+  await expect(rows.filter({ hasText: "Scores" })).toHaveClass(/good/);
+  await expect(rows.filter({ hasText: "Internet" })).toContainText("Working");
+  // ESPN stops answering while the internet is fine
+  await reset(request, { trouble: "espn", misses: 5 });
+  await page.reload();
+  await expect(rows.filter({ hasText: "Scores" })).toHaveClass(/bad/);
+  await expect(rows.filter({ hasText: "Scores" })).toContainText("come back by themselves");
+});
+
+test("a picture just added can go up on the panel at once", async ({ page, request }) => {
+  await reset(request, {}, { library: { present: true, items: [] } });
+  await page.goto("/#pictures");
+  await expect(page.locator("#libEmpty")).toBeVisible();
+  await expect(page.locator("#libNow")).toBeHidden();
+  await page.setInputFiles("#libFile", require("path").join(__dirname, "../fixtures/pictures/blue.png"));
+  const now = page.locator("#libNow");
+  await expect(now).toContainText("is on your panel's list");
+  await now.getByRole("button", { name: "Show it now" }).click();
+  await expect(page.locator("#toast")).toHaveText("Showing on the panel");
+  const posts = (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/library").map((p) => p.q);
+  expect(posts.some((q) => Number(q.play) > 0)).toBe(true);
+  await expect(now).toBeHidden();
+});

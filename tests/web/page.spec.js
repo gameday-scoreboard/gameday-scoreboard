@@ -680,13 +680,12 @@ test("ticker, celebration and startup switches post 0 and 1", async ({ page, req
   await expect(page.locator('.sw[data-set="play"]')).toHaveClass(/\bon\b/);
 });
 
-test("Showing Effects reveals the effect controls, and they post", async ({ page, request }) => {
+test("the Effects page has the effect controls, and they post", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  // Showing and the effect controls are on the Home tab, under the panel's power and brightness.
+  // Showing is on Home; the effect controls have a page of their own, always open.
   await expectPage(page, "Scoreboard");
   await expect(pageTiles(page).getByRole("button")).toHaveText(["Scoreboard", "Clock", "Weather", "Flights", "Effects", "Smart board"]);
-  await expect(page.locator("#fxCtls")).toBeHidden();
   // The Panel card's own controls are untouched by the hidden effect rows.
   await expect(page.locator("#quickCtls .ctl")).toHaveCount(2);
   await expect(page.locator("#showCtls .looktile")).toHaveCount(6);
@@ -719,11 +718,6 @@ test("Showing Effects reveals the effect controls, and they post", async ({ page
   await intensity.fill("40");
   await intensity.dispatchEvent("change");
   await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/number/Effect%20Intensity/set", q: { value: "40" } });
-
-  // Back to the scoreboard hides them again.
-  await pickPage(page, "Scoreboard");
-  await expect(page.locator("#fxCtls")).toBeHidden();
-  await expect(page.locator("#showCtls .looktile")).toHaveCount(6);
 });
 
 test("Showing picks a page by its picture, and the marked tile follows the panel", async ({ page, request }) => {
@@ -761,6 +755,8 @@ test("Showing picks a page by its picture, and the marked tile follows the panel
   await expectPage(page, "Clock");
 
   // On a phone the tiles sit three to a row, inside the page's width.
+  await tab(page, "board");
+  await expect(tiles.first()).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   const lefts = new Set();
   for (const t of await tiles.all()) lefts.add(Math.round((await t.boundingBox()).x));
@@ -1998,7 +1994,7 @@ test("a Favorite teams tap from Live games with only upcoming games listed posts
   await expect(page.locator("#favbar")).toBeVisible();
   const was = (await deviceState(request)).down;
   await tab(page, "display");
-  await page.locator('.pane:not([hidden]) .sw[data-set="down"]').click();
+  await page.locator('.sw[data-set="down"]').click();
   await expectSet(request, { down: was ? "0" : "1" });
   await expect.poll(async () => (await deviceState(request)).down).toBe(!was);
 });
@@ -2017,7 +2013,7 @@ test("Favorite teams playing a sport playlist with only upcoming games listed dr
   await expect(page.locator("#favName")).toHaveText("Playing your Sunday playlist: live NFL games, and its teams while they play");
   const was = (await deviceState(request)).down;
   await tab(page, "display");
-  await page.locator('.pane:not([hidden]) .sw[data-set="down"]').click();
+  await page.locator('.sw[data-set="down"]').click();
   await expectSet(request, { down: was ? "0" : "1" });
 });
 
@@ -2280,18 +2276,18 @@ test("between games: a card with nothing to show says what it needs, and its swi
   await page.goto("/");
   await tab(page, "display");
   const row = (id) => page.locator(`#cardList .xrow[data-card="${id}"]`);
-  const own = (id) => page.locator(`#pageBody .cardsw[data-card="${id}"]`);
+  const own = (id) => page.locator(`.cardsw[data-card="${id}"]`);
   await expect(row("next")).toBeVisible();
   await expect(row("next")).not.toHaveClass(/\bwaiting\b/);
   await expect(row("next").locator(".card-hint")).toBeHidden();
 
   // The cards you make are switched where they are made, below the list.
-  await page.locator("#cardList .also").getByRole("button", { name: "Change them below" }).click();
+  await page.locator("#cardList .also").getByRole("button", { name: "Change", exact: true }).click();
   await expect(page.locator("#cdOwnCard")).toBeInViewport();
   // No day picked, no message and no picture yet.
   await expect(own("custom").locator(".card-hint")).toHaveText("Pick its day first");
   await expect(own("message").locator(".card-hint")).toHaveText("Add text or a list first");
-  await expect(own("picture").locator(".card-hint")).toHaveText("Add a picture first");
+  await expect(own("picture").first().locator(".card-hint")).toHaveText("Add a picture first");
   await expect(own("message").locator(".sw")).toHaveAttribute("aria-checked", "true");
   await own("message").locator(".sw").click();
   await expectSet(request, { cards: "message:0" });
@@ -4513,7 +4509,7 @@ test("a banner the box takes reaches the panel, emoji and all", async ({ page, r
   await page.locator("#sayText").fill(party);
   await page.locator("#sayGo").click();
   await expect.poll(() => actions(request)).toContainEqual({ do: "say", text: party, secs: "10" });
-  await expect(page.locator("#toast")).toHaveText("Banner up for 10 s");
+  await expect(page.locator("#toast")).toHaveText("On the panel for 10 s");
   // 196 characters of Cyrillic come to 1092 bytes encoded, past even a body.
   // The page cuts the end off, which the panel would cut anyway: it keeps 200 bytes.
   const hello = "Привет ".repeat(28).trim();
@@ -4523,7 +4519,7 @@ test("a banner the box takes reaches the panel, emoji and all", async ({ page, r
   const sent = (await actions(request)).find((q) => q.text.startsWith("Привет")).text;
   expect(hello.startsWith(sent)).toBe(true);
   expect(new TextEncoder().encode(sent).length).toBeGreaterThan(200);
-  await expect(page.locator("#toast")).toHaveText("Banner up for 10 s");
+  await expect(page.locator("#toast")).toHaveText("On the panel for 10 s");
 });
 
 test("Show on panel puts the FCC information on the panel", async ({ page, request }) => {
@@ -5130,10 +5126,10 @@ test("night schedule: off by default, its times, screen and brightness post, hid
   await expectSet(request, { nightlevel: "40" });
 
   // Screen off hides the slider and says the screen goes dark.
-  await page.locator('.sw[data-set="nightscreen"]').click();
+  await page.locator("#nightScreenChips").getByRole("button", { name: "Dark" }).click();
   await expectSet(request, { nightscreen: "0" });
   await expect(page.locator("#nightLevelRow")).toBeHidden();
-  await expect(page.locator("#nightScreenHint")).toHaveText("Off: the screen goes dark between 10:30 PM and 7 AM.");
+  await expect(page.locator("#nightScreenHint")).toHaveText("Goes dark between 10:30 PM and 7 AM.");
 
   await reset(request, { night: null, night_now: null });
   await page.goto("/");
@@ -5151,7 +5147,7 @@ test("game-day wake: off by default, its lead and after the game post, hidden on
   await expect(sw).not.toHaveClass(/\bon\b/);
   await expect(page.locator("#wakeLeadRow")).toBeHidden();
   await expect(page.locator("#afterGame")).toHaveValue("scoreboard");
-  await expect(page.locator("#afterHint")).toHaveText("The final, then your next game, as before.");
+  await expect(page.locator("#afterHint")).toHaveText("Shows the final, then your next game.");
 
   await sw.click();
   await expectSet(request, { wake: "1" });
@@ -5254,13 +5250,11 @@ test("night mode can be turned off for the rest of tonight and back on, from its
   // The screen off for the night: Panel on is off, says why, and has the button.
   const power = page.getByRole("switch", { name: "Panel on" });
   await expect(power).not.toBeChecked();
-  await expect(page.locator("#nightOffText")).toHaveText("Screen off for the night, until 7:00 AM");
-  await expect(page.locator("#nightBtn")).toBeHidden();
-  await expect(page.locator("#nightOn")).toHaveText("Turn on for tonight");
-  await page.locator("#nightOn").click();
+  await expect(page.locator("#nightName")).toHaveText("Night mode until 7:00 AM");
+  await expect(page.locator("#nightBtn")).toHaveText("Turn on for tonight");
+  await page.locator("#nightBtn").click();
   await expect.poll(() => actions(request)).toContainEqual({ do: "night_skip" });
   await expect(power).toBeChecked();
-  await expect(page.locator("#nightOff")).toBeHidden();
   await expect(page.locator("#nightName")).toHaveText("Night mode off until 11:00 PM");
   await expect(page.locator("#nightText")).toHaveText(
     "The panel is at normal brightness for the rest of tonight. Night mode starts again at 11:00 PM.");
@@ -5271,7 +5265,6 @@ test("night mode can be turned off for the rest of tonight and back on, from its
   await expect(power).not.toBeChecked();
   // Panel on itself does the same.
   await power.click();
-  await expect(page.locator("#nightOff")).toBeHidden();
   await expect(page.locator("#nightName")).toHaveText("Night mode off until 11:00 PM");
 
   // A live game already has it lit: nothing to turn on.
@@ -5284,7 +5277,6 @@ test("night mode can be turned off for the rest of tonight and back on, from its
   await reset(request, { night: true, night_now: "dim" });
   await page.reload();
   await expect(power).toBeChecked();
-  await expect(page.locator("#nightOff")).toBeHidden();
   await power.click();
   await expect(power).not.toBeChecked();
   expect((await actions(request)).some((q) => q.do === "night_skip")).toBe(false);
@@ -5741,7 +5733,7 @@ for (const { name, open, tap, said } of [
       await page.locator("#sayText").fill("Pizza's here!");
     },
     tap: "#sayGo",
-    said: "Banner up for 10 s",
+    said: "On the panel for 10 s",
   },
   {
     name: "the FCC information",
@@ -5919,7 +5911,6 @@ const SWITCHES = {
   best: { tab: "teams" },
   favtake: { tab: "teams" },
   night: { tab: "display" },
-  nightscreen: { tab: "display", state: { night: true } },
   wake: { tab: "display" },
   holidayfx: { tab: "display", state: { after: "effects" } },
   takeover: { tab: "board", page: "Weather", state: { town: "Coppell" } },
@@ -5964,8 +5955,8 @@ for (const [key, row] of Object.entries(SWITCHES)) {
     await page.goto("/");
     await tab(page, row.tab);
     if (row.unfold) await unfold(page, row.unfold);
-    // The tab's own copy: a page's switch is under Showing on Home too
-    const sw = page.locator(`.pane:not([hidden]) .sw[data-set="${key}"]`);
+    // Its page opens first (ways.js)
+    const sw = page.locator(`.sw[data-set="${key}"]`);
     await expect(sw).toBeVisible();
     const was = (await deviceState(request))[key];
     expect(typeof was, `/gameday/state ${key}`).toBe("boolean");
@@ -6135,7 +6126,7 @@ test("weather page: a town the panel never got keeps asking, and keeps what was 
   // A town typed after Change: the box stays open with it
   await guess.getByRole("button", { name: "Change" }).click();
   await page.locator("#ptTown").fill("Lewisville");
-  await page.getByRole("button", { name: "Show weather" }).click();
+  await page.locator("#ptGo").click();
   await expect.poll(() => refused).toBe(4);
   await expect(page.locator("#ptAsk")).toBeVisible();
   await expect(page.locator("#ptTown")).toHaveValue("Lewisville");
@@ -6144,7 +6135,7 @@ test("weather page: a town the panel never got keeps asking, and keeps what was 
   await page.reload();
   await pickPage(page, "Weather");
   await page.locator("#ptTown").fill("75019");
-  await page.getByRole("button", { name: "Show weather" }).click();
+  await page.locator("#ptGo").click();
   await expect.poll(() => refused).toBe(6);
   await expect(page.locator("#ptAsk b")).toHaveText("Where's the panel?");
   await expect(page.locator("#ptTown")).toHaveValue("75019");
@@ -6167,7 +6158,7 @@ test("weather page: a town typed under Showing stays through the next read until
   await pickPage(page, "Weather");
   await expect(page.locator("#ptAsk b")).toHaveText("Where's the panel?");
   await typeAndLeave("75201");
-  await page.getByRole("button", { name: "Show weather" }).click();
+  await page.locator("#ptGo").click();
   await expectSet(request, { town: "75201" });
   // No place found: the old town doesn't come back over what was typed
   await reset(request, { town: "nowhere", wx: { place: "", lat: 0, lon: 0, lookup: 200, read: -1 } });
@@ -6175,7 +6166,7 @@ test("weather page: a town typed under Showing stays through the next read until
   await pickPage(page, "Weather");
   await expect(page.locator("#ptTown")).toHaveValue("nowhere");
   await typeAndLeave("Lewisville");
-  await page.getByRole("button", { name: "Show weather" }).click();
+  await page.locator("#ptGo").click();
   await expectSet(request, { town: "Lewisville" });
 });
 
@@ -6183,6 +6174,7 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   await reset(request, flTown);
   await page.goto("/");
   await pickPage(page, "Flights");
+  await tab(page, "flights");
   await expect(page.locator("#ptPlace b")).toHaveText("Planes near Coppell, Texas");
   await expect(page.locator("#ptPlace small")).toHaveText("The same town as Weather and your home teams.");
   const looks = page.locator("#flLookChips .looktile");
@@ -6202,7 +6194,7 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   await expect(page.locator("#flRadChips .chip.on")).toHaveText("25 mi");
   // The panel picks the plane: there's no window to set
   await expect(page.getByRole("combobox", { name: /^Your window faces/ })).toHaveCount(0);
-  const rare = page.locator("#flRareChips .chip");
+  const rare = page.locator("#flRareChips .chip:not([hidden])");
   await expect(rare).toHaveText(["Off", "On Flights"]);
   await expect(page.locator("#flRareChips .chip.on")).toHaveText("On Flights");
   const kind = page.locator("#flKindChips .chip");
@@ -6234,6 +6226,7 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   await reset(request, Object.assign({ flrare: null, flkind: null }, flTown));
   await page.reload();
   await pickPage(page, "Flights");
+  await tab(page, "flights");
   await expect(page.locator("#flRadChips")).toBeVisible();
   await expect(page.locator("#flRareChips")).toBeHidden();
   await expect(page.locator("#flKindChips")).toBeHidden();
@@ -6241,7 +6234,8 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   await reset(request);
   await page.reload();
   await pickPage(page, "Flights");
-  await expect(page.getByRole("button", { name: "Show planes" })).toBeVisible();
+  await tab(page, "board");
+  await expect(page.locator("#townSlot #ptGo")).toHaveText("Show planes");
   await expect(page.locator("#pageStatus")).toHaveText("Flights · waiting for your town");
 });
 
@@ -7848,18 +7842,16 @@ test("games take over: its switch on Weather and Flights, and the page that come
   await reset(request, { town: "Coppell", wx: { place: "Coppell, Texas", lookup: 200, read: 200, read_s: 30, unit: "F", temp: 60, code: 0 } });
   await page.goto("/");
   const row = page.locator("#takeRow");
-  await expect(row).toBeHidden();  // the Scoreboard
-  await request.post("/select/Select%20Page/set?option=Flights");
+  await tab(page, "flights");
   await expect(row).toBeVisible();
   const sw = row.locator('.sw[data-set="takeover"]');
   await expect(sw).toHaveAttribute("aria-checked", "true");
   await sw.click();
   await expectSet(request, { takeover: "0" });
   await expect(sw).toHaveAttribute("aria-checked", "false");
-  await request.post("/select/Select%20Page/set?option=Weather");
+  await tab(page, "weather");
   await expect(row).toBeVisible();
-  await request.post("/select/Select%20Page/set?option=Clock");
-  await expect(row).toBeHidden();
+  await tab(page, "board");
   // A game of the owner's took the panel from Flights
   await reset(request, { takeback: "flights" });
   await page.reload();

@@ -822,6 +822,7 @@ def lib_post(raw, q):
                 return 404, {"error": "no picture there"}
             if verb == "play":
                 LIB["showing"] = item["id"]
+                OVER.update(until=time.time() + 20, text="", raw=LIB["files"].get(item["id"], b""))
                 return 200, {"ok": True}
             trial = dict(item)
             why = lib_rules(trial, {k: v for k, v in q.items() if k != "set"})
@@ -1425,7 +1426,7 @@ def card_ok(cid):
     if cid == "message":
         return bool(STATE.get("msg") or STATE.get("msgurl"))
     if cid == "picture":
-        return bool(STATE.get("pics"))
+        return bool(STATE.get("pics")) or any(it.get("r") == 1 for it in (LIB["doc"] or {}).get("items", []))
     if cid == "weather":
         return bool((STATE.get("wx") or {}).get("place"))
     if cid == "top25":
@@ -3021,11 +3022,51 @@ def panels_doc(ip):
             "panels": [p for p in PANELS if p["name"] != STATE["name"]], "looking": False}
 
 
+OVER = {"until": 0, "text": "", "raw": b""}  # what is up over the page: a message, or a picture shown now
+
+
+def screen_over():
+    """The message or the library picture just put up, drawn with Pillow when it is installed. Only with
+    MOCK_SCREEN_DIR: for someone trying the page, not for the tests."""
+    if time.time() > OVER["until"]:
+        return None
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError:
+        return None
+    import io
+    size = (SCREEN["w"], SCREEN["h"])
+    if OVER["raw"]:
+        try:
+            im = Image.open(io.BytesIO(OVER["raw"])).convert("RGB").resize(size)
+        except Exception:
+            return None
+    else:
+        im = Image.new("RGB", size)
+        draw = ImageDraw.Draw(im)
+        draw.fontmode = "1"
+        lines, cols = [""], size[0] // 6
+        for word in OVER["text"].split():
+            if lines[-1] and len(lines[-1]) + 1 + len(word) > cols:
+                lines.append("")
+            lines[-1] = (lines[-1] + " " + word).strip()
+        lines = lines[:size[1] // 11]
+        for i, line in enumerate(lines):
+            draw.text((size[0] // 2, size[1] // 2 + int((i - (len(lines) - 1) / 2) * 11)), line, fill=(255, 210, 60), anchor="mm")
+    return b"".join(struct.pack("<H", (r >> 3) << 11 | (g >> 2) << 5 | b >> 3) for r, g, b in im.getdata())
+
+
 def screen_frame(page, seq):
     """The /gameday/screen picture: MOCK_SCREEN_DIR/<page>.rgb565 when there is one, else a frame in
     a color for the page and a bar at a column that moves with seq."""
     d = os.environ.get("MOCK_SCREEN_DIR")
     if d:
+        over = screen_over()
+        if over:
+            return over
+        four = Path(d) / "Scoreboard-4.rgb565"
+        if page == "Scoreboard" and STATE.get("games") == 4 and four.is_file():
+            return four.read_bytes()
         f = Path(d) / (page + ".rgb565")
         if f.is_file():
             return f.read_bytes()
@@ -3512,6 +3553,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(404, {"error": "unknown action"})
             if q["do"] == "say":
                 STATE["say"] = message_clean(q.get("text", ""), LIMITS["kMsgTextMax"], True)
+                OVER.update(until=time.time() + min(atoi(q.get("secs", "")) or 10, 600), text=STATE["say"], raw=b"")
             if q["do"] == "night_skip" and STATE.get("night_now") in ("dim", "off"):
                 if STATE["night_now"] == "off":
                     night_light(True)

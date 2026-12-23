@@ -175,6 +175,8 @@ button { font: inherit; color: inherit; }
 .board.dim .mirror { opacity: .35; filter: grayscale(1); }
 .mirrortag { position: absolute; top: 10px; left: 14px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .mirrortag i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok, #3ad16b); margin-right: 6px; vertical-align: 1px; }
+.mirrortag.old { color: var(--warn, #f0a33a); }
+.mirrortag.old i { background: var(--warn, #f0a33a); }
 .pagestatus { display: flex; align-items: center; gap: 10px; background: #0d1015; border-top: 1px solid #1c222c; padding: 9px 16px; font-size: 13px; color: #9aa4b2; }
 .pagestatus b { color: #e8edf3; font-weight: 600; }
 #wxpCtls > .hint { margin-top: 12px; }
@@ -243,7 +245,6 @@ button { font: inherit; color: inherit; }
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 22px; font-weight: 700;
 }
 .sbhint { color: var(--muted); font-size: 15px; font-weight: 600; }
-.nightoff { display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; flex-wrap: wrap; padding: 8px 2px 0; color: var(--night-ink); font-size: 13px; }
 #quickCtls { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
 .cico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .sw.round, .btn.round {
@@ -975,7 +976,7 @@ body.wizopen { overflow: hidden; }
 /* The live picture is the whole board: the page's own words for it step back */
 .board.mirrored { padding: 8px 8px 6px; min-height: 0; background: #000; }
 .board.mirrored .row, .board.mirrored .state, .board.mirrored .gname, .board.mirrored .msg,
-.board.mirrored .ticker, .board.mirrored .play, .board.mirrored .splash { display: none; }
+.board.mirrored .ticker, .board.mirrored .play, .board.mirrored .splash, .board.mirrored .stale { display: none; }
 .board.mirrored .mirrortag { position: static; margin-top: 6px; text-align: center; font-size: 11px; letter-spacing: .02em; text-transform: none; }
 .board .mirror { margin: 0 auto; }
 #glass { width: fit-content; margin: 0 auto; }
@@ -986,6 +987,7 @@ body.wizopen { overflow: hidden; }
 .part { position: absolute; border-radius: 8px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .part::after { content: ""; position: absolute; inset: 1px; border: 1px solid #4da3ff; border-radius: 7px; opacity: 0; animation: parts 2.4s .6s ease-out; }
 @keyframes parts { 25%, 60% { opacity: .75; } }
+.board:not(.mirrored) .part::after { animation: none; }
 .part.lit::after, .part:active::after { opacity: 1; border-width: 2px; background: rgba(77,163,255,.16); }
 .board .splash { z-index: 3; }
 #partbar { display: flex; background: #0a0c10; border-top: 1px solid #1c222c; color: #cfd6e0; }
@@ -1104,3 +1106,17 @@ body:not(.wide) .wrap { max-width: 640px; }
 .wide #home, .wide #page { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
 .wide #page { padding: 0 4px 20px; }
 .wide #door, .wide .setdoor, .wide .minibar, .wide #pageUp { display: none; }
+
+/* Is everything working?: each thing the panel needs, with its answer */
+.okrow { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--rule); }
+.okrow:first-child { border-top: 0; }
+.okrow svg { width: 26px; height: 26px; flex: none; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.okrow circle { stroke: none; fill: #1d8a4a; }
+.okrow.bad circle { fill: #c62f2f; }
+.okrow.unsure circle { fill: #6b7480; }
+.okrow small { display: block; color: var(--muted); font-size: 13px; line-height: 1.35; margin-top: 1px; }
+.addnow { margin: 4px 0 12px; }
+#netForm .icheck { display: flex; gap: 8px; align-items: center; margin: 10px 0 0; font-size: 14px; min-height: 28px; }
+#netForm .icheck input { accent-color: var(--accent); width: 20px; height: 20px; }
+#netNearby { min-height: 96px; }
+.ctl.col { flex-direction: column; align-items: stretch; }
