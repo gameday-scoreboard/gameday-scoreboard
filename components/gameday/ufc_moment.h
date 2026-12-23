@@ -178,8 +178,8 @@ inline float ufc_burst_turn(uint32_t ms) {
 }
 
 // A 256x64 or 128x128 screen's knockdown, `ms` into it: a gold and orange
-// burst behind the word with a white hot centre that shrinks away, the whole
-// frame turning a little, shaking and settling within a second. From two
+// burst behind the word, turning a little, with a white hot centre that
+// shrinks, all but the names shaking and settling within a second. From two
 // seconds the burst dims and the word turns gold. No frame lights more than
 // a screen gold under the names (the flash the smaller boards make): half the
 // rays are dark orange, and the white is only the centre.

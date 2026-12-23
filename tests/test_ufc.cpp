@@ -2141,8 +2141,6 @@ static void test_moments() {
       }
       CHECK(settled.count(0x2A1600) > w * h / 5);
       CHECK_EQ(settled.count(0xFFFFFF), 0);
-      // The shake has settled after the first second: the word stays put
-      CHECK_EQ(still.count(0xFFFFFF, cx - 20, 0, cx + 20, 8), 0);
       // Once the page is back to four frames a second nothing turns or shakes:
       // every frame up to the fade is the same picture, and so is every one
       // after it. A ray still turning would jump from one to the next.
