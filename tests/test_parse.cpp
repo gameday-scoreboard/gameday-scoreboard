@@ -1800,6 +1800,15 @@ static void test_status_text() {
   std::string t = status_text(s, only_play, "");
   CHECK_EQ(t.size(), (size_t) 160);
   CHECK(t.substr(157) == "...");
+  // and never in the middle of a letter: one that ends at byte 157 stays
+  // whole, one that runs over it goes.
+  const std::string rest(40, 'y');
+  s.last_play = std::string(155, 'x') + "\xC3\xA9" + rest;  // é
+  CHECK_EQ(status_text(s, only_play, ""), std::string(155, 'x') + "\xC3\xA9...");
+  s.last_play = std::string(156, 'x') + "\xC3\xA9" + rest;
+  CHECK_EQ(status_text(s, only_play, ""), std::string(156, 'x') + "...");
+  s.last_play = std::string(155, 'x') + "\xE2\x80\x99" + rest;  // a curly apostrophe, three bytes
+  CHECK_EQ(status_text(s, only_play, ""), std::string(155, 'x') + "...");
   // A scoring play's drive follows Last play; the win chance follows Odds.
   GameSnapshot sc = live(10, 7);
   sc.last_play = "G.Spetic field goal GOOD";
