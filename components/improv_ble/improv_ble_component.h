@@ -135,6 +135,8 @@ class ImprovBLEComponent final : public Component,
   // main loop, which ends it once that network is out of the live list or
   // saved.
   void set_trying_unsaved(bool trying);
+  // Why the panel can't get back on. Safe from any task.
+  wifi_list::LostReason lost_reason() const { return wifi_list::lost_reason(this->lost_state_.load()); }
 #endif
   // Whether setup over Bluetooth waits for a press of the authorizer (the
   // button on top of the panel). Only a panel that has a saved network and is
