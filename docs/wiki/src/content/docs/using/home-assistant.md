@@ -78,7 +78,7 @@ The panel sends Home Assistant an event every time either side scores in the gam
 | `points` | The points since the panel's last check. In basketball that can be more than one basket. |
 | `team_score`, `opponent_score` | The score now, the scoring team's first. |
 | `sport` | `football`, `baseball`, `basketball`, `hockey`, `soccer` or `volleyball`. |
-| `my_team` | `true` when your team scored. Always `false` in Live games, where neither side is yours. |
+| `my_team` | `true` when your team scored. When two of your favorites play each other, either one is. Always `false` in Live games, where neither side is yours. |
 
 `esphome.gameday_final` carries `team` and `opponent` (the left and right sides of the board), both scores, `result` (`win`, `loss` or `draw` for `team`), `winner` (empty on a draw), `sport` and `my_team` (`true` when `team` is your team).
 

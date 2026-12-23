@@ -23,6 +23,7 @@
 #include "flights.h"
 #include "flights_page.h"
 #include "flights_trip.h"
+#include "nws.h"
 #include "racing.h"
 #include "racing_big.h"
 #include "racing_page.h"
@@ -740,6 +741,22 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     if (parse_stations_from(s, 29.99f, -90.24f, then, station) && station.valid && forecast_ok)
       forecast = wx_with_station(forecast, station, then);
     sink = sink + station.code + (size_t) station.km;
+  }
+  // The National Weather Service's days, over the forecast's own
+  NwsGrid grid;
+  NwsDays days;
+  {
+    ChunkSource s(data, size, chunk);
+    if (parse_nws_grid_from(s, grid))
+      sink = sink + nws_days_url(grid).size();
+  }
+  {
+    ChunkSource s(data, size, chunk);
+    if (parse_nws_days_from(s, days)) {
+      nws_keep_today(days, days);
+      forecast.day0 = days.day0 + (knobs & 3);
+      wx_use_nws(forecast, days);
+    }
   }
   sink = sink + wx_run(place, place_ok, forecast, forecast_ok, hour, hour_ok, knobs, now);
 

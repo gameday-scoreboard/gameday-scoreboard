@@ -257,6 +257,8 @@
     "code": 3,
     "cond": "Cloudy",
     "night": false,
+    "src": "nws",
+    "nws": 200,
     "days": [
       {"d": "Thu", "hi": 80, "lo": 66, "code": 61},
       {"d": "Fri", "hi": 75, "lo": 67, "code": 2}
