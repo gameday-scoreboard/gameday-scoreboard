@@ -34,7 +34,7 @@ jobs:
           ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || 'dev' }}
       - name: buildkit from a mirror, pinned
         uses: ./.github/actions/docker-hub-mirror
-      - uses: esphome/build-action@v7
+      - uses: esphome/build-action@f0a331817f5535854a10a42621b6a8b7ebe95c4c # v7.2.0
         with:
           yaml-file: ${{ matrix.yaml }}
           version: beta

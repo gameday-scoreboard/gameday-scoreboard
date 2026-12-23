@@ -283,8 +283,8 @@ bool golf_whole_document(const uint8_t *data, size_t size, const uint32_t *fav_i
   b.round = (uint8_t) (comp0["status"]["period"] | 0);
   b.round_done = comp0["status"]["type"]["completed"] | false;
   b.playoff = strncmp(b.detail, "Playoff", 7) == 0;
-  b.start_epoch = parse_iso8601_z(espn::detail::str_or_empty(pick["date"]));
-  b.end_epoch = parse_iso8601_z(espn::detail::str_or_empty(pick["endDate"]));
+  b.start_epoch = parse_iso8601_z(espn::detail::str_or_empty(pick["date"]).c_str());
+  b.end_epoch = parse_iso8601_z(espn::detail::str_or_empty(pick["endDate"]).c_str());
   size_t fav_kept = 0, top = 0;
   std::vector<espn::detail::GolfPending> kept;
   // Every golfer's total and whether they have a round 3 line, for the places.
