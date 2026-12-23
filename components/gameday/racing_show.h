@@ -213,7 +213,7 @@ inline void show_field(F1Frame &f, const F1PageIn &in, ShowState &st, uint32_t m
     for (int y = wall + 1; y < road; y++)
       f1_px(f, x, y, red && y < road - 1 ? 0x900F13 : 0x909498);
     for (int y = road; y < end; y++) {
-      const uint32_t v = 56 + 18 * (y - road) / (end - road);
+      const uint32_t v = 88 + 24 * (y - road) / (end - road);  // light enough for a black car to show
       f1_px(f, x, y, dash && y == road + 9 ? 0xA3A3A3 : v << 16 | (v + 2) << 8 | (v + 8));
     }
   }
@@ -248,7 +248,7 @@ inline void show_car(F1Frame &f, const F1PageIn &in, ShowState &st, uint32_t ms)
   show_towers(f, 10, shift * 38 / 100);
   for (int y = wall; y < end; y++)
     for (int x = 0; x < f.w; x++) {
-      const uint32_t v = 46 + 30 * (y - wall) / (h - wall);
+      const uint32_t v = 80 + 34 * (y - wall) / (h - wall);
       f1_px(f, x, y, y < wall + 3 ? 0x92959A : v << 16 | (v + 2) << 8 | (v + 8));
     }
   // Lane marks rush at the camera
@@ -544,6 +544,9 @@ inline void show_track_fit(const F1Frame &f, ShowTrack &t, const char *race) {
 
 // One of the scenes, `ms` into it.
 inline void show_draw(F1Frame &f, const F1PageIn &in, const BoardIn &b, ShowState &st, ShowScene scene, uint32_t ms) {
+  // The last scene is still there, and the speedway doesn't cover all of it
+  for (int y = 0; f.px != nullptr && y < f.h; y++)
+    memset(f.px + y * (f.stride > 0 ? f.stride : f.w), 0, sizeof(uint16_t) * f.w);
   show_track_fit(f, st.track, b.race);
   track_paint(st.track, scene == ShowScene::SPEEDWAY ? st.track.h : 2);
   if (scene == ShowScene::SPEEDWAY) {

@@ -25,9 +25,10 @@ namespace espn {
 
 inline CarPaint car_paint(const char *num, RaceMake make) {
   const int n = atoi(num);
+  auto rgb = [](uint16_t c) { return (uint32_t) (c >> 11) * 255 / 31 << 16 | (uint32_t) (c >> 5 & 63) * 255 / 63 << 8 | (uint32_t) (c & 31) * 255 / 31; };
   for (const NascarPaint &c : kNascarPaint)
     if (c.num == n && num[0] != '0')
-      return c.paint;
+      return {rgb(c.body), rgb(c.trim), rgb(c.ink)};
   switch (make) {
     case RaceMake::TOYOTA:
       return {0xD0102A, 0xF0F0F0, 0xFFFFFF};

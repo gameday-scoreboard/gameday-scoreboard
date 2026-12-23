@@ -724,6 +724,21 @@ static void test_show() {
       for (int x = 0; x < 260; x++)
         out += (y < 1 || y > z.h || x >= z.w) && px[y * 260 + x] != 0xBEEF;
     CHECK_EQ(out, 0);
+    // Nothing of what was there before shows through
+    static uint16_t first[260 * 130];
+    for (uint32_t t = 500; t < 45000; t += 2900) {
+      for (int pass = 0; pass < 2; pass++) {
+        std::fill(px, px + 260 * 130, (uint16_t) (pass == 0 ? 0xF81F : 0x07E0));
+        board_page_draw(f, in, b, 0, ps, show, t);
+        if (pass == 0)
+          memcpy(first, px, sizeof(px));
+      }
+      int left = 0;
+      for (int y = 0; y < z.h; y++)
+        for (int x = 0; x < z.w; x++)
+          left += f.px[y * 260 + x] != first[(y + 1) * 260 + x];
+      CHECK_EQ(left, 0);
+    }
   }
 
   // Each track fits its box, the cars on it and in the race's direction
