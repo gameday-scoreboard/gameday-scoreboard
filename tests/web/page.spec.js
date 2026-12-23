@@ -961,8 +961,12 @@ test("a screen reader gets each control's name, role and state", async ({ page, 
   await unfold(page, "#matrixCard");
   await expect(page.getByRole("button", { name: "128x64", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "64x64", exact: true })).toHaveAttribute("aria-pressed", "false");
+});
 
-  // The picker's league tabs: one selected, in the Tab order, the arrow keys move between them.
+test("a screen reader gets the team chooser's league tabs, and the arrow keys move between them", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  // One selected, and in the Tab order.
   await tab(page, "teams");
   await page.getByRole("button", { name: "Add a favorite" }).click();
   await expect(page.getByRole("searchbox", { name: "Search teams" })).toBeFocused();
@@ -979,10 +983,13 @@ test("a screen reader gets each control's name, role and state", async ({ page, 
   await expect(tabs.getByRole("tab", { selected: true })).toHaveText("On now");
   await expect(tabs.locator('[tabindex="0"]')).toHaveText("On now");
   await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.locator("#modal")).not.toHaveClass(/open/);
+});
 
+test("a screen reader gets which leagues Live games shows", async ({ page, request }) => {
   await reset(request, { mode: 5, live: ["mlb", "nhl"], live_auto: false });
-  await page.reload();
-  await tab(page, "board");
+  await page.goto("/");
+  const modes = page.getByRole("group", { name: "Mode" });
   await expect(modes.getByRole("button", { pressed: true })).toHaveText(/^Live games/);
   const chips = page.getByRole("group", { name: "Leagues" });
   await expect(chips.getByRole("button", { pressed: true })).toHaveText(["MLB", "NHL"]);
@@ -3589,7 +3596,7 @@ test("a team the panel never put on a button doesn't say it's there", async ({ p
   expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
 });
 
-test("timezone follows the browser, or a zone picked by hand", async ({ page, request }) => {
+test("timezone follows the browser", async ({ page, request }) => {
   await reset(request, { tz: 0, tz_name: "US Eastern", tz_auto: true });
   await page.goto("/");
   await tab(page, "device");
@@ -3597,7 +3604,14 @@ test("timezone follows the browser, or a zone picked by hand", async ({ page, re
   await expectSet(request, { tz: "1" }); // the browser is pinned to America/Chicago
   await expect(page.locator("#toast")).toHaveText("Timezone set to US Central from this browser");
   await expect(page.locator("#tzline")).toContainText("US Central · set from this browser");
+});
 
+test("a timezone picked by hand stays, until the browser's is followed again", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#setupCard");
+  await expect(page.locator("#tzline")).toContainText("US Central · set from this browser");
   // A button, so the keyboard reaches it.
   await page.locator("#tzline").getByRole("button", { name: "choose manually" }).focus();
   await page.keyboard.press("Enter");
@@ -4049,11 +4063,16 @@ test("a warm panel or one whose power dipped says so, with nothing to press", as
   await expect(page.locator("#guard")).toBeHidden();
 });
 
-test("saved Wi-Fi networks are listed in order and one can be forgotten", async ({ page, request }) => {
-  await reset(request);
+// The Device tab's saved network card, open, after a reset (wifi as in reset).
+const netsCard = async (page, request, wifi) => {
+  await reset(request, {}, [], wifi);
   await page.goto("/");
   await tab(page, "device");
   await unfold(page, "#netsCard");
+};
+
+test("saved Wi-Fi networks are listed in order and one can be forgotten", async ({ page, request }) => {
+  await netsCard(page, request);
   const rows = page.locator("#nets .ctl");
   await expect(page.locator("#netsCard")).toBeVisible();
   await expect(rows).toHaveCount(2);
@@ -4062,18 +4081,17 @@ test("saved Wi-Fi networks are listed in order and one can be forgotten", async 
   await expect(rows.nth(1).locator("label")).toContainText("iPhone");
   await expect(page.locator("#netsEmpty")).toBeHidden();
 
-  // Forget asks first; declining posts nothing.
+  // Forget asks first; declining posts nothing, so the log ends with only the
+  // forget said yes to.
   page.once("dialog", (d) => d.dismiss());
   await rows.nth(1).locator("button").click();
-  await sleep(300);
   const forgets = async () =>
     (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/wifi").map((p) => p.q);
-  expect(await forgets()).toEqual([]);
-
+  await expect(rows).toHaveCount(2);
   page.once("dialog", (d) => d.accept());
   await rows.nth(1).locator("button").click();
-  await expect.poll(forgets).toEqual([{ forget: "iPhone" }]);
   await expect(rows).toHaveCount(1);
+  expect(await forgets()).toEqual([{ forget: "iPhone" }]);
   await expect(rows.nth(0).locator("label")).toContainText("Home");
 
   // Forgetting the last one, which it's on, says it stays on it, and leaves the empty line.
@@ -4087,16 +4105,16 @@ test("saved Wi-Fi networks are listed in order and one can be forgotten", async 
   expect(asked).toContain("only saved network, so the panel stays on it");
   await expect(page.locator("#toast")).toContainText("Forgot Home. It's the only saved network");
   await expect(page.locator("#netsEmpty")).toBeVisible();
+});
 
-  // Forgetting the one it's on with others left names the next one and moves there.
-  await reset(request, {}, [], [
+test("forgetting the network it's on names the next one and moves there", async ({ page, request }) => {
+  await netsCard(page, request, [
     { ssid: "Home", connected: true },
     { ssid: "iPhone", connected: false },
   ]);
-  await page.goto("/");
-  await tab(page, "device");
-  await unfold(page, "#netsCard");
+  const rows = page.locator("#nets .ctl");
   await expect(rows).toHaveCount(2);
+  let asked = "";
   page.once("dialog", (d) => {
     asked = d.message();
     d.accept();
@@ -4106,17 +4124,17 @@ test("saved Wi-Fi networks are listed in order and one can be forgotten", async 
   await expect(page.locator("#toast")).toContainText("Forgot Home. Moving to iPhone now");
   await expect(rows).toHaveCount(1);
   await expect(rows.nth(0).locator("label small")).toHaveText("Connected");
+});
 
-  // With more than one left, the next one is named and the rest are a fallback.
-  await reset(request, {}, [], [
+test("forgetting the network it's on with more than one left names the next, with the rest as a fallback", async ({ page, request }) => {
+  await netsCard(page, request, [
     { ssid: "Home", connected: true },
     { ssid: "iPhone", connected: false },
     { ssid: "Friend", connected: false },
   ]);
-  await page.goto("/");
-  await tab(page, "device");
-  await unfold(page, "#netsCard");
+  const rows = page.locator("#nets .ctl");
   await expect(rows).toHaveCount(3);
+  let asked = "";
   page.once("dialog", (d) => {
     asked = d.message();
     d.accept();
@@ -4124,8 +4142,9 @@ test("saved Wi-Fi networks are listed in order and one can be forgotten", async 
   await rows.nth(0).locator("button").click();
   await expect.poll(() => asked).toBe("Forget Home? The panel moves to iPhone now, or another saved network if it can't see iPhone.");
   await expect(page.locator("#toast")).toContainText("Forgot Home. Moving to the next saved network now");
+});
 
-  // Firmware without the list: the section stays hidden.
+test("firmware without the saved network list keeps its section hidden", async ({ page, request }) => {
   await reset(request, {}, [], null);
   await page.goto("/");
   await tab(page, "device");
@@ -4133,16 +4152,13 @@ test("saved Wi-Fi networks are listed in order and one can be forgotten", async 
   await expect(page.locator("#netsCard")).toBeHidden();
 });
 
-// The Device tab's saved network card, after a reset (wifi as in reset), and
-// the Add network form. Each save waits on the page's own timers: 1.5 s for
-// the panel's scan, then 5 s before the first read after a switch. So each
-// case below is a test of its own, well inside the 30 s a test gets on a
-// busy machine; as one test they took 23 s with nothing else running.
+// The saved network card and the Add network form. Each save waits on the
+// page's own timers: 1.5 s for the panel's scan, then 5 s before the first
+// read after a switch. So each case below is a test of its own, well inside
+// the 30 s a test gets on a busy machine; as one test they took 23 s with
+// nothing else running.
 const netForm = async (page, request, wifi) => {
-  await reset(request, {}, [], wifi);
-  await page.goto("/");
-  await tab(page, "device");
-  await unfold(page, "#netsCard");
+  await netsCard(page, request, wifi);
   // The scans the open form asks for are checked in their own test.
   const posts = async () =>
     (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/wifi" && !p.q.scan);
@@ -4224,10 +4240,7 @@ test("a saved network asks before its password changes, a declined offer keeps i
 });
 
 test("the Add network form lists the networks the panel can see, and a tap fills in the name", async ({ page, request }) => {
-  await reset(request);
-  await page.goto("/");
-  await tab(page, "device");
-  await unfold(page, "#netsCard");
+  await netsCard(page, request);
   await page.locator("#netAdd").click();
   const picks = page.locator("#netNearby .netpick");
   // Strongest first, without the network the panel is on; a saved one says so.
@@ -4239,9 +4252,6 @@ test("the Add network form lists the networks the panel can see, and a tap fills
   await expect(picks.nth(2).locator(".val")).toHaveText("Open, weak");
   await expect(picks.nth(3)).toContainText("iPhone");
   await expect(picks.nth(3).locator("small")).toHaveText("Saved");
-  const scans = async () =>
-    (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/wifi" && p.q.scan);
-  expect((await scans()).length).toBe(1);
 
   // A tap fills in the name and moves on to the password.
   await picks.nth(1).click();
@@ -4257,15 +4267,22 @@ test("the Add network form lists the networks the panel can see, and a tap fills
   // Typing another name takes the mark off.
   await page.locator("#netName").fill("Hidden");
   await expect(page.locator("#netNearby .netpick.on")).toHaveCount(0);
+});
 
-  // Look again scans again.
+test("the Add network form scans once as it opens, and again on Look again", async ({ page, request }) => {
+  await netsCard(page, request);
+  await page.locator("#netAdd").click();
+  await expect(page.locator("#netNearby .netpick")).toHaveCount(4);
+  const scans = async () =>
+    (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/wifi" && p.q.scan);
+  expect((await scans()).length).toBe(1);
   await page.locator("#netRescan").click();
   await expect(page.locator("#netRescan")).toBeEnabled();
   expect((await scans()).length).toBe(2);
+});
 
-  // Nothing else in range: the page says to type it.
-  await page.locator("#netCancel").click();
-  await reset(request, {}, [], [{ ssid: "Home", connected: true }]);
+test("the Add network form says to type the name when no other network is in range", async ({ page, request }) => {
+  await netsCard(page, request, [{ ssid: "Home", connected: true }]);
   await page.route("**/gameday/wifi?_=*", async (route) => {
     const r = await route.fetch();
     const j = await r.json();
@@ -4275,7 +4292,7 @@ test("the Add network form lists the networks the panel can see, and a tap fills
   await page.locator("#netAdd").click();
   await expect(page.locator("#netScanMsg")).toHaveText(
     "The panel can't see another 2.4 GHz network. Type its name below, or move closer and look again.");
-  await expect(picks).toHaveCount(0);
+  await expect(page.locator("#netNearby .netpick")).toHaveCount(0);
 });
 
 test("after a forget moves the panel, the list is read until the next network shows connected", async ({ page, request }) => {
@@ -6737,36 +6754,42 @@ test("ufc page: up on the Scoreboard, the UFC card says what it is doing", async
   expect((await deviceState(request)).ufc.on).toBe(true);
   // The mock's recorded main event, round 3 with 2:17 left
   await expect(page.locator("#ufcStatus")).toHaveText("UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago");
-  const cases = [
-    [ufcDoc({ on: true, fails: 3 }), "No fight data right now, trying again"],
-    // Reads failing after one worked: said, with the last good read's age
-    [ufcDoc({ on: true, fails: 2, read_s: 300, ...KOPYLOV, state: "live", round: 2, clock: 240 }), "No fight data right now, trying again, last read 300 s ago"],
-    [ufcDoc({ on: true }), "Loading the fight card"],
-    [ufcDoc({ on: true, read_s: 4 }), "No fight card listed right now"],
-    [ufcDoc({ on: true, read_s: 4, card: "UFC 335: OLIVEIRA VS. LOPES" }), "UFC 335: OLIVEIRA VS. LOPES: the bouts aren't listed yet"],
-    [ufcDoc({ on: true, read_s: 20, ...KOPYLOV, state: "walkout" }), KOPYLOV.card + ": ADESANYA vs KOPYLOV, walkouts, read 20 s ago"],
-    [ufcDoc({ on: true, read_s: 2, ...KOPYLOV, state: "final", round: 5, clock: 300, title: true }), KOPYLOV.card + ": ADESANYA vs KOPYLOV, title fight, final, read 2 s ago"],
-    [ufcDoc({ on: true, read_s: 2, ...KOPYLOV, blue: "", state: "scheduled" }), KOPYLOV.card + ": ADESANYA vs TBA, up next, read 2 s ago"],
-    [ufcDoc({ on: true, read_s: 2, ...KOPYLOV, state: "scheduled", ahead: 3 }), KOPYLOV.card + ": ADESANYA vs KOPYLOV, in 3 bouts, read 2 s ago"],
-    [ufcDoc({ on: true, read_s: 2, ...KOPYLOV, state: "scheduled", ahead: 1 }), KOPYLOV.card + ": ADESANYA vs KOPYLOV, in 1 bout, read 2 s ago"],
-    [ufcDoc({ on: true, read_s: 2, card: KOPYLOV.card, bouts: 14 }), KOPYLOV.card + ": Fight cards is off and you follow no fighters", { ufccards: "off" }],
-    [ufcDoc({ on: true, read_s: 2, card: KOPYLOV.card, bouts: 14 }), KOPYLOV.card + ": no fighter you follow is on this card", { ufccards: "off", ufcfighters: "3895544:Bruno Silva" }],
-  ];
-  for (const [ufc, words, follow] of cases) {
-    // No page open: a state read between these two posts turns ufc off again,
-    // and the mock then puts its recorded card in.
-    await page.goto("about:blank");
+});
+
+test("ufc page: off the Scoreboard's turn it doesn't read", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "teams");
+  await expect(page.locator("#ufcStatus")).toHaveText("Not reading: UFC isn't on screen");
+  expect((await deviceState(request)).ufc.on).toBe(false);
+});
+
+// One page load per case. The case is in place before the page opens: a state
+// read between the two posts turns ufc off again, and the mock then puts its
+// recorded card in.
+for (const [ufc, words, follow] of [
+  [ufcDoc({ on: true, fails: 3 }), "No fight data right now, trying again"],
+  // Reads failing after one worked: said, with the last good read's age
+  [ufcDoc({ on: true, fails: 2, read_s: 300, ...KOPYLOV, state: "live", round: 2, clock: 240 }), "No fight data right now, trying again, last read 300 s ago"],
+  [ufcDoc({ on: true }), "Loading the fight card"],
+  [ufcDoc({ on: true, read_s: 4 }), "No fight card listed right now"],
+  [ufcDoc({ on: true, read_s: 4, card: "UFC 335: OLIVEIRA VS. LOPES" }), "UFC 335: OLIVEIRA VS. LOPES: the bouts aren't listed yet"],
+  [ufcDoc({ on: true, read_s: 20, ...KOPYLOV, state: "walkout" }), KOPYLOV.card + ": ADESANYA vs KOPYLOV, walkouts, read 20 s ago"],
+  [ufcDoc({ on: true, read_s: 2, ...KOPYLOV, state: "final", round: 5, clock: 300, title: true }), KOPYLOV.card + ": ADESANYA vs KOPYLOV, title fight, final, read 2 s ago"],
+  [ufcDoc({ on: true, read_s: 2, ...KOPYLOV, blue: "", state: "scheduled" }), KOPYLOV.card + ": ADESANYA vs TBA, up next, read 2 s ago"],
+  [ufcDoc({ on: true, read_s: 2, ...KOPYLOV, state: "scheduled", ahead: 3 }), KOPYLOV.card + ": ADESANYA vs KOPYLOV, in 3 bouts, read 2 s ago"],
+  [ufcDoc({ on: true, read_s: 2, ...KOPYLOV, state: "scheduled", ahead: 1 }), KOPYLOV.card + ": ADESANYA vs KOPYLOV, in 1 bout, read 2 s ago"],
+  [ufcDoc({ on: true, read_s: 2, card: KOPYLOV.card, bouts: 14 }), KOPYLOV.card + ": Fight cards is off and you follow no fighters", { ufccards: "off" }],
+  [ufcDoc({ on: true, read_s: 2, card: KOPYLOV.card, bouts: 14 }), KOPYLOV.card + ": no fighter you follow is on this card", { ufccards: "off", ufcfighters: "3895544:Bruno Silva" }],
+]) {
+  test(`ufc page: the status line says "${words}"`, async ({ page, request }) => {
     await reset(request, { ufc, ...follow });
     await request.post("/_sportup?s=ufc");
     await page.goto("/");
     await tab(page, "teams");
     await expect(page.locator("#ufcStatus")).toHaveText(words);
-  }
-  // Off the Scoreboard's turn it doesn't read
-  await reset(request);
-  await page.reload();
-  expect((await deviceState(request)).ufc.on).toBe(false);
-});
+  });
+}
 
 // The panel's cached document keeps the read_s of its last rebuild: 0 right
 // after a good read, or the age when the last failure rebuilt it. The live
