@@ -28,8 +28,9 @@ people; this file is the short version.
   remembers (ESPHome keeps one), handed to the Wi-Fi component at boot.
 - `firmware/pages`: the LVGL pages drawn on the panel.
 - `firmware/web`: the device page. `bundle.js` is generated from `app.js`,
-  `panels.js` (finds the other panels on the network, for the page to list)
-  and `app.css`.
+  `panels.js` (finds the other panels on the network, for the page to list),
+  `scenes.js` (draws the small pictures of what the panel shows) and
+  `app.css`.
 - `docs/site`: the installer and support site. Every page needs its own
   title, description, canonical link and share tags;
   `python3 scripts/site_seo.py check docs/site` lists what's missing.
@@ -118,7 +119,7 @@ people; this file is the short version.
   answers every request at once; `"serial": true` in a test's reset body
   has it answer one at a time on 7 sockets, as a panel does, for a change
   to what the page asks for and when (`mock_device.py` explains it).
-- After editing `firmware/web/app.js`, `panels.js` or `app.css`, run
+- After editing `firmware/web/app.js`, `panels.js`, `scenes.js` or `app.css`, run
   `python scripts/build_web.py` and commit `bundle.js` and `bundle-demo.js`.
   CI fails if either is stale.
 - `components/gameday/teams.h`, `team_colors.h` and `timezones_parsed.h`

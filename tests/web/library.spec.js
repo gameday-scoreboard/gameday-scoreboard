@@ -2,8 +2,8 @@
 // mock_device.py.
 const fs = require("fs");
 const path = require("path");
-const base = require("@playwright/test");
-const { expect } = base;
+const base = require("./places");
+const { expect, tab, unfold } = base;
 
 // Off-device requests answer 404 here, and an uncaught page error fails the test.
 const test = base.test.extend({
@@ -22,7 +22,6 @@ const pic = (name, mimeType = "image/gif") => ({ name, mimeType, buffer: fs.read
 const reset = (request, library, state) => request.post("/_reset", { data: library === undefined ? { state } : { state, library } });
 const libDoc = async (request) => (await request.get("/gameday/library")).json();
 const libPosts = async (request) => (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/library");
-const tab = (page, name) => page.locator(`.tabbar [data-tab="${name}"]`).click();
 // The page shows the Pictures tab once the library has answered. A file
 // picked before that has no library to go in, so a test waits for the tab
 // after each load before it picks one.

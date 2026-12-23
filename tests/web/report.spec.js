@@ -4,8 +4,8 @@
 // every post to it is kept, so a test can show nothing went before Send.
 const fs = require("fs");
 const path = require("path");
-const base = require("@playwright/test");
-const { expect } = base;
+const base = require("./places");
+const { expect, tab, unfold } = base;
 
 const test = base.test.extend({
   page: async ({ page, baseURL }, use) => {

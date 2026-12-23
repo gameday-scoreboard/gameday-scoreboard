@@ -2,8 +2,8 @@
 // resets the mock, optionally with state overrides, and checks what the page
 // shows and what it posts back to /gameday/set.
 const fs = require("fs");
-const base = require("@playwright/test");
-const { expect } = base;
+const base = require("./places");
+const { expect, open, goTo, tab, unfold } = base;
 
 // Answer every off-device request locally so the suite needs no network.
 // ESPN's scoreboard feeds the picker's "On now" tab and has no games unless a test routes one.
@@ -122,17 +122,6 @@ const slowFirstPost = (page, ms) => {
 const staysAs = async (locator, texts, ms) => {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(100))
     expect(await locator.allTextContents()).toEqual(texts);
-};
-// The page is four tabs (Home, Teams, Display, Device; Pictures too on a panel
-// with a picture library) and only the
-// open one shows, so a test opens a control's tab before it taps or sees it.
-// A reload stays on the tab, which the address keeps.
-const tab = (page, name) => page.locator(`.tabbar [data-tab="${name}"]`).click();
-// The Device tab's rarely used cards are folded shut; this opens one (by id)
-// unless it is open already.
-const unfold = async (page, id) => {
-  const card = page.locator(id);
-  if (!(await card.evaluate((d) => d.open))) await card.locator("summary").click();
 };
 
 const LIVE = {
@@ -2920,7 +2909,7 @@ test("with no remote paired, Remote is one Add a remote row; a tap listens and a
   await expect(page.locator("#remoteCard")).toBeVisible();
   await expect(page.locator("#remoteCard")).toHaveAttribute("open", "");
   await expect(page.locator("#wizStatus")).toHaveText("Paired: aa:bb:cc:dd:ee:01");
-  await expect(page.locator("#remoteSum")).toHaveText("Paired");
+  await expect(page.locator("#v-remote")).toHaveText("Paired");
   await expect(page.locator("#remoteBtns .rbtn")).toHaveCount(4);
   await expect(page.locator("#toast")).toHaveText("Remote paired");
 });
@@ -3660,7 +3649,7 @@ test("a 128x64 panel shows no 64x64 or bigger size wording until Panel size is o
     for (const w of ["64x64", "256x64", "128x128", "Serpentine", "Layout", "One game, full screen", "Game + other scores"]) expect(text, "tab " + t).not.toContain(w);
   }
   await expect(page.locator("#matrixCard summary h2")).toHaveText("Panel size");
-  await expect(page.locator("#matrixSum")).toHaveText("128x64");
+  await expect(page.locator("#v-size")).toHaveText("128x64");
   await expect(page.locator(".only64")).toHaveCount(2);
   for (const n of await page.locator(".only64").all()) await expect(n).toBeHidden();
 
@@ -3679,7 +3668,7 @@ test("a 128x128 panel picks its Layout and Serpentine", async ({ page, request }
   await reset(request, { panels: 2, rows: 2 });
   await page.goto("/");
   await tab(page, "device");
-  await expect(page.locator("#matrixSum")).toHaveText("128x128");
+  await expect(page.locator("#v-size")).toHaveText("128x128");
   await unfold(page, "#matrixCard");
   await expect(page.locator("#panels .panelpick.on")).toHaveText("128x128");
   for (const n of await page.locator(".only64").all()) await expect(n).toBeHidden();
@@ -3714,7 +3703,7 @@ test("a 256x64 panel shows Layout without Serpentine, and a tile changes the siz
   await reset(request, { panels: 4, rows: 1, big: "scores" });
   await page.goto("/");
   await tab(page, "device");
-  await expect(page.locator("#matrixSum")).toHaveText("256x64");
+  await expect(page.locator("#v-size")).toHaveText("256x64");
   await unfold(page, "#matrixCard");
   await expect(page.locator("#panels .panelpick.on")).toHaveText("256x64");
   await expect(page.getByRole("radiogroup", { name: "Layout", exact: true }).getByRole("radio", { checked: true }))
@@ -3760,10 +3749,10 @@ test("a Panel size change the panel restarted without says so after the reload",
   await expect(page.locator("#toast")).toHaveText("Restarting as 128x128");
   await expect(page.locator("#toast")).toHaveText("The panel restarted without that change. Try again.", { timeout: 20000 });
   await expect(page.locator("#gone")).toBeHidden();
-  await expect(page.locator("#matrixSum")).toHaveText("128x64");
+  await expect(page.locator("#v-size")).toHaveText("128x64");
   // Read once: another reload says nothing.
   await page.reload();
-  await expect(page.locator("#matrixSum")).toHaveText("128x64");
+  await expect(page.locator("#v-size")).toHaveText("128x64");
   await expect(page.locator("#toast")).not.toHaveText(/restarted without/);
 });
 
@@ -3840,7 +3829,7 @@ test("a panel set to 64x64 shows the row as 64x64 and the 64x64 hints", async ({
   await reset(request, { panels: 1 });
   await page.goto("/");
   await tab(page, "device");
-  await expect(page.locator("#matrixSum")).toHaveText("64x64");
+  await expect(page.locator("#v-size")).toHaveText("64x64");
   await tab(page, "display");
   await expect(page.locator("#vizCard > .hint")).toHaveText("Under the clock during a game. On a single 64x64 panel, only the win chance chart at halftime and the final.");
   await expect(page.getByText("Under the logos, before and after every game. Not on a single 64x64 panel.")).toBeVisible();
@@ -4564,10 +4553,10 @@ test("the Device tab's rarely used cards are folded shut, each with a line on wh
   await expect(folds.locator("summary h2")).toHaveText(["Setup", "Game events", "Wi-Fi networks", "Remote", "Panel size", "Diagnostics", "FCC information"]);
   for (const d of await folds.all()) expect(await d.evaluate((n) => n.open)).toBe(false);
   await expect(page.locator("#setupCard .fsum")).toHaveText("Time zone, startup, backup");
-  await expect(page.locator("#netsSum")).toHaveText("2 saved");
-  await expect(page.locator("#diagSum")).toHaveText("Signal -61 dBm");
-  await expect(page.locator("#remoteSum")).toHaveText("Paired");
-  await expect(page.locator("#matrixSum")).toHaveText("128x64");
+  await expect(page.locator("#v-wifi")).toHaveText("2 saved");
+  await expect(page.locator("#v-diag")).toHaveText("Signal -61 dBm");
+  await expect(page.locator("#v-remote")).toHaveText("Paired");
+  await expect(page.locator("#v-size")).toHaveText("128x64");
   // The Panel card and the look stay open.
   await expect(page.locator("#hostname")).toBeVisible();
   await expect(page.locator("#lookCard")).toBeVisible();

@@ -2,8 +2,8 @@
 // them, app.js draws them) against mock_device.py as this panel. The others
 // are answered here, at addresses a home network uses, in the shape
 // panels_near.h writes.
-const base = require("@playwright/test");
-const { expect } = base;
+const base = require("./places");
+const { expect, tab, unfold } = base;
 
 const PORT = Number(process.env.MOCK_PORT) || 8791;
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "X-Frame-Seq, X-Frame-Size" };

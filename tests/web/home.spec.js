@@ -3,8 +3,8 @@
 // scripts/build_home_teams.py and both phone apps run too.
 const fs = require("fs");
 const path = require("path");
-const base = require("@playwright/test");
-const { expect } = base;
+const base = require("./places");
+const { expect, tab, unfold } = base;
 
 const test = base.test.extend({
   page: async ({ page, baseURL }, use) => {

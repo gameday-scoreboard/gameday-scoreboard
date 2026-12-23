@@ -2919,7 +2919,7 @@ ${NOW.show}
       }
       return;
     }
-    $("#remoteSum").textContent = remoteListening ? "Listening" : "Paired";
+    $("#v-remote").textContent = remoteListening ? "Listening" : "Paired";
     $("#remoteSwap").textContent = remoteListening ? "Stop listening" : "Pair a different remote";
     const msg = $("#remoteSwapMsg");
     msg.textContent = step === "listen" ? "Press any button on the new WiZmote. " + listenText
@@ -5397,7 +5397,7 @@ ${NOW.show}
     checkWant();
     const rows = S.rows || 1;
     const cur = shapeOf(S);
-    $("#matrixSum").textContent = `${64 * S.panels}x${64 * rows}`;
+    $("#v-size").textContent = `${64 * S.panels}x${64 * rows}`;
     // A 128x64 owner never needs the 64x64 wording, so these hints show only
     // on a panel set to one 64x64.
     document.querySelectorAll(".only64").forEach((n) => (n.hidden = cur !== "1"));
@@ -6666,7 +6666,6 @@ ${NOW.show}
     name: () => S.nick || S.name || "",
     update: () => (fwWaiting ? "One is ready" : S.version || ""),
     others: () => (S.teamup && S.teamup !== "off" ? "Teamed up" : ""),
-    remote: () => (remotePaired ? $("#remoteSum").textContent : "Add one"),
     time: () => S.tz_name || "",
     events: () => (S.pregame ? S.pregame + " min heads-up" : S.hook ? "On" : ""),
     look: () => ({ phone: "Like this phone", light: "Light", dark: "Dark" }[look]),
@@ -7039,7 +7038,7 @@ ${NOW.show}
 
   const signal = (t) => {
     $("#rssi").textContent = t;
-    $("#diagSum").textContent = /dBm$/.test(t) ? "Signal " + t : t;
+    $("#v-diag").textContent = /dBm$/.test(t) ? "Signal " + t : t;
   };
 
   // The heat and power marks (components/gameday/guard.h): heat is 1 while
@@ -7528,7 +7527,7 @@ ${NOW.show}
       list.appendChild(row);
     });
     $("#netsEmpty").hidden = nets.length > 0;
-    $("#netsSum").textContent = nets.length ? nets.length + " saved" : "None saved";
+    $("#v-wifi").textContent = nets.length ? nets.length + " saved" : "None saved";
     $("#netsCard").hidden = false;
   };
   // Only firmware without the list (404) hides the card. Another failure

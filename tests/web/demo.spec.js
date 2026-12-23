@@ -1,7 +1,7 @@
 // The demo build's Demo card (firmware/web/demo.js, in bundle-demo.js)
 // against mock_device.py, which serves that bundle at /?demo.
-const base = require("@playwright/test");
-const { expect } = base;
+const base = require("./places");
+const { expect, tab, unfold } = base;
 
 // Same isolation as page.spec.js: nothing off the mock, and page errors fail.
 const test = base.test.extend({
