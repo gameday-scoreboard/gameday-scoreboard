@@ -62,22 +62,23 @@ const homeColleges = (state) => {
   // The leagues the firmware knows (components/gameday/leagues.h), in tab
   // order. prefix: team list label; tab: picker tab; name: the long name;
   // path: ESPN's; byId: logo files named by team id; scan: extra query for
-  // today's scoreboard. scripts/build_web.py checks prefix, path, logo and
-  // byId against leagues.h and stops the build when they differ.
+  // today's scoreboard; months: when it plays, 1 to 12, roughly.
+  // scripts/build_web.py checks prefix, path, logo and byId against leagues.h,
+  // stops the build when they differ, and drops the row of a league that is off.
   const LEAGUES = {
-    nfl: { prefix: "NFL", tab: "NFL", name: "NFL", path: "football/nfl", logo: "nfl", byId: false, scan: "" },
-    ncaa: { prefix: "NCAAF", tab: "NCAAF", name: "College football", path: "football/college-football", logo: "ncaa", byId: true, scan: "groups=80&limit=300&" },
-    mlb: { prefix: "MLB", tab: "MLB", name: "MLB", path: "baseball/mlb", logo: "mlb", byId: false, scan: "" },
-    mls: { prefix: "MLS", tab: "MLS", name: "MLS", path: "soccer/usa.1", logo: "soccer", byId: true, scan: "" },
-    epl: { prefix: "EPL", tab: "EPL", name: "Premier League", path: "soccer/eng.1", logo: "soccer", byId: true, scan: "" },
-    nwsl: { prefix: "NWSL", tab: "NWSL", name: "NWSL", path: "soccer/usa.nwsl", logo: "soccer", byId: true, scan: "" },
-    nba: { prefix: "NBA", tab: "NBA", name: "NBA", path: "basketball/nba", logo: "nba", byId: false, scan: "" },
-    wnba: { prefix: "WNBA", tab: "WNBA", name: "WNBA", path: "basketball/wnba", logo: "wnba", byId: false, scan: "" },
-    mcbb: { prefix: "NCAAM", tab: "NCAAM", name: "Men's college basketball", path: "basketball/mens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&" },
-    wcbb: { prefix: "NCAAW", tab: "NCAAW", name: "Women's college basketball", path: "basketball/womens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&" },
-    nhl: { prefix: "NHL", tab: "NHL", name: "NHL", path: "hockey/nhl", logo: "nhl", byId: false, scan: "" },
-    wcvb: { prefix: "NCAAVB", tab: "NCAAVB", name: "Women's college volleyball", path: "volleyball/womens-college-volleyball", logo: "ncaa", byId: true, scan: "" },
-    mchk: { prefix: "NCAAH", tab: "NCAAH", name: "Men's college hockey", path: "hockey/mens-college-hockey", logo: "ncaa", byId: true, scan: "" },
+    nfl: { prefix: "NFL", tab: "NFL", name: "NFL", path: "football/nfl", logo: "nfl", byId: false, scan: "", months: [9, 10, 11, 12, 1, 2] },
+    ncaa: { prefix: "NCAAF", tab: "NCAAF", name: "College football", path: "football/college-football", logo: "ncaa", byId: true, scan: "groups=80&limit=300&", months: [8, 9, 10, 11, 12, 1] },
+    mlb: { prefix: "MLB", tab: "MLB", name: "MLB", path: "baseball/mlb", logo: "mlb", byId: false, scan: "", months: [3, 4, 5, 6, 7, 8, 9, 10] },
+    mls: { prefix: "MLS", tab: "MLS", name: "MLS", path: "soccer/usa.1", logo: "soccer", byId: true, scan: "", months: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+    epl: { prefix: "EPL", tab: "EPL", name: "Premier League", path: "soccer/eng.1", logo: "soccer", byId: true, scan: "", months: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5] },
+    nwsl: { prefix: "NWSL", tab: "NWSL", name: "NWSL", path: "soccer/usa.nwsl", logo: "soccer", byId: true, scan: "", months: [3, 4, 5, 6, 7, 8, 9, 10, 11] },
+    nba: { prefix: "NBA", tab: "NBA", name: "NBA", path: "basketball/nba", logo: "nba", byId: false, scan: "", months: [10, 11, 12, 1, 2, 3, 4, 5, 6] },
+    wnba: { prefix: "WNBA", tab: "WNBA", name: "WNBA", path: "basketball/wnba", logo: "wnba", byId: false, scan: "", months: [5, 6, 7, 8, 9, 10] },
+    mcbb: { prefix: "NCAAM", tab: "NCAAM", name: "Men's college basketball", path: "basketball/mens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&", months: [11, 12, 1, 2, 3, 4] },
+    wcbb: { prefix: "NCAAW", tab: "NCAAW", name: "Women's college basketball", path: "basketball/womens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&", months: [11, 12, 1, 2, 3, 4] },
+    nhl: { prefix: "NHL", tab: "NHL", name: "NHL", path: "hockey/nhl", logo: "nhl", byId: false, scan: "", months: [10, 11, 12, 1, 2, 3, 4, 5, 6] },
+    wcvb: { prefix: "NCAAVB", tab: "NCAAVB", name: "Women's college volleyball", path: "volleyball/womens-college-volleyball", logo: "ncaa", byId: true, scan: "", months: [8, 9, 10, 11, 12] },
+    mchk: { prefix: "NCAAH", tab: "NCAAH", name: "Men's college hockey", path: "hockey/mens-college-hockey", logo: "ncaa", byId: true, scan: "", months: [10, 11, 12, 1, 2, 3, 4] },
     // Golf has no teams: a favorite is a golfer, by ESPN athlete id. The
     // picker searches golfers by name instead of showing team tiles, and the
     // On now list skips these leagues: a tournament is not a game.
@@ -94,9 +95,10 @@ const homeColleges = (state) => {
     return [i < 0 ? p : p.slice(0, i), i < 0 ? [] : p.slice(i + 1).split(",").filter(Boolean)];
   }));
   const lbText = (m) => [...m].map(([sport, keys]) => sport + ":" + keys.join(",")).join(";");
+  const isCollege = (lg) => lgInfo(lg).logo === "ncaa";
   // The league's name in "All NFL live games": its short name, or the long one
   // where the short one is an abbreviation owners don't use.
-  const liveName = (lg) => ({ ncaa: "college football", mcbb: "men's college basketball", wcbb: "women's college basketball", wcvb: "women's college volleyball", mchk: "men's college hockey", epl: "Premier League" }[lg] || lgInfo(lg).name);
+  const liveName = (lg) => { const n = lgInfo(lg).name; return isCollege(lg) ? n[0].toLowerCase() + n.slice(1) : n; };
   // "NFL", "NFL and NHL", "NFL, NBA and NHL".
   const andJoin = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0] || "");
   const logoUrl = (league, id, abbr) => {
@@ -3564,7 +3566,7 @@ const homeColleges = (state) => {
       const mine = real.filter((k) => lgs.includes(keyLeague(k)));
       if (rows.includes(sp) && mine.length >= 2) opts.push(["sport:" + sp, "My " + sp + " teams"]);
       for (const k of mine) { const t = teamByKey(k); opts.push(["team:" + k, t ? t[3] : k]); }
-      for (const lg of lgs) opts.push(["pick:" + lg, "Another " + (lg === "ncaa" || lg === "mcbb" || lg === "wcbb" || lg === "wcvb" || lg === "mchk" ? liveName(lg) : lgInfo(lg).name) + " team..."]);
+      for (const lg of lgs) opts.push(["pick:" + lg, "Another " + liveName(lg) + " team..."]);
       groups.push([title, opts]);
     }
     groups.push(["", [["all", "All favorites"], ["live", "Live games"], ["none", "Nothing"]]]);
@@ -6817,8 +6819,10 @@ const homeColleges = (state) => {
   // Where is this scoreboard: one tap names the panel, or type another.
   const NICK_PICKS = ["Living room", "Office", "Game room", "Garage", "Bar"];
   const BETWEEN_ORDER = ["every", "teams", "clock", "gameday"];
-  const PRO = ["nfl", "mlb", "nba", "wnba", "nhl", "mls", "epl", "nwsl"];
-  const COLLEGE = ["ncaa", "mcbb", "wcbb", "wcvb", "mchk"];
+  const COLLEGE = Object.keys(LEAGUES).filter(isCollege);
+  // Soccer last.
+  const PRO = Object.keys(LEAGUES).filter((lg) => !isCollege(lg) && !LEAGUES[lg].golf)
+    .sort((a, b) => (sportOf(a) === "soccer") - (sportOf(b) === "soccer"));
   let wiz = null;          // the open walkthrough: {path, i, setup, applied, was, left, before, kind}
   let wizAutoSeen = false; // the first state read decided whether it opens by itself
   const cardOn = (id) => !!((S.cards || []).find((c) => c.id === id) || {}).on;
@@ -7077,15 +7081,9 @@ const homeColleges = (state) => {
   // The town's place, as the panel's geocoder found it, gives the point and
   // the state: "Coppell, Texas".
   const haveHome = () => typeof HOME !== "undefined" && typeof homeMetro === "function";
-  // Months each league plays, 1 to 12, roughly: Add all puts the leagues in
-  // season first, since the favorites' order is their priority.
-  const SEASON = {
-    nfl: [9, 10, 11, 12, 1, 2], ncaa: [8, 9, 10, 11, 12, 1], mlb: [3, 4, 5, 6, 7, 8, 9, 10], nba: [10, 11, 12, 1, 2, 3, 4, 5, 6],
-    wnba: [5, 6, 7, 8, 9, 10], nhl: [10, 11, 12, 1, 2, 3, 4, 5, 6], mls: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-    epl: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5], mcbb: [11, 12, 1, 2, 3, 4], wcbb: [11, 12, 1, 2, 3, 4], wcvb: [8, 9, 10, 11, 12], mchk: [10, 11, 12, 1, 2, 3, 4],
-    nwsl: [3, 4, 5, 6, 7, 8, 9, 10, 11],
-  };
-  const inSeason = (key) => (SEASON[key.split(":")[0]] || []).includes(new Date().getMonth() + 1);
+  // Add all puts the leagues in season first, since the favorites' order is
+  // their priority.
+  const inSeason = (key) => ((LEAGUES[key.split(":")[0]] || {}).months || []).includes(new Date().getMonth() + 1);
   const homeFound = () => {
     const wx = S.wx;
     if (!haveHome() || !S.town || !wx || !wx.place || (!wx.lat && !wx.lon)) return null;

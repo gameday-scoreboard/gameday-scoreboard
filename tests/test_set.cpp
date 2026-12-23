@@ -981,7 +981,14 @@ void test_fixture_cases() {
     state_doc(s, got);
     for (JsonPairConst e : c["expect"].as<JsonObjectConst>()) {
       std::string want, have;
-      serializeJson(e.value(), want);
+      if (e.key() == "live" && e.value() == "every") {
+        JsonDocument every;
+        for (League l : no_team_leagues())
+          every.add(league_key(l));
+        serializeJson(every, want);
+      } else {
+        serializeJson(e.value(), want);
+      }
       serializeJson(got[e.key().c_str()], have);
       SCHECK(want == have, "%s: %s is %s, expected %s", name, e.key().c_str(), have.c_str(), want.c_str());
     }
@@ -1352,8 +1359,7 @@ void test_live_leagues() {
   SCHECK(!live_every_league(0, 1u << (uint8_t) League::NHL), "auto with a favorite reads its league");
   SCHECK(!live_every_league(1u << (uint8_t) League::MLB, 0), "a picked league reads that league");
   SCHECK(!live_every_league(1u << (uint8_t) League::MLB, 1u << (uint8_t) League::NHL), "a picked league over a favorite");
-  // Every bit of the 16 names a league since the NWSL took 15; a golf tour's
-  // bit names no game league, the way an unknown one did.
+  // A golf tour's bit names no game league, the way an unknown one's doesn't.
   const uint16_t golf = (uint16_t) (1u << (uint8_t) League::PGA);
   SCHECK(live_every_league(golf, 0), "a mask of only golf tours reads every league");
   // live_every_league and live_leagues agree on when the list is every league.
@@ -1413,7 +1419,11 @@ void test_scan_leagues() {
 
 // A panel in Favorites with none set runs Live games over every league with games.
 void test_no_team() {
-  SCHECK(keys(no_team_leagues()) == "nfl,ncaa,mlb,mls,epl,nwsl,nba,wnba,mcbb,wcbb,nhl,wcvb,mchk", "every game league, kLeagues order");
+  std::string want;
+  for (const auto &l : kLeagues)
+    if (!leaderboard_sport(l.sport))
+      want += (want.empty() ? "" : ",") + std::string(l.key);
+  SCHECK(keys(no_team_leagues()) == want, "every game league, kLeagues order");
   SCHECK(no_team_leagues().size() == kGameLeagueCount, "one entry per game league");
   SCHECK(keys(scan_leagues((uint8_t) Mode::LIVE, no_team_leagues())) == keys(no_team_leagues()),
          "the no-team default's scan reads every league");
