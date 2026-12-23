@@ -65,7 +65,7 @@ During the night schedule's hours, anything that turns the panel on also turns n
 
 The panel always comes back on after a restart or a power cut.
 
-Two exceptions, so the nightly update doesn't light up a room at 3 AM: a panel that **After the game** turned off stays off through a restart, and so does one that is off during the night schedule's hours. A power cut still brings it back on, until the night schedule turns it off again.
+Two exceptions, so the nightly update doesn't light up a room at 3 AM: a panel that **After the game** turned off stays off through a restart, and so does one that is off during the night schedule's hours. A power cut still brings it back on, until the night schedule turns it off again. So does [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi) or a [Factory reset](/using/buttons-and-resets/#factory-reset), since setup needs the screen.
 
 A dip in the power can also lose the panel's clock. A panel that was off in the night schedule's hours then stays off while it gets the time again, usually a few seconds. If that takes over two minutes, as when your internet is out too, it comes on, and goes back off once it has the time. The morning is the same as without the restart: a panel the schedule turned off comes back on, and one you turned off yourself stays off. If you turn it on, or pick a team, before it has the time, it stays on for the rest of the night.
 
