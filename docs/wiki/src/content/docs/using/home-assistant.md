@@ -23,7 +23,7 @@ Picking a mode from Home Assistant counts as setting the panel up, the same as t
 | --- | --- |
 | **Mode** | Favorite teams or Live games. A panel on one of the older football-only live modes shows Live games. |
 | The panel's light | The panel on or off, and its brightness. It has the panel's own name, like **Game Day Scoreboard 2f6a70**. See [The panel's light](#the-panels-light). |
-| **Scroll Speed** | The ticker speed, 1 to 20. See [Ticker speed](/using/ticker/#ticker-speed). |
+| **Scroll Speed** | The ticker speed, 1 to 20. See [Speed](/using/ticker/#speed). |
 | **Select Page** | The page the panel shows, one of the pages under **Showing** on the device page: **Clock**, **Scoreboard**, **Effects**, **Smart board**, **Flights** or **Weather**, with **Page Next** and **Page Previous** buttons. |
 | **Game Status** | The game in one line: the matchup, whether it's upcoming, live or final, and the score. |
 | **Last Play** | ESPN's latest play. A very long one is cut short, since Home Assistant keeps 255 characters. |
@@ -39,7 +39,7 @@ Picking a mode from Home Assistant counts as setting the panel up, the same as t
 
 A few diagnostic sensors, the Wi-Fi signal (**RSSI**) and the free memory readings (**Free Heap (PSRAM)**, **Free Heap (internal)** and **Largest Free Block (internal)**), are there but turned off until you turn them on in Home Assistant.
 
-Favorites, the timezone, the ticker switches, the celebrations, the Live games leagues and the panel size have no entities. Nor do the night schedule, **Game-day wake**, **After the game**, the **Between games** cards, the Weather and Flights settings, the WiZmote's buttons 1 to 4, or what's in each effect playlist (the **Effect playlist** select below plays one, but can't change what's in it). Set them on the device page, in the app, or with a [web request](/using/local-api/). To dim or turn off the panel from an automation, use [the panel's light](#the-panels-light).
+Favorites, the timezone, the ticker switches, the celebrations, the Live games leagues and the panel size have no entities. Nor do the night schedule, **Turn on for the game**, **After the final**, the cards under **What takes turns**, the Weather and Flights settings, the WiZmote's buttons 1 to 4, or what's in each effect playlist (the **Effect playlist** select below plays one, but can't change what's in it). Set them on the device page, in the app, or with a [web request](/using/local-api/). To dim or turn off the panel from an automation, use [the panel's light](#the-panels-light).
 
 A **Playlist** select picks the playlist Favorite teams plays: **All favorites** or one of your playlists by name. Choosing one switches the panel to Favorite teams. Home Assistant reads the names when it connects to the panel, so a playlist you add or rename shows in the list after the panel restarts or Home Assistant reconnects. See [Playlists](/using/favorites/#playlists).
 
@@ -120,7 +120,7 @@ The **Message** text entity puts a banner on the panel: set it, from a dashboard
         seconds: 15
 ```
 
-Use your panel's own name in the action. Like the other device actions, it needs no "Allow the device to perform Home Assistant actions" option. The message card that takes turns between games is set on the device page. See [Your own messages](/using/messages/).
+Use your panel's own name in the action. Like the other device actions, it needs no "Allow the device to perform Home Assistant actions" option. The message that takes turns between games is set on the device page, under **Message between games**. See [Your own messages](/using/messages/).
 
 ## The panel's light
 
@@ -132,7 +132,7 @@ The panel shows up in Home Assistant as a light with the panel's own name, like 
 
 Because it's a light, anything that turns off every light, or every light in its area, turns the panel off too. If you don't want that, leave it out of those automations, or give it no area.
 
-The [night schedule](/using/brightness-and-clock/#night-schedule) with **Screen at night** off turns this light off at the start of the night and back on at the end, and Home Assistant sees both. Turning the light on during the night, by hand or from an automation, turns the panel on at its normal brightness and ends night mode until the next night. Turning it off again leaves it off, in the morning too. If an automation of yours turns the panel on at night and you want it dark, change the automation.
+The [night schedule](/using/brightness-and-clock/#night-schedule) on **Go dark** turns this light off at the start of the night and back on at the end, and Home Assistant sees both. Turning the light on during the night, by hand or from an automation, turns the panel on at its normal brightness and ends night mode until the next night. Turning it off again leaves it off, in the morning too. If an automation of yours turns the panel on at night and you want it dark, change the automation.
 
 ## What you can automate
 
@@ -142,7 +142,7 @@ Game Status changes when a game starts, when someone scores and when it ends, no
 - Turn the panel on before kickoff and off at bedtime with the panel's light, or turn its brightness down at night.
 - Switch **Mode** or **Playlist** for the evening's game.
 - Install updates on your own schedule with the **Firmware** entity.
-- Change a setting that has no entity, like **Game-day wake** or the night schedule's hours, with a web request from a [RESTful Command](https://www.home-assistant.io/integrations/rest_command/). Every setting's key is on the [Local API](/using/local-api/) page.
+- Change a setting that has no entity, like **Turn on for the game** or the night schedule's hours, with a web request from a [RESTful Command](https://www.home-assistant.io/integrations/rest_command/). Every setting's key is on the [Local API](/using/local-api/) page.
 
 If you want room lighting to celebrate with the score, the separate [gameday-matrix](https://github.com/bharvey88/gameday-matrix) project does the same game tracking through a Home Assistant blueprint, using the same splash rules.
 

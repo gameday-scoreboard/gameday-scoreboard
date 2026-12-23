@@ -17,14 +17,14 @@ You can run it two ways, and both at once: from the [device page](/using/device-
 
 ## Start a game
 
-On the device page's Home tab, under **Keep score**:
+On the device page's Home tab, under **Do something now**:
 
-1. Tap **Pick a game**, then the game. It comes with that game's own rules.
+1. Tap **Keep score**, then the game. It comes with that game's own rules.
 2. Type a name for each side, up to 10 letters, and tap its color. The panel remembers them for next time.
-3. Pick what the game goes to under **First to**. **Play it another way** has any other number, **Win by 2** and a clock.
+3. Pick what the game goes to under **First to**. **Play it another way** has any other number (**First to, 0 for no end**), **Win by 2** and a clock (**Clock in minutes, 0 for none**).
 4. Tap **Start the game**.
 
-For a game that isn't in the list, tap **Anything else** and type what it's called, like Darts, up to 12 letters. The panel shows the name when the game has no end, and the game is in the list under its own name next time. Next time you can also skip all of this: **Cornhole again**, at the top of the list, starts the last game with the same two sides.
+For a game that isn't in the list, tap **Anything else** and answer **What's the game called?**, like Darts, up to 12 letters. The panel shows the name when the game has no end, and the game is in the list under its own name next time. Next time you can also skip all of this: **Cornhole again**, at the top of the list, starts the last game with the same two sides.
 
 If the panel is off, or the night schedule has it dark, starting a game lights it, and the night schedule waits until you're done. Started with the remote, the panel stays on for the rest of the night, as after any press of it.
 
@@ -58,13 +58,13 @@ The scorekeeper fills the phone, so there's nothing else to tap by accident. In 
 - **Options** has **Switch sides**, for when you change ends, a clock for any game, who serves in ping-pong, **Start this game over** and **Stop keeping score**. The last two ask first.
 - **Score from another phone**, also under Options, has the address to open on the other phone.
 
-The arrow at the top left goes back to the device page and leaves the game on. **Keep score** is then the first thing on Home, with **Back to your game** and the score.
+The arrow at the top left goes back to the device page and leaves the game on. **Keeping score** is then at the top of Home, with the score and **Back to the game**.
 
 After a win the panel plays its confetti, or whatever **Celebrations** is set to, then keeps the final score up. A small gold square marks each game a side has won. **Play again** clears the points and keeps the games, and the other side serves first. If the last point or round was wrong, **That's not right, go back** puts the game back on. **Done playing** goes back to what the panel was showing.
 
 ## From the WiZmote
 
-The remote's buttons already do other things, so Keep score gets one of the four numbered buttons, the one you pick: on the device page's Device tab, under **Remote**, set a button to **Keep score**. Press it to start a new game, of the kind you last played, with the same names.
+The remote's buttons already do other things, so Keep score gets one of the four numbered buttons, the one you pick: on the device page's Device tab, open **Remote** and set a button to **Keep score**. Press it to start a new game, of the kind you last played, with the same names.
 
 For the first few seconds the screen shows what each button does. Until the game ends:
 

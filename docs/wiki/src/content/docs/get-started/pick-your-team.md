@@ -16,13 +16,13 @@ Once the app has put the panel on your Wi-Fi, it opens the panel so you can add 
 ## From the device page
 
 1. Open the panel's device page. Hold the button on top of the scoreboard for about 1.5 seconds and point your phone's camera at the QR code the panel shows. Or type the address shown under the code in a browser on any phone or computer on the same Wi-Fi: the `gameday-xxxxxx.local` name, with your panel's own six characters, or the IP address if your phone won't open a `.local` address.
-2. Make sure **Favorite teams** is on, the first of the two cards under the board on the Home tab.
-3. On the Teams tab, under **Favorites**, tap **Add a favorite**.
+2. Make sure **Favorite teams** is on, under **The Scoreboard follows** on the Home tab.
+3. On the Teams tab, tap **Add a team**.
 4. Pick a league tab and tap a logo, or type in **Search teams** to find a team in any league. Add more if you like, then tap **Done**. On the **PGA**, **LPGA** and **DPWT** tabs there are no logos: search for a golfer by name (see [Golf](/using/golf/)).
 
 The page says **Added the** and the team's name, and the panel switches to it within a few seconds.
 
-On a panel nobody has set up yet, the device page opens with setup over it. Its **Where's home?** screen offers the pro teams near your town in one tap and your state's college teams a tap each, and has **Search for another team**, the same team chooser. **Run setup** under **Setup** on the Device tab opens it again later. See [Set up on the device page](/get-started/setup/#set-up-on-the-device-page).
+On a panel nobody has set up yet, the device page opens with setup over it. Its **Where's home?** screen offers the pro teams near your town in one tap and your state's college teams a tap each, and has **Search for another team**, the same team chooser. **Run setup again** on the Device tab opens it later. See [Set up on the device page](/get-started/setup/#set-up-on-the-device-page).
 
 Lost the page? Hold the top button for about 1.5 seconds and the panel shows the QR code, the address and the IP address again, for 20 seconds.
 
@@ -44,8 +44,8 @@ Lost the page? Hold the top button for about 1.5 seconds and the panel shows the
 | Premier League (EPL) | Every team |
 | NWSL | Every team |
 | PGA Tour, LPGA, DP World Tour | Golfers, by name. They're pinned on their tour's leaderboard between games. See [Golf](/using/golf/) |
-| F1 | One driver, under **Follow** on the **F1** card on the Teams tab instead of in the team chooser. See [F1](/using/f1/) |
-| UFC | Fighters, by name, on the **UFC** card on the Teams tab instead of in the team chooser. Their bouts show on the UFC page. See [UFC](/using/ufc/#what-you-follow) |
+| F1 | One driver, under **Follow** in **F1** on the Teams tab instead of in the team chooser. See [F1](/using/f1/) |
+| UFC | Fighters, by name, in **UFC** on the Teams tab instead of in the team chooser. Their bouts show on the UFC page. See [UFC](/using/ufc/#what-you-follow) |
 
 Soccer clubs are followed into their cup competitions too: Premier League clubs into the Champions League, Europa League and Conference League, and MLS clubs into the CONCACAF Champions Cup.
 

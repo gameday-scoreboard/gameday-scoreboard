@@ -16,9 +16,9 @@ Put another panel up later and its page asks to add it to your team.
 To turn it on or off yourself:
 
 - For all your panels at once, tap the button that says how many panels you have, like **2 panels**, and use the **Team up** switch under the list.
-- For one panel, open its page, go to the **Teams** tab and set **Together, they** on the **Team up** card.
+- For one panel, open its page, go to the **Teams** tab, open **Team up** and set **Together, they**.
 
-The **Team up** card then lists the other panels by name, each with the game it's showing. Give your panels names under **Device** to tell them apart.
+**Team up** then lists the other panels by name, each with the game it's showing. Give your panels names under **Name and address** on the Device tab to tell them apart.
 
 | Choice | What the panels do |
 | --- | --- |
@@ -33,7 +33,7 @@ The **Team up** card then lists the other panels by name, each with the game it'
 - **More panels than games?** The panels left over show final scores, each a different one, and one of them takes the next game that starts.
 - **In Favorite teams**, two panels following the same teams take different games when more than one of those teams is playing. When there's only one game to show, both show it: a panel never gives up its last game.
 
-A panel with **Games on screen** set to two or four counts with one game, the one its board follows. The others on it can be on another panel too, so mix that with **Team up** when you want one screen for an overview.
+A panel with **Games at once** set to two or four counts with one game, the one its board follows. The others on it can be on another panel too, so mix that with **Team up** when you want one screen for an overview.
 
 A panel that turned to another page, like Weather, or whose screen is off, isn't showing a game, so another panel may take it.
 

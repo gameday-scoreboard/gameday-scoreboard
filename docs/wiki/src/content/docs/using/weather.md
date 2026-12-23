@@ -9,21 +9,21 @@ Between games the panel can show the weather where you live: the temperature now
 
 ## Set your town
 
-Under **Between games** on the [device page](/using/device-page/#between-games)'s Display tab, tap **Add a card**, then **Add** next to **Weather**, and **Done**. Open **Weather** in the list, type your town in **Town or ZIP code** and press **Look up**. Any of these work:
+On the [device page](/using/device-page/#the-other-screens)'s Display tab, open **Weather** under **The other screens**, type your town in **Town or ZIP code** and press **Look up**. That turns the forecast on between games too. Any of these work:
 
 - A US ZIP code, like `75019`
 - A town and state, like `Springfield, IL` or `Portland, Maine`, which picks the right one of several towns with the same name
 - A town anywhere else, like `London, Ontario` or `São Paulo`
 
-The panel looks the town up once and shows what it found under the box, like **Found: Coppell, Texas**, within a few seconds, even while it's showing a live game. If it says **No place found**, try the town and state, or a ZIP code. Until then the panel's Weather page says **Town not found**, and the line under the board on Home says **no place found**, or **couldn't reach Open-Meteo** when the lookup got no answer or the answer was cut off on the way, which the panel tries again a little later.
+The panel looks the town up once and shows what it found under the box, like **Found: Coppell, Texas**, within a few seconds, even while it's showing a live game. If it says **No place found**, try the town and state, or a ZIP code. Until then the panel's Weather page says **Town not found**, and the line under the panel's picture on Home says **no place found**, or **couldn't reach Open-Meteo** when the lookup got no answer or the answer was cut off on the way, which the panel tries again a little later.
 
 A panel nobody has given a town finds one by itself once it's online with the clock set: it asks [freeipapi.com](https://freeipapi.com/) where its internet address is, and uses that town until you set one. The town it found works like one you typed, for the Weather card, the Weather page and Flights. The device page asks **Is this your town?** under **Showing** while Weather or Flights is up: **Yes** keeps it, **Change** opens a box for the right one. An internet address can be off by a town or two, or name your provider's city, so check it. A town you set yourself is never replaced, a town you cleared stays cleared, and the panel asks freeipapi.com only while it has no town.
 
-To hide the card and keep the town, tap the **✕** beside **Weather** in the list. **Add a card** brings it back with the same town. To forget the town, clear the box and press **Look up**.
+To hide the card between games and keep the town, tap the **✕** beside **Weather** under **What takes turns** on the Display tab. **Add a card** brings it back with the same town. To forget the town, clear the box and press **Look up**.
 
 ## What it shows
 
-The weather card takes 10 seconds of every minute, from 40 to 49 seconds past the minute, so every panel in the house shows it at the same moment, right before [your own countdown](/using/countdowns/#your-own-countdown)'s turn. It comes up wherever the board is between games: the next game's board, the [off-season clock](/using/brightness-and-clock/#the-off-season-clock), Favorite teams' cards, and the finals Live games shows. It never covers a live game, a favorite that has taken the panel, or the panel's own trouble messages. A [message card](/using/messages/#a-message-card) on **Whenever no game is on** covers it. The ticker keeps running along the bottom.
+The weather card takes 10 seconds of every minute, from 40 to 49 seconds past the minute, so every panel in the house shows it at the same moment, right before [your own countdown](/using/countdowns/#your-own-countdown)'s turn. It comes up wherever the board is between games: the next game's board, the [off-season clock](/using/brightness-and-clock/#the-off-season-clock), Favorite teams' cards, and the finals Live games shows. It never covers a live game, a favorite that has taken the panel, or the panel's own trouble messages. A [message](/using/messages/#a-message-between-games) on **Whenever no game is on** covers it. The ticker keeps running along the bottom.
 
 On a wide board the temperature is big, with **Hi** and **Lo** beside it, the sky in words under it, and the next two days side by side at the bottom. A temperature of 100 or more, or -10 or below, leaves off the degree sign there so the number fits. A single 64x64 panel stacks the same things in smaller letters.
 
@@ -34,7 +34,7 @@ At night a clear sky shows a moon instead of a sun.
 **Weather** is also one of the pages under **Showing**. It uses the town you set above, or the one the panel found by itself. Pick it under **Showing** with no town and Home asks for one right there; the panel says **Pick your town at** and its device page's address, like **Pick your town at gameday-74de74.local**.
 
 - **All the time:** set **Showing** to **Weather** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page, and gives way to your own games (see [When your team plays](#when-your-team-plays)).
-- **Between games:** set **After the game** to **Show the weather** (under **Schedule** on the Display tab). Once your game's final has been up a while, the Weather page goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game).
+- **Between games:** set **After the final** to **Show the weather** (under **Between games** on the Display tab). Once your game's final has been up a while, the Weather page goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [After the final](/using/brightness-and-clock/#after-the-final).
 
 The page works whether the weather card's switch is on or off.
 
@@ -55,7 +55,7 @@ Over the sky, top left:
 
 The three start on one edge, a few pixels in from the side of the screen. Each letter has a dark edge in the sky's own color, so it reads over bright clouds and falling snow.
 
-That's the **Sky** look, the one a new panel starts with. **Weather look** picks another; see [Pick a look](#pick-a-look).
+That's the **Sky** look, the one a new panel starts with. **Look** picks another; see [Pick a look](#pick-a-look).
 
 ### The line along the bottom
 
@@ -73,15 +73,15 @@ The wind is in mph when the page shows °F and in km/h with °C. A turn the fore
 
 ### Keep the line on one thing
 
-If you'd rather not wait for the one you want, **Bottom line** under **Weather** on the device page (below **Degrees**) holds the line still. **Takes turns** is what a new panel starts with. The others stay on one:
+If you'd rather not wait for the one you want, **Bottom line** under **Weather** on the device page holds the line still. **Takes turns** is what a new panel starts with. The others stay on one:
 
 | Bottom line | What stays up |
 |---|---|
-| **Stay on high and low** | **Hi 74  Lo 53**, and tomorrow's from 9 PM to midnight |
-| **Stay on rain and wind** | **Rain 20%  Wind 12 mph**. A single 64x64 panel has room for the numbers only, the chance of rain first: **20% 12 mph** |
-| **Stay on the next hours** | **12 PM  68°** in bigger letters, moving to 4 and 6 hours from now every 5 seconds and back. With four panels in a row or two rows of two, all three at once: **12PM 68° 2PM 73° 4PM 74°** |
-| **Stay on humidity** | **Humidity 48%** |
-| **Stay on sunset** | **Sunset 5:22 PM**, or the sunrise when that comes first (**Rise 10:15** on a single 64x64 panel for a sunrise from 10 AM on) |
+| **High and low** | **Hi 74  Lo 53**, and tomorrow's from 9 PM to midnight |
+| **Rain and wind** | **Rain 20%  Wind 12 mph**. A single 64x64 panel has room for the numbers only, the chance of rain first: **20% 12 mph** |
+| **Next hours** | **12 PM  68°** in bigger letters, moving to 4 and 6 hours from now every 5 seconds and back. With four panels in a row or two rows of two, all three at once: **12PM 68° 2PM 73° 4PM 74°** |
+| **Humidity** | **Humidity 48%** |
+| **Sunset** | **Sunset 5:22 PM**, or the sunrise when that comes first (**Rise 10:15** on a single 64x64 panel for a sunrise from 10 AM on) |
 
 The numbers keep up with the forecast, but nothing else takes the line: a live score doesn't show on the Weather page, and neither does rain on the way. Pick **Takes turns** to get both back. If the forecast doesn't have the one you picked, like a sunset in the far north in winter, the line shows the high and low.
 
@@ -89,9 +89,9 @@ The change shows on the panel right away and stays through restarts and updates.
 
 ### Pick a look
 
-**Weather look** under **Weather** on the device page (below **Bottom line**) picks how the page draws the weather:
+**Look** under **Weather** on the device page picks how the page draws the weather:
 
-| Weather look | What the page shows |
+| Look | What the page shows |
 |---|---|
 | **Sky** | The sky outside filling the screen, as above. A new panel starts here. |
 | **Big picture** | One big drawing of the weather on black, with the same words beside it and the same line along the bottom |
@@ -104,13 +104,13 @@ The big picture is at the left of the screen (top middle on two rows of two): th
 
 **Bottom line** works the same on Sky and Big picture, and so do the next hours on bigger screens. Day ahead has its hours under the line instead, so it shows no bottom line: no live score and no rain on the way. Pick **Sky** or **Big picture** to keep those on the page.
 
-With **Take turns**, the page comes up in the next look each time it goes up: when somebody picks **Weather** under **Showing**, when **After the game** puts it up, when the panel restarts on it, and when the screen comes back on after the night schedule or **Panel on** turned it off. It doesn't change looks while it's up.
+With **Take turns**, the page comes up in the next look each time it goes up: when somebody picks **Weather** under **Showing**, when **After the final** puts it up, when the panel restarts on it, and when the screen comes back on after the night schedule or **Panel on** turned it off. It doesn't change looks while it's up.
 
 The change shows on the panel right away and stays through restarts and updates.
 
 ### Bigger screens
 
-Four panels in a row (256x64) or two rows of two (128x128) keep six columns of the next 12 hours as well, two hours apart: the time, the temperature and the chance of rain, like **4PM**, **69°** and **20%**. Four in a row puts them to the right of the sky on a darker band (on black beside the big picture); two rows of two puts them on the ground under it (under the words with the big picture). With the columns always there, the line skips its next hours turn, unless you picked **Stay on the next hours**. **Day ahead** has no columns: its line stretches across the whole width instead.
+Four panels in a row (256x64) or two rows of two (128x128) keep six columns of the next 12 hours as well, two hours apart: the time, the temperature and the chance of rain, like **4PM**, **69°** and **20%**. Four in a row puts them to the right of the sky on a darker band (on black beside the big picture); two rows of two puts them on the ground under it (under the words with the big picture). With the columns always there, the line skips its next hours turn, unless you picked **Next hours**. **Day ahead** has no columns: its line stretches across the whole width instead.
 
 ### Messages
 
@@ -118,11 +118,11 @@ When the page has no forecast to show, it says why under **Weather**: **Pick you
 
 The page dims or goes dark with the [night schedule](/using/brightness-and-clock/) like every other page.
 
-While you picked **Weather** under **Showing**, the panel still checks your games now and then for that line: as often as a panel that's off does for **Game-day wake**, and every minute while one of your games is live. It doesn't send Home Assistant anything about games until the Scoreboard is back.
+While you picked **Weather** under **Showing**, the panel still checks your games now and then for that line: as often as a panel that's off does for **Turn on for the game**, and every minute while one of your games is live. It doesn't send Home Assistant anything about games until the Scoreboard is back.
 
 ## Fahrenheit or Celsius
 
-**Degrees** under **Weather** on the device page picks **Fahrenheit**, **Celsius** or **Auto**, the setting a new panel starts with. Auto uses °F when your town is in the United States (or one of the few other places that use it) and °C anywhere else. With no town set yet, it goes by the panel's time zone: °F in the US time zones, °C in the others. The device page shows which one Auto picked, like **Auto (°F now)**.
+**Degrees** under **Weather** on the device page picks **°F**, **°C** or **Auto**, the setting a new panel starts with. Auto uses °F when your town is in the United States (or one of the few other places that use it) and °C anywhere else. With no town set yet, it goes by the panel's time zone: °F in the US time zones, °C in the others. The device page shows which one Auto picked, like **Auto (°F now)**.
 
 The setting covers the weather card, the Weather page, the kickoff forecast on the board, and the forecast in the ticker ("12C Cloudy at Ryan Field"). Switching it needs no new read: the board changes at once.
 
@@ -168,4 +168,4 @@ Neither one needs an account or key. Your town and the panel's time zone go to O
 
 To find its town when none is set, the panel asks [freeipapi.com](https://freeipapi.com/), a free service with no account or key, where its internet address is. The request carries the address it comes from and nothing else. It asks up to three times each time it starts, and stops for good once it has a town or you set or clear one.
 
-The town, the switch, **Degrees**, **Bottom line** and **Weather look** are kept in a [settings backup](/using/backup/).
+The town, the switch, **Degrees**, **Bottom line** and **Look** are kept in a [settings backup](/using/backup/).

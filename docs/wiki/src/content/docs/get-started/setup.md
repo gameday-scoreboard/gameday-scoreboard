@@ -144,7 +144,7 @@ Until you pick a team or a mode, the ticker along the bottom says **Pick a team 
 To get back to the device page any time, hold the button on top of the scoreboard for about 1.5 seconds and let go. For 20 seconds the panel shows the QR code for its device page, **Scan to open settings or type the address**, and its address and IP address. More on the button in [Buttons and resets](/using/buttons-and-resets/).
 
 :::tip
-To see the address for a few seconds every time the panel starts, turn on **Show how to connect when the panel starts** under **Setup** on the device page's Device tab. It's off unless you turn it on. Holding the panel's button shows the address whether it's on or off, with a code to scan.
+To see the address for a few seconds every time the panel starts, turn on **Show how to connect when the panel starts** under **Name and address** on the device page's Device tab. It's off unless you turn it on. Holding the panel's button shows the address whether it's on or off, with a code to scan.
 :::
 
 ## Set up on the device page
@@ -156,7 +156,7 @@ The first time you open the device page of a panel nobody has set up yet, setup 
 
 On a panel you built, both ways start with **Which panels does it drive?** (see [Pick the panel size](#pick-the-panel-size) below). A Game Day Scoreboard never asks: its size is set when it's made.
 
-Each choice goes to the panel as you make it. **Skip** leaves that setting as it is and moves on, **Back** goes to the screen before, and **Skip setup** on the first screen closes it. Everything can be changed later on the page's tabs, and **Run setup** under **Setup** on the Device tab opens it again. If a choice doesn't get to the panel, the page says **Device did not respond** near the bottom of the screen and most questions go back to what the panel has: tap the choice again. On **What's this panel for?** and **Between games** your choice stays marked, and **Next** sends it again. If you tapped **Next** before the panel answered, the page sends your choice again by itself once it hears the panel didn't get it.
+Each choice goes to the panel as you make it. **Skip** leaves that setting as it is and moves on, **Back** goes to the screen before, and **Skip setup** on the first screen closes it. Everything can be changed later on the page's tabs, and **Run setup again** on the Device tab opens it later. If a choice doesn't get to the panel, the page says **Device did not respond** near the bottom of the screen and most questions go back to what the panel has: tap the choice again. On **What's this panel for?** and **Between games** your choice stays marked, and **Next** sends it again. If you tapped **Next** before the panel answered, the page sends your choice again by itself once it hears the panel didn't get it.
 
 ### What the panel shows during setup
 
@@ -211,12 +211,12 @@ A name can be up to 32 characters, fewer with accents, and the box stops there. 
 
    **Search for another team** opens the team chooser, and the teams you pick show under **Your teams**. Close it with its close button or **Escape** to go back to setup.
 3. **What's this panel for?** Tap one of four:
-   - **My teams**: your teams' games, and their next game in between. This is **Favorite teams** with **Game-day wake** off and **After the game** on **Stay on the scoreboard**.
+   - **My teams**: your teams' games, and their next game in between. This is **Favorite teams** with **Turn on for the game** off and **After the final** on **Stay on the scoreboard**.
    - **Every game**: every live game in your sports, all day. Your teams take over when they play. This is **Live games** with **Favorites take over** on; the leagues stay as they were.
-   - **Game days only**: dark until one of your teams plays. On before kickoff, off after the final. This is **Favorite teams** with **Game-day wake** on and **After the game** on **Turn off**.
-   - **Clock and scores**: a clock most of the time. Your teams' games take the panel while they're on. This is **Favorite teams** with the **Clock** card on and **Next game** off, under **Between games**.
+   - **Game days only**: dark until one of your teams plays. On before kickoff, off after the final. This is **Favorite teams** with **Turn on for the game** on and **After the final** on **Turn off**.
+   - **Clock and scores**: a clock most of the time. Your teams' games take the panel while they're on. This is **Favorite teams** with the **Clock** card on and **Next game** off, under **What takes turns**.
 
-   With a team picked, **My teams** is marked; with none, **Every game** is, and the other three say **Pick a team first** and take you back to Where's home. Tapping a second setup puts back what the first one changed and the second doesn't. If you run setup again and pick a different one, what **Game days only** or **Clock and scores** set before is undone: **Game-day wake** goes off, **After the game** goes back to **Stay on the scoreboard**, and **Next game** comes back on. **Next** keeps the one marked. The **Brightness** slider under them moves the panel as you drag it. None of the four touches the night schedule.
+   With a team picked, **My teams** is marked; with none, **Every game** is, and the other three say **Pick a team first** and take you back to Where's home. Tapping a second setup puts back what the first one changed and the second doesn't. If you run setup again and pick a different one, what **Game days only** or **Clock and scores** set before is undone: **Turn on for the game** goes off, **After the final** goes back to **Stay on the scoreboard**, and **Next game** comes back on. **Next** keeps the one marked. The **Brightness** slider under them moves the panel as you drag it. None of the four touches the night schedule.
 4. **You're all set** plays the panel's payoff: **ALL SET** with your teams' logos, then your next game (see [What the panel shows during setup](#what-the-panel-shows-during-setup)). It says in a sentence what the panel does now, like **The Dallas Cowboys' games, and their next game in between.**, and lists your teams' next games under **Your week**, up to five, with the day and time. **Want to make it yours?** asks the rest of the Make it yours questions. **Done** closes setup.
 
 ### Make it yours
@@ -224,7 +224,7 @@ A name can be up to 32 characters, fewer with accents, and the box stops there. 
 1. **Where is this scoreboard?**, as above.
 2. **What you watch**: **Pro**, **College** or **Both**, then the leagues of that kind, all on. **Live games** shows these leagues; tap one to leave it out.
 3. **Where's home?**, as above, following What you watch: **Pro** shows no college row, **College** shows it first, and a home team in a league you left out starts unticked.
-4. **Brightness**: the same slider, and **Dim the panel overnight?**, **No** on a new panel. **Yes** shows the night schedule: **Starts at** (11 PM on a new panel), **Ends at** (7 AM), **Screen at night** (**Dimmed** or **Off**) and, while dimmed, **Night brightness**. A game of yours that runs late stays at full brightness until it ends. These are the night schedule's settings on the Display tab.
+4. **Brightness**: the same slider, and **Dim the panel overnight?**, **No** on a new panel. **Yes** shows the night schedule: **Starts at** (11 PM on a new panel), **Ends at** (7 AM), **Overnight, the panel should** (**Dim** or **Go dark**) and, for Dim, **Night brightness**. A game of yours that runs late stays at full brightness until it ends. These are the same settings as **Night schedule** on the Display tab.
 5. **Between games**: when your teams aren't playing, **Other live games**, **A countdown to the next game**, **A clock** or **Nothing, dark until a game**. These are the four setups of What's this panel for under other names, and the one picked there is marked.
 6. **Big moments**: **Celebrations**, as **Fireworks and confetti**, **A quick flash** or **Nothing**, and **When two of your teams play at once**, **My first team** or **Take turns**.
 7. **You're all set**, as above.
@@ -252,7 +252,7 @@ A panel that can't get back on its Wi-Fi restarts itself once, a minute into the
 
 A quick press turns the panel on or off, and a hold of about 1.5 seconds shows a QR code. If neither does anything, the button itself is broken, and no setting brings it back.
 
-While the panel is still on your Wi-Fi, you don't need the button to change networks: use **Add network** on the device page before the old network goes away. See [Add a network from the device page](/using/wifi/#add-a-network-from-the-device-page).
+While the panel is still on your Wi-Fi, you don't need the button to change networks: use **Join another network** on the device page before the old network goes away. See [Add a network from the device page](/using/wifi/#add-a-network-from-the-device-page).
 
 - **A Game Day Scoreboard you bought:** it's a hardware fault, covered by the 1-year warranty. Start a claim with the [return and warranty form](https://support.gameday-scoreboard.com/claim) or email [support@gameday-scoreboard.com](mailto:support@gameday-scoreboard.com). See [Returns, warranty and missing orders](/help/support/#returns-warranty-and-missing-orders).
 - **A panel you built:** connect the board to a computer over USB and install the firmware again from the [installer](https://install.gameday-scoreboard.com/). When it finishes, the same window asks for your Wi-Fi, no button needed. The install erases the team and settings too, so you set those up again. See [Install the firmware](/diy/install/). If only a button you wired is dead, the board's own **BOOT** button still does everything it did.
@@ -261,6 +261,6 @@ While the panel is still on your Wi-Fi, you don't need the button to change netw
 
 Every network you set up is added to a list of up to five. Set the panel up on a phone hotspot for a tailgate, and it still knows your home network when it gets back. When it starts, it joins whichever saved network it can see, trying the last one that worked first.
 
-**Wi-Fi networks** on the device page's Device tab lists the saved networks. **Connected** marks the one in use, and **Tried first** marks the one it tries first. **Forget** takes a network off the list, and **Add network** saves another one without setting the panel up again. See [Wi-Fi](/using/wifi/) for more.
+**Wi-Fi** on the device page's Device tab lists the saved networks. **Connected** marks the one in use, and **Tried first** marks the one it tries first. **Forget** takes a network off the list, and **Join another network** saves another one without setting the panel up again. See [Wi-Fi](/using/wifi/) for more.
 
 **Reset Wi-Fi** keeps the saved networks. The panel restarts into setup for 15 minutes so you can give it a new network. If you unplug it and plug it back in, or the 15 minutes run out, it goes back to the networks it already knows. While it's in setup, the panel takes a turn saying **Unplug it to use saved Wi-Fi again**. **Factory reset** still erases every setting.

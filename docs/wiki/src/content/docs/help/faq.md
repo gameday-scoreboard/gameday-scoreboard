@@ -13,13 +13,13 @@ To keep the board busy, add favorites from leagues that are in season, or switch
 
 ## Does it work during the offseason?
 
-Yes. Between seasons it shows the clock above, with your team's next game when ESPN has one. You can also show the clock page any time: set **Showing** under the board on the device page's Home tab. See [Brightness and the clock](/using/brightness-and-clock/).
+Yes. Between seasons it shows the clock above, with your team's next game when ESPN has one. You can also show the clock page any time: set **Showing** on the device page's Home tab. See [Brightness and the clock](/using/brightness-and-clock/).
 
 ## My team is playing. Why does it still show the clock?
 
 **Showing** is set to another page. A page you pick there, like **Clock**, **Effects** or **Smart board**, stays up until somebody picks another, even while your team is playing. To go back, open the app or the device page, and on the Home tab set **Showing** to **Scoreboard**.
 
-To have a clock or an effect only between games, leave **Showing** on **Scoreboard** and set **After the game** on the Display tab instead. See [Showing](/using/brightness-and-clock/#showing-the-scoreboard-or-the-clock).
+To have a clock or an effect only between games, leave **Showing** on **Scoreboard** and set **After the final** on the Display tab instead. See [Showing](/using/brightness-and-clock/#showing-the-scoreboard-or-the-clock).
 
 ## Which leagues does it cover?
 
@@ -37,7 +37,7 @@ No. Every time on the panel is 12-hour, like **7:05 PM**: the clock, kickoff tim
 
 ## Can it turn off at night?
 
-Yes. Turn on **Night schedule** under **Schedule** on the device page's Display tab and pick the hours. It can dim the panel to a night brightness or turn the screen off, and a live game for your team or a favorite keeps it bright until the game ends. See [Night schedule](/using/brightness-and-clock/#night-schedule).
+Yes. Open **Night schedule** on the device page's Display tab, pick **Dim** or **Go dark**, and set the hours. It can dim the panel to a night brightness or turn the screen off, and a live game for your team or a favorite keeps it bright until the game ends. See [Night schedule](/using/brightness-and-clock/#night-schedule).
 
 ## Can I use it outside?
 
@@ -78,7 +78,7 @@ If your internet plan has a data cap, **ESPN data** under **Diagnostics** on the
 
 ## Can I follow more than one team?
 
-Yes. **Favorite teams** holds up to 16 teams from any league, in priority order. Turn on **Only today's games** to cycle through only the favorites playing today. When two favorites play at once, the panel sticks with the higher one, or alternates between them if you choose **Alternate**. See [Favorite teams](/using/favorites/).
+Yes. **Favorite teams** holds up to 16 teams from any league, in priority order. Turn on **Only today's games** to cycle through only the favorites playing today. When two favorites play at once, the panel sticks with the higher one, or takes turns between them if you choose **Take turns**. See [Favorite teams](/using/favorites/).
 
 ## Can I use a remote?
 

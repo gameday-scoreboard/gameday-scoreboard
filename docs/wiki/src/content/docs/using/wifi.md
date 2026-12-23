@@ -29,7 +29,7 @@ Your phone and Home Assistant start every connection, so the panel doesn't have 
 
 - [Game events](/using/game-events/) sent to a web address on your main network
 - your own ADS-B receiver for [Flights](/using/flights/#faster-updates)
-- a [message card](/using/messages/) list kept on your main network
+- a [message](/using/messages/) list kept on your main network
 
 Also turn on **mDNS** between the two networks, if your router has it. Routers call it Multicast DNS, mDNS reflector, mDNS repeater or Bonjour gateway. With it on, the app lists the panel under **Found on your network**, Home Assistant discovers it, and `gameday-xxxxxx.local` works from your main network.
 
@@ -39,7 +39,7 @@ Without mDNS between the networks:
 - Give the panel a fixed IP address in your router, so that address doesn't change.
 - Add it anywhere else by that IP address: **+** on the app's panel list, the device page in a browser, or the ESPHome integration in Home Assistant.
 
-To move a panel that's already set up onto your IoT network, use [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi) and give it the IoT network from the app. Your settings stay, and the panel keeps your main network saved too. As soon as it's on the IoT network you can forget the main one, or add another, under **Wi-Fi networks** on the device page.
+To move a panel that's already set up onto your IoT network, use [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi) and give it the IoT network from the app. Your settings stay, and the panel keeps your main network saved too. As soon as it's on the IoT network you can forget the main one, or add another, under **Wi-Fi** on the device page's Device tab.
 
 If the app says your phone is on a different network from the panel and the panel is on your IoT network on purpose, the router is blocking the way between them. Check the table above.
 
@@ -47,7 +47,7 @@ If the app says your phone is on a different network from the panel and the pane
 
 The panel remembers up to five Wi-Fi networks, like your home, a phone hotspot and a friend's house. At start-up it joins whichever saved network it can see, trying the last one that worked first. Set it up on a phone hotspot for a tailgate and it still knows your home network when you get back.
 
-**Wi-Fi networks** on the device page's Device tab lists the saved networks, in the order the panel tries them, with **Connected** beside the one it's on, or **Tried first** beside the top one. **Forget** takes a network off the list. Forget the network the panel is on and it moves to your other saved networks straight away, no restart needed. The device page asks first and names the one it moves to, like "Forget Home? The panel moves to iPhone now.", and the panel joins it within a few seconds. The list shows **Connected** beside it once it has. It tries the next network on the list first, then any other saved network it can see. If that network is somewhere else, like a phone hotspot, the device page loses the panel while it moves; open it again from a phone or laptop on the new network. If none of the other saved networks is in range, the panel says **Lost Wi-Fi** with the name of the network it tries next until it finds one, and the app can reach it over Bluetooth to give it a network (see below).
+**Wi-Fi** on the device page's Device tab lists the saved networks, in the order the panel tries them, with **Connected** beside the one it's on, or **Tried first** beside the top one. **Forget** takes a network off the list. Forget the network the panel is on and it moves to your other saved networks straight away, no restart needed. The device page asks first and names the one it moves to, like "Forget Home? The panel moves to iPhone now.", and the panel joins it within a few seconds. The list shows **Connected** beside it once it has. It tries the next network on the list first, then any other saved network it can see. If that network is somewhere else, like a phone hotspot, the device page loses the panel while it moves; open it again from a phone or laptop on the new network. If none of the other saved networks is in range, the panel says **Lost Wi-Fi** with the name of the network it tries next until it finds one, and the app can reach it over Bluetooth to give it a network (see below).
 
 If it's the only saved network, the panel stays on it, and the device page says so before you confirm. It joins that network again after a restart and puts it back on the list, and adding another network puts it back on the list too, at the top. To take the panel off it, use [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi).
 
@@ -59,7 +59,7 @@ When the list is full, adding a sixth network drops the one at the bottom. The p
 
 There are three ways to add a network:
 
-- **Add network on the device page**, while the panel is on Wi-Fi. Nothing gets reset. See [Add a network from the device page](#add-a-network-from-the-device-page) below.
+- **Join another network on the device page**, while the panel is on Wi-Fi. Nothing gets reset. See [Add a network from the device page](#add-a-network-from-the-device-page) below.
 - **The Game Day app** finds the panel over Bluetooth and hands it the network and password. While the panel joins, it shows **Joining** and the network's name. See [The Game Day app](/get-started/the-app/).
 - **The panel's hotspot.** While it shows **Scan to set up**, the panel starts its own Wi-Fi network named **Game Day** and six letters and numbers, like **Game Day 2f6a70**. The screen shows the name. Join it from any phone or laptop and a setup page opens. Pick your Wi-Fi network, enter the password and save.
 
@@ -71,7 +71,7 @@ Taking the panel somewhere new? Add that network on the device page before you g
 
 ### Add a network from the device page
 
-1. Open **Wi-Fi networks** on the device page's Device tab and tap **Add network**.
+1. Open **Wi-Fi** on the device page's Device tab and tap **Join another network**.
 2. Wait a few seconds while the panel looks for networks. **Networks nearby** lists the ones it can see, strongest first, with how strong each signal is. Tap one to fill in its name, exactly as the network has it, even a space at its start or end. Not in the list? Type the name in **Network name**. Spaces at the start or end of a typed name are left off.
 3. Enter the password and tap **Save**. A network marked **Open** has no password, so leave it blank.
 
@@ -122,7 +122,7 @@ The device page's Diagnostics count every Wi-Fi drop and its cause, and draw the
 
 ## The panel's address
 
-Every panel has a name on your network, `gameday-` and six characters, like `gameday-2f6a70`. Its device page is at that name plus `.local`, like `gameday-2f6a70.local`. Hold the top button for about 1.5 seconds and the panel shows a QR code that opens its device page, with the address beside it. It shows the address at start-up too, only with **Show how to connect when the panel starts** on, under **Setup** on the Device tab; that's off unless you turn it on. The device page shows it under **Panel** on the Device tab, as **Address** and **Name**.
+Every panel has a name on your network, `gameday-` and six characters, like `gameday-2f6a70`. Its device page is at that name plus `.local`, like `gameday-2f6a70.local`. Hold the top button for about 1.5 seconds and the panel shows a QR code that opens its device page, with the address beside it. It shows the address at start-up too, only with **Show how to connect when the panel starts** on, under **Name and address** on the Device tab; that's off unless you turn it on. **Name and address** shows both too, as **Address** and **Name**.
 
 Some phones can't open `.local` addresses. Use the panel's IP address instead, a number like `192.168.1.50`. The panel shows it with the address when you hold the top button. Until you pick a team, the ticker says **Pick a team in the Game Day app, or hold the button for a code to scan**.
 

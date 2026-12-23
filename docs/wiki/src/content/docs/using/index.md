@@ -5,11 +5,11 @@ sidebar:
   order: 1
 ---
 
-You control the panel from three places. The **Game Day app** sets it up and changes your team and settings from your phone. The **device page** is a web page the panel serves itself, with the same settings, a live copy of the board and the firmware updates; open it in any browser on your Wi-Fi. The **button on top of the scoreboard** turns the panel on and off, shows its address and resets it, and a **WiZmote remote** handles power, brightness and your first four favorite teams from across the room.
+You control the panel from three places. The **Game Day app** sets it up and changes your team and settings from your phone. The **device page** is a web page the panel serves itself, with the same settings, a live picture of the panel you can tap and the firmware updates; open it in any browser on your Wi-Fi. The **button on top of the scoreboard** turns the panel on and off, shows its address and resets it, and a **WiZmote remote** handles power, brightness and your first four favorite teams from across the room.
 
 ## In this section
 
-- [The device page](/using/device-page/): the live board, the team chooser and every setting.
+- [The device page](/using/device-page/): the live picture, the team chooser and every setting.
 - [Show: Favorite teams, Live games](/using/modes/): what the panel follows and what it shows when nothing is on.
 - [Favorite teams](/using/favorites/): up to 16 teams in priority order.
 - [Two or four games at once](/using/games-on-screen/): more than one live game on the panel together.
@@ -35,7 +35,7 @@ You control the panel from three places. The **Game Day app** sets it up and cha
 - [Panel sizes and layouts](/using/panel-sizes/): from one 64x64 panel to 256x64 and 128x128, and what each layout shows.
 - [WiZmote remote](/using/remote/): pairing and what each button does.
 - [Keep score](/using/keep-score/): the scoreboard for your own game, like cornhole or ping-pong, run from a phone or the remote.
-- [Your own messages](/using/messages/): a banner over the board, or a message card between games.
+- [Your own messages](/using/messages/): one over the board right now, or one that takes turns between games.
 - [Effects](/using/effects/): a moving pattern in place of the scoreboard.
 - [Smart board](/using/smart-board/): up to four rows of your own live text, usually from Home Assistant.
 - [Flights](/using/flights/): the planes flying near your home, with their route, height and speed.

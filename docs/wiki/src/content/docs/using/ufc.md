@@ -9,17 +9,17 @@ sidebar:
 
 ## Turning it on
 
-UFC is a sport you follow, not a page under **Showing**. Follow a fighter on the **UFC** card on the [device page](/using/device-page/)'s Teams tab (see [What you follow](#what-you-follow)), or turn on the **UFC** chip in [Live games](/using/modes/#live-games).
+UFC is a sport you follow, not a page under **Showing**. Follow a fighter in **UFC** on the [device page](/using/device-page/#other-games)'s Teams tab (see [What you follow](#what-you-follow)), or turn on **UFC** under **Leagues** in [Live games](/using/modes/#live-games).
 
 ### On the Scoreboard
 
 With a fighter you follow (see [What you follow](#what-you-follow)) and the panel in **Favorite teams**, the Scoreboard puts UFC up by itself, with or without a team picked, for that fighter's bout, from the walkouts to a few minutes after the result, and goes back to the board after it. **Showing** stays on **Scoreboard** the whole time. **Fight cards** alone doesn't put the page up. If one of your teams is playing at the same time, the game and the bout take turns on the panel, each for **Switch every** (at least 30 seconds). The panel keeps reading the bout during the game's turns, so the bout's turn shows the round and clock as they are. When more than one of F1, Golf and UFC is on, a bout comes first, then a race, then a golf round. Picking **Scoreboard** again under **Showing** while the bout is up, from Home Assistant say, brings the bout straight back.
 
-A status line at the bottom of the **UFC** card says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. The age at the end, in seconds, counts up until the next read, which is every half hour for a card days away.
+A status line at the bottom of **UFC** on the Teams tab says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. The age at the end, in seconds, counts up until the next read, which is every half hour for a card days away.
 
 ## What you follow
 
-Two settings sit on the **UFC** card on the device page's Teams tab.
+**UFC** on the device page's Teams tab has two settings.
 
 **Fight cards** is how much of every card you see:
 

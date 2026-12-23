@@ -10,30 +10,30 @@ sidebar:
 ## Turning it on
 
 - **All the time:** set **Showing** to **Flights** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page, and gives way to your own games (see [When your team plays](#when-your-team-plays)). While it's up the panel reads only when your teams play next, not their scores.
-- **Between games:** set **After the game** to **Show flights** (under **Schedule** on the Display tab). Once your game's final has been up a while, Flights goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game).
+- **Between games:** set **After the final** to **Show flights** (under **Between games** on the Display tab). Once your game's final has been up a while, Flights goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [After the final](/using/brightness-and-clock/#after-the-final).
 
 ## Setting it up
 
 Flights uses the town you set for [Weather](/using/weather/) as home. If no town is set, the panel says **Pick your town at** and its device page's address, like **Pick your town at gameday-74de74.local**.
 
-Pick **Flights** under **Showing** and it's set up right there: the town (found by the panel itself, or a box that asks for a ZIP code), **Look**, **Within**, **Rare planes**, **Which planes**, **When the sky is empty** and **Show the Space Station passing over**. The **Flights** card on the Display tab keeps **Look** and **Within**, plus your own ADS-B receiver.
-
-The **Flights** card under **Pages** on the device page's Display tab has these settings:
+Pick **Flights** under **Showing** and Home sets the town right there: one the panel found by itself, or a box that asks for a ZIP code. **Flights settings** under it opens the rest. The same page is **Flights** on the device page's Display tab, under **The other screens**:
 
 - **Within**: how far from home a plane can be: 5, 10, 15, 25 or 50 miles, or 10, 15, 25, 40 or 80 km when Weather uses Celsius. A new panel starts at 10 miles (15 km).
 - **Look**: how the panel draws the plane: **Take turns**, **Radar**, **Out the window**, **Flight board** or **The trip**. See [What the panel shows](#what-the-panel-shows).
-- **ADS-B receiver** and **adsb.lol key**: both optional, see [Faster updates](#faster-updates).
+- **Rare planes** and **Which planes**: see [Rare planes](#rare-planes).
+- **When the sky is empty** and **Show the Space Station passing over**: what the panel shows with no plane near.
+- **ADS-B receiver** and **adsb.lol key**, under **Where the planes come from**: both optional, see [Faster updates](#faster-updates).
 
-The card's status line says what the panel is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**. The age at the end counts up from the last good read and starts over at the next one.
+The status line says what the panel is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**. The age at the end counts up from the last good read and starts over at the next one.
 
 
 ### When your team plays
 
-With **Games take over** on (it's on to start), a game of your own teams, the team the panel is set to or one of your favorites, takes the panel from Flights when its start is near: the scoreboard comes up at the **Turns on** time before the start (15 minutes to start), and Flights comes back once the final has been up a while. Another team's game never takes it. While your game has the panel, Home says **Your game has the panel** and which page comes back, with a button to go back to it now. A page you pick once the game is near or on stays up for that game. Turn **Games take over** off, right under **Showing** on Home with Flights up, to keep Flights up through your games.
+With **Games take over** on (it's on to start), a game of your own teams, the team the panel is set to or one of your favorites, takes the panel from Flights when its start is near: the scoreboard comes up at the **Turns on** time before the start (15 minutes to start), and Flights comes back once the final has been up a while. Another team's game never takes it. While your game has the panel, Home says **Your game has the panel** and which page comes back, with a button to go back to it now. A page you pick once the game is near or on stays up for that game. Turn **Games take over** off to keep Flights up through your games: it's under **Before and after a game** on the Teams tab, and **When your team plays** under **Showing** on Home opens it.
 
 ## What the panel shows
 
-The page is about one plane: the one highest in your sky, the easiest one to spot from where you are. A plane about to pass right overhead goes ahead of it, and a [rare plane](#rare-planes) goes ahead of both. The page stays on its plane until another is clearly higher, so it doesn't flip between two planes at about the same height. **Look** on the Flights card picks how the panel draws it:
+The page is about one plane: the one highest in your sky, the easiest one to spot from where you are. A plane about to pass right overhead goes ahead of it, and a [rare plane](#rare-planes) goes ahead of both. The page stays on its plane until another is clearly higher, so it doesn't flip between two planes at about the same height. **Look** picks how the panel draws it:
 
 - **Radar**: a radar scope around home with north at the top, its outer ring at your **Within** distance and a line sweeping round it. Every plane nearby is on it where it really is, pointing the way it's flying: your plane in gold with a ring round it, the others in light blue, a plane with an emergency in red. Your plane's details are beside the scope, or under it on a single panel.
 - **Out the window**: your plane crossing the sky over a skyline, in the direction it's really flying and higher up the higher it is, with a contrail behind it and up to three other planes far off. The sky follows the time of day: blue by day, orange at sunset, dark with stars at night. A small plane is drawn with a propeller.

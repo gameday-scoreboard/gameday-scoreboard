@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-The two cards under the board on the device page's Home tab, **Favorite teams** and **Live games**, choose what the panel follows. The Game Day app has the same choice. The panel changes over right away and keeps the choice through restarts.
+**The Scoreboard follows** on the device page's Home tab has two choices, **Favorite teams** and **Live games**. They choose what the panel follows. The Game Day app has the same choice. The panel changes over right away and keeps the choice through restarts.
 
 To follow one team, make it your only favorite. A panel updated from firmware that had a My team mode starts in Favorite teams, without that team: add it as a favorite.
 
@@ -61,18 +61,18 @@ Turn on **Favorites take over** under **Switch every** and a game one of your [f
 
 - The panel moves to a favorite's game when it starts, even in the middle of another game, and stays there until it ends. A panel that loses power during the game comes back to it and stays there too.
 - Your favorite is the panel's own team, on the left, and its scores always get a splash, the same as in Favorite teams. The other side's follow **Opponent scores too**.
-- **Two favorites at once** shows up under the switch once it's on, and it's the same setting as **Two games at once** in Favorite teams. **Stick with the higher team** stays on the favorite higher in your list, and moves to a higher one when its game starts. **Alternate** switches between your favorites' games every **Switch every**.
+- **Two teams at once** on the Teams tab picks what happens when two of them play, the same setting Favorite teams uses. **Stay with the higher team** stays on the favorite higher in your list, and moves to a higher one when its game starts. **Take turns** switches between your favorites' games every **Switch every**.
 - Only favorites in the leagues Live games follows count. On automatic leagues, that's all of them.
 
 Turning **Favorites take over** on, or adding a favorite while it's on, brings a favorite's game that's on now to the board within a few seconds.
 
-While a favorite has the panel, the line under the mode cards says so, like **Dallas Cowboys are on, so the panel stays on the game until it ends**. **Favorites take over** is off until you turn it on.
+While a favorite has the panel, the line under **The Scoreboard follows** says so, like **Dallas Cowboys are on, so the panel stays on the game until it ends**. **Favorites take over** is off until you turn it on.
 
-With **Stick with the higher team**, the panel also checks every **Switch every** (at least every 5 minutes) for a higher favorite whose game started without a set time, like the second game of a doubleheader, so it doesn't wait for the lower favorite's game to end. With **Alternate**, the switch between your favorites' games comes only every **Switch every**, not also when another favorite's game is about to start.
+With **Stay with the higher team**, the panel also checks every **Switch every** (at least every 5 minutes) for a higher favorite whose game started without a set time, like the second game of a doubleheader, so it doesn't wait for the lower favorite's game to end. With **Take turns**, the switch between your favorites' games comes only every **Switch every**, not also when another favorite's game is about to start.
 
 ### Choosing the leagues
 
-The league chips under the mode cards on the Home tab pick the leagues. Until you pick any, Live games follows the leagues of your favorites, and the page says so. With no favorites it follows every league, as a new panel does, with men's and women's college basketball from the Top 25 games, so tapping Live games on a new panel keeps what it was showing. Tapping a league then follows only that league; tap more to add them. Tap a league to choose by hand; **Back to automatic** goes back to following your favorites. At least one league stays on.
+**Leagues**, under **Live games** on the device page's Teams tab, picks the leagues. While the panel is on Live games, Home has a **Leagues** button that opens it. Until you pick any, Live games follows the leagues of your favorites, and the page says so. With no favorites it follows every league, as a new panel does, with men's and women's college basketball from the Top 25 games, so tapping Live games on a new panel keeps what it was showing. Tapping a league then follows only that league; tap more to add them. Tap a league to choose by hand; **Back to automatic** goes back to following your favorites. At least one league stays on.
 
 After the leagues come **F1**, **Golf** and **UFC**. With one on, the Scoreboard puts that sport's page up by itself while a race, a sprint or qualifying ([F1](/using/f1/)), a round on the Golf page's tours ([Golf](/using/golf/#the-golf-page)) or a bout ([UFC](/using/ufc/)) is on, whoever is in it, and goes back to the live games after. With a live game on too, the two take turns, each for **Switch every** (at least 30 seconds). They're apart from the leagues: turning one on or off leaves your leagues as they are, and **Showing** stays on **Scoreboard**.
 

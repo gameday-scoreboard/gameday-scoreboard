@@ -24,7 +24,7 @@ In Favorite teams, your team has a row in the [Up next list](/using/device-page/
 - **The clock and period** under the scores, like "1:04 4th", or "45.3 4th" in the last minute, when ESPN drops the minutes. Overtime reads "OT", then "2OT" and so on. Men's college games play halves, so the clock reads "12:34 1st" or "12:34 2nd"; women's college games play quarters, like the WNBA.
 - **Breaks**: "Halftime", or "End" and the period, like "End 3rd".
 
-On a 128-wide board the records under the logos step aside while the clock runs, so the clock row reads on its own, and come back at the end of each quarter or half, at halftime and at the final. **Team records during games** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
+On a 128-wide board the records under the logos step aside while the clock runs, so the clock row reads on its own, and come back at the end of each quarter or half, at halftime and at the final. **Team records** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
 
 On a 128-wide board the two bottom rows say one thing at a time, about 5 seconds each. The upper one, under the clock, names a team in its color and says what's happening; the lower one gives the detail behind it:
 
@@ -35,7 +35,7 @@ On a 128-wide board the two bottom rows say one thing at a time, about 5 seconds
 - **A hot hand**: "USA Langsy has 8" over "of their last 10 points".
 - **The last play**: "FAMU three" over "Baker Jr. from 25 feet". Baskets, free throws, steals, blocks and turnovers, for up to 45 seconds or until another basket. Misses, rebounds, fouls and players checking in aren't shown. A new one shows right away. It follows **Last play**.
 - **Each team's points leader**: "USA Langsy 21 pts" over the team's rebounds or assists leader, like "Roman 9 reb", or the team's shooting before anyone has three of either, or "Team high".
-- **The win chance**, like "MIN 56% to win", for the team ESPN favors, when the game first comes up and when ESPN's number moves 10 points or more since it last showed, no more than once every 3 minutes. **Win chance** under **Live pictures** on the device page's Display tab turns it off.
+- **The win chance**, like "MIN 56% to win", for the team ESPN favors, when the game first comes up and when ESPN's number moves 10 points or more since it last showed, no more than once every 3 minutes. **Win chance** under **Field and win chance** on the device page's Display tab turns it off.
 - **The playoff series**, like "NY 2  CLE 1" over "Playoff series", in a playoff game.
 - **Where the game is**: "USA vs FAMU" over the arena in the first minutes, before anything has happened.
 - **The team stats**: both teams' shooting, threes and rebounds, each number after its team's name, like "USA 47%  FAMU 29%" over "Shooting". First in a timeout and between periods, and when nothing else is going on, including the end of a blowout.
@@ -46,7 +46,7 @@ At halftime the rows go back to the playoff series and the ticker, and the line 
 
 On a single 64x64 panel the **ticker** has the last play worth reading, and during a break the series, or outside the playoffs both teams' shooting and rebounds, like "FG USA 47%, FAMU 29% | 3PT USA 3/14, FAMU 5/25 | Rebounds USA 38, FAMU 22".
 
-Basketball has no game situation line, so there is no ticker switch for one. **Last play** under **Ticker** on the device page's Display tab turns the last play on or off, on both board sizes. See [The ticker](/using/ticker/).
+Basketball has no game situation line, so there is no ticker switch for one. **Last play** under **Line at the bottom** on the device page's Display tab turns the last play on or off, on both board sizes. See [The ticker](/using/ticker/).
 
 On a single 64x64 panel the clock takes the abbreviations' place during play. There is no room for the row under the clock or the records.
 
@@ -67,12 +67,12 @@ Turn **Big plays** off under **Celebrations** on the device page to keep every s
 
 ## The final
 
-The ticker says "Final", or "Final/OT" after overtime, with the series or the records. In Favorite teams the final stays up for the **After the final** time (see [Favorite teams](/using/favorites/#when-a-game-is-on)). When Live games shows your first favorite with nothing live, the final stays up for half an hour, then the panel looks up the team's next game.
+The ticker says "Final", or "Final/OT" after overtime, with the series or the records. In Favorite teams the final stays up for the **Stays after the final** time (see [Favorite teams](/using/favorites/#when-a-game-is-on)). When Live games shows your first favorite with nothing live, the final stays up for half an hour, then the panel looks up the team's next game.
 
 At halftime and the final the board takes turns, 10 seconds each, with the line score: each team's points by quarter (by half in men's college basketball) and the total, with one OT column after overtime. On a 64x64 panel it's by half, the teams side by side under their abbreviations. With **Last play** on, the final's ticker adds ESPN's headline for the game when it has one. Basketball has no list of scoring plays: nearly every trip down the floor scores.
 
-A **Game leaders** card joins the turns: each team's logo and abbreviation with its top scorer and top rebounder, like "Tatum 40 pts" and "George 7 reb". It shows once at halftime and takes its turn at the final. On a 64x64 panel it's the top scorer only, under each abbreviation. Turn it off under **Between games** on the [device page](/using/device-page/).
+A **Game leaders** card joins the turns: each team's logo and abbreviation with its top scorer and top rebounder, like "Tatum 40 pts" and "George 7 reb". It shows once at halftime and takes its turn at the final. On a 64x64 panel it's the top scorer only, under each abbreviation. Turn it off under **What takes turns** on the [device page](/using/device-page/#what-takes-turns)'s Display tab.
 
-A **Win chance** card takes a turn too: the whole game as one line, ESPN's chance of your team winning from the tip to now, above the middle while your team is favored and below it while the other side is, with a dotted line at each quarter or half. It works as it does in [football](/using/football/#halftime-and-the-final). **Win chance** under **Live pictures** on the device page's Display tab turns it off.
+A **Win chance** card takes a turn too: the whole game as one line, ESPN's chance of your team winning from the tip to now, above the middle while your team is favored and below it while the other side is, with a dotted line at each quarter or half. It works as it does in [football](/using/football/#halftime-and-the-final). **Win chance** under **Field and win chance** on the device page's Display tab turns it off.
 
 A postponed, canceled or suspended game shows ESPN's word for it and gets no victory splash.

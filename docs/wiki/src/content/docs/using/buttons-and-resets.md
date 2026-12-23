@@ -34,9 +34,9 @@ If a press and a hold both do nothing, the button is broken. See [If the top but
 
 ## Reset Wi-Fi
 
-Reset Wi-Fi is for a new router, a new Wi-Fi password, or moving the panel to another network. Start it by holding the top button past 10 seconds and letting go before 20, or with **Reset Wi-Fi** at the bottom of the device page's Device tab.
+Reset Wi-Fi is for a new router, a new Wi-Fi password, or moving the panel to another network. Start it by holding the top button past 10 seconds and letting go before 20, or with **Reset Wi-Fi** under **Restart or reset** on the device page's Device tab.
 
-The panel restarts into setup, showing **Scan to set up** and the QR code for the Game Day app, and starting its own hotspot. Give it the new network from the app or the hotspot; see [Set up your panel](/get-started/setup/). On a panel the [night schedule](/using/brightness-and-clock/#night-schedule) has dark, the setup screen stays lit until the panel joins a network, then the night schedule has it again. A panel that **After the game** turned off comes on for setup too, and stays on until **After the game** turns it off after another final. In setup the panel joins no Wi-Fi by itself, not even an open network nearby like a neighbor's guest Wi-Fi, so the app can always find it.
+The panel restarts into setup, showing **Scan to set up** and the QR code for the Game Day app, and starting its own hotspot. Give it the new network from the app or the hotspot; see [Set up your panel](/get-started/setup/). On a panel the [night schedule](/using/brightness-and-clock/#night-schedule) has dark, the setup screen stays lit until the panel joins a network, then the night schedule has it again. A panel that **After the final** turned off comes on for setup too, and stays on until **After the final** turns it off after another final. In setup the panel joins no Wi-Fi by itself, not even an open network nearby like a neighbor's guest Wi-Fi, so the app can always find it.
 
 Your team, favorites and every other setting stay as they were.
 
@@ -52,7 +52,7 @@ It erases your pictures too, the whole [picture library](/using/pictures/#the-pi
 
 Before a factory reset you mean to set up again from, save a backup: **Export settings** on the device page, then **Import settings** once the panel is back on Wi-Fi. See [Back up and restore settings](/using/backup/).
 
-Start it from **Factory reset** at the bottom of the device page's Device tab. The page asks you to confirm first.
+Start it from **Factory reset** under **Restart or reset** on the device page's Device tab. The page asks you to confirm first.
 
 With no app and no device page, hold the top button until the screen says **Let go to erase all**, at 20 seconds, then let go. If you change your mind, keep holding past 30 seconds until it says **Let go to cancel**.
 
@@ -66,7 +66,7 @@ With no app and no device page, hold the top button until the screen says **Let 
 | WiZmote pairing | Kept | Cleared |
 | Panel size | Kept | 128x64 on a Game Day Scoreboard; on a panel you built, the firmware's starting size, and setup asks again |
 | Pictures in the [picture library](/using/pictures/#the-picture-library) | Kept | Cleared |
-| Pictures on the Display tab's Pictures card | Kept | Cleared |
+| Pictures under **Pictures** on the Display tab | Kept | Cleared |
 | Firmware version | Kept | Kept |
 
 If the panel won't start at all, a reset can't help. See [Troubleshooting](/help/troubleshooting/).

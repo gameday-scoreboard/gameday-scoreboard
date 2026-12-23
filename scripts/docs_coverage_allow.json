@@ -1,19 +1,7 @@
 {
   "rows": {
-    "Last restart": "Described in Diagnostics as why the panel last restarted, without the row's name.",
-    "Trouble since power on": "Described in Diagnostics as any crash, freeze or power dip since it was plugged in, without the row's name.",
-    "Free memory": "Described in Diagnostics as the free memory, without the row's name in bold.",
-    "Last ESPN read": "Described in Diagnostics as the last read from ESPN, without the row's name.",
     "Row 2": "smart-board.md names the rows Smart board row 1 to Smart board row 4, so only Row 1 and Row 4 match.",
-    "Row 3": "smart-board.md names the rows Smart board row 1 to Smart board row 4, so only Row 1 and Row 4 match.",
-    "Game comes up before the start": "The page's layout is still being tried; the docs cover this row under its released name, Take over.",
-    "Stays after the final": "The page's layout is still being tried; the docs cover this row under its released name, After the final.",
-    "The panel should": "The page's layout is still being tried; the docs cover this row under its released name, After the game.",
-    "Turn on for the game": "The page's layout is still being tried; the docs cover this row under its released name, Game-day wake.",
-    "Overnight, the panel should": "The page's layout is still being tried; the docs cover this row under its released name, Night schedule.",
-    "What's the game called?": "The page's layout is still being tried; the scorekeeper's page names its fields when it ships.",
-    "First to, 0 for no end": "The page's layout is still being tried; the scorekeeper's page names its fields when it ships.",
-    "Clock in minutes, 0 for none": "The page's layout is still being tried; the scorekeeper's page names its fields when it ships."
+    "Row 3": "smart-board.md names the rows Smart board row 1 to Smart board row 4, so only Row 1 and Row 4 match."
   },
   "keys": {}
 }

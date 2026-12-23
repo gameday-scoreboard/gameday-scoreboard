@@ -16,7 +16,7 @@ The Top 25 shows when the panel follows a college football or men's college bask
 
 A panel with no team picked yet doesn't show it.
 
-It takes a turn every 10 minutes while no game is on, over whatever the board shows: the next game, a countdown, the off-season clock or the final scores. A turn goes through all 25 teams (26 when two tie for 25th), five seconds a page, then the board comes back. It never covers a game in progress, a score splash or the line the panel shows when it can't reach ESPN, and it waits for your [message card](/using/messages/) to finish when both are due. A message card on **Whenever no game is on** keeps it off.
+It takes a turn every 10 minutes while no game is on, over whatever the board shows: the next game, a countdown, the off-season clock or the final scores. A turn goes through all 25 teams (26 when two tie for 25th), five seconds a page, then the board comes back. It never covers a game in progress, a score splash or the line the panel shows when it can't reach ESPN, and it waits for your [message](/using/messages/) to finish when both are due. A message on **Whenever no game is on** keeps it off.
 
 If you follow both sports, football and basketball take turns. A poll more than 50 days old is left off, so football's stays up through the bowl games until the final poll after the title game, and basketball's shows from the preseason poll in October to the final one in April.
 
@@ -36,7 +36,7 @@ A single 64x64 panel shows five teams a page, so a turn is five pages. A 128x64 
 
 ## Turning it off
 
-The Top 25 is on for every panel. Turn it off with **College Top 25** under **Between games** on the [device page](/using/device-page/). A ranked team's rank in the ticker under the [game board](/using/football/#before-the-game) is always shown; this switch doesn't change it.
+The Top 25 is on for every panel. Turn it off with **College Top 25** under **What takes turns** on the [device page](/using/device-page/#what-takes-turns)'s Display tab. A ranked team's rank in the ticker under the [game board](/using/football/#before-the-game) is always shown; this switch doesn't change it.
 
 ## Where it comes from
 
