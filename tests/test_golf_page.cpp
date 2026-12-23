@@ -390,48 +390,173 @@ static void test_race_change() {
   golf_draw(c, in, ps);
   CHECK(!ps.change);
 
-  // During the change: the movers flash gold every other sixth of a second.
-  // At 4.1 s (int(4.1 * 6) = 24, even) Koivun's name is gold.
+  // Before the change (worked out from golf_spotlight.h's layout): Greyserman
+  // on the strip, T1, his name white and -13 in red twice the size;
+  // Thorbjornsen and Hojgaard level with him, so both balls are at the cup:
+  // 3 x 3 at x 99, rows 41 and 55.
   const uint32_t turn = ps.since_ms;
-  in.now_ms = turn + 4100;
-  golf_draw(c, in, ps);
-  save(p, "race_change_4100_128");
-  CHECK(p.count(kGolfGold) > 0);
-  // The top three's race has no header: nothing over the top lane (y 4)
-  CHECK_EQ(p.lit(0, 0, 127, 3), 0);
-  // Before the change the leaders' balls are level at the cup; after it
-  // Hojgaard's alone is there, the next a stroke (8 px) back.
+  const uint16_t ball = ::golf::race_565(::golf::kRaceBall);
   in.now_ms = turn + 3000;
   golf_draw(c, in, ps);
   save(p, "race_before_128");
-  // lanes 1 and 2 (y 4, 23, 19 px apart), ball rows y+8 and y+9, ball at
-  // x 104..105
-  CHECK(p.at(104, 4 + 8) == ::golf::race_565(::golf::kRaceBall));
-  CHECK(p.at(104, 23 + 8) == ::golf::race_565(::golf::kRaceBall));
+  CHECK_EQ(p.count_in(kGolfGold, 0, 34, 127, 34), 128);  // the gold line under the strip
+  CHECK(p.count_in(kGolfWhite, 22, 2, 77, 17) > 80);     // GREYSER
+  CHECK(p.count_in(kGolfGold, 22, 20, 33, 31) > 10);     // T1
+  CHECK(p.count_in(kGolfRed, 80, 1, 127, 32) > 100);
+  CHECK(p.at(99, 41) == ball && p.at(101, 43) == ball);
+  CHECK(p.at(99, 55) == ball && p.at(101, 57) == ball);
+  // At 4.0 s (int(4.0 * 4) = 16, even) Hojgaard, who birdied, is on his way
+  // up with his name in gold, and the strip hasn't changed hands yet
+  in.now_ms = turn + 4000;
+  golf_draw(c, in, ps);
+  save(p, "race_change_4000_128");
+  CHECK(p.count_in(kGolfGold, 0, 35, 41, 63) > 20);
+  // Half way (0.5 at 4.5 s) the strip has rolled 17 px: Greyserman's T1 is at
+  // its top (y 3), Hojgaard's name coming in under it (y 19)
+  in.now_ms = turn + 4500;
+  golf_draw(c, in, ps);
+  save(p, "race_change_4500_128");
+  CHECK_EQ(p.count_in(kGolfGold, 0, 34, 127, 34), 128);
+  CHECK(p.count_in(kGolfGold, 22, 3, 33, 14) > 10);
+  CHECK(p.count_in(kGolfWhite, 22, 19, 77, 33) > 80);
+  // After it Hojgaard has the strip, first alone, and the next two are a
+  // stroke (6 px) back
   in.now_ms = turn + 8000;
   golf_draw(c, in, ps);
   save(p, "race_after_128");
-  CHECK(p.lit(0, 8, 36, 15) > 0);                       // Hojgaard's name beside the top lane
-  CHECK(p.count_in(kGolfRed, 106, 7, 127, 18) > 0);      // and his -14 in red at the right
-  CHECK_EQ(p.count_in(kGolfGold, 0, 4, 36, 63), 0);      // no places
-  CHECK(p.at(96, 23 + 8) == ::golf::race_565(::golf::kRaceBall));  // the next one stroke back
-  CHECK(p.at(104, 23 + 8) != ::golf::race_565(::golf::kRaceBall));
-  CHECK_EQ(p.lit(0, 61, 127, 63), 0);                    // three lanes only
-  CHECK_EQ(p.count(0x464646), 0);                        // no flags
-  // Valimaki is followed but 12th: not in the race's three lanes
+  CHECK_EQ(p.count_in(kGolfGold, 28, 20, 40, 31), 0);  // "1" ends at x 27, "T1" would not
+  CHECK(p.at(93, 41) == ball && p.at(93, 55) == ball);
+  CHECK(p.at(99, 41) != ball && p.at(99, 55) != ball);
+  CHECK(p.count_in(kGolfWhite, 0, 37, 41, 48) > 40);   // GREYSER
+  CHECK(p.count_in(kGolfRed, 108, 37, 127, 48) > 15);  // -13
+  // Valimaki is followed but 12th: not in the race
   CHECK_EQ(p.count(kGolferColours[0]), 0);
 
-  // On a single panel: three letters at the left, the total under them at
-  // the right, no flag, place or header
+  // On a single panel: the words over each mowed lane, the ball 2 x 2 on
+  // rows 43 and 59, a stroke back at x 50
   Pic s(64, 64);
   GolfCanvas sc = s.canvas();
-  in.now_ms = turn + 8000;
   golf_draw(sc, in, ps);
   save(s, "race_after_64");
-  CHECK_EQ(s.lit(0, 0, 63, 3), 0);
-  CHECK(s.lit(0, 4, 15, 11) > 0);
-  CHECK(s.count_in(kGolfRed, 48, 14, 63, 21) > 0);
-  CHECK(s.at(39, 23 + 8) == ::golf::race_565(::golf::kRaceBall));  // a stroke (4 px) back of the cup
+  CHECK_EQ(s.count_in(kGolfGold, 0, 30, 63, 30), 64);
+  CHECK(s.at(50, 43) == ball && s.at(51, 44) == ball && s.at(50, 59) == ball);
+  CHECK(s.at(56, 43) != ball);
+  CHECK(s.count_in(kGolfWhite, 0, 31, 29, 42) > 30);  // GREYS
+  CHECK(s.count_in(kGolfRed, 46, 31, 63, 42) > 15);
+}
+
+// Three golfers and the read's round, for the Spotlight race
+static GolfBoard spot_board(int64_t epoch, std::vector<GolfRow> rows) {
+  GolfBoard b = rsm_board(false, epoch);
+  b.rows.clear();
+  for (GolfRow &r : rows) {
+    r.scores.start_hole = 1;
+    r.scores.current_round = 4;
+    b.rows.push_back(r);
+  }
+  return b;
+}
+
+// Plays `reads` one after the other, the last one's change included, and
+// returns the frame t seconds into the race that plays it.
+static Pic spot_race(const std::vector<GolfBoard> &reads, float t, int w, const char *name = nullptr) {
+  GolfPageState ps;
+  Pic p(w, 64);
+  GolfCanvas c = p.canvas();
+  GolfPageIn in = page_in(reads[0], nullptr, 1000, 1u << (uint8_t) GolfScene::BOARD);
+  for (const GolfBoard &b : reads) {
+    in.board = &b;
+    golf_draw(c, in, ps);
+  }
+  in.now_ms = 1000 + 15600;  // past the first turn: the next one plays the change
+  golf_draw(c, in, ps);
+  in.now_ms += (uint32_t) (t * 1000);
+  golf_draw(c, in, ps);
+  if (name != nullptr)
+    save(p, name);
+  return p;
+}
+
+static void test_spotlight_ties() {
+  const GolfRow g17 = row(1, 1, false, GREYSERMAN, "Greyserman", "-17", "-4", 14),
+                g16 = row(1, 1, true, GREYSERMAN, "Greyserman", "-16", "-3", 15),
+                g16n = row(2, 1, true, GREYSERMAN, "Greyserman", "-16", "-3", 15),
+                li2 = row(2, 2, false, LI, "Li", "-16", "-3", 15), li = row(2, 1, true, LI, "Li", "-16", "-3", 15),
+                li1 = row(1, 1, true, LI, "Li", "-16", "-3", 15), p15 = row(3, 3, false, PENGE, "Penge", "-15", "-2", 12),
+                p14 = row(3, 3, false, PENGE, "Penge", "-14", "-1", 13);
+  // ESPN lists the tied leaders the other way round, and Penge bogeys so the
+  // race has a change to play: nobody passed Greyserman, so he keeps the
+  // strip all the way through, and the picture is the one ESPN's old order
+  // gives.
+  const GolfBoard tie = spot_board(100, {g16, li, p15});
+  const GolfBoard same = spot_board(400, {g16, li, p14}), swapped = spot_board(400, {li1, g16n, p14});
+  for (int w : {128, 64})
+    for (float t : {3.0f, 4.0f, 4.5f, 5.0f, 5.7f, 8.0f})
+      CHECK(spot_race({tie, same}, t, w).px == spot_race({tie, swapped}, t, w).px);
+  // He still has it at the read after that one
+  const GolfBoard later = spot_board(700, {li1, g16n, p15});
+  CHECK(spot_race({tie, swapped, later}, 8.0f, 128).count_in(kGolfWhite, 40, 2, 77, 17) > 40);  // GREYSER is past x 40, LI isn't
+  // Penge's bogey: his -14 flashes blue, lit at 6.1 s (int(6.1 * 4) = 24, even)
+  // and not at 5.8 s (23)
+  CHECK(spot_race({tie, same}, 5.8f, 128).count_in(kGolfBlue, 108, 51, 127, 63) == 0);
+  CHECK(spot_race({tie, same}, 6.1f, 128).count_in(kGolfBlue, 108, 51, 127, 63) > 15);
+
+  // Greyserman bogeys back to Li, who was there first: Li takes the strip,
+  // whichever of them ESPN lists first
+  const GolfBoard lead = spot_board(100, {g17, li2, p15});
+  for (const GolfBoard &now : {tie, spot_board(400, {li1, g16n, p15})}) {
+    GolfBoard b = now;
+    b.read_epoch = 400;
+    const Pic p = spot_race({lead, b}, 8.0f, 128, "race_level_128");
+    CHECK_EQ(p.count_in(kGolfWhite, 40, 2, 77, 17), 0);
+    CHECK(p.count_in(kGolfWhite, 22, 2, 37, 17) > 15);
+    CHECK(p.count_in(kGolfWhite, 6, 3, 19, 14) > 5);  // the 16th on his flag
+    CHECK(p.at(99, 41) == ::golf::race_565(::golf::kRaceBall));  // Greyserman level
+    CHECK(p.at(93, 55) == ::golf::race_565(::golf::kRaceBall));  // Penge one back
+    // A single panel says T1 too: the 1 is at x 22 to 26, after the T
+    const Pic s = spot_race({lead, b}, 8.0f, 64, "race_level_64");
+    CHECK(s.count_in(kGolfGold, 17, 17, 21, 24) > 5);
+    CHECK(s.count_in(kGolfGold, 22, 17, 26, 24) > 5);
+  }
+
+  // A playoff's winner takes the strip, though the total is the same: they
+  // roll up into it like any new leader
+  const GolfBoard won = spot_board(400, {row(1, 1, false, LI, "Li", "-16", "-3", 18),
+                                         row(2, 2, false, GREYSERMAN, "Greyserman", "-16", "-3", 18), p15});
+  CHECK(spot_race({tie, won}, 3.0f, 128).count_in(kGolfWhite, 40, 2, 77, 17) > 40);
+  CHECK_EQ(spot_race({tie, won}, 8.0f, 128).count_in(kGolfWhite, 40, 2, 77, 17), 0);
+  // A read that only lists the tied leaders the other way round has no
+  // change to play
+  {
+    GolfPageState ps;
+    GolfBoard other = spot_board(400, {li1, g16n, p15});
+    espn::detail::golf_take_read(ps, tie);
+    espn::detail::golf_take_read(ps, other);
+    CHECK(!ps.change);
+    CHECK_EQ(ps.now[ps.order[0]].id, (uint32_t) GREYSERMAN);
+  }
+
+  // The leader withdraws: the next golfer has the strip and nobody is drawn
+  // in their place
+  GolfRow out = row(3, 0, false, GREYSERMAN, "Greyserman", "-17", "", 0);
+  out.gone = GolfGone::LEFT;
+  const Pic wd = spot_race({lead, spot_board(400, {li, p14, out})}, 3.0f, 128);
+  CHECK_EQ(wd.count_in(kGolfWhite, 40, 2, 77, 17), 0);
+  CHECK(wd.count_in(kGolfWhite, 22, 2, 37, 17) > 15);
+  CHECK(wd.count_in(kGolfWhite, 0, 37, 29, 48) > 30);  // PENGE in the first lane
+  CHECK_EQ(wd.lit(0, 50, 41, 63), 0);                  // the second lane's name: nobody
+
+  // One golfer on the board, and one a long way back: the ball waits at the
+  // lane's start (x 44), not over the name
+  const Pic one = spot_race({spot_board(100, {g17})}, 8.0f, 128);
+  CHECK_EQ(one.lit(0, 35, 127, 63), 0);
+  const Pic far = spot_race({spot_board(100, {g17, row(2, 2, false, LI, "Li", "+2", "E", 3)})}, 8.0f, 128);
+  CHECK(far.at(44, 41) == ::golf::race_565(::golf::kRaceBall));
+  // Over par: the score is blue, so a bogey flashes it white
+  const Pic over = spot_race({spot_board(100, {g17, row(2, 2, false, LI, "Li", "+1", "E", 3)}),
+                              spot_board(400, {g17, row(2, 2, false, LI, "Li", "+2", "E", 4)})}, 6.1f, 128);
+  CHECK(over.count_in(kGolfWhite, 108, 37, 127, 48) > 10);
+  CHECK_EQ(over.count_in(kGolfBlue, 108, 37, 127, 48), 0);
 }
 
 static void test_flags_and_climb() {
@@ -2795,6 +2920,7 @@ int main(int argc, char **argv) {
   test_event_head();
   test_director();
   test_race_change();
+  test_spotlight_ties();
   test_flags_and_climb();
   test_movers();
   test_movers_ticker();
