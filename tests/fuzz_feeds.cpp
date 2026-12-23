@@ -28,6 +28,7 @@
 #include "racing_big.h"
 #include "racing_page.h"
 #include "ufc.h"
+#include "ufc_column.h"
 #include "ufc_page.h"
 #include "ufc_result.h"
 #include "ufc_splash.h"
@@ -625,6 +626,15 @@ size_t ufc_run(const UfcCard &card, bool card_ok, const UfcBoutInfo &info, bool 
         ufc_big_text(t, sizeof(t), b, in.clock_s, in.result);
         n += strlen(t);
       }
+    }
+    // The 192x64 side column beside every bout, with a result for each
+    UfcMethods how;
+    for (uint8_t i = 0; card_ok && w == 64 && i < card.n; i++) {
+      UfcResult r;
+      r.bout = card.bout[i].id;
+      r.method = (UfcMethod) ((knobs + i) % ((unsigned) UfcMethod::OTHER + 1));
+      how.take(r);
+      ufc_column_draw(c, card, i, how);
     }
     // The splash of every kind of result, on each of its screens
     for (uint8_t i = 0; card_ok && i < card.n; i++) {
