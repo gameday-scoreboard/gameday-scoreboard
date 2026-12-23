@@ -33,6 +33,8 @@ The list has a card for every Game Day panel on your network, this one first wit
 - **Its size and firmware version**, or **Update ready** when a newer one is out.
 - **A power button**, the same as **Panel on** on that panel's own page.
 
+The **Team up** switch under the list has them all [split the live games and celebrate together](/using/team-up/), or each work alone again.
+
 Tap a card to open that panel's page, on the tab you were on. **Turn all off** at the top turns every panel off at once, and **Turn all on** turns them back on.
 
 A panel that stops answering stays at the end of the list, with **Not answering** and when it was last seen, so you can tell an unplugged one from a missing one. **Remove** takes it off the list; it comes back by itself if it answers again.
