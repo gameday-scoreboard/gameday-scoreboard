@@ -1,19 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // Every league the panel can follow and what differs between them. Pure, no
-// ESPHome includes, so the host tests use it too. scripts/build_teams.py,
-// scripts/build_web.py, __init__.py and tests/web/mock_device.py read kLeagues
-// through leagues_table.py, which stops on a row it can't read: keep
-// LeagueInfo's field order.
+// ESPHome includes, so the host tests use it too. The scripts and
+// tests/web/mock_device.py read kLeagues through leagues_table.py, which stops
+// on a row it can't read: keep LeagueInfo's field order.
 #pragma once
 
 #include <cstdint>
 #include <cstring>
 #include <string>
 
+#include "league_switches.h"
+
 namespace espn {
 
-// Saved in prefs and the boot cache: append, never renumber.
+// Saved in prefs and the boot cache: append, never renumber. 16 to 35 are
+// handed out ahead of their rows; a value with no row costs nothing.
 enum class League : uint8_t {
   NFL = 0,
   NCAA = 1,
@@ -30,7 +32,27 @@ enum class League : uint8_t {
   EUR = 12,
   WCVB = 13,
   MCHK = 14,
-  NWSL = 15
+  NWSL = 15,
+  LALIGA = 16,
+  BUNDESLIGA = 17,
+  SERIEA = 18,
+  LIGUE1 = 19,
+  LIGAMX = 20,
+  UCL = 21,
+  UEL = 22,
+  EFLC = 23,
+  WSL = 24,
+  PWHL = 25,
+  WCHK = 26,
+  CBASE = 27,
+  CSOFT = 28,
+  UFL = 29,
+  GLEAGUE = 30,
+  MCVB = 31,
+  PLL = 32,
+  NLL = 33,
+  MCLAX = 34,
+  WCLAX = 35
 };
 
 enum class Sport : uint8_t { FOOTBALL = 0, BASEBALL = 1, BASKETBALL = 2, HOCKEY = 3, SOCCER = 4, VOLLEYBALL = 5, GOLF = 6 };
@@ -60,46 +82,65 @@ struct LeagueInfo {
   bool season_list;    // the team schedule is small enough for the Up next list
   bool logo_by_id;     // logo files are named by team id, not abbreviation
   uint8_t linger_min;  // a final stays on the board this long before the next game
+  // "All college football live games", where owners don't use the prefix.
+  const char *live_name = nullptr;
 };
 
+// A row whose switch in league_switches.h is 0 is left out.
+#define LEAGUE_ROW(name, ...) LEAGUE_ROW_IF(LEAGUE_##name(), name, __VA_ARGS__)
+#define LEAGUE_ROW_IF(on, name, ...) LEAGUE_ROW_PASTE(on, name, __VA_ARGS__)
+#define LEAGUE_ROW_PASTE(on, name, ...) LEAGUE_ROW_##on(name, __VA_ARGS__)
+#define LEAGUE_ROW_1(name, ...) {League::name, __VA_ARGS__},
+#define LEAGUE_ROW_0(name, ...)
+
 constexpr LeagueInfo kLeagues[] = {
-    {League::NFL, "nfl", "football/nfl", "NFL", "nfl", Sport::FOOTBALL, true, false, 30},
-    {League::NCAA, "ncaa", "football/college-football", "NCAAF", "ncaa", Sport::FOOTBALL, true, true, 30},
+    LEAGUE_ROW(NFL, "nfl", "football/nfl", "NFL", "nfl", Sport::FOOTBALL, true, false, 30)
+    LEAGUE_ROW(NCAA, "ncaa", "football/college-football", "NCAAF", "ncaa", Sport::FOOTBALL, true, true, 30,
+               "college football")
     // A regular-season team schedule is ~2.7 MB, so no Up next list. Game 2
     // of a doubleheader can start half an hour after game 1: short linger.
-    {League::MLB, "mlb", "baseball/mlb", "MLB", "mlb", Sport::BASEBALL, false, false, 10},
+    LEAGUE_ROW(MLB, "mlb", "baseball/mlb", "MLB", "mlb", Sport::BASEBALL, false, false, 10)
     // Soccer logos are named by team id. Up next is the league's own fixture
     // list (~100-280 KB); cup games come from the kCups reads below.
-    {League::MLS, "mls", "soccer/usa.1", "MLS", "soccer", Sport::SOCCER, true, true, 30},
-    {League::EPL, "epl", "soccer/eng.1", "EPL", "soccer", Sport::SOCCER, true, true, 30},
+    LEAGUE_ROW(MLS, "mls", "soccer/usa.1", "MLS", "soccer", Sport::SOCCER, true, true, 30)
+    LEAGUE_ROW(EPL, "epl", "soccer/eng.1", "EPL", "soccer", Sport::SOCCER, true, true, 30, "Premier League")
     // The NWSL, women's pro soccer in the US, on the same board as MLS.
-    {League::NWSL, "nwsl", "soccer/usa.nwsl", "NWSL", "soccer", Sport::SOCCER, true, true, 30},
+    LEAGUE_ROW(NWSL, "nwsl", "soccer/usa.nwsl", "NWSL", "soccer", Sport::SOCCER, true, true, 30)
     // An 82-game NBA season schedule is ~1 MB (WNBA ~840 KB): no Up next list.
-    {League::NBA, "nba", "basketball/nba", "NBA", "nba", Sport::BASKETBALL, false, false, 30},
-    {League::WNBA, "wnba", "basketball/wnba", "WNBA", "wnba", Sport::BASKETBALL, false, false, 30},
-    // A college season schedule is ~570 KB. Its teams are left out of Home
-    // Assistant's team select (__init__.py).
-    {League::MCBB, "mcbb", "basketball/mens-college-basketball", "NCAAM", "ncaa", Sport::BASKETBALL, false, true, 30},
+    LEAGUE_ROW(NBA, "nba", "basketball/nba", "NBA", "nba", Sport::BASKETBALL, false, false, 30)
+    LEAGUE_ROW(WNBA, "wnba", "basketball/wnba", "WNBA", "wnba", Sport::BASKETBALL, false, false, 30)
+    // A college season schedule is ~570 KB, so no Up next list.
+    LEAGUE_ROW(MCBB, "mcbb", "basketball/mens-college-basketball", "NCAAM", "ncaa", Sport::BASKETBALL, false, true, 30,
+               "men's college basketball")
     // Women's college basketball: the same Division I list shape as the
     // men's (build_teams.py reads it the same way), and a season schedule
     // runs to a few hundred KB, so no Up next list either.
-    {League::WCBB, "wcbb", "basketball/womens-college-basketball", "NCAAW", "ncaa", Sport::BASKETBALL, false, true, 30},
+    LEAGUE_ROW(WCBB, "wcbb", "basketball/womens-college-basketball", "NCAAW", "ncaa", Sport::BASKETBALL, false, true, 30,
+               "women's college basketball")
     // A team's season schedule is ~1.1 MB, so no Up next list
-    {League::NHL, "nhl", "hockey/nhl", "NHL", "nhl", Sport::HOCKEY, false, false, 30},
+    LEAGUE_ROW(NHL, "nhl", "hockey/nhl", "NHL", "nhl", Sport::HOCKEY, false, false, 30)
     // Women's college volleyball. A team's season schedule is ~300 KB, the
     // size of football's.
-    {League::WCVB, "wcvb", "volleyball/womens-college-volleyball", "NCAAVB", "ncaa", Sport::VOLLEYBALL, true, true, 30},
+    LEAGUE_ROW(WCVB, "wcvb", "volleyball/womens-college-volleyball", "NCAAVB", "ncaa", Sport::VOLLEYBALL, true, true, 30,
+               "women's college volleyball")
     // Men's college hockey, on the NHL's board with college rules (Hockey,
     // espn_parse.h). A team's season schedule is ~285 KB, the size of
     // football's.
-    {League::MCHK, "mchk", "hockey/mens-college-hockey", "NCAAH", "ncaa", Sport::HOCKEY, true, true, 30},
+    LEAGUE_ROW(MCHK, "mchk", "hockey/mens-college-hockey", "NCAAH", "ncaa", Sport::HOCKEY, true, true, 30,
+               "men's college hockey")
     // Golf has no teams: a favorite in one of these leagues is a golfer, by
     // ESPN athlete id, and the board is the tour's leaderboard (golf.h). The
     // logo dir names no team logo; a golfer has none on the panel.
-    {League::PGA, "pga", "golf/pga", "PGA", "golf", Sport::GOLF, false, true, 30},
-    {League::LPGA, "lpga", "golf/lpga", "LPGA", "golf", Sport::GOLF, false, true, 30},
-    {League::EUR, "eur", "golf/eur", "DPWT", "golf", Sport::GOLF, false, true, 30},
+    LEAGUE_ROW(PGA, "pga", "golf/pga", "PGA", "golf", Sport::GOLF, false, true, 30)
+    LEAGUE_ROW(LPGA, "lpga", "golf/lpga", "LPGA", "golf", Sport::GOLF, false, true, 30)
+    LEAGUE_ROW(EUR, "eur", "golf/eur", "DPWT", "golf", Sport::GOLF, false, true, 30)
 };
+
+#undef LEAGUE_ROW
+#undef LEAGUE_ROW_IF
+#undef LEAGUE_ROW_PASTE
+#undef LEAGUE_ROW_1
+#undef LEAGUE_ROW_0
 
 // The leagues the firmware has: rows, game and leaderboard leagues both.
 constexpr size_t kLeagueRowCount = sizeof(kLeagues) / sizeof(kLeagues[0]);
@@ -167,23 +208,11 @@ constexpr size_t game_league_slot(uint8_t league) {
 }
 
 // The league's name in "All NFL live games", as the device page says it: its
-// short name, or the long one where the short one is an abbreviation owners
-// don't use (app.js liveName).
+// short name, or live_name where the short one is an abbreviation owners don't
+// use (app.js liveName).
 inline std::string league_live_name(League league) {
-  if (league == League::NCAA)
-    return "college football";
-  if (league == League::MCBB)
-    return "men's college basketball";
-  if (league == League::WCBB)
-    return "women's college basketball";
-  if (league == League::WCVB)
-    return "women's college volleyball";
-  if (league == League::MCHK)
-    return "men's college hockey";
-  if (league == League::EPL)
-    return "Premier League";
   const LeagueInfo *l = league_info(league);
-  return l != nullptr ? l->prefix : "";
+  return l == nullptr ? "" : l->live_name != nullptr ? l->live_name : l->prefix;
 }
 
 inline const LeagueInfo *league_by_key(const char *key) {

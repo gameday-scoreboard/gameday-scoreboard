@@ -3742,6 +3742,7 @@ static void test_soccer_text_helpers() {
 // after the season and its 2026 schedule. Expected values are read off the
 // documents by hand: 16 wins, 5 draws and 9 losses in the regular season,
 // then three playoff wins.
+#if LEAGUE_NWSL()
 static void test_nwsl() {
   const uint32_t kCurrent = 20907, kSpirit = 15365, kRacing = 20905;
   CHECK_EQ(team_url(League::NWSL, kCurrent),
@@ -3807,6 +3808,7 @@ static void test_nwsl() {
   CHECK_EQ(recap_body(r, Sport::SOCCER, ""), std::string("16-5-9\nwon Championship"));
   CHECK_EQ(season_round("", "Playoffs - Quarterfinals"), std::string("Quarterfinals"));
 }
+#endif
 
 static void test_soccer_cups() {
   CHECK_EQ(team_url(League::EPL, kArsenal, "uefa.champions"),
@@ -6625,9 +6627,11 @@ static void test_league_days() {
        18966},  // CIN; LAFC
       {League::EPL, "fixtures/day_epl_20261031.json", "2026-10-31T16:00Z",
        "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard?dates=20261031", 8, 382, 359},  // MNC; ARS
+#if LEAGUE_NWSL()
       {League::NWSL, "fixtures/day_nwsl_20261108.json", "2026-11-08T17:00Z",
        "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.nwsl/scoreboard?dates=20261108", 2, 15363,
        20907},  // SEA; KC
+#endif
       {League::MCHK, "fixtures/day_mchk_20261205.json", "2026-12-05T17:00Z",
        "https://site.api.espn.com/apis/site/v2/sports/hockey/mens-college-hockey/scoreboard?dates=20261205", 27, 225,
        213},  // BRWN; PSU
@@ -6761,6 +6765,7 @@ static void test_league_days() {
     CHECK_EQ(g.team_logo, team_logo_url(League::EPL, 370, "FUL"));
   }
 
+#if LEAGUE_NWSL()
   // The NWSL, 11/8: the two playoff semifinals. ESPN sends no records for
   // them, and both of the second game's sides are black.
   CHECK(finals_of("fixtures/day_nwsl_20261108.json", f));
@@ -6785,6 +6790,7 @@ static void test_league_days() {
     fin.league = (uint8_t) League::NWSL;
     CHECK(final_snapshot(fin).sport == Sport::SOCCER);
   }
+#endif
 
   // Men's college hockey, 12/5: 27 finals, six in overtime, 14 with a ranked
   // side. ESPN sends no team colors, except "NULL" for Augustana, which
@@ -13365,7 +13371,9 @@ static void test_logo_url_matches_game() {
       {League::MCBB, Sport::BASKETBALL, "fixtures/event_mcbb_final.json", kUConn},
       {League::EPL, Sport::SOCCER, "fixtures/event_epl_final.json", kArsenal},
       {League::MLS, Sport::SOCCER, "fixtures/event_mls_final.json", kMiami},
+#if LEAGUE_NWSL()
       {League::NWSL, Sport::SOCCER, "fixtures/event_nwsl_final.json", 20907},
+#endif
   };
   for (const auto &c : cases) {
     GameSnapshot s;
@@ -14139,7 +14147,9 @@ int main() {
   test_favorites_filters();
   test_soccer_urls();
   test_soccer_team();
+#if LEAGUE_NWSL()
   test_nwsl();
+#endif
   test_soccer_pre();
   test_soccer_live();
   test_soccer_finals();
