@@ -144,6 +144,7 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 | `best` | `1` or `0` | **Pick the best game**. |
 | `favtake` | `1` or `0` | **Favorites take over**. |
 | `teamup` | `off`, `split` or `same` | [Team up](/using/team-up/): the panels here split the live games, or only celebrate together. The state's `team` lists the other panels heard, each with its `name` and `game`. |
+| `teamask` | `0` or `1` | `0` says the owner answered the one-time offer of [Team up](/using/team-up/), and `1` offers it again. The state's `teamask` is `true` until somebody has answered. |
 | `teamword` | Up to 32 letters, numbers and signs, or empty | Team up's **Team word**. The panel never shows it back; the state's `teamword_set` says whether one is set. |
 
 Send `tv_sync=1` right after any play on your TV, then read the state's `tv_sync`. Its `result` is one of these:
@@ -344,7 +345,7 @@ The four slots are `/gameday/picture`: `GET ?slot=1` to `4` downloads one, a `PO
 
 ## Your panels: `/gameday/panels`
 
-`GET /gameday/panels` is what the device page's list of [your panels](/using/device-page/#your-panels) reads. `me` is this panel: its `name`, `nick`, `ip`, firmware `version`, the `update` waiting (empty for none), the `page` under **Showing**, the game in one `line`, its size as `w` and `h`, `on` for **Panel on**, and `dark` when nothing is on the screen. `panels` lists the other Game Day panels it has heard from, each with its `name`, `ip` and `age`, the seconds since it last answered.
+`GET /gameday/panels` is what the device page's list of [your panels](/using/device-page/#your-panels) reads. `me` is this panel: its `name`, `nick`, `ip`, firmware `version`, the `update` waiting (empty for none), the `page` under **Showing**, the game in one `line`, its size as `w` and `h`, `on` for **Panel on**, `dark` when nothing is on the screen, and `teamup` and `teamask` as in the state. `panels` lists the other Game Day panels it has heard from, each with its `name`, `ip` and `age`, the seconds since it last answered.
 
 ```sh
 curl "http://PANEL-IP/gameday/panels"
@@ -352,7 +353,7 @@ curl "http://PANEL-IP/gameday/panels"
 
 Asking is what makes the panel look for the others, so the first answer can be short: ask again a few seconds later while `looking` is `true`. Add `?me=1` to read `me` without starting a search.
 
-`POST /gameday/panels?on=0` turns the panel off and `on=1` turns it on.
+`POST /gameday/panels?on=0` turns the panel off and `on=1` turns it on. `teamup=split`, `same` or `off` sets **Team up**, and `teamask=0` ends its offer.
 
 A web page on another panel, or anywhere else on your home network, can use this address and `/gameday/screen`. The panel answers `403` to pages from the internet, and to other pages for every other address here.
 

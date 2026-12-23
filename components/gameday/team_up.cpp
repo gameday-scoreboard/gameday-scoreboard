@@ -76,6 +76,7 @@ void GamedayComponent::load_team_() {
     p = ::espn::PrefsTeam{};
   this->team_.mode = (::espn::TeamUp) p.mode;
   this->team_.word_set = p.word[0] != '\0';
+  this->team_.answered = p.answered == 1 || this->team_.mode != ::espn::TeamUp::OFF;
   if (this->team_.mode != ::espn::TeamUp::OFF)
     this->team_run_()->key = ::espn::team_key(p.word);
 }
@@ -89,7 +90,7 @@ GamedayComponent::TeamRun *GamedayComponent::team_run_() {
   return this->team_.run;
 }
 
-void GamedayComponent::set_team_(int mode, const std::string *word) {
+void GamedayComponent::set_team_(int mode, const std::string *word, int answered) {
   ::espn::PrefsTeam p{};
   if (!this->team_.pref.load(&p))
     p = ::espn::PrefsTeam{};
@@ -100,10 +101,14 @@ void GamedayComponent::set_team_(int mode, const std::string *word) {
     memset(p.word, 0, sizeof(p.word));
     memcpy(p.word, word->data(), std::min(word->size(), sizeof(p.word) - 1));
   }
+  p.answered = ::espn::team_answered(p, before, answered);
   if (memcmp(&p, &before, sizeof(p)) == 0)
     return;
+  this->team_.answered = p.answered == 1;
   this->team_.pref.save(&p);
   this->sync_prefs_();  // written now, so a power cut within the minute keeps it
+  if (p.mode == before.mode && memcmp(p.word, before.word, sizeof(p.word)) == 0)
+    return;  // only that it was answered
   const ::espn::TeamUp was = this->team_.mode;
   this->team_.mode = (::espn::TeamUp) p.mode;
   this->team_.word_set = p.word[0] != '\0';
@@ -303,6 +308,7 @@ void GamedayComponent::team_take_(const ::espn::TeamNote &note, uint32_t now) {
   const bool mine = this->team_follows_(s.league, s.team);
   const bool gray = !mine && this->team_follows_(s.league, s.other);
   if ((!note.ours && !mine) || !this->team_can_play_(now) || (gray && !this->opponent_splashes()) ||
+      (::espn::team_sample(s) && this->board_live_()) ||
       ::espn::team_celeb_plan(s, this->celebrations(), gray).kind == ::espn::CelebKind::NONE || !t->scores.take(s, now))
     return;
   t->next = s;
@@ -362,6 +368,23 @@ void GamedayComponent::team_score_(::espn::CelebPlan &celeb) {
   }
   t->scores.keep(s, now);
   this->team_say_(s, this->team_follows_(s.league, s.team), now);
+}
+
+// A celebration the owner asked to see (celebrate_now_): the others play it
+// after this one, the way a real score runs along them.
+void GamedayComponent::team_sample_(uint8_t league, uint32_t id, const ::espn::CelebPlan &plan) {
+  TeamRun *t = this->team_.run;
+  if (this->team_.mode == ::espn::TeamUp::OFF || t == nullptr || t->sock == nullptr ||
+      !::espn::team_celeb_kind(plan.kind))
+    return;
+  const uint32_t now = millis();
+  ::espn::TeamScore s;
+  s.kind = plan.kind;
+  s.league = league;
+  s.team = id;
+  s.event = ::espn::kTeamSampleEvent | now;
+  s.rgb = plan.color;
+  this->team_say_(s, true, now);
 }
 
 void GamedayComponent::team_tick_() {
@@ -565,9 +588,11 @@ void GamedayComponent::team_state_(JsonObject doc) const {
   // Team up (team_up.h): "off", "split" (no two panels on one live game) or
   // "same" (they only celebrate together). teamword_set: a team word is set;
   // the word itself is never sent. team: the other panels heard now, each
-  // with its name and the game it shows, "" for none.
+  // with its name and the game it shows, "" for none. teamask: nobody has
+  // answered here yet, so an app or a page may offer Team up once.
   doc["teamup"] = ::espn::team_up_word(this->team_.mode);
   doc["teamword_set"] = this->team_.word_set;
+  doc["teamask"] = !this->team_.answered;
   JsonArray team = doc["team"].to<JsonArray>();
   if (this->team_.mode == ::espn::TeamUp::OFF || this->team_.run == nullptr)
     return;

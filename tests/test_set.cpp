@@ -81,6 +81,7 @@ struct Settings {
   int records{0};    // records.h RecordsLive, At breaks
   int teamup{0};     // team_up.h TeamUp, off out of the box
   std::string teamword;  // the state gives it back only as teamword_set
+  bool teamask{true};    // Team up was never answered
   int big{0};        // panel_shape.h kBigGame
   bool bootaddr{true}, autoupd{false}, beta{false}, countdown{true}, top25{true}, news{false}, gameleaders{true};
   uint16_t cards_off{0};  // the Between games list's other cards (cards.h)
@@ -318,6 +319,8 @@ void load(Settings &s, JsonObjectConst o) {
     s.teamup = team_up_parse(o["teamup"].as<const char *>());
   if (o["teamword"].is<const char *>())
     s.teamword = o["teamword"].as<const char *>();
+  if (o["teamask"].is<bool>())
+    s.teamask = o["teamask"].as<bool>();
   if (o["hook"].is<const char *>())
     s.hook = o["hook"].as<const char *>();
   if (o["msg"].is<const char *>())
@@ -701,7 +704,11 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::WAKE_LEAD: s.wake.lead = (uint8_t) op.value; break;
     case SetKind::AFTER: s.wake.after = (uint8_t) op.value; break;
     case SetKind::RECORDS: s.records = op.value; break;
-    case SetKind::TEAM_UP: s.teamup = op.value; break;
+    case SetKind::TEAM_UP:
+      s.teamask = s.teamask && op.value == 0;
+      s.teamup = op.value;
+      break;
+    case SetKind::TEAM_ASK: s.teamask = op.on && s.teamup == 0; break;
     case SetKind::TEAM_WORD: s.teamword = op.text; break;
     case SetKind::BIG: s.big = op.value; break;
     case SetKind::HOLIDAYFX: s.wake.noholiday = op.on ? 0 : 1; break;
@@ -852,6 +859,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["records"] = records_live_word((RecordsLive) s.records);
   doc["teamup"] = team_up_word((TeamUp) s.teamup);
   doc["teamword_set"] = !s.teamword.empty();
+  doc["teamask"] = s.teamask;
   doc["spark"] = s.spark;
   doc["bigplays"] = s.bigplays;
   doc["bootaddr"] = s.bootaddr;
@@ -1203,6 +1211,10 @@ void test_parse_set() {
   SCHECK(parse_set("teamword", std::string(32, 'a'), op, kFavMax), "a team word of 32 bytes");
   SCHECK(!parse_set("teamword", std::string(33, 'a'), op, kFavMax), "a team word past 32 bytes is refused");
   SCHECK(!parse_set("teamword", "a\nb", op, kFavMax), "a team word with a line break is refused");
+  SCHECK(parse_set("teamask", "0", op, kFavMax) && op.kind == SetKind::TEAM_ASK && !op.on, "teamask 0");
+  SCHECK(parse_set("teamask", "1", op, kFavMax) && op.on, "teamask 1");
+  SCHECK(!parse_set("teamask", "", op, kFavMax) && !parse_set("teamask", "no", op, kFavMax), "teamask is 0 or 1");
+  SCHECK(set_key_once("teamask"), "teamask is no setting to back up");
   SCHECK(parse_set("big", "scores", op, kFavMax) && op.kind == SetKind::BIG && op.value == 1, "big scores");
   SCHECK(parse_set("big", "game", op, kFavMax) && op.value == 0, "big game");
   SCHECK(!parse_set("big", "", op, kFavMax), "big refuses an empty value");

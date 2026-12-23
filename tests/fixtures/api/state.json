@@ -171,6 +171,7 @@
   "records": "breaks",
   "teamup": "split",
   "teamword_set": false,
+  "teamask": false,
   "team": [
     {
       "name": "Garage",

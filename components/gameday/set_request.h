@@ -55,7 +55,7 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
                                      "f1scenes", "f1moments", "f1driver", "f1look", "celebnow", "golfscenes", "walk",
                                      "golfmoments", "hometeams", "offer", "big", "scores", "serpentine",
-                                     "ufccards", "ufcfighters", "teamword", "teamup",
+                                     "ufccards", "ufcfighters", "teamword", "teamup", "teamask",
                                      "tv_delay", "tv_sync", "tv_pick", "tv_reject"};
 
 // Set keys that do something once rather than hold a setting, so the
@@ -64,12 +64,12 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
 // tourney, a tournament row that is only there while its tournament is on,
 // celebnow, a celebration played now (celeb_now.h), walk, the setup
 // screen while a phone's setup walkthrough is open (walk.h), hometeams,
-// the count its Where's home shows, and tv_sync, tv_pick and tv_reject, My TV just showed
-// it and the answers to it.
+// the count its Where's home shows, teamask, an answer to an offer, and
+// tv_sync, tv_pick and tv_reject, My TV just showed it and the answers to it.
 inline bool set_key_once(const char *k) {
   return strcmp(k, "keepfav") == 0 || strcmp(k, "fxlist") == 0 || strcmp(k, "tourney") == 0 ||
          strcmp(k, "celebnow") == 0 || strcmp(k, "walk") == 0 || strcmp(k, "hometeams") == 0 ||
-         strcmp(k, "offer") == 0 || strcmp(k, "tv_sync") == 0 ||
+         strcmp(k, "offer") == 0 || strcmp(k, "teamask") == 0 || strcmp(k, "tv_sync") == 0 ||
          strcmp(k, "tv_pick") == 0 || strcmp(k, "tv_reject") == 0;
 }
 
@@ -615,6 +615,7 @@ enum class SetKind : uint8_t {
   SPARK,        // accepted and ignored: the score margin chart is gone, apps from before still send it
   TEAM_UP,      // value, a TeamUp: whether this panel shares the live games with the others here (team_up.h)
   TEAM_WORD,    // text, Team up's team word; "" for none
+  TEAM_ASK,     // on, whether an app or a page may offer Team up
   RECORDS,      // value, Team records during games: a RecordsLive (records.h)
   CELEBRATE,    // value, celebrate.h CelebLevel: 0 off, 1 subtle, 2 full
   BIGPLAYS,     // on, the big plays' own shows on Full (celeb_<sport>.h)
@@ -1035,6 +1036,12 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.kind = SetKind::TEAM_UP;
     op.value = team_up_parse(v);
     return op.value >= 0;
+  }
+  if (k == "teamask") {
+    // 0 the owner answered the offer, 1 offer it again.
+    op.kind = SetKind::TEAM_ASK;
+    op.on = v == "1";
+    return v == "0" || v == "1";
   }
   if (k == "teamword") {
     op.kind = SetKind::TEAM_WORD;

@@ -197,15 +197,31 @@ void GamedayComponent::panels_self_() {
   me.h = this->panels_ != nullptr ? 64 * this->panels_->rows() : 0;
   me.on = this->display_on();
   me.dark = this->screen_dark();
+  me.teamup = ::espn::team_up_word(this->team_.mode);
+  me.teamask = !this->team_.answered;
 }
 
 // GET /gameday/panels: this panel and the others it has heard from. Asking is
 // what starts a search, unless it's only after this panel (me=1), as other
-// panels' pages are once they have its list. POST /gameday/panels?on=1|0: Panel on, from this
-// panel's page or another's.
+// panels' pages are once they have its list. POST /gameday/panels, from this
+// panel's page or another's: on=1|0, Panel on; teamup=off|split|same, Team up;
+// teamask=0, its offer was answered.
 void GamedayComponent::handle_panels_(AsyncWebServerRequest *request) {
   if (request->method() == HTTP_POST) {
-    const std::string on = request->arg("on");
+    const std::string on = request->arg("on"), team = request->arg("teamup"), ask = request->arg("teamask");
+    const int mode = team.empty() ? -1 : ::espn::team_up_parse(team);
+    if (!team.empty() || !ask.empty()) {
+      if (!on.empty() || (!team.empty() && mode < 0) || (!ask.empty() && ask != "0")) {
+        request->send(400, "application/json", "{\"error\":\"teamup is off, split or same, and teamask is 0\"}");
+        return;
+      }
+      this->defer([this, mode]() {
+        this->set_team_(mode, nullptr, 1);
+        this->rebuild_state_(&this->last_fields_);
+      });
+      request->send(200, "application/json", "{\"ok\":true}");
+      return;
+    }
     if (on != "1" && on != "0") {
       request->send(400, "application/json", "{\"error\":\"on is 1 or 0\"}");
       return;
