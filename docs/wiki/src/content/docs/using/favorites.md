@@ -45,6 +45,8 @@ A favorite's game takes the panel, or locks on, from a set time before kickoff u
 
 The time for **Alternate** is the same setting as **Switch every** in Live games, so changing one changes the other.
 
+**When two favorites play each other.** They share one spot. The higher one in your list is on the left for the whole game, unless you pick the other with its remote button or play a playlist that has only the other. A score or a win by either one gets the full celebration, once, with **Opponent scores too** on or off. The left one's says "TOUCHDOWN!" and the other's has its name, like "PHI TOUCHDOWN".
+
 Panels set up before Favorite teams could alternate keep **Stick with the higher team** until you change it.
 
 **When two favorites are playing.** While one favorite's game is on the board, the panel also checks your other favorites' games in progress, each about every 30 seconds. Two switches under **Favorites** on the Teams tab use those checks:

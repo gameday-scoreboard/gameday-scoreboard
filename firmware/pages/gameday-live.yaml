@@ -1703,6 +1703,13 @@ script:
                 lv_obj_set_pos(home[i], 0, top + 10);
                 lv_obj_set_pos(status[i], 0, top + 20);
               }
+              // The clock when there is no game: one line of 8 px letters,
+              // the day and the date under it.
+              lv_obj_set_style_text_font(id(tt_more_time), id(spleen_16)->get_lv_font(), 0);
+              lv_obj_set_y(id(tt_more_time), 9);
+              lv_obj_set_y(id(tt_more_ampm), 9);
+              lv_obj_set_pos(id(tt_more_date), 0, 31);
+              lv_obj_set_width(id(tt_more_date), w);
             }
             lv_obj_set_hidden(id(tt_more), false);
           }
@@ -1713,19 +1720,19 @@ script:
           // the screen isn't dark. Written when the minute changes.
           static int32_t clock_drawn = -1;
           auto now = id(ha_time).now();  // to_c_tm() is not const
-          const bool clock = v.n == 0 && !narrow && now.is_valid();
+          const bool clock = v.n == 0 && now.is_valid();
           if (clock) {
             const int32_t minute = now.day_of_year * 1440 + now.hour * 60 + now.minute;
             if (minute != clock_drawn) {
               clock_drawn = minute;
               ::espn::OtherClock c;
-              ::espn::other_clock(c, now.to_c_tm());
+              ::espn::other_clock(c, now.to_c_tm(), narrow);
               lv_label_set_text(id(tt_more_time), c.time);
               lv_label_set_text(id(tt_more_ampm), c.ampm);
               lv_label_set_text(id(tt_more_date), c.date);
-              // "12:59" in 16 px digits, a 4 px gap, "PM" in 8 px letters,
-              // centered; AM or PM sits 13 px down, on the digits' baseline.
-              const int32_t tw = (int32_t) strlen(c.time) * 16, x0 = (w - (tw + 4 + 16)) / 2;
+              // "12:59" in 16 px digits (8 in the column), a 4 px gap, "PM" in
+              // 8 px letters, centered; AM or PM sits on the digits' baseline.
+              const int32_t tw = (int32_t) strlen(c.time) * (narrow ? 8 : 16), x0 = (w - (tw + 4 + 16)) / 2;
               lv_obj_set_x(id(tt_more_time), x0);
               lv_obj_set_x(id(tt_more_ampm), x0 + tw + 4);
             }

@@ -23,10 +23,12 @@
 #include "flights.h"
 #include "flights_page.h"
 #include "flights_trip.h"
+#include "nws.h"
 #include "racing.h"
 #include "racing_big.h"
 #include "racing_page.h"
 #include "ufc.h"
+#include "ufc_column.h"
 #include "ufc_page.h"
 #include "ufc_result.h"
 #include "ufc_splash.h"
@@ -625,6 +627,15 @@ size_t ufc_run(const UfcCard &card, bool card_ok, const UfcBoutInfo &info, bool 
         n += strlen(t);
       }
     }
+    // The 192x64 side column beside every bout, with a result for each
+    UfcMethods how;
+    for (uint8_t i = 0; card_ok && w == 64 && i < card.n; i++) {
+      UfcResult r;
+      r.bout = card.bout[i].id;
+      r.method = (UfcMethod) ((knobs + i) % ((unsigned) UfcMethod::OTHER + 1));
+      how.take(r);
+      ufc_column_draw(c, card, i, how);
+    }
     // The splash of every kind of result, on each of its screens
     for (uint8_t i = 0; card_ok && i < card.n; i++) {
       const UfcBout &b = card.bout[i];
@@ -740,6 +751,27 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     if (parse_stations_from(s, 29.99f, -90.24f, then, station) && station.valid && forecast_ok)
       forecast = wx_with_station(forecast, station, then);
     sink = sink + station.code + (size_t) station.km;
+  }
+  // The National Weather Service's days, over the forecast's own
+  NwsGrid grid;
+  NwsDays days;
+  {
+    ChunkSource s(data, size, chunk);
+    if (parse_nws_grid_from(s, grid))
+      sink = sink + nws_days_url(grid).size();
+  }
+  {
+    ChunkSource s(data, size, chunk);
+    if (parse_nws_days_from(s, days)) {
+      nws_keep_today(days, days);
+      forecast.day0 = days.day0 + (knobs & 3);
+      wx_use_nws(forecast, days);
+    }
+  }
+  {
+    ChunkSource s(data, size, chunk);
+    if (parse_nws_hour_from(s, now, hour))
+      hour_ok = true;
   }
   sink = sink + wx_run(place, place_ok, forecast, forecast_ok, hour, hour_ok, knobs, now);
 

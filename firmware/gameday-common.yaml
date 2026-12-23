@@ -1302,6 +1302,8 @@ button:
           id(gd_networks).start_setup();
       - delay: 500ms
       - lambda: |-
+          // Lit for setup, even if After the game had the panel off
+          gameday::GamedayComponent::forget_dark();
           App.safe_reboot();
   # ESPHome's factory_reset button, plus the storage area's files, the
   # picture library, which aren't in NVS (components/storage). It keeps one
@@ -1317,6 +1319,8 @@ button:
     entity_category: config
     on_press:
       - lambda: |-
+          // Lit for setup, as after Reset Wi-Fi. factory_reset() restarts.
+          gameday::GamedayComponent::forget_dark();
           id(gd_panels).factory_reset();
 
 text_sensor:

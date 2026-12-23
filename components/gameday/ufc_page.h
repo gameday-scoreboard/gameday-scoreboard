@@ -148,7 +148,7 @@ inline void ufc_fill(UfcCanvas &c, int x0, int y0, int x1, int y1, uint32_t rgb)
 
 // The 256x64 strip and the 128x128 square get a canvas their own size and
 // layouts of their own. Three panels in a row (192x64) keep the 128x64
-// board in their left two, as the Golf page does.
+// board in their left two, with the card beside it (ufc_column.h).
 inline bool ufc_fills(const UfcCanvas &c) { return c.w >= 256 || c.h >= 128; }
 inline bool ufc_square(const UfcCanvas &c) { return c.h >= 128; }
 

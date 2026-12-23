@@ -10,6 +10,7 @@
 #include "ufc.h"
 #include "ufc_result.h"
 #include "ufc_week.h"
+#include "nws.h"
 #include "weather.h"
 #include "weather_station.h"
 
@@ -416,6 +417,9 @@ bool parse_hour_from(WxSource &input, WxHour &out) { return parse_hour(input, ou
 bool parse_stations_from(WxSource &input, float lat, float lon, int64_t now, WxStation &out) {
   return parse_stations(input, lat, lon, now, out);
 }
+bool parse_nws_grid_from(WxSource &input, NwsGrid &out) { return parse_nws_grid(input, out); }
+bool parse_nws_days_from(WxSource &input, NwsDays &out) { return parse_nws_days(input, out); }
+bool parse_nws_hour_from(WxSource &input, int64_t kickoff, WxHour &out) { return parse_nws_hour(input, kickoff, out); }
 bool parse_sky_from(WxSource &input, float home_lat, float home_lon, float radius_km, Sky &out) {
   return parse_sky(input, home_lat, home_lon, radius_km, out);
 }
