@@ -127,7 +127,7 @@ inline std::string countdown_date_text(uint32_t ymd) {
 
 // "Dec 25": under the digits when the countdown has no name.
 inline std::string countdown_day_label(uint32_t ymd) {
-  static const char *kMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  static const char *const kMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
   unsigned m = ymd / 100 % 100;
   if (m < 1 || m > 12)
