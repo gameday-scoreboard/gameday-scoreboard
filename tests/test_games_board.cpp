@@ -486,7 +486,8 @@ static void test_line_words() {
           red += a.at(x, y) == 0xFA08 ? 1 : 0;
       CHECK((red > 10) == near);
     }
-  static const char *const kLong[][2] = {{"2OT", "15:00"}, {"", "90'+12'"}, {"SET", "5TH"}, {"BOT", "12TH"}, {"", "HALF"}};
+  static const char *const kLong[][2] = {{"2OT", "15:00"}, {"", "90'+12'"}, {"SET", "5TH"}, {"BOT", "12TH"},
+                                           {"", "HALF"},   {"", "SUSPENDE"}, {"", "DELAYED"}, {"", "CANCELED"}};
   static const int16_t kScores[] = {17, 88, 108, 188};
   for (const auto &text : kLong)
     for (int16_t score : kScores) {
@@ -498,12 +499,27 @@ static void test_line_words() {
       CHECK(lit(a, 49, 79) > 10);
       CHECK(lit(a, 48, 49) == 0 && lit(a, 79, 80) == 0);  // a clear column each side
     }
+  Spot end = spot(1, 0xE00000, 0x0000E0);
+  snprintf(end.when, sizeof(end.when), "END");
+  snprintf(end.clock, sizeof(end.clock), "Q1");
+  bool tail = false;
+  for (int x = 49; x < 79; x++)
+    tail = tail || draw(end).at(x, 15) != 0;
+  CHECK(tail);  // the Q is whole
   Spot pre = spot(1, 0xE00000, 0x0000E0);
   pre.state = TileState::PRE;
   CHECK(lit(draw(pre), 28, 49) == 0 && lit(draw(pre), 79, 100) == 0 && lit(draw(pre), 49, 79) > 10);
   Spot hit = spot(1, 0xE00000, 0x0000E0);
   hit.hit = 1, hit.word = "TOUCHDOWN", hit.hit_ms = 1000;
-  CHECK(draw(hit).mostly(2, 0, 0, 128, 15) > 800 && draw(hit).mostly(0, 0, 0, 128, 15) == 0);
+  for (uint32_t ms : {1000u, kGamesRowShowMs - 1}) {
+    hit.hit_ms = ms;
+    const Screen a = draw(hit);
+    int white = 0;
+    for (int y = 0; y < 15; y++)
+      for (int x = 0; x < 128; x++)
+        white += (a.at(x, y) >> 11) > 24 && (a.at(x, y) & 31) > 24 ? 1 : 0;
+    CHECK(a.mostly(2, 0, 0, 128, 15) > 800 && a.mostly(0, 0, 0, 128, 15) == 0 && white > 200);
+  }
   hit.hit_ms = kGamesRowShowMs;
   CHECK(draw(hit).mostly(0, 0, 0, 27, 15) > 200);
 }
