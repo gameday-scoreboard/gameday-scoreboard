@@ -77,7 +77,8 @@ const homeColleges = (state) => {
     parts: {
       "Live game": [["teams", "Teams", [0, 0, 28, 72], [72, 0, 28, 72]], ["games", "Games", [28, 0, 44, 54]], ["extras", "Clock and field", [28, 54, 44, 18], [0, 72, 100, 14]], ["ticker", "Ticker", [0, 86, 100, 14]]],
       "Several games": [["teams", "Teams"], ["games", "Games", [0, 0, 100, 86]], ["ticker", "Ticker", [0, 86, 100, 14]]],
-      "Next game": [["teams", "Teams", [0, 0, 28, 84], [72, 0, 28, 84]], ["games", "Games", [28, 0, 44, 54]], ["cards", "Between games", [28, 54, 44, 30]], ["ticker", "Ticker", [0, 84, 100, 16]]],
+      // The next game takes turns with a clock, the weather and so on, and the page can't tell which is up.
+      "Next game": [["teams", "Teams"], ["games", "Games"], ["cards", "Between games", [0, 0, 100, 84]], ["ticker", "Ticker", [0, 84, 100, 16]]],
       "No game": [["teams", "Teams"], ["cards", "Between games", [0, 0, 100, 100]]],
       "Clock": [["time", "Clock", [0, 0, 100, 100]]],
       "Weather": [["weather", "Weather", [0, 0, 100, 100]]],

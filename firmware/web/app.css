@@ -836,7 +836,7 @@ body.keeping .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)); 
 
 /* Favorites list rows: logo, name, move and remove */
 .ctl.fav img { width: 28px; height: 28px; object-fit: contain; flex: none; }
-#favAdd { margin-top: 10px; }
+#favAdd { margin: 10px 0 12px; }
 
 /* Live mode league chips */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }

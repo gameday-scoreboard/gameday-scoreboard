@@ -21,12 +21,12 @@ const title = (page) => page.locator("#pageName");
 const posts = async (request) => (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/set").map((p) => p.q);
 
 test("a tap on a part of the picture opens what changes it, and Back returns to the picture", async ({ page, request }) => {
-  await reset(request, {}, { picture: true });
+  await reset(request, { game: { s: "IN" } }, { picture: true });
   await page.goto("/");
   await expect(page.locator("#mirror")).toBeVisible();
   const box = await page.locator("#mirror").boundingBox();
   const at = (x, y) => page.mouse.click(box.x + box.width * x, box.y + box.height * y);
-  // A logo, the middle, and the bottom line of a game that is on or coming up.
+  // A logo, the middle, and the bottom line of a game that is on.
   for (const [x, y, name] of [[0.1, 0.3, "Your teams"], [0.5, 0.2, "Which games show"], [0.5, 0.95, "Ticker"]]) {
     await at(x, y);
     await expect(title(page)).toHaveText(name);
@@ -34,6 +34,12 @@ test("a tap on a part of the picture opens what changes it, and Back returns to 
     await expect(page.locator("#home")).toBeVisible();
     await expect(page).toHaveURL(/\/$/);
   }
+  // Before a game the board takes turns with cards the page can't tell apart.
+  await reset(request, { game: { s: "PRE" } }, { picture: true });
+  await page.reload();
+  await expect(page.locator("#partbar a")).toHaveText(["Teams", "Games", "Between games", "Ticker"]);
+  await at(0.1, 0.3);
+  await expect(title(page)).toHaveText("Between games");
 });
 
 test("each page on the panel has its own button under the picture", async ({ page, request }) => {
