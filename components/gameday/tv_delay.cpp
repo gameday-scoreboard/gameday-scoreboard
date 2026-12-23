@@ -86,6 +86,12 @@ void GamedayComponent::tv_changed_() {
 void GamedayComponent::tv_tick_() {
   ::espn::TvHold &hold = this->tv_.hold;
   const uint32_t now = millis();
+  // A change of the favorites takes every game off the board until the next
+  // pick. The one that waits is still a favorite's, so it isn't gone.
+  if (this->favorites_mode_() && this->fav_shown_ < 0)
+    for (const auto &e : this->fav_)
+      if (hold.follows(e.game))
+        return;
   const bool was_on = this->game_.valid && this->game_.state == GameState::IN;
   hold.tick(this->game_, now);
   this->tv_changed_();  // a wait that ran out, or a play to pick from
