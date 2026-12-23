@@ -22,11 +22,12 @@ def main():
     leagues = out / "gameday" / "leagues.h"
     text = leagues.read_text(encoding="utf-8")
     text, enums = re.subn(r"^  NWSL = 15\b", "  MADEUP = 40,\n  NWSL = 15", text, flags=re.M)
-    row = re.search(r"^    \{League::NWSL, .*\},\n", text, flags=re.M)
+    row = re.search(r'^    .*\bNWSL, ("nwsl", .*)[)}],?\n', text, flags=re.M)
     if enums != 1 or row is None:
         sys.exit("made_up_league.py: leagues.h has no NWSL row to copy")
-    made_up = row.group(0).replace("League::NWSL", "League::MADEUP").replace('"nwsl"', '"madeup"')
-    leagues.write_text(text[: row.end()] + made_up.replace('"NWSL"', '"MADEUP"') + text[row.end() :], encoding="utf-8")
+    columns = row.group(1).replace('"nwsl"', '"madeup"').replace('"NWSL"', '"MADEUP"')
+    made_up = "    {League::MADEUP, " + columns + "},\n"
+    leagues.write_text(text[: row.end()] + made_up + text[row.end() :], encoding="utf-8")
 
 
 main()
