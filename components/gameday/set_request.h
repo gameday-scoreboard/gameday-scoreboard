@@ -55,19 +55,20 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
                                      "f1scenes", "f1moments", "f1driver", "f1look", "celebnow", "golfscenes", "walk",
                                      "golfmoments", "hometeams", "offer", "big", "scores", "serpentine",
-                                     "ufccards", "ufcfighters", "teamword", "teamup"};
+                                     "ufccards", "ufcfighters", "teamword", "teamup",
+                                     "tv_delay", "tv_sync"};
 
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
 // keepfav, fxlist, which effect playlist plays now (like Showing, not kept),
 // tourney, a tournament row that is only there while its tournament is on,
 // celebnow, a celebration played now (celeb_now.h), walk, the setup
-// screen while a phone's setup walkthrough is open (walk.h), and hometeams,
-// the count its Where's home shows.
+// screen while a phone's setup walkthrough is open (walk.h), hometeams,
+// the count its Where's home shows, and tv_sync, My TV just showed it.
 inline bool set_key_once(const char *k) {
   return strcmp(k, "keepfav") == 0 || strcmp(k, "fxlist") == 0 || strcmp(k, "tourney") == 0 ||
          strcmp(k, "celebnow") == 0 || strcmp(k, "walk") == 0 || strcmp(k, "hometeams") == 0 ||
-         strcmp(k, "offer") == 0;
+         strcmp(k, "offer") == 0 || strcmp(k, "tv_sync") == 0;
 }
 
 // Set keys whose value is a secret: never in the state document or the
@@ -118,6 +119,14 @@ inline int clamp_lockon_minutes(int minutes) {
 
 inline int clamp_release_seconds(int seconds) {
   return seconds < kReleaseMinSeconds ? kReleaseMinSeconds : seconds > kReleaseMaxSeconds ? kReleaseMaxSeconds : seconds;
+}
+
+// Sync with my TV: how long the board's game can be held back (tv_delay.h).
+constexpr int kTvDelayMinSeconds = 0;
+constexpr int kTvDelayMaxSeconds = 90;
+
+inline int clamp_tv_delay(int seconds) {
+  return seconds < kTvDelayMinSeconds ? kTvDelayMinSeconds : seconds > kTvDelayMaxSeconds ? kTvDelayMaxSeconds : seconds;
 }
 
 // "nfl:6" -> league + id. False for "none"/"" (id 0) or garbage.
@@ -622,6 +631,8 @@ enum class SetKind : uint8_t {
   SCORES,        // on, other games' scores on the ticker after the game's own line (score_strip.h)
   UFC_CARDS,     // value, how much of a fight card the UFC page follows: a UfcCards (ufc_settings.h)
   UFC_FIGHTERS,  // text, the fighters it follows, "4285679:Israel Adesanya,..."; "" for none
+  TV_DELAY,      // value, Sync with my TV: seconds the board's game is held back, 0 = off (tv_delay.h)
+  TV_SYNC,       // My TV just showed it: the delay from the newest score
 };
 
 struct TeamRef {
@@ -993,6 +1004,17 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
       return false;
     op.value = clamp_wake_lead(op.value);
     return true;
+  }
+  if (k == "tv_delay") {
+    op.kind = SetKind::TV_DELAY;
+    if (!parse_whole_int(v, op.value))
+      return false;
+    op.value = clamp_tv_delay(op.value);
+    return true;
+  }
+  if (k == "tv_sync") {
+    op.kind = SetKind::TV_SYNC;
+    return v == "1";
   }
   if (k == "teamup") {
     // "off", "split" or "same"; a choice this firmware doesn't have is refused.

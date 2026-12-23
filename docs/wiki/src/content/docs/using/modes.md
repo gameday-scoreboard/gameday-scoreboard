@@ -93,6 +93,28 @@ When there has been no game in the last week and none is coming, the board shows
 
 A change to the leagues, or to the favorites they follow, takes effect right away.
 
+## Sync with my TV
+
+Scores showing up before your TV? A streaming service or IPTV often runs 30 seconds or more behind the game, so the panel can give away a touchdown before you see it. **Sync with my TV** holds the game on the board back to match, by up to 90 seconds. It's off until you turn it on.
+
+Set it from [Home Assistant](/using/home-assistant/):
+
+1. Watch a live game that's on the panel.
+2. The moment your TV shows a score, press **My TV just showed it**.
+3. **TV delay** changes to the number of seconds your TV is behind. From the next score on, the two match.
+
+A second or two off? Change **TV delay** by hand. `0` turns it off.
+
+With no Home Assistant, a script can do the same with `tv_sync` and `tv_delay` on the [Local API](/using/local-api/#when-games-are-on).
+
+If the panel hasn't read a score in the last 90 seconds, it waits up to 90 seconds for one. A score that arrives after you pressed means your TV is ahead of the panel. A delay can't help with that, so the panel sets it to 0.
+
+In basketball, press it on the first basket after a timeout or a break. With a basket every few seconds, the panel can't tell which one your TV just showed.
+
+**What waits:** everything about the game on the board. The score, the clock, the celebration, the last play, the final, and what Home Assistant and your [game events](/using/game-events/) get all come late together, and the clock keeps moving.
+
+**What doesn't:** other games. Other games' scores on the ticker, another favorite's score banner and the cards between games stay live. When the board moves to another game, that game shows right away as it is now, and the delay starts again from its next update.
+
 ## Remote buttons and modes
 
 Buttons 1 to 4 on a WiZmote remote pick your first four favorites. In Favorite teams, a button jumps to that favorite. In Live games, a button switches the panel to Favorite teams on that favorite. See [WiZmote remote](/using/remote/).

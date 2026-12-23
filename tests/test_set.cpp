@@ -69,7 +69,7 @@ std::string keys(const std::vector<League> &leagues) {
 // 4 wide and 2 rows in gameday-common.yaml) is the one refusal outside
 // set_request.h.
 struct Settings {
-  int mode{4}, rotate{1}, lockon{15}, release{30}, tz{1}, panels{1}, rows{1};
+  int mode{4}, rotate{1}, lockon{15}, release{30}, tv_delay{0}, tz{1}, panels{1}, rows{1};
   int rotsec{0};  // Switch every under a minute, 0 when the minutes rule (PrefsRot)
   bool collide{false}, today{false}, tz_auto{true}, down{true}, count{true}, match{true}, play{true}, odds{true}, opp{true}, best{true};
   bool jump{false}, banner{true}, favtake{false};
@@ -275,6 +275,7 @@ void load(Settings &s, JsonObjectConst o) {
   }
   num("lockon", s.lockon);
   num("release", s.release);
+  num("tv_delay", s.tv_delay);
   num("tz", s.tz);
   num("panels", s.panels);
   num("rows", s.rows);
@@ -462,6 +463,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       break;
     case SetKind::LOCKON: s.lockon = op.value; break;
     case SetKind::RELEASE: s.release = op.value; break;
+    case SetKind::TV_DELAY: s.tv_delay = op.value; break;
     case SetKind::COLLIDE: s.collide = op.on; break;
     case SetKind::TODAY: s.today = op.on; break;
     case SetKind::LIVE: s.live_mask = op.mask; break;
@@ -579,6 +581,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
           break;
         }
       break;
+    case SetKind::TV_SYNC:  // needs a game: test_tv_delay.cpp
     case SetKind::HOMETEAMS:
     case SetKind::OFFER:
       break;  // walk_set_: the setup screen's Where's home, no setting
@@ -719,6 +722,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["rotsec"] = s.rotsec != 0 ? s.rotsec : s.rotate * 60;
   doc["lockon"] = s.lockon;
   doc["release"] = s.release;
+  doc["tv_delay"] = s.tv_delay;
   doc["collide"] = s.collide ? 1 : 0;
   int fav_n = 4;
   for (int i = 4; i < kFavMax; i++)
@@ -1091,6 +1095,9 @@ void test_parse_set() {
   SCHECK(!parse_set("mode", "1.5", op, kFavMax), "mode 1.5 is refused");
   SCHECK(!parse_set("rotate", "9999999", op, kFavMax), "rotate past six digits is refused");
   SCHECK(parse_set("release", "100000", op, kFavMax) && op.value == kReleaseMaxSeconds, "release 100000");
+  SCHECK(parse_set("tv_sync", "1", op, kFavMax) && op.kind == SetKind::TV_SYNC, "tv_sync 1");
+  SCHECK(!parse_set("tv_sync", "0", op, kFavMax) && !parse_set("tv_sync", "", op, kFavMax), "tv_sync takes 1 only");
+  SCHECK(set_key_once("tv_sync") && !set_key_once("tv_delay"), "the backup keeps tv_delay, not tv_sync");
   SCHECK(parse_set("mode", "0", op, kFavMax) && op.value == (int) Mode::FAVORITES, "mode 0, My team before, is Favorites");
   SCHECK(parse_set("mode", "2", op, kFavMax) && op.value == 2, "an old live mode stays");
   SCHECK(read_mode(0) == 4 && read_mode(4) == 4 && read_mode(5) == 5 && read_mode(6) == -1 && read_mode(-1) == -1,

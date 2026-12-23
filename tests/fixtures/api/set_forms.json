@@ -18,6 +18,8 @@
   "bootaddr": {"form": "1 on, anything else off", "ok": ["1", "0"]},
   "lockon": {"form": "minutes before kickoff, clamped to 5 to 120", "ok": ["5", "15", "120"]},
   "release": {"form": "seconds after the final, clamped to 30 to 3600", "ok": ["30", "600", "3600"]},
+  "tv_delay": {"form": "Sync with my TV: seconds the game on the board is held back for a TV that runs behind, 0 for off, clamped to 0 to 90", "ok": ["0", "22", "90"], "bad": ["22s", ""]},
+  "tv_sync": {"form": "do once: 1 when the TV just showed a score. The state's tv_sync answers: set (tv_delay is now the seconds since the panel read that score), waiting (no score in the last 90 s; up to 90 s for one), then ahead (one came, so the TV is ahead and tv_delay is 0) or none (no score to go by, tv_delay as it was); idle since the start. tv_sync_at is when the result came, 0 for none", "ok": ["1"], "bad": ["0", ""]},
   "collide": {"form": "1 alternate between two favorites playing at once, 0 stick with the higher one", "ok": ["1", "0"]},
   "favs": {"form": "league:id,league:id,... in order, up to 16; empty clears the list; unknown teams and repeats drop out", "ok": ["nfl:6,mlb:15,ncaa:251", "", "nfl:6,dallas"]},
   "today": {"form": "1 on, anything else off", "ok": ["1", "0"]},

@@ -16,6 +16,8 @@
   "bootaddr",
   "lockon",
   "release",
+  "tv_delay",
+  "tv_sync",
   "collide",
   "favs",
   "today",

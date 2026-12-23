@@ -14,6 +14,9 @@
   "rotsec": 60,
   "lockon": 15,
   "release": 30,
+  "tv_delay": 22,
+  "tv_sync": "set",
+  "tv_sync_at": 1766360000,
   "collide": 0,
   "favs": [
     {

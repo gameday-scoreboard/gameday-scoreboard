@@ -789,6 +789,7 @@ void GamedayComponent::setup() {
   this->load_ufc_();
   this->load_sport_();
   this->load_team_();
+  this->load_tv_();
   this->pref_boot_ = global_preferences->make_preference<PrefsBoot>(fnv1_hash("gameday_prefs_boot_v1"));
   if (!this->pref_boot_.load(&this->prefs_boot_) || this->prefs_boot_.addr > 1)
     this->prefs_boot_ = PrefsBoot{};
@@ -2903,21 +2904,42 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     this->schedule_next_(0);
     return;
   }
-  // The job's snapshot is spent once it is on the entry, so it takes the old
+  if (shown && this->tv_.hold.read(this->game_, j.game, now, j.need_schedule, j.lookahead)) {
+    // The board's game waits out the owner's delay (tv_tick_). The read
+    // itself is good now.
+    if (fx.mark_good)
+      this->mark_good_poll_();
+    else if (fx.clear_backoff)
+      this->clear_backoff_();
+  } else {
+    this->take_fav_read_(j.fav_index, j.game, j.need_schedule, j.lookahead, fx);
+  }
+  this->schedule_next_(0);
+}
+
+// A read of a favorite's game, onto its entry and, when it is the one up, the
+// board. From apply_fav_job_, or once its delay is over from tv_tick_.
+void GamedayComponent::take_fav_read_(int index, GameSnapshot &g, bool team_read, int lookahead,
+                                      const ::espn::FavPollEffect &fx) {
+  FavEntry &e = this->fav_[index];
+  const uint32_t now = millis();
+  const int64_t tnow = (int64_t) this->time_->timestamp_now();
+  const bool shown = index == this->fav_shown_;
+  // The read's snapshot is spent once it is on the entry, so it takes the old
   // one for the comparisons below instead of a 1.2 KB copy on the stack.
-  std::swap(e.game, j.game);
-  const GameSnapshot &old = j.game;
+  std::swap(e.game, g);
+  const GameSnapshot &old = g;
   this->goal_holds_.update(e.game);
   this->stories_.read(e.game, millis());
   // A refresh that came back with the same final backs off instead of
   // retrying every minute: six hours when the look-ahead found no game in the
   // coming days, 15 minutes when a read failed or the league does not look
   // ahead (soccer favorites). Football keeps its old behavior.
-  if (j.need_schedule && old.valid && old.event_id == e.game.event_id && e.game.state == GameState::POST &&
+  if (team_read && old.valid && old.event_id == e.game.event_id && e.game.state == GameState::POST &&
       ::espn::league_sport(e.team->league) != ::espn::Sport::FOOTBALL) {
     e.stuck_event = e.game.event_id;
     e.stuck_ms = now == 0 ? 1 : now;
-    e.stuck_for_ms = j.lookahead == 2 ? SCHEDULE_INTERVAL : 15 * MINUTE;
+    e.stuck_for_ms = lookahead == 2 ? SCHEDULE_INTERVAL : 15 * MINUTE;
   }
   if (!old.valid || old.event_id != e.game.event_id)
     e.final_epoch = 0;
@@ -2931,14 +2953,14 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     this->clear_backoff_();
   std::string banner = shown || !this->score_banner() ? "" : ::espn::fav_score_banner(old, e.game);
   bool switched = this->fav_choose_(tnow);
-  if (switched && j.fav_index == this->fav_shown_) {
+  if (switched && index == this->fav_shown_) {
     // This read's game just took the board (Jump to the action): it was the
     // board's poll, so the board is fresh and its next poll waits the interval.
     this->mark_good_poll_();
     this->fav_poll_ms_ = now == 0 ? 1 : now;
   }
   // Not when that game just took the board, or is the one on it already.
-  if (!banner.empty() && j.fav_index != this->fav_shown_ && e.game.event_id != this->game_.event_id) {
+  if (!banner.empty() && index != this->fav_shown_ && e.game.event_id != this->game_.event_id) {
     this->fav_banner_text_ = banner;
     this->fav_banner_color_ = ::espn::parse_color(e.game.team_color);
     ESP_LOGI(TAG, "Score banner: %s", banner.c_str());
@@ -2962,7 +2984,6 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
   }
   if (this->fav_shown_ >= 0 && this->game_.valid)
     this->mark_board_ready_();
-  this->schedule_next_(0);
 }
 
 // Worker task: only the job's own copy, set by the job's starter on the main
@@ -3115,6 +3136,7 @@ void GamedayComponent::loop() {
   this->games_frame_();
   this->wxp_tick_();
   this->team_tick_();
+  this->tv_tick_();  // before the demo's early return: its game drops what waits
   // The game events' clock-driven part (the reminder before the start), and
   // the webhook's posts. Before the demo's early return too.
   if (millis() - this->ha_tick_ms_ >= 15000) {
@@ -5700,7 +5722,7 @@ bool GamedayComponent::fetch_game_(const ::espn::Team *team, const Schedule &sch
 
 uint32_t GamedayComponent::interval_for_phase_() const {
   uint32_t ms;
-  switch (this->game_.state) {
+  switch (this->tv_.hold.newest(this->game_.state)) {
     case GameState::IN:
       ms = IN_INTERVAL;
       break;
@@ -6922,17 +6944,28 @@ void GamedayComponent::apply_job_() {
   }
   this->cache_unconfirmed_ = false;
   this->gone_event_.clear();
-  this->goal_holds_.update(j.game);
-  this->stories_.read(j.game, millis());
-  this->prev_ = this->game_;
-  this->game_ = j.game;
-  this->rotate_drop_back_();
-  this->celeb_hold_.read(this->prev_, this->game_, millis());
-  this->mark_good_poll_();
   if (this->upcoming_after_poll_) {
     this->upcoming_after_poll_ = false;
     this->upcoming_due_ = true;
   }
+  if (this->tv_.hold.read(this->game_, j.game, now))
+    this->mark_good_poll_();  // the board gets it once the owner's delay is over (tv_tick_)
+  else
+    this->take_board_read_(j.game, true);
+  this->schedule_next_(this->upcoming_due_ ? 0 : this->interval_for_phase_());
+}
+
+// A read of the game My team, a cup or Live games follows, onto the board:
+// from apply_job_ (fresh), or once its delay is over from tv_tick_.
+void GamedayComponent::take_board_read_(GameSnapshot &g, bool fresh) {
+  this->goal_holds_.update(g);
+  this->stories_.read(g, millis());
+  this->prev_ = this->game_;
+  this->game_ = g;
+  this->rotate_drop_back_();
+  this->celeb_hold_.read(this->prev_, this->game_, millis());
+  if (fresh)
+    this->mark_good_poll_();
   ::espn::Splash splash =
       ::espn::decide_splash(this->prev_, this->game_, this->opponent_splashes(),
                             this->live_mode_() && !this->live_fallback_ && this->live_fav_ < 0);
@@ -6947,13 +6980,12 @@ void GamedayComponent::apply_job_() {
   }
   if (this->game_.state == GameState::POST) {
     if (this->post_since_ms_ == 0)
-      this->post_since_ms_ = now == 0 ? 1 : now;
+      this->post_since_ms_ = ::espn::ms_stamp(millis());
   } else {
     this->post_since_ms_ = 0;
   }
   this->emit_(splash);
   this->mark_board_ready_();
-  this->schedule_next_(this->upcoming_due_ ? 0 : this->interval_for_phase_());
 }
 
 // Worker: one cup's team read, then the pick across every read so far. The
@@ -7012,6 +7044,8 @@ void GamedayComponent::apply_cup_job_(uint32_t now) {
   } else if (j.polled && !j.game_ok) {
     this->count_miss_();
     this->emit_({});
+  } else if (j.polled && !moved && this->tv_.hold.read(this->game_, j.game, now)) {
+    this->mark_good_poll_();  // the board gets it once the owner's delay is over (tv_tick_)
   } else if (j.polled) {
     if (moved)
       ::espn::reset_in_place(this->prev_);
@@ -9756,6 +9790,9 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["rotsec"] = this->rotate_s();             // Switch every in seconds, steps included
   doc["lockon"] = this->prefs4_.lockon_minutes;
   doc["release"] = this->prefs4_.release_seconds;
+  doc["tv_delay"] = this->tv_delay();
+  doc["tv_sync"] = ::espn::tv_sync_word(this->tv_.hold.sync());
+  doc["tv_sync_at"] = this->tv_.at;  // when its result came, 0 for none
   doc["collide"] = this->prefs4_.collide;
   // Always the four remote slots (older apps expect four), then the rest of
   // the list up to its last entry.
@@ -13417,6 +13454,12 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::RELEASE:
         this->set_release_seconds(op.value);
+        break;
+      case ::espn::SetKind::TV_DELAY:
+        this->set_tv_delay(op.value);
+        break;
+      case ::espn::SetKind::TV_SYNC:
+        this->tv_sync();
         break;
       case ::espn::SetKind::COLLIDE:
         this->set_collision_alternate(op.on);

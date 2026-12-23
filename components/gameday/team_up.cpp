@@ -296,6 +296,10 @@ void GamedayComponent::team_say_(const ::espn::TeamScore &s, bool ours, uint32_t
 void GamedayComponent::team_take_(const ::espn::TeamNote &note, uint32_t now) {
   TeamRun *t = this->team_.run;
   const ::espn::TeamScore &s = note.score;
+  // Sync with my TV holds this game back here: its score shows and
+  // celebrates when the board gets to it, not when a panel without the delay does.
+  if (s.event != 0 && s.event == ::espn::event_number(this->tv_.hold.event()))
+    return;
   const bool mine = this->team_follows_(s.league, s.team);
   const bool gray = !mine && this->team_follows_(s.league, s.other);
   if ((!note.ours && !mine) || !this->team_can_play_(now) || (gray && !this->opponent_splashes()) ||

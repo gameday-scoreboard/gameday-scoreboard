@@ -111,6 +111,7 @@
 #include "weather.h"
 #include "sport_turn.h"
 #include "team_up.h"
+#include "tv_delay.h"
 #include "weather_page.h"
 #include "wifi_history.h"
 #ifdef GAMEDAY_DEMO
@@ -431,6 +432,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Favorite Teams mode timing (see favorites.h for the rules).
   void set_lockon_minutes(int minutes);
   void set_release_seconds(int seconds);
+  // Sync with my TV (tv_delay.h): seconds the board's game is held back for a
+  // TV that runs behind, 0 = off, and My TV just showed it, which finds them.
+  int tv_delay() const { return this->tv_.hold.delay(); }
+  void set_tv_delay(int seconds);
+  void tv_sync();
   void set_collision_alternate(bool alternate);
   void set_today_only(bool on);
   // Jump to the action (off by default) and the banner when another favorite
@@ -2580,6 +2586,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void drop_kept_conns_();
   void run_job_();
   void apply_job_();
+  void take_board_read_(GameSnapshot &g, bool fresh);
   void start_clock_job_();
   void apply_clock_job_();
   void start_msg_job_();
@@ -2888,6 +2895,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool word_set{false};
   };
   TeamKeep &team_{psram_object<TeamKeep>()};
+  // Sync with my TV (tv_delay.h, tv_delay.cpp). In PSRAM. Main loop only.
+  struct TvKeep {
+    ESPPreferenceObject pref;
+    ::espn::TvHold hold;
+    uint8_t saved{0};     // the delay in flash
+    uint32_t results{0};  // hold.results() as last told
+    int64_t at{0};        // when the sync's result came, 0 for none or no clock then
+  };
+  TvKeep &tv_{psram_object<TvKeep>()};
+  void load_tv_();
+  void tv_tick_();  // from loop()
+  void tv_changed_();
   void load_team_();
   void set_team_(int mode, const std::string *word);  // -1 or null leaves that one as it is
   void team_tick_();   // from loop()
@@ -3198,6 +3217,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   const GameSnapshot &ha_game_() const;  // the game Home Assistant's sensors follow
   void start_fav_job_(uint32_t now);
   void apply_fav_job_(uint32_t now);
+  void take_fav_read_(int index, GameSnapshot &g, bool team_read, int lookahead, const ::espn::FavPollEffect &fx);
   // The followed live game's away team, or with Favorites take over the
   // favorite's side, so the favorite is the board's own team.
   uint32_t live_away_id_{0};

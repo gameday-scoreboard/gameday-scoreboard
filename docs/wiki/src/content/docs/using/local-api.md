@@ -131,6 +131,8 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 | --- | --- | --- |
 | `lockon` | Minutes, `5` to `120` | **Take over**: how long before the start a favorite's game takes the panel. |
 | `release` | Seconds, `30` to `3600` | **After the final**: how long a favorite's final stays up. |
+| `tv_delay` | Seconds, `0` to `90` | [Sync with my TV](/using/modes/#sync-with-my-tv): how long the game on the board is held back. `0` is off. |
+| `tv_sync` | `1` | **My TV just showed it**: finds `tv_delay` from the newest score. See below. |
 | `collide` | `1` alternate, `0` stick with the higher team | **Two games at once**. |
 | `rotate` | Minutes, `1` to `30` | **Switch every**, in minutes. |
 | `rotsec` | Seconds, `5` to `1800` | **Switch every**, in seconds: 5, 10, 15, 30 and 45, then whole minutes. Other numbers go to the nearest step. |
@@ -141,6 +143,16 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 | `favtake` | `1` or `0` | **Favorites take over**. |
 | `teamup` | `off`, `split` or `same` | [Team up](/using/team-up/): the panels here split the live games, or only celebrate together. The state's `team` lists the other panels heard, each with its `name` and `game`. |
 | `teamword` | Up to 32 letters, numbers and signs, or empty | Team up's **Team word**. The panel never shows it back; the state's `teamword_set` says whether one is set. |
+
+Send `tv_sync=1` the moment your TV shows a score. The state's `tv_sync` has the answer, and `tv_sync_at` is when it came, in seconds since 1970 (`0` for none):
+
+| `tv_sync` | What it means |
+| --- | --- |
+| `idle` | Not used since the panel started. |
+| `waiting` | The panel hasn't read a score in the last 90 seconds, so it's waiting up to 90 seconds for one. |
+| `set` | `tv_delay` is now the seconds since the panel read that score. |
+| `ahead` | The score came after you sent it, so your TV is ahead of the panel. `tv_delay` is `0`, since a delay can't help. |
+| `none` | No score to go by, or no live game on the board. `tv_delay` is as it was. |
 
 ### On the board
 
