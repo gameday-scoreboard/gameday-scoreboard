@@ -198,6 +198,47 @@ button { font: inherit; color: inherit; }
 .pagetiles { grid-template-columns: repeat(5, 1fr); margin-bottom: 6px; }
 @media (max-width: 560px) { .pagetiles { grid-template-columns: repeat(3, 1fr); } }
 .pgchips .chip { font-size: 13px; padding: 6px 12px; }
+/* The rotation (rotation.h): what is up with one play button, then the list */
+.rotdeck { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 58px; margin: 6px 0 12px; }
+.rotdeck[hidden] { display: none; }
+.rotdeck .pgsub { display: block; margin: 0 0 2px; }
+.rotdeck b { display: block; font-size: 19px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rotdeck small { display: block; font-size: 13px; color: var(--muted); min-height: 19px; font-variant-numeric: tabular-nums; }
+.rotplay { width: 54px; height: 54px; border: 0; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.rotplay[hidden] { display: none; }
+.rotplay svg { width: 24px; height: 24px; fill: currentColor; }
+.showcard.turns #fxCtls, .showcard.turns #sbCtls, .showcard.turns #pageTown, .showcard.turns #flCtls, .showcard.turns #wxpCtls { display: none; }
+#rotBox { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 12px; }
+.rotrow { position: relative; display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; gap: 11px; align-items: center; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+.rotrow.on { background: var(--panel-2); }
+.rotshot { border: 0; padding: 0; width: 88px; height: 44px; background: #000; border-radius: 8px; overflow: hidden; cursor: pointer; }
+.rotshot:disabled { cursor: default; opacity: .5; }
+.rotshot img { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.rotwhat b { display: block; font-size: 15px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rotwhat small { display: block; font-size: 12px; color: var(--muted); }
+.rotwhat select { max-width: 100%; min-height: 30px; margin-bottom: -4px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.rotwhat select option { background: var(--panel); color: var(--text); }
+.rotmove { display: flex; gap: 4px; }
+.rotmove button { width: 40px; height: 42px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); color: var(--text); font-size: 12px; cursor: pointer; }
+.rotrow.on .rotmove button { background: var(--panel); }
+.rotmove button:last-child, .rotrow.on .rotmove button:last-child { width: 30px; border-color: transparent; background: none; color: var(--muted); font-size: 14px; }
+.rotmove button:disabled { opacity: .3; cursor: default; }
+.rotrow u { position: absolute; left: 0; bottom: -1px; height: 3px; width: 0; background: var(--accent); }
+@media (max-width: 480px) {
+  .rotrow { grid-template-columns: 72px minmax(0, 1fr) auto; gap: 9px; padding: 9px 8px; }
+  .rotshot { width: 72px; height: 36px; }
+  .rotmove { gap: 3px; }
+  .rotmove button { width: 36px; }
+  .rotmove button:last-child, .rotrow.on .rotmove button:last-child { width: 26px; }
+}
+@keyframes rotbar { from { width: 0; } to { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .rotrow u { display: none; } }
+.rotadd { display: block; width: 100%; min-height: 50px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; }
+.rotadd:disabled { opacity: .4; cursor: default; }
+.rotpick .libimg { outline: 1px solid var(--line); }
+.rotpick.on .libimg { outline: 2px solid var(--accent); }
+.rotline { display: flex; justify-content: space-between; gap: 6px; }
+.rotline i { font-style: normal; font-weight: 700; color: var(--accent); white-space: nowrap; font-size: 13px; }
 .pageview { display: flex; align-items: center; justify-content: center; min-height: 150px; text-align: center; color: var(--muted); font-size: 20px; font-weight: 600; }
 .sbrow, .sbhint {
   text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -1003,3 +1044,120 @@ body.wizopen { overflow: hidden; }
 .libpanel .field { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 10px; font: inherit; font-size: 15px; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; }
 .libpanel .actions { margin: 10px 0; }
 .libpanel .cliprange { display: block; width: 100%; margin-top: 6px; accent-color: var(--accent); }
+
+/* ---- Short lists -------------------------------------------------------
+   Rows that say what they are set to; each opens its own page. The sizes
+   (--row-h and the rest) come from PAGE.size at the top of app.js. */
+.two { display: block; }
+.det, .home { min-width: 0; }
+.hcol { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.home[hidden] { display: none; }
+.hcol > * { margin-top: 0; margin-bottom: 0; }
+.hcol + .hcol { margin-top: 14px; }
+.hcol .card { margin: 0; }
+.hcol .card > h2, .upnext h2, .rgh, .rowpage h3 { margin: 4px 4px 8px; font-size: var(--group-text); font-weight: 650; line-height: 1.3; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.rgroup { margin-top: var(--group-gap); }
+.rgroup:first-child { margin-top: 6px; }
+.rlist, .hcol .rlist { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.rlist:empty { display: none; }
+.row {
+  display: flex; align-items: center; gap: var(--row-gap); width: 100%; min-height: var(--row-h); padding: var(--row-pad);
+  background: none; border: 0; border-top: 1px solid var(--line); color: var(--text); font-size: var(--row-text); line-height: 1.3; text-align: left; cursor: pointer;
+}
+.row[hidden] { display: none; }
+.row:first-child { border-top: 0; }
+.rico { flex: none; width: var(--row-icon); height: var(--row-icon); fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rn { flex: 1 1 auto; min-width: 0; font-weight: 600; }
+.rn small { display: block; color: var(--muted); font-size: 14px; font-weight: 400; }
+.rv { flex: 0 1 auto; max-width: 50%; color: var(--muted); font-size: var(--row-value); text-align: right; overflow-wrap: anywhere; }
+.row .chev, .back .chev { flex: none; width: 18px; height: 18px; margin: 0; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.row:active { background: var(--panel-2); }
+/* A row at the end of a card on Home */
+#showMore .row, #followMore .row { padding-left: 0; padding-right: 0; border-top: 1px solid var(--rule); }
+
+.rowpage { max-width: 680px; }
+.rowtitle { margin: 0 4px 2px; font-size: var(--title-text); font-weight: 750; line-height: 1.25; outline: none; }
+.say { margin: 0 4px 14px; color: var(--muted); font-size: 16px; }
+.back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: 0 0 2px -4px; padding: 0 10px 0 0; background: none; border: 0; color: var(--accent); font-size: 16px; font-weight: 600; cursor: pointer; }
+.back .chev { stroke: var(--accent); }
+.rowpage .card { margin: 0 0 14px; }
+.rowpage .card.fold[open] { margin-bottom: 14px; }
+.rowpage .cbody, .hcol .cbody, #pane-pictures .cbody, #upBox > .upnext { border: 1px solid var(--line); border-radius: var(--radius); }
+.rowpage .dangercard > .cbody { border-color: rgba(255,59,59,.45); }
+.rowpage h3 { margin-top: 18px; }
+#pansRow { padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+#pansRow p { margin: 0 0 10px; }
+
+/* On a page: text a hand's length away can be read, and a thumb hits it */
+.rowpage .ctl, #whenGroup .ctl { min-height: 60px; padding: 10px 0; box-sizing: border-box; }
+.rowpage .ctl[hidden] { display: none; }
+.rowpage .ctl > label, .rowpage .lbl, .rowpage .fl { font-size: 16px; font-weight: 600; line-height: 1.3; }
+.rowpage .ctl small, .rowpage .fl small, .rowpage .hint, .hcol .hint, .hcol small, #pane-pictures .hint, #whenGroup small { font-size: 14px; font-weight: 400; line-height: 1.4; }
+.lbl small { display: block; color: var(--muted); }
+.rowpage .sub, .rowpage .pgsub { margin: 16px 0 6px; font-size: 14px; font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.rowpage select, .rowpage .num, .rowpage .field, .rowpage .ctl input[type=text], .rowpage .ctl input[type=date], .hcol select { min-height: 44px; font-size: 16px; border-radius: 10px; }
+.rowpage .btn, .hcol .btn, #pane-pictures .btn, .findbar .btn { min-height: 44px; padding: 8px 16px; font-size: 15px; border-radius: 12px; }
+.rowpage .chip { min-height: 40px; padding: 6px 14px; font-size: 15px; }
+.rowpage .chips { gap: 8px; }
+.rowpage .linkbtn, .hcol .linkbtn { min-height: 40px; font-size: 15px; font-weight: 600; margin-top: 2px; }
+.rowpage .favmove button { min-width: 40px; min-height: 44px; }
+.rowpage .val { font-size: 15px; }
+.rowpage .sw, #pane-pictures .sw { width: 52px; height: 32px; border-radius: 16px; }
+.rowpage .sw::after, #pane-pictures .sw::after { width: 26px; height: 26px; }
+.rowpage .sw.on::after, #pane-pictures .sw.on::after { left: 23px; }
+.named { position: relative; }
+.named .field { width: 100%; padding-right: 40px; box-sizing: border-box; }
+.named .ico { position: absolute; right: 12px; top: 50%; width: 18px; height: 18px; margin-top: -9px; fill: none; stroke: var(--accent); stroke-width: 2; pointer-events: none; }
+
+/* A few choices side by side, for a setting with two to four of them */
+.segged { display: none; }
+.ctl.segrow { display: block; }
+.ctl.segrow > label { display: block; }
+.seg { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.seg button { flex: 1 1 auto; min-width: 84px; min-height: var(--button-h); padding: 6px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); color: var(--text); font-size: 15px; font-weight: 600; cursor: pointer; }
+.seg button[aria-checked=true], .seg button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+/* Home */
+.dogrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dobtn { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 10px; min-height: 68px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); text-align: left; cursor: pointer; }
+.dobtn[hidden] { display: none; }
+.dobtn .rico { grid-row: span 2; }
+.dobtn b { font-size: 16px; line-height: 1.2; }
+.dobtn small { color: var(--muted); line-height: 1.25; }
+.dobtn:active { background: var(--panel-2); }
+.checkrow .val { font-weight: 650; }
+.checkrow.good .val { color: #1f9d55; }
+.checkrow.bad .val { color: var(--danger-ink); }
+#wizRun, #reportOpen { display: none; }
+
+/* The search */
+.findopen { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 44px; height: 44px; padding: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 15px; cursor: pointer; }
+.findopen span { display: none; }
+.findbar { display: flex; gap: 10px; margin-top: 6px; }
+.findbar .field { flex: 1; min-width: 0; min-height: 48px; margin: 0; padding: 8px 14px; font-size: 17px; border-radius: 12px; }
+#findNote { margin: 10px 4px; color: var(--muted); font-size: 15px; }
+.finder { max-width: 680px; }
+.hit { border-radius: 10px; box-shadow: 0 0 0 3px var(--accent); }
+.row:focus-visible, .dobtn:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.back:focus-visible, .seg button:focus-visible, .findopen:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+@media (max-width: 899px) {
+  .two.open > .rows { display: none; }
+  .topend .panspill { min-height: 44px; }
+}
+@media (max-width: 374px) { .topend .panspill span { font-size: 13px; } }
+@media (min-width: 900px) {
+  .wrap { max-width: var(--page-w); }
+  .two { display: grid; grid-template-columns: minmax(320px, var(--list-w)) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .two[hidden] { display: none; }
+  .two > .det { position: sticky; top: 110px; padding-top: 6px; }
+  .home { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .hcol + .hcol { margin-top: 0; }
+  .row { min-height: var(--row-h-wide); }
+  .row:hover, .dobtn:hover { background: var(--panel-2); }
+  .row[aria-current] { background: var(--accent-soft); }
+  .back:not(.must) { display: none; }
+  .findopen { width: auto; min-width: 240px; justify-content: flex-start; padding: 0 16px; }
+  .findopen span { display: inline; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
