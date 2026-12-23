@@ -1052,6 +1052,53 @@ static void test_celeb_now() {
   CHECK(celeb_words_rgb(CelebKind::FLASH, 0xFFFF00) == 0x000000);
 }
 
+// Coming in from the panel beside this one: a block of the team's color
+// crosses in the direction it travels, nothing shows ahead of it, and once it
+// has left the show is the one a panel on its own plays.
+static void test_sweep() {
+  for (int w : {64, 128}) {
+    std::vector<uint16_t> a(w * 64), b(w * 64), alone(w * 64);
+    CelebFrame fa{a.data(), w, 64, w}, fb{b.data(), w, 64, w}, f0{alone.data(), w, 64, w};
+    CelebPlan p;
+    p.kind = CelebKind::TOUCHDOWN;
+    p.color = 0x00E070;
+    p.duration_ms = kCelebTouchdownMs;
+    Celebration right, left, plain;
+    plain.start(p, w, 64);
+    p.sweep = 1;
+    right.start(p, w, 64);
+    p.sweep = -1;
+    left.start(p, w, 64);
+    int before = -1, frames = 0;
+    for (int i = 0; i < 14; i++) {
+      right.render(fa);
+      left.render(fb);
+      plain.render(f0);
+      if (i * 40 >= 360) {
+        CHECK(a == alone && b == alone);
+      } else {
+        // The white edge: the column of the top row it has got to.
+        int edge = -1;
+        for (int x = 0; x < w; x++)
+          if (a[x] == 0xFFFF && b[w - 1 - x] == 0xFFFF)
+            edge = x;
+        if (edge >= 0) {
+          CHECK(edge > before);
+          before = edge;
+          frames++;
+          for (int x = edge + 1; x < w; x++)
+            for (int y = 0; y < 64; y++)
+              CHECK(a[y * w + x] == 0 && b[y * w + w - 1 - x] == 0);
+        }
+      }
+      right.step(0.04f);
+      left.step(0.04f);
+      plain.step(0.04f);
+    }
+    CHECK(frames >= 5);
+  }
+}
+
 int main() {
   test_celeb_now();
   test_levels();
@@ -1069,6 +1116,7 @@ int main() {
   test_square_words();
   test_big_glyphs_match_font();
   test_frame();
+  test_sweep();
   test_particles();
   test_square_shows();
   test_every_kind_runs();

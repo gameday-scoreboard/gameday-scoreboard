@@ -78,13 +78,14 @@ inline bool celeb_is_art(CelebKind k) { return k >= CelebKind::DUNK; }
 
 struct CelebPlan {
   CelebKind kind{CelebKind::NONE};
+  int8_t sweep{0};  // it comes in from the panel beside this one (Team up): 1 from the left, -1 from the right
   uint32_t color{0xFFFFFF};  // the celebrating team's color, lifted for the panel
   uint32_t alt{0xFFFFFF};    // its second color (white or gold when ESPN gives none)
   std::string text;          // the words, "TOUCHDOWN!" or "KC WINS!"
   std::string line2;         // the win's final score, "24-17"; empty otherwise
   uint32_t duration_ms{0};
   bool operator==(const CelebPlan &o) const {
-    return kind == o.kind && color == o.color && alt == o.alt && text == o.text && line2 == o.line2 &&
+    return kind == o.kind && sweep == o.sweep && color == o.color && alt == o.alt && text == o.text && line2 == o.line2 &&
            duration_ms == o.duration_ms;
   }
 };

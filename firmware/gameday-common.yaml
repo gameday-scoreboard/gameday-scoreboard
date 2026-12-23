@@ -111,6 +111,17 @@ esp32:
       # the settings partition, which cost about 2.6 KB of internal RAM with
       # four kept; in PSRAM the settings' own index moves out too.
       CONFIG_NVS_ALLOCATE_CACHE_IN_SPIRAM: y
+      # Keeps settings in the NVS format older releases read. ESPHome 2026.12
+      # (esphome#22127, esp32/preferences.cpp) saves each setting of 8 bytes
+      # or less as an integer the first time it changes, and a release built
+      # on ESPHome 2026.11 or earlier reads only blobs: on the 12/21 bench a
+      # panel taken back to v2026.12.1 lost the settings changed on the new
+      # build, and kept a stale copy for the next update. ESPHome stays on
+      # blobs when NVS keeps its legacy duplicate key mode, which only matters
+      # when one key is written with two types; this firmware writes each of
+      # its keys with one type. The panel size's old keys (panel_shape.h),
+      # kept for older releases, rely on this too.
+      CONFIG_NVS_LEGACY_DUP_KEYS_COMPATIBILITY: y
       # Wi-Fi code in flash instead of internal RAM. These two keep the
       # driver's hot paths in IRAM for peak throughput, which a panel reading
       # a few KB at a time never needs; on the ESP32-S3 IRAM is the same
@@ -254,8 +265,11 @@ esphome:
             // page comes back after Scoreboard is picked again.
             id(gameday_ctl).set_sport_show(
                 [](uint8_t sport) {
-                  lvgl::LvPageType *const pages[] = {id(gameday_live), id(gd_f1_page), id(gd_golfp_page), id(gd_ufc_page)};
-                  lvgl::LvPageType *const p = pages[sport < 4 ? sport : 0];
+                  // Two or four games at once share the UFC page's canvas
+                  // (games_page.cpp): the two are never up together.
+                  lvgl::LvPageType *const pages[] = {id(gameday_live), id(gd_f1_page), id(gd_golfp_page), id(gd_ufc_page),
+                                                     id(gd_ufc_page)};
+                  lvgl::LvPageType *const p = pages[sport < 5 ? sport : 0];
                   p->get_parent()->show_page(p->index, LV_SCREEN_LOAD_ANIM_NONE, 0);
                 },
                 []() { return lv_screen_active() == id(gameday_live)->obj; });
@@ -1091,6 +1105,7 @@ gameday:
         celeb_alt: !lambda 'return (int) x.celeb_alt;'
         celeb_line2: !lambda 'return x.celeb_line2;'
         celeb_ms: !lambda 'return (int) x.celeb_ms;'
+        celeb_sweep: !lambda 'return (int) x.celeb_sweep;'
         sport: !lambda 'return (int) x.sport;'
         situation: !lambda 'return x.situation;'
         outs: !lambda 'return x.outs;'

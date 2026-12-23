@@ -33,7 +33,7 @@ constexpr size_t kLibReserve = 64 * 1024;
 enum LibRule : uint8_t {
   LIB_BETWEEN = 1,  // takes turns between games, as the picture card does
   LIB_WIN = 2,      // after the owner's team wins
-  LIB_MORNING = 4,  // takes turns on the morning of a day one of the teams plays
+  LIB_MORNING = 4,  // takes turns from 6 AM to noon on a day a favorite plays, before kickoff
   LIB_TIME = 8,     // at a time of day (tod), once a day
   LIB_DATE = 16,    // takes turns, first, all day on a date (month, day)
   LIB_PIN = 32,     // stays up between games, as the idle screen
@@ -42,7 +42,7 @@ enum LibRule : uint8_t {
 // The rules this build plays, the only ones a set may turn on. The list
 // (GET /gameday/library) sends it as "rules", so a page or an app shows a
 // switch only for a rule the panel plays.
-constexpr uint8_t kLibRulesPlayed = LIB_BETWEEN | LIB_DATE;
+constexpr uint8_t kLibRulesPlayed = LIB_BETWEEN | LIB_MORNING | LIB_DATE;
 
 // One picture in the library, as kept in its index file (media_store.cpp).
 struct LibItem {
@@ -175,7 +175,28 @@ struct LibNow {
   bool clock_ok{false};  // the clock is set; the date rule needs it
   uint8_t month{0};      // the local date: 1 to 12
   uint8_t day{0};        // 1 to 31
+  bool morning{false};   // game day morning: a favorite plays later today (lib_game_morning)
 };
+
+// Game day morning's hours, local: from 6 AM until noon.
+constexpr int kLibMorningFrom = 6;
+constexpr int kLibMorningUntil = 12;
+
+// A favorite's next game, as the morning rule reads it.
+struct LibGame {
+  bool pre{false};          // not started yet
+  int64_t kickoff{0};       // epoch seconds, 0 when unknown
+  uint8_t month{0}, day{0};  // the kickoff's local date
+};
+
+// Whether the game makes now a game day morning: the panel's clock is set,
+// it is from 6 AM to noon, and the game kicks off later the same day. A
+// game that is running, over, or past its kickoff and still not started
+// (a delay) doesn't count.
+inline bool lib_game_morning(const LibNow &now, int hour, int64_t now_epoch, const LibGame &g) {
+  return now.clock_ok && hour >= kLibMorningFrom && hour < kLibMorningUntil && g.pre && g.kickoff > now_epoch &&
+         g.month == now.month && g.day == now.day;
+}
 
 // The days a month can have: February's 29th is a date an owner may pick,
 // and it comes round in a leap year.
@@ -191,7 +212,7 @@ inline bool lib_date_today(const LibItem &it, const LibNow &now) {
 
 // A picture that takes the picture card's turns right now.
 inline bool lib_in_turns(const LibItem &it, const LibNow &now) {
-  return (it.rules & LIB_BETWEEN) || lib_date_today(it, now);
+  return (it.rules & LIB_BETWEEN) || ((it.rules & LIB_MORNING) && now.morning) || lib_date_today(it, now);
 }
 
 // The index of the next picture to take its turn between games after the
@@ -199,7 +220,9 @@ inline bool lib_in_turns(const LibItem &it, const LibNow &now) {
 // turns. An `after` the list doesn't hold (0, or a picture since deleted)
 // starts from the top. A picture whose date is today comes before every
 // other: a birthday GIF has every turn that day, taking turns with any
-// other picture dated today, and the rest wait for tomorrow.
+// other picture dated today, and the rest wait for tomorrow. On a game
+// day morning, the pictures with Game day morning on join the turns of the
+// ones on Between games.
 inline int lib_next_turn(const LibItem *items, int n, uint32_t after, const LibNow &now) {
   int start = -1;
   for (int i = 0; i < n && after != 0; i++)

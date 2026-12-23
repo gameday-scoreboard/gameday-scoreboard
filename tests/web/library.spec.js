@@ -23,6 +23,10 @@ const reset = (request, library, state) => request.post("/_reset", { data: libra
 const libDoc = async (request) => (await request.get("/gameday/library")).json();
 const libPosts = async (request) => (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/library");
 const tab = (page, name) => page.locator(`.tabbar [data-tab="${name}"]`).click();
+// The page shows the Pictures tab once the library has answered. A file
+// picked before that has no library to go in, so a test waits for the tab
+// after each load before it picks one.
+const libShown = (page) => expect(page.locator("#pane-pictures")).toBeVisible();
 
 test("firmware without a library keeps the four-picture card and no Pictures tab", async ({ page, request }) => {
   for (const library of [undefined, { present: false }]) {
@@ -104,6 +108,7 @@ test("an empty library: the tab, the space line, the first GIF and a still pictu
 test("files the panel can't take say why and send nothing", async ({ page, request }) => {
   await reset(request, { present: true });
   await page.goto("/#pictures");
+  await libShown(page);
   await page.setInputFiles("#libFile", { name: "notes.png", mimeType: "image/png", buffer: Buffer.from("not a picture") });
   await expect(page.locator("#libNote")).toHaveText("That file isn't a picture the browser can open.");
   // A GIF wider than the panel: 256 by 64 in its header.
@@ -115,7 +120,8 @@ test("files the panel can't take say why and send nothing", async ({ page, reque
 
   // The panel's own refusal comes through as it said it.
   await reset(request, { present: true, total: 100 });
-  await page.goto("/#pictures");
+  await page.reload();
+  await libShown(page);
   await page.setInputFiles("#libFile", pic("box_d2.gif"));
   await expect(page.locator("#libNote")).toHaveText("Not added: The library has no room for that file. Delete a picture or two first.");
   await expect(page.locator("#libCount")).toHaveText("Yours (0)");
@@ -325,6 +331,9 @@ test("the tabs put Pictures before Display, and Display's What plays when lists 
 });
 
 test("a picture's sheet sets when it plays, and its tile and What plays when say so", async ({ page, request }) => {
+  // 7:30 PM Central on Dec 21 is already Dec 22 in UTC: the page's today
+  // comes from its own clock in the config's timezone, never the runner's.
+  await page.clock.setFixedTime(new Date("2026-12-21T19:30:00-06:00"));
   await reset(request, { present: true, items: [{ n: "Fireworks" }, { n: "Tree" }] });
   await page.goto("/#pictures");
   const tiles = page.locator(".libtile .libwhat");
@@ -339,20 +348,17 @@ test("a picture's sheet sets when it plays, and its tile and What plays when say
   await expect(sheet.locator("[data-none]")).toBeHidden();
 
   // On a date starts on today, then takes the day picked; Feb has 29 days.
-  // The page's clock: its time zone is set in playwright.config.js.
-  const [month, day] = await page.evaluate(() => { const d = new Date(); return [d.getMonth(), d.getDate()]; });
-  const today = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month] + " " + day;
   await dated.click();
   await expect(dated).toHaveAttribute("aria-checked", "true");
-  await expect(tiles.nth(1)).toHaveText("Between games, " + today);
-  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "101", r: "17", m: String(month + 1), d: String(day) });
+  await expect(tiles.nth(1)).toHaveText("Between games, Dec 21");
+  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "101", r: "17", m: "12", d: "21" });
   await sheet.getByLabel("Month").selectOption("12");
-  await sheet.getByLabel("Day").selectOption("25");
+  await sheet.getByLabel("Day", { exact: true }).selectOption("25");
   await expect(tiles.nth(1)).toHaveText("Between games, Dec 25");
   await sheet.getByLabel("Month").selectOption("2");
-  await expect(sheet.getByLabel("Day").locator("option")).toHaveCount(29);
+  await expect(sheet.getByLabel("Day", { exact: true }).locator("option")).toHaveCount(29);
   await sheet.getByLabel("Month").selectOption("12");
-  await sheet.getByLabel("Day").selectOption("25");
+  await sheet.getByLabel("Day", { exact: true }).selectOption("25");
   await between.click();
   await expect(tiles.nth(1)).toHaveText("Dec 25");
   await expect.poll(async () => (await libDoc(request)).items[1]).toMatchObject({ r: 16, m: 12, d: 25 });
@@ -377,6 +383,40 @@ test("a picture's sheet sets when it plays, and its tile and What plays when say
   await page.locator(".libtile").nth(1).click();
   await dated.click();
   await expect(tiles.nth(1)).toHaveText("Dec 25");
+});
+
+test("Game day morning is a switch on the sheet, and its pictures get a row in What plays when", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }, { n: "Coffee" }] });
+  await page.goto("/#pictures");
+  const tiles = page.locator(".libtile .libwhat");
+  await page.locator(".libtile").nth(1).click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  const morning = sheet.getByRole("switch", { name: "Game day morning" });
+  await expect(morning).toHaveAttribute("aria-checked", "false");
+  await morning.click();
+  await expect(morning).toHaveAttribute("aria-checked", "true");
+  await expect(tiles.nth(1)).toHaveText("Between games, Game day morning");
+  await expect.poll(async () => (await libPosts(request)).at(-1).q).toEqual({ set: "101", r: "5" });
+  await sheet.getByRole("switch", { name: "Between games" }).click();
+  await expect(tiles.nth(1)).toHaveText("Game day morning");
+  await expect.poll(async () => (await libDoc(request)).items[1]).toMatchObject({ r: 4 });
+  await page.keyboard.press("Escape");
+  await tab(page, "display");
+  await expect(page.locator("#whenList label")).toHaveText([/^Between games\s*Fireworks$/, /^Game day morning\s*Coffee$/]);
+
+  // Firmware that plays Between games and On a date only: no morning switch,
+  // and a picture with only the morning rule on says Not playing.
+  await page.route("**/gameday/library?_=*", async (route) => {
+    const j = await (await route.fetch()).json();
+    j.rules = 17;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(j) });
+  });
+  await page.goto("/#pictures");
+  await page.reload();
+  await expect(tiles.nth(1)).toHaveText("Not playing");
+  await page.locator(".libtile").nth(1).click();
+  await expect(sheet.getByRole("switch", { name: "Game day morning" })).toHaveCount(0);
+  await expect(sheet.getByRole("switch", { name: "On a date" })).toBeVisible();
 });
 
 test("a panel without play rules shows no switches, and a refused rule leaves the switch as it was", async ({ page, request }) => {
@@ -488,6 +528,7 @@ test("Add right after moving the clip's start sends nothing until the new GIF is
   });
   await reset(request, { present: true });
   await page.goto("/#pictures");
+  await libShown(page);
   await page.setInputFiles("#libFile", clip());
   const sheet = page.getByRole("dialog", { name: "Video clip" });
   const info = sheet.locator("[data-info]");
@@ -548,6 +589,7 @@ test("Add right after moving the clip's start sends nothing until the new GIF is
 test("a clip the browser can't play, or one too big for the panel, says so and sends nothing", async ({ page, request }) => {
   await reset(request, { present: true });
   await page.goto("/#pictures");
+  await libShown(page);
   await page.setInputFiles("#libFile", { name: "phone.mp4", mimeType: "video/mp4", buffer: Buffer.from("not a video") });
   const sheet = page.getByRole("dialog", { name: "Video clip" });
   await expect(sheet.locator("[data-info]")).toHaveText("This browser can't play that clip. Try another browser, or save it as an MP4.");
@@ -561,6 +603,7 @@ test("a clip the browser can't play, or one too big for the panel, says so and s
     await route.fulfill({ response: r, json: { ...(await r.json()), max: 4096 } });
   });
   await page.reload();
+  await libShown(page);
   await page.setInputFiles("#libFile", clip());
   await expect(sheet.locator("[data-info]")).toHaveText(/^3 s makes a GIF of \d+ KB, and a picture can be up to 4 KB\. Pick a shorter length\.$/, { timeout: 20000 });
   await expect(sheet.getByRole("button", { name: "Add to panel" })).toBeDisabled();

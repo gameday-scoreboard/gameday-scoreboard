@@ -45,6 +45,12 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          without it (404), "screen_starting" a panel that hasn't
                          started copying yet (409). The reset body's "screen", "256x64"
                          or "128x128", draws a bigger panel's screen
+  GET  /gameday/panels   this panel's line and the other panels it has heard from
+                         (components/gameday/panels_near.h panels_json): the reset
+                         body's "panels", [{"name", "ip", "age"}], none by default.
+  POST /gameday/panels   on=1|0, Panel on. These two and /gameday/screen answer a page
+                         on the home network at any address; every other route answers
+                         403 to a page from another address, as ESPHome 2026.12 does
   GET  /gameday/report   the problem report (components/gameday/report_page.cpp): a
                          report recorded from a Waveshare panel,
                          tests/fixtures/report/report-waveshare.json
@@ -108,7 +114,9 @@ panel sends on every board update and the page takes as its cue to re-read
 the state.
 
 Started by playwright.config.js. Run by hand with `python mock_device.py 8765`
-and open http://127.0.0.1:8765/.
+and open http://127.0.0.1:8765/. An address after the port (`python
+mock_device.py 8765 127.0.0.2`) serves there instead, so several can run as
+several panels, each told of the others with a /_reset.
 
 The set keys, their limits and the Live auto pick come from
 components/gameday/set_request.h. `python mock_device.py --selftest` runs
@@ -206,6 +214,10 @@ BIG = ("game", "scores")
 # Team records during games (records.h records_live_word).
 RECORDS = tuple(re.findall(r'return "(\w+)";', re.search(r"records_live_word\(.*?\n}\n",
                            (REPO / "components/gameday/records.h").read_text(encoding="utf-8"), re.S).group(0)))
+# Team up (team_up.h team_up_word) and its longest team word.
+TEAM_UP_H = (REPO / "components/gameday/team_up.h").read_text(encoding="utf-8")
+TEAM_UP = tuple(re.findall(r'return "(\w+)";', re.search(r"team_up_word\(.*?\n}\n", TEAM_UP_H, re.S).group(0)))
+TEAM_WORD_MAX = int(re.search(r"kTeamWordMax = (\d+);", TEAM_UP_H)[1])
 FAV_MAX = int(re.search(r"FAV_MAX = (\d+);", (REPO / "components/gameday/gameday.h").read_text(encoding="utf-8"))[1])
 # The Flights page's distance steps (flights.h): miles, km and the default step.
 FLIGHTS_H = (REPO / "components/gameday/flights.h").read_text(encoding="utf-8")
@@ -327,9 +339,9 @@ INITIAL = {
     "remote": [{"v": "fav"}, {"v": "fav"}, {"v": "fav"}, {"v": "fav"}],
     # Effect playlists (fx_playlists.h), the one playing (0 none), the limits and wait steps.
     "fxlists": [], "fxlist": 0, "fxlistmax": LIMITS["kFxListMax"], "fxmax": LIMITS["kFxEntryMax"],
-    "fxwaits": FX_WAITS, "today": False, "jump": False, "banner": True, "favtake": False, "live": ["nfl", "ncaa"], "live_auto": True, "livesp": "",
+    "fxwaits": FX_WAITS, "today": False, "jump": False, "banner": True, "favtake": False, "live": ["nfl", "ncaa"], "live_auto": True, "livesp": "", "games": 1, "gameslook": 0,
     "tz": 1, "tz_name": "US Central", "tz_auto": True,
-    "down": True, "count": True, "match": True, "play": True, "odds": True, "leaders": True, "scores": False, "field": True, "winbar": True, "spark": True, "records": "breaks", "opp": True, "celebrate": 2, "walk": False, "bigplays": True, "best": False, "bootaddr": False,
+    "down": True, "count": True, "match": True, "play": True, "odds": True, "leaders": True, "scores": False, "field": True, "winbar": True, "spark": True, "records": "breaks", "teamup": "off", "teamword_set": False, "team": [], "opp": True, "celebrate": 2, "walk": False, "bigplays": True, "best": False, "bootaddr": False,
     "autoupd": False, "beta": False, "countdown": True, "top25": True, "news": False, "cdname": "", "cddate": "",
     "gameleaders": True,
     # cards.h: the Between games list, rebuilt by state_doc() from these choices.
@@ -563,6 +575,10 @@ STATE = copy.deepcopy(INITIAL)
 FAIL = set()
 # The /gameday/screen size: 128x64 unless the reset body asks for another layout.
 SCREEN = {"w": 128, "h": 64}
+# The other panels this one has heard from, for GET /gameday/panels.
+PANELS = []
+# panels_near.h origin_at_home, near enough for the tests' addresses.
+HOME_ORIGIN = re.compile(r"http://((127|10|192\.168|169\.254|172\.(1[6-9]|2\d|3[01]))(\.\d+){1,3}|[a-z0-9-]+(\.(local|lan|home|home\.arpa|internal))?)(:\d+)?")
 # Until when (time.time()) the panel is restarting under fail "nosave_restart".
 DOWN_UNTIL = [0.0]
 # The reset's "hang": requests whose address starts with it are never answered.
@@ -675,7 +691,7 @@ def add_picture(raw):
 # The picture library (/gameday/library): None is firmware without it (404).
 LIB = {"doc": None, "files": {}, "next": 100}
 LIB_MAX = 1024 * 1024
-LIB_PLAYED = 1 | 16  # kLibRulesPlayed in media_lib.h: Between games, On a date
+LIB_PLAYED = 1 | 4 | 16  # kLibRulesPlayed in media_lib.h: Between games, Game day morning, On a date
 LIB_DAYS = [0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 PICS = REPO / "tests" / "fixtures" / "pictures"
 
@@ -794,6 +810,7 @@ def lib_post(raw, q):
 
 # The adsb.lol key the page set: kept here, never in the state (set_key_secret).
 FL_KEY = [""]
+TEAM_WORD = [""]
 
 
 def reset_state(overrides):
@@ -805,6 +822,9 @@ def reset_state(overrides):
     FL_KEY[0] = STATE.pop("flkey", "")
     if FL_KEY[0]:
         STATE["flkey_set"] = True
+    TEAM_WORD[0] = STATE.pop("teamword", "")
+    if TEAM_WORD[0]:
+        STATE["teamword_set"] = True
     # A null override drops the key, like firmware that doesn't send it.
     for k in [k for k, v in STATE.items() if v is None]:
         del STATE[k]
@@ -1584,6 +1604,12 @@ def apply_set(kv):
             # live_sports.h: f1, golf and ufc in the chips' order, the rest skipped
             words = [w.strip() for w in v.split(",")]
             STATE["livesp"] = ",".join(sp for sp in ("f1", "golf", "ufc") if sp in words)
+        elif k == "games":
+            if v in ("1", "2", "4"):
+                STATE["games"] = int(v)
+        elif k == "gameslook":
+            if whole_int(v) and 0 <= int(v) <= 2:
+                STATE["gameslook"] = int(v)
         elif k == "tz":
             i = timezone_index(v)
             if i >= 0:
@@ -1756,6 +1782,15 @@ def apply_set(kv):
         elif k == "records":
             if v in RECORDS:
                 STATE["records"] = v
+        elif k == "teamup":
+            if v in TEAM_UP:
+                STATE["teamup"] = v
+                # One other panel hears this one, as in a house with two.
+                STATE["team"] = [] if v == "off" else [{"name": "Garage", "game": "DAL vs PHI"}]
+        elif k == "teamword":
+            if len(v.encode()) <= TEAM_WORD_MAX and re.fullmatch(r"[ -~]*", v):
+                TEAM_WORD[0] = v
+                STATE["teamword_set"] = bool(v)
         elif k == "big":
             if v in BIG:
                 STATE["big"] = v
@@ -1966,7 +2001,7 @@ def import_settings(doc):
         if k not in doc or doc[k] is None:
             continue
         # set_key_once: no setting to restore; set_key_secret: never in a backup
-        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey"):
+        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey", "teamword"):
             continue
         v, kind = doc[k], SETTINGS_TYPES.get(k)
         if k == "lists":
@@ -2103,12 +2138,13 @@ def import_settings(doc):
             lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "collide": (0, 1),
                       "msgevery": (0, LIMITS["kMsgEveryMax"]), "nightlevel": (1, 255), "celebrate": (0, 2),
                       "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2), "wxline": (0, 5), "wxlook": (0, 3),
-                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 4), "flrare": (0, 1), "flkind": (0, 1), "flempty": (0, 2), "f1look": (0, 2),
+                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 4), "flrare": (0, 1), "flkind": (0, 1), "flempty": (0, 2), "f1look": (0, 2), "gameslook": (0, 2),
                       "list": (0, LIMITS["kListMax"]), "fxlist": (0, LIMITS["kFxListMax"])}.get(k, (None, None))
             if k in ranges:
                 lo, hi = LIMITS[ranges[k][0]], LIMITS[ranges[k][1]]
             # Out of range is left out and listed (newer firmware may take more).
-            if (lo is not None and not lo <= v <= hi) or (k == "rotsec" and snap_rotate_seconds(v) != v):
+            if ((lo is not None and not lo <= v <= hi) or (k == "rotsec" and snap_rotate_seconds(v) != v) or
+                    (k == "games" and v not in (1, 2, 4))):
                 skipped.append(f"{k}={v}")
                 continue
             if k == "panels":
@@ -2138,7 +2174,7 @@ def import_settings(doc):
                 kv.append((k, v if r == 1 else "none"))
             elif (k == "tz" and timezone_index(v) < 0) or (k == "msgurl" and not msg_url_ok(v)) or (
                     k == "hook" and not hook_url_ok(v)) or (k == "sport" and v != "none" and v not in SPORT_KEYS) or (
-                    k == "after" and v not in AFTER) or (k == "records" and v not in RECORDS) or (k == "big" and v not in BIG) or (
+                    k == "after" and v not in AFTER) or (k == "records" and v not in RECORDS) or (k == "teamup" and v not in TEAM_UP) or (k == "big" and v not in BIG) or (
                     k == "ufccards" and v not in UFC_CARDS) or (
                     re.fullmatch(r"remote[1-4]", k) and remote_parse(v) is None):
                 skipped.append(f"{k}={v}")
@@ -2202,7 +2238,7 @@ def import_settings(doc):
                 skipped.append(f"{name}={doc[name]}")
                 continue
             numbers[ent] = doc[name]
-    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
+    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey", "teamword"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
     skipped += [k for k in doc if k not in known]
     restart = any(k == "panels" and parse_shape(v) != (STATE.get("panels"), STATE.get("rows", 1)) for k, v in kv) or any(
         k == "big" and v != STATE.get("big") and (STATE.get("rows", 1) >= 2 or STATE.get("panels", 1) >= 4) for k, v in kv) or any(
@@ -2393,6 +2429,16 @@ def selftest():
         print("FAIL an empty key didn't clear it")
     reset_state({})
 
+    # So does Team up's team word.
+    apply_set([("teamword", "back bar"), ("teamup", "split")])
+    if not state_doc()["teamword_set"] or "back bar" in json.dumps(state_doc()) or "back bar" in json.dumps(settings_doc()):
+        bad += 1
+        print("FAIL the team word wasn't kept, or came back in the state or the backup")
+    if state_doc()["teamup"] != "split" or settings_doc()["teamup"] != "split" or not state_doc()["team"]:
+        bad += 1
+        print("FAIL Team up wasn't kept, or isn't in the backup")
+    reset_state({})
+
     for path, want in (("/button/Reset%20Wi-Fi/press", True), ("/light/Game%20Day%20Scoreboard%202f6a70/turn_off", True),
                        ("/number/Scroll%20Speed/set", True), ("/update/Firmware/install", True),
                        ("/button/Reset%20WiFi/press", False), ("/button/Reboot/turn_on", False),
@@ -2503,6 +2549,22 @@ def apply_demo(q):
         DEMO["kind"] = "off"
 
 
+def panels_doc(ip):
+    """GET /gameday/panels, with the keys panels_json writes."""
+    light = next(e for e in ENTITIES if e["domain"] == "light")
+    on = light["state"] == "ON"
+    fw = FIRMWARE
+    line = STATE.get("panel_line")
+    if line is None:
+        g = STATE.get("game") or {}
+        line = "Live | {ta} {ts}, {oa} {os}".format(**g) if g.get("s") == "IN" else "No upcoming game"
+    return {"me": {"name": STATE["name"], "nick": STATE.get("nick", ""), "ip": ip, "version": STATE["version"].lstrip("v"),
+                   "update": fw.get("latest_version", "") if fw.get("state") == "UPDATE AVAILABLE" else "",
+                   "page": entity("Select Page")["value"], "line": line, "w": SCREEN["w"], "h": SCREEN["h"],
+                   "on": on, "dark": not on or STATE.get("night_now") == "off"},
+            "panels": [p for p in PANELS if p["name"] != STATE["name"]], "looking": False}
+
+
 def screen_frame(page, seq):
     """The /gameday/screen picture: MOCK_SCREEN_DIR/<page>.rgb565 when there is one, else a frame in
     a color for the page and a bar at a column that moves with seq."""
@@ -2531,8 +2593,19 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(b)))
+        self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         self.wfile.write(b)
+
+    def _refused(self, path):
+        """Answers a page from another address the way the panel does: True when it was refused."""
+        origin = self.headers.get("Origin")
+        if not origin or origin == "http://" + self.headers.get("Host", "") or path.startswith("/_"):
+            return False
+        if path in ("/gameday/panels", "/gameday/screen") and HOME_ORIGIN.fullmatch(origin):
+            return False
+        self._send(403, "text/plain", "")
+        return True
 
     def _json(self, code, doc):
         self._send(code, "application/json", json.dumps(doc))
@@ -2616,7 +2689,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _get(self):
         u = urlparse(self.path)
-        if self._gone(u.path) or self._hung(u):
+        if self._gone(u.path) or self._hung(u) or self._refused(u.path):
             return
         if u.path == "/":
             js = "/0.js?demo" if "demo" in parse_qs(u.query, keep_blank_values=True) else "/0.js"
@@ -2672,6 +2745,7 @@ class Handler(BaseHTTPRequestHandler):
             seq = str(int(time.time() * 2))
             if parse_qs(u.query).get("seq", [""])[0] == seq:
                 self.send_response(204)
+                self.send_header("Access-Control-Allow-Origin", "*")
                 self.end_headers()
                 return
             body = screen_frame(entity("Select Page")["value"], int(seq))
@@ -2680,9 +2754,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.send_header("X-Frame-Size", "%dx%d" % (SCREEN["w"], SCREEN["h"]))
             self.send_header("X-Frame-Seq", seq)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Expose-Headers", "X-Frame-Seq, X-Frame-Size")
             self.end_headers()
             self.wfile.write(body)
             return
+        if u.path == "/gameday/panels":
+            if "panels" in FAIL:
+                return self._json(404, {"error": "unknown route"})
+            return self._json(200, panels_doc(self.server.server_address[0]))
         if u.path == "/gameday/library" and LIB["doc"] is not None:
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             if "file" in q:
@@ -2759,7 +2839,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _post(self):
         u = urlparse(self.path)
-        if self._gone(u.path) or self._hung(u):
+        if self._gone(u.path) or self._hung(u) or self._refused(u.path):
             return
         pairs = parse_qs(u.query, keep_blank_values=True)
         if u.path == "/_reset":
@@ -2769,6 +2849,7 @@ class Handler(BaseHTTPRequestHandler):
             reset_state(body.get("state") or {})
             FAIL.clear()
             FAIL.update(body.get("fail") or [])
+            PANELS[:] = body.get("panels") or []
             DOWN_UNTIL[0] = 0.0
             HANG[0] = body.get("hang") or ""
             serial = body.get("serial")
@@ -2927,6 +3008,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(409, {"error": CELEB_NOW_WORDS[why], "why": why})
             apply_set(kv)
             return self._json(200, {"ok": True})
+        if u.path == "/gameday/panels":
+            on = (pairs.get("on") or [""])[0]
+            LOG.append({"path": u.path, "q": {"on": on}})
+            if on not in ("0", "1"):
+                return self._json(400, {"error": "on is 1 or 0"})
+            if on == "1" and STATE.get("night_now") == "off":
+                STATE["night_now"] = "skipped"
+            night_light(on == "1")
+            return self._json(200, {"ok": True})
         if u.path == "/gameday/action":
             if len(self.path) > URI_MAX:
                 return self._json(414, {"error": "URI too long"})
@@ -2976,4 +3066,5 @@ if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
     # Python queues 5 connections by default, and Windows resets the ones past that.
     ThreadingHTTPServer.request_queue_size = 128
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    host = sys.argv[2] if len(sys.argv) > 2 else "127.0.0.1"
+    ThreadingHTTPServer((host, port), Handler).serve_forever()
