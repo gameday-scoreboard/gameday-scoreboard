@@ -154,7 +154,7 @@ The panel picks the nearest station with a report less than 90 minutes old and a
 
 A station a few miles away can have rain when your street is dry, or the other way round.
 
-Your town's place on the map, to about half a mile, goes to the Aviation Weather Center, and nothing else about you or the panel does.
+The Aviation Weather Center gets your town's place on the map, to about half a mile, and the panel's firmware version. Nothing else about you or the panel goes to it.
 
 Current conditions: NOAA Aviation Weather Center station reports.
 
