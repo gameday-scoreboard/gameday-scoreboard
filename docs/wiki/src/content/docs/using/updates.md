@@ -13,6 +13,8 @@ When it starts, the panel checks for a new release once its first scores and log
 
 **Updates** has a line at the top with what the panel found, then **Check for updates**, **Install updates automatically** and **Follow beta**.
 
+<img src="/updates/device-page-updates.png" alt="The Updates page on a phone. A box at the top says You're up to date, v2026.12.2, with a Release notes link. Under it are a Check for updates button and the switches Install updates automatically and Follow beta, both off." width="420" height="640" style="width:320px;max-width:100%;height:auto;border-radius:6px">
+
 The line at the top says what it found:
 
 | The line says | What it means |
