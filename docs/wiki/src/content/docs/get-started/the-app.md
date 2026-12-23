@@ -411,6 +411,10 @@ On iPhone, once the panel runs firmware with rare planes, **Flights** under **Pa
 :::
 
 :::note[Coming in the next app update]
+On iPhone, once the panel runs firmware with it, **Rare planes** has a third choice, **Take the panel**: a rare plane also shows over any other page for 20 seconds, then that page comes back. The line saying what it does shows right under the choice while it's picked. With another page up, the line about what Flights is reading on the **Display** tab says **Watching for rare planes**, and where it reads from. The demo panel has it too. See [Flights](/using/flights/).
+:::
+
+:::note[Coming in the next app update]
 On Android, once the panel runs firmware with rare planes, **Flights** under **Display > Pages** has **Rare planes** and **Which planes** in place of **Facing**, like the device page: **Rare planes** is **On Flights** or **Off**, and **Which planes** is **Military** or **Notable**, hidden while Rare planes is **Off**. See [Flights](/using/flights/). The demo panel has both.
 :::
 
