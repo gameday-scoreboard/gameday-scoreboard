@@ -3225,6 +3225,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::FavRules fav_rules_() const;
   std::vector<::espn::FavGame> fav_games_() const;
   ::espn::FavGame fav_game_(const FavEntry &e, int64_t now) const;
+  // The other side of e's game is a favorite too.
+  bool fav_rival_(const FavEntry &e) const;
+  // Both sides of the board's game are favorites, and the one on the left
+  // didn't score in this read: whatever it shows celebrates for either side.
+  bool fav_rival_news_() const;
   bool fav_choose_(int64_t now_epoch);  // true when the shown entry changed
   void fav_no_event_(FavEntry &e, bool shown, int64_t now_epoch);
   const GameSnapshot &ha_game_() const;  // the game Home Assistant's sensors follow
