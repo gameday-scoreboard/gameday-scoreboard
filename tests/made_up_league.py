@@ -1,4 +1,4 @@
-"""Copies the firmware's headers and parser into build/league40/ with a
+"""Copies the firmware's headers into build/league40/ with a
 made-up league at League value 40, for test_many_leagues.cpp: the row is the
 NWSL's under another name, so it keeps up with kLeagues' columns.
 
@@ -17,7 +17,7 @@ def main():
     out = Path(sys.argv[1])
     for d in ("gameday", "panel_layout"):
         (out / d).mkdir(parents=True, exist_ok=True)
-        for f in list((SRC / d).glob("*.h")) + list((SRC / d).glob("*.cpp")):
+        for f in (SRC / d).glob("*.h"):
             shutil.copyfile(f, out / d / f.name)
     leagues = out / "gameday" / "leagues.h"
     text = leagues.read_text(encoding="utf-8")
