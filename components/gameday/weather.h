@@ -555,12 +555,27 @@ constexpr uint32_t kWxKickStaleMs = 2 * kWxKickReadMs;
 // end still finishes before ESPN's turn.
 constexpr uint32_t kWxEspnGapMs = 25 * 1000;
 
+// The Weather Service can move a location to another square, so the lookup
+// is made again this often.
+constexpr uint32_t kNwsGridMs = 7u * 24 * 60 * 60 * 1000;
+constexpr size_t kNwsOfficeMax = 4;
+// Its hourly forecast reaches 156 hours from the hour it was made, which can
+// be a few hours back. Open-Meteo has the kickoffs past this.
+constexpr int64_t kNwsKickAheadS = 150 * 3600;
+
+// A location's forecast office and square, "FWD" 89,104.
+struct NwsGrid {
+  char office[kNwsOfficeMax + 1]{};
+  uint16_t x{0}, y{0};
+};
+
 // The forecast for one hour at the venue.
 struct WxHour {
   bool valid{false};
   int t10{0};  // tenths of a degree F
   uint8_t code{0};
   bool night{false};
+  bool nws{false};  // the National Weather Service's (nws.h), not Open-Meteo's
 };
 
 // The venues looked up lately, so the next poll's forecast needs no lookup,
@@ -581,6 +596,12 @@ struct WxKicks {
     PsString place;     // as ESPN wrote it, "Evanston, IL"; "" for an empty slot
     bool found{false};  // false: Open-Meteo knows no such place
     float lat{0}, lon{0};
+    // In the US, where the National Weather Service has the hour (nws.h)
+    bool us{false};
+    bool grid_known{false};
+    NwsGrid grid;
+    uint32_t grid_ms{0};
+    uint32_t nws_fail_ms{0};  // its last failure, 0 for none: Open-Meteo has the reads until the next one is due
   };
   std::array<Slot, kWxKickCache> slots;
   std::array<Venue, kWxKickCache> venues;
@@ -598,13 +619,16 @@ struct WxKicks {
         return &k;
     return nullptr;
   }
-  const Venue &put_venue(const std::string &place, bool found, float lat, float lon) {
+  const Venue &put_venue(const std::string &place, bool found, float lat, float lon, bool us) {
     Venue &v = venues[venue_next];
     venue_next = (uint8_t) ((venue_next + 1) % venues.size());
     v.place = place.c_str();
     v.found = found;
     v.lat = lat;
     v.lon = lon;
+    v.us = us;
+    v.grid_known = false;
+    v.nws_fail_ms = 0;
     return v;
   }
   // Into the game's own slot, else the oldest one.
@@ -622,15 +646,37 @@ struct WxKicks {
     k->read_ms = now;
     return k;
   }
-  // What the game's forecast needs read now: 3 its venue's place, 4 its hour, 0 nothing.
-  uint8_t due(const std::string &event, int64_t kickoff, const std::string &place, uint32_t now) const {
+  // The Weather Service's square for the venue, or its failure. A 404 or a
+  // server error can be a square it moved, so that one is looked up again.
+  void put_grid(const std::string &place, const NwsGrid &grid, uint32_t now) {
+    if (Venue *v = const_cast<Venue *>(venue(place)); v != nullptr) {
+      v->grid = grid;
+      v->grid_known = true;
+      v->grid_ms = now;
+    }
+  }
+  void nws_failed(const std::string &place, int http_status, uint32_t now) {
+    if (Venue *v = const_cast<Venue *>(venue(place)); v != nullptr) {
+      v->nws_fail_ms = now == 0 ? 1 : now;
+      if (http_status == 404 || http_status >= 500)
+        v->grid_known = false;
+    }
+  }
+  // What the game's forecast needs read now: 3 its venue's place, 4 its hour
+  // from Open-Meteo, 9 the venue's Weather Service square, 10 its hour from
+  // there, 0 nothing. t is the time now, as an epoch.
+  uint8_t due(const std::string &event, int64_t kickoff, const std::string &place, uint32_t now, int64_t t) const {
     const Venue *v = venue(place);
     if (v != nullptr && !v->found)
       return 0;  // Open-Meteo knows no such place
     const Slot *k = slot(event, kickoff, place);
     if (k != nullptr && now - k->read_ms < kWxKickReadMs)
       return 0;
-    return v == nullptr ? 3 : 4;
+    if (v == nullptr)
+      return 3;
+    if (!v->us || kickoff - t > kNwsKickAheadS || (v->nws_fail_ms != 0 && now - v->nws_fail_ms < kWxKickReadMs))
+      return 4;
+    return v->grid_known && now - v->grid_ms < kNwsGridMs ? 10 : 9;
   }
 };
 
