@@ -386,8 +386,11 @@ inline RotDo rot_step(const RotList &l, RotPlay &p, const RotIn &in) {
 }
 
 // Play pressed on a row that was kept up: it has its time from now and the
-// rotation goes on, or the game it was up over comes back.
-inline void rot_release(const RotList &l, RotPlay &p) {
+// rotation goes on, or the game it was up over comes back. game is as it is
+// now: that one may have ended while something else had the screen.
+inline void rot_release(const RotList &l, RotPlay &p, bool game) {
+  if (!game)
+    p.now = p.game = false;
   if (p.up && p.row < l.count)
     p.left_ms = p.now ? 0 : (uint32_t) l.row[p.row].secs * 1000u;
 }
@@ -401,6 +404,13 @@ inline RotDo rot_show_now(const RotList &l, RotPlay &p, uint8_t row, uint32_t no
   p.tick_ms = now;
   p.game = p.now = game;
   return rot_put(l, p, row);
+}
+
+// The row up is to stay up: only its time stops. Over a game too, one the
+// player may not have looked at yet.
+inline void rot_keep_up(RotPlay &p, bool game) {
+  if (game)
+    p.now = p.game = true;
 }
 
 // The row a "Show now" means, from its place (from 1) and what the page

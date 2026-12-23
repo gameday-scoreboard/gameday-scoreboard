@@ -2516,7 +2516,7 @@ const homeColleges = (state) => {
   let rotSig = "";
   let rotTimer = null;
   let rotSeen = 0;   // the row up at the last read, 0 before the first
-  let rotSince = 0;  // when it went up, 0 when this page didn't see it
+  let rotEnd = 0;    // when its time is over, 0 when this page didn't see it go up
   const rotAdd = (k) => {
     const rows = rotRows();
     if (rows.length >= rotMax()) return toast("Your list is full. Take one out first.");
@@ -2525,7 +2525,8 @@ const homeColleges = (state) => {
   };
   // A row up at once, until play.
   const rotKeep = async (i, k) => {
-    if (rotRows().length < 2) return rotSaved().length && !rotOn() ? setGD({ rot: 1 }, { rotrow: 1 }) : undefined;
+    // The only one stays up anyway, but for a game that has the panel.
+    if (rotRows().length < 2 && !(rotOn() && S.rotgame && !S.rotrow)) return rotSaved().length && !rotOn() ? setGD({ rot: 1 }, { rotrow: 1 }) : undefined;
     rotSeen = 0;
     const ok = await setGD(Object.assign(rotOn() ? {} : { rot: 1 }, { rothold: i + 1 + ":" + k }), { rotrow: i + 1 });
     if (ok) toast(rotName(k) + " stays up until you press play");
@@ -2534,7 +2535,7 @@ const homeColleges = (state) => {
     if (!rotOn()) return setGD({ rot: 1 }, { rotrow: 1 });
     if (S.rothold) {
       rotSeen = -1;  // its time starts now
-      return setGD({ rothold: 0 });
+      return setGD({ rothold: 0 }, S.rotgame ? { rotrow: 0 } : {});  // the game is back
     }
     const up = rotRows()[S.rotrow - 1];
     return up && setGD({ rothold: S.rotrow + ":" + up.k });
@@ -2578,15 +2579,14 @@ const homeColleges = (state) => {
   // Under the name of what is up: how long it has, and what is next.
   const rotNext = () => {
     const rows = rotRows();
-    if (rotAlone(rows) && !(S.rotgame && !S.rotrow)) return "The only one in your list, so it stays up";
+    if (rotAlone(rows) && !S.rothold && !(S.rotgame && !S.rotrow)) return "The only one in your list, so it stays up";
     if (!rotOn()) return "Your list isn't playing. Press play to start it.";
     if (S.rotgame && !S.rotrow) return "Your list goes on after the final";
     if (!S.rotrow) return "Your list starts in a moment";
     if (S.rothold) return "Stays up until you press play";
     let n = S.rotrow % rows.length;
     while (n !== S.rotrow - 1 && !ROT_WORDS[rows[n].k] && !rotPic(rows[n].k)) n = (n + 1) % rows.length;
-    const up = rows[S.rotrow - 1];
-    const left = rotSince && up ? Math.ceil(up.s - (Date.now() - rotSince) / 1000) : 0;
+    const left = rotEnd ? Math.ceil((rotEnd - Date.now()) / 1000) : 0;
     if (S.rotgame) return "Your game comes back after this";
     return (left > 0 ? rotTime(left) + " left, then " : "Then ") + rotName(rows[n].k);
   };
@@ -2605,19 +2605,25 @@ const homeColleges = (state) => {
     // Picture rows change nothing the page hears about: read again when the
     // row up should be over.
     if (!turns || !up) {
-      rotSeen = rotSince = 0;
+      rotSeen = rotEnd = 0;
       clearTimeout(rotTimer);
-    } else if (up !== rotSeen) {
-      rotSince = rotSeen ? Date.now() : 0;
-      rotSeen = up;
-      clearTimeout(rotTimer);
-      if (rows[up - 1]) rotTimer = setTimeout(() => scheduleState(0, false), rows[up - 1].s * 1000 + 700);
+    } else {
+      // Its time changed while it is up: what is left stays, cut to the new
+      // time (rotation.h rot_after_edit).
+      const most = rows[up - 1] ? Date.now() + rows[up - 1].s * 1000 : 0;
+      const fresh = up !== rotSeen;
+      if (fresh || rotEnd > most) {
+        rotEnd = fresh && !rotSeen ? 0 : most;
+        rotSeen = up;
+        clearTimeout(rotTimer);
+        if (most) rotTimer = setTimeout(() => scheduleState(0, false), most - Date.now() + 700);
+      }
     }
     $("#rotWhat").textContent = on && S.rotgame && !up ? "Your game has the panel" : on && up && rows[up - 1] ? rotName(rows[up - 1].k) : entValue("Select Page") || "Scoreboard";
     $("#rotNext").textContent = rotNext();
     const play = $("#rotPlay");
     const go = !on || !!S.rothold;  // what a press does: play, or keep this one up
-    play.hidden = on ? rows.length < 2 || !up : rotAlone(rows);
+    play.hidden = on ? !up || (rows.length < 2 && !S.rothold) : rotAlone(rows);
     if (play.dataset.go !== String(go)) {
       play.dataset.go = String(go);
       play.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${go ? "M7 4v16l13-8z" : "M6 4h4v16H6zM14 4h4v16h-4z"}"/></svg>`;
@@ -2635,12 +2641,12 @@ const homeColleges = (state) => {
       else r.removeAttribute("aria-current");
       // How far along it is, when this page saw it start.
       const bar = r.querySelector("u");
-      const run = mine && turns && rotSince ? String(rotSince) : "";
+      const run = mine && turns && rotEnd ? String(rotEnd) : "";
       if (bar.dataset.run === run) return;
       bar.dataset.run = run;
       bar.style.animation = "none";
       void bar.offsetWidth;
-      bar.style.animation = run ? `rotbar ${rows[i].s}s linear ${(rotSince - Date.now()) / 1000}s both` : "";
+      bar.style.animation = run ? `rotbar ${rows[i].s}s linear ${(rotEnd - Date.now()) / 1000 - rows[i].s}s both` : "";
     });
     if (sig === rotSig || (document.activeElement && document.activeElement.tagName === "SELECT" && host.contains(document.activeElement))) return mark();
     // The arrow that was pressed keeps the focus on the row it moved.
@@ -2660,7 +2666,8 @@ const homeColleges = (state) => {
         const all = fn(rotRows());
         const also = at === null ? {} : at >= 0 ? { rotrow: at + 1 } : { rotrow: S.rotrow > all.length ? 1 : S.rotrow, rothold: 0 };
         if (rotSeen > 0 && also.rotrow && at >= 0) rotSeen = also.rotrow;  // the same one, moved
-        return setGD({ rots: rotText(all) }, also);
+        // The one kept up taken out: play on, also when it is in the list twice.
+        return setGD(Object.assign({ rots: rotText(all) }, at === -1 && S.rothold ? { rothold: 0 } : {}), also);
       }
       rotSig = "";
       renderRotation();

@@ -7953,6 +7953,26 @@ test("the list: a screen's own settings show while it stays up, and a page picke
   await rotDeck(page, "Effects", "Stays up until you press play");
 });
 
+test("the list: with one thing in it, a tap has it up over a game and play gives the game back; one in it twice is taken out for good", async ({ page, request }) => {
+  await reset(request, { rot: true, rots: "Mine=clock|60", rotgame: true });
+  await page.goto("/");
+  await rotDeck(page, "Your game has the panel", "Your list goes on after the final");
+  await page.getByRole("button", { name: "Keep Clock up" }).click();
+  await expectSet(request, { rothold: "1:clock" });
+  await rotDeck(page, "Clock", "Stays up until you press play");
+  await page.getByRole("button", { name: "Play the list" }).click();
+  await expectSet(request, { rothold: "0" });
+  await rotDeck(page, "Your game has the panel", "Your list goes on after the final");
+  // The same screen in it twice: taking out the one kept up keeps neither
+  await reset(request, { rot: true, rots: "Mine=clock|60,weather|60,clock|30" });
+  await page.reload();
+  await page.getByRole("button", { name: "Keep Clock up" }).first().click();
+  await rotDeck(page, "Clock", "Stays up until you press play");
+  await page.getByRole("button", { name: "Take out Clock" }).first().click();
+  await expectSet(request, { rots: "Mine=weather|60,clock|30", rothold: "0" });
+  await expect.poll(async () => (await deviceState(request)).rothold).toBe(false);
+});
+
 test("the list: a game has the panel, a deleted picture, the library's, a dark screen, another phone, a full one, and firmware without it", async ({ page, request }) => {
   await reset(request, { rot: true, rots: "Mine=weather|60,pic:5|20,clock|45", rotgame: true });
   await page.goto("/");

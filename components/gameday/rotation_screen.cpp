@@ -205,7 +205,12 @@ void GamedayComponent::rot_show_now_(int place, const std::string &what, bool ke
     r->store.held = held;
     this->rot_save_();
   }
-  if (keep && r->play.up && r->play.row == row) {  // up already: only its time stops
+  bool covered = false;
+#ifdef USE_STORAGE
+  covered = this->library_tapped_();  // a picture's own Show now is over it
+#endif
+  if (keep && r->play.up && r->play.row == row && !covered) {
+    ::espn::rot_keep_up(r->play, r->game);
     this->rebuild_state_(&this->last_fields_);
     return;
   }
@@ -223,7 +228,7 @@ void GamedayComponent::rot_play_on_() {
     return;
   ESP_LOGI(TAG, "Playing on from row %u", (unsigned) r->store.held);
   r->store.held = 0;
-  ::espn::rot_release(r->store.list[r->store.playing - 1], r->play);
+  ::espn::rot_release(r->store.list[r->store.playing - 1], r->play, r->game);
   this->rot_save_();
   this->rebuild_state_(&this->last_fields_);
 }

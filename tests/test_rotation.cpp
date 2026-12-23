@@ -161,7 +161,7 @@ struct Panel {
   }
   void play() {
     in.keep = 0;
-    rot_release(l(), p);
+    rot_release(l(), p, in.game);
   }
   void edit(const std::string &text) {
     const RotList was = l();
@@ -329,6 +329,29 @@ static void test_keep() {
   a.play();
   a.run(1);
   CHECK(a.on == -1 && a.p.game);
+  // The game ends while something else has the screen: play gives the row its time
+  Panel d("A=weather|10,clock|10");
+  d.in.game = true;
+  d.run(1);
+  d.keep(1);
+  d.in.hold = true;
+  d.in.game = false;
+  d.run(5);
+  d.play();
+  d.in.hold = false;
+  d.run(9);
+  CHECK(d.on == 1);
+  d.run(2);
+  CHECK(d.on == 0);
+  // Kept as a game comes near, before the player has looked: it stays over it
+  d.in.game = true;
+  d.in.keep = 1;
+  rot_keep_up(d.p, true);
+  d.run(60);
+  CHECK(d.on == 0 && d.p.now);
+  d.play();
+  d.run(1);
+  CHECK(d.on == -1);
   // After a restart it is the first row up, whatever its place
   Panel b("A=weather|10,clock|10");
   b.in.keep = 2;

@@ -19,7 +19,7 @@ On the [device page](/using/device-page/)'s Home tab, under the board:
 
 The panel keeps the effect, speed and intensity through a restart, an update or a power cut. It saves them once they have stayed the same for 2 seconds, so a slider you drag is saved where you let go. **Reboot** and an update keep a change made just before them too; a power cut in those 2 seconds brings back the one before. The palette starts over on your team's colors. After a crash or a freeze the effect is **Matrix**, in case yours caused it; yours is back after the next normal restart, or when you pick it.
 
-Press play to go on with the rest of the list, or tap the picture of the **Scoreboard** to get the board back. **Brightness**, **Panel on** and the [night schedule](/using/brightness-and-clock/#night-schedule) work on an effect the same as on the board.
+Press play to go on with the rest of the list, or tap the picture of the **Scoreboard** (add it if it isn't in the list) to get the board back. **Brightness**, **Panel on** and the [night schedule](/using/brightness-and-clock/#night-schedule) work on an effect the same as on the board.
 
 In [Home Assistant](/using/home-assistant/), **Select Page** has the same **Effects** option, **Page Next** and **Page Previous** step through it, and **Effect**, **Effect Palette**, **Effect Speed** and **Effect Intensity** set the pattern, so an automation can put a pattern up for a party and the Scoreboard back at bedtime. In the [Game Day app](/get-started/the-app/), the same controls show under **Showing** when it is on **Effects**.
 
@@ -35,7 +35,7 @@ Pick any other palette and the effect keeps it until the panel restarts. Every r
 
 The panel can play an effect by itself whenever no game of yours is on, and go back to the scoreboard for the next one. It's off on a new panel. To turn it on:
 
-1. Keep **Effects** up and pick the effect, palette, speed and intensity you want (see [Turning it on](#turning-it-on)). Then take everything but the **Scoreboard** out of the list.
+1. Keep **Effects** up and pick the effect, palette, speed and intensity you want (see [Turning it on](#turning-it-on)). Then add the **Scoreboard** if it isn't in the list, and take everything else out.
 2. On the device page's Display tab, under **Schedule**, set **After the game** to **Show effects**.
 
 From then on, once your game's final has been up a while (30 minutes, 10 for baseball), the panel switches **Showing** to **Effects** and plays that effect. It does the same whenever no game of your team or your favorites is on and the next one isn't close, so a panel with no game coming up for months plays it instead of the off-season clock and "No upcoming game". It goes back to the scoreboard by itself:

@@ -666,7 +666,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       if (s.rots.playing == 0)
         break;
       if (op.kind == SetKind::ROT_HOLD && op.value == 0) {
-        rot_release(s.rots.list[0], s.rot);
+        rot_release(s.rots.list[0], s.rot, s.rot.game);
         s.rots.held = 0;
         break;
       }
