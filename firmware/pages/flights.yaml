@@ -11,9 +11,13 @@
 # faces a way, kept until another is clearly nearer. A frame is pixels on one
 # canvas and up to kF1Texts lines of text on labels over it, as the F1 page's
 # is (components/gameday/racing_page.h); gd_fl_draw makes both the first time
-# a plane shows, the size of the screen, in PSRAM. Between reads the planes
-# move on by dead reckoning. With no plane the page is a message
-# (components/gameday/flights_page.h).
+# a plane shows, the canvas on the screen's picture in PSRAM, which the
+# Weather page's sky shares (components/gameday/screen_picture.h); each frame
+# sends the screen only the rows of the picture that changed. Between reads
+# the planes move on by dead reckoning. With no plane the page is a message
+# (components/gameday/flights_page.h). While the screen is dark LVGL is
+# paused and nothing is drawn; the first frame is drawn as the screen lights
+# again.
 #
 # Picked under Showing, Flights stays up through restarts and power cuts
 # (gd_fl_pinned) until somebody picks something else there, as the Smart
@@ -79,12 +83,16 @@ script:
             uint32_t rgb;
             bool shown;
           };
-          // The canvas, its pixels, the frame, the labels and their last
-          // state, made once and kept in PSRAM: nothing of them is in the
-          // page's widgets, so a panel that never shows Flights pays nothing.
+          // The canvas, the frame, the labels and their last state, made
+          // once and kept in PSRAM, and the canvas shows the screen's
+          // picture (screen_picture.h; the Weather page's sky draws in it
+          // too): nothing of them is in the page's widgets, so a panel that
+          // never shows Flights pays nothing.
           struct Keep {
             ::espn::F1Frame frame;
-            lv_draw_buf_t buf;
+            // The weather in place of an empty sky (flempty 1)
+            ::espn::WxPageView wx;
+            ::espn::WxsTexts wx_texts;
             lv_obj_t *canvas;
             Was was[::espn::kF1Texts];
             lv_obj_t *label[::espn::kF1Texts];
@@ -94,12 +102,10 @@ script:
           lv_obj_t *msg = id(gd_fl_msg);
           if (keep == nullptr) {
             keep = new (::espn::psram_alloc(sizeof(Keep))) Keep();
-            const uint32_t size = LV_DRAW_BUF_SIZE(W, H, LV_COLOR_FORMAT_RGB565);
-            lv_draw_buf_init(&keep->buf, W, H, LV_COLOR_FORMAT_RGB565, 0, ::espn::psram_alloc(size), size);
-            lv_draw_buf_set_flag(&keep->buf, LV_IMAGE_FLAGS_MODIFIABLE);
+            lv_draw_buf_t *buf = gameday::screen_picture();
             lv_obj_t *page = lv_obj_get_parent(msg);
             keep->canvas = lv_canvas_create(page);
-            lv_canvas_set_draw_buf(keep->canvas, &keep->buf);
+            lv_canvas_set_draw_buf(keep->canvas, buf);
             lv_obj_set_pos(keep->canvas, 0, 0);
             lv_obj_add_flag(keep->canvas, LV_OBJ_FLAG_HIDDEN);
             for (uint8_t i = 0; i < ::espn::kF1Texts; i++) {
@@ -110,8 +116,8 @@ script:
               keep->label[i] = l;
             }
             ::espn::F1Frame &f = keep->frame;
-            f.px = (uint16_t *) keep->buf.data;
-            f.stride = (int) (keep->buf.header.stride / 2);
+            f.px = (uint16_t *) buf->data;
+            f.stride = (int) (buf->header.stride / 2);
             f.w = (int) W;
             f.h = (int) H;
             // The message sits in the middle of a taller screen
@@ -120,18 +126,62 @@ script:
           }
           ::espn::F1Frame &f = keep->frame;
           ::espn::FlView v;
-          const bool up = id(gameday_ctl).flights_draw(v, f);
-          if (!up)
-            f.nt = 0;
+          bool up = id(gameday_ctl).flights_draw(v, f);
+          bool wx = false;
+          if (v.weather) {
+            // No plane within the distance and the weather picked for it:
+            // the Weather page's look and texts, drawn into this canvas as
+            // pages/weather.yaml draws them; its message if it has no sky.
+            ::espn::WxPageView &wv = keep->wx;
+            id(gameday_ctl).weather_view(wv, (int) W, (int) H);
+            wx = wv.screen == ::espn::WxPageScreen::SKY;
+            if (wx) {
+              ::espn::WxsTexts &tx = keep->wx_texts;
+              ::espn::wx_page_draw(f, wv, millis(), tx);
+              const lv_font_t *wf[5] = {id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(),
+                                        id(spleen_16)->get_lv_font(), id(spleen_24)->get_lv_font(),
+                                        id(spleen_32)->get_lv_font()};
+              lv_layer_t layer;
+              lv_canvas_init_layer(keep->canvas, &layer);
+              for (uint8_t i = 0; i < tx.n; i++) {
+                const ::espn::WxsText &t = tx.t[i];
+                lv_draw_label_dsc_t d;
+                lv_draw_label_dsc_init(&d);
+                d.font = wf[(uint8_t) t.font % 5];
+                d.text = t.s;
+                d.flag = LV_TEXT_FLAG_EXPAND;
+                const int32_t tw = ::espn::wxs_text_w(t.s, t.font), th = ::espn::wxs_cell_h(t.font);
+                if (t.outlined) {
+                  d.color = lv_color_hex(t.edge);
+                  for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++) {
+                      if (dx == 0 && dy == 0)
+                        continue;
+                      lv_area_t a = {t.x + dx, t.y + dy, t.x + dx + tw, t.y + dy + th - 1};
+                      lv_draw_label(&layer, &d, &a);
+                    }
+                }
+                d.color = lv_color_hex(t.rgb);
+                lv_area_t a = {t.x, t.y, t.x + tw, t.y + th - 1};
+                lv_draw_label(&layer, &d, &a);
+              }
+              gameday::screen_picture_finish_layer(keep->canvas, &layer);
+            }
+          }
+          if (!up || wx)
+            f.nt = 0;  // the weather's texts are in the canvas
+          up = up || wx;
           if (up != keep->up) {
             keep->up = up;
             lv_obj_set_hidden(keep->canvas, !up);
             lv_obj_set_hidden(msg, up);
           }
           if (up) {
-            lv_obj_invalidate(keep->canvas);
+            gameday::screen_picture_send(keep->canvas);
           } else {
-            // The title in the biggest font it fits in on one line
+            // The title in the biggest font it fits in on one line. A font
+            // is set only when it changes: LVGL redraws the label on every
+            // set. Width and place compare on their own.
             const bool wide = W >= 128;
             const lv_font_t *f8 = id(spleen_8)->get_lv_font();
             const lv_font_t *f12 = id(spleen_12)->get_lv_font();
@@ -139,7 +189,8 @@ script:
             const bool fits = (int32_t) strlen(v.title) * (wide ? 8 : 6) <= W;
             const lv_font_t *tf = wide ? (fits ? f16 : f12) : (fits ? f12 : f8);
             auto line = [W](lv_obj_t *l, const lv_font_t *font, int32_t y, const char *t) {
-              lv_obj_set_style_text_font(l, font, 0);
+              if (lv_obj_get_style_text_font(l, LV_PART_MAIN) != font)
+                lv_obj_set_style_text_font(l, font, 0);
               lv_obj_set_width(l, W);
               lv_obj_set_pos(l, 0, y);
               if (strcmp(lv_label_get_text(l), t) != 0)
@@ -190,17 +241,30 @@ script:
           }
 
 interval:
-  # Five frames a second while the page is up: the planes move on between
-  # reads, and what turns or crosses in a look moves
+  # Five frames a second while the page is up and the screen lit: the planes
+  # move on between reads, and what turns or crosses in a look moves. A dark
+  # screen has LVGL paused (pages/guard.yaml), so no frame is drawn.
   - interval: 200ms
     then:
-      - lambda: |-
-          // current_option() is empty, with a null c_str(), before the first page
-          const auto cur = id(page_manager).current_option();
-          if (!cur.empty() && strcmp(cur.c_str(), "Flights") == 0)
-            id(gd_fl_draw).execute();
+      - if:
+          condition:
+            not:
+              lvgl.is_paused:
+          then:
+            - lambda: |-
+                // current_option() is empty, with a null c_str(), before the first page
+                const auto cur = id(page_manager).current_option();
+                if (!cur.empty() && strcmp(cur.c_str(), "Flights") == 0)
+                  id(gd_fl_draw).execute();
 
 lvgl:
+  # The screen lit again: a fresh frame before LVGL redraws the whole screen,
+  # not the planes from before it went dark
+  on_resume:
+    - lambda: |-
+        const auto cur = id(page_manager).current_option();
+        if (!cur.empty() && strcmp(cur.c_str(), "Flights") == 0)
+          id(gd_fl_draw).execute();
   pages:
     - id: gd_fl_page
       bg_color: 0x000000
@@ -251,12 +315,15 @@ gameday:
               const char *page = cur.empty() ? "" : cur.c_str();
               const bool on_fl = strcmp(page, "Flights") == 0;
               const bool on_board = strcmp(page, "Scoreboard") == 0;
-              if (id(gameday_ctl).flights_between()) {
-                if (on_board) {
+              switch (::espn::after_game_move(id(gameday_ctl).flights_between(), on_board, on_fl, id(gd_fl_pinned))) {
+                case ::espn::AfterMove::UP:
                   ::espn::fl_flags().own_change = true;
                   id(page_manager).show_page("gd_fl_page");
-                }
-              } else if (on_fl && !id(gd_fl_pinned)) {
-                ::espn::fl_flags().own_change = true;
-                id(page_manager).show_page("gameday_live");
+                  break;
+                case ::espn::AfterMove::DOWN:
+                  ::espn::fl_flags().own_change = true;
+                  id(page_manager).show_page("gameday_live");
+                  break;
+                case ::espn::AfterMove::NONE:
+                  break;
               }

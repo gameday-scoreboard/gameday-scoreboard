@@ -31,10 +31,11 @@
 // 15 minutes in gameday-common.yaml run out, is back on the saved networks.
 // Joining a network ends setup mode without a restart (note_connected()).
 //
-// A new password for a saved network, from a setup that restarted before it
-// connected, is tried first that boot but not saved over the one that
-// worked: after PENDING_MS with no connection the panel goes back to the
-// saved password (wifi_list::merge_slot()).
+// A new network or a new password for a saved one, from a setup that
+// restarted before it connected, is tried first that boot but not saved
+// until it connects: after PENDING_MS with no connection the panel goes back
+// to the saved networks (wifi_list::merge_slot()). A panel with none saved
+// takes the slot's network as its list, as before.
 //
 // A setup from the app narrows the live list to the new network the way
 // ESPHome always did; a failed one hands the whole list back (reapply(),
@@ -49,10 +50,15 @@
 // without joining it (add()). It goes second in the list and is tried the
 // next time the panel looks for a network. When a scan shows it in range,
 // switch_to() joins it now: the live list narrows to it the way a setup from
-// the app does, and if it has not connected after SWITCH_MS the whole list
-// goes back and the panel rejoins the network it was on. The page asks for a
+// the app does, and if it has not connected after SWITCH_MS the panel
+// rejoins the network it was on. The page asks for a
 // scan when its Add network form opens and lists what it finds (nearby()),
 // so a name can be picked rather than typed.
+//
+// A switch that fails goes back to the network the panel was on, alone, and
+// the whole list comes back once it has rejoined it or after FALLBACK_MS
+// (switch_timeout_() says why not the whole list at once), unless a setup
+// from the app has the live list by then (fallback_timeout_()).
 
 #include <array>
 #include <atomic>
@@ -66,6 +72,9 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/preferences.h"
 
+#include "hotspot_key.h"
+#include "hotspot_try.h"
+#include "lost_reason.h"
 #include "network_list.h"
 #include "setup_network.h"
 #include "setup_window.h"
@@ -108,6 +117,7 @@ enum class AddResult {
 
 class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
  public:
+  SavedNetworks();
   void setup() override;
   void dump_config() override;
   // Right after the Wi-Fi component (setup_priority::WIFI), which loads
@@ -179,17 +189,43 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   size_t count();
   static constexpr size_t max() { return MAX_NETWORKS; }
   // Hands the whole saved list to the Wi-Fi component again, after something
-  // narrowed it to one network. Main loop only.
-  void reapply();
+  // narrowed it to one network. False when it left the live list as it was:
+  // in setup, during a failed switch's fallback, or with nothing saved.
+  // Main loop only.
+  bool reapply();
   // The hotspot page's Save: into ESPHome's slot and the live list, as
   // ESPHome's own page does, and if the panel is not on Wi-Fi PENDING_MS
   // later the saved networks go back in memory. False, saving nothing, for a
   // blank name or a name or password too long to keep. Safe from the HTTP
   // task; the save runs on the main loop.
   bool hotspot_save(const std::string &ssid, const std::string &password);
+  // What the hotspot page shows on a panel with a saved network to get back
+  // on (components/gameday/hotspot_page.h).
+  struct HotspotFix {
+    bool active;  // false on a new panel and in setup after "Reset Wi-Fi"
+    wifi_list::TryState state;
+    char ssid[wifi_list::SSID_SIZE];  // the network tried or joined, else the first saved one
+  };
+  // from_page: the page that waits for the join is asking. Safe from the HTTP
+  // task.
+  HotspotFix hotspot_fix(bool from_page);
+  // A join was refused over its password. For the network typed on the hotspot
+  // page, the first one has it tried again at once and the second ends its
+  // minute early. Called on the event task.
+  void note_password_refused();
+  // ESPHome takes the hotspot down as the panel joins. True when it stays up
+  // a little longer, for the page to say so; end_hotspot_hold_() takes it down
+  // then. Main loop only (hotspot_hold.cpp).
+  bool hold_hotspot();
+  bool hotspot_held() const { return this->hotspot_held_; }
+  // The setup hotspot's password (hotspot_key.h) for this outage, or for the
+  // next one while the panel is on Wi-Fi. Blank on a new panel and one in
+  // setup after "Reset Wi-Fi", whose hotspot is open. The Lost Wi-Fi screen
+  // shows it (pages/boot.yaml). Main loop only.
+  const char *hotspot_password() const { return this->hotspot_key_; }
 
-  // How long a new password for a saved network gets before the panel goes
-  // back to the one that worked.
+  // How long a network or password from the slot that has not connected
+  // gets before the panel goes back to the saved networks.
   static constexpr uint32_t PENDING_MS = 60000;
   // How long switch_to() gives the new network, as long as the app gets.
   static constexpr uint32_t SWITCH_MS = 30000;
@@ -203,20 +239,35 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   static constexpr size_t MAX_SCANNED = 24;
   // How long switch_failed() names a network that would not join.
   static constexpr uint32_t FAILED_MS = 120000;
+  // How long a failed switch gives the network the panel was on, alone,
+  // before the whole list goes back. Rejoining a network in range takes a
+  // few seconds; the offline restart in gameday-common.yaml runs a minute
+  // after the switch gave up.
+  static constexpr uint32_t FALLBACK_MS = 20000;
+  // The longest a rejoin that only changed the order waits to be saved.
+  static constexpr uint32_t ORDER_SAVE_MS = 60 * 60 * 1000;
 
  protected:
-  void apply_();  // hands the list to the Wi-Fi component; main loop only
+  bool apply_();  // hands the list to the Wi-Fi component (false: nothing saved); main loop only
+  bool app_gave_up_();  // improv_ble's hand-back after a failed setup; main loop only
   void save_();   // main loop only
+  // note_connected() once it knows the network the driver joined.
+  void note_joined_(const std::string &ssid, const std::string &password);
   void pending_timeout_();
   void leave_(const std::string &ssid);  // main loop only
   void end_scan_();  // a scan of scan()'s is over; main loop only
+  void forget_scan_later_();  // scanned_ms_ back to 0 SEEN_MS from now; main loop only
   // Puts a scan's networks in scanned_; under mutex_.
   void fill_scanned_(const wifi::wifi_scan_vector_t<wifi::WiFiScanResult> &results);
   // The network the panel is on, read from the driver; blank when on none.
   // Safe from the HTTP task.
   std::array<char, wifi::SSID_BUFFER_SIZE> connected_ssid_() const;
   void switch_timeout_();
+  void fallback_timeout_();
+  wifi::WiFiAP fallback_ap_();  // fallback_to_ for set_sta(); main loop only
   void hotspot_timeout_();
+  void hotspot_try_again_();
+  void end_hotspot_hold_();  // main loop only
 
   NetworkList list_{};
   // A new password for a saved network, tried first this boot and stored
@@ -225,8 +276,23 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   std::mutex mutex_;
   ESPPreferenceObject pref_;
   ESPPreferenceObject setup_pref_;
+  // Never saved: it is gone at the next join or restart. Main loop only.
+  wifi_list::HotspotKey hotspot_key_{};
+  void new_hotspot_key_();  // makes one and hands it to the Wi-Fi component's hotspot
   // Set and cleared on the main loop; switch_to() reads it on the HTTP task.
   std::atomic<bool> in_setup_{false};
+  // The hotspot page saved a network while a setup from the app ran, and
+  // nothing has joined since (app_gave_up_()). Main loop only.
+  bool hotspot_during_app_{false};
+  // Under mutex_: the HTTP task starts a try and reads it, the event task
+  // counts refusals and the main loop ends it. In PSRAM, made once.
+  wifi_list::HotspotTry &try_;
+  // The hotspot is up past its join. Written on the main loop, read on the
+  // HTTP task.
+  std::atomic<bool> hotspot_held_{false};
+  // list_'s order differs from flash and a save is due within
+  // ORDER_SAVE_MS. Main loop only.
+  bool order_unsaved_{false};
   // What the last scan found, one entry per name, strongest first, under
   // mutex_, and millis() when it finished. Fixed, so a scan never allocates.
   std::array<Nearby, MAX_SCANNED> scanned_{};
@@ -235,10 +301,17 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   std::atomic<bool> scanning_{false};
   std::atomic<bool> switching_{false};
   std::atomic<bool> switch_grace_{false};  // switch_timeout_() gave the extra time
-  // The network being switched to, and the one that would not join; both
-  // under mutex_.
+  // A failed switch has narrowed the live list to switch_from_ until the
+  // panel rejoins it or FALLBACK_MS pass. Set and cleared on the main loop;
+  // add() reads it on the HTTP task.
+  std::atomic<bool> falling_back_{false};
+  // The network being switched to, the one the panel left for it, the one
+  // that would not join, and the one a failed switch is going back to; all
+  // four under mutex_.
   wifi_list::Network switch_to_{};
+  wifi_list::Network switch_from_{};
   wifi_list::Network switch_failed_{};
+  wifi_list::Network fallback_to_{};
   std::atomic<uint32_t> switch_failed_ms_{0};
 };
 

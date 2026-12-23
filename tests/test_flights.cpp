@@ -11,7 +11,9 @@
 
 #include "flights.h"
 #include "flights_looks.h"
+#include "flights_iss.h"
 #include "flights_page.h"
+#include "health.h"
 
 using namespace espn;
 
@@ -61,6 +63,65 @@ static int find_hex(const Sky &s, const char *hex) {
   return -1;
 }
 
+// The page coming up after a long time down forgets the reads from before:
+// their millis() stamps come round again 49.7 days on and would read as
+// fresh (in.fresh, fl_due_'s adsb.lol gap). The time down is 64-bit.
+static void test_up_forgets() {
+  const uint32_t read = 0xFFFF0000u;           // the last read, just before the wrap
+  const uint64_t down = (uint64_t) read + 5000;  // the page went down 5 s later
+  // Back after 20 s: the read is still fresh and kept.
+  CHECK(!fl_up_forgets(down, down + 20000));
+  CHECK(!fl_up_forgets(down, down + kFlStaleMs - 1));
+  CHECK(fl_up_forgets(down, down + kFlStaleMs));
+  // Back 49.7 days later, a minute past the read's millis(): the 32-bit sum
+  // calls it fresh, the 64-bit time down forgets it.
+  const uint64_t up = (uint64_t) read + (1ull << 32) + 60000;
+  const uint32_t now = (uint32_t) up;
+  CHECK(now - read < kFlStaleMs);
+  CHECK(fl_up_forgets(down, up));
+}
+
+// Back after a day or more, it forgets the waits after old failures too. An
+// hour's adsb.lol wait that began just before millis() came round would run
+// again 49.7 days on: the page would show the old error with its wait_s and
+// skip the reads.
+static void test_up_forgets_wait() {
+  const uint32_t fail = 0xFFFF0000u;
+  uint32_t fail_ms = fail, backoff_ms = 3600u * 1000;
+  Backoff streak;
+  streak.fail(true, 0, 0);  // refused, as a 429 is
+  const uint64_t down = (uint64_t) fail + 5000;
+  // Back 5 minutes after the failure, the hour's wait is still running and
+  // is kept, though the reads are forgotten: 3,600 - 300 = 3,300 s left.
+  const uint64_t soon = (uint64_t) fail + 300000;
+  CHECK(fl_up_forgets(down, soon));
+  CHECK(!fl_up_forgets_waits(down, soon));
+  CHECK_EQ(backoff_wait_s(fail_ms, backoff_ms, (uint32_t) soon), 3300u);
+  CHECK(!iss_read_due((uint32_t) soon, 0, kIssFarMs, fail_ms, backoff_ms));
+  // A day's limit, the longest wait, ends before the waits are forgotten:
+  // down 24 hours and 10 minutes (a 2-minute read still running when the
+  // page went down and 8 more to spare).
+  CHECK_EQ(kFlWaitsForgetMs, 24u * 3600 * 1000 + 600u * 1000);
+  CHECK(!fl_up_forgets_waits(down, down + 24ull * 3600 * 1000));
+  CHECK(fl_up_forgets_waits(down, down + 24ull * 3600 * 1000 + 600u * 1000));
+  const uint64_t up = (uint64_t) fail + (1ull << 32) + 60000;  // a minute past the failure's millis()
+  const uint32_t now = (uint32_t) up;
+  CHECK(fl_up_forgets_waits(down, up));
+  // Kept, the wait reads as a minute old: 3,600 - 60 = 3,540 s left, and
+  // no read is due (the same test as fl_due_'s and the Space Station's).
+  CHECK_EQ(backoff_wait_s(fail_ms, backoff_ms, now), 3540u);
+  CHECK(!iss_read_due(now, 0, kIssFarMs, fail_ms, backoff_ms));
+  fl_forget_wait(fail_ms, backoff_ms, streak);
+  CHECK_EQ(fail_ms, 0u);
+  CHECK_EQ(backoff_wait_s(fail_ms, backoff_ms, now), 0u);
+  CHECK(iss_read_due(now, 0, kIssFarMs, fail_ms, backoff_ms));
+  CHECK_EQ((int) streak.streak, 0);
+  CHECK(!streak.throttled);
+  // The next failure waits as a first one does, not the refusal's longer one.
+  Backoff first;
+  CHECK_EQ(streak.fail(false, 0, 7), first.fail(false, 0, 7));
+}
+
 static void test_urls() {
   CHECK_STR(point_url(32.95457, -97.01501, 25), "https://api.adsb.lol/v2/point/32.95/-97.02/25");
   CHECK_STR(point_url(-0.001, 0.004, 5), "https://api.adsb.lol/v2/point/0.00/0.00/5");
@@ -90,6 +151,15 @@ static void test_urls() {
             "http://192.168.1.50/tar1090/data/aircraft.json");
   CHECK_STR(receiver_url("http://10.0.0.5:8504/?icao=a1b2c3#map"), "http://10.0.0.5:8504/tar1090/data/aircraft.json");
   CHECK_STR(receiver_url("http://10.0.0.5//"), "http://10.0.0.5/tar1090/data/aircraft.json");
+  // A page file on the end: dump1090's map, tar1090's own page, and a map at
+  // the top of its port
+  CHECK_STR(receiver_url("http://192.168.1.50/dump1090/gmap.html"), "http://192.168.1.50/dump1090/data/aircraft.json");
+  CHECK_STR(receiver_url("192.168.1.50/tar1090/index.html"), "http://192.168.1.50/tar1090/data/aircraft.json");
+  CHECK_STR(receiver_url("http://192.168.1.50/tar1090/index.html?icao=a1b2c3"),
+            "http://192.168.1.50/tar1090/data/aircraft.json");
+  CHECK_STR(receiver_url("http://192.168.1.50:8080/index.html"), "http://192.168.1.50:8080/data/aircraft.json");
+  CHECK_STR(receiver_url("http://192.168.1.50:8080/GMAP.HTM"), "http://192.168.1.50:8080/data/aircraft.json");
+  CHECK_STR(receiver_url("adsb.html"), "http://adsb.html/tar1090/data/aircraft.json");
   CHECK_STR(receiver_url(""), "");
   CHECK_STR(receiver_url("   "), "");
   CHECK_STR(receiver_url("my pi"), "");
@@ -236,6 +306,88 @@ static void test_sky_receiver() {
   StringSource rsrc(route);
   Route r;
   CHECK(parse_route_from(rsrc, r) && r.found);
+}
+
+// The far read over DFW at midday on a weekday: 132 planes in the reply.
+// The figures come from the fixture itself (a script counting the planes
+// with a position within 50 mi, and the nearest one in the air).
+static void test_sky_far_busy() {
+  std::string json = slurp("fixtures/flights_adsblol_point_dfw43.json");
+  Sky s;
+  CHECK(parse_sky(json, 32.90f, -97.04f, fl_far_km(kFlRadiusDefault, false), s));
+  CHECK_EQ((int) s.heard, 132);
+  CHECK_EQ((int) s.airborne, 97);
+  CHECK_EQ((int) s.n, (int) kSkyMax);
+  for (int i = 0; i < s.n; i++) {
+    CHECK(!s.p[i].ground);
+    if (i > 0)
+      CHECK(s.p[i - 1].dist_km <= s.p[i].dist_km);
+  }
+  CHECK_STR(s.p[0].hex, "a2da59");
+  CHECK_STR(s.p[0].call, "ENY3362");
+
+  // Cut off part way: false, and the last read stays.
+  Sky keep = s;
+  std::string cut = json.substr(0, json.size() / 2);
+  CHECK(!parse_sky(cut, 32.90f, -97.04f, fl_far_km(kFlRadiusDefault, false), s));
+  CHECK_EQ((int) s.n, (int) keep.n);
+  CHECK_EQ((int) s.heard, (int) keep.heard);
+  CHECK_STR(s.p[0].hex, keep.p[0].hex);
+}
+
+// The list streams in one plane at a time; these read as the whole document
+// did through ArduinoJson.
+static void test_sky_keys() {
+  const std::string a = R"({"hex":"aaaaaa","lat":32.9,"lon":-97.04,"alt_baro":1000,"seen_pos":0})";
+  const std::string b = R"({"hex":"bbbbbb","lat":32.91,"lon":-97.04,"alt_baro":2000,"seen_pos":0})";
+  auto one = [](std::string json, const char *hex) {
+    Sky s;
+    bool ok = parse_sky(json, 32.9f, -97.04f, 25.0f, s);
+    CHECK(ok);
+    CHECK_EQ((int) s.n, 1);
+    if (ok && s.n == 1)
+      CHECK_STR(s.p[0].hex, hex);
+  };
+  auto none = [](std::string json) {
+    Sky s;
+    CHECK(!parse_sky(json, 32.9f, -97.04f, 25.0f, s));
+  };
+  // "ac" wins over "aircraft" in either order.
+  one(R"({"aircraft":[)" + a + R"(],"ac":[)" + b + "]}", "bbbbbb");
+  one(R"({"ac":[)" + b + R"(],"aircraft":[)" + a + "]}", "bbbbbb");
+  // A later key replaces an earlier one, a list or not.
+  one(R"({"ac":[)" + a + R"(],"ac":[)" + b + "]}", "bbbbbb");
+  none(R"({"ac":[)" + a + R"(],"ac":7})");
+  none(R"({"aircraft":[)" + a + R"(],"aircraft":null})");
+  one(R"({"ac":null,"aircraft":[)" + a + "]}", "aaaaaa");
+  // Escaped keys read as the text they stand for, and a key without quotes
+  // as itself; a longer key that only starts with "aircraft" is neither.
+  // JSON's backslash-u escape, built from a backslash and "u00".
+  const std::string esc = std::string(1, '\\') + "u00";
+  one(R"({"a)" + esc + R"(63":[)" + a + "]}", "aaaaaa");
+  one(R"({")" + esc + R"(61ircraft":[)" + a + "]}", "aaaaaa");
+  none(R"({")" + esc + R"(61ircraftXX":[)" + a + "]}");
+  one("{ac:[" + a + "]}", "aaaaaa");
+  // What isn't a plane in the list is passed over.
+  {
+    Sky s;
+    std::string mixed = R"({"ac":[)" + a + R"(,7,"x",[1],null,)" + b + "]}";
+    CHECK(parse_sky(mixed, 32.9f, -97.04f, 25.0f, s));
+    CHECK_EQ((int) s.n, 2);
+  }
+  // Nested too deep, in a plane or a key the read skips: false, as before.
+  none(R"({"ac":[{"x":[[[[[[[[[[1]]]]]]]]]],)" + a.substr(1) + "]}");
+  none(R"({"y":[[[[[[[[[[[1]]]]]]]]]]],"ac":[)" + a + "]}");
+  one(R"({"ac":[{"x":[[[[[1]]]]],)" + a.substr(1) + "]}", "aaaaaa");
+  // Cut off after the list: false. ArduinoJson takes a comma before the
+  // closing bracket, and so does the walk.
+  none(R"({"ac":[)" + a + "]");
+  none(R"({"ac":[])");
+  one(R"({"ac":[)" + a + ",]}", "aaaaaa");
+  // An object where the list goes, or no object at all.
+  none(R"({"ac":{}})");
+  none("[]");
+  none("");
 }
 
 static void test_routes() {
@@ -406,49 +558,87 @@ static Sky sky_of(std::initializer_list<Plane> planes) {
   return s;
 }
 
+// A plane dist_km out at alt_ft, not moving.
+static Plane up(const char *hex, float dist_km, int32_t alt_ft, float brg_deg = 0) {
+  Plane p = at(hex, dist_km, brg_deg);
+  p.alt_ft = alt_ft;
+  return p;
+}
+
 static void test_pick() {
-  CHECK(facing_ok(123, 0));
-  CHECK(facing_ok(0, 1));
-  CHECK(facing_ok(60, 1));
-  CHECK(!facing_ok(61, 1));
-  CHECK(facing_ok(300, 1));
-  CHECK(!facing_ok(299, 1));
-  CHECK(facing_ok(180, 5));
-  CHECK(facing_ok(260, 7));
-  CHECK(!facing_ok(90, 7));
-
   Sky empty;
-  CHECK_EQ(pick_card(empty, "", 0), -1);
-  CHECK_EQ(pick_card(empty, "abc", 3), -1);
+  CHECK_EQ(pick_card(empty, ""), -1);
+  CHECK_EQ(pick_card(empty, "abc"), -1);
 
-  // Keeps the current plane against one only a little nearer.
-  Sky s = sky_of({at("b", 4.5f, 10), at("a", 5, 20)});
-  CHECK_EQ(pick_card(s, nullptr, 0), 0);
-  CHECK_EQ(pick_card(s, "", 0), 0);
-  CHECK_EQ(pick_card(s, "a", 0), 1);
-  // Nearer by more than 25% and 1 km: switches.
-  s = sky_of({at("b", 3.5f, 10), at("a", 5, 20)});
-  CHECK_EQ(pick_card(s, "a", 0), 0);
-  // Far out, 25% is the margin: 20 km against 16 stays, against 14 switches.
-  s = sky_of({at("b", 16, 10), at("a", 20, 20)});
-  CHECK_EQ(pick_card(s, "a", 0), 1);
-  s = sky_of({at("b", 14, 10), at("a", 20, 20)});
-  CHECK_EQ(pick_card(s, "a", 0), 0);
-  // Close in, the 1 km floor: 2 km against 1.2 stays.
-  s = sky_of({at("b", 1.2f, 10), at("a", 2, 20)});
-  CHECK_EQ(pick_card(s, "a", 0), 1);
-  // The current plane left the read: the nearest.
-  CHECK_EQ(pick_card(s, "gone", 0), 0);
+  // How high: 10,000 ft (3.048 km) at 3.048 km out is 45 degrees.
+  CHECK_NEAR(plane_elev_deg(up("a", 3.048f, 10000)), 45.0, 0.01);
+  Plane g = up("g", 1, 0);
+  g.ground = true;
+  CHECK_NEAR(plane_elev_deg(g), -90.0, 0.01);
+  CHECK_NEAR(plane_elev_deg(at("n", 1, 0)), -90.0, 0.01);  // no altitude
 
-  // Facing: the window looks north, so the plane to the north gets the card
-  // though one to the south is nearer.
-  s = sky_of({at("s", 3, 180), at("n", 8, 10)});
-  CHECK_EQ(pick_card(s, "", 1), 1);
-  CHECK_EQ(pick_card(s, "", 5), 0);
-  // Nothing in view to the east: the nearest overall.
-  CHECK_EQ(pick_card(s, "", 3), 0);
-  // The current plane out of view gives way.
-  CHECK_EQ(pick_card(s, "s", 1), 1);
+  // The highest in the sky wins, not the nearest: 10,000 ft at 10 km (17
+  // degrees) over 2,000 ft at 3 km (11.5), and either over a plane on the
+  // ground next door.
+  Sky s = sky_of({g, up("low", 3, 2000), up("high", 10, 10000)});
+  CHECK_EQ(pick_card(s, nullptr), 2);
+  CHECK_EQ(pick_card(s, ""), 2);
+  // The current plane stays against one under 5 degrees higher...
+  s = sky_of({up("a", 10, 10000), up("cur", 3, 1800)});  // 17 against 10.4
+  CHECK_EQ(pick_card(s, "cur"), 0);
+  s = sky_of({up("a", 10, 7000), up("cur", 3, 1800)});  // 12 against 10.4
+  CHECK_EQ(pick_card(s, "cur"), 1);
+  // ...and the highest takes over when the current one left the read.
+  CHECK_EQ(pick_card(s, "gone"), 0);
+
+  // About to pass overhead jumps the line: 8 km south, heading north at
+  // 300 kt, low (6.5 degrees), against one at 40 degrees that has the card.
+  Plane over = up("over", 8, 3000, 180);
+  over.track = 0;
+  over.gs_kt = 300;
+  s = sky_of({up("top", 4, 11000), over});
+  CHECK_EQ(pick_card(s, nullptr), 1);
+  CHECK_EQ(pick_card(s, "top"), 1);
+
+  // A rare plane goes first when rare planes are on, even low and far.
+  Plane mil = up("mil", 30, 3000);
+  mil.military = 1;
+  s = sky_of({up("top", 4, 11000), over, mil});
+  CHECK_EQ(pick_card(s, nullptr, FlRareMode::ON_FLIGHTS), 2);
+  CHECK_EQ(pick_card(s, "top", FlRareMode::ON_FLIGHTS), 2);
+  CHECK_EQ(pick_card(s, nullptr, FlRareMode::OFF), 1);
+  // Notable ones count only for Notable.
+  Plane gov = up("gov", 30, 3000);
+  gov.interesting = 1;
+  Plane big = up("big", 30, 3000);
+  snprintf(big.type, sizeof(big.type), "A388");
+  s = sky_of({up("top", 4, 11000), gov});
+  CHECK_EQ(pick_card(s, nullptr, FlRareMode::ON_FLIGHTS, FlRareKind::NOTABLE), 1);
+  CHECK_EQ(pick_card(s, nullptr, FlRareMode::ON_FLIGHTS, FlRareKind::MILITARY), 0);
+  s = sky_of({up("top", 4, 11000), big});
+  CHECK_EQ(pick_card(s, nullptr, FlRareMode::ON_FLIGHTS), 1);
+  CHECK_EQ(pick_card(s, nullptr, FlRareMode::ON_FLIGHTS, FlRareKind::MILITARY), 0);
+
+  // Why a plane is rare.
+  CHECK(plane_rare(mil, FlRareKind::MILITARY) == FlRare::MILITARY);
+  CHECK(plane_rare(gov, FlRareKind::NOTABLE) == FlRare::NOTABLE);
+  CHECK(plane_rare(big, FlRareKind::NOTABLE) == FlRare::TYPE);
+  CHECK(plane_rare(up("x", 3, 3000), FlRareKind::NOTABLE) == FlRare::NONE);
+  mil.ground = true;
+  CHECK(plane_rare(mil, FlRareKind::NOTABLE) == FlRare::NONE);  // on the ground it isn't
+  CHECK_STR(rare_type_line("A388"), "Biggest airliner");
+  CHECK_STR(rare_type_line("C5M"), "C-5 Galaxy");
+  CHECK(rare_type_line("B738") == nullptr);
+  CHECK(rare_type_line("") == nullptr);
+  CHECK(rare_type_line(nullptr) == nullptr);
+
+  // Where to look.
+  char t[24];
+  CHECK_STR(look_text(t, sizeof(t), up("a", 3.048f, 10000, 45), true), "Look up 45\u00B0 NE");
+  CHECK_STR(look_text(t, sizeof(t), up("a", 3.048f, 10000, 45), false), "45\u00B0 NE");
+  CHECK_STR(look_text(t, sizeof(t), up("a", 40, 5000, 225), true), "Low in the SW");
+  CHECK_STR(look_text(t, sizeof(t), up("a", 40, 5000, 225), false), "Low SW");
+  CHECK_EQ(f1_text_w("52\u00B0 NE", F1Font::F8), 6 * 5);
 }
 
 static void test_names() {
@@ -590,6 +780,10 @@ static void test_page() {
   fl_compose(in, empty, -1, nullptr, v);
   CHECK(v.screen == FlScreen::MESSAGE);
   CHECK_STR(v.sub, "Set your town on the device page");
+  in.addr = "gameday-74de74.local";
+  fl_compose(in, empty, -1, nullptr, v);
+  CHECK_STR(v.sub, "Pick your town at gameday-74de74.local");
+  in.addr = nullptr;
 
   in.home = true;
   fl_compose(in, empty, -1, nullptr, v);
@@ -692,30 +886,44 @@ static void test_page() {
 // The owner's pick is the look; with none picked each look has 24 s in turn,
 // the radar first.
 static void test_look_pick() {
-  for (uint32_t ms : {0u, 23999u, 24000u, 100000u}) {
-    CHECK(fl_look_now(1, ms) == FlLook::RADAR);
-    CHECK(fl_look_now(2, ms) == FlLook::SKY);
-    CHECK(fl_look_now(3, ms) == FlLook::BOARD);
-  }
-  CHECK(fl_look_now(0, 0) == FlLook::RADAR);
-  CHECK(fl_look_now(0, 23999) == FlLook::RADAR);
-  CHECK(fl_look_now(0, 24000) == FlLook::SKY);
-  CHECK(fl_look_now(0, 47999) == FlLook::SKY);
-  CHECK(fl_look_now(0, 48000) == FlLook::BOARD);
-  CHECK(fl_look_now(0, 71999) == FlLook::BOARD);
-  CHECK(fl_look_now(0, 72000) == FlLook::RADAR);
-  // 49 days up: millis() about to wrap, 4294967295 / 24000 = 178956, 178956 % 3 = 0
-  CHECK(fl_look_now(0, 4294967295u) == FlLook::RADAR);
+  for (uint32_t ms : {0u, 23999u, 24000u, 100000u})
+    for (bool route : {false, true}) {
+      CHECK(fl_look_now(1, ms, route) == FlLook::RADAR);
+      CHECK(fl_look_now(2, ms, route) == FlLook::SKY);
+      CHECK(fl_look_now(3, ms, route) == FlLook::BOARD);
+      // Picked, the trip stays up with or without a route (the board's card stands in)
+      CHECK(fl_look_now(4, ms, route) == FlLook::TRIP);
+    }
+  // Taking turns without a route: three looks, 24 s each
+  CHECK(fl_look_now(0, 0, false) == FlLook::RADAR);
+  CHECK(fl_look_now(0, 23999, false) == FlLook::RADAR);
+  CHECK(fl_look_now(0, 24000, false) == FlLook::SKY);
+  CHECK(fl_look_now(0, 47999, false) == FlLook::SKY);
+  CHECK(fl_look_now(0, 48000, false) == FlLook::BOARD);
+  CHECK(fl_look_now(0, 71999, false) == FlLook::BOARD);
+  CHECK(fl_look_now(0, 72000, false) == FlLook::RADAR);
+  // With the route known the trip is the fourth turn
+  CHECK(fl_look_now(0, 48000, true) == FlLook::BOARD);
+  CHECK(fl_look_now(0, 72000, true) == FlLook::TRIP);
+  CHECK(fl_look_now(0, 95999, true) == FlLook::TRIP);
+  CHECK(fl_look_now(0, 96000, true) == FlLook::RADAR);
+  // 49 days up: millis() about to wrap, 4294967295 / 24000 = 178956, 178956 % 3 = 0, % 4 = 0
+  CHECK(fl_look_now(0, 4294967295u, false) == FlLook::RADAR);
+  CHECK(fl_look_now(0, 4294967295u, true) == FlLook::RADAR);
   // A pick this firmware doesn't know takes turns
-  CHECK(fl_look_now(4, 24000) == FlLook::SKY);
-  CHECK(fl_look_now(255, 0) == FlLook::RADAR);
+  CHECK(fl_look_now(5, 24000, false) == FlLook::SKY);
+  CHECK(fl_look_now(255, 0, true) == FlLook::RADAR);
 }
 
 int main() {
   test_look_pick();
+  test_up_forgets();
+  test_up_forgets_wait();
   test_urls();
   test_sky_adsblol();
   test_sky_receiver();
+  test_sky_far_busy();
+  test_sky_keys();
   test_routes();
   test_geometry();
   test_cpa();

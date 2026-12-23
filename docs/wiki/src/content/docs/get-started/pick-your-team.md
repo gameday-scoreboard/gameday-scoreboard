@@ -15,16 +15,16 @@ Once the app has put the panel on your Wi-Fi, it opens the panel so you can add 
 
 ## From the device page
 
-1. Open the panel's device page. Hold the button on the controller for about 1.5 seconds and point your phone's camera at the QR code the panel shows. Or type the address shown under the code in a browser on any phone or computer on the same Wi-Fi: the `gameday-xxxxxx.local` name, with your panel's own six characters, or the IP address if your phone won't open a `.local` address.
+1. Open the panel's device page. Hold the button on top of the scoreboard for about 1.5 seconds and point your phone's camera at the QR code the panel shows. Or type the address shown under the code in a browser on any phone or computer on the same Wi-Fi: the `gameday-xxxxxx.local` name, with your panel's own six characters, or the IP address if your phone won't open a `.local` address.
 2. Make sure **Favorite teams** is on, the first of the two cards under the board on the Home tab.
 3. On the Teams tab, under **Favorites**, tap **Add a favorite**.
 4. Pick a league tab and tap a logo, or type in **Search teams** to find a team in any league. Add more if you like, then tap **Done**. On the **PGA**, **LPGA** and **DPWT** tabs there are no logos: search for a golfer by name (see [Golf](/using/golf/)).
 
 The page says **Added the** and the team's name, and the panel switches to it within a few seconds.
 
-On a panel nobody has set up yet, the device page opens with setup over it. Its **Where's home?** screen offers the pro teams near your town in one tap and your state's college teams a tap each, and has **Search for another team**, the same team chooser. See [Set up on the device page](/get-started/setup/#set-up-on-the-device-page).
+On a panel nobody has set up yet, the device page opens with setup over it. Its **Where's home?** screen offers the pro teams near your town in one tap and your state's college teams a tap each, and has **Search for another team**, the same team chooser. **Run setup** under **Setup** on the Device tab opens it again later. See [Set up on the device page](/get-started/setup/#set-up-on-the-device-page).
 
-Lost the page? Hold the button on the controller for about 1.5 seconds and the panel shows the QR code, the address and the IP address again, for 20 seconds.
+Lost the page? Hold the top button for about 1.5 seconds and the panel shows the QR code, the address and the IP address again, for 20 seconds.
 
 ## The leagues
 
@@ -44,6 +44,8 @@ Lost the page? Hold the button on the controller for about 1.5 seconds and the p
 | Premier League (EPL) | Every team |
 | NWSL | Every team |
 | PGA Tour, LPGA, DP World Tour | Golfers, by name. They're pinned on their tour's leaderboard between games. See [Golf](/using/golf/) |
+| F1 | One driver, under **Follow** on the **F1** card on the Teams tab instead of in the team chooser. See [F1](/using/f1/) |
+| UFC | Fighters, by name, on the **UFC** card on the Teams tab instead of in the team chooser. Their bouts show on the UFC page. See [UFC](/using/ufc/#what-you-follow) |
 
 Soccer clubs are followed into their cup competitions too: Premier League clubs into the Champions League, Europa League and Conference League, and MLS clubs into the CONCACAF Champions Cup.
 
@@ -59,8 +61,10 @@ Search on **On now** finds a team that isn't playing today. When nothing on toda
 
 On the device page, each league tab starts with that league's games today, the same way **On now** shows them, with all of its teams under them. **Final** and **Postponed or canceled** start folded; tap the heading to open one. A league with no games today shows just its teams.
 
+The iPhone app's league tabs do the same.
+
 :::note[Coming in the next app update]
-The app's league tabs do the same.
+The Android app's league tabs do the same.
 :::
 
 ## Changes take effect right away
@@ -69,7 +73,7 @@ A new team shows on the panel within a few seconds, with nothing to restart. The
 
 ## Before you pick a team
 
-A panel with no favorites doesn't follow a team. It shows live games, and when nothing is on, the latest final scores and when the next game starts. After it first joins Wi-Fi, the panel says **Next: Pick a team in the Game Day app** once, and after that it leaves the board alone. Pick a team whenever you like.
+A panel with no favorites doesn't follow a team. It shows live games, and when nothing is on, the latest final scores and when the next game starts. After it first joins Wi-Fi, the panel says **Next: Pick a team in the Game Day app** once (**Scan to pick a team**, with a QR code for the device page, after setup without the app), and after that it leaves the board alone. Until you pick a team or a mode, the ticker says **Pick a team in the Game Day app, or hold the button for a code to scan**. Pick a team whenever you like.
 
 Those live games come from every league the panel supports, hockey, basketball, baseball and soccer as well as football. See [A panel with no favorites](/using/modes/#a-panel-with-no-favorites).
 

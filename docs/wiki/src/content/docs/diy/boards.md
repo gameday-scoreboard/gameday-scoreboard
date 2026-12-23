@@ -1,6 +1,6 @@
 ---
 title: "Boards"
-description: "Which ESP32-S3 boards run the Game Day Scoreboard firmware: the Waveshare ESP32-S3-RGB-Matrix, the MoonHub75 pinout, and the flash and PSRAM a board needs."
+description: "Which ESP32-S3 boards run the Game Day Scoreboard firmware: the Waveshare ESP32-S3-RGB-Matrix, the MoonHub75 pinout, how each takes power, and the flash and PSRAM a board needs."
 sidebar:
   order: 2
 ---
@@ -9,7 +9,7 @@ The prebuilt firmware targets two boards: the Waveshare ESP32-S3-RGB-Matrix, the
 
 ## Waveshare ESP32-S3-RGB-Matrix
 
-The [Waveshare ESP32-S3-RGB-Matrix](https://www.waveshare.com/esp32-s3-rgb-matrix.htm) is the board in a Game Day Scoreboard. It has a prebuilt firmware: pick **Waveshare ESP32-S3-RGB-Matrix** in the [installer](/diy/install/) and it takes updates over Wi-Fi like any other panel. It starts laid out for one 128x64 panel. On a single 64x64 panel, open **Panel size** on the device page's **Device** tab once it's on Wi-Fi and pick **64x64**.
+The [Waveshare ESP32-S3-RGB-Matrix](https://www.waveshare.com/esp32-s3-rgb-matrix.htm) is the board in a Game Day Scoreboard. It has a prebuilt firmware: pick **Waveshare ESP32-S3-RGB-Matrix** in the [installer](/diy/install/) and it takes updates over Wi-Fi like any other panel. It starts laid out for one 128x64 panel, and once it's on Wi-Fi, setup on the device page asks which panels it drives. See [Pick the panel size](/get-started/setup/#pick-the-panel-size).
 
 It has its own pin map, `firmware/controllers/waveshare.yaml`, and its own build, `firmware/gameday-waveshare.yaml`. The board has a HUB75 connector for the panel, so there are no pins to wire by hand. These are the GPIO numbers under the names ESPHome uses:
 
@@ -17,9 +17,31 @@ It has its own pin map, `firmware/controllers/waveshare.yaml`, and its own build
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 4 | 5 | 6 | 7 | 15 | 16 | 18 | 8 | 3 | 42 | 9 | 40 | 2 | 41 |
 
-The board carries an ESP32-S3 with 32 MB of flash and 16 MB of octal PSRAM, and a BOOT button on GPIO0. A click turns the panel on or off, and holding it shows the panel's address and resets Wi-Fi, as on any other board. See [Buttons and resets](/using/buttons-and-resets/).
+The board carries an ESP32-S3 with 32 MB of flash and 16 MB of octal PSRAM, and a BOOT button on GPIO0. A click turns the panel on or off, a short hold shows a QR code for the device page with the panel's address, and a longer hold resets Wi-Fi or does a factory reset, as on any other board. See [Buttons and resets](/using/buttons-and-resets/).
+
+### Flash layout and storage
+
+The Waveshare build splits the 32 MB of flash into two 10 MB firmware slots, one running and one for the next update, and an 11.5 MB storage area that features use to keep files on the board, like your pictures. The layout is in `firmware/partitions-waveshare.csv`:
+
+| Part | Starts at | Size | What it holds |
+| --- | --- | --- | --- |
+| app0, app1 | 0x10000, 0xA10000 | 10 MB each | The firmware, and the update being installed |
+| storage | 0x1410000 | 11.5 MB | Files features keep, in a folder each |
+| nvs | 0x1F90000 | 448 KB | Your settings and Wi-Fi networks |
+
+The layout is written when the board is installed over USB, from the [installer](/diy/install/) or a release's `gameday-scoreboard-v<version>-waveshare.factory.bin`. An update over Wi-Fi changes only the firmware, so a board installed before the storage area existed keeps working as before, without the features that need it. The first start on the new layout prepares the empty storage area, which takes under a second. If the power goes out before that's done, the next start prepares it again. Once the storage area has been in use, only a factory reset erases it. The board never does on its own, not even after it had to clear its settings because it found them damaged: if it finds files there that it can't open, or can't read the storage area at all, it leaves it as it is and the features that need the storage area stay hidden; **Report a problem** on the device page's Device tab shows it in the log it sends (see [Get help](/help/support/)). When it finds files it can't open, a [factory reset](/using/buttons-and-resets/) is the way back: it erases the storage area, and the next start prepares it again, empty. When it can't read the storage area at all, a restart may bring it back; if it doesn't, send **Report a problem**.
+
+Settings sit at the same place in either layout, so a board moved from one to the other by USB without erasing keeps them. The MoonHub75 build keeps ESPHome's standard 16 MB layout and has no storage area.
 
 To put a button somewhere easier to reach, wire a momentary push button between pins 1 (IO45) and 3 (3V3) of the board's 4-pin GPIO socket, the small SH1.0 one. It works exactly like BOOT, and BOOT keeps working. The board already pulls IO45 down, so the button needs no resistor, and holding it while you plug the board in doesn't stop it from starting. Pin 2 (IO46) is left free.
+
+### Power the Waveshare board
+
+The board runs on 5 V and takes it two ways: two M3 screw posts, 5 V and GND, or the USB-C port Waveshare lists as the power supply port. Both are on the board's 5 V line. The other USB-C port is for installing firmware and reading logs, and it powers the board from a computer too.
+
+Bolt the supply's 5 V and ground wires to the posts, and use the posts or the power USB-C port, not both at once. A USB-C charger gives 3 A at most, less than a 128x64 screen draws at full white (see [Power](/diy/panels/#power)).
+
+Run the panels' power cables to the supply as well. If a panel's cable has to go on a post, stack its ring on the same screw as the supply's, so the panel's current goes from ring to ring instead of across the board.
 
 :::caution
 The board has no fuse and no reverse-polarity protection. Check the power leads before you plug them in.
@@ -31,12 +53,16 @@ The MoonHub75 has a prebuilt firmware. Install it from your browser with the [in
 
 Its pin map in the firmware also sets up an I2S microphone on GPIO10, GPIO11 and GPIO12, as the MoonHub75 carries one. The scoreboard pages don't use it.
 
+### Power the MoonHub75
+
+The MoonHub75 is an adapter that a [LilyGO T7-S3](https://lilygo.cc/products/t7-s3) plugs into. It takes 5 V on two screw terminals, one for 5 V and one for ground, each with two contacts, and passes it to the T7-S3. Wire them to the same supply as the panels, and run the panels' power cables to the supply, not through these terminals. While you install the firmware, the T7-S3's own USB-C port can power it instead.
+
 ## An ESP32-S3 board wired to the MoonHub75 pinout
 
 The same prebuilt firmware runs on a bare ESP32-S3 board if you wire it to the same pins. It needs:
 
 - An ESP32-S3 with 16 MB of flash and 8 MB of octal PSRAM, like a dev board with an N16R8 module.
-- A button from GPIO0 to ground. The BOOT button on most dev boards is already wired that way. A click turns the panel on or off, and holding it shows the panel's address and resets Wi-Fi. See [Buttons and resets](/using/buttons-and-resets/).
+- A button from GPIO0 to ground. The BOOT button on most dev boards is already wired that way. A click turns the panel on or off, a short hold shows a QR code for the device page with the panel's address, and a longer hold resets Wi-Fi or does a factory reset. See [Buttons and resets](/using/buttons-and-resets/).
 - The panel wired to the pins below.
 
 These are the GPIO numbers under the names ESPHome uses. The MoonHub75 README calls the upper half R0, G0 and B0, so its R0, G0 and B0 are R1, G1 and B1 here.
@@ -50,6 +76,10 @@ R1, G1 and B1 carry the colors for the top half of the panel, and R2, G2 and B2 
 :::tip
 Many panels read the ESP32's 3.3 V signals fine. If yours flickers or shows the wrong colors, put 5 V level shifters (74AHCT245 or similar) between the board and the panel.
 :::
+
+### Power a bare ESP32-S3 board
+
+A dev board takes 5 V on its 5V pin (some boards call it VIN) or from its USB port. Feed the 5V and GND pins from the same supply as the panels, or run the board from USB with the panels on their own supply: the ground wires in the ribbon cable join the two grounds. Before you plug in USB with the 5V pin wired, check your board's schematic, since on some boards the USB port and the 5V pin are joined with nothing between them.
 
 ## Flash and PSRAM
 

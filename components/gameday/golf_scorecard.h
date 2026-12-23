@@ -96,46 +96,59 @@ struct CardGeom {
   int16_t line2_y;       // 128: "R4 -1  THRU 13  ON 14 P4"; 64: place, thru
   int16_t today_y;       // 64 only: "R4 -1" under the cells; -1 on 128
   int16_t on_y;          // 64 only: "ON 14 P4"; -1 on 128
+  int8_t per_row;        // cells in a row: 9, or all 18 in one
+  bool big;              // the strokes in the 16 px font (the 8 px one twice the size)
 };
 
 // 128 wide: the name in the 12 px font, cells 13 x 11 with the hole number
 // over each. Narrower gets the 64 layout: cells 6 x 10, no hole numbers,
-// today and the next hole under the card.
-inline constexpr CardGeom kCardGeom[2] = {
-    {1, 14, 13, 11, {29, 50}, {21, 42}, 0, 12, -1, -1},  // 128 x 64
-    {1, 7, 6, 10, {20, 32}, {-1, -1}, 0, 9, 46, 55},     // 64 x 64
+// today and the next hole under the card. The 128 x 128 square: the two
+// rows of nine, cells 13 x 22 with the strokes twice the size. The 256 x 64
+// strip: all 18 in one row of cells 13 x 24 under the name.
+inline constexpr CardGeom kCardGeom[4] = {
+    {1, 14, 13, 11, {29, 50}, {21, 42}, 0, 12, -1, -1, 9, false},   // 128 x 64
+    {1, 7, 6, 10, {20, 32}, {-1, -1}, 0, 9, 46, 55, 9, false},      // 64 x 64
+    {1, 14, 13, 22, {65, 105}, {56, 96}, 0, 44, -1, -1, 9, true},  // 128 x 128
+    {2, 14, 13, 24, {38, 38}, {29, 29}, 0, 3, -1, -1, 18, true},   // 256 x 64
 };
 
-inline const CardGeom &card_geom(int width) { return kCardGeom[width >= 128 ? 0 : 1]; }
+inline const CardGeom &card_geom(int width, int height = 64) {
+  if (width >= 128 && height >= 128) return kCardGeom[2];
+  if (width >= 256) return kCardGeom[3];
+  return kCardGeom[width >= 128 ? 0 : 1];
+}
 
 struct CardRect {
   int16_t x, y, w, h;
 };
 
 // The cell of hole `hole` (1 to 18): holes 1 to 9 left to right on the top
-// row, 10 to 18 below.
-inline CardRect card_cell(int width, int hole) {
-  const CardGeom &g = card_geom(width);
+// row, 10 to 18 below; on the strip, 1 to 18 in one row.
+inline CardRect card_cell(int width, int hole, int height = 64) {
+  const CardGeom &g = card_geom(width, height);
   int i = hole - 1;
-  int row = i / 9, col = i % 9;
+  int row = i / g.per_row, col = i % g.per_row;
   return CardRect{static_cast<int16_t>(g.cell_x0 + col * g.cell_pitch), g.cell_y[row], g.cell_w, g.cell_h};
 }
 
-// Top left of the strokes digit (5 x 8 font) in a cell, as the mockup
-// centres it.
-inline void card_digit_xy(const CardRect &r, int &x, int &y) {
-  x = r.x + (r.w - 5) / 2 + (r.w - 5) % 2;
-  y = r.y + (r.h - 8) / 2;
+// Top left of the strokes digit (5 x 8 font, or 10 x 16 when big) in a
+// cell, as the mockup centres it.
+inline void card_digit_xy(const CardRect &r, int &x, int &y, bool big = false) {
+  const int w = big ? 10 : 5, h = big ? 16 : 8;
+  x = r.x + (r.w - w) / 2 + (r.w - w) % 2;
+  y = r.y + (r.h - h) / 2;
 }
 
 // Rounds only (no hole data): four boxes on the two rows of cells, rounds
-// 1 and 2 on top, 3 and 4 below, for the page to write "R1 -7" in.
-inline CardRect card_round_box(int width, int round) {
-  const CardGeom &g = card_geom(width);
-  int span = 9 * g.cell_pitch - 1;  // the width of a row of cells
-  int w = (span - 1) / 2;
+// 1 and 2 on top, 3 and 4 below, for the page to write "R1 -7" in; on the
+// strip's one row, all four side by side.
+inline CardRect card_round_box(int width, int round, int height = 64) {
+  const CardGeom &g = card_geom(width, height);
+  int span = g.per_row * g.cell_pitch - 1;  // the width of a row of cells
+  const int per = g.per_row > 9 ? 4 : 2;      // boxes in a row
+  int w = (span - (per - 1)) / per;
   int r = round - 1;
-  int row = r / 2, col = r % 2;
+  int row = r / per, col = r % per;
   return CardRect{static_cast<int16_t>(g.cell_x0 + col * (w + 1)), g.cell_y[row], static_cast<int16_t>(w),
                   g.cell_h};
 }

@@ -17,28 +17,60 @@
 #include <cstring>
 #include <string>
 
+#include "poll_timing.h"
 #include "psram.h"
 
 namespace espn {
 
-// Games kept across the followed leagues, best first (strip_sort): a college
-// Saturday has sixty, and at three a pass the last of 24 comes round in
-// eight passes.
+// Games kept for each league, and shown across the ones on the ticker, best
+// first (strip_before): a college Saturday has sixty, and at three a pass the
+// last of 24 comes round in eight passes.
 constexpr size_t kStripMax = 24;
 // Games one pass of the ticker carries after the board's own line.
 constexpr size_t kStripPerPass = 3;
 // At most this many leagues are read: the board's, then the favorites'.
 constexpr size_t kStripLeagues = 4;
+// Leagues whose last day read is kept, on the ticker or not: Live games moves
+// the board from league to league, and the one it left is back within a few
+// switches, still inside its two minutes.
+constexpr size_t kStripKept = 8;
 // A league's day is read again after this long while one of its games is
-// live or about to start, else after kStripIdleMs; a failed read after
-// kStripRetryMs.
+// live or about to start, else after kStripIdleMs. A failed read waits at
+// least kStripRetryMs, longer as failures run on (strip_failed).
 constexpr uint32_t kStripLiveMs = 2u * 60u * 1000u;
 constexpr uint32_t kStripIdleMs = 15u * 60u * 1000u;
 constexpr uint32_t kStripRetryMs = 60u * 1000u;
+// A league's games leave the ticker when its last good read is this old: three
+// reads missed on a busy day (6 minutes), two otherwise (30 minutes). A live
+// score the panel can't read again stops showing as live.
+constexpr uint32_t kStripStaleLiveMs = 3u * kStripLiveMs;
+constexpr uint32_t kStripStaleIdleMs = 2u * kStripIdleMs;
+// Day reads in a row a league may lose to the board's own read (strip_stop)
+// before the next one counts as failed: a link too slow to fit a day into the
+// gap backs off instead of starting the day over at every gap.
+constexpr uint8_t kStripCutsMax = 3;
 // A day read starts only when the board's next read is at least this far
 // off (espn_quiet_ms_), and the main loop stops it if that read comes due
 // first: the board's own score never waits behind a day read.
 constexpr uint32_t kStripGapMs = 6u * 1000u;
+// Whether that gap ever comes. On Switch every's plain timer (best_game.h
+// rotate_on_timer) Live games reads a game at least every switch_s.
+inline bool strip_has_gap(bool on_timer, int switch_s) {
+  return !on_timer || (uint32_t) switch_s * 1000u >= kStripGapMs;
+}
+// Whether the main loop stops a day read in flight, and for what: the
+// board's own read coming due (board_in_ms, strip_quiet_ms_), or Favorite
+// teams' Alternate flip (switch_in_ms, favorites.h alternate_flip_in_ms),
+// which can't run while the read holds the worker. A read stopped for the
+// board is due again at the next gap; one stopped for the flip waits
+// kStripRetryMs like a failed one, since at a short Switch every the next
+// gap ends the same way.
+enum class StripStop : uint8_t { NONE, BOARD, SWITCH };
+inline StripStop strip_stop(uint32_t board_in_ms, uint32_t switch_in_ms) {
+  if (board_in_ms == 0)
+    return StripStop::BOARD;
+  return switch_in_ms == 0 ? StripStop::SWITCH : StripStop::NONE;
+}
 // The ticker fits the whole line (no scroll, so no laps to count): turns
 // come this often instead.
 constexpr uint32_t kStripStillTurnMs = 8u * 1000u;
@@ -56,10 +88,15 @@ struct StripGame {
   StripState state{StripState::LIVE};
   uint8_t rank{99};  // the better AP rank of the two sides, 99 when neither is ranked
   bool fav{false};   // a favorite plays in it
+  bool on{true};     // its league is on the ticker now (strip_show)
+  bool tbd{false};   // later today, with no start time yet: kickoff is ESPN's midnight Eastern placeholder
+  bool neutral{false};  // ESPN's neutralSite: a bowl, a tournament game, neither side at home
   uint32_t away_id{0}, home_id{0};
   uint32_t away_rgb{0xFFFFFF}, home_rgb{0xFFFFFF};  // lifted for the panel (strip_rgb)
   int16_t away_score{0}, home_score{0};
   int64_t kickoff{0};
+  uint32_t event{0};     // ESPN's id for the game, for two or four games on one screen (games_feed.h)
+  int16_t interest{0};   // how worth watching a live one is (best_game.h live_interest)
   char away[8]{}, home[8]{};
   // "4th 1:52", "Half", "Final/OT"; a game later today gets its local
   // kickoff time ("4:25 PM") from the main loop, which has the clock.
@@ -99,38 +136,61 @@ inline void strip_status(const std::string &d, char *out, size_t n) {
 }
 
 // Favorites first, then live, final and later today; ranked games first
-// within live and final, later games by kickoff.
+// within live and final, later games by kickoff, TBD last. Games level on all that
+// keep one order from read to read: by league, start and teams.
 inline bool strip_before(const StripGame &a, const StripGame &b) {
   if (a.fav != b.fav)
     return a.fav;
   if (a.state != b.state)
     return a.state < b.state;
-  if (a.state == StripState::LATER)
+  if (a.state != StripState::LATER && a.rank != b.rank)
+    return a.rank < b.rank;
+  if (a.tbd != b.tbd)
+    return b.tbd;
+  if (a.state == StripState::LATER && a.kickoff != b.kickoff)
     return a.kickoff < b.kickoff;
-  return a.rank < b.rank;
+  if (a.league != b.league)
+    return a.league < b.league;
+  if (a.kickoff != b.kickoff)
+    return a.kickoff < b.kickoff;
+  return a.away_id != b.away_id ? a.away_id < b.away_id : a.home_id < b.home_id;
 }
 
-inline void strip_sort(StripList &v) {
-  std::stable_sort(v.begin(), v.end(), strip_before);
-  if (v.size() > kStripMax)
-    v.resize(kStripMax);
+// In place: std::stable_sort would take a buffer of its own from internal
+// RAM, up to the size of the list.
+inline void strip_sort(StripList &v) { std::sort(v.begin(), v.end(), strip_before); }
+
+// One league's day joins the list: its best kStripMax games. `day` is left
+// sorted and cut.
+inline void strip_add_day(StripList &v, StripList &day) {
+  strip_sort(day);
+  if (day.size() > kStripMax)
+    day.resize(kStripMax);
+  v.insert(v.end(), day.begin(), day.end());
+  strip_sort(v);
 }
 
 inline bool strip_is_board(const StripGame &g, uint32_t a, uint32_t b) {
   return (g.away_id == a && g.home_id == b) || (g.away_id == b && g.home_id == a);
 }
 
-// The games other than the board's own (its two team ids).
+// The games on the ticker other than the board's own (its two team ids).
 inline size_t strip_others(const StripList &v, uint32_t a, uint32_t b) {
   size_t n = 0;
   for (const auto &g : v)
-    n += strip_is_board(g, a, b) ? 0 : 1;
-  return n;
+    n += !g.on || strip_is_board(g, a, b) ? 0 : 1;
+  return std::min(n, kStripMax);
 }
 
 // The line kStripLine holds: the board's own text (a long last play is cut
 // short well before this) and one pass of three games.
 constexpr size_t kStripLine = 1024;
+
+// How the line writes a '#' of its own ("#19 ILL"). LVGL's recolor takes
+// every '#' as a color command and its escape doesn't work (9.6.0,
+// lv_text_is_cmd tests LV_TEXT_CMD_STATE_WAIT twice), so the 5x8 font has the
+// same glyph again at U+FF03 (firmware/fonts/spleen-5x8.bdf).
+constexpr const char *kStripHash = "\xEF\xBC\x83";
 
 // Text appended into a fixed buffer, kept NUL-terminated; what doesn't fit
 // is dropped. The ticker reuses one buffer, so drawing allocates nothing.
@@ -152,6 +212,15 @@ struct StripBuf {
     for (; *t != '\0'; t++)
       this->ch(*t);
   }
+  // Words for a recolored label: each '#' as kStripHash.
+  void words(const char *t) {
+    for (; *t != '\0'; t++) {
+      if (*t == '#')
+        this->add(kStripHash);
+      else
+        this->ch(*t);
+    }
+  }
   void cut(size_t n) {
     if (n < len) {
       len = n;
@@ -165,19 +234,18 @@ inline void strip_put(StripBuf &out, uint32_t rgb, const char *text) {
   char cmd[10];
   snprintf(cmd, sizeof cmd, "#%06x ", (unsigned) (rgb & 0xFFFFFF));
   out.add(cmd);
-  for (const char *p = text; *p != '\0'; p++)
-    if (*p != '#')  // LVGL's recolor has no escape for '#'
-      out.ch(*p);
+  out.words(text);
   out.ch('#');
 }
 }  // namespace detail
 
-// One game in LVGL's recolor form: "PHI 7 ARI 14 1st 6:43", "CAR @ MIN 4:25 PM".
+// One game in LVGL's recolor form: "PHI 7 ARI 14 1st 6:43", "CAR @ MIN 4:25 PM",
+// "UVA vs NU 11:00 AM" at a neutral site.
 inline void strip_game(const StripGame &g, StripBuf &out) {
   char num[8];
   detail::strip_put(out, g.away_rgb, g.away);
   if (g.state == StripState::LATER) {
-    out.add(" @ ");
+    out.add(g.neutral ? " vs " : " @ ");
     detail::strip_put(out, g.home_rgb, g.home);
     out.ch(' ');
     detail::strip_put(out, kStripLaterRgb, g.status);
@@ -204,7 +272,7 @@ inline size_t strip_pass(const StripList &v, uint32_t a, uint32_t b, uint32_t tu
   size_t idx[kStripMax];
   size_t n = 0;
   for (size_t i = 0; i < v.size() && n < kStripMax; i++)
-    if (!strip_is_board(v[i], a, b))
+    if (v[i].on && !strip_is_board(v[i], a, b))
       idx[n++] = i;
   if (n == 0)
     return 0;
@@ -225,14 +293,11 @@ inline size_t strip_pass(const StripList &v, uint32_t a, uint32_t b, uint32_t tu
   return put;
 }
 
-// The ticker's whole line: the board's own text (its '#' dropped, since the
-// label draws recolor commands), then this pass of other games. The own
-// text keeps the label's own color. False, with the own text alone, when
-// no other game goes in.
+// The ticker's whole line: the board's own text, in the label's own color,
+// then this pass of other games. False when no other game goes in: the
+// caller then draws the own text as it came, without recolor.
 inline bool strip_line(const char *own, const StripList &v, uint32_t a, uint32_t b, uint32_t turn, StripBuf &out) {
-  for (const char *p = own; *p != '\0'; p++)
-    if (*p != '#')
-      out.ch(*p);
+  out.words(own);
   const size_t mark = out.len;
   if (mark > 0)
     out.add(" | ");
@@ -262,16 +327,6 @@ inline size_t strip_visible_len(const char *s) {
   return n;
 }
 
-// When a followed league's day is due again (strip_due_): never read, after
-// a failed read, while a game is live or about to start, and otherwise.
-inline bool strip_read_due(uint32_t now, uint32_t read_ms, uint32_t fail_ms, bool busy_day) {
-  if (fail_ms != 0)
-    return now - fail_ms >= kStripRetryMs;
-  if (read_ms == 0)
-    return true;
-  return now - read_ms >= (busy_day ? kStripLiveMs : kStripIdleMs);
-}
-
 // A league's day is busy while one of its games is live, or one later
 // today starts within kStripLiveMs of now (or has started since the read).
 inline bool strip_busy_day(const StripList &v, uint8_t league, int64_t now_epoch) {
@@ -280,21 +335,67 @@ inline bool strip_busy_day(const StripList &v, uint8_t league, int64_t now_epoch
       continue;
     if (g.state == StripState::LIVE)
       return true;
-    if (g.state == StripState::LATER && g.kickoff > 0 && g.kickoff - now_epoch <= (int64_t) (kStripLiveMs / 1000))
+    if (g.state == StripState::LATER && !g.tbd && g.kickoff > 0 &&
+        g.kickoff - now_epoch <= (int64_t) (kStripLiveMs / 1000))
       return true;
   }
   return false;
 }
 
 // One followed league's day read: when it last came in, and when it last
-// failed. Found by its league, never by its place: the board's league leads
-// the list, so the order changes with every card.
+// failed and how long it waits for that. Found by its league, never by its
+// place: the board's league leads the list, so the order changes with every
+// card.
 struct StripRead {
   uint8_t league{0xFF};
+  uint8_t cuts{0};  // reads in a row stopped for the board's own (strip_cut)
+  Backoff fails;    // failed reads in a row, and whether ESPN refused one
   uint32_t read_ms{0};
   uint32_t fail_ms{0};
+  uint32_t wait_ms{0};  // from fail_ms to the next try
 };
-using StripReads = std::array<StripRead, kStripLeagues>;
+using StripReads = std::array<StripRead, kStripKept>;
+
+// When a followed league's day is due again (strip_due_): never read, after
+// a failed read, while a game is live or about to start, and otherwise.
+inline bool strip_read_due(uint32_t now, const StripRead &r, bool busy_day) {
+  if (r.fail_ms != 0)
+    return now - r.fail_ms >= r.wait_ms;
+  if (r.read_ms == 0)
+    return true;
+  return now - r.read_ms >= (busy_day ? kStripLiveMs : kStripIdleMs);
+}
+
+// A league's day came in: the next read is on the usual clock.
+inline void strip_read_ok(StripRead &r, uint32_t now) {
+  r.read_ms = now;
+  r.fail_ms = 0;
+  r.wait_ms = 0;
+  r.cuts = 0;
+  r.fails.clear();
+}
+
+// A league's day read failed: it waits the board's back-off for a run of
+// failures (poll_timing.h, from 30 s doubling to 10 minutes, or after a 403
+// or 429 from 5 minutes to an hour, ESPN's Retry-After honored), never less
+// than kStripRetryMs. Returns the wait.
+inline uint32_t strip_failed(StripRead &r, uint32_t now, bool refused, uint32_t retry_after_ms, uint32_t rnd) {
+  r.fail_ms = now;
+  r.wait_ms = std::max(kStripRetryMs, r.fails.fail(refused, retry_after_ms, rnd));
+  return r.wait_ms;
+}
+
+// A league's day read was stopped for the board's own: due again at the next
+// gap, unless kStripCutsMax went that way in a row, when it counts as failed
+// (true). Its games stay up meanwhile, until they are stale (strip_show).
+inline bool strip_cut(StripRead &r, uint32_t now, uint32_t rnd) {
+  if (r.cuts < 255)
+    r.cuts++;
+  if (r.cuts <= kStripCutsMax)
+    return false;
+  strip_failed(r, now, false, 0, rnd);
+  return true;
+}
 
 inline bool strip_listed(const uint8_t *lg, size_t n, uint8_t league) {
   return std::find(lg, lg + n, league) != lg + n;
@@ -307,22 +408,24 @@ inline int strip_due(const StripReads &reads, const uint8_t *lg, size_t n, const
     const auto r = std::find_if(reads.begin(), reads.end(), [&](const StripRead &e) { return e.league == lg[i]; });
     if (r == reads.end())
       return lg[i];  // a league new to the list
-    if (strip_read_due(now, r->read_ms, r->fail_ms, strip_busy_day(games, lg[i], now_epoch)))
+    if (strip_read_due(now, *r, strip_busy_day(games, lg[i], now_epoch)))
       return lg[i];
   }
   return -1;
 }
 
-// Where `league`'s read is noted: its own entry, else one whose league isn't
-// on the list. nullptr when `league` itself is no longer on it.
-inline StripRead *strip_read_entry(StripReads &reads, const uint8_t *lg, size_t n, uint8_t league) {
+// Where `league`'s read is noted: its own entry, else a free one, else that
+// of the league off the list read longest ago. nullptr when `league` itself
+// is no longer on the list.
+inline StripRead *strip_read_entry(StripReads &reads, const uint8_t *lg, size_t n, uint8_t league, uint32_t now) {
   if (!strip_listed(lg, n, league))
     return nullptr;
   StripRead *spare = nullptr;
+  auto age = [&](const StripRead &r) { return r.league == 0xFF || r.read_ms == 0 ? UINT32_MAX : now - r.read_ms; };
   for (auto &r : reads) {
     if (r.league == league)
       return &r;
-    if (spare == nullptr && !strip_listed(lg, n, r.league))
+    if (!strip_listed(lg, n, r.league) && (spare == nullptr || age(r) > age(*spare)))
       spare = &r;
   }
   if (spare != nullptr) {
@@ -332,16 +435,51 @@ inline StripRead *strip_read_entry(StripReads &reads, const uint8_t *lg, size_t 
   return spare;
 }
 
-// A league's new day is in: its last games go, and those of a league no
-// longer on the list, with that league's read time, so it is read at once
-// when it comes back.
-inline void strip_drop_old(StripReads &reads, StripList &games, const uint8_t *lg, size_t n, uint8_t league) {
+// A league's new day is in: its last games go, and those of a league whose
+// entry another one took (strip_read_entry).
+inline void strip_drop_old(const StripReads &reads, StripList &games, uint8_t league) {
+  auto kept = [&](uint8_t lg) {
+    return std::any_of(reads.begin(), reads.end(), [&](const StripRead &r) { return r.league == lg; });
+  };
   games.erase(std::remove_if(games.begin(), games.end(),
-                             [&](const StripGame &g) { return g.league == league || !strip_listed(lg, n, g.league); }),
+                             [&](const StripGame &g) { return g.league == league || !kept(g.league); }),
               games.end());
-  for (auto &r : reads)
-    if (!strip_listed(lg, n, r.league))
-      r = StripRead{};
+}
+
+// Before each draw: only the games of the `n` leagues in `lg` are on the
+// ticker, so scores nothing reads again never show as live. A league loses
+// its games when it comes back on with its day due again, and when its last
+// good read is stale (kStripStaleLiveMs, kStripStaleIdleMs) because its reads
+// fail or are stopped; it is read at the next gap its back-off allows.
+inline void strip_show(StripReads &reads, StripList &games, const uint8_t *lg, size_t n, uint32_t now,
+                       int64_t now_epoch) {
+  for (size_t i = 0; i < n; i++) {
+    const uint8_t league = lg[i];
+    bool any = false, off = false;
+    for (const auto &g : games) {
+      if (g.league == league) {
+        any = true;
+        off = off || !g.on;
+      }
+    }
+    if (!any)
+      continue;
+    auto r = std::find_if(reads.begin(), reads.end(), [&](const StripRead &e) { return e.league == league; });
+    if (r == reads.end() && !off)
+      continue;
+    if (r != reads.end() && r->read_ms != 0) {
+      const bool busy = strip_busy_day(games, league, now_epoch);
+      const uint32_t age = now - r->read_ms;
+      if (age < (busy ? kStripStaleLiveMs : kStripStaleIdleMs) && (!off || age < (busy ? kStripLiveMs : kStripIdleMs)))
+        continue;
+    }
+    if (r != reads.end())
+      r->read_ms = 0;
+    games.erase(std::remove_if(games.begin(), games.end(), [&](const StripGame &g) { return g.league == league; }),
+                games.end());
+  }
+  for (auto &g : games)
+    g.on = strip_listed(lg, n, g.league);
 }
 
 }  // namespace espn

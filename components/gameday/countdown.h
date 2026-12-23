@@ -76,13 +76,16 @@ inline int64_t countdown_day_end(uint32_t ymd, CountdownUtcOffset offset) {
   return countdown_midnight(countdown_day_number(ymd) + 1, offset);
 }
 
-// The line under the digits: "DAL vs PHI" at home, "DAL at PHI" away.
-inline std::string matchup_line(const std::string &ours, const std::string &opp, bool home) {
+// The line under the digits: "DAL vs PHI" at home, "DAL at PHI" away, and
+// "ASU vs SMU" at a neutral site (a bowl, a tournament), whichever side ESPN
+// calls home there.
+inline std::string matchup_line(const std::string &ours, const std::string &opp, bool home, bool neutral = false) {
   if (opp.empty())
     return "Next game";
+  const bool vs = home || neutral;
   if (ours.empty())
-    return (home ? "vs " : "at ") + opp;
-  return ours + (home ? " vs " : " at ") + opp;
+    return (vs ? "vs " : "at ") + opp;
+  return ours + (vs ? " vs " : " at ") + opp;
 }
 
 // The custom countdown's day as YYYYMMDD, from "2026-12-25". "" and "none"

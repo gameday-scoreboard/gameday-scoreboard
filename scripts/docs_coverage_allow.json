@@ -1,0 +1,13 @@
+{
+  "rows": {
+    "Setup walkthrough": "The docs name the row by its button, Run setup.",
+    "Last restart": "Described in Diagnostics as why the panel last restarted, without the row's name.",
+    "Trouble since power on": "Described in Diagnostics as any crash, freeze or power dip since it was plugged in, without the row's name.",
+    "Free memory": "Described in Diagnostics as the free memory, without the row's name in bold.",
+    "Last ESPN read": "Described in Diagnostics as the last read from ESPN, without the row's name.",
+    "Shows the FCC ID on the panel for about 80 seconds.": "The hint beside the Show on panel button, which the docs name.",
+    "Row 2": "smart-board.md names the rows Smart board row 1 to Smart board row 4, so only Row 1 and Row 4 match.",
+    "Row 3": "smart-board.md names the rows Smart board row 1 to Smart board row 4, so only Row 1 and Row 4 match."
+  },
+  "keys": {}
+}

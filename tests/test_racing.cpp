@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -17,6 +18,7 @@
 #include "miniz.h"
 #include "poll_timing.h"
 #include "racing.h"
+#include "racing_big.h"
 #include "racing_page.h"
 
 using namespace espn;
@@ -57,6 +59,8 @@ static std::string slurp(const char *path) {
 
 // 2026-11-29 16:30 UTC: lap 20 or so of the Qatar race.
 static const int64_t kRaceNow = 1795969800;
+// 2026-05-02 16:30 UTC: the Miami sprint running.
+static const int64_t kMiamiSprintNow = 1777739400;
 
 static void test_names() {
   char c[4];
@@ -97,7 +101,7 @@ static void test_names() {
   CHECK(f1_kind("Qual", "Qualifying") == F1Kind::QUALI);
   CHECK(f1_kind("Race", "Race") == F1Kind::RACE);
   CHECK(f1_kind("SQ", "Sprint Qualifying") == F1Kind::QUALI);
-  CHECK(f1_kind("Sprint", "Sprint Race") == F1Kind::SPRINT);
+  CHECK(f1_kind("SR", "") == F1Kind::SPRINT);  // ESPN's word for the sprint, with no text
   CHECK(f1_kind("", "") == F1Kind::OTHER);
   CHECK(f1_flag("GREEN") == F1Flag::GREEN);
   CHECK(f1_flag("CHECKER") == F1Flag::CHECKER);
@@ -149,13 +153,57 @@ static void test_parsers() {
   CHECK_STR(code_of(5912).c_str(), "CAM");
   CHECK_STR(code_of(4472).c_str(), "PER");
   CHECK_STR(code_of(5855).c_str(), "LIN");
-  // The calendar's next Grand Prix after this weekend: Abu Dhabi, its
-  // weekend ending 2026-12-06T16:00Z
+  // The calendar's next Grand Prix after this weekend: Abu Dhabi. The
+  // calendar ends its weekend at 2026-12-06T16:00Z, 3 hours after lights out
+  // (13:00Z, the race session's date in ESPN's Abu Dhabi scoreboard), and
+  // the race day is lights out's: Sunday December 6 in Tokyo, where 16:00Z is
+  // already Monday 1 AM
   CHECK_STR(w.next_name, "ABU DHABI GRAND PRIX");
-  CHECK_EQ(w.next_race, (int64_t) 1796572800);
+  CHECK_EQ(w.next_race, (int64_t) 1796562000);
+  {
+    const char *tz = getenv("TZ");
+    const std::string was = tz != nullptr ? tz : "";
+    setenv("TZ", "JST-9", 1);
+    tzset();
+    const time_t at = (time_t) w.next_race;
+    struct tm lt {};
+    localtime_r(&at, &lt);
+    CHECK_EQ(lt.tm_wday, 0);
+    CHECK_EQ(lt.tm_mday, 6);
+    if (tz != nullptr)
+      setenv("TZ", was.c_str(), 1);
+    else
+      unsetenv("TZ");
+    tzset();
+  }
+  // Still the next Grand Prix while its race runs: listed until the
+  // calendar's own end
+  {
+    F1Weekend w3;
+    StrSource s4(doc);
+    CHECK(parse_f1_weekend_from(s4, 1796569200, w3));  // 2026-12-06T15:00Z
+    CHECK_STR(w3.next_name, "ABU DHABI GRAND PRIX");
+  }
   CHECK_EQ(f1_active(w, kRaceNow), 4);
   CHECK_EQ(f1_next_session(w, kRaceNow), -1);
   CHECK_EQ(f1_weekend_every(w, kRaceNow), kF1WeekendNearMs);
+
+  // A sprint weekend (Miami 2026): ESPN lists the sprint's qualifying as
+  // "SS" and the sprint as "SR", with no text
+  {
+    F1Weekend m;
+    std::string md = slurp("fixtures/f1/weekend_miami_sprint.json");
+    StrSource ms(md);
+    CHECK(parse_f1_weekend_from(ms, kMiamiSprintNow, m));
+    CHECK_EQ((int) m.ns, 5);
+    CHECK(m.s[1].kind == F1Kind::QUALI);
+    CHECK_STR(f1_session_word(m.s[1]), "SPRINT QUALI");
+    CHECK_EQ(m.s[2].comp, 401839055u);
+    CHECK(m.s[2].kind == F1Kind::SPRINT);
+    CHECK_STR(f1_session_word(m.s[2]), "SPRINT");
+    CHECK(m.s[3].kind == F1Kind::QUALI);
+    CHECK(m.s[4].kind == F1Kind::RACE);
+  }
 
   // Not a scoreboard: false, the output untouched
   F1Weekend w2;
@@ -220,6 +268,7 @@ static void test_parsers() {
   CHECK_EQ(x.gap_ms, 4062);
   CHECK_EQ((int) x.place, 3);
   CHECK_EQ((int) x.laps, 5);
+  CHECK_EQ((int) x.behind, -1);
   std::string l = slurp("fixtures/f1/stat_qatar_leader.json");
   StrSource sl(l);
   CHECK(parse_f1_stat_from(sl, x));
@@ -227,12 +276,43 @@ static void test_parsers() {
   CHECK_EQ((int) x.place, 1);
   CHECK_EQ((int) x.laps, 57);
   CHECK_EQ((int) x.pits, 2);
+  CHECK_EQ((int) x.behind, -1);
   std::string lp = slurp("fixtures/f1/stat_qatar_lapped.json");
   StrSource slp(lp);
   CHECK(parse_f1_stat_from(slp, x));
   CHECK_EQ(x.gap_ms, -1);
   CHECK_EQ((int) x.place, 12);
   CHECK_EQ((int) x.laps, 56);
+  CHECK_EQ((int) x.behind, 1);
+  // Once a session is over ESPN drops gapToLeader and gives the gap as
+  // behindTime (Abu Dhabi 2026, read after the race and qualifying): second
+  // place 1.672 s behind in the race, 0.117 s in qualifying; a lapped car
+  // has behindLaps and no time
+  std::string rp = slurp("fixtures/f1/stat_abudhabi_race_post.json");
+  StrSource srp(rp);
+  CHECK(parse_f1_stat_from(srp, x));
+  CHECK_EQ(x.gap_ms, 1672);
+  CHECK_EQ((int) x.place, 2);
+  CHECK_EQ((int) x.laps, 58);
+  std::string qp = slurp("fixtures/f1/stat_abudhabi_qual_post.json");
+  StrSource sqp(qp);
+  CHECK(parse_f1_stat_from(sqp, x));
+  CHECK_EQ(x.gap_ms, 117);
+  CHECK_EQ((int) x.place, 2);
+  std::string lpp = slurp("fixtures/f1/stat_abudhabi_lapped_post.json");
+  StrSource slpp(lpp);
+  CHECK(parse_f1_stat_from(slpp, x));
+  CHECK_EQ(x.gap_ms, -1);
+  CHECK_EQ((int) x.place, 15);
+  CHECK_EQ((int) x.laps, 57);
+  CHECK_EQ((int) x.behind, 1);
+  // Both: the live gap wins
+  std::string both =
+      "{\"splits\":{\"categories\":[{\"stats\":[{\"name\":\"behindTime\",\"value\":900.0},"
+      "{\"name\":\"gapToLeader\",\"value\":4062.0}]}]}}";
+  StrSource sb(both);
+  CHECK(parse_f1_stat_from(sb, x));
+  CHECK_EQ(x.gap_ms, 4062);
   std::string empty = "{}";
   StrSource se(empty);
   CHECK(!parse_f1_stat_from(se, x));
@@ -240,7 +320,7 @@ static void test_parsers() {
 
 // ---- Frames ------------------------------------------------------------------
 
-static uint16_t g_px[128 * 64];
+static uint16_t g_px[128 * 128];
 static int frames_drawn = 0;
 
 // The panel's 5x8 font (firmware/fonts/spleen-5x8.bdf): each ASCII glyph's
@@ -310,13 +390,14 @@ static void check_frame(const F1Frame &f, const char *what) {
   }
 }
 
-// Every scene and moment at both widths, at this point in the race.
+// Every scene and moment at every size, at this point in the race.
 static void draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms) {
-  static F1PageState ps[2];
-  for (int wide = 0; wide < 2; wide++) {
+  static F1PageState ps[5];
+  static const int kSizes[5][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}, {192, 64}};
+  for (int z = 0; z < 5; z++) {
     F1Frame f;
-    f.w = wide ? 128 : 64;
-    f.h = 64;
+    f.w = kSizes[z][0];
+    f.h = kSizes[z][1];
     f.px = g_px;
     F1Director d;
     F1PageIn in;
@@ -331,7 +412,7 @@ static void draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms)
     static const char *const kNames[] = {"track", "ribbon", "battle", "driver", "order"};
     for (uint8_t s = 0; s <= (uint8_t) F1Scene::COUNT; s++) {
       d.scene = (F1Scene) s;
-      f1_draw(f, in, ps[wide]);
+      f1_page_draw(f, in, ps[z]);
       check_frame(f, kNames[s]);
     }
     static const F1MomentKind kKinds[] = {F1MomentKind::LIGHTS, F1MomentKind::OVERTAKE, F1MomentKind::FINISH};
@@ -344,7 +425,7 @@ static void draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms)
         for (int i = 0; i < 3 && i < r.n; i++)
           d.playing.podium[i] = r.car[i].id;
         d.play_ms = now_ms - age;
-        CHECK(f1_draw(f, in, ps[wide]) == F1Screen::MOMENT);
+        CHECK(f1_page_draw(f, in, ps[z]) == F1Screen::MOMENT);
         check_frame(f, "moment");
       }
     d.playing = F1Moment{};
@@ -354,11 +435,11 @@ static void draw_all(F1Race &r, const F1Weekend &w, int follow, uint32_t now_ms)
     idle.next_what = "SPRINT QUALI";
     idle.next_when = "FRI 12:30 PM";
     idle.next_in_s = 3 * 86400 + 5 * 3600;
-    CHECK(f1_draw(f, idle, ps[wide]) == F1Screen::NEXT);
+    CHECK(f1_page_draw(f, idle, ps[z]) == F1Screen::NEXT);
     check_frame(f, "next");
     idle.msg_title = "No race data right now";
     idle.msg_sub = "Trying again";
-    CHECK(f1_draw(f, idle, ps[wide]) == F1Screen::MESSAGE);
+    CHECK(f1_page_draw(f, idle, ps[z]) == F1Screen::MESSAGE);
     check_frame(f, "message");
   }
 }
@@ -422,6 +503,9 @@ static void test_replay() {
   f1_begin(r, 401839142, F1Kind::RACE);
   size_t k = 0;
   int lights = 0, finish = 0, overtakes = 0, gap_bad = 0, rounds = 0;
+  // Lapped rows showing more laps down than a lapped row below them, and
+  // reads whose laps down aren't ESPN's behindLaps from that read
+  int down_bad = 0, down_rows = 0, behind_bad = 0, behind_reads = 0;
   uint32_t last_ok_ms = 0;
   uint32_t podium[3]{};
   int follow_idx = -1;
@@ -470,8 +554,31 @@ static void test_replay() {
         continue;
       F1Stat x;
       StrSource sx(*sd);
-      if (parse_f1_stat_from(sx, x))
+      if (parse_f1_stat_from(sx, x)) {
         f1_apply_stat(r, ids[i], x, now_ms);
+        const F1Car *c = f1_find(r, ids[i]);
+        if (x.behind >= 0 && x.gap_ms < 0 && c != nullptr && c != &r.car[0]) {
+          behind_reads++;
+          if ((int) f1_laps_down(r, (uint8_t) (c - r.car)) != x.behind)
+            behind_bad++;
+        }
+      }
+    }
+    uint8_t most = 0, most_i = 0;
+    for (uint8_t i = 1; i < r.n; i++) {
+      const uint8_t down = f1_laps_down(r, i);
+      if (r.car[i].out || down == 0)
+        continue;
+      down_rows++;
+      if (down < most) {
+        down_bad++;
+        printf("replay: tape %.0f s, %s +%uL above %s +%uL\n", t, r.car[most_i].code, (unsigned) most, r.car[i].code,
+               (unsigned) down);
+      }
+      if (down > most) {
+        most = down;
+        most_i = i;
+      }
     }
     // No row shows a gap smaller than a row above it
     int32_t floor = 0;
@@ -514,6 +621,14 @@ static void test_replay() {
   CHECK_EQ(podium[2], 5752u);
   CHECK(overtakes >= 3);  // three lead changes alone, laps 33 to 39
   CHECK_EQ(gap_bad, 0);
+  // No +2L above a +1L, the leader's new laps included (1,025 of the tape's
+  // statistics carry behindLaps; a lapped row shows at almost every round)
+  printf("replay: %d lapped rows, %d out of order; %d reads with behindLaps, %d shown otherwise\n", down_rows, down_bad,
+         behind_reads, behind_bad);
+  CHECK(down_rows > 2000);
+  CHECK_EQ(down_bad, 0);
+  CHECK(behind_reads > 1000);
+  CHECK_EQ(behind_bad, 0);
   CHECK_EQ((int) r.lap, 57);
   CHECK(r.state == F1State::POST);
   // Qatar's laps ran 84 to 95 s; ESPN's lap number moves a round late at most.
@@ -570,6 +685,12 @@ static void test_reads() {
   CHECK_EQ(ids[1], 102u);
   n = f1_pick_reads(r, kF1AllScenes, -1, 1000, ids, 20);
   CHECK_EQ(ids[19], 100u);
+  // The driver whose reply was cut off last round goes last, after the
+  // leader, so the next round starts with the one after it
+  n = f1_pick_reads(r, kF1AllScenes, -1, 1000, ids, 20, 101);
+  CHECK_EQ(ids[0], 102u);
+  CHECK_EQ(ids[18], 100u);
+  CHECK_EQ(ids[19], 101u);
   // Your driver only: just the driver and the cars either side
   n = f1_pick_reads(r, 1 << (uint8_t) F1Scene::DRIVER, 8, 1000, ids, kF1StatReads);
   CHECK_EQ((int) n, 3);
@@ -603,11 +724,39 @@ static void test_reads() {
   }
   CHECK(has_follow);
   CHECK(!has_fresh);
-  // Out cars aren't read
+  // An out car isn't read again within kF1OutReadMs of its last read (10 s
+  // in), and is from then on
   r.car[19].out = true;
-  n = f1_pick_reads(r, kF1AllScenes, -1, 90000, ids, 20);
+  n = f1_pick_reads(r, kF1AllScenes, -1, 10000 + kF1OutReadMs - 1, ids, 20);
   for (uint8_t i = 0; i < n; i++)
     CHECK(ids[i] != 119);
+
+  // A car that stood in the garage three laps and goes back out: marked out
+  // on lap 12, still read now and then, and racing again once its laps move
+  {
+    F1Race g = field(20);
+    g.state = F1State::IN;
+    g.lap = 9;
+    F1Stat st;
+    st.place = 20;
+    st.laps = 8;
+    f1_apply_stat(g, 119, st, 1000);
+    CHECK(!g.car[19].out);
+    g.lap = 12;
+    f1_apply_stat(g, 119, st, 30000);
+    CHECK(g.car[19].out);
+    bool again = false;
+    for (uint32_t t = 30000; t <= 30000 + 60000 && !again; t += kF1RoundMs) {
+      const uint8_t k = f1_pick_reads(g, kF1AllScenes, -1, t, ids, kF1StatReads);
+      for (uint8_t i = 0; i < k; i++)
+        again = again || ids[i] == 119;
+    }
+    CHECK(again);
+    g.lap = 13;
+    st.laps = 9;
+    f1_apply_stat(g, 119, st, 95000);
+    CHECK(!g.car[19].out);
+  }
 }
 
 // Every F1 read is under the site or core root, so a bench build that moves
@@ -721,6 +870,9 @@ static void test_round_rules() {
   CHECK(!f1_round_stops(false, 404));
   CHECK(!f1_round_stops(false, 500));
   CHECK(!f1_round_stops(false, 200));
+  // A reply cut off (its timeout, a dropped connection) stops the round too
+  CHECK(f1_round_stops(false, 200, true));
+  CHECK(!f1_round_stops(false, 200, false));  // a whole reply that didn't parse
 
   // The backoff a refused round starts is the refusal's: 5 minutes at least
   Backoff b;
@@ -755,6 +907,61 @@ static void test_gap_rules() {
   f1_apply_stat(l, 102, s, 2000);
   CHECK_EQ((int) f1_laps_down(l, 2), 2);
   CHECK_EQ((int) f1_laps_down(l, 1), 0);
+}
+
+// A lapped car's laps down are as of its own read: the leader's new lap
+// can't add one before the car is read again.
+static void test_laps_down_reads() {
+  F1Race r = field(3);  // on lap 10: 9 laps done
+  auto read = [&](uint8_t i, uint8_t laps, int32_t gap, int8_t behind, uint32_t now_ms) {
+    F1Stat s;
+    s.laps = laps;
+    s.gap_ms = gap;
+    s.behind = behind;
+    s.place = r.car[i].order;
+    f1_apply_stat(r, r.car[i].id, s, now_ms);
+  };
+  // A round reads the leader last. Car 2 is a lap down, and ESPN gives no
+  // behindLaps: the leader's 9 laps (the race's lap less one) less its 8.
+  read(2, 8, -1, -1, 1000);
+  read(1, 9, 2000, -1, 1000);
+  read(0, 9, -1, -1, 1000);
+  CHECK_EQ((int) f1_laps_down(r, 2), 1);
+  // The next round: the leader has started lap 11 (10 done), read after car
+  // 2, which hasn't crossed the line yet. Still one lap down, not two.
+  read(2, 8, -1, -1, 11000);
+  read(1, 9, 2100, -1, 11000);
+  read(0, 10, -1, -1, 11000);
+  CHECK_EQ((int) f1_laps_down(r, 2), 1);
+  // Car 2 crosses the line: 10 less 9
+  read(2, 9, -1, -1, 21000);
+  CHECK_EQ((int) f1_laps_down(r, 2), 1);
+  // ESPN's own behindLaps wins over the leader's laps: one lap down with
+  // two laps between the counts (the leader read since), and one lap down
+  // on the leader's count just after car 2 crosses the line ahead of it on
+  // the road (Qatar 2026, Albon on 31 laps to the leader's 31, behindLaps 1)
+  read(0, 11, -1, -1, 31000);
+  read(2, 9, -1, 1, 41000);
+  CHECK_EQ((int) f1_laps_down(r, 2), 1);
+  read(2, 11, -1, 1, 51000);
+  CHECK_EQ((int) f1_laps_down(r, 2), 1);
+  // Two laps down, as ESPN says
+  read(2, 9, -1, 2, 61000);
+  CHECK_EQ((int) f1_laps_down(r, 2), 2);
+  // Back on the lead lap with a gap: none, whatever the last read said
+  read(2, 11, 5000, -1, 71000);
+  CHECK_EQ((int) f1_laps_down(r, 2), 0);
+  // ESPN's figure past what a car can be: the leader's laps instead
+  F1Stat odd;
+  const std::string odd_doc = "{\"splits\":{\"categories\":[{\"stats\":[{\"name\":\"lapsCompleted\",\"value\":9.0},"
+                              "{\"name\":\"behindLaps\",\"value\":120.0}]}]}}";
+  StrSource so(odd_doc);
+  CHECK(parse_f1_stat_from(so, odd));
+  CHECK_EQ((int) odd.behind, -1);
+  f1_apply_stat(r, r.car[2].id, odd, 81000);
+  CHECK_EQ((int) f1_laps_down(r, 2), 2);
+  // The leader itself: none
+  CHECK_EQ((int) f1_laps_down(r, 0), 0);
 }
 
 static void test_battle() {
@@ -1240,14 +1447,40 @@ static void test_after_flag() {
   CHECK(!f1_fresh(false, 1000, 1000 + kF1StaleMs));
   CHECK(!f1_fresh(false, 1000, 1000 + 150 * 1000));
   // Over only when the weekend and the session's status both say so, for
-  // the session the race is, and a round has read it
+  // the session the race is, and a round with the cars known has read it
   live.state = F1State::POST;
+  live.picked = true;
   CHECK(!f1_over(w, race, live, 1000));  // the weekend still says "in"
   w.s[race].state = F1State::POST;
   CHECK(f1_over(w, race, live, 1000));
   CHECK(!f1_over(w, race, live, 0));
   CHECK(!f1_over(w, -1, live, 1000));
   CHECK(!f1_over(w, race == 0 ? 1 : 0, live, 1000));
+  // Opened after the flag: the first round starts with no cars, so it reads
+  // the order and "post" but no driver's statistics. It isn't the result:
+  // the next round comes kF1RoundMs later and reads every car.
+  {
+    F1Race late;
+    f1_begin(late, 401839142, F1Kind::RACE);
+    uint32_t ids[kF1Cars];
+    CHECK_EQ((int) f1_pick_reads(late, kF1AllScenes, -1, 1000, ids, kF1StatReads), 0);
+    F1Status fin;
+    std::string fd = slurp("fixtures/f1/status_qatar_final.json");
+    StrSource fs(fd);
+    CHECK(parse_f1_status_from(fs, fin));
+    F1Order fo;
+    std::string od = slurp("fixtures/f1/order_qatar_mid.json");
+    StrSource os(od);
+    CHECK(parse_f1_order_from(os, fo));
+    f1_apply_round(late, fin, fo, &w, 1000, 0);
+    CHECK(late.state == F1State::POST);
+    CHECK(!f1_over(w, race, late, 1000));
+    CHECK_EQ(f1_round_every(f1_over(w, race, late, 1000)), kF1RoundMs);
+    // The second round has the cars to read, and with it the result is read
+    CHECK_EQ((int) f1_pick_reads(late, kF1AllScenes, -1, 1000 + kF1RoundMs, ids, kF1StatReads), (int) late.n);
+    f1_apply_round(late, fin, fo, &w, 1000 + kF1RoundMs, 1000);
+    CHECK(f1_over(w, race, late, 1000 + kF1RoundMs));
+  }
   // Never read: never drawn, over or not
   CHECK(!f1_fresh(true, 0, 1000));
   CHECK(!f1_fresh(false, 0, 1000));
@@ -1255,6 +1488,60 @@ static void test_after_flag() {
   // past them when one fails
   CHECK(f1_fresh(true, 1000, 1000 + kF1OverMs - 1));
   CHECK(f1_fresh(true, 1000, 1000 + 3 * kF1OverMs));
+}
+
+// The flag's own round brings a pass for third: the podium is the order read
+// with the flag, not the one read 10 s before it.
+static void test_podium_at_flag() {
+  F1Weekend w;
+  std::string wdoc = slurp("fixtures/f1/weekend_qatar_race.json");
+  StrSource src(wdoc);
+  CHECK(parse_f1_weekend_from(src, kRaceNow, w));
+  F1Order before;
+  std::string od = slurp("fixtures/f1/order_qatar_mid.json");
+  StrSource os(od);
+  CHECK(parse_f1_order_from(os, before));
+  F1Status running, flag;
+  std::string sd = slurp("fixtures/f1/status_qatar_in.json");
+  StrSource ss(sd);
+  CHECK(parse_f1_status_from(ss, running));
+  std::string fd = slurp("fixtures/f1/status_qatar_final.json");
+  StrSource fs(fd);
+  CHECK(parse_f1_status_from(fs, flag));
+  // The same order with fourth past third
+  F1Order after = before;
+  uint32_t first = 0, second = 0, third = 0, fourth = 0;
+  for (uint8_t i = 0; i < after.n; i++) {
+    F1Entry &e = after.e[i];
+    if (e.order == 1)
+      first = e.id;
+    else if (e.order == 2)
+      second = e.id;
+    else if (e.order == 3) {
+      third = e.id;
+      e.order = 4;
+    } else if (e.order == 4) {
+      fourth = e.id;
+      e.order = 3;
+    }
+  }
+  CHECK(first != 0 && second != 0 && third != 0 && fourth != 0);
+  F1Race r;
+  f1_begin(r, 401839142, F1Kind::RACE);
+  f1_apply_round(r, running, before, &w, 1000, 0);
+  while (r.nm > 0)
+    f1_pop_moment(r);
+  CHECK_EQ((int) f1_apply_round(r, flag, after, &w, 1000 + kF1RoundMs, 1000), 0);
+  const F1Moment *fin = nullptr;
+  for (uint8_t i = 0; i < r.nm; i++)
+    if (r.moment[i].kind == F1MomentKind::FINISH)
+      fin = &r.moment[i];
+  CHECK(fin != nullptr);
+  if (fin == nullptr)
+    return;
+  CHECK_EQ(fin->podium[0], first);
+  CHECK_EQ(fin->podium[1], second);
+  CHECK_EQ(fin->podium[2], fourth);
 }
 
 static void test_schedule() {
@@ -1282,6 +1569,114 @@ static void test_schedule() {
   CHECK_STR(f1_session_word(w.s[1]), "QUALIFYING");
   CHECK_STR(f1_session_word(w.s[0]), "FP3");
   CHECK_STR(f1_session_word(w.s[2]), "RACE");
+}
+
+// The weekend read with the page down (f1_watch_every): the Scoreboard
+// only watches for a session, so with none within a day it waits for the
+// next one it knows of. Times worked out by hand from the constants.
+// The clock time of the weekend read after the one at read_at, found the way
+// the main loop does (f1_due_): asking each minute whether it is due.
+static int64_t next_week_read(const F1Weekend &w, bool page_up, int64_t read_at) {
+  int64_t t = read_at;
+  while (t - read_at < (int64_t) (f1_week_wait(w, page_up, read_at, t) / 1000))
+    t += 60;
+  return t;
+}
+
+static void test_watch() {
+  const int64_t t0 = 1800000000;
+  F1Weekend w;
+  w.valid = true;
+  w.ns = 3;
+  w.s[0] = {1, t0, F1Kind::PRACTICE, F1State::POST, "FP3"};
+  w.s[1] = {2, t0 + 3600 * 4, F1Kind::QUALI, F1State::PRE, "Qual"};
+  w.s[2] = {3, t0 + 86400, F1Kind::RACE, F1State::PRE, "Race"};
+  // Quali within a day: as with the page up
+  CHECK_EQ(f1_watch_every(w, t0 + 3600 * 3 + 60), kF1WeekendMs);
+  CHECK_EQ(f1_watch_every(w, t0 + 3600 * 4 - 600), kF1WeekendNearMs);
+  // A session running: every minute
+  w.s[1].state = F1State::IN;
+  CHECK_EQ(f1_watch_every(w, t0 + 3600 * 4 + 60), kF1WeekendNearMs);
+  w.s[1].state = F1State::POST;
+  // Quali over, the race 20 h off: within a day, every 10 minutes
+  CHECK_EQ(f1_watch_every(w, t0 + 3600 * 4), kF1WeekendMs);
+  // The race 30 h off: it waits until a day before it, 6 h
+  w.s[2].start = t0 + 3600 * 30;
+  CHECK_EQ(f1_watch_every(w, t0), 6u * 3600u * 1000u);
+  // 26 h off: 2 h
+  CHECK_EQ(f1_watch_every(w, t0 + 3600 * 4), 2u * 3600u * 1000u);
+  // A Tuesday night: FP1 60 h off, the longest wait
+  F1Weekend tue;
+  tue.valid = true;
+  tue.ns = 1;
+  tue.s[0] = {1, t0 + 3600 * 60, F1Kind::PRACTICE, F1State::PRE, "FP1"};
+  CHECK_EQ(f1_watch_every(tue, t0), kF1WatchMaxMs);
+  // 24 h 1 min off: the usual 10 minutes, not one minute
+  CHECK_EQ(f1_watch_every(tue, t0 + 3600 * 36 - 60), kF1WeekendMs);
+  // Within the day: every 10 minutes
+  CHECK_EQ(f1_watch_every(tue, t0 + 3600 * 36 + 60), kF1WeekendMs);
+  // From Tuesday night to a day before FP1: 6 waits of 6 h, then 10 minutes
+  int reads = 0;
+  for (int64_t t = t0; t < t0 + 3600 * 36; t += f1_watch_every(tue, t) / 1000)
+    reads++;
+  CHECK_EQ(reads, 6);
+  // Between Grand Prix: this weekend over, the next race 13 days off on the
+  // calendar. Wake 4 days before its race, 9 days off: the longest wait
+  F1Weekend gap;
+  gap.valid = true;
+  gap.ns = 1;
+  gap.s[0] = {1, t0 - 86400, F1Kind::RACE, F1State::POST, "Race"};
+  gap.next_race = t0 + 13 * 86400;
+  CHECK_EQ(f1_watch_every(gap, t0), kF1WatchMaxMs);
+  // Four days and 2 h before the next race: 2 h to wait
+  CHECK_EQ(f1_watch_every(gap, gap.next_race - kF1WatchNextGpS - 7200), 7200u * 1000u);
+  // Inside four days of it, with this weekend still listed: every 10 minutes
+  // until the scoreboard moves to the new weekend
+  CHECK_EQ(f1_watch_every(gap, gap.next_race - kF1WatchNextGpS + 60), kF1WeekendMs);
+  // A wake 5 minutes off waits the usual 10, not less
+  CHECK_EQ(f1_watch_every(gap, gap.next_race - kF1WatchNextGpS - 300), kF1WeekendMs);
+  // Off-season: a scoreboard with no event and nothing on the calendar
+  F1Weekend off;
+  off.valid = true;
+  CHECK_EQ(f1_watch_every(off, t0), kF1WatchMaxMs);
+  // A session ESPN never moved past "pre", hours ago: not waited on
+  F1Weekend stuck;
+  stuck.valid = true;
+  stuck.ns = 1;
+  stuck.s[0] = {1, t0 - 3600 * 5, F1Kind::RACE, F1State::PRE, "Race"};
+  CHECK_EQ(f1_watch_every(stuck, t0), kF1WatchMaxMs);
+  // No weekend read yet: every minute, as with the page up
+  F1Weekend none;
+  CHECK_EQ(f1_watch_every(none, t0), kF1WeekendNearMs);
+  // Reads in an off-season day, page down: 4 where it was 144
+  reads = 0;
+  for (int64_t t = t0; t < t0 + 86400; t += f1_watch_every(off, t) / 1000)
+    reads++;
+  CHECK_EQ(reads, 4);
+  // Reads in the 13 days between two Grand Prix, page down, until the
+  // calendar's wake 4 days before the next race: 9 days at 6 h is 36
+  reads = 0;
+  int64_t t = t0;
+  while (t < gap.next_race - kF1WatchNextGpS) {
+    reads++;
+    t = next_week_read(gap, false, t);
+  }
+  CHECK_EQ(reads, 36);
+  // The wait is the one worked out at the read, not one that shrinks as the
+  // wake nears: a read 5 h before the wake has the next 5 h later, not 2.5 h
+  const int64_t wake = gap.next_race - kF1WatchNextGpS;
+  CHECK_EQ(next_week_read(gap, false, wake - 5 * 3600) - (wake - 5 * 3600), (int64_t) 5 * 3600);
+  // and the read after it comes 10 minutes on, inside four days of the race
+  CHECK_EQ(next_week_read(gap, false, wake) - wake, (int64_t) (kF1WeekendMs / 1000));
+  // A Tuesday night, 60 h before FP1: reads at 6 h, 12 h, 18 h, 24 h, 30 h,
+  // then 36 h, a day before FP1, and every 10 minutes from there
+  reads = 0;
+  for (t = t0; t < t0 + 3600 * 36; t = next_week_read(tue, false, t))
+    reads++;
+  CHECK_EQ(reads, 6);
+  CHECK_EQ(t, t0 + 3600 * 36);
+  // With the page up the weekend is read every 10 minutes, whatever the wake
+  CHECK_EQ(next_week_read(gap, true, t0) - t0, (int64_t) (kF1WeekendMs / 1000));
 }
 
 static void test_settings() {
@@ -1372,13 +1767,16 @@ int main() {
   test_stat_mask();
   test_round_rules();
   test_gap_rules();
+  test_laps_down_reads();
   test_battle();
   test_track_outlines();
   test_track_split();
   test_director();
   test_overtake_rules();
   test_schedule();
+  test_watch();
   test_after_flag();
+  test_podium_at_flag();
   test_settings();
   test_wave();
   printf("test_racing: %d checks, %d failures\n", checks, failures);

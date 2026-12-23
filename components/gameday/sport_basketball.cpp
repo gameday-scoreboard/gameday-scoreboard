@@ -276,11 +276,7 @@ std::string basketball_clock_text(const GameSnapshot &s) {
     if (b.phase == Phase::PLAY && !s.display_clock.empty())
       return s.display_clock + " " + period_label(s);
   }
-  std::string t = s.short_detail;  // "Delayed" and the like
-  size_t dash = t.find(" - ");
-  if (dash != std::string::npos)
-    t.replace(dash, 3, " ");
-  return t;
+  return clock_detail(s.short_detail);  // "Delayed" and the like
 }
 
 // Win only: a basketball game has around a hundred scoring plays.

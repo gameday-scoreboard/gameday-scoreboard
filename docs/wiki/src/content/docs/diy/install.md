@@ -20,13 +20,12 @@ Installing erases whatever firmware was on the board. The installer is for the W
 ## Install
 
 1. Open the [installer](https://install.gameday-scoreboard.com/) in Chrome or Edge.
-2. Under **Which controller board is it?**, click **Waveshare ESP32-S3-RGB-Matrix** for that board, which starts one 128x64 panel wide and shows Install straight away. On any other board, click **MoonHub75 pinout**.
-3. On a MoonHub75-pinout board, click the picture that matches your panels: **One 64x64 panel**, or **One 128x64 panel** (or two 64x64 side by side). This sets the layout the scoreboard starts with. The Install button appears once you pick.
-4. Plug the board into the computer over USB.
-5. Click **Install Game Day Scoreboard** and pick the board's port when the browser asks.
-6. When the install finishes, click **Next**. The board restarts, and within about half a minute the same window asks for your Wi-Fi.
+2. Under **Which controller board is it?**, click **Waveshare ESP32-S3-RGB-Matrix** for that board, or **MoonHub75 pinout** for any other. The Install button appears once you pick.
+3. Plug the board into the computer over USB.
+4. Click **Install Game Day Scoreboard** and pick the board's port when the browser asks.
+5. When the install finishes, click **Next**. The board restarts, and within about half a minute the same window asks for your Wi-Fi.
 
-The two pictures install two builds of the same firmware. The 64x64 choice installs the build from `firmware/gameday.yaml`. The 128x64 choice installs the build from `firmware/gameday-2panel.yaml`, which is the same firmware starting two panels wide. You can change the layout later on the device page either way.
+There's one build for each board, whatever panels it drives. The Waveshare build starts laid out for one 128x64 panel and the MoonHub75 build for one 64x64 panel, so until you pick the size the picture can show twice or fill only part of the screen. Once the panel is on Wi-Fi, setup on its device page asks **Which panels does it drive?** first. See [Pick the panel size](/get-started/setup/#pick-the-panel-size).
 
 ## If you skip the Wi-Fi dialog
 
@@ -45,10 +44,9 @@ Each build has a variant name, and the variant names the folder the panel reads 
 | Variant | Build | Used for | Updates from |
 | --- | --- | --- | --- |
 | `waveshare` | `firmware/gameday-waveshare.yaml` | Installer, Waveshare choice | `waveshare` |
-| `moonhub75` | `firmware/gameday.yaml` | Installer, 64x64 choice | `moonhub75` |
-| `moonhub75-2panel` | `firmware/gameday-2panel.yaml` | Installer, 128x64 choice | `moonhub75` |
+| `moonhub75` | `firmware/gameday.yaml` | Installer, MoonHub75 pinout choice | `moonhub75` |
 
-The 128x64 build reads its updates from the `moonhub75` folder too. The panel saves its layout the first time it starts, so that update keeps it two panels wide.
+A board installed with the installer's old 128x64 choice (variant `moonhub75-2panel`) already reads its updates from the `moonhub75` folder. It saved its layout the first time it started, so it stays two panels wide through every update.
 
 Each release on [GitHub](https://github.com/gameday-scoreboard/gameday-scoreboard/releases) carries the Waveshare and MoonHub75 factory images, `gameday-scoreboard-v<version>-waveshare.factory.bin` and `gameday-scoreboard-v<version>-moonhub75.factory.bin`, for flashing over USB by hand, and a zip of each variant's folder, `firmware-<variant>.zip`, which the installer site is built from. Each zip also holds that board's factory image, `<variant>/gameday-esp32s3.factory.bin`.
 

@@ -384,9 +384,9 @@ void GamedayComponent::walk_draw(bool logo, const lv_font_t *small, const lv_fon
     lv_obj_set_pos(w.rule, 4, 17);
     lv_obj_set_style_bg_color(w.rule, lv_color_hex(kRuleGrey), 0);
     lv_obj_remove_flag(w.rule, LV_OBJ_FLAG_HIDDEN);
-    // "Next: vs PHI" (at home), "Next: at PHI" (away), "Next: PHI" when the
-    // team endpoint didn't say; on 64 without "Next: ".
-    const char *vs = w.home == 1 ? "vs " : w.home == 0 ? "at " : "";
+    // "Next: vs PHI" (at home or a neutral site), "Next: at PHI" (away),
+    // "Next: PHI" when the team endpoint didn't say; on 64 without "Next: ".
+    const char *vs = ::espn::walk_next_vs(w.home, w.neutral);
     if (w.opp[0] == 0)
       snprintf(text, sizeof(text), "%s", wide ? "Next game" : "Next");
     else

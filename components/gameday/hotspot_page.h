@@ -17,19 +17,20 @@
 //
 // No outside files: the phone has no internet on the hotspot.
 
+#include <cstdint>
 #include <string>
 
 namespace espn {
 
-inline void hotspot_html_escape(std::string &out, const std::string &s) {
-  for (char c : s) {
-    switch (c) {
+template<typename Str> inline void hotspot_html_escape(Str &out, const char *s) {
+  for (; *s != '\0'; s++) {
+    switch (*s) {
       case '&': out += "&amp;"; break;
       case '<': out += "&lt;"; break;
       case '>': out += "&gt;"; break;
       case '"': out += "&quot;"; break;
       case '\'': out += "&#39;"; break;
-      default: out += c;
+      default: out += *s;
     }
   }
 }
@@ -37,9 +38,9 @@ inline void hotspot_html_escape(std::string &out, const std::string &s) {
 // ssid: the network just saved. host: the panel's hostname, gameday-2f6a70.
 inline std::string hotspot_saved_page(const std::string &ssid, const std::string &host) {
   std::string net;
-  hotspot_html_escape(net, ssid.empty() ? std::string("your Wi-Fi") : ssid);
+  hotspot_html_escape(net, ssid.empty() ? "your Wi-Fi" : ssid.c_str());
   std::string h;
-  hotspot_html_escape(h, host);
+  hotspot_html_escape(h, host.c_str());
   std::string p;
   p.reserve(1400);
   p += "<!doctype html><html lang=en><head><meta charset=utf-8>"
@@ -50,12 +51,112 @@ inline std::string hotspot_saved_page(const std::string &ssid, const std::string
        "background:#ffd000;color:#000;font-size:21px;font-weight:700;text-decoration:none}"
        "</style></head><body><h1>Saved</h1><p>Your scoreboard is joining <b>";
   p += net;
-  p += "</b>. It shows ON&nbsp;WI-FI when it's on.</p><a class=go href=\"http://";
+  p += "</b>. It shows <b>Connected</b> when it's on.</p><a class=go href=\"http://";
   p += h;
   p += ".local/\">Open my scoreboard</a><p>If it doesn't open, wait until your phone is back on <b>";
   p += net;
   p += "</b> and tap it again. Or scan the code on the scoreboard with your phone's camera.</p></body></html>";
   return p;
+}
+
+// Fix mode: the page a panel with a saved network shows on its hotspot while it
+// can't get back on (hotspot_save.cpp). It asks for that network's password,
+// then stays open while the panel tries it and ends on "Back on <network>", or
+// comes back to the form with "Couldn't join <network>". The words are listed
+// in docs/wiki/src/content/docs/help/panel-messages.md.
+//
+// Links and requests name the hotspot's own address. A phone opens the page
+// under the address of its captive check, and the panel stops answering those
+// names the moment it joins.
+
+enum class FixReason : uint8_t { UNKNOWN, NOT_SEEN, JOIN_FAILS, DIDNT_JOIN };
+
+static constexpr char HOTSPOT_FORM_URL[] = "http://192.168.4.1/wifi";
+static constexpr char HOTSPOT_LIST_URL[] = "http://192.168.4.1/wifi?list";
+static constexpr char HOTSPOT_TRY_URL[] = "http://192.168.4.1/wifitry";
+
+// Room for either page with the longest name escaped.
+static constexpr size_t HOTSPOT_PAGE_MAX = 3584;
+
+// Str is a string kept in PSRAM on the panel (PsString), std::string in the
+// host tests.
+template<typename Str> inline void hotspot_page_head(Str &p) {
+  p += "<!doctype html><html lang=en><head><meta charset=utf-8>"
+       "<meta name=viewport content=\"width=device-width,initial-scale=1\"><title>Game Day</title><style>"
+       "body{margin:0;padding:28px 18px;background:#0b0f14;color:#e8ecf1;font:17px/1.45 system-ui,sans-serif;"
+       "text-align:center}h1{font-size:26px;margin:8px 0 12px;overflow-wrap:anywhere}"
+       "p{color:#b0b8c4;margin:0 auto 14px;max-width:340px}b,p.why{color:#e8ecf1}form,a.go{max-width:340px;"
+       "margin:26px auto}input[name=psk],button,a.go{display:block;box-sizing:border-box;width:100%;"
+       "padding:18px 12px;border-radius:14px;border:0;font:inherit}input[name=psk]{background:#1b222b;"
+       "color:#e8ecf1;border:1px solid #4a5563}label{display:block;margin:14px 0 20px}"
+       "button,a.go{background:#ffd000;color:#000;font-size:21px;font-weight:700;text-decoration:none}"
+       "a.other{color:#ffd000}</style></head><body>";
+}
+
+template<typename Str> inline void hotspot_fix_form(Str &p, const char *ssid, FixReason why) {
+  hotspot_page_head(p);
+  if (why == FixReason::NOT_SEEN) {
+    p += "<p class=why>Your router looks off, the panel rejoins by itself.</p>";
+  } else if (why == FixReason::JOIN_FAILS) {
+    p += "<p class=why>Wi-Fi password changed?</p>";
+  } else if (why == FixReason::DIDNT_JOIN) {
+    p += "<p class=why>Couldn't join <b>";
+    hotspot_html_escape(p, ssid);
+    p += "</b>. Check the password.</p>";
+  }
+  p += "<h1>Password for ";
+  hotspot_html_escape(p, ssid);
+  p += "</h1><form action=\"http://192.168.4.1/wifisave\"><input type=hidden name=ssid value=\"";
+  hotspot_html_escape(p, ssid);
+  p += "\"><input type=password name=psk maxlength=64 aria-label=\"Wi-Fi password\" autocapitalize=none "
+       "autocorrect=off autocomplete=off><label><input type=checkbox "
+       "onclick=\"this.form.psk.type=this.checked?'text':'password'\"> Show password</label>"
+       "<button>Save</button></form><p><a class=other href=\"";
+  p += HOTSPOT_LIST_URL;
+  p += "\">Use a different network</a></p></body></html>";
+}
+
+// The page after Save, and any page the phone opens until the try is over.
+template<typename Str> inline void hotspot_joining_page(Str &p, const char *ssid, const char *host) {
+  hotspot_page_head(p);
+  // Each network name is a span.n, which the script fills in with the name
+  // the panel answers.
+  const auto name = [&p, ssid]() {
+    p += "<span class=n>";
+    hotspot_html_escape(p, ssid);
+    p += "</span>";
+  };
+  const auto button = [&p, &name, host]() {
+    p += "<a class=go href=\"http://";
+    hotspot_html_escape(p, host);
+    p += ".local/\">Open my scoreboard</a><p>If it doesn't open, wait until your phone is back on <b>";
+    name();
+    p += "</b> and tap it again.</p></div>";
+  };
+  p += "<div id=joining><h1>Joining ";
+  name();
+  p += "</h1><p>This can take a minute. Keep this page open.</p></div><div id=back hidden><h1>Back on ";
+  name();
+  p += "</h1>";
+  button();
+  p += "<div id=left hidden><h1>Look at your scoreboard</h1><p>Your phone left the scoreboard's Wi-Fi, so this page "
+       "can't tell if it joined <b>";
+  name();
+  p += "</b>.</p>";
+  button();
+  p += "<script>var heard=Date.now(),$=function(i){return document.getElementById(i)};"
+       "function show(i){['joining','back','left'].forEach(function(k){$(k).hidden=k!=i})}"
+       "function ask(){var c=new AbortController(),t=setTimeout(function(){c.abort()},3000);fetch('";
+  p += HOTSPOT_TRY_URL;
+  p += "',{signal:c.signal,cache:'no-store'}).then(function(r){return r.text()}).then(function(x){"
+       "clearTimeout(t);var i=x.indexOf(' '),s=x.slice(0,i);"
+       "if(['none','joining','failed','back'].indexOf(s)<0)throw 0;heard=Date.now();"
+       "if(s=='failed'||s=='none'){location.replace('";
+  p += HOTSPOT_FORM_URL;
+  p += "');return}"
+       "document.querySelectorAll('.n').forEach(function(e){e.textContent=x.slice(i+1)});"
+       "show(s);if(s!='back')setTimeout(ask,1000)}).catch(function(){clearTimeout(t);"
+       "if(Date.now()-heard>20000)show('left');setTimeout(ask,1000)})}ask()</script></body></html>";
 }
 
 }  // namespace espn

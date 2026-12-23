@@ -94,6 +94,35 @@ static void test_tile_index() {
   CHECK(tile_dot(l, 0, 0.5f, 0).x == -1 && tile_dot(l, 19, 0.5f, 0).x == -1, "no dot off the course");
 }
 
+// The bigger screens. 256x64: all 18 in one row, 256 / 18 = 14 wide, under
+// the header and a row of hole numbers, so 64 - 18 = 46 tall from y 18, the
+// row 252 across so 2 px in. 128x128: two rows of nine 14 wide, 60 tall.
+// The real course on 128x128 spans the width (or the height left over the
+// two footer lines, 128 - 8 - 26 = 94, when it's taller than wide) and is
+// centered across.
+static void test_bigger_layouts() {
+  TileLayout l = tile_layout(256, 64);
+  CHECK(l.tile_w == 14 && l.tile_h == 46 && l.x0 == 2 && l.y0 == 18 && l.per_row == 18, "256 layout %d %d %d %d %d",
+        l.tile_w, l.tile_h, l.x0, l.y0, l.per_row);
+  for (int n = 1; n <= 18; n++) {
+    MapPx o = tile_origin(l, tile_index(n));
+    CHECK(o.x == 2 + (n - 1) * 14 && o.y == 18, "256: hole %d tile at (%d, %d)", n, o.x, o.y);
+  }
+  MapPx d = tile_dot(l, 18, 0.0f, 0);
+  CHECK(d.x == 2 + 17 * 14 + 2 && d.y == 18 + 46 - 3, "256: hole 18 tee dot (%d, %d)", d.x, d.y);
+  l = tile_layout(128, 128);
+  CHECK(l.tile_w == 14 && l.tile_h == 60 && l.x0 == 1 && l.y0 == 8 && l.per_row == 9, "square layout %d %d %d %d %d",
+        l.tile_w, l.tile_h, l.x0, l.y0, l.per_row);
+  CHECK(tile_origin(l, tile_index(10)).y == 68, "square: back nine from y 68");
+  MapBox b = course_box(128, 128, 1000);  // square course: 94 x 94
+  CHECK(b.x == 17 && b.y == 8 && b.w == 94 && b.h == 94, "square box %d %d %d %d", b.x, b.y, b.w, b.h);
+  b = course_box(128, 128, 2000);  // twice as wide: 128 x 64, centered in 94
+  CHECK(b.x == 0 && b.y == 23 && b.w == 128 && b.h == 64, "wide course box %d %d %d %d", b.x, b.y, b.w, b.h);
+  // 128x64 and 64x64 keep theirs
+  b = course_box(128, 64, 1000);
+  CHECK(b.x == 0 && b.y == 8 && b.w == 56 && b.h == 56, "128x64 box %d %d %d %d", b.x, b.y, b.w, b.h);
+}
+
 static void test_64_layout() {
   // 64x64: 64 / 9 = 7 wide, 28 tall, 63 across so 0 px in.
   TileLayout l = tile_layout(64, 64);
@@ -443,6 +472,7 @@ static void report_sizes() {
 int main() {
   test_tile_index();
   test_64_layout();
+  test_bigger_layouts();
   test_course_box();
   test_hole_and_time();
   test_real_map_inside();

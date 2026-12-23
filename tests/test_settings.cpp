@@ -325,7 +325,7 @@ void test_refused() {
       R"({"schema":1,"rotate":0,"down":false})",     R"({"schema":1,"lockon":121,"down":false})",
       R"({"schema":1,"release":10,"down":false})",   R"({"schema":1,"msgevery":31,"down":false})",
       R"({"schema":1,"nightlevel":0,"down":false})", R"({"schema":1,"nightlevel":256,"down":false})",
-      R"({"schema":1,"collide":2,"down":false})",    R"({"schema":1,"panels":3,"down":false})",
+      R"({"schema":1,"collide":2,"down":false})",    R"({"schema":1,"panels":5,"down":false})",
       R"({"schema":1,"panels":0,"down":false})",     R"({"schema":1,"brightness":0,"down":false})",
       R"({"schema":1,"brightness":256,"down":false})", R"({"schema":1,"speed":21,"down":false})",
       R"({"schema":1,"speed":0,"down":false})"};
@@ -375,6 +375,16 @@ void test_refused() {
     SettingsImport ok = import(R"({"schema":1,"records":"never"})");
     const SetOp *never = find(ok, SetKind::RECORDS);
     SCHECK(never != nullptr && never->value == (int) RecordsLive::NEVER, "records=never restores");
+  }
+  {
+    // Team up comes back; a word from newer firmware is left out and listed,
+    // and so is a team word somebody wrote into the file.
+    SettingsImport in = import(R"({"schema":1,"teamup":"split"})");
+    const SetOp *split = find(in, SetKind::TEAM_UP);
+    SCHECK(split != nullptr && split->value == (int) TeamUp::SPLIT, "teamup=split restores");
+    SettingsImport odd = import(R"({"schema":1,"teamup":"wall","teamword":"upstairs"})");
+    SCHECK(odd.error.empty() && skipped(odd, "teamup=wall") && skipped(odd, "teamword") && odd.ops.empty(),
+           "teamup=wall: error '%s', %zu ops", odd.error.c_str(), odd.ops.size());
   }
 
   refused(R"({"schema":1,"brightness":40,"speed":"5"})", "a good brightness with a bad speed");
@@ -572,8 +582,8 @@ void test_other_panel() {
   // layout out of range is still left out.
   refused(R"({"schema":1,"name":"gameday-ffffff","panels":"2"})", "another panel's layout as text");
   refused(R"({"schema":1,"name":"gameday-ffffff","nick":5})", "another panel's nickname as a number");
-  in = import(R"({"schema":1,"name":"gameday-ffffff","panels":3})");
-  SCHECK(in.error.empty() && skipped(in, "panels=3") && in.kept.empty(), "a third panel wasn't left out");
+  in = import(R"({"schema":1,"name":"gameday-ffffff","panels":5})");
+  SCHECK(in.error.empty() && skipped(in, "panels=5") && in.kept.empty(), "a fifth panel wasn't left out");
 
   // Shapes: "panels" wide by "rows", and no "rows" is one row. This panel
   // is two wide in one row.
@@ -761,6 +771,103 @@ void test_playlists() {
          "a Live games backup's sport row would switch the mode");
   in = import(R"({"schema":1,"mode":4,"sport":"hockey"})");
   SCHECK(in.error.empty() && find(in, SetKind::SPORT) != nullptr, "a Favorite teams backup lost its sport row");
+  // Saved during a schedule's hours, the backup has what the owner picked, not
+  // the playlist the schedule put on. Modes: 4 Favorite teams, 5 Live games.
+  auto during = [](const char *state, uint32_t sched) {
+    JsonDocument s, o;
+    deserializeJson(s, state);
+    settings_from_state(s.as<JsonObjectConst>(), 0, -1, -1, o, sched);
+    return std::to_string(o["mode"] | -1) + "," + std::to_string(o["list"] | -1) + "," + std::string(o["sport"] | "-");
+  };
+  const char *on = R"({"mode":4,"list":1,"sched":1,"sport":""})";
+  std::string got = during(on, sched_backup(1, 1, false, 4, 5, {0, 0, 0}));
+  SCHECK(got == "5,0,-", "Live games before the hours: saved %s", got.c_str());
+  got = during(on, sched_backup(1, 1, false, 4, 4, {2, 0, 0}));
+  SCHECK(got == "4,2,none", "another playlist before the hours: saved %s", got.c_str());
+  got = during(on, sched_backup(1, 1, false, 4, 4, {0, 2, 0}));
+  SCHECK(got == std::string("4,0,") + kSportKeys[1], "a sport row before the hours: saved %s", got.c_str());
+  got = during(R"({"mode":5,"list":1,"sched":1,"sport":""})", sched_backup(1, 1, true, 5, 4, {2, 0, 0}));
+  SCHECK(got == "5,2,-", "Live games picked during the hours: saved %s", got.c_str());
+  got = during(R"({"mode":4,"list":2,"sched":1,"sport":""})", sched_backup(1, 2, false, 4, 5, {0, 0, 0}));
+  SCHECK(got == "4,2,none", "another playlist picked during the hours: saved %s", got.c_str());
+  got = during(R"({"mode":4,"list":1,"sched":0,"sport":""})", sched_backup(0, 1, false, 4, 5, {0, 0, 0}));
+  SCHECK(got == "4,1,none", "no schedule on: saved %s", got.c_str());
+  // A button-only team held in Favorite teams is the owner's pick during the
+  // hours too (sched_other_): the backup keeps the mode and the playlist
+  // Favorite teams goes back to, not the scheduled one.
+  got = during(on, sched_backup(1, 1, true, 4, 5, {2, 0, 0}));
+  SCHECK(got == "4,2,none", "a button-only team held during the hours: saved %s", got.c_str());
+  // That backup restored on the same panel while the hours are still on: the
+  // restored pick (2) lets go of the scheduled playlist (1). Kept on, the
+  // tick reads 2 as picked during the hours and leaves the schedule off.
+  in = import(R"({"schema":1,"mode":4,"list":2,"sport":"none"})");
+  SCHECK(in.error.empty() && settings_picks(in), "a restored pick didn't count as one");
+  SCHECK(sched_lets_go(settings_picks(in), 1, 2, false, 0, 0), "a restored playlist kept the schedule's marks");
+  SCHECK(!schedule_step(1, 1, 2, false, false).start, "kept on, the hours would start again");
+  SchedStep again = schedule_step(1, 0, 2, false, false);
+  SCHECK(again.start && again.list == 1, "let go, the hours didn't start again");
+  SCHECK(sched_lets_go(true, 1, 1, true, 0, 0), "Live games restored kept the schedule's marks");
+  SCHECK(sched_lets_go(true, 1, 1, false, 3, 0), "a sport row restored kept the schedule's marks");
+  SCHECK(sched_lets_go(true, 1, 1, false, 0, 2), "a tournament row restored kept the schedule's marks");
+  // The device page renames the playlist picked by hand (3) while Weekend's
+  // hours (2) are on: its post (app.js setRequest) sends every playlist and
+  // list=3 to say which one plays now. That isn't a pick, so the schedule
+  // keeps its marks, and the next tick in the hours leaves 3 on, as
+  // favorites.md says ("What you pick yourself during the hours stays").
+  in = import(R"({"schema":1,"lists":[{"n":"Every day","t":["nfl:6"],"lg":[]},)"
+              R"({"n":"Weekend","t":["nfl:6"],"days":"06","lg":[]},{"n":"Sundays","t":["nfl:6"],"lg":[]}],"list":3})");
+  SCHECK(in.error.empty() && find(in, SetKind::LIST) != nullptr, "the rename's list= was dropped: %s",
+         in.error.c_str());
+  SCHECK(!settings_picks(in), "a playlist rename counted as a pick");
+  SCHECK(!sched_lets_go(settings_picks(in), 2, 3, false, 0, 0), "a playlist rename let go of the schedule");
+  SchedSaved held{};
+  held.applied = 2;
+  SchedPanel hand{};
+  hand.active = 3;
+  hand.mode = (uint8_t) Mode::FAVORITES;
+  SchedTick tick = schedule_tick(2, held, hand);
+  SCHECK(tick.what == SchedDo::NOTHING, "kept, the hours took the hand pick back: %d", (int) tick.what);
+  // What the bug did: with the marks cleared, the next tick starts Weekend over the hand pick.
+  tick = schedule_tick(2, SchedSaved{}, hand);
+  SCHECK(tick.what == SchedDo::START && tick.list == 2, "cleared marks didn't start the hours again");
+  // Any other playlist edit (lists alone) isn't a pick either.
+  in = import(R"({"schema":1,"lists":[{"n":"Weekend","t":["nfl:6"],"days":"06","lg":[]}]})");
+  SCHECK(in.error.empty() && !settings_picks(in), "a playlist edit counted as a pick");
+  // A backup has the playlists, list and the mode: restored during the
+  // hours it is still the owner's pick and lets go.
+  in = import(R"({"schema":1,"mode":4,"lists":[{"n":"Every day","t":["nfl:6"]},{"n":"Weekend","t":["nfl:6"],"days":"06"},)"
+              R"({"n":"Sundays","t":["nfl:6"]}],"list":3,"sport":"none"})");
+  SCHECK(in.error.empty() && settings_picks(in), "a backup with its playlists didn't count as a pick");
+  SCHECK(sched_lets_go(settings_picks(in), 2, 3, false, 0, 0), "a restored backup kept the schedule's marks");
+  // The export writes mode on every backup, so a restore always has it.
+  JsonDocument bst, bout;
+  deserializeJson(bst, R"({"mode":4,"list":3,"lists":[]})");
+  settings_from_state(bst.as<JsonObjectConst>(), 0, -1, -1, bout);
+  SCHECK(bout["mode"].is<int>(), "a backup left the mode out");
+  in = import(R"({"schema":1,"rotate":3})");
+  SCHECK(in.error.empty() && !settings_picks(in), "a backup that picks nothing counted as a pick");
+  SCHECK(!sched_lets_go(settings_picks(in), 1, 2, false, 0, 0), "a backup that picks nothing let go of the schedule");
+  // A backup from before backups kept the owner's pick, saved during the hours,
+  // has the scheduled playlist (1) itself. Restored during them, the schedule
+  // keeps what it goes back to (2): cleared, the next start would remember 1.
+  in = import(R"({"schema":1,"mode":4,"list":1,"sport":"none"})");
+  SCHECK(!sched_lets_go(settings_picks(in), 1, 1, false, 0, 0), "an older backup's scheduled playlist let go");
+  SchedStep over = schedule_step(0, 1, 1, false, false);
+  SCHECK(over.restore, "kept, the end of the hours didn't go back");
+  SCHECK(!sched_lets_go(true, 0, 2, false, 0, 0), "nothing scheduled, nothing to let go");
+  // The same older backup saved in Live games during the hours: Live games
+  // with the scheduled playlist (1) under it. The schedule lets go, and
+  // Favorite teams goes back to the earlier pick (2), so the next start
+  // remembers 2, not the scheduled playlist.
+  SCHECK(sched_lets_go(true, 1, 1, true, 0, 0), "Live games restored kept the schedule's marks");
+  SchedBack keep = sched_let_go_playing(1, 1, 0, 0, {2, 0, 0});
+  SCHECK(keep.list == 2 && keep.sport == 0, "Live games over the scheduled playlist kept it: %d", keep.list);
+  keep = sched_let_go_playing(1, 1, 0, 0, {0, 3, 0});
+  SCHECK(keep.list == 0 && keep.sport == 3, "the sport row before the hours was lost");
+  keep = sched_let_go_playing(1, 2, 0, 0, {3, 0, 0});
+  SCHECK(keep.list == 2, "a restored playlist gave way to the one before the hours");
+  keep = sched_let_go_playing(1, 0, 3, 0, {2, 0, 0});
+  SCHECK(keep.list == 0 && keep.sport == 3, "a restored sport row gave way");
   // Each playlist's options come back as their tokens (playlists.h ListOpt).
   in = import(R"({"schema":1,"lists":[{"n":"Sundays","t":["nfl:6"],"days":"0","start":"11:00","end":"23:00","only":true,"today":false},
     {"n":"Late","t":[],"days":"60","only":false},{"n":"Plain","t":["nfl:6"]}]})");

@@ -28,6 +28,7 @@
 #include "racing.h"
 #include "ufc.h"
 #include "ufc_result.h"
+#include "ufc_week.h"
 #include "weather.h"
 
 using namespace espn;
@@ -249,7 +250,7 @@ int main() {
   }
   // The weather card's reads from Open-Meteo (weather.h): the town's lookup,
   // once per town, and the forecast every half hour (with the Weather
-  // page's next hours and suns in it).
+  // page's next hours, suns, feels like, wind and humidity in it).
   {
     std::string json = slurp("fixtures/wx_geocode_paris.json");
     measure("weather_lookup", [&] {
@@ -258,7 +259,7 @@ int main() {
     });
   }
   {
-    std::string json = slurp("fixtures/wx_forecast_hourly_coppell.json");
+    std::string json = slurp("fixtures/wx_forecast_sky_coppell.json");
     measure("weather_forecast", [&] {
       WxForecast f;
       return parse_forecast(json, f);
@@ -279,6 +280,25 @@ int main() {
     measure("flights_sky", [&] {
       Sky s;
       return parse_sky(json, 32.96, -96.99, 25 * 1.852f, s) && s.n > 0;
+    });
+  }
+  // Looking farther out (an empty sky, flights_empty.h): the same read out
+  // to 50 mi (43 nm), here over London Heathrow on a weekday morning, 97
+  // planes against the 25 nm fixture's 69.
+  {
+    std::string json = slurp("fixtures/flights_adsblol_point_lhr43.json");
+    measure("flights_sky_far", [&] {
+      Sky s;
+      return parse_sky(json, 51.47, -0.45, fl_far_km(kFlRadiusDefault, false), s) && s.n > 0;
+    });
+  }
+  // The same far read over DFW at midday on a weekday (12:25 PM CT, the
+  // busiest of 27 reads from 12:12 to 12:58 PM, 97 to 132 planes), 132 planes.
+  {
+    std::string json = slurp("fixtures/flights_adsblol_point_dfw43.json");
+    measure("flights_sky_far_busy", [&] {
+      Sky s;
+      return parse_sky(json, 32.90, -97.04, fl_far_km(kFlRadiusDefault, false), s) && s.n > 0;
     });
   }
   {
@@ -342,6 +362,14 @@ int main() {
     measure("ufc_result", [&] {
       UfcResult r;
       return parse_ufc_result(json, 401933596, r) && r.method == UfcMethod::KO;
+    });
+  }
+  // A fighter's height, reach and age (ufc_week.h), once each on fight day
+  {
+    std::string json = slurp("fixtures/ufc/fighter_4881999.json");
+    measure("ufc_tape", [&] {
+      UfcTape t;
+      return parse_ufc_tape(json, 4881999, t) && t.reach == 725;
     });
   }
   // The golf leaderboard's reads (golf_course.h, golf_status.h) on the RSM

@@ -67,6 +67,29 @@ inline const char *ufc_method_word(UfcMethod m) {
 
 inline bool ufc_no_winner(UfcMethod m) { return m == UfcMethod::DRAW || m == UfcMethod::NO_CONTEST; }
 
+// Whether a final bout's clock is the time it ended, by the result read when
+// it is this bout's (`r`, null for none). At a KO or a submission ESPN first
+// leaves the round clock left when the bout stopped, then 2 to 4 minutes
+// later puts in the official time, in the same read that gives the result its
+// description: UFC 335's main event read "4:04" with "KO/TKO", then "0:58"
+// with "Punch" (12/12). So a finish, or a result not read yet, has no time
+// until `how` is in. A decision's 5:00, a no contest's and a could-not-continue's
+// time were right at once (UFC 335 bouts 7 and 10), and a DQ never gets a
+// description (a 2024 bout, tests/fixtures/ufc/status_dq.json). 0 is ESPN's "-": no time.
+inline bool ufc_finish_time_in(const UfcBout &b, const UfcResult *r) {
+  if (b.state != UfcState::FINAL || b.clock_s == 0 || r == nullptr || r->bout != b.id)
+    return false;
+  switch (r->method) {
+    case UfcMethod::NONE:
+      return false;
+    case UfcMethod::KO:
+    case UfcMethod::SUB:
+      return r->how[0] != '\0';
+    default:
+      return true;
+  }
+}
+
 // One bout's status document. The bout comes from the caller: the document
 // names it only in its own address. True for a status document, with method
 // NONE while ESPN hasn't put the result in.
@@ -101,15 +124,25 @@ bool parse_ufc_result_from(WxSource &input, uint32_t bout, UfcResult &out);
 void ufc_result_url(char *out, size_t n, uint32_t event, uint32_t bout);
 
 // The bout whose result the read gets after the card: the board's (`pick`,
-// from ufc_pick) once it is final. -1 for none.
+// from ufc_pick) once it is final, or while the board is up next the last
+// one fought, for its LAST line. -1 for none.
 inline int ufc_result_for(const UfcCard &c, int pick) {
-  return pick >= 0 && pick < c.n && c.bout[pick].state == UfcState::FINAL ? pick : -1;
+  if (pick < 0 || pick >= c.n)
+    return -1;
+  if (c.bout[pick].state == UfcState::FINAL)
+    return pick;
+  return ufc_between(c, c.bout[pick]) ? ufc_last_final(c, pick) : -1;
 }
 
 // A read's result replaces the one in hand, unless it is the same bout with
-// no method in it.
-inline bool ufc_take_result(const UfcResult &have, const UfcResult &read) {
-  return read.bout != have.bout || read.method != UfcMethod::NONE;
+// no method in it, or the one in hand is the board's bout (`on_board`) and
+// the read's isn't. A read picks its bout when it starts, so a follow choice
+// changed and changed back while it runs can bring another bout's result,
+// and the board's KO would read FINAL until the next read.
+inline bool ufc_take_result(const UfcResult &have, const UfcResult &read, uint32_t on_board) {
+  if (read.bout == have.bout)
+    return read.method != UfcMethod::NONE;
+  return read.bout == on_board || have.bout != on_board;
 }
 
 // The bout a read passes to ufc_pick as held: the one on the board at the
@@ -140,8 +173,10 @@ struct UfcSplash {
   char red_before[kUfcRecordMax]{}, blue_before[kUfcRecordMax]{};
 };
 
-inline const UfcFighter *ufc_winner(const UfcBout &b) {
-  return b.red.winner ? &b.red : b.blue.winner ? &b.blue : nullptr;
+// The winner, none for a draw or a no contest: the scoreboard's winner can
+// stay set after the result document has been corrected to one
+inline const UfcFighter *ufc_winner(const UfcBout &b, UfcMethod m) {
+  return ufc_no_winner(m) ? nullptr : b.red.winner ? &b.red : b.blue.winner ? &b.blue : nullptr;
 }
 
 // All three judges' totals are in for both fighters
@@ -158,7 +193,7 @@ inline bool ufc_judged(const UfcBout &b) {
 inline bool ufc_splash_due(const UfcSplash &s, const UfcBout &b, const UfcResult &r) {
   if (b.state != UfcState::FINAL || r.bout != b.id || ufc_method_word(r.method)[0] == '\0')
     return false;
-  const UfcFighter *w = ufc_winner(b);
+  const UfcFighter *w = ufc_winner(b, r.method);
   if (w == nullptr && !ufc_no_winner(r.method))
     return false;
   return s.bout != b.id || s.method != r.method || s.winner != (w != nullptr ? w->id : 0);

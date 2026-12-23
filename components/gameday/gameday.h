@@ -23,6 +23,7 @@
 #include "logo_cache.h"
 #include "score_strip.h"
 #include "picture_card.h"
+#include "media_store.h"
 #include "esphome/core/automation.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/component.h"
@@ -35,6 +36,7 @@
 #include "auto_update.h"
 #include "badge.h"
 #include "best_game.h"
+#include "big_board.h"
 #include "captive.h"
 #include "cards.h"
 #include "gameday_card.h"
@@ -42,24 +44,36 @@
 #include "celebrate.h"
 #include "celebrate_lvgl.h"
 #include "page_change.h"
+#include "panels_near.h"
+#include "screen_answer.h"
+#include "screen_mirror.h"
 #include "countdown.h"
 #include "espn_parse.h"
 #include "fav_names.h"
 #include "favorites.h"
 #include "flights.h"
+#include "flights_empty.h"
 #include "flights_looks.h"
 #include "flights_page.h"
+#include "frame_rows.h"
 #include "racing_page.h"
+#include "golf_card_look.h"
 #include "golf_page.h"
+#include "games_feed.h"
 #include "ufc_moment.h"
 #include "ufc_page.h"
+#include "ufc_week.h"
+#include "fx_kept.h"
 #include "fx_playlists.h"
 #include "game_leaders.h"
 #include "story_rows.h"
+#include "boot_button.h"
 #include "guard.h"
 #include "ha_events.h"
+#include "read_pace.h"
 #include "board_text.h"
 #include "card_size.h"
+#include "screen_picture.h"
 #include "other_scores.h"
 #include "scroll_speed.h"
 #include "health.h"
@@ -74,6 +88,7 @@
 #include "playlists.h"
 #include "tourney.h"
 #include "walk.h"
+#include "win_chart.h"
 #include "offseason.h"
 #include "recap.h"
 #include "records.h"
@@ -86,6 +101,7 @@
 #include "set_request.h"
 #include "settings_doc.h"
 #include "settings_change.h"
+#include "offline_restart.h"
 #include "startup.h"
 #include "typed_join.h"
 #include "wake.h"
@@ -94,6 +110,8 @@
 #include "showing.h"
 #include "update_nudge.h"
 #include "weather.h"
+#include "sport_turn.h"
+#include "team_up.h"
 #include "weather_page.h"
 #include "wifi_history.h"
 #ifdef GAMEDAY_DEMO
@@ -137,6 +155,7 @@ struct UpdateFields {
   // The celebration for this splash (celebrate.h decide_celebration): the
   // kind, its second color, the win's second line and how long it holds.
   uint8_t celeb_kind{0};
+  int8_t celeb_sweep{0};  // CelebPlan::sweep
   uint32_t celeb_alt{0xFFFFFF};
   std::string celeb_line2;
   uint32_t celeb_ms{0};
@@ -159,6 +178,9 @@ struct UpdateFields {
   uint32_t team_badge_rgb{0xFFFFFF};
   uint32_t opponent_badge_rgb{0xFFFFFF};
   std::string kickoff;  // "Sun 3:25 PM" style label while PRE, else empty
+  // One big game's clock row before the start ("Sat 7:20P") and after the
+  // end ("Final"), empty otherwise (big_board.h).
+  char board_word[11]{};
   // Other sports (football leaves these at their defaults).
   uint8_t sport{0};        // ::espn::Sport
   std::string situation;   // baseball: the count "2-1" while a half inning is on
@@ -259,7 +281,8 @@ class GamedaySelect : public select::Select, public Component {
 //   GET  /gameday/heap               free heap now: internal, least internal since boot, largest
 //                                    internal block, PSRAM (KiB);
 //                                    stack never touched since boot (bytes): loop, web server, fetch task
-//   POST /gameday/set?key=value...   team=nfl:6|none mode=0-4 rotate=2-30 fav1..fav4=nfl:6|none
+//   POST /gameday/set?key=value...   team=nfl:6|none mode=0-4 rotate=1-30 (min)
+//                                    rotsec=5-1800 (s, onto Switch every's steps) fav1..fav4=nfl:6|none
 //                                    tz=<name, IANA name or index> tzauto=0/1
 //                                    down/count/match/play/odds/leaders/opp=0/1 panels=1/2
 //                                    (down: football, count: baseball, match: soccer)
@@ -302,6 +325,16 @@ class GamedaySelect : public select::Select, public Component {
 //                                    (30 when left out), then back; a new one replaces it.
 //                                    400 with "error" when refused (preview.h gdpv_check)
 //   POST /gameday/preview/stop       ends it now
+//   GET  /gameday/screen?seq=N       the screen as drawn (screen_mirror.h): RGB565 little-endian,
+//                                    X-Frame-Size "WxH", X-Frame-Seq; 204 when seq is still the
+//                                    latest, 409 while the copying starts (asking starts it, and
+//                                    30 s with no ask stops it)
+//   GET  /gameday/panels             this panel and the other Game Day panels it has heard from on the
+//                                    network, for the device page's list (panels_near.h panels_json).
+//                                    Asking starts a search, so ask again while "looking" is true;
+//                                    with ?me=1 it doesn't.
+//                                    A device page on another panel may ask too, and read /gameday/screen
+//   POST /gameday/panels?on=1|0      Panel on, for a device page on any panel
 // The demo build (firmware/gameday-demo.yaml) adds do=demo|demo_stop and
 // GET/POST /gameday/demo (demo.cpp).
 // Requests arrive on the HTTP task; settings are applied on the main loop.
@@ -330,7 +363,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void walk_draw(bool logo, const lv_font_t *small, const lv_font_t *f12, const lv_font_t *mid,
                  const lv_font_t *big, image::Image *blank, bool qc);
   void set_time(time::RealTimeClock *time) { this->time_ = time; }
-  void set_web_server_base(web_server_base::WebServerBase *base) { this->base_ = base; }
+  void set_web_server_base(web_server_base::WebServerBase *base) {
+    this->base_ = base;
+#ifdef USE_CAPTIVE_PORTAL
+    this->add_hotspot_handler_();
+#endif
+  }
   void set_panel_layout(panel_layout::PanelLayout *p) { this->panels_ = p; }
   // The Display light, the panel's on/off and brightness in one entity
   // (gameday-common.yaml). Its brightness and Scroll Speed are kept in the
@@ -387,7 +425,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // "All favorites".
   void select_playlist(const std::string &option);
   void set_rotate_minutes(int minutes);
+  // Switch every in seconds: a step under a minute (startup.h) or whole minutes.
+  void set_rotate_seconds(int seconds);
   int rotate_minutes() const { return this->prefs2_.rotate_minutes; }
+  int rotate_s() const { return ::espn::rotate_switch_s(this->prefs2_.rotate_minutes, this->rot_.prefs.seconds); }
   // Favorite Teams mode timing (see favorites.h for the rules).
   void set_lockon_minutes(int minutes);
   void set_release_seconds(int seconds);
@@ -401,6 +442,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_favorites_take_over(bool on);
   // Live mode's leagues as keys ("nfl,mlb"); "" = the leagues you follow.
   void set_live_leagues(const std::string &keys);
+  // The F1, Golf and UFC chips in Live games (live_sports.h), a bit each.
+  void set_live_sports(uint8_t mask);
+  uint8_t live_sports() const { return this->sport_.live.mask; }
+  // Games at once: 1, 2 or 4 on one screen (games_feed.h). A single 64x64
+  // panel keeps the setting and shows one.
+  uint8_t games_at_once() const { return ::espn::games_at_once(this->sport_.live.games); }
+  void set_games_at_once(int games);
+  // How they are drawn (games_feed.h)
+  ::espn::GamesLook games_look() const { return ::espn::games_look(this->sport_.live.look); }
+  void set_games_look(int look);
   void set_live_mask_(uint16_t mask);
   // The leagues Live mode scans: a league button's one while it is in use
   // (held_league_), else the owner's own (own_live_leagues_).
@@ -429,6 +480,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // RemoteTarget), its own favorite until then. The demo build gives them to
   // the demo (demo.cpp).
   void remote_number(uint8_t n);
+  // Whether that press does anything: not for Nothing, or for a favorite's
+  // place with no team. pages/wizmote.yaml asks before it lights the panel.
+  bool remote_does(uint8_t n) const;
   // The page the last button press asked Showing for (a RemoteKind:
   // SCOREBOARD, CLOCK, SMART or EFFECTS; NONE for none), read by
   // pages/wizmote.yaml on the "remote_page" action. A follow button asks
@@ -510,9 +564,15 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   }
   // What the boot screen's hold says it is looking for (showing.h).
   std::string looking_for() const;
-  // The screen shows nothing: Power off, or the night schedule's screen-off.
+  // The screen shows nothing: the light is off, by hand or for the night.
   // pages/guard.yaml pauses LVGL on the "screen" action while it is.
   bool screen_dark() { return !(this->power_on_ && this->display_on()) || this->guard_brightness(255) == 0; }
+#ifdef USE_LVGL
+  // pages/guard.yaml, as it pauses LVGL for a dark screen (true) or resumes
+  // it: GET /gameday/screen says the panel is dark in place of the last lit
+  // picture while it is paused (screen_answer.h).
+  void set_screen_paused_dark(bool dark) { this->mirror_.set_dark(dark); }
+#endif
   // pages/smart_board.yaml's gd_sb_pinned, read for showing_now_().
   void set_sb_pinned_ref(const bool *pinned) { this->sb_pinned_ = pinned; }
   // The address at boot, off unless the owner turns it on (PrefsBoot).
@@ -550,6 +610,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool leaders_card_due() const;
   // The card's turn ended: at halftime it shows once, for a whole turn.
   void leaders_turn_taken();
+  // The win chance chart (win_chart.h) for the board's game, laid out w by
+  // h: not ok when none is due, Win chance is off or the panel saw too
+  // little of the game. pages/gameday-live.yaml draws it in turns with the
+  // line score and the leaders; it draws again only when the version moves.
+  ::espn::WinPlot win_chart(int w, int h) const;
+  uint32_t win_chart_version() const { return this->win_charts_.version; }
   // The college Top 25 card (rankings.h), on unless the owner turns it off.
   // It only takes turns while the panel follows a college team.
   bool top25_on() const { return this->card_on(::espn::Card::TOP25); }
@@ -569,11 +635,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The weather's degrees: ::espn::kWxUnitAuto (the town's country, else the
   // time zone), kWxUnitF or kWxUnitC. The card and the kickoff forecast.
   void set_wx_unit(uint8_t unit);
+  // The Weather page's bottom line: the facts take turns, or it stays on one.
+  void set_wx_line(::espn::WxHold hold);
+  // The Weather page's look: ::espn::kWxLookTurns, or a look's number.
+  void set_wx_look(uint8_t pick);
   // What the panel has downloaded from Open-Meteo since boot, and the reads.
   uint64_t wx_bytes() const { return this->wx_bytes_.load(); }
   uint32_t wx_requests() const { return this->wx_requests_.load(); }
   // The board's last update, for gd_wx_card in firmware/pages/gameday-live.yaml.
   const UpdateFields &last_update() const { return this->last_fields_; }
+  // last_update() isn't on the board yet: it waits for its logos
+  // (hold_for_logos_), with the game before it still up. Main loop only.
+  bool board_held() const { return this->logo_held_; }
   // "Install updates automatically", off unless the owner turns it on.
   bool auto_update() const { return this->prefs6_.auto_update != 0; }
   void set_auto_update(bool on);
@@ -595,29 +668,46 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_chip_temp(float c);
   // What the panel's corner says: 0 nothing, 1 running warm, 2 power dipped.
   uint8_t guard_mark() const { return (uint8_t) ::espn::guard_mark(this->heat_.hot, this->power_dipped_); }
-  // The night schedule (night.h). A remote press, a team pick or Power on
-  // from the page skips the rest of a night the schedule has dim or dark
-  // (false when it doesn't); the NIGHT button or the page goes back to it.
-  // Home Assistant never calls these, so its automations don't skip a night.
+  // The night schedule (night.h). A remote press, a team pick or the light
+  // turned on, from anywhere, skips the rest of a night the schedule has dim
+  // or dark (false when it doesn't); the NIGHT button or the page goes back
+  // to it.
   bool night_skip(const char *why);
   void night_resume();
-  bool night_holding() const { return ::espn::night_holding(this->night_now_); }
+  bool night_holding() const { return ::espn::night_holding(this->night_now_) || this->night_bye_up(); }
+  // The screen is off for the night, or the goodnight before it is up: the
+  // button lights the panel for the night in place of switching it off.
+  bool night_screen_off() const { return this->night_now_ == ::espn::Night::DARK || this->night_bye_up(); }
+  // The light is on, or off only for the night while a screen that lights the
+  // panel past the night is up (night_rule false: boot_button.h night_rule_on).
+  bool lit_past_night(bool night_rule) const { return this->display_on() || (this->night_light_.off && !night_rule); }
+  // The goodnight screen (night_screen.cpp), on the "night_bye" action. busy:
+  // QC, the FCC screen, a held button or setup has the panel.
+  bool night_bye_up() const { return this->night_light_.bye_ms != 0; }
+#ifdef USE_LVGL
+  void night_bye_draw(const lv_font_t *small, const lv_font_t *f12, const lv_font_t *mid, bool busy);
+#endif
   bool night_skipped() const { return this->night_now_ == ::espn::Night::SKIPPED; }
   // Game-day wake and After the game (wake.h). The Power switch tells the
   // component when it turns on or off; the component asks for a turn with
   // the "wake_on" and "wake_off" actions. A panel After the game turned off
-  // stays off through a restart (the nightly update): on_boot asks
-  // asleep_at_boot() before the panel lights.
+  // stays off through a restart (the nightly update), not a power cut:
+  // on_boot asks asleep_at_boot() before the panel lights. So does one off in
+  // the night schedule's hours.
   void set_power(bool on);
   static bool asleep_at_boot();
   // "Follow beta": the update entity reads the beta manifest instead of the
   // release one. Off unless the owner turns it on; only in builds with
   // beta_channel (the release builds, gameday-common.yaml).
 #ifdef GAMEDAY_BETA_CHANNEL
-  void set_beta_channel(http_request::HttpRequestUpdate *update, const char *stable, const char *beta) {
+  // check_every_ms: how often the panel checks the manifest on its own; the
+  // update entity has no interval of its own (update_check_due, auto_update.h).
+  void set_beta_channel(http_request::HttpRequestUpdate *update, const char *stable, const char *beta,
+                        uint32_t check_every_ms) {
     this->beta_update_ = update;
     this->stable_source_ = stable;
     this->beta_source_ = beta;
+    this->update_every_ms_ = check_every_ms;
   }
   bool follow_beta() const { return this->follow_beta_ != 0; }
 #else
@@ -648,7 +738,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // they are now, and true. With none: the message into v (flights_page.h)
   // and false, f as it was. Main loop only.
   bool flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const;
-  // What the F1 page draws now (racing_page.h), into f: the scene Director
+  // What the F1 page draws now (racing_big.h), into f: the scene Director
   // has up, or the next session, or a message. Main loop only.
   ::espn::F1Screen f1_draw(::espn::F1Frame &f);
   // What the golf page draws now (golf_page.h), into its canvas: the scene
@@ -669,15 +759,29 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_ufc_pinned(bool pinned);
   // What the UFC page draws now (ufc_page.h), into its canvas. Main loop only.
   void ufc_draw(::espn::UfcCanvas &c);
+  // F1, Golf and UFC on the Scoreboard (sport_turn.h): gameday-common.yaml
+  // hands over how to put a sport's page up, or the board's page back
+  // (SportUp::NONE), and whether the board's page is the one on the screen.
+  // Captureless, so plain pointers: no std::function here.
+  void set_sport_show(void (*show)(uint8_t sport), bool (*board_shown)()) {
+    this->sport_.show = show;
+    this->sport_.board_shown = board_shown;
+  }
+  // The F1 page is up on a lit screen, picked or put up by the Scoreboard
+  // (pages/f1.yaml draws it only then).
+  bool f1_up() const { return this->f1_data_.on; }
   // pages/weather.yaml's gd_wxp_pinned, read for showing_now_().
   void set_wxp_pinned_ref(const bool *pinned) { this->wxp_pinned_ = pinned; }
   // After the game is Weather and it is between games: the Weather page goes
   // up until the next game is near (pages/weather.yaml, on the "weather"
   // action, which fires each time this changes).
   bool weather_between() const { return this->wake_wxp_; }
-  // What the Weather page draws now (weather_page.h), wide for two panels.
+  // What the Weather page draws now (weather_page.h), for a w x h screen.
   // Main loop only.
-  void weather_view(::espn::WxPageView &v, bool wide) const;
+  void weather_view(::espn::WxPageView &v, int w, int h) const;
+  // The Weather page came up: with the looks taking turns, the next one.
+  // Once until the page goes down again (pages/weather.yaml's on_load).
+  void weather_page_up();
   // The other scores list for a bigger screen's second area (other_scores.h):
   // in Favorite teams, every favorite's game but the board's. Empty in the
   // other modes. Main loop only.
@@ -690,6 +794,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // in this: the panel taking the screen back is not the owner picking a
   // page, so the effect between games comes back when the reason ends.
   void set_fx_yielding(bool on) { this->fx_yielding_ = on; }
+  // Show now over the Effects page (media_card.cpp, pages/effects.yaml): a
+  // Show now picture is on the screen, and the effect is paused under it.
+  // While held, LVGL draws the picture, the effect's loop is parked, Showing
+  // stays Effects and the effect playlist's clock stops; at the end the
+  // playlist's next effect is due as much later as the picture was up.
+#ifdef USE_STORAGE
+  bool show_now_up() const;
+#else
+  bool show_now_up() const { return false; }
+#endif
+  bool fx_held() const { return this->fx_state_ != nullptr && this->fx_state_->held; }
+  void set_fx_held(bool on);
   int say_secs() const { return this->say_secs_; }
   // The banner's look: a playlist's color and icon (playlists.h ListColor,
   // ListIcon) while it shows that playlist's name, white and no icon for
@@ -723,7 +839,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // its header, "" while the card is down, and its rows. wide says the
   // display has room for today's score and thru.
   const char *golf_head() const { return this->golf_ != nullptr ? this->golf_->head : ""; }
-  const char *golf_text() const { return this->golf_ != nullptr ? this->golf_->text : ""; }
+  // Puts the card's picture (golf_card_look.h) in `box`, made at the first
+  // turn, and draws its frame; golf_tick_ draws the rest while it is up.
+  void golf_card_up(lv_obj_t *box);
   void set_golf_wide(bool wide) { this->golf_wide_ = wide; }
   bool golf_on() const { return this->card_on(::espn::Card::GOLF); }
   // The news card's headline on the scoreboard page now, "" while it is
@@ -741,7 +859,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The picture card (picture.h): gd_picture_card draws the picture up now
   // (RGB565, picture_width() x picture_height()) or hides the card when none
   // is; "picture_frame" says a GIF's next frame is on the canvas.
-  bool picture_shown() const { return this->pictures_.shown(); }
+  // The picture card is up (not Show now, which has its own box on LVGL's top layer).
+  bool picture_shown() const { return this->pic_shown_; }
   uint16_t picture_width() const { return this->pictures_.width(); }
   uint16_t picture_height() const { return this->pictures_.height(); }
   const uint8_t *picture_pixels() const { return this->pictures_.pixels(); }
@@ -799,6 +918,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // row: 1 + Sport, one of sport_rows_(); 0 = every favorite.
   void set_sport_row_(uint8_t row, bool announce);
   void stop_sport_row_();
+  // What Favorite teams plays next (a playlist, a sport row or a tournament
+  // row, 1 up; all 0 every favorite), with the board left as it is.
+  void save_playing_(uint8_t n, uint8_t row, uint8_t tourney);
   // Plays playlist n, sport row or tournament row tourney (one of them, or
   // none for every favorite). owner_pick as for restart_board_: false when a
   // schedule or the end of a tournament row changes it.
@@ -830,12 +952,39 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void handle_wifi_(AsyncWebServerRequest *request);
 #endif
 #ifdef USE_CAPTIVE_PORTAL
-  // The hotspot page's Save (GET /wifisave while it is up), answered in the
-  // captive portal's place with a page that links to the panel
+  // The hotspot page's Save (GET /wifisave) and its address (GET /) while it
+  // is up, answered in the captive portal's and the web server's place
   // (hotspot_save.cpp).
-  static bool is_hotspot_save_(AsyncWebServerRequest *request);
+  friend class HotspotHandler;
+  void add_hotspot_handler_();
   void handle_hotspot_save_(AsyncWebServerRequest *request);
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  // On a panel with a saved network it can't get back on, the portal's own
+  // page becomes the fix form or the joining page, and /wifitry tells that
+  // page how the join is going.
+  void handle_hotspot_fix_(AsyncWebServerRequest *request);
 #endif
+#endif
+  // The other panels on the network, for the device page's list, and the two
+  // routes a page on another panel may use (panels_near.cpp).
+  friend class PanelsHandler;
+  void add_panels_handler_();
+  void handle_panels_(AsyncWebServerRequest *request);
+  void panels_tick_();  // every loop: announces this panel, runs the searches
+  void panels_self_();
+  struct PanelsNear {
+    // Written by the main loop, read by the web server task (which writes
+    // table.asked_ms), both under state_mutex_.
+    ::espn::PanelTable table;
+    ::espn::PanelSelf self;
+    char json[::espn::kPanelsJson];  // the answer. Web server task only.
+    // Main loop only.
+    void *search{nullptr};  // the search under way (mdns_search_once_t)
+    bool announced{false};
+    uint32_t announce_ms{0};
+    uint32_t self_ms{0};
+  };
+  PanelsNear &near_{psram_object<PanelsNear>()};
 #ifdef USE_GAMEDAY_CRASH_REPORT
   void handle_report_(AsyncWebServerRequest *request);
   // The report's reply and its copy of the log, in PSRAM, allocated on the
@@ -852,7 +1001,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Main loop: an import checked by handle_settings_.
   void apply_settings_(const ::espn::SettingsImport &in);
   void rebuild_state_(const UpdateFields *f);  // main loop only
-  PsString current_state_json_();
+  // The state document; sched_backup, when given, gets the sched_backup_ built with it.
+  PsString current_state_json_(uint32_t *sched_backup = nullptr);
   // The "health" object, read live on each GET /gameday/state (HTTP task).
   std::string health_json_();
   ::espn::Restart start_reason_{::espn::Restart::NONE};
@@ -885,11 +1035,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   int say_secs_{::espn::kSayDefaultSecs};
   // When the banner went up. say_text_ keeps its words after
   // firmware/pages/message.yaml takes it down, so this says whether it is
-  // still up (say_up_).
+  // still up (say_up_). say_on_ is false once its seconds have passed.
   uint32_t say_ms_{0};
-  bool say_up_(uint32_t now) const {
-    return !this->say_text_.empty() && now - this->say_ms_ < (uint32_t) this->say_secs_ * 1000u;
-  }
+  bool say_on_{false};
+  bool say_up_(uint32_t now) { return ::espn::say_up(this->say_on_, now, this->say_ms_, this->say_secs_); }
   uint8_t say_mark_{0};
   // The entries on hand, [msg_from_, msg_from_ + msg_n_), one per line:
   // the saved text, or one read's window of the list (PSRAM).
@@ -965,6 +1114,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     int next{-1};
     int64_t kick{0};
     bool tbd{false};
+    bool neutral{false};  // at a neutral site (a bowl, a tournament): "vs" whatever home says
     int8_t home{-1};  // the first team at home 1, away 0, -1 not known
     char opp[8]{};
     // Where's home: the home teams setup's Add all offers (hometeams=), -1
@@ -1019,6 +1169,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // A favorite's color as the panel last read it (its game, else its
   // schedule), 0 when it hasn't read one: what a score of theirs plays in.
   uint32_t fav_color_(uint8_t league, uint32_t id) const;
+  void play_plan_(const ::espn::CelebPlan &plan);  // a celebration over the board as it is
   // The Top 25 card: football's poll and basketball's (rankings.h slots),
   // each read once a day while the panel follows that league.
   ::espn::Poll top25_[2];
@@ -1048,17 +1199,38 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t fail_ms[::espn::kGolfSlots]{};    // millis() of the last failed read, 0 = none since
     uint8_t read_slot{0};
     int slot{-1};  // the tour up now, or the last one shown
-    uint32_t page{0};
-    uint32_t pages{0};
+    uint32_t step{0};  // golf.h golf_card_steps: the third row's turns
+    uint32_t steps{0};
     bool shown{false};
-    uint32_t since_ms{0};  // when the page went up, or the card last came down
-    char head[::espn::kGolfHead]{};  // "" while the card is down
-    char text[::espn::kGolfText]{};
+    uint32_t since_ms{0};  // when the step went up, or the card last came down
+    char head[::espn::kGolfHead]{};  // "PGA R2" for the log; "" while the card is down
+    // The picture's rows this turn, and each tour's top three as its last
+    // turn left them (of the event last_event), to move from.
+    ::espn::GolfCardTurn turn;
+    ::espn::GolfCardRow last[::espn::kGolfSlots][::espn::kGolfCardLines];
+    uint32_t last_event[::espn::kGolfSlots]{};
+    uint32_t turn_ms{0};   // millis() when the turn began
+    uint32_t frame_ms{0};  // millis() of the last frame
+    // The picture: a canvas in gd_golf_card's box and its W x 64 buffer in
+    // PSRAM, made at the first turn and kept (the width is set at
+    // start-up). Main loop only.
+    lv_obj_t *canvas{nullptr};
+    uint16_t *px{nullptr};
+    int16_t px_w{0};
+    ::espn::FrameRows rows;
   };
   GolfCard *golf_{nullptr};
   GolfCard &golf_card_();
   void golf_free_();
   bool golf_read_due_{false};
+  // The last tour read was stopped (golf_read_stop, or a board change made the
+  // job moot): either way the next one runs to its end. Main loop only.
+  bool golf_cut_{false};
+  // A tour read's answer is arriving. Written by the fetch task
+  // (run_golf_job_), cleared by the main loop when it starts the job; the
+  // main loop reads it to stop the read only then (golf_read_stop).
+  std::atomic<bool> golf_body_{false};
+  bool golf_stop_decided_{false};  // golf_read_stop has decided for the tour read running. Main loop only.
   bool golf_wide_{false};
   uint32_t golf_tick_ms_{0};
   uint8_t golf_slots_() const;  // bit per slot: the tours with a followed golfer
@@ -1068,6 +1240,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void golf_tick_();
   void golf_show_();
   void golf_hide_();
+  void golf_card_frame_();
+  void golf_card_free_();
   // The news card (news.h): the last read's headlines, one per line (PSRAM),
   // where they came from, and the card's turns. It and the message card take
   // turns with the board, never both up at once.
@@ -1136,6 +1310,38 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void picture_show_(int slot);
   void handle_picture_(AsyncWebServerRequest *request);
   PsString picture_body_;  // an upload's body, gathered by handleBody
+  // The media library (media_lib.h, media_store.h, media_http.cpp): the
+  // owner's pictures in the storage area's media folder, on a board whose
+  // flash map has one. Made in PSRAM at setup when the area is there, else
+  // null; it has its own lock.
+#ifdef USE_STORAGE
+  MediaStore *media_{nullptr};
+  // The library on the board (media_card.cpp): the picture card's turns
+  // between games, and Show now on LVGL's top layer over any page. Made in
+  // PSRAM with media_; main loop only.
+  struct LibView;
+  LibView *lib_view_{nullptr};
+  void library_start_();          // makes lib_view_, once the store is ready
+  bool library_playing_() const;  // the library, not the four slots, has the picture card
+  void library_tick_();
+  bool library_show_(const ::espn::LibItem &it);  // the picture card: starts reading its file
+  void library_show_in_();                        // the card's file is in: puts it up
+  void library_hide_();
+  void library_now_(uint32_t id);   // Show now: starts reading its file
+  bool library_now_in_();           // Show now's file is in: puts it up
+  void library_load_tick_();        // a piece of the file loading, each loop pass
+  size_t library_load_held_() const;  // web server task: the block that load holds
+  // Show now's picture: written by the web server task (media_http.cpp),
+  // taken by the main loop (library_tick_) with exchange, so the last tap
+  // wins and taps before the loop takes one make one load. 0 when none waits.
+  std::atomic<uint32_t> now_want_{0};
+  void library_now_up_(const ::espn::LibItem &it, uint32_t since_ms);
+  bool library_reload_(int slot, const ::espn::LibItem &it);  // a picture Show now took down
+  void library_now_end_(bool tell = true);  // tell: fire "show_now_done" for pages/effects.yaml
+#endif
+  void library_setup_();
+  void handle_library_(AsyncWebServerRequest *request);
+  void library_body_(const uint8_t *data, size_t len, size_t index, size_t total);
   // The preview mode (preview.h, POST /gameday/preview). handleBody fills
   // preview_in_ on the web server task; handleRequest checks it and hands it
   // over in preview_next_ under preview_mutex_; the main loop takes it into
@@ -1144,6 +1350,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // 0 while none plays. preview_dark_ is the main loop's screen_dark(), read
   // by the web server task to refuse a preview nobody would see.
   ::espn::PreviewBody preview_in_;
+#ifdef USE_LVGL
+  // GET /gameday/screen: the screen as drawn, for the device page and the apps.
+  ScreenMirror mirror_;
+#endif
   std::mutex preview_mutex_;
   ::espn::PreviewBody preview_next_;
   ::espn::GdpvInfo preview_next_info_;
@@ -1196,6 +1406,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // favorites it is 6 KB or more, and a copy in internal RAM grown for the
   // health numbers needed a block twice that while the favorites were read.
   PsString state_json_{"{}"};
+  // What a backup keeps during a schedule's hours (playlists.h sched_backup),
+  // built with state_json_ and stored beside it under state_mutex_, so an
+  // export never pairs one moment's document with another's number.
+  uint32_t sched_backup_{0};
   // The large plain data below lives in PSRAM (psram_object): read once
   // per update, it has no need of the internal RAM Wi-Fi and TLS run on.
   UpdateFields &last_fields_{psram_object<UpdateFields>()};
@@ -1351,23 +1565,52 @@ class GamedayComponent : public Component, public AsyncWebHandler {
                 "PrefsWx is saved: a new size needs a new preference key or a migration, not a new number");
   ESPPreferenceObject wx_pref_;
   PrefsWx wx_{};
+  // The Weather page's own settings. PrefsWx has no spare byte left, so they
+  // have their own blob; a panel without one has zeros, the line in turns
+  // and the look the default.
+  struct PrefsWxPage {
+    uint8_t line;  // ::espn::WxHold
+    uint8_t look;  // the wxlook pick plus one, 0 never picked (::espn::wx_look_from_stored)
+    uint8_t turn;  // taking turns, the look the page comes up in (::espn::wx_look_now)
+    // Who set the town: kTownBy*. 0 in a blob saved before it, where a town
+    // there, or an empty one in a saved weather blob, is the owner's.
+    uint8_t town_by;
+  } __attribute__((packed));
+  static_assert(sizeof(PrefsWxPage) == 4,
+                "PrefsWxPage is saved: a new size needs a new preference key or a migration, not a new number");
+  ESPPreferenceObject wx_page_pref_;
+  PrefsWxPage wx_page_{};
   void load_wx_();
   void save_wx_();
   bool wx_place_known_() const { return this->wx_.place[0] != '\0'; }
+  static constexpr uint8_t kTownByOwner = 2;  // typed, cleared, or the guess said yes to
+  static constexpr uint8_t kTownByGuess = 1;  // from the panel's internet address, not yet said yes to
+  static_assert(kTownByOwner == 2 && kTownByGuess == 1, "weather.h town_guess_at_boot reads the same numbers");
+  // A panel nobody gave a town looks its internet address up once a boot
+  // (weather.h where_url), so Weather and Flights have a place from the start.
+  bool wx_where_due_{false};
+  uint8_t wx_where_tries_{0};  // this boot's; three failed and it waits for the next
+  bool town_guessed_() const { return this->wx_page_.town_by == kTownByGuess && this->wx_.town[0] != '\0'; }
+  void apply_where_job_();
   ::espn::WxForecast wx_forecast_;  // main loop only
   bool wx_lookup_due_{false};       // a town waits for its lookup
   int wx_lookup_status_{-1};  // the last lookup's HTTP status, 0 no answer, -1 waiting or none yet
   int wx_status_{-1};         // the last forecast read's status, 0 no answer, -1 none yet
-  uint32_t wx_read_ms_{0};    // millis() of the last good forecast read, 0 = none this boot
+  // millis() of the last good forecast read, 0 = none this boot. Written by
+  // the main loop; the web server task reads it for the ages (ages_json_).
+  uint32_t wx_read_ms_{0};
   bool wx_reread_{false};     // read the forecast again now: a new day, or a new time zone
+  // Written by the main loop; the web server task reads both for the ages
+  // (ages_json_, wx_wait_s_).
   uint32_t wx_fail_ms_{0};    // millis() of the last failed read or lookup, 0 = none since
   uint32_t wx_backoff_ms_{0}; // the wait that failure started (poll_timing.h, the weather's own run)
   ::espn::Backoff wx_fail_;
+  uint32_t wx_wait_s_() const;  // left on the weather's wait, 0 for none
   bool wx_due_() const;      // a lookup or a forecast read is due now
   // A new town's reads, which go between two live polls (wx_read_may_start):
   // its lookup, or the first forecast for the place it found.
   bool wx_new_town_due_() const {
-    return this->wx_lookup_due_ || (this->wx_place_known_() && this->wx_read_ms_ == 0);
+    return this->wx_where_due_ || this->wx_lookup_due_ || (this->wx_place_known_() && this->wx_read_ms_ == 0);
   }
   bool wx_card_ready_() const;  // the card has a turn (weather.h)
   void start_wx_job_();
@@ -1404,17 +1647,27 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The same for the ticker's day reads (score_strip.h), which also fit
   // between a live favorite's polls: espn_quiet_ms_() says 0 the whole game.
   uint32_t strip_quiet_ms_() const;
+  // Favorite teams on Alternate: ms to the next flip, UINT32_MAX for none.
+  uint32_t alt_flip_in_ms_() const;
+  // The day read in flight was stopped for Alternate's flip (strip_stop), so
+  // it waits kStripRetryMs. Main loop only: set in loop(), read when the job
+  // is applied, cleared when a day read starts.
+  bool strip_cut_switch_{false};
   std::atomic<uint64_t> wx_bytes_{0};
   std::atomic<uint32_t> wx_requests_{0};
   // The Flights page (flights.h, flights_page.h, pages/flights.yaml): its
   // settings in their own blob, fixed size with spare bytes like the wake's.
   struct PrefsFl {
     uint8_t rad;   // the distance step, 0 to kFlRadiusSteps - 1
-    uint8_t face;  // the way the owner's window faces, 0 any, 1 to 8 for N to NW
+    uint8_t face;  // kept and ignored: the way the owner's window faced, 0 any, 1 to 8 for N to NW
     char rx[::espn::kFlTextMax + 1];   // the owner's receiver, "" for none
     char key[::espn::kFlTextMax + 1];  // the owner's adsb.lol key, never sent back
     uint8_t look;  // which look draws the planes, 0 to kFlLookPicks - 1 (flights_looks.h)
-    uint8_t spare[5];
+    uint8_t rare;  // what rare planes do, a FlRareMode (flights.h): 0, an older blob's spare, On Flights
+    uint8_t kind;  // which planes are rare, a FlRareKind: 0 Notable
+    uint8_t empty;   // flempty, when the sky is empty: 0 look farther out, 1 the weather, 2 the clock
+    uint8_t no_iss;  // fliss off: 1 leaves the Space Station out (0, on, is what older blobs hold)
+    uint8_t spare[1];
   } __attribute__((packed));
   static_assert(sizeof(PrefsFl) == 136,
                 "PrefsFl is saved: a new size needs a new preference key or a migration, not a new number");
@@ -1434,12 +1687,30 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::Sky sky;
     FlRouteSlot routes[::espn::kFlRouteCache];
     uint8_t route_next{0};
+    // The Space Station (flights_iss.h): the last two good reads, the
+    // newest second, and when it came; the last try, and the wait after a
+    // failure.
+    ::espn::Iss iss[2];
+    uint32_t iss_ms{0}, iss_try_ms{0};
+    uint32_t iss_gap_ms{0};  // the wait for the next read, from where the last one put the station
+    uint32_t iss_fail_ms{0}, iss_backoff_ms{0};
+    ::espn::Backoff iss_fail;
+    char card[8]{};      // the card's plane, by its address; "" for none
+    uint32_t card_ms{0};  // when that plane took the card, for a rare one's banner (flights_rare.h)
+    // Looking farther out (flempty 0): the last read found no plane within
+    // the distance, so the reads go out to fl_far_km until one is.
+    bool far{false};
+    float read_far_km{0};  // how far out the read in sky went
   };
   FlData &fl_data_{psram_object<FlData>()};
   bool fl_on_{false};      // the Flights page is up on a lit screen
   uint32_t fl_on_ms_{0};   // when it came up, for the card's and the list's turns
+  uint64_t fl_down_ms_{0};  // millis_64() when it last went down, 0 before the first time
   uint32_t fl_tick_ms_{0};
-  uint32_t fl_read_ms_{0};  // millis() of the last good read of the planes, 0 = none
+  // millis() of the last good read of the planes, 0 = none. Written by the
+  // main loop, as fl_fail_ms_ and fl_backoff_ms_ are; the web server task
+  // reads all three for the ages (ages_json_).
+  uint32_t fl_read_ms_{0};
   uint32_t fl_rx_ms_{0};    // millis() of the last try of the receiver, 0 = none
   uint32_t fl_lol_ms_{0};   // and of adsb.lol
   uint8_t fl_rx_fails_{0};  // the receiver's failed reads in a row
@@ -1447,7 +1718,6 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t fl_fail_ms_{0};     // millis() of adsb.lol's last failure, 0 = none since it answered
   uint32_t fl_backoff_ms_{0};  // the wait that failure started
   ::espn::Backoff fl_fail_;
-  char fl_card_[8]{};  // the card's plane, by its address; "" for none
   uint32_t fl_route_ms_{0};       // millis() of the last route lookup, 0 = none
   uint32_t fl_route_fail_ms_{0};  // and of the last that failed, 0 = none since one answered
   uint32_t fl_route_backoff_ms_{0};
@@ -1460,10 +1730,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void apply_fl_job_();
   bool fl_metric_() const { return !this->wx_fahrenheit_(); }
   float fl_radius_km_() const { return ::espn::fl_radius_km(this->fl_.rad, this->fl_metric_()); }
+  // How far the reads go now: the distance, or farther while the sky is empty.
+  float fl_read_km_() const {
+    return this->fl_data_.far ? ::espn::fl_far_km(this->fl_.rad, this->fl_metric_()) : this->fl_radius_km_();
+  }
+  // Where the Space Station is from home now, moved on from the last read;
+  // up_deg -90 with none fresh, or fliss off.
+  ::espn::IssLook fl_iss_now_(uint32_t now) const;
   void fl_radius_text_(char *out, size_t n) const;
   bool fl_receiver_() const { return this->fl_.rx[0] != '\0' && this->fl_rx_fails_ < ::espn::kFlReceiverFails; }
   uint32_t fl_wait_s_() const;  // left on adsb.lol's wait, 0 for none
   int fl_card_index_() const;   // the card's plane in fl_data_.sky, -1 for none
+  int fl_route_index_() const;  // the plane whose route is looked up (flights_empty.h fl_route_plane)
   const FlRouteSlot *fl_route_slot_(const char *call) const;  // a cached answer still good, or nullptr
   // The F1 page (racing.h, racing_page.h, pages/f1.yaml): its settings in
   // their own blob, fixed size with spare bytes like the Flights page's.
@@ -1471,7 +1749,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t scenes;    // the scenes picked, a bit per ::espn::F1Scene, at least one
     uint8_t moments;   // 1: lights out, overtakes and the flag cut in
     char driver[4];    // the followed driver's code, "NOR"; "" for none
-    uint8_t spare[10];
+    uint8_t look;      // f1look, the look on a bigger screen during races (racing_settings.h); 0 turns
+    uint8_t spare[9];
   } __attribute__((packed));
   static_assert(sizeof(PrefsF1) == 16,
                 "PrefsF1 is saved: a new size needs a new preference key or a migration, not a new number");
@@ -1489,11 +1768,19 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // shows F1 keeps them out of internal RAM
     PrefsF1 prefs{};
     bool on{false};          // the F1 page is up on a lit screen
+    bool big{false};         // that screen is a bigger one (f1_big), known from its first frame
+    bool every{false};       // and shows every car's gap (f1_reads_every_car), so a round reads them all
     uint32_t tick_ms{0};
     uint32_t week_ms{0};     // millis() of the last weekend read's start, 0 = none
+    int64_t week_t{0};       // and its clock time, for the wait with the page down (f1_week_wait)
     uint32_t week_ok_ms{0};  // and of the last that worked
     uint32_t round_ms{0};    // millis() of the last round's start, 0 = none
-    uint32_t round_ok_ms{0}; // and of the last whose order and status both read
+    // and of the last whose order and status both read. Written by the main
+    // loop; the web server task reads it for the ages (ages_json_).
+    uint32_t round_ok_ms{0};
+    // The driver whose statistics reply was cut off in the last round, read
+    // last in the next (f1_pick_reads), 0 = none. Main loop only.
+    uint32_t cut_id{0};
     // Each read's failures: the rounds' and the weekend read's own, so one
     // that works mid-session doesn't reset a failing round's wait, nor a
     // failing one hold the rounds back
@@ -1538,13 +1825,19 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t tick_ms{0};
     uint32_t frame_ms{0};
     lv_obj_t *canvas{nullptr};
-    // The course map's painted holes, 128x64 RGB565 (16 KB of PSRAM), made
-    // the first time the map shows and kept. Only the main loop's page
-    // drawing touches it.
+    bool big_tried{false};  // a screen bigger than the canvas asked for its own picture once
+    // Each row's hash of the last frame, so only the rows that changed are
+    // sent to the panel (frame_rows.h). Main loop only.
+    ::espn::FrameRows rows;
+    // The course map's painted holes, the screen's size in RGB565 (16 KB of
+    // PSRAM at 128x64, 32 KB on a 256x64 or 128x128 screen), made the first
+    // time the map shows and kept. Only the main loop's page drawing
+    // touches it.
     uint16_t *map_bg{nullptr};
-    // The hole cam's hole and green, 128x56 RGB565 each (28 KB of PSRAM
-    // together), made the first time the hole cam is picked and kept. Main
-    // loop only.
+    // The hole cam's hole and green, the screen less its 8 px header in
+    // RGB565 each (28 KB of PSRAM together at 128x64, 56 KB on a 256x64
+    // screen, 60 KB on 128x128), made the first time the hole cam is picked
+    // and kept. Main loop only.
     uint16_t *cam_hole_bg{nullptr};
     uint16_t *cam_green_bg{nullptr};
     // The golf moments (golf_moments.h): what each tour's last read looked
@@ -1576,20 +1869,27 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     char fighters[::espn::kUfcFightersText]{};
     ::espn::UfcCard card;
     ::espn::UfcBoutInfo info;  // the bout on the board's title and place, once read
+    ::espn::UfcTape tape[2];   // red's and blue's, read on fight day (ufc_week.h)
     ::espn::UfcResult result;  // how a bout ended, the last one read
     ::espn::UfcSplash splash;  // and the last splash played
     PrefsUfc prefs{};
     ESPPreferenceObject pref;
     lv_obj_t *canvas{nullptr};
+    bool big_tried{false};  // a screen-sized picture for the strip or the square was asked for (ufc_frame_)
+    // Each row's hash of the last frame, so only the rows that changed are
+    // sent to the panel (frame_rows.h). Main loop only.
+    ::espn::FrameRows rows;
     bool on{false};  // the page is up on a lit screen
     uint32_t tick_ms{0};
     uint32_t frame_ms{0};
+    uint32_t down_ms{0};  // millis() when the page last went down, 0 = never up (ufc_up_clears_fail)
+    bool no_clock{false};  // the last read started before the clock was set
     uint32_t read_ms{0};  // millis() of the last read's start, 0 = none
     // and of the last that worked: the round clock counts from it. The web
     // server task reads it too, for /gameday/state's ages (ages_json_): one
     // aligned 32-bit word, so it reads whole, at worst one read old.
     uint32_t ok_ms{0};
-    // A bout that just ended, kept on the board for kUfcHoldMs from held_ms
+    // A bout that just ended, kept on the board for ufc_hold_ms from held_ms
     uint32_t held{0};
     uint32_t held_ms{0};
     uint32_t shown{0};  // the bout on the board at the last read, to see one end
@@ -1598,14 +1898,65 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t look{0};
     uint32_t look_bout{0};
     F1Data::Fail fail;  // the wait after a failed read, as the F1 page's
-    ::espn::UfcInfoWait info_wait;  // the bout details' own wait after ESPN refused them
+    ::espn::UfcInfoWait info_wait;  // the bout details' and fighters' own wait after a refusal
+    bool info_missed{false};  // the last read missed one of those or held them back (ufc_read_every)
     std::atomic<uint64_t> bytes{0};  // bytes read, for the fetch task's count
   };
   UfcData &ufc_{psram_object<UfcData>()};
   void load_ufc_();
   void ufc_tick_();   // from loop(): whether the page is up, and its frames
+  // F1, Golf and UFC on the Scoreboard (sport_turn.h), in PSRAM: what the
+  // Scoreboard has up of the three, and how to put a page up.
+  struct SportPick {
+    ::espn::SportTurn turn;
+    uint32_t tick_ms{0};
+    void (*show)(uint8_t sport){nullptr};
+    bool (*board_shown)(){nullptr};
+    ::espn::PrefsLiveSports live{};  // the chips in Live games, saved
+    ESPPreferenceObject live_pref;
+    // Two or four games on the board's turn (games_page.cpp). Main loop only.
+    struct Games {
+      ::espn::GamesFeed feed;
+      ::espn::LiveList live;  // Live games: the games its last look found
+      std::array<::espn::Spot, ::espn::kTilesMax> spots;  // the frame being drawn
+      bool page{false};       // its page is the one put up
+      uint32_t frame_ms{0};
+      uint32_t board_ms{0};   // game_read_ms_ of the board's read taken in
+      F1Data::Fail refused;   // the wait after ESPN refused a read
+    } games;
+  };
+  SportPick &sport_{psram_object<SportPick>()};
+  void sport_tick_();          // from loop()
+  void load_sport_();
+  bool sport_board_();         // the Scoreboard is up on a lit screen and can put a sport up (guard_brightness isn't const)
+  bool sport_up_(::espn::SportUp s) const;  // the Scoreboard has this one up now
+  bool f1_watch_();      // a driver followed: the weekend is read with the page down
+  bool ufc_watch_();     // a fighter followed: the card is read with the page down
+  uint8_t golf_fav_slots_() const;  // the tours of the golfers followed
+  uint8_t golf_watch_slots_() const;  // the tours read to find a round on (sport_up.cpp)
+  bool sport_live_() const;    // Live games: the chips decide, not the followed driver, golfers and fighters
+  bool f1_follows_() const;    // F1 is followed in this mode
+  bool ufc_follows_() const;   // UFC is followed in this mode
+  void sport_put_(::espn::SportUp was);  // the page of what is up now, after `was`
+  ::espn::SportUp sport_page_() const;   // which page that is
+  bool games_step_(uint32_t now);  // two or four games: which are up; true when the page goes up or down
+  void games_list_();
+  void games_take_board_(uint32_t now);
+  void games_took_(::espn::GamesRead &r, const GameSnapshot &g, uint32_t now);
+  void games_frame_();
+  void start_games_job_(const ::espn::GamesRead &r);
+  void run_games_job_();
+  void apply_games_job_();
+  uint8_t games_spots_() const;  // how many this screen shows, 1 for the board alone
+  // The owner's place for a game, kTileNotFav for nobody's.
+  int games_fav_(uint8_t league, uint32_t away_id, uint32_t home_id) const;
+  // The UFC page's canvas at the size `fills` says: its own screen-sized
+  // picture on a bigger screen. Null when there is none. Two or four games
+  // are drawn into it too, since both are never up at once.
+  lv_draw_buf_t *ufc_canvas_(bool fills);
+  void ufc_send_(const lv_draw_buf_t *buf, int w, int h);
   void ufc_frame_();
-  void ufc_pictures_(const ::espn::UfcBout &b, bool wide, ::espn::UfcPageIn &in);
+  void ufc_pictures_(const ::espn::UfcBout &b, int face, int flag, ::espn::UfcPageIn &in);
   void ufc_picture_(const char *url, ::espn::UfcPic &out);
   bool ufc_due_();    // a read due now
   void start_ufc_job_();
@@ -1668,12 +2019,29 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // them there and zeroes this byte, so it is spare again.
     uint8_t old_golf_tours;
     uint8_t sched_tourney;  // the tournament row playing before (tourney.h), 1 up; 0 = none, as older firmware saved
-    uint8_t spare[2];
+    // A start or end of the hours saved but not done yet (a SchedDo, 0 none),
+    // left by a power cut halfway through. Was spare: 0 from older firmware.
+    uint8_t sched_pending;
+    uint8_t spare[1];
   } __attribute__((packed));
   static_assert(sizeof(Prefs10) == 104,
                 "Prefs10 is saved: a new size needs a new preference key or a migration, not a new number");
   ESPPreferenceObject pref10_;
   Prefs10 prefs10_{};
+  // The schedule's fields of a Prefs10, to and from playlists.h's SchedSaved.
+  static ::espn::SchedSaved sched_saved_(const Prefs10 &p) {
+    return {p.sched_applied, p.sched_before, p.sched_sport, p.sched_tourney, p.sched_mode, p.sched_pending};
+  }
+  static void put_sched_(Prefs10 &p, const ::espn::SchedSaved &s) {
+    p.sched_applied = (int8_t) s.applied;
+    p.sched_before = (int8_t) s.before;
+    p.sched_sport = s.sport;
+    p.sched_tourney = s.tourney;
+    p.sched_mode = s.mode;
+    p.sched_pending = s.pending;
+  }
+  // Live games or a remote button's team or league is up, not a playlist.
+  bool sched_other_() const { return this->prefs2_.mode != (uint8_t) Mode::FAVORITES || this->held_fav_() >= 0; }
   // The leaderboards setting (leaderboards.h): a bit per League, in its own blob.
   ESPPreferenceObject lb_pref_;
   uint32_t leaderboards_{0};
@@ -1788,6 +2156,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     number::Number *speed{nullptr};
     number::Number *intensity{nullptr};
     select::Select *page{nullptr};  // "Select Page" (Showing)
+    // The effect, speed and intensity kept through a restart (fx_kept.h)
+    ::espn::FxKeeper keeper;
+    ESPPreferenceObject kept_pref;
+    bool held{false};     // the playlist's clock is stopped (set_fx_held). Main loop only.
+    uint32_t held_ms{0};  // when the hold began
   };
   FxState *fx_state_{nullptr};
   ::espn::FxPlayer fx_player_;
@@ -1801,6 +2174,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void fx_tick_();
   void fx_show_();
   void fx_changed_();
+  ::espn::FxKept fx_now_() const;  // what the effect controls say
+  void fx_kept_back_();            // at boot, before anything watches the controls
+  void fx_keep_tick_(uint32_t now);
   // After the game is Effects (wake.h): the Effects page between games.
   // fx_want_ is what the last check asked for; fx_ours_ says the page is up
   // because of it (only an effect the panel put up comes down by itself);
@@ -1842,9 +2218,23 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // live. Picked under Showing it also reads the owner's games for its
   // bottom row (wxp_watch_(), weather_watch_every_ms).
   bool wxp_on_{false};
+  bool wxp_turned_{false};  // weather_page_up() moved the turn on since the page last went down
   uint32_t wxp_tick_ms_{0};
   void wxp_tick_();  // from loop()
   bool wxp_watch_() const { return this->showing_ == ::espn::Showing::PICKED && this->wxp_on_; }
+  // Games take over (wake.h, take_over_step): the picked page a game of the
+  // owner's took the panel from, 1 Flights, 2 Weather, 0 none. Not kept
+  // through a restart: the picked page comes back up and is taken again.
+  uint8_t take_from_{0};
+  bool take_was_game_{false};
+  void take_tick_(const ::espn::WakeInputs &in);  // from wake_tick_()
+  // A picked Flights page with Games take over on reads the owner's games
+  // as the picked Weather page does, so their next start is known.
+  bool fl_watch_() const {
+    return this->showing_ == ::espn::Showing::PICKED && this->fl_on_ && this->wake_.notake == 0 &&
+           this->fl_pinned_ != nullptr && *this->fl_pinned_;
+  }
+  bool games_watch_() const { return this->wxp_watch_() || this->fl_watch_(); }
   ::espn::Showing showing_{::espn::Showing::BOARD};
   ::espn::Showing showing_now_() const;
   void showing_tick_();  // from loop(): a picked page stops the reads, the Scoreboard brings them back
@@ -1932,11 +2322,17 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   struct Job {
     uint32_t generation{0};
     uint32_t take_asks{0};  // take_asks_ when the job started (take_scan_now_after_job)
+    // The board's game was live when the job started: the fetch task keeps
+    // its ESPN connection open after the job for the next read (worker_).
+    bool keep_conn{false};
     const ::espn::Team *team{nullptr};
     uint8_t mode{0};  // effective_mode_() when the job was made; the worker reads this, not the prefs
     // live-game modes: scan the day's games first, then follow one
     bool need_scan{false};
     bool rotate{false};  // the scan is the Switch every look, not a kickoff or a game that ended
+    // Switch every under a minute: live is the last scan's list (rot_.list)
+    // and no league is read; the pick moves to another of its games.
+    bool scan_cached{false};
     std::vector<League> scan_leagues;
     // The board has no game on it: stop at the first league with one, leave
     // the leagues not read yet in scan_rest, and the main loop shows a game
@@ -1952,6 +2348,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // kickoff not started yet of a game one plays, 0 for none.
     std::vector<::espn::FavRef> fav_watch;
     int64_t fav_kickoff{0};
+    uint8_t fav_kick_league{0};  // fav_kickoff's League
     // A sport playlist playing: its sports, a bit per League. A league the
     // scan reads only for the playlist's teams (fav_watch) keeps only their
     // games (playlists.h sport_list_keeps). 0: every game stays.
@@ -1972,8 +2369,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     GameSnapshot game;
     bool game_ok{false};
     // The poll reached ESPN, which didn't serve this game: a 404, or a
-    // document for another game or one the parser rejects (fetch_game_).
+    // whole document for another game or without our team (poll_says_gone).
     bool game_gone{false};
+    // The poll's reply came back cut short or broken: the game may still
+    // be there. Live games' kept list drops it like a gone one; nothing
+    // reads the team again over it.
+    bool game_cut{false};
     // Favorite Teams mode: which cached entry this cycle refreshes or polls
     int fav_index{-1};
     bool fav_side{false};  // a poll of a live favorite another favorite's game has the board over
@@ -2051,6 +2452,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::GolfBoard golf_board;
     bool golf_ok{false};
     uint32_t golf_bytes{0};
+    uint32_t golf_ms{0};  // how long the read took
+    bool golf_page{false};     // started by the Golf page's own rule: never stopped for the board
+    bool golf_stopped{false};  // the read was stopped before the end of the answer
     // The kept board's course and cut (GolfBoard::course_event and on), so
     // the event's leaderboard is read only when the event is new or the cut
     // is due (golf_cut_read_due).
@@ -2078,8 +2482,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t season_ms{0};  // how long the read took
     bool season_cut{false};  // a settings change stopped it (settings_change.h)
     // The weather (weather.h): 1 looks the town up, 2 reads the forecast,
-    // 3 looks the next game's venue up, 4 reads its kickoff hour, on this
-    // task so it never runs alongside an ESPN read.
+    // 3 looks the next game's venue up, 4 reads its kickoff hour, 5 guesses
+    // the town from the panel's internet address, on this task so it never
+    // runs alongside an ESPN read.
     uint8_t need_wx{0};
     std::string wx_url;
     std::string wx_town;  // the town the lookup is for
@@ -2094,7 +2499,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t wx_retry_after_ms{0};
     // The Flights page (flights.h): 1 reads the planes near home from the
     // owner's receiver, 2 from adsb.lol, 3 looks the card's plane's route up
-    // on adsbdb, on this task like the weather.
+    // on adsbdb, 4 reads where the Space Station is from wheretheiss.at, on
+    // this task like the weather.
     uint8_t need_fl{0};
     std::string fl_url;
     std::string fl_key;  // the owner's adsb.lol key, "" for none
@@ -2103,6 +2509,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::Sky fl_sky;
     char fl_call[9]{};  // the callsign a route lookup is for
     ::espn::Route fl_route;
+    ::espn::Iss fl_iss;
     bool fl_ok{false};
     int fl_status{0};        // HTTP status, 0 for no answer
     uint32_t fl_wait_ms{0};  // a refusal's Retry-After, else its x-ratelimit-reset; 0 for none
@@ -2123,6 +2530,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     int f1_http{0};                    // the last failed read's HTTP status, 0 for no answer
     uint32_t f1_ms{0};                 // how long the round's reads took
     uint8_t f1_conns{0};               // connections the round opened (1 when every read rode the first)
+    uint32_t f1_cut{0};                // the driver whose statistics reply was cut off, 0 = none
+    // One of two or four games on one screen (games_feed.h), read into game
+    bool need_games{false};
+    uint32_t games_event{0};
+    uint32_t games_away{0};
+    uint8_t games_league{0};
+    const char *games_comp{nullptr};
     // The UFC page (ufc.h): the card from the site scoreboard, then the
     // document of the bout the board will show when ufc_have isn't it, and
     // how that bout ended once it is final (ufc_result.h).
@@ -2133,11 +2547,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::UfcCard ufc_card;
     ::espn::UfcBoutInfo ufc_info;
     ::espn::UfcResult ufc_result;
+    // On fight day before the card, its two fighters' documents as well.
+    // ufc_tape starts as the ones the page has, and only others, or ones
+    // read for another card (ufc_tape_for), are read.
+    int64_t ufc_now{0};  // epoch seconds when the job started, 0 with no clock
+    ::espn::UfcTape ufc_tape[2];
     bool ufc_ok{false}, ufc_info_ok{false}, ufc_result_ok{false};
     int ufc_http{0};  // the card read's HTTP status when it failed, 0 for no answer
     bool ufc_info_hold{false};   // ESPN refused the details lately: read only the card (UfcInfoWait)
-    bool ufc_info_tried{false};  // the details were asked for
-    int ufc_info_http{0};        // their HTTP status when they failed, 0 for no answer
+    bool ufc_info_tried{false};  // the details or a fighter's document were asked for
+    bool ufc_info_read{false};   // the last of those asked for was read
+    int ufc_info_http{0};        // its HTTP status when it failed, 0 for no answer
+    bool ufc_info_missed{false};  // one of those failed, or the hold kept the bout's from being asked for
   };
   void start_job_();
   void start_worker_();
@@ -2147,15 +2568,46 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // when it tries). The task stays up after its job and waits for the next,
   // like the logo and webhook tasks, so a job allocates no internal RAM.
   // A job the loop gave up on keeps its task until it ends, and the next job
-  // starts on another; three tasks at most, each made only when it's needed.
+  // waits for it (hold_for_written_off); one stuck past that wait leaves the
+  // next job to another task. Three tasks at most, each made only when needed.
   struct FetchSlot {
     StaticTask task;
     GamedayComponent *owner{nullptr};
     std::atomic<bool> idle{false};  // its job ended and it waits for the next
+    // Its kept ESPN connection (kept_conn_()), on the task's own stack. Set
+    // once by the task as it starts; only that task uses it.
+    EspnConn *conn{nullptr};
+    // The job's reads stop limit_ms after since_ms (read_pace.h). The loop
+    // sets both in start_worker_ before it hands the task the job; the task
+    // reads them during the job.
+    uint32_t since_ms{0};
+    uint32_t limit_ms{0};
+    // Set by the loop when it writes this task's job off, cleared by
+    // start_worker_ with the next job; its reads stop when it is set.
+    std::atomic<bool> abort{false};
   };
   static constexpr size_t kFetchSlots = 3;
   FetchSlot fetch_slots_[kFetchSlots];
   static void worker_(void *arg);
+  // The calling fetch task's kept connection, for the scoreboard, schedule
+  // and game reads; nullptr off a fetch task.
+  EspnConn *kept_conn_();
+  // The calling fetch task's slot; nullptr off a fetch task.
+  const FetchSlot *my_slot_();
+  // Fetch task: adds the job's time limit and the slot's abort to a read.
+  void bound_read_(::espn::ReadPace &pace);
+  // Fetch task: the job's stop, where its slot keeps it (empty off a fetch
+  // task).
+  ::espn::ReadStop read_stop_();
+  // Fetch task: the job's reads are over (past its limit, or written off),
+  // so it asks for nothing more.
+  bool read_time_up_();
+  // How long the loop waits on the current job before writing it off.
+  uint32_t job_deadline_ms_();
+  // Main loop, with no job running: a task written off earlier still runs.
+  bool written_off_running_() const;
+  // Main loop: idle fetch tasks close their kept connections now.
+  void drop_kept_conns_();
   void run_job_();
   void apply_job_();
   void start_clock_job_();
@@ -2166,7 +2618,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void start_top25_job_();
   void run_top25_job_();
   void apply_top25_job_();
-  void start_golf_job_();
+  void start_golf_job_(bool page_read);  // page_read: started by the Golf page's own rule
   void read_golf_courses_();
   size_t golf_fav_ids_(League league, uint32_t *ids) const;
   void run_golf_job_();
@@ -2187,6 +2639,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // A summary read is due: the board's game is at a stage the card reads at,
   // that stage hasn't been read for it, and a failed read's minute is up.
   bool leaders_due_() const;
+  // And it fits before a Live games switch on the plain timer.
+  bool leaders_fit_(uint32_t now) const;
   // The league of the game on the board: the followed live game's, the shown
   // favorite's, else favorite #1's.
   League board_league_() const;
@@ -2246,7 +2700,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
                       Schedule &out, const char *comp_slug = nullptr);
   // A team read that names a game not started yet: swap in the team's game on
   // now from today's scoreboard (the league's, or the cup's), if it has one.
-  void take_game_on_now_(const ::espn::Team *team, Schedule &s, const std::string &done_event,
+  // False when that read failed: the team read fails with it.
+  bool take_game_on_now_(const ::espn::Team *team, Schedule &s, const std::string &done_event,
                          const char *comp_slug = nullptr);
   void emit_(const ::espn::Splash &splash);
   bool hold_for_logos_(const UpdateFields &f);
@@ -2371,22 +2826,26 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // with the first post and then waits for the next: a task started and
   // ended per post kept about 42 bytes of internal RAM each time.
   static constexpr size_t kHookQueueMax = 6;
-  std::vector<std::string> hook_queue_;  // main loop only
+  ::espn::PsVector<PsString> hook_queue_;  // main loop only; bodies in PSRAM (ha_webhook_json)
   StaticTask hook_task_;  // stack in PSRAM
-  std::string hook_task_url_, hook_task_body_;  // set before the task is woken, read only by it
+  std::string hook_task_url_;  // set before the task is woken, read only by it
+  PsString hook_task_body_;    // the same
   std::atomic<bool> hook_running_{false};
   std::atomic<bool> hook_task_done_{false};
   std::atomic<int> hook_task_status_{0};
   std::atomic<uint32_t> hook_task_stack_{0};  // bytes of the task's stack it never used
   int hook_status_{-1};  // the last post's HTTP status, 0 no answer, -1 none yet
   uint32_t hook_sent_{0}, hook_dropped_{0};
-  void queue_hook_(std::string body);
+  void queue_hook_(PsString body);
   void hook_tick_();  // main loop: starts the next post, collects the last
   static void hook_task_fn_(void *arg);
   void hook_post_();  // on the hook task: one post
   // The board game's scores as they went by, for the halftime and final
   // tickers (score_log.h): about 1 KB of internal RAM for two games.
   ::espn::ScoreLog score_log_;
+  // The board game's win chance over game time, for the chart at halftime
+  // and the final (win_chart.h): about 3 KB for four games, in PSRAM.
+  ::espn::WinCharts &win_charts_{psram_object<::espn::WinCharts>()};
   // The board game's last play worth reading (row_text.h), and the row's
   // news so far: the page jumps to the news when it changes.
   ::espn::RowHold row_hold_;
@@ -2408,6 +2867,85 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   Prefs prefs_{};
   ESPPreferenceObject pref2_;
   Prefs2 prefs2_{};
+  // Switch every under a minute (startup.h kRotateSecondSteps), in a blob of
+  // its own so Prefs2 keeps its size: seconds is 0 when the minutes in
+  // Prefs2 rule, and Prefs2 holds a 1 while it is set, so firmware without
+  // it switches every minute.
+  struct PrefsRot {
+    uint8_t seconds;
+    uint8_t spare[3];
+  } __attribute__((packed));
+  static_assert(sizeof(PrefsRot) == 4,
+                "PrefsRot is saved: a new size needs a new preference key or a migration, not a new number");
+  // Switch every's own state, in PSRAM (psram_object) so the component in
+  // internal RAM grows by one reference.
+  struct RotateState {
+    ESPPreferenceObject pref;
+    PrefsRot prefs{};
+    // Live games with Switch every under a minute: the games the last full
+    // scan found, for the switches until the next one (best_game.h
+    // rotate_list_fresh). Main loop only: copied into the job, never read by
+    // the worker.
+    ::espn::LiveList list;
+    uint32_t list_ms{0};   // when that scan was applied, 0 for none
+    uint32_t list_gen{0};  // generation_ then: a change of what the panel follows drops it
+    // A switch under a minute that reads every league: when it started, and
+    // how long the last one took (capped at 10 s). The next such switch
+    // starts that much early (rotate_switch_ms_, best_game.h rotate_lead_ms).
+    uint32_t scan_start_ms{0};
+    uint32_t scan_ms{0};
+    // A switch from that list reads no league first, so it keeps the board
+    // it left until the new game's first read lands: that read failing (a
+    // dropout) puts it back, as a failed league read keeps it at 1 minute.
+    // Swapped in and out, so the game's strings move rather than copy.
+    bool back{false};
+    uint32_t back_gen{0};
+    Schedule back_schedule;
+    GameSnapshot back_game;
+    uint32_t back_away_id{0};
+    uint8_t back_away_rank{99}, back_home_rank{99};
+    int back_fav{-1};
+  };
+  RotateState &rot_{psram_object<RotateState>()};
+  // Team up (team_up.h, team_up.cpp): the panels on this network that share
+  // the live games out and celebrate together. In PSRAM; TeamRun is made
+  // when it is first turned on. Main loop only, all of it.
+  struct TeamRun;
+  struct TeamKeep {
+    TeamRun *run{nullptr};
+    ESPPreferenceObject pref;
+    ::espn::TeamUp mode{::espn::TeamUp::OFF};
+    bool word_set{false};
+    bool answered{false};  // turned on, or Not now said (PrefsTeam)
+  };
+  TeamKeep &team_{psram_object<TeamKeep>()};
+  void load_team_();
+  void set_team_(int mode, const std::string *word, int answered = -1);  // -1 or null leaves that one as it is
+  void team_tick_();   // from loop()
+  void team_leave_();  // says goodbye to the others
+  TeamRun *team_run_();
+  bool team_open_();
+  void team_hear_(uint32_t now, int64_t epoch);
+  void team_settle_(uint32_t now, int64_t epoch);
+  void team_send_(::espn::TeamNote &note, bool all = true);
+  const char *team_name_() const;
+  bool team_can_play_(uint32_t now);
+  void team_take_(const ::espn::TeamNote &note, uint32_t now);
+  void team_play_(uint32_t now);
+  void team_score_(::espn::CelebPlan &celeb);
+  void team_sample_(uint8_t league, uint32_t id, const ::espn::CelebPlan &plan);
+  void team_say_(const ::espn::TeamScore &s, bool ours, uint32_t now);
+  bool team_follows_(uint8_t league, uint32_t id) const;
+  ::espn::GameClaim team_claim_() const;
+  bool team_splits_() const;  // Split the games, with other panels here
+  bool team_extra_() const;   // every live game is on another panel
+  size_t team_card_() const;  // then the finals card this one shows now
+  bool team_taken_(uint8_t league, const std::string &event, ::espn::ClaimRank rank) const;
+  size_t team_free_() const;
+  bool team_repick_(Job &j, uint32_t now);
+  bool team_filter_(::espn::LiveList &live, bool part);
+  void team_favorites_(std::vector<::espn::FavGame> &games) const;
+  void team_state_(JsonObject doc) const;
   select::Select *mode_select_{nullptr};
   select::Select *playlist_select_{nullptr};
   ESPPreferenceObject pref3_;
@@ -2417,9 +2955,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ESPPreferenceObject pref6_;
   Prefs6 prefs6_{};
   // Install updates automatically (auto_update.h), run from loop().
-  uint32_t auto_update_ms_{0};      // last look
-  int32_t auto_update_checked_{0};  // the night the manifest was read for it
-  uint32_t auto_update_check_ms_{0};
+  uint32_t auto_update_ms_{0};        // last look
+  int64_t auto_update_check_s_{0};    // when it last asked for a read (clock seconds), 0 = not since boot
+  int32_t auto_update_check_day_{0};  // the night of that read, for the log
+  // When the updater last published an answer from the server with no error,
+  // from any check (clock seconds), 0 = none since boot or since Follow beta
+  // switched. Main loop only: the updater publishes from a defer.
+  int64_t update_answered_s_{0};
   bool auto_update_waiting_{false};  // logged "waiting for the game" tonight
   int32_t auto_update_skipped_{0};   // the night it last logged skipping a rolled-back release
   // The install under way and the release that rolled back here, in its own
@@ -2452,6 +2994,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::UpdateCheck update_check_{::espn::UpdateCheck::DONE};  // auto_update.h; main loop only
   uint32_t update_check_ms_{0};                                  // when it started
   void set_update_check_(::espn::UpdateCheck c);
+  // The panel's own manifest checks (update_check_due); main loop only.
+  uint32_t update_every_ms_{0};
+  uint32_t update_auto_ms_{0};          // millis() of the last one, 0 = none yet this boot
+  bool update_auto_no_clock_{false};    // the first one ran before the clock was set
+  void update_schedule_tick_();
 #endif
   void auto_update_tick_();
   bool followed_game_live_() const;
@@ -2463,6 +3010,17 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::Night night_now_{::espn::Night::DAY};
   int64_t night_skip_until_{0};  // night_skip_until(), 0 when no night is skipped
   void save_night_skip_();
+  ::espn::NightLight night_light_;
+  bool night_clock_seen_{false};  // night_tick_ has had a set clock
+  bool night_turning_{false};     // the schedule or the wake is turning the light, for set_power()
+  void save_night_light_();
+  ::espn::NightBoot night_boot_;  // the light as the last run left it, until the time is known
+  void night_hand_(bool on);
+  void night_turn_(::espn::Night next);
+  void night_turn_light_(bool on);
+#ifdef USE_LVGL
+  lv_obj_t *night_bye_box_{nullptr};
+#endif
   // Live games: both sides of every game in progress at the last scan, so
   // a team or favorite changed between scans counts at once. A game of the
   // owner's that ends between scans keeps the panel lit until the next one,
@@ -2487,10 +3045,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::PendingList pending;
     int64_t next_kickoff{0};
     int64_t fav_kickoff{0};
+    uint8_t fav_kick_league{0};
     bool scan_ok{false};
     bool want_finals{false};
   };
   ScanRest scan_rest_;
+  // Switch every in ms for Live games' plain timer, less the lead above.
+  uint32_t rotate_switch_ms_(bool held, bool on_fav) const;
+  // A switch from the kept list: the board it leaves, in rot_.back_*, and fav,
+  // the fav_ entry whose game it was (-1 for none).
+  void rotate_keep_back_(int fav);
+  bool rotate_put_back_();   // its new game's first read failed: that board again
+  void rotate_drop_back_();
   void keep_scan_rest_();         // main loop, after a job's answer was applied
   bool start_scan_rest_(Job &j);  // start_job_: the shown game's read, then the rest
   void load_night_();
@@ -2517,6 +3083,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Live games with Favorites take over: the next start of a favorite's
   // game from the last scan, 0 for none.
   int64_t take_kick_{0};
+  uint8_t take_league_{0};  // take_kick_'s League
   void load_wake_();
   void set_wake_(const ::espn::WakePrefs &p);
   // The league of the owner's game while it is live, for its final's linger.
@@ -2524,11 +3091,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::WakeInputs wake_inputs_();
   void wake_tick_();  // from loop(), every AUTO_UPDATE_TICK
   void save_wake_state_();
-  // The soonest start of a game of the owner's still ahead, 0 for none.
-  int64_t owner_next_kick_(int64_t now) const;
+  // The soonest start of a game of the owner's still ahead, 0 for none, and
+  // into league, when one is found, that game's league.
+  int64_t owner_next_kick_(int64_t now, League *league = nullptr) const;
+  // The owner picked a team, a playlist or a mode: a game the wake lit the
+  // panel for no longer turns it off if it is called off.
+  void wake_owner_pick_();
   void wake_clock_fields_(UpdateFields &f);
   bool owner_team_(uint8_t league, uint32_t id) const;
-  ::espn::OwnerGames owner_games_() const;
+  // What the wake and night rules read (wake.h WakeFacts): follow_facts_
+  // fills what followed_live needs, wake_facts_ the rest but the next start.
+  void follow_facts_(::espn::WakeFacts &f) const;
+  ::espn::WakeFacts wake_facts_() const;
   ESPPreferenceObject pref7_;
   Prefs7 prefs7_{};
   ESPPreferenceObject pref8_;
@@ -2553,6 +3127,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t sntp_asked_ms_{0};   // millis() of the last nudge to the time server, 0 = none since Wi-Fi came up
   uint32_t http_clock_ms_{0};   // millis() of the last Date header read, 0 = none since Wi-Fi came up
   bool clock_approx_{false};    // the clock came from ESPN's Date header and no time server has answered since
+  bool time_server_answered_{false};  // a time server has set the clock this boot (on_time_sync)
+  uint32_t clock_read_ms_{0};   // millis() when the Date header last set the clock, 0 = not this boot
+  uint32_t clock_reread_ms_{0};  // millis() of the last read of it once the clock was set, 0 = none
+  bool clock_reread_due_() const;
+  bool clock_check_{false};     // the clock job running is clock_reread_due_()'s, not the boot's
   bool clock_wait_shown_{false};
   bool clock_late_shown_{false};  // the board has said "No internet" since Wi-Fi came up
   // millis() since the loop saw Wi-Fi come up with no clock, 0 off Wi-Fi.
@@ -2561,6 +3140,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t board_pending_ms_{0};  // millis() of the last team change, 0 = waiting since boot
   void mark_board_ready_();
   std::string favorite_option_(uint8_t slot) const;
+  // No team in that place, for a remote button. A button-only team is no
+  // favorite of its own: its place counts as empty.
+  bool fav_empty_(uint8_t slot) const {
+    return this->fav_solo_(slot - 1) || this->favorite_option_(slot) == "None";
+  }
   // Favorite Teams mode: one cached next-game card per set slot, in slot
   // order. The worker refreshes one entry per cycle; the main loop picks
   // which one the panel shows (favorites.h) and polls only that game.
@@ -2618,11 +3202,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     PsString own;  // the board's own line as last drawn
     char line[::espn::kStripLine]{};  // the line with this pass's games, reused for each draw
   };
-  size_t strip_leagues_(uint8_t out[::espn::kStripLeagues]) const;
+  size_t strip_leagues_(uint8_t out[::espn::kStripKept]) const;
   int strip_due_() const;  // a league whose day read is due, -1 for none
   void start_strip_job_(uint8_t league);
   void run_strip_job_();
   void apply_strip_job_();
+  void strip_mark_(::espn::StripList &v) const;  // whose game is a favorite's, and the local start times
+  void strip_remark_();                          // the favorites or the timezone changed
   void strip_board_(const GameSnapshot &g, bool shows_game);
   void ticker_put_();
   void strip_tick_();
@@ -2638,6 +3224,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void rebuild_favorites_(bool keep_cards);
   ::espn::FavRules fav_rules_() const;
   std::vector<::espn::FavGame> fav_games_() const;
+  ::espn::FavGame fav_game_(const FavEntry &e, int64_t now) const;
   bool fav_choose_(int64_t now_epoch);  // true when the shown entry changed
   void fav_no_event_(FavEntry &e, bool shown, int64_t now_epoch);
   const GameSnapshot &ha_game_() const;  // the game Home Assistant's sensors follow
@@ -2676,8 +3263,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // with no team. Finals are kept across live spells and only re-read for a
   // day the panel has not seen; the cards are rebuilt from them.
   bool recap_on_{false};
-  std::vector<::espn::RecapDay> recap_days_;    // every league seen, newest day first
-  std::vector<::espn::RecapCard> recap_cards_;  // the leagues this mode reads; index into recap_days_
+  ::espn::RecapDays recap_days_;    // every league seen, newest day first
+  ::espn::RecapCards recap_cards_;  // the leagues this mode reads; index into recap_days_
   size_t recap_step_{0};
   uint32_t recap_step_ms_{0};  // when the card on the board went up, 0 = none yet
   std::string recap_message_, recap_ticker_;
@@ -2692,12 +3279,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::RecapWalk back, fwd;
     int64_t fwd_next{0};
     std::string fwd_match;
+    // That game's round with a tournament row playing ("Rose Bowl"), "" for
+    // none. Per league: a row reads the favorites' leagues too.
+    char fwd_round[::espn::kTourneyRoundMax + 1]{};
   };
   using RecapLeagues = std::array<RecapLeague, ::espn::kGameLeagueCount>;
   RecapLeagues &recap_walks_{psram_object<RecapLeagues>()};
-  // That game's round with a tournament row playing ("Rose Bowl"), for the
-  // Next card; one, since a row reads one league. "" for none.
-  char recap_fwd_round_[::espn::kTourneyRoundMax + 1]{};
+  uint8_t recap_tourney_{0};  // the tournament row the finals and walks were read for, 0 for none
+  void recap_follow_tourney_();  // before each job: drops them when that changes
   bool recap_job_(Job &j, int64_t tnow);  // fills j with the next walk step, if any
   void apply_recap_job_();
   void recap_absorb_(const Job &j, int64_t tnow);  // a scan's finals, games to come and next kickoff
@@ -2790,6 +3379,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   std::string no_game_why_() const;
   uint32_t busy_since_ms_{0};  // millis() when the worker task was started
   uint32_t gave_up_ms_{0};     // millis() when the loop last wrote a worker off, 0 = never
+  uint32_t deadline_ms_{0};    // the running job's job_deadline_ms_(), set as it starts
+  uint32_t hold_logged_{0};    // the gave_up_ms_ whose hold (hold_for_written_off) was logged
   uint32_t worker_seq_{0};     // bumped when a worker is abandoned
   Job &job_{psram_object<Job>()};  // PSRAM, as last_fields_
   // Bumped by the main loop when what the board follows changes. Atomic, so
@@ -2813,6 +3404,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Written by the fetch task, read by the main loop.
   std::atomic<uint64_t> espn_bytes_{0};
   std::atomic<uint32_t> espn_requests_{0};
+  std::atomic<uint32_t> espn_conns_{0};  // connections those reads opened (/gameday/heap)
   // The last ESPN read through open_() (every read but logos and the probe):
   // its HTTP status (0 for no answer)
   // and millis() when it came, 0 before the first. Fetch task, HTTP task.
@@ -2844,14 +3436,26 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Written by the probe task, read by the main loop once probe_done_ is set.
   std::atomic<bool> probe_done_{false};
   std::atomic<uint8_t> probe_result_{0};
+  std::atomic<bool> probe_heard_{false};  // anything answered the probe, even an error page
+  // Joined Wi-Fi that carries nothing: leave it once (captive.h, DeadLink).
+  // Main loop only.
+  ::espn::DeadLink dead_link_;
+  bool dead_link_blocked_() const;
+  bool reads_failing_(uint32_t now) const;
   // ESPN answered 200 over HTTPS (open_), from any task: the network is open,
   // whatever the probe said.
   std::atomic<uint32_t> espn_ok_reads_{0};
+  // ESPN answered with any HTTP status (open_), from any task: the link
+  // carries traffic. The dead-link check's mark (captive.h, DeadLink).
+  std::atomic<uint32_t> espn_answers_{0};
   // The loop task, for its stack reading in /gameday/heap (set in setup()).
   TaskHandle_t loop_task_{nullptr};
   // The least stack any fetch task left untouched, read as each job ends; UINT32_MAX
   // until one has run.
   std::atomic<uint32_t> fetch_stack_low_{UINT32_MAX};
+  // The same for the Wi-Fi check: written by the probe task after each
+  // check, read by the web server task.
+  std::atomic<uint32_t> probe_stack_low_{UINT32_MAX};
 };
 
 class UpdateTrigger : public Trigger<const UpdateFields &> {

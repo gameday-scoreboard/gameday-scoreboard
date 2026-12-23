@@ -2,11 +2,13 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 #include "espn_parse.h"
 #include "flights.h"
+#include "flights_iss.h"
 #include "game_leaders.h"
 #include "golf_course.h"
 #include "racing.h"
 #include "ufc.h"
 #include "ufc_result.h"
+#include "ufc_week.h"
 #include "weather.h"
 
 #include <atomic>
@@ -56,6 +58,10 @@ void ufc_result_url(char *out, size_t n, uint32_t event, uint32_t bout) {
            (unsigned) event, (unsigned) bout);
 }
 
+void ufc_fighter_url(char *out, size_t n, uint32_t fighter) {
+  snprintf(out, n, "%smma/athletes/%u", core_root.load(std::memory_order_relaxed), (unsigned) fighter);
+}
+
 std::string golf_leaderboard_url(League league, uint32_t event_id) {
   return std::string(site_root.load(std::memory_order_relaxed)) + "golf/leaderboard?league=" + league_path(league) +
          "&event=" + std::to_string(event_id);
@@ -96,6 +102,10 @@ std::string season_url(League league, uint32_t espn_id, bool results) {
   if (results && league_sport(league) == Sport::SOCCER)
     return team_url(league, espn_id) + "/schedule";
   return schedule_url(league, espn_id);
+}
+
+std::string season_post_url(League league, uint32_t espn_id) {
+  return team_url(league, espn_id) + "/schedule?seasontype=3";
 }
 
 static void civil_from_epoch(int64_t epoch, int &y, int &m, int &d);
@@ -269,6 +279,7 @@ GameSnapshot pending_snapshot(const Pending &p) {
   g.opp_id = p.home_id;
   g.team_rank = p.away_rank;
   g.opp_rank = p.home_rank;
+  g.neutral_site = p.neutral;
   g.team_abbr = p.away_abbr;
   g.opp_abbr = p.home_abbr;
   g.team_color = p.away_color;
@@ -299,8 +310,8 @@ bool parse_team_game_str(const std::string &json, uint32_t our_team_id, Schedule
 }
 
 bool parse_event_str(const std::string &json, Sport sport, uint32_t our_team_id, GameSnapshot &out,
-                     const std::string &event_id) {
-  return parse_event(json, sport, our_team_id, out, event_id);
+                     const std::string &event_id, bool *parsed) {
+  return parse_event(json, sport, our_team_id, out, event_id, parsed);
 }
 
 bool parse_summary_str(const std::string &json, Sport sport, uint32_t our_team_id, const std::string &event_id,
@@ -345,12 +356,16 @@ bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead 
 }
 
 bool parse_geocode_from(WxSource &input, WxPlace &out) { return parse_geocode(input, out); }
-bool parse_forecast_from(WxSource &input, WxForecast &out) { return parse_forecast(input, out); }
+bool parse_where_from(WxSource &input, WxPlace &out) { return parse_where(input, out); }
+bool parse_forecast_from(WxSource &input, WxForecast &out, WxUtcOffset offset) {
+  return parse_forecast(input, out, offset);
+}
 bool parse_hour_from(WxSource &input, WxHour &out) { return parse_hour(input, out); }
 bool parse_sky_from(WxSource &input, float home_lat, float home_lon, float radius_km, Sky &out) {
   return parse_sky(input, home_lat, home_lon, radius_km, out);
 }
 bool parse_route_from(WxSource &input, Route &out) { return parse_route(input, out); }
+bool parse_iss_from(WxSource &input, Iss &out) { return parse_iss(input, out); }
 bool parse_f1_weekend_from(WxSource &input, int64_t now, F1Weekend &out) { return parse_f1_weekend(input, now, out); }
 bool parse_f1_order_from(WxSource &input, F1Order &out) { return parse_f1_order(input, out); }
 bool parse_f1_status_from(WxSource &input, F1Status &out) { return parse_f1_status(input, out); }
@@ -358,6 +373,9 @@ bool parse_f1_stat_from(WxSource &input, F1Stat &out) { return parse_f1_stat(inp
 bool parse_ufc_card_from(WxSource &input, UfcCard &out) { return parse_ufc_card(input, out); }
 bool parse_ufc_bout_from(WxSource &input, uint32_t bout, UfcBoutInfo &out) { return parse_ufc_bout(input, bout, out); }
 bool parse_ufc_result_from(WxSource &input, uint32_t bout, UfcResult &out) { return parse_ufc_result(input, bout, out); }
+bool parse_ufc_tape_from(WxSource &input, uint32_t fighter, UfcTape &out) {
+  return parse_ufc_tape(input, fighter, out);
+}
 
 uint32_t parse_color(const std::string &hex) {
   if (hex.size() != 6)
@@ -687,6 +705,7 @@ static const char *const kBowls[] = {
     "Las Vegas",  "Pinstripe",    "Military",   "New Mexico",  "Independence",    "Gasparilla",   "Frisco",
     "Fenway",     "Armed Forces", "Arizona",    "Hawai'i",     "Hawaii",          "Cure",         "New Orleans",
     "Camellia",   "Boca Raton",   "Birmingham", "Bahamas",     "First Responder", "Myrtle Beach",
+    "Puerto Rico", "Poinsettia",
 };
 
 static bool replace_first(std::string &s, const char *from, const char *to) {
@@ -873,14 +892,29 @@ std::string clock_text(const GameSnapshot &s) {
     return volleyball_clock_text(s);
   bool has_clock = s.display_clock.find(':') != std::string::npos && s.period > 0;
   bool special = s.short_detail.find(':') == std::string::npos;  // Halftime, End of 3rd, Delayed, Final
-  if (!has_clock || special) {
-    std::string t = s.short_detail;
-    size_t dash = t.find(" - ");
-    if (dash != std::string::npos)
-      t.replace(dash, 3, " ");
-    return t;
-  }
+  if (!has_clock || special)
+    return clock_detail(s.short_detail);
   return s.display_clock + " " + period_name(s.period);
+}
+
+std::string clock_detail(const std::string &short_detail) {
+  std::string t = short_detail;
+  size_t dash = t.find(" - ");
+  if (dash != std::string::npos)
+    t.replace(dash, 3, " ");
+  static const char kEnd[] = "End of ";
+  const size_t start = sizeof(kEnd) - 1;
+  if (t.compare(0, start, kEnd) != 0)
+    return t;
+  size_t digits = 0;
+  while (start + digits < t.size() && t[start + digits] >= '0' && t[start + digits] <= '9')
+    digits++;
+  if (digits == 0)
+    return t;  // "End of 1st", "End of OT"
+  const std::string n = t.substr(start, digits), rest = t.substr(start + digits);
+  if (rest != "OT" && rest != "st OT" && rest != "nd OT" && rest != "rd OT" && rest != "th OT")
+    return t;
+  return n == "1" ? "End OT" : "End " + n + "OT";
 }
 
 const char *state_name(GameState s) {

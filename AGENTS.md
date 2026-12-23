@@ -3,9 +3,11 @@
 ESPHome firmware for a standalone sports scoreboard on an ESP32-S3
 driving HUB75 LED panels: the NFL, college football, MLB, the NBA, the
 WNBA, men's and women's college basketball, women's college volleyball,
-the NHL, men's college hockey, MLS, the Premier League and the NWSL. It follows games from ESPN's public API by itself and serves its own
-settings page. CONTRIBUTING.md has the same ground for people; this file
-is the short version.
+the NHL, men's college hockey, MLS, the Premier League and the NWSL, plus
+golf leaderboards (PGA Tour, LPGA, DP World Tour), Formula 1 weekends and
+UFC fight cards. It follows games from ESPN's public API by itself and
+serves its own settings page. CONTRIBUTING.md has the same ground for
+people; this file is the short version.
 
 ## Layout
 
@@ -14,19 +16,19 @@ is the short version.
   (MoonHub75 pinout, for DIY boards) are the two release builds. Each
   only names itself and picks a pin map from `firmware/controllers/`;
   everything else is in `firmware/gameday-common.yaml`.
-  `firmware/gameday-2panel.yaml` is gameday.yaml booting two panels wide.
-  The installer offers the Waveshare and both MoonHub75 builds, Waveshare
-  first; the Waveshare build ran on a board for the first time on 2026-11-25.
+  The installer offers both builds, Waveshare first, and setup on the
+  device page asks a panel built at home which panels it drives; the Waveshare build ran on a board for the first time on 2026-11-25.
   `firmware/gameday-waveshare-demo.yaml` and `firmware/gameday-demo.yaml`
   add the scripted demo
   (`firmware/pages/demo.yaml`) for test builds; they are never released.
 - `components/gameday`: ESPN fetching, parsing and game logic (C++).
-- `components/panel_layout`: the one-panel or two-panel layout, applied at
+- `components/panel_layout`: the panel layout, one to four 64x64 modules, applied at
   boot from a saved preference.
 - `components/saved_networks`: the up-to-five Wi-Fi networks the panel
   remembers (ESPHome keeps one), handed to the Wi-Fi component at boot.
 - `firmware/pages`: the LVGL pages drawn on the panel.
-- `firmware/web`: the device page. `bundle.js` is generated from `app.js`
+- `firmware/web`: the device page. `bundle.js` is generated from `app.js`,
+  `panels.js` (finds the other panels on the network, for the page to list)
   and `app.css`.
 - `docs/site`: the installer and support site. Every page needs its own
   title, description, canonical link and share tags;
@@ -48,7 +50,7 @@ is the short version.
 
 ## Build and test
 
-- ESPHome 2026.11.2, the version CI pins (`ESPHOME_VERSION` in
+- ESPHome 2026.12.2, the version CI pins (`ESPHOME_VERSION` in
   `.github/workflows/build.yml`). Use `esphome compile
   firmware/gameday-waveshare.yaml` (and gameday.yaml) to check a change;
   `esphome config` misses C++ errors.
@@ -112,8 +114,11 @@ is the short version.
   tag is a later release tag and that the baseline matches what its Build
   run measured.
 - Device page tests: in `tests/web`, `npm ci` and
-  `npx playwright install chromium` once, then `npm test`.
-- After editing `firmware/web/app.js` or `app.css`, run
+  `npx playwright install chromium` once, then `npm test`. The mock
+  answers every request at once; `"serial": true` in a test's reset body
+  has it answer one at a time on 7 sockets, as a panel does, for a change
+  to what the page asks for and when (`mock_device.py` explains it).
+- After editing `firmware/web/app.js`, `panels.js` or `app.css`, run
   `python scripts/build_web.py` and commit `bundle.js` and `bundle-demo.js`.
   CI fails if either is stale.
 - `components/gameday/teams.h`, `team_colors.h` and `timezones_parsed.h`
@@ -241,6 +246,14 @@ over is its own PR, never a side effect of another change.
 - Name the branch after the change (`espn-gzip`, `power-cut-boot`). The
   name stays in the merge commit, so CI's Branch rules job refuses a head
   branch with a tracker's ticket in it, like `card-123-...`.
+- Before opening a PR, commit, write its description to a file outside the
+  checkout, run `git fetch --tags origin dev` and then
+  `python3 scripts/pr_check.py --body-file <file>`. It checks the merge with
+  your copy of `origin/dev`, so an old copy can pass here and fail in CI;
+  from a fork, run `git fetch --tags upstream dev` and add `--base upstream/dev`. CI's
+  branch, docs, changelog and Not tested jobs run the same rules, so a pass
+  there is a pass in CI. A new rule about a PR goes in that script, not in
+  a workflow.
 - One PR, one change, small enough to read in a sitting: aim for under
   400 changed lines, not counting generated files and recorded fixtures.
   A bigger feature goes in as a series of PRs that each build and pass
@@ -271,6 +284,10 @@ over is its own PR, never a side effect of another change.
   passwords or keys to the default build. The README section "On your
   network" explains why.
 - Team logos come from ESPN at runtime. Don't commit league or team logos.
+- Showing (the page select) lists screens: Scoreboard, Clock, Effects, Smart
+  board, Flights, Weather. A new sport or event is followed under Favorites
+  or Live games and drawn by the Scoreboard, not added as a Showing option.
+  CI holds a PR that adds one until the maintainers label it `showing-ok`.
 - A PR that changes what an owner sees or does adds one bullet under
   `## Unreleased` at the top of CHANGELOG.md, in its group (`### ⚠️ Heads
   up`, `### ✨ New` or `### 🐛 Fixes`): one short line for the owner,

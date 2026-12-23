@@ -49,6 +49,16 @@ inline int clamp_say_secs(int secs) {
   return secs <= 0 ? kSayDefaultSecs : secs > kSaySecsMax ? kSaySecsMax : secs;
 }
 
+// Whether the banner that went up at `at` (millis()) for secs seconds is
+// still up at now. Once they have passed, `on` goes false and stays so: the
+// sum alone would put it back up 49.7 days later, when millis() comes round
+// to `at` again.
+inline bool say_up(bool &on, uint32_t now, uint32_t at, int secs) {
+  if (on && now - at >= (uint32_t) secs * 1000u)
+    on = false;
+  return on;
+}
+
 namespace detail {
 
 // The byte length of the UTF-8 sequence s[i] starts, 1 for a stray byte.

@@ -13,6 +13,10 @@ esp32:
   # IDF's bootloader reads the octal flash type from eFuse, so no flash mode
   # setting is needed here.
   flash_size: 32MB
+  # Two 10 MB app slots and an 11.5 MiB storage area, with nvs where
+  # ESPHome's default 32 MB map has it (the file says why). The path is from
+  # the top-level YAML's folder, firmware/.
+  partitions: partitions-waveshare.csv
   cpu_frequency: 240MHz
   framework:
     type: esp-idf
@@ -22,6 +26,10 @@ esp32:
       enable_idf_experimental_features: true
     sdkconfig_options:
       CONFIG_ESP32S3_DATA_CACHE_LINE_64B: y
+
+# Mounts the map's storage area at /storage for features that keep files
+# (components/storage). On a panel still on the older map it reports no area.
+storage:
 
 psram:
   mode: octal
@@ -163,12 +171,25 @@ binary_sensor:
     internal: true
     on_click:
       then:
-        # QC mode (pages/qc.yaml) has the button while it runs.
-        - if:
-            condition:
-              lambda: 'return !id(qc_active);'
-            then:
-              - light.toggle: gd_display
+        # QC mode (pages/qc.yaml) has the button while it runs. A panel the
+        # night schedule has dark lights for the rest of the night, as ON on
+        # the remote does. During the goodnight before it the light is still
+        # on, so a toggle would switch it off and leave it off in the morning.
+        - lambda: |-
+            if (id(qc_active)) return;
+            // A press for setup over Bluetooth on a panel that lost its
+            // Wi-Fi (improv_ble in gameday-common.yaml) leaves a lit screen
+            // on: it is telling the owner what to do next. A dark one lights.
+            const bool for_setup = improv_ble::global_improv_component != nullptr &&
+                                   improv_ble::global_improv_component->take_authorizing_press();
+            const bool night_dark = id(gameday_ctl).night_screen_off();
+            if (for_setup && id(gameday_ctl).display_on() && !night_dark) return;
+            if (!night_dark) {
+              id(gd_display).toggle().perform();
+              return;
+            }
+            id(gameday_ctl).night_skip("the button");
+            if (!id(gameday_ctl).display_on()) id(gd_display).turn_on().perform();
 
 lvgl:
   byte_order: little_endian

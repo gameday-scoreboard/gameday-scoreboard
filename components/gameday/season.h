@@ -23,6 +23,8 @@
 
 namespace espn {
 
+std::string short_game_name(const std::string &headline);  // espn_parse.cpp
+
 constexpr size_t kSeasonGames = 4;  // games kept: three to show, and one to spare once the first is played
 constexpr size_t kSeasonShown = 3;
 constexpr uint32_t kSeasonReadMs = 6u * 60 * 60 * 1000;  // a read is good this long
@@ -49,7 +51,8 @@ struct SeasonGame {
   int64_t kickoff_epoch{0};
   bool time_tbd{false};
   bool home{false};
-  std::string opp;  // abbreviation
+  bool neutral{false};  // ESPN's neutralSite: a bowl, a tournament game, shown like a home game
+  std::string opp;      // abbreviation
   std::string tv;
 };
 
@@ -58,6 +61,7 @@ struct SeasonGame {
 // a PSRAM vector, their short strings inline too.
 struct SeasonRead {
   uint16_t year{0};           // the season's, from requestedSeason
+  uint8_t type{0};            // requestedSeason's type: 2 the regular season, 3 the postseason, 0 not given
   uint8_t wins{0}, losses{0}, ties{0};  // regular-season finals; ties are a soccer draw
   // Of the losses, those that went past a third period: in hockey an
   // overtime or shootout loss, its record's third number.
@@ -73,17 +77,39 @@ struct SeasonRead {
   }
 };
 
+// Whether a read of a team's schedule needs its postseason read too. ESPN's
+// team schedule holds one season type, the regular season's until ESPN
+// moves the league on, so a team past its last regular-season game has
+// nothing ahead there while its bowl, CFP game or playoff game is listed
+// only under season type 3 (Virginia's Pinstripe Bowl and Indiana's CFP
+// first round on 12/12/2026: 13 KB, and 646 bytes for a team with no bowl,
+// against 567 KB for the regular season). Only in season, where the
+// schedule card wants games ahead; soccer names its postseason types
+// otherwise, and its fixture list already runs into the playoffs.
+inline bool season_wants_post(const SeasonRead &r, Sport sport, bool off_season) {
+  return !off_season && sport != Sport::SOCCER && r.type == 2 && r.next.empty();
+}
+
+// The postseason read's games ahead into the regular season's read, which
+// keeps its year and record.
+inline void season_take_post(SeasonRead &r, SeasonRead &post) { r.next = std::move(post.next); }
+
 // A playoff round from what ESPN says about a game: the note's headline,
 // else the season type's name. "ALDS - Game 3" is "ALDS", "East 1st Round
 // - Game 7" is "East 1st Round", "NFC Wild Card Playoffs" is "NFC Wild
 // Card", "College Football Playoff Quarterfinal at the Rose Bowl Presented
-// by Prudential" is "CFP Quarterfinal", "Eastern Conference Playoffs -
-// Semifinals" is "East Semifinals", "NCAA Men's Basketball Championship -
-// Midwest Region - Sweet 16" is "NCAA Sweet 16", "NCAA Men's Hockey
-// Championship - Worcester Regional Final" is "NCAA Regional Final". "" when
-// neither says more than "Postseason".
+// by Prudential" is "CFP Quarterfinal", "Union Home Mortgage Gasparilla
+// Bowl" is "Gasparilla Bowl", "Eastern Conference Playoffs - Semifinals" is
+// "East Semifinals", "NCAA Men's Basketball Championship - Midwest Region -
+// Sweet 16" is "NCAA Sweet 16", "NCAA Men's Hockey Championship - Worcester
+// Regional Final" is "NCAA Regional Final". "" when neither says more than
+// "Postseason".
 inline std::string season_round(const std::string &headline, const std::string &type_name) {
   std::string s = headline.empty() ? type_name : headline;
+  // A bowl goes by the board's name for it: a long sponsor in front would
+  // fill the line and cut off the bowl. A playoff game at a bowl is its round.
+  if (s.find(" Bowl") != std::string::npos && s.find("College Football Playoff") == std::string::npos)
+    s = short_game_name(s);
   // An NCAA tournament's name and region left off: its round alone. Hockey's
   // final is "NCAA Men's Hockey National Championship", with no dash.
   if (s.compare(0, 5, "NCAA ") == 0) {
@@ -225,15 +251,17 @@ inline std::string season_time(const struct tm &kick, bool tbd) {
 // time yet). Wide (two panels, 25 characters of spleen_8 a line): "Sun 11/1
 // vs ARI 12P Fox", "Sun 11/8 @ IND 7:15P CBS", the network left off when it
 // doesn't fit. Narrow (12 a line): "Sun 11/1" over "ARI 12P" at home,
-// "@IND 7:15P" away.
+// "@IND 7:15P" away. A neutral-site game reads like a home game, whichever
+// side ESPN calls home there.
 inline std::string schedule_line(const struct tm &kick, const SeasonGame &g, bool wide) {
   static const char *kDays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
   char day[16];
   snprintf(day, sizeof(day), "%s %d/%d", kDays[(kick.tm_wday % 7 + 7) % 7], kick.tm_mon + 1, kick.tm_mday);
   const std::string when = season_time(kick, g.time_tbd);
+  const bool vs = g.home || g.neutral;
   if (!wide)
-    return std::string(day) + "\n" + (g.home ? "" : "@") + g.opp + " " + when;
-  std::string out = std::string(day) + (g.home ? " vs " : " @ ") + g.opp + " " + when;
+    return std::string(day) + "\n" + (vs ? "" : "@") + g.opp + " " + when;
+  std::string out = std::string(day) + (vs ? " vs " : " @ ") + g.opp + " " + when;
   if (!g.tv.empty() && out.size() + 1 + g.tv.size() <= 25)
     out += " " + g.tv;
   return out;

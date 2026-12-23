@@ -59,9 +59,10 @@ struct ShotHole {
   uint8_t number = 0;
   uint8_t par = 0;
   uint16_t yards = 0;
-  // The drawing area the hole is planned and painted for, in pixels.
-  uint8_t area_w = 128;
-  uint8_t area_h = 56;
+  // The drawing area the hole is planned and painted for, in pixels (up
+  // to the 256 x 56 of a 256 x 64 screen).
+  uint16_t area_w = 128;
+  uint16_t area_h = 56;
   std::array<GenPoint, kMaxPath> path{};  // tee first, the end of the line last
   uint8_t path_len = 0;
   GenEllipse green{};
@@ -321,8 +322,12 @@ inline Lie hole_px_lie(const ShotHole &h, int x, int y) {
 // The green close-up's pixels, relative to the drawing area's top left: the
 // cup 68% across and half way down, the green half the area wide either
 // side. Not held inside the area.
+// The green close-up's half width: half the area, but no more than on a
+// 128 wide panel, so a 256 x 64 screen's green keeps its shape.
+inline float green_rx(const ShotHole &h) { return 0.5f * static_cast<float>(h.area_w < 128 ? h.area_w : 128); }
+
 inline GenPoint green_to_px(const ShotHole &h, GenPoint p) {
-  const float su = 0.5f * h.area_w / h.green.ru, sv = 0.46f * h.area_h / h.green.rv;
+  const float su = green_rx(h) / h.green.ru, sv = 0.46f * h.area_h / h.green.rv;
   return {0.68f * h.area_w + (p.u - h.cup.u) * su, 0.5f * h.area_h + (p.v - h.cup.v) * sv};
 }
 
@@ -336,7 +341,7 @@ inline GenPoint green_to_px_held(const ShotHole &h, GenPoint p) {
 // green, fringe or rough.
 inline Lie green_px_ground(const ShotHole &h, int x, int y) {
   const GenPoint gc = green_to_px(h, {h.green.cu, h.green.cv});
-  const float rx = 0.5f * h.area_w, ry = 0.46f * h.area_h;
+  const float rx = green_rx(h), ry = 0.46f * h.area_h;
   const float dx = (x - gc.u) / rx, dy = (y - gc.v) / ry;
   const float e = dx * dx + dy * dy;
   return e <= 1 ? Lie::GREEN : (e <= 1.25f ? Lie::FRINGE : Lie::ROUGH);
@@ -355,7 +360,7 @@ inline Lie green_px_lie(const ShotHole &h, int x, int y) {
     }
     return c;
   }
-  const float su = 0.5f * h.area_w / h.green.ru, sv = 0.46f * h.area_h / h.green.rv;
+  const float su = green_rx(h) / h.green.ru, sv = 0.46f * h.area_h / h.green.rv;
   for (int i = 0; i < h.bunker_count; i++) {
     const GenEllipse &b = h.bunkers[i];
     if (std::fabs(b.cu - h.green.cu) >= 0.15f) continue;
@@ -456,8 +461,8 @@ inline ShotHole shot_hole(const GenHole &g, int area_w = 128, int area_h = 56) {
   h.number = g.number;
   h.par = g.par >= 3 && g.par <= 6 ? g.par : g.shape_par;  // ESPN's par sets the putts
   h.yards = g.yards;
-  h.area_w = static_cast<uint8_t>(area_w);
-  h.area_h = static_cast<uint8_t>(area_h);
+  h.area_w = static_cast<uint16_t>(area_w);
+  h.area_h = static_cast<uint16_t>(area_h);
   h.path_len = g.path_len;
   for (int i = 0; i < g.path_len; i++) h.path[i] = g.path[i];
   h.green = g.green;
@@ -489,8 +494,8 @@ inline ShotHole shot_hole(const PackedCourse &c, const PackedHole &ph, uint16_t 
   h.number = ph.number;
   h.par = ph.par;
   h.yards = yards;
-  h.area_w = static_cast<uint8_t>(area_w);
-  h.area_h = static_cast<uint8_t>(area_h);
+  h.area_w = static_cast<uint16_t>(area_w);
+  h.area_h = static_cast<uint16_t>(area_h);
   const float area_aspect = static_cast<float>(area_w) / static_cast<float>(area_h);
   h.course = &c;
   h.packed = &ph;

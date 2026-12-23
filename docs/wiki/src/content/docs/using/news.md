@@ -9,7 +9,7 @@ Between games the panel can show the latest sports headlines from ESPN, one at a
 
 ## Turn it on
 
-The news card is off to start. Turn on **News headlines** under **Between games** on the [device page](/using/device-page/).
+The news card is off to start. Under **Between games** on the [device page](/using/device-page/#between-games)'s Display tab, tap **Add a card**, then **Add** next to **News headlines**. The **✕** beside it in the list turns it off again.
 
 ## What it shows
 

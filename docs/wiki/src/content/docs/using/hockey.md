@@ -22,7 +22,7 @@ In Favorite teams, your team has a row in the [Up next list](/using/device-page/
 - **The clock and period** under the scores, like "12:34 2nd".
 - **Overtime** reads "OT". In the playoffs, where overtime goes on until someone scores, later periods read "2OT", "3OT" and so on.
 - **A shootout**, in the regular season, reads "SO".
-- **Intermissions** show ESPN's words, like "End of 1st", and the ticker shows the series, or the records outside the playoffs. That lasts until the puck drops, even once ESPN shows the next period at its full clock, like "20:00 - 3rd".
+- **Intermissions** show ESPN's words, like "End of 1st", except after the second overtime and later ones, which read "End 2OT", "End 3OT" and so on to fit the clock row. The ticker shows the series, or the records outside the playoffs. That lasts until the puck drops, even once ESPN shows the next period at its full clock, like "20:00 - 3rd".
 - **The ticker** with the last play. Turn it off with **Last play** under **Ticker** on the device page's Display tab. See [The ticker](/using/ticker/).
 
 On a 128-wide board the records under the logos step aside while the clock runs, so "12:30 3rd" reads on its own, and come back for each intermission and at the final. **Team records during games** on the device page's Display tab keeps them up all game or off until the final; see [Team records](/using/device-page/#team-records).
@@ -71,6 +71,7 @@ A postponed, canceled or suspended game shows ESPN's word for it and gets no vic
 
 Every Division I team is in the **NCAAH** tab of the team picker. The season runs from October to the Frozen Four in April. A college game uses the board above, with these differences:
 
+- **Rank**: a ranked team has its rank in the ticker in front of its abbreviation, like **#9 MSU**, before the game, between periods and at the final. The rank comes from ESPN with the game.
 - **Records** are wins, losses and ties, like **7-4-2**, the way ESPN writes them, and always show as they are, never as points.
 - **Overtime** in the regular season is 5 minutes and reads "OT". A game still tied after it stays a tie: the final reads "Final/OT" with the score level, and there is no victory splash. Conferences settle some ties with a shootout for their standings, but ESPN doesn't show those, so the board doesn't either.
 - **Tournament overtime**, in a conference tournament or the NCAA tournament, goes on until someone scores, so later periods read "2OT", "3OT" and so on, and so does the line score's OT column.

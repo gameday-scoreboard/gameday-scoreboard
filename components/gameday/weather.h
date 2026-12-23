@@ -52,6 +52,7 @@ struct WxPlace {
   std::string name;   // "Coppell, Texas"
   float lat{0}, lon{0};
   std::string country;  // "US", the two letters (the auto unit)
+  std::string town;     // where_url's answer only: the town as the panel keeps it, "Coppell"
 };
 
 enum class WxIcon : uint8_t { CLOUD = 0, SUN, MOON, PART, FOG, RAIN, SNOW, STORM };
@@ -75,6 +76,7 @@ struct WxHourly {
   uint8_t code{255};  // WMO weather code; 255 for an hour the reply left out
   int8_t pop{-1};     // the chance of rain, snow or storms in the hour from then on, 0 to 100; -1 unknown
   bool night{false};
+  bool skipped{false};  // an hour the panel's clock skips (spring forward): it never comes
 };
 // The hours read: the one under way and the 14 after it, so a forecast read
 // up to 2 hours ago still covers the page's next 12 hours. The last one has
@@ -83,10 +85,17 @@ constexpr size_t kWxHours = 15;
 constexpr uint8_t kWxWetCode = 51;  // WMO codes from here up are rain, snow or storms
 constexpr size_t kWxSunDays = 4;
 constexpr int16_t kWxNoSun = -1;
+constexpr int16_t kWxNoFact = INT16_MIN;
 
 struct WxForecast {
   bool valid{false};
   int t10{0};  // now
+  // The Weather page's facts now: feels like (tenths of a degree F), the
+  // humidity in percent and the wind in tenths of a km/h; each kWxNoFact
+  // when the reply left it out.
+  int16_t feel10{kWxNoFact};
+  int16_t humidity{kWxNoFact};
+  int16_t wind10{kWxNoFact};
   bool night{false};
   uint8_t code{0};  // WMO weather code now
   WxDay today;      // the high and low, today's code
@@ -146,12 +155,26 @@ inline std::string geocode_url(const std::string &town) {
   return url;
 }
 
+// Where the panel is, guessed from its internet address, for a panel nobody
+// has given a town yet (freeipapi.com: free, also for products, no key).
+inline const char *where_url() { return "https://free.freeipapi.com/api/v1/json"; }
+
+// Whether the panel guesses its town at boot. town_by is who set the town: 0 not known, 1 the guess, 2 the owner.
+// A saved weather blob with no town and town_by 0 comes from a firmware that kept no source.
+// Its empty town counts as the owner's, because that owner may have cleared it on purpose.
+inline bool town_guess_at_boot(bool blob_saved, bool has_town, uint8_t town_by) {
+  if (has_town || town_by == 2)
+    return false;
+  return !(blob_saved && town_by == 0);
+}
+
 // tz_iana is the panel's timezone (timezones.h), so "today" is the panel's day.
 inline std::string forecast_url(float lat, float lon, const char *tz_iana) {
   char buf[64];
   snprintf(buf, sizeof(buf), "latitude=%.4f&longitude=%.4f", (double) lat, (double) lon);
   return std::string("https://api.open-meteo.com/v1/forecast?") + buf +
-         "&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,"
+         "&current=temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m"
+         "&daily=weather_code,temperature_2m_max,temperature_2m_min,"
          "sunrise,sunset&hourly=temperature_2m,weather_code,precipitation_probability,is_day"
          "&temperature_unit=fahrenheit&timezone=" +
          url_encode(tz_iana) + "&forecast_days=4&forecast_hours=15";
@@ -169,11 +192,24 @@ inline void fill_geocode_filter(JsonDocument &f) {
   r["longitude"] = true;
 }
 
+inline void fill_where_filter(JsonDocument &f) {
+  f["cityName"] = true;
+  f["regionName"] = true;
+  f["countryName"] = true;
+  f["countryCode"] = true;
+  f["latitude"] = true;
+  f["longitude"] = true;
+}
+
 inline void fill_forecast_filter(JsonDocument &f) {
+  f["utc_offset_seconds"] = true;
   JsonObject c = f["current"].to<JsonObject>();
   c["temperature_2m"] = true;
   c["weather_code"] = true;
   c["is_day"] = true;
+  c["apparent_temperature"] = true;
+  c["relative_humidity_2m"] = true;
+  c["wind_speed_10m"] = true;
   JsonObject d = f["daily"].to<JsonObject>();
   d["time"] = true;
   d["weather_code"] = true;
@@ -243,6 +279,26 @@ inline int32_t wx_local_minutes(const char *t) {
   return wx_days_from_civil(y, (unsigned) m, (unsigned) d) * 1440 + hh * 60 + mm;
 }
 
+// The panel's UTC offset in seconds at an epoch, from its time zone (the
+// firmware's utc_offset_at; night.h's NightUtcOffset is the same).
+using WxUtcOffset = int32_t (*)(int64_t epoch);
+
+// Open-Meteo's offsets run from -12 to +14 hours.
+constexpr int32_t kWxOffsetMaxS = 18 * 3600;
+
+// A reply time (wx_local_minutes) on the panel's clock. Open-Meteo labels
+// every time in a reply with one offset, reply_s (utc_offset_seconds), the
+// one in force when it answers, so past a daylight saving change its labels
+// are an hour off the clock: asked at 11 PM CDT on 10/31, its "03:00" is
+// 2 AM CST. With no offset function the label is kept. 0 stays 0.
+inline int32_t wx_panel_minutes(int32_t label, int32_t reply_s, WxUtcOffset offset) {
+  if (label == 0 || offset == nullptr)
+    return label;
+  const int64_t epoch = (int64_t) label * 60 - reply_s;
+  const int64_t m = (epoch + offset(epoch)) / 60;
+  return m > 0 && m <= INT32_MAX ? (int32_t) m : 0;
+}
+
 // The day of the week of "2026-10-29", 0 Sunday. 0 for a date that doesn't read.
 inline uint8_t weekday_of(const char *date) {
   if (date == nullptr)
@@ -305,8 +361,39 @@ template<typename TInput> bool parse_geocode(TInput &input, WxPlace &out) {
   return true;
 }
 
+// Parses where_url's answer into the place the geocoder would have found
+// for that town, with town set. False when the document isn't one; true with
+// an empty name when it has no town (an address it can't place, 0,0).
+template<typename TInput> bool parse_where(TInput &input, WxPlace &out) {
+  JsonDocument filter(detail::json_allocator());
+  detail::fill_where_filter(filter);
+  JsonDocument doc(detail::json_allocator());
+  DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
+                                             DeserializationOption::NestingLimit(10));
+  if (err || !doc.is<JsonObjectConst>() || !doc["latitude"].is<float>() || !doc["longitude"].is<float>())
+    return false;
+  WxPlace p;
+  p.valid = true;
+  std::string city = detail::str_or_empty(doc["cityName"]);
+  std::string cc = detail::str_or_empty(doc["countryCode"]);
+  float la = doc["latitude"].as<float>(), lo = doc["longitude"].as<float>();
+  const bool nowhere = la == 0.0f && lo == 0.0f;
+  if (!city.empty() && !nowhere && la >= -90.0f && la <= 90.0f && lo >= -180.0f && lo <= 180.0f) {
+    p.town = town_clean(city);
+    p.name = place_text(city, detail::str_or_empty(doc["regionName"]), detail::str_or_empty(doc["countryName"]), cc);
+    p.lat = la;
+    p.lon = lo;
+    if (cc.size() == 2)
+      p.country = cc;
+  }
+  out = p;
+  return true;
+}
+
 // Parses the forecast. False when it lacks the reading now or three days.
-template<typename TInput> bool parse_forecast(TInput &input, WxForecast &out) {
+// offset, when given, puts the hours and suns on the panel's own clock
+// (wx_panel_minutes), so they stay right across a daylight saving change.
+template<typename TInput> bool parse_forecast(TInput &input, WxForecast &out, WxUtcOffset offset = nullptr) {
   JsonDocument filter(detail::json_allocator());
   detail::fill_forecast_filter(filter);
   JsonDocument doc(detail::json_allocator());
@@ -315,11 +402,29 @@ template<typename TInput> bool parse_forecast(TInput &input, WxForecast &out) {
   if (err || !doc.is<JsonObjectConst>())
     return false;
   WxForecast f;
+  // A reply without its offset keeps its labels as they are
+  JsonVariantConst off = doc["utc_offset_seconds"];
+  const int32_t reply_s = off.is<int32_t>() ? off.as<int32_t>() : 0;
+  if (!off.is<int32_t>() || reply_s < -kWxOffsetMaxS || reply_s > kWxOffsetMaxS)
+    offset = nullptr;
+  auto on_clock = [&](JsonVariantConst t) {
+    return wx_panel_minutes(wx_local_minutes(t.as<const char *>()), reply_s, offset);
+  };
   JsonObjectConst cur = doc["current"];
   if (!detail::wx_degrees(cur["temperature_2m"], f.t10))
     return false;
   f.code = detail::wx_code(cur["weather_code"]);
   f.night = cur["is_day"].is<int>() && cur["is_day"].as<int>() == 0;
+  // The page's facts. A reply without them still makes the page, with
+  // fewer turns on its line.
+  int feel10 = 0;
+  if (detail::wx_degrees(cur["apparent_temperature"], feel10))
+    f.feel10 = (int16_t) feel10;
+  JsonVariantConst hum = cur["relative_humidity_2m"], wind = cur["wind_speed_10m"];
+  if (hum.is<float>() && hum.as<float>() >= 0.0f && hum.as<float>() <= 100.0f)
+    f.humidity = (int16_t) (hum.as<float>() + 0.5f);
+  if (wind.is<float>() && wind.as<float>() >= 0.0f && wind.as<float>() < 500.0f)
+    f.wind10 = (int16_t) (wind.as<float>() * 10.0f + 0.5f);
   JsonObjectConst daily = doc["daily"];
   JsonArrayConst hi = daily["temperature_2m_max"], lo = daily["temperature_2m_min"], code = daily["weather_code"],
                  time = daily["time"];
@@ -343,7 +448,7 @@ template<typename TInput> bool parse_forecast(TInput &input, WxForecast &out) {
   JsonArrayConst sr = daily["sunrise"], ss = daily["sunset"];
   for (size_t i = 0; i < kWxSunDays && f.day0 != 0; i++) {
     const int32_t day = (f.day0 + (int32_t) i) * 1440;
-    const int32_t rise = wx_local_minutes(sr[i].as<const char *>()), set = wx_local_minutes(ss[i].as<const char *>());
+    const int32_t rise = on_clock(sr[i]), set = on_clock(ss[i]);
     if (rise >= day && rise < day + 1440)
       f.sunrise[i] = (int16_t) (rise - day);
     if (set >= day && set < day + 1440)
@@ -352,14 +457,27 @@ template<typename TInput> bool parse_forecast(TInput &input, WxForecast &out) {
   JsonObjectConst hourly = doc["hourly"];
   JsonArrayConst ht = hourly["time"], htemp = hourly["temperature_2m"], hcode = hourly["weather_code"],
                  hpop = hourly["precipitation_probability"], hday = hourly["is_day"];
-  f.hour0 = ht.size() > 0 ? wx_local_minutes(ht[0].as<const char *>()) / 60 : 0;
+  const int32_t label0 = ht.size() > 0 ? wx_local_minutes(ht[0].as<const char *>()) : 0;
+  f.hour0 = wx_panel_minutes(label0, reply_s, offset) / 60;
+  int32_t last = -1;
   for (size_t i = 0; f.hour0 != 0 && i < ht.size() && i < kWxHours; i++) {
-    f.n_hours = (uint8_t) (i + 1);
-    WxHourly &h = f.hours[i];
+    // The i-th entry's hour on the panel's clock. Across a change it isn't
+    // the i-th: in the fall two entries are 1 AM, and the first is kept; in
+    // the spring 2 AM never comes, stays empty and is marked skipped, so the
+    // page counts past it (wx_hour_on).
+    const int32_t k = wx_panel_minutes(label0 + 60 * (int32_t) i, reply_s, offset) / 60 - f.hour0;
+    if (k < 0 || k >= (int32_t) kWxHours || f.hours[k].code != 255)
+      continue;
+    for (int32_t s = last + 1; last >= 0 && s < k; s++)
+      f.hours[s].skipped = true;
+    last = k;
+    if (k + 1 > f.n_hours)
+      f.n_hours = (uint8_t) (k + 1);
+    WxHourly &h = f.hours[k];
     int t10 = 0;
     // Each entry is the hour after the one before; one that isn't, or has no
     // temperature, stays empty (code 255).
-    if (wx_local_minutes(ht[i].as<const char *>()) / 60 != f.hour0 + (int32_t) i ||
+    if (wx_local_minutes(ht[i].as<const char *>()) / 60 != label0 / 60 + (int32_t) i ||
         !detail::wx_degrees(htemp[i], t10))
       continue;
     h.code = detail::wx_code(hcode[i]);
@@ -367,7 +485,7 @@ template<typename TInput> bool parse_forecast(TInput &input, WxForecast &out) {
     // Open-Meteo stamps a chance, and a rain, snow or storm code, with the end
     // of the hour it is for ("preceding hour" in its docs), so this hour's are
     // in the next entry. A dry sky's code is the one at its own time.
-    if (i + 1 < ht.size() && wx_local_minutes(ht[i + 1].as<const char *>()) / 60 == f.hour0 + (int32_t) i + 1) {
+    if (i + 1 < ht.size() && wx_local_minutes(ht[i + 1].as<const char *>()) / 60 == label0 / 60 + (int32_t) i + 1) {
       const int pop = hpop[i + 1] | -1;
       h.pop = (int8_t) (pop >= 0 && pop <= 100 ? pop : -1);
       const uint8_t next = detail::wx_code(hcode[i + 1]);
@@ -419,7 +537,8 @@ class WxSource {
   ~WxSource() = default;
 };
 bool parse_geocode_from(WxSource &input, WxPlace &out);
-bool parse_forecast_from(WxSource &input, WxForecast &out);
+bool parse_where_from(WxSource &input, WxPlace &out);
+bool parse_forecast_from(WxSource &input, WxForecast &out, WxUtcOffset offset = nullptr);
 
 // ---- The kickoff forecast ------------------------------------------------------
 
@@ -673,6 +792,20 @@ inline std::string wx_temp_text(int t) { return std::to_string(t) + "\xC2\xB0"; 
 // "80/66" for a day's high and low
 inline std::string wx_hilo_text(int hi, int lo) { return std::to_string(hi) + "/" + std::to_string(lo); }
 
+// What a page with no town says: where to set one, by the device page's
+// address when it fits, so nobody has to know what "the device page" is.
+inline void wx_town_ask(char *out, size_t n, const char *addr) {
+  if (addr != nullptr && addr[0] != '\0' && (size_t) snprintf(out, n, "Pick your town at %s", addr) < n)
+    return;
+  snprintf(out, n, "Set your town on the device page");
+}
+
+// The status a failed weather read keeps for the card and the device page.
+// 200 there means Open-Meteo answered (for a lookup, that it knows no such
+// place), so an answer that came back 200 but didn't parse (cut off, a
+// proxy's page) keeps 0, no answer, as a read given up on does.
+inline int wx_failed_status(int http_status) { return http_status == 200 ? 0 : http_status; }
+
 // What the card says when it has no forecast to draw: with no town set, or a
 // town the geocoder didn't know. "" when it has a forecast, or nothing to say.
 inline std::string wx_card_text(bool on, const std::string &town, bool lookup_answered, bool found) {
@@ -701,6 +834,35 @@ inline bool wx_card_ready(bool on, const std::string &town, bool lookup_answered
 
 // The wxunit setting: auto (the town's country, else the time zone), F or C.
 constexpr uint8_t kWxUnitAuto = 0, kWxUnitF = 1, kWxUnitC = 2;
+
+// The wxline setting, the Weather page's bottom line (weather_page.h): the
+// facts take turns, or the line stays on one. Saved by number.
+enum class WxHold : uint8_t { TURNS, HILO, RAIN_WIND, HOURS, HUMIDITY, SUN };
+constexpr uint8_t kWxHolds = 6;
+// A saved number this firmware doesn't know takes turns.
+inline WxHold wx_hold_from_stored(uint8_t v) { return v < kWxHolds ? (WxHold) v : WxHold::TURNS; }
+
+// The wxlook setting, the Weather page's look (weather_page.h), numbered as
+// the Flights page's fllook is: 0 the looks take turns, a different one each
+// time the page comes up, then one number per look: 1 the sky, 2 the big
+// picture, 3 the day ahead.
+enum class WxLook : uint8_t { SKY, BIG, DAY };
+constexpr uint8_t kWxLooks = 3;                   // the looks, all in the turns
+constexpr uint8_t kWxLookPicks = kWxLooks + 1;    // and taking turns
+constexpr uint8_t kWxLookTurns = 0, kWxLookSky = 1;
+constexpr uint8_t kWxLookDefault = kWxLookSky;
+// Saved as the pick plus one, so a panel nobody picked a look on (0, the
+// spare byte it had before the setting) keeps following kWxLookDefault, and a
+// saved number this firmware doesn't know (a later look) gets it too.
+inline uint8_t wx_look_from_stored(uint8_t v) {
+  return v >= 1 && v <= kWxLookPicks ? (uint8_t) (v - 1) : kWxLookDefault;
+}
+// The look up now: the one picked, or in turns the `turn`th.
+inline WxLook wx_look_now(uint8_t pick, uint8_t turn) {
+  if (pick >= 1 && pick < kWxLookPicks)
+    return (WxLook) (pick - 1);
+  return (WxLook) (turn % kWxLooks);
+}
 
 // Places that read Fahrenheit: the US and its territories, and a few others.
 inline bool wx_country_f(const std::string &cc) {

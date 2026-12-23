@@ -1,18 +1,24 @@
 ---
 title: "Pictures"
-description: "Put your own picture or animated GIF on the panel between games: a fan photo, pixel art or a team wordmark."
+description: "Put your own picture, animated GIF or video clip on the panel between games: a fan photo, pixel art or a team wordmark."
 sidebar:
   order: 12.6
 ---
 
 Between games the panel can show your own pictures: a fan photo, a piece of pixel art, your family's name in your team's colors. An animated GIF plays.
 
+On a Waveshare board with a storage area, the panel keeps a whole library of your pictures on a **Pictures** tab of its own; see [The picture library](#the-picture-library). Every other panel keeps up to 4, on the Display tab.
+
 ## Add a picture
 
-1. Open the [device page](/using/device-page/) and find **Pictures** on the Customize tab.
+1. Open the [device page](/using/device-page/) and find **Pictures** in **Between games** on the Display tab.
 2. Tap **Add a picture** and pick a file.
 
-The app has it too, on iPhone and Android: **Settings > Customize > Pictures** (on iPhone, **Customize** on the Board gets you there too), then **Add a picture** picks one from your phone's photos. The app treats each file the same way as the device page, below.
+The app has it too: on iPhone, **Settings > Customize > Pictures** (or **Customize** on the Board); on Android, **Pictures** under **Between games** on the **Display** tab. Then **Add a picture** picks one from your phone's photos. The app treats each file the same way as the device page, below.
+
+:::note[Coming in the next app update]
+On iPhone too, **Pictures** is under **Between games** on the **Display** tab.
+:::
 
 The panel keeps up to 4 pictures, and they stay through a restart and through updates. Nothing shows until you add one.
 
@@ -29,8 +35,9 @@ The panel checks every file before it keeps it, and says what's wrong with one i
 | --- | --- |
 | One 64x64 panel | 64 by 64 pixels |
 | Two panels side by side | 128 by 64 pixels |
+| A 256x64 or 128x128 screen | 128 by 64 pixels, shown in the middle of the screen ([Bigger screen](/using/panel-sizes/#bigger-screen-256x64-and-128x128)) |
 
-A picture smaller than the screen is shown in the middle, on black. A 128-wide picture on a single 64x64 panel is shown at half size, so all of it still fits. Transparent parts show black.
+A picture smaller than the screen is shown in the middle, on black, and the rest of the screen stays black while it's up, so none of the scoreboard shows around it. A 128-wide picture on a single 64x64 panel is shown at half size, so all of it still fits. Transparent parts show black.
 
 ## When it shows
 
@@ -41,18 +48,92 @@ The picture card works like the [message card](/using/messages/#a-message-card):
 - It never covers a live game, a celebration, or the panel's own trouble messages, like **No internet**.
 - It takes turns with the message card, the [news](/using/news/) and the [College Top 25](/using/top-25/): only one is on the screen at a time. A message card on **Whenever no game is on** keeps the board, so the pictures wait. If you add one then, the device page says so; to give pictures a turn, change **Show it** under **Message card** to a time, like **Every 2 minutes**.
 
+The iPhone app says so too: "Added, but the message card holds the board between games, so the picture won't come up." Once you change **Show it** to a time, the note changes back to "It's up next".
+
 :::note[Coming in the next app update]
-When a message card on **Whenever no game is on** holds the board, a picture you add gets no turn, and the app says so, on iPhone and Android: "Added, but the message card holds the board between games, so the picture won't come up." To give pictures a turn, change **Show it** under **Message card** to a time, like **Every 2 minutes**. The note changes back to "It's up next" once you do.
+The Android app says so too when a message card holds the board.
 :::
 
 ## Delete a picture
 
 Tap **Delete** next to it under **Pictures**. With no pictures left, the card is off.
 
-To stop the pictures for a while without deleting them, turn off **Pictures** in the **Between games** list on the [device page](/using/device-page/#between-games).
+To stop the pictures for a while without deleting them, turn off **Show between games** at the top of the **Pictures** card on the [device page](/using/device-page/#between-games)'s Display tab.
 
 ## Room on the panel
 
 Pictures live in the same memory as the panel's settings. The panel always keeps room for its settings, so on a panel with a lot saved it may take fewer or smaller pictures; the device page says so when one doesn't fit.
 
 Because of that, **Factory Reset** deletes the pictures along with the settings. A [settings backup](/using/backup/) doesn't carry pictures either: keep your files, and add them again on a new or reset panel.
+
+## The picture library
+
+A Waveshare board installed over USB on the layout with an 11.5 MB storage area (see [Flash layout and storage](/diy/boards/#flash-layout-and-storage)) keeps a picture library, and there the device page has a **Pictures** tab, between **Teams** and **Display**. Once the library has a picture, the tab takes the place of the Pictures card on the Display tab.
+
+- **Up to 200 pictures**, each up to 1 MB. A GIF can be up to 128 by 64 pixels with up to 1,500 frames, so a long animation fits.
+- **Add**: tap **+ Add**, or **Add your first GIF** on an empty library, or drop a file on the tab from your computer. A photo or other still picture (PNG, JPG or WebP) is shrunk to fit the panel and sent as a PNG; a GIF goes as it is, so make it the right size first; a video clip becomes a GIF (see [Add a video clip](#add-a-video-clip)). The picture takes its file's name.
+- **The space line** under the title says how much of the storage area your pictures use, like **3.2 MB of 11.5 MB used**. When the panel can't read the storage area's size, the line says so instead. A picture you delete gives its room back right away, even one the panel was just putting on the screen.
+- **Tap a picture** to rename it, to set [when it plays](#when-each-picture-plays), to put it on the panel right now with **Show now**, or to delete it. **Show now** puts the picture on the whole screen, on black, over whatever the panel shows, for 10 seconds, with a GIF playing whole passes until those are up (a minute at most), then the panel goes back to what it was showing. A picture that was on its way to the screen for its turn when you tapped keeps its place and comes up at the next turn. A picture whose file is damaged doesn't play, and the panel keeps showing what it had up. Over **Effects**, the effect pauses for the picture and carries on after it, and an effect playlist picks up where it stopped. A banner you send, the heat or power warning, a Wi-Fi problem or the night's screen-off still takes the panel off Effects as it always does.
+- **Select** picks several pictures at once, and **Delete** removes them together. **Select all** picks every picture in the library. If the panel doesn't answer after a delete, the tab says its list may be out of date; try again in a minute.
+
+The tiles take your panel's shape, so a 128x64 panel shows wide tiles and a 128x128 screen square ones. The device page fetches the pictures only once you open the Pictures tab, and each one as it scrolls into view, so a big library of GIFs doesn't slow the panel's answers on the other tabs.
+
+If the panel couldn't read the library's list when it started, the Pictures tab comes up empty, or shows only pictures added since, but your pictures are still on the panel. Unplug it and plug it back in, and they come back with their names and order, ahead of any you added since. If the list itself is damaged, they can't come back. To free their space, add any picture, then delete every picture on the tab: the panel removes the ones it couldn't list at the next restart.
+
+:::note[Coming in the next app update]
+The iPhone app gets a **Pictures** tab too, between **Teams** and **Display**, on a panel with the picture library. It has the same tiles and space line, and:
+
+- **+** adds a picture from your phone's photos. A photo opens a fit screen first: **Fill** crops it to the panel's whole shape (drag and pinch to pick the part), **Fit** shows all of it with black at the sides, **Stretch** fills the screen out of shape. Give it a name and tap **Add**. A GIF goes as it is, so make it the right size first.
+- **Select** picks several pictures, **Select all** every one, and **Delete** removes them together.
+- **Tap a picture** for **Show now**, **Edit fit** (a photo only), **Rename** and **Delete picture**.
+
+On a panel without the library, the app has no Pictures tab, and pictures stay on **Pictures**, under **Between games** on the **Display** tab.
+:::
+
+### Add a video clip
+
+The panel can't play a video, so the device page turns a few seconds of one into a GIF before it sends it. On your phone, open the device page, tap **+ Add** and pick a video from your phone; on a computer, pick or drop a video file, such as an MP4, MOV, MKV or WebM. A **Video clip** sheet opens, makes a GIF of the first 3 seconds, and shows it as the panel will:
+
+- **Starts at**: slide to where the GIF begins.
+- **Length**: 1 to 10 seconds, 3 to start with.
+- **Fill the screen**: off, all of the video shows, as big as fits, with black at the sides; a video filmed upright is a narrow strip. On, the middle of the video is cropped to the panel's whole shape.
+
+Under the preview, the sheet says the GIF's size in pixels, its length, frames and file size. Tap **Add to panel** to send it. Each change makes the GIF again, which takes about as long as the part of the video it uses. **Add to panel** waits for the new GIF, so what you send is always the part you picked last.
+
+The GIF has 10 frames a second and up to 256 colors for the whole clip. A GIF can be up to 1 MB; if one comes out bigger, the sheet says so, and a shorter length fixes it. The device page reads the video with your browser, so it takes any video your browser can play. If it can't play one, the sheet says so: try another browser, or save the video as an MP4.
+
+:::note[Coming in the next app update]
+On iPhone, the app's **Pictures** tab adds a video clip too. Tap **+** and pick a video from your photos, and a **Video clip** screen opens with the same **Starts at**, **Length** and **Fill the screen**, plus a name. The phone makes the GIF the same way the device page does, so a clip comes out the same from either. Tap **Add to panel** to send it. A Live Photo goes as a photo.
+:::
+
+### When the library's pictures show
+
+Every 3 minutes between games, the next picture in the library takes the screen, in the order you added them, round and round, skipping any whose rules don't have it playing now (see [When each picture plays](#when-each-picture-plays)). Each stays up for 10 seconds, and an animated GIF plays whole passes until those are up, a minute at most. They follow the same rules as the [picture card](#when-it-shows): never over a live game, a celebration or a trouble message, and one card at a time with the message card, the news and the College Top 25.
+
+**Show between games** at the top of the Pictures tab turns the library's turns off and on, without deleting anything.
+
+#### When each picture plays
+
+Each picture has its own rules, set on its sheet under **When it plays**: tap the picture on the Pictures tab. The line under each tile says its rules, and **What plays when** on the Display tab lists every rule with its pictures, read only; each row's **Open** brings up the picture to change it. A picture can have more than one rule on.
+
+- **Between games**: the picture takes its turn with the others, every 3 minutes between games. A new picture starts with this on.
+- **Game day morning**: from 6 AM until noon by the panel's clock, on a day one of your [favorites](/using/favorites/) plays, the picture joins the turns of the pictures on **Between games**, until the game starts. It counts with the panel on [Favorite teams](/using/modes/#favorite-teams), not in **Live games**. A game that starts before 6 AM or the next day doesn't make a game day morning.
+- **On a date**: pick a month and a day. All that day, from midnight to midnight by the panel's clock, the picture has every turn between games, ahead of the pictures that take turns between games, which wait for the next day. Two pictures on the same date take turns with each other. It comes back every year; a picture on Feb 29 plays only in a leap year. Turning it on starts on today's date.
+
+With every rule off, the tile says **Not playing**, and the picture comes up only when you tap **Show now**. Turning **On a date** back on brings back the date it had.
+
+Every rule plays in the picture card's turns, so **Show between games** has to be on, and a message card on **Whenever no game is on** holds them back as it does every picture. A panel on firmware from before **When it plays** shows no switches, and every picture in its library takes turns between games.
+
+:::note[Coming in the next app update]
+The iPhone app sets the same rules. On the **Pictures** tab, tap a picture and find **When it plays**. The line under each tile says its rules, in place of PNG or GIF. **What plays when** is on the **Display** tab after **Between games**, read only: tap a row to open its picture, and if several pictures share the rule, pick one from the list. **Edit fit** keeps the picture's rules.
+:::
+
+While the library has pictures, any you added to the Pictures card on the Display tab before sit out. They stay saved, and come back once the library is empty. Until then that card takes no new pictures, from the device page or the phone app.
+
+### Factory reset and backups
+
+A [factory reset](/using/buttons-and-resets/#factory-reset) erases the whole library: every picture, its name and its order. The panel comes back with an empty Pictures tab, ready for new ones, and the next owner can't see or open yours. Like **Delete**, it doesn't overwrite the old picture data, which stays on the board's flash chip until new pictures take its place, so someone who reads the chip itself could still recover some. A restart, an update and **Reset Wi-Fi** leave the library alone.
+
+A [settings backup](/using/backup/) doesn't carry the library's pictures. Keep your own files, and add them again after a factory reset or on a new panel.
+
+To clear the library and keep your settings, delete the pictures on the Pictures tab: tap **Select**, then **Select all**, then **Delete**.

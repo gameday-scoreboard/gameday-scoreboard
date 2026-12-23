@@ -190,6 +190,21 @@ inline FavChoice pick_favorite(const std::vector<FavGame> &games, int64_t now, c
   return c;
 }
 
+// Alternate's next flip in pick_favorite, in ms from now: 0 when it is due,
+// UINT32_MAX when none is coming (Stick with the higher team, a locked game
+// picked with the remote, or no other locked game to flip to). current and
+// shown_since are pick_favorite's. The flip runs in the main loop's next
+// job, which a ticker day read holds up (score_strip.h strip_stop).
+inline uint32_t alternate_flip_in_ms(const FavRules &r, bool pinned_locked, bool other_locked,
+                                     int64_t shown_since, int64_t now) {
+  if (!r.alternate || pinned_locked || !other_locked)
+    return UINT32_MAX;
+  int64_t left = shown_since + r.rotate_s - now;
+  if (left <= 0)
+    return 0;
+  return left >= (int64_t) (UINT32_MAX / 1000u) ? UINT32_MAX : (uint32_t) left * 1000u;
+}
+
 // How long a game counts as at its action after the last poll that saw it
 // there, so the touchdown that ends a red zone trip, or the run that clears
 // the bases, still shows before the board goes back.
@@ -329,6 +344,15 @@ inline int live_fav_rank(const LiveGame &g, const std::vector<FavRef> &favs) {
     if (favs[i].league == g.league && favs[i].id != 0 && (favs[i].id == g.away_id || favs[i].id == g.home_id))
       return i;
   return -1;
+}
+
+// The favorite that is the board's own side, for a game back after a restart;
+// -1 when it is no favorite.
+inline int live_fav_side(uint8_t league, uint32_t team, const std::vector<FavRef> &favs) {
+  LiveGame g;
+  g.league = league;
+  g.away_id = team;
+  return live_fav_rank(g, favs);
 }
 
 // The live game to lock onto, as an index into live, or -1 to leave the pick

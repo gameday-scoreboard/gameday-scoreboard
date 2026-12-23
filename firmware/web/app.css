@@ -90,6 +90,14 @@ button { font: inherit; color: inherit; }
 }
 .top h1 { font-size: 28px; font-weight: 800; line-height: 1.15; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .gonepill { flex: none; background: rgba(255,59,59,.15); color: var(--danger-ink); border: 1px solid rgba(255,59,59,.5); border-radius: 999px; font-size: 12px; font-weight: 700; padding: 4px 10px; }
+/* Not answering, and the button that opens the list of panels */
+.topend { flex: none; display: flex; align-items: center; gap: 8px; }
+.panspill {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px 0 12px; cursor: pointer;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap;
+}
+.panspill:hover { border-color: var(--hover); }
+.panspill .cico { width: 18px; height: 18px; color: var(--accent); }
 /* The name again, in a slim bar pinned to the top once the big one scrolls away */
 .minibar {
   position: fixed; left: 0; right: 0; top: 0; z-index: 6; height: 44px; line-height: 44px; text-align: center;
@@ -162,6 +170,34 @@ button { font: inherit; color: inherit; }
 .board.away .ticker, .board.away .play, .board.away .splash { display: none; }
 .board.away { padding-top: 18px; }
 .sbview { display: flex; flex-direction: column; justify-content: center; gap: 6px; min-height: 150px; }
+.board .mirror { display: block; margin: 0 auto 4px; }
+.board.mirrored .pageview, .board.mirrored .sbview { display: none; }
+.board.dim .mirror { opacity: .35; filter: grayscale(1); }
+.mirrortag { position: absolute; top: 10px; left: 14px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.mirrortag i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok, #3ad16b); margin-right: 6px; vertical-align: 1px; }
+.pagestatus { display: flex; align-items: center; gap: 10px; background: #0d1015; border-top: 1px solid #1c222c; padding: 9px 16px; font-size: 13px; color: #9aa4b2; }
+.pagestatus b { color: #e8edf3; font-weight: 600; }
+#wxpCtls > .hint { margin-top: 12px; }
+.pagestatus i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex: none; }
+.pgplace, .pgask { display: flex; align-items: center; gap: 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 10px 0 4px; }
+.pgask { border-color: var(--accent); }
+.pgask.col { flex-direction: column; align-items: stretch; }
+.pgplace > div, .pgask > div:first-child { flex: 1; }
+.pgplace small, .pgask small { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; }
+.pgbtns, .pgrow { display: flex; gap: 8px; }
+.pgrow input { flex: 1; min-width: 0; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; font-size: 14px; }
+.pgsub { font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 0; }
+.pgsub small { display: block; font-size: 12px; font-weight: 400; margin-top: 2px; }
+.looktiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+@media (max-width: 560px) { .looktiles { grid-template-columns: repeat(2, 1fr); } }
+.looktile { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 7px; cursor: pointer; color: var(--muted); font-size: 12px; text-align: center; position: relative; }
+.looktile img { display: block; width: 100%; aspect-ratio: 2 / 1; image-rendering: pixelated; border-radius: 5px; background: #000; margin-bottom: 5px; }
+.looktile.on { border-color: var(--accent); color: var(--text); box-shadow: 0 0 0 1px var(--accent); }
+.looktile.on::after { content: "✓" / ""; position: absolute; top: 9px; right: 9px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 11px; line-height: 18px; }
+.pghead { margin-top: 10px; }
+.pagetiles { grid-template-columns: repeat(5, 1fr); margin-bottom: 6px; }
+@media (max-width: 560px) { .pagetiles { grid-template-columns: repeat(3, 1fr); } }
+.pgchips .chip { font-size: 13px; padding: 6px 12px; }
 .pageview { display: flex; align-items: center; justify-content: center; min-height: 150px; text-align: center; color: var(--muted); font-size: 20px; font-weight: 600; }
 .sbrow, .sbhint {
   text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -173,6 +209,7 @@ button { font: inherit; color: inherit; }
   display: flex; align-items: center; gap: 12px; padding: 10px 14px; color: #cfd6e0;
   background: #0a0c10; border: 1px solid #1c222c; border-top-color: #151a22; border-radius: 0 0 var(--radius) var(--radius);
 }
+.nightoff { display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; flex-wrap: wrap; padding: 8px 2px 0; color: var(--night-ink); font-size: 13px; }
 #quickCtls { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
 .boardctl .ctl { padding: 0; border: 0; gap: 8px; }
 .boardctl .c-power { order: -1; }
@@ -225,6 +262,9 @@ button { font: inherit; color: inherit; }
 /* the mode bars' line is a sentence, not a team name: it wraps */
 .favbar .name, .livebar .name { white-space: normal; }
 .teambar .lg { color: var(--muted); font-size: 12px; }
+/* On a page other than the Scoreboard the sports parts fold into this line */
+.sportsfold .lg { font-size: 14px; }
+.sportsfold .linkbtn { flex: none; margin-top: 0; font-size: 14px; }
 .btn {
   background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
   padding: 9px 14px; cursor: pointer; font-weight: 600; white-space: nowrap;
@@ -237,10 +277,17 @@ button { font: inherit; color: inherit; }
 /* Two flowing columns (not grid rows), so a short card never leaves a hole beside a tall one. */
 .grid { columns: 2; column-gap: 14px; margin-top: 14px; }
 .grid .card { break-inside: avoid; margin-bottom: 22px; }
+/* Display's groups (During a game, Between games...): a heading over its own
+   cards. A group whose cards are all hidden goes with them. */
+.grouph { font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 8px 4px 0; }
+.grouph + .grid { margin-top: 8px; }
+.group:not(:has(.card:not([hidden]))) { display: none; }
+.saycard { margin-top: 14px; }
 @media (max-width: 560px) { .grid { columns: 1; } .team img { width: 64px; height: 64px; } .score { font-size: 42px; } .mid { min-width: 120px; } }
 .card > h2 { font-size: 20px; margin: 8px 4px; }
 .cbody { background: var(--panel); border-radius: var(--radius); padding: 4px 16px 10px; }
 .cbody > p.hint:first-child { padding-top: 10px; }
+.teamgame { color: var(--muted); font-size: 13px; }
 /* A card folded shut: its title, a line on what is inside, and a chevron */
 .card.fold summary { display: flex; align-items: center; gap: 10px; padding: 11px 4px; cursor: pointer; list-style: none; }
 .card.fold summary::-webkit-details-marker { display: none; }
@@ -340,6 +387,20 @@ button { font: inherit; color: inherit; }
 .panelpick svg { width: 100%; max-width: 150px; height: auto; }
 .panelpick svg rect { fill: var(--pick); stroke: var(--pick-line); stroke-width: 2; }
 .panelpick.on svg rect { fill: var(--pick-on); stroke: var(--gold); }
+.panelpick svg line { stroke: var(--pick-line); stroke-width: 2; }
+.panelpick[aria-checked=true] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+.panelpick[aria-checked=true] svg rect { fill: var(--pick-on); stroke: var(--gold); }
+.panelpick[aria-checked=true] svg line { stroke: var(--gold); }
+/* Layout and Serpentine, under the tiles on a bigger size */
+.bigrow { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.card #bigRows + p.hint { margin: 10px 0 0; }
+.bigrow > label { display: block; font-weight: 600; margin-bottom: 8px; }
+.bigrow.ctl > label { margin-bottom: 0; }
+.bigrow.ctl > label small { font-weight: 400; }
+.panelpick.bigpick { padding: 10px 8px; font-size: 13px; font-weight: 600; text-align: center; }
+.panelpick.bigpick[aria-checked=true] { background: var(--pick-on); cursor: default; }
+.wizsizes { margin-top: 12px; }
+.wizsizes + p.hint { margin: 10px 0 0; }
 
 .foot { color: var(--muted); font-size: 12px; text-align: center; margin-top: 22px; }
 /* Help shape Game Day: the link at the bottom and its box */
@@ -401,6 +462,64 @@ button { font: inherit; color: inherit; }
   position: absolute; left: 50%; top: 4vh; transform: translateX(-50%);
   width: min(760px, 94vw); max-height: 92vh; overflow: auto;
   background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px;
+}
+/* Team up's offer on Home: small pictures of the panels, then who joins */
+.teamoffer { background: var(--panel); border: 1px solid var(--accent); border-radius: var(--radius); padding: 16px; margin: 14px 0; }
+.teamoffer h2 { font-size: 19px; line-height: 1.25; margin: 0 0 4px; }
+.teamoffer > .hint { color: var(--ink2); font-size: 14px; margin: 0 0 8px; }
+.teamoffer .actions { margin-top: 12px; }
+.teamoffer .actions:empty, .toshots:empty { display: none; }
+.toshots { display: flex; gap: 10px; margin-bottom: 12px; max-width: 640px; }
+.toshots > div { flex: 1; min-width: 0; text-align: center; }
+.toshots .panshot { border-radius: 6px; overflow: hidden; font-size: 11px; }
+.toshots small { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#pansTeam { margin-top: 12px; }
+/* Your panels: a card each, picture on top on a computer, beside the name on a phone */
+.pans-sheet { width: min(1000px, 94vw); padding: 18px; }
+.panshead { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.panshead > div { flex: 1; min-width: 0; }
+.panshead h2 { margin: 0; font-size: 20px; }
+.panshead .hint, .pansfoot .hint { margin: 0; }
+.pans { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.pan {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; align-content: start;
+  background: var(--well); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; padding-bottom: 12px;
+}
+.pan:not(.here):not(.gone):hover { border-color: var(--hover); background: var(--well-hover); }
+.pan.here { border-color: var(--accent); }
+.panshot { grid-column: 1 / -1; aspect-ratio: 2; background: #000; display: grid; place-items: center; color: #6b7687; font-size: 13px; }
+.panshot canvas { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.panshot canvas, .panshot span { grid-area: 1 / 1; }
+.pantext { padding: 12px 0 0 14px; min-width: 0; }
+.panname { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; }
+.panname a { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The whole card opens the panel; its buttons sit over the link */
+.panname a[href]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.panname a[href]:focus-visible { outline: none; }
+.pan:has(a[href]:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pantag { flex: none; background: var(--accent-soft); color: var(--accent); border-radius: 999px; font-size: 11px; padding: 2px 8px; }
+.panline { color: var(--ink2); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panpower, .panforget { position: relative; z-index: 1; margin: 12px 14px 0 0; }
+.pan .panpower { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
+.panmeta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 10px; padding: 6px 14px 0; color: var(--muted); font-size: 12px; align-items: center; }
+.panabout { display: flex; gap: 10px; white-space: nowrap; }
+.panmeta .due { color: var(--warn); font-weight: 700; }
+.panaddr { position: relative; z-index: 1; background: none; border: 0; padding: 4px 0; margin: 0; color: inherit; font-size: 12px; cursor: copy; font-variant-numeric: tabular-nums; }
+.panaddr:hover { color: var(--text); }
+.pan.gone .panname, .pan.gone .panmeta { opacity: .6; }
+.pansfoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+.pansfoot .btn { flex: none; }
+@media (max-width: 560px) {
+  .pans-sheet { top: 0; width: 100vw; max-height: 100vh; min-height: 100vh; border: 0; border-radius: 0; padding: 14px; }
+  .pans { grid-template-columns: 1fr; gap: 10px; }
+  .pan { grid-template-columns: 112px minmax(0, 1fr) auto; padding: 10px 0 8px 10px; }
+  .panshot { grid-column: 1; border-radius: 6px; overflow: hidden; font-size: 11px; text-align: center; }
+  .pantext { padding: 0; }
+  .panname { flex-wrap: wrap; gap: 0 8px; }
+  .panline { white-space: normal; }
+  .panpower, .panforget { margin: 0 10px 0 0; }
+  .panmeta { padding: 6px 10px 0 0; }
+  .pansfoot { flex-direction: column; align-items: stretch; text-align: center; }
 }
 /* Search and Done on one row, the league tabs under them in a row of their
    own that scrolls sideways: ten tabs never fit beside the search box. */
@@ -616,10 +735,10 @@ button { font: inherit; color: inherit; }
 .livebar .name { white-space: normal; }
 .linkbtn { background: none; border: 0; padding: 0; margin-top: 8px; color: var(--accent); font-size: 12px; cursor: pointer; }
 
-/* Tabs: Board, Teams, Display, Customize, Device. A bar along the bottom on a phone. */
+/* Tabs: Home, Teams, Pictures (with a picture library), Display, Device. A bar along the bottom on a phone. */
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
   background: var(--bar); border-top: 1px solid var(--line);
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
   padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
@@ -763,3 +882,27 @@ body.wizopen { overflow: hidden; }
 .wizlogo[aria-pressed=true] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; color: var(--text); }
 .wizlogo:disabled { cursor: default; opacity: .75; }
 .wizhome .linkbtn { font-size: 13px; }
+
+/* Pictures: the picture library's tiles in the panel's shape */
+.libhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.libhead .btn { padding: 7px 12px; }
+.libspace { display: flex; align-items: center; gap: 10px; padding: 10px 0; color: var(--muted); font-size: 12px; }
+.libspace .meter { flex: 1; height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+.libspace .meter i { display: block; height: 100%; background: var(--accent); }
+.libempty { display: block; width: 100%; margin: 6px 0 12px; padding: 36px 12px; border: 2px dashed var(--line); border-radius: 12px; background: none; color: var(--text); font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
+.libempty small { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.libgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; padding-bottom: 10px; }
+.libtile { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.libimg { display: block; width: 100%; aspect-ratio: var(--ar, 2/1); background: #000; border-radius: 6px; overflow: hidden; }
+.libimg img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; display: block; }
+.libimg.big { margin: 4px 0 10px; }
+.libname { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.libwhat { font-size: 11px; color: var(--muted); }
+.picking .libtile::after { content: ""; position: absolute; top: 6px; left: 6px; width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,.4); box-sizing: border-box; }
+.picking .libtile.on::after { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--panel); }
+.picking .libtile.on .libimg { outline: 2px solid var(--accent); }
+.libselbar { padding: 4px 0 10px; }
+.libpanel .fl { display: block; font-size: 14px; margin: 10px 0 6px; }
+.libpanel .field { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 10px; font: inherit; font-size: 15px; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; }
+.libpanel .actions { margin: 10px 0; }
+.libpanel .cliprange { display: block; width: 100%; margin-top: 6px; accent-color: var(--accent); }

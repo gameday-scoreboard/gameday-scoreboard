@@ -19,9 +19,10 @@
 //   scoreboard doesn't say who has a headshot: ESPN answers 404 for one it
 //   doesn't have.
 //
-// ESPN's live round clock counts down with the fight (about one second a
-// second between reads), so the page counts it down between reads too
-// (ufc_clock_left). A finished bout's clock is when it ended in its round.
+// ESPN's live round clock counts down with the fight, but ESPN moves it only
+// about every 40 seconds, so the page counts it down by itself from the read
+// where it last moved (ufc_clock_from, ufc_clock_left). A finished bout's
+// clock is when it ended in its round.
 //
 // Fixed-size throughout, so a read allocates nothing outside its JSON
 // document. Pure, with no ESPHome includes, so the host tests compile it.
@@ -34,6 +35,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <strings.h>
 
 #include "espn_parse.h"
 #include "poll_timing.h"
@@ -68,8 +70,11 @@ constexpr uint32_t kUfcIdleMs = 30 * 60 * 1000;
 constexpr int64_t kUfcNearS = 60 * 60;
 // A finished bout stays on the board this long, unless the next one starts
 constexpr uint32_t kUfcHoldMs = 3 * 60 * 1000;
-// The round clock stops counting this long after the read it came from, so a
-// read that fails doesn't run the clock out
+// The same for the night's last bout. ESPN took four minutes to correct a
+// 12/5/2026 result (ufc_result.h).
+constexpr uint32_t kUfcLastHoldMs = 15 * 60 * 1000;
+// The round clock stops counting this long after the last read that worked,
+// so failing reads don't run the clock out
 constexpr uint32_t kUfcStaleMs = 60 * 1000;
 
 // ESPN's play types, as a scoreboard's details[].type.id
@@ -82,22 +87,27 @@ constexpr uint32_t kUfcSubAttempt = 16, kUfcKnockdown = 17;
 // it at a recorded card. In espn_parse.cpp.
 void ufc_url(char *out, size_t n, uint32_t event, uint32_t bout);
 
-// A fighter's headshot, 600x436 at ESPN, scaled to fit the board: 51x37 for
-// two panels, 40x29 for one. ESPN's resizer can't cut to the face, so the
-// page draws the middle of its top (ufc_pic). "" for no fighter.
-inline void ufc_face_url(char *out, size_t n, uint32_t athlete, bool wide) {
+// A fighter's headshot, 600x436 at ESPN, scaled so the board's `face` x face
+// square is the middle of its top: 51x37 for a 28 pixel face (two panels),
+// 40x29 for 22 (one), 87x63 for 48 (the 128x128 square), 102x74 for 56 (the
+// 256x64 strip). ESPN's resizer can't cut to the face, so the page draws the
+// middle of its top (ufc_pic), and every size frames the head alike. "" for
+// no fighter.
+inline void ufc_face_url(char *out, size_t n, uint32_t athlete, int face) {
   out[0] = '\0';
   if (athlete != 0)
     snprintf(out, n, "https://a.espncdn.com/combiner/i?img=/i/headshots/mma/players/full/%u.png&w=%d&h=%d",
-             (unsigned) athlete, wide ? 51 : 40, wide ? 37 : 29);
+             (unsigned) athlete, (face * 51 + 14) / 28, (face * 37 + 14) / 28);
 }
 
 // A country's flag in a 14x14 picture: solid in 12 columns from the third,
 // with a half-transparent edge on the left. "" for no country.
-inline void ufc_flag_url(char *out, size_t n, const char *country) {
+// The flag at `side` pixels a side: 14 on one or two panels, 28 on a bigger screen
+inline void ufc_flag_url(char *out, size_t n, const char *country, int side = 14) {
   out[0] = '\0';
   if (country[0] != '\0')
-    snprintf(out, n, "https://a.espncdn.com/combiner/i?img=/i/teamlogos/countries/500/%s.png&w=14&h=14", country);
+    snprintf(out, n, "https://a.espncdn.com/combiner/i?img=/i/teamlogos/countries/500/%s.png&w=%d&h=%d", country, side,
+             side);
 }
 
 // ---- What a card is --------------------------------------------------------
@@ -126,11 +136,17 @@ struct UfcFighter {
 
 struct UfcBout {
   uint32_t id{0};    // ESPN's competition id
+  // millis() at the read where the state, round or clock last changed, 0
+  // before ufc_clock_from sets it
+  uint32_t clock_ms{0};
   int64_t start{0};  // epoch seconds: its card part's start, not the bout's
   UfcState state{UfcState::SCHEDULED};
   uint8_t round{0};   // the round on, or the one it ended in
   uint8_t rounds{3};  // scheduled: 3, or 5 for main events and title fights
-  // LIVE: seconds left in the round at the read. FINAL: when in its round
+  // LIVE although ESPN said STATUS_END_OF_ROUND: its round is being fought
+  // (ufc_fix_rounds)
+  bool fought{false};
+  // LIVE: seconds left in the round at clock_ms. FINAL: when in its round
   // it ended (5:00 for one that went the distance)
   uint16_t clock_s{0};
   char weight[kUfcWeightMax]{};  // ESPN's weight class in capitals: "W STRAWWEIGHT"
@@ -258,10 +274,26 @@ inline uint32_t ufc_id(JsonVariantConst v) {
 
 inline int64_t ufc_time(const char *iso) { return iso != nullptr ? parse_iso8601_z(std::string(iso)) : 0; }
 
+// Where the last word of s[0..len) starts, 0 when it is the only one.
+inline size_t ufc_last_word(const char *s, size_t len) {
+  while (len > 0 && s[len - 1] != ' ')
+    len--;
+  return len;
+}
+
+// A last word that isn't a name by itself: "Jr.", "SR", "III".
+inline bool ufc_suffix(const char *word) {
+  for (const char *s : {"JR", "JR.", "SR", "SR.", "II", "III", "IV"})
+    if (strcasecmp(word, s) == 0)
+      return true;
+  return false;
+}
+
 }  // namespace detail
 
 // The surname, as the board names a fighter: what follows the initial in
-// ESPN's shortName ("I. Machado Garry"), else the last word of displayName.
+// ESPN's shortName ("I. Machado Garry"), else the last word of displayName,
+// with the word before it when that is a "Jr." or a "III".
 inline void ufc_surname(char *out, size_t n, const char *short_name, const char *display_name) {
   const char *src = nullptr;
   if (short_name != nullptr) {
@@ -270,8 +302,10 @@ inline void ufc_surname(char *out, size_t n, const char *short_name, const char 
       src = dot + 2;
   }
   if (src == nullptr && display_name != nullptr && display_name[0] != '\0') {
-    const char *sp = strrchr(display_name, ' ');
-    src = sp != nullptr && sp[1] != '\0' ? sp + 1 : display_name;
+    size_t at = detail::ufc_last_word(display_name, strlen(display_name));
+    if (at > 0 && detail::ufc_suffix(display_name + at))
+      at = detail::ufc_last_word(display_name, at - 1);
+    src = display_name[at] != '\0' ? display_name + at : display_name;
   }
   if (src == nullptr)
     src = short_name;
@@ -555,7 +589,7 @@ inline bool ufc_between(const UfcCard &c, const UfcBout &b) {
 }
 
 // The bout the board shows, of the ones the owner follows: the one on, else
-// `held` (a bout that just ended, kept kUfcHoldMs by the caller; 0 for none)
+// `held` (a bout that just ended, kept ufc_hold_ms by the caller; 0 for none)
 // while it is still listed, else the one walking out, else during the card
 // the next to fight, else before it the first with a fighter they follow,
 // else the last of them (the main event, before the card and once it is
@@ -601,15 +635,99 @@ inline uint32_t ufc_every(const UfcCard &c, int64_t now) {
   return first != 0 && first - now <= kUfcNearS ? kUfcNearMs : kUfcIdleMs;
 }
 
-// Seconds left in the round now, counted down from the read at read_ms
-// while the round is on
-inline uint16_t ufc_clock_left(const UfcBout &b, uint32_t read_ms, uint32_t now_ms) {
-  if (b.state != UfcState::LIVE || read_ms == 0)
+// After a bout's document, its result or a fighter's document missed (no
+// answer, an error, or held back by UfcInfoWait), the next scoreboard read
+// comes this soon instead of half an hour on, so a missed tale of the tape
+// comes back in minutes. Above a minute, so a document that always answers
+// 404 isn't asked for constantly.
+constexpr uint32_t kUfcMissMs = 3 * 60 * 1000;
+
+// The wait before the next scoreboard read: ufc_every, shorter while a bout
+// that just ended is held (`held`: its winner and how are still coming in),
+// and after a detail read missed (`missed`) once ESPN's refusal wait, if one
+// runs (`info_waiting`), is over.
+inline uint32_t ufc_read_every(const UfcCard &c, int64_t now, bool held, bool missed, bool info_waiting) {
+  uint32_t every = ufc_every(c, now);
+  if (held && every > kUfcCardMs)
+    every = kUfcCardMs;
+  if (missed && !info_waiting && every > kUfcMissMs)
+    every = kUfcMissMs;
+  return every;
+}
+
+// How long `held`, a bout that just ended, is held on the board. The night's
+// last one has nothing waiting behind it, so it is held, and read every
+// kUfcCardMs, until ESPN has settled its result. An earlier bout keeps its
+// three minutes once the card is over, or one whose hold had run out would
+// be held again when the main event ends.
+inline uint32_t ufc_hold_ms(const UfcCard &c, uint32_t held) {
+  const int last = ufc_main(c);
+  return last >= 0 && c.bout[last].id == held && ufc_every(c, 0) == kUfcDoneMs ? kUfcLastHoldMs : kUfcHoldMs;
+}
+
+// ESPN can say a round is over for the whole of the next one. On UFC 335's
+// first bout (12/12/2026) its scoreboard and the bout's core status both went
+// from "End R1" (round 1, no clock) straight to "End R2" with round 2's clock
+// running, 2:27, 1:47, 1:08, 0:30, until round 2 really ended (no clock), and
+// then to round 3 in progress. A round ESPN ends late isn't that: on 12/5 it
+// sent round 2 at 0:06, then "End R2" at 0:02, then round 3. So an
+// END_OF_ROUND is the round being fought, and the bout LIVE, when the read
+// before had the bout on in an earlier round, or had it at END_OF_ROUND in
+// this round with more on the clock. ESPN moved that clock about every 40
+// seconds, so two reads 20 seconds apart can have the same time: a round
+// already shown as fought stays so while its clock stands or runs down. No
+// clock is the break again. `before` is the card read just before, null when
+// there was none or it was too old to compare with.
+inline void ufc_fix_rounds(UfcCard &card, const UfcCard *before) {
+  if (before == nullptr || before->event != card.event)
+    return;
+  for (uint8_t i = 0; i < card.n; i++) {
+    UfcBout &b = card.bout[i];
+    if (b.state != UfcState::BREAK || b.clock_s == 0)
+      continue;
+    const int k = ufc_find(*before, b.id);
+    if (k < 0)
+      continue;
+    const UfcBout &was = before->bout[k];
+    const bool next_round = ufc_on(was.state) && was.round != 0 && was.round < b.round;
+    const bool same_round = was.round == b.round;
+    const bool running = same_round && ((was.fought && was.clock_s >= b.clock_s) ||
+                                        (was.state == UfcState::BREAK && was.clock_s > b.clock_s));
+    if (next_round || running) {
+      b.state = UfcState::LIVE;
+      b.fought = true;
+    }
+  }
+}
+
+// Sets when each bout's clock started counting, for a card read at now_ms
+// (never 0). A clock ESPN repeats keeps the count it had: on UFC 335
+// (12/12/2026) about half came back the same in the next read, 20 seconds on,
+// and one stood at 4:28 for 140 seconds of fighting, then went to 1:59. Any
+// other clock, a correction up included, counts from this read. `before` is
+// the card in hand, after ufc_fix_rounds has settled the new one's states.
+inline void ufc_clock_from(UfcCard &card, const UfcCard &before, uint32_t now_ms) {
+  const bool same_card = before.valid && before.event == card.event;
+  for (uint8_t i = 0; i < card.n; i++) {
+    UfcBout &b = card.bout[i];
+    b.clock_ms = now_ms;
+    const int k = same_card ? ufc_find(before, b.id) : -1;
+    if (k < 0)
+      continue;
+    const UfcBout &was = before.bout[k];
+    if (was.clock_ms != 0 && was.state == b.state && was.round == b.round && was.clock_s == b.clock_s)
+      b.clock_ms = was.clock_ms;
+  }
+}
+
+// Seconds left in the round now, counted down from clock_ms while the round
+// is on, until kUfcStaleMs after the last read that worked (ok_ms). ESPN
+// doesn't say when the referee stops the clock, so the count runs on then.
+inline uint16_t ufc_clock_left(const UfcBout &b, uint32_t ok_ms, uint32_t now_ms) {
+  if (b.state != UfcState::LIVE || b.clock_ms == 0 || ok_ms == 0)
     return b.clock_s;
-  uint32_t gone = now_ms - read_ms;
-  if (gone > kUfcStaleMs)
-    gone = kUfcStaleMs;
-  const uint32_t s = gone / 1000;
+  const uint32_t since = now_ms - ok_ms;
+  const uint32_t s = (ok_ms - b.clock_ms + (since > kUfcStaleMs ? kUfcStaleMs : since)) / 1000;
   return (uint16_t) (s >= b.clock_s ? 0 : b.clock_s - s);
 }
 
@@ -632,7 +750,9 @@ inline bool ufc_take_info(uint32_t read_for, uint32_t have, uint32_t on_board) {
 // keeps its bout, round and clock; only the details wait out the refusal
 // backoff (poll_timing.h: 2.5 to 5 minutes for the first, doubling up to an
 // hour, longer when ESPN says Retry-After). A details read that got no
-// answer or didn't parse tries again on the next scoreboard read, as before.
+// answer or didn't parse tries again on the next scoreboard read, which
+// comes within kUfcMissMs (ufc_read_every), as does the first after a wait.
+// The fighters' documents (ufc_week.h) are read with them and share the wait.
 struct UfcInfoWait {
   uint32_t ms{0};          // millis() of the last refusal, 0 = none since a details read worked
   uint32_t backoff_ms{0};  // the wait it started

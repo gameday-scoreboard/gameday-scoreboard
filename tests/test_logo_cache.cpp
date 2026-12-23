@@ -110,8 +110,8 @@ static void test_missing() {
   run_task(c);
   tick(c, 10);
   CHECK(c.missing(url(1)));
-  // Past the first wait, 30 s at most, it is asked for again
-  fake_clock::now_ms += 60000;
+  // Past the first wait, 5 min at most for a 404, it is asked for again
+  fake_clock::now_ms += 300000;
   CHECK(c.get(url(1), true) == nullptr);
   CHECK(c.waiting(url(1)));
   CHECK(c.missing(url(1)));
@@ -154,6 +154,31 @@ static void test_bad_png_fails_and_frees() {
   CHECK(c.get(url(1)) == nullptr);
   CHECK(!c.waiting(url(1)));  // failed is not on its way
   CHECK(runtime_image::fake_decoder::live == 0);
+}
+
+// downloading() is what the first firmware check waits out: true from a
+// prefetch until the task has the bytes, false for a failed logo.
+static void test_downloading() {
+  reset_fakes();
+  http_request::HttpRequestComponent http;
+  http.replies[url(1)] = {200, "PNG one"};
+  http.replies[url(2)] = {200, "not a png"};
+  TestLogoCache c;
+  c.set_http(&http);
+  c.setup();
+  CHECK(!c.downloading());  // nothing asked for yet
+  c.prefetch(url(1));
+  CHECK(c.downloading());
+  run_task(c);
+  CHECK(!c.downloading());  // downloaded; only the decode is left, with no connection open
+  c.loop();
+  CHECK(!c.downloading());
+  c.get(url(2));
+  CHECK(c.downloading());
+  run_task(c);
+  c.loop();
+  CHECK(c.missing(url(2)));  // failed
+  CHECK(!c.downloading());
 }
 
 // The task can't start (no room for its stack). The logo stays queued and
@@ -466,6 +491,44 @@ static void test_missing_dark_logo_uses_the_plain_one() {
     CHECK(!c.loop());
     CHECK(!c.waiting(dark));
     CHECK(http.requests == 2);
+    // On screen, it is asked for again only after 150 s at least (a 404
+    // waits like a refusal, 5 min to an hour), and then the plain one alone.
+    c.pin(dark, "");
+    tick(c, 149000);
+    run_task(c);
+    CHECK(http.requests == 2);
+    tick(c, 151000);
+    run_task(c);
+    tick(c, 10);
+    CHECK(http.requests == 3);
+    CHECK(http.asked.size() == 3 && http.asked[2] == plain);
+    CHECK(c.missing(dark));
+    // Once ESPN has it, it loads from the plain address.
+    http.replies[plain] = {200, "PNG plain"};
+    tick(c, 3600000);
+    run_task(c);
+    tick(c, 10);
+    CHECK(http.asked.size() == 4 && http.asked[3] == plain);
+    CHECK(c.get(dark) != nullptr);
+  }
+  // The dark address 404s and the plain one gets no answer: not missing, so
+  // the short wait, and the next try asks the dark address again first.
+  {
+    reset_fakes();
+    http_request::HttpRequestComponent http;
+    http.replies[dark] = {404, ""};
+    TestLogoCache c;
+    c.set_http(&http);
+    c.setup();
+    c.get(dark);
+    run_task(c);
+    CHECK(!c.loop());
+    CHECK(http.asked.size() == 2 && http.asked[1] == plain);
+    c.pin(dark, "");
+    tick(c, 31000);
+    run_task(c);
+    tick(c, 10);
+    CHECK(http.asked.size() == 4 && http.asked[2] == dark && http.asked[3] == plain);
   }
   // A server error is not a missing logo.
   {
@@ -489,6 +552,7 @@ int main() {
   test_missing();
   test_full_cache_holds_no_decoders();
   test_bad_png_fails_and_frees();
+  test_downloading();
   test_failed_task_start_is_retried();
   test_failed_starts_warn_once();
   test_failed_logo_on_screen_retries();
