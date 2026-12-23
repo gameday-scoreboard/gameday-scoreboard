@@ -261,6 +261,11 @@ template<class T> T &psram_object() {
 // jump to the first four.
 static constexpr uint8_t FAV_MAX = 16;
 
+#ifdef USE_CAPTIVE_PORTAL
+// Whether a request came in on the panel's own hotspot (hotspot_save.cpp).
+bool on_hotspot(httpd_req_t *req);
+#endif
+
 class GamedayComponent;
 class EspnFetch;
 class EspnConn;
@@ -368,6 +373,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_time(time::RealTimeClock *time) { this->time_ = time; }
   void set_web_server_base(web_server_base::WebServerBase *base) {
     this->base_ = base;
+    this->add_site_guard_();  // first: it turns away what no other handler should see
 #ifdef USE_CAPTIVE_PORTAL
     this->add_hotspot_handler_();
 #endif
@@ -959,6 +965,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
   void handle_wifi_(AsyncWebServerRequest *request);
 #endif
+  // Refuses requests sent under another website's name (site_guard.cpp).
+  void add_site_guard_();
 #ifdef USE_CAPTIVE_PORTAL
   // The hotspot page's Save (GET /wifisave) and its address (GET /) while it
   // is up, answered in the captive portal's and the web server's place
@@ -1008,7 +1016,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void handle_settings_(AsyncWebServerRequest *request);
   // Main loop: an import checked by handle_settings_.
   void apply_settings_(const ::espn::SettingsImport &in);
-  void rebuild_state_(const UpdateFields *f);  // main loop only
+  void rebuild_state_(const UpdateFields *f);  // main loop only; inside a batch, once at its end
   // The state document; sched_backup, when given, gets the sched_backup_ built with it.
   PsString current_state_json_(uint32_t *sched_backup = nullptr);
   // The "health" object, read live on each GET /gameday/state (HTTP task).
@@ -2328,9 +2336,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // settings restore) is still applying its keys (prefs_sync.h). Call after
   // an owner's change.
   void sync_prefs_();
-  // Ends a batch, writing flash once if anything in it was saved.
-  void end_sync_batch_();
-  ::espn::PrefsSyncGate sync_gate_;
+  // Around several changes applied together: ending the outermost batch builds
+  // the state document once and writes flash once, each only if it was asked for.
+  void begin_batch_();
+  void end_batch_();
+  ::espn::PrefsSyncGate sync_gate_;   // the flash write (sync_prefs_)
+  ::espn::PrefsSyncGate state_gate_;  // the state document (rebuild_state_)
   void publish_selects_();
   void apply_timezone_();
   // The team Live games shows when nothing is live: favorite #1, the first
@@ -2363,6 +2374,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // live-game modes: scan the day's games first, then follow one
     bool need_scan{false};
     bool rotate{false};  // the scan is the Switch every look, not a kickoff or a game that ended
+    bool scan_lost{false};  // the scan looks for a game in place of one ESPN stopped serving
     // Switch every under a minute: live is the last scan's list (rot_.list)
     // and no league is read; the pick moves to another of its games.
     bool scan_cached{false};
@@ -3202,7 +3214,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     int64_t action_epoch{0};  // the last poll that found the game at its action, 0 = none
     uint32_t side_ms{0};      // the last poll while another favorite had the board
     uint8_t side_fails{0};    // those polls failed in a row (poll_timing.h, side_poll_wait_ms)
+    uint8_t poll_fails{0};    // this game's polls failed in a row, with the board or without it
+    bool gone{false};         // ESPN didn't serve this game and the team was read again for it, once
     bool solo{false};         // a button-only team (playlists.h): plays only while its button is in use
+    // The next read is a short retry, not the six-hour refresh. A team read
+    // that worked with a game read that failed leaves a schedule but no game
+    // for it. Nothing else reads that game again (side polls skip a favorite
+    // with no game, and the board's own poll needs it locked), so it counts
+    // as missing too.
+    bool missing() const {
+      return !this->sched.valid || this->stale ||
+             (!this->sched.event_id.empty() && this->game.event_id != this->sched.event_id);
+    }
   };
   // A button-only entry that isn't the one in use: no favorite anywhere.
   bool fav_off_(const FavEntry &e) const { return e.solo && this->held_fav_() != (int) e.slot - 1; }
@@ -3259,6 +3282,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   int fav_pinned_{-1};
   bool fav_locked_{false};
   uint32_t fav_poll_ms_{0};
+  bool fav_polled_last_{false};  // the board's poll went after the last team read (team_read_first)
   void rebuild_favorites_(bool keep_cards);
   ::espn::FavRules fav_rules_() const;
   std::vector<::espn::FavGame> fav_games_() const;
