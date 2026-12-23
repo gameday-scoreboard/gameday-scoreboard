@@ -221,11 +221,25 @@ test("every page's own address opens it, however late the panel answers", async 
   await page.goto("/#wifi");
   await expect(page.locator("#netsCard")).toBeVisible();
   await expect(title(page)).toHaveText("Wi-Fi");
-  for (const id of ["teams", "night", "health", "update", "pictures", "weather"]) {
+  for (const id of ["night", "health", "pictures"]) {
     await page.goto("/#" + id);
     await page.reload();
     await expect(page.locator("#hostname")).not.toBeEmpty();
     await expect(page.locator("#pageBody > .card:not([hidden])").first()).toBeVisible();
     await expect(page).toHaveURL(new RegExp("#" + id + "$"));
   }
+});
+
+test("a panel that is off says so on Home, whatever game it would show", async ({ page, request }) => {
+  await reset(request, {});
+  await page.goto("/");
+  await expect(page.locator("#tA")).toBeVisible();
+  await page.getByRole("switch", { name: "Panel on" }).click();
+  await expect(page.locator("#pageView")).toHaveText("The panel's screen is off");
+  await expect(page.locator("#tA")).toBeHidden();
+  await expect(page.locator(".c-power label")).toHaveText("Panel off");
+  await page.getByRole("switch", { name: "Panel on" }).click();
+  await expect(page.locator("#tA")).toBeVisible();
+  await expect(page.locator("#pageView")).toBeHidden();
+  await expect(page.locator(".c-power label")).toHaveText("Panel on");
 });

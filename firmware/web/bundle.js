@@ -2110,6 +2110,8 @@ const homeColleges = (state) => {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) mirrorNext(0); });
   window.addEventListener("resize", () => { if (mirror.shown) mirrorDraw(); });
 
+  // The panel's light is off: by hand, for the night, or after a game.
+  const unlit = () => Object.values(ents).some((e) => domainOf(e) === "light" && e.state === "OFF");
   const renderPage = () => {
     const pic = rotPicUp();  // a picture of the rotation, over the Scoreboard
     const page = pic || entValue("Select Page");
@@ -2120,11 +2122,12 @@ const homeColleges = (state) => {
     // The mode buttons and their bars are about the Scoreboard, so they show
     // with it (and with the rotation, whose Scoreboard is never long gone).
     $("#sportsHome").hidden = away && !rotOn();
-    $("#board").classList.toggle("away", away);
     const effect = fx && entValue("Effect");
-    const dark = away && !fx && mirror.dark;
-    $("#pageView").hidden = !away || (on && !dark);
-    $("#pageView").textContent = !away || (on && !dark) ? ""
+    const dark = unlit() || (away && !fx && mirror.dark);
+    $("#board").classList.toggle("away", away || dark);
+    const words = dark || (away && !on);
+    $("#pageView").hidden = !words;
+    $("#pageView").textContent = !words ? ""
       : dark ? "The panel's screen is off"
       : effect ? "Playing the " + effect + " effect" : PAGE_WORDS[page] || "Showing " + page;
     $("#sbView").hidden = !on || dark;
@@ -5204,7 +5207,7 @@ const homeColleges = (state) => {
       ? (S.wake_now === "asleep" ? "Off since the last game." : "Once the final has been up a while, the panel turns off.") + back
       : S.after === "clock" ? "Once the final has been up a while, the panel shows the time and your next game until that game is close."
         : S.after === "smartboard" ? "Once the final has been up a while, the panel shows the Smart board until your next game is close."
-          : S.after === "effects" ? "Once the final has been up a while, and whenever no game of yours is on, the panel plays the effect Showing's Effects page is set to, until your next game is close."
+          : S.after === "effects" ? "Once the final has been up a while, and whenever no game of yours is on, the panel plays the effect picked on the Effects page, until your next game is close."
             : S.after === "flights" ? "Once the final has been up a while, the panel shows the planes near your town until your next game is close."
               : S.after === "weather" ? "Once the final has been up a while, the panel shows the weather for your town until your next game is close."
                 : "Shows the final, then your next game.";
@@ -6232,7 +6235,7 @@ const homeColleges = (state) => {
     // The panel's light is both: its on/off as the round button, its
     // brightness as a slider shown as a percent. It has the panel's own
     // name, so it is matched by its domain (the only light).
-    { domain: "light", into: "#quickCtls", label: "Panel on", icon: "power", slider: { label: "Brightness", icon: "sun" } },
+    { domain: "light", into: "#quickCtls", label: "Panel on", off: "Panel off", icon: "power", slider: { label: "Brightness", icon: "sun" } },
     { name: "Scroll Speed", into: "#panelCtls", label: "Ticker speed" },
     // onValue: the effect controls show only while the panel is on its Effects
     // page, whoever put it there (this page, Home Assistant, or the panel
@@ -6348,8 +6351,11 @@ const homeColleges = (state) => {
     host.appendChild(level.row);
     return {
       update(ev) {
+        const was = known;
         known = ev.state === "ON" || ev.value === true;
         setOn(sw, known, "aria-checked");
+        row.firstChild.textContent = known ? def.label : def.off;
+        if (was !== known && navReady) renderPage();
         if (ev.brightness != null) level.set(Math.max(1, ev.brightness));
       },
     };
@@ -9689,7 +9695,7 @@ const homeColleges = (state) => {
   // The picture's parts, for what is on the panel now: the areas to tap, and
   // the same by name under it, for everyone who doesn't guess.
   const partsNow = () => {
-    if (S && S.night_now === "off" || (mirror.dark && !game)) return "Off";
+    if (S && S.night_now === "off" || unlit()) return "Off";
     if (rotPicUp()) return "Picture";
     const p = entValue("Select Page");
     if (p && p !== "Scoreboard" && PLAN.parts[p]) return p;

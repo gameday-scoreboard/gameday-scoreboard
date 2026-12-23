@@ -1136,3 +1136,4 @@ body:not(.wide) .wrap { max-width: 640px; }
 }
 #tzline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .chips + p.hint { margin-top: 8px; }
+#acts:not(:has(> :not([hidden]))) { display: none; }

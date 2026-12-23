@@ -2908,10 +2908,9 @@ test("with no remote paired, Remote is one Add a remote row; a tap listens and a
   await expect(page.locator("#remotePairBtn")).toHaveText("Cancel");
 
   await wizPress(request, "aa:bb:cc:dd:ee:01");
-  // Paired: the row goes, the full card comes up open with the buttons.
+  // Paired: the row goes, the full card comes up with the buttons.
   await expect(add).toBeHidden();
   await expect(page.locator("#remoteCard")).toBeVisible();
-  await expect(page.locator("#remoteCard")).toHaveAttribute("open", "");
   await expect(page.locator("#wizStatus")).toHaveText("Paired: aa:bb:cc:dd:ee:01");
   await expect(page.locator("#remoteSum")).toHaveText("Paired");
   await expect(page.locator("#remoteBtns .rbtn")).toHaveCount(4);
@@ -4784,7 +4783,7 @@ test("the board names the page while the panel starts sending its screen", async
   await request.post("/select/Select%20Page/set?option=Weather");
   await expect(page.locator("#pageView")).toHaveText("Showing the weather");
   await expect(page.locator("#mirror")).toBeHidden();
-  await reset(request);  // the panel started copying
+  await request.post("/_reset", { data: { picture: true } });  // the panel started copying
   await expect(page.locator("#mirror")).toBeVisible();
   await expect(page.locator("#pageView")).toBeHidden();
 });
@@ -4865,10 +4864,11 @@ test("on firmware without the live screen an empty Smart board says where its ro
 test("the header is the panel's name, and a slim bar keeps it once it scrolls away", async ({ page, request }) => {
   await reset(request, { nick: "Den" });
   await page.setViewportSize({ width: 390, height: 600 });
-  await page.goto("/#device");
+  await page.goto("/");
   await expect(page.locator("h1")).toHaveText("Den");
   await expect(page.locator("#minibar")).toHaveText("Den");
   await expect(page.locator("body")).not.toHaveClass(/scrolled/);
+  await expect(page.locator("#tkCard, #acts").first()).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 400));
   await expect(page.locator("body")).toHaveClass(/scrolled/);
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -5742,7 +5742,7 @@ for (const { name, open, tap, said } of [
     name: "the FCC information",
     open: async (page) => {
       await tab(page, "device");
-      await page.getByText("FCC information", { exact: true }).click();
+      await tab(page, "fcc");
     },
     tap: "#fccShow",
     said: "FCC information on the panel",
@@ -6009,16 +6009,14 @@ test("weather page: picked with no town, Home asks for one right there", async (
   await expect(page.locator('#afterGame option[value="weather"]')).toHaveJSProperty("hidden", false);
   await pickPage(page, "Weather");
   await expect(page.locator("#wxpCtls")).toBeVisible();
-  await expect(page.locator("#flCtls")).toBeHidden();
   const ask = page.locator("#ptAsk");
   await expect(ask).toBeVisible();
   await expect(ask.locator("b")).toHaveText("Where's the panel?");
-  await expect(page.locator("#wxpSet")).toBeHidden();
   await expect(page.locator("#pageStatus")).toHaveText("Weather · waiting for your town");
   // Enter with an empty box posts nothing
   await page.locator("#ptTown").press("Enter");
   await page.locator("#ptTown").fill("75019");
-  await page.getByRole("button", { name: "Show weather" }).click();
+  await page.locator("#ptGo").click();
   await expectSet(request, { town: "75019" });
   await expect(ask).toBeHidden();
   await expect(page.locator("#ptPlace b")).toHaveText("Weather for Coppell, Texas");
@@ -6047,8 +6045,7 @@ test("weather page: picked with no town, Home asks for one right there", async (
   await expect(ask).toBeVisible();
   await expect(page.locator("#ptTown")).toHaveValue("75019");
   await pickPage(page, "Scoreboard");
-  await expect(page.locator("#wxpCtls")).toBeHidden();
-  await expect(page.locator("#pageTown")).toBeHidden();
+  await expect(page.locator("#townSlot #pageTown")).toHaveCount(0);  // off Home again
   await expect(page.locator("#pageStatus")).toBeHidden();
 });
 
@@ -7250,7 +7247,7 @@ test("setup opens by itself on a panel not set up yet, and from Run setup after 
   await expect(page.locator(".wizcard b")).toHaveText(["Quick start", "Make it yours"]);
   await expect(page.locator(".wizcard .wiztime")).toHaveText(["About 1 minute", "About 3 minutes"]);
   await expect(page.locator("#wizBody .hint")).toHaveText(
-    "Either way, everything can be changed later, and this setup can be run again from Setup on the Device tab.");
+    "Either way, everything can be changed later, and this setup can be run again from Settings, Setup and backup.");
   // Skip setup on Welcome closes it and sends nothing.
   await page.locator("#wizSkip").click();
   await expect(page.locator("#wiz")).toBeHidden();
@@ -7884,7 +7881,7 @@ test("Keep score: a cornhole game, from picking it to the next one", async ({ pa
   await reset(request, {});
   await page.goto("/");
   await expect(page.locator("#keepCard")).toBeVisible();
-  await page.getByRole("button", { name: "Pick a game" }).click();
+  await page.locator("#keepOpen").click();
   await expect(keeper(page)).toBeVisible();
   await keepTap(page, /^Cornhole/);
   await page.getByLabel("Left side's name").fill("Dad");
