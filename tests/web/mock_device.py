@@ -2862,9 +2862,7 @@ class Handler(BaseHTTPRequestHandler):
                     if dropped or self._peer_closed():
                         return
                     conn_used(conn)
-                # A reset empties the list under an open stream
-                sent = min(sent, len(PUSHED))
-                for e in PUSHED[sent:]:
+                for e in filter(None, PUSHED[sent:]):  # a reset blanks them
                     self.wfile.write(("event: state\ndata: " + json.dumps(state_event(e)) + "\n\n").encode())
                 sent = len(PUSHED)
                 if tick % 10 == 9:
@@ -2913,7 +2911,9 @@ class Handler(BaseHTTPRequestHandler):
                 wiz = entity("WizMote Status")
                 wiz["state"] = wiz["value"] = body["wizmote"]
                 WIZMOTE["mac"] = body["wizmote"][len("Paired: "):] if body["wizmote"].startswith("Paired: ") else ""
-            PUSHED.clear()
+            # Blanked, not emptied: an open stream counts its place in the list,
+            # and would take the first push after this for one it has sent.
+            PUSHED[:] = [None] * len(PUSHED)
             SPORT_UP[0] = ""
             return self._json(200, {"ok": True})
         if u.path == "/_sportup":

@@ -3232,6 +3232,101 @@ test("team up: the choice, the other panels, the team word, and older firmware",
   await expect(card).toBeHidden();
 });
 
+test("sync with my TV: the tap, Wrong play?, catching up, a TV ahead, and older firmware", async ({ page, request }) => {
+  const card = page.locator("#tvCard");
+  const go = card.getByRole("button", { name: "My TV just showed it" });
+  const plays = card.locator("#tvPlays .tvplay");
+  const slider = card.getByRole("slider", { name: "Scores wait" });
+  const play = (text, ago, more) => ({ kind: "play", text, ago, away: 14, home: 7, clock: "8:42 2nd", down: "", team: "", ...more });
+  const pass = play("D.Prescott pass short right to C.Lamb", 22, { down: "1st & 10 at NYG 34" });
+  const kick = play("G.Gano 38 yard field goal is GOOD", 84, { kind: "score", home: 10, clock: "9:31 2nd", team: "NYG" });
+  const sync = { tap: 0, at: 0, away: "DAL", home: "NYG", scores: [] };
+  // A result the panel comes to by itself, as the page's next read finds it.
+  const panelSays = async (state) => { await reset(request, state); await push(request); };
+
+  // Off: no note, no Turn off, and the slider and its ends post the seconds.
+  await reset(request, {});
+  await page.goto("/");
+  await tab(page, "teams");
+  await expect(card.getByText("Scores showing up before your TV? Hold them back to match.")).toBeVisible();
+  await expect(card.locator("#tvDelayVal")).toHaveText("Off");
+  await expect(card.locator("#tvNote")).toBeHidden();
+  await expect(card.getByRole("button", { name: "Turn off" })).toBeHidden();
+  await expect(card.getByRole("button", { name: "Wait 1 second less" })).toBeDisabled();
+  await card.getByRole("button", { name: "Wait 1 second more" }).click();
+  await expectSet(request, { tv_delay: "1" });
+  await slider.fill("90");
+  await expectSet(request, { tv_delay: "90" });
+  await expect(card.locator("#tvDelayVal")).toHaveText("90 s");
+  await expect(card.getByRole("button", { name: "Wait 1 second more" })).toBeDisabled();
+  await card.getByRole("button", { name: "Turn off" }).click();
+  await expectSet(request, { tv_delay: "0" });
+  await expect(card.locator("#tvDelayVal")).toHaveText("Off");
+
+  // Synced: the play it went by, the wait, and a way to say it was another.
+  await go.click();
+  await expectSet(request, { tv_sync: "1" });
+  await panelSays({ tv_delay: 22, tv_sync: { ...sync, result: "set", matched: pass, plays: [pass, kick] } });
+  await expect(card.locator("#tvNoteText")).toHaveText('Synced to "D.Prescott pass short right to C.Lamb".');
+  await expect(card.locator("#tvNoteWait")).toHaveText("Scores wait 22 seconds.");
+  await expect(slider).toHaveValue("22");
+  await expect(go).toContainText("Tap again to re-sync");
+  await card.getByRole("button", { name: "Wrong play?" }).click();
+  await expectSet(request, { tv_reject: "1" });
+
+  // Which play: newest first, and the one tapped goes by its place.
+  await expect(card.getByText("Which play did your TV just show?")).toBeVisible();
+  await expect(go).toBeHidden();
+  await expect(plays).toHaveText([
+    "D.Prescott pass short right to C.Lamb1st & 10 at NYG 34 \u00b7 8:42 2nd22 s ago",
+    "Score G.Gano 38 yard field goal is GOODDAL 14 \u2013 NYG 10 \u00b7 9:31 2nd84 s ago",
+  ]);
+  await plays.nth(1).click();
+  await expectSet(request, { tv_pick: "1" });
+  await expect(card.locator("#tvNoteText")).toHaveText('Synced to "G.Gano 38 yard field goal is GOOD".');
+  await expect(card.locator("#tvDelayVal")).toHaveText("84 s");
+  await card.getByRole("button", { name: "Wrong play?" }).click();
+  await card.getByRole("button", { name: "Not here yet" }).click();
+  await expectSet(request, { tv_pick: "-1" });
+
+  // Catching up: the panel adds each play to the end, the page shows it on top.
+  await expect(card.getByText("Waiting for the panel to catch up...")).toBeVisible();
+  await expect(card.locator("#tvLeft")).toHaveText(/^ \d+ s left$/);
+  await expect(card.getByRole("button", { name: "Not here yet" })).toBeHidden();
+  const first = play("D.Prescott incomplete to J.Ferguson", -4);
+  const second = play("D.Prescott sacked for -7 yards", -30);
+  await panelSays({ tv_delay: 22, tv_sync: { ...sync, result: "waiting", scores: [first, second] } });
+  await expect(plays.locator("b")).toHaveText([second.text, first.text]);
+  await expect(plays.nth(1)).toContainText("4 s after");
+  await plays.nth(1).click();
+  await expectSet(request, { tv_pick: "0" });
+
+  // The TV is ahead: nothing to hold back.
+  await expect(card.locator("#tvNoteText")).toHaveText("Your TV is already ahead, so there's nothing to sync.");
+  await expect(card.locator("#tvDelayVal")).toHaveText("Off");
+
+  // Cancel, and 90 seconds with nothing new.
+  await panelSays({ tv_sync: { ...sync, result: "waiting" } });
+  await card.getByRole("button", { name: "Cancel" }).click();
+  await expectSet(request, { tv_sync: "0" });
+  await expect(go).toBeVisible();
+  await expect(card.locator("#tvNote")).toBeHidden();
+  await panelSays({ tv_sync: { ...sync, result: "none" } });
+  await expect(card.locator("#tvNoteText")).toHaveText("Nothing new came in. Try again after the next play.");
+  // A page opened later doesn't bring that up again.
+  await page.reload();
+  await tab(page, "teams");
+  await expect(go).toBeVisible();
+  await expect(card.locator("#tvNote")).toBeHidden();
+
+  // Firmware from before it sends neither key.
+  await reset(request, { tv_delay: null, tv_sync: null });
+  await page.reload();
+  await tab(page, "teams");
+  await expect(page.locator("#teamCard")).toBeVisible();
+  await expect(card).toBeHidden();
+});
+
 test("team records during games: at breaks by default, always and never, and older firmware", async ({ page, request }) => {
   const select = page.getByLabel("Team records during games");
   await reset(request);

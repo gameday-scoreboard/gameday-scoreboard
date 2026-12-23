@@ -320,6 +320,31 @@ const homeColleges = (state) => {
           </div>
         </div>
       </div>
+      <div class="card" id="tvCard" hidden>
+        <h2>Sync with my TV</h2>
+        <div class="cbody">
+          <div id="tvMain">
+            <p class="hint">Scores showing up before your TV? Hold them back to match.</p>
+            <button class="tvgo" id="tvGo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="11.5" rx="2"/><path d="M9 20h6"/></svg><span><b>My TV just showed it</b><small id="tvGoHint"></small></span></button>
+            <div class="tvnote" id="tvNote" role="status" hidden><span id="tvNoteText"></span><small id="tvNoteMore" hidden><span id="tvNoteWait"></span> <button class="linkbtn" id="tvWrong">Wrong play?</button></small></div>
+            <div class="tvwait"><label for="tvDelay">Scores wait</label><output id="tvDelayVal" for="tvDelay"></output></div>
+            <div class="tvslide">
+              <button class="btn" id="tvLess" aria-label="Wait 1 second less">\u2212</button>
+              <input type="range" id="tvDelay" min="0" max="90" step="1">
+              <button class="btn" id="tvMore" aria-label="Wait 1 second more">+</button>
+            </div>
+            <div class="tvticks" aria-hidden="true"><span>Off</span><span>30 s</span><span>60 s</span><span>90 s</span></div>
+            <div class="tvoff" id="tvOffRow"><span>Clock keeps running the whole time</span><button class="btn danger" id="tvOff">Turn off</button></div>
+          </div>
+          <div id="tvAsk" hidden>
+            <div id="tvWhich"><b>Which play did your TV just show?</b><p class="hint">The wait counts from your tap, so there's no rush.</p></div>
+            <div class="tvcatch" id="tvCatch"><b>Waiting for the panel to catch up...</b><small>New plays show up below.<span id="tvLeft"></span></small><i id="tvBar"></i></div>
+            <div id="tvPlays"></div>
+            <button class="tvplay later" id="tvLater"><b>Not here yet</b><span>My TV is ahead</span></button>
+            <div class="actions"><button class="btn" id="tvCancel">Cancel</button></div>
+          </div>
+        </div>
+      </div>
       <div class="card" id="teamCard" hidden>
         <h2>Team up</h2>
         <div class="cbody">
@@ -1047,7 +1072,7 @@ const homeColleges = (state) => {
   const stateForm = {
     mode: Number, rotate: Number, rotsec: Number, lockon: Number, release: Number, collide: Number,
     down: (v) => v === "1", count: (v) => v === "1", match: (v) => v === "1", play: (v) => v === "1", odds: (v) => v === "1", leaders: (v) => v === "1", scores: (v) => v === "1", opp: (v) => v === "1",
-    celebrate: Number, bigplays: (v) => v === "1",
+    celebrate: Number, tv_delay: Number, bigplays: (v) => v === "1",
     best: (v) => v === "1",
     bootaddr: (v) => v === "1", today: (v) => v === "1", jump: (v) => v === "1", banner: (v) => v === "1", favtake: (v) => v === "1",
     countdown: (v) => v === "1", top25: (v) => v === "1", news: (v) => v === "1", gameleaders: (v) => v === "1",
@@ -1748,6 +1773,116 @@ const homeColleges = (state) => {
     $("#teamWordSet").hidden = !S.teamword_set;
     renderOffer();
   };
+  // Sync with my TV (components/gameday/tv_delay.h). The panel matches the tap
+  // to a play; the page shows what it answered and asks when that was wrong.
+  const TV_SYNC_S = 90;  // kTvSyncMs
+  const tvDelay = $("#tvDelay");
+  let tvDragging = false;
+  let tvTapped = 0;  // when this page sent the tap; 0 for one from somewhere else
+  let tvTimer = 0;
+  let tvSig = "";
+  const tvSeconds = (n) => n + (n === 1 ? " second" : " seconds");
+  const showTvDelay = (n) => {
+    const text = n ? n + " s" : "Off";
+    $("#tvDelayVal").textContent = text;
+    tvDelay.setAttribute("aria-valuetext", n ? tvSeconds(n) : "Off");
+    tvDelay.style.setProperty("--at", (n / 90) * 100 + "%");
+  };
+  const setTvDelay = (n) => setGD({ tv_delay: Math.min(90, Math.max(0, n)) });
+  tvDelay.oninput = () => { tvDragging = true; showTvDelay(Number(tvDelay.value)); };
+  tvDelay.onchange = () => { tvDragging = false; setTvDelay(Number(tvDelay.value)); };
+  $("#tvLess").onclick = () => setTvDelay(S.tv_delay - 1);
+  $("#tvMore").onclick = () => setTvDelay(S.tv_delay + 1);
+  $("#tvOff").onclick = () => setTvDelay(0);
+  $("#tvGo").onclick = () => { tvTapped = Date.now(); setGD({ tv_sync: 1 }); };
+  $("#tvWrong").onclick = () => setGD({ tv_reject: 1 });
+  $("#tvLater").onclick = () => setGD({ tv_pick: -1 });
+  $("#tvCancel").onclick = () => setGD({ tv_sync: 0 });
+  // Seconds since the tap: this page's own clock when it sent it, else the
+  // panel's time for it, which is 0 before the panel has the time.
+  const tvSince = () => {
+    const from = tvTapped || (S.tv_sync.tap || 0) * 1000;
+    return from ? Math.max(0, (Date.now() - from) / 1000) : null;
+  };
+  const tvRow = (e, i, waiting, fresh) => {
+    const row = el("button", "tvplay" + (fresh ? " fresh" : ""));
+    const what = el("b", null, e.text);
+    if (e.kind === "score") what.prepend(el("i", "tvscore", "Score"), " ");
+    const sync = S.tv_sync;
+    const under = [e.kind === "score" ? sync.away + " " + e.away + " \u2013 " + sync.home + " " + e.home : e.down, e.clock];
+    const words = el("span");
+    words.append(what, el("small", null, under.filter(Boolean).join(" \u00b7 ")));
+    row.append(words, el("span", null, waiting ? (fresh ? "just now" : -e.ago + " s after") : e.ago + " s ago"));
+    row.onclick = () => setGD({ tv_pick: i });
+    return row;
+  };
+  const renderTvPlays = () => {
+    const sync = S.tv_sync;
+    const waiting = sync.result === "waiting";
+    const since = waiting ? tvSince() : null;
+    // tv_pick goes by a play's place in the panel's list, which is oldest
+    // first while waiting; the newest is on top here either way.
+    let plays = (sync.scores || []).map((e, i) => [e, i]);
+    if (waiting) plays = plays.reverse();
+    const fresh = (e, n) => n === 0 && since !== null && since + e.ago < 10;
+    const sig = JSON.stringify([sync.result, sync.scores, plays.length > 0 && fresh(plays[0][0], 0)]);
+    if (sig === tvSig) return;
+    tvSig = sig;
+    $("#tvPlays").replaceChildren(...plays.map(([e, i], n) => tvRow(e, i, waiting, fresh(e, n))));
+  };
+  const tvTick = () => {
+    const since = tvSince();
+    const left = since === null ? null : Math.max(0, Math.ceil(TV_SYNC_S - since));
+    $("#tvLeft").textContent = left === null ? "" : " " + left + " s left";
+    $("#tvBar").style.width = left === null ? "0" : (left / TV_SYNC_S) * 100 + "%";
+    renderTvPlays();
+  };
+  const renderTvSync = () => {
+    const sync = S.tv_sync;
+    // Firmware without it sends neither key.
+    $("#tvCard").hidden = S.tv_delay === undefined || !sync;
+    const waiting = !!sync && sync.result === "waiting";
+    if (waiting && !tvTimer) {
+      let n = 0;
+      tvTimer = setInterval(() => {
+        tvTick();
+        if (++n % 3 === 0 && !document.hidden) scheduleState(0, false);  // the next play, sooner than the poll
+      }, 1000);
+    } else if (!waiting && tvTimer) {
+      clearInterval(tvTimer);
+      tvTimer = 0;
+    }
+    if ($("#tvCard").hidden) return;
+    const asking = waiting || sync.result === "pick";
+    $("#tvMain").hidden = asking;
+    $("#tvAsk").hidden = !asking;
+    if (asking) {
+      $("#tvWhich").hidden = waiting;
+      $("#tvLater").hidden = waiting;
+      $("#tvCatch").hidden = !waiting;
+      tvTick();
+      return;
+    }
+    const n = S.tv_delay;
+    const synced = sync.result === "set" && n > 0 && sync.matched;
+    $("#tvGoHint").textContent = synced ? "Tap again to re-sync" : "Tap right after any play on your TV";
+    // What came of a tap somewhere else, or before the page opened, is old news.
+    const note = synced ? 'Synced to "' + sync.matched.text + '".'
+      : tvTapped && sync.result === "ahead" ? "Your TV is already ahead, so there's nothing to sync."
+        : tvTapped && sync.result === "none" ? "Nothing new came in. Try again after the next play." : "";
+    $("#tvNote").hidden = !note;
+    $("#tvNote").classList.toggle("ok", !!synced);
+    $("#tvNoteText").textContent = note;
+    $("#tvNoteMore").hidden = !synced;
+    $("#tvNoteWait").textContent = "Scores wait " + tvSeconds(n) + ".";
+    if (!tvDragging) {
+      tvDelay.value = n;
+      showTvDelay(n);
+    }
+    $("#tvLess").disabled = n <= 0;
+    $("#tvMore").disabled = n >= 90;
+    $("#tvOffRow").hidden = n <= 0;
+  };
   // The first favorite's score show, or the panel's own with none; a no comes back as a toast.
   $("#celebTry").onclick = () => {
     const first = ((S && S.favs) || []).find((f) => f && f.id && !f.btn);
@@ -1892,6 +2027,7 @@ const homeColleges = (state) => {
     if (document.activeElement !== celebrateSelect) celebrateSelect.value = String(S.celebrate === undefined ? 2 : S.celebrate);
     // Firmware without the setting sends no records key: it shows them always.
     if (document.activeElement !== recordsSelect) recordsSelect.value = S.records || "always";
+    renderTvSync();
     renderTeamUp();
     if (document.activeElement !== collideSelect) {
       collideSelect.value = String(S.collide || 0);

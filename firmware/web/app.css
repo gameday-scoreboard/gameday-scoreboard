@@ -316,6 +316,39 @@ button { font: inherit; color: inherit; }
 .ctl.waiting label { color: var(--muted); }
 .ctl.waiting .card-hint { color: var(--warn); }
 .ctl.pic img { width: auto; height: 32px; max-width: 64px; object-fit: contain; image-rendering: pixelated; background: #000; border-radius: 3px; }
+/* Sync with my TV */
+.tvgo { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px; border: 0; border-radius: 12px; background: var(--accent); color: var(--on-accent); text-align: left; cursor: pointer; }
+.tvgo svg { flex: none; width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.tvgo b, .tvgo small, .tvplay b, .tvplay small, .tvcatch b, .tvcatch small, .tvnote small { display: block; }
+.tvgo b { font-size: 16px; }
+.tvgo small { font-size: 12px; font-weight: 600; margin-top: 2px; }
+.tvnote { margin-top: 12px; color: var(--warn); font-weight: 600; }
+.tvnote.ok { padding: 10px 12px; border: 1px solid var(--green); border-radius: 10px; color: var(--text); }
+.tvnote small { margin-top: 3px; color: var(--muted); font-weight: 400; }
+.tvnote .linkbtn { margin: 0; padding: 4px; }
+.tvwait { display: flex; justify-content: space-between; align-items: baseline; margin-top: 16px; color: var(--muted); }
+.tvwait output { font-size: 20px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.tvslide { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.tvslide .btn { flex: none; width: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: 18px; }
+.tvslide .btn:disabled { opacity: .45; cursor: default; }
+.tvslide input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.tvticks { display: flex; justify-content: space-between; margin: 2px 46px 0; color: var(--muted); font-size: 11px; }
+.tvoff { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 12px; }
+#tvWhich { padding-top: 10px; }
+#tvWhich p.hint { margin-top: 4px; }
+.tvplay { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-top: 8px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); text-align: left; cursor: pointer; }
+.tvplay:hover { border-color: var(--hover); }
+.tvplay.fresh { border-color: var(--green); }
+.tvplay.later { border-style: dashed; }
+.tvplay b { overflow-wrap: anywhere; }
+.tvplay small, .tvplay > span:last-child { color: var(--muted); font-size: 12px; }
+.tvplay > span:last-child { flex: none; }
+.tvscore { padding: 1px 6px; border-radius: 4px; background: var(--gold); color: #1b1500; font-size: 10px; font-style: normal; text-transform: uppercase; letter-spacing: .06em; }
+.tvcatch { position: relative; overflow: hidden; margin-top: 10px; padding: 13px; border: 1px solid var(--accent); border-radius: 12px; background: var(--panel-2); }
+.tvcatch small { margin-top: 3px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tvcatch i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); transition: width 1s linear; }
+#tvAsk .actions { justify-content: flex-end; margin-top: 12px; }
+@media (prefers-reduced-motion: reduce) { .tvcatch i { transition: none; } }
 .card .sub { font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 6px; }
 .card .sub:first-of-type { margin-top: 4px; }
 .ctl .val { color: var(--muted); font-size: 12px; min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
