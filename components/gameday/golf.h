@@ -214,6 +214,17 @@ inline bool golf_cut_read_due(const GolfBoard &b) {
   return b.round > c.round || (b.round == c.round && b.round_done) || b.state == GolfState::POST;
 }
 
+// Whether the read for the cut goes ahead, counted as one of its tries. One
+// the job has no time left for is never sent, so it uses none and comes with
+// the next board read. A read that starts always counts, one stopped at the
+// job's limit too, so a slow link still ends after kGolfCutTries.
+inline bool golf_cut_try(GolfBoard &b, bool time_up) {
+  if (time_up)
+    return false;
+  b.cut.tries++;
+  return true;
+}
+
 // Takes a leaderboard read that worked. A read again for the cut that comes
 // back without a course or a cut round (a block ESPN left out) keeps what
 // the first read found, so the course stays and the cut is still read.
