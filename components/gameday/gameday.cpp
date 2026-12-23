@@ -9733,7 +9733,6 @@ void GamedayComponent::save_live_cache_() {
 
 // ---- device page routes -----------------------------------------------------
 
-// name: an athlete's kept name (fav_names.h), "" for a team or none kept.
 static void put_tv_score(JsonObject o, const ::espn::TvScore &e, const ::espn::TvHold &hold) {
   o["away"] = e.away;
   o["home"] = e.home;
@@ -9742,6 +9741,7 @@ static void put_tv_score(JsonObject o, const ::espn::TvScore &e, const ::espn::T
   o["team"] = (const char *) e.team;  // copied: ArduinoJson keeps a pointer to a char[8]
 }
 
+// name: an athlete's kept name (fav_names.h), "" for a team or none kept.
 static void put_team(JsonObject o, uint8_t league, uint32_t id, const char *name = "") {
   // A golfer has no team entry: the ref, and the name the panel keeps, with
   // the surname as the short form when it is short enough.
