@@ -48,6 +48,12 @@ static void test_words_fit() {
   CHECK(!board_words_fit("On Wednesday", &f32, 128));
   CHECK(!board_words_fit("On\nWednesday", &f32, 143));
   CHECK(board_words_fit("On\nWednesday", &f32, 144));
+  // LVGL wraps after a hyphen, a comma or a period and leaves it on the line:
+  // "volley-" is 7 letters, 56 px in 8 px cells, and "volleyball," 11, 88 px.
+  CHECK(board_words_fit("volley-ball", &f16, 56));
+  CHECK(!board_words_fit("volley-ball", &f16, 55));
+  CHECK(board_words_fit("volleyball,soccer", &f16, 88));
+  CHECK(!board_words_fit("volleyball,soccer", &f16, 87));
   // Nothing to cut.
   CHECK(board_words_fit("", &f32, 1));
   CHECK(board_words_fit("  \n ", &f32, 1));
@@ -97,9 +103,44 @@ static void test_too_tall_on_the_full_line() {
   CHECK(l.label.font == &f16 && l.label.w == 126 && l.label.x == 1 && l.label.y == 16);
 }
 
+static void test_banner_on_one_panel() {
+  // 64x64, a 62 px line. "volleyball" is 80 px in 16 px letters and 60 px in
+  // 12 px letters: NCAA / volleyball / is over, 36 px in the middle of 64.
+  Laid l = lay("NCAA volleyball is over", kCard, 64, 64, true);
+  CHECK(l.label.font == &f12 && l.label.w == 62 && l.label.x == 1 && l.label.y == 14);
+  CHECK(l.roll_ms == 0);
+  // "football" is 64 px, the panel's whole width: NCAA / football / is over.
+  l = lay("NCAA football is over", kCard, 64, 64, true);
+  CHECK(l.label.font == &f16 && l.label.w == 64 && l.label.x == 0 && l.label.y == 8);
+  // Short words keep the biggest letters.
+  l = lay("Live games", kCard, 64, 64, true);
+  CHECK(l.label.font == &f16 && l.label.w == 62 && l.label.x == 1 && l.label.y == 16);
+  // Under a playlist's icon there are 51 px: NCAA / volleyball, 24 px.
+  l = lay("NCAA volleyball", kCard, 51, 64, true);
+  CHECK(l.label.font == &f12 && l.label.y == 13 && l.roll_ms == 0);
+  // 16 letters are 80 px in the smallest letters, so they wrap there, 12 to
+  // a line: 2 lines of 8 px, standing still.
+  l = lay("Congratulations!", kCard, 64, 64, true);
+  CHECK(l.label.font == &f8 && l.label.w == 62 && l.label.y == 24 && l.roll_ms == 0);
+  CHECK(l.label.text == "Congratulations!");
+}
+
+static void test_banner_on_two_panels() {
+  // 128x64, a 126 px line: the same letters and line as without whole words
+  // when nothing is cut, a wrap at a hyphen or a comma included.
+  for (const char *text : {"NCAA volleyball is over", "Happy birthday, Sam!", "Championship-Saturday", "Burgers,wings,nachos"}) {
+    const Laid was = lay(text, kCard, 64, 128, false), l = lay(text, kCard, 64, 128, true);
+    CHECK(was.label.font == &f16 && l.label.font == &f16);
+    CHECK(l.label.w == 126 && l.label.x == 1 && l.label.y == was.label.y);
+  }
+  // 17 letters are 136 px in 16 px letters and 102 px in 12 px letters.
+  Laid l = lay("Thanksgivingweek!", kCard, 64, 128, true);
+  CHECK(l.label.font == &f12 && l.label.w == 126 && l.label.y == 26);
+}
+
 static void test_other_cards_keep_their_line() {
-  // The banner, the message card, the news card and the Smart board don't ask
-  // for whole words: 16 letters are 128 px in 16 px letters, over the 126 px
+  // The message card, the news card and the Smart board don't ask for whole
+  // words: 16 letters are 128 px in 16 px letters, over the 126 px
   // line, so two lines, and a long word is still cut.
   Laid l = lay("No upcoming game", kCard, 64, 128, false);
   CHECK(l.label.font == &f16 && l.label.w == 126 && l.label.x == 1 && l.label.y == 16);
@@ -131,6 +172,8 @@ int main() {
   test_square_message();
   test_wide_message();
   test_too_tall_on_the_full_line();
+  test_banner_on_one_panel();
+  test_banner_on_two_panels();
   test_other_cards_keep_their_line();
   test_rolls_past_the_smallest();
   printf("board text: %d checks, %d failures\n", checks, failures);

@@ -27,7 +27,8 @@ people; this file is the short version.
 - `components/saved_networks`: the up-to-five Wi-Fi networks the panel
   remembers (ESPHome keeps one), handed to the Wi-Fi component at boot.
 - `firmware/pages`: the LVGL pages drawn on the panel.
-- `firmware/web`: the device page. `bundle.js` is generated from `app.js`
+- `firmware/web`: the device page. `bundle.js` is generated from `app.js`,
+  `panels.js` (finds the other panels on the network, for the page to list)
   and `app.css`.
 - `docs/site`: the installer and support site. Every page needs its own
   title, description, canonical link and share tags;
@@ -49,7 +50,7 @@ people; this file is the short version.
 
 ## Build and test
 
-- ESPHome 2026.11.3, the version CI pins (`ESPHOME_VERSION` in
+- ESPHome 2026.12.2, the version CI pins (`ESPHOME_VERSION` in
   `.github/workflows/build.yml`). Use `esphome compile
   firmware/gameday-waveshare.yaml` (and gameday.yaml) to check a change;
   `esphome config` misses C++ errors.
@@ -117,7 +118,7 @@ people; this file is the short version.
   answers every request at once; `"serial": true` in a test's reset body
   has it answer one at a time on 7 sockets, as a panel does, for a change
   to what the page asks for and when (`mock_device.py` explains it).
-- After editing `firmware/web/app.js` or `app.css`, run
+- After editing `firmware/web/app.js`, `panels.js` or `app.css`, run
   `python scripts/build_web.py` and commit `bundle.js` and `bundle-demo.js`.
   CI fails if either is stale.
 - `components/gameday/teams.h`, `team_colors.h` and `timezones_parsed.h`
@@ -245,6 +246,14 @@ over is its own PR, never a side effect of another change.
 - Name the branch after the change (`espn-gzip`, `power-cut-boot`). The
   name stays in the merge commit, so CI's Branch rules job refuses a head
   branch with a tracker's ticket in it, like `card-123-...`.
+- Before opening a PR, commit, write its description to a file outside the
+  checkout, run `git fetch --tags origin dev` and then
+  `python3 scripts/pr_check.py --body-file <file>`. It checks the merge with
+  your copy of `origin/dev`, so an old copy can pass here and fail in CI;
+  from a fork, run `git fetch --tags upstream dev` and add `--base upstream/dev`. CI's
+  branch, docs, changelog and Not tested jobs run the same rules, so a pass
+  there is a pass in CI. A new rule about a PR goes in that script, not in
+  a workflow.
 - One PR, one change, small enough to read in a sitting: aim for under
   400 changed lines, not counting generated files and recorded fixtures.
   A bigger feature goes in as a series of PRs that each build and pass

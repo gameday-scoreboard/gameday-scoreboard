@@ -39,15 +39,19 @@ If the panel says **Wi-Fi needs sign-in, use home or a hotspot**, the network wa
 
 ## The setup page doesn't open on the panel's hotspot
 
-Stay on the panel's **Game Day** network, open a browser and go to `http://192.168.4.1/wifi`. See [Without the app: use the panel's hotspot](/get-started/setup/#without-the-app-use-the-panels-hotspot).
+Stay on the panel's **Game Day** network, open a browser and go to `http://192.168.4.1`. See [Without the app: use the panel's hotspot](/get-started/setup/#without-the-app-use-the-panels-hotspot).
 
-**Why:** most phones open the setup page by themselves when they join, but laptops often don't, and a VPN can stop it. The panel's hotspot is always at 192.168.4.1. On a panel that was set up before, that address alone opens the device page instead, so add `/wifi` for the setup page.
+**Why:** most phones open the setup page by themselves when they join, but laptops often don't, and a VPN can stop it. The panel's hotspot is always at 192.168.4.1, and while you're on it that address opens the setup page. The panel's device page opens once the panel is on your Wi-Fi.
 
 ## The panel says Can't find or Can't join your Wi-Fi
 
 If your router restarted or the internet dropped, wait. The panel rejoins by itself when the network comes back, says **Back on** your network and the score returns.
 
 If you changed your router or your Wi-Fi password, press the top button once, then open the Game Day app and give the panel the new network or password, the same way as the first time. Without the app, join the panel's **Game Day** hotspot once it comes up, within a few minutes. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password).
+
+:::note[Coming in the next app update]
+On iPhone and Android, the app's Home tab says the same, with **Fix**, which walks you through it. See [A panel that lost its Wi-Fi](/get-started/the-app/#a-panel-that-lost-its-wi-fi).
+:::
 
 **Why:** the panel says so when it has been off its network for more than about 10 seconds. It turns Bluetooth back on so the app can reach it, and restarts itself once, a minute into the outage.
 

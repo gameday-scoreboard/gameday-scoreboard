@@ -90,6 +90,14 @@ button { font: inherit; color: inherit; }
 }
 .top h1 { font-size: 28px; font-weight: 800; line-height: 1.15; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .gonepill { flex: none; background: rgba(255,59,59,.15); color: var(--danger-ink); border: 1px solid rgba(255,59,59,.5); border-radius: 999px; font-size: 12px; font-weight: 700; padding: 4px 10px; }
+/* Not answering, and the button that opens the list of panels */
+.topend { flex: none; display: flex; align-items: center; gap: 8px; }
+.panspill {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px 0 12px; cursor: pointer;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap;
+}
+.panspill:hover { border-color: var(--hover); }
+.panspill .cico { width: 18px; height: 18px; color: var(--accent); }
 /* The name again, in a slim bar pinned to the top once the big one scrolls away */
 .minibar {
   position: fixed; left: 0; right: 0; top: 0; z-index: 6; height: 44px; line-height: 44px; text-align: center;
@@ -279,6 +287,7 @@ button { font: inherit; color: inherit; }
 .card > h2 { font-size: 20px; margin: 8px 4px; }
 .cbody { background: var(--panel); border-radius: var(--radius); padding: 4px 16px 10px; }
 .cbody > p.hint:first-child { padding-top: 10px; }
+.teamgame { color: var(--muted); font-size: 13px; }
 /* A card folded shut: its title, a line on what is inside, and a chevron */
 .card.fold summary { display: flex; align-items: center; gap: 10px; padding: 11px 4px; cursor: pointer; list-style: none; }
 .card.fold summary::-webkit-details-marker { display: none; }
@@ -453,6 +462,53 @@ button { font: inherit; color: inherit; }
   position: absolute; left: 50%; top: 4vh; transform: translateX(-50%);
   width: min(760px, 94vw); max-height: 92vh; overflow: auto;
   background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px;
+}
+/* Your panels: a card each, picture on top on a computer, beside the name on a phone */
+.pans-sheet { width: min(1000px, 94vw); padding: 18px; }
+.panshead { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.panshead > div { flex: 1; min-width: 0; }
+.panshead h2 { margin: 0; font-size: 20px; }
+.panshead .hint, .pansfoot .hint { margin: 0; }
+.pans { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.pan {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; align-content: start;
+  background: var(--well); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; padding-bottom: 12px;
+}
+.pan:not(.here):not(.gone):hover { border-color: var(--hover); background: var(--well-hover); }
+.pan.here { border-color: var(--accent); }
+.panshot { grid-column: 1 / -1; aspect-ratio: 2; background: #000; display: grid; place-items: center; color: #6b7687; font-size: 13px; }
+.panshot canvas { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.panshot canvas, .panshot span { grid-area: 1 / 1; }
+.pantext { padding: 12px 0 0 14px; min-width: 0; }
+.panname { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; }
+.panname a { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The whole card opens the panel; its buttons sit over the link */
+.panname a[href]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.panname a[href]:focus-visible { outline: none; }
+.pan:has(a[href]:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pantag { flex: none; background: var(--accent-soft); color: var(--accent); border-radius: 999px; font-size: 11px; padding: 2px 8px; }
+.panline { color: var(--ink2); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panpower, .panforget { position: relative; z-index: 1; margin: 12px 14px 0 0; }
+.pan .panpower { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
+.panmeta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 10px; padding: 6px 14px 0; color: var(--muted); font-size: 12px; align-items: center; }
+.panabout { display: flex; gap: 10px; white-space: nowrap; }
+.panmeta .due { color: var(--warn); font-weight: 700; }
+.panaddr { position: relative; z-index: 1; background: none; border: 0; padding: 4px 0; margin: 0; color: inherit; font-size: 12px; cursor: copy; font-variant-numeric: tabular-nums; }
+.panaddr:hover { color: var(--text); }
+.pan.gone .panname, .pan.gone .panmeta { opacity: .6; }
+.pansfoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+.pansfoot .btn { flex: none; }
+@media (max-width: 560px) {
+  .pans-sheet { top: 0; width: 100vw; max-height: 100vh; min-height: 100vh; border: 0; border-radius: 0; padding: 14px; }
+  .pans { grid-template-columns: 1fr; gap: 10px; }
+  .pan { grid-template-columns: 112px minmax(0, 1fr) auto; padding: 10px 0 8px 10px; }
+  .panshot { grid-column: 1; border-radius: 6px; overflow: hidden; font-size: 11px; text-align: center; }
+  .pantext { padding: 0; }
+  .panname { flex-wrap: wrap; gap: 0 8px; }
+  .panline { white-space: normal; }
+  .panpower, .panforget { margin: 0 10px 0 0; }
+  .panmeta { padding: 6px 10px 0 0; }
+  .pansfoot { flex-direction: column; align-items: stretch; text-align: center; }
 }
 /* Search and Done on one row, the league tabs under them in a row of their
    own that scrolls sideways: ten tabs never fit beside the search box. */

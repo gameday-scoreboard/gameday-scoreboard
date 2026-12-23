@@ -28,6 +28,7 @@
 #include "golf_settings.h"
 #include "racing_settings.h"
 #include "records.h"
+#include "team_up.h"
 #include "startup.h"
 #include "teams.h"
 #include "timezones.h"
@@ -42,7 +43,7 @@ namespace espn {
 constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   "fav2",    "fav3",
                                     "fav4",   "tz",       "tzauto", "down",    "play",    "odds",
                                     "opp",    "panels",   "bootaddr", "lockon", "release", "collide",
-                                    "favs",   "today",    "live",   "livesp", "autoupd", "count",   "match",
+                                    "favs",   "today",    "live",   "livesp", "games", "gameslook", "autoupd", "count",   "match",
                                     "beta",   "countdown", "top25", "cdname", "cddate", "gameleaders", "msg",
                                     "msgurl",
                                     "msgevery", "best",   "jump",   "banner",  "leaders", "night",
@@ -54,7 +55,7 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
                                      "f1scenes", "f1moments", "f1driver", "f1look", "celebnow", "golfscenes", "walk",
                                      "golfmoments", "hometeams", "offer", "big", "scores", "serpentine",
-                                     "ufccards", "ufcfighters"};
+                                     "ufccards", "ufcfighters", "teamword", "teamup"};
 
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
@@ -70,9 +71,10 @@ inline bool set_key_once(const char *k) {
 }
 
 // Set keys whose value is a secret: never in the state document or the
-// settings backup. flkey, the owner's adsb.lol key; the state says only
-// whether one is set (flkey_set).
-inline bool set_key_secret(const char *k) { return strcmp(k, "flkey") == 0; }
+// settings backup. flkey, the owner's adsb.lol key, and teamword, Team up's
+// team word; the state says only whether one is set (flkey_set,
+// teamword_set).
+inline bool set_key_secret(const char *k) { return strcmp(k, "flkey") == 0 || strcmp(k, "teamword") == 0; }
 
 // The Flights page's receiver address and adsb.lol key (flights.h): at most
 // this many bytes of printable ASCII with no spaces; "" clears either.
@@ -542,6 +544,8 @@ enum class SetKind : uint8_t {
   TODAY,     // on
   LIVE,      // mask, 0 = auto
   LIVESP,    // mask: F1, Golf and UFC chips in Live games (live_sports.h)
+  GAMES,     // value: 1, 2 or 4 games on one screen (games_feed.h games_at_once)
+  GAMES_LOOK,  // value, how two or four games are drawn: a GamesLook (games_feed.h)
   AUTOUPD,   // on
   COUNT,     // on, baseball
   MATCH,     // on, soccer
@@ -597,6 +601,8 @@ enum class SetKind : uint8_t {
   FIELD,        // on, football's field strip on the board (game_viz.h)
   WINBAR,       // on, the win chance line on the board's situation row (row_text.h)
   SPARK,        // accepted and ignored: the score margin chart is gone, apps from before still send it
+  TEAM_UP,      // value, a TeamUp: whether this panel shares the live games with the others here (team_up.h)
+  TEAM_WORD,    // text, Team up's team word; "" for none
   RECORDS,      // value, Team records during games: a RecordsLive (records.h)
   CELEBRATE,    // value, celebrate.h CelebLevel: 0 off, 1 subtle, 2 full
   BIGPLAYS,     // on, the big plays' own shows on Full (celeb_<sport>.h)
@@ -735,6 +741,14 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.kind = SetKind::LIVESP;
     op.mask = live_sports_from_keys(v);
     return true;
+  }
+  if (k == "games") {
+    op.kind = SetKind::GAMES;
+    return parse_whole_int(v, op.value) && (op.value == 1 || op.value == 2 || op.value == 4);
+  }
+  if (k == "gameslook") {
+    op.kind = SetKind::GAMES_LOOK;
+    return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kGamesLooks;
   }
   if (k == "favs") {
     // "mlb:15,nfl:6,..." in priority order; "" clears the list. Unknown teams
@@ -979,6 +993,17 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
       return false;
     op.value = clamp_wake_lead(op.value);
     return true;
+  }
+  if (k == "teamup") {
+    // "off", "split" or "same"; a choice this firmware doesn't have is refused.
+    op.kind = SetKind::TEAM_UP;
+    op.value = team_up_parse(v);
+    return op.value >= 0;
+  }
+  if (k == "teamword") {
+    op.kind = SetKind::TEAM_WORD;
+    op.text = v;
+    return team_word_ok(v);
   }
   if (k == "records") {
     // "breaks", "always" or "never"; a choice this firmware doesn't have is refused.

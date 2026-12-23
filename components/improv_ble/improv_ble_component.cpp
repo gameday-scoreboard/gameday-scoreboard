@@ -1075,6 +1075,8 @@ void ImprovBLEComponent::on_wifi_event_(void *arg, esp_event_base_t base, int32_
     const auto *d = static_cast<const wifi_event_sta_disconnected_t *>(data);
     if (d != nullptr && wifi_list::join_failure(d->reason))
       self->lost_note_(wifi_list::LostEvent::JOIN_FAILED);
+    if (d != nullptr && wifi_list::password_failure(d->reason) && saved_networks::global_saved_networks != nullptr)
+      saved_networks::global_saved_networks->note_password_refused();
   } else if (id == WIFI_EVENT_SCAN_DONE) {
     // A scan with results reaches components/saved_networks, which knows the
     // saved names; one that found nothing reaches no listener.

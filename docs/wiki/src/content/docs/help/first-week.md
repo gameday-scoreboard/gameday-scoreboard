@@ -19,7 +19,7 @@ The short answers to what new owners ask most. Each one links to the full page i
 
 More detail: [Set up your panel](/get-started/setup/).
 
-**The setup page didn't open when I joined the Game Day network.** That's common on laptops and on phones with a VPN on. Stay on the **Game Day** network, open a browser and go to `http://192.168.4.1/wifi`.
+**The setup page didn't open when I joined the Game Day network.** That's common on laptops and on phones with a VPN on. Stay on the **Game Day** network, open a browser and go to `http://192.168.4.1`.
 
 **I saved my Wi-Fi. Now what?** The scoreboard shows **Connected** with confetti. On the setup page, tap **Open my scoreboard** to pick your team. If it doesn't open, your phone is still getting back on your own Wi-Fi: wait a few seconds and tap it again, or scan the QR code the scoreboard shows next.
 

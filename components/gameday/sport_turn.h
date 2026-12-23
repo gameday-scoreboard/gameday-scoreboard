@@ -18,8 +18,10 @@
 
 namespace espn {
 
-// What the Scoreboard has up of the three: 0 the board itself.
-enum class SportUp : uint8_t { NONE = 0, F1 = 1, GOLF = 2, UFC = 3 };
+// What the Scoreboard has up of the three: 0 the board itself. GAMES, two or
+// four games at once (games_feed.h), goes up in the board's place, so it
+// takes the board's turns and is never in SportTurn.
+enum class SportUp : uint8_t { NONE = 0, F1 = 1, GOLF = 2, UFC = 3, GAMES = 4 };
 
 inline const char *sport_up_word(SportUp s) {
   switch (s) {
@@ -29,6 +31,8 @@ inline const char *sport_up_word(SportUp s) {
       return "Golf";
     case SportUp::UFC:
       return "UFC";
+    case SportUp::GAMES:
+      return "the games";
     default:
       return "the board";
   }

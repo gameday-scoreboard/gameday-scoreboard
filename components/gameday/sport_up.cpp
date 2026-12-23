@@ -8,6 +8,7 @@
 // (f1_tick_, golf_page_tick_, ufc_tick_ count this as up). In its own file as
 // the golf and UFC pages' parts are.
 #include "gameday.h"
+#include "in_place.h"
 
 #include "esphome/core/hal.h"
 #include "esphome/core/helpers.h"
@@ -25,6 +26,36 @@ void GamedayComponent::load_sport_() {
   if (!p.live_pref.load(&p.live))
     p.live = ::espn::PrefsLiveSports{};
   p.live.mask &= ::espn::kLiveSportsAll;
+}
+
+void GamedayComponent::set_games_at_once(int games) {
+  SportPick &p = this->sport_;
+  const uint8_t n = ::espn::games_at_once(games);
+  if (n == this->games_at_once())
+    return;
+  p.live.games = n;
+  if (n == 1 && !this->ticker_scores()) {
+    // Nothing reads the day's games now (set_ticker_scores)
+    ::espn::reset_in_place(this->strip_.games);
+    this->strip_.reads = {};
+  }
+  p.live_pref.save(&p.live);
+  ESP_LOGI(TAG, "Games at once: %u", (unsigned) n);
+  this->sync_prefs_();
+  this->rebuild_state_(&this->last_fields_);
+}
+
+void GamedayComponent::set_games_look(int look) {
+  SportPick &p = this->sport_;
+  const ::espn::GamesLook l = ::espn::games_look(look);
+  if (l == this->games_look())
+    return;
+  p.live.look = (uint8_t) l;
+  p.live_pref.save(&p.live);
+  p.games.frame_ms = millis() - 250;  // drawn the new way at once
+  ESP_LOGI(TAG, "Games look: %u", (unsigned) l);
+  this->sync_prefs_();
+  this->rebuild_state_(&this->last_fields_);
 }
 
 void GamedayComponent::set_live_sports(uint8_t mask) {
@@ -59,7 +90,7 @@ bool GamedayComponent::sport_board_() {
 }
 
 bool GamedayComponent::sport_up_(::espn::SportUp s) const {
-  return this->sport_.turn.up == s && this->showing_now_() == ::espn::Showing::BOARD;
+  return this->sport_page_() == s && this->showing_now_() == ::espn::Showing::BOARD;
 }
 
 bool GamedayComponent::f1_follows_() const {
@@ -94,6 +125,27 @@ uint8_t GamedayComponent::golf_fav_slots_() const {
   return slots;
 }
 
+// The page up now: a sport's, else two or four games, else the board's.
+::espn::SportUp GamedayComponent::sport_page_() const {
+  const SportPick &p = this->sport_;
+  return p.turn.up == ::espn::SportUp::NONE && p.games.page ? ::espn::SportUp::GAMES : p.turn.up;
+}
+
+void GamedayComponent::sport_put_(::espn::SportUp was) {
+  const ::espn::SportUp up = this->sport_page_();
+  if (up == was)
+    return;
+  ESP_LOGI(TAG, "Scoreboard: %s up, in place of %s", ::espn::sport_up_word(up), ::espn::sport_up_word(was));
+  // The UFC page and two or four games share a canvas: a frame at once, so
+  // neither comes up on the other's last one
+  if (up == ::espn::SportUp::GAMES)
+    this->sport_.games.frame_ms = millis() - 250;
+  if (up == ::espn::SportUp::UFC)
+    this->ufc_.frame_ms = this->ufc_.tick_ms = millis() - 250;
+  if (this->sport_.show != nullptr && this->showing_now_() == ::espn::Showing::BOARD)
+    this->sport_.show((uint8_t) up);
+}
+
 // Twice a second: which of the three is on for the owner, and whose turn it
 // is against a live game of theirs (Switch every). A change puts the page up
 // or the board's page back, unless Showing has another page on the screen.
@@ -120,23 +172,22 @@ void GamedayComponent::sport_tick_() {
                                                    : ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held));
     want = ::espn::sport_want(p.turn.up, f1, golf, ufc);
   }
-  const ::espn::SportUp was = p.turn.up;
+  const ::espn::SportUp was = this->sport_page_();
+  const bool games = this->games_step_(now);
   // Turns are with a live game of the owner's teams or sport playlist. With
   // no team picked and no playlist the board follows anyone's game, so the
   // followed driver, golfer or fighter keeps the screen.
   const bool game = this->board_live_() && (!this->no_team_default() || this->sport_list_() != 0);
-  if (!::espn::sport_step(p.turn, want, game, now, ::espn::sport_turn_ms(this->rotate_s()))) {
+  if (!::espn::sport_step(p.turn, want, game, now, ::espn::sport_turn_ms(this->rotate_s())) && !games) {
     const bool on_board = this->showing_now_() == ::espn::Showing::BOARD;
     if (p.show != nullptr && p.board_shown != nullptr &&
-        ::espn::sport_reshow(p.turn.up, on_board, on_board && p.board_shown())) {
-      ESP_LOGI(TAG, "Scoreboard picked again: %s back up", ::espn::sport_up_word(p.turn.up));
-      p.show((uint8_t) p.turn.up);
+        ::espn::sport_reshow(was, on_board, on_board && p.board_shown())) {
+      ESP_LOGI(TAG, "Scoreboard picked again: %s back up", ::espn::sport_up_word(was));
+      p.show((uint8_t) was);
     }
     return;
   }
-  ESP_LOGI(TAG, "Scoreboard: %s up, in place of %s", ::espn::sport_up_word(p.turn.up), ::espn::sport_up_word(was));
-  if (p.show != nullptr && this->showing_now_() == ::espn::Showing::BOARD)
-    p.show((uint8_t) p.turn.up);
+  this->sport_put_(was);
 }
 
 }  // namespace gameday
