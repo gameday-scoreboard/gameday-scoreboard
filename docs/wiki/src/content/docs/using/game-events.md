@@ -43,7 +43,7 @@ Every event has these fields. Every value is text, so match `"true"` and `"7"` i
 | `sport` | `football`, `baseball`, `basketball`, `hockey`, `soccer` or `volleyball`. |
 | `team`, `opponent` | The two sides, like `DAL` and `PHI`. `team` is the side the event is about: the side that scored, the side that leads now, or for the rest, the side on the left of the board. |
 | `team_score`, `opponent_score` | The score now, `team`'s first. In volleyball, the sets won. |
-| `my_team` | `true` when `team` is your team. Always `false` in Live games, where neither side is yours. |
+| `my_team` | `true` when `team` is your team. When two of your favorites play each other, either one is. Always `false` in Live games, where neither side is yours. |
 | `team_color`, `opponent_color` | ESPN's color for each side, like `#002A5C`. |
 | `team_rgb`, `opponent_rgb` | The same colors as `0,42,92`, ready for a light's `rgb_color`. |
 | `game_id` | ESPN's id for the game. |

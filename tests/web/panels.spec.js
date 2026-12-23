@@ -4,6 +4,7 @@
 // panels_near.h writes.
 const base = require("@playwright/test");
 const { expect } = base;
+const { stopClock } = require("./clock");
 
 const PORT = Number(process.env.MOCK_PORT) || 8791;
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "X-Frame-Seq, X-Frame-Size" };
@@ -76,6 +77,36 @@ test("firmware without the list shows neither", async ({ page, request }) => {
   await expect(page.locator("#hostname")).toHaveText("gameday-2f6a70.local");
   await expect(page.locator("#pansRow")).toBeHidden();
   await expect(page.locator("#pansPill")).toBeHidden();
+});
+
+// Holds the page's opening read of the saved networks, and counts its asks for the list.
+const holdOpening = async (page) => {
+  const asks = { n: 0 };
+  page.on("request", (r) => { if (new URL(r.url()).pathname === "/gameday/panels") asks.n++; });
+  let release;
+  const held = new Promise((ok) => (release = ok));
+  await page.route("**/gameday/wifi?*", async (route) => { await held; await route.continue(); });
+  await page.clock.install();
+  await page.goto("/");
+  await expect(page.locator("#hostname")).toHaveText("gameday-2f6a70.local");
+  return { asks, release };
+};
+
+test("the list waits for the page's opening reads, however long they take", async ({ page, request }) => {
+  await reset(request, {});
+  const { asks, release } = await holdOpening(page);
+  await page.clock.runFor(10000);
+  expect(asks.n).toBe(0);
+  release();
+  await expect.poll(() => asks.n).toBeGreaterThan(0);
+});
+
+test("an opening read that never answers holds the list for 30 seconds, not for good", async ({ page, request }) => {
+  await reset(request, {});
+  const { asks, release } = await holdOpening(page);
+  await page.clock.runFor(30000);
+  await expect.poll(() => asks.n).toBeGreaterThan(0);
+  release();
 });
 
 test("lists every panel: this one first, then by name, with what each shows and its addresses", async ({ page, request, net }) => {
@@ -184,13 +215,19 @@ test("Search the whole network finds a panel nobody heard, and only on a tap", a
   // This panel's own address is 127.0.0.1, so its network is 127.0.0.x here.
   net["127.0.0.40"] = panel("127.0.0.40", "gameday-61dd00", "Office");
   await reset(request, {});
+  await page.clock.install();
   await page.goto("/#device");
   await expect(page.locator("#pansHint")).toContainText("Just this one");
   expect(asked).toEqual([]);
   await page.locator("#row-device-panels").click();
+  // The search gives each address 1.5 s. With the clock stopped a busy machine
+  // can't run that out, and the search ends when all 253 have been asked. The
+  // long timeouts are only for a search that never ends.
+  await stopClock(page);
+  test.setTimeout(180000);
   await page.locator("#pansOpen").click();
   await page.locator("#pansScan").click();
-  await expect(page.locator("#pansStatus")).toHaveText("Found 1 more panel");
+  await expect(page.locator("#pansStatus")).toHaveText("Found 1 more panel", { timeout: 120000 });
   await expect(card(page, "Office")).toBeVisible();
   await expect(page.locator("#pansPill")).toHaveText("2 panels");
 });

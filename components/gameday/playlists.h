@@ -788,9 +788,9 @@ inline uint16_t solo_unused(uint16_t solo, const std::vector<TeamRef> &favs, con
 
 // What a WizMote button does now (set_request.h RemoteTarget), against the
 // favorites, the playlists' names and the sport rows the favorites make. A
-// target that is gone (its team left the favorites, its playlist its name,
-// its sport its favorites, its effect the build, its effect playlist its
-// name or its effects) falls back to the button's
+// target that is gone (its team left the favorites or its league the build,
+// its playlist its name, its sport its favorites, its effect the build, its
+// effect playlist its name or its effects) falls back to the button's
 // default, favorite n. solo marks the button-only teams: no sport row counts
 // them.
 struct RemoteAction {
@@ -811,6 +811,8 @@ inline RemoteAction remote_resolve(uint8_t button, const RemoteTarget &t, const 
   a.fav_slot = button;
   switch ((RemoteKind) t.kind) {
     case RemoteKind::TEAM:
+      if (league_info((League) t.league) == nullptr)
+        break;
       for (size_t i = 0; i < favs.size(); i++)
         if (favs[i].id != 0 && favs[i].league == t.league && favs[i].id == t.id) {
           a.kind = RemoteKind::TEAM;

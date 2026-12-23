@@ -3,6 +3,7 @@
 // the same one tests/web/mock_device.py checks itself against.
 #include <ArduinoJson.h>
 
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -923,6 +924,16 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["takeover"] = s.wake.notake == 0;
 }
 
+// Read from the switches' own text, so a league that is on and has lost its
+// row still counts as one the build should have.
+bool switched_off(const std::string &key) {
+  static const std::string switches = slurp("../components/gameday/league_switches.h");
+  std::string name = key;
+  for (char &c : name)
+    c = (char) toupper((unsigned char) c);
+  return switches.find("#define LEAGUE_" + name + "() 0") != std::string::npos;
+}
+
 void test_fixture_cases() {
   JsonDocument fx;
   DeserializationError err = deserializeJson(fx, slurp("fixtures/set_cases.json"));
@@ -981,7 +992,15 @@ void test_fixture_cases() {
     state_doc(s, got);
     for (JsonPairConst e : c["expect"].as<JsonObjectConst>()) {
       std::string want, have;
-      serializeJson(e.value(), want);
+      if (e.key() == "live" && e.value() == "every") {
+        JsonDocument every;
+        for (const char *key : fx["every"].as<JsonArrayConst>())
+          if (!switched_off(key))
+            every.add(key);
+        serializeJson(every, want);
+      } else {
+        serializeJson(e.value(), want);
+      }
       serializeJson(got[e.key().c_str()], have);
       SCHECK(want == have, "%s: %s is %s, expected %s", name, e.key().c_str(), have.c_str(), want.c_str());
     }
@@ -1352,8 +1371,7 @@ void test_live_leagues() {
   SCHECK(!live_every_league(0, 1u << (uint8_t) League::NHL), "auto with a favorite reads its league");
   SCHECK(!live_every_league(1u << (uint8_t) League::MLB, 0), "a picked league reads that league");
   SCHECK(!live_every_league(1u << (uint8_t) League::MLB, 1u << (uint8_t) League::NHL), "a picked league over a favorite");
-  // Every bit of the 16 names a league since the NWSL took 15; a golf tour's
-  // bit names no game league, the way an unknown one did.
+  // A golf tour's bit names no game league, the way an unknown one's doesn't.
   const uint16_t golf = (uint16_t) (1u << (uint8_t) League::PGA);
   SCHECK(live_every_league(golf, 0), "a mask of only golf tours reads every league");
   // live_every_league and live_leagues agree on when the list is every league.
@@ -1413,7 +1431,11 @@ void test_scan_leagues() {
 
 // A panel in Favorites with none set runs Live games over every league with games.
 void test_no_team() {
-  SCHECK(keys(no_team_leagues()) == "nfl,ncaa,mlb,mls,epl,nwsl,nba,wnba,mcbb,wcbb,nhl,wcvb,mchk", "every game league, kLeagues order");
+  std::string want;
+  for (const auto &l : kLeagues)
+    if (!leaderboard_sport(l.sport))
+      want += (want.empty() ? "" : ",") + std::string(l.key);
+  SCHECK(keys(no_team_leagues()) == want, "every game league, kLeagues order");
   SCHECK(no_team_leagues().size() == kGameLeagueCount, "one entry per game league");
   SCHECK(keys(scan_leagues((uint8_t) Mode::LIVE, no_team_leagues())) == keys(no_team_leagues()),
          "the no-team default's scan reads every league");
@@ -1430,6 +1452,11 @@ void test_no_team() {
     }
   }
   SCHECK(game_league_slot(200) == kGameLeagueCount, "an unknown league has no game slot");
+#if !LEAGUE_WCLAX()
+  // The highest number handed out ahead of its row (leagues.h).
+  SCHECK(league_info(League::WCLAX) == nullptr && (size_t) League::WCLAX >= kLeagueCount,
+         "a number with no row is no league and doesn't raise kLeagueCount");
+#endif
   SCHECK(keys(scan_leagues((uint8_t) Mode::LIVE, live_leagues(0, {}))) == keys(no_team_leagues()),
          "Live games with nothing picked reads what the no-team default reads");
   const uint8_t favs = (uint8_t) Mode::FAVORITES;
@@ -1993,6 +2020,14 @@ void test_remote() {
   future.league = 200;
   a = remote_resolve(2, future, favs, names);
   SCHECK(a.kind == RemoteKind::FAVORITE && a.gone, "a league this firmware doesn't know: the default");
+  future.kind = (uint8_t) RemoteKind::TEAM;
+  future.id = 21422;
+  std::vector<TeamRef> kept = {{NFL, 6}, {200, 21422}};
+  a = remote_resolve(1, future, kept, names);
+  SCHECK(a.kind == RemoteKind::FAVORITE && a.fav_slot == 1 && a.gone,
+         "a saved favorite from a league this firmware doesn't know: the default");
+  a = remote_resolve(1, future, kept, names, 1u << 1);
+  SCHECK(a.kind == RemoteKind::FAVORITE && !a.solo && a.gone, "a button-only one too");
 
   // keep, a game people keep score of themselves.
   SCHECK(remote_parse("keep", t) && t.kind == 13 && remote_text(t) == "keep", "keep both ways");
