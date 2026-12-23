@@ -79,6 +79,7 @@ class WiFiComponent {
   std::string on_air;        // the network the radio is on, blank for none
   WiFiAP radio;              // what the driver was last told to join
   int disconnects{0};
+  bool no_wait{false};       // the next join starts at once
 
   WiFiAP ap;                 // the setup hotspot
   WiFiAP get_ap() { return this->ap; }
@@ -86,7 +87,11 @@ class WiFiComponent {
 
   bool has_sta() const { return !this->live.empty(); }
   WiFiAP get_sta() const { return this->live.empty() ? WiFiAP{} : this->live[0]; }
-  void set_sta(const WiFiAP &ap) { this->live = {ap}; }
+  // The real one ends the wait before the next join.
+  void set_sta(const WiFiAP &ap) {
+    this->live = {ap};
+    this->no_wait = true;
+  }
 #ifdef WIFI_NETWORK_COUNT
   void add_sta(const WiFiAP &ap) {
     if (this->live.size() < WIFI_NETWORK_COUNT)

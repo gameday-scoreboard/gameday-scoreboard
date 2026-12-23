@@ -966,6 +966,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   friend class HotspotHandler;
   void add_hotspot_handler_();
   void handle_hotspot_save_(AsyncWebServerRequest *request);
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  // On a panel with a saved network it can't get back on, the portal's own
+  // page becomes the fix form or the joining page, and /wifitry tells that
+  // page how the join is going.
+  void handle_hotspot_fix_(AsyncWebServerRequest *request);
+#endif
 #endif
   // The other panels on the network, for the device page's list, and the two
   // routes a page on another panel may use (panels_near.cpp).
