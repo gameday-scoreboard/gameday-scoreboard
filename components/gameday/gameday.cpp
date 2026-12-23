@@ -10806,19 +10806,19 @@ void GamedayComponent::health_json_(PsString &out) {
   // Written straight into the reply: this runs on the web server task, whose
   // stack is small.
   static constexpr size_t HEALTH_MAX = 384, GUARD_MAX = 96;
-  const size_t at = out.size();
-  out.resize(at + HEALTH_MAX + GUARD_MAX);
-  char *p = &out[at];
+  const size_t from = out.size();
+  out.resize(from + HEALTH_MAX + GUARD_MAX);
+  char *p = &out[from];
   int n = ::espn::health_json(p, HEALTH_MAX, h);
   if (n <= 0 || n >= (int) HEALTH_MAX) {
-    out.resize(at);
+    out.resize(from);
     out += "{}";
     return;
   }
   // The heat and power keys go in over its closing brace (guard.h)
   int g = ::espn::guard_json_keys(p + n - 1, GUARD_MAX, this->heat_.last_c, this->heat_.hot,
                                   this->power_log_.brownouts, this->power_dipped_);
-  out.resize(at + n - 1 + (g > 0 && g < (int) GUARD_MAX ? g : 0));
+  out.resize(from + n - 1 + (g > 0 && g < (int) GUARD_MAX ? g : 0));
   out += '}';
 }
 
