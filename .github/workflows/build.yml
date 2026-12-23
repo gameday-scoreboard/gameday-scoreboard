@@ -233,10 +233,12 @@ jobs:
       - name: buildkit from a mirror, pinned
         if: needs.changes.outputs.firmware == 'true'
         uses: ./.github/actions/docker-hub-mirror
+      # Compiles what panels install, so it's pinned to a commit: a tag can be
+      # moved to other code. Dependabot (.github/dependabot.yml) opens the bumps.
       - name: Build firmware
         if: needs.changes.outputs.firmware == 'true'
         id: esphome
-        uses: esphome/build-action@v7
+        uses: esphome/build-action@f0a331817f5535854a10a42621b6a8b7ebe95c4c # v7.2.0
         with:
           yaml-file: ${{ steps.yaml.outputs.file }}
           version: ${{ env.ESPHOME_VERSION }}
@@ -496,7 +498,7 @@ jobs:
         uses: ./.github/actions/docker-hub-mirror
       - name: Build firmware
         id: esphome
-        uses: esphome/build-action@v7
+        uses: esphome/build-action@f0a331817f5535854a10a42621b6a8b7ebe95c4c # v7.2.0
         with:
           yaml-file: ${{ matrix.yaml }}
           version: ${{ env.ESPHOME_VERSION }}
