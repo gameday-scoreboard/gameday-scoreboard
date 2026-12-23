@@ -284,6 +284,8 @@ test("the search box finds a team in any league from every screen of the chooser
     await q.fill("dallas stars");
     await expect(tiles.locator(".tile .n")).toHaveText(["Dallas Stars"]);
     await expect(tiles.locator(".tile .a")).toHaveText("NHL · DAL");
+    await q.fill("st louis blues");
+    await expect(tiles.locator(".tile .n")).toHaveText(["St. Louis Blues"]);
     await q.fill("");
   };
   await reset(request, { favs: NONE });
