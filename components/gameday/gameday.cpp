@@ -9712,7 +9712,8 @@ void GamedayComponent::apply_f1_job_() {
 #if LEAGUE_NASCAR()
   const uint32_t sum = ::espn::board_sum(d.race);
 #endif
-  ::espn::f1_apply_round(d.race, j.f1_status, j.f1_order, &d.week, now, d.round_ok_ms, follow_id);
+  ::espn::f1_apply_round(d.race, j.f1_status, j.f1_order, &d.week, now, d.round_ok_ms, follow_id,
+                         d.week.series->stale_ms);
 #if LEAGUE_NASCAR()
   if (!d.week.series->gaps) {
     uint32_t &since = static_cast<BoardData &>(d).since_ms;
