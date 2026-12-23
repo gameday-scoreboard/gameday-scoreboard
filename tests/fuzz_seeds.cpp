@@ -48,6 +48,7 @@ static std::string feed_seed(const std::string &json) {
   JsonDocument doc;
   if (deserializeJson(doc, json, DeserializationOption::NestingLimit(40)))
     return "";
+  cut(doc.as<JsonVariant>(), 6);  // the weather stations' reports
   cut(doc["ac"], 8);
   cut(doc["aircraft"], 8);
   cut(doc["competitors"], 12);
