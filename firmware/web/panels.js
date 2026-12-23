@@ -1,5 +1,5 @@
 // The other Game Day panels on this network: how the page finds them, keeps
-// up with them and switches them on or off. No page elements in here; the
+// up with them, switches them on or off and teams them up. No page elements in here; the
 // list itself is drawn by app.js ("your panels"), which can change its looks
 // without touching this. Bundled ahead of app.js by scripts/build_web.py.
 //
@@ -182,6 +182,16 @@ const makePanelFinder = (changed) => {
       const url = (r.self ? "" : base(r.ip)) + "/gameday/panels?on=" + (on ? 1 : 0);
       const ok = await ask(url, 8000, { method: "POST" });
       if (!ok) r.me = was;
+      changed();
+      return !!ok;
+    },
+    // Team up there: "off", "split" or "same", or nothing for Not now, which
+    // only ends its offer.
+    async team(name, teamup) {
+      const r = rows.get(name);
+      if (!r || !r.me) return false;
+      const ok = await ask((r.self ? "" : base(r.ip)) + "/gameday/panels?" + (teamup ? "teamup=" + teamup : "teamask=0"), 8000, { method: "POST" });
+      if (ok) r.me = Object.assign({}, r.me, { teamask: false }, teamup ? { teamup } : {});
       changed();
       return !!ok;
     },
