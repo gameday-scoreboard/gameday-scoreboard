@@ -451,7 +451,7 @@ const homeColleges = (state) => {
             <div class="pgsub" id="wxpLineSub">Bottom line</div>
             <div class="chips pgchips" id="wxpLineChips" role="group" aria-label="Bottom line"></div>
           </div>
-          <p class="hint">Your town goes to Open-Meteo for the forecast.</p>
+          <p class="hint">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now.</p>
         </div>
       </div>
     </div>
@@ -727,7 +727,7 @@ const homeColleges = (state) => {
               <option value="1">Sky</option><option value="2">Big picture</option><option value="3">Day ahead</option><option value="0">Take turns</option>
             </select></div>
             <p class="hint" id="wxRead" hidden></p>
-            <p class="hint">Your town goes to Open-Meteo for the forecast.</p>
+            <p class="hint">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now.</p>
           </div>
         </div>
       </div>

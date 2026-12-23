@@ -150,6 +150,9 @@
     },
     "weather_lookup": {
       "heap": 1046
+    },
+    "weather_stations": {
+      "heap": 1024
     }
   }
 }

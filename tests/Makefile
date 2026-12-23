@@ -31,6 +31,8 @@ TEST_PROGRAMS += build/test_saved_networks_slots
 TEST_PROGRAMS += build/test_golf_card
 # The other panels on the network (panels_near.h).
 TEST_PROGRAMS += build/test_panels_near
+# The weather now from airport weather stations (weather_station.h).
+TEST_PROGRAMS += build/test_weather_station
 
 # The tests run one at a time, after every program is built, even under
 # `make -j`. `make programs` builds them without running anything.
@@ -70,6 +72,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_flights_empty
 	./build/test_frame_bands
 	./build/test_weather_page
+	./build/test_weather_station
 	./build/test_weather_sky
 	./build/test_weather_big
 	./build/test_other_scores
@@ -379,6 +382,12 @@ build/test_weather_big: test_weather_big.cpp $(PARSER_OBJS) $(wildcard ../compon
 build/test_weather_page: test_weather_page.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_weather_page.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The weather now: the stations' reports, which one is used and when they are
+# read (weather_station.h).
+build/test_weather_station: test_weather_station.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_weather_station.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # The shape a panel starts in: the bench's built-as byte and Factory Reset (panel_shape.h).
 build/test_panel_shape: test_panel_shape.cpp ../components/panel_layout/panel_shape.h
