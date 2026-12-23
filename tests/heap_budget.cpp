@@ -6,12 +6,16 @@
 //   heap   the most bytes everything else held at once through operator new
 //          (the result vectors and strings), which on the panel come out of
 //          internal RAM. Lists on PsramAllocator (a scan's) count in neither.
+//   allocs how many blocks a repeat of the read takes through operator new. A
+//          game poll runs every few seconds, so each one is asked for and
+//          given back thousands of times a day; more than kMaxAllocs fails.
 // These are host figures (64-bit pointers, glibc), larger than the panel's,
 // and the same on every run of the same code, so CI can compare them with a
 // budget and with the base branch. scripts/size_budget.py reads the output.
 //   make -C tests heap
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <new>
 #include <sstream>
@@ -41,7 +45,9 @@ static const size_t kHead = alignof(std::max_align_t);
 struct Counter {
   size_t live = 0;
   size_t peak = 0;
+  size_t allocs = 0;  // how many blocks were asked for
   void add(size_t n) {
+    allocs++;
     live += n;
     if (live > peak)
       peak = live;
@@ -116,19 +122,49 @@ static std::string slurp(const std::string &path) {
 static int failures = 0;
 static bool first = true;
 
+// The most blocks a repeat of a read may take, two or three over what each
+// took on 2026-12-23. A read not listed here may take kFewAllocs.
+static const size_t kFewAllocs = 2;
+static const struct {
+  const char *name;
+  size_t max;
+} kMaxAllocs[] = {
+    {"scan_ncaa_live", 39}, {"scan_ncaa_day", 7},    {"scan_nba_day", 4},       {"scan_nhl_day", 6},
+    {"poll_ncaa_scoreboard", 8}, {"poll_nfl_event", 11}, {"poll_mlb_event", 9}, {"poll_nba_event", 9},
+    {"poll_nhl_event", 10}, {"poll_soccer_event", 17}, {"summary_nfl", 8},      {"summary_mlb", 228},
+    {"poll_golf", 15},      {"poll_golf_field", 38}, {"schedule_nfl", 5},
+};
+
+static size_t max_allocs(const char *name) {
+  for (const auto &m : kMaxAllocs)
+    if (strcmp(m.name, name) == 0)
+      return m.max;
+  return kFewAllocs;
+}
+
 // Runs one read with the input already in memory (the panel streams it, so
-// the input is not counted) and prints its two peaks.
+// the input is not counted) and prints its two peaks, then runs it again for
+// the block count: a poll fills the same game every time, so its strings
+// already have room by then.
 template<typename F> static void measure(const char *name, F read) {
   heap_count.reset();
   json_count.reset();
   size_t heap_before = heap_count.live, json_before = json_count.live;
   bool ok = read();
+  const size_t json = json_count.peak - json_before, heap = heap_count.peak - heap_before;
+  const size_t allocs_before = heap_count.allocs;
+  ok = read() && ok;
+  const size_t allocs = heap_count.allocs - allocs_before;
   if (!ok) {
     fprintf(stderr, "heap_budget: %s did not parse\n", name);
     failures++;
   }
-  printf("%s\n  \"%s\": {\"json\": %zu, \"heap\": %zu}", first ? "" : ",", name, json_count.peak - json_before,
-         heap_count.peak - heap_before);
+  if (allocs > max_allocs(name)) {
+    fprintf(stderr, "heap_budget: %s took %zu blocks of internal RAM, over its %zu (kMaxAllocs)\n", name, allocs,
+            max_allocs(name));
+    failures++;
+  }
+  printf("%s\n  \"%s\": {\"json\": %zu, \"heap\": %zu, \"allocs\": %zu}", first ? "" : ",", name, json, heap, allocs);
   first = false;
 }
 
@@ -154,8 +190,8 @@ static void event(const char *name, const std::string &file, Sport sport) {
   uint32_t team = (uint32_t) atol(doc["competitions"][0]["competitors"][0]["id"] | "0");
   doc.clear();
   doc.shrinkToFit();
+  GameSnapshot g;
   measure(name, [&] {
-    GameSnapshot g;
     return parse_event(json, sport, team, g, event_id);
   });
 }
