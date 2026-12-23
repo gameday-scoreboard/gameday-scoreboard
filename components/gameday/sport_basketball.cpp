@@ -129,7 +129,7 @@ void basketball_from_event(JsonObjectConst ev, GameSnapshot &s) {
 
 // "1st".."4th" in regulation (halves in college), then "OT", "2OT", ...
 static std::string period_label(const GameSnapshot &s) {
-  static const char *kOrdinals[] = {"1st", "2nd", "3rd", "4th"};
+  static const char *const kOrdinals[] = {"1st", "2nd", "3rd", "4th"};
   int reg = s.nba.regulation;
   if (s.period <= 0)
     return "";

@@ -631,7 +631,13 @@ void kickoff_label(char *out, size_t n, const struct tm &kick_local, const struc
 // needs the game's day uses noon Eastern instead: the same calendar day from
 // Hawaii to central Europe.
 inline int64_t tbd_day_epoch(int64_t placeholder) { return placeholder + 12 * 3600; }
-int64_t parse_iso8601_z(const std::string &s);
+// Reads the counts of a fixed layout into out: each run of digits is at most
+// as long as its digit in widths, with seps between them ("422" and "--" read
+// "2026-09-05"). Returns how many it read. In place of sscanf, whose engine
+// nothing else in the firmware links.
+int scan_counts(const char *s, const char *widths, const char *seps, int *out);
+int64_t parse_iso8601_z(const char *s);
+inline int64_t parse_iso8601_z(const std::string &s) { return parse_iso8601_z(s.c_str()); }
 // An HTTP Date header, "Sat, 17 Oct 2026 23:39:29 GMT" (the only form a
 // server may send), as a UTC epoch. 0 when it is anything else or outside
 // 2020 to 2099.

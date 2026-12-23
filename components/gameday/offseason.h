@@ -84,8 +84,8 @@ inline std::string clock_time_text(const struct tm &t) {
 
 // "Wed, Oct 15": under the time when no next game is known.
 inline std::string clock_date_text(const struct tm &t) {
-  static const char *kDays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
-  static const char *kMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  static const char *const kDays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+  static const char *const kMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
   char buf[24];
   snprintf(buf, sizeof(buf), "%s, %s %d", kDays[(t.tm_wday % 7 + 7) % 7], kMonths[(t.tm_mon % 12 + 12) % 12],
