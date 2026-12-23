@@ -51,7 +51,7 @@ The panel remembers up to five Wi-Fi networks, like your home, a phone hotspot a
 
 If it's the only saved network, the panel stays on it, and the device page says so before you confirm. It joins that network again after a restart and puts it back on the list, and adding another network puts it back on the list too, at the top. To take the panel off it, use [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi).
 
-A network saved on the hotspot's setup page goes on the list only once the panel joins it, in case its name or password was mistyped, and a new password for a saved network doesn't replace the one that worked until then. The panel tries it for a minute, then goes back to your saved networks, so a typo made while your router is down doesn't keep it off Wi-Fi once the router is back. If the panel restarts before it joins, it tries the new network or password first for a minute again, then goes back to your saved networks. A typo never shows on the device page or pushes a saved network off a full list.
+A network saved on the hotspot's setup page goes on the list only once the panel joins it, in case its name or password was mistyped, and a new password for a saved network doesn't replace the one that worked until then. The panel tries it for up to a minute, less if the network turns the password down twice, then goes back to your saved networks, so a typo made while your router is down doesn't keep it off Wi-Fi once the router is back. If the panel restarts before it joins, it tries the new network or password first for a minute again, then goes back to your saved networks. A typo never shows on the device page or pushes a saved network off a full list.
 
 When the list is full, adding a sixth network drops the one at the bottom. The panel always keeps one network to join, so forgetting the last one doesn't take it off Wi-Fi. If the app then gives it a wrong name or password, the panel goes back to that network. [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi) keeps the saved networks. Only [Factory reset](/using/buttons-and-resets/#factory-reset) clears them.
 
@@ -62,6 +62,8 @@ There are three ways to add a network:
 - **Add network on the device page**, while the panel is on Wi-Fi. Nothing gets reset. See [Add a network from the device page](#add-a-network-from-the-device-page) below.
 - **The Game Day app** finds the panel over Bluetooth and hands it the network and password. While the panel joins, it shows **Joining** and the network's name. See [The Game Day app](/get-started/the-app/).
 - **The panel's hotspot.** While it shows **Scan to set up**, the panel starts its own Wi-Fi network named **Game Day** and six letters and numbers, like **Game Day 2f6a70**. The screen shows the name. Join it from any phone or laptop and a setup page opens. Pick your Wi-Fi network, enter the password and save.
+
+The hotspot has no password on a new panel, or after [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi) or a [Factory reset](/using/buttons-and-resets/#factory-reset), so setup needs nothing typed. On a panel that lost its Wi-Fi it asks for one: see [When Wi-Fi drops](#when-wi-fi-drops).
 
 A network the panel joins through the app or the hotspot goes to the top of the list. The six characters in the hotspot's name are the same as in the panel's address, so two panels in one house are easy to tell apart. See [Set up your panel](/get-started/setup/).
 
@@ -100,9 +102,13 @@ The Android app gets **Add network** too.
 
 A short drop, like a mesh system moving the panel to another access point, doesn't show. After 10 seconds without Wi-Fi the panel covers the board with **Lost Wi-Fi**, the network's name and the QR code for the Game Day app, so a stale score isn't left up.
 
-- After 30 seconds, the panel turns Bluetooth back on so the Game Day app can reach it. A changed router password is the common case: open the app and give the panel the new password.
+- After 30 seconds, the panel turns Bluetooth back on so the Game Day app can reach it. A changed router password is the common case: press the top button once, then open the app and give the panel the new password.
+- The panel asks for that press so nobody nearby can move it onto their own network while your Wi-Fi is down. Its screen says **Press the top button** until you do, then **Scan to fix**. After the press, the app has 3 minutes to connect, and once it's connected there's no time limit. A short press here doesn't turn the screen off. On a DIY panel, press the board's **BOOT** button instead.
+- Setting up a new panel, or one after [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi), needs no press.
 - After a minute without its network, a panel that was on it earlier restarts itself once, to recover. It never restarts while the app is connected to it.
-- Without the app, join the panel's **Game Day** hotspot as above. It comes up within a few minutes of the panel losing Wi-Fi.
+- Without the app, press the top button and join the panel's **Game Day** hotspot as above. It comes up within a few minutes of the panel losing Wi-Fi, and after the press the screen takes turns showing its name and password: eight letters and numbers, like **pw K7MQ3XRD**. While the app is connected to the panel over Bluetooth, the screen leaves the password out, since the app doesn't need it.
+- The hotspot's page asks for the password of the network the panel lost, and says whether the panel can't see that network or can't join it. **Use a different network** lists the others in range. After **Save** the page stays open until the panel is **Back on** your network, or asks again if it **Couldn't join**. Each message is explained in [What the panel is telling you](/help/panel-messages/#on-the-hotspot-page).
+- The hotspot's password is new each time the panel loses its Wi-Fi or restarts, so one somebody saw last time doesn't work again. If your phone remembers the hotspot and can't join, forget that network on the phone, then join again with the password on the screen.
 
 When the network comes back, the panel rejoins and the board comes back by itself.
 

@@ -12,7 +12,8 @@
 // for Home Assistant (Power, Brightness, Firmware, WizMote...) and its
 // "Game Status" event, sent on every board update, is the cue to re-read the
 // state document.
-// Bundled with the team table by scripts/build_web.py, which defines
+// Bundled with panels.js, which finds the other panels on the network, and
+// the team table by scripts/build_web.py, which defines
 // TEAMS = [[league, espnId, abbr, name], ...], TZS = [[name, iana], ...] and
 // HOME, the home teams table (firmware/web/home_teams.json without its about).
 
@@ -123,7 +124,10 @@ const homeColleges = (state) => {
   <div class="wrap">
     <header class="top">
       <h1 id="devname">connecting</h1>
-      <div class="gonepill" id="gonePill" hidden>Not answering</div>
+      <div class="topend">
+        <div class="gonepill" id="gonePill" hidden>Not answering</div>
+        <button class="panspill" id="pansPill" aria-haspopup="dialog" hidden><svg class="cico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="6" rx="1.5"/><rect x="13" y="4" width="8" height="6" rx="1.5"/><rect x="3" y="14" width="8" height="6" rx="1.5"/><rect x="13" y="14" width="8" height="6" rx="1.5"/></svg><span></span></button>
+      </div>
     </header>
     <nav class="tabbar" role="tablist" aria-label="Sections">
       <button role="tab" id="tab-board" data-tab="board" aria-controls="pane-board" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h5v-5.5h3V20h5V9.5"/></svg><span>Home</span></button>
@@ -160,6 +164,13 @@ const homeColleges = (state) => {
       <div class="splash" id="splash"></div>
     </section>
     <div class="pagestatus" id="pageStatus" hidden><i></i><span></span></div>
+    <section class="teamoffer" id="teamOffer" aria-labelledby="toTitle" hidden>
+      <div class="toshots" id="toShots"></div>
+      <h2 id="toTitle"></h2>
+      <p class="hint" id="toText" role="status"></p>
+      <div id="toPicks"></div>
+      <div class="actions" id="toActs"></div>
+    </section>
     <div class="boardctl">
       <div id="quickCtls"></div>
       <div class="actions" id="quickActions"></div>
@@ -209,7 +220,7 @@ const homeColleges = (state) => {
             <div class="pgsub" id="wxpLineSub">Bottom line</div>
             <div class="chips pgchips" id="wxpLineChips" role="group" aria-label="Bottom line"></div>
           </div>
-          <p class="hint">Your town goes to Open-Meteo for the forecast.</p>
+          <p class="hint">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now and, in the US, to the National Weather Service for the days ahead.</p>
         </div>
       </div>
     </div>
@@ -268,7 +279,7 @@ const homeColleges = (state) => {
           <div class="ctl"><label>Jump to the action<small>Jumps to the big moments when two favorites play at once.</small></label><button class="sw" data-set="jump" aria-label="Jump to the action"></button></div>
           <div class="ctl"><label>Score banner<small>Shows scores from your other favorites along the bottom.</small></label><button class="sw" data-set="banner" aria-label="Score banner"></button></div>
           <div id="favCtls"></div>
-          <button class="btn" id="favAdd">Add a favorite</button>
+          <button class="btn" id="favAdd" disabled>Add a favorite</button>
         </div>
       </div>
       <div class="card">
@@ -276,7 +287,7 @@ const homeColleges = (state) => {
         <div class="cbody">
           <p class="hint">Groups of favorites and sports you can switch between.</p>
           <div id="listCtls"></div>
-          <div class="actions" id="listActions"><button class="btn" id="listAdd">New playlist</button></div>
+          <div class="actions" id="listActions"><button class="btn" id="listAdd" disabled>New playlist</button></div>
         </div>
       </div>
       <div class="card">
@@ -306,6 +317,25 @@ const homeColleges = (state) => {
           <div class="stepper" id="liveCollideRow" hidden><label for="liveCollide">Two favorites at once</label><select id="liveCollide">
             <option value="0">Stick with the higher team</option><option value="1">Alternate</option>
           </select></div>
+          </div>
+        </div>
+      </div>
+      <div class="card" id="teamCard" hidden>
+        <h2>Team up</h2>
+        <div class="cbody">
+          <p class="hint">Got two or more Game Day panels on this Wi-Fi? They can work as a team. Turn it on at each one.</p>
+          <div class="ctl"><label for="teamUp">Together, they<small>Split the games: no two show the same live game. Same games: each picks as it would alone. Either way, a touchdown, home run, goal or win of a favorite runs from one to the next.</small></label><select id="teamUp">
+            <option value="off">Off</option><option value="split">Split the games</option><option value="same">Same games</option>
+          </select></div>
+          <div id="teamOn" hidden>
+            <p class="hint" id="teamNone">No other panel heard yet. Turn Team up on there too. If it is on, the Wi-Fi may be keeping them apart.</p>
+            <div id="teamList" aria-live="off"></div>
+            <label class="fl" for="teamWord">Team word<small>Optional, for Wi-Fi you share with neighbors or other bars. Only panels with the same word team up.</small></label>
+            <div id="teamWordNew">
+              <input type="text" id="teamWord" class="field" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <div class="actions"><button class="btn primary" id="teamWordSave">Save</button></div>
+            </div>
+            <div class="ctl" id="teamWordSet" hidden><label>Team word saved</label><button class="btn" id="teamWordClear">Clear</button></div>
           </div>
         </div>
       </div>
@@ -372,6 +402,18 @@ const homeColleges = (state) => {
     <div class="group">
     <h2 class="grouph">During a game</h2>
     <div class="grid">
+      <div class="card" id="gamesCard" hidden>
+        <h2>Games on screen</h2>
+        <div class="cbody">
+          <p class="hint">Puts two or four games on the panel together while more than one is on.</p>
+          <div class="ctl"><label for="games">How many games<small>Your favorites first, then the closest games. With one game on, the panel looks as it always does.</small></label><select id="games">
+            <option value="1">One game</option><option value="2">Two games</option><option value="4">Four games</option>
+          </select></div>
+          <div class="ctl" id="gamesLookRow" hidden><label for="gamesLook">Look<small id="gamesLookHint"></small></label><select id="gamesLook">
+            <option value="0">Hot seat</option><option value="1">Color wall</option><option value="2">Every field</option>
+          </select></div>
+        </div>
+      </div>
       <div class="card">
         <h2>Ticker</h2>
         <div class="cbody">
@@ -454,7 +496,7 @@ const homeColleges = (state) => {
               <option value="1">Sky</option><option value="2">Big picture</option><option value="3">Day ahead</option><option value="0">Take turns</option>
             </select></div>
             <p class="hint" id="wxRead" hidden></p>
-            <p class="hint">Your town goes to Open-Meteo for the forecast.</p>
+            <p class="hint">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now and, in the US, to the National Weather Service for the days ahead.</p>
           </div>
         </div>
       </div>
@@ -593,6 +635,7 @@ const homeColleges = (state) => {
           </div>
           <div class="ctl" style="margin-top:8px"><label>Address</label><span class="val" id="ip"></span></div>
           <div class="ctl"><label>Name</label><span class="val" id="hostname"></span></div>
+          <div class="ctl" id="pansRow" hidden><label>Your panels<small id="pansHint"></small></label><button class="btn" id="pansOpen" aria-haspopup="dialog">Show</button></div>
           <div class="actions" id="actions"></div>
           <div class="fw" id="fw" hidden>
             <div class="fwline"><span id="fwText">Firmware</span><button class="btn primary" id="fwInstall" hidden>Install</button></div>
@@ -762,7 +805,7 @@ const homeColleges = (state) => {
       </div>
       <div class="card dangercard">
         <div class="cbody">
-          <p class="hint">Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. Factory reset erases every setting and the saved networks.<span id="resetLib" hidden> It keeps the pictures on the Pictures tab; to clear those too, delete them there first.</span></p>
+          <p class="hint">Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. Factory reset erases every setting, the saved networks and your pictures, so keep your own copies of those.</p>
           <div class="actions" id="resetActions"></div>
         </div>
       </div>
@@ -796,6 +839,21 @@ const homeColleges = (state) => {
       </div>
       <div class="favcount" id="favCount" role="status" hidden></div>
       <div class="tiles" id="tiles" role="tabpanel"></div>
+    </div>
+  </div>
+  <div class="modal" id="pansModal" role="dialog" aria-modal="true" aria-labelledby="pansTitle">
+    <div class="sheet pans-sheet">
+      <div class="panshead">
+        <div><h2 id="pansTitle">Your panels</h2><p class="hint" id="pansSub"></p></div>
+        <button class="btn" id="pansAll" hidden></button>
+        <button class="btn primary" id="pansClose">Done</button>
+      </div>
+      <div class="pans" id="pansList" role="list"></div>
+      <div class="ctl" id="pansTeam" hidden><label>Team up<small>Each shows a different live game, and they celebrate together. More on the Teams tab.</small></label><button class="sw" id="pansTeamSw" aria-label="Team up"></button></div>
+      <div class="pansfoot">
+        <p class="hint" id="pansStatus" role="status"></p>
+        <button class="btn" id="pansScan">Search the whole network</button>
+      </div>
     </div>
   </div>
   <div class="modal" id="ideasModal" role="dialog" aria-modal="true" aria-labelledby="ideasTitle">
@@ -886,11 +944,13 @@ const homeColleges = (state) => {
   let curPane = "";
   // What a tab does when it opens: the Pictures tab builds its grid then.
   const paneOpens = {};
+  let offerLeft = null;  // Team up's card goes once it has said its piece
   const showPane = (k) => {
     if (k === "customize") k = "display";
     if (!paneTabs.some((b) => b.dataset.tab === k && !b.hidden)) k = "board";
     if (k === curPane) return;
     curPane = k;
+    if (offerLeft) offerLeft();
     for (const b of paneTabs) {
       const on = b.dataset.tab === k;
       b.setAttribute("aria-selected", String(on));
@@ -915,7 +975,10 @@ const homeColleges = (state) => {
     };
   });
   // The Pictures tab shows once the library answers, so the address keeps the ask.
-  let askedPane = location.hash.slice(1);
+  // A link from another panel's page carries the panels it knows after the
+  // tab, "#device;p=192.168.1.20,192.168.1.21" (panels.js link).
+  const [askedTab, askedPans] = location.hash.slice(1).split(";p=");
+  let askedPane = askedTab;
   showPane(askedPane);
 
   // ---- helpers ---------------------------------------------------------
@@ -988,7 +1051,7 @@ const homeColleges = (state) => {
     best: (v) => v === "1",
     bootaddr: (v) => v === "1", today: (v) => v === "1", jump: (v) => v === "1", banner: (v) => v === "1", favtake: (v) => v === "1",
     countdown: (v) => v === "1", top25: (v) => v === "1", news: (v) => v === "1", gameleaders: (v) => v === "1",
-    field: (v) => v === "1", winbar: (v) => v === "1", records: String, autoupd: (v) => v === "1", beta: (v) => v === "1",
+    field: (v) => v === "1", winbar: (v) => v === "1", records: String, teamup: String, teamask: (v) => v === "1", autoupd: (v) => v === "1", beta: (v) => v === "1",
     // "next:0,clock:1" onto the list the page shows: the cards named change, the rest stay.
     cards: (v) => {
       const pairs = new Map(v.split(",").map((p) => p.split(":")));
@@ -1008,7 +1071,7 @@ const homeColleges = (state) => {
     ufccards: String, ufcfighters: String,
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(), f1look: Number,
     live: (v) => v.split(",").filter(Boolean),
-    livesp: String,
+    livesp: String, games: Number, gameslook: Number,
     // An athlete's name rides after the id; a list sent without one keeps the name the panel has.
     favs: (v) => v.split(",").filter(Boolean).map((k) => {
       const r = ref(k);
@@ -1227,9 +1290,29 @@ const homeColleges = (state) => {
       setTimeout(() => { throw e; });
     }
   };
+  // The panel's last answer carried its settings: false until the first one,
+  // and for one from a panel that just started (fetchState).
+  const settingsRead = () => !!D && D.mode !== undefined;
+  // A dropdown, number, slider, time or day box with the focus, which a
+  // redraw skips; null for anything else.
+  const focusedBox = () => {
+    const a = document.activeElement;
+    return a && a.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") ? a : null;
+  };
   // also: settings the panel changes by itself for this post, held the same
   // way but not posted.
   const setGD = (params, also) => {
+    // Favorites and playlists post whole, so one added to a list not read yet
+    // would replace the panel's list with itself.
+    if (!settingsRead()) {
+      toast("Still reading the panel's settings. Try again in a moment.");
+      // The box gives up the focus, so the read puts the panel's value in it.
+      // The cards with a signature forget it, or they'd skip that redraw.
+      const box = focusedBox();
+      if (box) box.blur();
+      listSig = fxSig = remoteSig = "";
+      return Promise.resolve(false);
+    }
     const from = document.activeElement;
     const mine = {};
     const hold = Object.assign({}, also, params);
@@ -1257,8 +1340,7 @@ const homeColleges = (state) => {
         // a choice (a number box after Enter, a slider, time or day box after
         // a change). So the box this came from gives it up for the redraw, or
         // it would keep what the panel never got.
-        const box = from === document.activeElement
-          && from.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") && from;
+        const box = from === document.activeElement && focusedBox();
         if (box) box.blur();
         // The playlist, effect playlist and remote cards redraw only when
         // their signature changes, and they skipped the redraw the tap made
@@ -1622,8 +1704,8 @@ const homeColleges = (state) => {
     b.onclick = () => {
       const cur = S ? String(S.mode || 0) : "";
       if (cur === b.dataset.mode || (b.dataset.mode === "5" && isLive(cur))) return;
-      setGD({ mode: b.dataset.mode });
-      toast(b.firstChild.textContent);  // the name, not its line underneath
+      const name = b.firstChild.textContent;  // not its line underneath
+      setGD({ mode: b.dataset.mode }).then((ok) => { if (ok) toast(name); });
     };
   });
   // Switch every's steps, in seconds (startup.h kRotateSecondSteps, then 1 to 30 minutes).
@@ -1651,6 +1733,40 @@ const homeColleges = (state) => {
   celebrateSelect.onchange = () => setGD({ celebrate: celebrateSelect.value });
   const recordsSelect = $("#records");
   recordsSelect.onchange = () => setGD({ records: recordsSelect.value });
+  // Team up (components/gameday/team_up.h). The word goes to the panel and
+  // nowhere else: the state only says whether one is set.
+  const teamUp = $("#teamUp");
+  const teamWordBox = $("#teamWord");
+  teamUp.onchange = () => setGD({ teamup: teamUp.value });
+  const postTeamWord = () => {
+    const v = teamWordBox.value.trim();
+    if (!v) return;
+    if (!/^[ -~]*$/.test(v)) return toast("The team word can only have plain letters, numbers and signs.");
+    teamWordBox.value = "";
+    setGD({ teamword: v }).then((ok) => { if (ok) toast("Team word saved"); });
+  };
+  $("#teamWordSave").onclick = postTeamWord;
+  teamWordBox.onkeydown = (e) => { if (e.key === "Enter") postTeamWord(); };
+  $("#teamWordClear").onclick = () => setGD({ teamword: "" }).then((ok) => { if (ok) toast("Team word cleared"); });
+  const renderTeamUp = () => {
+    // Firmware without Team up sends no teamup key.
+    $("#teamCard").hidden = S.teamup === undefined;
+    if (S.teamup === undefined) return;
+    if (document.activeElement !== teamUp) teamUp.value = S.teamup;
+    const team = S.team || [];
+    $("#teamOn").hidden = S.teamup === "off";
+    $("#teamNone").hidden = team.length > 0;
+    const list = $("#teamList");
+    list.textContent = "";
+    for (const p of team) {
+      const row = el("div", "ctl");
+      row.append(el("label", null, p.name), el("span", "teamgame", p.game || "No live game"));
+      list.append(row);
+    }
+    $("#teamWordNew").hidden = !!S.teamword_set;
+    $("#teamWordSet").hidden = !S.teamword_set;
+    renderOffer();
+  };
   // The first favorite's score show, or the panel's own with none; a no comes back as a toast.
   $("#celebTry").onclick = () => {
     const first = ((S && S.favs) || []).find((f) => f && f.id && !f.btn);
@@ -1669,6 +1785,16 @@ const homeColleges = (state) => {
   // Live games' Favorites take over uses the same rule.
   const liveCollide = $("#liveCollide");
   liveCollide.onchange = () => setGD({ collide: liveCollide.value });
+  const gamesSelect = $("#games");
+  gamesSelect.onchange = () => setGD({ games: gamesSelect.value });
+  const gamesLook = $("#gamesLook");
+  gamesLook.onchange = () => setGD({ gameslook: gamesLook.value });
+  // games_feed.h GamesLook, in its order
+  const GAMES_LOOKS = [
+    "The game to watch is big and has the full board. A game that scores takes its place.",
+    "Every game the same size, in its teams' colors with big scores.",
+    "Every game the same size, over its own field, court or rink.",
+  ];
   fillRotate(favRotate);
   favRotate.onchange = () => setGD({ rotsec: favRotate.value });
   // Leagues Live mode follows. An old football live mode reads as its leagues.
@@ -1687,8 +1813,7 @@ const homeColleges = (state) => {
   const noFavs = () => !(S.favs || []).some((t) => t && t.id && !t.btn);
   const everyAuto = () => liveAuto() && noFavs();
   $("#liveAuto").onclick = () => {
-    setGD({ live: "" });
-    toast("Leagues follow your favorites");
+    setGD({ live: "" }).then((ok) => { if (ok) toast("Leagues follow your favorites"); });
   };
   const everyText = (s) => (s < 60 ? s + " seconds" : s > 60 ? s / 60 + " minutes" : "minute");
   const renderLiveBar = () => {
@@ -1785,10 +1910,21 @@ const homeColleges = (state) => {
     if (document.activeElement !== celebrateSelect) celebrateSelect.value = String(S.celebrate === undefined ? 2 : S.celebrate);
     // Firmware without the setting sends no records key: it shows them always.
     if (document.activeElement !== recordsSelect) recordsSelect.value = S.records || "always";
+    renderTeamUp();
     if (document.activeElement !== collideSelect) {
       collideSelect.value = String(S.collide || 0);
       showFavRotate();
     }
+    // A single 64x64 panel has room for one game, and firmware without the
+    // setting sends no games key.
+    $("#gamesCard").hidden = S.games === undefined || (S.panels || 1) < 2;
+    if (document.activeElement !== gamesSelect) gamesSelect.value = String(S.games || 1);
+    $("#gamesLookRow").hidden = S.gameslook === undefined || (S.games || 1) < 2;
+    if (document.activeElement !== gamesLook) gamesLook.value = String(S.gameslook || 0);
+    // On 128x64 Every field has room for two (games_field.h games_field_draw)
+    $("#gamesLookHint").textContent = S.gameslook === 2 && (S.panels || 1) < 4 && (S.rows || 1) < 2
+      ? "Two games over their own field, court or rink. Three or four get a line each, with big scores."
+      : GAMES_LOOKS[S.gameslook || 0] || "";
     $("#liveCollideRow").hidden = !S.favtake;
     if (document.activeElement !== liveCollide) liveCollide.value = String(S.collide || 0);
     if (favs) {
@@ -2094,7 +2230,7 @@ const homeColleges = (state) => {
     if (!w.place) return;
     read.hidden = false;
     if (w.read_s !== undefined) {
-      read.textContent = `Read ${ago(w.read_s)}: ${w.temp}°${w.unit || "F"}, ${w.cond ? w.cond.toLowerCase() + ", " : ""}high ${w.hi}, low ${w.lo}.`;
+      read.textContent = `Read ${ago(w.read_s)}: ${w.temp}°${w.unit || "F"}, ${w.cond ? w.cond.toLowerCase() + ", " : ""}high ${w.hi}, low ${w.lo}.${wxFrom(w)}`;
       if (w.held) read.textContent += " The next read waits for the game to end.";
       else if (w.read !== 200 && w.read !== -1) read.textContent += ` The last read failed${retry}.`;
     } else if (w.held) {
@@ -2321,6 +2457,11 @@ const homeColleges = (state) => {
     if (await setGD({ town })) townSaidYes = town;
     renderPageSetup();
   };
+  // Whose forecast days they are; "" on firmware from before it said.
+  const wxFrom = (w) => w.src === "nws" ? " Forecast from the National Weather Service."
+    : w.src !== "open-meteo" ? ""
+    : w.nws === undefined || w.nws === 200 || w.nws === 404 ? " Forecast from Open-Meteo."
+    : " Forecast from Open-Meteo, since the National Weather Service didn't answer.";
   // The page's town line and the strip under the board, in words.
   const wxAgo = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "1 min ago" : mins(s) + " min ago");
   // A town with no place yet, in the town box's own tests: -1 is a lookup
@@ -3640,6 +3781,7 @@ const homeColleges = (state) => {
   };
   const renderSettings = () => {
     if (!S) return;
+    $("#favAdd").disabled = $("#listAdd").disabled = !settingsRead();
     document.querySelectorAll(".sw[data-set]").forEach((sw) => setOn(sw, !!S[sw.dataset.set], "aria-checked"));
     favSlots = (S.favs || []).map(refKey);
     btnKeys = (S.favs || []).filter((f) => f && f.id && f.btn).map(refKey);
@@ -3940,8 +4082,8 @@ const homeColleges = (state) => {
     picAdded = true;
   };
   // Display's What plays when, on a panel with a picture library: when the
-  // library's pictures come up, read only. They play in the picture card's
-  // turns between games; each is changed on the Pictures tab.
+  // library's pictures come up, a row for each rule with pictures, read
+  // only. Each rule is changed on its picture's sheet, in one place.
   const renderWhen = () => {
     $("#whenGroup").hidden = !libOn();
     if (!libOn()) return;
@@ -3949,22 +4091,35 @@ const homeColleges = (state) => {
     host.textContent = "";
     const items = L.items || [];
     const card = (S.cards || []).find((c) => c.id === "picture");
-    const row = el("div", "ctl");
-    const label = el("label", "", items.length ? "Between games" : "No pictures yet");
-    const names = items.map((it) => it.n).join(", ");
-    label.appendChild(el("small", "", !items.length ? "Add them on the Pictures tab."
-      : card && !card.on ? "Off: " + names + ". Turn on Show between games on the Pictures tab."
-        : msgHolds() ? names + ". The message card holds the board between games, so they wait for it."
-          : names));
-    // One picture opens its sheet; several open the tab.
-    const open = el("button", "linkbtn", "Open");
-    open.onclick = () => {
-      if (items.length === 1) return libSheet(items[0].id);
-      showPane("pictures");
-      window.scrollTo(0, 0);
+    const row = (title, list, text) => {
+      const r = el("div", "ctl");
+      const label = el("label", "", title);
+      label.appendChild(el("small", "", text));
+      r.appendChild(label);
+      // One picture opens its sheet; several open the tab.
+      if (list.length) {
+        const open = el("button", "linkbtn", "Open");
+        open.onclick = () => {
+          if (list.length === 1) return libSheet(list[0].id);
+          showPane("pictures");
+          window.scrollTo(0, 0);
+        };
+        r.appendChild(open);
+      }
+      host.appendChild(r);
     };
-    row.append(label, open);
-    host.appendChild(row);
+    if (!items.length) return row("No pictures yet", [], "Add them on the Pictures tab.");
+    // The rules that take the picture card's turns wait for its switch and the message card.
+    const turns = (names) => card && !card.on ? "Off: " + names + ". Turn on Show between games on the Pictures tab."
+      : msgHolds() ? names + ". The message card holds the board between games, so they wait for it." : names;
+    const between = items.filter((it) => libRules(it) & 1);
+    if (between.length) row("Between games", between, turns(between.map((it) => it.n).join(", ")));
+    const morning = items.filter((it) => libRules(it) & (L.rules || 1) & 4);
+    if (morning.length) row("Game day morning", morning, turns(morning.map((it) => it.n).join(", ")));
+    const dated = items.filter((it) => libRules(it) & 16).sort((x, y) => x.m - y.m || x.d - y.d);
+    if (dated.length) row("On a date", dated, turns(dated.map((it) => libDate(it) + ": " + it.n).join(", ")));
+    const idle = items.filter((it) => !(libRules(it) & (L.rules || 1)));
+    if (idle.length) row("Not playing", idle, idle.map((it) => it.n).join(", ") + ". Only Show now puts them up.");
   };
   let picShown = null;
   const renderPics = () => {
@@ -4081,6 +4236,23 @@ const homeColleges = (state) => {
   let libPick = null;    // Select mode: the ids picked, null outside it
   let libGridKey = "";   // what the grid's tiles show, so the same list isn't built again
   const libOn = () => !!(L && L.present);
+  // When a picture plays: its rules, switches in the list's r. The panel
+  // says which it plays in the list's rules; firmware older than rules
+  // plays every picture between games.
+  const LIB_RULES = [
+    { bit: 1, name: "Between games", hint: "Takes turns with your cards between games." },
+    { bit: 4, name: "Game day morning", hint: "Takes turns from 6 AM to noon on a day one of your favorites plays, until kickoff." },
+    { bit: 16, name: "On a date", hint: "Has every turn between games that day, each year." },
+  ];
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const libRules = (it) => (it.r === undefined ? 1 : it.r);
+  const libDate = (it) => MONTHS[it.m - 1] + " " + it.d;
+  // A tile's line: the rules it plays by, or Not playing.
+  const libPlays = (it) => {
+    const r = libRules(it) & (L.rules || 1);
+    const said = LIB_RULES.filter((x) => r & x.bit).map((x) => (x.bit === 16 ? libDate(it) : x.name));
+    return said.length ? said.join(", ") : "Not playing";
+  };
   const libMB = (b) => (b / 1048576).toFixed(1) + " MB";
   const plural = (n, one) => n + " " + one + (n === 1 ? "" : "s");
   const libNote = (t) => { $("#libNote").textContent = t; $("#libNote").hidden = !t; };
@@ -4110,7 +4282,6 @@ const homeColleges = (state) => {
     }
     if ($("#libNote").textContent === LIB_STALE) libNote("");
     $("#tab-pictures").hidden = !L;
-    $("#resetLib").hidden = !L;
     if (L && askedPane === "pictures" && curPane === "board") showPane("pictures");
     askedPane = "";
     if (!L && curPane === "pictures") showPane("board");
@@ -4138,7 +4309,7 @@ const homeColleges = (state) => {
     // sends one at a time, so the tiles wait for the tab: a page open on Home
     // asks for none, and the panel stays free to answer its saves.
     if (curPane !== "pictures") return;
-    const key = JSON.stringify([items.map((it) => [it.id, it.n, it.k, it.f]), libPick && [...libPick]]);
+    const key = JSON.stringify([items.map((it) => [it.id, it.n, libPlays(it)]), libPick && [...libPick]]);
     if (key === libGridKey) return;
     libGridKey = key;
     const grid = $("#libGrid");
@@ -4152,8 +4323,7 @@ const homeColleges = (state) => {
       img.src = "/gameday/library?file=" + it.id;
       img.alt = "";
       pic.appendChild(img);
-      const what = it.k === "gif" && it.f > 1 ? "GIF, " + it.f + " frames" : it.k.toUpperCase();
-      tile.append(pic, el("span", "libname", it.n), el("small", "libwhat", what));
+      tile.append(pic, el("span", "libname", it.n), el("small", "libwhat", libPlays(it)));
       if (libPick) {
         const on = libPick.has(it.id);
         tile.setAttribute("role", "checkbox");
@@ -4179,8 +4349,7 @@ const homeColleges = (state) => {
   };
   $("#libSelect").onclick = () => { libPick = libPick ? null : new Set(); libRender(); };
   $("#libSelDone").onclick = () => { libPick = null; libRender(); };
-  // The whole library at once, to clear it before the panel goes to someone
-  // else: Factory Reset keeps the pictures.
+  // The whole library at once, to clear it without a Factory Reset.
   $("#libAll").onclick = () => {
     const items = (L && L.items) || [];
     libPick = libPick && libPick.size === items.length ? new Set() : new Set(items.map((it) => it.id));
@@ -4215,25 +4384,72 @@ const homeColleges = (state) => {
     document.body.appendChild(sh);
     return [sh, close, (k) => sh.querySelector("[data-" + k + "]")];
   };
-  // One picture: its name, Show now and Delete.
+  // One picture: its name, Show now, when it plays and Delete.
   const libSheet = (id) => {
     let it = L.items.find((x) => x.id === id);
+    const rules = LIB_RULES.filter((x) => (L.rules || 0) & x.bit);
     const [, close, q] = libLayer("Picture", `<div class="lhead"><h3>Picture</h3><button class="btn" data-x>Done</button></div>
       <div class="libimg big" style="--ar:${$("#libGrid").style.getPropertyValue("--ar") || "2/1"}"><img alt="" src="/gameday/library?file=${id}"></div>
+      <p class="hint" data-kind></p>
       <label class="fl">Name<input class="field" maxlength="31" data-n></label>
-      <div class="actions"><button class="btn primary" data-play>Show now</button><button class="btn danger" data-del>Delete</button></div>`);
+      <div class="actions"><button class="btn primary" data-play>Show now</button></div>
+      <div data-rules${rules.length ? "" : " hidden"}><div class="sub">When it plays</div>${rules.map((x) => `<div class="ctl"><label>${x.name}<small>${x.hint}</small></label><button class="sw" role="switch" data-r${x.bit} aria-label="${x.name}"></button></div>`
+        + (x.bit === 16 ? `<div class="ctl" data-drow><label>Date</label><span><select data-m aria-label="Month"></select> <select data-d aria-label="Day"></select></span></div>` : "")).join("")}
+      <p class="hint" data-none>Not playing: it comes up only when you tap Show now.</p></div>
+      <div class="actions"><button class="btn danger" data-del>Delete</button></div>`);
     q("x").onclick = close;
-    q("n").value = it.n;
-    q("n").onchange = async () => {
+    q("kind").textContent = it.k === "gif" && it.f > 1 ? "GIF, " + it.f + " frames" : it.k.toUpperCase();
+    if (q("m")) MONTHS.forEach((m, i) => q("m").appendChild(new Option(m, i + 1)));
+    const sync = () => {
+      it = (L && L.items.find((x) => x.id === id)) || it;
+      if (document.activeElement !== q("n")) q("n").value = it.n;
+      for (const x of rules) setOn(q("r" + x.bit), !!(libRules(it) & x.bit), "aria-checked");
+      q("none").hidden = !!(libRules(it) & (L.rules || 0));
+      if (!q("m")) return;
+      q("drow").hidden = !(libRules(it) & 16);
+      const m = it.m || new Date().getMonth() + 1;
+      q("m").value = String(m);
+      const days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+      q("d").textContent = "";
+      for (let i = 1; i <= days; i++) q("d").appendChild(new Option(i, i));
+      q("d").value = String(Math.min(days, it.d || new Date().getDate()));
+    };
+    // A change goes to the panel and the sheet shows what it kept. A saved
+    // rule is kept on the sheet even when the list doesn't come back after it.
+    const save = async (change) => {
+      const j = await libPost(qs(Object.assign({ set: id }, change)));
+      toast(j.error || "Saved");
+      if (!j.error) {
+        if (change.r !== undefined) it.r = change.r;
+        if (change.m !== undefined) Object.assign(it, { m: change.m, d: change.d });
+      }
+      await libLoad();
+      sync();
+    };
+    q("n").onchange = () => {
       const n = q("n").value.trim();
       if (!n || n === it.n) { q("n").value = it.n; return; }
-      const j = await libPost(qs({ set: id, name: n }));
-      toast(j.error || "Saved");
-      await libLoad();
-      it = (L && L.items.find((x) => x.id === id)) || it;
-      q("n").value = it.n;
+      save({ name: n });
     };
     q("n").onkeydown = (ev) => { if (ev.key === "Enter") q("n").blur(); };
+    for (const x of rules) {
+      q("r" + x.bit).onclick = () => {
+        const r = libRules(it) ^ x.bit;
+        // On a date starts on today until another day is picked.
+        if (x.bit === 16 && r & 16 && !it.d) {
+          const now = new Date();
+          return save({ r, m: now.getMonth() + 1, d: now.getDate() });
+        }
+        save({ r });
+      };
+    }
+    if (q("m")) {
+      q("m").onchange = () => {
+        const days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][Number(q("m").value) - 1];
+        save({ m: Number(q("m").value), d: Math.min(days, Number(q("d").value)) });
+      };
+      q("d").onchange = () => save({ m: Number(q("m").value), d: Number(q("d").value) });
+    }
     q("play").onclick = async () => {
       const j = await libPost("play=" + id);
       toast(j.error || "Showing on the panel");
@@ -4246,6 +4462,7 @@ const homeColleges = (state) => {
       close();
       libLoad();
     };
+    sync();
     q("x").focus();
   };
   // The biggest picture this panel shows: its shape, within the library's limit.
@@ -4566,7 +4783,7 @@ const homeColleges = (state) => {
     };
     make();
   };
-  libLoad(2);
+  const libRead = libLoad(2);
 
   // ---- game events: the heads-up and the webhook ---------------------------------
   const evSeen = { hook: null, pregame: null };
@@ -5566,15 +5783,29 @@ const homeColleges = (state) => {
   // Browsers report an IANA zone; the device's list carries one IANA name per
   // entry plus a few common aliases here. Same-zone cities all map to the
   // same POSIX rule, so a near match is still the right choice. Every alias
-  // points at a zone in the list (tests/test_parse.cpp checks it).
+  // points at a zone in the list, and every US zone, by its older names too
+  // (Chrome says America/Indianapolis), at one that keeps the same time
+  // (tests/test_parse.cpp checks both).
   const TZ_ALIASES = {
     "America/Detroit": "America/New_York", "America/Toronto": "America/New_York", "America/Indiana/Indianapolis": "America/New_York",
     "America/Kentucky/Louisville": "America/New_York", "America/Montreal": "America/New_York", "America/Nassau": "America/New_York",
+    "America/Indianapolis": "America/New_York", "America/Louisville": "America/New_York", "America/Fort_Wayne": "America/New_York",
+    "America/Indiana/Marengo": "America/New_York", "America/Indiana/Petersburg": "America/New_York", "America/Indiana/Vevay": "America/New_York",
+    "America/Indiana/Vincennes": "America/New_York", "America/Indiana/Winamac": "America/New_York", "America/Kentucky/Monticello": "America/New_York",
+    "US/Eastern": "America/New_York", "US/East-Indiana": "America/New_York", "US/Michigan": "America/New_York", "EST5EDT": "America/New_York",
     "America/Winnipeg": "America/Chicago", "America/Indiana/Knox": "America/Chicago", "America/Menominee": "America/Chicago",
     "America/North_Dakota/Center": "America/Chicago", "America/Matamoros": "America/Chicago", "America/Ojinaga": "America/Chicago",
+    "America/North_Dakota/Beulah": "America/Chicago", "America/North_Dakota/New_Salem": "America/Chicago",
+    "America/Indiana/Tell_City": "America/Chicago", "America/Knox_IN": "America/Chicago",
+    "US/Central": "America/Chicago", "US/Indiana-Starke": "America/Chicago", "CST6CDT": "America/Chicago",
     "America/Edmonton": "America/Denver", "America/Boise": "America/Denver", "America/Ciudad_Juarez": "America/Denver",
+    "America/Shiprock": "America/Denver", "Navajo": "America/Denver", "US/Mountain": "America/Denver", "MST7MDT": "America/Denver",
+    "US/Arizona": "America/Phoenix", "MST": "America/Phoenix",
     "America/Vancouver": "America/Los_Angeles", "America/Tijuana": "America/Los_Angeles",
+    "US/Pacific": "America/Los_Angeles", "PST8PDT": "America/Los_Angeles",
     "America/Juneau": "America/Anchorage", "America/Sitka": "America/Anchorage", "America/Nome": "America/Anchorage",
+    "America/Metlakatla": "America/Anchorage", "America/Yakutat": "America/Anchorage", "US/Alaska": "America/Anchorage",
+    "US/Hawaii": "Pacific/Honolulu", "HST": "Pacific/Honolulu",
     "Europe/Dublin": "Europe/London", "Europe/Paris": "Europe/Berlin", "Europe/Madrid": "Europe/Berlin", "Europe/Rome": "Europe/Berlin",
     "Europe/Amsterdam": "Europe/Berlin", "Europe/Brussels": "Europe/Berlin", "Europe/Vienna": "Europe/Berlin", "Europe/Zurich": "Europe/Berlin",
     "Europe/Stockholm": "Europe/Berlin", "Europe/Oslo": "Europe/Berlin", "Europe/Copenhagen": "Europe/Berlin", "Europe/Warsaw": "Europe/Berlin",
@@ -5986,6 +6217,7 @@ const homeColleges = (state) => {
     if (es) { es.close(); es = null; }
     clearTimeout(pollTimer);
     clearTimeout(stateTimer);
+    pans.stop();
     setConn(false);
     const tail = S && S.name && S.name.includes("-") ? S.name.slice(S.name.lastIndexOf("-") + 1) : "";
     showRestart(why + " To set it up again, use the Game Day app or join its \"Game Day" + (tail ? " " + tail : "")
@@ -7848,6 +8080,385 @@ const homeColleges = (state) => {
     reportSend.textContent = "Try again";
   };
 
+  // ---- your panels -----------------------------------------------------
+  // Every Game Day panel on the network, drawn from what panels.js finds. The
+  // button beside the name shows once there's another one; with just this
+  // panel the list is only a row on the Device tab.
+  const PANS_SHOT_MS = 3000;
+  const pans = makePanelFinder(() => renderPans());
+  const pansCards = new Map();  // name -> {n: the card, seq, shot: its last picture's size, busy}
+  const pansModal = $("#pansModal");
+  const pansIsOpen = () => pansModal.classList.contains("open");
+  let pansShotTimer = 0;
+  let pansBack = null;     // what had the focus before the list opened
+  let pansScanned = "";    // how the last whole-network search ended
+  const panLine = (p) => {
+    if (p.state === "gone") return p.seen ? "Last seen " + panWhen(p.seen) : "Not answering";
+    if (p.state === "wait") return "Connecting";
+    if (!p.me.on) return "Panel is off";
+    if (p.me.dark) return "Screen off for the night";
+    if (p.me.page === "Smart board") return "Showing the Smart board";
+    if (p.me.page && p.me.page !== "Scoreboard") return PAGE_WORDS[p.me.page] || "Showing " + p.me.page;
+    return String(p.me.line || "").replace(/ \| /g, " · ") || "Showing the scoreboard";
+  };
+  const panWhen = (ms) => {
+    const d = new Date(ms);
+    const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    return d.toDateString() === new Date().toDateString() ? time : d.toLocaleDateString([], { month: "short", day: "numeric" }) + ", " + time;
+  };
+  // The page is plain http, where browsers keep navigator.clipboard away.
+  const copyText = (text) => {
+    const t = el("textarea");
+    t.value = text;
+    t.style.cssText = "position:fixed;top:0;opacity:0";
+    document.body.appendChild(t);
+    t.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (_) {}
+    t.remove();
+    toast(ok ? "Copied " + text : "Couldn't copy. Press and hold the address instead.");
+  };
+  const panCard = (name) => {
+    const n = el("div", "pan");
+    n.setAttribute("role", "listitem");
+    n.innerHTML = `
+      <div class="panshot"><canvas width="128" height="64" hidden></canvas><span></span></div>
+      <div class="pantext">
+        <div class="panname"><a></a><b class="pantag" hidden>You're here</b></div>
+        <div class="panline"></div>
+      </div>
+      <button class="sw round panpower"><svg class="cico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v8"/><path d="M6.8 7.2a7.5 7.5 0 1 0 10.4 0"/></svg></button>
+      <button class="btn panforget" hidden>Remove</button>
+      <div class="panmeta"><button class="panaddr"></button><button class="panaddr"></button><span class="panabout"><span class="pansize"></span><span class="panver"></span></span></div>`;
+    const card = { n, seq: "", busy: false, drawn: "" };
+    n.querySelector(".panpower").onclick = async () => {
+      const p = pans.list().find((x) => x.name === name);
+      if (!p || !p.me) return;
+      if (!(await pans.power(name, !p.me.on))) toast(p.label + " did not respond. Try again.");
+      else if (p.self) scheduleState(300);
+    };
+    n.querySelector(".panforget").onclick = () => pans.forget(name);
+    for (const b of n.querySelectorAll(".panaddr")) b.onclick = () => copyText(b.textContent);
+    return card;
+  };
+  const panDraw = (card, p) => {
+    const { n } = card;
+    const q = (sel) => n.querySelector(sel);
+    const set = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+    n.classList.toggle("here", p.self);
+    n.classList.toggle("gone", p.state === "gone");
+    const a = q("a");
+    set(a, p.label);
+    if (p.self) a.removeAttribute("href");
+    else a.href = pans.link(p, curPane);
+    q(".pantag").hidden = !p.self;
+    set(q(".panline"), panLine(p));
+    const on = !!(p.me && p.me.on);
+    const power = q(".panpower");
+    power.hidden = p.state !== "ok";
+    setOn(power, on, "aria-pressed");
+    power.setAttribute("aria-label", "Turn " + p.label + (on ? " off" : " on"));
+    q(".panforget").hidden = p.state !== "gone" || p.self;
+    q(".panforget").setAttribute("aria-label", "Remove " + p.label + " from the list");
+    const [ip, host] = n.querySelectorAll(".panaddr");
+    set(ip, p.ip);
+    ip.setAttribute("aria-label", "Copy " + p.ip);
+    set(host, p.name + ".local");
+    host.setAttribute("aria-label", "Copy " + p.name + ".local");
+    set(q(".pansize"), p.me && p.me.w ? p.me.w + "x" + p.me.h : "");
+    set(q(".panver"), p.me && p.me.version ? (p.me.update ? "Update ready" : "v" + p.me.version) : "");
+    q(".panver").classList.toggle("due", !!(p.me && p.me.update));
+    // A dark or missing panel has no picture: the last one would be a lie.
+    if (p.state !== "ok" || !p.me.on || p.me.dark) panShot(card, { drawn: p.state === "ok" ? "dark" : p.state });
+  };
+  const panShot = (card, s) => {
+    const c = card.n.querySelector("canvas");
+    const words = card.n.querySelector(".panshot span");
+    c.hidden = !s.buf;
+    words.textContent = s.buf ? "" : s.drawn === "effects" ? "Playing an effect" : s.drawn === "dark" ? "Screen off" : s.drawn === "gone" ? "Not answering" : "";
+    card.seq = s.buf ? s.seq : "";
+    if (!s.buf) return;
+    if (c.width !== s.w || c.height !== s.h) { c.width = s.w; c.height = s.h; }
+    const g = c.getContext("2d");
+    const img = g.createImageData(s.w, s.h);
+    for (let i = 0; i < s.buf.length; i++) {
+      const v = s.buf[i];
+      img.data[i * 4] = (v >> 11) * 255 / 31;
+      img.data[i * 4 + 1] = ((v >> 5) & 63) * 255 / 63;
+      img.data[i * 4 + 2] = (v & 31) * 255 / 31;
+      img.data[i * 4 + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  };
+  // A picture of each panel in view every few seconds, one request at a time each.
+  const pansShots = () => {
+    clearTimeout(pansShotTimer);
+    if (!pansIsOpen()) return;
+    if (!document.hidden) {
+      const box = $(".pans-sheet").getBoundingClientRect();
+      for (const p of pans.list()) {
+        const card = pansCards.get(p.name);
+        if (!card || card.busy || p.state !== "ok" || !p.me.on || p.me.dark) continue;
+        const r = card.n.getBoundingClientRect();
+        if (r.bottom < box.top || r.top > box.bottom) continue;
+        card.busy = true;
+        const shot = async (tries) => {
+          const s = await pans.screen(p.name, card.seq);
+          // A panel nobody has watched lately starts copying its screen when asked.
+          if (!s && tries && pansIsOpen()) return setTimeout(() => shot(tries - 1), 400);
+          card.busy = false;
+          const now = pans.list().find((x) => x.name === p.name);
+          if (s && !s.same && now && now.state === "ok" && now.me.on && !now.me.dark) panShot(card, s);
+        };
+        shot(2);
+      }
+    }
+    pansShotTimer = setTimeout(pansShots, PANS_SHOT_MS);
+  };
+  const renderPans = () => {
+    renderOffer();
+    const list = pans.list();
+    const others = list.filter((p) => !p.self && p.state !== "wait");
+    const live = list.filter((p) => p.state === "ok");
+    const count = plural(Math.max(1, live.length), "panel");
+    $("#pansPill").hidden = !others.length;
+    $("#pansPill span").textContent = count;
+    $("#pansPill").setAttribute("aria-label", "Your panels, " + count + " on this network");
+    $("#pansRow").hidden = !list.length;
+    $("#pansHint").textContent = others.length ? count + " on this network." : "Just this one on this network. Another Game Day panel shows up here by itself.";
+    if (!pansIsOpen()) return;
+    $("#pansSub").textContent = Math.max(1, live.length) + " on this network";
+    const can = teamCan();
+    $("#pansTeam").hidden = !can.length;
+    setOn($("#pansTeamSw"), S && S.teamup !== "off" && can.every((p) => p.me.teamup !== "off"), "aria-pressed");
+    const all = $("#pansAll");
+    all.hidden = live.length < 2;
+    all.textContent = live.some((p) => p.me.on) ? "Turn all off" : "Turn all on";
+    const box = $("#pansList");
+    for (const [name, card] of pansCards) {
+      if (list.some((p) => p.name === name)) continue;
+      card.n.remove();
+      pansCards.delete(name);
+    }
+    list.forEach((p, i) => {
+      let card = pansCards.get(p.name);
+      if (!card) pansCards.set(p.name, card = panCard(p.name));
+      panDraw(card, p);
+      // Moved only when its place changed, so a card keeps the focus.
+      if (box.children[i] !== card.n) box.insertBefore(card.n, box.children[i] || null);
+    });
+    const s = pans.scan();
+    $("#pansScan").textContent = s ? "Stop" : "Search the whole network";
+    $("#pansStatus").textContent = s ? "Searching every address: " + Math.floor(100 * s.done / s.total) + "%"
+      : pansScanned ? pansScanned
+        : pans.looking() ? "Looking for panels"
+          : others.length ? "One missing? Some Wi-Fi networks hide devices from each other."
+            : "Have another panel? If it's on this Wi-Fi and isn't here, search for it.";
+  };
+  const pansClose = () => {
+    if (!pansIsOpen()) return;
+    pansModal.classList.remove("open");
+    clearTimeout(pansShotTimer);
+    pans.watch(false);
+    if (pansBack) pansBack.focus();
+  };
+  const pansShow = (ev) => {
+    pansBack = ev.currentTarget;
+    pansScanned = "";
+    pansModal.classList.add("open");
+    pans.watch(true);
+    renderPans();
+    pansShots();
+    $("#pansClose").focus();
+  };
+  $("#pansPill").onclick = $("#pansOpen").onclick = pansShow;
+  $("#pansClose").onclick = pansClose;
+  pansModal.onclick = (ev) => { if (ev.target === pansModal) pansClose(); };
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") pansClose(); });
+  $("#pansAll").onclick = async () => {
+    const live = pans.list().filter((p) => p.state === "ok");
+    const on = !live.some((p) => p.me.on);
+    const missed = (await Promise.all(live.map(async (p) => ((await pans.power(p.name, on)) ? "" : p.label)))).filter(Boolean);
+    if (missed.length) toast(missed.join(", ") + " did not respond. Try again.");
+    scheduleState(300);
+  };
+  // ---- Team up's offer --------------------------------------------------
+  // Asked once, at the top of Home, when this page finds another panel that
+  // can team up. The answer is saved on the panels (teamask), so another
+  // phone or an app doesn't ask again.
+  const offer = {
+    said: "",         // "on" or "off" once answered here, until another tab opens
+    skip: new Set(),  // panels switched off on the card, by name
+    turned: [],       // the ones it turned on, for Undo
+    at: 0,            // when they were
+    busy: false,
+    shots: new Map(), // name -> a small picture of its screen (panShot)
+  };
+  const TEAM_WAIT_MS = 15000;  // by then the panels have heard each other, or the Wi-Fi keeps them apart
+  const COUNTS = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+  // The other panels here that have Team up, answering now.
+  const teamCan = () => (S && S.teamup !== undefined ? pans.list().filter((p) => !p.self && p.state === "ok" && p.me.teamup !== undefined) : []);
+  // One at a time to each panel, the others first. mode undefined: Not now. Returns the ones that took it.
+  const teamSet = async (list, mode) => {
+    const took = await Promise.all(list.map(async (p) => ((await pans.team(p.name, mode)) ? p : null)));
+    const missed = list.filter((p) => !took.includes(p));
+    if (missed.length) toast(missed.map((p) => p.label).join(", ") + " did not respond. Try again.");
+    return took.filter(Boolean);
+  };
+  // A big score of the first favorite whose sport's scores run from panel to panel.
+  const TEAM_SHOWS = { football: "a touchdown", baseball: "a home run", hockey: "a goal", soccer: "a goal" };
+  const teamShow = () => {
+    for (const f of S.favs || []) {
+      const what = f && f.id && !f.btn && TEAM_SHOWS[sportOf(f.l)];
+      if (what) return { key: refKey(f), what };
+    }
+    return null;
+  };
+  const offerShot = async (name, tries) => {
+    const s = await pans.screen(name, "");
+    if (!s && tries && offer.shots.has(name)) return setTimeout(() => offerShot(name, tries - 1), 400);
+    const card = offer.shots.get(name);
+    if (s && card) panShot(card, s);
+  };
+  const offerShots = (list) => {
+    const key = list.map((p) => p.name).join();
+    if (offer.shotKey === key) return;
+    offer.shotKey = key;
+    offer.shots.clear();
+    const box = $("#toShots");
+    box.textContent = "";
+    for (const p of list) {
+      const n = el("div");
+      n.innerHTML = '<div class="panshot"><canvas width="128" height="64" hidden></canvas><span></span></div>';
+      n.append(el("small", null, p.label));
+      offer.shots.set(p.name, { n, seq: "" });
+      box.append(n);
+      if (p.me.on && !p.me.dark) offerShot(p.name, 2);
+      else panShot(offer.shots.get(p.name), { drawn: "dark" });
+    }
+  };
+  const offerBtn = (text, cls, run) => {
+    const b = el("button", "btn" + (cls ? " " + cls : ""), text);
+    b.onclick = async () => {
+      if (offer.busy) return;
+      offer.busy = true;
+      for (const x of $("#toActs").children) x.disabled = true;
+      await run();
+      offer.busy = false;
+      offer.sig = "";
+      renderOffer();
+    };
+    return b;
+  };
+  const renderOffer = () => {
+    const box = $("#teamOffer");
+    if (!S || offer.busy) return;
+    const list = pans.list();
+    const self = list.find((p) => p.self);
+    const can = teamCan();
+    const on = can.filter((p) => p.me.teamup !== "off");
+    // A panel put beside a team can join it. With the others off, one Not now is everyone's.
+    const ask = S.setup !== false && S.teamup === "off" && S.teamask === true && can.length > 0
+      && (on.length > 0 || can.every((p) => p.me.teamask !== false));
+    box.hidden = !self || !(offer.said || ask);
+    if (box.hidden) return;
+    const old = list.filter((p) => !p.self && p.state === "ok" && p.me.teamup === undefined);
+    const off = can.filter((p) => p.me.teamup === "off");
+    const heard = (S.team || []).length > 0;
+    const late = Date.now() - offer.at > TEAM_WAIT_MS;
+    const show = teamShow();
+    offerShots([self].concat(can).slice(0, 3));
+    // Redrawn only when what it says changes, so a button keeps the focus.
+    const sig = JSON.stringify([offer.said, heard, late, show, on.map((p) => p.label), off.map((p) => [p.label, offer.skip.has(p.name)]), old.map((p) => p.label)]);
+    if (sig === offer.sig) return;
+    offer.sig = sig;
+    const picks = $("#toPicks"), acts = $("#toActs");
+    const focused = picks.contains(document.activeElement) ? document.activeElement.dataset.name : "";
+    picks.textContent = acts.textContent = "";
+    if (offer.said === "off") {
+      $("#toTitle").textContent = "OK, each panel stays on its own";
+      $("#toText").textContent = "Team up is in the panel list and on the Teams tab if you want it later.";
+      return;
+    }
+    if (offer.said === "on") {
+      $("#toTitle").textContent = "Your panels are a team now";
+      $("#toText").textContent = heard ? "Change it any time on the Teams tab."
+        : late ? "They haven't heard each other yet. Your Wi-Fi may keep devices apart: the Teams tab says when they do."
+          : "They find each other in a few seconds.";
+      if (show && heard) {
+        acts.append(offerBtn("Show me " + show.what, "primary", async () => {
+          await setGD({ celebnow: show.key });
+        }));
+      }
+      acts.append(offerBtn("Undo", "", async () => {
+        await teamSet(offer.turned, "off");
+        await setGD({ teamup: "off" });
+        offer.said = "off";
+      }));
+      return;
+    }
+    const n = 1 + can.length;
+    $("#toTitle").textContent = on.length ? "Add this panel to your team?" : (COUNTS[n] || n) + " panels here. Want them to team up?";
+    $("#toText").textContent = "Each shows a different live game, and your team's big scores run from one to the next.";
+    const line = (label, small) => {
+      const r = el("div", "ctl"), l = el("label", null, label);
+      l.append(el("small", null, small));
+      r.append(l);
+      picks.append(r);
+      return r;
+    };
+    line(self.label, "You're here");
+    for (const p of on) line(p.label, "On the team");
+    for (const p of off) {
+      const sw = el("button", "sw");
+      sw.dataset.name = p.name;
+      sw.setAttribute("aria-label", "Team up " + p.label);
+      setOn(sw, !offer.skip.has(p.name), "aria-pressed");
+      sw.onclick = () => {
+        if (!offer.skip.delete(p.name)) offer.skip.add(p.name);
+        renderOffer();
+      };
+      line(p.label, "Not yours? Switch it off.").append(sw);
+      if (p.name === focused) sw.focus();
+    }
+    for (const p of old) line(p.label, "Needs an update first. It can join later.");
+    const picked = () => off.filter((p) => !offer.skip.has(p.name));
+    const yes = offerBtn(on.length ? "Add it" : "Team them up", "primary", async () => {
+      const mode = on.length ? on[0].me.teamup : "split";
+      const took = await teamSet(picked(), mode);
+      if (!took.length && !on.length) return;
+      if (!(await setGD({ teamup: mode }))) return;
+      Object.assign(offer, { said: "on", turned: took, at: Date.now(), shotKey: "" });
+      // They hear each other within a few seconds, and the pictures follow.
+      for (const ms of [3000, 6000, TEAM_WAIT_MS + 500]) setTimeout(() => { offer.shotKey = ""; fetchState(); }, ms);
+    });
+    yes.disabled = !on.length && !picked().length;
+    acts.append(yes, offerBtn("No thanks", "", async () => {
+      if (!(await setGD({ teamask: 0 }))) return;
+      await teamSet(picked());
+      offer.said = "off";
+    }));
+  };
+  $("#pansTeamSw").onclick = async () => {
+    const can = teamCan();
+    const on = can.filter((p) => p.me.teamup !== "off");
+    const all = S.teamup !== "off" && on.length === can.length;
+    const mode = all ? "off" : S.teamup !== "off" ? S.teamup : on.length ? on[0].me.teamup : "split";
+    offer.said = "";
+    await teamSet(can.filter((p) => p.me.teamup !== mode), mode);
+    if (S.teamup !== mode) await setGD({ teamup: mode });
+    renderPans();
+  };
+  $("#pansScan").onclick = async () => {
+    const s = pans.scan();
+    if (s) { s.stop = true; return; }
+    pansScanned = "";
+    const found = await pans.startScan();
+    pansScanned = found === null ? "" : found ? "Found " + plural(found, "more panel") : "No more panels found on this network.";
+    renderPans();
+  };
+  offerLeft = () => { offer.said = ""; renderOffer(); };
+
   let streamOpened = false;  // the event stream has opened once this page load
   const connect = () => {
     if (es) es.close();
@@ -7881,6 +8492,5 @@ const homeColleges = (state) => {
     es.onerror = () => { setConn(false); fetchState(); };
   };
   connect();
-  fetchState();
-  loadNetworks(3);
+  pans.start((askedPans || "").split(","), [libRead, fetchState(), loadNetworks(3)]);
 })();

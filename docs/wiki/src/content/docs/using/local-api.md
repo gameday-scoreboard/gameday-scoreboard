@@ -112,6 +112,8 @@ How it reads a request:
 | `favs` | Teams in order, like `nfl:6,ncaa:251` | Your favorites, up to 16. An empty value clears them. |
 | `live` | Leagues, like `nfl,nba`, or empty | The Live games league chips. Empty goes back to automatic, the leagues of your favorites. |
 | `livesp` | Any of `f1`, `golf`, `ufc`, or empty | The F1, Golf and UFC chips in Live games. |
+| `games` | `1`, `2` or `4` | **How many games** under **Games on screen**. Anything else is refused, and a single 64x64 panel shows one game whatever it says. |
+| `gameslook` | `0` to `2` | **Look** under **Games on screen**: `0` Hot seat, `1` Color wall, `2` Every field. Anything else is refused. |
 | `lists` | Playlists, like `Football=nfl:6,ncaa:251;Hoops=nba:6` | Your playlists, all of them: one left out is deleted. See below. |
 | `list` | `0` to `16` | The playlist Favorite teams plays, counting from 1. `0` plays every favorite. |
 | `sport` | `football`, `baseball`, `basketball`, `hockey`, `soccer`, `volleyball`, `golf` or `none` | Plays one sport's row under **Playing**. `none` stops it. |
@@ -137,6 +139,9 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 | `banner` | `1` or `0` | **Score banner**. |
 | `best` | `1` or `0` | **Pick the best game**. |
 | `favtake` | `1` or `0` | **Favorites take over**. |
+| `teamup` | `off`, `split` or `same` | [Team up](/using/team-up/): the panels here split the live games, or only celebrate together. The state's `team` lists the other panels heard, each with its `name` and `game`. |
+| `teamask` | `0` or `1` | `0` says the owner answered the one-time offer of [Team up](/using/team-up/), and `1` offers it again. The state's `teamask` is `true` until somebody has answered. |
+| `teamword` | Up to 32 letters, numbers and signs, or empty | Team up's **Team word**. The panel never shows it back; the state's `teamword_set` says whether one is set. |
 
 ### On the board
 
@@ -308,6 +313,20 @@ The four slots are `/gameday/picture`: `GET ?slot=1` to `4` downloads one, a `PO
 ## The screen: `/gameday/screen`
 
 `GET /gameday/screen` is the picture on the screen right now, the one the device page draws on its board, marked **Live from your panel** (see [The live board](/using/device-page/#the-live-board)). It's raw pixels, 2 bytes each (RGB565, little-endian), row by row, with the size in the `X-Frame-Size` header, like `128x64`. While the screen is dark (**Panel on** off, or the night schedule's screen off) it answers `{"drawn":"dark"}` instead, and while **Effects** is up `{"drawn":"effects"}`, and the first request after a while can answer `409` while the panel starts copying. Ask again a second later.
+
+## Your panels: `/gameday/panels`
+
+`GET /gameday/panels` is what the device page's list of [your panels](/using/device-page/#your-panels) reads. `me` is this panel: its `name`, `nick`, `ip`, firmware `version`, the `update` waiting (empty for none), the `page` under **Showing**, the game in one `line`, its size as `w` and `h`, `on` for **Panel on**, `dark` when nothing is on the screen, and `teamup` and `teamask` as in the state. `panels` lists the other Game Day panels it has heard from, each with its `name`, `ip` and `age`, the seconds since it last answered.
+
+```sh
+curl "http://PANEL-IP/gameday/panels"
+```
+
+Asking is what makes the panel look for the others, so the first answer can be short: ask again a few seconds later while `looking` is `true`. Add `?me=1` to read `me` without starting a search.
+
+`POST /gameday/panels?on=0` turns the panel off and `on=1` turns it on. `teamup=split`, `same` or `off` sets **Team up**, and `teamask=0` ends its offer.
+
+A web page on another panel, or anywhere else on your home network, can use this address and `/gameday/screen`. The panel answers `403` to pages from the internet, and to other pages for every other address here.
 
 ## Previews from the apps: `/gameday/preview`
 

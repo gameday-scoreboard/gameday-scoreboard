@@ -342,6 +342,9 @@ struct OffWifiFacts {
   bool has_sta;                 // the Wi-Fi component has a network in memory
   bool ap_active;               // the hotspot is up
   bool in_setup;                // setup after "Reset Wi-Fi"
+  bool needs_press = false;     // Bluetooth is on and waits for the button before setup
+  bool pressed = false;         // the button was pressed: setup over Bluetooth is open for a while
+  bool app_linked = false;      // a phone is connected over Bluetooth
 };
 
 struct OffWifiScreen {
@@ -353,6 +356,7 @@ struct OffWifiScreen {
   int owner;           // BootQrOwner, for BootQrTurns
   bool extra;          // the hotspot turn
   bool side;           // on a 128 px chain, the QR on the left and the lines on the right
+  bool press;          // LOST: say to press the button
 };
 
 // Lost means there is a real saved network and the panel is not on it, in
@@ -385,7 +389,7 @@ inline bool boot_lost(const OffWifiFacts &f) {
 }
 
 inline OffWifiScreen off_wifi_screen(const OffWifiFacts &f, bool wide) {
-  OffWifiScreen s{OffWifi::CONNECTING, false, CantJoin::APP, QR_NONE, false, false};
+  OffWifiScreen s{OffWifi::CONNECTING, false, CantJoin::APP, QR_NONE, false, false, false};
   const bool switch_failed = f.switch_failed_ms != 0 && f.now_ms - f.switch_failed_ms < BOOT_CANT_JOIN_MS;
   const bool app_failed = f.app_failed_ms != 0 && f.now_ms - f.app_failed_ms < BOOT_CANT_JOIN_MS;
   if (f.typed == TypedJoin::Show::JOINING) {
@@ -405,10 +409,16 @@ inline OffWifiScreen off_wifi_screen(const OffWifiFacts &f, bool wide) {
   } else if (boot_lost(f)) {
     // Ahead of setup on purpose. The hotspot starts 90 s into any outage,
     // and setup would then tell an owner whose settings are fine to set the
-    // panel up again. No hotspot turn here for the same reason.
+    // panel up again. No hotspot turn here for the same reason, until
+    // someone at the panel presses the button: its password is only on this
+    // screen (components/saved_networks/hotspot_key.h). Nor while a phone is
+    // connected over Bluetooth: the app doesn't need the password, and on
+    // the bench (2026-12-18) it was taken for something to type into the app.
     s.what = OffWifi::LOST;
     s.joining = f.provisioning;
     s.owner = f.provisioning ? QR_NONE : QR_LOST;
+    s.extra = !f.provisioning && f.pressed && f.ap_active && !f.app_linked;
+    s.press = f.needs_press;
     s.side = wide && !f.provisioning;
   } else if (!f.has_sta || f.ap_active) {
     // Lead with the app, then the hotspot once it is really up.
@@ -424,15 +434,18 @@ inline OffWifiScreen off_wifi_screen(const OffWifiFacts &f, bool wide) {
 // The four lines and the QR for one turn. name is the one network the
 // screen names: the one typed (TYPED_JOINING), the one tried (CANT_JOIN),
 // the one it is trying (WAITING, CONNECTING), the saved one it lost (LOST),
-// the one the app or a switch hands over (joining), or for SETUP the panel's
-// suffix, which names its hotspot.
+// the one the app or a switch hands over (joining), or on the hotspot turn
+// the panel's suffix, which names its hotspot. For LOST, button is what the
+// board calls the button to press, and pw the line with the hotspot's
+// password.
 struct BootLines {
   const char *line[4];
   bool qr;
   bool busy;  // the bar moves
 };
 
-inline BootLines off_wifi_lines(const OffWifiScreen &s, int frame, bool wide, uint32_t now_ms, const char *name) {
+inline BootLines off_wifi_lines(const OffWifiScreen &s, int frame, bool wide, uint32_t now_ms, const char *name,
+                                const char *button = "", const char *pw = "") {
   const char *net = name[0] != '\0' ? name : "Wi-Fi";
   const bool qr = s.owner != QR_NONE && (wide || frame == 1);
   if (s.what == OffWifi::TYPED_JOINING)
@@ -455,6 +468,10 @@ inline BootLines off_wifi_lines(const OffWifiScreen &s, int frame, bool wide, ui
         return {{"Waiting for", name, "", ""}, false, true};
       return {{"Power cut?", "Routers take", "a few", "minutes"}, false, true};
     case OffWifi::LOST:
+      if (frame == 2)
+        return {{"Join Wi-Fi", "Game Day", name, pw}, qr, true};
+      if (s.press)
+        return {{"Lost Wi-Fi", name, "Press the", button}, qr, true};
       // Not "Connecting to", which reads like a first boot and doesn't say
       // what to do.
       return {{"Lost Wi-Fi", name, "Trying again", "Scan to fix"}, qr, true};

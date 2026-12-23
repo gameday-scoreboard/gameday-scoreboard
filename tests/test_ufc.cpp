@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "ufc.h"
+#include "ufc_column.h"
 #include "ufc_moment.h"
 #include "ufc_page.h"
 #include "ufc_result.h"
@@ -559,13 +560,22 @@ static void test_clock() {
   UfcBout b;
   b.state = UfcState::LIVE;
   b.clock_s = 137;
+  CHECK_EQ((int) ufc_clock_left(b, 1000, 9000), 137);  // no count started
+  b.clock_ms = 1000;
   CHECK_EQ((int) ufc_clock_left(b, 1000, 1000), 137);
   CHECK_EQ((int) ufc_clock_left(b, 1000, 11999), 127);
   CHECK_EQ((int) ufc_clock_left(b, 1000, 1000 + 200000), 137 - 60);  // stops at kUfcStaleMs
+  // The same clock read again 20 s and 80 s on: the count goes on, and stops a minute after that read
+  CHECK_EQ((int) ufc_clock_left(b, 21000, 21000), 137 - 20);
+  CHECK_EQ((int) ufc_clock_left(b, 81000, 91000), 137 - 90);
+  CHECK_EQ((int) ufc_clock_left(b, 21000, 21000 + 200000), 137 - 80);
   b.clock_s = 10;
   CHECK_EQ((int) ufc_clock_left(b, 1000, 1000 + 15000), 0);  // not below zero
   CHECK_EQ((int) ufc_clock_left(b, 0, 5000), 10);           // no read yet
+  b.clock_ms = 0xFFFFF000u;
   CHECK_EQ((int) ufc_clock_left(b, 0xFFFFF000u, 0x1000u), 10 - 8);  // the millis wrap
+  CHECK_EQ((int) ufc_clock_left(b, 0x400u, 0x1000u), 10 - 8);       // between the two reads
+  b.clock_ms = 1000;
   b.state = UfcState::BREAK;
   CHECK_EQ((int) ufc_clock_left(b, 1000, 9000), 10);  // the clock stands
   char t[8];
@@ -575,6 +585,91 @@ static void test_clock() {
   CHECK_STR(t, "5:00");
   ufc_clock_text(t, sizeof(t), 0);
   CHECK_STR(t, "0:00");
+}
+
+// One scoreboard read as ESPN sends it, with one bout on
+static UfcCard read_clock(int event, const char *state, int round, const char *clock) {
+  char doc[256];
+  snprintf(doc, sizeof(doc),
+           "{\"events\":[{\"id\":\"%d\",\"competitions\":[{\"id\":\"401938971\",\"status\":{\"displayClock\":\"%s\","
+           "\"period\":%d,\"type\":{\"name\":\"%s\",\"state\":\"in\"}}}]}]}",
+           event, clock, round, state);
+  const std::string text = doc;
+  UfcCard c;
+  StrSource s(text);
+  CHECK(parse_ufc_card_from(s, c));
+  CHECK_EQ((int) c.n, 1);
+  return c;
+}
+
+// ESPN repeats its round clock while the fight goes on. Every read of UFC
+// 335's Hill vs Dyer, round 2 (12/12/2026, recorded 22:56:46 to 23:01:25
+// UTC): seconds after the first one, and ESPN's clock.
+static void test_clock_repeats() {
+  const char *kLive = "STATUS_IN_PROGRESS_2";
+  struct {
+    int at;
+    const char *clock;
+  } const reads[] = {{0, "4:28"},   {20, "4:28"},  {40, "4:28"},  {59, "4:28"},  {79, "4:28"},
+                     {99, "4:28"},  {119, "4:28"}, {139, "4:28"}, {159, "1:59"}, {180, "1:59"},
+                     {200, "1:20"}, {220, "1:20"}, {239, "0:35"}, {259, "0:35"}};
+  const size_t n = sizeof(reads) / sizeof(reads[0]);
+  const uint32_t t0 = 5000;
+  // [0] counts from every read, as the panel once did; [1] from ESPN's last change
+  int back[2] = {0, 0}, at_158[2] = {0, 0};
+  for (int way = 0; way < 2; way++) {
+    UfcCard have;
+    int last = 0;
+    for (size_t r = 0; r < n; r++) {
+      const uint32_t ok = t0 + reads[r].at * 1000;
+      UfcCard now = read_clock(600061401, kLive, 2, reads[r].clock);
+      ufc_clock_from(now, way == 0 ? UfcCard{} : have, ok);
+      const bool repeat = r > 0 && now.bout[0].clock_s == have.bout[0].clock_s;
+      have = now;
+      const int until = r + 1 < n ? reads[r + 1].at : 279;
+      for (int s = reads[r].at; s < until; s++) {
+        const int left = ufc_clock_left(have.bout[0], ok, t0 + s * 1000);
+        if (s == reads[r].at && repeat && left > last)
+          back[way]++;
+        // Within a read it counts down a second a second
+        if (s > reads[r].at)
+          CHECK_EQ(left, last > 0 ? last - 1 : 0);
+        if (s == 158)
+          at_158[way] = left;
+        // A clock ESPN moved is taken as it comes: 1:59, up from a count of 1:49
+        if (way == 1 && s == 159)
+          CHECK_EQ(left, 119);
+        last = left;
+      }
+    }
+  }
+  CHECK_EQ(back[0], 10);  // each of the ten repeats put the clock back up
+  CHECK_EQ(back[1], 0);
+  // Just before ESPN said 1:59, 158 s into 4:28
+  CHECK_EQ(at_158[0], 268 - 19);
+  CHECK_EQ(at_158[1], 268 - 158);
+
+  // The same clock in another state, round or card starts a count of its own
+  UfcCard live = read_clock(1, kLive, 1, "0:30");
+  ufc_clock_from(live, UfcCard{}, 1000);
+  CHECK_EQ(live.bout[0].clock_ms, 1000u);
+  UfcCard next = read_clock(1, kLive, 1, "0:30");
+  ufc_clock_from(next, live, 21000);
+  CHECK_EQ(next.bout[0].clock_ms, 1000u);
+  next = read_clock(1, kLive, 2, "0:30");
+  ufc_clock_from(next, live, 21000);
+  CHECK_EQ(next.bout[0].clock_ms, 21000u);
+  next = read_clock(1, "STATUS_END_OF_ROUND", 1, "0:30");
+  ufc_clock_from(next, live, 21000);
+  CHECK_EQ(next.bout[0].clock_ms, 21000u);
+  next = read_clock(2, kLive, 1, "0:30");
+  ufc_clock_from(next, live, 21000);
+  CHECK_EQ(next.bout[0].clock_ms, 21000u);
+  // A card let go (the page was down for long) isn't counted on from
+  live.valid = false;
+  next = read_clock(1, kLive, 1, "0:30");
+  ufc_clock_from(next, live, 21000);
+  CHECK_EQ(next.bout[0].clock_ms, 21000u);
 }
 
 // A round ESPN calls over while it is fought (ufc_fix_rounds), on the reads
@@ -633,7 +728,9 @@ static void test_rounds_said_over() {
   char t[16];
   ufc_state_text(t, sizeof(t), later.bout[i], later, "");
   CHECK_STR(t, "R2");
-  CHECK_EQ((int) ufc_clock_left(later.bout[i], 1000, 11000), 107 - 10);
+  ufc_clock_from(said, r1, 1000);
+  ufc_clock_from(later, said, 41000);
+  CHECK_EQ((int) ufc_clock_left(later.bout[i], 41000, 51000), 107 - 10);
   // A panel that came on during round 2: two "End R2" reads with the clock
   // going down are the round too
   UfcCard joined = card("card_335_r2_said_end_later.json");
@@ -645,6 +742,8 @@ static void test_rounds_said_over() {
   ufc_fix_rounds(stood, &said);
   CHECK(stood.bout[i].state == UfcState::LIVE);
   CHECK(stood.bout[i].fought);
+  ufc_clock_from(stood, said, 21000);
+  CHECK_EQ((int) ufc_clock_left(stood.bout[i], 21000, 21000), 147 - 20);  // and its count goes on
   // but two "End R2" reads at the same time with nothing fought before
   // can't tell the round from a break
   UfcCard same = said_raw;
@@ -834,6 +933,7 @@ static void test_frames() {
   // The co-main's result: the loser dimmed, and when in round 4 it ended
   in.bout = 12;
   in.info = nullptr;
+  c.bout[12].clock_ms = 1000;
   in.clock_s = ufc_clock_left(c.bout[12], 1000, 50000);
   CHECK_EQ((int) in.clock_s, 228);
   const UfcResult co_ko = result("ko", c.bout[12].id);  // "Punches", R4 3:48
@@ -2485,6 +2585,168 @@ static void test_view() {
   CHECK_EQ(q.count(kUfcGold), 128 * 64);
 }
 
+// The side column at 192x64 (ufc_column.h). The 12/5 card's bouts are numbered
+// from 0 in the order fought, its winners and rounds read from the recording.
+static std::string picked(const UfcCard &c, int at) {
+  int out[kUfcColumnBouts];
+  std::string s;
+  for (int i = 0, n = ufc_column_pick(c, at, out); i < n; i++)
+    s += (i ? "," : "") + std::to_string(out[i]);
+  return s;
+}
+
+// What the text helpers draw for a word at a place, to compare a frame with
+static bool says(const Frame &f, int x, int y, const char *s, uint32_t rgb) {
+  Frame want(f.w, f.h);
+  ufc_text(want.c, x, y, s, rgb, UfcFont::F8);
+  const int w = ufc_text_w(s, UfcFont::F8);
+  for (int r = y; r < y + 8; r++)
+    for (int k = x; k < x + w && k < f.w; k++)
+      if (f.px[(size_t) r * f.w + k] != want.px[(size_t) r * f.w + k])
+        return false;
+  return true;
+}
+
+static void test_column() {
+  Frame at192(192, 64), at128(128, 64), at256(256, 64), square(128, 128), one(64, 64);
+  CHECK(ufc_side_column(at192.c));
+  CHECK(!ufc_side_column(at128.c));
+  CHECK(!ufc_side_column(at256.c));
+  CHECK(!ufc_side_column(square.c));
+  CHECK(!ufc_side_column(one.c));
+
+  UfcCard c = card("card_main_r3.json");
+  CHECK_STR(picked(c, 5), "4,6,7");
+  CHECK_STR(picked(c, 0), "1,2,3");
+  CHECK_STR(picked(c, 1), "0,2,3");
+  CHECK_STR(picked(c, 12), "10,11,13");
+  CHECK_STR(picked(c, 13), "10,11,12");
+  // Bout 3 is canceled on this one
+  UfcCard x = card("card_canceled.json");
+  CHECK_STR(picked(x, 2), "1,4,5");
+  CHECK_STR(picked(x, 4), "2,5,6");
+  UfcCard few = c;
+  few.n = 1;
+  CHECK_STR(picked(few, 0), "");
+  few.n = 2;
+  CHECK_STR(picked(few, 0), "1");
+  CHECK_STR(picked(few, 1), "0");
+  few.n = 0;
+  CHECK_STR(picked(few, 0), "");
+
+  // The main event on the board: bouts 10, 11 and 12 beside it. CHOKHELI
+  // (red) in 3, RILEY (red) in 3, MACHADO GARRY (red) in 4. A name starts at
+  // x 3 and the round's two letters end at the column's right edge, x 63.
+  const UfcMethods none;
+  Frame col(64, 64);
+  ufc_column_draw(col.c, c, 13, none);
+  CHECK_EQ(col.count(kUfcOff, 0, 0, 0, 63), 64);
+  CHECK(says(col, 3, 2, "CHOKHELI", kUfcWhite));
+  CHECK(says(col, 54, 2, "R3", kUfcWhite));
+  CHECK(says(col, 3, 11, "DULATOV", kUfcGrey));
+  CHECK(says(col, 3, 23, "RILEY", kUfcWhite));
+  CHECK(says(col, 3, 32, "SANTOS", kUfcGrey));
+  CHECK(says(col, 3, 44, "GARRY", kUfcWhite));  // 13 letters, so the last word
+  CHECK(says(col, 54, 44, "R4", kUfcWhite));
+  CHECK(says(col, 3, 53, "AMOSOV", kUfcGrey));
+
+  // A blue corner winner has the round on its own line: PARK over TULIO
+  ufc_column_draw(col.c, c, 0, none);
+  CHECK(says(col, 3, 2, "TULIO", kUfcGrey));
+  CHECK(says(col, 3, 11, "PARK", kUfcWhite));
+  CHECK(says(col, 54, 11, "R3", kUfcWhite));
+  CHECK_EQ(col.lit(48, 2, 63, 9), 0);
+
+  // A long winner's name stops short of the round: 9 letters are 45 px, so
+  // it ends by x 47 and the round starts at x 54. The loser's has the line.
+  UfcCard k = c;
+  snprintf(k.bout[10].red.name, sizeof(k.bout[10].red.name), "DVALISHVILI");
+  snprintf(k.bout[10].blue.name, sizeof(k.bout[10].blue.name), "DVALISHVILI");
+  ufc_column_draw(col.c, k, 13, none);
+  CHECK(says(col, 3, 2, "DVALISHVI", kUfcWhite));
+  CHECK_EQ(col.lit(48, 2, 53, 9), 0);
+  CHECK(says(col, 54, 2, "R3", kUfcWhite));
+  CHECK(says(col, 3, 11, "DVALISHVILI", kUfcGrey));
+
+  // A draw and a no contest: both names grey, and the word in white. The
+  // scoreboard still names a winner for the no contest (bout 11).
+  UfcMethods m;
+  k.bout[10].red.winner = k.bout[10].blue.winner = false;
+  m.take(result("draw", k.bout[10].id));
+  m.take(result("no_contest", k.bout[11].id));
+  ufc_column_draw(col.c, k, 13, m);
+  CHECK(says(col, 3, 2, "DVALISH", kUfcGrey));  // 7 letters end by x 37
+  CHECK_EQ(col.lit(38, 2, 43, 9), 0);
+  CHECK(says(col, 44, 2, "DRAW", kUfcWhite));
+  CHECK(says(col, 3, 11, "DVALISHVILI", kUfcGrey));
+  CHECK(says(col, 3, 23, "RILEY", kUfcGrey));
+  CHECK(says(col, 54, 23, "NC", kUfcWhite));
+  CHECK(says(col, 3, 32, "SANTOS", kUfcGrey));
+  // Over with no winner named and no result read: the round, nobody lit
+  ufc_column_draw(col.c, k, 13, none);
+  CHECK(says(col, 3, 2, "DVALISHVI", kUfcGrey));
+  CHECK(says(col, 54, 2, "R3", kUfcWhite));
+  CHECK(says(col, 3, 23, "RILEY", kUfcWhite));
+
+  // Bouts to come in their corners' colours, with no word. A bout on while
+  // the board has another (a followed fighter's) has its round in gold.
+  UfcCard p = card("card_prefight.json");
+  ufc_column_draw(col.c, p, 1, none);
+  CHECK(says(col, 3, 2, "DANIYALBE", kUfcWhite));
+  CHECK(says(col, 3, 11, "BRYCZEK", kUfcGrey));
+  CHECK(says(col, 3, 23, "ANDRUSCA", kUfcRed));
+  CHECK(says(col, 3, 32, "OSMANLI", kUfcBlue));
+  CHECK_EQ(col.count(kUfcWhite, 0, 21, 63, 63), 0);
+  ufc_column_draw(col.c, x, 2, none);
+  CHECK(says(col, 3, 2, "TULIO", kUfcRed));
+  CHECK(says(col, 54, 2, "R1", kUfcGold));
+  // Nobody named yet
+  p.bout[2].red = p.bout[2].blue = UfcFighter{};
+  ufc_column_draw(col.c, p, 1, none);
+  CHECK(says(col, 3, 23, "TBA", kUfcRed));
+  CHECK(says(col, 3, 32, "TBA", kUfcBlue));
+
+  // Beside the board: the left 128 are the 128x64 board, pixel for pixel
+  UfcPageIn in;
+  in.card = &k;
+  in.bout = 13;
+  in.clock_s = 137;
+  ufc_draw(at128.c, in);
+  UfcCanvas left = ufc_view(at192.c, 0, 0, 128, 64), side = ufc_view(at192.c, 128, 0, 64, 64);
+  ufc_column_draw(side, k, 13, m);
+  ufc_draw(left, in);
+  at192.save("column-192");
+  int differ = 0;
+  for (int y = 0; y < 64; y++)
+    for (int px = 0; px < 128; px++)
+      differ += at192.px[(size_t) y * 192 + px] != at128.px[(size_t) y * 128 + px];
+  CHECK_EQ(differ, 0);
+  CHECK(says(at192, 172, 2, "DRAW", kUfcWhite));
+
+  // The results kept: a corrected one replaces the first, an unread one
+  // changes nothing, and the oldest goes when a card has filled the list
+  UfcMethods keep;
+  UfcResult r;
+  r.bout = 5, r.method = UfcMethod::KO;
+  keep.take(r);
+  r.method = UfcMethod::NO_CONTEST;
+  keep.take(r);
+  CHECK(keep.of(5) == UfcMethod::NO_CONTEST);
+  r.method = UfcMethod::NONE;
+  keep.take(r);
+  CHECK(keep.of(5) == UfcMethod::NO_CONTEST);
+  CHECK(keep.of(6) == UfcMethod::NONE);
+  CHECK(keep.of(0) == UfcMethod::NONE);
+  r.method = UfcMethod::DRAW;
+  for (uint32_t id = 100; id < 100 + kUfcBouts; id++) {
+    r.bout = id;
+    keep.take(r);
+  }
+  CHECK(keep.of(5) == UfcMethod::NONE);
+  CHECK(keep.of(100) == UfcMethod::DRAW);
+  CHECK(keep.of(100 + kUfcBouts - 1) == UfcMethod::DRAW);
+}
+
 // The page's messages (GamedayComponent::ufc_draw) drawn whole at every
 // shape: each frame differs from the same message without its last word,
 // so the last line made it onto the panel. At 64 wide a line holds 12
@@ -2495,7 +2757,7 @@ static void test_messages() {
   const char *msgs[] = {"No fight data right now, trying again", "Loading the fight card",
                         "The bouts aren't listed yet", "No fight card listed right now",
                         "No fighter you follow on this card", "Fight cards is off in UFC settings"};
-  const int shapes[][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}};
+  const int shapes[][2] = {{64, 64}, {128, 64}, {192, 64}, {256, 64}, {128, 128}};
   for (const char *m : msgs) {
     const std::string full = m;
     const std::string cut = full.substr(0, full.rfind(' '));
@@ -2673,6 +2935,7 @@ int main(int argc, char **argv) {
     g_frames = argv[2];
   test_messages();
   test_view();
+  test_column();
   test_info_wait();
   test_read_every();
   test_words();
@@ -2682,6 +2945,7 @@ int main(int argc, char **argv) {
   test_failures();
   test_bouts();
   test_clock();
+  test_clock_repeats();
   test_rounds_said_over();
   test_frames();
   test_tape();

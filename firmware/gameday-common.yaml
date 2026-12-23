@@ -5,9 +5,13 @@ substitutions:
   # The MAC suffix keeps two panels on one network apart: gameday-2f6a70.local
   name: "gameday"
   friendly_name: "Game Day Scoreboard"
-  version: "2026.12.1"
+  version: "2026.12.2"
   # Set by each board's top-level file; names the manifest folder.
   variant: "moonhub75"
+  # What the panel's screen calls the button that opens setup over Bluetooth
+  # on a panel that lost its Wi-Fi (improv_ble below): the board's BOOT key
+  # on a DIY build, the button on top of the case on a ready-made one.
+  setup_button: "BOOT button"
   # The button the factory check (pages/qc.yaml) must see pressed: the one an
   # owner will have. A Waveshare board has two keys behind power_button.
   qc_button: "power_button"
@@ -107,6 +111,17 @@ esp32:
       # the settings partition, which cost about 2.6 KB of internal RAM with
       # four kept; in PSRAM the settings' own index moves out too.
       CONFIG_NVS_ALLOCATE_CACHE_IN_SPIRAM: y
+      # Keeps settings in the NVS format older releases read. ESPHome 2026.12
+      # (esphome#22127, esp32/preferences.cpp) saves each setting of 8 bytes
+      # or less as an integer the first time it changes, and a release built
+      # on ESPHome 2026.11 or earlier reads only blobs: on the 12/21 bench a
+      # panel taken back to v2026.12.1 lost the settings changed on the new
+      # build, and kept a stale copy for the next update. ESPHome stays on
+      # blobs when NVS keeps its legacy duplicate key mode, which only matters
+      # when one key is written with two types; this firmware writes each of
+      # its keys with one type. The panel size's old keys (panel_shape.h),
+      # kept for older releases, rely on this too.
+      CONFIG_NVS_LEGACY_DUP_KEYS_COMPATIBILITY: y
       # Wi-Fi code in flash instead of internal RAM. These two keep the
       # driver's hot paths in IRAM for peak throughput, which a panel reading
       # a few KB at a time never needs; on the ESP32-S3 IRAM is the same
@@ -250,8 +265,11 @@ esphome:
             // page comes back after Scoreboard is picked again.
             id(gameday_ctl).set_sport_show(
                 [](uint8_t sport) {
-                  lvgl::LvPageType *const pages[] = {id(gameday_live), id(gd_f1_page), id(gd_golfp_page), id(gd_ufc_page)};
-                  lvgl::LvPageType *const p = pages[sport < 4 ? sport : 0];
+                  // Two or four games at once share the UFC page's canvas
+                  // (games_page.cpp): the two are never up together.
+                  lvgl::LvPageType *const pages[] = {id(gameday_live), id(gd_f1_page), id(gd_golfp_page), id(gd_ufc_page),
+                                                     id(gd_ufc_page)};
+                  lvgl::LvPageType *const p = pages[sport < 5 ? sport : 0];
                   p->get_parent()->show_page(p->index, LV_SCREEN_LOAD_ANIM_NONE, 0);
                 },
                 []() { return lv_screen_active() == id(gameday_live)->obj; });
@@ -691,8 +709,18 @@ improv_serial:
 esp32_ble:
   enable_on_boot: false
 
+# A set-up panel that loses its Wi-Fi asks for a press of its button before
+# the app can hand it a new network, so a stranger in Bluetooth range can't
+# move it onto theirs during an outage. A new panel, and one in setup after
+# "Reset Wi-Fi" (itself a button hold, or the device page), take the app at
+# once: the first setup needs no press (needs_button() in
+# components/improv_ble). The press opens setup for 3 minutes, and stays
+# open while the phone is connected. The screen says to press it
+# (pages/boot.yaml, lost Wi-Fi), and the press doesn't turn the screen off
+# (the button's on_click in controllers/).
 improv_ble:
-  authorizer: none
+  authorizer: power_button
+  authorized_duration: 3min
   # Ready when Bluetooth comes on (gd_ble_grace) and well before the offline
   # restart, so the app can reach a panel early in an outage.
   wifi_timeout: 30s
@@ -1077,6 +1105,7 @@ gameday:
         celeb_alt: !lambda 'return (int) x.celeb_alt;'
         celeb_line2: !lambda 'return x.celeb_line2;'
         celeb_ms: !lambda 'return (int) x.celeb_ms;'
+        celeb_sweep: !lambda 'return (int) x.celeb_sweep;'
         sport: !lambda 'return (int) x.sport;'
         situation: !lambda 'return x.situation;'
         outs: !lambda 'return x.outs;'
@@ -1266,13 +1295,15 @@ button:
           id(gd_networks).start_setup();
       - delay: 500ms
       - lambda: |-
+          // Lit for setup, even if After the game had the panel off
+          gameday::GamedayComponent::forget_dark();
           App.safe_reboot();
-  # ESPHome's factory_reset button, plus what it keeps: the size a
-  # ready-made unit was built as at the bench, so it comes back laid out for
-  # its panels, and the storage area's files, the picture library, which
-  # aren't in NVS (components/panel_layout, components/storage). Same name,
-  # icon and class as ESPHome's, so Home Assistant, the apps and the device
-  # page see the same button.
+  # ESPHome's factory_reset button, plus the storage area's files, the
+  # picture library, which aren't in NVS (components/storage). It keeps one
+  # thing: the size a ready-made unit was built as at the bench, so it comes
+  # back laid out for its panels (components/panel_layout). Same name, icon
+  # and class as ESPHome's, so Home Assistant, the apps and the device page
+  # see the same button.
   - platform: template
     name: "Factory Reset"
     id: factory_reset_btn
@@ -1281,6 +1312,8 @@ button:
     entity_category: config
     on_press:
       - lambda: |-
+          // Lit for setup, as after Reset Wi-Fi. factory_reset() restarts.
+          gameday::GamedayComponent::forget_dark();
           id(gd_panels).factory_reset();
 
 text_sensor:

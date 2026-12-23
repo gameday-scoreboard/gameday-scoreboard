@@ -14,12 +14,12 @@ The short answers to what new owners ask most. Each one links to the full page i
 **How do I start?** Plug it in. After a few seconds the screen shows **Scan to set up** and a QR code. Point your phone's camera at it.
 
 - **iPhone:** the code opens the Game Day app, or, if you don't have it yet, a page with **Get the app for iPhone**, which opens the App Store. The app finds the scoreboard over Bluetooth, shows the Wi-Fi networks it can see, and asks for your password.
-- **Android:** The Android app is on its way to Google Play. Until then, set it up in your browser, as below. It takes the same few minutes and you can change every setting there.
+- **Android:** the code opens a page with **Get the app for Android**, which opens Google Play. Once it's installed, open the app. It finds the scoreboard over Bluetooth, shows the Wi-Fi networks it can see, and asks for your password.
 - **Any phone or computer, no app:** the scoreboard also makes its own Wi-Fi network, named **Game Day** plus six letters and numbers, like `Game Day 2f6a70`. Join it and a setup page opens. Pick your Wi-Fi, type the password and tap **Save**.
 
 More detail: [Set up your panel](/get-started/setup/).
 
-**The setup page didn't open when I joined the Game Day network.** That's common on laptops and on phones with a VPN on. Stay on the **Game Day** network, open a browser and go to `http://192.168.4.1/wifi`.
+**The setup page didn't open when I joined the Game Day network.** That's common on laptops and on phones with a VPN on. Stay on the **Game Day** network, open a browser and go to `http://192.168.4.1`.
 
 **I saved my Wi-Fi. Now what?** The scoreboard shows **Connected** with confetti. On the setup page, tap **Open my scoreboard** to pick your team. If it doesn't open, your phone is still getting back on your own Wi-Fi: wait a few seconds and tap it again, or scan the QR code the scoreboard shows next.
 
@@ -61,9 +61,11 @@ It's made for indoors. Keep it out of rain and damp.
 
 ## When something looks wrong
 
+**It's hot, smoking or smells of burning.** Unplug it at the wall and leave it unplugged. Don't plug it back in for a photo. Then [email us](mailto:support@gameday-scoreboard.com).
+
 **The screen is dark.** Press the top button once. A quick press turns the screen on and off. If it goes dark at night by itself, the night schedule is on: change it on the settings page's Display tab.
 
-**Lines on the screen, or the wrong colors.** Unplug it for 10 seconds and plug it back in. Restarting from the app doesn't cut the power, so it won't clear this. If it comes back, [email us](/help/support/) with a photo.
+**Lines on the screen, or the wrong colors.** Unplug it for 10 seconds and plug it back in. Restarting from the app doesn't cut the power, so it won't clear this. If it comes back, take a photo and use the [return and warranty form](https://support.gameday-scoreboard.com/claim). Don't open the case.
 
 **It says Lost Wi-Fi.** If your router restarted or the internet dropped, wait: it rejoins by itself. New router or new Wi-Fi password? Give it the new one from the app or its **Game Day** network. See [Troubleshooting](/help/troubleshooting/).
 

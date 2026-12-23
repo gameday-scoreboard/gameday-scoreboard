@@ -63,12 +63,27 @@ These show while setup is open on the device page or in the app, once the panel 
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
-| **Lost Wi-Fi**, your network's name, **Trying again / Scan to fix**, with a QR code | The panel has been off its Wi-Fi for more than about 10 seconds. It keeps trying to rejoin. | If the router or internet is down, wait: the panel rejoins by itself. If you changed the router or the password, give the panel the new one in the app, or hold the button on top of the scoreboard 10 seconds to reset its Wi-Fi. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password). |
+| **Lost Wi-Fi**, your network's name, **Trying again / Scan to fix** or **Press the top button**, with a QR code | The panel has been off its Wi-Fi for more than about 10 seconds. It keeps trying to rejoin. | If the router or internet is down, wait: the panel rejoins by itself. If you changed the router or the password, press the top button once, then give the panel the new one in the app, or hold the button on top of the scoreboard 10 seconds to reset its Wi-Fi. See [New router or Wi-Fi password](/get-started/setup/#new-router-or-wi-fi-password). |
+| **Join Wi-Fi / Game Day / 2f6a70 / pw** and eight letters and numbers, taking turns with **Lost Wi-Fi** | You pressed the top button, and the panel's own hotspot is up, named `Game Day 2f6a70`. The eight characters are its password, new each time the panel loses its Wi-Fi. | Without the app, join that network from any phone or laptop and type the password. If the phone says the password is wrong, it remembers an old one: forget the network and join again. With the app you don't need it. |
 
 | The panel says | What it means | What to do |
 | --- | --- | --- |
 | **Waiting for** and a network name, with **Power cut? Routers take a few minutes to start** | The panel just started and hasn't found its Wi-Fi yet. After a power cut the panel is up in seconds, and the router takes a few minutes. | Wait. The panel joins by itself once the router is back. If it still can't after 3 minutes, it says **Lost Wi-Fi**. |
 | **Wi-Fi needs sign-in / use home or a hotspot**, with a QR code, or **Wi-Fi needs a sign-in** on the board | The network wants a sign-in on a web page, like many bar, hotel and dorm networks. The panel can't sign in. | Set it up on a home network or a phone hotspot. The message goes by itself once scores come through. |
+
+### On the hotspot page
+
+When you join the panel's own hotspot on a phone or laptop, a page opens. On a panel that lost its Wi-Fi it asks for that network's password and says these:
+
+| The page says | What it means | What to do |
+| --- | --- | --- |
+| **Password for** and your network's name | The panel can't get back on this network. | Type the network's password and tap **Save**. To move the panel to another network, tap **Use a different network** and pick it from the list. |
+| **Your router looks off, the panel rejoins by itself** | The panel can't see your network at all. | If the router is off or restarting, wait: there's nothing to type. If you have a new router or a new network name, tap **Use a different network**. |
+| **Wi-Fi password changed?** | The panel sees your network but can't join it, most often because the password changed. | Type the new password. If it's the same as before, check the Wi-Fi security setting on your router. |
+| **Joining** and a network name | The panel is trying the network. It takes up to a minute. | Keep the page open. |
+| **Couldn't join** a network, **Check the password** | The network turned the password down, or the panel couldn't join it within a minute. | Type the password again. **Show password** shows what you type. |
+| **Back on** and a network name | The panel is on your Wi-Fi again. | Tap **Open my scoreboard**, or close the page. |
+| **Look at your scoreboard** | Your phone left the panel's hotspot before the panel could answer. | Check the scoreboard: when your board is back, it's done. If it still says **Lost Wi-Fi**, join the hotspot again. |
 
 ## On the scoreboard
 

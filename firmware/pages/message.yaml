@@ -36,10 +36,10 @@ script:
           const int32_t W = lv_display_get_horizontal_resolution(disp), H = lv_display_get_vertical_resolution(disp);
           // The text a line shorter, the icon over it and the two centered
           // together; a text that would roll goes up alone.
-          bool with_icon = icon != 0 &&
-                           gameday::board_text(id(gd_say_box), id(gd_say_lbl), text.c_str(), fonts, 3, H - gap, W) == 0;
+          bool with_icon = icon != 0 && gameday::board_text(id(gd_say_box), id(gd_say_lbl), text.c_str(), fonts, 3,
+                                                            H - gap, W, true) == 0;
           if (!with_icon)
-            gameday::board_text(id(gd_say_box), id(gd_say_lbl), text.c_str(), fonts, 3, H, W);
+            gameday::board_text(id(gd_say_box), id(gd_say_lbl), text.c_str(), fonts, 3, H, W, true);
           lv_obj_set_height(id(gd_say_box), H);
           if (with_icon) {
             const int32_t top = lv_obj_get_style_y(id(gd_say_lbl), LV_PART_MAIN);

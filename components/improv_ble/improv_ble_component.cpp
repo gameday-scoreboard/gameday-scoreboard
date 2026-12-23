@@ -4,7 +4,9 @@
 // Game Day changes: answers Improv RPC 0x04 (Get Wi-Fi Networks) over BLE, keeps
 // the password out of the log, goes back to the saved network after a failed handover,
 // says in the advert whether the panel has a saved network and why it can't
-// get back on it, and hangs up on
+// get back on it, sends the lost Wi-Fi fix's step (in the advert and on a
+// characteristic of its own), tells the app the saved networks' names after
+// the button press, and hangs up on
 // phones and counts open links so Bluetooth can be turned off without a stall.
 // Every change from upstream sits between "GAMEDAY: begin" and "GAMEDAY: end".
 
@@ -21,6 +23,7 @@
 #endif
 // GAMEDAY: begin
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
+#include "esphome/components/saved_networks/saved_networks.h"
 #include "esphome/components/saved_networks/setup_network.h"
 #endif
 // GAMEDAY: end
@@ -102,6 +105,20 @@ static void on_scan_done(void *arg, esp_event_base_t base, int32_t id, void *dat
 static constexpr uint8_t ADV_FLAGS_INDEX = 7;
 static constexpr uint8_t ADV_FLAGS_PRESENT = 0x80;
 static constexpr uint8_t ADV_FLAG_SAVED_NETWORK = 0x01;
+// The first reserved service data byte: the lost Wi-Fi fix's step
+// (wifi_list::fix_step_byte()), so the app shows the same step as the panel
+// before it connects. While a phone is connected the advert can stop, so the
+// step characteristic carries the same byte, with a notification at each
+// change.
+static constexpr uint8_t ADV_STEP_INDEX = 4;
+static constexpr char FIX_STEP_UUID[] = "3bc2a95e-941e-4a1a-88d0-54b8188232e4";
+// Improv's five characteristics with a descriptor each take 16 handles with
+// the service's own; the step characteristic takes 3 more. ESPHome's default
+// is 15.
+static constexpr uint16_t SERVICE_HANDLES = 20;
+// How often loop() works the step out again: some facts only change with
+// time (the press runs out, "back on" and "didn't join" end).
+static constexpr uint32_t FIX_CHECK_MS = 250;
 // GAMEDAY: end
 
 ImprovBLEComponent::ImprovBLEComponent() { global_improv_component = this; }
@@ -111,6 +128,19 @@ void ImprovBLEComponent::setup() {
   if (this->authorizer_ != nullptr) {
     this->authorizer_->add_on_state_callback([this](bool state) {
       if (state) {
+        // GAMEDAY: a press while the panel is on its Wi-Fi is for the screen
+        // and opens nothing. Counted, it kept setup open for 3 minutes into
+        // an outage that began soon after, with no press at the panel (bench,
+        // 2026-12-18: a press 16 s before the outage).
+        // A press after the drop counts, also before Bluetooth is on.
+        // Every press that counts is for setup, not the display: also one
+        // before Bluetooth is on, and one with setup already open.
+        const bool on_wifi = wifi::global_wifi_component->is_connected();
+        this->authorizing_press_ = !on_wifi && this->needs_button();
+        if (on_wifi)
+          return;
+        if (this->state_ == improv::STATE_AWAITING_AUTHORIZATION && this->needs_button())
+          ESP_LOGI(TAG, "Button pressed, setup over Bluetooth is open");
         this->authorized_start_ = millis();
         this->identify_start_ = 0;
       }
@@ -124,6 +154,11 @@ void ImprovBLEComponent::setup() {
     this->networks_answered_ = false;  // the next phone's first ask uses the last scan
     // Half a command from a phone that left must not prefix the next one's.
     this->incoming_data_.clear();
+    // The last answer stays readable on the characteristic, and the saved
+    // names (0xA0) are only for the phone that was there after the press:
+    // the next one starts with nothing to read.
+    if (this->rpc_response_ != nullptr)
+      this->rpc_response_->set_value(std::vector<uint8_t>{});
     // GAMEDAY: end
   });
   // GAMEDAY: begin
@@ -187,6 +222,12 @@ void ImprovBLEComponent::setup_characteristics() {
     capabilities |= improv::CAPABILITY_IDENTIFY;
 #endif
   this->capabilities_->set_value(ByteBuffer::wrap(capabilities));
+  // GAMEDAY: begin
+  BLECharacteristic *step = this->service_->create_characteristic(
+      ESPBTUUID::from_raw(FIX_STEP_UUID), BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY);
+  step->add_descriptor(new BLE2902());
+  step->set_value(ByteBuffer::wrap(this->fix_sent_));
+  // GAMEDAY: end
   this->setup_complete_ = true;
 }
 
@@ -206,7 +247,9 @@ void ImprovBLEComponent::loop() {
   if (this->service_ == nullptr) {
     // Setup the service
     ESP_LOGD(TAG, "Creating Improv service");
-    this->service_ = global_ble_server->create_service(ESPBTUUID::from_raw(improv::SERVICE_UUID), true);
+    // GAMEDAY: room for the step characteristic (SERVICE_HANDLES)
+    this->service_ =
+        global_ble_server->create_service(ESPBTUUID::from_raw(improv::SERVICE_UUID), true, SERVICE_HANDLES);
     this->setup_characteristics();
   }
 
@@ -227,6 +270,11 @@ void ImprovBLEComponent::loop() {
     this->send_next_wifi_network_(now);
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
   this->check_lost_reason_();
+  const uint8_t fix_tick = (uint8_t) (now / FIX_CHECK_MS);
+  if (fix_tick != this->fix_tick_) {
+    this->fix_tick_ = fix_tick;
+    this->update_fix_step_(true);
+  }
 #endif
   // GAMEDAY: end
 
@@ -272,7 +320,7 @@ void ImprovBLEComponent::loop() {
       break;
     case improv::STATE_AWAITING_AUTHORIZATION: {
 #ifdef USE_BINARY_SENSOR
-      if (this->authorizer_ == nullptr ||
+      if (!this->needs_button() ||  // GAMEDAY: was this->authorizer_ == nullptr
           (this->authorized_start_ != 0 && ((now - this->authorized_start_) < this->authorized_duration_))) {
         this->set_state_(improv::STATE_AUTHORIZED);
       } else {
@@ -287,7 +335,11 @@ void ImprovBLEComponent::loop() {
     }
     case improv::STATE_AUTHORIZED: {
 #ifdef USE_BINARY_SENSOR
-      if (this->authorizer_ != nullptr && now - this->authorized_start_ > this->authorized_duration_) {
+      // GAMEDAY: only a panel that asks for the button times out, and never
+      // while a phone is connected, so an owner typing a password isn't cut
+      // off (upstream: this->authorizer_ != nullptr).
+      if (this->needs_button() && open_links() == 0 &&
+          (this->authorized_start_ == 0 || now - this->authorized_start_ > this->authorized_duration_)) {
         ESP_LOGD(TAG, "Authorization timeout");
         this->set_state_(improv::STATE_AWAITING_AUTHORIZATION);
         return;
@@ -368,6 +420,10 @@ void ImprovBLEComponent::set_state_(improv::State state, bool update_advertising
            this->state_to_string_(state), state);
 #endif
   this->state_ = state;
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  // GAMEDAY: a new state can be a new step; the advert below carries it.
+  this->update_fix_step_(false);
+#endif
   if (this->status_ != nullptr && (this->status_->get_value().empty() || this->status_->get_value()[0] != state)) {
     this->status_->set_value(ByteBuffer::wrap(static_cast<uint8_t>(state)));
     if (state != improv::STATE_STOPPED)
@@ -553,6 +609,12 @@ void ImprovBLEComponent::process_incoming_data_() {
         this->incoming_data_.clear();
         this->handle_get_wifi_networks_();
         break;
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+      case static_cast<improv::Command>(wifi_list::FIX_NAMES_COMMAND):
+        this->incoming_data_.clear();
+        this->handle_saved_names_();
+        break;
+#endif
       // GAMEDAY: end
       default:
         ESP_LOGW(TAG, "Unknown Improv payload");
@@ -576,6 +638,8 @@ void ImprovBLEComponent::on_wifi_connect_timeout_() {
   this->lost_handover_ = false;
   this->lost_event_(wifi_list::LostEvent::START_OVER);
   this->check_lost_reason_();
+  this->fix_mark_ms_ = std::max<uint32_t>(millis(), 1);  // "didn't join" (fix_step.h)
+  this->fix_mark_failed_ = true;
 #endif
   this->failed_ssid_ = this->connecting_sta_.get_ssid().str();
   this->failed_ms_ = std::max<uint32_t>(millis(), 1);
@@ -728,6 +792,7 @@ void ImprovBLEComponent::advertise_service_data_() {
   // service_data[4-7] are already 0 (Reserved)
   // GAMEDAY: begin
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
+  service_data[ADV_STEP_INDEX] = this->fix_sent_;
   service_data[ADV_FLAGS_INDEX] = wifi_list::advert_flags(this->has_saved_network_, this->advertised_lost_);
 #else
   service_data[ADV_FLAGS_INDEX] = ADV_FLAGS_PRESENT | (this->has_saved_network_ ? ADV_FLAG_SAVED_NETWORK : 0);
@@ -756,6 +821,14 @@ void ImprovBLEComponent::hang_up() {
   std::copy_n(server->get_clients(), std::min<uint32_t>(n, ids.size()), ids.begin());
   for (uint32_t i = 0; i < n && i < ids.size(); i++)
     esp_ble_gatts_close(server->get_gatts_if(), ids[i]);
+}
+
+bool ImprovBLEComponent::needs_button() const {
+#ifdef USE_BINARY_SENSOR
+  return this->authorizer_ != nullptr && this->has_saved_network_ && !this->setup_mode_;
+#else
+  return false;
+#endif
 }
 
 void ImprovBLEComponent::set_has_saved_network(bool saved) {
@@ -812,7 +885,8 @@ void ImprovBLEComponent::release_advertising_() {
 improv::State ImprovBLEComponent::get_initial_state_() const {
 #ifdef USE_BINARY_SENSOR
   // If we have an authorizer, start in awaiting authorization state
-  return this->authorizer_ == nullptr ? improv::STATE_AUTHORIZED : improv::STATE_AWAITING_AUTHORIZATION;
+  // GAMEDAY: only when the panel asks for the button (needs_button()).
+  return this->needs_button() ? improv::STATE_AWAITING_AUTHORIZATION : improv::STATE_AUTHORIZED;
 #else
   // No binary_sensor support = no authorizer possible, start as authorized
   return improv::STATE_AUTHORIZED;
@@ -882,7 +956,27 @@ void ImprovBLEComponent::handle_get_wifi_networks_() {
 
 void ImprovBLEComponent::on_wifi_connect_state(StringRef ssid, std::span<const uint8_t, 6> bssid) {
   if (!ssid.empty()) {
+    // GAMEDAY: begin
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+    // "Back on" when the step just before this join was a fix's, worked out
+    // as if still off Wi-Fi. Before the resets below, which change the facts.
+    const uint32_t now = millis();
+    wifi_list::FixFacts before = this->fix_facts_(now);
+    before.on_wifi = false;
+    this->fix_mark_ms_ =
+        wifi_list::fix_back_on(wifi_list::fix_step(before), this->fix_was_on_, this->state_ != improv::STATE_STOPPED)
+            ? std::max<uint32_t>(now, 1)
+            : 0;
+    this->fix_mark_failed_ = false;
+    this->fix_was_on_ = true;
+#endif
+    // GAMEDAY: end
     this->joined_since_handover_ = true;
+    // GAMEDAY: back on Wi-Fi, a press from the last outage opens nothing in
+    // the next one. A press held too long for a click never took its flag,
+    // which would swallow the next click.
+    this->authorized_start_ = 0;
+    this->authorizing_press_ = false;
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
     this->lost_handover_ = false;
     // Not lost_unsaved_: components/saved_networks ends that try once the
@@ -946,6 +1040,11 @@ void ImprovBLEComponent::set_trying_unsaved(bool trying) {
   // The failure of the last join can still be on its way.
   if (!trying)
     this->lost_quiet_until_ = std::max<uint32_t>(millis() + wifi_list::HANDOVER_QUIET_MS, 1);
+  // Over with the panel still off Wi-Fi: the network typed didn't join.
+  if (!trying && wifi::global_wifi_component != nullptr && !wifi::global_wifi_component->is_connected()) {
+    this->fix_mark_ms_ = std::max<uint32_t>(millis(), 1);
+    this->fix_mark_failed_ = true;
+  }
   this->lost_unsaved_ = trying;
   this->lost_event_(wifi_list::LostEvent::START_OVER);
   this->check_lost_reason_();
@@ -960,6 +1059,8 @@ void ImprovBLEComponent::on_wifi_event_(void *arg, esp_event_base_t base, int32_
     const auto *d = static_cast<const wifi_event_sta_disconnected_t *>(data);
     if (d != nullptr && wifi_list::join_failure(d->reason))
       self->lost_note_(wifi_list::LostEvent::JOIN_FAILED);
+    if (d != nullptr && wifi_list::password_failure(d->reason) && saved_networks::global_saved_networks != nullptr)
+      saved_networks::global_saved_networks->note_password_refused();
   } else if (id == WIFI_EVENT_SCAN_DONE) {
     // A scan with results reaches components/saved_networks, which knows the
     // saved names; one that found nothing reaches no listener.
@@ -967,6 +1068,100 @@ void ImprovBLEComponent::on_wifi_event_(void *arg, esp_event_base_t base, int32_
     if (done != nullptr && done->status == 0 && done->number == 0)
       self->lost_note_(wifi_list::LostEvent::SCAN_NOT_SEEN);
   }
+}
+
+// The later of two times, by how long ago each was; 0 counts as none.
+static uint32_t later_ms(uint32_t a, uint32_t b, uint32_t now) {
+  if (a == 0)
+    return b;
+  if (b == 0)
+    return a;
+  return now - a <= now - b ? a : b;
+}
+
+wifi_list::FixFacts ImprovBLEComponent::fix_facts_(uint32_t now) {
+  // A time that is over is cleared, so a turn of millis() can't bring it
+  // back.
+  const uint32_t span = this->fix_mark_failed_ ? wifi_list::FIX_DIDNT_JOIN_MS : wifi_list::FIX_BACK_ON_MS;
+  if (this->fix_mark_ms_ != 0 && now - this->fix_mark_ms_ >= span)
+    this->fix_mark_ms_ = 0;
+  auto *w = wifi::global_wifi_component;
+  auto *nets = saved_networks::global_saved_networks;
+  wifi_list::FixFacts f;
+  f.saved = this->has_saved_network_ && !this->setup_mode_;
+  f.on_wifi = w != nullptr && w->is_connected();
+  f.joining = this->state_ == improv::STATE_PROVISIONING || this->lost_unsaved_.load() ||
+              (nets != nullptr && nets->switching());
+  // A press counts before Bluetooth is on too (setup()'s authorizer
+  // callback), and Improv keeps it while a phone is connected.
+  const bool press_holds = this->authorized_start_ != 0 && now - this->authorized_start_ < this->authorized_duration_;
+  f.pressed = this->needs_button() && (this->state_ == improv::STATE_AUTHORIZED ||
+                                       this->state_ == improv::STATE_PROVISIONING || press_holds);
+  f.ble_link = open_links() > 0;
+  wifi_sta_list_t hotspot{};
+  f.hotspot_client = esp_wifi_ap_get_sta_list(&hotspot) == ESP_OK && hotspot.num > 0;
+  f.reason = wifi_list::lost_reason(this->lost_state_.load());
+  f.now_ms = now;
+  f.back_on_ms = this->fix_mark_failed_ ? 0 : this->fix_mark_ms_;
+  f.failed_ms =
+      later_ms(this->fix_mark_failed_ ? this->fix_mark_ms_ : 0, nets != nullptr ? nets->switch_failed_ms() : 0, now);
+  return f;
+}
+
+void ImprovBLEComponent::update_fix_step_(bool advertise) {
+  const uint8_t b = wifi_list::fix_step_byte(wifi_list::fix_step(this->fix_facts_(millis())));
+  if (b == this->fix_sent_)
+    return;
+  this->fix_sent_ = b;
+  ESP_LOGI(TAG, "Wi-Fi fix step: %u", (unsigned) (b & 0x7F));
+  BLECharacteristic *step =
+      this->service_ != nullptr ? this->service_->get_characteristic(ESPBTUUID::from_raw(FIX_STEP_UUID)) : nullptr;
+  if (step != nullptr) {
+    step->set_value(ByteBuffer::wrap(b));
+    if (this->state_ != improv::STATE_STOPPED)
+      step->notify();
+  }
+  // Already advertising: send it now rather than at the next state change
+  if (advertise && this->state_ != improv::STATE_STOPPED && this->state_ != improv::STATE_PROVISIONED &&
+      !this->advertising_device_name_)
+    this->advertise_service_data_();
+}
+
+// Five names of the longest length fit one answer, so none is ever left out.
+static_assert(improv::RPC_RESPONSE_MAX_SIZE >= 3 + wifi_list::MAX_NETWORKS * wifi_list::SSID_SIZE,
+              "the saved names answer must hold every saved name");
+
+void ImprovBLEComponent::handle_saved_names_() {
+  // A network list is going out on the same characteristic: answer after its
+  // end marker, or a list result replaces the names (send_next_wifi_network_).
+  if (this->networks_pending_ || this->networks_wait_scan_) {
+    this->names_after_list_ = true;
+    return;
+  }
+  // Copied out: each_saved() holds the list's lock only while it runs.
+  char copy[wifi_list::MAX_NETWORKS][wifi_list::SSID_SIZE];
+  const char *names[wifi_list::MAX_NETWORKS];
+  size_t n = 0;
+  auto *nets = saved_networks::global_saved_networks;
+  const bool readable = wifi_list::fix_names_readable(this->needs_button(), this->state_ == improv::STATE_AUTHORIZED);
+  if (readable && nets != nullptr) {
+    nets->each_saved([&](const char *ssid) {
+      if (n >= wifi_list::MAX_NETWORKS)
+        return;
+      strncpy(copy[n], ssid, wifi_list::SSID_SIZE - 1);
+      copy[n][wifi_list::SSID_SIZE - 1] = '\0';
+      names[n] = copy[n];
+      n++;
+    });
+  }
+  std::array<uint8_t, improv::RPC_RESPONSE_MAX_SIZE> buf;
+  const size_t len = wifi_list::fix_names_answer(buf.data(), buf.size(), names, n);
+  // The count only: the web page streams this log to anyone on the network.
+  if (readable)
+    ESP_LOGD(TAG, "Sending the %u saved network names", (unsigned) n);
+  else
+    ESP_LOGD(TAG, "Saved network names asked for before the button press; none sent");
+  this->send_response_(std::span<const uint8_t>(buf.data(), len));
 }
 
 void ImprovBLEComponent::check_lost_reason_() {
@@ -1040,13 +1235,21 @@ void ImprovBLEComponent::send_next_wifi_network_(uint32_t now) {
   }
   // A result with no strings marks the end of the list.
   this->send_response_(improv::build_rpc_response(improv::GET_WIFI_NETWORKS, std::vector<std::string>{}));
+  const bool names = this->names_after_list_;
   this->cancel_wifi_networks_();
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  if (names)
+    this->handle_saved_names_();
+#endif
 }
 
 void ImprovBLEComponent::cancel_wifi_networks_() {
   this->networks_pending_ = false;
   this->networks_wait_scan_ = false;
   this->networks_sent_ = 0;
+  // A names answer waiting on the list goes too: a settings answer or a
+  // closed link ended the list.
+  this->names_after_list_ = false;
   std::vector<std::vector<uint8_t>>().swap(this->networks_to_send_);  // give the memory back
 }
 // GAMEDAY: end

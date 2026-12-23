@@ -68,6 +68,17 @@ On a two-panel (128x64) board:
 
 On one 64x64 panel the faces are in the top corners, with the round and its dots between them. Under them are the two names, the clock, and the weight class (**TITLE FIGHT** in gold for a title fight). Records show only on the two-panel board. A long name is cut to fit.
 
+### On a 192x64 screen
+
+Three panels in a row show the two-panel board on the left, with three more bouts from the card beside it: the one before the bout on the board and the two after it, in the order they're fought. At either end of the card it's the nearest three. The list stays up through the countdown, the Up next screen and the result.
+
+- A bout to come has its two names in their corners' colors, red over blue.
+- A finished bout has the winner in white with the round it ended in, like **R3**, and the loser in grey.
+- A draw or a no contest has both names in grey with **DRAW** or **NC** beside them. The panel knows that only for bouts it had on the board. Any other bout with no winner shows its round.
+- A bout that's on while the board shows another has its round in gold.
+
+A long name is shortened to make room for the round. Canceled bouts are left out.
+
 ### On a 256x64 or 128x128 screen
 
 On a [bigger screen](/using/panel-sizes/) the board fills the whole screen, with bigger faces and the round clock in numbers twice the size:
@@ -133,6 +144,7 @@ On one 64x64 panel the faces take the room: it shows **UP NEXT** (**NEXT: TITLE*
 
 The panel reads ESPN's fight data every 20 seconds while a bout is on and counts the clock down in between, so it runs a little behind the broadcast. A few things to know:
 
+- ESPN moves its round clock only about every 40 seconds, sometimes after two minutes or more. The panel keeps counting down through that, then goes to ESPN's new time when it comes, so the clock can jump a few seconds, or more after a long wait. ESPN doesn't say when the referee stops the clock, so the panel counts on through a stop until ESPN's clock moves again.
 - ESPN doesn't give the round clock during the break between rounds, so the board shows **END R2** and **0:00** until the next round starts.
 - Sometimes ESPN keeps saying the last round is over after the next one starts, while that round's clock runs. The panel goes by the clock: once it sees the round number go up, or the clock run down between two reads, it shows the round live, like **R2** and **1:47**. If the panel comes on in the middle of a round like that, it shows **END R2** until ESPN's clock moves, which can take up to about 40 seconds.
 - After a bout ends, the board shows **FIGHT OVER** until ESPN posts the winner. It says **FINAL** until ESPN posts how the bout ended. After a KO or a submission, ESPN first posts the time left on the round clock and puts in the official time 2 to 4 minutes later, along with how it happened (**Punch**, **Rear Naked Choke**). So for those minutes the board shows **KO R1** with no time, and the splash shows the round alone, then the official time, like **0:58**, once ESPN has it.

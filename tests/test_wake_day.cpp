@@ -7,6 +7,8 @@
 // awake, dark or asleep, and why. Build with `make` in tests/.
 #include <cstdint>
 #include <cstdio>
+#include <fstream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -34,6 +36,9 @@ static int checks = 0;
 static const int64_t kMidnight = 1797638400;
 
 static int64_t at_minute(int m) { return kMidnight + (int64_t) m * 60; }
+static int32_t no_offset(int64_t) { return 0; }
+// The clocks go back an hour at 2 AM, 6 hours into the walked day's UTC
+static int32_t fall_back(int64_t epoch) { return epoch < kMidnight + 6 * 3600 ? -4 * 3600 : -5 * 3600; }
 
 // "11:45 AM", and "1:05 AM +1" for the next day.
 static std::string clock_text(int m) {
@@ -778,6 +783,177 @@ static void test_night_wait_clock() {
   CHECK(!night_wait_clock(false, false, false, 3000));
 }
 
+// A panel that restarted in a night from 10 PM to 7 AM, Screen at night off,
+// looked at as night_tick_ does. kept: how RTC memory has the light.
+struct LostClock {
+  NightPrefs p = night_defaults();
+  NightBoot boot;
+  NightLight light;
+  bool on{false};     // the panel's light
+  bool seen{false};   // a look had the time
+  bool skipped{false};
+  bool asleep{false};
+  bool in_setup{false};
+
+  explicit LostClock(NightKept kept) {
+    this->p.on = 1;
+    this->p.start = 22 * 60;
+    this->p.end = 7 * 60;
+    this->p.screen_off = 1;
+    this->boot.kept = kept;
+    this->light.off = kept == NightKept::OURS;
+  }
+  // up_s: seconds since the start. minute: the time of day, -1 while it
+  // isn't known. Returns the light.
+  bool look(uint32_t up_s, int minute) {
+    const bool valid = minute >= 0;
+    const uint32_t ms = up_s * 1000;
+    if (night_wait_clock(this->boot.kept != NightKept::NONE && !this->boot.moved, valid, this->in_setup, ms))
+      return this->on;
+    Night next = night_state(this->p, valid, minute, false, this->skipped);
+    if (valid && this->boot.taken_ms != 0) {
+      this->skipped = night_boot_skips(this->p, next, minute, at_minute(minute), (ms - this->boot.taken_ms) / 1000,
+                                       no_offset);
+      this->boot.taken_ms = 0;
+      next = night_state(this->p, valid, minute, false, this->skipped);
+    }
+    const NightLightDo kept = night_boot_step(this->boot, next, valid, this->in_setup, this->asleep);
+    if (kept != NightLightDo::NONE)
+      this->on = kept == NightLightDo::ON;
+    const bool say_bye = this->seen;
+    this->seen = this->seen || valid;
+    const NightLightDo todo = night_light_step(this->light, next, this->on, say_bye, ms);
+    if (todo == NightLightDo::ON || todo == NightLightDo::OFF)
+      this->on = todo == NightLightDo::ON;
+    return this->on;
+  }
+  void hand(uint32_t up_s, bool turn_on) {
+    this->on = turn_on;
+    night_boot_hand(this->boot, turn_on, up_s * 1000);
+    if (turn_on)
+      this->light.off = false;
+  }
+};
+
+static const int k2am = 2 * 60, k7am = 7 * 60, k9am = 9 * 60;
+
+// The time takes three minutes: the panel lights after two, and once the time
+// is back it is as it was, and so is the morning.
+static void test_night_late_clock() {
+  LostClock theirs(NightKept::THEIRS);
+  CHECK(!theirs.look(1, -1) && !theirs.look(119, -1));
+  CHECK(theirs.look(120, -1) && theirs.look(170, -1));
+  CHECK(theirs.boot.kept == NightKept::THEIRS);  // another restart now still knows
+  CHECK(!theirs.look(180, k2am));
+  CHECK(!theirs.light.off);  // not the schedule's
+  CHECK(!theirs.look(190, k2am) && !theirs.look(18000, k7am) && !theirs.look(18010, k7am));
+
+  LostClock ours(NightKept::OURS);
+  CHECK(!ours.look(119, -1) && ours.look(120, -1));
+  CHECK(ours.boot.kept == NightKept::OURS);
+  CHECK(!ours.look(180, k2am) && ours.light.off);
+  CHECK(!ours.look(190, k2am) && ours.look(18000, k7am));
+
+  // The night is over by the time it is known: lit, as after any restart
+  LostClock morning(NightKept::THEIRS);
+  CHECK(morning.look(120, -1) && morning.look(180, k9am) && morning.look(190, k9am));
+  // Known within the two minutes: never lit, and the same morning
+  LostClock soon(NightKept::THEIRS);
+  CHECK(!soon.look(1, -1) && !soon.look(6, k2am) && !soon.look(18000, k7am));
+  LostClock soon_ours(NightKept::OURS);
+  CHECK(!soon_ours.look(1, -1) && !soon_ours.look(6, k2am) && soon_ours.look(18000, k7am));
+  // A night that only dims: off by hand is off there too
+  LostClock dim(NightKept::THEIRS);
+  dim.p.screen_off = 0;
+  CHECK(dim.look(120, -1) && !dim.look(180, k2am) && !dim.look(18000, k7am));
+  // After the game turned it off: no time is no reason to light it
+  LostClock asleep(NightKept::THEIRS);
+  asleep.asleep = true;
+  CHECK(!asleep.look(120, -1) && !asleep.look(180, k2am) && !asleep.look(18000, k7am));
+  // Reset Wi-Fi in the night: setup lights it at once, and the schedule has
+  // it from there, as at any start in the hours
+  LostClock setup(NightKept::THEIRS);
+  setup.in_setup = true;
+  CHECK(setup.look(1, -1));
+  setup.in_setup = false;
+  CHECK(setup.look(170, -1) && !setup.look(180, k2am) && setup.look(18000, k7am));
+}
+
+// Somebody turns the light on or off before the time is back.
+static void test_night_hand_before_clock() {
+  for (NightKept kept : {NightKept::OURS, NightKept::THEIRS}) {
+    LostClock early(kept);  // in the first seconds
+    early.look(1, -1);
+    early.hand(3, true);
+    CHECK(early.boot.kept == NightKept::NONE);
+    CHECK(early.look(4, -1) && early.look(6, k2am) && early.look(66, k2am + 1) && early.look(18000, k7am));
+    CHECK(early.skipped);
+
+    // Off by hand after the wait lit it: off, and not the schedule's
+    LostClock off(kept);
+    CHECK(off.look(120, -1));
+    off.hand(130, false);
+    CHECK(off.boot.kept == NightKept::THEIRS);
+    CHECK(!off.look(140, -1) && !off.look(180, k2am) && !off.look(18000, k7am));
+
+    // On, then off again: off
+    LostClock both(kept);
+    both.look(1, -1);
+    both.hand(3, true);
+    both.hand(4, false);
+    CHECK(!both.look(125, -1) && !both.look(180, k2am) && !both.skipped && !both.look(18000, k7am));
+    // and off when the night is over by then, since a hand did it
+    LostClock day(kept);
+    CHECK(day.look(120, -1));
+    day.hand(130, false);
+    CHECK(!day.look(180, k9am));
+  }
+  // On at 8 PM with the time back at 10:05 PM: that night had not begun
+  LostClock evening(NightKept::NONE);
+  evening.hand(60, true);
+  CHECK(!evening.look(60 + 125 * 60, 22 * 60 + 5) && !evening.skipped);
+  // On at 10:03, the time back at 10:05
+  LostClock tonight(NightKept::NONE);
+  tonight.hand(60, true);
+  CHECK(tonight.look(60 + 2 * 60, 22 * 60 + 5) && tonight.skipped);
+  // On at 11 PM, the time back at 1 AM, across midnight
+  LostClock midnight(NightKept::NONE);
+  midnight.hand(60, true);
+  CHECK(midnight.look(60 + 120 * 60, 60) && midnight.skipped);
+  // To the second: on at 9:59:50, the time back at 10:00:05
+  NightPrefs p = evening.p;
+  CHECK(!night_boot_skips(p, Night::DARK, 22 * 60, at_minute(22 * 60) + 5, 15, no_offset));
+  CHECK(night_boot_skips(p, Night::DARK, 22 * 60, at_minute(22 * 60) + 5, 5, no_offset));
+  // Nothing to skip in a game or in the day
+  CHECK(!night_boot_skips(p, Night::GAME, k2am, at_minute(k2am), 5, no_offset));
+  CHECK(!night_boot_skips(p, Night::DAY, k9am, at_minute(k9am), 5, no_offset));
+  // Hours from 1 AM on the night the clocks go back, the time back at the
+  // second 1:20: on at the first 1:30 counts, on at 12:59 doesn't.
+  p.start = 60;
+  const int64_t second_120 = kMidnight + 6 * 3600 + 20 * 60;
+  CHECK(night_boot_skips(p, Night::DARK, 80, second_120, 50 * 60, fall_back));
+  CHECK(!night_boot_skips(p, Night::DARK, 80, second_120, 81 * 60, fall_back));
+
+  // An off sent to a panel that is dark already changes nothing
+  LostClock again(NightKept::OURS);
+  again.look(1, -1);
+  again.hand(3, false);
+  CHECK(!again.look(10, -1) && !again.look(119, -1) && !again.look(125, k2am) && again.look(18000, k7am));
+  // In setup a light turned off by hand stays off
+  LostClock setup(NightKept::NONE);
+  setup.in_setup = true;
+  setup.on = true;
+  setup.look(1, -1);
+  setup.hand(5, false);
+  setup.hand(6, true);
+  setup.hand(7, false);
+  CHECK(!setup.look(10, -1) && !setup.look(20, -1));
+  // A start at 0 ms still counts as a turn on
+  NightBoot b;
+  night_boot_hand(b, true, 0);
+  CHECK(b.taken_ms != 0);
+}
+
 static void test_wake_light() {
   WakeState s;
   NightLight l;
@@ -836,10 +1012,78 @@ static void test_quiet_nights() {
   CHECK(p.turns.size() == 2);
 }
 
+// Whether a reset button's press (firmware/gameday-common.yaml) forgets that
+// the panel was dark in the same step as its restart: the checks every 10
+// seconds would save it again in between.
+static bool press_forgets_dark(const std::string &yaml, const char *id, const char *restart) {
+  const size_t button = yaml.find(std::string("\n    id: ") + id + "\n");
+  CHECK(button != std::string::npos);
+  if (button == std::string::npos)
+    return false;
+  const size_t at = yaml.find(restart, button);
+  CHECK(at != std::string::npos);
+  if (at == std::string::npos)
+    return false;
+  const size_t step = yaml.rfind("- lambda:", at);
+  return step > button && yaml.find("gameday::GamedayComponent::forget_dark();", step) < at;
+}
+
+// Reset Wi-Fi or Factory Reset from the app, the device page or Home
+// Assistant (all three press these buttons) with After the game on Turn off,
+// 20 and 40 minutes after a final that stays up for 30: the panel is about to
+// go off, or is off. Both restart it into setup, where it knows the time but
+// reads no games, and its screen has to be lit all along.
+static void test_reset_lights_setup() {
+  std::stringstream yaml;
+  yaml << std::ifstream("../firmware/gameday-common.yaml", std::ios::binary).rdbuf();
+  const struct {
+    const char *what, *id, *restart;
+    bool keeps_settings;
+  } resets[] = {{"Reset Wi-Fi", "reset_wifi", "App.safe_reboot();", true},
+                {"Factory Reset", "factory_reset_btn", "id(gd_panels).factory_reset();", false}};
+  const int kick = 12 * 60, final = 15 * 60;
+  for (const auto &r : resets) {
+    const bool forgets = press_forgets_dark(yaml.str(), r.id, r.restart);
+    CHECK(forgets);
+    for (int after : {20, 40}) {
+      Panel p;
+      p.wake.on = 1;
+      p.wake.after = (uint8_t) After::OFF;
+      const int reset = final + after;
+      for (int m = kick; m < reset; m++) {
+        WakeFacts f;
+        f.favorites = true;
+        f.fav_in = f.board_in = m < final;
+        p.tick(m, f, League::NFL, League::NFL);
+      }
+      CHECK(p.power_on == (after < 30));
+      // The restart keeps what the panel was doing unless the press forgot it
+      Panel setup;
+      if (r.keeps_settings)
+        setup.wake = p.wake;
+      if (!forgets)
+        setup.state = p.state;
+      setup.power_on = !setup.state.asleep;  // asleep_at_boot()
+      int dark = 0;
+      for (int m = reset; m < reset + 25; m++) {  // the longest setup stays open
+        WakeFacts f;
+        f.favorites = true;
+        setup.tick(m, f, League::NFL, League::NFL);
+        dark += setup.power_on ? 0 : 1;
+      }
+      if (dark != 0)
+        printf("%s %d minutes after the final: the setup screen is dark for %d of 25 minutes\n", r.what, after, dark);
+      CHECK(dark == 0);
+    }
+  }
+}
+
 int main() {
   test_night_light();
   test_wake_light();
   test_night_wait_clock();
+  test_night_late_clock();
+  test_night_hand_before_clock();
   test_quiet_nights();
   test_take_over();
   test_after_game_move();
@@ -848,6 +1092,7 @@ int main() {
   test_favorites_day();
   test_live_games_night();
   test_favorites_night_clock();
+  test_reset_lights_setup();
   printf("%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }

@@ -25,11 +25,13 @@
 #include "golf_course.h"
 #include "golf_scores.h"
 #include "golf_status.h"
+#include "nws.h"
 #include "racing.h"
 #include "ufc.h"
 #include "ufc_result.h"
 #include "ufc_week.h"
 #include "weather.h"
+#include "weather_station.h"
 
 using namespace espn;
 
@@ -263,6 +265,49 @@ int main() {
     measure("weather_forecast", [&] {
       WxForecast f;
       return parse_forecast(json, f);
+    });
+  }
+  {
+    // The weather stations' reports, every 15 minutes (weather_station.h)
+    std::string json = slurp("fixtures/wx_stations_gulf.json");
+    measure("weather_stations", [&] {
+      WxStation s;
+      return parse_stations(json, 29.99f, -90.24f, 1797999240, s) && s.valid;
+    });
+  }
+  {
+    std::string json = slurp("fixtures/nws_point_dallas.json");
+    measure("weather_nws_grid", [&] {
+      NwsGrid g;
+      return parse_nws_grid(json, g);
+    });
+  }
+  struct Source : WxSource {
+    explicit Source(const std::string &s) : s(s) {}
+    int read() override { return pos < s.size() ? (unsigned char) s[pos++] : -1; }
+    size_t readBytes(char *dst, size_t n) override {
+      const size_t take = s.copy(dst, n, pos);
+      pos += take;
+      return take;
+    }
+    const std::string &s;
+    size_t pos{0};
+  };
+  {
+    // To its last hour, the longest read
+    std::string json = slurp("fixtures/nws_hourly_dallas.json");
+    measure("weather_nws_hour", [&] {
+      Source source(json);
+      WxHour h;
+      return parse_nws_hour_from(source, 1797994800 + 155 * 3600, h);
+    });
+  }
+  {
+    std::string json = slurp("fixtures/nws_forecast_dallas.json");
+    measure("weather_nws_days", [&] {
+      Source source(json);
+      NwsDays d;
+      return parse_nws_days_from(source, d);
     });
   }
   {
