@@ -33,11 +33,14 @@ TEST_PROGRAMS += build/test_golf_card
 TEST_PROGRAMS += build/test_panels_near
 # The weather now from airport weather stations (weather_station.h).
 TEST_PROGRAMS += build/test_weather_station
+# The fields each read keeps (the fill_*_filter functions).
+TEST_PROGRAMS += build/test_filters
 
 # The tests run one at a time, after every program is built, even under
 # `make -j`. `make programs` builds them without running anything.
 all: $(TEST_PROGRAMS)
 	./build/test_parse
+	./build/test_filters
 	./build/test_networks
 	./build/test_saved_networks
 	./build/test_saved_networks_slots
@@ -390,6 +393,11 @@ build/test_weather_page: test_weather_page.cpp $(PARSER_OBJS) $(wildcard ../comp
 build/test_weather_station: test_weather_station.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_weather_station.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The fields each read keeps, against fixtures/filters.json.
+build/test_filters: test_filters.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_filters.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # The National Weather Service's forecast days for a town in the US (nws.h).
 build/test_nws: test_nws.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
