@@ -468,6 +468,7 @@ const homeColleges = (state) => {
       <div class="chips pgchips" id="flRadChips" role="group" aria-label="Within"></div>
       <div class="pgsub" id="flRareSub">Rare planes</div>
       <div class="chips pgchips" id="flRareChips" role="group" aria-label="Rare planes"></div>
+      <p class="hint" id="flWatch" hidden></p>
       <div class="pgsub" id="flKindSub">Which planes</div>
       <div class="chips pgchips" id="flKindChips" role="group" aria-label="Which planes"></div>
       <p class="hint" id="flRareHint">A rare plane takes the card first, with a banner for 20 seconds. Notable adds NASA and government planes and standout types like the A380 and 747.</p>
@@ -2610,6 +2611,10 @@ ${NOW.show}
       $("#flRareSub").hidden = $("#flRareChips").hidden = !rare;
       $("#flKindSub").hidden = $("#flKindChips").hidden = $("#flRareHint").hidden = !rare || S.flrare === 1;
       flRareHome(); flKindHome();
+      // Take the panel is for firmware that can watch while another screen is up
+      $("#flRareChips").lastElementChild.hidden = !("watch" in S.fl);
+      $("#flWatch").hidden = S.flrare !== 2 || !("watch" in S.fl);
+      $("#flWatch").textContent = "When a rare plane is near, it takes the panel for 20 seconds, whatever is up. " + (S.fl.watch ? "Watching for rare planes." : "Not watching right now.");
       // Firmware without them leaves them out of its state
       $("#flEmptySub").hidden = $("#flEmptyChips").hidden = S.flempty === undefined;
       $("#flIssRow").hidden = S.fliss === undefined;

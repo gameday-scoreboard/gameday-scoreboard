@@ -1010,7 +1010,7 @@ h2:focus-visible { outline: none; }
 .nowhead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 4px 4px 8px; }
 .nowhead h2, .dayh, .pagehead h2 { font-size: 20px; line-height: 1.2; margin: 0; }
 .nowhead span { color: var(--muted); font-size: 14px; }
-.dayh { margin: 26px 4px 12px; }
+.pane > .dayh { margin: 28px 4px 12px; }
 .pagehead { display: flex; align-items: center; gap: 4px 14px; margin: 0 4px 8px; min-height: 44px; }
 .pagehead h2 { font-size: 22px; }
 .backbtn { display: inline-flex; align-items: center; gap: 2px; min-height: 40px; margin-left: -6px; padding: 0 10px 0 0; background: none; border: 0; color: var(--accent); font-weight: 600; cursor: pointer; }
@@ -1127,6 +1127,8 @@ h2:focus-visible { outline: none; }
 
 /* The owner's own list */
 .rotdeck { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+/* The list says what's showing; the pictures under it put one up now */
+.rotdeck:not([hidden]) ~ #showCtls .ctl > label { display: none; }
 .rotdeck b, .rotdeck small { display: block; }
 .rotdeck small { color: var(--muted); font-size: 13px; }
 .rotdeck .linkbtn { flex: none; margin: 0; }
@@ -1150,6 +1152,15 @@ h2:focus-visible { outline: none; }
   .pagetiles { display: flex; overflow-x: auto; gap: 8px; margin: 6px -12px 0; padding: 2px 12px 6px; scrollbar-width: none; scroll-snap-type: x proximity; }
   .pagetiles .looktile { flex: 0 0 112px; scroll-snap-align: center; }
 }
+@media (max-width: 560px) {
+  .top h1 { font-size: 24px; }
+  .board { padding-top: 30px; }
+}
+/* A phone on its side: a slim bar */
+@media (max-height: 480px) and (max-width: 899px) {
+  .tabbar { padding: 3px; }
+  .tabbar a { flex-direction: row; justify-content: center; gap: 8px; min-height: 44px; padding: 0; }
+}
 @media (min-width: 900px) {
   .two { display: grid; grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); gap: 30px; align-items: start; }
   .nowcol { position: sticky; top: 60px; max-height: calc(100vh - 60px); overflow-y: auto; scrollbar-width: none; padding: 4px 4px 20px; margin: 0 -4px; }
@@ -1161,7 +1172,7 @@ h2:focus-visible { outline: none; }
   .nowcol .clock { font-size: 20px; }
   .nowcol .mid { min-width: 130px; }
   .nowcol .pagetiles { grid-template-columns: repeat(3, 1fr); }
-  .dayh { margin-top: 6px; }
+  .pane > .dayh { margin-top: 6px; }
   .day { --daypic: 168px; }
   .stage { top: 50px; }
   .scrolled .stage { top: 92px; }
