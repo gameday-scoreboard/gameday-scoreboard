@@ -513,6 +513,12 @@ On iPhone and Android, setup asks for the name first, as **Where is this scorebo
 :::
 - **Order**: with two or more panels, put the list in your own order (**Edit** on iPhone, the handle on each row on Android). The order is kept on each phone.
 
+### Team up from Home
+
+:::note[Coming in the next app update]
+With two or more panels in the app, Home on iPhone and Android has a **Team up** card under the game. **Turn on** has all of them [split the live games and celebrate together](/using/team-up/), so you don't have to set each one. While it's on, the card shows the game each panel has up, and a tap on one goes to that panel. **Not now** makes it one small **Team up** row that stays on Home. It shows once your panels run firmware with Team up.
+:::
+
 ## The Live score widget
 
 Both apps have a **Live score** widget for your Home Screen with your panel's game: the teams, the score, and the clock or the start time. Between games it shows the panel's next game, or what the panel says when there's nothing on. Tap it to open the app on that panel.

@@ -241,6 +241,7 @@
     "records": "string",
     "teamup": "string",
     "teamword_set": "bool",
+    "teamask": "bool",
     "team": "array",
     "team[]": "object",
     "team[].name": "string",

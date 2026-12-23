@@ -70,6 +70,7 @@
 #include "boot_button.h"
 #include "guard.h"
 #include "ha_events.h"
+#include "read_pace.h"
 #include "board_text.h"
 #include "card_size.h"
 #include "screen_picture.h"
@@ -957,6 +958,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   friend class HotspotHandler;
   void add_hotspot_handler_();
   void handle_hotspot_save_(AsyncWebServerRequest *request);
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  // On a panel with a saved network it can't get back on, the portal's own
+  // page becomes the fix form or the joining page, and /wifitry tells that
+  // page how the join is going.
+  void handle_hotspot_fix_(AsyncWebServerRequest *request);
+#endif
 #endif
   // The other panels on the network, for the device page's list, and the two
   // routes a page on another panel may use (panels_near.cpp).
@@ -2561,7 +2568,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // when it tries). The task stays up after its job and waits for the next,
   // like the logo and webhook tasks, so a job allocates no internal RAM.
   // A job the loop gave up on keeps its task until it ends, and the next job
-  // starts on another; three tasks at most, each made only when it's needed.
+  // waits for it (hold_for_written_off); one stuck past that wait leaves the
+  // next job to another task. Three tasks at most, each made only when needed.
   struct FetchSlot {
     StaticTask task;
     GamedayComponent *owner{nullptr};
@@ -2569,6 +2577,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // Its kept ESPN connection (kept_conn_()), on the task's own stack. Set
     // once by the task as it starts; only that task uses it.
     EspnConn *conn{nullptr};
+    // The job's reads stop limit_ms after since_ms (read_pace.h). The loop
+    // sets both in start_worker_ before it hands the task the job; the task
+    // reads them during the job.
+    uint32_t since_ms{0};
+    uint32_t limit_ms{0};
+    // Set by the loop when it writes this task's job off, cleared by
+    // start_worker_ with the next job; its reads stop when it is set.
+    std::atomic<bool> abort{false};
   };
   static constexpr size_t kFetchSlots = 3;
   FetchSlot fetch_slots_[kFetchSlots];
@@ -2576,6 +2592,20 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The calling fetch task's kept connection, for the scoreboard, schedule
   // and game reads; nullptr off a fetch task.
   EspnConn *kept_conn_();
+  // The calling fetch task's slot; nullptr off a fetch task.
+  const FetchSlot *my_slot_();
+  // Fetch task: adds the job's time limit and the slot's abort to a read.
+  void bound_read_(::espn::ReadPace &pace);
+  // Fetch task: the job's stop, where its slot keeps it (empty off a fetch
+  // task).
+  ::espn::ReadStop read_stop_();
+  // Fetch task: the job's reads are over (past its limit, or written off),
+  // so it asks for nothing more.
+  bool read_time_up_();
+  // How long the loop waits on the current job before writing it off.
+  uint32_t job_deadline_ms_();
+  // Main loop, with no job running: a task written off earlier still runs.
+  bool written_off_running_() const;
   // Main loop: idle fetch tasks close their kept connections now.
   void drop_kept_conns_();
   void run_job_();
@@ -2886,10 +2916,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ESPPreferenceObject pref;
     ::espn::TeamUp mode{::espn::TeamUp::OFF};
     bool word_set{false};
+    bool answered{false};  // turned on, or Not now said (PrefsTeam)
   };
   TeamKeep &team_{psram_object<TeamKeep>()};
   void load_team_();
-  void set_team_(int mode, const std::string *word);  // -1 or null leaves that one as it is
+  void set_team_(int mode, const std::string *word, int answered = -1);  // -1 or null leaves that one as it is
   void team_tick_();   // from loop()
   void team_leave_();  // says goodbye to the others
   TeamRun *team_run_();
@@ -2902,6 +2933,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void team_take_(const ::espn::TeamNote &note, uint32_t now);
   void team_play_(uint32_t now);
   void team_score_(::espn::CelebPlan &celeb);
+  void team_sample_(uint8_t league, uint32_t id, const ::espn::CelebPlan &plan);
   void team_say_(const ::espn::TeamScore &s, bool ours, uint32_t now);
   bool team_follows_(uint8_t league, uint32_t id) const;
   ::espn::GameClaim team_claim_() const;
@@ -3347,6 +3379,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   std::string no_game_why_() const;
   uint32_t busy_since_ms_{0};  // millis() when the worker task was started
   uint32_t gave_up_ms_{0};     // millis() when the loop last wrote a worker off, 0 = never
+  uint32_t deadline_ms_{0};    // the running job's job_deadline_ms_(), set as it starts
+  uint32_t hold_logged_{0};    // the gave_up_ms_ whose hold (hold_for_written_off) was logged
   uint32_t worker_seq_{0};     // bumped when a worker is abandoned
   Job &job_{psram_object<Job>()};  // PSRAM, as last_fields_
   // Bumped by the main loop when what the board follows changes. Atomic, so
