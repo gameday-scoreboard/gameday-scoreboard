@@ -2713,12 +2713,12 @@ const homeColleges = (state) => {
     if (await setGD({ town })) townSaidYes = town;
     renderPageSetup();
   };
-  // The page's town line and the strip under the board, in words.
   // Whose forecast days they are; "" on firmware from before it said.
   const wxFrom = (w) => w.src === "nws" ? " Forecast from the National Weather Service."
     : w.src !== "open-meteo" ? ""
     : w.nws === undefined || w.nws === 200 || w.nws === 404 ? " Forecast from Open-Meteo."
     : " Forecast from Open-Meteo, since the National Weather Service didn't answer.";
+  // The page's town line and the strip under the board, in words.
   const wxAgo = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "1 min ago" : mins(s) + " min ago");
   // A town with no place yet, in the town box's own tests: -1 is a lookup
   // on its way, 200 an answer that found no such place, anything else no answer.

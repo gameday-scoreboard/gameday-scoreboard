@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
-// The forecast days for a town in the US, from the National Weather Service
-// (api.weather.gov: public domain, no key; it asks for a User-Agent that
+// The forecast days for a town in the US, and the kickoff hour at a stadium
+// there, from the National Weather Service (api.weather.gov: public domain, no key; it asks for a User-Agent that
 // names the app). A location is looked up once for its forecast office and
 // grid square, then the forecast is read for that square. Its days go on top
 // of Open-Meteo's (weather.h), which the panel still reads for the hours and
@@ -14,16 +14,12 @@
 
 namespace espn {
 
-// The Weather Service can move a location to another square, so the lookup
-// is made again this often.
-constexpr uint32_t kNwsGridMs = 7u * 24 * 60 * 60 * 1000;
 // Today, the three days wx_use_nws fills, and one for a read kept past
 // midnight.
 constexpr size_t kNwsDays = 5;
 // The forecast has 14 day and night periods, the hourly one 156. More than
 // this isn't either.
 constexpr int kNwsPeriodsMax = 400;
-constexpr size_t kNwsOfficeMax = 4;
 
 // The country codes the Weather Service forecasts: the US and its territories.
 inline bool nws_country(const std::string &cc) {
@@ -33,12 +29,6 @@ inline bool nws_country(const std::string &cc) {
       return true;
   return false;
 }
-
-// A location's forecast office and square, "FWD" 89,104.
-struct NwsGrid {
-  char office[kNwsOfficeMax + 1]{};
-  uint16_t x{0}, y{0};
-};
 
 // One day: the high of its daytime period, the low of the night after it, in
 // tenths of a degree F (kWxNoFact for a half the reply lacks: in the evening
@@ -65,6 +55,8 @@ inline std::string nws_days_url(const NwsGrid &g) {
            (unsigned) g.y);
   return buf;
 }
+
+inline std::string nws_hours_url(const NwsGrid &g) { return nws_days_url(g) + "/hourly"; }
 
 namespace detail {
 
@@ -232,6 +224,37 @@ template<typename TInput> bool parse_nws_days(TInput &input, NwsDays &out) {
   return true;
 }
 
+// "2026-12-22T21:00:00-06:00" as an epoch; 0 when it isn't one.
+inline int64_t nws_epoch(const char *t) {
+  const int32_t local = wx_local_minutes(t);
+  char sign = 0;
+  int h = 0, m = 0;
+  if (local == 0 || strlen(t) != 25 || sscanf(t + 19, "%c%2d:%2d", &sign, &h, &m) != 3 || (sign != '+' && sign != '-') ||
+      h < 0 || h > 14 || m < 0 || m > 59)
+    return 0;
+  return ((int64_t) local - (sign == '-' ? -1 : 1) * (h * 60 + m)) * 60;
+}
+
+// Finds the kickoff's hour in the hourly forecast, 160 KB for six and a half
+// days, and stops reading there. False when it holds no such hour. The sky is
+// by day; whether the sun is down is worked out from the place (wx_sun_down).
+template<typename TInput> bool parse_nws_hour(TInput &input, int64_t kickoff, WxHour &out) {
+  WxHour w;
+  w.nws = true;
+  nws_periods(input, [&w, kickoff](JsonObjectConst p) {
+    const int64_t start = nws_epoch(p["startTime"].as<const char *>());
+    if (start == 0 || kickoff >= start + 3600)
+      return true;
+    w.code = nws_code(p["shortForecast"].as<const char *>());
+    w.valid = kickoff >= start && nws_degrees(p, w.t10) && w.code != 255;
+    return false;
+  });
+  if (!w.valid)
+    return false;
+  out = w;
+  return true;
+}
+
 // In the evening a read has no daytime period left for today: keeps the high
 // and the code of the read before it, when that one is from today too.
 inline void nws_keep_today(NwsDays &now, const NwsDays &was) {
@@ -270,6 +293,7 @@ inline void wx_use_nws(WxForecast &f, const NwsDays &d) {
 // Compiled once for the HTTP reply, in espn_parse.cpp (weather.h WxSource).
 bool parse_nws_grid_from(WxSource &input, NwsGrid &out);
 bool parse_nws_days_from(WxSource &input, NwsDays &out);
+bool parse_nws_hour_from(WxSource &input, int64_t kickoff, WxHour &out);
 
 // The town's Weather Service reads. In PSRAM, main loop only.
 struct NwsTown {
