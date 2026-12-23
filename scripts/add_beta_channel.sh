@@ -53,7 +53,7 @@ STUB
     local d="$t/pack/$1-beta" md5 sha
     rm -rf "$t/pack"
     mkdir -p "$d"
-    echo "$1 $2" > "$d/a.ota.bin"
+    echo "$1 $2 /firmware/$1/manifest.json" > "$d/a.ota.bin"
     md5=$(md5sum < "$d/a.ota.bin" | cut -d' ' -f1)
     sha=$(sha256sum < "$d/a.ota.bin" | cut -d' ' -f1)
     echo "{\"version\":\"$2\",\"builds\":[{\"ota\":{\"path\":\"a.ota.bin\",\"md5\":\"$md5\",\"sha256\":\"$sha\"}}]}" > "$d/manifest.json"

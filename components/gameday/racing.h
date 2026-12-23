@@ -356,7 +356,7 @@ inline uint32_t f1_rgb(const char *hex) {
   return (end != nullptr && *end == '\0') ? (uint32_t) v : 0xFFFFFF;
 }
 
-inline int64_t f1_time(const char *iso) { return iso != nullptr ? parse_iso8601_z(std::string(iso)) : 0; }
+inline int64_t f1_time(const char *iso) { return parse_iso8601_z(iso); }
 
 }  // namespace detail
 
