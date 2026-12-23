@@ -45,9 +45,11 @@ It's made for indoors. Keep it out of rain and damp.
 
 ## When something looks wrong
 
+**It's hot, smoking or smells of burning.** Unplug it at the wall and leave it unplugged. Don't plug it back in for a photo. Then [email us](mailto:support@gameday-scoreboard.com).
+
 **The screen is dark.** Press the top button once. A quick press turns the screen on and off. If it goes dark at night by itself, the night schedule is on: change it on the settings page's Display tab.
 
-**Lines on the screen, or the wrong colors.** Unplug it for 10 seconds and plug it back in. Restarting from the app doesn't cut the power, so it won't clear this. If it comes back, [email us](/help/support/) with a photo.
+**Lines on the screen, or the wrong colors.** Unplug it for 10 seconds and plug it back in. Restarting from the app doesn't cut the power, so it won't clear this. If it comes back, take a photo and use the [return and warranty form](https://support.gameday-scoreboard.com/claim). Don't open the case.
 
 **It says Lost Wi-Fi.** If your router restarted or the internet dropped, wait: it rejoins by itself. New router or new Wi-Fi password? Give it the new one from the app or its **Game Day** network. See [Troubleshooting](/help/troubleshooting/).
 

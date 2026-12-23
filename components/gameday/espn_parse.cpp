@@ -368,6 +368,7 @@ bool parse_stations_from(WxSource &input, float lat, float lon, int64_t now, WxS
 }
 bool parse_nws_grid_from(WxSource &input, NwsGrid &out) { return parse_nws_grid(input, out); }
 bool parse_nws_days_from(WxSource &input, NwsDays &out) { return parse_nws_days(input, out); }
+bool parse_nws_hour_from(WxSource &input, int64_t kickoff, WxHour &out) { return parse_nws_hour(input, kickoff, out); }
 bool parse_sky_from(WxSource &input, float home_lat, float home_lon, float radius_km, Sky &out) {
   return parse_sky(input, home_lat, home_lon, radius_km, out);
 }
