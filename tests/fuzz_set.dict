@@ -142,6 +142,7 @@
 "rots="
 "rot="
 "rotgo="
+"rothold="
 "A=weather|60,lib:12|20,pic:3|5"
 "fxlist="
 "Party=Matrix|Party|128|128|15,Drift|Party|1|2|3600,@shuffle"

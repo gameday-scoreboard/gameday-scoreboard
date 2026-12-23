@@ -88,7 +88,7 @@ void GamedayComponent::rot_game_(bool game) {
 }
 
 // For the state document: the set text, and the row up, from 1.
-void GamedayComponent::rot_state_(char *text, size_t cap, int &row, bool &game) const {
+void GamedayComponent::rot_state_(char *text, size_t cap, int &row, bool &game, bool &held) const {
   const RotState *r = this->rotation_;
   text[0] = '\0';
   if (r != nullptr)
@@ -96,6 +96,7 @@ void GamedayComponent::rot_state_(char *text, size_t cap, int &row, bool &game) 
   const bool on = this->rotating();
   row = on && r->play.up ? r->play.row + 1 : 0;
   game = on && r->play.game;
+  held = on && r->store.held != 0;
 }
 
 void GamedayComponent::rot_save_() {
@@ -114,11 +115,15 @@ void GamedayComponent::set_rotations_(const std::string &text) {
   const bool was_on = this->rotating();
   std::swap(r->store, r->edit);  // edit has the old rows now
   if (was_on && !this->rotating()) {
-    this->rot_store_off_("no rows are left", true);
+    this->rot_store_off_("nothing but the Scoreboard is left", true);
     return;
   }
-  if (was_on)
-    ::espn::rot_after_edit(r->edit.list[r->store.playing - 1], r->store.list[r->store.playing - 1], r->play);
+  if (was_on) {
+    const RotList &was = r->edit.list[r->store.playing - 1];
+    const RotList &now = r->store.list[r->store.playing - 1];
+    r->store.held = ::espn::rot_held_after(was, r->edit.held, now);
+    ::espn::rot_after_edit(was, now, r->play);
+  }
   ESP_LOGI(TAG, "Rotation saved, %u rows", (unsigned) r->store.list[0].count);
   this->rot_save_();
   this->rebuild_state_(&this->last_fields_);
@@ -136,8 +141,14 @@ void GamedayComponent::set_rotation_(bool on) {
     ESP_LOGW(TAG, "The rotation has no rows");
     return;
   }
+  if (!::espn::rot_plays(r->store.list[0])) {  // the Scoreboard alone: just put it up
+    this->rot_page_("Scoreboard");
+    this->defer([this]() { this->wake_tick_(); });
+    return;
+  }
   ESP_LOGI(TAG, "Rotation on, %u rows", (unsigned) r->store.list[0].count);
   r->store.playing = 1;
+  r->store.held = 0;
   r->play = ::espn::RotPlay{};
   r->bad_id = 0;
   this->rot_save_();
@@ -155,7 +166,7 @@ void GamedayComponent::set_rotation_(bool on) {
 void GamedayComponent::rot_store_off_(const char *why, bool board) {
   RotState *r = this->rotation_;
   ESP_LOGI(TAG, "Rotation off: %s", why);
-  r->store.playing = 0;
+  r->store.playing = r->store.held = 0;
   r->play = ::espn::RotPlay{};
   if (board)
     this->rot_page_("Scoreboard");
@@ -176,7 +187,8 @@ void GamedayComponent::rot_hand_pick_(const char *who) {
     this->rot_store_off_(who, false);
 }
 
-void GamedayComponent::rot_show_now_(int place, const std::string &what) {
+// With keep the row stays up until play is pressed (rot_play_on_).
+void GamedayComponent::rot_show_now_(int place, const std::string &what, bool keep) {
   RotState *r = this->rotation_;
   const int row = this->rotating() ? ::espn::rot_find(r->store.list[r->store.playing - 1], place, what) : -1;
   if (row < 0) {
@@ -188,11 +200,32 @@ void GamedayComponent::rot_show_now_(int place, const std::string &what) {
     return;
   }
   const RotList &l = r->store.list[r->store.playing - 1];
+  const uint8_t held = keep ? (uint8_t) (row + 1) : 0;
+  if (r->store.held != held) {
+    r->store.held = held;
+    this->rot_save_();
+  }
+  if (keep && r->play.up && r->play.row == row) {  // up already: only its time stops
+    this->rebuild_state_(&this->last_fields_);
+    return;
+  }
   r->bad_id = 0;  // asked for: try it again
 #ifdef USE_STORAGE
   this->library_untap_();  // the last tap wins, over a picture's own Show now too
 #endif
   this->rot_do_(::espn::rot_show_now(l, r->play, (uint8_t) row, millis(), r->game));
+}
+
+// Play: the row that was kept up has its time, then the rest go on.
+void GamedayComponent::rot_play_on_() {
+  RotState *r = this->rotation_;
+  if (!this->rotating() || r->store.held == 0)
+    return;
+  ESP_LOGI(TAG, "Playing on from row %u", (unsigned) r->store.held);
+  r->store.held = 0;
+  ::espn::rot_release(r->store.list[r->store.playing - 1], r->play);
+  this->rot_save_();
+  this->rebuild_state_(&this->last_fields_);
 }
 
 // The page select to a page of the rotation's, as the panel's own change:
@@ -337,6 +370,7 @@ void GamedayComponent::rotation_tick_() {
   ::espn::RotIn in;
   in.now = now;
   in.game = r->game;
+  in.keep = r->store.held;
   in.hold = this->screen_dark() || this->demo_playing_() || this->preview_on() || this->walk_open() ||
             (!p.started && !this->board_ready_ && now < kRotBootMs);
   const RotRow row = row_of(l, p);

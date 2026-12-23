@@ -172,17 +172,14 @@ const homeColleges = (state) => {
     <div class="nightoff" id="nightOff" role="status" hidden><span id="nightOffText"></span><button class="btn" id="nightOn">Turn on for tonight</button></div>
     <div class="card showcard">
       <div class="cbody">
-        <div class="rothead" id="rotHead" hidden><span class="pgsub">Showing</span><div class="seg3 two" id="rotSwitch" role="radiogroup" aria-label="Showing"><button role="radio" data-rot="0">One screen</button><button role="radio" data-rot="1">Rotation</button></div></div>
+        <div class="rotdeck" id="rotDeck" hidden>
+          <div><span class="pgsub">Showing</span><b id="rotWhat"></b><small id="rotNext"></small></div>
+          <button class="rotplay" id="rotPlay" hidden></button>
+        </div>
         <div id="showCtls"></div>
         <div id="rotBox" hidden>
-          <p class="hint" id="rotNote"></p>
-          <div class="rotrows" id="rotRows"></div>
-          <p class="hint" id="rotLap"></p>
-          <div id="rotAddBox">
-            <div class="pgsub">Add to it</div>
-            <div class="looktiles pagetiles" id="rotAdd" role="group" aria-label="Add to the rotation"></div>
-            <button class="btn" id="rotAddLib" hidden>Add pictures</button>
-          </div>
+          <div id="rotRows" role="list" aria-label="Your list"></div>
+          <button class="rotadd" id="rotAdd">+ Add</button>
         </div>
         <div class="pgask" id="takeBack" hidden><div><b>Your game has the panel</b><small></small></div>
           <div class="pgbtns"><button class="btn" id="takeBackNow"></button></div></div>
@@ -1054,7 +1051,7 @@ const homeColleges = (state) => {
     // Effect playlists (fx_playlists.h) from their set text, as the state lists them.
     fxlists: (v) => fxFromText(v),
     fxlist: Number,
-    rots: String, rot: (v) => v === "1", rotrow: Number,
+    rots: String, rot: (v) => v === "1", rotrow: Number, rothold: (v) => v !== "0",
     sport: (v) => (v === "none" ? "" : v),
     tourney: (v) => (v === "none" ? "" : v),
     remote1: String, remote2: String, remote3: String, remote4: String,
@@ -2412,7 +2409,7 @@ const homeColleges = (state) => {
     // a game of the owner's has the panel, the page that comes back after
     $("#takeRow").hidden = S.takeover === undefined || !(wx || page === "Flights" || rotOn());
     $("#takeRow small").textContent = "When one of your teams plays, the game takes the panel near its start, and "
-      + (rotOn() ? "the rotation goes on" : "this page comes back") + " after the final.";
+      + (rotOn() ? "your list goes on" : "this page comes back") + " after the final.";
     renderRotation();
     const back = { flights: "Flights", weather: "Weather" }[S.takeback] || "";
     $("#takeBack").hidden = !back || page !== "Scoreboard";
@@ -2477,19 +2474,30 @@ const homeColleges = (state) => {
   };
 
   // ---- The rotation (rotation.h) -------------------------------------------
-  // The owner's screens and pictures in their order, each up for its own
-  // time, in place of one screen. The state has the rows as the set text:
+  // What the panel shows, as one list: the owner's screens and pictures in
+  // their order, each up for its own time. A tap on one's picture keeps it up
+  // until play. The state has the rows as the set text:
   // "My rotation=weather|60,lib:12|20,scoreboard|60".
   const ROT_WORDS = { scoreboard: "Scoreboard", clock: "Clock", weather: "Weather", flights: "Flights", effects: "Effects", smartboard: "Smart board" };
   const ROT_SECS = [5, 10, 15, 20, 30, 45, 60, 120, 300, 600, 900, 1800, 3600];
   const rotOn = () => !!(S && S.rot);
-  const rotRows = () => {
+  const rotSaved = () => {
     const t = (S && S.rots) || "";
     return t.slice(t.indexOf("=") + 1).split(",").filter(Boolean).map((r) => {
       const [k, s] = r.split("|");
       return { k, s: Number(s) || 30 };
     });
   };
+  // Nothing saved yet: the page the panel is on is the whole list.
+  const rotRows = () => {
+    const rows = rotSaved();
+    if (rows.length) return rows;
+    const page = entValue("Select Page");
+    return [{ k: Object.keys(ROT_WORDS).find((k) => ROT_WORDS[k] === page) || "scoreboard", s: 60 }];
+  };
+  // One thing in the list and the panel is on it. The Scoreboard alone never
+  // plays (rotation.h rot_plays): it is the panel as it is without a list.
+  const rotAlone = (rows) => rows.length === 1 && (rotOn() || ROT_WORDS[rows[0].k] === entValue("Select Page"));
   const rotText = (rows) => {
     const t = (S && S.rots) || "";
     return (t.slice(0, t.indexOf("=")) || "My rotation") + "=" + rows.map((r) => r.k + "|" + r.s).join(",");
@@ -2499,119 +2507,188 @@ const homeColleges = (state) => {
     if (libOn() && (L.items || []).length) return L.items.map((it) => ({ k: "lib:" + it.id, n: it.n, src: "/gameday/library?file=" + it.id }));
     return ((S && S.pics) || []).map((p) => ({ k: "pic:" + p.id, n: "Picture " + p.s, src: "/gameday/picture?slot=" + p.s + "&id=" + p.id }));
   };
-  const rotTime = (s) => (s < 60 ? s + " s" : s < 3600 ? Math.floor(s / 60) + " min" + (s % 60 ? " " + (s % 60) + " s" : "") : Math.floor(s / 3600) + " h" + (s % 3600 ? " " + rotTime(s % 3600) : ""));
+  const rotTime = (s) => (s < 60 ? s + " sec" : s < 3600 ? Math.floor(s / 60) + " min" + (s % 60 ? " " + (s % 60) + " sec" : "") : Math.floor(s / 3600) + " h" + (s % 3600 ? " " + rotTime(s % 3600) : ""));
+  const rotPic = (k) => rotPics().find((p) => p.k === k);
+  const rotName = (k) => ROT_WORDS[k] || (rotPic(k) || { n: "A picture that was deleted" }).n;
   // The name of the picture the rotation has up now, "" for none.
   const rotPicUp = () => {
     const up = rotOn() && S.rotrow ? rotRows()[S.rotrow - 1] : null;
     if (!up || ROT_WORDS[up.k]) return "";
-    return (rotPics().find((p) => p.k === up.k) || { n: "a picture" }).n;
+    return (rotPic(up.k) || { n: "a picture" }).n;
   };
   const rotMax = () => (S && S.rotrows) || 16;
   const rotPut = (rows, also) => setGD(Object.assign({ rots: rotText(rows) }, also));
-  // The first time: the Scoreboard, the Weather and the Clock, then the
-  // panel's pictures, so there is something to change.
-  const rotSeed = () => ["scoreboard", "weather", "clock"].map((k) => ({ k, s: 60 }))
-    .concat(rotPics().slice(0, 4).map((p) => ({ k: p.k, s: 20 })));
+  let rotSig = "";
+  let rotTimer = null;
+  let rotSeen = 0;   // the row up at the last read, 0 before the first
+  let rotSince = 0;  // when it went up, 0 when this page didn't see it
   const rotAdd = (k) => {
     const rows = rotRows();
-    if (rows.length >= rotMax()) return toast("The rotation is full. Take a row out first.");
-    rotPut(rows.concat([{ k, s: ROT_WORDS[k] ? 60 : 20 }]));
-    toast("Added at the end");
+    if (rows.length >= rotMax()) return toast("Your list is full. Take one out first.");
+    // The first one added starts it (a list already playing stays as it is).
+    rotPut(rows.concat([{ k, s: ROT_WORDS[k] ? 60 : 20 }]), rotSaved().length > 1 ? {} : { rot: 1 });
   };
-  $("#rotSwitch").querySelectorAll("button").forEach((b) => {
-    b.onclick = () => {
-      const on = b.dataset.rot === "1";
-      if (on === rotOn()) return;
-      if (on && !rotRows().length) return rotPut(rotSeed(), { rot: 1 });
-      setGD({ rot: on ? 1 : 0 });
-    };
-  });
-  $("#rotAddLib").onclick = () => {
-    const [sh, close, q] = libLayer("Add pictures", `<div class="lhead"><h3>Add pictures</h3><button class="btn" data-x>Done</button></div><div class="libgrid" data-grid></div>`);
-    q("grid").style.setProperty("--ar", $("#libGrid").style.getPropertyValue("--ar"));
-    for (const p of rotPics()) {
-      const t = el("button", "libtile");
+  // A row up at once, until play.
+  const rotKeep = async (i, k) => {
+    if (rotRows().length < 2) return rotSaved().length && !rotOn() ? setGD({ rot: 1 }, { rotrow: 1 }) : undefined;
+    rotSeen = 0;
+    const ok = await setGD(Object.assign(rotOn() ? {} : { rot: 1 }, { rothold: i + 1 + ":" + k }), { rotrow: i + 1 });
+    if (ok) toast(rotName(k) + " stays up until you press play");
+  };
+  $("#rotPlay").onclick = () => {
+    if (!rotOn()) return setGD({ rot: 1 }, { rotrow: 1 });
+    if (S.rothold) {
+      rotSeen = -1;  // its time starts now
+      return setGD({ rothold: 0 });
+    }
+    const up = rotRows()[S.rotrow - 1];
+    return up && setGD({ rothold: S.rotrow + ":" + up.k });
+  };
+  $("#rotAdd").onclick = () => {
+    const [, close, q] = libLayer("Add to your list", `<div class="lhead"><h3>Add to your list</h3><button class="btn primary" data-x>Done</button></div>
+      <div data-pics><div class="sub">Your pictures</div><div class="libgrid" data-pgrid></div></div>
+      <div class="sub">Screens</div><div class="libgrid" data-sgrid></div>`);
+    q("pgrid").style.setProperty("--ar", $("#libGrid").style.getPropertyValue("--ar"));
+    const marks = [];
+    const mark = () => marks.forEach(([k, t, m]) => {
+      const n = rotRows().filter((r) => r.k === k).length;
+      t.classList.toggle("on", n > 0);
+      m.textContent = n > 1 ? n + "× ✓" : n ? "✓" : "+";
+    });
+    const tile = (grid, k, name, src) => {
+      const t = el("button", "libtile rotpick");
       const pic = el("span", "libimg");
       const img = el("img");
       img.loading = "lazy";
-      img.src = p.src;
+      img.src = src;
       img.alt = "";
       pic.appendChild(img);
-      t.append(pic, el("span", "libname", p.n));
-      t.onclick = () => rotAdd(p.k);
-      q("grid").appendChild(t);
-    }
-    q("x").onclick = close;
+      const line = el("span", "rotline");
+      const m = el("i");
+      line.append(el("span", "libname", name), m);
+      t.append(pic, line);
+      t.setAttribute("aria-label", "Add " + name);
+      t.onclick = () => { rotAdd(k); mark(); };
+      grid.appendChild(t);
+      marks.push([k, t, m]);
+    };
+    const pics = rotPics();
+    q("pics").hidden = !pics.length;
+    pics.forEach((p) => tile(q("pgrid"), p.k, p.n, p.src));
+    Object.keys(ROT_WORDS).forEach((k) => tile(q("sgrid"), k, ROT_WORDS[k], pagePic(ROT_WORDS[k])));
+    mark();
+    q("x").onclick = () => { close(); $("#rotAdd").focus(); };
     q("x").focus();
   };
-  let rotSig = "";
-  let rotTimer = null;
-  let rotSeen = 0;
+  // Under the name of what is up: how long it has, and what is next.
+  const rotNext = () => {
+    const rows = rotRows();
+    if (rotAlone(rows) && !(S.rotgame && !S.rotrow)) return "The only one in your list, so it stays up";
+    if (!rotOn()) return "Your list isn't playing. Press play to start it.";
+    if (S.rotgame && !S.rotrow) return "Your list goes on after the final";
+    if (!S.rotrow) return "Your list starts in a moment";
+    if (S.rothold) return "Stays up until you press play";
+    let n = S.rotrow % rows.length;
+    while (n !== S.rotrow - 1 && !ROT_WORDS[rows[n].k] && !rotPic(rows[n].k)) n = (n + 1) % rows.length;
+    const up = rows[S.rotrow - 1];
+    const left = rotSince && up ? Math.ceil(up.s - (Date.now() - rotSince) / 1000) : 0;
+    if (S.rotgame) return "Your game comes back after this";
+    return (left > 0 ? rotTime(left) + " left, then " : "Then ") + rotName(rows[n].k);
+  };
+  setInterval(() => { if (S && !document.hidden && !$("#rotDeck").hidden) $("#rotNext").textContent = rotNext(); }, 1000);
   const renderRotation = () => {
     const has = !!S && S.rots !== undefined;  // firmware from before the rotation
-    const on = has && rotOn();
-    $("#rotHead").hidden = !has;
-    $(".showcard").classList.toggle("rotating", on);
-    $("#rotBox").hidden = !on;
-    $("#rotSwitch").querySelectorAll("button").forEach((b) => {
-      const mine = (b.dataset.rot === "1") === on;
-      b.setAttribute("aria-checked", mine ? "true" : "false");
-    });
-    if (!on) {
-      if (rotSig) $("#fxCtls").hidden = entValue("Select Page") !== "Effects";
-      rotSig = "";
-      rotSeen = 0;
-      clearTimeout(rotTimer);
-      return;
-    }
+    $("#rotDeck").hidden = $("#rotBox").hidden = !has;
+    $("#showCtls").hidden = has;
+    if (!has) return $(".showcard").classList.remove("turns");
+    const on = rotOn();
     const rows = rotRows();
-    // The effect's own controls, when the rotation has an Effects row.
-    $("#fxCtls").hidden = !rows.some((r) => r.k === "effects");
-    $("#rotNote").textContent = S.rotgame
-      ? "Your game has the panel. The rotation goes on after the final. Show now still puts a row up over it."
-      : "Round and round in this order. Picking a page in Home Assistant or on a remote stops it.";
-    $("#rotLap").textContent = "Once around takes " + rotTime(rows.reduce((n, r) => n + r.s, 0)) + ".";
+    const turns = on && rows.length > 1 && !S.rothold;
+    // A screen's own settings are under the list while it stays up.
+    $(".showcard").classList.toggle("turns", turns);
+    const up = on ? S.rotrow : rotAlone(rows) ? 1 : 0;
     // Picture rows change nothing the page hears about: read again when the
     // row up should be over.
-    if (S.rotrow !== rotSeen) {
-      rotSeen = S.rotrow;
+    if (!turns || !up) {
+      rotSeen = rotSince = 0;
       clearTimeout(rotTimer);
-      const up = rows[S.rotrow - 1];
-      if (up) rotTimer = setTimeout(() => scheduleState(0, false), up.s * 1000 + 700);
+    } else if (up !== rotSeen) {
+      rotSince = rotSeen ? Date.now() : 0;
+      rotSeen = up;
+      clearTimeout(rotTimer);
+      if (rows[up - 1]) rotTimer = setTimeout(() => scheduleState(0, false), rows[up - 1].s * 1000 + 700);
     }
+    $("#rotWhat").textContent = on && S.rotgame && !up ? "Your game has the panel" : on && up && rows[up - 1] ? rotName(rows[up - 1].k) : entValue("Select Page") || "Scoreboard";
+    $("#rotNext").textContent = rotNext();
+    const play = $("#rotPlay");
+    const go = !on || !!S.rothold;  // what a press does: play, or keep this one up
+    play.hidden = on ? rows.length < 2 || !up : rotAlone(rows);
+    if (play.dataset.go !== String(go)) {
+      play.dataset.go = String(go);
+      play.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${go ? "M7 4v16l13-8z" : "M6 4h4v16H6zM14 4h4v16h-4z"}"/></svg>`;
+      play.setAttribute("aria-label", go ? "Play the list" : "Keep this one up");
+      play.title = go ? "Play the list" : "Keep this one up";
+    }
+    $("#rotAdd").disabled = rows.length >= rotMax();
     const pics = rotPics();
-    const full = rows.length >= rotMax();
     const sig = JSON.stringify([rows, pics.map((p) => [p.k, p.n]), S.panels, S.rows]);
     const host = $("#rotRows");
     const mark = () => host.querySelectorAll(".rotrow").forEach((r, i) => {
-      const up = i + 1 === S.rotrow;
-      r.classList.toggle("on", up);
-      r.querySelector(".rotup").textContent = up ? "On the panel now" : "";
+      const mine = i + 1 === up;
+      r.classList.toggle("on", mine);
+      if (mine) r.setAttribute("aria-current", "true");
+      else r.removeAttribute("aria-current");
+      // How far along it is, when this page saw it start.
+      const bar = r.querySelector("u");
+      const run = mine && turns && rotSince ? String(rotSince) : "";
+      if (bar.dataset.run === run) return;
+      bar.dataset.run = run;
+      bar.style.animation = "none";
+      void bar.offsetWidth;
+      bar.style.animation = run ? `rotbar ${rows[i].s}s linear ${(rotSince - Date.now()) / 1000}s both` : "";
     });
     if (sig === rotSig || (document.activeElement && document.activeElement.tagName === "SELECT" && host.contains(document.activeElement))) return mark();
+    // The arrow that was pressed keeps the focus on the row it moved.
+    const had = host.contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : "";
     rotSig = sig;
     host.textContent = "";
     // A row's controls know its place as drawn. The rows can change on another
     // phone while a dropdown here has the focus, which keeps the old ones.
     const drawn = rotText(rows);
-    const edit = (fn) => {
+    // to: where the row up is after it, by its place before (from 0). The
+    // panel follows it there; -1 when it is the one taken out.
+    const edit = (fn, to) => {
       const box = document.activeElement;
       if (box && host.contains(box) && box.tagName === "SELECT") box.blur();
-      if (rotText(rotRows()) === drawn) return rotPut(fn(rotRows()));
+      if (rotText(rotRows()) === drawn) {
+        const at = rotOn() && S.rotrow && to ? to(S.rotrow - 1) : null;
+        const all = fn(rotRows());
+        const also = at === null ? {} : at >= 0 ? { rotrow: at + 1 } : { rotrow: S.rotrow > all.length ? 1 : S.rotrow, rothold: 0 };
+        if (rotSeen > 0 && also.rotrow && at >= 0) rotSeen = also.rotrow;  // the same one, moved
+        return setGD({ rots: rotText(all) }, also);
+      }
       rotSig = "";
       renderRotation();
-      toast("The rotation just changed, so nothing was saved. Try again.");
+      toast("Your list just changed, so nothing was saved. Try again.");
     };
     rows.forEach((r, i) => {
       const pic = pics.find((p) => p.k === r.k);
-      const name = ROT_WORDS[r.k] || (pic ? pic.n : "A picture that was deleted");
+      const name = rotName(r.k);
+      const gone = !pic && !ROT_WORDS[r.k];
       const row = el("div", "rotrow");
+      row.setAttribute("role", "listitem");
+      const shot = el("button", "rotshot");
+      shot.setAttribute("aria-label", "Keep " + name + " up");
+      shot.title = "Keep it up";
+      shot.disabled = gone;
       const img = el("img");
       img.alt = "";
-      if (pic) { img.loading = "lazy"; img.src = pic.src; } else if (ROT_WORDS[r.k]) img.src = pagePic(ROT_WORDS[r.k]);
+      if (pic) { img.loading = "lazy"; img.src = pic.src; } else if (!gone) img.src = pagePic(ROT_WORDS[r.k]);
+      shot.appendChild(img);
+      shot.onclick = () => rotKeep(i, r.k);
       const what = el("div", "rotwhat");
-      what.append(el("b", null, name), el("small", "rotup"));
-      if (!pic && !ROT_WORDS[r.k]) what.append(el("small", null, "Passed over"));
+      what.append(el("b", null, name));
+      if (gone) what.append(el("small", null, "Passed over"));
       const time = el("select");
       time.setAttribute("aria-label", "How long " + name + " stays up");
       ROT_SECS.concat(ROT_SECS.includes(r.s) ? [] : [r.s]).sort((a, b) => a - b).forEach((s) => {
@@ -2624,14 +2701,8 @@ const homeColleges = (state) => {
         const s = Number(time.value);
         edit((all) => all.map((x, k) => (k === i ? { k: x.k, s } : x)));
       };
-      const now = el("button", "btn", "Show now");
-      now.setAttribute("aria-label", "Show " + name + " now");
-      now.disabled = !pic && !ROT_WORDS[r.k];
-      now.onclick = async () => {
-        rotSeen = 0;  // its time starts over, on the row up already too
-        if (await setGD({ rotgo: i + 1 + ":" + r.k }, { rotrow: i + 1 })) toast("Showing on the panel");
-      };
-      const mv = el("span", "favmove");
+      what.appendChild(time);
+      const mv = el("span", "rotmove");
       const mk = (label, title, fn, off) => {
         const b = el("button", null, label);
         b.title = title;
@@ -2643,35 +2714,18 @@ const homeColleges = (state) => {
       const swap = (j) => edit((all) => {
         [all[i], all[j]] = [all[j], all[i]];
         return all;
-      });
+      }, (at) => (at === i ? j : at === j ? i : at));
       mk("▲", "Move up", () => swap(i - 1), i === 0);
       mk("▼", "Move down", () => swap(i + 1), i === rows.length - 1);
-      mk("✕", "Take out", () => edit((all) => all.filter((_, k) => k !== i)), rows.length === 1);
-      const act = el("div", "rotact");
-      act.append(time, now, mv);
-      row.append(img, what, act);
+      mk("✕", "Take out", () => edit((all) => all.filter((_, k) => k !== i), (at) => (at === i ? -1 : at > i ? at - 1 : at)), rows.length === 1);
+      row.append(shot, what, mv, el("u"));
       host.appendChild(row);
     });
     mark();
-    const add = $("#rotAdd");
-    add.textContent = "";
-    const lib = libOn() && (L.items || []).length > 0;
-    const tile = (k, n, src) => {
-      const t = el("button", "looktile");
-      t.type = "button";
-      t.disabled = full;
-      const img = el("img");
-      img.alt = "";
-      img.src = src;
-      img.dataset.pics = src;  // one picture: the looks' turns leave it
-      t.append(img, el("span", null, n));
-      t.onclick = () => rotAdd(k);
-      add.appendChild(t);
-    };
-    Object.keys(ROT_WORDS).forEach((k) => tile(k, ROT_WORDS[k], pagePic(ROT_WORDS[k])));
-    if (!lib) pics.forEach((p) => tile(p.k, p.n, p.src));
-    $("#rotAddLib").hidden = !lib;
-    $("#rotAddLib").disabled = full;
+    if (had) {
+      const again = [...host.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === had);
+      if (again && !again.disabled) again.focus({ preventScroll: true });
+    }
   };
   const flAgo = (s) => (s < 60 ? s + " s ago" : mins(s) + " min ago");
   const flWait = (s) => (s < 3600 ? mins(s) + " min" : Math.round(s / 3600) + " h");

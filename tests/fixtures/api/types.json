@@ -351,6 +351,7 @@
     "rot": "bool",
     "rotrow": "int",
     "rotgame": "bool",
+    "rothold": "bool",
     "rotrows": "int",
     "wakelead": "int",
     "wifi": "object",

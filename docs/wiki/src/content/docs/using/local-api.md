@@ -230,8 +230,9 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 | `fxlists` | Like `Party=Matrix\|Party\|128\|128\|15,@shuffle` | Your effect playlists: a name, then each effect as effect, palette, speed, intensity and seconds split by `\|`, and `@shuffle` to shuffle. Playlists are split by `;`. |
 | `fxlist` | `0` to `4` | Plays an effect playlist from the top, counting from 1. `0` stops it. |
 | `rots` | Like `My rotation=weather\|60,lib:12\|20,scoreboard\|60` | [Your rotation](/using/rotation/): a name, then up to 16 rows, each `scoreboard`, `clock`, `weather`, `flights`, `effects`, `smartboard`, `pic:` and the id of one of the four pictures (`pics` in the state) or `lib:` and the id of a picture in the library, with its seconds up, 5 to 3600. Empty clears it. |
-| `rot` | `1` or `0` | Turns the rotation on or off. |
+| `rot` | `1` or `0` | Turns the rotation on or off. With only `scoreboard` in it, it stays off and the Scoreboard goes up. |
 | `rotgo` | `1` to `16`, or with what the row shows, like `2:lib:12` | Puts that row of the rotation up now, over a game too. With what it shows, a row that has moved is found where it is now. While the screen is dark it answers `409` with the reason. |
+| `rothold` | Like `rotgo`, or `0` | Puts that row up and keeps it up, through a restart too, until `rothold=0` goes on from it. `rothold` in `/gameday/state` says whether one is kept up. |
 
 ### Used by the apps' setup
 

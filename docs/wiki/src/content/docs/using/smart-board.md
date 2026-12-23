@@ -11,14 +11,15 @@ The **Smart board** puts up to four rows of your own text on the panel in place 
 
 There are two ways, depending on whether you want it all the time or between games.
 
-- **All the time:** set **Showing** to **Smart board** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts too, until somebody picks another page there. Your games don't take it over, and while it's up the panel stops reading scores, but for the game it was showing, once a minute while that game is live, and sends Home Assistant nothing about games. Pick the Scoreboard again and that game is back with the score current, or after an hour or more with no game on, it catches up in a second or two.
+- **All the time:** set **Select Page** to **Smart board** in Home Assistant, or **Showing** in the app. It stays up, through restarts and power cuts too, until somebody picks another page there. Your games don't take it over, and while it's up the panel stops reading scores, but for the game it was showing, once a minute while that game is live, and sends Home Assistant nothing about games. Pick the Scoreboard again and that game is back with the score current, or after an hour or more with no game on, it catches up in a second or two.
+- **With other screens:** add it to the list under **Showing** on the [device page](/using/device-page/)'s Home tab. It takes turns with the rest, or stays up when you tap its picture. Your games take the panel from the list unless you turn **Games take over** off. See [Your own rotation](/using/rotation/).
 - **Between games:** set **After the game** to **Show the Smart board** (under **Schedule** on the Display tab). Once your game's final has been up a while, the Smart board goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game). This only takes over from the Scoreboard: if **Showing** is on the Clock or Effects, that stays.
 
 Until any row has text, the page says **Smart board** and how to fill it, so the panel never sits black.
 
 ## The rows
 
-In Home Assistant the panel has four text entities, **Smart board row 1** to **Smart board row 4**. Set one with the **Text: Set value** action, and the panel shows it right away. While the Smart board is up, the [device page](/using/device-page/)'s Home tab shows the four rows under **Showing**, in their colors. **Edit** or **Add** on a row takes the words and a color picked from the swatches, so there are no tags to type. Home Assistant writes over a row it fills the next time it updates it.
+In Home Assistant the panel has four text entities, **Smart board row 1** to **Smart board row 4**. Set one with the **Text: Set value** action, and the panel shows it right away. While the Smart board stays up, the [device page](/using/device-page/)'s Home tab shows the four rows under the list, in their colors. **Edit** or **Add** on a row takes the words and a color picked from the swatches, so there are no tags to type. Home Assistant writes over a row it fills the next time it updates it.
 
 The rows you fill share the panel's height, top to bottom, so fewer rows get bigger text: one row is big, four rows are the panel's usual size. An empty row takes no room. A row too wide for the panel first tries the next size down, and if it still doesn't fit, it scrolls.
 

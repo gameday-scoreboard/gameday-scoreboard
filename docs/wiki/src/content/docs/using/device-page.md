@@ -48,11 +48,9 @@ A strip along the bottom edge of the board has:
 - **Brightness**, shown as a percent
 - **Refresh scores**, which reads your teams from ESPN again right away. Use it when the board looks wrong, for example after a game moved.
 
-Under it, **Showing** picks the page the panel shows, by picture: a tile for each page, **Scoreboard**, **Clock**, **Weather**, **Flights**, **Effects** and **Smart board**, each with a picture of what the panel draws there. Tap a tile to put that page up; the page showing now has a check mark, and the mark moves when the page is changed from the app or Home Assistant. The pictures are examples, so the clock, the scores and the rows on your panel are your own. The Game Day app and Home Assistant have the same controls. See [Brightness and the clock](/using/brightness-and-clock/).
+Under it, **Showing** says what is on the panel now and lists everything you want it to show, in order: screens (**Scoreboard**, **Clock**, **Weather**, **Flights**, **Effects** and **Smart board**) and your own pictures. **+ Add** puts another one in the list, and the panel goes round them, each up for the time under its name. Tap one's picture to keep just that one up, and the play button to go on. With one thing in the list, it stays up. See [Your own rotation](/using/rotation/). The screens' pictures are examples, so the clock, the scores and the rows on your panel are your own. In the Game Day app, **Showing** and in Home Assistant, **Select Page** put one screen up. See [Brightness and the clock](/using/brightness-and-clock/).
 
-Beside **Showing**, **One screen** and **Rotation** pick between one page and [your own rotation](/using/rotation/): your screens and pictures in turn, each with its own time and a **Show now** button.
-
-**Weather** and **Flights** are set up right under **Showing**, with nothing to open elsewhere:
+**Weather** and **Flights** are set up right under the list while one stays up, with nothing to open elsewhere. Tap its picture in the list to keep it up:
 
 - **The town.** With no town, a box asks **Where's the panel?**: type a ZIP code or a town and tap **Show weather** (or **Show planes**). A town the panel found by itself asks **Is this your town?** with **Yes** and **Change** (see [Weather](/using/weather/#set-your-town)). Once it's set, the town shows with a **Change** button.
 - **The settings.** **Look** shows a picture of each look as the panel draws it; tap one to put it up, and **Take turns** shows the looks in turn. Weather's **Degrees** and **Bottom line**, and Flights' **Within**, **Rare planes**, **Which planes**, **When the sky is empty** and **Show the Space Station passing over**, sit under it, with **Games take over** for both (see [Weather](/using/weather/)). Each change shows on the panel as you tap it, and the same settings, other than **Rare planes**, **Which planes**, **When the sky is empty**, the Space Station switch and **Games take over**, stay on the Weather and Flights cards.
@@ -60,7 +58,7 @@ Beside **Showing**, **One screen** and **Rotation** pick between one page and [y
 
 **F1**, **Golf** and **UFC** aren't pages under **Showing**: they're sports you follow, set up on their cards on the Teams tab, and the Scoreboard puts them up while they're on (see [F1](/using/f1/), [Golf](/using/golf/#the-golf-page) and [UFC](/using/ufc/)).
 
-**Effects**: one of 52 moving patterns fills the panel in place of the scoreboard, and **Effect**, **Palette**, **Speed** and **Intensity** controls appear under **Showing** while it is the page showing. The board comes back when you pick the Scoreboard again, or when the panel has something to tell you. Once you have an effect playlist, an **Effect playlist** picker there starts or stops one; you make them on the Display tab under **Effect playlists**. See [Effects](/using/effects/).
+**Effects**: one of 52 moving patterns fills the panel in place of the scoreboard, and **Effect**, **Palette**, **Speed** and **Intensity** controls appear under the list while it stays up. The board comes back when you put the Scoreboard up again, or when the panel has something to tell you. Once you have an effect playlist, an **Effect playlist** picker there starts or stops one; you make them on the Display tab under **Effect playlists**. See [Effects](/using/effects/).
 
 A line under the board says **Running warm** or **Power dipped** while the panel shows that mark in its corner, with one sentence on what to do and no button. The panel stays at your brightness for both, so there is nothing to clear. See [Heat and power protection](/using/brightness-and-clock/#heat-and-power-protection).
 
@@ -251,7 +249,7 @@ Only on a panel with a [picture library](/using/pictures/#the-picture-library). 
 
 ### Pages
 
-Settings for pages you pick under **Showing** on Home.
+Settings for screens you add under **Showing** on Home.
 
 - **Effect playlists**: up to 4 named lists of effects the panel steps through on its Effects page, each effect with its own palette, speed, intensity and time on screen, and a **Shuffle** switch. **Play** starts one. See [Effects](/using/effects/#effect-playlists).
 - **Flights**: **Within**, **Look** (**Take turns**, **Radar**, **Out the window**, **Flight board** or **The trip**), an optional **ADS-B receiver** and an optional **adsb.lol key** for the Flights page, with a line saying what it's reading. See [Flights](/using/flights/).

@@ -187,9 +187,10 @@ void set_card(Settings &s, Card c, bool on) {
 
 // set_rotation_: with no rows it stays off; on, the first row goes up.
 void rot_turn(Settings &s, bool on) {
-  if (on == (s.rots.playing != 0) || (on && s.rots.list[0].count == 0))
+  if (on == (s.rots.playing != 0) || (on && !rot_plays(s.rots.list[0])))
     return;
   s.rots.playing = on ? 1 : 0;
+  s.rots.held = 0;
   s.rot = RotPlay{};
   RotIn in;
   in.can = 0xFFFF;
@@ -430,6 +431,8 @@ void load(Settings &s, JsonObjectConst o) {
   if (o["rots"].is<const char *>())
     rot_parse(o["rots"].as<const char *>(), s.rots);
   rot_turn(s, o["rot"] | false);
+  if (o["rothold"] | false)
+    s.rots.held = s.rot.row + 1;  // the first row, up at the start
   if (o["fxlist"].is<int>() && !fx_start(s.fx, s.player, (uint8_t) o["fxlist"].as<int>(), 0))
     s.player = FxPlayer{};
 }
@@ -648,6 +651,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       // set_rotations_: the row up stays up, wherever it moved to.
       const RotList was = s.rots.list[0];
       rot_parse(op.text, s.rots);
+      s.rots.held = rot_held_after(was, s.rots.held, s.rots.list[0]);
       rot_after_edit(was, s.rots.list[0], s.rot);
       if (s.rots.playing == 0)
         s.rot = RotPlay{};
@@ -657,10 +661,22 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       rot_turn(s, op.on);
       break;
     case SetKind::ROT_GO:
-      if (s.rots.playing != 0)
-        rot_show_now(s.rots.list[0], s.rot, (uint8_t) rot_find(s.rots.list[0], op.value, op.text), 0,
-                     s.rot.game);
+    case SetKind::ROT_HOLD: {
+      // rot_show_now_ and rot_play_on_
+      if (s.rots.playing == 0)
+        break;
+      if (op.kind == SetKind::ROT_HOLD && op.value == 0) {
+        rot_release(s.rots.list[0], s.rot);
+        s.rots.held = 0;
+        break;
+      }
+      const int row = rot_find(s.rots.list[0], op.value, op.text);
+      if (row < 0)
+        break;
+      s.rots.held = op.kind == SetKind::ROT_HOLD ? (uint8_t) (row + 1) : 0;
+      rot_show_now(s.rots.list[0], s.rot, (uint8_t) row, 0, s.rot.game);
       break;
+    }
     case SetKind::BOOTADDR: s.bootaddr = op.on; break;
     case SetKind::AUTOUPD: s.autoupd = op.on; break;
     case SetKind::BETA: s.beta = op.on; break;
@@ -816,6 +832,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   rot_text(s.rots, rots, sizeof(rots));
   doc["rots"] = (char *) rots;
   doc["rot"] = s.rots.playing != 0;
+  doc["rothold"] = s.rots.held != 0;
   doc["rotrow"] = s.rots.playing != 0 && s.rot.up ? s.rot.row + 1 : 0;
   std::vector<std::string> names, fx_lists;
   for (const auto &l : s.lists)

@@ -13,7 +13,7 @@ To keep the board busy, add favorites from leagues that are in season, or switch
 
 ## Does it work during the offseason?
 
-Yes. Between seasons it shows the clock above, with your team's next game when ESPN has one. You can also show the clock page any time: set **Showing** under the board on the device page's Home tab. See [Brightness and the clock](/using/brightness-and-clock/).
+Yes. Between seasons it shows the clock above, with your team's next game when ESPN has one. You can also show the clock page any time: add **Clock** to the list under **Showing** on the device page's Home tab and tap its picture. See [Brightness and the clock](/using/brightness-and-clock/).
 
 ## Can it show 24-hour time?
 

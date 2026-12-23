@@ -68,10 +68,15 @@ const choose = async (sel, option) => {
   await sel.focus();
   await sel.selectOption(option);
 };
-// Showing's page tiles: the group, a tap on one, and the one marked.
+// The page the panel is on: picked as Home Assistant or the app does, and as
+// the Home tab names it.
+const pickPage = (page, name) => page.request.post("/select/Select%20Page/set?option=" + encodeURIComponent(name));
+const expectPage = (page, name) => expect(page.locator("#rotWhat")).toHaveText(name);
+// Firmware from before the list has a tile a page: the group, a tap on one, and the one marked.
+const NO_LIST = { rots: null, rot: null, rotrow: null, rotgame: null, rothold: null, rotrows: null };
 const pageTiles = (page) => page.getByRole("group", { name: "Showing" });
-const pickPage = (page, name) => pageTiles(page).getByRole("button", { name, exact: true }).click();
-const expectPage = (page, name) => expect(pageTiles(page).locator('[aria-pressed="true"]')).toHaveText([name]);
+const pickTile = (page, name) => pageTiles(page).getByRole("button", { name, exact: true }).click();
+const expectTile = (page, name) => expect(pageTiles(page).locator('[aria-pressed="true"]')).toHaveText([name]);
 // The playlists as the last post left them.
 const expectLists = (request, lists) =>
   expect.poll(async () => (await sets(request)).filter((q) => q.lists !== undefined).pop()).toMatchObject({ lists });
@@ -301,7 +306,6 @@ test("a device that never answers /gameday/state leaves the page waiting, not br
   await page.goto("/");
   // Entity controls still come from the event stream.
   await expect(page.locator("#quickCtls .ctl")).toHaveCount(2);
-  await expect(page.locator("#showCtls .looktile")).toHaveCount(6);
   await expect(page.locator("#panelCtls .ctl")).toHaveCount(1);
   await expect(page.locator("#gstate")).toHaveText("WAITING");
   await expect(page.locator("#board")).toHaveClass(/empty/);
@@ -686,11 +690,9 @@ test("Showing Effects reveals the effect controls, and they post", async ({ page
   await page.goto("/");
   // Showing and the effect controls are on the Home tab, under the panel's power and brightness.
   await expectPage(page, "Scoreboard");
-  await expect(pageTiles(page).getByRole("button")).toHaveText(["Scoreboard", "Clock", "Weather", "Flights", "Effects", "Smart board"]);
   await expect(page.locator("#fxCtls")).toBeHidden();
   // The Panel card's own controls are untouched by the hidden effect rows.
   await expect(page.locator("#quickCtls .ctl")).toHaveCount(2);
-  await expect(page.locator("#showCtls .looktile")).toHaveCount(6);
 
   // Picking the Effects page: the mock applies it and pushes the new value on
   // the event stream, which is what reveals the controls.
@@ -724,15 +726,14 @@ test("Showing Effects reveals the effect controls, and they post", async ({ page
   // Back to the scoreboard hides them again.
   await pickPage(page, "Scoreboard");
   await expect(page.locator("#fxCtls")).toBeHidden();
-  await expect(page.locator("#showCtls .looktile")).toHaveCount(6);
 });
 
-test("Showing picks a page by its picture, and the marked tile follows the panel", async ({ page, request }) => {
-  await reset(request);
+test("on firmware from before the list, Showing picks a page by its picture, and the marked tile follows the panel", async ({ page, request }) => {
+  await reset(request, NO_LIST);
   await page.goto("/");
   const tiles = pageTiles(page).getByRole("button");
   await expect(tiles).toHaveCount(6);
-  await expectPage(page, "Scoreboard");
+  await expectTile(page, "Scoreboard");
   // Each tile carries a 128x64 picture of its page, the panel's own size.
   const pics = pageTiles(page).locator("img");
   await expect(pics).toHaveCount(6);
@@ -741,25 +742,25 @@ test("Showing picks a page by its picture, and the marked tile follows the panel
     await expect.poll(() => img.evaluate((i) => i.naturalWidth + "x" + i.naturalHeight)).toBe("128x64");
   }
 
-  await pickPage(page, "Clock");
+  await pickTile(page, "Clock");
   await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/select/Select%20Page/set", q: { option: "Clock" } });
-  await expectPage(page, "Clock");
+  await expectTile(page, "Clock");
 
   // A page picked somewhere else (Home Assistant, the app) moves the mark,
   // and that page's own settings open under the tiles.
   await request.post("/select/Select%20Page/set?option=Effects");
-  await expectPage(page, "Effects");
+  await expectTile(page, "Effects");
   await expect(page.locator("#fxCtls")).toBeVisible();
 
   // A tap on the page already showing sends nothing: only the Clock tap after
   // it reaches the panel.
   const pagePosts = async (option) => (await entityPosts(request))
     .filter((p) => p.path === "/select/Select%20Page/set" && p.q.option === option).length;
-  await pickPage(page, "Effects");
-  await pickPage(page, "Clock");
+  await pickTile(page, "Effects");
+  await pickTile(page, "Clock");
   await expect.poll(() => pagePosts("Clock")).toBe(2);
   expect(await pagePosts("Effects")).toBe(1);
-  await expectPage(page, "Clock");
+  await expectTile(page, "Clock");
 
   // On a phone the tiles sit three to a row, inside the page's width.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -5802,16 +5803,16 @@ for (const { id, on, card, state, was, pick, sent } of [
 }
 
 test("Showing and Brightness go back when the panel never got them", async ({ page, request }) => {
-  await reset(request);
+  await reset(request, NO_LIST);
   await page.goto("/");
   const bright = page.getByRole("slider", { name: "Brightness" });
-  await expectPage(page, "Scoreboard");
+  await expectTile(page, "Scoreboard");
   await expect(bright).not.toHaveValue("100");
   const was = await bright.inputValue();
   await page.route(/[/](select|light|number)[/]/, (r) => r.fulfill({ status: 500 }));
-  await pickPage(page, "Clock");
+  await pickTile(page, "Clock");
   await expect(page.locator("#toast")).toHaveText(FAILED);
-  await expectPage(page, "Scoreboard");
+  await expectTile(page, "Scoreboard");
   await bright.fill("100");
   await expect(bright).toHaveValue(was);
 });
@@ -7865,97 +7866,143 @@ test("games take over: its switch on Weather and Flights, and the page that come
   await expect(row).toBeHidden();
 });
 
-// The rotation's rows as the page draws them: "Weather/60 Clock/30*", the one up starred.
+// The list as the page draws it: "Weather/60 Clock/30*", the one up starred.
 const rotRows = (page) => page.locator(".rotrow").evaluateAll((rows) => rows.map((r) =>
   r.querySelector("b").textContent + "/" + r.querySelector("select").value + (r.classList.contains("on") ? "*" : "")).join(" "));
+const rotDeck = (page, what, next) => Promise.all([
+  expect(page.locator("#rotWhat")).toHaveText(what), expect(page.locator("#rotNext")).toHaveText(next)]);
+const addTo = async (page, ...names) => {
+  await page.getByRole("button", { name: "+ Add" }).click();
+  for (const name of names) await page.getByRole("dialog").getByRole("button", { name: "Add " + name, exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+};
 
-test("the rotation: turned on with rows to change, then its order, times, Show now, adding and taking out", async ({ page, request }) => {
+test("the list: what is up is all of it, then adding, the order, times, keeping one up, play and taking out", async ({ page, request }) => {
   await reset(request, {});
   for (const f of ["box_d2.gif", "blue.png"])
     await request.post("/gameday/picture", { data: fs.readFileSync(require("path").join(__dirname, "../fixtures/pictures", f)) });
   await page.goto("/");
-  const pick = page.getByRole("radiogroup", { name: "Showing" });
-  await expect(pick.getByRole("radio", { name: "One screen" })).toHaveAttribute("aria-checked", "true");
-  await expect(page.locator("#rotBox")).toBeHidden();
-  await pick.getByRole("radio", { name: "Rotation" }).click();
-  await expect.poll(() => rotRows(page)).toBe("Scoreboard/60* Weather/60 Clock/60 Picture 1/20 Picture 2/20");
-  await expect(page.locator("#rotLap")).toHaveText("Once around takes 3 min 40 s.");
-  await expect(pageTiles(page).locator("visible=true")).toHaveCount(0);  // the page tiles are One screen's
+  await expect.poll(() => rotRows(page)).toBe("Scoreboard/60*");
+  await rotDeck(page, "Scoreboard", "The only one in your list, so it stays up");
+  await expect(page.locator("#rotPlay")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Take out Scoreboard" })).toBeDisabled();
+  await expect(pageTiles(page)).toBeHidden();
+  // The first one added starts it
+  await addTo(page, "Weather", "Picture 1", "Clock");
+  await expect.poll(async () => (await deviceState(request)).rots).toMatch(/^My rotation=scoreboard\|60,weather\|60,pic:\d+\|20,clock\|60$/);
+  await expect.poll(async () => (await deviceState(request)).rot).toBe(true);
+  await expect.poll(() => rotRows(page)).toBe("Scoreboard/60* Weather/60 Picture 1/20 Clock/60");
+  await rotDeck(page, "Scoreboard", /hen Weather$/);
   await expect(page.locator("#takeRow")).toBeVisible();
-  // The row up stays the one up when another moves over it
+  // The one up stays the one up when another moves over it
   await page.getByRole("button", { name: "Move up Weather" }).click();
-  await expect.poll(() => rotRows(page)).toBe("Weather/60 Scoreboard/60* Clock/60 Picture 1/20 Picture 2/20");
-  await page.getByRole("button", { name: "Show Picture 1 now" }).click();
-  await expectSet(request, { rotgo: expect.stringMatching(/^4:pic:\d+$/) });
-  await expect.poll(() => rotRows(page)).toBe("Weather/60 Scoreboard/60 Clock/60 Picture 1/20* Picture 2/20");
+  await expect.poll(() => rotRows(page)).toBe("Weather/60 Scoreboard/60* Picture 1/20 Clock/60");
   await page.getByLabel("How long Clock stays up").selectOption("300");
-  await expect.poll(async () => (await deviceState(request)).rots).toMatch(/^My rotation=weather\|60,scoreboard\|60,clock\|300,pic:\d+\|20,pic:\d+\|20$/);
-  await page.getByRole("button", { name: "Take out Scoreboard" }).click();
-  await page.getByRole("group", { name: "Add to the rotation" }).getByRole("button", { name: "Effects" }).click();
-  await expect.poll(() => rotRows(page)).toBe("Weather/60 Clock/300 Picture 1/20* Picture 2/20 Effects/60");
-  await expect(page.locator("#fxCtls")).toBeVisible();  // which effect that row plays
-  // Off: the Scoreboard and the page tiles, the rows kept for next time
-  await pick.getByRole("radio", { name: "One screen" }).click();
-  await expect(page.locator("#rotBox")).toBeHidden();
-  await expect(page.locator("#fxCtls")).toBeHidden();
-  await expect(pageTiles(page).getByRole("button", { name: "Scoreboard" })).toHaveAttribute("aria-pressed", "true");
-  await pick.getByRole("radio", { name: "Rotation" }).click();
-  await expect.poll(() => rotRows(page)).toBe("Weather/60* Clock/300 Picture 1/20 Picture 2/20 Effects/60");
+  await expect.poll(async () => (await deviceState(request)).rots).toMatch(/^My rotation=weather\|60,scoreboard\|60,pic:\d+\|20,clock\|300$/);
+  // A tap on a picture keeps it up until play
+  await page.getByRole("button", { name: "Keep Picture 1 up" }).click();
+  await expectSet(request, { rothold: expect.stringMatching(/^3:pic:\d+$/) });
+  await expect.poll(() => rotRows(page)).toBe("Weather/60 Scoreboard/60 Picture 1/20* Clock/300");
+  await rotDeck(page, "Picture 1", "Stays up until you press play");
+  await page.getByRole("button", { name: "Play the list" }).click();
+  await expectSet(request, { rothold: "0" });
+  await rotDeck(page, "Picture 1", /hen Clock$/);
+  await expect.poll(async () => (await deviceState(request)).rothold).toBe(false);
+  // Pause keeps the one up now
+  await page.getByRole("button", { name: "Keep this one up" }).click();
+  await expect.poll(async () => { const s = await deviceState(request); return [s.rothold, s.rotrow]; }).toEqual([true, 3]);
+  // Taking it out goes on with the rest
+  await page.getByRole("button", { name: "Take out Picture 1" }).click();
+  await expect.poll(() => rotRows(page)).toBe("Weather/60 Scoreboard/60 Clock/300*");
+  await expect.poll(async () => { const s = await deviceState(request); return [s.rothold, s.rotrow]; }).toEqual([false, 3]);
+  await expect.poll(() => rotRows(page)).toBe("Weather/60 Scoreboard/60 Clock/300*");
+  // Down to the Scoreboard alone, the panel is as it is with no list; one more starts it again
+  await page.getByRole("button", { name: "Take out Weather" }).click();
+  await page.getByRole("button", { name: "Take out Clock" }).click();
+  await expect.poll(async () => { const s = await deviceState(request); return [s.rots, s.rot]; }).toEqual(["My rotation=scoreboard|60", false]);
+  await expect.poll(() => rotRows(page)).toBe("Scoreboard/60*");
+  await rotDeck(page, "Scoreboard", "The only one in your list, so it stays up");
+  await expect(page.locator("#rotPlay")).toBeHidden();
+  await addTo(page, "Clock");
+  await expect.poll(async () => (await deviceState(request)).rot).toBe(true);
+  await rotDeck(page, "Scoreboard", /hen Clock$/);
 });
 
-test("the rotation: a game has the panel, a deleted picture, a full one, a page picked elsewhere, and firmware without it", async ({ page, request }) => {
+test("the list: a screen's own settings show while it stays up, and a page picked elsewhere stops it", async ({ page, request }) => {
+  await reset(request, { rot: true, rots: "Mine=clock|60,effects|60", town: "Coppell" });
+  await page.goto("/");
+  await expect.poll(() => rotRows(page)).toBe("Clock/60* Effects/60");
+  await expect(page.locator("#fxCtls")).toBeHidden();
+  await page.getByRole("button", { name: "Keep Effects up" }).click();
+  await expect(page.locator("#fxCtls")).toBeVisible();
+  await page.getByRole("button", { name: "Play the list" }).click();
+  await expect(page.locator("#fxCtls")).toBeHidden();
+  // Home Assistant picked a page: the list is stopped, and kept
+  await pickPage(page, "Weather");
+  await rotDeck(page, "Weather", "Your list isn't playing. Press play to start it.");
+  await expect.poll(() => rotRows(page)).toBe("Clock/60 Effects/60");
+  await expect(page.locator("#wxpCtls")).toBeVisible();
+  await page.getByRole("button", { name: "Play the list" }).click();
+  await expectSet(request, { rot: "1" });
+  await expect.poll(() => rotRows(page)).toBe("Clock/60* Effects/60");
+  // Stopped, a tap on a picture starts it there
+  await pickPage(page, "Weather");
+  await rotDeck(page, "Weather", "Your list isn't playing. Press play to start it.");
+  await page.getByRole("button", { name: "Keep Effects up" }).click();
+  await expectSet(request, { rot: "1", rothold: "2:effects" });
+  await rotDeck(page, "Effects", "Stays up until you press play");
+});
+
+test("the list: a game has the panel, a deleted picture, the library's, a dark screen, another phone, a full one, and firmware without it", async ({ page, request }) => {
   await reset(request, { rot: true, rots: "Mine=weather|60,pic:5|20,clock|45", rotgame: true });
   await page.goto("/");
-  await expect(page.locator("#rotNote")).toContainText("Your game has the panel");
+  await rotDeck(page, "Your game has the panel", "Your list goes on after the final");
+  await expect(page.locator("#rotPlay")).toBeHidden();
   await expect.poll(() => rotRows(page)).toBe("Weather/60 A picture that was deleted/20 Clock/45");
-  await expect(page.getByRole("button", { name: "Show A picture that was deleted now" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Keep A picture that was deleted up" })).toBeDisabled();
+  // One put up over the game, until play gives it back
+  await page.getByRole("button", { name: "Keep Clock up" }).click();
+  await rotDeck(page, "Clock", "Stays up until you press play");
+  await page.getByRole("button", { name: "Play the list" }).click();
+  await rotDeck(page, "Your game has the panel", "Your list goes on after the final");
   // The library's pictures come from a sheet, and the name the owner gave stays
-  await request.post("/_reset", { data: { state: { rot: true, rots: "Mine=weather|60" },
+  await request.post("/_reset", { data: { state: { rot: true, rots: "Mine=weather|60,lib:9|20,clock|30" },
     library: { present: true, items: [{ id: 7, n: "Buddy", k: "gif", w: 128, h: 64, f: 4, b: 900 }] } } });
   await page.reload();
-  await page.getByRole("button", { name: "Add pictures" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Buddy" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
-  await expect.poll(async () => (await deviceState(request)).rots).toBe("Mine=weather|60,lib:7|20");
-  await expect.poll(() => rotRows(page)).toBe("Weather/60* Buddy/20");
-  // Home Assistant picked a page: the rotation is off and the page shows it
-  await request.post("/select/Select%20Page/set?option=Clock");
-  await expect(page.locator("#rotBox")).toBeHidden();
-  await expect(pageTiles(page).getByRole("button", { name: "Clock" })).toHaveAttribute("aria-pressed", "true");
-  // Both buttons are in the Tab order, and a dark screen says so
-  await request.post("/_reset", { data: { state: { rot: true, rots: "Mine=weather|60,clock|30" } } });
+  await rotDeck(page, "Weather", /hen Clock$/);  // past the one that was deleted
+  await addTo(page, "Buddy");
+  await expect.poll(async () => (await deviceState(request)).rots).toBe("Mine=weather|60,lib:9|20,clock|30,lib:7|20");
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* A picture that was deleted/20 Clock/30 Buddy/20");
+  // A dark screen says so
+  await reset(request, { rot: true, rots: "Mine=weather|60,clock|30", night_now: "off" });
   await page.reload();
   await expect.poll(() => rotRows(page)).toBe("Weather/60* Clock/30");
-  const pick = page.getByRole("radiogroup", { name: "Showing" });
-  await pick.getByRole("radio", { name: "Rotation" }).focus();
-  await page.keyboard.press("Shift+Tab");
-  await expect(pick.getByRole("radio", { name: "One screen" })).toBeFocused();
-  await reset(request, { rot: true, rots: "Mine=weather|60,clock|30", night_now: "off" });
-  await page.getByRole("button", { name: "Show Clock now" }).click();
+  await page.getByRole("button", { name: "Keep Clock up" }).click();
   await expect(page.locator("#toast")).toHaveText("The panel's screen is dark right now, so there's nothing to see.");
   await expect.poll(() => rotRows(page)).toBe("Weather/60* Clock/30");
   // Another phone takes Weather out while its time is open here: the choice
   // doesn't land on the row now in its place
-  await reset(request, { rot: true, rots: "Mine=weather|60,clock|30" });
+  await reset(request, { rot: true, rots: "Mine=weather|60,clock|30,effects|30" });
   await page.reload();
-  await expect.poll(() => rotRows(page)).toBe("Weather/60* Clock/30");
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Clock/30 Effects/30");
   const time = page.getByLabel("How long Weather stays up");
   await time.focus();
-  await request.post("/gameday/set?rots=" + encodeURIComponent("Mine=clock|30"));
+  await request.post("/gameday/set?rots=" + encodeURIComponent("Mine=clock|30,effects|30"));
   await push(request);  // the panel's next update: the page reads the rows again
-  await expect(page.locator("#rotLap")).toHaveText("Once around takes 30 s.");
+  await expect(page.locator("#rotWhat")).toHaveText("Clock");
   await time.selectOption("300");
-  await expect(page.locator("#toast")).toHaveText("The rotation just changed, so nothing was saved. Try again.");
-  await expect.poll(() => rotRows(page)).toMatch(/^Clock\/30\*?$/);
-  expect((await deviceState(request)).rots).toBe("Mine=clock|30");
+  await expect(page.locator("#toast")).toHaveText("Your list just changed, so nothing was saved. Try again.");
+  await expect.poll(() => rotRows(page)).toBe("Clock/30* Effects/30");
+  expect((await deviceState(request)).rots).toBe("Mine=clock|30,effects|30");
   // Full
   await reset(request, { rot: true, rots: "Mine=" + Array(16).fill("clock|30").join(",") });
   await page.reload();
   await expect(page.locator(".rotrow")).toHaveCount(16);
-  await expect(page.getByRole("group", { name: "Add to the rotation" }).getByRole("button", { name: "Clock" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "+ Add" })).toBeDisabled();
   // Firmware from before it
-  await reset(request, { rots: null, rot: null, rotrow: null, rotgame: null, rotrows: null });
+  await reset(request, NO_LIST);
   await page.reload();
   await expect(pageTiles(page).getByRole("button", { name: "Clock" })).toBeVisible();
-  await expect(page.locator("#rotHead")).toBeHidden();
+  await expect(page.locator("#rotDeck")).toBeHidden();
+  await expect(page.locator("#rotBox")).toBeHidden();
 });

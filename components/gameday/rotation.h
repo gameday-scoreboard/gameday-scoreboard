@@ -4,7 +4,8 @@
 // order, each up for its own time, round and round. A game of the owner's
 // takes the panel near its start (wake.h take_game_time) and the rotation
 // goes on with its next row after the final. "Show now" puts a row up at
-// once, over a game too.
+// once, over a game too, and a row can be kept up until the owner presses
+// play.
 //
 // Saved as one fixed-size blob, kept in PSRAM (rotation_screen.cpp). The
 // blob has room for more rotations than are played today.
@@ -68,7 +69,8 @@ struct RotStore {
   uint8_t version;
   uint8_t count;    // rotations, 0 to kRotLists
   uint8_t playing;  // the one playing, 1-based; 0 off. Kept through a restart.
-  uint8_t spare[5];
+  uint8_t held;     // its row kept up until play is pressed, 1-based; 0 none. Kept too.
+  uint8_t spare[4];
   RotList list[kRotStoreLists];
 } __attribute__((packed));
 static_assert(sizeof(RotStore) == 616,
@@ -99,6 +101,12 @@ inline bool rot_is_picture(const RotRow &r) {
 }
 
 inline bool rot_same(const RotRow &a, const RotRow &b) { return a.kind == b.kind && a.id == b.id; }
+
+// Whether there is anything to play. The Scoreboard alone is the panel as it
+// is with no rotation, so After the game and the picture card go on working.
+inline bool rot_plays(const RotList &l) {
+  return l.count > 1 || (l.count == 1 && l.row[0].kind != (uint8_t) RotKind::BOARD);
+}
 
 inline uint16_t rot_secs(long s) {
   return (uint16_t) (s < kRotSecsMin ? kRotSecsMin : s > kRotSecsMax ? kRotSecsMax : s);
@@ -137,12 +145,14 @@ inline bool rot_parse_row(const std::string &text, RotRow &r) {
 }
 
 // The set text into the store's rotations: kRotLists of them at most, with
-// kRotRows rows each. "" clears them. What is playing is the caller's.
+// kRotRows rows each. "" clears them. What is playing is the caller's, and
+// so is the row kept up (rot_held_after).
 inline void rot_parse(const std::string &v, RotStore &st) {
-  const uint8_t playing = st.playing;
+  const uint8_t playing = st.playing, held = st.held;
   memset(&st, 0, sizeof(st));
   st.version = kRotStoreVersion;
   st.playing = playing;
+  st.held = held;
   size_t start = 0;
   while (start < v.size() && st.count < kRotLists) {
     size_t end = v.find(';', start);
@@ -163,8 +173,10 @@ inline void rot_parse(const std::string &v, RotStore &st) {
       p = comma == std::string::npos ? part.size() : comma + 1;
     }
   }
-  if (st.playing > st.count || (st.playing != 0 && st.list[st.playing - 1].count == 0))
+  if (st.playing > st.count || (st.playing != 0 && !rot_plays(st.list[st.playing - 1])))
     st.playing = 0;
+  if (st.playing == 0)
+    st.held = 0;
 }
 
 // What a set text or a backup holds that rot_parse leaves out, for the log
@@ -236,6 +248,9 @@ inline void rot_sanitize(RotStore &st) {
     RotList &l = st.list[i];
     l.name[kListNameMax] = '\0';
     ok = l.name[0] != '\0' && l.count <= kRotRows;
+    const uint8_t held = i + 1 == st.playing ? st.held : 0;
+    if (held != 0)
+      st.held = 0;
     uint8_t kept = 0;
     for (uint8_t k = 0; ok && k < l.count; k++) {
       if (rot_page(l.row[k].kind) == nullptr && !(rot_is_picture(l.row[k]) && l.row[k].id != 0))
@@ -243,6 +258,8 @@ inline void rot_sanitize(RotStore &st) {
       l.row[kept] = l.row[k];
       l.row[kept].secs = rot_secs(l.row[kept].secs);
       kept++;
+      if (k + 1 == held)
+        st.held = kept;
     }
     l.count = kept;
   }
@@ -250,8 +267,10 @@ inline void rot_sanitize(RotStore &st) {
     memset(&st, 0, sizeof(st));
     st.version = kRotStoreVersion;
   }
-  if (st.playing != 0 && st.list[st.playing - 1].count == 0)
+  if (st.playing != 0 && !rot_plays(st.list[st.playing - 1]))
     st.playing = 0;
+  if (st.playing == 0)
+    st.held = 0;
 }
 
 inline bool rot_has_picture(const RotList &l) {
@@ -268,7 +287,7 @@ struct RotPlay {
   bool up{false};       // row is on the screen
   bool started{false};  // a row has been up since the rotation was turned on
   bool game{false};     // a game has the panel
-  bool now{false};      // row is up because Show now was tapped, over a game
+  bool now{false};      // row is up because the owner asked for it, over a game
   bool left{false};     // what is on the screen was a row that has been taken out
   uint32_t left_ms{0};  // what is left of its time
   uint32_t tick_ms{0};  // the last step
@@ -280,6 +299,7 @@ struct RotIn {
   bool game{false};   // a game of the owner's is near, on, or its final still up
   bool lost{false};   // the row up is no longer what the panel shows
   uint16_t can{0};    // a bit per row that can go up now
+  uint8_t keep{0};    // RotStore::held: this row stays up, from 1; 0 none
 };
 
 enum class RotDo : uint8_t {
@@ -318,6 +338,12 @@ inline RotDo rot_next(const RotList &l, RotPlay &p, const RotIn &in) {
   return was ? RotDo::BOARD : RotDo::NONE;
 }
 
+// The next row up: the one kept up, or in turn while there is none or it
+// can't go up (a picture that was deleted).
+inline RotDo rot_go_on(const RotList &l, RotPlay &p, const RotIn &in, bool kept) {
+  return kept ? rot_put(l, p, (uint8_t) (in.keep - 1)) : rot_next(l, p, in);
+}
+
 // One step, a few times a second.
 inline RotDo rot_step(const RotList &l, RotPlay &p, const RotIn &in) {
   const uint32_t dt = in.now - p.tick_ms;
@@ -326,11 +352,17 @@ inline RotDo rot_step(const RotList &l, RotPlay &p, const RotIn &in) {
     return RotDo::NONE;
   if (p.row >= l.count)
     p.row = 0;
-  if (p.up)
+  const bool kept = in.keep != 0 && in.keep <= l.count && rot_can(in, (uint8_t) (in.keep - 1));
+  const bool here = kept && p.row == in.keep - 1;  // its time stands still
+  if (p.up && !here)
     p.left_ms = p.left_ms > dt ? p.left_ms - dt : 0;
+  const bool good = p.up && !in.lost && rot_can(in, p.row) && (here || p.left_ms > 0);
   if (p.now) {
-    if (p.up && p.left_ms > 0 && !in.lost && rot_can(in, p.row))
+    if (good) {
+      if (here && !in.game)
+        p.now = p.game = false;  // that game is over: the next one has the panel as usual
       return RotDo::NONE;
+    }
     p.now = false;
     if (in.game) {
       p.up = p.left = false;
@@ -346,11 +378,18 @@ inline RotDo rot_step(const RotList &l, RotPlay &p, const RotIn &in) {
   }
   if (p.game) {
     p.game = false;
-    return rot_next(l, p, in);
+    return rot_go_on(l, p, in, kept);
   }
-  if (p.up && p.left_ms > 0 && !in.lost && rot_can(in, p.row))
+  if (good && (here || !kept))
     return RotDo::NONE;
-  return rot_next(l, p, in);
+  return rot_go_on(l, p, in, kept);
+}
+
+// Play pressed on a row that was kept up: it has its time from now and the
+// rotation goes on, or the game it was up over comes back.
+inline void rot_release(const RotList &l, RotPlay &p) {
+  if (p.up && p.row < l.count)
+    p.left_ms = p.now ? 0 : (uint32_t) l.row[p.row].secs * 1000u;
 }
 
 // Show now on a row: up at once for its time, and the rotation goes on from
@@ -404,6 +443,12 @@ inline int rot_moved_to(const RotList &was, uint8_t at, const RotList &l) {
     if (rot_same(l.row[i], up))
       found = i;
   return found;
+}
+
+// The row kept up (held, from 1), after an edit: where it is now, 0 when it
+// was taken out, so the rest go on in turn.
+inline uint8_t rot_held_after(const RotList &was, uint8_t held, const RotList &l) {
+  return held == 0 || held > was.count ? 0 : (uint8_t) (rot_moved_to(was, (uint8_t) (held - 1), l) + 1);
 }
 
 // The rows changed while one was up: it stays up with the time it had left,

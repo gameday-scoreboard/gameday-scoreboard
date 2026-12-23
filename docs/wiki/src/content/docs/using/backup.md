@@ -50,7 +50,7 @@ The file also has your playlists, with their teams and their order, and the one 
 
 Your [effect playlists](/using/effects/#effect-playlists) are in it too, each with its effects, their times and its Shuffle switch. Which one is playing isn't: a restore leaves the panel on the page it's showing. An effect the panel you restore onto doesn't have drops out of its playlist.
 
-[Your rotation](/using/rotation/) is in it, with its order and times, but not whether it was on. Your pictures aren't in a backup, so on another panel their rows are passed over: take them out and add that panel's own.
+[Your rotation](/using/rotation/) is in it, with its order and times, but not whether it was playing. Your pictures aren't in a backup, so on another panel their rows are passed over: take them out and add that panel's own.
 
 ## What isn't
 

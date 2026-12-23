@@ -85,7 +85,7 @@ The rest of the choices:
 - **All favorites**: back to every favorite.
 - **Live games**: back to Live games, with your own leagues, and **Live games** shows on the board for a moment. In Live games it leaves the panel as it is. With one button on Live games, a favorite's button pressed during Live games is no longer a one-way trip into Favorite teams.
 - **Nothing**. The press changes nothing on the panel, and a dark panel stays dark.
-- A page under **Showing**: **Scoreboard**, **Clock**, **Smart board** or **Effects**. The button puts the panel on that page, the same as picking it under **Showing** on the device page. Pressing it while that page is already up leaves it there.
+- A page under **Showing**: **Scoreboard**, **Clock**, **Smart board** or **Effects**. The button puts the panel on that page, the same as picking it under **Showing** in the app. Pressing it while that page is already up leaves it there.
 - One of your [effect playlists](/using/effects/#effect-playlists), listed under **Showing** by name, like **Effect playlist: Party**. See [A button that plays an effect playlist](#a-button-that-plays-an-effect-playlist).
 
 The Game Day app on iPhone has all of these choices, the sports with **All NFL live games** and **Another NFL team...** included.

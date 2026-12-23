@@ -155,9 +155,18 @@ struct Panel {
     }
   }
   void now(uint8_t row) { act(rot_show_now(l(), p, row, in.now, in.game)); }
+  void keep(uint8_t row) {
+    in.keep = row + 1;
+    now(row);
+  }
+  void play() {
+    in.keep = 0;
+    rot_release(l(), p);
+  }
   void edit(const std::string &text) {
     const RotList was = l();
     rot_parse(text, st);
+    in.keep = rot_held_after(was, in.keep, l());
     rot_after_edit(was, l(), p);
   }
 };
@@ -277,6 +286,121 @@ static void test_show_now() {
   const int moves = a.moves;
   a.now(3);
   CHECK(a.moves == moves);
+}
+
+static void test_keep() {
+  // Kept up for as long as it takes, then its own time and the rest
+  Panel a("A=weather|10,lib:12|20,clock|10");
+  a.run(1);
+  a.keep(1);
+  a.run(3600);
+  CHECK(a.on == 1 && a.moves == 2);
+  a.play();
+  a.run(19);
+  CHECK(a.on == 1);
+  a.run(2);
+  CHECK(a.on == 2);
+  // A game takes the panel and the same row is back after the final
+  a.keep(1);
+  a.in.game = true;
+  a.run(600);
+  CHECK(a.on == -1);
+  a.in.game = false;
+  a.run(600);
+  CHECK(a.on == 1);
+  // Put up over a game it stays, past the final too, and the next game has
+  // the panel as usual
+  a.in.game = true;
+  a.run(1);
+  CHECK(a.on == -1);
+  a.keep(2);
+  a.run(600);
+  CHECK(a.on == 2);
+  a.in.game = false;
+  a.run(600);
+  CHECK(a.on == 2);
+  a.in.game = true;
+  a.run(1);
+  CHECK(a.on == -1);
+  // Play over a game: the game is back at once
+  a.keep(0);
+  a.run(60);
+  CHECK(a.on == 0);
+  a.play();
+  a.run(1);
+  CHECK(a.on == -1 && a.p.game);
+  // After a restart it is the first row up, whatever its place
+  Panel b("A=weather|10,clock|10");
+  b.in.keep = 2;
+  b.run(1);
+  CHECK(b.on == 1);
+  // Its page taken for a moment: back, with no other row in between
+  b.in.lost = true;
+  b.run(1);
+  CHECK(b.on == 1 && b.moves == 2);
+  // Its picture deleted: the others take turns, and it has the panel again if it's back
+  Panel c("A=lib:3|20,weather|10,clock|10");
+  c.keep(0);
+  c.in.can = 0b110;
+  c.run(1);
+  CHECK(c.on == 1);
+  c.run(10);
+  CHECK(c.on == 2);
+  c.in.can = 0b111;
+  c.run(1);
+  CHECK(c.on == 0);
+  // Moved: still kept. Taken out: the row in its place, in turn
+  c.edit("A=weather|10,clock|10,lib:3|20");
+  CHECK(c.in.keep == 3);
+  c.run(600);
+  CHECK(c.p.row == 2 && c.p.up);
+  c.edit("A=weather|10,clock|10");
+  CHECK(c.in.keep == 0);
+  c.run(1);
+  CHECK(c.on == 0);
+  c.run(10);
+  CHECK(c.on == 1);
+}
+
+static void test_keep_saved() {
+  // Kept with the blob; none in one from before it, whose spare bytes are 0
+  RotStore st = from("A=weather|60,lib:12|20,clock|30");
+  st.playing = 1;
+  st.held = 3;
+  rot_sanitize(st);
+  CHECK(st.held == 3);
+  // A row from a newer firmware goes from above it: it is found in its new place
+  st.list[0].row[0].kind = 99;
+  rot_sanitize(st);
+  CHECK(st.held == 2 && st.list[0].row[1].kind == (uint8_t) RotKind::CLOCK);
+  // ... and when it is that row itself, or past the last, nothing is kept
+  st.list[0].row[1].kind = 99;
+  rot_sanitize(st);
+  CHECK(st.held == 0 && st.playing == 1);
+  st.held = 9;
+  rot_sanitize(st);
+  CHECK(st.held == 0);
+  // Off: nothing is kept
+  st.playing = 0;
+  st.held = 1;
+  rot_sanitize(st);
+  CHECK(st.held == 0);
+}
+
+static void test_plays() {
+  CHECK(!rot_plays(RotList{}) && !rot_plays(from("A=scoreboard|60").list[0]));
+  CHECK(rot_plays(from("A=clock|60").list[0]) && rot_plays(from("A=lib:3|20").list[0]));
+  CHECK(rot_plays(from("A=scoreboard|60,scoreboard|60").list[0]));
+  RotStore st = from("A=scoreboard|60,clock|30");
+  st.playing = 1;
+  rot_parse("A=scoreboard|60", st);
+  CHECK(st.playing == 0 && st.count == 1 && st.list[0].count == 1);
+  // From flash, its other row one this firmware doesn't have
+  RotStore old = from("A=scoreboard|60,clock|30");
+  old.playing = 1;
+  old.list[0].row[1].kind = 99;
+  rot_sanitize(old);
+  CHECK(old.playing == 0 && old.list[0].count == 1);
 }
 
 static void test_skips() {
@@ -421,7 +545,11 @@ static void test_set() {
     CHECK(!parse_set("rotgo", bad, op, 16));
   // Kept in the settings backup: the rows. Whether it plays isn't.
   CHECK(!set_key_once("rots") && setting_type("rots") == SettingType::TEXT);
-  CHECK(set_key_once("rot") && set_key_once("rotgo"));
+  CHECK(parse_set("rothold", "0", op, 16) && op.kind == SetKind::ROT_HOLD && op.value == 0);
+  CHECK(parse_set("rothold", "3:lib:12", op, 16) && op.kind == SetKind::ROT_HOLD && op.value == 3 && op.text == "lib:12");
+  for (const char *bad : {"17", "-1", "", "x", "0:clock", ":clock"})
+    CHECK(!parse_set("rothold", bad, op, 16));
+  CHECK(set_key_once("rot") && set_key_once("rotgo") && set_key_once("rothold"));
 }
 
 int main() {
@@ -431,6 +559,9 @@ int main() {
   test_hold();
   test_game();
   test_show_now();
+  test_keep();
+  test_plays();
+  test_keep_saved();
   test_skips();
   test_edit();
   test_find();

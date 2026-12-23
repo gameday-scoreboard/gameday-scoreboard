@@ -9962,15 +9962,17 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
                         this->wake_wxp_);
   // The owner's rotation (rotation.h): its rows as rots= takes them, whether
   // it is on, the row up now (from 1, 0 none), whether a game has the panel
-  // from it, and how many rows it can have.
+  // from it, whether a row is kept up until play, and how many rows it can have.
   char rots[::espn::kRotTextMax];
   int rot_row = 0;
   bool rot_game = false;
-  this->rot_state_(rots, sizeof(rots), rot_row, rot_game);
+  bool rot_held = false;
+  this->rot_state_(rots, sizeof(rots), rot_row, rot_game, rot_held);
   doc["rots"] = (char *) rots;
   doc["rot"] = this->rotating();
   doc["rotrow"] = rot_row;
   doc["rotgame"] = rot_game;
+  doc["rothold"] = rot_held;
   doc["rotrows"] = ::espn::kRotRows;
 #if defined(USE_UPDATE)
   // Left out where nothing can be installed (the demo build), so the page
@@ -12939,8 +12941,10 @@ void GamedayComponent::handle_set_(AsyncWebServerRequest *request) {
     request->send(409, "application/json", body);
     return;
   }
-  // The rotation's Show now on a dark screen, refused as the library's is
-  if (this->preview_dark_.load() && request->hasParam("rotgo")) {
+  // The rotation's Show now, or a row to keep up, on a dark screen: refused as
+  // the library's is
+  if (this->preview_dark_.load() &&
+      (request->hasParam("rotgo") || (request->hasParam("rothold") && request->arg("rothold") != "0"))) {
     request->send(409, "application/json",
                   "{\"error\":\"The panel's screen is dark right now, so there's nothing to see.\",\"why\":\"dark\"}");
     return;
@@ -13570,7 +13574,13 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         this->set_rotation_(op.on);
         break;
       case ::espn::SetKind::ROT_GO:
-        this->rot_show_now_(op.value, op.text);
+        this->rot_show_now_(op.value, op.text, false);
+        break;
+      case ::espn::SetKind::ROT_HOLD:
+        if (op.value == 0)
+          this->rot_play_on_();
+        else
+          this->rot_show_now_(op.value, op.text, true);
         break;
       case ::espn::SetKind::CELEBRATE:
         this->set_celebrations((::espn::CelebLevel) op.value);

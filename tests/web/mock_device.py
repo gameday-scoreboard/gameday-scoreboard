@@ -376,7 +376,7 @@ INITIAL = {
     "night": False, "nightstart": "23:00", "nightend": "07:00", "nightscreen": True, "nightlevel": 16, "night_now": "",
     # wake.h: Game-day wake, After the game, and what it is doing now ("", "asleep", "clock")
     "wake": False, "wakelead": 15, "after": "scoreboard", "holidayfx": True, "takeover": True, "takeback": "", "wake_now": "",
-    "rots": "", "rot": False, "rotrow": 0, "rotgame": False, "rotrows": LIMITS["kRotRows"],
+    "rots": "", "rot": False, "rotrow": 0, "rotgame": False, "rothold": False, "rotrows": LIMITS["kRotRows"],
     "misses": 0, "captive": False, "stale_s": 4, "fallback": False, "recap": False, "espn_kb": 412, "espn_reads": 23,
     # GamedayComponent::health_json_(), added at the end of each read.
     "health": {"up": 7260, "start": "restart", "boots": 2, "fault": "crash", "fault_ago": 90000,
@@ -535,7 +535,7 @@ def entity_post(path, q):
         e["state"] = e["value"] = q["option"]
         # A page picked by hand stops the rotation (rot_hand_pick_).
         if e["name"] == "Select Page" and was != q["option"] and STATE.get("rot"):
-            STATE["rot"], STATE["rotrow"] = False, 0
+            STATE["rot"], STATE["rotrow"], STATE["rothold"] = False, 0, False
         # Showing leaving Effects ends the effect playlist (set_fx_controls).
         if e["name"] == "Select Page" and q["option"] != "Effects":
             STATE["fxlist"] = 0
@@ -1395,6 +1395,11 @@ def rot_rows(text):
     return [r.split("|")[0] for r in text.partition("=")[2].split(",") if r]
 
 
+def rot_plays(text):
+    """rot_plays(): the Scoreboard alone is the panel as it is with no rotation."""
+    return rot_rows(text) not in ([], ["scoreboard"])
+
+
 def rot_row(tok):
     """rot_parse_row(): a row as the panel writes it, None for one it can't show."""
     what, _bar, secs = tok.partition("|")
@@ -1637,22 +1642,32 @@ def apply_set(kv):
             STATE["rots"] = rot_parse(v)
             rows = [r for r in STATE["rots"].partition("=")[2].split(",") if r]
             up = STATE["rotrow"]
-            if STATE["rot"] and not rows:
-                STATE["rot"] = False
+            if STATE["rot"] and not rot_plays(STATE["rots"]):
+                STATE["rot"] = STATE["rothold"] = False
                 rot_put(0)
             elif STATE["rot"] and up:
                 at = rot_moved_to(was, up - 1, rows)
                 if at is not None:
                     STATE["rotrow"] = at + 1
                 else:  # the row now in its place, or the game it was up over
+                    STATE["rothold"] = False
                     rot_put(0 if STATE["rotgame"] else up if up <= len(rows) else 1)
         elif k == "rot":
-            on = v == "1" and bool(rot_rows(STATE["rots"]))
+            on = v == "1" and rot_plays(STATE["rots"])
+            if v == "1" and not on and rot_rows(STATE["rots"]):
+                rot_put(1)  # the Scoreboard alone: its page goes up
+                STATE["rotrow"] = 0
             if on != STATE["rot"] and (on or v != "1"):
-                STATE["rot"] = on
+                STATE["rot"], STATE["rothold"] = on, False
                 rot_put(1 if on else 0)
-        elif k == "rotgo":
-            # rot_find(): the place, or where the row it names is now.
+        elif k == "rothold" and v == "0":
+            # rot_play_on_(): the row has its time, or the game it was up over is back.
+            if STATE["rot"] and STATE["rothold"]:
+                STATE["rothold"] = False
+                if STATE["rotgame"]:
+                    rot_put(0)
+        elif k in ("rotgo", "rothold"):
+            # rot_show_now_() and rot_find(): the place, or where the row it names is now.
             place, colon, what = v.partition(":")
             rows = rot_rows(STATE["rots"])
             if STATE["rot"] and whole_int(place) and 1 <= int(place) <= LIMITS["kRotRows"]:
@@ -1660,6 +1675,7 @@ def apply_set(kv):
                 if colon and what and rows[at - 1:at] != [what]:
                     at = rows.index(what) + 1 if what in rows else 0
                 if 1 <= at <= len(rows):
+                    STATE["rothold"] = k == "rothold"
                     rot_put(at)
         elif k == "fxlist":
             # play_fx_list_(): 0 stops; one past the last playlist is refused.
@@ -2323,7 +2339,7 @@ def import_settings(doc):
                 skipped.append(f"{name}={doc[name]}")
                 continue
             numbers[ent] = doc[name]
-    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey", "rot", "rotgo"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
+    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "flkey", "rot", "rotgo", "rothold"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
     skipped += [k for k in doc if k not in known]
     restart = any(k == "panels" and parse_shape(v) != (STATE.get("panels"), STATE.get("rows", 1)) for k, v in kv) or any(
         k == "big" and v != STATE.get("big") and (STATE.get("rows", 1) >= 2 or STATE.get("panels", 1) >= 4) for k, v in kv) or any(
@@ -3051,7 +3067,7 @@ class Handler(BaseHTTPRequestHandler):
             why = celeb_now_block() if "celebnow" in q else ""
             if why:
                 return self._json(409, {"error": CELEB_NOW_WORDS[why], "why": why})
-            if "rotgo" in q and screen_dark():
+            if ("rotgo" in q or q.get("rothold", "0") != "0") and screen_dark():
                 return self._json(409, {"error": "The panel's screen is dark right now, so there's nothing to see.", "why": "dark"})
             apply_set(kv)
             return self._json(200, {"ok": True})

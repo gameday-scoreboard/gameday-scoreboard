@@ -294,6 +294,7 @@ class GamedaySelect : public select::Select, public Component {
 //                                    effect playlist, fx_playlists.h) fxlist=0-4 (play one, 0 stops)
 //                                    rots=Name=weather|60,lib:12|20,... (the rotation, rotation.h)
 //                                    rot=0/1 (off, on) rotgo=2 or 2:lib:12 (that row now)
+//                                    rothold=2 or 2:lib:12 (that row now, until rothold=0)
 //                                    remote1..remote4=fav|team:nfl:6|list:Name|sport:football|all|none
 //                                    (what a WizMote button does, set_request.h RemoteTarget)
 //   POST /gameday/action?do=refresh|qc   (qc: the factory check, firmware/pages/qc.yaml)
@@ -2149,10 +2150,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void rotation_tick_();
   void set_rotations_(const std::string &text);
   void set_rotation_(bool on);
-  void rot_show_now_(int place, const std::string &what);  // set_request.h ROT_GO
+  void rot_show_now_(int place, const std::string &what, bool keep);  // set_request.h ROT_GO, ROT_HOLD
+  void rot_play_on_();
   void rot_hand_pick_(const char *who);
   void rot_game_(bool game);
-  void rot_state_(char *text, size_t cap, int &row, bool &game) const;
+  void rot_state_(char *text, size_t cap, int &row, bool &game, bool &held) const;
   bool rot_pictures_() const;  // on, with a picture in it
   uint32_t rot_left_ms_() const;
   void rot_slot_down_();

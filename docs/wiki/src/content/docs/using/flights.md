@@ -9,14 +9,14 @@ sidebar:
 
 ## Turning it on
 
-- **All the time:** set **Showing** to **Flights** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page, and gives way to your own games (see [When your team plays](#when-your-team-plays)). While it's up the panel reads only when your teams play next, not their scores.
+- **All the time:** add **Flights** to the list under **Showing** on the [device page](/using/device-page/)'s Home tab and tap its picture to keep it up, or set **Select Page** to **Flights** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page, and gives way to your own games (see [When your team plays](#when-your-team-plays)). While it's up the panel reads only when your teams play next, not their scores.
 - **Between games:** set **After the game** to **Show flights** (under **Schedule** on the Display tab). Once your game's final has been up a while, Flights goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game).
 
 ## Setting it up
 
 Flights uses the town you set for [Weather](/using/weather/) as home. If no town is set, the panel says **Pick your town at** and its device page's address, like **Pick your town at gameday-74de74.local**.
 
-Pick **Flights** under **Showing** and it's set up right there: the town (found by the panel itself, or a box that asks for a ZIP code), **Look**, **Within**, **Rare planes**, **Which planes**, **When the sky is empty** and **Show the Space Station passing over**. The **Flights** card on the Display tab keeps **Look** and **Within**, plus your own ADS-B receiver.
+Tap **Flights**' picture in the list on Home to keep it up, and it's set up right there: the town (found by the panel itself, or a box that asks for a ZIP code), **Look**, **Within**, **Rare planes**, **Which planes**, **When the sky is empty** and **Show the Space Station passing over**. The **Flights** card on the Display tab keeps **Look** and **Within**, plus your own ADS-B receiver.
 
 The **Flights** card under **Pages** on the device page's Display tab has these settings:
 
@@ -61,7 +61,7 @@ The panel reads the planes once a minute, and in between it moves each one along
 
 A military plane, or a notable one, takes the page first when it's within your **Within** distance. For its first 20 seconds on the page it shows with a banner across the top in place of the look: **RARE PLANE MILITARY** on red for a military plane, **RARE PLANE A380** (its type) on gold for a standout type, **RARE PLANE NOTABLE** on gold for another notable one. Under the banner are its callsign, its type, what makes it stand out, like **Biggest airliner**, its altitude and where to look. Then the page goes back to your look, still on that plane. A rare plane first seen while the page looks farther out gets its banner when it comes within your distance. A single panel shows a shorter banner, like **MILITARY** or **RARE A380**.
 
-The two settings sit under **Showing** on Home with Flights up:
+The two settings sit under the list on Home while Flights stays up:
 
 - **Rare planes**: **On Flights** (to start) or **Off**. Off, a rare plane is picked like any other.
 - **Which planes**: **Military**, only planes adsb.lol marks as military, or **Notable** (to start), which adds the planes adsb.lol marks as interesting, like NASA and government planes, and standout types: the A380, the 747, the Beluga, the Dreamlifter, the An-124, the C-5 Galaxy, the B-52, the B-1 and B-2 bombers, the U-2, the AWACS, the E-6, the V-22 Osprey, the Chinook, the Black Hawk, the DC-3, the MD-11 and DC-10, and warbirds like the B-17, the B-29, the P-51 Mustang and the Spitfire.
@@ -70,7 +70,7 @@ A rare plane on the ground doesn't count: it has to be up there to look at.
 
 ## When the sky is empty
 
-When no plane is within your **Within** distance, **When the sky is empty** under **Showing** on Home picks what the panel shows until one is:
+When no plane is within your **Within** distance, **When the sky is empty** under the list on Home picks what the panel shows until one is:
 
 - **Look farther out**: the panel reads out to 50 miles (80 km when Weather uses Celsius) and shows **Quiet sky, looking out 50 mi** beside a radar scope out to that distance, with the nearest plane in gold: its callsign, how far away it is and in which direction, and its route when one is known (a single panel says **Quiet** and the distance under the radar, with the plane's callsign and distance). A new panel starts here. Once a plane comes within your distance, the page is about it again. With **Within** already at 50 miles, the panel keeps its distance and says **Quiet sky**.
 - **Show the weather**: the [Weather](/using/weather/) page's look for your town, until a plane comes within your distance.
