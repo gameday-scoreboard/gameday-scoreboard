@@ -962,9 +962,10 @@ const homeColleges = (state) => {
       </div>
       <div class="card" id="afterCard" hidden>
         <div class="cbody">
-            <div class="ctl"><label for="afterGame">The panel should<small id="afterHint"></small></label><select id="afterGame">
+            <div class="ctl"><label for="afterGame">The panel should</label><select id="afterGame">
               <option value="scoreboard">Stay on the scoreboard</option><option value="off">Turn off</option><option value="clock">Show the clock</option><option value="smartboard">Show the Smart board</option><option value="effects">Show effects</option><option value="flights">Show flights</option><option value="weather">Show the weather</option>
             </select></div>
+            <p class="hint" id="afterHint"></p>
             <div class="ctl" id="holidayRow" hidden><label>Holiday effects<small>Plays fireworks on July 4, ghosts on Halloween and snow at Christmas.</small></label><button class="sw" data-set="holidayfx" aria-label="Holiday effects"></button></div>
         </div>
       </div>
@@ -1233,13 +1234,12 @@ const homeColleges = (state) => {
       <div class="card" id="helpCard"><button id="reportOpen">Report a problem</button></div>
       <div class="card dangercard" id="resetCard">
         <div class="cbody">
-          <p class="hint">Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. Factory reset erases every setting, the saved networks and your pictures, so keep your own copies of those.</p>
-          <div class="actions" id="resetActions"></div>
+          <div id="resetActions"></div>
         </div>
       </div>
       <div class="card" id="fccCard">
         <div class="cbody">
-          <div class="ctl"><label>Shows the FCC ID on the panel for about 80 seconds.</label><button class="btn" id="fccShow">Show on panel</button></div>
+          <div class="ctl"><label>FCC ID<small>Shows it on the panel for about 80 seconds.</small></label><button class="btn" id="fccShow">Show on panel</button></div>
         </div>
       </div>
       <p id="ideasLink" hidden><a href="#" id="ideasOpen">Suggest an idea</a></p>
@@ -2896,12 +2896,13 @@ const homeColleges = (state) => {
     }
     const own = cards.filter((c) => c.on && OWN_CARDS[c.id]).map((c) => OWN_CARDS[c.id]);
     if (own.length) {
-      const also = el("p", "hint also", "Also taking turns: " + own.join(", ").replace(/, ([^,]*)$/, " and $1") + ". ");
-      const first = cards.find((c) => c.on && OWN_CARDS[c.id]);
-      const to = "display/" + { message: "message", picture: "pictures", custom: "countdown" }[first.id];
-      const jump = el("button", "linkbtn", "Change " + (own.length > 1 ? "the first" : "it"));
-      jump.onclick = () => ROWS[to].btn.click();
-      also.appendChild(jump);
+      const also = el("p", "hint also", "Also taking turns: ");
+      cards.filter((c) => c.on && OWN_CARDS[c.id]).forEach((c, i) => {
+        if (i) also.append(", ");
+        const jump = el("button", "linkbtn", { message: "your message", picture: "your pictures", custom: "the countdown to a day" }[c.id]);
+        jump.onclick = () => (c.id === "picture" && libOn() ? go("pictures") : ROWS["display/" + { message: "message", picture: "pictures", custom: "countdown" }[c.id]].btn.click());
+        also.appendChild(jump);
+      });
       host.appendChild(also);
     }
     const off = cards.filter((c) => !c.on && !OWN_CARDS[c.id]).length;
@@ -6507,10 +6508,10 @@ const homeColleges = (state) => {
     { name: "Log Level", into: "#diagCtls", label: "Log detail" },
     // restart: "" waits for the panel to come back; otherwise the panel
     // restarts into setup and this says why.
-    { name: "Reboot", into: "#resetActions", label: "Reboot", danger: true, restart: "" },
-    { name: "Reset Wi-Fi", into: "#resetActions", label: "Reset Wi-Fi", danger: true,
+    { name: "Reboot", into: "#resetActions", label: "Reboot", say: "Restarts the panel. Keeps everything.", restart: "", ask: true },
+    { name: "Reset Wi-Fi", into: "#resetActions", label: "Reset Wi-Fi", say: "Starts Wi-Fi setup for 15 minutes. Keeps the saved networks.", danger: true,
       restart: "The panel is restarting into Wi-Fi setup for 15 minutes. Its settings are kept, and unplugging it and plugging it back in takes it back to the Wi-Fi it already knows." },
-    { name: "Factory Reset", into: "#resetActions", label: "Factory reset", danger: true,
+    { name: "Factory Reset", into: "#resetActions", label: "Factory reset", say: "Erases every setting, the saved networks and your pictures.", danger: true,
       restart: "The panel is restarting into setup with everything erased." },
   ];
   const built = {};
@@ -6764,7 +6765,7 @@ const homeColleges = (state) => {
         b.title = def.label;
       }
       b.onclick = async () => {
-        if (def.danger && !confirm(def.label + "?")) return;
+        if ((def.danger || def.ask) && !confirm(def.label + "?")) return;
         const sent = post(e.id, "press");
         if (def.name === "Check for Updates") { checkForUpdates(b, sent); return; }
         toast(def.label);
@@ -6773,7 +6774,13 @@ const homeColleges = (state) => {
         else intoSetup(def.restart);
         toBoard();
       };
-      host.appendChild(b);
+      if (def.say) {
+        const row = el("div", "ctl");
+        const l = el("div", "lbl", def.label);
+        l.appendChild(el("small", null, def.say));
+        row.append(l, b);
+        host.appendChild(row);
+      } else host.appendChild(b);
       return { update() {} };
     }
     if (domain === "light") return buildLight(def, e, host);
@@ -9206,6 +9213,8 @@ const homeColleges = (state) => {
     const name = ents[e.id].name;
     const def = controlDefs.find((d) => (d.domain ? d.domain === domainOf(ents[e.id]) : d.name === name));
     if (def) {
+      if (name === "Effect") $("#fxNow").hidden = false;
+      if (def.sbRow) $("#sbCard").hidden = false;
       if (!built[e.id]) built[e.id] = buildControl(def, ents[e.id]);
       built[e.id].update(ents[e.id]);
       if (def.onValue) def.onValue(ents[e.id].value);
