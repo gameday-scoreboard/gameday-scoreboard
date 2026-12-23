@@ -1,6 +1,6 @@
 ---
 title: "Weather"
-description: "Your town's forecast between games or as a full Weather page with a moving sky, a big picture of the weather or the day ahead as a colored line, feels like, wind, humidity, the next hours, rain chance and sunset, and the forecast for kickoff on the next game's board, in °F or °C, from ESPN and Open-Meteo."
+description: "Your town's forecast between games or as a full Weather page with a moving sky, a big picture of the weather or the day ahead as a colored line, feels like, wind, humidity, the next hours, rain chance and sunset, and the forecast for kickoff on the next game's board, in °F or °C, from the nearest weather station, Open-Meteo and ESPN."
 sidebar:
   order: 12.6
 ---
@@ -142,7 +142,21 @@ The panel reads the forecast every 30 minutes, and once right after you set a to
 
 The hours, sunrise and sunset follow the panel's clock, the nights the clocks change for daylight saving time included: a forecast read the evening before already names the hours after 2 AM by the new time. On the night the clocks spring forward, the columns, the next hours on the line and the day ahead count only the hours that come: 2 hours after midnight is 3 AM, and no column is left empty for the 2 AM the clock skips.
 
+The weather now, the temperature and the sky at this moment, is read apart from the forecast, every 15 minutes, by the same rules: it waits during a live game unless the Weather page is on screen. Airports send a report about once an hour, and a new one within minutes when the weather turns, so a storm is on the panel soon after the station reports it.
+
 If a read fails, the panel tries again a little later, waiting longer each time it fails. The device page says when the last good read was, and after a failed read how many minutes are left before the next try, counting down while the page is open. A forecast more than 3 hours old leaves the rotation until a read works again.
+
+## Where the weather now comes from
+
+The temperature and the sky on the panel now are what the weather station nearest your town reports, not a forecast. The stations are at airports, all over the world, and their reports come from the [Aviation Weather Center](https://aviationweather.gov/) of the US National Weather Service, which needs no account or key.
+
+The panel picks the nearest station with a report less than 90 minutes old and a temperature in it. When that one is down or its last report is older, it takes the next nearest, looking up to about 70 miles (110 km) away. With no station that near, or when the Aviation Weather Center doesn't answer for that long, the weather now is Open-Meteo's estimate for your town. Everything ahead is always the forecast: the next hours, the chance of rain, the high and low, sunrise and sunset. If it's warmer or colder at the station than the forecast's high or low for today, the high or low moves to match. Humidity and wind are the forecast's too, and **Feels like** is the forecast's difference from the temperature, added to the station's.
+
+A station a few miles away can have rain when your street is dry, or the other way round.
+
+Your town's place on the map, to about half a mile, goes to the Aviation Weather Center, and nothing else about you or the panel does.
+
+Current conditions: NOAA Aviation Weather Center station reports.
 
 ## Where the forecast comes from
 

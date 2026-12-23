@@ -32,6 +32,7 @@
 #include "ufc_splash.h"
 #include "ufc_week.h"
 #include "weather.h"
+#include "weather_station.h"
 #include "weather_page.h"
 
 using namespace espn;
@@ -730,6 +731,15 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   {
     ChunkSource s(data, size, chunk);
     hour_ok = parse_hour_from(s, hour);
+  }
+  {
+    // The clock the seed's reports were recorded at
+    ChunkSource s(data, size, chunk);
+    WxStation station;
+    const int64_t then = 1797999240;
+    if (parse_stations_from(s, 29.99f, -90.24f, then, station) && station.valid && forecast_ok)
+      forecast = wx_with_station(forecast, station, then);
+    sink = sink + station.code + (size_t) station.km;
   }
   sink = sink + wx_run(place, place_ok, forecast, forecast_ok, hour, hour_ok, knobs, now);
 
