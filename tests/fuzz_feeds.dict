@@ -63,6 +63,18 @@
 "\"K. Antonelli\""
 "\"N. H\xc3\xbclkenberg\""
 "\"FF8000\""
+# The weather stations' reports
+"\"icaoId\":"
+"\"obsTime\":"
+"\"lat\":"
+"\"lon\":"
+"\"temp\":"
+"\"wxString\":"
+"\"clouds\":"
+"\"cover\":"
+"\"-TSRA BR\""
+"\"VCTS\""
+"\"OVC\""
 # Weather: the town lookup, the forecast, a kickoff hour (Open-Meteo)
 "\"results\":"
 "\"latitude\":"
