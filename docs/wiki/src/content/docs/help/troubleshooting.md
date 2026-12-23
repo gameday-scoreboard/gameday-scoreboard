@@ -74,7 +74,7 @@ Check that other devices on the same network can get online. The panel keeps try
 
 On a very slow connection, the panel stops a read that takes too long and tries again after the usual wait for a failed try, so one slow read never runs into the next. Most reads stop after about a minute and a half. A check of many leagues, or a search for your team's next game, can take several minutes.
 
-When ESPN answers but no longer has your team's next game under the number it had, as can happen when a game is rescheduled, the panel looks up your team again right away instead of waiting and trying the same game for hours.
+When ESPN answers but no longer has your team's next game under the number it had, as can happen when a game is rescheduled, the panel looks up your team again right away instead of waiting and trying the same game for hours. In **Favorite teams**, during a game, it asks for the game once more first. In **Live games** it looks for another live game instead.
 
 ## The panel says Getting ready for a long time
 
