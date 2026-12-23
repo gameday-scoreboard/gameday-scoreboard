@@ -289,20 +289,37 @@ static void test_bulbs() {
   CHECK(dark, "5:17 has a digit in the tens");
 }
 
-// Team color's bar: at 29 s, half of the 128 pixels along the bottom are the
-// team's gold and the rest dim
+// Team jersey's hem: at 29 s, half of the 128 pixels along the bottom are the
+// number's color and the rest dim. A dark cloth has white numbers and a light
+// one dark numbers, and the cloth is the team's color.
 static void test_team() {
   Screen s(128, 64, 0);
   ClkNow t = when(hms(10, 10, 29), 900);
-  t.team = 0xFFB612;
+  t.team = 0xC8102E;
   clk_draw(s.f, s.k, (uint8_t) ClkLook::TEAM, t);
-  constexpr uint16_t kGold = 0xFDA2;  // FFB612: 31, 45, 2
-  CHECK(s.at(0, 63) == kGold && s.at(63, 63) == kGold, "the bar is not the team's color: %04x", s.at(0, 63));
-  CHECK(red(s.at(64, 63)) < 64, "the bar is past half at 30 s: %04x", s.at(64, 63));
+  CHECK(s.at(0, 63) == 0xFFFF && s.at(63, 63) == 0xFFFF, "a red jersey's stripe is not white: %04x", s.at(0, 63));
+  CHECK(red(s.at(64, 63)) < 90 && blue(s.at(64, 63)) < 40, "the stripe is past half at 30 s: %04x", s.at(64, 63));
+  CHECK(red(s.at(1, 1)) > 90 && green(s.at(1, 1)) < 40 && blue(s.at(1, 1)) < 60, "the cloth is not red: %04x", s.at(1, 1));
+  Screen g(128, 64, 0);
+  t.team = 0xFFB612;
+  clk_draw(g.f, g.k, (uint8_t) ClkLook::TEAM, t);
+  CHECK(red(g.at(1, 1)) > 150 && green(g.at(1, 1)) > 90 && blue(g.at(1, 1)) < 40, "the cloth is not gold: %04x", g.at(1, 1));
+  CHECK(red(g.at(0, 63)) < 30, "a gold jersey's stripe is not dark: %04x", g.at(0, 63));
   // Nobody's favorite yet: blue
   t.team = 0;
   clk_draw(s.f, s.k, (uint8_t) ClkLook::TEAM, t);
-  CHECK(blue(s.at(0, 63)) > 240 && red(s.at(0, 63)) < 100, "no team is not blue: %04x", s.at(0, 63));
+  CHECK(blue(s.at(1, 1)) > 100 && red(s.at(1, 1)) < 50, "no team is not blue: %04x", s.at(1, 1));
+  // The digits are what the time says: 11:11 has no ink where a 1 has none,
+  // and a 1's stem runs down the middle of its box (27 wide from x 5)
+  Screen one(128, 64, 0);
+  t = when(hms(11, 11, 14), 900);
+  t.team = 0xC8102E;
+  clk_draw(one.f, one.k, (uint8_t) ClkLook::TEAM, t);
+  for (int i = 0; i < 4; i++) {
+    const int x = 5 + i * 27 + (i / 2) * 10;
+    CHECK(one.at(x + 13, 30) == 0xFFFF, "digit %d of 11:11 has no stem: %04x", i, one.at(x + 13, 30));
+    CHECK(green(one.at(x + 2, 30)) < 60, "digit %d of 11:11 has ink at its left: %04x", i, one.at(x + 2, 30));
+  }
 }
 
 // Ballpark sky: bright at noon, dark at midnight, warm at sunset. The corner

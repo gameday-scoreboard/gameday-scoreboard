@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
-// The Clock's Team colors look: the biggest digits the screen has room for,
-// shaded in the favorite team's color, a new digit rolling up into place. A
-// line along the bottom fills through each minute. A 64x64 screen has
-// the hour over the minute, so the digits can be twice as wide.
+// The Clock's Team jersey look: the back of a jersey in the favorite team's
+// color, the day of the week where the player's name goes and the time as its
+// number. A new digit is pressed on from the top down, light runs over the
+// numbers every fifteen seconds, and the stripe along the hem fills through
+// each minute.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
@@ -17,120 +18,203 @@
 namespace espn {
 
 struct ClkTeamLay {
-  bool stacked;  // the hour over the minute
-  int dw, dh;    // a digit's box
-  int x0, y0, gap;
-  float r;       // half a stroke
+  int dw, dh;   // a digit's box
+  int x0, y0;   // the first digit
+  int gap;      // the colon's room
+  float r, edge;  // half a stroke, and the twill's border round it
+  int name, date;  // the rows of the two lines of text
+  ClkFont name_font, date_font;
 };
 inline ClkTeamLay clk_team_size(const ClkFrame &f) {
   if (f.w < 128)
-    return {true, 25, 30, 0, 0, 1, 2.7f};
+    return {14, 38, 1, 12, 5, 1.5f, 1.0f, 2, 52, ClkFont::F8, ClkFont::F8};
   if (f.h >= 128)
-    return {false, 29, 88, 0, 8, 12, 4.3f};
-  if (f.w < 192)
-    return {false, 28, 47, 0, 0, 14, 3.2f};
-  if (f.w < 256)
-    return {false, 32, 59, 0, 0, 14, 3.8f};
-  return {false, 40, 59, 0, 0, 18, 4.4f};
+    return {28, 62, 3, 36, 10, 3.7f, 1.7f, 16, 104, ClkFont::F16, ClkFont::F12};
+  const int dw = f.w < 192 ? 27 : f.w < 256 ? 36 : 44, gap = f.w < 192 ? 10 : 14;
+  return {dw, 39, (f.w - 4 * dw - gap) / 2, 13, gap, f.w < 192 ? 3.1f : 3.6f, 1.4f, 1, 53, ClkFont::F12, ClkFont::F8};
 }
-// Before ten the three digits left sit in the middle of their room
-inline ClkTeamLay clk_team_lay(const ClkFrame &f, const ClkNow &t) {
-  ClkTeamLay l = clk_team_size(f);
-  if (!l.stacked && t.hour12() < 10)
-    l.x0 -= l.dw / 2;
-  return l;
+// Before ten the three digits left sit in the middle
+inline int clk_team_x(const ClkTeamLay &l, const ClkNow &t, int i) {
+  return l.x0 + i * l.dw + (i / 2) * l.gap - (t.hour12() < 10 ? l.dw / 2 : 0);
 }
-inline void clk_team_at(const ClkTeamLay &l, int i, int &x, int &y) {
-  if (l.stacked) {
-    x = l.x0 + i % 2 * (l.dw + l.gap);
-    y = l.y0 + i / 2 * (l.dh + 2);
-  } else {
-    x = l.x0 + i * l.dw + (i / 2) * l.gap;
-    y = l.y0;
+
+// Block numbers, as on a jersey: strokes that run level, upright or at 45
+// degrees between the points below. Across: l r the sides, a b a corner's cut
+// inside them, m the middle. Down: t b the ends, m the middle, u v w x a cut
+// from one of those, d the end of the 7's slant.
+inline constexpr const char *kClkBlock[10] = {
+    "atbtrurxbbablxluat", "aumtmb/abbb", "luatbtrurvbmamlwlbrb", "luatbtrurvbmmm/bmrwrxbbablx",
+    "ltlmrm/rtrb", "rtltlmbmrwrxbbablx", "rubtatlulxabbbrxrwbmlm", "ltrtrvmdmb",
+    "atbtrurvbmamlvluat/amlwlxabbbrxrwbm", "lxabbbrxrubtatlulvamrm",
+};
+inline void clk_block_make(ClkDigits &g, int w, int h, float pad) {
+  psram_free(g.d);
+  g.w = w;
+  g.h = h;
+  g.px = g.py = pad;
+  g.d = (uint8_t *) psram_alloc((size_t) (10 * w * h));
+  memset(g.d, 255, (size_t) (10 * w * h));
+  const float x0 = pad, x1 = (float) (w - 1) - pad, y0 = pad, y1 = (float) (h - 1) - pad;
+  const float xm = (x0 + x1) / 2, ym = (y0 + y1) / 2, across = (x1 - x0) * 0.30f, tall = (y1 - y0) * 0.17f;
+  const float cut = across < tall ? across : tall;
+  auto at = [&](const char *p, float &x, float &y) {
+    switch (p[0]) {
+      case 'l': x = x0; break;
+      case 'r': x = x1; break;
+      case 'a': x = x0 + cut; break;
+      case 'b': x = x1 - cut; break;
+      default: x = xm;
+    }
+    switch (p[1]) {
+      case 't': y = y0; break;
+      case 'b': y = y1; break;
+      case 'u': y = y0 + cut; break;
+      case 'v': y = ym - cut; break;
+      case 'w': y = ym + cut; break;
+      case 'x': y = y1 - cut; break;
+      case 'd': y = ym - cut + (x1 - xm); break;
+      default: y = ym;
+    }
+  };
+  for (int digit = 0; digit < 10; digit++) {
+    uint8_t *out = g.d + (size_t) digit * (size_t) (w * h);
+    const char *s = kClkBlock[digit];
+    for (; s[2] != '\0'; s += 2) {
+      if (s[2] == '/') {
+        s++;
+        continue;
+      }
+      float ax, ay, bx, by, u;
+      at(s, ax, ay);
+      at(s + 2, bx, by);
+      for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+          clk_seg((float) x, (float) y, ax, ay, bx, by, u);
+          // How far, by an eight sided ruler, so the corners stay cut
+          const float dx = fabsf((float) x - ax - (bx - ax) * u), dy = fabsf((float) y - ay - (by - ay) * u);
+          const float side = dx > dy ? dx : dy, slant = (dx + dy) * 0.7071f, d = (side > slant ? side : slant) * 16;
+          uint8_t &o = out[y * w + x];
+          if (d < o)
+            o = (uint8_t) d;
+        }
+    }
   }
 }
 
-// The digit's color j rows down its box: near white at the top, the team's
-// color from the middle on
-inline uint32_t clk_team_shade(uint32_t rgb, int j, int h) {
-  const float v = (float) j / (float) (h - 1);
-  return v < 0.6f ? clk_mix_rgb(clk_mix_rgb(rgb, 0xFFFFFF, 0.72f), rgb, v / 0.6f)
-                  : clk_mix_rgb(rgb, 0x000000, (v - 0.6f) * 0.55f);
+// What a jersey is sewn from. A light cloth takes dark numbers.
+struct ClkKit {
+  uint32_t cloth, number, border;
+};
+inline ClkKit clk_kit(uint32_t team) {
+  const uint32_t rgb = team != 0 ? team : 0x2F6FE0;
+  const float lum = 0.30f * (float) (rgb >> 16 & 0xFF) + 0.59f * (float) (rgb >> 8 & 0xFF) + 0.11f * (float) (rgb & 0xFF);
+  if (lum > 140)
+    return {clk_mix_rgb(rgb, 0, 0.10f), 0x0A0A10, 0xFFFFFF};
+  return {clk_mix_rgb(rgb, 0, 0.30f), 0xFFFFFF, clk_mix_rgb(rgb, 0, 0.86f)};
 }
 
-constexpr uint32_t kClkRollMs = 320;
+inline void clk_team_back(ClkFrame &f, const ClkTeamLay &l, const ClkNow &t, const ClkKit &c) {
+  const bool big = f.h >= 128;
+  const float cx = (float) (f.w - 1) / 2;
+  for (int y = 0; y < f.h; y++)
+    for (int x = 0; x < f.w; x++) {
+      // Soft folds down the cloth, and the holes of the mesh
+      const float fold = sinf((float) x * 0.075f + 1.3f * sinf((float) y * 0.035f + (float) x * 0.02f));
+      float v = 0.86f + 0.17f * fold - 0.14f * (float) y / (float) f.h;
+      if (y % 2 == 0 && (x + y) % 4 == 0)
+        v *= 0.74f;
+      uint32_t p = clk_mix_rgb(0, c.cloth, v);
+      if (big) {
+        // The collar
+        const float dx = ((float) x - cx) / 30, dy = ((float) y + 3) / 15, ring = sqrtf(dx * dx + dy * dy);
+        if (ring < 1.0f)
+          p = ring < 0.72f ? 0x000000 : ring < 0.86f ? c.number : c.border;
+      }
+      clk_px(f, x, y, p);
+    }
+  // The hem: two stripes with the date over them
+  char s[24];
+  const int hem = big ? 118 : f.h - 3;
+  if (big) {
+    clk_rect(f, 0, hem, f.w - 1, hem + 1, c.number);
+    clk_rect(f, 0, hem + 2, f.w - 1, hem + 2, c.border);
+  }
+  clk_text_mid(f, f.w / 2, l.name, clk_day(t.wday), c.number, l.name_font);
+  snprintf(s, sizeof(s), "%s %d %s", clk_month(t.month), t.mday, t.ampm());
+  clk_text_mid(f, f.w / 2, l.date, s, c.number, l.date_font);
+}
+
+// One digit on the cloth, a from 0 to 1 how far down it is pressed on, and
+// `shine` the column the light is at
+inline void clk_team_digit(ClkFrame &f, const ClkKeep &k, const ClkTeamLay &l, const ClkKit &c, int x0, int was, int is,
+                           float a, float shine) {
+  const ClkDigits &g = k.digits;
+  const int down = a >= 1 ? g.h : (int) (a * (float) g.h);
+  for (int y = 0; y < g.h; y++) {
+    const int digit = y < down ? is : was;
+    if (digit < 0)
+      continue;
+    const uint8_t *d = g.at(digit) + y * g.w;
+    for (int x = 0; x < g.w; x++) {
+      const float at = (float) d[x] / 16.0f;
+      if (at > l.r + l.edge + 0.5f)
+        continue;
+      uint32_t rgb = c.number;
+      // The stitches just inside the edge, where they can be seen
+      if (l.r > 3.5f && fabsf(at - (l.r - 1.1f)) < 0.5f && (x + y) % 4 < 2)
+        rgb = clk_mix_rgb(rgb, c.cloth, 0.45f);
+      const float light = clk_clamp(1 - fabsf((float) (x0 + x) + (float) y * 0.5f - shine) / 7.0f, 0, 1);
+      rgb = clk_mix_rgb(c.border, rgb, clk_cover(at - l.r));
+      if (light > 0)
+        rgb = clk_mix_rgb(rgb, at < l.r ? clk_mix_rgb(c.cloth, 0xFFFFFF, 0.45f) : 0xFFFFFF, light * 0.8f);
+      if (a < 1 && y >= down - 2 && y < down)
+        rgb = 0xFFFFFF;
+      clk_over(f, x0 + x, l.y0 + y, rgb, clk_cover(at - l.r - l.edge));
+    }
+  }
+}
+
+constexpr uint32_t kClkPressMs = 420, kClkShineMs = 900;
 
 inline uint32_t clk_team(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
-  const ClkTeamLay l = clk_team_lay(f, t);
-  const uint32_t rgb = t.team != 0 ? t.team : 0x4C9CFF;
-  const int key = (t.mday * 4 + (t.hour >= 12) * 2 + (t.hour12() < 10)) ^ (int) (rgb << 7 & 0x3FFFFFFF);
+  const ClkTeamLay l = clk_team_size(f);
+  const ClkKit c = clk_kit(t.team);
+  const int key = (t.mday * 4 + (t.hour >= 12) * 2 + (t.hour12() < 10)) ^ (int) (t.team << 7 & 0x3FFFFFFF);
   const bool redo = k.fresh || k.back_key != key;
   if (k.fresh)
-    clk_digits_make(k.digits, l.dw - 1, l.dh, l.r + 0.6f, l.r + 0.3f);
+    clk_block_make(k.digits, l.dw - 1, l.dh, l.r + l.edge);
   clk_turn(k, t);
   if (redo) {
-    clk_clear(f);
+    clk_team_back(f, l, t, c);
+    const float cx = (float) clk_team_x(l, t, 2) - (float) l.gap / 2 - 1, r = l.r * 0.95f;
+    for (const float at : {0.32f, 0.68f}) {
+      const int cy = l.y0 + (int) ((float) l.dh * at), n = (int) (r + 0.5f);
+      const int m = (int) (l.edge + 0.5f), x = (int) (cx + 0.5f);
+      clk_rect(f, x - n - m, cy - n - m, x + n + m, cy + n + m, c.border);
+      clk_rect(f, x - n, cy - n, x + n, cy + n, c.number);
+    }
+    clk_back_save(f, k);
     k.back_key = key;
-    char s[24];
-    constexpr uint32_t kText = 0xC8CCD2;
-    if (l.stacked) {
-      clk_text_mid(f, 58, 2, t.ampm(), kText, ClkFont::F8);
-      snprintf(s, sizeof(s), "%d", t.mday);
-      clk_text_mid(f, 58, 53, s, kText, ClkFont::F8);
-    } else if (f.h >= 128) {
-      char line[32];
-      clk_date(s, sizeof(s), t);
-      snprintf(line, sizeof(line), "%s %s", s, t.ampm());
-      clk_text_mid(f, 64, 107, line, kText, ClkFont::F16);
-    } else if (f.w < 192) {
-      clk_date(s, sizeof(s), t);
-      clk_text(f, 1, 49, s, kText, ClkFont::F12);
-      clk_text(f, f.w - 13, 49, t.ampm(), kText, ClkFont::F12);
-    } else {
-      const int x0 = 4 * l.dw + l.gap, cx = x0 + (f.w - x0) / 2 + 1;
-      snprintf(s, sizeof(s), "%.3s", clk_day(t.wday));
-      clk_text_mid(f, cx, 1, t.ampm(), kText, ClkFont::F16);
-      clk_text_mid(f, cx, 23, s, 0x8C9098, ClkFont::F16);
-      if (f.w < 256)
-        snprintf(s, sizeof(s), "%d/%d", t.month, t.mday);
-      else
-        snprintf(s, sizeof(s), "%s %d", clk_month(t.month), t.mday);
-      clk_text_mid(f, cx, 42, s, kText, ClkFont::F16);
-    }
-    if (!l.stacked) {
-      const float cx = (float) l.x0 + 2 * (float) l.dw + (float) l.gap / 2 - 1;
-      const float r = l.r * 0.95f;
-      for (const float at : {0.32f, 0.68f}) {
-        const float cy = (float) l.y0 + (float) l.dh * at;
-        clk_disc(f, cx, cy, r, clk_team_shade(rgb, (int) ((float) l.dh * at), l.dh));
-      }
-    }
   }
-  bool moving = false;
+  // The light, from the left of the first digit to the right of the last
+  const uint32_t into = (uint32_t) (t.second % 15) * 1000 + (t.ms - t.sec_ms);
+  const bool shining = into >= 1000 && into < 1000 + kClkShineMs;
+  const float shine = shining ? clk_mix(-10, (float) f.w + (float) l.dh / 2 + 10, (float) (into - 1000) / (float) kClkShineMs) : -1000;
+  const bool settle = into >= 1000 && into < 1000 + kClkShineMs + 3 * kClkFrameMs;
+  bool moving = settle;
   for (int i = 0; i < 4; i++) {
     const uint32_t since = t.ms - k.turned[i];
-    if (!redo && since >= kClkRollMs + 3 * kClkFrameMs)
+    if (!redo && !settle && since >= kClkPressMs + 3 * kClkFrameMs)
       continue;
-    moving = moving || since < kClkRollMs + kClkFrameMs;
-    float p = clk_turning(k, t, i, kClkRollMs);
-    p = 1 - (1 - p) * (1 - p) * (1 - p);
-    int x0, y0;
-    clk_team_at(l, i, x0, y0);
-    const ClkDigits &g = k.digits;
-    const int up = (int) lroundf(p * (float) l.dh);
-    for (int j = 0; j < l.dh; j++) {
-      const uint32_t c = clk_team_shade(rgb, j, l.dh);
-      const int src = j + up;  // the old digit above the new one, sliding up
-      const int digit = src < l.dh ? k.from[i] : k.to[i], row = src < l.dh ? src : src - l.dh;
-      const uint8_t *d = digit < 0 || row >= g.h ? nullptr : g.at(digit) + row * g.w;
-      for (int x = 0; x < g.w; x++)
-        clk_px(f, x0 + x, y0 + j, d == nullptr ? 0 : clk_mix_rgb(0, c, clk_cover((float) d[x] / 16.0f - l.r)));
-    }
+    moving = moving || since < kClkPressMs + kClkFrameMs;
+    const int x0 = clk_team_x(l, t, i);
+    clk_back_box(f, k, x0, l.y0, x0 + l.dw - 2, l.y0 + l.dh - 1);
+    clk_team_digit(f, k, l, c, x0, k.from[i], k.to[i], clk_turning(k, t, i, kClkPressMs), shine);
   }
-  // The minute so far
-  const int bar = f.h >= 128 ? 2 : 1, len = f.w * (t.second + 1) / 60;
-  clk_rect(f, 0, f.h - bar, len - 1, f.h - 1, rgb);
-  clk_rect(f, len, f.h - bar, f.w - 1, f.h - 1, clk_mix_rgb(0, rgb, 0.18f));
+  // The minute so far, on the hem
+  const int bar = f.h >= 128 ? 3 : f.w < 128 ? 1 : 2, len = f.w * (t.second + 1) / 60, y1 = f.h - 1;
+  clk_rect(f, 0, y1 - bar + 1, len - 1, y1, c.number);
+  clk_rect(f, len, y1 - bar + 1, f.w - 1, y1, clk_mix_rgb(0, c.cloth, 0.35f));
   return clk_next(moving, t);
 }
 

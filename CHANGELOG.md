@@ -46,7 +46,7 @@ The panel can show two or four live games at once, your favorites first, with th
 - 🤝 Two or more panels on the same Wi-Fi can **Team up**: the device page offers it once it finds the second one, and turns it on at all of them. They split the live games so no two show the same one, and a touchdown, home run, goal or win of a favorite runs from one to the next while a rival's panel goes gray
 - 🗓️ Each picture on the **Pictures** tab has **When it plays**: **Between games**, **Game day morning** before a favorite's game, or **On a date** to have every turn that day each year, like a birthday GIF. The tile says when it plays, and **What plays when** on the Display tab lists them all
 - 🌈 In **Effects**, **Colored Bursts** and **Rotozoomer** fill a 128x64 display, **Plasma Ball** is redrawn and runs faster there, and **Metaballs**, **Polar Lights**, **Sun Radiation** and **Crazy Bees** are drawn to fit the display's size
-- 🕰️ The **Clock** has a **Look** to pick under **Showing**: **Nixie tubes**, **Wall clock**, **Night dial**, **Flip cards**, **Team color**, **Old scoreboard** or **Ballpark sky**. It stays **Plain** until you pick one
+- 🕰️ The **Clock** has a **Look** to pick under **Showing**: **Nixie tubes**, **Wall clock**, **Night dial**, **Flip cards**, **Team jersey**, **Old scoreboard** or **Ballpark sky**. It stays **Plain** until you pick one
 - 🛜 On a panel that lost its Wi-Fi, the **Game Day** hotspot's page asks only for that network's password and says why it's off. It stays open until the panel is **Back on** your network, or asks again if it **Couldn't join**
 
 ### 🐛 Fixes

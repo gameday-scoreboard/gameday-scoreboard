@@ -6090,7 +6090,7 @@ test("clock page: Look picks how the time is drawn", async ({ page, request }) =
   await pickPage(page, "Clock");
   const looks = page.locator("#clkLookChips .chip");
   await expect(page.locator("#clkCtls")).toBeVisible();
-  await expect(looks).toHaveText(["Plain", "Nixie tubes", "Wall clock", "Night dial", "Flip cards", "Team color", "Old scoreboard", "Ballpark sky"]);
+  await expect(looks).toHaveText(["Plain", "Nixie tubes", "Wall clock", "Night dial", "Flip cards", "Team jersey", "Old scoreboard", "Ballpark sky"]);
   await expect(page.locator("#clkLookChips .chip.on")).toHaveText("Plain");
   await looks.nth(1).click();
   await expectSet(request, { clklook: "1" });
