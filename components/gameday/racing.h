@@ -36,6 +36,7 @@
 #include <string>
 
 #include "espn_parse.h"
+#include "in_place.h"
 #include "racing_settings.h"
 #include "weather.h"
 
@@ -683,7 +684,7 @@ inline void f1_pop_moment(F1Race &r) {
 inline void f1_begin(F1Race &r, RacingId comp, F1Kind kind) {
   if (r.comp == comp)
     return;
-  r = F1Race{};
+  reset_in_place(r);
   r.comp = comp;
   r.kind = kind;
 }
@@ -733,8 +734,8 @@ inline uint8_t f1_laps_down(const F1Race &r, uint8_t i) {
 // the running order changed. With a followed driver's id in `follow`, an
 // overtake for that driver counts as a moment wherever it is.
 inline bool f1_apply_order(F1Race &r, const F1Order &o, const F1Weekend *w, uint32_t now_ms, uint32_t follow = 0) {
-  // Each car's place before, not a copy of the whole race: this is on the
-  // loop task's stack.
+  // Each car's place before, and the cars sorted where they are: a copy of
+  // the race would be on the loop task's stack.
   struct Was {
     uint32_t id;
     uint8_t order;
@@ -748,42 +749,60 @@ inline bool f1_apply_order(F1Race &r, const F1Order &o, const F1Weekend *w, uint
         return &before[i];
     return nullptr;
   };
-  F1Car next[kF1Cars]{};
+  // Cars the document no longer lists go
   uint8_t n = 0;
-  for (uint8_t k = 0; k < o.n && n < kF1Cars; k++) {
+  for (uint8_t i = 0; i < nb; i++) {
+    bool listed = false;
+    for (uint8_t k = 0; k < o.n && !listed; k++)
+      listed = o.e[k].id == r.car[i].id;
+    if (listed && n++ != i)
+      r.car[n - 1] = r.car[i];
+  }
+  uint8_t at[kF1Cars];  // each car's place in the document, which settles a tie
+  for (uint8_t k = 0; k < o.n && k < kF1Cars; k++) {
     const F1Entry &e = o.e[k];
-    F1Car c;
-    const F1Car *had = f1_find(r, e.id);
-    if (had != nullptr)
-      c = *had;
+    uint8_t i = 0;
+    while (i < n && r.car[i].id != e.id)
+      i++;
+    F1Car &c = r.car[i];
+    if (i == n) {
+      n++;
+      c = F1Car{};
+    }
+    at[i] = k;
     c.id = e.id;
     c.order = e.order;
     c.grid = e.grid;
     c.rgb = e.rgb;
     memcpy(c.num, e.num, sizeof(c.num));
-    if (c.code[0] == '\0' || (had != nullptr && strcmp(c.code, c.num) == 0))
+    if (c.code[0] == '\0' || strcmp(c.code, c.num) == 0)
       snprintf(c.code, sizeof(c.code), "%s", e.num);
     if (w != nullptr)
-      for (uint8_t i = 0; i < w->nn; i++)
-        if (w->names[i].id == e.id)
-          memcpy(c.code, w->names[i].code, sizeof(c.code));
-    next[n++] = c;
+      for (uint8_t j = 0; j < w->nn; j++)
+        if (w->names[j].id == e.id)
+          memcpy(c.code, w->names[j].code, sizeof(c.code));
   }
+  for (uint8_t i = n; i < nb; i++)
+    r.car[i] = F1Car{};
   // Running order; before ESPN has one (every order 0), the grid.
-  auto key = [](const F1Car &c) { return (int) (c.order != 0 ? c.order : 100 + (c.grid != 0 ? c.grid : 99)); };
+  auto key = [](const F1Car &c, uint8_t k) {
+    return (c.order != 0 ? c.order : 100 + (c.grid != 0 ? c.grid : 99)) * 256 + k;
+  };
   for (uint8_t i = 1; i < n; i++) {
-    F1Car t = next[i];
+    const F1Car t = r.car[i];
+    const uint8_t tk = at[i];
     int j = i - 1;
-    while (j >= 0 && key(next[j]) > key(t)) {
-      next[j + 1] = next[j];
+    while (j >= 0 && key(r.car[j], at[j]) > key(t, tk)) {
+      r.car[j + 1] = r.car[j];
+      at[j + 1] = at[j];
       j--;
     }
-    next[j + 1] = t;
+    r.car[j + 1] = t;
+    at[j + 1] = tk;
   }
   bool moved = n != nb;
   for (uint8_t i = 0; i < n && !moved; i++)
-    moved = next[i].id != before[i].id;
-  memcpy(r.car, next, sizeof(next));
+    moved = r.car[i].id != before[i].id;
   r.n = n;
   r.read_ms = now_ms;
   // An overtake: a car up one place, and the car now right behind it held

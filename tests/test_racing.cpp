@@ -795,6 +795,49 @@ static void test_urls() {
   CHECK(strstr(url, "/statistics") != nullptr);
 }
 
+// Orders at random, with cars that join, drop out and share a place: each
+// car keeps what was read for it, and ties go by the document's order.
+static void test_order_in_place() {
+  uint32_t seed = 7;
+  auto rnd = [&seed](uint32_t n) { return (seed = seed * 1103515245u + 12345u) / 65536u % n; };
+  static F1Race r;
+  f1_begin(r, 5, F1Kind::RACE);
+  std::vector<uint32_t> field;
+  for (int round = 0; round < 2000; round++) {
+    F1Order o;
+    std::vector<std::pair<int, uint32_t>> want;
+    for (uint32_t id = 1; id <= 30 && o.n < kF1Cars; id++) {
+      const uint32_t car = 1 + (id * 7 + (uint32_t) round / 50) % 30;
+      if (rnd(8) == 0)
+        continue;
+      F1Entry &e = o.e[o.n++];
+      e.id = car;
+      e.order = (uint8_t) (round % 5 == 0 ? 0 : rnd(20));
+      e.grid = (uint8_t) rnd(20);
+      snprintf(e.num, sizeof(e.num), "%u", (unsigned) car);
+      want.push_back({e.order != 0 ? e.order : 100 + (e.grid != 0 ? e.grid : 99), car});
+    }
+    std::stable_sort(want.begin(), want.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    std::vector<uint32_t> now;
+    for (const auto &x : want)
+      now.push_back(x.second);
+    const bool moved = f1_apply_order(r, o, nullptr, 1000);
+    CHECK_EQ(moved, now != field);
+    CHECK_EQ((size_t) r.n, now.size());
+    for (size_t i = 0; i < now.size(); i++) {
+      F1Car &c = r.car[i];
+      CHECK_EQ(c.id, now[i]);
+      const bool had = std::find(field.begin(), field.end(), c.id) != field.end();
+      CHECK_EQ(c.stat_ms, had ? c.id * 10 : 0u);  // what its own read left, or a new car's nothing
+      c.stat_ms = c.id * 10;
+      CHECK_STR(c.code, c.num);
+    }
+    for (size_t i = r.n; i < kF1Cars; i++)
+      CHECK_EQ(r.car[i].id, 0u);
+    field = now;
+  }
+}
+
 // Another series is read at its own address, with ids too long for 32 bits,
 // and one that sends no session types has a race, not a session it skips.
 static void test_second_series() {
@@ -1806,6 +1849,7 @@ int main() {
   test_replay();
   test_reads();
   test_urls();
+  test_order_in_place();
   test_second_series();
   test_stat_mask();
   test_round_rules();
