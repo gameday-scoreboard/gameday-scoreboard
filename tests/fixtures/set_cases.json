@@ -20,7 +20,7 @@
     "autoupd": false, "beta": false, "panels": 1, "rows": 1, "big": "game", "serpentine": false, "countdown": true, "top25": true, "schedule": true, "seasonrecap": true, "news": false, "cdname": "", "cddate": "", "msg": "", "msgurl": "", "msgevery": 2, "nick": "", "hook": "", "pregame": 15, "town": "", "wxon": false, "wxunit": 0, "wxline": 0, "wxlook": 1, "leaderboards": "golf:", "favnames": {},
     "flrad": 1, "flface": 0, "fllook": 0, "flrare": 0, "flkind": 0, "flempty": 0, "fliss": true, "flrx": "", "f1scenes": "track,ribbon,battle,driver", "f1moments": true, "f1driver": "", "f1look": 0, "golfscenes": "board,golfer,course,holecam", "golfmoments": true, "ufccards": "main", "ufcfighters": "",
     "night": false, "nightstart": "23:00", "nightend": "07:00", "nightscreen": true, "nightlevel": 16,
-    "teamup": "off", "teamword_set": false, "wake": false, "wakelead": 15, "after": "scoreboard", "holidayfx": true, "takeover": true
+    "teamup": "off", "teamword_set": false, "teamask": true, "wake": false, "wakelead": 15, "after": "scoreboard", "holidayfx": true, "takeover": true
   },
   "cases": [
     {"name": "mode 5 is Live games", "set": [["mode", "5"]], "expect": {"mode": 5}},
@@ -298,6 +298,11 @@
     {"name": "team up splits the games", "set": [["teamup", "split"]], "expect": {"teamup": "split"}},
     {"name": "team up on the same games", "set": [["teamup", "same"]], "expect": {"teamup": "same"}},
     {"name": "team up off again", "start": {"teamup": "split"}, "set": [["teamup", "off"]], "expect": {"teamup": "off"}},
+    {"name": "team up turned on answers its offer", "set": [["teamup", "split"]], "expect": {"teamask": false}},
+    {"name": "team up off again doesn't bring the offer back", "start": {"teamup": "split", "teamask": false}, "set": [["teamup", "off"]], "expect": {"teamup": "off", "teamask": false}},
+    {"name": "team up's offer, Not now", "set": [["teamask", "0"]], "expect": {"teamup": "off", "teamask": false}},
+    {"name": "team up's offer again", "start": {"teamask": false}, "set": [["teamask", "1"]], "expect": {"teamask": true}},
+    {"name": "team up's offer takes 0 or 1", "set": [["teamask", "no"]], "expect": {"teamask": true}},
     {"name": "team up takes a word this firmware has", "start": {"teamup": "split"}, "set": [["teamup", "wall"]], "expect": {"teamup": "split"}},
     {"name": "the team word is never echoed", "set": [["teamword", "back bar"], ["teamup", "split"]], "expect": {"teamword_set": true, "teamword": null, "teamup": "split"}},
     {"name": "an empty team word clears it", "start": {"teamword": "back bar"}, "set": [["teamword", ""]], "expect": {"teamword_set": false}},
