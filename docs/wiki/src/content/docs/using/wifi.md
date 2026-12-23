@@ -83,7 +83,7 @@ Typing a saved network's name again replaces its password. The network the panel
 
 ### Switch to it now
 
-After you save, the panel checks which networks it can see. If the new one is in range, the page asks whether to switch to it now. If you say yes:
+After you save, the panel checks which networks it can see. If the new one isn't in range, the page says so and the panel stays where it is: once its old network is gone, it finds the new one and joins by itself. If the new one is in range, the page asks whether to switch to it now. If you say yes:
 
 - The panel leaves its network and shows **Joining** and the new network's name.
 - If it joins, the page says the panel is on the new network.

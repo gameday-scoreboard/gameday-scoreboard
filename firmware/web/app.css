@@ -1202,12 +1202,13 @@ body.wizopen { overflow: hidden; }
    their names under the picture */
 .board:not(.mirrored) #parts { display: none; }
 .part { position: absolute; border-radius: 8px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.part::after { content: ""; position: absolute; inset: 1px; border: 1px solid #4da3ff; border-radius: 7px; opacity: 0; animation: parts 2.4s .6s ease-out; }
+.part::after { content: ""; position: absolute; inset: 1px; border: 1px solid #4da3ff; border-radius: 7px; opacity: 0; }
+.intro .part::after { animation: parts 2.4s .6s ease-out; }
 @keyframes parts { 25%, 60% { opacity: .75; } }
 .part.low { box-sizing: content-box; padding-bottom: 14px; }
 .part.low::after { bottom: 15px; }
 .part.lit::after, .part:active::after { opacity: 1; border-width: 2px; background: rgba(77,163,255,.16); }
-@media (prefers-reduced-motion: reduce) { .part::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .intro .part::after { animation: none; } }
 #partbar { display: flex; background: #0a0c10; border: 1px solid #1c222c; border-top: 0; color: #cfd6e0; }
 #partbar:empty { display: none; }
 .partbtn {

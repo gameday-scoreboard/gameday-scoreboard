@@ -59,6 +59,7 @@ The device page is new, with a live picture of your panel you can tap to change 
 - 🔌 With **Favorites take over** on, a panel back from a power cut during your favorite's game is locked on it again right away. Until its next look for a game, it used to celebrate the other team's scores as big as yours
 - 📆 When ESPN drops a game, as with one put back under a new number, the panel looks up your team again right away. It used to stay on that game until you tapped **Refresh**, and could miss your other favorites' games
 - 📶 If the setup page doesn't open by itself on the panel's **Game Day** hotspot, type `192.168.4.1` in the browser: it opens the Wi-Fi setup page on every panel. On one that was set up before, it used to open the device page
+- 🔎 Typing a team without its period, accent or apostrophe on the device page finds it, like `st louis`, `hawaii` or `san jose state`. It used to say **No team matches**
 - 💡 **Reset Wi-Fi** and **Factory reset** from the app, the device page or Home Assistant always bring the setup screen up lit. With **After the final** on **Turn off**, the panel could come back dark, or go dark partway through setup
 - 🔤 On a single 64x64 panel, a banner like **NCAA volleyball is over** keeps each word on one line, in smaller letters when it has to. It used to break a long word in two
 - 🤼 When two of your favorites play each other, the teams keep their places on the board for the whole game, and each score and the final are celebrated once. They used to swap sides every **Switch every** and celebrate again

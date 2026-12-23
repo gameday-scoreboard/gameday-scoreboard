@@ -136,7 +136,7 @@ Puts your words over whatever the panel shows, like a banner, for **Seconds on s
 
 #### Show a picture
 
-On a panel with a [picture library](/using/pictures/#the-picture-library), opens the Pictures tab, where **Show now** puts a photo or GIF on the panel. On any other panel it opens **Pictures** on the Display tab, where a picture you add takes a turn between games.
+On a panel with a [picture library](/using/pictures/#the-picture-library), opens the Pictures tab, where **Show now** puts a photo or GIF on the panel. On any other panel the button is **Add a picture**, and opens **Pictures** on the Display tab, where a picture you add takes a turn between games.
 
 #### Celebrate
 
@@ -166,7 +166,7 @@ In Favorite teams, the **Up next** list has one row per favorite: the live score
 
 ### Choosing teams
 
-**Add a team**, and **Add a favorite** on the Favorites page, open the team chooser. It has a search box and a tab per league: **NFL**, **NCAAF** (college football), **MLB**, **MLS**, **EPL** (Premier League), **NWSL**, **NBA**, **WNBA**, **NCAAM** (men's college basketball), **NCAAW** (women's college basketball), **NHL**, **NCAAVB** (women's college volleyball), **NCAAH** (men's college hockey), and **PGA**, **LPGA** and **DPWT** for golfers. Search looks through every league at once; on a golf tab it looks golfers up by name instead (see [Golf](/using/golf/#follow-a-golfer)). A golfer you add is listed by the name the panel keeps for them, so every phone or computer shows the same name. The chooser stays open so you can add several: a tap adds a team to the end of your list, a tap on a checked team takes it out, and **Done** closes it.
+**Add a team**, and **Add a favorite** on the Favorites page, open the team chooser. It has a search box and a tab per league: **NFL**, **NCAAF** (college football), **MLB**, **MLS**, **EPL** (Premier League), **NWSL**, **NBA**, **WNBA**, **NCAAM** (men's college basketball), **NCAAW** (women's college basketball), **NHL**, **NCAAVB** (women's college volleyball), **NCAAH** (men's college hockey), and **PGA**, **LPGA** and **DPWT** for golfers. Search looks through every league at once, and periods, accents, apostrophes and hyphens don't matter: `st louis` finds the St. Louis teams and `hawaii` finds Hawai'i. On a golf tab it looks golfers up by name instead (see [Golf](/using/golf/#follow-a-golfer)). A golfer you add is listed by the name the panel keeps for them, so every phone or computer shows the same name. The chooser stays open so you can add several: a tap adds a team to the end of your list, a tap on a checked team takes it out, and **Done** closes it.
 
 The first tab, **On now**, lists today's games in every league, under **Live now**, **Later today**, **Final** and **Postponed or canceled**. Tap a side to add that team. The chooser opens on **On now** when a game is live, and on your first favorite's league otherwise.
 

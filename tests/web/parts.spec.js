@@ -88,7 +88,6 @@ test("the parts work from a keyboard, and the picture says what's on the panel",
 
 test("the parts under the picture follow what the panel shows", async ({ page, request }) => {
   await live(request);
-  const g = await game(request);
   await page.goto("/");
   await expect(names(page)).toHaveCount(4);
   for (const [name, part, to] of [["Clock", "Time zone", ""], ["Weather", "Weather", "display/weather"], ["Flights", "Flights", "display/flights"],
@@ -103,9 +102,14 @@ test("the parts under the picture follow what the panel shows", async ({ page, r
   }
   await show(request, "Scoreboard");
   await expect(names(page)).toHaveCount(4);
+});
+
+test("the parts under the picture follow what the Scoreboard has to show", async ({ page, request }) => {
+  await live(request);
+  const g = await game(request);
   // Between games, and with none coming up
   await live(request, { game: { ...g, s: "PRE" } });
-  await page.reload();
+  await page.goto("/");
   await expect(names(page)).toHaveText(["Your teams", "What takes turns", "Line at the bottom"]);
   await live(request, { game: { s: "NOT_FOUND", l: "nfl" }, next: [] });
   await page.reload();
@@ -252,4 +256,19 @@ test("the lists say what a page of switches is set to before it is ever opened",
   await page.goto("/#teams");
   await page.reload();
   await expect(now("teams-f1")).toHaveText("Big track");
+});
+
+test("the frames that say where to tap show once, not each time Home comes back", async ({ page, request }) => {
+  await live(request);
+  await page.goto("/");
+  await expect(names(page)).toHaveCount(4);
+  const frames = () => page.evaluate(() => document.getAnimations().filter((a) => a.animationName === "parts").length);
+  await expect.poll(frames).toBeGreaterThan(0);
+  await page.evaluate(() => document.getAnimations().forEach((a) => a.animationName === "parts" && a.finish()));
+  await expect(page.locator("#parts")).not.toHaveClass(/intro/);
+  await names(page).first().click();
+  await expect.poll(() => at(page)).toBe("#teams/favorites");
+  await page.goBack();
+  await expect(page.locator("#parts .part").first()).toBeVisible();
+  expect(await frames()).toBe(0);
 });

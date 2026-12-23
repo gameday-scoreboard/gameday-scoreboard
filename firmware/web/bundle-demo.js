@@ -609,7 +609,7 @@ document.body.innerHTML = `
 </div>
 <div class="sbview" id="sbView" hidden><div class="sbrow"></div><div class="sbrow"></div><div class="sbrow"></div><div class="sbrow"></div><div class="sbhint">Send rows from Home Assistant</div></div>
 <div class="pageview" id="pageView" hidden></div>
-<div id="glass"><canvas class="mirror" id="mirror" role="img" hidden aria-label="What the panel shows now"></canvas><div id="parts" aria-hidden="true"></div></div>
+<div id="glass"><canvas class="mirror" id="mirror" role="img" hidden aria-label="What the panel shows now"></canvas><div id="parts" class="intro" aria-hidden="true"></div></div>
 <div class="mirrortag" id="mirrorTag" hidden><i></i><span>Live from your panel</span></div>
 <div class="gname" id="gname" hidden></div>
 <div class="msg" id="msg" hidden></div>
@@ -1093,7 +1093,7 @@ document.body.innerHTML = `
 <p class="hint" id="netScanMsg" role="status" hidden></p>
 <div id="netNearby"></div>
 </div>
-<label class="fl" for="netName">Network name<small>Or type it, for a hidden network. 2.4 GHz only. The panel saves it, then asks whether to switch now.</small></label>
+<label class="fl" for="netName">Network name<small>Or type it, for a hidden network. 2.4 GHz only. The panel saves it, then offers to switch if it can see it.</small></label>
 <input type="text" id="netName" class="field" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="next">
 <label class="fl" for="netPass">Password<small>Blank for an open network.</small></label>
 <input type="password" id="netPass" class="field" maxlength="64" autocomplete="new-password" enterkeyhint="done">
@@ -1620,7 +1620,7 @@ if (n && partUp(n, document.body.querySelector("#home"))) out.push({ name, words
 return out;
 };
 const DIGITS = { 1: "one", 2: "two", 4: "four" };
-const findWords = (t) => t.toLowerCase().replace(/[’']/g, "").replace(/\bwi[- ]fi\b/g, "wifi").split(/[^a-z0-9°]+/).filter(Boolean).map((w) => DIGITS[w] || w);
+const findWords = (t) => searchText(t).replace(/\bwi fi\b/g, "wifi").split(/[^a-z0-9°]+/).filter(Boolean).map((w) => DIGITS[w] || w);
 const teamAsked = (ask) => TEAMS.find((t) => {
 const nick = findWords(shortTeam(t)), name = findWords(t[3]);
 return ask.join(" ").length > 3 && ask.every((w) => name.some((n) => n === w || (w.length > 4 && n.startsWith(w)))) && ask.some((w) => nick.includes(w)) && !favKeys.includes(keyOf(t));
@@ -6353,8 +6353,8 @@ tiles.appendChild(el("div", "none", "Loading today's games"));
 const list = await loadGames();
 if (league !== "now") return;  // the user moved on while we were loading
 tiles.innerHTML = "";
-const q = $("#q").value.trim().toLowerCase();
-const shown = list.filter((g) => !q || (g.away.name + " " + g.home.name + " " + g.away.abbr + " " + g.home.abbr).toLowerCase().includes(q));
+const q = searchText($("#q").value);
+const shown = list.filter((g) => !q || searchText(g.away.name + " " + g.home.name + " " + g.away.abbr + " " + g.home.abbr).includes(q));
 if (!shown.length) {
 const teams = q ? searchTeams(q) : [];
 if (!teams.length) {
@@ -6446,7 +6446,8 @@ line.hidden = false;
 line.textContent = favKeys.length + " of " + favMax() + " favorites";
 };
 let league = "now";
-const searchTeams = (q) => TEAMS.filter((t) => (t[3] + " " + t[2]).toLowerCase().includes(q));
+const searchText = (s) => s.normalize("NFD").replace(/[\u0300-\u036f.'`\u2018\u2019\u02bb\u02bc]/g, "").replace(/-/g, " ").toLowerCase().trim();
+const searchTeams = (q) => TEAMS.filter((t) => searchText(t[3] + " " + t[2]).includes(q));
 const teamTile = (t) => {
 const on = realFavKeys().includes(keyOf(t));
 const tile = el("button", "tile" + (on ? " on" : ""));
@@ -6520,7 +6521,7 @@ tiles.appendChild(el("div", "none", "Couldn't reach ESPN's search. Try again in 
 const renderTiles = () => {
 if (league === "now") return renderGames();
 if (LEAGUES[league] && LEAGUES[league].golf) return renderGolfTiles();
-const q = $("#q").value.trim().toLowerCase();
+const q = searchText($("#q").value);
 const tiles = $("#tiles");
 tiles.innerHTML = "";
 if (q) {
@@ -6804,6 +6805,7 @@ const on = String(S.mode) === "4" ? (S.next || []).filter((n) => n.s === "IN").l
 return ((S.games || 1) > 1 || S.big === "scores") && on > 1 ? "games" : "game";
 };
 const UP_WORDS = { keep: "the game you're keeping", message: "your message", picture: "a picture", race: "F1", golf: "golf", fight: "UFC", off: "nothing, its screen is off" };
+$("#parts").onanimationend = () => $("#parts").classList.remove("intro");
 let partsSig = "";
 const drawParts = () => {
 const up = whatsUp();
@@ -6875,6 +6877,7 @@ for (const f of follow) f.b.querySelector(".rv").textContent = NOW[f.now]();
 $("#upBox").hidden = $("#upnext").hidden;
 $("#doMsg").hidden = S.msg === undefined;
 $("#doPic").hidden = S.pics === undefined && !libOn();
+$("#doPic b").textContent = libOn() ? "Show a picture" : "Add a picture";
 $("#doPic small").textContent = libOn() ? PAGE.doNow.find((b) => b.id === "doPic").say : "Takes a turn between games";
 $("#doCeleb").hidden = S.celebrate === 0;
 $("#keepOpen").hidden = !S.keep;
@@ -7577,6 +7580,7 @@ const n = list.find((x) => x.ssid === ssid);
 const on = list.find((x) => x.connected);
 const home = on ? on.ssid : "its network";
 const saved = "Saved " + ssid + ". The panel joins it wherever it can't find a network it already knows.";
+if (n && !n.seen && on) return netMsg(`Saved ${ssid}. The panel can't see it right now, so it stays on ${home}. Once ${home} is gone, it finds ${ssid} and joins by itself.`);
 if (!n || !n.seen || n.connected) return netMsg(saved);
 if (!confirm("The panel can see " + ssid + ". Switch to it now?\n\nIf your phone isn't on " + ssid + ", this page loses the panel until your phone joins it too. If the panel can't join " + ssid + ", it goes back to " + home + " within a minute."))
 return netMsg(saved);

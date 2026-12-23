@@ -271,6 +271,11 @@ test("the search takes everyday words and a team's name", async ({ page, request
     await page.locator("#findBox").fill(ask);
     await expect(first, ask).toHaveText(name);
   }
+  // Accents, periods, apostrophes and hyphens don't matter, as in the team chooser.
+  for (const [ask, name] of [["san jose state", "Add San Jos\u00e9 State Spartans"], ["San Jos\u00e9 State", "Add San Jos\u00e9 State Spartans"], ["st louis cardinals", "Add St. Louis Cardinals"], ["wi-fi", "Wi-Fi"]]) {
+    await page.locator("#findBox").fill(ask);
+    await expect(first, ask).toHaveText(name);
+  }
   await page.locator("#findBox").fill("packers");
   await expect(first).toHaveText("Add Green Bay Packers");
   await page.locator("#findList .row").first().click();
@@ -281,9 +286,11 @@ test("the search takes everyday words and a team's name", async ({ page, request
 test("Show a picture says when it can't go up right away", async ({ page, request }) => {
   await request.post("/_reset", { data: { state: {} } });
   await page.goto("/");
+  await expect(page.locator("#doPic b")).toHaveText("Add a picture");
   await expect(page.locator("#doPic small")).toHaveText("Takes a turn between games");
   await request.post("/_reset", { data: { state: {}, library: { present: true, items: [] } } });
   await page.reload();
+  await expect(page.locator("#doPic b")).toHaveText("Show a picture");
   await expect(page.locator("#doPic small")).toHaveText("A photo or GIF");
 });
 

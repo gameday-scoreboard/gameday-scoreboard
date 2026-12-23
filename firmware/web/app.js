@@ -463,7 +463,7 @@ const homeColleges = (state) => {
       </div>
       <div class="sbview" id="sbView" hidden><div class="sbrow"></div><div class="sbrow"></div><div class="sbrow"></div><div class="sbrow"></div><div class="sbhint">Send rows from Home Assistant</div></div>
       <div class="pageview" id="pageView" hidden></div>
-      <div id="glass"><canvas class="mirror" id="mirror" role="img" hidden aria-label="What the panel shows now"></canvas><div id="parts" aria-hidden="true"></div></div>
+      <div id="glass"><canvas class="mirror" id="mirror" role="img" hidden aria-label="What the panel shows now"></canvas><div id="parts" class="intro" aria-hidden="true"></div></div>
       <div class="mirrortag" id="mirrorTag" hidden><i></i><span>Live from your panel</span></div>
       <div class="gname" id="gname" hidden></div>
       <div class="msg" id="msg" hidden></div>
@@ -947,7 +947,7 @@ const homeColleges = (state) => {
               <p class="hint" id="netScanMsg" role="status" hidden></p>
               <div id="netNearby"></div>
             </div>
-            <label class="fl" for="netName">Network name<small>Or type it, for a hidden network. 2.4 GHz only. The panel saves it, then asks whether to switch now.</small></label>
+            <label class="fl" for="netName">Network name<small>Or type it, for a hidden network. 2.4 GHz only. The panel saves it, then offers to switch if it can see it.</small></label>
             <input type="text" id="netName" class="field" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="next">
             <label class="fl" for="netPass">Password<small>Blank for an open network.</small></label>
             <input type="password" id="netPass" class="field" maxlength="64" autocomplete="new-password" enterkeyhint="done">
@@ -1518,7 +1518,7 @@ const homeColleges = (state) => {
     return out;
   };
   const DIGITS = { 1: "one", 2: "two", 4: "four" };
-  const findWords = (t) => t.toLowerCase().replace(/[’']/g, "").replace(/\bwi[- ]fi\b/g, "wifi").split(/[^a-z0-9°]+/).filter(Boolean).map((w) => DIGITS[w] || w);
+  const findWords = (t) => searchText(t).replace(/\bwi fi\b/g, "wifi").split(/[^a-z0-9°]+/).filter(Boolean).map((w) => DIGITS[w] || w);
   // The team a search names, when it isn't a favorite yet.
   const teamAsked = (ask) => TEAMS.find((t) => {
     const nick = findWords(shortTeam(t)), name = findWords(t[3]);
@@ -6930,8 +6930,8 @@ const homeColleges = (state) => {
     const list = await loadGames();
     if (league !== "now") return;  // the user moved on while we were loading
     tiles.innerHTML = "";
-    const q = $("#q").value.trim().toLowerCase();
-    const shown = list.filter((g) => !q || (g.away.name + " " + g.home.name + " " + g.away.abbr + " " + g.home.abbr).toLowerCase().includes(q));
+    const q = searchText($("#q").value);
+    const shown = list.filter((g) => !q || searchText(g.away.name + " " + g.home.name + " " + g.away.abbr + " " + g.home.abbr).includes(q));
     if (!shown.length) {
       // The box says "Search teams", so a team that isn't playing today still
       // turns up: the matching teams from every league, under their own heading.
@@ -7031,8 +7031,13 @@ const homeColleges = (state) => {
     line.textContent = favKeys.length + " of " + favMax() + " favorites";
   };
   let league = "now";
-  // Name or abbreviation, in every league; q is already trimmed and lowercased.
-  const searchTeams = (q) => TEAMS.filter((t) => (t[3] + " " + t[2]).toLowerCase().includes(q));
+  // Typed text and team names compare in this form, so "st louis" finds St. Louis
+  // and "hawaii" finds Hawai'i: lower case, no accents, periods or apostrophes
+  // (straight, curly, okina, backtick), a hyphen as a space. The phone apps use
+  // the same rule.
+  const searchText = (s) => s.normalize("NFD").replace(/[\u0300-\u036f.'`\u2018\u2019\u02bb\u02bc]/g, "").replace(/-/g, " ").toLowerCase().trim();
+  // Name or abbreviation, in every league; q has been through searchText.
+  const searchTeams = (q) => TEAMS.filter((t) => searchText(t[3] + " " + t[2]).includes(q));
   // One team's tile: logo, name, league and abbreviation; a tap adds or takes it out.
   const teamTile = (t) => {
     const on = realFavKeys().includes(keyOf(t));
@@ -7111,7 +7116,7 @@ const homeColleges = (state) => {
   const renderTiles = () => {
     if (league === "now") return renderGames();
     if (LEAGUES[league] && LEAGUES[league].golf) return renderGolfTiles();
-    const q = $("#q").value.trim().toLowerCase();
+    const q = searchText($("#q").value);
     const tiles = $("#tiles");
     tiles.innerHTML = "";
     if (q) {
@@ -7443,6 +7448,8 @@ const homeColleges = (state) => {
   };
   // The live picture in words, for a screen reader.
   const UP_WORDS = { keep: "the game you're keeping", message: "your message", picture: "a picture", race: "F1", golf: "golf", fight: "UFC", off: "nothing, its screen is off" };
+  // The frames show once a visit: a page that's hidden and back would replay them.
+  $("#parts").onanimationend = () => $("#parts").classList.remove("intro");
   let partsSig = "";
   const drawParts = () => {
     const up = whatsUp();
@@ -7519,6 +7526,7 @@ const homeColleges = (state) => {
     $("#doMsg").hidden = S.msg === undefined;
     $("#doPic").hidden = S.pics === undefined && !libOn();
     // Only the picture library can put one up right away.
+    $("#doPic b").textContent = libOn() ? "Show a picture" : "Add a picture";
     $("#doPic small").textContent = libOn() ? PAGE.doNow.find((b) => b.id === "doPic").say : "Takes a turn between games";
     $("#doCeleb").hidden = S.celebrate === 0;
     $("#keepOpen").hidden = !S.keep;
@@ -8329,6 +8337,7 @@ const homeColleges = (state) => {
     const on = list.find((x) => x.connected);
     const home = on ? on.ssid : "its network";
     const saved = "Saved " + ssid + ". The panel joins it wherever it can't find a network it already knows.";
+    if (n && !n.seen && on) return netMsg(`Saved ${ssid}. The panel can't see it right now, so it stays on ${home}. Once ${home} is gone, it finds ${ssid} and joins by itself.`);
     if (!n || !n.seen || n.connected) return netMsg(saved);
     if (!confirm("The panel can see " + ssid + ". Switch to it now?\n\nIf your phone isn't on " + ssid + ", this page loses the panel until your phone joins it too. If the panel can't join " + ssid + ", it goes back to " + home + " within a minute."))
       return netMsg(saved);
