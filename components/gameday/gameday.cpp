@@ -2598,7 +2598,8 @@ bool GamedayComponent::fav_rival_(const FavEntry &e) const {
 
 bool GamedayComponent::fav_rival_news_() const {
   return this->favorites_mode_() && !this->demo_playing_() && this->fav_shown_ >= 0 && this->game_.valid &&
-         this->game_.team_score <= this->prev_.team_score && this->fav_rival_(this->fav_[this->fav_shown_]);
+         (this->game_.state == GameState::POST || this->game_.team_score <= this->prev_.team_score) &&
+         this->fav_rival_(this->fav_[this->fav_shown_]);
 }
 
 // Favorite teams on Alternate: ms until fav_choose_ flips to another locked

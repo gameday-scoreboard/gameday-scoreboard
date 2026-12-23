@@ -13264,6 +13264,14 @@ static void test_rival_favorites() {
   r.only_list = true;
   CHECK_EQ(turns(list, -1, 600), std::string("1"));
   r.only_list = false;
+  // Jump to the action puts up the same side its turn does.
+  std::vector<FavGame> act = {card(5001), card(5001), card(5002)};
+  act[0].action = act[1].action = true;
+  CHECK_EQ(action_favorite(act, 2, 2), 0);
+  act[0].in_list = false;
+  CHECK_EQ(action_favorite(act, 2, 2), 1);
+  act[1].in_list = false;
+  CHECK_EQ(action_favorite(act, 2, 2), 0);
   // Two cards with no game id are never taken for one game, nor are two games.
   CHECK_EQ(turns({card(0), card(0)}, -1, 120), std::string("01"));
   CHECK_EQ(turns({card(5001), card(5002)}, -1, 120), std::string("01"));

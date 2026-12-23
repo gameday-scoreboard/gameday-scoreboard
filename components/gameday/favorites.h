@@ -281,9 +281,15 @@ inline int action_favorite(const std::vector<FavGame> &games, int base, int curr
     return -1;
   if (act(current))
     return current;
-  for (int i = 0; i < (int) games.size(); i++)
-    if (act(i))
-      return i;
+  for (int i = 0; i < (int) games.size(); i++) {
+    if (!act(i))
+      continue;
+    // Two favorites playing each other: the side pick_favorite shows.
+    for (int j = i + 1; j < (int) games.size() && !games[i].in_list; j++)
+      if (games[j].in_list && act(j) && same_fav_game(games[i], games[j]))
+        return j;
+    return i;
+  }
   return -1;
 }
 

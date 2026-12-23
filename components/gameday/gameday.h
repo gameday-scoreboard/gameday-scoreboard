@@ -3227,8 +3227,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::FavGame fav_game_(const FavEntry &e, int64_t now) const;
   // The other side of e's game is a favorite too.
   bool fav_rival_(const FavEntry &e) const;
-  // Both sides of the board's game are favorites, and the one on the left
-  // didn't score in this read: whatever it shows celebrates for either side.
+  // Both sides of the board's game are favorites, and this read is the final
+  // or the one on the left didn't score in it: whatever it shows celebrates
+  // for either side.
   bool fav_rival_news_() const;
   bool fav_choose_(int64_t now_epoch);  // true when the shown entry changed
   void fav_no_event_(FavEntry &e, bool shown, int64_t now_epoch);
