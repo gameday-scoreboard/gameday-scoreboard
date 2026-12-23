@@ -309,6 +309,55 @@ static void test_offer() {
   CHECK(team_answered(split, off, -1) == 1 && team_answered(off, split, -1) == 1 && team_answered(split, split, 0) == 1);
 }
 
+// Panel 1 reads a big score, then only redraws its board: every minute, or on
+// each read ESPN doesn't answer. team_score_ runs on every draw, and panel 2
+// celebrates what it is told. One score is one celebration, however long it lasts.
+static void test_redraws() {
+  TeamScores one, two;
+  uint32_t ms = 1000000;
+  auto draw = [&](const TeamScore &s) {
+    if (!one.news(s) || one.seen(s, ms))
+      return 0;
+    one.keep(s, ms);
+    return (int) two.take(s, ms);
+  };
+  const TeamScore quiet{};  // a read with nothing new in it
+  TeamScore win = touchdown(23, 20);
+  win.kind = CelebKind::WIN;
+  int played = draw(win);
+  for (int i = 0; i < 180; i++) {  // three hours with the clock up
+    ms += 60000;
+    played += draw(win);
+  }
+  CHECK(played == 1);
+  // A touchdown, then no answer from ESPN for half an hour.
+  ms += 600000;
+  played = draw(quiet) + draw(touchdown(20, 14));
+  for (uint32_t wait : {10000u, 20000u, 40000u, 80000u, 160000u, 300000u, 300000u, 300000u, 300000u, 300000u}) {
+    ms += wait;
+    played += draw(touchdown(20, 14));
+  }
+  CHECK(played == 1);
+  // ESPN is back: the extra point is no news, the next touchdown is.
+  ms += 10000;
+  CHECK(draw(quiet) == 0);
+  ms += 600000;
+  CHECK(draw(touchdown(27, 14)) == 1);
+  // Taken off after the review, and scored again two minutes later to the same number.
+  ms += 30000;
+  CHECK(draw(quiet) == 0);
+  ms += 120000;
+  CHECK(draw(touchdown(27, 14)) == 1 && draw(touchdown(27, 14)) == 0);
+  // Smaller scores never are, and the same numbers in another game are another score.
+  TeamScore kick = touchdown(30, 14);
+  kick.kind = CelebKind::WAVE;
+  CHECK(!one.news(kick));
+  TeamScore other = touchdown(27, 14);
+  CHECK(one.news(other));
+  other.event++;
+  CHECK(one.news(other) && !one.news(other));
+}
+
 static void test_scores() {
   TeamScores s;
   // This panel read it first: nothing the others say plays it again, with
@@ -620,6 +669,7 @@ int main() {
   test_strangers();
   test_offer();
   test_scores();
+  test_redraws();
   test_other_side();
   test_wave();
   test_settings();
