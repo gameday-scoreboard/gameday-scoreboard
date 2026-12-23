@@ -45,6 +45,12 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          without it (404), "screen_starting" a panel that hasn't
                          started copying yet (409). The reset body's "screen", "256x64"
                          or "128x128", draws a bigger panel's screen
+  GET  /gameday/panels   this panel's line and the other panels it has heard from
+                         (components/gameday/panels_near.h panels_json): the reset
+                         body's "panels", [{"name", "ip", "age"}], none by default.
+  POST /gameday/panels   on=1|0, Panel on. These two and /gameday/screen answer a page
+                         on the home network at any address; every other route answers
+                         403 to a page from another address, as ESPHome 2026.12 does
   GET  /gameday/report   the problem report (components/gameday/report_page.cpp): a
                          report recorded from a Waveshare panel,
                          tests/fixtures/report/report-waveshare.json
@@ -108,7 +114,9 @@ panel sends on every board update and the page takes as its cue to re-read
 the state.
 
 Started by playwright.config.js. Run by hand with `python mock_device.py 8765`
-and open http://127.0.0.1:8765/.
+and open http://127.0.0.1:8765/. An address after the port (`python
+mock_device.py 8765 127.0.0.2`) serves there instead, so several can run as
+several panels, each told of the others with a /_reset.
 
 The set keys, their limits and the Live auto pick come from
 components/gameday/set_request.h. `python mock_device.py --selftest` runs
@@ -563,6 +571,10 @@ STATE = copy.deepcopy(INITIAL)
 FAIL = set()
 # The /gameday/screen size: 128x64 unless the reset body asks for another layout.
 SCREEN = {"w": 128, "h": 64}
+# The other panels this one has heard from, for GET /gameday/panels.
+PANELS = []
+# panels_near.h origin_at_home, near enough for the tests' addresses.
+HOME_ORIGIN = re.compile(r"http://((127|10|192\.168|169\.254|172\.(1[6-9]|2\d|3[01]))(\.\d+){1,3}|[a-z0-9-]+(\.(local|lan|home|home\.arpa|internal))?)(:\d+)?")
 # Until when (time.time()) the panel is restarting under fail "nosave_restart".
 DOWN_UNTIL = [0.0]
 # The reset's "hang": requests whose address starts with it are never answered.
@@ -2510,6 +2522,22 @@ def apply_demo(q):
         DEMO["kind"] = "off"
 
 
+def panels_doc(ip):
+    """GET /gameday/panels, with the keys panels_json writes."""
+    light = next(e for e in ENTITIES if e["domain"] == "light")
+    on = light["state"] == "ON"
+    fw = FIRMWARE
+    line = STATE.get("panel_line")
+    if line is None:
+        g = STATE.get("game") or {}
+        line = "Live | {ta} {ts}, {oa} {os}".format(**g) if g.get("s") == "IN" else "No upcoming game"
+    return {"me": {"name": STATE["name"], "nick": STATE.get("nick", ""), "ip": ip, "version": STATE["version"].lstrip("v"),
+                   "update": fw.get("latest_version", "") if fw.get("state") == "UPDATE AVAILABLE" else "",
+                   "page": entity("Select Page")["value"], "line": line, "w": SCREEN["w"], "h": SCREEN["h"],
+                   "on": on, "dark": not on or STATE.get("night_now") == "off"},
+            "panels": [p for p in PANELS if p["name"] != STATE["name"]], "looking": False}
+
+
 def screen_frame(page, seq):
     """The /gameday/screen picture: MOCK_SCREEN_DIR/<page>.rgb565 when there is one, else a frame in
     a color for the page and a bar at a column that moves with seq."""
@@ -2538,8 +2566,19 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(b)))
+        self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         self.wfile.write(b)
+
+    def _refused(self, path):
+        """Answers a page from another address the way the panel does: True when it was refused."""
+        origin = self.headers.get("Origin")
+        if not origin or origin == "http://" + self.headers.get("Host", "") or path.startswith("/_"):
+            return False
+        if path in ("/gameday/panels", "/gameday/screen") and HOME_ORIGIN.fullmatch(origin):
+            return False
+        self._send(403, "text/plain", "")
+        return True
 
     def _json(self, code, doc):
         self._send(code, "application/json", json.dumps(doc))
@@ -2623,7 +2662,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _get(self):
         u = urlparse(self.path)
-        if self._gone(u.path) or self._hung(u):
+        if self._gone(u.path) or self._hung(u) or self._refused(u.path):
             return
         if u.path == "/":
             js = "/0.js?demo" if "demo" in parse_qs(u.query, keep_blank_values=True) else "/0.js"
@@ -2679,6 +2718,7 @@ class Handler(BaseHTTPRequestHandler):
             seq = str(int(time.time() * 2))
             if parse_qs(u.query).get("seq", [""])[0] == seq:
                 self.send_response(204)
+                self.send_header("Access-Control-Allow-Origin", "*")
                 self.end_headers()
                 return
             body = screen_frame(entity("Select Page")["value"], int(seq))
@@ -2687,9 +2727,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.send_header("X-Frame-Size", "%dx%d" % (SCREEN["w"], SCREEN["h"]))
             self.send_header("X-Frame-Seq", seq)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Expose-Headers", "X-Frame-Seq, X-Frame-Size")
             self.end_headers()
             self.wfile.write(body)
             return
+        if u.path == "/gameday/panels":
+            if "panels" in FAIL:
+                return self._json(404, {"error": "unknown route"})
+            return self._json(200, panels_doc(self.server.server_address[0]))
         if u.path == "/gameday/library" and LIB["doc"] is not None:
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             if "file" in q:
@@ -2766,7 +2812,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _post(self):
         u = urlparse(self.path)
-        if self._gone(u.path) or self._hung(u):
+        if self._gone(u.path) or self._hung(u) or self._refused(u.path):
             return
         pairs = parse_qs(u.query, keep_blank_values=True)
         if u.path == "/_reset":
@@ -2776,6 +2822,7 @@ class Handler(BaseHTTPRequestHandler):
             reset_state(body.get("state") or {})
             FAIL.clear()
             FAIL.update(body.get("fail") or [])
+            PANELS[:] = body.get("panels") or []
             DOWN_UNTIL[0] = 0.0
             HANG[0] = body.get("hang") or ""
             serial = body.get("serial")
@@ -2934,6 +2981,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(409, {"error": CELEB_NOW_WORDS[why], "why": why})
             apply_set(kv)
             return self._json(200, {"ok": True})
+        if u.path == "/gameday/panels":
+            on = (pairs.get("on") or [""])[0]
+            LOG.append({"path": u.path, "q": {"on": on}})
+            if on not in ("0", "1"):
+                return self._json(400, {"error": "on is 1 or 0"})
+            if on == "1" and STATE.get("night_now") == "off":
+                STATE["night_now"] = "skipped"
+            night_light(on == "1")
+            return self._json(200, {"ok": True})
         if u.path == "/gameday/action":
             if len(self.path) > URI_MAX:
                 return self._json(414, {"error": "URI too long"})
@@ -2983,4 +3039,5 @@ if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
     # Python queues 5 connections by default, and Windows resets the ones past that.
     ThreadingHTTPServer.request_queue_size = 128
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    host = sys.argv[2] if len(sys.argv) > 2 else "127.0.0.1"
+    ThreadingHTTPServer((host, port), Handler).serve_forever()
