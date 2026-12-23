@@ -41,6 +41,23 @@ inline std::string str_or_empty(JsonVariantConst v) {
   return s ? std::string(s) : std::string();
 }
 
+// Marks keys of o to keep, for a filter: one call for a list of names, where
+// each o["key"] = true is a call of its own in flash.
+__attribute__((noinline)) inline void keep(JsonObject o, std::initializer_list<const char *> keys) {
+  for (const char *k : keys)
+    o[JsonString(k, true)] = true;
+}
+// The object at o[key], made when it isn't there.
+__attribute__((noinline)) inline JsonObject sub(JsonObject o, const char *key) {
+  JsonObject s = o[key];
+  return s.isNull() ? o[key].to<JsonObject>() : s;
+}
+// The one element of the array at o[key]: what a filter keeps of each.
+__attribute__((noinline)) inline JsonObject each(JsonObject o, const char *key) {
+  JsonObject s = o[key][0];
+  return s.isNull() ? o[key][0].to<JsonObject>() : s;
+}
+
 // A score, "21" or 21, kept to 0..999. strtol, not atoi: a number past
 // int's range saturates instead of being undefined, and a huge score can't
 // overflow the sums the splashes make from it.
@@ -68,62 +85,44 @@ inline bool time_tbd(JsonObjectConst comp) {
 // every league polls its game on its own (fetch_game_), so a whole day's
 // scoreboard, up to 750 KB for college football, leaves them out.
 inline void fill_event_filter(JsonObject ev, bool board_extras = true) {
-  ev["id"] = true;
-  ev["date"] = true;
-  ev["status"]["displayClock"] = true;
-  ev["status"]["period"] = true;
-  ev["status"]["type"]["state"] = true;
-  ev["status"]["type"]["completed"] = true;
-  ev["status"]["type"]["shortDetail"] = true;
-  JsonObject comp = ev["competitions"].add<JsonObject>();
-  comp["timeValid"] = true;
-  comp["neutralSite"] = true;
-  comp["situation"]["lastPlay"]["id"] = true;
-  comp["situation"]["lastPlay"]["text"] = true;
-  comp["situation"]["lastPlay"]["scoreValue"] = true;
-  comp["situation"]["lastPlay"]["drive"]["description"] = true;
-  comp["situation"]["lastPlay"]["probability"]["homeWinPercentage"] = true;
-  comp["situation"]["lastPlay"]["probability"]["awayWinPercentage"] = true;
-  comp["situation"]["downDistanceText"] = true;
-  comp["situation"]["shortDownDistanceText"] = true;
-  comp["situation"]["isRedZone"] = true;
-  comp["situation"]["possession"] = true;
-  comp["situation"]["yardLine"] = true;
-  comp["situation"]["down"] = true;
-  comp["situation"]["distance"] = true;
-  comp["situation"]["homeTimeouts"] = true;
-  comp["situation"]["awayTimeouts"] = true;
-  JsonObject c = comp["competitors"].add<JsonObject>();
-  c["id"] = true;
-  c["homeAway"] = true;
-  c["score"] = true;
-  c["winner"] = true;
-  c["records"].add<JsonObject>()["summary"] = true;
-  c["curatedRank"]["current"] = true;
-  c["team"]["abbreviation"] = true;
-  c["team"]["color"] = true;
-  c["team"]["logo"] = true;
-  comp["odds"].add<JsonObject>()["details"] = true;
-  comp["odds"][0]["overUnder"] = true;
-  comp["broadcasts"].add<JsonObject>()["names"] = true;
-  comp["venue"]["fullName"] = true;
-  comp["notes"].add<JsonObject>()["headline"] = true;
+  keep(ev, {"id", "date"});
+  JsonObject st = sub(ev, "status");
+  keep(st, {"displayClock", "period"});
+  keep(sub(st, "type"), {"state", "completed", "shortDetail"});
+  JsonObject comp = each(ev, "competitions");
+  keep(comp, {"timeValid", "neutralSite"});
+  JsonObject sit = sub(comp, "situation");
+  JsonObject last = sub(sit, "lastPlay");
+  keep(last, {"id", "text", "scoreValue"});
+  keep(sub(last, "drive"), {"description"});
+  keep(sub(last, "probability"), {"homeWinPercentage", "awayWinPercentage"});
+  keep(sit, {"downDistanceText", "shortDownDistanceText", "isRedZone", "possession", "yardLine", "down", "distance",
+             "homeTimeouts", "awayTimeouts"});
+  JsonObject c = each(comp, "competitors");
+  keep(c, {"id", "homeAway", "score", "winner"});
+  keep(each(c, "records"), {"summary"});
+  keep(sub(c, "curatedRank"), {"current"});
+  JsonObject team = sub(c, "team");
+  keep(team, {"abbreviation", "color", "logo"});
+  keep(each(comp, "odds"), {"details", "overUnder"});
+  keep(each(comp, "broadcasts"), {"names"});
+  JsonObject venue = sub(comp, "venue");
+  keep(venue, {"fullName"});
+  keep(each(comp, "notes"), {"headline"});
   if (!board_extras)
     return;
-  comp["situation"]["lastPlay"]["type"]["text"] = true;
-  comp["situation"]["lastPlay"]["statYardage"] = true;
-  comp["situation"]["lastPlay"]["team"]["id"] = true;
-  comp["situation"]["lastPlay"]["athletesInvolved"][0]["shortName"] = true;
-  c["linescores"][0]["value"] = true;
+  keep(sub(last, "type"), {"text"});
+  keep(last, {"statYardage"});
+  keep(sub(last, "team"), {"id"});
+  keep(each(last, "athletesInvolved"), {"shortName"});
+  keep(each(c, "linescores"), {"value"});
   // The second color, for the letters of a side with no logo (badge.h).
-  c["team"]["alternateColor"] = true;
-  comp["headlines"][0]["shortLinkText"] = true;
-  ev["season"]["type"] = true;
-  ev["week"]["number"] = true;
-  ev["weather"]["temperature"] = true;
-  ev["weather"]["displayValue"] = true;
-  ev["weather"]["conditionId"] = true;
-  comp["venue"]["indoor"] = true;
+  keep(team, {"alternateColor"});
+  keep(each(comp, "headlines"), {"shortLinkText"});
+  keep(sub(ev, "season"), {"type"});
+  keep(sub(ev, "week"), {"number"});
+  keep(sub(ev, "weather"), {"temperature", "displayValue", "conditionId"});
+  keep(venue, {"indoor"});
 }
 
 // The venue's city, for a forecast of the panel's own (weather.h). Only in
