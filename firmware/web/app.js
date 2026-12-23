@@ -165,6 +165,13 @@ const homeColleges = (state) => {
       <div class="splash" id="splash"></div>
     </section>
     <div class="pagestatus" id="pageStatus" hidden><i></i><span></span></div>
+    <section class="teamoffer" id="teamOffer" aria-labelledby="toTitle" hidden>
+      <div class="toshots" id="toShots"></div>
+      <h2 id="toTitle"></h2>
+      <p class="hint" id="toText" role="status"></p>
+      <div id="toPicks"></div>
+      <div class="actions" id="toActs"></div>
+    </section>
     <div class="boardctl">
       <div id="quickCtls"></div>
       <div class="actions" id="quickActions"></div>
@@ -850,6 +857,7 @@ const homeColleges = (state) => {
         <button class="btn primary" id="pansClose">Done</button>
       </div>
       <div class="pans" id="pansList" role="list"></div>
+      <div class="ctl" id="pansTeam" hidden><label>Team up<small>Each shows a different live game, and they celebrate together. More on the Teams tab.</small></label><button class="sw" id="pansTeamSw" aria-label="Team up"></button></div>
       <div class="pansfoot">
         <p class="hint" id="pansStatus" role="status"></p>
         <button class="btn" id="pansScan">Search the whole network</button>
@@ -948,11 +956,13 @@ const homeColleges = (state) => {
   let curPane = "";
   // What a tab does when it opens: the Pictures tab builds its grid then.
   const paneOpens = {};
+  let offerLeft = null;  // Team up's card goes once it has said its piece
   const showPane = (k) => {
     if (k === "customize") k = "display";
     if (!paneTabs.some((b) => b.dataset.tab === k && !b.hidden)) k = "board";
     if (k === curPane) return;
     curPane = k;
+    if (offerLeft) offerLeft();
     for (const b of paneTabs) {
       const on = b.dataset.tab === k;
       b.setAttribute("aria-selected", String(on));
@@ -1054,7 +1064,7 @@ const homeColleges = (state) => {
     best: (v) => v === "1",
     bootaddr: (v) => v === "1", today: (v) => v === "1", jump: (v) => v === "1", banner: (v) => v === "1", favtake: (v) => v === "1",
     countdown: (v) => v === "1", top25: (v) => v === "1", news: (v) => v === "1", gameleaders: (v) => v === "1",
-    field: (v) => v === "1", winbar: (v) => v === "1", records: String, teamup: String, autoupd: (v) => v === "1", beta: (v) => v === "1",
+    field: (v) => v === "1", winbar: (v) => v === "1", records: String, teamup: String, teamask: (v) => v === "1", autoupd: (v) => v === "1", beta: (v) => v === "1",
     // "next:0,clock:1" onto the list the page shows: the cards named change, the rest stay.
     cards: (v) => {
       const pairs = new Map(v.split(",").map((p) => p.split(":")));
@@ -1749,6 +1759,7 @@ const homeColleges = (state) => {
     }
     $("#teamWordNew").hidden = !!S.teamword_set;
     $("#teamWordSet").hidden = !S.teamword_set;
+    renderOffer();
   };
   // The first favorite's score show, or the panel's own with none; a no comes back as a toast.
   $("#celebTry").onclick = () => {
@@ -8618,6 +8629,7 @@ const homeColleges = (state) => {
     pansShotTimer = setTimeout(pansShots, PANS_SHOT_MS);
   };
   const renderPans = () => {
+    renderOffer();
     const list = pans.list();
     const others = list.filter((p) => !p.self && p.state !== "wait");
     const live = list.filter((p) => p.state === "ok");
@@ -8629,6 +8641,9 @@ const homeColleges = (state) => {
     $("#pansHint").textContent = others.length ? count + " on this network." : "Just this one on this network. Another Game Day panel shows up here by itself.";
     if (!pansIsOpen()) return;
     $("#pansSub").textContent = Math.max(1, live.length) + " on this network";
+    const can = teamCan();
+    $("#pansTeam").hidden = !can.length;
+    setOn($("#pansTeamSw"), S && S.teamup !== "off" && can.every((p) => p.me.teamup !== "off"), "aria-pressed");
     const all = $("#pansAll");
     all.hidden = live.length < 2;
     all.textContent = live.some((p) => p.me.on) ? "Turn all off" : "Turn all on";
@@ -8680,6 +8695,173 @@ const homeColleges = (state) => {
     if (missed.length) toast(missed.join(", ") + " did not respond. Try again.");
     scheduleState(300);
   };
+  // ---- Team up's offer --------------------------------------------------
+  // Asked once, at the top of Home, when this page finds another panel that
+  // can team up. The answer is saved on the panels (teamask), so another
+  // phone or an app doesn't ask again.
+  const offer = {
+    said: "",         // "on" or "off" once answered here, until another tab opens
+    skip: new Set(),  // panels switched off on the card, by name
+    turned: [],       // the ones it turned on, for Undo
+    at: 0,            // when they were
+    busy: false,
+    shots: new Map(), // name -> a small picture of its screen (panShot)
+  };
+  const TEAM_WAIT_MS = 15000;  // by then the panels have heard each other, or the Wi-Fi keeps them apart
+  const COUNTS = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+  // The other panels here that have Team up, answering now.
+  const teamCan = () => (S && S.teamup !== undefined ? pans.list().filter((p) => !p.self && p.state === "ok" && p.me.teamup !== undefined) : []);
+  // One at a time to each panel, the others first. mode undefined: Not now. Returns the ones that took it.
+  const teamSet = async (list, mode) => {
+    const took = await Promise.all(list.map(async (p) => ((await pans.team(p.name, mode)) ? p : null)));
+    const missed = list.filter((p) => !took.includes(p));
+    if (missed.length) toast(missed.map((p) => p.label).join(", ") + " did not respond. Try again.");
+    return took.filter(Boolean);
+  };
+  // A big score of the first favorite whose sport's scores run from panel to panel.
+  const TEAM_SHOWS = { football: "a touchdown", baseball: "a home run", hockey: "a goal", soccer: "a goal" };
+  const teamShow = () => {
+    for (const f of S.favs || []) {
+      const what = f && f.id && !f.btn && TEAM_SHOWS[sportOf(f.l)];
+      if (what) return { key: refKey(f), what };
+    }
+    return null;
+  };
+  const offerShot = async (name, tries) => {
+    const s = await pans.screen(name, "");
+    if (!s && tries && offer.shots.has(name)) return setTimeout(() => offerShot(name, tries - 1), 400);
+    const card = offer.shots.get(name);
+    if (s && card) panShot(card, s);
+  };
+  const offerShots = (list) => {
+    const key = list.map((p) => p.name).join();
+    if (offer.shotKey === key) return;
+    offer.shotKey = key;
+    offer.shots.clear();
+    const box = $("#toShots");
+    box.textContent = "";
+    for (const p of list) {
+      const n = el("div");
+      n.innerHTML = '<div class="panshot"><canvas width="128" height="64" hidden></canvas><span></span></div>';
+      n.append(el("small", null, p.label));
+      offer.shots.set(p.name, { n, seq: "" });
+      box.append(n);
+      if (p.me.on && !p.me.dark) offerShot(p.name, 2);
+      else panShot(offer.shots.get(p.name), { drawn: "dark" });
+    }
+  };
+  const offerBtn = (text, cls, run) => {
+    const b = el("button", "btn" + (cls ? " " + cls : ""), text);
+    b.onclick = async () => {
+      if (offer.busy) return;
+      offer.busy = true;
+      for (const x of $("#toActs").children) x.disabled = true;
+      await run();
+      offer.busy = false;
+      offer.sig = "";
+      renderOffer();
+    };
+    return b;
+  };
+  const renderOffer = () => {
+    const box = $("#teamOffer");
+    if (!S || offer.busy) return;
+    const list = pans.list();
+    const self = list.find((p) => p.self);
+    const can = teamCan();
+    const on = can.filter((p) => p.me.teamup !== "off");
+    // A panel put beside a team can join it. With the others off, one Not now is everyone's.
+    const ask = S.setup !== false && S.teamup === "off" && S.teamask === true && can.length > 0
+      && (on.length > 0 || can.every((p) => p.me.teamask !== false));
+    box.hidden = !self || !(offer.said || ask);
+    if (box.hidden) return;
+    const old = list.filter((p) => !p.self && p.state === "ok" && p.me.teamup === undefined);
+    const off = can.filter((p) => p.me.teamup === "off");
+    const heard = (S.team || []).length > 0;
+    const late = Date.now() - offer.at > TEAM_WAIT_MS;
+    const show = teamShow();
+    offerShots([self].concat(can).slice(0, 3));
+    // Redrawn only when what it says changes, so a button keeps the focus.
+    const sig = JSON.stringify([offer.said, heard, late, show, on.map((p) => p.label), off.map((p) => [p.label, offer.skip.has(p.name)]), old.map((p) => p.label)]);
+    if (sig === offer.sig) return;
+    offer.sig = sig;
+    const picks = $("#toPicks"), acts = $("#toActs");
+    const focused = picks.contains(document.activeElement) ? document.activeElement.dataset.name : "";
+    picks.textContent = acts.textContent = "";
+    if (offer.said === "off") {
+      $("#toTitle").textContent = "OK, each panel stays on its own";
+      $("#toText").textContent = "Team up is in the panel list and on the Teams tab if you want it later.";
+      return;
+    }
+    if (offer.said === "on") {
+      $("#toTitle").textContent = "Your panels are a team now";
+      $("#toText").textContent = heard ? "Change it any time on the Teams tab."
+        : late ? "They haven't heard each other yet. Your Wi-Fi may keep devices apart: the Teams tab says when they do."
+          : "They find each other in a few seconds.";
+      if (show && heard) {
+        acts.append(offerBtn("Show me " + show.what, "primary", async () => {
+          await setGD({ celebnow: show.key });
+        }));
+      }
+      acts.append(offerBtn("Undo", "", async () => {
+        await teamSet(offer.turned, "off");
+        await setGD({ teamup: "off" });
+        offer.said = "off";
+      }));
+      return;
+    }
+    const n = 1 + can.length;
+    $("#toTitle").textContent = on.length ? "Add this panel to your team?" : (COUNTS[n] || n) + " panels here. Want them to team up?";
+    $("#toText").textContent = "Each shows a different live game, and your team's big scores run from one to the next.";
+    const line = (label, small) => {
+      const r = el("div", "ctl"), l = el("label", null, label);
+      l.append(el("small", null, small));
+      r.append(l);
+      picks.append(r);
+      return r;
+    };
+    line(self.label, "You're here");
+    for (const p of on) line(p.label, "On the team");
+    for (const p of off) {
+      const sw = el("button", "sw");
+      sw.dataset.name = p.name;
+      sw.setAttribute("aria-label", "Team up " + p.label);
+      setOn(sw, !offer.skip.has(p.name), "aria-pressed");
+      sw.onclick = () => {
+        if (!offer.skip.delete(p.name)) offer.skip.add(p.name);
+        renderOffer();
+      };
+      line(p.label, "Not yours? Switch it off.").append(sw);
+      if (p.name === focused) sw.focus();
+    }
+    for (const p of old) line(p.label, "Needs an update first. It can join later.");
+    const picked = () => off.filter((p) => !offer.skip.has(p.name));
+    const yes = offerBtn(on.length ? "Add it" : "Team them up", "primary", async () => {
+      const mode = on.length ? on[0].me.teamup : "split";
+      const took = await teamSet(picked(), mode);
+      if (!took.length && !on.length) return;
+      if (!(await setGD({ teamup: mode }))) return;
+      Object.assign(offer, { said: "on", turned: took, at: Date.now(), shotKey: "" });
+      // They hear each other within a few seconds, and the pictures follow.
+      for (const ms of [3000, 6000, TEAM_WAIT_MS + 500]) setTimeout(() => { offer.shotKey = ""; fetchState(); }, ms);
+    });
+    yes.disabled = !on.length && !picked().length;
+    acts.append(yes, offerBtn("No thanks", "", async () => {
+      if (!(await setGD({ teamask: 0 }))) return;
+      await teamSet(picked());
+      offer.said = "off";
+    }));
+  };
+  $("#pansTeamSw").onclick = async () => {
+    const can = teamCan();
+    const on = can.filter((p) => p.me.teamup !== "off");
+    const all = S.teamup !== "off" && on.length === can.length;
+    const mode = all ? "off" : S.teamup !== "off" ? S.teamup : on.length ? on[0].me.teamup : "split";
+    offer.said = "";
+    await teamSet(can.filter((p) => p.me.teamup !== mode), mode);
+    if (S.teamup !== mode) await setGD({ teamup: mode });
+    renderPans();
+  };
   $("#pansScan").onclick = async () => {
     const s = pans.scan();
     if (s) { s.stop = true; return; }
@@ -8688,6 +8870,7 @@ const homeColleges = (state) => {
     pansScanned = found === null ? "" : found ? "Found " + plural(found, "more panel") : "No more panels found on this network.";
     renderPans();
   };
+  offerLeft = () => { offer.said = ""; renderOffer(); };
   pans.start((askedPans || "").split(","));
 
   let streamOpened = false;  // the event stream has opened once this page load

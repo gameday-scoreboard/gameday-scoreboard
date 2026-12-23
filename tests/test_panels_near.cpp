@@ -104,22 +104,27 @@ static void test_json() {
   me.w = 128;
   me.h = 64;
   me.on = true;
+  me.teamup = "split";
   panel_heard(t, "gameday-61dd00", ip4(192, 168, 1, 20), 1000);  // this panel, heard too
   panel_heard(t, "gameday-2f6a70", ip4(10, 0, 0, 255), 1000);
   static char out[kPanelsJson];
   size_t n = panels_json(out, sizeof(out), me, t, 8500);
   const char *want = "{\"me\":{\"name\":\"gameday-61dd00\",\"nick\":\"Mom's \\\"den\\\"\",\"ip\":\"192.168.1.20\","
                      "\"version\":\"2026.12.2\",\"update\":\"\",\"page\":\"Scoreboard\","
-                     "\"line\":\"Live | DAL 21, NYG 14\",\"w\":128,\"h\":64,\"on\":true,\"dark\":false},"
+                     "\"line\":\"Live | DAL 21, NYG 14\",\"w\":128,\"h\":64,\"on\":true,\"dark\":false,"
+                     "\"teamup\":\"split\",\"teamask\":false},"
                      "\"panels\":[{\"name\":\"gameday-2f6a70\",\"ip\":\"10.0.0.255\",\"age\":7}],\"looking\":false}";
   check(std::string(out, n) == want, std::string("the answer: ") + out);
 
   me.ip = 0;
+  me.teamup = nullptr;
+  me.teamask = true;
   PanelTable none{};
   none.asked_ms = 1;
   n = panels_json(out, sizeof(out), me, none, 2);
   check(strstr(out, "\"ip\":\"\"") != nullptr && strstr(out, "\"panels\":[],\"looking\":true}") != nullptr,
         "no address and nobody else, still looking");
+  check(strstr(out, "\"teamup\":\"off\",\"teamask\":true}") != nullptr, "Team up off, and never answered");
 
   // The most it can hold: every text full of characters that need an escape
   PanelSelf big{};
@@ -131,6 +136,7 @@ static void test_json() {
   memset(big.line, '"', sizeof(big.line) - 1);
   big.ip = 0xFFFFFFFFu;
   big.w = big.h = 65535;
+  big.teamup = "split";
   PanelTable full{};
   char name[kPanelName];
   for (int i = 0; i < kPanelsMax; i++) {

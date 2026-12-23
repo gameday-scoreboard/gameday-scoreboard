@@ -560,6 +560,17 @@ body.keeping .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)); 
   width: min(760px, 94vw); max-height: 92vh; overflow: auto;
   background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px;
 }
+/* Team up's offer on Home: small pictures of the panels, then who joins */
+.teamoffer { background: var(--panel); border: 1px solid var(--accent); border-radius: var(--radius); padding: 16px; margin: 14px 0; }
+.teamoffer h2 { font-size: 19px; line-height: 1.25; margin: 0 0 4px; }
+.teamoffer > .hint { color: var(--ink2); font-size: 14px; margin: 0 0 8px; }
+.teamoffer .actions { margin-top: 12px; }
+.teamoffer .actions:empty, .toshots:empty { display: none; }
+.toshots { display: flex; gap: 10px; margin-bottom: 12px; max-width: 640px; }
+.toshots > div { flex: 1; min-width: 0; text-align: center; }
+.toshots .panshot { border-radius: 6px; overflow: hidden; font-size: 11px; }
+.toshots small { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#pansTeam { margin-top: 12px; }
 /* Your panels: a card each, picture on top on a computer, beside the name on a phone */
 .pans-sheet { width: min(1000px, 94vw); padding: 18px; }
 .panshead { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }

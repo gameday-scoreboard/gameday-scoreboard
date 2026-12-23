@@ -48,6 +48,8 @@ struct PanelSelf {
   uint16_t w, h;
   bool on;            // Panel on
   bool dark;          // nothing on the screen: Panel on off, or the night's
+  const char *teamup;  // Team up's choice (team_up_word), nullptr for off
+  bool teamask;        // Team up was never answered here, so a page may offer it
 };
 
 struct PanelTable {
@@ -121,7 +123,8 @@ inline void panel_text(char *out, size_t cap, const char *s) {
 }
 
 // The answer to GET /gameday/panels:
-//   {"me":{"name","nick","ip","version","update","page","line","w","h","on","dark"},
+//   {"me":{"name","nick","ip","version","update","page","line","w","h","on","dark",
+//          "teamup","teamask"},
 //    "panels":[{"name","ip","age"}],"looking":true}
 // age is the seconds since the panel last answered a search. Returns the
 // length, or 0 when it doesn't fit cap.
@@ -147,7 +150,7 @@ inline size_t panels_json(char *out, size_t cap, const PanelSelf &me, const Pane
       w += json_escape(out + w, cap - w, s, strlen(s));
     raw("\",");
   };
-  char buf[72], addr[16];
+  char buf[104], addr[16];
   auto ip = [&](uint32_t a) {
     snprintf(addr, sizeof(addr), "%u.%u.%u.%u", (unsigned) (a >> 24), (unsigned) (a >> 16) & 255u,
              (unsigned) (a >> 8) & 255u, (unsigned) a & 255u);
@@ -163,8 +166,9 @@ inline size_t panels_json(char *out, size_t cap, const PanelSelf &me, const Pane
   text("update", me.update);
   text("page", me.page);
   text("line", me.line);
-  snprintf(buf, sizeof(buf), "\"w\":%u,\"h\":%u,\"on\":%s,\"dark\":%s},\"panels\":[", (unsigned) me.w,
-           (unsigned) me.h, me.on ? "true" : "false", me.dark ? "true" : "false");
+  snprintf(buf, sizeof(buf), "\"w\":%u,\"h\":%u,\"on\":%s,\"dark\":%s,\"teamup\":\"%.5s\",\"teamask\":%s},\"panels\":[",
+           (unsigned) me.w, (unsigned) me.h, me.on ? "true" : "false", me.dark ? "true" : "false",
+           me.teamup != nullptr ? me.teamup : "off", me.teamask ? "true" : "false");
   raw(buf);
   bool first = true;
   for (const auto &r : t.rows) {
