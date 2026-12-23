@@ -3164,6 +3164,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     int64_t action_epoch{0};  // the last poll that found the game at its action, 0 = none
     uint32_t side_ms{0};      // the last poll while another favorite had the board
     uint8_t side_fails{0};    // those polls failed in a row (poll_timing.h, side_poll_wait_ms)
+    uint8_t poll_fails{0};    // this game's polls failed in a row, with the board or without it
     bool gone{false};         // ESPN didn't serve this game and the team was read again for it, once
     bool solo{false};         // a button-only team (playlists.h): plays only while its button is in use
     // The next read is a short retry, not the six-hour refresh. A team read

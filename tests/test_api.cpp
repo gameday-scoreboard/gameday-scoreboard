@@ -723,6 +723,15 @@ void test_gone_game_is_let_go() {
     SCHECK(body.find(a[1]) != std::string::npos, "%s: %s keeps a game ESPN stopped serving (no %s)", kSource,
            a[0].c_str(), a[1].c_str());
   }
+  // The two polls in a row are that favorite's own, not the board's count,
+  // which another favorite's failed read adds to.
+  const std::string fav = function_body(src, "void GamedayComponent::apply_fav_job_(");
+  SCHECK(std::regex_search(fav, std::regex(R"(reread_fav_after_poll\([^;{]*e\.poll_fails\))")),
+         "%s: apply_fav_job_ counts other reads as failed polls of this game", kSource);
+  // A look for another game that failed is asked for again: the gone game's
+  // polls ask only once.
+  SCHECK(std::regex_search(src, std::regex(R"(if \(!j\.scan_ok && j\.live\.empty\(\)\) \{[^}]*gone_event_[^}]*force_schedule_ = true;)")),
+         "%s: a failed scan forgets that ESPN stopped serving the board's game", kSource);
 }
 
 int main() {

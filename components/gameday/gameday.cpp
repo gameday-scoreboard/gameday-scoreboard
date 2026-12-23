@@ -2864,6 +2864,7 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     ::espn::adopt_league(e.sched, e.team->league);
     e.stale = false;
     e.side_fails = 0;  // a fresh team read: the side polls start over
+    e.poll_fails = 0;
     if (!j.comps.empty()) {
       e.comps = j.comps;
       e.comp_next = 1;
@@ -2893,6 +2894,7 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
   ::espn::FavPollEffect fx = ::espn::fav_poll_effect(j.game_ok, j.fav_side, j.throttled, board);
   if (j.fav_side)
     e.side_fails = j.game_ok ? 0 : e.side_fails < 255 ? e.side_fails + 1 : 255;
+  e.poll_fails = j.game_ok ? 0 : e.poll_fails < 255 ? e.poll_fails + 1 : 255;
   if (!j.game_ok) {
     if (fx.count_miss) {
       this->count_miss_();
@@ -2903,8 +2905,7 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     // asking for the same game for hours. The card stays up until that read
     // names another game, so a wrong 404 changes nothing on the board.
     if (!j.need_schedule && e.game.event_id == e.sched.event_id &&
-        ::espn::reread_fav_after_poll(j.game_gone, j.throttled, e.gone, e.game.state,
-                                      j.fav_side ? e.side_fails : this->misses_)) {
+        ::espn::reread_fav_after_poll(j.game_gone, j.throttled, e.gone, e.game.state, e.poll_fails)) {
       ESP_LOGI(TAG, "ESPN didn't serve %s's game %s: reading the team again", e.team->abbr, e.sched.event_id.c_str());
       e.gone = true;
       e.stale = true;
@@ -6673,6 +6674,10 @@ void GamedayComponent::apply_job_() {
   if (j.need_scan) {
     if (!j.scan_ok && j.live.empty()) {
       this->count_miss_();
+      // The look for another game in place of one ESPN stopped serving goes
+      // again after the wait: that game's own polls ask for it only once.
+      if (!this->gone_event_.empty() && this->gone_event_ == this->schedule_.event_id)
+        this->force_schedule_ = true;
       // Retry the scan, not the long wait.
       this->live_started_ms_ =
           ::espn::live_clock_after_failed_scan(this->live_started_ms_, this->live_fallback_, this->recap_on_);
