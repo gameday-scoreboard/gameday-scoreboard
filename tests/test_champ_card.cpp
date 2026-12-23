@@ -372,8 +372,23 @@ static void test_frames() {
   CHECK(wide.guard());
 }
 
-// Every size and team name the card may get stays inside the picture, with
-// and without logos, from the first frame to the last
+// Who gets the card: Indiana (84) beat Miami (2390)
+static void test_fans() {
+  const Champ c = champ_from_final(cfp());
+  const ChampFan iu{84, true}, iu_out{84, false}, mia{2390, true}, mia_out{2390, false}, other{194, true};
+  auto got = [&](std::vector<ChampFan> f, bool row) { return champ_for(c, f.data(), f.size(), row); };
+  CHECK(!got({}, false) && !got({other}, false));  // follows neither team, no row
+  CHECK(got({}, true) && got({other}, true));      // the row plays
+  CHECK(got({iu}, false) && got({other, iu}, false));
+  CHECK(got({mia, iu}, false) && got({mia, iu}, true));  // follows both
+  CHECK(!got({mia}, false) && !got({mia}, true));        // follows the team that lost
+  // A playlist plays without them
+  CHECK(!got({iu_out}, false) && !got({other, iu_out}, false) && !got({mia_out}, true));
+}
+
+// Every size and team name the card may get writes nothing past the picture,
+// from the first frame to the last, and its lines fit across it: text cut off
+// by an edge would light the edge's column
 static void test_all_fit() {
   for (const char *abbr : {"IU", "TA&M", "MINNX"})
     for (int n = 1; n <= 4; n++) {
@@ -401,6 +416,11 @@ static void test_all_fit() {
         for (uint32_t ms = 0; ms < 30000; ms += 350)
           champ_draw(p.c, c, ms, none, true);
         CHECK(p.guard() && p.lit() > 100);
+        if (size != 0 || n == 1) {  // the road rolls across one module
+          champ_draw(p.c, c, 20000, none, false);
+          for (int y = 0; y < p.c.h; y++)
+            CHECK(p.px[y * p.c.w] == 0 && p.px[y * p.c.w + p.c.w - 1] == 0);
+        }
       }
     }
   Pic p(128, 64);
@@ -416,6 +436,7 @@ int main() {
   test_rounds();
   test_add();
   test_frames();
+  test_fans();
   test_all_fit();
   printf("champ_card: %d checks, %d failed\n", checks, failures);
   return failures != 0;

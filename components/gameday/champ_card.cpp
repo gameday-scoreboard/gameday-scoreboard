@@ -41,7 +41,7 @@ void GamedayComponent::champ_note_(const GameSnapshot &g) {
 }
 
 // The champion's own fans, and a panel playing the tournament's row, unless
-// it follows the team that lost. A team kept for a remote button only is no
+// it follows the team that lost (champ_for). A team kept for a remote button only is no
 // favorite, but while its button holds the panel (fav_off_).
 bool GamedayComponent::champ_wanted_() const {
   if (this->celebrations() == ::espn::CelebLevel::OFF)
@@ -49,16 +49,17 @@ bool GamedayComponent::champ_wanted_() const {
   const ::espn::Champ &c = this->champ_->c;
   const uint8_t league = (uint8_t) ::espn::champ_league(c.tourney);
   const int held = this->held_fav_();
-  bool lost = false;
-  for (uint8_t i = 0; i < FAV_MAX; i++) {
-    if (this->fav_league_(i) != league || this->fav_id_(i) == 0 || (this->fav_solo_(i) && held != (int) i))
-      continue;
-    if (this->fav_id_(i) == c.id)
-      return true;
-    lost = lost || this->fav_id_(i) == c.title().opp_id;
-  }
   // sport_list_ is 0 while a mode or a button has the row waiting
-  return !lost && this->sport_list_() != 0 && this->prefs_tourney_.tourney == c.tourney;
+  const bool row = this->sport_list_() != 0 && this->prefs_tourney_.tourney == c.tourney;
+  // A playlist leaves favorites out only while it plays: not in another mode,
+  // on a button or in the tournament's row
+  const bool all = row || held >= 0 || this->prefs2_.mode != (uint8_t) Mode::FAVORITES;
+  ::espn::ChampFan fans[FAV_MAX];
+  size_t n = 0;
+  for (uint8_t i = 0; i < FAV_MAX; i++)
+    if (this->fav_league_(i) == league && this->fav_id_(i) != 0 && (!this->fav_solo_(i) || held == (int) i))
+      fans[n++] = {this->fav_id_(i), all || this->fav_in_list_(i)};
+  return ::espn::champ_for(c, fans, n, row);
 }
 
 void GamedayComponent::champ_tick_() {
@@ -192,6 +193,8 @@ void GamedayComponent::start_champ_job_() {
   this->job_.need_champ = true;
   this->job_.champ = this->champ_->c;
   this->start_worker_();
+  if (!this->busy_)  // no task could start: the same wait as after a failed read
+    this->champ_->fail_ms = ::espn::ms_stamp(millis());
 }
 
 void GamedayComponent::apply_champ_job_() {

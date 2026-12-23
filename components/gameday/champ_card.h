@@ -243,6 +243,25 @@ inline void champ_score(GamesCanvas &c, const Champ &ch, const ChampLook &look, 
   champ_text(c, x + games_text_w(us, GamesFont::F8) + gap, y, them, look.them);
 }
 
+// A favorite in the title game's league, and whether what plays now has it in:
+// a playlist without it shows nothing about it between games.
+struct ChampFan {
+  uint32_t id;
+  bool playing;
+};
+
+// Whether a panel gets the card: the champion is a favorite that plays, or the
+// tournament's row plays (row) and the team that lost is no favorite.
+inline bool champ_for(const Champ &c, const ChampFan *fans, size_t n, bool row) {
+  bool lost = false;
+  for (size_t i = 0; i < n; i++) {
+    if (fans[i].id == c.id && fans[i].playing)
+      return true;
+    lost = lost || fans[i].id == c.title().opp_id;
+  }
+  return row && !lost;
+}
+
 // The card ms into its turn. logo[0] is the winner's and logo[1 + i] game i's
 // opponent's, px null for one that isn't here yet. party: the opening and the
 // confetti (Celebrations on Full).

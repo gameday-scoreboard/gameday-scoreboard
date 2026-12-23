@@ -117,14 +117,7 @@ The Game Day app on iPhone shows the tournament rows in **Playing**.
 The Android app shows the tournament rows in **Playing** too. Until then, pick one on the device page.
 :::
 
-### The Champions card
-
-When the College Football Playoff title game or the Super Bowl is final, a card for the winner takes turns on the scoreboard between games: the logo, **NATIONAL CHAMPIONS** or **SUPER BOWL CHAMPIONS**, the final score and the team's road there, each playoff game with its round, its score and who they beat. It has a turn every 2 minutes, for about 20 seconds, until two days after the title game kicked off.
-
-- It shows on a panel with the champion in its favorites, and on one playing the **Bowl season** or **NFL playoffs** row. A panel with the losing team in its favorites, and not the champion, never shows it.
-- There is nothing to turn on. It follows **Celebrations** on the device page's Display tab: **Full** opens it with **CHAMPIONS** on the team's color and drops confetti in the team's colors, **Subtle** shows the card with neither, and **Off** leaves it out.
-- On a 128x64 panel the road is up to three rows. A team that played four playoff games has the first three there, with the title game's score above them. On a single 64x64 panel the road scrolls along the bottom, and a 128x128 screen shows each game under the other team's logo.
-- If ESPN is slow with the winner's earlier games, the card shows without them until they come.
+### While a playlist plays
 
 While a playlist plays, the cards between games are its teams only, with the same rules as above. A favorite outside the playlist still takes the panel near its kickoff, so a playlist never makes you miss a game. The Up next list dims the favorites outside it.
 
@@ -149,6 +142,16 @@ Picking a playlist or a sport row in **Playing** now shows its name on the panel
 The remote's buttons don't follow the playlists' order: set a button to a playlist under **Remote** on the Device tab. See below.
 
 A favorite you take out of your list leaves every playlist it was in. Adding it back doesn't put it back in them.
+
+### The Champions card
+
+When the College Football Playoff title game or the Super Bowl is final, a card for the winner takes turns on the scoreboard between games: the logo, **NATIONAL CHAMPIONS** or **SUPER BOWL CHAMPIONS**, the final score and the team's road there, each playoff game with its round, its score and who they beat. It has a turn every 2 minutes, for about 20 seconds, until two days after the title game kicked off.
+
+- It shows on a panel with the champion in its favorites, and on one playing the **Bowl season** or **NFL playoffs** row. A panel with the losing team in its favorites, and not the champion, never shows it.
+- While a playlist plays, the champion has to be one of its teams, as with the other cards between games.
+- There is nothing to turn on. It follows **Celebrations** on the device page's Display tab: **Full** opens it with **CHAMPIONS** on the team's color and drops confetti in the team's colors, **Subtle** shows the card with neither, and **Off** leaves it out.
+- On a 128x64 panel the road is up to three rows. A team that played four playoff games has the first three there, with the title game's score above them. On a single 64x64 panel the road scrolls along the bottom, and a 128x128 screen shows each game under the other team's logo.
+- If ESPN is slow with the winner's earlier games, the card shows without them until they come.
 
 ## Using the remote
 
