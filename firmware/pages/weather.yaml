@@ -3,7 +3,8 @@
 # (components/gameday/wake.h, After::WEATHER). The between-games weather card
 # stays as it is; this page reads the same Open-Meteo forecast (weather.h),
 # whose read carries the next hours, the sunrise and sunset, feels like, the
-# wind and the humidity too.
+# wind and the humidity too, and the same weather now, from the nearest
+# weather station (weather_station.h).
 #
 # Three looks, picked with the Weather look setting or taking turns, a
 # different one each time the page comes up (gameday.cpp weather_page_up).
