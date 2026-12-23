@@ -32,6 +32,18 @@
 
 namespace espn {
 
+// strftime's %l and %e pad with a space: upper case, single spaces.
+inline void f1_when_text(char *out, size_t n, const char *raw) {
+  size_t o = 0;
+  for (size_t i = 0; raw[i] != '\0' && o + 1 < n; i++) {
+    const char c = raw[i] >= 'a' && raw[i] <= 'z' ? (char) (raw[i] - 'a' + 'A') : raw[i];
+    if (c == ' ' && (o == 0 || out[o - 1] == ' '))
+      continue;
+    out[o++] = c;
+  }
+  out[o] = '\0';
+}
+
 // ---- The frame -------------------------------------------------------------
 
 // F1's twelve rows on a bigger screen take 39, a board's twelve with their makes 50

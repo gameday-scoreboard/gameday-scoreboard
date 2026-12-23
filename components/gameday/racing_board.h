@@ -24,6 +24,10 @@
 
 #if GD_NASCAR
 
+#include <string>
+
+#include "fav_names.h"
+
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC push_options
 #pragma GCC optimize("Os")
@@ -270,7 +274,46 @@ inline void board_age_text(char *out, size_t n, uint32_t since_ms, uint32_t now_
     snprintf(out, n, "%u HR AGO", (unsigned) ((min + 59) / 60));
 }
 
+// ---- The followed driver ---------------------------------------------------
+
+// By ESPN's athlete id, since two drivers can share a surname, with the name
+// to show it by. Saved: a new size needs a new preference key.
+struct BoardDriver {
+  uint32_t id{0};
+  char name[kAthleteNameMax]{};
+};
+
+// "4480:Chris Buescher"; "" for none. False, with d as it was, for anything
+// else.
+inline bool board_driver_from(const std::string &v, BoardDriver &d) {
+  BoardDriver out;
+  if (!v.empty()) {
+    uint64_t id = 0;
+    size_t i = 0;
+    for (; i < v.size() && i < 10 && v[i] >= '0' && v[i] <= '9'; i++)
+      id = id * 10 + (uint64_t) (v[i] - '0');
+    if (id == 0 || id > UINT32_MAX || i >= v.size() || v[i] != ':')
+      return false;
+    const std::string name = athlete_name_clean(v.substr(i + 1));
+    if (name.empty())
+      return false;
+    out.id = (uint32_t) id;
+    snprintf(out.name, sizeof(out.name), "%s", name.c_str());
+  }
+  d = out;
+  return true;
+}
+
+inline void board_driver_text(const BoardDriver &d, char *out, size_t n) {
+  out[0] = '\0';
+  if (d.id != 0)
+    snprintf(out, n, "%u:%s", (unsigned) d.id, d.name);
+}
+
 // ---- The points ------------------------------------------------------------
+
+// Read once a race is over, for its page, then as often as this.
+constexpr uint32_t kBoardPointsMs = 30 * 60 * 1000;
 
 constexpr uint8_t kBoardPoints = 12;  // the most rows a screen has
 

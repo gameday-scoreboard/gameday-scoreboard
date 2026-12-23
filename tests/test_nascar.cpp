@@ -13,6 +13,9 @@
 
 #include "miniz.h"
 #include "racing_board.h"
+#include "set_request.h"
+#include "settings_doc.h"
+#include "sport_turn.h"
 
 using namespace espn;
 
@@ -284,6 +287,58 @@ static void test_points() {
     CHECK(!parse_board_points_from(s, 0, p));
   }
   CHECK_EQ((int) p.n, 13);  // a failed read leaves what there was
+}
+
+// The driver followed, the Live games chip and the Scoreboard's turn.
+static void test_follow() {
+  BoardDriver d;
+  CHECK(board_driver_from("4480:Chris Buescher", d) && d.id == 4480);
+  CHECK_STR(d.name, "Chris Buescher");
+  char t[40];
+  board_driver_text(d, t, sizeof(t));
+  CHECK_STR(t, "4480:Chris Buescher");
+  for (const char *bad : {"Buescher", "4480", "4480:", ":Chris", "0:Chris", "x4480:Chris", "44801234567:Chris"})
+    CHECK(!board_driver_from(bad, d) && d.id == 4480);
+  CHECK(board_driver_from("4351:Ricky Stenhouse Jr. of Olive Branch", d));  // cut to what is kept
+  CHECK_STR(d.name, "Ricky Stenhouse Jr. of");
+  CHECK(board_driver_from("", d) && d.id == 0);
+  board_driver_text(d, t, sizeof(t));
+  CHECK_STR(t, "");
+
+  SetOp op;
+  CHECK(parse_set("nascardriver", "4480:Chris Buescher", op, 8) && op.kind == SetKind::NASCAR_DRIVER);
+  CHECK_STR(op.text, "4480:Chris Buescher");
+  CHECK(!parse_set("nascardriver", "BUE", op, 8));
+  CHECK(setting_type("nascardriver") == SettingType::TEXT);
+  // Both settings go into a backup and come back from it
+  JsonDocument state, backup;
+  state["livesp"] = "f1,nascar";
+  state["nascardriver"] = "4480:Chris Buescher";
+  settings_from_state(state.as<JsonObjectConst>(), 0, -1, -1, backup);
+  CHECK_STR(backup["livesp"] | "", "f1,nascar");
+  CHECK_STR(backup["nascardriver"] | "", "4480:Chris Buescher");
+  SettingsImport in;
+  CHECK(parse_settings(backup.as<JsonVariantConst>(), SettingsTarget{}, in) && in.skipped.empty());
+  int back = 0;
+  for (const SetOp &o : in.ops)
+    back += (o.kind == SetKind::NASCAR_DRIVER && o.text == "4480:Chris Buescher") || o.kind == SetKind::LIVESP;
+  CHECK_EQ(back, 2);
+
+  char keys[kLiveSportsText];
+  live_sports_keys(kLiveSportsAll, keys);
+  CHECK_STR(keys, "f1,golf,ufc,nascar");
+  CHECK_EQ((int) live_sports_from_keys("nascar, f1"), kLiveNascar | kLiveF1);
+
+  // NASCAR after a bout and F1, before a golf round; it is drawn on F1's page
+  CHECK(sport_want(SportUp::NONE, false, true, false, true) == SportUp::NASCAR);
+  CHECK(sport_want(SportUp::NONE, true, true, false, true) == SportUp::F1);
+  CHECK(sport_want(SportUp::NASCAR, true, true, true, true) == SportUp::NASCAR);
+  CHECK(sport_want(SportUp::NASCAR, true, false, false, false) == SportUp::F1);
+  CHECK_EQ((int) sport_page_of(SportUp::NASCAR), 1);
+  CHECK_EQ((int) sport_page_of(SportUp::GAMES), 4);
+  const F1Weekend w = races(slurp("fixtures/nascar/races_daytona_day.json"), utc("2027-02-21T19:00Z"));
+  CHECK(f1_on_for(w, utc("2027-02-21T19:29Z"), true) && !f1_on_for(w, utc("2027-02-21T19:29Z"), false));
+  CHECK(!f1_on_for(w, utc("2027-02-21T19:00Z"), true));
 }
 
 static void test_age() {
@@ -559,6 +614,7 @@ int main() {
   test_order();
   test_points();
   test_age();
+  test_follow();
   test_replay();
   test_screens();
   printf("test_nascar: %d checks, %d failures\n", checks, failures);

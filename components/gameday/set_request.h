@@ -26,6 +26,7 @@
 #include "night.h"
 #include "../panel_layout/panel_shape.h"
 #include "golf_settings.h"
+#include "racing_board.h"
 #include "racing_settings.h"
 #include "records.h"
 #include "team_up.h"
@@ -55,7 +56,11 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
                                      "f1scenes", "f1moments", "f1driver", "f1look", "celebnow", "golfscenes", "walk",
                                      "golfmoments", "hometeams", "offer", "big", "scores", "serpentine",
-                                     "ufccards", "ufcfighters", "teamword", "teamup", "teamask"};
+                                     "ufccards", "ufcfighters", "teamword", "teamup", "teamask",
+#if GD_NASCAR
+                                     "nascardriver",
+#endif
+                                    };
 
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
@@ -624,6 +629,9 @@ enum class SetKind : uint8_t {
   SCORES,        // on, other games' scores on the ticker after the game's own line (score_strip.h)
   UFC_CARDS,     // value, how much of a fight card the UFC page follows: a UfcCards (ufc_settings.h)
   UFC_FIGHTERS,  // text, the fighters it follows, "4285679:Israel Adesanya,..."; "" for none
+#if GD_NASCAR
+  NASCAR_DRIVER,  // text, the driver NASCAR's board follows, "4480:Chris Buescher"; "" for none
+#endif
 };
 
 struct TeamRef {
@@ -939,6 +947,14 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     UfcFollow f{};
     return ufc_fighters_from(v, f);
   }
+#if GD_NASCAR
+  if (k == "nascardriver") {
+    op.kind = SetKind::NASCAR_DRIVER;
+    op.text = v;
+    BoardDriver d;
+    return board_driver_from(v, d);
+  }
+#endif
   if (k == "f1driver") {
     // The driver's code, "nor" read as "NOR"; "" for none
     op.kind = SetKind::F1_DRIVER;
