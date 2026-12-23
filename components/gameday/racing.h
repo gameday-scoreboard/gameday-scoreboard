@@ -339,7 +339,7 @@ namespace detail {
 inline RacingId racing_id(JsonVariantConst v) {
   if (v.is<const char *>())
     return (RacingId) strtoull(v.as<const char *>(), nullptr, 10);
-  return v | (RacingId) 0;
+  return v | 0u;
 }
 
 inline uint32_t f1_id(JsonVariantConst v) {
