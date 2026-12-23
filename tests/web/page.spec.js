@@ -1368,12 +1368,14 @@ test("Try it plays the first favorite's celebration, and a no comes back in the 
   // With no favorite, the panel's own.
   await reset(request, { favs: [{}, {}, {}, {}], game: { s: "NOT_FOUND", l: "nfl" } });
   await page.reload();
+  await settingsIn(page);
   await tab(page, "display");
   await page.locator("#celebTry").click();
   await expectSet(request, { celebnow: "panel" });
   // During a live game the panel says no, once, and the page shows why.
   await reset(request, { favs: [t("nfl", 6, "DAL", "Dallas Cowboys"), {}, {}, {}], game: { s: "IN" } });
   await page.reload();
+  await settingsIn(page);
   await tab(page, "display");
   await page.locator("#celebTry").click();
   await expect(page.locator("#toast")).toHaveText("A game is live on the board.");
@@ -5420,6 +5422,7 @@ test("night mode can be turned off for the rest of tonight and back on, from its
   // Panel on while the night has it dim skips the night too; off doesn't.
   await reset(request, { night: true, night_now: "dim" });
   await page.reload();
+  await settingsIn(page);
   await expect(power).toBeChecked();
   await expect(page.locator("#nightOff")).toBeHidden();
   await power.click();
