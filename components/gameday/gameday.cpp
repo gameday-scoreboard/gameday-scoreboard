@@ -2584,7 +2584,22 @@ std::vector<::espn::FavGame> GamedayComponent::fav_games_() const {
                 e.game.kickoff_epoch > 0;
   g.action = e.action_epoch != 0 && now - e.action_epoch < ::espn::kActionHoldS;
   g.in_list = this->fav_in_list_(e.slot - 1);
+  const uint64_t event = ::espn::event_number(e.game.event_id);
+  g.event = event == 0 ? 0 : event << 8 | (uint8_t) e.team->league;
   return g;
+}
+
+bool GamedayComponent::fav_rival_(const FavEntry &e) const {
+  for (const auto &o : this->fav_)
+    if (o.team->league == e.team->league && o.team->espn_id == e.game.opp_id && !this->fav_off_(o))
+      return true;
+  return false;
+}
+
+bool GamedayComponent::fav_rival_news_() const {
+  return this->favorites_mode_() && !this->demo_playing_() && this->fav_shown_ >= 0 && this->game_.valid &&
+         (this->game_.state == GameState::POST || this->game_.team_score <= this->prev_.team_score) &&
+         this->fav_rival_(this->fav_[this->fav_shown_]);
 }
 
 // Favorite teams on Alternate: ms until fav_choose_ flips to another locked
@@ -2596,12 +2611,15 @@ uint32_t GamedayComponent::alt_flip_in_ms_() const {
     return UINT32_MAX;
   const ::espn::FavRules r = this->fav_rules_();
   const int64_t now = (int64_t) this->time_->timestamp_now();
+  ::espn::FavGame base;
+  if (this->fav_base_ >= 0)
+    base = this->fav_game_(this->fav_[this->fav_base_], now);
   bool pinned = false, other = false;
   for (size_t i = 0; i < this->fav_.size(); i++) {
     const ::espn::FavGame g = this->fav_game_(this->fav_[i], now);
     const bool locked = (!r.only_list || g.in_list) && ::espn::fav_locked(g, now, r);
     pinned = pinned || (locked && (int) i == this->fav_pinned_);
-    other = other || (locked && (int) i != this->fav_base_);
+    other = other || (locked && (int) i != this->fav_base_ && !::espn::same_fav_game(g, base));
   }
   return ::espn::alternate_flip_in_ms(r, pinned, other, this->fav_base_since_, now);
 }
@@ -2927,7 +2945,18 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     this->mark_good_poll_();
   else if (fx.clear_backoff)
     this->clear_backoff_();
-  std::string banner = shown || !this->score_banner() ? "" : ::espn::fav_score_banner(old, e.game);
+  // Two favorites playing each other: this read is the other one's too.
+  for (auto &o : this->fav_) {
+    if (&o == &e || o.team->league != e.team->league || !o.game.valid || o.game.event_id != e.game.event_id)
+      continue;
+    if (e.game.state == GameState::POST && o.game.state != GameState::POST)
+      o.final_epoch = tnow;
+    ::espn::read_other_side(e.game, o.game);
+    o.action_epoch = e.action_epoch;
+    o.side_ms = e.side_ms;
+  }
+  std::string banner =
+      shown || !this->score_banner() ? "" : ::espn::fav_score_banner(old, e.game, this->fav_rival_(e));
   bool switched = this->fav_choose_(tnow);
   if (switched && j.fav_index == this->fav_shown_) {
     // This read's game just took the board (Jump to the action): it was the
@@ -2938,7 +2967,8 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
   // Not when that game just took the board, or is the one on it already.
   if (!banner.empty() && j.fav_index != this->fav_shown_ && e.game.event_id != this->game_.event_id) {
     this->fav_banner_text_ = banner;
-    this->fav_banner_color_ = ::espn::parse_color(e.game.team_color);
+    this->fav_banner_color_ =
+        ::espn::parse_color(e.game.team_score > old.team_score ? e.game.team_color : e.game.opp_color);
     ESP_LOGI(TAG, "Score banner: %s", banner.c_str());
     this->fire_action_("fav_banner");  // gd_fav_banner in firmware/pages/gameday-live.yaml
   }
@@ -2947,7 +2977,9 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     this->prev_ = this->game_;
     this->game_ = e.game;
     this->celeb_hold_.read(this->prev_, this->game_, millis());
-    ::espn::Splash splash = ::espn::decide_splash(this->prev_, this->game_, this->opponent_splashes(), false);
+    const bool rival = this->fav_rival_news_();
+    ::espn::Splash splash =
+        ::espn::decide_splash(this->prev_, this->game_, rival || this->opponent_splashes(), rival);
     this->emit_(splash);
   } else if (!switched && this->fav_shown_ < 0) {
     // No favorite has a card (every game past the season horizon): the
@@ -3217,8 +3249,13 @@ void GamedayComponent::loop() {
           this->kick_fail_ms_ = this->gave_up_ms_;
           this->kick_backoff_ms_ = this->kick_fail_.fail(false, 0, random_uint32());
         } else if (this->job_.need_wx == 6) {
-          if (this->station_job_current_())
+          if (this->wx_job_current_())
             this->wx_station_.failed(this->gave_up_ms_, false, 0, random_uint32());
+        } else if (this->job_.need_wx >= 9) {
+          this->kicks_.nws_failed(this->job_.wx_town, 0, this->gave_up_ms_);
+        } else if (this->job_.need_wx >= 7) {
+          if (this->wx_job_current_())
+            this->nws_failed_(0, 0);
         } else if (this->job_.need_wx != 0) {
           this->wx_fail_ms_ = this->gave_up_ms_;
           this->wx_backoff_ms_ = this->wx_fail_.fail(false, 0, random_uint32());
@@ -3396,6 +3433,11 @@ void GamedayComponent::loop() {
   if ((!paused || wx_new || this->wxp_on_ || fl_wx) && network::is_connected() &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
     const bool gap = paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()));
+    const uint8_t nws = gap ? this->nws_due_() : 0;
+    if (nws != 0) {
+      this->start_nws_job_(nws);
+      return;
+    }
     const bool wx = this->wx_due_();
     if (wx && ::espn::wx_read_may_start(gap, side_wait, wx_new)) {
       this->start_wx_job_();
@@ -3942,13 +3984,20 @@ void GamedayComponent::set_custom_countdown_day(uint32_t ymd) {
 // back without it. An owner's change is written now. sync() reads each
 // pending blob back and writes only the ones that changed, and returns at
 // once when nothing is pending, so the setters that run together inside
-// apply_ops_ share one write at its end.
+// apply_ops_ share one write at its end (end_batch_).
 void GamedayComponent::sync_prefs_() {
   if (this->sync_gate_.request())
     global_preferences->sync();
 }
 
-void GamedayComponent::end_sync_batch_() {
+void GamedayComponent::begin_batch_() {
+  this->sync_gate_.begin();
+  this->state_gate_.begin();
+}
+
+void GamedayComponent::end_batch_() {
+  if (this->state_gate_.end())
+    this->rebuild_state_(&this->last_fields_);
   if (this->sync_gate_.end())
     global_preferences->sync();
 }
@@ -4252,6 +4301,14 @@ bool GamedayComponent::asleep_at_boot() {
   ::espn::WakeState s;
   memcpy(&s, wake_rtc.state, sizeof(s));
   return s.asleep;
+}
+
+void GamedayComponent::forget_dark() {
+  // Turned on before the time was known is a lit panel, and stays the
+  // owner's for the rest of the night. So does a skipped night.
+  if (night_skip_rtc.light != NIGHT_LIGHT_TAKEN)
+    night_skip_rtc.light = 0;
+  wake_rtc.mark = 0;
 }
 
 void GamedayComponent::save_wake_state_() {
@@ -7253,8 +7310,10 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   if (this->demo_playing_())
     neutral = false;
 #endif
-  ::espn::CelebPlan celeb = ::espn::decide_celebration(this->prev_, g, splash, this->celebrations(), neutral,
-                                                       this->opponent_splashes(), this->big_plays());
+  // Two favorites playing each other: the other one's show is as big as ours.
+  const bool rival = this->fav_rival_news_();
+  ::espn::CelebPlan celeb = ::espn::decide_celebration(this->prev_, g, splash, this->celebrations(), neutral || rival,
+                                                       rival || this->opponent_splashes(), this->big_plays());
   // Only a fresh read shows a three or a big play; this emit_ also runs for redraws.
   if (::espn::celeb_latched(celeb.kind) && !this->celeb_latch_.take(g, celeb.kind, millis()))
     celeb = ::espn::CelebPlan{};
@@ -7870,18 +7929,19 @@ bool GamedayComponent::wx_due_() const {
   // first minute often has neither.
   if (((this->wx_where_due_ && this->clock_set_()) || this->wx_lookup_due_) && !this->wx_waiting_())
     return true;
+  return this->wx_wanted_() && (this->wx_forecast_due_() || this->wx_station_due_());
+}
+
+bool GamedayComponent::wx_wanted_() const {
   // The Weather page on screen reads it with the card off, and during a
   // live game (its bottom row has the score; the read is one small one each
   // half hour, and waits for a gap between ESPN's). A new town's first
   // forecast goes during a live game too (weather.h wx_live_holds).
   // Flights reads it too while it is up with the weather picked for an empty sky.
   const bool fl_wx = this->fl_on_ && this->fl_.empty == 1;
-  if (!(this->weather_on() || this->wxp_on_ || fl_wx || this->walk_home_up_()) || !this->wx_place_known_() ||
-      !this->clock_set_() ||
-      this->demo_playing_() ||
-      ::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0))
-    return false;
-  return this->wx_forecast_due_() || this->wx_station_due_();
+  return (this->weather_on() || this->wxp_on_ || fl_wx || this->walk_home_up_()) && this->wx_place_known_() &&
+         this->clock_set_() && !this->demo_playing_() &&
+         !::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0);
 }
 
 bool GamedayComponent::wx_waiting_() const {
@@ -8033,10 +8093,11 @@ void GamedayComponent::start_wx_job_() {
 void GamedayComponent::run_wx_job_() {
   Job &j = this->job_;
   const bool stations = j.need_wx == 6;
-  const char *who = stations ? "the Aviation Weather Center" : "Open-Meteo";
-  // The Aviation Weather Center asks callers to say who they are
-  std::vector<http_request::Header> headers = {{"User-Agent", stations ? FL_USER_AGENT : USER_AGENT},
-                                               {"Accept", "application/json"}};
+  const bool nws = j.need_wx >= 7;
+  const char *const who = stations ? "the Aviation Weather Center" : nws ? "the National Weather Service" : "Open-Meteo";
+  // Both ask callers to say who they are
+  std::vector<http_request::Header> headers = {{"User-Agent", stations || nws ? FL_USER_AGENT : USER_AGENT},
+                                               {"Accept", nws ? "application/geo+json" : "application/json"}};
   this->wx_requests_++;
   // The address carries the town's coordinates, so it stays out of the log,
   // which the device page streams to the network and the problem report
@@ -8072,12 +8133,17 @@ void GamedayComponent::run_wx_job_() {
              : j.need_wx == 5                ? ::espn::parse_where_from(source, j.wx_place)
              : j.need_wx == 4                ? ::espn::parse_hour_from(source, j.wx_hour)
              : stations ? ::espn::parse_stations_from(source, j.wx_lat, j.wx_lon, j.wx_at, j.wx_station)
+             : j.need_wx == 10               ? ::espn::parse_nws_hour_from(source, j.wx_at, j.wx_hour)
+             : j.need_wx == 7 || j.need_wx == 9 ? ::espn::parse_nws_grid_from(source, j.nws_grid)
+             : j.need_wx == 8                ? ::espn::parse_nws_days_from(source, j.nws_days)
                                              : ::espn::parse_forecast_from(source, j.wx_forecast, utc_offset_at);
   container->end();
   if (!ok) {
     static const char *const kWhat[] = {"",          "the lookup",       "the forecast", "the venue's lookup",
-                                        "the kickoff hour", "where the panel is", "the stations' reports"};
-    ESP_LOGW(TAG, "Weather: %s didn't parse after %u bytes", kWhat[j.need_wx < 7 ? j.need_wx : 0],
+                                        "the kickoff hour", "where the panel is", "the stations' reports",
+                                        "the forecast square", "the forecast days",
+                                        "the venue's forecast square", "the kickoff hour"};
+    ESP_LOGW(TAG, "Weather: %s didn't parse after %u bytes", kWhat[j.need_wx < 11 ? j.need_wx : 0],
              (unsigned) reader.total());
     return;
   }
@@ -8092,6 +8158,10 @@ void GamedayComponent::apply_wx_job_() {
   }
   if (j.need_wx == 6) {
     this->apply_station_job_();
+    return;
+  }
+  if (j.need_wx == 7 || j.need_wx == 8) {
+    this->apply_nws_job_();
     return;
   }
   if (j.need_wx >= 3) {
@@ -8141,6 +8211,7 @@ void GamedayComponent::apply_wx_job_() {
   this->wx_forecast_ = j.wx_forecast;
   this->wx_read_ms_ = now == 0 ? 1 : now;
   this->wx_reread_ = false;
+  this->wx_use_nws_();
   ESP_LOGI(TAG, "Weather: %.1f F now, %.1f/%.1f today, code %u", this->wx_forecast_.t10 / 10.0,
            this->wx_forecast_.today.hi10 / 10.0, this->wx_forecast_.today.lo10 / 10.0,
            (unsigned) this->wx_forecast_.code);
@@ -8162,7 +8233,7 @@ void GamedayComponent::wx_redraw_() {
 
 void GamedayComponent::apply_station_job_() {
   const Job &j = this->job_;
-  if (!this->station_job_current_())
+  if (!this->wx_job_current_())
     return;  // the new town's is due once its forecast is in
   if (!j.wx_ok) {
     // The report in use stays until it is too old, then Open-Meteo's now
@@ -8178,6 +8249,84 @@ void GamedayComponent::apply_station_job_() {
   else
     ESP_LOGI(TAG, "Weather: no station with a fresh report%s", this->wx_station_.wait_ms == 0 ? ", looking farther out" : "");
   this->wx_redraw_();
+}
+
+// ---- The National Weather Service's days (nws.h) ---------------------------------
+
+uint8_t GamedayComponent::nws_due_() {
+  // Open-Meteo first for a new town: its one read fills the whole page.
+  if (this->busy_ || this->wx_read_ms_ == 0 || this->wx_lookup_due_ || !this->wx_wanted_())
+    return 0;
+  // A town looked up before the panel kept the country goes by the time zone;
+  // the Weather Service answers 404 for one that isn't in the US.
+  const std::string cc = this->wx_country_();
+  if (cc.empty() ? !::espn::wx_tz_f(::espn::kTimezones[this->prefs_.tz_index].iana) : !::espn::nws_country(cc))
+    return 0;
+  if (!this->nws_here_()) {
+    this->nws_ = ::espn::NwsTown{};
+    this->nws_.lat = this->wx_.lat;
+    this->nws_.lon = this->wx_.lon;
+  }
+  return this->nws_.due(millis());
+}
+
+void GamedayComponent::start_nws_job_(uint8_t kind) {
+  ::espn::reset_in_place(this->job_);
+  this->job_.generation = this->generation_;
+  this->job_.need_wx = kind == 1 ? 7 : 8;
+  this->job_.wx_lat = this->wx_.lat;
+  this->job_.wx_lon = this->wx_.lon;
+  this->job_.wx_url =
+      kind == 1 ? ::espn::nws_grid_url(this->wx_.lat, this->wx_.lon) : ::espn::nws_days_url(this->nws_.grid);
+  this->start_worker_();
+}
+
+void GamedayComponent::apply_nws_job_() {
+  Job &j = this->job_;
+  if (!this->wx_job_current_())
+    return;  // the town changed meanwhile
+  if (!j.wx_ok) {
+    this->nws_failed_(::espn::wx_failed_status(j.wx_status), j.wx_retry_after_ms);
+    return;
+  }
+  const uint32_t now = millis() == 0 ? 1 : millis();
+  this->nws_.fail_ms = 0;
+  if (j.need_wx == 7) {
+    this->nws_.grid = j.nws_grid;
+    this->nws_.grid_known = true;
+    this->nws_.outside = false;
+    this->nws_.grid_ms = now;
+    return;  // the forecast is read next (nws_due_)
+  }
+  this->nws_.fail.clear();
+  ::espn::nws_keep_today(j.nws_days, this->nws_.days);
+  this->nws_.days = j.nws_days;
+  this->nws_.read_ms = now;
+  this->nws_.status = 200;
+  this->wx_use_nws_();
+  ESP_LOGI(TAG, "Weather: the National Weather Service's days, %.1f/%.1f tomorrow",
+           this->wx_forecast_.next[0].hi10 / 10.0, this->wx_forecast_.next[0].lo10 / 10.0);
+  this->wx_redraw_();
+}
+
+// Open-Meteo has the days from now on: they are read again when the
+// forecast has the Weather Service's.
+void GamedayComponent::nws_failed_(int status, uint32_t retry_after_ms) {
+  const uint32_t wait = this->nws_.fail.fail(::espn::is_throttle_status(status), retry_after_ms, random_uint32());
+  this->nws_.failed(this->job_.need_wx == 7, status, wait, millis());
+  if (this->nws_.outside)
+    ESP_LOGI(TAG, "Weather: the National Weather Service doesn't cover the town, so its days are Open-Meteo's");
+  else
+    ESP_LOGW(TAG, "Weather: %u failed National Weather Service read(s) in a row, days from Open-Meteo, next try in %us",
+             (unsigned) this->nws_.fail.streak, (unsigned) (wait / 1000));
+  if (this->wx_forecast_.nws)
+    this->wx_reread_ = true;
+  this->rebuild_state_(&this->last_fields_);
+}
+
+void GamedayComponent::wx_use_nws_() {
+  if (this->nws_here_() && millis() - this->nws_.read_ms < ::espn::kWxFreshMs)
+    ::espn::wx_use_nws(this->wx_forecast_, this->nws_.days);
 }
 
 // The town guessed from the panel's internet address. It stands for a
@@ -8397,7 +8546,7 @@ uint32_t GamedayComponent::strip_quiet_ms_() const {
 // ---- The kickoff forecast (weather.h) --------------------------------------------
 
 // Main loop: what the next game's forecast needs read now, if anything. A
-// game Open-Meteo can't forecast yet (more than 15 days off) waits until it
+// game nobody can forecast yet (more than 15 days off) waits until it
 // can; one ESPN sends a forecast for needs nothing.
 uint8_t GamedayComponent::kick_due_() {
   if (this->busy_ || this->demo_playing_() || !this->clock_set_())
@@ -8412,7 +8561,7 @@ uint8_t GamedayComponent::kick_due_() {
   const uint32_t now = millis();
   if (this->kick_fail_ms_ != 0 && now - this->kick_fail_ms_ < this->kick_backoff_ms_)
     return 0;
-  return this->kicks_.due(g.event_id, g.kickoff_epoch, g.venue_place, now);
+  return this->kicks_.due(g.event_id, g.kickoff_epoch, g.venue_place, now, (int64_t) this->time_->timestamp_now());
 }
 
 void GamedayComponent::start_kick_job_(uint8_t kind) {
@@ -8429,7 +8578,9 @@ void GamedayComponent::start_kick_job_(uint8_t kind) {
     const ::espn::WxKicks::Venue *v = this->kicks_.venue(g.venue_place);
     this->job_.wx_lat = v->lat;
     this->job_.wx_lon = v->lon;
-    this->job_.wx_url = ::espn::hour_url(v->lat, v->lon, g.kickoff_epoch);
+    this->job_.wx_url = kind == 9    ? ::espn::nws_grid_url(v->lat, v->lon)
+                        : kind == 10 ? ::espn::nws_hours_url(v->grid)
+                                     : ::espn::hour_url(v->lat, v->lon, g.kickoff_epoch);
   }
   this->start_worker_();
 }
@@ -8437,6 +8588,15 @@ void GamedayComponent::start_kick_job_(uint8_t kind) {
 void GamedayComponent::apply_kick_job_() {
   Job &j = this->job_;
   const uint32_t now = millis() == 0 ? 1 : millis();
+  if (!j.wx_ok && j.need_wx >= 9) {
+    this->kicks_.nws_failed(j.wx_town, ::espn::wx_failed_status(j.wx_status), now);
+    ESP_LOGW(TAG, "Kickoff forecast: nothing from the National Weather Service, so Open-Meteo's");
+    return;  // Open-Meteo's hour is read next (kick_due_)
+  }
+  if (j.need_wx == 9) {
+    this->kicks_.put_grid(j.wx_town, j.nws_grid, now);
+    return;  // the hour is read next
+  }
   if (!j.wx_ok) {
     this->kick_status_ = ::espn::wx_failed_status(j.wx_status);
     this->kick_fail_ms_ = now;
@@ -8452,7 +8612,8 @@ void GamedayComponent::apply_kick_job_() {
   if (j.need_wx == 3) {
     // Kept whatever the board shows now: the next poll's game is likely the same.
     const ::espn::WxKicks::Venue &v =
-        this->kicks_.put_venue(j.wx_town, !j.wx_place.name.empty(), j.wx_place.lat, j.wx_place.lon);
+        this->kicks_.put_venue(j.wx_town, !j.wx_place.name.empty(), j.wx_place.lat, j.wx_place.lon,
+                                ::espn::nws_country(j.wx_place.country));
     if (v.found)
       ESP_LOGI(TAG, "Kickoff forecast: %s is %s", v.place.c_str(), j.wx_place.name.c_str());
     else {
@@ -8462,11 +8623,14 @@ void GamedayComponent::apply_kick_job_() {
     }
     return;  // the hour is read next (kick_due_)
   }
+  if (j.wx_hour.nws)
+    j.wx_hour.night = ::espn::wx_sun_down(j.wx_at, j.wx_lat, j.wx_lon);
   // Kept even if the board has moved on, for the next time that game's card
   // comes up.
   const ::espn::WxKicks::Slot *slot = this->kicks_.put_slot(j.wx_event, j.wx_at, j.wx_town, j.wx_hour, now);
-  ESP_LOGI(TAG, "Kickoff forecast for %s: %.1f F, code %u%s", j.wx_town.c_str(), j.wx_hour.t10 / 10.0,
-           (unsigned) j.wx_hour.code, j.wx_hour.night ? ", after dark" : "");
+  ESP_LOGI(TAG, "Kickoff forecast for %s: %.1f F, code %u%s, from %s", j.wx_town.c_str(), j.wx_hour.t10 / 10.0,
+           (unsigned) j.wx_hour.code, j.wx_hour.night ? ", after dark" : "",
+           j.wx_hour.nws ? "the National Weather Service" : "Open-Meteo");
   if (this->game_.valid && this->kick_slot_(this->game_) == slot)
     this->redraw_board_();  // the board's forecast and the ticker now
 }
@@ -9885,8 +10049,12 @@ static void put_team(JsonObject o, uint8_t league, uint32_t id, const char *name
 }
 
 // Serialises everything the page shows into state_json_. Main loop only; the
-// HTTP task copies the finished string under the mutex.
+// HTTP task copies the finished string under the mutex. A build takes about
+// 10 ms, so inside a batch it waits for the end (end_batch_), which builds from
+// last_fields_: emit_ stores its fields there before it asks.
 void GamedayComponent::rebuild_state_(const UpdateFields *f) {
+  if (!this->state_gate_.request())
+    return;
   JsonDocument doc(::espn::detail::json_allocator());
   const GameSnapshot &g = this->game_;
   doc["name"] = this->hostname();
@@ -10185,7 +10353,10 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   // waiting); read_s the seconds since the last good forecast read, and the
   // forecast itself, left out before the first. wait_s, while a failed read
   // or lookup waits to try again, is how long until it does; held says a
-  // game the panel follows is live, so the read waits for it to end.
+  // game the panel follows is live, so the read waits for it to end. src is
+  // whose days it shows, "nws" (the National Weather Service, nws.h) or
+  // "open-meteo"; nws, for a town in the US once it was asked, is the Weather
+  // Service's last HTTP status, so a fallback says why.
   doc["town"] = (const char *) this->wx_.town;
   if (this->town_guessed_())
     doc["townguess"] = 1;  // from the internet address: the device page asks if it's right
@@ -10224,6 +10395,8 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     if (this->weather_on() &&
         ::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0))
       wx["held"] = true;
+    if (this->nws_here_() && this->nws_.status != -1)
+      wx["nws"] = this->nws_.status;
     if (this->wx_forecast_.valid) {
       const ::espn::WxForecast f = this->wx_now_();
       wx["read_s"] = (millis() - this->wx_read_ms_) / 1000;
@@ -10234,6 +10407,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
       wx["code"] = f.code;
       wx["cond"] = ::espn::wx_words(f.code, true);
       wx["night"] = f.night;
+      wx["src"] = f.nws ? "nws" : "open-meteo";
       JsonArray days = wx["days"].to<JsonArray>();
       for (const auto &n : f.next) {
         JsonObject d = days.add<JsonObject>();
@@ -10245,8 +10419,8 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     }
   }
   // The next game's forecast on the board (weather.h), before the start:
-  // src "espn" for the event's own, or "open-meteo" for the panel's at the
-  // venue's place with read, the last read's HTTP status (0 no answer, -1
+  // src "espn" for the event's own, or "nws" (a venue in the US) or
+  // "open-meteo" for the panel's at the venue's place with read, the last read's HTTP status (0 no answer, -1
   // none yet). temp and cond once there is one, in unit.
   {
     const GameSnapshot &g = this->game_;
@@ -10254,7 +10428,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     const ::espn::WxKicks::Slot *slot = g.valid ? this->kick_slot_(g) : nullptr;
     if (g.valid && g.state == GameState::PRE && (espn_has || slot != nullptr)) {
       JsonObject k = doc["kick"].to<JsonObject>();
-      k["src"] = espn_has ? "espn" : "open-meteo";
+      k["src"] = espn_has ? "espn" : slot->hour.nws ? "nws" : "open-meteo";
       k["unit"] = wx_f ? "F" : "C";
       if (espn_has) {
         k["temp"] = ::espn::wx_deg(g.weather_f * 10, wx_f);
@@ -10802,6 +10976,8 @@ void GamedayComponent::ha_track_() {
     return;
   ::espn::HaContext ctx;
   ctx.neutral = this->live_mode_() && !this->live_fallback_ && !this->demo_playing_();
+  if (this->favorites_mode_() && this->fav_locked_ && this->fav_shown_ >= 0 && !this->demo_playing_())
+    ctx.both_ours = this->fav_rival_(this->fav_[this->fav_shown_]);
   ctx.league = this->ha_league_();
   ctx.now_epoch = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
   ctx.pregame_minutes = this->pregame_min_;
@@ -13532,7 +13708,7 @@ uint32_t GamedayComponent::walk_sample_() {
 }
 
 void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool announce) {
-  this->sync_gate_.begin();  // the keys below share one flash write
+  this->begin_batch_();  // the keys below share one flash write and one state build
   bool dirty = false;
   // The message card's keys are saved together, once.
   std::string msg_text, msg_url;
@@ -13959,7 +14135,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
     this->set_msg_((msg_keys & 1) ? &msg_text : nullptr, (msg_keys & 2) ? &msg_url : nullptr, msg_every);
   if (dirty)
     this->rebuild_state_(&this->last_fields_);
-  this->end_sync_batch_();
+  this->end_batch_();
   if (celeb_now)
     this->celebrate_now_(celeb_team.league, celeb_team.id);
 }
@@ -14100,7 +14276,8 @@ void GamedayComponent::apply_settings_(const ::espn::SettingsImport &in) {
     ESP_LOGI(TAG, "Kept this panel's own %s", k.c_str());
   // One flash write for the whole restore, the Display light's brightness and
   // Scroll Speed included, so a panel unplugged right after "Restored" keeps it.
-  this->sync_gate_.begin();
+  // One state build too, so no reader gets a half-restored document.
+  this->begin_batch_();
   this->apply_ops_(in.ops);
   // A restored pick lets go of a schedule's playlist, as on a new panel: the
   // next tick starts the hours again and goes back to the restored pick when
@@ -14127,7 +14304,7 @@ void GamedayComponent::apply_settings_(const ::espn::SettingsImport &in) {
   if (in.scroll >= 0 && this->scroll_number_ != nullptr)
     this->scroll_number_->make_call().set_value((float) in.scroll).perform();
   this->sync_gate_.request();
-  this->end_sync_batch_();
+  this->end_batch_();
 }
 
 }  // namespace gameday

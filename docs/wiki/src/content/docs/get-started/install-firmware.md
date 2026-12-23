@@ -9,8 +9,10 @@ Your panel comes with the firmware installed, and it updates itself over Wi-Fi. 
 
 ## When you need it
 
-- **The panel won't start.** It stays dark or keeps restarting.
-- **You want to start over** with a clean install.
+- **A panel you built won't start.** It stays dark or keeps restarting.
+- **You want to start over** with a clean install on a panel you built.
+
+A Game Day Scoreboard you bought doesn't need this page. If it won't start, use the [return and warranty form](https://support.gameday-scoreboard.com/claim) instead, and don't open the case. To start over, use [Factory reset](/using/buttons-and-resets/#factory-reset).
 
 ## What a USB install erases
 

@@ -151,6 +151,15 @@
     "weather_lookup": {
       "heap": 1046
     },
+    "weather_nws_days": {
+      "heap": 1024
+    },
+    "weather_nws_grid": {
+      "heap": 1024
+    },
+    "weather_nws_hour": {
+      "heap": 1024
+    },
     "weather_stations": {
       "heap": 1024
     }
