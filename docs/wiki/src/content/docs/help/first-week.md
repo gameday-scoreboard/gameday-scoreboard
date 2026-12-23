@@ -55,7 +55,7 @@ In the print window, pick **Actual size** or **100%**, not **Fit to page**. Befo
 
 Both are a single 0.2 mm layer, so set the first layer height to 0.2 mm and leave supports off. Hold it on the wall with the arrow pointing up, its top edge where the top of the scoreboard should go, and check that it's level. Mark the wall through the two small holes, take it down and push a pin in at each mark.
 
-**Hanging it with screws.** If you'd rather use screws than push pins, get two #6, #8 or #10 screws (M4 also fits) with a head 7 to 11 mm (9/32 to 7/16 in) wide. Pan head, flat head and drywall screws all fit. Put one at each mark, with a drywall anchor if there's no stud behind it, and stop when there's 10 mm (3/8 in) between the wall and the back of the head. If you drive it in farther than that, the keyhole can't catch the head. Then hang the scoreboard on both screws and let it slide down.
+**Hanging it with screws.** If you'd rather use screws than push pins, get two #6, #8 or M4 screws with a head 7 to 11 mm (9/32 to 7/16 in) wide. Pan head, flat head and drywall screws all fit. Put one at each mark, with a drywall anchor if there's no stud behind it, and stop when there's 10 mm (3/8 in) between the wall and the back of the head. If you drive it in farther than that, the keyhole can't catch the head. Then hang the scoreboard on both screws and let it slide down.
 
 It's made for indoors. Keep it out of rain and damp.
 
