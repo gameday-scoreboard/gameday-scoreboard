@@ -84,9 +84,9 @@ inline bool parse_version_parts(const char *p, VersionParts &v) {
 // True when `latest` is a higher version than `current`. A panel on a test
 // build newer than the release never "updates" down to it, and a malformed
 // version never installs.
-inline bool version_newer(const std::string &latest, const std::string &current) {
+inline bool version_newer(const char *latest, const char *current) {
   VersionParts a, b;
-  if (!parse_version_parts(latest.c_str(), a) || !parse_version_parts(current.c_str(), b))
+  if (!parse_version_parts(latest, a) || !parse_version_parts(current, b))
     return false;
   for (int part = 0; part < 4; part++)
     if (a.n[part] != b.n[part])
@@ -94,6 +94,9 @@ inline bool version_newer(const std::string &latest, const std::string &current)
   if (a.beta != b.beta)
     return !a.beta;  // the release is newer than its own betas
   return a.beta && a.build > b.build;
+}
+inline bool version_newer(const std::string &latest, const std::string &current) {
+  return version_newer(latest.c_str(), current.c_str());
 }
 
 // An update that rolled back. The new image only counts once it has run a

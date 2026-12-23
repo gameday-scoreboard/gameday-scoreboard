@@ -8,12 +8,12 @@ name: Discord
 # A release is made with Build's own token, which starts no "release" event,
 # so this waits for Build to finish on the tag instead.
 #
-# pull_request_target, not pull_request: a merged PR from a fork has no secrets
-# otherwise. It is safe because nothing here checks out or runs the PR's code,
-# and its title and text only go to the script as a file.
+# A merge is a push to its branch, and the job asks GitHub which pull request
+# the pushed commit merged. A pull_request event gets no secrets when the PR
+# came from a fork, and pull_request_target is one GitHub blocks here. The PR's
+# title and text can come from anyone, so they only go to the script as a file.
 on:
-  pull_request_target:
-    types: [closed]
+  push:
     branches: [dev, beta, main]
   workflow_run:
     workflows: [Build]
@@ -21,19 +21,20 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   merge:
     name: Post the merge
-    if: github.event_name == 'pull_request_target' && github.event.pull_request.merged
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - name: Send it to Discord
         env:
+          GH_TOKEN: ${{ github.token }}
           WEBHOOK: ${{ secrets.DISCORD_DEV_FEED_WEBHOOK }}
         run: |
           set -euo pipefail
@@ -41,7 +42,22 @@ jobs:
             echo "::notice::DISCORD_DEV_FEED_WEBHOOK isn't set, so nothing is posted."
             exit 0
           fi
-          python3 scripts/discord_post.py merge "$GITHUB_EVENT_PATH" > post.json
+          # GitHub can take a few seconds to tie the commit to its pull request.
+          # The branch has to match too: moving beta or main up to a commit dev
+          # already has would otherwise post that merge again.
+          for wait in 0 10 20; do
+            sleep "$wait"
+            gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" > pulls.json
+            jq --arg sha "$GITHUB_SHA" --arg branch "$GITHUB_REF_NAME" \
+              '{pull_request: (map(select(.merged_at and .merge_commit_sha == $sha and .base.ref == $branch)) | first)}' \
+              pulls.json > merge.json
+            if jq -e .pull_request merge.json > /dev/null; then break; fi
+          done
+          if ! jq -e .pull_request merge.json > /dev/null; then
+            echo "No pull request merged as $GITHUB_SHA into $GITHUB_REF_NAME, so nothing is posted."
+            exit 0
+          fi
+          python3 scripts/discord_post.py merge merge.json > post.json
           curl -sS --fail-with-body --retry 3 -H 'Content-Type: application/json' -d @post.json "$WEBHOOK?with_components=true"
 
   release:
