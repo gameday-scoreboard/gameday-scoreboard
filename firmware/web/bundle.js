@@ -493,7 +493,8 @@ const some = (names) => names.slice(0, 2).join(", ") + (names.length > 2 ? " +" 
 const picked = (id) => { const o = $(id).selectedOptions[0]; return o ? o.textContent : ""; };
 const setNames = (host) => some([...document.querySelectorAll(host + " .sw.on")].map((b) => b.getAttribute("aria-label")));
 const howMany = (host) => {
-const all = [...document.querySelectorAll(host + " .sw")].filter((b) => !b.closest("[hidden]")), on = all.filter((b) => b.classList.contains("on"));
+const box = $(host), out = (b) => { const h = b.closest("[hidden]"); return h && h !== box && box.contains(h); };
+const all = [...box.querySelectorAll(".sw")].filter((b) => !out(b)), on = all.filter((b) => b.classList.contains("on"));
 return !on.length ? "Off" : on.length === all.length ? "On" : on.length === 1 ? on[0].getAttribute("aria-label") : on.length + " on";
 };
 const NOW = {
@@ -502,7 +503,7 @@ const NOW = {
 "teams/play": () => (S.lockon || 15) + " min before",
 "teams/two": () => (S.collide ? "Take turns" : "The higher team"),
 "teams/live": () => (liveAuto() ? "Follows your teams" : some(liveKeys().map(liveName))),
-"teams/f1": () => howMany("#f1Card"),
+"teams/f1": () => ($("#f1LookRow").hidden ? howMany("#f1Card") : picked("#f1Look")),
 "teams/golf": () => howMany("#golfpCard"),
 "teams/ufc": () => picked("#ufcCards"),
 "teams/teamup": () => picked("#teamUp"),
@@ -5006,13 +5007,13 @@ if (!asciiUrl(url)) return toast(ASCII_URL);
 $("#msgUrl").value = url;
 const msg = $("#msgText").value;
 saveBoxes(msgSeen, { msg, msgurl: url, msgevery: $("#msgEvery").value })
-.then((ok) => { if (ok) toast(url || msg.trim() ? "Message card saved" : "Message card off"); });
+.then((ok) => { if (ok) toast(url || msg.trim() ? "Message saved" : "Message off"); });
 };
 $("#msgClear").onclick = () => {
 $("#msgText").value = "";
 $("#msgUrl").value = "";
 msgSeen.msg = msgSeen.msgurl = msgSeen.msgevery = null;
-setGD({ msg: "", msgurl: "" }).then((ok) => { if (ok) toast("Message card off"); });
+setGD({ msg: "", msgurl: "" }).then((ok) => { if (ok) toast("Message off"); });
 };
 
 const wakeSeen = { lead: null, after: null };
@@ -5074,7 +5075,7 @@ return read.status === undefined || read.status === 200;
 };
 const picAddedNote = () => {
 picNote(msgHolds()
-? "Added, but the message card holds the board between games, so the picture won't come up. Under Message card, change Show it from Whenever no game is on to a time, like Every 2 minutes, to give pictures a turn."
+? "Added, but your message holds the board between games, so the picture won't come up. Under Message between games, change Show it from Whenever no game is on to a time, like Every 2 minutes, to give pictures a turn."
 : "Added. It's up next between games.");
 picAdded = true;
 };
@@ -8041,7 +8042,7 @@ paths.appendChild(b);
 card("quick", "Quick start", "About 1 minute", "Name the panel, find your home teams, pick what it's for, and you're watching.");
 card("yours", "Make it yours", "About 3 minutes", "A few questions about what you watch and what the panel does between games, so it's tuned to you from the start.");
 body.appendChild(paths);
-body.appendChild(el("p", "hint", "Either way, everything can be changed later, and this setup can be run again from Setup on the Device tab."));
+body.appendChild(el("p", "hint", "Either way, everything can be changed later, and you can run this setup again from the Device tab."));
 },
 },
 Z: {
@@ -8260,7 +8261,7 @@ return row;
 };
 set.appendChild(time("Starts at", "wizNightStart", "nightstart", "nightend"));
 set.appendChild(time("Ends at", "wizNightEnd", "nightend", "nightstart"));
-set.appendChild(wizSeg("Screen at night", [["1", "Dimmed"], ["0", "Off"]], S.nightscreen ? "1" : "0", (v) => setGD({ nightscreen: v })));
+set.appendChild(wizSeg("Overnight, the panel should", [["1", "Dim"], ["0", "Go dark"]], S.nightscreen ? "1" : "0", (v) => setGD({ nightscreen: v })));
 const level = wizSlider("Night brightness", "wizNightLevel", S.nightlevel || 16, (v) => setGD({ nightlevel: v }));
 level.id = "wizNightLevelRow";
 set.appendChild(level);
@@ -8311,7 +8312,7 @@ more.append(el("b", null, "Want to make it yours?"), el("span", "wiztime", "2 mo
 more.onclick = () => wizGo("more", 0);
 body.appendChild(more);
 }
-body.appendChild(el("p", "hint", "Change any of this on the Home, Teams and Display tabs. Run this setup again from Setup on the Device tab."));
+body.appendChild(el("p", "hint", "Change any of this on the Home, Teams and Display tabs. You can run this setup again from the Device tab."));
 },
 },
 };

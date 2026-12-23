@@ -2747,7 +2747,7 @@ test("pictures: adds a PNG and a GIF as they are, fits a big still, refuses a wi
 // message.h msg_turn: every 0 never hides the card between games, so the
 // picture card never gets a turn. Every other Show it does.
 const PIC_NEXT = "Added. It's up next between games.";
-const PIC_HELD = "Added, but the message card holds the board between games, so the picture won't come up. Under Message card, change Show it from Whenever no game is on to a time, like Every 2 minutes, to give pictures a turn.";
+const PIC_HELD = "Added, but your message holds the board between games, so the picture won't come up. Under Message between games, change Show it from Whenever no game is on to a time, like Every 2 minutes, to give pictures a turn.";
 
 const LIST = "http://192.168.1.5/names.txt";
 for (const [what, state, note] of [
@@ -5287,7 +5287,7 @@ test("a message and a list address that are both full still save", async ({ page
   await page.locator("#msgUrl").fill(url);
   await page.locator("#msgEvery").selectOption("0");
   await page.locator("#msgSave").click();
-  await expect(page.locator("#toast")).toHaveText("Message card saved");
+  await expect(page.locator("#toast")).toHaveText("Message saved");
   const st = await deviceState(request);
   expect([st.msg, st.msgurl, st.msgevery]).toEqual([msg, url, 0]);
   await expect(page.locator("#msgText")).toHaveValue(msg);
@@ -5317,7 +5317,7 @@ test("a message card the panel never got isn't called saved, and what was typed 
   await reset(request, { msg: "Old text" });
   await page.locator("#msgSave").click();
   await expectSet(request, { msg: "Wings $5 till 7", msgurl: "https://example.com/names.txt", msgevery: "0" });
-  await expect(page.locator("#toast")).toHaveText("Message card saved");
+  await expect(page.locator("#toast")).toHaveText("Message saved");
 
   // Clear, not taken: the card is still on, so its text comes back
   await reset(request, { msg: "Wings $5 till 7" }, ["set"]);
@@ -7620,7 +7620,7 @@ test("setup opens by itself on a panel not set up yet, and from Run setup after 
   await expect(page.locator(".wizcard b")).toHaveText(["Quick start", "Make it yours"]);
   await expect(page.locator(".wizcard .wiztime")).toHaveText(["About 1 minute", "About 3 minutes"]);
   await expect(page.locator("#wizBody .hint")).toHaveText(
-    "Either way, everything can be changed later, and this setup can be run again from Setup on the Device tab.");
+    "Either way, everything can be changed later, and you can run this setup again from the Device tab.");
   // Skip setup on Welcome closes it and sends nothing.
   await page.locator("#wizSkip").click();
   await expect(page.locator("#wiz")).toBeHidden();
@@ -7896,7 +7896,7 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
   await expectSet(request, { nightstart: "22:00" });
   await slide(page.locator("#wizNightLevel"), 40);
   await expectSet(request, { nightlevel: "40" });
-  await page.getByRole("radio", { name: "Off" }).click();
+  await page.getByRole("radio", { name: "Go dark" }).click();
   await expectSet(request, { nightscreen: "0" });
   await expect(page.locator("#wizNightLevelRow")).toBeHidden();
   await expect(page.locator("#wizBody > .hint")).toHaveText("A game of yours that runs late stays at full brightness until it ends.");

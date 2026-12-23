@@ -224,3 +224,32 @@ test("Refresh says so on its button", async ({ page, request }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Refresh scores" })).toHaveText("Refresh");
 });
+
+test("the lists say what a page of switches is set to before it is ever opened", async ({ page, request }) => {
+  const line = { down: false, count: false, match: false, play: false, odds: false, leaders: false, scores: false };
+  const now = (id) => page.locator("#row-" + id + " .rv");
+  const nfl = { favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }], mode: 4 };
+  await reset(request, { ...nfl, ...line, play: true, f1scenes: "track", f1moments: false });
+  await page.goto("/#display");
+  await expect(now("display-line")).toHaveText("Last play");
+  await page.goto("/#teams");
+  await expect(now("teams-f1")).toHaveText("Track map");
+  // More than one says how many, and what a football panel can't use isn't counted.
+  await reset(request, { ...nfl, ...line, play: true, odds: true, count: true });
+  await page.goto("/#display");
+  await page.reload();
+  await expect(now("display-line")).toHaveText("2 on");
+  await reset(request, { ...nfl, ...line });
+  await page.reload();
+  await expect(now("display-line")).toHaveText("Off");
+  // A visit to the page and back leaves the words as they were.
+  await page.locator("#row-display-line").click();
+  await page.getByRole("switch", { name: "Last play" }).click();
+  await page.goto("/#display");
+  await expect(now("display-line")).toHaveText("Last play");
+  // Four modules draw F1 one way at a time: the list names it.
+  await reset(request, { ...nfl, panels: 4, rows: 1, f1look: 1 });
+  await page.goto("/#teams");
+  await page.reload();
+  await expect(now("teams-f1")).toHaveText("Big track");
+});
