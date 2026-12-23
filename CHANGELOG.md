@@ -39,6 +39,10 @@ through `update_important` in the panel's state.
 
 The device page is new, with a live picture of your panel you can tap to change it. The panel also keeps score of your own games, like cornhole, shows two or four live games at once, and teams up with your other panels.
 
+### ⚠️ Heads up
+
+- 🛡️ Websites open in your browser can't reach the panel anymore. If you open it at a name from your router with a dot in it, like `scoreboard.lan`, use its IP address or its `gameday-xxxxxx.local` name instead. One-word names like `scoreboard` still work
+
 ### ✨ New
 
 - 📱 The device page is new: **Home** opens on a live picture of your panel, and tapping a team, the clock or the bottom line opens its settings. Everything else is in short lists on **Teams**, **Display** and **Device**, with **Find a setting** to search them
