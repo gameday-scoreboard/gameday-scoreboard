@@ -3,6 +3,7 @@
 // the same one tests/web/mock_device.py checks itself against.
 #include <ArduinoJson.h>
 
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -923,6 +924,16 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["takeover"] = s.wake.notake == 0;
 }
 
+// Read from the switches' own text, so a league that is on and has lost its
+// row still counts as one the build should have.
+bool switched_off(const std::string &key) {
+  static const std::string switches = slurp("../components/gameday/league_switches.h");
+  std::string name = key;
+  for (char &c : name)
+    c = (char) toupper((unsigned char) c);
+  return switches.find("#define LEAGUE_" + name + "() 0") != std::string::npos;
+}
+
 void test_fixture_cases() {
   JsonDocument fx;
   DeserializationError err = deserializeJson(fx, slurp("fixtures/set_cases.json"));
@@ -983,8 +994,9 @@ void test_fixture_cases() {
       std::string want, have;
       if (e.key() == "live" && e.value() == "every") {
         JsonDocument every;
-        for (League l : no_team_leagues())
-          every.add(league_key(l));
+        for (const char *key : fx["every"].as<JsonArrayConst>())
+          if (!switched_off(key))
+            every.add(key);
         serializeJson(every, want);
       } else {
         serializeJson(e.value(), want);
@@ -1440,6 +1452,11 @@ void test_no_team() {
     }
   }
   SCHECK(game_league_slot(200) == kGameLeagueCount, "an unknown league has no game slot");
+#if !LEAGUE_WCLAX()
+  // The highest number handed out ahead of its row (leagues.h).
+  SCHECK(league_info(League::WCLAX) == nullptr && (size_t) League::WCLAX >= kLeagueCount,
+         "a number with no row is no league and doesn't raise kLeagueCount");
+#endif
   SCHECK(keys(scan_leagues((uint8_t) Mode::LIVE, live_leagues(0, {}))) == keys(no_team_leagues()),
          "Live games with nothing picked reads what the no-team default reads");
   const uint8_t favs = (uint8_t) Mode::FAVORITES;

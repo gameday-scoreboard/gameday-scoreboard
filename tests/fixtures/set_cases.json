@@ -11,8 +11,24 @@
     "tourneys: the tournament rows the panel offers now (tourney.h), [{\"k\": \"bowls\", ...}] as the state lists them;",
     "the firmware works them out from the date. tourney: the one playing, \"\" for none.",
     "favbtn: the places in favs holding a button-only team (playlists.h), as favs[].btn reports them.",
-    "live: \"every\" in expect is every league with games that the build has, in kLeagues order.",
+    "live: \"every\" in expect is the list below without the leagues that league_switches.h has off.",
+    "every: the leagues with games in kLeagues order, written by hand so that a missing or misplaced one fails.",
     "Every key in kSetKeys has a case here and a line in fuzz_set.dict; test_set.cpp fails when one is missing."
+  ],
+  "every": [
+    "nfl",
+    "ncaa",
+    "mlb",
+    "mls",
+    "epl",
+    "nwsl",
+    "nba",
+    "wnba",
+    "mcbb",
+    "wcbb",
+    "nhl",
+    "wcvb",
+    "mchk"
   ],
   "base": {
     "mode": 5, "rotate": 1, "rotsec": 60, "lockon": 15, "release": 30, "collide": 0,

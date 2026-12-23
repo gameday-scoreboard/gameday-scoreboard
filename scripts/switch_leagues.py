@@ -60,7 +60,9 @@ def main(args):
     SWITCHES_H.write_text(switched(text, [a.upper() for a in args[1:]], args[0] == "on"), encoding="utf-8", newline="\n")
     print("on:", " ".join(k for k, v in switches().items() if v), flush=True)
     for script in ("build_home_teams.py", "build_web.py"):
-        subprocess.run([sys.executable, str(SCRIPTS / script)], check=True)
+        if subprocess.run([sys.executable, str(SCRIPTS / script)]).returncode:
+            raise SystemExit(f"\n{script} stopped, and the switches are already changed. Fix what it names (a school "
+                             "with no state needs a `college` line in scripts/home_metros.txt), then run this again.")
 
 
 if __name__ == "__main__":

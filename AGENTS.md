@@ -135,7 +135,8 @@ people; this file is the short version.
 - `components/gameday/league_switches.h` says which leagues a build has. A
   new league merges switched off: its row in `leagues.h`, its teams, its
   metros and its row in `app.js` are all in the source, and an owner build
-  has none of it. Its own code goes inside `#if LEAGUE_X()` in C++ and
+  has none of it. If it has games, add its key to `every` in
+  `tests/fixtures/set_cases.json` too. Its own code goes inside `#if LEAGUE_X()` in C++ and
   `// #if X` to `// #endif` in `app.js`, its own tests inside
   `#if LEAGUE_X()`. CI builds and tests with every league on as well, on
   each pull request. To do the same here, run
