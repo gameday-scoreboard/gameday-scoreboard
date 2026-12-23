@@ -61,6 +61,7 @@
 #include "golf_page.h"
 #include "games_feed.h"
 #include "ufc_moment.h"
+#include "ufc_column.h"
 #include "ufc_page.h"
 #include "ufc_week.h"
 #include "fx_kept.h"
@@ -773,7 +774,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool ufc_pinned() const { return this->ufc_.prefs.pinned != 0; }
   void set_ufc_pinned(bool pinned);
   // What the UFC page draws now (ufc_page.h), into its canvas. Main loop only.
-  void ufc_draw(::espn::UfcCanvas &c);
+  void ufc_draw(const ::espn::UfcCanvas &screen);
   // F1, Golf and UFC on the Scoreboard (sport_turn.h): gameday-common.yaml
   // hands over how to put a sport's page up, or the board's page back
   // (SportUp::NONE), and whether the board's page is the one on the screen.
@@ -1660,7 +1661,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool wx_fahrenheit_() const;
   std::string wx_country_() const;
   // The kickoff forecast (weather.h): the board's next game's, when ESPN's
-  // event has none, from Open-Meteo for the hour of the kickoff at the
+  // event has none, for the hour of the kickoff at the
   // venue's city. The forecasts and venues read lately are kept (WxKicks, in
   // PSRAM, main loop only), so Favorite teams' cards don't each read again as
   // they turn. One backoff for all of them.
@@ -1673,7 +1674,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t kick_backoff_ms_{0};
   ::espn::Backoff kick_fail_;
   int kick_status_{-1};        // the last read's HTTP status, 0 no answer, -1 none yet
-  uint8_t kick_due_();  // 3 looks the venue up, 4 reads the hour, 0 nothing due
+  uint8_t kick_due_();  // the Job's need_wx: 3, 4, 9 or 10 (WxKicks::due), 0 nothing due
   void start_kick_job_(uint8_t kind);
   void apply_kick_job_();
   // The board's forecast for the next game: f's kick_ fields and the
@@ -1911,10 +1912,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::UfcTape tape[2];   // red's and blue's, read on fight day (ufc_week.h)
     ::espn::UfcResult result;  // how a bout ended, the last one read
     ::espn::UfcSplash splash;  // and the last splash played
+    ::espn::UfcMethods methods;  // how each bout read so far ended, for the side column
     PrefsUfc prefs{};
     ESPPreferenceObject pref;
     lv_obj_t *canvas{nullptr};
-    bool big_tried{false};  // a screen-sized picture for the strip or the square was asked for (ufc_frame_)
+    bool big_tried{false};  // a screen-sized picture was asked for (ufc_canvas_)
     // Each row's hash of the last frame, so only the rows that changed are
     // sent to the panel (frame_rows.h). Main loop only.
     ::espn::FrameRows rows;
@@ -2524,8 +2526,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // 3 looks the next game's venue up, 4 reads its kickoff hour, 5 guesses
     // the town from the panel's internet address, 6 reads the weather
     // stations' reports, 7 looks the town up with the National Weather
-    // Service, 8 reads its forecast (nws.h), on this task so it never runs
-    // alongside an ESPN read.
+    // Service, 8 reads its forecast (nws.h), 9 and 10 the same for a kickoff
+    // hour at the venue, on this task so it never runs alongside an ESPN read.
     uint8_t need_wx{0};
     std::string wx_url;
     std::string wx_town;  // the town the lookup is for

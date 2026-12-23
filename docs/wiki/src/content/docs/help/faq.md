@@ -15,6 +15,22 @@ To keep the board busy, add favorites from leagues that are in season, or switch
 
 Yes. Between seasons it shows the clock above, with your team's next game when ESPN has one. You can also show the clock page any time: set **Showing** under the board on the device page's Home tab. See [Brightness and the clock](/using/brightness-and-clock/).
 
+## My team is playing. Why does it still show the clock?
+
+**Showing** is set to another page. A page you pick there, like **Clock**, **Effects** or **Smart board**, stays up until somebody picks another, even while your team is playing. To go back, open the app or the device page, and on the Home tab set **Showing** to **Scoreboard**.
+
+To have a clock or an effect only between games, leave **Showing** on **Scoreboard** and set **After the game** on the Display tab instead. See [Showing](/using/brightness-and-clock/#showing-the-scoreboard-or-the-clock).
+
+## Which leagues does it cover?
+
+The NFL, college football, MLB, the NBA, the WNBA, men's and women's college basketball, women's college volleyball, the NHL, men's college hockey, MLS, the Premier League, the NWSL, the PGA Tour, the LPGA, the DP World Tour, Formula 1 and UFC. See [Pick your team](/get-started/pick-your-team/) for which teams each one has.
+
+It doesn't cover high school or minor league teams, Division II, Division III or NAIA colleges, FCS football teams, cricket, or soccer leagues other than those three.
+
+## How big is it?
+
+About 326 mm wide, 166 mm tall and 37 mm deep (12.8 x 6.5 x 1.5 inches), with the case.
+
 ## Can it show 24-hour time?
 
 No. Every time on the panel is 12-hour, like **7:05 PM**: the clock, kickoff times and the rest. There's no 24-hour setting, even with a UK, Central Europe or Australia timezone. See [The Clock page](/using/brightness-and-clock/#the-clock-page).
@@ -32,6 +48,12 @@ The panel is made for indoor use. Keep it, its controller and its power supply o
 Yes. The Game Day app is for Android too, and you don't need the app at all. Set the panel up from any phone or laptop through its own hotspot. While the panel shows **Scan to set up**, join the Wi-Fi network it names, like `Game Day 2f6a70`, and a setup page opens. Pick your Wi-Fi network, enter the password and save.
 
 Once it's on your Wi-Fi, the setup page's **Open my scoreboard** button, or the QR code the panel shows, opens the panel's device page in your browser. Pick your team there and change everything the app would. See [Set up your panel](/get-started/setup/) and [The Game Day app](/get-started/the-app/).
+
+## My school's network asks for a MAC address. Where do I find it?
+
+Set the scoreboard up at home first, then open your router's list of connected devices and look for its name, like `gameday-2f6a70`. The MAC address is next to it. The six characters in the name are the last six of the MAC address, so you can check you have the right one. If you use Home Assistant, it's on the scoreboard's device page there too.
+
+The scoreboard can't join Wi-Fi that asks for a username as well as a password, or that wants you to sign in on a web page. Ask the school whether it can register the scoreboard on a network that doesn't need either.
 
 ## Does it need Home Assistant?
 
