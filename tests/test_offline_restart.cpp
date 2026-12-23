@@ -35,7 +35,7 @@ static const char *name(OfflineStep s) {
 }
 
 // Off Wi-Fi with a saved network, on it once this boot, nothing holding it.
-static OfflineFacts outage() { return {false, true, true, false, false, false}; }
+static OfflineFacts outage() { return {false, true, true, false, false, false, false}; }
 
 // A panel ticking along, the way the YAML keeps the count between ticks.
 struct Panel {
@@ -61,32 +61,35 @@ int main() {
   // One tick: each set of facts and the count so far against what it gives.
   struct Row {
     const char *what;
-    OfflineFacts facts;  // connected, has_network, ever_connected, switching, app, pressed
+    OfflineFacts facts;  // connected, has_network, ever_connected, switching, app, pressed, hotspot
     int seconds;
     OfflineStep step;
     int counted;
     int kept;
   };
   const Row rows[] = {
-      {"off Wi-Fi: the first 10 s", {false, true, true, false, false, false}, 0, OfflineStep::COUNT, 10, 10},
-      {"off Wi-Fi: 40 s on to 50", {false, true, true, false, false, false}, 40, OfflineStep::COUNT, 50, 50},
-      {"off Wi-Fi: a minute in is not yet", {false, true, true, false, false, false}, 50, OfflineStep::COUNT, 60, 60},
-      {"off Wi-Fi: 80 s on to 90 restarts", {false, true, true, false, false, false}, 80, OfflineStep::RESTART, 90, 0},
-      {"a count past 90 s still restarts", {false, true, true, false, false, false}, 100, OfflineStep::RESTART, 110, 0},
-      {"back on Wi-Fi starts over", {true, true, true, false, false, false}, 50, OfflineStep::CLEAR, 0, 0},
-      {"on Wi-Fi wins over the app", {true, true, true, false, true, false}, 30, OfflineStep::CLEAR, 0, 0},
-      {"no saved network never counts", {false, false, true, false, false, false}, 50, OfflineStep::CLEAR, 0, 0},
-      {"no saved network and never on it", {false, false, false, false, false, false}, 0, OfflineStep::CLEAR, 0, 0},
-      {"not on its network yet this boot never counts", {false, true, false, false, false, false}, 50, OfflineStep::CLEAR, 0, 0},
-      {"not on it yet, with the app, is not an app hold", {false, true, false, false, true, false}, 30, OfflineStep::CLEAR, 0, 0},
-      {"a network switch running holds it", {false, true, true, true, false, false}, 50, OfflineStep::CLEAR, 0, 0},
-      {"a switch wins over the app", {false, true, true, true, true, false}, 50, OfflineStep::CLEAR, 0, 0},
-      {"the app holds it and starts over", {false, true, true, false, true, false}, 50, OfflineStep::SETUP_HOLD, 0, 0},
-      {"the app holds it from 0 too", {false, true, true, false, true, false}, 0, OfflineStep::SETUP_HOLD, 0, 0},
-      {"a press holds it on the tick that would restart", {false, true, true, false, false, true}, 80, OfflineStep::SETUP_HOLD, 0, 0},
-      {"a press and the app hold it", {false, true, true, false, true, true}, 40, OfflineStep::SETUP_HOLD, 0, 0},
-      {"back on Wi-Fi wins over a press", {true, true, true, false, false, true}, 40, OfflineStep::CLEAR, 0, 0},
-      {"a press on a panel not on its network yet is not a hold", {false, true, false, false, false, true}, 0, OfflineStep::CLEAR, 0, 0},
+      {"off Wi-Fi: the first 10 s", {false, true, true, false, false, false, false}, 0, OfflineStep::COUNT, 10, 10},
+      {"off Wi-Fi: 40 s on to 50", {false, true, true, false, false, false, false}, 40, OfflineStep::COUNT, 50, 50},
+      {"off Wi-Fi: a minute in is not yet", {false, true, true, false, false, false, false}, 50, OfflineStep::COUNT, 60, 60},
+      {"off Wi-Fi: 80 s on to 90 restarts", {false, true, true, false, false, false, false}, 80, OfflineStep::RESTART, 90, 0},
+      {"a count past 90 s still restarts", {false, true, true, false, false, false, false}, 100, OfflineStep::RESTART, 110, 0},
+      {"back on Wi-Fi starts over", {true, true, true, false, false, false, false}, 50, OfflineStep::CLEAR, 0, 0},
+      {"on Wi-Fi wins over the app", {true, true, true, false, true, false, false}, 30, OfflineStep::CLEAR, 0, 0},
+      {"no saved network never counts", {false, false, true, false, false, false, false}, 50, OfflineStep::CLEAR, 0, 0},
+      {"no saved network and never on it", {false, false, false, false, false, false, false}, 0, OfflineStep::CLEAR, 0, 0},
+      {"not on its network yet this boot never counts", {false, true, false, false, false, false, false}, 50, OfflineStep::CLEAR, 0, 0},
+      {"not on it yet, with the app, is not an app hold", {false, true, false, false, true, false, false}, 30, OfflineStep::CLEAR, 0, 0},
+      {"a network switch running holds it", {false, true, true, true, false, false, false}, 50, OfflineStep::CLEAR, 0, 0},
+      {"a switch wins over the app", {false, true, true, true, true, false, false}, 50, OfflineStep::CLEAR, 0, 0},
+      {"the app holds it and starts over", {false, true, true, false, true, false, false}, 50, OfflineStep::SETUP_HOLD, 0, 0},
+      {"the app holds it from 0 too", {false, true, true, false, true, false, false}, 0, OfflineStep::SETUP_HOLD, 0, 0},
+      {"a press holds it on the tick that would restart", {false, true, true, false, false, true, false}, 80, OfflineStep::SETUP_HOLD, 0, 0},
+      {"a press and the app hold it", {false, true, true, false, true, true, false}, 40, OfflineStep::SETUP_HOLD, 0, 0},
+      {"back on Wi-Fi wins over a press", {true, true, true, false, false, true, false}, 40, OfflineStep::CLEAR, 0, 0},
+      {"a phone on the hotspot holds it on the tick that would restart", {false, true, true, false, false, false, true}, 80, OfflineStep::SETUP_HOLD, 0, 0},
+      {"back on Wi-Fi wins over the hotspot", {true, true, true, false, false, false, true}, 40, OfflineStep::CLEAR, 0, 0},
+      {"no saved network, with a phone on the hotspot, never counts", {false, false, true, false, false, false, true}, 50, OfflineStep::CLEAR, 0, 0},
+      {"a press on a panel not on its network yet is not a hold", {false, true, false, false, false, true, false}, 0, OfflineStep::CLEAR, 0, 0},
   };
   for (const Row &r : rows) {
     const OfflineTick t = offline_tick(r.facts, r.seconds);
@@ -119,7 +122,7 @@ int main() {
     check(!after.run(f, 20 * 60), "20 more minutes off Wi-Fi after the restart: no second restart");
     check(after.restarts == 0 && after.seconds == 0, "and nothing counted");
     // The router comes back, the panel joins, and a later outage is a new one.
-    after.tick({true, true, true, false, false, false});
+    after.tick({true, true, true, false, false, false, false});
     check(after.run(outage(), 90) && after.restarts == 1, "a new outage later this boot gets its own restart");
   }
   {
@@ -133,7 +136,7 @@ int main() {
   {
     // A fresh panel, or setup after "Reset Wi-Fi": no saved network, no restart.
     Panel p;
-    check(!p.run({false, false, false, false, false, false}, 30 * 60), "setup mode with no saved network: no restart");
+    check(!p.run({false, false, false, false, false, false, false}, 30 * 60), "setup mode with no saved network: no restart");
   }
   {
     // The app connects 40 s in: no restart while it stays, and the 90 s
@@ -165,7 +168,7 @@ int main() {
     // between rounds with Bluetooth on), and the panel is on by about 75 s.
     Panel p;
     check(!p.run(outage(), 70), "70 s off, waiting on ESPHome's next try: no restart");
-    p.tick({true, true, true, false, false, false});
+    p.tick({true, true, true, false, false, false, false});
     check(p.restarts == 0 && p.seconds == 0, "back on at 80 s: no restart, the count at 0");
   }
   {
@@ -181,6 +184,21 @@ int main() {
     check(p.seconds == 0, "the press left the count at 0");
     check(!p.run(outage(), 80), "80 s after the press ran out: not yet");
     check(p.tick(outage()).step == OfflineStep::RESTART, "90 s after the press ran out: restart");
+  }
+  {
+    // Without the app: pressed 50 s in, on the hotspot at about 100 s (it
+    // comes up at 90) and still typing when the 3 minutes run out. No restart
+    // until the phone has been gone a full 90 s.
+    OfflineFacts press = outage(), both = outage(), phone = outage();
+    press.pressed = true;
+    both.pressed = both.hotspot = true;
+    phone.hotspot = true;
+    Panel p;
+    p.run(outage(), 50);
+    check(!p.run(press, 50) && !p.run(both, 130), "the 3 minutes, on the hotspot for most of them: no restart");
+    check(!p.run(phone, 5 * 60), "5 more minutes on the hotspot after the press ran out: no restart");
+    check(!p.run(outage(), 80), "80 s after the phone left: not yet");
+    check(p.tick(outage()).step == OfflineStep::RESTART, "90 s after the phone left: restart");
   }
   {
     // Pressed, then the app connects and leaves after the 3 minutes: held
@@ -209,7 +227,7 @@ int main() {
     // Back on Wi-Fi resets it: a drop of 80 s, back on, another 80 s off.
     Panel p;
     check(!p.run(outage(), 80), "80 s off: not yet");
-    p.tick({true, true, true, false, false, false});
+    p.tick({true, true, true, false, false, false, false});
     check(p.seconds == 0, "back on Wi-Fi: the count is 0");
     check(!p.run(outage(), 80), "another 80 s off counts from 0: no restart");
   }

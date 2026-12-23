@@ -626,7 +626,8 @@ script:
   # way nothing else recovers from. ESPHome's own reboot_timeout is off
   # (wifi: above), so restart from here 90 seconds into an outage. When that
   # holds off (no saved network, not on it yet this boot, a network switch, the
-  # app over Bluetooth, a press of the top button with setup open) is in
+  # app over Bluetooth, a press of the top button with setup open, a phone on
+  # the panel's hotspot) is in
   # components/gameday/offline_restart.h, with its table test in
   # tests/test_offline_restart.cpp.
   #
@@ -659,10 +660,14 @@ script:
                      esp32_ble_server::global_ble_server->get_connected_client_count() > 0);
                 facts.pressed = improv_ble::global_improv_component != nullptr &&
                                 improv_ble::global_improv_component->press_open(millis());
+                wifi_sta_list_t hotspot{};
+                facts.hotspot = esp_wifi_ap_get_sta_list(&hotspot) == ESP_OK && hotspot.num > 0;
                 const espn::OfflineTick tick = espn::offline_tick(facts, id(gd_offline_seconds));
                 if (tick.step == espn::OfflineStep::SETUP_HOLD && id(gd_offline_seconds) > 0)
                   ESP_LOGI("wifi", "%s, holding the offline restart",
-                           facts.app ? "App connected" : "Top button pressed, setup open");
+                           facts.app       ? "App connected"
+                           : facts.hotspot ? "A phone is on the hotspot"
+                                           : "Top button pressed, setup open");
                 if (tick.step == espn::OfflineStep::COUNT || tick.step == espn::OfflineStep::RESTART)
                   ESP_LOGW("wifi", "Offline for %d s", tick.counted);
                 id(gd_offline_seconds) = tick.kept();

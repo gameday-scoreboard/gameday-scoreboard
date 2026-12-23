@@ -246,7 +246,7 @@ Moving the panel to a new network while the old one still works, or the app can'
 
 If the app hands the panel a wrong password while it's in an outage, the panel goes back to the network it had. Without the app, join the panel's **Game Day** hotspot as above. It comes up within a few minutes of the panel losing Wi-Fi. Press the top button first: the screen then shows the hotspot's password. The password is new each time the panel loses its Wi-Fi, so if your phone remembers the hotspot from last time and can't join, forget that network on the phone and join again with the password on the screen.
 
-A panel that can't get back on its Wi-Fi restarts itself once, 90 seconds into the outage, and not again however long the outage lasts. It never does that while you're connected to it from the app, or in the 3 minutes after you press the top button.
+A panel that can't get back on its Wi-Fi restarts itself once, 90 seconds into the outage, and not again however long the outage lasts. It never does that while you're connected to it from the app or on its hotspot, or in the 3 minutes after you press the top button.
 
 ### If the top button doesn't work
 

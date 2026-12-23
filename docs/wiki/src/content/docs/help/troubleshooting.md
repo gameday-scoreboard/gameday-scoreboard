@@ -53,7 +53,7 @@ If you changed your router or your Wi-Fi password, open the Game Day app and giv
 On iPhone and Android, the app's Home tab says the same, with **Fix**, which walks you through it. See [A panel that lost its Wi-Fi](/get-started/the-app/#a-panel-that-lost-its-wi-fi).
 :::
 
-**Why:** the panel says so when it has been off its network for more than about 10 seconds. It turns Bluetooth back on so the app can reach it, and restarts itself once, 90 seconds into the outage. Pressing the top button holds that restart off for 3 minutes, so you have time to connect.
+**Why:** the panel says so when it has been off its network for more than about 10 seconds. It turns Bluetooth back on so the app can reach it, and restarts itself once, 90 seconds into the outage. Pressing the top button holds that restart off for 3 minutes, so you have time to connect, and it stays off while your phone is connected.
 
 Right after a power cut, the panel says **Waiting for** your network and **Power cut? Routers take a few minutes to start** instead, while your router starts. Wait. The panel joins by itself once the router is back, and only says **Lost Wi-Fi** if it still can't after 3 minutes.
 

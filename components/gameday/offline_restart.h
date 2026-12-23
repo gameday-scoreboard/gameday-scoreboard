@@ -28,7 +28,10 @@
 // picking a network or typing a password. So does a press of the top button
 // for as long as it keeps setup open (3 minutes, authorized_duration): a
 // restart then would close setup on an owner still getting their phone out,
-// who would have to press again.
+// who would have to press again. And so does a phone on the panel's hotspot,
+// which comes up 90 s into an outage: an owner without the app is on its setup
+// page, and a restart takes the page away and gives the hotspot a new password
+// (components/saved_networks/hotspot_key.h).
 //
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 
@@ -46,11 +49,12 @@ struct OfflineFacts {
   bool switching;       // a switch to another network is running
   bool app;             // the app is connected over Bluetooth or handing over a network
   bool pressed;         // a press of the top button has setup open
+  bool hotspot;         // a phone is on the panel's hotspot
 };
 
 enum class OfflineStep : uint8_t {
   CLEAR,       // nothing to count: the count goes back to 0
-  SETUP_HOLD,  // the app or a press holds it: the count goes back to 0
+  SETUP_HOLD,  // the app, a press or a phone on the hotspot holds it: the count goes back to 0
   COUNT,       // another 10 s off Wi-Fi, short of OFFLINE_RESTART_S
   RESTART,     // OFFLINE_RESTART_S off Wi-Fi: restart
 };
@@ -67,7 +71,7 @@ struct OfflineTick {
 inline OfflineTick offline_tick(const OfflineFacts &f, int seconds) {
   if (f.connected || !f.has_network || !f.ever_connected || f.switching)
     return {OfflineStep::CLEAR, 0};
-  if (f.app || f.pressed)
+  if (f.app || f.pressed || f.hotspot)
     return {OfflineStep::SETUP_HOLD, 0};
   const int counted = seconds + OFFLINE_TICK_S;
   return {counted >= OFFLINE_RESTART_S ? OfflineStep::RESTART : OfflineStep::COUNT, counted};
