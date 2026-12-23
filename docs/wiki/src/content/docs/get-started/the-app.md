@@ -340,6 +340,10 @@ On iPhone and Android, **Display** has a **Weather** section after **Between gam
 On iPhone, a town you type and leave without tapping **Look up** isn't sent, and the box goes back to the panel's town. Tap **Look up**, or **search** on the keyboard, to send it.
 :::
 
+:::note[Coming in the next app update]
+On iPhone, the line that says when the forecast was last read also says whose forecast it is, like **Forecast from the National Weather Service** for a town in the US (see [Where the forecast comes from](/using/weather/#where-the-forecast-comes-from)). It shows once the panel runs firmware that reads the National Weather Service.
+:::
+
 In both apps, the **Weather** section also has the device page's **Degrees**: **Auto**, **Fahrenheit (°F)** or **Celsius (°C)** (see [Fahrenheit or Celsius](/using/weather/#fahrenheit-or-celsius)). Before an outdoor game, the game on the Board also shows the forecast for kickoff under its start time, like "Forecast 57°F, Partly Cloudy", when the panel has one. Both show once the panel runs firmware with them.
 
 :::note[Coming in the next app update]
