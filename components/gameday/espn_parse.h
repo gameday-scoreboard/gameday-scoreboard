@@ -534,6 +534,10 @@ std::string basketball_tidy_play(const GameSnapshot &s, const std::string &play)
 // (favs > 0) only once every favorite's team read has answered (`read` of
 // them): one answered favorite says nothing of the others.
 inline bool no_game_said(size_t favs, size_t read, bool team_said) { return favs > 0 ? read == favs : team_said; }
+// The first moment of 2019, UTC. The clock starts at 1970 with the panel, so
+// a time before this one means nothing has set it: the year ESPTime's
+// is_valid() asks for too.
+constexpr int64_t kClockSetEpoch = 1546300800;
 // How long after joining Wi-Fi a panel with no clock says "Getting ready".
 // A time server answers in a second or two, and ESPN's Date header is read
 // 5 s after joining; past this, neither has answered.

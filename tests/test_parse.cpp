@@ -2099,6 +2099,7 @@ static void test_no_game_text() {
   CHECK_EQ(no_game_text(true, false, false, 0, false, 600000), std::string(""));
   CHECK_EQ(no_game_text(true, false, false, 1, false, 600000), std::string("Can't reach ESPN"));
   CHECK_EQ(no_game_text(true, true, false, 3, false, 600000), std::string(""));
+  CHECK_EQ(kClockSetEpoch, parse_iso8601_z("2019-01-01T00:00:00Z"));
   CHECK(!clock_late(true, 600000));
   CHECK(!clock_late(false, 29999));
   CHECK(clock_late(false, 30000));
