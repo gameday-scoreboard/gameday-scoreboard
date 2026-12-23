@@ -878,6 +878,41 @@ static void test_second_series() {
   StrSource ls(late);
   F1Status st;
   CHECK(parse_f1_status_from(ls, st) && st.lap == 267);
+  // Its cars count laps past 250, and a car that stops there is out
+  const std::string laps =
+      "{\"splits\":{\"categories\":[{\"stats\":[{\"name\":\"lapsCompleted\",\"value\":266.0}]}]}}";
+  StrSource lp(laps);
+  F1Stat x;
+  CHECK(parse_f1_stat_from(lp, x) && x.laps == 266);
+  F1Race r;
+  f1_begin(r, 1, F1Kind::RACE);
+  F1Order o;
+  o.n = 2;
+  for (uint8_t i = 0; i < 2; i++) {
+    o.e[i].id = i + 1;
+    o.e[i].order = i + 1;
+  }
+  f1_apply_order(r, o, nullptr, 1000);
+  r.state = F1State::IN;
+  r.lap = 267;
+  CHECK_EQ((int) f1_leader_laps(r), 266);
+  f1_apply_stat(r, 1, x, 1000);
+  f1_apply_stat(r, 2, x, 1000);
+  CHECK_EQ((int) f1_leader_laps(r), 266);
+  CHECK(!r.car[0].out && !r.car[1].out && r.car[1].down == 0);
+  r.lap = 267 + kF1OutLaps;
+  F1Stat lead = x;
+  lead.laps = 266 + kF1OutLaps;
+  f1_apply_stat(r, 1, lead, 2000);
+  f1_apply_stat(r, 2, x, 2000);
+  CHECK(!r.car[0].out && r.car[1].out && r.car[1].down == kF1OutLaps);
+  // An id sent as a number keeps all twelve digits
+  const std::string num = "{\"events\":[{\"id\":202602150001,\"name\":\"Daytona 500\",\"competitions\":[{\"id\":202602150002,"
+                          "\"date\":\"2026-02-15T18:30Z\",\"status\":{\"type\":{\"state\":\"post\"}}}]}]}";
+  StrSource ns(num);
+  F1Weekend u;
+  CHECK(parse_f1_weekend_from(ns, start, u, kOther));
+  CHECK(u.event == 202602150001ull && u.s[0].comp == 202602150002ull);
 }
 
 // A round's 22 statistics reads each keep their own bit, so every one that
@@ -1417,6 +1452,11 @@ static void test_overtake_rules() {
   // Just inside kF1StaleMs is still the same watch
   std::swap(o.e[2].order, o.e[3].order);
   CHECK_EQ((int) f1_apply_round(late, st, o, &w, 2310000 + kF1StaleMs, 2310000), 0);
+  CHECK_EQ((int) late.nm, 1);
+  f1_pop_moment(late);
+  // A series with slower rounds says how long that is
+  std::swap(o.e[2].order, o.e[3].order);
+  CHECK_EQ((int) f1_apply_round(late, st, o, &w, 5000000 + kF1StaleMs * 2, 5000000, 0, kF1StaleMs * 2), 0);
   CHECK_EQ((int) late.nm, 1);
   // On before the start, the page sees the lights go out
   F1Race early;

@@ -339,7 +339,7 @@ namespace detail {
 inline RacingId racing_id(JsonVariantConst v) {
   if (v.is<const char *>())
     return (RacingId) strtoull(v.as<const char *>(), nullptr, 10);
-  return v | 0u;
+  return v | (RacingId) 0;
 }
 
 inline uint32_t f1_id(JsonVariantConst v) {
@@ -530,7 +530,7 @@ template<typename TInput> bool parse_f1_status(TInput &input, F1Status &out) {
 struct F1Stat {
   int32_t gap_ms{-1};  // gapToLeader (behindTime after the session), -1 when ESPN has none (the leader, a lapped car)
   uint8_t place{0};
-  uint8_t laps{0};  // lapsCompleted
+  uint16_t laps{0};  // lapsCompleted
   int8_t behind{-1};  // behindLaps: laps down, -1 when ESPN has none (a car on the lead lap, some reads of a lapped one)
   uint8_t pits{0};  // pitsTaken
 };
@@ -563,8 +563,8 @@ template<typename TInput> bool parse_f1_stat(TInput &input, F1Stat &out) {
         behind_ms = (int32_t) v;
       else if (!strcmp(name, "place") && v < 100)
         s.place = (uint8_t) v;
-      else if (!strcmp(name, "lapsCompleted") && v < 250)
-        s.laps = (uint8_t) v;
+      else if (!strcmp(name, "lapsCompleted") && v < 1000)
+        s.laps = (uint16_t) v;
       else if (!strcmp(name, "behindLaps") && v < 100)
         s.behind = (int8_t) v;
       else if (!strcmp(name, "pitsTaken") && v < 100)
@@ -597,9 +597,9 @@ struct F1Car {
   uint32_t stat_ms{0};  // millis() of the last read, 0 for never
   int32_t gap_ms{-1};
   uint8_t place{0};
-  uint8_t laps{0};
+  uint16_t laps{0};
   uint8_t pits{0};
-  uint8_t laps_lap{0};  // the race's lap when `laps` last moved
+  uint16_t laps_lap{0};  // the race's lap when `laps` last moved
   uint8_t down{0};      // laps down as of this car's last read (f1_laps_down)
   bool out{false};
 };
@@ -690,10 +690,10 @@ inline void f1_begin(F1Race &r, RacingId comp, F1Kind kind) {
 }
 
 // The leader's laps done: its statistics when read, else the lap it is on less one.
-inline uint8_t f1_leader_laps(const F1Race &r) {
+inline uint16_t f1_leader_laps(const F1Race &r) {
   if (r.n > 0 && r.car[0].stat_ms != 0 && r.car[0].laps > 0)
     return r.car[0].laps;
-  return r.lap > 0 ? (uint8_t) (r.lap - 1) : 0;
+  return r.lap > 0 ? (uint16_t) (r.lap - 1) : 0;
 }
 
 // The gap the page may show for car i, in ms; -1 for none. ESPN's own
@@ -880,11 +880,11 @@ inline void f1_apply_status(F1Race &r, const F1Status &s, uint32_t now_ms) {
 // One round's status and order, the status first so an overtake counts its
 // lap, and the podium of a flag in the round taken from the order. last_ok_ms is when the last round read, 0 for never. A round after a
 // gap (the first since a restart, or the page back after more than
-// kF1StaleMs) compares with a race read long ago or never, so what it would
+// stale_ms, the series' own) compares with a race read long ago or never, so what it would
 // tell already happened: lights out at lap 30, a pass from half an hour ago.
 // It keeps the race and leaves those moments out. Returns how many.
 inline uint8_t f1_apply_round(F1Race &r, const F1Status &s, const F1Order &o, const F1Weekend *w, uint32_t now_ms,
-                              uint32_t last_ok_ms, uint32_t follow = 0) {
+                              uint32_t last_ok_ms, uint32_t follow = 0, uint32_t stale_ms = kF1StaleMs) {
   r.picked = r.n > 0;
   f1_apply_status(r, s, now_ms);
   f1_apply_order(r, o, w, now_ms, follow);
@@ -893,7 +893,7 @@ inline uint8_t f1_apply_round(F1Race &r, const F1Status &s, const F1Order &o, co
     if (r.moment[k].kind == F1MomentKind::FINISH && r.moment[k].at_ms == now_ms)
       for (uint8_t i = 0; i < 3 && i < r.n; i++)
         r.moment[k].podium[i] = r.car[i].id;
-  if (last_ok_ms != 0 && now_ms - last_ok_ms <= kF1StaleMs)
+  if (last_ok_ms != 0 && now_ms - last_ok_ms <= stale_ms)
     return 0;
   const uint8_t left = r.nm;
   r.nm = 0;
@@ -922,8 +922,8 @@ inline void f1_apply_stat(F1Race &r, uint32_t id, const F1Stat &s, uint32_t now_
   c->place = s.place;
   c->laps = s.laps;
   c->pits = s.pits;
-  const uint8_t lead = f1_leader_laps(r);
-  c->down = s.behind >= 0 ? (uint8_t) s.behind : s.laps < lead ? (uint8_t) (lead - s.laps) : 0;
+  const uint16_t lead = f1_leader_laps(r);
+  c->down = s.behind >= 0 ? (uint8_t) s.behind : s.laps < lead ? (uint8_t) std::min(lead - s.laps, 255) : 0;
   const bool stood = f1_racing(r.kind) && r.state == F1State::IN && r.lap >= c->laps_lap + kF1OutLaps &&
                      c->laps + kF1OutLaps <= r.lap;
   c->out = stood || (c->out && !lapped_on);
