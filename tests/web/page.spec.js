@@ -1889,10 +1889,16 @@ test("nothing is saved before the page has read the panel's settings, and no fav
   await expect(page.locator("#modal")).not.toHaveClass(/open/);
   await expect(page.locator("#listAdd")).toBeDisabled();
   await expect(page.locator("#favAdd")).toBeDisabled();
-  // Every other control says why nothing happened.
+  // A switch, a dropdown and a mode button aren't sent either, and the page says why.
   await page.locator('.sw[data-set="today"]').click();
   await expect(page.locator("#toast")).toHaveText(STILL_READING);
   await choose(page.locator("#release"), "300");
+  await tab(page, "board");
+  for (const b of await page.locator("#modes button").all()) {
+    await b.click();
+    await expect(page.locator("#toast")).toHaveText(STILL_READING);
+  }
+  await tab(page, "teams");
 
   release();
   await expect(page.locator("#favCtls .ctl.fav")).toHaveCount(4);
@@ -1906,6 +1912,13 @@ test("nothing is saved before the page has read the panel's settings, and no fav
   const [list, fav] = await sets(request);
   expect(list).toEqual({ lists: "Football=nfl:6;Kids=mlb:13,nba:6;Playlist 3=" });
   expect(fav).toEqual({ favs: "nfl:6,mlb:13,nba:6,nhl:9,nfl:12" });
+  // Read by now, a mode button is saved and says its name.
+  await page.locator("#close").click();
+  await tab(page, "board");
+  await page.locator('#modes button[data-mode="5"]').click();
+  await expect(page.locator("#toast")).toHaveText("Live games");
+  await expect.poll(() => sets(request)).toHaveLength(3);
+  expect((await sets(request))[2]).toEqual({ mode: "5" });
 });
 
 test("a team tapped in the chooser while the panel starts up doesn't replace the favorites", async ({ page, request }) => {

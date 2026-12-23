@@ -1307,8 +1307,10 @@ const homeColleges = (state) => {
     if (!settingsRead()) {
       toast("Still reading the panel's settings. Try again in a moment.");
       // The box gives up the focus, so the read puts the panel's value in it.
+      // The cards with a signature forget it, or they'd skip that redraw.
       const box = focusedBox();
       if (box) box.blur();
+      listSig = fxSig = remoteSig = "";
       return Promise.resolve(false);
     }
     const from = document.activeElement;
@@ -1702,8 +1704,8 @@ const homeColleges = (state) => {
     b.onclick = () => {
       const cur = S ? String(S.mode || 0) : "";
       if (cur === b.dataset.mode || (b.dataset.mode === "5" && isLive(cur))) return;
-      setGD({ mode: b.dataset.mode });
-      toast(b.firstChild.textContent);  // the name, not its line underneath
+      const name = b.firstChild.textContent;  // not its line underneath
+      setGD({ mode: b.dataset.mode }).then((ok) => { if (ok) toast(name); });
     };
   });
   // Switch every's steps, in seconds (startup.h kRotateSecondSteps, then 1 to 30 minutes).
@@ -1811,8 +1813,7 @@ const homeColleges = (state) => {
   const noFavs = () => !(S.favs || []).some((t) => t && t.id && !t.btn);
   const everyAuto = () => liveAuto() && noFavs();
   $("#liveAuto").onclick = () => {
-    setGD({ live: "" });
-    toast("Leagues follow your favorites");
+    setGD({ live: "" }).then((ok) => { if (ok) toast("Leagues follow your favorites"); });
   };
   const everyText = (s) => (s < 60 ? s + " seconds" : s > 60 ? s / 60 + " minutes" : "minute");
   const renderLiveBar = () => {
