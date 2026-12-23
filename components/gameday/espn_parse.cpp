@@ -375,13 +375,13 @@ bool parse_champ_road(ByteSource &in, Champ &c) {
   for (JsonObjectConst e : doc["events"].as<JsonArrayConst>()) {
     JsonObjectConst game = e["competitions"][0];
     ChampGame g;
-    g.at = parse_iso8601_z(detail::str_or_empty(e["date"]));
+    g.at = parse_iso8601_z(e["date"].as<const char *>());
     // Under two months from the first round to the title in both leagues
     if (!(game["status"]["type"]["completed"] | false) || g.at >= c.kickoff || g.at < c.kickoff - 60 * 86400)
       continue;
     bool won = false;
     for (JsonObjectConst s : game["competitors"].as<JsonArrayConst>()) {
-      const uint32_t id = (uint32_t) atol(detail::str_or_empty(s["team"]["id"]).c_str());
+      const uint32_t id = (uint32_t) atol(s["team"]["id"] | "0");
       const int16_t score = (int16_t) (s["score"]["value"] | 0.0f);
       if (id == c.id) {
         won = s["winner"] | false;
@@ -389,7 +389,7 @@ bool parse_champ_road(ByteSource &in, Champ &c) {
       } else {
         g.opp_id = id;
         g.them = score;
-        champ_copy(g.opp, sizeof(g.opp), detail::str_or_empty(s["team"]["abbreviation"]).c_str());
+        champ_copy(g.opp, sizeof(g.opp), s["team"]["abbreviation"] | "");
       }
     }
     if (!won || g.opp_id == 0)
