@@ -1009,7 +1009,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void handle_settings_(AsyncWebServerRequest *request);
   // Main loop: an import checked by handle_settings_.
   void apply_settings_(const ::espn::SettingsImport &in);
-  void rebuild_state_(const UpdateFields *f);  // main loop only
+  void rebuild_state_(const UpdateFields *f);  // main loop only; inside a batch, once at its end
   // The state document; sched_backup, when given, gets the sched_backup_ built with it.
   PsString current_state_json_(uint32_t *sched_backup = nullptr);
   // The "health" object, read live on each GET /gameday/state (HTTP task).
@@ -2361,9 +2361,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // settings restore) is still applying its keys (prefs_sync.h). Call after
   // an owner's change.
   void sync_prefs_();
-  // Ends a batch, writing flash once if anything in it was saved.
-  void end_sync_batch_();
-  ::espn::PrefsSyncGate sync_gate_;
+  // Around several changes applied together: ending the outermost batch builds
+  // the state document once and writes flash once, each only if it was asked for.
+  void begin_batch_();
+  void end_batch_();
+  ::espn::PrefsSyncGate sync_gate_;   // the flash write (sync_prefs_)
+  ::espn::PrefsSyncGate state_gate_;  // the state document (rebuild_state_)
   void publish_selects_();
   void apply_timezone_();
   // The team Live games shows when nothing is live: favorite #1, the first
