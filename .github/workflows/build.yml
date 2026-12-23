@@ -767,7 +767,7 @@ jobs:
         uses: ./.github/actions/docker-hub-mirror
       - name: Build firmware
         id: esphome
-        uses: esphome/build-action@v7
+        uses: esphome/build-action@1ea591a88df2ba3f54cdb205620eefea29400d2e # v8.2.0
         with:
           yaml-file: firmware/gameday-waveshare.yaml
           version: ${{ env.ESPHOME_VERSION }}
