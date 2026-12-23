@@ -11641,7 +11641,8 @@ size_t GamedayComponent::strip_leagues_(uint8_t out[::espn::kStripKept]) const {
   }
   size_t n = 0;
   auto add = [&](uint8_t lg) {
-    if (n == ::espn::kStripLeagues || lg >= ::espn::kLeagueCount || ::espn::leaderboard_league((League) lg))
+    if (n == ::espn::kStripLeagues || ::espn::league_info((League) lg) == nullptr ||
+        ::espn::leaderboard_league((League) lg))
       return;
     for (size_t i = 0; i < n; i++)
       if (out[i] == lg)
