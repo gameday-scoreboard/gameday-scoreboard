@@ -688,30 +688,33 @@ build/seeds/.done: build/fuzz_seeds $(wildcard fixtures/*.json) $(wildcard fixtu
 # them, so CI builds them beside the tests.
 fuzz-build: build/fuzz_espn build/fuzz_set build/fuzz_settings build/fuzz_picture build/fuzz_report build/fuzz_preview build/fuzz_networks build/fuzz_feeds build/fuzz_team build/seeds/.done
 
-fuzz: fuzz-build
-	@echo "Fuzzing with $(if $(LIBFUZZER),libFuzzer,fuzz_main.cpp) ($(FUZZ_CXX))"
-	@mkdir -p build/corpus/espn build/corpus/set
-	./build/fuzz_espn $(FUZZ_RUN) -max_len=$(FUZZ_MAX_ESPN) -dict=fuzz_espn.dict build/corpus/espn build/seeds/espn
-	./build/fuzz_set $(FUZZ_RUN) -max_len=$(FUZZ_MAX_SET) -dict=fuzz_set.dict build/corpus/set build/seeds/set
-	@mkdir -p build/corpus/settings build/seeds/settings
-	cp fixtures/api/settings.json build/seeds/settings/
-	./build/fuzz_settings $(FUZZ_RUN) -max_len=$(FUZZ_MAX_SETTINGS) -dict=fuzz_settings.dict build/corpus/settings build/seeds/settings
-	@mkdir -p build/corpus/picture
-	./build/fuzz_picture $(FUZZ_RUN) -max_len=$(FUZZ_MAX_PICTURE) build/corpus/picture fixtures/pictures
-	@mkdir -p build/corpus/report
-	./build/fuzz_report $(FUZZ_RUN) -max_len=$(FUZZ_MAX_REPORT) build/corpus/report fixtures/report
-	@mkdir -p build/corpus/preview
-	./build/fuzz_preview $(FUZZ_RUN) -max_len=$(FUZZ_MAX_PREVIEW) build/corpus/preview fixtures/preview
-	@mkdir -p build/corpus/networks
-	./build/fuzz_networks $(FUZZ_RUN) -max_len=$(FUZZ_MAX_NETWORKS) build/corpus/networks fixtures/networks
-	@mkdir -p build/corpus/feeds
-	./build/fuzz_feeds $(FUZZ_RUN) -max_len=$(FUZZ_MAX_FEEDS) -dict=fuzz_feeds.dict build/corpus/feeds build/seeds/feeds
-	@mkdir -p build/corpus/team
-	./build/fuzz_team $(FUZZ_RUN) -max_len=$(FUZZ_MAX_TEAM) build/corpus/team fixtures/team
+# One rule a target, so `make -j3 fuzz` runs three side by side and each still
+# gets its full FUZZ_TIME.
+FUZZ_RUNS = espn set settings picture report preview networks feeds team
+fuzz: $(addprefix fuzz-run-,$(FUZZ_RUNS))
+
+fuzz-run-espn fuzz-run-set fuzz-run-settings fuzz-run-feeds: FUZZ_DICT = -dict=fuzz_$*.dict
+fuzz-run-espn: FUZZ_MAX = $(FUZZ_MAX_ESPN)
+fuzz-run-set: FUZZ_MAX = $(FUZZ_MAX_SET)
+fuzz-run-settings: FUZZ_MAX = $(FUZZ_MAX_SETTINGS)
+fuzz-run-picture: FUZZ_MAX = $(FUZZ_MAX_PICTURE)
+fuzz-run-report: FUZZ_MAX = $(FUZZ_MAX_REPORT)
+fuzz-run-preview: FUZZ_MAX = $(FUZZ_MAX_PREVIEW)
+fuzz-run-networks: FUZZ_MAX = $(FUZZ_MAX_NETWORKS)
+fuzz-run-feeds: FUZZ_MAX = $(FUZZ_MAX_FEEDS)
+fuzz-run-team: FUZZ_MAX = $(FUZZ_MAX_TEAM)
+FUZZ_SEEDS = fixtures/$(if $(filter picture,$*),pictures,$*)
+fuzz-run-espn fuzz-run-set fuzz-run-settings fuzz-run-feeds: FUZZ_SEEDS = build/seeds/$*
+
+$(addprefix fuzz-run-,$(FUZZ_RUNS)): fuzz-run-%: fuzz-build
+	@echo "Fuzzing $* with $(if $(LIBFUZZER),libFuzzer,fuzz_main.cpp) ($(FUZZ_CXX))"
+	@mkdir -p build/corpus/$* build/seeds/settings
+	@cp fixtures/api/settings.json build/seeds/settings/
+	./build/fuzz_$* $(FUZZ_RUN) -max_len=$(FUZZ_MAX) $(FUZZ_DICT) build/corpus/$* $(FUZZ_SEEDS)
 
 fuzz-long:
 	$(MAKE) fuzz FUZZ_TIME=$(FUZZ_LONG_TIME)
 
 clean:
 	rm -rf build
-.PHONY: all programs clean replay heap fuzz fuzz-build fuzz-long
+.PHONY: all programs clean replay heap fuzz fuzz-build fuzz-long $(addprefix fuzz-run-,$(FUZZ_RUNS))
