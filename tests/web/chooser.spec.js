@@ -284,8 +284,11 @@ test("the search box finds a team in any league from every screen of the chooser
     await q.fill("dallas stars");
     await expect(tiles.locator(".tile .n")).toHaveText(["Dallas Stars"]);
     await expect(tiles.locator(".tile .a")).toHaveText("NHL · DAL");
-    await q.fill("st louis blues");
-    await expect(tiles.locator(".tile .n")).toHaveText(["St. Louis Blues"]);
+    // Typed without its period, accent or apostrophe.
+    for (const [typed, team] of [["st louis blues", "St. Louis Blues"], ["cf montreal", "CF Montréal"], ["hawaii rainbow wahine", "Hawai'i Rainbow Wahine"]]) {
+      await q.fill(typed);
+      await expect(tiles.locator(".tile .n")).toHaveText([team]);
+    }
     await q.fill("");
   };
   await reset(request, { favs: NONE });
