@@ -33,7 +33,13 @@ struct FavGame {
   // The team is in the playlist being played (playlists.h). One that isn't
   // still locks on near its kickoff, but stays out of the idle playlist.
   bool in_list{true};
+  // The game's league and ESPN id in one number, 0 for none: two favorites
+  // playing each other have the same.
+  uint64_t event{0};
 };
+
+// Two favorites playing each other are one game with a card for each side.
+inline bool same_fav_game(const FavGame &a, const FavGame &b) { return a.event != 0 && a.event == b.event; }
 
 // Whether a favorite's team read is due. A favorite with no game yet (never
 // read, or its read failed) tries again after retry_ms; one with its game
@@ -127,14 +133,26 @@ template<typename F> static int fav_next_(const std::vector<FavGame> &games, int
 }
 
 // games: slot order = priority. current/shown_since: what is up now and since
-// when. pinned: a slot picked with the remote, -1 for none.
+// when. pinned: a slot picked with the remote, -1 for none. Two favorites
+// playing each other take one turn, on the side of the one in the playlist,
+// else the higher one, so the teams keep their places on the board.
 inline FavChoice pick_favorite(const std::vector<FavGame> &games, int64_t now, const FavRules &r, int current,
                                int64_t shown_since, int pinned) {
   FavChoice c;
   if (games.empty())
     return c;
-  auto locked = [&](int i) {
+  auto plays = [&](int i) {
     return i >= 0 && i < (int) games.size() && (!r.only_list || games[i].in_list) && fav_locked(games[i], now, r);
+  };
+  auto locked = [&](int i) {
+    if (!plays(i))
+      return false;
+    for (int j = 0; j < (int) games.size(); j++) {
+      const bool ahead = games[j].in_list != games[i].in_list ? games[j].in_list : j < i;
+      if (ahead && same_fav_game(games[i], games[j]) && plays(j))
+        return false;  // the same game, shown from the other side
+    }
+    return true;
   };
   auto valid = [&](int i) { return i >= 0 && i < (int) games.size() && games[i].valid; };
   bool any_locked = false;
@@ -143,7 +161,7 @@ inline FavChoice pick_favorite(const std::vector<FavGame> &games, int64_t now, c
 
   if (any_locked) {
     c.locked = true;
-    if (locked(pinned)) {
+    if (plays(pinned)) {
       c.index = pinned;
     } else if (!r.alternate) {
       for (int i = 0; i < (int) games.size(); i++)
@@ -263,21 +281,50 @@ inline int action_favorite(const std::vector<FavGame> &games, int base, int curr
     return -1;
   if (act(current))
     return current;
-  for (int i = 0; i < (int) games.size(); i++)
-    if (act(i))
-      return i;
+  for (int i = 0; i < (int) games.size(); i++) {
+    if (!act(i))
+      continue;
+    // Two favorites playing each other: the side pick_favorite shows.
+    for (int j = i + 1; j < (int) games.size() && !games[i].in_list; j++)
+      if (games[j].in_list && act(j) && same_fav_game(games[i], games[j]))
+        return j;
+    return i;
+  }
   return -1;
+}
+
+// What a read of a game says to the card of the other favorite in it, read
+// from the other side: where the game stands, so that card isn't left on an
+// old score to celebrate again, nor on a live game after the final. Its other
+// details wait for its own read.
+inline void read_other_side(const GameSnapshot &read, GameSnapshot &card) {
+  card.state = read.state;
+  card.completed = read.completed;
+  card.kickoff_epoch = read.kickoff_epoch;
+  card.time_tbd = read.time_tbd;
+  card.period = read.period;
+  card.display_clock = read.display_clock;
+  card.short_detail = read.short_detail;
+  card.team_score = read.opp_score;
+  card.opp_score = read.team_score;
+  card.soc.team_shootout = read.soc.opp_shootout;
+  card.soc.opp_shootout = read.soc.team_shootout;
 }
 
 // The banner when another favorite scores: "KC TD, 21-17", the favorite's
 // score first. Football leaves out the extra point and other one or two
 // point plays, which follow the touchdown a poll later. Basketball has none:
 // it scores every trip down the floor. "" when there is nothing to say.
-inline std::string fav_score_banner(const GameSnapshot &prev, const GameSnapshot &cur) {
+// opp_too: the other side is a favorite as well, so its score counts when
+// ours didn't move.
+inline std::string fav_score_banner(const GameSnapshot &prev, const GameSnapshot &cur, bool opp_too = false) {
   if (!prev.valid || !cur.valid || prev.event_id != cur.event_id || prev.state != GameState::IN ||
       cur.state != GameState::IN)
     return "";
   int delta = cur.team_score - prev.team_score;
+  const bool theirs = delta <= 0 && opp_too;
+  if (theirs)
+    delta = cur.opp_score - prev.opp_score;
   if (delta <= 0)
     return "";
   std::string word;
@@ -303,6 +350,8 @@ inline std::string fav_score_banner(const GameSnapshot &prev, const GameSnapshot
   }
   if (word.empty())
     return "";
+  if (theirs)
+    return cur.opp_abbr + " " + word + ", " + std::to_string(cur.opp_score) + "-" + std::to_string(cur.team_score);
   return cur.team_abbr + " " + word + ", " + std::to_string(cur.team_score) + "-" + std::to_string(cur.opp_score);
 }
 
