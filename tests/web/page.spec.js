@@ -1956,14 +1956,16 @@ test("nothing is saved before the page has read the panel's settings, and no fav
   let release;
   const held = new Promise((r) => { release = r; });
   await page.route("**/gameday/state*", async (route) => { await held; await route.continue(); });
-  await page.goto("/#teams");
+  await page.goto("/#teams/playlists");
   // force: a tap on a button that's off, where Playwright would wait for it to come on.
   await page.locator("#listAdd").click({ force: true });
-  await page.locator("#favAdd").click({ force: true });
-  await expect(page.locator("#modal")).not.toHaveClass(/open/);
   await expect(page.locator("#listAdd")).toBeDisabled();
+  await open(page, "teams/favorites");
+  await page.locator("#favAdd").click({ force: true });
   await expect(page.locator("#favAdd")).toBeDisabled();
+  await expect(page.locator("#modal")).not.toHaveClass(/open/);
   // A switch, a dropdown and a mode button aren't sent either, and the page says why.
+  await open(page, "teams/play");
   await page.locator('.sw[data-set="today"]').click();
   await expect(page.locator("#toast")).toHaveText(STILL_READING);
   await choose(page.locator("#release"), "300");
@@ -1972,14 +1974,16 @@ test("nothing is saved before the page has read the panel's settings, and no fav
     await b.click();
     await expect(page.locator("#toast")).toHaveText(STILL_READING);
   }
-  await tab(page, "teams");
+  await open(page, "teams/favorites");
 
   release();
   await expect(page.locator("#favCtls .ctl.fav")).toHaveCount(4);
   // The choice that wasn't sent doesn't stay in its box.
   await expect(page.locator("#release")).toHaveValue("30");
   // Posts go out in tap order, so these two being the only ones means none came before.
+  await open(page, "teams/playlists");
   await page.locator("#listAdd").click();
+  await open(page, "teams/favorites");
   await page.locator("#favAdd").click();
   await page.locator('#tiles [data-key="nfl:12"]').click();
   await expect.poll(() => sets(request)).toHaveLength(2);

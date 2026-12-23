@@ -102,9 +102,12 @@ const homeColleges = (state) => {
   const liveName = (lg) => { const n = lgInfo(lg).name; return isCollege(lg) ? n[0].toLowerCase() + n.slice(1) : n; };
   // "NFL", "NFL and NHL", "NFL, NBA and NHL".
   const andJoin = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0] || "");
-  const logoUrl = (league, id, abbr) => {
+  // ESPN draws each logo twice: for a dark background, and for a light one,
+  // where a white logo would be lost. black: it sits on the drawn panel.
+  const lightLook = () => document.documentElement.classList.contains("light");
+  const logoUrl = (league, id, abbr, black) => {
     const l = lgInfo(league);
-    return `https://a.espncdn.com/i/teamlogos/${l.logo}/500-dark/${l.byId ? id : String(abbr).toLowerCase()}.png`;
+    return `https://a.espncdn.com/i/teamlogos/${l.logo}/${lightLook() && !black ? "500" : "500-dark"}/${l.byId ? id : String(abbr).toLowerCase()}.png`;
   };
   const keyOf = (t) => t[0] + ":" + t[1];
   // "Cowboys" for "Dallas Cowboys"; a college keeps its whole name.
@@ -149,6 +152,40 @@ const homeColleges = (state) => {
       { id: "doPic", name: "Show a picture", icon: "pic", say: "A photo or GIF" },
       { id: "doCeleb", name: "Celebrate", icon: "star", say: "Fireworks, right now" },
     ],
+    // The live picture on Home. How often it is read, in milliseconds: the
+    // Scoreboard's own less often, since its bottom line never stops moving.
+    live: { page: 500, scoreboard: 2000 },
+    picture: 384,  // the tallest it gets, in pixels
+    // What a tap on each part of it opens, by what is up: the address, the
+    // name under the picture ("" for the row's own) and its areas below.
+    parts: {
+      game: [["mine", "", "teams"], ["display/games", "", "score"], ["display/field", "Clock and field", "clock field"], ["display/line", "", "line"]],
+      games: [["mine", "", ""], ["display/games", "", "top"], ["display/line", "", "line"]],
+      // The next game takes turns with a clock, the weather and so on, and the panel doesn't say which is up.
+      next: [["mine", "", ""], ["display/turns", "", "top"], ["display/line", "", "line"]],
+      none: [["mine", "", ""], ["display/turns", "", "all"]],
+      race: [["teams/f1", "", "all"]],
+      golf: [["teams/golf", "", "all"]],
+      fight: [["teams/ufc", "", "all"]],
+      Clock: [["device/time", "", "all"]],
+      Weather: [["display/weather", "", "all"]],
+      Flights: [["display/flights", "", "all"]],
+      Effects: [["display/effects", "", "all"]],
+      "Smart board": [["display/board", "", "all"]],
+      message: [["board/message", "", "all"]],
+      picture: [["display/pictures", "", "all"]],
+      keep: [["keep", "Keep score", "all"]],
+      off: [["display/night", "", "all"]],
+    },
+    // Where those areas are, in percent from the top left: [left, top, width,
+    // height], by the panel's size (firmware/pages/gameday-live.yaml). A size
+    // not here has 128x64's.
+    areas: {
+      "64x64": { teams: [[0, 0, 50, 51], [50, 0, 50, 51]], clock: [[0, 51, 100, 14]], score: [[0, 65, 100, 22]], line: [[0, 87, 100, 13]], top: [[0, 0, 100, 87]] },
+      "128x64": { teams: [[0, 0, 28, 72], [72, 0, 28, 72]], score: [[28, 0, 44, 54]], clock: [[28, 54, 44, 18]], field: [[0, 72, 100, 15]], line: [[0, 87, 100, 13]], top: [[0, 0, 100, 87]] },
+      "256x64": { teams: [[0, 0, 25, 100], [75, 0, 25, 100]], score: [[25, 0, 50, 54]], clock: [[25, 54, 50, 18]], field: [[25, 72, 50, 15]], line: [[25, 87, 50, 13]], top: [[0, 0, 100, 87]] },
+      "128x128": { teams: [[0, 0, 50, 50], [50, 0, 50, 50]], score: [[0, 50, 100, 27]], clock: [[0, 77, 100, 9]], field: [[0, 86, 100, 7.5]], line: [[0, 93.5, 100, 6.5]], top: [[0, 0, 100, 93.5]] },
+    },
     // Dropdowns drawn as buttons.
     buttons: ["games", "gamesLook", "records", "celebrate", "collide", "teamUp", "ufcCards", "f1Look"],
     // Each tab's list: a group, then its rows. A row has its address (id), its
@@ -424,8 +461,8 @@ const homeColleges = (state) => {
       </div>
       <div class="sbview" id="sbView" hidden><div class="sbrow"></div><div class="sbrow"></div><div class="sbrow"></div><div class="sbrow"></div><div class="sbhint">Send rows from Home Assistant</div></div>
       <div class="pageview" id="pageView" hidden></div>
-      <canvas class="mirror" id="mirror" hidden aria-label="What the panel shows now"></canvas>
-      <div class="mirrortag" id="mirrorTag" hidden><i></i>Live from your panel</div>
+      <div id="glass"><canvas class="mirror" id="mirror" role="img" hidden aria-label="What the panel shows now"></canvas><div id="parts" aria-hidden="true"></div></div>
+      <div class="mirrortag" id="mirrorTag" hidden><i></i><span>Live from your panel</span></div>
       <div class="gname" id="gname" hidden></div>
       <div class="msg" id="msg" hidden></div>
       <div class="ticker" id="ticker">Waiting for the device</div>
@@ -435,6 +472,7 @@ const homeColleges = (state) => {
       <div class="splash" id="splash"></div>
     </section>
     <div class="pagestatus" id="pageStatus" hidden><i></i><span></span></div>
+    <div id="partbar" role="group" aria-label="Change what's on the panel"></div>
     <div class="boardctl">
       <div id="quickCtls"></div>
       <div class="actions" id="quickActions"></div>
@@ -1115,6 +1153,9 @@ const homeColleges = (state) => {
   const applyLook = () => {
     document.documentElement.classList.toggle("light", look === "light" || (look === "phone" && sysLight.matches));
     for (const b of lookButtons) b.setAttribute("aria-checked", String(b.dataset.look === look));
+    for (const img of document.querySelectorAll('img[src*="/teamlogos/"]')) {
+      if (!img.closest("#board")) img.src = img.src.replace(/\/500(-dark)?\//, lightLook() ? "/500/" : "/500-dark/");
+    }
   };
   sysLight.addEventListener("change", applyLook);
   for (const b of lookButtons) {
@@ -1268,6 +1309,20 @@ const homeColleges = (state) => {
   // Where each list was scrolled to, for the way back.
   const listAt = {};
   const cameFrom = () => (history.state && history.state.from) || "";
+  // The tab lit in the bar. On a phone a page keeps the tab it was opened
+  // from, where Back goes; on a computer its own tab's list is beside it.
+  const litTab = () => {
+    const root = !wide.matches && curRow && history.state && history.state.root;
+    return paneTabs.some((b) => b.dataset.tab === root && !b.hidden) ? root : curPane;
+  };
+  const paintTabs = () => {
+    const lit = litTab();
+    for (const b of paneTabs) {
+      const on = b.dataset.tab === lit;
+      b.setAttribute("aria-selected", String(on));
+      b.tabIndex = on ? 0 : -1;
+    }
+  };
   const paintBack = () => {
     const x = curRow && ROWS[curPane + "/" + curRow];
     if (!x) return;
@@ -1291,16 +1346,12 @@ const homeColleges = (state) => {
     if (tab !== was) {
       curPane = tab;
       if (offerLeft) offerLeft();
-      for (const b of paneTabs) {
-        const on = b.dataset.tab === tab;
-        b.setAttribute("aria-selected", String(on));
-        b.tabIndex = on ? 0 : -1;
-      }
       for (const p of document.querySelectorAll(".pane")) p.hidden = p.dataset.tab !== tab;
       if (paneOpens[tab]) paneOpens[tab]();
     }
     drawRows();
     paintBack();
+    paintTabs();
   };
   // Open a tab or a row's page from inside the page. A phone gets a step to
   // go Back over; so does a jump to another tab.
@@ -1312,12 +1363,13 @@ const homeColleges = (state) => {
     const list = old === curPane;
     if (list) listAt[curPane] = { y: scrollY, id: document.activeElement && document.activeElement.id };
     const step = finding || tab !== curPane || !wide.matches || !$("#list-" + tab);
+    const root = litTab();
     if (finding) {
       // The search's own step in the history becomes the page it opened.
       const from = finding.from;
       closeFind();
-      history.replaceState({ row: true, from }, "", hashOf(at));
-    } else history[step ? "pushState" : "replaceState"](step ? { row: true, from: old } : history.state, "", hashOf(at));
+      history.replaceState({ row: true, from, root }, "", hashOf(at));
+    } else history[step ? "pushState" : "replaceState"](step ? { row: true, from: old, root } : history.state, "", hashOf(at));
     route(at);
     const x = ROWS[curPane + "/" + curRow];
     if (x) {
@@ -1389,7 +1441,7 @@ const homeColleges = (state) => {
     backTo(at);
     if (over) history.back();
   });
-  wide.addEventListener("change", () => { drawRows(); paintBack(); });
+  wide.addEventListener("change", () => { drawRows(); paintBack(); paintTabs(); });
 
   // ---- Back and the boxes over the page ----------------------------------
   // An open box (the team picker, a picture's sheet) is a step in the history,
@@ -2032,7 +2084,7 @@ const homeColleges = (state) => {
   const renderTeam = (node, league, id, abbr, rec, timeouts, poss, color) => {
     const img = node.querySelector("img");
     // No id: a side with no team yet, or the demo build's made-up teams.
-    const src = id ? logoUrl(league, id, abbr) : "";
+    const src = id ? logoUrl(league, id, abbr, true) : "";
     if (img.getAttribute("src") !== src) img.src = src;
     img.style.visibility = src ? "visible" : "hidden";
     const a = node.querySelector(".abbr");
@@ -2092,8 +2144,9 @@ const homeColleges = (state) => {
   // the Smart board's rows on that page, and the page's name on any other.
   // Before the entity arrives (or on the Scoreboard) it draws the game.
   // ---- the panel's screen, live (GET /gameday/screen, screen_mirror.h) ----
-  // While a page other than the Scoreboard is up, the board shows the panel's
-  // own pixels, read twice a second while this tab is in view. The answer is
+  // Home shows the panel's own pixels while it is in view, so a message, a
+  // photo or a game you keep shows as itself. Until the first picture is in,
+  // the board draws the game or names the page. The answer is
   // RGB565, little-endian, X-Frame-Size "WxH"; ?seq= with the last
   // X-Frame-Seq gets 204 when nothing changed. Firmware from before the
   // route answers 404, and the board keeps the page's name. Effects is drawn
@@ -2101,8 +2154,9 @@ const homeColleges = (state) => {
   // board says which effect is playing instead. A dark panel (Panel on off,
   // or the night's screen-off) draws nothing, and the answer is
   // {"drawn":"dark"} in place of the last lit picture: the board says so.
-  const MIRROR_MS = 500;
-  const mirror = { want: false, seq: "", timer: 0, busy: false, gone: false, shown: false, dark: false, buf: null, w: 0, h: 0 };
+  const mirror = { want: false, ms: PAGE.live.page, seq: "", timer: 0, busy: false, gone: false, lost: 0, shown: false, stale: false, dark: false, since: 0, buf: null, w: 0, h: 0 };
+  // A change on its way to the panel, or not read back yet.
+  const saving = () => stateTimerPost || stateAgain || Object.keys(held).length > 0;
   const mirrorDark = (dark) => {
     if (dark === mirror.dark) return;
     mirror.dark = dark;
@@ -2119,18 +2173,19 @@ const homeColleges = (state) => {
     mirrorCanvas.hidden = !on;
     $("#mirrorTag").hidden = !on;
     $("#board").classList.toggle("mirrored", on);
+    rowsSoon();
   };
   // Each pixel a round LED, the size the board's width allows, no taller
   // than 384 CSS pixels for a square screen.
   const mirrorDraw = () => {
     const { buf, w, h } = mirror;
     if (!buf) return;
-    // Under 2 pixels an LED (a 256 wide screen on a phone), the LEDs shrink
-    // to whatever fits, so the whole screen shows.
-    const room = Math.max(160, $("#board").clientWidth - 36);
-    const whole = Math.min(Math.floor(room / w), Math.floor(384 / h), 8);
-    const p = whole >= 2 ? whole : Math.min(room / w, 384 / h);
+    // An LED is a whole number of the screen's own pixels, so they all match.
+    // One with no room for that (a 256 wide panel on a phone) shrinks to fit.
+    const room = Math.max(160, $("#board").clientWidth - 16);
     const dpr = window.devicePixelRatio || 1;
+    const fit = Math.min(room / w, PAGE.picture / h, 8);
+    const p = Math.floor(fit * dpr) >= 2 ? Math.floor(fit * dpr) / dpr : fit;
     const cw = w * p, ch = h * p;
     if (mirrorCanvas.width !== Math.round(cw * dpr) || mirrorCanvas.height !== Math.round(ch * dpr)) {
       mirrorCanvas.width = Math.round(cw * dpr);
@@ -2142,7 +2197,18 @@ const homeColleges = (state) => {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = "#000";
     g.fillRect(0, 0, cw, ch);
-    const r = p * 0.42;
+    const lit = (v) => `rgb(${((v >> 11) * 255 / 31) | 0},${(((v >> 5) & 63) * 255 / 63) | 0},${((v & 31) * 255 / 31) | 0})`;
+    // A round LED under 6 of the screen's pixels loses half its light to the
+    // gap around it, so those fill their square.
+    if (p * dpr < 6) {
+      for (let i = 0; i < w * h; i++) {
+        if (!buf[i]) continue;
+        g.fillStyle = lit(buf[i]);
+        g.fillRect((i % w) * p, Math.floor(i / w) * p, p, p);
+      }
+      return;
+    }
+    const r = p * 0.46;
     // The dark LEDs first, in one path, then each lit one in its color.
     g.fillStyle = "#0d1015";
     g.beginPath();
@@ -2158,12 +2224,23 @@ const homeColleges = (state) => {
       for (let x = 0; x < w; x++) {
         const v = buf[y * w + x];
         if (!v) continue;
-        g.fillStyle = `rgb(${((v >> 11) * 255 / 31) | 0},${(((v >> 5) & 63) * 255 / 63) | 0},${((v & 31) * 255 / 31) | 0})`;
+        g.fillStyle = lit(v);
         g.beginPath();
         g.arc(x * p + p / 2, y * p + p / 2, r, 0, 2 * Math.PI);
         g.fill();
       }
     }
+  };
+  // Two reads in a row with no answer: the picture is an old one, and says so.
+  // A live picture's score is only as new as the panel's last read of it.
+  const mirrorSay = () => {
+    const old = !!S && !$("#board").classList.contains("away") && (S.captive || (S.misses || 0) >= 3);
+    $("#mirrorTag").classList.toggle("old", mirror.lost > 1 || old);
+    $("#mirrorTag span").textContent = mirror.lost > 1 ? "Not live: waiting for your panel" : old ? "On your panel now, with an old score" : "Live from your panel";
+  };
+  const mirrorLost = (n) => {
+    mirror.lost = n;
+    mirrorSay();
   };
   const mirrorNext = (ms) => {
     clearTimeout(mirror.timer);
@@ -2171,9 +2248,22 @@ const homeColleges = (state) => {
   };
   const mirrorRead = async () => {
     if (!mirror.want || mirror.gone || mirror.busy) return;
-    if (document.hidden || keepScreen) return mirrorNext(MIRROR_MS);  // nobody sees it under the scorekeeper
+    if (restart) {  // told to restart: it is left alone, and the picture isn't live
+      mirrorLost(2);
+      return mirrorNext(2000);
+    }
+    // Nobody sees it under the scorekeeper, or with another page open.
+    if (document.hidden || keepScreen || !$("#board").offsetParent) return mirrorNext(mirror.ms);
+    // A panel answers one request at a time, so the picture waits for the
+    // page's opening reads and for a change to be saved and read back, up to
+    // 6 seconds.
+    if (!D || saving()) {
+      if (!mirror.since) mirror.since = Date.now();
+      if (Date.now() - mirror.since < 6000) return mirrorNext(200);
+    }
+    mirror.since = 0;
     mirror.busy = true;
-    let wait = MIRROR_MS;
+    let wait = mirror.ms;
     const ctl = new AbortController();
     const kill = setTimeout(() => ctl.abort(), 4000);
     try {
@@ -2183,9 +2273,11 @@ const homeColleges = (state) => {
         mirrorShow(false);
       } else if (r.status === 409) {
         wait = 300;  // the panel starts copying on its next loop
+        if (mirror.stale) mirrorShow(false);  // the last picture is of another page
       } else if (r.ok && (r.headers.get("Content-Type") || "").startsWith("application/json")) {
         const doc = await r.json().catch(() => ({}));
         if (mirror.want) mirrorDark(doc.drawn === "dark");
+        wait = Math.max(wait, 2000);  // nothing is drawn: the light's own event says when that ends
       } else if (r.ok && r.status !== 204) {
         if (mirror.want) mirrorDark(false);
         const size = /^(\d+)x(\d+)$/.exec(r.headers.get("X-Frame-Size") || "");
@@ -2196,20 +2288,29 @@ const homeColleges = (state) => {
           mirror.w = w;
           mirror.h = h;
           mirror.seq = r.headers.get("X-Frame-Seq") || "";
+          mirror.stale = false;
           if (mirror.want) {
             mirrorShow(true);
             mirrorDraw();
           }
         }
       }
+      mirrorLost(0);
     } catch (e) {
       wait = 2000;
+      mirrorLost(mirror.lost + 1);
     }
     clearTimeout(kill);
     mirror.busy = false;
     mirrorNext(wait);
   };
-  const mirrorWant = (on) => {
+  const mirrorWant = (on, away) => {
+    const ms = away ? PAGE.live.page : PAGE.live.scoreboard;
+    if (ms !== mirror.ms) {
+      mirror.ms = ms;
+      mirror.stale = true;
+      if (mirror.want && !mirror.busy) mirrorNext(100);
+    }
     if (on === mirror.want) return;
     mirror.want = on;
     mirror.seq = "";
@@ -2231,7 +2332,9 @@ const homeColleges = (state) => {
     const away = !!pic || (!!page && page !== "Scoreboard");
     const on = !pic && page === "Smart board";
     const fx = !pic && page === "Effects";
-    mirrorWant(away && !fx);
+    // A game you keep draws over an effect too.
+    mirrorWant(!fx || !!(S && S.keep && S.keep.on), away);
+    mirrorSay();
     // Up next, the mode buttons and their bars are about the Scoreboard: on
     // another page they fold into one line with the way back. Not for the
     // rotation, whose Scoreboard is never long gone.
@@ -5276,9 +5379,13 @@ const homeColleges = (state) => {
     if (!text) return toast("Type a message first");
     const secs = Math.min(600, Math.max(1, Number($("#saySecs").value) || 10));
     $("#saySecs").value = secs;
-    doAction("say", { text: sayFit(text), secs }).then((ok) => { if (ok) toast("Your message is up for " + secs + " s"); });
+    doAction("say", { text: sayFit(text), secs }).then((ok) => {
+      if (!ok) return;
+      putUp("message", secs);
+      toast("Your message is up for " + secs + " s");
+    });
   };
-  $("#sayStop").onclick = () => doAction("say", { text: "" });
+  $("#sayStop").onclick = () => doAction("say", { text: "" }).then((ok) => { if (ok) putUp("", 0); });
   $("#fccShow").onclick = () => {
     doAction("regulatory").then((ok) => { if (ok) toast("FCC information on the panel"); });
   };
@@ -5753,6 +5860,7 @@ const homeColleges = (state) => {
     }
     q("play").onclick = async () => {
       const j = await libPost("play=" + id);
+      if (!j.error) putUp("picture", 10);
       toast(j.error || "Showing on the panel");
     };
     q("del").onclick = async () => {
@@ -6380,7 +6488,7 @@ const homeColleges = (state) => {
     { name: "Effect Speed", into: "#fxCtls", label: "Speed" },
     { name: "Effect Intensity", into: "#fxCtls", label: "Intensity" },
     { name: "Clear WizMote Pairing", into: "#remoteActions", label: "Unpair remote", danger: true },
-    { name: "Refresh Now", into: "#quickActions", label: "Refresh scores", icon: "refresh" },
+    { name: "Refresh Now", into: "#quickActions", label: "Refresh scores", icon: "refresh", word: "Refresh" },
     { name: "Check for Updates", into: "#actions", label: "Check for updates" },
     // INFO at every start; DEBUG while troubleshooting (gameday-common.yaml logger)
     { name: "Log Level", into: "#diagCtls", label: "Log detail" },
@@ -6465,7 +6573,7 @@ const homeColleges = (state) => {
       update(ev) {
         known = ev.state === "ON" || ev.value === true;
         setOn(sw, known, "aria-checked");
-        $("#board").classList.toggle("asleep", !known);
+        if ($("#board").classList.toggle("asleep", !known) === mirror.shown) mirrorNext(300);
         $("#offTag").hidden = known;
         if (ev.brightness != null) level.set(Math.max(1, ev.brightness));
       },
@@ -6641,6 +6749,7 @@ const homeColleges = (state) => {
       if (def.icon) {
         b.className = "btn round";
         b.innerHTML = icon(def.icon);
+        if (def.word) b.appendChild(el("span", "", def.word));
         b.setAttribute("aria-label", def.label);
         b.title = def.label;
       }
@@ -7291,6 +7400,83 @@ const homeColleges = (state) => {
   };
   $("#troubleGo").onclick = () => go("device/check");
 
+  // ---- the picture's parts -----------------------------------------------
+  // Tap a part of the live picture to open what changes it. The same parts
+  // are buttons under it, for a keyboard, a screen reader and anyone who
+  // doesn't guess that the picture can be tapped (PAGE.parts).
+  // The panel doesn't say when a message or a picture covers its screen, so
+  // the page knows of the ones it put up itself.
+  const over = { what: "", until: 0, timer: 0 };
+  const putUp = (what, secs) => {
+    clearTimeout(over.timer);
+    over.what = what;
+    over.until = Date.now() + secs * 1000;
+    over.timer = secs ? setTimeout(rowsSoon, secs * 1000 + 50) : 0;
+    mirrorNext(300);
+    rowsSoon();
+  };
+  const whatsUp = () => {
+    if ($("#board").classList.contains("asleep")) return "off";
+    if (over.what && Date.now() < over.until) return over.what;
+    if (S.keep && S.keep.on) return "keep";
+    if (rotPicUp()) return "picture";
+    const page = entValue("Select Page");
+    if (page && page !== "Scoreboard") return page;
+    if (S.f1 && S.f1.on) return "race";
+    if (S.golfpage && S.golfpage.on) return "golf";
+    if (S.ufc && S.ufc.on) return "fight";
+    if (!game || game.s === "NOT_FOUND") return "none";
+    if (game.s !== "IN") return "next";
+    // More than one game shows only while more than one is on.
+    const on = String(S.mode) === "4" ? (S.next || []).filter((n) => n.s === "IN").length : 2;
+    return ((S.games || 1) > 1 || S.big === "scores") && on > 1 ? "games" : "game";
+  };
+  // The live picture in words, for a screen reader.
+  const UP_WORDS = { keep: "the game you're keeping", message: "your message", picture: "a picture", race: "F1", golf: "golf", fight: "UFC", off: "nothing, its screen is off" };
+  let partsSig = "";
+  const drawParts = () => {
+    const up = whatsUp();
+    const said = "On your panel: " + (UP_WORDS[up] || (up === "none" ? $("#msg").textContent
+      : up === "game" || up === "games" || up === "next" ? [game.ta + " " + game.ts, game.oa + " " + game.os, $("#clock").textContent].join(", ") : up));
+    if (mirrorCanvas.getAttribute("aria-label") !== said) mirrorCanvas.setAttribute("aria-label", said);
+    const list = (PAGE.parts[up] || []).map(([at, name, areas]) => {
+      const mine = at === "mine", live = mine && String(S.mode) !== "4";
+      const to = at === "keep" ? at : movedTo(mine ? (live ? "teams/live" : "teams/favorites") : at);
+      return { to, areas, name: name || (mine ? (live ? "Leagues" : "Your teams") : ROWS[to].r.name), icon: at === "keep" ? "keep" : ROWS[to].r.icon };
+    }).filter((p) => p.to === "keep" || rowUp(ROWS[p.to]));
+    const size = mirror.w + "x" + mirror.h;
+    const sig = JSON.stringify([size, list]);
+    if (sig === partsSig) return;
+    partsSig = sig;
+    const spots = PAGE.areas[size] || PAGE.areas["128x64"];
+    const bar = $("#partbar"), glass = $("#parts"), focus = document.activeElement && document.activeElement.id;
+    bar.textContent = glass.textContent = "";
+    // An area whose page this panel lacks opens the first part's.
+    const spare = up === "game" ? ["score", "clock", "field", "line"].filter((k) => !list.some((p) => p.areas.split(" ").includes(k))) : [];
+    list.forEach((p, i) => {
+      const b = el("button", "partbtn");
+      b.id = "part-" + p.to.replace("/", "-");
+      b.innerHTML = ico(p.icon) + "<span></span>";
+      b.lastChild.textContent = p.name;
+      b.onclick = () => (p.to === "keep" ? keepOpen() : go(p.to));
+      const names = p.areas.split(" ").concat(i ? [] : spare);
+      const boxes = names.flatMap((k) => (k === "all" ? [[0, 0, 100, 100]] : spots[k] || [])).map(([x, y, w, h]) => {
+        // The thin line at the bottom takes a finger just under the picture too.
+        const a = el("div", "part" + (h < 14 && y + h === 100 ? " low" : ""));
+        a.title = p.name;
+        a.style.cssText = `left:${x}%;top:${y}%;width:${w}%;height:${h}%`;
+        // Back finds the button by the focus (go).
+        a.onclick = () => { b.focus({ preventScroll: true }); b.click(); };
+        glass.appendChild(a);
+        return a;
+      });
+      const light = (on) => () => [b, ...boxes].forEach((n) => n.classList.toggle("lit", on));
+      for (const n of [b, ...boxes]) { n.onpointerenter = light(true); n.onpointerleave = light(false); }
+      bar.appendChild(b);
+      if (b.id === focus) b.focus({ preventScroll: true });
+    });
+  };
+
   // ---- Home's rows and buttons -------------------------------------------
   const SCREEN_ROW = { Weather: "display/weather", Flights: "display/flights", Effects: "display/effects", "Smart board": "display/board" };
   const screenRow = jumpRow($("#showMore"), "", "", null);
@@ -7302,6 +7488,7 @@ const homeColleges = (state) => {
   ];
   const drawHome = () => {
     if (!S) return;
+    drawParts();
     renderTrouble();
     const page = entValue("Select Page");
     const at = SCREEN_ROW[page];

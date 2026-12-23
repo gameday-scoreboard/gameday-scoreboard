@@ -268,6 +268,9 @@ button { font: inherit; color: inherit; }
 .sw.round::after { content: none; }
 .sw.round.on { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 12px var(--accent); }
 .round .cico { width: 22px; height: 22px; }
+/* Its word goes under the icon: Refresh */
+.hcol .btn.round:has(span) { width: 60px; padding: 0; border-radius: 14px; align-content: center; gap: 2px; font-size: 11px; font-weight: 600; }
+.btn.round:has(span) .cico { width: 18px; height: 18px; }
 .showcard { margin-top: 10px; }
 /* Smart board rows under Showing: each row as the panel draws it, in its
    colors on black, with an editor that takes words and a color */
@@ -907,6 +910,11 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
     border: 1px solid var(--glass-line); border-radius: 26px; background: var(--glass); box-shadow: 0 10px 30px rgba(0,0,0,.35);
     -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
   }
+  /* The page fades out under it, so a long list ends above the bar */
+  .tabbar::before {
+    content: ""; position: absolute; z-index: -1; left: -13px; right: -13px; top: -30px; bottom: calc(-11px - env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, var(--bg) 40px); pointer-events: none;
+  }
   .tabbar button { border-radius: 20px; padding: 6px 0; }
   .tabbar button[aria-selected=true] { background: var(--accent-soft); }
   .tabbar button[aria-selected=true] svg { fill: none; }
@@ -1182,7 +1190,35 @@ body.wizopen { overflow: hidden; }
 .board.asleep .row, .board.asleep .gname, .board.asleep .msg, .board.asleep .ticker, .board.asleep .play, .board.asleep .state { opacity: .3; filter: grayscale(1); }
 .offtag { margin-top: 10px; text-align: center; font-size: 14px; font-weight: 600; color: #e8edf3; }
 .board.away .offtag { display: none; }
-.board.mirrored { padding-top: 34px; }
+/* The live picture is the whole board: the page's own words for it step back */
+.board.mirrored { padding: 8px 8px 6px; background: #000; }
+.board.mirrored .row, .board.mirrored .state, .board.mirrored .gname, .board.mirrored .msg,
+.board.mirrored .ticker, .board.mirrored .play, .board.mirrored .splash, .board.mirrored .stale { display: none; }
+.board.mirrored .mirrortag { position: static; margin-top: 6px; text-align: center; font-size: 12px; letter-spacing: .02em; text-transform: none; }
+.mirrortag.old i { background: var(--gold); }
+.board .mirror { margin: 0 auto; }
+#glass { position: relative; width: fit-content; margin: 0 auto; }
+/* Its parts: frames that show once when Home opens and under a finger, and
+   their names under the picture */
+.board:not(.mirrored) #parts { display: none; }
+.part { position: absolute; border-radius: 8px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.part::after { content: ""; position: absolute; inset: 1px; border: 1px solid #4da3ff; border-radius: 7px; opacity: 0; animation: parts 2.4s .6s ease-out; }
+@keyframes parts { 25%, 60% { opacity: .75; } }
+.part.low { box-sizing: content-box; padding-bottom: 14px; }
+.part.low::after { bottom: 15px; }
+.part.lit::after, .part:active::after { opacity: 1; border-width: 2px; background: rgba(77,163,255,.16); }
+@media (prefers-reduced-motion: reduce) { .part::after { animation: none; } }
+#partbar { display: flex; background: #0a0c10; border: 1px solid #1c222c; border-top: 0; color: #cfd6e0; }
+#partbar:empty { display: none; }
+.partbtn {
+  flex: 1 1 0; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  padding: 6px 4px; border: 0; background: none; color: inherit; font-size: 12px; font-weight: 600; text-align: center; line-height: 1.15; cursor: pointer;
+}
+.partbtn + .partbtn { border-left: 1px solid #1c222c; }
+.partbtn .rico { width: 20px; height: 20px; stroke: #4da3ff; }
+.partbtn.lit, .partbtn:active { background: #161c26; }
+.partbtn:focus-visible { outline: 3px solid #4da3ff; outline-offset: -3px; }
+@media (min-width: 900px) { .partbtn { min-height: 44px; flex-direction: row; gap: 8px; font-size: 14px; } }
 .netpick .val { margin-left: auto; }
 .ctl.fav button:disabled { opacity: .3; }
 #netSave, #netCancel { scroll-margin-bottom: 12px; }
