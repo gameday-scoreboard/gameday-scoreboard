@@ -6,6 +6,7 @@
 #include "game_leaders.h"
 #include "golf_course.h"
 #include "racing.h"
+#include "racing_board.h"
 #include "ufc.h"
 #include "ufc_result.h"
 #include "ufc_week.h"
@@ -379,6 +380,14 @@ bool parse_f1_weekend_from(WxSource &input, int64_t now, F1Weekend &out, const R
 bool parse_f1_order_from(WxSource &input, F1Order &out) { return parse_f1_order(input, out); }
 bool parse_f1_status_from(WxSource &input, F1Status &out) { return parse_f1_status(input, out); }
 bool parse_f1_stat_from(WxSource &input, F1Stat &out) { return parse_f1_stat(input, out); }
+#if GD_NASCAR
+bool parse_board_races_from(WxSource &input, int64_t now, F1Weekend &out, const RacingSeries &series) {
+  return parse_board_races(input, now, out, series);
+}
+bool parse_board_points_from(WxSource &input, uint32_t follow, BoardPoints &out) {
+  return parse_board_points(input, follow, out);
+}
+#endif
 bool parse_ufc_card_from(WxSource &input, UfcCard &out) { return parse_ufc_card(input, out); }
 bool parse_ufc_bout_from(WxSource &input, uint32_t bout, UfcBoutInfo &out) { return parse_ufc_bout(input, bout, out); }
 bool parse_ufc_result_from(WxSource &input, uint32_t bout, UfcResult &out) { return parse_ufc_result(input, bout, out); }

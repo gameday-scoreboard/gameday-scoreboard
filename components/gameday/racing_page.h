@@ -34,7 +34,8 @@ namespace espn {
 
 // ---- The frame -------------------------------------------------------------
 
-constexpr uint8_t kF1Texts = 40;  // the running order's twelve rows on a bigger screen take 39
+// F1's twelve rows on a bigger screen take 39, a board's twelve with their makes 50
+constexpr uint8_t kF1Texts = kRacingBoards ? 52 : 40;
 // Spleen 5x8, 6x12, 8x16 and 16x32: the page's spleen_8, _12, _16, _32.
 enum class F1Font : uint8_t { F8, F12, F16, F32 };
 inline int f1_cell_w(F1Font f) { return f == F1Font::F8 ? 5 : f == F1Font::F12 ? 6 : f == F1Font::F16 ? 8 : 16; }

@@ -50,7 +50,18 @@ namespace espn {
 
 // ---- Sizes and timing ------------------------------------------------------
 
-constexpr uint8_t kF1Cars = 24;      // 22 on the 2026 grid, room for 24
+// A series whose feed has the running order alone gets a board of its own
+// (racing_board.h). 0 leaves NASCAR out of the build, and every size below as
+// F1 needs it.
+#ifndef GD_NASCAR
+#define GD_NASCAR 0
+#endif
+inline constexpr bool kRacingBoards = GD_NASCAR != 0;
+
+// 22 on F1's 2026 grid; the 2026 Daytona 500 listed 45
+constexpr uint8_t kF1Cars = kRacingBoards ? 48 : 24;
+// A driver on the page: F1's three letters, or a surname
+constexpr size_t kRacerMax = kRacingBoards ? 16 : 4;
 constexpr uint8_t kF1Sessions = 6;   // FP1 to the race, or a sprint weekend's six
 constexpr size_t kF1NameMax = 28;    // "SAUDI ARABIAN GRAND PRIX" and its end
 // One round of reads during a session starts this long after the last
@@ -148,11 +159,16 @@ struct F1Session {
   F1Kind kind{F1Kind::OTHER};
   F1State state{F1State::PRE};
   char abbr[8]{};  // ESPN's "FP1", "Qual", "Race", for the page: f1_session_word
+#if GD_NASCAR
+  bool day_only{false};     // ESPN has the race's day but no time yet: start is midday on it
+  uint16_t ended_min{0};    // minutes past start when the race was first seen over, 0 for not seen
+  char name[kF1NameMax]{};  // "DAYTONA 500"
+#endif
 };
 
 struct F1Name {
   uint32_t id{0};  // ESPN's athlete id, the competitor id in the core API
-  char code[4]{};  // "NOR"
+  char code[kRacerMax]{};  // "NOR", "STENHOUSE"
 };
 
 struct F1Weekend {
@@ -455,11 +471,22 @@ bool parse_f1_weekend(TInput &input, int64_t now, F1Weekend &out, const RacingSe
 
 // ---- A session's reads -----------------------------------------------------
 
+// Who built the car, in a series that says.
+enum class RaceMake : uint8_t { NONE, TOYOTA, CHEVROLET, FORD };
+
+inline RaceMake race_make(const char *s) {
+  return !strcmp(s, "Toyota") ? RaceMake::TOYOTA
+         : !strcmp(s, "Chevrolet") ? RaceMake::CHEVROLET
+         : !strcmp(s, "Ford") ? RaceMake::FORD
+                              : RaceMake::NONE;
+}
+
 struct F1Entry {
   uint32_t id{0};
   uint8_t order{0};  // ESPN's running order, 0 when it has none yet
   uint8_t grid{0};   // startOrder
   char num[4]{};     // the car's number
+  RaceMake make{RaceMake::NONE};
   uint32_t rgb{0xFFFFFF};
 };
 
@@ -477,6 +504,8 @@ template<typename TInput> bool parse_f1_order(TInput &input, F1Order &out) {
   c["startOrder"] = true;
   c["vehicle"]["number"] = true;
   c["vehicle"]["teamColor"] = true;
+  if (kRacingBoards)
+    c["vehicle"]["manufacturer"] = true;
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                              DeserializationOption::NestingLimit(10));
@@ -495,6 +524,8 @@ template<typename TInput> bool parse_f1_order(TInput &input, F1Order &out) {
     e.grid = (uint8_t) (grid > 0 && grid <= 99 ? grid : 0);
     snprintf(e.num, sizeof(e.num), "%s", x["vehicle"]["number"] | "");
     e.rgb = detail::f1_rgb(x["vehicle"]["teamColor"] | (const char *) nullptr);
+    if (kRacingBoards)
+      e.make = race_make(x["vehicle"]["manufacturer"] | "");
     o.n++;
   }
   out = o;
@@ -589,10 +620,11 @@ bool parse_f1_stat_from(WxSource &input, F1Stat &out);
 struct F1Car {
   uint32_t id{0};
   char num[4]{};
-  char code[4]{};  // "NOR", or the car number until the names are read
+  char code[kRacerMax]{};  // "NOR", or the car number until the names are read
   uint32_t rgb{0xFFFFFF};
   uint8_t order{0};
   uint8_t grid{0};
+  RaceMake make{RaceMake::NONE};
   // From the driver's statistics, when read
   uint32_t stat_ms{0};  // millis() of the last read, 0 for never
   int32_t gap_ms{-1};
@@ -774,6 +806,8 @@ inline bool f1_apply_order(F1Race &r, const F1Order &o, const F1Weekend *w, uint
     c.order = e.order;
     c.grid = e.grid;
     c.rgb = e.rgb;
+    if (kRacingBoards)
+      c.make = e.make;
     memcpy(c.num, e.num, sizeof(c.num));
     if (c.code[0] == '\0' || strcmp(c.code, c.num) == 0)
       snprintf(c.code, sizeof(c.code), "%s", e.num);
@@ -1101,6 +1135,25 @@ inline void f1_direct(F1Director &d, F1Race &r, uint8_t scenes, bool moments, in
 
 // ---- The weekend's timing --------------------------------------------------
 
+// Whether ESPN says what time a session starts.
+inline bool f1_timed(const F1Session &s) {
+#if GD_NASCAR
+  if (s.day_only)
+    return false;
+#endif
+  return s.start != 0;
+}
+
+// How long after its start a session's result stays up. A race seen to end
+// counts from then: one that rain stopped for hours ends late.
+inline int64_t f1_result_s(const F1Weekend &w, [[maybe_unused]] const F1Session &s) {
+#if GD_NASCAR
+  if (s.ended_min != 0)
+    return (int64_t) s.ended_min * 60 + kF1AfterS;
+#endif
+  return w.series->result_s;
+}
+
 // The session the page follows now: one running, else the next to start
 // within kF1LeadS, else one that ended within kF1AfterS (its result). -1 for
 // none: the page shows when the next session is.
@@ -1111,7 +1164,7 @@ inline int f1_active(const F1Weekend &w, int64_t now) {
     if (w.s[i].state == F1State::IN)
       return i;
   for (uint8_t i = 0; i < w.ns; i++)
-    if (w.s[i].state == F1State::PRE && w.s[i].start != 0 && w.s[i].start - now <= kF1LeadS &&
+    if (w.s[i].state == F1State::PRE && f1_timed(w.s[i]) && w.s[i].start - now <= kF1LeadS &&
         now - w.s[i].start < 4 * 3600)
       return i;
   // The last session that is over, while its result stays up (ESPN keeps a
@@ -1120,7 +1173,7 @@ inline int f1_active(const F1Weekend &w, int64_t now) {
   for (uint8_t i = 0; i < w.ns; i++)
     if (w.s[i].state == F1State::POST && w.s[i].start <= now && (last < 0 || w.s[i].start > w.s[last].start))
       last = i;
-  if (last >= 0 && now - w.s[last].start < w.series->result_s)
+  if (last >= 0 && now - w.s[last].start < f1_result_s(w, w.s[last]))
     return last;
   return -1;
 }
@@ -1141,7 +1194,7 @@ inline uint32_t f1_weekend_every(const F1Weekend &w, int64_t now) {
   for (uint8_t i = 0; i < w.ns; i++) {
     if (w.s[i].state == F1State::IN)
       return kF1WeekendNearMs;
-    if (w.s[i].state == F1State::PRE && w.s[i].start != 0 && w.s[i].start - now <= kF1NearS &&
+    if (w.s[i].state == F1State::PRE && f1_timed(w.s[i]) && w.s[i].start - now <= kF1NearS &&
         now - w.s[i].start < 4 * 3600)
       return kF1WeekendNearMs;
   }
