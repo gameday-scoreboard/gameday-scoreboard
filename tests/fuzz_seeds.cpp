@@ -43,7 +43,8 @@ static void cut(JsonVariant v, size_t keep) {
 // A feed's document with its long lists cut: the planes (adsb.lol's "ac",
 // a receiver's "aircraft"), the F1 weekend's drivers in each session, the
 // season calendar (its last few Grands Prix, which hold the one after the
-// recorded weekend) and a running order's cars.
+// recorded weekend), a running order's cars and the National Weather Service's
+// periods (eight are four days, all its days reader needs).
 static std::string feed_seed(const std::string &json) {
   JsonDocument doc;
   if (deserializeJson(doc, json, DeserializationOption::NestingLimit(40)))
@@ -53,6 +54,7 @@ static std::string feed_seed(const std::string &json) {
   cut(doc["aircraft"], 8);
   cut(doc["competitors"], 12);
   cut(doc["events"], 2);
+  cut(doc["properties"]["periods"], 8);
   for (JsonObject ev : doc["events"].as<JsonArray>()) {
     JsonArray comps = ev["competitions"];
     for (JsonObject c : comps)
@@ -101,7 +103,7 @@ static size_t feed_seeds(const fs::path &fixtures, const fs::path &out) {
   for (const fs::path &dir : {fixtures, fixtures / "f1"})
     for (const auto &e : fs::directory_iterator(dir)) {
       const std::string name = e.path().filename().string();
-      const bool feed = dir != fixtures || name.rfind("wx_", 0) == 0 || name.rfind("flights_", 0) == 0;
+      const bool feed = dir != fixtures || name.rfind("wx_", 0) == 0 || name.rfind("nws_", 0) == 0 || name.rfind("flights_", 0) == 0;
       if (feed && e.path().extension() == ".json")
         keep((dir == fixtures ? "" : "f1_") + e.path().stem().string(), slurp(e.path()));
     }

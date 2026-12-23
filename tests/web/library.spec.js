@@ -705,7 +705,8 @@ test("on a panel that answers one at a time, a switch tapped at load is saved an
     await page.goto("/");
     await tab(page, "display");
     const sw = page.locator('#pane-display .sw[data-set="play"]');
-    await expect(sw).toBeVisible();
+    // On, as the panel has it: the settings are in, and the page saves a tap from here.
+    await expect(sw).toHaveAttribute("aria-checked", "true");
     // The library is in, so its pictures would be in line by now.
     await expect(page.locator("#tab-pictures")).toBeVisible();
     const from = (await served(request)).length;
