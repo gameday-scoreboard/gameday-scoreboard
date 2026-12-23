@@ -202,3 +202,41 @@ test("Take the panel is there once the firmware can do it", async ({ page, reque
   await expect.poll(async () => (await (await request.get("/gameday/state")).json()).flrare).toBe(2);
   await expect(page.locator("#flTakeHint")).toBeVisible();
 });
+
+test("Home says when the panel's screen is off", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  const power = page.getByRole("switch", { name: "Panel on" });
+  await expect(power).toBeChecked();
+  await expect(page.locator("#offTag")).toBeHidden();
+  await power.click();
+  await expect(page.locator("#offTag")).toHaveText("The panel's screen is off");
+  await power.click();
+  await expect(page.locator("#offTag")).toBeHidden();
+});
+
+test("a network picked on a phone shows its password and Save above the tab bar", async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await reset(request);
+  await page.goto("/#device/wifi");
+  await page.locator("#netAdd").click();
+  await page.locator(".netpick", { hasText: "Cabin" }).click({ timeout: 15000 });
+  const bar = (await page.locator(".tabbar").boundingBox()).y;
+  await expect.poll(async () => { const b = await page.locator("#netSave").boundingBox(); return b.y + b.height; }).toBeLessThan(bar);
+  await expect(page.locator("#netPass")).toBeFocused();
+  await page.locator("#netPass").fill("lake house");
+  await expect(page.locator("#netPass")).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(page.locator("#netPass")).toHaveAttribute("type", "text");
+});
+
+test("the first and last team have no arrow that does nothing", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/#teams/favorites");
+  const up = page.locator("#favCtls").getByRole("button", { name: "Move up" });
+  const down = page.locator("#favCtls").getByRole("button", { name: "Move down" });
+  await expect(up.first()).toBeDisabled();
+  await expect(up.nth(1)).toBeEnabled();
+  await expect(down.first()).toBeEnabled();
+  await expect(down.last()).toBeDisabled();
+});
