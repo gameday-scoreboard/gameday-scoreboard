@@ -4,7 +4,7 @@
 // around the bout on the board, beside the 128x64 scene, the way the Golf
 // page lists its leaders there. Three bouts, two lines each in the 8 px
 // letters. A finished bout has its winner lit with the round it ended in, or
-// both names grey with DRAW or NC. A bout to come has its corners' colours.
+// both names grey with DRAW or NC. A bout to come has its corners' colors.
 //
 // Pure, with no ESPHome includes, so the host tests draw frames.
 #pragma once
