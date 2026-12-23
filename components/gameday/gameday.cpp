@@ -4254,6 +4254,14 @@ bool GamedayComponent::asleep_at_boot() {
   return s.asleep;
 }
 
+void GamedayComponent::forget_dark() {
+  // Turned on before the time was known is a lit panel, and stays the
+  // owner's for the rest of the night. So does a skipped night.
+  if (night_skip_rtc.light != NIGHT_LIGHT_TAKEN)
+    night_skip_rtc.light = 0;
+  wake_rtc.mark = 0;
+}
+
 void GamedayComponent::save_wake_state_() {
   memcpy(wake_rtc.state, &this->wake_state_, sizeof(wake_rtc.state));
   wake_rtc.mark = WAKE_MARK;
