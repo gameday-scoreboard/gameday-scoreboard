@@ -56,6 +56,7 @@ The panel can show two or four live games at once, your favorites first, with th
 - 🔤 On a single 64x64 panel, a banner like **NCAA volleyball is over** keeps each word on one line, in smaller letters when it has to. It used to break a long word in two
 - 📶 On a new panel's **Game Day** hotspot, **Save** now ends on the page with the big **Open my scoreboard** button, as it already did on a panel that was set up before
 - 🐢 On a very slow connection, a read from ESPN or for a card that can't finish in time stops and is tried again, where it could run on into the next read and restart the panel, mix two reads on the board, or stop every read for minutes
+- 📋 When ESPN sends an error in place of the day's games, the panel tries again within minutes. It used to take it as a day with no games, and in **Live games** could wait three hours to look again
 
 ## v2026.12.2
 
