@@ -3,21 +3,6 @@ const TEAMS=[["nfl",22,"ARI","Arizona Cardinals"],["nfl",1,"ATL","Atlanta Falcon
 const TZS=[["US Eastern","America/New_York"],["US Central","America/Chicago"],["US Mountain","America/Denver"],["US Arizona","America/Phoenix"],["US Pacific","America/Los_Angeles"],["US Alaska","America/Anchorage"],["US Hawaii","Pacific/Honolulu"],["Canada Atlantic","America/Halifax"],["Canada Newfoundland","America/St_Johns"],["Mexico City","America/Mexico_City"],["UK and Ireland","Europe/London"],["Central Europe","Europe/Berlin"],["Australia Eastern","Australia/Sydney"],["UTC","UTC"]];
 const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#ffd800"],["green","#20d020"],["teal","#00c8c8"],["blue","#3070ff"],["purple","#a040ff"],["pink","#ff40b0"]],"icons":[["star",[".....#.....","....###....","....###....","###########",".#########.","..#######..","...#####...","..#######..","..###.###..",".###...###.",".#.......#."]],["heart",["...........","..##...##..",".####.####.","###########","###########","###########",".#########.","..#######..","...#####...","....###....",".....#....."]],["bolt",["......####.",".....####..","....####...","...####....","..########.",".########..","....####...","...####....","..####.....","..###......",".##........"]],["crown",["...........","#....#....#","##..###..##","###.###.###","###########","###########","###########","...........","###########","###########","..........."]],["flag",["##.........","#####......","########...","##########.","########...","#####......","##.........","##.........","##.........","##.........","##........."]],["trophy",[".#########.","##.#####.##","#..#####..#","#..#####..#",".#.#####.#.","..#######..","....###....",".....#.....",".....#.....","...#####...","..#######.."]]]};
 const HOME={"max_km":400,"metros":[{"name":"Phoenix","region":"AZ","country":"US","lat":33.45,"lon":-112.07,"teams":["nfl:22","mlb:29","nba:21","wnba:11"]},{"name":"Atlanta","region":"GA","country":"US","lat":33.75,"lon":-84.39,"teams":["nfl:1","mlb:15","mls:18418","nba:1","wnba:20"]},{"name":"Austin","region":"TX","country":"US","lat":30.27,"lon":-97.74,"teams":["mls:20906"]},{"name":"Baltimore","region":"MD","country":"US","lat":39.29,"lon":-76.61,"teams":["nfl:33","mlb:1"]},{"name":"Boston","region":"MA","country":"US","lat":42.36,"lon":-71.06,"teams":["nfl:17","mlb:2","mls:189","nwsl:131562","nba:2","nhl:1"]},{"name":"Buffalo","region":"NY","country":"US","lat":42.89,"lon":-78.88,"teams":["nfl:2","nhl:2"]},{"name":"Charlotte","region":"NC","country":"US","lat":35.23,"lon":-80.84,"teams":["nfl:29","mls:21300","nba:30"]},{"name":"Chicago","region":"IL","country":"US","lat":41.88,"lon":-87.63,"teams":["nfl:3","mlb:16","mlb:4","mls:182","nwsl:15360","nba:4","wnba:19","nhl:4"]},{"name":"Cincinnati","region":"OH","country":"US","lat":39.1,"lon":-84.51,"teams":["nfl:4","mlb:17","mls:18267"]},{"name":"Cleveland","region":"OH","country":"US","lat":41.5,"lon":-81.69,"teams":["nfl:5","mlb:5","nba:5"]},{"name":"Columbus","region":"OH","country":"US","lat":39.96,"lon":-83.0,"teams":["mls:183","nhl:29"]},{"name":"Connecticut","region":"CT","country":"US","lat":41.76,"lon":-72.67,"teams":["wnba:18"]},{"name":"Dallas-Fort Worth","region":"TX","country":"US","lat":32.78,"lon":-96.8,"teams":["nfl:6","mlb:13","mls:185","nba:6","wnba:3","nhl:9"]},{"name":"Denver","region":"CO","country":"US","lat":39.74,"lon":-104.99,"teams":["nfl:7","mlb:27","mls:184","nwsl:131563","nba:7","nhl:17"]},{"name":"Detroit","region":"MI","country":"US","lat":42.33,"lon":-83.05,"teams":["nfl:8","mlb:6","nba:8","nhl:5"]},{"name":"Green Bay","region":"WI","country":"US","lat":44.51,"lon":-88.01,"teams":["nfl:9"]},{"name":"Houston","region":"TX","country":"US","lat":29.76,"lon":-95.37,"teams":["nfl:34","mlb:18","mls:6077","nwsl:17346","nba:10"]},{"name":"Indianapolis","region":"IN","country":"US","lat":39.77,"lon":-86.16,"teams":["nfl:11","nba:11","wnba:5"]},{"name":"Jacksonville","region":"FL","country":"US","lat":30.33,"lon":-81.66,"teams":["nfl:30"]},{"name":"Kansas City","region":"MO","country":"US","lat":39.1,"lon":-94.58,"teams":["nfl:12","mlb:7","mls:186","nwsl:20907"]},{"name":"Las Vegas","region":"NV","country":"US","lat":36.17,"lon":-115.14,"teams":["nfl:13","wnba:17","nhl:37"]},{"name":"Los Angeles","region":"CA","country":"US","lat":34.05,"lon":-118.24,"teams":["nfl:14","nfl:24","mlb:19","mlb:3","mls:187","mls:18966","nwsl:21422","nba:13","nba:12","wnba:6","nhl:8","nhl:25"]},{"name":"Louisville","region":"KY","country":"US","lat":38.25,"lon":-85.76,"teams":["nfl:4","mlb:17","mls:18267","nwsl:20905"]},{"name":"Memphis","region":"TN","country":"US","lat":35.15,"lon":-90.05,"teams":["nba:29"]},{"name":"Miami","region":"FL","country":"US","lat":25.76,"lon":-80.19,"teams":["nfl:15","mlb:28","mls:20232","nba:14","nhl:26"]},{"name":"Milwaukee","region":"WI","country":"US","lat":43.04,"lon":-87.91,"teams":["nfl:9","mlb:8","nba:15"]},{"name":"Minneapolis-Saint Paul","region":"MN","country":"US","lat":44.98,"lon":-93.27,"teams":["nfl:16","mlb:9","mls:17362","nba:16","wnba:8","nhl:30"]},{"name":"Nashville","region":"TN","country":"US","lat":36.16,"lon":-86.78,"teams":["nfl:10","mls:18986","nhl:27"]},{"name":"New Orleans","region":"LA","country":"US","lat":29.95,"lon":-90.07,"teams":["nfl:18","nba:3"]},{"name":"New York","region":"NY","country":"US","lat":40.71,"lon":-74.01,"teams":["nfl:19","nfl:20","mlb:10","mlb:21","mls:17606","mls:190","nwsl:15364","nba:18","nba:17","wnba:9","nhl:13","nhl:12","nhl:11"]},{"name":"Oklahoma City","region":"OK","country":"US","lat":35.47,"lon":-97.52,"teams":["nba:25"]},{"name":"Orlando","region":"FL","country":"US","lat":28.54,"lon":-81.38,"teams":["mls:12011","nwsl:18206","nba:19"]},{"name":"Philadelphia","region":"PA","country":"US","lat":39.95,"lon":-75.17,"teams":["nfl:21","mlb:22","mls:10739","nba:20","nhl:15"]},{"name":"Pittsburgh","region":"PA","country":"US","lat":40.44,"lon":-80.0,"teams":["nfl:23","mlb:23","nhl:16"]},{"name":"Portland","region":"OR","country":"US","lat":45.52,"lon":-122.68,"teams":["mls:9723","nwsl:15362","nba:22","wnba:132052"]},{"name":"Raleigh","region":"NC","country":"US","lat":35.78,"lon":-78.64,"teams":["nwsl:15366","nhl:7"]},{"name":"Sacramento","region":"CA","country":"US","lat":38.58,"lon":-121.49,"teams":["mlb:11","nba:23"]},{"name":"Salt Lake City","region":"UT","country":"US","lat":40.76,"lon":-111.89,"teams":["mls:4771","nwsl:19141","nba:26","nhl:129764"]},{"name":"San Antonio","region":"TX","country":"US","lat":29.42,"lon":-98.49,"teams":["nba:24"]},{"name":"San Diego","region":"CA","country":"US","lat":32.72,"lon":-117.16,"teams":["mlb:25","mls:22529","nwsl:21423"]},{"name":"San Francisco Bay Area","region":"CA","country":"US","lat":37.77,"lon":-122.42,"teams":["nfl:25","mlb:26","mls:191","nwsl:22187","nba:9","wnba:129689","nhl:18"]},{"name":"Seattle","region":"WA","country":"US","lat":47.61,"lon":-122.33,"teams":["nfl:26","mlb:12","mls:9726","nwsl:15363","wnba:14","nhl:124292"]},{"name":"St. Louis","region":"MO","country":"US","lat":38.63,"lon":-90.2,"teams":["mlb:24","mls:21812","nhl:19"]},{"name":"Tampa Bay","region":"FL","country":"US","lat":27.95,"lon":-82.46,"teams":["nfl:27","mlb:30","nhl:20"]},{"name":"Washington","region":"DC","country":"US","lat":38.91,"lon":-77.04,"teams":["nfl:28","mlb:20","mls:193","nwsl:15365","nba:27","wnba:16","nhl:23"]},{"name":"Calgary","region":"AB","country":"CA","lat":51.05,"lon":-114.07,"teams":["nhl:3"]},{"name":"Edmonton","region":"AB","country":"CA","lat":53.55,"lon":-113.49,"teams":["nhl:6"]},{"name":"Montreal","region":"QC","country":"CA","lat":45.5,"lon":-73.57,"teams":["mls:9720","nhl:10"]},{"name":"Ottawa","region":"ON","country":"CA","lat":45.42,"lon":-75.7,"teams":["nhl:14"]},{"name":"Toronto","region":"ON","country":"CA","lat":43.65,"lon":-79.38,"teams":["mlb:14","mls:7318","nba:28","wnba:131935","nhl:21"]},{"name":"Vancouver","region":"BC","country":"CA","lat":49.28,"lon":-123.12,"teams":["mls:9727","nhl:22"]},{"name":"Winnipeg","region":"MB","country":"CA","lat":49.9,"lon":-97.14,"teams":["nhl:28"]},{"name":"Birmingham","region":"England","country":"GB","lat":52.49,"lon":-1.89,"teams":["epl:362"]},{"name":"Bournemouth","region":"England","country":"GB","lat":50.72,"lon":-1.88,"teams":["epl:349"]},{"name":"Brighton","region":"England","country":"GB","lat":50.82,"lon":-0.14,"teams":["epl:331"]},{"name":"Coventry","region":"England","country":"GB","lat":52.41,"lon":-1.51,"teams":["epl:388"]},{"name":"Hull","region":"England","country":"GB","lat":53.74,"lon":-0.33,"teams":["epl:306"]},{"name":"Ipswich","region":"England","country":"GB","lat":52.06,"lon":1.16,"teams":["epl:373"]},{"name":"Leeds","region":"England","country":"GB","lat":53.8,"lon":-1.55,"teams":["epl:357"]},{"name":"Liverpool","region":"England","country":"GB","lat":53.41,"lon":-2.98,"teams":["epl:364","epl:368"]},{"name":"London","region":"England","country":"GB","lat":51.51,"lon":-0.13,"teams":["epl:359","epl:363","epl:367","epl:384","epl:370","epl:337"]},{"name":"Manchester","region":"England","country":"GB","lat":53.48,"lon":-2.24,"teams":["epl:360","epl:382"]},{"name":"Newcastle","region":"England","country":"GB","lat":54.98,"lon":-1.61,"teams":["epl:361"]},{"name":"Nottingham","region":"England","country":"GB","lat":52.95,"lon":-1.15,"teams":["epl:393"]},{"name":"Sunderland","region":"England","country":"GB","lat":54.91,"lon":-1.38,"teams":["epl:366"]}],"states":[{"code":"AL","name":"Alabama","colleges":[{"teams":["ncaa:333","mcbb:333","wcbb:333","wcvb:333"]},{"teams":["ncaa:2","mcbb:2","wcbb:2","wcvb:2"]},{"teams":["ncaa:55","mcbb:55","wcbb:55","wcvb:55"]},{"teams":["ncaa:6","mcbb:6","wcbb:6","wcvb:6"]},{"teams":["ncaa:2653","mcbb:2653","wcbb:2653","wcvb:2653"]},{"teams":["ncaa:5","mcbb:5","wcbb:5","wcvb:5"]},{"teams":["mcbb:2010","wcbb:2010","wcvb:2010"]},{"teams":["mcbb:2011","wcbb:2011","wcvb:2011"]},{"teams":["mcbb:2453","wcbb:2453","wcvb:2453"]},{"teams":["mcbb:2535","wcbb:2535","wcvb:2535"]}]},{"code":"AK","name":"Alaska","colleges":[{"teams":["mchk:1"]},{"teams":["mchk:298"]}]},{"code":"AZ","name":"Arizona","colleges":[{"teams":["ncaa:9","mcbb:9","wcbb:9","wcvb:9","mchk:9"]},{"teams":["ncaa:12","mcbb:12","wcbb:12","wcvb:12"]},{"teams":["mcbb:2253","wcbb:2253","wcvb:2253"]},{"teams":["mcbb:2464","wcbb:2464","wcvb:2464"]}]},{"code":"AR","name":"Arkansas","colleges":[{"teams":["ncaa:8","mcbb:8","wcbb:8","wcvb:8"]},{"teams":["ncaa:2032","mcbb:2032","wcbb:2032","wcvb:2032"]},{"teams":["mcbb:2029","wcbb:2029","wcvb:2029"]},{"teams":["mcbb:2110","wcbb:2110","wcvb:2110"]},{"teams":["mcbb:2031","wcbb:2031","wcvb:2031"]}]},{"code":"CA","name":"California","colleges":[{"teams":["ncaa:25","mcbb:25","wcbb:25","wcvb:25"]},{"teams":["ncaa:278","mcbb:278","wcbb:278","wcvb:278"]},{"teams":["ncaa:16","mcbb:16","wcbb:16","wcvb:16"]},{"teams":["ncaa:21","mcbb:21","wcbb:21","wcvb:21"]},{"teams":["ncaa:23","mcbb:23","wcbb:23","wcvb:23"]},{"teams":["ncaa:24","mcbb:24","wcbb:24","wcvb:24"]},{"teams":["ncaa:26","mcbb:26","wcbb:26","wcvb:26"]},{"teams":["ncaa:30","mcbb:30","wcbb:30","wcvb:30"]},{"teams":["mcbb:13","wcbb:13","wcvb:13"]},{"teams":["mcbb:2934","wcbb:2934","wcvb:2934"]},{"teams":["mcbb:2239","wcbb:2239","wcvb:2239"]},{"teams":["mcbb:2463","wcbb:2463","wcvb:2463"]},{"teams":["mcbb:2856","wcbb:2856","wcvb:2856"]},{"teams":["mcbb:299","wcbb:299","wcvb:299"]},{"teams":["mcbb:2351","wcbb:2351","wcvb:2351"]},{"teams":["mcbb:279","wcbb:279","wcvb:279"]},{"teams":["mcbb:2492","wcbb:2492","wcvb:2492"]},{"teams":["mcbb:2608","wcbb:2608","wcvb:2608"]},{"teams":["mcbb:301","wcbb:301","wcvb:301"]},{"teams":["mcbb:2539","wcbb:2539","wcvb:2539"]},{"teams":["mcbb:2541","wcbb:2541","wcvb:2541"]},{"teams":["mcbb:302","wcbb:302","wcvb:302"]},{"teams":["mcbb:300","wcbb:300","wcvb:300"]},{"teams":["mcbb:27","wcbb:27","wcvb:27"]},{"teams":["mcbb:28","wcbb:28","wcvb:28"]},{"teams":["mcbb:2540","wcbb:2540","wcvb:2540"]}]},{"code":"CO","name":"Colorado","colleges":[{"teams":["ncaa:2005","mcbb:2005","wcbb:2005","wcvb:2005","mchk:2005"]},{"teams":["ncaa:38","mcbb:38","wcbb:38","wcvb:38"]},{"teams":["ncaa:36","mcbb:36","wcbb:36","wcvb:36"]},{"teams":["mchk:2144"]},{"teams":["mcbb:2172","wcbb:2172","wcvb:2172","mchk:2172"]},{"teams":["mcbb:2458","wcbb:2458","wcvb:2458"]}]},{"code":"CT","name":"Connecticut","colleges":[{"teams":["ncaa:41","mcbb:41","wcbb:41","wcvb:41","mchk:41"]},{"teams":["mcbb:2115","wcbb:2115","wcvb:2115"]},{"teams":["mcbb:2217","wcbb:2217","wcvb:2217"]},{"teams":["mcbb:2441","wcbb:2441","wcvb:2441"]},{"teams":["mcbb:2514","wcbb:2514","wcvb:2514","mchk:2514"]},{"teams":["mcbb:2529","wcbb:2529","wcvb:2529","mchk:2529"]},{"teams":["mcbb:43","wcbb:43","wcvb:43","mchk:43"]}]},{"code":"DE","name":"Delaware","colleges":[{"teams":["ncaa:48","mcbb:48","wcbb:48","wcvb:48"]},{"teams":["mcbb:2169","wcbb:2169","wcvb:2169"]}]},{"code":"DC","name":"District of Columbia","colleges":[{"teams":["mcbb:44","wcbb:44","wcvb:44"]},{"teams":["mcbb:45","wcbb:45","wcvb:45"]},{"teams":["mcbb:46","wcbb:46","wcvb:46"]},{"teams":["mcbb:47","wcbb:47","wcvb:47"]}]},{"code":"FL","name":"Florida","colleges":[{"teams":["ncaa:2226","mcbb:2226","wcbb:2226","wcvb:2226"]},{"teams":["ncaa:57","mcbb:57","wcbb:57","wcvb:57"]},{"teams":["ncaa:2229","mcbb:2229","wcbb:2229","wcvb:2229"]},{"teams":["ncaa:52","mcbb:52","wcbb:52","wcvb:52"]},{"teams":["ncaa:2390","mcbb:2390","wcbb:2390","wcvb:2390"]},{"teams":["ncaa:58","mcbb:58","wcbb:58","wcvb:58"]},{"teams":["ncaa:2116","mcbb:2116","wcbb:2116","wcvb:2116"]},{"teams":["mcbb:2065","wcbb:2065","wcvb:2065"]},{"teams":["mcbb:50","wcbb:50","wcvb:50"]},{"teams":["mcbb:526","wcbb:526","wcvb:526"]},{"teams":["mcbb:294","wcbb:294","wcvb:294"]},{"teams":["mcbb:2454","wcbb:2454","wcvb:2454"]},{"teams":["mcbb:56","wcbb:56","wcvb:56"]},{"teams":["mcbb:2697","wcbb:2697","wcvb:2697"]}]},{"code":"GA","name":"Georgia","colleges":[{"teams":["ncaa:61","mcbb:61","wcbb:61","wcvb:61"]},{"teams":["ncaa:290","mcbb:290","wcbb:290","wcvb:290"]},{"teams":["ncaa:2247","mcbb:2247","wcbb:2247","wcvb:2247"]},{"teams":["ncaa:59","mcbb:59","wcbb:59","wcvb:59"]},{"teams":["ncaa:338","mcbb:338","wcbb:338","wcvb:338"]},{"teams":["mcbb:2382","wcbb:2382","wcvb:2382"]},{"teams":["mcbb:2698","wcbb:2698","wcvb:2698"]}]},{"code":"HI","name":"Hawaii","colleges":[{"teams":["ncaa:62","mcbb:62","wcbb:62","wcvb:62"]}]},{"code":"ID","name":"Idaho","colleges":[{"teams":["ncaa:68","mcbb:68","wcbb:68","wcvb:68"]},{"teams":["mcbb:304","wcbb:304","wcvb:304"]},{"teams":["mcbb:70","wcbb:70","wcvb:70"]}]},{"code":"IL","name":"Illinois","colleges":[{"teams":["ncaa:356","mcbb:356","wcbb:356","wcvb:356"]},{"teams":["ncaa:2459","mcbb:2459","wcbb:2459","wcvb:2459"]},{"teams":["ncaa:77","mcbb:77","wcbb:77","wcvb:77"]},{"teams":["mcbb:71","wcbb:71","wcvb:71"]},{"teams":["mcbb:2130","wcbb:2130","wcvb:2130"]},{"teams":["mcbb:305","wcbb:305","wcvb:305"]},{"teams":["mcbb:2197","wcbb:2197","wcvb:2197"]},{"teams":["mcbb:2287","wcbb:2287","wcvb:2287"]},{"teams":["mcbb:2350","wcbb:2350","wcvb:2350"]},{"teams":["mcbb:2565","wcbb:2565","wcvb:2565"]},{"teams":["mcbb:79","wcbb:79","wcvb:79"]},{"teams":["mcbb:82","wcbb:82","wcvb:82"]},{"teams":["mcbb:2710","wcbb:2710","wcvb:2710"]}]},{"code":"IN","name":"Indiana","colleges":[{"teams":["ncaa:2050","mcbb:2050","wcbb:2050","wcvb:2050"]},{"teams":["ncaa:84","mcbb:84","wcbb:84","wcvb:84"]},{"teams":["ncaa:87","mcbb:87","wcbb:87","wcvb:87","mchk:87"]},{"teams":["ncaa:2509","mcbb:2509","wcbb:2509","wcvb:2509"]},{"teams":["mcbb:2086","wcbb:2086","wcvb:2086"]},{"teams":["mcbb:339","wcbb:339","wcvb:339"]},{"teams":["mcbb:282","wcbb:282","wcvb:282"]},{"teams":["mcbb:85","wcbb:85","wcvb:85"]},{"teams":["mcbb:2870","wcbb:2870","wcvb:2870"]},{"teams":["mcbb:88","wcbb:88","wcvb:88"]},{"teams":["mcbb:2674","wcbb:2674","wcvb:2674"]}]},{"code":"IA","name":"Iowa","colleges":[{"teams":["ncaa:2294","mcbb:2294","wcbb:2294","wcvb:2294"]},{"teams":["ncaa:66","mcbb:66","wcbb:66","wcvb:66"]},{"teams":["mcbb:2181","wcbb:2181","wcvb:2181"]},{"teams":["mcbb:2460","wcbb:2460","wcvb:2460"]}]},{"code":"KS","name":"Kansas","colleges":[{"teams":["ncaa:2305","mcbb:2305","wcbb:2305","wcvb:2305"]},{"teams":["ncaa:2306","mcbb:2306","wcbb:2306","wcvb:2306"]},{"teams":["mcbb:2724","wcbb:2724","wcvb:2724"]}]},{"code":"KY","name":"Kentucky","colleges":[{"teams":["ncaa:96","mcbb:96","wcbb:96","wcvb:96"]},{"teams":["ncaa:97","mcbb:97","wcbb:97","wcvb:97"]},{"teams":["ncaa:98","mcbb:98","wcbb:98","wcvb:98"]},{"teams":["mcbb:91","wcbb:91","wcvb:91"]},{"teams":["mcbb:2198","wcbb:2198","wcvb:2198"]},{"teams":["mcbb:2413","wcbb:2413","wcvb:2413"]},{"teams":["mcbb:93","wcbb:93","wcvb:93"]},{"teams":["mcbb:94","wcbb:94","wcvb:94"]}]},{"code":"LA","name":"Louisiana","colleges":[{"teams":["ncaa:309","mcbb:309","wcbb:309","wcvb:309"]},{"teams":["ncaa:2348","mcbb:2348","wcbb:2348","wcvb:2348"]},{"teams":["ncaa:99","mcbb:99","wcbb:99","wcvb:99"]},{"teams":["ncaa:2655","mcbb:2655","wcbb:2655","wcvb:2655"]},{"teams":["ncaa:2433","mcbb:2433","wcbb:2433","wcvb:2433"]},{"teams":["mcbb:2755","wcbb:2755","wcvb:2755"]},{"teams":["mcbb:2443","wcbb:2443","wcvb:2443"]},{"teams":["mcbb:2377","wcbb:2377","wcvb:2377"]},{"teams":["mcbb:2447","wcbb:2447","wcvb:2447"]},{"teams":["mcbb:2466","wcbb:2466","wcvb:2466"]},{"teams":["mcbb:2545","wcbb:2545","wcvb:2545"]},{"teams":["mcbb:2582","wcbb:2582","wcvb:2582"]}]},{"code":"ME","name":"Maine","colleges":[{"teams":["mcbb:311","wcbb:311","mchk:311"]}]},{"code":"MD","name":"Maryland","colleges":[{"teams":["ncaa:120","mcbb:120","wcbb:120","wcvb:120"]},{"teams":["ncaa:2426","mcbb:2426","wcbb:2426","wcvb:2426"]},{"teams":["mcbb:2154","wcbb:2154","wcvb:2154"]},{"teams":["mcbb:2352","wcbb:2352","wcvb:2352"]},{"teams":["mcbb:2379","wcbb:2379","wcvb:2379"]},{"teams":["mcbb:2415","wcbb:2415","wcvb:2415"]},{"teams":["mcbb:116","wcbb:116"]},{"teams":["mcbb:119","wcbb:119","wcvb:119"]},{"teams":["mcbb:2378","wcbb:2378","wcvb:2378"]}]},{"code":"MA","name":"Massachusetts","colleges":[{"teams":["ncaa:103","mcbb:103","wcbb:103","wcvb:103","mchk:103"]},{"teams":["ncaa:113","mcbb:113","wcbb:113","mchk:113"]},{"teams":["mchk:2060"]},{"teams":["mcbb:104","wcbb:104","mchk:104"]},{"teams":["mcbb:108","wcbb:108","wcvb:108","mchk:108"]},{"teams":["mcbb:107","wcbb:107","wcvb:107","mchk:107"]},{"teams":["mcbb:2771","wcbb:2771","wcvb:2771","mchk:2771"]},{"teams":["mcbb:111","wcbb:111","wcvb:111","mchk:111"]},{"teams":["mcbb:284","wcbb:284","wcvb:284","mchk:284"]},{"teams":["mcbb:2349","wcbb:2349","mchk:2349"]}]},{"code":"MI","name":"Michigan","colleges":[{"teams":["ncaa:2117","mcbb:2117","wcbb:2117","wcvb:2117"]},{"teams":["ncaa:2199","mcbb:2199","wcbb:2199","wcvb:2199"]},{"teams":["ncaa:127","mcbb:127","wcbb:127","wcvb:127","mchk:127"]},{"teams":["ncaa:130","mcbb:130","wcbb:130","wcvb:130","mchk:130"]},{"teams":["ncaa:2711","mcbb:2711","wcbb:2711","wcvb:2711","mchk:2711"]},{"teams":["mcbb:2174","wcbb:2174"]},{"teams":["mchk:2222"]},{"teams":["mchk:285"]},{"teams":["mchk:2392"]},{"teams":["mchk:128"]},{"teams":["mcbb:2473","wcbb:2473","wcvb:2473"]}]},{"code":"MN","name":"Minnesota","colleges":[{"teams":["ncaa:135","mcbb:135","wcbb:135","wcvb:135","mchk:135"]},{"teams":["mchk:132"]},{"teams":["mchk:134"]},{"teams":["mchk:2364"]},{"teams":["mchk:2594"]},{"teams":["mcbb:2900","wcbb:2900","wcvb:2900","mchk:2900"]}]},{"code":"MS","name":"Mississippi","colleges":[{"teams":["ncaa:344","mcbb:344","wcbb:344","wcvb:344"]},{"teams":["ncaa:145","mcbb:145","wcbb:145","wcvb:145"]},{"teams":["ncaa:2572","mcbb:2572","wcbb:2572","wcvb:2572"]},{"teams":["mcbb:2016","wcbb:2016","wcvb:2016"]},{"teams":["mcbb:2296","wcbb:2296","wcvb:2296"]},{"teams":["mcbb:2400","wcbb:2400","wcvb:2400"]}]},{"code":"MO","name":"Missouri","colleges":[{"teams":["ncaa:2623","mcbb:2623","wcbb:2623","wcvb:2623"]},{"teams":["ncaa:142","mcbb:142","wcbb:142","wcvb:142"]},{"teams":["mcbb:140","wcbb:140","wcvb:140"]},{"teams":["mcbb:2815","wcbb:2815","wcvb:2815","mchk:2815"]},{"teams":["mcbb:139","wcbb:139","wcvb:139"]},{"teams":["mcbb:2546","wcbb:2546","wcvb:2546"]}]},{"code":"MT","name":"Montana","colleges":[{"teams":["mcbb:149","wcbb:149","wcvb:149"]},{"teams":["mcbb:147","wcbb:147","wcvb:147"]}]},{"code":"NE","name":"Nebraska","colleges":[{"teams":["ncaa:158","mcbb:158","wcbb:158","wcvb:158"]},{"teams":["mcbb:156","wcbb:156","wcvb:156"]},{"teams":["mcbb:2437","wcbb:2437","wcvb:2437","mchk:2437"]}]},{"code":"NV","name":"Nevada","colleges":[{"teams":["ncaa:2440","mcbb:2440","wcbb:2440","wcvb:2440"]},{"teams":["ncaa:2439","mcbb:2439","wcbb:2439","wcvb:2439"]}]},{"code":"NH","name":"New Hampshire","colleges":[{"teams":["mcbb:159","wcbb:159","wcvb:159","mchk:159"]},{"teams":["mcbb:160","wcbb:160","wcvb:160","mchk:160"]}]},{"code":"NJ","name":"New Jersey","colleges":[{"teams":["ncaa:164","mcbb:164","wcbb:164","wcvb:164"]},{"teams":["mcbb:161","wcbb:161","wcvb:161"]},{"teams":["mcbb:2405","wcbb:2405"]},{"teams":["mcbb:2885","wcbb:2885","wcvb:2885"]},{"teams":["mcbb:163","wcbb:163","wcvb:163","mchk:163"]},{"teams":["mcbb:2520","wcbb:2520","wcvb:2520"]},{"teams":["mcbb:2612","wcbb:2612","wcvb:2612"]},{"teams":["mcbb:2550","wcbb:2550","wcvb:2550"]}]},{"code":"NM","name":"New Mexico","colleges":[{"teams":["ncaa:167","mcbb:167","wcbb:167","wcvb:167"]},{"teams":["ncaa:166","mcbb:166","wcbb:166","wcvb:166"]}]},{"code":"NY","name":"New York","colleges":[{"teams":["ncaa:349","mcbb:349","wcbb:349","wcvb:349","mchk:349"]},{"teams":["ncaa:2084","mcbb:2084","wcbb:2084","wcvb:2084"]},{"teams":["ncaa:183","mcbb:183","wcbb:183","wcvb:183"]},{"teams":["mcbb:2066","wcbb:2066","wcvb:2066"]},{"teams":["mcbb:2099","wcbb:2099","wcvb:2099","mchk:2099"]},{"teams":["mchk:2137"]},{"teams":["mcbb:2142","wcbb:2142","wcvb:2142","mchk:2142"]},{"teams":["mcbb:171","wcbb:171","wcvb:171"]},{"teams":["mcbb:172","wcbb:172","wcvb:172","mchk:172"]},{"teams":["mcbb:2230","wcbb:2230","wcvb:2230"]},{"teams":["mcbb:2275","wcbb:2275","wcvb:2275"]},{"teams":["mcbb:314","wcbb:314","wcvb:314"]},{"teams":["mcbb:2330","wcbb:2330","wcvb:2330"]},{"teams":["mcbb:112358","wcbb:112358","wcvb:2341","mchk:110133"]},{"teams":["mcbb:2363","wcbb:2363","wcvb:2363"]},{"teams":["mcbb:2368","wcbb:2368","wcvb:2368"]},{"teams":["mcbb:315","wcbb:315","wcvb:315","mchk:315"]},{"teams":["mchk:2528"]},{"teams":["mchk:178"]},{"teams":["mcbb:2561","wcbb:2561","wcvb:2561"]},{"teams":["mcbb:179","wcbb:179"]},{"teams":["mcbb:2599","wcbb:2599","wcvb:2599"]},{"teams":["mchk:2779"]},{"teams":["mcbb:2619","wcbb:2619","wcvb:2619"]},{"teams":["mcbb:399","wcbb:399","wcvb:399"]},{"teams":["mchk:2785"]},{"teams":["mcbb:2681","wcbb:2681"]}]},{"code":"NC","name":"North Carolina","colleges":[{"teams":["ncaa:2026","mcbb:2026","wcbb:2026","wcvb:2026"]},{"teams":["ncaa:2429","mcbb:2429","wcbb:2429","wcvb:2429"]},{"teams":["ncaa:150","mcbb:150","wcbb:150","wcvb:150"]},{"teams":["ncaa:151","mcbb:151","wcbb:151","wcvb:151"]},{"teams":["ncaa:152","mcbb:152","wcbb:152","wcvb:152"]},{"teams":["ncaa:153","mcbb:153","wcbb:153","wcvb:153"]},{"teams":["ncaa:154","mcbb:154","wcbb:154","wcvb:154"]},{"teams":["mcbb:2097","wcbb:2097","wcvb:2097"]},{"teams":["mcbb:2166","wcbb:2166","wcvb:2166"]},{"teams":["mcbb:2210","wcbb:2210","wcvb:2210"]},{"teams":["mcbb:2241","wcbb:2241","wcvb:2241"]},{"teams":["mcbb:2272","wcbb:2272","wcvb:2272"]},{"teams":["mcbb:2448","wcbb:2448","wcvb:2448"]},{"teams":["mcbb:2428","wcbb:2428","wcvb:2428"]},{"teams":["mcbb:2511","wcbb:2511","wcvb:2511"]},{"teams":["mcbb:2427","wcbb:2427","wcvb:2427"]},{"teams":["mcbb:2430","wcbb:2430","wcvb:2430"]},{"teams":["mcbb:350","wcbb:350","wcvb:350"]},{"teams":["mcbb:2717","wcbb:2717","wcvb:2717"]}]},{"code":"ND","name":"North Dakota","colleges":[{"teams":["ncaa:2449","mcbb:2449","wcbb:2449","wcvb:2449"]},{"teams":["mcbb:155","wcbb:155","wcvb:155","mchk:155"]}]},{"code":"OH","name":"Ohio","colleges":[{"teams":["ncaa:2006","mcbb:2006","wcbb:2006","wcvb:2006"]},{"teams":["ncaa:189","mcbb:189","wcbb:189","wcvb:189","mchk:189"]},{"teams":["ncaa:2132","mcbb:2132","wcbb:2132","wcvb:2132"]},{"teams":["ncaa:2309","mcbb:2309","wcbb:2309","wcvb:2309"]},{"teams":["ncaa:193","mcbb:193","wcbb:193","wcvb:193","mchk:193"]},{"teams":["ncaa:195","mcbb:195","wcbb:195","wcvb:195"]},{"teams":["ncaa:194","mcbb:194","wcbb:194","wcvb:194","mchk:194"]},{"teams":["ncaa:2649","mcbb:2649","wcbb:2649","wcvb:2649"]},{"teams":["mcbb:325","wcbb:325","wcvb:325"]},{"teams":["mcbb:2168","wcbb:2168","wcvb:2168"]},{"teams":["mcbb:2750","wcbb:2750","wcvb:2750"]},{"teams":["mcbb:2752","wcbb:2752","wcvb:2752"]},{"teams":["mcbb:2754","wcbb:2754","wcvb:2754"]}]},{"code":"OK","name":"Oklahoma","colleges":[{"teams":["ncaa:201","mcbb:201","wcbb:201","wcvb:201"]},{"teams":["ncaa:197","mcbb:197","wcbb:197"]},{"teams":["ncaa:202","mcbb:202","wcbb:202","wcvb:202"]},{"teams":["mcbb:198","wcbb:198","wcvb:198"]}]},{"code":"OR","name":"Oregon","colleges":[{"teams":["ncaa:2483","mcbb:2483","wcbb:2483","wcvb:2483"]},{"teams":["ncaa:204","mcbb:204","wcbb:204","wcvb:204"]},{"teams":["mcbb:2501","wcbb:2501","wcvb:2501"]},{"teams":["mcbb:2502","wcbb:2502","wcvb:2502"]}]},{"code":"PA","name":"Pennsylvania","colleges":[{"teams":["ncaa:213","mcbb:213","wcbb:213","wcvb:213","mchk:213"]},{"teams":["ncaa:221","mcbb:221","wcbb:221","wcvb:221"]},{"teams":["ncaa:218","mcbb:218","wcbb:218","wcvb:218"]},{"teams":["mcbb:2083","wcbb:2083","wcvb:2083"]},{"teams":["mcbb:2182","wcbb:2182"]},{"teams":["mcbb:2184","wcbb:2184","wcvb:2184"]},{"teams":["mcbb:2325","wcbb:2325"]},{"teams":["mcbb:322","wcbb:322","wcvb:322"]},{"teams":["mcbb:2329","wcbb:2329","wcvb:2329"]},{"teams":["mcbb:2385","wcbb:2385","wcvb:2385"]},{"teams":["mcbb:219","wcbb:219","wcvb:219"]},{"teams":["mcbb:2523","wcbb:2523","wcvb:2523","mchk:2523"]},{"teams":["mcbb:2603","wcbb:2603"]},{"teams":["mcbb:222","wcbb:222","wcvb:222"]}]},{"code":"RI","name":"Rhode Island","colleges":[{"teams":["mcbb:225","wcbb:225","wcvb:225","mchk:225"]},{"teams":["mcbb:2803","wcbb:2803","wcvb:2803"]},{"teams":["mcbb:2507","wcbb:2507","wcvb:2507","mchk:2507"]},{"teams":["mcbb:227","wcbb:227","wcvb:227"]}]},{"code":"SC","name":"South Carolina","colleges":[{"teams":["ncaa:228","mcbb:228","wcbb:228","wcvb:228"]},{"teams":["ncaa:324","mcbb:324","wcbb:324","wcvb:324"]},{"teams":["ncaa:2579","mcbb:2579","wcbb:2579","wcvb:2579"]},{"teams":["mcbb:232","wcbb:232","wcvb:232"]},{"teams":["mcbb:2127","wcbb:2127","wcvb:2127"]},{"teams":["mcbb:231","wcbb:231","wcvb:231"]},{"teams":["mcbb:2506","wcbb:2506","wcvb:2506"]},{"teams":["mcbb:2569","wcbb:2569","wcvb:2569"]},{"teams":["mcbb:2908","wcbb:2908","wcvb:2908"]},{"teams":["mcbb:2643","wcvb:2643"]},{"teams":["mcbb:2737","wcbb:2737","wcvb:2737"]},{"teams":["mcbb:2747","wcbb:2747","wcvb:2747"]}]},{"code":"SD","name":"South Dakota","colleges":[{"teams":["mchk:2043"]},{"teams":["mcbb:233","wcbb:233","wcvb:233"]},{"teams":["mcbb:2571","wcbb:2571","wcvb:2571"]}]},{"code":"TN","name":"Tennessee","colleges":[{"teams":["ncaa:235","mcbb:235","wcbb:235","wcvb:235"]},{"teams":["ncaa:2393","mcbb:2393","wcbb:2393","wcvb:2393"]},{"teams":["ncaa:2633","mcbb:2633","wcbb:2633","wcvb:2633"]},{"teams":["ncaa:238","mcbb:238","wcbb:238","wcvb:238"]},{"teams":["mcbb:2046","wcbb:2046","wcvb:2046"]},{"teams":["mcbb:2057","wcbb:2057","wcvb:2057"]},{"teams":["mcbb:236","wcbb:236","wcvb:236"]},{"teams":["mcbb:2193","wcbb:2193","wcvb:2193"]},{"teams":["mcbb:288","wcbb:288","wcvb:288"]},{"teams":["mcbb:2634","wcbb:2634","wcvb:2634"]},{"teams":["mcbb:2635","wcbb:2635","wcvb:2635"]},{"teams":["mcbb:2630","wcbb:2630","wcvb:2630"]}]},{"code":"TX","name":"Texas","colleges":[{"teams":["ncaa:239","mcbb:239","wcbb:239","wcvb:239"]},{"teams":["ncaa:248","mcbb:248","wcbb:248","wcvb:248"]},{"teams":["ncaa:249","mcbb:249","wcbb:249","wcvb:249"]},{"teams":["ncaa:242","mcbb:242","wcbb:242","wcvb:242"]},{"teams":["ncaa:2534","mcbb:2534","wcbb:2534","wcvb:2534"]},{"teams":["ncaa:2567","mcbb:2567","wcbb:2567","wcvb:2567"]},{"teams":["ncaa:2628","mcbb:2628","wcbb:2628","wcvb:2628"]},{"teams":["ncaa:245","mcbb:245","wcbb:245","wcvb:245"]},{"teams":["ncaa:251","mcbb:251","wcbb:251","wcvb:251"]},{"teams":["ncaa:326","mcbb:326","wcbb:326","wcvb:326"]},{"teams":["ncaa:2641","mcbb:2641","wcbb:2641","wcvb:2641"]},{"teams":["ncaa:2638","mcbb:2638","wcbb:2638","wcvb:2638"]},{"teams":["ncaa:2636","mcbb:2636","wcbb:2636","wcvb:2636"]},{"teams":["mcbb:2000","wcbb:2000","wcvb:2000"]},{"teams":["mcbb:2837","wcbb:2837","wcvb:2837"]},{"teams":["mcbb:2277","wcbb:2277","wcvb:2277"]},{"teams":["mcbb:2916","wcbb:2916","wcvb:2916"]},{"teams":["mcbb:2320","wcbb:2320","wcvb:2320"]},{"teams":["mcbb:2504","wcbb:2504","wcvb:2504"]},{"teams":["mcbb:2617","wcbb:2617","wcvb:2617"]},{"teams":["mcbb:2627","wcbb:2627","wcvb:122886"]},{"teams":["mcbb:357","wcbb:357","wcvb:357"]},{"teams":["mcbb:2640","wcbb:2640","wcvb:2640"]},{"teams":["mcbb:250","wcbb:250","wcvb:250"]},{"teams":["mcbb:292","wcbb:292","wcvb:292"]}]},{"code":"UT","name":"Utah","colleges":[{"teams":["ncaa:252","mcbb:252","wcbb:252","wcvb:252"]},{"teams":["ncaa:328","mcbb:328","wcbb:328","wcvb:328"]},{"teams":["ncaa:254","mcbb:254","wcbb:254","wcvb:254"]},{"teams":["mcbb:253","wcbb:253","wcvb:253"]},{"teams":["mcbb:3101","wcbb:3101","wcvb:3101"]},{"teams":["mcbb:3084","wcbb:3084","wcvb:3084"]},{"teams":["mcbb:2692","wcbb:2692","wcvb:2692"]}]},{"code":"VT","name":"Vermont","colleges":[{"teams":["mcbb:261","wcbb:261","mchk:261"]}]},{"code":"VA","name":"Virginia","colleges":[{"teams":["ncaa:256","mcbb:256","wcbb:256","wcvb:256"]},{"teams":["ncaa:2335","mcbb:2335","wcbb:2335","wcvb:2335"]},{"teams":["ncaa:295","mcbb:295","wcbb:295","wcvb:295"]},{"teams":["ncaa:258","mcbb:258","wcbb:258","wcvb:258"]},{"teams":["ncaa:259","mcbb:259","wcbb:259","wcvb:259"]},{"teams":["mcbb:2244","wcbb:2244","wcvb:2244"]},{"teams":["mcbb:2261","wcbb:2261","wcvb:2261"]},{"teams":["mcbb:2344","wcbb:2344"]},{"teams":["mcbb:2450","wcbb:2450","wcvb:2450"]},{"teams":["mcbb:2515","wcbb:2515","wcvb:2515"]},{"teams":["mcbb:257","wcbb:257"]},{"teams":["mcbb:2670","wcbb:2670","wcvb:2670"]},{"teams":["mcbb:2678"]},{"teams":["mcbb:2729","wcbb:2729","wcvb:2729"]}]},{"code":"WA","name":"Washington","colleges":[{"teams":["ncaa:264","mcbb:264","wcbb:264","wcvb:264"]},{"teams":["ncaa:265","mcbb:265","wcbb:265","wcvb:265"]},{"teams":["mcbb:331","wcbb:331","wcvb:331"]},{"teams":["mcbb:2250","wcbb:2250","wcvb:2250"]},{"teams":["mcbb:2547","wcbb:2547","wcvb:2547"]}]},{"code":"WV","name":"West Virginia","colleges":[{"teams":["ncaa:276","mcbb:276","wcbb:276","wcvb:276"]},{"teams":["ncaa:277","mcbb:277","wcbb:277","wcvb:277"]}]},{"code":"WI","name":"Wisconsin","colleges":[{"teams":["ncaa:275","mcbb:275","wcbb:275","wcvb:275","mchk:275"]},{"teams":["mcbb:2739","wcbb:2739","wcvb:2739"]},{"teams":["mcbb:269","wcbb:269","wcvb:269"]},{"teams":["mcbb:270","wcbb:270","wcvb:270"]}]},{"code":"WY","name":"Wyoming","colleges":[{"teams":["ncaa:2751","mcbb:2751","wcbb:2751","wcvb:2751"]}]}]};
-// The other Game Day panels on this network: how the page finds them, keeps
-// up with them, switches them on or off and teams them up. No page elements in here; the
-// list itself is drawn by app.js ("your panels"), which can change its looks
-// without touching this. Bundled ahead of app.js by scripts/build_web.py.
-//
-// A panel is found in any of these ways, so no one of them has to work:
-//   - this panel heard it: GET /gameday/panels has the panel search the
-//     network over mDNS (components/gameday/panels_near.h)
-//   - another panel heard it: each one found is asked for its own list
-//   - this browser saw it before (localStorage), or came from its page: a
-//     link to another panel carries the addresses known here
-//   - scan() asked every address on the panel's network, for a Wi-Fi that
-//     doesn't pass searches along
-// A panel is told by its device name (gameday-61dd00), since a router can
-// hand its address to another one.
 const makePanelFinder = (changed) => {
   const WATCH_MS = 4000;     // each panel asked again while the list is open
   const IDLE_MS = 60000;     // and while it isn't
@@ -29,9 +14,7 @@ const makePanelFinder = (changed) => {
   const SCAN_AT_ONCE = 32;
   const SCAN_MS = 1500;
   const KEY = "panels";
-  // The panels all serve on the page's own port: 80, or the test server's.
   const base = (ip) => "http://" + ip + (location.port ? ":" + location.port : "");
-  // Only addresses a home network uses, so a link can't point the page at the internet.
   const HOME_IP = /^(10|127|169\.254|192\.168|172\.(1[6-9]|2\d|3[01]))(\.(25[0-5]|2[0-4]\d|1?\d?\d)){1,3}$/;
   const okIp = (ip) => typeof ip === "string" && ip.split(".").length === 4 && HOME_IP.test(ip);
   const okName = (n) => typeof n === "string" && /^[A-Za-z0-9-]{1,31}$/.test(n);
@@ -72,7 +55,6 @@ const makePanelFinder = (changed) => {
     }
   };
 
-  // A panel's answer. ip is where it was asked, "" for this page's own panel.
   const got = (ip, doc) => {
     const me = doc && doc.me;
     if (!me || !okName(me.name)) return false;
@@ -124,7 +106,6 @@ const makePanelFinder = (changed) => {
       if (!got("", await ask("/gameday/panels")) && mine) mine.misses++;
       changed();
       let next = [...rows.values()].filter((r) => !r.self && (everyone || watching || !r.me));
-      // Each one's list may name others, asked in turn until there's nobody new.
       for (let pass = 0; pass < 6 && (next.length || maybe.size); pass++) {
         await Promise.all(next.map(askOne));
         await tryIps();
@@ -135,7 +116,6 @@ const makePanelFinder = (changed) => {
     }
     clearTimeout(timer);
     if (stopped) return;
-    // The panel's search takes 3 seconds, so the answer after it has the rest.
     timer = setTimeout(() => round(looking), watching || looking ? WATCH_MS : IDLE_MS);
   };
 
@@ -143,24 +123,20 @@ const makePanelFinder = (changed) => {
   const label = (r) => r.nick || (/^gameday-[0-9a-f]{6}$/.test(r.name) ? "Game Day " + r.name.slice(8) : r.name);
 
   return {
-    // from: the addresses a link from another panel's page carried
     start(from) {
       load();
       for (const ip of from) if (okIp(ip) && maybe.size < MAX) maybe.add(ip);
       timer = setTimeout(() => round(true), 1200);  // after the page's own first reads
     },
-    // The panel is going into setup, so this page asks nobody any more.
     stop() {
       stopped = true;
       clearTimeout(timer);
     },
-    // Asks everyone every few seconds while the list is open.
     watch(on) {
       watching = on;
       if (on) round(true);
       else if (scanning) scanning.stop = true;
     },
-    // This panel first, then the ones that answer by name, then the rest.
     list() {
       const rank = (r) => (r.self ? 0 : stateOf(r) === "gone" ? 2 : 1);
       return [...rows.values()].filter((r) => r.self || r.ip)
@@ -168,7 +144,6 @@ const makePanelFinder = (changed) => {
         .sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label, undefined, { numeric: true }) || (a.name < b.name ? -1 : 1));
     },
     looking: () => looking,
-    // Another panel's page on the same tab, with the addresses known here.
     link(p, tab) {
       const ips = [...rows.values()].filter((r) => r.ip && r.ip !== p.ip && r.me).map((r) => r.ip);
       return base(p.ip) + "/#" + tab + (ips.length ? ";p=" + ips.join(",") : "");
@@ -190,8 +165,6 @@ const makePanelFinder = (changed) => {
       changed();
       return !!ok;
     },
-    // Team up there: "off", "split" or "same", or nothing for Not now, which
-    // only ends its offer.
     async team(name, teamup) {
       const r = rows.get(name);
       if (!r || !r.me) return false;
@@ -200,8 +173,6 @@ const makePanelFinder = (changed) => {
       changed();
       return !!ok;
     },
-    // The panel's screen as it's drawn (GET /gameday/screen): {buf, w, h, seq},
-    // {drawn: "dark" | "effects"}, {same: true}, or null for no answer yet.
     async screen(name, seq) {
       const r = rows.get(name);
       if (!r || !r.me) return null;
@@ -215,8 +186,6 @@ const makePanelFinder = (changed) => {
       });
     },
     scan: () => scanning,
-    // Every address that shares this panel's first three numbers, a few at a
-    // time, as the phone apps do. Only on a tap: it's 250 requests.
     async startScan() {
       const mine = rows.get(self);
       if (scanning || !mine || !mine.ip) return null;
@@ -248,20 +217,14 @@ const makePanelFinder = (changed) => {
 
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
-// Draws what the panel shows, at its own pixel size, for the device page.
-// Layouts from firmware/pages/gameday-live.yaml and games_board.h.
 const panelScene = (() => {
   // Spleen 5x8 and 8x16 (pixel_font.h; Copyright (c) 2018-2024 Frederic Cambus,
-  // BSD 2-Clause), space to }, where { is ° and } is ·. A character is a glyph's row:
-  // its code less 35 is the place of the row's bits in ROWS.
   const ROWS = "00060c0e1016181c1e203036383c3e4050586066686c6e70787a7c7e808890a0a8b0c0c2c6ccced0d6d8dadee0e6eceef0f6f8fcfeff".match(/../g).map((x) => parseInt(x, 16));
-  // width, rows, height of capitals (from row 1), space, colon, glyphs
   const FONTS = {
     8: [5, 8, 6, 3, 4, "########,,,,,#,#333######3U33U3#,:B5--O,'AB,23A?,335CA7#,,,#####',2222,'2,'''',2##A5S5A###,,U,,######,,2####S#########,#'',,22??#5ADJA5##,5,,,:##5A'5?S##5A,'A5##?BBS,,##S?O''O##5?OAA5##SA',22##5A5AA5##5AA:'5####,##,####,#,,2#',22,'####S#S###2,'',2#5A',2#2##5ADD?:##5AASAA##OAOAAO##:????:##OAAAAO##:?O??:##:??O??##:?DAA:##AASAAA##:,,,,:##:,,,,E##AAOAAA##?????:##ASSAAA##AJJDDA##5AAAA5##OAAO??##5AAAA5-#OAAOAA##:?5''O##U,,,,,##AAAAA:##AAAA55##AAASSA##AA55AA##AAA:'O##S',2?S#:222222:??22,,'':'''''':#,3@###########S2,########5':A:#??OAAAO###:???:#'':AAA:###:AS?:#-22O222###:AA5'O??OAAAA##,#5,,-##,#,,,,E??ABEBA#222222-###ASSAA###OAAAA###5AAA5###OAAO??##:AA:''##:A???###:?5'O#22O222-###AAAA:###AAA55###AASSA###A55AA###AAA:'O##S',2S#5AA5####,,,,,,,,###55###"],
     16: [8, 14, 10, 5, 6, "###############)))))))#))###6666###########88W8888W88###'>JJJ=((((V'###$68%))-.65####/888/:MHH<###))))##########&)--5555--)&##:)%%$$$$%%):#####60)X)06########))>))##############))-########>################))###$$%%))--55EE###=GGINTPGG=####)/;4)))))>####=G$$%)-5GW####=G$$0$$$G=####EEHHHHW%%%####WGEEV$$$G=####=GEEVGGGG=####WG$$%)----####=GGG=GGGG=####=GGGG>$$G=#######))###))#######))###))-###$%)-55-)%$#######>##>#######5-)%$$%)-5####=G$%)--#--#####=FMMMMNE=####=GGGWGGGGG####VGGGVGGGGV####>EEEEEEEE>####VGGGGGGGGV####>EEEUEEEE>####>EEEUEEEEE####>EEENGGGG>####GGGGWGGGGG####>))))))))>####>))))))))S####GGGHUHGGGG####EEEEEEEEE>####GRWKGGGGGG####GGPPKKIIGG####=GGGGGGGG=####VGGGVEEEEE####=GGGGGGKK=)%##VGGGVGGGGG####>EEE=$$$$V####X)))))))))####GGGGGGGGG>####GGGGGGG8/'####GGGGGGKWRG####GGG8/8GGGG####GGGG>$$$$V####W$$%)-5EEW###1----------1##EE55--))%%$$##=%%%%%%%%%%=##'/8G#######################W-)%###############=$>GGG>####EEEVGGGGGV#######>EEEEE>####$$$>GGGGG>#######>GGWEE>####+---=-----#######>GGGGG=$$V#EEEVGGGGGG####))#/)))))*####))#))))))))):#EEEHLSSLHG####---------*#######QKKKKGG#######VGGGGGG#######=GGGGG=#######VGGGGGVEEE####>GGGGG>$$$####>GEEEEE#######>EE=$$V####---=-----+#######GGGGGG>#######GGGG8/'#######GGKKKK9#######G8//8GG#######GGGGGG>$$V####W$%)-5W####/88/#########))))))))))))))######))######"],
   };
   const WHITE = 0xf4f4f4, SOFT = 0xb4b4b4, GOLD = 0xffc400, BLUE = 0x5ab0ff, GRASS = 0x0c6a24;
-  // a score's word and points, what its leaders count, the floor
   const SPORTS = {
     football: ["TOUCHDOWN!", 6, "YDS", 287, GRASS],
     baseball: ["HOME RUN!", 1, "HITS", 3, GRASS],
@@ -273,14 +236,12 @@ const panelScene = (() => {
   const { min, max, abs, floor, round, sin, cos, PI, hypot } = Math;
   let G, W, H, X, Y, K;  // the canvas, the part being drawn (at), the brightness
 
-  // Colors are 0xRRGGBB
   const clamp = (v, lo, hi) => max(lo, min(hi, v));
   const part = (v) => clamp(round(v), 0, 255);
   const each = (fn) => part(fn(16)) << 16 | part(fn(8)) << 8 | part(fn(0));
   const mix = (a, b, k) => each((s) => (a >> s & 255) * (1 - k) + (b >> s & 255) * k);
   const dim = (c, k) => mix(0, c, k);
   const luma = (c) => (3 * (c >> 16) + 6 * (c >> 8 & 255) + (c & 255)) / 10;
-  // At most doubled, so navy stays navy
   const lift = (c) => {
     const top = max(c >> 16, c >> 8 & 255, c & 255);
     return top < 24 ? 0x888888 : dim(c, clamp(215 / top, 1, 2));
@@ -331,7 +292,6 @@ const panelScene = (() => {
   const clean = (s) => String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2018\u2019]/g, "'").replace(/[\u2013\u2014]/g, "-").replace(/°/g, "{").replace(/·/g, "}");
   const step = (ch, f) => FONTS[f][ch === " " ? 3 : ch === ":" ? 4 : 0];
   const wide = (s, f, z = 1) => [...s].reduce((n, ch) => n + step(ch, f), -1) * z;
-  // y: the capitals' top. a: 0 centered on x, -1 from it, 1 up to it
   const say = (s, x, y, c, f = 8, a = 0, z = 1, tall = z) => {
     const rows = FONTS[f][1];
     x = round(x - wide(s, f, z) * (a + 1) / 2);
@@ -352,7 +312,6 @@ const panelScene = (() => {
     if (f > 8 && (lines.length * row > h || lines.some((l) => wide(l, f) > W))) return block(s, y, h, 8);
     lines.slice(0, floor(h / row)).forEach((l, i, all) => say(l, W / 2, y + floor((h - all.length * row + 5) / 2) + i * row, WHITE, f));
   };
-  // Spaces [height, draw(y)] evenly from y0 to y1, less the last ones if there's no room
   const stack = (y0, y1, ...items) => {
     items = items.filter(Boolean);
     const free = () => items.reduce((n, i) => n - i[0], y1 - y0);
@@ -362,7 +321,6 @@ const panelScene = (() => {
     for (const [h, draw] of items) { draw(y0); y0 += h + gap; }
   };
   const line = (s, x, w, c, f = 16) => (s = clean(s)) && [FONTS[f = wide(s, f) > w ? 8 : f][2], (y) => say(s, x, y, c, f)];
-  // Jersey numerals edged in black. Bits of BARS: top, right two, bottom, left two, middle.
   const BARS = [63, 0, 91, 79, 102, 109, 125, 7, 127, 111];
   const stepD = (ch, w) => ch === ":" ? (w >> 2) + 3 : ch === "1" ? w - (w >> 2) + 1 : w + 1;
   const wideD = (s, w) => [...s].reduce((n, ch) => n + stepD(ch, w), -1);
@@ -387,7 +345,6 @@ const panelScene = (() => {
       const m = /^#?([0-9a-f]{6})$/i.exec((o = o || {}).color);
       return { n: clean(o.abbr).slice(0, 4), c: m ? parseInt(m[1], 16) : 0x888888, r: clean(o.rec), s: floor(clamp(+o.score || 0, 0, 999)), img: o.img };
     });
-    // Two that look alike: change the second
     const d = each((s) => abs((lift(a.c) >> s & 255) - (lift(b.c) >> s & 255)));
     if (luma(d) < 25) b.c = mix(lift(b.c), luma(lift(b.c)) > 150 ? 0 : WHITE, 0.5);
     return [a, b];
@@ -405,7 +362,6 @@ const panelScene = (() => {
     box(x - w / 2, y - h / 2, w, h, c);
     say(s.n, x, round(y - FONTS[f][2] / 2), over(c), f);
   };
-  // yd: the ball, yards from the left; go: from there to the line to gain
   const field = (y, h, f, [a, b], [yd, go], t) => {
     const foot = sport(f)[1] === 6, turf = sport(f)[4], ends = [lift(a.c), lift(b.c)], dir = [2, 1, 0][floor(t * 4) % 4];
     const edge = (j) => floor(min(15, h * 0.9) * (h - 1 - j) / h), to = (v, j) => edge(j) + (v + 9) * (W - 1 - 2 * edge(j)) / 118;
@@ -423,7 +379,6 @@ const panelScene = (() => {
     [1, 2, 3, 2, 1].forEach((r, j) => box(x - r, m - 2 + j, 2 * r + 1, 1, 0xd8701c));
     box(x - 1, m, 3, 1, WHITE);
   };
-  // From "at PHI 24" and "3RD & 6"
   const spot = (f) => {
     const m = /\bat ([A-Z]+) (\d+)/.exec(f.line), g = /& ?(\d+)/.exec(f.sit);
     return [m ? m[1] === (f.them || {}).abbr ? 100 - m[2] : +m[2] : f.yd || 76, g ? +g[1] : 10];
@@ -436,14 +391,12 @@ const panelScene = (() => {
     });
   };
 
-  // kind: pre, next, live, final, or hit, just after a score. look: set for one of several games
   const board = (f, t, kind, look) => {
     const two = teams(f), [a, b] = two, pts = sport(f)[1], m = W / 2;
     const small = W < 100, tall = H > 100, long = W > 150, hit = kind === "hit", live = hit || kind === "live";
     let end = H;
     if (hit) a.s += pts;
     if (f.line && (live || kind === "pre")) {
-      // 4 characters a second at speed 10, 19% more each step (scroll_speed.h)
       const s = clean(f.line), pass = wide(s, 8) + 16, x = 2 - floor(t * 20 * 1.186 ** (clamp(+f.speed || 10, 1, 20) - 10)) % pass;
       say(s, x, H - 7, SOFT, 8, -1);
       say(s, x + pass, H - 7, SOFT, 8, -1);
@@ -481,7 +434,6 @@ const panelScene = (() => {
     else stack(top, end, kind === "next" && line("NEXT", m, inner, GOLD, 8), line(f.day, m, inner, SOFT, room > 40 ? 16 : 8), line(f.time || "VS", m, inner, WHITE), f.tv && line("on " + f.tv, m, inner, SOFT, 8));
   };
 
-  // One of several, under 40 rows
   const strip = (f, look, t) => {
     const two = teams(f), slim = W < 100, low = H < 20, plain = look > 1 || slim && !low && H < 28, ground = look > 1 && H > 29 ? 11 : 0, top = H - ground, m = W / 2;
     if (!plain || low) halves(two, slim ? W / 5 : 18);
@@ -507,7 +459,6 @@ const panelScene = (() => {
     const four = games.length > 2, cols = W > 150 || four && W > 100 && H < 100 ? 2 : 1, rows = (four ? 4 : 2) / cols;
     games.forEach((q, i) => {
       let [x, y, w, h] = [i % cols * W / cols, floor(i / cols) * H / rows, W / cols, H / rows];
-      // Hot seat: one big, the others beside it or under it
       if (!look && W > 100 && (four || W + H === 192)) {
         const under = H > 100 || !four, big = under ? four ? 64 : 42 : W > 150 ? W / 2 : 80;
         [x, y, w, h] = !i ? [0, 0, under ? W : big, under ? big : H] : under ? [0, big + i * 21 - 20, W, 21] : [big, i * 21 - 20, W - big, 21];
@@ -521,7 +472,6 @@ const panelScene = (() => {
     if (f.celebrate < 2) return board(f, t, "hit");
     const [a] = teams(f), c = lift(a.c), hues = [ink(a.c), WHITE, GOLD], word = clean(f.word || sport(f)[0]);
     const z = W > 180 ? 2 : 1, font = wide(word, 16, z) > W ? 8 : 16, tall = font > 8 ? z : 2, h = FONTS[font][2] * tall + 8, y = H - h - (H > 100 ? 16 : 4);
-    // Fireworks, then confetti
     for (let i = 0; i < 112; i++) {
       const p = t / 1.8 + 0.55 + i % 4 * 0.27, k = p % 1, n = floor(p) * 4 + i % 4, r = y * (i < 56 ? 0.42 : 0.25) * Math.sqrt(k);
       box(W * (0.06 + 0.22 * noise(n) + i % 2 * 0.66) + cos(floor(i / 4) * PI / 7) * r, y * (0.2 + 0.6 * noise(n + 9)) + sin(floor(i / 4) * PI / 7) * r, 1, 1, dim(hues[i % 4 % 3], 1.2 - k));
@@ -565,12 +515,10 @@ const panelScene = (() => {
     }
     if (storm) [4, 3, 2, 5, 3, 2, 1].forEach((w, j) => box(x - j % 3, y + 3 + j * 2, w, 2, GOLD));
   };
-  // The owner's picture, or a landscape
   const photo = (i) => ready(i) ? picture(i, W / 2, H / 2, W, H) : paint(0, H, (x, y) => {
     const hill = (k, s) => y > H * (k + 0.13 * sin(x / W * s) + 0.05 * sin(x / W * s * 2.7));
     return hill(0.8, 8) ? GRASS : hill(0.62, 13) ? 0x2a5a78 : hypot(x - W * 0.7, y - H * 0.3) < H * 0.13 ? 0xffe27a : mix(0x2b5fc0, 0xff9a5a, y / H);
   });
-  // In the middle 128x64 of a bigger screen, as on the panel
   const CARDS = {
     weather: (f, small, t) => {
       const n = f.temp == null ? "" : String(round(+f.temp) || 0), m = small ? 32 : 88, x = small ? 45 : m, w = small ? 9 : 14, h = small ? 18 : 24;
@@ -611,7 +559,6 @@ const panelScene = (() => {
       box(x - 1, 59, 3, 1, 0);
       box(30 + (x - 30) * min(1, t % 4 / 2.5), 58, 2, 2, WHITE);
     },
-    // Not a real code: it holds nothing to scan
     gamedaycard: (f, small) => {
       const y = small ? 1 : 7;
       box(7, y, 50, 50, WHITE);
@@ -630,9 +577,7 @@ const panelScene = (() => {
   };
   const SCENES = {
     multi, celebrate, countdown, clock,
-    // Never too dark to see on a phone
     night: (f) => { K = clamp(0.25 + (f.level == null ? 60 : +f.level || 0) / 340, 0.25, 1); clock(f); },
-    // A moon's outline, so it reads as off on purpose
     dark: () => paint(0, H, (x, y) => {
       const moon = (i, j) => hypot(i - W / 2, j - H / 2) < 10 && hypot(i - W / 2 - 5, j - H / 2 + 3) > 8;
       return moon(x, y) && !(moon(x - 1, y) && moon(x + 1, y) && moon(x, y - 1) && moon(x, y + 1)) ? 0x2c2c32 : 0;
@@ -656,7 +601,6 @@ const panelScene = (() => {
       else if (Object.hasOwn(SCENES, id)) SCENES[id](f, t);
       else at(max(0, w - 128) / 2, max(0, h - 64) / 2, min(w, 128), min(h, 64), () => Object.hasOwn(CARDS, id) ? CARDS[id](f, w < 100, t) : block(id, 0, H));
     } catch (e) {
-      // An odd fact must not take the page down
     }
     g.restore();
   };
@@ -664,28 +608,7 @@ const panelScene = (() => {
 
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
-// Game Day Scoreboard device page.
-// Scores and settings come from the gameday component's own routes:
-//   GET  /gameday/state           one JSON document with the game and every setting
-//   POST /gameday/set?key=value   change settings (mode=4, favs=nfl:6,ncaa:333, tz=3 ...)
-//   POST /gameday/settings        a settings document as JSON; the playlists go this way
-//   GET, POST /gameday/keep       Keep score: do=start, bag, round, undo ... (keep_score.h)
-//   POST /gameday/action?do=name  refresh, say with text=...&secs=N as a form body (the banner), regulatory
-//                                 (the FCC information on the panel),
-//                                 night_skip / night_resume (the rest of tonight)
-// The ESPHome event stream (/events) still carries the entities that stay
-// for Home Assistant (Power, Brightness, Firmware, WizMote...) and its
-// "Game Status" event, sent on every board update, is the cue to re-read the
-// state document.
-// Bundled with panels.js, which finds the other panels on the network, and
-// the team table by scripts/build_web.py, which defines
-// TEAMS = [[league, espnId, abbr, name], ...], TZS = [[name, iana], ...] and
-// HOME, the home teams table (firmware/web/home_teams.json without its about).
 
-// The home teams lookup, as home_teams.json's about describes it. The phone
-// apps keep their own copy, and all of them run tests/fixtures/home_cases.json
-// (tests/web/home.spec.js here). homeMetro: the metro nearest a point, or null
-// past HOME.max_km. homeColleges: a state's schools, by its code or name.
 const homeKm = (lat1, lon1, lat2, lon2) => {
   const rad = Math.PI / 180;
   const dp = (lat2 - lat1) * rad;
@@ -710,21 +633,6 @@ const homeColleges = (state) => {
 (() => {
   "use strict";
 
-  // ==== THE PAGE, IN ONE PLACE ================================================
-  // What's most likely to change is here: names, order, icons, sizes and
-  // colors. Move a line and the page moves with it. What each knob does:
-  //   tabs      the bar at the bottom (the top on a computer): place, name, icon
-  //   quick     the buttons under the live picture, in order
-  //   day       the parts of the day on Home, in order. Each has a name, an
-  //             icon, the sections on its page in order, and the chips it
-  //             shows on Home (sections again; at most two or three)
-  //   beside    the pages beside the day, the same way; groups are the
-  //             headings on the page, each with its sections
-  //   sections  every section: its name, its icon, and the words search finds
-  //             it by besides its own
-  //   style     sizes, spacing and colors, as CSS values. both is for the
-  //             light and the dark look; light and dark are for one of them
-  //   turnMs    how long each picture stays while a part of the day shows several
   const PAGE = {
     tabs: [["home", "Home", "home"], ["teams", "Teams", "shirt"], ["panel", "Panel", "gear"]],
     quick: ["say", "picture", "keep"],
@@ -797,7 +705,6 @@ const homeColleges = (state) => {
     },
     turnMs: 3500,
   };
-  // ==== end of the knobs =======================================================
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const el = (tag, cls, text) => {
@@ -806,18 +713,11 @@ const homeColleges = (state) => {
     if (text !== undefined) n.textContent = text;
     return n;
   };
-  // A button whose state is a CSS class also says it to screen readers:
-  // switches with aria-checked, the other on/off buttons with aria-pressed.
   const setOn = (n, on, attr) => {
     n.classList.toggle("on", on);
     n.setAttribute(attr, String(on));
   };
 
-  // The leagues the firmware knows (components/gameday/leagues.h), in tab
-  // order. prefix: team list label; tab: picker tab; name: the long name;
-  // path: ESPN's; byId: logo files named by team id; scan: extra query for
-  // today's scoreboard. scripts/build_web.py checks prefix, path, logo and
-  // byId against leagues.h and stops the build when they differ.
   const LEAGUES = {
     nfl: { prefix: "NFL", tab: "NFL", name: "NFL", path: "football/nfl", logo: "nfl", byId: false, scan: "" },
     ncaa: { prefix: "NCAAF", tab: "NCAAF", name: "College football", path: "football/college-football", logo: "ncaa", byId: true, scan: "groups=80&limit=300&" },
@@ -832,26 +732,17 @@ const homeColleges = (state) => {
     nhl: { prefix: "NHL", tab: "NHL", name: "NHL", path: "hockey/nhl", logo: "nhl", byId: false, scan: "" },
     wcvb: { prefix: "NCAAVB", tab: "NCAAVB", name: "Women's college volleyball", path: "volleyball/womens-college-volleyball", logo: "ncaa", byId: true, scan: "" },
     mchk: { prefix: "NCAAH", tab: "NCAAH", name: "Men's college hockey", path: "hockey/mens-college-hockey", logo: "ncaa", byId: true, scan: "" },
-    // Golf has no teams: a favorite is a golfer, by ESPN athlete id. The
-    // picker searches golfers by name instead of showing team tiles, and the
-    // On now list skips these leagues: a tournament is not a game.
     pga: { prefix: "PGA", tab: "PGA", name: "PGA Tour", path: "golf/pga", logo: "golf", byId: true, scan: "", golf: true },
     lpga: { prefix: "LPGA", tab: "LPGA", name: "LPGA", path: "golf/lpga", logo: "golf", byId: true, scan: "", golf: true },
     eur: { prefix: "DPWT", tab: "DPWT", name: "DP World Tour", path: "golf/eur", logo: "golf", byId: true, scan: "", golf: true },
   };
   const lgInfo = (lg) => LEAGUES[lg] || LEAGUES.nfl;
-  // The leaderboards setting, "golf:pga,lpga;racing:" (leaderboards.h), as a
-  // Map of sport to its league keys and back. A save names one sport; the
-  // panel keeps the others as they are.
   const lbParse = (v) => new Map(String(v || "").split(";").filter(Boolean).map((p) => {
     const i = p.indexOf(":");
     return [i < 0 ? p : p.slice(0, i), i < 0 ? [] : p.slice(i + 1).split(",").filter(Boolean)];
   }));
   const lbText = (m) => [...m].map(([sport, keys]) => sport + ":" + keys.join(",")).join(";");
-  // The league's name in "All NFL live games": its short name, or the long one
-  // where the short one is an abbreviation owners don't use.
   const liveName = (lg) => ({ ncaa: "college football", mcbb: "men's college basketball", wcbb: "women's college basketball", wcvb: "women's college volleyball", mchk: "men's college hockey", epl: "Premier League" }[lg] || lgInfo(lg).name);
-  // "NFL", "NFL and NHL", "NFL, NBA and NHL".
   const andJoin = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0] || "");
   const logoUrl = (league, id, abbr) => {
     const l = lgInfo(league);
@@ -861,7 +752,6 @@ const homeColleges = (state) => {
   const teamByKey = (key) => TEAMS.find((t) => keyOf(t) === key);
   const refKey = (r) => (r && r.id ? r.l + ":" + r.id : "");
 
-  // ---- state -----------------------------------------------------------
   const ents = {};       // id -> last event payload ({id, name, state, value, option...})
   const byName = {};     // name -> id
   let D = null;          // /gameday/state document as the device last sent it
@@ -968,7 +858,6 @@ const homeColleges = (state) => {
     <div class="ul" id="upnextList"></div>
   </section>`,
   };
-  // Every section's controls, by its name in PAGE.
   const BODY = {
     rotate: `
       <p class="hint">Your own screens and pictures, in your order, each up for as long as you say.</p>
@@ -1379,7 +1268,6 @@ const homeColleges = (state) => {
     fcc: `
       <div class="ctl"><label>Shows the FCC ID on the panel for about 80 seconds.</label><button class="btn" id="fccShow">Show on panel</button></div>`,
   };
-  // ---- DOM -------------------------------------------------------------
   const ICO = {
     home: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h5v-5.5h3V20h5V9.5"/>',
     shirt: '<path d="M8.5 3.5L3 6.5l2 4 2-1V20h10V9.5l2 1 2-4-5.5-3c-.6 1.6-2 2.6-3.5 2.6S9.1 5.1 8.5 3.5z"/>',
@@ -1418,7 +1306,6 @@ const homeColleges = (state) => {
     keep: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M12 6v12M7.5 10v4M16 10h1.5v4H16z"/>',
   };
   const ico = (k, cls = "ico") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICO[k] || ICO.list}</svg>`;
-  // Sections some firmware doesn't have wait for the state document to show them.
   const SEC_EL = {
     games: "gamesCard", viz: "vizCard", turns: "cdCard", message: "msgCard", pictures: "picSec", countdown: "cdOwnCard", when: "whenGroup",
     effects: "fxCard", flights: "flCard", weather: "wxCard", night: "nightCtls", wake: "wakeCtls", then: "afterCard", events: "evCard", wifi: "netsCard",
@@ -1465,7 +1352,6 @@ const homeColleges = (state) => {
     picture: `<button class="qbtn" id="picOpen" data-go="between/pictures">${ico("photo")}<span>Picture</span></button>`,
     keep: `<button class="qbtn" id="keepOpen">${ico("keep")}<span>Keep score</span></button>`,
   };
-  // PAGE.style, as the page's own CSS values
   const css = (o) => Object.entries(o).map(([k, v]) => k + ":" + v).join(";");
   const styled = document.createElement("style");
   styled.textContent = `:root{${css(PAGE.style.both)}}:root:not(.light){${css(PAGE.style.dark)}}:root.light{${css(PAGE.style.light)}}`;
@@ -1606,16 +1492,12 @@ ${NOW.show}
   </div>
   <div class="toast" id="toast" role="status"></div>`;
 
-  // The panel's own page has no viewport tag, so a phone would lay this out
-  // as a zoomed-out desktop page.
   if (!document.querySelector("meta[name=viewport]")) {
     const m = document.createElement("meta");
     m.name = "viewport";
     m.content = "width=device-width, initial-scale=1, viewport-fit=cover";
     document.head.appendChild(m);
   }
-  // ---- look: Phone (the system's light or dark), Light or Dark --------------
-  // Kept in this browser only; the panel has no say in how its page looks.
   const sysLight = matchMedia("(prefers-color-scheme: light)");
   let look = "phone";
   try { look = localStorage.getItem("look") || "phone"; } catch (_) {}
@@ -1634,15 +1516,9 @@ ${NOW.show}
   }
   applyLook();
 
-  // The name stays in a slim bar along the top once the big one scrolls away.
   new IntersectionObserver(([e]) => document.body.classList.toggle("scrolled", !e.isIntersecting && e.boundingClientRect.top < 0))
     .observe($("#devname"));
 
-  // ---- pages -----------------------------------------------------------
-  // Home (now and the day), a page for each part of the day, and the pages
-  // beside it. The open one is in the address, with the open section after
-  // it (#game/celebrate), so a reload stays there and the phone's Back goes
-  // back a step. The addresses from before still open the right thing.
   const OLD_AT = { board: "home", display: "home", customize: "home", device: "panel", pictures: "between/pictures", keep: "home" };
   const PLACES = ["home"].concat(DAY, Object.keys(PAGE.beside));
   const dayAt = (k) => DAY.includes(k);
@@ -1666,7 +1542,6 @@ ${NOW.show}
   };
   const openByDefault = (place) => (PAGE.beside[place] || {}).open || (dayAt(place) && PAGE.day[place].sections.length === 1 ? PAGE.day[place].sections : []);
   const still = matchMedia("(prefers-reduced-motion: reduce)");
-  // how: "back" returns to where the page was scrolled, "same" leaves the scroll alone.
   const show = (to, how) => {
     const moved = to.place !== at.place;
     if (moved && at.place) scrolls[at.place] = window.scrollY;
@@ -1691,7 +1566,6 @@ ${NOW.show}
     } else if (how !== "same") {
       const n = to.sec && secOf(to.sec);
       if (n && !n.hidden) {
-        // Under the picture, which stays at the top of the day's pages
         const over = $("#pane-" + to.place + " .stage");
         const top = n.getBoundingClientRect().top + window.scrollY - 60 - (over && innerWidth < 900 ? over.offsetHeight : 0);
         window.scrollTo({ top: Math.max(0, top), behavior: moved || still.matches ? "auto" : "smooth" });
@@ -1714,7 +1588,6 @@ ${NOW.show}
       if (n) n.focus({ preventScroll: true });
     }
   };
-  // The live picture is on Home on a phone, and beside every page on a computer.
   const nowSeen = () => !!$("#nowCol").offsetParent;
   const goBack = () => {
     if (history.state && history.state.d) history.back();
@@ -1736,23 +1609,18 @@ ${NOW.show}
     }
     if (b.dataset.back !== undefined) return goBack();
     if (b.dataset.go) return go(b.dataset.go);
-    // A section: one open at a time, and Back closes it.
     const sec = b.closest(".sec").dataset.sec;
     const isOpen = b.getAttribute("aria-expanded") === "true";
     if (!isOpen) return go(at.place + "/" + sec, { replace: !!at.sec, how: at.sec ? undefined : "same" });
     if (at.sec === sec) return history.state && history.state.sec ? history.back() : go(at.place, { replace: true, how: "same" });
     secOpen(b.closest(".sec"), false);
   });
-  // A link from another panel's page carries the panels it knows after the
-  // page, "#device;p=192.168.1.20,192.168.1.21" (panels.js link).
   const [askedAt, askedPans] = location.hash.slice(1).split(";p=");
   let askedKeep = askedAt === "keep";  // the scorekeeper's address: it opens once the panel says it has one
-  // The page another panel's link opens: its page can be older, so by the old names.
   const linkTab = () => (at.place === "teams" ? "teams" : at.place === "panel" ? "device" : at.place === "home" ? "board" : "display");
   show(parseAt(askedAt));
   if (askedAt && !askedKeep) history.replaceState(null, "", location.pathname + location.search + hashOf(at));
 
-  // ---- helpers ---------------------------------------------------------
   let toastTimer;
   const toast = (t) => {
     const n = $("#toast");
@@ -1762,14 +1630,7 @@ ${NOW.show}
     toastTimer = setTimeout(() => n.classList.remove("on"), 1800);
   };
 
-  // Entity ids come as "domain/Name" (ESPHome 2026.x) or "domain-object_id"
-  // (older builds). Control URLs are /{domain}/{entity name}/{action}, matched
-  // against the entity's name, so the name is what goes in the URL.
   const domainOf = (e) => e.domain || String(e.id || "").split(/[\/-]/)[0];
-  // A panel that lost power takes the connection and never answers, so every
-  // post to it gives up after 8 seconds: a tap, the toast after it and the
-  // settings posts queued behind it all wait on the answer. read(r) runs
-  // inside the limit, for an answer whose body is read too.
   const ANSWER_MS = 8000;
   const fetchIn = async (url, init, read = (r) => r) => {
     const ctl = new AbortController();
@@ -1794,8 +1655,6 @@ ${NOW.show}
       return true;
     } catch (e) {
       const why = whyNot(e);
-      // The device only has a handful of sockets; a busy moment is normal.
-      // 8 seconds of silence isn't, and gets no second try.
       if (attempt < 1 && why !== "no answer") {
         await new Promise((res) => setTimeout(res, 500));
         return post(id, action, params, attempt + 1);
@@ -1805,13 +1664,7 @@ ${NOW.show}
     }
   };
 
-  // ---- gameday routes ----------------------------------------------------
   const qs = (params) => Object.entries(params).map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&");
-  // A tap redraws from what it posted, not from the device's last answer: a
-  // state read that left before the device applied the post still carries
-  // the old value. Each posted setting is held here until a read shows it,
-  // or a read that left after the device answered the post (APPLY_MS for
-  // its main loop to apply it) comes back. Then the device's value wins.
   const APPLY_MS = 300;
   const held = {};       // key -> {v: the value as the state document has it, ack: when the post was answered}
   const ref = (key) => ({ l: key.split(":")[0], id: Number(key.split(":")[1]) });
@@ -1823,7 +1676,6 @@ ${NOW.show}
     bootaddr: (v) => v === "1", today: (v) => v === "1", jump: (v) => v === "1", banner: (v) => v === "1", favtake: (v) => v === "1",
     countdown: (v) => v === "1", top25: (v) => v === "1", news: (v) => v === "1", gameleaders: (v) => v === "1",
     field: (v) => v === "1", winbar: (v) => v === "1", records: String, teamup: String, teamask: (v) => v === "1", autoupd: (v) => v === "1", beta: (v) => v === "1",
-    // "next:0,clock:1" onto the list the page shows: the cards named change, the rest stay.
     cards: (v) => {
       const pairs = new Map(v.split(",").map((p) => p.split(":")));
       return ((S && S.cards) || []).map((c) => (pairs.has(c.id) ? Object.assign({}, c, { on: pairs.get(c.id) === "1" }) : c));
@@ -1835,7 +1687,6 @@ ${NOW.show}
       for (const [sport, keys] of lbParse(v)) m.set(sport, keys);
       return lbText(m);
     },
-    // The adsb.lol key (flkey) isn't here: the state only says whether one is set.
     flrad: Number, flface: Number, fllook: Number, flempty: Number, fliss: (v) => v === "1", flrx: String,
     flrare: Number, flkind: Number,
     golfscenes: String, golfmoments: (v) => v === "1",
@@ -1843,21 +1694,18 @@ ${NOW.show}
     f1scenes: String, f1moments: (v) => v === "1", f1driver: (v) => v.toUpperCase(), f1look: Number,
     live: (v) => v.split(",").filter(Boolean),
     livesp: String, games: Number, gameslook: Number,
-    // An athlete's name rides after the id; a list sent without one keeps the name the panel has.
     favs: (v) => v.split(",").filter(Boolean).map((k) => {
       const r = ref(k);
       const was = ((S && S.favs) || []).find((f) => f && f.l === r.l && f.id === r.id);
       const name = k.split(":").slice(2).join(":") || (was && !teamByKey(r.l + ":" + r.id) && was.name);
       return name ? Object.assign(r, { name }) : r;
     }),
-    // Teams as places in favs, which is how the state document lists them.
     lists: (v) => v.split(";").filter(Boolean).map((p) => {
       const [n, refs] = p.split("=");
       const keys = (refs || "").split(",");
       return Object.assign({ n, f: favSlots.map((k, i) => (k && keys.includes(k) ? i : -1)).filter((i) => i >= 0) }, listOpts(keys));
     }),
     list: Number,
-    // Effect playlists (fx_playlists.h) from their set text, as the state lists them.
     fxlists: (v) => fxFromText(v),
     fxlist: Number,
     sport: (v) => (v === "none" ? "" : v),
@@ -1879,11 +1727,6 @@ ${NOW.show}
     cards: (a, b) => (a || []).map((c) => c.id + ":" + c.on).join() === (b || []).map((c) => c.id + ":" + c.on).join(),
   };
   const same = (k, a, b) => (sameForm[k] ? sameForm[k](a, b) : a === b);
-  // A playlist's teams are places in one list of favorites: the panel's
-  // (D.favs) for its playlists, the page's at the tap for held ones. While
-  // a moved or removed favorite is held, those places name other teams in
-  // S.favs, so each team is found again by key there. The places are sorted,
-  // as the panel and stateForm.lists list them.
   const replaceLists = (ls, from, to) => ls.map((l) => Object.assign({}, l, {
     f: l.f.map((i) => (from[i] ? to.indexOf(from[i]) : -1)).filter((i) => i >= 0).sort((a, b) => a - b),
   }));
@@ -1897,11 +1740,6 @@ ${NOW.show}
     game = S.game || null;
   };
 
-  // Each read is a copy of the whole document on the panel's one web server
-  // task, the one that also takes saves, so the page reads only when it needs
-  // to. The board's events ask for most reads; the poll is the fallback for a
-  // missed one, so it runs only after 15 s with no read. A hidden tab reads
-  // nothing and catches up once when it's shown again.
   const POLL_MS = 15000;
   let stateTimer = null;
   let stateTimerPost = false;
@@ -1910,18 +1748,13 @@ ${NOW.show}
   let stateAgain = false;
   let stateLanded = 0;
   let stateMissed = false;
-  // post: this read is to read back a post the panel answered.
   const fetchState = async (post = false) => {
     if (stopped) return;
     if (document.hidden) { stateMissed = true; return; }
-    // A read asked for during another one runs after it only to read back a
-    // post: the one in flight may have left before the panel applied it.
-    // Anything else gets what the read in flight brings back.
     if (stateInflight) { if (post) stateAgain = true; return; }
     stateInflight = true;
     clearTimeout(pollTimer);
     const left = Date.now();
-    // A panel that lost power never closes the connection, so give up on it.
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 8000);
     let reached = false;
@@ -1929,12 +1762,9 @@ ${NOW.show}
       const r = await fetch("/gameday/state?_=" + left, { cache: "no-store", signal: ctl.signal });
       reached = true;
       answered();
-      // The event stream retries every 30 seconds, and never after an HTTP
-      // error. The panel is back, so reopen it now.
       if (!connected && !restart && Date.now() - streamAt > 10000) connect();
       if (r.ok) {
         D = await r.json();
-        // The panel caches the rest of the document, so the live ages win
         const ages = D.ages;
         if (ages) {
           if (D.wx && D.wx.read_s !== undefined && ages.wx_read_s !== undefined) D.wx.read_s = ages.wx_read_s;
@@ -1952,14 +1782,10 @@ ${NOW.show}
         }
         overlay();
         renderAll();
-        // A follow-up read already on its way (stateAgain) left after the post too.
         if (Object.values(held).some((h) => h.ack)) { if (!stateAgain) scheduleState(APPLY_MS + 100); }
-        // A panel just started answers before its first build, without the
-        // settings, and the board may say nothing new for a while.
         else if (D.mode === undefined) scheduleState(1000, false);
       }
     } catch (_) {
-      // The poll comes back around.
       if (!reached) unanswered();
     }
     clearTimeout(timer);
@@ -1968,9 +1794,6 @@ ${NOW.show}
     pollTimer = setTimeout(fetchState, POLL_MS);
     if (stateAgain) { stateAgain = false; fetchState(true); }
   };
-  // A read in ms. Every call reads back a post except the board's events,
-  // which pass post false. A post's read-back survives an event read
-  // scheduled over it.
   const scheduleState = (ms, post = true) => {
     clearTimeout(stateTimer);
     stateTimerPost = stateTimerPost || post;
@@ -1985,20 +1808,13 @@ ${NOW.show}
     stateMissed = false;
     fetchState();
   });
-  // Playlists run to about 5 KB, past the 512 bytes the panel takes in a URL
-  // (and ESPHome reads a form body in one piece, so a long one can arrive cut
-  // short). They go to the settings import instead, which reads a JSON body
-  // whole, as {"schema": 1, "lists": [{"n": "Football", "t": ["nfl:6"]}], "list": 2}.
   const setRequest = (params) => {
-    // Effect playlists run to about 3 KB, so they go the same way, as
-    // {"schema": 1, "fxlists": [{"n": "Party", "shuffle": true, "fx": [...]}]}.
     if (params.fxlists !== undefined) {
       const doc = { schema: 1, fxlists: fxFromText(String(params.fxlists)) };
       return ["/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(doc) }];
     }
     if (params.lists === undefined) {
       const url = "/gameday/set?" + qs(params);
-      // A long message and its list's address can pass the 512 bytes together.
       if (url.length < 500 || params.msg === undefined) return [url, { method: "POST" }];
       const doc = Object.assign({ schema: 1 }, params);
       if (doc.msgevery !== undefined) doc.msgevery = Number(doc.msgevery);
@@ -2016,7 +1832,6 @@ ${NOW.show}
         if ("today" in o) e.today = o.today;
         if (o.color) e.color = o.color;
         if (o.icon) e.icon = o.icon;
-        // Always, [] for none: a playlist sent without lg keeps the sports it had.
         e.lg = o.lg;
         return e;
       }),
@@ -2030,7 +1845,6 @@ ${NOW.show}
       const [url, opts] = setRequest(params);
       const r = await fetchIn(url, opts, async (r) => ({ ok: r.ok, status: r.status, no: r.status === 409 && (await r.json().catch(() => ({}))) }));
       if (r.ok) return true;
-      // The panel said no and why (celebnow): its words, and no second try.
       if (r.no) {
         toast(r.no.error || "The panel can't do that now.");
         return false;
@@ -2039,7 +1853,6 @@ ${NOW.show}
     } catch (e) {
       why = whyNot(e);
     }
-    // A busy moment gets one more try; 8 seconds of silence doesn't.
     if (attempt < 1 && why !== "no answer") {
       await new Promise((res) => setTimeout(res, 500));
       return postSet(params, attempt + 1);
@@ -2047,12 +1860,7 @@ ${NOW.show}
     toast("Device did not respond (" + why + "). Try again.");
     return false;
   };
-  // Settings post. Posts go one at a time, in tap order, so a slow one (or its
-  // retry) never lands after a later one. The device applies them on its main
-  // loop, so re-read shortly after.
   let setQueue = Promise.resolve();
-  // A redraw that throws still reports the error, after the post and its
-  // answer have gone through.
   const redraw = () => {
     try {
       overlay();
@@ -2061,8 +1869,6 @@ ${NOW.show}
       setTimeout(() => { throw e; });
     }
   };
-  // also: settings the panel changes by itself for this post, held the same
-  // way but not posted.
   const setGD = (params, also) => {
     const from = document.activeElement;
     const mine = {};
@@ -2071,15 +1877,11 @@ ${NOW.show}
       if (!stateForm[k]) continue;
       mine[k] = held[k] = { v: stateForm[k](String(hold[k])), ack: 0 };
     }
-    // The favorites its places count in (overlay).
     if (mine.lists) mine.lists.slots = favSlots.slice();
-    // A league list turns automatic off and an empty one turns it back on.
-    // The automatic list itself is the device's to work out, so hold only the flag.
     if (mine.live) {
       mine.live_auto = held.live_auto = { v: !mine.live.v.length, ack: 0 };
       if (!mine.live.v.length) { delete mine.live; delete held.live; }
     }
-    // The post is queued before the redraw, so a drawing bug can't stop a save.
     const run = setQueue.then(() => postSet(params)).then((ok) => {
       for (const k of Object.keys(mine)) {
         if (held[k] !== mine[k]) continue;  // a later tap posted this key again
@@ -2087,17 +1889,9 @@ ${NOW.show}
         else delete held[k];
       }
       if (!ok) {
-        // A redraw skips the box with the focus, and a dropdown keeps it after
-        // a choice (a number box after Enter, a slider, time or day box after
-        // a change). So the box this came from gives it up for the redraw, or
-        // it would keep what the panel never got.
         const box = from === document.activeElement
           && from.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") && from;
         if (box) box.blur();
-        // The playlist, effect playlist and remote cards redraw only when
-        // their signature changes, and they skipped the redraw the tap made
-        // (the focus was in them). Back on the panel's value, the signature
-        // matches again, so forget it or they'd keep the tapped choice.
         listSig = fxSig = remoteSig = "";
         redraw();
         if (box && box.isConnected) box.focus({ preventScroll: true });
@@ -2109,9 +1903,6 @@ ${NOW.show}
     if (Object.keys(mine).length) redraw();
     return run;
   };
-  // The rest of an action's params go as a form body: a banner can pass the
-  // 512 bytes the panel takes in an address, and the panel reads a body first.
-  // true once the panel has answered, so a toast that says it happened waits for that.
   const doAction = async (name, params) => {
     let why;
     try {
@@ -2127,14 +1918,10 @@ ${NOW.show}
     return false;
   };
 
-  // Every ping calls this. A panel that stops answering says so on the board.
   const setConn = (on) => {
     connected = on;
   };
 
-  // The panel's own miss count can't say it has gone, so the page keeps its
-  // own: a state read that gets no answer while the stream is down, or two in
-  // a row while the stream still looks open (a panel that lost power).
   let readFails = 0;
   let firstFailAt = 0;
   const renderGone = () => {
@@ -2157,14 +1944,10 @@ ${NOW.show}
     renderGone();
   };
 
-  // ---- board rendering ---------------------------------------------------
-  // ESPN also ends a postponed, suspended or canceled game in POST, without
-  // marking it done; its detail says which.
   const endedAs = (g) => (g.done === false && g.detail ? g.detail : "Final");
 
   const renderTeam = (node, league, id, abbr, rec, timeouts, poss, color) => {
     const img = node.querySelector("img");
-    // No id: a side with no team yet, or the demo build's made-up teams.
     const src = id ? logoUrl(league, id, abbr) : "";
     if (img.getAttribute("src") !== src) img.src = src;
     img.style.visibility = src ? "visible" : "hidden";
@@ -2172,25 +1955,17 @@ ${NOW.show}
     a.textContent = abbr || "---";
     a.classList.toggle("poss", !!poss);
     a.style.color = "#" + (color || "ffffff");
-    // Each side of the board glows its team's color (alpha 61 is about 38%).
     $("#board").style.setProperty(node.id === "tA" ? "--ga" : "--gb", /^[0-9a-f]{6}$/i.test(color || "") ? "#" + color + "61" : "transparent");
     node.querySelector(".rec").textContent = rec || "";
-    // Timeout pips are football's (other sports send no timeouts).
     node.querySelector(".pips").style.display = timeouts === null ? "none" : "";
     node.querySelectorAll(".pips i").forEach((p, i) => p.classList.toggle("on", i < (timeouts || 0)));
   };
-  // The situation line under the clock: down and distance for football, the
-  // count and outs for baseball, the latest goal or a playoff series otherwise.
   const situation = (g) => {
     if (!g.sport) return g.d || "";
     if (g.sport === 1 && g.outs >= 0) return (g.sit ? g.sit + ", " : "") + g.outs + (g.outs === 1 ? " out" : " outs");
     return g.sit || "";
   };
 
-  // The Smart board (firmware/pages/smart_board.yaml): while the panel shows
-  // it, so does the board here, from the four row entities. Tags parse as in
-  // sb_parse (components/gameday/smart_board.h): [name] or [#RRGGBB] sets
-  // the color of what follows, anything else in brackets is text.
   const SB_COLORS = { red: "ff2020", orange: "ff8000", yellow: "ffd000", green: "20e040", cyan: "00e0e0",
     blue: "3070ff", purple: "a040ff", pink: "ff60c0", white: "ffffff", gray: "808080", grey: "808080" };
   const sbParse = (raw) => {
@@ -2200,7 +1975,6 @@ ${NOW.show}
       const m = s[i] === "[" ? /^\[(#[0-9a-fA-F]{6}|[A-Za-z]{1,7})\]/.exec(s.slice(i)) : null;
       const c = m && (m[1][0] === "#" ? m[1].slice(1).toLowerCase() : SB_COLORS[m[1].toLowerCase()]);
       if (!c) {
-        // Spaces before the first word don't count, so "[red] Door" lines up.
         if (!(s[i] === " " && segs.length === 1 && !segs[0].t)) segs[segs.length - 1].t += s[i];
         i++;
         continue;
@@ -2217,23 +1991,7 @@ ${NOW.show}
     const e = ents[byName[name]];
     return e ? (e.value ?? e.state ?? "") : "";
   };
-  // What the board says while the panel shows a page other than the
-  // Scoreboard, by the page's name in Select Page. A page without a line here
-  // reads "Showing <its name>".
   const PAGE_WORDS = { Clock: "Showing the clock", Effects: "Showing effects", Flights: "Showing flights", Weather: "Showing the weather" };
-  // The board stands in for the panel's screen: its game on the Scoreboard,
-  // the Smart board's rows on that page, and the page's name on any other.
-  // Before the entity arrives (or on the Scoreboard) it draws the game.
-  // ---- the panel's screen, live (GET /gameday/screen, screen_mirror.h) ----
-  // While a page other than the Scoreboard is up, the board shows the panel's
-  // own pixels, read twice a second while this tab is in view. The answer is
-  // RGB565, little-endian, X-Frame-Size "WxH"; ?seq= with the last
-  // X-Frame-Seq gets 204 when nothing changed. Firmware from before the
-  // route answers 404, and the board keeps the page's name. Effects is drawn
-  // outside the panel's own pages, so there is no picture of it to read: the
-  // board says which effect is playing instead. A dark panel (Panel on off,
-  // or the night's screen-off) draws nothing, and the answer is
-  // {"drawn":"dark"} in place of the last lit picture: the board says so.
   const MIRROR_MS = 500;
   const mirror = { want: false, seq: "", timer: 0, busy: false, gone: false, shown: false, dark: false, buf: null, w: 0, h: 0 };
   const mirrorDark = (dark) => {
@@ -2253,13 +2011,9 @@ ${NOW.show}
     $("#mirrorTag").hidden = !on;
     $("#board").classList.toggle("mirrored", on);
   };
-  // Each pixel a round LED, the size the board's width allows, no taller
-  // than 384 CSS pixels for a square screen.
   const mirrorDraw = () => {
     const { buf, w, h } = mirror;
     if (!buf) return;
-    // Under 2 pixels an LED (a 256 wide screen on a phone), the LEDs shrink
-    // to whatever fits, so the whole screen shows.
     const room = Math.max(160, $("#board").clientWidth - 36);
     const whole = Math.min(Math.floor(room / w), Math.floor(384 / h), 8);
     const p = whole >= 2 ? whole : Math.min(room / w, 384 / h);
@@ -2276,7 +2030,6 @@ ${NOW.show}
     g.fillStyle = "#000";
     g.fillRect(0, 0, cw, ch);
     const r = p * 0.42;
-    // The dark LEDs first, in one path, then each lit one in its color.
     g.fillStyle = "#0d1015";
     g.beginPath();
     for (let y = 0; y < h; y++) {
@@ -2356,7 +2109,6 @@ ${NOW.show}
   document.addEventListener("visibilitychange", () => { if (!document.hidden) mirrorNext(0); });
   window.addEventListener("resize", () => { if (mirror.shown) mirrorDraw(); });
 
-  // How the fold line under Showing names a page other than the Scoreboard.
   const PAGE_UP = { Clock: "the clock", Effects: "an effect", "Smart board": "the Smart board" };
   const renderPage = () => {
     const page = entValue("Select Page");
@@ -2364,8 +2116,6 @@ ${NOW.show}
     const on = page === "Smart board";
     const fx = page === "Effects";
     mirrorWant(away && !fx);
-    // Up next, the mode buttons and their bars are about the Scoreboard: on
-    // another page they fold into one line with the way back.
     $("#followLine").hidden = away;
     $("#sportsFold").hidden = !away;
     $("#sportsFoldText").textContent = away ? "Your teams and Live games wait while " + (PAGE_UP[page] || page) + " is up." : "";
@@ -2399,15 +2149,10 @@ ${NOW.show}
     const g = game;
     const st = $("#gstate");
     const msg = $("#msg");
-    // misses is top level in the state document, not in game. Three in a row is
-    // where the firmware adds "no update" to the ticker, with or without a game.
-    // captive: the panel's Wi-Fi answered with a sign-in page, which the
-    // panel can't get past, so say how to fix it rather than "data stale".
     const captive = !!(S && S.captive);
     const stale = $("#stale");
     stale.textContent = captive ? "Wi-Fi needs a sign-in" : "data stale";
     stale.classList.toggle("on", captive || ((S && S.misses) || 0) >= 3);
-    // Bowl or playoff name, when ESPN gives the game one
     const gname = $("#gname");
     gname.textContent = (g && g.s !== "NOT_FOUND" && g.gn) || "";
     gname.hidden = !gname.textContent;
@@ -2416,10 +2161,7 @@ ${NOW.show}
       st.textContent = g ? "NO GAME" : "WAITING";
       st.classList.remove("live");
       msg.hidden = false;
-      // Favorites with no team set runs the live board.
       const favMode = S && String(S.mode) === "4" && (S.favs || []).some(refKey);
-      // why is the panel's own reason ("Can't reach ESPN", "Getting ready"),
-      // sent only when its board says something other than its default.
       msg.textContent = !g ? "Waiting for the first fetch"
         : captive ? "This Wi-Fi needs a sign-in. Use a home network or a hotspot."
         : g.why ? g.why
@@ -2446,10 +2188,6 @@ ${NOW.show}
     d.classList.toggle("rz", g.s === "IN" && !!g.rz);
   };
 
-  // ---- mode pills ----------------------------------------------------------------
-  // Device modes: 4 favorite teams, 5 live games in the chosen leagues. 1-3
-  // are the older football-only live modes; the page shows them as Live
-  // games and a chip tap moves the panel to mode 5.
   const isLive = (m) => m === "1" || m === "2" || m === "3" || m === "5";
   const modeButtons = Array.from(document.querySelectorAll("#modes button"));
   modeButtons.forEach((b) => {
@@ -2460,7 +2198,6 @@ ${NOW.show}
       toast(b.firstChild.textContent);  // the name, not its line underneath
     };
   });
-  // Switch every's steps, in seconds (startup.h kRotateSecondSteps, then 1 to 30 minutes).
   const ROTATE_STEPS = [5, 10, 15, 30, 45].concat(Array.from({ length: 30 }, (_, i) => (i + 1) * 60));
   const rotateLabel = (s) => (s < 60 ? s + " s" : s / 60 + " min");
   const rotateSecs = () => Number(S.rotsec) || (Number(S.rotate) || 1) * 60;
@@ -2470,10 +2207,8 @@ ${NOW.show}
   const rotateInput = $("#rotate");
   fillRotate(rotateInput);
   rotateInput.onchange = () => setGD({ rotsec: rotateInput.value });
-  // Favorite teams mode settings (mode 4).
   const lockonInput = $("#lockon");
   lockonInput.onchange = () => {
-    // Too low is the least there is (0 gives 5); blank or not a number keeps the default.
     const n = Math.round(Number(lockonInput.value));
     const v = lockonInput.value.trim() === "" || !Number.isFinite(n) ? 15 : Math.min(120, Math.max(5, n));
     lockonInput.value = v;
@@ -2485,8 +2220,6 @@ ${NOW.show}
   celebrateSelect.onchange = () => setGD({ celebrate: celebrateSelect.value });
   const recordsSelect = $("#records");
   recordsSelect.onchange = () => setGD({ records: recordsSelect.value });
-  // Team up (components/gameday/team_up.h). The word goes to the panel and
-  // nowhere else: the state only says whether one is set.
   const teamUp = $("#teamUp");
   const teamWordBox = $("#teamWord");
   teamUp.onchange = () => setGD({ teamup: teamUp.value });
@@ -2501,7 +2234,6 @@ ${NOW.show}
   teamWordBox.onkeydown = (e) => { if (e.key === "Enter") postTeamWord(); };
   $("#teamWordClear").onclick = () => setGD({ teamword: "" }).then((ok) => { if (ok) toast("Team word cleared"); });
   const renderTeamUp = () => {
-    // Firmware without Team up sends no teamup key.
     $("#teamCard").hidden = S.teamup === undefined;
     if (S.teamup === undefined) return;
     if (document.activeElement !== teamUp) teamUp.value = S.teamup;
@@ -2519,7 +2251,6 @@ ${NOW.show}
     $("#teamWordSet").hidden = !S.teamword_set;
     renderOffer();
   };
-  // The first favorite's score show, or the panel's own with none; a no comes back as a toast.
   $("#celebTry").onclick = () => {
     const first = ((S && S.favs) || []).find((f) => f && f.id && !f.btn);
     setGD({ celebnow: first ? refKey(first) : "panel" });
@@ -2534,14 +2265,12 @@ ${NOW.show}
     showFavRotate();
     setGD({ collide: collideSelect.value });
   };
-  // Live games' Favorites take over uses the same rule.
   const liveCollide = $("#liveCollide");
   liveCollide.onchange = () => setGD({ collide: liveCollide.value });
   const gamesSelect = $("#games");
   gamesSelect.onchange = () => setGD({ games: gamesSelect.value });
   const gamesLook = $("#gamesLook");
   gamesLook.onchange = () => setGD({ gameslook: gamesLook.value });
-  // games_feed.h GamesLook, in its order
   const GAMES_LOOKS = [
     "The game to watch is big and has the full board. A game that scores takes its place.",
     "Every game the same size, in its teams' colors with big scores.",
@@ -2549,7 +2278,6 @@ ${NOW.show}
   ];
   fillRotate(favRotate);
   favRotate.onchange = () => setGD({ rotsec: favRotate.value });
-  // Leagues Live mode follows. An old football live mode reads as its leagues.
   const liveKeys = () => {
     const m = String(S.mode || 0);
     if (m === "1") return ["nfl"];
@@ -2557,11 +2285,7 @@ ${NOW.show}
     if (m === "3") return ["nfl", "ncaa"];
     return S.live || [];
   };
-  // No leagues picked: the device follows the favorites' leagues, and that
-  // list changes by itself when a favorite is added.
   const liveAuto = () => String(S.mode || 0) === "5" && !!S.live_auto;
-  // Automatic with no favorites is every league (live_leagues), so the first
-  // tap picks that one league instead of turning it off out of all of them.
   const noFavs = () => !(S.favs || []).some((t) => t && t.id && !t.btn);
   const everyAuto = () => liveAuto() && noFavs();
   $("#liveAuto").onclick = () => {
@@ -2571,16 +2295,12 @@ ${NOW.show}
   const everyText = (s) => (s < 60 ? s + " seconds" : s > 60 ? s / 60 + " minutes" : "minute");
   const renderLiveBar = () => {
     const auto = liveAuto();
-    // With nothing live the device shows the first favorite's card, or with
-    // no favorites a rotation of recent finals, and keeps scanning.
-    // Favorites take over: a favorite's game in progress has the panel.
     const lock = S.favlock && S.favlock.id ? S.favlock : null;
     $("#liveName").textContent = lock ? (lock.name || lock.abbr) + " are on, so the panel stays on the game until it ends"
       : S.fallback ? "Nothing live right now. Showing your team until a game starts."
         : S.recap ? "Nothing live right now. Showing recent finals."
           : S.best ? "Showing the best game on. It moves only at a break in play."
             : "Showing a random live game. A new one every " + everyText(rotateSecs()) + ", or when it ends.";
-    // A league button in use: its one league, the owner's own chips stay as they are.
     const only = S.live_only ? "Remote button " + S.held + ": " + liveName(S.live_only) + " games only, until you pick a mode, a playlist or another button." : "";
     $("#liveLg").textContent = only || (auto ? (noFavs() ? "Every league until you add a favorite. Tap one to follow only that league."
       : "Leagues follow your favorites. Tap one to choose by hand.") : "");
@@ -2589,13 +2309,9 @@ ${NOW.show}
     $("#liveAuto").hidden = auto || String(S.mode || 0) !== "5";
     renderLiveChips();
   };
-  // Built once and updated in place: every state read redraws the bar, and a
-  // rebuilt chip would take keyboard and screen reader focus with it.
   const renderLiveChips = () => {
     const host = $("#liveChips");
     const on = liveKeys();
-    // F1, Golf and UFC (livesp): with one on, the board puts that sport up
-    // while a race, a round or a bout is on, taking turns with the live game.
     const sp = String(S.livesp || "").split(",").filter(Boolean);
     if (host.children.length) {
       for (const b of host.children) setOn(b, b.dataset.sp ? sp.includes(b.dataset.sp) : on.includes(b.dataset.lg), "aria-pressed");
@@ -2606,8 +2322,6 @@ ${NOW.show}
       const b = el("button", "chip", LEAGUES[lg].tab);
       b.dataset.lg = lg;
       setOn(b, on.includes(lg), "aria-pressed");
-      // From the list as it is now, not as it was when the chips were drawn:
-      // a second tap can come before the redraw.
       b.onclick = () => {
         const cur = liveKeys();
         const next = everyAuto() ? [lg] : cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
@@ -2624,8 +2338,6 @@ ${NOW.show}
       b.dataset.sp = key;
       setOn(b, sp.includes(key), "aria-pressed");
       b.onclick = () => {
-        // From the value as it is now (a tap held until the panel has it),
-        // in the panel's order, so the state reads back the same text.
         const cur = String(S.livesp || "").split(",").filter(Boolean);
         const on = cur.includes(key) ? cur.filter((k) => k !== key) : cur.concat([key]);
         const params = { livesp: ["f1", "golf", "ufc"].filter((k) => on.includes(k)).join(",") };
@@ -2648,8 +2360,6 @@ ${NOW.show}
     if (document.activeElement !== favRotate) favRotate.value = String(rotateSecs());
     if (document.activeElement !== lockonInput) lockonInput.value = S.lockon || 15;
     if (document.activeElement !== releaseSelect) {
-      // The app, a backup or a request can save any time from 30 s to an
-      // hour (45, 240): shown as its own choice, in order, not as a blank.
       const v = String(S.release || 30);
       if (!Array.from(releaseSelect.options).some((o) => o.value === v)) {
         const w = Number(v);
@@ -2659,22 +2369,17 @@ ${NOW.show}
       }
       releaseSelect.value = v;
     }
-    // Firmware without the setting sends no celebrate key: it celebrates in full.
     if (document.activeElement !== celebrateSelect) celebrateSelect.value = String(S.celebrate === undefined ? 2 : S.celebrate);
-    // Firmware without the setting sends no records key: it shows them always.
     if (document.activeElement !== recordsSelect) recordsSelect.value = S.records || "always";
     renderTeamUp();
     if (document.activeElement !== collideSelect) {
       collideSelect.value = String(S.collide || 0);
       showFavRotate();
     }
-    // A single 64x64 panel has room for one game, and firmware without the
-    // setting sends no games key.
     $("#gamesCard").hidden = S.games === undefined || (S.panels || 1) < 2;
     if (document.activeElement !== gamesSelect) gamesSelect.value = String(S.games || 1);
     $("#gamesLookRow").hidden = S.gameslook === undefined || (S.games || 1) < 2;
     if (document.activeElement !== gamesLook) gamesLook.value = String(S.gameslook || 0);
-    // On 128x64 Every field has room for two (games_field.h games_field_draw)
     $("#gamesLookHint").textContent = S.gameslook === 2 && (S.panels || 1) < 4 && (S.rows || 1) < 2
       ? "Two games over their own field, court or rink. Three or four get a line each, with big scores."
       : GAMES_LOOKS[S.gameslook || 0] || "";
@@ -2682,14 +2387,9 @@ ${NOW.show}
     if (document.activeElement !== liveCollide) liveCollide.value = String(S.collide || 0);
     if (favs) {
       const set = (S.next || []).filter((n) => n.t && n.t.id).length;
-      // Only a favorite's row: the team's upcoming games ride in next too,
-      // with no slot, and shown is left out outside Favorite teams.
       const shown = (S.next || []).find((n) => n.t && n.slot === S.shown);
       const playing = playingList();
-      // Says why the board shows what it does. Locked covers the lead-in
-      // before kickoff and the stretch after the final, not only the game.
       const team = shown ? shown.t.name || shown.t.abbr : "";
-      // A button-only team on its own while its button is in use.
       const heldV = S.held && !S.live_only && S.remote && S.remote[S.held - 1] ? S.remote[S.held - 1].v : "";
       const held = heldV.startsWith("team:") ? teamByKey(heldV.slice(5)) : null;
       const sportList = !held && playing && (playing.lg || []).length ? playing : null;
@@ -2713,18 +2413,11 @@ ${NOW.show}
     renderListPick();
   };
 
-  // ---- toggles and favorites (static controls on the state document) --------
   document.querySelectorAll(".sw[data-set]").forEach((sw) => {
     sw.setAttribute("role", "switch");
     setOn(sw, false, "aria-checked");
     sw.onclick = () => setGD({ [sw.dataset.set]: S && S[sw.dataset.set] ? 0 : 1 });
   });
-  // The Between games list: the cards that are on, in the state's order (the
-  // order the panel shows them), and the rest behind Add a card. A card newer
-  // firmware adds shows with no change here. A card with nothing to show yet
-  // is greyed with what it needs. The cards you make (the date countdown, the
-  // message card, pictures) are switched on their own cards below the list,
-  // where they are made, and only named here.
   const cardAbout = {
     next: "The next game's board: the teams, the day and the time.",
     clock: "The time in your team's colors, when no game is coming up for weeks. With Next game off, the clock shows instead of the next game.",
@@ -2750,7 +2443,6 @@ ${NOW.show}
     weather: '<circle cx="9" cy="9" r="3.5"/><path d="M9 2.5v1.5M2.5 9H4M4.4 4.4l1 1M13.6 4.4l-1 1M8 20h9a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.4A2.8 2.8 0 0 0 8 20z"/>',
   };
   const cardIcon = (id) => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + (CARD_ICONS[id] || '<circle cx="12" cy="12" r="8"/>') + "</svg>";
-  // The firmware's hints point at where things used to be on this page.
   const cardHint = (c) => (c.ok ? "" : (c.hint || "").replace(/ below first$/, " first").replace(" in the Pictures card", "").replace(" in the Message card", ""));
   const groupCards = (cards) => {
     const seen = new Set();
@@ -2761,17 +2453,11 @@ ${NOW.show}
   const toggleCard = (id) => {
     const now = (S.cards || []).find((x) => x.id === id);
     const set = { cards: id + ":" + (now && now.on ? 0 : 1) };
-    // On with no tour and no golfer: it would have nothing to show, so it starts with the PGA Tour.
     const bare = !(lbParse(S.leaderboards).get("golf") || []).length && !favKeys.some((k) => (LEAGUES[k.split(":")[0]] || {}).golf);
     if (id === "golf" && now && !now.on && bare && golfTours().includes("pga")) set.leaderboards = "golf:pga";
     setGD(set);
   };
-  // A card's own settings go inside its row; while it is off they wait here,
-  // still in the page, since the renders look their fields up by id.
   const cardExtras = () => ({ weather: $("#wxLink"), golf: $("#golfBox") });
-  // The Golf leaderboard card's tours: the panel's golf leaderboard leagues
-  // (state lbleagues), saved as leaderboards=golf:... Built once and updated
-  // in place, as the Live games chips are.
   const golfTours = () => (S.lbleagues || []).filter((l) => l.sport === "golf").map((l) => l.key);
   const renderGolfChips = () => {
     $("#golfBox").hidden = !Array.isArray(S.lbleagues);  // firmware from before the setting
@@ -2841,12 +2527,9 @@ ${NOW.show}
     const cards = S.cards;
     renderOwnCards(cards);
     renderGolfChips();
-    // The library's answer moves the pictures' switch to its own tab.
     const key = libOn() + "|" + cards.map((c) => [c.id, c.on, c.ok, c.hint].join(":")).join();
     if (key === cardsKey) return renderAddSheet();
     cardsKey = key;
-    // Moving a card's controls takes the focus off them (the town being
-    // typed while its lookup changes the card's hint), so it is put back.
     const had = document.activeElement;
     const sel = had && typeof had.selectionStart === "number" ? [had.selectionStart, had.selectionEnd] : null;
     const ex = cardExtras();
@@ -2908,7 +2591,6 @@ ${NOW.show}
       if (sel) had.setSelectionRange(sel[0], sel[1]);
     }
   };
-  // The Show between games switch on the cards you make.
   const renderOwnCards = (cards) => {
     for (const row of document.querySelectorAll(".cardsw")) {
       const c = cards.find((x) => x.id === row.dataset.card);
@@ -2924,21 +2606,16 @@ ${NOW.show}
     sw.setAttribute("role", "switch");
     sw.onclick = () => toggleCard(sw.closest(".cardsw").dataset.card);
   });
-  // The custom countdown: the name and the day post on their own, as they change.
   const cdName = $("#cdname");
   const cdDate = $("#cddate");
   cdName.onchange = () => setGD({ cdname: cdName.value.trim() });
   cdDate.onchange = () => setGD({ cddate: cdDate.value || "none" });
   $("#cdClear").onclick = () => setGD({ cdname: "", cddate: "none" });
-  // The weather card's town: Look up (or Enter) posts it; the same town again
-  // retries a lookup that found nothing.
   const town = $("#town");
   const townSeen = { town: null };
   const postTown = () => saveBoxes(townSeen, { town: town.value.trim() });
   $("#townGo").onclick = postTown;
   town.onkeydown = (e) => { if (e.key === "Enter") postTown(); };
-  // Degrees: auto follows the town's country, else the time zone.
-  // The weather block: the place the lookup found and how the reads go.
   const mins = (s) => Math.max(1, Math.round(s / 60));
   const ago = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "a minute ago" : `${mins(s)} minutes ago`);
   const renderWeather = () => {
@@ -2970,16 +2647,12 @@ ${NOW.show}
       read.textContent = "Not read yet.";
     }
   };
-  // ---- the Flights page (components/gameday/flights.h) ------------------
-  // Its distance steps (flights.h kFlRadiusMi, kFlRadiusKm), in the unit the
-  // state's radius is said in, which follows the weather's degrees.
   const FL_MI = [5, 10, 15, 25, 50];
   const FL_KM = [10, 15, 25, 40, 80];
   const flRx = $("#flRx");
   const rxSeen = { flrx: null };
   const flKey = $("#flKey");
   let flUnit = "";
-  // A receiver address or key the panel takes: printable, no spaces, 63 at most.
   const flTextOk = (v) => v.length <= 63 && /^[!-~]*$/.test(v);
   const postRx = () => {
     const v = flRx.value.trim();
@@ -2989,8 +2662,6 @@ ${NOW.show}
   $("#flRxSave").onclick = postRx;
   flRx.onkeydown = (e) => { if (e.key === "Enter") postRx(); };
   $("#flRxClear").onclick = () => { flRx.value = ""; setGD({ flrx: "" }); };
-  // The key goes to the panel and nowhere else: the box empties once it is
-  // sent, and the state only ever says whether one is set.
   const postKey = () => {
     const v = flKey.value.trim();
     if (!v) return;
@@ -3008,13 +2679,6 @@ ${NOW.show}
   $("#flTown").onclick = openTown;
   $("#sportsBack").onclick = () => post(byName["Select Page"], "set", { option: "Scoreboard" });
 
-  // ---- Weather and Flights set up under Showing ---------------------------
-  // The page picked is set up where it was picked: its town (found by the
-  // panel from its internet address, townguess, or asked for here) and its
-  // settings as chips that post as they're tapped, the panel redrawing at
-  // once.
-  // A row of chips for one setting: opts [value, label]; get reads the
-  // state's value, post sends a new one.
   const chipRow = (host, opts, get, post) => {
     host.textContent = "";
     const chips = opts.map(([v, label]) => {
@@ -3030,8 +2694,6 @@ ${NOW.show}
     };
     return paint;
   };
-  // Each look as the panel draws it on 128x64, read from a test panel's own
-  // screen (GET /gameday/screen): what a tap on the tile puts up.
   const LOOK_PICS = {
     wx1: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAMAAADlCI9NAAAAkFBMVEX////Nys3/vlpqnuNzfZRZhLxicYtRdahaZXtGaZpJWXRCUGVBTGpBTGI5TGI5SGI5RF4xRFoxQFoxPFoxPFIpPFIpOFIpOEopNFIpNEogNFIgNEogMEogMEEgLEogLEEYLEoYLEEYKEoYKEEYKDkGKg8VITwAIggAHBgAHAgQGDEQGCkAGAgAEQQACAAABBCSMD2hAAAGOElEQVR42sVYiXbiOBCUaYSDJw7YSZyYeAjM8ZZlduP//7tVHzp9BJJ5O/XAklrdqrLUwsLq10Uop/Drs/Fqxj9o930fhm0I0woG8QmCeFWmTqG741dK9RsbtnEIaebiPekgngT0yQ32EZDfFE5BCEcyt0Ih/SBelefz2dxgLEAF6M8zAswQZ8TkGnPnZhoKR5gXUFoBNWGzqR2sgpk1dvw+Jor3AoI1wraAeygH6hGwAEu6NBjkyLkM6QfxarPBKeb5RUYqXcpJrTYdk0MsGbZcJjlynqZHqHpTfnECEiHWQp73Al/Der0cIsmR+XhVb29vkWZrGljW262Xt7U99cM4xviXSx+/NaPPxtfq4eH2DmmwaUuHXiyPU0C6FcOWK2NyA1S3d7dz8Y+PqnngiR4TQPzG0iBeBL728uLpLbUUBDMCJuBMvDGrptnSRKOPLQXMv9lWTRgUYhmzD2CWYDsXbxSYXbDltTdNLH0n89cVLmEXA2y5Wt0whFF7cmAFYTwMBug6VUvy3bdti2VrIfyYtI/5Q9e9CrAGUoeEn1nDKsc/JvG+Xinsdj88VHZ7BDdMljzcN41umtcRLAHJi6IQztUKlj4taTY4vhmPf32t75WsffDTy13Eb7MB2naEfrkidhIgiQBBUgAlRo7x7Vi8ASZh2z49TQnAlXh62u06I6D9Lnh95RI5iL8s470QClgtNcZ3I/EIFNDRcvfBErAD1jtKhpevBl33I4Hw48898d+kMOtjBMBUvIHJ9E6ZRDwc1h3pQlIrjgRgp+TMVwnSP9bCj8vPD78xeoaZhyQ+BCpT3w7H41EfD4cRAYcDdh4O376ZrBQ7fM95BXD8sszxcWD5zYTYspD6Ko0Pgcmujggw3xEBxxBOAFB5w/OvjQDmLzy0LXmDRvEh0KxkVEe6DgREzqkAyr8aatoMIX0goLjRtBWC+HRMFRqQNJ8QkIImoK5haTcDJySVwKlRgKnyz/T0OLEAAwjqcwKQLa9bzn9htwBbWgGrNHo9EGAtOXy/EIZAt638GnjyPD4dAm2FgYLcC5AU01LC8UKsyVnyT9hMQpaaSwOSUsh2dDEpjUosMEcYQrMAzn/LaQCuhhukLEMBekzAmp88iH2ApLnfa7FggV/YY+SN7MY6/CdDDZFSyi8CjQH7IZSmQRcGsYBFIgDEggV+Ya9JAO9GGoGHMUWPl9Y8QKyAYkYA8KADEF0wM+At4g/cS7uRLAu58oeeI7gIpROg3xOwcLfBAqKZEQELngHmwl5KOtHcpwLamnZGUawnZwAfOI4zugu005B8diJLRx3eq0cBdY1PVJp2UUF1BgrQZaHjgxhizUcyGbvvxwTwyoYCOhaAVi+AT3B41z0x42D2ZIeJCGXCTdAsgI6fi56uNBELOx10LpWKc6LCyiRPOcD2tkeOtOvg7AvrNfiW7WGT2hmYML76lfR5SX22Wwq7zj2Zds66c947vQugw5atA13Vs4EJw2uUhL2vPhPIgr4uW7jbdaJnL+3nZ3gOAGEr6nnmQykfP8NdGDT8/xSsD/p9Zw+Nd4fgH04DYcvW6bjaqOaPQbOAsT+M+eN1uNafAfzndKxLXzmU/pAkEWBeE+T3CeD+KuTkH42i3w+SEv8ban6GMbAG9VXQYJ+++fChPBnkXtEYb3oHJSp6V7sY4K76cgHWQ1VVBUiqev9ujPRUFwPcFa4NqioUUIkAp4I+1QcAVX5tiAigm5frJwRUlR61njysySo1b0g2J2aky8YJoJdsLm5zIWBoOiVgq7avatHkckD1J1wDamJHMQwcQz4t4DSKwJEFePg6duSJhrtxaPPN7wYepxncgTip2A5xU5OGcCpGBcDJ+l2O4jQq4DTQo0+naPhiQM+y9ZUCcrkfNSvSzslP/dMiN98vDpNz986oXvCoAKb661Kw++lD+KkcX8z4N+KfS0CeQz3jioZUKmL0lP8i3qaRuRp5zugZImJSEeOAMsuydwRk3oUqWSZ6jN1c6JMgYlJvb+/dZ4afTEbP+BKwhs4ZX97CsGyW4R0BdFN+YK8nmgGvI6j+JgEhdyZ6siwUEEyCTFKoLPH8tAA3DWMCssGKfF6AX/k0Edyd+iXIJDmy3yjgf8AfF/AfHuJSxiZjCmkAAAAASUVORK5CYII=",
     wx2: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAMFBMVEX////Nys3/vlqsts17sv+UobRSqv+DkaRqmd5zfZRSgb1ibYNBaZRKWXM5SGIAAADlFXK6AAAC4UlEQVR42sWXzW7aQBSFPzuRKouQuih7RsO+ZsE2EuoL5BWyqpfxNk/Asmx5jz5ApG4jFXXvyOqq6iIKhuK0ItwujI1tsDHQn1lYM2Pf43vOHN8ZG8JxzeRfA0yMIwHaYufGp7sCjJVI8Ys3FSsCzPqc3e2TkSGZUM4+9iGPkGYg8WViy3aAWX89eV8BULoKmfhcP+Ff5pdEg1kCqFgGswM06GEqWH5VwDLIqGBIJvNyCjNMFb+/yhuT1+VOjENXTZcA2E+lGvR1jsJF7QQSALMOBVvKPyaVp2DWTiBdRpWjoHr3ORMYUpbAKoNekYLu7VUPZnqDgk7cKCJCRdk6BXinihQeuNgjg7naWAVdu9LEz22hwHU9gFPg2mSTgvpePwPz71DITEhJPUwoKBMUhg0ysQF5Ug+ob3tSMGyILxiHUDCy1f5NgcIuAGVCfrewqRufUCjsV2sK00531UluTTt0Ol06GYBrtF0sw4mRLv1xAfvS7zZ9pn4387FUNEck1E6onVAk1E4y54QS96UI8Lkw1loccRxxQklCtEgoolcPFFcrAMhk3fTX/U8xb7/LJfgl23sA4xiFjGrTTgzW3X3AuIOgAND0x82MlEWQTd0+yNUWEUWL1iIioU7VEBHZ3Kx+NDjkfPBycuQha5lXf3wIQFb9YG+ARV79YD8NXk6An6/W8u0hpJkKsKCRcl/Ht1S88dUAaGxzMudfaEEQtioBFlVO5lGFikdVBdAod3L4lhbnVSIUjfwss+ywPZlIW9oTaZcUjI3iu6CwAuctCHda+WAnJ0Y62MkZgMOcnIh4Jb/kOSNk/WbIcU7edvr9kz9dkRfV1GDV5u9FRObp+CbXF5H3N/O4U2akkRd5WLgeEHmA5+F6kQvgAdYAdwcFa4CLNQCsQRQxHEYjboe1NXCHkccwEcCyAFywgCgColtGlb99ozSc9L0jvNUtsIbRrlUYeDHbuIflWq73H31Qo/0GXwEwRzCNTl0AAAAASUVORK5CYII=",
@@ -3041,8 +2703,6 @@ ${NOW.show}
     fl3: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAIVBMVEX////u6vb/sgCsqrRB0kGUkZQAedViYWIpPFrFABgAAAD5QH4GAAACuUlEQVR42u2WsW7bQAyGvxiW6mrrK/gV+gIdunnRIg2eblKATAEyRKNGd/MUwJo4eZCWW7R1yFNdlbug6CDJlm3ZseshQVFCBHwnkkf+x5/yTcJ1MuLqAFYsYnObY3NysWKRo+Y5ViwgNheEHEas5+SsExLxfZuo9fyEv01kPQcsJFhsIl0JVi7K28cHH2xTAgm+IlddqDknS2iPVMAaRviNI0nzplsOS7J5vwZQm1uY54C1fi6A/0b+uVjbmitu3r0Prpab1ZUBxl/enwvXlnCm3esz349kkFJndZrS15Q6OzB9PpFBtqizuqeDdq/HMBgwH9zj5zkYZJPjOJTl7nrVBkhb15RFWgMpk26v730Y8JZVd41ZmpEtsowsg0V2NIf7TzvP4+09Y5ikk8miXgDQFTBJB0tZ7j4/+LXfSMcPX3Y/ptPpdLqFYQRkAyUfRPq86rXu7+3eeANg3Wp6LIcmwg9g/NCjc3FZ678sYfzt6+Vc6EPxcAUbX4DHa+i83Pe/GIMPOJE+wkw0igIghuBJUXTrQ4kJpNNeBqqQ5oNbCKoQtVnviwkK02m/hO64N+8zkHMwUK2W6OavzClxDRfi7nBVxAYwgIuGiwhMHBxk0NVsAlDSKDgHyG7WSkxQmMDE4NClptwpQQkENKq15w0k0KJVACXejEjv01lMo6EHYHdBUMUgiDGAUW+3jAn6thGuahpJ4u0NSkxh2vVMhwL9njAxgYk3QHqh29I5/gtW6/D/PPhAAVR7xz0+olBnB2iGw13RecilGbQMMQBxfFZTD2JwBxAEKjg5QUrttCs1UOJ26GzkcDINSEQ1IwJcpKuZi/QmwN7Bxgz6exBWHoBXhmjcwTUKp6F0ITNcWJYu0i6kghHGgOIp7lxMA8ZwgAoNFVHUpnMxG3XoqlCHQBm5Kiyjf4HOfwCdZh+yLYNNZgAAAABJRU5ErkJggg==",
     fl4: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAFVBMVEX////Gw8ZC4///sgCUkpRCQUIAAABYuUyjAAAB10lEQVR42u2XS5KEIAyGs2LvxgO46CPMCSyOMGukqNz/CP0nIKKopUPVVM+UCDE90/nyaAQkbmzUDiAyzjDJED2PqwA1litBMqxoU9dx14uEjgs6JFrXzwCaDXkXwFPsovfdouNKhoZELgC3qc00d4lG7Po+A5J3dtJj/s7QBtDDs0gYTepeM1hS0AK6XExHhrYBzEYSP4pRRGB2BvEpYKcGfPor8MRTK0DSrQCrGvx4In3As/AAPgCQJlA9+86c4nHVoYC4GnEDgA4B5hIAq5EA4oK2tr8I0CiYXRXA0RMlC9cGsB8BHRbF7QBiDb7KhupwYFv1M0BzBJdqUAMOJtLhr0BxB4i7wNmMMc/j/FcA343tXxRxGJLqC3kD4FsjEMAweHgeRIH0w2sJ6xIA1gLwGr6fP94CzObw3QZI998FaAW1fP4l5YOUgr5aJ5JvA/j2CJ4lrRXgrtkG2anJYQt0rrTDm0s+iKy/PlrcR2gQaJY3gLQf4yMpTv+RGTbgcMByYEgaBoglgDj6TmaQ8vaUQ7DaQ7B2hIA2agTwuqSgAElBzWBfAoJ8n5O9zSkwbwGGFVCnoDGsUtAa6BujOsKJz+n5IZrREkssYkyiLCLuN+dBqP7yBjwTxfL5FDqnAAAAAElFTkSuQmCC"
   };
-  // A row of looks as pictures: opts [value, label, pictures]; more than one
-  // picture (Take turns) shows them in turn while the tile is on screen.
   const lookTiles = (host, opts, get, post) => {
     host.textContent = "";
     const tiles = opts.map(([v, label, pics]) => {
@@ -3072,10 +2732,6 @@ ${NOW.show}
       if (pics.length > 1 && img.offsetParent) img.src = pics[lookTurn % pics.length];
     });
   }, 2000);
-  // Each page under Showing as the panel draws it on 128x64, read from a test
-  // panel's screen like the looks above: the Scoreboard is the demo build's
-  // made-up teams (no real team's logo) and Smart board four example rows.
-  // Weather and Flights use their first look's picture.
   const PAGE_PICS = {
     "Weather": LOOK_PICS.wx2,
     "Flights": LOOK_PICS.fl1,
@@ -3083,9 +2739,6 @@ ${NOW.show}
     "Clock": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABAAQMAAADoGO08AAAABlBMVEX///8AAABVwtN+AAAAfElEQVR42mP4jwYYRgXoJfDz/ef7z+4jCXw7/3b+LXkkgS/va++jCHwCajmEouX9+/u3kAV+Hk/sRxEYJL799v//j///3yIEPpyp/50sf7YeIbB1/++o/28RAt+AAk7/39gjCez+Hff/PZKKs7t/PJY/Xo9k7ffRNEZPAQCKBOpdsd7TuAAAAABJRU5ErkJggg==",
     "Smart board": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAElBMVEX///8A4uYg4kH/0gD/ICAAAAAacL+0AAAB3UlEQVR42uWXXZKDIAzHefEAPHgBZzwB4w3cd6zN/a+yBAiEL4tru9vpMqKWIT//CQSogItFPAUghCiIvI3KfV0bANBDAWBtVFa4f70OoI1kUwfhEazNthNgNW4YV+wzi4Ee8C78h4X9HWsAsJorcAABFUB0oQmgjl0AdKEJqLqQK4gBLQEsiP0AH2kXBydBxBEIQ4sTKYwCB5wp69Vc+HsAvCuA0qVWbtM0w1S0zgngSMgUbq8G6Dgfw7zkAOOKdYdqCtDYmTI/XQUIYMznCehZKIgrAmXEaUDMR/+euYBG6MZk5PcBsiA6o6jiuYC4GkAyEmEi3ewIoHyojkJZ9HAxFy4Cajvjm6dzd1FLG5CsCTaGMZBKGcsdLwW74hTRCHwOQGvlAKrpQjFyvGFfdvywqYcA2qPAXHxNsIB98WqOAJQD4Z1UKGT4eCw/AKBxrwJMpAAgFxT0A+wLV/NrgLAWWhfSldnG0EdPfejm+gGA2nk9lG2ETcrk9zmAHEFyq7OATY65VR0Q/jFk54NtiwA5SqcouJQoyPdGr8raOgOJtI27VDkf5Jur7ev7twHaGbmjtVsHEoBX3AaEczrf5tkwjo8AwzGADCQ8ioF3QTMXzCQaTdQZQJaAf52N39/xm3FGjF34AAAAAElFTkSuQmCC",
   };
-  // A 128x64 picture drawn here: Effects draws past the panel's screen copy,
-  // so its tile is a wave pattern like its Distortion Waves effect, and a
-  // page with no picture yet shows its name.
   const drawnPic = (draw) => {
     const c = document.createElement("canvas");
     c.width = 128;
@@ -3137,19 +2790,14 @@ ${NOW.show}
   let flRadHome = null, flRadUnit = "";
   const flRareHome = chipRow($("#flRareChips"), [[1, "Off"], [0, "On Flights"], [2, "Take the panel"]], () => S.flrare || 0, (v) => setGD({ flrare: v }));
   const flKindHome = chipRow($("#flKindChips"), [[1, "Military"], [0, "Notable"]], () => S.flkind || 0, (v) => setGD({ flkind: v }));
-  // The town: asked for when there is none, or when its lookup found nothing;
-  // a guess asks whether it's right; otherwise the place with Change.
   let townEdit = false;      // Change was tapped or a town typed: the box is open
   let townSaidYes = "";      // the guess said yes to, until the state stops asking
   const ptTown = $("#ptTown");
-  // A phone's keyboard closing takes the focus away before Show weather is
-  // tapped; what was typed stays through the state reads until then.
   ptTown.oninput = () => { townEdit = true; };
   const postPageTown = async () => {
     const v = ptTown.value.trim();
     if (!v) return ptTown.focus();
     townEdit = false;
-    // A town the panel never got opens the box again with what was typed.
     if (!(await setGD({ town: v }))) {
       townEdit = true;
       ptTown.value = v;
@@ -3168,15 +2816,11 @@ ${NOW.show}
   $("#ptChange").onclick = openTownBox;
   $("#ptNo").onclick = openTownBox;
   $("#ptYes").onclick = async () => {
-    // The same town again: the owner's from now on. Asked again if the panel never got it.
     const town = S.town;
     if (await setGD({ town })) townSaidYes = town;
     renderPageSetup();
   };
-  // The page's town line and the strip under the board, in words.
   const wxAgo = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "1 min ago" : mins(s) + " min ago");
-  // A town with no place yet, in the town box's own tests: -1 is a lookup
-  // on its way, 200 an answer that found no such place, anything else no answer.
   const townLookText = () => {
     if (!S.town) return "waiting for your town";
     const look = (S.wx || {}).lookup;
@@ -3198,7 +2842,6 @@ ${NOW.show}
     }
     return "";
   };
-  // The town on Home, while Weather or Flights is up and wants one.
   const renderPageTown = (wx, fl) => {
     const box = $("#pageTown");
     box.hidden = S.town === undefined || !(wx || fl);  // firmware from before the town
@@ -3240,8 +2883,6 @@ ${NOW.show}
       span.textContent = " · " + words;
       span.prepend(el("b", null, page));
     }
-    // Games take over (wake.h): its switch on Weather and Flights, and while
-    // a game of the owner's has the panel, the page that comes back after
     $("#takeRow").hidden = S.takeover === undefined || !(wx || page === "Flights");
     const back = { flights: "Flights", weather: "Weather" }[S.takeback] || "";
     $("#takeBack").hidden = !back || page !== "Scoreboard";
@@ -3256,7 +2897,6 @@ ${NOW.show}
       $("#wxpUnitSub").hidden = $("#wxpUnitChips").hidden = S.wxunit === undefined;
       $("#wxpLineSub").hidden = $("#wxpLineChips").hidden = S.wxline === undefined;
       wxpLook(); wxpUnit(); wxpLine();
-      // Auto says which it is now.
       const deg = (S.wx && S.wx.unit) || (S.kick && S.kick.unit);
       $("#wxpUnitChips").firstElementChild.textContent = deg ? "Auto (°" + deg + " now)" : "Auto";
     }
@@ -3269,12 +2909,10 @@ ${NOW.show}
           () => S.flrad || 0, (v) => setGD({ flrad: v }));
       }
       flRadHome();
-      // A panel from before rare planes sends no flrare: no rows for them.
       const rare = S.flrare !== undefined;
       $("#flRareSub").hidden = $("#flRareChips").hidden = !rare;
       $("#flKindSub").hidden = $("#flKindChips").hidden = $("#flRareHint").hidden = !rare || S.flrare === 1;
       flRareHome(); flKindHome();
-      // Firmware without them leaves them out of its state
       $("#flEmptySub").hidden = $("#flEmptyChips").hidden = S.flempty === undefined;
       $("#flIssRow").hidden = S.fliss === undefined;
       flEmptyHome();
@@ -3282,7 +2920,6 @@ ${NOW.show}
   };
   const flAgo = (s) => (s < 60 ? s + " s ago" : mins(s) + " min ago");
   const flWait = (s) => (s < 3600 ? mins(s) + " min" : Math.round(s / 3600) + " h");
-  // What the page is doing, for the card and under Showing.
   const flStatus = (f) => {
     if (!f.on) return "Not reading: Flights isn't on screen";
     if (!f.place) return "Not reading: set your town in Weather first";
@@ -3308,9 +2945,6 @@ ${NOW.show}
     $("#flKeySet").hidden = !S.flkey_set;
     $("#flStatus").textContent = flStatus(f);
   };
-  // ---- the F1 page (components/gameday/racing.h) ------------------------
-  // The scenes in the panel's order (racing_settings.h f1_scenes_text), so
-  // what is posted reads back the same.
   const F1_SCENES = ["track", "ribbon", "battle", "driver"];
   const f1Picked = () => (S && S.f1scenes ? S.f1scenes.split(",").filter(Boolean) : []);
   document.querySelectorAll(".sw[data-f1]").forEach((sw) => {
@@ -3323,21 +2957,16 @@ ${NOW.show}
       setGD({ f1scenes: F1_SCENES.filter((k) => on.has(k)).join(",") });
     };
   });
-  // Follow, on the card.
   const f1Drivers = [$("#f1Driver")];
   f1Drivers.forEach((s) => { s.onchange = () => setGD({ f1driver: s.value }); });
   const f1Look = $("#f1Look");
   f1Look.onchange = () => setGD({ f1look: f1Look.value });
-  // A 256x64 or 128x128 screen (racing_page.h f1_big) has the looks in
-  // place of the scenes; firmware from before Look has no f1look.
   const f1Big = () => S.f1look !== undefined && (64 * (S.panels || 1) >= 256 || (S.rows || 1) > 1);
-  // What the page is doing, for the card and the strip under the board.
   const f1Status = (f) => {
     if (!f.on) return "Not reading: F1 isn't on screen";
     if (f.fails > 0 && f.read_s < 0) return "No race data right now, trying again";
     if (!f.gp) return "Loading the race weekend";
     if (!f.session) return f.gp + ": between sessions";
-    // A session that is over keeps its result up: read every 5 minutes, not every 10 s
     if (f.over) return f.gp + ", " + f.session.toLowerCase() + " over" + (f.lap ? " after lap " + f.lap : "") + ", result read " + f.read_s + " s ago";
     if (f.read_s < 0 || f.read_s > 120) return f.gp + ", " + f.session.toLowerCase() + ": waiting for timing";
     return f.gp + ", " + f.session.toLowerCase() + (f.lap ? ", lap " + f.lap : "") + ", read " + f.read_s + " s ago";
@@ -3358,7 +2987,6 @@ ${NOW.show}
       setOn(sw, picked.includes(sw.dataset.f1), "aria-checked");
       sw.closest(".ctl").hidden = big;
     });
-    // This weekend's drivers, and the one followed even when it isn't listed
     const codes = (f.drivers || []).slice().sort();
     if (S.f1driver && !codes.includes(S.f1driver)) codes.unshift(S.f1driver);
     const sig = codes.join(",");
@@ -3373,8 +3001,6 @@ ${NOW.show}
     f1Drivers.forEach((s) => { if (document.activeElement !== s) s.value = S.f1driver || ""; });
     $("#f1Status").textContent = f1Status(f);
   };
-  // ---- the UFC page (components/gameday/ufc.h) ------------------------
-  // What the page is doing, for the strip under the board.
   const UFC_STATE = { scheduled: "up next", prefight: "up next", walkout: "walkouts", intro: "introductions",
                       break: "between rounds", end: "fight over", final: "final", canceled: "cancelled" };
   const ufcStatus = (u) => {
@@ -3393,7 +3019,6 @@ ${NOW.show}
       : UFC_STATE[u.state] || u.state;
     return u.card + ": " + bout + ", " + now + ", read " + u.read_s + " s ago";
   };
-  // The fighters followed, "4285679:Israel Adesanya,..." (ufc_settings.h).
   const UFC_FIGHTERS_MAX = 8;
   const ufcMine = () => ((S && S.ufcfighters) || "").split(",").filter(Boolean).map((t) => {
     const at = t.indexOf(":");
@@ -3407,13 +3032,7 @@ ${NOW.show}
     setGD({ ufcfighters: next.map((f) => f.id + ":" + f.name).join(",") })
       .then((ok) => { if (ok) toast((on ? "Stopped following " : "Following ") + name); });
   };
-  // ESPN's search covers every sport unless asked for one; its fighters have
-  // sport "mma". Two can share a name, so a tile has the fighter's picture
-  // where ESPN has one. ESPN sends at most SEARCH_MAX: a full page says to
-  // type more of the name, since the one wanted may be past it.
   const SEARCH_MAX = 25;
-  // The fighters followed with a search box, on the card and under Showing
-  // while UFC is up: each place keeps its own search. Returns its redraw.
   const ufcFinder = (mineBox, q, foundBox) => {
     let found = [];
     let note = "";
@@ -3483,15 +3102,12 @@ ${NOW.show}
   const ufcFighters = [ufcFinder($("#ufcMine"), $("#ufcQ"), $("#ufcFound"))];
   $("#ufcCards").onchange = (e) => setGD({ ufccards: e.target.value });
   const renderUfc = () => {
-    // firmware from before the UFC page's settings
     $("#ufcCard").hidden = !S.ufccards;
     if (!S.ufccards) return;
     $("#ufcCards").value = S.ufccards;
     $("#ufcStatus").textContent = S.ufc ? ufcStatus(S.ufc) : "";
     ufcFighters.forEach((r) => r());
   };
-  // ---- the golf page (components/gameday/golf_page.h) -----------------
-  // The scenes in the panel's order (golf_settings.h golf_scenes_text).
   const GOLF_SCENES = ["board", "golfer", "course", "holecam"];
   const golfPicked = () => (S && S.golfscenes ? S.golfscenes.split(",").filter(Boolean) : []);
   document.querySelectorAll(".sw[data-golfp]").forEach((sw) => {
@@ -3505,51 +3121,30 @@ ${NOW.show}
     };
   });
   const renderGolfPage = () => {
-    // firmware from before the golf page
     $("#golfpCard").hidden = !S.golfscenes;
     if (!S.golfscenes) return;
     const picked = golfPicked();
     document.querySelectorAll(".sw[data-golfp]").forEach((sw) => setOn(sw, picked.includes(sw.dataset.golfp), "aria-checked"));
   };
-  // Favorites: one row per team in priority order. Every change posts the
-  // whole list (favs=) so the device always sees one ordered list.
   let favKeys = [];
-  // A golfer has no team table: the panel keeps the name sent with the
-  // follow (favs= "pga:9478:Scottie Scheffler") and reports it in the state.
-  // Until it has one, the ESPN id stands in.
   const ESPN_COMMON = "https://site.web.api.espn.com/apis/common/v3/";
   const golferName = (key) => {
     const f = ((S && S.favs) || []).find((x) => refKey(x) === key);
     return (f && f.name) || "Golfer " + key.split(":")[1];
   };
-  // The state's favorite slots as keys, "" for an empty one. Playlists and
-  // the remote's buttons count places in this list, gaps and all.
   let favSlots = [];
-  // The button-only teams among them (state favs[].btn): a remote button
-  // added each, it counts toward the 16 but plays only on its button.
   let btnKeys = [];
   const realFavKeys = () => favKeys.filter((k) => !btnKeys.includes(k));
-  // From the WizMote Status entity. Without a paired remote the favorite
-  // rows leave out which button lands on them.
   let remotePaired = false;
-  // Remote, Device tab: one "Add a remote" row until a remote is paired, the
-  // full card after. The panel listens for a new remote only while WizMote
-  // Auto-Discovery is on, which this page turns on when asked and the panel
-  // turns off by itself after REMOTE_WINDOW_S (pages/wizmote.yaml).
   const REMOTE_WINDOW_S = 30;
   let remoteKnown = false;      // a WizMote Status has come in
   let remoteListening = false;  // the panel's pairing window is open
-  // The window this page asked for: the status before it ("from"), and
-  // whether the panel has said it's listening yet ("open"). What the status
-  // reads once that window closes says whether a remote paired.
   let remoteAsked = null;
   let remoteMissed = false;     // the window this page opened closed with no new remote
   const renderRemoteState = () => {
     if (!remoteKnown) return;
     const status = $("#wizStatus").textContent;
     if (remoteAsked && remoteListening) remoteAsked.open = true;
-    // The switch goes off before the status catches up, so this waits for
-    // the status to stop saying Listening.
     if (remoteAsked && remoteAsked.open && !remoteListening && !/^Listening/.test(status)) {
       const fresh = /^Paired/.test(status) && status !== remoteAsked.from;
       remoteAsked = null;
@@ -3602,21 +3197,12 @@ ${NOW.show}
   $("#remoteSwap").onclick = () => remoteListen(!remoteListening);
   let lastFavSig = null;
   const favMax = () => (S && S.favmax) || 4;
-  // renderSettings() redraws the list from S, which already carries the post.
   const postFavs = (keys) => setGD({ favs: keys.join(",") });
-  // The WizMote's buttons (state remote, set remote1 to remote4): what each is
-  // set to, as text: fav (its own favorite), team:nfl:6, list:Name,
-  // sport:football, all, live, league:nfl, none, or a page under Showing:
-  // scoreboard, clock, smartboard, fx:Effect,Palette,speed,intensity. A held
-  // post stands in until the panel answers.
   const remoteTargets = () => [1, 2, 3, 4].map((b) => {
     const h = S && S["remote" + b];
     const r = (S && S.remote && S.remote[b - 1]) || { v: "fav", gone: false };
     return h !== undefined ? { v: h, gone: false } : r;
   });
-  // The buttons whose press lands on favorite i (key), as "1, 3": its own
-  // favorite by default, or the team it was set to. Buttons whose target is
-  // gone are on their own favorite for now.
   const remoteButtonFor = (key, i) => remoteTargets()
     .map((r, b) => ((r.v === "fav" || r.gone ? b === i && !btnKeys.includes(key) : r.v === "team:" + key) ? b + 1 : 0))
     .filter(Boolean).join(", ");
@@ -3635,7 +3221,6 @@ ${NOW.show}
       const name = el("label", null, (i + 1) + ". " + (t ? t[3] : golf ? golferName(key) : key));
       const btn = remoteButtonFor(key, favSlots.indexOf(key));
       if (btnKeys.includes(key)) {
-        // Added by a remote button: shown, marked, and no favorite anywhere else.
         row.classList.add("btnonly");
         name.appendChild(el("small", null, (t ? lgInfo(t[0]).name + " · " : "") + "Button only" + (btn ? " (button " + btn + ")" : "")));
       } else if (t) name.appendChild(el("small", null, lgInfo(t[0]).name + (btn && remotePaired ? " · remote button " + btn : "")));
@@ -3665,8 +3250,6 @@ ${NOW.show}
     if (!favKeys.length) host.appendChild(el("p", "hint", "No favorites yet."));
     $("#favAdd").hidden = favKeys.length >= favMax();
   };
-  // The favorites picker stays open: a tap adds a team, or takes out one
-  // already in the list (checked).
   const toggleFav = (t) => {
     const key = keyOf(t);
     if (btnKeys.includes(key)) {
@@ -3680,15 +3263,10 @@ ${NOW.show}
     if (favKeys.length >= favMax()) return toast("That's the most favorites the panel holds");
     postFavs(favKeys.concat([key])).then((ok) => { if (ok) toast("Added the " + t[3]); });
   };
-  // A playlist's color and icon (playlists.h kListColors, kListIcons, copied
-  // into the bundle as LIST_LOOKS by scripts/build_web.py): the panel shows
-  // its name in the color, the 11 by 11 icon above it, and so does this page.
   const LOOKS = typeof LIST_LOOKS !== "undefined" ? LIST_LOOKS : { colors: [], icons: [] };
   const lookColor = (k) => (LOOKS.colors.find((c) => c[0] === k) || [])[1] || "";
   const lookIcon = (k) => (LOOKS.icons.find((c) => c[0] === k) || [])[1] || null;
   const SVG = "http://www.w3.org/2000/svg";
-  // The icon as the panel's pixels, in the list's color (white with none,
-  // as on the panel's black); a color with no icon is a dot of that color.
   const lookMark = (l, cls) => {
     const rows = l && lookIcon(l.icon), color = l && lookColor(l.color);
     const n = el("span", "pmark" + (cls ? " " + cls : ""));
@@ -3711,27 +3289,15 @@ ${NOW.show}
     }
     return n;
   };
-  // The names owners read, as the docs give them.
   const lookName = (k) => ({ bolt: "Lightning bolt" }[k] || k.charAt(0).toUpperCase() + k.slice(1));
-  // Playlists (components/gameday/playlists.h): named groups of favorites.
-  // Every change posts them all (lists=Name=nfl:6,nba:6;...), teams by key.
   const lists = () => (S && S.lists) || [];
   const playingList = () => (S && S.list ? lists()[S.list - 1] : null);
-  // Sport rows: one per sport among the favorites, worked out by the panel
-  // (state sports, in its order) and never edited here. sport is the one playing.
   const sportRows = () => (S && S.sports) || [];
   const playingSport = () => (S && S.sport && sportRows().includes(S.sport) ? S.sport : "");
-  // Tournament rows: the ones the panel offers now, each inside its own dates
-  // (state tourneys, {k, n}, none most of the year); tourney is the one playing.
   const tourneyRows = () => (S && S.tourneys) || [];
   const playingTourney = () => (S && S.tourney ? tourneyRows().find((t) => t.k === S.tourney) || null : null);
-  // What each one plays, for the bar (tourney.h kTourneys what).
   const tourneyWhat = { bowls: "bowl games and the CFP", nfl_playoffs: "the NFL playoffs", ncaa_volleyball: "the NCAA volleyball tournament" };
   const sportOf = (lg) => lgInfo(lg).path.split("/")[0];
-  // A playlist's options (playlists.h ListOpt) ride in its lists= text as @
-  // tokens among its teams: @d:06 the schedule's days (0 Sunday), @t:11:00-23:00
-  // its hours, @only, @today:1 or @today:0, its look, @c:blue and @i:star, and
-  // its sports, @lg:nfl. The state carries them as fields.
   const listOpts = (toks) => {
     const o = { days: "", start: "00:00", end: "00:00", only: false };
     let color = "", icon = "";
@@ -3754,9 +3320,7 @@ ${NOW.show}
     + (l.color ? ",@c:" + l.color : "") + (l.icon ? ",@i:" + l.icon : "")
     + (l.lg || []).map((lg) => ",@lg:" + lg).join("");
   const listsParam = (ls) => ls.map((l) => l.n + "=" + l.f.map((i) => favSlots[i]).filter(Boolean).join(",") + optTokens(l)).join(";");
-  // set_lists_ keeps the playing playlist by name, so a rename of it says again which one it is.
   const postLists = (ls, list) => setGD(list === undefined ? { lists: listsParam(ls) } : { lists: listsParam(ls), list });
-  // The panel keeps 16 bytes of a name (kListNameMax), so an accented letter counts as two.
   const cleanName = (v) => {
     let out = "", bytes = 0;
     for (const ch of v.replace(/[;=]/g, "").replace(/\s+/g, " ").trim()) {
@@ -3767,9 +3331,6 @@ ${NOW.show}
     return out.trim();
   };
   const listMax = () => (S && S.listmax) || 16;
-  // A playlist card isn't redrawn while a field in it has the focus, and Safari
-  // leaves the focus there when a button is tapped. Move and Remove let go of
-  // it first, so the next tap finds each playlist in its new place.
   const leaveField = () => {
     const a = document.activeElement;
     if (a && a.matches("input, select")) a.blur();
@@ -3780,9 +3341,6 @@ ${NOW.show}
     host.innerHTML = "";
     const ls = lists();
     ls.forEach((l, i) => {
-      // Every change posts the playlists whole, from the playlists as they are
-      // now: the card isn't redrawn while a field in it has focus, so this row
-      // can be behind the last post.
       const cur = () => lists()[i] || l;
       const put = (patch, list) => postLists(lists().map((o, k) => (k === i ? Object.assign({}, o, patch) : o)), list);
       const box = el("div", "plist");
@@ -3796,7 +3354,6 @@ ${NOW.show}
         const n = cleanName(name.value);
         if (!n || n === cur().n) { name.value = cur().n; return; }
         if (lists().some((o, k) => k !== i && o.n === n)) { name.value = cur().n; return toast("Another playlist has that name"); }
-        // Done typing: let the card redraw under its new name.
         name.blur();
         put({ n }, S.list === i + 1 ? i + 1 : undefined);
       };
@@ -3827,7 +3384,6 @@ ${NOW.show}
       chips.setAttribute("role", "group");
       chips.setAttribute("aria-label", "Teams in " + l.n);
       favSlots.forEach((key, fi) => {
-        // A golfer has no games to play in a playlist.
         if (!key || btnKeys.includes(key) || (LEAGUES[key.split(":")[0]] || {}).golf) return;
         const t = teamByKey(key);
         const on = l.f.includes(fi);
@@ -3841,8 +3397,6 @@ ${NOW.show}
         chips.appendChild(c);
       });
       box.appendChild(chips);
-      // Its sports (playlists.h list_league_token): with one, the playlist
-      // plays as Live games over its sports and its teams take over.
       const lgs = l.lg || [];
       const sports = el("div", "psports");
       sports.appendChild(el("span", "plabel", "Sports"));
@@ -3866,8 +3420,6 @@ ${NOW.show}
           (l.f.length ? "Its teams take over while their game is on." : "Add teams to have them take over while they play.")));
       }
       box.appendChild(sports);
-      // Its options: the schedule's days and hours, Only this list's games,
-      // its own Only today's games.
       const opts = el("div", "popts");
       const sched = el("div", "psched");
       sched.appendChild(el("span", "plabel", "Plays on"));
@@ -3920,7 +3472,6 @@ ${NOW.show}
       setOn(sw, !!l.only, "aria-checked");
       sw.onclick = () => put({ only: !cur().only });
       only.appendChild(sw);
-      // A sport playlist plays live games: Favorite teams' own rules don't apply.
       if (!lgs.length) opts.appendChild(only);
       const today = el("div", "ctl");
       const tl = el("label", null, "Only today's games");
@@ -3936,8 +3487,6 @@ ${NOW.show}
       today.appendChild(tl);
       today.appendChild(ts);
       if (!lgs.length) opts.appendChild(today);
-      // Its look: a color and an icon, each with None, for its name on the
-      // panel and in Playing.
       const look = (label, key, items, draw) => {
         const r = el("div", "plook");
         r.appendChild(el("span", "plabel", label));
@@ -3971,13 +3520,6 @@ ${NOW.show}
     while (ls.some((l) => l.n === "Playlist " + n)) n++;
     postLists(ls.concat([{ n: "Playlist " + n, f: [] }]));
   };
-  // ---- effect playlists ------------------------------------------------------
-  // Effect playlists (components/gameday/fx_playlists.h): named lists of
-  // effects the panel steps through on its Effects page. The state lists
-  // them as [{n, shuffle, fx: [{e, p, s, i, w}]}], an effect and a palette
-  // by name, w in seconds; fxlist is the one playing (0 none). Every change
-  // posts them all as set text: Name=effect|palette|speed|intensity|seconds,
-  // ...,@shuffle;Name2=...
   const fxLists = () => (S && S.fxlists) || [];
   const fxWaits = () => (S && S.fxwaits) || [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 120, 300, 600, 900, 1800, 3600];
   const FX_WAIT_NEW = 15;  // fx_playlists.h kFxWaitDefault
@@ -3998,7 +3540,6 @@ ${NOW.show}
     });
   }
   const postFx = (ls) => setGD({ fxlists: fxListsText(ls) });
-  // "1 s", "45 s", "1 min", "1 hour"
   const waitText = (w) => (w < 60 ? w + " s" : w < 3600 ? w / 60 + " min" : w / 3600 + (w === 3600 ? " hour" : " hours"));
   const fxOptions = (name) => { const e = ents[byName[name]]; return (e && e.option) || []; };
   const fxMade = () => S && S.fxlists !== undefined;
@@ -4009,15 +3550,12 @@ ${NOW.show}
     const pick = $("#fxPick");
     $("#fxPickRow").hidden = !fxMade() || !fxLists().length;
     if (!fxMade()) return;
-    // The picker: None, then the playlists, as Home Assistant's
-    // Effect playlist select lists them.
     const opts = [["0", "None"]].concat(fxLists().map((l, i) => [String(i + 1), l.n]));
     if (opts.map((o) => o.join("=")).join("\n") !== Array.from(pick.options).map((o) => o.value + "=" + o.text).join("\n")) {
       pick.innerHTML = "";
       opts.forEach(([v, t]) => { const o = el("option", null, t); o.value = v; pick.appendChild(o); });
     }
     if (document.activeElement !== pick) pick.value = String(S.fxlist || 0);
-    // Redrawn only when something changed, so a name being typed keeps its place.
     const sig = JSON.stringify(fxLists()) + "|" + (S.fxlist || 0) + "|" + fxOptions("Effect").length + "|" +
       fxOptions("Effect Palette").length + "|" + JSON.stringify(remoteTargets()) + "|" + remotePaired;
     const host = $("#fxListCtls");
@@ -4028,7 +3566,6 @@ ${NOW.show}
     const ls = fxLists();
     const effects = fxOptions("Effect"), palettes = fxOptions("Effect Palette");
     ls.forEach((l, i) => {
-      // Every change posts the playlists whole, from the playlists as they are now.
       const cur = () => fxLists()[i] || l;
       const put = (patch) => postFx(fxLists().map((o, k) => (k === i ? Object.assign({}, o, patch) : o)));
       const box = el("div", "plist fxlist");
@@ -4041,10 +3578,8 @@ ${NOW.show}
         const n = cleanName(name.value);
         if (!n || n === cur().n) { name.value = cur().n; return; }
         if (fxLists().some((o, k) => k !== i && o.n === n)) { name.value = cur().n; return toast("Another effect playlist has that name"); }
-        // "None" is Home Assistant's choice to stop a playlist.
         if (n === "None") { name.value = cur().n; return toast("That name is taken"); }
         put({ n });
-        // Done typing: let the card redraw under its new name.
         name.blur();
       };
       row.appendChild(name);
@@ -4081,8 +3616,6 @@ ${NOW.show}
       row.appendChild(ctl);
       box.appendChild(row);
       if (playing) box.appendChild(el("p", "hint fxplaying", "Playing now"));
-      // Its effects: each one's effect, palette, speed, intensity and how
-      // long it stays up, in order.
       const list = el("div", "fxentries");
       list.setAttribute("role", "group");
       list.setAttribute("aria-label", "Effects in " + l.n);
@@ -4092,7 +3625,6 @@ ${NOW.show}
         const sel = (label, items, value, onSet) => {
           const s = el("select");
           s.setAttribute("aria-label", label + " " + (j + 1) + " in " + l.n);
-          // One the panel no longer offers stays listed, so the row says what it holds.
           (items.includes(value) || !value ? items : [value].concat(items)).forEach((o) => s.appendChild(el("option", null, o)));
           s.value = value;
           s.onchange = () => onSet(s.value);
@@ -4104,8 +3636,6 @@ ${NOW.show}
         top.appendChild(sel("Effect", effects, e.e, (v) => set({ e: v })));
         top.appendChild(sel("Palette", palettes, e.p, (v) => set({ p: v })));
         r.appendChild(top);
-        // Speed and intensity are sliders, as on the Home tab; a change saves
-        // when the slider is let go.
         const slide = (label, key) => {
           const row = el("div", "fxrow fxslide");
           row.appendChild(el("span", null, label));
@@ -4162,7 +3692,6 @@ ${NOW.show}
       if (!l.fx.length) list.appendChild(el("p", "hint", "No effects yet."));
       box.appendChild(list);
       const acts = el("div", "fxacts");
-      // A new effect starts as what the panel shows now, for 15 seconds.
       const add = el("button", "btn", "Add an effect");
       add.setAttribute("aria-label", "Add an effect to " + l.n);
       add.hidden = l.fx.length >= ((S && S.fxmax) || 8) || !effects.length;
@@ -4199,10 +3728,6 @@ ${NOW.show}
   $("#fxPick").onchange = () => setGD({ fxlist: Number($("#fxPick").value) });
 
   const listPick = $("#favList");
-  // All favorites, the sport rows, the tournament rows offered now in a group
-  // of their own, then the owner's playlists, as the panel's Home Assistant
-  // select lists them. A sport row's value is "s:" + its sport, a tournament
-  // row's "t:" + its key.
   const renderListPick = () => {
     const ls = lists();
     const sp = sportRows();
@@ -4234,34 +3759,16 @@ ${NOW.show}
     mark.id = "favListMark";
     $("#favListMark").replaceWith(mark);
   };
-  // Both keys each time, so the one not picked shows as off while the panel
-  // answers. A tournament row posts alone: the panel switches to Favorite
-  // teams and stops the sport row or playlist for it, and stops it when
-  // another row is picked, so those changes are only held.
   listPick.onchange = () => {
     const v = listPick.value;
     if (v.startsWith("t:")) return setGD({ tourney: v.slice(2) }, { mode: 4, list: 0, sport: "none" });
     setGD(v.startsWith("s:") ? { mode: 4, list: 0, sport: v.slice(2) } : { mode: 4, list: v, sport: "none" },
       playingTourney() ? { tourney: "none" } : undefined);
   };
-  // The Remote card's four pickers, one per button: its own favorite and the
-  // playlists, then a group per sport, every league: its leagues' live
-  // games, the sport row (My football teams), its favorites and "Another
-  // NFL team", which opens a second list with every team in that league.
-  // Then All favorites, Live games, Nothing, and the pages under Showing. A
-  // team that isn't a favorite joins the favorites as a button-only team
-  // (playlists.h), so 16 saved already leave no room for one. An Effects button keeps an
-  // effect of its own (fx:Effect,Palette,speed,intensity): picking Effects
-  // saves what Effects is set to now, and Change opens its own controls,
-  // which change the button, not what the panel is playing.
   let remoteSig = "";
   const SPORTS = [["football", "Football"], ["baseball", "Baseball"], ["basketball", "Basketball"],
     ["hockey", "Hockey"], ["soccer", "Soccer"], ["volleyball", "Volleyball"]];
-  // A team's league, from a target or key ("team:nfl:6", "nfl:6").
   const keyLeague = (k) => k.replace(/^team:/, "").split(":")[0];
-  // Which league's team list a button shows ("" for none): one picked with
-  // Another NFL team, kept while the page is open, or the league of the
-  // button's own team when that team is button-only.
   const remotePick = ["", "", "", ""];
   const remoteGroups = () => {
     const real = realFavKeys();
@@ -4279,8 +3786,6 @@ ${NOW.show}
     }
     groups.push(["", [["all", "All favorites"], ["live", "Live games"], ["none", "Nothing"]]]);
     if (S.keep) groups.push(["Your own games", [["keep", "Keep score"]]]);
-    // Effect playlists, in full so they never read as a team playlist; one
-    // with no effects can't play, so it isn't offered.
     groups.push(["Showing", [["scoreboard", "Scoreboard"], ["clock", "Clock"], ["smartboard", "Smart board"], ["fx", "Effects"]]
       .concat(fxLists().filter((l) => l.fx.length).map((l) => ["fxlist:" + l.n, "Effect playlist: " + l.n]))]);
     return groups;
@@ -4298,7 +3803,6 @@ ${NOW.show}
       if (document.activeElement) document.activeElement.blur();
       return renderRemote();
     }
-    // Said once the panel has it; a failed post has its own toast.
     setGD({ ["remote" + (b + 1)]: "team:" + key }).then((ok) => {
       if (ok) toast("The " + (t ? t[3] : key) + " are on button " + (b + 1) + " only, not in your favorites elsewhere");
     });
@@ -4309,14 +3813,11 @@ ${NOW.show}
     return { e: e || "", p: p || "Default", sp: Number(sp || 128), it: Number(it || 128) };
   };
   const fxText = (f) => "fx:" + [f.e, f.p, f.sp, f.it].join(",");
-  // What the Effects page is set to now, from its own entities.
   const fxNow = () => ({ e: entValue("Effect") || "Matrix", p: entValue("Effect Palette") || "Default",
     sp: Math.round(Number(entValue("Effect Speed") || 128)), it: Math.round(Number(entValue("Effect Intensity") || 128)) });
   const entOptions = (name) => { const e = ents[byName[name]]; return (e && e.option) || []; };
-  // sel: the button's picker, whose Effects choice follows each change.
   const renderFxEdit = (host, b, f, sel) => {
     const save = (part) => {
-      // From what the button holds now: the controls aren't redrawn while one has focus.
       const v = fxText(Object.assign(fxParse(remoteTargets()[b].v), part));
       const o = sel.querySelector("option[data-fx]");
       if (o) {
@@ -4366,7 +3867,6 @@ ${NOW.show}
     slide("Speed", "sp");
     slide("Intensity", "it");
   };
-  // force: redraw even with focus in the card (its own Change link).
   const renderRemote = (force) => {
     const host = $("#remoteBtns");
     const targets = remoteTargets();
@@ -4381,7 +3881,6 @@ ${NOW.show}
       const f = isFx ? fxParse(r.v) : null;
       const row = el("div", "ctl rbtn");
       const label = el("label", null, "Button " + (b + 1));
-      // A button-only team's place counts as empty for its own favorite.
       const ownKey = favSlots[b] && !btnKeys.includes(favSlots[b]) ? favSlots[b] : "";
       const t = teamByKey(ownKey);
       const own = "Favorite " + (b + 1) + (t ? ": " + t[3] : ownKey ? "" : " (empty)");
@@ -4396,8 +3895,6 @@ ${NOW.show}
             : r.v.startsWith("league:") ? "Leaves your own Live games leagues as they are." + inUse : "";
       if (note) label.appendChild(el("small", null, note));
       row.appendChild(label);
-      // A button-only team shows as Another NFL team with the team picked in
-      // the second list; a favorite shows in its sport.
       const pickLg = remotePick[b] || (solo ? keyLeague(r.v) : "");
       const shown = pickLg ? "pick:" + pickLg : r.v;
       const sel = el("select");
@@ -4408,7 +3905,6 @@ ${NOW.show}
         const into = g ? el("optgroup") : sel;
         if (g) { into.label = g; sel.appendChild(into); }
         for (const [v0, text] of opts) {
-          // The Effects choice stands for this button's own effect.
           const v = v0 === "fx" && isFx ? r.v : v0;
           const o = el("option", null, v0 === "fx" && isFx ? "Effects: " + f.e + ", " + f.p : text);
           o.value = v;
@@ -4418,7 +3914,6 @@ ${NOW.show}
         }
       }
       if (!found) {
-        // Set to something that is gone: shown as it is, so it comes back when its target does.
         const o = el("option", null, r.v.replace(/^team:/, "").replace(/^list:/, "Playlist ").replace(/^fxlist:/, "Effect playlist: ")
           .replace(/^sport:/, "") + " (gone)");
         o.value = r.v;
@@ -4427,7 +3922,6 @@ ${NOW.show}
       sel.value = shown;
       sel.onchange = () => {
         if (sel.value.startsWith("pick:")) {
-          // Opens the league's team list; nothing changes until a team is picked.
           remotePick[b] = sel.value.slice(5);
           remoteSig = "";
           sel.blur();  // a redraw waits while focus is in the card
@@ -4459,7 +3953,6 @@ ${NOW.show}
           team.appendChild(o);
         }
         team.value = r.v.startsWith("team:") && keyLeague(r.v) === pickLg ? r.v.slice(5) : "";
-        // The league's list stays open with the pick, also while the panel answers.
         team.onchange = () => {
           if (!team.value) return;
           team.blur();  // so the card redraws with the panel's answer
@@ -4497,7 +3990,6 @@ ${NOW.show}
     favSlots = (S.favs || []).map(refKey);
     btnKeys = (S.favs || []).filter((f) => f && f.id && f.btn).map(refKey);
     const keys = favSlots.filter(Boolean);
-    // Redrawn when the list changes, or the remote's marks on it do.
     const favSig = favSlots.join(",") + "|" + btnKeys.join(",") + "|" + JSON.stringify(remoteTargets()) + "|" +
       (S.favs || []).map((f) => (f && f.name) || "").join(",");
     if (favSig !== lastFavSig) {
@@ -4508,7 +4000,6 @@ ${NOW.show}
     } else {
       $("#favAdd").hidden = favKeys.length >= favMax();
     }
-    // Redrawn only when something changed, so a name being typed keeps its place.
     const sig = favSlots.join(",") + "|" + JSON.stringify(lists()) + "|" + JSON.stringify(remoteTargets()) + "|" + remotePaired;
     if (sig !== listSig && !(document.activeElement && $("#listCtls").contains(document.activeElement) &&
         document.activeElement.matches("input, select"))) {
@@ -4516,21 +4007,13 @@ ${NOW.show}
       renderLists();
     }
     renderRemote();
-    // A situation switch for each sport the panel follows (favorites, Live
-    // games leagues picked by hand), all of them before anything is
-    // picked. The automatic Live list is no help here: it never comes back
-    // empty (every league on a new panel). Hockey and basketball have no situation
-    // line, so no switch of their own; a switch for several sports lists them.
     const sports = new Set((S.favs || []).filter((t) => t && t.id).map((t) => t.l)
       .concat(S.live_auto ? [] : S.live || []).map((lg) => lgInfo(lg).path.split("/")[0]));
     document.querySelectorAll(".sec .ctl[data-sport]").forEach((row) => {
       row.hidden = sports.size > 0 && !row.dataset.sport.split(" ").some((sp) => sports.has(sp));
     });
-    // Hockey, baseball or soccer alone: nothing here to turn off.
     $("#vizCard").hidden = [...document.querySelectorAll("#vizCtls .ctl")].every((row) => row.hidden);
-    // Firmware from before the countdown card leaves these out.
     $("#cdCard").hidden = $("#cdOwnCard").hidden = S.countdown === undefined;
-    // The Between games list; firmware from before it has a switch per card.
     $("#cardsOld").hidden = !!S.cards;
     $("#wxOnRow").hidden = !!S.cards;  // the list's Weather row is the same switch
     renderCards();
@@ -4546,12 +4029,8 @@ ${NOW.show}
     renderUfc();
     renderGolfPage();
     renderPageSetup();
-    // Firmware that can't install updates (older, or the demo build) leaves it out.
     $("#autoupdRow").hidden = S.autoupd === undefined;
-    // Older firmware and the demo build have no beta to follow.
     $("#betaRow").hidden = S.beta === undefined;
-    // The rollback line and the important mark in the firmware box read this
-    // document, which can land after the update entity does.
     if (((S.update_failed || "") !== fwFailed || !!S.update_important !== fwImportant ||
         (S.update_check === "failed") !== fwUnreached || (S.version || "") !== fwStateVer) && ents[byName["Firmware"]])
       renderUpdate(ents[byName["Firmware"]]);
@@ -4563,9 +4042,6 @@ ${NOW.show}
     renderEvents();
   };
 
-  // ---- night schedule (components/gameday/night.h) ---------------------------
-  // Times come as "23:00". 12-hour for people: "11 PM", "7:30 AM", and with
-  // full set the minutes always show, "7:00 AM".
   const clock12 = (hhmm, full) => {
     const [h, m] = String(hhmm || "0:0").split(":").map(Number);
     const mm = String(m || 0).padStart(2, "0");
@@ -4592,7 +4068,6 @@ ${NOW.show}
   nightLevel.onchange = () => setGD({ nightlevel: nightLevel.value });
   const renderNight = () => {
     if (!S) return;
-    // Older firmware has no night schedule.
     $("#nightCtls").hidden = S.night === undefined;
     $("#nightbar").hidden = !S.night_now;
     if (S.night === undefined) return;
@@ -4607,7 +4082,6 @@ ${NOW.show}
     $("#nightLevelRow").hidden = !S.nightscreen;
     $("#nightLevelHint").textContent = "How bright the panel is " + hours + ".";
     $("#nightScreenHint").textContent = S.nightscreen ? "On at the night brightness below." : "Off: the screen goes dark " + hours + ".";
-    // A dark or dim panel that doesn't look broken
     const until = clock12(S.nightend, true);
     const skipped = S.night_now === "skipped";
     $("#nightName").textContent = S.night_now === "game" ? "Night mode paused for a live game"
@@ -4619,7 +4093,6 @@ ${NOW.show}
     const btn = $("#nightBtn");
     btn.hidden = S.night_now === "game" || S.night_now === "off";  // off: under Panel on
     btn.textContent = skipped ? "Back to night mode" : "Turn on for tonight";
-    // Why Panel on is off
     $("#nightOff").hidden = S.night_now !== "off";
     $("#nightOffText").textContent = "Screen off for the night, until " + until;
   };
@@ -4627,17 +4100,9 @@ ${NOW.show}
     await doAction(S.night_now === "skipped" ? "night_resume" : "night_skip");
     scheduleState(300);
   };
-  // The schedule has the panel dim or dark: Power on from here skips the
-  // rest of the night, as the remote's ON does.
   const nightHolding = () => !!S && (S.night_now === "dim" || S.night_now === "off");
 
-  // ---- message: the banner and the message card ---------------------------------
-  // The boxes take the panel's text when it changes there, never while
-  // someone is typing in them.
   const msgSeen = { msg: null, msgurl: null, msgevery: null };
-  // Save: no redraw touches the boxes until the panel has answered, and what
-  // it has then counts as seen. So a save it never got leaves what was typed,
-  // to send again.
   const saveBoxes = async (seen, params) => {
     seen.saving = (seen.saving || 0) + 1;
     const ok = await setGD(params);
@@ -4650,8 +4115,6 @@ ${NOW.show}
     const v = boxText(key);
     if (v === seen[key] || seen.saving || document.activeElement === input) return;
     seen[key] = v;
-    // Home Assistant or a backup can set minutes the list doesn't offer
-    // (3, 7): shown as their own choice, in order, not as a blank.
     if (input.tagName === "SELECT" && !Array.from(input.options).some((o) => o.value === v)) {
       const o = el("option", null, "Every " + v + " minutes");
       o.value = v;
@@ -4659,17 +4122,6 @@ ${NOW.show}
     }
     input.value = v;
   };
-  // ---- Keep score (/gameday/keep, components/gameday/keep_score.h) -------
-  // The panel as the scoreboard for people's own games. Home has a small card;
-  // the scorekeeper itself (#keeper) covers the page, so nothing but the game
-  // is on the phone while somebody plays. Only the middle of it changes from
-  // game to game: a side to tap, or in cornhole and horseshoes the board (or
-  // the pit) to tap where each bag landed.
-  // Every tap is one POST, and its answer is the whole game as it is now, so
-  // two phones and the remote never disagree for longer than a read. Read once
-  // a second while a game is on and this page is in front.
-  // [key, name, what it is, to, by, minutes, ends to pick from, points a tap can
-  // add]; the panel's own list is kKeepGames.
   const KEEP_GAMES = [
     ["cornhole", "Cornhole", "Rounds, 4 bags each", 21, 1, 0, [11, 15, 21], []],
     ["pingpong", "Ping-pong", "Win by 2", 11, 2, 0, [11, 21], [1]],
@@ -4680,14 +4132,12 @@ ${NOW.show}
     ["timed", "Timed game", "Most points when time's up", 0, 1, 10, [], [1, 2, 3, 6]],
     ["score", "Anything else", "Two sides, any points", 0, 1, 0, [0, 10, 21], [1, 2, 3, 6]]
   ];
-  // A round's two places for a bag: [what it's called, where, where for a screen reader]
   const KEEP_LANDS = {
     cornhole: { thing: "bag", hole: ["3 points each", "in the hole"], on: ["1 point each", "on the board"] },
     horseshoes: { thing: "shoe", hole: ["Ringer: 3 points", "around the stake"], on: ["Closest: 1 point", "closest to the stake"] }
   };
   const KEEP_RGB = ["E8303A", "2F7BFF", "20C060", "FFC020", "FF7A00", "A050F0", "FF60B0", "F0F0F0"];
   const KEEP_RGB_NAMES = ["Red", "Blue", "Green", "Gold", "Orange", "Purple", "Pink", "White"];
-  // What Undo says it did, by the panel's word for what it takes back.
   const KEEP_UNDID = { point: "Took that back", bag: "Took that back", fix: "The round is as it was", new: "The score is back", swap: "Switched back" };
   let K = null;        // the panel's game, as its last answer had it
   let keepAt = 0;      // when that came, for the clock between reads
@@ -4712,14 +4162,12 @@ ${NOW.show}
     keepAt = Date.now();
     if (S.keep) S.keep.on = K.on;
     if (D && D.keep) D.keep.on = K.on;
-    // Stopped, here or on another phone, or by itself: back to the page.
     if (was && was.on && !K.on && keepScreen === "play") {
       keepClose();
       toast("The panel is back to what it was showing");
     }
     drawKeep();
   };
-  // Taps go out one after another, so three quick ones are three points.
   const keepPost = (params) => {
     keepChain = keepChain.then(async () => {
       let why;
@@ -4732,7 +4180,6 @@ ${NOW.show}
         why = "Device did not respond (" + whyNot(e) + ")";
       }
       toast(why);
-      // It may have landed: show what the panel has.
       keepRead();
       return false;
     });
@@ -4754,13 +4201,9 @@ ${NOW.show}
   onRoute.push(() => { if (K && K.on && nowSeen() && !keepTimer) keepRead().then(keepNext); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && K && K.on) keepRead().then(keepNext); });
   const renderKeep = () => {
-    // Older firmware has no Keep score.
     $("#keepOpen").hidden = !S.keep;
     if (!S.keep) { if (keepScreen) keepClose(); return; }
-    // The scorekeeper's own address, from another phone or a reload.
     if (askedKeep) { askedKeep = false; keepOpen(); }
-    // Read only while a game is on, or once somebody opens the scorekeeper: a
-    // panel answers one request at a time, and Home has enough to ask for.
     if ((K !== null && K.on) !== S.keep.on) {
       if (keepAsked) return;
       keepAsked = true;
@@ -4784,19 +4227,14 @@ ${NOW.show}
     if (t && K && K.running && t.textContent !== keepClock()) t.textContent = keepClock();
   }, 250);
 
-  // ---- its screens. Each is drawn whole, from K (the panel's game) or
-  // keepSet; data-a on a button names what keepDo does with a tap on it.
   const KEEP_PEN = '<svg class="kpen" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13.5 6.5l4 4"/></svg>';
   const KEEP_BACK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
   const keepNet = (n, names) => (n === 0 ? "Nobody scores" : names[n > 0 ? 0 : 1] + " gets " + Math.abs(n));
-  // The round on the screen: the one being played, or the one being put right.
   const keepNow = () => keepFix || { hole: K.sides.map((x) => x.hole), on: K.sides.map((x) => x.round - 3 * x.hole) };
   const keepSum = (now, i) => 3 * now.hole[i] + now.on[i];
   const keepBag = (i) => `<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="4" width="31" height="31" rx="7" fill="#${K.sides[i].rgb}" stroke="rgba(0,0,0,.5)" stroke-width="1.5"/><rect x="8" y="8" width="23" height="23" rx="4" fill="none" stroke="${keepInk(K.sides[i].rgb)}" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="3 2.5"/></svg>`;
   const keepShoe = (i) => `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M10 34C2 20 8 6 20 6s18 14 10 28" fill="none" stroke="rgba(0,0,0,.55)" stroke-width="10" stroke-linecap="round"/><path d="M10 34C2 20 8 6 20 6s18 14 10 28" fill="none" stroke="#${K.sides[i].rgb}" stroke-width="7" stroke-linecap="round"/></svg>`;
   const KEEP_SPOTS = [[13, 49, -14], [60, 51, 9], [36, 59, 24], [66, 67, -7], [10, 66, 12]];
-  // Where a side's bags landed: tap the hole or the board to add one, a bag to
-  // take it off.
   const keepBoard = (i) => {
     const now = keepNow(), side = K.sides[i], shoes = K.game === "horseshoes", lands = KEEP_LANDS[K.game];
     const name = esc(side.name), holes = now.hole[i], left = K.bags - holes - now.on[i], sum = keepSum(now, i);
@@ -4896,7 +4334,6 @@ ${NOW.show}
     over: () => `<h2>Start this game over?</h2><p>The score goes back to 0 to 0. Games already won stay, and Undo brings the score back.</p><button class="btn danger kmid" data-a="new">Start over</button><button class="btn kmid" data-a="shut">Keep playing</button>`,
     stop: () => `<h2>Stop keeping score?</h2><p>The panel goes back to what it was showing. It's ${K.sides[0].score} to ${K.sides[1].score} now.</p><button class="btn danger kmid" data-a="end">Stop</button><button class="btn kmid" data-a="shut">Keep playing</button>`
   };
-  // The button somebody is on, to find it again once the screen is drawn anew.
   const keepFocus = () => {
     const b = document.activeElement;
     return b && $("#keeper").contains(b) ? b.id || (b.dataset.a && JSON.stringify(b.dataset)) : "";
@@ -4907,7 +4344,6 @@ ${NOW.show}
     if (again) again.focus({ preventScroll: true });
   };
   const drawKeep = (force) => {
-    // A game being played goes first on Home, over the picture of the panel.
     const btn = $("#keepOpen"), on = !!(K && K.on);
     const home = on ? $("#keepNow") : $("#quick");
     if (btn.parentNode !== home) {
@@ -4919,14 +4355,12 @@ ${NOW.show}
     const label = btn.querySelector("span");
     if (label.textContent !== go) label.textContent = go;
     if (!keepScreen || !K) return;
-    // A phone that was setting a game up joins one another phone just started.
     if (keepScreen !== "play" && on && !force) return;
     const sig = keepScreen === "play" ? JSON.stringify([K, keepFix, keepSheet].concat(K.running ? [] : [K.clock]), (k, v) => (k === "clock" ? v >= 0 : v)) : "";
     if (!force && sig === keepSig) return;
     if (keepDown && !force) { keepLate = true; return; }
     keepSig = sig;
     keepLate = false;
-    // A sheet somebody may be typing in stays as it is.
     const was = keepFocus();
     $("#kApp").innerHTML = KEEP_SCREENS[keepScreen]();
     if (force || !keepSheet) {
@@ -4952,7 +4386,6 @@ ${NOW.show}
     if (at) at.focus();
     if (at && at.select) at.select();
   };
-  // Open, it has an address of its own, so the phone's Back closes it.
   const keepOpen = async () => {
     if (keepScreen) return;
     await keepRead();
@@ -4981,7 +4414,6 @@ ${NOW.show}
   });
   $("#keepOpen").onclick = keepOpen;
   const keepField = (id) => { const f = $("#" + id); return f ? f.value.trim() : ""; };
-  // What is typed on the setup screen, kept through a redraw.
   const keepTyped = () => {
     if (!keepSet) return;
     keepSet.sides.forEach((x, i) => { x.name = keepField("kn" + i) || x.name; });
@@ -4990,14 +4422,12 @@ ${NOW.show}
     keepSet.to = whole("kTo", keepSet.to);
     keepSet.mins = whole("kMins", keepSet.mins);
   };
-  // The names typed on a sheet, sent when they are done with.
   const keepSaveNames = () => {
     const post = {};
     ["left", "right"].forEach((side, i) => { const v = keepField("kn" + i); if (v && v !== K.sides[i].name) post[side] = v; });
     return Object.keys(post).length ? keepPost(Object.assign({ do: "names" }, post)) : keepChain;
   };
   const keepColor = (sides, i, rgb) => {
-    // Two sides never share a color: the other one takes this one's.
     const post = { [i ? "rc" : "lc"]: rgb };
     if (sides[1 - i].rgb === rgb) post[i ? "lc" : "rc"] = sides[i].rgb;
     return post;
@@ -5077,9 +4507,6 @@ ${NOW.show}
     new: () => { if (keepSheet) keepShow(""); keepPost({ do: "new" }); },
     end: () => keepPost({ do: "end" })
   };
-  // An answer that lands while a finger is down waits for it to lift: a button
-  // drawn again under it would lose the tap. A phone sends the click a moment
-  // after the finger is up.
   let keepUp = 0;
   const keepLift = () => {
     clearTimeout(keepUp);
@@ -5100,7 +4527,6 @@ ${NOW.show}
     if (ev.key === "Escape") { if (keepSheet) keepDo.shut(); else keepDo.back(); }
   });
   const renderMsg = () => {
-    // Older firmware has no message card.
     $("#msgCard").hidden = $("#sayOpen").hidden = S.msg === undefined;
     if (S.msg === undefined) return;
     fillField($("#msgText"), "msg");
@@ -5116,9 +4542,6 @@ ${NOW.show}
     else if (read.entries !== undefined) line.textContent = "The list has " + read.entries + (read.entries === 1 ? " entry." : " entries.");
     else line.textContent = "Reading the list a page at a time.";
   };
-  // The panel takes a form body up to 1024 bytes and keeps 200 bytes of the
-  // banner. The box counts characters, and 200 of them in Cyrillic or emoji
-  // encode past 1024, so the end comes off until the body fits.
   const sayFit = (text) => {
     let cps = Array.from(text);
     while (("text=" + encodeURIComponent(cps.join("")) + "&secs=600").length > 1024) cps = cps.slice(0, -1);
@@ -5135,8 +4558,6 @@ ${NOW.show}
   $("#fccShow").onclick = () => {
     doAction("regulatory").then((ok) => { if (ok) toast("FCC information on the panel"); });
   };
-  // The panel keeps an address of plain ASCII only (msg_url_ok, hook_url_ok)
-  // and drops any other, so say so here rather than look saved.
   const asciiUrl = (url) => !url || /^[\x21-\x7e]+$/.test(url);
   const ASCII_URL = "The panel can't use accented letters, curly quotes or spaces in an address. Copy it from the browser's address bar.";
   $("#msgSave").onclick = () => {
@@ -5155,29 +4576,22 @@ ${NOW.show}
     setGD({ msg: "", msgurl: "" }).then((ok) => { if (ok) toast("Message card off"); });
   };
 
-  // ---- game-day wake and after the game (components/gameday/wake.h) ----------
   const wakeSeen = { lead: null, after: null };
   const renderWake = () => {
     if (!S) return;
-    // Older firmware has no wake.
     $("#wakeCtls").hidden = $("#afterCard").hidden = S.wake === undefined;
     if (S.wake === undefined) return;
-    // The lead also ends After the game's clock, and keeps Off from turning
-    // the panel off just before the next game, so it shows for those too.
     $("#wakeLeadRow").hidden = !S.wake && S.after === "scoreboard";
     const lead = $("#wakeLead");
     const l = String(S.wakelead);
     if (l !== wakeSeen.lead && document.activeElement !== lead) {
       wakeSeen.lead = l;
-      // A lead the list lacks (set from an app or a backup) still shows.
       if (![...lead.options].some((o) => o.value === l)) lead.add(new Option(l + " minutes before", l));
       lead.value = l;
     }
     const after = $("#afterGame");
-    // Firmware from before the Flights page doesn't take it.
     const flOpt = after.querySelector('option[value="flights"]');
     flOpt.hidden = flOpt.disabled = S.fl === undefined;
-    // Nor from before the Weather page.
     const wxOpt = after.querySelector('option[value="weather"]');
     wxOpt.hidden = wxOpt.disabled = S.wxpage === undefined;
     if (S.after !== wakeSeen.after && document.activeElement !== after) {
@@ -5185,7 +4599,6 @@ ${NOW.show}
       if (![...after.options].some((o) => o.value === S.after)) after.add(new Option(S.after, S.after));
       after.value = S.after;
     }
-    // Holiday effects only play inside Show effects; firmware from before has none.
     $("#holidayRow").hidden = S.after !== "effects" || S.holidayfx === undefined;
     const back = S.wake ? " Game-day wake turns it back on before the next game."
       : " Turn on Game-day wake to bring it back before the next game.";
@@ -5208,17 +4621,9 @@ ${NOW.show}
     setGD({ after: $("#afterGame").value });
   };
 
-  // ---- pictures ----------------------------------------------------------------
-  // The panel keeps up to four PNG or GIF files (GET /gameday/picture?slot=N
-  // is one as uploaded). A still image is fitted to the panel here and sent
-  // as a PNG; a GIF can't be redrawn in the browser, so it goes as it is.
   const PIC_MAX = 64 * 1024;
-  // The note after an upload is up: it follows the message card's settings.
   let picAdded = false;
   const picNote = (t) => { picAdded = false; const n = $("#picNote"); n.textContent = t; n.hidden = !t; };
-  // A message card on Whenever no game is on never comes down between games
-  // (msg_turn in message.h), so a picture gets no turn. A list that couldn't
-  // be read, or is empty, leaves the board free.
   const msgHolds = () => {
     const card = (S.cards || []).find((c) => c.id === "message");
     if (S.msgevery !== 0 || (card && !card.on)) return false;
@@ -5233,9 +4638,6 @@ ${NOW.show}
       : "Added. It's up next between games.");
     picAdded = true;
   };
-  // What plays when, on a panel with a picture library: when the
-  // library's pictures come up, a row for each rule with pictures, read
-  // only. Each rule is changed on its picture's sheet, in one place.
   const renderWhen = () => {
     $("#whenGroup").hidden = !libOn();
     if (!libOn()) return;
@@ -5248,7 +4650,6 @@ ${NOW.show}
       const label = el("label", "", title);
       label.appendChild(el("small", "", text));
       r.appendChild(label);
-      // One picture opens its sheet; several open the tab.
       if (list.length) {
         const open = el("button", "linkbtn", "Open");
         open.onclick = () => {
@@ -5260,7 +4661,6 @@ ${NOW.show}
       host.appendChild(r);
     };
     if (!items.length) return row("No pictures yet", [], "Add them under Your pictures.");
-    // The rules that take the picture card's turns wait for its switch and the message card.
     const turns = (names) => card && !card.on ? "Off: " + names + ". Turn on Show between games under Your pictures."
       : msgHolds() ? names + ". The message card holds the board between games, so they wait for it." : names;
     const between = items.filter((it) => libRules(it) & 1);
@@ -5274,9 +4674,6 @@ ${NOW.show}
   };
   let picShown = null;
   const renderPics = () => {
-    // Older firmware has no picture card.
-    // A library with pictures takes the card's turns, so the four sit out
-    // and their card hides; an empty one leaves them on and in view.
     $("#picCard").hidden = S.pics === undefined || (libOn() && (L.items || []).length > 0);
     renderWhen();
     $("#libGrid").style.setProperty("--ar", (S.panels || 2) + "/" + (S.rows || 1));
@@ -5285,7 +4682,6 @@ ${NOW.show}
     const pics = S.pics || [];
     $("#picAdd").disabled = !S.picroom;
     $("#picAdd").textContent = pics.length >= 4 ? "4 pictures kept" : "Add a picture";
-    // The thumbnails load from the panel, so only when the list changes.
     const key = JSON.stringify(pics);
     if (key === picShown) return;
     picShown = key;
@@ -5319,7 +4715,6 @@ ${NOW.show}
       list.appendChild(row);
     });
   };
-  // A still image drawn into the panel's size, all of it showing, on black.
   const fitPicture = (file, maxW, maxH) => new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
@@ -5349,7 +4744,6 @@ ${NOW.show}
       if (w > 128 || h > 64) { picNote("That GIF is " + w + " by " + h + " pixels. A GIF can be up to 128 by 64; resize it first."); return; }
     } else {
       try {
-        // A PNG that already fits goes as it is, so pixel art stays exact.
         const fits = f.type === "image/png" && f.size <= PIC_MAX && await new Promise((ok) => {
           const u = URL.createObjectURL(f);
           const i = new Image();
@@ -5379,17 +4773,10 @@ ${NOW.show}
     scheduleState(APPLY_MS + 100);
   };
 
-  // ---- picture library (GET /gameday/library) ------------------------------------
-  // On a panel with a storage area, the owner's own GIFs and pictures live in
-  // a library of their own, and the four-picture card goes
-  // away. Firmware without the area answers "present": false, or nothing.
   let L = null;          // the library as the panel last answered, null when it has none
   let libPick = null;    // Select mode: the ids picked, null outside it
   let libGridKey = "";   // what the grid's tiles show, so the same list isn't built again
   const libOn = () => !!(L && L.present);
-  // When a picture plays: its rules, switches in the list's r. The panel
-  // says which it plays in the list's rules; firmware older than rules
-  // plays every picture between games.
   const LIB_RULES = [
     { bit: 1, name: "Between games", hint: "Takes turns with your cards between games." },
     { bit: 4, name: "Game day morning", hint: "Takes turns from 6 AM to noon on a day one of your favorites plays, until kickoff." },
@@ -5398,7 +4785,6 @@ ${NOW.show}
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const libRules = (it) => (it.r === undefined ? 1 : it.r);
   const libDate = (it) => MONTHS[it.m - 1] + " " + it.d;
-  // A tile's line: the rules it plays by, or Not playing.
   const libPlays = (it) => {
     const r = libRules(it) & (L.rules || 1);
     const said = LIB_RULES.filter((x) => r & x.bit).map((x) => (x.bit === 16 ? libDate(it) : x.name));
@@ -5408,7 +4794,6 @@ ${NOW.show}
   const plural = (n, one) => n + " " + one + (n === 1 ? "" : "s");
   const libNote = (t) => { $("#libNote").textContent = t; $("#libNote").hidden = !t; };
   const LIB_STALE = "The panel didn't answer, so this list may be out of date. Try again in a minute.";
-  // A POST to the library: the panel's answer, or {error} for the owner.
   const libPost = async (query, body) => {
     try {
       const r = await fetch("/gameday/library?" + query, body ? { method: "POST", headers: { "Content-Type": body.type }, body } : { method: "POST" });
@@ -5418,16 +4803,13 @@ ${NOW.show}
       return { error: "Device did not respond. Try again." };
     }
   };
-  // tries: how many more times to ask when the panel doesn't answer.
   const libLoad = async (tries = 0) => {
     try {
       const r = await fetch("/gameday/library?_=" + Date.now(), { cache: "no-store" });
-      // Firmware older than the library has no such route.
       const j = r.ok ? await r.json() : null;
       L = j && j.present ? j : null;
     } catch (_) {
       if (tries > 0) { setTimeout(() => libLoad(tries - 1), 5000); return; }
-      // The tiles on the page may be ones just deleted: say so.
       if (L) { libNote(LIB_STALE); libRender(); }
       return;
     }
@@ -5440,7 +4822,6 @@ ${NOW.show}
     if (!L) return;
     const items = L.items || [];
     $("#libCount").textContent = "Yours (" + items.length + ")";
-    // The panel sends a total of 0 when it couldn't read its storage area's size.
     $("#libSpace").textContent = L.total ? libMB(L.used) + " of " + libMB(L.total) + " used" : "The panel couldn't read how much room is left.";
     $("#libMeter").parentElement.hidden = !L.total;
     $("#libMeter").style.width = Math.min(100, (100 * L.used) / (L.total || 1)) + "%";
@@ -5453,9 +4834,6 @@ ${NOW.show}
     $("#libDel").disabled = !libPick || !libPick.size;
     const all = !!libPick && items.length > 0 && libPick.size === items.length;
     $("#libAll").textContent = all ? "Select none" : "Select all";
-    // Each tile asks the panel for its whole file, and the panel's web server
-    // sends one at a time, so the tiles wait for the tab: a page open on Home
-    // asks for none, and the panel stays free to answer its saves.
     if (at.sec !== "pictures") return;
     const key = JSON.stringify([items.map((it) => [it.id, it.n, libPlays(it)]), libPick && [...libPick]]);
     if (key === libGridKey) return;
@@ -5497,7 +4875,6 @@ ${NOW.show}
   };
   $("#libSelect").onclick = () => { libPick = libPick ? null : new Set(); libRender(); };
   $("#libSelDone").onclick = () => { libPick = null; libRender(); };
-  // The whole library at once, to clear it without a Factory Reset.
   $("#libAll").onclick = () => {
     const items = (L && L.items) || [];
     libPick = libPick && libPick.size === items.length ? new Set() : new Set(items.map((it) => it.id));
@@ -5506,8 +4883,6 @@ ${NOW.show}
   $("#libDel").onclick = async () => {
     const ids = [...libPick];
     if (!ids.length || !confirm("Delete " + plural(ids.length, "picture") + " from the panel?")) return;
-    // 25 ids a request: the panel's web server refuses an address over
-    // 512 characters, and an id runs to 8 digits.
     let j = { deleted: 0 };
     for (let i = 0; i < ids.length; i += 25) {
       const r = await libPost("delete=" + ids.slice(i, i + 25).join(","));
@@ -5516,13 +4891,10 @@ ${NOW.show}
     }
     libPick = null;
     libRender();
-    // Some may have gone before a failed save: the list comes back from the
-    // panel either way.
     libLoad();
     if (j.error) { toast(j.error); return; }
     toast("Deleted " + plural(j.deleted ?? ids.length, "picture"));
   };
-  // A sheet over the page; Escape, the backdrop or close() takes it down.
   const libLayer = (label, html) => {
     const sh = el("div", "lsheet");
     sh.innerHTML = `<div class="lpanel libpanel" role="dialog" aria-modal="true" aria-label="${label}">${html}</div>`;
@@ -5532,7 +4904,6 @@ ${NOW.show}
     document.body.appendChild(sh);
     return [sh, close, (k) => sh.querySelector("[data-" + k + "]")];
   };
-  // One picture: its name, Show now, when it plays and Delete.
   const libSheet = (id) => {
     let it = L.items.find((x) => x.id === id);
     const rules = LIB_RULES.filter((x) => (L.rules || 0) & x.bit);
@@ -5562,8 +4933,6 @@ ${NOW.show}
       for (let i = 1; i <= days; i++) q("d").appendChild(new Option(i, i));
       q("d").value = String(Math.min(days, it.d || new Date().getDate()));
     };
-    // A change goes to the panel and the sheet shows what it kept. A saved
-    // rule is kept on the sheet even when the list doesn't come back after it.
     const save = async (change) => {
       const j = await libPost(qs(Object.assign({ set: id }, change)));
       toast(j.error || "Saved");
@@ -5583,7 +4952,6 @@ ${NOW.show}
     for (const x of rules) {
       q("r" + x.bit).onclick = () => {
         const r = libRules(it) ^ x.bit;
-        // On a date starts on today until another day is picked.
         if (x.bit === 16 && r & 16 && !it.d) {
           const now = new Date();
           return save({ r, m: now.getMonth() + 1, d: now.getDate() });
@@ -5613,15 +4981,10 @@ ${NOW.show}
     sync();
     q("x").focus();
   };
-  // The biggest picture this panel shows: its shape, within the library's limit.
   const libFit = () => [Math.min(L.w || 128, 64 * ((S && S.panels) || 2)), Math.min(L.h || 64, 64 * ((S && S.rows) || 1))];
-  // A file into the library. A GIF that fits the panel goes as it is; a
-  // still picture is fitted to the panel here and sent as a PNG; a video
-  // clip opens the clip sheet, which makes it a GIF.
   const libAdd = async (f) => {
     const [maxW, maxH] = libFit();
     const name = f.name.replace(/\.[^.]*$/, "").slice(0, 31) || "Picture";
-    // A dropped file can come with no type (a .mov or .mkv on some computers); its ending says.
     if (/^video\//.test(f.type) || (!f.type && /\.(mp4|m4v|mov|webm|mkv|avi|3gp)$/i.test(f.name))) { libNote(""); clipSheet(f, name); return; }
     let body = f;
     if (f.type === "image/gif") {
@@ -5630,7 +4993,6 @@ ${NOW.show}
       if (w > maxW || h > maxH) { libNote("That GIF is " + w + " by " + h + " pixels. A GIF can be up to " + maxW + " by " + maxH + "; resize it first."); return; }
     } else {
       try {
-        // A PNG that already fits goes as it is, so pixel art stays exact.
         const fits = f.type === "image/png" && await new Promise((ok) => {
           const u = URL.createObjectURL(f);
           const i = new Image();
@@ -5647,13 +5009,11 @@ ${NOW.show}
     if (body.size > L.max) { libNote("That file is " + Math.round(body.size / 1024) + " KB. A picture can be up to " + Math.round(L.max / 1048576) + " MB."); return; }
     libSend(name, body);
   };
-  // Sends one picture and says how it will come up; false when the panel refused it.
   const libSend = async (name, body, note = libNote) => {
     note("Sending...");
     const j = await libPost(qs({ name }), body);
     if (j.error) { note("Not added: " + j.error); return false; }
     note("");
-    // S is null until the panel's state first reads.
     const card = ((S && S.cards) || []).find((c) => c.id === "picture");
     toast(S && msgHolds()
       ? "Added " + name + ", but the message card holds the board between games, so it won't come up yet."
@@ -5664,16 +5024,8 @@ ${NOW.show}
     return true;
   };
 
-  // ---- video clips: a few seconds of a video, made into a GIF here --------------
-  // The panel can't read video, so the page draws the clip a frame at a time
-  // from a <video>, cuts the colors to one table of 256 for the whole clip
-  // and writes a GIF at the panel's size. No dithering: its dots crawl from
-  // frame to frame on LEDs.
   const CLIP_FPS = 10;  // a frame every 10 hundredths of a second, the GIF delay
   const CLIP_LENS = [1, 2, 3, 4, 5, 6, 8, 10];  // seconds the owner can pick
-  // One table of up to 256 colors for every frame, by median cut over colors
-  // counted at 5 bits a channel. Returns the table (r, g, b in a row) and
-  // each 15-bit color's index in it.
   const clipColors = (frames) => {
     const count = new Uint32Array(32768);
     for (const f of frames) for (let i = 0; i < f.length; i += 4) count[((f[i] >> 3) << 10) | ((f[i + 1] >> 3) << 5) | (f[i + 2] >> 3)]++;
@@ -5682,8 +5034,6 @@ ${NOW.show}
     const part = (c, k) => (c >> (10 - 5 * k)) & 31;
     const boxes = [all];
     while (boxes.length < 256) {
-      // Split the box that spans most on one channel, weighted by how many
-      // pixels it holds, at the pixel count's middle.
       let pick = -1, along = 0, most = 0;
       boxes.forEach((b, i) => {
         if (b.length < 2) return;
@@ -5701,8 +5051,6 @@ ${NOW.show}
       for (const c of b) half += count[c];
       half /= 2;
       for (let seen = 0; at < b.length - 1 && seen + count[b[at]] <= half; at++) seen += count[b[at]];
-      // A cut between two colors of the same value would leave a box with
-      // no width on that channel to split again; move it to a change.
       while (at > 0 && part(b[at - 1], along) === part(b[at], along)) at--;
       if (at === 0) at = b.findIndex((c) => part(c, along) !== part(b[0], along));
       boxes.splice(pick, 1, b.slice(0, at), b.slice(at));
@@ -5711,12 +5059,10 @@ ${NOW.show}
     boxes.forEach((b, i) => {
       let px = 0, r = 0, g = 0, bl = 0;
       for (const c of b) { const n = count[c]; px += n; r += part(c, 0) * n; g += part(c, 1) * n; bl += part(c, 2) * n; index[c] = i; }
-      // 5-bit averages back to 8 bits, 31 to 255.
       table.set([r, g, bl].map((v) => Math.round((v / px) * 255 / 31)), i * 3);
     });
     return [table, index];
   };
-  // A frame's color indexes as GIF LZW data in sub-blocks, 8-bit codes.
   const clipLzw = (px, out) => {
     out.push(8);
     const bytes = [];
@@ -5741,8 +5087,6 @@ ${NOW.show}
       cur = k;
     }
     put(cur);
-    // A decoder adds a table entry for that last code too, and reads the
-    // end code one bit wider when the entry fills the table to the next width.
     if (next === 1 << size && size < 12) size++;
     put(257);
     if (bits > 0) bytes.push(acc & 255);
@@ -5753,8 +5097,6 @@ ${NOW.show}
     }
     out.push(0);
   };
-  // RGBA frames of w x h as a looping GIF, delay in hundredths of a second.
-  // A frame the same as the one before only makes that one last longer.
   const clipGif = (frames, w, h, delay) => {
     const [table, index] = clipColors(frames);
     const shown = [];
@@ -5775,20 +5117,12 @@ ${NOW.show}
     out.push(0x3b);
     return { blob: new Blob([new Uint8Array(out)], { type: "image/gif" }), frames: shown.length };
   };
-  // Waits for the video to show time t; a browser that never says gives up after 3 s.
   const clipSeek = (v, t) => new Promise((ok) => {
     const done = () => { clearTimeout(wait); v.removeEventListener("seeked", done); ok(); };
     const wait = setTimeout(done, 3000);
     v.addEventListener("seeked", done);
     v.currentTime = t;
   });
-  // Calls grab() for the frame on screen at each of n times a tenth of a
-  // second apart from `from`, and resolves when done or when stop() turns
-  // true. Plays the clip and takes frames as they show, which costs the
-  // clip's own length; a seek per frame decodes from the last key frame
-  // every time (about half a second a frame for a 1080p clip in Chrome), so
-  // it is only for a browser that can't say when a frame shows, or a play
-  // that stalls.
   const clipFrames = async (v, from, n, grab, stop) => {
     await clipSeek(v, from);
     let i = 0;
@@ -5796,12 +5130,10 @@ ${NOW.show}
       await new Promise((ok) => {
         let quiet = 0;
         const end = () => { clearInterval(watch); v.pause(); ok(); };
-        // Played muted, a phone may still refuse; then no frame comes.
         const watch = setInterval(() => { if (++quiet > 3) end(); }, 1000);
         const shown = (_, meta) => {
           quiet = 0;
           if (stop()) { end(); return; }
-          // This frame stands for every time up to halfway to the next one.
           while (i < n && meta.mediaTime + 0.5 / CLIP_FPS >= from + i / CLIP_FPS) { grab(i / n); i++; }
           if (i >= n || v.ended) end();
           else v.requestVideoFrameCallback(shown);
@@ -5815,8 +5147,6 @@ ${NOW.show}
       if (!stop()) grab(i / n);
     }
   };
-  // The clip sheet: where the clip starts, how long it runs and whether it
-  // fills the screen, the GIF as the panel will show it, and Add.
   const clipSheet = async (file, name) => {
     const ar = $("#libGrid").style.getPropertyValue("--ar") || "2/1";
     const [sh, close, q] = libLayer("Video clip", `<div class="lhead"><h3>Video clip</h3><button class="btn" data-x>Cancel</button></div>
@@ -5846,19 +5176,13 @@ ${NOW.show}
     });
     if (gone()) return;
     if (!opened || !v.videoWidth) { info("This browser can't play that clip. Try another browser, or save it as an MP4."); return; }
-    // Some phones load no frame until the video has played; muted, it may.
     await v.play().then(() => v.pause(), () => {});
-    // A recording that doesn't say its length learns it at its end.
     if (!isFinite(v.duration)) await clipSeek(v, 1e7);
     const dur = isFinite(v.duration) ? v.duration : 0;
     const len = CLIP_LENS.filter((s) => s <= Math.max(1, Math.ceil(dur)));
     q("len").innerHTML = len.map((s) => `<option value="${s}">${s} s</option>`).join("");
     q("len").value = String(Math.min(3, len[len.length - 1]));
-    // One GIF at a time: one being made stops at its next frame when a
-    // newer one is asked for, and the newer one starts after it.
     let busy = Promise.resolve(), wait = 0;
-    // A change drops the GIF made before it and stops one being made, so Add
-    // can't send the old one.
     const stale = () => {
       clearTimeout(wait);
       made = null;
@@ -5876,8 +5200,6 @@ ${NOW.show}
       q("start").max = String(Math.max(0, dur - secs).toFixed(1));
       q("at").textContent = from.toFixed(1) + " s of " + dur.toFixed(1) + " s";
       info("Making the GIF...");
-      // Fill crops the middle of the clip to the panel's shape; off, all of
-      // the clip is drawn as big as fits, as a still picture is.
       const [maxW, maxH] = libFit();
       const fill = q("fill").classList.contains("on");
       const vw = v.videoWidth, vh = v.videoHeight;
@@ -5913,7 +5235,6 @@ ${NOW.show}
       info(w + " by " + h + ", " + n / CLIP_FPS + " s, " + plural(gif.frames, "frame") + ", " + kb + " KB");
       q("add").disabled = false;
     };
-    // The slider moves in many small steps: make one GIF when it rests.
     const soon = () => { stale(); wait = setTimeout(make, 300); };
     q("start").oninput = () => { q("at").textContent = (+q("start").value).toFixed(1) + " s of " + dur.toFixed(1) + " s"; soon(); };
     q("len").onchange = make;
@@ -5933,10 +5254,8 @@ ${NOW.show}
   };
   libLoad(2);
 
-  // ---- game events: the heads-up and the webhook ---------------------------------
   const evSeen = { hook: null, pregame: null };
   const renderEvents = () => {
-    // Older firmware sends no events of its own.
     $("#evCard").hidden = S.pregame === undefined;
     if (S.pregame === undefined) return;
     const hook = boxText("hook");
@@ -5948,7 +5267,6 @@ ${NOW.show}
     const pre = String(S.pregame);
     if (pre !== evSeen.pregame && document.activeElement !== sel) {
       evSeen.pregame = pre;
-      // A lead the list lacks (set from the app or a backup) still shows.
       if (![...sel.options].some((o) => o.value === pre)) sel.add(new Option(pre + " minutes", pre));
       sel.value = pre;
     }
@@ -5979,11 +5297,8 @@ ${NOW.show}
     doAction("event_test").then((ok) => { if (ok) toast(hook ? "Test event sent to Home Assistant and your address" : "Test event sent to Home Assistant"); });
   };
 
-  // ---- nickname: the header, the tab title and the box ---------------------------
   let pingTitle = "";  // the device's own name, from the event stream
   let nickSeen = null;
-  // ESPHome's own page script names the tab after the device on each of its
-  // pings; while there is a nickname the tab keeps it.
   let nickTitle = "";
   new MutationObserver(() => {
     if (nickTitle && document.title !== nickTitle) document.title = nickTitle;
@@ -5994,16 +5309,12 @@ ${NOW.show}
     nickTitle = nick ? nick + " · Game Day Scoreboard" : "";
     const title = nickTitle || pingTitle || "Game Day Scoreboard";
     if (document.title !== title) document.title = title;
-    // Older firmware has no nickname.
     $("#nickRow").hidden = !S || S.nick === undefined;
     const input = $("#nick");
     if (nick === nickSeen || document.activeElement === input) return;
     nickSeen = nick;
     input.value = nick;
   };
-  // The panel keeps kNickMax bytes (message.h) and cuts a longer name at a
-  // letter's edge; the boxes cut it the same way as it's typed, so what
-  // shows is what's saved. Setup's name box uses the same rules.
   const NICK_MAX = 32;
   const nickFit = (s) => {
     const enc = new TextEncoder();
@@ -6028,17 +5339,10 @@ ${NOW.show}
     setGD({ nick }).then((ok) => { if (ok) toast(nick ? "Nickname saved" : "Nickname cleared"); });
   };
 
-  // ---- panel picker ------------------------------------------------------------
-  // Picking a layout restarts the device; the page waits it out.
-  // The tiles' set values ("2", "1", "4", "2x2") and their names.
   const PANEL_NAMES = { 2: "128x64", 1: "64x64", 4: "256x64", "2x2": "128x128" };
   const BIG_NAMES = { game: "One game, full screen", scores: "Game + other scores" };
-  // What a restart promised to show, read back from the panel's state:
-  // panels as a tile's value, and the other keys as the state has them.
   const shapeOf = (st) => ((st.rows || 1) > 1 ? st.panels + "x" + st.rows : String(st.panels));
   const landedAs = (want) => (st) => Object.keys(want).every((k) => (k === "panels" ? shapeOf(st) : st[k]) === want[k]);
-  // A change the panel restarted for, kept over the reload for this tab and 10
-  // minutes: the first state after it says whether the change is there.
   const WANT_KEY = "restartWant";
   const keepWant = (want) => {
     try { sessionStorage.setItem(WANT_KEY, JSON.stringify({ want, at: Date.now() })); } catch (_) {}
@@ -6062,11 +5366,7 @@ ${NOW.show}
     const rows = S.rows || 1;
     const cur = shapeOf(S);
     $("#v-size").textContent = `${64 * S.panels}x${64 * rows}`;
-    // A 128x64 owner never needs the 64x64 wording, so these hints show only
-    // on a panel set to one 64x64.
     document.querySelectorAll(".only64").forEach((n) => (n.hidden = cur !== "1"));
-    // Layout and Serpentine are for the bigger sizes only, and
-    // Serpentine for two rows only: firmware from before them sends neither.
     const bigger = rows > 1 || S.panels >= 4;
     const hasBig = bigger && typeof S.big === "string";
     const hasSerp = rows > 1 && typeof S.serpentine === "boolean";
@@ -6076,10 +5376,7 @@ ${NOW.show}
     $("#panelsHint").textContent = "Two 64x64 side by side count as 128x64. Changing " + (hasBig || hasSerp ? "any of these" : "it") + " restarts the panel.";
     const all = () => document.querySelectorAll("#matrixCard .panelpick, #serpSw");
     const wait = (on) => all().forEach((x) => (x.disabled = on));
-    // Not sending one or waiting on its restart (one that never came
-    // included): every choice is open.
     if (!panelSending && !restart) wait(false);
-    // One change at a time: each one restarts the panel.
     const change = async (q, want, as) => {
       wait(true);
       panelSending = true;
@@ -6112,21 +5409,12 @@ ${NOW.show}
     };
   };
 
-  // ---- settings backup ---------------------------------------------------------
-  // GET /gameday/settings is the file; POST takes one back, checked whole on
-  // the panel before anything changes. The page ships in the same firmware as
-  // the route, so the file is read only for Export. A 404 there (firmware
-  // without it) hides the section.
-  // The panel takes a backup of up to 16384 bytes (settings_doc.h
-  // kSettingsMaxBytes), sent compact. A file can be bigger than that on disk:
-  // pages before this one saved it indented.
   const BACKUP_MAX = 16384;
   const BACKUP_FILE_MAX = 65536;
   const backupNote = (t) => { const n = $("#bkNote"); n.textContent = t; n.hidden = !t; };
   const readBackup = async () => {
     try {
       const r = await fetch("/gameday/settings?_=" + Date.now(), { cache: "no-store" });
-      // Only a 404 is firmware without it; a 500 is a panel still starting.
       if (r.status === 404) { $("#backup").hidden = true; return null; }
       if (!r.ok) throw new Error("HTTP " + r.status);
       return await r.json();
@@ -6169,8 +5457,6 @@ ${NOW.show}
     }
     const other = !!S && doc.name !== S.name;
     const from = other && typeof doc.name === "string" ? " (saved from " + doc.name + ")" : "";
-    // Serpentine is how this panel's rows are cabled, so it stays too: named
-    // only on a panel of two rows, the one place the page shows it.
     const own = other ? ", and so do this panel's " + ((S.rows || 1) > 1 ? "nickname, panel size and Serpentine" : "nickname and panel size") : "";
     if (!confirm("Replace this panel's settings with " + f.name + from + "? Wi-Fi networks and the WiZmote pairing stay as they are" + own + ".")) return;
     let r, j;
@@ -6187,8 +5473,6 @@ ${NOW.show}
     backupNote("Restored." + (kept ? " This panel kept its own " + kept + "." : "") +
       (left ? " This panel's firmware doesn't have: " + left + "." : ""));
     if (j.restart) {
-      // A restart is for the panel size, Layout or Serpentine: the
-      // ones the panel took are read back to tell a save that failed.
       const want = {};
       const took = (k) => !(j.kept || []).includes(k) && !(j.skipped || []).some((x) => x === k || x.startsWith(k + "="));
       if (typeof doc.panels === "number" && took("panels")) want.panels = (doc.rows || 1) > 1 ? doc.panels + "x" + doc.rows : String(doc.panels);
@@ -6203,17 +5487,9 @@ ${NOW.show}
     scheduleState(APPLY_MS + 100);
   };
 
-  // ---- controls --------------------------------------------------------
   const controlDefs = [
-    // icon: drawn as a round button (Panel on, Refresh) or before a slider.
-    // The panel's light is both: its on/off as the round button, its
-    // brightness as a slider shown as a percent. It has the panel's own
-    // name, so it is matched by its domain (the only light).
     { domain: "light", into: "#quickCtls", label: "Panel on", icon: "power", slider: { label: "Brightness", icon: "sun" } },
     { name: "Scroll Speed", into: "#panelCtls", label: "Ticker speed" },
-    // onValue: the effect controls show only while the panel is on its Effects
-    // page, whoever put it there (this page, Home Assistant, or the panel
-    // taking the screen back), so it follows the entity's value, not the tap.
     { name: "Select Page", into: "#showCtls", label: "Showing", tiles: true, onValue: (v) => {
       renderPageSetup();
     } },
@@ -6228,10 +5504,7 @@ ${NOW.show}
     { name: "Clear WizMote Pairing", into: "#remoteActions", label: "Unpair remote", danger: true },
     { name: "Refresh Now", into: "#quickActions", label: "Refresh scores", icon: "refresh" },
     { name: "Check for Updates", into: "#actions", label: "Check for updates" },
-    // INFO at every start; DEBUG while troubleshooting (gameday-common.yaml logger)
     { name: "Log Level", into: "#diagCtls", label: "Log detail" },
-    // restart: "" waits for the panel to come back; otherwise the panel
-    // restarts into setup and this says why.
     { name: "Reboot", into: "#resetActions", label: "Reboot", danger: true, restart: "" },
     { name: "Reset Wi-Fi", into: "#resetActions", label: "Reset Wi-Fi", danger: true,
       restart: "The panel is restarting into Wi-Fi setup for 15 minutes. Its settings are kept, and unplugging it and plugging it back in takes it back to the Wi-Fi it already knows." },
@@ -6246,8 +5519,6 @@ ${NOW.show}
   };
   const icon = (k) => `<svg class="cico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
 
-  // A slider row: the value waits while a finger or the mouse holds the
-  // thumb, and follows the panel again after that, focused or not.
   const sliderRow = (labelText, iconName, min, max, step, pct, onSet) => {
     const row = el("div", iconName ? "ctl c-" + iconName : "ctl");
     const label = el("label", null, labelText);
@@ -6285,9 +5556,6 @@ ${NOW.show}
     return { row, set(v) { known = v; set(v); } };
   };
 
-  // The panel's light: on/off as a round button, brightness 1 to 255 as a
-  // slider. Moving the slider on a dark panel turns it on, as it does in
-  // Home Assistant.
   const buildLight = (def, e, host) => {
     const row = el("div", "ctl c-" + def.icon);
     row.appendChild(el("label", null, def.label));
@@ -6316,9 +5584,6 @@ ${NOW.show}
     };
   };
 
-  // A Smart board row on the Home tab: what the panel shows, in its colors,
-  // with an editor that takes plain words and a color, so nobody types tags.
-  // A row with several colors shows them all; saving it from here keeps one.
   const SB_SWATCHES = ["ffffff", "ff2020", "ff8000", "ffd000", "20e040", "00e0e0", "3070ff", "a040ff", "ff60c0", "808080"];
   const buildSbRow = (def, e, host) => {
     const row = el("div", "sbedit");
@@ -6400,7 +5665,6 @@ ${NOW.show}
       form.hidden = false;
       text.focus();
     };
-    // A save the panel never got leaves the editor open with what was typed.
     const send = async (value) => {
       if (!(await post(e.id, "set", { value }))) return;
       raw = value;
@@ -6417,14 +5681,9 @@ ${NOW.show}
     clear.onclick = () => send("");
     cancel.onclick = close;
     show();
-    // The panel's value waits while the row is being edited.
     return { update(ev) { raw = String(ev.value ?? ev.state ?? ""); if (form.hidden) show(); } };
   };
 
-  // Showing as a tile per page, each with a picture of what the panel draws
-  // there (pagePic), in place of a dropdown. The pages come from the
-  // entity's options, so a page newer than this list still gets a tile,
-  // after the others.
   const PAGE_ORDER = ["Scoreboard", "Clock", "Weather", "Flights", "Effects", "Smart board"];
   const pageTiles = (def, e, host) => {
     host.appendChild(el("div", "pgsub pghead", def.label));
@@ -6456,7 +5715,6 @@ ${NOW.show}
         img.src = pagePic(p);
         img.dataset.pics = img.src;
         t.append(img, el("span", null, p));
-        // A tap the panel never got goes back to what it last said.
         t.onclick = async () => {
           if (p === shown) return;
           paint(p);
@@ -6520,7 +5778,6 @@ ${NOW.show}
       sw.onclick = async () => {
         const on = !sw.classList.contains("on");
         setOn(sw, on, "aria-checked");
-        // A tap the panel never got goes back to what it last said.
         if (!(await post(e.id, on ? "turn_on" : "turn_off"))) return setOn(sw, known, "aria-checked");
         if (def.icon === "power" && on && nightHolding()) doAction("night_skip").then(() => scheduleState(300));
       };
@@ -6538,8 +5795,6 @@ ${NOW.show}
       r.max = e.max_value ?? 100;
       r.step = e.step ?? 1;
       const show = (v) => (val.textContent = def.pct ? Math.round((v - r.min) / (r.max - r.min) * 100) + "%" : v);
-      // While a finger or the mouse holds the thumb the panel's value waits;
-      // after that the slider follows it again, focused or not.
       let dragging = false;
       r.onpointerdown = () => {
         dragging = true;
@@ -6573,7 +5828,6 @@ ${NOW.show}
       t.onchange = () => post(e.id, "set", { value: t.value });
       row.appendChild(t);
       host.appendChild(row);
-      // The panel's value waits while somebody is typing in the box.
       return { update(ev) { if (document.activeElement !== t) t.value = ev.value ?? ev.state ?? ""; } };
     }
     if (domain === "select") {
@@ -6592,17 +5846,12 @@ ${NOW.show}
     return { update() {} };
   };
 
-  // ---- today's games (fetched by the browser, not the device) -------------
   const ESPN = "https://site.api.espn.com/apis/site/v2/sports/";
   let games = null;        // [{league, id, state, detail, away:{...}, home:{...}}]
   let gamesAt = 0;
   const teamById = (lg, id) => TEAMS.find((t) => t[0] === lg && t[1] === id);
-  // The day the panel reads (scan_day_shift in espn_parse.h) turns over at
-  // 4 AM Eastern, so a late West Coast game stays on today's list.
   const scanDate = () => new Date(Date.now() - 9 * 3600000).toISOString().slice(0, 10).replace(/-/g, "");
   const gamesFresh = () => games && Date.now() - gamesAt < 60000;
-  // Callers while a load is out share it. A league feed that hangs is given
-  // up after 6 seconds, so it can't hold up the others.
   let gamesLoad = null;
   const loadGames = () => {
     if (gamesFresh()) return Promise.resolve(games);
@@ -6621,14 +5870,12 @@ ${NOW.show}
         for (const ev of j.events || []) {
           const c = ev.competitions?.[0];
           if (!c) continue;
-          // Not a two-team game (a golf leaderboard, say): no sides to show.
           if (!(c.competitors || []).some((k) => k.homeAway)) continue;
           const side = (ha) => {
             const x = c.competitors.find((k) => k.homeAway === ha) || {};
             return { id: Number(x.team?.id), abbr: x.team?.abbreviation || "", score: x.score || "0", name: x.team?.shortDisplayName || x.team?.displayName || "" };
           };
           const type = ev.status?.type || {};
-          // "off": ended without being completed, so postponed, canceled or suspended
           const state = type.state === "post" && type.completed === false ? "off" : type.state || "pre";
           out.push({ league: lg, id: ev.id, state, detail: type.shortDetail || "", away: side("away"), home: side("home"), date: ev.date });
         }
@@ -6653,8 +5900,6 @@ ${NOW.show}
     const q = $("#q").value.trim().toLowerCase();
     const shown = list.filter((g) => !q || (g.away.name + " " + g.home.name + " " + g.away.abbr + " " + g.home.abbr).toLowerCase().includes(q));
     if (!shown.length) {
-      // The box says "Search teams", so a team that isn't playing today still
-      // turns up: the matching teams from every league, under their own heading.
       const teams = q ? searchTeams(q) : [];
       if (!teams.length) {
         tiles.appendChild(el("div", "none", list.length ? "No game matches" : "No games today"));
@@ -6676,7 +5921,6 @@ ${NOW.show}
     }
   };
   const GAME_HEADING = { in: "Live now", pre: "Later today", post: "Final", off: "Postponed or canceled" };
-  // One game: a button per side that adds or takes out that team.
   const gameCard = (g) => {
     const card = el("div", "game" + (g.state === "in" ? " live" : ""));
     const mkSide = (s) => {
@@ -6711,7 +5955,6 @@ ${NOW.show}
     card.appendChild(mkSide(g.home));
     return card;
   };
-  // Fold finals and postponed games shut so the team list stays near the top on a busy day
   const leagueGames = (slot, list) => {
     const mine = list.filter((g) => g.league === league);
     if (!mine.length) return;
@@ -6733,10 +5976,6 @@ ${NOW.show}
     slot.appendChild(el("div", "gh", "Teams"));
   };
 
-  // ---- team chooser ------------------------------------------------------
-  // The picker edits the favorites and stays open: favorites show checked,
-  // a line counts them, Done closes.
-  // After a favorites change, mark the tiles in place so the list keeps its scroll.
   const markPicked = () => {
     document.querySelectorAll("#tiles [data-key]").forEach((b) => {
       const on = realFavKeys().includes(b.dataset.key);
@@ -6751,9 +5990,7 @@ ${NOW.show}
     line.textContent = favKeys.length + " of " + favMax() + " favorites";
   };
   let league = "now";
-  // Name or abbreviation, in every league; q is already trimmed and lowercased.
   const searchTeams = (q) => TEAMS.filter((t) => (t[3] + " " + t[2]).toLowerCase().includes(q));
-  // One team's tile: logo, name, league and abbreviation; a tap adds or takes it out.
   const teamTile = (t) => {
     const on = realFavKeys().includes(keyOf(t));
     const tile = el("button", "tile" + (on ? " on" : ""));
@@ -6769,9 +6006,6 @@ ${NOW.show}
     tile.onclick = () => toggleFav(t);
     return tile;
   };
-  // A golf tour's picker: no team tiles. The search box looks golfers up by
-  // name with ESPN's own search, any tour, and empty it lists the golfers
-  // already followed on this tour. A tap follows a golfer or stops.
   let golfSearchSeq = 0;
   let golfSearchTimer = 0;
   const golferTile = (key, name, tour) => {
@@ -6787,7 +6021,6 @@ ${NOW.show}
         return;
       }
       if (favKeys.length >= favMax()) return toast("That's the most favorites the panel holds");
-      // The name goes with the follow; the panel keeps it (fav_names.h).
       postFavs(favKeys.concat([key + ":" + name.replace(/[,;]/g, "")]))
         .then((ok) => { if (ok) toast("Following " + name); });
     };
@@ -6841,8 +6074,6 @@ ${NOW.show}
       for (const t of found) tiles.appendChild(teamTile(t));
       return;
     }
-    // Show the teams at once, so a slow ESPN read can't hold them up.
-    // Today's games go in above them when the list arrives.
     tiles.className = "games";
     const slot = el("div", "gslot");
     const grid = el("div", "tiles");
@@ -6858,9 +6089,6 @@ ${NOW.show}
   $("#favAdd").onclick = () => openPicker();
   $("#favStart").onclick = () => openPicker();
   const openPicker = () => {
-    // On the first favorite's league, or On now while a game is live. It
-    // opens at once; today's games, when they come, move it to On now
-    // unless a tab or a search was picked meanwhile.
     const first = teamByKey(favKeys[0] || "");
     const live = (list) => list.some((g) => g.state === "in");
     const opened = gamesFresh() && live(games) ? "now" : first ? first[0] : "nfl";
@@ -6875,8 +6103,6 @@ ${NOW.show}
       if (league === opened && !$("#q").value.trim() && $("#modal").classList.contains("open") && live(list)) showTab(tabButtons.find((b) => b.dataset.lg === "now"));
     });
   };
-  // One tab per league that has teams in this firmware's list, and one per
-  // golf tour: golfers are picked by athlete id, not from a team list.
   for (const lg of Object.keys(LEAGUES)) {
     if (!LEAGUES[lg].golf && !TEAMS.some((t) => t[0] === lg)) continue;
     const b = el("button", null, LEAGUES[lg].tab);
@@ -6885,7 +6111,6 @@ ${NOW.show}
     b.setAttribute("aria-controls", "tiles");
     $(".tabs").appendChild(b);
   }
-  // Only the chosen tab is in the Tab order; the arrow keys move between tabs.
   const tabButtons = Array.from(document.querySelectorAll(".tabs button"));
   const $$tabs = (lg) => tabButtons.forEach((b) => {
     setOn(b, b.dataset.lg === lg, "aria-selected");
@@ -6915,19 +6140,12 @@ ${NOW.show}
   const closePicker = () => $("#modal").classList.remove("open");
   $("#close").onclick = closePicker;
   $("#modal").onclick = (ev) => { if (ev.target.id === "modal") closePicker(); };
-  // Escape closes only the chooser: setup, which can open it, listens for
-  // Escape on the document after this and would close too.
   document.addEventListener("keydown", (ev) => {
     if (ev.key !== "Escape" || !$("#modal").classList.contains("open")) return;
     closePicker();
     ev.stopImmediatePropagation();
   });
 
-  // ---- timezone suggestion from the browser --------------------------------
-  // Browsers report an IANA zone; the device's list carries one IANA name per
-  // entry plus a few common aliases here. Same-zone cities all map to the
-  // same POSIX rule, so a near match is still the right choice. Every alias
-  // points at a zone in the list (tests/test_parse.cpp checks it).
   const TZ_ALIASES = {
     "America/Detroit": "America/New_York", "America/Toronto": "America/New_York", "America/Indiana/Indianapolis": "America/New_York",
     "America/Kentucky/Louisville": "America/New_York", "America/Montreal": "America/New_York", "America/Nassau": "America/New_York",
@@ -6950,23 +6168,14 @@ ${NOW.show}
     const hit = TZS.find((z) => z[1] === target);
     return hit ? hit[0] : null;
   };
-  // The panel follows the browser's zone unless someone picked one by hand.
-  // The Time card is a single line; the dropdown only appears on request.
-  // tzApplied: the browser's zone was sent (or is on its way) this visit.
   let tzApplied = false;
-  // A zone the panel didn't take goes again on a read after this long. The
-  // read right after a failed post comes within a second, and going again on
-  // that one would toast a failure every second while the panel says no.
   const TZ_RETRY_MS = 5000;
   const tzsel = $("#tzsel");
   TZS.forEach((z, i) => { const o = el("option", null, z[0]); o.value = String(i); tzsel.appendChild(o); });
   tzsel.onchange = () => { setGD({ tzauto: 0, tz: tzsel.value }); $("#tzpick").hidden = true; };
-  // Built once and updated in place, like the Live games chips: every state
-  // read redraws the line, and a rebuilt button would take keyboard focus with it.
   const tzName = el("b");
   const tzNote = el("span", "muted");
   const tzLink = el("button", "linkbtn lnk");
-  // Reads the state at tap time, not as it was when the line was drawn.
   tzLink.onclick = () => {
     const pick = $("#tzpick");
     if (!S || S.tz_auto || !browserZoneName()) { pick.hidden = !pick.hidden; return; }
@@ -7000,9 +6209,6 @@ ${NOW.show}
     }
   };
 
-  // ---- up next + splash (from the state document) -------------------------------
-  // tbd: ESPN has no kickoff time yet and "kick" is midnight Eastern of the
-  // game's day, so show that day in Eastern time and no clock.
   const kickLabel = (epoch, tbd) => {
     const d = new Date(epoch * 1000);
     const opts = { weekday: "short", month: "short", day: "numeric" };
@@ -7011,16 +6217,12 @@ ${NOW.show}
     const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     return day + " " + time;
   };
-  // Favorite teams mode: one row per favorite, both logos, state or kickoff.
   const renderFavNext = (box) => {
     const list = (S.next || []).filter((n) => n.t && n.t.id);
     box.hidden = !list.length;
     const host = $("#upnextList");
     host.innerHTML = "";
     for (const n of list) {
-      // A favorite outside the playlist being played only shows near its kickoff.
-      // slot is the favorite's place counted from 1; a playlist counts from 0.
-      // A sport row plays its sport's favorites.
       const out = playingSport() ? sportOf(n.t.l) !== playingSport()
         : playingList() && playingList().f.length && !playingList().f.includes(n.slot - 1);
       const row = el("div", "un fav" + (n.slot === S.shown ? " shown" : "") + (out ? " out" : ""));
@@ -7050,7 +6252,6 @@ ${NOW.show}
   let splashTimer = null;
   const renderSplash = () => {
     if (!S || !S.splash) return;
-    // One splash per score change: the same text with the same score is a repeat.
     const key = S.splash + "|" + (game ? game.ts + "-" + game.os : "");
     if (key === lastSplashKey) return;
     lastSplashKey = key;
@@ -7062,12 +6263,6 @@ ${NOW.show}
     splashTimer = setTimeout(() => n.classList.remove("on"), 3000);
   };
 
-  // ==== The panel's day =======================================================
-  // Home's timeline and the pictures: what the panel does in each part of the
-  // day, worked out from the settings, so a change shows at once. Nothing here
-  // asks the panel for anything; it all comes from the state document.
-  // ---- choices: a dropdown's options as buttons, pictures where they help ---
-  // The dropdown stays, hidden, and does the saving; the buttons press it.
   const choices = [];
   const asButtons = (id, scene) => {
     const sel = $(id);
@@ -7122,7 +6317,6 @@ ${NOW.show}
     }
   };
 
-  // ---- what the pictures show ----------------------------------------------
   const panelPx = () => [64 * ((S && S.panels) || 2), 64 * ((S && S.rows) || 1)];
   const logos = {};  // url -> its picture, once it has loaded
   const logoPic = (l, id, abbr) => {
@@ -7136,7 +6330,6 @@ ${NOW.show}
     return logos[url].complete && logos[url].naturalWidth ? logos[url] : null;
   };
   const cardOnNow = (id) => cardOn(id);
-  // The next game of a favorite: the one that's on, else the soonest.
   const nextGame = () => {
     const list = (S.next || []).filter((n) => n.t && n.t.id && n.oa);
     return list.find((n) => n.s === "IN") || list.filter((n) => n.s === "PRE" && n.kick).sort((a, b) => a.kick - b.kick)[0] || null;
@@ -7149,8 +6342,6 @@ ${NOW.show}
     soccer: { us: 2, them: 1, period: "2ND", clock: "71'", sit: "" },
     volleyball: { us: 2, them: 1, period: "SET 4", clock: "", sit: "18-15" },
   };
-  // Every fact a scene may draw (scenes.js), from the panel's own settings and
-  // its next game; made-up scores where the game hasn't been played.
   const dayFacts = () => {
     const g = game && game.s !== "NOT_FOUND" ? game : null;
     const n = nextGame();
@@ -7197,7 +6388,6 @@ ${NOW.show}
       head: usAbbr + " get ready for " + themAbbr, pic: picSrc && at.place === "between" ? ownPic(picSrc) : null,
     };
   };
-  // The owner's first picture, asked for only when its page is open.
   let ownSeen = null;
   const ownPic = (src) => {
     if (!ownSeen || ownSeen.dataset.src !== src) {
@@ -7217,15 +6407,12 @@ ${NOW.show}
     }
     return shots[page].complete ? shots[page] : null;
   };
-  // A page as a scene, by After the game's name for it.
   const sceneFor = (v) => ({
     scoreboard: ["next", {}], off: ["dark", {}], clock: ["clock", {}], effects: ["effects", {}],
     smartboard: ["shot", { shot: shotOf("Smart board") }], flights: ["shot", { shot: shotOf("Flights") }], weather: ["shot", { shot: shotOf("Weather") }],
   }[v] || ["clock", {}]);
   const AFTER_SAYS = { off: "off", clock: "the clock", smartboard: "the Smart board", effects: "an effect", flights: "planes nearby", weather: "the weather", scoreboard: "your next game" };
   const cardsUp = () => (S.cards || []).filter((c) => c.on && c.ok);
-  // The pictures of one part of the day, in turn: [scene, its own facts, words].
-  // sec, the open section, puts up the picture that section changes.
   const sceneList = (k, sec) => {
     const one = Number(S.celebrate === undefined ? 2 : S.celebrate);
     if (k === "before") {
@@ -7267,8 +6454,6 @@ ${NOW.show}
   let factsNow = {};
   let picsStale = true;
   let picTurn = -1;
-  // The small pictures change every PAGE.turnMs; the big one on a page moves.
-  // Only what's on screen is drawn, and with less motion asked for, one each.
   const drawPics = () => {
     if (!factsNow.us || document.hidden) return;
     const now = performance.now();
@@ -7295,7 +6480,6 @@ ${NOW.show}
   setInterval(() => { if (!dayAt(at.place)) drawPics(); }, 500);
   onRoute.push(() => { picsStale = true; drawPics(); });
 
-  // ---- what each section is set to -----------------------------------------
   const waitWords = (s) => (s < 60 ? s + " seconds" : s === 60 ? "a minute" : Math.round(s / 60) + " minutes");
   const optText = (id) => { const o = $(id).selectedOptions[0]; return o ? o.textContent : ""; };
   const onOf = (keys) => { const has = keys.filter((k) => S[k] !== undefined); return has.filter((k) => S[k]).length + " of " + has.length + " on"; };
@@ -7334,7 +6518,6 @@ ${NOW.show}
     events: () => (S.pregame ? S.pregame + " min heads-up" : S.hook ? "On" : ""),
     look: () => ({ phone: "Like this phone", light: "Light", dark: "Dark" }[look]),
   };
-  // One plain line for each part of the day.
   const DAY_SAYS = {
     before: () => (S.wake ? "The panel turns on " + S.wakelead + " minutes before, and your" : "Your") + " game goes up " + (S.lockon || 15) + " minutes before it starts.",
     game: () => ((S.games || 1) > 1 ? "Up to " + (S.games === 2 ? "two" : "four") + " games at once" : "One game, full screen") + (S.celebrate === 0 ? ", no celebrations." : S.celebrate === 1 ? ", a small flash for a score." : ", with a show for every score."),
@@ -7346,9 +6529,7 @@ ${NOW.show}
     },
     night: () => (!S.night ? "Nothing changes. It stays as bright as in the day." : (S.nightscreen ? "It dims" : "It goes dark") + " from " + clock12(S.nightstart) + " to " + clock12(S.nightend) + "."),
   };
-  // The chips on Home: short enough for two in a row.
   const CHIP = { wake: "Turn on", take: "Game goes up", games: "Games", celebrate: "Celebrations", line: "Bottom line", then: "Then", final: "Final", turns: "Taking turns", pictures: "Pictures", message: "Message", night: "Dark hours" };
-  // Which part of the day it is, by what the panel says it's doing.
   const partNow = () => {
     if (S.night_now === "off" || S.night_now === "dim") return "night";
     const g = game && game.s;
@@ -7370,7 +6551,6 @@ ${NOW.show}
   const secThere = (k) => { const n = secOf(k); return !!n && !n.hidden; };
   const renderDay = () => {
     if (!S) return;
-    // What some firmware doesn't have goes with its row
     $("#picSec").hidden = $("#picOpen").hidden = S.pics === undefined && !libOn();
     $("#pansSec").hidden = $("#pansRow").hidden && $("#teamCard").hidden;
     $("#sec-smart").hidden = !byName["Smart board row 1"];
@@ -7416,16 +6596,12 @@ ${NOW.show}
     renderCheck();
     picsStale = true;
     drawPics();
-    // The settings of the page that's up, one tap from its picture
     const more = $("#pageMore");
     const to = { Weather: "weather", Flights: "flights", Effects: "effects", "Smart board": "smart" }[page];
     more.hidden = !to || !secThere(to);
     if (to) { more.dataset.go = "screens/" + to; setText(more, page + " settings"); }
   };
 
-  // ---- the owner's own list of screens and pictures ------------------------
-  // Its place, for firmware that has one (rots in the state document): what's
-  // up now by the picture of the panel, and the list between games.
   const ROT_NAMES = { scoreboard: "Scoreboard", clock: "Clock", weather: "Weather", flights: "Flights", effects: "Effects", smartboard: "Smart board" };
   const renderRotation = () => {
     const rows = S.rots.slice(S.rots.indexOf("=") + 1).split(",").filter(Boolean).map((r) => r.split("|"));
@@ -7451,9 +6627,6 @@ ${NOW.show}
     });
   };
 
-  // ---- whose problem it is --------------------------------------------------
-  // The words for each cause, in one table. The panel says which it is in
-  // its reason (game.why) and the weather's own reads.
   const TROUBLE = {
     gone: ["The panel isn't answering", "Check that it has power, and that this phone is on the same Wi-Fi."],
     signin: ["This Wi-Fi needs a sign-in", "The panel can't get past a sign-in page. Use a home network or a hotspot."],
@@ -7477,7 +6650,6 @@ ${NOW.show}
   const STEP = { ok: "Working", bad: "Trouble", wait: "Not known" };
   const renderCheck = () => {
     const t = troubleNow();
-    // A panel that's gone has its own line on the board.
     $("#trouble").hidden = !t || t === "gone";
     if (t) { setText($("#troubleName"), TROUBLE[t][0]); setText($("#troubleText"), TROUBLE[t][1]); }
     setText($("#v-check"), t ? TROUBLE[t][0] : "All good");
@@ -7512,8 +6684,6 @@ ${NOW.show}
     }
   };
 
-  // ---- find a setting --------------------------------------------------------
-  // Everything the page has, by its own words and the extra ones in PAGE.
   const findBox = $("#find");
   const FIND_MORE = [
     ["Brightness", "Now", "home", "bright dim light level", () => $("#quickCtls input")],
@@ -7600,7 +6770,6 @@ ${NOW.show}
     if (ev.key === "Escape") findShut();
     if (ev.key === "/" && !ev.target.closest("input, textarea, select") && !keepScreen) { ev.preventDefault(); $("#findOpen").click(); }
   });
-  // ---- a message now --------------------------------------------------------
   const sayShow = (on) => {
     $("#sayCard").hidden = !on;
     $("#sayOpen").setAttribute("aria-expanded", String(on));
@@ -7608,7 +6777,6 @@ ${NOW.show}
   };
   $("#sayOpen").onclick = () => sayShow($("#sayCard").hidden);
 
-  // The Help shape Game Day box's details line, set up with the box below.
   let ideaRefresh = () => {};
   const renderAll = () => {
     ideaRefresh();
@@ -7639,15 +6807,11 @@ ${NOW.show}
     $("#espnData").textContent = size + " in " + reads + (reads === 1 ? " read" : " reads");
   };
 
-  // The health block (components/gameday/health.h). Firmware before it sends
-  // none, and the rows stay hidden.
   const RESTARTS = {
     power: "Power on", restart: "Restart", update: "Update", crash: "Crash", watchdog: "Froze (watchdog)",
     brownout: "Power dip (brownout)", usb: "USB reset",
   };
   const restartName = (k) => RESTARTS[k] || "Other";
-  // The Wi-Fi history (components/gameday/wifi_history.h). Firmware before it
-  // sends none, and the rows stay hidden.
   const WIFI_CAUSES = {
     signal: "signal lost", router: "dropped by the router", password: "sign-in refused",
     roam: "moved to another access point", other: "other",
@@ -7660,13 +6824,11 @@ ${NOW.show}
     if (h < 24) return h + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
     return Math.floor(h / 24) + " d" + (h % 24 ? " " + (h % 24) + " h" : "");
   };
-  // Unix seconds as "Oct 17, 8:01 PM" in the browser's own time.
   const dayTime = (t) => {
     const d = new Date(t * 1000);
     return d.toLocaleDateString([], { month: "short", day: "numeric" }) + ", " +
       d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   };
-  // 2nd, 3rd, 11th, 22nd.
   const ordinal = (n) => {
     const t = n % 100;
     return n + (t >= 11 && t <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
@@ -7683,18 +6845,12 @@ ${NOW.show}
     $("#hEspn").textContent = h.espn == null ? "None yet"
       : (h.espn === 200 ? "OK" : h.espn === 0 ? "No answer" : "HTTP " + h.espn) + ", " + span(h.espn_ago) + " ago";
     const chan = { stable: "stable", beta: "beta" }[h.channel];
-    // The build time comes in Unix seconds; shown in the browser's own time
     const builtText = h.built ? dayTime(h.built) : "";
     $("#hFw").textContent = (h.version || "") + (chan ? " " + chan : "") + (builtText ? ", built " + builtText : "");
-    // When the ticker last started saying an update is ready (update_shown,
-    // Unix seconds, forgotten at a restart), while one waits.
     const shownRow = $("#hNudgeRow");
     shownRow.hidden = !S.update_shown && !fwWaiting;
     $("#hNudge").textContent = S.update_shown ? dayTime(S.update_shown)
       : S.autoupd ? "Not shown: this panel installs updates on its own" : "Not yet since the panel started";
-    // Live here, so they no longer wait on the RSSI and heap sensors, which
-    // are off until someone turns them on in Home Assistant. The Wi-Fi
-    // object, when there is one, fills in the signal.
     if (!S.wifi) signal(h.rssi != null ? h.rssi + " dBm" : "Not connected");
     $("#psram").textContent = h.psram_kb ? Math.round(h.psram_kb) + " KiB" : "";
     renderGuard(h);
@@ -7705,10 +6861,6 @@ ${NOW.show}
     $("#v-diag").textContent = /dBm$/.test(t) ? "Signal " + t : t;
   };
 
-  // The heat and power marks (components/gameday/guard.h): heat is 1 while
-  // the panel shows its thermometer, power "dipped" while it shows the plug
-  // after a brownout restart. The same words as the panel's corner, with a
-  // sentence on what to do; nothing to press.
   const renderGuard = (h) => {
     const hasGuard = h && h.heat != null;
     $("#hTempRow").hidden = !hasGuard || h.temp == null;
@@ -7729,9 +6881,6 @@ ${NOW.show}
       $("#guardText").textContent = "The panel is running hot. Keep it out of direct sun and give it some air behind it.";
     }
   };
-  // The history across the full width (a day at most), newest at the right,
-  // gaps where the panel was off Wi-Fi (a red tick along the bottom). -95 to
-  // -35 dBm bottom to top.
   const drawSpark = (svg, hist, step) => {
     const W = hist.length, H = 48, NS = "http://www.w3.org/2000/svg";
     const y = (v) => (H - 2 - (Math.min(-35, Math.max(-95, v)) + 95) / 60 * (H - 4)).toFixed(1);
@@ -7770,7 +6919,6 @@ ${NOW.show}
       drawSpark($("#wifiSpark"), hist, step);
       $("#wifiFrom").textContent = (hist.length * step >= 86400 ? "24 h" : span(hist.length * step)) + " ago";
     }
-    // Up less than a day (by the history), every drop since start is in the day.
     const day = hist.length > 0 && hist.length * step < 86400;
     const count = day ? w.drops : w.day;
     $("#wifiDrops").textContent = (count || "None") + (count ? (day ? " since start" : " in 24 h") : "");
@@ -7784,29 +6932,17 @@ ${NOW.show}
     $("#wifiLast").textContent = line;
   };
 
-  // After an install the device reboots. The event stream only retries every
-  // 30 seconds, so poll the root page instead and reload as soon as it answers.
   let es = null;
   let streamAt = 0;
   const showRestart = (line) => {
     restart = line;
     renderGone();
   };
-  // Reboot, the resets and the panel picker are on the Device tab; the line is on the board.
   const toBoard = () => {
     go("home", { focus: false });
     $("#board").scrollIntoView({ behavior: "smooth", block: "start" });
   };
-  // want: for a settings change, what the panel's state should read once it
-  // took it (landedAs). The panel answers a set before it saves, and a save
-  // that fails skips the restart, so a panel still up 5 seconds on without it
-  // never took it. One that went down is checked again after the reload.
-  // gaveUp, if given, runs when the page stops waiting without a reload: the
-  // change didn't save, the update didn't install, or five minutes passed.
   const waitForReboot = (fromVersion, line, want, gaveUp) => {
-    // The 5 second read assumes a panel that took the change is down by then:
-    // panel_layout restarts 1 second after the save. A panel still up then,
-    // without the change, never took it.
     const landed = want && Object.keys(want).length ? landedAs(want) : null;
     const started = Date.now();
     let sawDown = false;
@@ -7829,29 +6965,21 @@ ${NOW.show}
     if (es) { es.close(); es = null; }
     setConn(false);
     showRestart(line);
-    // Ask the device which version it runs; reload as soon as that changes.
-    // A connection to a rebooting device can hang, so each probe gets 1.5s.
     const tick = async () => {
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), 1500);
       try {
-        // detail=all carries current_version; the plain state does not
         const r = await fetch("/update/Firmware?detail=all&_=" + Date.now(), { cache: "no-store", signal: ctl.signal });
         if (r.ok) {
           const j = await r.json();
           const changed = j.current_version && fromVersion !== "" && j.current_version !== fromVersion;
           const settled = !String(j.state || "").toUpperCase().includes("INSTALLING");
-          // Once the device has been seen down, a settled answer means it is back.
           if (changed || (sawDown && settled)) {
             if (landed) keepWant(want);
             location.reload();
             return;
           }
           sawInstalling = sawInstalling || !settled;
-          // An install that stops with the panel never down and on the same
-          // version failed (a download or checksum error): say so now. One
-          // that failed before the first look was never seen installing, so
-          // 10 seconds with nothing under way counts too.
           if (landed && !saved && !sawDown && Date.now() - started >= 5000 && (await notSaved())) {
             clearTimeout(timer);
             restart = "";
@@ -7875,7 +7003,6 @@ ${NOW.show}
       } catch (_) { sawDown = true; }
       clearTimeout(timer);
       if (Date.now() - started < 5 * 60 * 1000) { setTimeout(tick, 2000); return; }
-      // Not back in five minutes: stop saying it's restarting and listen again.
       installing = false;
       restart = "";
       renderGone();
@@ -7884,11 +7011,6 @@ ${NOW.show}
     };
     setTimeout(tick, 3000);
   };
-  // Both resets blank the saved network, so the panel comes back as its own
-  // setup hotspot. Stop the stream and the state reads, and ask quietly every
-  // 5 s instead: once the app has put it back on this Wi-Fi, the page reloads,
-  // and on a factory-reset panel that first read opens setup. An answer only
-  // counts after one that failed, so the panel still going down can't trigger it.
   const intoSetup = (why) => {
     stopped = true;
     if (es) { es.close(); es = null; }
@@ -7914,12 +7036,6 @@ ${NOW.show}
     setTimeout(probe, 5000);
   };
 
-  // ---- check for updates -----------------------------------------------------
-  // The device only sends a state event when the result changes, so "no update"
-  // after a check would look like nothing happened. Ask for the result directly.
-  // A check that fails leaves the update entity on its last answer, so how the
-  // check went comes from the state: update_check is "checking", then "failed"
-  // or gone. The panel gives up on one after a minute (auto_update.h).
   const UNREACHED = "Could not reach the update server. Try again in a minute.";
   const updateCheck = async () => {
     const until = Date.now() + 70000;
@@ -7952,15 +7068,11 @@ ${NOW.show}
       const how = await updateCheck();
       checking = false;
       if (S) { S.update_check = how; D.update_check = how; }
-      // detail=all carries current_version; the plain state does not
       const j = await fetchIn("/update/Firmware?detail=all&_=" + Date.now(), { cache: "no-store" },
         async (r) => (r.ok ? r.json() : null));
       if (j && uid) {
         onState(Object.assign({ id: uid }, j));
         const st = String(j.state || "").toUpperCase();
-        // The firmware row shows the result; only shout when there is something to do
-        // A panel ahead of the release (a beta, or a build of its own) is offered
-        // the older version too; the firmware row says it's ahead.
         if (how === "failed") toast(UNREACHED);
         else if (st.includes("AVAILABLE") && isNewer(j.value, j.current_version) !== false) toast("Update available: v" + j.value);
         else if (st.includes("INSTALLING")) { /* the install is running; nothing to say */ }
@@ -7978,8 +7090,6 @@ ${NOW.show}
     btn.disabled = false;
   };
 
-  // State events carry the update state but not current_version; fetch the
-  // full detail whenever the state changes so the box shows the running version.
   let fwDetailInflight = false;
   const refreshFirmwareDetail = async (id) => {
     if (fwDetailInflight) return;
@@ -7995,11 +7105,6 @@ ${NOW.show}
     fwDetailInflight = false;
   };
 
-  // true if a is newer than b, false if older, null if either is unreadable.
-  // A beta's build number ("2026.10.0-beta.812") counts as a fourth part, as
-  // in the firmware (auto_update.h), so a beta is newer than its plain number.
-  // As auto_update.h's version_newer: a beta carries the next release's
-  // number, so the release is newer than its own betas.
   const isNewer = (a, b) => {
     const parse = (v) => {
       const [num, build] = String(v || "").replace(/^v/, "").split("-beta.");
@@ -8012,9 +7117,6 @@ ${NOW.show}
     return pa.beta && pa.build > pb.build;
   };
 
-  // ---- firmware update -----------------------------------------------------
-  // The manifest carries a one-line summary; the release on GitHub has the
-  // real bullet list. Fetch that from the browser and fall back to the summary.
   const notesCache = {};
   const bulletsFrom = (text) => String(text || "").split(/\r?\n/).filter((l) => l.startsWith("- ")).map((l) => l.slice(2).trim());
   const renderNotes = (host, tag, summary) => {
@@ -8024,7 +7126,6 @@ ${NOW.show}
       list.innerHTML = "";
       items.forEach((t) => list.appendChild(el("li", null, t)));
     };
-    // Summary first so something shows right away; the manifest joins the bullets with " | ".
     const quick = String(summary || "").split(" | ").map((t) => t.trim()).filter(Boolean);
     if (quick.length) fill(quick);
     if (!tag) return;
@@ -8037,8 +7138,6 @@ ${NOW.show}
       })
       .catch(() => {});
   };
-  // A release has its own section on the site's changelog, in owner words; a
-  // beta has none, so it keeps the manifest's link to its commit.
   const notesLink = (u) =>
     /^\d+(\.\d+)+$/.test(String(u.value || "")) ? "https://install.gameday-scoreboard.com/changelog/#v" + u.value : u.release_url;
   let installing = false;
@@ -8048,7 +7147,6 @@ ${NOW.show}
   let fwImportant = false;  // S.update_important as it last drew it
   let fwWaiting = false;    // the box offers Install: a newer release is out
   let fwStateVer = "";      // S.version as it last drew
-  // Diagnostics' ticker row shows while a release waits, so it follows the box.
   const renderUpdate = (u) => {
     const was = fwWaiting;
     drawUpdate(u);
@@ -8060,9 +7158,6 @@ ${NOW.show}
     box.classList.remove("important");
     fwWaiting = false;
     fwStateVer = (S && S.version) || "";
-    // The update entity has no current_version until its first check, up to
-    // a few minutes after a restart (update_interval: never); the state's
-    // version ("v2026.12.1") is the same build's number.
     const curVer = u.current_version || fwStateVer.replace(/^v/, "");
     const cur = curVer ? "v" + curVer : "";
     const latest = u.value ? "v" + u.value : "";
@@ -8082,12 +7177,9 @@ ${NOW.show}
       $("#fwText").textContent = "Installing " + (latest || "update");
       sub.textContent = "Keep the panel powered. It reboots when done and this page reconnects.";
     } else if (st.includes("AVAILABLE") && isNewer(u.value, curVer) === false) {
-      // The device offers any different version; a lower one is a downgrade.
       $("#fwText").textContent = "You're ahead of the latest release, " + cur;
       sub.textContent = "The newest published version is " + latest + ". Nothing to install.";
     } else if (st.includes("AVAILABLE")) {
-      // The panel rolled back from this very version (a crash in its first
-      // minute); it won't install it on its own again, but Install still tries.
       const failed = !!(S && S.update_failed && S.update_failed === u.value);
       const nightly = S && S.autoupd ? " It installs on its own between 3 and 5 AM." : "";
       fwWaiting = true;
@@ -8095,8 +7187,6 @@ ${NOW.show}
         $("#fwText").textContent = "The update to " + latest + " didn't take and the panel went back to " + (cur || "its old version");
         sub.textContent = "Install tries it again." + (S.autoupd ? " It won't install this one on its own." : "");
       } else if (fwImportant) {
-        // The release is marked important (its summary starts with
-        // "Important:"): it fixes something broken, so the box says so.
         box.classList.add("important");
         $("#fwText").textContent = "Important update: " + latest;
         sub.textContent = "It fixes something broken, so install it when you can." + (cur ? " You have " + cur + "." : "") + nightly;
@@ -8140,10 +7230,6 @@ ${NOW.show}
     }
   };
 
-  // ---- saved Wi-Fi networks ---------------------------------------------
-  // GET /gameday/wifi lists the networks the panel remembers, names only, in
-  // the order it tries them. Firmware without the list answers 404 and the
-  // section stays hidden.
   let netsDoc = { networks: [], max: 5 };  // the last list the panel gave
   const renderNetworks = (j) => {
     netsDoc = j;
@@ -8157,9 +7243,6 @@ ${NOW.show}
       else if (i === 0) label.appendChild(el("small", null, "Tried first"));
       row.appendChild(label);
       const b = el("button", "btn danger", "Forget");
-      // Forgetting the network the panel is on moves it to the others now,
-      // the top one first. The only one stays: the panel always keeps a
-      // network to join, so it saves that one again when it next joins.
       const others = nets.filter((o) => o !== n);
       const next = others.length ? others[0].ssid : "";
       b.onclick = async () => {
@@ -8194,8 +7277,6 @@ ${NOW.show}
     $("#v-wifi").textContent = nets.length ? nets.length + " saved" : "None saved";
     $("#netsCard").hidden = false;
   };
-  // Only firmware without the list (404) hides the card. Another failure
-  // leaves it as it was, and asks again while tries last.
   const loadNetworks = async (tries = 0) => {
     try {
       const r = await fetch("/gameday/wifi?_=" + Date.now(), { cache: "no-store" });
@@ -8207,11 +7288,6 @@ ${NOW.show}
     }
   };
 
-  // Add network saves a name and password without joining it (POST
-  // ssid=&password=, a form body so the password stays out of the address).
-  // The panel then scans; when it can see the network, the page offers to
-  // switch to it now (POST switch=). The panel goes back to the network it
-  // was on if it can't join in 30 s, and GET then names it as failed.
   const netMsg = (t) => {
     const m = $("#netMsg");
     m.textContent = t || "";
@@ -8230,9 +7306,6 @@ ${NOW.show}
   };
   const nap = (ms) => new Promise((r) => setTimeout(r, ms));
   const bytes = (s) => new TextEncoder().encode(s).length;
-  // After a forget that moves the panel, it's off Wi-Fi a few seconds and
-  // lists no network as connected until it joins the next. Ask again until
-  // one is, so Connected shows and the next Forget warns about the right one.
   let moveRun = 0;  // a newer forget ends the one before
   const followMove = async () => {
     const run = ++moveRun;
@@ -8248,21 +7321,12 @@ ${NOW.show}
       if (run !== moveRun) return;
     }
   };
-  // Networks nearby: opening the form asks the panel to scan (POST scan=1,
-  // about 4 s, the panel stays on its network) and lists what GET then names
-  // under "nearby", strongest first. Tapping one fills in the name. The
-  // network the panel is on is left out: adding it again does nothing.
   const scanMsg = (t) => {
     const m = $("#netScanMsg");
     m.textContent = t || "";
     m.hidden = !t;
   };
-  // The same line as the Wi-Fi card's: weak below -75 dBm.
   const signalWord = (rssi) => (rssi >= -60 ? "Strong" : rssi >= -75 ? "Good" : "Weak");
-  // The name as typed loses spaces at its ends; one picked from the nearby
-  // list, or the same as a saved one, keeps them, since a network's name can
-  // start or end with a space and the panel needs it exactly. A pick stays
-  // exact after Look again misses that network.
   let netPicked = "";  // the name last tapped in Networks nearby, this form
   const netNameValue = () => {
     const raw = $("#netName").value;
@@ -8357,8 +7421,6 @@ ${NOW.show}
     } catch (_) {}
     if (!r || !r.ok) return netMsg("The panel can't switch to " + ssid + " right now. It's still on " + home + ".");
     netMsg("Switching to " + ssid + ". The panel shows Joining while it tries.");
-    // The panel is off Wi-Fi for a few seconds at least, longer when the new
-    // network doesn't work. Ask until it answers with how it went.
     const until = Date.now() + 90000;
     await nap(5000);
     while (Date.now() < until) {
@@ -8380,8 +7442,6 @@ ${NOW.show}
     netMsg("This page can't reach the panel. If your phone isn't on " + ssid + ", join it, then open the panel's address again.");
   };
 
-  // After a save: wait for the panel's scan (about 4 s), then offer the
-  // switch when the network is in range.
   const offerSwitch = async (ssid) => {
     let j = null;
     for (let i = 0; i < 8; i++) {
@@ -8436,36 +7496,21 @@ ${NOW.show}
     offerSwitch(ssid);
   };
 
-  // ---- first-run setup: Quick start and Make it yours -------------------------
-  // A screen at a time over the page. It opens by itself while the state's
-  // setup is false (no mode or team picked yet), and from Run setup on the
-  // Device tab after that. Every choice goes to the panel as it is made,
-  // through the same set keys the tabs use; Skip changes nothing and moves on.
-  // The iPhone and Android apps show the same screens, wording and order.
   const WIZ_PATHS = { quick: ["N", "H", "S", "P"], yours: ["N", "Y1", "H", "Y2", "Y3", "Y4", "P"], more: ["Y1", "Y2", "Y3", "Y4", "P"] };
   const WIZ_NAMES = { quick: "Quick start", yours: "Make it yours", more: "Make it yours" };
-  // A panel built at home (the state's built is "") is asked its size first,
-  // on both paths. A ready-made unit says the size the bench wrote, and
-  // firmware from before it sends no built at all: neither is asked.
   const askSize = () => !!S && S.built === "";
-  // The size the panel runs at now, as a set value: "2", "1", "4" or "2x2".
   const sizeNow = () => (S && (S.rows || 1) > 1 ? S.panels + "x" + S.rows : String(S ? S.panels : ""));
   const wizList = (path) => {
     const list = WIZ_PATHS[path];
     if (!list) return null;
     return askSize() && path !== "more" ? ["Z"].concat(list) : list;
   };
-  // The sizes the size screen offers, as Panel size's set values, drawn to
-  // scale: a module is 18 by 18 in a 96 by 48 picture, and a line marks
-  // where two 128x64 panels meet.
   const SIZES = [
     { v: "2", name: "128x64", box: [12, 6, 72, 36] },
     { v: "1", name: "64x64", box: [30, 6, 36, 36] },
     { v: "4", name: "256x64", box: [4, 14, 88, 22], line: [48, 14, 48, 36] },
     { v: "2x2", name: "128x128", box: [26, 2, 44, 44], line: [26, 24, 70, 24] },
   ];
-  // Setup carries on where it was after the size screen's restart, which
-  // reloads this page. Kept for this tab only, and only for 10 minutes.
   const RESUME_KEY = "wizResume";
   const saveResume = (path, i) => {
     try { sessionStorage.setItem(RESUME_KEY, JSON.stringify({ path, i, at: Date.now() })); } catch (_) {}
@@ -8479,8 +7524,6 @@ ${NOW.show}
     } catch (_) {}
     return null;
   };
-  // The four setups of What's this panel for, and of Between games under
-  // another name. set: exactly the keys each sends.
   const SETUPS = [
     { k: "teams", name: "My teams", about: "Your teams' games, and their next game in between.",
       between: "A countdown to the next game", team: true, set: { mode: 4, wake: 0, after: "scoreboard" } },
@@ -8491,7 +7534,6 @@ ${NOW.show}
     { k: "clock", name: "Clock and scores", about: "A clock most of the time. Your teams' games take the panel while they're on.",
       between: "A clock", team: true, set: { mode: 4, cards: "clock:1,next:0" } },
   ];
-  // Where is this scoreboard: one tap names the panel, or type another.
   const NICK_PICKS = ["Living room", "Office", "Game room", "Garage", "Bar"];
   const BETWEEN_ORDER = ["every", "teams", "clock", "gameday"];
   const PRO = ["nfl", "mlb", "nba", "wnba", "nhl", "mls", "epl", "nwsl"];
@@ -8500,23 +7542,14 @@ ${NOW.show}
   let wizAutoSeen = false; // the first state read decided whether it opens by itself
   const cardOn = (id) => !!((S.cards || []).find((c) => c.id === id) || {}).on;
   const lightId = () => Object.keys(ents).find((id) => domainOf(ents[id]) === "light");
-  // The setup the panel runs now, for Between games when What's this panel
-  // for wasn't on the way. A panel with no team picked shows live games.
   const setupNow = () => {
     if (isLive(String(S.mode || 0)) || !realFavKeys().length) return "every";
     if (S.wake && S.after === "off") return "gameday";
     if (cardOn("clock") && !cardOn("next")) return "clock";
     return "teams";
   };
-  // What Game days only and Clock and scores turned on in an earlier run, as
-  // the setting that undoes it: left on, the panel goes dark between games, or
-  // shows a clock for the countdown, whatever is picked now. The Clock card
-  // stays on, as on a new panel.
   const setupLeft = () => Object.assign({}, S.wake && S.after === "off" ? { wake: 0, after: "scoreboard" } : null,
     cardOn("clock") && !cardOn("next") ? { cards: "next:1" } : null);
-  // A setup other than the one the panel ran undoes those. A second one picked
-  // in the same run also puts back what the first one set and it doesn't, as
-  // it was when the walkthrough opened.
   const applySetup = (k, w = wiz) => {
     const to = SETUPS.find((s) => s.k === k);
     const params = {};
@@ -8527,17 +7560,12 @@ ${NOW.show}
     Object.assign(params, to.set);
     const was = w.applied;
     w.setup = w.applied = k;
-    // One the panel never got isn't applied, so Next sends it again.
     const sent = setGD(params).then((ok) => {
       if (!ok && w.applied === k) w.applied = was;
       return ok;
     });
     w.sending = { k, sent };
   };
-  // Next sends the marked setup unless the panel has it. A Next tapped before
-  // the panel answered the pick sends it again once the panel says it never
-  // got it, though the walkthrough has moved on (or closed), unless another
-  // setup was picked or another walkthrough opened in the meantime.
   const setupNext = () => {
     const w = wiz;
     if (w.setup !== w.applied) return applySetup(w.setup);
@@ -8547,8 +7575,6 @@ ${NOW.show}
       if (!ok && w.setup === s.k && w.applied !== s.k && (!wiz || wiz === w)) applySetup(s.k, w);
     });
   };
-  // onPick can return its post's answer: one the panel never got puts the mark
-  // back on the last choice it has.
   const wizSeg = (label, opts, cur, onPick) => {
     let had = cur;
     const box = el("div", "wizq");
@@ -8589,8 +7615,6 @@ ${NOW.show}
     const show = () => (val.textContent = Math.round((r.value - 1) / 254 * 100) + "%");
     show();
     r.oninput = show;
-    // A level the panel didn't take goes back to the last one it did (an
-    // onSet that answers false; Brightness answers nothing and sends again).
     let known = r.value;
     r.onchange = async () => {
       const v = r.value;
@@ -8601,10 +7625,6 @@ ${NOW.show}
     row.append(l, r, val);
     return row;
   };
-  // The panel's brightness, live: the same light the Home tab's slider moves.
-  // It follows the finger: each move goes as soon as the one before it is
-  // answered, the latest value only, so the light keeps up without a queue
-  // of stale levels, and the panel's setup screen shows each one.
   const brightnessRow = () => {
     const e = ents[lightId()] || {};
     let want = null;
@@ -8619,8 +7639,6 @@ ${NOW.show}
         want = null;
         if (level === sent) continue;
         sent = level;
-        // Read at the move: the event stream may have named the light since.
-        // A post that failed leaves nothing sent, so the release tries again.
         if (lightId()) { if (!(await post(lightId(), "turn_on", { brightness: level }))) sent = null; }
         else { sent = null; toast("The panel hasn't said its brightness yet. Try again in a moment."); }
       }
@@ -8635,22 +7653,11 @@ ${NOW.show}
     };
     return row;
   };
-  // The panel's setup screen (walk=1) is up while the walkthrough is open, so
-  // the panel answers each choice; walk=0 hands the panel back. In the
-  // settings posts' queue, so it lands before the choices after it. Firmware
-  // from before the key answers 400 and the walkthrough carries on as it was.
   let walkOn = false;
   const walkPost = (on) => {
     walkOn = on;
     setQueue = setQueue.then(() => fetchIn("/gameday/set?walk=" + (on ? 1 : 0), { method: "POST" }).catch(() => {}));
   };
-  // Where's home on the panel's setup screen says how many home teams Add
-  // all offers (hometeams=), the same number as the button, so the panel and
-  // the page never disagree. Sent when the number changes, and 0 only when
-  // the town has no home teams at all: once Add all has put them on (or the
-  // owner's leagues leave them all out) the panel keeps its last number, and
-  // after an add it shows the team row anyway. Firmware from before the key
-  // answers 400 and nothing changes.
   const homeCount = (n) => {
     if (!walkOn || wiz.homeN === n) return;
     wiz.homeN = n;
@@ -8664,9 +7671,6 @@ ${NOW.show}
   };
   const upFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const possessive = (s) => s + (/s$/.test(s) ? "'" : "'s");
-  // What the panel does from now on, in a sentence or two, from the panel's
-  // own settings: "Showing live NFL and NBA games. The Dallas Cowboys take
-  // over at kickoff."
   const wizSentence = () => {
     const who = teamWord();
     const mode = String(S.mode || 0);
@@ -8686,18 +7690,14 @@ ${NOW.show}
     if (S.night) s += (S.nightscreen ? " Dimmed" : " Dark") + " from " + clock12(S.nightstart) + " to " + clock12(S.nightend) + ".";
     return s;
   };
-  // The favorites' next games, soonest first, up to five.
   const weekRows = () => (S.next || [])
     .filter((n) => n.t && n.t.id && (n.s === "PRE" || n.s === "IN") && n.kick)
     .sort((a, b) => a.kick - b.kick).slice(0, 5);
-  // "On your panel now: DAL 21, PHI 17, 3rd quarter"
   const nowLine = () => {
     const g = S && S.game;
     if (!g || g.s !== "IN") return "No games on right now";
     return "On your panel now: " + g.ta + " " + g.ts + ", " + g.oa + " " + g.os + (g.detail ? ", " + g.detail : "");
   };
-  // Every live choice redraws here from S; a screen's controls are built once
-  // when it opens, so a state read never takes the focus away.
   const wizRefresh = () => {
     if (!wiz || !S) return;
     const scr = wizList(wiz.path) ? wizList(wiz.path)[wiz.i] : "W";
@@ -8749,13 +7749,7 @@ ${NOW.show}
       }
     }
   };
-  // ---- Where's home: the home teams table (firmware/web/home_teams.json,
-  // bundled as HOME with homeMetro and homeColleges by scripts/build_web.py).
-  // The town's place, as the panel's geocoder found it, gives the point and
-  // the state: "Coppell, Texas".
   const haveHome = () => typeof HOME !== "undefined" && typeof homeMetro === "function";
-  // Months each league plays, 1 to 12, roughly: Add all puts the leagues in
-  // season first, since the favorites' order is their priority.
   const SEASON = {
     nfl: [9, 10, 11, 12, 1, 2], ncaa: [8, 9, 10, 11, 12, 1], mlb: [3, 4, 5, 6, 7, 8, 9, 10], nba: [10, 11, 12, 1, 2, 3, 4, 5, 6],
     wnba: [5, 6, 7, 8, 9, 10], nhl: [10, 11, 12, 1, 2, 3, 4, 5, 6], mls: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
@@ -8770,9 +7764,6 @@ ${NOW.show}
     const region = wx.place.split(",").pop().trim();
     return { metro, colleges: homeColleges(region) || (metro ? homeColleges(metro.region) : null) };
   };
-  // A college is one school with a team in each college league it plays; a
-  // tap adds one of them: the first in a league What you watch kept, else its
-  // first (football, where it plays football).
   const collegePick = (c) => {
     const known = c.teams.filter((k) => teamByKey(k));
     return (wiz.kind && known.find((k) => wiz.watch.includes(k.split(":")[0]))) || known[0] || "";
@@ -8797,8 +7788,6 @@ ${NOW.show}
     postFavs(favKeys.concat(add));
     return add.length;
   };
-  // Starter playlists, one per league among the favorites: that league's live
-  // games, with its favorites taking over (lists=NFL=nfl:6,@lg:nfl).
   const starterChips = (host) => {
     const leagues = [...new Set(realFavKeys().map((k) => k.split(":")[0]))];
     if (!leagues.length || S.lists === undefined) return;
@@ -8824,7 +7813,6 @@ ${NOW.show}
     host.appendChild(chips);
     host.appendChild(el("p", "hint", "Every live game in that league, your teams taking over. Play one from Playing on the Home tab."));
   };
-  // Drawn again only when what it offers changes, so a tap keeps its focus.
   const renderHome = () => {
     const host = $("#wizHome");
     if (!host) return;
@@ -8842,7 +7830,6 @@ ${NOW.show}
       const box = el("div", "wizpro");
       box.appendChild(el("div", "sub", "Home teams, " + metro.name));
       const row = el("div", "wizlogos");
-      // Ticked to start, except a team in a league What you watch left out.
       if (!wiz.homeOff || wiz.homeFor !== metro.name + wiz.watch) {
         wiz.homeFor = metro.name + wiz.watch;
         wiz.homeOff = pro.filter((k) => wiz.kind && !wiz.watch.includes(k.split(":")[0]));
@@ -8908,23 +7895,12 @@ ${NOW.show}
       }
       parts.push(box);
     }
-    // College first for someone who watches college, under the pros otherwise.
     if (wiz.kind === "college") parts.reverse();
     for (const p of parts) host.appendChild(p);
     if (!parts.length) host.appendChild(el("p", "hint", "No home teams near " + (S.wx.place || S.town) + ". Search for your teams below."));
     if (!pro.length) homeCount(0);
     starterChips(host);
   };
-  // The payoff (walk=2): the panel's You're all set, ALL SET with every
-  // team's logo, then the next game, then its own screen, the setup screen
-  // going by itself. In the settings posts' queue, after the choices made
-  // before it. Firmware from before it answers 400: the setup screen goes
-  // (walk=0) and the payoff is the celebration it had (celebnow=, a do-once
-  // key): the first favorite's score show in its colors, or the panel's own
-  // with no favorite, nothing when Celebrations is off. The panel refuses one
-  // while a game is live or the screen is dark or on another page (409), and
-  // firmware from before that key doesn't know it (400): either way the
-  // walkthrough says nothing.
   const payoff = () => {
     walkOn = false;
     const celeb = S.celebrate === 0 ? "" : "/gameday/set?celebnow=" + encodeURIComponent(realFavKeys()[0] || "panel");
@@ -8957,10 +7933,6 @@ ${NOW.show}
         body.appendChild(el("p", "hint", "Either way, everything can be changed later, and this setup can be run again from Setup on the Device tab."));
       },
     },
-    // A panel built at home: which panels it drives. Nothing is picked to
-    // start, so Next waits for a tap; Skip keeps the size it runs at. Next
-    // with another size restarts the panel at it, and setup goes on at the
-    // next screen once the page is back.
     Z: {
       title: "Which panels does it drive?",
       build: (body) => {
@@ -9019,11 +7991,8 @@ ${NOW.show}
             toast("The panel didn't take the size. Try again.");
             return;
           }
-          // The restart reloads this page; setup opens again at the screen after this one.
           saveResume(path, i + 1);
           $("#wizSizeLine").textContent = "Restarting as " + z.name + ". Setup goes on when the panel is back, in about 10 seconds.";
-          // The size is read back: a save that failed, or a panel not back in
-          // five minutes, leaves this screen as it was to try again.
           waitForReboot("", "Restarting as " + z.name + ". This page reconnects when the panel is back.", { panels: z.v }, () => {
             takeResume();
             if (!here()) return;
@@ -9041,7 +8010,6 @@ ${NOW.show}
         const box = el("input");
         Object.assign(box, { type: "text", id: "wizNick", className: "field", placeholder: "Basement", autocomplete: "off", value: S.nick || "" });
         box.enterKeyHint = "next";
-        // A tap names the panel at once; a typed name goes with Next.
         const seg = wizSeg("Pick one", NICK_PICKS.map((n) => [n, n]), S.nick || "", (v) => {
           box.value = v;
           wizNick();
@@ -9093,13 +8061,11 @@ ${NOW.show}
         acts.appendChild(search);
         body.appendChild(acts);
       },
-      // A city typed and not looked up yet goes with Next.
       next: () => wizTown(),
     },
     S: {
       title: "What's this panel for?",
       build: (body) => {
-        // Marked until one is picked: My teams with a team picked, Every game without.
         if (!wiz.applied) wiz.setup = realFavKeys().length ? "teams" : "every";
         body.appendChild(setupCards(SETUPS.map((s) => s.k), (s) => [s.name, s.about]));
         body.appendChild(brightnessRow());
@@ -9194,7 +8160,6 @@ ${NOW.show}
     Y3: {
       title: "Between games",
       build: (body) => {
-        // The one picked on What's this panel for, else what the panel runs now.
         if (!wiz.applied) wiz.setup = setupNow();
         body.appendChild(el("p", "wizask", "When your teams aren't playing, show what?"));
         body.appendChild(setupCards(BETWEEN_ORDER, (s) => [s.between, ""]));
@@ -9212,8 +8177,6 @@ ${NOW.show}
     P: {
       title: "You're all set",
       build: (body) => {
-        // Once a path: Back and Next again don't play it twice, and only
-        // hand the panel back.
         if (wiz.played !== wiz.path) {
           wiz.played = wiz.path;
           payoff();
@@ -9241,8 +8204,6 @@ ${NOW.show}
       },
     },
   };
-  // The four setups as cards, one marked. One that needs a team, with none
-  // picked, says so and goes back to Where's home.
   const setupCards = (keys, words) => {
     const box = el("div", "wizcards");
     box.setAttribute("role", "radiogroup");
@@ -9273,7 +8234,6 @@ ${NOW.show}
     draw();
     return box;
   };
-  // The box as the name, cleared too, unless it's the name already.
   const wizNick = () => {
     const input = $("#wizNick");
     if (!input) return;
@@ -9287,8 +8247,6 @@ ${NOW.show}
     const input = $("#wizTown");
     const v = input ? input.value.trim() : "";
     if (!v || v === S.town) return;
-    // The town alone: the Weather card's switch stays as it was. Its home
-    // teams count goes to the panel again once the panel has found it.
     wiz.homeN = undefined;
     setGD({ town: v, wxon: S.wxon ? 1 : 0 });
   };
@@ -9302,16 +8260,12 @@ ${NOW.show}
     $("#wizTitle").textContent = def.title;
     const body = $("#wizBody");
     body.innerHTML = "";
-    // Each screen keeps the panel's setup screen up (it gives up 2 minutes
-    // after the last post); You're all set plays the panel's payoff, after
-    // which the panel takes its screen back by itself.
     if (scr !== "P") walkPost(true);
     def.build(body);
     $("#wizBack").hidden = scr === "W";
     $("#wizStep").textContent = list ? WIZ_NAMES[path] + " · " + (i + 1) + " of " + list.length : "";
     $("#wizNext").hidden = scr === "W";
     $("#wizNext").textContent = scr === "P" ? "Done" : "Next";
-    // The size screen's Next waits for a tap on a size.
     $("#wizNext").disabled = scr === "Z";
     $("#wizSkip").disabled = false;
     $("#wizSkip").hidden = scr === "P";
@@ -9323,8 +8277,6 @@ ${NOW.show}
   const wizOpen = (path = "", i = 0) => {
     if (!S) return;
     wiz = {
-      // kind and watch: What you watch's answer and the leagues it kept. The
-      // state can't say: a panel with no team picked lists every league.
       path: "", i: 0, setup: "", applied: "", kind: "", watch: [],
       was: setupNow(), left: setupLeft(),
       before: { mode: S.mode, wake: S.wake ? 1 : 0, after: S.after, favtake: S.favtake ? 1 : 0,
@@ -9345,7 +8297,6 @@ ${NOW.show}
     if (!list) return wizClose();
     if (run) {
       const def = SCREENS[list[wiz.i]];
-      // A next that answers false keeps the walkthrough where it is.
       if (def.next && def.next() === false) return;
     }
     if (wiz.i + 1 >= list.length) return wizClose();
@@ -9360,7 +8311,6 @@ ${NOW.show}
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && wiz && !$("#modal").classList.contains("open")) wizClose();
   });
-  // Opens by itself once, at the first state read, on a panel not set up yet.
   const renderWizard = () => {
     if (!S) return;
     if (!wizAutoSeen) {
@@ -9372,12 +8322,7 @@ ${NOW.show}
     wizRefresh();
   };
 
-  // ---- event stream ------------------------------------------------------
   const onState = (e) => {
-    // An entity's first event on each stream lists it whole, with its name
-    // (ESPHome's detail=all); a change after that carries only its state.
-    // The page reads the state document as the stream opens, so the first
-    // look at the board needs no read of its own.
     const first = e.name !== undefined && (stateInflight || (!!D && D.mode !== undefined));
     const was = ents[e.id] ? ents[e.id].state + "\n" + ents[e.id].value : "";
     ents[e.id] = Object.assign(ents[e.id] || {}, e);
@@ -9389,32 +8334,18 @@ ${NOW.show}
       built[e.id].update(ents[e.id]);
       if (def.onValue) def.onValue(ents[e.id].value);
     }
-    // Effect too: the board names the effect playing, and a playlist moves it on.
     if (name === "Select Page" || name === "Effect" || /^Smart board row [1-4]$/.test(name || "")) { renderPage(); renderDay(); }
-    // The Effects buttons' Change controls list these entities' options.
     if ((name === "Effect" || name === "Effect Palette") && S) renderRemote();
     switch (name) {
-      // Sent on every board update: re-read the state document. Its value is
-      // Home Assistant's shorter line, so the ticker and last play come from there.
       case "Game Status": if (!first) scheduleState(150, false); break;
-      // The panel publishes it whenever an effect playlist starts or stops
-      // (a hand pick, Showing leaving Effects): re-read which one plays.
       case "Effect playlist": if (!first && S && S.fxlists !== undefined) scheduleState(150, false); break;
-      // Flights reads only while it is up: re-read whether it is.
-      // So does F1.
       case "Select Page": if (!first && S && (S.fl || S.f1)) scheduleState(500, false); break;
-      // The detail (current_version, the notes) is read when the stream
-      // lists the update and when its state or the version offered changes.
-      // An install sends the same state with each step of its progress, and
-      // that needs no read.
       case "Firmware":
         renderUpdate(ents[e.id]);
         if (e.name !== undefined || was !== e.state + "\n" + e.value) refreshFirmwareDetail(e.id);
         break;
       case "WizMote Status": {
         $("#wizStatus").textContent = e.value || "";
-        // While the panel listens the status says Listening whether or not a
-        // remote is paired, so paired keeps its last value until it ends.
         const listening = /^Listening/.test(e.value || "");
         const paired = listening ? remotePaired : /^Paired/.test(e.value || "");
         remoteKnown = true;
@@ -9436,11 +8367,6 @@ ${NOW.show}
     }
   };
 
-  // ---- Help shape Game Day ---------------------------------------------------
-  // One box for ideas, sent from this browser straight to the Ideas hub, which
-  // takes posts from any address (the panel only serves this page). The link
-  // shows only while the hub answers that it's open: no answer, no link. The
-  // hub owns the About list. A send that gets no answer keeps the words.
   const IDEAS = "https://ideas.gameday-scoreboard.com/v1/";
   const ideasFetch = async (path, init, ms) => {
     const ctl = new AbortController();
@@ -9454,7 +8380,6 @@ ${NOW.show}
       clearTimeout(t);
     }
   };
-  // Exactly what "Include my panel details" sends: never the Wi-Fi name or a place.
   const ideaDetails = () => {
     const d = { app: "device" };
     const fw = String((S && S.version) || "").replace(/^v/, "");
@@ -9462,7 +8387,6 @@ ${NOW.show}
     if (S && S.board) d.board = String(S.board);
     return d;
   };
-  // What the line shows is what Send sends.
   let ideaShown = null;
   const showIdeaDetails = () => {
     const d = ideaDetails();
@@ -9498,7 +8422,6 @@ ${NOW.show}
     $("#ideaAboutRow").hidden = !ideaAboutLoaded;
   };
   const closeIdeas = () => $("#ideasModal").classList.remove("open");
-  // The panel's state can arrive after the box opens: the line follows it.
   ideaRefresh = () => { if ($("#ideasModal").classList.contains("open")) showIdeaDetails(); };
   $("#ideasOpen").onclick = (ev) => {
     ev.preventDefault();
@@ -9545,21 +8468,12 @@ ${NOW.show}
   };
   ideasFetch("status", null, 8000).then((r) => { $("#ideasLink").hidden = !(r && r.open === true); });
 
-  // ---- Report a problem ------------------------------------------------------
-  // The panel's GET /gameday/report (components/gameday/report_page.cpp), read
-  // when the box opens, shown in full, and sent from this browser to the help
-  // desk only when the owner presses Send. The panel never sends it. Unticked,
-  // Include recent log leaves the report's log object out, and the facts and
-  // the raw view follow: what they show is what Send sends.
   const REPORT_TO = "https://support.gameday-scoreboard.com/report";
   const REPORT_EMAIL = /^[^\s@<>()",;]+@[^\s@<>()",;]+\.[a-z]{2,}$/i;
   const BOARD_NAMES = { moonhub75: "MoonHub75", "moonhub75-2panel": "MoonHub75", waveshare: "Waveshare", scoreboard75: "Game Day Scoreboard controller" };
-  // ESPHome's log levels, as the report's log.level number
   const LOG_LEVELS = ["none", "errors only", "warnings", "info", "config", "debug", "verbose", "very verbose"];
   let reportDoc = null;
   let reportRead = 0;
-  // A send's outcome, kept when the box was closed before it came, for the
-  // next open; and whether a send is still out.
   let reportLast = "";
   let reportSending = false;
   const reportBody = () => {
@@ -9567,8 +8481,6 @@ ${NOW.show}
     if (!$("#reportLog").checked) delete report.log;
     return { email: $("#reportEmail").value.trim(), what: $("#reportText").value.trim(), report };
   };
-  // [label, text] rows for what the report holds, in words. Keys this page
-  // doesn't know yet still show, under Other details, so nothing sent is hidden.
   const reportFacts = (r) => {
     const h = r.health || {};
     const w = r.wifi || {};
@@ -9730,15 +8642,10 @@ ${NOW.show}
       ? "Sent." + (r.ticket ? " Your ticket number is " + r.ticket + "." : "") + " We'll reply to " + body.email + " within one business day."
       : r && typeof r.error === "string" && r.error
       ? r.error + (Array.isArray(r.details) && r.details.length ? " " + r.details.join(" ") : "")
-      // A timeout can come after support took the report, so retrying could file it twice.
       : ctl.signal.aborted ? "Support didn't answer in time. Your report may have arrived: check your email before you try again."
       : status ? "Support couldn't take the report (HTTP " + status + "). Try again in a minute."
       : "Couldn't reach Game Day support. Check that this phone or computer is online, then try again.";
     if (n !== reportRead) {
-      // Closed while this was on its way. Words typed since are a new report
-      // and stay. Words left as they went are cleared once it's in, so Send
-      // can't file it twice. The outcome shows now if the box is open again,
-      // else on the next open.
       if (sent && $("#reportText").value.trim() === body.what) {
         $("#reportText").value = "";
         showReport();
@@ -9757,10 +8664,6 @@ ${NOW.show}
     reportSend.textContent = "Try again";
   };
 
-  // ---- your panels -----------------------------------------------------
-  // Every Game Day panel on the network, drawn from what panels.js finds. The
-  // button beside the name shows once there's another one; with just this
-  // panel the list is only a row on the Device tab.
   const PANS_SHOT_MS = 3000;
   const pans = makePanelFinder(() => renderPans());
   const pansCards = new Map();  // name -> {n: the card, seq, shot: its last picture's size, busy}
@@ -9783,7 +8686,6 @@ ${NOW.show}
     const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     return d.toDateString() === new Date().toDateString() ? time : d.toLocaleDateString([], { month: "short", day: "numeric" }) + ", " + time;
   };
-  // The page is plain http, where browsers keep navigator.clipboard away.
   const copyText = (text) => {
     const t = el("textarea");
     t.value = text;
@@ -9845,7 +8747,6 @@ ${NOW.show}
     set(q(".pansize"), p.me && p.me.w ? p.me.w + "x" + p.me.h : "");
     set(q(".panver"), p.me && p.me.version ? (p.me.update ? "Update ready" : "v" + p.me.version) : "");
     q(".panver").classList.toggle("due", !!(p.me && p.me.update));
-    // A dark or missing panel has no picture: the last one would be a lie.
     if (p.state !== "ok" || !p.me.on || p.me.dark) panShot(card, { drawn: p.state === "ok" ? "dark" : p.state });
   };
   const panShot = (card, s) => {
@@ -9867,7 +8768,6 @@ ${NOW.show}
     }
     g.putImageData(img, 0, 0);
   };
-  // A picture of each panel in view every few seconds, one request at a time each.
   const pansShots = () => {
     clearTimeout(pansShotTimer);
     if (!pansIsOpen()) return;
@@ -9881,7 +8781,6 @@ ${NOW.show}
         card.busy = true;
         const shot = async (tries) => {
           const s = await pans.screen(p.name, card.seq);
-          // A panel nobody has watched lately starts copying its screen when asked.
           if (!s && tries && pansIsOpen()) return setTimeout(() => shot(tries - 1), 400);
           card.busy = false;
           const now = pans.list().find((x) => x.name === p.name);
@@ -9921,7 +8820,6 @@ ${NOW.show}
       let card = pansCards.get(p.name);
       if (!card) pansCards.set(p.name, card = panCard(p.name));
       panDraw(card, p);
-      // Moved only when its place changed, so a card keeps the focus.
       if (box.children[i] !== card.n) box.insertBefore(card.n, box.children[i] || null);
     });
     const s = pans.scan();
@@ -9959,10 +8857,6 @@ ${NOW.show}
     if (missed.length) toast(missed.join(", ") + " did not respond. Try again.");
     scheduleState(300);
   };
-  // ---- Team up's offer --------------------------------------------------
-  // Asked once, at the top of Home, when this page finds another panel that
-  // can team up. The answer is saved on the panels (teamask), so another
-  // phone or an app doesn't ask again.
   const offer = {
     said: "",         // "on" or "off" once answered here, until another tab opens
     skip: new Set(),  // panels switched off on the card, by name
@@ -9973,16 +8867,13 @@ ${NOW.show}
   };
   const TEAM_WAIT_MS = 15000;  // by then the panels have heard each other, or the Wi-Fi keeps them apart
   const COUNTS = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
-  // The other panels here that have Team up, answering now.
   const teamCan = () => (S && S.teamup !== undefined ? pans.list().filter((p) => !p.self && p.state === "ok" && p.me.teamup !== undefined) : []);
-  // One at a time to each panel, the others first. mode undefined: Not now. Returns the ones that took it.
   const teamSet = async (list, mode) => {
     const took = await Promise.all(list.map(async (p) => ((await pans.team(p.name, mode)) ? p : null)));
     const missed = list.filter((p) => !took.includes(p));
     if (missed.length) toast(missed.map((p) => p.label).join(", ") + " did not respond. Try again.");
     return took.filter(Boolean);
   };
-  // A big score of the first favorite whose sport's scores run from panel to panel.
   const TEAM_SHOWS = { football: "a touchdown", baseball: "a home run", hockey: "a goal", soccer: "a goal" };
   const teamShow = () => {
     for (const f of S.favs || []) {
@@ -10034,7 +8925,6 @@ ${NOW.show}
     const self = list.find((p) => p.self);
     const can = teamCan();
     const on = can.filter((p) => p.me.teamup !== "off");
-    // A panel put beside a team can join it. With the others off, one Not now is everyone's.
     const ask = S.setup !== false && S.teamup === "off" && S.teamask === true && can.length > 0
       && (on.length > 0 || can.every((p) => p.me.teamask !== false));
     box.hidden = !self || !(offer.said || ask);
@@ -10045,7 +8935,6 @@ ${NOW.show}
     const late = Date.now() - offer.at > TEAM_WAIT_MS;
     const show = teamShow();
     offerShots([self].concat(can).slice(0, 3));
-    // Redrawn only when what it says changes, so a button keeps the focus.
     const sig = JSON.stringify([offer.said, heard, late, show, on.map((p) => p.label), off.map((p) => [p.label, offer.skip.has(p.name)]), old.map((p) => p.label)]);
     if (sig === offer.sig) return;
     offer.sig = sig;
@@ -10106,7 +8995,6 @@ ${NOW.show}
       if (!took.length && !on.length) return;
       if (!(await setGD({ teamup: mode }))) return;
       Object.assign(offer, { said: "on", turned: took, at: Date.now(), shotKey: "" });
-      // They hear each other within a few seconds, and the pictures follow.
       for (const ms of [3000, 6000, TEAM_WAIT_MS + 500]) setTimeout(() => { offer.shotKey = ""; fetchState(); }, ms);
     });
     yes.disabled = !on.length && !picked().length;
@@ -10155,18 +9043,13 @@ ${NOW.show}
     es.addEventListener("state", (ev) => {
       try { onState(JSON.parse(ev.data)); } catch (_) {}
     });
-    // A stream that opens again follows a restart or a move to another
-    // network, either of which can change the saved networks list.
     es.onopen = () => {
       setConn(true);
       answered();
-      // At page open the first read is usually still on its way.
       if (Date.now() - stateLanded > 1000) fetchState();
       if (streamOpened) loadNetworks(2);
       streamOpened = true;
     };
-    // A dropped stream is often only a phone waking up; ask the panel before
-    // saying it's gone.
     es.onerror = () => { setConn(false); fetchState(); };
   };
   connect();
@@ -10176,12 +9059,6 @@ ${NOW.show}
 
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
-// Demo build only (firmware/pages/demo.yaml): the Demo card, a backup to the
-// remote for starting and stopping the looping demo and picking its teams.
-// scripts/build_web.py appends this to the device page in bundle-demo.js;
-// release firmware's bundle.js does not have it.
-//   GET  /gameday/demo   {kind: "off|pro|college", playing, madeup, pro: {home, away}, college: {...}}
-//   POST /gameday/demo   do=start&kind=pro|college, do=stop, pro_home=nfl:6, college_away=ncaa:130, madeup=0/1
 
 (() => {
   "use strict";
@@ -10242,8 +9119,6 @@ ${NOW.show}
     b.onclick = () => post(b.dataset.demo === "stop" ? { do: "stop" } : { do: "start", kind: b.dataset.demo });
   });
   const madeup = $("#demoMadeup");
-  // The tapped value stands until a read that left after the panel answered:
-  // one already out carries the old value.
   let held = null;  // {v, after}
   madeup.onclick = async () => {
     const on = !madeup.classList.contains("on");
@@ -10272,7 +9147,6 @@ ${NOW.show}
     madeup.classList.toggle("on", held ? held.v : !!D.madeup);
   };
 
-  // A read asked for during another one runs after it, so it sees the latest post.
   let inflight = false;
   let again = false;
   const load = async () => {
