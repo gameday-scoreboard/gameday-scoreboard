@@ -9733,12 +9733,16 @@ void GamedayComponent::save_live_cache_() {
 
 // ---- device page routes -----------------------------------------------------
 
-static void put_tv_score(JsonObject o, const ::espn::TvScore &e, const ::espn::TvHold &hold) {
+static void put_tv_play(JsonObject o, const ::espn::TvPlay &e, const ::espn::TvHold &hold) {
   o["away"] = e.away;
   o["home"] = e.home;
   o["ago"] = hold.ago(e);
   o["kind"] = e.kind;
-  o["team"] = (const char *) e.team;  // copied: ArduinoJson keeps a pointer to a char[8]
+  // Copied: ArduinoJson keeps a pointer to a const char *.
+  o["text"] = (char *) e.text;
+  o["clock"] = (char *) e.clock;
+  o["down"] = (char *) e.down;
+  o["team"] = (char *) e.team;
 }
 
 // name: an athlete's kept name (fav_names.h), "" for a team or none kept.
@@ -9800,7 +9804,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["release"] = this->prefs4_.release_seconds;
   doc["tv_delay"] = this->tv_delay();
   {
-    // My TV just showed it (tv_delay.h): the scores to pick from, and the one
+    // My TV just showed it (tv_delay.h): the plays to pick from, and the one
     // it went by.
     const ::espn::TvHold &hold = this->tv_.hold;
     const ::espn::TvSync now = hold.sync();
@@ -9813,11 +9817,11 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     JsonArray scores = sync["scores"].to<JsonArray>();
     for (size_t i = 0; i < hold.picks(); i++) {
       JsonObject o = scores.add<JsonObject>();
-      put_tv_score(o, hold.pick_at(i), hold);
+      put_tv_play(o, hold.pick_at(i), hold);
     }
     if (now == ::espn::TvSync::SET || now == ::espn::TvSync::AHEAD) {
       JsonObject matched = sync["matched"].to<JsonObject>();
-      put_tv_score(matched, hold.matched(), hold);
+      put_tv_play(matched, hold.matched(), hold);
     }
     if (now == ::espn::TvSync::AHEAD)
       sync["ahead_s"] = -hold.ago(hold.matched());

@@ -437,7 +437,6 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   int tv_delay() const { return this->tv_.hold.delay(); }
   void set_tv_delay(int seconds);
   void tv_sync(bool on = true);  // false cancels
-  void tv_sync_newest();
   void tv_pick(int which);  // -1: none of those
   void tv_reject();
   void set_collision_alternate(bool alternate);

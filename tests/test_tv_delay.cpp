@@ -280,210 +280,379 @@ static void test_edges() {
   CHECK(w.shown.team_score == 7);
 }
 
-static bool is(const TvScore &e, int away, int home, const char *kind, const char *team) {
-  return e.away == away && e.home == home && std::string(e.kind) == kind && std::string(e.team) == team;
+// The next play of that live game: a clock, and ESPN's id and words.
+static GameSnapshot play(int us, int them, int64_t id, const char *words, int value = 0) {
+  GameSnapshot g = game(us, them);
+  g.sport = Sport::FOOTBALL;
+  g.period = 2;
+  g.display_clock = "8:42";
+  g.short_detail = "8:42 - 2nd";
+  g.down_distance = "1st & 10 at NYG 34";
+  g.play_id = id;
+  g.last_play = words;
+  g.play_value = (int8_t) value;
+  return g;
+}
+
+static bool is(const TvPlay &e, const char *kind, const char *text, int away, int home, const char *team = "") {
+  const bool ok = std::string(e.kind) == kind && std::string(e.text) == text && e.away == away && e.home == home &&
+                  std::string(e.team) == team;
+  if (!ok)
+    printf("  got %s \"%s\" %d-%d \"%s\"\n", e.kind, e.text, e.away, e.home, e.team);
+  return ok;
+}
+
+// A run at 10 s, a pass at 30 s and a touchdown at 50 s; the press at 72.4 s.
+static Board three_plays(int delay) {
+  Board b(delay);
+  b.read(play(7, 3, 100, "Kickoff"));
+  b.wait(10000);
+  b.read(play(7, 3, 101, "R.Dowdle left tackle for 3 yards"));
+  b.wait(20000);
+  b.read(play(7, 3, 102, "D.Prescott pass to C.Lamb for 12 yards"));
+  b.wait(20000);
+  b.read(play(14, 3, 103, "D.Prescott pass to J.Ferguson, TOUCHDOWN", 7));
+  b.wait(22400);
+  b.hold.press(b.now);
+  return b;
 }
 
 static void test_sync() {
-  // One score in the 90 s before the press: the delay is the time since the
-  // panel read it.
-  Board b(0);
-  b.read(game(7, 3));
+  // One tap: the newest play, named, whatever kind it is.
+  Board b(5);
+  b.read(play(7, 3, 100, "Kickoff"));
   b.wait(10000);
-  b.read(game(14, 3));
-  b.wait(22400);
-  CHECK(b.hold.sync() == TvSync::IDLE);
+  b.read(play(7, 3, 101, "R.Dowdle left tackle for 3 yards"));
+  b.wait(10000);
+  b.read(play(7, 3, 101, "R.Dowdle left tackle for 3 yards. ** Injury Update"));  // the same play, reworded
+  b.wait(12400);
+  CHECK(b.hold.sync() == TvSync::IDLE && b.hold.picks() == 0);
   b.hold.press(b.now);
-  CHECK(b.hold.sync() == TvSync::SET && b.hold.delay() == 22 && b.hold.steps() == 1);
-  CHECK(is(b.hold.matched(), 3, 14, "touchdown", "DAL") && b.hold.ago(b.hold.matched()) == 22);
+  CHECK(b.hold.sync() == TvSync::SET && b.hold.delay() == 22 && b.hold.steps() == 1 && b.hold.picks() == 0);
+  CHECK(is(b.hold.matched(), "play", "R.Dowdle left tackle for 3 yards", 3, 7) && b.hold.ago(b.hold.matched()) == 22);
+  CHECK(std::string(b.hold.matched().clock) == "8:42 2nd" &&
+        std::string(b.hold.matched().down) == "1st & 10 at NYG 34");
   CHECK(std::string(b.hold.away()) == "MTL" && std::string(b.hold.home()) == "DAL");
-  // Again 80 s later with that delay on: by the read, not by when the board
-  // showed it.
-  b.wait(80000);
-  CHECK(b.read(game(14, 10)));
+  // Again with that delay on: by the read, not by when the board showed it.
+  b.wait(10000);
+  CHECK(b.read(play(7, 10, 105, "Rushing touchdown for MTL", 7)));
   b.wait(35000);
   b.hold.press(b.now);
-  CHECK(b.hold.sync() == TvSync::SET && b.hold.delay() == 35 && is(b.hold.matched(), 10, 14, "touchdown", "MTL"));
+  CHECK(b.hold.sync() == TvSync::SET && b.hold.delay() == 35);
+  CHECK(is(b.hold.matched(), "score", "Rushing touchdown for MTL", 10, 7, "MTL"));
   // A nudge keeps it synced; off doesn't.
   b.hold.set_delay(36);
   CHECK(b.hold.sync() == TvSync::SET);
   b.hold.set_delay(0);
   CHECK(b.hold.sync() == TvSync::IDLE);
 
-  // Ahead: no score yet, then one within 90 s. The delay goes off, and that
-  // score shows at once.
-  Board a(30);
-  a.read(game(7, 3));
-  a.wait(10000);
-  a.read(game(7, 3));
-  a.hold.press(a.now);
-  CHECK(a.hold.sync() == TvSync::WAITING);
-  a.wait(10000);
-  CHECK(a.read(game(7, 3)));
-  CHECK(a.hold.sync() == TvSync::WAITING);
-  a.wait(10000);
-  CHECK(!a.read(game(7, 6)));
-  CHECK(a.hold.sync() == TvSync::AHEAD && a.hold.delay() == 0 && a.shown.opp_score == 6 && a.hold.held() == 0);
-  CHECK(is(a.hold.matched(), 6, 7, "field goal", "MTL") && a.hold.ago(a.hold.matched()) == -20);
+  // Read in the same second as the press: 1 s, since 0 is off.
+  Board c(0);
+  c.read(play(7, 3, 100, "Kickoff"));
+  c.wait(10000);
+  c.read(play(7, 3, 101, "Timeout, Dallas"));
+  c.hold.press(c.now);
+  CHECK(c.hold.sync() == TvSync::SET && c.hold.delay() == 1);
 
-  // None: 90 s with no score leaves the delay as it was.
-  Board n(30);
-  n.read(game(7, 3));
-  n.hold.press(n.now);
-  n.wait(89900);
-  CHECK(n.hold.sync() == TvSync::WAITING);
-  n.wait(100);
-  CHECK(n.hold.sync() == TvSync::NONE && n.hold.delay() == 30);
-  // A score 90 s old is too old to be the one on the TV.
-  Board o(0);
-  o.read(game(7, 3));
-  o.read(game(14, 3));
-  o.wait(90000);
-  o.hold.press(o.now);
-  CHECK(o.hold.sync() == TvSync::WAITING && o.hold.delay() == 0);
-  o.hold.cancel();
-  CHECK(o.hold.sync() == TvSync::IDLE);
+  // 89.9 s ago still counts, 90 s ago is too old to be the one on the TV.
+  for (const uint32_t age : {89900u, 90000u}) {
+    Board o(30);
+    o.read(play(7, 3, 100, "Kickoff"));
+    o.read(play(7, 3, 101, "Timeout, Dallas"));
+    o.wait(age);
+    o.hold.press(o.now);
+    CHECK(o.hold.sync() == (age < 90000 ? TvSync::SET : TvSync::WAITING));
+    CHECK(o.hold.delay() == (age < 90000 ? 89 : 30));
+  }
 
-  // None at once: no game, one not started, one over a while ago.
+  // The play that ended the game counts.
+  Board f(0);
+  f.read(play(3, 3, 100, "Timeout, Dallas"));
+  f.wait(10000);
+  GameSnapshot end = play(6, 3, 101, "B.Aubrey 51 yard field goal is GOOD", 3);
+  end.state = GameState::POST;
+  f.read(end);
+  f.wait(40000);
+  f.hold.press(f.now);
+  CHECK(f.hold.sync() == TvSync::SET && f.hold.delay() == 40);
+}
+
+static void test_wrong_play() {
+  Board b = three_plays(5);
+  CHECK(b.hold.sync() == TvSync::SET && b.hold.delay() == 22);
+  CHECK(is(b.hold.matched(), "score", "D.Prescott pass to J.Ferguson, TOUCHDOWN", 3, 14, "DAL"));
+  // Wrong play?: the old delay back, and the list counts from the press.
+  b.wait(20000);
+  b.hold.reject();
+  CHECK(b.hold.sync() == TvSync::PICK && b.hold.delay() == 5 && b.hold.picks() == 3);
+  CHECK(is(b.hold.pick_at(0), "score", "D.Prescott pass to J.Ferguson, TOUCHDOWN", 3, 14, "DAL") &&
+        b.hold.ago(b.hold.pick_at(0)) == 22);
+  CHECK(is(b.hold.pick_at(1), "play", "D.Prescott pass to C.Lamb for 12 yards", 3, 7) &&
+        b.hold.ago(b.hold.pick_at(1)) == 42);
+  CHECK(is(b.hold.pick_at(2), "play", "R.Dowdle left tackle for 3 yards", 3, 7) &&
+        b.hold.ago(b.hold.pick_at(2)) == 62);
+  // A play that comes in now isn't in the list and moves nothing in it.
+  b.read(play(14, 3, 104, "B.Aubrey extra point is GOOD"));
+  CHECK(b.hold.picks() == 3 && b.hold.ago(b.hold.pick_at(0)) == 22);
+  b.hold.pick(3, b.now);  // not one of them
+  CHECK(b.hold.sync() == TvSync::PICK);
+  b.hold.pick(1, b.now);
+  CHECK(b.hold.sync() == TvSync::SET && b.hold.delay() == 42 && b.hold.picks() == 0);
+  b.hold.pick(0, b.now);  // answered already
+  CHECK(b.hold.sync() == TvSync::SET && b.hold.delay() == 42);
+  // Wrong again: the same list, and still the delay from before the press.
+  b.hold.reject();
+  CHECK(b.hold.sync() == TvSync::PICK && b.hold.delay() == 5 && b.hold.picks() == 3);
+  b.hold.cancel();
+  CHECK(b.hold.sync() == TvSync::IDLE && b.hold.delay() == 5);
+  b.hold.reject();
+  CHECK(b.hold.sync() == TvSync::IDLE);
+
+  // The board moving on (Live games' next game) leaves the question up, and
+  // its answer still counts. There is no game to wait for, though.
+  Board m = three_plays(5);
+  m.shown = game(0, 0, GameState::IN, "401772002", 12);
+  m.loop();
+  m.read(game(3, 0, GameState::IN, "401772002", 12));
+  m.hold.reject();
+  CHECK(m.hold.sync() == TvSync::PICK && m.hold.picks() == 3 && std::string(m.hold.home()) == "DAL");
+  m.hold.pick(2, m.now);
+  CHECK(m.hold.sync() == TvSync::SET && m.hold.delay() == 62);
+  m.hold.reject();
+  m.hold.pick(-1, m.now);
+  CHECK(m.hold.sync() == TvSync::NONE && m.hold.delay() == 5);
+
+  // Nobody answers for five minutes.
+  Board i = three_plays(5);
+  i.hold.reject();
+  i.wait(299900);
+  CHECK(i.hold.sync() == TvSync::PICK);
+  i.wait(100);
+  CHECK(i.hold.sync() == TvSync::IDLE && i.hold.delay() == 5);
+}
+
+static void test_not_here_yet() {
+  // Not here yet: plays from after the press, newest first, until one is
+  // picked. The TV is ahead, so the delay goes off.
+  Board b = three_plays(30);
+  b.hold.reject();
+  b.wait(4000);
+  b.read(play(14, 3, 104, "D.Prescott incomplete to J.Ferguson"));  // here before the owner says so
+  b.wait(3000);
+  b.hold.pick(-1, b.now);
+  CHECK(b.hold.sync() == TvSync::WAITING && b.hold.delay() == 30 && b.hold.picks() == 1);
+  CHECK(is(b.hold.pick_at(0), "play", "D.Prescott incomplete to J.Ferguson", 3, 14) &&
+        b.hold.ago(b.hold.pick_at(0)) == -4);
+  const uint32_t steps = b.hold.steps();
+  b.wait(3000);
+  b.read(play(14, 3, 105, "D.Prescott sacked for -7 yards"));
+  CHECK(b.hold.sync() == TvSync::WAITING && b.hold.steps() == steps + 1 && b.hold.picks() == 2);
+  b.read(play(14, 3, 105, "D.Prescott sacked for -7 yards"));
+  CHECK(b.hold.steps() == steps + 1);  // nothing new in that read
+  CHECK(b.hold.ago(b.hold.pick_at(0)) == -10 && b.hold.ago(b.hold.pick_at(1)) == -4);
+  CHECK(b.shown.play_id != 105 && b.hold.held() > 0);
+  b.hold.pick(2, b.now);
+  b.hold.pick(-1, b.now);
+  CHECK(b.hold.sync() == TvSync::WAITING);
+  b.hold.pick(0, b.now);
+  CHECK(b.hold.sync() == TvSync::AHEAD && b.hold.delay() == 0 && b.hold.picks() == 0);
+  CHECK(is(b.hold.matched(), "play", "D.Prescott sacked for -7 yards", 3, 14) && b.hold.ago(b.hold.matched()) == -10);
+  b.loop();
+  CHECK(b.shown.play_id == 105 && b.hold.held() == 0);
+
+  // Nothing in the log: straight to waiting. 90 s from the press with no pick
+  // leaves the delay as it was, plays or not.
+  for (const bool plays : {false, true}) {
+    Board n(30);
+    n.read(play(7, 3, 100, "Kickoff"));
+    n.hold.press(n.now);
+    CHECK(n.hold.sync() == TvSync::WAITING && n.hold.picks() == 0);
+    n.wait(10000);
+    if (plays)
+      n.read(play(7, 3, 101, "Timeout, Dallas"));
+    n.wait(79900);
+    CHECK(n.hold.sync() == TvSync::WAITING && n.hold.picks() == (plays ? 1 : 0));
+    n.wait(100);
+    CHECK(n.hold.sync() == TvSync::NONE && n.hold.delay() == 30 && n.hold.picks() == 0);
+  }
+  // Said so after those 90 s: too late to wait.
+  Board l = three_plays(30);
+  l.hold.reject();
+  l.wait(90000);
+  l.hold.pick(-1, l.now);
+  CHECK(l.hold.sync() == TvSync::NONE);
+
+  // None at once: no game, one not started, one over.
   Board e(0);
   e.hold.press(e.now);
   CHECK(e.hold.sync() == TvSync::NONE);
   e.read(game(0, 0, GameState::PRE));
   e.hold.press(e.now);
   CHECK(e.hold.sync() == TvSync::NONE && e.hold.steps() == 2);
-  // The score that ended the game counts.
-  Board f(0);
-  f.read(game(3, 3));
-  f.wait(10000);
-  f.read(game(9, 3, GameState::POST));
-  f.wait(40000);
-  f.hold.press(f.now);
-  CHECK(f.hold.sync() == TvSync::SET && f.hold.delay() == 40);
-
+  Board p(0);
+  p.read(game(9, 3, GameState::POST));
+  p.hold.press(p.now);
+  CHECK(p.hold.sync() == TvSync::NONE);
   // The board leaving the game ends a wait.
-  Board l(0);
-  l.read(game(7, 3));
-  l.hold.press(l.now);
-  l.shown = GameSnapshot{};
-  l.loop();
-  CHECK(l.hold.sync() == TvSync::NONE);
-
-  // Pressed in the same second as the read: 1 s, since 0 is off.
-  Board c(0);
-  c.read(game(7, 3));
-  c.wait(10000);
-  c.read(game(10, 3));
-  c.hold.press(c.now);
-  CHECK(c.hold.sync() == TvSync::SET && c.hold.delay() == 1);
+  Board w(0);
+  w.read(play(7, 3, 100, "Kickoff"));
+  w.hold.press(w.now);
+  w.shown = GameSnapshot{};
+  w.loop();
+  CHECK(w.hold.sync() == TvSync::NONE);
+  w.hold.pick(0, w.now);
+  CHECK(w.hold.sync() == TvSync::NONE);
 }
 
-// 7-7, 13-7 and 14-7 for DAL, 81, 9 and 6 s before the press.
-static Board three_scores() {
-  Board b(5);
-  b.read(game(0, 7));
+// The newest line after a read of `was`, then one of `now`; "" for none.
+static std::string line_of(const GameSnapshot &was, const GameSnapshot &now) {
+  Board b(0);
+  b.read(was);
   b.wait(1000);
-  b.read(game(7, 7));
-  b.wait(72000);
-  b.read(game(13, 7));
-  b.wait(3000);
-  b.read(game(14, 7));
-  b.wait(6000);
+  b.read(now);
   b.hold.press(b.now);
-  return b;
+  if (b.hold.sync() != TvSync::SET)
+    return "";
+  const TvPlay &m = b.hold.matched();
+  return std::string(m.kind) + "|" + m.text + "|" + m.clock + "|" + m.down + "|" + m.team;
 }
 
-static void test_pick() {
-  // Several scores: the owner says which, and the time counts from the press.
-  Board b = three_scores();
-  CHECK(b.hold.sync() == TvSync::PICK && b.hold.picks() == 3 && b.hold.delay() == 5);
-  CHECK(is(b.hold.pick_at(0), 7, 14, "extra point", "DAL") && b.hold.ago(b.hold.pick_at(0)) == 6);
-  CHECK(is(b.hold.pick_at(1), 7, 13, "touchdown", "DAL") && b.hold.ago(b.hold.pick_at(1)) == 9);
-  CHECK(is(b.hold.pick_at(2), 7, 7, "touchdown", "DAL") && b.hold.ago(b.hold.pick_at(2)) == 81);
-  b.wait(20000);
-  b.hold.pick(3, b.now);  // not one of them
-  CHECK(b.hold.sync() == TvSync::PICK);
-  b.hold.pick(1, b.now);
-  CHECK(b.hold.sync() == TvSync::SET && b.hold.delay() == 9 && b.hold.picks() == 0);
-  b.hold.pick(0, b.now);  // answered already
-  CHECK(b.hold.delay() == 9);
-  // Not this one: the delay goes back to 5, and the 90 s count from the press.
-  b.hold.reject(b.now);
-  CHECK(b.hold.sync() == TvSync::WAITING && b.hold.delay() == 5);
-  b.wait(69900);
-  CHECK(b.hold.sync() == TvSync::WAITING);
-  b.wait(100);
-  CHECK(b.hold.sync() == TvSync::NONE && b.hold.delay() == 5);
-  b.hold.reject(b.now);
-  CHECK(b.hold.sync() == TvSync::NONE);
+static void test_lines() {
+  // Recorded reads.
+  const GameSnapshot picked = read_event("event_nfl_interception.json", Sport::FOOTBALL, 9);
+  GameSnapshot before = picked;
+  before.play_id--;
+  CHECK(line_of(before, picked) ==
+        "play|D.Maye pass deep left intended for M.Hollins|14:14 1st|1st & 10 at NE 14|");
+  GameSnapshot live = read_event("event_mlb_slam.json", Sport::BASEBALL, 21);
+  before = live;
+  before.play_id--;
+  (live.play_team == live.team_id ? before.team_score : before.opp_score) -= 4;
+  CHECK(line_of(before, live) == "score|J. Soto homered to right center (419 feet)|Top 4th||NYM");
+  // Halftime, the end of a period and the end of an inning, once each, with
+  // ESPN's words for the play giving way.
+  const struct {
+    const char *file;
+    Sport sport;
+    uint32_t us;
+    const char *line;
+  } kBreaks[] = {
+      {"event_mchk_live_end1.json", Sport::HOCKEY, 127, "period|End of 1st|||"},
+      {"event_soccer_halftime.json", Sport::SOCCER, 0, "period|Halftime|"},
+      {"event_nba_end.json", Sport::BASKETBALL, 0, "period|End of 1st|"},
+  };
+  for (const auto &k : kBreaks) {
+    GameSnapshot g;
+    std::ifstream f(std::string("fixtures/") + k.file, std::ios::binary);
+    std::stringstream ss;
+    ss << f.rdbuf();
+    uint32_t us = k.us;
+    if (us == 0) {  // either side will do
+      const std::string doc = ss.str();
+      JsonDocument d;
+      deserializeJson(d, doc);
+      us = (uint32_t) atol((d["competitions"][0]["competitors"][0]["id"] | "0"));
+    }
+    CHECK(parse_event_str(ss.str(), k.sport, us, g));
+    GameSnapshot was = g;
+    was.short_detail = "0:09 - 1st";
+    was.soc.status = "STATUS_FIRST_HALF";
+    was.nba.phase = Phase::PLAY;
+    const std::string got = line_of(was, g);
+    CHECK(got.rfind(k.line, 0) == 0);
+    if (got.rfind(k.line, 0) != 0)
+      printf("  %s: %s\n", k.file, got.c_str());
+    CHECK(line_of(g, g).empty());
+  }
 
-  // None of them, and the next one is here before the owner says so: ahead,
-  // by the first score after the press.
-  Board a = three_scores();
-  a.wait(4000);
-  a.read(game(14, 14));
-  a.wait(10000);
-  a.read(game(14, 17));
-  CHECK(a.hold.sync() == TvSync::PICK && a.hold.picks() == 3);
-  a.hold.pick(-1, a.now);
-  CHECK(a.hold.sync() == TvSync::AHEAD && a.hold.delay() == 0);
-  CHECK(is(a.hold.matched(), 14, 14, "touchdown", "MTL") && a.hold.ago(a.hold.matched()) == -4);
-  // Or it isn't: wait for it.
-  Board w = three_scores();
-  w.hold.pick(-1, w.now);
-  CHECK(w.hold.sync() == TvSync::WAITING);
+  // ESPN's score a read before its play, or after it.
+  const char *const td = "J.Williams left end for 6 yards, TOUCHDOWN";
+  CHECK(line_of(play(7, 3, 1, "Timeout"), play(13, 3, 1, "Timeout")) == "score|DAL touchdown|8:42 2nd||DAL");
+  CHECK(line_of(play(7, 3, 2, "Timeout"), play(7, 3, 3, td, 6)) ==
+        std::string("play|") + td + "|8:42 2nd|1st & 10 at NYG 34|");
+  Board b(0);
+  b.read(play(7, 3, 2, "Timeout"));
+  b.read(play(7, 3, 3, td, 6));
+  b.wait(5000);
+  b.read(play(13, 3, 3, td, 6));
+  b.wait(5000);
+  b.read(play(14, 3, 3, td, 6));  // the try, with the touchdown still the last play
+  b.hold.press(b.now);
+  b.hold.reject();
+  CHECK(b.hold.picks() == 3 && is(b.hold.pick_at(0), "score", "DAL extra point", 3, 14, "DAL"));
+  CHECK(is(b.hold.pick_at(1), "score", td, 3, 13, "DAL") && is(b.hold.pick_at(2), "play", td, 3, 7));
+  // Turned on right after a touchdown: the try isn't that touchdown either.
+  CHECK(line_of(play(13, 3, 3, td, 6), play(14, 3, 3, td, 6)) == "score|DAL extra point|8:42 2nd||DAL");
+  // Both sides between two reads; a score taken back; a play with no points
+  // beside a score that is late.
+  CHECK(line_of(play(7, 3, 1, "Timeout"), play(14, 10, 1, "Timeout")) == "score|New score|8:42 2nd||");
+  CHECK(line_of(play(13, 3, 1, "Timeout"), play(7, 3, 1, "Timeout")).empty());
+  CHECK(line_of(play(7, 3, 1, "Timeout"), play(10, 3, 2, "Kickoff")) == "score|DAL field goal|8:42 2nd||DAL");
+  // A new quarter with no play yet, no words, and no change at all.
+  GameSnapshot q = play(7, 3, 1, "Timeout");
+  q.period = 3;
+  CHECK(line_of(play(7, 3, 1, "Timeout"), q) == "period|3rd quarter|8:42 3rd||");
+  CHECK(line_of(play(7, 3, 1, "Timeout"), play(7, 3, 2, "")).empty());
+  CHECK(line_of(play(7, 3, 1, "Timeout"), play(7, 3, 1, "Timeout")).empty());
+  // The end.
+  GameSnapshot over = play(7, 3, 1, "Timeout");
+  over.state = GameState::POST;
+  over.completed = true;
+  over.short_detail = "Final";
+  CHECK(line_of(play(7, 3, 1, "Timeout"), over) == "period|Final|||");
+  CHECK(line_of(over, over).empty());
+  // A basketball substitution isn't a play to tap on.
+  GameSnapshot sub = play(7, 3, 2, "Naz Reid enters the game for Rudy Gobert");
+  sub.sport = Sport::BASKETBALL;
+  GameSnapshot shot = play(7, 3, 1, "Naz Reid misses layup");
+  shot.sport = Sport::BASKETBALL;
+  CHECK(line_of(shot, sub).empty() && !line_of(sub, shot).empty());
 
-  // The question goes when the board moves on, is canceled, or nobody answers
-  // for five minutes. Its answer after that does nothing.
-  Board m = three_scores();
-  m.shown = game(0, 0, GameState::IN, "401772002", 12);
-  m.loop();
-  CHECK(m.hold.sync() == TvSync::NONE && m.hold.picks() == 0);
-  m.hold.pick(0, m.now);
-  CHECK(m.hold.sync() == TvSync::NONE && m.hold.delay() == 5);
-  Board x = three_scores();
-  x.hold.cancel();
-  CHECK(x.hold.sync() == TvSync::IDLE && x.hold.delay() == 5);
-  Board i = three_scores();
-  i.wait(299900);
-  CHECK(i.hold.sync() == TvSync::PICK);
-  i.wait(100);
-  CHECK(i.hold.sync() == TvSync::IDLE);
-  // A no after the board moved on puts the delay back; there is no game to
-  // wait for, whatever the board shows now.
-  Board g = three_scores();
-  g.hold.pick(1, g.now);
-  g.shown = GameSnapshot{};
-  g.loop();
-  g.read(game(3, 0, GameState::IN, "401772002", 12));
-  CHECK(g.hold.sync() == TvSync::SET && g.hold.delay() == 9);
-  g.hold.reject(g.now);
-  CHECK(g.hold.sync() == TvSync::NONE && g.hold.delay() == 5);
-
-  // More scores than fit in 90 s: the newest 16. A score taken back isn't one,
-  // and both sides scoring between two reads has no name.
+  // More plays than fit: the newest 16.
   Board t(0);
-  t.read(game(0, 0));
+  t.read(play(0, 0, 100, "Kickoff"));
   for (int n = 1; n <= 20; n++) {
     t.wait(1000);
-    t.read(game(2 * n, 0));
+    t.read(play(0, 0, 100 + n, ("Play " + std::to_string(n)).c_str()));
   }
-  t.wait(1000);
-  t.read(game(38, 0));
-  t.wait(1000);
-  t.read(game(40, 3));
-  t.wait(1000);
   t.hold.press(t.now);
-  CHECK(t.hold.picks() == kTvScoreMax && is(t.hold.pick_at(0), 3, 40, "", ""));
-  CHECK(is(t.hold.pick_at(1), 0, 40, "", "DAL") && t.hold.pick_at(15).home == 12);
+  t.hold.reject();
+  CHECK(t.hold.picks() == kTvPlayMax && is(t.hold.pick_at(0), "play", "Play 20", 0, 0));
+  CHECK(is(t.hold.pick_at(15), "play", "Play 5", 0, 0));
 }
 
-static void test_kinds() {
-  const auto kind = [](Sport s, int points) { return std::string(tv_score_kind(s, points)); };
-  CHECK(kind(Sport::FOOTBALL, 8) == "touchdown" && kind(Sport::FOOTBALL, 6) == "touchdown");
-  CHECK(kind(Sport::FOOTBALL, 3) == "field goal" && kind(Sport::FOOTBALL, 1) == "extra point");
-  CHECK(kind(Sport::FOOTBALL, 2).empty() && kind(Sport::FOOTBALL, 10).empty());
-  CHECK(kind(Sport::BASEBALL, 4) == "run" && kind(Sport::BASKETBALL, 3) == "basket");
-  CHECK(kind(Sport::HOCKEY, 1) == "goal" && kind(Sport::SOCCER, 1) == "goal" && kind(Sport::VOLLEYBALL, 1).empty());
+static void test_words() {
+  const auto words = [](const char *raw, Sport sport = Sport::FOOTBALL) {
+    GameSnapshot g = play(0, 0, 1, raw);
+    g.sport = sport;
+    const std::string t = tv_play_text(g);
+    CHECK(t.size() <= kTvTextMax);
+    return t;
+  };
+  // No formation or game clock in front; one line, cut between words.
+  CHECK(words(" (Shotgun) G.Smith sacked at NYJ 14 for -6 yards (C.Jones).") == "G.Smith sacked at NYJ 14 for -6 yards (C.Jones)");
+  CHECK(words(" (Shotgun) D.Jones pass incomplete short middle to A.Dulin.\nPENALTY on DAL") ==
+        "D.Jones pass incomplete short middle to A.Dulin");
+  CHECK(words("(00:38) No Huddle-Shotgun #17 J.Kohl pass complete short right to #4 J.Resar") ==
+        "#17 J.Kohl pass complete short right to #4");
+  CHECK(words("(14:52) (Shotgun) S.Darnold up the middle to SEA 40 for 4 (B.Urlacher-Smith)") ==
+        "S.Darnold up the middle to SEA 40 for 4");
+  // Brackets that are the play, or part of it.
+  CHECK(words("(Official Timeout)") == "(Official Timeout)");
+  CHECK(words("Morgan Geekie Goal (5) Slap Shot, assists: David Pastrnak (15)", Sport::HOCKEY) ==
+        "Morgan Geekie Goal (5) Slap Shot, assists: David");
+  CHECK(words("(").compare("(") == 0 && words(" . ").empty() && words("(Shotgun) ") == "(Shotgun)");
+  // One long word is cut between letters: 47 bytes of "a", then two-byte letters.
+  CHECK(words((std::string(47, 'a') + "\u00e9\u00e9").c_str()) == std::string(47, 'a'));
+  CHECK(words("Jos\u00e9 Ram\u00edrez homered") == "Jos\u00e9 Ram\u00edrez homered");
+  CHECK(words("cut \xC3") == "cut");  // half a letter would make the state unreadable
+  const auto points = [](Sport s, int n) { return std::string(tv_score_word(s, n)); };
+  CHECK(points(Sport::FOOTBALL, 8) == "touchdown" && points(Sport::FOOTBALL, 6) == "touchdown");
+  CHECK(points(Sport::FOOTBALL, 3) == "field goal" && points(Sport::FOOTBALL, 1) == "extra point");
+  CHECK(points(Sport::FOOTBALL, 2) == "score" && points(Sport::FOOTBALL, 10) == "score");
+  CHECK(points(Sport::BASEBALL, 4) == "runs" && points(Sport::BASEBALL, 1) == "run");
+  CHECK(points(Sport::BASKETBALL, 3) == "basket" && points(Sport::HOCKEY, 1) == "goal");
+  CHECK(points(Sport::SOCCER, 1) == "goal" && points(Sport::VOLLEYBALL, 1) == "score");
 }
 
 int main() {
@@ -492,8 +661,10 @@ int main() {
   test_thirty();
   test_edges();
   test_sync();
-  test_pick();
-  test_kinds();
+  test_wrong_play();
+  test_not_here_yet();
+  test_lines();
+  test_words();
   printf("tv delay: %d checks, %d failed\n", checks, failures);
   return failures != 0;
 }

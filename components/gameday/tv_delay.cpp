@@ -15,7 +15,7 @@ namespace gameday {
 
 static const char *const TAG = "gameday.tv";
 
-static_assert(::espn::kTvPickMax == (int) ::espn::kTvScoreMax, "tv_pick reaches every score listed");
+static_assert(::espn::kTvPickMax == (int) ::espn::kTvPlayMax, "tv_pick reaches every play listed");
 
 void GamedayComponent::load_tv_() {
   this->tv_.pref = global_preferences->make_preference<::espn::PrefsTv>(fnv1_hash("gameday_tv_v1"));
@@ -40,19 +40,13 @@ void GamedayComponent::tv_sync(bool on) {
   this->tv_changed_();
 }
 
-// Home Assistant's button can't ask which score, so it goes by the newest.
-void GamedayComponent::tv_sync_newest() {
-  this->tv_sync(true);
-  this->tv_pick(0);
-}
-
 void GamedayComponent::tv_pick(int which) {
   this->tv_.hold.pick(which, millis());
   this->tv_changed_();
 }
 
 void GamedayComponent::tv_reject() {
-  this->tv_.hold.reject(millis());
+  this->tv_.hold.reject();
   this->tv_changed_();
 }
 
@@ -70,12 +64,12 @@ void GamedayComponent::tv_changed_() {
     this->tv_.at = (matched || now == ::espn::TvSync::NONE) && this->clock_set_()
                        ? (int64_t) this->time_->timestamp_now()
                        : 0;
-    const ::espn::TvScore &m = hold.matched();
+    const ::espn::TvPlay &m = hold.matched();
     if (matched)
-      ESP_LOGI(TAG, "My TV just showed it: %s, %s %d at %s %d, read %d s before", ::espn::tv_sync_word(now), hold.away(),
-               m.away, hold.home(), m.home, hold.ago(m));
+      ESP_LOGI(TAG, "My TV just showed it: %s, \"%s\" (%s %d at %s %d) read %d s before", ::espn::tv_sync_word(now),
+               m.text, hold.away(), m.away, hold.home(), m.home, hold.ago(m));
     else
-      ESP_LOGI(TAG, "My TV just showed it: %s, %u scores to pick from", ::espn::tv_sync_word(now),
+      ESP_LOGI(TAG, "My TV just showed it: %s, %u plays to pick from", ::espn::tv_sync_word(now),
                (unsigned) hold.picks());
   }
   if (delay != this->tv_.saved) {
@@ -93,7 +87,7 @@ void GamedayComponent::tv_tick_() {
   ::espn::TvHold &hold = this->tv_.hold;
   const uint32_t now = millis();
   hold.tick(this->game_, now);
-  this->tv_changed_();  // a wait that ran out, or a score that ended one
+  this->tv_changed_();  // a wait that ran out, or a play to pick from
   ::espn::HeldRead *h = hold.due(now);
   if (h == nullptr)
     return;

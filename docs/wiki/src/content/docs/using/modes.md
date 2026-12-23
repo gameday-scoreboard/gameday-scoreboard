@@ -100,16 +100,16 @@ Scores showing up before your TV? A streaming service or IPTV often runs 30 seco
 Set it from [Home Assistant](/using/home-assistant/):
 
 1. Watch a live game that's on the panel.
-2. The moment your TV shows a score, press **My TV just showed it**.
-3. **TV delay** changes to the number of seconds your TV is behind. From the next score on, the two match.
+2. Right after any play on your TV, press **My TV just showed it**. A score, a timeout and halftime count too.
+3. **TV delay** changes to the number of seconds your TV is behind. From then on, the two match.
 
 A second or two off? Change **TV delay** by hand. `0` turns it off.
 
 With no Home Assistant, a script can do the same with `tv_sync` and `tv_delay` on the [Local API](/using/local-api/#when-games-are-on).
 
-If the panel hasn't read a score in the last 90 seconds, it waits up to 90 seconds for one. A score that arrives after you pressed means your TV is ahead of the panel. A delay can't help with that, so the panel sets it to 0.
+The button goes by the newest play the panel has read. If your TV runs far behind, the panel may already be a play or two further on. Press it on the first play after a break, or change **TV delay** by hand. A script on the Local API can say which play it was.
 
-The button goes by the newest score the panel has read. When two come close together, like a touchdown and its extra point, press it on the first score after a quiet spell. In basketball, that's the first basket after a timeout. A script on the Local API can say which score it was.
+If the panel hasn't read a play in the last 90 seconds, **TV delay** stays as it is. Try again after the next one. College hockey, volleyball and soccer have no play-by-play, so there it goes by scores and breaks.
 
 **What waits:** everything about the game on the board. The score, the clock, the celebration, the last play, the final, and what Home Assistant and your [game events](/using/game-events/) get all come late together, and the clock keeps moving.
 

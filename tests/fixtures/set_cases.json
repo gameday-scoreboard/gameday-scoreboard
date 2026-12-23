@@ -300,7 +300,7 @@
     {"name": "tv_delay below 0 clamps up", "start": {"tv_delay": 22}, "set": [["tv_delay", "-1"]], "expect": {"tv_delay": 0}},
     {"name": "tv_delay above 90 clamps down", "set": [["tv_delay", "91"]], "expect": {"tv_delay": 90}},
     {"name": "tv_delay that isn't a number is refused", "start": {"tv_delay": 22}, "set": [["tv_delay", "30s"]], "expect": {"tv_delay": 22}},
-    {"name": "tv_sync with no score to go by leaves the delay", "start": {"tv_delay": 22}, "set": [["tv_sync", "1"]], "expect": {"tv_delay": 22}},
+    {"name": "tv_sync with no play to go by leaves the delay", "start": {"tv_delay": 22}, "set": [["tv_sync", "1"]], "expect": {"tv_delay": 22}},
     {"name": "tv_sync 0 leaves the delay", "start": {"tv_delay": 22}, "set": [["tv_sync", "0"]], "expect": {"tv_delay": 22}},
     {"name": "tv_pick with nothing asked changes nothing", "start": {"tv_delay": 22}, "set": [["tv_pick", "0"]], "expect": {"tv_delay": 22}},
     {"name": "tv_pick -1 with nothing asked changes nothing", "start": {"tv_delay": 22}, "set": [["tv_pick", "-1"]], "expect": {"tv_delay": 22}},

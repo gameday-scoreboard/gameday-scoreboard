@@ -126,7 +126,7 @@ inline int clamp_release_seconds(int seconds) {
 // Sync with my TV: how long the board's game can be held back (tv_delay.h).
 constexpr int kTvDelayMinSeconds = 0;
 constexpr int kTvDelayMaxSeconds = 90;
-constexpr int kTvPickMax = 16;  // the scores tv_pick can choose from
+constexpr int kTvPickMax = 16;  // the plays tv_pick can choose from
 
 inline int clamp_tv_delay(int seconds) {
   return seconds < kTvDelayMinSeconds ? kTvDelayMinSeconds : seconds > kTvDelayMaxSeconds ? kTvDelayMaxSeconds : seconds;
@@ -636,8 +636,8 @@ enum class SetKind : uint8_t {
   UFC_FIGHTERS,  // text, the fighters it follows, "4285679:Israel Adesanya,..."; "" for none
   TV_DELAY,      // value, Sync with my TV: seconds the board's game is held back, 0 = off (tv_delay.h)
   TV_SYNC,       // on, My TV just showed it; off cancels
-  TV_PICK,       // value, which of the scores it was, -1 for none of them
-  TV_REJECT,     // not the score it was set by
+  TV_PICK,       // value, which of the plays it was, -1 for one not here yet
+  TV_REJECT,     // Wrong play?: not the one it was set by
 };
 
 struct TeamRef {

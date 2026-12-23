@@ -25,8 +25,11 @@
       {
         "away": 7,
         "home": 14,
-        "ago": 22,
-        "kind": "touchdown",
+        "ago": -4,
+        "kind": "score",
+        "text": "D.Prescott pass deep right to C.Lamb",
+        "clock": "8:42 2nd",
+        "down": "",
         "team": "DAL"
       }
     ],
@@ -34,7 +37,10 @@
       "away": 7,
       "home": 14,
       "ago": -4,
-      "kind": "touchdown",
+      "kind": "score",
+      "text": "D.Prescott pass deep right to C.Lamb",
+      "clock": "8:42 2nd",
+      "down": "",
       "team": "DAL"
     },
     "ahead_s": 4

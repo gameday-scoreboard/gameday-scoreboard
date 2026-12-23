@@ -1289,7 +1289,7 @@ button:
     id: gd_tv_sync
     icon: "mdi:television-shimmer"
     on_press:
-      - lambda: 'id(gameday_ctl).tv_sync_newest();'
+      - lambda: 'id(gameday_ctl).tv_sync();'
   - platform: template
     name: "Check for Updates"
     id: gd_check_update

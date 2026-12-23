@@ -1485,8 +1485,9 @@ def apply_set(kv):
             if whole_int(v):
                 STATE["tv_delay"] = clamp(int(v), "kTvDelayMinSeconds", "kTvDelayMaxSeconds")
         elif k == "tv_sync":
-            # No score ever comes in here: waiting in a live game, none
-            # outside one. A test sets the other results in the reset body.
+            # No play ever comes in here: waiting in a live game, none
+            # outside one. A test sets the other results in the reset body,
+            # with the plays Wrong play? lists in "plays".
             if v == "1":
                 now, on = int(time.time()), (STATE.get("game") or {}).get("s") == "IN"
                 STATE["tv_sync"] = {**STATE["tv_sync"], "result": "waiting" if on else "none", "tap": now,
@@ -1495,18 +1496,20 @@ def apply_set(kv):
                 STATE["tv_sync"] = {**STATE["tv_sync"], "result": "idle", "at": 0, "scores": []}
         elif k == "tv_pick":
             sync = STATE["tv_sync"]
-            if sync["result"] == "pick" and whole_int(v) and -1 <= int(v) < len(sync["scores"]):
-                if int(v) < 0:
-                    STATE["tv_sync"] = {**sync, "result": "waiting", "at": 0, "scores": []}
-                else:
+            if sync["result"] in ("pick", "waiting") and whole_int(v) and -1 <= int(v) < len(sync["scores"]):
+                if int(v) >= 0:
                     got = sync["scores"][int(v)]
-                    STATE["tv_delay"] = got["ago"]
-                    STATE["tv_sync"] = {**sync, "result": "set", "at": int(time.time()), "scores": [], "matched": got}
+                    late = sync["result"] == "waiting"  # it came after the tap: the TV is ahead
+                    STATE["tv_delay"] = 0 if late else got["ago"]
+                    STATE["tv_sync"] = {**sync, "result": "ahead" if late else "set", "at": int(time.time()),
+                                        "scores": [], "matched": got, **({"ahead_s": -got["ago"]} if late else {})}
+                elif sync["result"] == "pick":
+                    STATE["tv_sync"] = {**sync, "result": "waiting", "at": 0, "scores": []}
         elif k == "tv_reject":
             if v == "1" and STATE["tv_sync"]["result"] == "set":
                 STATE["tv_delay"] = 0
                 STATE["tv_sync"] = {n: x for n, x in STATE["tv_sync"].items() if n != "matched"}
-                STATE["tv_sync"].update(result="waiting", at=0)
+                STATE["tv_sync"].update(result="pick", at=0, scores=STATE["tv_sync"].get("plays", []))
         elif k == "collide":
             STATE["collide"] = 1 if v == "1" else 0
         elif k == "favs":
