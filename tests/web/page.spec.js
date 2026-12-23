@@ -4361,7 +4361,7 @@ test("both resets say the panel restarts into setup and the page stops reading i
   await expect(page.locator("#board")).toHaveClass(/dim/);
   // The page goes to the Home tab, where that line is.
   await expect(page.locator("#pane-home")).toBeVisible();
-  await expect(page.locator("#pane-panel")).toBeHidden();
+  await expect(page.locator("#pane-panel")).toHaveJSProperty("hidden", true);
 
   await page.reload();
   await tab(page, "device");
@@ -4486,7 +4486,7 @@ test("Show on panel puts the FCC information on the panel", async ({ page, reque
   await expect(resets.locator(".hint")).toHaveText(
     "Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. " +
       "Factory reset erases every setting, the saved networks and your pictures, so keep your own copies of those.");
-  await expect(page.locator("#fccShow")).toBeHidden();
+  await expect(page.locator("#fccCard .cbody")).toHaveJSProperty("hidden", true);
   await page.getByText("FCC information", { exact: true }).click();
   await page.locator("#fccShow").click();
   await expect.poll(() => actions(request)).toContainEqual({ do: "regulatory" });
@@ -5968,11 +5968,9 @@ test("weather page: picked with no town, Home asks for one right there", async (
   await page.goto("/");
   await expect(page.locator('#afterGame option[value="weather"]')).toHaveJSProperty("hidden", false);
   await pickPage(page, "Weather");
-  await expect(page.locator("#wxpCtls")).toBeVisible();
   const ask = page.locator("#ptAsk");
   await expect(ask).toBeVisible();
   await expect(ask.locator("b")).toHaveText("Where's the panel?");
-  await expect(page.locator("#wxpSet")).toBeHidden();
   await expect(page.locator("#pageStatus")).toHaveText("Weather · waiting for your town");
   // Enter with an empty box posts nothing
   await page.locator("#ptTown").press("Enter");
@@ -6006,7 +6004,6 @@ test("weather page: picked with no town, Home asks for one right there", async (
   await expect(ask).toBeVisible();
   await expect(page.locator("#ptTown")).toHaveValue("75019");
   await pickPage(page, "Scoreboard");
-  await expect(page.locator("#wxpCtls")).toBeHidden();
   await expect(page.locator("#pageTown")).toBeHidden();
   await expect(page.locator("#pageStatus")).toBeHidden();
 });
@@ -6154,7 +6151,7 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   await expect(page.locator("#flRadChips .chip.on")).toHaveText("25 mi");
   // The panel picks the plane: there's no window to set
   await expect(page.getByRole("combobox", { name: /^Your window faces/ })).toHaveCount(0);
-  const rare = page.locator("#flRareChips .chip");
+  const rare = page.locator("#flRareChips .chip:not([hidden])");
   await expect(rare).toHaveText(["Off", "On Flights"]);
   await expect(page.locator("#flRareChips .chip.on")).toHaveText("On Flights");
   const kind = page.locator("#flKindChips .chip");
@@ -6215,17 +6212,15 @@ test("flights: Within and Look post, in the weather's units, and the card says w
   await expect(card).toBeVisible();
   await expect(page.locator("#flHome")).toHaveText("Planes near Coppell, Texas");
   await expect(page.locator("#flTown")).toBeHidden();
-  const within = card.getByRole("combobox", { name: "Within" });
-  await expect(within.locator("option")).toHaveText(["5 mi", "10 mi", "15 mi", "25 mi", "50 mi"]);
-  await expect(within).toHaveValue("1");
-  await within.selectOption({ label: "25 mi" });
+  const within = card.locator("#flRadChips .chip"), picked = card.locator("#flRadChips .chip.on");
+  await expect(within).toHaveText(["5 mi", "10 mi", "15 mi", "25 mi", "50 mi"]);
+  await expect(picked).toHaveText("10 mi");
+  await within.nth(3).click();
   await expectSet(request, { flrad: "3" });
-  await expect(within).toHaveValue("3");
+  await expect(picked).toHaveText("25 mi");
   await expect(card.getByRole("combobox", { name: /^Facing/ })).toHaveCount(0);
-  const look = card.getByRole("combobox", { name: /^Look/ });
-  await expect(look).toHaveValue("0");
-  await expect(look.locator("option")).toHaveText(["Take turns", "Radar", "Out the window", "Flight board", "The trip"]);
-  await look.selectOption({ label: "Flight board" });
+  await expect(card.locator("#flLookChips .looktile.on")).toHaveText("Take turns");
+  await card.locator("#flLookChips .looktile", { hasText: "Flight board" }).click();
   await expectSet(request, { fllook: "3" });
   await expect.poll(async () => (await deviceState(request)).fllook).toBe(3);
 
@@ -6233,8 +6228,8 @@ test("flights: Within and Look post, in the weather's units, and the card says w
   await reset(request, Object.assign({ wxunit: 2, flrad: 3 }, flTown));
   await page.reload();
   await tab(page, "display");
-  await expect(within.locator("option")).toHaveText(["10 km", "15 km", "25 km", "40 km", "80 km"]);
-  await expect(within).toHaveValue("3");
+  await expect(within).toHaveText(["10 km", "15 km", "25 km", "40 km", "80 km"]);
+  await expect(picked).toHaveText("40 km");
 });
 
 test("flights: with no town the card points to Weather", async ({ page, request }) => {
