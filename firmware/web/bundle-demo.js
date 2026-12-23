@@ -695,7 +695,7 @@ const homeColleges = (state) => {
           <p class="hint">Follows a live game, then moves to the next one.</p>
           <div class="livectls">
           <div class="stepper"><label for="rotate">Switch every</label><select id="rotate"></select></div>
-          <div class="stepper"><span>Pick the best game</span><button class="sw" data-set="best" aria-label="Pick the best game"></button><small>Off, a random live game, a new one every Switch every. On, the closest game with the least time left, and it never leaves mid-play: it moves only at a break.</small></div>
+          <div class="stepper"><span>Pick the best game</span><button class="sw" data-set="best" aria-label="Pick the best game"></button><small>Off, a random live game, changing as often as you picked. On, the closest game with the least time left, and it never leaves mid-play: it moves only at a break.</small></div>
           <div class="stepper"><span>Favorites take over</span><button class="sw" data-set="favtake" aria-label="Favorites take over"></button><small>A game one of your favorites is playing gets the panel until it ends.</small></div>
           <div class="stepper" id="liveCollideRow" hidden><label for="liveCollide">Two favorites at once</label><select id="liveCollide">
             <option value="0">Stick with the higher team</option><option value="1">Alternate</option>
@@ -831,7 +831,7 @@ const homeColleges = (state) => {
             </select></div>
             <div class="ctl"><label>Opponent scores too<small>Celebrates the other team's scores too, as a dim flash.</small></label><button class="sw" data-set="opp" aria-label="Opponent scores too"></button></div>
             <div class="ctl"><label>Big plays<small>On Full, big plays like a pick-six, a grand slam, a dunk or a hat trick get their own animation. Scores and the win keep theirs either way.</small></label><button class="sw" data-set="bigplays" aria-label="Big plays"></button></div>
-            <div class="ctl"><label>Try it<small>Plays a score celebration for your first favorite on the panel now.</small></label><button class="btn" id="celebTry">Play</button></div>
+            <div class="ctl" id="celebTryRow"><label>Try it<small>Plays a score celebration for your first favorite on the panel now.</small></label><button class="btn" id="celebTry">Play</button></div>
           </div>
         </div>
       </div>
@@ -932,9 +932,8 @@ const homeColleges = (state) => {
       </div>
       <div class="card" id="nightCtls" hidden>
         <div class="cbody">
-            <div class="ctl"><label>Night schedule<small>Dims or turns off the panel overnight.</small></label><button class="sw" data-set="night" aria-label="Night schedule"></button></div>
+            <div class="ctl col"><label>At night<small id="nightHint"></small></label><div class="chips big" id="nightChips" role="group" aria-label="At night"></div></div>
             <div id="nightSet" hidden>
-              <div class="ctl col"><label>Screen at night<small id="nightScreenHint"></small></label><div class="chips" id="nightScreenChips" role="group" aria-label="Screen at night"></div></div>
               <div class="ctl"><label for="nightStart">Starts at</label><input type="time" id="nightStart" class="num time" required></div>
               <div class="ctl"><label for="nightEnd">Ends at</label><input type="time" id="nightEnd" class="num time" required></div>
               <div class="ctl" id="nightLevelRow"><label for="nightLevel">Night brightness<small id="nightLevelHint"></small></label><input type="range" id="nightLevel" min="1" max="255" step="1"><span class="val" id="nightLevelVal" aria-hidden="true"></span></div>
@@ -1056,7 +1055,7 @@ const homeColleges = (state) => {
               <p class="hint" id="netScanMsg" role="status" hidden></p>
               <div id="netNearby"></div>
             </div>
-            <label class="fl" for="netName">Network name<small>Or type it, for a hidden network. 2.4 GHz only. After Save, the panel asks to switch to it if it can see it.</small></label>
+            <label class="fl" for="netName">Network name<small>Or type it, for a hidden network. 2.4 GHz only. Once it's saved, this page asks if the panel should switch to it.</small></label>
             <input type="text" id="netName" class="field" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="next">
             <label class="fl" for="netPass">Password<small>Blank for an open network.</small></label>
             <input type="password" id="netPass" class="field" maxlength="64" autocomplete="new-password" enterkeyhint="done">
@@ -2026,10 +2025,15 @@ const homeColleges = (state) => {
     }
   };
   // Two reads in a row with no answer: the picture is an old one, and says so.
+  // The picture is live, but the score on it is only as new as the panel's last read.
+  const mirrorSay = () => {
+    const page = entValue("Select Page"), old = S && !(page && page !== "Scoreboard") && ["scores", "espn", "internet", "signin"].includes(troubleNow());
+    $("#mirrorTag").classList.toggle("old", mirror.lost > 1 || !!old);
+    $("#mirrorTag span").textContent = mirror.lost > 1 ? "Not live: waiting for your panel" : old ? "On your panel now, with an old score" : "Live from your panel";
+  };
   const mirrorLost = (n) => {
     mirror.lost = n;
-    $("#mirrorTag").classList.toggle("old", n > 1);
-    $("#mirrorTag span").textContent = n > 1 ? "Not live: waiting for your panel" : "Live from your panel";
+    mirrorSay();
   };
   const mirrorNext = (ms) => {
     clearTimeout(mirror.timer);
@@ -2411,6 +2415,7 @@ const homeColleges = (state) => {
     if (document.activeElement !== celebrateSelect) celebrateSelect.value = String(S.celebrate === undefined ? 2 : S.celebrate);
     // Off is all of it: the choices for the bigger ones go with it.
     for (const k of ["opp", "bigplays"]) document.querySelector(`.sw[data-set="${k}"]`).closest(".ctl").hidden = Number(S.celebrate) === 0;
+    $("#celebTryRow").hidden = Number(S.celebrate) === 0;
     // Firmware without the setting sends no records key: it shows them always.
     if (document.activeElement !== recordsSelect) recordsSelect.value = S.records || "always";
     renderTeamUp();
@@ -4599,7 +4604,9 @@ const homeColleges = (state) => {
   nightTime(nightEnd, "nightend", nightStart);
   nightLevel.oninput = () => ($("#nightLevelVal").textContent = nightLevel.value);
   nightLevel.onchange = () => setGD({ nightlevel: nightLevel.value });
-  const nightScreen = chipRow($("#nightScreenChips"), [[0, "Dark"], [1, "Dim"]], () => (S && S.nightscreen ? 1 : 0), (v) => setGD({ nightscreen: v }));
+  // One choice for the night: the schedule and what the screen does in it.
+  const nightPick = chipRow($("#nightChips"), [[0, "As usual"], [1, "Dim"], [2, "Dark"]], () => (!S || !S.night ? 0 : S.nightscreen ? 1 : 2),
+    (v) => setGD(+v ? { night: 1, nightscreen: +v === 1 ? 1 : 0 } : { night: 0 }));
   const renderNight = () => {
     if (!S) return;
     // Older firmware has no night schedule.
@@ -4609,7 +4616,7 @@ const homeColleges = (state) => {
     $("#nightSet").hidden = !S.night;
     if (document.activeElement !== nightStart) nightStart.value = S.nightstart;
     if (document.activeElement !== nightEnd) nightEnd.value = S.nightend;
-    nightScreen();
+    nightPick();
     if (document.activeElement !== nightLevel) {
       nightLevel.value = S.nightlevel;
       $("#nightLevelVal").textContent = S.nightlevel;
@@ -4617,7 +4624,7 @@ const homeColleges = (state) => {
     const hours = "between " + clock12(S.nightstart) + " and " + clock12(S.nightend);
     $("#nightLevelRow").hidden = !S.nightscreen;
     $("#nightLevelHint").textContent = "How bright the panel is " + hours + ".";
-    $("#nightScreenHint").textContent = S.nightscreen ? "Stays on at the brightness below " + hours + "." : "Goes dark " + hours + ".";
+    $("#nightHint").textContent = !S.night ? "Dim or dark overnight, and back on in the morning." : S.nightscreen ? "Dims " + hours + "." : "Goes dark " + hours + ".";
     // A dark or dim panel that doesn't look broken
     const until = clock12(S.nightend, true);
     const skipped = S.night_now === "skipped";
@@ -5670,7 +5677,7 @@ const homeColleges = (state) => {
     const now = $("#libNow");
     now.hidden = !j.id;
     now.querySelector("b").textContent = name + " is on your panel's list";
-    now.querySelector("small").textContent = "Put it up now, or let it take its turn. Tap it below to change when it shows.";
+    now.querySelector("small").textContent = "Put it up now, or let it take its turn. Tap the picture to change when it shows.";
     now.querySelector("button").onclick = async () => {
       const k = await libPost("play=" + j.id);
       if (!k.error) now.hidden = true;
@@ -7162,16 +7169,17 @@ const homeColleges = (state) => {
   const renderOk = (h) => {
     const box = $("#okList");
     const wifi = S && S.wifi, w = S && S.wx, bad = troubleNow();
+    const wxIn = !!w && w.read === 200 && (w.read_s == null || w.read_s < 7200);  // something else came in, so it's online
     const ago = h && h.espn_ago != null ? "Read " + span(h.espn_ago) + " ago" : "";
     const rssi = h && h.rssi;
     const list = [
       ["Wi-Fi", bad !== "signin", bad === "signin" ? "This Wi-Fi wants a sign-in the panel can't do" : rssi == null ? "Connected" : "Connected, " + signalWord(rssi).toLowerCase() + " signal"],
-      ["Internet", bad !== "internet" && bad !== "signin", bad === "internet" || bad === "signin" ? "The panel can't get online" : bad === "scores" ? "Can't tell while scores are missing" : "Working"],
+      ["Internet", bad !== "internet" && bad !== "signin", bad === "internet" || bad === "signin" ? "The panel can't get online" : bad === "scores" && !wxIn ? "Can't tell while scores are missing" : "Working"],
       ["Scores", !["scores", "espn", "internet", "signin"].includes(bad), bad === "espn" ? "ESPN isn't answering. They come back by themselves" : bad ? "Not coming in. They come back by themselves" : ago || "Coming in"],
     ];
-    if (bad === "scores") list[1][1] = null;
+    if (bad === "scores" && !wxIn) list[1][1] = null;
     if (w && w.place) list.push(["Weather", bad !== "weather" && (w.read === 200 || w.read == null), bad === "weather" || (w.read != null && w.read !== 200) ? "Not coming in. The panel tries again by itself" : "Coming in for " + w.place]);
-    if (h) list.push(["The panel", h.fault ? null : true, h.fault ? restartName(h.fault) + (h.fault_ago != null ? " " + span(h.fault_ago) + " ago" : "") + ". If it happens again, report a problem" : "No crashes since the power came on"]);
+    if (h) list.push(["The panel", h.fault ? null : true, h.fault ? "Fine now. It restarted by itself" + (h.fault_ago != null ? " " + span(h.fault_ago) + " ago" : "") + " (" + restartName(h.fault).toLowerCase() + "). If that keeps happening, report a problem" : "No crashes since the power came on"]);
     const sig = JSON.stringify(list);
     if (box.dataset.sig === sig) return;
     box.dataset.sig = sig;
@@ -9663,7 +9671,7 @@ const homeColleges = (state) => {
     pictures: () => (L ? String((L.items || []).length) : S.pics ? String(S.pics.length) : ""),
     countdown: () => S.cdname || "Off",
     weather: () => (S.wx && S.wx.place) || S.town || "",
-    night: () => (S.night ? clock12($("#nightStart").value) + " to " + clock12($("#nightEnd").value) : "Off"),
+    night: () => (S.night ? (S.nightscreen ? "Dim " : "") + clock12($("#nightStart").value) + " to " + clock12($("#nightEnd").value) : "Off"),
     wake: () => (S.wake ? optText("#wakeLead") : ""),
     wifi: () => $("#netsSum").textContent,
     time: () => optText("#tzsel"),
@@ -9732,6 +9740,7 @@ const homeColleges = (state) => {
   let troubleShown = null;
   const renderTrouble = () => {
     const k = troubleNow();
+    mirrorSay();
     if (k === troubleShown) return;
     troubleShown = k;
     const box = $("#trouble");

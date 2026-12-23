@@ -5095,14 +5095,14 @@ test("night schedule: off by default, its times, screen and brightness post, hid
   await reset(request);
   await page.goto("/");
   await tab(page, "display");
-  const sw = page.locator('.sw[data-set="night"]');
+  const pick = (name) => page.locator("#nightChips").getByRole("button", { name, exact: true });
   await expect(page.locator("#nightCtls")).toBeVisible();
-  await expect(sw).not.toHaveClass(/\bon\b/);
+  await expect(pick("As usual")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#nightSet")).toBeHidden();
   await expect(page.locator("#nightbar")).toBeHidden();
 
-  await sw.click();
-  await expectSet(request, { night: "1" });
+  await pick("Dim").click();
+  await expectSet(request, { night: "1", nightscreen: "1" });
   await expect(page.locator("#nightSet")).toBeVisible();
   await expect(page.locator("#nightStart")).toHaveValue("23:00");
   await expect(page.locator("#nightEnd")).toHaveValue("07:00");
@@ -5126,10 +5126,13 @@ test("night schedule: off by default, its times, screen and brightness post, hid
   await expectSet(request, { nightlevel: "40" });
 
   // Screen off hides the slider and says the screen goes dark.
-  await page.locator("#nightScreenChips").getByRole("button", { name: "Dark" }).click();
-  await expectSet(request, { nightscreen: "0" });
+  await pick("Dark").click();
+  await expectSet(request, { night: "1", nightscreen: "0" });
   await expect(page.locator("#nightLevelRow")).toBeHidden();
-  await expect(page.locator("#nightScreenHint")).toHaveText("Goes dark between 10:30 PM and 7 AM.");
+  await expect(page.locator("#nightHint")).toHaveText("Goes dark between 10:30 PM and 7 AM.");
+  await pick("As usual").click();
+  await expectSet(request, { night: "0" });
+  await expect(page.locator("#nightSet")).toBeHidden();
 
   await reset(request, { night: null, night_now: null });
   await page.goto("/");
@@ -5910,7 +5913,6 @@ const SWITCHES = {
   banner: { tab: "teams" },
   best: { tab: "teams" },
   favtake: { tab: "teams" },
-  night: { tab: "display" },
   wake: { tab: "display" },
   holidayfx: { tab: "display", state: { after: "effects" } },
   takeover: { tab: "board", page: "Weather", state: { town: "Coppell" } },
