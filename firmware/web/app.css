@@ -1174,6 +1174,7 @@ body.wizopen { overflow: hidden; }
 .rowpage .looktiles .tname, .rowpage .looktiles button { font-size: 14px; }
 .rowpage .lrow b, .rowpage .lname { font-size: 16px; }
 @media (max-width: 330px) { .ctl.fav { flex-wrap: wrap; } }
+@media (max-width: 480px) { .ctl.longpick { flex-wrap: wrap; } .ctl.longpick select { flex: 1 1 100%; max-width: 100%; } }
 .trouble { flex-direction: column; align-items: stretch; border-color: var(--warn); }
 .trouble .name { white-space: normal; }
 .trouble .lg { font-size: 14px; }

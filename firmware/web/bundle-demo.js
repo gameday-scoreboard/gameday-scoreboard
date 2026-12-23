@@ -446,7 +446,7 @@ const homeColleges = (state) => {
           { id: "countdown", name: "Countdown to a day", icon: "cal", say: "Counts the days to a birthday, a trip or Christmas.", words: "birthday christmas date custom event", cards: ["cdOwnCard"] },
         ] },
         { name: "At night", rows: [
-          { id: "night", name: "Night schedule", icon: "moon", say: "Dims the panel or turns it off overnight.", words: "dark bed sleep dim bright hours", cards: ["nightCtls"] },
+          { id: "night", name: "Night schedule", icon: "moon", say: "Dims the panel or turns it off overnight.", words: "dark bedtime sleep dim bright hours turn off overnight", cards: ["nightCtls"] },
         ] },
         { name: "The other screens", rows: [
           { id: "weather", name: "Weather", icon: "cloud", say: "For your town.", words: "forecast temperature degrees town zip celsius rain location", cards: ["wxCard", "wxpSet"] },
@@ -475,7 +475,7 @@ const homeColleges = (state) => {
           { id: "size", name: "Panel size", icon: "board", say: "Only change this if you built your own panel.", words: "64x64 128x64 256x64 128x128 layout wiring matrix", cards: ["matrixCard"] },
         ] },
         { name: "Help", rows: [
-          { id: "check", name: "Is everything working?", icon: "check", say: "What the panel can reach right now.", words: "no scores internet espn offline connection problem status", cards: ["checkCard"] },
+          { id: "check", name: "Is everything working?", icon: "check", say: "What the panel can reach right now.", words: "no scores stopped wrong old internet espn offline connection problem status", cards: ["checkCard"] },
           { id: "report", name: "Report a problem", icon: "msg", words: "support bug broken contact", go: true },
           { id: "idea", name: "Suggest an idea", icon: "plus", words: "feedback feature request", go: true },
           { id: "diagnostics", name: "Diagnostics", icon: "tick", say: "Numbers support may ask you for.", words: "log memory signal temperature debug", cards: ["diagCard"] },
@@ -486,6 +486,11 @@ const homeColleges = (state) => {
     },
     // More the search finds: a name, other words, and the place it opens. The
     // third part is an address, with the part to point at after a space.
+    // Parts of a page the search leaves out: the saved networks, and the
+    // message's own buttons.
+    unlisted: "#nets, #sayCard .actions",
+    // Words the search leaves out.
+    skip: ["a", "at", "the", "my", "to", "is", "in", "on", "of", "too", "how", "do", "i", "for", "and"],
     find: [
       ["Panel on or off", "power turn off light", "board .c-power"],
       ["Brightness", "dim bright light", "board .c-sun"],
@@ -943,7 +948,7 @@ const homeColleges = (state) => {
           <label class="fl" for="msgUrl">Or a list from a web address<small>Shows each line of a text file from the web.</small></label>
           <input type="url" id="msgUrl" class="field" maxlength="160" placeholder="https://" autocomplete="off">
           <p class="hint" id="msgRead" hidden></p>
-          <div class="ctl"><label for="msgEvery">Show it</label><select id="msgEvery">
+          <div class="ctl longpick"><label for="msgEvery">Show it</label><select id="msgEvery">
             <option value="0">Whenever no game is on</option><option value="1">Every minute</option><option value="2">Every 2 minutes</option>
             <option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option>
           </select></div>
@@ -969,7 +974,7 @@ const homeColleges = (state) => {
       </div>
       <div class="card" id="afterCard" hidden>
         <div class="cbody">
-            <div class="ctl"><label for="afterGame">The panel should</label><select id="afterGame">
+            <div class="ctl longpick"><label for="afterGame">The panel should</label><select id="afterGame">
               <option value="scoreboard">Stay on the scoreboard</option><option value="off">Turn off</option><option value="clock">Show the clock</option><option value="smartboard">Show the Smart board</option><option value="effects">Show effects</option><option value="flights">Show flights</option><option value="weather">Show the weather</option>
             </select></div>
             <p class="hint" id="afterHint"></p>
@@ -1632,6 +1637,36 @@ const homeColleges = (state) => {
   });
   wide.addEventListener("change", () => { drawRows(); paintBack(); });
 
+  // ---- Back and the boxes over the page ----------------------------------
+  // An open box (the team picker, a picture's sheet) is a step in the history,
+  // so a phone's Back closes it and stays on the page under it.
+  const topBox = () => [...document.querySelectorAll(".lsheet, .modal.open")].filter((n) => !n.hidden).pop();
+  let boxStep = false, boxBack = false;
+  const boxSync = () => {
+    const open = !!topBox();
+    if (open === boxStep) return;
+    boxStep = open;
+    if (open) history.pushState({ ...history.state, box: true }, "", location.href);
+    else if (history.state && history.state.box) { boxBack = true; history.back(); }
+  };
+  if (history.state && history.state.box) history.replaceState({ ...history.state, box: false }, "", location.href);
+  // This must run before the page's own Back, so it takes the event first.
+  addEventListener("popstate", (ev) => {
+    const box = topBox();
+    if (boxBack) boxBack = false;
+    else if (box && boxStep) {
+      boxStep = false;
+      // Each box closes on a tap beside it.
+      box.click();
+      boxSync();
+    } else if (history.state && history.state.box) history.back();
+    else return;
+    ev.stopImmediatePropagation();
+  }, true);
+  const boxes = new MutationObserver(boxSync);
+  boxes.observe(document.body, { childList: true });
+  document.querySelectorAll(".modal").forEach((n) => boxes.observe(n, { attributes: true, attributeFilter: ["class"] }));
+
   // ---- the search --------------------------------------------------------
   // Finds a row by its name or by other words for it, and any setting by the
   // text on its own page. Read from the page as it is, so a setting this
@@ -1650,7 +1685,7 @@ const homeColleges = (state) => {
       if (!x.page || x.away) continue;
       const first = out.length;
       for (const n of x.page.querySelectorAll(".card .ctl > label, .card label.fl, .card .pgsub, .card h3, .card .actions > .btn, .card .xname")) {
-        if (!partUp(n, x.page)) continue;
+        if (!partUp(n, x.page) || n.closest(PAGE.unlisted)) continue;
         const name = ownText(n);
         const small = n.querySelector("small");
         if (!name || name === x.r.name) continue;
@@ -1668,19 +1703,33 @@ const homeColleges = (state) => {
     }
     return out;
   };
-  const findWords = (t) => t.toLowerCase().replace(/[’']/g, "").split(/[^a-z0-9°]+/).filter(Boolean);
+  const DIGITS = { 1: "one", 2: "two", 4: "four" };
+  const findWords = (t) => t.toLowerCase().replace(/[’']/g, "").replace(/\bwi[- ]fi\b/g, "wifi").split(/[^a-z0-9°]+/).filter(Boolean).map((w) => DIGITS[w] || w);
+  // The team a search names, when it isn't a favorite yet.
+  const teamAsked = (ask) => TEAMS.find((t) => {
+    const nick = findWords(shortTeam(t)), name = findWords(t[3]);
+    return ask.join(" ").length > 3 && ask.every((w) => name.some((n) => n === w || (w.length > 4 && n.startsWith(w)))) && ask.some((w) => nick.includes(w)) && !favKeys.includes(keyOf(t));
+  });
   const drawFind = () => {
-    const ask = findWords($("#findBox").value);
+    const typed = findWords($("#findBox").value);
+    const ask = typed.filter((w) => !PAGE.skip.includes(w));
+    if (!ask.length) ask.push(...typed);
     const host = $("#findList");
     host.textContent = "";
     const note = $("#findNote");
     if (!ask.length) return (note.textContent = "Type what you want to change, like night, confetti or town.");
-    const found = finding.index.map((e) => {
+    // Every word has to fit. When nothing fits them all, the closest come up.
+    let found = finding.index.map((e) => {
       const name = findWords(e.name), all = name.concat(findWords(e.words));
-      if (!ask.every((w) => all.some((a) => a.startsWith(w) || (w.length > 3 && a.includes(w))))) return null;
+      const fit = ask.filter((w) => all.some((a) => (w.length < 3 && w !== ask[ask.length - 1] ? a === w : a.startsWith(w) || (w.length > 3 && a.includes(w))))).length;
       const hits = ask.filter((w) => name.some((a) => a.startsWith(w))).length;
-      return { e, score: hits * 10 + (name[0] || "").startsWith(ask[0]) * 5 - e.rank * 4 };
-    }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 12);
+      return { e, fit, hits, score: hits * 10 + (name[0] || "").startsWith(ask[0]) * 5 - e.rank * 4 };
+    });
+    const best = Math.max(...found.map((f) => f.fit));
+    // A favorite is already in the list by name.
+    const team = found.some((f) => f.hits === ask.length) ? null : teamAsked(ask);
+    found = found.filter((f) => best && f.fit === (team ? ask.length : best)).sort((a, b) => b.score - a.score).slice(0, 12);
+    if (team) found.unshift({ e: { name: "Add " + team[3], now: "", place: tabName("teams") + ", Add a team", icon: "plus", open: () => { ROWS[movedTo("teams/add")].btn.click(); $("#q").value = team[3]; $("#q").oninput(); } } });
     note.textContent = found.length ? found.length + (found.length === 1 ? " setting" : " settings") : "Nothing found. Try another word, like dark, town or logo.";
     for (const { e } of found) {
       const b = el("button", "row");
@@ -2874,6 +2923,7 @@ const homeColleges = (state) => {
       addSheet.onclick = (ev) => { if (ev.target === addSheet) addSheet.hidden = true; };
       addSheet.onkeydown = (ev) => { if (ev.key === "Escape") addSheet.hidden = true; };
       document.body.appendChild(addSheet);
+      boxes.observe(addSheet, { attributes: true, attributeFilter: ["hidden"] });
     }
     addSheet.hidden = false;
     renderAddSheet();
@@ -7479,6 +7529,8 @@ const homeColleges = (state) => {
     $("#upBox").hidden = $("#upnext").hidden;
     $("#doMsg").hidden = S.msg === undefined;
     $("#doPic").hidden = S.pics === undefined && !libOn();
+    // Only the picture library can put one up right away.
+    $("#doPic small").textContent = libOn() ? PAGE.doNow.find((b) => b.id === "doPic").say : "Takes a turn between games";
     $("#doCeleb").hidden = S.celebrate === 0;
     $("#keepOpen").hidden = !S.keep;
     $("#doCard").hidden = [...doGrid.children].every((b) => b.hidden);

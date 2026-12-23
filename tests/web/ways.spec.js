@@ -240,3 +240,49 @@ test("the first and last team have no arrow that does nothing", async ({ page, r
   await expect(down.first()).toBeEnabled();
   await expect(down.last()).toBeDisabled();
 });
+
+test("Back closes a box and stays on the page under it", async ({ page, request }) => {
+  await request.post("/_reset", { data: { state: {}, library: { present: true, items: [{ n: "Truck" }] } } });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#teams/favorites");
+  await page.getByRole("button", { name: "Add a favorite" }).click();
+  await expect(page.locator("#modal")).toHaveClass(/open/);
+  await page.goBack();
+  await expect(page.locator("#modal")).not.toHaveClass(/open/);
+  await expect(page.locator("#page-teams-favorites")).toBeVisible();
+  // Closed by its own button, the box leaves no extra step behind.
+  await page.getByRole("button", { name: "Add a favorite" }).click();
+  await page.locator("#close").click();
+  await expect.poll(() => page.evaluate(() => !!(history.state && history.state.box))).toBe(false);
+  await page.locator('.tabbar [data-tab="pictures"]').click();
+  await page.locator(".libtile").first().click();
+  await expect(page.locator(".libpanel")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator(".libpanel")).toHaveCount(0);
+  await expect(page.locator("#pane-pictures")).toBeVisible();
+});
+
+test("the search takes everyday words and a team's name", async ({ page, request }) => {
+  await request.post("/_reset", { data: { state: {} } });
+  await page.goto("/");
+  await page.locator("#findOpen").click();
+  const first = page.locator("#findList .row .rn span").first();
+  for (const [ask, name] of [["wifi password", "Wi-Fi"], ["turn off at night", "Night schedule"], ["bedtime", "Night schedule"], ["too bright", "Brightness"], ["4 games", "Games at once"], ["scores stopped", "Is everything working?"], ["no scores", "Is everything working?"], ["cowboys", "1. Dallas Cowboys"]]) {
+    await page.locator("#findBox").fill(ask);
+    await expect(first, ask).toHaveText(name);
+  }
+  await page.locator("#findBox").fill("packers");
+  await expect(first).toHaveText("Add Green Bay Packers");
+  await page.locator("#findList .row").first().click();
+  await expect(page.locator("#q")).toHaveValue("Green Bay Packers");
+  await expect(page.locator("#tiles button")).toHaveCount(1);
+});
+
+test("Show a picture says when it can't go up right away", async ({ page, request }) => {
+  await request.post("/_reset", { data: { state: {} } });
+  await page.goto("/");
+  await expect(page.locator("#doPic small")).toHaveText("Takes a turn between games");
+  await request.post("/_reset", { data: { state: {}, library: { present: true, items: [] } } });
+  await page.reload();
+  await expect(page.locator("#doPic small")).toHaveText("A photo or GIF");
+});
