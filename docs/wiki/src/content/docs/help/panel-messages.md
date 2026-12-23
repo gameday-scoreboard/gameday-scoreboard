@@ -94,7 +94,7 @@ When you join the panel's own hotspot on a phone or laptop, a page opens. On a p
 | **Joining** and a network name | The panel is trying the network. It takes up to a minute. | Keep the page open. |
 | **Couldn't join** a network, **Check the password** | The network turned the password down, or the panel couldn't join it within a minute. | Type the password again. **Show password** shows what you type. |
 | **Back on** and a network name | The panel is on your Wi-Fi again. | Tap **Open my scoreboard**, or close the page. |
-| **Look at your scoreboard** | Your phone left the panel's hotspot before the panel could answer. | Check the scoreboard: when your board is back, it's done. If it still says **Lost Wi-Fi**, join the hotspot again. |
+| **Look at your scoreboard** | Your phone left the panel's hotspot before the panel could answer. | Check the scoreboard: when your board is back, it's done. If it still says **Can't find** or **Can't join** your network, join the hotspot again. |
 
 ## On the scoreboard
 
