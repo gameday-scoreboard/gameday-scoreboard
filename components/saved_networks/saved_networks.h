@@ -195,7 +195,8 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   bool reapply();
   // The hotspot page's Save: into ESPHome's slot and the live list, as
   // ESPHome's own page does, and if the panel is not on Wi-Fi PENDING_MS
-  // later the saved networks go back in memory. False, saving nothing, for a
+  // later the saved networks go back in memory. On a panel that has never
+  // been set up the slot waits for the join. False, saving nothing, for a
   // blank name or a name or password too long to keep. Safe from the HTTP
   // task; the save runs on the main loop.
   bool hotspot_save(const std::string &ssid, const std::string &password);
@@ -284,6 +285,14 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // The hotspot page saved a network while a setup from the app ran, and
   // nothing has joined since (app_gave_up_()). Main loop only.
   bool hotspot_during_app_{false};
+  // ESPHome's slot on a panel that has never been set up: nothing was ever
+  // written to it. Main loop only.
+  enum class Slot : uint8_t {
+    WRITTEN,   // it holds a network, or did: every panel that has been on one
+    NEVER,     // never written, and nothing saved
+    ON_JOIN,   // the same, and the hotspot page's network goes in once it joins
+  };
+  Slot slot_{Slot::WRITTEN};
   // Under mutex_: the HTTP task starts a try and reads it, the event task
   // counts refusals and the main loop ends it. In PSRAM, made once.
   wifi_list::HotspotTry &try_;
