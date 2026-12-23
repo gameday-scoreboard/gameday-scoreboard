@@ -5389,6 +5389,26 @@ static void test_json_allocator() {
   CHECK_EQ(counting.calls, before);  // back on the default heap
 }
 
+// The device page's TZ_ALIASES (app.js): the zone in the list that each browser
+// zone outside it uses.
+static std::map<std::string, std::string> page_tz_aliases() {
+  std::string js = slurp("../firmware/web/app.js");
+  size_t a = js.find("const TZ_ALIASES = {"), b = js.find("};", a);
+  CHECK(a != std::string::npos && b != std::string::npos);
+  std::map<std::string, std::string> aliases;
+  if (a != std::string::npos && b != std::string::npos) {
+    const std::string block = js.substr(a, b - a);
+    for (size_t i = block.find('"'); i != std::string::npos; i = block.find('"', i)) {
+      size_t e1 = block.find('"', i + 1), s2 = block.find('"', e1 + 1), e2 = block.find('"', s2 + 1);
+      if (e2 == std::string::npos)
+        break;
+      aliases[block.substr(i + 1, e1 - i - 1)] = block.substr(s2 + 1, e2 - s2 - 1);
+      i = e2 + 1;
+    }
+  }
+  return aliases;
+}
+
 static void test_timezone_index() {
   // Names first: the app sends one, so a reordered list can't pick a wrong zone.
   CHECK_EQ(espn::timezone_index("US Central"), 1);
@@ -5422,20 +5442,7 @@ static void test_timezone_index() {
   for (size_t i = 0; i < sizeof(kSaved) / sizeof(kSaved[0]) && i < espn::kTimezoneCount; i++)
     CHECK_EQ(std::string(espn::kTimezones[i].name), std::string(kSaved[i]));
   // The device page's browser-zone aliases each point at a zone in the list.
-  std::string js = slurp("../firmware/web/app.js");
-  size_t a = js.find("const TZ_ALIASES = {"), b = js.find("};", a);
-  CHECK(a != std::string::npos && b != std::string::npos);
-  std::map<std::string, std::string> aliases;
-  if (a != std::string::npos && b != std::string::npos) {
-    const std::string block = js.substr(a, b - a);
-    for (size_t i = block.find('"'); i != std::string::npos; i = block.find('"', i)) {
-      size_t e1 = block.find('"', i + 1), s2 = block.find('"', e1 + 1), e2 = block.find('"', s2 + 1);
-      if (e2 == std::string::npos)
-        break;
-      aliases[block.substr(i + 1, e1 - i - 1)] = block.substr(s2 + 1, e2 - s2 - 1);
-      i = e2 + 1;
-    }
-  }
+  std::map<std::string, std::string> aliases = page_tz_aliases();
   CHECK(aliases.size() > 20);
   for (const auto &kv : aliases) {
     if (espn::timezone_index(kv.second.c_str()) < 0)
@@ -5445,6 +5452,53 @@ static void test_timezone_index() {
   // Ojinaga keeps US Central time since tzdata 2022g; Ciudad Juarez keeps Mountain.
   CHECK_EQ(aliases["America/Ojinaga"], std::string("America/Chicago"));
   CHECK_EQ(aliases["America/Ciudad_Juarez"], std::string("America/Denver"));
+}
+
+// Every name a browser in the US can report, with the rule its clocks keep:
+// all of zone.tab's US zones and the older names tzdata links to them (Chrome
+// reports America/Indianapolis for America/Indiana/Indianapolis). Copied from
+// tzdata 2026f, the last line of each zone's file, so the machine that runs
+// this doesn't have to have the same release.
+static void test_us_browser_zones() {
+  struct Rule {
+    const char *posix;
+    std::vector<const char *> names;
+  };
+  static const Rule kRules[] = {
+      {"EST5EDT,M3.2.0,M11.1.0",
+       {"America/New_York", "America/Detroit", "America/Fort_Wayne", "America/Indiana/Indianapolis",
+        "America/Indiana/Marengo", "America/Indiana/Petersburg", "America/Indiana/Vevay",
+        "America/Indiana/Vincennes", "America/Indiana/Winamac", "America/Indianapolis",
+        "America/Kentucky/Louisville", "America/Kentucky/Monticello", "America/Louisville", "EST5EDT",
+        "US/East-Indiana", "US/Eastern", "US/Michigan"}},
+      {"CST6CDT,M3.2.0,M11.1.0",
+       {"America/Chicago", "America/Indiana/Knox", "America/Indiana/Tell_City", "America/Knox_IN",
+        "America/Menominee", "America/North_Dakota/Beulah", "America/North_Dakota/Center",
+        "America/North_Dakota/New_Salem", "CST6CDT", "US/Central", "US/Indiana-Starke"}},
+      {"MST7MDT,M3.2.0,M11.1.0",
+       {"America/Denver", "America/Boise", "America/Shiprock", "MST7MDT", "Navajo", "US/Mountain"}},
+      {"MST7", {"America/Phoenix", "MST", "US/Arizona"}},
+      {"PST8PDT,M3.2.0,M11.1.0", {"America/Los_Angeles", "PST8PDT", "US/Pacific"}},
+      {"AKST9AKDT,M3.2.0,M11.1.0",
+       {"America/Anchorage", "America/Juneau", "America/Metlakatla", "America/Nome", "America/Sitka",
+        "America/Yakutat", "US/Alaska"}},
+      {"HST10", {"Pacific/Honolulu", "HST", "US/Hawaii"}},
+      // No zone in the list keeps these: the page says so and leaves the
+      // panel's zone alone, rather than setting one that is an hour off.
+      {nullptr, {"America/Adak", "America/Atka", "US/Aleutian", "America/Puerto_Rico", "Pacific/Guam"}},
+  };
+  const std::map<std::string, std::string> aliases = page_tz_aliases();
+  for (const Rule &r : kRules) {
+    for (const char *name : r.names) {
+      const auto a = aliases.find(name);
+      const int i = espn::timezone_index(a != aliases.end() ? a->second.c_str() : name);
+      const std::string want = r.posix != nullptr ? r.posix : "no zone";
+      const std::string got = i >= 0 ? espn::kTimezones[i].posix : "no zone";
+      if (got != want)
+        printf("a browser on %s: want %s, the page picks %s\n", name, want.c_str(), got.c_str());
+      CHECK_EQ(got, want);
+    }
+  }
 }
 
 // Recorded 2026-10-08 from the 2025-26 postseason, see fixtures/README.md
@@ -14185,6 +14239,7 @@ int main() {
   test_logo_backoff();
   test_json_allocator();
   test_timezone_index();
+  test_us_browser_zones();
   test_postseason();
   test_bowl_team();
   test_badge();
