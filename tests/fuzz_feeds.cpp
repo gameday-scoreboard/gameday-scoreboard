@@ -758,6 +758,11 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
       wx_use_nws(forecast, days);
     }
   }
+  {
+    ChunkSource s(data, size, chunk);
+    if (parse_nws_hour_from(s, now, hour))
+      hour_ok = true;
+  }
   sink = sink + wx_run(place, place_ok, forecast, forecast_ok, hour, hour_ok, knobs, now);
 
   // Flights, around the town the lookup found, else the seed's home (DFW).
