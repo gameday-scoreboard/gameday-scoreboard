@@ -169,8 +169,10 @@ over is its own PR, never a side effect of another change.
   longer than 15 characters in internal RAM.
 - **ESPN reads** allocate on every read by design: the JSON document and
   the lists of games are in PSRAM, and `make -C tests heap` caps the
-  internal RAM one read takes (the Size budget's host heap figures). A
-  new parser field that is a `std::string` counts against that cap.
+  internal RAM one read takes (the Size budget's host heap figures) and
+  the number of blocks it asks for (`kMaxAllocs` in
+  `tests/heap_budget.cpp`). A new parser field that is a `std::string`
+  counts against both.
 - **No heap allocation after setup in code that runs over and over:**
   `loop()`, LVGL lambdas and draw code, intervals and timers, web
   request handlers. Format text into a `char` buffer with `snprintf`,
