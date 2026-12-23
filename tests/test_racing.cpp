@@ -798,7 +798,7 @@ static void test_urls() {
 // Another series is read at its own address, with ids too long for 32 bits,
 // and one that sends no session types has a race, not a session it skips.
 static void test_second_series() {
-  static const RacingSeries kOther{"other-cup", "OTHER", false, 5 * 3600};
+  static const RacingSeries kOther{"other-cup", "OTHER", false, false, 60000, 300000, 5 * 3600};
   char url[160];
   f1_weekend_url(url, sizeof(url), kOther);
   CHECK_STR(url, "https://site.api.espn.com/apis/site/v2/sports/racing/other-cup/scoreboard");
@@ -826,6 +826,15 @@ static void test_second_series() {
   CHECK(v.series == &kF1Series && v.s[0].kind == F1Kind::OTHER);
   CHECK(f1_active(v, start + 3 * 3600 - 1) == 0);
   CHECK(f1_active(v, start + 3 * 3600) == -1);
+  // Its rounds and how old one may get
+  CHECK_EQ(f1_round_every(false, kOther), 60000u);
+  CHECK_EQ(f1_round_every(true, kOther), kF1OverMs);
+  CHECK(f1_fresh(false, 1000, 1000 + 299999, kOther) && !f1_fresh(false, 1000, 1000 + 300000, kOther));
+  // A race of 267 laps
+  const std::string late = "{\"period\":267,\"type\":{\"state\":\"in\"}}";
+  StrSource ls(late);
+  F1Status st;
+  CHECK(parse_f1_status_from(ls, st) && st.lap == 267);
 }
 
 // A round's 22 statistics reads each keep their own bit, so every one that

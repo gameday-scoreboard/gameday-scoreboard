@@ -102,9 +102,12 @@ struct RacingSeries {
   const char *path;   // its name in ESPN's addresses
   const char *title;  // the page's word for it with no race to name
   bool sessions;      // a weekend has sessions of a type each (f1_kind); false: one race
+  bool gaps;          // each driver's statistics (gap, laps, stops) are there to read; false: the order alone
+  uint32_t round_ms;  // a round of reads starts this long after the last began
+  uint32_t stale_ms;  // a round older than this isn't drawn as live
   int64_t result_s;   // a session's result stays up until this long after its start
 };
-inline constexpr RacingSeries kF1Series{"f1", "F1", true, 2 * 3600 + kF1AfterS};
+inline constexpr RacingSeries kF1Series{"f1", "F1", true, true, kF1RoundMs, kF1StaleMs, 2 * 3600 + kF1AfterS};
 
 // ---- Where the reads go ----------------------------------------------------
 
@@ -498,7 +501,7 @@ template<typename TInput> bool parse_f1_order(TInput &input, F1Order &out) {
 }
 
 struct F1Status {
-  uint8_t lap{0};
+  uint16_t lap{0};
   F1Flag flag{F1Flag::NONE};
   F1State state{F1State::PRE};
 };
@@ -516,7 +519,7 @@ template<typename TInput> bool parse_f1_status(TInput &input, F1Status &out) {
     return false;
   F1Status s;
   const int lap = doc["period"] | 0;
-  s.lap = (uint8_t) (lap > 0 && lap < 250 ? lap : 0);
+  s.lap = (uint16_t) (lap > 0 && lap < 1000 ? lap : 0);
   s.flag = f1_flag(doc["flag"] | "");
   s.state = f1_state(doc["type"]["state"]);
   out = s;
@@ -617,7 +620,7 @@ struct F1Race {
   F1Kind kind{F1Kind::OTHER};
   F1State state{F1State::PRE};
   F1Flag flag{F1Flag::NONE};
-  uint8_t lap{0};
+  uint16_t lap{0};
   F1Car car[kF1Cars]{};
   uint8_t n{0};  // car[] in running order: order, then grid before the start
   // When the leader's current lap began (millis), and the last lap's length
@@ -1180,7 +1183,9 @@ inline bool f1_over(const F1Weekend &w, int s, const F1Race &r, uint32_t round_o
 }
 
 // How long after one round starts the next is due.
-inline uint32_t f1_round_every(bool over) { return over ? kF1OverMs : kF1RoundMs; }
+inline uint32_t f1_round_every(bool over, const RacingSeries &series = kF1Series) {
+  return over ? kF1OverMs : series.round_ms;
+}
 
 // The round's statistics reads that worked, a bit each.
 inline void f1_stat_mark(F1StatMask &m, uint8_t i) {
@@ -1214,8 +1219,8 @@ inline bool f1_round_failed(bool order_ok, bool status_ok, bool refused, uint8_t
 // Whether the page draws the race as read, rather than waiting for timing:
 // a round read within kF1StaleMs, or a session that is over (f1_over),
 // whose result no longer changes and is read only every kF1OverMs.
-inline bool f1_fresh(bool over, uint32_t round_ok_ms, uint32_t now_ms) {
-  return round_ok_ms != 0 && (over || now_ms - round_ok_ms < kF1StaleMs);
+inline bool f1_fresh(bool over, uint32_t round_ok_ms, uint32_t now_ms, const RacingSeries &series = kF1Series) {
+  return round_ok_ms != 0 && (over || now_ms - round_ok_ms < series.stale_ms);
 }
 
 }  // namespace espn
