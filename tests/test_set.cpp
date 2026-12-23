@@ -2020,6 +2020,14 @@ void test_remote() {
   future.league = 200;
   a = remote_resolve(2, future, favs, names);
   SCHECK(a.kind == RemoteKind::FAVORITE && a.gone, "a league this firmware doesn't know: the default");
+  future.kind = (uint8_t) RemoteKind::TEAM;
+  future.id = 21422;
+  std::vector<TeamRef> kept = {{NFL, 6}, {200, 21422}};
+  a = remote_resolve(1, future, kept, names);
+  SCHECK(a.kind == RemoteKind::FAVORITE && a.fav_slot == 1 && a.gone,
+         "a saved favorite from a league this firmware doesn't know: the default");
+  a = remote_resolve(1, future, kept, names, 1u << 1);
+  SCHECK(a.kind == RemoteKind::FAVORITE && !a.solo && a.gone, "a button-only one too");
   SCHECK(kRemoteKindLast == (uint8_t) RemoteKind::FXLIST, "FXLIST is the last kind a saved button can hold");
 
   // Button-only teams: the solo mask marks them among the favorites.
