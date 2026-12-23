@@ -316,6 +316,10 @@ static void test_clock() {
   other_clock(c, longest);
   CHECK_STR(c.date, "Wednesday, Sep 30");
   CHECK(strlen(c.date) * 6 <= 128);
+  // The 64 px column has the day and the date on two lines, 54 and 36 px
+  other_clock(c, longest, true);
+  CHECK_STR(c.time, "10:00");
+  CHECK_STR(c.date, "Wednesday\nSep 30");
 }
 
 int main() {

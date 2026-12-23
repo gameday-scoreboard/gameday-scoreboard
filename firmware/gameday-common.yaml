@@ -289,7 +289,9 @@ external_components:
     # last crash's backtrace in flash. storage mounts the Waveshare map's
     # storage area (controllers/waveshare.yaml).
     components: [gameday, panel_layout, improv_ble, saved_networks, crash_report, storage]
-  - source: github://pavlov-net/lvgl-page-manager@v0.3.0
+  # v0.3.0. Pinned to a commit, like hub75_studio_ref above: a tag can be
+  # moved, and ESPHome builds whatever it then points at.
+  - source: github://pavlov-net/lvgl-page-manager@2f202e6069ba0fb8f9acf0ab6885492e7c3096d8
     components: [lvgl_page_manager]
 
 packages:
@@ -1295,6 +1297,8 @@ button:
           id(gd_networks).start_setup();
       - delay: 500ms
       - lambda: |-
+          // Lit for setup, even if After the game had the panel off
+          gameday::GamedayComponent::forget_dark();
           App.safe_reboot();
   # ESPHome's factory_reset button, plus the storage area's files, the
   # picture library, which aren't in NVS (components/storage). It keeps one
@@ -1310,6 +1314,8 @@ button:
     entity_category: config
     on_press:
       - lambda: |-
+          // Lit for setup, as after Reset Wi-Fi. factory_reset() restarts.
+          gameday::GamedayComponent::forget_dark();
           id(gd_panels).factory_reset();
 
 text_sensor:
