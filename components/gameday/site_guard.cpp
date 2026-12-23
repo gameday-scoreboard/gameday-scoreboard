@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 
-// Refuses requests sent to the panel under another website's name. ESPHome's
-// web server refuses a page from another address by its Origin
-// (GuardMiddlewareHandler, web_server_base.cpp, since 2026.12), by comparing
-// it with the Host header. A website whose own name leads to the panel has
-// the two the same, so the Host is checked here, for every route: ours,
-// ESPHome's entities and the page itself.
+// Answers requests only at the panel's own addresses (site_guard.h), for every
+// route: ours, ESPHome's entities and the page itself. ESPHome's web server
+// checks the Origin (GuardMiddlewareHandler, web_server_base.cpp).
 
 #include "gameday.h"
+
+#include <cstring>
 
 #include "esphome/core/application.h"
 
@@ -35,8 +34,10 @@ class SiteGuard : public AsyncWebHandler {
       return false;
 #ifdef USE_CAPTIVE_PORTAL
     // A phone on the hotspot asks for its maker's own address to see whether
-    // there is internet, and gets the setup page.
-    if (on_hotspot(*request))
+    // there is internet, and gets the setup page, which needs GETs outside
+    // /gameday/ and nothing else.
+    httpd_req_t *req = *request;
+    if (request->method() == HTTP_GET && strncmp(req->uri, "/gameday/", 9) != 0 && on_hotspot(req))
       return false;
 #endif
     return true;

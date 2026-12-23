@@ -65,7 +65,7 @@ curl -X POST -d "" "http://PANEL-IP/gameday/set?panels=2x2"
 | `400`, `{"error":"nothing to set"}` | The request named no key `/gameday/set` knows, like a misspelled key or one from the settings backup that isn't a set key. | Check the key against [the list below](#settings-gamedayset). |
 | `200`, `{"ok":true}`, but nothing changed | The key was right and its value wasn't: a word the panel doesn't have, a team it doesn't know or a number that isn't a whole number. The panel skips that one key and applies the rest. | Read the setting back from `/gameday/state` to see whether it took. |
 | `403`, `This panel doesn't answer to that name` | The address is a name with a dot in it that isn't the panel's own, like `scoreboard.lan`. | Use the panel's IP address or its `gameday-xxxxxx.local` name. |
-| `403` with no message | The request came from a web page that isn't the panel's own. | Send it from a script, a command or the device page. |
+| `403` with no message, or `not from this network` | The request came from a web page that isn't the panel's own. | Send it from a script, a command or the device page. |
 | `Could not resolve host`, or another error saying the name wasn't found | The computer can't find `gameday-xxxxxx.local`. | Use the panel's IP address. |
 | The command waits, then times out | The panel isn't on, isn't on your network, or the IP address changed. | Open the device page in a browser at the same address. If that fails too, see [Wi-Fi](/using/wifi/). |
 

@@ -128,6 +128,6 @@ Some phones can't open `.local` addresses. Use the panel's IP address instead, a
 
 ### A name from your router
 
-If your router lets you name the panel yourself, use one word, like `scoreboard`. The panel answers to its IP address, to its own name with or without `.local`, and to any name of one word. It refuses every other name, like `scoreboard.lan` or an address on a domain you own, with **This panel doesn't answer to that name**. That is what keeps out a website that points its own name at your panel. Use the IP address or the `.local` name there instead.
+If your router lets you name the panel yourself, use one word, like `scoreboard`. The panel answers to its IP address, to its own name with or without `.local`, and to any name of one word. It refuses every other name, like `scoreboard.lan` or an address on a domain you own, with **This panel doesn't answer to that name**. Use the IP address or the `.local` name there instead, in the Game Day app too.
 
 The panel treats your home network as trusted. Anyone on your Wi-Fi can open its device page and change its settings, and it isn't designed to be reached from the internet, so don't forward a port to it.

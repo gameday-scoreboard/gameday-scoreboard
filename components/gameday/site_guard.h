@@ -12,8 +12,7 @@ namespace espn {
 // and a port. A longer one is somebody else's.
 static constexpr size_t kHostMax = 80;
 
-// Whether a request's Host header is one of the panel's own addresses, so a
-// website that points its own name at the panel gets nothing. The panel's
+// Whether a request's Host header is one of the panel's own addresses. Those
 // are: any IP address, any name with no dot in it (one an owner gave it in
 // their router, or the panel's own without .local), and name.local. Each may
 // have a port. name is the panel's, "gameday-2f6a70".

@@ -11,7 +11,7 @@ The page is plain HTML built into the firmware, so there is nothing to install a
 
 A change is saved on the panel the moment you make it, from the page, the app, Home Assistant or the remote, so you can unplug the panel right after and it comes back with the change.
 
-A website open in the same browser can't use the page or change your panel: the panel refuses requests from any page but its own.
+A website open in the same browser can't use the page or change your panel: the panel refuses requests from websites.
 
 Everything on the page is a web request to the panel, so a script or a command on your computer can make the same changes. See [Local API](/using/local-api/).
 
