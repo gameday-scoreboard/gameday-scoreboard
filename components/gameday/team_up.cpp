@@ -555,22 +555,16 @@ bool GamedayComponent::team_filter_(::espn::LiveList &live, bool part) {
 }
 
 // From fav_games_(): a favorite's game another panel keeps counts as one with
-// no card, unless that would leave this panel with none.
+// no card, unless that would leave this panel with no game (team_split_favorites).
 void GamedayComponent::team_favorites_(std::vector<::espn::FavGame> &games) const {
   if (!this->team_splits_())
     return;
-  const std::vector<::espn::FavGame> alone = games;
-  bool any = false;
-  for (size_t i = 0; i < games.size() && i < this->fav_.size(); i++) {
+  auto taken = [this](size_t i) {
     const FavEntry &e = this->fav_[i];
-    if (games[i].valid && games[i].state != GameState::POST &&
-        this->team_taken_((uint8_t) e.team->league, e.game.event_id,
-                          (int) i == this->fav_pinned_ ? ::espn::ClaimRank::PINNED : ::espn::ClaimRank::FAVORITE))
-      games[i].valid = false;
-    any = any || (games[i].valid && games[i].in_list);
-  }
-  if (!any)
-    games = alone;
+    return this->team_taken_((uint8_t) e.team->league, e.game.event_id,
+                             (int) i == this->fav_pinned_ ? ::espn::ClaimRank::PINNED : ::espn::ClaimRank::FAVORITE);
+  };
+  ::espn::team_split_favorites(games, (int64_t) this->time_->timestamp_now(), this->fav_rules_(), taken);
 }
 
 bool GamedayComponent::team_extra_() const { return this->team_.run != nullptr && this->team_.run->extra; }
