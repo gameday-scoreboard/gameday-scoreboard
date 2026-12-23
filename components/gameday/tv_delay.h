@@ -26,9 +26,10 @@
 
 namespace espn {
 
-// A live game is read every 10 s, so the longest delay (set_request.h
-// kTvDelayMaxSeconds, 90 s) is nine reads.
-constexpr size_t kTvHeldMax = 10;
+// Live games reads its one game as often as Switch every, every 5 s at the
+// least (gameday.cpp interval_for_phase_), so the longest delay
+// (set_request.h kTvDelayMaxSeconds, 90 s) is up to 19 reads.
+constexpr size_t kTvHeldMax = 20;
 // The sync button goes by plays this recent, or waits this long for one.
 constexpr uint32_t kTvSyncMs = 90 * 1000;
 // Which play? stays up this long for an answer.
@@ -132,7 +133,7 @@ inline std::string tv_play_text(const GameSnapshot &g) {
 
 // One read waiting for its turn. Its text is packed into one block in PSRAM:
 // a GameSnapshot's own strings come out of internal RAM, about 600 bytes a
-// read, and ten of them would sit there through a whole game.
+// read, and twenty of them would sit there through a whole game.
 class HeldRead {
  public:
   GameSnapshot game;
@@ -209,13 +210,14 @@ class TvHold {
   TvSync sync() const { return this->sync_; }
   // Goes up with each step of the sync, the same one again included.
   uint32_t steps() const { return this->steps_; }
-  // What tv_pick chooses from, newest first. PICK: the plays from the 90 s
-  // before the press. WAITING: the ones since.
+  // What tv_pick chooses from. PICK: the plays from the 90 s before the
+  // press, newest first. WAITING: the ones since, oldest first, so a play
+  // keeps its number when the next one comes in.
   size_t picks() const {
     return this->sync_ == TvSync::PICK ? this->pick_n_ : this->sync_ == TvSync::WAITING ? this->since_() : 0;
   }
   const TvPlay &pick_at(size_t i) const {
-    return this->sync_ == TvSync::WAITING ? this->log_[this->log_n_ - 1 - i] : this->picks_[i];
+    return this->sync_ == TvSync::WAITING ? this->log_[this->log_n_ - this->since_() + i] : this->picks_[i];
   }
   // SET and AHEAD: the play it went by.
   const TvPlay &matched() const { return this->matched_; }
@@ -262,10 +264,11 @@ class TvHold {
       return false;
     if (this->slots_.empty())
       this->slots_ = PsVector<HeldRead>(kTvHeldMax);
-    // Full only when Refresh Now is tapped over and over: the oldest goes, so
-    // the board waits for the next one and the newest is never lost.
+    // Full only when Refresh Now is tapped over and over. This read takes the
+    // place of the newest one: were it the oldest that went, none would ever
+    // get old enough and the board would stand still.
     if (this->count_ == kTvHeldMax)
-      this->pop();
+      reset_in_place(this->at_(--this->count_));
     HeldRead &h = this->at_(this->count_++);
     h.put(g);
     h.read_ms = now;
@@ -316,6 +319,11 @@ class TvHold {
   // What the newest read said, for how soon to read again: a final waiting
   // here is read like a final, not every 10 s.
   GameState newest(GameState board) const { return this->count_ != 0 ? this->state_ : board; }
+  // The game is over and the board doesn't show it yet: Live games stays on it
+  // until it does (gameday.cpp start_job_).
+  bool final_waits(const GameSnapshot &board) const {
+    return this->count_ != 0 && this->state_ == GameState::POST && board.state != GameState::POST;
+  }
   // The game being held back, "" with the delay off.
   const char *event() const { return this->delay_ != 0 ? this->event_.c_str() : ""; }
 

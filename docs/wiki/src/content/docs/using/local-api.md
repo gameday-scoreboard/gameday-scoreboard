@@ -154,7 +154,7 @@ Send `tv_sync=1` right after any play on your TV, then read the state's `tv_sync
 | `idle` | Not used since the panel started, or canceled. |
 | `set` | `tv_delay` is now the seconds since the panel read its newest play, and `matched` is that play. If your TV showed another one, send `tv_reject=1`. |
 | `pick` | After `tv_reject=1`. `tv_delay` is back to what it was, and `scores` lists the plays from the 90 seconds before, newest first. Send `tv_pick=0` for the first, `tv_pick=1` for the second, or `tv_pick=-1` if your TV's play isn't there yet. The question closes after five minutes. |
-| `waiting` | No play to go by yet. New plays are added to `scores` as the panel reads them, up to 90 seconds from `tap`. Send `tv_pick` when your TV's play shows up. |
+| `waiting` | No play to go by yet. New plays are added to the end of `scores` as the panel reads them, up to 90 seconds from `tap`. Send its place in the list as `tv_pick` when your TV's play shows up, `0` for the first. |
 | `ahead` | The play you picked reached the panel `ahead_s` seconds after you sent `tv_sync=1`, so your TV is ahead of the panel. `tv_delay` is `0`, since a delay can't help. |
 | `none` | No play picked in 90 seconds, or no live game on the board. `tv_delay` is as it was. |
 

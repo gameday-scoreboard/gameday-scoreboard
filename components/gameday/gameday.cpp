@@ -5897,6 +5897,9 @@ void GamedayComponent::start_job_() {
     j.fav_watch = this->fav_refs_();
     take_due = this->take_scan_at_ != 0 && (int64_t) this->time_->timestamp_now() >= this->take_scan_at_;
   }
+  // The final waiting out the owner's delay goes up first (tv_delay.h).
+  const bool final_waits = this->tv_.hold.final_waits(this->game_);
+  take_due = take_due && !final_waits;
   j.sport_lg = this->sport_list_();
   if (j.team == nullptr && !this->live_mode_()) {
     this->schedule_next_(SCHEDULE_INTERVAL);
@@ -5993,6 +5996,12 @@ void GamedayComponent::start_job_() {
                       ::espn::rotate_due(now - this->live_started_ms_, switch_ms, held, on_fav,
                                          this->best_game(), brk, this->break_looked_);
         bool ended = this->game_.valid && this->game_.state != GameState::IN;
+        if (final_waits) {
+          // Its scan wouldn't find this game any more, and would take the
+          // board from it before the final and its celebration were up.
+          rotate = false;
+          this->live_started_ms_ = now == 0 ? 1 : now;
+        }
         // Switch every under a minute: move to another game the last scan
         // found and read only that one. Reading every league takes longer
         // than the switch (best_game.h rotate_list_fresh). Pick the best game

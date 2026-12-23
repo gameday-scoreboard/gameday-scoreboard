@@ -211,9 +211,13 @@ static void test_edges() {
   CHECK(b.hold.newest(b.shown.state) == GameState::IN);  // read again in 10 s, not a minute
   b.wait(20000);
   CHECK(b.shown.state == GameState::IN);
+  CHECK(b.read(game(3, 0)));
+  CHECK(!b.hold.final_waits(b.shown));  // a live game's reads wait: nothing to stay for
   CHECK(b.read(game(3, 0, GameState::POST)));
   CHECK(b.hold.newest(b.shown.state) == GameState::POST);
+  CHECK(b.hold.final_waits(b.shown));  // Live games stays on it
   b.wait(20000);
+  CHECK(!b.hold.final_waits(b.shown));
   CHECK(b.shown.state == GameState::POST && b.shown.team_score == 3);
   CHECK(!b.read(game(3, 0, GameState::POST)));
 
@@ -268,6 +272,27 @@ static void test_edges() {
   }
   r.wait(90000);
   CHECK(r.shown.team_score == 25);
+
+  // Refresh Now all through the wait: the board still moves once the first
+  // of those reads is old enough.
+  Board f(90);
+  f.read(game(0, 0));
+  for (int i = 1; i <= 100; i++) {
+    f.wait(1000);
+    CHECK(f.read(game(i, 0)));
+    CHECK(f.hold.held() <= kTvHeldMax);
+    CHECK(f.shown.team_score == (i <= 90 ? 0 : i - 90));
+  }
+
+  // Live games on one game with Switch every at 5 s reads it that often: each
+  // score is up 90 s after its read, all game long.
+  Board l(90);
+  l.read(game(0, 0));
+  for (int i = 1; i <= 60; i++) {
+    l.wait(5000);
+    CHECK(l.read(game(i, 0)));
+    CHECK(l.shown.team_score == (i <= 18 ? 0 : i - 18));
+  }
 
   // The panel's millisecond clock starts over after 49 days.
   Board w(30, UINT32_MAX - 20000 + 1);
@@ -432,8 +457,7 @@ static void test_wrong_play() {
 }
 
 static void test_not_here_yet() {
-  // Not here yet: plays from after the press, newest first, until one is
-  // picked. The TV is ahead, so the delay goes off.
+  // Not here yet: plays from after the press, in order, until one is picked. The TV is ahead, so the delay goes off.
   Board b = three_plays(30);
   b.hold.reject();
   b.wait(4000);
@@ -449,12 +473,12 @@ static void test_not_here_yet() {
   CHECK(b.hold.sync() == TvSync::WAITING && b.hold.steps() == steps + 1 && b.hold.picks() == 2);
   b.read(play(14, 3, 105, "D.Prescott sacked for -7 yards"));
   CHECK(b.hold.steps() == steps + 1);  // nothing new in that read
-  CHECK(b.hold.ago(b.hold.pick_at(0)) == -10 && b.hold.ago(b.hold.pick_at(1)) == -4);
+  CHECK(b.hold.ago(b.hold.pick_at(0)) == -4 && b.hold.ago(b.hold.pick_at(1)) == -10);  // the first keeps its number
   CHECK(b.shown.play_id != 105 && b.hold.held() > 0);
   b.hold.pick(2, b.now);
   b.hold.pick(-1, b.now);
   CHECK(b.hold.sync() == TvSync::WAITING);
-  b.hold.pick(0, b.now);
+  b.hold.pick(1, b.now);
   CHECK(b.hold.sync() == TvSync::AHEAD && b.hold.delay() == 0 && b.hold.picks() == 0);
   CHECK(is(b.hold.matched(), "play", "D.Prescott sacked for -7 yards", 3, 14) && b.hold.ago(b.hold.matched()) == -10);
   b.loop();
