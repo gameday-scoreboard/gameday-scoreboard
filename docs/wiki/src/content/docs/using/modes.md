@@ -111,7 +111,7 @@ The button goes by the newest play the panel has read. If your TV runs far behin
 
 If the panel hasn't read a play in the last 90 seconds, **TV delay** stays as it is. Try again after the next one. College hockey, volleyball and soccer have no play-by-play, so there it goes by scores and breaks.
 
-**What waits:** everything about the game on the board. The score, the clock, the celebration, the last play, the final, and what Home Assistant and your [game events](/using/game-events/) get all come late together, and the clock keeps moving.
+**What waits:** everything about the game on the board. The score, the clock, the celebration, the last play, the final, and what Home Assistant and your [game events](/using/game-events/) get all come late together, and the clock keeps moving. In Live games, the panel stays on a game that ended until its final has been up.
 
 **What doesn't:** other games. Other games' scores on the ticker, another favorite's score banner and the cards between games stay live. When the board moves to another game, that game shows right away as it is now, and the delay starts again from its next update.
 

@@ -408,7 +408,7 @@ static void test_wrong_play() {
   CHECK(is(b.hold.matched(), "score", "D.Prescott pass to J.Ferguson, TOUCHDOWN", 3, 14, "DAL"));
   // Wrong play?: the old delay back, and the list counts from the press.
   b.wait(20000);
-  b.hold.reject();
+  b.hold.reject(b.now);
   CHECK(b.hold.sync() == TvSync::PICK && b.hold.delay() == 5 && b.hold.picks() == 3);
   CHECK(is(b.hold.pick_at(0), "score", "D.Prescott pass to J.Ferguson, TOUCHDOWN", 3, 14, "DAL") &&
         b.hold.ago(b.hold.pick_at(0)) == 22);
@@ -426,11 +426,11 @@ static void test_wrong_play() {
   b.hold.pick(0, b.now);  // answered already
   CHECK(b.hold.sync() == TvSync::SET && b.hold.delay() == 42);
   // Wrong again: the same list, and still the delay from before the press.
-  b.hold.reject();
+  b.hold.reject(b.now);
   CHECK(b.hold.sync() == TvSync::PICK && b.hold.delay() == 5 && b.hold.picks() == 3);
   b.hold.cancel();
   CHECK(b.hold.sync() == TvSync::IDLE && b.hold.delay() == 5);
-  b.hold.reject();
+  b.hold.reject(b.now);
   CHECK(b.hold.sync() == TvSync::IDLE);
 
   // The board moving on (Live games' next game) leaves the question up, and
@@ -439,17 +439,24 @@ static void test_wrong_play() {
   m.shown = game(0, 0, GameState::IN, "401772002", 12);
   m.loop();
   m.read(game(3, 0, GameState::IN, "401772002", 12));
-  m.hold.reject();
+  m.hold.reject(m.now);
   CHECK(m.hold.sync() == TvSync::PICK && m.hold.picks() == 3 && std::string(m.hold.home()) == "DAL");
   m.hold.pick(2, m.now);
   CHECK(m.hold.sync() == TvSync::SET && m.hold.delay() == 62);
-  m.hold.reject();
+  m.hold.reject(m.now);
   m.hold.pick(-1, m.now);
   CHECK(m.hold.sync() == TvSync::NONE && m.hold.delay() == 5);
 
+  // Wrong play? six minutes after the press still asks.
+  Board l = three_plays(5);
+  l.wait(360000);
+  l.hold.reject(l.now);
+  l.loop();
+  CHECK(l.hold.sync() == TvSync::PICK && l.hold.picks() == 3 && l.hold.delay() == 5);
+
   // Nobody answers for five minutes.
   Board i = three_plays(5);
-  i.hold.reject();
+  i.hold.reject(i.now);
   i.wait(299900);
   CHECK(i.hold.sync() == TvSync::PICK);
   i.wait(100);
@@ -459,7 +466,7 @@ static void test_wrong_play() {
 static void test_not_here_yet() {
   // Not here yet: plays from after the press, in order, until one is picked. The TV is ahead, so the delay goes off.
   Board b = three_plays(30);
-  b.hold.reject();
+  b.hold.reject(b.now);
   b.wait(4000);
   b.read(play(14, 3, 104, "D.Prescott incomplete to J.Ferguson"));  // here before the owner says so
   b.wait(3000);
@@ -501,7 +508,7 @@ static void test_not_here_yet() {
   }
   // Said so after those 90 s: too late to wait.
   Board l = three_plays(30);
-  l.hold.reject();
+  l.hold.reject(l.now);
   l.wait(90000);
   l.hold.pick(-1, l.now);
   CHECK(l.hold.sync() == TvSync::NONE);
@@ -602,7 +609,7 @@ static void test_lines() {
   b.wait(5000);
   b.read(play(14, 3, 3, td, 6));  // the try, with the touchdown still the last play
   b.hold.press(b.now);
-  b.hold.reject();
+  b.hold.reject(b.now);
   CHECK(b.hold.picks() == 3 && is(b.hold.pick_at(0), "score", "DAL extra point", 3, 14, "DAL"));
   CHECK(is(b.hold.pick_at(1), "score", td, 3, 13, "DAL") && is(b.hold.pick_at(2), "play", td, 3, 7));
   // Turned on right after a touchdown: the try isn't that touchdown either.
@@ -640,7 +647,7 @@ static void test_lines() {
     t.read(play(0, 0, 100 + n, ("Play " + std::to_string(n)).c_str()));
   }
   t.hold.press(t.now);
-  t.hold.reject();
+  t.hold.reject(t.now);
   CHECK(t.hold.picks() == kTvPlayMax && is(t.hold.pick_at(0), "play", "Play 20", 0, 0));
   CHECK(is(t.hold.pick_at(15), "play", "Play 5", 0, 0));
 }

@@ -46,7 +46,7 @@ void GamedayComponent::tv_pick(int which) {
 }
 
 void GamedayComponent::tv_reject() {
-  this->tv_.hold.reject();
+  this->tv_.hold.reject(millis());
   this->tv_changed_();
 }
 
@@ -86,6 +86,7 @@ void GamedayComponent::tv_changed_() {
 void GamedayComponent::tv_tick_() {
   ::espn::TvHold &hold = this->tv_.hold;
   const uint32_t now = millis();
+  const bool was_on = this->game_.valid && this->game_.state == GameState::IN;
   hold.tick(this->game_, now);
   this->tv_changed_();  // a wait that ran out, or a play to pick from
   ::espn::HeldRead *h = hold.due(now);
@@ -103,6 +104,13 @@ void GamedayComponent::tv_tick_() {
     this->take_board_read_(h->game, false);
   }
   hold.pop();
+  // A final that waited stays up as long as one shown as it was read: Live
+  // games' next look for a game counts from now. The read after it can be due
+  // this moment, at a delay of a minute.
+  if (was_on && this->live_mode_() && this->game_.state == GameState::POST) {
+    this->live_started_ms_ = now == 0 ? 1 : now;
+    this->schedule_next_(this->interval_for_phase_());
+  }
   this->sport_.games.board_ms = 0;  // Games on screen takes the board's game again
 }
 

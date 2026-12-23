@@ -343,9 +343,10 @@ class TvHold {
       this->set_(this->picks_[0]);
   }
   // Wrong play? The delay goes back, and the owner says which it was.
-  void reject() {
+  void reject(uint32_t now) {
     if (this->sync_ != TvSync::SET)
       return;
+    this->asked_ms_ = now;
     this->delay_ = this->before_;
     this->step_(TvSync::PICK);
   }
@@ -371,7 +372,7 @@ class TvHold {
       this->forget();
     if (this->sync_ == TvSync::WAITING && now - this->tap_ms_ >= kTvSyncMs)
       this->step_(TvSync::NONE);
-    if (this->sync_ == TvSync::PICK && now - this->tap_ms_ >= kTvPickMs)
+    if (this->sync_ == TvSync::PICK && now - this->asked_ms_ >= kTvPickMs)
       this->step_(TvSync::IDLE);
   }
 
@@ -503,6 +504,7 @@ class TvHold {
   size_t pick_n_{0};
   TvPlay matched_{};
   uint32_t tap_ms_{0};    // the press
+  uint32_t asked_ms_{0};  // Wrong play?, which can come long after it
   bool tap_here_{false};  // it was for the game the reads are of
   char tap_away_[8]{}, tap_home_[8]{};
   uint8_t before_{0};  // the delay before the press

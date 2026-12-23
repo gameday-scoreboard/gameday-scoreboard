@@ -20,6 +20,10 @@
 namespace esphome {
 namespace gameday {
 
+// A panel that holds its game for the TV tells of a score that much later.
+static_assert(::espn::kTeamCelebKeepMs >= ::espn::kTvDelayMaxSeconds * 1000u + 20000u,
+              "a score told after the longest TV delay is still one celebrated here");
+
 static const char *const TAG = "gameday.team";
 
 static constexpr uint32_t kTeamTickMs = 50;          // how often the socket is looked at
