@@ -31,7 +31,7 @@ On Android, the tabs become **Home**, **Teams**, **Display** and **Device**:
 
 Where this page and others say, for Android:
 
-- **Settings > Display** or **Settings > Customize**: open the **Display** tab and find the card in its group (Flights under Pages, Pictures and the message card under Between games).
+- **Settings > Display** or **Settings > Customize**: open the **Display** tab and find the card in its group (Flights under Pages, Pictures and the message card under Between games). Once the panel's picture library has a picture, your pictures are on the **Pictures** tab instead.
 - **Settings > Device**: open the **Device** tab. Diagnostics is **Panel health**, and **Setup**'s rows are under **Home** (the timezone), **Updates** and **Run setup again**.
 - **Walk through the settings again**: **Device > Run setup again**.
 - **Settings > App icon**, **Settings > Help** or **Settings > Panels**: tap **App** at the top of **Home**.
@@ -377,7 +377,7 @@ On iPhone, the **Pictures** tab's **+** takes a video too. A video opens **Video
 :::
 
 :::note[Coming in the next app update]
-On Android, a panel with a [picture library](/using/pictures/#the-picture-library) gets a fifth tab too, **Pictures**, between **Teams** and **Display**: the library's pictures in tiles, **Add** to pick one from your phone's photos, which opens a fit screen for a photo and sends a GIF as it is, and **Select** to delete several. Tap a picture for **Show now**, **Edit fit**, **When it plays**, **Rename** and **Delete picture**. **Edit fit** starts from the whole photo while the phone you added it from still has it, else from the picture on the panel. Once the library has a picture, **Pictures** under **Between games** on the **Display** tab hides. A panel without the library keeps four tabs and that Pictures page.
+On Android, a panel with a [picture library](/using/pictures/#the-picture-library) gets a fifth tab too, **Pictures**, between **Teams** and **Display**: the library's pictures in tiles, **Add** to pick one from your phone's photos, which opens a fit screen for a photo and sends a GIF as it is, and **Select** to delete several. Tap a picture for **Show now**, **Edit fit** (a photo only), **When it plays**, **Rename** and **Delete picture**. **Edit fit** starts from the whole photo while the phone you added it from still has it, else from the picture on the panel. Once the library has a picture, **Pictures** under **Between games** on the **Display** tab hides. A panel without the library keeps four tabs and that Pictures page.
 :::
 
 :::note[Coming in the next app update]
