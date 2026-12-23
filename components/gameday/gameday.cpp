@@ -2463,6 +2463,11 @@ void GamedayComponent::set_live_mask_(::espn::LeagueMask mask) {
     return;
   std::vector<League> before = this->live_leagues_();
   this->leagues_.live = mask;
+  {
+    // Before the flash writes: a backup asked for during them has the pick.
+    std::lock_guard<std::mutex> lock(this->state_mutex_);
+    this->live_backup_ = mask;
+  }
   this->mark_leagues_();
   this->save_leagues_();
   this->sync_prefs_();

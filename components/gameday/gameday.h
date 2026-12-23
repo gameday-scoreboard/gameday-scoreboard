@@ -1010,8 +1010,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Main loop: an import checked by handle_settings_.
   void apply_settings_(const ::espn::SettingsImport &in);
   void rebuild_state_(const UpdateFields *f);  // main loop only
-  // The state document; sched_backup and live, when given, get the
-  // sched_backup_ and live_backup_ built with it.
+  // The state document; sched_backup, when given, gets the sched_backup_
+  // built with it, and live the Live games picks.
   PsString current_state_json_(uint32_t *sched_backup = nullptr, ::espn::LeagueMask *live = nullptr);
   // The "health" object, read live on each GET /gameday/state (HTTP task).
   std::string health_json_();
@@ -1420,7 +1420,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // built with state_json_ and stored beside it under state_mutex_, so an
   // export never pairs one moment's document with another's number.
   uint32_t sched_backup_{0};
-  // Live games' picks for a backup, stored with sched_backup_: the web
+  // Live games' picks for a backup, stored under state_mutex_: the web
   // server's task can't read the 64 bits of leagues_.live in one go.
   ::espn::LeagueMask live_backup_{0};
   // The large plain data below lives in PSRAM (psram_object): read once
