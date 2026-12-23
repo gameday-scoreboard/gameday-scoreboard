@@ -73,37 +73,16 @@ inline void games_field_bar(GamesCanvas &c, const Spot &g, const GamesColors &co
     games_text(c, m, 8, final ? g.when : g.clock, kGamesWhite, GamesFont::F8);
     return;
   }
-  // The note has the second line: the clock and the period in turn, as a quarter has them
+  // The note has the second line: the clock and the period in turn
   const char *line = !wide || !note ? s : g.when[0] != '\0' && (g.clock[0] == '\0' || t / 3000 % 2 != 0) ? g.when : g.clock;
   games_text(c, m, note ? 0 : 4, line, kGamesWhite, GamesFont::F8);
   if (note)
     games_text(c, m, 8, g.note, g.threat ? kGamesNear : kGamesGold, GamesFont::F8);
 }
 
-// 64x32: a quarter of a 128x64 panel
-inline void games_field_quarter(GamesCanvas &c, const Spot &g, const GamesColors &col, uint32_t t) {
-  const int m = c.w / 2, ground = c.h - 11;
-  games_ground(c, ground, c.h - 1, g, col, t, 6);
-  c.fill(0, 0, c.w, ground, 0);
-  games_logo(c, -4, -1, g.side[0], 22, games_lost(g, 0) ? 110 : 256);
-  games_logo(c, c.w - 18, -1, g.side[1], 22, games_lost(g, 1) ? 110 : 256);
-  if (g.state == TileState::PRE) {
-    games_text(c, m, g.when[0] != '\0' ? 2 : 6, g.when[0] != '\0' ? g.when : g.clock, kGamesSoft, GamesFont::F8);
-    if (g.when[0] != '\0')
-      games_text(c, m, 11, g.clock, kGamesWhite, GamesFont::F8);
-    return;
-  }
-  games_wall_scores(c, g, m - 8, m + 8, 0, {5, 11, 2, 2, 0}, {4, 11, 1, 1, 0}, t);
-  // The clock, and the period in turn with it
-  const bool when = g.when[0] != '\0' && (g.clock[0] == '\0' || t / 3000 % 2 != 0);
-  games_text(c, m, 12, when ? g.when : g.clock, g.state == TileState::LIVE ? kGamesWhite : kGamesSoft, GamesFont::F8);
-}
-
 inline void games_field_tile(GamesCanvas c, const Spot &g, uint32_t t) {
   const GamesColors col = games_colors(g, 215);
-  if (c.w < 100)
-    games_field_quarter(c, g, col, t);
-  else if (c.h < 50)
+  if (c.h < 50)
     games_field_bar(c, g, col, t);
   else
     games_field_card(c, g, col, t);

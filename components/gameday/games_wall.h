@@ -174,41 +174,9 @@ inline void games_wall_bar(GamesCanvas &c, const Spot &g, const GamesColors &col
     c.fill(g.poss == 0 ? 26 : c.w - 48, c.h - 4, 22, 2, kGamesGold);
 }
 
-// 64x32: a quarter of a 128x64 panel
-inline void games_wall_quarter(GamesCanvas &c, const Spot &g, const GamesColors &col, uint32_t t) {
-  const int m = c.w / 2, h = c.h - 9;
-  const bool live = g.state == TileState::LIVE, hot = live && g.threat;
-  const GamesFont small = GamesFont::F8;
-  games_halves(c, g, col, h, 8);
-  if (g.side[0].pic.px == nullptr || g.side[1].pic.px == nullptr) {
-    // No room for letters beside a score: over it
-    const bool pre = g.state == TileState::PRE;
-    games_text(c, 15, pre ? 8 : 1, g.side[0].abbr, kGamesWhite, small, GAMES_SHADOW);
-    games_text(c, c.w - 16, pre ? 8 : 1, g.side[1].abbr, kGamesWhite, small, GAMES_SHADOW);
-    if (!pre)
-      games_wall_scores(c, g, 15, c.w - 16, 10, {7, 11, 2, 2, 1}, {6, 11, 2, 2, 1}, t);
-  } else if (g.state == TileState::PRE) {
-    games_logo(c, -9, -1, g.side[0], 26);
-    games_logo(c, c.w - 17, -1, g.side[1], 26);
-    games_wall_names(c, g, 21, c.w - 21, 8, small, GAMES_SHADOW);
-  } else {
-    games_logo(c, -9, -1, g.side[0], 26, games_lost(g, 0) ? 120 : 256);
-    games_logo(c, c.w - 17, -1, g.side[1], 26, games_lost(g, 1) ? 120 : 256);
-    games_wall_scores(c, g, 21, c.w - 21, 4, {7, 15, 2, 2, 1}, {5, 13, 1, 2, 1}, t);
-  }
-  c.fill(0, h, c.w, 9, hot ? (games_blink(t, 500) ? 0xB01010 : 0x7A0A0A) : 0);
-  char s[20];
-  games_line(s, sizeof(s), g);
-  games_text(c, m, h + 1, s, live ? kGamesWhite : kGamesSoft, small);
-  if (live && g.poss >= 0)
-    games_arrow(c, g.poss == 0 ? 5 : c.w - 6, h + 4, g.poss == 0 ? -1 : 1, 4, kGamesGold);
-}
-
 inline void games_wall_tile(GamesCanvas c, const Spot &g, uint32_t t) {
   const GamesColors col = games_colors(g, 205);
-  if (c.w < 100)
-    games_wall_quarter(c, g, col, t);
-  else if (c.h < 50)
+  if (c.h < 50)
     games_wall_bar(c, g, col, t);
   else
     games_wall_card(c, g, col, t);
@@ -219,9 +187,13 @@ inline void games_wall_tile(GamesCanvas c, const Spot &g, uint32_t t) {
 
 // The screen split evenly, a black line between games: `paint` draws each.
 template<class Paint> inline void games_grid(GamesCanvas &c, const GamesIn &in, Paint paint) {
+  if (games_as_lines(c.w, c.h, in.n)) {
+    detail::games_lines(c, in);
+    return;
+  }
   c.fill(0, 0, c.w, c.h, 0);
   // Side by side first on the 256x64 strip, one over the other elsewhere
-  const int cols = c.w >= 256 || (in.n > 2 && c.h < 128) ? 2 : 1;
+  const int cols = c.w >= 256 ? 2 : 1;
   const int rows = in.n > 2 ? 4 / cols : 2 / cols;
   const int w = c.w / cols, h = c.h / rows;
   for (int i = 0; i < in.n; i++) {

@@ -176,12 +176,6 @@ inline void games_text(GamesCanvas &c, int cx, int y, const char *s, uint32_t rg
   for (; *s != '\0'; x += games_letter_w(*s, f, style), s++)
     games_letter(c, x, y, *s, rgb, f, bold);
 }
-// ... ending at `right`
-inline void games_text_r(GamesCanvas &c, int right, int y, const char *s, uint32_t rgb, GamesFont f,
-                         uint8_t style = GAMES_PLAIN) {
-  const int w = games_text_w(s, f, style);
-  games_text(c, right - w + 1 + w / 2, y, s, rgb, f, style);
-}
 
 // ---- Numerals --------------------------------------------------------------
 

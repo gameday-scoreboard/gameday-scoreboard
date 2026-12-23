@@ -174,9 +174,9 @@ bool GamedayComponent::games_step_(uint32_t now) {
   this->games_list_();
   this->games_take_board_(now);
   lv_display_t *disp = lv_display_get_default();
+  const int dw = (int) lv_display_get_horizontal_resolution(disp), dh = (int) lv_display_get_vertical_resolution(disp);
   const bool equal = this->games_look() != ::espn::GamesLook::HOT_SEAT ||
-                     (spots == 2 && ::espn::games_both_big(lv_display_get_horizontal_resolution(disp),
-                                                           lv_display_get_vertical_resolution(disp)));
+                     (spots == 2 && ::espn::games_both_big(dw, dh)) || ::espn::games_as_lines(dw, dh, p.feed.n);
   p.feed.step(spots, equal, now);
   if (p.feed.up == p.page)
     return false;

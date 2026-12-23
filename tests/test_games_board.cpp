@@ -145,9 +145,9 @@ static void test_places() {
   struct Box {
     int x, y, w, h;
   };
-  const Box big[] = {{0, 0, 79, 64}, {0, 0, 127, 64}, {0, 0, 128, 64}};
-  const Box row[] = {{80, 0, 48, 20}, {129, 0, 127, 20}, {0, 65, 128, 20}};
-  for (int z = 0; z < 3; z++) {
+  const Box big[] = {{}, {0, 0, 127, 64}, {0, 0, 128, 64}};
+  const Box row[] = {{}, {129, 0, 127, 20}, {0, 65, 128, 20}};
+  for (int z = 1; z < 3; z++) {  // 128x64 has lines (test_lines)
     GamesIn in;
     in.spot = s;
     in.n = 4;
@@ -197,7 +197,7 @@ static void test_even_places() {
   struct Even {
     int w, h, n, cols;
   };
-  const Even all[] = {{128, 64, 2, 1}, {128, 64, 4, 2}, {256, 64, 2, 2}, {256, 64, 4, 2}, {128, 128, 2, 1}, {128, 128, 4, 1}};
+  const Even all[] = {{128, 64, 2, 1}, {128, 64, 4, 1}, {256, 64, 2, 2}, {256, 64, 4, 2}, {128, 128, 2, 1}, {128, 128, 4, 1}};
   for (const Even &e : all)
     for (int look = 1; look < 3; look++)
       for (int red = 0; red < e.n; red++) {
@@ -421,12 +421,109 @@ static void test_field_clock_clear() {
         }
 }
 
+// More than two games on 128x64 are a line each, the same in every look and in
+// the middle of a trade.
+static void test_lines() {
+  CHECK(games_as_lines(128, 64, 3) && games_as_lines(128, 64, 4) && !games_as_lines(128, 64, 2));
+  CHECK(!games_as_lines(256, 64, 4) && !games_as_lines(128, 128, 4));
+  for (int n = 3; n <= 4; n++) {
+    const int top = n == 4 ? 0 : 8;  // three sit in the middle
+    for (int red = 0; red < n; red++) {
+      Spot s[kTilesMax];
+      for (int i = 0; i < (int) kTilesMax; i++)
+        s[i] = spot(i + 1, i == red ? 0xE00000 : 0x0000E0, i == red ? 0xE00000 : 0x0000E0);
+      GamesIn in;
+      in.spot = s;
+      in.n = (uint8_t) n;
+      in.traded_ms = 200;
+      in.was = {1, 0, 2, 3};
+      std::vector<uint16_t> first;
+      for (Draw look : kLooks) {
+        Screen a(128, 64);
+        GamesCanvas c = a.canvas();
+        look(c, in);
+        CHECK(first.empty() || first == a.px);
+        first = a.px;
+        for (int i = 0; i < n; i++) {
+          const int y = top + i * 16;
+          // Both ends of its line are its color, and the line under it black
+          const int left = a.mostly(i == red ? 0 : 2, 0, y, 27, 15), right = a.mostly(i == red ? 0 : 2, 101, y, 27, 15);
+          CHECK(left > 27 * 15 / 2 && right > 27 * 15 / 2);
+          CHECK(a.mostly(i == red ? 2 : 0, 0, y, 128, 15) == 0);
+          bool black = true;
+          for (int x = 0; x < 128; x++)
+            black = black && a.at(x, y + 15) == 0;
+          CHECK(black);
+        }
+      }
+    }
+  }
+}
+
+// A line's middle: who has the ball, red near the goal, a long clock clear of
+// two and three digit scores, no score before the start, and a score's show.
+static void test_line_words() {
+  auto draw = [](const Spot &g) {
+    Spot s[kTilesMax] = {g, spot(2, 0, 0), spot(3, 0, 0), spot(4, 0, 0)};
+    GamesIn in;
+    in.spot = s;
+    in.n = 4;
+    Screen a(128, 64);
+    GamesCanvas c = a.canvas();
+    games_board_draw(c, in);
+    return a;
+  };
+  auto lit = [](const Screen &a, int x0, int x1) {
+    int n = 0;
+    for (int y = 0; y < 15; y++)
+      for (int x = x0; x < x1; x++)
+        n += a.at(x, y) != 0 ? 1 : 0;
+    return n;
+  };
+  Spot g = spot(1, 0xE00000, 0x0000E0);
+  const Screen none = draw(g);
+  for (int poss = 0; poss < 2; poss++)
+    for (bool near : {false, true}) {
+      g.poss = (int8_t) poss, g.threat = near;
+      const Screen a = draw(g);
+      const int left = lit(a, 49, 64) - lit(none, 49, 64), right = lit(a, 64, 79) - lit(none, 64, 79);
+      CHECK((poss == 0 ? left : right) >= 8 && (poss == 0 ? right : left) == 0);
+      int red = 0;
+      for (int y = 0; y < 8; y++)
+        for (int x = 49; x < 79; x++)
+          red += a.at(x, y) == 0xFA08 ? 1 : 0;
+      CHECK((red > 10) == near);
+    }
+  static const char *const kLong[][2] = {{"2OT", "15:00"}, {"", "90'+12'"}, {"SET", "5TH"}, {"BOT", "12TH"}, {"", "HALF"}};
+  static const int16_t kScores[] = {17, 88, 108, 188};
+  for (const auto &text : kLong)
+    for (int16_t score : kScores) {
+      Spot w = spot(1, 0xE00000, 0x0000E0);
+      w.side[0].score = w.side[1].score = score;
+      snprintf(w.when, sizeof(w.when), "%s", text[0]);
+      snprintf(w.clock, sizeof(w.clock), "%s", text[1]);
+      const Screen a = draw(w);
+      CHECK(lit(a, 49, 79) > 10);
+      CHECK(lit(a, 48, 49) == 0 && lit(a, 79, 80) == 0);  // a clear column each side
+    }
+  Spot pre = spot(1, 0xE00000, 0x0000E0);
+  pre.state = TileState::PRE;
+  CHECK(lit(draw(pre), 28, 49) == 0 && lit(draw(pre), 79, 100) == 0 && lit(draw(pre), 49, 79) > 10);
+  Spot hit = spot(1, 0xE00000, 0x0000E0);
+  hit.hit = 1, hit.word = "TOUCHDOWN", hit.hit_ms = 1000;
+  CHECK(draw(hit).mostly(2, 0, 0, 128, 15) > 800 && draw(hit).mostly(0, 0, 0, 128, 15) == 0);
+  hit.hit_ms = kGamesRowShowMs;
+  CHECK(draw(hit).mostly(0, 0, 0, 27, 15) > 200);
+}
+
 int main() {
   test_every_board();
   test_bold_digits();
   test_row_ball();
   test_field_clock_clear();
   test_places();
+  test_lines();
+  test_line_words();
   test_two_games();
   test_even_places();
   test_grounds();

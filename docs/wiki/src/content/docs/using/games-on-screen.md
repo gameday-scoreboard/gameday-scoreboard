@@ -52,12 +52,16 @@ With **Hot seat**:
 
 | Screen | Two games | Four games |
 | --- | --- | --- |
-| **128x64** | One big on top, one in a row under it | One big on the left, three in rows on the right |
+| **128x64** | One big on top, one in a row under it | [One line each](#four-games-on-128x64) |
 | **256x64** | Side by side, the same size | One big on the left half, three in rows on the right |
 | **128x128** | One over the other, the same size | One big on top, three in rows under it |
 
-With **Color wall** and **Every field** the games are always the same size. Two are side by side on 256x64 and one over the other on the rest. Four are two by two on 128x64 and 256x64, and one over the other on 128x128.
+With **Color wall** and **Every field** the games are always the same size. Two are side by side on 256x64 and one over the other on the rest. Four are two by two on 256x64 and one over the other on 128x128. On 128x64 they are one line each.
 
 Where Every field has no room for both, the clock and the quarter take turns every few seconds.
+
+### Four games on 128x64
+
+With three or four games on, a 128x64 panel gives each one a line across the whole panel, whatever the **Look**: the teams' letters on their colors at the ends, big scores, and the quarter and the clock in the middle. An arrow beside the quarter points to the team with the ball or at bat, and both turn red in the red zone or with a runner on second or third. A touchdown or a goal takes its game's line for a moment. With two games on, the panel goes back to the look you picked.
 
 The ticker, the full-screen [celebrations](/using/football/#scoring-splashes) and the cards between games wait while more than one game is up.

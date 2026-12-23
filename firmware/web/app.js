@@ -1839,7 +1839,10 @@ const homeColleges = (state) => {
     if (document.activeElement !== gamesSelect) gamesSelect.value = String(S.games || 1);
     $("#gamesLookRow").hidden = S.gameslook === undefined || (S.games || 1) < 2;
     if (document.activeElement !== gamesLook) gamesLook.value = String(S.gameslook || 0);
-    $("#gamesLookHint").textContent = GAMES_LOOKS[S.gameslook || 0] || "";
+    // games_board.h games_as_lines
+    const gamesLines = S.games > 2 && (S.panels || 1) < 4 && (S.rows || 1) < 2;
+    $("#gamesLookHint").textContent = (GAMES_LOOKS[S.gameslook || 0] || "") +
+      (gamesLines ? " That's for two games: with three or four on, each gets one line on this size of panel." : "");
     $("#liveCollideRow").hidden = !S.favtake;
     if (document.activeElement !== liveCollide) liveCollide.value = String(S.collide || 0);
     if (favs) {
