@@ -10,7 +10,7 @@ from pathlib import Path
 from esphome import automation
 import esphome.codegen as cg
 from esphome.components import http_request, light, number, runtime_image, time, web_server_base
-from esphome.components.esp32 import add_src_cmake
+from esphome.components.esp32 import add_idf_sdkconfig_option, add_src_cmake
 from esphome.components.http_request.update import HttpRequestUpdate
 from esphome.components.panel_layout import PanelLayout
 from esphome.components.web_server_base import CONF_WEB_SERVER_BASE_ID
@@ -205,6 +205,16 @@ async def to_code(config):
                 conf[CONF_CHECK_EVERY],
             )
         )
+    # Let's Encrypt's Root YR (letsencrypt.org/certs/gen-y/root-yr.pem), which
+    # ESP-IDF 6.1.1's certificate list doesn't have yet. api.pirateweather.net
+    # sends its chain out of order (seen 2026-12-23), and mbedTLS only looks for
+    # an issuer further down the chain, so it never reaches the root the list
+    # does have (ISRG Root X1, which signed this one) and refuses the site.
+    add_idf_sdkconfig_option("CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE", True)
+    add_idf_sdkconfig_option(
+        "CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE_PATH",
+        (Path(__file__).parent / "isrg_root_yr.pem").resolve().as_posix(),
+    )
     # web_stack.cpp raises the web server task's stack above ESPHome's fixed size.
     cg.add_build_flag("-Wl,--wrap=httpd_start")
     # Every release since the first fireworks has been built with NDEBUG: the
