@@ -135,7 +135,8 @@ people; this file is the short version.
 - `components/gameday/league_switches.h` says which leagues a build has. A
   new league merges switched off: its row in `leagues.h`, its teams, its
   metros and its row in `app.js` are all in the source, and an owner build
-  has none of it. Its own code goes inside `#if LEAGUE_X()` in C++ and
+  has none of it. If it has games, add its key to `every` in
+  `tests/fixtures/set_cases.json` too. Its own code goes inside `#if LEAGUE_X()` in C++ and
   `// #if X` to `// #endif` in `app.js`, its own tests inside
   `#if LEAGUE_X()`. CI builds and tests with every league on as well, on
   each pull request. To do the same here, run
@@ -168,8 +169,10 @@ over is its own PR, never a side effect of another change.
   longer than 15 characters in internal RAM.
 - **ESPN reads** allocate on every read by design: the JSON document and
   the lists of games are in PSRAM, and `make -C tests heap` caps the
-  internal RAM one read takes (the Size budget's host heap figures). A
-  new parser field that is a `std::string` counts against that cap.
+  internal RAM one read takes (the Size budget's host heap figures) and
+  the number of blocks it asks for (`kMaxAllocs` in
+  `tests/heap_budget.cpp`). A new parser field that is a `std::string`
+  counts against both.
 - **No heap allocation after setup in code that runs over and over:**
   `loop()`, LVGL lambdas and draw code, intervals and timers, web
   request handlers. Format text into a `char` buffer with `snprintf`,

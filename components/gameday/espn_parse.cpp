@@ -217,17 +217,25 @@ std::string scan_url(League league, int64_t now_epoch, bool top25, uint32_t grou
 // Dark-background variant, shrunk to 64px by ESPN's image resizer. A 500px
 // logo PNG is up to 95KB and takes the ESP32 almost two seconds to decode;
 // the 64px one is about 3KB and decodes in a few milliseconds.
-std::string dark_logo(const std::string &url) {
-  if (url.empty())
-    return url;
-  std::string out = url;
-  size_t pos = out.find("/500/");
-  if (pos != std::string::npos)
-    out.replace(pos, 5, "/500-dark/");
-  size_t path = out.find("/i/teamlogos/");
-  if (path == std::string::npos)
-    return out;
-  return "https://a.espncdn.com/combiner/i?img=" + out.substr(path) + "&w=64&h=64";
+std::string dark_logo(const char *url) {
+  if (url == nullptr)
+    return "";
+  // "/500/" becomes "/500-dark/", and a team logo goes through the resizer.
+  const char *dark = strstr(url, "/500/");
+  const char *path = strstr(url, "/i/teamlogos/");
+  const char *from = path != nullptr ? path : url;
+  std::string out;
+  out.reserve(strlen(from) + 60);
+  if (path != nullptr)
+    out = "https://a.espncdn.com/combiner/i?img=";
+  if (dark != nullptr && dark >= from) {
+    out.append(from, dark - from).append("/500-dark/");
+    from = dark + 5;
+  }
+  out += from;
+  if (path != nullptr)
+    out += "&w=64&h=64";
+  return out;
 }
 
 // The same URL the scoreboard gives this team, so the logo cache downloads it
@@ -242,8 +250,8 @@ std::string team_logo_url(League league, uint32_t espn_id, const char *abbr) {
     return "";
   std::string file = l->logo_by_id ? std::to_string(espn_id) : a;
   bool scoreboard = league == League::NFL || league == League::MLB || league == League::NBA || league == League::NHL;
-  return dark_logo(std::string("https://a.espncdn.com/i/teamlogos/") + l->logo_dir +
-                   (scoreboard ? "/500/scoreboard/" : "/500/") + file + ".png");
+  return dark_logo((std::string("https://a.espncdn.com/i/teamlogos/") + l->logo_dir +
+                    (scoreboard ? "/500/scoreboard/" : "/500/") + file + ".png").c_str());
 }
 
 GameSnapshot final_snapshot(const Final &f) {
@@ -751,6 +759,8 @@ static bool has_time_of_day(const std::string &lower) {
 }
 
 std::string short_game_name(const std::string &headline) {
+  if (headline.empty())
+    return "";
   std::string s = headline;
   std::string lower = s;
   for (char &c : lower)
@@ -784,10 +794,13 @@ std::string short_game_name(const std::string &headline) {
   if (s.size() > n && s.compare(s.size() - n, n, kPlayoffs) == 0)
     s.resize(s.size() - n);
   for (const char *bowl : kBowls) {
-    std::string name = std::string(bowl) + " Bowl";
-    size_t b = s.find(name);
+    // "<bowl> Bowl" at the start or after a space: the first time it is there
+    const size_t len = strlen(bowl);
+    size_t b = s.find(bowl);
+    while (b != std::string::npos && s.compare(b + len, 5, " Bowl") != 0)
+      b = s.find(bowl, b + 1);
     if (b != std::string::npos && (b == 0 || s[b - 1] == ' ')) {
-      s = name;
+      s = s.substr(b, len + 5);
       break;
     }
   }
@@ -845,9 +858,11 @@ static int64_t epoch_from_civil(int y, int mo, int d, int h, int mi, int sec) {
 // "2026-09-05T19:30Z" or "2026-09-05T19:30:00Z" (ESPN always sends UTC).
 // The field widths keep a run of digits from overflowing an int, and a date
 // out of range reads as no date, like garbage does.
-int64_t parse_iso8601_z(const std::string &s) {
+int64_t parse_iso8601_z(const char *s) {
+  if (s == nullptr)
+    return 0;
   int y = 0, mo = 0, d = 0, h = 0, mi = 0, sec = 0;
-  int n = sscanf(s.c_str(), "%4d-%2d-%2dT%2d:%2d:%2d", &y, &mo, &d, &h, &mi, &sec);
+  int n = sscanf(s, "%4d-%2d-%2dT%2d:%2d:%2d", &y, &mo, &d, &h, &mi, &sec);
   if (n < 5 || y < 1970 || mo < 1 || mo > 12 || d < 1 || d > 31 || h < 0 || h > 23 || mi < 0 || mi > 59 ||
       sec < 0 || sec > 60)
     return 0;

@@ -2358,7 +2358,7 @@ def selftest():
             print(f"FAIL {case['name']}: status {status} {why}")
         for key, want in case["expect"].items():
             if want == "every":
-                want = GAME_LEAGUES
+                want = [k for k in fx["every"] if switches()[k.upper()]]
             if key == "favnames":
                 have = favnames(got["favs"])
             elif key == "favbtn":
