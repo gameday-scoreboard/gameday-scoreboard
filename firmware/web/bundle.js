@@ -7380,7 +7380,7 @@ const homeColleges = (state) => {
   // games, with its favorites taking over (lists=NFL=nfl:6,@lg:nfl). Not golf:
   // a tour has no games, so the panel keeps none in a playlist.
   const starterChips = (host) => {
-    const leagues = [...new Set(realFavKeys().map((k) => k.split(":")[0]))].filter((lg) => !LEAGUES[lg].golf);
+    const leagues = [...new Set(realFavKeys().map((k) => k.split(":")[0]))].filter((lg) => LEAGUES[lg] && !LEAGUES[lg].golf);
     if (!leagues.length || S.lists === undefined) return;
     host.appendChild(el("div", "sub", "Start a playlist"));
     const chips = el("div", "chips");
