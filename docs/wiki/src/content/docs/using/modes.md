@@ -109,7 +109,7 @@ With no Home Assistant, a script can do the same with `tv_sync` and `tv_delay` o
 
 If the panel hasn't read a score in the last 90 seconds, it waits up to 90 seconds for one. A score that arrives after you pressed means your TV is ahead of the panel. A delay can't help with that, so the panel sets it to 0.
 
-In basketball, press it on the first basket after a timeout or a break. With a basket every few seconds, the panel can't tell which one your TV just showed.
+The button goes by the newest score the panel has read. When two come close together, like a touchdown and its extra point, press it on the first score after a quiet spell. In basketball, that's the first basket after a timeout. A script on the Local API can say which score it was.
 
 **What waits:** everything about the game on the board. The score, the clock, the celebration, the last play, the final, and what Home Assistant and your [game events](/using/game-events/) get all come late together, and the clock keeps moving.
 

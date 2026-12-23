@@ -15,6 +15,8 @@ namespace gameday {
 
 static const char *const TAG = "gameday.tv";
 
+static_assert(::espn::kTvPickMax == (int) ::espn::kTvScoreMax, "tv_pick reaches every score listed");
+
 void GamedayComponent::load_tv_() {
   this->tv_.pref = global_preferences->make_preference<::espn::PrefsTv>(fnv1_hash("gameday_tv_v1"));
   ::espn::PrefsTv p{};
@@ -28,26 +30,53 @@ void GamedayComponent::set_tv_delay(int seconds) {
   this->tv_changed_();
 }
 
-void GamedayComponent::tv_sync() {
-  this->tv_.hold.press(millis());
-  if (this->tv_.hold.sync() == ::espn::TvSync::WAITING) {
-    this->tv_.at = 0;
-    ESP_LOGI(TAG, "My TV just showed it: no score in the last 90 s, waiting for one");
-    this->rebuild_state_(&this->last_fields_);
+void GamedayComponent::tv_sync(bool on) {
+  if (on) {
+    this->tv_.hold.press(millis());
+    this->tv_.tap = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
+  } else {
+    this->tv_.hold.cancel();
   }
   this->tv_changed_();
 }
 
-// Saves and tells what the hold changed: the delay, a result of the sync.
+// Home Assistant's button can't ask which score, so it goes by the newest.
+void GamedayComponent::tv_sync_newest() {
+  this->tv_sync(true);
+  this->tv_pick(0);
+}
+
+void GamedayComponent::tv_pick(int which) {
+  this->tv_.hold.pick(which, millis());
+  this->tv_changed_();
+}
+
+void GamedayComponent::tv_reject() {
+  this->tv_.hold.reject(millis());
+  this->tv_changed_();
+}
+
+// Saves and tells what the hold changed: the delay, a step of the sync.
 void GamedayComponent::tv_changed_() {
-  const bool result = this->tv_.results != this->tv_.hold.results();
+  const ::espn::TvHold &hold = this->tv_.hold;
+  const bool step = this->tv_.steps != hold.steps();
   const uint8_t delay = (uint8_t) this->tv_delay();
-  if (!result && delay == this->tv_.saved)
+  if (!step && delay == this->tv_.saved)
     return;
-  if (result) {
-    this->tv_.results = this->tv_.hold.results();
-    this->tv_.at = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
-    ESP_LOGI(TAG, "My TV just showed it: %s", ::espn::tv_sync_word(this->tv_.hold.sync()));
+  if (step) {
+    const ::espn::TvSync now = hold.sync();
+    const bool matched = now == ::espn::TvSync::SET || now == ::espn::TvSync::AHEAD;
+    this->tv_.steps = hold.steps();
+    this->tv_.at = (matched || now == ::espn::TvSync::NONE) && this->clock_set_()
+                       ? (int64_t) this->time_->timestamp_now()
+                       : 0;
+    const ::espn::TvScore &m = hold.matched();
+    if (matched)
+      ESP_LOGI(TAG, "My TV just showed it: %s, %s %d at %s %d, read %d s before", ::espn::tv_sync_word(now), hold.away(),
+               m.away, hold.home(), m.home, hold.ago(m));
+    else
+      ESP_LOGI(TAG, "My TV just showed it: %s, %u scores to pick from", ::espn::tv_sync_word(now),
+               (unsigned) hold.picks());
   }
   if (delay != this->tv_.saved) {
     ESP_LOGI(TAG, "TV delay: %u s", (unsigned) delay);
@@ -64,7 +93,7 @@ void GamedayComponent::tv_tick_() {
   ::espn::TvHold &hold = this->tv_.hold;
   const uint32_t now = millis();
   hold.tick(this->game_, now);
-  this->tv_changed_();  // a wait that ran out, or a read that ended one
+  this->tv_changed_();  // a wait that ran out, or a score that ended one
   ::espn::HeldRead *h = hold.due(now);
   if (h == nullptr)
     return;

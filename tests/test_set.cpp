@@ -581,7 +581,9 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
           break;
         }
       break;
-    case SetKind::TV_SYNC:  // needs a game: test_tv_delay.cpp
+    case SetKind::TV_SYNC:  // these need a game: test_tv_delay.cpp
+    case SetKind::TV_PICK:
+    case SetKind::TV_REJECT:
     case SetKind::HOMETEAMS:
     case SetKind::OFFER:
       break;  // walk_set_: the setup screen's Where's home, no setting
@@ -1095,8 +1097,15 @@ void test_parse_set() {
   SCHECK(!parse_set("mode", "1.5", op, kFavMax), "mode 1.5 is refused");
   SCHECK(!parse_set("rotate", "9999999", op, kFavMax), "rotate past six digits is refused");
   SCHECK(parse_set("release", "100000", op, kFavMax) && op.value == kReleaseMaxSeconds, "release 100000");
-  SCHECK(parse_set("tv_sync", "1", op, kFavMax) && op.kind == SetKind::TV_SYNC, "tv_sync 1");
-  SCHECK(!parse_set("tv_sync", "0", op, kFavMax) && !parse_set("tv_sync", "", op, kFavMax), "tv_sync takes 1 only");
+  SCHECK(parse_set("tv_sync", "1", op, kFavMax) && op.kind == SetKind::TV_SYNC && op.on, "tv_sync 1");
+  SCHECK(parse_set("tv_sync", "0", op, kFavMax) && op.kind == SetKind::TV_SYNC && !op.on, "tv_sync 0 cancels");
+  SCHECK(!parse_set("tv_sync", "", op, kFavMax) && !parse_set("tv_sync", "2", op, kFavMax), "tv_sync takes 1 or 0");
+  SCHECK(parse_set("tv_pick", "-1", op, kFavMax) && op.kind == SetKind::TV_PICK && op.value == -1, "tv_pick -1");
+  SCHECK(parse_set("tv_pick", "15", op, kFavMax) && op.value == 15, "tv_pick 15");
+  SCHECK(!parse_set("tv_pick", "-2", op, kFavMax) && !parse_set("tv_pick", "16", op, kFavMax), "tv_pick out of range");
+  SCHECK(parse_set("tv_reject", "1", op, kFavMax) && op.kind == SetKind::TV_REJECT, "tv_reject 1");
+  SCHECK(!parse_set("tv_reject", "0", op, kFavMax), "tv_reject takes 1 only");
+  SCHECK(set_key_once("tv_pick") && set_key_once("tv_reject"), "the backup keeps neither answer");
   SCHECK(set_key_once("tv_sync") && !set_key_once("tv_delay"), "the backup keeps tv_delay, not tv_sync");
   SCHECK(parse_set("mode", "0", op, kFavMax) && op.value == (int) Mode::FAVORITES, "mode 0, My team before, is Favorites");
   SCHECK(parse_set("mode", "2", op, kFavMax) && op.value == 2, "an old live mode stays");

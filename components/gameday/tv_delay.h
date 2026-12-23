@@ -12,6 +12,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
 #include <string>
 #include <utility>
 #include <vector>
@@ -25,8 +27,11 @@ namespace espn {
 // A live game is read every 10 s, so the longest delay (set_request.h
 // kTvDelayMaxSeconds, 90 s) is nine reads.
 constexpr size_t kTvHeldMax = 10;
-// The sync button goes by a score this recent, or waits this long for one.
+// The sync button goes by scores this recent, or waits this long for one.
 constexpr uint32_t kTvSyncMs = 90 * 1000;
+// Which score? stays up this long for an answer.
+constexpr uint32_t kTvPickMs = 5 * 60 * 1000;
+constexpr size_t kTvScoreMax = 16;  // set_request.h kTvPickMax
 
 struct PrefsTv {
   uint8_t delay;  // seconds, 0 = off
@@ -37,16 +42,43 @@ static_assert(sizeof(PrefsTv) == 4,
 
 // Where "My TV just showed it" stands.
 enum class TvSync : uint8_t {
-  IDLE,     // not pressed since the panel started
-  WAITING,  // no score yet: up to kTvSyncMs for one
-  SET,      // the delay is the time since the panel read that score
+  IDLE,     // not pressed since the panel started, or canceled
+  WAITING,  // no score yet: up to kTvSyncMs from the press for one
+  PICK,     // several scores came in before the press: the owner says which
+  SET,      // the delay is the time from the panel's read of that score to the press
   AHEAD,    // the score came after the press, so the TV is ahead: the delay is off
   NONE,     // no score to go by
 };
 
 inline const char *tv_sync_word(TvSync s) {
-  static constexpr const char *kWords[] = {"idle", "waiting", "set", "ahead", "none"};
+  static constexpr const char *kWords[] = {"idle", "waiting", "pick", "set", "ahead", "none"};
   return kWords[(uint8_t) s];
+}
+
+// A score the panel read, before any delay.
+struct TvScore {
+  uint32_t ms;  // when it was read
+  int16_t away, home;
+  const char *kind;  // what the points were, "" when the feed can't say
+  char team[8];      // who scored, "" when both did between two reads
+};
+
+// What the points between two reads were. Six to eight is a touchdown, with
+// or without the try; two can be a try or a safety.
+inline const char *tv_score_kind(Sport sport, int points) {
+  switch (sport) {
+    case Sport::FOOTBALL:
+      return points >= 6 && points <= 8 ? "touchdown" : points == 3 ? "field goal" : points == 1 ? "extra point" : "";
+    case Sport::BASEBALL:
+      return "run";
+    case Sport::BASKETBALL:
+      return "basket";
+    case Sport::HOCKEY:
+    case Sport::SOCCER:
+      return "goal";
+    default:
+      return "";
+  }
 }
 
 // One read waiting for its turn. Its text is packed into one block in PSRAM:
@@ -126,13 +158,31 @@ class TvHold {
  public:
   int delay() const { return this->delay_; }
   TvSync sync() const { return this->sync_; }
-  // Goes up with each result of the sync, the same one again included.
-  uint32_t results() const { return this->results_; }
+  // Goes up with each step of the sync, the same one again included.
+  uint32_t steps() const { return this->steps_; }
+  // PICK: the scores from the 90 s before the press, newest first.
+  size_t picks() const { return this->sync_ == TvSync::PICK ? this->pick_n_ : 0; }
+  const TvScore &pick_at(size_t i) const { return this->picks_[i]; }
+  // SET and AHEAD: the score it went by.
+  const TvScore &matched() const { return this->matched_; }
+  // Whole seconds from a score's read to the press, less than 0 for a score
+  // that came after it. Never 0, which as a delay is off.
+  int ago(const TvScore &e) const {
+    const int32_t ms = (int32_t) (this->tap_ms_ - e.ms);
+    return ms < -1000 || ms >= 1000 ? (int) (ms / 1000) : ms < 0 ? -1 : 1;
+  }
+  // The two teams of the game at the press.
+  const char *away() const { return this->tap_away_; }
+  const char *home() const { return this->tap_home_; }
   size_t held() const { return this->count_; }
 
   // Takes effect at the next due(): a shorter delay lets go of what is old
   // enough now.
-  void set_delay(uint8_t seconds) { this->delay_ = seconds; }
+  void set_delay(uint8_t seconds) {
+    this->delay_ = seconds;
+    if (seconds == 0 && this->sync_ == TvSync::SET)
+      this->step_(TvSync::IDLE);  // turned off: no longer synced to anything
+  }
 
   // A read of the board's game, with the game the board shows now. True when
   // it was taken and waits its turn (g is then empty); false when it goes on
@@ -146,13 +196,11 @@ class TvHold {
       this->saw_(g);
       return false;
     }
-    if (g.team_score > this->us_ || g.opp_score > this->them_) {
-      this->scored_ = true;
-      this->score_ms_ = now;
-      if (this->sync_ == TvSync::WAITING) {
-        this->delay_ = 0;
-        this->finish_(TvSync::AHEAD);
-      }
+    const int ours = g.team_score - this->us_, theirs = g.opp_score - this->them_;
+    if (ours > 0 || theirs > 0) {
+      this->log_score_(g, ours, theirs, now);
+      if (this->sync_ == TvSync::WAITING)
+        this->ahead_(this->log_[this->log_n_ - 1]);
     }
     this->saw_(g);
     if (this->delay_ == 0) {
@@ -207,9 +255,10 @@ class TvHold {
   void forget() {
     this->drop_all_();
     this->event_.clear();
-    this->scored_ = false;
-    if (this->sync_ == TvSync::WAITING)
-      this->finish_(TvSync::NONE);
+    this->log_n_ = 0;
+    this->tap_here_ = false;
+    if (this->sync_ == TvSync::WAITING || this->sync_ == TvSync::PICK)
+      this->step_(TvSync::NONE);
   }
 
   // What the newest read said, for how soon to read again: a final waiting
@@ -220,23 +269,50 @@ class TvHold {
 
   // "My TV just showed it".
   void press(uint32_t now) {
-    if (this->scored_ && now - this->score_ms_ < kTvSyncMs) {
-      const int gap = (int) ((now - this->score_ms_) / 1000);
-      this->delay_ = (uint8_t) (gap < 1 ? 1 : gap);
-      this->finish_(TvSync::SET);
-    } else if (!this->event_.empty() && this->state_ == GameState::IN) {
-      this->sync_ = TvSync::WAITING;
-      this->press_ms_ = now;
-    } else {
-      this->finish_(TvSync::NONE);
-    }
+    this->before_ = this->delay_;
+    this->tap_ms_ = now;
+    this->tap_here_ = !this->event_.empty();
+    memcpy(this->tap_away_, this->away_, sizeof(this->away_));
+    memcpy(this->tap_home_, this->home_, sizeof(this->home_));
+    this->pick_n_ = 0;
+    for (size_t i = this->log_n_; i-- > 0 && now - this->log_[i].ms < kTvSyncMs;)
+      this->picks_[this->pick_n_++] = this->log_[i];
+    if (this->pick_n_ == 0)
+      this->wait_(now);
+    else if (this->pick_n_ == 1)
+      this->set_(this->picks_[0]);
+    else
+      this->step_(TvSync::PICK);
+  }
+  // Which score? -1 for one the panel hasn't read yet.
+  void pick(int i, uint32_t now) {
+    if (this->sync_ != TvSync::PICK || i >= (int) this->pick_n_)
+      return;
+    if (i < 0)
+      this->wait_(now);
+    else
+      this->set_(this->picks_[i]);
+  }
+  // Not this one? The delay goes back, and the wait counts from the press.
+  void reject(uint32_t now) {
+    if (this->sync_ != TvSync::SET)
+      return;
+    this->delay_ = this->before_;
+    this->wait_(now);
+  }
+  // Stops asking or waiting. The delay stays as it is.
+  void cancel() {
+    if (this->sync_ != TvSync::IDLE)
+      this->step_(TvSync::IDLE);
   }
   // Each loop pass, with the game on the board.
   void tick(const GameSnapshot &board, uint32_t now) {
     if (!this->event_.empty() && !this->follows(board))
       this->forget();
-    if (this->sync_ == TvSync::WAITING && now - this->press_ms_ >= kTvSyncMs)
-      this->finish_(TvSync::NONE);
+    if (this->sync_ == TvSync::WAITING && now - this->tap_ms_ >= kTvSyncMs)
+      this->step_(TvSync::NONE);
+    if (this->sync_ == TvSync::PICK && now - this->tap_ms_ >= kTvPickMs)
+      this->step_(TvSync::IDLE);
   }
 
  private:
@@ -247,10 +323,46 @@ class TvHold {
     this->us_ = g.team_score;
     this->them_ = g.opp_score;
     this->state_ = g.state;
+    snprintf(this->away_, sizeof(this->away_), "%s", (g.team_home ? g.opp_abbr : g.team_abbr).c_str());
+    snprintf(this->home_, sizeof(this->home_), "%s", (g.team_home ? g.team_abbr : g.opp_abbr).c_str());
   }
-  void finish_(TvSync result) {
-    this->sync_ = result;
-    this->results_++;
+  void log_score_(const GameSnapshot &g, int ours, int theirs, uint32_t now) {
+    if (this->log_n_ == kTvScoreMax) {
+      memmove(this->log_, this->log_ + 1, sizeof(TvScore) * (kTvScoreMax - 1));
+      this->log_n_--;
+    }
+    TvScore &e = this->log_[this->log_n_++];
+    e.ms = now;
+    e.away = (int16_t) (g.team_home ? g.opp_score : g.team_score);
+    e.home = (int16_t) (g.team_home ? g.team_score : g.opp_score);
+    const bool both = ours > 0 && theirs > 0;
+    e.kind = both ? "" : tv_score_kind(g.sport, ours > 0 ? ours : theirs);
+    snprintf(e.team, sizeof(e.team), "%s", both ? "" : (ours > 0 ? g.team_abbr : g.opp_abbr).c_str());
+  }
+  void step_(TvSync to) {
+    this->sync_ = to;
+    this->steps_++;
+  }
+  void set_(const TvScore &e) {
+    this->matched_ = e;
+    this->delay_ = (uint8_t) this->ago(e);
+    this->step_(TvSync::SET);
+  }
+  void ahead_(const TvScore &e) {
+    this->matched_ = e;
+    this->delay_ = 0;
+    this->step_(TvSync::AHEAD);
+  }
+  // The score on the TV isn't one from before the press. The first one after
+  // it may be here already, when the owner took a while to say so.
+  void wait_(uint32_t now) {
+    for (size_t i = 0; this->tap_here_ && i < this->log_n_; i++) {
+      const int32_t after = (int32_t) (this->log_[i].ms - this->tap_ms_);
+      if (after > 0 && after < (int32_t) kTvSyncMs)
+        return this->ahead_(this->log_[i]);
+    }
+    const bool on = this->tap_here_ && this->state_ == GameState::IN && now - this->tap_ms_ < kTvSyncMs;
+    this->step_(on ? TvSync::WAITING : TvSync::NONE);
   }
   void drop_all_() {
     if (this->slots_.empty())
@@ -265,10 +377,17 @@ class TvHold {
   uint32_t team_{0};
   int us_{0}, them_{0};  // its score in the newest read, held or not
   GameState state_{GameState::NOT_FOUND};
-  bool scored_{false};
-  uint32_t score_ms_{0};  // when a read last had more points
-  uint32_t press_ms_{0};
-  uint32_t results_{0};
+  char away_[8]{}, home_[8]{};
+  TvScore log_[kTvScoreMax];  // its scores, oldest first
+  size_t log_n_{0};
+  TvScore picks_[kTvScoreMax];
+  size_t pick_n_{0};
+  TvScore matched_{};
+  uint32_t tap_ms_{0};    // the press
+  bool tap_here_{false};  // it was for the game the reads are of
+  char tap_away_[8]{}, tap_home_[8]{};
+  uint8_t before_{0};  // the delay before the press
+  uint32_t steps_{0};
   TvSync sync_{TvSync::IDLE};
   uint8_t delay_{0};
 };

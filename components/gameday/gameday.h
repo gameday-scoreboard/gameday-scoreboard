@@ -436,7 +436,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // TV that runs behind, 0 = off, and My TV just showed it, which finds them.
   int tv_delay() const { return this->tv_.hold.delay(); }
   void set_tv_delay(int seconds);
-  void tv_sync();
+  void tv_sync(bool on = true);  // false cancels
+  void tv_sync_newest();
+  void tv_pick(int which);  // -1: none of those
+  void tv_reject();
   void set_collision_alternate(bool alternate);
   void set_today_only(bool on);
   // Jump to the action (off by default) and the banner when another favorite
@@ -2900,8 +2903,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ESPPreferenceObject pref;
     ::espn::TvHold hold;
     uint8_t saved{0};     // the delay in flash
-    uint32_t results{0};  // hold.results() as last told
-    int64_t at{0};        // when the sync's result came, 0 for none or no clock then
+    uint32_t steps{0};    // hold.steps() as last told
+    int64_t tap{0};       // when the sync was last pressed, 0 for never or no clock then
+    int64_t at{0};        // when its result came, the same way
   };
   TvKeep &tv_{psram_object<TvKeep>()};
   void load_tv_();

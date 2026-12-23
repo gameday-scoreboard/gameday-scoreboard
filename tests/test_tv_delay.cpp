@@ -66,6 +66,9 @@ static GameSnapshot game(int us, int them, GameState state = GameState::IN, cons
   g.team_id = team;
   g.team_score = us;
   g.opp_score = them;
+  g.team_abbr = "DAL";
+  g.opp_abbr = "MTL";
+  g.team_home = true;
   g.last_play = "Prescott pass complete to Lamb for 24 yards, TOUCHDOWN";
   return g;
 }
@@ -277,8 +280,13 @@ static void test_edges() {
   CHECK(w.shown.team_score == 7);
 }
 
+static bool is(const TvScore &e, int away, int home, const char *kind, const char *team) {
+  return e.away == away && e.home == home && std::string(e.kind) == kind && std::string(e.team) == team;
+}
+
 static void test_sync() {
-  // Set: the score came in 22 s before the TV showed it.
+  // One score in the 90 s before the press: the delay is the time since the
+  // panel read it.
   Board b(0);
   b.read(game(7, 3));
   b.wait(10000);
@@ -286,14 +294,21 @@ static void test_sync() {
   b.wait(22400);
   CHECK(b.hold.sync() == TvSync::IDLE);
   b.hold.press(b.now);
-  CHECK(b.hold.sync() == TvSync::SET && b.hold.delay() == 22 && b.hold.results() == 1);
-  // Again on the next score, with that delay on: the time since the read, not
-  // since the board showed it.
-  b.wait(10000);
+  CHECK(b.hold.sync() == TvSync::SET && b.hold.delay() == 22 && b.hold.steps() == 1);
+  CHECK(is(b.hold.matched(), 3, 14, "touchdown", "DAL") && b.hold.ago(b.hold.matched()) == 22);
+  CHECK(std::string(b.hold.away()) == "MTL" && std::string(b.hold.home()) == "DAL");
+  // Again 80 s later with that delay on: by the read, not by when the board
+  // showed it.
+  b.wait(80000);
   CHECK(b.read(game(14, 10)));
   b.wait(35000);
   b.hold.press(b.now);
-  CHECK(b.hold.sync() == TvSync::SET && b.hold.delay() == 35 && b.hold.results() == 2);
+  CHECK(b.hold.sync() == TvSync::SET && b.hold.delay() == 35 && is(b.hold.matched(), 10, 14, "touchdown", "MTL"));
+  // A nudge keeps it synced; off doesn't.
+  b.hold.set_delay(36);
+  CHECK(b.hold.sync() == TvSync::SET);
+  b.hold.set_delay(0);
+  CHECK(b.hold.sync() == TvSync::IDLE);
 
   // Ahead: no score yet, then one within 90 s. The delay goes off, and that
   // score shows at once.
@@ -302,13 +317,14 @@ static void test_sync() {
   a.wait(10000);
   a.read(game(7, 3));
   a.hold.press(a.now);
-  CHECK(a.hold.sync() == TvSync::WAITING && a.hold.results() == 0);
+  CHECK(a.hold.sync() == TvSync::WAITING);
   a.wait(10000);
   CHECK(a.read(game(7, 3)));
   CHECK(a.hold.sync() == TvSync::WAITING);
   a.wait(10000);
-  CHECK(!a.read(game(7, 10)));
-  CHECK(a.hold.sync() == TvSync::AHEAD && a.hold.delay() == 0 && a.shown.opp_score == 10 && a.hold.held() == 0);
+  CHECK(!a.read(game(7, 6)));
+  CHECK(a.hold.sync() == TvSync::AHEAD && a.hold.delay() == 0 && a.shown.opp_score == 6 && a.hold.held() == 0);
+  CHECK(is(a.hold.matched(), 6, 7, "field goal", "MTL") && a.hold.ago(a.hold.matched()) == -20);
 
   // None: 90 s with no score leaves the delay as it was.
   Board n(30);
@@ -325,6 +341,8 @@ static void test_sync() {
   o.wait(90000);
   o.hold.press(o.now);
   CHECK(o.hold.sync() == TvSync::WAITING && o.hold.delay() == 0);
+  o.hold.cancel();
+  CHECK(o.hold.sync() == TvSync::IDLE);
 
   // None at once: no game, one not started, one over a while ago.
   Board e(0);
@@ -332,7 +350,7 @@ static void test_sync() {
   CHECK(e.hold.sync() == TvSync::NONE);
   e.read(game(0, 0, GameState::PRE));
   e.hold.press(e.now);
-  CHECK(e.hold.sync() == TvSync::NONE && e.hold.results() == 2);
+  CHECK(e.hold.sync() == TvSync::NONE && e.hold.steps() == 2);
   // The score that ended the game counts.
   Board f(0);
   f.read(game(3, 3));
@@ -350,21 +368,122 @@ static void test_sync() {
   l.loop();
   CHECK(l.hold.sync() == TvSync::NONE);
 
-  // A score taken back is no score, and the one before it still counts from
-  // its own read. Pressed in the same second: 1 s, since 0 is off.
+  // Pressed in the same second as the read: 1 s, since 0 is off.
   Board c(0);
   c.read(game(7, 3));
   c.wait(10000);
-  c.read(game(13, 3));
-  c.wait(10000);
-  c.read(game(7, 3));
-  c.wait(5000);
-  c.hold.press(c.now);
-  CHECK(c.hold.delay() == 15);
-  c.wait(1000);
   c.read(game(10, 3));
   c.hold.press(c.now);
   CHECK(c.hold.sync() == TvSync::SET && c.hold.delay() == 1);
+}
+
+// 7-7, 13-7 and 14-7 for DAL, 81, 9 and 6 s before the press.
+static Board three_scores() {
+  Board b(5);
+  b.read(game(0, 7));
+  b.wait(1000);
+  b.read(game(7, 7));
+  b.wait(72000);
+  b.read(game(13, 7));
+  b.wait(3000);
+  b.read(game(14, 7));
+  b.wait(6000);
+  b.hold.press(b.now);
+  return b;
+}
+
+static void test_pick() {
+  // Several scores: the owner says which, and the time counts from the press.
+  Board b = three_scores();
+  CHECK(b.hold.sync() == TvSync::PICK && b.hold.picks() == 3 && b.hold.delay() == 5);
+  CHECK(is(b.hold.pick_at(0), 7, 14, "extra point", "DAL") && b.hold.ago(b.hold.pick_at(0)) == 6);
+  CHECK(is(b.hold.pick_at(1), 7, 13, "touchdown", "DAL") && b.hold.ago(b.hold.pick_at(1)) == 9);
+  CHECK(is(b.hold.pick_at(2), 7, 7, "touchdown", "DAL") && b.hold.ago(b.hold.pick_at(2)) == 81);
+  b.wait(20000);
+  b.hold.pick(3, b.now);  // not one of them
+  CHECK(b.hold.sync() == TvSync::PICK);
+  b.hold.pick(1, b.now);
+  CHECK(b.hold.sync() == TvSync::SET && b.hold.delay() == 9 && b.hold.picks() == 0);
+  b.hold.pick(0, b.now);  // answered already
+  CHECK(b.hold.delay() == 9);
+  // Not this one: the delay goes back to 5, and the 90 s count from the press.
+  b.hold.reject(b.now);
+  CHECK(b.hold.sync() == TvSync::WAITING && b.hold.delay() == 5);
+  b.wait(69900);
+  CHECK(b.hold.sync() == TvSync::WAITING);
+  b.wait(100);
+  CHECK(b.hold.sync() == TvSync::NONE && b.hold.delay() == 5);
+  b.hold.reject(b.now);
+  CHECK(b.hold.sync() == TvSync::NONE);
+
+  // None of them, and the next one is here before the owner says so: ahead,
+  // by the first score after the press.
+  Board a = three_scores();
+  a.wait(4000);
+  a.read(game(14, 14));
+  a.wait(10000);
+  a.read(game(14, 17));
+  CHECK(a.hold.sync() == TvSync::PICK && a.hold.picks() == 3);
+  a.hold.pick(-1, a.now);
+  CHECK(a.hold.sync() == TvSync::AHEAD && a.hold.delay() == 0);
+  CHECK(is(a.hold.matched(), 14, 14, "touchdown", "MTL") && a.hold.ago(a.hold.matched()) == -4);
+  // Or it isn't: wait for it.
+  Board w = three_scores();
+  w.hold.pick(-1, w.now);
+  CHECK(w.hold.sync() == TvSync::WAITING);
+
+  // The question goes when the board moves on, is canceled, or nobody answers
+  // for five minutes. Its answer after that does nothing.
+  Board m = three_scores();
+  m.shown = game(0, 0, GameState::IN, "401772002", 12);
+  m.loop();
+  CHECK(m.hold.sync() == TvSync::NONE && m.hold.picks() == 0);
+  m.hold.pick(0, m.now);
+  CHECK(m.hold.sync() == TvSync::NONE && m.hold.delay() == 5);
+  Board x = three_scores();
+  x.hold.cancel();
+  CHECK(x.hold.sync() == TvSync::IDLE && x.hold.delay() == 5);
+  Board i = three_scores();
+  i.wait(299900);
+  CHECK(i.hold.sync() == TvSync::PICK);
+  i.wait(100);
+  CHECK(i.hold.sync() == TvSync::IDLE);
+  // A no after the board moved on puts the delay back; there is no game to
+  // wait for, whatever the board shows now.
+  Board g = three_scores();
+  g.hold.pick(1, g.now);
+  g.shown = GameSnapshot{};
+  g.loop();
+  g.read(game(3, 0, GameState::IN, "401772002", 12));
+  CHECK(g.hold.sync() == TvSync::SET && g.hold.delay() == 9);
+  g.hold.reject(g.now);
+  CHECK(g.hold.sync() == TvSync::NONE && g.hold.delay() == 5);
+
+  // More scores than fit in 90 s: the newest 16. A score taken back isn't one,
+  // and both sides scoring between two reads has no name.
+  Board t(0);
+  t.read(game(0, 0));
+  for (int n = 1; n <= 20; n++) {
+    t.wait(1000);
+    t.read(game(2 * n, 0));
+  }
+  t.wait(1000);
+  t.read(game(38, 0));
+  t.wait(1000);
+  t.read(game(40, 3));
+  t.wait(1000);
+  t.hold.press(t.now);
+  CHECK(t.hold.picks() == kTvScoreMax && is(t.hold.pick_at(0), 3, 40, "", ""));
+  CHECK(is(t.hold.pick_at(1), 0, 40, "", "DAL") && t.hold.pick_at(15).home == 12);
+}
+
+static void test_kinds() {
+  const auto kind = [](Sport s, int points) { return std::string(tv_score_kind(s, points)); };
+  CHECK(kind(Sport::FOOTBALL, 8) == "touchdown" && kind(Sport::FOOTBALL, 6) == "touchdown");
+  CHECK(kind(Sport::FOOTBALL, 3) == "field goal" && kind(Sport::FOOTBALL, 1) == "extra point");
+  CHECK(kind(Sport::FOOTBALL, 2).empty() && kind(Sport::FOOTBALL, 10).empty());
+  CHECK(kind(Sport::BASEBALL, 4) == "run" && kind(Sport::BASKETBALL, 3) == "basket");
+  CHECK(kind(Sport::HOCKEY, 1) == "goal" && kind(Sport::SOCCER, 1) == "goal" && kind(Sport::VOLLEYBALL, 1).empty());
 }
 
 int main() {
@@ -373,6 +492,8 @@ int main() {
   test_thirty();
   test_edges();
   test_sync();
+  test_pick();
+  test_kinds();
   printf("tv delay: %d checks, %d failed\n", checks, failures);
   return failures != 0;
 }

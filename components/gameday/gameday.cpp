@@ -9734,6 +9734,14 @@ void GamedayComponent::save_live_cache_() {
 // ---- device page routes -----------------------------------------------------
 
 // name: an athlete's kept name (fav_names.h), "" for a team or none kept.
+static void put_tv_score(JsonObject o, const ::espn::TvScore &e, const ::espn::TvHold &hold) {
+  o["away"] = e.away;
+  o["home"] = e.home;
+  o["ago"] = hold.ago(e);
+  o["kind"] = e.kind;
+  o["team"] = (const char *) e.team;  // copied: ArduinoJson keeps a pointer to a char[8]
+}
+
 static void put_team(JsonObject o, uint8_t league, uint32_t id, const char *name = "") {
   // A golfer has no team entry: the ref, and the name the panel keeps, with
   // the surname as the short form when it is short enough.
@@ -9791,8 +9799,29 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["lockon"] = this->prefs4_.lockon_minutes;
   doc["release"] = this->prefs4_.release_seconds;
   doc["tv_delay"] = this->tv_delay();
-  doc["tv_sync"] = ::espn::tv_sync_word(this->tv_.hold.sync());
-  doc["tv_sync_at"] = this->tv_.at;  // when its result came, 0 for none
+  {
+    // My TV just showed it (tv_delay.h): the scores to pick from, and the one
+    // it went by.
+    const ::espn::TvHold &hold = this->tv_.hold;
+    const ::espn::TvSync now = hold.sync();
+    JsonObject sync = doc["tv_sync"].to<JsonObject>();
+    sync["result"] = ::espn::tv_sync_word(now);
+    sync["tap"] = this->tv_.tap;
+    sync["at"] = this->tv_.at;
+    sync["away"] = hold.away();
+    sync["home"] = hold.home();
+    JsonArray scores = sync["scores"].to<JsonArray>();
+    for (size_t i = 0; i < hold.picks(); i++) {
+      JsonObject o = scores.add<JsonObject>();
+      put_tv_score(o, hold.pick_at(i), hold);
+    }
+    if (now == ::espn::TvSync::SET || now == ::espn::TvSync::AHEAD) {
+      JsonObject matched = sync["matched"].to<JsonObject>();
+      put_tv_score(matched, hold.matched(), hold);
+    }
+    if (now == ::espn::TvSync::AHEAD)
+      sync["ahead_s"] = -hold.ago(hold.matched());
+  }
   doc["collide"] = this->prefs4_.collide;
   // Always the four remote slots (older apps expect four), then the rest of
   // the list up to its last entry.
@@ -13459,7 +13488,13 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         this->set_tv_delay(op.value);
         break;
       case ::espn::SetKind::TV_SYNC:
-        this->tv_sync();
+        this->tv_sync(op.on);
+        break;
+      case ::espn::SetKind::TV_PICK:
+        this->tv_pick(op.value);
+        break;
+      case ::espn::SetKind::TV_REJECT:
+        this->tv_reject();
         break;
       case ::espn::SetKind::COLLIDE:
         this->set_collision_alternate(op.on);

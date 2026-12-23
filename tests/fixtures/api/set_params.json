@@ -18,6 +18,8 @@
   "release",
   "tv_delay",
   "tv_sync",
+  "tv_pick",
+  "tv_reject",
   "collide",
   "favs",
   "today",
