@@ -14,8 +14,8 @@
 //   (places_moved).
 //
 // Pure functions over fixed arrays: no ESPHome, no heap. Host-tested in
-// tests/test_golf_race.cpp. Timings and pixel positions match the design
-// mockup at 128x64 and 64x64.
+// tests/test_golf_race.cpp. The race's timings, and where the climb and the
+// movers sit at 128x64 and 64x64, match the design mockup.
 #include <array>
 #include <cmath>
 #include <cstddef>
