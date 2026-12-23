@@ -1,0 +1,12 @@
+# One pull request a month with the new versions of the actions the workflows
+# use. esphome/build-action is pinned to a commit, so without this nothing
+# would say it has a fix. It goes into dev, the default branch, like any other.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

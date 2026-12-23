@@ -109,6 +109,10 @@ static void test_urls() {
   CHECK_EQ(team_logo_url(League::NFL, 6, "DAL"), std::string("https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500-dark/scoreboard/dal.png&w=64&h=64"));
   CHECK_EQ(team_logo_url(League::NCAA, 228, "CLEM"), std::string("https://a.espncdn.com/combiner/i?img=/i/teamlogos/ncaa/500-dark/228.png&w=64&h=64"));
   CHECK_EQ(dark_logo(""), std::string(""));
+  CHECK_EQ(dark_logo(nullptr), std::string(""));
+  CHECK_EQ(dark_logo("https://example.com/500/a.png"), std::string("https://example.com/500-dark/a.png"));
+  CHECK_EQ(dark_logo("https://example.com/500/i/teamlogos/nfl/500/dal.png"),
+           std::string("https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/dal.png&w=64&h=64"));
   // The bench's unreachable root reaches every URL, and the default comes back
   set_site_root("https://bench.invalid/sports/");
   CHECK_EQ(team_url(League::NFL, 6), std::string("https://bench.invalid/sports/football/nfl/teams/6"));
@@ -121,6 +125,7 @@ static void test_iso() {
   CHECK_EQ(parse_iso8601_z("2026-09-05T19:30Z"), (int64_t) 1788636600);
   CHECK_EQ(parse_iso8601_z("2026-09-10T00:20:00Z"), (int64_t) 1788999600);
   CHECK_EQ(parse_iso8601_z("garbage"), (int64_t) 0);
+  CHECK_EQ(parse_iso8601_z(nullptr), (int64_t) 0);
   // HTTP Date headers, as ESPN sends them.
   CHECK_EQ(parse_http_date("Sat, 17 Oct 2026 23:39:29 GMT"), (int64_t) 1792280369);
   CHECK_EQ(parse_http_date("Sat, 05 Sep 2026 19:30:00 GMT"), (int64_t) 1788636600);
@@ -5243,7 +5248,7 @@ static void test_logo_lru() {
   CHECK(!espn::logo_hold_over(true, false, 0xFFFFF000u, 0xFFFFF000u + espn::LOGO_HOLD_MS - 1));
   // A dark logo that 404s falls back to the plain one, the URL dark_logo made it from.
   std::string plain = "https://a.espncdn.com/i/teamlogos/soccer/500/436.png";
-  std::string dark = espn::dark_logo(plain);
+  std::string dark = espn::dark_logo(plain.c_str());
   CHECK_EQ(espn::plain_logo_url(dark),
            std::string("https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/436.png&w=64&h=64"));
   CHECK_EQ(espn::plain_logo_url(espn::dark_logo("https://a.espncdn.com/i/teamlogos/nfl/500/scoreboard/dal.png")),
@@ -11047,6 +11052,48 @@ static void test_prefs_sync() {
   CHECK(g.request());
 }
 
+// The state document has a gate of its own beside the flash write's: a restore
+// builds it once, after its last setting, however many ask.
+static void test_state_build_gate() {
+  PrefsSyncGate state, flash;
+  int builds = 0, writes = 0;
+  auto begin = [&]() { flash.begin(); state.begin(); };
+  auto changed = [&]() { if (state.request()) builds++; };
+  auto end = [&]() {
+    if (state.end())
+      builds++;
+    if (flash.end())
+      writes++;
+  };
+  changed();
+  changed();
+  CHECK_EQ(builds, 2);  // changes on their own build one each
+  builds = 0;
+  begin();  // the restore
+  begin();  // the set keys inside it
+  for (int i = 0; i < 70; i++)
+    changed();
+  CHECK_EQ(builds, 0);
+  end();
+  CHECK_EQ(builds, 0);  // the restore still has the schedule and the light to do
+  changed();
+  end();
+  CHECK_EQ(builds, 1);
+  CHECK_EQ(writes, 0);  // a build asked for writes no flash
+  begin();
+  begin();
+  end();
+  end();
+  CHECK_EQ(builds, 1);  // nothing changed, nothing built
+  begin();
+  CHECK(!flash.request());
+  end();
+  CHECK_EQ(writes, 1);
+  CHECK_EQ(builds, 1);  // and a flash write asked for builds nothing
+  changed();
+  CHECK_EQ(builds, 2);  // open again after the batch
+}
+
 static void test_panel_text() {
   using esphome::gameday::panel_text;
   // An iPhone hotspot name (backlog #144)
@@ -14268,6 +14315,7 @@ int main() {
   test_golf_stream();
   test_panel_text();
   test_prefs_sync();
+  test_state_build_gate();
   test_message();
   test_news();
   test_season();
