@@ -38,6 +38,8 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "json_filter.h"
+
 namespace espn {
 namespace golf {
 
@@ -102,36 +104,20 @@ inline void country_from_flag(const char *href, std::array<char, 4> &out) {
 
 }  // namespace detail
 
-namespace detail {
-
-// A filter's object for every element of the list parent[key]: the one
-// already there, else a new one. (`parent[key][0]` alone adds nothing to an
-// empty list.) A list or element the filter already keeps whole (`true`)
-// stays whole: the null object returned takes no keys.
-inline JsonObject filter_element(JsonObject parent, const char *key) {
-  if (parent[key] == true) return JsonObject();
-  JsonArray list = parent[key].is<JsonArray>() ? parent[key].as<JsonArray>() : parent[key].to<JsonArray>();
-  if (list.size() == 0) return list.add<JsonObject>();
-  JsonVariant first = list[0];
-  if (first == true) return JsonObject();
-  return first.is<JsonObject>() ? first.as<JsonObject>() : first.to<JsonObject>();
-}
-
-}  // namespace detail
-
 // Adds the fields parse_golf_competitor() reads to `c`, a filter for one
 // entry of competitions[0].competitors. It only adds keys, so it can go
 // into a filter that already keeps other fields of the golfer.
 inline void fill_golf_competitor_filter(JsonObject c) {
-  c["id"] = true;
-  c["athlete"]["flag"]["href"] = true;
-  JsonObject round = detail::filter_element(c, "linescores");
-  round["period"] = true;
-  round["displayValue"] = true;
-  JsonObject hole = detail::filter_element(round, "linescores");
-  hole["period"] = true;
-  hole["value"] = true;
-  hole["scoreType"]["displayValue"] = true;
+  using espn::detail::keep;
+  using espn::detail::keep_each;
+  using espn::detail::keep_in;
+  keep(c, {"id"});
+  keep(keep_in(keep_in(c, "athlete"), "flag"), {"href"});
+  JsonObject round = keep_each(c, "linescores");
+  keep(round, {"period", "displayValue"});
+  JsonObject hole = keep_each(round, "linescores");
+  keep(hole, {"period", "value"});
+  keep(keep_in(hole, "scoreType"), {"displayValue"});
 }
 
 // Fills `out` from one entry of competitions[0].competitors. False when the

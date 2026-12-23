@@ -159,14 +159,8 @@ inline uint8_t wx_report_code(const char *weather, int cover, bool cold) {
 namespace detail {
 
 inline void fill_stations_filter(JsonObject r) {
-  r["icaoId"] = true;
-  r["obsTime"] = true;
-  r["lat"] = true;
-  r["lon"] = true;
-  r["temp"] = true;
-  r["wxString"] = true;
-  r["cover"] = true;
-  r["clouds"][0]["cover"] = true;
+  keep(r, {"icaoId", "obsTime", "lat", "lon", "temp", "wxString", "cover"});
+  keep(keep_each(r, "clouds"), {"cover"});
 }
 
 // The stations nearest the town, nearest first, each with its newest report.
