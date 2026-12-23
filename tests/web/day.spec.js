@@ -167,6 +167,8 @@ test("why there are no scores: each step says whether it works, and trouble show
   await page.goto("/#panel/check");
   const step = (name) => page.locator("#checkList li").filter({ has: page.locator("b", { hasText: name }) });
   await expect(step("ESPN")).toContainText("Working");
+  // Nothing's broken: the reason comes first
+  await expect(page.locator("#checkList li b").first()).toHaveText("What's on screen");
   await expect(page.locator("#trouble")).toBeHidden();
   const NONE = { s: "NOT_FOUND", l: "nfl" };
   for (const [state, name, line, where] of [

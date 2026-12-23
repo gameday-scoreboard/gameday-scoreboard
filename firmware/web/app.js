@@ -577,7 +577,7 @@ const homeColleges = (state) => {
         <button class="sw" data-set="beta" aria-label="Follow beta"></button>
       </div>`,
     wifi: `
-      <p class="hint">Networks this panel knows, in the order it tries them.</p>
+      <p class="hint">New router or password? Add it here before you unplug the old one. The panel tries these networks in order.</p>
       <div id="nets"></div>
       <p class="hint" id="netsEmpty" hidden>No saved networks.</p>
       <p class="hint" id="netMsg" role="status" hidden></p>
@@ -588,7 +588,7 @@ const homeColleges = (state) => {
           <p class="hint" id="netScanMsg" role="status" hidden></p>
           <div id="netNearby"></div>
         </div>
-        <label class="fl" for="netName">Network name<small>Or type it, for a hidden network. 2.4 GHz only. The panel stays on the Wi-Fi it's on now, and moves to this one when it can't find the others. New router? Save it here before you unplug the old one.</small></label>
+        <label class="fl" for="netName">Network name<small>Or type it, for a hidden network. 2.4 GHz only. The panel stays on the Wi-Fi it's on now, and moves to this one when it can't find the others.</small></label>
         <input type="text" id="netName" class="field" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="next">
         <label class="fl" for="netPass">Password<small>Blank for an open network.</small></label>
         <input type="password" id="netPass" class="field" maxlength="64" autocomplete="new-password" enterkeyhint="done">
@@ -1713,7 +1713,7 @@ ${NOW.show}
     // another page they fold into one line with the way back.
     $("#followLine").hidden = away;
     $("#sportsFold").hidden = !away;
-    $("#sportsFoldText").textContent = away ? "Your teams and Live games wait while " + (PAGE_UP[page] || page) + " is up." : "";
+    $("#sportsFoldText").textContent = away ? (S.takeover && (page === "Weather" || page === "Flights") ? "A game of your team still takes over. Everything else waits while " : "Your teams and Live games wait while ") + (PAGE_UP[page] || page) + " is up." : "";
     $("#board").classList.toggle("away", away);
     const effect = fx && entValue("Effect");
     const dark = away && !fx && mirror.dark;
@@ -6605,10 +6605,10 @@ ${NOW.show}
       const rec = S.records || "always";
       const live = ["live", { records: rec === "always" }, "One game on"];
       if (sec === "celebrate") return [["celebrate", {}, ["No celebration, only the new score", "A flash in the team's color", "The full show for a score"][one]]];
-      if (sec === "games" || sec === "both") return many ? [["multi", {}, S.games + " games on"], live] : [live];
+      if (sec === "games" || sec === "both") return many ? [["multi", {}, S.games + " games on"]] : [live];
       if (sec === "records") return rec === "breaks" ? [["live", { records: false }, "While the clock runs"], ["live", { records: true, clock: "", period: "HALF" }, "At a break"]] : [live];
       if (sec) return [live];
-      return [live].concat(many ? [["multi", {}, "More games on"]] : [], one ? [["celebrate", {}, "A score"]] : []);
+      return (many ? [["multi", {}, S.games + " games on"]] : []).concat([live], one ? [["celebrate", {}, "A score"]] : []);
     }
     if (k === "after") {
       const next = sceneFor(S.after || "scoreboard");
@@ -6616,7 +6616,7 @@ ${NOW.show}
     }
     if (k === "between") {
       if (sec === "message") return [["message", {}, "Your message"]];
-      if (sec === "pictures") return [["picture", {}, "Your pictures"]];
+      if (sec === "pictures") return [["picture", {}, (libOn() ? (L.items || []) : (S.pics || [])).length ? "Your pictures" : "A picture, as an example"]];
       if (sec === "countdown") return [["custom", {}, "Your countdown"]];
       const list = cardsUp().map((c) => [c.id, {}, c.name]);
       return list.length ? list.slice(0, 12) : [["next", {}, "Your next game"]];
@@ -6886,8 +6886,9 @@ ${NOW.show}
       ["Wi-Fi", t === "gone" ? "wait" : t === "signin" ? "bad" : "ok", t === "signin" ? TROUBLE.signin[1] : rssi == null ? "Connected." : signalWord(rssi) + " signal" + (rssi < -75 ? ". Move the panel or the router closer." : ".")],
       ["Internet", t === "net" ? "bad" : t === "gone" || t === "signin" || t === "reach" ? "wait" : "ok", t === "net" ? TROUBLE.net[1] : t === "reach" ? "The panel can't tell yet." : ""],
       ["ESPN", t === "reach" || t === "espn" ? "bad" : t ? "wait" : "ok", t === "reach" || t === "espn" ? TROUBLE[t][1] : read ? "Last read " + read + "." : ""],
-      ["What's on screen", why ? "idle" : "ok", why ? why[1] : "A game is up."],
     ];
+    // The reason first when nothing's broken, last when something is
+    steps[why && !t ? "unshift" : "push"](["What's on screen", why ? "idle" : "ok", why ? why[1] : "A game is up."]);
     if (S.town) steps.push(["Weather", t === "weather" ? "bad" : "ok", t === "weather" ? TROUBLE.weather[1] : ""]);
     const sig = JSON.stringify(steps.map((s) => [s[0], s[1], s[2].replace(/\d+ (s|min)/, "")]));
     const host = $("#checkList");

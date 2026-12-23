@@ -4784,7 +4784,8 @@ test("on a page other than the Scoreboard, the sports parts of Home fold into on
   for (const [name, words] of pages) {
     await request.post("/select/Select%20Page/set?option=" + encodeURIComponent(name));
     await expect(fold).toBeVisible();
-    await expect(page.locator("#sportsFoldText")).toHaveText("Your teams and Live games wait while " + words + " is up.");
+    await expect(page.locator("#sportsFoldText")).toHaveText(
+      (name === "Weather" || name === "Flights" ? "A game of your team still takes over. Everything else waits while " : "Your teams and Live games wait while ") + words + " is up.");
     await expect(sports).toBeHidden();
   }
   // Every page's Showing card is free of the old "stays up" filler
