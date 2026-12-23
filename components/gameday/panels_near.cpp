@@ -169,15 +169,20 @@ void GamedayComponent::panels_self_() {
     if (at.has_value())
       page = f->page->option_at(*at);
   }
-  const char *update = "";
-#ifdef GAMEDAY_BETA_CHANNEL
-  if (this->beta_update_ != nullptr && this->beta_update_->state == update::UPDATE_STATE_AVAILABLE)
-    update = this->beta_update_->update_info.latest_version.c_str();
-#endif
 #ifdef ESPHOME_PROJECT_VERSION
   const char *version = ESPHOME_PROJECT_VERSION;
 #else
   const char *version = "";
+#endif
+  // ESPHome calls any other version an update, so a build newer than the
+  // release would offer the older one.
+  const char *update = "";
+#ifdef GAMEDAY_BETA_CHANNEL
+  if (this->beta_update_ != nullptr && this->beta_update_->state == update::UPDATE_STATE_AVAILABLE) {
+    const char *latest = this->beta_update_->update_info.latest_version.c_str();
+    if (::espn::version_newer(latest, version))
+      update = latest;
+  }
 #endif
   std::lock_guard<std::mutex> lock(this->state_mutex_);
   ::espn::PanelSelf &me = this->near_.self;
