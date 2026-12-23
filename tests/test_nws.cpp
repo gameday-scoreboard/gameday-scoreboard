@@ -1,6 +1,6 @@
 // Host tests for the National Weather Service's forecast days (nws.h): the
 // location lookup, the forecast's periods as days, its words as weather
-// codes, its days over Open-Meteo's, and when each read is due. The replies
+// codes, its days over Open-Meteo's, the kickoff's hour, and when each read is due. The replies
 // are recorded: Dallas at 10:25 PM on 2026-12-22, so tonight is its first
 // period, and Guam at 2:25 PM the day after there.
 #include <algorithm>
@@ -297,7 +297,72 @@ static void test_due() {
   CHECK_EQ((int) a.due(t + 60000), 1);
 }
 
+static bool hour_of(const std::string &json, int64_t kickoff, WxHour &out, size_t *read = nullptr) {
+  StringSource s(json);
+  const bool ok = parse_nws_hour_from(s, kickoff, out);
+  if (read != nullptr)
+    *read = s.pos;
+  return ok;
+}
+
+static void test_kickoff_hour() {
+  // Epochs from the calendar (date -d), not from the parser
+  CHECK_EQ(nws_epoch("2026-12-22T21:00:00-06:00"), (int64_t) 1797994800);
+  CHECK_EQ(nws_epoch("2026-12-23T14:00:00+10:00"), (int64_t) 1797998400);
+  for (const char *bad : {"", "2026-12-22T21:00", "2026-12-22T21:00:00Z", "2026-12-22T21:00:00-99:00", "tonight"})
+    CHECK_EQ(nws_epoch(bad), (int64_t) 0);
+  CHECK_EQ(nws_epoch(nullptr), (int64_t) 0);
+
+  const std::string json = slurp("fixtures/nws_hourly_dallas.json");
+  const int64_t first = 1797994800;  // 9 PM Central, 65 and Chance Rain Showers
+  WxHour h;
+  size_t read = 0;
+  CHECK(hour_of(json, first, h, &read) && h.valid && h.nws);
+  CHECK_EQ(h.t10, 650);
+  CHECK_EQ((int) h.code, 80);
+  CHECK(read < 5000);  // of 162,084: the rest is never read
+  // 8:20 PM on Wednesday is in the hour from 8 PM, as is its last second
+  WxHour late;
+  CHECK(hour_of(json, first + 23 * 3600 + 20 * 60, h) && hour_of(json, first + 24 * 3600 - 1, late));
+  CHECK_EQ(h.t10, late.t10);
+  CHECK_EQ(h.t10, 390);  // the reply says 39 at 8 PM
+  // The last hour it has, and what it hasn't: before the first, past the last
+  CHECK(hour_of(json, first + 155 * 3600, h));
+  CHECK(!hour_of(json, first - 1, h));
+  CHECK(!hour_of(json, first + 156 * 3600, h));
+  CHECK(!hour_of(json.substr(0, 20000), first + 100 * 3600, h));
+  CHECK(!hour_of(slurp("fixtures/nws_point_toronto.json"), first, h));
+  CHECK(!hour_of("", first, h));
+}
+
+static void test_kickoff_due() {
+  const uint32_t now = 5000, read = 3 * 3600 * 1000;
+  const int64_t t = 1797994800, soon = t + 86400, far = t + 7 * 86400;
+  WxKicks k;
+  CHECK_EQ((int) k.due("1", soon, "Dallas, TX", now, t), 3);
+  k.put_venue("Dallas, TX", true, 32.8f, -96.8f, true);
+  k.put_venue("London, England", true, 51.5f, -0.1f, false);
+  CHECK_EQ((int) k.due("1", soon, "Dallas, TX", now, t), 9);
+  CHECK_EQ((int) k.due("1", soon, "London, England", now, t), 4);
+  CHECK_EQ((int) k.due("1", far, "Dallas, TX", now, t), 4);  // past its hourly forecast
+  k.put_grid("Dallas, TX", NwsGrid{"FWD", 89, 104}, now);
+  CHECK_EQ((int) k.due("1", soon, "Dallas, TX", now, t), 10);
+  CHECK_EQ(nws_hours_url(k.venue("Dallas, TX")->grid),
+           std::string("https://api.weather.gov/gridpoints/FWD/89,104/forecast/hourly"));
+  // No answer: Open-Meteo has this read, the Weather Service the next one
+  k.nws_failed("Dallas, TX", 0, now);
+  CHECK_EQ((int) k.due("1", soon, "Dallas, TX", now + 1, t), 4);
+  k.put_slot("1", soon, "Dallas, TX", WxHour{true, 500, 0}, now + 1);
+  CHECK_EQ((int) k.due("1", soon, "Dallas, TX", now + 2, t), 0);
+  CHECK_EQ((int) k.due("1", soon, "Dallas, TX", now + 1 + read, t), 10);
+  // A square it no longer knows is looked up again
+  k.nws_failed("Dallas, TX", 404, now);
+  CHECK_EQ((int) k.due("1", soon, "Dallas, TX", now + 1 + read, t), 9);
+}
+
 int main() {
+  test_kickoff_hour();
+  test_kickoff_due();
   test_grid();
   test_days();
   test_words();
