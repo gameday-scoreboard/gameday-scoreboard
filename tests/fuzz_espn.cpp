@@ -48,8 +48,7 @@ class ChunkReader {
 struct ChunkSource : ByteSource {
   ChunkReader r;
   ChunkSource(const uint8_t *data, size_t size, size_t chunk) : r(data, size, chunk) {}
-  int read() override { return this->r.read(); }
-  size_t readBytes(char *dst, size_t n) override { return this->r.readBytes(dst, n); }
+  size_t next_block(char *dst, size_t n) override { return this->r.readBytes(dst, n); }
 };
 
 // Which teams and events the input names, so the parsers that look for "our"

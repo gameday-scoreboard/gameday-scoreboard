@@ -318,11 +318,10 @@ int main() {
       return parse_nws_grid(json, g);
     });
   }
-  struct Source : WxSource {
+  struct Source : ByteSource {
     explicit Source(const std::string &s) : s(s) {}
-    int read() override { return pos < s.size() ? (unsigned char) s[pos++] : -1; }
-    size_t readBytes(char *dst, size_t n) override {
-      const size_t take = s.copy(dst, n, pos);
+    size_t next_block(char *buf, size_t n) override {
+      const size_t take = s.copy(buf, n, pos);
       pos += take;
       return take;
     }

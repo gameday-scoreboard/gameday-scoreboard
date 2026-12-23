@@ -120,7 +120,7 @@ template<typename TInput> bool parse_ufc_result(TInput &input, uint32_t bout, Uf
 }
 
 // The parser over a read's stream, and the document's address, in espn_parse.cpp
-bool parse_ufc_result_from(WxSource &input, uint32_t bout, UfcResult &out);
+bool parse_ufc_result_from(ByteSource &input, uint32_t bout, UfcResult &out);
 void ufc_result_url(char *out, size_t n, uint32_t event, uint32_t bout);
 
 // The bout whose result the read gets after the card: the board's (`pick`,

@@ -287,11 +287,10 @@ static void test_sky_receiver() {
   CHECK(parse_sky(empty, kHomeLat, kHomeLon, 25.0f, s));
   CHECK_EQ((int) s.n, 0);
 
-  // The firmware's entry point reads through a WxSource.
-  struct StringSource : WxSource {
+  // The firmware's entry point reads through a ByteSource.
+  struct StringSource : ByteSource {
     explicit StringSource(const std::string &s) : s(s) {}
-    int read() override { return pos < s.size() ? (unsigned char) s[pos++] : -1; }
-    size_t readBytes(char *dst, size_t n) override {
+    size_t next_block(char *dst, size_t n) override {
       size_t take = std::min(n, s.size() - pos);
       memcpy(dst, s.data() + pos, take);
       pos += take;

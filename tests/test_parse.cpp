@@ -6968,6 +6968,49 @@ static std::string inflate_all(const std::string &packed, size_t chunk, size_t o
   return out;
 }
 
+// The reader under every JSON parse on the panel (byte_source.h): single
+// bytes and copies come out in order across block edges, and the end is final.
+static void test_byte_source() {
+  struct Blocks : ByteSource {
+    std::vector<std::string> blocks;
+    int calls{0};
+    explicit Blocks(std::vector<std::string> b) : blocks(std::move(b)) {}
+    size_t next_block(char *buf, size_t n) override {
+      if ((size_t) this->calls >= this->blocks.size()) {
+        this->calls++;
+        return 0;
+      }
+      return this->blocks[this->calls++].copy(buf, n);
+    }
+  };
+  // A socket that gives 3, 1 and 4 bytes, then has more after its end
+  Blocks in({"ab\xff", "d", "efgh", "", "late"});
+  char out[8] = {};
+  CHECK_EQ(in.read(), (int) 'a');
+  CHECK_EQ((int) in.readBytes(out, 4), 4);
+  CHECK_EQ(std::string(out, 4), std::string("b\xff" "de"));
+  CHECK_EQ(in.read(), (int) 'f');
+  CHECK_EQ((int) in.readBytes(out, 8), 2);  // cut short: what there was
+  CHECK_EQ(std::string(out, 2), std::string("gh"));
+  CHECK_EQ(in.read(), -1);
+  CHECK_EQ((int) in.readBytes(out, 8), 0);
+  CHECK_EQ(in.calls, 4);  // not asked again after the end
+  // A byte over 127 isn't taken for the end
+  Blocks high({"\xff"});
+  CHECK_EQ(high.read(), 255);
+  CHECK_EQ(high.read(), -1);
+  // Nothing at all
+  Blocks none({});
+  CHECK_EQ(none.read(), -1);
+  CHECK_EQ((int) none.readBytes(out, 1), 0);
+  CHECK_EQ(none.calls, 1);
+  // Whole blocks of 1 KB, a copy longer than one
+  Blocks big({std::string(1024, 'x'), std::string(1024, 'y'), "z"});
+  std::string all(3000, '\0');
+  CHECK_EQ((int) big.readBytes(&all[0], all.size()), 2049);
+  CHECK_EQ(all.substr(0, 2049), std::string(1024, 'x') + std::string(1024, 'y') + "z");
+}
+
 static void test_gzip() {
   CHECK(gz::is_gzip_encoding("gzip"));
   CHECK(gz::is_gzip_encoding(" gzip"));
@@ -8477,8 +8520,7 @@ static void test_golf() {
       const std::string &s;
       size_t at{0};
       explicit Src(const std::string &str) : s(str) {}
-      int read() override { return at < s.size() ? (unsigned char) s[at++] : -1; }
-      size_t readBytes(char *dst, size_t n) override {
+      size_t next_block(char *dst, size_t n) override {
         size_t k = std::min(n, s.size() - at);
         memcpy(dst, s.data() + at, k);
         at += k;
@@ -10669,11 +10711,10 @@ static void test_weather() {
   CHECK(!parse_where(json, p));
   json = "<html>";
   CHECK(!parse_where(json, p));
-  // The firmware's entry points read through a WxSource, a byte at a time.
-  struct StringSource : WxSource {
+  // The firmware's entry points read through a ByteSource.
+  struct StringSource : ByteSource {
     explicit StringSource(const std::string &s) : s(s) {}
-    int read() override { return pos < s.size() ? (unsigned char) s[pos++] : -1; }
-    size_t readBytes(char *dst, size_t n) override {
+    size_t next_block(char *dst, size_t n) override {
       size_t take = std::min(n, s.size() - pos);
       memcpy(dst, s.data() + pos, take);
       pos += take;
@@ -14470,6 +14511,7 @@ int main() {
   test_later_today();
   test_league_days();
   test_backoff();
+  test_byte_source();
   test_gzip();
   test_cup_backoff();
   test_fav_side_polls();
