@@ -286,3 +286,21 @@ test("Show a picture says when it can't go up right away", async ({ page, reques
   await page.reload();
   await expect(page.locator("#doPic small")).toHaveText("A photo or GIF");
 });
+
+test("the checks and the panel list don't claim what the panel hasn't read yet", async ({ page, request }) => {
+  await request.post("/_reset", { data: { state: { town: "75019" } } });
+  await page.route("**/gameday/panels*", async (route) => {
+    const doc = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...doc, panels: [], looking: true } });
+  });
+  await page.goto("/#device/check");
+  const weather = page.locator("#checkList .checkrow", { hasText: "Weather" });
+  await expect(weather.locator(".val")).toHaveText("Not read yet");
+  await expect(page.locator("#pansHint")).toHaveText("Looking for other panels.");
+  await expect(page.locator("#row-device-panels .rv")).toHaveText("Looking");
+  await page.unroute("**/gameday/panels*");
+  await expect(page.locator("#row-device-panels .rv")).toHaveText("Just this one", { timeout: 15000 });
+  await request.post("/_reset", { data: { state: { town: "75019", wx: { place: "Coppell", read: 200, read_s: 60 } } } });
+  await page.reload();
+  await expect(weather.locator(".val")).toHaveText("OK");
+});

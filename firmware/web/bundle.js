@@ -7466,7 +7466,7 @@ const homeColleges = (state) => {
       { name: "Internet", ok: link === "wifi" || link === "unsure" ? null : link !== "internet", text: link === "wifi" ? "Waiting for Wi-Fi." : link === "internet" ? "Your Wi-Fi works, but the internet doesn't. Check your router." : link === "unsure" ? "Can't tell yet." : "Working." },
       { name: "Scores from ESPN", ok: past ? null : link !== "espn" && link !== "unsure", text: past ? "Waiting for the internet." : link === "espn" || link === "unsure" ? "ESPN isn't answering. The panel keeps trying." : S && S.stale_s !== undefined ? "Read " + ago(S.stale_s) + "." : "Working." },
     ];
-    if (S && S.town) list.push({ name: "Weather", ok: past ? null : !(wxBad || link === "weather"), text: past ? "Waiting for the internet." : wxBad || link === "weather" ? "The weather service isn't answering. The panel keeps trying." : w.read_s !== undefined ? "Read " + ago(w.read_s) + "." : "Read when it's on screen." });
+    if (S && S.town) list.push({ name: "Weather", ok: past || (w.read_s === undefined && !wxBad && link !== "weather") ? null : !(wxBad || link === "weather"), say: past ? "" : "Not read yet", text: past ? "Waiting for the internet." : wxBad || link === "weather" ? "The weather service isn't answering. The panel keeps trying." : w.read_s !== undefined ? "Read " + ago(w.read_s) + "." : "Read when it's on screen." });
     if (!up) return [{ name: "The panel", ok: false, text: "It isn't answering. Check that it's plugged in and on the same Wi-Fi as you." }];
     return list;
   };
@@ -7493,7 +7493,7 @@ const homeColleges = (state) => {
       const row = el("div", "ctl checkrow " + (c.ok === false ? "bad" : c.ok ? "good" : "wait"));
       const l = el("div", "lbl", c.name);
       l.appendChild(el("small", null, c.text));
-      row.append(l, el("span", "val", c.ok === false ? "Problem" : c.ok ? "OK" : "Not sure"));
+      row.append(l, el("span", "val", c.ok === false ? "Problem" : c.ok ? "OK" : c.say || "Not sure"));
       host.appendChild(row);
     }
   };
@@ -9845,9 +9845,9 @@ const homeColleges = (state) => {
     $("#pansPill span").textContent = count;
     $("#pansPill").setAttribute("aria-label", "Your panels, " + count + " on this network");
     $("#pansRow").hidden = !list.length;
-    $("#pansHint").dataset.n = others.length ? count : "Just this one";
+    $("#pansHint").dataset.n = others.length ? count : pans.looking() ? "Looking" : "Just this one";
     rowsSoon();
-    $("#pansHint").textContent = others.length ? count + " on this network." : "Just this one on this network. Another Game Day panel shows up here by itself.";
+    $("#pansHint").textContent = others.length ? count + " on this network." : pans.looking() ? "Looking for other panels." : "Just this one on this network. Another Game Day panel shows up here by itself.";
     if (!pansIsOpen()) return;
     $("#pansSub").textContent = Math.max(1, live.length) + " on this network";
     const can = teamCan();
