@@ -3,6 +3,7 @@
 #include "gameday.h"
 
 #include "esphome/components/json/json_util.h"
+#include "hook_send.h"
 #include "in_place.h"
 
 #include <utility>
@@ -11204,9 +11205,10 @@ void GamedayComponent::hook_task_fn_(void *arg) {
   }
 }
 
-// The post itself, on the hook task: one try, three seconds at most to
-// connect and three for the answer, whose body is never read.
+// The post itself, on the hook task: one try, kHookLimitMs at most for all
+// of it. Only the answer's status is kept (hook_send).
 void GamedayComponent::hook_post_() {
+  const uint32_t since = millis();
   std::string url = this->hook_task_url_;
   std::string host;
 #ifdef USE_MDNS
@@ -11228,7 +11230,6 @@ void GamedayComponent::hook_post_() {
   esp_http_client_config_t cfg = {};
   cfg.url = url.c_str();
   cfg.method = HTTP_METHOD_POST;
-  cfg.timeout_ms = 3000;
   cfg.disable_auto_redirect = true;
   cfg.user_agent = "GameDayScoreboard";
   cfg.buffer_size = 512;
@@ -11239,9 +11240,8 @@ void GamedayComponent::hook_post_() {
     esp_http_client_set_header(client, "Content-Type", "application/json");
     if (!host.empty())
       esp_http_client_set_header(client, "Host", host.c_str());
-    esp_http_client_set_post_field(client, this->hook_task_body_.data(), (int) this->hook_task_body_.size());
-    if (esp_http_client_perform(client) == ESP_OK)
-      status = esp_http_client_get_status_code(client);
+    status = ::espn::hook_send(client, this->hook_task_body_.data(), (int) this->hook_task_body_.size(), since,
+                               ::espn::kHookLimitMs, []() { return millis(); });
     esp_http_client_cleanup(client);
   }
   this->hook_task_status_ = status;

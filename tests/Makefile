@@ -24,6 +24,8 @@ TEST_PROGRAMS += build/test_game_tiles build/test_games_view build/test_games_bo
 TEST_PROGRAMS += build/test_storage
 # Team up's rules (team_up.h).
 TEST_PROGRAMS += build/test_team_up
+# One webhook post under one time limit (hook_send.h).
+TEST_PROGRAMS += build/test_hook_send
 # saved_networks.cpp against ESPHome 2026.12's station list, sized as
 # components/saved_networks/__init__.py asks.
 TEST_PROGRAMS += build/test_saved_networks_slots
@@ -90,6 +92,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_frame_rows
 	./build/test_board_text
 	./build/test_team_up
+	./build/test_hook_send
 	./build/test_frame_guard
 	./build/test_read_pace
 	./build/test_screen_answer
@@ -262,6 +265,11 @@ build/test_racing_big: test_racing_big.cpp $(PARSER_OBJS) $(wildcard ../componen
 build/test_team_up: test_team_up.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_team_up.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# One webhook post, on the stand-in HTTP client in hook_stubs/.
+build/test_hook_send: test_hook_send.cpp ../components/gameday/hook_send.h $(wildcard hook_stubs/*.h hook_stubs/*/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -Ihook_stubs test_hook_send.cpp -o $@ $(LDFLAGS)
 
 # The UFC page (ufc.h, ufc_page.h) on scoreboards recorded on fight night
 # and before a card, and the bout board's frames at both widths.
