@@ -22,6 +22,8 @@ TEST_PROGRAMS += build/test_media_store build/test_media_store_asan
 TEST_PROGRAMS += build/test_game_tiles build/test_games_view build/test_games_board build/test_games_feed
 # Shared storage (components/storage) and the Waveshare flash map.
 TEST_PROGRAMS += build/test_storage
+# Team up's rules (team_up.h).
+TEST_PROGRAMS += build/test_team_up
 # saved_networks.cpp against ESPHome 2026.12's station list, sized as
 # components/saved_networks/__init__.py asks.
 TEST_PROGRAMS += build/test_saved_networks_slots
@@ -78,6 +80,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_panel_shape
 	./build/test_frame_rows
 	./build/test_board_text
+	./build/test_team_up
 	./build/test_frame_guard
 	./build/test_screen_answer
 	./build/test_panels_near
@@ -237,6 +240,11 @@ build/test_f1_circuits: test_f1_circuits.cpp $(PARSER_OBJS) $(wildcard ../compon
 build/test_racing_big: test_racing_big.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_racing_big.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The panels on one network that share the live games out (team_up.h).
+build/test_team_up: test_team_up.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_team_up.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # The UFC page (ufc.h, ufc_page.h) on scoreboards recorded on fight night
 # and before a card, and the bout board's frames at both widths.
@@ -571,9 +579,9 @@ build/heap_budget: heap_budget.cpp $(PARSER_SRCS_OBJS) $(wildcard ../components/
 # uploads in pieces through the body it keeps and its checks, fuzz_networks
 # random add, forget and switch steps and flash reads through the saved
 # Wi-Fi list, against a model of it, fuzz_feeds mutated F1, weather, flights
-# and UFC documents through their readers and the pages they feed. All build
-# with the address
-# and undefined behavior sanitizers, seeded from fixtures/ (fuzz_seeds.cpp).
+# and UFC documents through their readers and the pages they feed, fuzz_team
+# Team up's notes, signed and not. All build with the address and
+# undefined behavior sanitizers, seeded from fixtures/ (fuzz_seeds.cpp).
 # With clang's libFuzzer the run is coverage guided; without it (g++, Apple
 # clang) fuzz_main.cpp mutates at random. A failure leaves its input in
 # build/crash-*, or with libFuzzer timeout-*, leak-* or oom-*;
@@ -622,6 +630,8 @@ FUZZ_MAX_PREVIEW = 4096
 FUZZ_MAX_NETWORKS = 4096
 # The feeds' seeds: an F1 weekend cut to six drivers a session, eight planes.
 FUZZ_MAX_FEEDS = 8192
+# A few dozen notes, each up to 96 bytes on the wire.
+FUZZ_MAX_TEAM = 4096
 
 build/fuzz_espn: fuzz_espn.cpp $(FUZZ_DEPS) $(PARSER_SRCS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
@@ -655,6 +665,10 @@ build/fuzz_networks: fuzz_networks.cpp $(FUZZ_DEPS) $(wildcard ../components/sav
 	@mkdir -p build
 	$(FUZZ_CXX) $(FUZZ_CXXFLAGS) -I../components/saved_networks $(FUZZ_ENGINE) fuzz_networks.cpp -o $@
 
+build/fuzz_team: fuzz_team.cpp $(FUZZ_DEPS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(FUZZ_CXX) $(FUZZ_CXXFLAGS) $(FUZZ_ENGINE) fuzz_team.cpp -o $@
+
 build/fuzz_seeds: fuzz_seeds.cpp build/miniz.o $(PARSER_SRCS_OBJS) $(wildcard ../components/gameday/*.h) miniz.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) fuzz_seeds.cpp $(PARSER_SRCS_OBJS) build/miniz.o -o $@ $(LDFLAGS)
@@ -666,7 +680,7 @@ build/seeds/.done: build/fuzz_seeds $(wildcard fixtures/*.json) $(wildcard fixtu
 
 # `make fuzz-build` builds the fuzz targets and their seeds without running
 # them, so CI builds them beside the tests.
-fuzz-build: build/fuzz_espn build/fuzz_set build/fuzz_settings build/fuzz_picture build/fuzz_report build/fuzz_preview build/fuzz_networks build/fuzz_feeds build/seeds/.done
+fuzz-build: build/fuzz_espn build/fuzz_set build/fuzz_settings build/fuzz_picture build/fuzz_report build/fuzz_preview build/fuzz_networks build/fuzz_feeds build/fuzz_team build/seeds/.done
 
 fuzz: fuzz-build
 	@echo "Fuzzing with $(if $(LIBFUZZER),libFuzzer,fuzz_main.cpp) ($(FUZZ_CXX))"
@@ -686,6 +700,8 @@ fuzz: fuzz-build
 	./build/fuzz_networks $(FUZZ_RUN) -max_len=$(FUZZ_MAX_NETWORKS) build/corpus/networks fixtures/networks
 	@mkdir -p build/corpus/feeds
 	./build/fuzz_feeds $(FUZZ_RUN) -max_len=$(FUZZ_MAX_FEEDS) -dict=fuzz_feeds.dict build/corpus/feeds build/seeds/feeds
+	@mkdir -p build/corpus/team
+	./build/fuzz_team $(FUZZ_RUN) -max_len=$(FUZZ_MAX_TEAM) build/corpus/team fixtures/team
 
 fuzz-long:
 	$(MAKE) fuzz FUZZ_TIME=$(FUZZ_LONG_TIME)

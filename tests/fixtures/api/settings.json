@@ -35,6 +35,7 @@
   "winbar": true,
   "spark": true,
   "records": "breaks",
+  "teamup": "split",
   "opp": true,
   "celebrate": 2,
   "bigplays": true,

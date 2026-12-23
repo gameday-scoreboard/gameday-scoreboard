@@ -3194,6 +3194,43 @@ test("pre-game leaders switch: every sport but soccer, posts leaders", async ({ 
   await expect(sw).toBeHidden();
 });
 
+test("team up: the choice, the other panels, the team word, and older firmware", async ({ page, request }) => {
+  const card = page.locator("#teamCard");
+  const select = card.getByLabel("Together, they");
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "teams");
+  await expect(card.getByRole("heading", { name: "Team up" })).toBeVisible();
+  // A new panel works alone, so there is nothing to list yet.
+  await expect(select).toHaveValue("off");
+  await expect(page.locator("#teamOn")).toBeHidden();
+  await select.selectOption("split");
+  await expectSet(request, { teamup: "split" });
+  await expect(page.locator("#teamList .ctl")).toHaveText(["GarageDAL vs PHI"]);
+  await expect(page.locator("#teamNone")).toBeHidden();
+  // The word goes to the panel, and the page only learns that one is set.
+  await card.getByLabel("Team word").fill("back bar");
+  await card.getByRole("button", { name: "Save" }).click();
+  await expectSet(request, { teamword: "back bar" });
+  await expect(page.locator("#teamWordSet")).toBeVisible();
+  await expect(page.locator("#teamWordNew")).toBeHidden();
+  expect(JSON.stringify(await deviceState(request))).not.toContain("back bar");
+  await card.getByRole("button", { name: "Clear" }).click();
+  await expectSet(request, { teamword: "" });
+  await expect(page.locator("#teamWordNew")).toBeVisible();
+  // On, with nobody else heard.
+  await reset(request, { teamup: "same" });
+  await page.reload();
+  await tab(page, "teams");
+  await expect(select).toHaveValue("same");
+  await expect(page.locator("#teamNone")).toHaveText("No other panel heard yet. Turn Team up on there too. If it is on, the Wi-Fi may be keeping them apart.");
+  // Firmware from before Team up sends no teamup key.
+  await reset(request, { teamup: null });
+  await page.reload();
+  await tab(page, "teams");
+  await expect(card).toBeHidden();
+});
+
 test("team records during games: at breaks by default, always and never, and older firmware", async ({ page, request }) => {
   const select = page.getByLabel("Team records during games");
   await reset(request);

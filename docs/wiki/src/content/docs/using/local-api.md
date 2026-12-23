@@ -139,6 +139,8 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 | `banner` | `1` or `0` | **Score banner**. |
 | `best` | `1` or `0` | **Pick the best game**. |
 | `favtake` | `1` or `0` | **Favorites take over**. |
+| `teamup` | `off`, `split` or `same` | [Team up](/using/team-up/): the panels here split the live games, or only celebrate together. The state's `team` lists the other panels heard, each with its `name` and `game`. |
+| `teamword` | Up to 32 letters, numbers and signs, or empty | Team up's **Team word**. The panel never shows it back; the state's `teamword_set` says whether one is set. |
 
 ### On the board
 
