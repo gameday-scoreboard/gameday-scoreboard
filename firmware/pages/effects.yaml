@@ -393,10 +393,10 @@ script:
                 // After the game only puts one up on a lit panel.
                 if (!id(gameday_ctl).display_on() && !id(gameday_ctl).fx_between_up())
                   id(gd_display).turn_on().perform();
-            # A Show now picture or a rare plane is up (somebody picked Effects, a playlist
-            # or After the game put it up during one): the picture keeps the
-            # screen for its time, and the effect starts after it
-            # (gd_fx_unhold).
+            # A Show now picture or a rare plane is up (somebody picked
+            # Effects, a playlist or After the game put it up during one):
+            # the picture keeps the screen for its time, and the effect
+            # starts after it (gd_fx_unhold).
             - if:
                 condition:
                   lambda: 'return id(gameday_ctl).over_page_up();'
