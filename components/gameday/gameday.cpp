@@ -2674,15 +2674,8 @@ bool GamedayComponent::fav_released_(const FavEntry &e, uint32_t now, int64_t no
 }
 
 bool GamedayComponent::fav_team_due_(const FavEntry &e, uint32_t now, bool released) const {
-  // A team read that worked with a game read that failed leaves a
-  // schedule but no game for it. Nothing else reads that game again (side
-  // polls skip a favorite with no game, and the board's own poll needs it
-  // locked), so it counts as missing and gets the short retry, not the
-  // six-hour refresh.
-  bool missing = !e.sched.valid || e.stale || released ||
-                 (!e.sched.event_id.empty() && e.game.event_id != e.sched.event_id);
-  return ::espn::fav_read_due(missing, e.fetched_ms, now, this->standby_ ? ::espn::kFavDarkRetryMs : RETRY_INTERVAL,
-                              SCHEDULE_INTERVAL);
+  return ::espn::fav_read_due(e.missing() || released, e.fetched_ms, now,
+                              this->standby_ ? ::espn::kFavDarkRetryMs : RETRY_INTERVAL, SCHEDULE_INTERVAL);
 }
 
 // Main loop: refresh a stale entry, else poll the locked game when due, else tick.
@@ -2726,7 +2719,10 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
     uint32_t due = this->interval_for_phase_();
     // A live game's poll goes first; a waiting refresh runs in the gap before
     // the next one, so a long list of favorites never stalls the score.
-    if (this->fav_poll_ms_ == 0 || now - this->fav_poll_ms_ >= due)
+    // After a failed read a waiting team read has every other turn, so a game
+    // ESPN won't give can't hold back the other favorites' reads.
+    if ((this->fav_poll_ms_ == 0 || now - this->fav_poll_ms_ >= due) &&
+        !(refresh >= 0 && ::espn::team_read_first(this->fail_run_.streak)))
       refresh = -2;  // poll the shown game
   }
   // In the gaps, the other live favorites' own polls, then (soccer) one
@@ -2846,8 +2842,14 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
   if (j.need_schedule) {
     if (!j.schedule_ok) {
       // Another favorite's failed team read retries on its own clock
-      // (RETRY_INTERVAL), not the board's.
-      ::espn::FavPollEffect fx = ::espn::fav_poll_effect(false, false, j.throttled, board);
+      // (RETRY_INTERVAL), not the board's. While the board's reads fail too it
+      // had their turn (team_read_first), so it counts as one of them, and the
+      // read a team with its game gets every six hours comes again in 15
+      // minutes: an outage doesn't use it up.
+      const bool failing = this->fail_run_.streak != 0;
+      if (failing && !e.missing())
+        e.fetched_ms = now - (SCHEDULE_INTERVAL - PRE_FAR_INTERVAL);
+      ::espn::FavPollEffect fx = ::espn::fav_poll_effect(false, false, j.throttled, board || failing);
       if (fx.count_miss) {
         this->count_miss_();
         this->emit_({});  // the miss shows on the ticker and the page
@@ -2896,11 +2898,26 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
       this->count_miss_();
       this->emit_({});
     }
+    // ESPN no longer serves the card's game under its id (a rescheduled game
+    // it renumbered): read the team now, not after a back-off that would keep
+    // asking for the same game for hours. The card stays up until that read
+    // names another game, so a wrong 404 changes nothing on the board.
+    if (!j.need_schedule && e.game.event_id == e.sched.event_id &&
+        ::espn::reread_fav_after_poll(j.game_gone, j.throttled, e.gone, e.game.state,
+                                      j.fav_side ? e.side_fails : this->misses_)) {
+      ESP_LOGI(TAG, "ESPN didn't serve %s's game %s: reading the team again", e.team->abbr, e.sched.event_id.c_str());
+      e.gone = true;
+      e.stale = true;
+      e.fetched_ms = 0;
+      this->schedule_next_(0);
+      return;
+    }
     if (fx.back_off)
       this->back_off_();
     this->schedule_next_(0);
     return;
   }
+  e.gone = false;
   // The job's snapshot is spent once it is on the entry, so it takes the old
   // one for the comparisons below instead of a 1.2 KB copy on the stack.
   std::swap(e.game, j.game);
@@ -5987,7 +6004,13 @@ void GamedayComponent::start_job_() {
           rotate = false;
           this->live_started_ms_ = now == 0 ? 1 : now;
         }
-        j.need_scan = !this->schedule_.valid || rotate || ended || this->live_none_ || take_due;
+        // ESPN stopped serving this game: its last read says live for good, so
+        // it never ends and Pick the best game never sees a break in it.
+        const bool gone = !this->gone_event_.empty() && this->gone_event_ == this->schedule_.event_id;
+        const bool lost = ::espn::scan_for_gone_game(this->force_schedule_, gone, this->misses_);
+        if (lost)
+          this->force_schedule_ = false;
+        j.need_scan = !this->schedule_.valid || rotate || ended || this->live_none_ || take_due || lost;
         j.rotate = rotate;
         // A switch that reads every league: timed for the next one's lead.
         this->rot_.scan_start_ms = rotate && !j.scan_cached ? (now == 0 ? 1 : now) : 0;

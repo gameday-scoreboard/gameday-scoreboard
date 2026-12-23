@@ -13,6 +13,7 @@
 
 #include "best_game.h"
 #include "espn_parse.h"
+#include "poll_timing.h"
 
 namespace espn {
 
@@ -55,6 +56,18 @@ static const uint32_t kFavDarkRetryMs = 15u * 60u * 1000u;
 // full minute before its game showed.
 inline uint32_t fav_stamp_after_drop(uint32_t stamp, bool stamped_by_dropped_read) {
   return stamped_by_dropped_read ? 0 : stamp;
+}
+
+// After a favorite's game poll failed: read its team again now? As
+// reread_team_after_poll (poll_timing.h), once per game (again). A game under
+// way takes two failed polls in a row (fails, this one included): a single
+// 404 can be a hiccup, and the team read in the middle of a game is the one
+// that can lose it. A final stays up for the time the owner set, then the
+// team is read anyway.
+inline bool reread_fav_after_poll(bool gone, bool throttled, bool again, GameState state, uint8_t fails) {
+  if (state != GameState::PRE && (state != GameState::IN || fails < 2))
+    return false;
+  return reread_team_after_poll(false, gone, throttled, again);
 }
 
 struct FavRules {

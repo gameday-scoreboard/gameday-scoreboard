@@ -3164,7 +3164,17 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     int64_t action_epoch{0};  // the last poll that found the game at its action, 0 = none
     uint32_t side_ms{0};      // the last poll while another favorite had the board
     uint8_t side_fails{0};    // those polls failed in a row (poll_timing.h, side_poll_wait_ms)
+    bool gone{false};         // ESPN didn't serve this game and the team was read again for it, once
     bool solo{false};         // a button-only team (playlists.h): plays only while its button is in use
+    // The next read is a short retry, not the six-hour refresh. A team read
+    // that worked with a game read that failed leaves a schedule but no game
+    // for it. Nothing else reads that game again (side polls skip a favorite
+    // with no game, and the board's own poll needs it locked), so it counts
+    // as missing too.
+    bool missing() const {
+      return !this->sched.valid || this->stale ||
+             (!this->sched.event_id.empty() && this->game.event_id != this->sched.event_id);
+    }
   };
   // A button-only entry that isn't the one in use: no favorite anywhere.
   bool fav_off_(const FavEntry &e) const { return e.solo && this->held_fav_() != (int) e.slot - 1; }

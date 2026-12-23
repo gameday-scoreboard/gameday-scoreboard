@@ -7077,6 +7077,59 @@ static void test_reread_after_poll() {
   CHECK(!reread_team_after_poll(false, true, true, false));
 }
 
+// The same for a favorite's game in Favorite teams.
+static void test_reread_fav_after_poll() {
+  const GameState pre = GameState::PRE, in = GameState::IN, post = GameState::POST;
+  // Before the start, a game ESPN doesn't serve: the team, at once, and once.
+  CHECK(reread_fav_after_poll(true, false, false, pre, 1));
+  CHECK(!reread_fav_after_poll(true, false, true, pre, 2));
+  // A timeout, a 5xx or a refusal backs off.
+  CHECK(!reread_fav_after_poll(false, false, false, pre, 5));
+  CHECK(!reread_fav_after_poll(true, true, false, pre, 1));
+  // Under way, a single 404 can be a hiccup: the second in a row counts.
+  CHECK(!reread_fav_after_poll(true, false, false, in, 1));
+  CHECK(reread_fav_after_poll(true, false, false, in, 2));
+  CHECK(!reread_fav_after_poll(true, false, true, in, 3));
+  // A final keeps the board for its time; with no card there is no game to lose.
+  CHECK(!reread_fav_after_poll(true, false, false, post, 9));
+  CHECK(!reread_fav_after_poll(true, false, false, GameState::NOT_FOUND, 9));
+}
+
+// The board's game never answers and the rest of ESPN does, or doesn't
+// either: which of its poll and the other favorites' team reads goes, one a
+// wait, in the order start_fav_job_ takes them.
+static void test_team_read_first() {
+  CHECK(!team_read_first(0));  // ESPN answers: the live score goes first
+  // Everything fails: poll, team, poll, team, each after its own wait.
+  Backoff b;
+  std::string order;
+  for (int i = 0; i < 6; i++) {
+    order += team_read_first(b.streak) ? 'T' : 'P';
+    b.fail(false, 0, 0);
+  }
+  CHECK_EQ(order, std::string("PTPTPT"));
+  // A team read that works ends the run, so the poll is next, not every
+  // waiting team first.
+  b.clear();
+  b.fail(false, 0, 0);
+  CHECK(team_read_first(b.streak));
+  b.clear();
+  CHECK(!team_read_first(b.streak));
+  // The count stops at 255 after two days of outage. The poll keeps the turn
+  // there, so a team ESPN won't give can't hold back the score.
+  for (int i = 0; i < 300; i++)
+    b.fail(false, 0, 0);
+  CHECK(!team_read_first(b.streak));
+}
+
+// Live games: a game ESPN stopped serving is left for another one.
+static void test_scan_for_gone_game() {
+  CHECK(scan_for_gone_game(true, true, 2));
+  CHECK(!scan_for_gone_game(true, true, 1));    // one 404: asked again first
+  CHECK(!scan_for_gone_game(true, false, 9));   // Refresh scores in an outage: the same game
+  CHECK(!scan_for_gone_game(false, true, 9));   // looked already, and it is still the one listed
+}
+
 // What a failed game poll says about the game (poll_says_gone): ESPN not
 // serving it under its id, or a reply the network cut short.
 static void test_poll_says_gone() {
@@ -14057,6 +14110,9 @@ int main() {
   test_cup_backoff();
   test_fav_side_polls();
   test_reread_after_poll();
+  test_reread_fav_after_poll();
+  test_team_read_first();
+  test_scan_for_gone_game();
   test_poll_says_gone();
   test_auto_update();
   test_update_nudge();

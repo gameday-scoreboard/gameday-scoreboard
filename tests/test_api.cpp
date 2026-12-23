@@ -708,6 +708,23 @@ void test_button_team_leaves_gaps() {
   }
 }
 
+// A game ESPN stopped serving is let go in both modes: gameday.cpp can't run
+// here, so this checks that the rules test_parse.cpp covers are asked.
+void test_gone_game_is_let_go() {
+  const std::string src = strip_comments(slurp(kSource));
+  const std::vector<std::vector<std::string>> asks = {
+      {"apply_fav_job_", "reread_fav_after_poll(j.game_gone"},
+      {"start_fav_job_", "team_read_first("},
+      {"start_job_", "scan_for_gone_game("},
+  };
+  for (const auto &a : asks) {
+    const std::string body = function_body(src, "void GamedayComponent::" + a[0] + "(");
+    SCHECK(!body.empty(), "the source scan found no %s; update test_api.cpp", a[0].c_str());
+    SCHECK(body.find(a[1]) != std::string::npos, "%s: %s keeps a game ESPN stopped serving (no %s)", kSource,
+           a[0].c_str(), a[1].c_str());
+  }
+}
+
 int main() {
   fx_stub::install();
   test_state();
@@ -715,6 +732,7 @@ int main() {
   test_timed_changes_leave_the_panel_off();
   test_schedule_writes_in_order();
   test_button_team_leaves_gaps();
+  test_gone_game_is_let_go();
   test_wifi_route();
   test_set_params();
   test_actions();

@@ -151,6 +151,20 @@ inline bool reread_team_after_poll(bool cache_unconfirmed, bool gone, bool throt
   return cache_unconfirmed || (gone && !again);
 }
 
+// Favorite teams, the board's poll and another favorite's team read both due:
+// does the team read go first? Not while ESPN answers, since the live score
+// comes first. After a failed read (streak: how many in a row) they take
+// turns, whichever of the two fails, so one game or one team ESPN won't give
+// never holds up the rest. streak stops counting at 255, where the board's
+// poll keeps the turn.
+inline bool team_read_first(uint8_t streak) { return streak % 2 == 1 && streak < 255; }
+
+// Live games: read the leagues for another game now, since ESPN doesn't serve
+// the one on the board (gone). asked: its poll or Refresh scores asked for a
+// fresh look. Two polls in a row have to fail (misses), as one 404 can be a
+// hiccup.
+inline bool scan_for_gone_game(bool asked, bool gone, uint8_t misses) { return asked && gone && misses >= 2; }
+
 // Whether a soccer cup job (one cup's team read, then the game poll when the
 // pick moved) must back off. A poll is the job's last read, so its result
 // decides. Without one, a failed or refused cup read backs off.
