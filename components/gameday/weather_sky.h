@@ -110,10 +110,12 @@ inline uint32_t wx_sky_outline(WxIcon icon, bool night) { return wx_sky_of(icon,
 
 // ---- Pixels ----------------------------------------------------------------
 
-inline uint32_t wxs_get(const F1Frame &f, int x, int y) {
-  const uint16_t c = f.px[y * (f.stride > 0 ? f.stride : f.w) + x];
+inline uint32_t wxs_888(uint16_t c) {
   const uint32_t r = c >> 11 & 31, g = c >> 5 & 63, b = c & 31;
   return (r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2);
+}
+inline uint32_t wxs_get(const F1Frame &f, int x, int y) {
+  return wxs_888(f.px[y * (f.stride > 0 ? f.stride : f.w) + x]);
 }
 
 // Rounds half away from zero, as lroundf does, without its library call: the
@@ -190,16 +192,51 @@ inline WxsLight wxs_light(const F1Frame &f) {
   return {f.w >= 256 ? 104 : 107, 15, 10, 1.0f};
 }
 
-// A soft light round the sun or the moon, out to r1.
-inline void wxs_glow(F1Frame &f, int cx, int cy, int r0, int r1, uint32_t rgb, float strength) {
-  for (int y = cy - r1; y <= cy + r1; y++)
-    for (int x = cx - r1; x <= cx + r1; x++) {
-      const float q = sqrtf((float) ((x - cx) * (x - cx) + (y - cy) * (y - cy)));
-      if (q > r1 || !wxs_in(f, x, y))
-        continue;
-      const float d = 1.0f - (q > r0 ? q - r0 : 0) / (float) (r1 - r0);
-      wxs_blend(f, x, y, rgb, strength * d * d);
+// Blends one color at one strength over pixel after pixel. The sky is one
+// color along a row, so a pixel the same as the last blended one takes its
+// answer instead of the float math again.
+struct WxsBlend {
+  uint32_t rgb;
+  float k;
+  uint16_t from{0}, to{0};
+  bool any{false};
+  WxsBlend(uint32_t rgb, float k) : rgb(rgb), k(k) {}
+  void operator()(uint16_t &px) {
+    if (!this->any || px != this->from) {
+      this->any = true;
+      this->from = px;
+      this->to = f1_565(wxs_mix(wxs_888(px), this->rgb, this->k));
     }
+    px = this->to;
+  }
+};
+
+// A soft light round the sun or the moon, out to r1. The same in all four
+// quarters, so each distance and its strength are worked out once for the
+// (up to) four pixels that far out.
+inline void wxs_glow(F1Frame &f, int cx, int cy, int r0, int r1, uint32_t rgb, float strength) {
+  const int stride = f.stride > 0 ? f.stride : f.w;
+  for (int dy = 0; dy <= r1; dy++) {
+    uint16_t *row[2] = {cy - dy >= 0 && cy - dy < f.h ? f.px + (cy - dy) * stride : nullptr,
+                        dy > 0 && cy + dy >= 0 && cy + dy < f.h ? f.px + (cy + dy) * stride : nullptr};
+    if (row[0] == nullptr && row[1] == nullptr)
+      continue;
+    for (int dx = 0; dx <= r1 && dx * dx + dy * dy <= r1 * r1; dx++) {
+      const int xl = cx - dx, xr = cx + dx;
+      const bool l = xl >= 0 && xl < f.w, r = dx > 0 && xr >= 0 && xr < f.w;
+      if (!l && !r)
+        continue;
+      const float q = sqrtf((float) (dx * dx + dy * dy));
+      const float d = 1.0f - (q > r0 ? q - r0 : 0) / (float) (r1 - r0);
+      WxsBlend blend(rgb, strength * d * d);
+      for (uint16_t *p : row) {
+        if (p != nullptr && l)
+          blend(p[xl]);
+        if (p != nullptr && r)
+          blend(p[xr]);
+      }
+    }
+  }
 }
 
 inline void wxs_sun(F1Frame &f, const WxsLight &l) {
@@ -250,9 +287,13 @@ inline void wxs_cloud(F1Frame &f, int x, int y, int w, uint32_t top, uint32_t lo
     shade[s] = wxs_mix(top, low, s / 6.0f);
     shade565[s] = f1_565(shade[s]);
   }
-  for (int i = x - 1; i <= x + w + 1; i++) {
-    if (i < 0 || i >= f.w)
-      continue;
+  // Each column's top, then row by row: along a row the shade and the sky
+  // under it repeat, so a blend is worked out again only when they change.
+  constexpr int kCols = 64;  // the widest cloud is 55
+  int16_t tops[kCols], ends[kCols];
+  const int i0 = x - 1 < 0 ? 0 : x - 1, i1 = x + w + 1 >= f.w ? f.w - 1 : x + w + 1;
+  int y0 = f.h;
+  for (int i = i0; i <= i1 && i - i0 < kCols; i++) {
     float edge = 1e9f;
     for (const auto &p : kPuffs) {
       const float q = (i - (x + p[0] * w)) / (p[2] * w);
@@ -261,21 +302,43 @@ inline void wxs_cloud(F1Frame &f, int x, int y, int w, uint32_t top, uint32_t lo
         edge = t < edge ? t : edge;
       }
     }
-    if (edge > 1e8f)
+    if (edge > 1e8f) {
+      tops[i - i0] = INT16_MAX;
+      ends[i - i0] = -1;
       continue;
-    const int e = (int) wxs_round(edge), side = (i - x) < (x + w - i) ? i - x : x + w - i;
-    const int bottom = base - (side < 2 ? 2 - side : 0);  // the bottom corners are round
-    for (int j = e < 0 ? 0 : e; j <= bottom && j < f.h; j++) {
+    }
+    const int side = (i - x) < (x + w - i) ? i - x : x + w - i;
+    tops[i - i0] = (int16_t) wxs_round(edge);
+    ends[i - i0] = (int16_t) (base - (side < 2 ? 2 - side : 0));  // the bottom corners are round
+    y0 = tops[i - i0] < y0 ? tops[i - i0] : y0;
+  }
+  const int stride = f.stride > 0 ? f.stride : f.w;
+  for (int j = y0 < 0 ? 0 : y0; j <= base && j < f.h; j++) {
+    float a = opacity;
+    if (fade > 0)
+      a *= (fade - j) / 16.0f < 0 ? 0 : (fade - j) / 16.0f > 1 ? 1 : (fade - j) / 16.0f;
+    if (a <= 0)
+      break;  // it only thins out further down
+    uint16_t *row = f.px + j * stride;
+    uint16_t from = 0, to = 0;
+    int last = -1;
+    for (int i = i0; i <= i1 && i - i0 < kCols; i++) {
+      const int e = tops[i - i0];
+      if (j < e || j > ends[i - i0])
+        continue;
       const float k = 0.55f * (j - e) / (w * 0.3f) + 0.45f * (j - y) / (float) (base - y) - 0.2f;
-      float a = opacity;
-      if (fade > 0)
-        a *= (fade - j) / 16.0f < 0 ? 0 : (fade - j) / 16.0f > 1 ? 1 : (fade - j) / 16.0f;
       const int s = wxs_round(k * 6), si = s < 0 ? 0 : s > 6 ? 6 : s;
       // Solid: the blend would give the shade itself, so it's written as is
-      if (a >= 1)
-        f.px[j * (f.stride > 0 ? f.stride : f.w) + i] = shade565[si];
-      else if (a > 0)
-        wxs_blend(f, i, j, shade[si], a);
+      if (a >= 1) {
+        row[i] = shade565[si];
+        continue;
+      }
+      if (si != last || row[i] != from) {
+        last = si;
+        from = row[i];
+        to = f1_565(wxs_mix(wxs_888(from), shade[si], a));
+      }
+      row[i] = to;
     }
   }
 }

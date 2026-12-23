@@ -863,9 +863,10 @@ inline void wx_page_draw(F1Frame &f, const WxPageView &v, uint32_t ms, WxsTexts 
     wxs_put(out, e - wxs_lead(v.words, WxsFont::F8), 42, v.words, WxsFont::F8, kWxsWhite, edge, true);
     if (strip) {
       // The right of the strip: a shade of the outline behind the columns
+      WxsBlend shade(edge, 0.72f);
       for (int y = 12; y < 46; y++)
         for (int x = 123; x < 254; x++)
-          f1_px(f, x, y, wxs_mix(wxs_get(f, x, y), edge, 0.72f));
+          shade(f.px[y * (f.stride > 0 ? f.stride : f.w) + x]);
       wxs_columns(out, v, 123, 15, 22);
     }
   }
