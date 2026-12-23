@@ -261,6 +261,11 @@ template<class T> T &psram_object() {
 // jump to the first four.
 static constexpr uint8_t FAV_MAX = 16;
 
+#ifdef USE_CAPTIVE_PORTAL
+// Whether a request came in on the panel's own hotspot (hotspot_save.cpp).
+bool on_hotspot(httpd_req_t *req);
+#endif
+
 class GamedayComponent;
 class EspnFetch;
 class EspnConn;
@@ -368,6 +373,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_time(time::RealTimeClock *time) { this->time_ = time; }
   void set_web_server_base(web_server_base::WebServerBase *base) {
     this->base_ = base;
+    this->add_site_guard_();  // first: it turns away what no other handler should see
 #ifdef USE_CAPTIVE_PORTAL
     this->add_hotspot_handler_();
 #endif
@@ -959,6 +965,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
   void handle_wifi_(AsyncWebServerRequest *request);
 #endif
+  // Refuses requests sent under another website's name (site_guard.cpp).
+  void add_site_guard_();
 #ifdef USE_CAPTIVE_PORTAL
   // The hotspot page's Save (GET /wifisave) and its address (GET /) while it
   // is up, answered in the captive portal's and the web server's place

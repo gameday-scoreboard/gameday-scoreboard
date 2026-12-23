@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
+#pragma once
+
+#include <cstddef>
+#include <cstring>
+#include <strings.h>
+
+namespace espn {
+
+// The longest Host the panel answers to is a one-word name of 63 characters
+// and a port. A longer one is somebody else's.
+static constexpr size_t kHostMax = 80;
+
+// Whether a request's Host header is one of the panel's own addresses, so a
+// website that points its own name at the panel gets nothing. The panel's
+// are: any IP address, any name with no dot in it (one an owner gave it in
+// their router, or the panel's own without .local), and name.local. Each may
+// have a port. name is the panel's, "gameday-2f6a70".
+//
+// No Host at all is let through: every browser sends one.
+inline bool host_is_panel(const char *host, const char *name) {
+  if (host == nullptr || *host == '\0')
+    return true;
+  size_t n;
+  if (*host == '[') {  // an IPv6 address
+    n = 1 + strspn(host + 1, "0123456789abcdefABCDEF:.");
+    if (n < 4 || host[n] != ']')
+      return false;
+    n++;
+  } else {
+    n = strcspn(host, ":");
+  }
+  if (host[n] == ':') {
+    const size_t digits = strspn(host + n + 1, "0123456789");
+    if (digits == 0 || digits > 5 || host[n + 1 + digits] != '\0')
+      return false;
+  } else if (host[n] != '\0') {
+    return false;
+  }
+  if (*host == '[')
+    return true;
+  if (n > 1 && host[n - 1] == '.')
+    n--;  // "gameday-2f6a70.local." is the same name, written in full
+  for (size_t i = 0; i < n; i++) {
+    const char c = host[i];
+    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' ||
+          c == '.'))
+      return false;
+  }
+  if (n == 0 || host[0] == '.')
+    return false;
+  // Digits and dots are an address: no domain ends in a number.
+  if (strspn(host, "0123456789.") >= n || memchr(host, '.', n) == nullptr)
+    return true;
+  static const char kLocal[] = ".local";
+  const size_t own = strlen(name);
+  return n == own + sizeof(kLocal) - 1 && strncasecmp(host, name, own) == 0 &&
+         strncasecmp(host + own, kLocal, sizeof(kLocal) - 1) == 0;
+}
+
+}  // namespace espn
