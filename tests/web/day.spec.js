@@ -103,7 +103,7 @@ test("find a setting: by what an owner calls it, with its value, and it opens th
   await page.goto("/");
   await expect(page.locator("#day .mosay").first()).not.toBeEmpty();
   for (const [words, name, hash] of [["dark", "Night schedule", "#night/night"], ["photo", "Your pictures", "#between/pictures"], ["touchdown", "Celebrations", "#game/celebrate"],
-    ["no scores", "Why are there no scores?", "#panel/check"], ["wifi password", "Wi-Fi", "#panel/wifi"], ["zip", "Weather", "#screens/weather"]]) {
+    ["no scores", "Why no scores?", "#panel/check"], ["wifi password", "Wi-Fi", "#panel/wifi"], ["zip", "Weather", "#screens/weather"]]) {
     await page.getByRole("button", { name: "Find a setting" }).click();
     await page.getByRole("searchbox", { name: "Find a setting" }).fill(words);
     await page.locator(".findhit", { hasText: name }).first().click();

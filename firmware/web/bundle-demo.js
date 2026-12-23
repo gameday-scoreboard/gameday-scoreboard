@@ -545,6 +545,12 @@ const panelScene = (() => {
         say(n, i > 3 ? 86 : 22, 13 + i % 4 * 13, WHITE, 16, -1);
       });
     },
+    schedule: (f, small) => {
+      const [a, b] = teams(f);
+      head(a.n + " SCHEDULE", lift(a.c));
+      ["Sun vs " + b.n, "Sun @ NYG", "Mon vs GB"].forEach((s, i) => say(small ? s : s + ["  3:25P", "  12P", "  7:15P"][i], W / 2, 14 + i * 17, WHITE, small ? 8 : 16));
+    },
+    seasonrecap: (f) => { const [a] = teams(f); head(a.n + " SEASON", lift(a.c)); stack(10, H, line("11-6", W / 2, W, WHITE), line("lost Wild Card", W / 2, W, SOFT)); },
     news: (f) => { const [a] = teams(f); head(a.n + " NEWS", lift(a.c)); block(f.head, 11, H - 11); },
     golf: (f, small, t) => {
       const x = small ? 58 : 112;
@@ -666,7 +672,7 @@ const homeColleges = (state) => {
       then: { name: "What comes next", icon: "flag", find: "after the game turn off clock holiday effects" },
       turns: { name: "What takes turns", icon: "cards", find: "cards countdown top 25 news golf leaderboard game leaders" },
       rotate: { name: "Your own list", icon: "refresh", find: "rotation order screens pictures take turns" },
-      message: { name: "Your message", icon: "note", find: "message card text list words specials menu" },
+      message: { name: "Message card", icon: "note", find: "your message text list words specials menu" },
       pictures: { name: "Your pictures", icon: "photo", find: "photo gif image video upload library" },
       countdown: { name: "Countdown to a day", icon: "calendar", find: "date countdown christmas birthday" },
       when: { name: "What plays when", icon: "calendar", find: "picture schedule" },
@@ -677,7 +683,7 @@ const homeColleges = (state) => {
       smart: { name: "Smart board", icon: "rows", find: "home assistant rows text" },
       favs: { name: "Favorites", icon: "star", find: "add a team favorite order only today's games" },
       lists: { name: "Playlists", icon: "rows", find: "groups of teams" },
-      live: { name: "Live games", icon: "ball", find: "switch every rotate best game favorites take over" },
+      live: { name: "Switching games", icon: "ball", find: "live games switch every rotate best game favorites take over" },
       f1: { name: "F1", icon: "flag", find: "formula 1 racing driver" },
       golf: { name: "Golf", icon: "flag", find: "pga leaderboard course hole" },
       ufc: { name: "UFC", icon: "star", find: "fights fighters" },
@@ -685,7 +691,7 @@ const homeColleges = (state) => {
       wifi: { name: "Wi-Fi", icon: "wifi", find: "network password internet ssid router change" },
       update: { name: "Updates", icon: "refresh", find: "firmware version beta install release notes" },
       others: { name: "Your panels", icon: "grid", find: "team up more panels second panel together word" },
-      check: { name: "Why are there no scores?", icon: "help", find: "problem trouble espn internet offline not working broken" },
+      check: { name: "Why no scores?", icon: "help", find: "problem trouble espn internet offline not working broken" },
       report: { name: "Report a problem", icon: "note", find: "support help email bug" },
       reset: { name: "Restart and reset", icon: "power", find: "reboot factory reset wi-fi erase" },
       diag: { name: "Diagnostics", icon: "list", find: "signal memory log health temperature psram" },
@@ -788,7 +794,7 @@ const homeColleges = (state) => {
       <div class="row">
         <div class="team" id="tA"><img alt=""><div class="abbr">---</div><div class="rec"></div><div class="pips"><i></i><i></i><i></i></div></div>
         <div class="mid">
-          <div class="score"><span id="sA">0</span><span class="dash">-</span><span id="sB">0</span></div>
+          <div class="score"><span id="sA">0</span><span class="dash" id="sDash">-</span><span id="sB">0</span></div>
           <div class="clock" id="clock">&nbsp;</div>
           <div class="down" id="down"></div>
         </div>
@@ -836,9 +842,10 @@ const homeColleges = (state) => {
     </div>`,
     say: `
     <p class="hint">Your words over whatever the panel shows, for a few seconds.</p>
-    <textarea id="sayText" class="field" rows="2" maxlength="200" placeholder="Pizza's here!" aria-label="Banner text"></textarea>
+    <textarea id="sayText" class="field" rows="2" maxlength="200" placeholder="Pizza's here!" aria-label="Your message"></textarea>
     <div class="ctl"><label for="saySecs">Seconds on screen</label><input type="number" id="saySecs" class="num" min="1" max="600" step="1" value="10"></div>
-    <div class="actions"><button class="btn primary" id="sayGo">Show</button><button class="btn" id="sayStop">Take down</button></div>`,
+    <div class="actions"><button class="btn primary" id="sayGo">Show</button><button class="btn" id="sayStop">Take down</button></div>
+    <p class="hint sayup" id="sayUp" hidden></p>`,
     follow: `
   <div class="modes" id="modes" role="group" aria-label="Mode">
     <button data-mode="4" aria-pressed="false">Favorite teams<small>Only the teams you pick</small></button>
@@ -910,8 +917,8 @@ const homeColleges = (state) => {
           <option value="breaks">At breaks</option><option value="always">Always</option><option value="never">Never</option>
         </select></div>`,
     celebrate: `
-      <p class="hint">Full-screen celebrations for scores and the win. Yours always show.</p>
-      <div id="celebCtls">
+      <p class="hint">A show on the whole screen for your team's scores and the win.</p>
+      <div id="celebCtls" class="celebs">
         <div class="ctl"><label for="celebrate">Celebrations<small>Fireworks and confetti, a quick flash in the team's color, or nothing.</small></label><select id="celebrate">
           <option value="2">Full</option><option value="1">Subtle</option><option value="0">Off</option>
         </select></div>
@@ -993,7 +1000,7 @@ const homeColleges = (state) => {
       <div id="nightSet" hidden>
         <div class="ctl"><label for="nightStart">Starts at</label><input type="time" id="nightStart" class="num time" required></div>
         <div class="ctl"><label for="nightEnd">Ends at</label><input type="time" id="nightEnd" class="num time" required></div>
-        <div class="ctl"><label>Screen at night<small id="nightScreenHint"></small></label><button class="sw" data-set="nightscreen" aria-label="Screen at night"></button></div>
+        <div class="ctl"><label for="nightDark">Screen at night<small id="nightScreenHint"></small></label><select id="nightDark"><option value="1">Dim</option><option value="0">Dark</option></select></div>
         <div class="ctl" id="nightLevelRow"><label for="nightLevel">Night brightness<small id="nightLevelHint"></small></label><input type="range" id="nightLevel" min="1" max="255" step="1"><span class="val" id="nightLevelVal" aria-hidden="true"></span></div>
       </div>`,
     weather: `
@@ -1052,7 +1059,7 @@ const homeColleges = (state) => {
       </div>`,
     smart: `
       <div id="sbCtls">
-        <p class="hint">Home Assistant usually fills its rows, and writes over a row you change here the next time it updates it.</p>
+        <p class="hint">Four rows of your own words and numbers. Home Assistant can fill them too, and writes over a row you change here the next time it updates it.</p>
         <div class="sbrows" id="sbRows"></div>
       </div>`,
     favs: `
@@ -1140,7 +1147,7 @@ const homeColleges = (state) => {
           <p class="hint" id="netScanMsg" role="status" hidden></p>
           <div id="netNearby"></div>
         </div>
-        <label class="fl" for="netName">Network name<small>Or type it, for a hidden network. 2.4 GHz only. The panel saves it without leaving the network it's on, and joins it wherever it can't find the others.</small></label>
+        <label class="fl" for="netName">Network name<small>Or type it, for a hidden network. 2.4 GHz only. The panel stays on the Wi-Fi it's on now, and moves to this one when it can't find the others. New router? Save it here before you unplug the old one.</small></label>
         <input type="text" id="netName" class="field" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="next">
         <label class="fl" for="netPass">Password<small>Blank for an open network.</small></label>
         <input type="password" id="netPass" class="field" maxlength="64" autocomplete="new-password" enterkeyhint="done">
@@ -1556,6 +1563,7 @@ ${NOW.show}
         if (a.dataset.tab === tab) a.setAttribute("aria-current", "page");
         else a.removeAttribute("aria-current");
       }
+      if (S && dayAt(to.place)) setText($("#say-" + to.place), DAY_SAYS[to.place]());
     }
     const open = to.sec ? [to.sec] : openByDefault(to.place);
     for (const n of document.querySelectorAll(`#pane-${to.place} .sec`)) secOpen(n, open.includes(n.dataset.sec));
@@ -1947,6 +1955,11 @@ ${NOW.show}
 
   const endedAs = (g) => (g.done === false && g.detail ? g.detail : "Final");
 
+  const onBlack = (hex) => {
+    const c = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const k = Math.min(0.75, Math.max(0, (110 - (3 * c[0] + 6 * c[1] + c[2]) / 10) / 145));
+    return "rgb(" + c.map((v) => Math.round(v + (255 - v) * k)).join() + ")";
+  };
   const renderTeam = (node, league, id, abbr, rec, timeouts, poss, color) => {
     const img = node.querySelector("img");
     const src = id ? logoUrl(league, id, abbr) : "";
@@ -1955,7 +1968,7 @@ ${NOW.show}
     const a = node.querySelector(".abbr");
     a.textContent = abbr || "---";
     a.classList.toggle("poss", !!poss);
-    a.style.color = "#" + (color || "ffffff");
+    a.style.color = onBlack(color || "ffffff");
     $("#board").style.setProperty(node.id === "tA" ? "--ga" : "--gb", /^[0-9a-f]{6}$/i.test(color || "") ? "#" + color + "61" : "transparent");
     node.querySelector(".rec").textContent = rec || "";
     node.querySelector(".pips").style.display = timeouts === null ? "none" : "";
@@ -2178,8 +2191,9 @@ ${NOW.show}
     const football = !g.sport;
     renderTeam($("#tA"), g.l, g.ti, g.ta, g.tr, football ? g.tt : null, g.p === 1, g.tc);
     renderTeam($("#tB"), g.l, g.oi, g.oa, g.or, football ? g.ot : null, g.p === 2, g.oc);
-    $("#sA").textContent = g.ts;
-    $("#sB").textContent = g.os;
+    $("#sA").textContent = g.s === "PRE" ? "" : g.ts;
+    $("#sB").textContent = g.s === "PRE" ? "" : g.os;
+    $("#sDash").textContent = g.s === "PRE" ? "vs" : "-";
     const clock = $("#clock");
     if (g.s === "IN") clock.textContent = g.c || "In progress";
     else if (g.s === "POST") clock.textContent = endedAs(g);
@@ -4086,7 +4100,8 @@ ${NOW.show}
     const hours = "between " + clock12(S.nightstart) + " and " + clock12(S.nightend);
     $("#nightLevelRow").hidden = !S.nightscreen;
     $("#nightLevelHint").textContent = "How bright the panel is " + hours + ".";
-    $("#nightScreenHint").textContent = S.nightscreen ? "On at the night brightness below." : "Off: the screen goes dark " + hours + ".";
+    $("#nightScreenHint").textContent = S.nightscreen ? "On, at the brightness below." : "The screen goes dark " + hours + ".";
+    $("#nightDark").value = S.nightscreen ? "1" : "0";
     const until = clock12(S.nightend, true);
     const skipped = S.night_now === "skipped";
     $("#nightName").textContent = S.night_now === "game" ? "Night mode paused for a live game"
@@ -4554,12 +4569,23 @@ ${NOW.show}
   };
   $("#sayGo").onclick = () => {
     const text = $("#sayText").value.trim();
-    if (!text) return toast("Type the banner first");
+    if (!text) return toast("Type the message first");
     const secs = Math.min(600, Math.max(1, Number($("#saySecs").value) || 10));
     $("#saySecs").value = secs;
-    doAction("say", { text: sayFit(text), secs }).then((ok) => { if (ok) toast("Banner up for " + secs + " s"); });
+    doAction("say", { text: sayFit(text), secs }).then((ok) => {
+      if (!ok) return;
+      toast("Message up for " + secs + " s");
+      sayUp("On the panel now, for " + waitWords(secs) + ".", secs);
+    });
   };
-  $("#sayStop").onclick = () => doAction("say", { text: "" });
+  let sayTimer = 0;
+  const sayUp = (words, secs) => {
+    clearTimeout(sayTimer);
+    $("#sayUp").textContent = words;
+    $("#sayUp").hidden = !words;
+    if (words) sayTimer = setTimeout(() => sayUp(""), secs * 1000);
+  };
+  $("#sayStop").onclick = () => doAction("say", { text: "" }).then((ok) => { if (ok) sayUp(""); });
   $("#fccShow").onclick = () => {
     doAction("regulatory").then((ok) => { if (ok) toast("FCC information on the panel"); });
   };
@@ -5570,10 +5596,11 @@ ${NOW.show}
     sw.innerHTML = icon(def.icon);
     setOn(sw, false, "aria-checked");
     let known = false;  // what the panel last said
+    const lit = (on) => { setOn(sw, on, "aria-checked"); screenOff = !on; renderDay(); };
     sw.onclick = async () => {
       const on = !sw.classList.contains("on");
-      setOn(sw, on, "aria-checked");
-      if (!(await post(e.id, on ? "turn_on" : "turn_off"))) return setOn(sw, known, "aria-checked");
+      lit(on);
+      if (!(await post(e.id, on ? "turn_on" : "turn_off"))) return lit(known);
       if (on && nightHolding()) doAction("night_skip").then(() => scheduleState(300));
     };
     row.appendChild(sw);
@@ -5583,7 +5610,7 @@ ${NOW.show}
     return {
       update(ev) {
         known = ev.state === "ON" || ev.value === true;
-        setOn(sw, known, "aria-checked");
+        lit(known);
         if (ev.brightness != null) level.set(Math.max(1, ev.brightness));
       },
     };
@@ -6284,6 +6311,8 @@ ${NOW.show}
   asButtons("#games");
   asButtons("#gamesLook", (v) => ["multi", { look: Number(v), games: S.games }]);
   asButtons("#celebrate");
+  asButtons("#nightDark", (v) => (v === "1" ? ["night", { level: S.nightlevel }] : ["dark", {}]));
+  $("#nightDark").onchange = () => setGD({ nightscreen: $("#nightDark").value });
   asButtons("#records");
   asButtons("#afterGame", (v) => sceneFor(v));
   const drawChoices = () => {
@@ -6323,13 +6352,14 @@ ${NOW.show}
   };
 
   const panelPx = () => [64 * ((S && S.panels) || 2), 64 * ((S && S.rows) || 1)];
+  const freshPics = () => { factsNow = dayFacts(); picsStale = true; };
   const logos = {};  // url -> its picture, once it has loaded
   const logoPic = (l, id, abbr) => {
     if (!id) return null;
     const url = logoUrl(l, id, abbr);
     if (!logos[url]) {
       logos[url] = new Image();
-      logos[url].onload = () => { picsStale = true; };
+      logos[url].onload = freshPics;
       logos[url].src = url;
     }
     return logos[url].complete && logos[url].naturalWidth ? logos[url] : null;
@@ -6371,8 +6401,9 @@ ${NOW.show}
     if (S.odds) pre.push((n && n.tv ? "On " + n.tv + "  " : "") + usAbbr + " favored");
     if (S.leaders) pre.push("Season leaders");
     const wx = S.wx || {};
-    const picSrc = libOn() && (L.items || []).length ? "/gameday/library?file=" + L.items[0].id
-      : (S.pics || []).length ? "/gameday/picture?slot=" + S.pics[0].s + "&id=" + S.pics[0].id : "";
+    const lastPic = (S.pics || []).reduce((a, p) => (!a || p.id > a.id ? p : a), null);
+    const picSrc = libOn() && (L.items || []).length ? "/gameday/library?file=" + L.items[L.items.length - 1].id
+      : (S.pics || []).length ? "/gameday/picture?slot=" + lastPic.s + "&id=" + lastPic.id : "";
     const cdDays = S.cddate ? Math.max(0, Math.ceil((new Date(S.cddate + "T00:00") - Date.now()) / 86400000)) : 0;
     const now = new Date();
     const left = kick ? Math.max(0, (kick - now) / 60000) : 0;
@@ -6398,7 +6429,7 @@ ${NOW.show}
     if (!ownSeen || ownSeen.dataset.src !== src) {
       ownSeen = new Image();
       ownSeen.dataset.src = src;
-      ownSeen.onload = () => { picsStale = true; };
+      ownSeen.onload = freshPics;
       ownSeen.src = src;
     }
     return ownSeen.complete && ownSeen.naturalWidth ? ownSeen : null;
@@ -6407,7 +6438,7 @@ ${NOW.show}
   const shotOf = (page) => {
     if (!shots[page]) {
       shots[page] = new Image();
-      shots[page].onload = () => { picsStale = true; };
+      shots[page].onload = freshPics;
       shots[page].src = pagePic(page);
     }
     return shots[page].complete ? shots[page] : null;
@@ -6421,7 +6452,7 @@ ${NOW.show}
   const sceneList = (k, sec) => {
     const one = Number(S.celebrate === undefined ? 2 : S.celebrate);
     if (k === "before") {
-      if (sec === "wake") return S.wake ? [["dark", {}, "Off until " + (S.wakelead || 15) + " minutes before"], ["pre", { line: dayFacts().preline }, "Then your game"]] : [["pre", { line: dayFacts().preline }, "It stays the way you left it"]];
+      if (sec === "wake") return S.wake ? [["pre", { line: dayFacts().preline }, "Turns on " + (S.wakelead || 15) + " minutes before your game"], ["dark", {}, "Off until then"]] : [["pre", { line: dayFacts().preline }, "It stays the way you left it"]];
       return [["pre", { line: dayFacts().preline }, "From " + (S.lockon || 15) + " minutes before the start"]];
     }
     if (k === "game") {
@@ -6490,7 +6521,7 @@ ${NOW.show}
   const onOf = (keys) => { const has = keys.filter((k) => S[k] !== undefined); return has.filter((k) => S[k]).length + " of " + has.length + " on"; };
   const nWord = (n) => ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][n] || String(n);
   const SAYS = {
-    wake: () => (S.wake ? S.wakelead + " min before" : "Off"),
+    wake: () => (S.wake ? S.wakelead + " min before" : "No"),
     take: () => (S.lockon || 15) + " min before",
     preline: () => [S.odds && "Odds and TV", S.leaders && "leaders"].filter(Boolean).join(", ") || "Empty",
     games: () => ({ 1: "One", 2: "Two", 4: "Four" }[S.games || 1] || String(S.games)),
@@ -6534,7 +6565,7 @@ ${NOW.show}
     },
     night: () => (!S.night ? "Nothing changes. It stays as bright as in the day." : (S.nightscreen ? "It dims" : "It goes dark") + " from " + clock12(S.nightstart) + " to " + clock12(S.nightend) + "."),
   };
-  const CHIP = { wake: "Turn on", take: "Game goes up", games: "Games", celebrate: "Celebrations", line: "Bottom line", then: "Then", final: "Final", turns: "Taking turns", pictures: "Pictures", message: "Message", night: "Dark hours" };
+  const CHIP = { wake: "Turns itself on", take: "Game goes up", games: "Games", celebrate: "Celebrations", line: "Bottom line", then: "Then", final: "Final", turns: "Taking turns", pictures: "Pictures", message: "Message card", night: "Dark hours" };
   const partNow = () => {
     if (S.night_now === "off" || S.night_now === "dim") return "night";
     const g = game && game.s;
@@ -6552,20 +6583,33 @@ ${NOW.show}
     if (k === "before" && !n.tbd) return kickLabel(n.kick - 60 * Math.max(S.wake ? S.wakelead : 0, S.lockon || 15));
     return "";
   };
+  let tileOf = "";
+  const ownTile = () => {
+    const { us, them } = factsNow, img = $('.looktile[data-page="Scoreboard"] img');
+    const sig = [us.abbr, them.abbr, us.color, them.color].join();
+    if (!img || us.abbr === "YOU" || them.abbr === "THEM" || (sig === tileOf && img.dataset.own)) return;
+    tileOf = sig;
+    img.dataset.own = 1;
+    const bare = (t) => Object.assign({}, t, { img: null });
+    img.src = drawnPic((g) => panelScene(g, 128, 64, "live", Object.assign({}, factsNow, { us: bare(us), them: bare(them) }), 0));
+  };
   const setText = (n, t) => { if (n.textContent !== t) n.textContent = t; };
   const secThere = (k) => { const n = secOf(k); return !!n && !n.hidden; };
   let landed = false;
+  let screenOff = false;  // Panel on is off, by its switch or the night
   const renderDay = () => {
     if (!S) return;
+    $("#board").classList.toggle("unlit", screenOff);
     $("#picSec").hidden = $("#picOpen").hidden = S.pics === undefined && !libOn();
     $("#pansSec").hidden = $("#pansRow").hidden && $("#teamCard").hidden;
     $("#sec-smart").hidden = !byName["Smart board row 1"];
     $("#sec-rotate").hidden = $("#rotDeck").hidden = S.rots === undefined;
     if (S.rots !== undefined) renderRotation();
     factsNow = dayFacts();
+    ownTile();
     const now = partNow();
     const page = entValue("Select Page");
-    setText($("#nowWhat"), restart || downSince ? "" : S.night_now === "off" ? "Asleep for the night" : page && page !== "Scoreboard" ? page : PAGE.day[now].name);
+    setText($("#nowWhat"), restart || downSince ? "" : S.night_now === "off" ? "Asleep for the night" : screenOff ? "Screen off" : page && page !== "Scoreboard" ? page : PAGE.day[now].name);
     setText($("#followSay"), (isLive(String(S.mode || 0)) ? $("#liveName") : $("#favName")).textContent);
     const noTeams = noFavs() && !isLive(String(S.mode || 0));
     $("#askTeam").hidden = !noTeams;
@@ -6599,6 +6643,7 @@ ${NOW.show}
       const v = $("#v-" + k);
       if (v && secThere(k)) setText(v, String(SAYS[k]() || ""));
     }
+    $("#celebCtls").dataset.on = S.celebrate === undefined ? 2 : S.celebrate;
     renderCheck();
     picsStale = true;
     drawPics();
@@ -6655,29 +6700,30 @@ ${NOW.show}
     if (w && S.town && w.lookup !== -1 && w.lookup !== 200 && !w.place) return "weather";
     return "";
   };
-  const STEP = { ok: "Working", bad: "Trouble", wait: "Not known" };
+  const STEP = { ok: "Working", bad: "Trouble", wait: "Not known", idle: "This is why" };
   const renderCheck = () => {
     const t = troubleNow();
     $("#trouble").hidden = !t || t === "gone";
     if (t) { setText($("#troubleName"), TROUBLE[t][0]); setText($("#troubleText"), TROUBLE[t][1]); }
-    setText($("#v-check"), t ? TROUBLE[t][0] : "All good");
-    if (!S) return;
+    if (!S) { setText($("#v-check"), t ? TROUBLE[t][0] : ""); return; }
     const h = S.health || {};
     const rssi = S.wifi ? S.wifi.rssi : h.rssi;
     const read = h.espn_ago != null ? span(h.espn_ago) + " ago" : "";
     const page = entValue("Select Page");
-    const dark = S.night_now === "off";
-    const none = noFavs() && !isLive(String(S.mode || 0));
+    const n = nextGame();
+    const soon = n && n.s === "PRE" ? " Next: " + n.t.abbr + ", " + kickLabel(n.kick, n.tbd) + "." : "";
+    const why = S.night_now === "off" ? ["Asleep for the night", "The screen is off for the night, until " + clock12(S.nightend) + "."]
+      : screenOff ? ["The screen is off", "Turn it on with the power button on Home."]
+        : page && page !== "Scoreboard" ? [page + " is up", page + " is up. Pick Scoreboard on Home to see games."]
+          : noFavs() && !isLive(String(S.mode || 0)) ? ["No teams yet", "No teams picked yet. Add one under Teams."]
+            : !game || game.s !== "IN" ? ["No game on now", (isLive(String(S.mode || 0)) ? "None of the leagues you picked has a game on." : "None of your teams are playing right now.") + soon] : null;
+    setText($("#v-check"), t ? TROUBLE[t][0] : why ? why[0] : "All good");
     const steps = [
       ["The panel", t === "gone" ? "bad" : "ok", t === "gone" ? TROUBLE.gone[1] : "It answers this page."],
       ["Wi-Fi", t === "gone" ? "wait" : t === "signin" ? "bad" : "ok", t === "signin" ? TROUBLE.signin[1] : rssi == null ? "Connected." : signalWord(rssi) + " signal" + (rssi < -75 ? ". Move the panel or the router closer." : ".")],
       ["Internet", t === "net" ? "bad" : t === "gone" || t === "signin" || t === "reach" ? "wait" : "ok", t === "net" ? TROUBLE.net[1] : t === "reach" ? "The panel can't tell yet." : ""],
       ["ESPN", t === "reach" || t === "espn" ? "bad" : t ? "wait" : "ok", t === "reach" || t === "espn" ? TROUBLE[t][1] : read ? "Last read " + read + "." : ""],
-      ["What's on screen", none || dark || (page && page !== "Scoreboard") ? "bad" : "ok",
-        dark ? "The screen is off for the night, until " + clock12(S.nightend) + "."
-          : page && page !== "Scoreboard" ? page + " is up. Pick Scoreboard on Home to see games."
-            : none ? "No teams picked yet. Add one under Teams."
-              : !game || game.s === "NOT_FOUND" ? "No game is on right now. Scores come up when one starts." : "Scoreboard is up."],
+      ["What's on screen", why ? "idle" : "ok", why ? why[1] : "A game is up."],
     ];
     if (S.town) steps.push(["Weather", t === "weather" ? "bad" : "ok", t === "weather" ? TROUBLE.weather[1] : ""]);
     const sig = JSON.stringify(steps.map((s) => [s[0], s[1], s[2].replace(/\d+ (s|min)/, "")]));
@@ -6782,7 +6828,9 @@ ${NOW.show}
   const sayShow = (on) => {
     $("#sayCard").hidden = !on;
     $("#sayOpen").setAttribute("aria-expanded", String(on));
-    if (on) $("#sayText").focus({ preventScroll: true });
+    if (!on) return;
+    $("#sayText").focus({ preventScroll: true });
+    $("#sayCard").scrollIntoView({ block: "nearest" });
   };
   $("#sayOpen").onclick = () => sayShow($("#sayCard").hidden);
 
@@ -6867,7 +6915,7 @@ ${NOW.show}
 
   const signal = (t) => {
     $("#rssi").textContent = t;
-    $("#v-diag").textContent = /dBm$/.test(t) ? "Signal " + t : t;
+    $("#v-diag").textContent = /dBm$/.test(t) ? signalWord(parseInt(t, 10)) + " signal" : t;
   };
 
   const renderGuard = (h) => {

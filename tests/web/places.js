@@ -47,6 +47,8 @@ const reach = async (locator, waits = 0) => {
   let to = await where();
   for (const end = Date.now() + waits; to === null && Date.now() < end; to = await where()) await page.waitForTimeout(50);
   if (to) await goTo(page, to);
+  // The message box opens from its button
+  await locator.evaluateAll(([n]) => { if (n && n.closest("#sayCard[hidden]")) document.querySelector("#sayOpen").click(); }).catch(() => {});
 };
 // Opens the section of a control: for a control a role or a text can't find while it's shut.
 const open = async (page, selector) => {
@@ -104,15 +106,21 @@ const shows = (name, roles) => async function (locator, ...args) {
       return { pass: this.isNot, message: () => err.message };
     }
   }
-  const end = Date.now() + (own.timeout || 5000);
+  // Getting there doesn't use up the check's own time: on a busy machine the
+  // way takes longer, and what's checked is what's there.
+  let left = own.timeout || 5000;
   for (;;) {
     await reach(locator);
-    const e = base.expect(locator);
+    const began = Date.now();
+    // A dropdown shown as buttons has the focus on one of them
+    const id = name === "toBeFocused" && await buttonFor(locator, "") ? await locator.getAttribute("id") : "";
+    const e = base.expect(id ? locator.page().locator(`[data-for="${id}"] button:focus`) : locator);
     try {
-      await (this.isNot ? e.not : e)[name](...args, { ...own, timeout: Math.max(1, Math.min(700, end - Date.now())) });
+      await (this.isNot ? e.not : e)[name](...args, { ...own, timeout: Math.min(700, left) });
       return { pass: !this.isNot, message: () => "" };
     } catch (err) {
-      if (Date.now() >= end) return { pass: this.isNot, message: () => err.message };
+      left -= Math.max(50, Date.now() - began);
+      if (left <= 0) return { pass: this.isNot, message: () => err.message };
     }
   }
 };

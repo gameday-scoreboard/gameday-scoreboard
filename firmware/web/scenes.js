@@ -349,6 +349,12 @@ const panelScene = (() => {
         say(n, i > 3 ? 86 : 22, 13 + i % 4 * 13, WHITE, 16, -1);
       });
     },
+    schedule: (f, small) => {
+      const [a, b] = teams(f);
+      head(a.n + " SCHEDULE", lift(a.c));
+      ["Sun vs " + b.n, "Sun @ NYG", "Mon vs GB"].forEach((s, i) => say(small ? s : s + ["  3:25P", "  12P", "  7:15P"][i], W / 2, 14 + i * 17, WHITE, small ? 8 : 16));
+    },
+    seasonrecap: (f) => { const [a] = teams(f); head(a.n + " SEASON", lift(a.c)); stack(10, H, line("11-6", W / 2, W, WHITE), line("lost Wild Card", W / 2, W, SOFT)); },
     news: (f) => { const [a] = teams(f); head(a.n + " NEWS", lift(a.c)); block(f.head, 11, H - 11); },
     golf: (f, small, t) => {
       const x = small ? 58 : 112;

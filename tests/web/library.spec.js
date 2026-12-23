@@ -679,7 +679,7 @@ test("the cards' link names the Pictures tab when the library answers after the 
 // every request the page sends stands in line ahead of a save.
 const served = async (request) => (await (await request.get("/_serial")).json()).served;
 // What the page reads as it opens, which may still be in line at the tap.
-const OPENING_READS = ["GET /gameday/state?", "GET /gameday/settings?", "GET /gameday/wifi?", "GET /update/Firmware?", "GET /gameday/library?_="];
+const OPENING_READS = ["GET /gameday/state?", "GET /gameday/settings?", "GET /gameday/wifi?", "GET /update/Firmware?", "GET /gameday/library?_=", "GET /gameday/panels"];
 
 test("on a panel that answers one at a time, a switch tapped at load is saved and read back next", async ({ page, request }) => {
   const items = Array.from({ length: 30 }, (_, i) => ({ n: "P" + i }));

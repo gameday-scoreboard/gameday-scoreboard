@@ -185,6 +185,7 @@ test("an upcoming game shows kickoff and network", async ({ page, request }) => 
 // in the page's US Central) and the panel marks it tbd: its day and "TBD".
 test("a game with no kickoff time yet shows its day and TBD", async ({ page, request }) => {
   const sat = 1792814400; // 2026-10-24T04:00Z
+  await reset(request);
   const g = (await deviceState(request)).game;
   const t = (abbr, name, id) => ({ l: "ncaa", id, abbr, name });
   await reset(request, {
@@ -2880,7 +2881,7 @@ test("with no remote paired, Remote is one Add a remote row; a tap listens and a
   // Paired: the row goes, the full card comes up open with the buttons.
   await expect(add).toBeHidden();
   await expect(page.locator("#remoteCard")).toBeVisible();
-  await expect(page.locator("#remoteCard")).toHaveAttribute("open", "");
+  await expect(page.locator("#remoteBtns")).toBeVisible();
   await expect(page.locator("#wizStatus")).toHaveText("Paired: aa:bb:cc:dd:ee:01");
   await expect(page.locator("#v-remote")).toHaveText("Paired");
   await expect(page.locator("#remoteBtns .rbtn")).toHaveCount(4);
@@ -3780,7 +3781,7 @@ test("a panel set to 64x64 shows the row as 64x64 and the 64x64 hints", async ({
   await tab(page, "device");
   await expect(page.locator("#v-size")).toHaveText("64x64");
   await tab(page, "display");
-  await expect(page.locator("#vizCard > .hint")).toHaveText("Under the clock during a game. On a single 64x64 panel, only the win chance chart at halftime and the final.");
+  await expect(page.locator("#vizCard .hint").first()).toHaveText("Under the clock during a game. On a single 64x64 panel, only the win chance chart at halftime and the final.");
   await expect(page.getByText("Under the logos, before and after every game. Not on a single 64x64 panel.")).toBeVisible();
 
   // Picking 128x64 from the opened row restarts it the other way.
@@ -4435,7 +4436,7 @@ test("the banner posts its text and seconds, and Take down posts no text", async
   await tab(page, "board");
   await expect(page.locator("#sayCard")).toBeVisible();
   await page.locator("#sayGo").click();
-  await expect(page.locator("#toast")).toHaveText("Type the banner first");
+  await expect(page.locator("#toast")).toHaveText("Type the message first");
   await page.locator("#sayText").fill("Pizza's here!");
   await page.locator("#saySecs").fill("900");
   await page.locator("#sayGo").click();
@@ -4460,7 +4461,7 @@ test("a banner the box takes reaches the panel, emoji and all", async ({ page, r
   await page.locator("#sayText").fill(party);
   await page.locator("#sayGo").click();
   await expect.poll(() => actions(request)).toContainEqual({ do: "say", text: party, secs: "10" });
-  await expect(page.locator("#toast")).toHaveText("Banner up for 10 s");
+  await expect(page.locator("#toast")).toHaveText("Message up for 10 s");
   // 196 characters of Cyrillic come to 1092 bytes encoded, past even a body.
   // The page cuts the end off, which the panel would cut anyway: it keeps 200 bytes.
   const hello = "Привет ".repeat(28).trim();
@@ -4470,7 +4471,7 @@ test("a banner the box takes reaches the panel, emoji and all", async ({ page, r
   const sent = (await actions(request)).find((q) => q.text.startsWith("Привет")).text;
   expect(hello.startsWith(sent)).toBe(true);
   expect(new TextEncoder().encode(sent).length).toBeGreaterThan(200);
-  await expect(page.locator("#toast")).toHaveText("Banner up for 10 s");
+  await expect(page.locator("#toast")).toHaveText("Message up for 10 s");
 });
 
 test("Show on panel puts the FCC information on the panel", async ({ page, request }) => {
@@ -4500,7 +4501,7 @@ test("Panel's settings are shut, each with a line on what is inside", async ({ p
   await expect(secs.last()).toHaveId("fccCard");
   for (const b of await secs.locator(".sech button").all()) await expect(b).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator("#v-wifi")).toHaveText("2 saved");
-  await expect(page.locator("#v-diag")).toHaveText("Signal -61 dBm");
+  await expect(page.locator("#v-diag")).toHaveText("Good signal");
   await expect(page.locator("#v-remote")).toHaveText("Paired");
   await expect(page.locator("#v-size")).toHaveText("128x64");
 
@@ -5083,10 +5084,10 @@ test("night schedule: off by default, its times, screen and brightness post, hid
   await expectSet(request, { nightlevel: "40" });
 
   // Screen off hides the slider and says the screen goes dark.
-  await page.locator('.sw[data-set="nightscreen"]').click();
+  await page.locator("#nightDark").selectOption("0");
   await expectSet(request, { nightscreen: "0" });
   await expect(page.locator("#nightLevelRow")).toBeHidden();
-  await expect(page.locator("#nightScreenHint")).toHaveText("Off: the screen goes dark between 10:30 PM and 7 AM.");
+  await expect(page.locator("#nightScreenHint")).toHaveText("The screen goes dark between 10:30 PM and 7 AM.");
 
   await reset(request, { night: null, night_now: null });
   await page.goto("/");
@@ -5694,7 +5695,7 @@ for (const { name, open, tap, said } of [
       await page.locator("#sayText").fill("Pizza's here!");
     },
     tap: "#sayGo",
-    said: "Banner up for 10 s",
+    said: "Message up for 10 s",
   },
   {
     name: "the FCC information",
@@ -5741,6 +5742,7 @@ for (const { name, open, tap, said } of [
 // A dropdown keeps the focus once a choice is made.
 for (const { id, on, card, state, was, pick, sent } of [
   { id: "#celebrate", on: "display", state: { celebrate: 2 }, was: "2", pick: "0", sent: { celebrate: "0" } },
+  { id: "#nightDark", on: "display", state: { night: true, nightscreen: true }, was: "1", pick: "0", sent: { nightscreen: "0" } },
   { id: "#afterGame", on: "display", state: { after: "scoreboard" }, was: "scoreboard", pick: "clock", sent: { after: "clock" } },
   { id: "#evPregame", on: "device", card: "#evCard", state: { pregame: 15 }, was: "15", pick: "30", sent: { pregame: "30" } },
   { id: "#rotate", on: "teams", state: { mode: 5, rotate: 1, rotsec: 60 }, was: "60", pick: "5", sent: { rotsec: "5" } },
@@ -5872,7 +5874,6 @@ const SWITCHES = {
   best: { tab: "teams" },
   favtake: { tab: "teams" },
   night: { tab: "display" },
-  nightscreen: { tab: "display", state: { night: true } },
   wake: { tab: "display" },
   holidayfx: { tab: "display", state: { after: "effects" } },
   takeover: { tab: "board", page: "Weather", state: { town: "Coppell" } },
@@ -5917,8 +5918,7 @@ for (const [key, row] of Object.entries(SWITCHES)) {
     await page.goto("/");
     await tab(page, row.tab);
     if (row.unfold) await unfold(page, row.unfold);
-    // The tab's own copy: a page's switch is under Showing on Home too
-    const sw = page.locator(`.pane:not([hidden]) .sw[data-set="${key}"]`);
+    const sw = page.locator(`.sw[data-set="${key}"]`);
     await expect(sw).toBeVisible();
     const was = (await deviceState(request))[key];
     expect(typeof was, `/gameday/state ${key}`).toBe("boolean");
@@ -7880,7 +7880,7 @@ test("Keep score: a cornhole game, from picking it to the next one", async ({ pa
   // Back leaves the game on; Home says so, first thing
   await keepTap(page, "Back");
   await expect(keeper(page)).toBeHidden();
-  expect(await page.locator("#pane-home > :first-child").getAttribute("id")).toBe("keepCard");
+  await expect(page.locator("#keepNow")).toBeVisible();
   await page.getByRole("button", { name: "Back to your game, 0 to 0" }).click();
   await keepTap(page, "Options");
   await keepTap(page, "Stop keeping score");
