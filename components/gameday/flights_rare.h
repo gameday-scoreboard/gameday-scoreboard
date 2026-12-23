@@ -41,6 +41,30 @@ inline bool fl_rare_fits(F1Frame &f, int x, int y, const char *t, uint32_t rgb, 
   return true;
 }
 
+// The rare plane to take the panel with (wake.h rare_take_step): of the ones
+// in the read within_km of home now, secs after it, the one the card would
+// want most, leaving out those seen(hex) says had their turn. -1 for none.
+template <typename Seen>
+inline int fl_rare_near(const Sky &read, FlRareKind kind, float within_km, float secs, float lat, float lon,
+                        Seen seen) {
+  int best = -1;
+  float best_score = 0;
+  for (uint8_t i = 0; i < read.n; i++) {
+    if (plane_rare(read.p[i], kind) == FlRare::NONE || seen(read.p[i].hex))
+      continue;
+    Plane p = read.p[i];
+    plane_advance(p, secs, lat, lon);
+    if (p.dist_km > within_km)
+      continue;
+    const float score = card_score(p, FlRareMode::TAKE, kind);
+    if (best < 0 || score > best_score) {
+      best = i;
+      best_score = score;
+    }
+  }
+  return best;
+}
+
 inline void fl_rare(F1Frame &f, const FlScene &s) {
   const Plane &p = s.sky->p[s.card];
   const bool square = f.h > 64, small = f.w < 128;

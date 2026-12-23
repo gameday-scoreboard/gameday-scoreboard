@@ -199,6 +199,7 @@ const homeColleges = (state) => {
           <div class="pgsub" id="flKindSub">Which planes</div>
           <div class="chips pgchips" id="flKindChips" role="group" aria-label="Which planes"></div>
           <p class="hint" id="flRareHint">A rare plane takes the card first, with a banner for 20 seconds. Notable adds NASA and government planes and standout types like the A380 and 747.</p>
+          <p class="hint" id="flTakeHint">It also shows over any other page for 20 seconds, then that page comes back: never during your teams' games, and 3 times an hour at most. To spot one, the panel reads your own receiver every 10 seconds, or adsb.lol every 5 minutes without one.</p>
           <div class="pgsub" id="flEmptySub">When the sky is empty</div>
           <div class="chips pgchips" id="flEmptyChips" role="group" aria-label="When the sky is empty"></div>
           <div class="ctl" id="flIssRow"><label>Show the Space Station passing over<small>While it's over 10° up from home, even with planes around, with where to look and whether it's bright enough to see.</small></label><button class="sw" data-set="fliss" aria-label="Show the Space Station passing over"></button></div>
@@ -562,6 +563,9 @@ const homeColleges = (state) => {
           <div class="ctl"><label for="flRad">Within</label><select id="flRad"></select></div>
           <div class="ctl"><label for="flLook">Look<small>How the panel draws the planes.</small></label><select id="flLook">
             <option value="0">Take turns</option><option value="1">Radar</option><option value="2">Out the window</option><option value="3">Flight board</option><option value="4">The trip</option>
+          </select></div>
+          <div class="ctl" id="flRareRow"><label for="flRare">Rare planes<small>Take the panel shows one for 20 seconds over any page.</small></label><select id="flRare">
+            <option value="1">Off</option><option value="0">On Flights</option><option value="2">Take the panel</option>
           </select></div>
           <label class="fl" for="flRx">ADS-B receiver<small>Optional. A tar1090 or readsb address on your network, like 192.168.1.50, or a full aircraft.json address.</small></label>
           <input type="text" id="flRx" class="field" maxlength="63" placeholder="192.168.1.50" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -2216,6 +2220,7 @@ const homeColleges = (state) => {
   const FL_KM = [10, 15, 25, 40, 80];
   const flRad = $("#flRad");
   const flLook = $("#flLook");
+  const flRare = $("#flRare");
   const flRx = $("#flRx");
   const rxSeen = { flrx: null };
   const flKey = $("#flKey");
@@ -2224,6 +2229,7 @@ const homeColleges = (state) => {
   const flTextOk = (v) => v.length <= 63 && /^[!-~]*$/.test(v);
   flRad.onchange = () => setGD({ flrad: flRad.value });
   flLook.onchange = () => setGD({ fllook: flLook.value });
+  flRare.onchange = () => setGD({ flrare: flRare.value });
   const postRx = () => {
     const v = flRx.value.trim();
     if (!flTextOk(v)) return toast("The receiver address can't have spaces.");
@@ -2387,7 +2393,7 @@ const homeColleges = (state) => {
   const flEmptyHome = chipRow($("#flEmptyChips"), [[0, "Look farther out"], [1, "Show the weather"], [2, "Show the clock"]],
     () => S.flempty || 0, (v) => setGD({ flempty: v }));
   let flRadHome = null, flRadUnit = "";
-  const flRareHome = chipRow($("#flRareChips"), [[1, "Off"], [0, "On Flights"]], () => S.flrare || 0, (v) => setGD({ flrare: v }));
+  const flRareHome = chipRow($("#flRareChips"), [[1, "Off"], [0, "On Flights"], [2, "Take the panel"]], () => S.flrare || 0, (v) => setGD({ flrare: v }));
   const flKindHome = chipRow($("#flKindChips"), [[1, "Military"], [0, "Notable"]], () => S.flkind || 0, (v) => setGD({ flkind: v }));
   // The town: asked for when there is none, or when its lookup found nothing;
   // a guess asks whether it's right; otherwise the place with Change.
@@ -2519,6 +2525,7 @@ const homeColleges = (state) => {
       const rare = S.flrare !== undefined;
       $("#flRareSub").hidden = $("#flRareChips").hidden = !rare;
       $("#flKindSub").hidden = $("#flKindChips").hidden = $("#flRareHint").hidden = !rare || S.flrare === 1;
+      $("#flTakeHint").hidden = S.flrare !== 2;
       flRareHome(); flKindHome();
       // Firmware without them leaves them out of its state
       $("#flEmptySub").hidden = $("#flEmptyChips").hidden = S.flempty === undefined;
@@ -2530,7 +2537,9 @@ const homeColleges = (state) => {
   const flWait = (s) => (s < 3600 ? mins(s) + " min" : Math.round(s / 3600) + " h");
   // What the page is doing, for the card and under Showing.
   const flStatus = (f) => {
-    if (!f.on) return "Not reading: Flights isn't on screen";
+    if (!f.on && !f.watch) {
+      return "Not reading: " + (S.flrare === 2 && f.place ? "a game of yours is near or on, or the screen is dark" : "Flights isn't on screen");
+    }
     if (!f.place) return "Not reading: set your town in Weather first";
     if (f.err === "limit") return "Paused: adsb.lol's daily limit" + (f.wait_s > 0 ? ", back in " + flWait(f.wait_s) : "");
     if (f.err === "net" || f.err === "http") {
@@ -2538,6 +2547,7 @@ const homeColleges = (state) => {
         + (f.wait_s > 0 ? ", tries again in " + flWait(f.wait_s) : "");
     }
     if (f.read_s < 0) return "Looking for planes";
+    if (!f.on) return "Watching for rare planes, from " + (f.src === "receiver" ? "your receiver" : "adsb.lol") + ", read " + flAgo(f.read_s);
     const n = f.n ? f.n + (f.n === 1 ? " plane nearby" : " planes nearby") : "No planes nearby";
     return n + ", from " + (f.src === "receiver" ? "your receiver" : "adsb.lol") + ", read " + flAgo(f.read_s);
   };
@@ -2556,6 +2566,8 @@ const homeColleges = (state) => {
     }
     if (document.activeElement !== flRad) flRad.value = String(S.flrad);
     if (document.activeElement !== flLook) flLook.value = String(S.fllook || 0);
+    $("#flRareRow").hidden = S.flrare === undefined;
+    if (document.activeElement !== flRare) flRare.value = String(S.flrare || 0);
     fillField(flRx, "flrx", rxSeen);
     $("#flRxClear").hidden = !S.flrx;
     $("#flKeyNew").hidden = !!S.flkey_set;

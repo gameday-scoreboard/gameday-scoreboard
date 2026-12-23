@@ -183,7 +183,7 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 | --- | --- | --- |
 | `flrad` | `0` to `4` | **Within**: 5, 10, 15, 25 or 50 miles (10, 15, 25, 40 or 80 km). |
 | `fllook` | `0` to `4` | **Look** on Flights: `0` takes turns, `1` radar, `2` out the window, `3` flight board, `4` the trip. |
-| `flrare` | `0` on Flights, `1` off | **Rare planes**. |
+| `flrare` | `0` on Flights, `1` off, `2` take the panel | **Rare planes**. |
 | `flkind` | `0` notable, `1` military | **Which planes**. |
 | `flempty` | `0` look farther out, `1` weather, `2` clock | **When the sky is empty**. |
 | `fliss` | `1` or `0` | **Show the Space Station passing over**. |

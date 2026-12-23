@@ -728,6 +728,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool smart_between() const { return this->wake_smart_; }
   // pages/flights.yaml's gd_fl_pinned, read for showing_now_().
   void set_fl_pinned_ref(const bool *pinned) { this->fl_pinned_ = pinned; }
+  // The Spleen fonts at 8, 12, 16 and 32, for a rare plane over another page.
+  void set_fl_fonts(const lv_font_t *f8, const lv_font_t *f12, const lv_font_t *f16, const lv_font_t *f32) {
+    const lv_font_t *fonts[4] = {f8, f12, f16, f32};
+    memcpy(this->fl_data_.fonts, fonts, sizeof(fonts));
+  }
   // After the game is Flights and it is between games: the Flights page goes
   // up until the next game is near (pages/flights.yaml, on the "flights"
   // action, which fires each time this changes).
@@ -803,6 +808,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
 #else
   bool show_now_up() const { return false; }
 #endif
+  // Something is over the page that an effect must stay paused under: a Show
+  // now picture, or a rare plane that took the panel (rare_take.cpp).
+  bool over_page_up() const { return this->show_now_up() || this->rare_up_(); }
   bool fx_held() const { return this->fx_state_ != nullptr && this->fx_state_->held; }
   void set_fx_held(bool on);
   int say_secs() const { return this->say_secs_; }
@@ -1675,6 +1683,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t at_ms{0};
     ::espn::Route route;
   };
+  struct RareView;  // a rare plane over the page (rare_take.cpp)
   // The last read's planes and the routes: in PSRAM, read only on the main loop.
   struct FlData {
     ::espn::Sky sky;
@@ -1694,6 +1703,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // the distance, so the reads go out to fl_far_km until one is.
     bool far{false};
     float read_far_km{0};  // how far out the read in sky went
+    // Rare planes take the panel: made the first time that is on, null until then
+    RareView *rare{nullptr};
+    bool watch{false};       // reading for it with Flights down (rare_watch_())
+    uint64_t reads_ms{0};    // millis_64() when Flights or that last could read
+    const lv_font_t *fonts[4]{};  // Spleen 8, 12, 16 and 32 (pages/flights.yaml)
   };
   FlData &fl_data_{psram_object<FlData>()};
   bool fl_on_{false};      // the Flights page is up on a lit screen
@@ -1717,6 +1731,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::Backoff fl_route_fail_;
   std::atomic<uint64_t> fl_bytes_{0};
   void fl_tick_();      // from loop(): whether the page is up, and its turn
+  void rare_tick_();    // from fl_tick_(): a rare plane over the page, or down again
+  void rare_draw_();
+  void rare_game_(const ::espn::WakeInputs &in);  // from wake_tick_(): whether a game of the owner's holds it off
+  bool rare_up_() const;
+  bool rare_takes_() const { return this->fl_.rare == (uint8_t) ::espn::FlRareMode::TAKE && this->wx_place_known_(); }
+  bool rare_watch_() const;  // the planes are read with Flights down
   uint8_t fl_due_();    // the Job's need_fl for a read due now, 0 for none
   void start_fl_job_(uint8_t kind);
   void run_fl_job_();
@@ -1725,7 +1745,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   float fl_radius_km_() const { return ::espn::fl_radius_km(this->fl_.rad, this->fl_metric_()); }
   // How far the reads go now: the distance, or farther while the sky is empty.
   float fl_read_km_() const {
-    return this->fl_data_.far ? ::espn::fl_far_km(this->fl_.rad, this->fl_metric_()) : this->fl_radius_km_();
+    return this->fl_data_.far && this->fl_on_ ? ::espn::fl_far_km(this->fl_.rad, this->fl_metric_()) : this->fl_radius_km_();
   }
   // Where the Space Station is from home now, moved on from the last read;
   // up_deg -90 with none fresh, or fliss off.
@@ -2227,7 +2247,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     return this->showing_ == ::espn::Showing::PICKED && this->fl_on_ && this->wake_.notake == 0 &&
            this->fl_pinned_ != nullptr && *this->fl_pinned_;
   }
-  bool games_watch_() const { return this->wxp_watch_() || this->fl_watch_(); }
+  // Any picked page does while rare planes take the panel, which they never
+  // do during a game of the owner's.
+  bool rare_games_() const { return this->showing_ == ::espn::Showing::PICKED && this->rare_takes_(); }
+  bool games_watch_() const { return this->wxp_watch_() || this->fl_watch_() || this->rare_games_(); }
   ::espn::Showing showing_{::espn::Showing::BOARD};
   ::espn::Showing showing_now_() const;
   void showing_tick_();  // from loop(): a picked page stops the reads, the Scoreboard brings them back

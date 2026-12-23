@@ -3,7 +3,9 @@
 # After::FLIGHTS). Home is the weather town. The planes come from the owner's
 # own ADS-B receiver when one is set, else from adsb.lol, and a plane's route
 # from adsbdb; the component reads them only while this page is up on a lit
-# screen (components/gameday/gameday.cpp, fl_due_).
+# screen (components/gameday/gameday.cpp, fl_due_), or, with Rare planes on
+# Take the panel, for a rare one to go over the page that is up
+# (components/gameday/rare_take.cpp).
 #
 # With a plane to show the page is a picture: the radar (components/gameday/
 # flights_radar.h), drawn for the whole screen whatever its size, about the
@@ -42,6 +44,9 @@ esphome:
         - lambda: |-
             // What Showing has up decides what the panel reads (showing.h)
             id(gameday_ctl).set_fl_pinned_ref(&id(gd_fl_pinned));
+            // For a rare plane over another page (components/gameday/rare_take.cpp)
+            id(gameday_ctl).set_fl_fonts(id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(),
+                                         id(spleen_16)->get_lv_font(), id(spleen_32)->get_lv_font());
             id(page_manager).add_on_state_callback([](size_t index) {
               const char *page = id(page_manager).option_at(index);
               const bool fl = page != nullptr && strcmp(page, "Flights") == 0;

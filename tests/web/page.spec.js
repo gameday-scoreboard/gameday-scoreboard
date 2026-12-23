@@ -6227,7 +6227,7 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   // The panel picks the plane: there's no window to set
   await expect(page.getByRole("combobox", { name: /^Your window faces/ })).toHaveCount(0);
   const rare = page.locator("#flRareChips .chip");
-  await expect(rare).toHaveText(["Off", "On Flights"]);
+  await expect(rare).toHaveText(["Off", "On Flights", "Take the panel"]);
   await expect(page.locator("#flRareChips .chip.on")).toHaveText("On Flights");
   const kind = page.locator("#flKindChips .chip");
   await expect(kind).toHaveText(["Military", "Notable"]);
@@ -6244,6 +6244,13 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   await rare.nth(1).click();
   await expectSet(request, { flrare: "0" });
   await expect(page.locator("#flKindChips")).toBeVisible();
+  // Taking the panel says what it reads for it
+  await expect(page.locator("#flTakeHint")).toBeHidden();
+  await rare.nth(2).click();
+  await expectSet(request, { flrare: "2" });
+  await expect(page.locator("#flTakeHint")).toContainText("your own receiver every 10 seconds, or adsb.lol every 5 minutes");
+  await rare.nth(1).click();
+  await expect(page.locator("#flTakeHint")).toBeHidden();
   // When the sky is empty: looking farther out until another is picked
   const empty = page.locator("#flEmptyChips .chip");
   await expect(empty).toHaveText(["Look farther out", "Show the weather", "Show the clock"]);
@@ -6300,6 +6307,22 @@ test("flights: Within and Look post, in the weather's units, and the card says w
   await look.selectOption({ label: "Flight board" });
   await expectSet(request, { fllook: "3" });
   await expect.poll(async () => (await deviceState(request)).fllook).toBe(3);
+  const rare = card.getByRole("combobox", { name: /^Rare planes/ });
+  await expect(rare.locator("option")).toHaveText(["Off", "On Flights", "Take the panel"]);
+  await expect(rare).toHaveValue("0");
+  await rare.selectOption({ label: "Take the panel" });
+  await expectSet(request, { flrare: "2" });
+  await expect.poll(async () => (await deviceState(request)).flrare).toBe(2);
+  // Reading with Flights down
+  const fl = { on: false, watch: true, src: "adsblol", n: 0, heard: 0, read_s: 200, wait_s: 0, err: "none", place: "Coppell, Texas", radius: "10 mi", far: false, iss_up: -90 };
+  await reset(request, Object.assign({}, flTown, { flrare: 2, fl }));
+  await page.reload();
+  await tab(page, "display");
+  await expect(page.locator("#flStatus")).toHaveText(/^Watching for rare planes, from adsb\.lol, read \d+ min ago$/);
+  await reset(request, Object.assign({}, flTown, { flrare: 2, fl: Object.assign({}, fl, { watch: false }) }));
+  await page.reload();
+  await tab(page, "display");
+  await expect(page.locator("#flStatus")).toHaveText("Not reading: a game of yours is near or on, or the screen is dark");
 
   // Celsius: the same steps in kilometers.
   await reset(request, Object.assign({ wxunit: 2, flrad: 3 }, flTown));

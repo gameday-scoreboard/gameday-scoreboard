@@ -16,15 +16,16 @@ sidebar:
 
 Flights uses the town you set for [Weather](/using/weather/) as home. If no town is set, the panel says **Pick your town at** and its device page's address, like **Pick your town at gameday-74de74.local**.
 
-Pick **Flights** under **Showing** and it's set up right there: the town (found by the panel itself, or a box that asks for a ZIP code), **Look**, **Within**, **Rare planes**, **Which planes**, **When the sky is empty** and **Show the Space Station passing over**. The **Flights** card on the Display tab keeps **Look** and **Within**, plus your own ADS-B receiver.
+Pick **Flights** under **Showing** and it's set up right there: the town (found by the panel itself, or a box that asks for a ZIP code), **Look**, **Within**, **Rare planes**, **Which planes**, **When the sky is empty** and **Show the Space Station passing over**. The **Flights** card on the Display tab keeps **Look**, **Within** and **Rare planes**, plus your own ADS-B receiver.
 
 The **Flights** card under **Pages** on the device page's Display tab has these settings:
 
 - **Within**: how far from home a plane can be: 5, 10, 15, 25 or 50 miles, or 10, 15, 25, 40 or 80 km when Weather uses Celsius. A new panel starts at 10 miles (15 km).
 - **Look**: how the panel draws the plane: **Take turns**, **Radar**, **Out the window**, **Flight board** or **The trip**. See [What the panel shows](#what-the-panel-shows).
+- **Rare planes**: what a military or notable plane does, see [Rare planes](#rare-planes).
 - **ADS-B receiver** and **adsb.lol key**: both optional, see [Faster updates](#faster-updates).
 
-The card's status line says what the panel is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**. The age at the end counts up from the last good read and starts over at the next one.
+The card's status line says what the panel is doing, like **8 planes nearby, from adsb.lol, read 20 s ago**, or **Watching for rare planes** while another page is up and rare planes take the panel. The age at the end counts up from the last good read and starts over at the next one.
 
 
 ### When your team plays
@@ -63,10 +64,26 @@ A military plane, or a notable one, takes the page first when it's within your *
 
 The two settings sit under **Showing** on Home with Flights up:
 
-- **Rare planes**: **On Flights** (to start) or **Off**. Off, a rare plane is picked like any other.
+- **Rare planes**: **On Flights** (to start), **Off** or **Take the panel**. Off, a rare plane is picked like any other. **Take the panel** does what On Flights does, and a rare plane also shows over any other page (see [Rare planes on any page](#rare-planes-on-any-page)). It's on the **Flights** card on the Display tab too, so you can set it with another page up.
 - **Which planes**: **Military**, only planes adsb.lol marks as military, or **Notable** (to start), which adds the planes adsb.lol marks as interesting, like NASA and government planes, and standout types: the A380, the 747, the Beluga, the Dreamlifter, the An-124, the C-5 Galaxy, the B-52, the B-1 and B-2 bombers, the U-2, the AWACS, the E-6, the V-22 Osprey, the Chinook, the Black Hawk, the DC-3, the MD-11 and DC-10, and warbirds like the B-17, the B-29, the P-51 Mustang and the Spitfire.
 
 A rare plane on the ground doesn't count: it has to be up there to look at.
+
+### Rare planes on any page
+
+With **Rare planes** on **Take the panel**, a rare plane within your **Within** distance takes over the panel for 20 seconds with its banner, whatever is on the screen: the scoreboard, the clock, an effect, the weather. Then the page that was up is back where it was. It's off until you pick it.
+
+It never takes over:
+
+- during a game of your own teams, from the **Turns on** time before the start (15 minutes to start) until the final has been up a while, or while the driver, golfer or fighter you follow is on the Scoreboard. Another team's live game doesn't hold it off.
+- while the panel is off, or dark for the night
+- over a message, a banner, or a screen about Wi-Fi or the internet
+
+If one of those starts while the plane is up, the plane makes way at once.
+
+Each plane takes over once in 12 hours, so a helicopter that circles all afternoon shows once, and a plane that already had its banner on Flights doesn't come back on another page. At most 3 planes take over in an hour.
+
+To spot one, the panel keeps reading the planes near home while another page is up: every 10 seconds from your own [ADS-B receiver](#faster-updates), or every 5 minutes from adsb.lol without one. A plane can cross your sky in less than 5 minutes, so without a receiver the panel misses some. With Clock, Effects or the Smart board up, it also reads when your teams play, so it knows to stay out of the way.
 
 ## When the sky is empty
 
@@ -103,7 +120,7 @@ Plane positions come from [adsb.lol](https://www.adsb.lol), a free, community-ru
 
 If Flights is useful to you, please support them: [sponsor adsb.lol](https://www.adsb.lol/sponsor), or [share your own ADS-B receiver](https://www.adsb.lol/docs/get-started/introduction) with its network.
 
-The panel reads only while Flights is on screen and the panel is lit. Without a key, adsb.lol allows 500 reads a day for each home internet connection, which at one read a minute is a little over 8 hours of Flights on screen. Other devices in your home that use adsb.lol count toward the same 500. When they run out, the panel shows **Flight data paused** until adsb.lol's day starts over at midnight UTC.
+The panel reads only while Flights is on screen and the panel is lit, or, with **Rare planes** on **Take the panel**, every 5 minutes with another page up. Without a key, adsb.lol allows 500 reads a day for each home internet connection, which at one read a minute is a little over 8 hours of Flights on screen. Watching for rare planes all day takes up to 288 of them, which leaves about 3 and a half hours. Other devices in your home that use adsb.lol count toward the same 500. When they run out, the panel shows **Flight data paused** until adsb.lol's day starts over at midnight UTC.
 
 A route is looked up once for the plane the page is about (the nearest plane while it looks farther out) and kept for 3 hours.
 

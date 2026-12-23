@@ -429,6 +429,129 @@ static void test_facts() {
   CHECK(wake_inputs(n).away);
 }
 
+// A rare plane takes over: 20 s over any page, and nothing the owner would
+// rather see is ever under it.
+constexpr uint64_t kMin = 60 * 1000, kHour = 60 * kMin;
+
+static RareTakeInputs rare_in(const char *plane) {
+  RareTakeInputs in;
+  in.on = true;
+  in.dark = false;
+  in.game = false;
+  in.plane = plane;
+  return in;
+}
+
+static void test_rare_take() {
+  RareTake t;
+  uint64_t now = 5 * kMin;
+  // Nothing rare near home
+  CHECK(rare_take_step(t, rare_in(nullptr), now) == RareStep::NONE);
+  // One: up for 20 s, then the page is back
+  CHECK(rare_take_step(t, rare_in("ae01ce"), now) == RareStep::TAKE);
+  CHECK(t.up);
+  CHECK(rare_take_step(t, rare_in(nullptr), now + 19999) == RareStep::NONE);
+  CHECK(t.up);
+  CHECK(rare_take_step(t, rare_in("ae01ce"), now + 20000) == RareStep::GIVE_BACK);
+  CHECK(!t.up);
+  // Off until somebody picks it: a new panel's inputs, and its setting
+  CHECK(!RareTakeInputs{}.on);
+  RareTake fresh;
+  RareTakeInputs off = rare_in("ae01ce");
+  off.on = false;
+  CHECK(rare_take_step(fresh, off, now) == RareStep::NONE);
+}
+
+// Each thing it never goes over: it doesn't come up, a plane kept waiting
+// goes up once that is over, and one that starts while it is up ends it.
+static void test_rare_never() {
+  bool RareTakeInputs::*const kNever[] = {&RareTakeInputs::game,   &RareTakeInputs::dark, &RareTakeInputs::message,
+                                          &RareTakeInputs::banner, &RareTakeInputs::wifi, &RareTakeInputs::busy};
+  for (auto never : kNever) {
+    RareTake t;
+    RareTakeInputs in = rare_in("ae01ce");
+    in.*never = true;
+    CHECK(rare_take_step(t, in, kMin) == RareStep::NONE);
+    CHECK(!t.up);
+    in.*never = false;
+    CHECK(rare_take_step(t, in, 2 * kMin) == RareStep::TAKE);
+    in.*never = true;
+    CHECK(rare_take_step(t, in, 2 * kMin + 1000) == RareStep::GIVE_BACK);
+    // It had its turn, however short
+    in.*never = false;
+    CHECK(rare_take_step(t, in, 3 * kMin) == RareStep::NONE);
+  }
+}
+
+// Each plane once in 12 hours, and one the Flights page showed counts.
+static void test_rare_once() {
+  RareTake t;
+  const uint64_t at = 10 * kMin;
+  CHECK(rare_take_step(t, rare_in("ae01ce"), at) == RareStep::TAKE);
+  CHECK(rare_take_step(t, rare_in(nullptr), at + 20000) == RareStep::GIVE_BACK);
+  CHECK(rare_take_step(t, rare_in("ae01ce"), at + 12 * kHour - 1) == RareStep::NONE);
+  CHECK(rare_take_step(t, rare_in("ae01ce"), at + 12 * kHour) == RareStep::TAKE);
+  CHECK(rare_take_step(t, rare_in(nullptr), at + 12 * kHour + 20000) == RareStep::GIVE_BACK);
+  rare_saw(t, "3c4b26", at + 13 * kHour);
+  CHECK(rare_take_step(t, rare_in("3c4b26"), at + 13 * kHour + 1) == RareStep::NONE);
+  CHECK(rare_take_step(t, rare_in("a4f1e2"), at + 13 * kHour + 1) == RareStep::TAKE);
+  // Seen again before its time is up, the time isn't started over
+  rare_saw(t, "3c4b26", at + 20 * kHour);
+  CHECK(!rare_seen(t, "3c4b26", at + 25 * kHour));
+  // A busy sky on Flights: the newest 48 are kept, the oldest goes
+  RareTake many;
+  char hex[8];
+  for (int i = 0; i < 49; i++) {
+    snprintf(hex, sizeof(hex), "%06x", 0xa00000 + i);
+    rare_saw(many, hex, kMin + i);
+  }
+  CHECK(!rare_seen(many, "a00000", 2 * kMin));
+  CHECK(rare_seen(many, "a00001", 2 * kMin));
+  CHECK(rare_seen(many, "a00030", 2 * kMin));
+}
+
+// Three in any hour: a fourth plane waits until the first is an hour old.
+static void test_rare_hour() {
+  RareTake t;
+  const uint64_t at = kHour;
+  const char *const kPlanes[] = {"a00001", "a00002", "a00003"};
+  for (int i = 0; i < 3; i++) {
+    CHECK(rare_take_step(t, rare_in(kPlanes[i]), at + i * 10 * kMin) == RareStep::TAKE);
+    CHECK(rare_take_step(t, rare_in(nullptr), at + i * 10 * kMin + 20000) == RareStep::GIVE_BACK);
+  }
+  CHECK(rare_take_step(t, rare_in("a00004"), at + 30 * kMin) == RareStep::NONE);
+  CHECK(rare_take_step(t, rare_in("a00004"), at + kHour - 1) == RareStep::NONE);
+  // It wasn't shown, so it hasn't had its turn
+  CHECK(rare_take_step(t, rare_in("a00004"), at + kHour) == RareStep::TAKE);
+  CHECK(rare_take_step(t, rare_in(nullptr), at + kHour + 20000) == RareStep::GIVE_BACK);
+  CHECK(rare_take_step(t, rare_in("a00005"), at + kHour + 9 * kMin) == RareStep::NONE);
+  CHECK(rare_take_step(t, rare_in("a00005"), at + kHour + 10 * kMin) == RareStep::TAKE);
+}
+
+// The owner's game, as the component asks: from 15 minutes before its start
+// until its final has been up its league's half hour.
+static void test_rare_game_time() {
+  WakePrefs p = wake_defaults();
+  WakeState s;
+  WakeInputs in;
+  in.clock_valid = in.has_team = true;
+  in.kick = 100000;
+  in.linger_s = 30 * 60;
+  auto held = [&](int64_t now, bool live) {
+    in.now = now;
+    in.owner_live = live;
+    wake_step(p, s, in);
+    return take_game_time(p, s, in);
+  };
+  CHECK(!held(100000 - 16 * 60, false));
+  CHECK(held(100000 - 14 * 60, false));
+  CHECK(held(100000 + 60, true));
+  in.kick = 0;
+  CHECK(held(110000, false));  // the final
+  CHECK(held(110000 + 29 * 60, false));
+  CHECK(!held(110000 + 31 * 60, false));
+}
+
 // Games take over: a picked Flights or Weather page gives way to the owner's
 // game as its time starts and comes back after; a pick made in game time stays.
 static void test_take_over() {
@@ -1018,6 +1141,11 @@ int main() {
   test_night_hand_before_clock();
   test_quiet_nights();
   test_take_over();
+  test_rare_take();
+  test_rare_never();
+  test_rare_once();
+  test_rare_hour();
+  test_rare_game_time();
   test_after_game_move();
   test_take_over_after_game();
   test_facts();
