@@ -1008,6 +1008,7 @@ void GamedayComponent::favorites_changed_(bool first_pick, const std::vector<Lea
 
 std::vector<::espn::TeamRef> GamedayComponent::fav_refs_all_() const {
   std::vector<::espn::TeamRef> out;
+  out.reserve(FAV_MAX);
   for (uint8_t i = 0; i < FAV_MAX; i++)
     out.push_back({this->fav_league_(i), this->fav_id_(i)});
   return out;
@@ -1438,6 +1439,7 @@ void GamedayComponent::publish_playlist_select_() {
 
 std::vector<std::string> GamedayComponent::list_names_() const {
   std::vector<std::string> names;
+  names.reserve(this->prefs9_.count);
   for (uint8_t n = 1; n <= this->prefs9_.count; n++)
     names.push_back(this->list_name_(n));
   return names;
@@ -1450,6 +1452,7 @@ std::vector<std::string> GamedayComponent::fx_list_names_() const {
   const FxState *f = this->fx_state_;
   if (f == nullptr)
     return names;
+  names.reserve(f->store.count);
   for (uint8_t n = 0; n < f->store.count && n < ::espn::kFxListMax; n++)
     names.push_back(f->store.list[n].count > 0 ? f->store.list[n].name : "");
   return names;
@@ -1962,14 +1965,29 @@ void GamedayComponent::fx_changed_() {
   this->rebuild_state_(&this->last_fields_);
 }
 
-::espn::RemoteAction GamedayComponent::remote_action_(uint8_t button) const {
+GamedayComponent::RemoteNames GamedayComponent::remote_names_() const {
+  bool team = false, list = false, fx = false;
+  for (const auto &t : this->prefs11_.btn) {
+    const auto kind = (::espn::RemoteKind) t.kind;
+    team = team || kind == ::espn::RemoteKind::TEAM || kind == ::espn::RemoteKind::SPORT;
+    list = list || kind == ::espn::RemoteKind::LIST;
+    fx = fx || kind == ::espn::RemoteKind::FXLIST;
+  }
+  RemoteNames out;
+  if (team)
+    out.favs = this->fav_refs_all_();
+  if (list)
+    out.lists = this->list_names_();
+  if (fx)
+    out.fx_lists = this->fx_list_names_();
+  return out;
+}
+
+::espn::RemoteAction GamedayComponent::remote_action_(uint8_t button, const RemoteNames &names) const {
   if (button < 1 || button > 4)
     return ::espn::RemoteAction{};
-  const ::espn::RemoteTarget &t = this->prefs11_.btn[button - 1];
-  // The effect playlists' names only for a button set to one.
-  return ::espn::remote_resolve(button, t, this->fav_refs_all_(), this->list_names_(), this->prefs11_.solo,
-                                t.kind == (uint8_t) ::espn::RemoteKind::FXLIST ? this->fx_list_names_()
-                                                                                : std::vector<std::string>{});
+  return ::espn::remote_resolve(button, this->prefs11_.btn[button - 1], names.favs, names.lists, this->prefs11_.solo,
+                                names.fx_lists);
 }
 
 int GamedayComponent::held_fav_() const {
@@ -2139,7 +2157,7 @@ void GamedayComponent::remote_show_(::espn::RemoteKind page, const ::espn::Remot
 // and again while what it was set to is gone. One that follows something
 // also brings Showing back to the Scoreboard, so the press shows.
 void GamedayComponent::remote_number(uint8_t n) {
-  ::espn::RemoteAction a = this->remote_action_(n);
+  ::espn::RemoteAction a = this->remote_action_(n, this->remote_names_());
   if (a.gone)
     ESP_LOGI(TAG, "Remote button %u: %s is gone, so favorite %u", (unsigned) n,
              ::espn::remote_text(this->prefs11_.btn[n - 1]).c_str(), (unsigned) n);
@@ -2229,7 +2247,7 @@ void GamedayComponent::remote_number(uint8_t n) {
 }
 
 bool GamedayComponent::remote_does(uint8_t n) const {
-  const ::espn::RemoteAction a = this->remote_action_(n);
+  const ::espn::RemoteAction a = this->remote_action_(n, this->remote_names_());
   if (a.kind == ::espn::RemoteKind::NONE)
     return false;
   if (a.kind == ::espn::RemoteKind::FAVORITE || (a.kind == ::espn::RemoteKind::TEAM && !a.solo))
@@ -3856,7 +3874,7 @@ bool GamedayComponent::card_ok_(::espn::Card c) const {
       return this->wx_place_known_();  // the town was found
     case ::espn::Card::SCHEDULE:
     case ::espn::Card::RECAP:
-      return !this->season_teams_().empty();
+      return this->season_any_();
     default:
       return true;
   }
@@ -10093,7 +10111,7 @@ static void put_team(JsonObject o, uint8_t league, uint32_t id, const char *name
 
 // Serialises everything the page shows into state_json_. Main loop only; the
 // HTTP task copies the finished string under the mutex. A build takes about
-// 10 ms, so inside a batch it waits for the end (end_batch_), which builds from
+// 25 ms, so inside a batch it waits for the end (end_batch_), which builds from
 // last_fields_: emit_ stores its fields there before it asks.
 void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   if (!this->state_gate_.request())
@@ -10185,11 +10203,12 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   }
   // The four WizMote buttons: what each is set to (remote_text) and whether
   // that is gone, so the button does its default for now.
+  const RemoteNames remote_names = this->remote_names_();
   JsonArray remote = doc["remote"].to<JsonArray>();
   for (uint8_t b = 1; b <= 4; b++) {
     JsonObject o = remote.add<JsonObject>();
     o["v"] = ::espn::remote_text(this->prefs11_.btn[b - 1]);
-    o["gone"] = this->remote_action_(b).gone;
+    o["gone"] = this->remote_action_(b, remote_names).gone;
   }
   // The button in use (its league, or its button-only team on its own), 0 for none.
   doc["held"] = this->held_league_() >= 0 || this->held_fav_() >= 0 ? this->prefs11_.held : 0;
@@ -12513,17 +12532,31 @@ void GamedayComponent::apply_news_job_() {
 
 // ---- The schedule and season recap cards (season.h) -------------------------
 
+const ::espn::LeagueInfo *GamedayComponent::season_league_(const FavEntry &e) const {
+  if (e.team == nullptr || !this->fav_in_list_(e.slot - 1))
+    return nullptr;
+  const ::espn::LeagueInfo *info = ::espn::league_info(e.team->league);
+  return info != nullptr && ::espn::season_cards(*info) ? info : nullptr;  // not MLB: a 2.8 MB season schedule
+}
+
+bool GamedayComponent::season_any_() const {
+  if (!this->favorites_mode_())
+    return false;
+  for (const auto &e : this->fav_)
+    if (this->season_league_(e) != nullptr)
+      return true;
+  return false;
+}
+
 std::vector<GamedayComponent::SeasonTeam> GamedayComponent::season_teams_() const {
   std::vector<SeasonTeam> out;
   if (!this->favorites_mode_())
     return out;
   const int64_t tnow = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
   for (const auto &e : this->fav_) {
-    if (e.team == nullptr || !this->fav_in_list_(e.slot - 1))
+    const ::espn::LeagueInfo *info = this->season_league_(e);
+    if (info == nullptr)
       continue;
-    const ::espn::LeagueInfo *info = ::espn::league_info(e.team->league);
-    if (info == nullptr || !::espn::season_cards(*info))
-      continue;  // MLB's 2.8 MB season schedule
     // Between seasons by the Favorites clock's rule (offseason.h).
     bool polled = e.game.valid && e.game.event_id == e.sched.event_id;
     int64_t kick = polled ? e.game.kickoff_epoch : e.sched.kickoff_epoch;
