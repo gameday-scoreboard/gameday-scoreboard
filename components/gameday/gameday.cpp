@@ -3097,6 +3097,7 @@ void GamedayComponent::loop() {
   this->golf_tick_();
   this->news_tick_();
   this->season_tick_();
+  this->champ_tick_();
 #ifdef USE_STORAGE
   if (this->library_playing_())
     this->library_tick_();  // media_card.cpp
@@ -3187,6 +3188,8 @@ void GamedayComponent::loop() {
           this->news_fail_ms_ = this->gave_up_ms_;
         if (this->job_.need_season)
           this->season_entry_(this->job_.season_league, this->job_.season_id, true)->fail_ms = this->gave_up_ms_;
+        if (this->job_.need_champ && this->champ_ != nullptr)
+          this->champ_->fail_ms = this->gave_up_ms_;
         if (this->job_.need_fl == 2) {
           this->fl_fail_ms_ = this->gave_up_ms_;
           this->fl_backoff_ms_ = this->fl_fail_.fail(false, 0, random_uint32());
@@ -3339,6 +3342,12 @@ void GamedayComponent::loop() {
   if (this->season_read_due_ && !paused && !side_wait && network::is_connected() &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
     this->start_season_job_();
+    return;
+  }
+  // A champion's playoff games for the Champions card, the same way.
+  if (this->champ_ != nullptr && this->champ_->read_due && !paused && !side_wait && network::is_connected() &&
+      (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
+    this->start_champ_job_();
     return;
   }
   // The Flights page's reads, only while it is up on a lit screen, one at a
@@ -5240,7 +5249,7 @@ void GamedayComponent::board_changed_(bool board_cleared) {
 ::espn::JobKind GamedayComponent::job_kind_() const {
   const Job &j = this->job_;
   if (j.need_msg || j.need_top25 || j.need_strip || j.need_news || j.need_wx != 0 || j.need_fl != 0 ||
-      j.need_f1 != 0 || j.need_ufc || j.need_games || j.need_clock)
+      j.need_f1 != 0 || j.need_ufc || j.need_games || j.need_clock || j.need_champ)
     return ::espn::JobKind::SIDE;
   if (j.need_season)
     return ::espn::JobKind::SEASON;
@@ -6346,6 +6355,10 @@ void GamedayComponent::run_job_() {
     this->run_season_job_();
     return;
   }
+  if (j.need_champ) {
+    this->run_champ_job_();
+    return;
+  }
   if (j.need_wx != 0) {
     this->run_wx_job_();
     return;
@@ -6579,6 +6592,10 @@ void GamedayComponent::apply_job_() {
   }
   if (j.need_season) {
     this->apply_season_job_();  // kept per team, whatever the board follows
+    return;
+  }
+  if (j.need_champ) {
+    this->apply_champ_job_();  // the champion is the same whatever the board follows
     return;
   }
   if (j.need_wx != 0) {
@@ -7331,6 +7348,7 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   // Halftime and the final: ESPN's headline (a final only) and the scores the
   // panel saw, behind the same switch as the last play.
   this->score_log_.update(g, millis());
+  this->champ_note_(g);
   this->win_charts_.read(g, ::espn::win_clock(this->board_league_(), g), this->demo_playing_());
   if (opts.last_play && g.valid && (::espn::at_halftime(g) || (g.state == GameState::POST && g.completed)))
     f.status_text = ::espn::with_score_log(f.status_text, g.state == GameState::POST ? g.headline : "",
@@ -11271,7 +11289,7 @@ void GamedayComponent::top25_tick_() {
   // the news card, the picture card or the season card.
   const bool between = slots != 0 && this->clock_set_() && this->time_ != nullptr && this->card_between_(now) &&
                        !this->msg_shown_ && !this->news_shown_ && !this->pic_shown_ && !this->season_shown_ &&
-                       !this->golf_shown_();
+                       !this->golf_shown_() && !this->champ_shown_();
   if (!between) {
     this->top25_hide_();
     return;
@@ -11838,7 +11856,7 @@ void GamedayComponent::golf_tick_() {
   // the other between-games cards. The page needs a clock for its reads.
   const bool between = up_slots == 0 && this->clock_set_() && this->time_ != nullptr && this->card_between_(now) &&
                        !this->msg_shown_ && !this->news_shown_ && !this->pic_shown_ && !this->season_shown_ &&
-                       !this->top25_shown_;
+                       !this->top25_shown_ && !this->champ_shown_();
   if (!between)
     this->golf_hide_();
   if (!between && (page_slots == 0 || !this->clock_set_() || this->time_ == nullptr))
@@ -12441,6 +12459,26 @@ void GamedayComponent::run_season_job_() {
   } else if (!j.season_ok) {
     ESP_LOGW(TAG, "Season: parse failed after %u bytes", (unsigned) j.season_bytes);
   }
+}
+
+// Worker task. The winner's postseason schedule, 66 to 195 KB for the 2025
+// season's title teams, of which the filter keeps a few hundred bytes a game.
+void GamedayComponent::run_champ_job_() {
+  Job &j = this->job_;
+  EspnFetch fetch;
+  auto container = this->open_(::espn::season_post_url(::espn::champ_league(j.champ.tourney), j.champ.id), &fetch);
+  if (container == nullptr)
+    return;
+  ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
+  this->bound_read_(reader.pace());
+  struct Source : ::espn::ByteSource {
+    ContainerReader &r;
+    explicit Source(ContainerReader &reader) : r(reader) {}
+    int read() override { return r.read(); }
+    size_t readBytes(char *dst, size_t n) override { return r.readBytes(dst, n); }
+  } src(reader);
+  j.champ_ok = ::espn::parse_champ_road(src, j.champ) && !reader.aborted() && !reader.timed_out();
+  container->end();
 }
 
 void GamedayComponent::apply_season_job_() {

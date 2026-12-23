@@ -922,6 +922,13 @@ gameday:
           lambda: 'return x == "golf";'
         then:
           - script.execute: gd_golf_card
+    # The Champions card, drawn by the component where the golf card's box is
+    # (components/gameday/champ_card.cpp), which also takes it down
+    - if:
+        condition:
+          lambda: 'return x == "champ";'
+        then:
+          - lambda: 'id(gameday_ctl).champ_card_up(id(tt_golf));'
     # The news card (pages/gameday-live.yaml)
     - if:
         condition:

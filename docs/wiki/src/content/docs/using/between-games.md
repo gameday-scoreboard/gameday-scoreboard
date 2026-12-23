@@ -31,6 +31,8 @@ On the scoreboard, the panel shows your teams' next games and takes turns with t
 - [Your own messages](/using/messages/): a message card between games, or a banner over the board.
 - [News headlines](/using/news/), [Schedule and season recap](/using/schedule/), [College Top 25](/using/top-25/) and [Golf leaderboards](/using/golf/).
 
+After the College Football Playoff title game and the Super Bowl, the winner's [Champions card](/using/favorites/#the-champions-card) takes turns too, for two days.
+
 Your own countdown, the weather and the message card keep their turns while the clock or an effect is up, so the two mix.
 
 You can also pick any of these pages yourself at any time, under **Showing** on the Home tab.
