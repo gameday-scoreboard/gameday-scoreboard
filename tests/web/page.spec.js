@@ -4,6 +4,7 @@
 const fs = require("fs");
 const base = require("@playwright/test");
 const { expect } = base;
+const { stopClock } = require("./clock");
 
 // Answer every off-device request locally so the suite needs no network.
 // ESPN's scoreboard feeds the picker's "On now" tab and has no games unless a test routes one.
@@ -3570,7 +3571,7 @@ test.describe("in New York", () => {
     await expect.poll(() => refused).toBe(2);  // the post and its one retry
     // From here only the test moves the clock. Three reads inside the 5 s
     // wait send nothing.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 200));
+    await stopClock(page);
     for (let i = 0; i < 3; i++) await read();
     expect(refused).toBe(2);
     expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
@@ -5547,7 +5548,7 @@ const openCounted = async (page, request) => {
   const reads = stateReads(page);
   await page.goto("/");
   await expect(page.locator("#gstate")).toHaveText("UPCOMING");
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 200));
+  await stopClock(page);
   await expect.poll(() => pageCount(page, "stateRead")).toBe(1);
   await pushed(page, request, "RSSI");
   return reads;
