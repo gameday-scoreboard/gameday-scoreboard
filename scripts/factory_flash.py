@@ -30,14 +30,17 @@ Run it with the ESPHome venv's python, which has esptool and pyserial:
 --release downloads the factory image from the GitHub release once and keeps
 it in factory/firmware/. The version and pinout are read from the image
 itself, and an image built for another pinout is refused, as is a Waveshare
-image built before the storage area (--old-map flashes one anyway). --dry-run prints
-the esptool commands with a made-up MAC instead of talking to a board.
+image built before the storage area (--old-map flashes one anyway, but firmware
+that old doesn't report its size, so the boot check refuses it a label).
+--dry-run prints the esptool commands with a made-up MAC instead of talking to
+a board.
 
 Leave out --port for a batch. Each controller has its own USB serial number,
 so Windows gives every one a new COM port, and the script finds it each time.
 """
 
 import argparse
+import contextlib
 import csv
 import datetime
 import hashlib
@@ -81,7 +84,8 @@ QC_FLAG_KEY = "qc_pending"
 # (components/panel_layout, BUILT_KEY and panel_shape::shape_byte). Change both together.
 BUILT_SHAPE_KEY = "built_shape"
 # The sizes the firmware drives, in 64x64 modules: (across, down).
-SHAPES = {"64x64": (1, 1), "128x64": (2, 1), "256x64": (4, 1), "128x128": (2, 2)}
+SHAPES = {"64x64": (1, 1), "128x64": (2, 1), "192x64": (3, 1), "256x64": (4, 1),
+          "128x128": (2, 2)}
 NVS_PAGE_SIZE = 0x1000
 
 
@@ -302,7 +306,7 @@ def pick_port():
 QC_START_GRACE_S = 10
 
 
-def watch_boot(port, seconds, want_qc, press_wait=0, button="button"):
+def watch_boot(port, seconds, want_qc, press_wait=0, button="button", want_shape=None):
     """(version, qc, pressed, shape) from the boot log: the version the firmware
     logs, or None if it isn't seen in time, whether QC mode started from the
     flag, whether the QC button press cleared it, and the built-as shape QC
@@ -314,6 +318,7 @@ def watch_boot(port, seconds, want_qc, press_wait=0, button="button"):
     dumps the config after setup, so on real boards QC is usually first. If
     the version comes first, wait up to QC_START_GRACE_S more for QC. With
     press_wait, keep reading that long after QC starts for the operator's press.
+    A size other than want_shape can't pass, so it ends that wait at once.
     """
     import serial
 
@@ -339,6 +344,9 @@ def watch_boot(port, seconds, want_qc, press_wait=0, button="button"):
                     if m:
                         qc = True
                         shape = m.group(1)
+                        if want_shape and shape != want_shape:
+                            press_wait = 0
+                            deadline = min(deadline, time.monotonic() + QC_START_GRACE_S)
                         if press_wait:
                             print(f"  QC is on the panel. Check red, green, blue and white, then press the "
                                   f"{button} (waiting {press_wait} s).")
@@ -444,31 +452,35 @@ def flash_one(args, image, image_sha, version, out, qc_flag):
     if args.boot_check > 0 and not args.dry_run:
         press_wait = args.qc_wait if qc_flag else 0
         seen, qc, pressed, shape = watch_boot(port, args.boot_check, bool(qc_flag), press_wait,
-                                              QC_BUTTON[args.variant])
+                                              QC_BUTTON[args.variant], args.shape)
+        size = f", built as {shape}" if shape else ""
         if seen is None:
-            row["boot_log"] = "not seen"
-            print("  Boot log: no version line seen. Check the panel lights up.")
+            row["boot_log"] = "not seen" + (" QC" if qc else "") + (f" {shape}" if shape else "")
+            print("  Boot log: no version line seen" + (", QC mode on" if qc else "") + size
+                  + ". Check the panel lights up.")
         else:
             row["boot_log"] = seen + (" QC" if qc else "") + (f" {shape}" if shape else "")
-            print(f"  Boot log: firmware {seen}" + (", QC mode on" if qc else "")
-                  + (f", built as {shape}" if shape else ""))
+            print(f"  Boot log: firmware {seen}" + (", QC mode on" if qc else "") + size)
             if qc_flag and not qc:
                 print("  No QC line in the boot log. Check the panel is cycling red, green, blue, white.")
             if version and seen != version:
                 row["result"] = "wrong version"
                 save(log_path, lambda: append_log(log_path, row))
                 raise RuntimeError(f"{name} runs firmware {seen}, expected {version}. No label printed.")
-            if qc and shape != args.shape:
-                row["result"] = "wrong shape"
-                save(log_path, lambda: append_log(log_path, row))
-                said = f"says it is built as {shape}" if shape else "doesn't say what size it is built as (firmware too old?)"
-                raise RuntimeError(f"{name} {said}, expected {args.shape}. Factory Reset would bring it back "
-                                   "at the wrong size. Flash it again. No label printed.")
+        # Outside the version check: a missed version line must not let a wrong size through.
+        if qc and shape != args.shape:
+            row["result"] = "wrong shape"
+            save(log_path, lambda: append_log(log_path, row))
+            if shape:
+                raise RuntimeError(f"{name} says it is built as {shape}, expected {args.shape}. Factory Reset "
+                                   "would bring it back at the wrong size. Flash it again. No label printed.")
+            raise RuntimeError(f"{name} doesn't say what size it is built as: this firmware is too old to. "
+                               "Flash it with a newer release. No label printed.")
         if press_wait and not qc:
             row["result"] = "no QC"
             save(log_path, lambda: append_log(log_path, row))
             raise RuntimeError(f"QC never started on {name}, so it wasn't checked. Run it again, or pass "
-                               "--qc-wait 0 to label without the check. No label printed.")
+                               "--qc-wait 0 to label without the check, its size not read back. No label printed.")
         if press_wait:
             if not pressed:
                 row["result"] = "no QC press"
@@ -561,6 +573,7 @@ def selftest():
     # The third entry is built_shape; its value byte sits 24 bytes in.
     assert page[0x80 + 8:0x80 + 19] == b"built_shape" and page[0x80 + 24] == 0x21
     assert qc_flag_page("64x64")[0x80 + 24] == 0x11
+    assert qc_flag_page("192x64")[0x80 + 24] == 0x31
     assert qc_flag_page("256x64")[0x80 + 24] == 0x41
     assert qc_flag_page("128x128")[0x80 + 24] == 0x22
     # Without the third entry, the same code gives the page nvs_partition_gen wrote for the flag alone.
@@ -606,6 +619,30 @@ def selftest():
     fake.SerialException = OSError
     real_serial = sys.modules.get("serial")
     sys.modules["serial"] = fake
+
+    def flash_unit(script, qc_wait=1):
+        """(result, boot log column, label written) of flash_one on a board whose boot log is script."""
+        global run, ask_colors
+        real_run, real_ask = run, ask_colors
+        run, ask_colors = (lambda cmd, dry_run: s3), (lambda: True)
+        FakeSerial.script = list(script)
+        try:
+            with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):
+                out = Path(d)
+                args = argparse.Namespace(dry_run=False, port="COM7", no_erase=False, variant="waveshare",
+                                          baud=460800, boot_check=1, qc_wait=qc_wait, shape="128x64", print_cmd=None)
+                try:
+                    flash_one(args, Path("x.factory.bin"), "0" * 64, "1.5.5", out, (0xF90000, out / "qc_flag.bin"))
+                    failed = False
+                except RuntimeError:
+                    failed = True
+                row = read_log(out / "log.csv")[-1]
+                label = (out / "labels" / "gameday-2f6a70.svg").exists()
+                assert failed != label
+                return row["result"], row["boot_log"], label
+        finally:
+            run, ask_colors = real_run, real_ask
+
     boot = ["[I][app:100]: Project Game Day.Scoreboard version 1.5.5\n",
             "\x1b[0;32m[I][qc:058]: QC mode on (factory flag), built as 128x64\x1b[0m\n"]
     try:
@@ -633,6 +670,24 @@ def selftest():
         try:
             FakeSerial.script = [boot[1], boot[0]] + [""] * 30 + ["[I][qc:193]: Factory flag cleared\n"]
             assert watch_boot("COM7", 5, True, press_wait=5) == ("1.5.5", True, True, "128x64")
+
+            # Whole units, from the flash to the label, against scripted logs.
+            press = "[I][qc:193]: Factory flag cleared\n"
+            assert flash_unit([boot[1], boot[0], press]) == ("ok", "1.5.5 QC 128x64 pressed", True)
+            assert flash_unit([boot[1], press]) == ("ok", "not seen QC 128x64 pressed", True)
+            wrong = boot[1].replace("128x64", "64x64")
+            assert flash_unit([wrong, boot[0], press]) == ("wrong shape", "1.5.5 QC 64x64", False)
+            # The version line missed, the size still counts, with or without the wait for the press.
+            assert flash_unit([wrong, press]) == ("wrong shape", "not seen QC 64x64", False)
+            assert flash_unit([wrong], qc_wait=0) == ("wrong shape", "not seen QC 64x64", False)
+            # Firmware that logs no size: refused at once, not after the two minutes for the press.
+            none = "[I][qc:066]: QC mode on (factory flag)\n"
+            began = time.monotonic()
+            assert flash_unit([none, boot[0]], qc_wait=120) == ("wrong shape", "1.5.5 QC", False)
+            assert time.monotonic() - began < 60
+            assert flash_unit([boot[0], press]) == ("no QC", "1.5.5", False)
+            assert flash_unit(["[I][app:100]: Project Game Day.Scoreboard version 1.5.4\n", boot[1], press]) == (
+                "wrong version", "1.5.4 QC 128x64", False)
         finally:
             QC_START_GRACE_S = grace
     finally:
@@ -701,7 +756,8 @@ def main():
                     "(default 128x64, one 128x64 panel or two 64x64 side by side)")
     ap.add_argument("--no-erase", action="store_true", help="skip the full erase (keeps old settings)")
     ap.add_argument("--old-map", action="store_true",
-                    help="flash a Waveshare image built before the storage area (refused without this)")
+                    help="flash a Waveshare image built before the storage area (refused without this). "
+                    "Firmware that old doesn't report its size, so the unit gets no label")
     ap.add_argument("--boot-check", type=int, default=20, metavar="SECONDS",
                     help="watch the boot log this long for the firmware version, 0 to skip")
     ap.add_argument("--qc-wait", type=int, default=120, metavar="SECONDS",
@@ -750,7 +806,7 @@ def main():
         # A unit flashed over USB keeps this table for good: updates over Wi-Fi write only the app.
         if args.variant == "waveshare" and not has_storage(data) and not args.old_map:
             print(f"{image}: built before the Waveshare storage area, so this unit would ship without it. "
-                  "Use a newer release, or pass --old-map to flash it anyway.", file=sys.stderr)
+                  "Use a newer release, or pass --old-map to flash it anyway, with no label.", file=sys.stderr)
             return 1
         image_sha = hashlib.sha256(data).hexdigest()
         print(f"Image {image} ({len(data)} bytes, {built_for or 'unknown pinout'} "
