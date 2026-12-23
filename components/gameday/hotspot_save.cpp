@@ -34,7 +34,7 @@ static const char *const TAG = "gameday";
 // Whether the request came in on the hotspot. Told by the panel's own address
 // on the connection, not by the phone's: some home routers hand out
 // 192.168.4.x too, but the panel is never the hotspot's .1 there.
-static bool on_hotspot(httpd_req_t *req) {
+bool on_hotspot(httpd_req_t *req) {
   sockaddr_storage local{};
   socklen_t len = sizeof(local);
   if (getsockname(httpd_req_to_sockfd(req), reinterpret_cast<sockaddr *>(&local), &len) != 0)
@@ -125,7 +125,7 @@ class HotspotHandler : public AsyncWebHandler {
 };
 
 // Called as the components are configured, before any setup, so it is first
-// in the web server's list.
+// in the web server's list after the site guard.
 void GamedayComponent::add_hotspot_handler_() {
   this->base_->add_handler_without_auth(new HotspotHandler(this));  // NOLINT(cppcoreguidelines-owning-memory)
 }
