@@ -1483,6 +1483,8 @@ bool parse_golf(TInput &input, League league, const uint32_t *fav_ids, size_t fa
 }
 
 // Games that have not started yet, in the order ESPN lists them (by date).
+// False, with out left as it was, when the document does not parse or has no
+// list of games (an error in its place).
 template<typename TInput>
 bool parse_upcoming(TInput &input, uint32_t our_team_id, size_t max, std::vector<Upcoming> &out) {
   JsonDocument filter(detail::json_allocator());
@@ -1490,7 +1492,7 @@ bool parse_upcoming(TInput &input, uint32_t our_team_id, size_t max, std::vector
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                               DeserializationOption::NestingLimit(40));
-  if (err)
+  if (err || !doc["events"].is<JsonArrayConst>())
     return false;
   out.clear();
   for (JsonObjectConst ev : doc["events"].as<JsonArrayConst>()) {
