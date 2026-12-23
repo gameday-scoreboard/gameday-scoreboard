@@ -5908,16 +5908,17 @@ const settled = async (page) => {
   await page.evaluate((m) => { fetch(m).catch(() => {}); }, mark);
   await seen;
 };
-// Opens the page and stops its clock once the first read is in and the
-// stream has listed every entity (an RSSI update, which reads nothing,
-// comes after the list).
+// Opens the page with its clock stopped, so a slow machine's opening never
+// reaches the 15 s poll, and waits until the first read is in and the stream
+// has listed every entity (an RSSI update, which reads nothing, comes after
+// the list).
 const openCounted = async (page, request) => {
   await counted(page);
   await page.clock.install();
+  await stopClock(page);
   const reads = stateReads(page);
   await page.goto("/");
   await expect(page.locator("#gstate")).toHaveText("UPCOMING");
-  await stopClock(page);
   await expect.poll(() => pageCount(page, "stateRead")).toBe(1);
   await pushed(page, request, "RSSI");
   return reads;
