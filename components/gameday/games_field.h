@@ -3,6 +3,8 @@
 // Every field, a look for two or four games on one screen (games_board.h has
 // Hot seat, the first): every game the same size, each over the ground it is
 // played on (games_ground.h), so where the ball is reads at a glance.
+// More than two games on 128x64 are a plain line each: a quarter of that screen
+// was too small for a field.
 //
 // Pure, as games_board.h is (tests/test_games_board.cpp).
 #pragma once
@@ -80,6 +82,59 @@ inline void games_field_bar(GamesCanvas &c, const Spot &g, const GamesColors &co
     games_text(c, m, 8, g.note, g.threat ? kGamesNear : kGamesGold, GamesFont::F8);
 }
 
+// A line 15 tall: each side's letters on its color at its end, the scores
+// inside them, and the quarter over the clock in the middle, with who has the
+// ball or is at bat beside it.
+inline void games_line_one(GamesCanvas c, const Spot &g, uint32_t t) {
+  const GamesColors col = games_colors(g, 205);
+  const int m = c.w / 2, block = 27, at[2] = {38, c.w - 39};
+  const GamesFont small = GamesFont::F8;
+  const bool live = g.state == TileState::LIVE;
+  if (g.hit >= 0 && g.word[0] != '\0' && g.hit_ms < kGamesRowShowMs) {
+    // The scoring side takes its line
+    const SpotSide &s = g.side[g.hit];
+    games_flood(c, g, games_lift(s.rgb, s.alt, 235), 350, 0);
+    if (g.hit_ms <= 300)
+      return;
+    char said[20];
+    snprintf(said, sizeof(said), "%.4s %s", s.abbr, g.word);
+    games_text(c, m, 2, said, kGamesWhite, GamesFont::F12, GAMES_BOLD | GAMES_SHADOW);
+    return;
+  }
+  for (int i = 0; i < 2; i++) {
+    const uint32_t back = games_dim(col.side[i], games_lost(g, i) ? 120 : 256);
+    char abbr[5];  // four letters fit
+    snprintf(abbr, sizeof(abbr), "%.4s", g.side[i].abbr);
+    c.fill(i == 0 ? 0 : c.w - block, 0, block, c.h, back);
+    games_text(c, i == 0 ? block / 2 : c.w - 1 - block / 2, 2, abbr, games_dark_ink(back) ? 0 : kGamesWhite, GamesFont::F12);
+    if (g.state != TileState::PRE)
+      games_number(c, at[i], 1, g.side[i].score, {8, 13, 2, 2, 0}, games_score_rgb(g, i, t), false);
+  }
+  char clock[sizeof(g.clock)];
+  snprintf(clock, sizeof(clock), "%s", g.clock);
+  if (char *more = strchr(clock, '+'))  // "90'+12'" is too wide
+    more[1] = '\0';
+  const uint32_t lit = live && g.threat ? kGamesNear : live ? kGamesGold : kGamesSoft;
+  if (g.state == TileState::FINAL) {
+    games_text(c, m, g.when[0] != '\0' ? 0 : 4, clock, kGamesSoft, small);
+    games_text(c, m, 8, g.when, kGamesSoft, small);
+    return;
+  }
+  games_text(c, m, 0, g.when, lit, small);
+  games_text(c, m, g.when[0] != '\0' ? 8 : 4, clock, kGamesWhite, small);
+  if (live && g.poss >= 0) {
+    const int off = games_text_w(g.when[0] != '\0' ? g.when : clock, small) / 2 + 3;
+    games_arrow(c, m + (g.poss == 0 ? -off : off), g.when[0] != '\0' ? 3 : 7, g.poss == 0 ? -1 : 1, 4, lit);
+  }
+}
+
+inline void games_lines(GamesCanvas &c, const GamesIn &in) {
+  c.fill(0, 0, c.w, c.h, 0);
+  const int top = (c.h - in.n * 16) / 2;
+  for (int i = 0; i < in.n; i++)
+    games_line_one(c.tile(0, top + i * 16, c.w, 15), in.spot[in.order[i]], in.t);
+}
+
 inline void games_field_tile(GamesCanvas c, const Spot &g, uint32_t t) {
   const GamesColors col = games_colors(g, 215);
   if (c.h < 50)
@@ -91,7 +146,12 @@ inline void games_field_tile(GamesCanvas c, const Spot &g, uint32_t t) {
 
 }  // namespace detail
 
-inline void games_field_draw(GamesCanvas &c, const GamesIn &in) { games_grid(c, in, detail::games_field_tile); }
+inline void games_field_draw(GamesCanvas &c, const GamesIn &in) {
+  if (in.n > 2 && !games_both_big(c.w, c.h))
+    detail::games_lines(c, in);
+  else
+    games_grid(c, in, detail::games_field_tile);
+}
 
 }  // namespace espn
 

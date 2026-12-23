@@ -145,9 +145,9 @@ static void test_places() {
   struct Box {
     int x, y, w, h;
   };
-  const Box big[] = {{}, {0, 0, 127, 64}, {0, 0, 128, 64}};
-  const Box row[] = {{}, {129, 0, 127, 20}, {0, 65, 128, 20}};
-  for (int z = 1; z < 3; z++) {  // 128x64 has lines (test_lines)
+  const Box big[] = {{0, 0, 79, 64}, {0, 0, 127, 64}, {0, 0, 128, 64}};
+  const Box row[] = {{80, 0, 48, 20}, {129, 0, 127, 20}, {0, 65, 128, 20}};
+  for (int z = 0; z < 3; z++) {
     GamesIn in;
     in.spot = s;
     in.n = 4;
@@ -197,7 +197,7 @@ static void test_even_places() {
   struct Even {
     int w, h, n, cols;
   };
-  const Even all[] = {{128, 64, 2, 1}, {128, 64, 4, 1}, {256, 64, 2, 2}, {256, 64, 4, 2}, {128, 128, 2, 1}, {128, 128, 4, 1}};
+  const Even all[] = {{128, 64, 2, 1}, {128, 64, 4, 2}, {256, 64, 2, 2}, {256, 64, 4, 2}, {128, 128, 2, 1}, {128, 128, 4, 1}};
   for (const Even &e : all)
     for (int look = 1; look < 3; look++)
       for (int red = 0; red < e.n; red++) {
@@ -213,9 +213,11 @@ static void test_even_places() {
         Screen a(e.w, e.h);
         GamesCanvas c = a.canvas();
         kLooks[look](c, in);
-        const int w = e.w / e.cols, h = e.h / (e.n / e.cols);
+        // Every field's four on 128x64 are lines (test_lines)
+        const int cols = look == 2 && e.w == 128 && e.h == 64 ? 1 : e.cols;
+        const int w = e.w / cols, h = e.h / (e.n / cols);
         for (int i = 0; i < e.n; i++) {
-          const int n = a.mostly(0, i % e.cols * w, i / e.cols * h, w, h);
+          const int n = a.mostly(0, i % cols * w, i / cols * h, w, h);
           CHECK(i == red ? n > w * h / 20 : n == 0);
         }
       }
@@ -421,11 +423,8 @@ static void test_field_clock_clear() {
         }
 }
 
-// More than two games on 128x64 are a line each, the same in every look and in
-// the middle of a trade.
+// Every field's three or four games on 128x64 are a line each.
 static void test_lines() {
-  CHECK(games_as_lines(128, 64, 3) && games_as_lines(128, 64, 4) && !games_as_lines(128, 64, 2));
-  CHECK(!games_as_lines(256, 64, 4) && !games_as_lines(128, 128, 4));
   for (int n = 3; n <= 4; n++) {
     const int top = n == 4 ? 0 : 8;  // three sit in the middle
     for (int red = 0; red < n; red++) {
@@ -435,26 +434,19 @@ static void test_lines() {
       GamesIn in;
       in.spot = s;
       in.n = (uint8_t) n;
-      in.traded_ms = 200;
-      in.was = {1, 0, 2, 3};
-      std::vector<uint16_t> first;
-      for (Draw look : kLooks) {
-        Screen a(128, 64);
-        GamesCanvas c = a.canvas();
-        look(c, in);
-        CHECK(first.empty() || first == a.px);
-        first = a.px;
-        for (int i = 0; i < n; i++) {
-          const int y = top + i * 16;
-          // Both ends of its line are its color, and the line under it black
-          const int left = a.mostly(i == red ? 0 : 2, 0, y, 27, 15), right = a.mostly(i == red ? 0 : 2, 101, y, 27, 15);
-          CHECK(left > 27 * 15 / 2 && right > 27 * 15 / 2);
-          CHECK(a.mostly(i == red ? 2 : 0, 0, y, 128, 15) == 0);
-          bool black = true;
-          for (int x = 0; x < 128; x++)
-            black = black && a.at(x, y + 15) == 0;
-          CHECK(black);
-        }
+      Screen a(128, 64);
+      GamesCanvas c = a.canvas();
+      games_field_draw(c, in);
+      for (int i = 0; i < n; i++) {
+        const int y = top + i * 16;
+        // Both ends of its line are its color, and the line under it black
+        const int left = a.mostly(i == red ? 0 : 2, 0, y, 27, 15), right = a.mostly(i == red ? 0 : 2, 101, y, 27, 15);
+        CHECK(left > 27 * 15 / 2 && right > 27 * 15 / 2);
+        CHECK(a.mostly(i == red ? 2 : 0, 0, y, 128, 15) == 0);
+        bool black = true;
+        for (int x = 0; x < 128; x++)
+          black = black && a.at(x, y + 15) == 0;
+        CHECK(black);
       }
     }
   }
@@ -470,7 +462,7 @@ static void test_line_words() {
     in.n = 4;
     Screen a(128, 64);
     GamesCanvas c = a.canvas();
-    games_board_draw(c, in);
+    games_field_draw(c, in);
     return a;
   };
   auto lit = [](const Screen &a, int x0, int x1) {
