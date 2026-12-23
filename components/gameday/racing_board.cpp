@@ -5,7 +5,7 @@
 // (gameday.cpp), and sport_up.cpp puts the page up for it.
 #include "gameday.h"
 
-#if GD_NASCAR
+#if LEAGUE_NASCAR()
 
 #include <algorithm>
 #include <ctime>
@@ -160,4 +160,4 @@ void GamedayComponent::nascar_state_(JsonDocument &doc) const {
 #pragma GCC pop_options
 #endif
 
-#endif  // GD_NASCAR
+#endif  // LEAGUE_NASCAR()

@@ -48,6 +48,7 @@
 #include "auto_update.h"
 #include "espn_parse.h"
 #include "fx_playlists.h"
+#include "league_switches.h"
 #include "playlists.h"
 #include "scroll_speed.h"
 #include "set_request.h"
@@ -81,7 +82,7 @@ inline SettingType setting_type(const char *k) {
                                       "msgurl", "nightstart", "nightend", "nick", "cdname", "cddate", "hook",
                                       "sport", "livesp", "town", "after", "records", "teamup", "remote1", "remote2", "remote3", "remote4", "flrx",
                                       "f1scenes", "f1driver", "golfscenes", "leaderboards", "big", "ufccards", "ufcfighters",
-#if GD_NASCAR
+#if LEAGUE_NASCAR()
                                       "nascardriver",
 #endif
                                      };
@@ -158,7 +159,7 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
                                       "msg",      "msgurl",   "msgevery", "autoupd",     "beta",
                                       "lists",    "list",     "sport",    "hook",       "pregame",  "remote1",  "remote2",  "remote3",  "remote4",
                                       "fxlists",  "big",      "serpentine",
-#if GD_NASCAR
+#if LEAGUE_NASCAR()
                                       "nascardriver",
 #endif
                                      };

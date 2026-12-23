@@ -376,7 +376,7 @@ int main() {
       return parse_f1_stat(json, x);
     });
   }
-#if GD_NASCAR
+#if LEAGUE_NASCAR()
   // The same page's NASCAR reads (racing_board.h; fixtures/nascar/README.md):
   // three races with their entries, a round's order of 45 cars, the points.
   {

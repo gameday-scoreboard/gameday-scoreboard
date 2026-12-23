@@ -19,10 +19,11 @@
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
+#include "league_switches.h"
 #include "racing.h"
 #include "racing_big.h"
 
-#if GD_NASCAR
+#if LEAGUE_NASCAR()
 
 #include <string>
 
@@ -584,4 +585,4 @@ inline F1Screen board_page_draw(F1Frame &f, F1PageIn in, const BoardIn &b, uint3
 #pragma GCC pop_options
 #endif
 
-#endif  // GD_NASCAR
+#endif  // LEAGUE_NASCAR()

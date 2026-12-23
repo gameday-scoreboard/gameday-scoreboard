@@ -12,6 +12,7 @@
 #include <cstdint>
 
 #include "golf.h"
+#include "league_switches.h"
 #include "racing.h"
 #include "score_strip.h"
 #include "ufc.h"
@@ -36,7 +37,7 @@ inline const char *sport_up_word(SportUp s) {
       return "UFC";
     case SportUp::GAMES:
       return "the games";
-#if GD_NASCAR
+#if LEAGUE_NASCAR()
     case SportUp::NASCAR:
       return "NASCAR";
 #endif

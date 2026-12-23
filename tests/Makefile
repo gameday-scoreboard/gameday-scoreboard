@@ -238,15 +238,11 @@ build/test_racing: test_racing.cpp build/miniz.o $(PARSER_OBJS) $(wildcard ../co
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_racing.cpp $(PARSER_OBJS) build/miniz.o -o $@ $(LDFLAGS)
 
-# The board for a series with the order alone (racing_board.h), with NASCAR
-# built in. The parsers are compiled again for it, since F1's sizes grow too.
-NASCAR_OBJS = build/obj/espn_parse_nascar.o $(filter-out build/obj/espn_parse.o,$(PARSER_OBJS))
-build/obj/espn_parse_nascar.o: ../components/gameday/espn_parse.cpp $(OBJ_DEPS)
-	@mkdir -p build/obj
-	$(CXX) $(CXXFLAGS) -DGD_NASCAR=1 -c $< -o $@
-build/test_nascar: test_nascar.cpp build/miniz.o $(NASCAR_OBJS) $(wildcard ../components/gameday/*.h)
+# The board for a series with the order alone (racing_board.h), empty while
+# NASCAR is off (league_switches.h).
+build/test_nascar: test_nascar.cpp build/miniz.o $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) -DGD_NASCAR=1 test_nascar.cpp $(NASCAR_OBJS) build/miniz.o -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) test_nascar.cpp $(PARSER_OBJS) build/miniz.o -o $@ $(LDFLAGS)
 
 # Each Grand Prix's own outline on the track map (f1_circuits.h): picked by
 # the weekend's circuit id, one closed loop in its box at both widths.

@@ -37,6 +37,7 @@
 
 #include "espn_parse.h"
 #include "in_place.h"
+#include "league_switches.h"
 #include "racing_settings.h"
 #include "weather.h"
 
@@ -51,12 +52,8 @@ namespace espn {
 // ---- Sizes and timing ------------------------------------------------------
 
 // A series whose feed has the running order alone gets a board of its own
-// (racing_board.h). 0 leaves NASCAR out of the build, and every size below as
-// F1 needs it.
-#ifndef GD_NASCAR
-#define GD_NASCAR 0
-#endif
-inline constexpr bool kRacingBoards = GD_NASCAR != 0;
+// (racing_board.h). With none switched on, every size below is as F1 needs it.
+inline constexpr bool kRacingBoards = LEAGUE_NASCAR();
 
 // 22 on F1's 2026 grid; the 2026 Daytona 500 listed 45
 constexpr uint8_t kF1Cars = kRacingBoards ? 48 : 24;
@@ -159,7 +156,7 @@ struct F1Session {
   F1Kind kind{F1Kind::OTHER};
   F1State state{F1State::PRE};
   char abbr[8]{};  // ESPN's "FP1", "Qual", "Race", for the page: f1_session_word
-#if GD_NASCAR
+#if LEAGUE_NASCAR()
   bool day_only{false};     // ESPN has the race's day but no time yet: start is midday on it
   uint16_t ended_min{0};    // minutes past start when the race was first seen over, 0 for not seen
   char name[kF1NameMax]{};  // "DAYTONA 500"
@@ -1137,7 +1134,7 @@ inline void f1_direct(F1Director &d, F1Race &r, uint8_t scenes, bool moments, in
 
 // Whether ESPN says what time a session starts.
 inline bool f1_timed(const F1Session &s) {
-#if GD_NASCAR
+#if LEAGUE_NASCAR()
   if (s.day_only)
     return false;
 #endif
@@ -1147,7 +1144,7 @@ inline bool f1_timed(const F1Session &s) {
 // How long after its start a session's result stays up. A race seen to end
 // counts from then: one that rain stopped for hours ends late.
 inline int64_t f1_result_s(const F1Weekend &w, [[maybe_unused]] const F1Session &s) {
-#if GD_NASCAR
+#if LEAGUE_NASCAR()
   if (s.ended_min != 0)
     return (int64_t) s.ended_min * 60 + kF1AfterS;
 #endif

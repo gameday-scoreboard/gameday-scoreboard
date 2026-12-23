@@ -170,7 +170,7 @@ void GamedayComponent::sport_tick_() {
     const uint32_t held = this->ufc_held_();
     const bool ufc = this->ufc_follows_() && (live ? ::espn::ufc_any_on(this->ufc_.card, held)
                                                    : ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held));
-#if GD_NASCAR
+#if LEAGUE_NASCAR()
     const bool nascar = ::espn::f1_on_for(this->nascar_.week, t, this->nascar_follows_());
 #else
     constexpr bool nascar = false;

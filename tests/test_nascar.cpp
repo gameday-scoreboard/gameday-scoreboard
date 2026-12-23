@@ -1,7 +1,6 @@
 // The board for a racing series whose feed has the order alone
 // (racing_board.h), on NASCAR documents recorded in October to December 2026
-// (fixtures/nascar/README.md), the Talladega race replayed from them. Built
-// with GD_NASCAR=1, which no build an owner installs has.
+// (fixtures/nascar/README.md), the Talladega race replayed from them.
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -11,11 +10,14 @@
 #include <string>
 #include <vector>
 
+#include "league_switches.h"
 #include "miniz.h"
 #include "racing_board.h"
 #include "set_request.h"
 #include "settings_doc.h"
 #include "sport_turn.h"
+
+#if LEAGUE_NASCAR()
 
 using namespace espn;
 
@@ -620,3 +622,12 @@ int main() {
   printf("test_nascar: %d checks, %d failures\n", checks, failures);
   return failures != 0;
 }
+
+#else
+
+int main() {
+  printf("test_nascar: NASCAR is off in this build\n");
+  return 0;
+}
+
+#endif  // LEAGUE_NASCAR()

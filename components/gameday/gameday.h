@@ -778,7 +778,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   }
   // The F1 page is up on a lit screen, picked or put up by the Scoreboard
   // (pages/f1.yaml draws it only then).
-#if GD_NASCAR
+#if LEAGUE_NASCAR()
   bool f1_up() const { return this->f1_data_.on || this->nascar_.on; }
 #else
   bool f1_up() const { return this->f1_data_.on; }
@@ -1832,7 +1832,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   std::atomic<uint64_t> f1_bytes_{0};
   // Each works on one series' data; which one is its weekend's `series`.
   void f1_tick_(F1Data &d, ::espn::SportUp page);  // from loop(): whether the page is up, and Director
-#if GD_NASCAR
+#if LEAGUE_NASCAR()
   // NASCAR on the same page as a board (racing_board.h, racing_board.cpp):
   // its race is an F1Data like F1's, with what the board adds.
   struct BoardData : F1Data {
@@ -2601,7 +2601,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t f1_ms{0};                 // how long the round's reads took
     uint8_t f1_conns{0};               // connections the round opened (1 when every read rode the first)
     uint32_t f1_cut{0};                // the driver whose statistics reply was cut off, 0 = none
-#if GD_NASCAR
+#if LEAGUE_NASCAR()
     uint32_t board_follow{0};  // the followed driver, read past the points' first twelve
     ::espn::BoardPoints board_points;
     bool board_points_ok{false};

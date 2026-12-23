@@ -380,7 +380,7 @@ bool parse_f1_weekend_from(WxSource &input, int64_t now, F1Weekend &out, const R
 bool parse_f1_order_from(WxSource &input, F1Order &out) { return parse_f1_order(input, out); }
 bool parse_f1_status_from(WxSource &input, F1Status &out) { return parse_f1_status(input, out); }
 bool parse_f1_stat_from(WxSource &input, F1Stat &out) { return parse_f1_stat(input, out); }
-#if GD_NASCAR
+#if LEAGUE_NASCAR()
 bool parse_board_races_from(WxSource &input, int64_t now, F1Weekend &out, const RacingSeries &series) {
   return parse_board_races(input, now, out, series);
 }
