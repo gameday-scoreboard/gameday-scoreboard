@@ -230,7 +230,7 @@ test("every page's own address opens it, however late the panel answers", async 
   for (const id of ["night", "health", "pictures"]) {
     await page.goto("/#" + id);
     await page.reload();
-    await expect(page.locator("#hostname")).not.toBeEmpty();
+    await page.waitForFunction(() => document.querySelector("#hostname").textContent);
     await expect(page.locator("#pageBody > .card:not([hidden])").first()).toBeVisible();
     await expect(page).toHaveURL(new RegExp("#" + id + "$"));
   }
@@ -248,4 +248,20 @@ test("a panel that is off says so on Home, whatever game it would show", async (
   await expect(page.locator("#tA")).toBeVisible();
   await expect(page.locator("#pageView")).toBeHidden();
   await expect(page.locator(".c-power label")).toHaveText("Panel on");
+});
+
+test("leaving the scorekeeper with a game on lands on it, at the top of Home", async ({ page, request }) => {
+  await reset(request, {});
+  await page.goto("/");
+  await page.locator("#keepOpen").scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, 500));
+  await page.locator("#keepOpen").click();
+  const keeper = page.locator("#keeper");
+  await keeper.getByRole("button", { name: /^Cornhole/ }).click();
+  await keeper.getByRole("button", { name: "Start the game" }).click();
+  await expect(page.locator("#kTitle")).toContainText("Round 1");
+  await page.goBack();
+  await expect(keeper).toBeHidden();
+  await expect(page.locator("#keepOpen")).toHaveText(/^Back to your game, 0 to 0/);
+  await expect(page.locator("#keepOpen")).toBeInViewport();
 });

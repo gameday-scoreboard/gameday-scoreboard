@@ -4736,6 +4736,11 @@ const homeColleges = (state) => {
     keepFix = keepSet = null;
     $("#keeper").hidden = true;
     document.body.classList.remove("keeping");
+    // A game left on is Home's first thing now, above where it was opened from.
+    if (K && K.on) {
+      scrolls.board = home.scrollTop = 0;
+      if (homeUp()) window.scrollTo(0, 0);
+    }
     if (location.hash === "#keep") {
       if (history.state && history.state.keep) history.back();
       else history.replaceState(null, "", location.pathname + location.search);

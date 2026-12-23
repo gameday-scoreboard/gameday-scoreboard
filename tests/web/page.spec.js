@@ -6307,6 +6307,7 @@ test("a town typed and not looked up yet outlasts a setting changed beside it an
   await reset(request, { wxon: true, town: "Coppell" });
   await page.locator("#ptGo").click();
   await expectSet(request, { town: "Dallas" });
+  await expect(page.locator("#ptPlace b")).toContainText("Dallas");  // the page has its answer
 
   // A town set somewhere else still shows
   await request.post("/gameday/set?town=Frisco");
