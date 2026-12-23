@@ -3,11 +3,13 @@
 const fs = require("fs");
 const path = require("path");
 const base = require("@playwright/test");
+const ways = require("./ways");
 const { expect } = base;
 
 // Off-device requests answer 404 here, and an uncaught page error fails the test.
 const test = base.test.extend({
   page: async ({ page, baseURL }, use) => {
+    ways.patch(page.locator("body"));
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.route((url) => url.origin !== new URL(baseURL).origin, (route) => route.fulfill({ status: 404, body: "" }));
@@ -22,48 +24,43 @@ const pic = (name, mimeType = "image/gif") => ({ name, mimeType, buffer: fs.read
 const reset = (request, library, state) => request.post("/_reset", { data: library === undefined ? { state } : { state, library } });
 const libDoc = async (request) => (await request.get("/gameday/library")).json();
 const libPosts = async (request) => (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/library");
-const tab = (page, name) => page.locator(`.tabbar [data-tab="${name}"]`).click();
+const tab = ways.tab;
 // The page shows the Pictures tab once the library has answered. A file
 // picked before that has no library to go in, so a test waits for the tab
 // after each load before it picks one.
-const libShown = (page) => expect(page.locator("#pane-pictures")).toBeVisible();
+const libShown = (page) => expect(page.locator("#pageBody #libCard")).toBeVisible();
 
-test("firmware without a library keeps the four-picture card and no Pictures tab", async ({ page, request }) => {
+test("firmware without a library keeps the four-picture card and no library on its page", async ({ page, request }) => {
   for (const library of [undefined, { present: false }]) {
     await reset(request, library);
     await page.goto("/");
-    await tab(page, "display");
+    await tab(page, "pictures");
     await expect(page.locator("#picCard")).toBeVisible();
-    await expect(page.locator("#tab-pictures")).toBeHidden();
-    await expect(page.locator("#pane-pictures")).toBeHidden();
+    await expect(page.locator("#libCard")).toBeHidden();
     // Factory reset erases the four-picture card's pictures with the settings, and a library that
     // didn't mount, so the warning shows here too.
     await tab(page, "device");
     await expect(page.locator(".dangercard .hint")).toContainText("Factory reset erases every setting, the saved networks and your pictures, so keep your own copies of those.");
   }
-  // An address that asks for the tab lands on Home.
+  // An address that asks for the pictures opens the same card.
   await page.goto("about:blank");
   await page.goto("/#pictures");
-  await expect(page.locator("#pane-board")).toBeVisible();
+  await expect(page.locator("#picCard")).toBeVisible();
 });
 
 test("an empty library: the tab, the space line, the first GIF and a still picture", async ({ page, request }) => {
   await reset(request, { present: true });
   await page.goto("/#pictures");
-  await expect(page.locator("#tab-pictures")).toBeVisible();
-  await expect(page.locator("#pane-pictures")).toBeVisible();
+  await libShown(page);
   // An empty library leaves the four-picture card in view: its pictures
   // still take turns until the library has one.
-  await tab(page, "display");
-  await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#picCard")).toBeVisible();
-  await tab(page, "pictures");
   await expect(page.locator("#libCount")).toHaveText("Yours (0)");
   await expect(page.locator("#libSpace")).toHaveText("0.0 MB of 11.5 MB used");
   await expect(page.locator("#libEmpty")).toBeVisible();
   await expect(page.locator("#libSelect")).toBeHidden();
   // The four-picture card's Show between games switch moves here with the pictures.
-  const sw = page.locator('#pane-pictures .cardsw[data-card="picture"] .sw');
+  const sw = page.locator('#libCard .cardsw[data-card="picture"] .sw');
   await expect(sw).toBeVisible();
   const was = await sw.getAttribute("aria-checked");
   await sw.click();
@@ -299,30 +296,18 @@ test("a panel that can't read its storage area's size says so instead of 0 MB", 
   await expect(page.locator(".libspace .meter")).toBeVisible();
 });
 
-test("the arrow keys skip the Pictures tab when the panel has no library", async ({ page, request }) => {
-  await reset(request);
-  await page.goto("/#teams");
-  await page.locator("#tab-teams").focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.locator("#tab-display")).toBeFocused();
-  await expect(page.locator("#pane-display")).toBeVisible();
-});
-
-test("the tabs put Pictures before Display, and Display's What plays when lists the library", async ({ page, request }) => {
+test("the Pictures page lists what plays when under the library", async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "Fireworks" }, { n: "Cheers" }] });
-  await page.goto("/");
-  await expect(page.locator(".tabbar [role=tab]:not([hidden])")).toHaveText(["Home", "Teams", "Pictures", "Display", "Device"]);
-  await tab(page, "display");
-  const when = page.locator("#whenGroup");
-  await expect(when).toBeVisible();
-  await expect(when.locator(".grouph")).toHaveText("What plays when");
+  await page.goto("/#pictures");
+  const when = page.locator("#whenCard");
+  await expect(when.locator("h2")).toHaveText("When your pictures show");
   await expect(when.locator("#whenList label")).toHaveText(/^Between games\s*Fireworks, Cheers$/);
-  // The pictures' switch is on the Pictures tab; off, the list says so.
+  // Open goes up to the pictures.
   await when.getByRole("button", { name: "Open" }).click();
-  await expect(page.locator("#pane-pictures")).toBeVisible();
-  await page.locator('#pane-pictures .cardsw[data-card="picture"] .sw').click();
-  await tab(page, "display");
-  await expect(when.locator("#whenList small")).toHaveText("Off: Fireworks, Cheers. Turn on Show between games on the Pictures tab.");
+  await expect(page.locator("#libGrid")).toBeInViewport();
+  // The pictures' switch is off: the list says so.
+  await page.locator('#libCard .cardsw[data-card="picture"] .sw').click();
+  await expect(when.locator("#whenList small")).toHaveText("Off: Fireworks, Cheers. Turn on Show between games above.");
   // One picture: Open brings up its sheet.
   await reset(request, { present: true, items: [{ n: "Fireworks" }] });
   await page.reload();
@@ -616,7 +601,7 @@ test("a clip the browser can't play, or one too big for the panel, says so and s
 const drop = (page, name, buffer) => page.evaluate(([name, b64]) => {
   const dt = new DataTransfer();
   dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], name, { type: "" }));
-  document.querySelector("#pane-pictures").dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+  document.querySelector("#libCard").dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
 }, [name, buffer.toString("base64")]);
 
 test("a video dropped with no type opens the clip sheet by its ending, and other untyped files still say why", async ({ page, request }) => {
@@ -639,22 +624,21 @@ test("a video dropped with no type opens the clip sheet by its ending, and other
   expect(await libPosts(request)).toHaveLength(0);
 });
 
-test("the library's pictures load only once the Pictures tab opens, each once", async ({ page, request }) => {
+test("the library's pictures load only once the Pictures page opens, each once", async ({ page, request }) => {
   const items = Array.from({ length: 40 }, (_, i) => ({ n: "P" + i }));
   await reset(request, { present: true, items });
   const files = [];
   page.on("request", (r) => { const id = new URL(r.url()).searchParams.get("file"); if (id) files.push(id); });
   await page.goto("/");
   // The library and the state have both answered.
-  await expect(page.locator("#tab-pictures")).toBeVisible();
-  await expect(page.locator("#libCount")).toHaveText("Yours (40)");
-  await expect(page.locator("#hostname")).not.toBeEmpty();
-  // Off the Pictures tab the grid has no picture in it, so nothing can ask for a file.
-  for (const name of ["teams", "display", "device", "board"]) {
+  await expect.poll(() => page.locator("#libCount").evaluate((n) => n.textContent)).toBe("Yours (40)");
+  await expect.poll(() => page.locator("#hostname").evaluate((n) => n.textContent)).not.toBe("");
+  // Off the Pictures page the grid has no picture in it, so nothing can ask for a file.
+  for (const name of ["teams", "settings", "cards", "home"]) {
     await tab(page, name);
-    await expect(page.locator("#libGrid img")).toHaveCount(0);
+    expect(await page.locator("#libGrid img").count()).toBe(0);
   }
-  expect(files, "picture files asked for before the Pictures tab opened").toEqual([]);
+  expect(files, "picture files asked for before the Pictures page opened").toEqual([]);
 
   await tab(page, "pictures");
   await expect(page.locator(".libtile")).toHaveCount(40);
@@ -668,7 +652,7 @@ test("the library's pictures load only once the Pictures tab opens, each once", 
   expect(new Set(files).size, "a picture file asked for twice").toBe(40);
 });
 
-test("the cards' link names the Pictures tab when the library answers after the state", async ({ page, request }) => {
+test("the cards' link opens the pictures, also when the library answers after the state", async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "One" }] });
   await request.post("/gameday/set", { form: { cards: "message:0,custom:0,picture:1" } });
   let release;
@@ -678,13 +662,11 @@ test("the cards' link names the Pictures tab when the library answers after the 
   await tab(page, "display");
   const go = page.locator("#cardList .also .linkbtn");
   await expect(page.locator("#cardList .also")).toContainText("Also taking turns: your pictures.");
-  await expect(go).toHaveText("Change them below");
   release();
-  await expect(page.locator("#tab-pictures")).toBeVisible();
-  await expect(go).toHaveText("Change them under Pictures");
+  await expect.poll(() => page.locator("#libCount").evaluate((n) => n.textContent)).toBe("Yours (1)");
   await go.click();
-  await expect(page.locator("#pane-pictures")).toBeVisible();
-  await expect(page.locator('#pane-pictures .cardsw[data-card="picture"]')).toBeVisible();
+  await libShown(page);
+  await expect(page.locator('#libCard .cardsw[data-card="picture"]')).toBeVisible();
 });
 
 // The panel's web server answers one request at a time (mock "serial"), so
@@ -699,7 +681,7 @@ test("on a panel that answers one at a time, a switch tapped at load is saved an
   try {
     await page.goto("/");
     await tab(page, "display");
-    const sw = page.locator('#pane-display .sw[data-set="play"]');
+    const sw = page.locator('.sw[data-set="play"]');
     await expect(sw).toBeVisible();
     const from = (await served(request)).length;
     await sw.click();

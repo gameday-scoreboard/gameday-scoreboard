@@ -44,7 +44,8 @@ routes with the response shapes from components/gameday/gameday.cpp:
                          Effects. fail "screen" is firmware
                          without it (404), "screen_starting" a panel that hasn't
                          started copying yet (409). The reset body's "screen", "256x64"
-                         or "128x128", draws a bigger panel's screen
+                         or "128x128", draws a bigger panel's screen. See
+                         MOCK_TEXT_BOARD for the Scoreboard's own picture
   GET  /gameday/panels   this panel's line and the other panels it has heard from
                          (components/gameday/panels_near.h panels_json): the reset
                          body's "panels", [{"name", "ip", "age"}], none by default.
@@ -593,6 +594,11 @@ STATE = copy.deepcopy(INITIAL)
 FAIL = set()
 # The /gameday/screen size: 128x64 unless the reset body asks for another layout.
 SCREEN = {"w": 128, "h": 64}
+# MOCK_TEXT_BOARD=1 (the page tests): the Scoreboard sends no picture unless the
+# reset body has "picture", so the page draws the game itself, as it does until
+# the first picture is in and with firmware that has none.
+TEXT_BOARD = os.environ.get("MOCK_TEXT_BOARD") == "1"
+PICTURE = [False]
 # The other panels this one has heard from, for GET /gameday/panels.
 PANELS = []
 # panels_near.h origin_at_home, near enough for the tests' addresses.
@@ -3194,6 +3200,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"drawn": "dark"})
             if entity("Select Page")["value"] == "Effects":
                 return self._json(200, {"drawn": "effects"})
+            if TEXT_BOARD and not PICTURE[0] and entity("Select Page")["value"] == "Scoreboard":
+                return self._json(409, {"error": "starting"})
             seq = str(int(time.time() * 2))
             if parse_qs(u.query).get("seq", [""])[0] == seq:
                 self.send_response(204)
@@ -3308,6 +3316,7 @@ class Handler(BaseHTTPRequestHandler):
             SERIAL["ms"] = SERIAL_MS_DEFAULT if serial is True else int(serial or 0)
             with CONNS_LOCK:
                 SERVED.clear()
+            PICTURE[0] = bool(body.get("picture"))
             SCREEN["w"], SCREEN["h"] = (int(n) for n in (body.get("screen") or "128x64").split("x"))
             REPORT.clear()
             REPORT.update(copy.deepcopy(REPORT_INITIAL))

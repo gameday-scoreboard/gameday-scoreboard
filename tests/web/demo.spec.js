@@ -1,11 +1,13 @@
 // The demo build's Demo card (firmware/web/demo.js, in bundle-demo.js)
 // against mock_device.py, which serves that bundle at /?demo.
 const base = require("@playwright/test");
+const ways = require("./ways");
 const { expect } = base;
 
 // Same isolation as page.spec.js: nothing off the mock, and page errors fail.
 const test = base.test.extend({
   page: async ({ page, baseURL }, use) => {
+    ways.patch(page.locator("body"));
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.route(

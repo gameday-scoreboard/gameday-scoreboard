@@ -3,6 +3,7 @@
 // are answered here, at addresses a home network uses, in the shape
 // panels_near.h writes.
 const base = require("@playwright/test");
+const ways = require("./ways");
 const { expect } = base;
 
 const PORT = Number(process.env.MOCK_PORT) || 8791;
@@ -14,6 +15,7 @@ const test = base.test.extend({
   net: async ({}, use) => use({}),
   asked: async ({}, use) => use([]),
   page: async ({ page, baseURL, net, asked }, use) => {
+    ways.patch(page.locator("body"));
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.route((url) => url.origin !== new URL(baseURL).origin, (route) => {
@@ -109,14 +111,14 @@ test("a card opens that panel on the same tab, and hands over the addresses know
   await expect(card(page, "Game Day 2f6a70").locator("a")).not.toHaveAttribute("href", /./);
 });
 
-test("arriving from another panel's page opens its tab and knows its panels", async ({ page, request, net, asked }) => {
+test("arriving from another panel's page opens its page and knows its panels", async ({ page, request, net, asked }) => {
   net["192.168.1.22"] = panel("192.168.1.22", "gameday-aba970", "Garage");
   net["8.8.8.8"] = panel("8.8.8.8", "gameday-000001", "Outside");
   await reset(request, {});  // this panel has heard nobody
   await page.goto("/#device;p=192.168.1.22,8.8.8.8,evil.com");
-  await expect(page.locator("#pane-device")).toBeVisible();
-  await expect(page.locator("#pansPill")).toHaveText("2 panels");
+  await expect(page.locator("#pageName")).toHaveText("Settings");
   expect(new URL(page.url()).hash).toBe("#device");
+  await expect(page.locator("#pansPill")).toHaveText("2 panels");
   // Only addresses a home network uses are asked.
   expect(asked.filter((a) => !a.includes("192.168.1.22"))).toEqual([]);
 });
@@ -248,8 +250,8 @@ test("No thanks is asked once, and leaves a neighbor's panel alone", async ({ pa
   await offer(page).getByRole("button", { name: "No thanks" }).click();
   await expect(offer(page).getByRole("heading")).toHaveText("OK, each panel stays on its own");
   expect(posts(asked)).toEqual([`POST ${KITCHEN}/gameday/panels?teamask=0`]);
-  await page.locator("#tab-teams").click();
-  await page.locator("#tab-board").click();
+  await page.evaluate(() => { location.hash = "teams"; });
+  await page.evaluate(() => { location.hash = "home"; });
   await expect(offer(page)).toBeHidden();
   // Still in the panel list, for later.
   await open(page);

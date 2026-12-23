@@ -648,7 +648,7 @@ const homeColleges = (state) => {
             <div class="looktiles" id="wxpLookChips" role="group" aria-label="Weather look"></div>
             <div class="pgsub" id="wxpUnitSub">Degrees</div>
             <div class="chips pgchips" id="wxpUnitChips" role="group" aria-label="Degrees"></div>
-            <div class="pgsub" id="wxpLineSub">Bottom line</div>
+            <div class="pgsub" id="wxpLineSub">Bottom line<small>On Sky and Big picture. Pick one fact and the line stays on it, even for a live score or rain coming.</small></div>
             <div class="chips pgchips" id="wxpLineChips" role="group" aria-label="Bottom line"></div>
           </div>
           <p class="hint">Your town goes to Open-Meteo for the forecast.</p>
@@ -2931,7 +2931,9 @@ const homeColleges = (state) => {
     $("#ptAsk").hidden = !ask;
     $("#ptGuess").hidden = ask || !guess;
     $("#ptPlace").hidden = ask || guess;
-    $("#ptGo").textContent = flUp ? "Show planes" : "Show weather";
+    // On its page the button only saves; on Home it finishes putting the page up.
+    const planes = curPane === "flights" || (curPane !== "weather" && flUp);
+    $("#ptGo").textContent = curPane === "flights" || curPane === "weather" ? "Save" : flUp ? "Show planes" : "Show weather";
     if (ask) {
       $("#ptAsk b").textContent = S.town && !notFound ? "Your town" : "Where's the panel?";
       $("#ptAsk small").textContent = notFound
@@ -2942,9 +2944,9 @@ const homeColleges = (state) => {
       $("#ptGuess b").textContent = "Is this your town? " + (w.place || S.town);
     } else {
       const retry = w.wait_s > 0 ? `, tries again in ${mins(w.wait_s)} min` : "";
-      $("#ptPlace b").textContent = w.place ? (flUp ? "Planes near " : "Weather for ") + w.place
+      $("#ptPlace b").textContent = w.place ? (planes ? "Planes near " : "Weather for ") + w.place
         : w.lookup === -1 ? "Looking up " + S.town + "..." : "Couldn't reach Open-Meteo" + retry;
-      $("#ptPlace small").textContent = w.place ? "The same town as " + (flUp ? "Weather" : "Flights") + " and your home teams." : "";
+      $("#ptPlace small").textContent = w.place ? "The same town as " + (planes ? "Weather" : "Flights") + " and your home teams." : "";
       $("#ptPlace small").hidden = !w.place;
     }
     const slot = $("#townSlot"), here = slot.firstElementChild === box;

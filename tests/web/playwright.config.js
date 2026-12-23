@@ -21,6 +21,7 @@ module.exports = defineConfig({
   webServer: {
     command: `${process.env.PYTHON || (process.platform === "win32" ? "python" : "python3")} mock_device.py ${PORT}`,
     url: `http://127.0.0.1:${PORT}/gameday/state`,
+    env: { MOCK_TEXT_BOARD: "1" },
     reuseExistingServer: false,
     timeout: 20000,
   },

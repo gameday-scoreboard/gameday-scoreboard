@@ -5,10 +5,12 @@
 const fs = require("fs");
 const path = require("path");
 const base = require("@playwright/test");
+const ways = require("./ways");
 const { expect } = base;
 
 const test = base.test.extend({
   page: async ({ page, baseURL }, use) => {
+    ways.patch(page.locator("body"));
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.route(
