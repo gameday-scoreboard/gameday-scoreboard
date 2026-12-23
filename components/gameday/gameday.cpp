@@ -1977,7 +1977,7 @@ int GamedayComponent::held_fav_() const {
   if (b < 1 || b > 4 || this->prefs2_.mode != (uint8_t) Mode::FAVORITES)
     return -1;
   const ::espn::RemoteTarget &t = this->prefs11_.btn[b - 1];
-  if (t.kind != (uint8_t) ::espn::RemoteKind::TEAM)
+  if (t.kind != (uint8_t) ::espn::RemoteKind::TEAM || ::espn::league_info((League) t.league) == nullptr)
     return -1;
   for (uint8_t i = 0; i < FAV_MAX; i++)
     if (this->fav_solo_(i) && this->fav_id_(i) == t.id && this->fav_league_(i) == t.league)
@@ -11684,7 +11684,8 @@ size_t GamedayComponent::strip_leagues_(uint8_t out[::espn::kStripKept]) const {
   }
   size_t n = 0;
   auto add = [&](uint8_t lg) {
-    if (n == ::espn::kStripLeagues || lg >= ::espn::kLeagueCount || ::espn::leaderboard_league((League) lg))
+    if (n == ::espn::kStripLeagues || ::espn::league_info((League) lg) == nullptr ||
+        ::espn::leaderboard_league((League) lg))
       return;
     for (size_t i = 0; i < n; i++)
       if (out[i] == lg)
