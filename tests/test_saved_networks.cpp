@@ -29,6 +29,10 @@ static int checks = 0;
     }                                                                          \
   } while (0)
 
+// hotspot_hold.cpp registers for the driver's events; the tests call
+// note_hotspot_phones() themselves.
+void SavedNetworks::watch_hotspot_() {}
+
 // A panel: the Wi-Fi component and the saved list over it, and Bluetooth
 // setup from the app. Flash and the saved slot outlive a restart.
 struct Panel {
@@ -1393,7 +1397,101 @@ static void test_no_fix_mode_in_setup() {
   CHECK(q.live_pw() == "IoT:typo");
 }
 
+// The panel's own tries wait for a phone on the hotspot: a minute from joining
+// it, three from opening the page, and ten in all.
+static void test_tries_wait_for_the_phone() {
+  Panel p;
+  home_lost(p);
+  CHECK(!p.nets->tries_held());
+  p.nets->note_hotspot_phones(1);
+  CHECK(p.nets->tries_held());
+  p.run(59999);
+  CHECK(p.nets->tries_held());
+  p.run(1);
+  CHECK(!p.nets->tries_held());
+  p.nets->note_hotspot_page();
+  p.run(179999);
+  CHECK(p.nets->tries_held());
+  p.run(1);
+  CHECK(!p.nets->tries_held());
+  // A phone in a pocket that asks for the page every minute.
+  while (fake_clock::now_ms < 1000 + 599000) {
+    p.nets->note_hotspot_page();
+    CHECK(p.nets->tries_held());
+    p.run(60000);
+  }
+  p.nets->note_hotspot_page();
+  CHECK(!p.nets->tries_held());
+  // The phone that leaves lets the panel try at once, and its page is over.
+  p.nets->note_hotspot_phones(0);
+  p.nets->note_hotspot_phones(1);
+  CHECK(p.nets->tries_held());
+  p.run(60000);
+  CHECK(!p.nets->tries_held());
+  p.nets->note_hotspot_page();
+  CHECK(p.nets->tries_held());
+  p.nets->note_hotspot_phones(0);
+  CHECK(!p.nets->tries_held());
+}
+
+// The page's Save is tried at once, and after "Couldn't join" the panel waits
+// for the next password.
+static void test_a_save_is_tried_at_once() {
+  Panel p;
+  home_lost(p);
+  p.nets->note_hotspot_phones(1);
+  p.nets->note_hotspot_page();
+  p.hotspot_save("Home", "typo");
+  CHECK(!p.nets->tries_held());
+  CHECK(page_asks(p) == "joining Home");
+  refused(p);
+  CHECK(!p.nets->tries_held());
+  refused(p);
+  CHECK(page_asks(p) == "failed Home");
+  CHECK(p.nets->tries_held());
+  p.hotspot_save("Home", "new-pw");
+  CHECK(!p.nets->tries_held());
+}
+
+// No phone's page was opened, only its Save's answer: a try that runs out
+// after a minute still leaves time to type again.
+static void test_tries_wait_after_a_slow_failure() {
+  Panel p;
+  home_lost(p);
+  p.nets->note_hotspot_phones(1);
+  p.hotspot_save("Hoem", "pw-home");
+  p.run(SavedNetworks::PENDING_MS - 1000);
+  CHECK(page_asks(p) == "joining Hoem");
+  p.run(1000);
+  CHECK(page_asks(p) == "failed Hoem");
+  p.run(170000);
+  CHECK(p.nets->tries_held());
+}
+
+// Setup has only the network typed to try, and the app's setup over Bluetooth
+// is somebody waiting too.
+static void test_no_wait_in_setup() {
+  Panel p;
+  p.boot();
+  p.nets->note_hotspot_phones(1);
+  CHECK(!p.nets->tries_held());
+  Panel q;
+  q.reset_from_home();
+  q.nets->note_hotspot_phones(1);
+  CHECK(!q.nets->tries_held());
+  Panel r;
+  home_lost(r);
+  r.nets->note_hotspot_phones(1);
+  CHECK(r.nets->tries_held());
+  r.app.send("Hotel", "pw-hotel");
+  CHECK(!r.nets->tries_held());
+}
+
 int main() {
+  test_tries_wait_for_the_phone();
+  test_a_save_is_tried_at_once();
+  test_tries_wait_after_a_slow_failure();
+  test_no_wait_in_setup();
   test_hotspot_page_follows_the_try();
   test_second_save_beats_the_retry();
   test_hotspot_not_held_for_nobody();

@@ -40,6 +40,10 @@ async def to_code(config):
     cg.add_define("USE_WIFI_MULTI_SSID")
     # hotspot_hold.cpp keeps the hotspot up for a moment after a join.
     cg.add_build_flag("-Wl,--wrap=esp_wifi_set_mode")
+    # And it has the panel's own tries wait while a phone is on the hotspot:
+    # esphome::ota::UpdateLock::any_held().
+    cg.add_build_flag("-Wl,--wrap=_ZN7esphome3ota10UpdateLock8any_heldEv")
+    cg.add_build_flag("-Wl,--wrap=esp_wifi_scan_start")
     # Scan results say which saved networks are in range, so the device page
     # can offer to switch to one just added.
     wifi.request_wifi_scan_results_listener()

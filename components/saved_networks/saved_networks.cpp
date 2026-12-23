@@ -90,6 +90,7 @@ void SavedNetworks::setup() {
   // Every scan, the Wi-Fi component's own and scan()'s, says which saved
   // networks are in range.
   w->add_scan_results_listener(this);
+  this->watch_hotspot_();
 #ifdef USE_IMPROV_BLE
   // A failed setup from the app hands the whole list back, not just the
   // network it was on.
@@ -435,6 +436,7 @@ bool SavedNetworks::hotspot_save(const std::string &ssid, const std::string &pas
     std::lock_guard<std::mutex> lock(this->mutex_);
     this->try_.begin(ssid.c_str(), password.c_str());
   }
+  this->hotspot_use_.saved(millis());
   this->defer([this, ssid, password]() {
     auto *w = wifi::global_wifi_component;
     if (w == nullptr)
@@ -497,6 +499,8 @@ SavedNetworks::HotspotFix SavedNetworks::hotspot_fix(bool from_page) {
     }
     out.active = !this->in_setup_ && this->list_.count > 0;
     out.state = this->try_.state;
+    if (from_page && out.state == wifi_list::TryState::JOINING)
+      this->hotspot_use_.page(now);
     const char *ssid = out.state == wifi_list::TryState::NONE ? this->list_.nets[0].ssid : this->try_.net.ssid;
     memcpy(out.ssid, ssid, sizeof(out.ssid));
   }
@@ -562,6 +566,17 @@ bool SavedNetworks::hold_hotspot() {
   this->hotspot_held_ = true;
   this->set_timeout("hotspot-hold", wifi_list::HOTSPOT_HOLD_MS, [this]() { this->end_hotspot_hold_(); });
   return true;
+}
+
+void SavedNetworks::note_hotspot_phones(uint8_t phones) { this->hotspot_use_.set_phones(phones, millis()); }
+
+void SavedNetworks::note_hotspot_page() { this->hotspot_use_.page(millis()); }
+
+bool SavedNetworks::tries_held() {
+  if (!this->hotspot_use_.active(millis()) || this->in_setup_ || app_provisioning())
+    return false;
+  std::lock_guard<std::mutex> lock(this->mutex_);
+  return this->list_.count > 0 && this->try_.state != wifi_list::TryState::JOINING;
 }
 
 void SavedNetworks::end_hotspot_hold_() {

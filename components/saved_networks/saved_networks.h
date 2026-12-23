@@ -74,6 +74,7 @@
 
 #include "hotspot_key.h"
 #include "hotspot_try.h"
+#include "hotspot_use.h"
 #include "lost_reason.h"
 #include "network_list.h"
 #include "setup_network.h"
@@ -218,6 +219,14 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // then. Main loop only (hotspot_hold.cpp).
   bool hold_hotspot();
   bool hotspot_held() const { return this->hotspot_held_; }
+  // Phones on the hotspot. Called on the event task (hotspot_hold.cpp).
+  void note_hotspot_phones(uint8_t phones);
+  // The hotspot page was opened. Safe from the HTTP task.
+  void note_hotspot_page();
+  // True while the panel's own tries wait for a phone on the hotspot. A
+  // network typed there or sent by the app is tried at once. Main loop only
+  // (hotspot_hold.cpp).
+  bool tries_held();
   // The setup hotspot's password (hotspot_key.h) for this outage, or for the
   // next one while the panel is on Wi-Fi. Blank on a new panel and one in
   // setup after "Reset Wi-Fi", whose hotspot is open. The Lost Wi-Fi screen
@@ -268,6 +277,7 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   void hotspot_timeout_();
   void hotspot_try_again_();
   void end_hotspot_hold_();  // main loop only
+  void watch_hotspot_();     // hotspot_hold.cpp: note_hotspot_phones() from the driver's events
 
   NetworkList list_{};
   // A new password for a saved network, tried first this boot and stored
@@ -290,6 +300,7 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // The hotspot is up past its join. Written on the main loop, read on the
   // HTTP task.
   std::atomic<bool> hotspot_held_{false};
+  wifi_list::HotspotUse hotspot_use_{};
   // list_'s order differs from flash and a save is due within
   // ORDER_SAVE_MS. Main loop only.
   bool order_unsaved_{false};
