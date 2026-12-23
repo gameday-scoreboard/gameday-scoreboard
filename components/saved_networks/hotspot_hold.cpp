@@ -56,6 +56,23 @@ extern "C" esp_err_t __wrap_esp_wifi_scan_start(const wifi_scan_config_t *config
   return err == ESP_ERR_INVALID_ARG ? __real_esp_wifi_scan_start(config, block) : err;
 }
 
+// A join on another channel takes the hotspot there, and phones hear of the
+// move in the beacons before it. The driver's 3 beacons (ESP-IDF 5.5.6, unset
+// by ESPHome 2026.12.2) are 0.3 s, and a Pixel that missed them left the
+// hotspot during a Save's try. 10 are a second.
+extern "C" esp_err_t __real_esp_wifi_set_config(wifi_interface_t interface, wifi_config_t *conf);
+
+extern "C" esp_err_t __wrap_esp_wifi_set_config(wifi_interface_t interface, wifi_config_t *conf) {
+  if (interface != WIFI_IF_AP || conf == nullptr || conf->ap.csa_count != 0)
+    return __real_esp_wifi_set_config(interface, conf);
+  conf->ap.csa_count = 10;
+  const esp_err_t err = __real_esp_wifi_set_config(interface, conf);
+  if (err != ESP_ERR_INVALID_ARG)
+    return err;
+  conf->ap.csa_count = 0;
+  return __real_esp_wifi_set_config(interface, conf);
+}
+
 namespace esphome::saved_networks {
 
 static void on_hotspot_event(void *arg, esp_event_base_t base, int32_t id, void *data) {
