@@ -273,8 +273,7 @@ text:
             - espnow.peer.delete:
                 address: !lambda |-
                   std::array<uint8_t, 6> mac_bytes{};
-                  sscanf(id(wizmote_previous_mac).c_str(), "%hhx:%hhx:%hhx:%hhx:%hhx:%hhx",
-                         &mac_bytes[0], &mac_bytes[1], &mac_bytes[2], &mac_bytes[3], &mac_bytes[4], &mac_bytes[5]);
+                  ::espn::read_mac(id(wizmote_previous_mac).c_str(), mac_bytes.data());
                   return mac_bytes;
       - if:
           condition:
@@ -283,8 +282,7 @@ text:
             - espnow.peer.add:
                 address: !lambda |-
                   std::array<uint8_t, 6> mac_bytes{};
-                  sscanf(x.c_str(), "%hhx:%hhx:%hhx:%hhx:%hhx:%hhx",
-                         &mac_bytes[0], &mac_bytes[1], &mac_bytes[2], &mac_bytes[3], &mac_bytes[4], &mac_bytes[5]);
+                  ::espn::read_mac(x.c_str(), mac_bytes.data());
                   return mac_bytes;
             - logger.log:
                 format: "WizMote paired: %s"
@@ -303,8 +301,7 @@ button:
           std::string mac = id(wizmote_mac_address).state;
           if (mac != "00:00:00:00:00:00" && mac.length() == 17) {
             std::array<uint8_t, 6> mac_bytes{};
-            if (sscanf(mac.c_str(), "%hhx:%hhx:%hhx:%hhx:%hhx:%hhx",
-                       &mac_bytes[0], &mac_bytes[1], &mac_bytes[2], &mac_bytes[3], &mac_bytes[4], &mac_bytes[5]) == 6)
+            if (::espn::read_mac(mac.c_str(), mac_bytes.data()) == 6)
               id(espnow_component).del_peer(mac_bytes.data());
           }
           // A call, not publish_state(): only a call saves the value, and an
@@ -328,8 +325,7 @@ esphome:
               - espnow.peer.add:
                   address: !lambda |-
                     std::array<uint8_t, 6> mac_bytes{};
-                    sscanf(id(wizmote_mac_address).state.c_str(), "%hhx:%hhx:%hhx:%hhx:%hhx:%hhx",
-                           &mac_bytes[0], &mac_bytes[1], &mac_bytes[2], &mac_bytes[3], &mac_bytes[4], &mac_bytes[5]);
+                    ::espn::read_mac(id(wizmote_mac_address).state.c_str(), mac_bytes.data());
                     return mac_bytes;
               - logger.log:
                   format: "WizMote pairing restored: %s"

@@ -295,10 +295,10 @@ std::string hockey_board_record(const std::string &wlo, bool college) {
     return wlo;
   // Three digits a count at most, as soccer_board_record: a longer one shows
   // the record as it came.
-  int w = 0, l = 0, otl = 0;
-  if (sscanf(wlo.c_str(), "%3d-%3d-%3d", &w, &l, &otl) != 3)
+  int wlo_n[3];
+  if (scan_counts(wlo.c_str(), "333", "--", wlo_n) != 3)
     return wlo;
-  return std::to_string(2 * w + otl) + " pts";
+  return std::to_string(2 * wlo_n[0] + wlo_n[2]) + " pts";
 }
 
 // ---- the row under the clock ---------------------------------------------------

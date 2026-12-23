@@ -836,16 +836,31 @@ static int64_t epoch_from_civil(int y, int mo, int d, int h, int mi, int sec) {
   return days * 86400 + h * 3600 + mi * 60 + sec;
 }
 
+int scan_counts(const char *s, const char *widths, const char *seps, int *out) {
+  int n = 0;
+  for (; widths[n] != '\0'; n++) {
+    if (n != 0 && *s++ != seps[n - 1])
+      return n;
+    int v = 0, digits = 0;
+    for (; digits < widths[n] - '0' && *s >= '0' && *s <= '9'; digits++)
+      v = v * 10 + (*s++ - '0');
+    if (digits == 0)
+      return n;
+    out[n] = v;
+  }
+  return n;
+}
+
 // "2026-09-05T19:30Z" or "2026-09-05T19:30:00Z" (ESPN always sends UTC).
 // The field widths keep a run of digits from overflowing an int, and a date
 // out of range reads as no date, like garbage does.
 int64_t parse_iso8601_z(const char *s) {
   if (s == nullptr)
     return 0;
-  int y = 0, mo = 0, d = 0, h = 0, mi = 0, sec = 0;
-  int n = sscanf(s, "%4d-%2d-%2dT%2d:%2d:%2d", &y, &mo, &d, &h, &mi, &sec);
-  if (n < 5 || y < 1970 || mo < 1 || mo > 12 || d < 1 || d > 31 || h < 0 || h > 23 || mi < 0 || mi > 59 ||
-      sec < 0 || sec > 60)
+  int t[6] = {};
+  const int n = scan_counts(s, "422222", "--T::", t);
+  const int y = t[0], mo = t[1], d = t[2], h = t[3], mi = t[4], sec = t[5];
+  if (n < 5 || y < 1970 || mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || sec > 60)
     return 0;
   return epoch_from_civil(y, mo, d, h, mi, sec);
 }

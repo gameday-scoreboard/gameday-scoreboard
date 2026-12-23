@@ -89,10 +89,11 @@ inline int64_t golf_days_from_civil(int y, unsigned m, unsigned d) {
 // document.
 inline int64_t tee_time_utc(const char *s) {
   if (s == nullptr) return 0;
-  int y = 0, mo = 0, d = 0, h = 0, mi = 0, sec = 0;
-  int n = sscanf(s, "%4d-%2d-%2dT%2d:%2d:%2d", &y, &mo, &d, &h, &mi, &sec);
-  if (n < 5 || y < 1970 || y > 2200 || mo < 1 || mo > 12 || d < 1 || d > 31 || h < 0 || h > 23 || mi < 0 ||
-      mi > 59 || sec < 0 || sec > 60)
+  int t[6] = {};
+  const int n = scan_counts(s, "422222", "--T::", t);
+  const int y = t[0], mo = t[1], d = t[2], h = t[3], mi = t[4];
+  int sec = t[5];
+  if (n < 5 || y < 1970 || y > 2200 || mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || sec > 60)
     return 0;
   if (n == 5) sec = 0;
   return golf_days_from_civil(y, static_cast<unsigned>(mo), static_cast<unsigned>(d)) * 86400 + h * 3600 +
