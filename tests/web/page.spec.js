@@ -1963,6 +1963,9 @@ test("nothing is saved before the page has read the panel's settings, and no fav
   await open(page, "teams/favorites");
   await page.locator("#favAdd").click({ force: true });
   await expect(page.locator("#favAdd")).toBeDisabled();
+  // Add a team in the list opens the same chooser.
+  await page.locator("#row-teams-add").click();
+  await expect(page.locator("#toast")).toHaveText("Still reading the panel's settings. Try again in a moment.");
   await expect(page.locator("#modal")).not.toHaveClass(/open/);
   // A switch, a dropdown and a mode button aren't sent either, and the page says why.
   await open(page, "teams/play");

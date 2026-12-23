@@ -1971,11 +1971,12 @@ const homeColleges = (state) => {
   };
   // also: settings the panel changes by itself for this post, held the same
   // way but not posted.
+  const stillReading = () => toast("Still reading the panel's settings. Try again in a moment.");
   const setGD = (params, also) => {
     // Favorites and playlists post whole, so one added to a list not read yet
     // would replace the panel's list with itself.
     if (!settingsRead()) {
-      toast("Still reading the panel's settings. Try again in a moment.");
+      stillReading();
       // The box gives up the focus, so the read puts the panel's value in it.
       // The cards with a signature forget it, or they'd skip that redraw.
       const box = focusedBox();
@@ -7135,6 +7136,7 @@ const homeColleges = (state) => {
   $("#favAdd").onclick = () => openPicker();
   $("#favStart").onclick = () => openPicker();
   const openPicker = () => {
+    if (!settingsRead()) return stillReading();
     // On the first favorite's league, or On now while a game is live. It
     // opens at once; today's games, when they come, move it to On now
     // unless a tab or a search was picked meanwhile.

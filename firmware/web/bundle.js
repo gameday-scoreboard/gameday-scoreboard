@@ -1998,9 +1998,10 @@ const focusedBox = () => {
 const a = document.activeElement;
 return a && a.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") ? a : null;
 };
+const stillReading = () => toast("Still reading the panel's settings. Try again in a moment.");
 const setGD = (params, also) => {
 if (!settingsRead()) {
-toast("Still reading the panel's settings. Try again in a moment.");
+stillReading();
 const box = focusedBox();
 if (box) box.blur();
 listSig = fxSig = remoteSig = "";
@@ -6543,6 +6544,7 @@ if (league === lg && slot.isConnected && !slot.firstChild) leagueGames(slot, lis
 $("#favAdd").onclick = () => openPicker();
 $("#favStart").onclick = () => openPicker();
 const openPicker = () => {
+if (!settingsRead()) return stillReading();
 const first = teamByKey(favKeys[0] || "");
 const live = (list) => list.some((g) => g.state === "in");
 const opened = gamesFresh() && live(games) ? "now" : first ? first[0] : "nfl";
