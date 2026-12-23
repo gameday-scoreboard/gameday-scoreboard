@@ -282,20 +282,30 @@ int main() {
       return parse_nws_grid(json, g);
     });
   }
+  struct Source : WxSource {
+    explicit Source(const std::string &s) : s(s) {}
+    int read() override { return pos < s.size() ? (unsigned char) s[pos++] : -1; }
+    size_t readBytes(char *dst, size_t n) override {
+      const size_t take = s.copy(dst, n, pos);
+      pos += take;
+      return take;
+    }
+    const std::string &s;
+    size_t pos{0};
+  };
+  {
+    // To its last hour, the longest read
+    std::string json = slurp("fixtures/nws_hourly_dallas.json");
+    measure("weather_nws_hour", [&] {
+      Source source(json);
+      WxHour h;
+      return parse_nws_hour_from(source, 1797994800 + 155 * 3600, h);
+    });
+  }
   {
     std::string json = slurp("fixtures/nws_forecast_dallas.json");
     measure("weather_nws_days", [&] {
-      struct Source : WxSource {
-        explicit Source(const std::string &s) : s(s) {}
-        int read() override { return pos < s.size() ? (unsigned char) s[pos++] : -1; }
-        size_t readBytes(char *dst, size_t n) override {
-          const size_t take = s.copy(dst, n, pos);
-          pos += take;
-          return take;
-        }
-        const std::string &s;
-        size_t pos{0};
-      } source(json);
+      Source source(json);
       NwsDays d;
       return parse_nws_days_from(source, d);
     });
