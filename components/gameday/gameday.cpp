@@ -839,8 +839,10 @@ void GamedayComponent::setup() {
   this->demo_setup_();
 #endif
   this->rebuild_state_(nullptr);
-  if (this->base_ != nullptr)
+  if (this->base_ != nullptr) {
+    this->add_panels_handler_();  // first: it has two routes other panels' pages use
     this->base_->add_handler(this);
+  }
   this->schedule_next_(3000);
   // A restart keeps the clock, and the nightly update restarts inside the
   // default hours: the boot screen goes to the night's brightness on the
@@ -3047,6 +3049,7 @@ void GamedayComponent::loop() {
   this->showing_tick_();  // a picked page stops the reads below (showing.h)
   this->standby_tick_();  // a dark screen stops them too, but for what could light it
   this->celeb_now_block_.store((uint8_t) this->celeb_now_block_now_());
+  this->panels_tick_();  // the other panels on the network (panels_near.cpp)
   if (this->logo_held_ && this->logo_hold_done_())
     this->draw_(this->last_fields_);
 #ifdef USE_LVGL
@@ -12693,6 +12696,8 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
     res->addHeader("X-Frame-Seq", num);
     snprintf(size, sizeof(size), "%dx%d", this->mirror_.width(), this->mirror_.height());
     res->addHeader("X-Frame-Size", size);
+    // Another panel's page reads the two as well (panels_near.cpp)
+    res->addHeader("Access-Control-Expose-Headers", "X-Frame-Seq, X-Frame-Size");
     res->addHeader("Cache-Control", "no-store");
     request->send(res);
     return;

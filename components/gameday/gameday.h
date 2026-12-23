@@ -44,6 +44,7 @@
 #include "celebrate.h"
 #include "celebrate_lvgl.h"
 #include "page_change.h"
+#include "panels_near.h"
 #include "screen_answer.h"
 #include "screen_mirror.h"
 #include "countdown.h"
@@ -329,6 +330,12 @@ class GamedaySelect : public select::Select, public Component {
 //                                    X-Frame-Size "WxH", X-Frame-Seq; 204 when seq is still the
 //                                    latest, 409 while the copying starts (asking starts it, and
 //                                    30 s with no ask stops it)
+//   GET  /gameday/panels             this panel and the other Game Day panels it has heard from on the
+//                                    network, for the device page's list (panels_near.h panels_json).
+//                                    Asking starts a search, so ask again while "looking" is true;
+//                                    with ?me=1 it doesn't.
+//                                    A device page on another panel may ask too, and read /gameday/screen
+//   POST /gameday/panels?on=1|0      Panel on, for a device page on any panel
 // The demo build (firmware/gameday-demo.yaml) adds do=demo|demo_stop and
 // GET/POST /gameday/demo (demo.cpp).
 // Requests arrive on the HTTP task; settings are applied on the main loop.
@@ -957,6 +964,26 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void add_hotspot_handler_();
   void handle_hotspot_save_(AsyncWebServerRequest *request);
 #endif
+  // The other panels on the network, for the device page's list, and the two
+  // routes a page on another panel may use (panels_near.cpp).
+  friend class PanelsHandler;
+  void add_panels_handler_();
+  void handle_panels_(AsyncWebServerRequest *request);
+  void panels_tick_();  // every loop: announces this panel, runs the searches
+  void panels_self_();
+  struct PanelsNear {
+    // Written by the main loop, read by the web server task (which writes
+    // table.asked_ms), both under state_mutex_.
+    ::espn::PanelTable table;
+    ::espn::PanelSelf self;
+    char json[::espn::kPanelsJson];  // the answer. Web server task only.
+    // Main loop only.
+    void *search{nullptr};  // the search under way (mdns_search_once_t)
+    bool announced{false};
+    uint32_t announce_ms{0};
+    uint32_t self_ms{0};
+  };
+  PanelsNear &near_{psram_object<PanelsNear>()};
 #ifdef USE_GAMEDAY_CRASH_REPORT
   void handle_report_(AsyncWebServerRequest *request);
   // The report's reply and its copy of the log, in PSRAM, allocated on the

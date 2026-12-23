@@ -29,6 +29,8 @@ TEST_PROGRAMS += build/test_saved_networks_slots
 TEST_PROGRAMS += build/test_golf_card
 # The owner's rotation (rotation.h).
 TEST_PROGRAMS += build/test_rotation
+# The other panels on the network (panels_near.h).
+TEST_PROGRAMS += build/test_panels_near
 
 # The tests run one at a time, after every program is built, even under
 # `make -j`. `make programs` builds them without running anything.
@@ -81,6 +83,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_board_text
 	./build/test_frame_guard
 	./build/test_screen_answer
+	./build/test_panels_near
 	./build/test_storage
 	./build/test_clock
 	./build/test_report
@@ -391,6 +394,11 @@ build/test_frame_guard: test_frame_guard.cpp ../components/gameday/frame_guard.h
 build/test_screen_answer: test_screen_answer.cpp ../components/gameday/screen_answer.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_screen_answer.cpp -o $@ $(LDFLAGS)
+
+# The other panels on the network, for the device page's list (panels_near.h).
+build/test_panels_near: test_panels_near.cpp ../components/gameday/panels_near.h ../components/gameday/report.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_panels_near.cpp -o $@ $(LDFLAGS)
 
 # The font and line width a full-screen message gets (board_text.h), against a
 # stand-in for LVGL.
