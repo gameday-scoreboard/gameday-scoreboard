@@ -1,0 +1,3 @@
+# Held for the life of the panel, never freed: a test that makes many of them leaves them.
+leak:espn::StoryBook::read
+leak:esphome::saved_networks::SavedNetworks
