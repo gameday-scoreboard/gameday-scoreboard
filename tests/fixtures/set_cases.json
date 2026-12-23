@@ -12,7 +12,7 @@
     "the firmware works them out from the date. tourney: the one playing, \"\" for none.",
     "favbtn: the places in favs holding a button-only team (playlists.h), as favs[].btn reports them.",
     "live: \"every\" in expect is the list below without the leagues that league_switches.h has off.",
-    "every: the leagues with games in kLeagues order, written by hand so that a missing or misplaced one fails.",
+    "every: the leagues a panel with nothing picked scans (set_request.h kNoTeamLeagues), written by hand. A new league stays out.",
     "Every key in kSetKeys has a case here and a line in fuzz_set.dict; test_set.cpp fails when one is missing."
   ],
   "every": [

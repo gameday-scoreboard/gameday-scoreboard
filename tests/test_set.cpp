@@ -1431,16 +1431,17 @@ void test_scan_leagues() {
   SCHECK(keys(scan_leagues(kModeCount, live)) == "", "an unknown mode scans none");
 }
 
-// A panel in Favorites with none set runs Live games over every league with games.
+// A panel in Favorites with none set runs Live games over kNoTeamLeagues.
 void test_no_team() {
+  // By hand: a league added to kLeagues must not join them.
   std::string want;
-  for (const auto &l : kLeagues)
-    if (!leaderboard_sport(l.sport))
-      want += (want.empty() ? "" : ",") + std::string(l.key);
-  SCHECK(keys(no_team_leagues()) == want, "every game league, kLeagues order");
-  SCHECK(no_team_leagues().size() == kGameLeagueCount, "one entry per game league");
+  for (const char *key :
+       {"nfl", "ncaa", "mlb", "mls", "epl", "nwsl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"})
+    if (!switched_off(key))
+      want += (want.empty() ? "" : ",") + std::string(key);
+  SCHECK(keys(no_team_leagues()) == want, "the no-team leagues, kLeagues order");
   SCHECK(keys(scan_leagues((uint8_t) Mode::LIVE, no_team_leagues())) == keys(no_team_leagues()),
-         "the no-team default's scan reads every league");
+         "the no-team default's scan reads all of them");
   // game_league_slot numbers the game leagues 0 to kGameLeagueCount - 1, once each.
   bool seen[kGameLeagueCount] = {};
   for (const auto &l : kLeagues) {

@@ -1,7 +1,8 @@
 // More than 16 leagues: a made-up one at League value 40 (made_up_league.py)
 // picked for Live games, in a playlist, in a backup, scanned and in the
 // finals, and what the saved picks (league_prefs.h) become through an
-// update, a step back to older firmware and a power cut at every write.
+// update, a step back to older firmware and a power cut at every write. The
+// one at 36 is switched off.
 #include <ArduinoJson.h>
 
 #include <cstdio>
@@ -29,7 +30,8 @@ static int failures = 0, checks = 0;
 constexpr LeagueMask NFL = 0x1, NBA = 0x4, NHL = 0x8, MLB = 0x10, PGA = 0x400, NWSL = 0x8000;
 constexpr LeagueMask L40 = 0x10000000000;  // the made-up league
 constexpr LeagueMask L41 = 0x20000000000;  // one this firmware has no row for
-constexpr uint8_t V40 = (uint8_t) League::MADEUP;
+constexpr LeagueMask L36 = 0x1000000000;   // the made-up one that is off
+constexpr uint8_t V40 = (uint8_t) League::MADEUP, V36 = (uint8_t) League::MADEOFF;
 constexpr size_t kFavMax = 16;  // gameday.h FAV_MAX
 
 // What flash holds: Prefs7 live_mask, the playlists' names (Prefs9), Prefs13
@@ -395,6 +397,57 @@ static void test_finals() {
   CHECK(game_league_slot(V40) == kGameLeagueCount - 1);  // its walks have a place
 }
 
+// A league that is off, below one that is on: skipped everywhere, not
+// counted, and its saved pick waits for a build that has it on.
+static void test_switched_off() {
+  CHECK((int) V36 == 36 && V36 < kLeagueCount && league_info(League::MADEOFF) == nullptr);
+  CHECK(game_leagues(L36 | L40) == L40 && missing_leagues(L36 | L40) == L36);
+  CHECK(game_league_slot(V36) == kGameLeagueCount && game_league_slot(V40) == kGameLeagueCount - 1);
+  // Live games and the scan.
+  const std::vector<League> up = {League::MADEUP};
+  CHECK(live_mask_from_keys("madeoff,madeup") == L40 && live_mask_from_keys("madeoff") == 0);
+  CHECK(live_leagues(L36 | L40, {}) == up && live_leagues(0, {V36, V40}) == up);
+  CHECK(live_leagues(L36, {}) == no_team_leagues() && live_leagues(0, {V36}) == no_team_leagues());
+  CHECK(live_every_league(L36, 0) && live_every_league(0, L36) && !live_every_league(L36, L40));
+  CHECK(scan_order(live_leagues(NFL | L40, {}), L36 | L40) == (std::vector<League>{League::MADEUP, League::NFL}));
+  // A playlist of it alone plays its teams, and a team of it adds no read.
+  const std::vector<TeamRef> teams = {{V36, 6}, {V40, 6}};
+  LeagueMask lists[kListMax] = {L36, L36 | L40};
+  CHECK(sport_list_playing(true, false, 1, 2, lists) == 0 && sport_list_playing(true, false, 2, 2, lists) == L40);
+  CHECK(sport_list_scan(L36 | NFL, teams) == (std::vector<League>{League::NFL, League::MADEUP}));
+  CHECK(list_leagues_text(L36 | L40) == ",@lg:madeup" && parse_lists("A=@lg:madeoff,@lg:madeup", kFavMax)[0].leagues == L40);
+  // A button for one of its teams is the button's default, though the team is still a saved favorite.
+  RemoteTarget t{};
+  t.kind = (uint8_t) RemoteKind::TEAM;
+  t.league = V36;
+  t.id = 6;
+  RemoteAction a = remote_resolve(1, t, teams, {});
+  CHECK(a.kind == RemoteKind::FAVORITE && a.gone);
+  t.league = V40;
+  a = remote_resolve(1, t, teams, {});
+  CHECK(a.kind == RemoteKind::TEAM && a.fav_slot == 2);
+  // Saved: other picks change around it, and a backup leaves it out.
+  Flash f = release_panel();
+  new_fw::boot(f);
+  f.p.live |= L36;
+  f.p.lists[0] |= L36;
+  new_fw::set_live(f, "madeup");
+  new_fw::set_lists(f, "Sunday=@lg:madeup;Hockey=@lg;Teams=nfl:6;Soccer=@lg");
+  CHECK(f.p.live == (L36 | L40) && f.p.lists[0] == (L36 | L40) && new_fw::boot(f).live == (L36 | L40));
+  JsonDocument state, out;
+  deserializeJson(state, R"({"live":["madeup"],"live_auto":false})");
+  settings_from_state(state.as<JsonObjectConst>(), f.p.live, -1, -1, out);
+  CHECK(out["live"].size() == 1 && out["live"][0] == "madeup");
+  // The finals: none of its own, and no share of the cards taken.
+  const int64_t noon = 1766422800;
+  Final fin;
+  fin.league = V40;
+  fin.kickoff_epoch = noon - 3600;
+  RecapDays days;
+  recap_absorb(days, {fin}, {}, noon);
+  CHECK(recap_cards(days, L36 | L40, false, noon).size() == 2 && recap_cards(days, L36, false, noon).empty());
+}
+
 int main() {
   test_update();
   test_step_back_live();
@@ -404,6 +457,7 @@ int main() {
   test_playlist();
   test_backup();
   test_finals();
+  test_switched_off();
   printf("many leagues: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }
