@@ -4777,7 +4777,7 @@ const homeColleges = (state) => {
     };
     make();
   };
-  libLoad(2);
+  const libRead = libLoad(2);
 
   // ---- game events: the heads-up and the webhook ---------------------------------
   const evSeen = { hook: null, pregame: null };
@@ -8438,7 +8438,6 @@ const homeColleges = (state) => {
     renderPans();
   };
   offerLeft = () => { offer.said = ""; renderOffer(); };
-  pans.start((askedPans || "").split(","));
 
   let streamOpened = false;  // the event stream has opened once this page load
   const connect = () => {
@@ -8473,6 +8472,5 @@ const homeColleges = (state) => {
     es.onerror = () => { setConn(false); fetchState(); };
   };
   connect();
-  fetchState();
-  loadNetworks(3);
+  pans.start((askedPans || "").split(","), [libRead, fetchState(), loadNetworks(3)]);
 })();
