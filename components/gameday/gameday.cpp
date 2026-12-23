@@ -11671,10 +11671,9 @@ void GamedayComponent::set_ticker_scores(bool on) {
   this->ticker_put_();
 }
 
-// The board's league, then each favorite's, at most kStripLeagues. A
-// leaderboard (golf) has no games to show. None while Live games switches too
-// fast for a day read to fit (strip_has_gap): the ticker then runs only the
-// board's own line, not scores nothing reads again.
+// The board's league, then each favorite's (strip_add_league). None while Live
+// games switches too fast for a day read to fit (strip_has_gap): the ticker
+// then runs only the board's own line, not scores nothing reads again.
 size_t GamedayComponent::strip_leagues_(uint8_t out[::espn::kStripKept]) const {
   if (this->live_mode_() && !this->live_fallback_) {
     const bool on_fav = this->take_over_() && this->live_fav_ >= 0;
@@ -11683,19 +11682,10 @@ size_t GamedayComponent::strip_leagues_(uint8_t out[::espn::kStripKept]) const {
       return 0;
   }
   size_t n = 0;
-  auto add = [&](uint8_t lg) {
-    if (n == ::espn::kStripLeagues || ::espn::league_info((League) lg) == nullptr ||
-        ::espn::leaderboard_league((League) lg))
-      return;
-    for (size_t i = 0; i < n; i++)
-      if (out[i] == lg)
-        return;
-    out[n++] = lg;
-  };
-  add((uint8_t) this->board_league_());
+  ::espn::strip_add_league((uint8_t) this->board_league_(), out, n);
   for (uint8_t i = 0; i < FAV_MAX; i++)
     if (this->fav_counts_(i))
-      add(this->fav_league_(i));
+      ::espn::strip_add_league(this->fav_league_(i), out, n);
   return n;
 }
 
