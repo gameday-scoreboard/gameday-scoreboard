@@ -31,6 +31,7 @@ static constexpr uint32_t HOTSPOT_READ_MS = 8000;
 struct HotspotTry {
   TryState state = TryState::NONE;
   uint8_t refused = 0;    // joins in a row the router refused over the password
+  uint8_t pinned = 0;     // joins held to one access point (pin_hotspot_try())
   bool told = false;      // the page has heard about BACK
   uint32_t ended_ms = 0;  // when FAILED or BACK began
   uint32_t page_ms = 0;   // when the page last asked, 0 for never

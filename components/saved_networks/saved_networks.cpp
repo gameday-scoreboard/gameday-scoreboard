@@ -483,6 +483,7 @@ void SavedNetworks::hotspot_timeout_() {
   if (!this->in_setup_ && this->count() > 0)
     trying_unsaved(false);
   this->reapply();
+  this->stop_own_try_();
 }
 
 SavedNetworks::HotspotFix SavedNetworks::hotspot_fix(bool from_page) {
@@ -568,7 +569,12 @@ bool SavedNetworks::hold_hotspot() {
   return true;
 }
 
-void SavedNetworks::note_hotspot_phones(uint8_t phones) { this->hotspot_use_.set_phones(phones, millis()); }
+void SavedNetworks::note_hotspot_phones(uint8_t phones) {
+  const bool joined = phones > this->hotspot_use_.phones;
+  this->hotspot_use_.set_phones(phones, millis());
+  if (joined)
+    this->defer([this]() { this->stop_own_try_(); });
+}
 
 void SavedNetworks::note_hotspot_page() { this->hotspot_use_.page(millis()); }
 
@@ -577,6 +583,72 @@ bool SavedNetworks::tries_held() {
     return false;
   std::lock_guard<std::mutex> lock(this->mutex_);
   return this->list_.count > 0 && this->try_.state != wifi_list::TryState::JOINING;
+}
+
+// The hold stops the next try. One already under way would still scan and
+// move the hotspot for about ten seconds.
+void SavedNetworks::stop_own_try_() {
+  auto *w = wifi::global_wifi_component;
+  wifi_ap_record_t ap;
+  if (w == nullptr || w->is_connected() || !this->tries_held() || esp_wifi_sta_get_ap_info(&ap) == ESP_OK)
+    return;
+  esp_wifi_disconnect();
+}
+
+// The weakest signal an access point on the hotspot's channel is picked at
+// over a stronger one elsewhere.
+static constexpr int8_t PIN_RSSI = -75;
+
+void SavedNetworks::pin_hotspot_try(wifi_sta_config_t *sta) {
+  this->pinned_ = false;
+  auto *w = wifi::global_wifi_component;
+  if (w == nullptr || this->hotspot_use_.phones == 0 || this->in_setup_)
+    return;
+  char ssid[wifi_list::SSID_SIZE];
+  {
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    // Again only after the router refused the password there. Any other end
+    // means that access point isn't answering, and the next try is for any.
+    if (this->list_.count == 0 || this->try_.state != wifi_list::TryState::JOINING ||
+        this->try_.pinned > this->try_.refused ||
+        strncmp(reinterpret_cast<const char *>(sta->ssid), this->try_.net.ssid, sizeof(sta->ssid)) != 0)
+      return;
+    memcpy(ssid, this->try_.net.ssid, sizeof(ssid));
+  }
+  uint8_t channel = 0;
+  wifi_second_chan_t second;
+  esp_wifi_get_channel(&channel, &second);
+  {
+    wifi::ScanResultsLock lock(w);
+    const wifi::WiFiScanResult *best = nullptr;
+    bool best_here = false;
+    for (const auto &r : w->get_scan_result()) {
+      if (strcmp(r.get_ssid().c_str(), ssid) != 0)
+        continue;
+      const bool here = r.get_channel() == channel && r.get_rssi() >= PIN_RSSI;
+      if (best == nullptr || (here && !best_here) || (here == best_here && r.get_rssi() > best->get_rssi())) {
+        best = &r;
+        best_here = here;
+      }
+    }
+    if (best == nullptr)
+      return;
+    sta->bssid_set = true;
+    memcpy(sta->bssid, best->get_bssid().data(), sizeof(sta->bssid));
+    sta->channel = best->get_channel();
+    sta->scan_method = WIFI_FAST_SCAN;
+  }
+  {
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    this->try_.pinned++;
+  }
+  this->pinned_ = true;
+  ESP_LOGD(TAG, "Trying it on channel %u, the hotspot is on %u", sta->channel, channel);
+}
+
+void SavedNetworks::note_join_failed() {
+  if (this->pinned_.exchange(false))
+    this->defer([this]() { this->hotspot_try_again_(); });
 }
 
 void SavedNetworks::end_hotspot_hold_() {

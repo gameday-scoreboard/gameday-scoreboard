@@ -44,6 +44,7 @@ async def to_code(config):
     # esphome::ota::UpdateLock::any_held().
     cg.add_build_flag("-Wl,--wrap=_ZN7esphome3ota10UpdateLock8any_heldEv")
     cg.add_build_flag("-Wl,--wrap=esp_wifi_scan_start")
+    # It tries the password typed there on one access point.
     cg.add_build_flag("-Wl,--wrap=esp_wifi_set_config")
     # Scan results say which saved networks are in range, so the device page
     # can offer to switch to one just added.

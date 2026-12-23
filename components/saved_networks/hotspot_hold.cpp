@@ -41,9 +41,10 @@ extern "C" bool __wrap__ZN7esphome3ota10UpdateLock8any_heldEv() {
 }
 #endif
 
-// A scan with the hotspot up goes back to its channel between the others. The
-// driver's 30 ms there misses most beacons, which come every 102 ms, so a
-// phone that joins during a scan can lose the hotspot. 150 ms always has one.
+// A scan with the hotspot up goes back to its channel between the others.
+// ESPHome (2026.12.2) leaves for up to 300 ms and the driver returns for 30,
+// and a phone that joined during a scan lost the hotspot. At most 100 ms away
+// and 150 back, a phone hears a beacon (every 102 ms) between any two.
 extern "C" esp_err_t __real_esp_wifi_scan_start(const wifi_scan_config_t *config, bool block);
 
 extern "C" esp_err_t __wrap_esp_wifi_scan_start(const wifi_scan_config_t *config, bool block) {
@@ -52,30 +53,31 @@ extern "C" esp_err_t __wrap_esp_wifi_scan_start(const wifi_scan_config_t *config
     return __real_esp_wifi_scan_start(config, block);
   wifi_scan_config_t slow = *config;
   slow.home_chan_dwell_time = 150;
+  if (slow.scan_type == WIFI_SCAN_TYPE_ACTIVE)
+    slow.scan_time.active.max = 100;
   const esp_err_t err = __real_esp_wifi_scan_start(&slow, block);
   return err == ESP_ERR_INVALID_ARG ? __real_esp_wifi_scan_start(config, block) : err;
 }
 
-// A join on another channel takes the hotspot there, and phones hear of the
-// move in the beacons before it. The driver's 3 beacons (ESP-IDF 5.5.6, unset
-// by ESPHome 2026.12.2) are 0.3 s, and a Pixel that missed them left the
-// hotspot during a Save's try. 10 are a second.
+// A password typed on the hotspot page is tried on one access point.
+// ESPHome (2026.12.2, build_params_for_current_phase_()) clears the channel
+// for a try with the hotspot up, so the driver scans every channel and goes
+// through each access point of the network in turn, and the hotspot moves
+// with it.
 extern "C" esp_err_t __real_esp_wifi_set_config(wifi_interface_t interface, wifi_config_t *conf);
 
 extern "C" esp_err_t __wrap_esp_wifi_set_config(wifi_interface_t interface, wifi_config_t *conf) {
-  if (interface != WIFI_IF_AP || conf == nullptr || conf->ap.csa_count != 0)
-    return __real_esp_wifi_set_config(interface, conf);
-  conf->ap.csa_count = 10;
-  const esp_err_t err = __real_esp_wifi_set_config(interface, conf);
-  if (err != ESP_ERR_INVALID_ARG)
-    return err;
-  conf->ap.csa_count = 0;
+  auto *nets = esphome::saved_networks::global_saved_networks;
+  if (interface == WIFI_IF_STA && conf != nullptr && nets != nullptr)
+    nets->pin_hotspot_try(&conf->sta);
   return __real_esp_wifi_set_config(interface, conf);
 }
 
 namespace esphome::saved_networks {
 
 static void on_hotspot_event(void *arg, esp_event_base_t base, int32_t id, void *data) {
+  if (id == WIFI_EVENT_STA_DISCONNECTED)
+    static_cast<SavedNetworks *>(arg)->note_join_failed();
   if (id != WIFI_EVENT_AP_STACONNECTED && id != WIFI_EVENT_AP_STADISCONNECTED && id != WIFI_EVENT_AP_STOP)
     return;
   wifi_sta_list_t phones{};

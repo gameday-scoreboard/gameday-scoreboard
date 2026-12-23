@@ -72,6 +72,8 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/preferences.h"
 
+#include <esp_wifi.h>
+
 #include "hotspot_key.h"
 #include "hotspot_try.h"
 #include "hotspot_use.h"
@@ -227,6 +229,12 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // network typed there or sent by the app is tried at once. Main loop only
   // (hotspot_hold.cpp).
   bool tries_held();
+  // Holds a join of the network typed on the hotspot page to one access
+  // point, on the hotspot's channel where the network has one there. Main
+  // loop only (hotspot_hold.cpp).
+  void pin_hotspot_try(wifi_sta_config_t *sta);
+  // A join ended without a connection. Called on the event task.
+  void note_join_failed();
   // The setup hotspot's password (hotspot_key.h) for this outage, or for the
   // next one while the panel is on Wi-Fi. Blank on a new panel and one in
   // setup after "Reset Wi-Fi", whose hotspot is open. The Lost Wi-Fi screen
@@ -277,6 +285,7 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   void hotspot_timeout_();
   void hotspot_try_again_();
   void end_hotspot_hold_();  // main loop only
+  void stop_own_try_();      // main loop only
   void watch_hotspot_();     // hotspot_hold.cpp: note_hotspot_phones() from the driver's events
 
   NetworkList list_{};
@@ -301,6 +310,9 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // HTTP task.
   std::atomic<bool> hotspot_held_{false};
   wifi_list::HotspotUse hotspot_use_{};
+  // The join under way is pinned. Set on the main loop, cleared on the event
+  // task.
+  std::atomic<bool> pinned_{false};
   // list_'s order differs from flash and a save is due within
   // ORDER_SAVE_MS. Main loop only.
   bool order_unsaved_{false};

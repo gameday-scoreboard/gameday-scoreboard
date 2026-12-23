@@ -1487,7 +1487,99 @@ static void test_no_wait_in_setup() {
   CHECK(!r.nets->tries_held());
 }
 
+// What the driver is given for a join of `ssid`: the channel it is held to, 0
+// for any access point.
+static int pinned_to(Panel &p, const char *ssid) {
+  wifi_sta_config_t sta{};
+  sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
+  strncpy(reinterpret_cast<char *>(sta.ssid), ssid, sizeof(sta.ssid));
+  p.nets->pin_hotspot_try(&sta);
+  if (!sta.bssid_set || sta.scan_method != WIFI_FAST_SCAN)
+    return 0;
+  return sta.bssid[5] == sta.channel ? sta.channel : -1;
+}
+
+// Two access points of one network: a Save's try stays on the one on the
+// hotspot's channel, and never goes through both.
+static void test_a_save_keeps_to_one_access_point() {
+  Panel p;
+  home_lost(p);
+  radio_channel = 1;
+  p.wifi.results = {{"Cafe", -30, 1, 1}, {"Home", -50, 11, 11}, {"Home", -70, 1, 1}, {"Home", -72, 1, 9}};
+  p.nets->note_hotspot_phones(1);
+  CHECK(pinned_to(p, "Home") == 0);  // the panel's own try
+  p.hotspot_save("Home", "typo");
+  CHECK(pinned_to(p, "Cafe") == 0);
+  CHECK(pinned_to(p, "Home") == 1);
+  // Refused there: once more on the same one.
+  p.nets->note_join_failed();
+  refused(p);
+  CHECK(pinned_to(p, "Home") == 1);
+  // No strong one on the hotspot's channel: the strongest.
+  radio_channel = 6;
+  p.hotspot_save("Home", "typo");
+  CHECK(pinned_to(p, "Home") == 11);
+  radio_channel = 1;
+  p.wifi.results = {{"Home", -76, 1, 1}, {"Home", -60, 11, 11}, {"Home", -62, 6, 6}};
+  p.hotspot_save("Home", "typo");
+  CHECK(pinned_to(p, "Home") == 11);
+  // A name no scan shows, a hidden network, and a phone that left.
+  p.hotspot_save("Hidden", "pw-hidden");
+  CHECK(pinned_to(p, "Hidden") == 0);
+  p.hotspot_save("Home", "typo");
+  p.nets->note_hotspot_phones(0);
+  CHECK(pinned_to(p, "Home") == 0);
+}
+
+// An access point that doesn't answer: any of them next, and at once.
+static void test_a_save_gives_up_a_silent_access_point() {
+  Panel p;
+  home_lost(p);
+  radio_channel = 1;
+  p.wifi.results = {{"Home", -50, 1, 1}, {"Home", -60, 11, 11}};
+  p.nets->note_hotspot_phones(1);
+  p.hotspot_save("Home", "new-pw");
+  CHECK(pinned_to(p, "Home") == 1);
+  p.wifi.set_sta(wifi::WiFiAP{});
+  p.nets->note_join_failed();
+  p.run(0);
+  CHECK(p.live_pw() == "Home:new-pw");  // handed over again: ESPHome skips its wait
+  CHECK(pinned_to(p, "Home") == 0);
+  p.wifi.set_sta(wifi::WiFiAP{});
+  p.nets->note_join_failed();
+  p.run(0);
+  CHECK(p.live_pw() == ":");  // this one wasn't held, so ESPHome's own wait stands
+}
+
+// A phone that joins during the panel's own try ends it. A Save's try, a
+// join that landed and a second phone's Save are left alone.
+static void test_a_phone_ends_the_panels_own_try() {
+  Panel p;
+  home_lost(p);
+  const int before = p.wifi.disconnects;
+  p.nets->note_hotspot_phones(1);
+  p.run(0);
+  CHECK(p.wifi.disconnects == before + 1);
+  p.nets->note_hotspot_phones(1);
+  p.nets->note_hotspot_phones(0);
+  p.run(0);
+  CHECK(p.wifi.disconnects == before + 1);
+  p.nets->note_hotspot_phones(1);
+  p.hotspot_save("Home", "new-pw");
+  CHECK(p.wifi.disconnects == before + 1);
+  p.nets->note_hotspot_phones(2);
+  p.run(0);
+  CHECK(p.wifi.disconnects == before + 1);
+  p.join();
+  p.nets->note_hotspot_phones(3);
+  p.run(0);
+  CHECK(p.wifi.disconnects == before + 1);
+}
+
 int main() {
+  test_a_save_keeps_to_one_access_point();
+  test_a_save_gives_up_a_silent_access_point();
+  test_a_phone_ends_the_panels_own_try();
   test_tries_wait_for_the_phone();
   test_a_save_is_tried_at_once();
   test_tries_wait_after_a_slow_failure();
