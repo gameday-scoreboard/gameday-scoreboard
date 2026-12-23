@@ -285,7 +285,9 @@ std::string full_wifi_json() {
     w.up(t);
   }
   w.sample(t + 60, true, -60);
-  return w.json(t + 60, true, -60);
+  espn::PsString out;
+  w.json(out, t + 60, true, -60);
+  return std::string(out.data(), out.size());
 }
 
 void test_state() {
