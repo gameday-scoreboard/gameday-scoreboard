@@ -440,9 +440,10 @@ bool SavedNetworks::hotspot_save(const std::string &ssid, const std::string &pas
     if (w == nullptr)
       return;
     {
-      // The end of an earlier try, queued before this, ends this one too
+      // The end of an earlier try, queued before this, ends this one too. So
+      // does a join, and that one stays ended.
       std::lock_guard<std::mutex> lock(this->mutex_);
-      if (this->try_.state != wifi_list::TryState::JOINING)
+      if (this->try_.state != wifi_list::TryState::JOINING && !w->is_connected())
         this->try_.begin(ssid.c_str(), password.c_str());
     }
     trying_unsaved(true);
@@ -461,6 +462,8 @@ void SavedNetworks::hotspot_timeout_() {
   if (w == nullptr || w->is_connected() || this->switching_) {
     // On a network, or a switch has the live list now.
     trying_unsaved(false);
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    this->try_.fail(millis());
     return;
   }
   if (app_provisioning()) {

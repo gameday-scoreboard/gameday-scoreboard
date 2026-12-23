@@ -1255,6 +1255,41 @@ static void test_hotspot_not_held_for_nobody() {
   CHECK(radio_mode == WIFI_MODE_STA);
 }
 
+// The panel rejoins just as Save is tapped: the join lands before the main
+// loop gets to the Save. The page ends on Back on, not on Joining for good.
+static void test_hotspot_page_when_the_panel_joins_at_save() {
+  Panel p;
+  home_lost(p);
+  p.nets->hotspot_save("Home", "pw-home");
+  CHECK(page_asks(p) == "joining Home");
+  join_from_hotspot(p);
+  p.run(0);
+  CHECK(page_asks(p) == "back Home");
+  p.run(SavedNetworks::PENDING_MS);
+  CHECK(radio_mode == WIFI_MODE_STA);
+  CHECK(!p.app.unsaved);
+  // The next outage opens on the form.
+  CHECK(p.nets->hotspot_fix(false).state == wifi_list::TryState::NONE);
+
+  // The page never got to ask.
+  Panel q;
+  home_lost(q);
+  q.nets->hotspot_save("Home", "pw-home");
+  join_from_hotspot(q);
+  q.run(0);
+  CHECK(q.nets->hotspot_fix(false).state == wifi_list::TryState::NONE);
+
+  // Save on the held hotspot, with the panel already back on.
+  Panel r;
+  home_lost(r);
+  r.hotspot_save("Home", "new-pw");
+  page_asks(r);
+  join_from_hotspot(r);
+  r.hotspot_save("Home", "new-pw");
+  r.run(SavedNetworks::PENDING_MS);
+  CHECK(r.nets->hotspot_fix(false).state != wifi_list::TryState::JOINING);
+}
+
 // Something else hands the saved networks back in the middle of a try. The
 // panel has stopped trying the network typed, so the page asks for it again.
 static void test_hotspot_page_when_the_try_is_cut_short() {
@@ -1362,6 +1397,7 @@ int main() {
   test_hotspot_page_follows_the_try();
   test_second_save_beats_the_retry();
   test_hotspot_not_held_for_nobody();
+  test_hotspot_page_when_the_panel_joins_at_save();
   test_hotspot_page_when_the_try_is_cut_short();
   test_new_save_outlives_the_old_refusals();
   test_held_hotspot_goes_off_on_the_next_try();
