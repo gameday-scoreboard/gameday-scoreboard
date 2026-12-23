@@ -109,6 +109,7 @@
 #include "smart_board.h"
 #include "showing.h"
 #include "update_nudge.h"
+#include "nws.h"
 #include "weather.h"
 #include "sport_turn.h"
 #include "team_up.h"
@@ -1608,6 +1609,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::Backoff wx_fail_;
   uint32_t wx_wait_s_() const;  // left on the weather's wait, 0 for none
   bool wx_due_() const;      // a lookup, a forecast read or a station read is due now
+  bool wx_wanted_() const;   // something shows the town's forecast, and it may be read now
   bool wx_waiting_() const;  // a failed lookup or forecast read waits to try again
   bool wx_forecast_due_() const;
   // The weather stations' reports (weather_station.h), read between
@@ -1617,8 +1619,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The forecast to show: with the nearest station's report as the weather
   // now, when there is a fresh one.
   ::espn::WxForecast wx_now_() const;
-  // The job's station read is for the town set now, not the one before.
-  bool station_job_current_() const { return this->job_.wx_lat == this->wx_.lat && this->job_.wx_lon == this->wx_.lon; }
+  // The job's read is for the town set now, not the one before.
+  bool wx_job_current_() const { return this->job_.wx_lat == this->wx_.lat && this->job_.wx_lon == this->wx_.lon; }
   void apply_station_job_();
   void wx_redraw_();  // the state document and whatever shows the weather
   // A new town's reads, which go between two live polls (wx_read_may_start):
@@ -1630,6 +1632,16 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void start_wx_job_();
   void run_wx_job_();
   void apply_wx_job_();
+  // The National Weather Service's days for a town in the US (nws.h), on top
+  // of Open-Meteo's. Read before it when both are due, so the card changes once.
+  ::espn::NwsTown &nws_{psram_object<::espn::NwsTown>()};
+  // nws_ is about the town set now, not the one before it.
+  bool nws_here_() const { return this->nws_.lat == this->wx_.lat && this->nws_.lon == this->wx_.lon; }
+  uint8_t nws_due_();  // 1 the location lookup, 2 the forecast, 0 nothing
+  void start_nws_job_(uint8_t kind);
+  void apply_nws_job_();
+  void nws_failed_(int status, uint32_t retry_after_ms);
+  void wx_use_nws_();  // the Weather Service's days onto wx_forecast_, while they are fresh
   void wx_fields_(UpdateFields &f);
   void wx_day_tick_();
   bool wx_fahrenheit_() const;
@@ -2502,8 +2514,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // The weather (weather.h): 1 looks the town up, 2 reads the forecast,
     // 3 looks the next game's venue up, 4 reads its kickoff hour, 5 guesses
     // the town from the panel's internet address, 6 reads the weather
-    // stations' reports, on this task so it never runs alongside an ESPN
-    // read.
+    // stations' reports, 7 looks the town up with the National Weather
+    // Service, 8 reads its forecast (nws.h), on this task so it never runs
+    // alongside an ESPN read.
     uint8_t need_wx{0};
     std::string wx_url;
     std::string wx_town;  // the town the lookup is for
@@ -2514,6 +2527,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     int64_t wx_at{0};  // for a station read, the time it started
     ::espn::WxHour wx_hour;
     ::espn::WxStation wx_station;
+    ::espn::NwsGrid nws_grid;
+    ::espn::NwsDays nws_days;
     bool wx_ok{false};
     int wx_status{0};  // HTTP status, 0 for no answer
     uint32_t wx_retry_after_ms{0};
@@ -3245,6 +3260,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::FavRules fav_rules_() const;
   std::vector<::espn::FavGame> fav_games_() const;
   ::espn::FavGame fav_game_(const FavEntry &e, int64_t now) const;
+  // The other side of e's game is a favorite too.
+  bool fav_rival_(const FavEntry &e) const;
+  // Both sides of the board's game are favorites, and this read is the final
+  // or the one on the left didn't score in it: whatever it shows celebrates
+  // for either side.
+  bool fav_rival_news_() const;
   bool fav_choose_(int64_t now_epoch);  // true when the shown entry changed
   void fav_no_event_(FavEntry &e, bool shown, int64_t now_epoch);
   const GameSnapshot &ha_game_() const;  // the game Home Assistant's sensors follow
