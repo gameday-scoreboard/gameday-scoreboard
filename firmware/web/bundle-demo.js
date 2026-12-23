@@ -1256,15 +1256,22 @@ const homeColleges = (state) => {
   // settings posts queued behind it all wait on the answer. read(r) runs
   // inside the limit, for an answer whose body is read too.
   const ANSWER_MS = 8000;
-  const fetchIn = async (url, init, read = (r) => r) => {
+  const fetchIn = async (url, init, read = (r) => r, ms = ANSWER_MS) => {
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), ANSWER_MS);
+    const timer = setTimeout(() => ctl.abort(), ms);
     try {
       return await read(await fetch(url, Object.assign({}, init, { signal: ctl.signal })));
     } finally {
       clearTimeout(timer);
     }
   };
+  // A post that takes the panel longer gets 30 seconds, and one with a file a
+  // second more for each 8 KB: a panel on good Wi-Fi takes a 1 MB GIF at
+  // about 50 KB a second, so weak Wi-Fi has room to finish.
+  const SLOW_MS = 30000;
+  const sendMs = (bytes) => SLOW_MS + bytes / 8;
+  // For fetchIn's read: the answer with its JSON, {} when it has none.
+  const withJson = async (r) => ({ ok: r.ok, status: r.status, j: await r.json().catch(() => ({})) });
   const whyNot = (e) => (e.name === "AbortError" ? "no answer" : e.message || "network");
   const post = async (id, action, params, attempt = 0) => {
     const e = ents[id] || { id };
@@ -4411,7 +4418,7 @@ const homeColleges = (state) => {
       del.onclick = async () => {
         if (!confirm("Delete this picture from the panel?")) return;
         try {
-          const r = await fetch("/gameday/picture?delete=" + p.s, { method: "POST" });
+          const r = await fetchIn("/gameday/picture?delete=" + p.s, { method: "POST" });
           if (!r.ok) throw new Error();
         } catch (_) {
           toast("Device did not respond. Try again.");
@@ -4470,16 +4477,15 @@ const homeColleges = (state) => {
     }
     if (body.size > PIC_MAX) { picNote("That file is " + Math.round(body.size / 1024) + " KB. A picture can be up to 64 KB."); return; }
     picNote("Sending...");
-    let r, j;
+    let r;
     try {
-      r = await fetch("/gameday/picture", { method: "POST", headers: { "Content-Type": body.type || "application/octet-stream" }, body });
-      j = await r.json().catch(() => ({}));
+      r = await fetchIn("/gameday/picture", { method: "POST", headers: { "Content-Type": body.type || "application/octet-stream" }, body }, withJson, sendMs(body.size));
     } catch (_) {
       picNote("");
       toast("Device did not respond. Try again.");
       return;
     }
-    if (!r.ok) { picNote("Not added: " + (j.error || "the panel answered " + r.status + ".")); return; }
+    if (!r.ok) { picNote("Not added: " + (r.j.error || "the panel answered " + r.status + ".")); return; }
     picAddedNote();
     scheduleState(APPLY_MS + 100);
   };
@@ -4515,10 +4521,11 @@ const homeColleges = (state) => {
   const LIB_STALE = "The panel didn't answer, so this list may be out of date. Try again in a minute.";
   // A POST to the library: the panel's answer, or {error} for the owner.
   const libPost = async (query, body) => {
+    // 25 pictures can go in one delete, so it gets longer than a tap does.
+    const ms = body ? sendMs(body.size) : query.startsWith("delete=") ? SLOW_MS : ANSWER_MS;
     try {
-      const r = await fetch("/gameday/library?" + query, body ? { method: "POST", headers: { "Content-Type": body.type }, body } : { method: "POST" });
-      const j = await r.json().catch(() => ({}));
-      return r.ok ? j : { error: j.error || "The panel answered " + r.status + "." };
+      const r = await fetchIn("/gameday/library?" + query, body ? { method: "POST", headers: { "Content-Type": body.type }, body } : { method: "POST" }, withJson, ms);
+      return r.ok ? r.j : { error: r.j.error || "The panel answered " + r.status + "." };
     } catch (_) {
       return { error: "Device did not respond. Try again." };
     }
@@ -4728,7 +4735,8 @@ const homeColleges = (state) => {
   // clip opens the clip sheet, which makes it a GIF.
   const libAdd = async (f) => {
     const [maxW, maxH] = libFit();
-    const name = f.name.replace(/\.[^.]*$/, "").slice(0, 31) || "Picture";
+    // Cut by whole characters: half an emoji can't go in an address.
+    const name = [...f.name.replace(/\.[^.]*$/, "")].slice(0, 31).join("") || "Picture";
     // A dropped file can come with no type (a .mov or .mkv on some computers); its ending says.
     if (/^video\//.test(f.type) || (!f.type && /\.(mp4|m4v|mov|webm|mkv|avi|3gp)$/i.test(f.name))) { libNote(""); clipSheet(f, name); return; }
     let body = f;
@@ -5281,14 +5289,14 @@ const homeColleges = (state) => {
     // only on a panel of two rows, the one place the page shows it.
     const own = other ? ", and so do this panel's " + ((S.rows || 1) > 1 ? "nickname, panel size and Serpentine" : "nickname and panel size") : "";
     if (!confirm("Replace this panel's settings with " + f.name + from + "? Wi-Fi networks and the WiZmote pairing stay as they are" + own + ".")) return;
-    let r, j;
+    let r;
     try {
-      r = await fetch("/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body });
-      j = await r.json().catch(() => ({}));
+      r = await fetchIn("/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body }, withJson, sendMs(body.length));
     } catch (_) {
       toast("Device did not respond. Try again.");
       return;
     }
+    const j = r.j;
     if (!r.ok) { backupNote("Not restored: " + (j.error || "the panel answered " + r.status + ".") + " Nothing was changed."); return; }
     const left = (j.skipped || []).join(", ");
     const kept = (j.kept || []).map((k) => ({ nick: "nickname", panels: "panel size", serpentine: "Serpentine setting" })[k] || k).join(" and ");
@@ -6751,8 +6759,8 @@ const homeColleges = (state) => {
         if (!confirm(ask)) return;
         b.disabled = true;
         try {
-          const r = await fetch("/gameday/wifi?forget=" + encodeURIComponent(n.ssid), { method: "POST" });
-          const j = r.ok ? await r.json().catch(() => ({})) : null;
+          const r = await fetchIn("/gameday/wifi?forget=" + encodeURIComponent(n.ssid), { method: "POST" }, withJson);
+          const j = r.ok ? r.j : null;
           if (!j) toast("Could not forget " + n.ssid);
           else if (j.moving) {
             toast("Forgot " + n.ssid + ". Moving to " + (others.length > 1 ? "the next saved network" : next) + " now");
@@ -6888,7 +6896,7 @@ const homeColleges = (state) => {
     again.disabled = true;
     scanMsg("Looking for networks…");
     try {
-      await fetch("/gameday/wifi?scan=1", { method: "POST" });
+      await fetchIn("/gameday/wifi?scan=1", { method: "POST" });
     } catch (_) {}
     let j = null;
     for (let i = 0; i < 8; i++) {
@@ -6932,7 +6940,7 @@ const homeColleges = (state) => {
   const switchTo = async (ssid, home) => {
     let r = null;
     try {
-      r = await fetch("/gameday/wifi?switch=" + encodeURIComponent(ssid), { method: "POST" });
+      r = await fetchIn("/gameday/wifi?switch=" + encodeURIComponent(ssid), { method: "POST" });
     } catch (_) {}
     if (!r || !r.ok) return netMsg("The panel can't switch to " + ssid + " right now. It's still on " + home + ".");
     netMsg("Switching to " + ssid + ". The panel shows Joining while it tries.");
@@ -7000,16 +7008,10 @@ const homeColleges = (state) => {
     $("#netSave").disabled = true;
     let r = null;
     try {
-      r = await fetch("/gameday/wifi", { method: "POST", body: new URLSearchParams({ ssid, password: pass }) });
+      r = await fetchIn("/gameday/wifi", { method: "POST", body: new URLSearchParams({ ssid, password: pass }) }, withJson);
     } catch (_) {}
     $("#netSave").disabled = false;
-    if (!r || !r.ok) {
-      let why = "";
-      try {
-        why = (await r.json()).error || "";
-      } catch (_) {}
-      return netMsg(why || "The panel didn't save " + ssid + ". Try again.");
-    }
+    if (!r || !r.ok) return netMsg((r && r.j.error) || "The panel didn't save " + ssid + ". Try again.");
     openNetForm(false);
     netMsg("Saved " + ssid + ". Checking whether the panel can see it…");
     offerSwitch(ssid);
@@ -7377,9 +7379,10 @@ const homeColleges = (state) => {
     return add.length;
   };
   // Starter playlists, one per league among the favorites: that league's live
-  // games, with its favorites taking over (lists=NFL=nfl:6,@lg:nfl).
+  // games, with its favorites taking over (lists=NFL=nfl:6,@lg:nfl). Not golf:
+  // a tour has no games, so the panel keeps none in a playlist.
   const starterChips = (host) => {
-    const leagues = [...new Set(realFavKeys().map((k) => k.split(":")[0]))];
+    const leagues = [...new Set(realFavKeys().map((k) => k.split(":")[0]))].filter((lg) => !LEAGUES[lg].golf);
     if (!leagues.length || S.lists === undefined) return;
     host.appendChild(el("div", "sub", "Start a playlist"));
     const chips = el("div", "chips");

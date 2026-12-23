@@ -5843,6 +5843,54 @@ test("a setup screen post the panel never answers holds the settings after it fo
   await expect.poll(() => walks(request)).toEqual(["1", "0"]);
 });
 
+// The page gives a file 30 seconds, and a second more for each 8 KB (sendMs in app.js).
+test("a picture the panel stops answering in the middle of says so, and the next one goes", async ({ page, request }) => {
+  await hang(request, "/gameday/picture");
+  await page.clock.install();
+  await page.goto("/");
+  await tab(page, "display");
+  const blue = { name: "blue.png", mimeType: "image/png",
+    buffer: fs.readFileSync(require("path").join(__dirname, "../fixtures/pictures/blue.png")) };
+  await page.setInputFiles("#picFile", blue);
+  await expect.poll(() => hung(request, "/gameday/picture")).toBe(1);
+  await page.clock.fastForward(29000);
+  await expect(page.locator("#picNote")).toHaveText("Sending...");
+  await page.clock.fastForward(2000);
+  await expect(page.locator("#toast")).toHaveText("Device did not respond. Try again.");
+  await expect(page.locator("#picNote")).toBeHidden();
+  await reset(request);
+  await page.locator("#picFile").evaluate((i) => { i.value = ""; });
+  await page.setInputFiles("#picFile", blue);
+  await expect(page.locator("#picNote")).toHaveText(PIC_NEXT);
+});
+
+test("a restore the panel never answers says so", async ({ page, request }) => {
+  const doc = await (await request.get("/gameday/settings")).json();
+  await hang(request, "/gameday/settings");
+  await page.clock.install();
+  // The page's own reads of the settings are answered; the restore's post isn't.
+  await page.route("**/gameday/settings?*", (route) => route.fulfill({ json: doc }));
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#setupCard");
+  page.once("dialog", (d) => d.accept());
+  await page.setInputFiles("#bkFile", { name: "den.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)) });
+  await expect.poll(() => hung(request, "/gameday/settings")).toBe(1);
+  await page.clock.fastForward(33000);
+  await expect(page.locator("#toast")).toHaveText("Device did not respond. Try again.");
+});
+
+test("a network the panel never answers about gives Save back after 8 seconds", async ({ page, request }) => {
+  const f = await netForm(page, request);
+  await page.route("**/gameday/wifi", () => {});  // the save, never answered
+  await page.clock.install();
+  await f.add("Lake", "lakepass1");
+  await expect(page.locator("#netSave")).toBeDisabled();
+  await page.clock.fastForward(ANSWER_MS);
+  await expect(f.msg).toHaveText("The panel didn't save Lake. Try again.");
+  await expect(page.locator("#netSave")).toBeEnabled();
+});
+
 for (const { name, open, tap, said } of [
   {
     name: "a banner",
@@ -7881,6 +7929,24 @@ test("Where's home offers the city's pro teams in one tap, in-season leagues fir
   await page.locator('#wizHome .chip[data-lg="nfl"]').click();
   await expectSet(request, { lists: "NFL=nfl:6,@lg:nfl" });
   await expect(page.locator('#wizHome .chip[data-lg="nfl"]')).toHaveAttribute("aria-pressed", "true");
+});
+
+// A golf tour has no games, so the panel keeps none in a playlist (list_league_token).
+test("Where's home starts no golf playlist for a golfer among the favorites", async ({ page, request }) => {
+  const golfer = { l: "pga", id: 9478, name: "Scottie Scheffler" };
+  const cowboys = { l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" };
+  for (const [favs, chips] of [[[golfer, cowboys], ["NFL"]], [[golfer], []]]) {
+    await reset(request, { ...NEW_PANEL, favs: [...favs, {}, {}] });
+    await page.goto("/");
+    await page.reload();
+    await page.getByRole("button", { name: /^Quick start/ }).click();
+    await page.locator("#wizSkip").click();
+    await page.locator("#wizTown").fill("Coppell");
+    await page.locator("#wizFind").click();
+    await expect(page.locator(".wizpro .sub")).toHaveText("Home teams, " + COPPELL.metro);
+    await expect(page.locator("#wizHome .chip[data-lg]")).toHaveText(chips);
+    await expect(page.locator("#wizHome").getByText("Start a playlist")).toHaveCount(chips.length ? 1 : 0);
+  }
 });
 
 test("Where's home follows What you watch: no college row for pro, college first for college", async ({ page, request }) => {

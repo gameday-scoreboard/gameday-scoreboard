@@ -62,6 +62,8 @@ The panel can show two or four live games at once, your favorites first, with th
 - 📶 On a new panel's **Game Day** hotspot, **Save** now ends on the page with the big **Open my scoreboard** button, as it already did on a panel that was set up before
 - 🐢 On a very slow connection, a read from ESPN or for a card that can't finish in time stops and is tried again, where it could run on into the next read and restart the panel, mix two reads on the board, or stop every read for minutes
 - ⭐ On the device page, **Add a favorite** and **New playlist** wait until the page has read the panel's settings. On slow Wi-Fi, a tap before that could replace all your favorites or playlists with the new one
+- 🖼️ Adding a picture while the panel loses power or Wi-Fi now ends with a message instead of **Sending...** for good, and a file name with an emoji in it always goes through
+- ⛳ Setup no longer offers a golf playlist when you follow a golfer: golf has no games to play in one, so it came out empty
 
 ## v2026.12.2
 
