@@ -91,18 +91,36 @@ constexpr uint8_t kF1OutLaps = 3;
 // stop is seen racing again.
 constexpr uint32_t kF1OutReadMs = 60 * 1000;
 
+// ---- The series ------------------------------------------------------------
+
+// ESPN's event and competition ids: F1's have nine digits, NASCAR's twelve.
+using RacingId = uint64_t;
+
+// A racing series, and where ESPN's feed for it differs: the reads, the
+// weekend and its timing below go by the one they are given.
+struct RacingSeries {
+  const char *path;   // its name in ESPN's addresses
+  const char *title;  // the page's word for it with no race to name
+  bool sessions;      // a weekend has sessions of a type each (f1_kind); false: one race
+  int64_t result_s;   // a session's result stays up until this long after its start
+};
+inline constexpr RacingSeries kF1Series{"f1", "F1", true, 2 * 3600 + kF1AfterS};
+
 // ---- Where the reads go ----------------------------------------------------
 
-// ESPN's site scoreboard for F1 and its core API, under the same roots as
-// every other read, so a bench build that moves them (set_site_root,
-// set_core_root) points F1 at a recorded race too.
-inline void f1_weekend_url(char *out, size_t n) { snprintf(out, n, "%sracing/f1/scoreboard", current_site_root()); }
+// ESPN's site scoreboard for a series and its core API, under the same roots
+// as every other read, so a bench build that moves them (set_site_root,
+// set_core_root) points the page at a recorded race too.
+inline void f1_weekend_url(char *out, size_t n, const RacingSeries &series = kF1Series) {
+  snprintf(out, n, "%sracing/%s/scoreboard", current_site_root(), series.path);
+}
 
 // What a round reads: 0 the competition (the running order), 1 its status,
 // 2 one driver's statistics.
-inline void f1_url(char *out, size_t n, int what, uint32_t event, uint32_t comp, uint32_t driver = 0) {
-  int w = snprintf(out, n, "%sracing/leagues/f1/events/%u/competitions/%u", current_core_root(), (unsigned) event,
-                   (unsigned) comp);
+inline void f1_url(char *out, size_t n, int what, RacingId event, RacingId comp, uint32_t driver = 0,
+                   const RacingSeries &series = kF1Series) {
+  int w = snprintf(out, n, "%sracing/leagues/%s/events/%llu/competitions/%llu", current_core_root(), series.path,
+                   (unsigned long long) event, (unsigned long long) comp);
   if (w < 0 || (size_t) w >= n)
     return;
   if (what == 1)
@@ -121,7 +139,7 @@ enum class F1Flag : uint8_t { NONE, GREEN, YELLOW, SC, VSC, RED, CHECKER };
 inline bool f1_racing(F1Kind k) { return k == F1Kind::RACE || k == F1Kind::SPRINT; }
 
 struct F1Session {
-  uint32_t comp{0};  // ESPN's competition id
+  RacingId comp{0};  // ESPN's competition id
   int64_t start{0};  // epoch seconds
   F1Kind kind{F1Kind::OTHER};
   F1State state{F1State::PRE};
@@ -134,8 +152,9 @@ struct F1Name {
 };
 
 struct F1Weekend {
+  const RacingSeries *series{&kF1Series};
   bool valid{false};
-  uint32_t event{0};    // ESPN's event id
+  RacingId event{0};    // ESPN's event id
   uint32_t circuit{0};  // ESPN's circuit id
   char name[kF1NameMax]{};  // "QATAR GRAND PRIX", sponsors left off
   F1Session s[kF1Sessions]{};
@@ -313,6 +332,12 @@ inline F1Flag f1_flag(const char *flag) {
 
 namespace detail {
 
+inline RacingId racing_id(JsonVariantConst v) {
+  if (v.is<const char *>())
+    return (RacingId) strtoull(v.as<const char *>(), nullptr, 10);
+  return v | (RacingId) 0;
+}
+
 inline uint32_t f1_id(JsonVariantConst v) {
   if (v.is<const char *>())
     return (uint32_t) strtoul(v.as<const char *>(), nullptr, 10);
@@ -333,10 +358,11 @@ inline int64_t f1_time(const char *iso) { return iso != nullptr ? parse_iso8601_
 
 // ---- The weekend read ------------------------------------------------------
 
-// ESPN's site scoreboard for racing/f1: the weekend it lists (events[0]),
+// ESPN's site scoreboard for a series: the weekend it lists (events[0]),
 // and the season calendar's next Grand Prix after `now` once that weekend
 // is over. True for a scoreboard document, even one with no event.
-template<typename TInput> bool parse_f1_weekend(TInput &input, int64_t now, F1Weekend &out) {
+template<typename TInput>
+bool parse_f1_weekend(TInput &input, int64_t now, F1Weekend &out, const RacingSeries &series = kF1Series) {
   JsonDocument filter(detail::json_allocator());
   JsonObject cal = filter["leagues"][0]["calendar"][0].to<JsonObject>();
   cal["label"] = true;
@@ -363,10 +389,11 @@ template<typename TInput> bool parse_f1_weekend(TInput &input, int64_t now, F1We
   if (err || !doc["events"].is<JsonArrayConst>())
     return false;
   F1Weekend w;
+  w.series = &series;
   JsonObjectConst e = doc["events"][0];
   int64_t end = 0;
   if (!e.isNull()) {
-    w.event = detail::f1_id(e["id"]);
+    w.event = detail::racing_id(e["id"]);
     w.circuit = detail::f1_id(e["circuit"]["id"]);
     f1_gp_name(w.name, sizeof(w.name), e["name"] | "");
     end = detail::f1_time(e["endDate"] | (const char *) nullptr);
@@ -374,12 +401,12 @@ template<typename TInput> bool parse_f1_weekend(TInput &input, int64_t now, F1We
       if (w.ns >= kF1Sessions)
         break;
       F1Session &x = w.s[w.ns];
-      x.comp = detail::f1_id(s["id"]);
+      x.comp = detail::racing_id(s["id"]);
       if (x.comp == 0)
         continue;
       x.start = detail::f1_time(s["date"] | (const char *) nullptr);
       const char *ab = s["type"]["abbreviation"] | "";
-      x.kind = f1_kind(ab, s["type"]["text"] | "");
+      x.kind = series.sessions ? f1_kind(ab, s["type"]["text"] | "") : F1Kind::RACE;
       snprintf(x.abbr, sizeof(x.abbr), "%s", ab);
       x.state = f1_state(s["status"]["type"]["state"] | "");
       w.ns++;
@@ -548,7 +575,7 @@ template<typename TInput> bool parse_f1_stat(TInput &input, F1Stat &out) {
 // The firmware's entry points, reading the HTTP reply through the same
 // WxSource as the weather reads. Compiled once, in espn_parse.cpp, for the
 // reason weather.h gives.
-bool parse_f1_weekend_from(WxSource &input, int64_t now, F1Weekend &out);
+bool parse_f1_weekend_from(WxSource &input, int64_t now, F1Weekend &out, const RacingSeries &series = kF1Series);
 bool parse_f1_order_from(WxSource &input, F1Order &out);
 bool parse_f1_status_from(WxSource &input, F1Status &out);
 bool parse_f1_stat_from(WxSource &input, F1Stat &out);
@@ -586,7 +613,7 @@ struct F1Moment {
 constexpr uint8_t kF1Moments = 4;
 
 struct F1Race {
-  uint32_t comp{0};
+  RacingId comp{0};
   F1Kind kind{F1Kind::OTHER};
   F1State state{F1State::PRE};
   F1Flag flag{F1Flag::NONE};
@@ -650,7 +677,7 @@ inline void f1_pop_moment(F1Race &r) {
 }
 
 // Starts a session's race over: a new competition clears every car.
-inline void f1_begin(F1Race &r, uint32_t comp, F1Kind kind) {
+inline void f1_begin(F1Race &r, RacingId comp, F1Kind kind) {
   if (r.comp == comp)
     return;
   r = F1Race{};
@@ -703,13 +730,27 @@ inline uint8_t f1_laps_down(const F1Race &r, uint8_t i) {
 // the running order changed. With a followed driver's id in `follow`, an
 // overtake for that driver counts as a moment wherever it is.
 inline bool f1_apply_order(F1Race &r, const F1Order &o, const F1Weekend *w, uint32_t now_ms, uint32_t follow = 0) {
-  F1Race before = r;
+  // Each car's place before, not a copy of the whole race: this is on the
+  // loop task's stack.
+  struct Was {
+    uint32_t id;
+    uint8_t order;
+  } before[kF1Cars];
+  const uint8_t nb = r.n;
+  for (uint8_t i = 0; i < nb; i++)
+    before[i] = {r.car[i].id, r.car[i].order};
+  auto was = [&before, nb](uint32_t id) -> const Was * {
+    for (uint8_t i = 0; i < nb; i++)
+      if (before[i].id == id)
+        return &before[i];
+    return nullptr;
+  };
   F1Car next[kF1Cars]{};
   uint8_t n = 0;
   for (uint8_t k = 0; k < o.n && n < kF1Cars; k++) {
     const F1Entry &e = o.e[k];
     F1Car c;
-    const F1Car *had = f1_find(before, e.id);
+    const F1Car *had = f1_find(r, e.id);
     if (had != nullptr)
       c = *had;
     c.id = e.id;
@@ -736,9 +777,9 @@ inline bool f1_apply_order(F1Race &r, const F1Order &o, const F1Weekend *w, uint
     }
     next[j + 1] = t;
   }
-  bool moved = n != before.n;
+  bool moved = n != nb;
   for (uint8_t i = 0; i < n && !moved; i++)
-    moved = next[i].id != before.car[i].id;
+    moved = next[i].id != before[i].id;
   memcpy(r.car, next, sizeof(next));
   r.n = n;
   r.read_ms = now_ms;
@@ -748,7 +789,7 @@ inline bool f1_apply_order(F1Race &r, const F1Order &o, const F1Weekend *w, uint
   if (moved && f1_racing(r.kind) && r.state == F1State::IN && r.lap >= 2) {
     for (uint8_t i = 0; i + 1 < r.n; i++) {
       const F1Car &a = r.car[i], &b = r.car[i + 1];
-      const F1Car *pa = f1_find(before, a.id), *pb = f1_find(before, b.id);
+      const Was *pa = was(a.id), *pb = was(b.id);
       if (pa == nullptr || pb == nullptr || a.order == 0 || pa->order != a.order + 1 || pb->order != a.order)
         continue;
       if (a.out || b.out)
@@ -1051,13 +1092,13 @@ inline int f1_active(const F1Weekend &w, int64_t now) {
     if (w.s[i].state == F1State::PRE && w.s[i].start != 0 && w.s[i].start - now <= kF1LeadS &&
         now - w.s[i].start < 4 * 3600)
       return i;
-  // The last session that is over, if it began less than its length plus
-  // kF1AfterS ago (ESPN keeps a race "in" ~18 min past the flag anyway).
+  // The last session that is over, while its result stays up (ESPN keeps a
+  // race "in" ~18 min past the flag anyway).
   int last = -1;
   for (uint8_t i = 0; i < w.ns; i++)
     if (w.s[i].state == F1State::POST && w.s[i].start <= now && (last < 0 || w.s[i].start > w.s[last].start))
       last = i;
-  if (last >= 0 && now - w.s[last].start < 2 * 3600 + kF1AfterS)
+  if (last >= 0 && now - w.s[last].start < w.series->result_s)
     return last;
   return -1;
 }

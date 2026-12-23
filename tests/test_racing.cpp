@@ -795,6 +795,39 @@ static void test_urls() {
   CHECK(strstr(url, "/statistics") != nullptr);
 }
 
+// Another series is read at its own address, with ids too long for 32 bits,
+// and one that sends no session types has a race, not a session it skips.
+static void test_second_series() {
+  static const RacingSeries kOther{"other-cup", "OTHER", false, 5 * 3600};
+  char url[160];
+  f1_weekend_url(url, sizeof(url), kOther);
+  CHECK_STR(url, "https://site.api.espn.com/apis/site/v2/sports/racing/other-cup/scoreboard");
+  f1_url(url, sizeof(url), 1, 202602150001ull, 202602150002ull, 0, kOther);
+  CHECK_STR(url, "https://sports.core.api.espn.com/v2/sports/racing/leagues/other-cup/events/202602150001/competitions/"
+                 "202602150002/status");
+
+  const std::string doc =
+      "{\"events\":[{\"id\":\"202602150001\",\"name\":\"Daytona 500\",\"competitions\":[{\"id\":\"202602150002\","
+      "\"date\":\"2026-02-15T18:30Z\",\"status\":{\"type\":{\"state\":\"post\"}}}]}]}";
+  const int64_t start = 1771180200;
+  StrSource src(doc), f1(doc);
+  F1Weekend w;
+  CHECK(parse_f1_weekend_from(src, start, w, kOther));
+  CHECK(w.series == &kOther);
+  CHECK(w.event == 202602150001ull);
+  CHECK(w.ns == 1 && w.s[0].comp == 202602150002ull && w.s[0].kind == F1Kind::RACE);
+  CHECK_STR(w.name, "DAYTONA 500");
+  // Its result stays up as long as the series says
+  CHECK(f1_active(w, start + 5 * 3600 - 1) == 0);
+  CHECK(f1_active(w, start + 5 * 3600) == -1);
+  // F1 rules on the same document: no type is no race, and three hours
+  F1Weekend v;
+  CHECK(parse_f1_weekend_from(f1, start, v));
+  CHECK(v.series == &kF1Series && v.s[0].kind == F1Kind::OTHER);
+  CHECK(f1_active(v, start + 3 * 3600 - 1) == 0);
+  CHECK(f1_active(v, start + 3 * 3600) == -1);
+}
+
 // A round's 22 statistics reads each keep their own bit, so every one that
 // read is applied (an 8-bit mask dropped the 9th onward).
 static void test_stat_mask() {
@@ -1764,6 +1797,7 @@ int main() {
   test_replay();
   test_reads();
   test_urls();
+  test_second_series();
   test_stat_mask();
   test_round_rules();
   test_gap_rules();
