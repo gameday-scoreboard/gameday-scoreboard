@@ -1,7 +1,9 @@
 // Leagues by sport: the team chooser and Live games' More leagues, against
 // mock_device.py, with this build's leagues, with 41, and with some left out.
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
+const { execFileSync } = require("child_process");
 const base = require("@playwright/test");
 const { expect } = base;
 
@@ -77,10 +79,25 @@ const ADDED = {
   lacrosse: { pll: "PLL", nll: "NLL", mclax: "Men's college lacrosse", wclax: "Women's college lacrosse" },
 };
 const ADDED_SERIES = [["nascar", "NASCAR Cup", "racing"], ["indycar", "IndyCar", "racing"], ["pfl", "PFL", "mma"]];
+// The page as scripts/switch_leagues.py builds it, run in a copy of the files it reads.
+const switched = (...args) => {
+  const root = path.join(__dirname, "../..");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gameday-switched-"));
+  try {
+    for (const p of ["scripts", "components/gameday", "firmware/web", "tests/fixtures/home_cases.json"])
+      fs.cpSync(path.join(root, p), path.join(dir, p), { recursive: true });
+    execFileSync(process.env.PYTHON || (process.platform === "win32" ? "python" : "python3"),
+      [path.join(dir, "scripts/switch_leagues.py"), ...args], { stdio: "pipe" });
+    return fs.readFileSync(path.join(dir, "firmware/web/bundle.js"), "utf8");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+};
+const serve = (page, js) => page.route("**/0.js", (route) => route.fulfill({ contentType: "text/javascript", body: js }));
 // Serves the page as another build would have it: with every planned league,
 // two made-up teams in each one of ADDED, or without the leagues in `off`.
 const serveBuild = async (page, { planned = false, off = [] }) => {
-  let js = fs.readFileSync(path.join(__dirname, "../../firmware/web/bundle.js"), "utf8");
+  let js = planned ? switched("all") : fs.readFileSync(path.join(__dirname, "../../firmware/web/bundle.js"), "utf8");
   const put = (before, text) => {
     expect(js.split(before).length, before).toBe(2);
     js = js.replace(before, () => text + before);
@@ -100,7 +117,7 @@ const serveBuild = async (page, { planned = false, off = [] }) => {
     `TEAMS.push(...${JSON.stringify(teams)});\n`);
   if (planned) put("]\n    .filter((it) => it[0] !== \"golf\"",
     ADDED_SERIES.filter(([key]) => !js.includes(`["${key}", `)).map((s) => ", " + JSON.stringify([...s, true])).join(""));
-  await page.route("**/0.js", (route) => route.fulfill({ contentType: "text/javascript", body: js }));
+  await serve(page, js);
 };
 const sorted = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, [...v].sort()]));
 
@@ -489,10 +506,64 @@ test("the chooser and Live games by keyboard: arrows over the tabs on show, focu
   await expect(nhl).toHaveAttribute("aria-pressed", "true");
 });
 
-test("a league left out of the build shows nowhere, and a sport with none has no row", async ({ page, request }) => {
+// Built with the leagues in `off` switched off: they are nowhere in the chooser
+// or in Live games, by row, chip, tab, count, name or search.
+const expectOff = async (page, request, off, { words, team, live }) => {
   const all = await leagues(request);
-  // Every volleyball league and golf tour, and one soccer league.
-  const off = all.filter((l) => ["volleyball", "golf"].includes(l.sport)).map((l) => l.key).concat("nwsl");
+  const left = all.filter((l) => !off.includes(l.key));
+  await serve(page, switched("off", ...off));
+  await reset(request, { favs: NONE, mode: 5, live: [live], live_auto: false, livesp: "" });
+  await openChooser(page);
+  const tiles = page.locator("#tiles");
+  expect((await keysListed(tiles)).sort()).toEqual(left.map((l) => l.key).sort());
+  await expect(tiles.locator(".xrow")).toHaveCount(sportsOf(left).length);
+  expect(Object.values(await listed(tiles)).filter((names) => !names.length)).toEqual([]);
+  // The tabs that aren't on show too.
+  expect((await page.locator(".tabs button").evaluateAll((bs) => bs.map((b) => b.dataset.lg))).sort())
+    .toEqual(["more", "now", ...left.map((l) => l.key)].sort());
+  await page.locator("#q").fill(team);
+  await expect(tiles.locator(".none")).toHaveText("No team matches");
+  await page.locator("#q").fill("");
+  for (const title of Object.keys(await listed(tiles))) await openRow(tiles, title);
+  expect(await page.locator("#modal").evaluate((m) => m.textContent)).not.toMatch(words);
+  await page.locator("#close").click();
+  await page.goto("/");
+  const more = page.locator("#liveMore");
+  await expect(more.locator(".sports")).toHaveCount(1);
+  const want = [...left.filter((l) => l.games).map((l) => l.key), "f1", "golf", "ufc"];
+  expect((await keysListed(more)).sort()).toEqual([...want].sort());
+  await expect(more.locator("small").first()).toHaveText("All " + want.length + ", by sport");
+  expect(Object.values(await listed(more)).filter((names) => !names.length)).toEqual([]);
+  expect((await page.locator("#liveChips .chip").evaluateAll((cs) => cs.map((c) => c.dataset.lg || c.dataset.sp))).sort()).toEqual([...want].sort());
+  expect(await page.locator("#livebar").evaluate((m) => m.textContent)).not.toMatch(words);
+  return { tiles, more };
+};
+
+test("one league switched off shows nowhere, and its sport keeps the others", async ({ page, request }) => {
+  const { more } = await expectOff(page, request, ["nwsl"], { words: /NWSL/i, team: "orlando pride", live: "nfl" });
+  expect((await listed(more)).Soccer).toEqual(expect.arrayContaining(["MLS", "Premier League"]));
+});
+
+test("a sport with every league switched off isn't there at all", async ({ page, request }) => {
+  const off = (await leagues(request)).filter((l) => l.sport === "baseball").map((l) => l.key);
+  await expectOff(page, request, [...new Set(["mlb", ...off])], { words: /MLB|baseball|softball|\u26be/i, team: "texas rangers", live: "nfl" });
+});
+
+test("a golf tour switched off isn't named when no golfer matches", async ({ page, request }) => {
+  await page.route((url) => url.pathname.endsWith("/search"), (route) => route.fulfill({ json: { items: [] } }));
+  await reset(request, { favs: [{ l: "pga", id: 9478, name: "Scottie Scheffler", abbr: "Scheffler" }, {}, {}, {}] });
+  for (const [js, tours] of [[switched("on", "pga", "lpga", "eur"), "PGA Tour, LPGA or DP World Tour"], [switched("off", "eur"), "PGA Tour or LPGA"]]) {
+    await serve(page, js);
+    await openChooser(page);
+    await page.locator("#q").fill("nobody");
+    await expect(page.locator("#tiles .none")).toHaveText("No golfer on the " + tours + " matches");
+  }
+});
+
+test("without volleyball or golf in the build neither has a row, a tab or a chip", async ({ page, request }) => {
+  const all = await leagues(request);
+  // Every volleyball league and golf tour.
+  const off = all.filter((l) => ["volleyball", "golf"].includes(l.sport)).map((l) => l.key);
   await serveBuild(page, { off });
   await reset(request, { favs: NONE, mode: 5, live: ["mlb"], live_auto: false });
   await openChooser(page);
@@ -503,12 +574,10 @@ test("a league left out of the build shows nowhere, and a sport with none has no
   expect(Object.keys(rows)).not.toContain("Golf");
   // No row, on the page or hidden in it, for a sport no build has yet, and none that's empty.
   expect(Object.values(rows).filter((names) => !names.length)).toEqual([]);
-  expect(await page.locator("#modal").evaluate((m) => m.textContent)).not.toMatch(/NWSL|olleyball|PGA|Golf|Racing|Fighting/);
-  await page.locator("#q").fill("orlando pride");
-  await expect(tiles.locator(".none")).toHaveText("No team matches");
+  expect(await page.locator("#modal").evaluate((m) => m.textContent)).not.toMatch(/olleyball|PGA|Golf|Racing|Fighting/);
   await page.locator("#close").click();
   await page.locator('.tabbar [data-tab="board"]').click();
-  expect(await page.locator("#livebar").evaluate((m) => m.textContent)).not.toMatch(/NWSL|olleyball|PGA|Golf/);
+  expect(await page.locator("#livebar").evaluate((m) => m.textContent)).not.toMatch(/olleyball|PGA|Golf/);
   expect(Object.keys(await listed(page.locator("#liveMore")))).toEqual(expect.arrayContaining(["Football", "Racing", "Fighting"]));
 });
 
@@ -531,58 +600,56 @@ const fits = async (page, box) => {
   })).toEqual([]);
 };
 
-for (const [width, height] of [[390, 844], [1280, 900]]) for (const colorScheme of ["dark", "light"]) {
-  test(`the chooser and Live games hold this build's leagues and 41, ${width} px wide, ${colorScheme}`, async ({ page, request }) => {
+for (const planned of [false, true]) for (const [width, height] of [[390, 844], [1280, 900]]) for (const colorScheme of ["dark", "light"]) {
+  test(`the chooser and Live games hold ${planned ? "41 leagues" : "this build's leagues"}, ${width} px wide, ${colorScheme}`, async ({ page, request }) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme });
     const tiles = page.locator("#tiles");
     const more = page.locator("#liveMore");
-    for (const planned of [false, true]) {
-      if (planned) await serveBuild(page, { planned });
-      await reset(request, { favs: NONE });
-      await openChooser(page);
-      const rows = await listed(tiles);
-      if (planned) expect(sorted(rows)).toEqual(sorted(PLANNED));
-      for (const name of Object.keys(rows)) await openRow(tiles, name);
-      await expect(tiles.locator(".chip:visible")).toHaveCount(Object.values(rows).flat().length);
-      await fits(page, "#modal .sheet");
-      expect(await contrast(tiles.locator(".chip").first())).toBeGreaterThan(4.5);
+    if (planned) await serveBuild(page, { planned });
+    await reset(request, { favs: NONE });
+    await openChooser(page);
+    const rows = await listed(tiles);
+    if (planned) expect(sorted(rows)).toEqual(sorted(PLANNED));
+    for (const name of Object.keys(rows)) await openRow(tiles, name);
+    await expect(tiles.locator(".chip:visible")).toHaveCount(Object.values(rows).flat().length);
+    await fits(page, "#modal .sheet");
+    expect(await contrast(tiles.locator(".chip").first())).toBeGreaterThan(4.5);
+    await openRow(tiles, "Soccer");
+    expect(await contrast(sportRow(tiles, "Soccer").locator("small"))).toBeGreaterThan(4.5);
+    if (planned) {
       await openRow(tiles, "Soccer");
-      expect(await contrast(sportRow(tiles, "Soccer").locator("small"))).toBeGreaterThan(4.5);
-      if (planned) {
-        await openRow(tiles, "Soccer");
-        await tiles.getByRole("button", { name: "Women's Super League" }).click();
-        await expect(tiles.locator(".tile .n")).toHaveText(["Women's Super League Reds", "Women's Super League Blues"]);
-        await expectTabs(page, ["now", "wsl", "more"]);
-        await page.locator("#q").fill("liga mx reds");
-        await expect(tiles.locator(".tile .n")).toHaveText(["Liga MX Reds"]);
-      }
-
-      // A favorite in each of 15 leagues, the most the chooser opens with: the teams keep most of the screen.
-      const keys = (await page.locator(".tabs button").evaluateAll((bs) => bs.map((b) => b.dataset.lg)))
-        .filter((k) => !["now", "more"].includes(k)).slice(-15);
-      // The first favorite is in the last of them.
-      const first = keys[keys.length - 1];
-      await reset(request, { favs: [...keys].reverse().map((l) => ({ l, id: 90001, abbr: "RED", name: "Reds" })) });
-      await openChooser(page);
-      await expectTabs(page, ["now", ...keys, "more"]);
-      // The tab that's open shows, however far down the tabs it is.
-      await expect(tabOf(page, first)).toHaveClass("on");
-      await expect(tabOf(page, first)).toBeInViewport({ ratio: 0.9 });
-      await fits(page, "#modal .sheet");
-      expect((await page.locator(".tabs").boundingBox()).height).toBeLessThanOrEqual(height * 0.3 + 1);
-      expect(await contrast(tabOf(page, "more"))).toBeGreaterThan(4.5);
-
-      await reset(request, { mode: 5, live: ["nfl", "ncaa", "mcbb", "wcbb", "wcvb"], live_auto: false });
-      await page.goto("/");
-      await fits(page, "#livebar");
-      await openMore(page);
-      const live = await listed(more);
-      if (planned) expect(sorted(live)).toEqual(sorted(PLANNED_LIVE));
-      for (const name of Object.keys(live)) await openRow(more, name);
-      await expect(more.locator(".chip:visible")).toHaveCount(Object.values(live).flat().length);
-      await fits(page, "#livebar");
-      expect(await contrast(more.locator("small").first())).toBeGreaterThan(4.5);
+      await tiles.getByRole("button", { name: "Women's Super League" }).click();
+      await expect(tiles.locator(".tile .n")).toHaveText(["Women's Super League Reds", "Women's Super League Blues"]);
+      await expectTabs(page, ["now", "wsl", "more"]);
+      await page.locator("#q").fill("liga mx reds");
+      await expect(tiles.locator(".tile .n")).toHaveText(["Liga MX Reds"]);
     }
+
+    // A favorite in each of 15 leagues, the most the chooser opens with: the teams keep most of the screen.
+    const keys = (await page.locator(".tabs button").evaluateAll((bs) => bs.map((b) => b.dataset.lg)))
+      .filter((k) => !["now", "more"].includes(k)).slice(-15);
+    // The first favorite is in the last of them.
+    const first = keys[keys.length - 1];
+    await reset(request, { favs: [...keys].reverse().map((l) => ({ l, id: 90001, abbr: "RED", name: "Reds" })) });
+    await openChooser(page);
+    await expectTabs(page, ["now", ...keys, "more"]);
+    // The tab that's open shows, however far down the tabs it is.
+    await expect(tabOf(page, first)).toHaveClass("on");
+    await expect(tabOf(page, first)).toBeInViewport({ ratio: 0.9 });
+    await fits(page, "#modal .sheet");
+    expect((await page.locator(".tabs").boundingBox()).height).toBeLessThanOrEqual(height * 0.3 + 1);
+    expect(await contrast(tabOf(page, "more"))).toBeGreaterThan(4.5);
+
+    await reset(request, { mode: 5, live: ["nfl", "ncaa", "mcbb", "wcbb", "wcvb"], live_auto: false });
+    await page.goto("/");
+    await fits(page, "#livebar");
+    await openMore(page);
+    const live = await listed(more);
+    if (planned) expect(sorted(live)).toEqual(sorted(PLANNED_LIVE));
+    for (const name of Object.keys(live)) await openRow(more, name);
+    await expect(more.locator(".chip:visible")).toHaveCount(Object.values(live).flat().length);
+    await fits(page, "#livebar");
+    expect(await contrast(more.locator("small").first())).toBeGreaterThan(4.5);
   });
 }
