@@ -397,38 +397,41 @@ static void test_race_change() {
   golf_draw(c, in, ps);
   save(p, "race_change_4100_128");
   CHECK(p.count(kGolfGold) > 0);
-  // The header cheers: BIRDIES! in red or gold at the right
-  CHECK(p.lit(88, 0, 127, 7) > 0);
+  // The top three's race has no header: nothing over the top lane (y 4)
+  CHECK_EQ(p.lit(0, 0, 127, 3), 0);
   // Before the change the leaders' balls are level at the cup; after it
-  // Hojgaard's alone is there, the rest a stroke (7 px) back.
+  // Hojgaard's alone is there, the next a stroke (8 px) back.
   in.now_ms = turn + 3000;
   golf_draw(c, in, ps);
   save(p, "race_before_128");
-  // lanes 1 and 2 (y 18, 27; the top lane's ball is under the pin), ball
-  // rows y+3 and y+4, ball at x 104..105
-  CHECK(p.at(104, 18 + 3) == ::golf::race_565(::golf::kRaceBall));
-  CHECK(p.at(104, 27 + 3) == ::golf::race_565(::golf::kRaceBall));
+  // lanes 1 and 2 (y 4, 23, 19 px apart), ball rows y+8 and y+9, ball at
+  // x 104..105
+  CHECK(p.at(104, 4 + 8) == ::golf::race_565(::golf::kRaceBall));
+  CHECK(p.at(104, 23 + 8) == ::golf::race_565(::golf::kRaceBall));
   in.now_ms = turn + 8000;
   golf_draw(c, in, ps);
   save(p, "race_after_128");
-  CHECK(p.count_in(kGolfGold, 0, 9, 15, 16) > 0);  // Hojgaard's 1 in gold
-  CHECK_EQ(p.count_in(kGolfGold, 0, 18, 15, 63), 0);  // nobody else's place
-  CHECK(p.at(97, 18 + 3) == ::golf::race_565(::golf::kRaceBall));  // the rest one stroke back
-  CHECK(p.at(104, 18 + 3) != ::golf::race_565(::golf::kRaceBall));
-  // No flag data: every flag is the grey box
-  CHECK(p.at(17, 9 + 1) == ::golf::race_565(0x464646));
-  // Valimaki is followed but 12th: not in the race's six lanes
+  CHECK(p.lit(0, 8, 36, 15) > 0);                       // Hojgaard's name beside the top lane
+  CHECK(p.count_in(kGolfRed, 106, 7, 127, 18) > 0);      // and his -14 in red at the right
+  CHECK_EQ(p.count_in(kGolfGold, 0, 4, 36, 63), 0);      // no places
+  CHECK(p.at(96, 23 + 8) == ::golf::race_565(::golf::kRaceBall));  // the next one stroke back
+  CHECK(p.at(104, 23 + 8) != ::golf::race_565(::golf::kRaceBall));
+  CHECK_EQ(p.lit(0, 61, 127, 63), 0);                    // three lanes only
+  CHECK_EQ(p.count(0x464646), 0);                        // no flags
+  // Valimaki is followed but 12th: not in the race's three lanes
   CHECK_EQ(p.count(kGolferColours[0]), 0);
 
-  // On a single panel: three letters, flag at the left edge, no place column
+  // On a single panel: three letters at the left, the total under them at
+  // the right, no flag, place or header
   Pic s(64, 64);
   GolfCanvas sc = s.canvas();
   in.now_ms = turn + 8000;
   golf_draw(sc, in, ps);
   save(s, "race_after_64");
-  CHECK(s.at(0, 9 + 1) == ::golf::race_565(0x464646));
-  CHECK(s.at(39, 18 + 3) == ::golf::race_565(::golf::kRaceBall));  // a stroke (4 px) back of the cup
-  CHECK(s.lit(1, 0, 30, 7) > 0);  // "PGA R4"
+  CHECK_EQ(s.lit(0, 0, 63, 3), 0);
+  CHECK(s.lit(0, 4, 15, 11) > 0);
+  CHECK(s.count_in(kGolfRed, 48, 14, 63, 21) > 0);
+  CHECK(s.at(39, 23 + 8) == ::golf::race_565(::golf::kRaceBall));  // a stroke (4 px) back of the cup
 }
 
 static void test_flags_and_climb() {
@@ -1021,14 +1024,70 @@ static void test_message_bigger() {
   CHECK_EQ(st.lit(0, 50, 255, 63), 0);
 }
 
-// Only the strip and the square get a screen-sized picture: three panels
-// side by side keep the 128 x 64 one, as do 128 x 64 and 64 x 64.
+// The strip, the square and three panels side by side get a screen-sized
+// picture; 128 x 64 and 64 x 64 keep the 128 x 64 one. Only three in a row
+// splits it into the scene and the side column.
 static void test_fills_screen() {
   CHECK(golf_fills_screen(256, 64));
   CHECK(golf_fills_screen(128, 128));
-  CHECK(!golf_fills_screen(192, 64));
+  CHECK(golf_fills_screen(192, 64));
   CHECK(!golf_fills_screen(128, 64));
   CHECK(!golf_fills_screen(64, 64));
+  CHECK(golf_side_column(192, 64));
+  CHECK(!golf_side_column(256, 64));
+  CHECK(!golf_side_column(128, 128));
+  CHECK(!golf_side_column(128, 64));
+  CHECK(!golf_side_column(64, 64));
+}
+
+// Three panels in a row (192 x 64): the scene draws its 128 x 64 picture on
+// the left, the same pixels as on a 128 x 64 screen, and the column beside it
+// lists the top of the board, seven golfers 9 px apart, the leader's name in
+// gold and the totals in red. Valimaki (followed, 12th) isn't in the top
+// seven, so he takes the seventh line in his colour in place of Penge. A
+// message keeps the whole width.
+static void test_three_wide() {
+  GolfBoard b = rsm_board(false, 100);
+  const std::vector<GolfExtra> extra = rsm_extra();
+  GolfPageIn in = page_in(b, &extra, 1000 + 3000, kGolfAllScenes);
+  GolfPageState ps3, ps2;
+  Pic three(192, 64), two(128, 64);
+  GolfCanvas c3 = three.canvas(), c2 = two.canvas();
+  in.now_ms = 1000;
+  CHECK(golf_draw(c3, in, ps3) == GolfScene::BOARD);
+  CHECK(golf_draw(c2, in, ps2) == GolfScene::BOARD);
+  in.now_ms = 1000 + 3000;
+  golf_draw(c3, in, ps3);
+  golf_draw(c2, in, ps2);
+  save(three, "three_wide_race");
+  int same = 0;
+  for (int y = 0; y < 64; y++)
+    for (int x = 0; x < 128; x++)
+      same += three.at(x, y) == two.at(x, y);
+  CHECK_EQ(same, 128 * 64);
+  // The rule at x 128, then seven lines of words, nothing under them
+  CHECK_EQ(three.count_in(kGolfRule, 128, 0, 128, 63), 64);
+  for (int i = 0; i < 7; i++)
+    CHECK(three.lit(129, i * 9, 191, i * 9 + 7) > 20);
+  CHECK_EQ(three.lit(129, 63, 191, 63), 0);
+  CHECK(three.count_in(kGolfGold, 147, 0, 191, 7) > 5);     // GREYSERMAN, leader
+  CHECK(three.count_in(kGolfRed, 170, 0, 191, 62) > 40);    // the totals
+  CHECK(three.count_in(kGolferColours[0], 147, 54, 191, 61) > 5);  // VALIMAKI
+  CHECK_EQ(three.count_in(kGolfWhite, 147, 54, 191, 61), 0);       // not PENGE
+  // Names cut to fit: "-13" is 15 px, so 5 letters from x 148
+  CHECK_EQ(three.lit(173, 0, 176, 7), 0);
+  CHECK_EQ(three.lit(129, 0, 129, 63), 0);  // a pixel clear of the rule
+  // A message keeps the whole width (no rule, words past x 128 for a long one)
+  GolfPageIn msg;
+  msg.msg_title = "GOLF";
+  msg.msg_sub = "No scores right now, trying again";
+  GolfPageState psm;
+  Pic m(192, 64);
+  GolfCanvas cm = m.canvas();
+  CHECK(golf_draw(cm, msg, psm) == GolfScene::COUNT);
+  save(m, "three_wide_message");
+  CHECK_EQ(m.count_in(kGolfRule, 128, 0, 128, 63), 0);
+  CHECK(m.lit(129, 0, 191, 63) > 0);
 }
 
 // The strip's round and hole lines start at x 168, after a place like T10
@@ -2258,6 +2317,29 @@ static void test_cut_line() {
     CHECK(!golf_cut_read_due(b));
   }
 
+  // A read the job has no time left for uses none of the tries: the read is
+  // still due after any number of them. Reads that start stop at the cap.
+  {
+    GolfBoard b;
+    b.event_id = 401850981;
+    b.course_event = b.event_id;
+    b.cut.round = 2;
+    b.round = 3;
+    b.state = GolfState::IN;
+    for (int i = 0; i < kGolfCutTries + 2; i++)
+      CHECK(!golf_cut_try(b, true));
+    CHECK_EQ(b.cut.tries, 0);
+    CHECK(golf_cut_read_due(b));
+    CHECK(!golf_cut_gave_up(b));
+    int sent = 0;
+    while (golf_cut_read_due(b) && sent < 20) {
+      CHECK(golf_cut_try(b, false));
+      sent++;
+    }
+    CHECK_EQ(sent, (int) kGolfCutTries);
+    CHECK(golf_cut_gave_up(b));
+  }
+
   // A read again for the cut keeps what the first read found when the new
   // one comes back without a course or a cut round; the first read of an
   // event takes what it gets. Then the WARN once the tries are spent.
@@ -2747,6 +2829,7 @@ int main(int argc, char **argv) {
   test_recorded_bigger();
   test_message_bigger();
   test_fills_screen();
+  test_three_wide();
   test_strip_round_x();
   test_line12_name_x();
   test_read_extras();

@@ -15,7 +15,9 @@ Under **Between games** on the [device page](/using/device-page/#between-games)'
 - A town and state, like `Springfield, IL` or `Portland, Maine`, which picks the right one of several towns with the same name
 - A town anywhere else, like `London, Ontario` or `São Paulo`
 
-The panel looks the town up once and shows what it found under the box, like **Found: Coppell, Texas**, within a few seconds, even while it's showing a live game. If it says **No place found**, try the town and state, or a ZIP code. Until then the panel's Weather page says **Town not found**.
+The panel looks the town up once and shows what it found under the box, like **Found: Coppell, Texas**, within a few seconds, even while it's showing a live game. If it says **No place found**, try the town and state, or a ZIP code. Until then the panel's Weather page says **Town not found**, and the line under the board on Home says **no place found**, or **couldn't reach Open-Meteo** when the lookup got no answer or the answer was cut off on the way, which the panel tries again a little later.
+
+A panel nobody has given a town finds one by itself once it's online with the clock set: it asks [freeipapi.com](https://freeipapi.com/) where its internet address is, and uses that town until you set one. The town it found works like one you typed, for the Weather card, the Weather page and Flights. The device page asks **Is this your town?** under **Showing** while Weather or Flights is up: **Yes** keeps it, **Change** opens a box for the right one. An internet address can be off by a town or two, or name your provider's city, so check it. A town you set yourself is never replaced, a town you cleared stays cleared, and the panel asks freeipapi.com only while it has no town.
 
 To hide the card and keep the town, tap the **✕** beside **Weather** in the list. **Add a card** brings it back with the same town. To forget the town, clear the box and press **Look up**.
 
@@ -29,12 +31,17 @@ At night a clear sky shows a moon instead of a sun.
 
 ## The Weather page
 
-**Weather** is also a page of its own under **Showing**, after Flights. It uses the town you set above, so set that first; with no town it says **Set your town on the device page**.
+**Weather** is also one of the pages under **Showing**. It uses the town you set above, or the one the panel found by itself. Pick it under **Showing** with no town and Home asks for one right there; the panel says **Pick your town at** and its device page's address, like **Pick your town at gameday-74de74.local**.
 
-- **All the time:** set **Showing** to **Weather** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page.
-- **Between games:** set **After the game** to **Show the weather** (under **Screen** on the Display tab). Once your game's final has been up a while, the Weather page goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game).
+- **All the time:** set **Showing** to **Weather** on the [device page](/using/device-page/)'s Home tab, or **Select Page** in Home Assistant. It stays up, through restarts and power cuts, until somebody picks another page, and gives way to your own games (see [When your team plays](#when-your-team-plays)).
+- **Between games:** set **After the game** to **Show the weather** (under **Schedule** on the Display tab). Once your game's final has been up a while, the Weather page goes up, and the scoreboard comes back at the **Turns on** time before your next game. See [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game).
 
 The page works whether the weather card's switch is on or off.
+
+
+### When your team plays
+
+With **Games take over** on (it's on to start), a game of your own teams, the team the panel is set to or one of your favorites, takes the panel from Weather when its start is near: the scoreboard comes up at the **Turns on** time before the start (15 minutes to start), and Weather comes back once the final has been up a while. Another team's game never takes it. While your game has the panel, Home says **Your game has the panel** and which page comes back, with a button to go back to it now. A page you pick once the game is near or on stays up for that game. Turn **Games take over** off, right under **Showing** on Home with Weather up, to keep Weather up through your games.
 
 ### What the page shows
 
@@ -58,7 +65,7 @@ The line on the ground shows one thing at a time and moves on to the next every 
 2. Today's high and low, like **Hi 74  Lo 53**. From 9 PM to midnight it's tomorrow's, like **Tomorrow 81 / 63**.
 3. The next hours, one at a time in bigger letters, like **12 PM  68°**. Each time the line comes back to it, it shows a later hour: 2 hours from now, then 4, then 6, then 2 again.
 4. The humidity, like **Humidity 48%**.
-5. The next sunset, like **Sunset 5:22 PM**, or the sunrise when that comes first.
+5. The next sunset, like **Sunset 5:22 PM**, or the sunrise when that comes first. On a single 64x64 panel a sunrise from 10 AM on, as in Alaska in winter, is **Rise 10:15** so it fits.
 
 When rain, snow or storms have a 50% chance or more in the next 12 hours, the chance of rain's turn says when they start instead, in color, like **Storms after 4 PM** or **Rain now**, and the wind gets a turn of its own. While a game of your team or a favorite is live, every other turn is its score and clock, like **DAL 21 PHI 17  4:12 - 3rd** (**DAL 21-17** on a single 64x64 panel); two live games take those turns in turn. The rest of the line keeps coming up either way, so on a rainy game day you still see the high and low and the next hours.
 
@@ -74,7 +81,7 @@ If you'd rather not wait for the one you want, **Bottom line** under **Weather**
 | **Stay on rain and wind** | **Rain 20%  Wind 12 mph**. A single 64x64 panel has room for the numbers only, the chance of rain first: **20% 12 mph** |
 | **Stay on the next hours** | **12 PM  68°** in bigger letters, moving to 4 and 6 hours from now every 5 seconds and back. With four panels in a row or two rows of two, all three at once: **12PM 68° 2PM 73° 4PM 74°** |
 | **Stay on humidity** | **Humidity 48%** |
-| **Stay on sunset** | **Sunset 5:22 PM**, or the sunrise when that comes first |
+| **Stay on sunset** | **Sunset 5:22 PM**, or the sunrise when that comes first (**Rise 10:15** on a single 64x64 panel for a sunrise from 10 AM on) |
 
 The numbers keep up with the forecast, but nothing else takes the line: a live score doesn't show on the Weather page, and neither does rain on the way. Pick **Takes turns** to get both back. If the forecast doesn't have the one you picked, like a sunset in the far north in winter, the line shows the high and low.
 
@@ -107,7 +114,7 @@ Four panels in a row (256x64) or two rows of two (128x128) keep six columns of t
 
 ### Messages
 
-When the page has no forecast to show, it says why under **Weather**: **Set your town on the device page** with no town set, **Town not found** when the town couldn't be found, **Getting the forecast** while it reads, and **Can't reach the weather** when the read fails. It keeps trying. A live game's score still shows along the bottom, unless **Bottom line** stays on one thing.
+When the page has no forecast to show, it says why under **Weather**: **Pick your town at** and the device page's address with no town set, **Town not found** when the town couldn't be found, **Getting the forecast** while it reads, and **Can't reach the weather** when the read fails. It keeps trying. A live game's score still shows along the bottom, unless **Bottom line** stays on one thing.
 
 The page dims or goes dark with the [night schedule](/using/brightness-and-clock/) like every other page.
 
@@ -127,16 +134,20 @@ For a kickoff after sunset at a US stadium, a clear sky shows a moon instead of 
 
 The forecast is ESPN's when ESPN has one for the game, which it usually does for NFL, college football and baseball games a few days out. That's the same forecast the ticker already shows ("54F Clear at Ryan Field"). When ESPN has none, which is most soccer games and games further out, the panel asks Open-Meteo for the hour of kickoff at the stadium's city, as soon as the game is 15 days away or closer. Then the ticker shows that forecast too.
 
-This works without a town set and whether the weather card is on or off. The panel keeps the forecasts of the last 16 games it read, one for each favorite you can add, so with Favorite teams turning its cards, each game's forecast is read at most once every three hours (a game moved to another time or stadium is read again). Like the weather card's, these reads only start while the next ESPN read is at least 25 seconds away, so they never hold up the scores.
+This works without a town set and whether the weather card is on or off. The panel keeps the forecasts of the last 16 games it read, one for each favorite you can add, so with Favorite teams turning its cards, each game's forecast is read at most once every three hours (a game moved to another time or stadium is read again). Like the weather card's, these reads only start while the next ESPN read is at least 25 seconds away, so they never hold up the scores. While ESPN isn't answering and the panel waits to try it again, that wait counts as the gap, so the weather, the kickoff forecast, the ticker's other scores, Flights and F1 and UFC keep updating.
 
 ## How often it reads
 
 The panel reads the forecast every 30 minutes, and once right after you set a town, change the time zone or the panel starts. Just after midnight it reads again, and until that read comes in the card already shows the new day's high and low. While a game it follows is live it waits, so the forecast never takes time from the scores, and reads again once the game ends. Two things don't wait. A town with no forecast yet, set during the game or found when the panel starts, gets its first one a few seconds after the town is found, between two score reads. And while the Weather page is on screen, the forecast keeps its 30 minutes, live game or not.
 
-If a read fails, the panel tries again a little later, waiting longer each time it fails. The device page says when the last good read was. A forecast more than 3 hours old leaves the rotation until a read works again.
+The hours, sunrise and sunset follow the panel's clock, the nights the clocks change for daylight saving time included: a forecast read the evening before already names the hours after 2 AM by the new time. On the night the clocks spring forward, the columns, the next hours on the line and the day ahead count only the hours that come: 2 hours after midnight is 3 AM, and no column is left empty for the 2 AM the clock skips.
+
+If a read fails, the panel tries again a little later, waiting longer each time it fails. The device page says when the last good read was, and after a failed read how many minutes are left before the next try, counting down while the page is open. A forecast more than 3 hours old leaves the rotation until a read works again.
 
 ## Where the forecast comes from
 
 The panel asks [Open-Meteo](https://open-meteo.com/), a free weather service, for your town's place and forecast. It needs no account or key. Your town and the panel's time zone go to Open-Meteo for the forecast, the time zone so that its days are your days; nothing else about you or the panel does. For the kickoff forecast the panel sends the stadium's city, like "Green Bay, WI", and the hour of kickoff.
+
+To find its town when none is set, the panel asks [freeipapi.com](https://freeipapi.com/), a free service with no account or key, where its internet address is. The request carries the address it comes from and nothing else. It asks up to three times each time it starts, and stops for good once it has a town or you set or clear one.
 
 The town, the switch, **Degrees**, **Bottom line** and **Weather look** are kept in a [settings backup](/using/backup/).

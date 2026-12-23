@@ -203,6 +203,7 @@ void LogoCache::run_() {
   while (true) {
     Entry *job = nullptr;
     std::string url;
+    bool no_dark = false;
     {
       Locked guard(this->lock_);
       for (auto &e : this->entries_) {
@@ -215,26 +216,49 @@ void LogoCache::run_() {
         return;
       job->state = State::LOADING;
       url.assign(job->url.data(), job->url.size());
+      no_dark = job->no_dark;
     }
     Bytes body;
     bool throttled = false;
     uint32_t retry_after_ms = 0;
     uint32_t start = millis();
-    bool ok = this->download_(url, body, throttled, retry_after_ms);
+    // Kept under the dark URL, so the next lookup finds it and nothing asks
+    // for the missing one again and again. no_dark (the dark address answered
+    // 404 and the plain one answered too) skips the dark address from then on;
+    // a plain read that got no answer leaves both in play.
+    std::string plain;
+    int status = 0;
+    bool ok = !no_dark && this->download_(url, body, throttled, retry_after_ms, status);
+    if (!ok && (no_dark || status == 404)) {
+      plain = ::espn::plain_logo_url(url);
+      if (!plain.empty()) {
+        if (!no_dark)
+          ESP_LOGD(TAG, "No dark logo, using %s", plain.c_str());
+        ok = this->download_(plain, body, throttled, retry_after_ms, status);
+        no_dark = no_dark || ok || status == 404;
+      }
+    }
+    const bool missing = !ok && status == 404;
     size_t bytes = body.size();
+    uint32_t wait_ms = 0;
     {
       Locked guard(this->lock_);
+      job->no_dark = no_dark;
       if (ok) {
         job->body = std::move(body);
         job->state = State::DOWNLOADED;
       } else {
         job->state = State::FAILED;
         job->failed_ms = millis();
-        ::espn::logo_failed(job->fails, job->wait_ms, throttled, retry_after_ms, random_uint32());
+        ::espn::logo_failed(job->fails, job->wait_ms, throttled, retry_after_ms, random_uint32(), missing);
+        wait_ms = job->wait_ms;
       }
     }
     if (ok) {
       ESP_LOGD(TAG, "Downloaded %s (%u bytes, %u ms)", url.c_str(), (unsigned) bytes, (unsigned) (millis() - start));
+    } else if (missing) {
+      ESP_LOGW(TAG, "ESPN has no logo at %s, asking again in %u min", (no_dark ? plain : url).c_str(),
+               (unsigned) (wait_ms / 60000));
     } else {
       ESP_LOGW(TAG, "Logo download failed after %u ms: %s", (unsigned) (millis() - start), url.c_str());
     }
@@ -242,30 +266,28 @@ void LogoCache::run_() {
   }
 }
 
-// On a refusal (403 or 429) sets throttled, and retry_after_ms when the reply
-// carried a plain Retry-After.
-bool LogoCache::download_(const std::string &url, Bytes &body, bool &throttled, uint32_t &retry_after_ms) {
+// One address. On a refusal (403 or 429) sets throttled, and retry_after_ms
+// when the reply carried a plain Retry-After. status is the reply's HTTP
+// status, 0 with no answer.
+bool LogoCache::download_(const std::string &url, Bytes &body, bool &throttled, uint32_t &retry_after_ms,
+                          int &status) {
   std::vector<http_request::Header> headers = {
       {"User-Agent", USER_AGENT},
       {"Accept", "image/png,*/*;q=0.8"},
   };
+  status = 0;
   auto container = this->http_->get(url, headers, {"retry-after"});
   if (container == nullptr)
     return false;
+  status = container->status_code;
   if (container->status_code != 200) {
     int code = container->status_code;
     throttled = ::espn::is_throttle_status(code);
     if (throttled)
       retry_after_ms = ::espn::parse_retry_after_ms(container->get_response_header("retry-after"));
     container->end();
-    // Kept under the dark URL, so the next lookup finds it and nothing asks
-    // for the missing one again and again.
-    std::string plain = ::espn::plain_logo_url(url);
-    if (code == 404 && !plain.empty()) {
-      ESP_LOGD(TAG, "No dark logo, using %s", plain.c_str());
-      return this->download_(plain, body, throttled, retry_after_ms);
-    }
-    ESP_LOGW(TAG, "HTTP %d for %s", code, url.c_str());
+    if (code != 404)
+      ESP_LOGW(TAG, "HTTP %d for %s", code, url.c_str());
     return false;
   }
   if (container->content_length > 0 && container->content_length <= MAX_BODY)

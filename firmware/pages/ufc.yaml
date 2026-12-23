@@ -1,4 +1,4 @@
-# UFC: a fight card as a page under "Showing" after Golf. While the page is
+# UFC: a fight card as a page the Scoreboard puts up. While the page is
 # up on a lit screen the component reads the card from ESPN's scoreboard
 # (components/gameday/ufc.h): every 20 seconds while a bout is on or its
 # fighters walk out, less often between bouts and between cards. The board
@@ -11,14 +11,15 @@
 # panel's Spleen fonts. The canvas is allocated two panels wide; a single
 # panel draws its left half, in its own layout.
 #
-# Picked under Showing, UFC stays up through restarts and power cuts (the
-# component saves the pick) until somebody picks something else there, as
-# Golf does. The screens that tell the owner something (Wi-Fi, a banner,
-# the night schedule) are on LVGL's top layer and show over it.
+# The Scoreboard puts it up while a fighter the owner follows walks out or fights (Favorite teams), or with the
+# UFC chip in Live games (live_sports.h); Showing stays on Scoreboard
+# (components/gameday/sport_turn.h). The screens that tell the owner
+# something (Wi-Fi, a banner, the night schedule) are on LVGL's top layer
+# and show over it.
 #
 # No scripts, interval, globals or on_boot here, whose objects would sit in
-# internal RAM. The canvas goes to the component, and the pick comes back
-# after a restart, in gameday-common.yaml's on_boot with Golf's.
+# internal RAM. The canvas goes to the component in gameday-common.yaml's
+# on_boot.
 
 lvgl:
   pages:
@@ -33,9 +34,3 @@ lvgl:
             y: 0
             width: 128
             height: 64
-
-lvgl_page_manager:
-  pages:
-    - page: gd_ufc_page
-      friendly_name: "UFC"
-      order: 52

@@ -58,12 +58,14 @@ struct LineCol {
   uint8_t width{0};
 };
 
-inline std::string pad_left(const std::string &s, size_t w) {
-  return s.size() >= w ? s : std::string(w - s.size(), ' ') + s;
-}
-
-inline std::string pad_right(const std::string &s, size_t w) {
-  return s.size() >= w ? s : s + std::string(w - s.size(), ' ');
+// out gets s, right-aligned in w characters (left-aligned with left false),
+// with no string made along the way.
+inline void put_padded(std::string &out, const std::string &s, size_t w, bool left = false) {
+  if (!left && s.size() < w)
+    out.append(w - s.size(), ' ');
+  out += s;
+  if (left && s.size() < w)
+    out.append(w - s.size(), ' ');
 }
 
 inline size_t line_cols_chars(std::vector<LineCol> &cols) {
@@ -114,6 +116,7 @@ inline const char *line_extra_name(const GameSnapshot &g, uint8_t periods) {
 inline std::vector<LineCol> line_period_cols(const GameSnapshot &g) {
   std::vector<LineCol> cols;
   uint8_t reg = line_regulation(g);
+  cols.reserve(reg + 2);  // the periods, OT and the total: one block, not one per doubling
   uint8_t periods = std::max(g.team_line_count, g.opp_line_count);
   for (uint8_t p = 0; p < reg; p++) {
     LineCol c;
@@ -149,6 +152,7 @@ inline std::vector<LineCol> line_period_cols(const GameSnapshot &g) {
 inline std::vector<LineCol> line_inning_cols(const GameSnapshot &g, int style, bool hits_errors) {
   std::vector<LineCol> cols;
   uint8_t innings = std::max(g.team_line_count, g.opp_line_count);
+  cols.reserve((style < 3 ? innings : 0) + 3);  // the innings, then R, H and E
   bool final = g.state == GameState::POST;
   auto cell = [&](const uint8_t *lines, uint8_t count, uint8_t i) -> std::string {
     if (i < count)
@@ -206,6 +210,7 @@ struct LineRow {
 
 inline std::vector<LineRow> line_rows(const GameSnapshot &g) {
   std::vector<LineRow> rows;
+  rows.reserve(6);  // the most rows: five sets, or periods, OT and the total
   auto add = [&](const std::string &label, size_t from, size_t to) {
     rows.push_back({label, line_sum(g.team_lines, g.team_line_count, from, to),
                     line_sum(g.opp_lines, g.opp_line_count, from, to)});
@@ -258,16 +263,21 @@ inline LineScoreText line_score_text(const GameSnapshot &g, int width_px) {
     // character label: 12 characters, 60 px in the small font.
     out.font = 8;
     out.columns = true;
-    for (const auto &r : detail::line_rows(g)) {
+    const auto rows = detail::line_rows(g);
+    out.body.reserve(rows.size() * 13);  // 12 characters and a line break a row
+    for (const auto &r : rows) {
       if (!out.body.empty())
         out.body += '\n';
-      out.body += detail::pad_right(r.label, 2) + detail::pad_left(r.a, 5) + detail::pad_left(r.b, 5);
+      detail::put_padded(out.body, r.label, 2, true);
+      detail::put_padded(out.body, r.a, 5);
+      detail::put_padded(out.body, r.b, 5);
     }
     return out;
   }
 
   out.abbr_cols = (uint8_t) (std::max(g.team_abbr.size(), g.opp_abbr.size()) + 1);
   std::vector<std::vector<detail::LineCol>> tries;
+  tries.reserve(5);  // baseball's shapes, most to fewest columns
   if (g.sport == Sport::BASEBALL) {
     bool single = detail::line_single_digits(g);
     if (single) {
@@ -298,14 +308,23 @@ inline LineScoreText line_score_text(const GameSnapshot &g, int width_px) {
     pick = &tries.back();
     out.font = 8;
   }
-  std::string a, b;
+  // Each row is as long as the picked columns: one block per string, and
+  // both sides' rows go straight into the body.
+  const size_t chars = detail::line_cols_chars(*pick);
+  out.head.reserve(chars);
+  out.body.reserve(2 * chars + 1);
   for (const auto &c : *pick) {
-    std::string gap(c.gap, ' ');
-    out.head += gap + detail::pad_left(c.head, c.width);
-    a += gap + detail::pad_left(c.a, c.width);
-    b += gap + detail::pad_left(c.b, c.width);
+    out.head.append(c.gap, ' ');
+    detail::put_padded(out.head, c.head, c.width);
   }
-  out.body = a + "\n" + b;
+  for (int side = 0; side < 2; side++) {
+    if (side == 1)
+      out.body += '\n';
+    for (const auto &c : *pick) {
+      out.body.append(c.gap, ' ');
+      detail::put_padded(out.body, side == 0 ? c.a : c.b, c.width);
+    }
+  }
   return out;
 }
 

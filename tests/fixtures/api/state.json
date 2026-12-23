@@ -119,6 +119,9 @@
   "banner": true,
   "favtake": true,
   "live": ["nfl", "ncaa", "mlb", "mls", "epl", "nwsl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"],
+  "livesp": "",
+  "games": 1,
+  "gameslook": 0,
   "live_auto": true,
   "live_only": "",
   "tz": 1,
@@ -135,6 +138,15 @@
   "field": true,
   "winbar": true,
   "records": "breaks",
+  "teamup": "split",
+  "teamword_set": false,
+  "teamask": false,
+  "team": [
+    {
+      "name": "Garage",
+      "game": "DAL vs PHI"
+    }
+  ],
   "spark": true,
   "opp": true,
   "celebrate": 2,
@@ -177,7 +189,7 @@
     {"id": "message", "name": "Message card", "on": true, "ok": true, "hint": "Add text or a list in the Message card first"},
     {"id": "picture", "name": "Pictures", "on": true, "ok": true, "hint": "Add a picture in the Pictures card first"},
     {"id": "gameleaders", "name": "Game leaders", "on": true, "ok": true, "hint": ""},
-    {"id": "top25", "name": "College Top 25", "on": true, "ok": true, "hint": "Only while you follow a college football or basketball team"},
+    {"id": "top25", "name": "College Top 25", "on": true, "ok": true, "hint": "Only while you follow a college football or men's college basketball team"},
     {"id": "schedule", "name": "Schedule", "on": true, "ok": true, "hint": "Only for teams in Favorite teams, not baseball"},
     {"id": "seasonrecap", "name": "Season recap", "on": true, "ok": true, "hint": "Only for teams in Favorite teams, not baseball"},
     {"id": "news", "name": "News headlines", "on": false, "ok": true, "hint": ""},
@@ -186,6 +198,7 @@
     {"id": "golf", "name": "Golf leaderboard", "on": true, "ok": true, "hint": "Pick a tour below, or follow a golfer"}
   ],
   "town": "75019",
+  "townguess": 1,
   "wxon": true,
   "wxpage": false,
   "wxunit": 0,
@@ -221,6 +234,10 @@
   "flrad": 1,
   "flface": 0,
   "fllook": 0,
+  "flrare": 0,
+  "flkind": 0,
+  "flempty": 0,
+  "fliss": true,
   "flrx": "",
   "flkey_set": false,
   "f1scenes": "track,ribbon,battle,driver",
@@ -270,7 +287,9 @@
     "wait_s": 0,
     "err": "none",
     "place": "Coppell, Texas",
-    "radius": "10 mi"
+    "radius": "10 mi",
+    "far": false,
+    "iss_up": -38
   },
   "kick": {
     "src": "open-meteo",
@@ -290,6 +309,8 @@
   "wakelead": 15,
   "after": "off",
   "holidayfx": true,
+  "takeover": true,
+  "takeback": "",
   "wake_now": "",
   "autoupd": false,
   "beta": false,
@@ -475,6 +496,7 @@
   },
   "ages": {
     "wx_read_s": 312,
+    "wx_wait_s": 0,
     "fl_read_s": -1,
     "fl_wait_s": 0,
     "f1_read_s": 4,

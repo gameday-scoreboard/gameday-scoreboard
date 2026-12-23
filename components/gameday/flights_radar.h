@@ -7,7 +7,10 @@
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
+#include <new>
+
 #include "flights_scene.h"
+#include "psram.h"
 
 // Built for size, as flights.h is.
 #if defined(__GNUC__) && !defined(__clang__)
@@ -119,7 +122,9 @@ struct FlrBox {
 };
 
 // What a name on the scope keeps clear of: home, the planes, their trails
-// and the names already there. The corners come in any order.
+// and the names already there. The corners come in any order. 1,172 B, too
+// much for the loop task's stack once kF1Texts went to 40, so it is made
+// once in PSRAM (flr_taken) and only the 128x128 scope ever makes it.
 struct FlrTaken {
   FlrBox b[1 + 2 * kSkyMax + kF1Texts];
   uint8_t n{0};
@@ -146,11 +151,22 @@ inline bool flr_name(F1Frame &f, FlrTaken &taken, int x, int y, int bottom, cons
   return true;
 }
 
+// The scope's box list, emptied for a frame. Only the loop task draws the
+// Flights page (gd_fl_draw in pages/flights.yaml), so one list serves every
+// frame.
+inline FlrTaken &flr_taken() {
+  static FlrTaken *taken = nullptr;
+  if (taken == nullptr)
+    taken = new (psram_alloc(sizeof(FlrTaken))) FlrTaken();
+  taken->n = 0;
+  return *taken;
+}
+
 // North, the rings' distances, and the planes' names, the gold one's first
 // and then the nearest. One that has no room beside, under or over its
 // plane is left out.
 inline void flr_names(F1Frame &f, const FlrScope &sc, const FlScene &s, int bottom) {
-  FlrTaken taken;
+  FlrTaken &taken = flr_taken();
   int x, y;
   taken.add(sc.cx - 1, sc.cy - 1, sc.cx + 1, sc.cy + 1);
   for (uint8_t i = 0; i < s.sky->n; i++) {
@@ -305,26 +321,42 @@ inline void flr_airliner(F1Frame &f, int x, int y) {
     f1_px(f, x + i, y + 6, 0x283C5A);
 }
 
-// 256x64: a card right of the scope.
+// 256x64 and 192x64 (three modules in a row): a card right of the scope, out
+// to the screen's right edge. The card on 192x64 is 64 pixels narrower, so
+// what doesn't fit there is left out: the airliner, then the speed, the
+// plane's type and the next plane.
 inline void flr_strip(F1Frame &f, const FlScene &s) {
   FlrWords w = flr_words(s, true);
   const Plane &p = s.sky->p[s.card];
+  const int right = f.w - 2;
   f1_rect(f, 66, 0, 66, 63, kFlDim);
   f1_text(f, 70, 1, w.label, w.label_rgb, F1Font::F16);
   const char *airline = p.call[0] ? airline_short(p.call) : nullptr;
+  // The second line's room: 132 on the strip as it always was, else to the
+  // edge, or to the airliner when there's one
+  int sub_w = f.w >= 256 ? 132 : right - 70;
   if (airline != nullptr) {
-    f1_text(f, 76 + f1_text_w(w.label, F1Font::F16), 5, airline, kFlGrey);
-    flr_airliner(f, 206, 17);
+    const int ax = 76 + f1_text_w(w.label, F1Font::F16);
+    f1_text(f, ax, 5, airline, kFlGrey);
+    if (f.w >= 256 || ax + f1_text_w(airline, F1Font::F8) + 4 <= f.w - 50) {
+      flr_airliner(f, f.w - 50, 17);
+      if (f.w < 256)
+        sub_w = f.w - 50 - 74;
+    }
   }
-  f1_text(f, 70, 18, w.sub, w.sub_rgb, flr_fit(w.sub, 132, F1Font::F16));
+  f1_text(f, 70, 18, w.sub, w.sub_rgb, flr_fit(w.sub, sub_w, F1Font::F16));
 
   char t[40];
   snprintf(t, sizeof(t), "%s%s%s", w.alt, w.alt[0] && w.speed[0] ? "  " : "", w.speed);
   if (w.type[0] != '\0') {
-    f1_text(f, 254, 40, t, kFlWhite, F1Font::F8, F1Align::RIGHT);
-    if (f1_text_w(w.type, F1Font::F12) > 254 - 70 - 6 - f1_text_w(t, F1Font::F8))
+    auto room = [&]() { return right - 70 - 6 - f1_text_w(t, F1Font::F8); };
+    if (f1_text_w(w.type, F1Font::F12) > room())
       plane_type_name(w.type, sizeof(w.type), p.type, false);
-    f1_text(f, 70, 37, w.type, kFlLight, F1Font::F12);
+    if (f1_text_w(w.type, F1Font::F12) > room() && w.alt[0] != '\0')
+      snprintf(t, sizeof(t), "%s", w.alt);
+    f1_text(f, right, 40, t, kFlWhite, F1Font::F8, F1Align::RIGHT);
+    if (f1_text_w(w.type, F1Font::F12) <= room())
+      f1_text(f, 70, 37, w.type, kFlLight, F1Font::F12);
   } else {
     f1_text(f, 70, 37, t, kFlWhite, F1Font::F12);
   }
@@ -332,7 +364,8 @@ inline void flr_strip(F1Frame &f, const FlScene &s) {
   f1_text(f, 70, 51, w.where, w.last_rgb, F1Font::F12);
   if (s.sky->n > 1) {
     snprintf(t, sizeof(t), "next %s", plane_label(s.sky->p[s.card == 0 ? 1 : 0]));
-    f1_text(f, 254, 54, t, kFlGrey, F1Font::F8, F1Align::RIGHT);
+    if (70 + f1_text_w(w.where, F1Font::F12) + 6 <= right - f1_text_w(t, F1Font::F8))
+      f1_text(f, right, 54, t, kFlGrey, F1Font::F8, F1Align::RIGHT);
   }
 }
 
@@ -371,7 +404,7 @@ inline void fl_radar(F1Frame &f, const FlScene &s) {
     flr_small(f, s);
   } else if (f.w == 128) {
     flr_wide(f, s);
-  } else {
+  } else {  // 256x64, or 192x64
     flr_strip(f, s);
   }
   flr_planes(f, sc, s);

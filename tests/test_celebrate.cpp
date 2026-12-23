@@ -394,6 +394,77 @@ static void test_text_place() {
     }
 }
 
+// A 128x128 screen (two rows of modules): the words in lines of their own,
+// in Spleen 12x24 (10 letters across 128) when every word fits, and placed
+// over the whole height. Every figure here is worked out by hand from the
+// letter counts.
+static void test_square_words() {
+  CHECK(celeb_tall(128, 128));
+  CHECK(!celeb_tall(128, 64) && !celeb_tall(64, 64) && !celeb_tall(64, 128));
+  // TOUCHDOWN! is 10 letters: one line at 24, in the middle of the 106 rows
+  // over the goalposts: (106 - 24) / 2.
+  CelebLabel l = celeb_label(CelebKind::TOUCHDOWN, "TOUCHDOWN!", "", 128, 128);
+  CHECK_EQ(l.words, std::string("TOUCHDOWN!"));
+  CHECK_EQ(l.place.font, 24);
+  CHECK_EQ(l.place.y, 41);
+  CHECK_EQ(l.place.line2_y, -1);
+  // FIELD GOAL! is 11 letters: two lines, 24 + 2 + 24 = 50 rows, centered.
+  l = celeb_label(CelebKind::WAVE, "FIELD GOAL!", "", 128, 128);
+  CHECK_EQ(l.words, std::string("FIELD\nGOAL!"));
+  CHECK_EQ(l.place.font, 24);
+  CHECK_EQ(l.place.y, 39);
+  // The win: the words, then the score on a line of its own under them.
+  l = celeb_label(CelebKind::WIN, "KC WINS!", "24-17", 128, 128);
+  CHECK_EQ(l.words, std::string("KC WINS!\n24-17"));
+  CHECK_EQ(l.place.y, 39);
+  CHECK_EQ(l.place.line2_y, 65);
+  // A shootout's score is 9 letters and still one line.
+  l = celeb_label(CelebKind::WIN, "MIA WINS!", "1-1 (4-3)", 128, 128);
+  CHECK_EQ(l.words, std::string("MIA WINS!\n1-1 (4-3)"));
+  CHECK_EQ(l.place.font, 24);
+  // A muted score: the team on one line, TOUCHDOWN on the next.
+  l = celeb_label(CelebKind::MUTED, "BUF TOUCHDOWN", "", 128, 128);
+  CHECK_EQ(l.words, std::string("BUF\nTOUCHDOWN"));
+  CHECK_EQ(l.place.y, 39);
+  // A 13 letter word doesn't fit 12x24, so the words drop to 8x16 (16 across).
+  l = celeb_label(CelebKind::FLASH, "INTERCEPTION!", "", 128, 128);
+  CHECK_EQ(l.place.font, 16);
+  CHECK_EQ(l.words, std::string("INTERCEPTION!"));
+  CHECK_EQ(l.place.y, 56);
+  // An accented letter counts once (JOSÉ ALDO is 9 letters, one line), and
+  // 12x24 doesn't carry it, so the words take 8x16.
+  l = celeb_label(CelebKind::FLASH, "JOS\xC3\x89 ALDO", "", 128, 128);
+  CHECK_EQ(l.words, std::string("JOS\xC3\x89 ALDO"));
+  CHECK_EQ(l.place.font, 16);
+  // ESPN's abbreviations with marks in them stay in 12x24.
+  CHECK_EQ(celeb_label(CelebKind::WIN, "TA&M WINS!", "", 128, 128).place.font, 24);
+  CHECK_EQ(celeb_label(CelebKind::WIN, "M-OH WINS!", "", 128, 128).place.font, 24);
+  // A lower case letter in either part takes 8x16 for both.
+  l = celeb_label(CelebKind::WIN, "KC WINS!", "24-17 ot", 128, 128);
+  CHECK_EQ(l.place.font, 16);
+  CHECK_EQ(l.words, std::string("KC WINS!\n24-17 ot"));
+  // The ball's flight: the home run's words over it, the three's under it.
+  CHECK_EQ(celeb_label(CelebKind::HOME_RUN, "HOME RUN!", "", 128, 128).place.y, 16);
+  CHECK_EQ(celeb_label(CelebKind::THREE, "THREE!", "", 128, 128).place.y, 90);
+  // The art draws its own title, off the board as on the other sizes.
+  CHECK(celeb_label(CelebKind::DUNK, "DUNK!", "", 128, 128).place.y >= 128);
+  // Every placed kind keeps two lines of words on the screen.
+  for (CelebKind k : {CelebKind::TOUCHDOWN, CelebKind::WAVE, CelebKind::HOME_RUN, CelebKind::GOAL_NET,
+                      CelebKind::GOAL_LAMP, CelebKind::THREE, CelebKind::FLASH, CelebKind::WIN}) {
+    l = celeb_label(k, "ABCDE FGHIJ", "", 128, 128);
+    CHECK(l.place.y >= 0 && l.place.y + 50 <= 128);
+  }
+  // Every other size is as it was: the label wraps the words itself.
+  l = celeb_label(CelebKind::WIN, "KC WINS!", "24-17", 128, 64);
+  CHECK_EQ(l.words, std::string("KC WINS!\n24-17"));
+  CHECK_EQ(l.place.font, 16);
+  CHECK_EQ(l.place.y, 15);
+  l = celeb_label(CelebKind::TOUCHDOWN, "BUF TOUCHDOWN", "", 64, 64);
+  CHECK_EQ(l.words, std::string("BUF TOUCHDOWN"));
+  CHECK_EQ(l.place.font, 12);
+  CHECK_EQ(l.place.y, 8);
+}
+
 static CelebPlan sample(CelebKind k) {
   CelebPlan p;
   p.kind = k;
@@ -602,6 +673,18 @@ static std::string slurp(const char *path) {
   std::stringstream ss;
   ss << f.rdbuf();
   return ss.str();
+}
+
+// spleen_24 in gameday-common.yaml carries exactly the glyphs celeb_label
+// counts on: one missing there would draw nothing for that letter.
+static void test_big_glyphs_match_font() {
+  const std::string yaml = slurp("../firmware/gameday-common.yaml");
+  const size_t at = yaml.find("id: spleen_24");
+  CHECK(at != std::string::npos);
+  const size_t g = yaml.find("glyphs: \"", at);
+  CHECK(g != std::string::npos);
+  const size_t from = g + 9, to = yaml.find('"', from);
+  CHECK_EQ(yaml.substr(from, to - from), std::string(espn::detail::kCelebBigGlyphs));
 }
 
 // Recorded play-by-play from three NBA games (11/7), replayed the way the
@@ -820,22 +903,82 @@ static void test_particles() {
   CHECK(memcmp(a, b, sizeof(a)) != 0);
 }
 
+// A 128x128 screen: the win's confetti over all 128 rows, twice as much as
+// on 128x64 (whose 213 is 256 * 5 / 6), and the big plays' 64x64 frames at
+// twice the size, pixel for pixel.
+static void test_square_shows() {
+  Celebration band;
+  band.start(sample(CelebKind::WIN), 128, 64, 3);
+  CHECK_EQ(band.particles(), 213);
+  Celebration sq;
+  sq.start(sample(CelebKind::WIN), 128, 128, 3);
+  CHECK_EQ(sq.particles(), 426);
+  static uint16_t px[128 * 128];
+  CelebFrame f{px, 128, 128, 128};
+  for (int i = 0; i < 30 * 3; i++)
+    sq.step(1.0f / 30);
+  sq.render(f);
+  int top = 0, bottom = 0;
+  for (int y = 0; y < 128; y++)
+    for (int x = 0; x < 128; x++)
+      (y < 64 ? top : bottom) += px[y * 128 + x] != 0;
+  CHECK(top > 150 && bottom > 150);
+  for (int i = 0; i < 30 * 10; i++)
+    sq.step(1.0f / 30);
+  CHECK_EQ(sq.particles(), 426);  // confetti never dies
+  // The touchdown's sparks stay inside the bigger pool.
+  Celebration td;
+  td.start(sample(CelebKind::TOUCHDOWN), 128, 128, 7);
+  for (int i = 0; i < 30 * 5; i++) {
+    td.step(1.0f / 30);
+    CHECK(td.particles() <= 2 * kCelebParticles);
+  }
+
+  // The dunk on 128x128 is its 64x64 show at twice the size.
+  static uint16_t small[64 * 64];
+  CelebFrame g{small, 64, 64, 64};
+  for (CelebKind k : {CelebKind::DUNK, CelebKind::BRACE}) {
+    CelebPlan p = sample(k);
+    p.line2 = "SAKA";
+    Celebration big, little;
+    big.start(p, 128, 128, 9);
+    little.start(p, 64, 64, 9);
+    int same = 0, lit = 0;
+    for (int i = 0; i < 45; i++) {
+      big.step(1.0f / 30);
+      little.step(1.0f / 30);
+    }
+    big.render(f);
+    little.render(g);
+    for (int y = 0; y < 128; y++)
+      for (int x = 0; x < 128; x++) {
+        same += px[y * 128 + x] == small[(y / 2) * 64 + x / 2];
+        lit += px[y * 128 + x] != 0;
+      }
+    CHECK_EQ(same, 128 * 128);
+    CHECK(lit > 0);
+  }
+}
+
 // Every animated kind, on both board widths: something lit on every frame
 // of its run, and nothing lit after the fade. A frame's step plus render time
 // is printed and never checked: on a busy machine a frame that takes 20 us
 // can wait 20 ms for a core, and the host's speed says little about the
 // ESP32's.
 static void test_every_kind_runs() {
-  static uint16_t buf[128 * 64];
+  static uint16_t buf[128 * 128];
   const CelebKind kinds[] = {CelebKind::TOUCHDOWN, CelebKind::WAVE,  CelebKind::HOME_RUN, CelebKind::GOAL_NET,
                              CelebKind::GOAL_LAMP, CelebKind::THREE, CelebKind::WIN,      CelebKind::FLASH,
                              CelebKind::MUTED,     CelebKind::DUNK,  CelebKind::ALLEY_OOP};
+  for (int h : {64, 128})
   for (int w : {128, 64}) {
+    if (h == 128 && w != 128)
+      continue;
     for (CelebKind k : kinds) {
-      CelebFrame f{buf, w, 64, w};
+      CelebFrame f{buf, w, h, w};
       Celebration c;
       CelebPlan p = sample(k);
-      c.start(p, w, 64, 5);
+      c.start(p, w, h, 5);
       int frames = (int) (p.duration_ms / 1000.0f * 30) + 1;
       int dark = 0, worst_us = 0;
       double total_us = 0;
@@ -854,7 +997,7 @@ static void test_every_kind_runs() {
       if (dark != 0)
         printf("kind %d at %d wide: %d dark frames\n", (int) k, w, dark);
       CHECK_EQ(dark, 0);
-      printf("  kind %d %3dx64: %d frames, avg %.0f us, worst %d us\n", (int) k, w, frames, total_us / frames,
+      printf("  kind %d %3dx%d: %d frames, avg %.0f us, worst %d us\n", (int) k, w, h, frames, total_us / frames,
              worst_us);
       // Two frames past the end the show says it is over.
       c.step(1.0f / 30);
@@ -909,6 +1052,53 @@ static void test_celeb_now() {
   CHECK(celeb_words_rgb(CelebKind::FLASH, 0xFFFF00) == 0x000000);
 }
 
+// Coming in from the panel beside this one: a block of the team's color
+// crosses in the direction it travels, nothing shows ahead of it, and once it
+// has left the show is the one a panel on its own plays.
+static void test_sweep() {
+  for (int w : {64, 128}) {
+    std::vector<uint16_t> a(w * 64), b(w * 64), alone(w * 64);
+    CelebFrame fa{a.data(), w, 64, w}, fb{b.data(), w, 64, w}, f0{alone.data(), w, 64, w};
+    CelebPlan p;
+    p.kind = CelebKind::TOUCHDOWN;
+    p.color = 0x00E070;
+    p.duration_ms = kCelebTouchdownMs;
+    Celebration right, left, plain;
+    plain.start(p, w, 64);
+    p.sweep = 1;
+    right.start(p, w, 64);
+    p.sweep = -1;
+    left.start(p, w, 64);
+    int before = -1, frames = 0;
+    for (int i = 0; i < 14; i++) {
+      right.render(fa);
+      left.render(fb);
+      plain.render(f0);
+      if (i * 40 >= 360) {
+        CHECK(a == alone && b == alone);
+      } else {
+        // The white edge: the column of the top row it has got to.
+        int edge = -1;
+        for (int x = 0; x < w; x++)
+          if (a[x] == 0xFFFF && b[w - 1 - x] == 0xFFFF)
+            edge = x;
+        if (edge >= 0) {
+          CHECK(edge > before);
+          before = edge;
+          frames++;
+          for (int x = edge + 1; x < w; x++)
+            for (int y = 0; y < 64; y++)
+              CHECK(a[y * w + x] == 0 && b[y * w + w - 1 - x] == 0);
+        }
+      }
+      right.step(0.04f);
+      left.step(0.04f);
+      plain.step(0.04f);
+    }
+    CHECK(frames >= 5);
+  }
+}
+
 int main() {
   test_celeb_now();
   test_levels();
@@ -923,8 +1113,12 @@ int main() {
   test_basketball_recorded();
   test_art();
   test_text_place();
+  test_square_words();
+  test_big_glyphs_match_font();
   test_frame();
+  test_sweep();
   test_particles();
+  test_square_shows();
   test_every_kind_runs();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;

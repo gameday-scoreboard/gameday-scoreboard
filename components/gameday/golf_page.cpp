@@ -193,14 +193,9 @@ void GamedayComponent::golf_page_tick_() {
     this->golf_page_.state_due = false;
     this->rebuild_state_(&this->last_fields_);
   }
-  bool on = false;
-  const FxState *f = this->fx_state_;
-  if (f != nullptr && f->page != nullptr) {
-    auto at = f->page->active_index();
-    const char *page = at.has_value() ? f->page->option_at(*at) : nullptr;
-    on = page != nullptr && strcmp(page, "Golf") == 0;
-  }
-  on = on && this->power_on_ && this->display_on() && this->guard_brightness(255) != 0;
+  // Up only when the Scoreboard puts it up (sport_up.cpp): Showing has no
+  // page of its own for it.
+  const bool on = this->sport_up_(::espn::SportUp::GOLF) && this->power_on_ && this->display_on() && this->guard_brightness(255) != 0;
   if (on == this->golf_page_.on)
     return;
   this->golf_page_.on = on;
@@ -217,9 +212,9 @@ void GamedayComponent::golf_page_tick_() {
 }
 
 // One frame into the canvas at the display's width: a single panel draws
-// the left half. A screen bigger than 128 x 64 (the long strip, the square)
-// gets a picture its own size in PSRAM the first time the page draws, made
-// once and kept: the size is set at start-up.
+// the left half. A screen bigger than 128 x 64 (the long strip, the square,
+// three panels in a row) gets a picture its own size in PSRAM the first
+// time the page draws, made once and kept: the size is set at start-up.
 void GamedayComponent::golf_page_frame_() {
   lv_obj_t *cv = this->golf_page_.canvas;
   lv_draw_buf_t *buf = cv == nullptr ? nullptr : lv_canvas_get_draw_buf(cv);
@@ -245,6 +240,7 @@ void GamedayComponent::golf_page_frame_() {
       lv_canvas_set_draw_buf(cv, big);
       lv_obj_set_size(cv, w, h);  // the page's canvas was sized 128 x 64
       buf = big;
+      ::espn::frame_rows_reset(this->golf_page_.rows);
     }
   }
   ::espn::GolfCanvas c;
@@ -253,7 +249,16 @@ void GamedayComponent::golf_page_frame_() {
   c.w = w < (int32_t) buf->header.w ? (int) w : (int) buf->header.w;
   c.h = h < (int32_t) buf->header.h ? (int) h : (int) buf->header.h;
   this->golf_page_draw(c);
-  lv_obj_invalidate(cv);
+  // Only the rows that changed go to the panel: the balls, the lines and the
+  // ticker move, the rest of the frame mostly stands still
+  const ::espn::FrameBand band = ::espn::frame_rows_changed(this->golf_page_.rows, c.px, c.stride, c.w, c.h);
+  if (band.any()) {
+    lv_area_t a;
+    lv_obj_get_coords(cv, &a);
+    a.y2 = a.y1 + band.y1;
+    a.y1 += band.y0;
+    lv_obj_invalidate_area(cv, &a);
+  }
 }
 
 ::espn::GolfScene GamedayComponent::golf_page_draw(::espn::GolfCanvas &c) {
@@ -272,10 +277,12 @@ void GamedayComponent::golf_page_frame_() {
   in.now_ms = millis() == 0 ? 1 : millis();
   in.scenes = g.prefs.scenes;
   in.moments = g.prefs.moments_off == 0;
-  // The map and the hole cam's backgrounds at the screen's size (at least
-  // the 128 x 64 canvas's, which a single panel draws the left half of).
+  // The map and the hole cam's backgrounds at the scene's size (at least
+  // the 128 x 64 canvas's, which a single panel draws the left half of;
+  // three panels in a row draw the scene at 128 x 64 beside the column).
   // The size is set at start-up, so they're made once.
-  const size_t w = c.w > 128 ? (size_t) c.w : 128, h = c.h > 64 ? (size_t) c.h : 64;
+  const bool column = ::espn::golf_side_column(c.w, c.h);
+  const size_t w = c.w > 128 && !column ? (size_t) c.w : 128, h = c.h > 64 ? (size_t) c.h : 64;
   if (g.map_bg == nullptr && (g.prefs.scenes & (1u << (uint8_t) ::espn::GolfScene::COURSE)))
     g.map_bg = (uint16_t *) ::espn::psram_alloc(sizeof(uint16_t) * w * h);
   in.map_bg = g.map_bg;

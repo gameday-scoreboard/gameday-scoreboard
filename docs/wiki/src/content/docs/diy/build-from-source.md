@@ -27,12 +27,13 @@ The components in `components/` are:
 - `improv_ble`: Bluetooth Wi-Fi setup for the Game Day app.
 - `saved_networks`: the up to five Wi-Fi networks the panel remembers.
 - `crash_report`: keeps the report of the last crash, watchdog or power dip restart in flash, read back from `/gameday/crash`.
+- `storage`: the storage area on the Waveshare board, where features keep their files, in a folder each (see [the Waveshare board's flash layout](/diy/boards/#flash-layout-and-storage)).
 
 `gameday-common.yaml` also pulls in [lvgl-page-manager](https://github.com/pavlov-net/lvgl-page-manager) and, for the Effects page, [esphome-wled-fx](https://github.com/bharvey88/esphome-wled-fx) at fixed versions, and the theme and clock packages from [hub75-studio](https://github.com/pavlov-net/hub75-studio), pinned to a commit so a build always gets the same thing.
 
 ## Install ESPHome
 
-Use the ESPHome version CI builds with. It's `ESPHOME_VERSION` at the top of `.github/workflows/build.yml`, 2026.11.3 on the `dev` branch. Install it in a Python virtual environment.
+Use the ESPHome version CI builds with. It's `ESPHOME_VERSION` at the top of `.github/workflows/build.yml`, 2026.12.2 on the `dev` branch. Install it in a Python virtual environment.
 
 ```sh
 python -m venv esphome-venv
@@ -53,7 +54,7 @@ esphome-venv\Scripts\activate
 Then install the pinned version:
 
 ```sh
-pip install esphome==2026.11.3
+pip install esphome==2026.12.2
 ```
 
 The `dev` and `beta` branches may build on an ESPHome beta. `main`, which every release and the update feed come from, builds only on a final ESPHome release.
@@ -106,7 +107,13 @@ The parser and game logic have host tests. They need g++.
 make -C tests
 ```
 
-The device page has browser tests against a mock panel, in `tests/web`. They need Node and Python 3. Run these once:
+The device page has browser tests against a mock panel, in `tests/web`. They need Node and Python 3, and every command below runs in that folder:
+
+```sh
+cd tests/web
+```
+
+Run these once:
 
 ```sh
 npm ci
@@ -116,7 +123,7 @@ npm ci
 npx playwright install chromium
 ```
 
-Then run the tests from `tests/web`:
+Then run the tests:
 
 ```sh
 npm test

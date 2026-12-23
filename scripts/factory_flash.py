@@ -10,10 +10,12 @@ label in factory/labels/<name>.svg, 50 x 25 mm, ready to print.
 
 The same write also leaves the QC flag in the panel's NVS, so its first boot
 goes straight into QC mode (firmware/pages/qc.yaml). One press of the button
-there passes the button test and clears the flag. Until then the panel runs
-QC on every boot. With a test panel on the ribbon, the script waits for that
-press in the log, asks whether the colors looked right, and only writes the
-label for a unit that passed. --print-cmd sends each label to a printer.
+there passes the button test and clears the flag. On a Waveshare board that is
+the top button: a press of BOOT shows "Wrong button" and passes nothing. Until
+then the panel runs QC on every boot. With a test panel on the ribbon, the
+script waits for that press in the log, asks whether the colors looked right,
+and only writes the label for a unit that passed. --print-cmd sends each label
+to a printer.
 
 Run it with the ESPHome venv's python, which has esptool and pyserial:
 
@@ -25,7 +27,8 @@ Run it with the ESPHome venv's python, which has esptool and pyserial:
 
 --release downloads the factory image from the GitHub release once and keeps
 it in factory/firmware/. The version and pinout are read from the image
-itself, and an image built for another pinout is refused. --dry-run prints
+itself, and an image built for another pinout is refused, as is a Waveshare
+image built before the storage area (--old-map flashes one anyway). --dry-run prints
 the esptool commands with a made-up MAC instead of talking to a board.
 
 Leave out --port for a batch. Each controller has its own USB serial number,
@@ -61,6 +64,10 @@ BOOT_VERSION_RE = re.compile(r"Project Game Day\.Scoreboard version (\d+\.\d+\.\
 BOOT_QC_RE = re.compile(r"QC mode on \(factory flag\)")
 # And this when the QC press clears the flag
 QC_PRESS_RE = re.compile(r"Factory flag cleared")
+# And this when the press wasn't the button the check needs
+QC_WRONG_RE = re.compile(r"Wrong button")
+# The button the operator presses, by variant (qc_button in firmware/)
+QC_BUTTON = {"waveshare": "top button", "moonhub75": "button"}
 # The flag the firmware reads (components/gameday/qc.h). Change both together.
 QC_FLAG_NAMESPACE = "gameday"
 QC_FLAG_KEY = "qc_pending"
@@ -158,6 +165,19 @@ def nvs_offset(data):
         if ptype == 0x01 and subtype == 0x02:
             return offset
     return None
+
+
+def has_storage(data):
+    """True when the image's partition table has a LittleFS data partition (subtype 0x83), the
+    storage area of the Waveshare map (firmware/partitions-waveshare.csv)."""
+    for pos in range(0x8000, 0x8000 + 0xC00, 32):
+        entry = data[pos:pos + 32]
+        if entry[:2] != b"\xaa\x50":
+            break
+        ptype, subtype = struct.unpack_from("<BB", entry, 2)
+        if ptype == 0x01 and subtype == 0x83:
+            return True
+    return False
 
 
 def nvs_entry(ns_index, key, value):
@@ -268,7 +288,7 @@ def pick_port():
 QC_START_GRACE_S = 10
 
 
-def watch_boot(port, seconds, want_qc, press_wait=0):
+def watch_boot(port, seconds, want_qc, press_wait=0, button="button"):
     """(version, qc, pressed) from the boot log: the version the firmware logs,
     or None if it isn't seen in time, whether QC mode started from the flag,
     and whether the QC button press cleared it.
@@ -287,6 +307,7 @@ def watch_boot(port, seconds, want_qc, press_wait=0):
     version = None
     qc = False
     pressed = False
+    wrong = False
     while time.monotonic() < deadline:
         try:
             with serial.Serial(port, 115200, timeout=0.5) as ser:
@@ -302,8 +323,12 @@ def watch_boot(port, seconds, want_qc, press_wait=0):
                         qc = True
                         if press_wait:
                             print(f"  QC is on the panel. Check red, green, blue and white, then press the "
-                                  f"button (waiting {press_wait} s).")
+                                  f"{button} (waiting {press_wait} s).")
                             deadline = time.monotonic() + press_wait
+                    if qc and not wrong and QC_WRONG_RE.search(buf):
+                        wrong = True
+                        print(f"  That press wasn't the {button}. If the {button} does nothing, it's dead or "
+                              "not wired.")
                     pressed = pressed or (qc and bool(QC_PRESS_RE.search(buf)))
                     if version is not None and (not want_qc or (qc and (pressed or not press_wait))):
                         return version, qc, pressed
@@ -400,7 +425,8 @@ def flash_one(args, image, image_sha, version, out, qc_flag):
 
     if args.boot_check > 0 and not args.dry_run:
         press_wait = args.qc_wait if qc_flag else 0
-        seen, qc, pressed = watch_boot(port, args.boot_check, bool(qc_flag), press_wait)
+        seen, qc, pressed = watch_boot(port, args.boot_check, bool(qc_flag), press_wait,
+                                       QC_BUTTON[args.variant])
         if seen is None:
             row["boot_log"] = "not seen"
             print("  Boot log: no version line seen. Check the panel lights up.")
@@ -491,6 +517,12 @@ def selftest():
                          label, 0)
     assert nvs_offset(bytes(table)) == 0xF90000
     assert nvs_offset(bytes(good)) is None
+    # The storage area: a littlefs data row after the others, as in firmware/partitions-waveshare.csv.
+    assert not has_storage(bytes(table))
+    struct.pack_into("<2sBBII16sI", table, 0x8000 + 32 * len(rows), b"\xaa\x50", 0x01, 0x83, 0x1410000,
+                     0xB80000, b"storage", 0)
+    assert has_storage(bytes(table))
+    assert not has_storage(bytes(good))
 
     # Byte for byte what ESP-IDF's nvs_partition_gen (v0.3.0, NVS v2) writes for
     # gameday/qc_pending = u8 1, checked when this was written.
@@ -540,6 +572,9 @@ def selftest():
     try:
         FakeSerial.script = boot + ["[I][qc:189]: Button OK\n[I][qc:193]: Factory flag cleared\n"]
         assert watch_boot("COM7", 5, True, press_wait=5) == ("1.5.5", True, True)
+        # A press of the wrong key passes nothing
+        FakeSerial.script = boot + ["[W][qc:201]: Wrong button: the factory check needs top_key\n"]
+        assert watch_boot("COM7", 5, True, press_wait=1) == ("1.5.5", True, False)
         FakeSerial.script = list(boot)
         assert watch_boot("COM7", 5, True) == ("1.5.5", True, False)
         FakeSerial.script = list(boot)
@@ -615,6 +650,8 @@ def main():
     ap.add_argument("--out", type=Path, default=Path("factory"), help="log, labels and downloads (default: factory/)")
     ap.add_argument("--count", type=int, default=0, help="stop after this many units (default: until you quit)")
     ap.add_argument("--no-erase", action="store_true", help="skip the full erase (keeps old settings)")
+    ap.add_argument("--old-map", action="store_true",
+                    help="flash a Waveshare image built before the storage area (refused without this)")
     ap.add_argument("--boot-check", type=int, default=20, metavar="SECONDS",
                     help="watch the boot log this long for the firmware version, 0 to skip")
     ap.add_argument("--qc-wait", type=int, default=120, metavar="SECONDS",
@@ -659,6 +696,11 @@ def main():
         nvs_at = nvs_offset(data)
         if nvs_at is None:
             print(f"{image}: no NVS partition in its partition table", file=sys.stderr)
+            return 1
+        # A unit flashed over USB keeps this table for good: updates over Wi-Fi write only the app.
+        if args.variant == "waveshare" and not has_storage(data) and not args.old_map:
+            print(f"{image}: built before the Waveshare storage area, so this unit would ship without it. "
+                  "Use a newer release, or pass --old-map to flash it anyway.", file=sys.stderr)
             return 1
         image_sha = hashlib.sha256(data).hexdigest()
         print(f"Image {image} ({len(data)} bytes, {built_for or 'unknown pinout'} "

@@ -117,6 +117,7 @@ struct WxPageView {
 
 struct WxPageIn {
   bool town{false};       // a town is set
+  const char *addr{nullptr};  // the device page's address ("gameday-74de74.local"), for the ask with no town
   bool not_found{false};  // the lookup answered and knows no such place
   bool fresh{false};      // a forecast read within kWxFreshMs
   bool failing{false};    // the last read or lookup failed
@@ -139,6 +140,16 @@ constexpr uint32_t kWxRgbSnow = 0xD8E8FF;
 
 // A 256x64 strip or a 128x128 square: the hour columns as well as the line.
 inline bool wx_page_big(int w, int h) { return h >= 128 || w >= 256; }
+
+// The hour columns a look shows: six on a strip or a square, three on the
+// big picture's 192x64 (three modules in a row), in the 64 pixels its
+// 128x64 words leave on the right, else none.
+constexpr uint8_t kWxColsThreeWide = 3;
+inline uint8_t wx_page_cols(int w, int h, WxLook look) {
+  if (wx_page_big(w, h))
+    return kWxCols;
+  return look == WxLook::BIG && w >= 192 ? kWxColsThreeWide : 0;
+}
 
 // The line's letters: 12 on a 64 wide screen, else one per 5 pixels.
 inline size_t wx_line_max(int w) { return w < 128 ? 12 : (size_t) w / 5; }
@@ -175,8 +186,23 @@ inline const WxHourly *wx_hour_at(const WxForecast &f, int32_t h) {
   return &f.hours[k];
 }
 
+// The hour n hours after hour h (local hours since 1970), counting only the
+// hours that come: on the night clocks spring forward, two hours after
+// midnight is 3 AM, since the forecast marks 2 AM skipped.
+inline int32_t wx_hour_on(const WxForecast &f, int32_t h, int32_t n) {
+  while (n > 0) {
+    h++;
+    const int32_t k = h - f.hour0;
+    if (f.hour0 == 0 || k < 0 || k >= (int32_t) f.n_hours || !f.hours[k].skipped)
+      n--;
+  }
+  return h;
+}
+
 // The i-th column's hour: 2, 4, 6 ... hours from now.
-inline int32_t wx_col_hour(int32_t now_hour, size_t i) { return now_hour + kWxColStep * (int32_t) (i + 1); }
+inline int32_t wx_col_hour(const WxForecast &f, int32_t now_hour, size_t i) {
+  return wx_hour_on(f, now_hour, kWxColStep * (int32_t) (i + 1));
+}
 
 // The live game's line: "DAL 21 PHI 17  4:12 - 3rd" from 128 wide, ESPN's
 // own status after the score while it fits; "DAL 21-17" on a 64 wide
@@ -234,8 +260,11 @@ inline int wx_pop_ahead(const WxForecast &f, int32_t now_hour) {
 }
 
 // The next sunrise or sunset after now: "Sunset 5:22 PM" ("Sunset 5:22" on
-// a 64 wide screen). False when the forecast has neither ahead.
-inline bool wx_sun_text(char *out, size_t n, const WxForecast &f, int32_t now_min, bool wide) {
+// a 64 wide screen). A sunrise longer than `max` letters is "Rise 10:15":
+// from 10:00 on, "Sunrise 10:15" overflows a 64 wide screen's 12 (Anchorage
+// in December). False when the forecast has neither ahead.
+inline bool wx_sun_text(char *out, size_t n, const WxForecast &f, int32_t now_min, bool wide,
+                        size_t max = SIZE_MAX) {
   if (f.day0 == 0)
     return false;
   for (size_t i = 0; i < kWxSunDays; i++) {
@@ -247,6 +276,8 @@ inline bool wx_sun_text(char *out, size_t n, const WxForecast &f, int32_t now_mi
       char t[16];
       wx_clock_text(t, sizeof(t), rise_next ? f.sunrise[i] : f.sunset[i], wide);
       snprintf(out, n, "%s %s", rise_next ? "Sunrise" : "Sunset", t);
+      if (rise_next && wx_letters(out) > max)
+        snprintf(out, n, "Rise %s", t);
       return true;
     }
   }
@@ -309,7 +340,7 @@ inline WxLine wx_line_facts(const WxPageIn &in, const WxForecast &f) {
     add(WxFact::RAIN_WIND);
   }
   add(WxFact::HILO);
-  if (!wx_page_big(in.w, in.h) && wx_hour_at(f, wx_col_hour(now_hour, 0)) != nullptr)
+  if (wx_page_cols(in.w, in.h, in.look) == 0 && wx_hour_at(f, wx_col_hour(f, now_hour, 0)) != nullptr)
     add(WxFact::HOURS);
   if (f.humidity != kWxNoFact)
     add(WxFact::HUMIDITY);
@@ -409,11 +440,11 @@ inline void wx_fact_text(char *out, size_t n, uint32_t &rgb, WxFact fact, const 
         // One hour a turn, in 6x12 (wxs_line): "1 PM  68°", "1 PM 68°" on a
         // 64 wide screen, 2 hours out, then 4, then 6, of those the read has
         size_t have = 0;
-        while (have < kWxLineHours && wx_hour_at(f, wx_col_hour(now_hour, have)) != nullptr)
+        while (have < kWxLineHours && wx_hour_at(f, wx_col_hour(f, now_hour, have)) != nullptr)
           have++;
         if (have == 0)
           return;
-        const int32_t h = wx_col_hour(now_hour, round % have);
+        const int32_t h = wx_col_hour(f, now_hour, round % have);
         const int hour = (int) (((h % 24) + 24) % 24);
         snprintf(out, n, wide ? "%d %s  %d\xC2\xB0" : "%d %s %d\xC2\xB0", hour % 12 == 0 ? 12 : hour % 12,
                  hour < 12 ? "AM" : "PM", wx_deg(wx_hour_at(f, h)->t10, fahr));
@@ -422,7 +453,7 @@ inline void wx_fact_text(char *out, size_t n, uint32_t &rgb, WxFact fact, const 
       // Held on a 256x64 or 128x128: "1PM 68° 3PM 73° 5PM 74°" while it fits
       size_t len = 0;
       for (size_t i = 0; i < kWxLineHours; i++) {
-        const int32_t h = wx_col_hour(now_hour, i);
+        const int32_t h = wx_col_hour(f, now_hour, i);
         const WxHourly *w = wx_hour_at(f, h);
         if (w == nullptr)
           break;
@@ -445,7 +476,7 @@ inline void wx_fact_text(char *out, size_t n, uint32_t &rgb, WxFact fact, const 
       }
       return;
     case WxFact::SUN:
-      wx_sun_text(out, n, f, in.now_min, wide);
+      wx_sun_text(out, n, f, in.now_min, wide, max);
       return;
     case WxFact::LIVE:
       return;
@@ -463,8 +494,12 @@ inline void wx_page_message(WxPageView &v, const char *sub) {
 inline bool wx_day_fill(WxPageView &v, const WxPageIn &in, const WxForecast &f, int32_t now_hour) {
   int last = 0;
   v.day10[0] = (int16_t) f.t10;
+  // The i-th point is the i-th hour that comes (wx_hour_on)
+  int32_t hour[kWxDayHours + 1];
+  hour[0] = now_hour;
   for (int i = 1; i <= kWxDayHours; i++) {
-    const WxHourly *w = wx_hour_at(f, now_hour + i);
+    hour[i] = wx_hour_on(f, hour[i - 1], 1);
+    const WxHourly *w = wx_hour_at(f, hour[i]);
     v.day10[i] = w != nullptr ? w->t10 : kWxNoFact;
     if (w != nullptr)
       last = i;
@@ -476,7 +511,7 @@ inline bool wx_day_fill(WxPageView &v, const WxPageIn &in, const WxForecast &f, 
   for (int i = step; i < kWxDayHours && i <= last && v.marks < kWxDayMarks; i += step) {
     WxDayMark &m = v.mark[v.marks++];
     m.at = (uint8_t) i;
-    wx_hour_text(m.time, sizeof(m.time), (int) ((now_hour + i) % 24));
+    wx_hour_text(m.time, sizeof(m.time), (int) (hour[i] % 24));
     if (in.w >= 128 && v.day10[i] != kWxNoFact)
       snprintf(m.temp, sizeof(m.temp), "%d\xC2\xB0", wx_deg(v.day10[i], in.fahrenheit));
   }
@@ -495,7 +530,9 @@ inline void wx_page_compose(const WxPageIn &in, const WxForecast &f, WxPageView 
       v.line_rgb = kWxRgbLive;
     }
   };
-  const char *msg = !in.town                   ? "Set your town on the device page"
+  char ask[sizeof(v.sub)];
+  wx_town_ask(ask, sizeof(ask), in.addr);
+  const char *msg = !in.town                   ? ask
                     : in.not_found             ? "Town not found"
                     : !in.fresh || !f.valid    ? (in.failing ? "Can't reach the weather" : "Getting the forecast")
                                                : nullptr;
@@ -530,10 +567,10 @@ inline void wx_page_compose(const WxPageIn &in, const WxForecast &f, WxPageView 
   if (v.look == WxLook::DAY)
     return;
 
-  if (wx_page_big(in.w, in.h)) {
-    v.cols = kWxCols;
-    for (size_t i = 0; i < kWxCols; i++) {
-      const int32_t h = wx_col_hour(now_hour, i);
+  v.cols = wx_page_cols(in.w, in.h, v.look);
+  if (v.cols > 0) {
+    for (size_t i = 0; i < v.cols; i++) {
+      const int32_t h = wx_col_hour(f, now_hour, i);
       WxCol &c = v.col[i];
       wx_hour_text(c.time, sizeof(c.time), (int) (h % 24));
       const WxHourly *w = wx_hour_at(f, h);
@@ -722,8 +759,8 @@ inline void wx_big_page_draw(F1Frame &f, const WxPageView &v, uint32_t ms, WxsTe
     wxs_degree(f, 64 + 16 * digits, 2, 2, kWxsWhite, 0, false);
     wxs_put(out, 62, 28, v.feels, WxsFont::F12, kWxsFeel);
     wxs_put(out, 62, 42, v.words, WxsFont::F8, kWxsLight);
-    if (f.w >= 256)
-      wxs_columns(out, v, 128, 15, 21);
+    // Six columns on the strip's right half, three on 192x64's right 64
+    wxs_columns(out, v, 128, 15, 21);
   }
   wxs_line(out, f, v);
 }

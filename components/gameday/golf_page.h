@@ -55,9 +55,12 @@ namespace espn {
 
 using GolfCanvas = ::golf::RaceCanvas;
 // The scenes have layouts for 128 x 64 and smaller, the 256 x 64 strip and
-// the 128 x 128 square. Any other screen bigger than 128 x 64 (three panels
-// side by side, 192 x 64) keeps the 128 x 64 picture in its corner.
-inline bool golf_fills_screen(int w, int h) { return w >= 256 || h >= 128; }
+// the 128 x 128 square. Three panels side by side (192 x 64) get a picture
+// their own size too: the 128 x 64 scene on the left and the leaders in a
+// 64 px column beside it (golf_side_column).
+inline bool golf_fills_screen(int w, int h) { return w >= 192 || h >= 128; }
+inline bool golf_side_column(int w, int h) { return w >= 192 && w < 256 && h < 128; }
+constexpr int kGolfColumnRows = 7;  // golfers in the side column, 9 px apart
 
 // Your golfer on the strip: the place starts at x 124 in the 24 px letters
 // and the round and hole lines sit after it, at x 168, or 4 px past a
@@ -68,15 +71,9 @@ inline int golf_strip_round_x(int place_w) { return 124 + place_w + 4 > 168 ? 12
 // for the bigger screens: no more font data in the flash.
 enum class GolfFont : uint8_t { F8, F12, F16, F24 };
 
-// The design mockup's colours (the beta lab's golf experiment).
-constexpr uint32_t kGolfWhite = 0xE1E1E1, kGolfDim = 0x5A5A5A, kGolfGold = 0xFFB000, kGolfRed = 0xFF2828,
-                   kGolfBlue = 0x468CFF, kGolfUp = 0x3CDC5A, kGolfNumber = 0x464646, kGolfRule = 0x323232;
-// A followed golfer's own colour, by their place in the favorites
-inline constexpr uint32_t kGolferColours[5] = {0xFF7800, 0x00C8FF, 0xFF3CC8, 0x8CFF3C, 0xFFE63C};
-
-// A total or a round to par: red under, white level, blue over (a TV board's
-// black for over can't show on LEDs).
-inline uint32_t golf_score_rgb(int to_par) { return to_par < 0 ? kGolfRed : to_par > 0 ? kGolfBlue : kGolfWhite; }
+// The design mockup's colours (the beta lab's golf experiment); the board's
+// own (kGolfWhite to kGolfBlue, kGolferColours, golf_score_rgb) are golf.h's.
+constexpr uint32_t kGolfUp = 0x3CDC5A, kGolfNumber = 0x464646, kGolfRule = 0x323232;
 
 // "-11", "E", "+4"
 inline void golf_par_text(char *out, size_t n, int to_par) {
@@ -854,7 +851,9 @@ inline const ::golf::Flag *golf_flag_of(const GolfPageIn &in, uint32_t id) {
 inline void golf_race(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &ps, float t) {
   const bool wide = c.w >= 128;
   const GolfBoard &b = *in.board;
-  // The golfers: the top six of both reads, in the order the read before
+  const ::golf::RaceLayout l = ::golf::race_layout(c.w, c.h);
+  const uint8_t lanes = (uint8_t) l.lanes;
+  // The golfers: the top lanes' worth (three or six) of both reads, in the order the read before
   // had them (so only the golfers who scored move), any it didn't have
   // last. With no change to play, this read's top six.
   ::golf::RaceRow rows[::golf::kRaceRows];
@@ -882,10 +881,10 @@ inline void golf_race(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
   if (ps.playing) {
     for (uint8_t k = 0; k < ps.nbefore; k++)
       for (uint8_t i = 0; i < ps.nnow; i++)
-        if (ps.now[i].id == ps.before[k].id && (k < ::golf::kRaceLanes || i < ::golf::kRaceLanes))
+        if (ps.now[i].id == ps.before[k].id && (k < lanes || i < lanes))
           add(ps.now[i], &ps.before[k]);
   }
-  for (uint8_t i = 0; i < ps.nnow && i < ::golf::kRaceLanes; i++) {
+  for (uint8_t i = 0; i < ps.nnow && i < lanes; i++) {
     const GolfSeen *was = nullptr;
     for (uint8_t k = 0; ps.playing && k < ps.nbefore; k++)
       if (ps.before[k].id == ps.now[i].id)
@@ -894,9 +893,9 @@ inline void golf_race(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
   }
   ::golf::draw_race(c, rows, flags, n, t);
 
-  // The words over each lane: place, name, total
+  // The words over each lane: place, name, total; beside each of the top
+  // three's lanes the name and total
   std::array<::golf::LaneFrame, ::golf::kRaceRows> lf{};
-  const ::golf::RaceLayout l = ::golf::race_layout(c.w, c.h);
   const GolfFont font = l.big ? GolfFont::F12 : GolfFont::F8;
   const size_t laid = ::golf::race_frame(rows, n, l, t, lf);
   bool better = false, lit_any = false;
@@ -920,9 +919,17 @@ inline void golf_race(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
       golf_place_text(place, sizeof(place), f.place, now_place ? tied_now[i] : tied_before[i]);
       golf_text_r(c, l.place_r, f.y, place, f.place == 1 ? kGolfGold : kGolfDim, font);
     }
+    if (l.top_three) {
+      golf_text(c, l.name_x, f.y + (wide ? 4 : 0), name, nc);
+      golf_text_r(c, c.w, f.y + (wide ? 3 : 10), tot, golf_score_rgb((int) std::lround(f.total)),
+                  wide ? GolfFont::F12 : GolfFont::F8);
+      continue;
+    }
     golf_text(c, l.name_x, f.y, name, nc, font);
     golf_text_r(c, c.w, f.y, tot, golf_score_rgb((int) std::lround(f.total)), font);
   }
+  if (l.top_three)
+    return;  // no words over the top three's lanes
   char head[32];
   if (wide) {
     const bool cheer = lit_any && t > ::golf::kChangeStart && t < ::golf::kLitEnd;
@@ -2106,6 +2113,45 @@ inline void golf_film(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
       golf_film_text(c, texts.at[i], word, shirt, t);
 }
 
+// The side column on three panels in a row: the top of the board, one
+// golfer a line in the 8 px letters (place, surname, total), beside the
+// 128 x 64 scene the way the game page lists other scores. A followed golfer
+// past the lines shown takes the last line. Column x 0 is a dim rule.
+inline void golf_column(GolfCanvas &c, const GolfPageIn &in) {
+  golf_fill(c, 0, 0, 0, c.h - 1, kGolfRule);
+  if (in.board == nullptr)
+    return;
+  const GolfRow *show[kGolfColumnRows];
+  int n = 0;
+  for (const GolfRow &r : in.board->rows)
+    if (n < kGolfColumnRows && golf_drawable(r))
+      show[n++] = &r;
+  const GolfRow *you = golf_your_golfer(in);
+  if (you != nullptr && golf_drawable(*you) && n == kGolfColumnRows) {
+    bool listed = false;
+    for (int i = 0; i < n; i++)
+      listed = listed || show[i] == you;
+    if (!listed)
+      show[n - 1] = you;
+  }
+  for (int i = 0; i < n; i++) {
+    const GolfRow &r = *show[i];
+    const int y = i * 9;
+    char place[8], name[16], tot[8];
+    int total = 0;
+    golf_score(r.score, total);
+    golf_place_text(place, sizeof(place), r.place, r.tied, r.gone);
+    golf_par_text(tot, sizeof(tot), total);
+    // The name stops a space short of the total
+    const int x = 20, room = (c.w - golf_text_w(tot) - 3 - x) / golf_cell_w(GolfFont::F8);
+    golf_upper(name, sizeof(name), r.last, (size_t) (room < 1 ? 1 : room));
+    const uint32_t mine = golf_follow_rgb(in, r.id);
+    golf_text_r(c, x - 3, y, place, kGolfDim);  // T10 from x 2, a pixel clear of the rule
+    golf_text(c, x, y, name, mine != 0 ? mine : r.place == 1 ? kGolfGold : kGolfWhite);
+    golf_text_r(c, c.w, y, tot, golf_score_rgb(total));
+  }
+}
+
 }  // namespace detail
 
 // A message: the title over the line under it. On one panel or 128 x 64,
@@ -2132,6 +2178,22 @@ inline void golf_message(GolfCanvas &c, const char *title, const char *sub) {
 // Draws one frame: clears the canvas, lets Director pick the scene, and
 // draws it, or the message. The page calls this several times a second.
 inline GolfScene golf_draw(GolfCanvas &c, const GolfPageIn &in, GolfPageState &ps) {
+  // Three panels in a row: the scene at 128 x 64 on the left, the leaders
+  // beside it. A message keeps the whole width.
+  if (golf_side_column(c.w, c.h) && in.board != nullptr && in.msg_title[0] == '\0') {
+    const int stride = c.stride > 0 ? c.stride : c.w;
+    GolfCanvas left = c, col = c;
+    left.w = 128;
+    left.stride = col.stride = stride;
+    col.px = c.px != nullptr ? c.px + 128 : nullptr;
+    col.w = c.w - 128;
+    if (col.px != nullptr)
+      for (int y = 0; y < col.h; y++)
+        memset(col.px + (size_t) y * stride, 0, sizeof(uint16_t) * (size_t) col.w);
+    const GolfScene s = golf_draw(left, in, ps);
+    detail::golf_column(col, in);
+    return s;
+  }
   if (c.px != nullptr)
     for (int y = 0; y < c.h; y++)
       memset(c.px + (size_t) y * (c.stride > 0 ? c.stride : c.w), 0, sizeof(uint16_t) * (size_t) c.w);

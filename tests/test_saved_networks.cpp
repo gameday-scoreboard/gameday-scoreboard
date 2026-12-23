@@ -3,11 +3,13 @@
 // it, and Switch, Forget and Add network. ESPHome's Wi-Fi component and the
 // ESP-IDF calls are the stand-ins in wifi_stubs/.
 // Build with `make` in tests/.
+#include <algorithm>
 #include <cstdio>
 #include <memory>
 #include <string>
 
 #include "esp_wifi.h"
+#include "esphome/components/improv_ble/improv_ble_component.h"
 #include "saved_networks.h"
 
 using namespace esphome;
@@ -27,14 +29,21 @@ static int checks = 0;
     }                                                                          \
   } while (0)
 
-// A panel: the Wi-Fi component and the saved list over it. Flash and the
-// saved slot outlive a restart.
+// A panel: the Wi-Fi component and the saved list over it, and Bluetooth
+// setup from the app. Flash and the saved slot outlive a restart.
 struct Panel {
   wifi::WiFiComponent wifi;
+  improv_ble::ImprovBLEComponent app;
   std::unique_ptr<SavedNetworks> nets;
 
-  Panel() { fake_flash::blobs.clear(); }
-  ~Panel() { wifi::global_wifi_component = nullptr; }
+  Panel() {
+    fake_flash::blobs.clear();
+    improv_ble::global_improv_component = &this->app;
+  }
+  ~Panel() {
+    wifi::global_wifi_component = nullptr;
+    improv_ble::global_improv_component = nullptr;
+  }
 
   void boot() {
     fake_clock::now_ms = 1000;
@@ -45,6 +54,7 @@ struct Panel {
     if (!slot.get_ssid().empty())
       this->wifi.set_sta(slot);
     wifi::global_wifi_component = &this->wifi;
+    this->app.unsaved = false;  // in RAM: a restart forgets the try
     this->nets = std::make_unique<SavedNetworks>();
     this->nets->setup();
   }
@@ -233,6 +243,74 @@ static void test_hotspot_typo_in_an_outage() {
   CHECK(p.wifi.radio.get_password().str() == "pw-home");
 }
 
+// Five networks saved, each from a setup that joined after a restart. The
+// router is down and the owner types the network's name wrong on the
+// hotspot page, then the panel restarts before it joins anything (unplugged,
+// or the setup window after Reset Wi-Fi). The typo is tried first for a
+// minute that boot and never saved: the device page never lists it, the
+// bottom network stays, and later boots leave it out.
+static void five_saved(Panel &p) {
+  for (const char *n : {"Cabin", "Friend", "Library", "iPhone", "Home"}) {
+    p.wifi.save_wifi_sta(n, (std::string("pw-") + n).c_str());
+    p.boot();
+    p.join();
+  }
+}
+
+static void test_hotspot_typo_then_restart() {
+  Panel p;
+  five_saved(p);
+  CHECK(p.saved() == "Home,iPhone,Library,Friend,Cabin");
+  p.boot();  // the router is down: nothing joins
+  p.hotspot_save("Hoem", "pw-Home");
+  CHECK(p.live() == "Hoem");
+  p.boot();
+  CHECK(p.saved() == "Home,iPhone,Library,Friend,Cabin");
+  // Tried first, with all five behind it.
+  CHECK(p.live() == "Hoem,Home,iPhone,Library,Friend,Cabin");
+  p.run(SavedNetworks::PENDING_MS);
+  CHECK(p.live() == "Home,iPhone,Library,Friend,Cabin");
+  CHECK(p.saved() == "Home,iPhone,Library,Friend,Cabin");
+  // The next restart has nothing new to try.
+  p.boot();
+  CHECK(p.live() == "Home,iPhone,Library,Friend,Cabin");
+  CHECK(p.live_pw().find("Cabin:pw-Cabin") != std::string::npos);
+  p.join();
+  CHECK(p.wifi.on_air == "Home");
+  CHECK(p.saved() == "Home,iPhone,Library,Friend,Cabin");
+
+  // In setup after Reset Wi-Fi: the typo is the only one tried while in
+  // setup, and the restart the setup window makes gives it one minute.
+  Panel q;
+  five_saved(q);
+  q.nets->start_setup();
+  q.boot();
+  CHECK(q.nets->in_setup());
+  q.hotspot_save("Hoem", "pw-Home");
+  q.boot();
+  CHECK(!q.nets->in_setup());
+  CHECK(q.saved() == "Home,iPhone,Library,Friend,Cabin");
+  CHECK(q.live() == "Hoem,Home,iPhone,Library,Friend,Cabin");
+  q.run(SavedNetworks::PENDING_MS);
+  CHECK(q.live() == "Home,iPhone,Library,Friend,Cabin");
+
+  // A right name that joins after the restart is saved at the front, and
+  // the bottom one drops, as for any network that worked.
+  Panel r;
+  five_saved(r);
+  r.boot();
+  r.hotspot_save("Hotel", "pw-hotel");
+  r.boot();
+  CHECK(r.saved() == "Home,iPhone,Library,Friend,Cabin");
+  r.join();
+  CHECK(r.wifi.on_air == "Hotel");
+  CHECK(r.saved() == "Hotel,Home,iPhone,Library,Friend");
+  r.run(SavedNetworks::PENDING_MS);
+  CHECK(r.saved() == "Hotel,Home,iPhone,Library,Friend");
+  r.boot();
+  CHECK(r.live() == "Hotel,Home,iPhone,Library,Friend");
+}
+
 // A network saved on the hotspot page that joins stays joined, and one
 // saved in setup after "Reset Wi-Fi" stays the only one tried: the setup
 // window, not this minute, decides when the panel gives up on it.
@@ -253,6 +331,367 @@ static void test_hotspot_save_that_joins() {
   q.run(SavedNetworks::PENDING_MS);
   CHECK(q.nets->in_setup());
   CHECK(q.live_pw() == "IoT:typo");
+}
+
+// A network saved on the hotspot page isn't a saved network until it joins.
+// While only it is tried its failed joins stay out of the Bluetooth advert's
+// reason (lost_reason.h): two on a typo in Home's password read as Home's
+// password changed. The try ends when the minute hands the saved networks
+// back, when the panel joins, or at a restart; the restart's minute on the
+// typo is a try of its own.
+static void test_hotspot_try_kept_out_of_the_advert() {
+  Panel p;
+  p.wifi.save_wifi_sta("Home", "pw-home");
+  p.boot();
+  p.join();
+  p.boot();  // the router is down: nothing joins
+  CHECK(!p.app.unsaved);
+  CHECK(p.app.unsaved_tries == 0);
+  p.hotspot_save("Home", "typo");
+  CHECK(p.app.unsaved);
+  CHECK(p.app.unsaved_tries == 1);
+  // 59.999 s on, only the typo is still tried.
+  p.run(SavedNetworks::PENDING_MS - 1);
+  CHECK(p.app.unsaved);
+  CHECK(p.live_pw() == "Home:typo");
+  // At 60 s the saved password is back, and its failed joins count.
+  p.run(1);
+  CHECK(!p.app.unsaved);
+  CHECK(p.live_pw() == "Home:pw-home");
+  CHECK(p.app.unsaved_tries == 1);
+
+  // The app's setup is running at the minute: the typo's try goes on with
+  // it, and ends at the next look 10 s later.
+  p.hotspot_save("Home", "typo");
+  CHECK(p.app.unsaved_tries == 2);
+  p.run(15000);
+  p.app.send("Hotel", "pw-wrong");
+  p.run(SavedNetworks::PENDING_MS - 15000);
+  CHECK(p.app.unsaved);
+  p.app.give_up();
+  p.run(10000);
+  CHECK(!p.app.unsaved);
+
+  // One that joins ends its try at the join; the minute's look finds it on
+  // Wi-Fi and leaves it there.
+  Panel j;
+  j.wifi.save_wifi_sta("Home", "pw-home");
+  j.boot();
+  j.hotspot_save("Cabin", "pw-cabin");
+  CHECK(j.app.unsaved);
+  j.join();
+  CHECK(!j.app.unsaved);
+  j.run(SavedNetworks::PENDING_MS);
+  CHECK(!j.app.unsaved);
+  CHECK(j.app.unsaved_tries == 1);
+  CHECK(j.wifi.on_air == "Cabin");
+
+  // A restart before the minute is up: the typo is tried first for a minute
+  // that boot, a try of its own, and the minute's end gives the advert the
+  // saved networks back.
+  Panel r;
+  five_saved(r);  // each of these boots tried its new network first too
+  r.boot();
+  CHECK(!r.app.unsaved);
+  const int tries = r.app.unsaved_tries;
+  r.hotspot_save("Hoem", "pw-Home");
+  CHECK(r.app.unsaved_tries == tries + 1);
+  r.boot();
+  CHECK(r.app.unsaved);
+  CHECK(r.app.unsaved_tries == tries + 2);
+  CHECK(r.live() == "Hoem,Home,iPhone,Library,Friend,Cabin");
+  r.run(SavedNetworks::PENDING_MS - 1);
+  CHECK(r.app.unsaved);
+  r.run(1);
+  CHECK(!r.app.unsaved);
+  CHECK(r.live() == "Home,iPhone,Library,Friend,Cabin");
+  // The next boot has nothing new to try.
+  r.boot();
+  CHECK(!r.app.unsaved);
+  CHECK(r.app.unsaved_tries == tries + 2);
+
+  // Home's new password typed on the device page, over the hotspot, while
+  // the typo from before the restart is still tried: that try ends, and the
+  // saved networks are tried with the new password.
+  Panel a;
+  a.wifi.save_wifi_sta("Home", "pw-home");
+  a.boot();
+  a.join();
+  a.boot();
+  a.hotspot_save("Home", "typo");
+  a.boot();
+  CHECK(a.app.unsaved);
+  CHECK(a.live_pw() == "Home:typo");
+  CHECK(a.nets->add("Home", "pw-home2") == AddResult::UPDATED);
+  a.run(100);
+  CHECK(!a.app.unsaved);
+  CHECK(a.live_pw() == "Home:pw-home2");
+
+  // Home forgotten on the device page, over the hotspot, while the typo from
+  // before the restart is still tried first: that try ends at once, and the
+  // network left is tried.
+  Panel f;
+  f.wifi.save_wifi_sta("Cabin", "pw-cabin");
+  f.boot();
+  f.join();
+  f.wifi.save_wifi_sta("Home", "pw-home");
+  f.boot();
+  f.join();
+  f.boot();  // the router is down: nothing joins
+  CHECK(f.saved() == "Home,Cabin");
+  f.hotspot_save("Home", "typo");
+  f.boot();
+  CHECK(f.app.unsaved);
+  CHECK(f.live_pw() == "Home:typo,Cabin:pw-cabin");
+  CHECK(f.nets->forget("Home") == Forgot::STAYS);
+  f.run(0);
+  CHECK(!f.app.unsaved);
+  CHECK(f.live_pw() == "Cabin:pw-cabin");
+  f.run(SavedNetworks::PENDING_MS);
+  CHECK(!f.app.unsaved);
+  CHECK(f.live_pw() == "Cabin:pw-cabin");
+
+  // Home is the only saved network and is forgotten while its typo is still
+  // tried first: no saved network is left to hand back, so the typo stays
+  // the one tried, and so does its try, until it joins.
+  Panel o;
+  o.wifi.save_wifi_sta("Home", "pw-home");
+  o.boot();
+  o.join();
+  o.boot();
+  o.hotspot_save("Home", "typo");
+  o.boot();
+  CHECK(o.app.unsaved);
+  o.nets->forget("Home");
+  o.run(SavedNetworks::PENDING_MS);
+  CHECK(o.saved().empty());
+  CHECK(o.live_pw() == "Home:typo");
+  CHECK(o.app.unsaved);
+  o.join();
+  CHECK(!o.app.unsaved);
+
+  // In the minute a restart tries the typo first, the panel joins a saved
+  // network instead. The typo is still first in the live list, so a drop
+  // tries it first again: its try lasts the minute.
+  Panel s;
+  s.wifi.save_wifi_sta("Cabin", "pw-cabin");
+  s.boot();
+  s.join();
+  s.wifi.save_wifi_sta("Home", "pw-home");
+  s.boot();
+  s.join();
+  s.boot();
+  s.hotspot_save("Hoem", "pw-home");
+  s.boot();
+  CHECK(s.live() == "Hoem,Home,Cabin");
+  CHECK(s.app.unsaved);
+  s.wifi.radio = s.wifi.live[2];  // Cabin answers first
+  s.land();
+  CHECK(s.wifi.on_air == "Cabin");
+  CHECK(s.app.unsaved);
+  CHECK(s.live() == "Hoem,Home,Cabin");
+  s.run(SavedNetworks::PENDING_MS);
+  CHECK(!s.app.unsaved);
+  CHECK(s.live() == "Cabin,Home");  // the join put Cabin first
+
+  // A network added on the device page during the hotspot page's minute
+  // hands the saved networks back, so the typo's try ends there, not at the
+  // minute.
+  Panel n;
+  n.wifi.save_wifi_sta("Home", "pw-home");
+  n.boot();
+  n.join();
+  n.boot();
+  n.hotspot_save("Home", "typo");
+  n.run(1000);
+  CHECK(n.app.unsaved);
+  CHECK(n.nets->add("Cabin", "pw-cabin") == AddResult::ADDED);
+  n.run(100);
+  CHECK(!n.app.unsaved);
+  CHECK(n.live_pw() == "Home:pw-home,Cabin:pw-cabin");
+  n.run(SavedNetworks::PENDING_MS);
+  CHECK(!n.app.unsaved);
+  CHECK(n.live_pw() == "Home:pw-home,Cabin:pw-cabin");
+
+  // In setup after Reset Wi-Fi only the typo is tried after the minute too
+  // (the setup window restarts the panel), so its try goes on.
+  Panel q;
+  q.reset_from_home();
+  q.hotspot_save("IoT", "typo");
+  q.run(SavedNetworks::PENDING_MS);
+  CHECK(q.nets->in_setup());
+  CHECK(q.live_pw() == "IoT:typo");
+  CHECK(q.app.unsaved);
+  q.boot();  // the setup window's restart
+  CHECK(!q.nets->in_setup());
+  CHECK(q.app.unsaved);  // the typo's minute first, as above
+  q.run(SavedNetworks::PENDING_MS);
+  CHECK(!q.app.unsaved);
+  CHECK(q.live() == "Home");
+}
+
+// Two ways the typo from the hotspot page was still tried after its try
+// ended, so its wrong password counted against the saved networks.
+static void test_hotspot_typo_not_tried_after_its_try() {
+  // The app's setup fails 15 s into the hotspot page's minute. It began with
+  // the typo live, but handing the list back ends the typo's try, so the
+  // panel goes back to Home with the password saved, not to the typo.
+  Panel p;
+  p.wifi.save_wifi_sta("Home", "pw-home");
+  p.boot();
+  p.join();
+  p.boot();  // the router is down: nothing joins
+  p.hotspot_save("Home", "typo");
+  p.run(15000);
+  CHECK(p.app.unsaved);
+  CHECK(p.live_pw() == "Home:typo");
+  p.app.send("Hotel", "pw-wrong");
+  CHECK(p.wifi.radio.get_ssid().str() == "Hotel");
+  p.app.give_up();
+  CHECK(!p.app.unsaved);
+  CHECK(p.live_pw() == "Home:pw-home");
+  CHECK(p.wifi.radio.get_ssid().str() == "Home");
+  CHECK(p.wifi.radio.get_password().str() == "pw-home");
+  // The minute's end has nothing left to do.
+  p.run(SavedNetworks::PENDING_MS);
+  CHECK(!p.app.unsaved);
+  CHECK(p.live_pw() == "Home:pw-home");
+
+  // The same after a restart in the typo's minute: the hand-back keeps the
+  // typo first for the rest of that minute, so its try goes on, and the
+  // panel goes back to it under the gate.
+  Panel r;
+  r.wifi.save_wifi_sta("Home", "pw-home");
+  r.boot();
+  r.join();
+  r.boot();
+  r.hotspot_save("Home", "typo");
+  r.boot();
+  r.run(15000);
+  CHECK(r.app.unsaved);
+  r.app.send("Hotel", "pw-wrong");
+  r.app.give_up();
+  CHECK(r.app.unsaved);
+  CHECK(r.live_pw() == "Home:typo");
+  CHECK(r.wifi.radio.get_password().str() == "typo");
+  r.run(SavedNetworks::PENDING_MS - 15000);
+  CHECK(!r.app.unsaved);
+  CHECK(r.live_pw() == "Home:pw-home");
+
+  // No hotspot page: a failed setup goes back to the network it began on.
+  Panel h;
+  h.wifi.save_wifi_sta("Home", "pw-home");
+  h.boot();
+  h.join();
+  h.wifi.on_air.clear();
+  h.app.send("Hotel", "pw-wrong");
+  h.app.give_up();
+  CHECK(!h.app.unsaved);
+  CHECK(h.wifi.radio.get_ssid().str() == "Home");
+  CHECK(h.wifi.radio.get_password().str() == "pw-home");
+
+  // The only saved network was forgotten, then a typo saved on the hotspot
+  // page. At the minute no saved network is left to go back to, so the typo
+  // stays the one tried and its try goes on until it joins.
+  Panel o;
+  o.wifi.save_wifi_sta("Home", "pw-home");
+  o.boot();
+  o.join();
+  o.nets->forget("Home");
+  o.run(0);
+  CHECK(o.saved().empty());
+  o.wifi.on_air.clear();  // the router goes down
+  o.hotspot_save("Home", "typo");
+  CHECK(o.app.unsaved);
+  o.run(SavedNetworks::PENDING_MS);
+  CHECK(o.saved().empty());
+  CHECK(o.live_pw() == "Home:typo");
+  CHECK(o.app.unsaved);
+  o.join();
+  CHECK(!o.app.unsaved);
+  CHECK(o.saved() == "Home");
+}
+
+// A failed setup from the app hands the saved list back, and with every
+// saved network forgotten there is no list to hand back. The live list goes
+// back to the network the panel was on, not the app's failed one: ESPHome
+// retries only what the live list holds, so the panel stayed off Wi-Fi after
+// its next drop until a restart.
+static void test_app_setup_fails_with_nothing_saved() {
+  // The only saved network was forgotten on the device page; the panel stays
+  // on it.
+  Panel p;
+  p.wifi.save_wifi_sta("Home", "pw-home");
+  p.boot();
+  p.join();
+  p.nets->forget("Home");
+  p.run(0);
+  CHECK(p.saved().empty());
+  CHECK(p.live_pw() == "Home:pw-home");
+  p.app.send("Hotel", "pw-wrong");
+  CHECK(p.live_pw() == "Hotel:pw-wrong");
+  p.app.give_up();
+  CHECK(p.live_pw() == "Home:pw-home");
+  CHECK(p.wifi.radio.get_ssid().str() == "Home");
+  CHECK(p.wifi.radio.get_password().str() == "pw-home");
+  CHECK(p.saved().empty());
+
+  // The same with a typo saved on the hotspot page since, whose try goes on
+  // with nothing saved: the live list goes back to the typo, under the gate.
+  Panel o;
+  o.wifi.save_wifi_sta("Home", "pw-home");
+  o.boot();
+  o.join();
+  o.nets->forget("Home");
+  o.run(0);
+  o.wifi.on_air.clear();  // the router goes down
+  o.hotspot_save("Home", "typo");
+  o.run(15000);
+  CHECK(o.app.unsaved);
+  CHECK(o.live_pw() == "Home:typo");
+  o.app.send("Hotel", "pw-wrong");
+  o.app.give_up();
+  CHECK(o.live_pw() == "Home:typo");
+  CHECK(o.wifi.radio.get_password().str() == "typo");
+  CHECK(o.app.unsaved);
+  CHECK(o.saved().empty());
+
+  // With nothing saved, the hotspot page saves a network while the app's
+  // setup runs. It is the live list from then on, newer than the network the
+  // setup began on, so the app giving up leaves it there, and its try goes
+  // on past the hotspot minute until it joins.
+  Panel c;
+  c.wifi.save_wifi_sta("Home", "pw-home");
+  c.boot();
+  c.join();
+  c.nets->forget("Home");
+  c.run(0);
+  c.wifi.on_air.clear();
+  c.app.send("Hotel", "pw-wrong");
+  c.hotspot_save("Cabin", "pw-cabin");
+  CHECK(c.live_pw() == "Cabin:pw-cabin");
+  c.app.give_up();
+  CHECK(c.live_pw() == "Cabin:pw-cabin");
+  CHECK(c.app.unsaved);
+  c.run(SavedNetworks::PENDING_MS);
+  CHECK(c.live_pw() == "Cabin:pw-cabin");
+  CHECK(c.app.unsaved);
+  CHECK(c.saved().empty());
+
+  // A hotspot Save before the setup began doesn't count: the setup began on
+  // it, and goes back to it as the network it began on.
+  Panel b;
+  b.wifi.save_wifi_sta("Home", "pw-home");
+  b.boot();
+  b.join();
+  b.nets->forget("Home");
+  b.run(0);
+  b.wifi.on_air.clear();
+  b.hotspot_save("Cabin", "pw-cabin");
+  b.app.send("Hotel", "pw-wrong");
+  b.app.give_up();
+  CHECK(b.live_pw() == "Cabin:pw-cabin");
+  CHECK(b.wifi.radio.get_ssid().str() == "Cabin");
 }
 
 // Save on the hotspot page with no network picked, or with more than a
@@ -281,7 +720,689 @@ static void test_hotspot_save_needs_a_network() {
   CHECK(q.live_pw() == name32 + ":" + pw64);
 }
 
+// Switch now to a saved network that isn't answering, with others saved out
+// of range. At SWITCH_MS the panel goes back to the network it was on, alone:
+// with the whole list ESPHome first tried every saved network its scan had
+// not shown, as hidden ones, and the panel restarted before it got home
+// (bench, 2026-12-15). Once home, the whole list is back for the next drop,
+// and the page can still say which network failed.
+static void test_failed_switch_goes_home() {
+  Panel p;
+  five_saved(p);
+  CHECK(p.wifi.on_air == "Home");
+  CHECK(p.nets->switch_to("Library"));
+  p.run(1000);
+  CHECK(p.wifi.disconnects == 1);
+  CHECK(p.live() == "Library");
+  // Library never answers. The radio is on no network, so nothing is
+  // dropped: ESPHome's own try at Library fails by itself, where a
+  // disconnect made it wait out its 46 s connect timeout.
+  p.run(SavedNetworks::SWITCH_MS);
+  CHECK(!p.nets->switching());
+  CHECK(p.wifi.disconnects == 1);
+  CHECK(p.live_pw() == "Home:pw-Home");
+  CHECK(p.nets->switch_failed() == "Library");
+  // Nothing else widens it meanwhile: a failed setup from the app, a
+  // network from the slot or the hotspot page giving up (reapply()), or
+  // forgetting another network that rewrites ESPHome's slot.
+  p.nets->reapply();
+  p.run(100);
+  CHECK(p.live() == "Home");
+  CHECK(p.nets->forget("Cabin") == Forgot::STAYS);
+  p.run(100);
+  CHECK(p.live() == "Home");
+  // A network added meanwhile is saved but doesn't widen the live list.
+  CHECK(p.nets->add("Hotel", "pw-hotel") == AddResult::ADDED);
+  p.run(100);
+  CHECK(p.live() == "Home");
+  p.join();
+  CHECK(p.wifi.on_air == "Home");
+  CHECK(p.live() == "Home,Hotel,iPhone,Library,Friend");
+  CHECK(p.saved() == "Home,Hotel,iPhone,Library,Friend");
+  CHECK(p.nets->switch_failed() == "Library");
+  // Nothing more happens at the fallback's deadline.
+  p.run(SavedNetworks::FALLBACK_MS);
+  CHECK(p.wifi.disconnects == 1);
+  CHECK(p.live() == "Home,Hotel,iPhone,Library,Friend");
+}
+
+// A panel left on its network for weeks scans when the Add network form
+// opens and maybe never again, and millis() comes round every 49.7 days. The
+// scan and a failed switch are forgotten once their time is up, so they
+// don't read as new when millis() reaches their stamps again. The stamps
+// here sit just before the wrap, and setting the clock back to just after a
+// stamp is the same 32-bit millis() as 49.7 days later.
+static size_t nearby(Panel &p) {
+  size_t n = 0;
+  p.nets->each_nearby([&](const saved_networks::Nearby &) { n++; });
+  return n;
+}
+
+static bool seen(Panel &p, const char *ssid) {
+  for (const auto &e : p.nets->list())
+    if (e.ssid == ssid)
+      return e.seen;
+  return false;
+}
+
+// To 0xFFFF0000, a minute or so before millis() comes round, in steps the
+// timers can follow.
+static void near_the_wrap(Panel &p) {
+  while (fake_clock::now_ms < 0xFFFF0000u)
+    p.nets->run_until(fake_clock::now_ms + std::min<uint32_t>(0x40000000u, 0xFFFF0000u - fake_clock::now_ms));
+}
+
+static void test_old_scan_at_the_wrap() {
+  Panel p;
+  five_saved(p);
+  near_the_wrap(p);
+  const uint32_t at = fake_clock::now_ms;
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Library", -60), wifi::WiFiScanResult("Cafe", -70)});
+  CHECK(nearby(p) == 2);
+  CHECK(seen(p, "Library"));
+  CHECK(!seen(p, "Cabin"));
+  p.run(SavedNetworks::SEEN_MS - 1);  // across the wrap
+  CHECK(nearby(p) == 2);
+  p.run(1);
+  CHECK(nearby(p) == 0);
+  CHECK(!seen(p, "Library"));
+  // 49.7 days on, a minute after the scan's millis() comes round again.
+  fake_clock::now_ms = at + 60000u;
+  CHECK(nearby(p) == 0);
+  CHECK(!seen(p, "Library"));
+  // A new scan counts as usual.
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Cabin", -50)});
+  CHECK(nearby(p) == 1);
+  CHECK(seen(p, "Cabin"));
+}
+
+static void test_old_failed_switch_at_the_wrap() {
+  Panel p;
+  five_saved(p);
+  near_the_wrap(p);
+  CHECK(p.nets->switch_to("Library"));
+  p.run(1000);
+  p.run(SavedNetworks::SWITCH_MS);
+  CHECK(!p.nets->switching());
+  CHECK(p.nets->switch_failed() == "Library");
+  const uint32_t at = p.nets->switch_failed_ms();
+  CHECK(at != 0);
+  p.join();  // back on Home
+  p.run(SavedNetworks::FAILED_MS);
+  CHECK(p.nets->switch_failed().empty());
+  CHECK(p.nets->switch_failed_ms() == 0);  // firmware/pages/boot.yaml reads it against millis()
+  // 49.7 days on, a second after the failure's millis() comes round again.
+  fake_clock::now_ms = at + 1000u;
+  CHECK(p.nets->switch_failed().empty());
+  CHECK(p.nets->switch_failed_ms() == 0);
+}
+
+// The same, with Home gone at that moment too: after FALLBACK_MS every saved
+// network is tried again, and whichever joins brings the list back as usual.
+static void test_failed_switch_home_gone() {
+  Panel p;
+  five_saved(p);
+  CHECK(p.nets->switch_to("Library"));
+  p.run(1000);
+  p.run(SavedNetworks::SWITCH_MS);
+  CHECK(p.live() == "Home");
+  p.run(SavedNetworks::FALLBACK_MS);
+  CHECK(p.live() == "Home,iPhone,Library,Friend,Cabin");
+  CHECK(p.wifi.disconnects == 1);
+  // ESPHome joins iPhone: it goes to the front.
+  p.wifi.radio = p.wifi.live[1];
+  p.land();
+  CHECK(p.wifi.on_air == "iPhone");
+  CHECK(p.saved() == "iPhone,Home,Library,Friend,Cabin");
+}
+
+// The switch's network joins after all, late: it is what the panel is on, it
+// goes to the front, and the page no longer says it failed.
+static void test_failed_switch_joins_late() {
+  Panel p;
+  five_saved(p);
+  CHECK(p.nets->switch_to("Library"));
+  p.run(1000);
+  const wifi::WiFiAP library = p.wifi.get_sta();
+  p.run(SavedNetworks::SWITCH_MS);
+  CHECK(p.live() == "Home");
+  p.wifi.radio = library;
+  p.land();
+  CHECK(p.wifi.on_air == "Library");
+  CHECK(p.nets->switch_failed().empty());
+  CHECK(p.saved() == "Library,Home,iPhone,Friend,Cabin");
+  CHECK(p.live() == "Library,Home,iPhone,Friend,Cabin");
+}
+
+// On the switch's network at the deadline but with no address, through the
+// grace too: that link is dropped, and the panel goes back home alone.
+static void test_failed_switch_drops_a_link() {
+  Panel p;
+  five_saved(p);
+  CHECK(p.nets->switch_to("Library"));
+  p.run(1000);
+  p.wifi.on_air = "Library";  // associated, no address yet
+  p.run(SavedNetworks::SWITCH_MS);
+  CHECK(p.nets->switching());
+  CHECK(p.wifi.disconnects == 1);
+  p.run(SavedNetworks::SWITCH_GRACE_MS);
+  CHECK(!p.nets->switching());
+  CHECK(p.wifi.disconnects == 2);
+  CHECK(p.live() == "Home");
+  CHECK(p.nets->switch_failed() == "Library");
+}
+
+// Forgetting the network a failed switch is going back to ends the
+// fallback: every network left is tried, and it isn't saved again.
+static void test_forget_during_fallback() {
+  Panel p;
+  five_saved(p);
+  CHECK(p.nets->switch_to("Library"));
+  p.run(1000);
+  p.run(SavedNetworks::SWITCH_MS);
+  CHECK(p.live() == "Home");
+  // The device page has no network to talk to the panel on here, but the
+  // app's Bluetooth link does, so Forget can still come in.
+  p.nets->forget("Home");
+  p.run(100);
+  CHECK(p.saved() == "iPhone,Library,Friend,Cabin");
+  CHECK(p.live() == "iPhone,Library,Friend,Cabin");
+  p.run(SavedNetworks::FALLBACK_MS);
+  CHECK(p.live() == "iPhone,Library,Friend,Cabin");
+}
+
+// switch_to() couldn't read the network the panel was on from the driver:
+// at the deadline every saved network is tried, as before the fallback.
+static void test_failed_switch_unknown_home() {
+  Panel p;
+  five_saved(p);
+  p.wifi.radio.set_ssid("Elsewhere");  // the driver's config doesn't match
+  CHECK(p.nets->switch_to("Library"));
+  p.run(1000);
+  p.run(SavedNetworks::SWITCH_MS);
+  CHECK(!p.nets->switching());
+  CHECK(p.live() == "Home,iPhone,Library,Friend,Cabin");
+  CHECK(p.nets->switch_failed() == "Library");
+}
+
+// A failed switch while the router went down too, and the owner sends a
+// network from the app before FALLBACK_MS are up: Bluetooth comes back 30 s
+// after the drop. The app's setup has the live list until it ends, as with a
+// network from the slot or the hotspot page, so the fallback's deadline
+// doesn't hand ESPHome the saved list, which doesn't have the app's network.
+// The fallback is over: the app's network joins and goes to the front.
+static void test_app_setup_during_fallback() {
+  Panel p;
+  five_saved(p);
+  CHECK(p.nets->switch_to("Library"));
+  p.run(1000);
+  p.run(SavedNetworks::SWITCH_MS);
+  CHECK(p.live() == "Home");
+  p.wifi.on_air.clear();  // Home's router is down
+  p.run(15000);
+  p.app.send("Hotel", "pw-hotel");
+  CHECK(p.live() == "Hotel");
+  p.run(SavedNetworks::FALLBACK_MS);
+  CHECK(p.live_pw() == "Hotel:pw-hotel");
+  // ESPHome's next try is Hotel, and it joins.
+  p.join();
+  p.app.succeeded();
+  CHECK(p.wifi.on_air == "Hotel");
+  CHECK(p.saved() == "Hotel,Home,iPhone,Library,Friend");
+  CHECK(p.nets->switch_failed() == "Library");
+}
+
+// The same, and the app's network doesn't join either: improv_ble gives up
+// 30 s after the send and every saved network is tried, not the one the
+// panel was on alone, as the fallback's deadline has passed.
+static void test_app_setup_fails_during_fallback() {
+  Panel p;
+  five_saved(p);
+  CHECK(p.nets->switch_to("Library"));
+  p.run(1000);
+  p.run(SavedNetworks::SWITCH_MS);
+  p.wifi.on_air.clear();
+  p.run(15000);
+  p.app.send("Hotel", "pw-wrong");
+  p.run(SavedNetworks::FALLBACK_MS);
+  CHECK(p.live() == "Hotel");
+  p.run(30000 - SavedNetworks::FALLBACK_MS);
+  p.app.give_up();
+  CHECK(p.live() == "Home,iPhone,Library,Friend,Cabin");
+  CHECK(p.saved() == "Home,iPhone,Library,Friend,Cabin");
+  // Home's router is back.
+  p.wifi.radio = p.wifi.live[0];
+  p.land();
+  CHECK(p.wifi.on_air == "Home");
+  CHECK(p.live() == "Home,iPhone,Library,Friend,Cabin");
+}
+
+// A setup from the app sent during a switch to a network that doesn't answer
+// began on the switch's target, and fails a second into the fallback that
+// follows (improv's 30 s against SWITCH_MS). The live list stays the network
+// the panel was on, not the target that just failed, until the fallback ends.
+static void test_app_setup_from_a_switch_fails_in_its_fallback() {
+  Panel p;
+  five_saved(p);
+  CHECK(p.nets->switch_to("Library"));
+  p.run(1000);
+  p.wifi.on_air.clear();
+  p.app.send("Hotel", "pw-wrong");
+  CHECK(p.live() == "Hotel");
+  p.run(SavedNetworks::SWITCH_MS);
+  CHECK(p.nets->switch_failed() == "Library");
+  CHECK(p.live_pw() == "Home:pw-Home");
+  p.app.give_up();
+  CHECK(p.live_pw() == "Home:pw-Home");
+  // The fallback's end hands the whole list over.
+  p.run(SavedNetworks::FALLBACK_MS);
+  CHECK(p.live() == "Home,iPhone,Library,Friend,Cabin");
+}
+
+// Off Wi-Fi, each scan tells improv_ble whether one of the saved networks was
+// in it, half of why the Bluetooth advert says the panel can't get back on
+// (lost_reason.h). On Wi-Fi it says nothing.
+static void test_scans_tell_the_advert() {
+  Panel p;
+  five_saved(p);
+  p.boot();  // the router is down: nothing joins
+  CHECK(!p.wifi.is_connected());
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Neighbor", -40), wifi::WiFiScanResult("Library", -70)});
+  CHECK(p.app.scans_seen == 1);
+  CHECK(p.app.scans_not_seen == 0);
+  // Only other people's networks, and a name that only starts like a saved
+  // one.
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Neighbor", -40), wifi::WiFiScanResult("Home 5G", -45)});
+  CHECK(p.app.scans_seen == 1);
+  CHECK(p.app.scans_not_seen == 1);
+  p.nets->on_wifi_scan_results({});
+  CHECK(p.app.scans_not_seen == 2);
+  // A network that hides its name could be a saved one: the scan says so,
+  // and lost_reason.h decides. A saved name in the scan beats it.
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("", -40), wifi::WiFiScanResult("Neighbor", -60)});
+  CHECK(p.app.scans_only_hidden == 1);
+  CHECK(p.app.scans_seen == 1);
+  CHECK(p.app.scans_not_seen == 2);
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("", -40), wifi::WiFiScanResult("Cabin", -60)});
+  CHECK(p.app.scans_seen == 2);
+  CHECK(p.app.scans_only_hidden == 1);
+  CHECK(p.app.scans_not_seen == 2);
+  p.join();
+  CHECK(p.wifi.is_connected());
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Neighbor", -40)});
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Home", -40)});
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("", -40)});
+  CHECK(p.app.scans_seen == 2);
+  CHECK(p.app.scans_not_seen == 2);
+  CHECK(p.app.scans_only_hidden == 1);
+
+  // A scan of its own (the device page's list) asks for networks that hide
+  // their name too, as the Wi-Fi component's own scans do: if the panel
+  // drops before the results land they reach the advert, and a hidden saved
+  // network left out of them read as out of range.
+  const int started = scans_started;
+  last_scan_config = {};
+  p.nets->scan();
+  p.run(0);
+  CHECK(scans_started == started + 1);
+  CHECK(last_scan_config.show_hidden);
+}
+
+// What the setup hotspot asks for: the password handed to the Wi-Fi
+// component, which is also the one the screen shows. Blank for an open one.
+static std::string hotspot_key(Panel &p) {
+  CHECK(p.wifi.ap.get_password().str() == p.nets->hotspot_password());
+  return p.nets->hotspot_password();
+}
+
+static bool in_flash(const std::string &text) {
+  for (const auto &b : fake_flash::blobs)
+    if (b.second.find(text) != std::string::npos)
+      return true;
+  return false;
+}
+
+// Each outage has its own hotspot password, and none of them is in flash.
+static void test_hotspot_password_each_outage() {
+  Panel p;
+  p.wifi.save_wifi_sta("Home", "pw-home");
+  p.boot();
+  p.join();
+  CHECK(in_flash("pw-home"));  // in_flash() does find a saved password
+
+  // Two outages in one boot: the password changes at the join between them,
+  // and stays put during each.
+  p.wifi.on_air.clear();
+  const std::string first = hotspot_key(p);
+  CHECK(first.size() == 8);
+  p.run(10 * 60000);
+  CHECK(hotspot_key(p) == first);
+  p.join();
+  p.wifi.on_air.clear();
+  const std::string second = hotspot_key(p);
+  CHECK(second.size() == 8);
+  CHECK(second != first);
+
+  // A restart in the outage makes another: nothing was kept to load.
+  p.boot();
+  const std::string third = hotspot_key(p);
+  CHECK(third.size() == 8);
+  CHECK(third != first && third != second);
+
+  // A typo on the hotspot page doesn't change the one the phone joined with.
+  CHECK(p.hotspot_save("Cabin", "typo"));
+  p.run(2 * 60000);
+  CHECK(hotspot_key(p) == third);
+
+  CHECK(!in_flash(first));
+  CHECK(!in_flash(second));
+  CHECK(!in_flash(third));
+}
+
+// Setup takes no password: a new panel, also after a wrong password on its
+// hotspot page, and one after "Reset Wi-Fi", "Reset Wi-Fi" in older firmware
+// (a blank slot and no list) or Factory Reset.
+static void test_hotspot_open_for_setup() {
+  Panel p;
+  p.boot();
+  CHECK(hotspot_key(p).empty());
+  CHECK(p.hotspot_save("Home", "typo"));
+  p.run(2 * 60000);
+  CHECK(hotspot_key(p).empty());
+  p.wifi.save_wifi_sta("Home", "pw-home");
+  p.join();
+  const std::string before = hotspot_key(p);
+  CHECK(before.size() == 8);
+
+  p.nets->start_setup();
+  p.boot();
+  CHECK(p.nets->in_setup());
+  CHECK(hotspot_key(p).empty());
+  // Unplugged instead of set up: off its saved network, so a password again.
+  p.boot();
+  CHECK(hotspot_key(p).size() == 8);
+  // Set up again with no restart: the next outage has one too.
+  p.nets->start_setup();
+  p.boot();
+  p.wifi.save_wifi_sta("IoT", "pw-iot");
+  p.join();
+  CHECK(hotspot_key(p).size() == 8);
+  CHECK(hotspot_key(p) != before);
+
+  fake_flash::blobs.clear();
+  p.wifi.slot = wifi::WiFiAP{};
+  p.boot();
+  CHECK(hotspot_key(p).empty());
+}
+
+// The fix form's view of a try: "joining Home" and so on, as /wifitry
+// answers it, asked by the page.
+static std::string page_asks(Panel &p) {
+  static const char *const NAMES[] = {"none", "joining", "failed", "back"};
+  const auto fix = p.nets->hotspot_fix(true);
+  return std::string(NAMES[(int) fix.state]) + " " + fix.ssid;
+}
+// ESPHome joins and takes the hotspot down, then on_connect reports it
+// (check_connecting_finished()).
+static void join_from_hotspot(Panel &p) {
+  p.wifi.radio = p.wifi.get_sta();
+  if (!p.nets->hold_hotspot())
+    radio_mode = WIFI_MODE_STA;
+  p.land();
+}
+// The driver tries the network selected in memory and the router refuses it.
+static void refused(Panel &p) {
+  p.wifi.radio = p.wifi.get_sta();
+  p.nets->note_password_refused();
+  p.run(0);
+}
+static void home_lost(Panel &p) {
+  p.wifi.save_wifi_sta("Home", "pw-home");
+  p.boot();
+  p.join();
+  p.boot();
+  radio_mode = WIFI_MODE_APSTA;
+}
+
+// A second Save lands between the first one's refusal and its second try.
+static void test_second_save_beats_the_retry() {
+  Panel p;
+  home_lost(p);
+  p.hotspot_save("Home", "typo");
+  p.wifi.radio = p.wifi.get_sta();
+  p.nets->note_password_refused();
+  p.hotspot_save("Home", "new-pw");
+  p.run(0);
+  CHECK(p.live_pw() == "Home:new-pw");
+  CHECK(page_asks(p) == "joining Home");
+}
+
+// Fix mode, start to end: a wrong password, then the right one.
+static void test_hotspot_page_follows_the_try() {
+  Panel p;
+  home_lost(p);
+  CHECK(p.nets->hotspot_fix(false).active);
+  CHECK(page_asks(p) == "none Home");
+  p.hotspot_save("Home", "typo");
+  CHECK(page_asks(p) == "joining Home");
+  // The saved password's last join can fail after the new one was typed.
+  p.wifi.radio.set_ssid("Home");
+  p.wifi.radio.set_password("pw-home");
+  p.wifi.no_wait = false;
+  p.nets->note_password_refused();
+  p.nets->note_password_refused();
+  p.run(0);
+  CHECK(page_asks(p) == "joining Home");
+  CHECK(!p.wifi.no_wait);
+  // One refusal can be a router starting up, so the panel tries again at
+  // once; two are the password.
+  refused(p);
+  CHECK(page_asks(p) == "joining Home");
+  CHECK(p.wifi.no_wait);
+  CHECK(p.live_pw() == "Home:typo");
+  refused(p);
+  CHECK(page_asks(p) == "failed Home");
+  CHECK(p.live_pw() == "Home:pw-home");
+  CHECK(!p.app.unsaved);
+
+  p.hotspot_save("Home", "new-pw");
+  CHECK(page_asks(p) == "joining Home");
+  p.run(5000);
+  CHECK(page_asks(p) == "joining Home");
+  join_from_hotspot(p);
+  CHECK(p.nets->hotspot_held());
+  CHECK(radio_mode == WIFI_MODE_APSTA);
+  p.run(1000);
+  CHECK(page_asks(p) == "back Home");
+  // 8 s from the first answer, and asking again doesn't stretch it.
+  p.run(5000);
+  CHECK(page_asks(p) == "back Home");
+  p.run(2999);
+  CHECK(radio_mode == WIFI_MODE_APSTA);
+  p.run(1);
+  CHECK(radio_mode == WIFI_MODE_STA);
+  CHECK(!p.nets->hotspot_held());
+  CHECK(p.nets->hotspot_fix(false).state == wifi_list::TryState::NONE);
+}
+
+// The hotspot goes down with the join, as ESPHome has it, unless a page is
+// waiting: nobody typed anything, or the phone left.
+static void test_hotspot_not_held_for_nobody() {
+  Panel p;
+  home_lost(p);
+  join_from_hotspot(p);
+  CHECK(radio_mode == WIFI_MODE_STA);
+
+  Panel q;
+  home_lost(q);
+  q.hotspot_save("Home", "new-pw");
+  CHECK(page_asks(q) == "joining Home");
+  q.run(30000);
+  join_from_hotspot(q);
+  CHECK(!q.nets->hotspot_held());
+  CHECK(radio_mode == WIFI_MODE_STA);
+  CHECK(q.nets->hotspot_fix(false).state == wifi_list::TryState::NONE);
+
+  // A page that never comes back for the answer: down after 12 s.
+  Panel r;
+  home_lost(r);
+  r.hotspot_save("Home", "new-pw");
+  page_asks(r);
+  join_from_hotspot(r);
+  r.run(11999);
+  CHECK(radio_mode == WIFI_MODE_APSTA);
+  r.run(1);
+  CHECK(radio_mode == WIFI_MODE_STA);
+}
+
+// The panel rejoins just as Save is tapped: the join lands before the main
+// loop gets to the Save. The page ends on Back on, not on Joining for good.
+static void test_hotspot_page_when_the_panel_joins_at_save() {
+  Panel p;
+  home_lost(p);
+  p.nets->hotspot_save("Home", "pw-home");
+  CHECK(page_asks(p) == "joining Home");
+  join_from_hotspot(p);
+  p.run(0);
+  CHECK(page_asks(p) == "back Home");
+  p.run(SavedNetworks::PENDING_MS);
+  CHECK(radio_mode == WIFI_MODE_STA);
+  CHECK(!p.app.unsaved);
+  // The next outage opens on the form.
+  CHECK(p.nets->hotspot_fix(false).state == wifi_list::TryState::NONE);
+
+  // The page never got to ask.
+  Panel q;
+  home_lost(q);
+  q.nets->hotspot_save("Home", "pw-home");
+  join_from_hotspot(q);
+  q.run(0);
+  CHECK(q.nets->hotspot_fix(false).state == wifi_list::TryState::NONE);
+
+  // Save on the held hotspot, with the panel already back on.
+  Panel r;
+  home_lost(r);
+  r.hotspot_save("Home", "new-pw");
+  page_asks(r);
+  join_from_hotspot(r);
+  r.hotspot_save("Home", "new-pw");
+  r.run(SavedNetworks::PENDING_MS);
+  CHECK(r.nets->hotspot_fix(false).state != wifi_list::TryState::JOINING);
+}
+
+// Something else hands the saved networks back in the middle of a try. The
+// panel has stopped trying the network typed, so the page asks for it again.
+static void test_hotspot_page_when_the_try_is_cut_short() {
+  // A network is added on the device page.
+  Panel p;
+  home_lost(p);
+  p.hotspot_save("Home", "typo");
+  p.run(1000);
+  CHECK(page_asks(p) == "joining Home");
+  p.wifi.radio = p.wifi.get_sta();
+  CHECK(p.nets->add("Cabin", "pw-cabin") == AddResult::ADDED);
+  p.run(100);
+  CHECK(page_asks(p) == "failed Home");
+  // The typo's last join is refused after that.
+  p.nets->note_password_refused();
+  p.run(0);
+  CHECK(p.live_pw() == "Home:pw-home,Cabin:pw-cabin");
+
+  // The app's setup fails.
+  Panel q;
+  home_lost(q);
+  q.hotspot_save("Home", "typo");
+  q.run(15000);
+  q.app.send("Hotel", "pw-wrong");
+  CHECK(page_asks(q) == "joining Home");
+  q.app.give_up();
+  CHECK(page_asks(q) == "failed Home");
+  CHECK(q.live_pw() == "Home:pw-home");
+}
+
+// A Save that lands just as the last one's second refusal ends its try.
+static void test_new_save_outlives_the_old_refusals() {
+  Panel p;
+  home_lost(p);
+  p.hotspot_save("Home", "typo");
+  refused(p);
+  p.wifi.radio = p.wifi.get_sta();
+  p.nets->note_password_refused();
+  CHECK(p.nets->hotspot_save("Home", "new-pw"));
+  p.run(0);
+  CHECK(page_asks(p) == "joining Home");
+  CHECK(p.live_pw() == "Home:new-pw");
+  p.run(SavedNetworks::PENDING_MS);  // it has a minute of its own
+  CHECK(page_asks(p) == "failed Home");
+
+  // A network added on the device page just before the Save: handing the list
+  // back is still queued when the new try begins.
+  Panel q;
+  home_lost(q);
+  CHECK(q.nets->add("Cabin", "pw-cabin") == AddResult::ADDED);
+  CHECK(q.nets->hotspot_save("Home", "new-pw"));
+  q.run(0);
+  CHECK(page_asks(q) == "joining Home");
+  CHECK(q.live_pw() == "Home:new-pw");
+}
+
+// The driver won't take the held hotspot down the first time.
+static void test_held_hotspot_goes_off_on_the_next_try() {
+  Panel p;
+  home_lost(p);
+  p.hotspot_save("Home", "new-pw");
+  page_asks(p);
+  join_from_hotspot(p);
+  set_mode_failures = 1;
+  p.run(wifi_list::HOTSPOT_HOLD_MS);
+  CHECK(radio_mode == WIFI_MODE_APSTA);
+  CHECK(p.nets->hotspot_held());
+  p.run(5000);
+  CHECK(radio_mode == WIFI_MODE_STA);
+  CHECK(!p.nets->hotspot_held());
+}
+
+// A name no scan finds has no refusal, so it gets its whole minute. "Couldn't
+// join" stays on the form for two more.
+static void test_hotspot_try_runs_out() {
+  Panel p;
+  home_lost(p);
+  p.hotspot_save("Hoem", "pw-home");
+  p.run(SavedNetworks::PENDING_MS - 1);
+  CHECK(page_asks(p) == "joining Hoem");
+  p.run(1);
+  CHECK(page_asks(p) == "failed Hoem");
+  p.run(119999);
+  CHECK(page_asks(p) == "failed Hoem");
+  p.run(1);
+  CHECK(page_asks(p) == "none Home");
+}
+
+// A new panel and one after "Reset Wi-Fi" keep the list of networks, and a
+// refused password there doesn't end the try.
+static void test_no_fix_mode_in_setup() {
+  Panel p;
+  p.boot();
+  CHECK(!p.nets->hotspot_fix(false).active);
+  Panel q;
+  q.reset_from_home();
+  CHECK(!q.nets->hotspot_fix(false).active);
+  q.hotspot_save("IoT", "typo");
+  refused(q);
+  refused(q);
+  CHECK(q.live_pw() == "IoT:typo");
+}
+
 int main() {
+  test_hotspot_page_follows_the_try();
+  test_second_save_beats_the_retry();
+  test_hotspot_not_held_for_nobody();
+  test_hotspot_page_when_the_panel_joins_at_save();
+  test_hotspot_page_when_the_try_is_cut_short();
+  test_new_save_outlives_the_old_refusals();
+  test_held_hotspot_goes_off_on_the_next_try();
+  test_hotspot_try_runs_out();
+  test_no_fix_mode_in_setup();
   test_reset_stays_in_setup();
   test_joining_ends_setup();
   test_switch_after_setup();
@@ -291,8 +1412,26 @@ int main() {
   test_join_after_app_gave_up();
   test_forget_the_only_one_then_add();
   test_hotspot_typo_in_an_outage();
+  test_hotspot_typo_then_restart();
   test_hotspot_save_that_joins();
+  test_hotspot_try_kept_out_of_the_advert();
+  test_hotspot_typo_not_tried_after_its_try();
+  test_app_setup_fails_with_nothing_saved();
   test_hotspot_save_needs_a_network();
+  test_failed_switch_goes_home();
+  test_old_scan_at_the_wrap();
+  test_old_failed_switch_at_the_wrap();
+  test_failed_switch_home_gone();
+  test_failed_switch_joins_late();
+  test_failed_switch_drops_a_link();
+  test_forget_during_fallback();
+  test_failed_switch_unknown_home();
+  test_app_setup_during_fallback();
+  test_app_setup_fails_during_fallback();
+  test_app_setup_from_a_switch_fails_in_its_fallback();
+  test_scans_tell_the_advert();
+  test_hotspot_password_each_outage();
+  test_hotspot_open_for_setup();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

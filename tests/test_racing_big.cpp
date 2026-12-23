@@ -721,6 +721,134 @@ static void test_words() {
   }
 }
 
+// Three modules in a row (192x64): the 128x64 page's pixels and words on
+// the left, a timing tower of six beside it, the next six beside the order.
+static const F1Text *tower_text(const Page &p, const char *s) {
+  for (uint8_t i = 0; i < p.f.nt; i++)
+    if (p.f.t[i].x >= 133 && strcmp(p.f.t[i].s, s) == 0)
+      return &p.f.t[i];
+  return nullptr;
+}
+
+static void test_three_wide() {
+  F1Frame probe;
+  probe.w = 192;
+  probe.h = 64;
+  CHECK(!f1_big(probe));
+  for (uint8_t sc = 0; sc <= (uint8_t) F1Scene::COUNT; sc++) {
+    Page a(192, 64, 14), b(128, 64, 14);
+    gaps(a.r, {800, 2400, 5100, 9000, 12300, 20000, 31000, 44000, 61000, 99000, 130000, 150000, 170000});
+    gaps(b.r, {800, 2400, 5100, 9000, 12300, 20000, 31000, 44000, 61000, 99000, 130000, 150000, 170000});
+    a.in.follow = b.in.follow = 2;
+    a.d.scene = b.d.scene = (F1Scene) sc;
+    const F1Screen s = a.draw();
+    CHECK(s == f1_draw(b.f, b.in, b.ps));
+    bool same = true;
+    for (int y = 0; y < 64; y++)
+      same = same && memcmp(&a.px[y * 192], &b.px[y * 128], 128 * sizeof(uint16_t)) == 0;
+    CHECK(same);
+    // Every 128x64 word in its place, then the tower's
+    CHECK((int) a.f.nt > (int) b.f.nt);
+    for (uint8_t i = 0; i < b.f.nt && i < a.f.nt; i++)
+      CHECK(strcmp(a.f.t[i].s, b.f.t[i].s) == 0 && a.f.t[i].x == b.f.t[i].x && a.f.t[i].y == b.f.t[i].y);
+    for (uint8_t i = b.f.nt; i < a.f.nt; i++)
+      CHECK(a.f.t[i].x >= 133 && a.f.t[i].x + f1_text_w(a.f.t[i].s, a.f.t[i].font) <= 190);
+    CHECK(a.px[30 * 192 + 129] == f1_565(kF1Dim));
+    const bool order = s == F1Screen::ORDER;
+    const char *first = order ? "C06" : "C00", *last = order ? "C11" : "C05";
+    const F1Text *t0 = tower_text(a, first), *t5 = tower_text(a, last);
+    CHECK(t0 != nullptr && t0->x == 148 && t0->y == (order ? 9 : 2));
+    CHECK(t5 != nullptr && t5->y == (order ? 54 : 52));
+    CHECK(a.tidy());
+  }
+  // The tower: place, colour bar, code (yours in yellow), gap in seconds
+  Page p(192, 64, 14);
+  gaps(p.r, {800, 2400, 5100, 9000, 12300, 20000});
+  p.in.follow = 2;
+  p.draw();
+  CHECK(tower_text(p, "C02") != nullptr && tower_text(p, "C02")->rgb == kF1Yellow);
+  CHECK(tower_text(p, "C01") != nullptr && tower_text(p, "C01")->rgb == kF1White);
+  CHECK(tower_text(p, "0.8") && tower_text(p, "2.4") && tower_text(p, "12.3"));
+  CHECK(tower_text(p, "12.3") && tower_text(p, "12.3")->x + f1_text_w("12.3", F1Font::F8) == 187);
+  CHECK(p.px[3 * 192 + 145] == f1_565(p.r.car[0].rgb));
+
+  // Your driver further back takes the order's last row, so the right
+  // side starts at sixth
+  Page o(192, 64, 14);
+  o.in.follow = 9;
+  o.d.scene = F1Scene::COUNT;
+  CHECK(o.draw() == F1Screen::ORDER);
+  CHECK(tower_text(o, "C05") != nullptr && tower_text(o, "C05")->x == 148 && tower_text(o, "C05")->y == 9);
+
+  // Not racing: the words centre on the whole screen
+  Page m(192, 64, 4);
+  m.in.msg_title = "F1";
+  m.in.msg_sub = "Loading the race weekend";
+  CHECK(m.draw() == F1Screen::MESSAGE);
+  CHECK(m.has("F1") && m.text("F1")->x + f1_text_w("F1", m.text("F1")->font) / 2 == 96);
+  CHECK(m.tidy());
+  Page n(192, 64, 4);
+  n.in.live = false;
+  n.in.next_what = "RACE";
+  n.in.next_when = "SUN 10:00 AM";
+  CHECK(n.draw() == F1Screen::NEXT);
+  CHECK(n.has("NEXT") && n.text("NEXT")->x + f1_text_w("NEXT", F1Font::F8) / 2 == 96);
+  CHECK(n.tidy());
+}
+
+// Three in a row reads every car, as the bigger screens do: the tower
+// beside the race shows the top six's gaps also when the owner's scenes
+// need only a few cars read, here Your driver alone with a driver in 15th.
+// Each round reads what f1_pick_reads picks for the scenes gameday.cpp
+// passes it, and every car read gets a gap of 1.1 s a place.
+static void read_round(Page &p, uint8_t scenes, uint32_t now_ms) {
+  uint32_t ids[kF1StatReads];
+  const uint8_t n = f1_pick_reads(p.r, scenes, p.in.follow, now_ms, ids, kF1StatReads);
+  for (uint8_t k = 0; k < n; k++) {
+    const F1Car *c = f1_find(p.r, ids[k]);
+    F1Stat st;
+    st.place = c->order;
+    st.laps = 9;
+    st.gap_ms = c->order == 1 ? -1 : (int32_t) (c->order - 1) * 1100;
+    f1_apply_stat(p.r, ids[k], st, now_ms);
+  }
+}
+
+static void test_three_wide_reads() {
+  F1Frame f;
+  const int kEvery[5][3] = {{64, 64, 0}, {128, 64, 0}, {192, 64, 1}, {256, 64, 1}, {128, 128, 1}};
+  for (auto &s : kEvery) {
+    f.w = s[0];
+    f.h = s[1];
+    CHECK_EQ(f1_reads_every_car(f), s[2] == 1);
+    CHECK_EQ(f1_tower_beside(f), s[0] == 192);
+  }
+  const uint8_t driver = 1 << (uint8_t) F1Scene::DRIVER;
+  for (int every = 0; every < 2; every++) {
+    Page p(192, 64, 20);
+    for (uint8_t i = 0; i < p.r.n; i++)
+      p.r.car[i].stat_ms = 0;  // nothing read yet
+    p.in.follow = 14;
+    p.d.scene = F1Scene::DRIVER;
+    // every = 0 is the scenes the owner picked, as before the fix
+    const uint8_t scenes = every ? (f1_reads_every_car(p.f) ? kF1AllScenes : driver) : driver;
+    read_round(p, scenes, 2000);
+    p.in.now_ms = 3000;
+    CHECK(p.draw() == F1Screen::SCENE);
+    // Your driver and the cars either side are read either way
+    CHECK(f1_gap(p.r, 14) == 14 * 1100 && f1_gap(p.r, 13) == 13 * 1100 && f1_gap(p.r, 15) == 15 * 1100);
+    // The tower's six: the leader, then 1.1 s a place
+    CHECK(tower_text(p, "C00") != nullptr && tower_text(p, "C05") != nullptr);
+    const char *gap[5] = {"1.1", "2.2", "3.3", "4.4", "5.5"};
+    for (const char *g : gap) {
+      if (every)
+        CHECK(tower_text(p, g) != nullptr);
+      else
+        CHECK(tower_text(p, g) == nullptr);
+    }
+  }
+}
+
 int main() {
   test_sizes();
   test_names();
@@ -742,6 +870,8 @@ int main() {
   test_battle_arrow();
   test_caution();
   test_words();
+  test_three_wide();
+  test_three_wide_reads();
   printf("test_racing_big: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

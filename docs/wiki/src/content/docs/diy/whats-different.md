@@ -21,19 +21,19 @@ The Game Day Scoreboard ships with one 128x64 panel and starts as 128x64, and so
 
 ## The boot button
 
-On a Game Day Scoreboard the button is on the controller. On your board it's whatever you wired to GPIO0, usually the BOOT button. On the Waveshare board a button wired to IO45 works the same (see [Boards](/diy/boards/#waveshare-esp32-s3-rgb-matrix)). It does the same things: a click turns the panel on or off, a 1.5 second hold shows a QR code for the device page with the panel's address and IP address, and a longer hold resets Wi-Fi. See [Buttons and resets](/using/buttons-and-resets/).
+On a Game Day Scoreboard it's the button on top of the scoreboard. On your board it's whatever you wired to GPIO0, usually the BOOT button. On the Waveshare board a button wired to IO45 works the same (see [Boards](/diy/boards/#waveshare-esp32-s3-rgb-matrix)). It does the same things: a click turns the panel on or off, a 1.5 second hold shows a QR code for the device page with the panel's address and IP address, and a longer hold resets Wi-Fi. See [Buttons and resets](/using/buttons-and-resets/).
 
 Nothing resets until you let go of the button. Past 5 seconds the screen counts down to the Wi-Fi reset. Let go after 10 seconds to reset Wi-Fi, or after 20 seconds for a factory reset. At 30 seconds it says "Let go to cancel".
 
 ## No factory check
 
-Every Game Day Scoreboard runs a test screen at the factory before it ships. A board you built skips that, so check it yourself. Once your panel is on Wi-Fi, start the same test screen from a computer on your network:
+Every Game Day Scoreboard runs a test screen at the factory before it ships, and only a press of its top button passes it. A board you built skips that, so check it yourself. Once your panel is on Wi-Fi, start the same test screen from a computer on your network:
 
 ```sh
 curl -X POST -d "" "http://gameday-xxxxxx.local/gameday/action?do=qc"
 ```
 
-Put your panel's name in place of `gameday-xxxxxx`. The panel lights red, green, blue and white for 2 seconds each, walks a white line down all 64 rows, then shows the firmware version, the PSRAM size, the Wi-Fi signal and the panel size. It runs round and round. Press the button once to pass the button test and finish, or it stops by itself after 2 minutes.
+Put your panel's name in place of `gameday-xxxxxx`. The panel lights red, green, blue and white for 2 seconds each, walks a white line down all 64 rows, then shows the firmware version, the PSRAM size, the Wi-Fi signal and the panel size. It runs round and round. Press the button once, yours or the board's BOOT, to pass the button test and finish, or it stops by itself after 2 minutes.
 
 ## The FCC information isn't yours
 
@@ -41,7 +41,7 @@ Put your panel's name in place of `gameday-xxxxxx`. The panel lights red, green,
 
 ## Support is on GitHub
 
-Email support is for Game Day Scoreboards that were sold. For a panel you built, [open an issue on GitHub](https://github.com/gameday-scoreboard/gameday-scoreboard/issues). Bug reports from DIY builds are welcome. The firmware version (the Firmware row on the device page), your board and your panel size save a round of questions, and a photo of the panel helps more than anything. Issues are public, so leave out Wi-Fi passwords.
+Email support is for Game Day Scoreboards that were sold. For a panel you built, [open an issue on GitHub](https://github.com/gameday-scoreboard/gameday-scoreboard/issues). Bug reports from DIY builds are welcome. The firmware version (the Firmware row on the device page), your board and your panel size save a round of questions, and a photo of the panel helps more than anything. Issues are public, so leave out Wi-Fi passwords. The [Discord](https://discord.gg/zvCpKDwKab) has a channel for DIY builds too.
 
 ## Rather buy one?
 

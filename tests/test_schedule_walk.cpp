@@ -5,11 +5,13 @@
 // things in between: renaming or deleting a playlist, pressing a remote
 // button, turning the panel off. Each minute runs the schedule tick the way
 // the component does (schedule_tick_ in gameday.cpp) and checks what the
-// panel plays and whether it is lit against a timeline written by hand.
+// panel plays and whether it is lit against a timeline written by hand. A
+// power cut can stop a tick after any of its flash writes.
 // Build with `make` in tests/.
 #include <cstdint>
 #include <cstdio>
 #include <functional>
+#include <utility>
 #include <string>
 #include <vector>
 
@@ -70,6 +72,9 @@ struct Panel {
   bool locked{false};   // Favorite teams is locked on a game
   uint8_t sport_rows{0}, tourney_rows{0};
   SchedSaved sched;
+  // The next tick that writes stops after this many flash writes: the power
+  // cuts, and the panel starts again with what was saved. -1: no cut.
+  int cut_after{-1};
 
   int find(const std::string &name) const {
     for (size_t n = 0; n < names.size(); n++)
@@ -147,20 +152,43 @@ struct Panel {
     if (t.what == SchedDo::NOTHING)
       return t.what;
     CHECK(!t.owner_pick, "%s: the schedule counted as the owner's pick", clock_text(minute_of_walk).c_str());
-    sched = t.saved;
-    if (t.what == SchedDo::START) {
-      play(t.list, 0, 0, t.owner_pick);
-    } else if (t.what == SchedDo::LET_GO) {
-      if (t.settle) {  // save_playing_: what Favorite teams plays next, the mode stays
-        active = t.back.list;
-        sport = t.back.sport;
-        tourney = t.back.tourney;
-      }
+    // Its flash writes, in schedule_tick_'s order, each run when it lands:
+    // play_list_ saves what plays, then set_mode_ the mode, each on its own.
+    std::vector<std::function<void()>> writes;
+    auto play_writes = [&](int n, uint8_t row, uint8_t t_row) {
+      const uint8_t mode_was = mode;
+      writes.push_back([=] {
+        play(n, row, t_row, t.owner_pick);
+        mode = mode_was;
+      });
+      if (mode_was != kFav)
+        writes.push_back([&] { mode = kFav; });
+    };
+    if (t.what == SchedDo::LET_GO) {
+      if (t.settle)  // save_playing_: what Favorite teams plays next, the mode stays
+        writes.push_back([&] {
+          active = t.back.list;
+          sport = t.back.sport;
+          tourney = t.back.tourney;
+        });
     } else {
-      play(t.back.list, t.back.sport, t.back.tourney, t.owner_pick);
-      if (t.mode >= 0)
-        mode = (uint8_t) t.mode;
+      writes.push_back([&] { sched = t.mark; });
+      if (t.what == SchedDo::START)
+        play_writes(t.list, 0, 0);
+      else
+        play_writes(t.back.list, t.back.sport, t.back.tourney);
+      if (t.what == SchedDo::GO_BACK && t.mode >= 0)
+        writes.push_back([&] { mode = (uint8_t) t.mode; });
     }
+    writes.push_back([&] { sched = t.saved; });
+    for (size_t w = 0; w < writes.size(); w++) {
+      if (cut_after >= 0 && (int) w == cut_after) {
+        held = false;  // the power came back: a remote button's hold is gone
+        break;
+      }
+      writes[w]();
+    }
+    cut_after = -1;
     return t.what;
   }
 };
@@ -322,10 +350,83 @@ static void walk_what_comes_back() {
        {{at(0, 20), "Football", true}, {at(1, 2), "Late", true}, {at(1, 3), "Hoops", true}, {at(1, 4), "Football", true}});
 }
 
+// The power cuts in the middle of the tick that starts or ends the hours,
+// after each of its flash writes in turn, and the panel is back a moment
+// later. The next tick finishes what the cut stopped: the hours still play
+// that night and still go back to what played before, the next night too.
+static Event cut(int at_minute, int after) {
+  return {at_minute, [after](Panel &p) { p.cut_after = after; }};
+}
+
+static void walk_power_cuts() {
+  char name[64];
+  // Football, Favorite teams: the start writes the mark, what plays, then
+  // the schedule's fields again; the end the same.
+  for (int k = 1; k <= 2; k++) {
+    snprintf(name, sizeof(name), "a cut as the hours start, after write %d", k);
+    walk(name, 3, 2, three_lists(), {cut(at(0, 20), k)},
+         {{at(0, 20), "Football", true},
+          {at(0, 20, 1), k == 1 ? "Football" : "Late", true},
+          {at(1, 2), "Late", true},
+          {at(1, 20), "Football", true},
+          {at(2, 2), "Late", true},
+          {at(2, 3), "Football", true}});
+    snprintf(name, sizeof(name), "a cut as the hours end, after write %d", k);
+    walk(name, 2, 3, three_lists(), {cut(at(1, 2), k)},
+         {{at(0, 20), "Football", true},
+          {at(1, 2), "Late", true},
+          {at(1, 2, 1), k == 1 ? "Late" : "Football", true},
+          {at(1, 20), "Football", true},
+          {at(2, 2), "Late", true},
+          {at(2, 3), "Football", true}});
+  }
+  // Live games before the hours: the start saves Favorite teams' mode too,
+  // and the end goes back to Live games with its own write.
+  Panel live = three_lists();
+  live.mode = kLive;
+  static const char *const kStartCut[] = {"Live games", "Live games", "Late"};
+  static const char *const kEndCut[] = {"Late", "Football", "Live games"};
+  for (int k = 1; k <= 3; k++) {
+    snprintf(name, sizeof(name), "Live games, a cut as the hours start, after write %d", k);
+    walk(name, 3, 2, live, {cut(at(0, 20), k)},
+         {{at(0, 20), "Live games", true},
+          {at(0, 20, 1), kStartCut[k - 1], true},
+          {at(1, 2), "Late", true},
+          {at(1, 20), "Live games", true},
+          {at(2, 2), "Late", true},
+          {at(2, 3), "Live games", true}});
+    snprintf(name, sizeof(name), "Live games, a cut as the hours end, after write %d", k);
+    walk(name, 2, 3, live, {cut(at(1, 2), k)},
+         {{at(0, 20), "Live games", true},
+          {at(1, 2), "Late", true},
+          {at(1, 2, 1), kEndCut[k - 1], true},
+          {at(1, 20), "Live games", true},
+          {at(2, 2), "Late", true},
+          {at(2, 3), "Live games", true}});
+  }
+  // A remote button pressed during the hours: the end lets go and Favorite
+  // teams goes back to Football with one write, before the schedule's
+  // fields. A cut between them leaves it on Football, and the schedule lets go.
+  walk("remote: a team, a cut as the hours end", 2, 3, three_lists(),
+       {{at(0, 21, 30), [](Panel &p) { p.press_team(); }}, cut(at(1, 2), 1), next_is(at(1, 3), 1)},
+       {{at(0, 20), "Football", true},
+        {at(0, 21, 30), "Late", true},
+        {at(1, 2), "remote: its team", true},
+        {at(1, 20), "Football", true},
+        {at(2, 2), "Late", true},
+        {at(2, 3), "Football", true}});
+  // Back after the hours are over: the start the cut stopped plays Late for
+  // a minute, then the end goes back to Football.
+  walk("a cut as the hours start, back after them", 2, 1, three_lists(),
+       {cut(at(0, 20), 1), {at(0, 20, 1), [](Panel &p) { p.opts[1] = hours(20 * 60, 20 * 60 + 1); }}},
+       {{at(0, 20, 1), "Football", true}, {at(0, 20, 2), "Late", true}, {at(1, 3), "Football", true}});
+}
+
 int main() {
   walk_rename_and_off();
   walk_remote_presses();
   walk_what_comes_back();
+  walk_power_cuts();
   printf("test_schedule_walk: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

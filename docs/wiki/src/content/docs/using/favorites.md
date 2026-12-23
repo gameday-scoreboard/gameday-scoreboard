@@ -13,7 +13,7 @@ On the device page's Teams tab, tap **Add a favorite** under **Favorites**. The 
 
 Back under **Favorites**, each row has buttons to move the team up or down and to remove it. The Game Day app edits the same list.
 
-The order is the priority. Higher teams win when two games clash (unless you choose **Alternate**, below), and the first four are buttons 1 to 4 on a WiZmote remote. The page marks those four with their button number.
+The order is the priority. Higher teams win when two games clash (unless you choose **Alternate**, below), and the first four are buttons 1 to 4 on a WiZmote remote. While a remote is paired, the page marks those four with their button number, like **remote button 1**.
 
 Then tap **Favorite teams** under the board to switch the panel to it. The list is kept when you switch to another mode and back.
 
@@ -58,7 +58,7 @@ The checks behind Jump to the action and Score banner no longer affect the game 
 
 A playlist is a group of your favorites with a name, like your football teams or your basketball teams. It can hold whole sports too, like all NFL games. Favorite teams can play one playlist instead of every favorite.
 
-- **Playlists** on the device page's Teams tab makes them. **New playlist** adds one; tap the teams to put in it, and type over its name to rename it. A team can be in more than one playlist. Each row moves up or down, or comes out.
+- **Playlists** on the device page's Teams tab makes them. **New playlist** adds one; tap the teams to put in it, and type over its name to rename it. A team can be in more than one playlist. Each row moves up or down, or comes out. Moving a favorite up or down under **Favorites** keeps it in its playlists, and removing one takes it out of them.
 - Up to 16 playlists. A name is up to 16 characters, fewer with accented letters.
 - **Playing**, under the mode cards on the device page's Home tab, picks the playlist. **All favorites** plays every favorite, as before. Picking a playlist switches the panel to Favorite teams.
 
@@ -76,8 +76,10 @@ A playlist with a sport in it plays like Live games over its sports:
 
 Its schedule, color, icon and remote button work as with any playlist, and a settings backup carries its sports. A playlist of teams only plays exactly as before.
 
+The Game Day app on iPhone shows a playlist's sports under its teams and lets you change them.
+
 :::note[Coming in the next app update]
-The Game Day app, on iPhone and Android, shows a playlist's sports under its teams and lets you change them.
+The Android app shows a playlist's sports and lets you change them too.
 :::
 
 ### A row for each sport
@@ -102,19 +104,21 @@ While a tournament is on, **Playing** has a **Tournaments** group with a row for
 
 - Picking one switches the panel to Favorite teams playing that row, as a sport row does.
 - It plays like a playlist with whole sports in it: the tournament's live games, and every favorite still takes the panel near its kickoff and while its game is on, even a game that isn't part of the tournament.
-- Between games the panel shows the tournament's games later today, its recent finals and the next game, with your favorites' games among them, as a playlist's teams are. The ticker on a final, on the games later today and on the next game carries the bowl or the round, like "Rose Bowl", "CFP First Round", "FCS Quarterfinals", "NFC Wild Card", "Semifinal" or "National Championship".
+- Between games the panel shows the tournament's games later today, its recent finals and the next game, with your favorites' games among them, as a playlist's teams are. The ticker on a final and on the games later today carries the bowl or the round, like "Rose Bowl", "CFP First Round", "FCS Quarterfinals", "NFC Wild Card", "Semifinal" or "National Championship". When no tournament game is left today, the next game's card has the bowl or the round on its first line, then the teams and the time, like "National Championship", "LOU vs PITT", "Sun 2:30 PM".
 - When the row's time is over, at the end of its dates or two days after the title game is final, a panel playing it says so ("Bowl season is over") and goes back to **All favorites** by itself, after a restart too. A panel you've moved to another mode, or to a remote button, stays where it is.
 - You don't make or edit these rows, and they aren't on the remote's buttons. Home Assistant's Playlist select lists the ones on offer by name; see [Home Assistant](/using/home-assistant/).
 
+The Game Day app on iPhone shows the tournament rows in **Playing**.
+
 :::note[Coming in the next app update]
-The Game Day app, on iPhone and Android, shows the tournament rows in **Playing**. Until then, pick one on the device page.
+The Android app shows the tournament rows in **Playing** too. Until then, pick one on the device page.
 :::
 
 While a playlist plays, the cards between games are its teams only, with the same rules as above. A favorite outside the playlist still takes the panel near its kickoff, so a playlist never makes you miss a game. The Up next list dims the favorites outside it.
 
 **Playlist options.** Under each playlist's teams on the device page, three settings shape how it plays:
 
-- **Plays on** is a schedule. Tap the days (S M T W T F S) the playlist should play, and set the hours with **from** and **to**, in the panel's time zone; with no hours set it plays all day on those days. Hours that end before they start run into the next morning, so Saturdays from 8:00 PM to 2:00 AM covers Sunday 1 AM. When a schedule starts, the panel switches to Favorite teams playing that playlist, and the bar says **on its schedule**; when it ends, the panel goes back to what it was playing before (a playlist, a sport or a tournament that is still on), and to the mode it was in, also if you renamed a playlist in between. A schedule never turns the panel on: if it's off when the hours start or end, it stays off. If a game it's locked on is still going, the switch waits for the final. Two schedules at once: the playlist higher in the card wins. What you pick yourself during the hours stays until you change it again: another playlist, Live games, or a remote button set to [one league's live games](/using/remote/#one-leagues-live-games) or to [a team on a button only](/using/remote/#a-team-on-a-button-only). A favorite's own button only jumps to that favorite, so the panel still goes back when the hours end.
+- **Plays on** is a schedule. Tap the days (S M T W T F S) the playlist should play, and set the hours with **from** and **to**, in the panel's time zone; with no hours set it plays all day on those days. Hours that end before they start run into the next morning, so Saturdays from 8:00 PM to 2:00 AM covers Sunday 1 AM. When a schedule starts, the panel switches to Favorite teams playing that playlist, and the bar says **on its schedule**; when it ends, the panel goes back to what it was playing before (a playlist, a sport or a tournament that is still on), and to the mode it was in, also if you renamed a playlist in between. A schedule never turns the panel on: if it's off when the hours start or end, it stays off. If a game it's locked on is still going, the switch waits for the final. If the power goes out just as the hours start or end, the panel finishes the switch once it's back. Two schedules at once: the playlist higher in the card wins. What you pick yourself during the hours stays until you change it again: another playlist, Live games, or a remote button set to [one league's live games](/using/remote/#one-leagues-live-games) or to [a team on a button only](/using/remote/#a-team-on-a-button-only). A favorite's own button only jumps to that favorite, so the panel still goes back when the hours end. Renaming or editing a playlist during the hours keeps what's playing.
 - **Only this list's games** keeps the panel on this playlist's teams even near another favorite's kickoff. Off, as every playlist starts, a favorite outside the playlist still takes the panel for its game.
 - **Only today's games** can differ from the **Favorites** switch for this playlist: **Same as Favorites**, **On** or **Off**.
 
@@ -138,7 +142,7 @@ A favorite you take out of your list leaves every playlist it was in. Adding it 
 
 Buttons 1 to 4 on a paired WiZmote jump to your first four favorites. In Favorite teams, the panel shows that favorite's card at once. If its game is locked on, the panel stays on it; otherwise the card stays up for its 10 seconds and the cards carry on from there. A button for an empty slot does nothing. See [WiZmote remote](/using/remote/).
 
-Buttons 1 to 4 stay on your first four favorites whatever playlists you make, until you set a button yourself under **Remote** on the device page's Device tab: to any team, one league's live games, a playlist, a sport row, all your favorites or nothing. The **Favorites** list on the Teams tab marks the favorite each button lands on, and a playlist shows the buttons set to it. See [The numbered buttons](/using/remote/#the-numbered-buttons).
+Buttons 1 to 4 stay on your first four favorites whatever playlists you make, until you set a button yourself under **Remote** on the device page's Device tab: to any team, one league's live games, a playlist, a sport row, all your favorites or nothing. While a remote is paired, the **Favorites** list on the Teams tab marks the favorite each button lands on, and a playlist shows the buttons set to it. See [The numbered buttons](/using/remote/#the-numbered-buttons).
 
 ### Button only
 

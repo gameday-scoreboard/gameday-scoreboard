@@ -74,7 +74,11 @@ struct WakePrefs {
   // 1 = Holiday effects off (fx_theme.h). An "off" byte, so a spare byte
   // from before it reads as on.
   uint8_t noholiday;
-  uint8_t spare[4];
+  // 1 = Games take over off: a game of the owner's no longer takes the panel
+  // from a Flights or Weather page picked under Showing (take_over_due). An
+  // "off" byte, so a spare byte from before it reads as on.
+  uint8_t notake;
+  uint8_t spare[3];
 } __attribute__((packed));
 static_assert(sizeof(WakePrefs) == 8,
               "WakePrefs is saved: a new size needs a new preference key or a migration, not a new number");
@@ -94,6 +98,7 @@ inline void wake_sanitize(WakePrefs &p) {
   if (p.after >= kAfterCount)
     p.after = (uint8_t) After::SCOREBOARD;
   p.noholiday = p.noholiday ? 1 : 0;
+  p.notake = p.notake ? 1 : 0;
 }
 
 // True from lead minutes before the kickoff until kWakeLateS after it.
@@ -134,17 +139,20 @@ struct OwnerGames {
   bool scan_other{false};  // and another game of the owner's, which nothing reads while away
 };
 
-// For the night schedule. Away, a scan is too old to go by: no new one comes,
-// so a game it had on would keep the panel bright all night.
+// For the night schedule. Away, the game on the board counts until its final
+// is read, so picking a page during a night game doesn't bring the night
+// setting back early. A scan is too old to go by: no new one comes, so a game
+// it had on would keep the panel bright all night.
 inline bool owner_live_night(const OwnerGames &o) {
-  return o.others ? o.board || (!o.away && (o.scan_board || o.scan_other)) : o.followed;
+  return o.others ? o.board || (!o.away && (o.scan_board || o.scan_other)) : o.followed || (o.away && o.board);
 }
 
 // For Wake and After the game. Picking a page isn't the game ending, so away
-// the game counts until its final is read. Another game of the owner's counts
-// until the Scoreboard is back, since nothing reads its final.
+// the game counts until its final is read (owner_live_night). In Live games
+// another game of the owner's counts until the Scoreboard is back, since
+// nothing reads its final.
 inline bool owner_live_wake(const OwnerGames &o) {
-  return owner_live_night(o) || (o.away && (o.others ? o.scan_other : o.board));
+  return owner_live_night(o) || (o.away && o.others && o.scan_other);
 }
 
 struct WakeInputs {
@@ -328,6 +336,29 @@ inline WakeStep wake_step(const WakePrefs &p, WakeState &s, const WakeInputs &in
   return WakeStep::NONE;
 }
 
+// What a step does to the panel's light, on or off now. A light the night
+// schedule switched off (NightLight) counts as on for the wake: the schedule
+// lights it once the game is live. Off for another reason inside a screen-off
+// night (night_dark), a wake hands it to the schedule, still dark. SLEEP takes
+// it from the schedule, so the morning leaves it off.
+enum class WakeLight : uint8_t { NONE, ON, OFF };
+inline WakeLight wake_light(WakeStep step, WakeState &s, NightLight &n, bool light_on, bool night_dark) {
+  if (step == WakeStep::WAKE) {
+    if (light_on || n.off)
+      return WakeLight::NONE;
+    n.off = night_dark;
+    return night_dark ? WakeLight::NONE : WakeLight::ON;
+  }
+  if (step == WakeStep::SLEEP) {
+    if (light_on)
+      return WakeLight::OFF;
+    if (!n.off)
+      s.asleep = false;  // the owner turned it off already: nothing to undo later
+    n.off = false;
+  }
+  return WakeLight::NONE;
+}
+
 // Between games: no game of the owner's live, no final still up, and the
 // next start not near.
 inline bool wake_between(const WakePrefs &p, const WakeState &s, const WakeInputs &in) {
@@ -364,6 +395,75 @@ inline bool wake_flights(const WakePrefs &p, const WakeState &s, const WakeInput
 // After the game is Weather and it is between games.
 inline bool wake_weather(const WakePrefs &p, const WakeState &s, const WakeInputs &in) {
   return p.after == (uint8_t) After::WEATHER && wake_page_between(p, s, in);
+}
+
+// Games take over: a game of the owner's own teams (the panel's team, or a
+// favorite) takes the panel from a Flights or Weather page somebody picked
+// under Showing, from when its start is near (the wake's lead) until its
+// final has lingered, and that page comes back after. Only the owner's
+// games: another team's live game never takes it. Only as game time starts:
+// a page picked once a game is near or on stays up for that game. take_from
+// is the page taken from, kept by the component: 0 none, 1 Flights, 2
+// Weather; was_game is game_time at the last step (false at start, so a
+// restart in a game the page was taken for takes it again).
+enum class TakeStep : uint8_t { NONE, TAKE, GIVE_BACK, DROP };
+struct TakeInputs {
+  bool on{true};          // Games take over (WakePrefs::notake == 0)
+  bool game_time{false};  // a game of the owner's is near, on, or its final still up
+  uint8_t picked{0};      // the page up, picked under Showing: 1 Flights, 2 Weather, else 0
+  bool on_board{false};   // the Scoreboard is up
+  bool still_picked{false};  // the page taken from is still the owner's pick
+};
+// TAKE: put the Scoreboard up; GIVE_BACK: put back the page `back` names;
+// DROP: somebody picked a page meanwhile, which stays.
+inline TakeStep take_over_step(uint8_t &take_from, bool &was_game, const TakeInputs &in, uint8_t &back) {
+  back = 0;
+  const bool rose = in.game_time && !was_game;
+  was_game = in.game_time;
+  if (take_from == 0) {
+    if (!in.on || !rose || in.picked == 0)
+      return TakeStep::NONE;
+    take_from = in.picked;
+    return TakeStep::TAKE;
+  }
+  if (!in.on_board || !in.still_picked) {
+    take_from = 0;
+    return TakeStep::DROP;
+  }
+  if (in.game_time && in.on)
+    return TakeStep::NONE;
+  back = take_from;
+  take_from = 0;
+  return TakeStep::GIVE_BACK;
+}
+
+// Game time for Games take over: the clock and a team, and not between games.
+inline bool take_game_time(const WakePrefs &p, const WakeState &s, const WakeInputs &in) {
+  return in.clock_valid && in.has_team && !wake_between(p, s, in);
+}
+
+// What After the game's Smart board, Flights or Weather does to the page up
+// when its time between games starts or ends (pages/smart_board.yaml,
+// flights.yaml, weather.yaml). UP: its page goes up, only over the
+// Scoreboard, so a page somebody picked stays. DOWN: back to the Scoreboard,
+// only from its own page and only when nobody picked that page since.
+enum class AfterMove : uint8_t { NONE, UP, DOWN };
+inline AfterMove after_game_move(bool between, bool on_board, bool on_own, bool own_picked) {
+  if (between)
+    return on_board ? AfterMove::UP : AfterMove::NONE;
+  return on_own && !own_picked ? AfterMove::DOWN : AfterMove::NONE;
+}
+
+// A wake tick's page moves run in this order. Games take over goes first,
+// so at the final the Flights or Weather page it took comes back before
+// After the game looks, and After the game then finds a page off the
+// Scoreboard and leaves it (after_game_move). The other way round, After
+// the game's page went over the Scoreboard first, that page change cleared
+// the taken page's pick, and Games take over dropped it: the picked page
+// never came back.
+template <typename TakeOver, typename AfterGame> inline void wake_page_moves(TakeOver take_over, AfterGame after_game) {
+  take_over();
+  after_game();
 }
 
 // For the state document's wake_now and the log: "asleep" (After the game

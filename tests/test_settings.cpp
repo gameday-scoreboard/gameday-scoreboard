@@ -376,6 +376,16 @@ void test_refused() {
     const SetOp *never = find(ok, SetKind::RECORDS);
     SCHECK(never != nullptr && never->value == (int) RecordsLive::NEVER, "records=never restores");
   }
+  {
+    // Team up comes back; a word from newer firmware is left out and listed,
+    // and so is a team word somebody wrote into the file.
+    SettingsImport in = import(R"({"schema":1,"teamup":"split"})");
+    const SetOp *split = find(in, SetKind::TEAM_UP);
+    SCHECK(split != nullptr && split->value == (int) TeamUp::SPLIT, "teamup=split restores");
+    SettingsImport odd = import(R"({"schema":1,"teamup":"wall","teamword":"upstairs"})");
+    SCHECK(odd.error.empty() && skipped(odd, "teamup=wall") && skipped(odd, "teamword") && odd.ops.empty(),
+           "teamup=wall: error '%s', %zu ops", odd.error.c_str(), odd.ops.size());
+  }
 
   refused(R"({"schema":1,"brightness":40,"speed":"5"})", "a good brightness with a bad speed");
 
@@ -799,6 +809,41 @@ void test_playlists() {
   SCHECK(sched_lets_go(true, 1, 1, true, 0, 0), "Live games restored kept the schedule's marks");
   SCHECK(sched_lets_go(true, 1, 1, false, 3, 0), "a sport row restored kept the schedule's marks");
   SCHECK(sched_lets_go(true, 1, 1, false, 0, 2), "a tournament row restored kept the schedule's marks");
+  // The device page renames the playlist picked by hand (3) while Weekend's
+  // hours (2) are on: its post (app.js setRequest) sends every playlist and
+  // list=3 to say which one plays now. That isn't a pick, so the schedule
+  // keeps its marks, and the next tick in the hours leaves 3 on, as
+  // favorites.md says ("What you pick yourself during the hours stays").
+  in = import(R"({"schema":1,"lists":[{"n":"Every day","t":["nfl:6"],"lg":[]},)"
+              R"({"n":"Weekend","t":["nfl:6"],"days":"06","lg":[]},{"n":"Sundays","t":["nfl:6"],"lg":[]}],"list":3})");
+  SCHECK(in.error.empty() && find(in, SetKind::LIST) != nullptr, "the rename's list= was dropped: %s",
+         in.error.c_str());
+  SCHECK(!settings_picks(in), "a playlist rename counted as a pick");
+  SCHECK(!sched_lets_go(settings_picks(in), 2, 3, false, 0, 0), "a playlist rename let go of the schedule");
+  SchedSaved held{};
+  held.applied = 2;
+  SchedPanel hand{};
+  hand.active = 3;
+  hand.mode = (uint8_t) Mode::FAVORITES;
+  SchedTick tick = schedule_tick(2, held, hand);
+  SCHECK(tick.what == SchedDo::NOTHING, "kept, the hours took the hand pick back: %d", (int) tick.what);
+  // What the bug did: with the marks cleared, the next tick starts Weekend over the hand pick.
+  tick = schedule_tick(2, SchedSaved{}, hand);
+  SCHECK(tick.what == SchedDo::START && tick.list == 2, "cleared marks didn't start the hours again");
+  // Any other playlist edit (lists alone) isn't a pick either.
+  in = import(R"({"schema":1,"lists":[{"n":"Weekend","t":["nfl:6"],"days":"06","lg":[]}]})");
+  SCHECK(in.error.empty() && !settings_picks(in), "a playlist edit counted as a pick");
+  // A backup has the playlists, list and the mode: restored during the
+  // hours it is still the owner's pick and lets go.
+  in = import(R"({"schema":1,"mode":4,"lists":[{"n":"Every day","t":["nfl:6"]},{"n":"Weekend","t":["nfl:6"],"days":"06"},)"
+              R"({"n":"Sundays","t":["nfl:6"]}],"list":3,"sport":"none"})");
+  SCHECK(in.error.empty() && settings_picks(in), "a backup with its playlists didn't count as a pick");
+  SCHECK(sched_lets_go(settings_picks(in), 2, 3, false, 0, 0), "a restored backup kept the schedule's marks");
+  // The export writes mode on every backup, so a restore always has it.
+  JsonDocument bst, bout;
+  deserializeJson(bst, R"({"mode":4,"list":3,"lists":[]})");
+  settings_from_state(bst.as<JsonObjectConst>(), 0, -1, -1, bout);
+  SCHECK(bout["mode"].is<int>(), "a backup left the mode out");
   in = import(R"({"schema":1,"rotate":3})");
   SCHECK(in.error.empty() && !settings_picks(in), "a backup that picks nothing counted as a pick");
   SCHECK(!sched_lets_go(settings_picks(in), 1, 2, false, 0, 0), "a backup that picks nothing let go of the schedule");

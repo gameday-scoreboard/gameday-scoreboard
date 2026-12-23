@@ -71,15 +71,15 @@ inline SettingType setting_type(const char *k) {
   static const char *const kBool[] = {"tzauto", "down",   "play",  "odds",  "opp",    "bootaddr",   "today",
                                       "autoupd", "count", "match", "beta",  "best",   "jump",       "banner",
                                       "leaders", "night", "nightscreen", "favtake", "countdown", "top25",
-                                      "news",    "gameleaders", "wxon", "wake", "holidayfx",
+                                      "news",    "gameleaders", "wxon", "wake", "holidayfx", "takeover",
                                       "field",   "winbar", "spark", "bigplays", "f1moments", "golfmoments", "scores",
-                                      "serpentine"};
+                                      "serpentine", "fliss"};
   static const char *const kInt[] = {"mode",  "rotate",   "rotsec",   "panels",    "lockon",
                                      "release", "collide", "msgevery", "nightlevel", "list", "pregame",
-                                     "wakelead", "celebrate", "wxunit", "wxline", "wxlook", "flrad", "flface", "fllook", "f1look"};
+                                     "wakelead", "celebrate", "wxunit", "wxline", "wxlook", "flrad", "flface", "fllook", "flrare", "flkind", "flempty", "f1look", "games", "gameslook"};
   static const char *const kText[] = {"fav1", "fav2", "fav3",       "fav4",     "tz",   "msg",
                                       "msgurl", "nightstart", "nightend", "nick", "cdname", "cddate", "hook",
-                                      "sport", "town", "after", "records", "remote1", "remote2", "remote3", "remote4", "flrx",
+                                      "sport", "livesp", "town", "after", "records", "teamup", "remote1", "remote2", "remote3", "remote4", "flrx",
                                       "f1scenes", "f1driver", "golfscenes", "leaderboards", "big", "ufccards", "ufcfighters"};
   static const char *const kList[] = {"favs", "live"};
   for (const char *b : kBool)
@@ -145,12 +145,12 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
   // In the device page's order. Ints, switches and text have the state's
   // key and type; the rest are converted.
   static const char *const kKeys[] = {"nick",     "mode",     "favs",     "rotate",      "rotsec",     "lockon",     "release",
-                                      "collide",  "today",    "jump",     "banner",      "favtake",    "live",
+                                      "collide",  "today",    "jump",     "banner",      "favtake",    "live",       "livesp",     "games", "gameslook",
                                       "tz",       "tzauto",   "down",     "count",       "match",      "play",
-                                      "odds",     "leaders",  "scores",   "field",    "winbar",      "spark",      "records",    "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
+                                      "odds",     "leaders",  "scores",   "field",    "winbar",      "spark",      "records",    "teamup",   "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
                                       "nightstart", "nightend", "nightscreen", "nightlevel", "wake", "wakelead",
-                                      "after",    "holidayfx",    "cards",    "countdown",
-                                      "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "wxline",   "wxlook",   "flrad",    "flface",   "fllook",   "flrx",     "f1scenes", "f1moments", "f1driver", "f1look", "golfscenes", "golfmoments", "ufccards", "ufcfighters", "gameleaders",
+                                      "after",    "holidayfx",    "takeover", "cards",    "countdown",
+                                      "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "wxline",   "wxlook",   "flrad",    "flface",   "fllook",   "flrare",   "flkind",   "flempty",  "fliss",    "flrx",     "f1scenes", "f1moments", "f1driver", "f1look", "golfscenes", "golfmoments", "ufccards", "ufcfighters", "gameleaders",
                                       "msg",      "msgurl",   "msgevery", "autoupd",     "beta",
                                       "lists",    "list",     "sport",    "hook",       "pregame",  "remote1",  "remote2",  "remote3",  "remote4",
                                       "fxlists",  "big",      "serpentine"};
@@ -334,9 +334,16 @@ struct SettingsImport {
 // Does the import set what plays (the mode, a playlist, a sport or tournament
 // row)? Then it is the owner's pick, and a schedule's playlist that was on
 // lets go, as on a panel with no settings (apply_settings_).
+// list beside lists is a playlist edit (the device page posts its playlists
+// here), whose list only names the one playing after a rename (set_lists_
+// keep), as apply_set_ reads it: not a pick. A backup always has mode (the
+// export writes it), so a restore still counts.
 inline bool settings_picks(const SettingsImport &in) {
+  bool lists = false;
   for (const auto &op : in.ops)
-    if (op.kind == SetKind::MODE || op.kind == SetKind::LIST || op.kind == SetKind::SPORT ||
+    lists = lists || op.kind == SetKind::LISTS;
+  for (const auto &op : in.ops)
+    if (op.kind == SetKind::MODE || (op.kind == SetKind::LIST && !lists) || op.kind == SetKind::SPORT ||
         op.kind == SetKind::TOURNEY)
       return true;
   return false;
@@ -484,6 +491,7 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
             (k == "hook" && !hook_url_ok(text)) ||
             (k == "sport" && text != "none" && sport_row_from_key(text.c_str()) == 0) ||
             (k == "after" && after_parse(text) < 0) || (k == "records" && records_live_parse(text) < 0) ||
+            (k == "teamup" && team_up_parse(text) < 0) ||
             (k == "big" && panel_shape::big_parse(text.c_str()) < 0) ||
             (k == "ufccards" && ufc_cards_from(text) < 0)) {
           out.skipped.push_back(k + "=" + text);

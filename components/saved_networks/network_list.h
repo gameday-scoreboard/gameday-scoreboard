@@ -110,6 +110,22 @@ inline bool put_front(NetworkList &list, const char *ssid, const char *password)
   return true;
 }
 
+// What put_front() would change for this network.
+enum class Front {
+  SAME,     // it is first already, with this password: nothing
+  ORDER,    // it is saved further down with this password: only the order
+  CONTENT,  // a network or password the list does not have
+};
+
+inline Front front_change(const NetworkList &list, const char *ssid, const char *password) {
+  if (password == nullptr)
+    password = "";
+  const int at = find(list, ssid);
+  if (at < 0 || strncmp(list.nets[at].password, password, PASSWORD_SIZE) != 0)
+    return Front::CONTENT;
+  return at == 0 ? Front::SAME : Front::ORDER;
+}
+
 enum class Added { NONE, NEW, UPDATED };
 
 // Saves a network typed in on the device page or in the app, which the panel
@@ -164,14 +180,18 @@ inline bool remove(NetworkList &list, const char *ssid) {
 // left that way has no Wi-Fi to take an update over.) A slot that hashes as
 // it did when the list last looked is left alone, so a network forgotten
 // since stays forgotten. A changed slot is a new setup, or a panel updating
-// from firmware that kept one network: a network the list does not have
-// goes to the front. One the list has with the same password keeps the
-// order. One the list has with another password keeps the password that
-// worked: the new one may be mistyped. It comes back in *pending instead,
-// for the caller to try first this boot; wifi: on_connect stores it once it
-// connects. The hash is recorded either way, so a wrong one is tried for one
-// boot only.
-// Returns true when the list changed and needs saving.
+// from firmware that kept one network. One the list has with the same
+// password keeps the order. With nothing saved yet, or after the last
+// network was forgotten (slot_hash 0: the slot kept that network, which
+// worked), a network the list does not have goes to the front. Otherwise a
+// new name or password may be mistyped (typed on the hotspot page during an
+// outage, or in setup after Reset Wi-Fi, and the panel restarted before it
+// joined), so the list keeps what worked: a new network is not added, and a
+// saved one keeps its password. The slot's network comes back in *pending
+// instead, for the caller to try first this boot; wifi: on_connect stores
+// it once it connects. So a full list keeps its bottom network. The hash is
+// recorded either way, so a wrong one is tried for one boot only.
+// Returns true when the list changed and needs saving (the hash counts).
 inline bool merge_slot(NetworkList &list, const char *ssid, const char *password, Network *pending = nullptr) {
   if (pending != nullptr)
     memset(pending, 0, sizeof(Network));
@@ -182,12 +202,15 @@ inline bool merge_slot(NetworkList &list, const char *ssid, const char *password
   const uint32_t h = slot_hash(ssid, password);
   if (h == list.slot_hash)
     return false;
+  const bool trusted = list.count == 0 || list.slot_hash == 0;
   list.slot_hash = h;
   const int at = find(list, ssid);
-  if (at < 0) {
+  if (at < 0 && trusted) {
     put_front(list, ssid, password);
-  } else if (strncmp(list.nets[at].password, password, PASSWORD_SIZE) != 0 && pending != nullptr &&
-             strlen(password) < PASSWORD_SIZE) {
+    return true;
+  }
+  const bool known = at >= 0 && strncmp(list.nets[at].password, password, PASSWORD_SIZE) == 0;
+  if (!known && pending != nullptr && storable(ssid, password)) {
     strncpy(pending->ssid, ssid, SSID_SIZE - 1);
     strncpy(pending->password, password, PASSWORD_SIZE - 1);
   }

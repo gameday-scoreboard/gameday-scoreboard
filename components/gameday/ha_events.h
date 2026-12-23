@@ -15,12 +15,14 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "espn_parse.h"
 #include "leagues.h"
+#include "psram.h"
 
 namespace espn {
 
@@ -273,46 +275,52 @@ inline std::string ha_clock_text(const GameSnapshot &g) {
 
 // Each event's fields, the same for Home Assistant's event data and the
 // webhook's JSON, in the order the docs list them. Every value is text, as
-// Home Assistant's event data from ESPHome always is.
-using HaFields = std::vector<std::pair<const char *, std::string>>;
+// Home Assistant's event data from ESPHome always is. In PSRAM, list and
+// values both: each event of a game builds one, a play's text can be long,
+// and the webhook's body below is held until its post is done.
+using HaText = PsString;
+using HaFields = PsVector<std::pair<const char *, HaText>>;
+
+inline HaText ha_text(const std::string &s) { return HaText(s.data(), s.size()); }
+inline HaText ha_text(const char *s) { return HaText(s); }
 
 inline HaFields ha_event_fields(const HaEvent &e) {
   HaFields f;
-  f.reserve(20);
-  f.emplace_back("kind", ha_kind_name(e.kind));
-  f.emplace_back("league", e.league);
-  f.emplace_back("sport", e.sport);
-  f.emplace_back("team", e.team);
-  f.emplace_back("opponent", e.opponent);
-  f.emplace_back("team_score", std::to_string(e.team_score));
-  f.emplace_back("opponent_score", std::to_string(e.opponent_score));
-  f.emplace_back("my_team", e.my_team ? "true" : "false");
-  f.emplace_back("team_color", ha_hex_text(e.team_rgb));
-  f.emplace_back("team_rgb", ha_rgb_text(e.team_rgb));
-  f.emplace_back("opponent_color", ha_hex_text(e.opponent_rgb));
-  f.emplace_back("opponent_rgb", ha_rgb_text(e.opponent_rgb));
-  f.emplace_back("game_id", e.event_id);
+  f.reserve(21);  // the most an event has, plus the "panel" Home Assistant's copy adds
+  f.emplace_back("kind", ha_text(ha_kind_name(e.kind)));
+  f.emplace_back("league", ha_text(e.league));
+  f.emplace_back("sport", ha_text(e.sport));
+  f.emplace_back("team", ha_text(e.team));
+  f.emplace_back("opponent", ha_text(e.opponent));
+  f.emplace_back("team_score", ha_text(std::to_string(e.team_score)));
+  f.emplace_back("opponent_score", ha_text(std::to_string(e.opponent_score)));
+  f.emplace_back("my_team", ha_text(e.my_team ? "true" : "false"));
+  f.emplace_back("team_color", ha_text(ha_hex_text(e.team_rgb)));
+  f.emplace_back("team_rgb", ha_text(ha_rgb_text(e.team_rgb)));
+  f.emplace_back("opponent_color", ha_text(ha_hex_text(e.opponent_rgb)));
+  f.emplace_back("opponent_rgb", ha_text(ha_rgb_text(e.opponent_rgb)));
+  f.emplace_back("game_id", ha_text(e.event_id));
   switch (e.kind) {
     case HaKind::PREGAME:
-      f.emplace_back("minutes", std::to_string(e.minutes));
+      f.emplace_back("minutes", ha_text(std::to_string(e.minutes)));
       break;
     case HaKind::SCORE:
     case HaKind::TEST:
-      f.emplace_back("play", e.play);
-      f.emplace_back("points", std::to_string(e.points));
+      f.emplace_back("play", ha_text(e.play));
+      f.emplace_back("points", ha_text(std::to_string(e.points)));
       break;
     case HaKind::LEAD:
-      f.emplace_back("change", e.change);
-      f.emplace_back("leader", e.leader);
-      f.emplace_back("previous_leader", e.previous_leader);
+      f.emplace_back("change", ha_text(e.change));
+      f.emplace_back("leader", ha_text(e.leader));
+      f.emplace_back("previous_leader", ha_text(e.previous_leader));
       break;
     case HaKind::PERIOD:
-      f.emplace_back("period", std::to_string(e.period));
-      f.emplace_back("period_name", e.period_name);
+      f.emplace_back("period", ha_text(std::to_string(e.period)));
+      f.emplace_back("period_name", ha_text(e.period_name));
       break;
     case HaKind::FINAL:
-      f.emplace_back("result", e.result);
-      f.emplace_back("winner", e.winner);
+      f.emplace_back("result", ha_text(e.result));
+      f.emplace_back("winner", ha_text(e.winner));
       break;
     default:
       break;
@@ -323,7 +331,7 @@ inline HaFields ha_event_fields(const HaEvent &e) {
 // A JSON string's contents: quotes, backslashes and control characters
 // escaped. Team abbreviations and the panel's words are ASCII, but an
 // owner's panel name may not be.
-inline void ha_json_escape(std::string &out, const std::string &s) {
+template<class Out, class In> void ha_json_escape(Out &out, const In &s) {
   for (unsigned char c : s) {
     if (c == '"' || c == '\\') {
       out += '\\';
@@ -339,9 +347,12 @@ inline void ha_json_escape(std::string &out, const std::string &s) {
 }
 
 // The webhook's body: {"event":"gameday_score","panel":"gameday-2f6a70",...}
-// with the fields above, every value a string like Home Assistant's.
-inline std::string ha_webhook_json(const HaEvent &e, const std::string &panel) {
-  std::string out = "{\"event\":\"gameday_";
+// with the fields above, every value a string like Home Assistant's. Built
+// in PSRAM in one block: it waits in the webhook queue, then for the post.
+inline PsString ha_webhook_json(const HaEvent &e, const std::string &panel) {
+  PsString out;
+  out.reserve(512);  // a score is 336 bytes (host count), so one block in the usual case
+  out += "{\"event\":\"gameday_";
   out += ha_kind_name(e.kind);
   out += "\",\"panel\":\"";
   ha_json_escape(out, panel);
@@ -401,14 +412,26 @@ class HaTracker {
 
     // An old copy of the game: hold everything until it either goes away
     // or has held long enough to be the truth.
-    bool back = rank(cur.state) < rank(s->state) || cur.team_score < was_team || cur.opp_score < was_opp ||
+    bool lower = cur.team_score < was_team || cur.opp_score < was_opp;
+    bool back = lower || rank(cur.state) < rank(s->state) ||
                 (cur.state == GameState::IN && s->state == GameState::IN && cur.period < s->period);
+    // A lower read showing a play ESPN posted after the one that raised the
+    // score is no old copy: an older document can't hold a later play. The
+    // score really was taken off, so a new score back up to where it was is
+    // new, and it waits out the hold with the rest instead of reading as the
+    // old copy going away. Only football's play ids are in posting order.
+    if (lower && s->rise_seq >= 0 && play_seq_(cur) > s->rise_seq)
+      s->back_real = true;
+    if (!back && s->back_since_set && s->back_real)
+      back = true;
     if (back) {
       if (!s->back_since_set) {
         s->back_since_set = true;
         s->back_since = ctx.mono_ms;
-        s->back_team = std::min<int>(s->team_score, same_side ? cur.team_score : cur.opp_score);
-        s->back_opp = std::min<int>(s->opp_score, same_side ? cur.opp_score : cur.team_score);
+        int team_now = same_side ? cur.team_score : cur.opp_score;
+        int opp_now = same_side ? cur.opp_score : cur.team_score;
+        s->back_team = back_base_(cur, s->team_score, s->team_before, team_now);
+        s->back_opp = back_base_(cur, s->opp_score, s->opp_before, opp_now);
       }
       if (ctx.mono_ms - s->back_since < kHaStepBackHoldS * 1000)
         return out;
@@ -422,6 +445,7 @@ class HaTracker {
       s->period_done = std::min<int>(s->period_done, cur.period);
     }
     s->back_since_set = false;  // the next step back waits its own 90 s
+    s->back_real = false;
 
     if (cur.state == GameState::PRE) {
       if (!s->pregame_known) {
@@ -436,7 +460,7 @@ class HaTracker {
           s->pregame_done = true;
         }
       }
-      this->store_(*s, cur);
+      this->store_(*s, cur, same_side, was_team, was_opp);
       return out;
     }
 
@@ -481,7 +505,7 @@ class HaTracker {
     // false. Only a completed game has a final.
     if (s->state == GameState::IN && cur.state == GameState::POST && cur.completed)
       out.push_back(final_(cur, ctx));
-    this->store_(*s, cur);
+    this->store_(*s, cur, same_side, was_team, was_opp);
     return out;
   }
 
@@ -506,9 +530,14 @@ class HaTracker {
     int period_done{0};  // the last period whose end has been reported
     bool pregame_done{false};
     bool pregame_known{false};  // whether pregame_done has been settled by a read with the clock
+    // Each side's score before its last rise, team_abbr's side first: what a
+    // touchdown taken off goes back to.
+    int16_t team_before{0}, opp_before{0};
+    int32_t rise_seq{-1};  // play_seq_ of the read the score last rose in
     bool back_since_set{false};
+    bool back_real{false};   // a lower read showed a play after rise_seq: the step back is a real one
     uint32_t back_since{0};  // mono_ms when reads started going back
-    int back_team{0}, back_opp{0};  // the scores then, team_abbr's side first
+    int back_team{0}, back_opp{0};  // what each side counts from once the step back holds, team_abbr's side first
   };
   static constexpr size_t kGames = 8;
 
@@ -545,12 +574,57 @@ class HaTracker {
     s.period = cur.period;
   }
 
+  // Where the last play comes in ESPN's posting order: a football play's id
+  // is the game's id followed by a running number ("401873040" then
+  // "3926"). -1 for other sports and any id not made that way (college
+  // games sometimes have a negative one).
+  static int32_t play_seq_(const GameSnapshot &cur) {
+    if (cur.sport != Sport::FOOTBALL || cur.play_id <= 0 || cur.event_id.empty())
+      return -1;
+    char id[24];
+    int n = snprintf(id, sizeof(id), "%lld", (long long) cur.play_id);
+    size_t len = cur.event_id.size();
+    if (n <= (int) len || n - (int) len > 6 || cur.event_id.compare(0, len, id, len) != 0)
+      return -1;
+    return (int32_t) strtol(id + len, nullptr, 10);
+  }
+
+  // The same for a read compared with was_team and was_opp (cur's sides),
+  // keeping each side's score before its last rise and the play it rose on.
+  static void store_(Seen &s, const GameSnapshot &cur, bool same_side, int was_team, int was_opp) {
+    int before_team = same_side ? s.team_before : s.opp_before;
+    int before_opp = same_side ? s.opp_before : s.team_before;
+    bool rose = cur.team_score > was_team || cur.opp_score > was_opp;
+    if (rose)
+      s.rise_seq = play_seq_(cur);
+    store_(s, cur);
+    s.team_before = (int16_t) (cur.team_score > was_team ? was_team : std::min(before_team, cur.team_score));
+    s.opp_before = (int16_t) (cur.opp_score > was_opp ? was_opp : std::min(before_opp, cur.opp_score));
+  }
+
+  // What a side counts from once its step back holds: the lower of the read
+  // before it and the first lower one. A football touchdown taken off with a
+  // field goal in the same read (6-7 straight to 3-7) counts from the score
+  // before the touchdown instead, so the field goal goes out: a correction
+  // to the touchdown's own play takes off the try or all of it, never
+  // leaves three. Two field goals the panel saw as one rise of 6 and an old
+  // copy at the first that holds the whole 90 s would send the first again;
+  // that needs ESPN to serve the old copy for a minute and a half.
+  static int back_base_(const GameSnapshot &cur, int stored, int before, int now) {
+    int td = stored - before;
+    if (cur.sport == Sport::FOOTBALL && td >= 6 && td <= 8 && now - before == 3)
+      return before;
+    return std::min(stored, now);
+  }
+
   void remember_(const GameSnapshot &cur, const HaContext &ctx) {
     if (this->seen_.size() >= kGames)
       this->seen_.erase(this->seen_.begin());
     Seen s;
     s.event_id = cur.event_id;
     store_(s, cur);
+    s.team_before = (int16_t) cur.team_score;
+    s.opp_before = (int16_t) cur.opp_score;
     // Whatever already happened stays unreported: a period already over, a
     // reminder already due.
     s.period_done = cur.state != GameState::IN ? 0 : ha_periods_over(cur);

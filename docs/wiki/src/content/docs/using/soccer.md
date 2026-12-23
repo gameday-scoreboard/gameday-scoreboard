@@ -1,6 +1,6 @@
 ---
 title: "Soccer: MLS, the Premier League and the NWSL"
-description: "What the panel shows for an MLS, Premier League or NWSL match: the minute and stoppage time, the latest goal, red cards, cup games and the next three fixtures."
+description: "What the panel shows for an MLS, Premier League or NWSL match: the minute and stoppage time, the latest goal, red cards and cup games."
 sidebar:
   order: 9
 ---

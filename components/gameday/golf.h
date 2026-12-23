@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // Golf: the PGA Tour, the LPGA and the DP World Tour (ESPN's golf/eur) as
 // leaderboard boards, read from the tour's scoreboard document (about
-// 90-600 KB, a tenth of that gzipped) and shown between games, a page of rows at a time, like the
-// Top 25 card. A tournament is not a game between two teams: the board is
+// 90-600 KB, a tenth of that gzipped) and shown between games as the top
+// three in big type (golf_card). A tournament is not a game between two teams: the board is
 // the top of the leaderboard, with the golfers the owner follows pinned
 // into it wherever they stand. A favorite in a golf league is a golfer,
 // named by ESPN athlete id (favorites carry league + id, and a tour's field
@@ -20,6 +20,7 @@
 #include "golf_scores.h"
 #include "leagues.h"
 #include "psram.h"
+#include "score_strip.h"
 
 namespace espn {
 
@@ -28,8 +29,6 @@ enum class GolfState : uint8_t { PRE, IN, POST };
 constexpr uint8_t kGolfTopRows = 10;   // leaders kept from every read
 constexpr uint8_t kGolfFavRows = 6;    // followed golfers kept past the top, at most
 constexpr uint8_t kGolfRowsMax = kGolfTopRows + kGolfFavRows;
-constexpr uint32_t kGolfRows = 5;  // rows in a column, as the Top 25 card
-constexpr uint32_t kGolfPageMs = 5u * 1000;
 constexpr uint32_t kGolfEveryMs = 10u * 60 * 1000;  // from the end of one turn to the next
 // While a round is being played the board is read again this often; a
 // scoreboard read is the tour's whole document, so golf never polls at the
@@ -215,6 +214,17 @@ inline bool golf_cut_read_due(const GolfBoard &b) {
   return b.round > c.round || (b.round == c.round && b.round_done) || b.state == GolfState::POST;
 }
 
+// Whether the read for the cut goes ahead, counted as one of its tries. One
+// the job has no time left for is never sent, so it uses none and comes with
+// the next board read. A read that starts always counts, one stopped at the
+// job's limit too, so a slow link still ends after kGolfCutTries.
+inline bool golf_cut_try(GolfBoard &b, bool time_up) {
+  if (time_up)
+    return false;
+  b.cut.tries++;
+  return true;
+}
+
 // Takes a leaderboard read that worked. A read again for the cut that comes
 // back without a course or a cut round (a block ESPN left out) keeps what
 // the first read found, so the course stays and the cut is still read.
@@ -236,6 +246,32 @@ inline bool golf_cut_gave_up(const GolfBoard &b) {
   return b.cut.round == kGolfCutRound && !b.cut.made && b.cut.tries >= kGolfCutTries;
 }
 
+// Whether a tour's read may start now, off the Golf page's own gap rule
+// (page_reads: the page up, between ESPN's reads). Otherwise it waits for a
+// gap before the board's next read (board_in_ms, strip_quiet_ms_) as the
+// ticker's day read does, so it doesn't push a live poll back. paused: a
+// picked page or a dark screen; side_wait: the board's own read goes first.
+inline bool golf_read_may_start(bool page_reads, bool paused, bool side_wait, uint32_t board_in_ms) {
+  return page_reads || (!paused && !side_wait && board_in_ms >= kStripGapMs);
+}
+// Whether the main loop stops a tour's read in flight, called on each loop
+// while it runs; decided once, when the board's own read comes due
+// (board_in_ms 0; decided carries it from loop to loop). Stopped only if its
+// answer is arriving then (arriving): stopping frees the connection for the
+// board's read. A read still waiting on its first byte then holds the board
+// back either way, so it runs to its end and is kept, rather than thrown
+// away when its answer starts. A stopped read is read again at the next gap,
+// not counted as failed. Never the Golf page's own reads (page_read), which
+// have the weather's longer gap. Once only (cut_before: the last try was
+// stopped): a link too slow for the gap still gets the tour read, rather
+// than starting it again at every gap.
+inline bool golf_read_stop(bool &decided, uint32_t board_in_ms, bool page_read, bool cut_before, bool arriving) {
+  if (decided || board_in_ms != 0)
+    return false;
+  decided = true;
+  return !page_read && !cut_before && arriving;
+}
+
 // When a tour's board is read again, from its last read.
 inline uint32_t golf_read_ms(const GolfBoard &b) {
   const int64_t now = b.read_epoch;
@@ -255,7 +291,7 @@ inline uint32_t golf_read_ms(const GolfBoard &b) {
   return until * 1000 <= (int64_t) kGolfBreakReadMs ? kGolfBreakReadMs : (uint32_t) (until * 1000);
 }
 
-// "PGA R2", over the rows; a playoff reads "PGA PLAYOFF", a final "PGA
+// "PGA R2": where the event stands; a playoff reads "PGA PLAYOFF", a final "PGA
 // FINAL", and before the first round just the tour.
 constexpr size_t kGolfHead = 24;
 inline void golf_header(const GolfBoard &b, char (&out)[kGolfHead]) {
@@ -271,58 +307,125 @@ inline void golf_header(const GolfBoard &b, char (&out)[kGolfHead]) {
     snprintf(out, sizeof(out), "%s", tour);
 }
 
-// Columns of the 5x8 font a row fills: 13 on a single panel (the last
-// column of the last digit is blank, so 65 px fit in 64), 25 on a wide one.
-constexpr int kGolfNarrow = 13;
-constexpr int kGolfWide = 25;
+// ---- The card between games ------------------------------------------------
+//
+// The top three's text and the turns they're shown in; golf_card_look.h
+// draws them. A golfer the owner follows who is below the top three
+// takes the third row every other kGolfSwapMs, each in turn, so a turn
+// lasts until every one of them has come up once (at least kGolfTurnMs).
+// A turn is a run of steps: one step of kGolfTurnMs with nobody to bring
+// in, else steps of kGolfSwapMs, the third row the leaders' on even steps
+// and a followed golfer's on odd ones.
+constexpr uint8_t kGolfCardLines = 3;
+constexpr uint32_t kGolfTurnMs = 6u * 1000;
+constexpr uint32_t kGolfSwapMs = 1500;
 
-// One row, in fixed columns so the page lines up. A single panel: the place,
-// the surname and the total, " 1 Greyse -16". A wide display: "T10", more of
-// the name, the total, and while a round is being played today's score and
-// the hole the golfer is through ("F" finished), where the document has them:
-// " T1 M. Penge   -16  -5  F".
-inline void golf_row(const GolfBoard &b, const GolfRow &r, bool wide, char (&out)[kGolfWide + 1]) {
-  char place[8], thru[4] = "", tail[9] = "";
-  if (r.gone != GolfGone::NO)
-    snprintf(place, sizeof(place), "%s", r.gone == GolfGone::CUT ? "CUT" : "OUT");
-  else if (r.place == 0)
-    snprintf(place, sizeof(place), "-");
-  else
-    snprintf(place, sizeof(place), "%s%u", wide && r.tied ? "T" : "", (unsigned) r.place);
-  bool today = false, holes = false;
-  if (wide && b.state == GolfState::IN && !b.playoff) {
-    for (const GolfRow &g : b.rows) {
-      today = today || g.today[0] != '\0';
-      holes = holes || g.thru != 0;
-    }
+// The colours of the beta lab's golf boards, shared with the golf page.
+constexpr uint32_t kGolfWhite = 0xE1E1E1, kGolfDim = 0x5A5A5A, kGolfGold = 0xFFB000, kGolfRed = 0xFF2828,
+                   kGolfBlue = 0x468CFF;
+// A followed golfer's own colour, by their place in the favorites
+inline constexpr uint32_t kGolferColours[5] = {0xFF7800, 0x00C8FF, 0xFF3CC8, 0x8CFF3C, 0xFFE63C};
+
+// A total or a round to par: red under, white level, blue over (a TV board's
+// black for over can't show on LEDs).
+inline uint32_t golf_score_rgb(int to_par) { return to_par < 0 ? kGolfRed : to_par > 0 ? kGolfBlue : kGolfWhite; }
+
+// Followed golfers on the board below the top three, the ones that take
+// turns in the third row.
+inline uint32_t golf_card_extras(const GolfBoard &b) {
+  uint32_t n = 0;
+  for (size_t i = kGolfCardLines; i < b.rows.size(); i++)
+    n += b.rows[i].favorite ? 1 : 0;
+  return n;
+}
+inline uint32_t golf_card_steps(const GolfBoard &b) {
+  const uint32_t e = golf_card_extras(b);
+  return e == 0 ? 1 : (2 * e > kGolfTurnMs / kGolfSwapMs ? 2 * e : kGolfTurnMs / kGolfSwapMs);
+}
+inline uint32_t golf_card_step_ms(const GolfBoard &b) { return golf_card_extras(b) == 0 ? kGolfTurnMs : kGolfSwapMs; }
+
+// The row on line `line` (0 to 2) at step `step`, nullptr past the board.
+inline const GolfRow *golf_card_row(const GolfBoard &b, uint32_t step, uint8_t line) {
+  const uint32_t e = golf_card_extras(b);
+  if (line + 1 == kGolfCardLines && e != 0 && step % 2 == 1) {
+    uint32_t want = (step / 2) % e;
+    for (size_t i = kGolfCardLines; i < b.rows.size(); i++)
+      if (b.rows[i].favorite && want-- == 0)
+        return &b.rows[i];
   }
-  if (r.thru == 18)
-    snprintf(thru, sizeof(thru), "F");
-  else if (r.thru != 0)
-    snprintf(thru, sizeof(thru), "%u", (unsigned) r.thru);
-  if (holes)
-    snprintf(tail, sizeof(tail), " %3.3s %2s", r.today, thru);
-  else if (today)
-    snprintf(tail, sizeof(tail), " %3.3s", r.today);
-  const int pw = wide ? 3 : 2;
-  const int len = (int) strlen(place);
-  const int nw = (wide ? kGolfWide : kGolfNarrow) - (len > pw ? len : pw) - 5 - (int) strlen(tail);
-  const char *name = r.name[0] != '\0' && (r.last[0] == '\0' || (wide && (int) strlen(r.name) <= nw)) ? r.name : r.last;
-  snprintf(out, sizeof(out), "%*s %-*.*s %3.3s%s", pw, place, nw, nw, name, r.score[0] != '\0' ? r.score : "-", tail);
+  return line < b.rows.size() ? &b.rows[line] : nullptr;
 }
 
-// Pages a turn takes.
-inline uint32_t golf_pages(const GolfBoard &b) { return ((uint32_t) b.rows.size() + kGolfRows - 1) / kGolfRows; }
+// A row as the card shows it. A single panel has room for the place in the
+// small font and five letters of the name; a wide one for "T10" and seven.
+struct GolfCardLine {
+  char place[5]{};  // "1", "T2", "CUT"; a single panel drops the T
+  char name[8]{};   // the surname's first part, upper case: NEERGAA
+  char score[5]{};  // "-14", "E", "+3"; "-" before a score; CUT or OUT on a single panel
+  uint32_t place_rgb{kGolfDim};
+  uint32_t name_rgb{kGolfWhite};
+  uint32_t score_rgb{kGolfWhite};
+};
 
-// Page page, one row per line.
-constexpr size_t kGolfText = kGolfRows * (kGolfWide + 1) + 1;
-inline void golf_page(const GolfBoard &b, uint32_t page, bool wide, char (&out)[kGolfText]) {
-  size_t at = 0;
-  out[0] = '\0';
-  for (size_t i = (size_t) page * kGolfRows; i < ((size_t) page + 1) * kGolfRows && i < b.rows.size(); i++) {
-    char row[kGolfWide + 1];
-    golf_row(b, b.rows[i], wide, row);
-    at += (size_t) snprintf(out + at, sizeof(out) - at, "%s%s", at != 0 ? "\n" : "", row);
+struct GolfCardText {
+  GolfCardLine line[kGolfCardLines];
+  uint8_t n{0};
+  // Where the names start: 28 px on a wide display; 11 on a single panel,
+  // or 16 when a place of three figures is up, with a letter less.
+  uint8_t name_x{11};
+};
+
+// The card at step `step`. follow: the ESPN ids the owner follows in this
+// tour, in the favorites' order, for each one's colour.
+inline void golf_card(const GolfBoard &b, uint32_t step, bool wide, const uint32_t *follow, size_t nfollow,
+                      GolfCardText &out) {
+  out = GolfCardText{};
+  bool long_place = false;
+  for (uint8_t i = 0; i < kGolfCardLines; i++) {
+    const GolfRow *r = golf_card_row(b, step, i);
+    if (r == nullptr)
+      break;
+    GolfCardLine &l = out.line[out.n++];
+    const bool gone = r->gone != GolfGone::NO;
+    if (gone)
+      snprintf(l.place, sizeof(l.place), "%s", wide ? (r->gone == GolfGone::CUT ? "CUT" : "OUT") : "");
+    else if (r->place == 0)
+      snprintf(l.place, sizeof(l.place), "-");
+    else
+      snprintf(l.place, sizeof(l.place), "%s%u", wide && r->tied ? "T" : "", (unsigned) (r->place % 10000));
+    long_place = long_place || strlen(l.place) >= 3;
+    l.place_rgb = !gone && r->place == 1 ? kGolfGold : kGolfDim;
+    // The surname up to a hyphen or a slash (Neergaard-Petersen, a pair's
+    // "Smalley/S"), without a space it would end on (Varner III).
+    size_t n = 0;
+    for (const char *p = r->last[0] != '\0' ? r->last : r->name; *p != '\0' && *p != '-' && *p != '/' && n < 7; p++)
+      l.name[n++] = (*p >= 'a' && *p <= 'z') ? (char) (*p - 'a' + 'A') : *p;
+    l.name[n] = '\0';
+    if (r->favorite) {
+      for (size_t k = 0; follow != nullptr && k < nfollow; k++)
+        if (follow[k] == r->id)
+          l.name_rgb = kGolferColours[k % 5];
+    }
+    int to_par = 0;
+    if (gone && !wide) {
+      snprintf(l.score, sizeof(l.score), "%s", r->gone == GolfGone::CUT ? "CUT" : "OUT");
+      l.score_rgb = kGolfDim;
+    } else if (golf_score(r->score, to_par)) {
+      snprintf(l.score, sizeof(l.score), "%.4s", r->score);
+      l.score_rgb = golf_score_rgb(to_par);
+    } else {
+      snprintf(l.score, sizeof(l.score), "-");
+      l.score_rgb = kGolfDim;
+    }
+  }
+  out.name_x = wide ? 28 : long_place ? 16 : 11;
+  const size_t chars = wide ? 7 : long_place ? 4 : 5;
+  for (uint8_t i = 0; i < out.n; i++) {
+    char *nm = out.line[i].name;
+    if (strlen(nm) > chars)
+      nm[chars] = '\0';
+    for (size_t k = strlen(nm); k > 0 && nm[k - 1] == ' '; k--)
+      nm[k - 1] = '\0';
   }
 }
 

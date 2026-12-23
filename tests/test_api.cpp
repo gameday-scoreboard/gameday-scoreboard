@@ -27,6 +27,7 @@
 #include "fx_names_stub.h"
 #include "guard.h"
 #include "health.h"
+#include "media_lib.h"
 #include "preview.h"
 #include "set_request.h"
 #include "wifi_history.h"
@@ -255,8 +256,8 @@ std::string full_health_json() {
 // cause in the last day, the newest one over.
 // The ages object, spliced the way ages_json_ does.
 std::string full_ages_json() {
-  char buf[128];
-  espn::ages_json(buf, sizeof(buf), 312, 20, 0, 4, 45);
+  char buf[152];
+  espn::ages_json(buf, sizeof(buf), 312, 0, 20, 0, 4, 45);
   return buf;
 }
 
@@ -300,6 +301,14 @@ void test_state() {
   for (const auto &v : unknown)
     SCHECK(false, "rebuild_state_ writes keys through %s, which test_api.cpp can't follow; teach written_keys it",
            v.c_str());
+
+  // Team up's keys, which rebuild_state_ has team_up.cpp write.
+  const char *const team = "../components/gameday/team_up.cpp";
+  const std::string team_body = function_body(strip_comments(slurp(team)), "void GamedayComponent::team_state_(");
+  SCHECK(!team_body.empty() && body.find("team_state_(doc") != std::string::npos,
+         "can't find team_state_ in %s, or rebuild_state_ no longer calls it; update test_api.cpp", team);
+  for (const auto &k : written_keys(team_body, "doc", helpers, unknown))
+    firmware.insert(k);
 
   // GET /gameday/state appends objects to the cached document: ,"health":...
   size_t at = src.find("StringRef(\"/gameday/state\")");
@@ -448,6 +457,8 @@ void check_types(const std::string &what, JsonVariantConst doc, JsonObjectConst 
 // types.json names the same keys as the fixtures, with the type each holds.
 // The health and wifi objects come from the real headers, so a firmware
 // change to one of their types fails here too.
+std::string library_json();
+
 void test_types() {
   JsonDocument types;
   if (!load_fixture("fixtures/api/types.json", types))
@@ -455,7 +466,8 @@ void test_types() {
   const char *const docs[][2] = {{"state", "fixtures/api/state.json"},
                                  {"wifi", "fixtures/api/wifi.json"},
                                  {"settings", "fixtures/api/settings.json"},
-                                 {"crash", "fixtures/api/crash.json"}};
+                                 {"crash", "fixtures/api/crash.json"},
+                                 {"library", "fixtures/api/library.json"}};
   for (const auto &d : docs) {
     JsonObjectConst table = types[d[0]];
     SCHECK(!table.isNull(), "tests/fixtures/api/types.json has no \"%s\" table", d[0]);
@@ -474,6 +486,9 @@ void test_types() {
              path.c_str(), d[1], kHint);
     }
   }
+  JsonDocument lib;
+  if (deserializeJson(lib, library_json()) == DeserializationError::Ok)
+    check_types("the firmware's library list", lib.as<JsonVariantConst>(), types["library"], "");
   JsonObjectConst state = types["state"];
   const std::pair<const char *, std::string> parts[] = {{"health", full_health_json()}, {"wifi", full_wifi_json()}, {"ages", full_ages_json()}, {"preview", full_preview_json()}};
   for (const auto &p : parts) {
@@ -489,6 +504,55 @@ void test_types() {
              !type_fits(probe_types["b"], "string") && type_fits(probe_types["c"], "null") &&
              !type_fits(probe_types["c"], "string"),
          "type_fits is wrong");
+}
+
+// GET /gameday/library as the firmware writes it (lib_head_json,
+// lib_item_json): two pictures, one with every rule field set.
+std::string library_json() {
+  char buf[256];
+  std::string out;
+  espn::lib_head_json(buf, sizeof(buf), true, 245760, 12058624, 128, 64);
+  out += buf;
+  espn::LibItem a, b;
+  a.id = 1;
+  espn::lib_set_name(a, "Fireworks");
+  b.id = 2;
+  b.rules = espn::LIB_DATE;
+  b.month = 12;
+  b.day = 25;
+  espn::lib_set_name(b, "Christmas tree");
+  espn::lib_item_json(buf, sizeof(buf), a, "gif", true);
+  out += buf;
+  espn::lib_item_json(buf, sizeof(buf), b, "png", false);
+  out += buf;
+  return out + "]}";
+}
+
+// The picture library's list and POST parameters, which the apps' Pictures
+// tabs read and send: the list's keys against library.json, and the query
+// keys handle_library_ reads (query.has, get and id) against
+// library_params.json.
+void test_library_route() {
+  JsonDocument doc, fixture;
+  const std::string json = library_json();
+  SCHECK(deserializeJson(doc, json) == DeserializationError::Ok, "the library list isn't JSON: %s", json.c_str());
+  std::set<std::string> firmware, listed;
+  fixture_keys(doc.as<JsonVariantConst>(), "", firmware);
+  if (load_fixture("fixtures/api/library.json", fixture))
+    fixture_keys(fixture.as<JsonVariantConst>(), "", listed);
+  compare("tests/fixtures/api/library.json", "key", firmware, listed);
+  SCHECK(doc["rules"].as<int>() == espn::kLibRulesPlayed, "the list's rules isn't kLibRulesPlayed");
+  const char *const path = "../components/gameday/media_http.cpp";
+  const std::string body =
+      function_body(strip_comments(slurp(path)), "void GamedayComponent::handle_library_(AsyncWebServerRequest *request) {");
+  SCHECK(!body.empty(), "can't find handle_library_ in %s; update test_api.cpp", path);
+  std::set<std::string> params;
+  const std::regex re("query\\.(has|get|id)\\(\"([a-z]+)\"\\)");
+  for (std::sregex_iterator m(body.begin(), body.end(), re), end; m != end; ++m)
+    params.insert((*m)[2].str());
+  SCHECK(params.count("set") && params.count("play"), "the source scan found no library parameters");
+  compare("tests/fixtures/api/library_params.json", "library parameter", params,
+          string_array("fixtures/api/library_params.json"));
 }
 
 // GET /gameday/crash, which scripts/crash_report.py and the help desk read:
@@ -607,6 +671,27 @@ void test_timed_changes_leave_the_panel_off() {
   check("set_mode_", "owner_pick", 1);
 }
 
+// The schedule's flash writes in the order test_schedule_walk's power cuts
+// model: the mark before anything plays, the schedule's fields after the
+// last write that changes what plays (save_playing_, set_active_list_,
+// play_list_, set_mode_), so a cut between them leaves the mark or a
+// playlist that isn't playing, both of which the next tick finishes.
+void test_schedule_writes_in_order() {
+  const std::string body =
+      function_body(strip_comments(slurp(kSource)), "void GamedayComponent::schedule_tick_(");
+  const size_t mark = body.find("put_sched_(this->prefs10_, t.mark)");
+  const size_t saved = body.find("put_sched_(this->prefs10_, t.saved)");
+  SCHECK(mark != std::string::npos && saved != std::string::npos,
+         "the source scan found no mark or saved fields in schedule_tick_; update test_api.cpp");
+  SCHECK(body.find("put_sched_", saved + 1) == std::string::npos, "schedule_tick_ saves its fields more than twice");
+  for (const char *call : {"this->save_playing_(", "this->set_active_list_(", "this->play_list_(", "this->set_mode_("}) {
+    const size_t at = body.find(call);
+    SCHECK(at != std::string::npos, "the source scan found no %s in schedule_tick_; update test_api.cpp", call);
+    SCHECK(at > mark || std::string(call) == "this->save_playing_(", "schedule_tick_: %s comes before the mark", call);
+    SCHECK(at < saved, "schedule_tick_: %s comes after the schedule's fields are saved", call);
+  }
+}
+
 // A remote button's team that isn't a favorite is read only while its button
 // is in use, so the waits for a gap between the favorites' reads skip it.
 // Counted, its read is due forever, and the weather, the kickoff forecast, the
@@ -628,6 +713,7 @@ int main() {
   test_state();
   test_setters_rebuild_state();
   test_timed_changes_leave_the_panel_off();
+  test_schedule_writes_in_order();
   test_button_team_leaves_gaps();
   test_wifi_route();
   test_set_params();
@@ -635,6 +721,7 @@ int main() {
   test_types();
   test_set_forms();
   test_crash_route();
+  test_library_route();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

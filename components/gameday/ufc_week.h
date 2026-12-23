@@ -41,7 +41,16 @@ struct UfcTape {
   uint16_t reach{0};  // tenths of an inch (72.5" is 725), 0 when ESPN has none
   uint8_t height{0};  // inches, 0 for none
   uint8_t age{0};     // years, 0 for none
+  // The card (UfcCard::event) it was read for. ESPN sends the age as a plain
+  // number, so a tape kept from an earlier card can be a year out after a
+  // birthday: each card reads its fighters again.
+  uint32_t event{0};
 };
+
+// The tape is the one read for this fighter on this card
+inline bool ufc_tape_for(const UfcTape &t, uint32_t fighter, uint32_t event) {
+  return fighter != 0 && t.id == fighter && t.event == event;
+}
 
 // A fighter's document on the core API. In espn_parse.cpp.
 void ufc_fighter_url(char *out, size_t n, uint32_t fighter);
@@ -156,6 +165,10 @@ struct UfcWeekIn {
   const UfcTape *red{nullptr};       // the fighters' tapes, when both are read
   const UfcTape *blue{nullptr};
   int64_t now{0};
+  // On a bigger screen: the fighters' pictures at the bout board's size, and
+  // whether they are faces (else flags, ESPN having no face of one of them)
+  UfcPic pic[2]{};
+  bool faces{true};
 };
 
 // The tape's turn: fight day, both fighters read, and every other kUfcSceneS
@@ -167,7 +180,7 @@ inline bool ufc_tape_turn(const UfcWeekIn &in) {
 namespace detail {
 
 // "RED VS BLUE" on one line of the two-panel countdown, in the bigger font
-// when it fits
+// when it fits, across the middle of the canvas
 inline void ufc_versus(UfcCanvas &c, int y, const UfcBout &b) {
   char red[16], blue[16];
   ufc_fit(red, sizeof(red), ufc_name_or_tba(b.red), 13);
@@ -177,10 +190,10 @@ inline void ufc_versus(UfcCanvas &c, int y, const UfcBout &b) {
     ufc_fit(blue, sizeof(blue), ufc_name_or_tba(b.blue), 10);
   }
   const int letters = (int) (strlen(red) + strlen(blue)) + 4;
-  const UfcFont f = letters * ufc_cell_w(UfcFont::F12) <= 128 ? UfcFont::F12 : UfcFont::F8;
+  const UfcFont f = letters * ufc_cell_w(UfcFont::F12) <= c.w ? UfcFont::F12 : UfcFont::F8;
   if (f == UfcFont::F8)
     y += 2;
-  int x = 64 - letters * ufc_cell_w(f) / 2;
+  int x = c.w / 2 - letters * ufc_cell_w(f) / 2;
   ufc_text(c, x, y, red, kUfcRed, f);
   x += ufc_text_w(red, f);
   ufc_text(c, x, y, " VS ", kUfcGrey, f);
@@ -189,7 +202,7 @@ inline void ufc_versus(UfcCanvas &c, int y, const UfcBout &b) {
 
 inline void ufc_countdown(UfcCanvas &c, const UfcWeekIn &in, const UfcBout &b) {
   const bool wide = c.w >= 128, title = in.info != nullptr && in.info->title;
-  const int cx = wide ? 64 : 32;
+  const int cx = c.w / 2;
   const char *part = in.info != nullptr ? in.info->segment : "";
   char text[48], when[24], left[16];
   ufc_when_text(when, sizeof(when), b.start, in.now);
@@ -228,7 +241,7 @@ inline void ufc_tape_row(UfcCanvas &c, int y, const char *l, const char *what, c
     l = "--";
   if (r[0] == '\0')
     r = "--";
-  const int x0 = (wide ? 2 : 0) + ufc_text_w(l, f), x1 = (wide ? 127 : 64) - ufc_text_w(r, f);
+  const int x0 = (wide ? 2 : 0) + ufc_text_w(l, f), x1 = (wide ? c.w - 1 : 64) - ufc_text_w(r, f);
   ufc_text(c, wide ? 2 : 0, y, l, kUfcWhite, f);
   ufc_text(c, x1, y, r, kUfcWhite, f);
   const int w = ufc_text_w(what, UfcFont::F8);
@@ -275,7 +288,7 @@ inline void ufc_tape(UfcCanvas &c, const UfcWeekIn &in, const UfcBout &b) {
     if (i == 0)
       ufc_text(c, wide ? 2 : 0, wide ? 1 : 0, name, kUfcRed, UfcFont::F8);
     else
-      ufc_text_r(c, wide ? 127 : 64, wide ? 1 : 9, name, kUfcBlue, UfcFont::F8);
+      ufc_text_r(c, wide ? c.w - 1 : 64, wide ? 1 : 9, name, kUfcBlue, UfcFont::F8);
   }
   if (wide) {
     ufc_tape_row(c, 13, record[0], "RECORD", record[1]);
@@ -291,16 +304,70 @@ inline void ufc_tape(UfcCanvas &c, const UfcWeekIn &in, const UfcBout &b) {
   ufc_tape_row(c, 55, age[0], "AGE", age[1]);
 }
 
+// ---- On a bigger screen ------------------------------------------------------
+
+// The square's countdown: the event, the faces with VS between them and the
+// names under them, the weight class, the part of the card and when it
+// starts, then the time to go in letters twice the size
+inline void ufc_countdown_square(UfcCanvas &c, const UfcWeekIn &in, const UfcBout &b) {
+  const bool title = in.info != nullptr && in.info->title;
+  char text[48], when[24], left[16], p[kUfcSegmentMax];
+  ufc_when_text(when, sizeof(when), b.start, in.now);
+  ufc_left_text(left, sizeof(left), b.start, in.now);
+  ufc_event_text(text, sizeof(text), in.card->name, 16);
+  ufc_text_c(c, 64, 0, text, kUfcGold, UfcFont::F16);
+  const UfcFighter *who[2] = {&b.red, &b.blue};
+  for (int i = 0; i < 2; i++) {
+    ufc_spot(c, i == 0 ? 0 : 80, 17, 48, in.pic[i], in.faces, i == 1);
+    ufc_fit(text, sizeof(text), ufc_name_or_tba(*who[i]), 12);
+    ufc_name_c(c, 32 + i * 64, 66, text, i == 0 ? kUfcRed : kUfcBlue, 64);
+  }
+  ufc_text_c(c, 64, 36, "VS", kUfcGrey, UfcFont::F12);
+  ufc_weight_text(text, sizeof(text), b.weight, title, 25);
+  ufc_text_c(c, 64, 79, text, title ? kUfcGold : kUfcGrey, UfcFont::F8);
+  ufc_fit(p, sizeof(p), in.info != nullptr ? in.info->segment : "", 12);
+  snprintf(text, sizeof(text), "%s%s%s", p, p[0] != '\0' ? " " : "", when);
+  ufc_text_c(c, 64, 87, text, kUfcWhite, UfcFont::F8);
+  // At most 8 letters ("TOMORROW", "23H 59M"), 16 pixels each
+  if ((int) strlen(left) * 16 <= c.w)
+    ufc_text_big(c, 64, 96, left, kUfcWhite);
+  else
+    ufc_text_c(c, 64, 104, left, kUfcWhite, UfcFont::F16);
+}
+
 }  // namespace detail
 
-// One frame before the card, for a bout ufc_before is true for
+// One frame before the card, for a bout ufc_before is true for. On the
+// square the countdown has a layout of its own and the tape goes under the
+// faces; on the strip both go between the faces at its ends.
 inline void ufc_week_draw(UfcCanvas &c, const UfcWeekIn &in) {
   ufc_fill(c, 0, 0, c.w - 1, c.h - 1, 0x000000);
   const UfcBout &b = in.card->bout[in.bout];
-  if (ufc_tape_turn(in))
-    detail::ufc_tape(c, in, b);
+  const bool tape = ufc_tape_turn(in);
+  if (ufc_square(c)) {
+    if (!tape) {
+      detail::ufc_countdown_square(c, in, b);
+      return;
+    }
+    // The faces with VS between them, the tape's names and rows under them
+    for (int i = 0; i < 2; i++)
+      ufc_spot(c, i == 0 ? 0 : 80, 0, 48, in.pic[i], in.faces, i == 1);
+    ufc_text_c(c, 64, 18, "VS", kUfcGrey, UfcFont::F12);
+    UfcCanvas under = ufc_view(c, 0, 56, c.w, 64);
+    detail::ufc_tape(under, in, b);
+    return;
+  }
+  UfcCanvas v = c;
+  if (ufc_fills(c)) {
+    // The faces at the ends, the two panel scene in the 144 pixels between
+    ufc_spot(c, 0, 0, 56, in.pic[0], in.faces, false);
+    ufc_spot(c, c.w - 56, 0, 56, in.pic[1], in.faces, true);
+    v = ufc_view(c, 56, 0, c.w - 112, c.h);
+  }
+  if (tape)
+    detail::ufc_tape(v, in, b);
   else
-    detail::ufc_countdown(c, in, b);
+    detail::ufc_countdown(v, in, b);
 }
 
 }  // namespace espn
