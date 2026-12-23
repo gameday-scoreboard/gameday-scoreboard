@@ -28,6 +28,7 @@
 #include <string>
 
 #include "fav_names.h"
+#include "racing_cars.h"
 
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC push_options
@@ -394,30 +395,6 @@ bool parse_board_points_from(WxSource &input, uint32_t follow, BoardPoints &out)
 
 // ---- The board -------------------------------------------------------------
 
-// ESPN has no team colors for the Cup, and cars change paint by the week. A
-// car known by one color for years has it; the rest wear their maker's.
-inline uint32_t board_box_rgb(const char *num, RaceMake make) {
-  static constexpr struct {
-    uint8_t num;
-    uint32_t rgb;
-  } kCars[] = {{6, 0x1339C0},  {9, 0x2060FF},  {12, 0xFFD000}, {20, 0xFFC000}, {22, 0xFFD000},
-               {38, 0xFF8000}, {43, 0x40A8E8}, {45, 0xD0102A}, {47, 0x1F5FD0}, {48, 0x8030D0}};
-  const int n = atoi(num);
-  for (const auto &c : kCars)
-    if (c.num == n && num[0] != '0')
-      return c.rgb;
-  switch (make) {
-    case RaceMake::TOYOTA:
-      return 0xD0102A;
-    case RaceMake::CHEVROLET:
-      return 0xD89000;
-    case RaceMake::FORD:
-      return 0x1F5FD0;
-    default:
-      return 0x606060;
-  }
-}
-
 inline const char *board_make_word(RaceMake m) {
   switch (m) {
     case RaceMake::TOYOTA:
@@ -431,6 +408,8 @@ inline const char *board_make_word(RaceMake m) {
   }
 }
 
+struct ShowState;  // what the scenes keep (racing_show.h)
+
 // What the page is given beyond F1PageIn.
 struct BoardIn {
   const char *race{""};               // the race on the board, "DAYTONA 500"
@@ -438,21 +417,28 @@ struct BoardIn {
   uint32_t since_ms{0};  // board_since
 };
 
-enum class BoardView : uint8_t { ORDER, POINTS, NEXT };
+// SCENE is racing_show.h's.
+enum class BoardView : uint8_t { SCENE, ORDER, POINTS, NEXT };
 
-// Once a race is over its result, the points and the next race take turns;
-// with no race followed, the last two.
-inline BoardView board_view(bool live, bool over, bool points, bool next, uint32_t now_ms) {
-  if (live && !over)
-    return BoardView::ORDER;
-  const BoardView have[4] = {live ? BoardView::ORDER : BoardView::NEXT, live ? BoardView::ORDER : BoardView::POINTS,
-                             BoardView::POINTS, BoardView::NEXT};
+constexpr uint32_t kBoardViewMs = 10000;
+
+// A race under way is its scenes. On the grid the scene and the order take
+// turns; once the race is over the winner, the result, the points and the
+// next race do; with no race followed, the last two.
+inline BoardView board_view(bool live, F1State state, bool points, bool next, uint32_t up_ms) {
+  if (live && state == F1State::IN)
+    return BoardView::SCENE;
   BoardView turn[4];
   uint8_t n = 0;
-  for (BoardView v : have)
-    if (v == BoardView::ORDER || (v == BoardView::POINTS && points) || (v == BoardView::NEXT && next))
-      turn[n++] = v;
-  return n > 0 ? turn[now_ms / 10000 % n] : BoardView::NEXT;
+  if (live) {
+    turn[n++] = BoardView::SCENE;
+    turn[n++] = BoardView::ORDER;
+  }
+  if (points && state != F1State::IN && !(live && state == F1State::PRE))
+    turn[n++] = BoardView::POINTS;
+  if (next && !(live && state == F1State::PRE))
+    turn[n++] = BoardView::NEXT;
+  return n > 0 ? turn[up_ms / kBoardViewMs % n] : BoardView::NEXT;
 }
 
 namespace detail {
@@ -500,9 +486,36 @@ inline int board_place(F1Frame &f, int x0, int y, int place) {
   return x0 + (narrow && place < 10 ? 6 : narrow ? 11 : 10);
 }
 
-inline void board_order(F1Frame &f, const F1PageIn &in, const BoardIn &b) {
+// The car at index i on a row from x0 to x1: its place, its number on its
+// color and its driver.
+inline void board_row(F1Frame &f, const F1PageIn &in, int i, int x0, int x1, int y) {
+  const bool narrow = f.w < 128;
+  const F1Car &c = in.race->car[i];
+  const int bx = board_place(f, x0, y, i + 1), bw = narrow ? 12 : 15;
+  const uint32_t box = car_dot_rgb(car_paint(c.num, c.make));
+  f1_rect(f, bx, y, bx + bw - 1, y + 7, box);
+  f1_text(f, bx + (bw - f1_text_w(c.num, F1Font::F8) + 1) / 2, y, c.num, f1_ink(box));
+  const int nx = bx + bw + (narrow ? 1 : 3);
+  if (nx + 5 > x1)
+    return;
+  char name[kRacerMax];
+  board_fit(name, sizeof(name), c.code, (x1 + 2 - nx) / 5);
+  f1_text(f, nx, y, name, i == in.follow ? kF1Yellow : kF1White);
+  const char *make = f1_big(f) ? board_make_word(c.make) : "";
+  if (nx + f1_text_w(name, F1Font::F8) + 3 <= x1 + 1 - f1_text_w(make, F1Font::F8))
+    f1_text(f, x1 + 1, y, make, kF1Grey, F1Font::F8, F1Align::RIGHT);
+}
+
+// Row k of `rows`: the running order, the followed car last when it is
+// further down.
+inline int board_row_car(const F1PageIn &in, int k, int rows) {
+  return k == rows - 1 && in.follow >= rows ? in.follow : k;
+}
+
+// The lap the order is from, and how old it is.
+inline void board_lap_text(char (&lap)[12], char (&age)[16], const F1PageIn &in, const BoardIn &b) {
   const F1Race &r = *in.race;
-  char lap[12], age[16] = "";
+  age[0] = '\0';
   if (r.state == F1State::POST) {
     snprintf(lap, sizeof(lap), "FINISH");
   } else if (r.state == F1State::PRE || r.lap == 0) {
@@ -511,26 +524,17 @@ inline void board_order(F1Frame &f, const F1PageIn &in, const BoardIn &b) {
     snprintf(lap, sizeof(lap), "LAP %u", (unsigned) r.lap);
     board_age_text(age, sizeof(age), b.since_ms, in.now_ms);
   }
+}
+
+inline void board_order(F1Frame &f, const F1PageIn &in, const BoardIn &b) {
+  char lap[12], age[16];
+  board_lap_text(lap, age, in, b);
   board_header(f, b.race, lap, age, in.now_ms);
-  const bool narrow = f.w < 128;
   const uint8_t rows = board_rows(f);
-  for (uint8_t k = 0; k < rows && k < r.n; k++) {
-    const uint8_t i = k == rows - 1 && in.follow >= rows ? (uint8_t) in.follow : k;
-    const F1Car &c = r.car[i];
+  for (uint8_t k = 0; k < rows && k < in.race->n; k++) {
     int x0, x1, y;
     board_row_at(f, k, x0, x1, y);
-    const int bx = board_place(f, x0, y, i + 1), bw = narrow ? 12 : 15;
-    const uint32_t box = board_box_rgb(c.num, c.make);
-    f1_rect(f, bx, y, bx + bw - 1, y + 7, box);
-    f1_text(f, bx + (bw - f1_text_w(c.num, F1Font::F8) + 1) / 2, y, c.num, f1_ink(box));
-    const int nx = bx + bw + (narrow ? 1 : 3);
-    char name[kRacerMax];
-    board_fit(name, sizeof(name), c.code, (x1 + 2 - nx) / 5);
-    const uint32_t ink = (int) i == in.follow ? kF1Yellow : kF1White;
-    f1_text(f, nx, y, name, ink);
-    const char *make = f1_big(f) ? board_make_word(c.make) : "";
-    if (nx + f1_text_w(name, F1Font::F8) + 3 <= x1 + 1 - f1_text_w(make, F1Font::F8))
-      f1_text(f, x1 + 1, y, make, kF1Grey, F1Font::F8, F1Align::RIGHT);
+    board_row(f, in, board_row_car(in, k, rows), x0, x1, y);
   }
 }
 
@@ -558,27 +562,6 @@ inline void board_points(F1Frame &f, const BoardPoints &p, uint32_t follow, uint
 }
 
 }  // namespace detail
-
-// Draws one frame at any size. The messages and the next race are drawn as
-// F1's page draws them.
-inline F1Screen board_page_draw(F1Frame &f, F1PageIn in, const BoardIn &b, uint32_t follow, F1PageState &ps) {
-  const bool live = in.live && in.race != nullptr && in.race->n > 0;
-  const bool points = b.points != nullptr && b.points->n > 0;
-  const BoardView v =
-      board_view(live, live && in.race->state == F1State::POST, points, in.next_title[0] != '\0', in.now_ms);
-  if (in.msg_title[0] != '\0' || v == BoardView::NEXT) {
-    in.live = false;
-    return f1_page_draw(f, in, ps);
-  }
-  f.nt = 0;
-  if (f.px != nullptr)
-    memset(f.px, 0, sizeof(uint16_t) * (f.stride > 0 ? f.stride : f.w) * f.h);
-  if (v == BoardView::POINTS)
-    detail::board_points(f, *b.points, follow, in.now_ms);
-  else
-    detail::board_order(f, in, b);
-  return F1Screen::ORDER;
-}
 
 }  // namespace espn
 

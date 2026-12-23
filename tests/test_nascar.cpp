@@ -13,6 +13,7 @@
 #include "league_switches.h"
 #include "miniz.h"
 #include "racing_board.h"
+#include "racing_show.h"
 #include "set_request.h"
 #include "settings_doc.h"
 #include "sport_turn.h"
@@ -367,15 +368,23 @@ static void test_age() {
 
   // What takes turns
   for (uint32_t ms = 0; ms < 200000; ms += 500) {
-    CHECK(board_view(true, false, true, true, ms) == BoardView::ORDER);
-    CHECK(board_view(true, true, false, false, ms) == BoardView::ORDER);
-    CHECK(board_view(false, false, false, true, ms) == BoardView::NEXT);
-    CHECK(board_view(false, false, true, false, ms) == BoardView::POINTS);
+    CHECK(board_view(true, F1State::IN, true, true, ms) == BoardView::SCENE);
+    CHECK(board_view(false, F1State::PRE, false, true, ms) == BoardView::NEXT);
+    CHECK(board_view(false, F1State::PRE, true, false, ms) == BoardView::POINTS);
+    CHECK(board_view(false, F1State::PRE, false, false, ms) == BoardView::NEXT);
+    const bool first = ms / 10000 % 2 == 0;
+    CHECK(board_view(true, F1State::PRE, true, true, ms) == (first ? BoardView::SCENE : BoardView::ORDER));
+    CHECK(board_view(true, F1State::POST, false, false, ms) == (first ? BoardView::SCENE : BoardView::ORDER));
   }
-  int n[3] = {};
+  int n[4] = {};
   for (uint32_t ms = 0; ms < 40000; ms += 1000)
-    n[(int) board_view(true, true, true, true, ms)]++;
-  CHECK(n[0] == 20 && n[1] == 10 && n[2] == 10);
+    n[(int) board_view(true, F1State::POST, true, true, ms)]++;
+  CHECK(n[0] == 10 && n[1] == 10 && n[2] == 10 && n[3] == 10);
+  uint32_t into = 0;
+  CHECK(show_scene(0, into) == ShowScene::FIELD && into == 0);
+  CHECK(show_scene(15000, into) == ShowScene::SPEEDWAY && into == 0);
+  CHECK(show_scene(44999, into) == ShowScene::CAR && into == 14999);
+  CHECK(show_scene(45000, into) == ShowScene::FIELD);
 }
 
 struct Size {
@@ -459,9 +468,10 @@ static void test_replay() {
   }
   uint32_t ok_ms = 0, since = 0;
   double moved_at = -1;  // when the recorder last saw the order or the lap move
-  int laps = 0, aged = 0, finished = 0, frames = 0;
+  int laps = 0, laps_drawn = 0, aged = 0, finished = 0, frames = 0;
   std::string last_lap;
   static uint16_t px[256 * 128];
+  static ShowState show;
   // From five minutes before the green flag until the page lets go
   for (double t = 28400; t < 43200 + 3900; t += 60) {
     const int64_t now = t0 + (int64_t) t;
@@ -511,20 +521,25 @@ static void test_replay() {
     b.race = w.s[s].name;
     b.points = &pts;
     b.since_ms = since;
-    for (const Size &z : kSizes)
-      for (uint32_t k = 0; k < 4; k++) {
+    // Every second of the scenes on a new lap, else one frame in ten
+    const bool fresh_lap = laps != laps_drawn;
+    laps_drawn = laps;
+    for (const Size &z : kSizes) {
+      bool mine[3] = {};
+      for (uint32_t k = fresh_lap ? 0 : (uint32_t) (t / 60) % 10; k < 45; k += fresh_lap ? 1 : 10) {
         F1Frame f;
         f.w = z.w;
         f.h = z.h;
         f.px = px;
-        in.now_ms = ms + k * 4000;
-        board_page_draw(f, in, b, follow, ps);
+        in.now_ms = ms + k * 1000;
+        const F1Screen screen = board_page_draw(f, in, b, follow, ps, show, k * 1000);
         frames++;
         check_frame(f, "race");
         if (r.state == F1State::IN) {
-          CHECK(!shows(f, "FINISH") && !shows(f, "GRID"));
-          CHECK(shows(f, "47"));  // the followed car is always on it
-          CHECK_EQ(ink_of(f, "STENHOUSE") == kF1Yellow || ink_of(f, "STENHOUS") == kF1Yellow, true);
+          CHECK(screen == F1Screen::SCENE);
+          CHECK(!shows(f, "FINISH") && (r.lap == 0 || !shows(f, "GRID")));
+          for (const char *name : {"STENHOUSE", "STENHOUS", "STENHOU"})
+            mine[k / 15] |= ink_of(f, name) == kF1Yellow;
         }
         // No age shown is less than the order's own
         for (uint8_t i = 0; i < f.nt; i++) {
@@ -535,12 +550,16 @@ static void test_replay() {
           while (d > f.t[i].s && d[-1] >= '0' && d[-1] <= '9')
             d--;
           CHECK(r.state == F1State::IN);
-          CHECK(atoi(d) * 60.0 >= t + k * 4 - moved_at);
-          CHECK(atoi(d) * 60.0 <= t + k * 4 - moved_at + 180);
+          CHECK(atoi(d) * 60.0 >= t + k - moved_at);
+          CHECK(atoi(d) * 60.0 <= t + k - moved_at + 180);
           aged++;
         }
         finished += shows(f, "FINISH");
       }
+      // The followed driver has a turn in every scene
+      if (fresh_lap && r.state == F1State::IN)
+        CHECK(mine[0] && mine[1] && mine[2]);
+    }
   }
   CHECK_EQ(laps, 16);
   CHECK(aged > 1000 && finished > 100);
@@ -559,6 +578,7 @@ static void test_screens() {
   const std::string doc = slurp("fixtures/nascar/points_2026.json");
   StrSource s(doc);
   CHECK(parse_board_points_from(s, 4351, pts));
+  static ShowState show;
   F1PageState ps;
   for (const Size &z : kSizes) {
     F1Frame f;
@@ -574,25 +594,37 @@ static void test_screens() {
     // Every driver followed in turn, on the longest race name and header
     for (int i = -1; i < r.n; i++)
       for (uint16_t lap : {0, 9, 367})
-        for (uint32_t t = 0; t < 12000; t += 4000) {
+        for (uint32_t t = 0; t < 45000; t += 4100) {
           in.follow = i;
           r.state = lap == 0 ? F1State::PRE : F1State::IN;
           r.lap = lap;
           in.now_ms = 98 * 60000 + t;
           b.since_ms = 1000;
-          CHECK(board_page_draw(f, in, b, 0, ps) == F1Screen::ORDER);
-          check_frame(f, "order");
+          const bool scene = lap != 0 || t / 10000 % 2 == 0;
+          CHECK(board_page_draw(f, in, b, 0, ps, show, t) == (scene ? F1Screen::SCENE : F1Screen::ORDER));
+          check_frame(f, scene ? "scene" : "order");
+          CHECK(lap != 0 || (!shows(f, "LAP 0") && !shows(f, "LAP0")));
+          CHECK(lap == 0 || !shows(f, "GRID"));
+          if (scene)
+            continue;
           int rows = 0;
           for (uint8_t k = 0; k < f.nt; k++)
             for (uint8_t c = 0; c < r.n; c++)
               rows += !strcmp(f.t[k].s, r.car[c].num) && f.t[k].rgb != kF1Grey;
           CHECK_EQ(rows, z.rows);
-          CHECK(lap != 0 || !shows(f, "LAP 0"));
         }
+    // The winner, then the result
+    r.state = F1State::POST;
+    in.follow = 7;
+    CHECK(board_page_draw(f, in, b, 0, ps, show, 5000) == F1Screen::SCENE);
+    check_frame(f, "winner");
+    CHECK(shows(f, z.w < 128 ? "1" : "WIN"));
+    CHECK(board_page_draw(f, in, b, 0, ps, show, 15000) == F1Screen::ORDER);
+    CHECK(shows(f, "FINISH") || z.w < 128);
     in.live = false;
     in.next_title = "";
     for (uint32_t id : {0u, 4351u, 4539u}) {
-      board_page_draw(f, in, b, id, ps);
+      board_page_draw(f, in, b, id, ps, show, 0);
       check_frame(f, "points");
       CHECK(shows(f, "2026 POINTS") && shows(f, "LARSON") && shows(f, "2501"));
       CHECK_EQ(shows(f, "28"), id == 4351u);
@@ -602,14 +634,114 @@ static void test_screens() {
     in.next_what = "NASCAR CUP";
     in.next_when = "SUN 1:30 PM";
     in.next_in_s = 5 * 86400;
-    CHECK(board_page_draw(f, in, b, 0, ps) == F1Screen::NEXT);
+    CHECK(board_page_draw(f, in, b, 0, ps, show, 0) == F1Screen::NEXT);
     CHECK(shows(f, "DAYTONA 500") && shows(f, "NASCAR CUP"));
     check_frame(f, "next");
     in.live = true;
     in.msg_title = "RACE";
     in.msg_sub = "Waiting for timing";
-    CHECK(board_page_draw(f, in, b, 0, ps) == F1Screen::MESSAGE);
+    CHECK(board_page_draw(f, in, b, 0, ps, show, 0) == F1Screen::MESSAGE);
   }
+}
+
+// The scenes' own parts: the line of cars the camera follows, the car and its
+// number, the track in its box, and no pixel outside the screen.
+static void test_show() {
+  static F1Race r;
+  F1PageIn in;
+  in.race = &r;
+  for (int n = 1; n <= 40; n++)
+    for (int follow = -1; follow < n; follow++) {
+      r.n = (uint8_t) n;
+      in.follow = follow;
+      int last = -1;
+      for (int k = 0; k <= detail::kFieldStops; k++) {
+        const int i = detail::field_car(in, detail::field_stop(in, k));
+        CHECK(i >= 0 && i < n && i >= last);
+        last = i;
+      }
+      if (follow >= 0)
+        CHECK(follow < 9 || last == follow);
+      for (int slot = -9; slot < 30; slot++)
+        CHECK(detail::field_car(in, slot) < n);
+    }
+
+  // A number changes the car, and no two are the same
+  static uint16_t px[260 * 130];
+  F1Frame f;
+  f.w = 120;
+  f.h = 64;
+  f.px = px;
+  static PaintedCar paint;
+  std::map<std::string, std::string> seen;
+  for (const NascarSprite *a : {&kNascarSide62, &kNascarSide56, &kNascarSide50, &kNascarHero104, &kNascarHero66}) {
+    seen.clear();
+    for (int n = 0; n < 101; n++) {
+      const std::string num = n == 100 ? "" : std::to_string(n);
+      car_paint_table(paint, {0x0C46D7, 0xEBEBEB, 0xFFFFFF});
+      memset(px, 0, sizeof(px));
+      car_draw(f, *a, 4, 4, paint, num.c_str());
+      const std::string look((const char *) px, 120 * 64 * 2);
+      CHECK(seen.count(look) == 0);
+      seen[look] = num;
+    }
+    memset(px, 0, sizeof(px));
+    car_draw(f, *a, 4, 4, paint, "101");
+    CHECK_STR(seen[std::string((const char *) px, 120 * 64 * 2)], "");
+  }
+  // A car not in the list wears its maker's colors, "05" isn't the 5
+  CHECK(car_paint("199", RaceMake::FORD).body != car_paint("199", RaceMake::TOYOTA).body);
+  CHECK(car_paint("05", RaceMake::FORD).body == car_paint("199", RaceMake::FORD).body);
+
+  // Every frame of every scene inside a canvas wider than the screen
+  const F1Weekend w = races(slurp("fixtures/nascar/races_daytona_2026.json"), utc("2026-02-15T18:28Z"));
+  static F1Race race;
+  static ShowState show;
+  F1PageState ps;
+  f1_begin(race, 1, F1Kind::RACE);
+  f1_apply_order(race, order(slurp("fixtures/nascar/order_daytona_2026.json")), &w, 1000);
+  race.state = F1State::IN;
+  race.lap = 100;
+  in = {};
+  in.race = &race;
+  in.live = true;
+  in.follow = 30;
+  BoardIn b;
+  b.race = "DAYTONA 500";
+  for (const Size &z : kSizes) {
+    std::fill(px, px + 260 * 130, (uint16_t) 0xBEEF);
+    f = {};
+    f.w = z.w;
+    f.h = z.h;
+    f.px = px + 260;
+    f.stride = 260;
+    for (uint32_t t = 0; t < 45000; t += 198) {
+      in.now_ms = 60000 + t;
+      board_page_draw(f, in, b, 0, ps, show, t);
+    }
+    int out = 0;
+    for (int y = 0; y < 130; y++)
+      for (int x = 0; x < 260; x++)
+        out += (y < 1 || y > z.h || x >= z.w) && px[y * 260 + x] != 0xBEEF;
+    CHECK_EQ(out, 0);
+  }
+
+  // Each track fits its box, the cars on it and in the race's direction
+  for (const char *name : kTrackRaces)
+    for (const Size &z : kSizes) {
+      f = {};
+      f.w = z.w;
+      f.h = z.h;
+      ShowTrack &t = show.track;
+      detail::show_track_fit(f, t, name);
+      CHECK(t.n > 3 && t.w * t.h <= kShowGround);
+      for (float u = 0; u < 1; u += 0.01f)
+        for (float side : {-1.0f, 1.0f}) {
+          float x, y;
+          detail::track_spot(t, u, side, x, y);
+          CHECK(x >= t.x0 && y >= t.y0 && x <= t.x0 + t.w - 1 && y <= t.y0 + t.h - 1);
+        }
+    }
 }
 
 int main() {
@@ -622,6 +754,7 @@ int main() {
   test_follow();
   test_replay();
   test_screens();
+  test_show();
   printf("test_nascar: %d checks, %d failures\n", checks, failures);
   return failures != 0;
 }

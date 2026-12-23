@@ -14,6 +14,7 @@
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
 #include "esphome/core/preferences.h"
+#include "racing_show.h"
 
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC push_options
@@ -122,7 +123,15 @@ void GamedayComponent::apply_board_points_(BoardData &d) {
     in.msg_title = d.week.series->title;
     in.msg_sub = "No race on the calendar";
   }
-  return ::espn::board_page_draw(f, in, b, d.driver.id, d.ps);
+  // The turns start with the page: it is drawn every 200 ms or sooner
+  if (d.drawn_ms == 0 || now - d.drawn_ms > 1000)
+    d.up_ms = now;
+  d.drawn_ms = now;
+  if (d.show == nullptr)
+    d.show = new (::espn::psram_alloc(sizeof(::espn::ShowState)))::espn::ShowState();
+  const ::espn::F1Screen screen = ::espn::board_page_draw(f, in, b, d.driver.id, d.ps, *d.show, now - d.up_ms);
+  d.moving = screen == ::espn::F1Screen::SCENE;
+  return screen;
 }
 
 // nascardriver, "4480:Chris Buescher" or "" for none; and nascar, what the
