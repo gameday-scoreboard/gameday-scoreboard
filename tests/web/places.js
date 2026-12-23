@@ -21,7 +21,9 @@ const reach = async (locator, waits = 0) => {
     const sec = n.closest(".sec");
     const pane = n.closest(".pane");
     const place = pane && pane.dataset.place;
-    if (sec && !n.closest(".sech") && sec.querySelector(".cbody").hidden) return place + (sec.hidden ? "" : "/" + sec.dataset.sec);
+    // A section the page is still hiding: it may show once the panel has answered
+    if (sec && sec.hidden) return null;
+    if (sec && !n.closest(".sech") && sec.querySelector(".cbody").hidden) return place + "/" + sec.dataset.sec;
     if (pane) return pane.hidden ? place : "";
     return n.closest("#nowCol") && !document.querySelector("#nowCol").offsetParent ? "home" : "";
   }).catch(() => null);
@@ -73,13 +75,17 @@ const test = base.test.extend({
 // The checks on what shows go there first too, hidden rows included: a row
 // that's gone has to be gone from its open section.
 const shows = (name) => async function (locator, ...args) {
-  await reach(locator, this.isNot || name === "toBeHidden" ? 0 : 3000);
-  try {
+  const own = args.length && typeof args[args.length - 1] === "object" && !(args[args.length - 1] instanceof RegExp) ? args.pop() : {};
+  const end = Date.now() + (own.timeout || 5000);
+  for (;;) {
+    await reach(locator);
     const e = base.expect(locator);
-    await (this.isNot ? e.not : e)[name](...args);
-    return { pass: !this.isNot, message: () => "" };
-  } catch (err) {
-    return { pass: this.isNot, message: () => err.message };
+    try {
+      await (this.isNot ? e.not : e)[name](...args, { ...own, timeout: Math.max(1, Math.min(700, end - Date.now())) });
+      return { pass: !this.isNot, message: () => "" };
+    } catch (err) {
+      if (Date.now() >= end) return { pass: this.isNot, message: () => err.message };
+    }
   }
 };
 const expect = base.expect.extend(Object.fromEntries(["toBeVisible", "toBeHidden", "toBeFocused", "toBeInViewport", "toHaveCSS", "toBeEnabled"].map((n) => [n, shows(n)])));

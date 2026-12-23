@@ -6520,7 +6520,7 @@ ${NOW.show}
   };
   const DAY_SAYS = {
     before: () => (S.wake ? "The panel turns on " + S.wakelead + " minutes before, and your" : "Your") + " game goes up " + (S.lockon || 15) + " minutes before it starts.",
-    game: () => ((S.games || 1) > 1 ? "Up to " + (S.games === 2 ? "two" : "four") + " games at once" : "One game, full screen") + (S.celebrate === 0 ? ", no celebrations." : S.celebrate === 1 ? ", a small flash for a score." : ", with a show for every score."),
+    game: () => ((S.games || 1) > 1 ? "Up to " + (S.games === 2 ? "two" : "four") + " games at once" : "One game at a time") + (S.celebrate === 0 ? ", no celebrations." : S.celebrate === 1 ? ", a small flash for a score." : ", with a show for every score."),
     after: () => "The final stays up " + waitWords(S.release || 30) + (S.after === "off" ? ", then the panel turns off." : ", then " + AFTER_SAYS[S.after || "scoreboard"] + "."),
     between: () => {
       const n = cardsUp().length;
@@ -6549,6 +6549,7 @@ ${NOW.show}
   };
   const setText = (n, t) => { if (n.textContent !== t) n.textContent = t; };
   const secThere = (k) => { const n = secOf(k); return !!n && !n.hidden; };
+  let landed = false;
   const renderDay = () => {
     if (!S) return;
     $("#picSec").hidden = $("#picOpen").hidden = S.pics === undefined && !libOn();
@@ -6596,6 +6597,8 @@ ${NOW.show}
     renderCheck();
     picsStale = true;
     drawPics();
+    if (!landed && at.sec && !window.scrollY) show(at);
+    landed = true;
     const more = $("#pageMore");
     const to = { Weather: "weather", Flights: "flights", Effects: "effects", "Smart board": "smart" }[page];
     more.hidden = !to || !secThere(to);

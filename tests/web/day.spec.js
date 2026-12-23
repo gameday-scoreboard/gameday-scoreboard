@@ -30,7 +30,7 @@ test("Home tells the panel's day: five parts in order, each with a picture and w
   const day = page.locator("#day");
   await expect(day.locator(".motxt > b")).toHaveText(["Before a game", "During a game", "After the game", "Between games", "At night"]);
   await expect(day.locator('[data-mo="before"] .mosay')).toHaveText("The panel turns on 30 minutes before, and your game goes up 15 minutes before it starts.");
-  await expect(day.locator('[data-mo="game"] .mosay')).toHaveText("One game, full screen, no celebrations.");
+  await expect(day.locator('[data-mo="game"] .mosay')).toHaveText("One game at a time, no celebrations.");
   await expect(day.locator('[data-mo="night"] .mosay')).toHaveText("It goes dark from 10 PM to 7 AM.");
   await expect(day.locator('[data-mo="night"] .mochip b')).toHaveText("10 PM to 7 AM, dark");
   for (const k of ["before", "game", "after", "between"]) expect(await lit(day.locator(`.mopic[data-mo="${k}"]`)), k).toBeGreaterThan(50);

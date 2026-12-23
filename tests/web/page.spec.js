@@ -891,6 +891,7 @@ test("effect playlists: four at most, eight effects each, and none on older firm
   await reset(request, { fxlists: ["A", "B", "C", "D"].map((n) => ({ n, shuffle: false, fx: n === "A" ? eight : [fx("DNA")] })) });
   await page.goto("/");
   const card = page.locator("#fxCard");
+  await open(page, "#fxListAdd");
   await expect(card.getByRole("textbox", { name: "Effect playlist name" })).toHaveCount(4);
   await expect(card.getByRole("button", { name: "New effect playlist" })).toBeHidden();
   await expect(card.getByRole("button", { name: "Add an effect to A" })).toBeHidden();
@@ -940,6 +941,7 @@ test("a screen reader gets each control's name, role and state", async ({ page, 
   await expect(page.getByRole("switch", { name: "Panel on" })).toBeChecked();
   await expect(page.getByRole("slider", { name: "Brightness" })).toHaveValue("128");
 
+  await tab(page, "teams");
   const modes = page.getByRole("group", { name: "Mode" });
   await expect(modes.getByRole("button", { pressed: true })).toHaveText(/^Favorite teams/);
   await expect(modes.getByRole("button", { pressed: false })).toHaveText([/^Live games/]);
@@ -2269,7 +2271,7 @@ test("between games: a card with nothing to show says what it needs, and its swi
   await page.goto("/");
   await tab(page, "display");
   const row = (id) => page.locator(`#cardList .xrow[data-card="${id}"]`);
-  const own = (id) => page.locator(`#pane-between .cardsw[data-card="${id}"]`);
+  const own = (id) => page.locator(`#pane-between .cardsw[data-card="${id}"]`).last();
   await expect(row("next")).toBeVisible();
   await expect(row("next")).not.toHaveClass(/\bwaiting\b/);
   await expect(row("next").locator(".card-hint")).toBeHidden();
@@ -4503,14 +4505,12 @@ test("Show on panel puts the FCC information on the panel", async ({ page, reque
   await reset(request);
   await page.goto("/");
   await tab(page, "device");
-  // It sits folded shut at the bottom of the Device tab, under the untitled card of resets.
-  const cards = page.locator("#pane-panel .grid > .card");
-  await expect(cards.last()).toHaveId("fccCard");
-  await expect(cards.nth(-2)).toHaveClass(/dangercard/);
-  await expect(cards.nth(-2).locator("h2")).toHaveCount(0);
-  await expect(cards.nth(-2).locator("button")).toHaveText(["Reboot", "Reset Wi-Fi", "Factory reset"]);
+  // It sits shut at the bottom of Panel.
+  await expect(page.locator("#pane-panel .sec").last()).toHaveId("fccCard");
+  const resets = page.locator("#sec-reset .cbody");
+  await expect(resets.locator("button")).toHaveText(["Reboot", "Reset Wi-Fi", "Factory reset"]);
   // Reset Wi-Fi keeps the saved networks (reset_wifi in gameday-common.yaml); only a factory reset clears them.
-  await expect(cards.nth(-2).locator(".hint")).toHaveText(
+  await expect(resets.locator(".hint")).toHaveText(
     "Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. " +
       "Factory reset erases every setting, the saved networks and your pictures, so keep your own copies of those.");
   await expect(page.locator("#fccShow")).toBeHidden();
@@ -4817,7 +4817,7 @@ test("on a page other than the Scoreboard, the sports parts of Home fold into on
     await expect(sports).toBeHidden();
   }
   // Every page's Showing card is free of the old "stays up" filler
-  for (const id of ["#fxCtls", "#sbCtls", "#flCtls", "#wxpCtls"])
+  for (const id of ["#fxCard", "#sec-smart", "#flCard", "#wxCard"])
     await expect(page.locator(id)).not.toContainText("until you pick another page");
   // Back to scores puts the Scoreboard up, and the sports parts come back
   await page.getByRole("button", { name: "Back to scores" }).click();

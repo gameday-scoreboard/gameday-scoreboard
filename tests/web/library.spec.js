@@ -3,7 +3,7 @@
 const fs = require("fs");
 const path = require("path");
 const base = require("./places");
-const { expect, tab, unfold } = base;
+const { expect, open, tab } = base;
 
 // Off-device requests answer 404 here, and an uncaught page error fails the test.
 const test = base.test.extend({
@@ -37,7 +37,7 @@ test("firmware without a library keeps the four-picture card and has no library"
     // Factory reset erases the four-picture card's pictures with the settings, and a library that
     // didn't mount, so the warning shows here too.
     await tab(page, "device");
-    await expect(page.locator(".dangercard .hint")).toContainText("Factory reset erases every setting, the saved networks and your pictures, so keep your own copies of those.");
+    await expect(page.locator("#sec-reset .hint")).toContainText("Factory reset erases every setting, the saved networks and your pictures, so keep your own copies of those.");
   }
   // The address of the old Pictures tab opens the four-picture card.
   await page.goto("about:blank");
@@ -202,7 +202,7 @@ test("Select all clears the whole library, and the Device tab says Factory reset
   const items = Array.from({ length: 30 }, (_, i) => ({ n: "P" + i }));
   await reset(request, { present: true, items });
   await page.goto("/#device");
-  await expect(page.locator(".dangercard .hint")).toContainText("Factory reset erases every setting, the saved networks and your pictures, so keep your own copies of those.");
+  await expect(page.locator("#sec-reset .hint")).toContainText("Factory reset erases every setting, the saved networks and your pictures, so keep your own copies of those.");
   await expect(page.locator("#backup .hint").first()).toContainText("Your pictures aren't in the file.");
   await tab(page, "pictures");
   await expect(page.locator("#libCount")).toHaveText("Yours (30)");
@@ -314,6 +314,7 @@ test("What plays when lists the library, and opens a picture from there", async 
   // One picture: Open brings up its sheet.
   await reset(request, { present: true, items: [{ n: "Fireworks" }] });
   await page.reload();
+  await open(page, "#whenList");
   await page.locator("#whenList").getByRole("button", { name: "Open" }).click();
   await expect(page.getByRole("dialog", { name: "Picture" })).toBeVisible();
 });

@@ -397,8 +397,6 @@ body.keeping .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)); 
 .remoteadd.open .chev { transform: rotate(90deg); }
 .grid .card.remoteadd.open { margin-bottom: 18px; }
 #remotePair > p.hint { padding-top: 10px; }
-.dangercard { margin-top: 14px; }
-.dangercard > .cbody { border: 1px solid rgba(255,59,59,.45); padding-top: 12px; padding-bottom: 14px; }
 .card p.hint { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
 #fxCtls p.hint { margin-top: 6px; }
 .ctl { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--rule); }

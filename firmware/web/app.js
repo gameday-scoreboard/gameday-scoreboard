@@ -6673,7 +6673,7 @@ ${NOW.show}
   // One plain line for each part of the day.
   const DAY_SAYS = {
     before: () => (S.wake ? "The panel turns on " + S.wakelead + " minutes before, and your" : "Your") + " game goes up " + (S.lockon || 15) + " minutes before it starts.",
-    game: () => ((S.games || 1) > 1 ? "Up to " + (S.games === 2 ? "two" : "four") + " games at once" : "One game, full screen") + (S.celebrate === 0 ? ", no celebrations." : S.celebrate === 1 ? ", a small flash for a score." : ", with a show for every score."),
+    game: () => ((S.games || 1) > 1 ? "Up to " + (S.games === 2 ? "two" : "four") + " games at once" : "One game at a time") + (S.celebrate === 0 ? ", no celebrations." : S.celebrate === 1 ? ", a small flash for a score." : ", with a show for every score."),
     after: () => "The final stays up " + waitWords(S.release || 30) + (S.after === "off" ? ", then the panel turns off." : ", then " + AFTER_SAYS[S.after || "scoreboard"] + "."),
     between: () => {
       const n = cardsUp().length;
@@ -6704,6 +6704,7 @@ ${NOW.show}
   };
   const setText = (n, t) => { if (n.textContent !== t) n.textContent = t; };
   const secThere = (k) => { const n = secOf(k); return !!n && !n.hidden; };
+  let landed = false;
   const renderDay = () => {
     if (!S) return;
     // What some firmware doesn't have goes with its row
@@ -6752,6 +6753,9 @@ ${NOW.show}
     renderCheck();
     picsStale = true;
     drawPics();
+    // A link to a section: it's there to scroll to only once the panel has answered
+    if (!landed && at.sec && !window.scrollY) show(at);
+    landed = true;
     // The settings of the page that's up, one tap from its picture
     const more = $("#pageMore");
     const to = { Weather: "weather", Flights: "flights", Effects: "effects", "Smart board": "smart" }[page];
