@@ -698,6 +698,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // the night schedule's hours.
   void set_power(bool on);
   static bool asleep_at_boot();
+  // Reset Wi-Fi and Factory Reset: the next start is setup, which needs the
+  // screen, so it comes up lit whatever had the panel dark, and no wait after
+  // a final turns it off halfway through. Call it last, right before the
+  // restart: the checks every 10 seconds save both again.
+  static void forget_dark();
   // "Follow beta": the update entity reads the beta manifest instead of the
   // release one. Off unless the owner turns it on; only in builds with
   // beta_channel (the release builds, gameday-common.yaml).
