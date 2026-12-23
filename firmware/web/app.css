@@ -51,8 +51,8 @@
   --text: #111827;
   --ink2: #374151;
   --muted: #5d6676;
-  --accent: #1a73e8;
-  --accent-soft: rgba(26, 115, 232, .1);
+  --accent: #1363c9;
+  --accent-soft: rgba(19, 99, 201, .1);
   --on-accent: #fff;
   --swoff: #cfd5df;
   --knob: #fff;
@@ -72,6 +72,8 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+/* A control reached by the keyboard clears the bars at the top and bottom. */
+html { scroll-padding: 64px 0 104px; }
 body {
   font: 15px/1.45 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -279,7 +281,7 @@ button { font: inherit; color: inherit; }
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-weight: 700; font-size: 15px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.sbline.empty { color: var(--muted); font-weight: 500; font-family: inherit; }
+.sbline.empty { color: #9aa4b5; font-weight: 500; font-family: inherit; }
 .sbform { display: flex; flex-direction: column; gap: 10px; }
 .sbform input[type="text"] {
   width: 100%; box-sizing: border-box; background: #000;
@@ -468,7 +470,7 @@ body.keeping .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)); 
 /* The look: Phone, Light or Dark */
 .seg3 { display: inline-grid; grid-template-columns: repeat(3, auto); flex: none; padding: 2px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; }
 .seg3 button { border: 0; background: none; color: var(--text); font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
-.seg3 button[aria-checked=true] { background: var(--accent); color: #fff; }
+.seg3 button[aria-checked=true] { background: var(--accent); color: var(--on-accent); }
 .ctl select, .ctl input[type=text], .ctl input[type=date] {
   background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; max-width: 55%;
   font: inherit; font-size: 14px;
@@ -489,7 +491,7 @@ body.keeping .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)); 
   background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
 }
 .card textarea.field { resize: vertical; min-height: 44px; }
-.card .field:focus, .ctl input.num:focus { outline: none; border-color: var(--accent); }
+.card .field:focus, .ctl input.num:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .ctl input.num {
   width: 64px; text-align: center; font: inherit; font-size: 14px; padding: 6px 8px;
   background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
@@ -1125,7 +1127,8 @@ body.wizopen { overflow: hidden; }
 .dobtn small { color: var(--muted); line-height: 1.25; }
 .dobtn:active { background: var(--panel-2); }
 .checkrow .val { font-weight: 650; }
-.checkrow.good .val { color: #1f9d55; }
+.checkrow.good .val { color: #2fb36a; }
+.light .checkrow.good .val { color: #147a3f; }
 .checkrow.bad .val { color: var(--danger-ink); }
 #wizRun, #reportOpen { display: none; }
 
