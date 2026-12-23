@@ -65,7 +65,7 @@ void GamedayComponent::set_live_sports(uint8_t mask) {
     return;
   p.live.mask = mask;
   p.live_pref.save(&p.live);
-  char keys[16];
+  char keys[::espn::kLiveSportsText];
   ::espn::live_sports_keys(mask, keys);
   ESP_LOGI(TAG, "Live games: F1, Golf and UFC chips %s", keys[0] != '\0' ? keys : "off");
   this->sync_prefs_();
@@ -143,7 +143,7 @@ void GamedayComponent::sport_put_(::espn::SportUp was) {
   if (up == ::espn::SportUp::UFC)
     this->ufc_.frame_ms = this->ufc_.tick_ms = millis() - 250;
   if (this->sport_.show != nullptr && this->showing_now_() == ::espn::Showing::BOARD)
-    this->sport_.show((uint8_t) up);
+    this->sport_.show(::espn::sport_page_of(up));
 }
 
 // Twice a second: which of the three is on for the owner, and whose turn it
@@ -170,7 +170,12 @@ void GamedayComponent::sport_tick_() {
     const uint32_t held = this->ufc_held_();
     const bool ufc = this->ufc_follows_() && (live ? ::espn::ufc_any_on(this->ufc_.card, held)
                                                    : ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held));
-    want = ::espn::sport_want(p.turn.up, f1, golf, ufc);
+#if GD_NASCAR
+    const bool nascar = ::espn::f1_on_for(this->nascar_.week, t, this->nascar_follows_());
+#else
+    constexpr bool nascar = false;
+#endif
+    want = ::espn::sport_want(p.turn.up, f1, golf, ufc, nascar);
   }
   const ::espn::SportUp was = this->sport_page_();
   const bool games = this->games_step_(now);
@@ -183,7 +188,7 @@ void GamedayComponent::sport_tick_() {
     if (p.show != nullptr && p.board_shown != nullptr &&
         ::espn::sport_reshow(was, on_board, on_board && p.board_shown())) {
       ESP_LOGI(TAG, "Scoreboard picked again: %s back up", ::espn::sport_up_word(was));
-      p.show((uint8_t) was);
+      p.show(::espn::sport_page_of(was));
     }
     return;
   }

@@ -21,7 +21,16 @@ namespace espn {
 // What the Scoreboard has up of the three: 0 the board itself. GAMES, two or
 // four games at once (games_feed.h), goes up in the board's place, so it
 // takes the board's turns and is never in SportTurn.
-enum class SportUp : uint8_t { NONE = 0, F1 = 1, GOLF = 2, UFC = 3, GAMES = 4 };
+enum class SportUp : uint8_t { NONE = 0, F1 = 1, GOLF = 2, UFC = 3, GAMES = 4, NASCAR = 5 };
+
+// The page a sport is drawn on, as gameday-common.yaml counts them.
+inline uint8_t sport_page_of(SportUp s) {
+#if GD_NASCAR
+  if (s == SportUp::NASCAR)
+    s = SportUp::F1;
+#endif
+  return (uint8_t) s;
+}
 
 inline const char *sport_up_word(SportUp s) {
   switch (s) {
@@ -33,6 +42,10 @@ inline const char *sport_up_word(SportUp s) {
       return "UFC";
     case SportUp::GAMES:
       return "the games";
+#if GD_NASCAR
+    case SportUp::NASCAR:
+      return "NASCAR";
+#endif
     default:
       return "the board";
   }
@@ -116,13 +129,16 @@ inline bool sport_by_chips(bool live, bool no_team, bool sport_list) { return li
 // Which of the three goes up: the one up stays while it is still on, else
 // the shortest first (a bout, then a race, then a golf round), so the long
 // one never keeps a short one off the board.
-inline SportUp sport_want(SportUp cur, bool f1, bool golf, bool ufc) {
-  if ((cur == SportUp::F1 && f1) || (cur == SportUp::GOLF && golf) || (cur == SportUp::UFC && ufc))
+inline SportUp sport_want(SportUp cur, bool f1, bool golf, bool ufc, bool nascar = false) {
+  if ((cur == SportUp::F1 && f1) || (cur == SportUp::GOLF && golf) || (cur == SportUp::UFC && ufc) ||
+      (cur == SportUp::NASCAR && nascar))
     return cur;
   if (ufc)
     return SportUp::UFC;
   if (f1)
     return SportUp::F1;
+  if (nascar)
+    return SportUp::NASCAR;
   if (golf)
     return SportUp::GOLF;
   return SportUp::NONE;

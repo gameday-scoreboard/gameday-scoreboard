@@ -486,7 +486,9 @@ struct F1Entry {
   uint8_t order{0};  // ESPN's running order, 0 when it has none yet
   uint8_t grid{0};   // startOrder
   char num[4]{};     // the car's number
+#if GD_NASCAR
   RaceMake make{RaceMake::NONE};
+#endif
   uint32_t rgb{0xFFFFFF};
 };
 
@@ -524,8 +526,9 @@ template<typename TInput> bool parse_f1_order(TInput &input, F1Order &out) {
     e.grid = (uint8_t) (grid > 0 && grid <= 99 ? grid : 0);
     snprintf(e.num, sizeof(e.num), "%s", x["vehicle"]["number"] | "");
     e.rgb = detail::f1_rgb(x["vehicle"]["teamColor"] | (const char *) nullptr);
-    if (kRacingBoards)
-      e.make = race_make(x["vehicle"]["manufacturer"] | "");
+#if GD_NASCAR
+    e.make = race_make(x["vehicle"]["manufacturer"] | "");
+#endif
     o.n++;
   }
   out = o;
@@ -624,7 +627,9 @@ struct F1Car {
   uint32_t rgb{0xFFFFFF};
   uint8_t order{0};
   uint8_t grid{0};
+#if GD_NASCAR
   RaceMake make{RaceMake::NONE};
+#endif
   // From the driver's statistics, when read
   uint32_t stat_ms{0};  // millis() of the last read, 0 for never
   int32_t gap_ms{-1};
@@ -806,8 +811,9 @@ inline bool f1_apply_order(F1Race &r, const F1Order &o, const F1Weekend *w, uint
     c.order = e.order;
     c.grid = e.grid;
     c.rgb = e.rgb;
-    if (kRacingBoards)
-      c.make = e.make;
+#if GD_NASCAR
+    c.make = e.make;
+#endif
     memcpy(c.num, e.num, sizeof(c.num));
     if (c.code[0] == '\0' || strcmp(c.code, c.num) == 0)
       snprintf(c.code, sizeof(c.code), "%s", e.num);
