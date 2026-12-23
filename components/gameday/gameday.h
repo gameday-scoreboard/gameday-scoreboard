@@ -80,6 +80,7 @@
 #include "health.h"
 #include "hook.h"
 #include "leaderboards.h"
+#include "league_prefs.h"
 #include "line_score.h"
 #include "live_scan.h"
 #include "message.h"

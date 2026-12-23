@@ -98,7 +98,7 @@ struct Settings {
     uint16_t second;
     ListOpt opt;
     uint8_t mark{0};
-    uint16_t leagues{0};
+    LeagueMask leagues{0};
   };
   std::vector<List> lists;
   int list{0};
@@ -220,7 +220,7 @@ void load(Settings &s, JsonObjectConst o) {
       uint8_t mark = 0;
       list_mark_token("@c:" + std::string(l["color"] | ""), mark);
       list_mark_token("@i:" + std::string(l["icon"] | ""), mark);
-      uint16_t leagues = 0;
+      LeagueMask leagues = 0;
       for (JsonVariantConst k : l["lg"].as<JsonArrayConst>())
         list_league_token("@lg:" + std::string(k | ""), leagues);
       s.lists.push_back({l["n"].as<const char *>(), mask, opt, mark, leagues});
@@ -768,7 +768,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
     o["icon"] = list_icon_key(l.mark);
     JsonArray lg = o["lg"].to<JsonArray>();
     for (const auto &info : kLeagues)
-      if ((l.leagues >> (uint8_t) info.league) & 1u)
+      if (l.leagues & league_bit(info.league))
         lg.add(info.key);
   }
   doc["list"] = s.list;
@@ -1591,7 +1591,7 @@ void test_list_marks() {
 void test_list_sports() {
   const LeagueMask NFL = league_bit(League::NFL), NBA = league_bit(League::NBA), NHL = league_bit(League::NHL);
   std::vector<ListDef> l = parse_lists("Sunday=nfl:6,nba:6,@lg:nfl,@c:blue,@d:0;Teams=nfl:6;Hockey=@lg:nhl", kFavMax);
-  SCHECK(l.size() == 3 && l[0].teams.size() == 2 && l[0].leagues == NFL, "a sport beside teams: %04x", l[0].leagues);
+  SCHECK(l.size() == 3 && l[0].teams.size() == 2 && l[0].leagues == NFL, "a sport beside teams");
   SCHECK(l[0].opt.days == 1 && list_color(l[0].mark) == 6, "options and look still read beside it");
   SCHECK(l[1].leagues == 0 && list_leagues_text(0).empty(), "a playlist of teams has no sports, no tokens");
   SCHECK(l[2].teams.empty() && l[2].leagues == NHL, "sports alone");

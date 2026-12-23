@@ -2830,13 +2830,12 @@ static void test_league_bits() {
     }
     game_leagues++;
     CHECK(list != 0);
-    CHECK_EQ((uint32_t) list, want);
+    CHECK(list == want);
     CHECK((list_seen & list) == 0);
     list_seen |= list;
   }
-  CHECK_EQ((size_t) __builtin_popcount(scan_seen), kLeagueRowCount);
-  CHECK_EQ((size_t) __builtin_popcount(recap_seen), kLeagueRowCount);
-  CHECK_EQ((size_t) __builtin_popcount(list_seen), game_leagues);
+  CHECK_EQ((size_t) __builtin_popcountll(seen), kLeagueRowCount);
+  CHECK_EQ((size_t) __builtin_popcountll(list_seen), game_leagues);
 }
 
 // The scan clock in the Live modes: when the wait for a live game is over,
