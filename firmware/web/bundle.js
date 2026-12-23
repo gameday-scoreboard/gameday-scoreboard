@@ -1406,7 +1406,11 @@ return x ? x.at : at;
 const byRow = (map, at) => map[at] || (at.startsWith("board/") ? null : map[Object.keys(map).find((k) => rowId(k) === rowId(at))]);
 const rowUp = (x) => !x.r.cards ? x.r.id !== "idea" || !$("#ideasLink").hidden
 : !!x.r.to && !!S && x.away ? true : x.cards.some((c) => !c.hidden);
-const firstRow = (tab) => (LISTS[tab] || []).find((x) => x.page && rowUp(x));
+const firsts = {};
+const firstRow = (tab) => {
+if (S && !(firsts[tab] && rowUp(firsts[tab]))) firsts[tab] = (LISTS[tab] || []).find((x) => x.page && rowUp(x));
+return firsts[tab];
+};
 const openPage = () => {
 if (curRow) return ROWS[curPane + "/" + curRow];
 return wide.matches && $("#list-" + curPane) ? firstRow(curPane) : undefined;

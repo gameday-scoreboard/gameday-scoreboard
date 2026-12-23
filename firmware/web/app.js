@@ -1274,7 +1274,13 @@ const homeColleges = (state) => {
   const byRow = (map, at) => map[at] || (at.startsWith("board/") ? null : map[Object.keys(map).find((k) => rowId(k) === rowId(at))]);
   const rowUp = (x) => !x.r.cards ? x.r.id !== "idea" || !$("#ideasLink").hidden
     : !!x.r.to && !!S && x.away ? true : x.cards.some((c) => !c.hidden);
-  const firstRow = (tab) => (LISTS[tab] || []).find((x) => x.page && rowUp(x));
+  // Picked once the settings are in, and kept while the panel has it: a page
+  // that changed as the rest came in would move under a tap.
+  const firsts = {};
+  const firstRow = (tab) => {
+    if (S && !(firsts[tab] && rowUp(firsts[tab]))) firsts[tab] = (LISTS[tab] || []).find((x) => x.page && rowUp(x));
+    return firsts[tab];
+  };
   // The page on screen: the one opened, or a computer's first one.
   const openPage = () => {
     if (curRow) return ROWS[curPane + "/" + curRow];

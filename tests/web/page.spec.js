@@ -5089,7 +5089,8 @@ test("the board names the page while the panel starts sending its screen", async
   await request.post("/select/Select%20Page/set?option=Weather");
   await expect(page.locator("#pageView")).toHaveText("Showing the weather");
   await expect(page.locator("#mirror")).toBeHidden();
-  await reset(request);  // the panel started copying
+  // The panel started copying. The mock's reset also puts its Scoreboard up.
+  await request.post("/_reset", { data: { picture: true } });
   await expect(page.locator("#mirror")).toBeVisible();
   await expect(page.locator("#pageView")).toBeHidden();
 });
