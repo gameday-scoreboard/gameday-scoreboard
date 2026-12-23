@@ -77,7 +77,7 @@ On iPhone, until a team or a mode is picked, the panel's Board shows **Make it y
 
 If the panel can't join, it says **Can't join**, the network's name and **Check the name and password in the app** for 30 seconds, and the app asks for them again.
 
-On Wi-Fi that's slow to let the panel in, the panel can still finish joining a few seconds after it says **Can't join**. It keeps that network and its password, and tries it first after a drop or a restart, like any network it joins.
+On Wi-Fi that's slow to let the panel in, the panel, a brand new one too, can still finish joining a few seconds after it says **Can't join**. It keeps that network and its password, and tries it first after a drop or a restart, like any network it joins.
 
 :::note[Coming in the next app update]
 When that happens, the app sees the panel join and moves on to it by itself, on iPhone and Android, so you don't type the password again.
