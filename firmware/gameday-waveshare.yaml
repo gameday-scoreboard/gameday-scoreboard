@@ -13,3 +13,7 @@ substitutions:
 packages:
   controller: !include controllers/waveshare.yaml
   common: !include gameday-common.yaml
+
+esphome:
+  build_flags:
+    - "-fstack-usage"
