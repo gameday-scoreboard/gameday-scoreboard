@@ -5,7 +5,7 @@
 const base = require("@playwright/test");
 const { expect } = base;
 
-const PORT = Number(process.env.MOCK_PORT) || 8791;
+const PORT = (Number(process.env.MOCK_PORT) || 8791) + Number(process.env.TEST_PARALLEL_INDEX || 0);
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "X-Frame-Seq, X-Frame-Size" };
 
 // Panels at other addresses: net[ip] is one's line, {down: true} one that
