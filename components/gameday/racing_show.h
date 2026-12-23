@@ -293,7 +293,7 @@ inline void show_car(F1Frame &f, const F1PageIn &in, ShowState &st, uint32_t ms)
     board_fit(name, sizeof(name), r.car[i].code, (f.w - a.w) / 8);
     const int w = f1_text_w(name, F1Font::F16) + 4;
     show_shade(f, 0, 9, w > 52 ? w : 52, 63, 11);
-    f1_text(f, 2, 9, p, ink, F1Font::F32);
+    f1_text(f, 2, 8, p, ink, F1Font::F32);
     f1_text(f, 2, 40, name, ink, F1Font::F16);
     f1_text(f, 2, 56, moved, rgb);
     return;
