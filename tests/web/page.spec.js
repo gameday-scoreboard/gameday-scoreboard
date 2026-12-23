@@ -129,6 +129,10 @@ const staysAs = async (locator, texts, ms) => {
 // open one shows, so a test opens a control's tab before it taps or sees it.
 // A reload stays on the tab, which the address keeps.
 const tab = (page, name) => page.locator(`.tabbar [data-tab="${name}"]`).click();
+// The page saves nothing until it has read the panel's settings, and Add a
+// favorite is off until then. A test whose first tap saves, or that checks what
+// a default also shows, waits here after the page loads.
+const settingsIn = (page) => expect(page.locator("#favAdd")).toBeEnabled();
 // The Device tab's rarely used cards are folded shut; this opens one (by id)
 // unless it is open already.
 const unfold = async (page, id) => {
@@ -1357,6 +1361,7 @@ test("Try it plays the first favorite's celebration, and a no comes back in the 
     game: { s: "NOT_FOUND", l: "nfl" },
   });
   await page.goto("/");
+  await settingsIn(page);
   await tab(page, "display");
   await page.locator("#celebTry").click();
   await expectSet(request, { celebnow: "nhl:25" });
@@ -2192,6 +2197,7 @@ test("Favorites take over switch posts, shows the two-favorites rule, and the ba
   const row = page.locator("#liveCollideRow");
   await reset(request, { mode: 5, live: ["nfl"], live_auto: false });
   await page.goto("/");
+  await settingsIn(page);
   await tab(page, "teams");
   await expect(sw).toHaveAttribute("aria-checked", "false");
   await expect(row).toBeHidden();
@@ -2683,6 +2689,7 @@ for (const [what, state, note] of [
 test("pictures: the note follows Show it, and no other note does", async ({ page, request }) => {
   await reset(request, { msg: "Wings $5", msgevery: 0 });
   await page.goto("/");
+  await settingsIn(page);
   await tab(page, "display");
   const pic = (name, mimeType) => ({ name, mimeType,
     buffer: fs.readFileSync(require("path").join(__dirname, "../fixtures/pictures", name)) });
@@ -3314,6 +3321,7 @@ test("team records during games: at breaks by default, always and never, and old
   const select = page.getByLabel("Team records during games");
   await reset(request);
   await page.goto("/");
+  await settingsIn(page);
   await tab(page, "display");
   await expect(page.getByRole("heading", { name: "Team records" })).toBeVisible();
   await expect(select).toHaveValue("breaks");
@@ -3702,6 +3710,7 @@ test("the panel picker posts the new layout", async ({ page, request }) => {
 test("a panel size the panel never got doesn't say it's restarting, and can be picked again", async ({ page, request }) => {
   await reset(request, { panels: 2 }, ["set"]);
   await page.goto("/");
+  await settingsIn(page);
   await tab(page, "device");
   await unfold(page, "#matrixCard");
   await toastLog(page);
@@ -3853,6 +3862,7 @@ test("a Panel size change the panel didn't save says so and can be made again", 
 test("a Panel size change the panel restarted without says so after the reload", async ({ page, request }) => {
   await reset(request, { panels: 2, rows: 1 }, ["nosave_restart"]);
   await page.goto("/");
+  await settingsIn(page);
   await tab(page, "device");
   await unfold(page, "#matrixCard");
   await page.getByRole("button", { name: "128x128", exact: true }).click();
@@ -5519,6 +5529,7 @@ test("Import of this panel's own backup with Serpentine on waits out the restart
                 buffer: Buffer.from(JSON.stringify({ schema: 1, name: "gameday-2f6a70", panels: 2, rows: 2, serpentine: true })) };
   await reset(request, { panels: 2, rows: 2 }, ["nosave"]);
   await page.goto("/");
+  await settingsIn(page);
   await tab(page, "device");
   await unfold(page, "#setupCard");
   await expect(page.locator("#backup")).toBeVisible();
@@ -5543,6 +5554,7 @@ test("Import of this panel's own backup with Serpentine on waits out the restart
 test("Import of another panel's backup keeps this panel's Serpentine and names it", async ({ page, request }) => {
   await reset(request, { panels: 2, rows: 2 });
   await page.goto("/");
+  await settingsIn(page);
   await tab(page, "device");
   await unfold(page, "#setupCard");
   await expect(page.locator("#backup")).toBeVisible();
@@ -5806,6 +5818,7 @@ test("a Panel on tap the panel never gets goes back", async ({ page, request }) 
 test("a mode tap says the mode's name alone", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
+  await settingsIn(page);
   await page.locator('#modes button[data-mode="5"]').click();
   await expect(page.locator("#toast")).toHaveText("Live games");
 });
@@ -5922,6 +5935,7 @@ for (const { id, on, card, state, was, pick, sent } of [
   test(`${id}: a choice the panel never got goes back, and the same one again is sent`, async ({ page, request }) => {
     await reset(request, state, ["set"]);
     await page.goto("/");
+    await settingsIn(page);
     await tab(page, on);
     if (card) await unfold(page, card);
     const box = page.locator(id);
@@ -6089,6 +6103,7 @@ for (const [key, row] of Object.entries(SWITCHES)) {
     await reset(request, row.state);
     if (row.page) await request.post("/select/Select%20Page/set?option=" + encodeURIComponent(row.page));
     await page.goto("/");
+    await settingsIn(page);
     await tab(page, row.tab);
     if (row.unfold) await unfold(page, row.unfold);
     // The tab's own copy: a page's switch is under Showing on Home too
@@ -7138,6 +7153,7 @@ test("setup's leagues and night times the panel never got go back to the panel's
   const night = { night: true, nightstart: "23:00", nightend: "07:00" };
   await reset(request, night);
   await page.goto("/");
+  await settingsIn(page);
   await tab(page, "device");
   await unfold(page, "#setupCard");
   await page.locator("#wizRun").click();
@@ -7166,6 +7182,7 @@ test("setup's Night brightness the panel never got goes back to the panel's", as
   const night = { night: true, nightstart: "23:00", nightend: "07:00", nightlevel: 16 };
   await reset(request, night);
   await page.goto("/");
+  await settingsIn(page);
   await tab(page, "device");
   await unfold(page, "#setupCard");
   await page.locator("#wizRun").click();
@@ -7303,6 +7320,7 @@ test("After the final shows a time the list doesn't offer as its own choice, in 
 test("a setup question whose answer the panel never got goes back to the panel's", async ({ page, request }) => {
   await reset(request, {}, ["set"]);
   await page.goto("/");
+  await settingsIn(page);
   await tab(page, "device");
   await unfold(page, "#setupCard");
   await page.locator("#wizRun").click();
@@ -7330,6 +7348,7 @@ for (const { was, state, cards, pick, sent, says, left } of [
     await reset(request, { mode: 4, favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}], next: COWBOYS_NEXT, ...state });
     if (cards) await request.post("/gameday/set?cards=" + encodeURIComponent(cards));
     await page.goto("/");
+    await settingsIn(page);
     await tab(page, "device");
     await unfold(page, "#setupCard");
     await page.locator("#wizRun").click();
@@ -7349,6 +7368,7 @@ test("setup run again on Clock and scores: going past it to My teams still bring
   await reset(request, { mode: 4, favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}], next: COWBOYS_NEXT });
   await request.post("/gameday/set?cards=clock:1,next:0");
   await page.goto("/");
+  await settingsIn(page);
   await tab(page, "device");
   await unfold(page, "#setupCard");
   await page.locator("#wizRun").click();
@@ -7364,6 +7384,7 @@ test("setup run again: the setup the panel already has leaves the cards picked o
   await reset(request, { mode: 5, favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}], next: COWBOYS_NEXT });
   await request.post("/gameday/set?cards=clock:1,next:0");
   await page.goto("/");
+  await settingsIn(page);
   await tab(page, "device");
   await unfold(page, "#setupCard");
   await page.locator("#wizRun").click();
@@ -7816,6 +7837,7 @@ test("setup asks where the panel is: a tap names it, a typed name goes with Next
 test("setup run again shows the panel's name filled in and Skip keeps it", async ({ page, request }) => {
   await reset(request, { nick: "Office" });
   await page.goto("/");
+  await settingsIn(page);
   await tab(page, "device");
   await unfold(page, "#setupCard");
   await page.locator("#wizRun").click();
