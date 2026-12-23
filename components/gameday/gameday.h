@@ -2401,6 +2401,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // live-game modes: scan the day's games first, then follow one
     bool need_scan{false};
     bool rotate{false};  // the scan is the Switch every look, not a kickoff or a game that ended
+    bool scan_lost{false};  // the scan looks for a game in place of one ESPN stopped serving
     // Switch every under a minute: live is the last scan's list (rot_.list)
     // and no league is read; the pick moves to another of its games.
     bool scan_cached{false};
@@ -3245,7 +3246,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     int64_t action_epoch{0};  // the last poll that found the game at its action, 0 = none
     uint32_t side_ms{0};      // the last poll while another favorite had the board
     uint8_t side_fails{0};    // those polls failed in a row (poll_timing.h, side_poll_wait_ms)
+    uint8_t poll_fails{0};    // this game's polls failed in a row, with the board or without it
+    bool gone{false};         // ESPN didn't serve this game and the team was read again for it, once
     bool solo{false};         // a button-only team (playlists.h): plays only while its button is in use
+    // The next read is a short retry, not the six-hour refresh. A team read
+    // that worked with a game read that failed leaves a schedule but no game
+    // for it. Nothing else reads that game again (side polls skip a favorite
+    // with no game, and the board's own poll needs it locked), so it counts
+    // as missing too.
+    bool missing() const {
+      return !this->sched.valid || this->stale ||
+             (!this->sched.event_id.empty() && this->game.event_id != this->sched.event_id);
+    }
   };
   // A button-only entry that isn't the one in use: no favorite anywhere.
   bool fav_off_(const FavEntry &e) const { return e.solo && this->held_fav_() != (int) e.slot - 1; }
@@ -3302,6 +3314,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   int fav_pinned_{-1};
   bool fav_locked_{false};
   uint32_t fav_poll_ms_{0};
+  bool fav_polled_last_{false};  // the board's poll went after the last team read (team_read_first)
   void rebuild_favorites_(bool keep_cards);
   ::espn::FavRules fav_rules_() const;
   std::vector<::espn::FavGame> fav_games_() const;
