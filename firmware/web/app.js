@@ -492,7 +492,7 @@ const homeColleges = (state) => {
         <div class="ctl" id="fxPickRow" hidden><label for="fxPick">Effect playlist</label><select id="fxPick"></select></div>
       </div>
       <div id="fxLists">
-      <div class="sub">Playlists</div>
+      <h4 class="sub">Playlists</h4>
       <p class="hint">Effects the panel steps through on its Effects page, each for as long as you pick. Changing the effect by hand stops the playlist.</p>
       <div id="fxListCtls"></div>
       <div class="actions" id="fxListActions"><button class="btn" id="fxListAdd">New effect playlist</button></div>
@@ -544,7 +544,7 @@ const homeColleges = (state) => {
       <div class="ctl"><label for="ufcCards">Fight cards<small>The bouts the UFC page shows on every card.</small></label><select id="ufcCards">
         <option value="main">Main event</option><option value="maincard">Main card</option><option value="all">Whole card</option><option value="off">Off</option>
       </select></div>
-      <div class="sub">Fighters</div>
+      <h4 class="sub">Fighters</h4>
       <p class="hint">A fighter you follow shows wherever their bout is on the card, with Fight cards off too.</p>
       <div id="ufcMine"></div>
       <input type="search" id="ufcQ" class="field" maxlength="40" placeholder="Search fighters" aria-label="Search fighters" autocomplete="off" spellcheck="false">
@@ -596,7 +596,7 @@ const homeColleges = (state) => {
     others: `
       <div class="ctl" id="pansRow" hidden><label>Your panels<small id="pansHint"></small></label><button class="btn" id="pansOpen" aria-haspopup="dialog">Show</button></div>
       <div id="teamCard" hidden>
-      <div class="sub">Team up</div>
+      <h4 class="sub">Team up</h4>
       <p class="hint">Got two or more Game Day panels on this Wi-Fi? They can work as a team. Turn it on at each one.</p>
       <div class="ctl"><label for="teamUp">Together, they<small>Split the games: no two show the same live game. Same games: each picks as it would alone. Either way, a touchdown, home run, goal or win of a favorite runs from one to the next.</small></label><select id="teamUp">
         <option value="off">Off</option><option value="split">Split the games</option><option value="same">Same games</option>
@@ -4883,7 +4883,7 @@ ${NOW.show}
       <p class="hint" data-kind></p>
       <label class="fl">Name<input class="field" maxlength="31" data-n></label>
       <div class="actions"><button class="btn primary" data-play>Show now</button></div>
-      <div data-rules${rules.length ? "" : " hidden"}><div class="sub">When it plays</div>${rules.map((x) => `<div class="ctl"><label>${x.name}<small>${x.hint}</small></label><button class="sw" role="switch" data-r${x.bit} aria-label="${x.name}"></button></div>`
+      <div data-rules${rules.length ? "" : " hidden"}><h4 class="sub">When it plays</h4>${rules.map((x) => `<div class="ctl"><label>${x.name}<small>${x.hint}</small></label><button class="sw" role="switch" data-r${x.bit} aria-label="${x.name}"></button></div>`
         + (x.bit === 16 ? `<div class="ctl" data-drow><label>Date</label><span><select data-m aria-label="Month"></select> <select data-d aria-label="Day"></select></span></div>` : "")).join("")}
       <p class="hint" data-none>Not playing: it comes up only when you tap Show now.</p></div>
       <div class="actions"><button class="btn danger" data-del>Delete</button></div>`);
@@ -6654,7 +6654,7 @@ ${NOW.show}
     both: () => (S.collide ? "Take turns" : "Higher one"),
     final: () => waitWords(S.release || 30),
     then: () => ({ scoreboard: "Scoreboard", off: "Off", clock: "Clock", smartboard: "Smart board", effects: "Effects", flights: "Flights", weather: "Weather" }[S.after || "scoreboard"]),
-    turns: () => (S.cards ? S.cards.filter((c) => c.on).length + " on" : ""),
+    turns: () => (S.cards ? cardsUp().length + " on" : ""),
     rotate: () => (S.rot ? "Playing" : "Off"),
     message: () => (S.msg || S.msgurl ? (S.cards && !cardOn("message") ? "Off" : "On") : "Not set"),
     pictures: () => { const n = libOn() ? (L.items || []).length : (S.pics || []).length; return n ? String(n) : "None yet"; },

@@ -14,6 +14,7 @@ const goTo = (page, place) => page.evaluate((h) => {
 // The page that a control's section is on, when it isn't the one showing.
 // A row the page hides is left alone, once its section is open. waits: a
 // control drawn after the panel's first answer gets a moment to be there.
+const byRole = (locator) => /internal:role=/.test(locator._selector);
 const reach = async (locator, waits = 0) => {
   const page = locator.page();
   const where = () => locator.evaluateAll(([n]) => {
@@ -27,15 +28,21 @@ const reach = async (locator, waits = 0) => {
     if (pane) return pane.hidden ? place : "";
     return n.closest("#nowCol") && !document.querySelector("#nowCol").offsetParent ? "home" : "";
   }).catch(() => null);
-  // A role or a link isn't there while its section is shut, so the card that
-  // the locator starts from ("#flCard") says where to go.
-  const card = (String(locator).match(/locator\('(#[\w-]+)/) || [])[1];
-  if (card && !(await locator.count())) {
-    const at = await page.locator(card).evaluateAll(([n]) => {
-      const sec = n && n.closest(".sec");
-      return sec && !sec.hidden && (sec.querySelector(".cbody").hidden || n.closest(".pane").hidden) ? n.closest(".pane").dataset.place + "/" + sec.dataset.sec : "";
-    }).catch(() => "");
-    if (at) await goTo(page, at);
+  // A role isn't there while its section is shut: look for it among what's
+  // hidden too, or go by the card the locator starts from ("#flCard").
+  if (byRole(locator) && !(await locator.count())) {
+    const sel = locator._selector;
+    const card = (sel.match(/^#[\w-]+/) || [])[0];
+    for (const l of [page.locator(sel.replace(/internal:role=(\w+)/g, "internal:role=$1[include-hidden=true]")), card && page.locator(card)]) {
+      const at = l && await l.evaluateAll(([n]) => {
+        const sec = n && n.closest(".sec");
+        const pane = n && n.closest(".pane");
+        if (!sec && pane && pane.hidden) return pane.dataset.place;
+        if (!sec || sec.hidden) return "";
+        return sec.querySelector(".cbody").hidden || pane.hidden ? pane.dataset.place + "/" + sec.dataset.sec : "";
+      }).catch(() => "");
+      if (at) { await goTo(page, at); break; }
+    }
   }
   let to = await where();
   for (const end = Date.now() + waits; to === null && Date.now() < end; to = await where()) await page.waitForTimeout(50);
@@ -84,8 +91,19 @@ const test = base.test.extend({
 });
 // The checks on what shows go there first too, hidden rows included: a row
 // that's gone has to be gone from its open section.
-const shows = (name) => async function (locator, ...args) {
-  const own = args.length && typeof args[args.length - 1] === "object" && !(args[args.length - 1] instanceof RegExp) ? args.pop() : {};
+const plain = (o) => !!o && Object.getPrototypeOf(o) === Object.prototype;
+const shows = (name, roles) => async function (locator, ...args) {
+  const own = args.length && plain(args[args.length - 1]) ? args.pop() : {};
+  // What a row says can be read while it's shut, unless it's found by its role
+  if (roles && !(locator._selector && byRole(locator))) {
+    const e = base.expect(locator);
+    try {
+      await (this.isNot ? e.not : e)[name](...args, own);
+      return { pass: !this.isNot, message: () => "" };
+    } catch (err) {
+      return { pass: this.isNot, message: () => err.message };
+    }
+  }
   const end = Date.now() + (own.timeout || 5000);
   for (;;) {
     await reach(locator);
@@ -98,7 +116,8 @@ const shows = (name) => async function (locator, ...args) {
     }
   }
 };
-const expect = base.expect.extend(Object.fromEntries(["toBeVisible", "toBeHidden", "toBeFocused", "toBeInViewport", "toHaveCSS", "toBeEnabled"].map((n) => [n, shows(n)])));
+const expect = base.expect.extend(Object.fromEntries(["toBeVisible", "toBeHidden", "toBeFocused", "toBeInViewport", "toHaveCSS", "toBeEnabled"].map((n) => [n, shows(n)])
+  .concat(["toHaveText", "toContainText", "toHaveCount", "toHaveValue", "toHaveAttribute", "toBeChecked", "toBeDisabled"].map((n) => [n, shows(n, true)]))));
 
 module.exports = {
   test, expect, open, goTo,

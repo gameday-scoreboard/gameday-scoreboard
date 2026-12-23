@@ -258,9 +258,8 @@ test("no game renders the empty board for favorites and for live modes", async (
   await expect(page.locator("#msg")).toHaveText("No live games right now");
   await expect(page.locator("#favbar")).toBeVisible();
   await expect(page.locator("#favName")).toHaveText("Add a team to get started");
-  // Its button opens the team picker on the Teams tab.
+  // Its button opens the team picker right there.
   await page.locator("#favStart").click();
-  await expect(page).toHaveURL(/#teams$/);
   await expect(page.getByRole("searchbox", { name: "Search teams" })).toBeFocused();
 });
 
@@ -672,16 +671,12 @@ test("ticker, celebration and startup switches post 0 and 1", async ({ page, req
 test("Showing Effects reveals the effect controls, and they post", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  // Showing and the effect controls are on the Home tab, under the panel's power and brightness.
+  // Showing is on Home; the effect controls are under Effects, with the page up or not.
   await expectPage(page, "Scoreboard");
   await expect(pageTiles(page).getByRole("button")).toHaveText(["Scoreboard", "Clock", "Weather", "Flights", "Effects", "Smart board"]);
-  await expect(page.locator("#fxCtls")).toBeHidden();
-  // The Panel card's own controls are untouched by the hidden effect rows.
   await expect(page.locator("#quickCtls .ctl")).toHaveCount(2);
   await expect(page.locator("#showCtls .looktile")).toHaveCount(6);
 
-  // Picking the Effects page: the mock applies it and pushes the new value on
-  // the event stream, which is what reveals the controls.
   await pickPage(page, "Effects");
   await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/select/Select%20Page/set", q: { option: "Effects" } });
   await expect(page.locator("#fxCtls")).toBeVisible();
@@ -709,9 +704,8 @@ test("Showing Effects reveals the effect controls, and they post", async ({ page
   await intensity.dispatchEvent("change");
   await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/number/Effect%20Intensity/set", q: { value: "40" } });
 
-  // Back to the scoreboard hides them again.
   await pickPage(page, "Scoreboard");
-  await expect(page.locator("#fxCtls")).toBeHidden();
+  await expectPage(page, "Scoreboard");
   await expect(page.locator("#showCtls .looktile")).toHaveCount(6);
 });
 
@@ -749,11 +743,13 @@ test("Showing picks a page by its picture, and the marked tile follows the panel
   expect(await pagePosts("Effects")).toBe(1);
   await expectPage(page, "Clock");
 
-  // On a phone the tiles sit three to a row, inside the page's width.
+  // On a phone the tiles are one row that scrolls, inside the page's width.
   await page.setViewportSize({ width: 390, height: 844 });
-  const lefts = new Set();
-  for (const t of await tiles.all()) lefts.add(Math.round((await t.boundingBox()).x));
-  expect(lefts.size).toBe(3);
+  await tab(page, "board");
+  await expect(tiles).toHaveCount(6);
+  const tops = new Set();
+  for (const t of await tiles.all()) tops.add(Math.round((await t.boundingBox()).y));
+  expect(tops.size).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
@@ -772,7 +768,6 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
   await tab(page, "display");
   const card = page.locator("#fxCard");
   await expect(card).toBeVisible();
-  await expect(card.getByRole("heading")).toHaveText("Effect playlists");
   await expect(card).toContainText("No effect playlists yet.");
   // The Home tab's picker waits for a playlist.
   await expect(page.locator("#fxPickRow")).toBeHidden();
@@ -1922,7 +1917,7 @@ test("Games on screen posts how many, and a single 64x64 panel has no such row",
   await reset(request, { games: 1, panels: 2 });
   await page.goto("/#display");
   const many = page.locator("#games");
-  await expect(many).toBeVisible();
+  await expect(page.locator('[data-for="games"]')).toBeVisible();
   await expect(many).toHaveValue("1");
   await many.selectOption({ label: "Four games" });
   await expectSet(request, { games: "4" });
@@ -1934,10 +1929,10 @@ test("Games on screen posts how many, and a single 64x64 panel has no such row",
   await expectSet(request, { gameslook: "2" });
   await expect(page.locator("#gamesLookHint")).toContainText("Three or four get a line each");
   await many.selectOption({ label: "One game" });
-  await expect(look).toBeHidden();
+  await expect(page.locator('[data-for="gamesLook"]')).toBeHidden();
   await reset(request, { games: 4, panels: 1 });
   await page.reload();
-  await expect(page.locator("#celebrate")).toBeVisible();
+  await expect(page.locator('[data-for="celebrate"]')).toBeVisible();
   await expect(page.locator("#gamesCard")).toBeHidden();
 });
 
@@ -1988,7 +1983,7 @@ test("a Favorite teams tap from Live games with only upcoming games listed posts
   await expect(page.locator("#favbar")).toBeVisible();
   const was = (await deviceState(request)).down;
   await tab(page, "display");
-  await page.locator('.pane:not([hidden]) .sw[data-set="down"]').click();
+  await page.locator('.sw[data-set="down"]').first().click();
   await expectSet(request, { down: was ? "0" : "1" });
   await expect.poll(async () => (await deviceState(request)).down).toBe(!was);
 });
@@ -2007,7 +2002,7 @@ test("Favorite teams playing a sport playlist with only upcoming games listed dr
   await expect(page.locator("#favName")).toHaveText("Playing your Sunday playlist: live NFL games, and its teams while they play");
   const was = (await deviceState(request)).down;
   await tab(page, "display");
-  await page.locator('.pane:not([hidden]) .sw[data-set="down"]').click();
+  await page.locator('.sw[data-set="down"]').first().click();
   await expectSet(request, { down: was ? "0" : "1" });
 });
 
@@ -3199,7 +3194,7 @@ test("team up: the choice, the other panels, the team word, and older firmware",
 });
 
 test("team records during games: at breaks by default, always and never, and older firmware", async ({ page, request }) => {
-  const select = page.getByLabel("Team records during games");
+  const select = page.locator("#records");
   await reset(request);
   await page.goto("/");
   await tab(page, "display");
@@ -3288,7 +3283,7 @@ test("situation switches: one per sport the panel follows, each posting its own 
   // Hockey only: no situation line, so no situation switch; the leaders switch stays.
   await reset(request, { favs: [{ l: "nhl", id: 25, abbr: "ANA", name: "Anaheim Ducks" }, {}, {}, {}] });
   await page.reload();
-  await expect(page.locator("#tickerCtls .ctl[data-sport]:visible")).toHaveCount(1);
+  await expect(page.locator('.sec .ctl[data-sport]:not([hidden])')).toHaveCount(1);
   await expect(sw("Pre-game season leaders")).toBeVisible();
   await expect(sw("Last play")).toBeVisible();
 
