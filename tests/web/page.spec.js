@@ -1944,7 +1944,7 @@ test("Games on screen posts how many, and a single 64x64 panel has no such row",
   await expect(look).toHaveValue("0");
   await look.selectOption({ label: "Every field" });
   await expectSet(request, { gameslook: "2" });
-  await expect(page.locator("#gamesLookHint")).toContainText("own field");
+  await expect(page.locator("#gamesLookHint")).toContainText("Three or four get a line each");
   await many.selectOption({ label: "One game" });
   await expect(look).toBeHidden();
   await reset(request, { games: 4, panels: 1 });
