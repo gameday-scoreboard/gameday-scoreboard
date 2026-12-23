@@ -6062,6 +6062,7 @@ void GamedayComponent::start_job_() {
         const bool lost = ::espn::scan_for_gone_game(this->force_schedule_, gone, this->misses_);
         if (lost)
           this->force_schedule_ = false;
+        j.scan_lost = lost;
         j.need_scan = !this->schedule_.valid || rotate || ended || this->live_none_ || take_due || lost;
         j.rotate = rotate;
         // A switch that reads every league: timed for the next one's lead.
@@ -6745,7 +6746,10 @@ void GamedayComponent::apply_job_() {
     if (j.want_finals && !part)
       this->recap_absorb_(j, (int64_t) this->time_->timestamp_now());
     // A switch from the kept list read nothing, so it says nothing about ESPN.
-    if (!j.scan_cached)
+    // A look in place of a game ESPN stopped serving keeps the run of failures
+    // until the game it picks reads: that one may not be served either, and
+    // the next look then waits longer (gone_game_waits).
+    if (!j.scan_cached && !j.scan_lost)
       this->clear_backoff_();
     // Favorites take over: when to scan for the next favorite's kickoff. The
     // pick below says again whether a favorite has the board.
@@ -6816,6 +6820,7 @@ void GamedayComponent::apply_job_() {
       pick.clear();
     }
     if (pick.empty()) {
+      this->clear_backoff_();  // no game to try after that look, so its run ends here
       // A failed scan took the retry above, so this kickoff covers every
       // league the mode reads.
       this->live_rescan_ms_ = ::espn::no_live_rescan_ms((int64_t) this->time_->timestamp_now(), j.next_kickoff,
@@ -7079,8 +7084,10 @@ void GamedayComponent::apply_job_() {
         this->gone_event_ = this->schedule_.event_id;
       this->cache_unconfirmed_ = false;
       this->force_schedule_ = true;
-      this->schedule_next_(0);
-      return;
+      if (!::espn::gone_game_waits(this->live_mode_() && !this->live_fallback_, this->misses_)) {
+        this->schedule_next_(0);
+        return;
+      }
     }
     this->emit_({});
     this->schedule_next_(this->back_off_());

@@ -732,6 +732,14 @@ void test_gone_game_is_let_go() {
   // polls ask only once.
   SCHECK(std::regex_search(src, std::regex(R"(if \(!j\.scan_ok && j\.live\.empty\(\)\) \{[^}]*gone_event_[^}]*force_schedule_ = true;)")),
          "%s: a failed scan forgets that ESPN stopped serving the board's game", kSource);
+  // That look waits out the back-off, and one that worked doesn't end the run
+  // of failures: with two games listed that ESPN won't serve, the panel would
+  // read every league nonstop.
+  const std::string apply = function_body(src, "void GamedayComponent::apply_job_(");
+  SCHECK(std::regex_search(apply, std::regex(R"(if \(!::espn::gone_game_waits\([^{;]*this->misses_\)\) \{\s*this->schedule_next_\(0\);\s*return;\s*\}\s*\}\s*this->emit_\(\{\}\);\s*this->schedule_next_\(this->back_off_\(\)\);)")),
+         "%s: a look for another game doesn't wait out the back-off", kSource);
+  SCHECK(std::regex_search(apply, std::regex(R"(if \(!j\.scan_cached && !j\.scan_lost\)\s*this->clear_backoff_\(\);)")),
+         "%s: a look for another game starts the back-off over", kSource);
 }
 
 int main() {

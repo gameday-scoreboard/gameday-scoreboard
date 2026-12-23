@@ -165,6 +165,13 @@ inline bool team_read_first(uint8_t streak) { return streak % 2 == 1 && streak <
 // hiccup.
 inline bool scan_for_gone_game(bool asked, bool gone, uint8_t misses) { return asked && gone && misses >= 2; }
 
+// ESPN doesn't serve the game on the board, and it is read again: wait out
+// the back-off first? In Live games from the second failed read in a row,
+// since the next read is then a look through every league. That look can
+// name another game ESPN won't serve, and only a game that reads ends the
+// run, so without the wait the panel would go round all the leagues nonstop.
+inline bool gone_game_waits(bool live, uint8_t misses) { return live && misses >= 2; }
+
 // Whether a soccer cup job (one cup's team read, then the game poll when the
 // pick moved) must back off. A poll is the job's last read, so its result
 // decides. Without one, a failed or refused cup read backs off.

@@ -7184,6 +7184,87 @@ static void test_scan_for_gone_game() {
   CHECK(!scan_for_gone_game(false, true, 9));   // looked already, and it is still the one listed
 }
 
+// The first failed poll of a game asks for it once more at once; a look
+// through every league always waits.
+static void test_gone_game_waits() {
+  CHECK(!gone_game_waits(true, 1));
+  CHECK(gone_game_waits(true, 2));
+  CHECK(gone_game_waits(true, 255));
+  CHECK(!gone_game_waits(false, 9));  // Favorite teams and My team read one team, once per game
+  // Whatever the count, a look never comes without a wait before it.
+  for (int m = 0; m < 256; m++)
+    CHECK(!scan_for_gone_game(true, true, (uint8_t) m) || gone_game_waits(true, (uint8_t) m));
+}
+
+// Live games with every listed game a 404 and every look answered, in the
+// order start_job_ and apply_job_ take the steps. Returns the looks started
+// in `minutes`, and the shortest time between two of them.
+static int gone_looks(int listed, bool best, int minutes, uint8_t misses, uint32_t *shortest) {
+  LiveList live;
+  for (int i = 0; i < listed; i++) {
+    LiveGame g;
+    g.event_id = std::to_string(401910011 + i);
+    g.away_id = 10 + i;
+    g.home_id = 100 + i;
+    live.push_back(g);
+  }
+  std::string board = live[0].event_id, gone;
+  GameSnapshot card;
+  card.valid = true;
+  card.state = GameState::IN;
+  Backoff b;
+  bool asked = false;
+  uint32_t t = 0, last = 0, rnd = 1;
+  int looks = 0;
+  *shortest = UINT32_MAX;
+  while (t < (uint32_t) minutes * 60 * 1000) {
+    rnd = rnd * 1103515245u + 12345u;
+    if (scan_for_gone_game(asked, gone == board, misses)) {
+      asked = false;
+      if (looks++ > 0 && t - last < *shortest)
+        *shortest = t - last;
+      last = t;
+      t += 1000;  // the leagues answer; the run of failures stays
+      std::vector<size_t> pick;
+      for (size_t i = 0; i < live.size(); i++)
+        if (live[i].event_id != board)
+          pick.push_back(i);
+      if (pick.empty())
+        pick.push_back(0);
+      const LiveGame &g = live[best ? best_live_game(live, board, false) : pick[(rnd >> 16) % pick.size()]];
+      if (!keep_on_rescan(card, board, 1, true, g.event_id, 1)) {
+        board = g.event_id;
+        card = GameSnapshot{};
+      }
+      continue;
+    }
+    t += 200;  // the game's own read: 404
+    misses = miss_count_after(misses);
+    if (reread_team_after_poll(false, true, false, gone == board)) {
+      gone = board;
+      asked = true;
+      if (!gone_game_waits(true, misses))
+        continue;
+    }
+    t += b.fail(false, 0, rnd >> 16);
+  }
+  return looks;
+}
+
+static void test_two_gone_games_back_off() {
+  uint32_t shortest = 0;
+  for (int listed : {2, 5}) {
+    for (uint8_t misses : {0, 2, 254}) {
+      int looks = gone_looks(listed, false, 60, misses, &shortest);
+      CHECK(looks >= 2);  // it does keep looking
+      CHECK(looks <= 16);
+      CHECK(shortest >= kBackoffBaseMs / 2);
+    }
+  }
+  CHECK_EQ(gone_looks(1, false, 60, 0, &shortest), 1);  // the only game listed: one look, then its own polls
+  CHECK_EQ(gone_looks(2, true, 60, 0, &shortest), 1);   // Pick the best game stays on the best one
+}
+
 // What a failed game poll says about the game (poll_says_gone): ESPN not
 // serving it under its id, or a reply the network cut short.
 static void test_poll_says_gone() {
@@ -14300,6 +14381,8 @@ int main() {
   test_reread_fav_after_poll();
   test_team_read_first();
   test_scan_for_gone_game();
+  test_gone_game_waits();
+  test_two_gone_games_back_off();
   test_poll_says_gone();
   test_auto_update();
   test_update_nudge();
