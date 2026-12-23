@@ -7196,7 +7196,7 @@ test("setup opens by itself on a panel not set up yet, and from Run setup after 
   await expect(page.locator(".wizcard b")).toHaveText(["Quick start", "Make it yours"]);
   await expect(page.locator(".wizcard .wiztime")).toHaveText(["About 1 minute", "About 3 minutes"]);
   await expect(page.locator("#wizBody .hint")).toHaveText(
-    "Either way, everything can be changed later, and this setup can be run again from Setup on the Device tab.");
+    "Either way, everything can be changed later, and this setup can be run again from Setup under Panel.");
   // Skip setup on Welcome closes it and sends nothing.
   await page.locator("#wizSkip").click();
   await expect(page.locator("#wiz")).toBeHidden();

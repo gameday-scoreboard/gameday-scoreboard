@@ -8347,7 +8347,7 @@ ${NOW.show}
         card("quick", "Quick start", "About 1 minute", "Name the panel, find your home teams, pick what it's for, and you're watching.");
         card("yours", "Make it yours", "About 3 minutes", "A few questions about what you watch and what the panel does between games, so it's tuned to you from the start.");
         body.appendChild(paths);
-        body.appendChild(el("p", "hint", "Either way, everything can be changed later, and this setup can be run again from Setup on the Device tab."));
+        body.appendChild(el("p", "hint", "Either way, everything can be changed later, and this setup can be run again from Setup under Panel."));
       },
     },
     // A panel built at home: which panels it drives. Nothing is picked to
