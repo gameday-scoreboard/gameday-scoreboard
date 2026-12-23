@@ -136,7 +136,7 @@ On iPhone and Android, when the panel you're looking at loses its Wi-Fi and is c
 2. If the password stopped working, it asks for the **Password for** your network, with **Use a different network** under it. If the network isn't in range, it lists the networks the panel can see, under **Home isn't in range. Got new Wi-Fi? Pick it here.** If the router was only off, you don't need to do anything: the panel rejoins by itself.
 3. It says **Joining** the network, then **Den is back on Home** with **Done**. If the password was wrong it says **Didn't join Home** and **Check the password.**, and you can type it again.
 
-**Fix** follows the step the panel is on, so it moves on when the panel does, though its words aren't the same as the panel's: the panel itself says **Lost Wi-Fi** or **Can't join**. A panel on older firmware opens Bluetooth setup from **Fix** instead, as before.
+**Fix** follows the step the panel is on, so it moves on when the panel does, and says it in the same words. A panel on older firmware opens Bluetooth setup from **Fix** instead, as before.
 
 In the panel list, a saved panel that lost its Wi-Fi stays in its place with a red **Can't reach Wi-Fi** line and a **Fix** button. On iPhone, the strip at the top of the Board also says **Can't reach Wi-Fi. Tap to fix it.**, which opens the same **Fix**.
 
@@ -562,12 +562,12 @@ The phone has to be on the same Wi-Fi network as the panel, or on a network your
 
 ## The QR code on the panel
 
-The QR code the panel shows during setup and on a Wi-Fi that wants a sign-in opens `https://app.gameday-scoreboard.com/setup`. On **Lost Wi-Fi** the link also names the panel, by the six characters at the end of its name, like `https://app.gameday-scoreboard.com/w2f6a70`. On an iPhone, point the Camera at it. It opens the Game Day app if you have it installed, and the setup page in your browser if you don't.
+The QR code the panel shows during setup and on a Wi-Fi that wants a sign-in opens `https://app.gameday-scoreboard.com/setup`. After the top button is pressed on a panel that lost its Wi-Fi (**Got it!**), the link also names the panel, by the six characters at the end of its name, like `https://app.gameday-scoreboard.com/w2f6a70`. On an iPhone, point the Camera at it. It opens the Game Day app if you have it installed, and the setup page in your browser if you don't.
 
-The **Lost Wi-Fi** code is the exception. On a phone without the app, it opens a page for getting that panel back on Wi-Fi instead of the setup page. It has three steps: press the top button, connect your phone to the panel, and pick your Wi-Fi. The app store buttons are under the steps.
+The code on **Got it!** is the exception. On a phone without the app, it opens a page for getting that panel back on Wi-Fi instead of the setup page. It has three steps: press the top button, connect your phone to the panel, and pick your Wi-Fi. The app store buttons are under the steps.
 
 :::note[Coming in the next app update]
-On iPhone, the QR code on **Lost Wi-Fi** opens the app on that panel and goes straight to **Fix** once your phone hears the panel over Bluetooth, even on a phone that never saved it. See [A panel that lost its Wi-Fi](#a-panel-that-lost-its-wi-fi).
+On iPhone, the QR code on **Got it!** opens the app on that panel and goes straight to **Fix** once your phone hears the panel over Bluetooth, even on a phone that never saved it. See [A panel that lost its Wi-Fi](#a-panel-that-lost-its-wi-fi).
 :::
 
 Once the panel is on your Wi-Fi, its QR code opens the panel's own device page instead: right after setup on the hotspot page, and whenever you hold the top button for about 1.5 seconds. Your phone has to be on the same Wi-Fi.

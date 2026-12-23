@@ -216,10 +216,12 @@ inline bool boot_hold(bool board_ready, uint32_t since_ms, uint32_t now_ms) {
 
 // The boot screen's turns (boot_qr_cycle in firmware/pages/boot.yaml): a
 // state's own text for 5 s, the QR for 8 s, then an extra 5 s turn when the
-// state has one (the hotspot), and for setup after "Reset Wi-Fi" a last 5 s
-// saying that unplugging the panel goes back to its saved networks, round and
-// round. The owner says whose run it is (1 invited, 2 Wi-Fi lost, 3 setup, 4
-// setup after "Reset Wi-Fi", 5 sign-in, 6 the boot button, 0 none). A new
+// state has one (the hotspot), and a last 5 s: for setup after "Reset Wi-Fi"
+// saying that unplugging the panel goes back to its saved networks, and on a
+// 64 px panel in a Wi-Fi fix the hotspot's password. Round and round. The
+// owner says whose run it is (1 invited, 2 a Wi-Fi fix after the press, 3
+// setup, 4 setup after "Reset Wi-Fi", 5 sign-in, 6 the boot button, 7 a
+// Wi-Fi fix with nobody on the app after FIX_NO_PHONE_MS, 0 none). A new
 // owner, or the same one gaining or losing its extra turn, starts again at
 // the text, so a run never opens partway through. Owner 0 stops the turns.
 enum BootQrOwner : int {
@@ -230,9 +232,10 @@ enum BootQrOwner : int {
   QR_SETUP_RESET = 4,
   QR_SIGN_IN = 5,
   QR_BUTTON = 6,
+  QR_LOST_JOIN = 7,
 };
 
-// The turns: 0 the state's text, 1 the QR, 2 the extra turn, 3 unplug.
+// The turns: 0 the state's text, 1 the QR, 2 the extra turn, 3 the last.
 class BootQrTurns {
  public:
   static constexpr uint32_t TEXT_MS = 5000, QR_MS = 8000, EXTRA_MS = 5000, UNPLUG_MS = 5000;
@@ -246,7 +249,8 @@ class BootQrTurns {
       if (key != this->key_ || this->since_ms_ == 0)
         this->since_ms_ = now_ms == 0 ? 1 : now_ms;
       const uint32_t extra_ms = extra ? EXTRA_MS : 0;
-      const uint32_t period = TEXT_MS + QR_MS + extra_ms + (owner == QR_SETUP_RESET ? UNPLUG_MS : 0);
+      const bool last = owner == QR_SETUP_RESET || (owner == QR_LOST_JOIN && extra);
+      const uint32_t period = TEXT_MS + QR_MS + extra_ms + (last ? UNPLUG_MS : 0);
       const uint32_t t = (now_ms - this->since_ms_) % period;
       frame = t < TEXT_MS ? 0 : t < TEXT_MS + QR_MS ? 1 : t < TEXT_MS + QR_MS + extra_ms ? 2 : 3;
     }
@@ -299,6 +303,33 @@ inline bool lost_wifi_link(char *out, size_t out_size, const char *panel_name) {
   return true;
 }
 static_assert(sizeof(QR_LOST_LINK) - 1 + PANEL_SUFFIX_LEN <= QR_LINK_MAX, "Lost Wi-Fi's QR link must fit QR version 3");
+
+// The QR code that joins a phone to the panel's hotspot with one scan, in
+// the form phone cameras read (WIFI:T:WPA;S:Game Day 2f6a70;P:K7MQ3XRD;;).
+// The hotspot is "Game Day <suffix>" (on_boot in gameday-common.yaml) and its
+// password eight characters from hotspot_key.h's alphabet, so nothing in
+// either needs the format's backslash escapes. 41 bytes. False, writing
+// nothing, for a suffix or password that isn't that shape, or out too small.
+static constexpr size_t HOTSPOT_KEY_CHARS = 8;
+inline bool wifi_join_qr(char *out, size_t out_size, const char *suffix, const char *password) {
+  if (out == nullptr || suffix == nullptr || password == nullptr || strlen(suffix) != PANEL_SUFFIX_LEN ||
+      strlen(password) != HOTSPOT_KEY_CHARS)
+    return false;
+  for (const char *p = password; *p != '\0'; p++)
+    if (!((*p >= 'A' && *p <= 'Z') || (*p >= '2' && *p <= '9')))
+      return false;
+  const int n = snprintf(out, out_size, "WIFI:T:WPA;S:Game Day %s;P:%s;;", suffix, password);
+  if (n < 0 || (size_t) n >= out_size || (size_t) n > QR_LINK_MAX) {
+    if (out_size > 0)
+      out[0] = '\0';
+    return false;
+  }
+  return true;
+}
+
+// Which code the QR box draws: the app link (or the panel's page on Wi-Fi),
+// Lost Wi-Fi's link that names the panel, or the hotspot's join code.
+enum QrCode : int { QR_CODE_NONE = 0, QR_CODE_LINK = 1, QR_CODE_LOST = 2, QR_CODE_WIFI = 3 };
 static_assert(sizeof(QR_APP_LINK) - 1 <= QR_LINK_MAX, "the app link must fit QR version 3");
 
 // A network in the Wi-Fi component's memory that was typed on the hotspot
@@ -322,9 +353,9 @@ enum class OffWifi : uint8_t {
   TYPED_JOINING,  // a network typed on the hotspot page or sent over USB, for up to 30 s
   CANT_JOIN,      // the network just tried didn't work, for 30 s
   WAITING,        // maybe a power cut, the router still starting
-  LOST,           // the network the panel had went away
   SETUP,          // no saved network, or the hotspot is up
   CONNECTING,     // starting up, before the 30 s grace runs out
+  FIX,            // a panel with a saved network off it: a step of the fix
 };
 
 // Which network Can't join names.
@@ -345,6 +376,11 @@ struct OffWifiFacts {
   bool needs_press = false;     // Bluetooth is on and waits for the button before setup
   bool pressed = false;         // the button was pressed: setup over Bluetooth is open for a while
   bool app_linked = false;      // a phone is connected over Bluetooth
+  // The step of the Wi-Fi fix the panel is on (wifi_list::fix_step), and the
+  // last of steps 1 and 2 the screen showed, which picks step 4's words.
+  uint8_t step = 0;
+  bool join_fails = false;
+  uint32_t press_ms = 0;        // since the press while pressed, else 0
 };
 
 struct OffWifiScreen {
@@ -356,8 +392,32 @@ struct OffWifiScreen {
   int owner;           // BootQrOwner, for BootQrTurns
   bool extra;          // the hotspot turn
   bool side;           // on a 128 px chain, the QR on the left and the lines on the right
-  bool press;          // LOST: say to press the button
+  uint8_t step = 0;    // FIX: the step it shows, 1 to 5 or 7
+  bool join_fails = false;  // FIX step 4: ask for the password, not a network
+  bool typed = false;       // FIX step 5: the network was typed on the hotspot page
+  int8_t left = -1;         // FIX step 3: the press's 3 minutes left, percent
 };
+
+// The Wi-Fi fix (the steps are wifi_list::fix_step's). After the press, the
+// app's link for FIX_NO_PHONE_MS, then with no phone the hotspot's join code
+// and its name and password, while the hotspot is up. FIX_PRESS_MS is the
+// press's window, improv_ble's authorized_duration in gameday-common.yaml.
+static const uint32_t FIX_NO_PHONE_MS = 20 * 1000;
+static const uint32_t FIX_PRESS_MS = 3 * 60 * 1000;
+
+// What the boot screen (firmware/pages/boot.yaml) keeps between polls for
+// the fix, in one static where YAML globals cost a component apiece. All
+// zero at start, so it sits in .bss with no copy in flash. Main loop only.
+struct BootFixKeep {
+  uint32_t back_on_ms = 0;  // millis() when Back on started, 0 for none
+  uint8_t bar_still = 0;    // the bar stands still at BootLines.left + 1 percent, 0 while it moves
+  bool shown = false;       // a step of the fix showed since the panel last joined
+  bool join_fails = false;  // the last of steps 1 and 2 shown was 2
+};
+inline BootFixKeep &boot_fix_keep() {
+  static BootFixKeep keep;
+  return keep;
+}
 
 // Lost means there is a real saved network and the panel is not on it, in
 // two cases, deliberately different. On it at some point this boot and not
@@ -388,10 +448,47 @@ inline bool boot_lost(const OffWifiFacts &f) {
   return f.had_creds && !boot_waiting(f) && (f.ever_connected || f.now_ms > BOOT_GRACE_MS);
 }
 
+// The step of the fix the screen shows, 0 for none. Only with a saved
+// network: setup has screens of its own. Steps 1 and 2 (and a 0 or 6 there,
+// which the rule gives on Wi-Fi) only once the panel counts as lost: before
+// that it is Connecting, or Waiting for a router after a power cut. The
+// press, a phone, a join and a failed join show at once, the wait included:
+// someone acting on the panel is past the power cut.
+inline uint8_t boot_fix_step(const OffWifiFacts &f) {
+  if (!f.had_creds)
+    return 0;
+  if (f.step >= 3 && f.step != 6 && f.step <= 7)
+    return f.step;
+  if (!boot_lost(f))
+    return 0;
+  return f.step == 2 ? 2 : 1;
+}
+
 inline OffWifiScreen off_wifi_screen(const OffWifiFacts &f, bool wide) {
-  OffWifiScreen s{OffWifi::CONNECTING, false, CantJoin::APP, QR_NONE, false, false, false};
+  OffWifiScreen s{OffWifi::CONNECTING, false, CantJoin::APP, QR_NONE, false, false};
   const bool switch_failed = f.switch_failed_ms != 0 && f.now_ms - f.switch_failed_ms < BOOT_CANT_JOIN_MS;
   const bool app_failed = f.app_failed_ms != 0 && f.now_ms - f.app_failed_ms < BOOT_CANT_JOIN_MS;
+  const uint8_t step = boot_fix_step(f);
+  if (step != 0) {
+    // Ahead of setup on purpose: the hotspot starts 90 s into any outage,
+    // and setup would then tell an owner whose settings are fine to set the
+    // panel up again. One screen a step, no QR before the press and none once a phone is
+    // connected, nothing taking turns but step 3's codes.
+    s.what = OffWifi::FIX;
+    s.step = step;
+    s.join_fails = f.join_fails;
+    s.typed = f.typed == TypedJoin::Show::JOINING;
+    s.cant_join = switch_failed ? CantJoin::SWITCH : f.typed == TypedJoin::Show::FAILED ? CantJoin::TYPED : CantJoin::APP;
+    if (step == 3) {
+      const bool no_phone = f.press_ms >= FIX_NO_PHONE_MS && f.ap_active;
+      s.owner = no_phone ? QR_LOST_JOIN : QR_LOST;
+      s.extra = no_phone && !wide;
+      s.side = wide;
+      const uint32_t used = f.press_ms < FIX_PRESS_MS ? f.press_ms : FIX_PRESS_MS;
+      s.left = (int8_t) ((FIX_PRESS_MS - used) * 100 / FIX_PRESS_MS);
+    }
+    return s;
+  }
   if (f.typed == TypedJoin::Show::JOINING) {
     s.what = OffWifi::TYPED_JOINING;
   } else if (!f.provisioning && (f.typed == TypedJoin::Show::FAILED || app_failed || switch_failed)) {
@@ -406,20 +503,6 @@ inline OffWifiScreen off_wifi_screen(const OffWifiFacts &f, bool wide) {
     // inside these 3 minutes. No QR: nothing needs the app yet.
     s.what = OffWifi::WAITING;
     s.joining = f.provisioning;
-  } else if (boot_lost(f)) {
-    // Ahead of setup on purpose. The hotspot starts 90 s into any outage,
-    // and setup would then tell an owner whose settings are fine to set the
-    // panel up again. No hotspot turn here for the same reason, until
-    // someone at the panel presses the button: its password is only on this
-    // screen (components/saved_networks/hotspot_key.h). Nor while a phone is
-    // connected over Bluetooth: the app doesn't need the password, and on
-    // the bench (2026-12-18) it was taken for something to type into the app.
-    s.what = OffWifi::LOST;
-    s.joining = f.provisioning;
-    s.owner = f.provisioning ? QR_NONE : QR_LOST;
-    s.extra = !f.provisioning && f.pressed && f.ap_active && !f.app_linked;
-    s.press = f.needs_press;
-    s.side = wide && !f.provisioning;
   } else if (!f.has_sta || f.ap_active) {
     // Lead with the app, then the hotspot once it is really up.
     s.what = OffWifi::SETUP;
@@ -433,21 +516,127 @@ inline OffWifiScreen off_wifi_screen(const OffWifiFacts &f, bool wide) {
 
 // The four lines and the QR for one turn. name is the one network the
 // screen names: the one typed (TYPED_JOINING), the one tried (CANT_JOIN),
-// the one it is trying (WAITING, CONNECTING), the saved one it lost (LOST),
-// the one the app or a switch hands over (joining), or on the hotspot turn
-// the panel's suffix, which names its hotspot. For LOST, button is what the
-// board calls the button to press, and pw the line with the hotspot's
-// password.
+// the one it is trying (WAITING, CONNECTING), the one the app or a switch
+// hands over (joining), on the hotspot turn the panel's suffix, which names
+// its hotspot, and in a fix the network of its step (see fix_lines).
 struct BootLines {
   const char *line[4];
   bool qr;
   bool busy;  // the bar moves
+  // A 128 px screen with no QR that leads with its first line, in the big
+  // font (boot_layout in firmware/pages/boot.yaml).
+  bool lead = false;
+  int8_t side = -1;          // 0 or 1 for this turn's own layout, -1 the screen's side
+  int code = QR_CODE_LINK;   // QrCode, when qr
+  int8_t left = -1;          // the bar standing still at this percent, -1 none
 };
 
+// Room for the fix's lines that write a name into the words.
+struct FixText {
+  char lead[48];     // "Can't find <network>" and the like: a network's name is up to 32 bytes
+  char tail[24];     // "the top button", "Press the BOOT button"
+  char hotspot[24];  // "Game Day 2f6a70"
+};
+
+// One step of the fix (OffWifi::FIX). The words are the same in the app at
+// each step. On 128 px, about 20 characters a line, a verb first, one thing
+// to do a screen; 64 px gets a shorter version, with no hotspot join code.
+// net is the network of the step: the lost one for 1, 2 and 4, the one it is
+// joining for 5, the one it couldn't join for 7. button is what the board
+// calls its button, suffix the panel's six characters, pw the hotspot's
+// password.
+inline BootLines fix_lines(const OffWifiScreen &s, int frame, bool wide, const char *net, const char *button,
+                           FixText &t, const char *suffix, const char *pw) {
+  BootLines l{{"", "", "", ""}, false, false};
+  switch (s.step) {
+    case 1:
+      if (!wide)
+        return {{"Can't find", net, "Press the", button}, false, true};
+      snprintf(t.lead, sizeof(t.lead), "Can't find %s", net);
+      snprintf(t.tail, sizeof(t.tail), "the %s", button);
+      l = {{t.lead, "Still trying.", "New Wi-Fi? Press", t.tail}, false, true};
+      l.lead = true;
+      return l;
+    case 2:
+      if (!wide)
+        return {{"Can't join", net, "Press the", button}, false, true};
+      snprintf(t.lead, sizeof(t.lead), "Can't join %s", net);
+      snprintf(t.tail, sizeof(t.tail), "Press the %s", button);
+      l = {{t.lead, "Password changed?", t.tail, ""}, false, true};
+      l.lead = true;
+      return l;
+    case 3:
+      // The app's link beside the words, taking turns with them on 64 px.
+      // With nobody on the app: on 128 px the hotspot's join code beside
+      // No app? (8 s), then its name and password full width (5 s); on
+      // 64 px the name (5 s) and the password (5 s) after the link.
+      if (s.owner == QR_LOST_JOIN && wide && frame == 1) {
+        l = {{"No app?", "Scan to", "connect", "your phone"}, true, false};
+        l.code = QR_CODE_WIFI;
+      } else if (s.owner == QR_LOST_JOIN && wide) {
+        snprintf(t.hotspot, sizeof(t.hotspot), "Game Day %s", suffix);
+        l = {{"Wi-Fi name:", t.hotspot, "Password:", pw}, false, false};
+        l.side = 0;
+      } else if (s.owner == QR_LOST_JOIN && frame == 2) {
+        l = {{"Wi-Fi name:", "Game Day", suffix, ""}, false, false};
+      } else if (s.owner == QR_LOST_JOIN && frame == 3) {
+        l = {{"Password:", pw, "", ""}, false, false};
+      } else {
+        l = {{"Got it!", "Now open", "the Game Day", "app"}, wide || frame == 1, false};
+        l.code = QR_CODE_LOST;
+      }
+      l.left = s.left;
+      return l;
+    case 4:
+      // From step 2 a password to type, from step 1 a network to pick.
+      if (!wide)
+        return {{"Connected!", "Look at", "your phone", ""}, false, false};
+      if (s.join_fails) {
+        snprintf(t.lead, sizeof(t.lead), "for %s", net);
+        l = {{"Phone connected", "Type the password", t.lead, "on your phone"}, false, false};
+      } else {
+        l = {{"Phone connected", "Pick your Wi-Fi", "on your phone", ""}, false, false};
+      }
+      l.lead = true;
+      return l;
+    case 5:
+      if (!wide)
+        return {{"Joining", net, "", ""}, false, true};
+      snprintf(t.lead, sizeof(t.lead), "Joining %s", net);
+      return {{"", t.lead, "", ""}, false, true};
+    case 7:
+      if (!wide)
+        return {{"Didn't join", net, "Check the", "password"}, false, false};
+      snprintf(t.lead, sizeof(t.lead), "Didn't join %s", net);
+      l = {{t.lead, "Check the password", "on your phone", ""}, false, false};
+      l.lead = true;
+      return l;
+    default:
+      return l;
+  }
+}
+
+// Step 6 of the fix, on Wi-Fi again: about 5 s before the board, the same
+// as the step's own time (wifi_list::FIX_BACK_ON_MS).
+static const uint32_t BOOT_BACK_ON_MS = 5 * 1000;
+
+inline BootLines back_on_lines(bool wide, const char *net, FixText &t) {
+  if (!wide)
+    return {{"Back on", net, "", ""}, false, false};
+  snprintf(t.lead, sizeof(t.lead), "Back on %s", net);
+  return {{"", t.lead, "", ""}, false, false};
+}
+
 inline BootLines off_wifi_lines(const OffWifiScreen &s, int frame, bool wide, uint32_t now_ms, const char *name,
-                                const char *button = "", const char *pw = "") {
+                                const char *button = "", FixText *t = nullptr, const char *suffix = "",
+                                const char *pw = "") {
   const char *net = name[0] != '\0' ? name : "Wi-Fi";
   const bool qr = s.owner != QR_NONE && (wide || frame == 1);
+  if (s.what == OffWifi::FIX) {
+    if (t == nullptr)
+      return {{"", "", "", ""}, false, false};
+    return fix_lines(s, frame, wide, net, button, *t, suffix, pw);
+  }
   if (s.what == OffWifi::TYPED_JOINING)
     return {{"Joining", name, "", ""}, false, true};
   if (s.what == OffWifi::CANT_JOIN)
@@ -467,14 +656,6 @@ inline BootLines off_wifi_lines(const OffWifiScreen &s, int frame, bool wide, ui
       if ((now_ms - BOOT_GRACE_MS) % 10000 < 5000)
         return {{"Waiting for", name, "", ""}, false, true};
       return {{"Power cut?", "Routers take", "a few", "minutes"}, false, true};
-    case OffWifi::LOST:
-      if (frame == 2)
-        return {{"Join Wi-Fi", "Game Day", name, pw}, qr, true};
-      if (s.press)
-        return {{"Lost Wi-Fi", name, "Press the", button}, qr, true};
-      // Not "Connecting to", which reads like a first boot and doesn't say
-      // what to do.
-      return {{"Lost Wi-Fi", name, "Trying again", "Scan to fix"}, qr, true};
     case OffWifi::SETUP:
       if (frame == 3)
         return {{"Unplug it to", "use saved", "Wi-Fi again", ""}, qr, true};
@@ -505,6 +686,7 @@ struct JoinFacts {
   bool invited;             // saved: the invitation has drawn
   bool setup_done;          // the panel has a team or another pick
   bool show_address;        // "Show address at boot"
+  bool fix = false;         // the screen showed a step of the Wi-Fi fix since the last join
 };
 
 struct Join {
@@ -516,6 +698,7 @@ struct Join {
   bool invite;         // the invitation
   bool qr;             // with the QR to the panel's page
   bool addr;           // the address ("Show address at boot")
+  bool back_on;        // Back on <network> plays, in place of the joined moment
 };
 
 inline Join boot_join(const JoinFacts &f) {
@@ -529,7 +712,10 @@ inline Join boot_join(const JoinFacts &f) {
   // one.
   j.app = f.app_ssid[0] != '\0' && strcmp(f.ssid, f.app_ssid) == 0;
   const bool given = f.was_setup || (f.ssid[0] != '\0' && strcmp(f.ssid, f.typed_ssid) == 0);
-  j.moment = !j.same && (j.app || given);
+  // The end of a Wi-Fi fix someone watched on the screen, the panel's own
+  // rejoin included, says Back on: the fix's last step, the same in the app.
+  j.back_on = f.fix;
+  j.moment = !j.back_on && !j.same && (j.app || given);
   // Set up on the hotspot page: given a network this boot, and not the
   // app's. Saved, so an invitation put off by a drop, a sign-in page or a
   // restart still gets the QR, and nothing else does. The app's handover
@@ -552,7 +738,7 @@ inline Join boot_join(const JoinFacts &f) {
 // once. A panel with nothing to show, or back on its network after a drop,
 // goes straight to the board, or to Loading until it is ready.
 inline uint32_t join_hide_ms(const Join &j) {
-  const uint32_t joined = j.moment ? BOOT_JOINED_MS : 0;
+  const uint32_t joined = j.back_on ? BOOT_BACK_ON_MS : j.moment ? BOOT_JOINED_MS : 0;
   if (j.invite)
     return joined + BOOT_INVITE_MS;
   if (j.addr)
@@ -562,6 +748,7 @@ inline uint32_t join_hide_ms(const Join &j) {
 
 // What the boot screen shows on Wi-Fi, in the order boot_refresh tests them.
 enum class OnWifi : uint8_t {
+  BACK_ON,  // Back on <network>, the end of a Wi-Fi fix
   JOINED,   // the joined moment covers the lines
   BUTTON,   // the boot button's 20 s: the panel's QR, then the address
   SIGN_IN,  // the Wi-Fi holds everything behind a sign-in page
@@ -579,6 +766,7 @@ struct OnWifiFacts {
   bool invited;        // saved: the invitation has drawn
   bool hotspot_setup;  // saved: set up on the hotspot page
   bool screen_dark;    // the night schedule or the panel turned off has the screen dark
+  bool back_on = false;  // Back on plays (Join.back_on, for BOOT_BACK_ON_MS)
 };
 
 struct OnWifiScreen {
@@ -597,7 +785,9 @@ struct OnWifiScreen {
 
 inline OnWifiScreen on_wifi_screen(const OnWifiFacts &f, bool wide) {
   OnWifiScreen s{OnWifi::LOADING, QR_NONE, false, false, false};
-  if (f.joined_on && !f.button) {
+  if (f.back_on && !f.button) {
+    s.what = OnWifi::BACK_ON;
+  } else if (f.joined_on && !f.button) {
     s.what = OnWifi::JOINED;
   } else if (f.button) {
     // A Wi-Fi that wants a sign-in often keeps phones from reaching the

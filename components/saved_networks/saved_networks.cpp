@@ -48,10 +48,10 @@ static void names_to(const NetworkList &list, char *buf, size_t size) {
 // A network that isn't saved yet is being tried, or that try is over: its
 // failed joins stay out of the Bluetooth advert's reason, which is about the
 // saved networks (lost_reason.h). A join ends it too, in improv_ble.
-static void trying_unsaved(bool trying) {
+static void trying_unsaved(bool trying, const char *ssid = nullptr) {
 #ifdef USE_IMPROV_BLE
   if (improv_ble::global_improv_component != nullptr)
-    improv_ble::global_improv_component->set_trying_unsaved(trying);
+    improv_ble::global_improv_component->set_trying_unsaved(trying, ssid);
 #endif
 }
 
@@ -152,7 +152,7 @@ void SavedNetworks::setup() {
     this->new_hotspot_key_();
   this->apply_();
   if (this->pending_.ssid[0] != '\0') {
-    trying_unsaved(true);
+    trying_unsaved(true, this->pending_.ssid);
     this->set_timeout("pending", PENDING_MS, [this]() { this->pending_timeout_(); });
   }
 }
@@ -446,7 +446,7 @@ bool SavedNetworks::hotspot_save(const std::string &ssid, const std::string &pas
       if (this->try_.state != wifi_list::TryState::JOINING && !w->is_connected())
         this->try_.begin(ssid.c_str(), password.c_str());
     }
-    trying_unsaved(true);
+    trying_unsaved(true, ssid.c_str());
     w->save_wifi_sta(ssid.c_str(), password.c_str());
     this->hotspot_during_app_ = app_provisioning();  // see app_gave_up_()
     this->set_timeout("hotspot", PENDING_MS, [this]() { this->hotspot_timeout_(); });

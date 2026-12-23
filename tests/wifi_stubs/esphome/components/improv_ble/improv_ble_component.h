@@ -34,14 +34,18 @@ class ImprovBLEComponent {
   int scans_only_hidden{0};
   // Whether a network not saved yet is being tried, which keeps its failed
   // joins out of the advert (lost_reason.h), and how many tries began. A
-  // restart ends one too.
-  void set_trying_unsaved(bool trying) {
+  // restart ends one too. tried: the name a try started on, which its
+  // "didn't join" names (the station list can be blank by its end).
+  void set_trying_unsaved(bool trying, const char *ssid = nullptr) {
     if (trying)
       this->unsaved_tries++;
+    if (trying && ssid != nullptr)
+      this->tried = ssid;
     this->unsaved = trying;
   }
   bool unsaved{false};
   int unsaved_tries{0};
+  std::string tried;
 
   void send(const char *ssid, const char *password) {
     auto *w = wifi::global_wifi_component;

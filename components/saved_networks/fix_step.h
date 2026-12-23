@@ -65,6 +65,16 @@ struct FixFacts {
   uint32_t failed_ms = 0;
 };
 
+// FixFacts.joining: the app's network (Improv PROVISIONING), a network
+// handed over and not saved yet (saved_networks waits 60 s on it), one typed
+// by hand that the start-up screen sees joining (components/gameday/
+// typed_join.h), or a switch to a saved one. A hand-typed join the screen
+// has called failed (after 30 s) stops counting, though saved_networks still
+// waits on it, so the step says "didn't join" when the screen does.
+inline bool fix_joining(bool provisioning, bool unsaved, bool typed_joining, bool typed_failed, bool switching) {
+  return provisioning || (unsaved && !typed_failed) || typed_joining || switching;
+}
+
 inline bool fix_within(uint32_t since_ms, uint32_t now_ms, uint32_t span_ms) {
   return since_ms != 0 && now_ms - since_ms < span_ms;
 }

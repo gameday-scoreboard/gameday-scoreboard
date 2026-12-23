@@ -556,9 +556,9 @@ build/test_typed_join: test_typed_join.cpp ../components/gameday/typed_join.h
 	$(CXX) $(CXXFLAGS) test_typed_join.cpp -o $@ $(LDFLAGS)
 
 # What the boot screen shows off Wi-Fi, and its text and QR turns.
-build/test_boot_screen: test_boot_screen.cpp ../components/gameday/startup.h ../components/gameday/typed_join.h
+build/test_boot_screen: test_boot_screen.cpp ../components/gameday/startup.h ../components/gameday/typed_join.h ../components/saved_networks/fix_step.h
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_boot_screen.cpp -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) -I../components/saved_networks test_boot_screen.cpp -o $@ $(LDFLAGS)
 
 # Holding the button: what letting go does at each hold time, and the hold
 # lighting a panel the night schedule has dark.
