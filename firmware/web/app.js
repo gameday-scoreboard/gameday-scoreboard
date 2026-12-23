@@ -2902,6 +2902,7 @@ ${NOW.show}
     }
     $("#remoteAdd").hidden = remotePaired;
     $("#remoteCard").hidden = !remotePaired;
+    if (!remotePaired) $("#v-remote").textContent = remoteListening ? "Listening" : "Not set up";
     const step = remoteListening ? "listen" : remoteMissed ? "missed" : "";
     const listenText = "The panel listens for " + REMOTE_WINDOW_S + " seconds.";
     if (!remotePaired) {

@@ -23,10 +23,20 @@ const reach = async (locator, waits = 0) => {
     const place = pane && pane.dataset.place;
     // A section the page is still hiding: it may show once the panel has answered
     if (sec && sec.hidden) return null;
-    if (sec && !n.closest(".sech") && sec.querySelector(".cbody").hidden) return place + "/" + sec.dataset.sec;
+    if (sec && !n.closest(".sech") && (pane.hidden || sec.querySelector(".cbody").hidden)) return place + "/" + sec.dataset.sec;
     if (pane) return pane.hidden ? place : "";
     return n.closest("#nowCol") && !document.querySelector("#nowCol").offsetParent ? "home" : "";
   }).catch(() => null);
+  // A role or a link isn't there while its section is shut, so the card that
+  // the locator starts from ("#flCard") says where to go.
+  const card = (String(locator).match(/locator\('(#[\w-]+)/) || [])[1];
+  if (card && !(await locator.count())) {
+    const at = await page.locator(card).evaluateAll(([n]) => {
+      const sec = n && n.closest(".sec");
+      return sec && !sec.hidden && (sec.querySelector(".cbody").hidden || n.closest(".pane").hidden) ? n.closest(".pane").dataset.place + "/" + sec.dataset.sec : "";
+    }).catch(() => "");
+    if (at) await goTo(page, at);
+  }
   let to = await where();
   for (const end = Date.now() + waits; to === null && Date.now() < end; to = await where()) await page.waitForTimeout(50);
   if (to) await goTo(page, to);
@@ -34,7 +44,7 @@ const reach = async (locator, waits = 0) => {
 // Opens the section of a control: for a control a role or a text can't find while it's shut.
 const open = async (page, selector) => {
   await page.locator(selector).first().waitFor({ state: "attached" });
-  await reach(page.locator(selector));
+  await reach(page.locator(selector), 3000);
 };
 
 // A dropdown the page shows as buttons: the button of that option.
@@ -93,5 +103,5 @@ const expect = base.expect.extend(Object.fromEntries(["toBeVisible", "toBeHidden
 module.exports = {
   test, expect, open, goTo,
   tab: (page, name) => goTo(page, OLD[name] || name),
-  unfold: (page, id) => open(page, id + " .cbody > *"),
+  unfold: (page, id) => open(page, id),
 };
