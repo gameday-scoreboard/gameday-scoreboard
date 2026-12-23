@@ -91,6 +91,9 @@ esp32:
       loop_task_stack_size: 16384
     sdkconfig_options:
       CONFIG_BT_ALLOCATION_FROM_SPIRAM_FIRST: y
+      # The mDNS task's 4 KB stack in PSRAM, as the fetch tasks' are. The task
+      # answers name lookups and never reads or writes flash.
+      CONFIG_MDNS_TASK_CREATE_FROM_SPIRAM: y
       CONFIG_BT_BLE_DYNAMIC_ENV_MEMORY: y
       # Bluedroid's BTU and HCI task stacks (4,352 and 2,048 B) in PSRAM, made
       # each time Bluetooth comes on: setup, and a Wi-Fi drop over 30 s. The
