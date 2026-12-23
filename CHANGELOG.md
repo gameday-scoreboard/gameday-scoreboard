@@ -37,7 +37,7 @@ through `update_important` in the panel's state.
 
 ## Unreleased
 
-The panel can show two or four live games at once, your favorites first, with the one to watch biggest. Two or more panels can team up to split the games and celebrate together, and each picture on the Pictures tab says when it plays. A panel that lost its Wi-Fi walks you through the fix on its own screen, one step at a time, in the same words as the Game Day app.
+Watch two or four live games at once, your favorites first. Two or more panels can team up to split the games, each picture says when it plays, and a panel that lost its Wi-Fi walks you through the fix on its own screen.
 
 ### ✨ New
 
