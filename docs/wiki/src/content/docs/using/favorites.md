@@ -111,7 +111,7 @@ While a tournament is on, **Playing** has a **Tournaments** group with a row for
 
 ### The Champions card
 
-When the College Football Playoff title game or the Super Bowl is final, a card for the winner takes turns on the scoreboard between games: the logo, **NATIONAL CHAMPIONS** or **SUPER BOWL CHAMPIONS**, the final score and the team's road there, each playoff game with its round, its score and who they beat. It has a turn every 2 minutes, for 20 seconds or a little longer, until two days after the title game kicked off.
+When the College Football Playoff title game or the Super Bowl is final, a card for the winner takes turns on the scoreboard between games: the logo, **NATIONAL CHAMPIONS** or **SUPER BOWL CHAMPIONS**, the final score and the team's road there, each playoff game with its round, its score and who they beat. It has a turn every 2 minutes, for about 20 seconds, until two days after the title game kicked off.
 
 - It shows on a panel with the champion in its favorites, and on one playing the **Bowl season** or **NFL playoffs** row. A panel with the losing team in its favorites, and not the champion, never shows it.
 - There is nothing to turn on. It follows **Celebrations** on the device page's Display tab: **Full** opens it with **CHAMPIONS** on the team's color and drops confetti in the team's colors, **Subtle** shows the card with neither, and **Off** leaves it out.
