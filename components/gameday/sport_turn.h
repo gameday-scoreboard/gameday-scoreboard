@@ -25,7 +25,13 @@ namespace espn {
 enum class SportUp : uint8_t { NONE = 0, F1 = 1, GOLF = 2, UFC = 3, GAMES = 4, NASCAR = 5 };
 
 // The page a sport is drawn on, as gameday-common.yaml counts them.
-inline uint8_t sport_page_of(SportUp s) { return (uint8_t) (s == SportUp::NASCAR ? SportUp::F1 : s); }
+inline uint8_t sport_page_of(SportUp s) {
+#if LEAGUE_NASCAR()
+  if (s == SportUp::NASCAR)
+    s = SportUp::F1;
+#endif
+  return (uint8_t) s;
+}
 
 inline const char *sport_up_word(SportUp s) {
   switch (s) {
