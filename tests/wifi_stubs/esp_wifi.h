@@ -35,6 +35,24 @@ struct wifi_ap_record_t {
   uint8_t ssid[33];
 };
 
+enum wifi_mode_t { WIFI_MODE_NULL, WIFI_MODE_STA, WIFI_MODE_AP, WIFI_MODE_APSTA };
+// The driver's mode: APSTA while the hotspot is up. A test takes the hotspot
+// down the way the firmware does, through SavedNetworks::hold_hotspot().
+inline wifi_mode_t radio_mode = WIFI_MODE_STA;
+inline esp_err_t esp_wifi_get_mode(wifi_mode_t *mode) {
+  *mode = radio_mode;
+  return ESP_OK;
+}
+inline int set_mode_failures = 0;  // how many of the next calls fail
+inline esp_err_t esp_wifi_set_mode(wifi_mode_t mode) {
+  if (set_mode_failures > 0) {
+    set_mode_failures--;
+    return ESP_FAIL;
+  }
+  radio_mode = mode;
+  return ESP_OK;
+}
+
 inline const char *esp_err_to_name(esp_err_t) { return ""; }
 // The settings of the last scan started, and how many were.
 inline wifi_scan_config_t last_scan_config{};

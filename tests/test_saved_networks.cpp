@@ -1135,7 +1135,274 @@ static void test_hotspot_open_for_setup() {
   CHECK(hotspot_key(p).empty());
 }
 
+// The fix form's view of a try: "joining Home" and so on, as /wifitry
+// answers it, asked by the page.
+static std::string page_asks(Panel &p) {
+  static const char *const NAMES[] = {"none", "joining", "failed", "back"};
+  const auto fix = p.nets->hotspot_fix(true);
+  return std::string(NAMES[(int) fix.state]) + " " + fix.ssid;
+}
+// ESPHome joins and takes the hotspot down, then on_connect reports it
+// (check_connecting_finished()).
+static void join_from_hotspot(Panel &p) {
+  p.wifi.radio = p.wifi.get_sta();
+  if (!p.nets->hold_hotspot())
+    radio_mode = WIFI_MODE_STA;
+  p.land();
+}
+// The driver tries the network selected in memory and the router refuses it.
+static void refused(Panel &p) {
+  p.wifi.radio = p.wifi.get_sta();
+  p.nets->note_password_refused();
+  p.run(0);
+}
+static void home_lost(Panel &p) {
+  p.wifi.save_wifi_sta("Home", "pw-home");
+  p.boot();
+  p.join();
+  p.boot();
+  radio_mode = WIFI_MODE_APSTA;
+}
+
+// A second Save lands between the first one's refusal and its second try.
+static void test_second_save_beats_the_retry() {
+  Panel p;
+  home_lost(p);
+  p.hotspot_save("Home", "typo");
+  p.wifi.radio = p.wifi.get_sta();
+  p.nets->note_password_refused();
+  p.hotspot_save("Home", "new-pw");
+  p.run(0);
+  CHECK(p.live_pw() == "Home:new-pw");
+  CHECK(page_asks(p) == "joining Home");
+}
+
+// Fix mode, start to end: a wrong password, then the right one.
+static void test_hotspot_page_follows_the_try() {
+  Panel p;
+  home_lost(p);
+  CHECK(p.nets->hotspot_fix(false).active);
+  CHECK(page_asks(p) == "none Home");
+  p.hotspot_save("Home", "typo");
+  CHECK(page_asks(p) == "joining Home");
+  // The saved password's last join can fail after the new one was typed.
+  p.wifi.radio.set_ssid("Home");
+  p.wifi.radio.set_password("pw-home");
+  p.wifi.no_wait = false;
+  p.nets->note_password_refused();
+  p.nets->note_password_refused();
+  p.run(0);
+  CHECK(page_asks(p) == "joining Home");
+  CHECK(!p.wifi.no_wait);
+  // One refusal can be a router starting up, so the panel tries again at
+  // once; two are the password.
+  refused(p);
+  CHECK(page_asks(p) == "joining Home");
+  CHECK(p.wifi.no_wait);
+  CHECK(p.live_pw() == "Home:typo");
+  refused(p);
+  CHECK(page_asks(p) == "failed Home");
+  CHECK(p.live_pw() == "Home:pw-home");
+  CHECK(!p.app.unsaved);
+
+  p.hotspot_save("Home", "new-pw");
+  CHECK(page_asks(p) == "joining Home");
+  p.run(5000);
+  CHECK(page_asks(p) == "joining Home");
+  join_from_hotspot(p);
+  CHECK(p.nets->hotspot_held());
+  CHECK(radio_mode == WIFI_MODE_APSTA);
+  p.run(1000);
+  CHECK(page_asks(p) == "back Home");
+  // 8 s from the first answer, and asking again doesn't stretch it.
+  p.run(5000);
+  CHECK(page_asks(p) == "back Home");
+  p.run(2999);
+  CHECK(radio_mode == WIFI_MODE_APSTA);
+  p.run(1);
+  CHECK(radio_mode == WIFI_MODE_STA);
+  CHECK(!p.nets->hotspot_held());
+  CHECK(p.nets->hotspot_fix(false).state == wifi_list::TryState::NONE);
+}
+
+// The hotspot goes down with the join, as ESPHome has it, unless a page is
+// waiting: nobody typed anything, or the phone left.
+static void test_hotspot_not_held_for_nobody() {
+  Panel p;
+  home_lost(p);
+  join_from_hotspot(p);
+  CHECK(radio_mode == WIFI_MODE_STA);
+
+  Panel q;
+  home_lost(q);
+  q.hotspot_save("Home", "new-pw");
+  CHECK(page_asks(q) == "joining Home");
+  q.run(30000);
+  join_from_hotspot(q);
+  CHECK(!q.nets->hotspot_held());
+  CHECK(radio_mode == WIFI_MODE_STA);
+  CHECK(q.nets->hotspot_fix(false).state == wifi_list::TryState::NONE);
+
+  // A page that never comes back for the answer: down after 12 s.
+  Panel r;
+  home_lost(r);
+  r.hotspot_save("Home", "new-pw");
+  page_asks(r);
+  join_from_hotspot(r);
+  r.run(11999);
+  CHECK(radio_mode == WIFI_MODE_APSTA);
+  r.run(1);
+  CHECK(radio_mode == WIFI_MODE_STA);
+}
+
+// The panel rejoins just as Save is tapped: the join lands before the main
+// loop gets to the Save. The page ends on Back on, not on Joining for good.
+static void test_hotspot_page_when_the_panel_joins_at_save() {
+  Panel p;
+  home_lost(p);
+  p.nets->hotspot_save("Home", "pw-home");
+  CHECK(page_asks(p) == "joining Home");
+  join_from_hotspot(p);
+  p.run(0);
+  CHECK(page_asks(p) == "back Home");
+  p.run(SavedNetworks::PENDING_MS);
+  CHECK(radio_mode == WIFI_MODE_STA);
+  CHECK(!p.app.unsaved);
+  // The next outage opens on the form.
+  CHECK(p.nets->hotspot_fix(false).state == wifi_list::TryState::NONE);
+
+  // The page never got to ask.
+  Panel q;
+  home_lost(q);
+  q.nets->hotspot_save("Home", "pw-home");
+  join_from_hotspot(q);
+  q.run(0);
+  CHECK(q.nets->hotspot_fix(false).state == wifi_list::TryState::NONE);
+
+  // Save on the held hotspot, with the panel already back on.
+  Panel r;
+  home_lost(r);
+  r.hotspot_save("Home", "new-pw");
+  page_asks(r);
+  join_from_hotspot(r);
+  r.hotspot_save("Home", "new-pw");
+  r.run(SavedNetworks::PENDING_MS);
+  CHECK(r.nets->hotspot_fix(false).state != wifi_list::TryState::JOINING);
+}
+
+// Something else hands the saved networks back in the middle of a try. The
+// panel has stopped trying the network typed, so the page asks for it again.
+static void test_hotspot_page_when_the_try_is_cut_short() {
+  // A network is added on the device page.
+  Panel p;
+  home_lost(p);
+  p.hotspot_save("Home", "typo");
+  p.run(1000);
+  CHECK(page_asks(p) == "joining Home");
+  p.wifi.radio = p.wifi.get_sta();
+  CHECK(p.nets->add("Cabin", "pw-cabin") == AddResult::ADDED);
+  p.run(100);
+  CHECK(page_asks(p) == "failed Home");
+  // The typo's last join is refused after that.
+  p.nets->note_password_refused();
+  p.run(0);
+  CHECK(p.live_pw() == "Home:pw-home,Cabin:pw-cabin");
+
+  // The app's setup fails.
+  Panel q;
+  home_lost(q);
+  q.hotspot_save("Home", "typo");
+  q.run(15000);
+  q.app.send("Hotel", "pw-wrong");
+  CHECK(page_asks(q) == "joining Home");
+  q.app.give_up();
+  CHECK(page_asks(q) == "failed Home");
+  CHECK(q.live_pw() == "Home:pw-home");
+}
+
+// A Save that lands just as the last one's second refusal ends its try.
+static void test_new_save_outlives_the_old_refusals() {
+  Panel p;
+  home_lost(p);
+  p.hotspot_save("Home", "typo");
+  refused(p);
+  p.wifi.radio = p.wifi.get_sta();
+  p.nets->note_password_refused();
+  CHECK(p.nets->hotspot_save("Home", "new-pw"));
+  p.run(0);
+  CHECK(page_asks(p) == "joining Home");
+  CHECK(p.live_pw() == "Home:new-pw");
+  p.run(SavedNetworks::PENDING_MS);  // it has a minute of its own
+  CHECK(page_asks(p) == "failed Home");
+
+  // A network added on the device page just before the Save: handing the list
+  // back is still queued when the new try begins.
+  Panel q;
+  home_lost(q);
+  CHECK(q.nets->add("Cabin", "pw-cabin") == AddResult::ADDED);
+  CHECK(q.nets->hotspot_save("Home", "new-pw"));
+  q.run(0);
+  CHECK(page_asks(q) == "joining Home");
+  CHECK(q.live_pw() == "Home:new-pw");
+}
+
+// The driver won't take the held hotspot down the first time.
+static void test_held_hotspot_goes_off_on_the_next_try() {
+  Panel p;
+  home_lost(p);
+  p.hotspot_save("Home", "new-pw");
+  page_asks(p);
+  join_from_hotspot(p);
+  set_mode_failures = 1;
+  p.run(wifi_list::HOTSPOT_HOLD_MS);
+  CHECK(radio_mode == WIFI_MODE_APSTA);
+  CHECK(p.nets->hotspot_held());
+  p.run(5000);
+  CHECK(radio_mode == WIFI_MODE_STA);
+  CHECK(!p.nets->hotspot_held());
+}
+
+// A name no scan finds has no refusal, so it gets its whole minute. "Couldn't
+// join" stays on the form for two more.
+static void test_hotspot_try_runs_out() {
+  Panel p;
+  home_lost(p);
+  p.hotspot_save("Hoem", "pw-home");
+  p.run(SavedNetworks::PENDING_MS - 1);
+  CHECK(page_asks(p) == "joining Hoem");
+  p.run(1);
+  CHECK(page_asks(p) == "failed Hoem");
+  p.run(119999);
+  CHECK(page_asks(p) == "failed Hoem");
+  p.run(1);
+  CHECK(page_asks(p) == "none Home");
+}
+
+// A new panel and one after "Reset Wi-Fi" keep the list of networks, and a
+// refused password there doesn't end the try.
+static void test_no_fix_mode_in_setup() {
+  Panel p;
+  p.boot();
+  CHECK(!p.nets->hotspot_fix(false).active);
+  Panel q;
+  q.reset_from_home();
+  CHECK(!q.nets->hotspot_fix(false).active);
+  q.hotspot_save("IoT", "typo");
+  refused(q);
+  refused(q);
+  CHECK(q.live_pw() == "IoT:typo");
+}
+
 int main() {
+  test_hotspot_page_follows_the_try();
+  test_second_save_beats_the_retry();
+  test_hotspot_not_held_for_nobody();
+  test_hotspot_page_when_the_panel_joins_at_save();
+  test_hotspot_page_when_the_try_is_cut_short();
+  test_new_save_outlives_the_old_refusals();
+  test_held_hotspot_goes_off_on_the_next_try();
+  test_hotspot_try_runs_out();
+  test_no_fix_mode_in_setup();
   test_reset_stays_in_setup();
   test_joining_ends_setup();
   test_switch_after_setup();

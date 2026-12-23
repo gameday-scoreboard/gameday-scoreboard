@@ -7491,6 +7491,10 @@ void GamedayComponent::celebrate_now_(uint8_t league, uint32_t id) {
                              has_team ? this->fav_color_(league, id) : 0);
   ESP_LOGI(TAG, "Celebration now: %s", plan.text.c_str());
   this->play_plan_(plan);
+  if (has_team)  // whatever this panel's own level: the others have theirs
+    this->team_sample_(league, id,
+                       ::espn::celeb_now_plan(::espn::CelebLevel::FULL, true,
+                                              ::espn::league_sport((::espn::League) league), plan.color));
 }
 
 void GamedayComponent::play_plan_(const ::espn::CelebPlan &plan) {
@@ -13730,6 +13734,10 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::TEAM_WORD:
         this->set_team_(-1, &op.text);
+        dirty = true;
+        break;
+      case ::espn::SetKind::TEAM_ASK:
+        this->set_team_(-1, nullptr, op.on ? 0 : 1);
         dirty = true;
         break;
       case ::espn::SetKind::RECORDS:

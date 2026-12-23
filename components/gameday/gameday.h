@@ -959,6 +959,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   friend class HotspotHandler;
   void add_hotspot_handler_();
   void handle_hotspot_save_(AsyncWebServerRequest *request);
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  // On a panel with a saved network it can't get back on, the portal's own
+  // page becomes the fix form or the joining page, and /wifitry tells that
+  // page how the join is going.
+  void handle_hotspot_fix_(AsyncWebServerRequest *request);
+#endif
 #endif
   // The other panels on the network, for the device page's list, and the two
   // routes a page on another panel may use (panels_near.cpp).
@@ -2924,10 +2930,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ESPPreferenceObject pref;
     ::espn::TeamUp mode{::espn::TeamUp::OFF};
     bool word_set{false};
+    bool answered{false};  // turned on, or Not now said (PrefsTeam)
   };
   TeamKeep &team_{psram_object<TeamKeep>()};
   void load_team_();
-  void set_team_(int mode, const std::string *word);  // -1 or null leaves that one as it is
+  void set_team_(int mode, const std::string *word, int answered = -1);  // -1 or null leaves that one as it is
   void team_tick_();   // from loop()
   void team_leave_();  // says goodbye to the others
   TeamRun *team_run_();
@@ -2940,6 +2947,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void team_take_(const ::espn::TeamNote &note, uint32_t now);
   void team_play_(uint32_t now);
   void team_score_(::espn::CelebPlan &celeb);
+  void team_sample_(uint8_t league, uint32_t id, const ::espn::CelebPlan &plan);
   void team_say_(const ::espn::TeamScore &s, bool ours, uint32_t now);
   bool team_follows_(uint8_t league, uint32_t id) const;
   ::espn::GameClaim team_claim_() const;
