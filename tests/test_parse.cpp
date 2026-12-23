@@ -5387,6 +5387,26 @@ static void test_json_allocator() {
   CHECK_EQ(counting.calls, before);  // back on the default heap
 }
 
+// The device page's TZ_ALIASES (app.js): the zone in the list that each browser
+// zone outside it uses.
+static std::map<std::string, std::string> page_tz_aliases() {
+  std::string js = slurp("../firmware/web/app.js");
+  size_t a = js.find("const TZ_ALIASES = {"), b = js.find("};", a);
+  CHECK(a != std::string::npos && b != std::string::npos);
+  std::map<std::string, std::string> aliases;
+  if (a != std::string::npos && b != std::string::npos) {
+    const std::string block = js.substr(a, b - a);
+    for (size_t i = block.find('"'); i != std::string::npos; i = block.find('"', i)) {
+      size_t e1 = block.find('"', i + 1), s2 = block.find('"', e1 + 1), e2 = block.find('"', s2 + 1);
+      if (e2 == std::string::npos)
+        break;
+      aliases[block.substr(i + 1, e1 - i - 1)] = block.substr(s2 + 1, e2 - s2 - 1);
+      i = e2 + 1;
+    }
+  }
+  return aliases;
+}
+
 static void test_timezone_index() {
   // Names first: the app sends one, so a reordered list can't pick a wrong zone.
   CHECK_EQ(espn::timezone_index("US Central"), 1);
@@ -5420,20 +5440,7 @@ static void test_timezone_index() {
   for (size_t i = 0; i < sizeof(kSaved) / sizeof(kSaved[0]) && i < espn::kTimezoneCount; i++)
     CHECK_EQ(std::string(espn::kTimezones[i].name), std::string(kSaved[i]));
   // The device page's browser-zone aliases each point at a zone in the list.
-  std::string js = slurp("../firmware/web/app.js");
-  size_t a = js.find("const TZ_ALIASES = {"), b = js.find("};", a);
-  CHECK(a != std::string::npos && b != std::string::npos);
-  std::map<std::string, std::string> aliases;
-  if (a != std::string::npos && b != std::string::npos) {
-    const std::string block = js.substr(a, b - a);
-    for (size_t i = block.find('"'); i != std::string::npos; i = block.find('"', i)) {
-      size_t e1 = block.find('"', i + 1), s2 = block.find('"', e1 + 1), e2 = block.find('"', s2 + 1);
-      if (e2 == std::string::npos)
-        break;
-      aliases[block.substr(i + 1, e1 - i - 1)] = block.substr(s2 + 1, e2 - s2 - 1);
-      i = e2 + 1;
-    }
-  }
+  std::map<std::string, std::string> aliases = page_tz_aliases();
   CHECK(aliases.size() > 20);
   for (const auto &kv : aliases) {
     if (espn::timezone_index(kv.second.c_str()) < 0)
@@ -5443,6 +5450,53 @@ static void test_timezone_index() {
   // Ojinaga keeps US Central time since tzdata 2022g; Ciudad Juarez keeps Mountain.
   CHECK_EQ(aliases["America/Ojinaga"], std::string("America/Chicago"));
   CHECK_EQ(aliases["America/Ciudad_Juarez"], std::string("America/Denver"));
+}
+
+// Every name a browser in the US can report, with the rule its clocks keep:
+// all of zone.tab's US zones and the older names tzdata links to them (Chrome
+// reports America/Indianapolis for America/Indiana/Indianapolis). Copied from
+// tzdata 2026f, the last line of each zone's file, so the machine that runs
+// this doesn't have to have the same release.
+static void test_us_browser_zones() {
+  struct Rule {
+    const char *posix;
+    std::vector<const char *> names;
+  };
+  static const Rule kRules[] = {
+      {"EST5EDT,M3.2.0,M11.1.0",
+       {"America/New_York", "America/Detroit", "America/Fort_Wayne", "America/Indiana/Indianapolis",
+        "America/Indiana/Marengo", "America/Indiana/Petersburg", "America/Indiana/Vevay",
+        "America/Indiana/Vincennes", "America/Indiana/Winamac", "America/Indianapolis",
+        "America/Kentucky/Louisville", "America/Kentucky/Monticello", "America/Louisville", "EST5EDT",
+        "US/East-Indiana", "US/Eastern", "US/Michigan"}},
+      {"CST6CDT,M3.2.0,M11.1.0",
+       {"America/Chicago", "America/Indiana/Knox", "America/Indiana/Tell_City", "America/Knox_IN",
+        "America/Menominee", "America/North_Dakota/Beulah", "America/North_Dakota/Center",
+        "America/North_Dakota/New_Salem", "CST6CDT", "US/Central", "US/Indiana-Starke"}},
+      {"MST7MDT,M3.2.0,M11.1.0",
+       {"America/Denver", "America/Boise", "America/Shiprock", "MST7MDT", "Navajo", "US/Mountain"}},
+      {"MST7", {"America/Phoenix", "MST", "US/Arizona"}},
+      {"PST8PDT,M3.2.0,M11.1.0", {"America/Los_Angeles", "PST8PDT", "US/Pacific"}},
+      {"AKST9AKDT,M3.2.0,M11.1.0",
+       {"America/Anchorage", "America/Juneau", "America/Metlakatla", "America/Nome", "America/Sitka",
+        "America/Yakutat", "US/Alaska"}},
+      {"HST10", {"Pacific/Honolulu", "HST", "US/Hawaii"}},
+      // No zone in the list keeps these: the page says so and leaves the
+      // panel's zone alone, rather than setting one that is an hour off.
+      {nullptr, {"America/Adak", "America/Atka", "US/Aleutian", "America/Puerto_Rico", "Pacific/Guam"}},
+  };
+  const std::map<std::string, std::string> aliases = page_tz_aliases();
+  for (const Rule &r : kRules) {
+    for (const char *name : r.names) {
+      const auto a = aliases.find(name);
+      const int i = espn::timezone_index(a != aliases.end() ? a->second.c_str() : name);
+      const std::string want = r.posix != nullptr ? r.posix : "no zone";
+      const std::string got = i >= 0 ? espn::kTimezones[i].posix : "no zone";
+      if (got != want)
+        printf("a browser on %s: want %s, the page picks %s\n", name, want.c_str(), got.c_str());
+      CHECK_EQ(got, want);
+    }
+  }
 }
 
 // Recorded 2026-10-08 from the 2025-26 postseason, see fixtures/README.md
@@ -13269,6 +13323,137 @@ static void test_fav_action() {
   CHECK_EQ(fav_score_banner(q, q2), std::string(""));
 }
 
+// Two favorites playing each other: one game with a card for each side. It
+// keeps its sides on the board, and each score and the final come once.
+static void test_rival_favorites() {
+  const int64_t T = 1000000;
+  FavRules r;
+  r.release_s = 30;
+  r.rotate_s = 60;
+  auto card = [&](uint64_t event) {
+    FavGame g = fav(GameState::IN, T);
+    g.event = event;
+    return g;
+  };
+  // DAL and PHI play each other (event 5001), HOU plays somebody else.
+  const std::vector<FavGame> two = {card(5001), card(5001)};
+  const std::vector<FavGame> three = {card(5001), card(5001), card(5002)};
+  // The cards the board turns through, looked at once a second.
+  auto turns = [&](const std::vector<FavGame> &games, int pinned, int secs) {
+    std::string out;
+    int at = -1;
+    int64_t since = 0;
+    for (int64_t t = T; t < T + secs; t++) {
+      FavChoice c = pick_favorite(games, t, r, at, since, pinned);
+      CHECK(c.locked);
+      if (c.index == at)
+        continue;
+      at = c.index;
+      since = t;
+      out += std::to_string(at);
+    }
+    return out;
+  };
+  r.alternate = true;
+  CHECK_EQ(turns(two, -1, 600), std::string("0"));      // DAL's side for all ten minutes
+  CHECK_EQ(turns(three, -1, 240), std::string("0202"));  // the game and HOU's, a minute each
+  CHECK_EQ(turns(two, 1, 600), std::string("1"));       // PHI's remote button: its side
+  CHECK_EQ(turns(three, 1, 600), std::string("1"));
+  r.alternate = false;
+  CHECK_EQ(turns(three, -1, 600), std::string("0"));
+  // A playlist with PHI in it and not DAL shows PHI's side, with or without
+  // Only this list's games.
+  std::vector<FavGame> list = two;
+  list[0].in_list = false;
+  CHECK_EQ(turns(list, -1, 600), std::string("1"));
+  r.alternate = true;
+  CHECK_EQ(turns(list, -1, 600), std::string("1"));
+  r.only_list = true;
+  CHECK_EQ(turns(list, -1, 600), std::string("1"));
+  r.only_list = false;
+  // Jump to the action puts up the same side its turn does.
+  std::vector<FavGame> act = {card(5001), card(5001), card(5002)};
+  act[0].action = act[1].action = true;
+  CHECK_EQ(action_favorite(act, 2, 2), 0);
+  act[0].in_list = false;
+  CHECK_EQ(action_favorite(act, 2, 2), 1);
+  act[1].in_list = false;
+  CHECK_EQ(action_favorite(act, 2, 2), 0);
+  // Two cards with no game id are never taken for one game, nor are two games.
+  CHECK_EQ(turns({card(0), card(0)}, -1, 120), std::string("01"));
+  CHECK_EQ(turns({card(5001), card(5002)}, -1, 120), std::string("01"));
+  // One side has no card yet: the other's has the board till it does.
+  std::vector<FavGame> late = two;
+  late[0].valid = false;
+  CHECK_EQ(turns(late, -1, 120), std::string("1"));
+
+  // A read for DAL, at home: PHI 14, DAL 7 at the end. PHI's card, left at
+  // 0-0 in the first quarter, stands where the game does, so putting it up
+  // celebrates nothing again.
+  GameSnapshot phi = live_snap(Sport::FOOTBALL, 1, "15:00", 0, 0);
+  GameSnapshot dal = live_snap(Sport::FOOTBALL, 4, "2:00", 7, 14);
+  read_other_side(dal, phi);
+  CHECK_EQ(phi.team_score, 14);
+  CHECK_EQ(phi.opp_score, 7);
+  CHECK_EQ(phi.period, 4);
+  CHECK_EQ(phi.display_clock, std::string("2:00"));
+  GameSnapshot phi_read = live_snap(Sport::FOOTBALL, 4, "1:50", 14, 7);  // PHI's own next read
+  CHECK_EQ(decide_splash(phi, phi_read, true).text, std::string(""));
+  dal.state = GameState::POST;
+  dal.completed = true;
+  dal.short_detail = "Final";
+  read_other_side(dal, phi);
+  CHECK(phi.state == GameState::POST);
+  CHECK(phi.completed);
+  CHECK_EQ(phi.short_detail, std::string("Final"));
+  phi_read.state = GameState::POST;
+  phi_read.completed = true;
+  CHECK_EQ(decide_splash(phi, phi_read, true).text, std::string(""));  // PHI WINS! played already
+  // The final leaves the board once, 30 seconds on, for both.
+  std::vector<FavGame> over = two;
+  for (auto &g : over) {
+    g.state = GameState::POST;
+    g.final_epoch = T;
+  }
+  CHECK_EQ(pick_favorite(over, T + 29, r, 0, T, -1).index, 0);
+  CHECK(pick_favorite(over, T + 29, r, 0, T, -1).locked);
+  CHECK(!pick_favorite(over, T + 30, r, 0, T, -1).locked);
+  // A shootout's goals change sides too.
+  GameSnapshot won = live_snap(Sport::SOCCER, 5, "120'", 1, 1), lost = won;
+  won.soc.team_shootout = 4;
+  won.soc.opp_shootout = 3;
+  read_other_side(won, lost);
+  CHECK_EQ(lost.soc.team_shootout, 3);
+  CHECK_EQ(lost.soc.opp_shootout, 4);
+
+  // HOU has the board. The one read of the rivals' game gives the banner for
+  // whichever of them scored.
+  GameSnapshot was = live_snap(Sport::FOOTBALL, 2, "9:00", 7, 0), now = was;
+  was.opp_abbr = now.opp_abbr = "PHI";
+  now.opp_score = 7;
+  CHECK_EQ(fav_score_banner(was, now), std::string(""));  // PHI is nobody's favorite
+  CHECK_EQ(fav_score_banner(was, now, true), std::string("PHI TD, 7-7"));
+  now.opp_score = 1;
+  CHECK_EQ(fav_score_banner(was, now, true), std::string(""));
+  now.opp_score = 0;
+  now.team_score = 10;
+  CHECK_EQ(fav_score_banner(was, now, true), std::string("KC FG, 10-0"));
+
+  // Home Assistant: either side's score is the owner's team's, once.
+  HaTracker t;
+  HaContext c = ha_ctx();
+  c.both_ours = true;
+  CHECK(t.update(live(0, 0), c).empty());
+  auto e = t.update(live(0, 7), c);
+  CHECK_EQ(kinds(e), std::string("score,lead_change"));
+  CHECK_EQ(e[0].team, std::string("PHI"));
+  CHECK(e[0].my_team);
+  e = t.update(live(7, 7), c);
+  CHECK_EQ(e[0].team, std::string("DAL"));
+  CHECK(e[0].my_team);
+  CHECK(t.update(live(7, 7), c).empty());
+}
+
 // The boot preview's logo URL (team_logo_url) is the one ESPN's own game
 // document names, for both sides, so the logo cache downloads each logo once.
 // The single-event documents carry the scoreboard's event object as is.
@@ -14027,6 +14212,7 @@ int main() {
   test_clock_detail();
   test_color();
   test_favorites();
+  test_rival_favorites();
   test_fav_read_due();
   test_fav_action();
   test_take_over();
@@ -14096,6 +14282,7 @@ int main() {
   test_logo_backoff();
   test_json_allocator();
   test_timezone_index();
+  test_us_browser_zones();
   test_postseason();
   test_bowl_team();
   test_badge();

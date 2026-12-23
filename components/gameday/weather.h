@@ -89,6 +89,7 @@ constexpr int16_t kWxNoFact = INT16_MIN;
 
 struct WxForecast {
   bool valid{false};
+  bool nws{false};  // the days are the National Weather Service's (nws.h), not Open-Meteo's
   int t10{0};  // now
   // The Weather page's facts now: feels like (tenths of a degree F), the
   // humidity in percent and the wind in tenths of a km/h; each kWxNoFact

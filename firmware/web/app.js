@@ -220,7 +220,7 @@ const homeColleges = (state) => {
             <div class="pgsub" id="wxpLineSub">Bottom line</div>
             <div class="chips pgchips" id="wxpLineChips" role="group" aria-label="Bottom line"></div>
           </div>
-          <p class="hint">Your town goes to Open-Meteo for the forecast.</p>
+          <p class="hint">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now and, in the US, to the National Weather Service for the days ahead.</p>
         </div>
       </div>
     </div>
@@ -279,7 +279,7 @@ const homeColleges = (state) => {
           <div class="ctl"><label>Jump to the action<small>Jumps to the big moments when two favorites play at once.</small></label><button class="sw" data-set="jump" aria-label="Jump to the action"></button></div>
           <div class="ctl"><label>Score banner<small>Shows scores from your other favorites along the bottom.</small></label><button class="sw" data-set="banner" aria-label="Score banner"></button></div>
           <div id="favCtls"></div>
-          <button class="btn" id="favAdd">Add a favorite</button>
+          <button class="btn" id="favAdd" disabled>Add a favorite</button>
         </div>
       </div>
       <div class="card">
@@ -287,7 +287,7 @@ const homeColleges = (state) => {
         <div class="cbody">
           <p class="hint">Groups of favorites and sports you can switch between.</p>
           <div id="listCtls"></div>
-          <div class="actions" id="listActions"><button class="btn" id="listAdd">New playlist</button></div>
+          <div class="actions" id="listActions"><button class="btn" id="listAdd" disabled>New playlist</button></div>
         </div>
       </div>
       <div class="card">
@@ -496,7 +496,7 @@ const homeColleges = (state) => {
               <option value="1">Sky</option><option value="2">Big picture</option><option value="3">Day ahead</option><option value="0">Take turns</option>
             </select></div>
             <p class="hint" id="wxRead" hidden></p>
-            <p class="hint">Your town goes to Open-Meteo for the forecast.</p>
+            <p class="hint">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now and, in the US, to the National Weather Service for the days ahead.</p>
           </div>
         </div>
       </div>
@@ -1290,9 +1290,29 @@ const homeColleges = (state) => {
       setTimeout(() => { throw e; });
     }
   };
+  // The panel's last answer carried its settings: false until the first one,
+  // and for one from a panel that just started (fetchState).
+  const settingsRead = () => !!D && D.mode !== undefined;
+  // A dropdown, number, slider, time or day box with the focus, which a
+  // redraw skips; null for anything else.
+  const focusedBox = () => {
+    const a = document.activeElement;
+    return a && a.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") ? a : null;
+  };
   // also: settings the panel changes by itself for this post, held the same
   // way but not posted.
   const setGD = (params, also) => {
+    // Favorites and playlists post whole, so one added to a list not read yet
+    // would replace the panel's list with itself.
+    if (!settingsRead()) {
+      toast("Still reading the panel's settings. Try again in a moment.");
+      // The box gives up the focus, so the read puts the panel's value in it.
+      // The cards with a signature forget it, or they'd skip that redraw.
+      const box = focusedBox();
+      if (box) box.blur();
+      listSig = fxSig = remoteSig = "";
+      return Promise.resolve(false);
+    }
     const from = document.activeElement;
     const mine = {};
     const hold = Object.assign({}, also, params);
@@ -1320,8 +1340,7 @@ const homeColleges = (state) => {
         // a choice (a number box after Enter, a slider, time or day box after
         // a change). So the box this came from gives it up for the redraw, or
         // it would keep what the panel never got.
-        const box = from === document.activeElement
-          && from.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") && from;
+        const box = from === document.activeElement && focusedBox();
         if (box) box.blur();
         // The playlist, effect playlist and remote cards redraw only when
         // their signature changes, and they skipped the redraw the tap made
@@ -1685,8 +1704,8 @@ const homeColleges = (state) => {
     b.onclick = () => {
       const cur = S ? String(S.mode || 0) : "";
       if (cur === b.dataset.mode || (b.dataset.mode === "5" && isLive(cur))) return;
-      setGD({ mode: b.dataset.mode });
-      toast(b.firstChild.textContent);  // the name, not its line underneath
+      const name = b.firstChild.textContent;  // not its line underneath
+      setGD({ mode: b.dataset.mode }).then((ok) => { if (ok) toast(name); });
     };
   });
   // Switch every's steps, in seconds (startup.h kRotateSecondSteps, then 1 to 30 minutes).
@@ -1794,8 +1813,7 @@ const homeColleges = (state) => {
   const noFavs = () => !(S.favs || []).some((t) => t && t.id && !t.btn);
   const everyAuto = () => liveAuto() && noFavs();
   $("#liveAuto").onclick = () => {
-    setGD({ live: "" });
-    toast("Leagues follow your favorites");
+    setGD({ live: "" }).then((ok) => { if (ok) toast("Leagues follow your favorites"); });
   };
   const everyText = (s) => (s < 60 ? s + " seconds" : s > 60 ? s / 60 + " minutes" : "minute");
   const renderLiveBar = () => {
@@ -2212,7 +2230,7 @@ const homeColleges = (state) => {
     if (!w.place) return;
     read.hidden = false;
     if (w.read_s !== undefined) {
-      read.textContent = `Read ${ago(w.read_s)}: ${w.temp}°${w.unit || "F"}, ${w.cond ? w.cond.toLowerCase() + ", " : ""}high ${w.hi}, low ${w.lo}.`;
+      read.textContent = `Read ${ago(w.read_s)}: ${w.temp}°${w.unit || "F"}, ${w.cond ? w.cond.toLowerCase() + ", " : ""}high ${w.hi}, low ${w.lo}.${wxFrom(w)}`;
       if (w.held) read.textContent += " The next read waits for the game to end.";
       else if (w.read !== 200 && w.read !== -1) read.textContent += ` The last read failed${retry}.`;
     } else if (w.held) {
@@ -2440,6 +2458,11 @@ const homeColleges = (state) => {
     renderPageSetup();
   };
   // The page's town line and the strip under the board, in words.
+  // Whose forecast days they are; "" on firmware from before it said.
+  const wxFrom = (w) => w.src === "nws" ? " Forecast from the National Weather Service."
+    : w.src !== "open-meteo" ? ""
+    : w.nws === undefined || w.nws === 200 || w.nws === 404 ? " Forecast from Open-Meteo."
+    : " Forecast from Open-Meteo, since the National Weather Service didn't answer.";
   const wxAgo = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "1 min ago" : mins(s) + " min ago");
   // A town with no place yet, in the town box's own tests: -1 is a lookup
   // on its way, 200 an answer that found no such place, anything else no answer.
@@ -3758,6 +3781,7 @@ const homeColleges = (state) => {
   };
   const renderSettings = () => {
     if (!S) return;
+    $("#favAdd").disabled = $("#listAdd").disabled = !settingsRead();
     document.querySelectorAll(".sw[data-set]").forEach((sw) => setOn(sw, !!S[sw.dataset.set], "aria-checked"));
     favSlots = (S.favs || []).map(refKey);
     btnKeys = (S.favs || []).filter((f) => f && f.id && f.btn).map(refKey);
@@ -5759,15 +5783,29 @@ const homeColleges = (state) => {
   // Browsers report an IANA zone; the device's list carries one IANA name per
   // entry plus a few common aliases here. Same-zone cities all map to the
   // same POSIX rule, so a near match is still the right choice. Every alias
-  // points at a zone in the list (tests/test_parse.cpp checks it).
+  // points at a zone in the list, and every US zone, by its older names too
+  // (Chrome says America/Indianapolis), at one that keeps the same time
+  // (tests/test_parse.cpp checks both).
   const TZ_ALIASES = {
     "America/Detroit": "America/New_York", "America/Toronto": "America/New_York", "America/Indiana/Indianapolis": "America/New_York",
     "America/Kentucky/Louisville": "America/New_York", "America/Montreal": "America/New_York", "America/Nassau": "America/New_York",
+    "America/Indianapolis": "America/New_York", "America/Louisville": "America/New_York", "America/Fort_Wayne": "America/New_York",
+    "America/Indiana/Marengo": "America/New_York", "America/Indiana/Petersburg": "America/New_York", "America/Indiana/Vevay": "America/New_York",
+    "America/Indiana/Vincennes": "America/New_York", "America/Indiana/Winamac": "America/New_York", "America/Kentucky/Monticello": "America/New_York",
+    "US/Eastern": "America/New_York", "US/East-Indiana": "America/New_York", "US/Michigan": "America/New_York", "EST5EDT": "America/New_York",
     "America/Winnipeg": "America/Chicago", "America/Indiana/Knox": "America/Chicago", "America/Menominee": "America/Chicago",
     "America/North_Dakota/Center": "America/Chicago", "America/Matamoros": "America/Chicago", "America/Ojinaga": "America/Chicago",
+    "America/North_Dakota/Beulah": "America/Chicago", "America/North_Dakota/New_Salem": "America/Chicago",
+    "America/Indiana/Tell_City": "America/Chicago", "America/Knox_IN": "America/Chicago",
+    "US/Central": "America/Chicago", "US/Indiana-Starke": "America/Chicago", "CST6CDT": "America/Chicago",
     "America/Edmonton": "America/Denver", "America/Boise": "America/Denver", "America/Ciudad_Juarez": "America/Denver",
+    "America/Shiprock": "America/Denver", "Navajo": "America/Denver", "US/Mountain": "America/Denver", "MST7MDT": "America/Denver",
+    "US/Arizona": "America/Phoenix", "MST": "America/Phoenix",
     "America/Vancouver": "America/Los_Angeles", "America/Tijuana": "America/Los_Angeles",
+    "US/Pacific": "America/Los_Angeles", "PST8PDT": "America/Los_Angeles",
     "America/Juneau": "America/Anchorage", "America/Sitka": "America/Anchorage", "America/Nome": "America/Anchorage",
+    "America/Metlakatla": "America/Anchorage", "America/Yakutat": "America/Anchorage", "US/Alaska": "America/Anchorage",
+    "US/Hawaii": "Pacific/Honolulu", "HST": "Pacific/Honolulu",
     "Europe/Dublin": "Europe/London", "Europe/Paris": "Europe/Berlin", "Europe/Madrid": "Europe/Berlin", "Europe/Rome": "Europe/Berlin",
     "Europe/Amsterdam": "Europe/Berlin", "Europe/Brussels": "Europe/Berlin", "Europe/Vienna": "Europe/Berlin", "Europe/Zurich": "Europe/Berlin",
     "Europe/Stockholm": "Europe/Berlin", "Europe/Oslo": "Europe/Berlin", "Europe/Copenhagen": "Europe/Berlin", "Europe/Warsaw": "Europe/Berlin",
