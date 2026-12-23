@@ -46,6 +46,95 @@ const homeColleges = (state) => {
 (() => {
   "use strict";
 
+  // ==== THE PAGE, IN ONE PLACE ================================================
+  // What's most likely to change is here: names, order, icons, sizes and
+  // colors. Move a line and the page moves with it. What each knob does:
+  //   tabs      the bar at the bottom (the top on a computer): place, name, icon
+  //   quick     the buttons under the live picture, in order
+  //   day       the parts of the day on Home, in order. Each has a name, an
+  //             icon, the sections on its page in order, and the chips it
+  //             shows on Home (sections again; at most two or three)
+  //   beside    the pages beside the day, the same way; groups are the
+  //             headings on the page, each with its sections
+  //   sections  every section: its name, its icon, and the words search finds
+  //             it by besides its own
+  //   style     sizes, spacing and colors, as CSS values. both is for the
+  //             light and the dark look; light and dark are for one of them
+  //   turnMs    how long each picture stays while a part of the day shows several
+  const PAGE = {
+    tabs: [["home", "Home", "home"], ["teams", "Teams", "shirt"], ["panel", "Panel", "gear"]],
+    quick: ["say", "picture", "keep"],
+    day: {
+      before: { name: "Before a game", icon: "sunrise", sections: ["wake", "take", "preline"], chips: ["wake", "take"] },
+      game: { name: "During a game", icon: "ball", sections: ["games", "line", "viz", "records", "celebrate", "both"], chips: ["games", "celebrate", "line"] },
+      after: { name: "After the game", icon: "flag", sections: ["then", "final"], chips: ["then", "final"] },
+      between: { name: "Between games", icon: "cards", sections: ["turns", "rotate", "message", "pictures", "countdown", "when"], chips: ["turns", "pictures", "message"] },
+      night: { name: "At night", icon: "moon", sections: ["night"], chips: ["night"] },
+    },
+    beside: {
+      screens: { name: "Its other screens", icon: "screen", groups: [["", ["weather", "flights", "effects", "smart"]]] },
+      teams: { name: "Teams", icon: "shirt", groups: [["", ["favs", "lists", "live"]], ["Other sports", ["f1", "golf", "ufc"]]], open: ["favs"] },
+      panel: { name: "Panel", icon: "gear", groups: [
+        ["This panel", ["name", "wifi", "update", "others"]],
+        ["Something's not right", ["check", "report", "reset", "diag"]],
+        ["Set once", ["walk", "remote", "time", "events", "size", "backup", "look", "fcc"]],
+      ] },
+    },
+    sections: {
+      wake: { name: "Turn on for the game", icon: "power", find: "game-day wake wake up schedule on before" },
+      take: { name: "Switch to the game", icon: "ball", find: "take over lock on kickoff lead" },
+      preline: { name: "Line at the bottom", icon: "line", find: "ticker odds tv leaders betting" },
+      games: { name: "Games on screen", icon: "grid", find: "two four games multi split screen hot seat color wall every field" },
+      line: { name: "Line at the bottom", icon: "line", find: "ticker scroll speed down distance last play scores banner count stats" },
+      viz: { name: "Field and win chance", icon: "field", find: "live pictures field strip win probability" },
+      records: { name: "Team records", icon: "list", find: "wins losses" },
+      celebrate: { name: "Celebrations", icon: "star", find: "touchdown fireworks confetti big plays opponent animation flash" },
+      both: { name: "Two of your teams at once", icon: "two", find: "jump to the action alternate collide" },
+      final: { name: "How long the final stays", icon: "timer", find: "after the final release" },
+      then: { name: "What comes next", icon: "flag", find: "after the game turn off clock holiday effects" },
+      turns: { name: "What takes turns", icon: "cards", find: "cards countdown top 25 news golf leaderboard game leaders" },
+      rotate: { name: "Your own list", icon: "refresh", find: "rotation order screens pictures take turns" },
+      message: { name: "Your message", icon: "note", find: "message card text list words specials menu" },
+      pictures: { name: "Your pictures", icon: "photo", find: "photo gif image video upload library" },
+      countdown: { name: "Countdown to a day", icon: "calendar", find: "date countdown christmas birthday" },
+      when: { name: "What plays when", icon: "calendar", find: "picture schedule" },
+      night: { name: "Night schedule", icon: "moon", find: "dark sleep dim bedtime off overnight quiet hours" },
+      weather: { name: "Weather", icon: "cloud", find: "forecast town zip celsius fahrenheit degrees" },
+      flights: { name: "Flights", icon: "plane", find: "planes radar ads-b receiver space station iss rare" },
+      effects: { name: "Effects", icon: "wave", find: "playlists animation palette wled" },
+      smart: { name: "Smart board", icon: "rows", find: "home assistant rows text" },
+      favs: { name: "Favorites", icon: "star", find: "add a team favorite order only today's games" },
+      lists: { name: "Playlists", icon: "rows", find: "groups of teams" },
+      live: { name: "Live games", icon: "ball", find: "switch every rotate best game favorites take over" },
+      f1: { name: "F1", icon: "flag", find: "formula 1 racing driver" },
+      golf: { name: "Golf", icon: "flag", find: "pga leaderboard course hole" },
+      ufc: { name: "UFC", icon: "star", find: "fights fighters" },
+      name: { name: "Name and address", icon: "tag", find: "nickname rename ip hostname startup address" },
+      wifi: { name: "Wi-Fi", icon: "wifi", find: "network password internet ssid router change" },
+      update: { name: "Updates", icon: "refresh", find: "firmware version beta install release notes" },
+      others: { name: "Your panels", icon: "grid", find: "team up more panels second panel together word" },
+      check: { name: "Why are there no scores?", icon: "help", find: "problem trouble espn internet offline not working broken" },
+      report: { name: "Report a problem", icon: "note", find: "support help email bug" },
+      reset: { name: "Restart and reset", icon: "power", find: "reboot factory reset wi-fi erase" },
+      diag: { name: "Diagnostics", icon: "list", find: "signal memory log health temperature psram" },
+      walk: { name: "Setup, step by step", icon: "sunrise", find: "walkthrough run setup wizard" },
+      remote: { name: "Remote", icon: "remote", find: "wizmote buttons pair" },
+      time: { name: "Time zone", icon: "timer", find: "clock timezone" },
+      events: { name: "Game events", icon: "house", find: "home assistant webhook lights node-red heads-up" },
+      size: { name: "Panel size", icon: "screen", find: "64x64 128x64 256x64 serpentine layout" },
+      backup: { name: "Backup", icon: "rows", find: "export import settings copy file" },
+      look: { name: "This page's look", icon: "sun", find: "dark mode light theme" },
+      fcc: { name: "FCC information", icon: "tag", find: "regulatory id" },
+    },
+    style: {
+      both: { "--daypic": "132px", "--gap": "12px", "--radius": "16px", "--rail": "26px", "--rowh": "54px" },
+      light: { "--accent": "#1a73e8", "--nowline": "#1a73e8" },
+      dark: { "--accent": "#4da3ff", "--nowline": "#2ed573" },
+    },
+    turnMs: 3500,
+  };
+  // ==== end of the knobs =======================================================
+
   const $ = (sel, root = document) => root.querySelector(sel);
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -119,28 +208,26 @@ const homeColleges = (state) => {
   let restart = "";      // what the board says while a reboot or reset runs
   let stopped = false;   // reset into setup: the panel won't be back on this network
 
-  // ---- DOM -------------------------------------------------------------
-  document.body.innerHTML = `
-  <div class="minibar" id="minibar" aria-hidden="true"></div>
-  <div class="wrap">
-    <header class="top">
-      <h1 id="devname">connecting</h1>
-      <div class="topend">
-        <div class="gonepill" id="gonePill" hidden>Not answering</div>
-        <button class="panspill" id="pansPill" aria-haspopup="dialog" hidden><svg class="cico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="6" rx="1.5"/><rect x="13" y="4" width="8" height="6" rx="1.5"/><rect x="3" y="14" width="8" height="6" rx="1.5"/><rect x="13" y="14" width="8" height="6" rx="1.5"/></svg><span></span></button>
-      </div>
-    </header>
-    <nav class="tabbar" role="tablist" aria-label="Sections">
-      <button role="tab" id="tab-board" data-tab="board" aria-controls="pane-board" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h5v-5.5h3V20h5V9.5"/></svg><span>Home</span></button>
-      <button role="tab" id="tab-teams" data-tab="teams" aria-controls="pane-teams" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3.5L3 6.5l2 4 2-1V20h10V9.5l2 1 2-4-5.5-3c-.6 1.6-2 2.6-3.5 2.6S9.1 5.1 8.5 3.5z"/></svg><span>Teams</span></button>
-      <button role="tab" id="tab-pictures" data-tab="pictures" aria-controls="pane-pictures" aria-selected="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 3.5 3.5L15 14l5 4.5"/></svg><span>Pictures</span></button>
-      <button role="tab" id="tab-display" data-tab="display" aria-controls="pane-display" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><g class="dots"><circle cx="7" cy="8" r="1.1"/><circle cx="7" cy="11" r="1.1"/><circle cx="7" cy="14" r="1.1"/><circle cx="12" cy="8" r="1.1"/><circle cx="12" cy="11" r="1.1"/><circle cx="12" cy="14" r="1.1"/><circle cx="17" cy="8" r="1.1"/><circle cx="17" cy="11" r="1.1"/><circle cx="17" cy="14" r="1.1"/></g></svg><span>Display</span></button>
-      <button role="tab" id="tab-device" data-tab="device" aria-controls="pane-device" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.15 10.55 21.52 10.76 21.52 13.24 19.15 13.45 18.08 16.03 19.61 17.85 17.85 19.61 16.03 18.08 13.45 19.15 13.24 21.52 10.76 21.52 10.55 19.15 7.97 18.08 6.15 19.61 4.39 17.85 5.92 16.03 4.85 13.45 2.48 13.24 2.48 10.76 4.85 10.55 5.92 7.97 4.39 6.15 6.15 4.39 7.97 5.92 10.55 4.85 10.76 2.48 13.24 2.48 13.45 4.85 16.03 5.92 17.85 4.39 19.61 6.15 18.08 7.97z"/><circle cx="12" cy="12" r="3"/></svg><span>Device</span></button>
-    </nav>
-
-    <main class="panes">
-    <section class="pane" id="pane-board" data-tab="board" role="tabpanel" aria-labelledby="tab-board">
-
+  const NOW = {
+    notices: `
+      <div class="notices">
+    <div class="teambar guardbar" id="guard" role="status" hidden>
+      <div class="cur"><div><div class="name" id="guardName"></div><div class="lg" id="guardText"></div></div></div>
+    </div>
+      <div class="teambar trouble" id="trouble" role="status" hidden><div class="cur"><div><div class="name" id="troubleName"></div><div class="lg" id="troubleText"></div></div></div><button class="linkbtn" data-go="panel/check">What's going on?</button></div>
+    <div class="teambar nightbar" id="nightbar" role="status" hidden>
+      <div class="cur"><div><div class="name" id="nightName"></div><div class="lg" id="nightText"></div></div></div>
+      <button class="btn" id="nightBtn" hidden></button>
+    </div>
+      <section class="teamoffer" id="teamOffer" aria-labelledby="toTitle" hidden>
+        <div class="toshots" id="toShots"></div>
+        <h2 id="toTitle"></h2>
+        <p class="hint" id="toText" role="status"></p>
+        <div id="toPicks"></div>
+        <div class="actions" id="toActs"></div>
+      </section>
+      </div>`,
+    board: `
     <section class="board empty" id="board">
       <div class="state" id="gstate">WAITING</div>
       <div class="stale" id="stale">data stale</div>
@@ -165,566 +252,366 @@ const homeColleges = (state) => {
       <div class="splash" id="splash"></div>
     </section>
     <div class="pagestatus" id="pageStatus" hidden><i></i><span></span></div>
-    <section class="teamoffer" id="teamOffer" aria-labelledby="toTitle" hidden>
-      <div class="toshots" id="toShots"></div>
-      <h2 id="toTitle"></h2>
-      <p class="hint" id="toText" role="status"></p>
-      <div id="toPicks"></div>
-      <div class="actions" id="toActs"></div>
-    </section>
     <div class="boardctl">
       <div id="quickCtls"></div>
       <div class="actions" id="quickActions"></div>
     </div>
-    <div class="nightoff" id="nightOff" role="status" hidden><span id="nightOffText"></span><button class="btn" id="nightOn">Turn on for tonight</button></div>
-    <div class="card showcard">
-      <div class="cbody">
-        <div id="showCtls"></div>
-        <div class="pgask" id="takeBack" hidden><div><b>Your game has the panel</b><small></small></div>
-          <div class="pgbtns"><button class="btn" id="takeBackNow"></button></div></div>
-        <div id="fxCtls" hidden>
-          <div class="ctl" id="fxPickRow" hidden><label for="fxPick">Effect playlist</label><select id="fxPick"></select></div>
+    <div class="nightoff" id="nightOff" role="status" hidden><span id="nightOffText"></span><button class="btn" id="nightOn">Turn on for tonight</button></div>`,
+    show: `
+      <div class="showbox">
+        <div class="rotdeck" id="rotDeck" hidden>
+          <div><span class="pgsub">Showing</span><b id="rotWhat"></b><small id="rotNext"></small></div>
+          <button class="linkbtn" data-go="between/rotate">Your list</button>
         </div>
-        <div id="sbCtls" hidden>
-          <p class="hint">Home Assistant usually fills its rows, and writes over a row you change here the next time it updates it.</p>
-          <div class="sbrows" id="sbRows"></div>
-        </div>
-        <div id="pageTown" hidden>
-          <div class="pgplace" id="ptPlace" hidden><div><b></b><small></small></div><button class="linkbtn" id="ptChange">Change</button></div>
-          <div class="pgask" id="ptGuess" hidden><div><b></b><small>Your panel found it from its internet address. Weather, Flights and your home teams use the same town.</small></div>
-            <div class="pgbtns"><button class="btn primary" id="ptYes">Yes</button><button class="btn" id="ptNo">Change</button></div></div>
-          <div class="pgask col" id="ptAsk" hidden><div><b>Where's the panel?</b><small></small></div>
-            <div class="pgrow"><input type="text" id="ptTown" maxlength="40" placeholder="ZIP code or town" autocomplete="off" aria-label="Town or ZIP code"><button class="btn primary" id="ptGo">Show weather</button></div></div>
-        </div>
-        <div class="ctl" id="takeRow" hidden><label>Games take over<small>When one of your teams plays, the game takes the panel near its start, and this page comes back after the final.</small></label><button class="sw" data-set="takeover" aria-label="Games take over"></button></div>
-        <div id="flCtls" hidden>
-          <div class="pgsub">Look</div>
-          <div class="looktiles" id="flLookChips" role="group" aria-label="Flights look"></div>
-          <div class="pgsub" id="flRadSub">Within</div>
-          <div class="chips pgchips" id="flRadChips" role="group" aria-label="Within"></div>
-          <div class="pgsub" id="flRareSub">Rare planes</div>
-          <div class="chips pgchips" id="flRareChips" role="group" aria-label="Rare planes"></div>
-          <div class="pgsub" id="flKindSub">Which planes</div>
-          <div class="chips pgchips" id="flKindChips" role="group" aria-label="Which planes"></div>
-          <p class="hint" id="flRareHint">A rare plane takes the card first, with a banner for 20 seconds. Notable adds NASA and government planes and standout types like the A380 and 747.</p>
-          <div class="pgsub" id="flEmptySub">When the sky is empty</div>
-          <div class="chips pgchips" id="flEmptyChips" role="group" aria-label="When the sky is empty"></div>
-          <div class="ctl" id="flIssRow"><label>Show the Space Station passing over<small>While it's over 10° up from home, even with planes around, with where to look and whether it's bright enough to see.</small></label><button class="sw" data-set="fliss" aria-label="Show the Space Station passing over"></button></div>
-          <button class="linkbtn" id="flGo">Own an ADS-B receiver? Set it up under Display</button>
-        </div>
-        <div id="wxpCtls" hidden>
-          <div id="wxpSet">
-            <div class="pgsub" id="wxpLookSub">Look</div>
-            <div class="looktiles" id="wxpLookChips" role="group" aria-label="Weather look"></div>
-            <div class="pgsub" id="wxpUnitSub">Degrees</div>
-            <div class="chips pgchips" id="wxpUnitChips" role="group" aria-label="Degrees"></div>
-            <div class="pgsub" id="wxpLineSub">Bottom line</div>
-            <div class="chips pgchips" id="wxpLineChips" role="group" aria-label="Bottom line"></div>
-          </div>
-          <p class="hint">Your town goes to Open-Meteo for the forecast.</p>
-        </div>
+      <div id="showCtls"></div>
+      <div class="pgask" id="takeBack" hidden><div><b>Your game has the panel</b><small></small></div>
+        <div class="pgbtns"><button class="btn" id="takeBackNow"></button></div></div>
+        <button class="linkbtn" id="pageMore" hidden></button>
+      <div id="pageTown" hidden>
+        <div class="pgplace" id="ptPlace" hidden><div><b></b><small></small></div><button class="linkbtn" id="ptChange">Change</button></div>
+        <div class="pgask" id="ptGuess" hidden><div><b></b><small>Your panel found it from its internet address. Weather, Flights and your home teams use the same town.</small></div>
+          <div class="pgbtns"><button class="btn primary" id="ptYes">Yes</button><button class="btn" id="ptNo">Change</button></div></div>
+        <div class="pgask col" id="ptAsk" hidden><div><b>Where's the panel?</b><small></small></div>
+          <div class="pgrow"><input type="text" id="ptTown" maxlength="40" placeholder="ZIP code or town" autocomplete="off" aria-label="Town or ZIP code"><button class="btn primary" id="ptGo">Show weather</button></div></div>
       </div>
-    </div>
-
-    <div class="teambar guardbar" id="guard" role="status" hidden>
-      <div class="cur"><div><div class="name" id="guardName"></div><div class="lg" id="guardText"></div></div></div>
-    </div>
-
-    <div class="teambar nightbar" id="nightbar" role="status" hidden>
-      <div class="cur"><div><div class="name" id="nightName"></div><div class="lg" id="nightText"></div></div></div>
-      <button class="btn" id="nightBtn" hidden></button>
-    </div>
-
-    <div id="sportsHome">
-    <section class="upnext" id="upnext" hidden>
-      <div class="uh">Up next</div>
-      <div class="ul" id="upnextList"></div>
-    </section>
-
-    <div class="modes" id="modes" role="group" aria-label="Mode">
-      <button data-mode="4" aria-pressed="false">Favorite teams<small>Only the teams you pick</small></button>
-      <button data-mode="5" aria-pressed="false">Live games<small>Games on right now, in leagues you pick</small></button>
-    </div>
-    <div class="teambar livebar" id="livebar" hidden>
-      <div class="cur"><div><div class="name" id="liveName">Showing a random live game.</div><div class="lg" id="liveLg" hidden></div><div class="chips" id="liveChips" role="group" aria-label="Leagues"></div><button class="linkbtn" id="liveAuto" hidden>Back to automatic</button></div></div>
-    </div>
-    <div class="teambar favbar" id="favbar" hidden>
-      <div class="cur"><div><div class="name" id="favName">None of your teams are playing. Showing their next games.</div><button class="linkbtn" id="favStart" hidden>Add a team</button></div></div>
-      <div class="favctls">
-        <div class="stepper" id="favListRow" hidden><label for="favList">Playing</label><span id="favListMark" hidden></span><select id="favList"></select></div>
+      <div class="ctl" id="takeRow" hidden><label>Games take over<small>When one of your teams plays, the game takes the panel near its start, and this page comes back after the final.</small></label><button class="sw" data-set="takeover" aria-label="Games take over"></button></div>
       </div>
-    </div>
-    </div>
     <div class="teambar sportsfold" id="sportsFold" hidden>
       <div class="lg" id="sportsFoldText"></div>
       <button class="linkbtn" id="sportsBack">Back to scores</button>
+    </div>`,
+    say: `
+    <p class="hint">Your words over whatever the panel shows, for a few seconds.</p>
+    <textarea id="sayText" class="field" rows="2" maxlength="200" placeholder="Pizza's here!" aria-label="Banner text"></textarea>
+    <div class="ctl"><label for="saySecs">Seconds on screen</label><input type="number" id="saySecs" class="num" min="1" max="600" step="1" value="10"></div>
+    <div class="actions"><button class="btn primary" id="sayGo">Show</button><button class="btn" id="sayStop">Take down</button></div>`,
+    follow: `
+  <div class="modes" id="modes" role="group" aria-label="Mode">
+    <button data-mode="4" aria-pressed="false">Favorite teams<small>Only the teams you pick</small></button>
+    <button data-mode="5" aria-pressed="false">Live games<small>Games on right now, in leagues you pick</small></button>
+  </div>
+  <div class="teambar livebar" id="livebar" hidden>
+    <div class="cur"><div><div class="name" id="liveName">Showing a random live game.</div><div class="lg" id="liveLg" hidden></div><div class="chips" id="liveChips" role="group" aria-label="Leagues"></div><button class="linkbtn" id="liveAuto" hidden>Back to automatic</button></div></div>
+  </div>
+  <div class="teambar favbar" id="favbar" hidden>
+    <div class="cur"><div><div class="name" id="favName">None of your teams are playing. Showing their next games.</div></div></div>
+    <div class="favctls">
+      <div class="stepper" id="favListRow" hidden><label for="favList">Playing</label><span id="favListMark" hidden></span><select id="favList"></select></div>
     </div>
-    <div class="card keepcard" id="keepCard" hidden>
-      <h2>Keep score</h2>
-      <div class="cbody">
-        <p class="hint">Turn the panel into the scoreboard for your own game: cornhole, ping-pong, anything with two sides.</p>
-        <div class="actions"><button class="btn primary" id="keepOpen">Pick a game</button></div>
-      </div>
-    </div>
-    <div class="card saycard" id="sayCard" hidden>
-      <h2>Banner</h2>
-      <div class="cbody">
-        <p class="hint">Your words over whatever the panel shows, for a few seconds.</p>
-        <textarea id="sayText" class="field" rows="2" maxlength="200" placeholder="Pizza's here!" aria-label="Banner text"></textarea>
-        <div class="ctl"><label for="saySecs">Seconds on screen</label><input type="number" id="saySecs" class="num" min="1" max="600" step="1" value="10"></div>
-        <div class="actions"><button class="btn primary" id="sayGo">Show</button><button class="btn" id="sayStop">Take down</button></div>
-      </div>
-    </div>
-    </section>
-
-    <section class="pane" id="pane-teams" data-tab="teams" role="tabpanel" aria-labelledby="tab-teams" hidden>
-    <div class="grid">
-      <div class="card">
-        <h2>Favorites</h2>
-        <div class="cbody">
-          <p class="hint" id="favHint">Up to 16 teams. The order sets the priority.</p>
-          <div class="ctl"><label>Only today's games<small>Skips favorites with no game today.</small></label><button class="sw" data-set="today" aria-label="Only today's games"></button></div>
-          <div class="ctl"><label>Jump to the action<small>Jumps to the big moments when two favorites play at once.</small></label><button class="sw" data-set="jump" aria-label="Jump to the action"></button></div>
+  </div>
+  <section class="upnext" id="upnext" hidden>
+    <div class="uh">Up next</div>
+    <div class="ul" id="upnextList"></div>
+  </section>`,
+  };
+  // Every section's controls, by its name in PAGE.
+  const BODY = {
+    rotate: `
+      <p class="hint">Your own screens and pictures, in your order, each up for as long as you say.</p>
+      <div id="rotBox"><div id="rotRows" role="list" aria-label="Your list"></div></div>`,
+    check: `
+      <p class="hint">Scores go from ESPN, over your internet and Wi-Fi, to the panel. Here's each step.</p>
+      <ol class="steps" id="checkList"></ol>
+      <div class="actions"><button class="btn" data-go="panel/wifi">Wi-Fi</button><button class="btn" data-go="panel/report">Report a problem</button></div>`,
+    wake: `
+      <div class="ctl"><label>Game-day wake<small>Turns the panel on before your team plays.</small></label><button class="sw" data-set="wake" aria-label="Game-day wake"></button></div>
+      <div class="ctl" id="wakeLeadRow" hidden><label for="wakeLead">Turns on</label><select id="wakeLead">
+        <option value="5">5 minutes before</option><option value="10">10 minutes before</option><option value="15">15 minutes before</option>
+        <option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option>
+      </select></div>`,
+    take: `
+      <p class="hint">A favorite's game takes over the panel just before it starts.</p>
+      <div class="ctl"><label for="lockon">Switch</label><input type="number" id="lockon" min="5" max="120" step="1"><span class="unit">min before kickoff</span></div>`,
+    preline: `
+      <p class="hint">What scrolls along the bottom before a game.</p>
+      <div class="ctl"><label>Odds, TV and win chance<small>Shows the betting line and TV channel before games.</small></label><button class="sw" data-set="odds" aria-label="Odds, TV and win chance"></button></div>
+      <div class="ctl" data-sport="football baseball basketball hockey"><label>Pre-game season leaders<small>Shows each team's season leaders before games.</small></label><button class="sw" data-set="leaders" aria-label="Pre-game season leaders"></button></div>`,
+    games: `
+      <p class="hint">Puts two or four games on the panel together while more than one is on.</p>
+      <div class="ctl"><label for="games">How many games<small>Your favorites first, then the closest games. With one game on, the panel looks as it always does.</small></label><select id="games">
+        <option value="1">One game</option><option value="2">Two games</option><option value="4">Four games</option>
+      </select></div>
+      <div class="ctl" id="gamesLookRow" hidden><label for="gamesLook">Look<small id="gamesLookHint"></small></label><select id="gamesLook">
+        <option value="0">Hot seat</option><option value="1">Color wall</option><option value="2">Every field</option>
+      </select></div>`,
+    line: `
+      <p class="hint">What scrolls along the bottom of the panel during a game.</p>
+      <div id="panelCtls"></div>
+      <div id="tickerCtls">
+        <div class="ctl" data-sport="football"><label>Down and distance<small>Football: the down, yards to go and where the ball is.</small></label><button class="sw" data-set="down" aria-label="Down and distance"></button></div>
+        <div class="ctl" data-sport="baseball"><label>Count and at-bat<small>Baseball: the count, outs, pitcher and batter.</small></label><button class="sw" data-set="count" aria-label="Count and at-bat"></button></div>
+        <div class="ctl" data-sport="soccer"><label>Match stats<small>Soccer: goals, cards, possession and shots.</small></label><button class="sw" data-set="match" aria-label="Match stats"></button></div>
+        <div class="ctl"><label>Last play<small>Shows the latest play.</small></label><button class="sw" data-set="play" aria-label="Last play"></button></div>
+        <div class="ctl"><label>Other games' scores<small>After the game's own line, the scores of other games today in the leagues you follow, three at a time. Not while Live games switches every 5 s.</small></label><button class="sw" data-set="scores" aria-label="Other games' scores"></button></div>
           <div class="ctl"><label>Score banner<small>Shows scores from your other favorites along the bottom.</small></label><button class="sw" data-set="banner" aria-label="Score banner"></button></div>
-          <div id="favCtls"></div>
-          <button class="btn" id="favAdd">Add a favorite</button>
-        </div>
-      </div>
-      <div class="card">
-        <h2>Playlists</h2>
-        <div class="cbody">
-          <p class="hint">Groups of favorites and sports you can switch between.</p>
-          <div id="listCtls"></div>
-          <div class="actions" id="listActions"><button class="btn" id="listAdd">New playlist</button></div>
-        </div>
-      </div>
-      <div class="card">
-        <h2>When favorites play</h2>
-        <div class="cbody">
-          <p class="hint">A favorite's game takes over the panel just before it starts.</p>
-          <div class="favctls">
-          <div class="stepper"><label for="lockon">Take over</label><input type="number" id="lockon" min="5" max="120" step="1"><span>min before kickoff</span></div>
-          <div class="stepper"><label for="release">After the final</label><select id="release">
-            <option value="30">30 s</option><option value="60">1 min</option><option value="120">2 min</option><option value="300">5 min</option>
-            <option value="600">10 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">60 min</option>
-          </select></div>
-          <div class="stepper"><label for="collide">Two games at once</label><select id="collide">
-            <option value="0">Stick with the higher team</option><option value="1">Alternate</option>
-          </select><select id="favrotate" aria-label="Alternate every" hidden></select></div>
-          </div>
-        </div>
-      </div>
-      <div class="card">
-        <h2>Live games</h2>
-        <div class="cbody">
-          <p class="hint">Follows a live game, then moves to the next one.</p>
-          <div class="livectls">
-          <div class="stepper"><label for="rotate">Switch every</label><select id="rotate"></select></div>
-          <div class="stepper"><span>Pick the best game</span><button class="sw" data-set="best" aria-label="Pick the best game"></button><small>Off, a random live game, a new one every Switch every. On, the closest game with the least time left, and it never leaves mid-play: it moves only at a break.</small></div>
-          <div class="stepper"><span>Favorites take over</span><button class="sw" data-set="favtake" aria-label="Favorites take over"></button><small>A game one of your favorites is playing gets the panel until it ends.</small></div>
-          <div class="stepper" id="liveCollideRow" hidden><label for="liveCollide">Two favorites at once</label><select id="liveCollide">
-            <option value="0">Stick with the higher team</option><option value="1">Alternate</option>
-          </select></div>
-          </div>
-        </div>
-      </div>
-      <div class="card" id="teamCard" hidden>
-        <h2>Team up</h2>
-        <div class="cbody">
-          <p class="hint">Got two or more Game Day panels on this Wi-Fi? They can work as a team. Turn it on at each one.</p>
-          <div class="ctl"><label for="teamUp">Together, they<small>Split the games: no two show the same live game. Same games: each picks as it would alone. Either way, a touchdown, home run, goal or win of a favorite runs from one to the next.</small></label><select id="teamUp">
-            <option value="off">Off</option><option value="split">Split the games</option><option value="same">Same games</option>
-          </select></div>
-          <div id="teamOn" hidden>
-            <p class="hint" id="teamNone">No other panel heard yet. Turn Team up on there too. If it is on, the Wi-Fi may be keeping them apart.</p>
-            <div id="teamList" aria-live="off"></div>
-            <label class="fl" for="teamWord">Team word<small>Optional, for Wi-Fi you share with neighbors or other bars. Only panels with the same word team up.</small></label>
-            <div id="teamWordNew">
-              <input type="text" id="teamWord" class="field" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false">
-              <div class="actions"><button class="btn primary" id="teamWordSave">Save</button></div>
-            </div>
-            <div class="ctl" id="teamWordSet" hidden><label>Team word saved</label><button class="btn" id="teamWordClear">Clear</button></div>
-          </div>
-        </div>
-      </div>
-      <div class="card" id="f1Card" hidden>
-        <h2>F1</h2>
-        <div class="cbody">
-          <p class="hint" id="f1ScenesHint">Pick the scenes the F1 page shows. One stays on screen; two or more take turns.</p>
-          <div class="ctl" id="f1LookRow" hidden><label for="f1Look">Look<small>During races and sprints. The rest of the weekend shows the running order either way.</small></label><select id="f1Look">
-            <option value="0">Take turns</option><option value="1">Big track</option><option value="2">Timing tower</option>
-          </select></div>
-          <div class="ctl"><label>Track map<small>Every car as a dot in its team's colour, going round the circuit.</small></label><button class="sw" data-f1="track" aria-label="Track map"></button></div>
-          <div class="ctl"><label>Gap ribbon<small>The whole field on one line, spaced by the gap to the leader.</small></label><button class="sw" data-f1="ribbon" aria-label="Gap ribbon"></button></div>
-          <div class="ctl"><label>Battle cam<small>The closest fight in the top 10, and whether the gap is closing.</small></label><button class="sw" data-f1="battle" aria-label="Battle cam"></button></div>
-          <div class="ctl"><label>Your driver<small>Your driver's place and the cars either side, with the gap to each.</small></label><button class="sw" data-f1="driver" aria-label="Your driver"></button></div>
-          <div class="ctl"><label>Moments<small>Lights out, overtakes at the front and the chequered flag with the podium cut in when they happen.</small></label><button class="sw" data-set="f1moments" aria-label="Moments"></button></div>
-          <div class="ctl"><label for="f1Driver">Follow<small id="f1DriverHint">The driver Your driver shows and overtakes are told for.</small></label><select id="f1Driver"></select></div>
-          <p class="hint" id="f1Status"></p>
-        </div>
-      </div>
-      <div class="card" id="golfpCard" hidden>
-        <h2>Golf</h2>
-        <div class="cbody">
-          <p class="hint">Pick the scenes the Golf page shows. One stays on screen; more take turns.</p>
-          <div class="ctl"><label>Leaderboard<small>The top six racing to the flag, then the day's movers.</small></label><button class="sw" data-golfp="board" aria-label="Leaderboard"></button></div>
-          <div class="ctl"><label>Your golfer<small>The first golfer you follow, while they are on the PGA Tour leaderboard: their place, score and today's round.</small></label><button class="sw" data-golfp="golfer" aria-label="Your golfer"></button></div>
-          <div class="ctl"><label>Course map<small>All 18 holes, with every golfer on the board as a dot on the hole they're playing, while a round is on. On the courses the panel has a map of, it's the real course: map data © OpenStreetMap contributors.</small></label><button class="sw" data-golfp="course" aria-label="Course map"></button></div>
-          <div class="ctl"><label>Hole cam<small>The last hole your golfer (or the leader) finished, replayed from above with their real score on it. ESPN sends the strokes, not the shots, so where each shot lands is drawn to fit.</small></label><button class="sw" data-golfp="holecam" aria-label="Hole cam"></button></div>
-          <div class="ctl"><label>Moments<small>A hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films when a read shows them. ESPN sends the scores, not the shots, so the shots are drawn to fit them.</small></label><button class="sw" data-set="golfmoments" aria-label="Moments"></button></div>
-        </div>
-      </div>
-      <div class="card" id="ufcCard" hidden>
-        <h2>UFC</h2>
-        <div class="cbody">
-          <div class="ctl"><label for="ufcCards">Fight cards<small>The bouts the UFC page shows on every card.</small></label><select id="ufcCards">
-            <option value="main">Main event</option><option value="maincard">Main card</option><option value="all">Whole card</option><option value="off">Off</option>
-          </select></div>
-          <div class="sub">Fighters</div>
-          <p class="hint">A fighter you follow shows wherever their bout is on the card, with Fight cards off too.</p>
-          <div id="ufcMine"></div>
-          <input type="search" id="ufcQ" class="field" maxlength="40" placeholder="Search fighters" aria-label="Search fighters" autocomplete="off" spellcheck="false">
-          <div class="tiles" id="ufcFound"></div>
-          <p class="hint" id="ufcStatus"></p>
-        </div>
-      </div>
-    </div>
-    </section>
-
-    <section class="pane" id="pane-pictures" data-tab="pictures" role="tabpanel" aria-labelledby="tab-pictures" hidden>
-      <div class="card libcard">
-        <div class="libhead"><h2 id="libCount">Yours</h2><div class="actions"><button class="btn" id="libSelect">Select</button><button class="btn primary" id="libAdd">+ Add</button></div></div>
-        <div class="cbody">
-          <div class="ctl cardsw" data-card="picture" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show your pictures between games"></button></div>
-          <div class="libspace"><span id="libSpace"></span><div class="meter"><i id="libMeter"></i></div></div>
-          <button class="libempty" id="libEmpty" hidden>Add your first GIF<small>Or drop a GIF, picture or video clip here. GIF, PNG, JPEG, WebP or a video, made into a GIF.</small></button>
-          <div class="libgrid" id="libGrid"></div>
-          <div class="actions libselbar" id="libSelBar" hidden><button class="btn danger" id="libDel" disabled>Delete 0</button><button class="btn" id="libAll">Select all</button><button class="btn" id="libSelDone">Done</button></div>
-          <p class="hint" id="libNote" hidden></p>
-          <input type="file" id="libFile" accept="image/gif,image/png,image/jpeg,image/webp,video/*" hidden>
-        </div>
-      </div>
-    </section>
-
-    <section class="pane" id="pane-display" data-tab="display" role="tabpanel" aria-labelledby="tab-display" hidden>
-    <div class="group">
-    <h2 class="grouph">During a game</h2>
-    <div class="grid">
-      <div class="card" id="gamesCard" hidden>
-        <h2>Games on screen</h2>
-        <div class="cbody">
-          <p class="hint">Puts two or four games on the panel together while more than one is on.</p>
-          <div class="ctl"><label for="games">How many games<small>Your favorites first, then the closest games. With one game on, the panel looks as it always does.</small></label><select id="games">
-            <option value="1">One game</option><option value="2">Two games</option><option value="4">Four games</option>
-          </select></div>
-          <div class="ctl" id="gamesLookRow" hidden><label for="gamesLook">Look<small id="gamesLookHint"></small></label><select id="gamesLook">
-            <option value="0">Hot seat</option><option value="1">Color wall</option><option value="2">Every field</option>
-          </select></div>
-        </div>
-      </div>
-      <div class="card">
-        <h2>Ticker</h2>
-        <div class="cbody">
-          <p class="hint">What scrolls along the bottom of the panel during a game.</p>
-          <div id="panelCtls"></div>
-          <div id="tickerCtls">
-            <div class="ctl" data-sport="football"><label>Down and distance<small>Football: the down, yards to go and where the ball is.</small></label><button class="sw" data-set="down" aria-label="Down and distance"></button></div>
-            <div class="ctl" data-sport="baseball"><label>Count and at-bat<small>Baseball: the count, outs, pitcher and batter.</small></label><button class="sw" data-set="count" aria-label="Count and at-bat"></button></div>
-            <div class="ctl" data-sport="soccer"><label>Match stats<small>Soccer: goals, cards, possession and shots.</small></label><button class="sw" data-set="match" aria-label="Match stats"></button></div>
-            <div class="ctl"><label>Last play<small>Shows the latest play.</small></label><button class="sw" data-set="play" aria-label="Last play"></button></div>
-            <div class="ctl"><label>Odds, TV and win chance<small>Shows the betting line and TV channel before games.</small></label><button class="sw" data-set="odds" aria-label="Odds, TV and win chance"></button></div>
-            <div class="ctl" data-sport="football baseball basketball hockey"><label>Pre-game season leaders<small>Shows each team's season leaders before games.</small></label><button class="sw" data-set="leaders" aria-label="Pre-game season leaders"></button></div>
-            <div class="ctl"><label>Other games' scores<small>After the game's own line, the scores of other games today in the leagues you follow, three at a time. Not while Live games switches every 5 s.</small></label><button class="sw" data-set="scores" aria-label="Other games' scores"></button></div>
-          </div>
-        </div>
-      </div>
-      <div class="card" id="vizCard">
-        <h2>Live pictures</h2>
+      </div>`,
+    viz: `
         <p class="hint">Under the clock during a game.<span class="only64" hidden> On a single 64x64 panel, only the win chance chart at halftime and the final.</span></p>
         <div id="vizCtls">
           <div class="ctl" data-sport="football"><label>Field strip<small>Football: where the ball is and the line to gain.</small></label><button class="sw" data-set="field" aria-label="Field strip"></button></div>
           <div class="ctl" data-sport="football basketball"><label>Win chance<small>Football and basketball: ESPN's favorite in words, "ND 84% to win", when the game comes up, after a touchdown, field goal or turnover, and on a swing of 10 points or more (basketball: when it comes up and on a swing). At halftime and the final, a chart of the whole game's win chance takes a turn too.</small></label><button class="sw" data-set="winbar" aria-label="Win chance"></button></div>
-        </div>
-      </div>
-      <div class="card">
-        <h2>Team records</h2>
+        </div>`,
+    records: `
         <p class="hint">Under the logos, before and after every game.<span class="only64" hidden> Not on a single 64x64 panel.</span></p>
         <div class="ctl"><label for="records">Team records during games<small>At breaks: hidden while the clock runs, back at the end of a quarter or period, halftime and intermissions. Always keeps them up beside the clock. Never hides them until the final.</small></label><select id="records">
           <option value="breaks">At breaks</option><option value="always">Always</option><option value="never">Never</option>
+        </select></div>`,
+    celebrate: `
+      <p class="hint">Full-screen celebrations for scores and the win. Yours always show.</p>
+      <div id="celebCtls">
+        <div class="ctl"><label for="celebrate">Celebrations<small>Fireworks and confetti, a quick flash in the team's color, or nothing.</small></label><select id="celebrate">
+          <option value="2">Full</option><option value="1">Subtle</option><option value="0">Off</option>
         </select></div>
+        <div class="ctl"><label>Opponent scores too<small>Celebrates the other team's scores too, as a dim flash.</small></label><button class="sw" data-set="opp" aria-label="Opponent scores too"></button></div>
+        <div class="ctl"><label>Big plays<small>On Full, big plays like a pick-six, a grand slam, a dunk or a hat trick get their own animation. Scores and the win keep theirs either way.</small></label><button class="sw" data-set="bigplays" aria-label="Big plays"></button></div>
+        <div class="ctl"><label>Try it<small>Plays a score celebration for your first favorite on the panel now.</small></label><button class="btn" id="celebTry">Play</button></div>
+      </div>`,
+    both: `
+      <div class="ctl"><label>Jump to the action<small>Jumps to the big moments when two favorites play at once.</small></label><button class="sw" data-set="jump" aria-label="Jump to the action"></button></div>
+      <div class="stepper"><label for="collide">Two games at once</label><select id="collide">
+        <option value="0">Stick with the higher team</option><option value="1">Alternate</option>
+      </select><select id="favrotate" aria-label="Alternate every" hidden></select></div>`,
+    final: `
+      <div class="stepper"><label for="release">After the final</label><select id="release">
+        <option value="30">30 s</option><option value="60">1 min</option><option value="120">2 min</option><option value="300">5 min</option>
+        <option value="600">10 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">60 min</option>
+      </select></div>`,
+    then: `
+      <div class="ctl"><label for="afterGame">After the game<small id="afterHint"></small></label><select id="afterGame">
+        <option value="scoreboard">Stay on the scoreboard</option><option value="off">Turn off</option><option value="clock">Show the clock</option><option value="smartboard">Show the Smart board</option><option value="effects">Show effects</option><option value="flights">Show flights</option><option value="weather">Show the weather</option>
+      </select></div>
+      <div class="ctl" id="holidayRow" hidden><label>Holiday effects<small>On July 4, Halloween and December 24 to 26, the effect between games is the holiday's: fireworks, ghosts or falling snow. Your own effect comes back the next day.</small></label><button class="sw" data-set="holidayfx" aria-label="Holiday effects"></button></div>`,
+    turns: `
+      <p class="hint">What shows when no game is on. The cards take turns.</p>
+      <div id="cardList"></div>
+      <div id="cardsOld">
+        <div class="ctl"><label>Countdown to the next game<small>Counts down to the next game, like 2d 14h.</small></label><button class="sw" data-set="countdown" aria-label="Countdown to the next game"></button></div>
+        <div class="ctl" id="glRow"><label>Game leaders<small>Shows top players at halftime and after the final.</small></label><button class="sw" data-set="gameleaders" aria-label="Game leaders"></button></div>
+        <div class="ctl" id="top25Row"><label>College Top 25<small>Shows the AP poll when you follow a college team.</small></label><button class="sw" data-set="top25" aria-label="College Top 25"></button></div>
+        <div class="ctl" id="newsRow"><label>News headlines<small>Shows ESPN headlines about your teams.</small></label><button class="sw" data-set="news" aria-label="News headlines"></button></div>
       </div>
-      <div class="card">
-        <h2>Celebrations</h2>
-        <div class="cbody">
-          <p class="hint">Full-screen celebrations for scores and the win. Yours always show.</p>
-          <div id="celebCtls">
-            <div class="ctl"><label for="celebrate">Celebrations<small>Fireworks and confetti, a quick flash in the team's color, or nothing.</small></label><select id="celebrate">
-              <option value="2">Full</option><option value="1">Subtle</option><option value="0">Off</option>
-            </select></div>
-            <div class="ctl"><label>Opponent scores too<small>Celebrates the other team's scores too, as a dim flash.</small></label><button class="sw" data-set="opp" aria-label="Opponent scores too"></button></div>
-            <div class="ctl"><label>Big plays<small>On Full, big plays like a pick-six, a grand slam, a dunk or a hat trick get their own animation. Scores and the win keep theirs either way.</small></label><button class="sw" data-set="bigplays" aria-label="Big plays"></button></div>
-            <div class="ctl"><label>Try it<small>Plays a score celebration for your first favorite on the panel now.</small></label><button class="btn" id="celebTry">Play</button></div>
-          </div>
-        </div>
+      <div id="cardPark" hidden></div>
+      <div id="wxLink"><button class="linkbtn" data-go="screens/weather">Town, degrees and look</button></div>
+      <div id="golfBox" hidden>
+        <div class="chips" id="golfChips" role="group" aria-label="Tours"></div>
+      </div>`,
+    message: `
+      <div class="ctl cardsw" data-card="message" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show the message card between games"></button></div>
+      <p class="hint">Your own text or list, between games.</p>
+      <textarea id="msgText" class="field" rows="3" maxlength="200" placeholder="One per line, like Wings $5 till 7" aria-label="Message card text"></textarea>
+      <label class="fl" for="msgUrl">Or a list from a web address<small>Shows each line of a text file from the web.</small></label>
+      <input type="url" id="msgUrl" class="field" maxlength="160" placeholder="https://" autocomplete="off">
+      <p class="hint" id="msgRead" hidden></p>
+      <div class="ctl"><label for="msgEvery">Show it</label><select id="msgEvery">
+        <option value="0">Whenever no game is on</option><option value="1">Every minute</option><option value="2">Every 2 minutes</option>
+        <option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option>
+      </select></div>
+      <div class="actions"><button class="btn primary" id="msgSave">Save</button><button class="btn" id="msgClear">Clear</button></div>`,
+    pictures: `
+      <div id="libCard" hidden>
+        <div class="libhead"><h2 id="libCount">Yours</h2><div class="actions"><button class="btn" id="libSelect">Select</button><button class="btn primary" id="libAdd">+ Add</button></div></div>
+        <div class="ctl cardsw" data-card="picture" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show your pictures between games"></button></div>
+        <div class="libspace"><span id="libSpace"></span><div class="meter"><i id="libMeter"></i></div></div>
+        <button class="libempty" id="libEmpty" hidden>Add your first GIF<small>Or drop a GIF, picture or video clip here. GIF, PNG, JPEG, WebP or a video, made into a GIF.</small></button>
+        <div class="libgrid" id="libGrid"></div>
+        <div class="actions libselbar" id="libSelBar" hidden><button class="btn danger" id="libDel" disabled>Delete 0</button><button class="btn" id="libAll">Select all</button><button class="btn" id="libSelDone">Done</button></div>
+        <p class="hint" id="libNote" hidden></p>
+        <input type="file" id="libFile" accept="image/gif,image/png,image/jpeg,image/webp,video/*" hidden>
       </div>
-    </div>
-    </div>
-    <div class="group">
-    <h2 class="grouph">Between games</h2>
-    <div class="grid">
-      <div class="card" id="cdCard" hidden>
-        <h2>Cards</h2>
-        <div class="cbody">
-          <p class="hint">What shows when no game is on. The cards take turns.</p>
-          <div id="cardList"></div>
-          <div id="cardsOld">
-            <div class="ctl"><label>Countdown to the next game<small>Counts down to the next game, like 2d 14h.</small></label><button class="sw" data-set="countdown" aria-label="Countdown to the next game"></button></div>
-            <div class="ctl" id="glRow"><label>Game leaders<small>Shows top players at halftime and after the final.</small></label><button class="sw" data-set="gameleaders" aria-label="Game leaders"></button></div>
-            <div class="ctl" id="top25Row"><label>College Top 25<small>Shows the AP poll when you follow a college team.</small></label><button class="sw" data-set="top25" aria-label="College Top 25"></button></div>
-            <div class="ctl" id="newsRow"><label>News headlines<small>Shows ESPN headlines about your teams.</small></label><button class="sw" data-set="news" aria-label="News headlines"></button></div>
-          </div>
-          <div id="cardPark" hidden></div>
-          <div id="golfBox" hidden>
-            <div class="chips" id="golfChips" role="group" aria-label="Tours"></div>
-          </div>
-          <div id="wxBox" hidden>
-            <div class="sub">Weather</div>
-            <p class="hint">The forecast for your town.</p>
-            <div class="ctl"><label for="town">Town or ZIP code</label><input type="text" id="town" maxlength="40" placeholder="Coppell, TX" autocomplete="off"></div>
-            <div class="actions"><button class="btn" id="townGo">Look up</button></div>
-            <p class="hint" id="wxPlace" hidden></p>
-            <div class="ctl" id="wxOnRow"><label>Weather card</label><button class="sw" data-set="wxon" aria-label="Weather card"></button></div>
-            <div class="ctl" id="wxUnitRow" hidden><label for="wxUnit">Degrees<small>For the weather card and your next game's forecast.</small></label><select id="wxUnit">
-              <option value="0">Auto</option><option value="1">Fahrenheit (°F)</option><option value="2">Celsius (°C)</option>
-            </select></div>
-            <div class="ctl" id="wxLineRow" hidden><label for="wxLine">Bottom line<small>On the Weather page's Sky and Big picture looks. Stay on one fact and the line never changes, even for a live score or rain coming.</small></label><select id="wxLine">
-              <option value="0">Takes turns</option><option value="1">Stay on high and low</option><option value="2">Stay on rain and wind</option><option value="3">Stay on the next hours</option><option value="4">Stay on humidity</option><option value="5">Stay on sunset</option>
-            </select></div>
-            <div class="ctl" id="wxLookRow" hidden><label for="wxLook">Weather look<small>How the Weather page draws the weather. Take turns shows a different look each time the page comes up.</small></label><select id="wxLook">
-              <option value="1">Sky</option><option value="2">Big picture</option><option value="3">Day ahead</option><option value="0">Take turns</option>
-            </select></div>
-            <p class="hint" id="wxRead" hidden></p>
-            <p class="hint">Your town goes to Open-Meteo for the forecast.</p>
-          </div>
-        </div>
+      <div id="picCard" hidden>
+        <div class="ctl cardsw" data-card="picture" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show your pictures between games"></button></div>
+        <p class="hint">Up to 4 of your own pictures or GIFs.</p>
+        <div id="picList"></div>
+        <p class="hint" id="picNote" hidden></p>
+        <div class="actions"><button class="btn primary" id="picAdd">Add a picture</button></div>
+        <input type="file" id="picFile" accept="image/png,image/gif,image/jpeg,image/webp" hidden>
+      </div>`,
+    countdown: `
+      <div class="ctl cardsw" data-card="custom" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show the date countdown between games"></button></div>
+      <p class="hint">Counts down to any day, like Christmas.</p>
+      <div class="ctl"><label for="cdname">Name</label><input type="text" id="cdname" maxlength="20" placeholder="Christmas" autocomplete="off"></div>
+      <div class="ctl"><label for="cddate">Day</label><input type="date" id="cddate" min="2020-01-01" max="2099-12-31"></div>
+      <button class="btn" id="cdClear" hidden>Clear the countdown</button>`,
+    when: `
+      <div id="whenList"></div>
+      <p class="hint">Read only. Each picture's turns are set on the picture, under Your pictures.</p>`,
+    night: `
+      <div class="ctl"><label>Night schedule<small>Dims or turns off the panel overnight.</small></label><button class="sw" data-set="night" aria-label="Night schedule"></button></div>
+      <div id="nightSet" hidden>
+        <div class="ctl"><label for="nightStart">Starts at</label><input type="time" id="nightStart" class="num time" required></div>
+        <div class="ctl"><label for="nightEnd">Ends at</label><input type="time" id="nightEnd" class="num time" required></div>
+        <div class="ctl"><label>Screen at night<small id="nightScreenHint"></small></label><button class="sw" data-set="nightscreen" aria-label="Screen at night"></button></div>
+        <div class="ctl" id="nightLevelRow"><label for="nightLevel">Night brightness<small id="nightLevelHint"></small></label><input type="range" id="nightLevel" min="1" max="255" step="1"><span class="val" id="nightLevelVal" aria-hidden="true"></span></div>
+      </div>`,
+    weather: `
+      <p class="hint">The forecast for your town.</p>
+      <div class="ctl"><label for="town">Town or ZIP code</label><input type="text" id="town" maxlength="40" placeholder="Coppell, TX" autocomplete="off"></div>
+      <div class="actions"><button class="btn" id="townGo">Look up</button></div>
+      <p class="hint" id="wxPlace" hidden></p>
+      <div class="ctl" id="wxOnRow"><label>Weather card</label><button class="sw" data-set="wxon" aria-label="Weather card"></button></div>
+      <p class="hint" id="wxRead" hidden></p>
+      <div id="wxpSet">
+        <div class="pgsub" id="wxpLookSub">Look</div>
+        <div class="looktiles" id="wxpLookChips" role="group" aria-label="Weather look"></div>
+        <div class="pgsub" id="wxpUnitSub">Degrees</div>
+        <div class="chips pgchips" id="wxpUnitChips" role="group" aria-label="Degrees"></div>
+        <div class="pgsub" id="wxpLineSub">Bottom line</div>
+        <div class="chips pgchips" id="wxpLineChips" role="group" aria-label="Bottom line"></div>
       </div>
-      <div class="card" id="msgCard" hidden>
-        <h2>Message card</h2>
-        <div class="cbody">
-          <div class="ctl cardsw" data-card="message" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show the message card between games"></button></div>
-          <p class="hint">Your own text or list, between games.</p>
-          <textarea id="msgText" class="field" rows="3" maxlength="200" placeholder="One per line, like Wings $5 till 7" aria-label="Message card text"></textarea>
-          <label class="fl" for="msgUrl">Or a list from a web address<small>Shows each line of a text file from the web.</small></label>
-          <input type="url" id="msgUrl" class="field" maxlength="160" placeholder="https://" autocomplete="off">
-          <p class="hint" id="msgRead" hidden></p>
-          <div class="ctl"><label for="msgEvery">Show it</label><select id="msgEvery">
-            <option value="0">Whenever no game is on</option><option value="1">Every minute</option><option value="2">Every 2 minutes</option>
-            <option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option>
-          </select></div>
-          <div class="actions"><button class="btn primary" id="msgSave">Save</button><button class="btn" id="msgClear">Clear</button></div>
-        </div>
+      <p class="hint">Your town goes to Open-Meteo for the forecast.</p>`,
+    flights: `
+      <p class="hint" id="flHome"></p>
+      <button class="linkbtn" id="flTown" hidden>Set your town in Weather first</button>
+      <div class="pgsub">Look</div>
+      <div class="looktiles" id="flLookChips" role="group" aria-label="Flights look"></div>
+      <div class="pgsub" id="flRadSub">Within</div>
+      <div class="chips pgchips" id="flRadChips" role="group" aria-label="Within"></div>
+      <div class="pgsub" id="flRareSub">Rare planes</div>
+      <div class="chips pgchips" id="flRareChips" role="group" aria-label="Rare planes"></div>
+      <div class="pgsub" id="flKindSub">Which planes</div>
+      <div class="chips pgchips" id="flKindChips" role="group" aria-label="Which planes"></div>
+      <p class="hint" id="flRareHint">A rare plane takes the card first, with a banner for 20 seconds. Notable adds NASA and government planes and standout types like the A380 and 747.</p>
+      <div class="pgsub" id="flEmptySub">When the sky is empty</div>
+      <div class="chips pgchips" id="flEmptyChips" role="group" aria-label="When the sky is empty"></div>
+      <div class="ctl" id="flIssRow"><label>Show the Space Station passing over<small>While it's over 10° up from home, even with planes around, with where to look and whether it's bright enough to see.</small></label><button class="sw" data-set="fliss" aria-label="Show the Space Station passing over"></button></div>
+      <label class="fl" for="flRx">ADS-B receiver<small>Optional. A tar1090 or readsb address on your network, like 192.168.1.50, or a full aircraft.json address.</small></label>
+      <input type="text" id="flRx" class="field" maxlength="63" placeholder="192.168.1.50" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="actions"><button class="btn primary" id="flRxSave">Save</button><button class="btn" id="flRxClear">Clear</button></div>
+      <label class="fl" for="flKey">adsb.lol key<small>Optional. Free from adsb.lol; makes the panel read every 30 seconds instead of every minute. <a href="https://www.adsb.lol/request" target="_blank" rel="noopener">Request a free key</a></small></label>
+      <div id="flKeyNew">
+        <input type="password" id="flKey" class="field" maxlength="63" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <div class="actions"><button class="btn primary" id="flKeySave">Save</button></div>
       </div>
-      <div class="card" id="picCard" hidden>
-        <h2>Pictures</h2>
-        <div class="cbody">
-          <div class="ctl cardsw" data-card="picture" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show your pictures between games"></button></div>
-          <p class="hint">Up to 4 of your own pictures or GIFs.</p>
-          <div id="picList"></div>
-          <p class="hint" id="picNote" hidden></p>
-          <div class="actions"><button class="btn primary" id="picAdd">Add a picture</button></div>
-          <input type="file" id="picFile" accept="image/png,image/gif,image/jpeg,image/webp" hidden>
-        </div>
+      <div class="ctl" id="flKeySet" hidden><label>Key saved</label><button class="btn" id="flKeyClear">Clear</button></div>
+      <p class="hint" id="flStatus"></p>
+      <p class="hint">Plane data from adsb.lol (ODbL) and routes from adsbdb, both free community services. If you enjoy this, please support them:</p>
+      <p class="hint"><a href="https://www.adsb.lol/sponsor" target="_blank" rel="noopener">Sponsor adsb.lol</a> &middot; <a href="https://www.adsb.lol/docs/get-started/introduction" target="_blank" rel="noopener">Share your receiver</a></p>`,
+    effects: `
+      <div id="fxCtls">
+        <div class="ctl" id="fxPickRow" hidden><label for="fxPick">Effect playlist</label><select id="fxPick"></select></div>
       </div>
-      <div class="card" id="cdOwnCard" hidden>
-        <h2>Date countdown</h2>
-        <div class="cbody">
-          <div class="ctl cardsw" data-card="custom" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show the date countdown between games"></button></div>
-          <p class="hint">Counts down to any day, like Christmas.</p>
-          <div class="ctl"><label for="cdname">Name</label><input type="text" id="cdname" maxlength="20" placeholder="Christmas" autocomplete="off"></div>
-          <div class="ctl"><label for="cddate">Day</label><input type="date" id="cddate" min="2020-01-01" max="2099-12-31"></div>
-          <button class="btn" id="cdClear" hidden>Clear the countdown</button>
-        </div>
+      <div id="fxLists">
+      <div class="sub">Playlists</div>
+      <p class="hint">Effects the panel steps through on its Effects page, each for as long as you pick. Changing the effect by hand stops the playlist.</p>
+      <div id="fxListCtls"></div>
+      <div class="actions" id="fxListActions"><button class="btn" id="fxListAdd">New effect playlist</button></div>
+      </div>`,
+    smart: `
+      <div id="sbCtls">
+        <p class="hint">Home Assistant usually fills its rows, and writes over a row you change here the next time it updates it.</p>
+        <div class="sbrows" id="sbRows"></div>
+      </div>`,
+    favs: `
+      <p class="hint" id="favHint">Up to 16 teams. The order sets the priority.</p>
+      <div class="ctl"><label>Only today's games<small>Skips favorites with no game today.</small></label><button class="sw" data-set="today" aria-label="Only today's games"></button></div>
+      <div id="favCtls"></div>
+      <button class="btn" id="favAdd">Add a favorite</button>`,
+    lists: `
+      <p class="hint">Groups of favorites and sports you can switch between.</p>
+      <div id="listCtls"></div>
+      <div class="actions" id="listActions"><button class="btn" id="listAdd">New playlist</button></div>`,
+    live: `
+      <p class="hint">Follows a live game, then moves to the next one.</p>
+      <div class="livectls">
+      <div class="stepper"><label for="rotate">Switch every</label><select id="rotate"></select></div>
+      <div class="stepper"><span>Pick the best game</span><button class="sw" data-set="best" aria-label="Pick the best game"></button><small>The closest game with the least time left, and it moves only at a break. Off, a random one.</small></div>
+      <div class="stepper"><span>Favorites take over</span><button class="sw" data-set="favtake" aria-label="Favorites take over"></button><small>A game one of your favorites is playing gets the panel until it ends.</small></div>
+      <div class="stepper" id="liveCollideRow" hidden><label for="liveCollide">Two favorites at once</label><select id="liveCollide">
+        <option value="0">Stick with the higher team</option><option value="1">Alternate</option>
+      </select></div>
+      </div>`,
+    f1: `
+      <p class="hint" id="f1ScenesHint">Pick the scenes the F1 page shows. One stays on screen; two or more take turns.</p>
+      <div class="ctl" id="f1LookRow" hidden><label for="f1Look">Look<small>During races and sprints. The rest of the weekend shows the running order either way.</small></label><select id="f1Look">
+        <option value="0">Take turns</option><option value="1">Big track</option><option value="2">Timing tower</option>
+      </select></div>
+      <div class="ctl"><label>Track map<small>Every car as a dot in its team's colour, going round the circuit.</small></label><button class="sw" data-f1="track" aria-label="Track map"></button></div>
+      <div class="ctl"><label>Gap ribbon<small>The whole field on one line, spaced by the gap to the leader.</small></label><button class="sw" data-f1="ribbon" aria-label="Gap ribbon"></button></div>
+      <div class="ctl"><label>Battle cam<small>The closest fight in the top 10, and whether the gap is closing.</small></label><button class="sw" data-f1="battle" aria-label="Battle cam"></button></div>
+      <div class="ctl"><label>Your driver<small>Your driver's place and the cars either side, with the gap to each.</small></label><button class="sw" data-f1="driver" aria-label="Your driver"></button></div>
+      <div class="ctl"><label>Moments<small>Lights out, overtakes at the front and the chequered flag with the podium cut in when they happen.</small></label><button class="sw" data-set="f1moments" aria-label="Moments"></button></div>
+      <div class="ctl"><label for="f1Driver">Follow<small id="f1DriverHint">The driver Your driver shows and overtakes are told for.</small></label><select id="f1Driver"></select></div>
+      <p class="hint" id="f1Status"></p>`,
+    golf: `
+      <p class="hint">Pick the scenes the Golf page shows. One stays on screen; more take turns.</p>
+      <div class="ctl"><label>Leaderboard<small>The top six racing to the flag, then the day's movers.</small></label><button class="sw" data-golfp="board" aria-label="Leaderboard"></button></div>
+      <div class="ctl"><label>Your golfer<small>The first golfer you follow, while they are on the PGA Tour leaderboard: their place, score and today's round.</small></label><button class="sw" data-golfp="golfer" aria-label="Your golfer"></button></div>
+      <div class="ctl"><label>Course map<small>All 18 holes, with every golfer on the board as a dot on the hole they're playing, while a round is on. On the courses the panel has a map of, it's the real course: map data © OpenStreetMap contributors.</small></label><button class="sw" data-golfp="course" aria-label="Course map"></button></div>
+      <div class="ctl"><label>Hole cam<small>The last hole your golfer (or the leader) finished, replayed from above with their real score on it. ESPN sends the strokes, not the shots, so where each shot lands is drawn to fit.</small></label><button class="sw" data-golfp="holecam" aria-label="Hole cam"></button></div>
+      <div class="ctl"><label>Moments<small>A hole in one, an eagle, your golfer's birdie, a new leader, the Sunday back nine and a playoff cut in as short films when a read shows them. ESPN sends the scores, not the shots, so the shots are drawn to fit them.</small></label><button class="sw" data-set="golfmoments" aria-label="Moments"></button></div>`,
+    ufc: `
+      <div class="ctl"><label for="ufcCards">Fight cards<small>The bouts the UFC page shows on every card.</small></label><select id="ufcCards">
+        <option value="main">Main event</option><option value="maincard">Main card</option><option value="all">Whole card</option><option value="off">Off</option>
+      </select></div>
+      <div class="sub">Fighters</div>
+      <p class="hint">A fighter you follow shows wherever their bout is on the card, with Fight cards off too.</p>
+      <div id="ufcMine"></div>
+      <input type="search" id="ufcQ" class="field" maxlength="40" placeholder="Search fighters" aria-label="Search fighters" autocomplete="off" spellcheck="false">
+      <div class="tiles" id="ufcFound"></div>
+      <p class="hint" id="ufcStatus"></p>`,
+    name: `
+      <div id="nickRow" hidden>
+        <label class="fl" for="nick">Nickname<small>A name for this panel, like Living room.</small></label>
+        <input type="text" id="nick" class="field" maxlength="32" placeholder="Living room" autocomplete="off" enterkeyhint="done">
       </div>
-    </div>
-    </div>
-    <div class="group" id="whenGroup" hidden>
-    <h2 class="grouph">What plays when</h2>
-    <div class="grid">
-      <div class="card" id="whenCard">
-        <div class="cbody">
-          <div id="whenList"></div>
-          <p class="hint">Read only. Each picture's turns are set on the Pictures tab.</p>
-        </div>
+      <div class="ctl" style="margin-top:8px"><label>Address</label><span class="val" id="ip"></span></div>
+      <div class="ctl"><label>Name</label><span class="val" id="hostname"></span></div>
+    <div class="ctl">
+      <label>Show how to connect when the panel starts<small>Off unless you turn it on. Shows this page's address for a few seconds at startup. Holding the panel's button always shows it, with a code to scan.</small></label>
+      <button class="sw" data-set="bootaddr" aria-label="Show how to connect when the panel starts"></button>
+    </div>`,
+    update: `
+      <div class="actions" id="actions"></div>
+      <div class="fw" id="fw" hidden>
+        <div class="fwline"><span id="fwText">Firmware</span><button class="btn primary" id="fwInstall" hidden>Install</button></div>
+        <div class="fwsub" id="fwSub"></div>
       </div>
-    </div>
-    </div>
-    <div class="group">
-    <h2 class="grouph">Pages</h2>
-    <div class="grid">
-      <div class="card" id="fxCard" hidden>
-        <h2>Effect playlists</h2>
-        <div class="cbody">
-          <p class="hint">Effects the panel steps through on its Effects page, each for as long as you pick. Changing the effect by hand stops the playlist.</p>
-          <div id="fxListCtls"></div>
-          <div class="actions" id="fxListActions"><button class="btn" id="fxListAdd">New effect playlist</button></div>
-        </div>
+      <div class="ctl" id="autoupdRow" hidden>
+        <label>Install updates automatically<small>Auto-installs new updates overnight.</small></label>
+        <button class="sw" data-set="autoupd" aria-label="Install updates automatically"></button>
       </div>
-      <div class="card" id="flCard" hidden>
-        <h2>Flights</h2>
-        <div class="cbody">
-          <p class="hint" id="flHome"></p>
-          <button class="linkbtn" id="flTown" hidden>Set your town in Weather first</button>
-          <div class="ctl"><label for="flRad">Within</label><select id="flRad"></select></div>
-          <div class="ctl"><label for="flLook">Look<small>How the panel draws the planes.</small></label><select id="flLook">
-            <option value="0">Take turns</option><option value="1">Radar</option><option value="2">Out the window</option><option value="3">Flight board</option><option value="4">The trip</option>
-          </select></div>
-          <label class="fl" for="flRx">ADS-B receiver<small>Optional. A tar1090 or readsb address on your network, like 192.168.1.50, or a full aircraft.json address.</small></label>
-          <input type="text" id="flRx" class="field" maxlength="63" placeholder="192.168.1.50" autocomplete="off" autocapitalize="off" spellcheck="false">
-          <div class="actions"><button class="btn primary" id="flRxSave">Save</button><button class="btn" id="flRxClear">Clear</button></div>
-          <label class="fl" for="flKey">adsb.lol key<small>Optional. Free from adsb.lol; makes the panel read every 30 seconds instead of every minute. <a href="https://www.adsb.lol/request" target="_blank" rel="noopener">Request a free key</a></small></label>
-          <div id="flKeyNew">
-            <input type="password" id="flKey" class="field" maxlength="63" autocomplete="off" autocapitalize="off" spellcheck="false">
-            <div class="actions"><button class="btn primary" id="flKeySave">Save</button></div>
-          </div>
-          <div class="ctl" id="flKeySet" hidden><label>Key saved</label><button class="btn" id="flKeyClear">Clear</button></div>
-          <p class="hint" id="flStatus"></p>
-          <p class="hint">Plane data from adsb.lol (ODbL) and routes from adsbdb, both free community services. If you enjoy this, please support them:</p>
-          <p class="hint"><a href="https://www.adsb.lol/sponsor" target="_blank" rel="noopener">Sponsor adsb.lol</a> &middot; <a href="https://www.adsb.lol/docs/get-started/introduction" target="_blank" rel="noopener">Share your receiver</a></p>
+      <div class="ctl" id="betaRow" hidden>
+        <label>Follow beta<small>Switches to beta firmware for new features early. It may have bugs.</small></label>
+        <button class="sw" data-set="beta" aria-label="Follow beta"></button>
+      </div>`,
+    wifi: `
+      <p class="hint">Networks this panel knows, in the order it tries them.</p>
+      <div id="nets"></div>
+      <p class="hint" id="netsEmpty" hidden>No saved networks.</p>
+      <p class="hint" id="netMsg" role="status" hidden></p>
+      <div class="actions" id="netAddRow"><button class="btn" id="netAdd">Add network</button></div>
+      <div id="netForm" hidden>
+        <div id="netScan">
+          <div class="nethead"><span class="fl">Networks nearby<small>The 2.4 GHz networks the panel can see, strongest first. Tap one to use it.</small></span><button class="btn" id="netRescan">Look again</button></div>
+          <p class="hint" id="netScanMsg" role="status" hidden></p>
+          <div id="netNearby"></div>
         </div>
+        <label class="fl" for="netName">Network name<small>Or type it, for a hidden network. 2.4 GHz only. The panel saves it without leaving the network it's on, and joins it wherever it can't find the others.</small></label>
+        <input type="text" id="netName" class="field" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="next">
+        <label class="fl" for="netPass">Password<small>Blank for an open network.</small></label>
+        <input type="password" id="netPass" class="field" maxlength="64" autocomplete="new-password" enterkeyhint="done">
+        <div class="actions"><button class="btn primary" id="netSave">Save</button><button class="btn" id="netCancel">Cancel</button></div>
+      </div>`,
+    others: `
+      <div class="ctl" id="pansRow" hidden><label>Your panels<small id="pansHint"></small></label><button class="btn" id="pansOpen" aria-haspopup="dialog">Show</button></div>
+      <div id="teamCard" hidden>
+      <div class="sub">Team up</div>
+      <p class="hint">Got two or more Game Day panels on this Wi-Fi? They can work as a team. Turn it on at each one.</p>
+      <div class="ctl"><label for="teamUp">Together, they<small>Split the games: no two show the same live game. Same games: each picks as it would alone. Either way, a touchdown, home run, goal or win of a favorite runs from one to the next.</small></label><select id="teamUp">
+        <option value="off">Off</option><option value="split">Split the games</option><option value="same">Same games</option>
+      </select></div>
+      <div id="teamOn" hidden>
+        <p class="hint" id="teamNone">No other panel heard yet. Turn Team up on there too. If it is on, the Wi-Fi may be keeping them apart.</p>
+        <div id="teamList" aria-live="off"></div>
+        <label class="fl" for="teamWord">Team word<small>Optional, for Wi-Fi you share with neighbors or other bars. Only panels with the same word team up.</small></label>
+        <div id="teamWordNew">
+          <input type="text" id="teamWord" class="field" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <div class="actions"><button class="btn primary" id="teamWordSave">Save</button></div>
+        </div>
+        <div class="ctl" id="teamWordSet" hidden><label>Team word saved</label><button class="btn" id="teamWordClear">Clear</button></div>
       </div>
-    </div>
-    </div>
-    <div class="group">
-    <h2 class="grouph">Schedule</h2>
-    <div class="grid">
-      <div class="card" id="nightCtls" hidden>
-        <h2>Night schedule</h2>
-        <div class="cbody">
-            <div class="ctl"><label>Night schedule<small>Dims or turns off the panel overnight.</small></label><button class="sw" data-set="night" aria-label="Night schedule"></button></div>
-            <div id="nightSet" hidden>
-              <div class="ctl"><label for="nightStart">Starts at</label><input type="time" id="nightStart" class="num time" required></div>
-              <div class="ctl"><label for="nightEnd">Ends at</label><input type="time" id="nightEnd" class="num time" required></div>
-              <div class="ctl"><label>Screen at night<small id="nightScreenHint"></small></label><button class="sw" data-set="nightscreen" aria-label="Screen at night"></button></div>
-              <div class="ctl" id="nightLevelRow"><label for="nightLevel">Night brightness<small id="nightLevelHint"></small></label><input type="range" id="nightLevel" min="1" max="255" step="1"><span class="val" id="nightLevelVal" aria-hidden="true"></span></div>
-            </div>
-        </div>
-      </div>
-      <div class="card" id="wakeCtls" hidden>
-        <h2>Game-day wake</h2>
-        <div class="cbody">
-            <div class="ctl"><label>Game-day wake<small>Turns the panel on before your team plays.</small></label><button class="sw" data-set="wake" aria-label="Game-day wake"></button></div>
-            <div class="ctl" id="wakeLeadRow" hidden><label for="wakeLead">Turns on</label><select id="wakeLead">
-              <option value="5">5 minutes before</option><option value="10">10 minutes before</option><option value="15">15 minutes before</option>
-              <option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option>
-            </select></div>
-        </div>
-      </div>
-      <div class="card" id="afterCard" hidden>
-        <h2>After the game</h2>
-        <div class="cbody">
-            <div class="ctl"><label for="afterGame">After the game<small id="afterHint"></small></label><select id="afterGame">
-              <option value="scoreboard">Stay on the scoreboard</option><option value="off">Turn off</option><option value="clock">Show the clock</option><option value="smartboard">Show the Smart board</option><option value="effects">Show effects</option><option value="flights">Show flights</option><option value="weather">Show the weather</option>
-            </select></div>
-            <div class="ctl" id="holidayRow" hidden><label>Holiday effects<small>On July 4, Halloween and December 24 to 26, the effect between games is the holiday's: fireworks, ghosts or falling snow. Your own effect comes back the next day.</small></label><button class="sw" data-set="holidayfx" aria-label="Holiday effects"></button></div>
-        </div>
-      </div>
-    </div>
-    </div>
-    </section>
-
-    <section class="pane" id="pane-device" data-tab="device" role="tabpanel" aria-labelledby="tab-device" hidden>
-    <div class="grid">
-      <div class="card">
-        <h2>Panel</h2>
-        <div class="cbody">
-          <div id="nickRow" hidden>
-            <label class="fl" for="nick">Nickname<small>A name for this panel, like Living room.</small></label>
-            <input type="text" id="nick" class="field" maxlength="32" placeholder="Living room" autocomplete="off" enterkeyhint="done">
-          </div>
-          <div class="ctl" style="margin-top:8px"><label>Address</label><span class="val" id="ip"></span></div>
-          <div class="ctl"><label>Name</label><span class="val" id="hostname"></span></div>
-          <div class="ctl" id="pansRow" hidden><label>Your panels<small id="pansHint"></small></label><button class="btn" id="pansOpen" aria-haspopup="dialog">Show</button></div>
-          <div class="actions" id="actions"></div>
-          <div class="fw" id="fw" hidden>
-            <div class="fwline"><span id="fwText">Firmware</span><button class="btn primary" id="fwInstall" hidden>Install</button></div>
-            <div class="fwsub" id="fwSub"></div>
-          </div>
-          <div class="ctl" id="autoupdRow" hidden>
-            <label>Install updates automatically<small>Auto-installs new updates overnight.</small></label>
-            <button class="sw" data-set="autoupd" aria-label="Install updates automatically"></button>
-          </div>
-          <div class="ctl" id="betaRow" hidden>
-            <label>Follow beta<small>Switches to beta firmware for new features early. It may have bugs.</small></label>
-            <button class="sw" data-set="beta" aria-label="Follow beta"></button>
-          </div>
-        </div>
-      </div>
-      <div class="card" id="lookCard">
-        <h2>This page</h2>
-        <div class="cbody">
-          <div class="ctl"><label>Look<small>Phone matches your phone's light or dark setting. Saved on this phone or computer only.</small></label>
-            <div class="seg3" role="radiogroup" aria-label="Look"><button role="radio" data-look="phone">Phone</button><button role="radio" data-look="light">Light</button><button role="radio" data-look="dark">Dark</button></div>
-          </div>
-        </div>
-      </div>
-      <details class="card fold" id="setupCard">
-        <summary><h2>Setup</h2><span class="fsum">Time zone, startup, backup</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
-        <div class="cbody">
-          <p class="hint">Things you set once.</p>
-          <div class="ctl"><label>Setup walkthrough<small>The panel's name, home teams, what it's for, brightness and more, a screen at a time.</small></label><button class="btn" id="wizRun">Run setup</button></div>
-          <div class="sub">Time</div>
-          <div class="tzline" id="tzline">Timezone not known yet</div>
-          <div class="ctl" id="tzpick" hidden><label for="tzsel">Timezone</label><select id="tzsel"></select></div>
-          <div class="sub">Startup</div>
-          <div class="ctl">
-            <label>Show how to connect when the panel starts<small>Off unless you turn it on. Shows this page's address for a few seconds at startup. Holding the panel's button always shows it, with a code to scan.</small></label>
-            <button class="sw" data-set="bootaddr" aria-label="Show how to connect when the panel starts"></button>
-          </div>
-          <div id="backup">
-            <div class="sub">Backup</div>
-            <p class="hint">Save settings to a file, or copy them to another panel. Your pictures aren't in the file.</p>
-            <div class="actions"><button class="btn" id="bkExport">Export settings</button><button class="btn" id="bkImport">Import settings</button></div>
-            <input type="file" id="bkFile" accept=".json,application/json" hidden>
-            <p class="hint" id="bkNote" role="status" hidden></p>
-          </div>
-        </div>
-      </details>
-      <details class="card fold" id="evCard" hidden>
-        <summary><h2>Game events</h2><span class="fsum">For Home Assistant and webhooks</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
-        <div class="cbody">
-          <p class="hint">Tells Home Assistant when your team scores, so it can flash your lights.</p>
-          <div class="ctl"><label for="evPregame">Heads-up before the start<small>Sends an event before your game, to turn on the TV.</small></label><select id="evPregame">
-            <option value="0">Off</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option>
-            <option value="30">30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option>
-          </select></div>
-          <label class="fl" for="evHook">Also post them to a web address<small>Sends events to Node-RED or a script. http:// only.</small></label>
-          <input type="url" id="evHook" class="field" maxlength="160" placeholder="http://192.168.1.20:1880/gameday" autocomplete="off">
-          <p class="hint" id="evHookRead" hidden></p>
-          <div class="actions"><button class="btn primary" id="evSave">Save</button><button class="btn" id="evTest">Send a test event</button></div>
-        </div>
-      </details>
-      <details class="card fold" id="netsCard" hidden>
-        <summary><h2>Wi-Fi networks</h2><span class="fsum" id="netsSum"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
-        <div class="cbody">
-          <p class="hint">Networks this panel knows, in the order it tries them.</p>
-          <div id="nets"></div>
-          <p class="hint" id="netsEmpty" hidden>No saved networks.</p>
-          <p class="hint" id="netMsg" role="status" hidden></p>
-          <div class="actions" id="netAddRow"><button class="btn" id="netAdd">Add network</button></div>
-          <div id="netForm" hidden>
-            <div id="netScan">
-              <div class="nethead"><span class="fl">Networks nearby<small>The 2.4 GHz networks the panel can see, strongest first. Tap one to use it.</small></span><button class="btn" id="netRescan">Look again</button></div>
-              <p class="hint" id="netScanMsg" role="status" hidden></p>
-              <div id="netNearby"></div>
-            </div>
-            <label class="fl" for="netName">Network name<small>Or type it, for a hidden network. 2.4 GHz only. The panel saves it without leaving the network it's on, and joins it wherever it can't find the others.</small></label>
-            <input type="text" id="netName" class="field" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="next">
-            <label class="fl" for="netPass">Password<small>Blank for an open network.</small></label>
-            <input type="password" id="netPass" class="field" maxlength="64" autocomplete="new-password" enterkeyhint="done">
-            <div class="actions"><button class="btn primary" id="netSave">Save</button><button class="btn" id="netCancel">Cancel</button></div>
-          </div>
-        </div>
-      </details>
+      </div>`,
+    remote: `
       <div class="card fold remoteadd" id="remoteAdd" hidden>
         <button class="raddbtn" id="remoteAddBtn" aria-expanded="false"><span class="xname"><span>Add a remote</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <small class="raddsub">Works with the WiZmote · <a href="https://docs.gameday-scoreboard.com/using/remote/" target="_blank" rel="noopener" id="remoteGetOne">Get one</a></small>
@@ -733,99 +620,231 @@ const homeColleges = (state) => {
           <div class="actions" id="remotePairActs"></div>
         </div>
       </div>
-      <details class="card fold" id="remoteCard" hidden>
-        <summary><h2>Remote</h2><span class="fsum" id="remoteSum">WiZmote</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
-        <div class="cbody">
-          <div class="ctl"><label>Status</label><span class="val" id="wizStatus" style="min-width:0;text-align:left"></span></div>
-          <p class="hint" id="remoteSwapMsg" role="status" hidden></p>
-          <div class="actions" id="remoteActions" style="margin-top:8px"><button class="btn" id="remoteSwap">Pair a different remote</button></div>
-          <p class="hint" id="remoteBtnHint">Choose what remote buttons 1 to 4 show. A button that picks teams, a playlist or Live games also brings the panel back to the scoreboard.</p>
-          <div id="remoteBtns"></div>
-        </div>
-      </details>
-      <details class="card fold" id="matrixCard">
-        <summary><h2>Panel size</h2><span class="fsum" id="matrixSum"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
-        <div class="cbody">
-          <p class="hint">Only change this if you built your own panel.</p>
-          <div class="panels" id="panels">
-            <button class="panelpick" data-cols="2">
-              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="12" y="6" width="72" height="36" rx="3"/></svg>
-              <span>128x64</span>
-            </button>
-            <button class="panelpick" data-cols="1">
-              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="30" y="6" width="36" height="36" rx="3"/></svg>
-              <span>64x64</span>
-            </button>
-            <button class="panelpick" data-cols="4">
-              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="4" y="14" width="88" height="22" rx="3"/><line x1="48" y1="14" x2="48" y2="36"/></svg>
-              <span>256x64</span>
-            </button>
-            <button class="panelpick" data-cols="2x2">
-              <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="26" y="2" width="44" height="44" rx="3"/><line x1="26" y1="24" x2="70" y2="24"/></svg>
-              <span>128x128</span>
-            </button>
-          </div>
-          <div id="bigRows" hidden>
-            <div class="bigrow" id="bigShowsRow">
-              <label id="bigShowsLabel">Layout</label>
-              <div class="panels" role="radiogroup" aria-labelledby="bigShowsLabel">
-                <button class="panelpick bigpick" role="radio" data-big="game">One game, full screen</button>
-                <button class="panelpick bigpick" role="radio" data-big="scores">Game + other scores</button>
-              </div>
-            </div>
-            <div class="ctl bigrow" id="serpRow" hidden><label>Serpentine<small>Turn on if one panel is mounted upside down because the HUB75 cable between them is short.</small></label><button class="sw" id="serpSw" role="switch" aria-label="Serpentine"></button></div>
-          </div>
-          <p class="hint" id="panelsHint">Two 64x64 side by side count as 128x64. Changing it restarts the panel.</p>
-        </div>
-      </details>
-      <details class="card fold" id="diagCard">
-        <summary><h2>Diagnostics</h2><span class="fsum" id="diagSum"></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
-        <div class="cbody">
-          <div id="health" hidden>
-            <div class="ctl"><label>Last restart<small id="hBoots"></small></label><span class="val" id="hStart"></span></div>
-            <div class="ctl"><label>Trouble since power on<small>Crashes, freezes and power dips</small></label><span class="val" id="hFault"></span></div>
-            <div class="ctl"><label>Free memory</label><span class="val" id="hHeap"></span></div>
-            <div class="ctl" id="hTempRow" hidden><label>Chip temperature<small>At 75 C the panel shows a thermometer until it cools</small></label><span class="val" id="hTemp"></span></div>
-            <div class="ctl" id="hPowerRow" hidden><label>Power dips<small>Brownout restarts since the panel was made</small></label><span class="val" id="hPower"></span></div>
-            <div class="ctl"><label>Last ESPN read</label><span class="val" id="hEspn"></span></div>
-            <div class="ctl" id="hNudgeRow" hidden><label>Update ready on the ticker<small>An hour a day from 5 PM while a release waits, never during a live game</small></label><span class="val" id="hNudge"></span></div>
-            <div class="ctl"><label>Firmware</label><span class="val" id="hFw"></span></div>
-          </div>
-          <div class="ctl"><label>Signal</label><span class="val" id="rssi"></span></div>
-          <div id="diagCtls"></div>
-          <div id="wifiDiag" hidden>
-            <p class="weak" id="wifiWeak" role="status" hidden>Weak signal. Move the panel closer to the router, or the router closer to the panel.</p>
-            <div class="spark" id="wifiSparkBox" hidden>
-              <svg id="wifiSpark" viewBox="0 0 288 48" preserveAspectRatio="none" role="img"></svg>
-              <div class="sparklbl"><span id="wifiFrom"></span><span>Dashed: weak below -75 dBm</span><span>Now</span></div>
-            </div>
-            <div class="ctl"><label>Wi-Fi drops<small id="wifiLast"></small></label><span class="val" id="wifiDrops"></span></div>
-          </div>
-          <div class="ctl"><label>Free PSRAM</label><span class="val" id="psram"></span></div>
-          <div class="ctl"><label>ESPN data<small>Scores and logos since the panel started</small></label><span class="val" id="espnData"></span></div>
-        </div>
-      </details>
-      <div class="card" id="helpCard">
-        <h2>Help</h2>
-        <div class="cbody">
-          <div class="ctl"><label>Report a problem<small>Sends what happened and the panel's details to Game Day support. You see all of it before you send.</small></label><button class="btn" id="reportOpen">Report a problem</button></div>
-        </div>
+      <div id="remoteCard" hidden>
+      <div class="ctl"><label>Status</label><span class="val" id="wizStatus" style="min-width:0;text-align:left"></span></div>
+      <p class="hint" id="remoteSwapMsg" role="status" hidden></p>
+      <div class="actions" id="remoteActions" style="margin-top:8px"><button class="btn" id="remoteSwap">Pair a different remote</button></div>
+      <p class="hint" id="remoteBtnHint">Choose what remote buttons 1 to 4 show. A button that picks teams, a playlist or Live games also brings the panel back to the scoreboard.</p>
+      <div id="remoteBtns"></div>
+      </div>`,
+    time: `
+      <div class="tzline" id="tzline">Timezone not known yet</div>
+      <div class="ctl" id="tzpick" hidden><label for="tzsel">Timezone</label><select id="tzsel"></select></div>`,
+    events: `
+      <p class="hint">Tells Home Assistant when your team scores, so it can flash your lights.</p>
+      <div class="ctl"><label for="evPregame">Heads-up before the start<small>Sends an event before your game, to turn on the TV.</small></label><select id="evPregame">
+        <option value="0">Off</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option>
+        <option value="30">30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option>
+      </select></div>
+      <label class="fl" for="evHook">Also post them to a web address<small>Sends events to Node-RED or a script. http:// only.</small></label>
+      <input type="url" id="evHook" class="field" maxlength="160" placeholder="http://192.168.1.20:1880/gameday" autocomplete="off">
+      <p class="hint" id="evHookRead" hidden></p>
+      <div class="actions"><button class="btn primary" id="evSave">Save</button><button class="btn" id="evTest">Send a test event</button></div>`,
+    size: `
+      <p class="hint">Only change this if you built your own panel.</p>
+      <div class="panels" id="panels">
+        <button class="panelpick" data-cols="2">
+          <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="12" y="6" width="72" height="36" rx="3"/></svg>
+          <span>128x64</span>
+        </button>
+        <button class="panelpick" data-cols="1">
+          <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="30" y="6" width="36" height="36" rx="3"/></svg>
+          <span>64x64</span>
+        </button>
+        <button class="panelpick" data-cols="4">
+          <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="4" y="14" width="88" height="22" rx="3"/><line x1="48" y1="14" x2="48" y2="36"/></svg>
+          <span>256x64</span>
+        </button>
+        <button class="panelpick" data-cols="2x2">
+          <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="26" y="2" width="44" height="44" rx="3"/><line x1="26" y1="24" x2="70" y2="24"/></svg>
+          <span>128x128</span>
+        </button>
       </div>
-      <div class="card dangercard">
-        <div class="cbody">
-          <p class="hint">Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. Factory reset erases every setting, the saved networks and your pictures, so keep your own copies of those.</p>
-          <div class="actions" id="resetActions"></div>
+      <div id="bigRows" hidden>
+        <div class="bigrow" id="bigShowsRow">
+          <label id="bigShowsLabel">Layout</label>
+          <div class="panels" role="radiogroup" aria-labelledby="bigShowsLabel">
+            <button class="panelpick bigpick" role="radio" data-big="game">One game, full screen</button>
+            <button class="panelpick bigpick" role="radio" data-big="scores">Game + other scores</button>
+          </div>
         </div>
+        <div class="ctl bigrow" id="serpRow" hidden><label>Serpentine<small>Turn on if one panel is mounted upside down because the HUB75 cable between them is short.</small></label><button class="sw" id="serpSw" role="switch" aria-label="Serpentine"></button></div>
       </div>
-      <details class="card fold" id="fccCard">
-        <summary><h2>FCC information</h2><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
-        <div class="cbody">
-          <div class="ctl"><label>Shows the FCC ID on the panel for about 80 seconds.</label><button class="btn" id="fccShow">Show on panel</button></div>
+      <p class="hint" id="panelsHint">Two 64x64 side by side count as 128x64. Changing it restarts the panel.</p>`,
+    backup: `
+      <div id="backup">
+        <p class="hint">Save settings to a file, or copy them to another panel. Your pictures aren't in the file.</p>
+        <div class="actions"><button class="btn" id="bkExport">Export settings</button><button class="btn" id="bkImport">Import settings</button></div>
+        <input type="file" id="bkFile" accept=".json,application/json" hidden>
+        <p class="hint" id="bkNote" role="status" hidden></p>
+      </div>`,
+    walk: `
+      <div class="ctl"><label>Setup walkthrough<small>The panel's name, home teams, what it's for, brightness and more, a screen at a time.</small></label><button class="btn" id="wizRun">Run setup</button></div>`,
+    look: `
+      <div class="ctl"><label>Look<small>Phone matches your phone's light or dark setting. Saved on this phone or computer only.</small></label>
+        <div class="seg3" role="radiogroup" aria-label="Look"><button role="radio" data-look="phone">Phone</button><button role="radio" data-look="light">Light</button><button role="radio" data-look="dark">Dark</button></div>
+      </div>`,
+    diag: `
+      <div id="health" hidden>
+        <div class="ctl"><label>Last restart<small id="hBoots"></small></label><span class="val" id="hStart"></span></div>
+        <div class="ctl"><label>Trouble since power on<small>Crashes, freezes and power dips</small></label><span class="val" id="hFault"></span></div>
+        <div class="ctl"><label>Free memory</label><span class="val" id="hHeap"></span></div>
+        <div class="ctl" id="hTempRow" hidden><label>Chip temperature<small>At 75 C the panel shows a thermometer until it cools</small></label><span class="val" id="hTemp"></span></div>
+        <div class="ctl" id="hPowerRow" hidden><label>Power dips<small>Brownout restarts since the panel was made</small></label><span class="val" id="hPower"></span></div>
+        <div class="ctl"><label>Last ESPN read</label><span class="val" id="hEspn"></span></div>
+        <div class="ctl" id="hNudgeRow" hidden><label>Update ready on the ticker<small>An hour a day from 5 PM while a release waits, never during a live game</small></label><span class="val" id="hNudge"></span></div>
+        <div class="ctl"><label>Firmware</label><span class="val" id="hFw"></span></div>
+      </div>
+      <div class="ctl"><label>Signal</label><span class="val" id="rssi"></span></div>
+      <div id="diagCtls"></div>
+      <div id="wifiDiag" hidden>
+        <p class="weak" id="wifiWeak" role="status" hidden>Weak signal. Move the panel closer to the router, or the router closer to the panel.</p>
+        <div class="spark" id="wifiSparkBox" hidden>
+          <svg id="wifiSpark" viewBox="0 0 288 48" preserveAspectRatio="none" role="img"></svg>
+          <div class="sparklbl"><span id="wifiFrom"></span><span>Dashed: weak below -75 dBm</span><span>Now</span></div>
         </div>
-      </details>
-    </div>
+        <div class="ctl"><label>Wi-Fi drops<small id="wifiLast"></small></label><span class="val" id="wifiDrops"></span></div>
+      </div>
+      <div class="ctl"><label>Free PSRAM</label><span class="val" id="psram"></span></div>
+      <div class="ctl"><label>ESPN data<small>Scores and logos since the panel started</small></label><span class="val" id="espnData"></span></div>`,
+    report: `
+      <div class="ctl"><label>Report a problem<small>Sends what happened and the panel's details to Game Day support. You see all of it before you send.</small></label><button class="btn" id="reportOpen">Report a problem</button></div>`,
+    reset: `
+      <p class="hint">Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. Factory reset erases every setting, the saved networks and your pictures, so keep your own copies of those.</p>
+      <div class="actions" id="resetActions"></div>`,
+    fcc: `
+      <div class="ctl"><label>Shows the FCC ID on the panel for about 80 seconds.</label><button class="btn" id="fccShow">Show on panel</button></div>`,
+  };
+  // ---- DOM -------------------------------------------------------------
+  const ICO = {
+    home: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h5v-5.5h3V20h5V9.5"/>',
+    shirt: '<path d="M8.5 3.5L3 6.5l2 4 2-1V20h10V9.5l2 1 2-4-5.5-3c-.6 1.6-2 2.6-3.5 2.6S9.1 5.1 8.5 3.5z"/>',
+    gear: '<path d="M19.15 10.55 21.52 10.76 21.52 13.24 19.15 13.45 18.08 16.03 19.61 17.85 17.85 19.61 16.03 18.08 13.45 19.15 13.24 21.52 10.76 21.52 10.55 19.15 7.97 18.08 6.15 19.61 4.39 17.85 5.92 16.03 4.85 13.45 2.48 13.24 2.48 10.76 4.85 10.55 5.92 7.97 4.39 6.15 6.15 4.39 7.97 5.92 10.55 4.85 10.76 2.48 13.24 2.48 13.45 4.85 16.03 5.92 17.85 4.39 19.61 6.15 18.08 7.97z"/><circle cx="12" cy="12" r="3"/>',
+    search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/>',
+    back: '<path d="M15 5l-7 7 7 7"/>',
+    chev: '<path d="M9 6l6 6-6 6"/>',
+    sunrise: '<path d="M4 18h16M7 14.5a5 5 0 0 1 10 0M12 4v3M4.5 8.5l2 1.5M19.5 8.5l-2 1.5"/>',
+    ball: '<path d="M4 20C3 12 9 4 20 4c1 11-7 17-16 16z"/><path d="M9 15l6-6M10.5 11l2.5 2.5M12.5 9l2.5 2.5"/>',
+    flag: '<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>',
+    cards: '<rect x="3.5" y="7" width="13" height="10" rx="2"/><path d="M7.5 4H18a2.5 2.5 0 0 1 2.5 2.5V14"/>',
+    moon: '<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>',
+    screen: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 20.5h6"/>',
+    power: '<path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/>',
+    line: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M6 15.5h12"/>',
+    grid: '<rect x="4" y="5" width="7" height="6" rx="1"/><rect x="13" y="5" width="7" height="6" rx="1"/><rect x="4" y="13" width="7" height="6" rx="1"/><rect x="13" y="13" width="7" height="6" rx="1"/>',
+    field: '<rect x="3" y="6" width="18" height="12" rx="1.5"/><path d="M12 6v12M7.5 6v12M16.5 6v12"/>',
+    list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+    star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/>',
+    two: '<circle cx="8.5" cy="12" r="5"/><circle cx="15.5" cy="12" r="5"/>',
+    timer: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 3h5"/>',
+    note: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>',
+    photo: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 3.5 3.5L15 14l5 4.5"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    cloud: '<path d="M7 18.5h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9.5a4.5 4.5 0 0 0 1 9z"/>',
+    plane: '<path d="M21 4 3 11l6.5 2.5L12 20z"/><path d="M21 4 9.5 13.5"/>',
+    wave: '<path d="M3 9c3-4 6 4 9 0s6 4 9 0M3 15c3-4 6 4 9 0s6 4 9 0"/>',
+    rows: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+    tag: '<path d="M4 4h8l8 8-8 8-8-8z"/><path d="M8.5 8.5h.01"/>',
+    wifi: '<path d="M3 9.5a13 13 0 0 1 18 0M6 13a8.5 8.5 0 0 1 12 0M9 16.2a4.5 4.5 0 0 1 6 0M12 19.5h.01"/>',
+    refresh: '<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/>',
+    help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.5h.01"/>',
+    remote: '<rect x="8" y="3" width="8" height="18" rx="3"/><path d="M12 7h.01M11 12h2M11 15h2"/>',
+    house: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M12 11v5"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    keep: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M12 6v12M7.5 10v4M16 10h1.5v4H16z"/>',
+  };
+  const ico = (k, cls = "ico") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICO[k] || ICO.list}</svg>`;
+  // Sections some firmware doesn't have wait for the state document to show them.
+  const SEC_EL = {
+    games: "gamesCard", viz: "vizCard", turns: "cdCard", message: "msgCard", pictures: "picSec", countdown: "cdOwnCard", when: "whenGroup",
+    effects: "fxCard", flights: "flCard", weather: "wxCard", night: "nightCtls", wake: "wakeCtls", then: "afterCard", events: "evCard", wifi: "netsCard",
+    f1: "f1Card", golf: "golfpCard", ufc: "ufcCard", others: "pansSec", size: "matrixCard", diag: "diagCard", fcc: "fccCard",
+    look: "lookCard", report: "helpCard",
+  };
+  const LATE = ["rotate", "games", "turns", "message", "pictures", "countdown", "when", "effects", "flights", "weather", "night", "wake", "then", "events", "wifi", "f1", "golf", "ufc", "others", "smart"];
+  const secPlace = {};  // section -> the page it's on
+  const secHtml = (k, place) => {
+    const s = PAGE.sections[k];
+    secPlace[k] = place;
+    return `
+      <section class="sec card" id="${SEC_EL[k] || "sec-" + k}" data-sec="${k}"${LATE.includes(k) ? " hidden" : ""}>
+        <h3 class="sech"><button aria-expanded="false" aria-controls="b-${k}">${ico(s.icon)}<span class="secn">${s.name}</span><span class="secv" id="v-${k}"></span>${ico("chev", "chev")}</button></h3>
+        <div class="cbody" id="b-${k}" hidden>${BODY[k]}
+        </div>
+      </section>`;
+  };
+  const DAY = Object.keys(PAGE.day);
+  const tabbed = PAGE.tabs.map((t) => t[0]);
+  const pageHead = (k, name) => `
+      <div class="pagehead">${tabbed.includes(k) ? "" : `<button class="backbtn" data-back>${ico("back")}<span>Home</span></button>`}<h2 id="ph-${k}" tabindex="-1">${name}</h2></div>`;
+  const dayPage = (k) => {
+    const d = PAGE.day[k];
+    return `
+    <section class="pane daypane" id="pane-${k}" data-place="${k}" aria-labelledby="ph-${k}" hidden>${pageHead(k, d.name)}
+      <nav class="daynav" aria-label="The panel's day">${DAY.map((x) => `<button data-go="${x}"${x === k ? ' aria-current="page"' : ""}><canvas aria-hidden="true" data-mo="${x}"></canvas><span>${PAGE.day[x].name.replace(/ (a|the) game$| games$/, "")}</span></button>`).join("")}</nav>
+      <div class="stage"><div class="led"><canvas data-stage="${k}" role="img" aria-label="What the panel does then"></canvas></div><p class="stagecap" id="cap-${k}"></p></div>
+      <p class="mosay stagesay" id="say-${k}"></p>
+      <div class="secs">${d.sections.map((s) => secHtml(s, k)).join("")}
+      </div>
+    </section>`;
+  };
+  const besidePage = (k) => {
+    const p = PAGE.beside[k];
+    return `
+    <section class="pane" id="pane-${k}" data-place="${k}" aria-labelledby="ph-${k}" hidden>${pageHead(k, p.name)}${k === "teams" ? NOW.follow : ""}
+      ${p.groups.map(([name, secs]) => `<div class="group">${name ? `<h2 class="grouph">${name}</h2>` : ""}<div class="secs">${secs.map((s) => secHtml(s, k)).join("")}
+      </div></div>`).join("")}
+    </section>`;
+  };
+  const QUICK = {
+    say: `<button class="qbtn" id="sayOpen" aria-expanded="false" aria-controls="sayCard">${ico("note")}<span>Message</span></button>`,
+    picture: `<button class="qbtn" id="picOpen" data-go="between/pictures">${ico("photo")}<span>Picture</span></button>`,
+    keep: `<button class="qbtn" id="keepOpen">${ico("keep")}<span>Keep score</span></button>`,
+  };
+  // PAGE.style, as the page's own CSS values
+  const css = (o) => Object.entries(o).map(([k, v]) => k + ":" + v).join(";");
+  const styled = document.createElement("style");
+  styled.textContent = `:root{${css(PAGE.style.both)}}:root:not(.light){${css(PAGE.style.dark)}}:root.light{${css(PAGE.style.light)}}`;
+  document.head.appendChild(styled);
+  document.body.innerHTML = `
+  <div class="minibar" id="minibar" aria-hidden="true"></div>
+  <div class="wrap">
+    <header class="top">
+      <h1 id="devname">connecting</h1>
+      <div class="topend">
+        <div class="gonepill" id="gonePill" hidden>Not answering</div>
+        <button class="panspill" id="pansPill" aria-haspopup="dialog" hidden>${ico("grid", "cico")}<span></span></button>
+        <button class="findbtn" id="findOpen" aria-haspopup="dialog" aria-label="Find a setting">${ico("search")}</button>
+      </div>
+    </header>
+    <nav class="tabbar" aria-label="Pages">${PAGE.tabs.map(([k, name, i]) => `<a href="#${k}" id="tab-${k}" data-tab="${k}">${ico(i)}<span>${name}</span></a>`).join("")}</nav>
+
+    <div class="two">
+    <section class="nowcol" id="nowCol" aria-label="Now">
+${NOW.notices}
+      <div class="keepnow" id="keepNow" hidden></div>
+      <div class="nowhead"><h2>Now</h2><span id="nowWhat"></span></div>
+${NOW.board}
+      <button class="followline" id="followLine" data-go="teams"><span id="followSay"></span><b>Change</b></button>
+${NOW.show}
+      <div class="quick" id="quick">${PAGE.quick.map((k) => QUICK[k]).join("")}</div>
+      <div class="card saycard" id="sayCard" hidden><div class="cbody">${NOW.say}</div></div>
     </section>
+
+    <main class="panes">
+    <section class="pane" id="pane-home" data-place="home" aria-labelledby="ph-home">
+      <h2 class="dayh" id="ph-home" tabindex="-1">The panel's day</h2>
+      <div class="pgask" id="askTeam" hidden><div><b>Which teams do you follow?</b><small>The panel puts their games up by itself.</small></div><div class="pgbtns"><button class="btn primary" id="favStart">Add a team</button></div></div>
+      <ol class="day" id="day">${DAY.map((k) => `
+        <li class="mo" data-mo="${k}">
+          <button class="moopen" data-go="${k}"><canvas class="mopic" data-mo="${k}" aria-hidden="true"></canvas><span class="motxt"><b>${PAGE.day[k].name}</b><em hidden>Now</em><small class="mowhen"></small><span class="mosay"></span></span>${ico("chev", "chev")}</button>
+          <div class="mochips"></div>
+        </li>`).join("")}
+      </ol>
+      <button class="rowlink" id="screensOpen" data-go="screens">${ico("screen")}<span><b>Its other screens</b><small id="screensSay">Weather, Flights, Effects and the Smart board</small></span>${ico("chev", "chev")}</button>
+    </section>${DAY.map(dayPage).join("")}${Object.keys(PAGE.beside).map(besidePage).join("")}
     </main>
+    </div>
 
     <p class="ideas" id="ideasLink" hidden><a href="#" id="ideasOpen">Help shape Game Day: suggest an idea</a></p>
 
@@ -838,6 +857,13 @@ const homeColleges = (state) => {
     </p>
   </div>
 
+  <div class="modal" id="find" role="dialog" aria-modal="true" aria-label="Find a setting">
+    <div class="sheet findsheet">
+      <div class="findhead"><input type="search" id="findQ" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off" enterkeyhint="go"><button class="btn" id="findShut">Close</button></div>
+      <p class="vh" id="findSaid" role="status"></p>
+      <div id="findList"></div>
+    </div>
+  </div>
   <div class="modal" id="modal">
     <div class="sheet">
       <div class="head">
@@ -857,7 +883,7 @@ const homeColleges = (state) => {
         <button class="btn primary" id="pansClose">Done</button>
       </div>
       <div class="pans" id="pansList" role="list"></div>
-      <div class="ctl" id="pansTeam" hidden><label>Team up<small>Each shows a different live game, and they celebrate together. More on the Teams tab.</small></label><button class="sw" id="pansTeamSw" aria-label="Team up"></button></div>
+      <div class="ctl" id="pansTeam" hidden><label>Team up<small>Each shows a different live game, and they celebrate together. More under Panel, Your panels.</small></label><button class="sw" id="pansTeamSw" aria-label="Team up"></button></div>
       <div class="pansfoot">
         <p class="hint" id="pansStatus" role="status"></p>
         <button class="btn" id="pansScan">Search the whole network</button>
@@ -948,51 +974,119 @@ const homeColleges = (state) => {
   new IntersectionObserver(([e]) => document.body.classList.toggle("scrolled", !e.isIntersecting && e.boundingClientRect.top < 0))
     .observe($("#devname"));
 
-  // ---- tabs ------------------------------------------------------------
-  // Home, Teams, Pictures (only on a panel with a picture library), Display
-  // and Device, the apps' tabs. The open one is in the address (#teams), so a
-  // reload stays on it; an old #customize opens Display, where its cards went.
-  const paneTabs = Array.from(document.querySelectorAll(".tabbar [role=tab]"));
-  let curPane = "";
-  // What a tab does when it opens: the Pictures tab builds its grid then.
-  const paneOpens = {};
-  let offerLeft = null;  // Team up's card goes once it has said its piece
-  const showPane = (k) => {
-    if (k === "customize") k = "display";
-    if (!paneTabs.some((b) => b.dataset.tab === k && !b.hidden)) k = "board";
-    if (k === curPane) return;
-    curPane = k;
-    if (offerLeft) offerLeft();
-    for (const b of paneTabs) {
-      const on = b.dataset.tab === k;
-      b.setAttribute("aria-selected", String(on));
-      b.tabIndex = on ? 0 : -1;
-    }
-    for (const p of document.querySelectorAll(".pane")) p.hidden = p.dataset.tab !== k;
-    history.replaceState(null, "", k === "board" ? location.pathname + location.search : "#" + k);
-    if (paneOpens[k]) paneOpens[k]();
+  // ---- pages -----------------------------------------------------------
+  // Home (now and the day), a page for each part of the day, and the pages
+  // beside it. The open one is in the address, with the open section after
+  // it (#game/celebrate), so a reload stays there and the phone's Back goes
+  // back a step. The addresses from before still open the right thing.
+  const OLD_AT = { board: "home", display: "home", customize: "home", device: "panel", pictures: "between/pictures", keep: "home" };
+  const PLACES = ["home"].concat(DAY, Object.keys(PAGE.beside));
+  const dayAt = (k) => DAY.includes(k);
+  const placeName = (k) => (PAGE.day[k] || PAGE.beside[k] || { name: "Home" }).name;
+  let at = { place: "", sec: "" };
+  const parseAt = (raw) => {
+    const [place, sec] = (OLD_AT[raw] || raw || "home").split("/");
+    if (!PLACES.includes(place)) return { place: "home", sec: "" };
+    return { place, sec: sec && secPlace[sec] === place ? sec : "" };
   };
-  paneTabs.forEach((b) => {
-    b.onclick = () => {
-      showPane(b.dataset.tab);
-      window.scrollTo(0, 0);
-    };
-    b.onkeydown = (ev) => {
-      const step = ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0;
-      if (!step) return;
-      let next = b;
-      do next = paneTabs[(paneTabs.indexOf(next) + step + paneTabs.length) % paneTabs.length]; while (next.hidden);
-      next.focus();
-      next.click();
-    };
+  const hashOf = (a) => (a.place === "home" ? "" : "#" + a.place + (a.sec ? "/" + a.sec : ""));
+  const scrolls = {};    // place -> where it was scrolled to when it was left
+  const cameBy = {};     // place -> what opened it, to give it the focus back
+  const onRoute = [];    // run after every change of page or section
+  let offerLeft = null;  // Team up's card goes once it has said its piece
+  const secOf = (k) => document.querySelector(`.sec[data-sec="${k}"]`);
+  const secOpen = (n, on) => {
+    n.classList.toggle("open", on);
+    n.querySelector(".sech button").setAttribute("aria-expanded", String(on));
+    n.querySelector(".cbody").hidden = !on;
+  };
+  const openByDefault = (place) => (PAGE.beside[place] || {}).open || (dayAt(place) && PAGE.day[place].sections.length === 1 ? PAGE.day[place].sections : []);
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  // how: "back" returns to where the page was scrolled, "same" leaves the scroll alone.
+  const show = (to, how) => {
+    const moved = to.place !== at.place;
+    if (moved && at.place) scrolls[at.place] = window.scrollY;
+    at = to;
+    document.body.dataset.at = to.place;
+    if (moved) {
+      if (offerLeft) offerLeft();
+      for (const p of document.querySelectorAll(".pane")) p.hidden = p.dataset.place !== to.place;
+      const tab = tabbed.includes(to.place) ? to.place : "home";
+      for (const a of document.querySelectorAll(".tabbar a")) {
+        if (a.dataset.tab === tab) a.setAttribute("aria-current", "page");
+        else a.removeAttribute("aria-current");
+      }
+    }
+    const open = to.sec ? [to.sec] : openByDefault(to.place);
+    for (const n of document.querySelectorAll(`#pane-${to.place} .sec`)) secOpen(n, open.includes(n.dataset.sec));
+    for (const f of onRoute) f();
+    if (how === "back" && moved) {
+      window.scrollTo(0, scrolls[to.place] || 0);
+      const from = cameBy[to.place];
+      if (from && from.isConnected) from.focus({ preventScroll: true });
+    } else if (how !== "same") {
+      const n = to.sec && secOf(to.sec);
+      if (n && !n.hidden) {
+        // Under the picture, which stays at the top of the day's pages
+        const over = $("#pane-" + to.place + " .stage");
+        const top = n.getBoundingClientRect().top + window.scrollY - 60 - (over && innerWidth < 900 ? over.offsetHeight : 0);
+        window.scrollTo({ top: Math.max(0, top), behavior: moved || still.matches ? "auto" : "smooth" });
+      } else if (moved) {
+        window.scrollTo(0, 0);
+      }
+    }
+  };
+  const go = (path, o = {}) => {
+    const to = parseAt(path);
+    if (document.activeElement && document.activeElement !== document.body && to.place !== at.place) cameBy[at.place] = document.activeElement;
+    const same = to.place === at.place && to.sec === at.sec;
+    if (!same) {
+      const state = { d: ((history.state && history.state.d) || 0) + (o.replace ? 0 : 1), sec: !!to.sec && to.place === at.place };
+      history[o.replace ? "replaceState" : "pushState"](state, "", location.pathname + location.search + hashOf(to));
+    }
+    show(to, o.how);
+    if (o.focus !== false && !same) {
+      const n = to.sec ? secOf(to.sec).querySelector(".sech button") : $("#ph-" + to.place);
+      if (n) n.focus({ preventScroll: true });
+    }
+  };
+  // The live picture is on Home on a phone, and beside every page on a computer.
+  const nowSeen = () => !!$("#nowCol").offsetParent;
+  const goBack = () => {
+    if (history.state && history.state.d) history.back();
+    else go("home", { replace: true });
+  };
+  addEventListener("popstate", () => {
+    if (location.hash === "#keep") return;  // over the page, which stays as it is
+    show(parseAt(location.hash.slice(1).split(";p=")[0]), "back");
   });
-  // The Pictures tab shows once the library answers, so the address keeps the ask.
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-go], [data-back], .tabbar a, .sech button");
+    if (!b) return;
+    if (b.matches(".tabbar a")) {
+      if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+      ev.preventDefault();
+      if (at.place === b.dataset.tab && !at.sec) window.scrollTo({ top: 0, behavior: still.matches ? "auto" : "smooth" });
+      return go(b.dataset.tab, { focus: false });
+    }
+    if (b.dataset.back !== undefined) return goBack();
+    if (b.dataset.go) return go(b.dataset.go);
+    // A section: one open at a time, and Back closes it.
+    const sec = b.closest(".sec").dataset.sec;
+    const isOpen = b.getAttribute("aria-expanded") === "true";
+    if (!isOpen) return go(at.place + "/" + sec, { replace: !!at.sec, how: at.sec ? undefined : "same" });
+    if (at.sec === sec) return history.state && history.state.sec ? history.back() : go(at.place, { replace: true, how: "same" });
+    secOpen(b.closest(".sec"), false);
+  });
   // A link from another panel's page carries the panels it knows after the
-  // tab, "#device;p=192.168.1.20,192.168.1.21" (panels.js link).
-  const [askedTab, askedPans] = location.hash.slice(1).split(";p=");
-  let askedPane = askedTab;
-  let askedKeep = askedPane === "keep";  // the scorekeeper's address: it opens once the panel says it has one
-  showPane(askedPane);
+  // page, "#device;p=192.168.1.20,192.168.1.21" (panels.js link).
+  const [askedAt, askedPans] = location.hash.slice(1).split(";p=");
+  let askedKeep = askedAt === "keep";  // the scorekeeper's address: it opens once the panel says it has one
+  // The page another panel's link opens: its page can be older, so by the old names.
+  const linkTab = () => (at.place === "teams" ? "teams" : at.place === "panel" ? "device" : at.place === "home" ? "board" : "display");
+  show(parseAt(askedAt));
+  if (askedAt && !askedKeep) history.replaceState(null, "", location.pathname + location.search + hashOf(at));
 
   // ---- helpers ---------------------------------------------------------
   let toastTimer;
@@ -1546,7 +1640,7 @@ const homeColleges = (state) => {
   };
   const mirrorRead = async () => {
     if (!mirror.want || mirror.gone || mirror.busy) return;
-    if (document.hidden || keepScreen) return mirrorNext(MIRROR_MS);  // nobody sees it under the scorekeeper
+    if (document.hidden || keepScreen || !nowSeen()) return mirrorNext(MIRROR_MS);  // nobody sees it
     mirror.busy = true;
     let wait = MIRROR_MS;
     const ctl = new AbortController();
@@ -1608,9 +1702,9 @@ const homeColleges = (state) => {
     mirrorWant(away && !fx);
     // Up next, the mode buttons and their bars are about the Scoreboard: on
     // another page they fold into one line with the way back.
-    $("#sportsHome").hidden = away;
+    $("#followLine").hidden = away;
     $("#sportsFold").hidden = !away;
-    $("#sportsFoldText").textContent = away ? "Your teams and Live games wait down here while " + (PAGE_UP[page] || page) + " is up." : "";
+    $("#sportsFoldText").textContent = away ? "Your teams and Live games wait while " + (PAGE_UP[page] || page) + " is up." : "";
     $("#board").classList.toggle("away", away);
     const effect = fx && entValue("Effect");
     const dark = away && !fx && mirror.dark;
@@ -1951,7 +2045,6 @@ const homeColleges = (state) => {
           : playingSport() ? "None of your " + playingSport() + " teams are playing. Showing their next games."
             : playing ? "Playing your " + playing.n + " playlist" + (S.sched && S.sched === S.list ? ", on its schedule" : "")
               : "None of your teams are playing. Showing their next games.";
-      $("#favStart").hidden = !!set;
     }
     renderListPick();
   };
@@ -1980,7 +2073,6 @@ const homeColleges = (state) => {
     golf: "The tournament leaderboard between games: the top ten and the golfers you follow, a page every 5 seconds, every 10 minutes. Pick the tours here; following a golfer adds their tour too.",
   };
   const OWN_CARDS = { custom: "the date countdown", message: "the message card", picture: "your pictures" };
-  const OWN_CARD_EL = { custom: "#cdOwnCard", message: "#msgCard", picture: "#picCard" };
   const CARD_GROUPS = [["Game info", ["next", "countdown", "clock", "gameleaders"]], ["Sports news", ["top25", "news", "golf"]]];
   const CARD_ICONS = {
     next: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
@@ -2012,7 +2104,7 @@ const homeColleges = (state) => {
   };
   // A card's own settings go inside its row; while it is off they wait here,
   // still in the page, since the renders look their fields up by id.
-  const cardExtras = () => ({ weather: $("#wxBox"), golf: $("#golfBox") });
+  const cardExtras = () => ({ weather: $("#wxLink"), golf: $("#golfBox") });
   // The Golf leaderboard card's tours: the panel's golf leaderboard leagues
   // (state lbleagues), saved as leaderboards=golf:... Built once and updated
   // in place, as the Live games chips are.
@@ -2132,15 +2224,10 @@ const homeColleges = (state) => {
     const own = cards.filter((c) => c.on && OWN_CARDS[c.id]).map((c) => OWN_CARDS[c.id]);
     if (own.length) {
       const also = el("p", "hint also", "Also taking turns: " + own.join(", ").replace(/, ([^,]*)$/, " and $1") + ". ");
-      // A picture library has its own tab, with the pictures' switch on it.
-      const tab = libOn() && own.length === 1 && OWN_CARDS.picture === own[0] ? "pictures" : "display";
-      const go = el("button", "linkbtn", tab === "pictures" ? "Change them under Pictures" : "Change them below");
-      go.onclick = () => {
-        if (tab === "pictures") { showPane(tab); window.scrollTo(0, 0); return; }
-        const first = cards.find((c) => c.on && OWN_CARDS[c.id] && !$(OWN_CARD_EL[c.id]).hidden);
-        if (first) $(OWN_CARD_EL[first.id]).scrollIntoView({ block: "start" });
-      };
-      also.appendChild(go);
+      const first = cards.find((c) => c.on && OWN_CARDS[c.id]);
+      const link = el("button", "linkbtn", "Change them");
+      link.dataset.go = "between/" + { custom: "countdown", message: "message", picture: "pictures" }[first.id];
+      also.appendChild(link);
       host.appendChild(also);
     }
     const off = cards.filter((c) => !c.on && !OWN_CARDS[c.id]).length;
@@ -2187,30 +2274,13 @@ const homeColleges = (state) => {
   $("#townGo").onclick = postTown;
   town.onkeydown = (e) => { if (e.key === "Enter") postTown(); };
   // Degrees: auto follows the town's country, else the time zone.
-  const wxUnit = $("#wxUnit");
-  wxUnit.onchange = () => setGD({ wxunit: wxUnit.value });
-  const wxLine = $("#wxLine");
-  wxLine.onchange = () => setGD({ wxline: wxLine.value });
-  const wxLook = $("#wxLook");
-  wxLook.onchange = () => setGD({ wxlook: wxLook.value });
   // The weather block: the place the lookup found and how the reads go.
   const mins = (s) => Math.max(1, Math.round(s / 60));
   const ago = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "a minute ago" : `${mins(s)} minutes ago`);
   const renderWeather = () => {
-    $("#wxBox").hidden = S.town === undefined;  // firmware from before the card
+    $("#wxCard").hidden = $("#wxLink").hidden = S.town === undefined;  // firmware from before the card
     if (S.town === undefined) return;
     fillField(town, "town", townSeen);
-    // Older firmware has Fahrenheit only.
-    $("#wxUnitRow").hidden = S.wxunit === undefined;
-    if (S.wxunit !== undefined && document.activeElement !== wxUnit) {
-      wxUnit.value = String(S.wxunit);
-      const shown = (S.wx && S.wx.unit) || (S.kick && S.kick.unit);
-      wxUnit.options[0].textContent = shown ? `Auto (°${shown} now)` : "Auto";
-    }
-    $("#wxLineRow").hidden = S.wxline === undefined;  // firmware from before the setting
-    if (document.activeElement !== wxLine) wxLine.value = String(S.wxline || 0);
-    $("#wxLookRow").hidden = S.wxlook === undefined;  // firmware from before the setting
-    if (S.wxlook !== undefined && document.activeElement !== wxLook) wxLook.value = String(S.wxlook);
     const w = S.wx;
     const place = $("#wxPlace");
     const read = $("#wxRead");
@@ -2241,16 +2311,12 @@ const homeColleges = (state) => {
   // state's radius is said in, which follows the weather's degrees.
   const FL_MI = [5, 10, 15, 25, 50];
   const FL_KM = [10, 15, 25, 40, 80];
-  const flRad = $("#flRad");
-  const flLook = $("#flLook");
   const flRx = $("#flRx");
   const rxSeen = { flrx: null };
   const flKey = $("#flKey");
   let flUnit = "";
   // A receiver address or key the panel takes: printable, no spaces, 63 at most.
   const flTextOk = (v) => v.length <= 63 && /^[!-~]*$/.test(v);
-  flRad.onchange = () => setGD({ flrad: flRad.value });
-  flLook.onchange = () => setGD({ fllook: flLook.value });
   const postRx = () => {
     const v = flRx.value.trim();
     if (!flTextOk(v)) return toast("The receiver address can't have spaces.");
@@ -2271,27 +2337,18 @@ const homeColleges = (state) => {
   $("#flKeySave").onclick = postKey;
   flKey.onkeydown = (e) => { if (e.key === "Enter") postKey(); };
   $("#flKeyClear").onclick = () => setGD({ flkey: "" }).then((ok) => { if (ok) toast("Key cleared"); });
-  // The town is the Weather card's: open its row on Display, or the sheet that adds it.
   const openTown = () => {
-    showPane("display");
-    const row = $('#cardList .xrow[data-card="weather"]');
-    if (!row) {
-      $("#cdCard").scrollIntoView({ block: "start" });
-      if (!$("#cardAdd").disabled) openAddSheet();
-      return;
-    }
-    if (!row.classList.contains("open")) row.querySelector(".xbtn").click();
+    go("screens/weather");
     $("#town").focus();
   };
   $("#flTown").onclick = openTown;
   $("#sportsBack").onclick = () => post(byName["Select Page"], "set", { option: "Scoreboard" });
-  $("#flGo").onclick = () => { showPane("display"); $("#flCard").scrollIntoView({ block: "start" }); };
 
   // ---- Weather and Flights set up under Showing ---------------------------
   // The page picked is set up where it was picked: its town (found by the
   // panel from its internet address, townguess, or asked for here) and its
   // settings as chips that post as they're tapped, the panel redrawing at
-  // once. The same settings stay in their cards under Display.
+  // once.
   // A row of chips for one setting: opts [value, label]; get reads the
   // state's value, post sends a new one.
   const chipRow = (host, opts, get, post) => {
@@ -2414,7 +2471,7 @@ const homeColleges = (state) => {
   const flEmptyHome = chipRow($("#flEmptyChips"), [[0, "Look farther out"], [1, "Show the weather"], [2, "Show the clock"]],
     () => S.flempty || 0, (v) => setGD({ flempty: v }));
   let flRadHome = null, flRadUnit = "";
-  const flRareHome = chipRow($("#flRareChips"), [[1, "Off"], [0, "On Flights"]], () => S.flrare || 0, (v) => setGD({ flrare: v }));
+  const flRareHome = chipRow($("#flRareChips"), [[1, "Off"], [0, "On Flights"], [2, "Take the panel"]], () => S.flrare || 0, (v) => setGD({ flrare: v }));
   const flKindHome = chipRow($("#flKindChips"), [[1, "Military"], [0, "Notable"]], () => S.flkind || 0, (v) => setGD({ flkind: v }));
   // The town: asked for when there is none, or when its lookup found nothing;
   // a guess asks whether it's right; otherwise the place with Change.
@@ -2526,14 +2583,16 @@ const homeColleges = (state) => {
       $("#ptPlace small").textContent = w.place ? "The same town as " + (fl ? "Weather" : "Flights") + " and your home teams." : "";
       $("#ptPlace small").hidden = !w.place;
     }
-    if (wx) {
+    if (S.town !== undefined) {
       $("#wxpLookSub").hidden = $("#wxpLookChips").hidden = S.wxlook === undefined;
       $("#wxpUnitSub").hidden = $("#wxpUnitChips").hidden = S.wxunit === undefined;
       $("#wxpLineSub").hidden = $("#wxpLineChips").hidden = S.wxline === undefined;
       wxpLook(); wxpUnit(); wxpLine();
-      $("#wxpSet").hidden = !w.place;
+      // Auto says which it is now.
+      const deg = (S.wx && S.wx.unit) || (S.kick && S.kick.unit);
+      $("#wxpUnitChips").firstElementChild.textContent = deg ? "Auto (°" + deg + " now)" : "Auto";
     }
-    if (fl) {
+    if (S.fl) {
       flLookHome();
       const unit = /km$/.test(S.fl.radius || "") ? "km" : "mi";
       if (unit !== flRadUnit) {
@@ -2575,14 +2634,6 @@ const homeColleges = (state) => {
     $("#flHome").textContent = f.place ? "Planes near " + f.place : "";
     $("#flHome").hidden = !f.place;
     $("#flTown").hidden = !!f.place;
-    const unit = /km$/.test(f.radius || "") ? "km" : "mi";
-    if (unit !== flUnit) {
-      flUnit = unit;
-      flRad.textContent = "";
-      (unit === "km" ? FL_KM : FL_MI).forEach((d, i) => flRad.add(new Option(d + " " + unit, String(i))));
-    }
-    if (document.activeElement !== flRad) flRad.value = String(S.flrad);
-    if (document.activeElement !== flLook) flLook.value = String(S.fllook || 0);
     fillField(flRx, "flrx", rxSeen);
     $("#flRxClear").hidden = !S.flrx;
     $("#flKeyNew").hidden = !!S.flkey_set;
@@ -2836,7 +2887,7 @@ const homeColleges = (state) => {
       remoteAsked = null;
       remoteMissed = !fresh;
       if (fresh) {
-        $("#remoteCard").open = true;
+        if (at.place === "panel") go("panel/remote", { replace: at.sec !== "" });
         toast("Remote paired");
       }
     }
@@ -3285,11 +3336,12 @@ const homeColleges = (state) => {
   const fxMade = () => S && S.fxlists !== undefined;
   let fxSig = "";
   const renderFxLists = () => {
-    $("#fxCard").hidden = !fxMade();
+    $("#fxCard").hidden = !fxMade() && !byName["Effect"];
+    $("#fxLists").hidden = !fxMade();
     const pick = $("#fxPick");
     $("#fxPickRow").hidden = !fxMade() || !fxLists().length;
     if (!fxMade()) return;
-    // The Home tab's picker: None, then the playlists, as Home Assistant's
+    // The picker: None, then the playlists, as Home Assistant's
     // Effect playlist select lists them.
     const opts = [["0", "None"]].concat(fxLists().map((l, i) => [String(i + 1), l.n]));
     if (opts.map((o) => o.join("=")).join("\n") !== Array.from(pick.options).map((o) => o.value + "=" + o.text).join("\n")) {
@@ -3803,7 +3855,7 @@ const homeColleges = (state) => {
     // line, so no switch of their own; a switch for several sports lists them.
     const sports = new Set((S.favs || []).filter((t) => t && t.id).map((t) => t.l)
       .concat(S.live_auto ? [] : S.live || []).map((lg) => lgInfo(lg).path.split("/")[0]));
-    document.querySelectorAll("#tickerCtls .ctl[data-sport], #vizCtls .ctl[data-sport]").forEach((row) => {
+    document.querySelectorAll(".sec .ctl[data-sport]").forEach((row) => {
       row.hidden = sports.size > 0 && !row.dataset.sport.split(" ").some((sp) => sports.has(sp));
     });
     // Hockey, baseball or soccer alone: nothing here to turn off.
@@ -4028,14 +4080,14 @@ const homeColleges = (state) => {
   const keepNext = () => {
     clearTimeout(keepTimer);
     keepTimer = 0;
-    if (!K || !K.on || document.hidden || (curPane !== "board" && !keepScreen) || stopped) return;
+    if (!K || !K.on || document.hidden || (!nowSeen() && !keepScreen) || stopped) return;
     keepTimer = setTimeout(async () => { await keepRead(); keepNext(); }, 1000);
   };
-  paneOpens.board = () => { if (K && K.on) keepRead().then(keepNext); };
+  onRoute.push(() => { if (K && K.on && nowSeen() && !keepTimer) keepRead().then(keepNext); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && K && K.on) keepRead().then(keepNext); });
   const renderKeep = () => {
     // Older firmware has no Keep score.
-    $("#keepCard").hidden = !S.keep;
+    $("#keepOpen").hidden = !S.keep;
     if (!S.keep) { if (keepScreen) keepClose(); return; }
     // The scorekeeper's own address, from another phone or a reload.
     if (askedKeep) { askedKeep = false; keepOpen(); }
@@ -4187,12 +4239,17 @@ const homeColleges = (state) => {
     if (again) again.focus({ preventScroll: true });
   };
   const drawKeep = (force) => {
-    const card = $("#keepCard"), home = $("#pane-board"), on = !!(K && K.on);
-    // A game being played comes first on Home; otherwise it waits over the banner.
-    if (on && home.firstElementChild !== card) home.prepend(card);
-    if (!on && $("#sayCard").previousElementSibling !== card) home.insertBefore(card, $("#sayCard"));
-    const go = on ? "Back to your game, " + K.sides[0].score + " to " + K.sides[1].score : "Pick a game";
-    if ($("#keepOpen").textContent !== go) $("#keepOpen").textContent = go;
+    // A game being played goes first on Home, over the picture of the panel.
+    const btn = $("#keepOpen"), on = !!(K && K.on);
+    const home = on ? $("#keepNow") : $("#quick");
+    if (btn.parentNode !== home) {
+      if (on) home.append(btn);
+      else home.insertBefore(btn, home.children[PAGE.quick.indexOf("keep")] || null);
+    }
+    $("#keepNow").hidden = !on;
+    const go = on ? "Back to your game, " + K.sides[0].score + " to " + K.sides[1].score : "Keep score";
+    const label = btn.querySelector("span");
+    if (label.textContent !== go) label.textContent = go;
     if (!keepScreen || !K) return;
     // A phone that was setting a game up joins one another phone just started.
     if (keepScreen !== "play" && on && !force) return;
@@ -4376,7 +4433,7 @@ const homeColleges = (state) => {
   });
   const renderMsg = () => {
     // Older firmware has no message card.
-    $("#msgCard").hidden = $("#sayCard").hidden = S.msg === undefined;
+    $("#msgCard").hidden = $("#sayOpen").hidden = S.msg === undefined;
     if (S.msg === undefined) return;
     fillField($("#msgText"), "msg");
     fillField($("#msgUrl"), "msgurl");
@@ -4508,7 +4565,7 @@ const homeColleges = (state) => {
       : "Added. It's up next between games.");
     picAdded = true;
   };
-  // Display's What plays when, on a panel with a picture library: when the
+  // What plays when, on a panel with a picture library: when the
   // library's pictures come up, a row for each rule with pictures, read
   // only. Each rule is changed on its picture's sheet, in one place.
   const renderWhen = () => {
@@ -4528,16 +4585,15 @@ const homeColleges = (state) => {
         const open = el("button", "linkbtn", "Open");
         open.onclick = () => {
           if (list.length === 1) return libSheet(list[0].id);
-          showPane("pictures");
-          window.scrollTo(0, 0);
+          go("between/pictures");
         };
         r.appendChild(open);
       }
       host.appendChild(r);
     };
-    if (!items.length) return row("No pictures yet", [], "Add them on the Pictures tab.");
+    if (!items.length) return row("No pictures yet", [], "Add them under Your pictures.");
     // The rules that take the picture card's turns wait for its switch and the message card.
-    const turns = (names) => card && !card.on ? "Off: " + names + ". Turn on Show between games on the Pictures tab."
+    const turns = (names) => card && !card.on ? "Off: " + names + ". Turn on Show between games under Your pictures."
       : msgHolds() ? names + ". The message card holds the board between games, so they wait for it." : names;
     const between = items.filter((it) => libRules(it) & 1);
     if (between.length) row("Between games", between, turns(between.map((it) => it.n).join(", ")));
@@ -4657,7 +4713,7 @@ const homeColleges = (state) => {
 
   // ---- picture library (GET /gameday/library) ------------------------------------
   // On a panel with a storage area, the owner's own GIFs and pictures live in
-  // a library on a tab of their own, and Display's four-picture card goes
+  // a library of their own, and the four-picture card goes
   // away. Firmware without the area answers "present": false, or nothing.
   let L = null;          // the library as the panel last answered, null when it has none
   let libPick = null;    // Select mode: the ids picked, null outside it
@@ -4708,10 +4764,7 @@ const homeColleges = (state) => {
       return;
     }
     if ($("#libNote").textContent === LIB_STALE) libNote("");
-    $("#tab-pictures").hidden = !L;
-    if (L && askedPane === "pictures" && curPane === "board") showPane("pictures");
-    askedPane = "";
-    if (!L && curPane === "pictures") showPane("board");
+    $("#libCard").hidden = !L;
     if (S) { renderPics(); renderCards(); }
     libRender();
   };
@@ -4735,7 +4788,7 @@ const homeColleges = (state) => {
     // Each tile asks the panel for its whole file, and the panel's web server
     // sends one at a time, so the tiles wait for the tab: a page open on Home
     // asks for none, and the panel stays free to answer its saves.
-    if (curPane !== "pictures") return;
+    if (at.sec !== "pictures") return;
     const key = JSON.stringify([items.map((it) => [it.id, it.n, libPlays(it)]), libPick && [...libPick]]);
     if (key === libGridKey) return;
     libGridKey = key;
@@ -4763,13 +4816,13 @@ const homeColleges = (state) => {
       grid.appendChild(tile);
     }
   };
-  paneOpens.pictures = () => libRender();
+  onRoute.push(() => { if (at.sec === "pictures") libRender(); });
   const libFilePick = () => { $("#libFile").value = ""; $("#libFile").click(); };
   $("#libAdd").onclick = libFilePick;
   $("#libEmpty").onclick = libFilePick;
   $("#libFile").onchange = () => { const f = $("#libFile").files[0]; if (f) libAdd(f); };
-  $("#pane-pictures").ondragover = (ev) => ev.preventDefault();
-  $("#pane-pictures").ondrop = (ev) => {
+  $("#picSec").ondragover = (ev) => ev.preventDefault();
+  $("#picSec").ondrop = (ev) => {
     ev.preventDefault();
     const f = ev.dataTransfer.files[0];
     if (f && L) libAdd(f);
@@ -5494,10 +5547,6 @@ const homeColleges = (state) => {
     // page, whoever put it there (this page, Home Assistant, or the panel
     // taking the screen back), so it follows the entity's value, not the tap.
     { name: "Select Page", into: "#showCtls", label: "Showing", tiles: true, onValue: (v) => {
-      $("#fxCtls").hidden = v !== "Effects";
-      $("#sbCtls").hidden = v !== "Smart board";
-      $("#flCtls").hidden = v !== "Flights";
-      $("#wxpCtls").hidden = v !== "Weather";
       renderPageSetup();
     } },
     { name: "Effect", into: "#fxCtls", label: "Effect" },
@@ -6139,7 +6188,7 @@ const homeColleges = (state) => {
     });
   };
   $("#favAdd").onclick = () => openPicker();
-  $("#favStart").onclick = () => { showPane("teams"); openPicker(); };
+  $("#favStart").onclick = () => openPicker();
   const openPicker = () => {
     // On the first favorite's league, or On now while a game is live. It
     // opens at once; today's games, when they come, move it to On now
@@ -6345,6 +6394,553 @@ const homeColleges = (state) => {
     splashTimer = setTimeout(() => n.classList.remove("on"), 3000);
   };
 
+  // ==== The panel's day =======================================================
+  // Home's timeline and the pictures: what the panel does in each part of the
+  // day, worked out from the settings, so a change shows at once. Nothing here
+  // asks the panel for anything; it all comes from the state document.
+  // ---- choices: a dropdown's options as buttons, pictures where they help ---
+  // The dropdown stays, hidden, and does the saving; the buttons press it.
+  const choices = [];
+  const asButtons = (id, scene) => {
+    const sel = $(id);
+    const row = sel.closest(".ctl");
+    const host = el("div", scene ? "looktiles choosetiles" : "seg");
+    host.setAttribute("role", "group");
+    host.setAttribute("aria-label", row.querySelector("label").firstChild.textContent);
+    host.dataset.for = sel.id;
+    row.classList.add("wide");
+    sel.hidden = true;
+    row.insertBefore(host, sel.nextSibling);
+    choices.push({ sel, host, scene, sig: "", tiles: [] });
+  };
+  asButtons("#games");
+  asButtons("#gamesLook", (v) => ["multi", { look: Number(v), games: S.games }]);
+  asButtons("#celebrate");
+  asButtons("#records");
+  asButtons("#afterGame", (v) => sceneFor(v));
+  const drawChoices = () => {
+    for (const c of choices) {
+      const opts = [...c.sel.options].filter((o) => !o.hidden);
+      const size = panelPx();
+      const sig = opts.map((o) => o.value).join() + size;
+      if (sig !== c.sig) {
+        c.sig = sig;
+        c.host.textContent = "";
+        c.tiles = opts.map((o) => {
+          const b = el("button", c.scene ? "looktile" : "");
+          b.type = "button";
+          if (c.scene) {
+            const cv = el("canvas");
+            cv.setAttribute("aria-hidden", "true");
+            [cv.width, cv.height] = size;
+            b.appendChild(cv);
+          }
+          b.appendChild(el("span", null, o.textContent));
+          b.onclick = () => {
+            if (c.sel.value === o.value) return;
+            c.sel.value = o.value;
+            c.sel.onchange();
+            drawChoices();
+          };
+          c.host.appendChild(b);
+          return [o.value, b];
+        });
+      }
+      for (const [v, b] of c.tiles) {
+        setOn(b, v === c.sel.value, "aria-pressed");
+        const cv = b.querySelector("canvas");
+        if (cv && cv.offsetParent) paintScene(cv, c.scene(v), 1);
+      }
+    }
+  };
+
+  // ---- what the pictures show ----------------------------------------------
+  const panelPx = () => [64 * ((S && S.panels) || 2), 64 * ((S && S.rows) || 1)];
+  const logos = {};  // url -> its picture, once it has loaded
+  const logoPic = (l, id, abbr) => {
+    if (!id) return null;
+    const url = logoUrl(l, id, abbr);
+    if (!logos[url]) {
+      logos[url] = new Image();
+      logos[url].onload = () => { picsStale = true; };
+      logos[url].src = url;
+    }
+    return logos[url].complete && logos[url].naturalWidth ? logos[url] : null;
+  };
+  const cardOnNow = (id) => cardOn(id);
+  // The next game of a favorite: the one that's on, else the soonest.
+  const nextGame = () => {
+    const list = (S.next || []).filter((n) => n.t && n.t.id && n.oa);
+    return list.find((n) => n.s === "IN") || list.filter((n) => n.s === "PRE" && n.kick).sort((a, b) => a.kick - b.kick)[0] || null;
+  };
+  const SAMPLE = {
+    football: { us: 21, them: 17, period: "Q3", clock: "4:12", sit: "3RD & 6" },
+    baseball: { us: 4, them: 3, period: "TOP 7", clock: "", sit: "1 OUT" },
+    basketball: { us: 84, them: 79, period: "Q4", clock: "2:31", sit: "" },
+    hockey: { us: 3, them: 2, period: "P3", clock: "8:04", sit: "" },
+    soccer: { us: 2, them: 1, period: "2ND", clock: "71'", sit: "" },
+    volleyball: { us: 2, them: 1, period: "SET 4", clock: "", sit: "18-15" },
+  };
+  // Every fact a scene may draw (scenes.js), from the panel's own settings and
+  // its next game; made-up scores where the game hasn't been played.
+  const dayFacts = () => {
+    const g = game && game.s !== "NOT_FOUND" ? game : null;
+    const n = nextGame();
+    const fav = (S.favs || []).find((t) => t && t.id && !t.btn && teamByKey(refKey(t)));
+    const l = n ? n.t.l : g ? g.l : fav ? fav.l : "nfl";
+    const usId = n ? n.t.id : g ? g.ti : fav ? fav.id : 0;
+    const usAbbr = n ? n.t.abbr : g ? g.ta : fav ? fav.abbr : "YOU";
+    const same = g && g.ti === usId && g.l === l;
+    const themAbbr = n ? n.oa : same ? g.oa : "THEM";
+    const themId = n ? n.oi || (TEAMS.find((t) => t[0] === l && t[2] === n.oa) || [])[1] : same ? g.oi : 0;
+    const hex = (c, d) => (c && c !== "000000" ? "#" + c : d);
+    const sport = sportOf(l);
+    const m = SAMPLE[sport] || SAMPLE.football;
+    const kick = n && n.kick ? new Date(n.kick * 1000) : null;
+    const line = [];
+    if (S.down && sport === "football") line.push("3rd & 6 at " + themAbbr + " 24");
+    if (S.count && sport === "baseball") line.push("2-1, 1 out, runner on 2nd");
+    if (S.match && sport === "soccer") line.push("Shots 9-6");
+    if (S.play) line.push("Last play: a big one for " + usAbbr);
+    if (S.scores) line.push("KC 14, LV 10");
+    const pre = [];
+    if (S.odds) pre.push((n && n.tv ? "On " + n.tv + "  " : "") + usAbbr + " favored");
+    if (S.leaders) pre.push("Season leaders");
+    const wx = S.wx || {};
+    const picSrc = libOn() && (L.items || []).length ? "/gameday/library?file=" + L.items[0].id
+      : (S.pics || []).length ? "/gameday/picture?slot=" + S.pics[0].s + "&id=" + S.pics[0].id : "";
+    const cdDays = S.cddate ? Math.max(0, Math.ceil((new Date(S.cddate + "T00:00") - Date.now()) / 86400000)) : 0;
+    const now = new Date();
+    const left = kick ? Math.max(0, (kick - now) / 60000) : 0;
+    return {
+      us: { abbr: usAbbr, color: hex(same && g.tc, "#1d4ed8"), rec: (same && g.tr) || "8-3", score: m.us, img: logoPic(l, usId, usAbbr) },
+      them: { abbr: themAbbr, color: hex(same && g.oc, "#b45309"), rec: (same && g.or) || "7-4", score: m.them, img: logoPic(l, themId, themAbbr) },
+      sport, period: m.period, clock: m.clock, sit: m.sit,
+      day: kick ? kick.toLocaleDateString([], { weekday: "short" }).toUpperCase() : "SUN",
+      time: n && n.tbd ? "TBD" : kick ? kick.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "3:25 PM",
+      tv: (n && n.tv) || "", left: left > 1440 ? Math.floor(left / 1440) + "d " + Math.floor(left % 1440 / 60) + "h" : left ? Math.floor(left / 60) + "h " + Math.floor(left % 60) + "m" : "2d 14h",
+      line: line.join("   "), preline: pre.join("   "), speed: Number(entValue("Scroll Speed")) || 10,
+      records: true, field: !!S.field, win: !!S.winbar, games: S.games || 1, look: S.gameslook || 0,
+      others: [{ a: "KC", as: 14, b: "LV", bs: 10, ac: "#e31837", bc: "#a5acaf" }, { a: "GB", as: 7, b: "CHI", bs: 6, ac: "#1f7a4d", bc: "#c83803" }, { a: "SF", as: 28, b: "SEA", bs: 24, ac: "#aa0000", bc: "#69be28" }],
+      celebrate: S.celebrate === undefined ? 2 : S.celebrate, big: !!S.bigplays,
+      clock12: now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), date: now.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }),
+      level: 255, msg: (S.msg || "Your words here").split("\n").slice(0, 4).join("\n"), name: S.cdname || "Christmas", days: S.cddate ? cdDays : 2,
+      temp: wx.temp === undefined ? 47 : wx.temp, unit: wx.unit || "F", cond: wx.cond || "Rain", hi: wx.hi === undefined ? 52 : wx.hi, lo: wx.lo === undefined ? 41 : wx.lo,
+      head: usAbbr + " get ready for " + themAbbr, pic: picSrc && at.place === "between" ? ownPic(picSrc) : null,
+    };
+  };
+  // The owner's first picture, asked for only when its page is open.
+  let ownSeen = null;
+  const ownPic = (src) => {
+    if (!ownSeen || ownSeen.dataset.src !== src) {
+      ownSeen = new Image();
+      ownSeen.dataset.src = src;
+      ownSeen.onload = () => { picsStale = true; };
+      ownSeen.src = src;
+    }
+    return ownSeen.complete && ownSeen.naturalWidth ? ownSeen : null;
+  };
+  const shots = {};
+  const shotOf = (page) => {
+    if (!shots[page]) {
+      shots[page] = new Image();
+      shots[page].onload = () => { picsStale = true; };
+      shots[page].src = pagePic(page);
+    }
+    return shots[page].complete ? shots[page] : null;
+  };
+  // A page as a scene, by After the game's name for it.
+  const sceneFor = (v) => ({
+    scoreboard: ["next", {}], off: ["dark", {}], clock: ["clock", {}], effects: ["effects", {}],
+    smartboard: ["shot", { shot: shotOf("Smart board") }], flights: ["shot", { shot: shotOf("Flights") }], weather: ["shot", { shot: shotOf("Weather") }],
+  }[v] || ["clock", {}]);
+  const AFTER_SAYS = { off: "off", clock: "the clock", smartboard: "the Smart board", effects: "an effect", flights: "planes nearby", weather: "the weather", scoreboard: "your next game" };
+  const cardsUp = () => (S.cards || []).filter((c) => c.on && c.ok);
+  // The pictures of one part of the day, in turn: [scene, its own facts, words].
+  // sec, the open section, puts up the picture that section changes.
+  const sceneList = (k, sec) => {
+    const one = Number(S.celebrate === undefined ? 2 : S.celebrate);
+    if (k === "before") {
+      if (sec === "wake") return S.wake ? [["dark", {}, "Off until " + (S.wakelead || 15) + " minutes before"], ["pre", { line: dayFacts().preline }, "Then your game"]] : [["pre", { line: dayFacts().preline }, "It stays the way you left it"]];
+      return [["pre", { line: dayFacts().preline }, "From " + (S.lockon || 15) + " minutes before the start"]];
+    }
+    if (k === "game") {
+      const many = (S.games || 1) > 1;
+      const rec = S.records || "always";
+      const live = ["live", { records: rec === "always" }, "One game on"];
+      if (sec === "celebrate") return [["celebrate", {}, ["No celebration, only the new score", "A flash in the team's color", "The full show for a score"][one]]];
+      if (sec === "games" || sec === "both") return many ? [["multi", {}, S.games + " games on"], live] : [live];
+      if (sec === "records") return rec === "breaks" ? [["live", { records: false }, "While the clock runs"], ["live", { records: true, clock: "", period: "HALF" }, "At a break"]] : [live];
+      if (sec) return [live];
+      return [live].concat(many ? [["multi", {}, "More games on"]] : [], one ? [["celebrate", {}, "A score"]] : []);
+    }
+    if (k === "after") {
+      const next = sceneFor(S.after || "scoreboard");
+      return [["final", {}, "The final, for " + waitWords(S.release || 30)], [next[0], next[1], "Then " + AFTER_SAYS[S.after || "scoreboard"]]];
+    }
+    if (k === "between") {
+      if (sec === "message") return [["message", {}, "Your message"]];
+      if (sec === "pictures") return [["picture", {}, "Your pictures"]];
+      if (sec === "countdown") return [["custom", {}, "Your countdown"]];
+      const list = cardsUp().map((c) => [c.id, {}, c.name]);
+      return list.length ? list.slice(0, 12) : [["next", {}, "Your next game"]];
+    }
+    if (!S.night) return [["clock", {}, "The same as in the day"]];
+    return S.nightscreen ? [["night", { level: S.nightlevel || 16 }, "Dim until " + clock12(S.nightend)]] : [["dark", {}, "Dark until " + clock12(S.nightend)]];
+  };
+  const paintScene = (cv, [id, own], t) => {
+    const [w, h] = panelPx();
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const g = cv.getContext("2d");
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, w, h);
+    panelScene(g, w, h, id, Object.assign({}, factsNow, own), t);
+  };
+  let factsNow = {};
+  let picsStale = true;
+  let picTurn = -1;
+  // The small pictures change every PAGE.turnMs; the big one on a page moves.
+  // Only what's on screen is drawn, and with less motion asked for, one each.
+  const drawPics = () => {
+    if (!S || document.hidden) return;
+    const now = performance.now();
+    const turn = still.matches ? 0 : Math.floor(now / PAGE.turnMs);
+    if (picsStale || turn !== picTurn) {
+      for (const cv of document.querySelectorAll("canvas[data-mo]")) {
+        if (!cv.offsetParent) continue;
+        const list = sceneList(cv.dataset.mo, "");
+        paintScene(cv, list[turn % list.length], 1.2);
+      }
+      if (picsStale) drawChoices();
+      picsStale = false;
+      picTurn = turn;
+    }
+    const big = dayAt(at.place) && $(`[data-stage="${at.place}"]`);
+    if (!big) return;
+    const list = sceneList(at.place, at.sec);
+    const i = turn % list.length;
+    paintScene(big, list[i], still.matches ? 1.2 : (now % PAGE.turnMs) / 1000);
+    const cap = $("#cap-" + at.place);
+    if (cap.textContent !== list[i][2]) cap.textContent = list[i][2];
+  };
+  setInterval(() => { if (dayAt(at.place)) drawPics(); }, 90);
+  setInterval(() => { if (!dayAt(at.place)) drawPics(); }, 500);
+  onRoute.push(() => { picsStale = true; drawPics(); });
+
+  // ---- what each section is set to -----------------------------------------
+  const waitWords = (s) => (s < 60 ? s + " seconds" : s === 60 ? "a minute" : Math.round(s / 60) + " minutes");
+  const optText = (id) => { const o = $(id).selectedOptions[0]; return o ? o.textContent : ""; };
+  const onOf = (keys) => { const has = keys.filter((k) => S[k] !== undefined); return has.filter((k) => S[k]).length + " of " + has.length + " on"; };
+  const nWord = (n) => ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][n] || String(n);
+  const SAYS = {
+    wake: () => (S.wake ? S.wakelead + " min before" : "Off"),
+    take: () => (S.lockon || 15) + " min before",
+    preline: () => [S.odds && "Odds and TV", S.leaders && "leaders"].filter(Boolean).join(", ") || "Empty",
+    games: () => ({ 1: "One", 2: "Two", 4: "Four" }[S.games || 1] || String(S.games)),
+    line: () => { const rows = [...document.querySelectorAll('[data-sec="line"] .ctl .sw')].filter((x) => !x.closest(".ctl").hidden); return rows.filter((x) => x.classList.contains("on")).length + " of " + rows.length + " on"; },
+    viz: () => { const rows = [...document.querySelectorAll("#vizCtls .ctl")].filter((x) => !x.hidden).map((x) => x.querySelector(".sw").classList.contains("on")); return rows.every((x) => x) ? "On" : rows.some((x) => x) ? "One of them" : "Off"; },
+    records: () => optText("#records"),
+    celebrate: () => optText("#celebrate"),
+    both: () => (S.collide ? "Take turns" : "The higher one"),
+    final: () => waitWords(S.release || 30),
+    then: () => optText("#afterGame"),
+    turns: () => (S.cards ? S.cards.filter((c) => c.on).length + " on" : ""),
+    rotate: () => (S.rot ? "Playing" : "Off"),
+    message: () => (S.msg || S.msgurl ? (S.cards && !cardOn("message") ? "Off" : "On") : "Not set"),
+    pictures: () => { const n = libOn() ? (L.items || []).length : (S.pics || []).length; return n ? String(n) : "None yet"; },
+    countdown: () => (S.cddate ? S.cdname || "On" : "Not set"),
+    when: () => "",
+    night: () => (S.night ? clock12(S.nightstart) + " to " + clock12(S.nightend) + (S.nightscreen ? ", dim" : ", dark") : "Off"),
+    weather: () => (S.wx && S.wx.place ? S.wx.place.split(",")[0] : S.town || "No town yet"),
+    flights: () => (S.fl && S.fl.place ? "Within " + S.fl.radius : "Needs your town"),
+    effects: () => entValue("Effect"),
+    smart: () => { const n = [1, 2, 3, 4].filter((i) => sbParse(entValue("Smart board row " + i))).length; return n ? n + (n === 1 ? " row" : " rows") : "Empty"; },
+    favs: () => { const n = realFavKeys().length; return n ? n + (n === 1 ? " team" : " teams") : "None yet"; },
+    lists: () => String(lists().length || "None"),
+    live: () => "Switch every " + rotateLabel(rotateSecs()),
+    f1: () => S.f1driver || "", golf: () => "", ufc: () => optText("#ufcCards"),
+    name: () => S.nick || S.name || "",
+    update: () => (fwWaiting ? "One is ready" : S.version || ""),
+    others: () => (S.teamup && S.teamup !== "off" ? "Teamed up" : ""),
+    remote: () => (remotePaired ? $("#remoteSum").textContent : "Add one"),
+    time: () => S.tz_name || "",
+    events: () => (S.pregame ? S.pregame + " min heads-up" : S.hook ? "On" : ""),
+    look: () => ({ phone: "Like this phone", light: "Light", dark: "Dark" }[look]),
+  };
+  // One plain line for each part of the day.
+  const DAY_SAYS = {
+    before: () => (S.wake ? "The panel turns on " + S.wakelead + " minutes before, and your" : "Your") + " game goes up " + (S.lockon || 15) + " minutes before it starts.",
+    game: () => ((S.games || 1) > 1 ? "Up to " + (S.games === 2 ? "two" : "four") + " games at once" : "One game, full screen") + (S.celebrate === 0 ? ", no celebrations." : S.celebrate === 1 ? ", a small flash for a score." : ", with a show for every score."),
+    after: () => "The final stays up " + waitWords(S.release || 30) + (S.after === "off" ? ", then the panel turns off." : ", then " + AFTER_SAYS[S.after || "scoreboard"] + "."),
+    between: () => {
+      const n = cardsUp().length;
+      const turns = !S.cards ? "Your next game and a few cards." : n > 1 ? nWord(n) + " things take turns." : n ? "Only " + cardsUp()[0].name.toLowerCase() + "." : "Your next game.";
+      return S.after && S.after !== "scoreboard" ? turns.slice(0, -1) + ", or " + AFTER_SAYS[S.after] + " after a final." : turns;
+    },
+    night: () => (!S.night ? "Nothing changes. It stays as bright as in the day." : (S.nightscreen ? "It dims" : "It goes dark") + " from " + clock12(S.nightstart) + " to " + clock12(S.nightend) + "."),
+  };
+  // The chips on Home: short enough for two in a row.
+  const CHIP = { wake: "Turn on", take: "Game goes up", games: "Games", celebrate: "Celebrations", line: "Bottom line", then: "Then", final: "Final", turns: "Taking turns", pictures: "Pictures", message: "Message", night: "Dark hours" };
+  // Which part of the day it is, by what the panel says it's doing.
+  const partNow = () => {
+    if (S.night_now === "off" || S.night_now === "dim") return "night";
+    const g = game && game.s;
+    if (g === "IN") return "game";
+    if (isLive(String(S.mode || 0))) return g === "POST" && !S.recap ? "after" : "between";
+    if (S.locked && g === "PRE") return "before";
+    if (S.locked && g === "POST") return "after";
+    return "between";
+  };
+  const dayWhen = (k) => {
+    const n = nextGame();
+    if (k === "night") return "";
+    if (!n || !n.kick || n.s !== "PRE") return k === "game" && n && n.s === "IN" ? "On now" : "";
+    if (k === "game") return kickLabel(n.kick, n.tbd);
+    if (k === "before" && !n.tbd) return kickLabel(n.kick - 60 * Math.max(S.wake ? S.wakelead : 0, S.lockon || 15));
+    return "";
+  };
+  const setText = (n, t) => { if (n.textContent !== t) n.textContent = t; };
+  const secThere = (k) => { const n = secOf(k); return !!n && !n.hidden; };
+  const renderDay = () => {
+    if (!S) return;
+    // What some firmware doesn't have goes with its row
+    $("#picSec").hidden = $("#picOpen").hidden = S.pics === undefined && !libOn();
+    $("#pansSec").hidden = $("#pansRow").hidden && $("#teamCard").hidden;
+    $("#sec-smart").hidden = !byName["Smart board row 1"];
+    $("#sec-rotate").hidden = $("#rotDeck").hidden = S.rots === undefined;
+    if (S.rots !== undefined) renderRotation();
+    factsNow = dayFacts();
+    const now = partNow();
+    const page = entValue("Select Page");
+    setText($("#nowWhat"), restart || downSince ? "" : S.night_now === "off" ? "Asleep for the night" : page && page !== "Scoreboard" ? page : PAGE.day[now].name);
+    setText($("#followSay"), (isLive(String(S.mode || 0)) ? $("#liveName") : $("#favName")).textContent);
+    const noTeams = noFavs() && !isLive(String(S.mode || 0));
+    $("#askTeam").hidden = !noTeams;
+    $("#followLine").hidden = noTeams || (!!page && page !== "Scoreboard");
+    for (const li of document.querySelectorAll("#day .mo")) {
+      const k = li.dataset.mo;
+      const here = k === now && !(page && page !== "Scoreboard" && k !== "night");
+      li.hidden = !PAGE.day[k].sections.some(secThere);
+      li.classList.toggle("now", here);
+      li.querySelector("em").hidden = !here;
+      setText(li.querySelector(".mowhen"), dayWhen(k));
+      setText(li.querySelector(".mosay"), DAY_SAYS[k]());
+      const host = li.querySelector(".mochips");
+      const chips = PAGE.day[k].chips.filter(secThere);
+      const sig = chips.join();
+      if (host.dataset.sig !== sig) {
+        host.dataset.sig = sig;
+        host.textContent = "";
+        for (const c of chips) {
+          const b = el("button", "mochip");
+          b.dataset.go = k + "/" + c;
+          b.append(el("span", null, CHIP[c] || PAGE.sections[c].name), " ", el("b"));
+          host.appendChild(b);
+        }
+      }
+      chips.forEach((c, i) => setText(host.children[i].querySelector("b"), SAYS[c]()));
+    }
+    for (const b of document.querySelectorAll(".daynav button")) b.hidden = !PAGE.day[b.dataset.go].sections.some(secThere);
+    if (dayAt(at.place)) setText($("#say-" + at.place), DAY_SAYS[at.place]());
+    for (const k of Object.keys(SAYS)) {
+      const v = $("#v-" + k);
+      if (v && secThere(k)) setText(v, String(SAYS[k]() || ""));
+    }
+    renderCheck();
+    picsStale = true;
+    drawPics();
+    // The settings of the page that's up, one tap from its picture
+    const more = $("#pageMore");
+    const to = { Weather: "weather", Flights: "flights", Effects: "effects", "Smart board": "smart" }[page];
+    more.hidden = !to || !secThere(to);
+    if (to) { more.dataset.go = "screens/" + to; setText(more, page + " settings"); }
+  };
+
+  // ---- the owner's own list of screens and pictures ------------------------
+  // Its place, for firmware that has one (rots in the state document): what's
+  // up now by the picture of the panel, and the list between games.
+  const ROT_NAMES = { scoreboard: "Scoreboard", clock: "Clock", weather: "Weather", flights: "Flights", effects: "Effects", smartboard: "Smart board" };
+  const renderRotation = () => {
+    const rows = S.rots.slice(S.rots.indexOf("=") + 1).split(",").filter(Boolean).map((r) => r.split("|"));
+    const name = (k) => ROT_NAMES[k] || "A picture";
+    const up = rows[(S.rotrow || 0) - 1];
+    setText($("#rotWhat"), up && S.rot ? name(up[0]) : entValue("Select Page") || "Scoreboard");
+    setText($("#rotNext"), !S.rot || !up ? "Your list isn't playing" : S.rothold ? "Stays up until you press play" : "Then " + name(rows[S.rotrow % rows.length][0]));
+    const host = $("#rotRows"), sig = S.rots + S.rotrow + (libOn() ? 1 : 0);
+    if (host.dataset.sig === sig) return;
+    host.dataset.sig = sig;
+    host.textContent = "";
+    rows.forEach(([k, secs], i) => {
+      const row = el("div", "rotrow" + (S.rot && i + 1 === S.rotrow ? " on" : ""));
+      row.setAttribute("role", "listitem");
+      const img = el("img");
+      img.alt = "";
+      img.loading = "lazy";
+      const [kind, id] = k.split(":");
+      const pic = (S.pics || []).find((p) => String(p.id) === id);
+      img.src = ROT_NAMES[k] ? pagePic(ROT_NAMES[k]) : kind === "lib" ? "/gameday/library?file=" + id : pic ? "/gameday/picture?slot=" + pic.s + "&id=" + pic.id : pagePic("Picture");
+      row.append(img, el("b", null, name(k)), el("span", null, waitWords(Number(secs) || 30)));
+      host.appendChild(row);
+    });
+  };
+
+  // ---- whose problem it is --------------------------------------------------
+  // The words for each cause, in one table. The panel says which it is in
+  // its reason (game.why) and the weather's own reads.
+  const TROUBLE = {
+    gone: ["The panel isn't answering", "Check that it has power, and that this phone is on the same Wi-Fi."],
+    signin: ["This Wi-Fi needs a sign-in", "The panel can't get past a sign-in page. Use a home network or a hotspot."],
+    net: ["Can't get online", "No internet on this Wi-Fi. Try restarting the router."],
+    espn: ["Waiting on ESPN", "Your internet is fine. Scores will be back soon."],
+    reach: ["Can't reach ESPN", "It may be ESPN or your internet. The panel keeps trying."],
+    weather: ["Waiting on the forecast", "The panel tries again by itself."],
+  };
+  const troubleNow = () => {
+    if (downSince && !restart) return "gone";
+    if (!S || restart) return "";
+    if (S.captive) return "signin";
+    const why = (game && game.why) || "";
+    if (/^(No internet|Can't get online)/.test(why)) return "net";
+    if (/^Waiting on ESPN/.test(why)) return "espn";
+    if (/^Can't reach ESPN/.test(why) || (S.misses || 0) >= 3) return "reach";
+    const w = S.wx;
+    if (w && S.town && w.lookup !== -1 && w.lookup !== 200 && !w.place) return "weather";
+    return "";
+  };
+  const STEP = { ok: "Working", bad: "Trouble", wait: "Not known" };
+  const renderCheck = () => {
+    const t = troubleNow();
+    // A panel that's gone has its own line on the board.
+    $("#trouble").hidden = !t || t === "gone";
+    if (t) { setText($("#troubleName"), TROUBLE[t][0]); setText($("#troubleText"), TROUBLE[t][1]); }
+    setText($("#v-check"), t ? TROUBLE[t][0] : "All good");
+    if (!S) return;
+    const h = S.health || {};
+    const rssi = S.wifi ? S.wifi.rssi : h.rssi;
+    const read = h.espn_ago != null ? span(h.espn_ago) + " ago" : "";
+    const page = entValue("Select Page");
+    const dark = S.night_now === "off";
+    const none = noFavs() && !isLive(String(S.mode || 0));
+    const steps = [
+      ["The panel", t === "gone" ? "bad" : "ok", t === "gone" ? TROUBLE.gone[1] : "It answers this page."],
+      ["Wi-Fi", t === "gone" ? "wait" : t === "signin" ? "bad" : "ok", t === "signin" ? TROUBLE.signin[1] : rssi == null ? "Connected." : signalWord(rssi) + " signal" + (rssi < -75 ? ". Move the panel or the router closer." : ".")],
+      ["Internet", t === "net" ? "bad" : t === "gone" || t === "signin" || t === "reach" ? "wait" : "ok", t === "net" ? TROUBLE.net[1] : t === "reach" ? "The panel can't tell yet." : ""],
+      ["ESPN", t === "reach" || t === "espn" ? "bad" : t ? "wait" : "ok", t === "reach" || t === "espn" ? TROUBLE[t][1] : read ? "Last read " + read + "." : ""],
+      ["What's on screen", none || dark || (page && page !== "Scoreboard") ? "bad" : "ok",
+        dark ? "The screen is off for the night, until " + clock12(S.nightend) + "."
+          : page && page !== "Scoreboard" ? page + " is up. Pick Scoreboard on Home to see games."
+            : none ? "No teams picked yet. Add one under Teams."
+              : !game || game.s === "NOT_FOUND" ? "No game is on right now. Scores come up when one starts." : "Scoreboard is up."],
+    ];
+    if (S.town) steps.push(["Weather", t === "weather" ? "bad" : "ok", t === "weather" ? TROUBLE.weather[1] : ""]);
+    const sig = JSON.stringify(steps.map((s) => [s[0], s[1], s[2].replace(/\d+ (s|min)/, "")]));
+    const host = $("#checkList");
+    if (host.dataset.sig === sig) return;
+    host.dataset.sig = sig;
+    host.textContent = "";
+    for (const [name, how, text] of steps) {
+      const li = el("li", how);
+      li.append(el("b", null, name), el("em", null, STEP[how]), el("small", null, text));
+      host.appendChild(li);
+    }
+  };
+
+  // ---- find a setting --------------------------------------------------------
+  // Everything the page has, by its own words and the extra ones in PAGE.
+  const findBox = $("#find");
+  const FIND_MORE = [
+    ["Brightness", "Now", "home", "bright dim light level", () => $("#quickCtls input")],
+    ["Panel on or off", "Now", "home", "power turn off screen", () => $("#quickCtls .sw")],
+    ["What's showing", "Now", "home", "screen page scoreboard clock put on switch", () => $("#showCtls button")],
+    ["Refresh scores", "Now", "home", "update now", () => $("#quickActions button")],
+    ["Show a message now", "Now", "home", "banner say words text", () => { sayShow(true); return $("#sayText"); }],
+    ["Keep score", "Now", "home", "cornhole ping-pong own game scorekeeper", () => $("#keepOpen")],
+    ["Follow favorites or live games", "Teams", "teams", "mode follow leagues", () => $("#modes button")],
+  ];
+  const findIndex = () => {
+    const all = FIND_MORE.map(([name, where, to, words, node]) => ({ name, where, to, words, node }));
+    for (const k of Object.keys(PAGE.sections)) {
+      if (!secPlace[k] || !secThere(k)) continue;
+      const s = PAGE.sections[k];
+      const to = secPlace[k] + "/" + k;
+      all.push({ name: s.name, where: placeName(secPlace[k]), to, words: s.find || "", value: SAYS[k] ? SAYS[k]() : "", top: true });
+      for (const l of secOf(k).querySelectorAll(".cbody label, .cbody .sub, .cbody .actions .btn, .stepper > span:first-child")) {
+        const name = (l.firstChild && l.firstChild.nodeType === 3 ? l.firstChild.textContent : l.textContent).trim();
+        const row = l.closest(".ctl, .stepper, .actions") || l;
+        if (!name || name === s.name || row.closest("[hidden]:not(.cbody)")) continue;
+        const small = l.querySelector("small");
+        all.push({ name, where: placeName(secPlace[k]) + ", " + s.name, to, words: small ? small.textContent : "", node: () => row });
+      }
+    }
+    return all;
+  };
+  let found = [];
+  const findDraw = () => {
+    const words = $("#findQ").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const list = $("#findList");
+    list.textContent = "";
+    let hits = words.length ? found.map((f) => {
+      const name = f.name.toLowerCase();
+      const rest = (f.words + " " + f.where).toLowerCase();
+      let n = 0;
+      for (const w of words) {
+        if (name.startsWith(w)) n += 6;
+        else if (name.includes(w)) n += 4;
+        else if (rest.split(/[^a-z0-9-]+/).some((x) => x.startsWith(w))) n += 2;
+        else return null;
+      }
+      return [n + (f.top ? 1 : 0), f];
+    }).filter(Boolean).sort((a, b) => b[0] - a[0]).map((x) => x[1]).slice(0, 12) : found.filter((f) => f.top || !f.value).slice(0, 7);
+    if (!words.length) list.appendChild(el("p", "hint", "Try dark, photo, Wi-Fi or celebrations."));
+    else if (!hits.length) list.appendChild(el("p", "hint", "Nothing by that name. Try another word."));
+    if (!words.length) hits = hits.slice(0, 7);
+    setText($("#findSaid"), words.length ? hits.length + (hits.length === 1 ? " result" : " results") : "");
+    for (const f of hits) {
+      const b = el("button", "findhit");
+      b.append(el("b", null, f.name), el("small", null, f.where), el("span", null, f.value || ""));
+      b.onclick = () => {
+        findShut();
+        go(f.to);
+        const n = f.node && f.node();
+        if (!n) return;
+        n.scrollIntoView({ block: "center" });
+        const row = n.closest(".ctl, .stepper") || n;
+        row.classList.add("hit");
+        setTimeout(() => row.classList.remove("hit"), 2400);
+        const box = n.matches("button, input, select, textarea") ? n : n.querySelector("button, input, select, textarea");
+        if (box) box.focus({ preventScroll: true });
+      };
+      list.appendChild(b);
+    }
+  };
+  const findShut = () => {
+    if (!findBox.classList.contains("open")) return;
+    findBox.classList.remove("open");
+    $("#findOpen").focus({ preventScroll: true });
+  };
+  $("#findOpen").onclick = () => {
+    found = S ? findIndex() : [];
+    findBox.classList.add("open");
+    $("#findQ").value = "";
+    findDraw();
+    $("#findQ").focus();
+  };
+  $("#findQ").oninput = findDraw;
+  $("#findQ").onkeydown = (ev) => { if (ev.key === "Enter") { const b = $("#findList button"); if (b) b.click(); } };
+  $("#findShut").onclick = findShut;
+  findBox.onclick = (ev) => { if (ev.target === findBox) findShut(); };
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") findShut();
+    if (ev.key === "/" && !ev.target.closest("input, textarea, select") && !keepScreen) { ev.preventDefault(); $("#findOpen").click(); }
+  });
+  // ---- a message now --------------------------------------------------------
+  const sayShow = (on) => {
+    $("#sayCard").hidden = !on;
+    $("#sayOpen").setAttribute("aria-expanded", String(on));
+    if (on) $("#sayText").focus({ preventScroll: true });
+  };
+  $("#sayOpen").onclick = () => sayShow($("#sayCard").hidden);
+
   // The Help shape Game Day box's details line, set up with the box below.
   let ideaRefresh = () => {};
   const renderAll = () => {
@@ -6364,6 +6960,7 @@ const homeColleges = (state) => {
     renderHealth();
     renderWifi();
     renderFxLists();
+    renderDay();
     renderWizard();
   };
 
@@ -6530,7 +7127,7 @@ const homeColleges = (state) => {
   };
   // Reboot, the resets and the panel picker are on the Device tab; the line is on the board.
   const toBoard = () => {
-    showPane("board");
+    go("home", { focus: false });
     $("#board").scrollIntoView({ behavior: "smooth", block: "start" });
   };
   // want: for a settings change, what the panel's state should read once it
@@ -7973,7 +8570,7 @@ const homeColleges = (state) => {
           more.onclick = () => wizGo("more", 0);
           body.appendChild(more);
         }
-        body.appendChild(el("p", "hint", "Change any of this on the Home, Teams and Display tabs. Run this setup again from Setup on the Device tab."));
+        body.appendChild(el("p", "hint", "Change any of this later, on Home and Teams. This setup is under Panel."));
       },
     },
   };
@@ -8126,7 +8723,7 @@ const homeColleges = (state) => {
       if (def.onValue) def.onValue(ents[e.id].value);
     }
     // Effect too: the board names the effect playing, and a playlist moves it on.
-    if (name === "Select Page" || name === "Effect" || /^Smart board row [1-4]$/.test(name || "")) renderPage();
+    if (name === "Select Page" || name === "Effect" || /^Smart board row [1-4]$/.test(name || "")) { renderPage(); renderDay(); }
     // The Effects buttons' Change controls list these entities' options.
     if ((name === "Effect" || name === "Effect Palette") && S) renderRemote();
     switch (name) {
@@ -8563,7 +9160,7 @@ const homeColleges = (state) => {
     const a = q("a");
     set(a, p.label);
     if (p.self) a.removeAttribute("href");
-    else a.href = pans.link(p, curPane);
+    else a.href = pans.link(p, linkTab());
     q(".pantag").hidden = !p.self;
     set(q(".panline"), panLine(p));
     const on = !!(p.me && p.me.on);
@@ -8790,13 +9387,13 @@ const homeColleges = (state) => {
     picks.textContent = acts.textContent = "";
     if (offer.said === "off") {
       $("#toTitle").textContent = "OK, each panel stays on its own";
-      $("#toText").textContent = "Team up is in the panel list and on the Teams tab if you want it later.";
+      $("#toText").textContent = "Team up is under Panel, Your panels, if you want it later.";
       return;
     }
     if (offer.said === "on") {
       $("#toTitle").textContent = "Your panels are a team now";
-      $("#toText").textContent = heard ? "Change it any time on the Teams tab."
-        : late ? "They haven't heard each other yet. Your Wi-Fi may keep devices apart: the Teams tab says when they do."
+      $("#toText").textContent = heard ? "Change it any time under Panel, Your panels."
+        : late ? "They haven't heard each other yet. Your Wi-Fi may keep devices apart. Panel, Your panels says when they do."
           : "They find each other in a few seconds.";
       if (show && heard) {
         acts.append(offerBtn("Show me " + show.what, "primary", async () => {
