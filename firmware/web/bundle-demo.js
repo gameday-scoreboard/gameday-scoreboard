@@ -1410,7 +1410,7 @@ const homeColleges = (state) => {
         b.innerHTML = ico(r.icon) + '<span class="rn"></span><span class="rv"></span>' + CHEV;
         b.querySelector(".rn").textContent = r.name;
         b.id = "row-" + tab + "-" + r.id;
-        b.onclick = () => (DO[at] ? DO[at]() : ROWS[at].away ? go(r.to) : go(at));
+        b.onclick = () => (byRow(DO, at) ? byRow(DO, at)() : ROWS[at].away ? go(r.to) : go(at));
         box.appendChild(b);
         const x = (ROWS[at] = { at, tab, r, btn: b, group, cards: [], page: null });
         LISTS[tab].push(x);
@@ -1464,7 +1464,15 @@ const homeColleges = (state) => {
     return { b, at, now };
   };
 
-  const rowUp = (x) => !x.r.cards ? x.at !== "device/idea" || !$("#ideasLink").hidden
+  // A row moved to another tab keeps its links, its value and its old address.
+  const rowId = (at) => at.slice(at.indexOf("/") + 1);
+  const movedTo = (at) => {
+    if (ROWS[at] || !at.includes("/")) return at;
+    const x = Object.values(ROWS).find((y) => y.r.id === rowId(at));
+    return x ? x.at : at;
+  };
+  const byRow = (map, at) => map[at] || (at.startsWith("board/") ? null : map[Object.keys(map).find((k) => rowId(k) === rowId(at))]);
+  const rowUp = (x) => !x.r.cards ? x.r.id !== "idea" || !$("#ideasLink").hidden
     : !!x.r.to && !!S && x.away ? true : x.cards.some((c) => !c.hidden);
   const firstRow = (tab) => (LISTS[tab] || []).find((x) => x.page && rowUp(x));
   // The page on screen: the one opened, or a computer's first one.
@@ -1478,7 +1486,7 @@ const homeColleges = (state) => {
     for (const x of Object.values(ROWS)) {
       x.away = !!x.r.to && !!S && S.pics !== undefined && x.cards.every((c) => c.hidden);
       x.btn.hidden = !rowUp(x);
-      const v = S && NOW[x.at] ? NOW[x.at]() : "";
+      const now = byRow(NOW, x.at), v = S && now ? now() : "";
       const val = x.btn.querySelector(".rv");
       if (val.textContent !== v) val.textContent = v;
     }
@@ -1515,8 +1523,7 @@ const homeColleges = (state) => {
   const hashOf = (at) => (at === "board" ? location.pathname + location.search : "#" + at);
   // Show an address. The history is the caller's.
   const route = (at) => {
-    let [tab, row = ""] = String(at || "board").split("/");
-    if (tab === "customize") tab = "display";
+    let [tab, row = ""] = movedTo(String(at || "board").replace(/^customize/, "display")).split("/");
     if (tab === "home") tab = "board";
     if (!paneTabs.some((b) => b.dataset.tab === tab && !b.hidden)) { tab = "board"; row = ""; }
     if (!(ROWS[tab + "/" + row] || {}).page) row = "";
@@ -1539,6 +1546,7 @@ const homeColleges = (state) => {
   // Open a tab or a row's page from inside the page. A phone gets a step to
   // go Back over; so does a jump to another tab.
   const go = (at, hit) => {
+    at = movedTo(at);
     const old = here();
     if (at === old && !hit) return;
     const [tab] = at.split("/");
@@ -2931,7 +2939,7 @@ const homeColleges = (state) => {
       cards.filter((c) => c.on && OWN_CARDS[c.id]).forEach((c, i) => {
         if (i) also.append(", ");
         const jump = el("button", "linkbtn", { message: "your message", picture: "your pictures", custom: "the countdown to a day" }[c.id]);
-        jump.onclick = () => (c.id === "picture" && libOn() ? go("pictures") : ROWS["display/" + { message: "message", picture: "pictures", custom: "countdown" }[c.id]].btn.click());
+        jump.onclick = () => (c.id === "picture" && libOn() ? go("pictures") : ROWS[movedTo("display/" + { message: "message", picture: "pictures", custom: "countdown" }[c.id])].btn.click());
         also.appendChild(jump);
       });
       host.appendChild(also);
@@ -7455,7 +7463,7 @@ const homeColleges = (state) => {
     renderTrouble();
     const page = entValue("Select Page");
     const at = SCREEN_ROW[page];
-    screenRow.b.hidden = !at || !rowUp(ROWS[at]);
+    screenRow.b.hidden = !at || !rowUp(ROWS[movedTo(at)]);
     if (at) {
       screenRow.b.querySelector(".rn").textContent = page + " settings";
       screenRow.b.onclick = () => go(at);
@@ -7465,7 +7473,7 @@ const homeColleges = (state) => {
     const live = String(S.mode) !== "4";
     follow[0].b.hidden = live;
     follow[1].b.hidden = !live;
-    follow[2].b.hidden = !rowUp(ROWS["display/games"]);
+    follow[2].b.hidden = !rowUp(ROWS[movedTo("display/games")]);
     $("#followMore").hidden = $("#sportsHome").hidden;
     for (const f of follow) f.b.querySelector(".rv").textContent = NOW[f.now]();
     $("#upBox").hidden = $("#upnext").hidden;
