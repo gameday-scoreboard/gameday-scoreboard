@@ -215,10 +215,6 @@ static const uint32_t NO_GAMES_RESCAN = 3 * 60 * MINUTE;
 // case, not over it. 2 x watchdog_timeout for the network plus 60s for
 // handshakes and parsing leaves only a genuinely wedged worker here.
 static const uint32_t WORKER_DEADLINE = 120 * 1000;
-// A season read (up to 1.9 MB) gives up this long after it starts, well
-// inside WORKER_DEADLINE, so a slow link fails the read instead of the loop
-// writing off a worker that is still writing job_.
-static const uint32_t SEASON_READ_LIMIT = 90 * 1000;
 // Days of league scoreboards read to find a team's next game when ESPN's team
 // endpoint still names a finished one (leagues without a season list).
 static const int LOOKAHEAD_DAYS = 3;
@@ -288,6 +284,9 @@ class EspnConn {
   std::shared_ptr<http_request::HttpContainer> get(const std::string &url, bool gzip, uint32_t timeout_ms);
   // Connections opened so far.
   uint32_t connects() const { return this->connects_; }
+  // The job's stop, for the replies get() makes from now on: once it is
+  // up, a reply's end() closes without reading the rest of the body.
+  void set_stop(const ::espn::ReadStop &stop) { this->stop_ = stop; }
   // A client is set up, open or not: its buffers are held.
   bool is_open() const { return this->client_ != nullptr; }
   // Frees the client, its buffers and its socket. The next get() opens anew.
@@ -311,13 +310,15 @@ class EspnConn {
   bool live_{false};  // a connection is open from an earlier read
   bool https_{false};  // the client was set up for https (its certificates)
   uint32_t connects_{0};
+  ::espn::ReadStop stop_;
 };
 
 // A reply on an EspnConn. end() reads what's left of a short body so the
 // connection can carry the next read, or closes it.
 class EspnConn::Reply : public http_request::HttpContainer {
  public:
-  Reply(esp_http_client_handle_t client, bool *live) : client_(client), live_(live) {}
+  Reply(esp_http_client_handle_t client, bool *live, const ::espn::ReadStop &stop)
+      : client_(client), live_(live), stop_(stop) {}
   ~Reply() override { this->end(); }
 
   int read(uint8_t *buf, size_t max_len) override {
@@ -337,13 +338,20 @@ class EspnConn::Reply : public http_request::HttpContainer {
     if (this->client_ == nullptr)
       return;
     // A parse stops at the document's end, and the inflater before gzip's
-    // trailer: the few bytes after it come off here. More than that, or a
-    // reply that would close the connection anyway, closes it now.
+    // trailer: the few bytes after it come off here. More than that, a
+    // reply that would close the connection anyway, or a read the job's
+    // time limit or abort stopped, closes it now: one more read off a link
+    // that trickles can take minutes (read_pace.h, drain_ask).
     uint8_t buf[128];
     const uint32_t start = millis();
     size_t drained = 0;
     while (!this->is_read_complete() && drained < 4096 && millis() - start < 500) {
-      int n = this->read(buf, sizeof(buf));
+      const size_t left = this->content_length > this->bytes_read_ ? this->content_length - this->bytes_read_ : 0;
+      const size_t ask = ::espn::drain_ask(this->stop_.up(millis()), sizeof(buf),
+                                           !this->is_chunked_ && this->content_length > 0, left);
+      if (ask == 0)
+        break;
+      int n = this->read(buf, ask);
       if (n <= 0)
         break;
       drained += (size_t) n;
@@ -364,6 +372,7 @@ class EspnConn::Reply : public http_request::HttpContainer {
  private:
   esp_http_client_handle_t client_;
   bool *live_;
+  ::espn::ReadStop stop_;  // the job's stop when the read was sent
 };
 
 esp_err_t EspnConn::event_(esp_http_client_event_t *evt) {
@@ -427,7 +436,7 @@ std::shared_ptr<http_request::HttpContainer> EspnConn::get(const std::string &ur
       this->gzip_set_ = gzip;
     }
     esp_http_client_set_timeout_ms(this->client_, (int) timeout_ms);
-    auto reply = std::make_shared<Reply>(this->client_, &this->live_);
+    auto reply = std::make_shared<Reply>(this->client_, &this->live_, this->stop_);
     this->reply_ = reply.get();
     const bool reused = this->live_;
     int64_t length = -1;
@@ -463,8 +472,9 @@ class ContainerReader {
                   const std::atomic<bool> *abort = nullptr, const EspnFetch *fetch = nullptr)
       : container_(std::move(container)),
         counter_(counter),
-        abort_(abort),
+        pace_(millis()),
         start_ms_(fetch != nullptr ? fetch->start_ms() : millis()) {
+    this->pace_.add_abort(abort);
     if (fetch != nullptr && fetch->work() != nullptr &&
         gz::is_gzip_encoding(this->container_->get_response_header("content-encoding").c_str()))
       this->inflate_.emplace(this->wire_, fetch->work());
@@ -506,15 +516,11 @@ class ContainerReader {
     return this->stats_;
   }
 
-  // Stop reading (as at the end of the body) once `ms` have passed since
-  // `since`. Each read() is bounded only by the HTTP timeout, so a slow
-  // trickle could otherwise outlast WORKER_DEADLINE.
-  void set_time_limit(uint32_t since, uint32_t ms) {
-    this->since_ms_ = since;
-    this->limit_ms_ = ms;
-  }
-  bool timed_out() const { return this->timed_out_; }
-  bool aborted() const { return this->aborted_; }
+  // The read's stops (read_pace.h): GamedayComponent::bound_read_ adds the
+  // job's time limit and its fetch slot's abort.
+  ::espn::ReadPace &pace() { return this->pace_; }
+  bool timed_out() const { return this->pace_.timed_out(); }
+  bool aborted() const { return this->pace_.aborted(); }
   // The socket gave out before the reply's end: its timeout, or a dropped
   // connection, not a document that ended early.
   bool cut() const { return this->cut_; }
@@ -526,17 +532,13 @@ class ContainerReader {
     int read(uint8_t *buf, size_t max) { return this->r->wire_read_(buf, max); }
   };
 
-  // Bytes off the socket, stopping at the time limit or the abort flag.
+  // Bytes off the socket, stopping at the time limit or an abort flag.
   int wire_read_(uint8_t *buf, size_t max) {
-    if (this->limit_ms_ != 0 && millis() - this->since_ms_ >= this->limit_ms_) {
-      this->timed_out_ = true;
+    const size_t ask = this->pace_.ask(millis(), max);
+    if (ask == 0)
       return 0;
-    }
-    if (this->abort_ != nullptr && this->abort_->load()) {
-      this->aborted_ = true;
-      return 0;
-    }
-    int n = this->container_->read(buf, max);
+    int n = this->container_->read(buf, ask);
+    this->pace_.got(n, millis());
     if (n > 0)
       this->total_ += (size_t) n;
     else if (!this->container_->is_read_complete())
@@ -565,7 +567,7 @@ class ContainerReader {
 
   std::shared_ptr<http_request::HttpContainer> container_;
   std::atomic<uint64_t> &counter_;
-  const std::atomic<bool> *abort_;
+  ::espn::ReadPace pace_;
   Wire wire_{this};
   std::optional<gz::Inflate<Wire>> inflate_;
   uint8_t buf_[1024];
@@ -575,11 +577,7 @@ class ContainerReader {
   size_t json_total_{0};
   uint32_t start_ms_;
   char stats_[64];
-  uint32_t since_ms_{0};
-  uint32_t limit_ms_{0};  // 0: no limit
   bool eof_{false};
-  bool timed_out_{false};
-  bool aborted_{false};
   bool cut_{false};
 };
 
@@ -3151,29 +3149,18 @@ void GamedayComponent::loop() {
     if (!this->job_done_) {
       // A worker that died without setting job_done_ would block the loop
       // forever and Refresh Now could never clear it. Give up eventually, but
-      // not before a slow-but-honest job could have finished: abandoning a
-      // live worker is what makes the accepted run_job_/job_ write race
-      // reachable, and that must stay out of reach on a merely slow network.
-      // A Live games scan reads one scoreboard per league, so past two
-      // leagues it gets the same allowance per request (60 s) as the rest.
-      uint32_t deadline = WORKER_DEADLINE;
-      if (this->job_.need_scan && this->job_.scan_leagues.size() > 2)
-        deadline = WORKER_DEADLINE / 2 * (uint32_t) this->job_.scan_leagues.size();
-      // A team read can add the look-ahead's day reads, and any other team
-      // or cup read today's scoreboard (run_job_).
-      const ::espn::Team *team = this->job_.team;
-      if (this->job_.need_schedule && team != nullptr && this->needs_lookahead_(team->league))
-        deadline = WORKER_DEADLINE / 2 * (2 + LOOKAHEAD_DAYS);
-      else if ((this->job_.need_schedule || this->job_.comp > 0) && team != nullptr)
-        deadline = WORKER_DEADLINE / 2 * 3;
-      // An F1 round reads the order, the status and each picked driver.
-      if (this->job_.need_f1 == 2)
-        deadline = WORKER_DEADLINE / 2 * (2 + this->job_.f1_nids);
-      // A UFC round reads the card, the bout and, on fight day, both fighters.
-      if (this->job_.need_ufc)
-        deadline = WORKER_DEADLINE / 2 * 4;
+      // not before a slow-but-honest job could have finished.
+      // The job's reads stop kReadStopMarginMs before this (bound_read_),
+      // so only a task stuck outside a read gets here.
+      const uint32_t deadline = this->deadline_ms_;
       if (this->busy_since_ms_ != 0 && (millis() - this->busy_since_ms_) >= deadline) {
         ESP_LOGW(TAG, "Fetch task did not finish in %us, giving up on it", (unsigned) (deadline / 1000));
+        // Its reads stop at the next one, and no job starts while it runs
+        // (hold_for_written_off), so it never writes into the next job.
+        for (auto &s : this->fetch_slots_)
+          if (s.task.is_created() && !s.idle.load())
+            s.abort = true;
+        this->job_moot_ = true;
         this->busy_ = false;
         this->busy_since_ms_ = 0;
         this->worker_seq_++;  // a late finisher must not signal job_done_
@@ -3268,6 +3255,21 @@ void GamedayComponent::loop() {
       this->schedule_next_(0);
     }
     return;
+  }
+  // Every start below rebuilds job_ in place, so none starts while a task
+  // written off at its deadline may still be writing into it.
+  const bool written_off = this->written_off_running_();
+  if (::espn::hold_for_written_off(written_off, millis(), this->gave_up_ms_)) {
+    if (this->hold_logged_ != this->gave_up_ms_) {
+      ESP_LOGW(TAG, "Waiting for the fetch task given up on to end before the next read");
+      this->hold_logged_ = this->gave_up_ms_;
+    }
+    return;
+  }
+  if (written_off && this->hold_logged_ == this->gave_up_ms_ && this->gave_up_ms_ != 0) {
+    ESP_LOGW(TAG, "The fetch task given up on is still running after %us: the next read starts on another task",
+             (unsigned) (::espn::kWrittenOffWaitMs / 1000));
+    this->hold_logged_ = 0;
   }
   // After a settings change the board's reads go first (board_first): a
   // 1 MB season read used to start between the first favorite's read and
@@ -3892,6 +3894,7 @@ bool GamedayComponent::fetch_leaders_(Job &j) {
   if (container == nullptr)
     return false;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
+  this->bound_read_(reader.pace());
   ::espn::GameLeaders l;
   bool ok = ::espn::parse_summary(reader, j.leaders_sport, j.leaders_our_id, j.leaders_event, j.leaders_stage, l);
   container->end();
@@ -5271,6 +5274,21 @@ bool GamedayComponent::live_leagues_changed_(const std::vector<League> &before) 
 
 std::shared_ptr<http_request::HttpContainer> GamedayComponent::open_(const std::string &url, const EspnFetch *fetch,
                                                                      EspnConn *conn) {
+  // A job of many reads (a scan, a look-ahead, an F1 or UFC round) stops
+  // asking once its time is up, so it ends before the loop writes it off.
+  if (this->read_time_up_()) {
+    ESP_LOGW(TAG, "Out of time for this job's reads, not asking for %s", url.c_str());
+    this->espn_status_ = 0;  // no answer, as for a request that failed
+    return nullptr;
+  }
+  if (conn != nullptr) {
+    // The reply's cleanup also stops on job_moot_, which the body read
+    // stops on: a body cut short by a change of board or by the board's
+    // read coming due closes the connection instead of waiting on the rest.
+    ::espn::ReadStop stop = this->read_stop_();
+    stop.moot = &this->job_moot_;
+    conn->set_stop(stop);
+  }
   const bool gzip = fetch != nullptr && fetch->work() != nullptr;
   this->espn_requests_++;
   // A read on another connection closes this task's kept one first, so two
@@ -5536,6 +5554,7 @@ bool GamedayComponent::fetch_schedule_(const ::espn::Team *team, Schedule &out, 
   if (container == nullptr)
     return false;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
+  this->bound_read_(reader.pace());
   Schedule s;
   bool ok = ::espn::parse_team(reader, s);
   container->end();
@@ -5563,6 +5582,7 @@ int GamedayComponent::fetch_team_day_(const ::espn::Team *team, uint32_t group, 
   if (container == nullptr)
     return -1;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
+  this->bound_read_(reader.pace());
   int found = ::espn::parse_team_game(reader, team->espn_id, skip_event, out);
   container->end();
   return found;
@@ -5611,6 +5631,7 @@ bool GamedayComponent::fetch_upcoming_(const ::espn::Team *team, std::vector<::e
   if (container == nullptr)
     return false;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
+  this->bound_read_(reader.pace());
   // Four: the game on the board plus the three after it.
   bool ok = ::espn::parse_upcoming(reader, team->espn_id, 4, out);
   container->end();
@@ -5635,6 +5656,7 @@ bool GamedayComponent::fetch_live_games_(League league, ::espn::LiveList &out, i
   if (container == nullptr)
     return false;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
+  this->bound_read_(reader.pace());
   size_t before = out.size();
   size_t finals_before = finals != nullptr ? finals->size() : 0;
   size_t pending_before = pending != nullptr ? pending->size() : 0;
@@ -5683,6 +5705,7 @@ bool GamedayComponent::fetch_game_(const ::espn::Team *team, const Schedule &sch
     return false;
   }
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
+  this->bound_read_(reader.pace());
   // parse_event writes out only once the whole document parsed, so no copy of
   // its own is needed here.
   bool parsed = false;
@@ -6094,9 +6117,14 @@ void GamedayComponent::start_worker_() {
   this->job_done_ = false;
   this->busy_ = true;
   this->busy_since_ms_ = millis() == 0 ? 1 : millis();
+  this->deadline_ms_ = this->job_deadline_ms_();
+  const uint32_t read_limit = ::espn::read_limit_ms(this->deadline_ms_);
   // A fetch task waiting for its next job takes this one (fetch_slots_).
   for (auto &s : this->fetch_slots_) {
     if (s.task.is_created() && s.idle.load()) {
+      s.since_ms = this->busy_since_ms_;
+      s.limit_ms = read_limit;
+      s.abort = false;
       s.idle = false;
       xTaskNotifyGive(s.task.get_handle());
       return;
@@ -6108,6 +6136,9 @@ void GamedayComponent::start_worker_() {
     if (s.task.is_created())
       continue;
     s.owner = this;
+    s.since_ms = this->busy_since_ms_;
+    s.limit_ms = read_limit;
+    s.abort = false;
     s.idle = false;
     if (s.task.create(&GamedayComponent::worker_, "gameday_fetch", 16384, &s, 1, true))
       return;
@@ -6123,11 +6154,67 @@ void GamedayComponent::start_worker_() {
 }
 
 EspnConn *GamedayComponent::kept_conn_() {
+  const FetchSlot *s = this->my_slot_();
+  return s != nullptr ? s->conn : nullptr;
+}
+
+const GamedayComponent::FetchSlot *GamedayComponent::my_slot_() {
   TaskHandle_t me = xTaskGetCurrentTaskHandle();
   for (auto &s : this->fetch_slots_)
     if (s.task.is_created() && s.task.get_handle() == me)
-      return s.conn;
+      return &s;
   return nullptr;
+}
+
+void GamedayComponent::bound_read_(::espn::ReadPace &pace) {
+  const FetchSlot *s = this->my_slot_();
+  if (s == nullptr)
+    return;
+  pace.set_limit(s->since_ms, s->limit_ms);
+  pace.add_abort(&s->abort);
+}
+
+::espn::ReadStop GamedayComponent::read_stop_() {
+  ::espn::ReadStop stop;
+  const FetchSlot *s = this->my_slot_();
+  if (s != nullptr) {
+    stop.since_ms = &s->since_ms;
+    stop.limit_ms = &s->limit_ms;
+    stop.abort = &s->abort;
+  }
+  return stop;
+}
+
+bool GamedayComponent::read_time_up_() { return this->read_stop_().up(millis()); }
+
+bool GamedayComponent::written_off_running_() const {
+  for (const auto &s : this->fetch_slots_)
+    if (s.task.is_created() && !s.idle.load())
+      return true;
+  return false;
+}
+
+// A Live games scan reads one scoreboard per league, so past two leagues it
+// gets the same allowance per request (60 s) as the rest.
+uint32_t GamedayComponent::job_deadline_ms_() {
+  uint32_t deadline = WORKER_DEADLINE;
+  if (this->job_.need_scan && this->job_.scan_leagues.size() > 2)
+    deadline = WORKER_DEADLINE / 2 * (uint32_t) this->job_.scan_leagues.size();
+  // A team read can add the look-ahead's day reads, and any other team or
+  // cup read today's scoreboard (run_job_).
+  const ::espn::Team *team = this->job_.team;
+  if (this->job_.need_schedule && team != nullptr && this->needs_lookahead_(team->league))
+    deadline = WORKER_DEADLINE / 2 * (2 + LOOKAHEAD_DAYS);
+  else if ((this->job_.need_schedule || this->job_.comp > 0) && team != nullptr)
+    deadline = WORKER_DEADLINE / 2 * 3;
+  // An F1 round reads the order, the status and each picked driver.
+  if (this->job_.need_f1 == 2)
+    deadline = WORKER_DEADLINE / 2 * (2 + this->job_.f1_nids);
+  // A UFC round reads the card, the last bout's result, the bout and, on
+  // fight day, both fighters.
+  if (this->job_.need_ufc)
+    deadline = WORKER_DEADLINE / 2 * 5;
+  return deadline;
 }
 
 void GamedayComponent::worker_(void *arg) {
@@ -7969,6 +8056,7 @@ void GamedayComponent::run_wx_job_() {
     return;
   }
   ContainerReader reader(container, this->wx_bytes_);
+  this->bound_read_(reader.pace());
   struct Source : ::espn::WxSource {
     explicit Source(ContainerReader &r) : r(r) {}
     int read() override { return this->r.read(); }
@@ -8705,6 +8793,7 @@ void GamedayComponent::run_fl_job_() {
     return;
   }
   ContainerReader reader(container, this->fl_bytes_);
+  this->bound_read_(reader.pace());
   struct Source : ::espn::WxSource {
     explicit Source(ContainerReader &r) : r(r) {}
     int read() override { return this->r.read(); }
@@ -9151,6 +9240,7 @@ void GamedayComponent::run_f1_job_() {
       return false;
     }
     ContainerReader reader(container, this->f1_bytes_, &this->job_moot_, &fetch);
+    this->bound_read_(reader.pace());
     F1Source source(reader);
     const bool ok = parse(source);
     container->end();
@@ -9210,6 +9300,7 @@ void GamedayComponent::run_ufc_job_() {
       return false;
     }
     ContainerReader reader(container, this->ufc_.bytes, &this->job_moot_, &fetch);
+    this->bound_read_(reader.pace());
     F1Source source(reader);
     const bool ok = parse(source);
     container->end();
@@ -11122,11 +11213,18 @@ void GamedayComponent::run_msg_job_() {
     uint8_t buf[512];
     bool more = true;
     bool complete = false;
-    const uint32_t started = millis();
     // A server that trickles its file out is cut off well inside the loop's
-    // WORKER_DEADLINE, so this task is never written off.
-    while (more && reader.bytes() < ::espn::kMsgReadMaxBytes && millis() - started < MSG_READ_LIMIT) {
-      int n = container->read(buf, sizeof(buf));
+    // WORKER_DEADLINE, so this task is never written off: MSG_READ_LIMIT or
+    // the job's own limit, whichever ends first, and the slot's abort.
+    ::espn::ReadPace pace(millis());
+    this->bound_read_(pace);
+    pace.tighten_limit(millis(), MSG_READ_LIMIT);
+    while (more && reader.bytes() < ::espn::kMsgReadMaxBytes) {
+      const size_t ask = pace.ask(millis(), sizeof(buf));
+      if (ask == 0)
+        break;
+      int n = container->read(buf, ask);
+      pace.got(n, millis());
       if (n <= 0) {
         complete = n == 0 && container->is_read_complete();
         break;
@@ -11303,6 +11401,7 @@ void GamedayComponent::run_top25_job_() {
   if (container == nullptr)
     return;
   ContainerReader reader(container, this->espn_bytes_, nullptr, &fetch);
+  this->bound_read_(reader.pace());
   j.top25_ok = ::espn::parse_rankings(reader, j.top25_poll);
   container->end();
   j.top25_bytes = (uint32_t) reader.total();
@@ -11413,6 +11512,7 @@ void GamedayComponent::run_strip_job_() {
   if (container == nullptr)
     return;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
+  this->bound_read_(reader.pace());
   j.strip_ok = ::espn::parse_strip_day(reader, j.strip_league, j.strip_games) && !this->job_moot_;
   container->end();
   j.strip_bytes = (uint32_t) reader.total();
@@ -11433,6 +11533,7 @@ void GamedayComponent::run_games_job_() {
   if (container == nullptr)
     return;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
+  this->bound_read_(reader.pace());
   j.game_ok = ::espn::parse_event(reader, info->sport, j.games_away, j.game, id);
   container->end();
   if (!j.game_ok)
@@ -11897,6 +11998,7 @@ void GamedayComponent::run_golf_job_() {
     return;
   this->golf_body_ = true;  // the answer is arriving: the main loop may stop it now
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
+  this->bound_read_(reader.pace());
   // Through espn_parse.cpp (ByteSource), as the season read: the golf parse
   // instantiated here put this file's literal pool out of reach of its code
   // ("l32r: literal target out of range" linking the Waveshare build,
@@ -11929,8 +12031,11 @@ void GamedayComponent::run_golf_job_() {
     b.courses = j.golf_courses;
     b.cut = j.golf_cut;
     if (::espn::golf_cut_read_due(b)) {
-      b.cut.tries++;
-      this->read_golf_courses_();
+      if (::espn::golf_cut_try(b, this->read_time_up_()))
+        this->read_golf_courses_();
+      else
+        ESP_LOGW(TAG, "Golf: no time left to read event %u for the cut, tried again with the next read",
+                 (unsigned) b.event_id);
     }
   } else if (b.event_id != 0) {
     this->read_golf_courses_();
@@ -11952,6 +12057,7 @@ void GamedayComponent::read_golf_courses_() {
   if (container == nullptr)
     return;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
+  this->bound_read_(reader.pace());
   struct Source : ::espn::ByteSource {
     ContainerReader &r;
     explicit Source(ContainerReader &reader) : r(reader) {}
@@ -12149,6 +12255,7 @@ void GamedayComponent::run_news_job_() {
   if (container == nullptr)
     return;
   ContainerReader reader(container, this->espn_bytes_, nullptr, &fetch);
+  this->bound_read_(reader.pace());
   j.news_n = ::espn::parse_news(reader, j.news_list);
   container->end();
   j.news_bytes = (uint32_t) reader.total();
@@ -12347,8 +12454,8 @@ void GamedayComponent::run_season_job_() {
     size_t readBytes(char *dst, size_t n) override { return r.readBytes(dst, n); }
   };
   bool opened = false, timed_out = false, post_failed = false;
-  // One schedule document into out, each under its own time limit. False
-  // when it didn't open or parse, or the reader stopped.
+  // One schedule document into out, both under the job's time limit
+  // (bound_read_). False when it didn't open or parse, or the reader stopped.
   auto read = [&](const std::string &url, ::espn::SeasonRead &out) -> bool {
     EspnFetch fetch;
     auto container = this->open_(url, &fetch);
@@ -12356,7 +12463,7 @@ void GamedayComponent::run_season_job_() {
       return false;
     opened = true;
     ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
-    reader.set_time_limit(millis(), SEASON_READ_LIMIT);
+    this->bound_read_(reader.pace());
     Source src(reader);
     const bool ok = ::espn::parse_season_from(src, j.season_id, out);
     container->end();
@@ -12388,7 +12495,7 @@ void GamedayComponent::run_season_job_() {
     ESP_LOGI(TAG, "Season: stopped after %u bytes for a settings change", (unsigned) j.season_bytes);
   } else if (timed_out) {
     j.season_ok = false;
-    ESP_LOGW(TAG, "Season: gave up after %u s with %u bytes read", (unsigned) (SEASON_READ_LIMIT / 1000),
+    ESP_LOGW(TAG, "Season: gave up after %u s with %u bytes read", (unsigned) (j.season_ms / 1000),
              (unsigned) j.season_bytes);
   } else if (post_failed) {
     ESP_LOGW(TAG, "Season: postseason read failed after %u bytes in all", (unsigned) j.season_bytes);

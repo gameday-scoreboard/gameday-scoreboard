@@ -2317,6 +2317,29 @@ static void test_cut_line() {
     CHECK(!golf_cut_read_due(b));
   }
 
+  // A read the job has no time left for uses none of the tries: the read is
+  // still due after any number of them. Reads that start stop at the cap.
+  {
+    GolfBoard b;
+    b.event_id = 401850981;
+    b.course_event = b.event_id;
+    b.cut.round = 2;
+    b.round = 3;
+    b.state = GolfState::IN;
+    for (int i = 0; i < kGolfCutTries + 2; i++)
+      CHECK(!golf_cut_try(b, true));
+    CHECK_EQ(b.cut.tries, 0);
+    CHECK(golf_cut_read_due(b));
+    CHECK(!golf_cut_gave_up(b));
+    int sent = 0;
+    while (golf_cut_read_due(b) && sent < 20) {
+      CHECK(golf_cut_try(b, false));
+      sent++;
+    }
+    CHECK_EQ(sent, (int) kGolfCutTries);
+    CHECK(golf_cut_gave_up(b));
+  }
+
   // A read again for the cut keeps what the first read found when the new
   // one comes back without a course or a cut round; the first read of an
   // event takes what it gets. Then the WARN once the tries are spent.
