@@ -168,9 +168,18 @@ inline void ufc_text_edged(UfcCanvas &c, int cx, int y, const char *s, uint32_t 
   ufc_text_c(c, cx, y, s, rgb, f);
 }
 
+// How far the burst has turned `ms` into it, in radians: quick at the hit,
+// slowing to a stop with the shake. The page draws only every kUfcFrameMs
+// after that, where a turning ray would jump about 10 pixels a frame at the
+// ends of a 256x64 screen, so it holds still.
+inline float ufc_burst_turn(uint32_t ms) {
+  const float t = ms < kUfcShakeMs ? ms : kUfcShakeMs;
+  return (t - t * t / (2.f * kUfcShakeMs)) / 2000.f;
+}
+
 // A 256x64 or 128x128 screen's knockdown, `ms` into it: a gold and orange
-// burst turning slowly behind the word with a white hot centre that shrinks
-// away, the whole frame shaking and settling within a second. From two
+// burst behind the word with a white hot centre that shrinks away, the whole
+// frame turning a little, shaking and settling within a second. From two
 // seconds the burst dims and the word turns gold. No frame lights more than
 // a screen gold under the names (the flash the smaller boards make): half the
 // rays are dark orange, and the white is only the centre.
@@ -181,7 +190,7 @@ inline void ufc_impact(UfcCanvas &c, const char *red, const char *blue, const ch
   const float cx = c.w / 2.f + sx, cy = (square ? 66.f : 34.f) + sy;
   const float fade = ms < kUfcFadeMs ? 0.f : fminf(1.f, (float) (ms - kUfcFadeMs) / kUfcFadeLenMs);
   const uint32_t ray_a = ufc_mix(kUfcGold, 0x2A1600, fade), ray_b = ufc_mix(0x9A3C00, 0x120800, fade);
-  const float rot = ms / 3000.f;
+  const float rot = ufc_burst_turn(ms);
   ufc_fill(c, 0, 0, c.w - 1, top - 1, 0x000000);
   ufc_rays(c, top, cx, cy, rot, ray_a, ray_b);
   const float hot = ms < 700 ? (square ? 40.f : 28.f) * (1 - ms / 900.f) : 0;

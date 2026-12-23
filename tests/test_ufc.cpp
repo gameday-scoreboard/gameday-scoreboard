@@ -2143,6 +2143,18 @@ static void test_moments() {
       CHECK_EQ(settled.count(0xFFFFFF), 0);
       // The shake has settled after the first second: the word stays put
       CHECK_EQ(still.count(0xFFFFFF, cx - 20, 0, cx + 20, 8), 0);
+      // Once the page is back to four frames a second nothing turns or shakes:
+      // every frame up to the fade is the same picture, and so is every one
+      // after it. A ray still turning would jump from one to the next.
+      Frame bright(w, h);
+      CHECK(ufc_moment_draw(bright.c, b, f, 142, f.start_ms + kUfcFastMs));
+      for (uint32_t ms = kUfcFastMs; ms < kUfcDownMs; ms += kUfcFrameMs) {
+        if (ms > kUfcFadeMs && ms < kUfcFadeMs + kUfcFadeLenMs)
+          continue;
+        Frame fr(w, h);
+        CHECK(ufc_moment_draw(fr.c, b, f, 142, f.start_ms + ms));
+        CHECK(fr.px == (ms <= kUfcFadeMs ? bright.px : settled.px));
+      }
       // The names in their corners' halves
       for (const Frame *fr : {&hit, &next, &settled, &held}) {
         CHECK(fr->count(kUfcRed, 0, 0, w / 2 - 1, 8) > 20);
@@ -2150,6 +2162,15 @@ static void test_moments() {
         CHECK_EQ(fr->count(kUfcRed, w / 2, 0, w - 1, 8), 0);
       }
     }
+    // The burst turns less each fast frame, under 2 degrees at the most, and
+    // stops with the shake
+    float last_turn = 0.035f;
+    for (uint32_t ms = kUfcFastFrameMs; ms <= kUfcShakeMs; ms += kUfcFastFrameMs) {
+      const float turn = espn::detail::ufc_burst_turn(ms) - espn::detail::ufc_burst_turn(ms - kUfcFastFrameMs);
+      CHECK(turn > 0 && turn < last_turn);
+      last_turn = turn;
+    }
+    CHECK(espn::detail::ufc_burst_turn(kUfcDownMs) == espn::detail::ufc_burst_turn(kUfcShakeMs));
     // The shake dies away, a new offset each fast frame
     CHECK(espn::detail::ufc_shake(0, 4, 0) == 4);
     CHECK(espn::detail::ufc_shake(kUfcFastFrameMs, 4, 0) < 0);
