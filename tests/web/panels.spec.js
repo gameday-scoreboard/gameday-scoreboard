@@ -59,6 +59,7 @@ test("a home with one panel gets no button beside the name, only a row on Device
   await page.goto("/#device");
   await expect(page.locator("#pansHint")).toContainText("Just this one");
   await expect(page.locator("#pansPill")).toBeHidden();
+  await page.locator("#row-device-panels").click();
   await page.locator("#pansOpen").click();
   await expect(cards(page)).toHaveCount(1);
   await expect(cards(page).locator(".pantag")).toBeVisible();
@@ -186,6 +187,7 @@ test("Search the whole network finds a panel nobody heard, and only on a tap", a
   await page.goto("/#device");
   await expect(page.locator("#pansHint")).toContainText("Just this one");
   expect(asked).toEqual([]);
+  await page.locator("#row-device-panels").click();
   await page.locator("#pansOpen").click();
   await page.locator("#pansScan").click();
   await expect(page.locator("#pansStatus")).toHaveText("Found 1 more panel");

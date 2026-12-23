@@ -65,13 +65,17 @@ const walks = async (request) =>
 const expectSet = (request, q) => expect.poll(() => sets(request)).toContainEqual(q);
 // A choice made by hand leaves the focus in the dropdown; selectOption alone doesn't put it there.
 const choose = async (sel, option) => {
+  // A few choices are buttons, with the dropdown behind them out of sight.
+  const at = await sel.evaluate((s, o) => (s.classList.contains("segged") ? [...s.options].findIndex((x) => (o.label ? x.label === o.label : x.value === String(o) || x.label === o)) : -1), option);
+  if (at >= 0) return sel.locator("xpath=..").locator(".seg button").nth(at).click();
   await sel.focus();
   await sel.selectOption(option);
 };
 // Showing's page tiles: the group, a tap on one, and the one marked.
 const pageTiles = (page) => page.getByRole("group", { name: "Showing" });
-const pickPage = (page, name) => pageTiles(page).getByRole("button", { name, exact: true }).click();
-const expectPage = (page, name) => expect(pageTiles(page).locator('[aria-pressed="true"]')).toHaveText([name]);
+const home = async (page) => { if (!(await page.locator("#showCtls").isVisible())) await tab(page, "board"); };
+const pickPage = async (page, name) => { await home(page); await pageTiles(page).getByRole("button", { name, exact: true }).click(); };
+const expectPage = async (page, name) => { await home(page); await expect(pageTiles(page).locator('[aria-pressed="true"]')).toHaveText([name]); };
 // The playlists as the last post left them.
 const expectLists = (request, lists) =>
   expect.poll(async () => (await sets(request)).filter((q) => q.lists !== undefined).pop()).toMatchObject({ lists });
@@ -128,11 +132,13 @@ const staysAs = async (locator, texts, ms) => {
 // open one shows, so a test opens a control's tab before it taps or sees it.
 // A reload stays on the tab, which the address keeps.
 const tab = (page, name) => page.locator(`.tabbar [data-tab="${name}"]`).click();
-// The Device tab's rarely used cards are folded shut; this opens one (by id)
-// unless it is open already.
-const unfold = async (page, id) => {
-  const card = page.locator(id);
-  if (!(await card.evaluate((d) => d.open))) await card.locator("summary").click();
+// Opens a row's own page the way an owner does: its tab, then its row.
+const open = async (page, at) => {
+  const [name, row] = at.split("/");
+  if (await page.locator(`#page-${name}-${row}`).isVisible()) return;
+  if (at === "board/message") { await home(page); return page.locator("#doMsg").click(); }
+  await tab(page, name);
+  if (!(await page.locator(`#page-${name}-${row}`).isVisible())) await page.locator(`#row-${name}-${row}`).click();
 };
 
 const LIVE = {
@@ -161,6 +167,7 @@ test("shows a live game and the settings from /gameday/state", async ({ page, re
   await expect(page.locator("#modes button.on")).toHaveText(/^Favorite teams/);
   await expect(page.locator("#favbar")).toBeVisible();
   await tab(page, "display");
+  await open(page, "display/line");
   await expect(page.locator('.sw[data-set="down"]')).toHaveClass(/\bon\b/);
   await expect(page.locator('.sw[data-set="odds"]')).not.toHaveClass(/\bon\b/);
   // One situation switch per sport, shown for the sports the panel follows:
@@ -168,17 +175,23 @@ test("shows a live game and the settings from /gameday/state", async ({ page, re
   await expect(page.getByRole("switch", { name: "Down and distance", exact: true })).toHaveAttribute("data-set", "down");
   await expect(page.getByRole("switch", { name: "Count and at-bat" })).toBeHidden();
   await expect(page.getByRole("switch", { name: "Match stats" })).toBeHidden();
+  await open(page, "teams/favorites");
   await expect(page.locator("#favCtls .ctl.fav label")).toHaveText([
     /^1\. Dallas Cowboys/, /^2\. Houston Texans/, /^3\. Ole Miss Rebels/,
   ]);
+  await open(page, "teams/play");
   await expect(page.locator('.sw[data-set="today"]')).not.toHaveClass(/\bon\b/);
+  await open(page, "device/size");
   await expect(page.locator("#panels .panelpick.on")).toHaveAttribute("data-cols", "2");
+  await open(page, "device/time");
   await expect(page.locator("#tzline")).toContainText("US Central");
+  await open(page, "device/name");
   await expect(page.locator("#hostname")).toHaveText("gameday-2f6a70.local");
   await expect(page.locator("#ver")).toHaveText("v1.5.4");
   await expect(page.locator("#credit")).toHaveText("© 2026 Brandon Harvey");
   await expect(page.locator(".foot a", { hasText: "GPLv3" })).toHaveAttribute("href", /NOTICE\.md$/);
   // A row per favorite, the one on the board marked.
+  await tab(page, "board");
   await expect(page.locator("#upnextList .un.fav .n")).toHaveText(["DAL vs PHI", "HOU vs WSH", "MISS vs LSU"]);
   await expect(page.locator("#upnextList .un.shown .n")).toHaveText("DAL vs PHI");
 });
@@ -269,9 +282,8 @@ test("no game renders the empty board for favorites and for live modes", async (
   await expect(page.locator("#msg")).toHaveText("No live games right now");
   await expect(page.locator("#favbar")).toBeVisible();
   await expect(page.locator("#favName")).toHaveText("Add a team to get started");
-  // Its button opens the team picker on the Teams tab.
+  // Its button opens the team picker.
   await page.locator("#favStart").click();
-  await expect(page).toHaveURL(/#teams$/);
   await expect(page.getByRole("searchbox", { name: "Search teams" })).toBeFocused();
 });
 
@@ -302,7 +314,9 @@ test("a device that never answers /gameday/state leaves the page waiting, not br
   // Entity controls still come from the event stream.
   await expect(page.locator("#quickCtls .ctl")).toHaveCount(2);
   await expect(page.locator("#showCtls .looktile")).toHaveCount(6);
+  await open(page, "display/line");
   await expect(page.locator("#panelCtls .ctl")).toHaveCount(1);
+  await tab(page, "board");
   await expect(page.locator("#gstate")).toHaveText("WAITING");
   await expect(page.locator("#board")).toHaveClass(/empty/);
   await expect(page.locator("#modes button")).toHaveText([/^Favorite teams/, /^Live games/]);
@@ -312,7 +326,7 @@ test("Diagnostics shows the Wi-Fi history, its drops and the weak-signal hint", 
   await reset(request, {});
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#diagCard");
+  await open(page, "device/diagnostics");
   await expect(page.locator("#rssi")).toHaveText("-61 dBm");
   await expect(page.locator("#wifiWeak")).toBeHidden();
   // Up an hour: every drop since start is in the day.
@@ -331,7 +345,7 @@ test("Diagnostics shows the Wi-Fi history, its drops and the weak-signal hint", 
     last: "router", last_ago: 7300,
   } });
   await page.reload();
-  await unfold(page, "#diagCard");
+  await open(page, "device/diagnostics");
   await expect(page.locator("#wifiWeak")).toBeVisible();
   await expect(page.locator("#wifiWeak")).toHaveText(/Move the panel closer to the router/);
   await expect(page.locator("#wifiDrops")).toHaveText("3 in 24 h");
@@ -343,7 +357,7 @@ test("Diagnostics shows the Wi-Fi history, its drops and the weak-signal hint", 
   // No drops, and only a few minutes of history: no line yet.
   await reset(request, { wifi: { rssi: -55, step: 300, hist: [-55], weak: false, drops: 0, day: 0, causes: {} } });
   await page.reload();
-  await unfold(page, "#diagCard");
+  await open(page, "device/diagnostics");
   await expect(page.locator("#wifiDrops")).toHaveText("None");
   await expect(page.locator("#wifiLast")).toHaveText("");
   await expect(page.locator("#wifiSparkBox")).toBeHidden();
@@ -351,7 +365,8 @@ test("Diagnostics shows the Wi-Fi history, its drops and the weak-signal hint", 
   // Firmware before the history: the rows stay hidden, Signal still comes from the RSSI sensor.
   await reset(request, { wifi: null });
   await page.reload();
-  await unfold(page, "#diagCard");
+  await open(page, "device/diagnostics");
+  await open(page, "device/name");
   await expect(page.locator("#hostname")).toHaveText("gameday-2f6a70.local");
   await expect(page.locator("#wifiDiag")).toBeHidden();
 });
@@ -360,6 +375,7 @@ test("a failed settings post is retried once, then reported", async ({ page, req
   await reset(request, {}, ["set"]);
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "display/celebrations");
   await expect(page.locator('.sw[data-set="opp"]')).toHaveClass(/\bon\b/);
   await page.locator('.sw[data-set="opp"]').click();
   await expect(page.locator("#toast")).toHaveText("Device did not respond (HTTP 500). Try again.");
@@ -381,6 +397,7 @@ test("mode pills post the mode and swap the settings bar", async ({ page, reques
   // Switch every is on the Teams tab.
   await tab(page, "teams");
   // Its steps: 5 to 45 seconds, then 1 to 30 minutes, posted in seconds.
+  await open(page, "teams/live");
   await expect(page.locator("#rotate option")).toHaveCount(35);
   await expect(page.locator("#rotate option").first()).toHaveText("5 s");
   await expect(page.locator("#rotate option").nth(5)).toHaveText("1 min");
@@ -429,13 +446,15 @@ test("favorite teams mode shows each favorite and posts its settings", async ({ 
   await expect(page.locator("#favName")).toHaveText("Houston Texans just finished");
 
   await tab(page, "teams");
+  await open(page, "teams/play");
   await page.locator("#lockon").fill("200");
   await page.locator("#lockon").press("Enter");
   await expectSet(request, { lockon: "120" });
   await page.locator("#release").selectOption("300");
   await expectSet(request, { release: "300" });
   await expect(page.locator("#favrotate")).toBeHidden();
-  await page.locator("#collide").selectOption("1");
+  await open(page, "teams/two");
+  await choose(page.locator("#collide"), "1");
   await expectSet(request, { collide: "1" });
   await expect(page.locator("#favrotate")).toBeVisible();
   await page.locator("#favrotate").selectOption("15");
@@ -447,6 +466,7 @@ test("the team picker searches the team list and adds a favorite", async ({ page
   await reset(request);
   await page.goto("/");
   await tab(page, "teams");
+  await open(page, "teams/favorites");
   await page.locator("#favAdd").click();
   await expect(page.locator("#modal")).toHaveClass(/open/);
   // On the first favorite's league
@@ -475,6 +495,7 @@ test("the picker opens on today's live games and adds a side", async ({ page, re
   await reset(request);
   await page.goto("/");
   await tab(page, "teams");
+  await open(page, "teams/favorites");
   await page.locator("#favAdd").click();
   await expect(page.locator(".tabs button.on")).toHaveText("On now");
   await expect(page.locator("#tiles .gh")).toHaveText(["Live now"]);
@@ -500,6 +521,7 @@ test("an On now search that matches no game finds the team instead", async ({ pa
   await reset(request);
   await page.goto("/");
   await tab(page, "teams");
+  await open(page, "teams/favorites");
   await page.locator("#favAdd").click();
   await expect(page.locator(".tabs button.on")).toHaveText("On now");
   // The Stars aren't playing today: the teams that match, with their league, under a Teams heading.
@@ -545,6 +567,7 @@ test("a league tab starts with that league's games today, finals folded, then it
   await reset(request);
   await page.goto("/");
   await tab(page, "teams");
+  await open(page, "teams/favorites");
   await page.locator("#favAdd").click();
   // A game is live, so the picker moves to On now; the NFL tab has the same games.
   await expect(page.locator(".tabs button.on")).toHaveText("On now");
@@ -597,6 +620,7 @@ test("a league tab shows its teams at once and adds today's games when they arri
   await reset(request);
   await page.goto("/");
   await tab(page, "teams");
+  await open(page, "teams/favorites");
   await page.locator("#favAdd").click();
   // Nothing live, so it opens on the first favorite's league before the games come.
   await expect(page.locator(".tabs button.on")).toHaveText("NFL");
@@ -627,6 +651,7 @@ test("the On now tab asks ESPN for every college game, not the Top 25", async ({
   await reset(request);
   await page.goto("/");
   await tab(page, "teams");
+  await open(page, "teams/favorites");
   await page.locator("#favAdd").click();
   await expect(page.locator(".tabs button.on")).toHaveText("On now");
   await expect(page.locator("#tiles .side .n")).toHaveText(["Abilene Chrstn", "Akron"]);
@@ -650,6 +675,7 @@ test("the On now tab keeps a late game on today's list after midnight Eastern, a
   await reset(request);
   await page.goto("/");
   await tab(page, "teams");
+  await open(page, "teams/favorites");
   await page.locator("#favAdd").click();
   await expect.poll(() => asked.nba).toBe("20261022");
   await expect.poll(() => asked.nfl).toBe("20261022");
@@ -659,24 +685,28 @@ test("ticker, celebration and startup switches post 0 and 1", async ({ page, req
   await reset(request, { play: false });
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "display/line");
   await expect(page.locator('.sw[data-set="down"]')).toHaveClass(/\bon\b/);
   await page.locator('.sw[data-set="down"]').click();
   await expectSet(request, { down: "0" });
   await page.locator('.sw[data-set="play"]').click();
   await expectSet(request, { play: "1" });
   await tab(page, "device");
-  await unfold(page, "#setupCard");
+  await open(page, "device/name");
   await page.locator('.sw[data-set="bootaddr"]').click();
   await expectSet(request, { bootaddr: "1" });
   await tab(page, "teams");
+  await open(page, "teams/play");
   await page.locator('.sw[data-set="today"]').click();
   await expectSet(request, { today: "1" });
+  await open(page, "teams/two");
   await expect(page.locator('.sw[data-set="jump"]')).not.toHaveClass(/\bon\b/);
   await expect(page.locator('.sw[data-set="banner"]')).toHaveClass(/\bon\b/);
   await page.locator('.sw[data-set="jump"]').click();
   await expectSet(request, { jump: "1" });
   await page.locator('.sw[data-set="banner"]').click();
   await expectSet(request, { banner: "0" });
+  await open(page, "display/line");
   await expect(page.locator('.sw[data-set="down"]')).not.toHaveClass(/\bon\b/);
   await expect(page.locator('.sw[data-set="play"]')).toHaveClass(/\bon\b/);
 });
@@ -696,6 +726,7 @@ test("Showing Effects reveals the effect controls, and they post", async ({ page
   // the event stream, which is what reveals the controls.
   await pickPage(page, "Effects");
   await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/select/Select%20Page/set", q: { option: "Effects" } });
+  await open(page, "display/effects");
   await expect(page.locator("#fxCtls")).toBeVisible();
   await expect(page.locator("#fxCtls p.hint")).toHaveCount(0);
   const effect = page.getByRole("combobox", { name: "Effect", exact: true });
@@ -724,6 +755,7 @@ test("Showing Effects reveals the effect controls, and they post", async ({ page
   // Back to the scoreboard hides them again.
   await pickPage(page, "Scoreboard");
   await expect(page.locator("#fxCtls")).toBeHidden();
+  await tab(page, "board");
   await expect(page.locator("#showCtls .looktile")).toHaveCount(6);
 });
 
@@ -749,6 +781,7 @@ test("Showing picks a page by its picture, and the marked tile follows the panel
   // and that page's own settings open under the tiles.
   await request.post("/select/Select%20Page/set?option=Effects");
   await expectPage(page, "Effects");
+  await open(page, "display/effects");
   await expect(page.locator("#fxCtls")).toBeVisible();
 
   // A tap on the page already showing sends nothing: only the Clock tap after
@@ -783,6 +816,7 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
   await page.goto("/");
   await tab(page, "display");
   const card = page.locator("#fxCard");
+  await open(page, "display/effects");
   await expect(card).toBeVisible();
   await expect(card.getByRole("heading")).toHaveText("Effect playlists");
   await expect(card).toContainText("No effect playlists yet.");
@@ -840,13 +874,13 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
   await tab(page, "board");
   await expectPage(page, "Effects");
   const pick = page.getByRole("combobox", { name: "Effect playlist" });
+  await open(page, "display/effects");
   await expect(pick).toHaveValue("1");
   await expect(pick.locator("option")).toHaveText(["None", "Party"]);
   await expect(page.getByRole("combobox", { name: "Effect", exact: true })).toHaveValue("Drift");
 
   // Editing it while it plays keeps its place: another effect's change leaves
   // Drift up, and a change to Drift itself goes up at once.
-  await tab(page, "display");
   await slideTo("Intensity 2 in Party", 40);
   await expect.poll(async () => (await lastFx(request))[0].fx[1].i).toBe(40);
   await slideTo("Speed 1 in Party", 90);
@@ -854,7 +888,9 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
   expect((await deviceState(request)).fxlist).toBe(1);
   await expect(card).toContainText("Playing now");
   await tab(page, "board");
+  await open(page, "display/effects");
   await expect(page.getByRole("combobox", { name: "Effect", exact: true })).toHaveValue("Drift");
+  await open(page, "display/effects");
   await expect(page.locator("#fxCtls .val").first()).toHaveText("90");
 
   // A hand pick of the effect stops the playlist and keeps the pick.
@@ -873,6 +909,7 @@ test("effect playlists: made, edited, played, stopped by a hand pick, deleted", 
 
   // Deleted, after a yes.
   await tab(page, "display");
+  await open(page, "display/effects");
   page.once("dialog", (d) => d.accept());
   await card.getByRole("button", { name: "Delete Party" }).click();
   await expect.poll(() => lastFx(request)).toEqual([]);
@@ -885,6 +922,7 @@ test("effect playlists: an effect just changed stays through Move and Delete", a
   await page.goto("/#display");
   const card = page.locator("#fxCard");
   const last = async () => ((await lastFx(request)) || []).map((l) => l.n + " " + l.fx.map((e) => e.e + " " + e.w).join());
+  await open(page, "display/effects");
   await choose(card.getByRole("combobox", { name: "Effect 1 in A" }), "Drift");
   await expect.poll(last).toEqual(["A Drift 15", "B Matrix 15", "C Matrix 15"]);
   await card.getByRole("button", { name: "Move down A", exact: true }).click();
@@ -904,6 +942,7 @@ test("effect playlists: four at most, eight effects each, and none on older firm
   await page.goto("/#customize");
   await expect(page.locator("#pane-display")).toBeVisible();
   const card = page.locator("#fxCard");
+  await open(page, "display/effects");
   await expect(card.getByRole("textbox", { name: "Effect playlist name" })).toHaveCount(4);
   await expect(card.getByRole("button", { name: "New effect playlist" })).toBeHidden();
   await expect(card.getByRole("button", { name: "Add an effect to A" })).toBeHidden();
@@ -941,13 +980,14 @@ test("a screen reader gets each control's name, role and state", async ({ page, 
   await expect(page).toHaveURL(/#teams$/);
 
   await tab(page, "display");
+  await open(page, "display/line");
   await expect(page.getByRole("switch", { name: "Down and distance" })).toBeChecked();
   await expect(page.getByRole("switch", { name: "Last play" })).not.toBeChecked();
   await page.getByRole("switch", { name: "Last play" }).click();
   await expectSet(request, { play: "1" });
   await expect(page.getByRole("switch", { name: "Last play" })).toBeChecked();
   // The entity controls built from the event stream
-  await expect(page.getByRole("slider", { name: "Ticker speed" })).toHaveValue("10");
+  await expect(page.getByRole("slider", { name: "Speed", exact: true })).toHaveValue("10");
   await tab(page, "board");
   await expectPage(page, "Scoreboard");
   await expect(page.getByRole("switch", { name: "Panel on" })).toBeChecked();
@@ -957,7 +997,7 @@ test("a screen reader gets each control's name, role and state", async ({ page, 
   await expect(modes.getByRole("button", { pressed: true })).toHaveText(/^Favorite teams/);
   await expect(modes.getByRole("button", { pressed: false })).toHaveText([/^Live games/]);
   await tab(page, "device");
-  await unfold(page, "#matrixCard");
+  await open(page, "device/size");
   await expect(page.getByRole("button", { name: "128x64", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "64x64", exact: true })).toHaveAttribute("aria-pressed", "false");
 
@@ -983,6 +1023,7 @@ test("a screen reader gets each control's name, role and state", async ({ page, 
   await page.reload();
   await tab(page, "board");
   await expect(modes.getByRole("button", { pressed: true })).toHaveText(/^Live games/);
+  await open(page, "teams/live");
   const chips = page.getByRole("group", { name: "Leagues" });
   await expect(chips.getByRole("button", { pressed: true })).toHaveText(["MLB", "NHL"]);
   await chips.getByRole("button", { name: "NBA", exact: true }).click();
@@ -1006,6 +1047,7 @@ test("favorites post the whole list in order on add, move and remove", async ({ 
   await page.reload();
   await expect(rows.nth(0).locator("small")).toHaveText("NFL · remote button 1");
 
+  await open(page, "teams/favorites");
   await page.locator("#favAdd").click();
   await expect(page.locator("#modal")).toHaveClass(/open/);
   await page.locator(".tabs button", { hasText: "MLB" }).click();
@@ -1029,6 +1071,7 @@ test("playlists post every playlist on new, teams, rename, move and remove", asy
   await reset(request);
   await page.goto("/");
   await tab(page, "teams");
+  await open(page, "teams/playlists");
   await expect(page.locator("#listCtls")).toHaveText("No playlists yet.");
   await page.locator("#listAdd").click();
   await expectSet(request, { lists: "Playlist 1=" });
@@ -1062,6 +1105,7 @@ test("a playlist's hours and Only today's games stay through the next tap on a t
   await page.goto("/");
   await tab(page, "teams");
   const box = page.locator("#listCtls .plist");
+  await open(page, "teams/playlists");
   await box.nth(0).getByLabel("from Sundays").fill("11:00");
   await expectLists(request, "Sundays=nfl:6,@d:0,@t:11:00-00:00;Hoops=nfl:34");
   await box.nth(0).locator(".pteams .chip", { hasText: "HOU" }).click();
@@ -1081,6 +1125,7 @@ test("a playlist renamed back to its first name is sent", async ({ page, request
   await page.goto("/");
   await tab(page, "teams");
   const name = page.locator("#listCtls .pname");
+  await open(page, "teams/playlists");
   await name.fill("Football");
   await name.press("Enter");
   await expectLists(request, "Football=nfl:6");
@@ -1096,6 +1141,7 @@ test("Remove taken twice while a time box keeps the focus removes the two playli
   await page.goto("/");
   await tab(page, "teams");
   const tap = (label) => page.getByRole("button", { name: label }).evaluate((b) => b.click());
+  await open(page, "teams/playlists");
   await page.getByLabel("from Sundays").fill("11:00");
   await expectLists(request, "Sundays=nfl:6,@d:0,@t:11:00-00:00;Hoops=nfl:34;Rebels=ncaa:145");
   await tap("Remove Sundays");
@@ -1115,6 +1161,7 @@ test("the playlists card has no One per sport button", async ({ page, request })
   });
   await page.goto("/");
   await tab(page, "teams");
+  await open(page, "teams/playlists");
   await expect(page.locator("#listAdd")).toBeVisible();
   await expect(page.locator("#listActions button")).toHaveCount(1);
   await expect(page.locator("#listCtls")).toHaveText("No playlists yet.");
@@ -1128,6 +1175,7 @@ test("a playlist's options post as tokens: days, hours, only this list, only tod
   const days = box.locator(".pdays .chip");
   await expect(days).toHaveText(["S", "M", "T", "W", "T", "F", "S"]);
   await expect(box.locator(".phours")).toHaveCount(0);
+  await open(page, "teams/playlists");
   await days.nth(0).click();
   await expectSet(request, { lists: "Sundays=nfl:6,@d:0" });
   await expect(box.locator(".phours small")).toHaveText("all day");
@@ -1164,6 +1212,7 @@ test("a playlist's color and icon post as tokens and show beside its name and in
   const box = page.locator("#listCtls .plist").nth(0);
   const colors = box.getByRole("group", { name: "Color of Sundays" }).getByRole("button");
   const icons = box.getByRole("group", { name: "Icon of Sundays" }).getByRole("button");
+  await open(page, "teams/playlists");
   await expect(colors).toHaveCount(9);
   await expect(icons).toHaveCount(7);
   await expect(colors.nth(0)).toHaveAttribute("aria-pressed", "true");
@@ -1194,6 +1243,7 @@ test("a playlist's color and icon post as tokens and show beside its name and in
   // None takes each back off.
   await tab(page, "teams");
   const moved = page.locator("#listCtls .plist").nth(1);
+  await open(page, "teams/playlists");
   await moved.getByRole("group", { name: "Icon of Sundays" }).getByRole("button", { name: "None" }).click();
   await expectSet(request, { lists: "Hoops=nfl:34;Sundays=nfl:6,@d:0,@c:blue" });
   await moved.getByRole("group", { name: "Color of Sundays" }).getByRole("button", { name: "None" }).click();
@@ -1207,10 +1257,12 @@ test("a playlist's options survive a rename and a reorder, and the bar says when
   });
   await page.goto("/");
   await tab(page, "teams");
+  await tab(page, "board");
   await expect(page.locator("#favName")).toHaveText("Playing your Sundays playlist, on its schedule");
   const box = page.locator("#listCtls .plist");
   await expect(box.nth(1).locator(".pdays .chip.on")).toHaveText(["S"]);
   await expect(box.nth(1).getByLabel("Only today's games Sundays")).toHaveValue("0");
+  await open(page, "teams/playlists");
   await box.nth(1).getByRole("button", { name: "Move up Sundays" }).click();
   await expectSet(request, { lists: "Sundays=nfl:34,@d:0,@t:11:00-23:00,@only,@today:0;A=nfl:6" });
   // The mock keeps the playing playlist by name, so it is number 1 now.
@@ -1228,7 +1280,7 @@ test("the Remote card sets each button: a favorite, a sport, a playlist, all, Li
   });
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#remoteCard");
+  await open(page, "device/remote");
   const btns = page.locator("#remoteBtns .rbtn");
   await expect(btns).toHaveCount(4);
   const b1 = btns.nth(0).locator("select");
@@ -1266,13 +1318,16 @@ test("the Remote card sets each button: a favorite, a sport, a playlist, all, Li
   await expectSet(request, { remote2: "sport:football" });
   await btns.nth(2).locator("select").selectOption("list:Sundays");
   await expectSet(request, { remote3: "list:Sundays" });
+  await open(page, "teams/playlists");
   await expect(page.locator("#listCtls .plist").nth(0).locator(".pbtn")).toHaveText("Button 3");
+  await open(page, "device/remote");
   await btns.nth(3).locator("select").selectOption("live");
   await expectSet(request, { remote4: "live" });
   await btns.nth(3).locator("select").selectOption("none");
   await expectSet(request, { remote4: "none" });
   // Making another playlist leaves the buttons as they are.
   await tab(page, "teams");
+  await open(page, "teams/playlists");
   await page.locator("#listAdd").click();
   await expectSet(request, { lists: "Sundays=nfl:6;Playlist 2=" });
   const st = await deviceState(request);
@@ -1284,7 +1339,7 @@ test("a remote button plays one league's live games, leaving the owner's own lea
   await reset(request, { favs: [t("nfl", 6, "DAL", "Dallas Cowboys"), {}, {}, {}] });
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#remoteCard");
+  await open(page, "device/remote");
   const btns = page.locator("#remoteBtns .rbtn");
   await btns.nth(1).locator("select").selectOption("league:nhl");
   await expectSet(request, { remote2: "league:nhl" });
@@ -1302,7 +1357,7 @@ test("a team that isn't a favorite goes on a button only: marked, counted, out o
   });
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#remoteCard");
+  await open(page, "device/remote");
   const btns = page.locator("#remoteBtns .rbtn");
   const b1 = btns.nth(0).locator("select").first();
   // Another NFL team opens the NFL's list; nothing is posted until a team is picked.
@@ -1328,8 +1383,10 @@ test("a team that isn't a favorite goes on a button only: marked, counted, out o
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(2)).toHaveClass(/btnonly/);
   await expect(rows.nth(2).locator("small")).toHaveText("NFL · Button only (button 1)");
+  await open(page, "teams/playlists");
   await expect(page.locator("#listCtls .plist").nth(0).locator(".pteams .chip")).toHaveCount(2);
   // A tap on it in the team picker keeps it as a favorite.
+  await open(page, "teams/favorites");
   await page.locator("#favAdd").click();
   await page.locator("#q").fill("eagles");
   const tile = page.locator("#tiles [data-key='nfl:21']");
@@ -1350,18 +1407,21 @@ test("Try it plays the first favorite's celebration, and a no comes back in the 
   });
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "display/celebrations");
   await page.locator("#celebTry").click();
   await expectSet(request, { celebnow: "nhl:25" });
   // With no favorite, the panel's own.
   await reset(request, { favs: [{}, {}, {}, {}], game: { s: "NOT_FOUND", l: "nfl" } });
   await page.reload();
   await tab(page, "display");
+  await open(page, "display/celebrations");
   await page.locator("#celebTry").click();
   await expectSet(request, { celebnow: "panel" });
   // During a live game the panel says no, once, and the page shows why.
   await reset(request, { favs: [t("nfl", 6, "DAL", "Dallas Cowboys"), {}, {}, {}], game: { s: "IN" } });
   await page.reload();
   await tab(page, "display");
+  await open(page, "display/celebrations");
   await page.locator("#celebTry").click();
   await expect(page.locator("#toast")).toHaveText("A game is live on the board.");
   const posts = (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/set");
@@ -1385,7 +1445,7 @@ test("a button-only team leaves the favorites when no button is set to it, and a
   expect(st.favs[1]).toMatchObject({ id: 21, btn: true });
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#remoteCard");
+  await open(page, "device/remote");
   const btns = page.locator("#remoteBtns .rbtn");
   await btns.nth(0).locator("select").first().selectOption("live");
   await expectSet(request, { remote1: "live" });
@@ -1396,7 +1456,7 @@ test("a button-only team leaves the favorites when no button is set to it, and a
   await reset(request, { favs: nfl });
   await page.reload();
   await tab(page, "device");
-  await unfold(page, "#remoteCard");
+  await open(page, "device/remote");
   await btns.nth(0).locator("select").first().selectOption("pick:nfl");
   await btns.nth(0).locator("select.rteam").selectOption("nfl:21");
   await expect(page.locator("#toast")).toContainText("Your favorites are full (16)");
@@ -1412,7 +1472,7 @@ test("a remote button picks a page under Showing; an Effects button saves the ef
   await request.post("/number/Effect%20Speed/set?value=40");
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#remoteCard");
+  await open(page, "device/remote");
   const btns = page.locator("#remoteBtns .rbtn");
   await expect(btns).toHaveCount(4);
   await btns.nth(0).locator("select").selectOption("clock");
@@ -1457,7 +1517,7 @@ test("a remote button whose target is gone falls back to its own favorite and th
   });
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#remoteCard");
+  await open(page, "device/remote");
   const btns = page.locator("#remoteBtns .rbtn");
   await expect(btns.nth(0).locator("label small")).toHaveText("That team left your favorites, so it is favorite 1: dallas cowboys for now.");
   await expect(btns.nth(1).locator("label small")).toHaveText("That playlist is gone, so it is favorite 2: houston texans for now.");
@@ -1484,7 +1544,7 @@ test("a remote button picks an effect playlist; an emptied or deleted one says s
   });
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#remoteCard");
+  await open(page, "device/remote");
   const btns = page.locator("#remoteBtns .rbtn");
   const b1 = btns.nth(0).locator("select");
   // Under Showing, in full, beside the team playlist of the same name; one with no effects isn't offered.
@@ -1501,6 +1561,7 @@ test("a remote button picks an effect playlist; an emptied or deleted one says s
   await expect(b1.locator("option:checked")).toHaveText("Effect playlist: Party");
   // The effect playlist's row says which button plays it.
   await tab(page, "display");
+  await open(page, "display/effects");
   await expect(page.locator("#fxListCtls .fxlist").nth(0).locator(".pbtn")).toHaveText("Button 1");
   await expect(page.locator("#fxListCtls .fxlist").nth(1).locator(".pbtn")).toHaveText("Button 2");
   // Calm emptied and Party deleted: both buttons fall back to their own favorites, and say so.
@@ -1525,11 +1586,12 @@ test("a remote button set to an effect playlist follows it through a rename", as
   await page.goto("/");
   await tab(page, "display");
   const name = page.locator("#fxListCtls .fxlist").nth(0).locator(".pname");
+  await open(page, "display/effects");
   await name.fill("Disco");
   await name.press("Enter");
   await expect.poll(async () => (await deviceState(request)).remote[2]).toEqual({ v: "fxlist:Disco", gone: false });
   await tab(page, "device");
-  await unfold(page, "#remoteCard");
+  await open(page, "device/remote");
   await expect(page.locator("#remoteBtns .rbtn").nth(2).locator("select")).toHaveValue("fxlist:Disco");
 });
 
@@ -1543,12 +1605,13 @@ test("a remote button set to a playlist follows it through a rename", async ({ p
   await page.goto("/");
   await tab(page, "teams");
   const name = page.locator("#listCtls .plist").nth(0).locator(".pname");
+  await open(page, "teams/playlists");
   await name.fill("Game day");
   await name.press("Enter");
   await expectSet(request, { lists: "Game day=nfl:6;Texans=nfl:34" });
   await expect.poll(async () => (await deviceState(request)).remote[0]).toEqual({ v: "list:Game day", gone: false });
   await tab(page, "device");
-  await unfold(page, "#remoteCard");
+  await open(page, "device/remote");
   await expect(page.locator("#remoteBtns .rbtn").nth(0).locator("select")).toHaveValue("list:Game day");
 });
 
@@ -1564,6 +1627,7 @@ test("a gap in the favorites keeps each playlist's teams", async ({ page, reques
   await tab(page, "teams");
   const chips = page.locator("#listCtls .plist").nth(0).locator(".pteams .chip");
   await expect(chips).toHaveText(["DAL", "HOU"]);
+  await open(page, "teams/playlists");
   await expect(page.locator("#listCtls .plist .pteams .chip.on")).toHaveText(["DAL", "HOU"]);
   await chips.filter({ hasText: "HOU" }).click();
   await expectSet(request, { lists: "Both=nfl:6" });
@@ -1579,6 +1643,7 @@ test("all 16 playlists with every favorite save", async ({ page, request }) => {
   await reset(request, { favs, lists: Array.from({ length: 15 }, (_, i) => ({ n: "Playlist " + (i + 1), f: all })) });
   await page.goto("/");
   await tab(page, "teams");
+  await open(page, "teams/playlists");
   await expect(page.locator("#listCtls .plist")).toHaveCount(15);
   await page.locator("#listAdd").click();
   const want = Array.from({ length: 15 }, (_, i) => "Playlist " + (i + 1) + "=" + keys).join(";") + ";Playlist 16=";
@@ -1592,6 +1657,7 @@ test("a playlist needs no favorites: sports alone", async ({ page, request }) =>
   await reset(request, { favs: [{}, {}, {}, {}] });
   await page.goto("/");
   await tab(page, "teams");
+  await open(page, "teams/playlists");
   await expect(page.locator("#listCtls")).toHaveText("No playlists yet.");
   await page.locator("#listAdd").click();
   await expectSet(request, { lists: "Playlist 1=" });
@@ -1619,6 +1685,7 @@ test("a playlist's sports post as @lg tokens beside its teams, and the bar says 
   const box = page.locator("#listCtls .plist").nth(0);
   const sports = box.getByRole("group", { name: "Sports in Sunday" }).getByRole("button");
   // Every league the panel knows, in kLeagues order.
+  await open(page, "teams/playlists");
   await expect(sports).toHaveText(["NFL", "College football", "MLB", "MLS", "Premier League", "NWSL", "NBA", "WNBA",
     "Men's college basketball", "Women's college basketball", "NHL", "Women's college volleyball", "Men's college hockey"]);
   await expect(box.locator(".psports small")).toHaveCount(0);
@@ -1645,6 +1712,7 @@ test("a playlist's sports post as @lg tokens beside its teams, and the bar says 
   await expect(page.locator("#favName")).toHaveText("Playing your Sunday playlist: live NFL and NHL games, and its teams while they play");
   // Taking the sports back out makes it a playlist of teams again.
   await tab(page, "teams");
+  await open(page, "teams/playlists");
   await box.getByRole("button", { name: "NFL", exact: true }).click();
   await expectSet(request, { lists: "Sunday=nfl:6,nba:6,@c:blue,@lg:nhl" });
   await box.getByRole("button", { name: "NHL" }).click();
@@ -1697,7 +1765,9 @@ test("Playing has a row per sport after All favorites, then the owner's playlist
   await expect(page.locator("#upnextList .un.out .n")).toHaveText(["DAL vs PHI", "TEX vs ALA"]);
   expect((await deviceState(request)).sport).toBe("basketball");
   // The sport rows aren't playlists: nothing in the Playlists card for them.
+  await open(page, "teams/playlists");
   await expect(page.locator("#listCtls .plist")).toHaveCount(1);
+  await tab(page, "board");
   await page.locator("#favList").selectOption("0");
   await expectSet(request, { mode: "4", list: "0", sport: "none" });
   await expect(page.locator("#favName")).toHaveText("None of your teams are playing. Showing their next games.");
@@ -1777,7 +1847,7 @@ test("Playing has a Tournaments group after the sport rows while the panel offer
   expect((await deviceState(request)).tourney).toBe("");
   // The remote buttons don't offer them.
   await tab(page, "device");
-  await unfold(page, "#remoteCard");
+  await open(page, "device/remote");
   const b1 = page.locator("#remoteBtns .rbtn select").first();
   await expect(b1.locator("option", { hasText: "All favorites" })).toHaveCount(1);
   await expect(b1.locator("option", { hasText: /Bowl season|NFL playoffs/ })).toHaveCount(0);
@@ -1819,6 +1889,7 @@ test("the favorites picker stays open: checks, a tap adds or takes out, a count,
   await reset(request);
   await page.goto("/");
   await tab(page, "teams");
+  await open(page, "teams/favorites");
   await expect(page.locator("#favCtls .ctl.fav")).toHaveCount(3);
   await page.locator("#favAdd").click();
   await expect(page.locator("#modal")).toHaveClass(/open/);
@@ -1856,6 +1927,7 @@ test("the favorites picker says when the list is full", async ({ page, request }
   await reset(request, { favs: mlb(15) });
   await page.goto("/");
   await tab(page, "teams");
+  await open(page, "teams/favorites");
   await page.locator("#favAdd").click();
   await expect(page.locator("#favCount")).toHaveText("15 of 16 favorites");
   await page.locator(".tabs button", { hasText: "NFL" }).click();
@@ -1873,6 +1945,7 @@ test("the favorites list stops offering Add a favorite at the panel's limit", as
   await reset(request, { favs: mlb(15) });
   await page.goto("/");
   await tab(page, "teams");
+  await open(page, "teams/favorites");
   await expect(page.locator("#favCtls .ctl.fav")).toHaveCount(15);
   await expect(page.locator("#favAdd")).toBeVisible();
 
@@ -1889,6 +1962,7 @@ test("Live games chips post the leagues, and move an old live mode to mode 5", a
   await page.goto("/");
   await expect(page.locator("#livebar")).toBeVisible();
   await expect(page.locator("#modes button.on")).toHaveText(/^Live games/);
+  await open(page, "teams/live");
   await expect(page.locator("#liveChips .chip")).toHaveText(["NFL", "NCAAF", "MLB", "MLS", "EPL", "NWSL", "NBA", "WNBA", "NCAAM", "NCAAW", "NHL", "NCAAVB", "NCAAH", "F1", "Golf", "UFC"]);
   await expect(page.locator("#liveChips .chip.on")).toHaveText(["MLB", "NHL"]);
   await page.locator("#liveChips .chip", { hasText: /^NBA$/ }).click();
@@ -1907,7 +1981,9 @@ test("Live games chips post the leagues, and move an old live mode to mode 5", a
   // Mode 2 (live college football, from before) reads as Live games with NCAAF on.
   await reset(request, { mode: 2 });
   await page.reload();
+  await tab(page, "board");
   await expect(page.locator("#modes button.on")).toHaveText(/^Live games/);
+  await open(page, "teams/live");
   await expect(page.locator("#liveChips .chip.on")).toHaveText(["NCAAF"]);
   await page.locator("#liveChips .chip", { hasText: /^NFL$/ }).click();
   await expectSet(request, { live: "ncaa,nfl", mode: "5" });
@@ -1919,6 +1995,7 @@ test("F1, Golf and UFC chips in Live games post livesp, apart from the leagues",
   const f1 = page.locator("#liveChips .chip", { hasText: /^F1$/ });
   const ufc = page.locator("#liveChips .chip", { hasText: /^UFC$/ });
   await expect(f1).not.toHaveClass(/\bon\b/);
+  await open(page, "teams/live");
   await f1.click();
   await expectSet(request, { livesp: "f1" });
   await expect(f1).toHaveClass(/\bon\b/);
@@ -1934,22 +2011,25 @@ test("Games on screen posts how many, and a single 64x64 panel has no such row",
   await reset(request, { games: 1, panels: 2 });
   await page.goto("/#display");
   const many = page.locator("#games");
-  await expect(many).toBeVisible();
+  await open(page, "display/games");
+  await expect(page.getByRole("radiogroup", { name: "How many games" })).toBeVisible();
   await expect(many).toHaveValue("1");
-  await many.selectOption({ label: "Four games" });
+  await choose(many, { label: "Four games" });
   await expectSet(request, { games: "4" });
-  await many.selectOption({ label: "Two games" });
+  await choose(many, { label: "Two games" });
   await expectSet(request, { games: "2" });
   const look = page.locator("#gamesLook");
   await expect(look).toHaveValue("0");
-  await look.selectOption({ label: "Every field" });
+  await choose(look, { label: "Every field" });
   await expectSet(request, { gameslook: "2" });
+  await open(page, "display/games");
   await expect(page.locator("#gamesLookHint")).toContainText("Three or four get a line each");
-  await many.selectOption({ label: "One game" });
+  await choose(many, { label: "One game" });
   await expect(look).toBeHidden();
   await reset(request, { games: 4, panels: 1 });
   await page.reload();
-  await expect(page.locator("#celebrate")).toBeVisible();
+  await open(page, "display/celebrations");
+  await expect(page.locator("#celebCard")).toBeVisible();
   await expect(page.locator("#gamesCard")).toBeHidden();
 });
 
@@ -1964,6 +2044,7 @@ test("Live games chips match the panel through taps, a slow re-read, mode switch
   await page.goto("/");
   await expect(chipsOn(page)).toHaveText(["NCAAF"]);
   await slowReads(page, 1000);
+  await open(page, "teams/live");
   await chip(page, "MLB").click();
   await expect(chipsOn(page)).toHaveText(["NCAAF", "MLB"]);
   await sleep(600);
@@ -1971,6 +2052,7 @@ test("Live games chips match the panel through taps, a slow re-read, mode switch
   await expect(chipsOn(page)).toHaveText(["MLB"]);
   await staysAs(chipsOn(page), ["MLB"], 2500);
 
+  await tab(page, "board");
   await page.locator('#modes button[data-mode="4"]').click();
   await expect(page.locator("#favbar")).toBeVisible();
   await sleep(600);
@@ -2000,6 +2082,7 @@ test("a Favorite teams tap from Live games with only upcoming games listed posts
   await expect(page.locator("#favbar")).toBeVisible();
   const was = (await deviceState(request)).down;
   await tab(page, "display");
+  await open(page, "display/line");
   await page.locator('.pane:not([hidden]) .sw[data-set="down"]').click();
   await expectSet(request, { down: was ? "0" : "1" });
   await expect.poll(async () => (await deviceState(request)).down).toBe(!was);
@@ -2019,6 +2102,7 @@ test("Favorite teams playing a sport playlist with only upcoming games listed dr
   await expect(page.locator("#favName")).toHaveText("Playing your Sunday playlist: live NFL games, and its teams while they play");
   const was = (await deviceState(request)).down;
   await tab(page, "display");
+  await open(page, "display/line");
   await page.locator('.pane:not([hidden]) .sw[data-set="down"]').click();
   await expectSet(request, { down: was ? "0" : "1" });
 });
@@ -2028,6 +2112,7 @@ test("chip taps faster than the page re-reads each save the list on screen", asy
   await page.goto("/");
   await expect(chipsOn(page)).toHaveText(["MLB"]);
   await slowReads(page, 1000);
+  await open(page, "teams/live");
   await chip(page, "NBA").click();
   await chip(page, "NHL").click();
   await chip(page, "MLB").click();
@@ -2045,6 +2130,7 @@ test("Live games bar says when the leagues are automatic, and goes back to autom
   await reset(request, { mode: 5 });
   await page.goto("/");
   await expect(lg).toHaveText(AUTO);
+  await open(page, "teams/live");
   await expect(page.locator("#liveChips")).toHaveClass(/auto/);
   await expect(chipsOn(page)).toHaveText(["NFL", "NCAAF"]);
   await expect(back).toBeHidden();
@@ -2084,12 +2170,11 @@ test("Pick the best game switch posts and changes what the Live games bar says",
   await reset(request, { mode: 5, live: ["mlb"], live_auto: false });
   await page.goto("/");
   // The switch is in the Teams tab's Live games card; the bar stays on the Home tab.
-  await tab(page, "teams");
-  // Off to start, and the line under it says what each side does.
+  await open(page, "teams/live");
+  // Off to start, and the line under it says what it does.
   await expect(sw).toHaveAttribute("aria-checked", "false");
-  const hint = sw.locator("xpath=following-sibling::small");
-  await expect(hint).toContainText("Off, a random live game");
-  await expect(hint).toContainText("On, the closest game with the least time left");
+  const hint = sw.locator("xpath=..").locator("small");
+  await expect(hint).toContainText("Shows the closest game with the least time left.");
   await expect(name).toHaveText("Showing a random live game. A new one every minute, or when it ends.");
   await sw.click();
   await expectSet(request, { best: "1" });
@@ -2114,18 +2199,17 @@ test("Pick the best game switch posts and changes what the Live games bar says",
 test("Favorites take over switch posts, shows the two-favorites rule, and the bar names the favorite", async ({ page, request }) => {
   const name = page.locator("#liveName");
   const sw = page.locator('.sw[data-set="favtake"]');
-  const row = page.locator("#liveCollideRow");
   await reset(request, { mode: 5, live: ["nfl"], live_auto: false });
   await page.goto("/");
   await tab(page, "teams");
   await expect(sw).toHaveAttribute("aria-checked", "false");
-  await expect(row).toBeHidden();
+  await open(page, "teams/live");
   await sw.click();
   await expectSet(request, { favtake: "1" });
   await expect(sw).toHaveAttribute("aria-checked", "true");
-  await expect(row).toBeVisible();
-  // The same rule as Favorite teams mode's Two games at once.
-  await page.locator("#liveCollide").selectOption("1");
+  // What two favorites at once do is on its own page, for both modes.
+  await open(page, "teams/two");
+  await choose(page.locator("#collide"), "1");
   await expectSet(request, { collide: "1" });
   expect((await deviceState(request)).collide).toBe(1);
 
@@ -2152,6 +2236,7 @@ test("Live games bar says when nothing is live and the panel shows your first fa
   await page.reload();
   await expect(name).toHaveText("Nothing live right now. Showing recent finals.");
   // No favorites and no leagues picked: every league, as a new panel reads.
+  await open(page, "teams/live");
   await expect(page.locator("#liveLg")).toHaveText("Every league until you add a favorite. Tap one to follow only that league.");
   await expect(chipsOn(page)).toHaveCount(await page.locator("#liveChips .chip[data-lg]").count());
   // The first tap there picks that one league, not the other eleven.
@@ -2165,6 +2250,7 @@ test("a slow settings post isn't overtaken by the next tap's", async ({ page, re
   await page.goto("/");
   await expect(chipsOn(page)).toHaveText(["MLB"]);
   await slowFirstPost(page, 800);
+  await open(page, "teams/live");
   await chip(page, "NBA").click();
   await chip(page, "NHL").click();
   await expect.poll(() => sets(request)).toEqual([{ live: "mlb,nba" }, { live: "mlb,nba,nhl" }]);
@@ -2196,6 +2282,7 @@ test("a chip tap the panel never got goes back to what the panel has", async ({ 
   await reset(request, { mode: 2 }, ["set"]);
   await page.goto("/");
   await expect(chipsOn(page)).toHaveText(["NCAAF"]);
+  await open(page, "teams/live");
   await chip(page, "MLB").click();
   await expect(page.locator("#toast")).toHaveText("Device did not respond (HTTP 500). Try again.");
   await expect(chipsOn(page)).toHaveText(["NCAAF"]);
@@ -2208,6 +2295,7 @@ test("install updates automatically: off by default, posts 0 and 1, hidden when 
   await page.goto("/");
   await tab(page, "device");
   const sw = page.locator('.sw[data-set="autoupd"]');
+  await open(page, "device/updates");
   await expect(page.locator("#autoupdRow")).toBeVisible();
   await expect(sw).not.toHaveClass(/\bon\b/);
   await sw.click();
@@ -2219,6 +2307,7 @@ test("install updates automatically: off by default, posts 0 and 1, hidden when 
   await reset(request, { autoupd: null });
   await page.goto("/");
   await tab(page, "device");
+  await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#autoupdRow")).toBeHidden();
 });
@@ -2227,6 +2316,7 @@ test("between games: a row per card that is on, in the panel's order, the rest b
   await reset(request);
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "display/turns");
   await expect(page.locator("#cdCard")).toBeVisible();
   await expect(page.locator("#cardsOld")).toBeHidden();
   const want = (await deviceState(request)).cards;
@@ -2238,7 +2328,7 @@ test("between games: a row per card that is on, in the panel's order, the rest b
   const rows = page.locator("#cardList .xrow");
   await expect(rows).toHaveCount(shown.length);
   await expect(rows.locator(".xname > span")).toHaveText(shown.map((c) => c.name));
-  await expect(page.locator("#cardList .also")).toContainText("the date countdown, the message card and your pictures");
+  await expect(page.locator("#cardList .also")).toContainText("Also taking turns: the countdown to a day, your message, your pictures");
   const row = (id) => page.locator(`#cardList .xrow[data-card="${id}"]`);
 
   // A row opens to say what its card shows.
@@ -2283,22 +2373,26 @@ test("between games: a card with nothing to show says what it needs, and its swi
   await tab(page, "display");
   const row = (id) => page.locator(`#cardList .xrow[data-card="${id}"]`);
   const own = (id) => page.locator(`#pane-display .cardsw[data-card="${id}"]`);
+  await open(page, "display/turns");
   await expect(row("next")).toBeVisible();
   await expect(row("next")).not.toHaveClass(/\bwaiting\b/);
   await expect(row("next").locator(".card-hint")).toBeHidden();
 
   // The cards you make are switched where they are made, below the list.
-  await page.locator("#cardList .also").getByRole("button", { name: "Change them below" }).click();
+  await open(page, "display/turns");
+  await page.locator("#cardList .also").getByRole("button", { name: "the countdown to a day" }).click();
   await expect(page.locator("#cdOwnCard")).toBeInViewport();
   // No day picked, no message and no picture yet.
   await expect(own("custom").locator(".card-hint")).toHaveText("Pick its day first");
   await expect(own("message").locator(".card-hint")).toHaveText("Add text or a list first");
   await expect(own("picture").locator(".card-hint")).toHaveText("Add a picture first");
   await expect(own("message").locator(".sw")).toHaveAttribute("aria-checked", "true");
+  await open(page, "display/message");
   await own("message").locator(".sw").click();
   await expectSet(request, { cards: "message:0" });
   await expect(own("message").locator(".sw")).toHaveAttribute("aria-checked", "false");
 
+  await open(page, "display/countdown");
   await page.locator("#cddate").fill("2026-12-25");
   await page.locator("#cddate").dispatchEvent("change");
   await expectSet(request, { cddate: "2026-12-25" });
@@ -2317,6 +2411,7 @@ test("between games: the custom countdown posts its name and day", async ({ page
   await page.goto("/");
   await tab(page, "display");
   await expect(page.locator("#cdClear")).toBeHidden();
+  await open(page, "display/countdown");
   await page.locator("#cdname").fill("Christmas");
   await page.locator("#cdname").press("Tab");
   await expectSet(request, { cdname: "Christmas" });
@@ -2336,14 +2431,17 @@ test("between games: firmware from before the list has a switch per card, each p
   await reset(request, { cards: null });
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "display/turns");
   await expect(page.locator("#cardsOld")).toBeVisible();
   await expect(page.locator("#cardList .xrow")).toHaveCount(0);
   await expect(page.locator("#cardAdd")).toHaveCount(0);
+  await open(page, "display/weather");
   await expect(page.locator("#wxOnRow")).toBeVisible();
   for (const [key, on] of [["countdown", true], ["gameleaders", true], ["top25", true], ["news", false], ["wxon", false]]) {
     const sw = page.locator(`.sw[data-set="${key}"]`);
     if (on) await expect(sw).toHaveClass(/\bon\b/);
     else await expect(sw).not.toHaveClass(/\bon\b/);
+    await open(page, key === "wxon" ? "display/weather" : "display/turns");
     await sw.click();
     await expectSet(request, { [key]: on ? "0" : "1" });
     await expect.poll(async () => (await deviceState(request))[key]).toBe(!on);
@@ -2355,7 +2453,9 @@ test("between games: firmware from before the list has a switch per card, each p
   await reset(request, { cards: null, gameleaders: null, top25: null, news: null });
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
+  await open(page, "display/turns");
   await expect(page.locator("#cdCard")).toBeVisible();
   await expect(page.locator("#glRow")).toBeHidden();
   await expect(page.locator("#top25Row")).toBeHidden();
@@ -2364,6 +2464,7 @@ test("between games: firmware from before the list has a switch per card, each p
   await reset(request, { cards: null, countdown: null, cdname: null, cddate: null });
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#cdCard")).toBeHidden();
 });
@@ -2375,26 +2476,27 @@ test("between games: weather is added from the sheet, a town is looked up, and t
   const row = page.locator('#cardList .xrow[data-card="weather"]');
   // Off to start: the town box waits out of sight until the card is added.
   await expect(row).toHaveCount(0);
-  await expect(page.locator("#wxBox")).toBeHidden();
+  await expect(page.locator("#town")).toBeHidden();
+  await open(page, "display/turns");
   await page.locator("#cardAdd").click();
   await page.locator(".lsheet").getByRole("button", { name: "Add Weather" }).click();
   await expectSet(request, { cards: "weather:1" });
   await page.locator(".lsheet").getByRole("button", { name: "Done" }).click();
-  // On with no town yet: greyed with what it needs, and the town box opens inside its row.
+  // On with no town yet: greyed with what it needs, and its row says where the town is set.
   await expect(row).toHaveClass(/\bwaiting\b/);
   await expect(row.locator(".card-hint")).toHaveText("Set your town first");
-  await row.locator(".xbtn").click();
-  await expect(row.locator("#wxBox")).toBeVisible();
+  await open(page, "display/weather");
   // The block's own switch is for firmware without the list.
   await expect(page.locator("#wxOnRow")).toBeHidden();
   await expect(page.locator("#wxPlace")).toBeHidden();
+  await open(page, "display/weather");
   await page.locator("#town").fill("75019");
   await page.locator("#townGo").click();
   await expectSet(request, { town: "75019" });
   await expect(page.locator("#wxPlace")).toHaveText("Found: Coppell, Texas");
   await expect(page.locator("#wxRead")).toHaveText("Read a minute ago: 71°F, cloudy, high 81, low 61.");
+  await open(page, "display/turns");
   await expect(row).not.toHaveClass(/\bwaiting\b/);
-  await expect(row.locator("#wxBox")).toBeVisible();
 });
 
 // The weather card on with a town found, as the test above leaves it, and its
@@ -2406,7 +2508,7 @@ const weatherOn = async (page, request) => {
   await page.goto("/");
   await tab(page, "display");
   const row = page.locator('#cardList .xrow[data-card="weather"]');
-  await row.locator(".xbtn").click();
+  await open(page, "display/weather");
   await expect(page.locator("#wxPlace")).toHaveText("Found: Coppell, Texas");
   return row;
 };
@@ -2414,57 +2516,47 @@ const weatherOn = async (page, request) => {
 test("between games: weather's degrees, bottom line and look post their numbers", async ({ page, request }) => {
   await weatherOn(page, request);
   // Degrees: Auto says which it is showing; Celsius turns the forecast over.
-  await expect(page.locator("#wxUnitRow")).toBeVisible();
-  await expect(page.locator("#wxUnit")).toHaveValue("0");
-  await expect(page.locator("#wxUnit option").first()).toHaveText("Auto (°F now)");
-  await page.locator("#wxUnit").selectOption("2");
+  const pick = (id, name) => page.locator(id).getByRole("button", { name, exact: true }).click();
+  await open(page, "display/weather");
+  await expect(page.locator("#wxpUnitChips .chip").first()).toHaveText("Auto");
+  await expect(page.locator("#wxpUnitChips .chip.on")).toHaveText("Auto");
+  await pick("#wxpUnitChips", "°C");
   await expectSet(request, { wxunit: "2" });
   await expect(page.locator("#wxRead")).toHaveText("Read a minute ago: 22°C, cloudy, high 27, low 16.");
-  await page.locator("#wxUnit").selectOption("1");
+  await pick("#wxpUnitChips", "°F");
   await expectSet(request, { wxunit: "1" });
   // Bottom line: takes turns to start, or stays on one of the five facts.
-  const line = page.locator("#wxLine");
-  await expect(line).toHaveValue("0");
-  await expect(line.locator("option")).toHaveText(["Takes turns", "Stay on high and low", "Stay on rain and wind",
-    "Stay on the next hours", "Stay on humidity", "Stay on sunset"]);
-  await line.selectOption("4");
+  await expect(page.locator("#wxpLineChips .chip.on")).toHaveText("Takes turns");
+  await expect(page.locator("#wxpLineChips .chip")).toHaveText(["Takes turns", "High and low", "Rain and wind", "Next hours", "Humidity", "Sunset"]);
+  await pick("#wxpLineChips", "Humidity");
   await expectSet(request, { wxline: "4" });
   await expect.poll(async () => (await deviceState(request)).wxline).toBe(4);
-  await line.selectOption("0");
-  await expectSet(request, { wxline: "0" });
-  // Weather look: the sky to start, the big picture, the day ahead, or the
-  // three in turns.
-  const look = page.locator("#wxLook");
-  await expect(look).toHaveValue("1");
-  await expect(look.locator("option")).toHaveText(["Sky", "Big picture", "Day ahead", "Take turns"]);
-  await look.selectOption("2");
-  await expectSet(request, { wxlook: "2" });
-  await expect.poll(async () => (await deviceState(request)).wxlook).toBe(2);
-  await look.selectOption("3");
-  await expectSet(request, { wxlook: "3" });
-  await expect.poll(async () => (await deviceState(request)).wxlook).toBe(3);
-  await look.selectOption("0");
-  await expectSet(request, { wxlook: "0" });
-  await expect.poll(async () => (await deviceState(request)).wxlook).toBe(0);
-  await look.selectOption("1");
-  await expectSet(request, { wxlook: "1" });
+  // Weather look: the sky, the big picture, the day ahead, or the three in turns.
+  const looks = page.locator("#wxpLookChips .looktile");
+  await expect(looks).toHaveText(["Sky", "Big picture", "Day ahead", "Take turns"]);
+  for (const [at, wxlook] of [[1, 2], [2, 3], [3, 0], [0, 1]]) {
+    await looks.nth(at).click();
+    await expectSet(request, { wxlook: String(wxlook) });
+    await expect.poll(async () => (await deviceState(request)).wxlook).toBe(wxlook);
+  }
 });
 
-test("between games: weather with a town nobody knows waits, and removing it hides the town box", async ({ page, request }) => {
+test("between games: weather with a town nobody knows waits, and its row can be removed", async ({ page, request }) => {
   const row = await weatherOn(page, request);
   // A town Open-Meteo doesn't know; Enter posts it too.
+  await open(page, "display/weather");
   await page.locator("#town").fill("Nowhere");
   await page.locator("#town").press("Enter");
   await expectSet(request, { town: "Nowhere" });
   await expect(page.locator("#wxPlace")).toContainText('No place found for "Nowhere"');
   await expect(page.locator("#wxRead")).toBeHidden();
+  await open(page, "display/turns");
   await expect(row).toHaveClass(/\bwaiting\b/);
 
-  // Removed: the row goes and the town box with it.
+  // Removed: the row goes.
   await row.locator(".lrm").click();
   await expectSet(request, { cards: "weather:0" });
   await expect(row).toHaveCount(0);
-  await expect(page.locator("#wxBox")).toBeHidden();
   await expect.poll(async () => (await deviceState(request)).wxon).toBe(false);
 });
 
@@ -2479,6 +2571,7 @@ for (const [what, wx, words] of [
     await reset(request, { town: "75019", wxon: true, wx: Object.assign({ place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200 }, wx) });
     await page.goto("/");
     await tab(page, "display");
+    await open(page, "display/turns");
     await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
     await expect(page.locator("#wxRead")).toHaveText(words);
   });
@@ -2494,7 +2587,9 @@ test("between games: weather's countdown comes from the live ages", async ({ pag
   });
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "display/turns");
   await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
+  await open(page, "display/weather");
   await expect(page.locator("#wxRead")).toHaveText("Couldn't reach Open-Meteo, tries again in 4 minutes.");
 });
 
@@ -2502,7 +2597,9 @@ test("between games: firmware from before the weather card leaves the block out"
   await reset(request, { town: null, wxon: null });
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
+  await open(page, "display/turns");
   await expect(page.locator("#cdCard")).toBeVisible();
   await expect(page.locator("#wxBox")).toBeHidden();
 });
@@ -2511,17 +2608,16 @@ test("between games: firmware from before the degrees, bottom line and look sett
   await reset(request, { town: "75019", wxon: true, wxunit: null, wxline: null, wxlook: null });
   await page.goto("/");
   await tab(page, "display");
-  await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
-  await expect(page.locator("#wxBox")).toBeVisible();
-  await expect(page.locator("#wxUnitRow")).toBeHidden();
-  await expect(page.locator("#wxLineRow")).toBeHidden();
-  await expect(page.locator("#wxLookRow")).toBeHidden();
+  await open(page, "display/weather");
+  await expect(page.locator("#town")).toBeVisible();
+  await expect(page.locator("#wxpSet")).toBeHidden();
 });
 
 test("pictures: adds a PNG and a GIF as they are, fits a big still, refuses a wide GIF, deletes", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "display/pictures");
   await expect(page.locator("#picCard")).toBeVisible();
   const pic = (name, mimeType) => ({ name, mimeType,
     buffer: fs.readFileSync(require("path").join(__dirname, "../fixtures/pictures", name)) });
@@ -2562,6 +2658,7 @@ test("pictures: adds a PNG and a GIF as they are, fits a big still, refuses a wi
   await reset(request, { pics: null, picroom: null });
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#picCard")).toBeHidden();
 });
@@ -2592,6 +2689,7 @@ for (const [what, state, note] of [
     if (off) await request.post("/gameday/set?cards=" + off + ":0");
     await page.goto("/");
     await tab(page, "display");
+    await open(page, "display/pictures");
     await expect(page.locator("#picCard")).toBeVisible();
     await page.setInputFiles("#picFile", { name: "blue.png", mimeType: "image/png",
       buffer: fs.readFileSync(require("path").join(__dirname, "../fixtures/pictures/blue.png")) });
@@ -2607,19 +2705,24 @@ test("pictures: the note follows Show it, and no other note does", async ({ page
   await tab(page, "display");
   const pic = (name, mimeType) => ({ name, mimeType,
     buffer: fs.readFileSync(require("path").join(__dirname, "../fixtures/pictures", name)) });
+  await open(page, "display/pictures");
   await page.setInputFiles("#picFile", pic("blue.png", "image/png"));
   await expect(page.locator("#picNote")).toHaveText(PIC_HELD);
+  await open(page, "display/message");
   await page.locator("#msgEvery").selectOption("2");
   await page.locator("#msgSave").click();
+  await open(page, "display/pictures");
   await expect(page.locator("#picNote")).toHaveText(PIC_NEXT);
 
   // A refused file's note stays as it is when the setting changes.
   const wide = "That GIF is 129 by 64 pixels. A GIF can be up to 128 by 64; resize it first.";
   await page.setInputFiles("#picFile", pic("wide.gif", "image/gif"));
   await expect(page.locator("#picNote")).toHaveText(wide);
+  await open(page, "display/message");
   await page.locator("#msgEvery").selectOption("0");
   await page.locator("#msgSave").click();
   await expect.poll(async () => (await deviceState(request)).msgevery).toBe(0);
+  await open(page, "display/pictures");
   await expect(page.locator("#picNote")).toHaveText(wide);
 });
 
@@ -2628,6 +2731,7 @@ test("pictures: the add button says when the panel keeps 4", async ({ page, requ
   await reset(request, { pics: four, picroom: 0 });
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "display/pictures");
   await expect(page.locator("#picList .pic")).toHaveCount(4);
   await expect(page.locator("#picAdd")).toBeDisabled();
   await expect(page.locator("#picAdd")).toHaveText("4 pictures kept");
@@ -2638,6 +2742,7 @@ test("follow beta: off by default, posts 0 and 1, hidden when the firmware has n
   await page.goto("/");
   await tab(page, "device");
   const sw = page.locator('.sw[data-set="beta"]');
+  await open(page, "device/updates");
   await expect(page.locator("#betaRow")).toBeVisible();
   await expect(sw).not.toHaveClass(/\bon\b/);
   await sw.click();
@@ -2649,6 +2754,7 @@ test("follow beta: off by default, posts 0 and 1, hidden when the firmware has n
   await reset(request, { beta: null });
   await page.goto("/");
   await tab(page, "device");
+  await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#betaRow")).toBeHidden();
 });
@@ -2660,6 +2766,7 @@ test("a beta carries the next release's number: newer than the last release, old
   await page.route("**/update/Firmware*", (route) => route.fulfill({ json: entity }));
   await page.goto("/");
   await tab(page, "device");
+  await open(page, "device/updates");
   await expect(page.locator("#fwText")).toHaveText("Update available: v1.5.6-beta.812");
   await expect(page.locator("#fwInstall")).toBeVisible();
 
@@ -2688,6 +2795,7 @@ test("an update that rolled back says so and still offers Install", async ({ pag
   await page.route("**/update/Firmware*", (route) => route.fulfill({ json: entity }));
   await page.goto("/");
   await tab(page, "device");
+  await open(page, "device/updates");
   await expect(page.locator("#fwText")).toHaveText("The update to v2026.10.1 didn't take and the panel went back to v2026.10.0");
   await expect(page.locator("#fwSub")).toContainText("Install tries it again. It won't install this one on its own.");
   await expect(page.locator("#fwInstall")).toBeVisible();
@@ -2717,6 +2825,7 @@ test("Install, once confirmed, installs, says so, and reloads when the panel run
   await page.route("**/update/Firmware*", (route) => route.fulfill({ json: entity }));
   await page.goto("/");
   await tab(page, "device");
+  await open(page, "device/updates");
   await expect(page.locator("#fwText")).toHaveText("Update available: v2026.10.1");
   let asked = "";
   page.once("dialog", (d) => { asked = d.message(); d.accept(); });
@@ -2724,7 +2833,9 @@ test("Install, once confirmed, installs, says so, and reloads when the panel run
   expect(asked).toBe("Install v2026.10.1 now? The panel will reboot.");
   await expect.poll(async () => (await entityPosts(request)).map((p) => p.path)).toContain("/update/Firmware/install");
   await expect(page.locator("#toast")).toHaveText("Installing v2026.10.1");
+  await tab(page, "board");
   await expect(page.locator("#gone")).toHaveText("Installing v2026.10.1. This page reloads when the panel is back.");
+  await open(page, "device/updates");
   await expect(page.locator("#fwText")).toHaveText("Installing v2026.10.1");
   await expect(page.locator("#fwInstall")).toBeHidden();
   // Back on the new version: the page reloads by itself.
@@ -2741,6 +2852,7 @@ test("Install, dismissed, does nothing", async ({ page, request }) => {
   await page.goto("/");
   await tab(page, "device");
   page.once("dialog", (d) => d.dismiss());
+  await open(page, "device/updates");
   await page.locator("#fwInstall").click();
   await sleep(500);
   expect((await entityPosts(request)).map((p) => p.path)).not.toContain("/update/Firmware/install");
@@ -2755,6 +2867,7 @@ test("Check for updates presses the button, then shows what the panel found", as
   await page.route("**/update/Firmware*", (route) => route.fulfill({ json: entity }));
   await page.goto("/");
   await tab(page, "device");
+  await open(page, "device/updates");
   await expect(page.locator("#fwText")).toHaveText("You're up to date, v2026.10.0");
   entity = { ...fw, state: "UPDATE AVAILABLE", value: "2026.10.1", current_version: "2026.10.0" };
   const check = page.locator("#actions button");
@@ -2781,6 +2894,7 @@ test("before the first update check, the firmware box shows the version from the
   await page.route("**/update/Firmware*", (route) => route.fulfill({ json: fw }));
   await page.goto("/");
   await tab(page, "device");
+  await open(page, "device/updates");
   await expect(page.locator("#fwText")).toHaveText("Firmware v2026.12.1");
   await expect(page.locator("#fwSub")).toContainText("Not checked yet.");
   // Once a check has run, the entity's own version is the one shown.
@@ -2789,6 +2903,7 @@ test("before the first update check, the firmware box shows the version from the
     route.fulfill({ json: { ...fw, state: "NO UPDATE", value: "2026.12.1", current_version: "2026.12.1" } }));
   await page.reload();
   await tab(page, "device");
+  await open(page, "device/updates");
   await expect(page.locator("#fwText")).toHaveText("You're up to date, v2026.12.1");
 });
 
@@ -2801,6 +2916,7 @@ test("Check for updates says so when the panel couldn't reach the update server"
   await page.route("**/update/Firmware*", (route) => route.fulfill({ json: fw }));
   await page.goto("/");
   await tab(page, "device");
+  await open(page, "device/updates");
   await expect(page.locator("#fwText")).toHaveText("You're up to date, v2026.10.0");
   const check = page.locator("#actions button");
   await reset(request, { update_check: "failed" });
@@ -2825,9 +2941,11 @@ test("Check for updates waits for a slow check to end", async ({ page, request }
   const check = page.locator("#actions button");
   let states = 0;
   page.on("request", (r) => { if (r.url().includes("/gameday/state")) states++; });
+  await open(page, "device/updates");
   await check.click();
   await expect.poll(() => states, { timeout: 20000 }).toBeGreaterThan(3);
   await expect(check).toHaveText("Checking");
+  await open(page, "device/updates");
   await expect(page.locator("#fwText")).toHaveText("Checking for updates");
   await reset(request);
   await expect(check).toBeEnabled({ timeout: 10000 });
@@ -2843,6 +2961,7 @@ test("Check for updates that never got to the panel stops there", async ({ page,
   await page.goto("/");
   await tab(page, "device");
   const check = page.locator("#actions button");
+  await open(page, "device/updates");
   await expect(check).toBeVisible();
   await firstRead;
   let results = 0;
@@ -2861,6 +2980,7 @@ test("an install that fails at once says so and offers Install again", async ({ 
   await page.goto("/");
   await tab(page, "device");
   page.once("dialog", (d) => d.accept());
+  await open(page, "device/updates");
   await page.locator("#fwInstall").click();
   await expect(page.locator("#fwText")).toHaveText("Installing v2026.10.1");
   await expect(page.locator("#toast")).toHaveText("The update didn't install. Try again.", { timeout: 20000 });
@@ -2876,6 +2996,7 @@ test("an install the panel never got stops saying Installing", async ({ page, re
   await page.goto("/");
   await tab(page, "device");
   page.once("dialog", (d) => d.accept());
+  await open(page, "device/updates");
   await page.locator("#fwInstall").click();
   await expect(page.locator("#toast")).toContainText("Device did not respond");
   await expect(page.locator("#fwText")).toHaveText("Update available: v2026.10.1");
@@ -2894,6 +3015,9 @@ test("with no remote paired, Remote is one Add a remote row; a tap listens and a
   await page.goto("/");
   await tab(page, "device");
   const add = page.locator("#remoteAdd");
+  await expect(page.locator("#row-device-addremote")).toBeVisible();
+  await expect(page.locator("#row-device-remote")).toBeHidden();
+  await open(page, "device/addremote");
   await expect(add).toBeVisible();
   await expect(page.locator("#remoteAddBtn")).toHaveText("Add a remote");
   await expect(add.locator(".raddsub")).toHaveText("Works with the WiZmote · Get one");
@@ -2903,7 +3027,6 @@ test("with no remote paired, Remote is one Add a remote row; a tap listens and a
   await expect(get).toHaveAttribute("target", "_blank");
   // No button settings, no status, no switch: the card isn't there.
   await expect(page.locator("#remoteCard")).toBeHidden();
-  await expect(page.locator("#pane-device details.card summary h2", { hasText: "Remote" })).toBeHidden();
   await expect(page.locator("#remotePair")).toBeHidden();
   const paths = async () => (await entityPosts(request)).map((p) => p.path);
   expect(await paths()).not.toContain(LISTEN);
@@ -2917,10 +3040,10 @@ test("with no remote paired, Remote is one Add a remote row; a tap listens and a
   await wizPress(request, "aa:bb:cc:dd:ee:01");
   // Paired: the row goes, the full card comes up open with the buttons.
   await expect(add).toBeHidden();
+  await open(page, "device/remote");
   await expect(page.locator("#remoteCard")).toBeVisible();
-  await expect(page.locator("#remoteCard")).toHaveAttribute("open", "");
   await expect(page.locator("#wizStatus")).toHaveText("Paired: aa:bb:cc:dd:ee:01");
-  await expect(page.locator("#remoteSum")).toHaveText("Paired");
+  await expect(page.locator("#row-device-remote .rv")).toHaveText("Paired");
   await expect(page.locator("#remoteBtns .rbtn")).toHaveCount(4);
   await expect(page.locator("#toast")).toHaveText("Remote paired");
 });
@@ -2929,6 +3052,7 @@ test("Add a remote: a press before the tap does nothing, a window with no press 
   await request.post("/_reset", { data: { wizmote: "No remote paired" } });
   await page.goto("/");
   await tab(page, "device");
+  await open(page, "device/addremote");
   await expect(page.locator("#remoteAdd")).toBeVisible();
   // A remote pressed while the panel isn't listening pairs nothing.
   expect((await (await wizPress(request, "aa:bb:cc:dd:ee:02")).json()).paired).toBe("");
@@ -2944,10 +3068,12 @@ test("Add a remote: a press before the tap does nothing, a window with no press 
   const listens = async () => (await entityPosts(request)).filter((p) => p.path === LISTEN).length;
   await page.locator("#remoteAddBtn").click();
   await expect.poll(listens).toBe(1);
+  await open(page, "device/addremote");
   await expect(page.locator("#remotePairMsg")).toHaveText(/^Press any button/);
   await wizTimeout(request);
   await expect(page.locator("#remotePairMsg")).toHaveText("No remote heard. Hold the WiZmote near the panel and try again.");
   await expect(page.locator("#remotePairBtn")).toHaveText("Try again");
+  await open(page, "device/addremote");
   await expect(page.locator("#remoteAdd")).toBeVisible();
 
   await page.locator("#remotePairBtn").click();
@@ -2965,7 +3091,7 @@ test("a paired remote's card: Pair a different remote listens, and Unpair goes b
   await page.goto("/");
   await tab(page, "device");
   await expect(page.locator("#remoteAdd")).toBeHidden();
-  await unfold(page, "#remoteCard");
+  await open(page, "device/remote");
   const paths = async () => (await entityPosts(request)).map((p) => p.path);
   const swap = page.locator("#remoteSwap");
   await expect(swap).toHaveText("Pair a different remote");
@@ -3001,7 +3127,8 @@ test("a paired remote's card: Pair a different remote listens, and Unpair goes b
   await unpair.click();
   await expect.poll(paths).toContain("/button/Clear%20WizMote%20Pairing/press");
   await expect(page.locator("#remoteCard")).toBeHidden();
-  await expect(page.locator("#remoteAdd")).toBeVisible();
+  await expect(page.locator("#row-device-addremote")).toBeVisible();
+  await expect(page.locator("#row-device-remote")).toBeHidden();
 });
 
 test("with no remote paired, playlists and favorites don't mention remote buttons", async ({ page, request }) => {
@@ -3010,12 +3137,14 @@ test("with no remote paired, playlists and favorites don't mention remote button
   await reset(request, state);
   await page.goto("/");
   await tab(page, "teams");
+  await open(page, "teams/playlists");
   await expect(page.locator("#listCtls .pname")).toHaveValue("Sundays");
   await expect(page.locator("#listCtls .pbtn")).toHaveText("Button 1");
   await request.post("/_reset", { data: { wizmote: "No remote paired", state } });
   await page.reload();
   await expect(page.locator("#listCtls .pname")).toHaveValue("Sundays");
   await expect(page.locator("#listCtls .pbtn")).toHaveCount(0);
+  await open(page, "teams/favorites");
   await expect(page.locator("#favCtls .ctl.fav").nth(0).locator("small")).toHaveText("NFL");
 });
 
@@ -3027,6 +3156,7 @@ test("an important release says so in the Firmware box", async ({ page, request 
   await page.route("**/update/Firmware*", (route) => route.fulfill({ json: entity }));
   await page.goto("/");
   await tab(page, "device");
+  await open(page, "device/updates");
   await expect(page.locator("#fwText")).toHaveText("Important update: v2026.10.3");
   await expect(page.locator("#fwSub")).toContainText("It fixes something broken, so install it when you can. You have v2026.10.2.");
   await expect(page.locator("#fwSub")).not.toContainText("on its own");
@@ -3062,7 +3192,7 @@ test("Diagnostics says when the ticker last said an update is ready", async ({ p
   await reset(request);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#diagCard");
+  await open(page, "device/diagnostics");
   await expect(page.locator("#health")).toBeVisible();
   await expect(page.locator("#hNudgeRow")).toBeHidden();
 
@@ -3071,20 +3201,20 @@ test("Diagnostics says when the ticker last said an update is ready", async ({ p
   const entity = { ...fw, value: "2026.10.3", current_version: "2026.10.2" };
   await page.route("**/update/Firmware*", (route) => route.fulfill({ json: entity }));
   await page.reload();
-  await unfold(page, "#diagCard");
+  await open(page, "device/diagnostics");
   await expect(page.locator("#hNudgeRow")).toBeVisible();
   await expect(page.locator("#hNudge")).toHaveText("Not yet since the panel started");
 
   // Install updates automatically on: the ticker never says it.
   await reset(request, { autoupd: true });
   await page.reload();
-  await unfold(page, "#diagCard");
+  await open(page, "device/diagnostics");
   await expect(page.locator("#hNudge")).toHaveText("Not shown: this panel installs updates on its own");
 
   // The time it last started, in the browser's own time (the fixture's build time, for the same words as the Firmware row).
   await reset(request, { update_shown: 1792285260 });
   await page.reload();
-  await unfold(page, "#diagCard");
+  await open(page, "device/diagnostics");
   await expect(page.locator("#hNudge")).toHaveText("Oct 17, 8:01 PM");
   await expect(page.locator("#hFw")).toContainText("built Oct 17, 8:01 PM");
 });
@@ -3116,12 +3246,15 @@ test("favorites and switches keep each tap through a slow re-read", async ({ pag
   const labels = page.locator("#favCtls .ctl.fav label");
   await expect(labels).toHaveCount(3);
   await slowReads(page, 1000);
+  await open(page, "teams/favorites");
   await page.locator("#favCtls .ctl.fav").nth(0).getByRole("button", { name: "Remove" }).click();
   await sleep(600);
   await page.locator("#favCtls .ctl.fav").nth(0).getByRole("button", { name: "Move down" }).click();
   await tab(page, "display");
+  await open(page, "display/celebrations");
   await page.locator('.sw[data-set="opp"]').click();
   await sleep(600);
+  await open(page, "display/line");
   await page.locator('.sw[data-set="down"]').click();
   const want = ["1. Ole Miss RebelsCollege football · remote button 1", "2. Houston TexansNFL · remote button 2"];
   await expect(labels).toHaveText(want);
@@ -3143,7 +3276,7 @@ test("favorites and switches keep each tap through a slow re-read", async ({ pag
 test("a playlist tap right after a favorite moves or goes keeps the playlist's teams", async ({ page, request }) => {
   await reset(request, { lists: [{ n: "Football", f: [0] }, { n: "Rebels", f: [2] }] });
   await page.goto("/");
-  await tab(page, "teams");
+  await open(page, "teams/favorites");
   const box = page.locator("#listCtls .plist");
   await expect(box.nth(0).locator(".pteams .chip.on")).toHaveText(["DAL"]);
   await slowReads(page, 2000);
@@ -3157,12 +3290,15 @@ test("a playlist tap right after a favorite moves or goes keeps the playlist's t
   // No waiting between the taps: an expect that retries would sit out the read.
   await page.locator("#favCtls .ctl.fav").nth(0).getByRole("button", { name: "Move down" }).click();
   expect(await box.nth(0).locator(".pteams .chip.on").allTextContents()).toEqual(["DAL"]);
+  await open(page, "teams/playlists");
   await box.nth(0).getByRole("switch", { name: "Only this list's games Football" }).click();
   await expectLists(request, "Football=nfl:6,@only;Rebels=ncaa:145");
   await readBack;  // the page now draws the panel's favorites and playlists again
   // A removed favorite takes its place with it: the teams after it move up one.
+  await open(page, "teams/favorites");
   await page.locator("#favCtls .ctl.fav").nth(0).getByRole("button", { name: "Remove" }).click();
   expect(await box.nth(1).locator(".pteams .chip.on").allTextContents()).toEqual(["MISS"]);
+  await open(page, "teams/playlists");
   await box.nth(1).getByRole("switch", { name: "Only this list's games Rebels" }).click();
   await expectLists(request, "Football=nfl:6,@only;Rebels=ncaa:145,@only");
   expect((await sets(request)).filter((q) => q.favs !== undefined)).toEqual([
@@ -3176,7 +3312,7 @@ test("pre-game leaders switch: every sport but soccer, posts leaders", async ({ 
   const sw = page.getByRole("switch", { name: "Pre-game season leaders", exact: true });
   await reset(request, {});
   await page.goto("/");
-  await tab(page, "display");
+  await open(page, "display/line");
   await expect(sw).toBeChecked();
   await sw.click();
   await expectSet(request, { leaders: "0" });
@@ -3196,16 +3332,18 @@ test("pre-game leaders switch: every sport but soccer, posts leaders", async ({ 
 
 test("team up: the choice, the other panels, the team word, and older firmware", async ({ page, request }) => {
   const card = page.locator("#teamCard");
-  const select = card.getByLabel("Together, they");
+  const select = page.locator("#teamUp");
   await reset(request);
   await page.goto("/");
   await tab(page, "teams");
-  await expect(card.getByRole("heading", { name: "Team up" })).toBeVisible();
+  await open(page, "teams/teamup");
+  await expect(page.locator("#page-teams-teamup").getByRole("heading", { name: "Team up" })).toBeVisible();
   // A new panel works alone, so there is nothing to list yet.
   await expect(select).toHaveValue("off");
   await expect(page.locator("#teamOn")).toBeHidden();
-  await select.selectOption("split");
+  await choose(select, "split");
   await expectSet(request, { teamup: "split" });
+  await open(page, "teams/teamup");
   await expect(page.locator("#teamList .ctl")).toHaveText(["GarageDAL vs PHI"]);
   await expect(page.locator("#teamNone")).toBeHidden();
   // The word goes to the panel, and the page only learns that one is set.
@@ -3223,6 +3361,7 @@ test("team up: the choice, the other panels, the team word, and older firmware",
   await page.reload();
   await tab(page, "teams");
   await expect(select).toHaveValue("same");
+  await open(page, "teams/teamup");
   await expect(page.locator("#teamNone")).toHaveText("No other panel heard yet. Turn Team up on there too. If it is on, the Wi-Fi may be keeping them apart.");
   // Firmware from before Team up sends no teamup key.
   await reset(request, { teamup: null });
@@ -3232,26 +3371,26 @@ test("team up: the choice, the other panels, the team word, and older firmware",
 });
 
 test("team records during games: at breaks by default, always and never, and older firmware", async ({ page, request }) => {
-  const select = page.getByLabel("Team records during games");
+  const select = page.locator("#records");
   await reset(request);
   await page.goto("/");
-  await tab(page, "display");
+  await open(page, "display/records");
   await expect(page.getByRole("heading", { name: "Team records" })).toBeVisible();
   await expect(select).toHaveValue("breaks");
-  await select.selectOption("never");
+  await choose(select, "never");
   await expectSet(request, { records: "never" });
   expect((await deviceState(request)).records).toBe("never");
-  await select.selectOption("always");
+  await choose(select, "always");
   await expectSet(request, { records: "always" });
   expect((await deviceState(request)).records).toBe("always");
   // The panel keeps it: a reload reads it back.
   await page.reload();
-  await tab(page, "display");
+  await open(page, "display/records");
   await expect(select).toHaveValue("always");
   // Firmware from before the setting sends no records key and shows them always.
   await reset(request, { records: null });
   await page.reload();
-  await tab(page, "display");
+  await open(page, "display/records");
   await expect(select).toHaveValue("always");
 });
 
@@ -3261,6 +3400,7 @@ test("pictures switches: field strip and win chance, by sport", async ({ page, r
   await reset(request, { favs: [{}, {}, {}, {}] });
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "display/field");
   await expect(sw("Field strip")).toBeVisible();
   await expect(sw("Win chance")).toBeVisible();
   await expect(sw("Score margin")).toHaveCount(0);
@@ -3297,6 +3437,7 @@ test("situation switches: one per sport the panel follows, each posting its own 
   await reset(request, { favs: [{}, {}, {}, {}] });
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "display/line");
   await expect(sw("Down and distance")).toBeVisible();
   await expect(sw("Count and at-bat")).toBeVisible();
   await expect(sw("Match stats")).toBeVisible();
@@ -3321,6 +3462,7 @@ test("situation switches: one per sport the panel follows, each posting its own 
   // Hockey only: no situation line, so no situation switch; the leaders switch stays.
   await reset(request, { favs: [{ l: "nhl", id: 25, abbr: "ANA", name: "Anaheim Ducks" }, {}, {}, {}] });
   await page.reload();
+  await open(page, "display/line");
   await expect(page.locator("#tickerCtls .ctl[data-sport]:visible")).toHaveCount(1);
   await expect(sw("Pre-game season leaders")).toBeVisible();
   await expect(sw("Last play")).toBeVisible();
@@ -3337,6 +3479,7 @@ test("the picker has a tab per league and adds a team from another sport", async
   await reset(request);
   await page.goto("/");
   await tab(page, "teams");
+  await open(page, "teams/favorites");
   await page.locator("#favAdd").click();
   await expect(page.locator(".tabs button")).toHaveText(["On now", "NFL", "NCAAF", "MLB", "MLS", "EPL", "NWSL", "NBA", "WNBA", "NCAAM", "NCAAW", "NHL", "NCAAVB", "NCAAH", "PGA", "LPGA", "DPWT"]);
   await page.locator(".tabs button", { hasText: "NHL" }).click();
@@ -3371,6 +3514,7 @@ test("a golf tab finds golfers by name with ESPN's search and follows one", asyn
   });
   await page.goto("/");
   await tab(page, "teams");
+  await open(page, "teams/favorites");
   await page.locator("#favAdd").click();
   await page.locator(".tabs button", { hasText: "PGA" }).first().click();
   await expect(page.locator("#q")).toHaveAttribute("placeholder", "Search golfers");
@@ -3408,6 +3552,7 @@ test("a golf tab finds golfers by name with ESPN's search and follows one", asyn
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await tab(page, "teams");
+  await open(page, "teams/favorites");
   await expect(page.locator("#favCtls .ctl.fav").nth(2)).toContainText("Scottie Scheffler");
   expect(lookups).toEqual([]);
   // A team tab's box searches teams again.
@@ -3423,8 +3568,10 @@ test("a golfer followed beside a team: no playlist chip, no sport row, no remote
   });
   await page.goto("/");
   await tab(page, "teams");
+  await open(page, "teams/favorites");
   await expect(page.locator("#favCtls .ctl.fav").last()).toContainText("Scottie Scheffler");
   await expect(page.locator("#favCtls .ctl.fav").last()).not.toContainText("remote button");
+  await open(page, "teams/playlists");
   await expect(page.locator("#listCtls .plist").nth(0).locator(".pteams .chip")).toHaveText(["DAL"]);
   expect((await deviceState(request)).sports).toEqual([]);
 });
@@ -3437,6 +3584,7 @@ test("the Golf leaderboard card picks its tours with chips", async ({ page, requ
   // On, with nothing to show until a tour is picked.
   await expect(row).toHaveClass(/\bwaiting\b/);
   await expect(row.locator(".card-hint")).toHaveText("Pick a tour below, or follow a golfer");
+  await open(page, "display/turns");
   await row.locator(".xbtn").click();
   const chips = row.locator("#golfChips .chip");
   await expect(chips).toHaveText(["PGA Tour", "LPGA", "DP World Tour"]);
@@ -3456,6 +3604,7 @@ test("the Golf leaderboard card picks its tours with chips", async ({ page, requ
   await page.getByRole("button", { name: "Remove Golf leaderboard" }).click();
   await expectSet(request, { cards: "golf:0" });
   expect((await deviceState(request)).leaderboards).toBe("golf:");
+  await open(page, "display/turns");
   await page.locator("#cardAdd").click();
   await page.getByRole("button", { name: "Add Golf leaderboard" }).click();
   await expectSet(request, { cards: "golf:1", leaderboards: "golf:pga" });
@@ -3464,12 +3613,14 @@ test("the Golf leaderboard card picks its tours with chips", async ({ page, requ
   await reset(request, { lbleagues: [{ key: "pga", name: "PGA TOUR", sport: "golf" }, { key: "f1", name: "Formula 1", sport: "racing" }] });
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "display/turns");
   await page.locator('#cardList .xrow[data-card="golf"] .xbtn').click();
   await expect(page.locator("#golfChips .chip")).toHaveText(["PGA TOUR"]);
   // Firmware from before the setting has no chips.
   await reset(request, { lbleagues: null });
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "display/turns");
   await page.locator('#cardList .xrow[data-card="golf"] .xbtn').click();
   await expect(page.locator("#golfBox")).toBeHidden();
 });
@@ -3507,7 +3658,7 @@ test("a team the panel never put on a button doesn't say it's there", async ({ p
   await reset(request, { favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}] }, ["set"]);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#remoteCard");
+  await open(page, "device/remote");
   await toastLog(page);
   const btn = page.locator("#remoteBtns .rbtn").nth(1);
   await btn.locator("select").first().selectOption("pick:nfl");
@@ -3521,9 +3672,9 @@ test("timezone follows the browser, or a zone picked by hand", async ({ page, re
   await reset(request, { tz: 0, tz_name: "US Eastern", tz_auto: true });
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#setupCard");
   await expectSet(request, { tz: "1" }); // the browser is pinned to America/Chicago
   await expect(page.locator("#toast")).toHaveText("Timezone set to US Central from this browser");
+  await open(page, "device/time");
   await expect(page.locator("#tzline")).toContainText("US Central · set from this browser");
 
   // A button, so the keyboard reaches it.
@@ -3588,7 +3739,7 @@ test("the panel picker posts the new layout", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#matrixCard");
+  await open(page, "device/size");
   await expect(page.locator("#panels .panelpick.on")).toHaveAttribute("data-cols", "2");
   await expect(page.locator("#panels .panelpick.on")).toHaveText("128x64");
   await expect(page.locator("#matrixCard .cbody > p.hint").last()).toHaveText(
@@ -3603,7 +3754,7 @@ test("a panel size the panel never got doesn't say it's restarting, and can be p
   await reset(request, { panels: 2 }, ["set"]);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#matrixCard");
+  await open(page, "device/size");
   await toastLog(page);
   const one = page.locator('#panels .panelpick[data-cols="1"]');
   await one.click();
@@ -3619,6 +3770,7 @@ test("a panel size the panel never got doesn't say it's restarting, and can be p
   await one.click();
   await expectSet(request, { panels: "1" });
   await expect(page.locator("#toast")).toHaveText("Restarting as 64x64");
+  await tab(page, "board");
   await expect(page.locator("#gone")).toHaveText(/^Restarting as 64x64/);
 });
 
@@ -3629,24 +3781,23 @@ const everyTab = ["board", "teams", "display", "device"];
 
 // The page keeps the apps' map: Home, Teams, (Pictures,) Display, Device, and
 // Display in the apps' four groups, with what was Customize folded in.
-test("Display holds the apps' four groups, Ticker speed in Ticker and the banner on Home", async ({ page, request }) => {
+test("Display is one short list in the order of a game day, and the banner is on Home", async ({ page, request }) => {
   await reset(request, { fxlists: [{ n: "Party", shuffle: false, fx: [{ e: "Matrix", p: "Default", s: 128, i: 128, w: 15 }] }] });
   await page.goto("/");
   await expect(page.locator(".tabbar [role=tab]:not([hidden])")).toHaveText(["Home", "Teams", "Display", "Device"]);
   await expect(page.locator("#tab-customize")).toHaveCount(0);
+  await open(page, "board/message");
   await expect(page.locator("#pane-board #sayCard")).toBeVisible();
   await tab(page, "display");
-  const groups = page.locator("#pane-display .group");
-  await expect(page.locator("#pane-display .group:visible > .grouph")).toHaveText(["During a game", "Between games", "Pages", "Schedule"]);
-  const cardsIn = (name) => groups.filter({ has: page.locator(".grouph", { hasText: name }) }).locator(".card:visible > h2");
-  await expect(cardsIn("During a game")).toHaveText(["Games on screen", "Ticker", "Live pictures", "Team records", "Celebrations"]);
-  await expect(cardsIn("Between games")).toHaveText(["Cards", "Message card", "Pictures", "Date countdown"]);
-  await expect(cardsIn("Pages")).toHaveText(["Effect playlists", "Flights"]);
-  await expect(cardsIn("Schedule")).toHaveText(["Night schedule", "Game-day wake", "After the game"]);
-  // Ticker speed is the Ticker card's first row.
-  const ticker = groups.locator(".card").filter({ has: page.locator("h2", { hasText: "Ticker" }) });
-  await expect(ticker.getByRole("slider", { name: "Ticker speed" })).toBeVisible();
-  // What plays when is only for a panel with a picture library.
+  const list = page.locator("#list-display");
+  await expect(list.locator("h2:visible")).toHaveText(["Before a game", "During a game", "Between games", "At night", "The other screens"]);
+  await expect(list.locator(".row:visible .rn")).toHaveText(["Turn on for the game",
+    "Games at once", "Line at the bottom", "Field and win chance", "Team records", "Celebrations",
+    "After the final", "What takes turns", "Message", "Pictures", "Countdown to a day",
+    "Night schedule", "Weather", "Flights", "Effects", "Smart board"]);
+  await open(page, "display/line");
+  await expect(page.getByRole("slider", { name: "Speed", exact: true })).toBeVisible();
+  // When the pictures play is only for a panel with a picture library.
   await expect(page.locator("#whenGroup")).toBeHidden();
 });
 
@@ -3659,15 +3810,15 @@ test("a 128x64 panel shows no 64x64 or bigger size wording until Panel size is o
     const text = await visibleText(page);
     for (const w of ["64x64", "256x64", "128x128", "Serpentine", "Layout", "One game, full screen", "Game + other scores"]) expect(text, "tab " + t).not.toContain(w);
   }
-  await expect(page.locator("#matrixCard summary h2")).toHaveText("Panel size");
-  await expect(page.locator("#matrixSum")).toHaveText("128x64");
+  await expect(page.locator("#row-device-size .rn")).toHaveText("Panel size");
+  await expect(page.locator("#row-device-size .rv")).toHaveText("128x64");
   await expect(page.locator(".only64")).toHaveCount(2);
   for (const n of await page.locator(".only64").all()) await expect(n).toBeHidden();
 
   // Opened: four tiles and no new rows.
-  await unfold(page, "#matrixCard");
+  await open(page, "device/size");
   const body = page.locator("#matrixCard .cbody");
-  await expect(body.locator(".hint").first()).toHaveText("Only change this if you built your own panel.");
+  await expect(page.locator("#page-device-size > .say").first()).toHaveText("Only change this if you built your own panel.");
   await expect(body.locator("#panels .panelpick")).toHaveText(["128x64", "64x64", "256x64", "128x128"]);
   await expect(page.locator("#bigRows")).toBeHidden();
   await expect(body.locator(".hint").last()).toHaveText("Two 64x64 side by side count as 128x64. Changing it restarts the panel.");
@@ -3679,8 +3830,8 @@ test("a 128x128 panel picks its Layout and Serpentine", async ({ page, request }
   await reset(request, { panels: 2, rows: 2 });
   await page.goto("/");
   await tab(page, "device");
-  await expect(page.locator("#matrixSum")).toHaveText("128x128");
-  await unfold(page, "#matrixCard");
+  await expect(page.locator("#row-device-size .rv")).toHaveText("128x128");
+  await open(page, "device/size");
   await expect(page.locator("#panels .panelpick.on")).toHaveText("128x128");
   for (const n of await page.locator(".only64").all()) await expect(n).toBeHidden();
   const shows = page.getByRole("radiogroup", { name: "Layout", exact: true });
@@ -3694,13 +3845,14 @@ test("a 128x128 panel picks its Layout and Serpentine", async ({ page, request }
   await shows.getByRole("radio", { name: "Game + other scores" }).click();
   await expectSet(request, { big: "scores" });
   await expect(page.locator("#toast")).toHaveText("Restarting to show Game + other scores");
+  await tab(page, "board");
   await expect(page.locator("#gone")).toHaveText(/^Restarting to show Game \+ other scores/);
   expect(await sets(request)).toEqual([{ big: "scores" }]);
 
   await reset(request, { panels: 2, rows: 2 });
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#matrixCard");
+  await open(page, "device/size");
   await serp.click();
   await expectSet(request, { serpentine: "1" });
   await expect(page.locator("#toast")).toHaveText("Restarting with Serpentine on");
@@ -3714,8 +3866,9 @@ test("a 256x64 panel shows Layout without Serpentine, and a tile changes the siz
   await reset(request, { panels: 4, rows: 1, big: "scores" });
   await page.goto("/");
   await tab(page, "device");
-  await expect(page.locator("#matrixSum")).toHaveText("256x64");
-  await unfold(page, "#matrixCard");
+  await open(page, "device/size");
+  await expect(page.locator("#row-device-size .rv")).toHaveText("256x64");
+  await open(page, "device/size");
   await expect(page.locator("#panels .panelpick.on")).toHaveText("256x64");
   await expect(page.getByRole("radiogroup", { name: "Layout", exact: true }).getByRole("radio", { checked: true }))
     .toHaveText("Game + other scores");
@@ -3733,7 +3886,7 @@ test("a Panel size change the panel didn't save says so and can be made again", 
   await reset(request, { panels: 2, rows: 2 }, ["nosave"]);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#matrixCard");
+  await open(page, "device/size");
   await toastLog(page);
   await page.getByRole("switch", { name: "Serpentine" }).click();
   await expectSet(request, { serpentine: "1" });
@@ -3742,6 +3895,7 @@ test("a Panel size change the panel didn't save says so and can be made again", 
   expect(await page.evaluate(() => window.toastLog)).toEqual(["Restarting with Serpentine on", NOT_SAVED]);
   await expect(page.locator("#gone")).toBeHidden();
   await tab(page, "device");
+  await open(page, "device/size");
   await expect(page.getByRole("switch", { name: "Serpentine" })).toBeEnabled();
   await expect(page.getByRole("switch", { name: "Serpentine" })).not.toBeChecked();
   await expect(page.locator("#matrixCard .panelpick:disabled")).toHaveCount(0);
@@ -3754,16 +3908,18 @@ test("a Panel size change the panel restarted without says so after the reload",
   await reset(request, { panels: 2, rows: 1 }, ["nosave_restart"]);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#matrixCard");
+  await open(page, "device/size");
   await page.getByRole("button", { name: "128x128", exact: true }).click();
   await expectSet(request, { panels: "2x2" });
   await expect(page.locator("#toast")).toHaveText("Restarting as 128x128");
   await expect(page.locator("#toast")).toHaveText("The panel restarted without that change. Try again.", { timeout: 20000 });
   await expect(page.locator("#gone")).toBeHidden();
-  await expect(page.locator("#matrixSum")).toHaveText("128x64");
+  await tab(page, "device");
+  await expect(page.locator("#row-device-size .rv")).toHaveText("128x64");
   // Read once: another reload says nothing.
   await page.reload();
-  await expect(page.locator("#matrixSum")).toHaveText("128x64");
+  await tab(page, "device");
+  await expect(page.locator("#row-device-size .rv")).toHaveText("128x64");
   await expect(page.locator("#toast")).not.toHaveText(/restarted without/);
 });
 
@@ -3774,7 +3930,7 @@ test("a Panel size change the panel saved keeps waiting for the restart", async 
   await reset(request, { panels: 2, rows: 2 });
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#matrixCard");
+  await open(page, "device/size");
   await toastLog(page);
   const order = [];
   let on = false;
@@ -3792,6 +3948,7 @@ test("a Panel size change the panel saved keeps waiting for the restart", async 
   const probesAfterRead = () => (waiting().includes("state") ? waiting().slice(waiting().indexOf("state") + 1).filter((x) => x === "probe").length : 0);
   await expect.poll(probesAfterRead, { timeout: 20000 }).toBeGreaterThan(1);
   expect(waiting().filter((x) => x === "state")).toHaveLength(1);
+  await tab(page, "board");
   await expect(page.locator("#gone")).toHaveText(/^Restarting to show Game \+ other scores/);
   expect(await page.evaluate(() => window.toastLog)).toEqual(["Restarting to show Game + other scores"]);
 });
@@ -3800,7 +3957,7 @@ test("Log detail under Diagnostics shows the panel's log level and posts a new o
   await reset(request);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#diagCard");
+  await open(page, "device/diagnostics");
   const level = page.getByRole("combobox", { name: "Log detail" });
   await expect(level).toHaveValue("INFO");
   await expect(level.locator("option")).toHaveText(["NONE", "ERROR", "WARN", "INFO", "DEBUG"]);
@@ -3819,7 +3976,8 @@ test("moving Ticker speed posts the new speed to Scroll Speed", async ({ page, r
   await reset(request);
   await page.goto("/");
   await tab(page, "display");
-  const speed = page.getByRole("slider", { name: "Ticker speed" });
+  await open(page, "display/line");
+  const speed = page.getByRole("slider", { name: "Speed", exact: true });
   await expect(speed).toHaveValue("10");
   await expect(speed).toHaveAttribute("min", "1");
   await expect(speed).toHaveAttribute("max", "20");
@@ -3840,14 +3998,16 @@ test("a panel set to 64x64 shows the row as 64x64 and the 64x64 hints", async ({
   await reset(request, { panels: 1 });
   await page.goto("/");
   await tab(page, "device");
-  await expect(page.locator("#matrixSum")).toHaveText("64x64");
+  await expect(page.locator("#row-device-size .rv")).toHaveText("64x64");
   await tab(page, "display");
-  await expect(page.locator("#vizCard > .hint")).toHaveText("Under the clock during a game. On a single 64x64 panel, only the win chance chart at halftime and the final.");
-  await expect(page.getByText("Under the logos, before and after every game. Not on a single 64x64 panel.")).toBeVisible();
+  await open(page, "display/field");
+  await expect(page.locator("#vizCard .hint")).toHaveText("On a single 64x64 panel, only the win chance chart shows, at halftime and the final.");
+  await open(page, "display/records");
+  await expect(page.getByText("Not on a single 64x64 panel.")).toBeVisible();
 
   // Picking 128x64 from the opened row restarts it the other way.
   await tab(page, "device");
-  await unfold(page, "#matrixCard");
+  await open(page, "device/size");
   await expect(page.getByRole("button", { name: "64x64", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "128x64", exact: true }).click();
   await expectSet(request, { panels: "2" });
@@ -3857,6 +4017,7 @@ test("a panel set to 64x64 shows the row as 64x64 and the 64x64 hints", async ({
 test("the device box shows what the panel downloaded from ESPN", async ({ page, request }) => {
   await reset(request, { espn_kb: 850, espn_reads: 1 });
   await page.goto("/");
+  await open(page, "device/diagnostics");
   await expect(page.locator("#espnData")).toHaveText("850 KB in 1 read");
 
   await reset(request, { espn_kb: 14321, espn_reads: 1260 });
@@ -3866,7 +4027,9 @@ test("the device box shows what the panel downloaded from ESPN", async ({ page, 
   // Firmware from before the counter sends neither field.
   await reset(request, { espn_kb: null, espn_reads: null });
   await page.reload();
+  await tab(page, "board");
   await expect(page.locator("#gstate")).toHaveText("UPCOMING");
+  await open(page, "device/diagnostics");
   await expect(page.locator("#espnData")).toHaveText("");
 });
 
@@ -3874,7 +4037,7 @@ test("diagnostics say why the panel restarted and how it is doing", async ({ pag
   await reset(request);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#diagCard");
+  await open(page, "device/diagnostics");
   await expect(page.locator("#health")).toBeVisible();
   await expect(page.locator("#hStart")).toHaveText("Restart, 2 h 1 min ago");
   await expect(page.locator("#hBoots")).toHaveText("2nd start since the power came on");
@@ -3915,6 +4078,7 @@ test("diagnostics say why the panel restarted and how it is doing", async ({ pag
   // Firmware from before the health block.
   await reset(request, { health: null });
   await page.reload();
+  await tab(page, "board");
   await expect(page.locator("#gstate")).toHaveText("UPCOMING");
   await expect(page.locator("#health")).toBeHidden();
 });
@@ -3922,6 +4086,7 @@ test("diagnostics say why the panel restarted and how it is doing", async ({ pag
 test("a warm panel or one whose power dipped says so, with nothing to press", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
+  await open(page, "device/diagnostics");
   await expect(page.locator("#hTemp")).toHaveText("47 C");
   await expect(page.locator("#hPower")).toHaveText("0");
   await expect(page.locator("#guard")).toBeHidden();
@@ -3929,18 +4094,22 @@ test("a warm panel or one whose power dipped says so, with nothing to press", as
   const h = (await deviceState(request)).health;
   await reset(request, { health: { ...h, temp: 78.4, heat: 1 } });
   await page.reload();
+  await tab(page, "board");
   await expect(page.locator("#guard")).toBeVisible();
   await expect(page.locator("#guardName")).toHaveText("Running warm");
   await expect(page.locator("#guardText")).toContainText("Keep it out of direct sun");
   await expect(page.locator("#guard button")).toHaveCount(0);
+  await open(page, "device/diagnostics");
   await expect(page.locator("#hTemp")).toHaveText("78 C, running warm");
 
   // The plug wins over the thermometer while both are up.
   await reset(request, { health: { ...h, heat: 1, brownouts: 3, power: "dipped" } });
   await page.reload();
+  await tab(page, "board");
   await expect(page.locator("#guardName")).toHaveText("Power dipped");
   await expect(page.locator("#guardText")).toContainText("not a phone charger or a USB port");
   await expect(page.locator("#guard button")).toHaveCount(0);
+  await open(page, "device/diagnostics");
   await expect(page.locator("#hPower")).toHaveText("3, one at this start");
 
   // Settled after the dip: the bar goes, the count stays.
@@ -3967,7 +4136,7 @@ test("saved Wi-Fi networks are listed in order and one can be forgotten", async 
   await reset(request);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#netsCard");
+  await open(page, "device/wifi");
   const rows = page.locator("#nets .ctl");
   await expect(page.locator("#netsCard")).toBeVisible();
   await expect(rows).toHaveCount(2);
@@ -4009,7 +4178,7 @@ test("saved Wi-Fi networks are listed in order and one can be forgotten", async 
   ]);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#netsCard");
+  await open(page, "device/wifi");
   await expect(rows).toHaveCount(2);
   page.once("dialog", (d) => {
     asked = d.message();
@@ -4029,7 +4198,7 @@ test("saved Wi-Fi networks are listed in order and one can be forgotten", async 
   ]);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#netsCard");
+  await open(page, "device/wifi");
   await expect(rows).toHaveCount(3);
   page.once("dialog", (d) => {
     asked = d.message();
@@ -4043,6 +4212,7 @@ test("saved Wi-Fi networks are listed in order and one can be forgotten", async 
   await reset(request, {}, [], null);
   await page.goto("/");
   await tab(page, "device");
+  await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#netsCard")).toBeHidden();
 });
@@ -4056,7 +4226,7 @@ const netForm = async (page, request, wifi) => {
   await reset(request, {}, [], wifi);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#netsCard");
+  await open(page, "device/wifi");
   // The scans the open form asks for are checked in their own test.
   const posts = async () =>
     (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/wifi" && !p.q.scan);
@@ -4141,7 +4311,7 @@ test("the Add network form lists the networks the panel can see, and a tap fills
   await reset(request);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#netsCard");
+  await open(page, "device/wifi");
   await page.locator("#netAdd").click();
   const picks = page.locator("#netNearby .netpick");
   // Strongest first, without the network the panel is on; a saved one says so.
@@ -4197,7 +4367,7 @@ test("after a forget moves the panel, the list is read until the next network sh
   await request.post("/_reset", { data: { wifi: [{ ssid: "Home", connected: true }, { ssid: "iPhone", connected: false }], wifimove: 2 } });
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#netsCard");
+  await open(page, "device/wifi");
   const rows = page.locator("#nets .ctl");
   await expect(rows).toHaveCount(2);
   const asked = [];
@@ -4217,7 +4387,7 @@ test("the saved networks are read again when the event stream opens again", asyn
   const isStream = (r) => new URL(r.url()).pathname === "/events";
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#netsCard");
+  await open(page, "device/wifi");
   const rows = page.locator("#nets .ctl");
   await expect(rows.nth(0).locator("label")).toContainText("Home");
   await expect(rows.nth(0).locator("label small")).toHaveText("Connected");
@@ -4244,6 +4414,7 @@ test("a nearby network whose name ends in a space is saved with it; a typed name
     await route.fulfill({ response: r, json: j });
   });
   page.on("dialog", (d) => d.accept());
+  await open(page, "device/wifi");
   await page.locator("#netAdd").click();
   const pick = page.locator("#netNearby .netpick").first();
   await expect(pick).toHaveAttribute("data-ssid", "Home ");
@@ -4273,6 +4444,7 @@ test("a nearby name picked before Look again misses that network keeps its space
     await route.fulfill({ response: r, json: j });
   });
   page.on("dialog", (d) => d.accept());
+  await open(page, "device/wifi");
   await page.locator("#netAdd").click();
   const picks = page.locator("#netNearby .netpick");
   await expect(picks.first()).toHaveAttribute("data-ssid", "Home ");
@@ -4388,9 +4560,12 @@ test("Reboot says it's restarting and reloads when the panel is back", async ({ 
   page.on("dialog", (d) => d.accept());
   await page.goto("/");
   await tab(page, "device");
+  await tab(page, "board");
   await expect(page.locator("#gstate")).toHaveText("UPCOMING");
+  await open(page, "device/reset");
   await page.locator("#resetActions button", { hasText: "Reboot" }).click();
   const restarting = "Restarting. This page reconnects when the panel is back.";
+  await tab(page, "board");
   await expect(page.locator("#gone")).toHaveText(restarting);
   await expect(page.locator("#board")).toHaveClass(/dim/);
   await expect(page.locator("#pane-board")).toBeVisible();
@@ -4412,8 +4587,11 @@ test("both resets say the panel restarts into setup and the page stops reading i
   page.on("dialog", (d) => d.accept());
   await page.goto("/");
   await tab(page, "device");
+  await tab(page, "board");
   await expect(page.locator("#gstate")).toHaveText("UPCOMING");
+  await open(page, "device/reset");
   await page.locator("#resetActions button", { hasText: "Reset Wi-Fi" }).click();
+  await tab(page, "board");
   await expect(page.locator("#gone")).toHaveText(
     "The panel is restarting into Wi-Fi setup for 15 minutes. Its settings are kept,"
     + " and unplugging it and plugging it back in takes it back to the Wi-Fi it already knows."
@@ -4426,8 +4604,11 @@ test("both resets say the panel restarts into setup and the page stops reading i
 
   await page.reload();
   await tab(page, "device");
+  await tab(page, "board");
   await expect(page.locator("#gstate")).toHaveText("UPCOMING");
+  await open(page, "device/reset");
   await page.locator("#resetActions button", { hasText: "Factory reset" }).click();
+  await tab(page, "board");
   await expect(page.locator("#gone")).toHaveText(
     "The panel is restarting into setup with everything erased."
     + " To set it up again, use the Game Day app or join its \"Game Day 2f6a70\" Wi-Fi."
@@ -4445,8 +4626,11 @@ test("after a factory reset the page reloads once the panel is back, and setup o
   page.on("dialog", (d) => d.accept());
   await page.goto("/");
   await tab(page, "device");
+  await tab(page, "board");
   await expect(page.locator("#gstate")).toHaveText("UPCOMING");
+  await open(page, "device/reset");
   await page.locator("#resetActions button", { hasText: "Factory reset" }).click();
+  await tab(page, "board");
   await expect(page.locator("#gone")).toContainText("This page opens again by itself");
   // The panel is in its setup hotspot, off this network.
   await reset(request, {}, ["down"]);
@@ -4465,13 +4649,16 @@ test("a panel still answering just after the reset doesn't reload the page", asy
   page.on("dialog", (d) => d.accept());
   await page.goto("/");
   await tab(page, "device");
+  await tab(page, "board");
   await expect(page.locator("#gstate")).toHaveText("UPCOMING");
   let loads = 0;
   page.on("load", () => loads++);
+  await open(page, "device/reset");
   await page.locator("#resetActions button", { hasText: "Factory reset" }).click();
   // The mock never goes down: every probe answers, none after a failed one.
   await sleep(12000);
   expect(loads).toBe(0);
+  await tab(page, "board");
   await expect(page.locator("#gone")).toContainText("This page opens again by itself");
 });
 
@@ -4480,11 +4667,14 @@ test("a reset the panel never got doesn't claim it's resetting", async ({ page, 
   page.on("dialog", (d) => d.accept());
   await page.goto("/");
   await tab(page, "device");
+  await tab(page, "board");
   await expect(page.locator("#gstate")).toHaveText("UPCOMING");
   await page.route("**/button/**", (route) => route.fulfill({ status: 500, body: "" }));
+  await open(page, "device/reset");
   await page.locator("#resetActions button", { hasText: "Factory reset" }).click();
   await expect(page.locator("#toast")).toHaveText("Device did not respond (HTTP 500). Try again.");
   await expect(page.locator("#gone")).toBeHidden();
+  await tab(page, "board");
   await expect(page.locator("#board")).not.toHaveClass(/dim/);
 });
 
@@ -4495,6 +4685,7 @@ test("the banner posts its text and seconds, and Take down posts no text", async
   await reset(request);
   await page.goto("/");
   await tab(page, "board");
+  await open(page, "board/message");
   await expect(page.locator("#sayCard")).toBeVisible();
   await page.locator("#sayGo").click();
   await expect(page.locator("#toast")).toHaveText("Type the banner first");
@@ -4514,6 +4705,7 @@ test("a banner the box takes reaches the panel, emoji and all", async ({ page, r
   await reset(request);
   await page.goto("/");
   await tab(page, "board");
+  await open(page, "board/message");
   await expect(page.locator("#sayCard")).toBeVisible();
   // 179 characters, 664 bytes as an address.
   const party = "🎉".repeat(10) + " HAPPY BIRTHDAY JAKE! " + "🎂".repeat(10) + " Wings $5 & pitchers $8 till 7, nachos half off! " +
@@ -4539,51 +4731,45 @@ test("Show on panel puts the FCC information on the panel", async ({ page, reque
   await reset(request);
   await page.goto("/");
   await tab(page, "device");
-  // It sits folded shut at the bottom of the Device tab, under the untitled card of resets.
-  const cards = page.locator("#pane-device .grid > .card");
-  await expect(cards.last()).toHaveId("fccCard");
-  await expect(cards.nth(-2)).toHaveClass(/dangercard/);
-  await expect(cards.nth(-2).locator("h2")).toHaveCount(0);
-  await expect(cards.nth(-2).locator("button")).toHaveText(["Reboot", "Reset Wi-Fi", "Factory reset"]);
+  // The last two rows: the resets, then the legal label.
+  const rows = page.locator("#list-device .row:visible .rn");
+  await expect(rows.last()).toHaveText("FCC information");
+  await expect(rows.nth(-2)).toHaveText("Restart or reset");
+  await open(page, "device/reset");
+  const card = page.locator("#resetCard");
+  await expect(card.locator("button")).toHaveText(["Reboot", "Reset Wi-Fi", "Factory reset"]);
   // Reset Wi-Fi keeps the saved networks (reset_wifi in gameday-common.yaml); only a factory reset clears them.
-  await expect(cards.nth(-2).locator(".hint")).toHaveText(
-    "Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. " +
-      "Factory reset erases every setting, the saved networks and your pictures, so keep your own copies of those.");
-  await expect(page.locator("#fccShow")).toBeHidden();
-  await page.getByText("FCC information", { exact: true }).click();
+  await expect(card).toContainText("Starts Wi-Fi setup for 15 minutes. Keeps the saved networks.");
+  await expect(card).toContainText("Erases every setting, the saved networks and your pictures.");
+  await open(page, "device/fcc");
   await page.locator("#fccShow").click();
   await expect.poll(() => actions(request)).toContainEqual({ do: "regulatory" });
   await expect(page.locator("#toast")).toHaveText("FCC information on the panel");
 });
 
-test("the Device tab's rarely used cards are folded shut, each with a line on what is inside", async ({ page, request }) => {
+test("the Device tab's rows say what they are set to, and a row opens its own page", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
   await tab(page, "device");
-  const folds = page.locator("#pane-device details.card");
-  await expect(folds.locator("summary h2")).toHaveText(["Setup", "Game events", "Wi-Fi networks", "Remote", "Panel size", "Diagnostics", "FCC information"]);
-  for (const d of await folds.all()) expect(await d.evaluate((n) => n.open)).toBe(false);
-  await expect(page.locator("#setupCard .fsum")).toHaveText("Time zone, startup, backup");
-  await expect(page.locator("#netsSum")).toHaveText("2 saved");
-  await expect(page.locator("#diagSum")).toHaveText("Signal -61 dBm");
-  await expect(page.locator("#remoteSum")).toHaveText("Paired");
-  await expect(page.locator("#matrixSum")).toHaveText("128x64");
-  // The Panel card and the look stay open.
-  await expect(page.locator("#hostname")).toBeVisible();
-  await expect(page.locator("#lookCard")).toBeVisible();
-
-  // A tap opens one and turns its chevron; another closes it.
+  const value = (row) => page.locator(`#row-device-${row} .rv`);
+  await expect(value("wifi")).toHaveText("Home");
+  await expect(value("remote")).toHaveText("Paired");
+  await expect(value("size")).toHaveText("128x64");
+  await expect(value("time")).not.toBeEmpty();
+  // The list shows no numbers from the pages behind it.
   await expect(page.locator("#rssi")).toBeHidden();
-  await page.locator("#diagCard summary").click();
+  await page.locator("#row-device-diagnostics").click();
   await expect(page.locator("#rssi")).toBeVisible();
-  await expect(page.locator("#diagCard")).toHaveAttribute("open", "");
-  await page.locator("#diagCard summary").click();
+  await expect(page.locator("#list-device")).toBeHidden();
+  await page.locator("#page-device-diagnostics .back").click();
   await expect(page.locator("#rssi")).toBeHidden();
+  await expect(page.locator("#row-device-diagnostics")).toBeFocused();
 
-  // No remote paired: one quiet row in the Remote card's place.
+  // No remote paired: one row to add one in the Remote row's place.
   await request.post("/_reset", { data: { wizmote: "No remote paired" } });
   await page.reload();
-  await expect(page.locator("#remoteCard")).toBeHidden();
+  await expect(page.locator("#row-device-remote")).toBeHidden();
+  await open(page, "device/addremote");
   await expect(page.locator("#remoteAddBtn")).toHaveText("Add a remote");
 });
 
@@ -4593,6 +4779,7 @@ test("the Look switch picks Phone, Light or Dark, and this browser keeps it", as
   await page.goto("/#device");
   const look = page.getByRole("radiogroup", { name: "Look" });
   const html = page.locator("html");
+  await open(page, "device/look");
   // Phone, the default, follows the system.
   await expect(look.getByRole("radio", { checked: true })).toHaveText("Phone");
   await expect(html).not.toHaveClass(/light/);
@@ -4600,8 +4787,10 @@ test("the Look switch picks Phone, Light or Dark, and this browser keeps it", as
   await expect(html).toHaveClass(/light/);
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(242, 243, 247)");
   // The scoreboard stays black.
+  await tab(page, "board");
   expect(await page.evaluate(() => getComputedStyle(document.querySelector("#board")).backgroundColor)).toBe("rgb(0, 0, 0)");
 
+  await open(page, "device/look");
   await look.getByRole("radio", { name: "Dark" }).click();
   await expect(look.getByRole("radio", { checked: true })).toHaveText("Dark");
   await expect(html).not.toHaveClass(/light/);
@@ -4673,6 +4862,7 @@ test("Smart board rows show in their colors and edit with words and a color, no 
   await page.goto("/");
   await request.post("/text/Smart%20board%20row%201/set?value=" + encodeURIComponent("[red]Front Door"));
   await request.post("/select/Select%20Page/set?option=Smart%20board");
+  await open(page, "display/board");
   const lines = page.locator("#sbRows .sbline");
   await expect(lines.nth(0)).toHaveText("Front Door");
   await expect(lines.nth(0).locator("span")).toHaveCSS("color", "rgb(255, 32, 32)");
@@ -4857,8 +5047,7 @@ test("on a page other than the Scoreboard, the sports parts of Home fold into on
     await expect(page.getByText("None of your teams are playing")).toBeHidden();
   }
   // Every page's Showing card is free of the old "stays up" filler
-  for (const id of ["#fxCtls", "#sbCtls", "#flCtls", "#wxpCtls"])
-    await expect(page.locator(id)).not.toContainText("until you pick another page");
+  await expect(page.locator("#showCard")).not.toContainText("until you pick another page");
   // Back to scores puts the Scoreboard up, and the sports parts come back
   await page.getByRole("button", { name: "Back to scores" }).click();
   await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/select/Select%20Page/set", q: { option: "Scoreboard" } });
@@ -4907,6 +5096,7 @@ test("the nickname names the page and the header, and saving it posts nick", asy
   await reset(request, { nick: "Garage" });
   await page.goto("/");
   await tab(page, "device");
+  await open(page, "device/name");
   await expect(page.locator("#nick")).toHaveValue("Garage");
   await expect(page.locator("#devname")).toHaveText("Garage");
   await expect(page).toHaveTitle("Garage · Game Day Scoreboard");
@@ -4935,6 +5125,7 @@ test("the nickname keeps the tab title when something else renames it, and the b
   await page.evaluate(() => { document.title = "Game Day Scoreboard 2f6a70"; });
   await expect(page).toHaveTitle("Garage · Game Day Scoreboard");
 
+  await open(page, "device/name");
   await page.locator("#nick").fill("Gar");
   await request.post("/gameday/set?nick=Den");
   await expect.poll(async () => (await deviceState(request)).nick).toBe("Den");
@@ -4948,6 +5139,7 @@ test("the nickname box hides on firmware without it", async ({ page, request }) 
   await reset(request, { nick: null });
   await page.goto("/");
   await tab(page, "device");
+  await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#nickRow")).toBeHidden();
 });
@@ -4956,6 +5148,7 @@ test("the message card posts its text, address and timing, and Clear turns it of
   await reset(request);
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "display/message");
   await page.locator("#msgText").fill("Wings $5 till 7\nPints $3");
   await page.locator("#msgEvery").selectOption("0");
   await page.locator("#msgSave").click();
@@ -4991,6 +5184,7 @@ test("a message and a list address that are both full still save", async ({ page
   const msg = "Wings $5, ".repeat(20).slice(0, 199) + "!";
   const url = "https://example.com/" + "a/".repeat(70);
   expect([msg.length, url.length]).toEqual([200, 160]);
+  await open(page, "display/message");
   await page.locator("#msgText").fill(msg);
   await page.locator("#msgUrl").fill(url);
   await page.locator("#msgEvery").selectOption("0");
@@ -5005,6 +5199,7 @@ test("a message card the panel never got isn't called saved, and what was typed 
   await reset(request, { msg: "Old text" }, ["set"]);
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "display/message");
   await expect(page.locator("#msgText")).toHaveValue("Old text");
   await toastLog(page);
   await page.locator("#msgText").fill("Wings $5 till 7");
@@ -5039,7 +5234,7 @@ test("a webhook or nickname the panel never got isn't called saved, and the type
   await reset(request, { nick: "Garage" }, ["set"]);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#evCard");
+  await open(page, "device/events");
   await toastLog(page);
   await page.locator("#evHook").fill("http://192.168.1.20:1880/gameday");
   await page.locator("#evSave").click();
@@ -5050,11 +5245,13 @@ test("a webhook or nickname the panel never got isn't called saved, and the type
   await expect(page.locator("#evHook")).toHaveValue("http://192.168.1.20:1880/gameday");
 
   await page.evaluate(() => { window.toastLog = []; });
+  await open(page, "device/name");
   await page.locator("#nick").fill("Living room");
   await page.locator("#nick").press("Enter");
   await expect.poll(() => page.evaluate(() => window.toastLog)).toEqual([FAILED]);
 
   await reset(request, { nick: "Garage" });
+  await open(page, "device/events");
   await page.locator("#evSave").click();
   await expectSet(request, { hook: "http://192.168.1.20:1880/gameday" });
   await expect(page.locator("#toast")).toHaveText("Events go to that address too");
@@ -5064,7 +5261,7 @@ test("the game events card saves the heads-up and the webhook, refuses https, an
   await reset(request);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#evCard");
+  await open(page, "device/events");
   await expect(page.locator("#evCard")).toBeVisible();
   await expect(page.locator("#evPregame")).toHaveValue("15");
   await page.locator("#evPregame").selectOption("30");
@@ -5086,12 +5283,14 @@ test("the game events card says how the last post went, and hides on firmware wi
   await reset(request, { hook: "http://192.168.1.20/a", hookpost: { status: 200, sent: 3, dropped: 0 } });
   await page.goto("/");
   await tab(page, "device");
+  await open(page, "device/events");
   await expect(page.locator("#evHookRead")).toHaveText("Posting fine: 3 events delivered.");
   await reset(request, { hook: "http://192.168.1.20/a", hookpost: { status: 0, sent: 0, dropped: 0 } });
   await page.reload();
   await expect(page.locator("#evHookRead")).toHaveText("The last post got no answer. Check the address and that the listener is running.");
   await reset(request, { pregame: null, hook: null });
   await page.reload();
+  await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#evCard")).toBeHidden();
 });
@@ -5101,20 +5300,24 @@ test("the message card says how the list's last read went, and hides on firmware
   await reset(request, { msgurl: url, msgread: { status: 200, entries: 412 } });
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "display/message");
   await expect(page.locator("#msgUrl")).toHaveValue(url);
   await expect(page.locator("#msgRead")).toHaveText("The list has 412 entries.");
   await reset(request, { msgurl: url, msgread: { status: 404 } });
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "display/message");
   await expect(page.locator("#msgRead")).toHaveText("That address answered with an error (HTTP 404). It tries again in a few minutes.");
   await reset(request, { msgurl: url, msgread: { status: 0 } });
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "display/message");
   await expect(page.locator("#msgRead")).toHaveText("The panel couldn't reach that address. It tries again in a few minutes.");
 
   await reset(request, { msg: null, msgurl: null, msgevery: null, msgread: null });
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#msgCard")).toBeHidden();
 });
@@ -5123,24 +5326,26 @@ test("night schedule: off by default, its times, screen and brightness post, hid
   await reset(request);
   await page.goto("/");
   await tab(page, "display");
-  const sw = page.locator('.sw[data-set="night"]');
+  const pick = (name) => page.locator("#nightPick").getByRole("button", { name, exact: true });
+  await open(page, "display/night");
   await expect(page.locator("#nightCtls")).toBeVisible();
-  await expect(sw).not.toHaveClass(/\bon\b/);
+  await expect(pick("Stay on")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#nightSet")).toBeHidden();
   await expect(page.locator("#nightbar")).toBeHidden();
 
-  await sw.click();
-  await expectSet(request, { night: "1" });
+  await pick("Dim").click();
+  await expectSet(request, { night: "1", nightscreen: "1" });
+  await expect(pick("Dim")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#nightSet")).toBeVisible();
   await expect(page.locator("#nightStart")).toHaveValue("23:00");
   await expect(page.locator("#nightEnd")).toHaveValue("07:00");
   await expect(page.locator("#nightLevelRow")).toBeVisible();
-  await expect(page.locator("#nightLevelHint")).toHaveText("How bright the panel is between 11 PM and 7 AM.");
+  await expect(page.locator("#row-display-night .rv")).toHaveText("11 PM to 7 AM, dim");
 
   await page.locator("#nightStart").fill("22:30");
   await page.locator("#nightStart").dispatchEvent("change");
   await expectSet(request, { nightstart: "22:30" });
-  await expect(page.locator("#nightLevelHint")).toHaveText("How bright the panel is between 10:30 PM and 7 AM.");
+  await expect(page.locator("#row-display-night .rv")).toHaveText("10:30 PM to 7 AM, dim");
 
   // The same start and end would be no night at all, so it isn't posted.
   await page.locator("#nightEnd").fill("22:30");
@@ -5153,15 +5358,16 @@ test("night schedule: off by default, its times, screen and brightness post, hid
   await page.locator("#nightLevel").dispatchEvent("change");
   await expectSet(request, { nightlevel: "40" });
 
-  // Screen off hides the slider and says the screen goes dark.
-  await page.locator('.sw[data-set="nightscreen"]').click();
-  await expectSet(request, { nightscreen: "0" });
+  // Dark has no brightness to set.
+  await pick("Go dark").click();
+  await expectSet(request, { night: "1", nightscreen: "0" });
   await expect(page.locator("#nightLevelRow")).toBeHidden();
-  await expect(page.locator("#nightScreenHint")).toHaveText("Off: the screen goes dark between 10:30 PM and 7 AM.");
+  await expect(page.locator("#nightHint")).toHaveText("A live game turns it back on.");
 
   await reset(request, { night: null, night_now: null });
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#nightCtls")).toBeHidden();
 });
@@ -5171,23 +5377,28 @@ test("game-day wake: off by default, its lead and after the game post, hidden on
   await page.goto("/");
   await tab(page, "display");
   const sw = page.locator('.sw[data-set="wake"]');
+  await open(page, "display/wake");
   await expect(page.locator("#wakeCtls")).toBeVisible();
   await expect(sw).not.toHaveClass(/\bon\b/);
   await expect(page.locator("#wakeLeadRow")).toBeHidden();
+  await open(page, "display/after");
   await expect(page.locator("#afterGame")).toHaveValue("scoreboard");
-  await expect(page.locator("#afterHint")).toHaveText("The final, then your next game, as before.");
+  await expect(page.locator("#afterHint")).toHaveText("The final score, then your next game.");
 
+  await open(page, "display/wake");
   await sw.click();
   await expectSet(request, { wake: "1" });
+  await open(page, "display/wake");
   await expect(page.locator("#wakeLeadRow")).toBeVisible();
   await expect(page.locator("#wakeLead")).toHaveValue("15");
   await page.locator("#wakeLead").selectOption("30");
   await expectSet(request, { wakelead: "30" });
 
+  await open(page, "display/after");
   await page.locator("#afterGame").selectOption("off");
   await expectSet(request, { after: "off" });
   await expect(page.locator("#afterHint")).toHaveText(
-    "Once the final has been up a while, the panel turns off. Game-day wake turns it back on before the next game.");
+    "Once the final has been up a while, the panel turns off. It turns back on before the next game.");
   await page.locator("#afterGame").selectOption("clock");
   await expectSet(request, { after: "clock" });
   await expect(page.locator("#afterHint")).toContainText("shows the time and your next game");
@@ -5205,8 +5416,9 @@ test("game-day wake: off by default, its lead and after the game post, hidden on
   await reset(request, { after: "off", wake_now: "asleep" });
   await page.reload();
   await expect(page.locator("#afterHint")).toHaveText(
-    "Off since the last game. Turn on Game-day wake to bring it back before the next game.");
+    "Off since the last game. Turn on for the game brings it back before the next one.");
   // With the wake off, the lead still shows while After the game uses it.
+  await open(page, "display/wake");
   await expect(page.locator("#wakeLeadRow")).toBeVisible();
 
   // A lead the list lacks, set from an app, still shows.
@@ -5217,6 +5429,7 @@ test("game-day wake: off by default, its lead and after the game post, hidden on
   await reset(request, { wake: null, wakelead: null, after: null, wake_now: null });
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#wakeCtls")).toBeHidden();
 });
@@ -5227,6 +5440,7 @@ test("holiday effects: shown only with Show effects, on by default, posts holida
   await tab(page, "display");
   const sw = page.locator('.sw[data-set="holidayfx"]');
   await expect(page.locator("#holidayRow")).toBeHidden();
+  await open(page, "display/after");
   await page.locator("#afterGame").selectOption("effects");
   await expectSet(request, { after: "effects" });
   await expect(page.locator("#holidayRow")).toBeVisible();
@@ -5244,6 +5458,7 @@ test("holiday effects: shown only with Show effects, on by default, posts holida
   await reset(request, { after: "effects", holidayfx: null });
   await page.reload();
   await tab(page, "display");
+  await open(page, "display/after");
   await expect(page.locator("#afterGame")).toHaveValue("effects");
   await expect(page.locator("#holidayRow")).toBeHidden();
   await reset(request, { after: null, holidayfx: null });
@@ -5268,6 +5483,7 @@ test("night mode says it is on, until when, and when a live game holds it off", 
 
   await reset(request, { night: true, night_now: "" });
   await page.reload();
+  await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#nightbar")).toBeHidden();
 });
@@ -5321,7 +5537,7 @@ test("Export downloads the settings, and Import restores a backup checked whole"
   await reset(request);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#setupCard");
+  await open(page, "device/backup");
   await expect(page.locator("#backup")).toBeVisible();
   const [download] = await Promise.all([page.waitForEvent("download"), page.click("#bkExport")]);
   expect(download.suggestedFilename()).toMatch(/^gameday-2f6a70-settings-\d{4}-\d\d-\d\d\.json$/);
@@ -5384,12 +5600,13 @@ test("Import of this panel's own backup with another layout waits out the restar
   await reset(request);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#setupCard");
+  await open(page, "device/backup");
   await expect(page.locator("#backup")).toBeVisible();
   let asked = "";
   page.once("dialog", (d) => { asked = d.message(); d.accept(); });
   await page.setInputFiles("#bkFile", { name: "one.json", mimeType: "application/json",
                                         buffer: Buffer.from(JSON.stringify({ schema: 1, name: "gameday-2f6a70", panels: 1 })) });
+  await tab(page, "board");
   await expect(page.locator("#gone")).toHaveText("Restarting with the restored panel size. This page reconnects when the panel is back.");
   expect(asked).toBe("Replace this panel's settings with one.json? Wi-Fi networks and the WiZmote pairing stay as they are.");
   expect((await deviceState(request)).panels).toBe(1);
@@ -5399,7 +5616,7 @@ test("Import of another panel's backup keeps this panel's layout", async ({ page
   await reset(request);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#setupCard");
+  await open(page, "device/backup");
   await expect(page.locator("#backup")).toBeVisible();
   page.once("dialog", (d) => d.accept());
   await page.setInputFiles("#bkFile", { name: "small.json", mimeType: "application/json",
@@ -5417,11 +5634,12 @@ test("Import of this panel's own backup with Serpentine on waits out the restart
   await reset(request, { panels: 2, rows: 2 }, ["nosave"]);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#setupCard");
+  await open(page, "device/backup");
   await expect(page.locator("#backup")).toBeVisible();
   page.once("dialog", (d) => d.accept());
   await page.setInputFiles("#bkFile", own);
   // Only Serpentine changes, so it isn't the panel size that restarts it.
+  await tab(page, "board");
   await expect(page.locator("#gone")).toHaveText("Restarting with the restored settings. This page reconnects when the panel is back.");
   await expect(page.locator("#toast")).toHaveText("The panel didn't save that change, so it isn't restarting. Try again.", { timeout: 15000 });
   await expect(page.locator("#gone")).toBeHidden();
@@ -5430,9 +5648,10 @@ test("Import of this panel's own backup with Serpentine on waits out the restart
   await reset(request, { panels: 2, rows: 2 });
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#setupCard");
   page.once("dialog", (d) => d.accept());
+  await open(page, "device/backup");
   await page.setInputFiles("#bkFile", own);
+  await tab(page, "board");
   await expect(page.locator("#gone")).toHaveText("Restarting with the restored settings. This page reconnects when the panel is back.");
   expect((await deviceState(request)).serpentine).toBe(true);
 });
@@ -5441,7 +5660,7 @@ test("Import of another panel's backup keeps this panel's Serpentine and names i
   await reset(request, { panels: 2, rows: 2 });
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#setupCard");
+  await open(page, "device/backup");
   await expect(page.locator("#backup")).toBeVisible();
   let asked = "";
   page.once("dialog", (d) => { asked = d.message(); d.accept(); });
@@ -5464,7 +5683,7 @@ test("the backup section shows without a download at page open, and hides when E
   await settled(page);
   expect(reads).toEqual([]);
   await tab(page, "device");
-  await unfold(page, "#setupCard");
+  await open(page, "device/backup");
   await expect(page.locator("#backup")).toBeVisible();
   await page.click("#bkExport");
   await expect(page.locator("#backup")).toBeHidden();
@@ -5626,6 +5845,7 @@ test("a read asked for while one is out runs after it only to read back a save",
   await pushed(page, request);
   await page.clock.runFor(200);
   await expect.poll(() => reads.n).toBe(3);
+  await open(page, "display/field");
   await field.click();
   await expectSet(request, { field: "0" });
   await expect.poll(() => pageCount(page, "setsHandled")).toBe(1);
@@ -5655,6 +5875,7 @@ test("an install's progress events read the firmware detail only when its state 
   await counted(page);
   await page.goto("/");
   await tab(page, "device");
+  await open(page, "device/updates");
   await expect(page.locator("#fw")).toBeVisible();
   // One read when the stream lists it, and one when the state changes.
   await expect.poll(() => detail).toBe(1);
@@ -5675,6 +5896,7 @@ test("Live pictures and update switches hold their tap through a slow read", asy
   await tab(page, "display");
   const field = page.locator('.sw[data-set="field"]');
   await expect(field).toHaveAttribute("aria-checked", "true");
+  await open(page, "display/field");
   await field.click();
   // At once, not when the slow read lands.
   await expect(field).toHaveAttribute("aria-checked", "false", { timeout: 300 });
@@ -5683,6 +5905,7 @@ test("Live pictures and update switches hold their tap through a slow read", asy
   await expectSet(request, { field: "0" });
   await tab(page, "device");
   const beta = page.locator('.sw[data-set="beta"]');
+  await open(page, "device/updates");
   await beta.click();
   await expect(beta).toHaveAttribute("aria-checked", "true", { timeout: 300 });
   for (const end = Date.now() + 2500; Date.now() < end; await sleep(100))
@@ -5714,6 +5937,7 @@ test("a settings save the panel never answers gives up after 8 seconds and the s
   const sw = page.locator('.sw[data-set="play"]');
   await expect(sw).toHaveAttribute("aria-checked", "true");
   await page.route("**/gameday/set?*", () => {});  // never answered
+  await open(page, "display/line");
   await sw.click();
   await expect(sw).toHaveAttribute("aria-checked", "false");
   await expect(page.locator("#toast")).toHaveText("Device did not respond (no answer). Try again.", { timeout: 10000 });
@@ -5751,6 +5975,7 @@ test("a setup screen post the panel never answers holds the settings after it fo
   await expect.poll(() => hung(request, "/gameday/set")).toBe(1);
   await page.locator("#wizClose").click();
   await tab(page, "display");
+  await open(page, "display/line");
   await page.locator('.sw[data-set="play"]').click();
   await page.clock.fastForward(ANSWER_MS);
   await expectSet(request, { play: "0" });
@@ -5762,6 +5987,7 @@ for (const { name, open, tap, said } of [
     name: "a banner",
     open: async (page) => {
       await tab(page, "board");
+      await page.locator("#doMsg").click();
       await page.locator("#sayText").fill("Pizza's here!");
     },
     tap: "#sayGo",
@@ -5771,7 +5997,7 @@ for (const { name, open, tap, said } of [
     name: "the FCC information",
     open: async (page) => {
       await tab(page, "device");
-      await page.getByText("FCC information", { exact: true }).click();
+      await page.locator("#row-device-fcc").click();
     },
     tap: "#fccShow",
     said: "FCC information on the panel",
@@ -5780,7 +6006,7 @@ for (const { name, open, tap, said } of [
     name: "a test event",
     open: async (page) => {
       await tab(page, "device");
-      await unfold(page, "#evCard");
+      await page.locator("#row-device-events").click();
     },
     tap: "#evTest",
     said: "Test event sent to Home Assistant",
@@ -5810,17 +6036,16 @@ for (const { name, open, tap, said } of [
 }
 
 // A dropdown keeps the focus once a choice is made.
-for (const { id, on, card, state, was, pick, sent } of [
-  { id: "#celebrate", on: "display", state: { celebrate: 2 }, was: "2", pick: "0", sent: { celebrate: "0" } },
-  { id: "#afterGame", on: "display", state: { after: "scoreboard" }, was: "scoreboard", pick: "clock", sent: { after: "clock" } },
-  { id: "#evPregame", on: "device", card: "#evCard", state: { pregame: 15 }, was: "15", pick: "30", sent: { pregame: "30" } },
-  { id: "#rotate", on: "teams", state: { mode: 5, rotate: 1, rotsec: 60 }, was: "60", pick: "5", sent: { rotsec: "5" } },
+for (const { id, at, state, was, pick, sent } of [
+  { id: "#celebrate", at: "display/celebrations", state: { celebrate: 2 }, was: "2", pick: "0", sent: { celebrate: "0" } },
+  { id: "#afterGame", at: "display/after", state: { after: "scoreboard" }, was: "scoreboard", pick: "clock", sent: { after: "clock" } },
+  { id: "#evPregame", at: "device/events", state: { pregame: 15 }, was: "15", pick: "30", sent: { pregame: "30" } },
+  { id: "#rotate", at: "teams/live", state: { mode: 5, rotate: 1, rotsec: 60 }, was: "60", pick: "5", sent: { rotsec: "5" } },
 ]) {
   test(`${id}: a choice the panel never got goes back, and the same one again is sent`, async ({ page, request }) => {
     await reset(request, state, ["set"]);
     await page.goto("/");
-    await tab(page, on);
-    if (card) await unfold(page, card);
+    await open(page, at);
     const box = page.locator(id);
     await expect(box).toHaveValue(was);
     const enter = () => choose(box, pick);
@@ -5829,7 +6054,8 @@ for (const { id, on, card, state, was, pick, sent } of [
     await expect(page.locator("#toast")).toHaveText(FAILED);
     expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
     await expect(box).toHaveValue(was);
-    await expect(box).toBeFocused();
+    if (await box.evaluate((b) => b.classList.contains("segged"))) await expect(box.locator("xpath=..").locator(".seg button:focus")).toHaveCount(1);
+    else await expect(box).toBeFocused();
 
     await reset(request, state);
     await enter();
@@ -5855,16 +6081,16 @@ test("Showing and Brightness go back when the panel never got them", async ({ pa
 
 // A slider, a time box and a day box keep the focus after a change, like a
 // dropdown. fill() focuses the box and sends its change.
-for (const { id, on, state, was, pick, sent, shown } of [
-  { id: "#nightLevel", on: "display", state: { night: true, nightscreen: true, nightlevel: 16 }, was: "16", pick: "40", sent: { nightlevel: "40" }, shown: "#nightLevelVal" },
-  { id: "#nightStart", on: "display", state: { night: true }, was: "23:00", pick: "22:30", sent: { nightstart: "22:30" } },
-  { id: "#nightEnd", on: "display", state: { night: true }, was: "07:00", pick: "06:30", sent: { nightend: "06:30" } },
-  { id: "#cddate", on: "display", state: { cdname: "Vacation", cddate: "2027-01-10" }, was: "2027-01-10", pick: "2027-02-14", sent: { cddate: "2027-02-14" } },
+for (const { id, at, state, was, pick, sent, shown } of [
+  { id: "#nightLevel", at: "display/night", state: { night: true, nightscreen: true, nightlevel: 16 }, was: "16", pick: "40", sent: { nightlevel: "40" }, shown: "#nightLevelVal" },
+  { id: "#nightStart", at: "display/night", state: { night: true }, was: "23:00", pick: "22:30", sent: { nightstart: "22:30" } },
+  { id: "#nightEnd", at: "display/night", state: { night: true }, was: "07:00", pick: "06:30", sent: { nightend: "06:30" } },
+  { id: "#cddate", at: "display/countdown", state: { cdname: "Vacation", cddate: "2027-01-10" }, was: "2027-01-10", pick: "2027-02-14", sent: { cddate: "2027-02-14" } },
 ]) {
   test(`${id}: a change the panel never got goes back, and the same one again is sent`, async ({ page, request }) => {
     await reset(request, state, ["set"]);
     await page.goto("/");
-    await tab(page, on);
+    await open(page, at);
     const box = page.locator(id);
     await expect(box).toHaveValue(was);
     await toastLog(page);
@@ -5894,6 +6120,7 @@ test("a fighter, team or golfer follow the panel never got isn't called done", a
   await page.goto("/");
   await tab(page, "teams");
   await toastLog(page);
+  await open(page, "teams/ufc");
   await page.locator("#ufcQ").fill("adesanya");
   const fighter = page.locator("#ufcFound .tile");
   await fighter.click();
@@ -5901,6 +6128,7 @@ test("a fighter, team or golfer follow the panel never got isn't called done", a
   expect(await page.evaluate(() => window.toastLog)).toEqual([FAILED]);
   await expect(fighter).toHaveAttribute("aria-pressed", "false");
 
+  await open(page, "teams/favorites");
   await page.locator("#favAdd").click();
   await page.locator(".tabs button", { hasText: "NFL" }).click();
   const gb = page.locator("#tiles .tile", { hasText: "Green Bay Packers" });
@@ -5926,6 +6154,7 @@ test("a fighter, team or golfer follow the panel never got isn't called done", a
   await gb.click();
   await expect(page.locator("#toast")).toHaveText("Added the Green Bay Packers");
   await page.locator("#close").click();
+  await open(page, "teams/ufc");
   await fighter.click();
   await expectSet(request, { ufcfighters: "4285679:Israel Adesanya" });
   await expect(page.locator("#toast")).toHaveText("Following Israel Adesanya");
@@ -5937,43 +6166,42 @@ test("a fighter, team or golfer follow the panel never got isn't called done", a
 const OLD_CARDS = { cards: null };  // firmware from before the Between games list
 const ALL_SPORTS = { favs: [] };  // no team yet: every sport's switch shows
 const SWITCHES = {
-  today: { tab: "teams" },
-  jump: { tab: "teams" },
-  banner: { tab: "teams" },
-  best: { tab: "teams" },
-  favtake: { tab: "teams" },
-  night: { tab: "display" },
-  nightscreen: { tab: "display", state: { night: true } },
-  wake: { tab: "display" },
-  holidayfx: { tab: "display", state: { after: "effects" } },
-  takeover: { tab: "board", page: "Weather", state: { town: "Coppell" } },
-  fliss: { tab: "board", page: "Flights", state: { town: "75019", wxon: true, wx: { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: 0, wait_s: 0 } } },
-  down: { tab: "display" },
-  count: { tab: "display", state: ALL_SPORTS },
-  match: { tab: "display", state: ALL_SPORTS },
-  play: { tab: "display" },
-  odds: { tab: "display" },
-  leaders: { tab: "display" },
-  scores: { tab: "display" },
-  field: { tab: "display" },
-  winbar: { tab: "display" },
-  opp: { tab: "display" },
-  bigplays: { tab: "display" },
-  countdown: { tab: "display", state: OLD_CARDS },
-  gameleaders: { tab: "display", state: OLD_CARDS },
-  top25: { tab: "display", state: OLD_CARDS },
-  news: { tab: "display", state: OLD_CARDS },
-  wxon: { tab: "display", state: OLD_CARDS },
-  f1moments: { tab: "teams" },
-  golfmoments: { tab: "teams" },
-  autoupd: { tab: "device" },
-  beta: { tab: "device" },
-  bootaddr: { tab: "device", unfold: "#setupCard" },
+  today: { at: "teams/play" },
+  jump: { at: "teams/two" },
+  banner: { at: "teams/two" },
+  best: { at: "teams/live" },
+  favtake: { at: "teams/live" },
+  wake: { at: "display/wake" },
+  holidayfx: { at: "display/after", state: { after: "effects" } },
+  takeover: { at: "teams/play", state: { town: "Coppell" } },
+  fliss: { at: "display/flights", state: { town: "75019", wxon: true, wx: { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: 0, wait_s: 0 } } },
+  down: { at: "display/line" },
+  count: { at: "display/line", state: ALL_SPORTS },
+  match: { at: "display/line", state: ALL_SPORTS },
+  play: { at: "display/line" },
+  odds: { at: "display/line" },
+  leaders: { at: "display/line" },
+  scores: { at: "display/line" },
+  field: { at: "display/field" },
+  winbar: { at: "display/field" },
+  opp: { at: "display/celebrations" },
+  bigplays: { at: "display/celebrations" },
+  countdown: { at: "display/turns", state: OLD_CARDS },
+  gameleaders: { at: "display/turns", state: OLD_CARDS },
+  top25: { at: "display/turns", state: OLD_CARDS },
+  news: { at: "display/turns", state: OLD_CARDS },
+  wxon: { at: "display/weather", state: OLD_CARDS },
+  f1moments: { at: "teams/f1" },
+  golfmoments: { at: "teams/golf" },
+  autoupd: { at: "device/updates" },
+  beta: { at: "device/updates" },
+  bootaddr: { at: "device/name" },
 };
 
 test("every on/off switch on the page has a row in the switch table", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
+  await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   const keys = await page.locator(".sw[data-set]").evaluateAll((ns) => ns.map((n) => n.dataset.set));
   expect(keys.length).toBeGreaterThan(0);
@@ -5984,12 +6212,9 @@ test("every on/off switch on the page has a row in the switch table", async ({ p
 for (const [key, row] of Object.entries(SWITCHES)) {
   test(`switch ${key}: a tap posts the other value, a second tap posts it back`, async ({ page, request }) => {
     await reset(request, row.state);
-    if (row.page) await request.post("/select/Select%20Page/set?option=" + encodeURIComponent(row.page));
     await page.goto("/");
-    await tab(page, row.tab);
-    if (row.unfold) await unfold(page, row.unfold);
-    // The tab's own copy: a page's switch is under Showing on Home too
-    const sw = page.locator(`.pane:not([hidden]) .sw[data-set="${key}"]`);
+    await open(page, row.at);
+    const sw = page.locator(`.sw[data-set="${key}"]`);
     await expect(sw).toBeVisible();
     const was = (await deviceState(request))[key];
     expect(typeof was, `/gameday/state ${key}`).toBe("boolean");
@@ -6018,9 +6243,11 @@ test("flights: no card or After the game choice on firmware without the Flights 
   await reset(request, { flrad: null, flface: null, fllook: null, flrare: null, flkind: null, flrx: null, flkey_set: null, fl: null });
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#flCard")).toBeHidden();
   await tab(page, "display");
+  await open(page, "display/after");
   await expect(page.locator('#afterGame option[value="flights"]')).toBeDisabled();
   await expect(page.locator('#afterGame option[value="flights"]')).toHaveJSProperty("hidden", true);
 });
@@ -6029,6 +6256,7 @@ test("weather page: no After the game choice on firmware without it", async ({ p
   await reset(request, { wxpage: null });
   await page.goto("/");
   await tab(page, "display");
+  await open(page, "display/after");
   await expect(page.locator('#afterGame option[value="flights"]')).toBeEnabled();
   await expect(page.locator('#afterGame option[value="weather"]')).toBeDisabled();
   await expect(page.locator('#afterGame option[value="weather"]')).toHaveJSProperty("hidden", true);
@@ -6037,14 +6265,12 @@ test("weather page: no After the game choice on firmware without it", async ({ p
 test("weather page: picked with no town, Home asks for one right there", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
+  await open(page, "display/after");
   await expect(page.locator('#afterGame option[value="weather"]')).toHaveJSProperty("hidden", false);
   await pickPage(page, "Weather");
-  await expect(page.locator("#wxpCtls")).toBeVisible();
-  await expect(page.locator("#flCtls")).toBeHidden();
   const ask = page.locator("#ptAsk");
   await expect(ask).toBeVisible();
   await expect(ask.locator("b")).toHaveText("Where's the panel?");
-  await expect(page.locator("#wxpSet")).toBeHidden();
   await expect(page.locator("#pageStatus")).toHaveText("Weather · waiting for your town");
   // Enter with an empty box posts nothing
   await page.locator("#ptTown").press("Enter");
@@ -6056,6 +6282,7 @@ test("weather page: picked with no town, Home asks for one right there", async (
   await expect(page.locator("#ptPlace small")).toHaveText("The same town as Flights and your home teams.");
   await expect(page.locator("#pageStatus")).toHaveText(/^Weather · Coppell, Texas · 71°F and cloudy · updated/);
   // Its settings, as chips, post as they're tapped
+  await open(page, "display/weather");
   await expect(page.locator("#wxpSet")).toBeVisible();
   // The looks as pictures of the panel, Take turns showing them in turn
   const looks = page.locator("#wxpLookChips .looktile");
@@ -6074,6 +6301,7 @@ test("weather page: picked with no town, Home asks for one right there", async (
   await page.locator("#wxpLineChips .chip", { hasText: "Sunset" }).click();
   await expectSet(request, { wxline: "5" });
   // Change opens the box with the town in it
+  await tab(page, "board");
   await page.locator("#ptChange").click();
   await expect(ask).toBeVisible();
   await expect(page.locator("#ptTown")).toHaveValue("75019");
@@ -6122,10 +6350,13 @@ test("weather page: the town the panel guessed asks whether it's right", async (
   await expect(guess.locator("b")).toHaveText("Is this your town? Coppell, Texas");
   await expect(page.locator("#ptPlace")).toBeHidden();
   // Weather is already up with it: its settings show
+  await open(page, "display/weather");
   await expect(page.locator("#wxpSet")).toBeVisible();
+  await tab(page, "board");
   await guess.getByRole("button", { name: "Yes" }).click();
   await expectSet(request, { town: "75019" });
   await expect(guess).toBeHidden();
+  await tab(page, "board");
   await expect(page.locator("#ptPlace b")).toHaveText("Weather for Coppell, Texas");
   await expect.poll(async () => (await deviceState(request)).townguess).toBeUndefined();
   // Change, on a guess, opens the box instead
@@ -6182,7 +6413,9 @@ test("weather page: a town typed under Showing stays through the next read until
     await page.locator("#ptTown").blur();
     await request.post("/gameday/set", { form: { wxunit: "2" } });
     await push(request);
+    await open(page, "display/weather");
     await expect(page.locator("#wxpUnitChips .chip.on")).toHaveText("°C");
+    await tab(page, "board");
     await expect(page.locator("#ptTown")).toHaveValue(town);
   };
   // No town yet
@@ -6211,10 +6444,12 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   await expect(page.locator("#ptPlace small")).toHaveText("The same town as Weather and your home teams.");
   const looks = page.locator("#flLookChips .looktile");
   await expect(looks).toHaveText(["Radar", "Out the window", "Flight board", "The trip", "Take turns"]);
+  await open(page, "display/flights");
   await looks.nth(2).click();
   await expectSet(request, { fllook: "3" });
   await looks.nth(3).click();
   await expectSet(request, { fllook: "4" });
+  await open(page, "display/flights");
   await expect(page.locator("#flLookChips .looktile.on")).toHaveText("The trip");
   // Take turns shows all four pictures in turn
   await expect(looks.nth(4).locator("img")).toHaveAttribute("data-pics", /^(\S+ ){3}\S+$/);
@@ -6257,7 +6492,7 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   // A panel from before rare planes: no rows for them
   await reset(request, Object.assign({ flrare: null, flkind: null }, flTown));
   await page.reload();
-  await pickPage(page, "Flights");
+  await open(page, "display/flights");
   await expect(page.locator("#flRadChips")).toBeVisible();
   await expect(page.locator("#flRareChips")).toBeHidden();
   await expect(page.locator("#flKindChips")).toBeHidden();
@@ -6266,6 +6501,7 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   await page.reload();
   await pickPage(page, "Flights");
   await expect(page.getByRole("button", { name: "Show planes" })).toBeVisible();
+  await tab(page, "board");
   await expect(page.locator("#pageStatus")).toHaveText("Flights · waiting for your town");
 });
 
@@ -6273,40 +6509,28 @@ test("flights page: firmware without the empty sky and Space Station settings sh
   await reset(request, Object.assign({ flempty: null, fliss: null }, flTown));
   await page.goto("/");
   await pickPage(page, "Flights");
+  await open(page, "display/flights");
   await expect(page.locator("#flRadChips .chip.on")).toHaveText("10 mi");
   await expect(page.locator("#flEmptyChips")).toBeHidden();
   await expect(page.locator("#flEmptySub")).toBeHidden();
   await expect(page.locator("#flIssRow")).toBeHidden();
 });
 
-test("flights: Within and Look post, in the weather's units, and the card says where home is", async ({ page, request }) => {
+test("flights: Within posts in the weather's units, and the page says where home is", async ({ page, request }) => {
   await reset(request, flTown);
   await page.goto("/");
-  await tab(page, "display");
-  const card = page.locator("#flCard");
-  await expect(card).toBeVisible();
+  await open(page, "display/flights");
   await expect(page.locator("#flHome")).toHaveText("Planes near Coppell, Texas");
   await expect(page.locator("#flTown")).toBeHidden();
-  const within = card.getByRole("combobox", { name: "Within" });
-  await expect(within.locator("option")).toHaveText(["5 mi", "10 mi", "15 mi", "25 mi", "50 mi"]);
-  await expect(within).toHaveValue("1");
-  await within.selectOption({ label: "25 mi" });
-  await expectSet(request, { flrad: "3" });
-  await expect(within).toHaveValue("3");
-  await expect(card.getByRole("combobox", { name: /^Facing/ })).toHaveCount(0);
-  const look = card.getByRole("combobox", { name: /^Look/ });
-  await expect(look).toHaveValue("0");
-  await expect(look.locator("option")).toHaveText(["Take turns", "Radar", "Out the window", "Flight board", "The trip"]);
-  await look.selectOption({ label: "Flight board" });
-  await expectSet(request, { fllook: "3" });
-  await expect.poll(async () => (await deviceState(request)).fllook).toBe(3);
+  await expect(page.getByRole("combobox", { name: /^Facing/ })).toHaveCount(0);
+  const within = page.locator("#flRadChips .chip");
+  await expect(within).toHaveText(["5 mi", "10 mi", "15 mi", "25 mi", "50 mi"]);
 
   // Celsius: the same steps in kilometers.
   await reset(request, Object.assign({ wxunit: 2, flrad: 3 }, flTown));
   await page.reload();
-  await tab(page, "display");
-  await expect(within.locator("option")).toHaveText(["10 km", "15 km", "25 km", "40 km", "80 km"]);
-  await expect(within).toHaveValue("3");
+  await expect(within).toHaveText(["10 km", "15 km", "25 km", "40 km", "80 km"]);
+  await expect(page.locator("#flRadChips .chip.on")).toHaveText("40 km");
 });
 
 test("flights: with no town the card points to Weather", async ({ page, request }) => {
@@ -6315,11 +6539,10 @@ test("flights: with no town the card points to Weather", async ({ page, request 
   await tab(page, "display");
   await expect(page.locator("#flHome")).toBeHidden();
   const go = page.getByRole("button", { name: "Set your town in Weather first" });
+  await open(page, "display/flights");
   await expect(go).toBeVisible();
-  // The Weather card is off, so the sheet that adds it opens on Display.
   await go.click();
-  await expect(page.locator("#pane-display")).toBeVisible();
-  await expect(page.locator(".lsheet").getByRole("button", { name: "Add Weather" })).toBeVisible();
+  await expect(page.locator("#town")).toBeFocused();
 });
 
 test("a town typed and not looked up yet outlasts a setting changed beside it and a failed look up", async ({ page, request }) => {
@@ -6327,10 +6550,10 @@ test("a town typed and not looked up yet outlasts a setting changed beside it an
   await page.goto("/");
   await tab(page, "display");
   const town = page.locator("#town");
-  await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
+  await open(page, "display/weather");
   await expect(town).toHaveValue("Coppell");
   await town.fill("Dallas");
-  await choose(page.locator("#wxUnit"), "2");
+  await page.locator("#wxpUnitChips .chip", { hasText: "°C" }).click();
   await expectSet(request, { wxunit: "2" });
   await expect(town).toHaveValue("Dallas");
 
@@ -6353,9 +6576,11 @@ test("flights: a receiver address typed and not saved yet outlasts a setting cha
   await page.goto("/");
   await tab(page, "display");
   const rx = page.locator("#flRx");
+  await open(page, "display/flights");
   await rx.fill("192.168.1.50");
-  await choose(page.locator("#flLook"), "3");
-  await expectSet(request, { fllook: "3" });
+  await open(page, "display/flights");
+  await page.locator("#flLookChips .looktile").nth(3).click();
+  await expectSet(request, { fllook: "4" });
   await expect(rx).toHaveValue("192.168.1.50");
 
   await reset(request, flTown, ["set"]);
@@ -6377,7 +6602,9 @@ test("flights: the receiver address saves and clears, and one with a space stays
   await tab(page, "display");
   const rx = page.getByRole("textbox", { name: /^ADS-B receiver/ });
   await expect(page.locator("#flRxClear")).toBeHidden();
+  await open(page, "display/flights");
   await rx.fill("192.168.1.50 ");
+  await open(page, "display/flights");
   await page.locator("#flRxSave").click();
   await expectSet(request, { flrx: "192.168.1.50" });
   await expect(page.locator("#flRxClear")).toBeVisible();
@@ -6397,7 +6624,9 @@ test("flights: the adsb.lol key saves and clears and is never shown", async ({ p
   const key = page.locator("#flKey");
   await expect(key).toHaveAttribute("type", "password");
   await expect(page.locator("#flKeySet")).toBeHidden();
+  await open(page, "display/flights");
   await key.fill("ab12-secret-key");
+  await open(page, "display/flights");
   await page.locator("#flKeySave").click();
   await expectSet(request, { flkey: "ab12-secret-key" });
   // The box empties at once and the card says only that a key is saved.
@@ -6412,6 +6641,7 @@ test("flights: the adsb.lol key saves and clears and is never shown", async ({ p
   // A reload shows the same, with nothing in the box.
   await page.reload();
   await tab(page, "display");
+  await open(page, "display/flights");
   await expect(page.locator("#flKeySet")).toBeVisible();
   await expect(page.locator("#flKeyNew")).toBeHidden();
   expect(await page.content()).not.toContain("ab12-secret-key");
@@ -6432,9 +6662,11 @@ test("flights: the status line says what the page is doing", async ({ page, requ
   // Up under Showing: the mock's first read, said under Showing too.
   await tab(page, "board");
   await pickPage(page, "Flights");
+  await open(page, "display/flights");
   await expect(page.locator("#flCtls")).toBeVisible();
+  await tab(page, "board");
   await expect(page.locator("#pageStatus")).toHaveText("Flights · 8 planes nearby, from adsb.lol, read 20 s ago · near Coppell, Texas");
-  await page.locator("#flGo").click();
+  await open(page, "display/flights");
   await expect(page.locator("#flCard")).toBeVisible();
   await expect(status).toHaveText("8 planes nearby, from adsb.lol, read 20 s ago");
 });
@@ -6471,6 +6703,7 @@ test("flights: the credit line and its links are always on the card", async ({ p
     ["Share your receiver", "https://www.adsb.lol/docs/get-started/introduction"],
     ["Request a free key", "https://www.adsb.lol/request"]]) {
     const a = card.getByRole("link", { name });
+    await open(page, "display/flights");
     await expect(a).toHaveAttribute("href", href);
     await expect(a).toHaveAttribute("target", "_blank");
     await expect(a).toHaveAttribute("rel", "noopener");
@@ -6482,6 +6715,7 @@ test("golf page: no card on firmware without the golf page", async ({ page, requ
   await reset(request, { golfscenes: null, golfpage: null });
   await page.goto("/");
   await tab(page, "teams");
+  await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#golfpCard")).toBeHidden();
 });
@@ -6491,6 +6725,7 @@ test("golf page: scene switches post the scenes in the panel's order and keep on
   await page.goto("/");
   await tab(page, "teams");
   const card = page.locator("#golfpCard");
+  await open(page, "teams/golf");
   await expect(card).toBeVisible();
   const sw = (name) => card.getByRole("switch", { name, exact: true });
   await expect(sw("Leaderboard")).toHaveAttribute("aria-checked", "false");
@@ -6527,6 +6762,7 @@ test("f1: no card on firmware without the F1 page", async ({ page, request }) =>
   await reset(request, { f1scenes: null, f1moments: null, f1driver: null, f1: null });
   await page.goto("/");
   await tab(page, "teams");
+  await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await expect(page.locator("#f1Card")).toBeHidden();
 });
@@ -6536,6 +6772,7 @@ test("f1: scene switches post the scenes in the panel's order and keep one on", 
   await page.goto("/");
   await tab(page, "teams");
   const card = page.locator("#f1Card");
+  await open(page, "teams/f1");
   await expect(card).toBeVisible();
   const sw = (name) => card.getByRole("switch", { name, exact: true });
   await expect(sw("Track map")).toHaveAttribute("aria-checked", "true");
@@ -6568,6 +6805,7 @@ test("f1: a bigger screen has Look in place of the scene switches", async ({ pag
   await tab(page, "teams");
   const card = page.locator("#f1Card");
   const sw = (name) => card.getByRole("switch", { name, exact: true });
+  await open(page, "teams/f1");
   await expect(sw("Track map")).toBeVisible();
   await expect(page.locator("#f1LookRow")).toBeHidden();
   // 128x128: Look, which posts its number, and Moments stays
@@ -6575,13 +6813,14 @@ test("f1: a bigger screen has Look in place of the scene switches", async ({ pag
   await page.reload();
   await tab(page, "teams");
   const look = page.locator("#f1Look");
-  await expect(look).toBeVisible();
+  await open(page, "teams/f1");
+  await expect(page.locator("#f1LookRow")).toBeVisible();
   await expect(look).toHaveValue("0");
   await expect(sw("Track map")).toBeHidden();
   await expect(sw("Your driver")).toBeHidden();
   await expect(sw("Moments")).toBeVisible();
   await expect(card).toContainText("During races and sprints");
-  await look.selectOption("2");
+  await choose(look, "2");
   await expectSet(request, { f1look: "2" });
   await expect.poll(async () => (await deviceState(request)).f1look).toBe(2);
   // 256x64 as well
@@ -6595,7 +6834,7 @@ test("f1: a bigger screen has Look in place of the scene switches", async ({ pag
 test("f1: Follow lists the weekend's drivers and keeps one that isn't listed", async ({ page, request }) => {
   await reset(request, { f1driver: "BOT", f1: f1Doc({ gp: "QATAR GRAND PRIX", drivers: ["VER", "NOR", "ANT"] }) });
   await page.goto("/");
-  await tab(page, "teams");
+  await open(page, "teams/f1");
   const follow = page.locator("#f1Driver");
   await expect(follow.locator("option")).toHaveText(["Nobody", "BOT", "ANT", "NOR", "VER"]);
   await expect(follow).toHaveValue("BOT");
@@ -6615,6 +6854,7 @@ test("f1: the status line says what the page is doing", async ({ page, request }
   await request.post("/_sportup?s=f1");
   await page.reload();
   await tab(page, "teams");
+  await open(page, "teams/f1");
   await expect(page.locator("#f1Card")).toBeVisible();
   await expect(status).toHaveText("QATAR GRAND PRIX, race, lap 34, read 4 s ago");
 });
@@ -6650,6 +6890,7 @@ test("ufc page: up on the Scoreboard, the UFC card says what it is doing", async
   await tab(page, "teams");
   expect((await deviceState(request)).ufc.on).toBe(true);
   // The mock's recorded main event, round 3 with 2:17 left
+  await open(page, "teams/ufc");
   await expect(page.locator("#ufcStatus")).toHaveText("UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago");
   const cases = [
     [ufcDoc({ on: true, fails: 3 }), "No fight data right now, trying again"],
@@ -6674,6 +6915,7 @@ test("ufc page: up on the Scoreboard, the UFC card says what it is doing", async
     await request.post("/_sportup?s=ufc");
     await page.goto("/");
     await tab(page, "teams");
+    await open(page, "teams/ufc");
     await expect(page.locator("#ufcStatus")).toHaveText(words);
   }
   // Off the Scoreboard's turn it doesn't read
@@ -6721,10 +6963,10 @@ test("ufc settings: fight cards, and fighters found by name", async ({ page, req
     ] } });
   });
   await page.goto("/");
-  await tab(page, "teams");
-  const cards = page.getByRole("combobox", { name: "Fight cards" });
+  await open(page, "teams/ufc");
+  const cards = page.locator("#ufcCards");
   await expect(cards).toHaveValue("main");
-  await cards.selectOption("Off");
+  await choose(cards, { label: "Off" });
   await expectSet(request, { ufccards: "off" });
   expect((await deviceState(request)).ufccards).toBe("off");
 
@@ -6739,6 +6981,7 @@ test("ufc settings: fight cards, and fighters found by name", async ({ page, req
   await expect(tiles.nth(1)).toHaveAttribute("aria-pressed", "true");
   await expect(tiles.nth(0)).toHaveAttribute("aria-pressed", "false");
   await q.fill("nobody");
+  await open(page, "teams/ufc");
   await expect(page.locator("#ufcFound")).toHaveText("No fighter matches");
   // A full page from ESPN: the 25 show, and it says to type more
   await q.fill("silva");
@@ -6758,6 +7001,7 @@ test("ufc settings: fight cards, and fighters found by name", async ({ page, req
   await page.reload();
   await tab(page, "teams");
   await expect(cards).toHaveValue("off");
+  await open(page, "teams/ufc");
   await expect(page.locator("#ufcMine .ctl")).toHaveText(/Bruno Silva/);
   await page.getByRole("button", { name: "Stop following Bruno Silva" }).click();
   await expectSet(request, { ufcfighters: "" });
@@ -6771,6 +7015,7 @@ test("ufc settings: a ninth fighter is turned away, and older firmware has no ca
     route.fulfill({ json: { items: [{ id: "4285679", displayName: "Israel Adesanya", sport: "mma" }] } }));
   await page.goto("/");
   await tab(page, "teams");
+  await open(page, "teams/ufc");
   await expect(page.locator("#ufcMine .ctl")).toHaveCount(8);
   await page.locator("#ufcQ").fill("adesanya");
   await page.locator("#ufcFound .tile").click();
@@ -6780,6 +7025,7 @@ test("ufc settings: a ninth fighter is turned away, and older firmware has no ca
   await reset(request, { ufccards: null });
   await page.reload();
   await tab(page, "teams");
+  await open(page, "teams/golf");
   await expect(page.locator("#golfpCard")).toBeVisible();
   await expect(page.locator("#ufcCard")).toBeHidden();
 });
@@ -6788,6 +7034,7 @@ test("ufc settings: a ninth fighter is turned away, and older firmware has no ca
 const HUB = "https://ideas.gameday-scoreboard.com/v1/";
 const ABOUT = [{ key: "bigplays", name: "Big plays" }, { key: "new", name: "Something new" }, { key: "unsure", name: "Not sure" }];
 // The hub open, its About list, and every idea posted to it (answered by `answer`).
+const openIdea = async (page) => { await tab(page, "device"); await page.locator("#row-device-idea").click(); };
 const hubOpen = async (page, answer = (route) => route.fulfill({ json: { ok: true, id: "id1" } })) => {
   const posted = [];
   await page.route(HUB + "status", (route) => route.fulfill({ json: { open: true } }));
@@ -6811,32 +7058,31 @@ test("Help shape Game Day stays hidden while the hub doesn't answer or is closed
     await sleep(300);
   };
   // The fixture answers every outside address with a 404.
-  await asked(() => page.goto("/"));
-  await expect(page.locator("#ideasLink")).toBeHidden();
+  await asked(() => page.goto("/#device"));
+  await expect(page.locator("#row-device-idea")).toBeHidden();
 
   await page.route(HUB + "status", (route) => route.fulfill({ json: { open: false } }));
   await asked(() => page.reload());
-  await expect(page.locator("#ideasLink")).toBeHidden();
+  await expect(page.locator("#row-device-idea")).toBeHidden();
 
   // A network failure, not a reply.
   await page.unroute(HUB + "status");
   await page.route(HUB + "status", (route) => route.abort());
   await asked(() => page.reload());
-  await expect(page.locator("#ideasLink")).toBeHidden();
+  await expect(page.locator("#row-device-idea")).toBeHidden();
 
   // And open: the same page shows it, so the checks above could have failed.
   await page.unroute(HUB + "status");
   await page.route(HUB + "status", (route) => route.fulfill({ json: { open: true } }));
   await asked(() => page.reload());
-  await expect(page.locator("#ideasLink")).toBeVisible();
+  await expect(page.locator("#row-device-idea")).toBeVisible();
 });
 
 test("Help shape Game Day sends an idea with the panel details ticked by default", async ({ page, request }) => {
   await reset(request);
   const posted = await hubOpen(page);
   await page.goto("/");
-  await expect(page.locator("#ideasLink a")).toHaveText("Help shape Game Day: suggest an idea");
-  await page.locator("#ideasLink a").click();
+  await openIdea(page);
   const box = page.locator("#ideasModal");
   await expect(box).toBeVisible();
   await expect(box.locator("h2")).toHaveText("Help shape Game Day");
@@ -6865,7 +7111,7 @@ test("Help shape Game Day sends About, email and the invite, and no details when
   await reset(request);
   const posted = await hubOpen(page);
   await page.goto("/");
-  await page.locator("#ideasLink a").click();
+  await openIdea(page);
   await page.locator("#ideaText").fill("Golf on the panel");
   await page.locator("#ideaAbout").selectOption("new");
   await page.locator("#ideaEmail").fill("fan@example.com");
@@ -6883,7 +7129,7 @@ test("Help shape Game Day keeps the words when the hub doesn't answer, and shows
   const posted = await hubOpen(page, (route) => mode === "down" ? route.abort()
     : route.fulfill({ status: 429, json: { ok: false, error: "Too many ideas from here today. Try again tomorrow." } }));
   await page.goto("/");
-  await page.locator("#ideasLink a").click();
+  await openIdea(page);
   // Nothing written: nothing sent.
   await page.locator("#ideaSend").click();
   await expect(page.locator("#ideaMsg")).toHaveText("Write your idea first.");
@@ -6904,7 +7150,7 @@ test("Help shape Game Day keeps the words when the hub doesn't answer, and shows
   await page.locator("#ideaCancel").click();
   await expect(page.locator("#ideasModal")).toBeHidden();
   await page.reload();
-  await page.locator("#ideasLink a").click();
+  await openIdea(page);
   await expect(page.locator("#ideaText")).toHaveValue("A countdown to opening day");
 });
 
@@ -6916,7 +7162,7 @@ test("Help shape Game Day sends what its details line says, when the panel's sta
   const held = new Promise((r) => { release = r; });
   await page.route("**/gameday/state*", async (route) => { await held; await route.continue(); });
   await page.goto("/");
-  await page.locator("#ideasLink a").click();
+  await openIdea(page);
   await expect(page.locator("#ideaDetailsList")).toHaveText("Sends that it came from the panel's page. Never your Wi-Fi name or where you are.");
   // Sent now, it's just as the line says: nothing about the panel yet.
   await page.locator("#ideaText").fill("Bigger clock");
@@ -7030,8 +7276,7 @@ test("setup's leagues and night times the panel never got go back to the panel's
   await reset(request, night);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#setupCard");
-  await page.locator("#wizRun").click();
+  await page.locator("#row-device-setup").click();
   await page.getByRole("button", { name: /^Make it yours/ }).click();
   await page.locator("#wizSkip").click();
   await page.getByRole("radio", { name: "College" }).click();
@@ -7058,8 +7303,7 @@ test("setup's Night brightness the panel never got goes back to the panel's", as
   await reset(request, night);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#setupCard");
-  await page.locator("#wizRun").click();
+  await page.locator("#row-device-setup").click();
   await page.getByRole("button", { name: /^Make it yours/ }).click();
   for (let i = 0; i < 3; i++) await page.locator("#wizSkip").click();
   await expect(wizTitle(page)).toHaveText("Brightness");
@@ -7106,6 +7350,7 @@ test("a playlist's hours and Only today's games the panel never got go back to t
   const box = page.locator("#listCtls .plist").nth(0);
   const from = box.getByLabel("from Sundays");
   const fromWas = await from.inputValue();
+  await open(page, "teams/playlists");
   await from.fill("11:00");
   await expect.poll(() => refused.n).toBe(2);
   await expect(page.locator("#toast")).toHaveText(FAILED);
@@ -7127,6 +7372,7 @@ test("an effect playlist's effect the panel never got goes back to the panel's",
   const refused = await refuseSaves(page, request);
   await tab(page, "display");
   const effect = page.locator("#fxCard").getByRole("combobox", { name: "Effect 1 in Party" });
+  await open(page, "display/effects");
   await expect(effect).toHaveValue("Matrix");
   await choose(effect, "Drift");
   await expect.poll(() => refused.n).toBe(2);
@@ -7137,7 +7383,7 @@ test("an effect playlist's effect the panel never got goes back to the panel's",
 test("a remote button the panel never got goes back to the panel's", async ({ page, request }) => {
   await refuseSaves(page, request);
   await tab(page, "device");
-  await unfold(page, "#remoteCard");
+  await open(page, "device/remote");
   const b1 = page.locator("#remoteBtns .rbtn").nth(0).locator("select");
   await expect(b1).toHaveValue("fav");
   await choose(b1, "all");
@@ -7151,6 +7397,7 @@ test("a rare planes chip moves on the tap, before the panel answers", async ({ p
   await reset(request, flTown);
   await page.goto("/");
   await pickPage(page, "Flights");
+  await open(page, "display/flights");
   await expect(page.locator("#flRareChips .chip.on")).toHaveText("On Flights");
   await expect(page.locator("#flKindChips .chip.on")).toHaveText("Notable");
   let answer;
@@ -7178,7 +7425,7 @@ test("a rare planes chip moves on the tap, before the panel answers", async ({ p
 test("After the final shows a time the list doesn't offer as its own choice, in order", async ({ page, request }) => {
   await reset(request, { release: 240 });
   await page.goto("/");
-  await tab(page, "teams");
+  await open(page, "teams/play");
   const release = page.locator("#release");
   await expect(release).toHaveValue("240");
   await expect(release.locator("option:checked")).toHaveText("4 min");
@@ -7187,6 +7434,7 @@ test("After the final shows a time the list doesn't offer as its own choice, in 
   await page.reload();
   await expect(release).toHaveValue("45");
   await expect(release.locator("option")).toHaveText(["30 s", "45 s", "1 min", "2 min", "5 min", "10 min", "15 min", "30 min", "60 min"]);
+  await open(page, "teams/play");
   await release.selectOption("300");
   await expectSet(request, { release: "300" });
 });
@@ -7195,8 +7443,7 @@ test("a setup question whose answer the panel never got goes back to the panel's
   await reset(request, {}, ["set"]);
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#setupCard");
-  await page.locator("#wizRun").click();
+  await page.locator("#row-device-setup").click();
   await page.getByRole("button", { name: /^Make it yours/ }).click();
   for (let i = 0; i < 5; i++) await page.locator("#wizSkip").click();
   await expect(wizTitle(page)).toHaveText("Big moments");
@@ -7222,8 +7469,7 @@ for (const { was, state, cards, pick, sent, says, left } of [
     if (cards) await request.post("/gameday/set?cards=" + encodeURIComponent(cards));
     await page.goto("/");
     await tab(page, "device");
-    await unfold(page, "#setupCard");
-    await page.locator("#wizRun").click();
+    await page.locator("#row-device-setup").click();
     await page.getByRole("button", { name: /^Quick start/ }).click();
     for (let i = 0; i < 2; i++) await page.locator("#wizSkip").click();
     await page.getByRole("radio", { name: new RegExp("^" + pick) }).click();
@@ -7241,8 +7487,7 @@ test("setup run again on Clock and scores: going past it to My teams still bring
   await request.post("/gameday/set?cards=clock:1,next:0");
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#setupCard");
-  await page.locator("#wizRun").click();
+  await page.locator("#row-device-setup").click();
   await page.getByRole("button", { name: /^Quick start/ }).click();
   for (let i = 0; i < 2; i++) await page.locator("#wizSkip").click();
   await page.getByRole("radio", { name: /^Clock and scores/ }).click();
@@ -7256,8 +7501,7 @@ test("setup run again: the setup the panel already has leaves the cards picked o
   await request.post("/gameday/set?cards=clock:1,next:0");
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#setupCard");
-  await page.locator("#wizRun").click();
+  await page.locator("#row-device-setup").click();
   await page.getByRole("button", { name: /^Quick start/ }).click();
   for (let i = 0; i < 2; i++) await page.locator("#wizSkip").click();
   await page.getByRole("radio", { name: /^Every game/ }).click();
@@ -7291,8 +7535,7 @@ test("setup opens by itself on a panel not set up yet, and from Run setup after 
   await expect(page.locator("#modes button.on")).toHaveText(/^Favorite teams/);
   await expect(page.locator("#wiz")).toBeHidden();
   await tab(page, "device");
-  await unfold(page, "#setupCard");
-  await page.locator("#wizRun").click();
+  await page.locator("#row-device-setup").click();
   await expect(wizTitle(page)).toHaveText("Let's set up your scoreboard");
   await page.locator("#wizClose").click();
   await expect(page.locator("#wiz")).toBeHidden();
@@ -7708,8 +7951,7 @@ test("setup run again shows the panel's name filled in and Skip keeps it", async
   await reset(request, { nick: "Office" });
   await page.goto("/");
   await tab(page, "device");
-  await unfold(page, "#setupCard");
-  await page.locator("#wizRun").click();
+  await page.locator("#row-device-setup").click();
   await page.getByRole("button", { name: /^Make it yours/ }).click();
   await expect(wizTitle(page)).toHaveText("Where is this scoreboard?");
   await expect(page.locator("#wizNick")).toHaveValue("Office");
@@ -7737,6 +7979,7 @@ test("the Settings nickname box keeps to the panel's 32 bytes too", async ({ pag
   await reset(request);
   await page.goto("/");
   await tab(page, "device");
+  await open(page, "device/name");
   await page.locator("#nick").fill("ü".repeat(17) + "x");
   await expect(page.locator("#nick")).toHaveValue("ü".repeat(16));
   await page.locator("#nick").press("Enter");
@@ -7869,26 +8112,22 @@ test("on firmware from before You're all set, the payoff plays a celebration for
   expect(await celebs()).toEqual([]);
 });
 
-test("games take over: its switch on Weather and Flights, and the page that comes back while a game has the panel", async ({ page, request }) => {
+test("games take over: its switch, and the page that comes back while a game has the panel", async ({ page, request }) => {
   await reset(request, { town: "Coppell", wx: { place: "Coppell, Texas", lookup: 200, read: 200, read_s: 30, unit: "F", temp: 60, code: 0 } });
   await page.goto("/");
   const row = page.locator("#takeRow");
-  await expect(row).toBeHidden();  // the Scoreboard
-  await request.post("/select/Select%20Page/set?option=Flights");
+  await open(page, "teams/play");
   await expect(row).toBeVisible();
   const sw = row.locator('.sw[data-set="takeover"]');
   await expect(sw).toHaveAttribute("aria-checked", "true");
   await sw.click();
   await expectSet(request, { takeover: "0" });
   await expect(sw).toHaveAttribute("aria-checked", "false");
-  await request.post("/select/Select%20Page/set?option=Weather");
-  await expect(row).toBeVisible();
-  await request.post("/select/Select%20Page/set?option=Clock");
-  await expect(row).toBeHidden();
   // A game of the owner's took the panel from Flights
   await reset(request, { takeback: "flights" });
-  await page.reload();
+  await page.goto("/");
   const back = page.locator("#takeBack");
+  await tab(page, "board");
   await expect(back).toBeVisible();
   await expect(back).toContainText("Flights comes back after the final.");
   await page.locator("#takeBackNow").click();
@@ -7897,8 +8136,8 @@ test("games take over: its switch on Weather and Flights, and the page that come
   // Firmware from before it: no switch
   await reset(request, { takeover: null, takeback: null });
   await page.reload();
-  await request.post("/select/Select%20Page/set?option=Flights");
-  await expect(page.locator("#pageTown")).toBeVisible();
+  await open(page, "teams/play");
+  await expect(page.locator("#release")).toBeVisible();
   await expect(row).toBeHidden();
 });
 
@@ -7914,8 +8153,8 @@ const keepTap = (page, name) => keeper(page).getByRole("button", { name, exact: 
 test("Keep score: a cornhole game, from picking it to the next one", async ({ page, request }) => {
   await reset(request, {});
   await page.goto("/");
-  await expect(page.locator("#keepCard")).toBeVisible();
-  await page.getByRole("button", { name: "Pick a game" }).click();
+  await expect(page.locator("#keepOpen")).toBeVisible();
+  await page.locator("#keepOpen").click();
   await expect(keeper(page)).toBeVisible();
   await keepTap(page, /^Cornhole/);
   await page.getByLabel("Left side's name").fill("Dad");
@@ -7965,8 +8204,8 @@ test("Keep score: a cornhole game, from picking it to the next one", async ({ pa
   // Back leaves the game on; Home says so, first thing
   await keepTap(page, "Back");
   await expect(keeper(page)).toBeHidden();
-  expect(await page.locator("#pane-board > :first-child").getAttribute("id")).toBe("keepCard");
-  await page.getByRole("button", { name: "Back to your game, 0 to 0" }).click();
+  await expect(page.locator("#keepBar")).toContainText("0 to 0");
+  await page.getByRole("button", { name: "Back to the game" }).click();
   await keepTap(page, "Options");
   await keepTap(page, "Stop keeping score");
   expect((await keepDoc(request)).on).toBe(true);  // asked first
@@ -8002,6 +8241,7 @@ test("Keep score: a name is changed by tapping it, and Start over asks first", a
   await expect(page.locator(".khalf b").first()).toHaveText("4");
   // The phone's own Back closes the scorekeeper and stays on the page
   await keepTap(page, "Back");
+  await tab(page, "board");
   await page.locator("#keepOpen").click();
   await expect(keeper(page)).toBeVisible();
   await page.goBack();
@@ -8080,7 +8320,7 @@ test("Keep score says why the panel refused, and a remote button can start it", 
   await expect(page.locator(".khalf b").first()).toHaveText("0");
   await keepTap(page, "Back");
   await tab(page, "device");
-  await unfold(page, "#remoteCard");
+  await open(page, "device/remote");
   const pick = page.locator("#remoteBtns .rbtn").first().locator("select");
   await choose(pick, "keep");
   await expectSet(request, { remote1: "keep" });
@@ -8088,10 +8328,11 @@ test("Keep score says why the panel refused, and a remote button can start it", 
   await reset(request, { keep: null });
   await page.reload();
   await tab(page, "board");
+  await open(page, "board/message");
   await expect(page.locator("#sayCard")).toBeVisible();
-  await expect(page.locator("#keepCard")).toBeHidden();
+  await expect(page.locator("#keepOpen")).toBeHidden();
   await tab(page, "device");
-  await unfold(page, "#remoteCard");
+  await open(page, "device/remote");
   await expect(page.locator("#remoteBtns .rbtn")).toHaveCount(4);
   await expect(pick.locator('option[value="keep"]')).toHaveCount(0);
 });

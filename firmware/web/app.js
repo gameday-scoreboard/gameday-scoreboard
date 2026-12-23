@@ -320,7 +320,7 @@ const homeColleges = (state) => {
     "display/night": () => (S.night ? clock12(S.nightstart) + " to " + clock12(S.nightend) + (S.nightscreen ? ", dim" : ", dark") : "Off"),
     "display/weather": () => (S.wx && S.wx.place) || S.town || "Needs your town",
     "display/flights": () => (S.fl && !S.fl.place ? "Needs your town" : S.fl ? "Within " + S.fl.radius : ""),
-    "display/effects": () => entValue("Effect") || "",
+    "display/effects": () => entValue("Effect"),
     "device/name": () => S.nick || S.name || "",
     "device/updates": () => (fwWaiting ? "Update ready" : S.version || ""),
     "device/wifi": () => ((netsDoc.networks || []).find((n) => n.connected) || { ssid: "" }).ssid + (S.wifi && S.wifi.weak ? ", weak signal" : ""),
@@ -578,11 +578,11 @@ const homeColleges = (state) => {
           <div class="ctl" id="f1LookRow" hidden><label for="f1Look">Look<small>During races and sprints. The rest of the weekend shows the running order either way.</small></label><select id="f1Look">
             <option value="0">Take turns</option><option value="1">Big track</option><option value="2">Timing tower</option>
           </select></div>
-          <div class="ctl"><label>Track map<small>Every car as a dot in its team's colour, going round the circuit.</small></label><button class="sw" data-f1="track" aria-label="Track map"></button></div>
+          <div class="ctl"><label>Track map<small>Every car as a dot in its team's color, going round the circuit.</small></label><button class="sw" data-f1="track" aria-label="Track map"></button></div>
           <div class="ctl"><label>Gap ribbon<small>The whole field on one line, spaced by the gap to the leader.</small></label><button class="sw" data-f1="ribbon" aria-label="Gap ribbon"></button></div>
           <div class="ctl"><label>Battle cam<small>The closest fight in the top 10, and whether the gap is closing.</small></label><button class="sw" data-f1="battle" aria-label="Battle cam"></button></div>
           <div class="ctl"><label>Your driver<small>Your driver's place and the cars either side, with the gap to each.</small></label><button class="sw" data-f1="driver" aria-label="Your driver"></button></div>
-          <div class="ctl"><label>Moments<small>Lights out, overtakes at the front and the chequered flag with the podium cut in when they happen.</small></label><button class="sw" data-set="f1moments" aria-label="Moments"></button></div>
+          <div class="ctl"><label>Moments<small>Lights out, overtakes at the front and the checkered flag with the podium cut in when they happen.</small></label><button class="sw" data-set="f1moments" aria-label="Moments"></button></div>
           <div class="ctl"><label for="f1Driver">Follow<small id="f1DriverHint">The driver Your driver shows and overtakes are told for.</small></label><select id="f1Driver"></select></div>
           <p class="hint" id="f1Status"></p>
         </div>
@@ -922,7 +922,6 @@ const homeColleges = (state) => {
       </div>
       <div class="card" id="matrixCard">
         <div class="cbody">
-          <p class="hint">Only change this if you built your own panel.</p>
           <div class="panels" id="panels">
             <button class="panelpick" data-cols="2">
               <svg viewBox="0 0 96 48" aria-hidden="true"><rect x="12" y="6" width="72" height="36" rx="3"/></svg>
@@ -2896,7 +2895,7 @@ const homeColleges = (state) => {
   const flEmptyHome = chipRow($("#flEmptyChips"), [[0, "Look farther out"], [1, "Show the weather"], [2, "Show the clock"]],
     () => S.flempty || 0, (v) => setGD({ flempty: v }));
   let flRadHome = null, flRadUnit = "";
-  const flRareHome = chipRow($("#flRareChips"), [[1, "Off"], [0, "On Flights"]], () => S.flrare || 0, (v) => setGD({ flrare: v }));
+  let flRareHome = null, flRareTake;
   const flKindHome = chipRow($("#flKindChips"), [[1, "Military"], [0, "Notable"]], () => S.flkind || 0, (v) => setGD({ flkind: v }));
   // The town: asked for when there is none, or when its lookup found nothing;
   // a guess asks whether it's right; otherwise the place with Change.
@@ -3034,6 +3033,14 @@ const homeColleges = (state) => {
       const rare = S.flrare !== undefined;
       $("#flRareSub").hidden = $("#flRareChips").hidden = !rare;
       $("#flKindSub").hidden = $("#flKindChips").hidden = $("#flRareHint").hidden = !rare || S.flrare === 1;
+      // Firmware that can put a rare plane over any screen says whether it is watching.
+      const take = !!S.fl && S.fl.watch !== undefined;
+      if (take !== flRareTake) {
+        flRareTake = take;
+        flRareHome = chipRow($("#flRareChips"), [[1, "Off"], [0, "On Flights"]].concat(take ? [[2, "Take the panel"]] : []),
+          () => S.flrare || 0, (v) => setGD({ flrare: v }));
+      }
+      $("#flTakeHint").hidden = S.flrare !== 2;
       flRareHome(); flKindHome();
       // Firmware without them leaves them out of its state
       $("#flEmptySub").hidden = $("#flEmptyChips").hidden = S.flempty === undefined;
@@ -3307,7 +3314,8 @@ const homeColleges = (state) => {
   const flWait = (s) => (s < 3600 ? mins(s) + " min" : Math.round(s / 3600) + " h");
   // What the page is doing, for the card and under Showing.
   const flStatus = (f) => {
-    if (!f.on) return "Not reading: Flights isn't on screen";
+    if (!f.on && f.watch) return "Watching for rare planes, from " + (f.src === "receiver" ? "your receiver" : "adsb.lol") + ", read " + flAgo(f.read_s);
+    if (!f.on) return "Not reading: " + (S.flrare === 2 && f.place ? "a game of yours is near or on, or the screen is dark" : "Flights isn't on screen");
     if (!f.place) return "Not reading: set your town in Weather first";
     if (f.err === "limit") return "Paused: adsb.lol's daily limit" + (f.wait_s > 0 ? ", back in " + flWait(f.wait_s) : "");
     if (f.err === "net" || f.err === "http") {
@@ -5217,7 +5225,7 @@ const homeColleges = (state) => {
           : S.after === "effects" ? "Once the final has been up a while, and whenever no game of yours is on, the panel plays the effect set under Display, Effects, until your next game is close."
             : S.after === "flights" ? "Once the final has been up a while, the panel shows the planes near your town until your next game is close."
               : S.after === "weather" ? "Once the final has been up a while, the panel shows the weather for your town until your next game is close."
-                : "The final, then your next game, as before.";
+                : "The final score, then your next game.";
     if (rotOn() && S.after !== "off") $("#afterHint").textContent = "Your rotation is on, so it plays between games in place of this.";
   };
   $("#wakeLead").onchange = () => {

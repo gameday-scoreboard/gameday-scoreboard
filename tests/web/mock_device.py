@@ -2084,7 +2084,7 @@ def apply_set(kv):
             if whole_int(v) and 0 <= int(v) <= 4:
                 STATE["fllook"] = int(v)
         elif k in ("flrare", "flkind"):
-            if whole_int(v) and 0 <= int(v) <= 1:
+            if whole_int(v) and 0 <= int(v) <= (2 if k == "flrare" and "watch" in STATE["fl"] else 1):
                 STATE[k] = int(v)
         elif k == "flempty":
             if whole_int(v) and 0 <= int(v) <= 2:
@@ -2558,7 +2558,7 @@ def import_settings(doc):
             lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "collide": (0, 1),
                       "msgevery": (0, LIMITS["kMsgEveryMax"]), "nightlevel": (1, 255), "celebrate": (0, 2),
                       "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2), "wxline": (0, 5), "wxlook": (0, 3),
-                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 4), "flrare": (0, 1), "flkind": (0, 1), "flempty": (0, 2), "f1look": (0, 2), "gameslook": (0, 2),
+                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 4), "flrare": (0, 2 if "watch" in STATE["fl"] else 1), "flkind": (0, 1), "flempty": (0, 2), "f1look": (0, 2), "gameslook": (0, 2),
                       "list": (0, LIMITS["kListMax"]), "fxlist": (0, LIMITS["kFxListMax"])}.get(k, (None, None))
             if k in ranges:
                 lo, hi = LIMITS[ranges[k][0]], LIMITS[ranges[k][1]]
@@ -3318,6 +3318,10 @@ class Handler(BaseHTTPRequestHandler):
             if body.get("rotation"):
                 STATE.update(rots=body["rotation"], rot=True, rotrow=0, rotgame=False, rothold=False, rotrows=ROT_ROWS)
                 rot_put(1)
+            # Rare planes over any screen, for the page alone: this firmware has no
+            # such setting, so "takeover": true adds the state key that says so.
+            if body.get("takeover"):
+                STATE["fl"]["watch"] = False
             WIZMOTE["mac"] = "7C:DF:A1:00:00:01"
             if "wizmote" in body:
                 wiz = entity("WizMote Status")
