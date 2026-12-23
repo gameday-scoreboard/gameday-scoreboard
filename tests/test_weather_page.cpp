@@ -1426,9 +1426,9 @@ static int kick_reads(int games, int hours) {
     const std::string event = std::to_string(401800000 + g), place = "Town " + std::to_string(g);
     const int64_t kickoff = 1797000000 + g * 3600;
     const uint32_t now = (uint32_t) t * 1000u;
-    switch (kicks.due(event, kickoff, place, now)) {
+    switch (kicks.due(event, kickoff, place, now, 0)) {
       case 3:
-        kicks.put_venue(place, true, 30.0f + g, -90.0f);
+        kicks.put_venue(place, true, 30.0f + g, -90.0f, false);
         reads++;
         break;
       case 4:
@@ -1454,14 +1454,14 @@ static void test_kick_reads() {
   CHECK_EQ(kick_reads(6, 7), 6 * 4);
   // A place Open-Meteo doesn't know isn't asked for again.
   WxKicks k;
-  k.put_venue("Nowhere", false, 0, 0);
-  CHECK_EQ((int) k.due("1", 100, "Nowhere", 5000), 0);
+  k.put_venue("Nowhere", false, 0, 0, false);
+  CHECK_EQ((int) k.due("1", 100, "Nowhere", 5000, 0), 0);
   // A game moved to another hour or place reads again; the old read stays its own.
-  k.put_venue("Town", true, 1, 2);
+  k.put_venue("Town", true, 1, 2, false);
   k.put_slot("1", 100, "Town", WxHour{true, 700, 0, false}, 5000);
-  CHECK_EQ((int) k.due("1", 100, "Town", 6000), 0);
-  CHECK_EQ((int) k.due("1", 200, "Town", 6000), 4);
-  CHECK_EQ((int) k.due("1", 100, "City", 6000), 3);
+  CHECK_EQ((int) k.due("1", 100, "Town", 6000, 0), 0);
+  CHECK_EQ((int) k.due("1", 200, "Town", 6000, 0), 4);
+  CHECK_EQ((int) k.due("1", 100, "City", 6000, 0), 3);
 }
 
 // A forecast at 10:20 AM on kDay with the hours from 10 AM in whole degrees
