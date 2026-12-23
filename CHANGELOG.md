@@ -56,6 +56,7 @@ The panel can show two or four live games at once, your favorites first, with th
 
 ### 🐛 Fixes
 
+- 🖼️ If the panel can't read part of its picture storage once as it starts, it keeps every picture instead of sometimes dropping one for good
 - 🕐 In Indianapolis, Louisville and some smaller US places, opening the device page now sets the panel to your timezone. It used to say your zone wasn't in the list and leave the panel on US Central, an hour off for most
 - ⛈️ When it's storming or raining, the weather says so: the temperature and sky now come from the weather station nearest your town instead of a forecast
 - 🔌 With **Favorites take over** on, a panel back from a power cut during your favorite's game is locked on it again right away. Until its next look for a game, it used to celebrate the other team's scores as big as yours

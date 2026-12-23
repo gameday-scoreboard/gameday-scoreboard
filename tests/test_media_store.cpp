@@ -1782,6 +1782,16 @@ static void test_stat_error_keeps_picture() {
     struct stat st;
     CHECK(lstat(a_path.c_str(), &st) == 0);  // the unreadable file wasn't removed
   }
+  // After a lookup that failed, the next one's "no such file" isn't believed
+  // either: LittleFS can answer it from the block it couldn't read.
+  const std::string b_path = g_dir + "/" + pic_name(ib, "png");
+  CHECK(rename(b_path.c_str(), (g_dir + "/b.keep").c_str()) == 0);
+  {
+    MediaStore s;
+    CHECK(s.setup(g_dir.c_str(), area_space, png_check));
+    CHECK(s.count() == 2);
+  }
+  CHECK(rename((g_dir + "/b.keep").c_str(), b_path.c_str()) == 0);
   // The error gone: the picture is there and the stray goes.
   CHECK(unlink(a_path.c_str()) == 0);
   CHECK(rename((g_dir + "/a.keep").c_str(), a_path.c_str()) == 0);

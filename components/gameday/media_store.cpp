@@ -207,7 +207,9 @@ bool MediaStore::setup(const char *dir, SpaceFn space_fn, PngCheck png_ok) {
   }
   // A picture whose file is gone or cut short leaves the list. A file that
   // couldn't be looked up (a flash read error) may still be there, so its
-  // picture stays, and this start removes no strays.
+  // picture stays, and this start removes no strays. Every picture after it
+  // stays too: LittleFS can answer the next lookup from the block it failed
+  // to read, and say a file that is there is gone.
   int kept = 0;
   bool unsure = false;
   for (int i = 0; i < this->count_; i++) {
@@ -218,7 +220,7 @@ bool MediaStore::setup(const char *dir, SpaceFn space_fn, PngCheck png_ok) {
     const int err = it.id == 0 ? ENOENT : ::stat(path, &st) == 0 ? 0 : errno;
     if (err == 0 && (size_t) st.st_size == it.bytes) {
       this->items_[kept++] = it;
-    } else if (err != 0 && err != ENOENT) {
+    } else if (it.id != 0 && (unsure || (err != 0 && err != ENOENT))) {
       ESP_LOGW(TAG, "Picture %u's file couldn't be looked up (errno %d): kept", (unsigned) it.id, err);
       this->items_[kept++] = it;
       unsure = true;
