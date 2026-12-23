@@ -3543,6 +3543,17 @@ test("timezone follows the browser, or a zone picked by hand", async ({ page, re
   await expect(page.locator("#tzline").getByRole("button", { name: "choose manually" })).toBeFocused();
 });
 
+// Chromium reports this one by its older name, America/Indianapolis.
+test.describe("in Indianapolis", () => {
+  test.use({ timezoneId: "America/Indiana/Indianapolis" });
+  test("a browser zone with an older name still sets the panel's zone", async ({ page, request }) => {
+    await reset(request);  // US Central, following the browser
+    await page.goto("/");
+    await expectSet(request, { tz: "0" });
+    await expect(page.locator("#toast")).toHaveText("Timezone set to US Eastern from this browser");
+  });
+});
+
 test.describe("in New York", () => {
   test.use({ timezoneId: "America/New_York" });
   test("a browser zone the panel never got isn't called set, and goes again once the panel answers", async ({ page, request }) => {
