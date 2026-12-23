@@ -1617,6 +1617,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The forecast to show: with the nearest station's report as the weather
   // now, when there is a fresh one.
   ::espn::WxForecast wx_now_() const;
+  // The job's station read is for the town set now, not the one before.
+  bool station_job_current_() const { return this->job_.wx_lat == this->wx_.lat && this->job_.wx_lon == this->wx_.lon; }
   void apply_station_job_();
   void wx_redraw_();  // the state document and whatever shows the weather
   // A new town's reads, which go between two live polls (wx_read_may_start):

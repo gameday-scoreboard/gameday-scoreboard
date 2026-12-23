@@ -3217,7 +3217,8 @@ void GamedayComponent::loop() {
           this->kick_fail_ms_ = this->gave_up_ms_;
           this->kick_backoff_ms_ = this->kick_fail_.fail(false, 0, random_uint32());
         } else if (this->job_.need_wx == 6) {
-          this->wx_station_.failed(this->gave_up_ms_, false, 0, random_uint32());
+          if (this->station_job_current_())
+            this->wx_station_.failed(this->gave_up_ms_, false, 0, random_uint32());
         } else if (this->job_.need_wx != 0) {
           this->wx_fail_ms_ = this->gave_up_ms_;
           this->wx_backoff_ms_ = this->wx_fail_.fail(false, 0, random_uint32());
@@ -8161,8 +8162,8 @@ void GamedayComponent::wx_redraw_() {
 
 void GamedayComponent::apply_station_job_() {
   const Job &j = this->job_;
-  if (j.wx_lat != this->wx_.lat || j.wx_lon != this->wx_.lon)
-    return;  // for the town before; the new one's is due once its forecast is in
+  if (!this->station_job_current_())
+    return;  // the new town's is due once its forecast is in
   if (!j.wx_ok) {
     // The report in use stays until it is too old, then Open-Meteo's now
     this->wx_station_.failed(millis(), ::espn::is_throttle_status(j.wx_status), j.wx_retry_after_ms, random_uint32());
