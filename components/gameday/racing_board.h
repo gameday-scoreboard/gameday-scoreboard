@@ -257,10 +257,11 @@ inline uint32_t board_sum(const F1Race &r) {
 }
 
 // The order changed between the last round and this one, so it is no older
-// than the last round. An order first read (cars before: 0) could be any age.
-// 0 for not known.
-inline uint32_t board_since(uint32_t since_ms, uint8_t cars_before, bool changed, uint32_t last_ok_ms) {
-  return changed ? (cars_before > 0 ? last_ok_ms : 0) : since_ms;
+// than the last round. 0 for not known: an order first read (cars before: 0)
+// or one from an earlier lap than the last, an old copy, could be any age.
+inline uint32_t board_since(uint32_t since_ms, uint8_t cars_before, uint16_t lap_before, uint16_t lap, bool changed,
+                            uint32_t last_ok_ms) {
+  return changed ? (cars_before > 0 && lap >= lap_before ? last_ok_ms : 0) : since_ms;
 }
 
 // "12 MIN AGO", never less than it is; "" when not known.

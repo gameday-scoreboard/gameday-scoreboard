@@ -9647,7 +9647,7 @@ void GamedayComponent::apply_f1_job_() {
 #if LEAGUE_NASCAR()
   if (!d.week.series->gaps) {
     uint32_t &since = static_cast<BoardData &>(d).since_ms;
-    since = ::espn::board_since(since, cars, ::espn::board_sum(d.race) != sum, d.round_ok_ms);
+    since = ::espn::board_since(since, cars, lap, d.race.lap, ::espn::board_sum(d.race) != sum, d.round_ok_ms);
   }
 #endif
   for (uint8_t i = 0; i < j.f1_nids; i++)

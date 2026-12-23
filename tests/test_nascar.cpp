@@ -359,9 +359,11 @@ static void test_age() {
   CHECK_STR(t, "2 HR AGO");
   board_age_text(t, sizeof(t), 0xFFFFFF00u, 0x0000EA60u);  // across millis() starting over
   CHECK_STR(t, "2 MIN AGO");
-  CHECK_EQ(board_since(500, 40, false, 9000), 500u);
-  CHECK_EQ(board_since(500, 40, true, 9000), 9000u);
-  CHECK_EQ(board_since(500, 0, true, 9000), 0u);
+  CHECK_EQ(board_since(500, 40, 141, 141, false, 9000), 500u);
+  CHECK_EQ(board_since(500, 40, 141, 150, true, 9000), 9000u);
+  CHECK_EQ(board_since(500, 40, 141, 141, true, 9000), 9000u);
+  CHECK_EQ(board_since(500, 40, 150, 141, true, 9000), 0u);  // an old copy
+  CHECK_EQ(board_since(500, 0, 0, 141, true, 9000), 0u);
 
   // What takes turns
   for (uint32_t ms = 0; ms < 200000; ms += 500) {
@@ -480,11 +482,12 @@ static void test_replay() {
     f1_begin(r, w.s[s].comp, w.s[s].kind);
     const uint32_t sum = board_sum(r);
     const uint8_t had = r.n;
+    const uint16_t lap_before = r.lap;
     StrSource src(doc["status"]->d);
     F1Status st;
     CHECK(parse_f1_status_from(src, st));
     f1_apply_round(r, st, order(doc["order"]->d), &w, ms, ok_ms);
-    since = board_since(since, had, board_sum(r) != sum, ok_ms);
+    since = board_since(since, had, lap_before, r.lap, board_sum(r) != sum, ok_ms);
     ok_ms = ms;
     CHECK_EQ((int) r.n, 40);
     char lap[12];
