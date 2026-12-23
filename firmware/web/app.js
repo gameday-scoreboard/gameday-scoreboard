@@ -776,7 +776,7 @@ const homeColleges = (state) => {
   const DAY = Object.keys(PAGE.day);
   const tabbed = PAGE.tabs.map((t) => t[0]);
   const pageHead = (k, name) => `
-      <div class="pagehead">${tabbed.includes(k) ? "" : `<button class="backbtn" data-back>${ico("back")}<span>Home</span></button>`}<h2 id="ph-${k}" tabindex="-1">${name}</h2></div>`;
+      <div class="pagehead">${tabbed.includes(k) ? "" : `<button class="backbtn" data-back aria-label="Back to Home">${ico("back")}<span>Home</span></button>`}<h2 id="ph-${k}" tabindex="-1">${name}</h2></div>`;
   const dayPage = (k) => {
     const d = PAGE.day[k];
     return `
@@ -2534,28 +2534,8 @@ ${NOW.show}
     }
     return "";
   };
-  const renderPageSetup = () => {
-    if (!S) return;
-    const page = entValue("Select Page");
-    const wx = page === "Weather", fl = page === "Flights" && !!S.fl;
-    const status = $("#pageStatus");
-    const words = pageStatusText(page);
-    status.hidden = !words;
-    if (words) {
-      const span = status.querySelector("span");
-      span.textContent = " · " + words;
-      span.prepend(el("b", null, page));
-    }
-    // Games take over (wake.h): its switch on Weather and Flights, and while
-    // a game of the owner's has the panel, the page that comes back after
-    $("#takeRow").hidden = S.takeover === undefined || !(wx || page === "Flights");
-    const back = { flights: "Flights", weather: "Weather" }[S.takeback] || "";
-    $("#takeBack").hidden = !back || page !== "Scoreboard";
-    if (back) {
-      $("#takeBack small").textContent = back + " comes back after the final.";
-      $("#takeBackNow").textContent = "Back to " + back + " now";
-      $("#takeBackNow").onclick = () => post(byName["Select Page"] || "select/Select Page", "set", { option: back });
-    }
+  // The town on Home, while Weather or Flights is up and wants one.
+  const renderPageTown = (wx, fl) => {
     const box = $("#pageTown");
     box.hidden = S.town === undefined || !(wx || fl);  // firmware from before the town
     if (box.hidden) return;
@@ -2583,6 +2563,30 @@ ${NOW.show}
       $("#ptPlace small").textContent = w.place ? "The same town as " + (fl ? "Weather" : "Flights") + " and your home teams." : "";
       $("#ptPlace small").hidden = !w.place;
     }
+  };
+  const renderPageSetup = () => {
+    if (!S) return;
+    const page = entValue("Select Page");
+    const wx = page === "Weather", fl = page === "Flights" && !!S.fl;
+    const status = $("#pageStatus");
+    const words = pageStatusText(page);
+    status.hidden = !words;
+    if (words) {
+      const span = status.querySelector("span");
+      span.textContent = " · " + words;
+      span.prepend(el("b", null, page));
+    }
+    // Games take over (wake.h): its switch on Weather and Flights, and while
+    // a game of the owner's has the panel, the page that comes back after
+    $("#takeRow").hidden = S.takeover === undefined || !(wx || page === "Flights");
+    const back = { flights: "Flights", weather: "Weather" }[S.takeback] || "";
+    $("#takeBack").hidden = !back || page !== "Scoreboard";
+    if (back) {
+      $("#takeBack small").textContent = back + " comes back after the final.";
+      $("#takeBackNow").textContent = "Back to " + back + " now";
+      $("#takeBackNow").onclick = () => post(byName["Select Page"] || "select/Select Page", "set", { option: back });
+    }
+    renderPageTown(wx, fl);
     if (S.town !== undefined) {
       $("#wxpLookSub").hidden = $("#wxpLookChips").hidden = S.wxlook === undefined;
       $("#wxpUnitSub").hidden = $("#wxpUnitChips").hidden = S.wxunit === undefined;
@@ -6602,7 +6606,7 @@ ${NOW.show}
   // The small pictures change every PAGE.turnMs; the big one on a page moves.
   // Only what's on screen is drawn, and with less motion asked for, one each.
   const drawPics = () => {
-    if (!S || document.hidden) return;
+    if (!factsNow.us || document.hidden) return;
     const now = performance.now();
     const turn = still.matches ? 0 : Math.floor(now / PAGE.turnMs);
     if (picsStale || turn !== picTurn) {
@@ -6641,9 +6645,9 @@ ${NOW.show}
     viz: () => { const rows = [...document.querySelectorAll("#vizCtls .ctl")].filter((x) => !x.hidden).map((x) => x.querySelector(".sw").classList.contains("on")); return rows.every((x) => x) ? "On" : rows.some((x) => x) ? "One of them" : "Off"; },
     records: () => optText("#records"),
     celebrate: () => optText("#celebrate"),
-    both: () => (S.collide ? "Take turns" : "The higher one"),
+    both: () => (S.collide ? "Take turns" : "Higher one"),
     final: () => waitWords(S.release || 30),
-    then: () => optText("#afterGame"),
+    then: () => ({ scoreboard: "Scoreboard", off: "Off", clock: "Clock", smartboard: "Smart board", effects: "Effects", flights: "Flights", weather: "Weather" }[S.after || "scoreboard"]),
     turns: () => (S.cards ? S.cards.filter((c) => c.on).length + " on" : ""),
     rotate: () => (S.rot ? "Playing" : "Off"),
     message: () => (S.msg || S.msgurl ? (S.cards && !cardOn("message") ? "Off" : "On") : "Not set"),

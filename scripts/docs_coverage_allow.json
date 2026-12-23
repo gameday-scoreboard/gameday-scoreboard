@@ -7,7 +7,10 @@
     "Last ESPN read": "Described in Diagnostics as the last read from ESPN, without the row's name.",
     "Shows the FCC ID on the panel for about 80 seconds.": "The hint beside the Show on panel button, which the docs name.",
     "Row 2": "smart-board.md names the rows Smart board row 1 to Smart board row 4, so only Row 1 and Row 4 match.",
-    "Row 3": "smart-board.md names the rows Smart board row 1 to Smart board row 4, so only Row 1 and Row 4 match."
+    "Row 3": "smart-board.md names the rows Smart board row 1 to Smart board row 4, so only Row 1 and Row 4 match.",
+    "What's the game called?": "On the scorekeeper's setup, which gets its docs page with the new device page.",
+    "First to, 0 for no end": "On the scorekeeper's setup, which gets its docs page with the new device page.",
+    "Clock in minutes, 0 for none": "On the scorekeeper's setup, which gets its docs page with the new device page."
   },
   "keys": {}
 }
