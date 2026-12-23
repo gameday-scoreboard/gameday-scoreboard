@@ -9,7 +9,9 @@ need network access.
 
 Leagues not named are copied from the current teams.h unchanged, so adding a
 sport can never move or rename a football row (Home Assistant's team select
-lists teams in this order). Leagues come from kLeagues in leagues.h.
+lists teams in this order). Leagues come from kLeagues in leagues.h. A league's
+teams sit in an #if on its switch (league_switches.h), so the header holds the
+leagues that are off too.
 
 NFL and the other pro leagues come from the league team list. FBS membership is not exposed cleanly
 by the teams endpoint (it returns FCS and D3 schools too), so the college
@@ -59,7 +61,21 @@ sys.path.insert(0, str(COMPONENT))
 from leagues_table import leagues  # noqa: E402
 
 # Fewest teams a fresh list may have before the run is treated as a bad read.
-MIN_TEAMS = {"NFL": 32, "NCAA": 120, "MLB": 30, "NBA": 30, "NHL": 32, "WNBA": 13, "MLS": 29, "EPL": 20, "MCBB": 350, "WCBB": 350, "WCVB": 340, "MCHK": 60, "NWSL": 14}
+MIN_TEAMS = {
+    "NFL": 32,
+    "NCAA": 120,
+    "MLB": 30,
+    "MLS": 29,
+    "EPL": 20,
+    "NWSL": 14,
+    "NBA": 30,
+    "WNBA": 13,
+    "MCBB": 350,
+    "WCBB": 350,
+    "NHL": 32,
+    "WCVB": 340,
+    "MCHK": 60,
+}
 
 
 # ESPN returns 403 to most unfamiliar agents but accepts ones that start with "curl/".
@@ -217,7 +233,7 @@ def unescape(s):
 
 def league_table():
     """(enum name, ESPN path) in kLeagues order."""
-    return [(row["league"], row["path"]) for row in leagues()]
+    return [(row["league"], row["path"]) for row in leagues(off=True)]
 
 
 def current_rows():
@@ -282,8 +298,12 @@ def main():
         "inline constexpr Team kTeams[] = {",
     ]
     for lg, _path in table:
-        for league, tid, abbr, name, group in by_league.get(lg, []):
+        if lg not in by_league:
+            continue
+        lines.append(f"#if LEAGUE_{lg}()")
+        for league, tid, abbr, name, group in by_league[lg]:
             lines.append(f"    {{League::{league}, {tid}, {cstr(abbr)}, {cstr(name)}, {group}}},")
+        lines.append("#endif")
     lines += [
         "};",
         "",
