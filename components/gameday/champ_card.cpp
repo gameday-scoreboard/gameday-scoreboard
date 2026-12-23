@@ -52,7 +52,8 @@ bool GamedayComponent::champ_wanted_() const {
       return true;
     lost = lost || this->fav_id_(i) == c.title().opp_id;
   }
-  return !lost && this->favorites_mode_() && this->prefs_tourney_.tourney == c.tourney;
+  // Not favorites_mode_(), which is false while a row plays
+  return !lost && this->prefs2_.mode == (uint8_t) Mode::FAVORITES && this->prefs_tourney_.tourney == c.tourney;
 }
 
 void GamedayComponent::champ_tick_() {
