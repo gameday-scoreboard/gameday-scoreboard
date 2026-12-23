@@ -518,7 +518,7 @@ test("a video clip becomes a GIF at the panel's size, with a start, a length and
 
   await sheet.getByRole("button", { name: "Add to panel" }).click();
   await expect(sheet).toBeHidden();
-  await expect(page.locator("#toast")).toHaveText("Added clip. It takes turns between games.");
+  await expect(page.locator("#toast")).toHaveText("Added clip. It takes turns between games. Tap it to show it now.");
   await expect(page.locator("#libCount")).toHaveText("Yours (1)");
   const [up] = await libPosts(request);
   expect(up).toMatchObject({ q: { name: "clip" }, type: "image/gif" });

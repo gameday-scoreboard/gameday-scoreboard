@@ -441,7 +441,7 @@ const homeColleges = (state) => {
         { name: "Between games", rows: [
           { id: "after", name: "After the final", icon: "field", say: "What the panel does until your next game.", words: "turn off clock end over holiday", cards: ["afterCard"] },
           { id: "turns", name: "What takes turns", icon: "cards", say: "Turn on what you'd like to see. They play in this order.", words: "cards news clock countdown weather top 25 leaders golf", cards: ["cdCard"] },
-          { id: "message", name: "Message", icon: "msg", say: "Shown in turn with the rest, or all the time.", words: "message card words text list web sign", cards: ["msgCard"] },
+          { id: "message", name: "Message between games", icon: "msg", say: "Shown in turn with the rest, or all the time.", words: "message card words text list web sign", cards: ["msgCard"] },
           { id: "pictures", name: "Pictures", icon: "pic", say: "Photos and GIFs, in turn with the rest.", words: "photo gif image logo upload", cards: ["picCard"], to: "pictures" },
           { id: "countdown", name: "Countdown to a day", icon: "cal", say: "Counts the days to a birthday, a trip or Christmas.", words: "birthday christmas date custom event", cards: ["cdOwnCard"] },
         ] },
@@ -459,7 +459,7 @@ const homeColleges = (state) => {
         { name: "This panel", rows: [
           { id: "name", name: "Name and address", icon: "tag", say: "What this panel is called on your network.", words: "nickname ip host rename start", cards: ["nameCard"] },
           { id: "updates", name: "Updates", icon: "down", say: "New versions of the panel's software.", words: "firmware version install beta upgrade", cards: ["fwCard"] },
-          { id: "wifi", name: "Wi-Fi", icon: "wifi", say: "The panel moves to the best one it knows.", words: "network password internet router ssid change", cards: ["netsCard"] },
+          { id: "wifi", name: "Wi-Fi", icon: "wifi", say: "Where the panel gets its scores and updates.", words: "network password internet router ssid change", cards: ["netsCard"] },
           { id: "panels", name: "Other panels", icon: "two", say: "Every Game Day panel on this network.", words: "multiple switch search list", cards: ["pansRow"] },
         ] },
         { name: "Control it", rows: [
@@ -627,7 +627,7 @@ const homeColleges = (state) => {
         <div class="cbody">
           <div class="ctl cardsw" data-card="picture" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show your pictures between games"></button></div>
           <div class="libspace"><span id="libSpace"></span><div class="meter"><i id="libMeter"></i></div></div>
-          <button class="libempty" id="libEmpty" hidden>Add your first GIF<small>Or drop a GIF, picture or video clip here. GIF, PNG, JPEG, WebP or a video, made into a GIF.</small></button>
+          <button class="libempty" id="libEmpty" hidden>Add your first picture<small>Or drop a GIF, picture or video clip here. GIF, PNG, JPEG, WebP or a video, made into a GIF.</small></button>
           <div class="libgrid" id="libGrid"></div>
           <div class="actions libselbar" id="libSelBar" hidden><button class="btn danger" id="libDel" disabled>Delete 0</button><button class="btn" id="libAll">Select all</button><button class="btn" id="libSelDone">Done</button></div>
           <p class="hint" id="libNote" hidden></p>
@@ -671,6 +671,7 @@ const homeColleges = (state) => {
       <div class="msg" id="msg" hidden></div>
       <div class="ticker" id="ticker">Waiting for the device</div>
       <div class="gone" id="gone" hidden></div>
+      <div class="offtag" id="offTag" hidden>The panel's screen is off</div>
       <div class="play" id="play"></div>
       <div class="splash" id="splash"></div>
     </section>
@@ -778,13 +779,14 @@ const homeColleges = (state) => {
       </div>
       <div class="card" id="playCard">
         <div class="cbody">
-          <div class="ctl"><label for="lockon">Comes up before the start<small>In minutes.</small></label><input type="number" id="lockon" class="num" min="5" max="120" step="1"></div>
+          <div class="ctl"><label for="lockon">Game comes up before the start<small>In minutes. The panel has to be on already.</small></label><input type="number" id="lockon" class="num" min="5" max="120" step="1"></div>
           <div class="ctl"><label for="release">Stays after the final</label><select id="release">
             <option value="30">30 s</option><option value="60">1 min</option><option value="120">2 min</option><option value="300">5 min</option>
             <option value="600">10 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">60 min</option>
           </select></div>
           <div class="ctl"><label>Only today's games<small>Skips favorites with no game today.</small></label><button class="sw" data-set="today" aria-label="Only today's games"></button></div>
           <div class="ctl" id="takeRow" hidden><label>Games take over<small>Brings the game up over the weather or flights, then goes back.</small></label><button class="sw" data-set="takeover" aria-label="Games take over"></button></div>
+          <button class="linkbtn" id="playWake">Turn the panel on for games</button>
         </div>
       </div>
       <div class="card" id="twoCard">
@@ -1135,11 +1137,11 @@ const homeColleges = (state) => {
       </div>
       <div class="card" id="netsCard" hidden>
         <div class="cbody">
-          <p class="hint">Networks this panel knows, in the order it tries them.</p>
+          <p class="hint">The networks this panel knows.</p>
           <div id="nets"></div>
           <p class="hint" id="netsEmpty" hidden>No saved networks.</p>
           <p class="hint" id="netMsg" role="status" hidden></p>
-          <div class="actions" id="netAddRow"><button class="btn" id="netAdd">Add network</button></div>
+          <div class="actions" id="netAddRow"><button class="btn" id="netAdd">Join another network</button></div>
           <div id="netForm" hidden>
             <div id="netScan">
               <div class="nethead"><span class="fl">Networks nearby<small>The 2.4 GHz networks the panel can see, strongest first. Tap one to use it.</small></span><button class="btn" id="netRescan">Look again</button></div>
@@ -1150,6 +1152,7 @@ const homeColleges = (state) => {
             <input type="text" id="netName" class="field" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="next">
             <label class="fl" for="netPass">Password<small>Blank for an open network.</small></label>
             <input type="password" id="netPass" class="field" maxlength="64" autocomplete="new-password" enterkeyhint="done">
+            <button class="linkbtn" id="netSee" aria-pressed="false">Show password</button>
             <div class="actions"><button class="btn primary" id="netSave">Save</button><button class="btn" id="netCancel">Cancel</button></div>
           </div>
         </div>
@@ -1634,8 +1637,10 @@ const homeColleges = (state) => {
       if (x.btn.hidden) continue;
       const now = x.btn.querySelector(".rv").textContent;
       const words = [x.r.words, x.r.say].join(" ");
-      out.push({ name: x.r.name, words, now, place: tabName(x.tab), icon: x.r.icon, rank: 0, open: () => x.btn.click() });
+      const top = { name: x.r.name, words, now, place: tabName(x.tab), icon: x.r.icon, rank: 0, open: () => x.btn.click() };
+      out.push(top);
       if (!x.page || x.away) continue;
+      const first = out.length;
       for (const n of x.page.querySelectorAll(".card .ctl > label, .card label.fl, .card .pgsub, .card h3, .card .actions > .btn, .card .xname")) {
         if (!partUp(n, x.page)) continue;
         const name = ownText(n);
@@ -1644,6 +1649,8 @@ const homeColleges = (state) => {
         const box = n.closest(".ctl") || (n.matches(".fl, .pgsub, h3") ? n : n.closest(".xrow") || n);
         out.push({ name, words: (small ? small.textContent : "") + " " + x.r.name, now: "", place: tabName(x.tab) + ", " + x.r.name, icon: x.r.icon, rank: 1, open: () => go(x.at, box) });
       }
+      // A page with one setting is its row, so the two don't list twice.
+      if (out.length === first + 1) top.words += " " + out.pop().name;
     }
     for (const [name, words, to] of PAGE.find) {
       const cut = to.indexOf(" ");
@@ -2185,6 +2192,13 @@ const homeColleges = (state) => {
   // marking it done; its detail says which.
   const endedAs = (g) => (g.done === false && g.detail ? g.detail : "Final");
 
+  // A dark team color, lifted until its letters read on the black board.
+  const onBlack = (hex) => {
+    const c = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) || 0);
+    const lit = (0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]) / 255;
+    const k = lit < 0.45 ? (0.45 - lit) / (1 - lit) : 0;
+    return "rgb(" + c.map((v) => Math.round(v + (255 - v) * k)).join(",") + ")";
+  };
   const renderTeam = (node, league, id, abbr, rec, timeouts, poss, color) => {
     const img = node.querySelector("img");
     // No id: a side with no team yet, or the demo build's made-up teams.
@@ -2194,7 +2208,7 @@ const homeColleges = (state) => {
     const a = node.querySelector(".abbr");
     a.textContent = abbr || "---";
     a.classList.toggle("poss", !!poss);
-    a.style.color = "#" + (color || "ffffff");
+    a.style.color = onBlack(color || "ffffff");
     // Each side of the board glows its team's color (alpha 61 is about 38%).
     $("#board").style.setProperty(node.id === "tA" ? "--ga" : "--gb", /^[0-9a-f]{6}$/i.test(color || "") ? "#" + color + "61" : "transparent");
     node.querySelector(".rec").textContent = rec || "";
@@ -2505,6 +2519,7 @@ const homeColleges = (state) => {
     lockonInput.value = v;
     setGD({ lockon: v });
   };
+  $("#playWake").onclick = () => go("display/wake");
   const releaseSelect = $("#release");
   releaseSelect.onchange = () => setGD({ release: releaseSelect.value });
   const celebrateSelect = $("#celebrate");
@@ -2943,7 +2958,9 @@ const homeColleges = (state) => {
       if (!c) continue;
       setOn(row.querySelector(".sw"), !!c.on, "aria-checked");
       const hint = row.querySelector(".card-hint");
-      hint.textContent = c.on ? cardHint(c) : "";
+      // The library's pictures count too, and the panel's own hint knows only the four.
+      const kept = c.id === "picture" && libOn() && (L.items || []).length;
+      hint.textContent = c.on && !kept ? cardHint(c) : "";
       hint.hidden = !hint.textContent;
     }
   };
@@ -3937,10 +3954,11 @@ const homeColleges = (state) => {
       else if (golf) name.appendChild(el("small", null, lgInfo(key.split(":")[0]).name + " golfer"));
       row.appendChild(name);
       const ctl = el("span", "favmove");
-      const mk = (label, title, fn) => {
+      const mk = (label, title, fn, off) => {
         const b = el("button", null, label);
         b.title = title;
         b.setAttribute("aria-label", title);
+        b.disabled = !!off;
         b.onclick = fn;
         ctl.appendChild(b);
       };
@@ -3951,8 +3969,8 @@ const homeColleges = (state) => {
         next[j] = favKeys[i];
         postFavs(next);
       };
-      mk("\u25B2", "Move up", () => swap(i - 1));
-      mk("\u25BC", "Move down", () => swap(i + 1));
+      mk("\u25B2", "Move up", () => swap(i - 1), i === 0);
+      mk("\u25BC", "Move down", () => swap(i + 1), i === favKeys.length - 1);
       mk("\u2715", "Remove", () => postFavs(favKeys.filter((_, k) => k !== i)));
       row.appendChild(ctl);
       host.appendChild(row);
@@ -5419,10 +5437,10 @@ const homeColleges = (state) => {
   };
   $("#sayGo").onclick = () => {
     const text = $("#sayText").value.trim();
-    if (!text) return toast("Type the banner first");
+    if (!text) return toast("Type a message first");
     const secs = Math.min(600, Math.max(1, Number($("#saySecs").value) || 10));
     $("#saySecs").value = secs;
-    doAction("say", { text: sayFit(text), secs }).then((ok) => { if (ok) toast("Banner up for " + secs + " s"); });
+    doAction("say", { text: sayFit(text), secs }).then((ok) => { if (ok) toast("Your message is up for " + secs + " s"); });
   };
   $("#sayStop").onclick = () => doAction("say", { text: "" });
   $("#fccShow").onclick = () => {
@@ -5544,7 +5562,7 @@ const homeColleges = (state) => {
       r.appendChild(label);
       // One picture opens its sheet; several open the tab.
       if (list.length) {
-        const open = el("button", "linkbtn", "Open");
+        const open = el("button", "btn", "Open");
         open.onclick = () => {
           if (list.length === 1) return libSheet(list[0].id);
           showPane("pictures");
@@ -5958,7 +5976,7 @@ const homeColleges = (state) => {
       ? "Added " + name + ", but the message card holds the board between games, so it won't come up yet."
       : card && !card.on
         ? "Added " + name + ". Turn on Show between games to give it a turn."
-        : "Added " + name + ". It takes turns between games.");
+        : "Added " + name + ". It takes turns between games. Tap it to show it now.");
     libLoad();
     return true;
   };
@@ -6611,6 +6629,8 @@ const homeColleges = (state) => {
       update(ev) {
         known = ev.state === "ON" || ev.value === true;
         setOn(sw, known, "aria-checked");
+        $("#board").classList.toggle("asleep", !known);
+        $("#offTag").hidden = known;
         if (ev.brightness != null) level.set(Math.max(1, ev.brightness));
       },
     };
@@ -8148,7 +8168,8 @@ const homeColleges = (state) => {
         $("#netPass").value = "";
         markNetPick();
         netMsg(n.open ? n.ssid + " is open, so leave the password blank." : "");
-        (n.open ? $("#netSave") : $("#netPass")).focus();
+        (n.open ? $("#netSave") : $("#netPass")).focus({ preventScroll: true });
+        $("#netSave").scrollIntoView({ block: "end" });
       };
       box.appendChild(b);
     });
@@ -8185,6 +8206,7 @@ const homeColleges = (state) => {
     $("#netForm").hidden = !open;
     $("#netAddRow").hidden = open;
     scanRun++;
+    seePass(false);
     if (!open) return;
     netPicked = "";
     $("#netName").value = "";
@@ -8197,6 +8219,12 @@ const homeColleges = (state) => {
     openNetForm(true);
   };
   $("#netCancel").onclick = () => openNetForm(false);
+  const seePass = (see) => {
+    $("#netPass").type = see ? "text" : "password";
+    $("#netSee").textContent = see ? "Hide password" : "Show password";
+    $("#netSee").setAttribute("aria-pressed", String(see));
+  };
+  $("#netSee").onclick = () => seePass($("#netPass").type === "password");
   $("#netRescan").onclick = () => lookNearby();
   $("#netName").addEventListener("input", markNetPick);
   $("#netName").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#netPass").focus(); });

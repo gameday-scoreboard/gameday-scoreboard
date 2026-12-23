@@ -1177,3 +1177,10 @@ body.wizopen { overflow: hidden; }
 .trouble { flex-direction: column; align-items: stretch; border-color: var(--warn); }
 .trouble .name { white-space: normal; }
 .trouble .lg { font-size: 14px; }
+.board.asleep .row, .board.asleep .gname, .board.asleep .msg, .board.asleep .ticker, .board.asleep .play, .board.asleep .state { opacity: .3; filter: grayscale(1); }
+.offtag { margin-top: 10px; text-align: center; font-size: 14px; font-weight: 600; color: #e8edf3; }
+.board.away .offtag { display: none; }
+.board.mirrored { padding-top: 34px; }
+.netpick .val { margin-left: auto; }
+.ctl.fav button:disabled { opacity: .3; }
+#netSave, #netCancel { scroll-margin-bottom: 12px; }

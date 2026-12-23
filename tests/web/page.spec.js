@@ -3794,7 +3794,7 @@ test("Display is one short list in the order of a game day, and the banner is on
   await expect(list.locator("h2:visible")).toHaveText(["Before a game", "During a game", "Between games", "At night", "The other screens"]);
   await expect(list.locator(".row:visible .rn")).toHaveText(["Turn on for the game",
     "Games at once", "Line at the bottom", "Field and win chance", "Team records", "Celebrations",
-    "After the final", "What takes turns", "Message", "Pictures", "Countdown to a day",
+    "After the final", "What takes turns", "Message between games", "Pictures", "Countdown to a day",
     "Night schedule", "Weather", "Flights", "Effects", "Smart board"]);
   await open(page, "display/line");
   await expect(page.getByRole("slider", { name: "Speed", exact: true })).toBeVisible();
@@ -4689,7 +4689,7 @@ test("the banner posts its text and seconds, and Take down posts no text", async
   await open(page, "board/message");
   await expect(page.locator("#sayCard")).toBeVisible();
   await page.locator("#sayGo").click();
-  await expect(page.locator("#toast")).toHaveText("Type the banner first");
+  await expect(page.locator("#toast")).toHaveText("Type a message first");
   await page.locator("#sayText").fill("Pizza's here!");
   await page.locator("#saySecs").fill("900");
   await page.locator("#sayGo").click();
@@ -4715,7 +4715,7 @@ test("a banner the box takes reaches the panel, emoji and all", async ({ page, r
   await page.locator("#sayText").fill(party);
   await page.locator("#sayGo").click();
   await expect.poll(() => actions(request)).toContainEqual({ do: "say", text: party, secs: "10" });
-  await expect(page.locator("#toast")).toHaveText("Banner up for 10 s");
+  await expect(page.locator("#toast")).toHaveText("Your message is up for 10 s");
   // 196 characters of Cyrillic come to 1092 bytes encoded, past even a body.
   // The page cuts the end off, which the panel would cut anyway: it keeps 200 bytes.
   const hello = "Привет ".repeat(28).trim();
@@ -4725,7 +4725,7 @@ test("a banner the box takes reaches the panel, emoji and all", async ({ page, r
   const sent = (await actions(request)).find((q) => q.text.startsWith("Привет")).text;
   expect(hello.startsWith(sent)).toBe(true);
   expect(new TextEncoder().encode(sent).length).toBeGreaterThan(200);
-  await expect(page.locator("#toast")).toHaveText("Banner up for 10 s");
+  await expect(page.locator("#toast")).toHaveText("Your message is up for 10 s");
 });
 
 test("Show on panel puts the FCC information on the panel", async ({ page, request }) => {
@@ -5992,7 +5992,7 @@ for (const { name, open, tap, said } of [
       await page.locator("#sayText").fill("Pizza's here!");
     },
     tap: "#sayGo",
-    said: "Banner up for 10 s",
+    said: "Your message is up for 10 s",
   },
   {
     name: "the FCC information",
