@@ -176,7 +176,7 @@ The sources above need nothing from you, and a new panel uses them. If you'd rat
 2. On the device page's Display tab, open **Weather** under **Between games** and set **Weather from** to **Pirate Weather**.
 3. Paste the key into **Pirate Weather key** and press **Save**.
 
-The weather now, the next hours, the chance of rain, the highs and lows, and sunrise and sunset then all come from Pirate Weather, and the line under your town says **Forecast from Pirate Weather**. The high is the day's and the low is that night's. Finding your town and the [forecast for kickoff](#the-forecast-for-kickoff) stay with the usual sources.
+The weather now, the next hours, the chance of rain, the highs and lows, and sunrise and sunset then all come from Pirate Weather, and the line under your town says **Forecast from Pirate Weather**. The high is the day's and the low is that night's. It replaces the airport weather stations too: the usual sources check those for the weather right now about every 15 minutes, and Pirate Weather is read every 30, so rain that just started can take longer to show. Finding your town and the [forecast for kickoff](#the-forecast-for-kickoff) stay with the usual sources.
 
 If Pirate Weather can't be used, the panel goes back to the usual sources by itself, keeps trying, and says why under the key:
 
