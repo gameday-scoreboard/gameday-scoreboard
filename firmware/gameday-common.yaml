@@ -5,9 +5,16 @@ substitutions:
   # The MAC suffix keeps two panels on one network apart: gameday-2f6a70.local
   name: "gameday"
   friendly_name: "Game Day Scoreboard"
-  version: "2026.12.1"
+  version: "2026.12.2"
   # Set by each board's top-level file; names the manifest folder.
   variant: "moonhub75"
+  # What the panel's screen calls the button that opens setup over Bluetooth
+  # on a panel that lost its Wi-Fi (improv_ble below): the board's BOOT key
+  # on a DIY build, the button on top of the case on a ready-made one.
+  setup_button: "BOOT button"
+  # The button the factory check (pages/qc.yaml) must see pressed: the one an
+  # owner will have. A Waveshare board has two keys behind power_button.
+  qc_button: "power_button"
   # Where the panel looks for new releases. A bench build can point it at a
   # test manifest with -s update_source <url>.
   update_source: "https://install.gameday-scoreboard.com/firmware/${variant}/manifest.json"
@@ -104,6 +111,17 @@ esp32:
       # the settings partition, which cost about 2.6 KB of internal RAM with
       # four kept; in PSRAM the settings' own index moves out too.
       CONFIG_NVS_ALLOCATE_CACHE_IN_SPIRAM: y
+      # Keeps settings in the NVS format older releases read. ESPHome 2026.12
+      # (esphome#22127, esp32/preferences.cpp) saves each setting of 8 bytes
+      # or less as an integer the first time it changes, and a release built
+      # on ESPHome 2026.11 or earlier reads only blobs: on the 12/21 bench a
+      # panel taken back to v2026.12.1 lost the settings changed on the new
+      # build, and kept a stale copy for the next update. ESPHome stays on
+      # blobs when NVS keeps its legacy duplicate key mode, which only matters
+      # when one key is written with two types; this firmware writes each of
+      # its keys with one type. The panel size's old keys (panel_shape.h),
+      # kept for older releases, rely on this too.
+      CONFIG_NVS_LEGACY_DUP_KEYS_COMPATIBILITY: y
       # Wi-Fi code in flash instead of internal RAM. These two keep the
       # driver's hot paths in IRAM for peak throughput, which a panel reading
       # a few KB at a time never needs; on the ESP32-S3 IRAM is the same
@@ -132,8 +150,9 @@ esphome:
     # should be nothing dropped to redraw.
     - priority: 300.0
       then:
-        # After the game turned the panel off and it restarted (the nightly
-        # update): it stays off until the wake, or the owner, turns it on.
+        # After the game turned the panel off, or it was off in the night
+        # schedule's hours, and it restarted (the nightly update): it stays
+        # off until the wake, the schedule or the owner turns it on.
         - if:
             condition:
               lambda: 'return gameday::GamedayComponent::asleep_at_boot();'
@@ -246,8 +265,11 @@ esphome:
             // page comes back after Scoreboard is picked again.
             id(gameday_ctl).set_sport_show(
                 [](uint8_t sport) {
-                  lvgl::LvPageType *const pages[] = {id(gameday_live), id(gd_f1_page), id(gd_golfp_page), id(gd_ufc_page)};
-                  lvgl::LvPageType *const p = pages[sport < 4 ? sport : 0];
+                  // Two or four games at once share the UFC page's canvas
+                  // (games_page.cpp): the two are never up together.
+                  lvgl::LvPageType *const pages[] = {id(gameday_live), id(gd_f1_page), id(gd_golfp_page), id(gd_ufc_page),
+                                                     id(gd_ufc_page)};
+                  lvgl::LvPageType *const p = pages[sport < 5 ? sport : 0];
                   p->get_parent()->show_page(p->index, LV_SCREEN_LOAD_ANIM_NONE, 0);
                 },
                 []() { return lv_screen_active() == id(gameday_live)->obj; });
@@ -602,22 +624,10 @@ script:
 
   # A panel that has a saved network but cannot get back on it is stuck in a
   # way nothing else recovers from. ESPHome's own reboot_timeout is off
-  # (wifi: above), so restart from here one minute into an outage. Not armed on a
-  # panel with no network to fail to reach: a fresh unit, or one in setup
-  # after "Reset Wi-Fi", is legitimately sitting in setup mode
-  # (gd_setup_window below ends that one).
-  #
-  # Nor on a panel that has not been on its network yet this boot. Whole-house
-  # power restoration is the common case: the ESP32 is up in seconds and the
-  # router and the ISP take minutes. ESPHome's own Wi-Fi retry is the thing
-  # doing useful work in that window, so leave it to it. That also caps this
-  # at one restart per outage: gd_ever_connected is not restored, so the panel
-  # that comes back from the restart is a panel that has not connected this
-  # boot.
-  #
-  # Hold off while the Game Day app is connected over Bluetooth, and start the
-  # minute over once it leaves, so a restart never cuts off an owner who is
-  # picking a network or typing a password.
+  # (wifi: above), so restart from here one minute into an outage. When that
+  # holds off (no saved network, not on it yet this boot, a network switch, the
+  # app over Bluetooth) is in components/gameday/offline_restart.h, with its
+  # table test in tests/test_offline_restart.cpp.
   #
   # on_disconnect starts this and on_connect stops it, so the minute is
   # counted from the moment of the drop.
@@ -632,43 +642,28 @@ script:
             - lambda: |-
                 auto *w = wifi::global_wifi_component;
                 if (w == nullptr) return;
-                // A panel that has connected this boot has a real saved network,
-                // and "Reset Wi-Fi" restarts. get_sta() must not be checked here:
-                // it is blank while ESPHome rescans between reconnect attempts.
-                if (w->is_connected() || !w->has_sta()) {
-                  id(gd_offline_seconds) = 0;
-                  return;
-                }
-                // Never been on the network this boot: nothing has been lost, so
-                // there is nothing for a restart to recover. Keep waiting.
-                if (!id(gd_ever_connected)) {
-                  id(gd_offline_seconds) = 0;
-                  return;
-                }
-                const bool provisioning =
-                    improv_ble::global_improv_component != nullptr &&
-                    improv_ble::global_improv_component->get_improv_state() ==
-                        improv::STATE_PROVISIONING;
-                const bool app_connected =
-                    esp32_ble_server::global_ble_server != nullptr &&
-                    esp32_ble_server::global_ble_server->get_connected_client_count() > 0;
-                // Switching to a network from the device page or the app
-                // comes back to the old one by itself if it fails.
-                if (id(gd_networks).switching()) {
-                  id(gd_offline_seconds) = 0;
-                  return;
-                }
-                if (provisioning || app_connected) {
-                  if (id(gd_offline_seconds) > 0)
-                    ESP_LOGI("wifi", "App connected, holding the offline restart");
-                  id(gd_offline_seconds) = 0;
-                  return;
-                }
-                id(gd_offline_seconds) += 10;
-                ESP_LOGW("wifi", "Offline for %d s", id(gd_offline_seconds));
-                if (id(gd_offline_seconds) >= 60) {
+                // The rule is espn::offline_tick (components/gameday/offline_restart.h).
+                // has_sta() rather than get_sta(): the latter is blank while ESPHome
+                // rescans between reconnect attempts.
+                espn::OfflineFacts facts;
+                facts.connected = w->is_connected();
+                facts.has_network = w->has_sta();
+                facts.ever_connected = id(gd_ever_connected);
+                facts.switching = id(gd_networks).switching();
+                facts.app =
+                    (improv_ble::global_improv_component != nullptr &&
+                     improv_ble::global_improv_component->get_improv_state() ==
+                         improv::STATE_PROVISIONING) ||
+                    (esp32_ble_server::global_ble_server != nullptr &&
+                     esp32_ble_server::global_ble_server->get_connected_client_count() > 0);
+                const espn::OfflineTick tick = espn::offline_tick(facts, id(gd_offline_seconds));
+                if (tick.step == espn::OfflineStep::APP_HOLD && id(gd_offline_seconds) > 0)
+                  ESP_LOGI("wifi", "App connected, holding the offline restart");
+                if (tick.step == espn::OfflineStep::COUNT || tick.step == espn::OfflineStep::RESTART)
+                  ESP_LOGW("wifi", "Offline for %d s", tick.counted);
+                id(gd_offline_seconds) = tick.kept();
+                if (tick.step == espn::OfflineStep::RESTART) {
                   ESP_LOGW("wifi", "A minute with no Wi-Fi, restarting");
-                  id(gd_offline_seconds) = 0;
                   App.safe_reboot();
                 }
 
@@ -714,8 +709,18 @@ improv_serial:
 esp32_ble:
   enable_on_boot: false
 
+# A set-up panel that loses its Wi-Fi asks for a press of its button before
+# the app can hand it a new network, so a stranger in Bluetooth range can't
+# move it onto theirs during an outage. A new panel, and one in setup after
+# "Reset Wi-Fi" (itself a button hold, or the device page), take the app at
+# once: the first setup needs no press (needs_button() in
+# components/improv_ble). The press opens setup for 3 minutes, and stays
+# open while the phone is connected. The screen says to press it
+# (pages/boot.yaml, lost Wi-Fi), and the press doesn't turn the screen off
+# (the button's on_click in controllers/).
 improv_ble:
-  authorizer: none
+  authorizer: power_button
+  authorized_duration: 3min
   # Ready when Bluetooth comes on (gd_ble_grace) and well before the offline
   # restart, so the app can reach a panel early in an outage.
   wifi_timeout: 30s
@@ -864,6 +869,10 @@ gameday:
           id(gameday_ctl).walk_draw(logo, id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(),
                                     id(spleen_16)->get_lv_font(), id(spleen_32)->get_lv_font(),
                                     id(gd_logo_blank), id(qc_active));
+        // Good night, before the night schedule turns the screen off (night_screen.cpp)
+        if (x == "night_bye")
+          id(gameday_ctl).night_bye_draw(id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(), id(spleen_16)->get_lv_font(),
+                                         !espn::night_rule_on(id(qc_active), id(reg_active), id(boot_hold), id(gd_networks).in_setup()));
     # Game-day wake: a game is near (the component only asks while Power is
     # off), and After the game's Off once the final has lingered.
     - if:
@@ -1096,6 +1105,7 @@ gameday:
         celeb_alt: !lambda 'return (int) x.celeb_alt;'
         celeb_line2: !lambda 'return x.celeb_line2;'
         celeb_ms: !lambda 'return (int) x.celeb_ms;'
+        celeb_sweep: !lambda 'return (int) x.celeb_sweep;'
         sport: !lambda 'return (int) x.sport;'
         situation: !lambda 'return x.situation;'
         outs: !lambda 'return x.outs;'
@@ -1103,7 +1113,9 @@ gameday:
         highlight: !lambda 'return x.highlight;'
         team_marks: !lambda 'return x.team_marks;'
         opp_marks: !lambda 'return x.opp_marks;'
-        message: !lambda 'return gameday::panel_text(x.message);'
+        message: !lambda |-
+          // A tournament's Next card breaks its own lines.
+          return gameday::panel_text(x.message, '\n');
         clock_card: !lambda 'return x.clock;'
         countdown_card: !lambda 'return x.countdown_at != 0;'
         weather_card: !lambda 'return x.wx_card;'
@@ -1165,10 +1177,10 @@ output:
       - lambda: |-
           static bool dark = true;
           if (state <= 0.0f) {
-            if (!id(qc_active)) {
+            if (id(qc_active)) return;
+            dark = true;
+            if (!id(gameday_ctl).lit_past_night(espn::night_rule_on(id(qc_active), id(reg_active), id(boot_hold), id(gd_networks).in_setup())))
               id(matrix).set_brightness(0);
-              dark = true;
-            }
             return;
           }
           long v = lroundf(state * 255.0f);
@@ -1284,12 +1296,12 @@ button:
       - delay: 500ms
       - lambda: |-
           App.safe_reboot();
-  # ESPHome's factory_reset button, plus what it keeps: the size a
-  # ready-made unit was built as at the bench, so it comes back laid out for
-  # its panels, and the storage area's files, the picture library, which
-  # aren't in NVS (components/panel_layout, components/storage). Same name,
-  # icon and class as ESPHome's, so Home Assistant, the apps and the device
-  # page see the same button.
+  # ESPHome's factory_reset button, plus the storage area's files, the
+  # picture library, which aren't in NVS (components/storage). It keeps one
+  # thing: the size a ready-made unit was built as at the bench, so it comes
+  # back laid out for its panels (components/panel_layout). Same name, icon
+  # and class as ESPHome's, so Home Assistant, the apps and the device page
+  # see the same button.
   - platform: template
     name: "Factory Reset"
     id: factory_reset_btn

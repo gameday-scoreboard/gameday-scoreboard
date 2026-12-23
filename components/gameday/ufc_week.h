@@ -41,7 +41,16 @@ struct UfcTape {
   uint16_t reach{0};  // tenths of an inch (72.5" is 725), 0 when ESPN has none
   uint8_t height{0};  // inches, 0 for none
   uint8_t age{0};     // years, 0 for none
+  // The card (UfcCard::event) it was read for. ESPN sends the age as a plain
+  // number, so a tape kept from an earlier card can be a year out after a
+  // birthday: each card reads its fighters again.
+  uint32_t event{0};
 };
+
+// The tape is the one read for this fighter on this card
+inline bool ufc_tape_for(const UfcTape &t, uint32_t fighter, uint32_t event) {
+  return fighter != 0 && t.id == fighter && t.event == event;
+}
 
 // A fighter's document on the core API. In espn_parse.cpp.
 void ufc_fighter_url(char *out, size_t n, uint32_t fighter);

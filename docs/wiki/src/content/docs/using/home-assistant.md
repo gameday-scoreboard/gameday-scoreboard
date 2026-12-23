@@ -132,6 +132,8 @@ The panel shows up in Home Assistant as a light with the panel's own name, like 
 
 Because it's a light, anything that turns off every light, or every light in its area, turns the panel off too. If you don't want that, leave it out of those automations, or give it no area.
 
+The [night schedule](/using/brightness-and-clock/#night-schedule) with **Screen at night** off turns this light off at the start of the night and back on at the end, and Home Assistant sees both. Turning the light on during the night, by hand or from an automation, turns the panel on at its normal brightness and ends night mode until the next night. Turning it off again leaves it off, in the morning too. If an automation of yours turns the panel on at night and you want it dark, change the automation.
+
 ## What you can automate
 
 Game Status changes when a game starts, when someone scores and when it ends, not on every play, so it makes a good trigger and keeps your history small. Some ideas:

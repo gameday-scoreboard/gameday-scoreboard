@@ -72,7 +72,10 @@ def lambdas(text):
 
 def check(root):
     """Every restored YAML value under root/firmware with no flash write."""
-    files = sorted((root / "firmware").rglob("*.yaml"))
+    # A local build leaves ESPHome's copies of remote packages under firmware/.esphome; CI's
+    # checkout has none, and they aren't this repo's YAML.
+    files = sorted(p for p in (root / "firmware").rglob("*.yaml")
+                   if ".esphome" not in p.relative_to(root).parts)
     texts = {p: p.read_text(encoding="utf-8") for p in files}
     all_lambdas = [lb for t in texts.values() for lb in lambdas(t)]
     # A script whose steps sync counts as a sync where it is started.
@@ -129,15 +132,19 @@ SELFTEST = {
     "good_global": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
                     "script:\n  - id: s1\n    then:\n      - lambda: 'id(gameday_ctl).sync_soon();'\n"
                     "interval:\n  - interval: 1s\n    then:\n      - lambda: 'id(g1) = true; id(s1).execute();'\n", 0),
+    # The bad number again, in the copy of a remote package a local build leaves: not ours, skipped.
+    "esphome_copy": ("number:\n  - platform: template\n    id: n1\n    restore_value: yes\n"
+                     "    set_action:\n      - lambda: 'x = 1;'\n", 0, ".esphome/packages/0a1b/t.yaml"),
 }
 
 
 def selftest():
     bad = 0
-    for name, (yaml, want) in SELFTEST.items():
+    for name, (yaml, want, *where) in SELFTEST.items():
         with tempfile.TemporaryDirectory() as d:
-            (Path(d) / "firmware").mkdir()
-            (Path(d) / "firmware" / "t.yaml").write_text(yaml, encoding="utf-8")
+            path = Path(d) / "firmware" / (where[0] if where else "t.yaml")
+            path.parent.mkdir(parents=True)
+            path.write_text(yaml, encoding="utf-8")
             got = len(check(Path(d)))
         print(f"{'ok ' if got == want else 'BAD'}  {name}: {got} found, want {want}")
         bad += got != want

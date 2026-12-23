@@ -376,6 +376,16 @@ void test_refused() {
     const SetOp *never = find(ok, SetKind::RECORDS);
     SCHECK(never != nullptr && never->value == (int) RecordsLive::NEVER, "records=never restores");
   }
+  {
+    // Team up comes back; a word from newer firmware is left out and listed,
+    // and so is a team word somebody wrote into the file.
+    SettingsImport in = import(R"({"schema":1,"teamup":"split"})");
+    const SetOp *split = find(in, SetKind::TEAM_UP);
+    SCHECK(split != nullptr && split->value == (int) TeamUp::SPLIT, "teamup=split restores");
+    SettingsImport odd = import(R"({"schema":1,"teamup":"wall","teamword":"upstairs"})");
+    SCHECK(odd.error.empty() && skipped(odd, "teamup=wall") && skipped(odd, "teamword") && odd.ops.empty(),
+           "teamup=wall: error '%s', %zu ops", odd.error.c_str(), odd.ops.size());
+  }
 
   refused(R"({"schema":1,"brightness":40,"speed":"5"})", "a good brightness with a bad speed");
 

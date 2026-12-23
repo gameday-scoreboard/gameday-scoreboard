@@ -1930,6 +1930,29 @@ test("F1, Golf and UFC chips in Live games post livesp, apart from the leagues",
   await expectSet(request, { livesp: "ufc" });
 });
 
+test("Games on screen posts how many, and a single 64x64 panel has no such row", async ({ page, request }) => {
+  await reset(request, { games: 1, panels: 2 });
+  await page.goto("/#display");
+  const many = page.locator("#games");
+  await expect(many).toBeVisible();
+  await expect(many).toHaveValue("1");
+  await many.selectOption({ label: "Four games" });
+  await expectSet(request, { games: "4" });
+  await many.selectOption({ label: "Two games" });
+  await expectSet(request, { games: "2" });
+  const look = page.locator("#gamesLook");
+  await expect(look).toHaveValue("0");
+  await look.selectOption({ label: "Every field" });
+  await expectSet(request, { gameslook: "2" });
+  await expect(page.locator("#gamesLookHint")).toContainText("own field");
+  await many.selectOption({ label: "One game" });
+  await expect(look).toBeHidden();
+  await reset(request, { games: 4, panels: 1 });
+  await page.reload();
+  await expect(page.locator("#celebrate")).toBeVisible();
+  await expect(page.locator("#gamesCard")).toBeHidden();
+});
+
 const chip = (page, tab) => page.locator("#liveChips .chip", { hasText: new RegExp("^" + tab + "$") });
 const chipsOn = (page) => page.locator("#liveChips .chip.on");
 
@@ -2814,10 +2837,14 @@ test("Check for updates waits for a slow check to end", async ({ page, request }
 test("Check for updates that never got to the panel stops there", async ({ page, request }) => {
   await reset(request);
   await page.route("**/button/**", (route) => route.abort());
+  // The page reads the firmware's detail once the stream lists it, which
+  // can be after the button shows: count only once that read is back.
+  const firstRead = page.waitForResponse((r) => r.url().includes("/update/Firmware"));
   await page.goto("/");
   await tab(page, "device");
   const check = page.locator("#actions button");
   await expect(check).toBeVisible();
+  await firstRead;
   let results = 0;
   page.on("request", (r) => { if (r.url().includes("/update/Firmware")) results++; });
   await check.click();
@@ -3165,6 +3192,43 @@ test("pre-game leaders switch: every sport but soccer, posts leaders", async ({ 
   await reset(request, { favs: [{ l: "epl", id: 359, abbr: "ARS", name: "Arsenal" }, {}, {}, {}] });
   await page.reload();
   await expect(sw).toBeHidden();
+});
+
+test("team up: the choice, the other panels, the team word, and older firmware", async ({ page, request }) => {
+  const card = page.locator("#teamCard");
+  const select = card.getByLabel("Together, they");
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "teams");
+  await expect(card.getByRole("heading", { name: "Team up" })).toBeVisible();
+  // A new panel works alone, so there is nothing to list yet.
+  await expect(select).toHaveValue("off");
+  await expect(page.locator("#teamOn")).toBeHidden();
+  await select.selectOption("split");
+  await expectSet(request, { teamup: "split" });
+  await expect(page.locator("#teamList .ctl")).toHaveText(["GarageDAL vs PHI"]);
+  await expect(page.locator("#teamNone")).toBeHidden();
+  // The word goes to the panel, and the page only learns that one is set.
+  await card.getByLabel("Team word").fill("back bar");
+  await card.getByRole("button", { name: "Save" }).click();
+  await expectSet(request, { teamword: "back bar" });
+  await expect(page.locator("#teamWordSet")).toBeVisible();
+  await expect(page.locator("#teamWordNew")).toBeHidden();
+  expect(JSON.stringify(await deviceState(request))).not.toContain("back bar");
+  await card.getByRole("button", { name: "Clear" }).click();
+  await expectSet(request, { teamword: "" });
+  await expect(page.locator("#teamWordNew")).toBeVisible();
+  // On, with nobody else heard.
+  await reset(request, { teamup: "same" });
+  await page.reload();
+  await tab(page, "teams");
+  await expect(select).toHaveValue("same");
+  await expect(page.locator("#teamNone")).toHaveText("No other panel heard yet. Turn Team up on there too. If it is on, the Wi-Fi may be keeping them apart.");
+  // Firmware from before Team up sends no teamup key.
+  await reset(request, { teamup: null });
+  await page.reload();
+  await tab(page, "teams");
+  await expect(card).toBeHidden();
 });
 
 test("team records during games: at breaks by default, always and never, and older firmware", async ({ page, request }) => {
@@ -3575,7 +3639,7 @@ test("Display holds the apps' four groups, Ticker speed in Ticker and the banner
   const groups = page.locator("#pane-display .group");
   await expect(page.locator("#pane-display .group:visible > .grouph")).toHaveText(["During a game", "Between games", "Pages", "Schedule"]);
   const cardsIn = (name) => groups.filter({ has: page.locator(".grouph", { hasText: name }) }).locator(".card:visible > h2");
-  await expect(cardsIn("During a game")).toHaveText(["Ticker", "Live pictures", "Team records", "Celebrations"]);
+  await expect(cardsIn("During a game")).toHaveText(["Games on screen", "Ticker", "Live pictures", "Team records", "Celebrations"]);
   await expect(cardsIn("Between games")).toHaveText(["Cards", "Message card", "Pictures", "Date countdown"]);
   await expect(cardsIn("Pages")).toHaveText(["Effect playlists", "Flights"]);
   await expect(cardsIn("Schedule")).toHaveText(["Night schedule", "Game-day wake", "After the game"]);
@@ -3778,7 +3842,7 @@ test("a panel set to 64x64 shows the row as 64x64 and the 64x64 hints", async ({
   await tab(page, "device");
   await expect(page.locator("#matrixSum")).toHaveText("64x64");
   await tab(page, "display");
-  await expect(page.locator("#vizCard > .hint")).toHaveText("Under the clock during a game. Not on a single 64x64 panel.");
+  await expect(page.locator("#vizCard > .hint")).toHaveText("Under the clock during a game. On a single 64x64 panel, only the win chance chart at halftime and the final.");
   await expect(page.getByText("Under the logos, before and after every game. Not on a single 64x64 panel.")).toBeVisible();
 
   // Picking 128x64 from the opened row restarts it the other way.
@@ -4484,7 +4548,7 @@ test("Show on panel puts the FCC information on the panel", async ({ page, reque
   // Reset Wi-Fi keeps the saved networks (reset_wifi in gameday-common.yaml); only a factory reset clears them.
   await expect(cards.nth(-2).locator(".hint")).toHaveText(
     "Reboot keeps everything. Reset Wi-Fi starts setup for 15 minutes and keeps the saved networks. " +
-      "Factory reset erases every setting and the saved networks.", { useInnerText: true });
+      "Factory reset erases every setting, the saved networks and your pictures, so keep your own copies of those.");
   await expect(page.locator("#fccShow")).toBeHidden();
   await page.getByText("FCC information", { exact: true }).click();
   await page.locator("#fccShow").click();
@@ -4667,6 +4731,38 @@ test("the board shows the panel's own screen on a page other than the Scoreboard
   await expect(page.locator("#mirrorTag")).toBeHidden();
   await expect(page.locator("#msg")).toHaveText("No live games right now");
   await expect(page.locator("#tA")).toBeVisible();
+});
+
+test("the board says the panel's screen is off in place of its last picture while it is dark", async ({ page, request }) => {
+  await reset(request, { mode: 5, game: { s: "NOT_FOUND", l: "nfl" }, next: [] });
+  await page.goto("/");
+  const mirror = page.locator("#mirror");
+  const view = page.locator("#pageView");
+  await request.post("/select/Select%20Page/set?option=Clock");
+  await expect(mirror).toBeVisible();
+  await expect(page.locator("#mirrorTag")).toHaveText("Live from your panel");
+  // Panel on off: the panel answers {"drawn":"dark"} and the picture goes
+  await page.getByRole("switch", { name: "Panel on" }).click();
+  await expect(mirror).toBeHidden();
+  await expect(page.locator("#mirrorTag")).toBeHidden();
+  await expect(view).toBeVisible();
+  await expect(view).toHaveText("The panel's screen is off");
+  // Another page while dark: still dark, no picture
+  await request.post("/select/Select%20Page/set?option=Smart%20board");
+  await expect(view).toHaveText("The panel's screen is off");
+  await expect(page.locator("#sbView")).toBeHidden();
+  await expect(mirror).toBeHidden();
+  // Lit again: the live picture comes back
+  await page.getByRole("switch", { name: "Panel on" }).click();
+  await expect(mirror).toBeVisible();
+  await expect(page.locator("#mirrorTag")).toHaveText("Live from your panel");
+  await expect(view).toBeHidden();
+  // The night's screen-off is dark too
+  await reset(request, { mode: 5, game: { s: "NOT_FOUND", l: "nfl" }, next: [], night: true, nightscreen: false, night_now: "off" });
+  await request.post("/select/Select%20Page/set?option=Flights");
+  await page.reload();
+  await expect(view).toHaveText("The panel's screen is off");
+  await expect(mirror).toBeHidden();
 });
 
 test("a 256x64 or 128x128 panel's live screen fits the board on a phone", async ({ page, request }) => {
@@ -5179,9 +5275,16 @@ test("night mode says it is on, until when, and when a live game holds it off", 
 test("night mode can be turned off for the rest of tonight and back on, from its bar or Panel on", async ({ page, request }) => {
   await reset(request, { night: true, nightscreen: false, night_now: "off" });
   await page.goto("/");
-  await expect(page.locator("#nightBtn")).toHaveText("Turn on for tonight");
-  await page.locator("#nightBtn").click();
+  // The screen off for the night: Panel on is off, says why, and has the button.
+  const power = page.getByRole("switch", { name: "Panel on" });
+  await expect(power).not.toBeChecked();
+  await expect(page.locator("#nightOffText")).toHaveText("Screen off for the night, until 7:00 AM");
+  await expect(page.locator("#nightBtn")).toBeHidden();
+  await expect(page.locator("#nightOn")).toHaveText("Turn on for tonight");
+  await page.locator("#nightOn").click();
   await expect.poll(() => actions(request)).toContainEqual({ do: "night_skip" });
+  await expect(power).toBeChecked();
+  await expect(page.locator("#nightOff")).toBeHidden();
   await expect(page.locator("#nightName")).toHaveText("Night mode off until 11:00 PM");
   await expect(page.locator("#nightText")).toHaveText(
     "The panel is at normal brightness for the rest of tonight. Night mode starts again at 11:00 PM.");
@@ -5189,6 +5292,11 @@ test("night mode can be turned off for the rest of tonight and back on, from its
   await page.locator("#nightBtn").click();
   await expect.poll(() => actions(request)).toContainEqual({ do: "night_resume" });
   await expect(page.locator("#nightName")).toHaveText("Night mode until 7:00 AM");
+  await expect(power).not.toBeChecked();
+  // Panel on itself does the same.
+  await power.click();
+  await expect(page.locator("#nightOff")).toBeHidden();
+  await expect(page.locator("#nightName")).toHaveText("Night mode off until 11:00 PM");
 
   // A live game already has it lit: nothing to turn on.
   await reset(request, { night: true, night_now: "game" });
@@ -5199,8 +5307,8 @@ test("night mode can be turned off for the rest of tonight and back on, from its
   // Panel on while the night has it dim skips the night too; off doesn't.
   await reset(request, { night: true, night_now: "dim" });
   await page.reload();
-  const power = page.getByRole("switch", { name: "Panel on" });
   await expect(power).toBeChecked();
+  await expect(page.locator("#nightOff")).toBeHidden();
   await power.click();
   await expect(power).not.toBeChecked();
   expect((await actions(request)).some((q) => q.do === "night_skip")).toBe(false);

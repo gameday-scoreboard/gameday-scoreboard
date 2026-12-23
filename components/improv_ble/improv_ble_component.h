@@ -5,7 +5,9 @@
 // (ESPHome is GPLv3 for C++, MIT for Python; https://github.com/esphome/esphome).
 // Game Day changes: answers Improv RPC 0x04 (Get Wi-Fi Networks) over BLE, keeps
 // the password out of the log, goes back to the saved network after a failed handover,
-// and says in the advert whether the panel has a saved network.
+// says in the advert whether the panel has a saved network and why it can't
+// get back on it, sends the lost Wi-Fi fix's step, and after the button press
+// tells the app the saved networks' names.
 // Every change from upstream sits between "GAMEDAY: begin" and "GAMEDAY: end".
 
 #include "esphome/core/component.h"
@@ -42,6 +44,13 @@
 #include "esphome/components/esp32_ble_server/ble_server.h"
 
 #include <improv.h>
+
+// GAMEDAY: begin
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+#include "esphome/components/saved_networks/fix_step.h"
+#include "esphome/components/saved_networks/lost_reason.h"
+#endif
+// GAMEDAY: end
 
 namespace esphome::improv_ble {
 
@@ -107,7 +116,42 @@ class ImprovBLEComponent final : public Component,
   static void hang_up();
   // Called after a failed handover to hand the Wi-Fi component every saved
   // network again (components/saved_networks), not just the one put back.
-  void set_restore_networks(std::function<void()> &&restore) { this->restore_networks_ = std::move(restore); }
+  // It returns false when it left the live list alone (nothing saved), and
+  // the network put back becomes the list.
+  void set_restore_networks(std::function<bool()> &&restore) { this->restore_networks_ = std::move(restore); }
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  // A Wi-Fi scan finished while off Wi-Fi; seen: one of the saved networks
+  // was in it; hidden: a network that hides its name was. From
+  // components/saved_networks, on the main loop.
+  void note_lost_scan(bool seen, bool hidden) {
+    this->lost_note_(seen     ? wifi_list::LostEvent::SCAN_SEEN
+                     : hidden ? wifi_list::LostEvent::SCAN_ONLY_HIDDEN
+                              : wifi_list::LostEvent::SCAN_NOT_SEEN);
+  }
+  // A network that isn't saved yet is being tried (true), or that try is
+  // over (false): the hotspot page's Save, or one saved there before a
+  // restart. Its failed joins are kept out of the advert's reason, which is
+  // about the saved networks only. From components/saved_networks, on the
+  // main loop, which ends it once that network is out of the live list or
+  // saved.
+  void set_trying_unsaved(bool trying);
+#endif
+  // Whether setup over Bluetooth waits for a press of the authorizer (the
+  // button on top of the panel). Only a panel that has a saved network and is
+  // not in setup after "Reset Wi-Fi" asks: a new panel and one being set up
+  // again from its own button take the app at once, so the first setup and
+  // the printed setup sheet need no press. Without this, anyone in Bluetooth
+  // range could move a set-up panel onto their own network while its Wi-Fi
+  // was down (for the 30 s it takes Bluetooth to come on).
+  bool needs_button() const;
+  // True once after a press of the authorizer that counts for setup (off
+  // Wi-Fi, on a panel that asks for it), so the button's own click (the
+  // display toggle) can skip that press.
+  bool take_authorizing_press() {
+    const bool took = this->authorizing_press_;
+    this->authorizing_press_ = false;
+    return took;
+  }
   // GAMEDAY: end
   void set_wifi_timeout(uint32_t wifi_timeout) { this->wifi_timeout_ = wifi_timeout; }
   uint32_t get_wifi_timeout() const { return this->wifi_timeout_; }
@@ -140,10 +184,52 @@ class ImprovBLEComponent final : public Component,
   wifi::WiFiAP last_connected_sta_;  // see remember_sta()
   bool has_saved_network_{false};    // see set_has_saved_network()
   bool setup_mode_{false};           // see set_setup_mode()
+  bool authorizing_press_{false};    // see take_authorizing_press()
   bool handover_failed_{false};      // see handover_failed()
   uint32_t failed_ms_{0};            // see failed_ms()
   std::string failed_ssid_;          // see failed_ssid()
-  std::function<void()> restore_networks_;  // see set_restore_networks()
+  std::function<bool()> restore_networks_;  // see set_restore_networks()
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+  // Why the panel can't get back on (components/saved_networks/lost_reason.h),
+  // as a wifi_list::lost_step() state. Stepped by note_lost_scan() and the
+  // handover on the main loop, and by on_wifi_event_() on the event task (a
+  // failed join, a scan that found nothing), so atomic; lost_event_() steps it
+  // with compare-exchange.
+  std::atomic<uint8_t> lost_state_{0};
+  // The wifi_list::LostGate fields, read by both tasks: handover and unsaved
+  // written by the main loop (the handover's start, its timeout, a join,
+  // set_trying_unsaved()), link_up by the event task (station connected and
+  // disconnected). quiet is set by the main loop when a try ends and cleared
+  // by either: on a join, and by lost_note_() once it is over, with
+  // compare-exchange so a quiet set meanwhile stays.
+  std::atomic<bool> lost_handover_{false};
+  std::atomic<bool> lost_unsaved_{false};
+  std::atomic<bool> lost_link_up_{false};
+  std::atomic<uint32_t> lost_quiet_until_{0};
+  // The reason in the advert now. Main loop only.
+  wifi_list::LostReason advertised_lost_{wifi_list::LostReason::UNKNOWN};
+  void lost_event_(wifi_list::LostEvent e);
+  // lost_event_() for the events wifi_list::lost_counts() lets through.
+  void lost_note_(wifi_list::LostEvent e);
+  // The fix step's facts, gathered now (wifi_list::FixFacts).
+  wifi_list::FixFacts fix_facts_(uint32_t now);
+  // Works out which step of fixing a lost Wi-Fi network the panel is on
+  // (components/saved_networks/fix_step.h) and sends it when it changed: on
+  // the step characteristic and in the advert. Main loop only.
+  void update_fix_step_(bool advertise);
+  // millis() when the panel joined a network after an outage
+  // (fix_back_on()), or, with fix_mark_failed_, when a network handed over
+  // this outage failed to join (the app's or the hotspot page's); 0 for
+  // none. One field for both: "back on" only
+  // counts on Wi-Fi and "didn't join" only off it.
+  uint32_t fix_mark_ms_{0};
+  // The answer to the app's request for the saved names (RPC 0xA0).
+  void handle_saved_names_();
+  // Puts a new reason in the advert. Main loop only.
+  void check_lost_reason_();
+  // Every Wi-Fi driver event, on the event task.
+  static void on_wifi_event_(void *arg, const char *base, int32_t id, void *data);
+#endif
   // The panel joined a network since the handover began. Until then a
   // connection is the one it already had, still up for a moment.
   bool joined_since_handover_{false};
@@ -151,6 +237,12 @@ class ImprovBLEComponent final : public Component,
   // itself, so loop() starts a stopped one again (service_stopped_ms_ is
   // when it was stopped).
   bool service_stopped_{false};
+  // The fix step's: on a network at some point this boot, and the step last
+  // sent (wifi_list::fix_step_byte()), in the advert and on the step
+  // characteristic (FIX_STEP_UUID, looked up when it changes). Main loop
+  // only. Here for the alignment gap before the next word.
+  bool fix_was_on_{false};
+  uint8_t fix_sent_{0x80};
   uint32_t service_stopped_ms_{0};
   // GAMEDAY: end
 
@@ -198,6 +290,7 @@ class ImprovBLEComponent final : public Component,
   size_t networks_sent_{0};
   bool networks_pending_{false};     // list queued, terminator not sent yet
   bool networks_wait_scan_{false};   // 0x04 received, waiting for a scan to finish
+  bool fix_mark_failed_{false};      // GAMEDAY: see fix_mark_ms_; in the gap before the next word
   uint32_t networks_scan_start_{0};  // when we started waiting for that scan
   uint32_t networks_last_sent_{0};
   // A scan ended with no results, which the Wi-Fi component does not pass to
@@ -206,6 +299,13 @@ class ImprovBLEComponent final : public Component,
   bool networks_scan_handler_{false};  // the event handler is registered
   // This connection already asked once, so another ask is a refresh.
   bool networks_answered_{false};
+  // GAMEDAY: millis() / FIX_CHECK_MS, low byte, when loop() last worked the
+  // fix step out. One byte, in the gap before the next word.
+  uint8_t fix_tick_{0};
+  // GAMEDAY: the app asked for the saved names (0xA0) while a network list
+  // was going out; the answer follows the list's end marker, since each
+  // result replaces the last on the one characteristic. In the same gap.
+  bool names_after_list_{false};
   // millis() of the last scan results the Wi-Fi component passed on, from its
   // own scans or ours.
   uint32_t networks_results_at_{0};

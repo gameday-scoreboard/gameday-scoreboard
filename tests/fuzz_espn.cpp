@@ -536,15 +536,13 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         fprintf(stderr, "parse_golf kept %zu rows\n", a.rows.size());
         abort();
       }
-      char head[kGolfHead], text[kGolfCardCol];
+      char head[kGolfHead];
       for (uint32_t st = 0; st < golf_card_steps(a); st++)
         for (bool wide : {false, true}) {
           GolfCardText t;
           golf_card(a, st, wide, nullptr, 0, t);
-          for (int col = 0; col < 3; col++) {
-            golf_card_col(t, col, text);
-            sink = sink + strlen(text);
-          }
+          for (const GolfCardLine &l : t.line)
+            sink = sink + strlen(l.place) + strlen(l.name) + strlen(l.score);
         }
       golf_header(a, head);
       GolfBoard kept;

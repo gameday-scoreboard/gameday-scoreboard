@@ -57,7 +57,7 @@
 # changes outside its own step (a hand pick) or the page leaves Effects.
 
 external_components:
-  - source: github://bharvey88/esphome-wled-fx@v0.6.2
+  - source: github://bharvey88/esphome-wled-fx@v0.7.0
     components: [wled_fx]
 
 wled_fx:
@@ -516,8 +516,9 @@ lvgl_page_manager:
 gameday:
   on_action:
     # The heat or power mark went up (pages/guard.yaml), or the night
-    # schedule turned the screen off: guard_brightness is 0 only for the
-    # night's screen-off (Power off is its own rule in gameday-common.yaml).
+    # schedule turned the screen off or is about to (its goodnight):
+    # guard_brightness is 0 only for the night's screen-off (Power off is its
+    # own rule in gameday-common.yaml).
     - if:
         condition:
           lambda: 'return x == "guard" && id(gameday_ctl).guard_mark() != 0;'
@@ -527,7 +528,9 @@ gameday:
               reason: "the heat or power mark"
     - if:
         condition:
-          lambda: 'return x == "guard" && id(gameday_ctl).guard_brightness(255) == 0;'
+          lambda: |-
+            return (x == "guard" && id(gameday_ctl).guard_brightness(255) == 0) ||
+                   (x == "night_bye" && id(gameday_ctl).night_bye_up());
         then:
           - script.execute:
               id: gd_fx_yield

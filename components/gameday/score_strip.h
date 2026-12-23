@@ -95,6 +95,8 @@ struct StripGame {
   uint32_t away_rgb{0xFFFFFF}, home_rgb{0xFFFFFF};  // lifted for the panel (strip_rgb)
   int16_t away_score{0}, home_score{0};
   int64_t kickoff{0};
+  uint32_t event{0};     // ESPN's id for the game, for two or four games on one screen (games_feed.h)
+  int16_t interest{0};   // how worth watching a live one is (best_game.h live_interest)
   char away[8]{}, home[8]{};
   // "4th 1:52", "Half", "Final/OT"; a game later today gets its local
   // kickoff time ("4:25 PM") from the main loop, which has the clock.

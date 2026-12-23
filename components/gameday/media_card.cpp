@@ -176,7 +176,12 @@ void GamedayComponent::library_now_(uint32_t id) {
     return;
   }
   // The last tap wins: a load going, Show now's or a turn's, gives way, and
-  // its block is freed before this one is taken.
+  // its block is freed before this one is taken. A turn's picture keeps its
+  // place: it has the next turn, as when its turn ends before it is in.
+  if (v->load.active() && !v->load_now) {
+    ESP_LOGI(TAG, "Picture %u: its turn gave way to Show now", (unsigned) v->load.it.id);
+    v->last_id = v->prev_id;
+  }
   v->load.clear();
   v->load_now = true;
   v->load_pieces = 0;
@@ -394,8 +399,36 @@ void GamedayComponent::library_tick_() {
     }
     return;
   }
+  // The date and morning rules play by the panel's local time, once the
+  // clock is set.
+  ::espn::LibNow ln;
+  if (this->time_ != nullptr) {
+    const ESPTime t = this->time_->now();
+    ln.clock_ok = t.is_valid();
+    ln.month = t.month;
+    ln.day = t.day_of_month;
+    // Game day morning follows the favorites: their entries are the main
+    // loop's (favorites.h), and a button-only team counts only while its
+    // button is in use.
+    if (ln.clock_ok && t.hour >= ::espn::kLibMorningFrom && t.hour < ::espn::kLibMorningUntil &&
+        this->favorites_mode_())
+      for (const auto &e : this->fav_) {
+        if (this->fav_off_(e) || !e.game.valid || e.game.kickoff_epoch <= 0)
+          continue;
+        ::espn::LibGame g;
+        g.pre = e.game.state == GameState::PRE;
+        g.kickoff = e.game.kickoff_epoch;
+        const ESPTime k = ESPTime::from_epoch_local((time_t) g.kickoff);
+        g.month = k.month;
+        g.day = k.day_of_month;
+        if (::espn::lib_game_morning(ln, t.hour, (int64_t) t.timestamp, g)) {
+          ln.morning = true;
+          break;
+        }
+      }
+  }
   LibItem next;
-  const int any = this->media_->try_next_turn(v->last_id, next);
+  const int any = this->media_->try_next_turn(v->last_id, ln, next);
   if (any < 0)
     return;
   const bool on = any > 0 && this->card_on(::espn::Card::PICTURE);

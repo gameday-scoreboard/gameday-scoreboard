@@ -26,7 +26,8 @@ API = REPO / "tests/fixtures/api"
 TYPES = API / "types.json"
 # The documents with keys of their own; set_params.json and actions.json are name lists.
 DOCS = {"state": ("state.json", "/gameday/state"), "wifi": ("wifi.json", "/gameday/wifi"),
-        "settings": ("settings.json", "/gameday/settings"), "crash": ("crash.json", "/gameday/crash")}
+        "settings": ("settings.json", "/gameday/settings"), "crash": ("crash.json", "/gameday/crash"),
+        "library": ("library.json", "/gameday/library")}
 
 
 def type_of(v):

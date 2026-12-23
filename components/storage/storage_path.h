@@ -84,14 +84,21 @@ inline AreaRead read_area(const unsigned char *block0, const unsigned char *bloc
 // NVS. ESPHome's preferences erase all of it at boot when it is damaged or
 // out of pages (esp32/preferences.cpp open(), ESPHome 2026.11), before any
 // setup() runs.
-// - NO: the note is 0. A format began and the area hasn't mounted since, or
-//   a Factory Reset ran while it wouldn't mount.
+// - NO: the note is 0. A format began and the area hasn't mounted since.
 // - YES: the note is 1. It has mounted here, so owner files may be in it.
 // - NO_NOTE: no note at all. NVS was erased (by ESPHome's recovery, or a
 //   Factory Reset cut off before it wrote the note back), or the area last
 //   mounted under a build that wrote no note.
+// - ERASE: the note is 2. A Factory Reset began and the area hasn't been
+//   emptied at a start since, so the next start empties it before it mounts.
 // - UNKNOWN: NVS couldn't be read.
-enum class MountedBefore : unsigned char { NO, YES, UNKNOWN, NO_NOTE };
+enum class MountedBefore : unsigned char { NO, YES, UNKNOWN, NO_NOTE, ERASE };
+
+// The note's values. Keep them: a later build that read another value would
+// format an area this one filled.
+static constexpr unsigned char kNoteMayFormat = 0;
+static constexpr unsigned char kNoteMounted = 1;
+static constexpr unsigned char kNoteErase = 2;
 
 // How the read of the note went, for mounted_from_note.
 enum class NoteRead : unsigned char {
@@ -103,7 +110,9 @@ enum class NoteRead : unsigned char {
 inline MountedBefore mounted_from_note(NoteRead read, unsigned char value) {
   switch (read) {
     case NoteRead::FOUND:
-      return value == 0 ? MountedBefore::NO : MountedBefore::YES;
+      if (value == kNoteErase)
+        return MountedBefore::ERASE;
+      return value == kNoteMayFormat ? MountedBefore::NO : MountedBefore::YES;
     case NoteRead::MISSING:
       return MountedBefore::NO_NOTE;
     case NoteRead::FAILED:
@@ -112,17 +121,49 @@ inline MountedBefore mounted_from_note(NoteRead read, unsigned char value) {
   return MountedBefore::UNKNOWN;
 }
 
+// Factory Reset empties the area in two halves, so a power cut anywhere in
+// it never leaves the owner's files on a panel whose settings are gone.
+// save_note(value) writes the note; erase_start() erases the superblocks
+// (blocks 0 and 1) and says whether the area reads blank after. Both return
+// false on a failure.
+//
+// The first half, while the settings are still there. The note goes down
+// first: a cut between the two superblocks can leave one the area mounts
+// from, and the note has the next start finish the job. Erasing NVS takes
+// the note with it, so the superblocks go before that, with a second try:
+// after the NVS erase only the note written again would have the next start
+// try. True when they did.
+template<typename SaveNote, typename EraseStart> bool erase_for_reset(SaveNote save_note, EraseStart erase_start) {
+  save_note(kNoteErase);
+  return erase_start() || erase_start();
+}
+
+// The second half, at the start after the reset, before the mount: does
+// nothing unless the note says ERASE. False when the area couldn't be
+// emptied or the note couldn't be changed: the caller then leaves the area
+// absent, since it may hold the old owner's files, or the next start would
+// empty it again with the new owner's in it. After true the note reads as
+// NO, and the blank area is formatted like a new unit's.
+template<typename SaveNote, typename EraseStart>
+bool finish_reset(MountedBefore &note, SaveNote save_note, EraseStart erase_start) {
+  if (note != MountedBefore::ERASE)
+    return true;
+  if (!erase_start() || !save_note(kNoteMayFormat))
+    return false;
+  note = MountedBefore::NO;
+  return true;
+}
+
 // Whether a mount that just failed may format the area.
 // - BLANK: yes. A new unit, a panel moved to this map, or an area whose
 //   superblocks were erased has nothing a format could lose.
 // - FILE_SYSTEM: only when the note says it hasn't mounted (NO). A first
 //   format cut off by a power loss leaves a superblock's name with no file
 //   system behind it, and nothing was ever kept there; storage.cpp writes
-//   the note before that format starts. A Factory Reset while the area won't
-//   mount writes the same note, so it is the way back for an area that still
-//   won't mount (storage.cpp note_after_reset). Any other answer leaves it
-//   as it is: owner files may be in it, a later build may have written it,
-//   or the note was erased along with the rest of NVS.
+//   the note before that format starts. Any other answer leaves it as it
+//   is: owner files may be in it, a later build may have written it, or the
+//   note was erased along with the rest of NVS. A Factory Reset is the way
+//   back: it erases the superblocks, so the area reads BLANK.
 // - UNREADABLE: never. A format after a failed read could erase files.
 inline bool format_after_failed_mount(AreaRead area, MountedBefore mounted) {
   switch (area) {
