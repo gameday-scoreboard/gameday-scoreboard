@@ -576,6 +576,11 @@ void SavedNetworks::note_hotspot_phones(uint8_t phones) {
     this->defer([this]() { this->stop_own_try_(); });
 }
 
+void SavedNetworks::note_hotspot_press() {
+  this->hotspot_use_.press(millis());
+  this->defer([this]() { this->stop_own_try_(); });
+}
+
 void SavedNetworks::note_hotspot_page() { this->hotspot_use_.page(millis()); }
 
 bool SavedNetworks::tries_held() {

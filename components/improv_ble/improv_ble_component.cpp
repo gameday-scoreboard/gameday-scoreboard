@@ -143,6 +143,8 @@ void ImprovBLEComponent::setup() {
           ESP_LOGI(TAG, "Button pressed, setup over Bluetooth is open");
         this->authorized_start_ = millis();
         this->identify_start_ = 0;
+        if (this->authorizing_press_ && saved_networks::global_saved_networks != nullptr)
+          saved_networks::global_saved_networks->note_hotspot_press();
       }
     });
   }

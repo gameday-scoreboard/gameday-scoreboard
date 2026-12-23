@@ -15,6 +15,9 @@
 
 namespace wifi_list {
 
+// From the button press that shows the hotspot's password, to join with it. A
+// phone that joined during a scan was gone 4 s later, so none may be running.
+static constexpr uint32_t USE_PRESS_MS = 120000;
 // From joining the hotspot to opening the page.
 static constexpr uint32_t USE_JOINED_MS = 60000;
 // From the page's last request, for reading it and typing a password.
@@ -23,13 +26,15 @@ static constexpr uint32_t USE_PAGE_MS = 180000;
 // remembers the hotspot can join it from a pocket and keep asking for pages.
 static constexpr uint32_t USE_MAX_MS = 600000;
 
-// The event task counts the phones, the HTTP task notes the pages and the
-// main loop reads both. Each field is atomic and stands alone.
+// The event task counts the phones, the HTTP task notes the pages, and the
+// main loop notes the press and reads it all. Each field is atomic and stands alone.
 struct HotspotUse {
   std::atomic<uint8_t> phones{0};
   std::atomic<bool> paged{false};
+  std::atomic<bool> pressed{false};
   std::atomic<uint32_t> since_ms{0};  // the last phone to join, or the last Save
   std::atomic<uint32_t> page_ms{0};   // the last request, when paged
+  std::atomic<uint32_t> press_ms{0};  // the last press, when pressed
 
   void set_phones(uint8_t n, uint32_t now) {
     if (n > this->phones)
@@ -37,6 +42,10 @@ struct HotspotUse {
     if (n == 0)
       this->paged = false;
     this->phones = n;
+  }
+  void press(uint32_t now) {
+    this->press_ms = now;
+    this->pressed = true;
   }
   void page(uint32_t now) {
     this->page_ms = now;
@@ -47,6 +56,8 @@ struct HotspotUse {
     this->page(now);
   }
   bool active(uint32_t now) const {
+    if (this->pressed && now - this->press_ms < USE_PRESS_MS)
+      return true;
     if (this->phones == 0)
       return false;
     const uint32_t since = now - this->since_ms;

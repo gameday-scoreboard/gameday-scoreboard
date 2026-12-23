@@ -43,8 +43,10 @@ extern "C" bool __wrap__ZN7esphome3ota10UpdateLock8any_heldEv() {
 
 // A scan with the hotspot up goes back to its channel between the others.
 // ESPHome (2026.12.2) leaves for up to 300 ms and the driver returns for 30,
-// and a phone that joined during a scan lost the hotspot. At most 100 ms away
+// and a phone that joined during a scan lost the hotspot. At most 110 ms away
 // and 150 back, a phone hears a beacon (every 102 ms) between any two.
+// Channels 12 to 14 are only listened to, for the passive time (360 ms unless
+// set), also in an active scan.
 extern "C" esp_err_t __real_esp_wifi_scan_start(const wifi_scan_config_t *config, bool block);
 
 extern "C" esp_err_t __wrap_esp_wifi_scan_start(const wifi_scan_config_t *config, bool block) {
@@ -53,6 +55,7 @@ extern "C" esp_err_t __wrap_esp_wifi_scan_start(const wifi_scan_config_t *config
     return __real_esp_wifi_scan_start(config, block);
   wifi_scan_config_t slow = *config;
   slow.home_chan_dwell_time = 150;
+  slow.scan_time.passive = 110;
   if (slow.scan_type == WIFI_SCAN_TYPE_ACTIVE)
     slow.scan_time.active.max = 100;
   const esp_err_t err = __real_esp_wifi_scan_start(&slow, block);

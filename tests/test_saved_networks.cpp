@@ -1434,6 +1434,38 @@ static void test_tries_wait_for_the_phone() {
   CHECK(!p.nets->tries_held());
 }
 
+// The press that shows the hotspot's password holds the panel's tries before
+// a phone is on it, ends one under way, and runs out with nobody there.
+static void test_tries_wait_from_the_press() {
+  Panel p;
+  home_lost(p);
+  const int before = p.wifi.disconnects;
+  p.nets->note_hotspot_press();
+  p.run(0);
+  CHECK(p.wifi.disconnects == before + 1);
+  CHECK(p.nets->tries_held());
+  p.run(119999);
+  CHECK(p.nets->tries_held());
+  p.run(1);
+  CHECK(!p.nets->tries_held());
+  // A phone that joined and dropped has the rest of it to come back.
+  p.nets->note_hotspot_press();
+  p.nets->note_hotspot_phones(1);
+  p.nets->note_hotspot_phones(0);
+  CHECK(p.nets->tries_held());
+  // A phone that joined late has its own minute.
+  p.run(119000);
+  p.nets->note_hotspot_phones(1);
+  p.run(59999);
+  CHECK(p.nets->tries_held());
+  p.run(1);
+  CHECK(!p.nets->tries_held());
+  // The password typed is tried within it.
+  p.nets->note_hotspot_press();
+  p.hotspot_save("Home", "new-pw");
+  CHECK(!p.nets->tries_held());
+}
+
 // The page's Save is tried at once, and after "Couldn't join" the panel waits
 // for the next password.
 static void test_a_save_is_tried_at_once() {
@@ -1581,6 +1613,7 @@ int main() {
   test_a_save_gives_up_a_silent_access_point();
   test_a_phone_ends_the_panels_own_try();
   test_tries_wait_for_the_phone();
+  test_tries_wait_from_the_press();
   test_a_save_is_tried_at_once();
   test_tries_wait_after_a_slow_failure();
   test_no_wait_in_setup();
