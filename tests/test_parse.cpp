@@ -2775,6 +2775,11 @@ static void test_favorites() {
   // Another countdown is no reason to leave it, nor is an idle card.
   rain = {fav(GameState::PRE, K), fav(GameState::PRE, K + 3600), fav(GameState::PRE, K + 86400)};
   CHECK_EQ(pick_favorite(rain, K + 3000, r, 0, K, -1).index, 0);
+  // ESPN gives the delayed game a new start, 8:30: its countdown is due the
+  // usual time before that one, as for any higher favorite.
+  rain = {fav(GameState::PRE, K + 5400), fav(GameState::IN, K)};
+  CHECK_EQ(pick_favorite(rain, K + 5400 - r.lockon_s - 1, r, 1, K, -1).index, 1);
+  CHECK_EQ(pick_favorite(rain, K + 5400 - r.lockon_s, r, 1, K, -1).index, 0);
   // Two held up and a third under way.
   rain = {fav(GameState::PRE, K), fav(GameState::PRE, K), fav(GameState::IN, K)};
   CHECK_EQ(pick_favorite(rain, K + 1800, r, 0, K, -1).index, 2);
