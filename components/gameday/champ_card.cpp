@@ -8,6 +8,9 @@
 // game goes final and freed two days after its kickoff.
 #include "gameday.h"
 
+#include "in_place.h"
+#include "team_rgb.h"
+
 #include <esp_heap_caps.h>
 
 namespace esphome::gameday {
