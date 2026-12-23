@@ -831,6 +831,14 @@ bool ImprovBLEComponent::needs_button() const {
 #endif
 }
 
+bool ImprovBLEComponent::press_open(uint32_t now) const {
+  // A press counts before Bluetooth is on too (setup()'s authorizer
+  // callback), and Improv keeps it while a phone is connected.
+  const bool press_holds = this->authorized_start_ != 0 && now - this->authorized_start_ < this->authorized_duration_;
+  return this->needs_button() && (this->state_ == improv::STATE_AUTHORIZED ||
+                                  this->state_ == improv::STATE_PROVISIONING || press_holds);
+}
+
 void ImprovBLEComponent::set_has_saved_network(bool saved) {
   if (this->has_saved_network_ == saved)
     return;
@@ -1090,11 +1098,7 @@ wifi_list::FixFacts ImprovBLEComponent::fix_facts_(uint32_t now) {
   f.on_wifi = w != nullptr && w->is_connected();
   f.joining = this->state_ == improv::STATE_PROVISIONING || this->lost_unsaved_.load() ||
               (nets != nullptr && nets->switching());
-  // A press counts before Bluetooth is on too (setup()'s authorizer
-  // callback), and Improv keeps it while a phone is connected.
-  const bool press_holds = this->authorized_start_ != 0 && now - this->authorized_start_ < this->authorized_duration_;
-  f.pressed = this->needs_button() && (this->state_ == improv::STATE_AUTHORIZED ||
-                                       this->state_ == improv::STATE_PROVISIONING || press_holds);
+  f.pressed = this->press_open(now);
   f.ble_link = open_links() > 0;
   wifi_sta_list_t hotspot{};
   f.hotspot_client = esp_wifi_ap_get_sta_list(&hotspot) == ESP_OK && hotspot.num > 0;

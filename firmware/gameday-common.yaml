@@ -461,7 +461,7 @@ wifi:
   use_psram: true
   # Named per panel in on_boot.
   ap: {}
-  # The restarts are the panel's own: once a minute into an outage
+  # The restarts are the panel's own: once, 90 seconds into an outage
   # (gd_offline_count) and at the end of setup after "Reset Wi-Fi"
   # (gd_setup_window). ESPHome up to 2026.10 skipped its own 15-minute
   # restart when an ap: block was present; from 2026.11 it holds only while
@@ -624,12 +624,13 @@ script:
 
   # A panel that has a saved network but cannot get back on it is stuck in a
   # way nothing else recovers from. ESPHome's own reboot_timeout is off
-  # (wifi: above), so restart from here one minute into an outage. When that
+  # (wifi: above), so restart from here 90 seconds into an outage. When that
   # holds off (no saved network, not on it yet this boot, a network switch, the
-  # app over Bluetooth) is in components/gameday/offline_restart.h, with its
-  # table test in tests/test_offline_restart.cpp.
+  # app over Bluetooth, a press of the top button with setup open) is in
+  # components/gameday/offline_restart.h, with its table test in
+  # tests/test_offline_restart.cpp.
   #
-  # on_disconnect starts this and on_connect stops it, so the minute is
+  # on_disconnect starts this and on_connect stops it, so the 90 seconds are
   # counted from the moment of the drop.
   - id: gd_offline_count
     mode: restart
@@ -656,14 +657,17 @@ script:
                          improv::STATE_PROVISIONING) ||
                     (esp32_ble_server::global_ble_server != nullptr &&
                      esp32_ble_server::global_ble_server->get_connected_client_count() > 0);
+                facts.pressed = improv_ble::global_improv_component != nullptr &&
+                                improv_ble::global_improv_component->press_open(millis());
                 const espn::OfflineTick tick = espn::offline_tick(facts, id(gd_offline_seconds));
-                if (tick.step == espn::OfflineStep::APP_HOLD && id(gd_offline_seconds) > 0)
-                  ESP_LOGI("wifi", "App connected, holding the offline restart");
+                if (tick.step == espn::OfflineStep::SETUP_HOLD && id(gd_offline_seconds) > 0)
+                  ESP_LOGI("wifi", "%s, holding the offline restart",
+                           facts.app ? "App connected" : "Top button pressed, setup open");
                 if (tick.step == espn::OfflineStep::COUNT || tick.step == espn::OfflineStep::RESTART)
                   ESP_LOGW("wifi", "Offline for %d s", tick.counted);
                 id(gd_offline_seconds) = tick.kept();
                 if (tick.step == espn::OfflineStep::RESTART) {
-                  ESP_LOGW("wifi", "A minute with no Wi-Fi, restarting");
+                  ESP_LOGW("wifi", "%d s with no Wi-Fi, restarting", tick.counted);
                   App.safe_reboot();
                 }
 
