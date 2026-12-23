@@ -3747,6 +3747,7 @@ static void test_soccer_text_helpers() {
 // after the season and its 2026 schedule. Expected values are read off the
 // documents by hand: 16 wins, 5 draws and 9 losses in the regular season,
 // then three playoff wins.
+#if LEAGUE_NWSL()
 static void test_nwsl() {
   const uint32_t kCurrent = 20907, kSpirit = 15365, kRacing = 20905;
   CHECK_EQ(team_url(League::NWSL, kCurrent),
@@ -3812,6 +3813,7 @@ static void test_nwsl() {
   CHECK_EQ(recap_body(r, Sport::SOCCER, ""), std::string("16-5-9\nwon Championship"));
   CHECK_EQ(season_round("", "Playoffs - Quarterfinals"), std::string("Quarterfinals"));
 }
+#endif
 
 static void test_soccer_cups() {
   CHECK_EQ(team_url(League::EPL, kArsenal, "uefa.champions"),
@@ -6684,9 +6686,11 @@ static void test_league_days() {
        18966},  // CIN; LAFC
       {League::EPL, "fixtures/day_epl_20261031.json", "2026-10-31T16:00Z",
        "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard?dates=20261031", 8, 382, 359},  // MNC; ARS
+#if LEAGUE_NWSL()
       {League::NWSL, "fixtures/day_nwsl_20261108.json", "2026-11-08T17:00Z",
        "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.nwsl/scoreboard?dates=20261108", 2, 15363,
        20907},  // SEA; KC
+#endif
       {League::MCHK, "fixtures/day_mchk_20261205.json", "2026-12-05T17:00Z",
        "https://site.api.espn.com/apis/site/v2/sports/hockey/mens-college-hockey/scoreboard?dates=20261205", 27, 225,
        213},  // BRWN; PSU
@@ -6820,6 +6824,7 @@ static void test_league_days() {
     CHECK_EQ(g.team_logo, team_logo_url(League::EPL, 370, "FUL"));
   }
 
+#if LEAGUE_NWSL()
   // The NWSL, 11/8: the two playoff semifinals. ESPN sends no records for
   // them, and both of the second game's sides are black.
   CHECK(finals_of("fixtures/day_nwsl_20261108.json", f));
@@ -6844,6 +6849,7 @@ static void test_league_days() {
     fin.league = (uint8_t) League::NWSL;
     CHECK(final_snapshot(fin).sport == Sport::SOCCER);
   }
+#endif
 
   // Men's college hockey, 12/5: 27 finals, six in overtime, 14 with a ranked
   // side. ESPN sends no team colors, except "NULL" for Augustana, which
@@ -7134,6 +7140,179 @@ static void test_reread_after_poll() {
   // A refusal waits out the back-off in every case.
   CHECK(!reread_team_after_poll(true, true, true, false));
   CHECK(!reread_team_after_poll(false, true, true, false));
+}
+
+// The same for a favorite's game in Favorite teams.
+static void test_reread_fav_after_poll() {
+  const GameState pre = GameState::PRE, in = GameState::IN, post = GameState::POST;
+  // Before the start, a game ESPN doesn't serve: the team, at once, and once.
+  CHECK(reread_fav_after_poll(true, false, false, pre, 1));
+  CHECK(!reread_fav_after_poll(true, false, true, pre, 2));
+  // A timeout, a 5xx or a refusal backs off.
+  CHECK(!reread_fav_after_poll(false, false, false, pre, 5));
+  CHECK(!reread_fav_after_poll(true, true, false, pre, 1));
+  // Under way, a single 404 can be a hiccup: the second in a row counts.
+  CHECK(!reread_fav_after_poll(true, false, false, in, 1));
+  CHECK(reread_fav_after_poll(true, false, false, in, 2));
+  CHECK(!reread_fav_after_poll(true, false, true, in, 3));
+  // A final keeps the board for its time; with no card there is no game to lose.
+  CHECK(!reread_fav_after_poll(true, false, false, post, 9));
+  CHECK(!reread_fav_after_poll(true, false, false, GameState::NOT_FOUND, 9));
+}
+
+// The board's game never answers and the rest of ESPN does, or doesn't
+// either: which of its poll and the other favorites' team reads goes, one a
+// wait, in the order start_fav_job_ takes them.
+static void test_team_read_first() {
+  CHECK(!team_read_first(0, true));  // ESPN answers: the live score goes first
+  CHECK(!team_read_first(0, false));
+  CHECK(team_read_first(1, true));
+  CHECK(!team_read_first(1, false));
+  // The count stops at 255 after two days of outage. They still take turns.
+  CHECK(team_read_first(255, true));
+  CHECK(!team_read_first(255, false));
+
+  CHECK(team_read_ends_run(false, true, false, false));   // the team and its game
+  CHECK(team_read_ends_run(false, false, true, false));   // the team has no game
+  CHECK(team_read_ends_run(true, false, false, false));   // the board's own: a short wait, then again
+  CHECK(!team_read_ends_run(true, false, false, true));   // its game refused: the wait keeps growing
+  CHECK(!team_read_ends_run(false, false, false, false));
+  CHECK(!team_read_ends_run(false, false, false, true));
+}
+
+// Two favorites as start_fav_job_ and apply_fav_job_ take them, both always
+// due: P the board's poll, T the team read of one with no card yet. board and
+// game are the HTTP status of the two games, team of the team page.
+static std::string fav_turns(int board, int team, int game, int n, uint32_t *longest) {
+  Backoff b;
+  bool polled_last = false;
+  std::string order;
+  *longest = 0;
+  for (int i = 0; i < n; i++) {
+    const bool poll = !team_read_first(b.streak, polled_last) && (b.streak != 0 || !polled_last);
+    polled_last = poll;
+    order += poll ? 'P' : 'T';
+    const int status = poll ? board : team != 200 ? team : game;
+    const bool refused = is_throttle_status(status);
+    bool ours = poll;
+    if (!poll && team != 200)
+      ours = b.streak != 0;
+    if (!poll && team == 200 && team_read_ends_run(false, game == 200, false, refused))
+      b.clear();
+    const FavPollEffect fx = fav_poll_effect(status == 200, false, refused, ours);
+    if (fx.clear_backoff)
+      b.clear();
+    if (fx.back_off)
+      *longest = std::max(*longest, b.fail(refused, 0, 0));
+  }
+  return order;
+}
+
+static void test_fav_turns() {
+  uint32_t longest = 0;
+  // Nothing answers: turns, each after its own wait.
+  CHECK_EQ(fav_turns(500, 500, 500, 6, &longest), std::string("PTPTPT"));
+  // The board's game is gone, the rest works: the other favorite gets read.
+  CHECK_EQ(fav_turns(404, 200, 200, 4, &longest), std::string("PTPT"));
+  // The other favorite's game is refused and its team page isn't: the live
+  // score keeps its turn, and a good score ends the wait.
+  CHECK_EQ(fav_turns(200, 200, 403, 6, &longest), std::string("PTPTPT"));
+  CHECK_EQ(longest, kThrottleBaseMs / 2);
+  // Both games refused: the wait still grows to its hour.
+  fav_turns(403, 200, 403, 12, &longest);
+  CHECK_EQ(longest, kThrottleCapMs / 2);
+  // Both gone: a team page that answers doesn't start the wait over.
+  fav_turns(404, 200, 404, 24, &longest);
+  CHECK_EQ(longest, kBackoffCapMs / 2);
+}
+
+// Live games: a game ESPN stopped serving is left for another one.
+static void test_scan_for_gone_game() {
+  CHECK(scan_for_gone_game(true, true, 2));
+  CHECK(!scan_for_gone_game(true, true, 1));    // one 404: asked again first
+  CHECK(!scan_for_gone_game(true, false, 9));   // Refresh scores in an outage: the same game
+  CHECK(!scan_for_gone_game(false, true, 9));   // looked already, and it is still the one listed
+}
+
+// The first failed poll of a game asks for it once more at once; a look
+// through every league always waits.
+static void test_gone_game_waits() {
+  CHECK(!gone_game_waits(true, 1));
+  CHECK(gone_game_waits(true, 2));
+  CHECK(gone_game_waits(true, 255));
+  CHECK(!gone_game_waits(false, 9));  // Favorite teams and My team read one team, once per game
+  // Whatever the count, a look never comes without a wait before it.
+  for (int m = 0; m < 256; m++)
+    CHECK(!scan_for_gone_game(true, true, (uint8_t) m) || gone_game_waits(true, (uint8_t) m));
+}
+
+// Live games with every listed game a 404 and every look answered, in the
+// order start_job_ and apply_job_ take the steps. Returns the looks started
+// in `minutes`, and the shortest time between two of them.
+static int gone_looks(int listed, bool best, int minutes, uint8_t misses, uint32_t *shortest) {
+  LiveList live;
+  for (int i = 0; i < listed; i++) {
+    LiveGame g;
+    g.event_id = std::to_string(401910011 + i);
+    g.away_id = 10 + i;
+    g.home_id = 100 + i;
+    live.push_back(g);
+  }
+  std::string board = live[0].event_id, gone;
+  GameSnapshot card;
+  card.valid = true;
+  card.state = GameState::IN;
+  Backoff b;
+  bool asked = false;
+  uint32_t t = 0, last = 0, rnd = 1;
+  int looks = 0;
+  *shortest = UINT32_MAX;
+  while (t < (uint32_t) minutes * 60 * 1000) {
+    rnd = rnd * 1103515245u + 12345u;
+    if (scan_for_gone_game(asked, gone == board, misses)) {
+      asked = false;
+      if (looks++ > 0 && t - last < *shortest)
+        *shortest = t - last;
+      last = t;
+      t += 1000;  // the leagues answer; the run of failures stays
+      std::vector<size_t> pick;
+      for (size_t i = 0; i < live.size(); i++)
+        if (live[i].event_id != board)
+          pick.push_back(i);
+      if (pick.empty())
+        pick.push_back(0);
+      const LiveGame &g = live[best ? best_live_game(live, board, false) : pick[(rnd >> 16) % pick.size()]];
+      if (!keep_on_rescan(card, board, 1, true, g.event_id, 1)) {
+        board = g.event_id;
+        card = GameSnapshot{};
+      }
+      continue;
+    }
+    t += 200;  // the game's own read: 404
+    misses = miss_count_after(misses);
+    if (reread_team_after_poll(false, true, false, gone == board)) {
+      gone = board;
+      asked = true;
+      if (!gone_game_waits(true, misses))
+        continue;
+    }
+    t += b.fail(false, 0, rnd >> 16);
+  }
+  return looks;
+}
+
+static void test_two_gone_games_back_off() {
+  uint32_t shortest = 0;
+  for (int listed : {2, 5}) {
+    for (uint8_t misses : {0, 2, 254}) {
+      int looks = gone_looks(listed, false, 60, misses, &shortest);
+      CHECK(looks >= 2);  // it does keep looking
+      CHECK(looks <= 16);
+      CHECK(shortest >= kBackoffBaseMs / 2);
+    }
+  }
+  CHECK_EQ(gone_looks(1, false, 60, 0, &shortest), 1);  // the only game listed: one look, then its own polls
+  CHECK_EQ(gone_looks(2, true, 60, 0, &shortest), 1);   // Pick the best game stays on the best one
 }
 
 // What a failed game poll says about the game (poll_says_gone): ESPN not
@@ -13466,7 +13645,9 @@ static void test_logo_url_matches_game() {
       {League::MCBB, Sport::BASKETBALL, "fixtures/event_mcbb_final.json", kUConn},
       {League::EPL, Sport::SOCCER, "fixtures/event_epl_final.json", kArsenal},
       {League::MLS, Sport::SOCCER, "fixtures/event_mls_final.json", kMiami},
+#if LEAGUE_NWSL()
       {League::NWSL, Sport::SOCCER, "fixtures/event_nwsl_final.json", 20907},
+#endif
   };
   for (const auto &c : cases) {
     GameSnapshot s;
@@ -14240,7 +14421,9 @@ int main() {
   test_favorites_filters();
   test_soccer_urls();
   test_soccer_team();
+#if LEAGUE_NWSL()
   test_nwsl();
+#endif
   test_soccer_pre();
   test_soccer_live();
   test_soccer_finals();
@@ -14291,6 +14474,12 @@ int main() {
   test_cup_backoff();
   test_fav_side_polls();
   test_reread_after_poll();
+  test_reread_fav_after_poll();
+  test_team_read_first();
+  test_fav_turns();
+  test_scan_for_gone_game();
+  test_gone_game_waits();
+  test_two_gone_games_back_off();
   test_poll_says_gone();
   test_auto_update();
   test_update_nudge();
