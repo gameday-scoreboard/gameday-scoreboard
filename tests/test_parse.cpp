@@ -11047,6 +11047,48 @@ static void test_prefs_sync() {
   CHECK(g.request());
 }
 
+// The state document has a gate of its own beside the flash write's: a restore
+// builds it once, after its last setting, however many ask.
+static void test_state_build_gate() {
+  PrefsSyncGate state, flash;
+  int builds = 0, writes = 0;
+  auto begin = [&]() { flash.begin(); state.begin(); };
+  auto changed = [&]() { if (state.request()) builds++; };
+  auto end = [&]() {
+    if (state.end())
+      builds++;
+    if (flash.end())
+      writes++;
+  };
+  changed();
+  changed();
+  CHECK_EQ(builds, 2);  // changes on their own build one each
+  builds = 0;
+  begin();  // the restore
+  begin();  // the set keys inside it
+  for (int i = 0; i < 70; i++)
+    changed();
+  CHECK_EQ(builds, 0);
+  end();
+  CHECK_EQ(builds, 0);  // the restore still has the schedule and the light to do
+  changed();
+  end();
+  CHECK_EQ(builds, 1);
+  CHECK_EQ(writes, 0);  // a build asked for writes no flash
+  begin();
+  begin();
+  end();
+  end();
+  CHECK_EQ(builds, 1);  // nothing changed, nothing built
+  begin();
+  CHECK(!flash.request());
+  end();
+  CHECK_EQ(writes, 1);
+  CHECK_EQ(builds, 1);  // and a flash write asked for builds nothing
+  changed();
+  CHECK_EQ(builds, 2);  // open again after the batch
+}
+
 static void test_panel_text() {
   using esphome::gameday::panel_text;
   // An iPhone hotspot name (backlog #144)
@@ -14268,6 +14310,7 @@ int main() {
   test_golf_stream();
   test_panel_text();
   test_prefs_sync();
+  test_state_build_gate();
   test_message();
   test_news();
   test_season();
