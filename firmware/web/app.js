@@ -3874,12 +3874,12 @@ const homeColleges = (state) => {
     // A dark or dim panel that doesn't look broken
     const until = clock12(S.nightend, true);
     const skipped = S.night_now === "skipped";
-    $("#nightName").textContent = S.night_now === "game" ? "Night mode paused for a live game"
+    $("#nightName").textContent = S.night_now === "game" ? "Night mode paused"
       : skipped ? "Night mode off until " + clock12(S.nightstart, true) : "Night mode until " + until;
     $("#nightText").textContent = S.night_now === "off" ? "The screen is off for the night. A live game of your team or a favorite turns it back on."
-      : S.night_now === "dim" ? "The panel is dimmed for the night. A live game of your team or a favorite brings it back to normal brightness."
+      : S.night_now === "dim" ? "The panel is dimmed for the night. A live game, race or bout of yours brings it back to normal brightness."
         : skipped ? "The panel is at normal brightness for the rest of tonight. Night mode starts again at " + clock12(S.nightstart, true) + "."
-          : "Your game keeps the panel at normal brightness. Night mode comes back when it ends, until " + until + ".";
+          : "Your live game, race or bout keeps the panel at normal brightness. Night mode comes back when it ends, until " + until + ".";
     const btn = $("#nightBtn");
     btn.hidden = S.night_now === "game" || S.night_now === "off";  // off: under Panel on
     btn.textContent = skipped ? "Back to night mode" : "Turn on for tonight";

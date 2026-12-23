@@ -5264,8 +5264,9 @@ test("night mode says it is on, until when, and when a live game holds it off", 
 
   await reset(request, { night: true, night_now: "game" });
   await page.reload();
-  await expect(page.locator("#nightName")).toHaveText("Night mode paused for a live game");
+  await expect(page.locator("#nightName")).toHaveText("Night mode paused");
   await expect(page.locator("#nightText")).toContainText("until 7:00 AM");
+  await expect(page.locator("#nightText")).toContainText("Your live game, race or bout");
 
   await reset(request, { night: true, night_now: "" });
   await page.reload();
@@ -5299,10 +5300,10 @@ test("night mode can be turned off for the rest of tonight and back on, from its
   await expect(page.locator("#nightOff")).toBeHidden();
   await expect(page.locator("#nightName")).toHaveText("Night mode off until 11:00 PM");
 
-  // A live game already has it lit: nothing to turn on.
+  // A live game, race or bout already has it lit: nothing to turn on.
   await reset(request, { night: true, night_now: "game" });
   await page.reload();
-  await expect(page.locator("#nightName")).toHaveText("Night mode paused for a live game");
+  await expect(page.locator("#nightName")).toHaveText("Night mode paused");
   await expect(page.locator("#nightBtn")).toBeHidden();
 
   // Panel on while the night has it dim skips the night too; off doesn't.
