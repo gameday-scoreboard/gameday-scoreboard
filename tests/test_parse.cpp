@@ -2778,6 +2778,11 @@ static void test_favorites() {
   // Two held up and a third under way.
   rain = {fav(GameState::PRE, K), fav(GameState::PRE, K), fav(GameState::IN, K)};
   CHECK_EQ(pick_favorite(rain, K + 1800, r, 0, K, -1).index, 2);
+  // The lower favorite is the one they play: one game, on the higher one's
+  // side, though its card is read a poll behind the other's.
+  rain = {fav(GameState::PRE, K), fav(GameState::IN, K)};
+  rain[0].event = rain[1].event = 401;
+  CHECK_EQ(pick_favorite(rain, K + 1800, r, 0, K, -1).index, 0);
 }
 
 // A schedule parsed from the team endpoint does not know its own league, so
