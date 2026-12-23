@@ -43,6 +43,8 @@ A favorite's game takes the panel, or locks on, from a set time before kickoff u
 | **After the final** | How long the final stays up before the cards come back, 30 seconds to 60 minutes. | 30 seconds |
 | **Two games at once** | **Stick with the higher team** shows the favorite higher in your list. **Alternate** switches between the games every **Switch every**, from 5 seconds to 30 minutes. | Alternate on a new panel |
 
+With **Stick with the higher team**, a start held up by weather doesn't keep the panel on a countdown: 15 minutes past the set time, another favorite's game that's on takes over until the delayed one starts.
+
 The time for **Alternate** is the same setting as **Switch every** in Live games, so changing one changes the other.
 
 Panels set up before Favorite teams could alternate keep **Stick with the higher team** until you change it.

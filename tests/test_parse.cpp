@@ -2754,6 +2754,30 @@ static void test_favorites() {
   c = pick_favorite(takes, T, r, 0, T, -1);
   CHECK_EQ(c.index, 1);
   CHECK(c.locked);
+
+  // Stick, two 7 PM games: rain holds the higher favorite's up, and ESPN
+  // keeps it before its start. A quarter of an hour in, the lower one's live
+  // game takes the board, and keeps it through its final.
+  const int64_t K = T;
+  std::vector<FavGame> rain = {fav(GameState::PRE, K), fav(GameState::IN, K)};
+  c = pick_favorite(rain, K + 15 * 60, r, 0, K, -1);
+  CHECK_EQ(c.index, 0);
+  c = pick_favorite(rain, K + 16 * 60, r, 0, K, -1);
+  CHECK_EQ(c.index, 1);
+  CHECK(c.locked);
+  CHECK_EQ(pick_favorite(rain, K + 3600, r, 1, K, 0).index, 0);  // picked with the remote: it holds
+  rain[1] = fav(GameState::POST, K, K + 7200);
+  CHECK_EQ(pick_favorite(rain, K + 7229, r, 1, K, -1).index, 1);
+  CHECK_EQ(pick_favorite(rain, K + 7230, r, 1, K, -1).index, 0);  // nothing else on: the countdown again
+  // It starts: the higher favorite has the board again.
+  rain = {fav(GameState::IN, K), fav(GameState::IN, K)};
+  CHECK_EQ(pick_favorite(rain, K + 7300, r, 1, K, -1).index, 0);
+  // Another countdown is no reason to leave it, nor is an idle card.
+  rain = {fav(GameState::PRE, K), fav(GameState::PRE, K + 3600), fav(GameState::PRE, K + 86400)};
+  CHECK_EQ(pick_favorite(rain, K + 3000, r, 0, K, -1).index, 0);
+  // Two held up and a third under way.
+  rain = {fav(GameState::PRE, K), fav(GameState::PRE, K), fav(GameState::IN, K)};
+  CHECK_EQ(pick_favorite(rain, K + 1800, r, 0, K, -1).index, 2);
 }
 
 // A schedule parsed from the team endpoint does not know its own league, so

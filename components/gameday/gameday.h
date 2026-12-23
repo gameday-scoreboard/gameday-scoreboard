@@ -3229,7 +3229,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void ticker_put_();
   void strip_tick_();
   // While a favorite has the board, the others that are live get a slower
-  // poll of their own for the action and the score banner. -1 when none is due.
+  // poll of their own for the action, the score banner and a delayed start.
+  // -1 when none is due.
   int fav_side_due_(uint32_t now, int64_t now_epoch) const;
   bool fav_released_(const FavEntry &e, uint32_t now, int64_t now_epoch) const;
   // Its team read is due. released: count it as missing its next game.

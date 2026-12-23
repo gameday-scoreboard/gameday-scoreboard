@@ -95,6 +95,14 @@ inline bool fav_locked(const FavGame &g, int64_t now, const FavRules &r) {
   }
 }
 
+// A start held up, by weather say: ESPN still has the game before its start
+// this long after it. A poll or two late is ESPN, not a delay.
+constexpr int64_t kLateStartS = 15 * 60;
+// Reads a FavGame or a GameSnapshot.
+template<typename G> inline bool fav_start_late(const G &g, int64_t now) {
+  return g.state == GameState::PRE && !g.time_tbd && now - g.kickoff_epoch > kLateStartS;
+}
+
 // May the idle playlist show this card? `today` applies the today-only filter.
 inline bool fav_idle_ok(const FavGame &g, int64_t now, const FavRules &r, bool today) {
   if (!g.valid)
@@ -146,8 +154,13 @@ inline FavChoice pick_favorite(const std::vector<FavGame> &games, int64_t now, c
     if (locked(pinned)) {
       c.index = pinned;
     } else if (!r.alternate) {
+      // The higher slot, but its countdown doesn't hold the board through a
+      // delay while another favorite's game is on, or its final still up.
+      bool under_way = false;
       for (int i = 0; i < (int) games.size(); i++)
-        if (locked(i)) {
+        under_way = under_way || (locked(i) && games[i].state != GameState::PRE);
+      for (int i = 0; i < (int) games.size(); i++)
+        if (locked(i) && !(under_way && fav_start_late(games[i], now))) {
           c.index = i;
           break;
         }
