@@ -7153,27 +7153,66 @@ static void test_reread_fav_after_poll() {
 // either: which of its poll and the other favorites' team reads goes, one a
 // wait, in the order start_fav_job_ takes them.
 static void test_team_read_first() {
-  CHECK(!team_read_first(0));  // ESPN answers: the live score goes first
-  // Everything fails: poll, team, poll, team, each after its own wait.
+  CHECK(!team_read_first(0, true));  // ESPN answers: the live score goes first
+  CHECK(!team_read_first(0, false));
+  CHECK(team_read_first(1, true));
+  CHECK(!team_read_first(1, false));
+  // The count stops at 255 after two days of outage. They still take turns.
+  CHECK(team_read_first(255, true));
+  CHECK(!team_read_first(255, false));
+
+  CHECK(team_read_ends_run(false, true, false, false));   // the team and its game
+  CHECK(team_read_ends_run(false, false, true, false));   // the team has no game
+  CHECK(team_read_ends_run(true, false, false, false));   // the board's own: a short wait, then again
+  CHECK(!team_read_ends_run(true, false, false, true));   // its game refused: the wait keeps growing
+  CHECK(!team_read_ends_run(false, false, false, false));
+  CHECK(!team_read_ends_run(false, false, false, true));
+}
+
+// Two favorites as start_fav_job_ and apply_fav_job_ take them, both always
+// due: P the board's poll, T the team read of one with no card yet. board and
+// game are the HTTP status of the two games, team of the team page.
+static std::string fav_turns(int board, int team, int game, int n, uint32_t *longest) {
   Backoff b;
+  bool polled_last = false;
   std::string order;
-  for (int i = 0; i < 6; i++) {
-    order += team_read_first(b.streak) ? 'T' : 'P';
-    b.fail(false, 0, 0);
+  *longest = 0;
+  for (int i = 0; i < n; i++) {
+    const bool poll = !team_read_first(b.streak, polled_last) && (b.streak != 0 || !polled_last);
+    polled_last = poll;
+    order += poll ? 'P' : 'T';
+    const int status = poll ? board : team != 200 ? team : game;
+    const bool refused = is_throttle_status(status);
+    bool ours = poll;
+    if (!poll && team != 200)
+      ours = b.streak != 0;
+    if (!poll && team == 200 && team_read_ends_run(false, game == 200, false, refused))
+      b.clear();
+    const FavPollEffect fx = fav_poll_effect(status == 200, false, refused, ours);
+    if (fx.clear_backoff)
+      b.clear();
+    if (fx.back_off)
+      *longest = std::max(*longest, b.fail(refused, 0, 0));
   }
-  CHECK_EQ(order, std::string("PTPTPT"));
-  // A team read that works ends the run, so the poll is next, not every
-  // waiting team first.
-  b.clear();
-  b.fail(false, 0, 0);
-  CHECK(team_read_first(b.streak));
-  b.clear();
-  CHECK(!team_read_first(b.streak));
-  // The count stops at 255 after two days of outage. The poll keeps the turn
-  // there, so a team ESPN won't give can't hold back the score.
-  for (int i = 0; i < 300; i++)
-    b.fail(false, 0, 0);
-  CHECK(!team_read_first(b.streak));
+  return order;
+}
+
+static void test_fav_turns() {
+  uint32_t longest = 0;
+  // Nothing answers: turns, each after its own wait.
+  CHECK_EQ(fav_turns(500, 500, 500, 6, &longest), std::string("PTPTPT"));
+  // The board's game is gone, the rest works: the other favorite gets read.
+  CHECK_EQ(fav_turns(404, 200, 200, 4, &longest), std::string("PTPT"));
+  // The other favorite's game is refused and its team page isn't: the live
+  // score keeps its turn, and a good score ends the wait.
+  CHECK_EQ(fav_turns(200, 200, 403, 6, &longest), std::string("PTPTPT"));
+  CHECK_EQ(longest, kThrottleBaseMs / 2);
+  // Both games refused: the wait still grows to its hour.
+  fav_turns(403, 200, 403, 12, &longest);
+  CHECK_EQ(longest, kThrottleCapMs / 2);
+  // Both gone: a team page that answers doesn't start the wait over.
+  fav_turns(404, 200, 404, 24, &longest);
+  CHECK_EQ(longest, kBackoffCapMs / 2);
 }
 
 // Live games: a game ESPN stopped serving is left for another one.
@@ -14380,6 +14419,7 @@ int main() {
   test_reread_after_poll();
   test_reread_fav_after_poll();
   test_team_read_first();
+  test_fav_turns();
   test_scan_for_gone_game();
   test_gone_game_waits();
   test_two_gone_games_back_off();

@@ -740,6 +740,14 @@ void test_gone_game_is_let_go() {
          "%s: a look for another game doesn't wait out the back-off", kSource);
   SCHECK(std::regex_search(apply, std::regex(R"(if \(!j\.scan_cached && !j\.scan_lost\)\s*this->clear_backoff_\(\);)")),
          "%s: a look for another game starts the back-off over", kSource);
+  // Favorite teams: whose turn it is comes from who went last, and a team
+  // read whose game was refused doesn't start the wait over.
+  const std::string start = function_body(src, "void GamedayComponent::start_fav_job_(");
+  SCHECK(start.find("team_read_first(this->fail_run_.streak, this->fav_polled_last_)") != std::string::npos &&
+             start.find("this->fav_polled_last_ = refresh < 0;") != std::string::npos,
+         "%s: start_fav_job_ doesn't keep whose turn was last", kSource);
+  SCHECK(std::regex_search(fav, std::regex(R"(if \(::espn::team_read_ends_run\([^;{]*j\.throttled\)\)\s*this->clear_backoff_\(\);)")),
+         "%s: a team read ends the run of failures though its game was refused", kSource);
 }
 
 int main() {

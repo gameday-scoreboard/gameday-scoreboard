@@ -154,10 +154,17 @@ inline bool reread_team_after_poll(bool cache_unconfirmed, bool gone, bool throt
 // Favorite teams, the board's poll and another favorite's team read both due:
 // does the team read go first? Not while ESPN answers, since the live score
 // comes first. After a failed read (streak: how many in a row) they take
-// turns, whichever of the two fails, so one game or one team ESPN won't give
-// never holds up the rest. streak stops counting at 255, where the board's
-// poll keeps the turn.
-inline bool team_read_first(uint8_t streak) { return streak % 2 == 1 && streak < 255; }
+// turns, so one game or one team ESPN won't give never holds up the rest.
+// polled_last: of the two, the board's poll went last.
+inline bool team_read_first(uint8_t streak, bool polled_last) { return streak != 0 && polled_last; }
+
+// A favorite's team read worked: is the run of failed reads over? Not when
+// the same job's game read was refused, or a longer wait after a refusal
+// would start over each time, nor when another favorite's game read failed,
+// which says nothing about the board's.
+inline bool team_read_ends_run(bool board, bool game_ok, bool no_event, bool throttled) {
+  return game_ok || no_event || (board && !throttled);
+}
 
 // Live games: read the leagues for another game now, since ESPN doesn't serve
 // the one on the board (gone). asked: its poll or Refresh scores asked for a
