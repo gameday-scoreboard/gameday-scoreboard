@@ -101,7 +101,7 @@ The Clock page shows the time and the date in the panel's timezone, the one unde
 - **Night dial:** a black dial with green glowing hands and marks, for a dark room.
 - **Flip cards:** white digits on split cards that flip over as the time changes.
 - **Team color:** big digits in your first favorite's color, blue until you have a favorite. A bar along the bottom fills over each minute.
-- **Old scoreboard:** digits made of light bulbs on a green board. A bulb lights along the bottom each second.
+- **Old scoreboard:** digits made of light bulbs on a green board. A bulb lights along the bottom each second, or round the edge on 128x128.
 - **Ballpark sky:** the time in the sky over a ballpark. The sun and moon cross it, and it turns to sunset and night with the time of day, by your town's sunrise and sunset when you've set a town for the weather.
 
 Every look fills the screen on each panel size. On 192x64 and 256x64, Nixie tubes and Flip cards show the seconds too. The looks follow **Brightness** and the night schedule like any other page. Your pick stays through restarts and is in the settings backup.

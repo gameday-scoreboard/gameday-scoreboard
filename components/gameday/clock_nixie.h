@@ -4,7 +4,8 @@
 // digits that are off a shade behind it, as in the numeral tubes clocks and
 // instruments had before LEDs. A digit fades into the next one. On the hour
 // every tube runs through its digits, which is how those clocks kept the
-// digits that are seldom lit from wearing out.
+// digits that are seldom lit from wearing out. A 128x128 screen has the wooden
+// case they stood on too.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
@@ -18,7 +19,6 @@
 namespace espn {
 
 struct ClkNixieLay {
-  bool stacked;  // the hour over the minute, with no colon
   int n;        // tubes: 4, or 6 with the seconds
   int tw, th;   // a tube, its base included
   int x0, y0;   // the first tube
@@ -28,19 +28,36 @@ struct ClkNixieLay {
 
 inline ClkNixieLay clk_nixie_lay(const ClkFrame &f) {
   if (f.w < 128)
-    return {false, 4, 15, 54, 0, 0, 4, 4};
+    return {4, 15, 54, 0, 0, 4, 4};
   if (f.h >= 128)
-    return {true, 4, 48, 63, 0, 0, 2, 6};
+    return {4, 29, 76, 1, 5, 10, 6};  // on a case, below
   if (f.w < 192)
-    return {false, 4, 29, 64, 1, 0, 10, 6};
+    return {4, 29, 64, 1, 0, 10, 6};
   if (f.w < 256)
-    return {false, 6, 28, 64, 1, 0, 11, 6};
-  return {false, 6, 29, 64, 2, 0, 12, 6};
+    return {6, 28, 64, 1, 0, 11, 6};
+  return {6, 29, 64, 2, 0, 12, 6};
 }
 inline int clk_nixie_x(const ClkNixieLay &l, int i) {
-  return l.stacked ? l.x0 + i % 2 * l.tw : l.x0 + i * l.tw + (i / 2) * l.gap;
+  return l.x0 + i * l.tw + (i / 2) * l.gap;
 }
-inline int clk_nixie_y(const ClkNixieLay &l, int i) { return l.stacked ? l.y0 + i / 2 * (l.th + l.gap) : l.y0; }
+
+// The wooden case the tubes stand on where the screen is square, with the
+// date on a dark plate let into its front.
+inline void clk_nixie_case(ClkFrame &f, int y0) {
+  for (int y = y0; y < f.h; y++)
+    for (int x = 0; x < f.w; x++) {
+      const float in = clk_cover(clk_box_d((float) x, (float) y, 0, (float) y0, (float) (f.w - 1), (float) (f.h - 1), 3));
+      const int j = y - y0;
+      // The grain: long waves along the wood, and a top edge that takes the tubes' light
+      const float grain = sinf((float) y * 1.15f + 2.2f * sinf((float) x * 0.045f + (float) y * 0.13f));
+      const float v = (j < 2 ? 1.75f : 1.0f - 0.45f * (float) j / (float) (f.h - y0)) * (1 + 0.16f * grain);
+      uint32_t c = clk_rgb(74 * v, 34 * v, 13 * v);
+      const float plate = clk_box_d((float) x, (float) y, 14, (float) (y0 + 5), (float) (f.w - 15), (float) (f.h - 5), 2);
+      c = clk_mix_rgb(c, 0x8A5A20, clk_cover(plate));
+      c = clk_mix_rgb(c, 0x0A0503, clk_cover(plate + 1));
+      clk_over(f, x, y, c, in);
+    }
+}
 
 // An empty tube: dark glass with light along its edges and a streak down
 // the left, the grid in front of the digits, and its base.
@@ -76,7 +93,7 @@ inline void clk_nixie_tube(ClkFrame &f, const ClkNixieLay &l, const ClkDigits &g
 inline void clk_nixie_back(ClkFrame &f, ClkKeep &k, const ClkNixieLay &l, const ClkNow &t) {
   clk_clear(f);
   for (int i = 0; i < l.n; i++)
-    clk_nixie_tube(f, l, k.digits, clk_nixie_x(l, i), clk_nixie_y(l, i));
+    clk_nixie_tube(f, l, k.digits, clk_nixie_x(l, i), l.y0);
   constexpr uint32_t kText = 0xE07018, kSoft = 0x9C4A10;
   char s[24];
   if (f.w < 128) {
@@ -84,13 +101,11 @@ inline void clk_nixie_back(ClkFrame &f, ClkKeep &k, const ClkNixieLay &l, const 
     clk_text(f, 1, 56, s, kText, ClkFont::F8);
     clk_text(f, 54, 56, t.ampm(), kSoft, ClkFont::F8);
   } else if (f.h >= 128) {
-    const int cx = 112;
-    clk_text_mid(f, cx, 4, t.ampm(), kSoft, ClkFont::F16);
-    snprintf(s, sizeof(s), "%.3s", clk_day(t.wday));
-    clk_text_mid(f, cx, 70, s, kText, ClkFont::F16);
-    clk_text_mid(f, cx, 88, clk_month(t.month), kText, ClkFont::F16);
-    snprintf(s, sizeof(s), "%d", t.mday);
-    clk_text_mid(f, cx, 106, s, kText, ClkFont::F16);
+    const int y0 = l.y0 + l.th;
+    clk_nixie_case(f, y0);
+    clk_text_mid(f, 64, y0 + 7, clk_day(t.wday), kText, ClkFont::F16);
+    snprintf(s, sizeof(s), "%s %d %s", clk_month(t.month), t.mday, t.ampm());
+    clk_text_mid(f, 64, y0 + 24, s, kText, ClkFont::F16);
   } else if (f.w < 256) {
     // Between the hour and the minute, under the colon
     clk_text(f, clk_nixie_x(l, 1) + l.tw, 55, t.ampm(), kSoft, ClkFont::F8);
@@ -166,7 +181,7 @@ inline uint32_t clk_nixie(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
                      run < kClkNixieRun + 3 * kClkFrameMs;
     if (!was && !redo)
       continue;
-    const int x0 = clk_nixie_x(l, i), y0 = clk_nixie_y(l, i);
+    const int x0 = clk_nixie_x(l, i), y0 = l.y0;
     clk_back_box(f, k, x0, y0, x0 + l.tw - 2, y0 + l.th - 1);
     if (running && run + (uint32_t) (l.n - 1 - i) * 120 < kClkNixieRun) {
       clk_nixie_light(f, k, l, x0, y0, (int) ((run / 90 + (uint32_t) i * 3) % 10), 1);
@@ -177,8 +192,6 @@ inline uint32_t clk_nixie(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
     }
     moving = moving || t.ms - k.turned[i] < kClkNixieFade + 2 * kClkFrameMs;
   }
-  if (l.stacked)
-    return clk_next(moving, t);
   // The colon: two neon lamps that breathe once every two seconds
   const float in = clk_clamp((float) (t.ms - t.sec_ms) / 300.0f, 0, 1);
   const float a = t.second % 2 == 0 ? clk_mix(0.45f, 1, in) : clk_mix(1, 0.45f, in);

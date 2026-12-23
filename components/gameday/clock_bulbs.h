@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // The Clock's Old scoreboard look: the time in light bulbs on a painted
 // board, as ballparks and gyms had. A bulb that goes out cools for a moment
-// before it is dark. The row of small bulbs along the bottom lights one more
-// each second.
+// before it is dark. The row of small bulbs along the bottom, or round the edge
+// of a 128x128 screen, lights one more each second.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
@@ -19,6 +19,7 @@ namespace espn {
 struct ClkBulbLay {
   bool stacked;
   int pitch;   // pixels from one bulb to the next
+  int down;    // and from one row to the next
   int x0, y0;  // the first bulb of the first digit
   int step;    // bulbs from one digit to the next
   int gap;     // and more for the colon
@@ -27,14 +28,14 @@ constexpr int kClkBulbW = 6, kClkBulbH = 10;  // a digit, in bulbs
 
 inline ClkBulbLay clk_bulb_lay(const ClkFrame &f) {
   if (f.w < 128)
-    return {true, 3, 2, 1, 7, 0};
+    return {true, 3, 3, 2, 1, 7, 0};
   if (f.h >= 128)
-    return {true, 6, 5, 2, 7, 0};
+    return {false, 4, 5, 8, 38, 7, 1};
   if (f.w < 192)
-    return {false, 4, 3, 5, 7, 3};
+    return {false, 4, 4, 3, 5, 7, 3};
   if (f.w < 256)
-    return {false, 5, 4, 5, 7, 2};
-  return {false, 5, 8, 5, 7, 5};
+    return {false, 5, 5, 4, 5, 7, 2};
+  return {false, 5, 5, 8, 5, 7, 5};
 }
 
 // Each digit's rows of bulbs, the left one in bit 5
@@ -83,16 +84,20 @@ inline uint32_t clk_bulbs(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
     clk_rect(f, 0, 0, f.w - 1, f.h - 1, kClkBoard);
     char s[24];
     if (l.stacked) {
-      const bool big = f.h >= 128;
-      const ClkFont font = big ? ClkFont::F16 : ClkFont::F8;
+      const ClkFont font = ClkFont::F8;
       const int x0 = l.x0 + 2 * l.step * l.pitch - l.pitch + 1, cx = x0 + (f.w - x0) / 2;
-      clk_text_mid(f, cx, big ? 6 : 3, t.ampm(), kClkPaint, font);
+      clk_text_mid(f, cx, 3, t.ampm(), kClkPaint, font);
       snprintf(s, sizeof(s), "%.3s", clk_day(t.wday));
-      clk_text_mid(f, cx, big ? 68 : 35, s, kClkPaint, font);
-      if (big)
-        clk_text_mid(f, cx, 86, clk_month(t.month), kClkPaint, font);
+      clk_text_mid(f, cx, 35, s, kClkPaint, font);
       snprintf(s, sizeof(s), "%d", t.mday);
-      clk_text_mid(f, cx, big ? 104 : 45, s, kClkPaint, font);
+      clk_text_mid(f, cx, 45, s, kClkPaint, font);
+    } else if (f.h >= 128) {
+      // The day over the time and the date under it, ruled off in paint
+      clk_text_mid(f, 64, 14, clk_day(t.wday), kClkPaint, ClkFont::F16);
+      snprintf(s, sizeof(s), "%s %d  %s", clk_month(t.month), t.mday, t.ampm());
+      clk_text_mid(f, 64, 98, s, kClkPaint, ClkFont::F16);
+      clk_rect(f, 10, 32, f.w - 11, 32, 0x6A6650);
+      clk_rect(f, 10, 93, f.w - 11, 93, 0x6A6650);
     } else if (f.w < 192) {
       clk_date(s, sizeof(s), t);
       clk_text(f, 4, 48, s, kClkPaint, ClkFont::F12);
@@ -109,9 +114,10 @@ inline uint32_t clk_bulbs(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
       clk_text_mid(f, cx, 41, s, kClkPaint, ClkFont::F16);
     }
     if (!l.stacked) {
-      const int x = l.x0 + (2 * l.step + (l.gap - 1) / 2) * l.pitch - l.pitch / 2;
+      const int x = f.h >= 128 ? l.x0 + 2 * l.step * l.pitch - l.pitch / 2
+                               : l.x0 + (2 * l.step + (l.gap - 1) / 2) * l.pitch - l.pitch / 2;
       for (const int row : {3, 6})
-        clk_bulb(f, x, l.y0 + row * l.pitch, l.pitch, 1);
+        clk_bulb(f, x, l.y0 + row * l.down, l.pitch, 1);
     }
   }
   bool moving = false;
@@ -122,12 +128,22 @@ inline uint32_t clk_bulbs(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
     moving = moving || since < kClkCoolMs + kClkFrameMs;
     const float p = clk_turning(k, t, i, kClkCoolMs), warm = clk_clamp(p * 3, 0, 1), cool = (1 - p) * (1 - p);
     const int col = l.stacked ? i % 2 * l.step : i * l.step + (i / 2) * l.gap;
-    const int x0 = l.x0 + col * l.pitch, y0 = l.y0 + (l.stacked ? i / 2 * (kClkBulbH * l.pitch + 1) : 0);
+    const int x0 = l.x0 + col * l.pitch, y0 = l.y0 + (l.stacked ? i / 2 * (kClkBulbH * l.down + 1) : 0);
     for (int y = 0; y < kClkBulbH; y++)
       for (int x = 0; x < kClkBulbW; x++) {
         const bool was = clk_bulb_on(k.from[i], x, y), is = clk_bulb_on(k.to[i], x, y);
-        clk_bulb(f, x0 + x * l.pitch, y0 + y * l.pitch, l.pitch, is ? (was ? 1 : warm) : was ? cool : 0);
+        clk_bulb(f, x0 + x * l.pitch, y0 + y * l.down, l.pitch, is ? (was ? 1 : warm) : was ? cool : 0);
       }
+  }
+  if (f.h >= 128) {
+    // A bulb a second round the edge, clockwise from the top left
+    for (int s = 0; s < 60; s++) {
+      const int at = 3 + s % 15 * 8, side = s / 15;
+      const int x = side == 0 ? at : side == 1 ? 123 : side == 2 ? 126 - at : 3;
+      const int y = side == 0 ? 3 : side == 1 ? at : side == 2 ? 123 : 126 - at;
+      clk_rect(f, x, y, x + 1, y + 1, s <= t.second ? 0xFFB040 : 0x2A2010);
+    }
+    return clk_next(moving, t);
   }
   // A bulb a second along the bottom
   const int sp = f.w / 61, w = sp > 2 ? 2 : 1, x1 = (f.w - 60 * sp + sp - w) / 2;

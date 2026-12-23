@@ -256,6 +256,19 @@ static bool bulb_lit(const Screen &s, int digit, int col, int row) {
   const int x = 3 + (digit * 7 + (digit >= 2 ? 3 : 0) + col) * 4 + 1, y = 5 + row * 4 + 1;
   return red(s.at(x, y)) > 200;
 }
+// Old scoreboard at 128x128: the seconds go round the edge from the top left,
+// fifteen bulbs a side and 8 px apart, so the first of each side is a corner.
+static bool edge_lit(const Screen &s, int x, int y) { return red(s.at(x, y)) > 200; }
+static void test_bulbs_edge() {
+  Screen first(128, 128, 0), half(128, 128, 0), last(128, 128, 0);
+  clk_draw(first.f, first.k, (uint8_t) ClkLook::BULBS, when(hms(12, 17, 0), 900));
+  clk_draw(half.f, half.k, (uint8_t) ClkLook::BULBS, when(hms(12, 17, 30), 900));
+  clk_draw(last.f, last.k, (uint8_t) ClkLook::BULBS, when(hms(12, 17, 59), 900));
+  CHECK(edge_lit(first, 3, 3) && !edge_lit(first, 11, 3), "second 0 is not the top left bulb alone");
+  CHECK(edge_lit(half, 123, 3) && edge_lit(half, 123, 123) && !edge_lit(half, 115, 123), "second 30 is not at the bottom right");
+  CHECK(edge_lit(last, 3, 123) && edge_lit(last, 3, 11), "second 59 has bulbs out");
+}
+
 static void test_bulbs() {
   Screen s(128, 64, 0);
   clk_draw(s.f, s.k, (uint8_t) ClkLook::BULBS, when(hms(23, 17, 0), 900));  // 11:17 PM
@@ -360,6 +373,7 @@ int main() {
   test_second_hand_steps();
   test_light();
   test_bulbs();
+  test_bulbs_edge();
   test_team();
   test_sky();
   test_nixie_hour();

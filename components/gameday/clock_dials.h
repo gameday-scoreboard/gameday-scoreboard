@@ -68,6 +68,18 @@ inline void clk_marks(ClkFrame &f, const ClkDial &d, float out, uint32_t rgb, ui
   }
 }
 
+// The date in the corners a round dial leaves on a square screen, where no
+// hand covers it
+inline void clk_corners(ClkFrame &f, const ClkNow &t, uint32_t rgb, uint32_t soft) {
+  char s[8];
+  snprintf(s, sizeof(s), "%.3s", clk_day(t.wday));
+  clk_text(f, 1, 1, s, rgb, ClkFont::F12);
+  clk_text(f, f.w - 13, 1, t.ampm(), soft, ClkFont::F12);
+  clk_text(f, 1, f.h - 13, clk_month(t.month), rgb, ClkFont::F12);
+  snprintf(s, sizeof(s), "%d", t.mday);
+  clk_text(f, f.w - 1 - clk_text_w(s, ClkFont::F12), f.h - 13, s, rgb, ClkFont::F12);
+}
+
 // ---- Wall clock ------------------------------------------------------------
 
 // A page of a wall calendar: the month on red, the day of the month, and the
@@ -138,8 +150,7 @@ inline void clk_wall_back(ClkFrame &f, ClkKeep &k, const ClkNow &t, const ClkDia
       snprintf(s, sizeof(s), n == 10 ? "1O" : "%d", n);  // the font's 0 has a slash
       clk_text(f, (int) lroundf(x - (float) clk_text_w(s, ClkFont::F16) / 2 + 0.5f), (int) lroundf(y - 7.5f), s, 0x101010, ClkFont::F16);
     }
-    snprintf(s, sizeof(s), "%.3s %d", clk_day(t.wday), t.mday);
-    clk_text_mid(f, (int) (d.cx + 0.5f), (int) (d.cy + d.r * 0.24f), s, 0x8C1010, ClkFont::F12);
+    clk_corners(f, t, 0xC8C0A8, 0x9A9484);
     return;
   }
   if (f.w < 128) {
@@ -218,10 +229,8 @@ inline void clk_night_back(ClkFrame &f, const ClkNow &t, const ClkDial &d) {
         clk_hand(f, d, (float) m / 60.0f, 0.92f, 0.94f, 0.6f, 0.6f, kClkLumeDim);
   char s[24];
   if (f.w <= f.h) {
-    if (big) {
-      clk_date(s, sizeof(s), t);
-      clk_text_mid(f, (int) (d.cx + 0.5f), (int) (d.cy + d.r * 0.32f), s, 0x3AA06C, ClkFont::F12);
-    }
+    if (big)
+      clk_corners(f, t, 0x3AA06C, 0x3AA06C);
     return;
   }
   // The time in figures beside the dial, for a glance from bed
