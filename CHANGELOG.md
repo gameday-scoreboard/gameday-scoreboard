@@ -47,6 +47,7 @@ The panel can show two or four live games at once, your favorites first, with th
 - 🗓️ Each picture on the **Pictures** tab has **When it plays**: **Between games**, **Game day morning** before a favorite's game, or **On a date** to have every turn that day each year, like a birthday GIF. The tile says when it plays, and **What plays when** on the Display tab lists them all
 - 🌈 In **Effects**, **Colored Bursts** and **Rotozoomer** fill a 128x64 display, **Plasma Ball** is redrawn and runs faster there, and **Metaballs**, **Polar Lights**, **Sun Radiation** and **Crazy Bees** are drawn to fit the display's size
 - 🛜 On a panel that lost its Wi-Fi, the **Game Day** hotspot's page asks only for that network's password and says why it's off. It stays open until the panel is **Back on** your network, or asks again if it **Couldn't join**
+- ⛳ **Golf** page's leaderboard on a 64x64 or 128x64 panel puts the leader on a strip of course with a pin flag, with second and third racing to the pin under it, and a new leader rolls up into the strip
 
 ### 🐛 Fixes
 
@@ -55,6 +56,7 @@ The panel can show two or four live games at once, your favorites first, with th
 - 🔤 On a single 64x64 panel, a banner like **NCAA volleyball is over** keeps each word on one line, in smaller letters when it has to. It used to break a long word in two
 - 📶 On a new panel's **Game Day** hotspot, **Save** now ends on the page with the big **Open my scoreboard** button, as it already did on a panel that was set up before
 - 🐢 On a very slow connection, a read from ESPN or for a card that can't finish in time stops and is tried again, where it could run on into the next read and restart the panel, mix two reads on the board, or stop every read for minutes
+- ⛳ The **Golf leaderboard** card between games says **T1** for a tied leader on a single 64x64 panel too, and a panel short on memory keeps the scoreboard up, where the card could come up as an empty black box
 
 ## v2026.12.2
 
@@ -85,7 +87,7 @@ The device page shows the panel's screen live, a Waveshare board keeps your GIFs
 - 🛰️ **Flights**: with no plane nearby, the panel looks out to 50 miles and shows the nearest one, or the weather or the clock (**When the sky is empty**)
 - 🛰️ **Flights** shows the Space Station while it passes over your home, with where to look and whether you can see it (**Show the Space Station passing over**, on to start)
 - 🏁 **F1**: **Look** on the F1 card picks what a 256x64 or 128x128 screen shows during a race or sprint: the big track and the timing tower taking turns, or either one all race
-- ⛳ **Golf** page's leaderboard on a 64x64 or 128x64 panel puts the leader on a strip of course with a pin flag, with second and third racing to the pin under it, and a new leader rolls up into the strip
+- ⛳ **Golf** page's leaderboard on a 64x64 or 128x64 panel races the top three in three tall lanes, with each name beside its lane and the score in big type
 - ⛳ **Golf leaderboard** between games puts the leader on a strip of course with a pin flag on their hole, and shows each change since its last turn as it happens, with the golfers you follow taking turns in the third row
 - ⛳ **Golf** page on a 256x64 or 128x128 screen: the leaderboard, **How they got here**, **Movers today**, **Your golfer**, the **Course map**, the **Hole cam** and the short films fill the whole screen, in bigger letters, with the scorecard's and the course map's 18 holes in one row on the strip
 - 🥊 **UFC** board on a 256x64 or 128x128 screen: bigger faces and a round clock twice the size fill the whole screen, with the names, records, round, place on the card and weight class around them. Up next, the flags board, the countdown, the tale of the tape, the result splash and the knockdown fill it too
