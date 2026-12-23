@@ -6322,7 +6322,11 @@ test("flights: Within and Look post, in the weather's units, and the card says w
   await reset(request, Object.assign({}, flTown, { flrare: 2, fl: Object.assign({}, fl, { watch: false }) }));
   await page.reload();
   await tab(page, "display");
-  await expect(page.locator("#flStatus")).toHaveText("Not reading: a game of yours is near or on, or the screen is dark");
+  await expect(page.locator("#flStatus")).toHaveText("Not reading: a game of yours is near, on or still to be read, or the screen is dark");
+  await reset(request, { flrare: 2, fl: Object.assign({}, fl, { watch: false }) });
+  await page.reload();
+  await tab(page, "display");
+  await expect(page.locator("#flStatus")).toHaveText("Not reading: set your town in Weather first");
 
   // Celsius: the same steps in kilometers.
   await reset(request, Object.assign({ wxunit: 2, flrad: 3 }, flTown));

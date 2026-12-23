@@ -48,6 +48,56 @@ inline bool fav_read_due(bool missing, uint32_t fetched_ms, uint32_t now, uint32
 // game for days, and every read of it would be one the owner never sees.
 static const uint32_t kFavDarkRetryMs = 15u * 60u * 1000u;
 
+// Of two favorites with a team read due, whether the one tried at a goes
+// before the one tried at b (fetched_ms, 0 for never). A picked page reads
+// one a minute, so in list order a team whose read is always due again (no
+// answer, or a football final ESPN keeps as its next game) would keep the
+// others from ever having theirs.
+inline bool fav_tried_before(uint32_t a, uint32_t b, uint32_t now) {
+  return b != 0 && (a == 0 || now - a > now - b);
+}
+
+// What the panel has read about a favorite's game.
+struct FavRead {
+  bool answered{false};  // a team read has worked
+  bool over{false};      // its game is done and gone: the next one isn't read yet
+  bool no_game{false};   // the team read named a game whose own read hasn't worked
+  bool cups{false};      // soccer: a cup is still to be asked for a sooner game
+  bool tbd{false};       // the game has no start time yet
+  int64_t kickoff{0};
+  uint32_t fetched_ms{0};  // the last team read
+};
+
+// Whether the panel can say if the favorite is playing now or soon: not
+// before its team read, with half an hour for a late one, and not on the day
+// of a game whose start isn't set.
+inline bool fav_known(const FavRead &r, uint32_t now_ms, int64_t now, uint32_t refresh_ms) {
+  if (!r.answered || r.over || r.no_game || r.cups ||
+      now_ms - r.fetched_ms >= refresh_ms + 30u * 60u * 1000u)
+    return false;
+  return !r.tbd || r.kickoff - now > 24 * 3600 || now - r.kickoff > 24 * 3600;
+}
+
+// The same for Live games, which finds the owner's games by its scans. take:
+// Favorites take over, whose scans note the favorites' next start. Without
+// it only a scan that found nothing on says so (idle), until the next start
+// in any league: rescan_ms is the wait that scan set, min_ms its shortest,
+// for a start that is due.
+struct LiveRead {
+  bool scanned{false};  // a whole scan of these leagues has worked
+  uint32_t age_ms{0};   // since then
+  bool part{false};     // a scan is part way
+  bool take{false};
+  bool idle{false};
+  uint32_t waited_ms{0};
+  uint32_t rescan_ms{0};
+};
+inline bool live_known(const LiveRead &r, uint32_t refresh_ms, uint32_t min_ms) {
+  if (!r.scanned || r.part || r.age_ms >= refresh_ms + 30u * 60u * 1000u)
+    return false;
+  return r.take || (r.idle && r.rescan_ms > min_ms && r.waited_ms < r.rescan_ms);
+}
+
 // The stamp a favorite keeps when the answer to its read is thrown away,
 // because the owner changed the favorites or the mode while it ran. That read
 // never landed, so it doesn't count as a try: without this, adding a team and

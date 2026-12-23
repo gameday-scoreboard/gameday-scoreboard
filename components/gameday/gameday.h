@@ -1707,6 +1707,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // Rare planes take the panel: made the first time that is on, null until then
     RareView *rare{nullptr};
     bool watch{false};       // reading for it with Flights down (rare_watch_())
+    // The last whole Live games scan that worked, 0 for none, and the
+    // generation_ it was for (games_known_()). Main loop only.
+    uint32_t scan_ms{0};
+    uint32_t scan_gen{0};
     uint64_t reads_ms{0};    // millis_64() when Flights or that last could read
     const lv_font_t *fonts[4]{};  // Spleen 8, 12, 16 and 32 (pages/flights.yaml)
   };
@@ -2265,6 +2269,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void standby_tick_();
   bool standby_read_due_() const;
   bool standby_owed_(int64_t now_epoch) const;
+  bool watch_owed_(int64_t now_epoch) const;
+  bool games_known_(int64_t now_epoch) const;
   // Away from the Scoreboard, a dark screen or a picked page (showing.h,
   // kAwayWatchMs): away_ms_ is millis() it went away, 0 while it is on the
   // Scoreboard; away_read_ms_ the last read while away. job_away_ marks the
@@ -3179,6 +3185,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     int64_t action_epoch{0};  // the last poll that found the game at its action, 0 = none
     uint32_t side_ms{0};      // the last poll while another favorite had the board
     uint8_t side_fails{0};    // those polls failed in a row (poll_timing.h, side_poll_wait_ms)
+    bool answered{false};     // a team read has worked, whatever it named
     bool solo{false};         // a button-only team (playlists.h): plays only while its button is in use
   };
   // A button-only entry that isn't the one in use: no favorite anywhere.
@@ -3232,6 +3239,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   int fav_side_due_(uint32_t now, int64_t now_epoch) const;
   bool fav_released_(const FavEntry &e, uint32_t now, int64_t now_epoch) const;
   // Its team read is due. released: count it as missing its next game.
+  bool fav_missing_(const FavEntry &e, bool released) const;
   bool fav_team_due_(const FavEntry &e, uint32_t now, bool released) const;
   int fav_pinned_{-1};
   bool fav_locked_{false};

@@ -75,7 +75,8 @@ With **Rare planes** on **Take the panel**, a rare plane within your **Within** 
 
 It never takes over:
 
-- during a game of your own teams, from the **Turns on** time before the start (15 minutes to start) until the final has been up a while, or while the driver, golfer or fighter you follow is on the Scoreboard. Another team's live game doesn't hold it off.
+- during a game of your own teams, from the **Turns on** time before the start (15 minutes to start) until the final has been up a while, or while the driver, golfer or fighter you follow is on the Scoreboard. Another team's live game doesn't hold it off, unless you have **Live games** with **Favorites take over** off: then the panel can't tell when one of yours starts, so it waits.
+- until the panel has read every favorite's game, about a minute for each one after a restart
 - while the panel is off, or dark for the night
 - over a message, a banner, or a screen about Wi-Fi or the internet
 

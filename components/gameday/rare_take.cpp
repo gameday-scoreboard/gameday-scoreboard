@@ -44,13 +44,13 @@ bool GamedayComponent::rare_watch_() const {
 }
 
 // A game of the owner's near, on, or its final still up, or the driver,
-// golfer or fighter they follow out there now. Until the panel has read a
-// game since the start it can't tell, so that counts as one.
+// golfer or fighter they follow out there now. Until every favorite's game is
+// read it can't tell (games_known_()), so that counts as one.
 void GamedayComponent::rare_game_(const ::espn::WakeInputs &in) {
   RareView *v = this->fl_data_.rare;
   if (v == nullptr)
     return;
-  v->game = !in.clock_valid || (in.has_team && this->game_read_ms_ == 0) ||
+  v->game = !in.clock_valid || (in.has_team && !this->games_known_(in.now)) ||
             ::espn::take_game_time(this->wake_, this->wake_state_, in) ||
             (this->sport_.turn.up != ::espn::SportUp::NONE && !this->sport_live_());
 }

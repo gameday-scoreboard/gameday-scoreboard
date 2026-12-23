@@ -112,8 +112,12 @@ inline uint32_t weather_watch_every_ms(bool owner_live, int64_t now, int64_t kic
 // one, read_ms, so a page put up or back after a restart with nothing read
 // lately reads at once. One that failed is tried again a minute after the
 // last try, tried_ms, however long `every` is. 0 is never, for both times.
-inline bool weather_watch_due(uint32_t now, uint32_t tried_ms, uint32_t read_ms, bool failed, uint32_t every) {
-  return (tried_ms == 0 || now - tried_ms >= 60u * 1000u) && (failed || read_ms == 0 || now - read_ms >= every);
+// owed: a favorite's game is still to be read, which waits the same minute
+// (each read is one favorite, as standby_read_due).
+inline bool weather_watch_due(uint32_t now, uint32_t tried_ms, uint32_t read_ms, bool failed, uint32_t every,
+                              bool owed) {
+  return (tried_ms == 0 || now - tried_ms >= 60u * 1000u) &&
+         (failed || owed || read_ms == 0 || now - read_ms >= every);
 }
 
 // The second line under "Looking for" while the first scoreboard loads: at

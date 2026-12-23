@@ -242,6 +242,122 @@ static void test_standby_reads_every_favorite() {
   CHECK(standby_read_due(360u * min, 360u * min, false));
 }
 
+// A picked page that watches the owner's games, for `minutes` after a restart
+// with none of them read. Each read is one favorite, as start_fav_job_ picks
+// it. again[i]: that favorite's answer never settles (no game, or its read
+// fails), so it stays due. Returns the minute each was first read, -1 never.
+static std::vector<int> watch_day(const std::vector<bool> &again, int minutes, int &reads) {
+  const uint32_t min = 60u * 1000u, six = 360u * min, boot = 20u * 1000u;
+  const int64_t epoch = 1'800'000'000;
+  std::vector<uint32_t> fetched(again.size(), 0);
+  std::vector<int> first(again.size(), -1);
+  uint32_t last = 0;
+  reads = 0;
+  for (int m = 0; m <= minutes; m++) {
+    const uint32_t now = boot + (uint32_t) m * min;
+    bool owed = false;
+    int due = -1;
+    for (size_t i = 0; i < again.size(); i++) {
+      const bool missing = again[i] || fetched[i] == 0;
+      owed = owed || fav_read_due(missing, fetched[i], now, kFavDarkRetryMs, six);
+      if (fav_read_due(missing, fetched[i], now, min, six) &&
+          (due < 0 || fav_tried_before(fetched[i], fetched[due], now)))
+        due = (int) i;
+    }
+    if (!weather_watch_due(now, last, last, false, weather_watch_every_ms(false, epoch + m * 60, 0, 15), owed))
+      continue;
+    last = now;
+    if (due < 0)
+      continue;
+    reads++;
+    fetched[due] = now;
+    if (first[due] < 0)
+      first[due] = m;
+  }
+  return first;
+}
+
+static void test_watch_reads_every_favorite() {
+  int reads = 0;
+  // Four favorites with days to their next games: one a minute, not one
+  // every six hours.
+  std::vector<int> first = watch_day({false, false, false, false}, 24 * 60, reads);
+  CHECK(first[0] == 0 && first[1] == 1 && first[2] == 2 && first[3] == 3);
+  CHECK(reads <= 4 * 5);
+  // The first two never settle: the others still get their turns, and the
+  // panel doesn't read every minute for them.
+  first = watch_day({true, true, false, false}, 24 * 60, reads);
+  CHECK(first[2] == 2 && first[3] == 3);
+  CHECK(reads <= 2 * 24 * 4 + 2 * 5 + 2);
+  // Tried order, never first, across millis()'s wrap
+  CHECK(fav_tried_before(0, 5, 10));
+  CHECK(!fav_tried_before(5, 0, 10));
+  CHECK(!fav_tried_before(0, 0, 10));
+  CHECK(fav_tried_before(0u - 5, 3, 10));
+  CHECK(!fav_tried_before(3, 0u - 5, 10));
+}
+
+// Whether the last reads say if a game of the owner's is on or near, which a
+// rare plane over the panel waits for.
+static void test_games_known() {
+  const uint32_t min = 60u * 1000u, six = 360u * min;
+  const int64_t now = 1'800'000'000;
+  FavRead r;
+  CHECK(!fav_known(r, 10 * min, now, six));  // just restarted
+  r.fetched_ms = 9 * min;
+  CHECK(!fav_known(r, 10 * min, now, six));  // asked, no answer yet
+  r.answered = true;
+  CHECK(fav_known(r, 10 * min, now, six));
+  // A read that is late by over half an hour
+  CHECK(fav_known(r, 9 * min + six + 29 * min, now, six));
+  CHECK(!fav_known(r, 9 * min + six + 30 * min, now, six));
+  FavRead b = r;
+  b.over = true;
+  CHECK(!fav_known(b, 10 * min, now, six));
+  b = r;
+  b.no_game = true;
+  CHECK(!fav_known(b, 10 * min, now, six));
+  b = r;
+  b.cups = true;
+  CHECK(!fav_known(b, 10 * min, now, six));
+  // No start time: not on its day
+  b = r;
+  b.tbd = true;
+  b.kickoff = now + 3 * 86400;
+  CHECK(fav_known(b, 10 * min, now, six));
+  b.kickoff = now + 5 * 3600;
+  CHECK(!fav_known(b, 10 * min, now, six));
+  b.kickoff = now - 5 * 3600;
+  CHECK(!fav_known(b, 10 * min, now, six));
+
+  // Live games
+  const uint32_t shortest = 2 * min;
+  LiveRead l;
+  l.take = true;
+  CHECK(!live_known(l, six, shortest));  // no scan yet
+  l.scanned = true;
+  CHECK(live_known(l, six, shortest));
+  l.part = true;
+  CHECK(!live_known(l, six, shortest));
+  l.part = false;
+  l.age_ms = six + 30 * min;
+  CHECK(!live_known(l, six, shortest));
+  // Favorites take over off, on somebody's game: a favorite's could start
+  l = LiveRead{};
+  l.scanned = true;
+  l.rescan_ms = 180 * min;
+  CHECK(!live_known(l, six, shortest));
+  // Nothing on in any league, until the next start
+  l.idle = true;
+  CHECK(live_known(l, six, shortest));
+  l.waited_ms = 180 * min;
+  CHECK(!live_known(l, six, shortest));
+  // A start is due
+  l.waited_ms = 0;
+  l.rescan_ms = shortest;
+  CHECK(!live_known(l, six, shortest));
+}
+
 // Live games on a dark screen: a scan with only other teams' games on.
 static void test_dark_scan() {
   CHECK(dark_scan_shows_team(true, true, false, false, false));
@@ -278,6 +394,8 @@ int main() {
   test_showing();
   test_standby_every();
   test_standby_reads_every_favorite();
+  test_watch_reads_every_favorite();
+  test_games_known();
   test_dark_scan();
   test_board_resumes();
   printf("%d checks, %d failures\n", checks, failures);

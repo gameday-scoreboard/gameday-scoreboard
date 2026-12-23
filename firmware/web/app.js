@@ -2540,10 +2540,10 @@ const homeColleges = (state) => {
   const flWait = (s) => (s < 3600 ? mins(s) + " min" : Math.round(s / 3600) + " h");
   // What the page is doing, for the card and under Showing.
   const flStatus = (f) => {
+    if (!f.place && (f.on || S.flrare === 2)) return "Not reading: set your town in Weather first";
     if (!f.on && !f.watch) {
-      return "Not reading: " + (S.flrare === 2 && f.place ? "a game of yours is near or on, or the screen is dark" : "Flights isn't on screen");
+      return "Not reading: " + (S.flrare === 2 ? "a game of yours is near, on or still to be read, or the screen is dark" : "Flights isn't on screen");
     }
-    if (!f.place) return "Not reading: set your town in Weather first";
     if (f.err === "limit") return "Paused: adsb.lol's daily limit" + (f.wait_s > 0 ? ", back in " + flWait(f.wait_s) : "");
     if (f.err === "net" || f.err === "http") {
       return (f.src === "receiver" ? "Can't reach your receiver" : "Can't reach flight data")
