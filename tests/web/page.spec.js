@@ -6249,6 +6249,7 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   await rare.nth(2).click();
   await expectSet(request, { flrare: "2" });
   await expect(page.locator("#flTakeHint")).toContainText("your own receiver every 10 seconds, or adsb.lol every 5 minutes");
+  await expect(page.locator("#flTakeLive")).toBeHidden();
   await rare.nth(1).click();
   await expect(page.locator("#flTakeHint")).toBeHidden();
   // When the sky is empty: looking farther out until another is picked
@@ -6274,6 +6275,12 @@ test("flights page: its look, distance and rare planes are set up under Showing"
   await pickPage(page, "Flights");
   await expect(page.getByRole("button", { name: "Show planes" })).toBeVisible();
   await expect(page.locator("#pageStatus")).toHaveText("Flights · waiting for your town");
+  // In Live games it says which favorites hold it off
+  await reset(request, Object.assign({ mode: 5, flrare: 2 }, flTown));
+  await page.reload();
+  await pickPage(page, "Flights");
+  await expect(page.locator("#flTakeLive")).toBeVisible();
+  await expect(page.locator("#flTakeLive")).toContainText("a favorite is a Premier League or MLS club");
 });
 
 test("flights page: firmware without the empty sky and Space Station settings shows neither", async ({ page, request }) => {

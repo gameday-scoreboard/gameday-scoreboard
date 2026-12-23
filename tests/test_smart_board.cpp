@@ -245,17 +245,20 @@ static void test_standby_reads_every_favorite() {
 // A picked page that watches the owner's games, for `minutes` after a restart
 // with none of them read. Each read is one favorite, as start_fav_job_ picks
 // it. again[i]: that favorite's answer never settles (no game, or its read
-// fails), so it stays due. Returns the minute each was first read, -1 never.
-static std::vector<int> watch_day(const std::vector<bool> &again, int minutes, int &reads) {
+// fails), so it stays due. cups: the last favorite's, to read after its team.
+// Returns the minute each was first read, -1 never, and in cups_at the last cup's.
+static std::vector<int> watch_day(const std::vector<bool> &again, int minutes, int &reads, int cups = 0,
+                                  int *cups_at = nullptr) {
   const uint32_t min = 60u * 1000u, six = 360u * min, boot = 20u * 1000u;
   const int64_t epoch = 1'800'000'000;
   std::vector<uint32_t> fetched(again.size(), 0);
   std::vector<int> first(again.size(), -1);
   uint32_t last = 0;
+  int left = 0;
   reads = 0;
   for (int m = 0; m <= minutes; m++) {
     const uint32_t now = boot + (uint32_t) m * min;
-    bool owed = false;
+    bool owed = left > 0;
     int due = -1;
     for (size_t i = 0; i < again.size(); i++) {
       const bool missing = again[i] || fetched[i] == 0;
@@ -267,10 +270,18 @@ static std::vector<int> watch_day(const std::vector<bool> &again, int minutes, i
     if (!weather_watch_due(now, last, last, false, weather_watch_every_ms(false, epoch + m * 60, 0, 15), owed))
       continue;
     last = now;
+    if (left > 0 && (due < 0 || fav_cup_first(true, true, fetched[due], now))) {
+      reads++;
+      if (--left == 0 && cups_at != nullptr && *cups_at < 0)
+        *cups_at = m;
+      continue;
+    }
     if (due < 0)
       continue;
     reads++;
     fetched[due] = now;
+    if (due + 1 == (int) again.size())
+      left = cups;
     if (first[due] < 0)
       first[due] = m;
   }
@@ -289,6 +300,16 @@ static void test_watch_reads_every_favorite() {
   first = watch_day({true, true, false, false}, 24 * 60, reads);
   CHECK(first[2] == 2 && first[3] == 3);
   CHECK(reads <= 2 * 24 * 4 + 2 * 5 + 2);
+  // A football final ESPN keeps naming, and a club with three cups: the
+  // cups are read in the minutes between the football team's tries.
+  int cups_at = -1;
+  first = watch_day({true, false}, 24 * 60, reads, 3, &cups_at);
+  CHECK(first[1] == 1);
+  CHECK(cups_at == 4);
+  CHECK(reads <= 24 * 4 + 5 * 4 + 2);
+  // Never on the Scoreboard, nor before a team that hasn't been tried
+  CHECK(!fav_cup_first(false, true, 60000, 120000));
+  CHECK(!fav_cup_first(true, true, 0, 120000));
   // Tried order, never first, across millis()'s wrap
   CHECK(fav_tried_before(0, 5, 10));
   CHECK(!fav_tried_before(5, 0, 10));
@@ -342,6 +363,16 @@ static void test_games_known() {
   CHECK(!live_known(l, six, shortest));  // no scan yet
   l.scanned = true;
   CHECK(live_known(l, six, shortest));
+  // The Warriors play while Live games follows only the NFL: no scan says so
+  const uint16_t nfl = 1u << (int) League::NFL, all = 0xFFFF;
+  CHECK(live_reads_fav(nfl, League::NFL));
+  CHECK(!live_reads_fav(nfl, League::NBA));
+  CHECK(live_reads_fav(all, League::NBA) && live_reads_fav(all, League::NWSL));
+  // The Champions League isn't on the Premier League's scoreboard
+  CHECK(!live_reads_fav(all, League::EPL) && !live_reads_fav(all, League::MLS));
+  l.unread = true;
+  CHECK(!live_known(l, six, shortest));
+  l.unread = false;
   l.part = true;
   CHECK(!live_known(l, six, shortest));
   l.part = false;

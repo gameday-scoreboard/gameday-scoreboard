@@ -2692,7 +2692,7 @@ bool GamedayComponent::fav_team_due_(const FavEntry &e, uint32_t now, bool relea
 // Rare planes stay off the panel until every favorite's game is known, so a
 // team or cup read that failed is tried again sooner than in six hours.
 bool GamedayComponent::fav_unsure_due_(const FavEntry &e, uint32_t now) const {
-  return (e.failed || e.cup_failed) && this->rare_takes_() && !this->standby_ &&
+  return (e.failed || e.part_failed) && this->rare_takes_() && !this->standby_ &&
          now - e.fetched_ms >= ::espn::kFavDarkRetryMs;
 }
 
@@ -2722,6 +2722,14 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
       }
     }
   }
+  int cup = -1;
+  for (size_t i = 0; cup < 0 && i < this->fav_.size(); i++) {
+    const FavEntry &c = this->fav_[i];
+    if (c.comp_next > 0 && c.comp_next < (int) c.comps.size())
+      cup = (int) i;
+  }
+  if (refresh >= 0 && ::espn::fav_cup_first(picked, cup >= 0, this->fav_[refresh].fetched_ms, now))
+    refresh = -1;
   bool forced = false;
   if (this->force_schedule_) {
     // Refresh Now in Favorites mode. Re-read the team that is on the board,
@@ -2747,12 +2755,8 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
   // In the gaps, the other live favorites' own polls, then (soccer) one
   // cup's team read per cycle.
   int side = refresh == -1 && !forced ? this->fav_side_due_(now, tnow) : -1;
-  int cup = -1;
-  for (size_t i = 0; refresh == -1 && side < 0 && cup < 0 && i < this->fav_.size(); i++) {
-    const FavEntry &c = this->fav_[i];
-    if (c.comp_next > 0 && c.comp_next < (int) c.comps.size())
-      cup = (int) i;
-  }
+  if (refresh != -1 || side >= 0)
+    cup = -1;
   if ((refresh == -1 && side < 0 && cup < 0) || this->backing_off_()) {
     this->schedule_next_(FAV_TICK);
     return;
@@ -2784,6 +2788,16 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
     j.fav_side = index == side;
   }
   this->start_worker_();
+}
+
+// A favorite's team read that ended with no answer to apply: the task hung or
+// never started.
+void GamedayComponent::fav_read_lost_() {
+  if (!this->job_.need_schedule || this->job_.fav_index < 0)
+    return;
+  for (auto &e : this->fav_)
+    if (e.team == this->job_.team)
+      e.failed = true;
 }
 
 int GamedayComponent::fav_side_due_(uint32_t now, int64_t now_epoch) const {
@@ -2877,7 +2891,7 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     this->clear_backoff_();
     e.answered_ms = now == 0 ? 1 : now;
     e.failed = false;
-    e.cup_failed = false;
+    e.part_failed = j.lookahead < 0;
     e.sched = j.schedule;
     ::espn::adopt_league(e.sched, e.team->league);
     e.stale = false;
@@ -2892,7 +2906,7 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     }
   }
   if (j.comp > 0) {
-    e.cup_failed = e.cup_failed || !j.cup_ok;
+    e.part_failed = e.part_failed || !j.cup_ok;
     e.comps = j.comps;
     e.comp_next = j.comp + 1 < (int) j.comps.size() ? j.comp + 1 : -1;
     e.sched = j.schedule;
@@ -3254,6 +3268,7 @@ void GamedayComponent::loop() {
               this->wx_page_.town_by != kTownByOwner)
             this->wx_where_due_ = true;
         }
+        this->fav_read_lost_();
         // need_scan, like need_msg, was set before the task started, so the
         // abandoned task can't have changed it.
         if (this->job_.need_scan)
@@ -5267,7 +5282,7 @@ bool GamedayComponent::games_known_(int64_t now_epoch) const {
       r.over = e.stale || this->fav_released_(e, now, now_epoch);
       r.same_final = e.same_final;
       r.no_game = !e.sched.event_id.empty() && e.game.event_id != e.sched.event_id;
-      r.cups = e.cup_failed || (e.comp_next > 0 && e.comp_next < (int) e.comps.size());
+      r.cups = e.part_failed || (e.comp_next > 0 && e.comp_next < (int) e.comps.size());
       r.tbd = e.game.valid && e.game.state == GameState::PRE && e.game.time_tbd;
       r.kickoff = e.game.kickoff_epoch;
       r.answered_ms = e.answered_ms;
@@ -5280,6 +5295,10 @@ bool GamedayComponent::games_known_(int64_t now_epoch) const {
     return this->game_read_ms_ != 0;
   ::espn::LiveRead r;
   r.scanned = this->fl_data_.scan_ms != 0 && this->fl_data_.scan_gen == this->generation_;
+  r.unread = false;
+  for (uint8_t i = 0; i < FAV_MAX; i++)
+    r.unread = r.unread || (this->fav_counts_(i) &&
+                            !::espn::live_reads_fav(this->fl_data_.scan_leagues, (League) this->fav_league_(i)));
   r.age_ms = now - this->fl_data_.scan_ms;
   r.part = this->scan_rest_.stage != 0;
   r.take = this->take_over_();
@@ -6233,11 +6252,13 @@ void GamedayComponent::start_worker_() {
     ESP_LOGW(TAG, "Could not start the fetch task (largest free PSRAM block %u bytes)",
              (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
     this->busy_ = false;
+    this->fav_read_lost_();
     this->schedule_next_(RETRY_INTERVAL);
     return;
   }
   ESP_LOGW(TAG, "Could not start a fetch task: the %u jobs given up on are still running", (unsigned) kFetchSlots);
   this->busy_ = false;
+  this->fav_read_lost_();
   this->schedule_next_(RETRY_INTERVAL);
 }
 
@@ -6800,6 +6821,7 @@ void GamedayComponent::apply_job_() {
       this->sport_.games.live = j.live;
       this->fl_data_.scan_ms = ::espn::ms_stamp(now);
       this->fl_data_.scan_gen = j.generation;
+      this->fl_data_.scan_leagues = this->recap_leagues_();
     }
     const int had_fav = this->live_fav_;  // whose game a switch from the kept list leaves
     this->live_fav_ = -1;

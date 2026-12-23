@@ -76,11 +76,12 @@ With **Rare planes** on **Take the panel**, a rare plane within your **Within** 
 It never takes over:
 
 - during a game of your own teams, from the **Turns on** time before the start (15 minutes to start) until the final has been up a while, or while the driver, golfer or fighter you follow is on the Scoreboard. Another team's live game doesn't hold it off, unless you have **Live games** with **Favorites take over** off: then the panel can't tell when one of yours starts, so it waits.
+- in **Live games** or a sport playlist, while one of your favorites is a Premier League or MLS club, or plays in a league the panel isn't following there. The panel can't tell when that team plays (a club's cup games aren't on its league's list), so no plane takes over at all. **Favorite teams** reads every favorite's games.
 - until the panel has read every favorite's game, about a minute for each one after a restart
 - while the panel is off, or dark for the night
 - over a message, a banner, or a screen about Wi-Fi or the internet
 
-If one of those starts while the plane is up, the plane makes way at once.
+If one of those starts while the plane is up, the plane makes way: at once, or within 10 seconds for a game.
 
 Each plane takes over once in 12 hours, so a helicopter that circles all afternoon shows once, and a plane that already had its banner on Flights doesn't come back on another page. At most 3 planes take over in an hour.
 

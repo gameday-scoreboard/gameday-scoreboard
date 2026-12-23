@@ -1717,6 +1717,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // generation_ it was for (games_known_()). Main loop only.
     uint32_t scan_ms{0};
     uint32_t scan_gen{0};
+    uint16_t scan_leagues{0};  // the leagues it read, a bit per League
     uint64_t reads_ms{0};    // millis_64() when Flights or that last could read
     const lv_font_t *fonts[4]{};  // Spleen 8, 12, 16 and 32 (pages/flights.yaml)
   };
@@ -3196,7 +3197,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t answered_ms{0};  // the last team read that worked, whatever it named, 0 for none
     bool same_final{false};   // it named the final already here
     bool failed{false};       // a team read since then didn't work
-    bool cup_failed{false};   // soccer: one of the cup reads after it didn't
+    bool part_failed{false};  // it answered in part: its look-ahead or, for soccer, a cup read failed
     bool solo{false};         // a button-only team (playlists.h): plays only while its button is in use
   };
   // A button-only entry that isn't the one in use: no favorite anywhere.
@@ -3253,6 +3254,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool fav_missing_(const FavEntry &e, bool released) const;
   bool fav_team_due_(const FavEntry &e, uint32_t now, bool released) const;
   bool fav_unsure_due_(const FavEntry &e, uint32_t now) const;
+  void fav_read_lost_();
   int fav_pinned_{-1};
   bool fav_locked_{false};
   uint32_t fav_poll_ms_{0};

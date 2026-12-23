@@ -455,6 +455,7 @@ const homeColleges = (state) => {
           <div class="chips pgchips" id="flKindChips" role="group" aria-label="Which planes"></div>
           <p class="hint" id="flRareHint">A rare plane takes the card first, with a banner for 20 seconds. Notable adds NASA and government planes and standout types like the A380 and 747.</p>
           <p class="hint" id="flTakeHint">It also shows over any other page for 20 seconds, then that page comes back: never during your teams' games, and 3 times an hour at most. To spot one, the panel reads your own receiver every 10 seconds, or adsb.lol every 5 minutes without one.</p>
+          <p class="hint" id="flTakeLive">With Live games, it waits for good while a favorite is a Premier League or MLS club, or plays in a league Live games doesn't follow: the panel can't tell when that team is on. Favorite teams reads every favorite.</p>
           <div class="pgsub" id="flEmptySub">When the sky is empty</div>
           <div class="chips pgchips" id="flEmptyChips" role="group" aria-label="When the sky is empty"></div>
           <div class="ctl" id="flIssRow"><label>Show the Space Station passing over<small>While it's over 10° up from home, even with planes around, with where to look and whether it's bright enough to see.</small></label><button class="sw" data-set="fliss" aria-label="Show the Space Station passing over"></button></div>
@@ -2788,6 +2789,7 @@ const homeColleges = (state) => {
       $("#flRareSub").hidden = $("#flRareChips").hidden = !rare;
       $("#flKindSub").hidden = $("#flKindChips").hidden = $("#flRareHint").hidden = !rare || S.flrare === 1;
       $("#flTakeHint").hidden = S.flrare !== 2;
+      $("#flTakeLive").hidden = S.flrare !== 2 || !isLive(String(S.mode || 0));
       flRareHome(); flKindHome();
       // Firmware without them leaves them out of its state
       $("#flEmptySub").hidden = $("#flEmptyChips").hidden = S.flempty === undefined;
