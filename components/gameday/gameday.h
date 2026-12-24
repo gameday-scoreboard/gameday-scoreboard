@@ -921,7 +921,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void fire_action_(const std::string &name);
   void set_favorite_(uint8_t slot, uint8_t league, uint32_t id);
   // The whole list at once, in priority order (the page's favs= key).
-  void set_favorites_(const std::vector<std::pair<uint8_t, uint32_t>> &list);
+  // restore: the list is a backup's, with no button-only team in it (solo_after_favs).
+  void set_favorites_(const std::vector<std::pair<uint8_t, uint32_t>> &list, bool restore = false);
   // live_before: live_leagues_() from before the change.
   void favorites_changed_(bool first_pick, const std::vector<League> &live_before);
   // The favorites in list order, empty slots included, for playlists.h.
@@ -929,10 +930,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Moves each playlist's teams to where the favorites list put them (before:
   // fav_refs_all_() from before the change), and drops a sport row the new
   // list has no row for.
-  void remap_lists_(const std::vector<::espn::TeamRef> &before);
+  void remap_lists_(const std::vector<::espn::TeamRef> &before, bool restore = false);
   // keep: the playlist playing after the change (list= sent with lists=), or
   // -1 to keep the one playing by its name.
-  void set_lists_(const std::vector<::espn::ListDef> &lists, int keep = -1);
+  // restore: a backup's playlists, where a new name is a new playlist, never a rename.
+  void set_lists_(const std::vector<::espn::ListDef> &lists, int keep = -1, bool restore = false);
   // n: 1 to the playlist count, 0 = every favorite.
   void set_active_list_(uint8_t n, bool announce, bool owner_pick = true) {
     this->play_list_(n, 0, announce, 0, owner_pick);
@@ -1019,7 +1021,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
 #endif
   void apply_set_(const std::vector<std::pair<std::string, std::string>> &kv);
   // announce: a playlist or sport row picked goes up on the board by name.
-  void apply_ops_(const std::vector<::espn::SetOp> &ops, bool announce = false);
+  // restore: the settings are a backup's (apply_settings_).
+  void apply_ops_(const std::vector<::espn::SetOp> &ops, bool announce = false, bool restore = false);
   // GET and POST /gameday/settings, the backup (settings_doc.h).
   void handle_settings_(AsyncWebServerRequest *request);
   // Main loop: an import checked by handle_settings_.
@@ -2136,6 +2139,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Every 10 s from loop(): a schedule that starts puts its playlist on, one
   // that ends puts back what played before (playlists.h schedule_step).
   void schedule_tick_();
+  int scheduled_now_() const;  // the playlist whose hours are on, 1 up, 0 none (scheduled_list)
 
   // The four WizMote buttons' targets (set_request.h RemoteTarget), in
   // their own fixed-size blob. A panel without it has each button on its
@@ -2166,6 +2170,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // A mode, a playlist or another button was picked: the button in use lets
   // go. refresh: the board picks or scans again for what it held.
   void clear_held_(bool refresh);
+  void clear_held_gone_();  // its team is no button-only team any more (held_team_gone)
   // Plays what Favorite teams plays now from its first card, as a playlist pick does.
   void repick_favorites_();
 
@@ -2241,7 +2246,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // its Effects page; 0 stops the one playing.
   void play_fx_list_(uint8_t n);
   void stop_fx_list_(const char *why);
-  void set_fx_lists_(const std::string &text);
+  void set_fx_lists_(const std::string &text, bool restore = false);  // restore: as set_lists_
   void fx_tick_();
   void fx_show_();
   void fx_changed_();

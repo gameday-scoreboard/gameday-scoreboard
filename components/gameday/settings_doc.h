@@ -323,6 +323,7 @@ struct SettingsTarget {
 
 struct SettingsImport {
   std::vector<SetOp> ops;  // in kSetKeys order, as apply_ops_ applies them
+  bool backup{false};      // a whole backup: it names a mode, known here or not. A playlist edit doesn't
   int brightness{-1};      // -1: leave it
   int scroll{-1};
   bool restart{false};  // the screen's shape, or what two rows show, changes, so the panel restarts
@@ -388,6 +389,7 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
     return detail::settings_fail(out, "Not a settings backup.");
   if (schema > kSettingsSchema)
     return detail::settings_fail(out, "This backup is from newer firmware. Update the panel, then restore it.");
+  out.backup = !doc["mode"].isNull();
   // Saved from this panel (after a factory reset, say), not from another one.
   bool same_panel = !target.name.empty() && doc["name"].is<const char *>() && target.name == doc["name"].as<const char *>();
   // A sport row only plays in Favorite teams, and putting one on switches
