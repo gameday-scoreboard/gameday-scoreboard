@@ -190,9 +190,10 @@ static void test_boards() {
   CHECK(turn(NO, NO, 0, 0, -1, 0) == -1);
   CHECK(turn(NO, NO, 0, 0, 1, 0) == -1);  // the one up has ended
   CHECK(turn(NO, RACE, UINT32_MAX, 0, -1, 0) == 1);
-  // A race goes before a result, at once
+  // A race goes before a result, once the result has had its run
   CHECK(turn(OVER, RACE, UINT32_MAX, 0, -1, 0) == 1);
-  CHECK(turn(RACE, OVER, 0, 5000, 1, 1000) == 0);
+  CHECK(turn(RACE, OVER, 0, 5000, 1, kBoardRunMs - 1) == 1);
+  CHECK(turn(RACE, OVER, 0, 5000, 1, kBoardRunMs) == 0);
   // Two alike: the one up keeps the page for its three scenes, then the other
   for (BoardOn on : {OVER, RACE}) {
     CHECK(turn(on, on, 0, UINT32_MAX, 0, kBoardRunMs - 1) == 0);
@@ -204,6 +205,58 @@ static void test_boards() {
   }
   CHECK(turn(RACE, NO, 0, UINT32_MAX, 0, 10 * kBoardRunMs) == 0);  // alone, it stays
   CHECK(board_turn(nullptr, nullptr, 0, -1, 0) == -1);
+
+  // What each has on: a result counts as over once its page has read it
+  F1Weekend w = weekend(F1Kind::RACE, F1State::PRE, kNow + 60);
+  F1Race r;
+  CHECK(board_on_for(w, r, kNow, false) == NO);
+  CHECK(board_on_for(w, r, kNow, true) == RACE);
+  w = weekend(F1Kind::RACE, F1State::POST, kNow - 6000);
+  CHECK(board_on_for(w, r, kNow, true) == RACE);
+  r.comp = 2;  // the race before
+  r.state = F1State::POST;
+  CHECK(board_on_for(w, r, kNow, true) == RACE);
+  r.comp = 1;
+  CHECK(board_on_for(w, r, kNow, true) == OVER);
+  CHECK(board_on_for(w, r, kNow + 86400, true) == NO);
+}
+
+// Two races under way, 0 ending at `end` and 1 an hour later, a second at a
+// time as the panel goes: a round is read only with the page up, once a
+// minute, and the turn starts again with the result.
+static void test_result_shown(uint32_t end) {
+  F1Weekend w[2] = {weekend(F1Kind::RACE, F1State::IN, kNow - 3600), weekend(F1Kind::RACE, F1State::IN, kNow - 3600)};
+  F1Race r[2];
+  uint32_t up = 0, drawn[2] = {0, 0}, round[2] = {0, 0}, shown = 0, after = 0;
+  int cur = -1;
+  for (uint32_t t = 1; t < end + 3600; t++) {
+    if (t == end)
+      w[0].s[0].state = F1State::POST;
+    BoardOn on[2];
+    uint32_t away[2];
+    for (int i = 0; i < 2; i++) {
+      on[i] = board_on_for(w[i], r[i], kNow + t, true);
+      away[i] = drawn[i] == 0 ? UINT32_MAX : (t - drawn[i]) * 1000;
+    }
+    const int next = board_turn(on, away, 2, cur, (t - up) * 1000);
+    if (next != cur)
+      up = t;
+    cur = next;
+    drawn[cur] = t;
+    if (round[cur] == 0 || t - round[cur] >= 60) {
+      round[cur] = t;
+      r[cur].comp = 1;
+      if (r[cur].state != w[cur].s[0].state && w[cur].s[0].state == F1State::POST)
+        up = t;
+      r[cur].state = w[cur].s[0].state;
+    }
+    if (cur == 0 && r[0].state == F1State::POST)
+      shown++;
+    else if (r[0].state == F1State::POST)
+      after++;
+  }
+  CHECK(shown == kBoardRunMs / 1000);  // once, all of it
+  CHECK(after > 3400);                 // and soon enough
 }
 
 static void test_step() {
@@ -398,6 +451,8 @@ int main() {
   test_by_chips();
   test_want();
   test_boards();
+  for (uint32_t end = 600; end < 720; end++)
+    test_result_shown(end);
   test_step();
   test_reads();
   test_reshow();

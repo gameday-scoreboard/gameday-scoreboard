@@ -9720,8 +9720,11 @@ void GamedayComponent::apply_f1_job_() {
                          d.week.series->stale_ms);
 #if RACING_BOARDS()
   if (!d.week.series->gaps) {
-    uint32_t &since = static_cast<BoardData &>(d).since_ms;
-    since = ::espn::board_since(since, cars, lap, d.race.lap, ::espn::board_sum(d.race) != sum, d.round_ok_ms);
+    BoardData &b = static_cast<BoardData &>(d);
+    b.since_ms =
+        ::espn::board_since(b.since_ms, cars, lap, d.race.lap, ::espn::board_sum(d.race) != sum, d.round_ok_ms);
+    if (state != d.race.state && d.race.state == ::espn::F1State::POST)
+      b.up_ms = now;  // the result goes from its start, the winner first
   }
 #endif
   for (uint8_t i = 0; i < j.f1_nids; i++)

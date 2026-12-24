@@ -131,16 +131,26 @@ inline bool ufc_any_on(const UfcCard &c, uint32_t held) {
 // which goes by the chips as Live games does.
 inline bool sport_by_chips(bool live, bool no_team, bool sport_list) { return live && (!no_team || sport_list); }
 
-// What a racing board (racing_board.h) has on: its race over, with the result
-// up, or on the grid or under way.
+// What a racing board (racing_board.h) has on: its race over and the result
+// shown, or on the grid, under way or ended with the result still to show.
 enum class BoardOn : uint8_t { NO, OVER, RACE };
 
-// How long a board has the page while another has as much to show: once
-// through its three scenes.
+// A round is read only with the page up, so a result not read (r) is one the
+// page hasn't shown.
+inline BoardOn board_on_for(const F1Weekend &w, const F1Race &r, int64_t now, bool follows_driver) {
+  if (!f1_on_for(w, now, follows_driver))
+    return BoardOn::NO;
+  return r.comp == w.s[f1_active(w, now)].comp && r.state == F1State::POST ? BoardOn::OVER : BoardOn::RACE;
+}
+
+// How long a board has the page while another has something to show: once
+// through its three scenes, or a result's four screens.
 constexpr uint32_t kBoardRunMs = 45000;
 
 // Which of n boards goes up, -1 for none: a race before a result, and two the
-// same take turns. cur: the one up now, -1 for none, for up_ms so far.
+// same take turns. The one up finishes its run first, so a race that ends
+// while another is on still shows its result once.
+// cur: the one up now, -1 for none, for up_ms so far.
 // away_ms: how long since each was last drawn, UINT32_MAX for never.
 inline int board_turn(const BoardOn *on, const uint32_t *away_ms, int n, int cur, uint32_t up_ms) {
   int best = -1;
@@ -148,7 +158,7 @@ inline int board_turn(const BoardOn *on, const uint32_t *away_ms, int n, int cur
     if (on[i] != BoardOn::NO &&
         (best < 0 || on[i] > on[best] || (on[i] == on[best] && away_ms[i] > away_ms[best])))
       best = i;
-  return best >= 0 && cur >= 0 && on[cur] == on[best] && up_ms < kBoardRunMs ? cur : best;
+  return cur >= 0 && on[cur] != BoardOn::NO && up_ms < kBoardRunMs ? cur : best;
 }
 
 // Which of the three goes up: the one up stays while it is still on, else
