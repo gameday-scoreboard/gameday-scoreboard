@@ -287,6 +287,12 @@ static void test_bulbs() {
     for (int c = 0; c < 6; c++)
       dark = dark && !bulb_lit(one, 0, c, r);
   CHECK(dark, "5:17 has a digit in the tens");
+  // A bulb that is off is the bare board: the tens' box is all one color
+  int marks = 0;
+  for (int y = 5; y < 44; y++)
+    for (int x = 3; x < 26; x++)
+      marks += one.at(x, y) != one.at(0, 0);
+  CHECK(marks == 0, "%d pixels of unlit bulbs show on the board", marks);
 }
 
 // Team jersey's hem: at 29 s, half of the 128 pixels along the bottom are the
@@ -349,6 +355,18 @@ static void test_sky() {
   CHECK(december < 40 && blue(s.at(64, 0)) > 80, "7:30 PM is %d blue in December and %d in June", december, blue(s.at(64, 0)));
 }
 
+// A Nixie tube with no digit is plain glass: at 5:17 the first one is a single
+// color inside its edges, with no unlit digit in it.
+static void test_nixie_empty() {
+  Screen s(128, 64, 0);
+  clk_draw(s.f, s.k, (uint8_t) ClkLook::NIXIE, when(hms(5, 17, 0), 900));
+  int marks = 0;
+  for (int y = 20; y < 56; y++)
+    for (int x = 6; x < 24; x++)
+      marks += s.at(x, y) != s.at(14, 24);
+  CHECK(marks == 0, "%d pixels of an unlit digit show in an empty tube", marks);
+}
+
 // Nixie tubes run through their digits on the hour and rest by two seconds in
 static void test_nixie_hour() {
   Screen s(128, 64, 0), rest(128, 64, 0);
@@ -393,6 +411,7 @@ int main() {
   test_bulbs_edge();
   test_team();
   test_sky();
+  test_nixie_empty();
   test_nixie_hour();
   test_digits();
   printf("clock looks: %d checks, %d failed\n", checked, failed);

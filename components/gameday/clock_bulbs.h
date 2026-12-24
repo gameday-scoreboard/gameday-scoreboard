@@ -2,8 +2,9 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // The Clock's Old scoreboard look: the time in light bulbs on a painted
 // board, as ballparks and gyms had. A bulb that goes out cools for a moment
-// before it is dark. The row of small bulbs along the bottom, or round the edge
-// of a 128x128 screen, lights one more each second.
+// before it is gone: one that is off isn't drawn, which keeps the time easy to
+// read. The row of small bulbs along the bottom, or round the edge of a 128x128
+// screen, lights one more each second.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
@@ -57,7 +58,7 @@ inline bool clk_bulb_on(int digit, int x, int y) {
 
 constexpr uint32_t kClkBoard = 0x06180E, kClkPaint = 0xC8BE9C;
 
-// One bulb, its light a from 0 (off, dark glass) to 1
+// One bulb, its light a from 0 (off, the bare board) to 1
 inline void clk_bulb(ClkFrame &f, int x0, int y0, int pitch, float a) {
   const float c = (float) (pitch - 2) / 2, r = (float) (pitch - 1) / 2;
   for (int y = 0; y < pitch - 1; y++)
@@ -65,10 +66,9 @@ inline void clk_bulb(ClkFrame &f, int x0, int y0, int pitch, float a) {
       const float dx = (float) x - c, dy = (float) y - c, d = sqrtf(dx * dx + dy * dy);
       // Two pixels across there is no edge to round
       const float in = pitch < 4 ? 1 : clk_cover(d - r + 0.1f), hot = pitch < 4 ? 0.75f : clk_clamp(1 - d / (r + 0.6f), 0, 1);
-      const uint32_t off = clk_rgb(30, 26, 18);
       // Cooler glass is redder
       const uint32_t on = clk_rgb(255 * a, (150 + 80 * hot) * a * (0.45f + 0.55f * a), (30 + 120 * hot) * a * a);
-      clk_px(f, x0 + x, y0 + y, clk_mix_rgb(kClkBoard, clk_mix_rgb(off, on, clk_clamp(a * 1.6f, 0, 1)), in));
+      clk_px(f, x0 + x, y0 + y, clk_mix_rgb(kClkBoard, on, in * clk_clamp(a * 1.6f, 0, 1)));
     }
 }
 

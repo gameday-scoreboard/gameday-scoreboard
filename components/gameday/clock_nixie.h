@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
-// The Clock's Nixie look: each digit a glowing wire in a glass tube, the
-// digits that are off a shade behind it, as in the numeral tubes clocks and
-// instruments had before LEDs. A digit fades into the next one. On the hour
-// every tube runs through its digits, which is how those clocks kept the
-// digits that are seldom lit from wearing out. A 128x128 screen has the wooden
-// case they stood on too.
+// The Clock's Nixie look: each digit a glowing wire in a glass tube, as in the
+// numeral tubes clocks and instruments had before LEDs. The digits that are off
+// aren't drawn: they made the time harder to read. A digit fades into the next
+// one. On the hour every tube runs through its digits, which is how those
+// clocks kept the digits that are seldom lit from wearing out. A 128x128
+// screen has the wooden case they stood on too.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
@@ -60,8 +60,8 @@ inline void clk_nixie_case(ClkFrame &f, int y0) {
 }
 
 // An empty tube: dark glass with light along its edges and a streak down
-// the left, the grid in front of the digits, and its base.
-inline void clk_nixie_tube(ClkFrame &f, const ClkNixieLay &l, const ClkDigits &g, int x0, int y0) {
+// the left, and its base.
+inline void clk_nixie_tube(ClkFrame &f, const ClkNixieLay &l, int x0, int y0) {
   const int w = l.tw - 1, glass = l.th - l.base;
   const float r = (float) w * 0.42f;
   for (int y = 0; y < glass; y++)
@@ -74,11 +74,7 @@ inline void clk_nixie_tube(ClkFrame &f, const ClkNixieLay &l, const ClkDigits &g
       float v = 9 + 62 * edge * edge * (u < 0.5f ? 1.0f : 0.72f);
       if (y < glass / 3)
         v += 26 * edge * (1 - (float) y / (float) (glass / 3));
-      uint32_t c = clk_rgb(v * 0.98f, v * 0.86f, v * 0.92f);
-      // The digits that are off, one behind another
-      const float ghost = (float) g.at(8)[y * g.w + x] / 16.0f, ghost2 = (float) g.at(3)[y * g.w + x] / 16.0f;
-      c = clk_mix_rgb(c, 0x5A4038, l.tw < 20 ? 0 : 0.40f * clk_cover(ghost - 0.5f) + 0.24f * clk_cover(ghost2 - 0.5f));
-      clk_over(f, x0 + x, y0 + y, c, in);
+      clk_over(f, x0 + x, y0 + y, clk_rgb(v * 0.98f, v * 0.86f, v * 0.92f), in);
     }
   // The base, and the ring where the glass goes in
   for (int y = glass; y < l.th; y++)
@@ -90,11 +86,11 @@ inline void clk_nixie_tube(ClkFrame &f, const ClkNixieLay &l, const ClkDigits &g
     }
 }
 
-inline void clk_nixie_back(ClkFrame &f, ClkKeep &k, const ClkNixieLay &l, const ClkNow &t) {
+inline void clk_nixie_back(ClkFrame &f, const ClkNixieLay &l, const ClkNow &t) {
   clk_clear(f);
   // The tubes are all alike: one drawn, the rest copied from it
   const int x0 = clk_nixie_x(l, 0);
-  clk_nixie_tube(f, l, k.digits, x0, l.y0);
+  clk_nixie_tube(f, l, x0, l.y0);
   for (int y = l.y0; y < l.y0 + l.th; y++)
     for (int i = 1; i < l.n; i++)
       memcpy(f.px + y * f.stride + clk_nixie_x(l, i), f.px + y * f.stride + x0, (size_t) (l.tw - 1) * 2);
@@ -170,7 +166,7 @@ inline uint32_t clk_nixie(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
   clk_turn(k, t);
   const bool redo = fresh || k.back_key != day;
   if (redo) {
-    clk_nixie_back(f, k, l, t);
+    clk_nixie_back(f, l, t);
     clk_back_save(f, k);
     k.back_key = day;
   }
