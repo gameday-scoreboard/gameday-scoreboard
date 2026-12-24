@@ -165,3 +165,17 @@ Toluca | Mexico | MX | 19.28 | -99.66 | ligamx:TOL
 Torreón | Mexico | MX | 25.54 | -103.41 | ligamx:SAN
 # Tijuana is San Diego's neighbor: a metro of its own would take the south of San Diego from the Padres.
 San Diego | ligamx:TIJ
+Bristol | England | GB | 51.45 | -2.59 | eflc:BRC
+Cardiff | Wales | GB | 51.48 | -3.18 | eflc:CAR
+Middlesbrough | England | GB | 54.57 | -1.23 | eflc:MID
+Norwich | England | GB | 52.63 | 1.30 | eflc:NOR
+Sheffield | England | GB | 53.38 | -1.47 | eflc:SHU
+Southampton | England | GB | 50.90 | -1.40 | eflc:POR eflc:SOU
+Stoke-on-Trent | England | GB | 53.00 | -2.18 | eflc:STK
+Swansea | Wales | GB | 51.62 | -3.94 | eflc:SWA
+Birmingham | eflc:BIR eflc:WBA eflc:WOL wsl:AVL wsl:BIR
+Brighton | wsl:BHA
+Liverpool | eflc:WXM wsl:EVE wsl:LIV
+London | eflc:CHA eflc:MIL eflc:QPR eflc:WAT eflc:WHU wsl:ARS wsl:CHA wsl:CHE wsl:CRY wsl:LCL wsl:TOT wsl:WHU
+Manchester | eflc:BLK eflc:BOL eflc:BUR eflc:PNE wsl:MAN wsl:MNC
+Nottingham | eflc:DER eflc:LCN

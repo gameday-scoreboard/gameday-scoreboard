@@ -77,6 +77,8 @@ const homeColleges = (state) => {
     seriea: { prefix: "Serie A", tab: "Serie A", name: "Serie A", path: "soccer/ita.1", logo: "soccer", byId: true, scan: "", months: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5] },
     ligue1: { prefix: "Ligue 1", tab: "Ligue 1", name: "Ligue 1", path: "soccer/fra.1", logo: "soccer", byId: true, scan: "", months: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5] },
     ligamx: { prefix: "Liga MX", tab: "Liga MX", name: "Liga MX", path: "soccer/mex.1", logo: "soccer", byId: true, scan: "", months: [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12] },
+    eflc: { prefix: "Championship", tab: "Championship", name: "Championship", path: "soccer/eng.2", logo: "soccer", byId: true, scan: "", months: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5] },
+    wsl: { prefix: "WSL", tab: "WSL", name: "Women's Super League", path: "soccer/eng.w.1", logo: "soccer", byId: true, scan: "", months: [9, 10, 11, 12, 1, 2, 3, 4, 5] },
     nba: { prefix: "NBA", tab: "NBA", name: "NBA", path: "basketball/nba", logo: "nba", byId: false, scan: "", months: [10, 11, 12, 1, 2, 3, 4, 5, 6] },
     wnba: { prefix: "WNBA", tab: "WNBA", name: "WNBA", path: "basketball/wnba", logo: "wnba", byId: false, scan: "", months: [5, 6, 7, 8, 9, 10] },
     mcbb: { prefix: "NCAAM", tab: "NCAAM", name: "Men's college basketball", path: "basketball/mens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&", months: [11, 12, 1, 2, 3, 4] },

@@ -189,6 +189,13 @@ upcoming games:
 | `schedule_ligamx_caz_2026.json` | `.../soccer/mex.1/teams/218/schedule?season=2026`, after the Apertura: 17 games (10-2-5) and three rounds of two legs, the final won on penalties; the links ESPN puts with each score left out (recorded 2026-12-24) |
 | `schedule_ligamx_gdl_2026.json` | `.../soccer/mex.1/teams/219/schedule?season=2026`, the same from the side that lost the final (recorded 2026-12-24) |
 | `schedule_ligamx_caz_2025.json` | `.../soccer/mex.1/teams/218/schedule?season=2025`: a whole season, the Apertura and then the Clausura, each with its own playoffs (recorded 2026-12-24) |
+| `event_eflc_pre.json` | `soccer/eng.2` 401880073 SOU @ CHA, 12/26 (recorded 2026-12-24) |
+| `event_eflc_final.json` | `soccer/eng.2` 401880081 BLK @ SOU, FT 3-2, a penalty and a red card (12/19, recorded 2026-12-24) |
+| `event_eflc_leg2.json` | `soccer/eng.2` 401871355 HUL @ MIL, a promotion semifinal's second leg, 0-2 and 0-2 over both (5/11/2026, recorded 2026-12-24) |
+| `event_wsl_pre.json` | `soccer/eng.w.1` 401902837 BHA @ ARS, 1/10/2027 (recorded 2026-12-24) |
+| `event_wsl_final.json` | `soccer/eng.w.1` 401902839 EVE @ MNC, FT 5-1 (12/20, recorded 2026-12-24) |
+| `schedule_eflc_hul_2025.json` | `.../soccer/eng.2/teams/306/schedule?season=2025`: 46 games (21-10-15), the promotion semifinal over two legs and the final; the links ESPN puts with each score left out (recorded 2026-12-24) |
+| `team_eflc_sou.json`, `team_wsl_ars.json` | `.../soccer/eng.2/teams/376` and `.../soccer/eng.w.1/teams/19973` (recorded 2026-12-24) |
 | `team_laliga_rma.json` | `.../soccer/esp.1/teams/86` (recorded 2026-11-06) |
 | `team_bundesliga_mun.json` | `.../soccer/ger.1/teams/132` (recorded 2026-11-06) |
 | `team_seriea_mil.json` | `.../soccer/ita.1/teams/103` (recorded 2026-11-06) |

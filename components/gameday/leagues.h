@@ -112,6 +112,9 @@ inline constexpr LeagueInfo kLeagues[] = {
     LEAGUE_ROW(SERIEA, "seriea", "soccer/ita.1", "Serie A", "soccer", Sport::SOCCER, true, true, 30)
     LEAGUE_ROW(LIGUE1, "ligue1", "soccer/fra.1", "Ligue 1", "soccer", Sport::SOCCER, true, true, 30)
     LEAGUE_ROW(LIGAMX, "ligamx", "soccer/mex.1", "Liga MX", "soccer", Sport::SOCCER, true, true, 30)
+    // England's second division, and its top women's league.
+    LEAGUE_ROW(EFLC, "eflc", "soccer/eng.2", "Championship", "soccer", Sport::SOCCER, true, true, 30)
+    LEAGUE_ROW(WSL, "wsl", "soccer/eng.w.1", "WSL", "soccer", Sport::SOCCER, true, true, 30, "Women's Super League")
     // An 82-game NBA season schedule is ~1 MB (WNBA ~840 KB): no Up next list.
     LEAGUE_ROW(NBA, "nba", "basketball/nba", "NBA", "nba", Sport::BASKETBALL, false, false, 30)
     LEAGUE_ROW(WNBA, "wnba", "basketball/wnba", "WNBA", "wnba", Sport::BASKETBALL, false, false, 30)
@@ -277,12 +280,16 @@ constexpr CupInfo kCups[] = {
 #if LEAGUE_LIGAMX()
     {"concacaf.champions", League::LIGAMX},
 #endif
+#if LEAGUE_WSL()
+    {"uefa.wchampions", League::WSL},
+#endif
 };
 
 // Whether this build's leagues play two-leg ties, or send their clubs to a
 // cup that does: the board then shows a second leg's total score.
-#define SOCCER_TWO_LEGS() \
-  (LEAGUE_LALIGA() || LEAGUE_BUNDESLIGA() || LEAGUE_SERIEA() || LEAGUE_LIGUE1() || LEAGUE_LIGAMX())
+#define SOCCER_TWO_LEGS()                                                                              \
+  (LEAGUE_LALIGA() || LEAGUE_BUNDESLIGA() || LEAGUE_SERIEA() || LEAGUE_LIGUE1() || LEAGUE_LIGAMX() || \
+   LEAGUE_EFLC() || LEAGUE_WSL())
 
 // The n-th cup of a league (0-based), nullptr past the last one.
 inline const char *league_cup(League league, size_t n) {

@@ -122,6 +122,24 @@ static const std::vector<Case> kCases = {
      "W-D-L LEO 7-5-5, SAN 8-1-8",
      218, "CAZ 1 TIJ 1 52'"},
 #endif
+#if LEAGUE_EFLC()
+    {League::EFLC, 23, "eflc", "soccer/eng.2", "Championship", 24, "",
+     376, "Championship: Southampton", "team_eflc_sou.json", "401880073", "2026-12-26T15:00Z",
+     372, "CHA SOU",
+     376, "SOU 3 BLK 2",
+     "Full time | Goals SOU 15' Larin, 52' Matsuki, 68' Larin (P); BLK 11' Beyuku, 63' Cantwell | Red cards BLK 1 | "
+     "W-D-L SOU 11-6-5, BLK 8-5-9",
+     0, ""},
+#endif
+#if LEAGUE_WSL()
+    {League::WSL, 24, "wsl", "soccer/eng.w.1", "WSL", 14, "uefa.wchampions",
+     19973, "WSL: Arsenal", "team_wsl_ars.json", "401902837", "2027-01-10T14:00Z",
+     19973, "ARS BHA",
+     19257, "MNC 5 EVE 1",
+     "Full time | Goals MNC 7' Fujino, 56' Mead, 65' Fujino, 86' Fowler, 90'+5' Wamser; EVE 44' Mcnamara (P) | "
+     "W-D-L MNC 9-2-2, EVE 3-3-7",
+     0, ""},
+#endif
 };
 
 static GameSnapshot event(const std::string &file, uint32_t team) {
@@ -386,6 +404,23 @@ static void test_liga_mx_recap() {
 }
 #endif
 
+#if LEAGUE_EFLC()
+// HUL 2, MIL 0 in the second leg of a promotion semifinal, 0-0 in the first,
+// and then the final: one game, 1-0, and up to the Premier League.
+static void test_championship_playoffs() {
+  const GameSnapshot g = event("event_eflc_leg2.json", 306);
+  CHECK_EQ((int) g.soc.leg, 2);
+  CHECK_EQ((int) g.soc.through, 1);
+  CHECK_EQ(status_text(g, TickerOptions(), ""),
+           std::string("Full time | HUL win 2-0 on aggregate | EFL Championship, Promotion Semifinals | "
+                       "Goals HUL 64' Belloumi, 79' Gelhardt"));
+  CHECK_EQ(celeb_final_line(g, true), std::string("AGG 2-0"));
+  SeasonRead r;
+  CHECK(parse_season_str(slurp("schedule_eflc_hul_2025.json"), 306, r));
+  CHECK_EQ(recap_body(r, Sport::SOCCER, ""), std::string("21-10-15\nwon Promotion Final"));
+}
+#endif
+
 int main() {
   for (const Case &c : kCases) {
     test_league(c);
@@ -396,6 +431,8 @@ int main() {
   test_off(League::SERIEA, "seriea");
   test_off(League::LIGUE1, "ligue1");
   test_off(League::LIGAMX, "ligamx");
+  test_off(League::EFLC, "eflc");
+  test_off(League::WSL, "wsl");
 #if SOCCER_TWO_LEGS()
   test_second_leg_live();
   test_second_leg_final();
@@ -404,6 +441,9 @@ int main() {
   test_liga_mx_final();
   test_liga_mx_seed();
   test_liga_mx_recap();
+#endif
+#if LEAGUE_EFLC()
+  test_championship_playoffs();
 #endif
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
