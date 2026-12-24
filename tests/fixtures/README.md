@@ -189,6 +189,18 @@ upcoming games:
 | `schedule_ligamx_caz_2026.json` | `.../soccer/mex.1/teams/218/schedule?season=2026`, after the Apertura: 17 games (10-2-5) and three rounds of two legs, the final won on penalties; the links ESPN puts with each score left out (recorded 2026-12-24) |
 | `schedule_ligamx_gdl_2026.json` | `.../soccer/mex.1/teams/219/schedule?season=2026`, the same from the side that lost the final (recorded 2026-12-24) |
 | `schedule_ligamx_caz_2025.json` | `.../soccer/mex.1/teams/218/schedule?season=2025`: a whole season, the Apertura and then the Clausura, each with its own playoffs (recorded 2026-12-24) |
+| `event_ucl_pre.json`, `event_uel_pre.json` | `soccer/uefa.champions` 401915278 SLP @ FCP, 1/19/2027, and `soccer/uefa.europa` 401915475 OLM @ CEL, 1/21/2027 (recorded 2026-12-24) |
+| `event_ucl_final.json` | `soccer/uefa.champions` 401915369 FCP @ LIV, FT 1-2, the league phase (12/9, recorded 2026-12-24) |
+| `event_uel_final.json` | `soccer/uefa.europa` 401915498 CEL @ OMON, FT 2-3, the league phase (12/10, recorded 2026-12-24) |
+| `event_ucl_live.json` | `soccer/uefa.champions` 401862578 ARS @ B04, a round of 16 first leg, 21', 0-0, cut from the web.archive.org copy of `.../soccer/uefa.champions/scoreboard` taken 2026-03-11 18:06 UTC |
+| `day_uel_live.json`, `event_uel_live.json` | the web.archive.org copy of `.../soccer/uefa.europa/scoreboard` taken 2025-09-24 19:47 UTC, seven games on and two over, and one of them, 757805 NFO @ BET, 45', 2-1 |
+| `event_ucl_leg2_final.json` | `soccer/uefa.champions` 401862895 PSG @ MUN, a semifinal's second leg, FT 1-1 and 6-5 to PSG over both (5/6/2026, recorded 2026-12-24) |
+| `event_uel_leg2_final.json` | `soccer/uefa.europa` 401858779 CEL @ VFB, a playoff's second leg: CEL win 0-1 and go out 4-2 (2/26/2026, recorded 2026-12-24) |
+| `event_ucl_cup_final.json` | `soccer/uefa.champions` 401862897 ARS @ PSG, the 2026 final, 1-1 and 4-3 on penalties (5/30/2026, recorded 2026-12-24) |
+| `day_ucl_20261209.json` | `.../soccer/uefa.champions/scoreboard?dates=20261209`, nine finals of one night, seven with the same kickoff (recorded 2026-12-24) |
+| `team_ucl_fcp.json`, `team_uel_cel.json` | `.../soccer/uefa.champions/teams/437` and `.../soccer/uefa.europa/teams/256` (recorded 2026-12-24) |
+| `schedule_ucl_psg_2025.json` | `.../soccer/uefa.champions/teams/160/schedule?season=2025`: the league phase (4-2-2) and five rounds, the final won on penalties; the links ESPN puts with each score left out (recorded 2026-12-24) |
+| `schedule_uel_cel_2025.json` | `.../soccer/uefa.europa/teams/256/schedule?season=2025`: the league phase (3-2-3) and a playoff lost over two legs; the links left out (recorded 2026-12-24) |
 | `event_eflc_pre.json` | `soccer/eng.2` 401880073 SOU @ CHA, 12/26 (recorded 2026-12-24) |
 | `event_eflc_final.json` | `soccer/eng.2` 401880081 BLK @ SOU, FT 3-2, a penalty and a red card (12/19, recorded 2026-12-24) |
 | `event_eflc_live.json` | `soccer/eng.2` 401872576 MID @ HUL, the 2026 promotion final, 73', 0-0, cut from the web.archive.org copy of `.../soccer/eng.2/scoreboard` taken 2026-05-23 16:04 UTC, while it was played |
