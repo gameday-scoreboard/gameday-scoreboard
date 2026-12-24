@@ -54,7 +54,7 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
                                     "after",   "holidayfx", "takeover", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
                                      "f1scenes", "f1moments", "f1driver", "f1look", "celebnow", "golfscenes", "walk",
-                                     "golfmoments", "hometeams", "offer", "big", "scores", "serpentine",
+                                     "golfmoments", "hometeams", "offer", "big", "scores", "catchup", "serpentine",
                                      "ufccards", "ufcfighters", "teamword", "teamup", "teamask"};
 
 // Set keys that do something once rather than hold a setting, so the
@@ -621,6 +621,7 @@ enum class SetKind : uint8_t {
   GOLF_MOMENTS,  // on, the golf page's moments (aces, eagles, new leaders, the playoff)
   HOMETEAMS,     // value, the home teams setup's Add all offers, 0 to 99, for its Where's home screen: walk.h
   OFFER,         // teams, the home teams Use my location offers, for Where's home's logos; none takes them off
+  CATCHUP,       // on, What did I miss: the scores since the owner last looked (catchup.h)
   SCORES,        // on, other games' scores on the ticker after the game's own line (score_strip.h)
   UFC_CARDS,     // value, how much of a fight card the UFC page follows: a UfcCards (ufc_settings.h)
   UFC_FIGHTERS,  // text, the fighters it follows, "4285679:Israel Adesanya,..."; "" for none
@@ -1170,6 +1171,8 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     return on(SetKind::LEADERS);
   if (k == "serpentine")
     return on(SetKind::SERPENTINE);
+  if (k == "catchup")
+    return on(SetKind::CATCHUP);
   if (k == "scores")
     return on(SetKind::SCORES);
   return false;

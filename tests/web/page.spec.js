@@ -329,6 +329,19 @@ test("a device that never answers /gameday/state leaves the page waiting, not br
   await expect(page.locator("#modes button")).toHaveText([/^Favorite teams/, /^Live games/]);
 });
 
+test("What did I miss is off to start, and its switch posts catchup", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "display");
+  const sw = page.getByRole("switch", { name: "Play the scores you missed", exact: true });
+  await expect(sw).not.toHaveClass(/\bon\b/);
+  await sw.click();
+  await expectSet(request, { catchup: "1" });
+  await expect(sw).toHaveClass(/\bon\b/);
+  await sw.click();
+  await expectSet(request, { catchup: "0" });
+});
+
 test("Diagnostics shows the Wi-Fi history, its drops and the weak-signal hint", async ({ page, request }) => {
   await reset(request, {});
   await page.goto("/");
@@ -3822,7 +3835,7 @@ test("Display holds the apps' four groups, Ticker speed in Ticker and the banner
   const groups = page.locator("#pane-display .group");
   await expect(page.locator("#pane-display .group:visible > .grouph")).toHaveText(["During a game", "Between games", "Pages", "Schedule"]);
   const cardsIn = (name) => groups.filter({ has: page.locator(".grouph", { hasText: name }) }).locator(".card:visible > h2");
-  await expect(cardsIn("During a game")).toHaveText(["Games on screen", "Ticker", "Live pictures", "Team records", "Celebrations"]);
+  await expect(cardsIn("During a game")).toHaveText(["Games on screen", "Ticker", "Live pictures", "What did I miss?", "Team records", "Celebrations"]);
   await expect(cardsIn("Between games")).toHaveText(["Cards", "Message card", "Pictures", "Date countdown"]);
   await expect(cardsIn("Pages")).toHaveText(["Effect playlists", "Flights"]);
   await expect(cardsIn("Schedule")).toHaveText(["Night schedule", "Game-day wake", "After the game"]);
@@ -6147,6 +6160,7 @@ const SWITCHES = {
   leaders: { tab: "display" },
   scores: { tab: "display" },
   field: { tab: "display" },
+  catchup: { tab: "display" },
   winbar: { tab: "display" },
   opp: { tab: "display" },
   bigplays: { tab: "display" },

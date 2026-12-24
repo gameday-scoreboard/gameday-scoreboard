@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "catchup_draw.h"
 #include "espn_parse.h"
 #include "game_leaders.h"
 #include "golf_course.h"
@@ -598,6 +599,26 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     if (parse_scoreboard(r3, p.event_id, p.team_id, g)) {
       sink = sink + render(prev, g, now);
       prev = g;
+    }
+
+    {
+      // Its scores for What did I miss (catchup.h), trimmed and drawn.
+      CatchUp c;
+      ChunkSource src(data, size, chunk);
+      if (parse_catchup_from(src, p.event_id.c_str(), (chunk & 1) != 0, c)) {
+        c.us = c.them = 255;
+        c.period = 4;
+        if (catch_trim(c)) {
+          static uint16_t px[64 * 64];
+          GamesCanvas cv;
+          cv.px = px;
+          cv.w = cv.h = cv.stride = 64;
+          const SpotPic none[2] = {};
+          for (uint32_t ms = 0; ms < catch_ms(c.n); ms += 900)
+            catch_draw(cv, c, ms, none);
+          sink = sink + px[2000] + strlen(c.score[c.n - 1].text);
+        }
+      }
     }
 
     for (Sport sport : kSports) {

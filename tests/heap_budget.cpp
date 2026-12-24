@@ -22,6 +22,7 @@
 #include <string>
 #include <vector>
 
+#include "catchup.h"
 #include "espn_parse.h"
 #include "espn_parse_impl.h"
 #include "flights.h"
@@ -134,7 +135,7 @@ static const struct {
     {"scan_ncaa_live", 39}, {"scan_ncaa_day", 7},    {"scan_nba_day", 4},       {"scan_nhl_day", 6},
     {"poll_ncaa_scoreboard", 8}, {"poll_nfl_event", 11}, {"poll_mlb_event", 9}, {"poll_nba_event", 9},
     {"poll_nhl_event", 10}, {"poll_soccer_event", 17}, {"summary_nfl", 8},      {"summary_mlb", 228},
-    {"poll_golf", 15},      {"poll_golf_field", 38}, {"schedule_nfl", 5},
+    {"poll_golf", 15},      {"poll_golf_field", 38}, {"schedule_nfl", 5},     {"summary_scores", 18},  // two for each score, once for a replay
 };
 
 static size_t max_allocs(const char *name) {
@@ -246,6 +247,27 @@ int main() {
   summary("summary_nba", "summary_nba_final.json", Sport::BASKETBALL);
   summary("summary_nhl", "summary_nhl_final.json", Sport::HOCKEY);
   summary("summary_mlb", "summary_mlb_final.json", Sport::BASEBALL);
+  {
+    // The same document read for its scores, for What did I miss (catchup.h)
+    struct StringSource : ByteSource {
+      const std::string &s;
+      size_t at{0};
+      explicit StringSource(const std::string &str) : s(str) {}
+      int read() override { return this->at < this->s.size() ? (unsigned char) this->s[this->at++] : -1; }
+      size_t readBytes(char *dst, size_t n) override {
+        const size_t k = std::min(n, this->s.size() - this->at);
+        memcpy(dst, this->s.data() + this->at, k);
+        this->at += k;
+        return k;
+      }
+    };
+    std::string json = slurp("fixtures/summary_ncaa_title.json");
+    measure("summary_scores", [&] {
+      CatchUp c;
+      StringSource src(json);
+      return parse_catchup_from(src, "401769076", true, c) && c.n == 8;
+    });
+  }
 
   {
     std::string json = slurp("fixtures/team_nfl_dal.json");

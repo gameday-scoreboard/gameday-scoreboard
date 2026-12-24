@@ -189,6 +189,12 @@ int main(int argc, char **argv) {
         espn::detail::fill_summary_filter(o, Sport::FOOTBALL);
         espn::detail::fill_summary_filter(o, Sport::BASEBALL);
         o["header"]["competitions"][0]["competitors"][0]["team"]["id"] = true;
+        JsonObject play = o["scoringPlays"][0].to<JsonObject>();
+        play["period"]["number"] = true;
+        play["clock"]["displayValue"] = true;
+        play["awayScore"] = true;
+        play["homeScore"] = true;
+        play["text"] = true;
       },
   };
   std::set<std::string> seen;

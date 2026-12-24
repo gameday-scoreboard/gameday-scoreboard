@@ -64,6 +64,7 @@
   "jump": {"form": "1 on, anything else off", "ok": ["1", "0"]},
   "banner": {"form": "1 on, anything else off", "ok": ["1", "0"]},
   "leaders": {"form": "1 on, anything else off", "ok": ["1", "0"]},
+  "catchup": {"form": "1 plays the scores the owner missed when the panel is turned on in the middle of a football game, anything else off", "ok": ["1", "0"]},
   "scores": {"form": "1 shows other games' scores on the ticker after the game's own line, anything else off", "ok": ["1", "0"]},
   "field": {"form": "1 on, anything else off: football's field strip on a wide board", "ok": ["1", "0"]},
   "winbar": {"form": "1 on, anything else off: the win chance line under the clock on a wide board", "ok": ["1", "0"]},
