@@ -98,17 +98,15 @@ static void test_urls() {
   char u[160];
   board_races_url(u, sizeof(u), kNascarSeries, utc("2026-12-23T18:00Z"));
   CHECK_STR(u, "https://site.api.espn.com/apis/site/v2/sports/racing/nascar-premier/scoreboard"
-               "?dates=20261221-20270412&limit=3");
+               "?dates=20261219-20270412&limit=4");
   // A night race is still in it hours after midnight UTC
   board_races_url(u, sizeof(u), kNascarSeries, utc("2027-02-19T04:30Z"));
-  CHECK(strstr(u, "dates=20270217-") != nullptr);
-  // So is one that rain stopped, the evening after: ESPN has it under the
-  // day it was due in New York, Sunday the 21st, or Saturday the 13th for a
-  // start on Saturday night
-  board_races_url(u, sizeof(u), kNascarSeries, utc("2027-02-22T23:30Z"));
-  CHECK(strstr(u, "dates=20270220-") != nullptr);
-  board_races_url(u, sizeof(u), kNascarSeries, utc("2027-02-15T23:30Z"));
-  CHECK(strstr(u, "dates=20270213-") != nullptr);
+  CHECK(strstr(u, "dates=20270215-") != nullptr);
+  // So is one that rain stopped, days later: ESPN has it under the day it was
+  // due in New York, as Texas 2020, begun on Sunday, October 25 and ended on
+  // the Wednesday night
+  board_races_url(u, sizeof(u), kNascarSeries, utc("2020-10-29T01:00Z"));
+  CHECK(strstr(u, "dates=20201025-") != nullptr);
   board_points_url(u, sizeof(u), kNascarSeries);
   CHECK_STR(u, "https://site.api.espn.com/apis/v2/sports/racing/nascar-premier/standings");
   f1_url(u, sizeof(u), 1, 202702210001ULL, 202702210001ULL, 0, kNascarSeries);
@@ -268,8 +266,9 @@ static void test_races() {
   }
 
   // The Daytona 500 rained out before its start. The page goes down four hours
-  // after it, and the scoreboard is still read every ten minutes for two days,
-  // so Monday's start isn't missed; then only for the race a week off.
+  // after it, and the scoreboard is still read every ten minutes for four days,
+  // so a start on Monday or Wednesday isn't missed; then only for the race a
+  // week off.
   const int64_t start = w.s[0].start;
   F1Weekend wet = races(doc, day);
   for (int64_t t = start + 5 * 3600; t < start + kBoardRaceS; t += 3600) {
@@ -318,6 +317,32 @@ static void test_races() {
   grid.state = F1State::POST;
   CHECK(!board_put_off(wet.s[0], grid));
 
+  // One that began on Sunday and ends on Wednesday is on until then, and its
+  // result an hour more
+  was = now = races(doc, day);
+  was.s[0].state = F1State::IN;
+  now.s[0].state = F1State::POST;
+  const int64_t wed = start + 78 * 3600;
+  CHECK_EQ(f1_active(was, wed), 0);
+  board_keep_ended(was, now, wed, 60000);
+  CHECK_EQ(f1_active(now, wed + kF1AfterS - 60), 0);
+  CHECK_EQ(f1_active(now, wed + kF1AfterS), -1);
+
+  // A list with no race while one is on, near, late or just over is a bad
+  // read; with the next one weeks off, or nothing read yet, it is the answer
+  const F1Weekend none = races("{\"events\":[]}", day);
+  F1Weekend held = races(doc, day);
+  for (int64_t t : {start - 20 * 3600, start, start + 30 * 3600})
+    CHECK(board_lost_races(held, none, t));
+  CHECK(!board_lost_races(held, races(doc, day), start));
+  CHECK(!board_lost_races(held, none, start - 9 * 86400));
+  CHECK(!board_lost_races(F1Weekend{}, none, start));
+  held.s[0].state = F1State::IN;
+  CHECK(board_lost_races(held, none, wed));
+  held.s[0].state = F1State::POST;
+  CHECK(board_lost_races(held, none, start + 4 * 3600));
+  CHECK(!board_lost_races(held, none, start + 6 * 3600));
+
   // Not a scoreboard, and one with no race
   for (const char *bad : {"", "{}", "[]", "{\"events\":5}", "{\"events\":[{\"id\":\"1\""}) {
     const std::string b = bad;
@@ -329,6 +354,35 @@ static void test_races() {
   CHECK(w.valid && w.ns == 0 && w.nn == 0 && w.series == &kNascarSeries);
   w = races("{\"events\":[{\"name\":\"X\"},{\"name\":\"Y\",\"competitions\":[{\"id\":\"7\"}]}]}", day);
   CHECK_EQ((int) w.ns, 0);
+}
+
+// A race stopped at lap 100, over in its own status before the scoreboard has
+// it so: no winner until ESPN calls it final.
+static void test_stopped() {
+  auto status = [](const char *doc) {
+    const std::string d = doc;
+    StrSource s(d);
+    F1Status st;
+    CHECK(parse_f1_status_from(s, st));
+    board_stopped(st);
+    return st;
+  };
+  auto lap = [&](const F1Status &st) {
+    F1Race r;
+    f1_begin(r, 202602150001ULL, F1Kind::RACE);
+    f1_apply_round(r, st, order(slurp("fixtures/nascar/order_daytona_2026.json")), nullptr, 1000, 0);
+    F1PageIn in;
+    in.race = &r;
+    char text[12], age[16];
+    espn::detail::board_lap_text(text, age, in, BoardIn{});
+    return std::string(text);
+  };
+  CHECK_STR(lap(status(R"({"period":100,"type":{"state":"post","name":"STATUS_SUSPENDED"}})")).c_str(), "LAP 100");
+  CHECK_STR(lap(status(R"({"period":100,"type":{"state":"post","name":"STATUS_FINAL"}})")).c_str(), "FINISH");
+  CHECK_STR(lap(status(R"({"period":100,"type":{"state":"post"}})")).c_str(), "FINISH");
+  CHECK_STR(lap(status(R"({"period":100,"type":{"state":"in","name":"STATUS_IN_PROGRESS"}})")).c_str(), "LAP 100");
+  // One put off before its start stays over, so its grid isn't drawn as a race
+  CHECK(status(R"({"period":0,"type":{"state":"post","name":"STATUS_POSTPONED"}})").state == F1State::POST);
 }
 
 static void test_order() {
@@ -1062,6 +1116,7 @@ int main() {
   test_urls();
   test_names();
   test_races();
+  test_stopped();
   test_order();
   test_points();
   test_age();

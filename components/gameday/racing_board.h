@@ -40,9 +40,9 @@ namespace espn {
 
 // ---- The series ------------------------------------------------------------
 
-// A race rain stops or puts off can run a day late, and ESPN keeps it under
-// its first date.
-constexpr int64_t kBoardRaceS = 48 * 3600;
+// A race rain stops or puts off can run days late, and ESPN keeps it under
+// its first date: Texas 2020 started on a Sunday and ended that Wednesday.
+constexpr int64_t kBoardRaceS = 4 * 24 * 3600;
 
 // A round a minute is plenty for an order that moves every ten. A race runs
 // three to four hours; a panel that didn't see it end keeps its result up
@@ -55,12 +55,12 @@ inline constexpr RacingSeries kNascarSeries{"nascar-premier", "NASCAR",   false,
 // The off season is 14 weeks, November to February.
 constexpr int64_t kBoardAheadS = 110 * 86400;
 
-// The races that could still be running, then the next: three, so two on one
-// night (the Daytona qualifiers) leave room for it. ESPN lists the oldest
-// first.
+// The races that could still be running, then the next: four, so the Daytona
+// qualifiers on one night and the 500 after them leave room for it. ESPN lists
+// the oldest first.
 inline void board_races_url(char *out, size_t n, const RacingSeries &series, int64_t now) {
   const WxCivil a = wx_civil(now - kBoardRaceS), b = wx_civil(now + kBoardAheadS);
-  snprintf(out, n, "%sracing/%s/scoreboard?dates=%04lld%02u%02u-%04lld%02u%02u&limit=3", current_site_root(),
+  snprintf(out, n, "%sracing/%s/scoreboard?dates=%04lld%02u%02u-%04lld%02u%02u&limit=4", current_site_root(),
            series.path, a.year, a.month, a.day, b.year, b.month, b.day);
 }
 
@@ -189,15 +189,13 @@ bool parse_board_races(TInput &input, int64_t now, F1Weekend &out, const RacingS
     if (x.comp == 0 || x.start == 0)
       continue;
     x.kind = F1Kind::RACE;
-    // ESPN calls a race that didn't run "post" too
     const char *status = r["status"]["type"]["name"] | "";
     if (!strcmp(status, "STATUS_CANCELED"))
       continue;
     x.state = f1_state(r["status"]["type"]["state"] | "");
-    // Nor is any other but a final one a finish: it was put off, so the page
-    // doesn't come up for its first time, only once ESPN has it under way
-    if (!strcmp(status, "STATUS_POSTPONED") ||
-        (x.state == F1State::POST && status[0] != '\0' && strcmp(status, "STATUS_FINAL") != 0)) {
+    // Put off, or over without a finish: the page doesn't come up for its
+    // first time, only once ESPN has it under way
+    if (!strcmp(status, "STATUS_POSTPONED") || (x.state == F1State::POST && !board_finished(status))) {
       x.state = F1State::PRE;
       x.day_only = true;
     }
@@ -244,6 +242,13 @@ bool parse_board_races(TInput &input, int64_t now, F1Weekend &out, const RacingS
   return true;
 }
 
+// Whether a read that lists no race is ESPN having a bad moment: the last one
+// had a race on, near or late. Taken as true, it would end the race on the page
+// and not look again for six hours (f1_watch_every).
+inline bool board_lost_races(const F1Weekend &was, const F1Weekend &w, int64_t now) {
+  return was.valid && w.ns == 0 && (f1_active(was, now) >= 0 || f1_watch_every(was, now) <= kF1WeekendMs);
+}
+
 // Two reads this close saw a race end; further apart, it could have ended at
 // any time between them.
 constexpr uint32_t kBoardSawEndMs = 15 * 60 * 1000;
@@ -264,6 +269,14 @@ inline void board_keep_ended(const F1Weekend &was, F1Weekend &w, int64_t now, ui
         x.ended_min = (uint16_t) ((now - x.start) / 60);
     }
   }
+}
+
+// A race stopped partway can be over in its own status too, minutes before the
+// scoreboard is read again: it is where its last lap left it, with no winner.
+// One that never started stays over (board_put_off).
+inline void board_stopped(F1Status &s) {
+  if (s.state == F1State::POST && !s.finished && s.lap > 0)
+    s.state = F1State::IN;
 }
 
 // Cars entered that aren't in the race: ESPN gives them neither a place nor a
