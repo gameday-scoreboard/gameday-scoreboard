@@ -492,24 +492,38 @@ inline int8_t golf_moments_cut(const GolfBoard &b) {
   return b.cut.made && b.cut.round == kGolfCutRound ? b.cut.score : ::espn::golf::kNoCut;
 }
 
-// Before a read's moments are found: a read of another event, by ESPN's
-// event id, starts the moments' memory over, so the first read of the next
-// tournament only learns its field and fires nothing. An id, not the name:
-// the same event a year on keeps its name. So does a read more than
-// kGolfMomentsGapMs after the last one the memory saw: the memory learns only
-// while the page is up, and a page back after a dark night would otherwise
-// play everything since as new. seen is the event the memory learned, 0 for
-// none; seen_ms is millis() at its last read, set here. True when it started
-// over.
-constexpr uint32_t kGolfMomentsGapMs = 60u * 60 * 1000;  // past a break's 30 minute reads
-inline bool golf_moments_event(::espn::golf::GolfMomentState &st, uint32_t &seen, uint32_t &seen_ms,
-                               uint32_t event_id, uint32_t now_ms) {
-  const bool fresh = event_id == seen && seen_ms != 0 && now_ms - seen_ms <= kGolfMomentsGapMs;
-  seen_ms = now_ms == 0 ? 1 : now_ms;
+// The last read a tour's moments' memory learned from: ESPN's event id, 0 for
+// none, millis() when it landed and whether a round was being played.
+struct GolfMomentsSeen {
+  uint32_t event{0};
+  uint32_t ms{0};
+  bool live{false};
+};
+
+// Before a read's moments are found: whether this read only learns the field
+// and fires nothing. A read of another event, by ESPN's event id, starts the
+// memory over. An id, not the name: the same event a year on keeps its name.
+// A read of the same event too long after the last one the memory saw (the
+// screen was dark, another page was picked) keeps the memory, so a cut or a
+// playoff already seen stays seen, but what happened in between is old and
+// doesn't play as new. Too long is three missed reads when a round was being
+// played at either end of the gap, else an hour.
+constexpr uint32_t kGolfMomentsLiveGapMs = 3 * kGolfLiveReadMs;
+constexpr uint32_t kGolfMomentsGapMs = 2 * kGolfBreakReadMs;
+inline bool golf_moments_event(::espn::golf::GolfMomentState &st, GolfMomentsSeen &seen, uint32_t event_id, bool live,
+                               uint32_t now_ms) {
+  const bool same = event_id == seen.event;
+  const uint32_t gap = live || seen.live ? kGolfMomentsLiveGapMs : kGolfMomentsGapMs;
+  const bool fresh = same && seen.ms != 0 && now_ms - seen.ms <= gap;
+  seen.event = event_id;
+  seen.ms = now_ms == 0 ? 1 : now_ms;
+  seen.live = live;
   if (fresh)
     return false;
-  ::espn::golf::reset_golf_moments(st);
-  seen = event_id;
+  if (same)
+    st.primed = false;
+  else
+    ::espn::golf::reset_golf_moments(st);
   return true;
 }
 
@@ -619,10 +633,22 @@ inline uint8_t golf_film_rank(::golf::Film f) {
   }
 }
 
-// Queues a film. When the queue is full, it takes the place of the least of
-// the queued ones (the latest of those that tie) if it matters more, and
-// goes to the back; otherwise it's dropped.
+// Queues a film, the page up or not: golf_film_direct plays it if the page is
+// back within kFilmStaleMs. Films already too old to play make room first,
+// since nothing takes them out while the page is down. When the queue is
+// still full, it takes the place of the least of the queued ones (the latest
+// of those that tie) if it matters more, and goes to the back; otherwise it's
+// dropped.
 inline void golf_film_push(GolfPageState &ps, const GolfFilmCue &q) {
+  uint8_t kept = 0;
+  for (uint8_t i = 0; i < ps.nfilm; i++) {
+    if (q.at_ms - ps.film_q[i].at_ms > kFilmStaleMs)
+      continue;
+    if (kept != i)
+      ps.film_q[kept] = ps.film_q[i];
+    kept++;
+  }
+  ps.nfilm = kept;
   if (ps.nfilm < kFilmQueue) {
     ps.film_q[ps.nfilm++] = q;
     return;
@@ -636,6 +662,13 @@ inline void golf_film_push(GolfPageState &ps, const GolfFilmCue &q) {
   for (uint8_t i = least; i + 1 < ps.nfilm; i++)
     ps.film_q[i] = ps.film_q[i + 1];
   ps.film_q[ps.nfilm - 1] = q;
+}
+
+// A film is on the page or about to be: a switch away from it would cut it
+// off (sport_turn.h).
+inline bool golf_film_on(const GolfPageState &ps, uint32_t now_ms) {
+  return ps.nfilm > 0 ||
+         (ps.film.film != ::golf::Film::kCount && (float) (now_ms - ps.film_ms) / 1000.0f < ps.film.dur);
 }
 
 // Whether a moment found in a read of tour `slot` is queued: not while

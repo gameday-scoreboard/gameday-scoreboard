@@ -2051,14 +2051,15 @@ static void test_films() {
     CHECK(leaders(m) > 0);
     // With it, nothing fires on the first read, and a real change after does
     ::espn::golf::GolfMomentState st;
-    uint32_t seen = 0, seen_ms = 0;
-    CHECK(golf_moments_event(st, seen, seen_ms, 401703518, 1000));  // the RSM
+    const uint32_t min = 60u * 1000;
+    GolfMomentsSeen seen;
+    CHECK(golf_moments_event(st, seen, 401703518, true, 1000));  // the RSM
     ::espn::golf::detect_golf_moments(rr, st, m);
-    CHECK(!golf_moments_event(st, seen, seen_ms, 401703518, 1000 + 5 * 60 * 1000));  // a live read later
+    CHECK(!golf_moments_event(st, seen, 401703518, true, 1000 + 5 * min));  // a live read later
     ::espn::golf::detect_golf_moments(rr, st, m);
     CHECK_EQ(m.count, 0);
     CHECK(st.primed);
-    CHECK(golf_moments_event(st, seen, seen_ms, 401811924, 1000 + 10 * 60 * 1000));  // another event
+    CHECK(golf_moments_event(st, seen, 401811924, true, 1000 + 10 * min));  // another event
     CHECK(!st.primed);
     ::espn::golf::detect_golf_moments(nr, st, m);
     CHECK_EQ(m.count, 0);
@@ -2066,28 +2067,96 @@ static void test_films() {
     for (int h = 6; h < 9; h++)
       next[1].strokes[2][h] = 4;
     next[1].thru = 9;
-    // The same lead change read after the page was away all night: the
-    // memory starts over, learns the field and fires nothing
+    // The lead change read late: `live0` and `live1` say whether a round was
+    // being played at the read before the gap and at the one after it. The
+    // new leader films it fires.
+    auto after = [&](uint32_t gap_ms, bool live0, bool live1) {
+      ::espn::golf::GolfMomentState late = st;
+      GolfMomentsSeen s = seen;
+      s.live = live0;
+      const bool learn = golf_moments_event(late, s, 401811924, live1, seen.ms + gap_ms);
+      CHECK_EQ(s.ms, seen.ms + gap_ms);
+      CHECK_EQ((int) s.live, (int) live1);
+      ::espn::golf::GolfMoments lm;
+      ::espn::golf::detect_golf_moments(nr, late, lm);
+      CHECK_EQ((int) lm.count, learn ? 0 : 1);  // the lead change is the only news
+      // Learned or fired, the next read of the same scores has nothing new
+      CHECK(!golf_moments_event(late, s, 401811924, live1, s.ms + 5 * min));
+      ::espn::golf::GolfMoments again;
+      ::espn::golf::detect_golf_moments(nr, late, again);
+      CHECK_EQ(again.count, 0);
+      return leaders(lm);
+    };
+    // Mid-round the reads come every 5 minutes. One or two that don't come
+    // lose nothing; the screen dark for 30 minutes or the night does.
+    CHECK_EQ(after(5 * min, true, true), 1);
+    CHECK_EQ(after(15 * min, true, true), 1);
+    CHECK_EQ(after(15 * min + 1, true, true), 0);
+    CHECK_EQ(after(30 * min, true, true), 0);
+    CHECK_EQ(after(9 * 60 * min, true, true), 0);
+    // The round ended, or began, in the gap: the holes played in it are old
+    CHECK_EQ(after(30 * min, true, false), 0);
+    CHECK_EQ(after(30 * min, false, true), 0);
+    // No round at either end: the reads come every 30 minutes
+    CHECK_EQ(after(30 * min, false, false), 1);
+    CHECK_EQ(after(60 * min, false, false), 1);
+    CHECK_EQ(after(60 * min + 1, false, false), 0);
+    // millis() wraps after 49 days: 5 minutes across the wrap is 5 minutes
     {
-      ::espn::golf::GolfMomentState night = st;
-      uint32_t nseen = seen, nms = seen_ms;
-      CHECK(golf_moments_event(night, nseen, nms, 401811924, seen_ms + 9u * 60 * 60 * 1000));
-      ::espn::golf::detect_golf_moments(nr, night, m);
-      CHECK_EQ(m.count, 0);
-      CHECK_EQ(nms, seen_ms + 9u * 60 * 60 * 1000);
-      // An hour on the dot still counts as the same run; past it starts over
-      uint32_t hseen = seen, hms = seen_ms;
-      CHECK(!golf_moments_event(night, hseen, hms, 401811924, seen_ms + 60u * 60 * 1000));
-      CHECK(golf_moments_event(night, hseen, hms, 401811924, hms + 60u * 60 * 1000 + 1));
-      // millis() wraps after 49 days: 5 minutes across the wrap is 5 minutes
-      uint32_t wseen = 401811924, wms = 0xFFFFFFFFu - 60u * 1000;
-      CHECK(!golf_moments_event(night, wseen, wms, 401811924, 4u * 60 * 1000));
+      ::espn::golf::GolfMomentState wrap = st;
+      GolfMomentsSeen w{401811924, 0xFFFFFFFFu - min, true};
+      CHECK(!golf_moments_event(wrap, w, 401811924, true, 4 * min));
     }
-    // A read 30 minutes on (a break between rounds reads every 30): the
-    // memory carries on and the lead change fires
-    CHECK(!golf_moments_event(st, seen, seen_ms, 401811924, seen_ms + 30u * 60 * 1000));
-    ::espn::golf::detect_golf_moments(nr, st, m);
-    CHECK_EQ(leaders(m), 1);
+    // A gap keeps the memory: a playoff seen before it is still known at the
+    // final, whose status no longer says so, and no cut plays twice
+    {
+      ::espn::golf::GolfMomentState late = st;
+      late.playoff_done = late.cut_done = true;
+      GolfMomentsSeen s = seen;
+      CHECK(golf_moments_event(late, s, 401811924, true, seen.ms + 30 * min));
+      CHECK(late.playoff_done && late.cut_done && !late.primed);
+      CHECK(golf_moments_event(late, s, 401811925, true, s.ms + 5 * min));  // another event forgets both
+      CHECK(!late.playoff_done && !late.cut_done);
+    }
+  }
+
+  // A moment found as the Golf page's turn ends waits in the queue: it plays
+  // when the page is back within 3 minutes, not later
+  for (uint32_t away : {30u * 1000, 180u * 1000, 180u * 1000 + 1}) {
+    GolfPageState turn;
+    GolfPageIn tin = page_in(b, &extra, q.at_ms - 1000);
+    golf_draw(c, tin, turn);  // the turn's last frame
+    golf_film_push(turn, q);
+    tin.now_ms = q.at_ms + away;
+    golf_draw(c, tin, turn);
+    CHECK((turn.film.film == ::golf::Film::kHoleInOne) == (away <= 180u * 1000));
+    CHECK_EQ((int) turn.nfilm, 0);
+  }
+
+  // Films left waiting while the page was down don't keep a new one out: a
+  // queue of old aces, then an eagle 10 minutes on
+  {
+    GolfPageState old;
+    for (int i = 0; i < 3; i++)
+      golf_film_push(old, q);
+    CHECK_EQ((int) old.nfilm, 3);
+    GolfFilmCue e = q;
+    e.film = ::golf::Film::kEagle;
+    e.at_ms = q.at_ms + 10u * 60 * 1000;
+    golf_film_push(old, e);
+    CHECK_EQ((int) old.nfilm, 1);
+    CHECK(old.film_q[0].film == ::golf::Film::kEagle);
+    // One old, two not: the two keep their order and the new one follows
+    GolfPageState mix;
+    GolfFilmCue m2 = e, m3 = e;
+    m2.at_ms = e.at_ms - 60u * 1000;
+    m2.hole = 7;
+    m3.hole = 8;
+    golf_film_push(mix, q);
+    golf_film_push(mix, m2);
+    golf_film_push(mix, m3);
+    CHECK_EQ((int) mix.nfilm, 2);
+    CHECK(mix.film_q[0].hole == 7 && mix.film_q[1].hole == 8);
   }
 
   // Every film draws something at both sizes, with its words
