@@ -331,6 +331,11 @@ static void test_scores() {
   TeamScore wave = touchdown(60, 0);
   wave.kind = CelebKind::WAVE;
   CHECK(!s.take(wave, 400000));
+  for (CelebKind k :
+       {CelebKind::TOUCHDOWN, CelebKind::HOME_RUN, CelebKind::GOAL_NET, CelebKind::GOAL_LAMP, CelebKind::WIN})
+    CHECK(team_celeb_kind(k));
+  for (CelebKind k : {CelebKind::THREE, CelebKind::WAVE, CelebKind::FLASH, CelebKind::NONE})
+    CHECK(!team_celeb_kind(k));
 
   // One the owner asked to see isn't any real score, and the next isn't the last.
   TeamScores t;

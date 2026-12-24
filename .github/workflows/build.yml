@@ -673,6 +673,19 @@ jobs:
             tests/build/oom-*
           if-no-files-found: ignore
 
+  sanitized-tests:
+    # The same tests under the address, undefined behavior and leak
+    # sanitizers, which stop on a read of freed memory or past the end of a
+    # list. Beside Parser tests, so a pull request doesn't wait longer.
+    name: Parser tests, memory checked
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: make -j"$(nproc)" --output-sync=line -C tests sanitize
+
   web-tests:
     # The device page (firmware/web/bundle.js) in Chromium against
     # tests/web/mock_device.py.

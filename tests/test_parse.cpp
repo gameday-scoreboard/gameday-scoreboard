@@ -660,6 +660,9 @@ static void test_best_game() {
   CHECK_EQ(clock_seconds(""), -1);
   CHECK_EQ(clock_seconds("99999999999:00"), -1);
   CHECK_EQ(clock_seconds("1:99999999999"), -1);
+  CHECK_EQ(clock_seconds("9:05"), 545);
+  CHECK_EQ(clock_seconds("END"), -1);
+  CHECK_EQ(clock_seconds(":30"), -1);
   // An over/under far past int's range prints as a decimal (the fuzzer's find).
   JsonDocument ou;
   deserializeJson(ou, "[44, 47.5, 2.14748e10]");
@@ -679,6 +682,11 @@ static void test_best_game() {
   CHECK(in_overtime(League::NFL, 5));
   CHECK(!in_overtime(League::MCBB, 2));
   CHECK(in_overtime(League::MLB, 10));
+
+  // Volleyball: two sets for either side is late, whichever set it is.
+  CHECK(late_in_game(lg(League::WCVB, 2, 0, 3, -1)));
+  CHECK(late_in_game(lg(League::WCVB, 0, 2, 3, -1)));
+  CHECK(!late_in_game(lg(League::WCVB, 1, 1, 3, -1)));
 
   // Upset alert: the better-ranked side trails late.
   CHECK(upset_alert(lg(League::NCAA, 24, 21, 4, 600, 99, 2)));
@@ -6933,6 +6941,10 @@ static void test_backoff() {
   CHECK_EQ(parse_retry_after_ms(""), 0u);
   CHECK_EQ(parse_retry_after_ms("Wed, 21 Oct 2015 07:28:00 GMT"), 0u);
   CHECK_EQ(parse_retry_after_ms("1234567"), 0u);
+  CHECK_EQ(parse_retry_after_ms("90"), 90000u);
+  CHECK_EQ(parse_retry_after_ms("999999"), 999999000u);
+  CHECK_EQ(parse_retry_after_ms("12x"), 0u);
+  CHECK_EQ(parse_retry_after_ms("-5"), 0u);
   CHECK(is_throttle_status(403));
   CHECK(is_throttle_status(429));
   CHECK(!is_throttle_status(404));
