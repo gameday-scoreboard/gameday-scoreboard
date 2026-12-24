@@ -110,10 +110,9 @@ static void test_names() {
   CHECK(f1_flag("WHATEVER") == F1Flag::NONE);
 }
 
-struct StrSource : WxSource {
+struct StrSource : ByteSource {
   explicit StrSource(const std::string &s) : s(s) {}
-  int read() override { return i < s.size() ? (unsigned char) s[i++] : -1; }
-  size_t readBytes(char *dst, size_t n) override {
+  size_t next_block(char *dst, size_t n) override {
     size_t k = std::min(n, s.size() - i);
     memcpy(dst, s.data() + i, k);
     i += k;
