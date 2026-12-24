@@ -1098,6 +1098,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t msg_roll_ms_{0};
   uint32_t splash_ms_{0};  // the last splash, so the card never covers one
   uint32_t splash_hold_ms_{::espn::kMsgSplashGapMs};  // how long after it the cards wait
+  uint32_t splash_play_ms_{0};  // how long it plays (sport_busy_)
   ::espn::CelebScoreHold celeb_hold_;  // a score or a final ESPN took back, so its return is not celebrated again
   ::espn::CelebLatch celeb_latch_;  // the read a THREE or a big play was shown for, so a redraw never repeats it
   // A walk-off ESPN posts with the final plays first; the win screen waits
@@ -2039,6 +2040,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint8_t golf_fav_slots_() const;  // the tours of the golfers followed
   uint8_t golf_watch_slots_() const;  // the tours read to find a round on (sport_up.cpp)
   bool sport_live_() const;    // Live games: the chips decide, not the followed driver, golfers and fighters
+  bool sport_busy_(uint32_t now) const;  // the page up is playing something a switch waits for
   bool f1_follows_() const;    // F1 is followed in this mode
   bool ufc_follows_() const;   // UFC is followed in this mode
   void sport_put_(::espn::SportUp was);  // the page of what is up now, after `was`
@@ -2069,6 +2071,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void apply_ufc_job_();
   void ufc_fail_(uint32_t now, bool refused, uint32_t retry_after_ms);
   uint32_t ufc_held_() const;  // the bout held on the board now, 0 for none
+  bool ufc_busy_(uint32_t now) const;  // the page is playing a result or a knockdown
   int ufc_pick_() const;       // the bout on the board now (ufc_pick), -1 for none
   void set_ufc_follow_(const ::espn::UfcFollow &follow);
   void golf_page_tick_();             // from loop(): whether the page is up, and its frames

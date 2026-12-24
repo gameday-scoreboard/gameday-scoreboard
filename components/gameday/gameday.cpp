@@ -3302,6 +3302,7 @@ void GamedayComponent::loop() {
 #endif
           f.ms = this->gave_up_ms_;
           f.backoff_ms = f.b.fail(false, 0, random_uint32());
+          this->rebuild_state_(&this->last_fields_);  // the device page reads fails from the cached state
         }
         if (this->job_.need_ufc) {
           // The device page reads fails and read_s from the cached state
@@ -7658,6 +7659,7 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
 void GamedayComponent::splash_up_(uint32_t celeb_ms) {
   // The message card makes way at once, and stays away for a while after.
   this->splash_ms_ = millis() == 0 ? 1 : millis();
+  this->splash_play_ms_ = celeb_ms;
   // A long celebration (the win) holds the cards off for its whole run.
   this->splash_hold_ms_ = celeb_ms + 2000 > ::espn::kMsgSplashGapMs ? celeb_ms + 2000 : ::espn::kMsgSplashGapMs;
   if (this->msg_shown_)
@@ -9568,10 +9570,10 @@ struct F1Source : ::espn::WxSource {
 };
 }  // namespace
 
-// Worker task. A round reads the order and the status, then each driver's
-// statistics, all on one connection; a round whose order failed reads no
-// statistics, and one that ESPN refused, that got no answer or whose reply
-// was cut off stops there (f1_round_stops).
+// Worker task. A round reads the order and the status (f1_round_read), then
+// each driver's statistics, all on one connection; a round whose order failed
+// reads no statistics, and one that ESPN refused, that got no answer or whose
+// reply was cut off stops there (f1_round_stops).
 void GamedayComponent::run_f1_job_() {
   Job &j = this->job_;
   EspnConn conn;
@@ -9629,17 +9631,20 @@ void GamedayComponent::run_f1_job_() {
   if (j.f1_comp == 0)
     return;
   const uint32_t start = millis();
-  ::espn::f1_url(url, sizeof(url), 0, j.f1_event, j.f1_comp, 0, series);
-  j.f1_order_ok = one(url, &conn, [&j](::espn::WxSource &s) { return ::espn::parse_f1_order_from(s, j.f1_order); });
+  for (uint8_t k = 0; k < 2 && !stop && (k == 0 || !this->job_moot_); k++) {
+    const uint8_t what = ::espn::f1_round_read(series, k);
+    ::espn::f1_url(url, sizeof(url), what, j.f1_event, j.f1_comp, 0, series);
+    if (what == 0)
+      j.f1_order_ok =
+          one(url, &conn, [&j](::espn::WxSource &s) { return ::espn::parse_f1_order_from(s, j.f1_order); });
+    else
+      j.f1_status_ok =
+          one(url, &conn, [&j](::espn::WxSource &s) { return ::espn::parse_f1_status_from(s, j.f1_status); });
+  }
 #if LEAGUE_NASCAR()
   if (!series.gaps)
     ::espn::board_drop_unplaced(j.f1_order);
 #endif
-  if (!stop && !this->job_moot_) {
-    ::espn::f1_url(url, sizeof(url), 1, j.f1_event, j.f1_comp, 0, series);
-    j.f1_status_ok =
-        one(url, &conn, [&j](::espn::WxSource &s) { return ::espn::parse_f1_status_from(s, j.f1_status); });
-  }
   for (uint8_t i = 0; i < j.f1_nids && j.f1_order_ok && !stop && !this->job_moot_; i++) {
     ::espn::f1_url(url, sizeof(url), 2, j.f1_event, j.f1_comp, j.f1_ids[i], series);
     if (one(url, &conn, [&j, i](::espn::WxSource &s) { return ::espn::parse_f1_stat_from(s, j.f1_stat[i]); }))
@@ -10282,7 +10287,7 @@ static void put_team(JsonObject o, uint8_t league, uint32_t id, const char *name
 #if LEAGUE_NASCAR()
 // nascardriver, "4480:Chris Buescher" or "" for none; and nascar, what the
 // page is doing, as f1 says it. race: the race followed now, or the next one.
-// moved_s: how long ago the order can last have moved, -1 for not known.
+// How old its order is goes in ages (ages_json_).
 // drivers: the cars entered, "4480:BUESCHER", for picking the one to follow.
 void GamedayComponent::nascar_state_(JsonDocument &doc) const {
   const BoardData &d = this->nascar_;
@@ -10297,8 +10302,6 @@ void GamedayComponent::nascar_state_(JsonDocument &doc) const {
   o["racing"] = s >= 0;
   o["lap"] = followed ? d.race.lap : 0;
   o["cars"] = followed ? d.race.n : 0;
-  o["read_s"] = d.round_ok_ms != 0 ? (int32_t) ((millis() - d.round_ok_ms) / 1000) : -1;
-  o["moved_s"] = followed && d.since_ms != 0 ? (int32_t) ((millis() - d.since_ms) / 1000) : -1;
   o["over"] = ::espn::f1_over(d.week, s, d.race, d.round_ok_ms);
   o["fails"] = std::max({d.fail.b.streak, d.week_fail.b.streak, d.points_fail.b.streak});
   JsonArray drivers = o["drivers"].to<JsonArray>();
@@ -11114,12 +11117,23 @@ std::string GamedayComponent::ages_json_() const {
   const uint32_t fl_ms = this->fl_read_ms_;
   const uint32_t f1_ms = this->f1_data_.round_ok_ms;
   const uint32_t ufc_ms = this->ufc_.ok_ms;
+#if LEAGUE_NASCAR()
+  const uint32_t nascar_ms = this->nascar_.round_ok_ms;
+  const uint32_t nascar_moved_ms = this->nascar_.since_ms;
+#endif
   const uint32_t now = millis();
   char buf[152];  // ages_json's widest is 144 characters
   ::espn::ages_json(buf, sizeof(buf), ::espn::read_age_s(wx_ms, now), this->wx_wait_s_(),
                     ::espn::read_age_s(fl_ms, now), this->fl_wait_s_(), ::espn::read_age_s(f1_ms, now),
                     ::espn::read_age_s(ufc_ms, now));
-  return buf;
+  std::string out = buf;
+#if LEAGUE_NASCAR()
+  char board[64];
+  ::espn::board_ages_json(board, sizeof(board), "nascar", ::espn::read_age_s(nascar_ms, now),
+                          ::espn::read_age_s(nascar_moved_ms, now));
+  out.insert(out.size() - 1, board);
+#endif
+  return out;
 }
 
 std::string GamedayComponent::wifi_json_() {

@@ -291,6 +291,13 @@ inline uint32_t board_since(uint32_t since_ms, uint16_t &top_lap, uint8_t cars_b
   return moved ? last_ok_ms : 0;
 }
 
+// The board's part of /gameday/state's ages, to go in before the closing
+// brace: seconds since the last round that read, and since the order last
+// moved at the latest, -1 for not known. At most 57 characters for "nascar".
+inline int board_ages_json(char *buf, size_t n, const char *key, int32_t read_s, int32_t moved_s) {
+  return snprintf(buf, n, ",\"%s_read_s\":%ld,\"%s_moved_s\":%ld", key, (long) read_s, key, (long) moved_s);
+}
+
 // "12 MIN AGO", never less than it is; "" when not known.
 inline void board_age_text(char *out, size_t n, uint32_t since_ms, uint32_t now_ms) {
   out[0] = '\0';
