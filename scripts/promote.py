@@ -10,7 +10,8 @@ CHANGELOG's Unreleased section in its released shape and keep "Coming in the
 next release" notes out of the docs), so naming the release is mechanical:
 
 1. Check origin/dev: Unreleased has a summary line and bullets
-   (scripts/changelog_check.py) and no docs page has a next-release note.
+   (scripts/changelog_check.py), no version that never shipped still has a
+   section of its own, and no docs page has a next-release note.
 2. Work out the version the way a beta does (scripts/beta_version.py): the
    newest tag plus one, or YYYY.M.0 in a new month.
 3. Open "Release prep: vX.Y.Z" into dev, which renames `## Unreleased` to
@@ -77,9 +78,25 @@ def yaml_version(text):
     return m.group(2)
 
 
-def problems_on(changelog, note_hits):
-    """What stops origin/dev from being released as it stands."""
+def left_behind(changelog, tags):
+    """Version sections above the newest released one: each was prepped and never
+    tagged. The release publishes only its own section, so nothing in these would
+    reach the GitHub release or the update summary on a panel."""
+    out = []
+    for heading in changelog_check.sections(changelog):
+        if heading in tags:
+            break
+        if heading.startswith("v"):
+            out.append(heading)
+    return out
+
+
+def problems_on(changelog, note_hits, tags):
+    """What stops origin/dev from being released as it stands. tags: the release tags."""
     problems = changelog_check.check_unreleased(changelog)
+    for heading in left_behind(changelog, tags):
+        problems.append(f"CHANGELOG.md still has '## {heading}', which was never released, so its lines would be in "
+                        "no release's notes. Fold them into '## Unreleased', the Heads up lines first.")
     body = changelog_check.sections(changelog).get("Unreleased", "")
     if not any(l.startswith("- ") for l in body.splitlines()):
         problems.append("There's nothing under '## Unreleased' to release.")
@@ -165,6 +182,8 @@ def promote(version, prep_number, dry_run):
         return
     changelog = show(DEV, "CHANGELOG.md")
     notes = section_text(changelog, f"v{version}")
+    if dry_run and not notes:  # the prep that renames the heading hasn't run
+        notes = section_text(changelog, "Unreleased")
     prep_line = f", with the release prep (#{prep_number})" if prep_number else ""
     body = (f"Promotes dev to beta for v{version}{prep_line}.\n\n{notes}\n\n"
             "Tested: dev's checks are green at the release prep. The beta's hardware sign-off follows this promotion.\n")
@@ -189,9 +208,18 @@ def selftest():
     assert yaml_version(y) == "2026.11.1"
     assert yaml_version(set_version(y, "2026.11.2")) == "2026.11.2"
     assert 'comment: "v${version}"' in set_version(y, "2026.11.2")
-    assert problems_on(cl, []) == []
-    assert any("nothing" in p for p in problems_on("# Changelog\n\n## Unreleased\n\n## v1.0.0\n", []))
-    assert any(NOTE in p for p in problems_on(cl, ["docs/x.md:3"]))
+    tags = ["v2026.11.1", "v2026.11.0"]
+    assert problems_on(cl, [], tags) == []
+    assert any("nothing" in p for p in problems_on("# Changelog\n\n## Unreleased\n\n## v1.0.0\n", [], ["v1.0.0"]))
+    assert any(NOTE in p for p in problems_on(cl, ["docs/x.md:3"], tags))
+    # v2026.11.2 went to beta and was never tagged: its section can't stay behind.
+    beta = "## v2026.11.2\n\nB.\n\n### ⚠️ Heads up\n\n- 🔑 y\n\n"
+    behind = problems_on(cl.replace("## v2026.11.1", beta + "## v2026.11.1"), [], tags)
+    assert len(behind) == 1 and "'## v2026.11.2'" in behind[0], behind
+    folded = cl.replace("### ✨ New", "### ⚠️ Heads up\n\n- 🔑 y\n\n### ✨ New")
+    assert problems_on(folded, [], tags) == []
+    # Only sections above the newest release count: an old one nobody tagged is history.
+    assert problems_on(cl + "\n## v2026.10.9\n\nOlder.\n", [], tags) == []
     assert section_text(out, "v2026.11.2").startswith("S.")
     # v2026.11.2 on beta and untagged, more under Unreleased since: the next is .3.
     assert past_untagged("2026.11.2", cl.replace("## v2026.11.1", "## v2026.11.2")) == "2026.11.3"
@@ -227,7 +255,7 @@ def main():
     else:
         hits = subprocess.run(["git", "grep", "-n", NOTE, DEV, "--", "docs/wiki/src"],
                               cwd=ROOT, text=True, encoding="utf-8", capture_output=True).stdout.splitlines()
-        problems = problems_on(changelog, hits)
+        problems = problems_on(changelog, hits, tags)
         if problems:
             for p in problems:
                 print(f"error: {p}")

@@ -70,6 +70,10 @@ No. The panel runs on its own and gets its scores from ESPN by itself. If you us
 
 In Live games with nothing on, the panel waits for the next start time instead of checking every few minutes. When a read fails, it waits longer before the next try.
 
+## Why does the score show before my TV?
+
+Streaming services run behind the game, often by 30 seconds or more, while the panel gets scores straight from ESPN. **Sync with my TV** holds the scores back to match, by up to 90 seconds. See [Sync with my TV](/using/modes/#sync-with-my-tv).
+
 ## What does it cost to run?
 
 Nothing beyond the panel and its electricity. There's no subscription and no account. The scores come from ESPN's public feed, and the panel reads them itself over your Wi-Fi.
