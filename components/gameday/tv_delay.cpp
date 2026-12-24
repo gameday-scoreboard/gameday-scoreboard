@@ -83,15 +83,30 @@ void GamedayComponent::tv_changed_() {
   this->rebuild_state_(&this->last_fields_);
 }
 
+// A change of the favorites takes every game off the board until the next
+// pick. The one that waits is still a favorite's, so it isn't gone.
+bool GamedayComponent::tv_between_picks_() const {
+  if (this->favorites_mode_() && this->fav_shown_ < 0)
+    for (const auto &e : this->fav_)
+      if (this->tv_.hold.follows(e.game))
+        return true;
+  return false;
+}
+
+// A read that waits is good all the same. "no update for" leaves the ticker
+// and Home Assistant now, not when this read goes up.
+void GamedayComponent::tv_read_good_() {
+  const bool warned = this->misses_ >= kMissesShown;
+  this->mark_good_poll_();
+  if (warned)
+    this->emit_({});
+}
+
 void GamedayComponent::tv_tick_() {
   ::espn::TvHold &hold = this->tv_.hold;
   const uint32_t now = millis();
-  // A change of the favorites takes every game off the board until the next
-  // pick. The one that waits is still a favorite's, so it isn't gone.
-  if (this->favorites_mode_() && this->fav_shown_ < 0)
-    for (const auto &e : this->fav_)
-      if (hold.follows(e.game))
-        return;
+  if (this->tv_between_picks_())
+    return;
   const bool was_on = this->game_.valid && this->game_.state == GameState::IN;
   hold.tick(this->game_, now);
   this->tv_changed_();  // a wait that ran out, or a play to pick from

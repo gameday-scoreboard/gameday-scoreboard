@@ -151,6 +151,34 @@ inline bool reread_team_after_poll(bool cache_unconfirmed, bool gone, bool throt
   return cache_unconfirmed || (gone && !again);
 }
 
+// Favorite teams, the board's poll and another favorite's team read both due:
+// does the team read go first? Not while ESPN answers, since the live score
+// comes first. After a failed read (streak: how many in a row) they take
+// turns, so one game or one team ESPN won't give never holds up the rest.
+// polled_last: of the two, the board's poll went last.
+inline bool team_read_first(uint8_t streak, bool polled_last) { return streak != 0 && polled_last; }
+
+// A favorite's team read worked: is the run of failed reads over? Not when
+// the same job's game read was refused, or a longer wait after a refusal
+// would start over each time, nor when another favorite's game read failed,
+// which says nothing about the board's.
+inline bool team_read_ends_run(bool board, bool game_ok, bool no_event, bool throttled) {
+  return game_ok || no_event || (board && !throttled);
+}
+
+// Live games: read the leagues for another game now, since ESPN doesn't serve
+// the one on the board (gone). asked: its poll or Refresh scores asked for a
+// fresh look. Two polls in a row have to fail (misses), as one 404 can be a
+// hiccup.
+inline bool scan_for_gone_game(bool asked, bool gone, uint8_t misses) { return asked && gone && misses >= 2; }
+
+// ESPN doesn't serve the game on the board, and it is read again: wait out
+// the back-off first? In Live games from the second failed read in a row,
+// since the next read is then a look through every league. That look can
+// name another game ESPN won't serve, and only a game that reads ends the
+// run, so without the wait the panel would go round all the leagues nonstop.
+inline bool gone_game_waits(bool live, uint8_t misses) { return live && misses >= 2; }
+
 // Whether a soccer cup job (one cup's team read, then the game poll when the
 // pick moved) must back off. A poll is the job's last read, so its result
 // decides. Without one, a failed or refused cup read backs off.

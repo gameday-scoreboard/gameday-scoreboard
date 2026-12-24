@@ -115,6 +115,8 @@ If the panel hasn't read a play in the last 90 seconds, **TV delay** stays as it
 
 **What doesn't:** other games. Other games' scores on the ticker, another favorite's score banner and the cards between games stay live. When the board moves to another game, that game shows right away as it is now, and the delay starts again from its next update.
 
+**Switch every gets longer.** A game's first update is up only after the delay, so each turn lasts **Switch every** plus **TV delay**: with 1 minute and a delay of 60, a game stays up for 2 minutes and starts to move about halfway through. **Alternate** in Favorite teams works the same way. With **Switch every** under 15 seconds, the panel moves on before that first update.
+
 ## Remote buttons and modes
 
 Buttons 1 to 4 on a WiZmote remote pick your first four favorites. In Favorite teams, a button jumps to that favorite. In Live games, a button switches the panel to Favorite teams on that favorite. See [WiZmote remote](/using/remote/).

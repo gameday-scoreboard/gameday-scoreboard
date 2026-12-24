@@ -33,6 +33,8 @@ TEST_PROGRAMS += build/test_saved_networks_slots
 TEST_PROGRAMS += build/test_golf_card
 # The other panels on the network (panels_near.h).
 TEST_PROGRAMS += build/test_panels_near
+# The addresses the panel answers to (site_guard.h).
+TEST_PROGRAMS += build/test_site_guard
 # The weather now from airport weather stations (weather_station.h).
 TEST_PROGRAMS += build/test_weather_station
 
@@ -92,6 +94,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_read_pace
 	./build/test_screen_answer
 	./build/test_panels_near
+	./build/test_site_guard
 	./build/test_storage
 	./build/test_clock
 	./build/test_report
@@ -220,7 +223,7 @@ build/test_smart_board: test_smart_board.cpp ../components/gameday/smart_board.h
 
 # A day of Game-day wake, After the game and the night schedule, walked one
 # minute at a time (wake.h, night.h).
-build/test_wake_day: test_wake_day.cpp ../components/gameday/wake.h ../components/gameday/night.h ../components/gameday/showing.h ../components/gameday/leagues.h
+build/test_wake_day: test_wake_day.cpp ../components/gameday/wake.h ../components/gameday/night.h ../components/gameday/showing.h ../components/gameday/leagues.h ../components/gameday/league_switches.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_wake_day.cpp -o $@ $(LDFLAGS)
 
@@ -428,6 +431,11 @@ build/test_screen_answer: test_screen_answer.cpp ../components/gameday/screen_an
 build/test_panels_near: test_panels_near.cpp ../components/gameday/panels_near.h ../components/gameday/report.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_panels_near.cpp -o $@ $(LDFLAGS)
+
+# The addresses the panel answers to, and the websites it doesn't (site_guard.h).
+build/test_site_guard: test_site_guard.cpp ../components/gameday/site_guard.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_site_guard.cpp -o $@ $(LDFLAGS)
 
 # The font and line width a full-screen message gets (board_text.h), against a
 # stand-in for LVGL.

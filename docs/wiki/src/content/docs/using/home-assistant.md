@@ -150,3 +150,5 @@ If you want room lighting to celebrate with the score, the separate [gameday-mat
 ## On your network
 
 The panel treats your home network as trusted: Home Assistant, the app and the device page all connect without a password. Anyone on your Wi-Fi can change its settings. Don't expose it to the internet.
+
+A website open in your browser isn't trusted: the panel refuses a change sent from another site's page, and answers only to [its own addresses](/using/wifi/#a-name-from-your-router).
