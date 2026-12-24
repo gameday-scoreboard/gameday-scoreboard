@@ -97,6 +97,18 @@ inline std::string football_score_play(const GameSnapshot &g) {
   return who + " " + kind;
 }
 
+// Whether two points on their own came from a two-point play and not a
+// safety. From the third overtime on, college teams only trade two-point
+// plays. Before that it takes a last play that is this score (play_is_it) and
+// that ESPN calls no safety, in its type or its text ("... SAFETY."): the
+// other side's try run back.
+inline bool football_two_point(const GameSnapshot &g, bool play_is_it) {
+  if (g.period >= 7)
+    return true;
+  return play_is_it && g.play_value == 2 && !g.play_type.empty() && !has(g.play_type, "Safety") &&
+         !has(g.last_play, "SAFETY") && !has(g.last_play, "Safety") && !has(g.last_play, "safety");
+}
+
 // "Mesa Jr. homered to right center, Caminero scored": ESPN's play text
 // without the distance in brackets or the closing full stop, at most 60
 // characters.
@@ -158,7 +170,8 @@ inline std::string score_period(const GameSnapshot &g) {
 
 // A lower score is usually an old copy of the document from ESPN's cache;
 // counting from it would log the next read's score a second time. One that
-// holds this long is a real correction, a score taken off on review.
+// holds this long is a real correction, a score taken off on review: its line
+// goes, and what the side scored since gets its own.
 constexpr uint32_t kScoreBackHoldMs = 90 * 1000;
 
 class ScoreLog {
@@ -198,9 +211,17 @@ class ScoreLog {
       if (!g->back_since_set) {
         g->back_since_set = true;
         g->back_since = now_ms;
+        g->back_team = same_side ? cur.team_score : cur.opp_score;
+        g->back_opp = same_side ? cur.opp_score : cur.team_score;
       }
       if (now_ms - g->back_since < kScoreBackHoldMs)
         return;
+      // Real: count from the first read that went back, so a field goal
+      // since then is logged, not from the score taken away.
+      const int back_team = std::min({was_team, cur.team_score, same_side ? g->back_team : g->back_opp});
+      const int back_opp = std::min({was_opp, cur.opp_score, same_side ? g->back_opp : g->back_team});
+      was_team = take_back_(*g, cur, cur.team_abbr, back_team);
+      was_opp = take_back_(*g, cur, cur.opp_abbr, back_opp);
     }
     g->back_since_set = false;
     bool both = cur.team_score > was_team && cur.opp_score > was_opp;
@@ -241,6 +262,7 @@ class ScoreLog {
     std::string what;  // "Q1 7:12 Lamb 12 yd pass"
     std::string abbr;  // the side that scored
     int score{0}, other{0};
+    int16_t points{0};    // what this line put on the side's score, the try included
     bool try_due{false};  // football: a touchdown whose extra point or two-point try is still to come
     int period{0};        // and the touchdown's period and clock, to tell when the try is past
     std::string clock;
@@ -251,6 +273,7 @@ class ScoreLog {
     int team_score{0}, opp_score{0};
     bool back_since_set{false};
     uint32_t back_since{0};  // now_ms when the score started reading lower
+    int back_team{0}, back_opp{0};  // and that read's scores
     std::vector<Entry> entries;
   };
 
@@ -262,6 +285,28 @@ class ScoreLog {
       return &this->games_.back();
     }
     return nullptr;
+  }
+
+  // A side's score went back to `score` for good. Its lines above that go. One
+  // whose points partly stand (the extra point taken off a touchdown, one of
+  // two runs) stays, with the score that's left; a touchdown needs its 6, so
+  // with only 3 left it was overturned and a field goal came in the same
+  // read. Returns the score to count the side's next points from.
+  static int take_back_(Game &g, const GameSnapshot &cur, const std::string &abbr, int score) {
+    for (size_t i = g.entries.size(); i-- > 0;) {
+      Entry &e = g.entries[i];
+      if (e.abbr != abbr || e.score <= score)
+        continue;
+      const int before = e.score - e.points, left = score - before;
+      if (left >= (cur.sport == Sport::FOOTBALL ? 6 : 1)) {
+        e.score = score;
+        e.points = left;
+        break;
+      }
+      g.entries.erase(g.entries.begin() + i);
+      score = std::min(score, before);
+    }
+    return score;
   }
 
   // both: the two sides scored between reads, so the last play can only
@@ -282,6 +327,7 @@ class ScoreLog {
       Entry &last = g.entries.back();
       if (last.try_due && last.abbr == abbr && last.other == other) {
         last.score = score;
+        last.points += points;
         last.try_due = false;
         return;
       }
@@ -290,6 +336,7 @@ class ScoreLog {
     e.abbr = abbr;
     e.score = score;
     e.other = other;
+    e.points = points;
     std::string what;
     std::string clock;
     switch (cur.sport) {
@@ -297,7 +344,11 @@ class ScoreLog {
         if (play_is_it)
           what = detail::football_score_play(cur);
         if (what.empty())
-          what = abbr + (points >= 6 ? " TD" : points == 3 ? " FG" : points == 2 ? " safety" : " scores");
+          what = abbr + (points >= 6   ? " TD"
+                         : points == 3 ? " FG"
+                         : points != 2 ? " scores"
+                         : detail::football_two_point(cur, play_is_it) ? " 2-pt play"
+                                                                       : " safety");
         e.try_due = points == 6;
         e.period = cur.period;
         e.clock = cur.display_clock;

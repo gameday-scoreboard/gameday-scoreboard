@@ -180,7 +180,7 @@ inline int32_t panel_night(int64_t epoch, LocalTm local) {
 
 // "Today's", "Yesterday's", or the weekday: "Saturday's".
 inline std::string recap_day_word(int32_t day, int32_t today) {
-  static const char *kDays[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+  static const char *const kDays[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
   if (day == today)
     return "Today's";
   if (day == today - 1)
