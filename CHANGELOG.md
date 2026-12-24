@@ -41,6 +41,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 
 ### ⚠️ Heads up
 
+- 🏡 In Home Assistant? Update it to 2026.9 or newer before this update. An older one removes the panel's entities and adds them again, and helpers built on them delete themselves
 - 🔒 A panel that lost its Wi-Fi now asks you to press its top button before the Game Day app can give it a new network, so nobody nearby can take it over during an outage. Setting up a new panel needs no press
 - 🔑 On a panel that lost its Wi-Fi, the **Game Day** hotspot now asks for a password, a new one each time, shown on the panel's screen after a press of the top button. The hotspot stays open on a new panel and after **Reset Wi-Fi**
 - 🏈 With **Flights** or **Weather** picked under **Showing**, your own team's game now takes the panel near its start and hands it back after the final. Turn off **Games take over** under **Showing** to keep the page up
