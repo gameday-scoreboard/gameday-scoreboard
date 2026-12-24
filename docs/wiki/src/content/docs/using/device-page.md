@@ -108,7 +108,7 @@ Two cards pick what the panel follows, each with one line on what it does: **Fav
 
 The line under them says why the panel shows what it shows, like **None of your teams are playing. Showing their next games.** or **Dallas Cowboys are on**. With no favorites it offers **Add a team**. In Favorite teams with [playlists](/using/favorites/#playlists), **Playing** there picks the playlist the panel plays. With a playlist that holds [sports](/using/favorites/#sports-in-a-playlist) playing, the line names it and its sports, like **Playing your Sunday playlist: live NFL games, and its teams while they play**.
 
-In Live games, a row of league chips picks the leagues Live games chooses from. Until you pick, it follows the leagues of your favorites; **Back to automatic** goes back to that.
+In Live games, the leagues it chooses from show as chips under the mode cards: tap one to turn it off. **More leagues** under them lists every league by sport, to turn on or off. Until you pick, Live games follows the leagues of your favorites; **Back to automatic** goes back to that.
 
 ### Banner
 
@@ -154,7 +154,7 @@ For two or more panels on the same Wi-Fi, off to start. **Split the games** keep
 
 ### F1, Golf and UFC
 
-After **Team up**, a card each for F1, Golf and UFC. The **F1**, **Golf** and **UFC** chips that put their page up in Live games are on Home, after the league chips (see [Choosing the leagues](/using/modes/#choosing-the-leagues)).
+After **Team up**, a card each for F1, Golf and UFC. The **F1**, **Golf** and **UFC** chips that put their page up in Live games are on Home, under **More leagues** with the leagues (see [Choosing the leagues](/using/modes/#choosing-the-leagues)).
 
 - **F1**: a switch for each scene on the F1 page (**Track map**, **Gap ribbon**, **Battle cam**, **Your driver**), **Moments**, and **Follow** for the driver Your driver shows, with a line saying what it's reading. On a 256x64 or 128x128 screen, **Look** takes the place of the scene switches: **Take turns**, **Big track** or **Timing tower**, during races and sprints. See [F1](/using/f1/#on-a-256x64-or-128x128-screen).
 - **Golf**: a switch for each scene on the Golf page, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, then **Moments** for the short films. See [Golf](/using/golf/#the-golf-page).
@@ -162,13 +162,27 @@ After **Team up**, a card each for F1, Golf and UFC. The **F1**, **Golf** and **
 
 ### Choosing teams
 
-**Add a favorite** opens the team chooser. It has a search box and a tab per league: **NFL**, **NCAAF** (college football), **MLB**, **MLS**, **EPL** (Premier League), **NWSL**, **NBA**, **WNBA**, **NCAAM** (men's college basketball), **NCAAW** (women's college basketball), **NHL**, **NCAAVB** (women's college volleyball), **NCAAH** (men's college hockey), and **PGA**, **LPGA** and **DPWT** for golfers. Search looks through every league at once, and periods, accents, apostrophes and hyphens don't matter: `st louis` finds the St. Louis teams and `hawaii` finds Hawai'i. On a golf tab it looks golfers up by name instead (see [Golf](/using/golf/#follow-a-golfer)). A golfer you add is listed by the name the panel keeps for them, so every phone or computer shows the same name. The chooser stays open so you can add several: a tap adds a team to the end of your list, a tap on a checked team takes it out, and **Done** closes it.
+**Add a favorite** opens the team chooser. With no team picked yet, it's a list of sports, each with its leagues in small text:
 
-The first tab, **On now**, lists today's games in every league, under **Live now**, **Later today**, **Final** and **Postponed or canceled**. Tap a side to add that team. The chooser opens on **On now** when a game is live, and on your first favorite's league otherwise.
+| Sport | Leagues |
+| --- | --- |
+| **Football** | NFL, College football |
+| **Basketball** | NBA, WNBA, Men's college basketball, Women's college basketball |
+| **Baseball** | MLB |
+| **Hockey** | NHL, Men's college hockey |
+| **Soccer** | MLS, Premier League, NWSL |
+| **Volleyball** | Women's college volleyball |
+| **Golf** | PGA Tour, LPGA, DP World Tour |
+
+Tap a sport to open its leagues, and a league for its teams. Once you have teams, the chooser has tabs instead: **On now**, one for each league your favorites are in, and **More leagues**, which opens the same list of sports. A league you open from there gets a tab until you close the chooser, and keeps it once you pick a team in it.
+
+The search box looks through every league at once, wherever you are in the chooser, and periods, accents, apostrophes and hyphens don't matter: `st louis` finds the St. Louis teams and `hawaii` finds Hawai'i. In a golf tour it looks golfers up by name instead (see [Golf](/using/golf/#follow-a-golfer)). A golfer you add is listed by the name the panel keeps for them, so every phone or computer shows the same name. The chooser stays open so you can add several: a tap adds a team to the end of your list, a tap on a checked team takes it out, and **Done** closes it.
+
+The first tab, **On now**, lists today's games in every league, under **Live now**, **Later today**, **Final** and **Postponed or canceled**. Tap a side to add that team. Once you have teams, the chooser opens on **On now** when a game is live, and on your first favorite's league otherwise.
 
 Each league tab starts with that league's games today, under the same headings, and lists all of its teams under a **Teams** heading after them. Tap a side to add that team. **Final** and **Postponed or canceled** start folded, with a count; tap the heading to open one. A league with no games today shows just its teams.
 
-On **On now**, a search that matches none of today's games lists the teams it matches under a **Teams** heading instead, with their league, so a team that isn't playing today still turns up.
+On **On now**, a search lists today's games that match, then the other teams that match under a **Teams** heading, with their league, so a team that isn't playing today still turns up.
 
 The chooser is for favorites only.
 
