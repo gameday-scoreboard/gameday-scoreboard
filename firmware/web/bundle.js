@@ -8425,20 +8425,38 @@ const homeColleges = (state) => {
   // Panels the owner said aren't theirs, by name, kept in this browser: a
   // neighbor's on the same Wi-Fi. The Team up switch, Turn all off and the
   // count leave them out. Each panel's page keeps its own, so a link to
-  // another one carries them after the addresses, "not:gameday-aba970", which
-  // firmware from before this drops as no address.
-  const NOT_MINE = "notmine";
-  const notMine = new Set();
-  try { for (const n of JSON.parse(localStorage.getItem(NOT_MINE)) || []) notMine.add(String(n)); } catch (_) {}
-  const setMine = (name, mine) => {
-    if (mine) notMine.delete(name); else notMine.add(name);
-    try { localStorage.setItem(NOT_MINE, JSON.stringify([...notMine])); } catch (_) {}
+  // another one carries what was said after the addresses, with when:
+  // "not:gameday-aba970:mja1b2c3", or "own:" once it's theirs after all. The
+  // later word counts, so an old one on another page doesn't undo a tap here.
+  // Firmware from before this drops them as no address.
+  const WHOSE = "whosepanels";
+  const WHOSE_MAX = 24;    // as many panels as the list keeps
+  const whose = new Map();  // name -> when it was said not to be theirs, or minus when it was said to be
+  const notMine = (name) => whose.get(name) > 0;
+  // One read back or from a link: never from the future, and never in place of
+  // another panel's when there's no room, so a link can't push those out.
+  const heardWhose = (name, at) => {
+    at = Math.sign(at) * Math.min(Math.abs(at), Date.now());
+    if (!/^[A-Za-z0-9-]{1,31}$/.test(name) || !at || Math.abs(at) <= Math.abs(whose.get(name) || 0)) return;
+    if (whose.has(name) || whose.size < WHOSE_MAX) whose.set(name, at);
   };
-  const askedNames = (askedPans || "").split(",").map((p) => (/^not:([A-Za-z0-9-]{1,31})$/.exec(p) || [])[1]).filter(Boolean);
-  for (const n of askedNames) setMine(n, false);
+  const saveWhose = () => { try { localStorage.setItem(WHOSE, JSON.stringify([...whose])); } catch (_) {} };
+  const setMine = (name, mine) => {
+    whose.delete(name);
+    while (whose.size >= WHOSE_MAX) whose.delete(whose.keys().next().value);
+    whose.set(name, mine ? -Date.now() : Date.now());
+    saveWhose();
+  };
+  try { for (const [n, at] of JSON.parse(localStorage.getItem(WHOSE)) || []) heardWhose(n, at); } catch (_) {}
+  for (const word of (askedPans || "").split(",")) {
+    const [, not, name, at] = /^(not|own):([A-Za-z0-9-]+):([0-9a-z]{1,9})$/.exec(word) || [];
+    if (name) heardWhose(name, (not === "not" ? 1 : -1) * parseInt(at, 36));
+  }
+  if (whose.size) saveWhose();
   const panLink = (p) => {
     const url = pans.link(p, curPane);
-    return notMine.size ? url + (url.includes(";p=") ? "," : ";p=") + [...notMine].map((n) => "not:" + n).join() : url;
+    if (!whose.size) return url;
+    return url + (url.includes(";p=") ? "," : ";p=") + [...whose].map(([n, at]) => (at > 0 ? "not:" : "own:") + n + ":" + Math.abs(at).toString(36)).join();
   };
   const pansModal = $("#pansModal");
   const pansIsOpen = () => pansModal.classList.contains("open");
@@ -8505,7 +8523,7 @@ const homeColleges = (state) => {
     set(a, p.label);
     if (p.self) a.removeAttribute("href");
     else a.href = panLink(p);
-    const other = !p.self && notMine.has(p.name);
+    const other = !p.self && notMine(p.name);
     q(".pantag").hidden = !p.self && !other;
     q(".pantag").classList.toggle("other", other);
     set(q(".pantag"), other ? "Not yours" : "You're here");
@@ -8579,7 +8597,7 @@ const homeColleges = (state) => {
     const list = pans.list();
     const others = list.filter((p) => !p.self && p.state !== "wait");
     const heard = list.filter((p) => p.state === "ok");
-    const live = heard.filter((p) => !notMine.has(p.name));
+    const live = heard.filter((p) => !notMine(p.name));
     const count = plural(Math.max(1, live.length), "panel");
     $("#pansPill").hidden = !others.length;
     $("#pansPill span").textContent = count;
@@ -8636,7 +8654,7 @@ const homeColleges = (state) => {
   pansModal.onclick = (ev) => { if (ev.target === pansModal) pansClose(); };
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") pansClose(); });
   $("#pansAll").onclick = async () => {
-    const live = pans.list().filter((p) => p.state === "ok" && !notMine.has(p.name));
+    const live = pans.list().filter((p) => p.state === "ok" && !notMine(p.name));
     const on = !live.some((p) => p.me.on);
     const missed = (await Promise.all(live.map(async (p) => ((await pans.power(p.name, on)) ? "" : p.label)))).filter(Boolean);
     if (missed.length) toast(missed.join(", ") + " did not respond. Try again.");
@@ -8660,7 +8678,7 @@ const homeColleges = (state) => {
   // The other panels here that have Team up, answering now: every one for the
   // card, which asks whose they are, and the owner's own for the switch.
   const teamAll = () => (S && S.teamup !== undefined ? pans.list().filter((p) => !p.self && p.state === "ok" && p.me.teamup !== undefined) : []);
-  const teamCan = () => teamAll().filter((p) => !notMine.has(p.name));
+  const teamCan = () => teamAll().filter((p) => !notMine(p.name));
   // One at a time to each panel, the others first. mode undefined: Not now. Returns the ones that took it.
   const teamSet = async (list, mode) => {
     const took = await Promise.all(list.map(async (p) => ((await pans.team(p.name, mode)) ? p : null)));
@@ -8732,7 +8750,7 @@ const homeColleges = (state) => {
     const show = teamShow();
     offerShots([self].concat(can).slice(0, 3));
     // Redrawn only when what it says changes, so a button keeps the focus.
-    const sig = JSON.stringify([offer.said, offer.undo, offer.missed.map((p) => p.label), heard, late, show, on.map((p) => p.label), off.map((p) => [p.label, notMine.has(p.name)]), old.map((p) => p.label)]);
+    const sig = JSON.stringify([offer.said, offer.undo, offer.missed.map((p) => p.label), heard, late, show, on.map((p) => p.label), off.map((p) => [p.label, notMine(p.name)]), old.map((p) => p.label)]);
     if (sig === offer.sig) return;
     offer.sig = sig;
     const picks = $("#toPicks"), acts = $("#toActs");
@@ -8790,16 +8808,16 @@ const homeColleges = (state) => {
       const sw = el("button", "sw");
       sw.dataset.name = p.name;
       sw.setAttribute("aria-label", "Team up " + p.label);
-      setOn(sw, !notMine.has(p.name), "aria-pressed");
+      setOn(sw, !notMine(p.name), "aria-pressed");
       sw.onclick = () => {
-        setMine(p.name, notMine.has(p.name));
+        setMine(p.name, notMine(p.name));
         renderPans();
       };
       line(p.label, "Not yours? Switch it off.").append(sw);
       if (p.name === focused) sw.focus();
     }
     for (const p of old) line(p.label, "Needs an update first. It can join later.");
-    const picked = () => off.filter((p) => !notMine.has(p.name));
+    const picked = () => off.filter((p) => !notMine(p.name));
     const yes = offerBtn(on.length ? "Add it" : "Team them up", "primary", async () => {
       const mode = on.length ? on[0].me.teamup : "split";
       const asked = picked();

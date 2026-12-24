@@ -352,7 +352,7 @@ test("a panel switched off on the card stays out of the list's Team up switch, T
   expect(net[GARAGE].me).toMatchObject({ on: true, teamup: "off" });
   expect(posts(asked).filter((a) => a.includes(GARAGE))).toEqual([]);
   // Another panel's page keeps its own, so the link hands it over.
-  await expect(page.getByRole("link", { name: "Kitchen" })).toHaveAttribute("href", /#board;p=[^#]*,not:gameday-aba970$/);
+  await expect(page.getByRole("link", { name: "Kitchen" })).toHaveAttribute("href", /#board;p=[^#]*,not:gameday-aba970:[0-9a-z]+$/);
   // Switched off by mistake: back in with a tap.
   await page.getByRole("button", { name: "Next door is mine" }).click();
   await expect(page.locator("#pansPill")).toHaveText("3 panels");
@@ -363,11 +363,43 @@ test("a link from another panel's page says which ones aren't the owner's", asyn
   net[KITCHEN] = teamed(KITCHEN, "gameday-61dd00", "Kitchen");
   net[GARAGE] = teamed(GARAGE, "gameday-aba970", "Next door");
   await reset(request, { state: { teamask: false }, panels: [heard(GARAGE, "gameday-aba970")] });
-  await page.goto(`/#device;p=${KITCHEN},not:gameday-aba970`);
+  await page.goto(`/#device;p=${KITCHEN},not:gameday-aba970:${Date.now().toString(36)}`);
   await expect(page.locator("#pansPill")).toHaveText("2 panels");
   await open(page);
   await expect(card(page, "Next door").locator(".pantag")).toHaveText("Not yours");
   await expect(card(page, "Kitchen").locator(".pantag")).toBeHidden();
+});
+
+test("It's mine isn't undone by a link that still has the older word, and a link can't fill the browser's storage", async ({ page, request, net }) => {
+  net[KITCHEN] = teamed(KITCHEN, "gameday-61dd00", "Kitchen");
+  net[GARAGE] = teamed(GARAGE, "gameday-aba970", "Next door");
+  await reset(request, { state: { teamask: false }, panels: [heard(KITCHEN, "gameday-61dd00"), heard(GARAGE, "gameday-aba970")] });
+  // A link opened from another panel's page is a new load; the same page with another hash wouldn't be.
+  const follow = async (words) => {
+    await page.goto("about:blank");
+    await page.goto("/#board;p=" + words);
+    await expect(page.locator("#pansPill")).toBeVisible();
+    await open(page);
+    await expect(card(page, "Next door").locator(".panver")).not.toBeEmpty();
+  };
+  const tag = card(page, "Next door").locator(".pantag");
+  const old = "not:gameday-aba970:" + (Date.now() - 60000).toString(36);
+  await follow(old);
+  await expect(tag).toHaveText("Not yours");
+  await page.getByRole("button", { name: "Next door is mine" }).click();
+  await expect(tag).toBeHidden();
+  // The other panel's page never heard of that tap, so its link has the old word
+  await follow(old);
+  await expect(tag).toBeHidden();
+  // This page's link takes the tap along
+  await expect(page.getByRole("link", { name: "Kitchen" })).toHaveAttribute("href", /,own:gameday-aba970:[0-9a-z]+$/);
+  // Names nobody has, and ones that are no names
+  const many = Array.from({ length: 200 }, (_, i) => `not:made-up-${i}:1`);
+  await follow([...many, "not:<b>:1", "not:gameday-61dd00", "not:gameday-61dd00:" + "z".repeat(12)].join());
+  await expect(card(page, "Kitchen").locator(".pantag")).toBeHidden();
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("whosepanels")));
+  expect(kept).toHaveLength(24);
+  expect(kept.map(([name]) => name)).toContain("gameday-aba970");
 });
 
 test("Undo stays, and names the panel, until every one has answered", async ({ page, request, net }) => {
