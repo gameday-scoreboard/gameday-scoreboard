@@ -459,8 +459,9 @@ void GamedayComponent::walk_home_draw_(bool wide, int32_t W, const lv_font_t *sm
   char wx[48];
   uint32_t wx_rgb = kSky;
   if (this->wx_forecast_.valid) {
-    const int t = ::espn::wx_deg(this->wx_forecast_.t10, this->wx_fahrenheit_());
-    snprintf(wx, sizeof(wx), "%d\xC2\xB0 %s", t, ::espn::wx_words(this->wx_forecast_.code, wide));
+    const ::espn::WxForecast f = this->wx_now_();
+    const int t = ::espn::wx_deg(f.t10, this->wx_fahrenheit_());
+    snprintf(wx, sizeof(wx), "%d\xC2\xB0 %s", t, ::espn::wx_words(f.code, wide));
   } else {
     wx_rgb = kGrey;
     const bool not_found = this->wx_lookup_status_ == 200 && !this->wx_place_known_();

@@ -40,8 +40,8 @@ esp32:
       CONFIG_SPI_FLASH_SUPPORT_TH_CHIP: n
 
 # Mounts the map's storage area at /storage for features that keep files
-# (components/storage). On a panel still on the older map it reports no area.
-storage:
+# (components/storage_area). On a panel still on the older map it reports no area.
+storage_area:
 
 psram:
   mode: octal

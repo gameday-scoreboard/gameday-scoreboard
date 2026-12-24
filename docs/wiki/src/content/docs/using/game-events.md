@@ -43,7 +43,7 @@ Every event has these fields. Every value is text, so match `"true"` and `"7"` i
 | `sport` | `football`, `baseball`, `basketball`, `hockey`, `soccer` or `volleyball`. |
 | `team`, `opponent` | The two sides, like `DAL` and `PHI`. `team` is the side the event is about: the side that scored, the side that leads now, or for the rest, the side on the left of the board. |
 | `team_score`, `opponent_score` | The score now, `team`'s first. In volleyball, the sets won. |
-| `my_team` | `true` when `team` is your team. Always `false` in Live games, where neither side is yours. |
+| `my_team` | `true` when `team` is your team. When two of your favorites play each other, either one is. Always `false` in Live games, where neither side is yours. |
 | `team_color`, `opponent_color` | ESPN's color for each side, like `#002A5C`. |
 | `team_rgb`, `opponent_rgb` | The same colors as `0,42,92`, ready for a light's `rgb_color`. |
 | `game_id` | ESPN's id for the game. |
@@ -169,8 +169,8 @@ Each event is a `POST` with a small JSON body, the same fields as above with `ev
 
 - The address starts with `http://`. The panel doesn't post over `https://`: it is meant for something on your home network, and a second secure connection beside ESPN's would cost the panel memory it needs for the board.
 - The address is plain letters, numbers and symbols, with no spaces. The device page says so when it has an accented letter or a curly quote; copy it from the browser's address bar, which writes those out in a form the panel takes.
-- Each event gets one try, with a few seconds to answer. A listener that is down misses the event; the panel never holds up the board waiting for it, and never retries. Events wait while the panel's Wi-Fi is down, up to the last six. Posting leaves no memory behind, so a webhook can stay on through weeks of game days without a restart.
-- The card says how the last post went: delivered, an error code from your listener, or no answer.
+- Each event gets one try, with about 8 seconds to connect and answer. A listener that is down misses the event; the panel never holds up the board waiting for it, and never retries. Events wait while the panel's Wi-Fi is down, up to the last six. Posting leaves no memory behind, so a webhook can stay on through weeks of game days without a restart.
+- The card says how the last post went: delivered, an error code from your listener, or no answer. Only the status code of the answer matters; the panel ignores the rest.
 - Home Assistant has webhooks of its own: an automation with a **Webhook** trigger gives you an address like `http://homeassistant.local:8123/api/webhook/<id>` that works here too. A name ending in `.local` is looked up on your network the way your phone does it; if the card says the last post got no answer, use the IP address instead.
 
 ## Entities for the game

@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 
 #include "esphome/core/hal.h"
 #include "esphome/core/helpers.h"
@@ -230,7 +231,12 @@ void GamedayComponent::games_frame_() {
       ::espn::games_board_draw(c, in);
       break;
   }
-  this->ufc_send_(buf, c.w, c.h);
+  // Three panels in a row draw two of them. Clear the third, where the UFC
+  // page leaves its column in this picture.
+  const int full = (int) buf->header.w;
+  for (int y = 0; full > c.w && y < c.h; y++)
+    memset(c.px + (size_t) y * c.stride + c.w, 0, sizeof(uint16_t) * (size_t) (full - c.w));
+  this->ufc_send_(buf, full, c.h);
 }
 
 void GamedayComponent::start_games_job_(const ::espn::GamesRead &r) {

@@ -7,7 +7,7 @@
 
 #include "esphome/core/component.h"
 
-namespace esphome::storage {
+namespace esphome::storage_area {
 
 class StorageComponent : public Component {
  public:
@@ -21,4 +21,4 @@ class StorageComponent : public Component {
   float get_setup_priority() const override { return setup_priority::BUS - 1.0f; }
 };
 
-}  // namespace esphome::storage
+}  // namespace esphome::storage_area
