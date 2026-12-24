@@ -700,12 +700,13 @@ template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, St
         g.rank = (uint8_t) r;
       const bool home = detail::str_or_empty(t["homeAway"]) == "home";
       const std::string abbr = detail::str_or_empty(t["team"]["abbreviation"]);
-      std::string color = detail::str_or_empty(t["team"]["color"]);
+      uint32_t rgb = strip_rgb(detail::str_or_empty(t["team"]["color"]).c_str());
       const uint32_t id = (uint32_t) atol(detail::str_or_empty(t["id"]).c_str());
 #if LEAGUE_PWHL() || LEAGUE_WCHK()
+      std::string color = detail::str_or_empty(t["team"]["color"]);
       fill_hockey_color((League) league, id, color);
+      rgb = strip_rgb(color.c_str());
 #endif
-      const uint32_t rgb = strip_rgb(color.c_str());
       const int16_t pts = (int16_t) detail::score_value(t["score"]);
       snprintf(home ? g.home : g.away, sizeof g.home, "%s", abbr.c_str());
       (home ? g.home_id : g.away_id) = id;
