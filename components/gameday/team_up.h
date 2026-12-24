@@ -26,8 +26,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "celeb_plan.h"
+#include "favorites.h"
 #include "leagues.h"
 #include "message.h"
 #include "teams.h"
@@ -598,6 +600,21 @@ class Teammates {
   Peer peers_[kTeamPeers];
   size_t n_{0};
 };
+
+// Split the games in Favorite teams: a favorite's game another panel keeps
+// (taken, by slot) counts as one with no card, while another favorite's game
+// has the board here (pick_favorite's locked). With none, the panel keeps them
+// all, so a panel never gives up its last game for a card days ahead.
+template<typename F>
+inline void team_split_favorites(std::vector<FavGame> &games, int64_t now, const FavRules &r, F taken) {
+  auto gone = [&](size_t i) { return games[i].valid && games[i].state != GameState::POST && taken(i); };
+  bool left = false;
+  for (size_t i = 0; i < games.size() && !left; i++)
+    left = (!r.only_list || games[i].in_list) && fav_locked(games[i], now, r) && !gone(i);
+  for (size_t i = 0; i < games.size() && left; i++)
+    if (gone(i))
+      games[i].valid = false;
+}
 
 // The finals card up on a panel with no live game: every panel turns to its
 // next one on the same second, each a card on from the panel before it, so a

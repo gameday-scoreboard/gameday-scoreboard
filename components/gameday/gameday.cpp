@@ -6067,7 +6067,7 @@ void GamedayComponent::start_job_() {
       return;
     }
     j.need_scan = true;
-    j.scan_early = true;  // the finals are up, not a game
+    j.scan_early = ::espn::finals_may_show_early(this->team_splits_());  // the finals are up, not a game
     j.want_finals = true;
     this->start_worker_();
     return;
