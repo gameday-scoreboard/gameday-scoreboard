@@ -4691,31 +4691,38 @@ test("the banner posts its text and seconds, and Take down posts no text", async
 });
 
 // The panel takes 512 bytes in an address and 1024 in a form body (the mock
-// answers 414 and 400 past them, as the panel does), and the box counts
-// characters, not the bytes they take once encoded.
-test("a banner the box takes reaches the panel, emoji and all", async ({ page, request }) => {
+// answers 414 and 400 past them, as the panel does), and leaves emoji out.
+test("a banner the box takes reaches the panel, without its emoji", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
   await tab(page, "board");
   await expect(page.locator("#sayCard")).toBeVisible();
-  // 179 characters, 664 bytes as an address.
-  const party = "🎉".repeat(10) + " HAPPY BIRTHDAY JAKE! " + "🎂".repeat(10) + " Wings $5 & pitchers $8 till 7, nachos half off! " +
-    "🍕".repeat(10) + "🍺".repeat(10) + " Next round is on the house!";
-  expect(("/gameday/action?do=say&text=" + encodeURIComponent(party) + "&secs=10").length).toBeGreaterThan(512);
-  await page.locator("#sayText").fill(party);
+  // 100 letters of 2 bytes: the most the panel keeps, 606 bytes as an address.
+  const full = "Ж".repeat(100);
+  await page.locator("#sayText").fill("🎉" + full + "🎂");
+  await expect(page.locator("#sayLeft")).toHaveText("0 left");
   await page.locator("#sayGo").click();
-  await expect.poll(() => actions(request)).toContainEqual({ do: "say", text: party, secs: "10" });
+  await expect.poll(() => actions(request)).toContainEqual({ do: "say", text: full, secs: "10" });
   await expect(page.locator("#toast")).toHaveText("Banner up for 10 s");
-  // 196 characters of Cyrillic come to 1092 bytes encoded, past even a body.
-  // The page cuts the end off, which the panel would cut anyway: it keeps 200 bytes.
-  const hello = "Привет ".repeat(28).trim();
-  await page.locator("#sayText").fill(hello);
+  expect((await deviceState(request)).say).toBe(full);
+});
+
+test("a banner past the panel's 200 bytes, or of emoji alone, isn't sent, and the page says why", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "board");
+  await page.locator("#sayText").fill("Ж".repeat(101));
+  await expect(page.locator("#sayLeft")).toHaveText("Too long by 2. An accented letter counts as 2, a curly quote as 3.");
   await page.locator("#sayGo").click();
-  await expect.poll(async () => (await actions(request)).filter((q) => q.text && q.text.startsWith("Привет")).length).toBe(1);
-  const sent = (await actions(request)).find((q) => q.text.startsWith("Привет")).text;
-  expect(hello.startsWith(sent)).toBe(true);
-  expect(new TextEncoder().encode(sent).length).toBeGreaterThan(200);
-  await expect(page.locator("#toast")).toHaveText("Banner up for 10 s");
+  await expect(page.locator("#toast")).toHaveText("Too long for the panel by 2");
+  await page.locator("#sayText").fill("🍕🍕");
+  await expect(page.locator("#sayLeft")).toBeHidden();
+  await page.locator("#sayGo").click();
+  await expect(page.locator("#toast")).toHaveText("The panel can't show emoji. Type some words");
+  // Both taps came before this one, which does go.
+  await page.locator("#sayText").fill("Pizza's here!");
+  await page.locator("#sayGo").click();
+  await expect.poll(() => actions(request)).toEqual([{ do: "say", text: "Pizza's here!", secs: "10" }]);
 });
 
 test("Show on panel puts the FCC information on the panel", async ({ page, request }) => {
@@ -5212,6 +5219,38 @@ test("a message and a list address that are both full still save", async ({ page
   const st = await deviceState(request);
   expect([st.msg, st.msgurl, st.msgevery]).toEqual([msg, url, 0]);
   await expect(page.locator("#msgText")).toHaveValue(msg);
+});
+
+test("a message with accents and curly quotes counts as the panel keeps it, and saves whole or not at all", async ({ page, request }) => {
+  await reset(request, { msg: "Old text" });
+  await page.goto("/");
+  await tab(page, "display");
+  const box = page.locator("#msgText"), left = page.locator("#msgLeft");
+  await expect(box).toHaveValue("Old text");
+  await expect(left).toBeHidden();
+  // 195 characters, 5 of them é (2 bytes) and 2 curly quotes (3 bytes): 204 bytes.
+  const long = "“Café José” " + "é".repeat(3) + "a".repeat(177) + "END";
+  expect([long.length, Buffer.byteLength(long)]).toEqual([195, 204]);
+  await box.fill(long);
+  await expect(left).toHaveText("Too long by 4. An accented letter counts as 2, a curly quote as 3.");
+  await page.locator("#msgSave").click();
+  await expect(page.locator("#toast")).toHaveText("Too long for the panel by 4");
+  await expect(box).toHaveValue(long);
+  expect((await deviceState(request)).msg).toBe("Old text");
+  // 4 fewer letters fill the panel's 200 bytes, and its end is kept.
+  const fits = long.replace("aaaa", "");
+  await box.fill(fits);
+  await expect(left).toHaveText("0 left");
+  await page.locator("#msgSave").click();
+  await expect(page.locator("#toast")).toHaveText("Message card saved");
+  expect((await deviceState(request)).msg).toBe(fits);
+  // What the panel leaves out doesn't count: emoji, blank lines, spaces at the ends.
+  await box.fill("  " + "a".repeat(99) + " 🎂 \n\n" + "b".repeat(98) + "  ");
+  await expect(left).toHaveText("2 left");
+  await box.fill("🍺🎉");
+  await page.locator("#msgSave").click();
+  await expect(page.locator("#toast")).toHaveText("The panel can't show emoji. Type some words");
+  expect((await deviceState(request)).msg).toBe(fits);
 });
 
 test("a message card the panel never got isn't called saved, and what was typed stays to send again", async ({ page, request }) => {

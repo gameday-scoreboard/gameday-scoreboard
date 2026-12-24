@@ -313,7 +313,8 @@ const homeColleges = (state) => {
       <h2>Banner</h2>
       <div class="cbody">
         <p class="hint">Your words over whatever the panel shows, for a few seconds.</p>
-        <textarea id="sayText" class="field" rows="2" maxlength="200" placeholder="Pizza's here!" aria-label="Banner text"></textarea>
+        <textarea id="sayText" class="field" rows="2" placeholder="Pizza's here!" aria-label="Banner text" aria-describedby="sayLeft"></textarea>
+        <p class="hint textleft" id="sayLeft" role="status" hidden></p>
         <div class="ctl"><label for="saySecs">Seconds on screen</label><input type="number" id="saySecs" class="num" min="1" max="600" step="1" value="10"></div>
         <div class="actions"><button class="btn primary" id="sayGo">Show</button><button class="btn" id="sayStop">Take down</button></div>
       </div>
@@ -556,7 +557,8 @@ const homeColleges = (state) => {
         <div class="cbody">
           <div class="ctl cardsw" data-card="message" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show the message card between games"></button></div>
           <p class="hint">Your own text or list, between games.</p>
-          <textarea id="msgText" class="field" rows="3" maxlength="200" placeholder="One per line, like Wings $5 till 7" aria-label="Message card text"></textarea>
+          <textarea id="msgText" class="field" rows="3" placeholder="One per line, like Wings $5 till 7" aria-label="Message card text" aria-describedby="msgLeft"></textarea>
+          <p class="hint textleft" id="msgLeft" role="status" hidden></p>
           <label class="fl" for="msgUrl">Or a list from a web address<small>Shows each line of a text file from the web.</small></label>
           <input type="url" id="msgUrl" class="field" maxlength="160" placeholder="https://" autocomplete="off">
           <p class="hint" id="msgRead" hidden></p>
@@ -4002,6 +4004,7 @@ const homeColleges = (state) => {
     $("#msgCard").hidden = $("#sayCard").hidden = S.msg === undefined;
     if (S.msg === undefined) return;
     fillField($("#msgText"), "msg");
+    showLeft($("#msgText"), $("#msgLeft"));
     fillField($("#msgUrl"), "msgurl");
     fillField($("#msgEvery"), "msgevery");
     const read = S.msgread;
@@ -4014,20 +4017,39 @@ const homeColleges = (state) => {
     else if (read.entries !== undefined) line.textContent = "The list has " + read.entries + (read.entries === 1 ? " entry." : " entries.");
     else line.textContent = "Reading the list a page at a time.";
   };
-  // The panel takes a form body up to 1024 bytes and keeps 200 bytes of the
-  // banner. The box counts characters, and 200 of them in Cyrillic or emoji
-  // encode past 1024, so the end comes off until the body fits.
-  const sayFit = (text) => {
-    let cps = Array.from(text);
-    while (("text=" + encodeURIComponent(cps.join("")) + "&secs=600").length > 1024) cps = cps.slice(0, -1);
-    return cps.join("");
+  // The panel keeps kMsgTextMax bytes (message.h) of a banner or a message
+  // and cuts the rest, so the boxes count bytes of the text it would keep
+  // (message_clean), and a text past them isn't sent.
+  const MSG_MAX = 200;
+  const NOT_KEPT = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}\u{E0000}-\u{E007F}\0-\x08\x0b-\x1f\x7f]/gu;
+  const panelText = (v) => v.replace(NOT_KEPT, "").replace(/\t/g, " ").split("\n")
+    .map((l) => l.replace(/^ +| +$/g, "")).filter(Boolean).join("\n").replace(/ +/g, " ");
+  const msgLeft = (v) => MSG_MAX - new TextEncoder().encode(panelText(v)).length;
+  // The count shows for the last 50, and says why a text that looks short
+  // enough isn't.
+  const showLeft = (box, line) => {
+    const left = msgLeft(box.value);
+    line.hidden = left > 50;
+    line.classList.toggle("over", left < 0);
+    line.textContent = left >= 0 ? left + " left"
+      : "Too long by " + -left + ". An accented letter counts as 2, a curly quote as 3.";
+  };
+  $("#sayText").oninput = () => showLeft($("#sayText"), $("#sayLeft"));
+  $("#msgText").oninput = () => showLeft($("#msgText"), $("#msgLeft"));
+  // Why the panel can't keep the text as typed, or "" when it can.
+  const cantKeep = (v) => {
+    const left = msgLeft(v);
+    if (left < 0) return "Too long for the panel by " + -left;
+    return v.trim() && left === MSG_MAX ? "The panel can't show emoji. Type some words" : "";
   };
   $("#sayGo").onclick = () => {
     const text = $("#sayText").value.trim();
     if (!text) return toast("Type the banner first");
+    const no = cantKeep(text);
+    if (no) return toast(no);
     const secs = Math.min(600, Math.max(1, Number($("#saySecs").value) || 10));
     $("#saySecs").value = secs;
-    doAction("say", { text: sayFit(text), secs }).then((ok) => { if (ok) toast("Banner up for " + secs + " s"); });
+    doAction("say", { text: panelText(text), secs }).then((ok) => { if (ok) toast("Banner up for " + secs + " s"); });
   };
   $("#sayStop").onclick = () => doAction("say", { text: "" });
   $("#fccShow").onclick = () => {
@@ -4041,8 +4063,10 @@ const homeColleges = (state) => {
     const url = $("#msgUrl").value.trim();
     if (url && !/^https?:\/\/\S+$/.test(url)) return toast("The list's address starts with http:// or https://");
     if (!asciiUrl(url)) return toast(ASCII_URL);
-    $("#msgUrl").value = url;
     const msg = $("#msgText").value;
+    const no = cantKeep(msg);
+    if (no) return toast(no);
+    $("#msgUrl").value = url;
     saveBoxes(msgSeen, { msg, msgurl: url, msgevery: $("#msgEvery").value })
       .then((ok) => { if (ok) toast(url || msg.trim() ? "Message card saved" : "Message card off"); });
   };
