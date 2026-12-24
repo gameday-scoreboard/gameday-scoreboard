@@ -128,6 +128,15 @@ inline constexpr LeagueInfo kLeagues[] = {
     // football's.
     LEAGUE_ROW(MCHK, "mchk", "hockey/mens-college-hockey", "NCAAH", "ncaa", Sport::HOCKEY, true, true, 30,
                "men's college hockey")
+    // College baseball and softball, on MLB's board with college rules
+    // (Baseball, espn_parse.h). A team's season schedule is ~550 KB, so no Up
+    // next list. Game 2 of a doubleheader starts 20 minutes after game 1:
+    // short linger. Logo files go by the school's number, in the team's group
+    // (teams.h).
+    LEAGUE_ROW(CBASE, "cbase", "baseball/college-baseball", "NCAABSB", "ncaa", Sport::BASEBALL, false, true, 10,
+               "college baseball")
+    LEAGUE_ROW(CSOFT, "csoft", "baseball/college-softball", "NCAASB", "ncaa", Sport::BASEBALL, false, true, 10,
+               "college softball")
     // Golf has no teams: a favorite in one of these leagues is a golfer, by
     // ESPN athlete id, and the board is the tour's leaderboard (golf.h). The
     // logo dir names no team logo; a golfer has none on the panel.

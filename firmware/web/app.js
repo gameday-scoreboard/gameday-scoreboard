@@ -79,6 +79,8 @@ const homeColleges = (state) => {
     nhl: { prefix: "NHL", tab: "NHL", name: "NHL", path: "hockey/nhl", logo: "nhl", byId: false, scan: "", months: [10, 11, 12, 1, 2, 3, 4, 5, 6] },
     wcvb: { prefix: "NCAAVB", tab: "NCAAVB", name: "Women's college volleyball", path: "volleyball/womens-college-volleyball", logo: "ncaa", byId: true, scan: "", months: [8, 9, 10, 11, 12] },
     mchk: { prefix: "NCAAH", tab: "NCAAH", name: "Men's college hockey", path: "hockey/mens-college-hockey", logo: "ncaa", byId: true, scan: "", months: [10, 11, 12, 1, 2, 3, 4] },
+    cbase: { prefix: "NCAABSB", tab: "NCAABSB", name: "College baseball", path: "baseball/college-baseball", logo: "ncaa", byId: true, scan: "", months: [2, 3, 4, 5, 6] },
+    csoft: { prefix: "NCAASB", tab: "NCAASB", name: "College softball", path: "baseball/college-softball", logo: "ncaa", byId: true, scan: "", months: [2, 3, 4, 5, 6] },
     // Golf has no teams: a favorite is a golfer, by ESPN athlete id. The
     // picker searches golfers by name instead of showing team tiles, and the
     // On now list skips these leagues: a tournament is not a game.
@@ -166,8 +168,21 @@ const homeColleges = (state) => {
   const liveName = (lg) => { const n = lgInfo(lg).name; return isCollege(lg) ? n[0].toLowerCase() + n.slice(1) : n; };
   // "NFL", "NFL and NHL", "NFL, NBA and NHL".
   const andJoin = (a, and = " and ") => (a.length > 1 ? a.slice(0, -1).join(", ") + and + a[a.length - 1] : a[0] || "");
+  // #if CBASE || CSOFT
+  // A college row with no name, [league, espnId, school], has the letters and
+  // name of the school's men's basketball team (build_web.py leaves them out).
+  for (const t of TEAMS) if (t.length === 3) t.splice(2, 0, ...TEAMS.find((m) => m[0] === "mcbb" && m[1] === t[2]).slice(2, 4));
+  // #endif
   const logoUrl = (league, id, abbr) => {
     const l = lgInfo(league);
+    // #if CBASE || CSOFT
+    // Logo files go by the school's number there, the last in a team's row;
+    // an opponent with no row shows none.
+    if (l.byId && sportOf(league) === "baseball") {
+      id = (TEAMS.find((t) => t[0] === league && t[1] === Number(id)) || [])[4];
+      if (!id) return "";
+    }
+    // #endif
     return `https://a.espncdn.com/i/teamlogos/${l.logo}/500-dark/${l.byId ? id : String(abbr).toLowerCase()}.png`;
   };
   const keyOf = (t) => t[0] + ":" + t[1];
