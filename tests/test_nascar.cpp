@@ -551,7 +551,9 @@ static void test_replay() {
         if (r.state == F1State::IN) {
           CHECK(!shows(f, "FINISH") && !shows(f, "GRID"));
           CHECK(shows(f, "47"));  // the followed car is always on it
-          CHECK_EQ(ink_of(f, "STENHOUSE") == kF1Yellow || ink_of(f, "STENHOUS") == kF1Yellow, true);
+          // On one module past ninth, a letter short at either end
+          CHECK(ink_of(f, "STENHOUSE") == kF1Yellow || ink_of(f, "STENHOUS") == kF1Yellow ||
+                ink_of(f, "TENHOUSE") == kF1Yellow);
         }
         // No age shown is less than the order's own
         for (uint8_t i = 0; i < f.nt; i++) {
