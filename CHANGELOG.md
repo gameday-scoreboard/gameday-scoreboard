@@ -135,6 +135,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 🌙 **Install updates automatically** waits for the network and a fresh answer from the release feed at night, asking again every 10 minutes until 5 AM, where a router that restarted at the panel's minute spent the night's one try on a download that couldn't start. A brownout or power glitch just after an update no longer marks a good release as one that didn't take
 - 🔄 A firmware update on a slow connection no longer fails with a restart when the download pauses for more than 5 seconds, where the panel kept its old firmware and tried again the next night
 - 🏠 **Game events** to Home Assistant and your webhook: a field goal that comes in the same update as a touchdown taken off on review, and a new touchdown after an overturned one, each send their score event, where neither sent anything
+- 🪝 With **Also post them to a web address**, a listener that never finishes its answer no longer stops every later event until a restart. A small script that doesn't say how long its answer is now counts as delivered, not as no answer
 - 📶 **Favorite teams** on a spotty connection: a favorite's game stays on the board when a read fails or comes back cut short during it, where the panel could swap it for the team's next game and not show this one again until it was over
 - 📶 On the device page after a restart, the **Firmware** line shows the version the panel runs before its first update check. **Wi-Fi networks** shows **Connected** beside the network the panel moved to after a **Forget**, and reads the list again after a restart. A network picked from **Networks nearby** whose name starts or ends with a space saves with it, where the name lost the space and the panel never found that network
 - 💬 On the device page, the notes under **Win chance**, **Show how to connect when the panel starts**, **College Top 25** and **FCC information**, and **Not checked yet** on the **Firmware** line, match what the panel does
@@ -142,6 +143,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 📰 **Other games' scores** on the ticker: a league whose day can't be read leaves the ticker after a few minutes, where its last scores stayed up as live for hours, and its reads slow down while they keep failing
 - ⛳ **Golf** films play only for what just happened: when the screen was off or on another page for more than 15 minutes of a round, eagles and lead changes from then no longer play as new. One that lands while your team's game has the screen plays when Golf is back up, where it was lost
 - 🏈 **Season recap** names a college team's bowl behind a long sponsor, like **won Gasparilla Bowl**, where it said **won Union Home Mortgage**
+- 🌍 **Later today**, **Today's** and **Yesterday's** over games and final scores go by your own time zone, and games after your midnight come under **Tomorrow**, where they went by the time in New York
 
 ## v2026.12.1
 
