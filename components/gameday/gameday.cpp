@@ -7501,8 +7501,8 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
     f.opponent_record = ::espn::hockey_board_record(g.opp_record, g.nhl.college);
 #if LEAGUE_PWHL()
     if (g.nhl.pwhl) {
-      f.team_record = ::espn::pwhl_board_record(g.team_record);
-      f.opponent_record = ::espn::pwhl_board_record(g.opp_record);
+      f.team_record = ::espn::pwhl_board_record(g.team_record, g.state == GameState::IN);
+      f.opponent_record = ::espn::pwhl_board_record(g.opp_record, g.state == GameState::IN);
     }
 #endif
   }

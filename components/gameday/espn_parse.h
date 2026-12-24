@@ -721,8 +721,9 @@ std::string hockey_board_record(const std::string &wlo, bool college = false);
 #if LEAGUE_PWHL()
 // The PWHL's record is regulation wins, overtime wins, overtime losses and
 // regulation losses ("4-1-2-3"), overtime counting shootouts. One too wide
-// for the label becomes the points that rank its table: 3, 2, 1 and 0.
-std::string pwhl_board_record(const std::string &record);
+// for the label becomes the points that rank its table: 3, 2, 1 and 0. So
+// does any record in a live game, where "End of 2nd" sits between the labels.
+std::string pwhl_board_record(const std::string &record, bool live = false);
 #endif
 
 // Soccer (sport_soccer.cpp).

@@ -158,6 +158,10 @@ static void test_pwhl_record() {
   CHECK_EQ(pwhl_board_record("16-6-2-6"), std::string("62 pts"));
   CHECK_EQ(pwhl_board_record("21-12-2"), std::string("21-12-2"));
   CHECK_EQ(pwhl_board_record(""), std::string(""));
+  // Between periods the clock's "End of 2nd" leaves no room for seven.
+  CHECK_EQ(pwhl_board_record("2-0-1-0", true), std::string("7 pts"));
+  CHECK_EQ(pwhl_board_record("0-2-1-2", true), std::string("5 pts"));
+  CHECK_EQ(pwhl_board_record("", true), std::string(""));
 
   // Ottawa's 2025-26 schedule, every game in it: the record comes out as
   // ESPN's games wrote it at the end of the season.

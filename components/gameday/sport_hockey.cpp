@@ -331,9 +331,9 @@ std::string hockey_board_record(const std::string &wlo, bool college) {
 }
 
 #if LEAGUE_PWHL()
-std::string pwhl_board_record(const std::string &record) {
+std::string pwhl_board_record(const std::string &record, bool live) {
   int w = 0, otw = 0, otl = 0, l = 0;
-  if (record.size() <= 7 || sscanf(record.c_str(), "%3d-%3d-%3d-%3d", &w, &otw, &otl, &l) != 4)
+  if ((record.size() <= 7 && !live) || sscanf(record.c_str(), "%3d-%3d-%3d-%3d", &w, &otw, &otl, &l) != 4)
     return record;
   return std::to_string(3 * w + 2 * otw + otl) + " pts";
 }
