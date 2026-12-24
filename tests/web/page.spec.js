@@ -1741,6 +1741,7 @@ test("a playlist's sports post as @lg tokens beside its teams, and the bar says 
     list: 1,
   });
   await page.goto("/");
+  await settingsIn(page);
   await tab(page, "teams");
   const box = page.locator("#listCtls .plist").nth(0);
   const sports = box.getByRole("group", { name: "Sports in Sunday" });
