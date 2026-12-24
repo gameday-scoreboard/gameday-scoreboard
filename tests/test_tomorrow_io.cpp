@@ -60,9 +60,11 @@ struct StringSource : WxSource {
 static int32_t edt(int64_t) { return -4 * 3600; }
 static int32_t utc(int64_t) { return 0; }
 
-static bool read(const std::string &json, WxForecast &f, WxUtcOffset offset = edt) {
+// The panel's clock when it asked: 10:16 PM on Saturday, 2022-04-16, in Florida.
+static constexpr int64_t kReadAt = 1650161770;
+static bool read(const std::string &json, WxForecast &f, WxUtcOffset offset = edt, int64_t at = kReadAt) {
   StringSource s(json);
-  return parse_tomorrow_from(s, 25.77f, -80.19f, f, offset);
+  return parse_tomorrow_from(s, 25.77f, -80.19f, at, f, offset);
 }
 
 static std::string recorded() { return slurp("fixtures/tomorrow_florida.json"); }
@@ -108,9 +110,14 @@ static void test_recorded() {
   CHECK_EQ(f.hours[14].pop, 0);
   CHECK(f.hours[8].night && !f.hours[10].night);  // 6 AM and 8 AM
 
-  // A panel on another clock: the days are the town's, the hours the panel's
+  // A panel already on Sunday, in UTC: it starts there, so the panel's day tick
+  // (gameday.cpp wx_day_tick_) doesn't move it on and read again without end
   CHECK(read(recorded(), f, utc));
-  CHECK_EQ(f.day0, wx_days_from_civil(2022, 4, 16));
+  CHECK_EQ(f.day0, wx_days_from_civil(2022, 4, 17));
+  CHECK_EQ(f.today.hi10, 879);
+  CHECK_EQ(f.today.wday, 0);
+  CHECK_EQ(f.next[1].hi10, 783);
+  CHECK(!wx_roll_day(f, wx_days_from_civil(2022, 4, 17)));
   CHECK_EQ(f.hour0, wx_days_from_civil(2022, 4, 17) * 24 + 2);
 }
 
@@ -123,6 +130,11 @@ static void test_before_six() {
   CHECK_EQ(f.today.wday, 0);
   CHECK_EQ(f.sunrise[0], 6 * 60 + 54);
   CHECK(!f.has_later);  // one day fewer left
+  // A panel two days on has too few days left: a failed read, which waits
+  CHECK(!read(recorded(), f, edt, kReadAt + 2 * 86400));
+  // One still on Friday keeps the town's days
+  CHECK(read(recorded(), f, edt, kReadAt - 86400));
+  CHECK_EQ(f.day0, wx_days_from_civil(2022, 4, 16));
 }
 
 static void test_times() {
@@ -174,7 +186,7 @@ static void test_url() {
   const std::string url = tomorrow_url(-32.9546f, -170.0152f);
   CHECK(url.rfind("https://api.tomorrow.io/v4/timelines?location=-32.9546,-170.0152&fields=", 0) == 0);
   CHECK(url.find("&timesteps=current,1h,1d&") != std::string::npos);
-  CHECK(url.rfind("&endTime=nowPlus3d") == url.size() - 18);  // not cut short
+  CHECK(url.rfind("&endTime=nowPlus4d") == url.size() - 18);  // not cut short
   CHECK(url.find("apikey") == std::string::npos);
 }
 

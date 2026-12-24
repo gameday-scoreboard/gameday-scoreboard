@@ -757,12 +757,12 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   // Pirate Weather's, all of it, in place of Open-Meteo's
   {
     ChunkSource s(data, size, chunk);
-    if (parse_pirate_from(s, 39.06f, -108.57f, forecast, [](int64_t) { return (int32_t) -6 * 3600; }))
+    if (parse_pirate_from(s, 39.06f, -108.57f, 1694524740, forecast, [](int64_t) { return (int32_t) -6 * 3600; }))
       forecast_ok = true;
   }
   {
     ChunkSource s(data, size, chunk);
-    if (parse_tomorrow_from(s, 25.77f, -80.19f, forecast, [](int64_t) { return (int32_t) -4 * 3600; }))
+    if (parse_tomorrow_from(s, 25.77f, -80.19f, 1650161770, forecast, [](int64_t) { return (int32_t) -4 * 3600; }))
       forecast_ok = true;
   }
   // The National Weather Service's days, over the forecast's own

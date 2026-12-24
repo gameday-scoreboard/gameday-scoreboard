@@ -21,7 +21,7 @@ inline std::string tomorrow_url(float lat, float lon) {
   snprintf(buf, sizeof(buf),
            "https://api.tomorrow.io/v4/timelines?location=%.4f,%.4f&fields=temperature,temperatureApparent,humidity,"
            "windSpeed,weatherCode,precipitationProbability,temperatureMax,temperatureMin,weatherCodeMax,sunriseTime,"
-           "sunsetTime&timesteps=current,1h,1d&units=imperial&timezone=auto&startTime=now&endTime=nowPlus3d",
+           "sunsetTime&timesteps=current,1h,1d&units=imperial&timezone=auto&startTime=now&endTime=nowPlus4d",
            (double) lat, (double) lon);
   return buf;
 }
@@ -44,9 +44,10 @@ inline uint8_t tomorrow_code(int code) {
 
 // Parses the reply. False when it lacks the reading now or three days. A day
 // runs from 6 AM to 6 AM, so its low is that night's, as with the National
-// Weather Service; before 6 AM the first day is yesterday's and is passed over.
+// Weather Service; before 6 AM the first day is yesterday's and is passed over. So is a day
+// before the panel's date (`now_at` is its clock), as in pirate.h.
 template<typename TInput>
-bool parse_tomorrow(TInput &input, float lat, float lon, WxForecast &out, WxUtcOffset offset) {
+bool parse_tomorrow(TInput &input, float lat, float lon, int64_t now_at, WxForecast &out, WxUtcOffset offset) {
   JsonDocument filter(detail::json_allocator());
   JsonObject t = filter["data"]["timelines"].add<JsonObject>();
   t["timestep"] = true;
@@ -90,7 +91,7 @@ bool parse_tomorrow(TInput &input, float lat, float lon, WxForecast &out, WxUtcO
   if (wind >= 0.0f && wind < 300.0f)
     f.wind10 = (int16_t) (wind * 16.09344f + 0.5f);  // mph
 
-  f.day0 = wx_local_minutes(start) / 1440;
+  f.day0 = std::max(wx_local_minutes(start) / 1440, (int32_t) ((now_at + offset(now_at)) / 86400));
   size_t n = 0;
   for (JsonObjectConst r : days) {
     const int32_t date = wx_local_minutes(r["startTime"].as<const char *>()) / 1440;
@@ -128,6 +129,6 @@ bool parse_tomorrow(TInput &input, float lat, float lon, WxForecast &out, WxUtcO
 }
 
 // Compiled once for the HTTP reply, in espn_parse.cpp (weather.h WxSource).
-bool parse_tomorrow_from(WxSource &input, float lat, float lon, WxForecast &out, WxUtcOffset offset);
+bool parse_tomorrow_from(WxSource &input, float lat, float lon, int64_t at, WxForecast &out, WxUtcOffset offset);
 
 }  // namespace espn

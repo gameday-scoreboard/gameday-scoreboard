@@ -376,11 +376,11 @@ bool parse_hour_from(WxSource &input, WxHour &out) { return parse_hour(input, ou
 bool parse_stations_from(WxSource &input, float lat, float lon, int64_t now, WxStation &out) {
   return parse_stations(input, lat, lon, now, out);
 }
-bool parse_pirate_from(WxSource &input, float lat, float lon, WxForecast &out, WxUtcOffset offset) {
-  return parse_pirate(input, lat, lon, out, offset);
+bool parse_pirate_from(WxSource &input, float lat, float lon, int64_t at, WxForecast &out, WxUtcOffset offset) {
+  return parse_pirate(input, lat, lon, at, out, offset);
 }
-bool parse_tomorrow_from(WxSource &input, float lat, float lon, WxForecast &out, WxUtcOffset offset) {
-  return parse_tomorrow(input, lat, lon, out, offset);
+bool parse_tomorrow_from(WxSource &input, float lat, float lon, int64_t at, WxForecast &out, WxUtcOffset offset) {
+  return parse_tomorrow(input, lat, lon, at, out, offset);
 }
 bool parse_nws_grid_from(WxSource &input, NwsGrid &out) { return parse_nws_grid(input, out); }
 bool parse_nws_days_from(WxSource &input, NwsDays &out) { return parse_nws_days(input, out); }
@@ -390,7 +390,9 @@ bool parse_sky_from(WxSource &input, float home_lat, float home_lon, float radiu
 }
 bool parse_route_from(WxSource &input, Route &out) { return parse_route(input, out); }
 bool parse_iss_from(WxSource &input, Iss &out) { return parse_iss(input, out); }
-bool parse_f1_weekend_from(WxSource &input, int64_t now, F1Weekend &out) { return parse_f1_weekend(input, now, out); }
+bool parse_f1_weekend_from(WxSource &input, int64_t now, F1Weekend &out, const RacingSeries &series) {
+  return parse_f1_weekend(input, now, out, series);
+}
 bool parse_f1_order_from(WxSource &input, F1Order &out) { return parse_f1_order(input, out); }
 bool parse_f1_status_from(WxSource &input, F1Status &out) { return parse_f1_status(input, out); }
 bool parse_f1_stat_from(WxSource &input, F1Stat &out) { return parse_f1_stat(input, out); }
