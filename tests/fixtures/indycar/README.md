@@ -2,7 +2,7 @@
 
 ESPN's public documents for IndyCar (`racing/irl`), cut to the fields
 `racing_board.h` and `racing.h` read, for `test_indycar.cpp`. All read on
-2026-12-23.
+2026-12-23, the statuses' names a day later.
 
 - `races_*.json`: the site scoreboard
   (`site.api.espn.com/apis/site/v2/sports/racing/irl/scoreboard`) asked for
