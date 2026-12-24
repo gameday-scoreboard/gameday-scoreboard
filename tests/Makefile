@@ -47,7 +47,7 @@ TEST_PROGRAMS += build/test_reply_end
 TEST_PROGRAMS += build/test_weather_station
 # More than 16 leagues, and the saved picks across firmware versions.
 TEST_PROGRAMS += build/test_many_leagues
-# Lacrosse: the NLL (sport_lacrosse.cpp, lacrosse.h).
+# Lacrosse: the NLL, the PLL and college (sport_lacrosse.cpp, lacrosse.h).
 TEST_PROGRAMS += build/test_lacrosse
 # The fields each read keeps (the fill_*_filter functions).
 TEST_PROGRAMS += build/test_filters
