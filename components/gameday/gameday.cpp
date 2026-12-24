@@ -2788,19 +2788,15 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
 }
 
 int GamedayComponent::fav_side_due_(uint32_t now, int64_t now_epoch) const {
-  if ((!this->jump_to_action() && !this->score_banner()) || !this->fav_locked_ || this->fav_shown_ < 0)
+  const bool extras = this->jump_to_action() || this->score_banner();
+  if (!extras || !this->fav_locked_ || this->fav_shown_ < 0)
     return -1;
   int due = -1;
   uint32_t oldest = 0;
   for (size_t i = 0; i < this->fav_.size(); i++) {
     const FavEntry &e = this->fav_[i];
-    if ((int) i == this->fav_shown_ || !e.game.valid || !e.sched.valid || e.stale || this->fav_off_(e))
-      continue;
-    // Under way, or due to be: ESPN can say PRE a poll or two past kickoff.
-    bool live = e.game.state == GameState::IN ||
-                (e.game.state == GameState::PRE && !e.game.time_tbd && e.game.kickoff_epoch <= now_epoch);
-    // Two favorites playing each other: the board's own poll covers the game.
-    if (!live || e.game.event_id == this->game_.event_id)
+    if ((int) i == this->fav_shown_ || !e.sched.valid || e.stale || this->fav_off_(e) ||
+        !::espn::fav_side_polled(e.game, extras, this->game_.event_id, now_epoch))
       continue;
     uint32_t age = e.side_ms == 0 ? UINT32_MAX : now - e.side_ms;
     if (age < ::espn::side_poll_wait_ms(e.side_fails, FAV_SIDE_INTERVAL) || (due >= 0 && age <= oldest))
@@ -8558,6 +8554,7 @@ uint32_t GamedayComponent::strip_quiet_ms_() const {
     return backoff;  // as in espn_quiet_ms_()
   const int64_t tnow = (int64_t) this->time_->timestamp_now();
   const bool locked = this->fav_locked_ && this->fav_shown_ >= 0;
+  const bool extras = this->jump_to_action() || this->score_banner();
   uint32_t quiet = UINT32_MAX;
   for (size_t i = 0; i < this->fav_.size(); i++) {
     const FavEntry &e = this->fav_[i];
@@ -8574,7 +8571,7 @@ uint32_t GamedayComponent::strip_quiet_ms_() const {
     // A live game the board hasn't settled on: its read is next.
     if (!locked)
       return 0;
-    if (e.game.event_id != this->game_.event_id)
+    if (::espn::fav_side_polled(e.game, extras, this->game_.event_id, tnow))
       quiet = std::min(quiet, ::espn::wx_due_in_ms(e.side_ms, ::espn::side_poll_wait_ms(e.side_fails, FAV_SIDE_INTERVAL), now));
   }
   if (locked)

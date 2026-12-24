@@ -132,6 +132,18 @@ inline bool fav_idle_ok(const FavGame &g, int64_t now, const FavRules &r, bool t
   return day >= r.day_start && day < r.day_end;
 }
 
+// Does a favorite's game that is off the board get polls of its own? Only for
+// Jump to the action and the score banner (extras), while it is under way or
+// due to be: ESPN can say PRE a poll or two past kickoff. Two favorites
+// playing each other are covered by the board's own poll. What fills the gaps
+// between reads (the ticker's other games, two or four games on screen) waits
+// for these polls and no others, or it would wait for one that never comes.
+// Reads a GameSnapshot.
+template<typename G> inline bool fav_side_polled(const G &g, bool extras, const std::string &board_event, int64_t now) {
+  return extras && g.valid && g.event_id != board_event &&
+         (g.state == GameState::IN || (g.state == GameState::PRE && !g.time_tbd && g.kickoff_epoch <= now));
+}
+
 // Next entry after `from` that satisfies `ok`, wrapping; -1 if none.
 template<typename F> static int fav_next_(const std::vector<FavGame> &games, int from, F ok) {
   int n = (int) games.size();

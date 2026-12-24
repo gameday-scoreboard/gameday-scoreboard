@@ -2761,6 +2761,36 @@ static void test_favorites() {
   CHECK(c.locked);
 }
 
+// Which favorites' games off the board get polls of their own. The gap for the
+// ticker's other games waits for those polls (strip_quiet_ms_), so a game that
+// gets none must not count, or there is never a gap: with the score banner and
+// the jump off, two favorites on at once stopped the ticker's other games.
+static void test_fav_side_polled() {
+  const int64_t T = 1786060800;
+  auto game = [&](GameState st, int64_t kick) {
+    GameSnapshot g;
+    g.valid = true;
+    g.event_id = "401910082";
+    g.state = st;
+    g.kickoff_epoch = kick;
+    return g;
+  };
+  const std::string board = "401910081";
+  GameSnapshot live = game(GameState::IN, T - 3600);
+  CHECK(fav_side_polled(live, true, board, T));
+  CHECK(!fav_side_polled(live, false, board, T));  // banner and jump off: never read off the board
+  CHECK(!fav_side_polled(live, true, "401910082", T));  // the board's own game, from the other side
+  CHECK(fav_side_polled(game(GameState::PRE, T), true, board, T));  // ESPN is a poll late with the start
+  CHECK(!fav_side_polled(game(GameState::PRE, T), false, board, T));
+  CHECK(!fav_side_polled(game(GameState::PRE, T + 1), true, board, T));
+  GameSnapshot tbd = game(GameState::PRE, T - 3600);
+  tbd.time_tbd = true;
+  CHECK(!fav_side_polled(tbd, true, board, T));
+  CHECK(!fav_side_polled(game(GameState::POST, T - 9000), true, board, T));
+  live.valid = false;
+  CHECK(!fav_side_polled(live, true, board, T));
+}
+
 // A schedule parsed from the team endpoint does not know its own league, so
 // the caller has to stamp it. Without the stamp a college favorite polls the
 // NFL scoreboard and never finds its game.
@@ -14389,6 +14419,7 @@ int main() {
   test_favorites();
   test_rival_favorites();
   test_fav_read_due();
+  test_fav_side_polled();
   test_fav_action();
   test_take_over();
   test_followed_favorite();
