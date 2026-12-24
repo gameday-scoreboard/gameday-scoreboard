@@ -275,7 +275,7 @@ inline void wxs_stars(F1Frame &f, int floor, uint32_t ms) {
 // `fade` (0 for none) it is solid and it thins out to nothing 16 rows lower,
 // so a deck of them along the top has no hard underside.
 // Wider than kWxsCloudMax, its right side would be cut off; the widest drawn
-// is 55 (the main cloud of some clouds, 128x128).
+// is 55 (the second main cloud under a grey sky, 128x128).
 constexpr int kWxsCloudMax = 61;
 inline void wxs_cloud(F1Frame &f, int x, int y, int w, uint32_t top, uint32_t low, float opacity, int fade = 0) {
   static constexpr float kPuffs[5][3] = {
