@@ -71,6 +71,7 @@ The panel can show two or four live games at once, your favorites first, with th
 - 🐢 On a very slow connection, a read from ESPN or for a card that can't finish in time stops and is tried again, where it could run on into the next read and restart the panel, mix two reads on the board, or stop every read for minutes
 - ⭐ On the device page, **Add a favorite** and **New playlist** wait until the page has read the panel's settings. On slow Wi-Fi, a tap before that could replace all your favorites or playlists with the new one
 - 🏷️ A panel nickname typed with two spaces in a row no longer freezes the device page. It is saved with one
+- 🔐 **Report a problem** always leaves your message list's and webhook's whole address out. Part of it, a sharing key too, could stay in when the address had a quote mark or your Wi-Fi network's name in it
 
 ## v2026.12.2
 

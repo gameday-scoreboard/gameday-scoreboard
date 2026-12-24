@@ -18,7 +18,8 @@
 //   - MAC and BSSID addresses (aa:bb:cc:dd:ee:ff): "<mac>"
 //   - http and https links to any host but ESPN's (espn.com, espncdn.com
 //     and their subdomains): "<url>". That covers the weather lookup with
-//     the owner's town in it, the message list and the webhook.
+//     the owner's town in it, the message list and the webhook. What touches
+//     such a link, a closing quote say, goes with it.
 
 #include <cstdarg>
 #include <cstddef>
@@ -56,9 +57,11 @@ inline bool host_is(const char *host, size_t n, const char *domain) {
   return n == d || host[n - d - 1] == '.';
 }
 
-inline bool url_stop(char c) {
-  return c == ' ' || c == '\n' || c == '\r' || c == '\t' || c == '"' || c == '\'' || c == '<' || c == '>';
-}
+// A link ends only at a byte no saved address can hold (msg_url_ok, hook_url_ok): a space or a control
+// character. Quotes and < > are allowed in one, and scrub_name() writes "<wifi>" into one whose host is the
+// network's name, so stopping there left the rest of the address, a sharing key too, in the report.
+inline bool url_stop(char c) { return (unsigned char) c <= 0x20 || c == 0x7F; }
+inline bool quote_mark(char c) { return c == '"' || c == '\'' || c == '<' || c == '>'; }
 
 // Length of the http or https link at s, 0 for none. *keep: an ESPN host.
 inline size_t url_at(const char *s, size_t len, bool *keep) {
@@ -78,6 +81,12 @@ inline size_t url_at(const char *s, size_t len, bool *keep) {
   const char *host = s + scheme;
   const size_t hn = host_end - scheme;
   *keep = hn > 0 && (host_is(host, hn, "espn.com") || host_is(host, hn, "espncdn.com"));
+  if (*keep) {
+    // An ESPN link stays, so it ends at a quote: what follows is still looked at.
+    for (size_t i = host_end; i < end; i++)
+      if (quote_mark(s[i]))
+        return i;
+  }
   return end;
 }
 
