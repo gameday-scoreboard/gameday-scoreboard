@@ -2947,14 +2947,12 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
   this->goal_holds_.update(e.game);
   this->stories_.read(e.game, millis());
   // A refresh that came back with the same final backs off instead of
-  // retrying every minute: six hours when the look-ahead found no game in the
-  // coming days, 15 minutes when a read failed or the league does not look
-  // ahead (soccer favorites). Football keeps its old behavior.
-  if (j.need_schedule && old.valid && old.event_id == e.game.event_id && e.game.state == GameState::POST &&
-      ::espn::league_sport(e.team->league) != ::espn::Sport::FOOTBALL) {
+  // retrying every minute (fav_same_final_ms). Football and soccer don't look
+  // ahead, so there it goes by the time since the game.
+  if (j.need_schedule && old.valid && old.event_id == e.game.event_id && e.game.state == GameState::POST) {
     e.stuck_event = e.game.event_id;
     e.stuck_ms = now == 0 ? 1 : now;
-    e.stuck_for_ms = j.lookahead == 2 ? SCHEDULE_INTERVAL : 15 * MINUTE;
+    e.stuck_for_ms = ::espn::fav_same_final_ms(j.lookahead == 2, tnow - e.game.kickoff_epoch, SCHEDULE_INTERVAL);
   }
   if (!old.valid || old.event_id != e.game.event_id)
     e.final_epoch = 0;

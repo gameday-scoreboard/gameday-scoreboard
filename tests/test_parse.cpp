@@ -2553,6 +2553,19 @@ static void test_fav_read_due() {
   CHECK(fav_read_due(true, 5000, 65000, retry, refresh));     // failed: the retry a minute on
   CHECK(!fav_read_due(false, 5000, 65000, retry, refresh));   // has its game: the six-hour refresh
   CHECK(fav_read_due(false, 5000, 5000 + refresh, retry, refresh));
+  // The team's page still names the game that ended. No minute-by-minute
+  // reads, in football either (1,433 a day): a day's worth, from a 1:00 PM
+  // kickoff's final at 4:00 PM.
+  const uint32_t minute = 60000;
+  CHECK_EQ(fav_same_final_ms(true, 3 * 3600, refresh), refresh);          // looked ahead: nothing for days
+  CHECK_EQ(fav_same_final_ms(false, 3 * 3600, refresh), 15 * minute);     // the next game can come any time
+  CHECK_EQ(fav_same_final_ms(false, 12 * 3600 - 1, refresh), 15 * minute);
+  CHECK_EQ(fav_same_final_ms(false, 12 * 3600, refresh), 60 * minute);
+  CHECK_EQ(fav_same_final_ms(false, 60 * 86400, refresh), 60 * minute);   // the season is over
+  int reads = 0;
+  for (int64_t t = 3 * 3600; t < 27 * 3600; t += fav_same_final_ms(false, t, refresh) / 1000)
+    reads++;
+  CHECK_EQ(reads, 9 * 4 + 15);
   // Add a team, remove another 0.4 s later: the new team's read is thrown
   // away. It's due again at once, not a minute later.
   uint32_t stamp = fav_stamp_after_drop(5000, true);

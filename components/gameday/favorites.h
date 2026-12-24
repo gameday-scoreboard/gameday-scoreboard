@@ -55,6 +55,17 @@ inline bool fav_read_due(bool missing, uint32_t fetched_ms, uint32_t now, uint32
 // game for days, and every read of it would be one the owner never sees.
 static const uint32_t kFavDarkRetryMs = 15u * 60u * 1000u;
 
+// How long until the team is read again when its page still names the final it
+// had. none_ahead: the look ahead found no game in the coming days, so with
+// the six-hour refresh. Else every 15 minutes, as ESPN can name the next game
+// any time now, and every hour from 12 hours after the kickoff: ESPN hasn't
+// for a while, as after a season's last game.
+inline uint32_t fav_same_final_ms(bool none_ahead, int64_t since_kickoff_s, uint32_t refresh_ms) {
+  if (none_ahead)
+    return refresh_ms;
+  return (since_kickoff_s < 12 * 3600 ? 15u : 60u) * 60u * 1000u;
+}
+
 // The stamp a favorite keeps when the answer to its read is thrown away,
 // because the owner changed the favorites or the mode while it ran. That read
 // never landed, so it doesn't count as a try: without this, adding a team and
