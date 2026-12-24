@@ -363,7 +363,7 @@ void GamedayComponent::team_score_(::espn::CelebPlan &celeb) {
     return;
   }
   t->scores.keep(s, now);
-  this->team_say_(s, this->team_follows_(s.league, s.team), now);
+  this->team_say_(::espn::team_shootout(s, g, left), this->team_follows_(s.league, s.team), now);
 }
 
 // A celebration the owner asked to see (celebrate_now_): the others play it

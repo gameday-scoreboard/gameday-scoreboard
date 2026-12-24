@@ -39,7 +39,7 @@ A panel that turned to another page, like Weather, or whose screen is off, isn't
 
 ## Celebrations
 
-A touchdown, home run, goal or win of a favorite runs from panel to panel like a stadium wave. It starts on the panel that follows the team and crosses to the next one about every third of a second, in the team's colors and at each panel's own **Celebrations** setting.
+A touchdown, home run, goal or win of a favorite runs from panel to panel like a stadium wave. It starts on the panel that follows the team and crosses to the next one about every third of a second, in the team's colors and at each panel's own **Celebrations** setting. A win has its score with it, and a soccer match won on penalties the shootout too, like **1-1 (4-3)**.
 
 **Name your panels in the order they hang**, and it runs along the row: **Bar 1**, **Bar 2**, **Bar 3**, from left to right. The panels go by name, numbers counted the way you would, so **Bar 10** comes after **Bar 9**. Names like **Den** and **Kitchen** go in alphabetical order.
 

@@ -370,6 +370,50 @@ static void test_other_side() {
   CHECK(team_celeb_plan(win, CelebLevel::OFF, true).kind == CelebKind::NONE);
 }
 
+// A win on penalties, as the panel with the game tells it and the others show
+// it: Chicago (182) and Atlanta (18418) in MLS, the ids and numbers by hand.
+static void test_penalties() {
+  const TeamKey none = team_key("");
+  const uint8_t MLS = (uint8_t) League::MLS;
+  auto told = [&](int us, int them, int our_pens, int their_pens, bool left, size_t cut = 0) {
+    GameSnapshot g;
+    g.sport = Sport::SOCCER;
+    g.soc.team_shootout = our_pens;
+    g.soc.opp_shootout = their_pens;
+    TeamNote out, in;
+    out.kind = NoteKind::SCORE;
+    out.from = panel(7);
+    out.age_ms = 700;
+    out.score = {CelebKind::WIN, MLS, left ? 182u : 18418u, 401842600, (uint16_t) (left ? us : them),
+                 (uint16_t) (left ? them : us), 0x102141, left ? 18418u : 182u};
+    out.score = team_shootout(out.score, g, left);
+    uint8_t buf[kNoteMax];
+    std::vector<uint8_t> b(buf, buf + note_write(out, none, buf) - 8);
+    b.resize(b.size() - cut);  // the shorter note firmware from before the shootout sends
+    sign(b, none);
+    CHECK(note_read(b.data(), b.size(), none, in) == NoteRead::OK && in.age_ms == 700 && in.score.other != 0);
+    return in.score;
+  };
+  auto line = [](const TeamScore &s) { return team_celeb_plan(s, CelebLevel::FULL).line2; };
+  // The winner's numbers first, whichever side of the board it is on
+  CHECK(line(told(1, 1, 4, 3, true)) == "1-1 (4-3)");
+  CHECK(line(told(1, 1, 3, 4, false)) == "1-1 (4-3)");
+  // A second leg lost on the night
+  CHECK(line(told(1, 2, 4, 3, true)) == "1-2 (4-3)");
+  CHECK(line(told(0, 0, 11, 10, true)) == "0-0 (11-10)");
+  // No shootout: the score alone, and a goal in one never has it
+  CHECK(line(told(2, 1, -1, -1, true)) == "2-1");
+  TeamScore goal = told(2, 1, 4, 3, true);
+  goal.kind = CelebKind::GOAL_NET;
+  CHECK(line(goal).empty());
+  // From older firmware, two bytes shorter: a score that doesn't say who won is left out
+  CHECK(line(told(1, 1, 4, 3, true, 2)).empty() && line(told(1, 2, 4, 3, true, 2)).empty());
+  CHECK(line(told(2, 1, -1, -1, true, 2)) == "2-1");
+  CHECK(team_celeb_plan(told(1, 1, 4, 3, true, 2), CelebLevel::FULL).text == "CHI WINS!");
+  // One panel has the shootout in its read and the other doesn't yet: the same win
+  CHECK(told(1, 1, 4, 3, true).same_score(told(1, 1, 4, 3, true, 2)));
+}
+
 // The row the panels hang in, from their names, and the celebration running
 // along it: worked out by hand for a touchdown on Bar 5 of 12.
 static void test_wave() {
@@ -621,6 +665,7 @@ int main() {
   test_offer();
   test_scores();
   test_other_side();
+  test_penalties();
   test_wave();
   test_settings();
   test_room();
