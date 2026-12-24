@@ -602,8 +602,14 @@ void add_leaders(std::string &out, const GameSnapshot &s, const TickerOptions &o
 }
 
 void add_last_play(std::string &out, std::string play) {
-  if (play.size() > 160)
-    play = play.substr(0, 157) + "...";
+  if (play.size() > 160) {
+    // Back to the start of a letter: an accented one is two bytes or more.
+    size_t cut = 157;
+    while (cut > 0 && ((unsigned char) play[cut] & 0xC0) == 0x80)
+      cut--;
+    play.resize(cut);
+    play += "...";
+  }
   add_part(out, play);
 }
 

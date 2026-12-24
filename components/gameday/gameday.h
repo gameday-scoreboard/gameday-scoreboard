@@ -479,6 +479,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // (no_team_default), or Live games' own list on auto with no favorites
   // (live_every_league). Men's college basketball is the Top 25 slate then.
   bool every_league_() const;
+  uint16_t fav_league_bits_() const;  // the favorites' leagues, a bit per League; builds no list
   bool today_only() const { return (this->prefs7_.flags & FAV7_TODAY) != 0; }
   bool jump_to_action() const { return (this->prefs7_.flags & FAV7_JUMP) != 0; }
   bool score_banner() const { return (this->prefs7_.flags & FAV7_NO_BANNER) == 0; }
@@ -1276,6 +1277,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void golf_show_();
   void golf_hide_();
   void golf_card_frame_();
+  bool golf_card_room_();
   void golf_card_free_();
   // The news card (news.h): the last read's headlines, one per line (PSRAM),
   // where they came from, and the card's turns. It and the message card take
@@ -3278,7 +3280,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void save_team_cache_(const ::espn::Team *team);
   // Boot, before the first fetch: Wi-Fi is up but the clock is not set yet.
   void wait_for_clock_();
-  bool clock_set_() const { return this->time_ != nullptr && this->time_->now().is_valid(); }
+  // The epoch alone, not now().is_valid(): the loop asks several times a
+  // pass, and now() works out the whole local time.
+  bool clock_set_() const {
+    return this->time_ != nullptr && (int64_t) this->time_->timestamp_now() >= ::espn::kClockSetEpoch;
+  }
   uint32_t wifi_up_ms_{0};      // millis() when the loop first saw Wi-Fi this boot, 0 = not yet
   uint32_t sntp_asked_ms_{0};   // millis() of the last nudge to the time server, 0 = none since Wi-Fi came up
   uint32_t http_clock_ms_{0};   // millis() of the last Date header read, 0 = none since Wi-Fi came up
