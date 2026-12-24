@@ -180,8 +180,7 @@ struct GamesFeed {
     for (int s = 0; s < 2; s++) {
       if (!fresh)
         r->back[s] = {};
-      else
-        before.side[s].score = (int16_t) r->back[s].read(before.side[s].score, spot.side[s].score, now);
+      before.side[s].score = (int16_t) r->back[s].read(before.side[s].score, spot.side[s].score, now);
     }
     r->spot = spot;
     r->spot.hit = before.hit;
