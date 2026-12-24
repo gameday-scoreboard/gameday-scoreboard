@@ -188,14 +188,18 @@ bool SavedNetworks::app_gave_up_() {
   return this->reapply() || hotspot;
 }
 
-// The save comes after on_connect as a rule, so the network joined is at the
-// front already. Until it is, note_joined_() has the hand-back to do.
+// ESPHome 2026.12.2 is connected a pass of the loop before on_connect runs, so
+// the save comes first as a rule and note_joined_() has the hand-back to do.
+// The list handed back before that has the old password of a network whose
+// password changed, which is then all the next drop tries.
 void SavedNetworks::app_joined_() {
   this->narrowed_ = true;
   bool noted;
   {
     std::lock_guard<std::mutex> lock(this->mutex_);
-    noted = this->list_.count > 0 && wifi::global_wifi_component->get_sta().get_ssid().str() == this->list_.nets[0].ssid;
+    const wifi::WiFiAP saved = wifi::global_wifi_component->get_sta();
+    noted = this->list_.count > 0 && saved.get_ssid().str() == this->list_.nets[0].ssid &&
+            saved.get_password().str() == this->list_.nets[0].password;
   }
   if (noted)
     this->reapply();

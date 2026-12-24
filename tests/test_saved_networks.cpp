@@ -329,7 +329,7 @@ static void test_fix_in_an_outage_keeps_every_network() {
   CHECK(p.live() == "iPhone,Home");
   CHECK(p.wifi.disconnects == 0);
 
-  // From the app, whose save comes after on_connect, or before it.
+  // From the app, whose save comes before on_connect, or after it.
   for (const bool save_first : {false, true}) {
     Panel q;
     q.wifi.save_wifi_sta("Home", "pw-home");
@@ -350,6 +350,20 @@ static void test_fix_in_an_outage_keeps_every_network() {
     CHECK(q.live_pw() == "iPhone:pw-phone,Home:pw-home");
     CHECK(q.wifi.slot.get_ssid().str() == "iPhone");
     CHECK(q.wifi.disconnects == 0);
+
+    // Then the router's password changes, and the app sends the new one: it's
+    // the one tried from then on, not only the one in flash.
+    q.wifi.on_air.clear();
+    q.app.send("iPhone", "pw-new");
+    if (save_first) {
+      q.wifi.on_air = "iPhone";
+      q.app.succeeded();
+      q.land();
+    } else {
+      q.land();
+      q.app.succeeded();
+    }
+    CHECK(q.live_pw() == "iPhone:pw-new,Home:pw-home");
   }
 }
 
