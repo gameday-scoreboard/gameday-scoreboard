@@ -708,9 +708,15 @@ inline bool keep_int(const char *v, int lo, int hi, int &out) {
 
 // "5,1": 5 points, 1 of its bags in the hole. False when no throw makes that.
 inline bool keep_side_round(const char *v, const KeepGame &g, uint8_t &points, uint8_t &hole) {
-  int p = 0, h = 0, end = 0;
-  if (v == nullptr || strlen(v) > 4 || sscanf(v, "%2d,%1d%n", &p, &h, &end) != 2 || v[end] != '\0' || p < 0 || h < 0 ||
-      h * kKeepHole > p || h + (p - h * kKeepHole) > g.rules().bags)
+  if (v == nullptr || strlen(v) > 4)
+    return false;
+  char *end = nullptr;
+  const long p = strtol(v, &end, 10);
+  if (end == v || *end != ',')
+    return false;
+  const char *in = end + 1;
+  const long h = strtol(in, &end, 10);
+  if (end == in || *end != '\0' || p < 0 || h < 0 || h * kKeepHole > p || h + (p - h * kKeepHole) > g.rules().bags)
     return false;
   points = (uint8_t) p;
   hole = (uint8_t) h;
