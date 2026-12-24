@@ -187,11 +187,13 @@ inline Spot spot_from(const GameSnapshot &g, const struct tm &kick, const struct
 }
 
 // What a score of `points` is called where it gets a show, "" where scores
-// come too often for one (basketball, volleyball, an extra point).
+// come too often for one (basketball, volleyball, an extra point). Two points
+// in football are 2-POINT, as on the one-game board: the score alone doesn't
+// tell a conversion from a safety, and conversions are far more common.
 inline const char *spot_score_word(Sport sport, int points) {
   switch (sport) {
     case Sport::FOOTBALL:
-      return points >= 6 ? "TOUCHDOWN" : points == 3 ? "FIELD GOAL" : points == 2 ? "SAFETY" : "";
+      return points >= 6 ? "TOUCHDOWN" : points == 3 ? "FIELD GOAL" : points == 2 ? "2-POINT" : "";
     case Sport::HOCKEY:
     case Sport::SOCCER:
       return "GOAL";
