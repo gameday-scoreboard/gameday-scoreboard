@@ -92,8 +92,12 @@ inline void clk_nixie_tube(ClkFrame &f, const ClkNixieLay &l, const ClkDigits &g
 
 inline void clk_nixie_back(ClkFrame &f, ClkKeep &k, const ClkNixieLay &l, const ClkNow &t) {
   clk_clear(f);
-  for (int i = 0; i < l.n; i++)
-    clk_nixie_tube(f, l, k.digits, clk_nixie_x(l, i), l.y0);
+  // The tubes are all alike: one drawn, the rest copied from it
+  const int x0 = clk_nixie_x(l, 0);
+  clk_nixie_tube(f, l, k.digits, x0, l.y0);
+  for (int y = l.y0; y < l.y0 + l.th; y++)
+    for (int i = 1; i < l.n; i++)
+      memcpy(f.px + y * f.stride + clk_nixie_x(l, i), f.px + y * f.stride + x0, (size_t) (l.tw - 1) * 2);
   constexpr uint32_t kText = 0xE07018, kSoft = 0x9C4A10;
   char s[24];
   if (f.w < 128) {
