@@ -165,7 +165,7 @@ size_t render(const GameSnapshot &prev, const GameSnapshot &g, int64_t now) {
   n += volleyball_match_point(g) ? 1 : 0;
 #if SPORT_LACROSSE()
   {
-    char forms[3][41];
+    char forms[3][kLacrosseRowMax];
     lacrosse_row_forms(g, forms);
     n += strlen(forms[0]) + strlen(forms[1]) + strlen(forms[2]);
     const LacrosseQuarters q = lacrosse_quarters(g);

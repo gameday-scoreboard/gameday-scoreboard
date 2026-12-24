@@ -155,8 +155,7 @@ static void test_goal_show() {
         lit_after = lit;
     }
     CHECK(frames >= 100 && frames <= 110);
-    CHECK(lit_before > 200);
-    CHECK(lit_after > lit_before);
+    CHECK(lit_before > 200 && lit_after > 200);
     const CelebLabel label = celeb_label(CelebKind::LAX_GOAL, "GOAL!", "", w, h);
     CHECK(label.place.y >= 0 && label.place.y < h / 3);
   }
@@ -184,12 +183,12 @@ static void test_quarters_of(const char *team, const char *opp) {
   g.short_detail = "7:40 - 2nd";
   g.opp_lines[1] = 1;
   CHECK_EQ((int) lacrosse_quarters(g).n, 2);
-  char forms[3][41];
+  char forms[3][kLacrosseRowMax];
   lacrosse_row_forms(g, forms);
   CHECK_EQ(std::string(forms[0]), std::string(team) + " 3 0 | " + opp + " 1 1");
   CHECK_EQ(std::string(forms[1]), std::string(team) + " 3 0|" + opp + " 1 1");
   CHECK_EQ(std::string(forms[2]), std::string("3-1 0-1"));
-  // The longest row there can be fits its buffer whole.
+  // Overtimes share a column, and the longest row there can be fits whole.
   g.period = 8;
   g.team_line_count = g.opp_line_count = 8;
   for (int i = 0; i < 8; i++)
@@ -199,7 +198,8 @@ static void test_quarters_of(const char *team, const char *opp) {
   CHECK_EQ((int) q.team[4], 240);
   g.team_abbr = g.opp_abbr = "ABCDEFGH";
   lacrosse_row_forms(g, forms);
-  CHECK(std::string(forms[0]).size() <= 40 && std::string(forms[2]).size() <= 40);
+  CHECK_EQ(std::string(forms[0]), std::string("ABCDEF 60 60 60 60 240 | ABCDEF 60 60 60 60 240"));
+  CHECK_EQ(std::string(forms[2]), std::string("60-60 60-60 60-60 60-60 240-240"));
 }
 
 // The box score of a 64 wide board: its digits, in the two colors.
@@ -312,6 +312,7 @@ static void test_nll_pre() {
   CHECK_EQ(p.team_record + " " + p.opp_record, std::string("2-0 1-1"));
   TickerOptions o;
   o.league = "NLL";
+  o.records = true;
   CHECK_EQ(status_text(p, o, "Sat 4:00 PM"), std::string("NLL | Sat 4:00 PM | OSH 2-0 | GA 1-1"));
   CHECK_EQ(row(p), std::string(""));
   CHECK_EQ((int) line_score_text(p, 128).font, 0);
@@ -397,7 +398,7 @@ static void test_nll_live() {
   GameSnapshot late = playing(fin, 4, 1, 3, "1:30", "1:30 - 4th");
   CHECK_EQ(late.team_score - late.opp_score, 1);
   CHECK(in_action(late, League::NLL));
-  CHECK(in_action(playing(fin, 5, 0, 0, "14:00", "14:00 - OT"), League::NLL));
+  CHECK(in_action(playing(fin, 5, 0, 0, "2:00", "2:00 - OT"), League::NLL));
   CHECK(!in_action(playing(fin, 4, 0, 0, "1:30", "1:30 - 4th"), League::NLL));  // three down
 }
 

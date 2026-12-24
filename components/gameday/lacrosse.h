@@ -59,9 +59,9 @@ inline LacrosseQuarters lacrosse_quarters(const GameSnapshot &g) {
 }
 
 // The row's three forms, longest first: "BUF 3 2 3 | HFX 1 2 2", the same
-// with a closer bar, and "3-1 2-2 3-2". At most 40 characters each; "" for
-// all three with nothing to show.
-inline void lacrosse_row_forms(const GameSnapshot &g, char (&forms)[3][41]) {
+// with a closer bar, and "3-1 2-2 3-2". "" for all three with nothing to show.
+constexpr size_t kLacrosseRowMax = 64;
+inline void lacrosse_row_forms(const GameSnapshot &g, char (&forms)[3][kLacrosseRowMax]) {
   forms[0][0] = forms[1][0] = forms[2][0] = '\0';
   const LacrosseQuarters q = lacrosse_quarters(g);
   if (q.n == 0)

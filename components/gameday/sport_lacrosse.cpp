@@ -44,7 +44,7 @@ std::string lacrosse_status_text(const GameSnapshot &s, const TickerOptions &o, 
   add_part(out, s.game_name.empty() && o.league != nullptr ? o.league : s.game_name);
   // Ten goals in a quarter don't fit a 64 wide board's box score.
   if (!o.row_sets && !lacrosse_grid_fits(lacrosse_quarters(s))) {
-    char forms[3][41];
+    char forms[3][kLacrosseRowMax];
     lacrosse_row_forms(s, forms);
     add_part(out, forms[0]);
   }
