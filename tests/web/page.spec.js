@@ -993,7 +993,6 @@ test.describe("effect playlists: a card that hasn't redrawn acts on what it show
   const last = (request) => async () => ((await lastFx(request)) || []).map((l) => l.n + ": " + l.fx.map((e) => e.e).join());
   const open = async (page, request, fxlists) => {
     await reset(request, { fxlists });
-    await page.goto("about:blank");  // the same address again wouldn't reload the page
     await page.goto("/#display");
     await expect(card(page).locator(".fxlist")).toHaveCount(fxlists.length);
   };
@@ -1042,35 +1041,51 @@ test.describe("effect playlists: a card that hasn't redrawn acts on what it show
     expect((await deviceState(request)).fxlists[0].fx.map((e) => e.e)).toEqual(["Matrix", "Fireworks"]);
   });
 
-  test("Play, Shuffle, Add an effect, Move and Delete after another phone deleted one", async ({ page, request }) => {
-    const three = ["A", "B", "C"].map((n) => ({ n, shuffle: false, fx: [fx("Matrix")] }));
-    const behind = async () => {
-      await open(page, request, three);
-      await choose(card(page).getByRole("combobox", { name: "Effect 1 in B" }), "Drift");
-      await expect.poll(last(request)).toEqual(["A: Matrix", "B: Drift", "C: Matrix"]);
-      await elsewhere(page, request, "B=" + text("Drift") + ";C=" + text("Matrix"), ["B", "C"]);
-      await expect(card(page).locator(".fxlist")).toHaveCount(3);
-    };
-    await behind();
+  // A deleted on another phone, B and C still drawn second and third. One page
+  // load per test.
+  const behind = async (page, request) => {
+    await open(page, request, ["A", "B", "C"].map((n) => ({ n, shuffle: false, fx: [fx("Matrix")] })));
+    await choose(card(page).getByRole("combobox", { name: "Effect 1 in B" }), "Drift");
+    await expect.poll(last(request)).toEqual(["A: Matrix", "B: Drift", "C: Matrix"]);
+    await elsewhere(page, request, "B=" + text("Drift") + ";C=" + text("Matrix"), ["B", "C"]);
+    await expect(card(page).locator(".fxlist")).toHaveCount(3);
+  };
+
+  test("Play after another phone deleted one", async ({ page, request }) => {
+    await behind(page, request);
     await tapHeld(card(page), "Play B");
     await expectSet(request, { fxlist: "1" });
-    await behind();
+  });
+
+  test("Shuffle after another phone deleted one", async ({ page, request }) => {
+    await behind(page, request);
     await card(page).getByRole("switch", { name: "Shuffle B" }).evaluate((b) => b.click());
     await expect.poll(async () => (await lastFx(request)).map((l) => l.n + l.shuffle)).toEqual(["Btrue", "Cfalse"]);
-    await behind();
+  });
+
+  test("Add an effect after another phone deleted one", async ({ page, request }) => {
+    await behind(page, request);
     await tapHeld(card(page), "Add an effect to B");
     await expect.poll(async () => (await lastFx(request)).map((l) => l.n + l.fx.length)).toEqual(["B2", "C1"]);
-    await behind();
+  });
+
+  test("Move down after another phone deleted one", async ({ page, request }) => {
+    await behind(page, request);
     await tapHeld(card(page), "Move down B");
     await expect.poll(last(request)).toEqual(["C: Matrix", "B: Drift"]);
-    await behind();
+  });
+
+  test("Delete after another phone deleted one", async ({ page, request }) => {
+    await behind(page, request);
     let asked = "";
     page.once("dialog", (d) => { asked = d.message(); d.accept(); });
     await tapHeld(card(page), "Delete B");
     await expect.poll(last(request)).toEqual(["C: Matrix"]);
     expect(asked).toBe("Delete the effect playlist B?");
-    // Already gone: no question, nothing sent.
-    await behind();
+  });
+
+  test("Delete on the one another phone deleted: no question, nothing sent", async ({ page, request }) => {
+    await behind(page, request);
     await tapHeld(card(page), "Delete A");
     await expect(page.locator("#toast")).toHaveText("A isn't on the panel anymore");
     await expect(card(page).locator(".fxlist")).toHaveCount(2);
@@ -1343,37 +1358,37 @@ test.describe("a playlist card behind another phone's change acts on the playlis
     await expectLists(request, KIDS + ",@today:1;Weekend=ncaa:145");
   });
 
-  test("Move down and Move up", async ({ page, request }) => {
+  test("Move down", async ({ page, request }) => {
     await behind(page, request, left, ["Kids", "Weekend"]);
     await tapHeld(list(page).nth(1), "Move down Kids");
     await expectLists(request, "Weekend=ncaa:145;" + KIDS);
     await expect.poll(() => names(page)).toEqual(["Weekend", "Kids"]);
-    // Moved elsewhere, not deleted: Kids goes up from the place it has now.
+  });
+
+  test("Move up on one moved elsewhere goes from the place it has now", async ({ page, request }) => {
     await behind(page, request, "Football=nfl:6;Weekend=ncaa:145;" + KIDS, ["Football", "Weekend", "Kids"]);
     await tapHeld(list(page).nth(1), "Move up Kids");
     await expectLists(request, "Football=nfl:6;" + KIDS + ";Weekend=ncaa:145");
   });
 
-  test("a playlist deleted there changes nothing, says so and goes from the card", async ({ page, request }) => {
-    const rest = "Football=nfl:6;Weekend=ncaa:145";
-    const taps = [
-      () => tapHeld(list(page).nth(1), "Remove Kids"),
-      () => tapHeld(list(page).nth(1), "Move down Kids"),
-      () => tapHeld(list(page).nth(1), "DAL"),
-      () => list(page).nth(1).locator(".pname").evaluate((n) => { n.value = "Children"; n.dispatchEvent(new Event("change")); }),
-    ];
-    for (const tap of taps) {
-      await behind(page, request, rest, ["Football", "Weekend"]);
+  for (const [what, tap] of [
+    ["Remove", (kids) => tapHeld(kids, "Remove Kids")],
+    ["Move down", (kids) => tapHeld(kids, "Move down Kids")],
+    ["a team", (kids) => tapHeld(kids, "DAL")],
+    ["rename", (kids) => kids.locator(".pname").evaluate((n) => { n.value = "Children"; n.dispatchEvent(new Event("change")); })],
+  ]) {
+    test(what + " on a playlist deleted there changes nothing, says so and goes from the card", async ({ page, request }) => {
+      await behind(page, request, "Football=nfl:6;Weekend=ncaa:145", ["Football", "Weekend"]);
       const before = (await sets(request)).length;
-      await tap();
+      await tap(list(page).nth(1));
       await expect(page.locator("#toast")).toHaveText("Kids isn't on the panel anymore");
       expect(await names(page)).toEqual(["Football", "Weekend"]);
       // The next save is the first since: nothing went out for the tap.
       await tapHeld(list(page).nth(1), "Remove Weekend");
       await expectLists(request, "Football=nfl:6");
       expect((await sets(request)).length).toBe(before + 1);
-    }
-  });
+    });
+  }
 
   test("a team's chip follows it when the favorites moved", async ({ page, request }) => {
     await reset(request, { lists: [{ n: "Kids", f: [1], days: "0" }] });
