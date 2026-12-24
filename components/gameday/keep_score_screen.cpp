@@ -179,15 +179,17 @@ void GamedayComponent::keep_tick_() {
     this->save_keep_();
   }
   // The night schedule waits while the game is up on a lit panel (wake.h).
-  // Turning a panel on that the night has dark skips the rest of the night
-  // (set_power), so that is taken back when the game ends. So is turning on
-  // one that was simply off, unless somebody turned it off during the game
-  // (set_power clears k.lit) or a game of theirs is live by then.
+  // Turning a panel on in the night hours skips the rest of the night
+  // (set_power), so that is taken back when the game ends. One that somebody
+  // had off, not the schedule, goes back off as well, unless a game of theirs
+  // is live by then. A turn off by hand during the game clears both
+  // (set_power): the panel is theirs from then on.
   if (k.light.exchange(false) && g.on && !this->display_on()) {
-    k.night = this->night_holding();
+    const ::espn::NightBorrow b = this->night_borrow();
     k.asleep = this->wake_state_.asleep;
     this->fire_action_("wake_on");  // gameday-common.yaml lights the panel
-    k.lit = !k.night;
+    k.night = b.skips;
+    k.lit = b.theirs;
   }
   k.running = r.running;
   if (g.on != 0 && !k.up.exchange(true)) {
@@ -196,14 +198,17 @@ void GamedayComponent::keep_tick_() {
     ESP_LOGI(TAG, "Keep score: done, %s %u, %s %u", g.name[0], (unsigned) g.score[0], g.name[1],
              (unsigned) g.score[1]);
     this->keep_down_();
-    if (k.night)
-      this->night_resume();
+    // Off before the night is back, so the schedule finds the panel off and
+    // doesn't turn it on in the morning. wake_off clears both flags.
+    const bool night = k.night;
     if (k.lit && !this->wake_inputs_().owner_live) {
       const bool asleep = k.asleep;
       this->fire_action_("wake_off");
       this->wake_state_.asleep = asleep;
       this->save_wake_state_();
     }
+    if (night)
+      this->night_resume();
     k.night = k.lit = false;
     if (!this->show_now_up())
       this->fire_action_("show_now_done");

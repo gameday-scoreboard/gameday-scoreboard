@@ -695,6 +695,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool night_skip(const char *why);
   void night_resume();
   bool night_holding() const { return ::espn::night_holding(this->night_now_) || this->night_bye_up(); }
+  ::espn::NightBorrow night_borrow() const { return ::espn::night_borrow(this->night_light_, this->night_now_); }
   // The screen is off for the night, or the goodnight before it is up: the
   // button lights the panel for the night in place of switching it off.
   bool night_screen_off() const { return this->night_now_ == ::espn::Night::DARK || this->night_bye_up(); }
@@ -1196,7 +1197,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ESPPreferenceObject pref;
     bool unsaved{false};
     bool running{false};  // the clock, as of the last loop
-    bool night{false};  // it lit a panel the night schedule had dark
+    bool night{false};  // lighting the panel skipped the rest of the night
     bool lit{false};  // it lit a panel that was off, and nobody has turned it off since
     bool asleep{false};  // and After the final had turned that one off
     bool busy{false};  // a held button, the FCC information or setup has the screen

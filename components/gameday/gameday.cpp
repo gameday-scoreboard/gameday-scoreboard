@@ -4411,7 +4411,7 @@ void GamedayComponent::set_wake_(const ::espn::WakePrefs &p) {
 void GamedayComponent::set_power(bool on) {
   this->power_on_ = on;
   if (!on)
-    this->keep_.lit = false;  // somebody turned it off during a kept game
+    this->keep_.night = this->keep_.lit = false;  // somebody turned it off during a kept game
   if (this->wake_loaded_ && !this->night_turning_ && !this->night_clock_seen_)
     this->night_hand_(on);
   if (on && this->wake_loaded_ && !this->night_turning_)
