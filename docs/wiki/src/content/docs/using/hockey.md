@@ -69,7 +69,7 @@ A postponed, canceled or suspended game shows ESPN's word for it and gets no vic
 
 ## Men's college hockey
 
-Every Division I team is in the **NCAAH** tab of the team picker. The season runs from October to the Frozen Four in April. A college game uses the board above, with these differences:
+Every Division I team is in the team chooser: on the device page, tap **Add a favorite**, then **Hockey**, then **Men's college hockey**. The season runs from October to the Frozen Four in April. A college game uses the board above, with these differences:
 
 - **Rank**: a ranked team has its rank in the ticker in front of its abbreviation, like **#9 MSU**, before the game, between periods and at the final. The rank comes from ESPN with the game.
 - **Records** are wins, losses and ties, like **7-4-2**, the way ESPN writes them, and always show as they are, never as points.
