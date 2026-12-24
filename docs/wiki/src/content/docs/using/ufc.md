@@ -9,7 +9,7 @@ sidebar:
 
 ## Turning it on
 
-UFC is a sport you follow, not a page under **Showing**. Follow a fighter on the **UFC** card on the [device page](/using/device-page/)'s Teams tab (see [What you follow](#what-you-follow)), or turn on the **UFC** chip in [Live games](/using/modes/#live-games).
+UFC is a sport you follow, not a page under **Showing**. Follow a fighter on the **UFC** card on the [device page](/using/device-page/)'s Teams tab (see [What you follow](#what-you-follow)), or turn on **UFC** in [Live games](/using/modes/#live-games).
 
 ### On the Scoreboard
 
