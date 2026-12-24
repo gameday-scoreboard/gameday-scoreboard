@@ -82,6 +82,7 @@ struct Plane {
   uint8_t military{0};
   uint8_t interesting{0};  // adsb.lol's "interesting" flag: government, NASA, a famous plane
   int16_t vrate_fpm{0};
+  int16_t home_ft{0};  // the home's own height above sea level; 0 until it is known
   float gs_kt{NAN};
   float track{NAN};  // degrees true
   float lat{0}, lon{0};
@@ -205,13 +206,22 @@ inline Cpa plane_cpa(const Plane &p) {
 
 inline bool cpa_overhead(const Cpa &c) { return c.km < kOverheadKm && c.secs > 0 && c.secs < kOverheadS; }
 
+// A town's height for Plane::home_ft, from meters; 0, sea level, for one not
+// known (kWxNoFact).
+inline int16_t fl_home_ft(int16_t elev_m) {
+  return wx_elev_ok(elev_m) ? (int16_t) lroundf((float) elev_m / 0.3048f) : 0;
+}
+
 // How high the plane is in the owner's sky, in degrees over the horizon; -90
-// on the ground or with no altitude. Flat earth: at the page's 80 km at most,
+// on the ground or with no altitude. A plane's altitude is above sea level, so
+// the home's own height comes off it; one lower than the home (its airport is
+// in the valley) is on the horizon. Flat earth: at the page's 80 km at most,
 // the curve takes a fraction of a degree.
 inline float plane_elev_deg(const Plane &p) {
   if (p.ground || p.alt_ft == kAltUnknown)
     return -90.0f;
-  return atan2f((float) p.alt_ft * 0.0003048f, p.dist_km > 0.01f ? p.dist_km : 0.01f) / kFlRadPerDeg;
+  const float up_ft = (float) p.alt_ft - (float) p.home_ft;
+  return atan2f(up_ft > 0 ? up_ft * 0.0003048f : 0.0f, p.dist_km > 0.01f ? p.dist_km : 0.01f) / kFlRadPerDeg;
 }
 
 // ---- Rare planes -------------------------------------------------------------

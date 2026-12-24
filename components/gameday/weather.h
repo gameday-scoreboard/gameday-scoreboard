@@ -103,6 +103,7 @@ struct WxForecast {
   WxDay next[2];    // tomorrow and the day after
   WxDay later;      // the day after those, for the move past midnight (wx_roll_day)
   bool has_later{false};
+  int16_t elev_m{kWxNoFact};  // the ground's height above sea level there, for Flights; kWxNoFact when left out
   int32_t day0{0};  // today's date in the reply, as days since 1970-01-01; 0 when it had none
   // The Weather page's: the hours from hour0 on (local hours since
   // 1970-01-01, wx_local_minutes / 60), one an entry, and each day's sunrise
@@ -204,6 +205,7 @@ inline void fill_where_filter(JsonDocument &f) {
 
 inline void fill_forecast_filter(JsonDocument &f) {
   f["utc_offset_seconds"] = true;
+  f["elevation"] = true;
   JsonObject c = f["current"].to<JsonObject>();
   c["temperature_2m"] = true;
   c["weather_code"] = true;
@@ -391,6 +393,10 @@ template<typename TInput> bool parse_where(TInput &input, WxPlace &out) {
   return true;
 }
 
+// Whether a height in meters is a place on land: the Dead Sea's shore is at
+// -430, the highest town at 5,100. NaN isn't.
+inline bool wx_elev_ok(float m) { return m >= -500.0f && m <= 9000.0f; }
+
 // Parses the forecast. False when it lacks the reading now or three days.
 // offset, when given, puts the hours and suns on the panel's own clock
 // (wx_panel_minutes), so they stay right across a daylight saving change.
@@ -426,6 +432,9 @@ template<typename TInput> bool parse_forecast(TInput &input, WxForecast &out, Wx
     f.humidity = (int16_t) (hum.as<float>() + 0.5f);
   if (wind.is<float>() && wind.as<float>() >= 0.0f && wind.as<float>() < 500.0f)
     f.wind10 = (int16_t) (wind.as<float>() * 10.0f + 0.5f);
+  JsonVariantConst elev = doc["elevation"];
+  if (elev.is<float>() && wx_elev_ok(elev.as<float>()))
+    f.elev_m = (int16_t) lroundf(elev.as<float>());
   JsonObjectConst daily = doc["daily"];
   JsonArrayConst hi = daily["temperature_2m_max"], lo = daily["temperature_2m_min"], code = daily["weather_code"],
                  time = daily["time"];

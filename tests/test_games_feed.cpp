@@ -210,6 +210,28 @@ static void test_touchdown_takes_the_big_place() {
   CHECK(two.feed->find(at[1])->scored_ms != 0 && two.feed->place == at);
 }
 
+// The try after a touchdown comes in a later read, as points of its own: good
+// for two is a 2-POINT, as on the one-game board, and a kick has no show.
+static void test_try_after_a_touchdown() {
+  for (int points : {1, 2}) {
+    Sunday s;
+    s.at(102).away = 0;
+    s.run(3);
+    const GamesRead *r = s.feed->find(102);
+    CHECK(r != nullptr && r->spot.sport == Sport::FOOTBALL);
+    s.at(102).away = 6;
+    s.run(25);  // each game is read at least every 20 s
+    CHECK(r->spot.side[0].score == 6 && strcmp(r->spot.word, "TOUCHDOWN") == 0);
+    const uint32_t touchdown = r->scored_ms;
+    CHECK(touchdown != 0);
+    s.at(102).away += points;
+    s.run(25);
+    CHECK(r->spot.side[0].score == 6 + points && r->spot.hit == 0);
+    CHECK(r->scored_ms != touchdown);
+    CHECK(strcmp(r->spot.word, points == 2 ? "2-POINT" : "") == 0);
+  }
+}
+
 // A score from while the page was down is old news.
 static void test_old_score() {
   Sunday s;
@@ -316,6 +338,7 @@ int main() {
   test_reads();
   test_failed_read();
   test_touchdown_takes_the_big_place();
+  test_try_after_a_touchdown();
   test_old_score();
   test_replaced();
   test_afternoon();
