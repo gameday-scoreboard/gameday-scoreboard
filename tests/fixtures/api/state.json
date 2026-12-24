@@ -122,6 +122,7 @@
   "livesp": "",
   "games": 1,
   "gameslook": 0,
+  "gamespage": false,
   "live_auto": true,
   "live_only": "",
   "tz": 1,

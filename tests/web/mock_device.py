@@ -74,8 +74,8 @@ gone does: "events" for the event stream (an open one ends within half a
 second), "down" for every route but the test hooks. "wifi" replaces the saved
 network list; null stands for firmware without the list, whose /gameday/wifi
 answers 404. "wizmote" sets the WizMote Status line ("No remote paired");
-the panel starts paired. POST /_sportup?s=f1|golf|ufc has the Scoreboard put
-that sport's page up, as a followed driver, golfer or fighter would (s= for
+the panel starts paired. POST /_sportup?s=f1|golf|ufc|games has the Scoreboard put
+that page up, as a followed driver, golfer, fighter or Games on screen would (s= for
 none; /_reset clears it). POST /_wizmote {"press": "<mac>"} is a WiZmote
 button: it pairs that remote while WizMote Auto-Discovery is on and does
 nothing otherwise; {"timeout": true} is the panel's pairing window running
@@ -340,7 +340,7 @@ INITIAL = {
     "remote": [{"v": "fav"}, {"v": "fav"}, {"v": "fav"}, {"v": "fav"}],
     # Effect playlists (fx_playlists.h), the one playing (0 none), the limits and wait steps.
     "fxlists": [], "fxlist": 0, "fxlistmax": LIMITS["kFxListMax"], "fxmax": LIMITS["kFxEntryMax"],
-    "fxwaits": FX_WAITS, "today": False, "jump": False, "banner": True, "favtake": False, "live": ["nfl", "ncaa"], "live_auto": True, "livesp": "", "games": 1, "gameslook": 0,
+    "fxwaits": FX_WAITS, "today": False, "jump": False, "banner": True, "favtake": False, "live": ["nfl", "ncaa"], "live_auto": True, "livesp": "", "games": 1, "gameslook": 0, "gamespage": False,
     "tz": 1, "tz_name": "US Central", "tz_auto": True,
     "down": True, "count": True, "match": True, "play": True, "odds": True, "leaders": True, "scores": False, "field": True, "winbar": True, "spark": True, "records": "breaks", "teamup": "off", "teamword_set": False, "teamask": True, "team": [], "opp": True, "celebrate": 2, "walk": False, "bigplays": True, "best": False, "bootaddr": False,
     "autoupd": False, "beta": False, "countdown": True, "top25": True, "news": False, "cdname": "", "cddate": "",
@@ -1020,6 +1020,8 @@ def state_doc():
         light = next(e for e in ENTITIES if e["domain"] == "light")
         gp["on"] = board_has("golf", light)
         gp["scene"] = STATE["golfscenes"].split(",")[0] if gp["on"] else ""
+    if "gamespage" in STATE:
+        STATE["gamespage"] = board_has("games", next(e for e in ENTITIES if e["domain"] == "light"))
     ufc = STATE.get("ufc")
     if ufc is not None:
         light = next(e for e in ENTITIES if e["domain"] == "light")
@@ -1052,9 +1054,9 @@ def state_view():
     return {k: v for k, v in s.items() if k not in ("shown", "locked")}
 
 
-# Which of F1, Golf and UFC the Scoreboard has up (sport_turn.h), "" for the
-# board itself: the firmware works it out from what's on; here a test sets it
-# with POST /_sportup?s=f1|golf|ufc (s= for none).
+# Which of F1, Golf, UFC and two or four games the Scoreboard has up
+# (sport_turn.h), "" for the board itself: the firmware works it out from
+# what's on; here a test sets it with POST /_sportup?s=f1|golf|ufc|games (s= for none).
 SPORT_UP = [""]
 
 
@@ -2896,7 +2898,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"ok": True})
         if u.path == "/_sportup":
             s = pairs.get("s", [""])[0]
-            SPORT_UP[0] = s if s in ("f1", "golf", "ufc") else ""
+            SPORT_UP[0] = s if s in ("f1", "golf", "ufc", "games") else ""
             return self._json(200, {"ok": True, "up": SPORT_UP[0]})
         if u.path == "/_wizmote":
             n = int(self.headers.get("Content-Length") or 0)

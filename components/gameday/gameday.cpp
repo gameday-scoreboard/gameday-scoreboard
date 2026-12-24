@@ -10270,6 +10270,8 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["livesp"] = live_sports;
   doc["games"] = this->games_at_once();
   doc["gameslook"] = (int) this->games_look();
+  // Two or four games are on the screen now, in the board's place (sport_put_)
+  doc["gamespage"] = this->sport_up_(::espn::SportUp::GAMES);
   doc["tz"] = this->prefs_.tz_index;
   doc["tz_name"] = ::espn::kTimezones[this->prefs_.tz_index].name;
   doc["tz_iana"] = ::espn::kTimezones[this->prefs_.tz_index].iana;
