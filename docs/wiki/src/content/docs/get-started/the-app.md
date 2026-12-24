@@ -222,6 +222,10 @@ On Android, **Color** and **Icon** at the bottom of **Options** give the playlis
 **Switch every** under a minute in the apps: minus keeps going below 1 minute to 45, 30, 15, 10 and 5 seconds, the same times the device page's list has. Until then the apps go down to 1 minute, and a panel set to seconds on the device page shows 1 minute in the app.
 :::
 
+:::note[Coming in the next app update]
+On iPhone, **Sync with my TV** is on the **Teams** tab once the panel runs firmware with it, for a TV that runs behind the scores. Right after any play on your TV, tap **My TV just showed it**. The app names the play it matched, and **Scores wait** shows how many seconds the panel holds the game back. If it matched another play, tap **Wrong play?** and pick yours, or **Not here yet** to wait for it. You can also move **Scores wait** by hand, up to 90 seconds, and **Turn off** ends it. See [Sync with my TV](/using/modes/#sync-with-my-tv).
+:::
+
 In both apps, **Only today's games**, **Jump to the action** and **Score banner** are at the top of **Favorites**, as on the device page. A favorite shows which remote button lands on it only while a WiZmote is paired.
 
 ### Settings
