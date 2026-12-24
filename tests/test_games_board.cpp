@@ -551,10 +551,9 @@ static bool reads_whole(const Screen &a, const char *word, uint32_t rgb) {
 }
 
 // A two-point score's word has room in every place of every look, for either
-// side. A longer one wouldn't: the narrow rows are 48 wide.
+// side. In Hot seat's narrow rows on 128x64, 48 wide, two letters more wouldn't.
 static void test_two_point_fits() {
   std::vector<uint8_t> logo(64 * 64 * 3, 0x40);
-  int narrow = 0;
   for (const Size &z : kSizes)
     for (int look = 0; look < 3; look++)
       for (int n = 2; n <= 4; n++)
@@ -582,11 +581,9 @@ static void test_two_point_fits() {
             CHECK(ok);
             if (!ok)
               printf("  look %d, %dx%d, %d games, place %d, side %d\n", look, z.w, z.h, n, place, side);
-            const char *more = "2-POINT TRY";
-            const Screen b = draw(more);
-            narrow += reads_whole(b, more, kGamesWhite) || reads_whole(b, more, kGamesGold) ? 0 : 1;
+            if (look == 0 && z.w == 128 && z.h == 64 && n > 2 && place > 0)
+              CHECK(!reads_whole(draw("2-POINTER"), "2-POINTER", kGamesGold));  // cut off, and seen to be
           }
-  CHECK(narrow > 0);  // a word that is cut off is seen
 }
 
 int main() {
