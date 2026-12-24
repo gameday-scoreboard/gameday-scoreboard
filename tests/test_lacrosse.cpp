@@ -321,7 +321,7 @@ static void test_nll_pre() {
   TickerOptions o;
   o.league = "NLL";
   o.records = true;
-  CHECK_EQ(status_text(p, o, "Sat 4:00 PM"), std::string("NLL | Sat 4:00 PM | OSH 2-0 | GA 1-1"));
+  CHECK_EQ(status_text(p, o, "Sat 4:00 PM"), std::string("NLL | Sat 4:00 PM | OSH 2-0, GA 1-1"));
   CHECK_EQ(row(p), std::string(""));
   CHECK_EQ((int) line_score_text(p, 128).font, 0);
 }
