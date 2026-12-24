@@ -127,6 +127,12 @@ int main(int argc, char **argv) {
   JsonDocument want;
   DeserializationError err = deserializeJson(want, ss.str(), DeserializationOption::NestingLimit(40));
   CHECK_MSG(!err, "fixtures/filters.json: %s", err.c_str());
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  // College baseball and softball, in no build an owner installs: which of
+  // the two a game is, and the school's name for one sent with no letters.
+  want["event baseball"]["uid"] = true;
+  want["event baseball"]["competitions"][0]["competitors"][0]["team"]["location"] = true;
+#endif
 
   std::set<std::string> seen;
   for (const auto &f : kFilters) {
