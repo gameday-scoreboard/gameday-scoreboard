@@ -3416,7 +3416,7 @@ test("team up: the choice, the other panels, the team word, and older firmware",
   await page.reload();
   await tab(page, "teams");
   await expect(select).toHaveValue("same");
-  await expect(page.locator("#teamNone")).toHaveText("No other panel heard yet. Turn Team up on there too. If it is on, the Wi-Fi may be keeping them apart.");
+  await expect(page.locator("#teamNone")).toHaveText("No other panel heard yet. Turn Team up on there too, with the same Team word or none. If they match, the Wi-Fi may be keeping them apart.");
   // Firmware from before Team up sends no teamup key.
   await reset(request, { teamup: null });
   await page.reload();
@@ -6170,6 +6170,178 @@ test("a setup screen post the panel never answers holds the settings after it fo
   await expect.poll(() => walks(request)).toEqual(["1", "0"]);
 });
 
+const LATE = "The panel didn't answer. Check the list before you try again.";
+// The page gives a file 30 seconds, and a second more for each 8 KB (sendMs in app.js).
+test("a picture the panel stops answering in the middle of says so, and the next one goes", async ({ page, request }) => {
+  await hang(request, "/gameday/picture");
+  await page.clock.install();
+  await page.goto("/");
+  await tab(page, "display");
+  const blue = { name: "blue.png", mimeType: "image/png",
+    buffer: fs.readFileSync(require("path").join(__dirname, "../fixtures/pictures/blue.png")) };
+  await page.setInputFiles("#picFile", blue);
+  await expect.poll(() => hung(request, "/gameday/picture")).toBe(1);
+  await page.clock.fastForward(29000);
+  await expect(page.locator("#picNote")).toHaveText("Sending...");
+  await page.clock.fastForward(2000);
+  await expect(page.locator("#picNote")).toHaveText(LATE);
+  await reset(request);
+  await page.locator("#picFile").evaluate((i) => { i.value = ""; });
+  await page.setInputFiles("#picFile", blue);
+  await expect(page.locator("#picNote")).toHaveText(PIC_NEXT);
+});
+
+for (const cut of [false, true]) test("a restore the panel never answers says so" + (cut ? ", nor one cut off after its first line" : ""), async ({ page, request }) => {
+  await reset(request);
+  const doc = await (await request.get("/gameday/settings")).json();
+  await hang(request, "/gameday/settings");
+  await page.clock.install();
+  // An answer that starts, says 200 and stops there.
+  if (cut) await page.addInitScript(() => {
+    const real = window.fetch;
+    window.fetch = (url, init) => {
+      if (url !== "/gameday/settings" || !init || init.method !== "POST") return real(url, init);
+      real(url, init).catch(() => {});
+      return Promise.resolve(new Response(new ReadableStream({
+        start: (c) => init.signal.addEventListener("abort", () => c.error(new DOMException("cut off", "AbortError"))),
+      })));
+    };
+  });
+  // The page's own reads of the settings are answered; the restore's post isn't.
+  await page.route("**/gameday/settings?*", (route) => route.fulfill({ json: doc }));
+  await page.goto("/");
+  await tab(page, "device");
+  await unfold(page, "#setupCard");
+  page.once("dialog", (d) => d.accept());
+  await page.setInputFiles("#bkFile", { name: "den.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(doc)) });
+  await expect.poll(() => hung(request, "/gameday/settings")).toBe(1);
+  await page.clock.fastForward(33000);
+  await expect(page.locator("#toast")).toHaveText("Device did not respond. Try again.");
+});
+
+// A Wi-Fi card post the panel takes (or, with lost, never gets) and the page never hears back about.
+const unheard = async (page, glob, lost) => {
+  const taken = [];
+  await page.route(glob, async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    if (!lost) await route.fetch();
+    taken.push(route.request().url());
+  });
+  return taken;
+};
+
+test("a network saved without the answer arriving shows in the list, and Save comes back after 8 seconds", async ({ page, request }) => {
+  const f = await netForm(page, request);
+  const taken = await unheard(page, "**/gameday/wifi");
+  await page.clock.install();
+  await f.add("Lake", "lakepass1");
+  await expect(page.locator("#netSave")).toBeDisabled();
+  await expect.poll(() => taken.length).toBe(1);
+  await page.clock.fastForward(ANSWER_MS);
+  await expect(f.msg).toHaveText(LATE);
+  await expect(page.locator("#netSave")).toBeEnabled();
+  await expect(f.rows).toHaveCount(3);
+  await expect(f.rows.nth(1).locator("label")).toContainText("Lake");
+});
+
+test("a saved network's new password with no answer says to save it again", async ({ page, request }) => {
+  const f = await netForm(page, request, [{ ssid: "Home", connected: true }, { ssid: "Cabin", connected: false }]);
+  const taken = await unheard(page, "**/gameday/wifi", true);
+  page.on("dialog", (d) => d.accept());
+  await page.clock.install();
+  await f.add("Cabin", "newcabinpass");
+  await expect.poll(() => taken.length).toBe(1);
+  await page.clock.fastForward(ANSWER_MS);
+  await expect(f.msg).toHaveText("The panel didn't answer, so it may still have the old password for Cabin. Save it again.");
+  await expect(page.locator("#netSave")).toBeEnabled();
+});
+
+test("a switch that never reached the panel isn't blamed on the password that failed before it", async ({ page, request }) => {
+  const f = await netForm(page, request);
+  const taken = await unheard(page, "**/gameday/wifi?switch=*", true);
+  await page.route("**/gameday/wifi?_=*", async (route) => {
+    const r = await route.fetch();
+    await route.fulfill({ response: r, json: { ...(await r.json()), failed: "Cabin" } });
+  });
+  page.on("dialog", (d) => d.accept());
+  await page.clock.install();
+  await f.add("Cabin", "cabinpass");
+  await expect.poll(async () => { await page.clock.runFor(1500); return taken.length; }).toBe(1);
+  await page.clock.fastForward(ANSWER_MS);
+  await expect(f.msg).toHaveText("The panel didn't answer. Checking whether it switches to Cabin…");
+  await expect.poll(async () => { await page.clock.runFor(1000); return f.msg.textContent(); }, { timeout: 20000 })
+    .not.toContain("Checking");
+  await expect(f.msg).toHaveText("The panel can't switch to Cabin right now. It's still on Home.");
+});
+
+test("a four-picture card delete with no answer looks again, and one already gone counts as deleted", async ({ page, request }) => {
+  await reset(request, { pics: [{ s: 1, k: "png", w: 64, h: 64, b: 900, f: 1, id: 7 }] });
+  await page.goto("/");
+  await tab(page, "display");
+  const del = page.locator("#picList button");
+  await expect(del).toHaveCount(1);
+  page.on("dialog", (d) => d.accept());
+  await page.clock.install();
+  let mode = "lost";
+  await page.route("**/gameday/picture?delete=*", (route) => { if (mode === "gone") return route.fulfill({ status: 404, json: {} }); mode = "gone"; });
+  await del.click();
+  await expect.poll(() => mode).toBe("gone");
+  const looked = page.waitForRequest("**/gameday/state*");
+  await page.clock.fastForward(ANSWER_MS);
+  await expect(page.locator("#toast")).toHaveText(LATE);
+  await page.clock.runFor(100);
+  await looked;
+  await del.click();
+  await expect(page.locator("#toast")).toHaveText("Picture deleted");
+});
+
+test("a network forgotten without the answer arriving leaves the list, and one not forgotten can be tried again", async ({ page, request }) => {
+  page.on("dialog", (d) => d.accept());
+  for (const lost of [false, true]) {
+    const f = await netForm(page, request);
+    const taken = await unheard(page, "**/gameday/wifi?forget=*", lost);
+    await page.clock.install();
+    await expect(f.rows).toHaveCount(2);
+    await f.rows.nth(0).locator("button").click();
+    await expect.poll(() => taken.length).toBe(1);
+    await page.clock.fastForward(ANSWER_MS);
+    await expect(page.locator("#toast")).toHaveText(LATE);
+    await expect.poll(async () => { await page.clock.runFor(1000); return f.rows.count(); }, { timeout: 20000 }).toBe(lost ? 2 : 1);
+    await expect(f.rows.nth(0).locator("label small")).toHaveText("Connected");
+    await expect(f.rows.nth(0).locator("button")).toBeEnabled();
+    await page.unrouteAll();
+  }
+});
+
+for (const [lost, said] of [[false, "The panel is on Cabin now."], [true, "The panel can't switch to Cabin right now. It's still on Home."]])
+  test("a switch the page never hears back about is looked up: " + said, async ({ page, request }) => {
+    const f = await netForm(page, request);
+    const taken = await unheard(page, "**/gameday/wifi?switch=*", lost);
+    page.on("dialog", (d) => d.accept());
+    await page.clock.install();
+    await f.add("Cabin", "cabinpass");
+    await expect.poll(async () => { await page.clock.runFor(1500); return taken.length; }).toBe(1);
+    await page.clock.fastForward(ANSWER_MS);
+    await expect(f.msg).toHaveText("The panel didn't answer. Checking whether it switches to Cabin…");
+    await expect.poll(async () => { await page.clock.runFor(1000); return f.msg.textContent(); }, { timeout: 20000 }).toBe(said);
+  });
+
+test("a look for networks that never reached the panel doesn't say there are none", async ({ page, request }) => {
+  await netForm(page, request);
+  // The panel's last scan can still hold the one network it joined.
+  await page.route("**/gameday/wifi?_=*", async (route) => {
+    const r = await route.fetch();
+    await route.fulfill({ response: r, json: { ...(await r.json()), nearby: [{ ssid: "Home", rssi: -50, auth: true }] } });
+  });
+  const taken = await unheard(page, "**/gameday/wifi?scan=1", true);
+  await page.clock.install();
+  await page.locator("#netAdd").click();
+  await expect.poll(() => taken.length).toBe(1);
+  await page.clock.fastForward(ANSWER_MS);
+  await expect.poll(async () => { await page.clock.runFor(1500); return page.locator("#netScanMsg").textContent(); })
+    .toBe("The panel didn't answer. Type the network's name below, or look again.");
+});
+
 for (const { name, open, tap, said } of [
   {
     name: "a banner",
@@ -8210,6 +8382,24 @@ test("Where's home offers the city's pro teams in one tap, in-season leagues fir
   await page.locator('#wizHome .chip[data-lg="nfl"]').click();
   await expectSet(request, { lists: "NFL=nfl:6,@lg:nfl" });
   await expect(page.locator('#wizHome .chip[data-lg="nfl"]')).toHaveAttribute("aria-pressed", "true");
+});
+
+// A golf tour has no games, so the panel keeps none in a playlist (list_league_token).
+test("Where's home starts no golf playlist for a golfer among the favorites", async ({ page, request }) => {
+  const golfer = { l: "pga", id: 9478, name: "Scottie Scheffler" };
+  const cowboys = { l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" };
+  for (const [favs, chips] of [[[golfer, cowboys], ["NFL"]], [[golfer], []]]) {
+    await reset(request, { ...NEW_PANEL, favs: [...favs, {}, {}] });
+    await page.goto("/");
+    await page.reload();
+    await page.getByRole("button", { name: /^Quick start/ }).click();
+    await page.locator("#wizSkip").click();
+    await page.locator("#wizTown").fill("Coppell");
+    await page.locator("#wizFind").click();
+    await expect(page.locator(".wizpro .sub")).toHaveText("Home teams, " + COPPELL.metro);
+    await expect(page.locator("#wizHome .chip[data-lg]")).toHaveText(chips);
+    await expect(page.locator("#wizHome").getByText("Start a playlist")).toHaveCount(chips.length ? 1 : 0);
+  }
 });
 
 test("Where's home follows What you watch: no college row for pro, college first for college", async ({ page, request }) => {
