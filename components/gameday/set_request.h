@@ -279,6 +279,24 @@ inline std::vector<League> scan_leagues(uint8_t mode, const std::vector<League> 
   }
 }
 
+// scan_leagues() as a bit per League, from Live games' own leagues as bits.
+// Allocates nothing.
+inline uint16_t scan_league_bits(uint8_t mode, uint16_t live) {
+  const uint16_t nfl = 1u << (uint8_t) League::NFL, ncaa = 1u << (uint8_t) League::NCAA;
+  switch ((Mode) mode) {
+    case Mode::LIVE_NFL:
+      return nfl;
+    case Mode::LIVE_NCAA:
+      return ncaa;
+    case Mode::LIVE_ANY:
+      return nfl | ncaa;
+    case Mode::LIVE:
+      return live_mask_games(live);
+    default:
+      return 0;
+  }
+}
+
 // Live games' leagues went from before to after (its list, or with the list
 // on auto the favorites it follows). True when the scan now reads
 // other leagues, so the board has to drop what the old ones put up and scan
