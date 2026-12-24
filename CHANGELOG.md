@@ -41,6 +41,7 @@ The device page is new, with a live picture of your panel you can tap to change 
 
 ### ⚠️ Heads up
 
+- 🏡 In Home Assistant? Update it to 2026.9 or newer before this update. An older one removes the panel's entities and adds them again, and helpers built on them delete themselves
 - 🛡️ Websites open in your browser can't reach the panel anymore. If you open it at a name from your router with a dot in it, like `scoreboard.lan`, use its IP address or its `gameday-xxxxxx.local` name instead. One-word names like `scoreboard` still work
 
 ### ✨ New
