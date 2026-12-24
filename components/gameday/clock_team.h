@@ -56,7 +56,7 @@ inline void clk_block_make(ClkDigits &g, int w, int h, float pad) {
   memset(g.d, 255, (size_t) (10 * w * h));
   const float x0 = pad, x1 = (float) (w - 1) - pad, y0 = pad, y1 = (float) (h - 1) - pad;
   const float xm = (x0 + x1) / 2, ym = (y0 + y1) / 2, across = (x1 - x0) * 0.30f, tall = (y1 - y0) * 0.17f;
-  const float cut = across < tall ? across : tall;
+  const float cut = across < tall ? across : tall, reach = pad + 1;
   auto at = [&](const char *p, float &x, float &y) {
     switch (p[0]) {
       case 'l': x = x0; break;
@@ -84,14 +84,20 @@ inline void clk_block_make(ClkDigits &g, int w, int h, float pad) {
         s++;
         continue;
       }
-      float ax, ay, bx, by, u;
+      float ax, ay, bx, by;
       at(s, ax, ay);
       at(s + 2, bx, by);
-      for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++) {
-          clk_seg((float) x, (float) y, ax, ay, bx, by, u);
+      const float vx = bx - ax, vy = by - ay, per = 1 / (vx * vx + vy * vy);
+      // Only the pixels a stroke or its border can reach; the rest stay far
+      const int i0 = (int) clk_clamp((ax < bx ? ax : bx) - reach, 0, (float) (w - 1));
+      const int i1 = (int) clk_clamp((ax > bx ? ax : bx) + reach + 1, 0, (float) (w - 1));
+      const int j0 = (int) clk_clamp((ay < by ? ay : by) - reach, 0, (float) (h - 1));
+      const int j1 = (int) clk_clamp((ay > by ? ay : by) + reach + 1, 0, (float) (h - 1));
+      for (int y = j0; y <= j1; y++)
+        for (int x = i0; x <= i1; x++) {
+          const float wx = (float) x - ax, wy = (float) y - ay, u = clk_clamp((wx * vx + wy * vy) * per, 0, 1);
           // How far, by an eight sided ruler, so the corners stay cut
-          const float dx = fabsf((float) x - ax - (bx - ax) * u), dy = fabsf((float) y - ay - (by - ay) * u);
+          const float dx = fabsf(wx - vx * u), dy = fabsf(wy - vy * u);
           const float side = dx > dy ? dx : dy, slant = (dx + dy) * 0.7071f, d = (side > slant ? side : slant) * 16;
           uint8_t &o = out[y * w + x];
           if (d < o)
