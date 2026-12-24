@@ -54,6 +54,15 @@ test("A new beta says what changed and what to try, once", async ({ page, reques
   await expect(box(page)).toBeHidden();
 });
 
+test("A short changelog can be read too, when the summary is as long", async ({ page, request }) => {
+  await panel(request);
+  await notes(page, { json: { ...DOC, changes: ["🌤️ Weather"], try: [] } });
+  await page.goto("/");
+  await expect(box(page).locator("li")).toHaveText(DOC.new);
+  await box(page).getByRole("button", { name: "Show all 1" }).click();
+  await expect(box(page).locator("li")).toHaveText(["🌤️ Weather"]);
+});
+
 test("The next beta shows its own", async ({ page, request }) => {
   await panel(request);
   await notes(page);
@@ -72,6 +81,47 @@ test("Something's broken opens Report a problem", async ({ page, request }) => {
   await page.getByRole("button", { name: "Something's broken" }).click();
   await expect(box(page)).toBeHidden();
   await expect(page.locator("#reportModal")).toBeVisible();
+});
+
+test("It waits for an open sheet to close", async ({ page, request }) => {
+  await panel(request);
+  let send;
+  const held = new Promise((r) => { send = r; });
+  await page.route(NOTES, async (route) => { await held; await route.fulfill({ json: DOC }); });
+  await page.goto("/");
+  await drawn(page);
+  await page.evaluate(() => {
+    const sheet = document.createElement("div");
+    sheet.className = "lsheet";
+    document.body.appendChild(sheet);
+  });
+  const answered = page.waitForResponse(NOTES);
+  send();
+  await (await answered).finished();
+  await page.evaluate(() => fetch("/gameday/state").then((r) => r.text()));
+  await expect(box(page)).toBeHidden();
+  await page.evaluate(() => document.querySelector(".lsheet").remove());
+  await request.post("/_push");
+  await expect(box(page)).toBeVisible();
+});
+
+test("A beta that lands while the last one's notes are open still gets its own", async ({ page, request }) => {
+  await panel(request);
+  const next = "2026.12.3-beta.3500";
+  let doc = DOC;
+  await page.route(NOTES, (route) => route.fulfill({ json: doc }));
+  await page.goto("/");
+  await expect(box(page).locator("h2")).toHaveText("New beta: v" + V);
+  doc = { ...DOC, version: next };
+  const read = page.waitForResponse(NOTES);
+  await panel(request, { version: "v" + next });
+  await request.post("/_push");
+  await read;
+  await page.getByRole("button", { name: "Got it" }).click();
+  expect(await page.evaluate(() => localStorage.getItem("betaSeen"))).toBe(V);
+  await request.post("/_push");
+  await expect(box(page).locator("h2")).toHaveText("New beta: v" + next);
+  await expect(box(page)).toBeVisible();
 });
 
 for (const [name, data] of [["Follow beta off", { beta: false }], ["a release with Follow beta on", { version: "v2026.12.3" }]]) {

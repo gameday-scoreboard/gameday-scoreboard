@@ -97,4 +97,8 @@ In the Game Day app, **Follow beta** is the last switch of the update section, u
 
 After the panel updates to a new beta, the device page shows a **New beta** box with what's new and a few things to try. **Got it** closes it, and it comes up once for each beta in each browser. **Something's broken** opens **Report a problem**. The box needs the internet, and panels with **Follow beta** off never show it.
 
+:::note[Coming in the next app update]
+On iPhone and Android, the app shows the same **New beta** list the first time you open it on a panel that updated to a new beta. It comes up once for each beta on each phone. **Something's broken** opens **Report a problem** under **App**.
+:::
+
 A beta carries the number of the release it's building toward, then `-beta.` and a build number: 2026.12.2-beta.3260 is build 3260, a beta of 2026.12.2. The build number keeps counting up from one beta to the next and never starts over at 1, so a big number is normal, and a later beta always has a bigger one. Turn **Follow beta** off and the panel stays on its beta until that release comes out, then installs it like any update.

@@ -8504,7 +8504,8 @@ const homeColleges = (state) => {
   // in this browser, on a panel with Follow beta on that runs that beta.
   const BETA_NOTES = "https://install.gameday-scoreboard.com/firmware/waveshare-beta/beta-notes.json";
   let betaAsked = "";  // the version whose notes were read, or found missing
-  let betaDoc = null;  // notes waiting to be shown, or on the page now
+  let betaDoc = null;  // notes waiting to be shown
+  let betaShown = "";  // the version whose notes are on the page now
   const betaSeen = (v) => {
     try {
       if (v === undefined) return localStorage.getItem("betaSeen") || "";
@@ -8539,25 +8540,26 @@ const homeColleges = (state) => {
       }).catch(() => {});
       return;
     }
-    // Setup and an open box go first; the next state brings this back.
-    if (!betaDoc || S.setup === false || !$("#wiz").hidden || document.querySelector(".modal.open")) return;
+    // Setup and an open box or sheet go first; the next state brings this back.
+    if (!betaDoc || S.setup === false || !$("#wiz").hidden || document.querySelector(".modal.open, .lsheet:not([hidden])")) return;
     const news = betaDoc.new || [], all = betaDoc.changes || [], tries = betaDoc.try || [];
     const body = $("#betaBody");
     body.replaceChildren();
     $("#betaTitle").textContent = "New beta: v" + version;
-    betaList(body, "What's new", news.length ? news : all, all.length > news.length ? all : [], (t) => el("li", null, t));
+    betaList(body, "What's new", news.length ? news : all, news.length || all.length > 3 ? all : [], (t) => el("li", null, t));
     betaList(body, "Try these", tries, tries.length > 3 ? tries : [], (t) => {
       const li = el("li", "try");
       li.appendChild(el("b", null, t.do));
       if (t.see) li.appendChild(el("span", null, t.see));
       return li;
     });
+    betaShown = version;
+    betaDoc = null;
     $("#betaModal").classList.add("open");
     $("#betaDone").focus();
   }
   const closeBeta = () => {
-    if (betaDoc) betaSeen(betaDoc.version);
-    betaDoc = null;
+    betaSeen(betaShown);
     $("#betaModal").classList.remove("open");
   };
   $("#betaDone").onclick = closeBeta;
