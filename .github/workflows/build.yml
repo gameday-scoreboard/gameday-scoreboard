@@ -146,30 +146,19 @@ jobs:
     # .md files) skips the firmware compiles. build and budget still run and
     # pass with their steps skipped, so their required checks report; a
     # skipped job (job-level if) would leave a matrix check unnamed and
-    # waiting.
+    # waiting. Parser tests and Device page tests skip what docs can't change
+    # too, but ask .github/actions/docs-only themselves: waiting for this job
+    # would put them in line for a runner twice.
     name: What changed
     runs-on: ubuntu-latest
     outputs:
-      firmware: ${{ steps.files.outputs.firmware }}
+      firmware: ${{ steps.docs.outputs.only != 'true' }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
-      - id: files
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: |
-          set -euo pipefail
-          docs_only=false
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            docs_only=$(python3 scripts/pr_check.py --docs-only --base HEAD^1 --base-name="$BASE_REF")
-          fi
-          echo "Docs only: $docs_only"
-          if [ "$docs_only" = true ]; then
-            echo "firmware=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "firmware=true" >> "$GITHUB_OUTPUT"
-          fi
+      - uses: ./.github/actions/docs-only
+        id: docs
 
   build:
     # One firmware for every panel count since v0.6.0, built once per
@@ -588,21 +577,32 @@ jobs:
     name: Parser tests
     runs-on: ubuntu-latest
     steps:
+      # A docs only pull request runs just the script checks below, which cover
+      # the site's pages and the changelog.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/docs-only
+        id: docs
       # The test and fuzz programs build side by side, one per core. The tests
       # then run one at a time on an idle runner (test_celebrate times its
       # frames), and the fuzz step below only runs the fuzzers.
       # --output-sync keeps each command's output in one piece.
-      - run: |
+      - name: Host tests
+        if: steps.docs.outputs.only != 'true'
+        run: |
           make -j"$(nproc)" --output-sync=line -C tests programs fuzz-build
           make -C tests
       - name: Replay tool builds
+        if: steps.docs.outputs.only != 'true'
         run: make -C tests replay
       - name: Memory each ESPN read takes
+        if: steps.docs.outputs.only != 'true'
         run: |
           make -C tests heap
           python3 scripts/size_budget.py host tests/build/heap.json sizes/host.json
       - uses: actions/upload-artifact@v7
+        if: steps.docs.outputs.only != 'true'
         with:
           name: sizes-host
           path: sizes
@@ -658,6 +658,7 @@ jobs:
       - name: Device page mock matches the firmware's set table
         run: python3 tests/web/mock_device.py --selftest
       - name: Fuzz the parsers (30 s a target)
+        if: steps.docs.outputs.only != 'true'
         run: make -j"$(nproc)" --output-sync=line -C tests fuzz
       # libFuzzer names the input after what went wrong: a crash, a hang
       # (timeout), a leak or running out of memory (oom).
@@ -682,8 +683,16 @@ jobs:
       run:
         working-directory: tests/web
     steps:
+      # A docs only pull request passes here with the rest skipped. The job with
+      # every league on shares some of these steps and has no docs step, so they
+      # always run there.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/docs-only
+        id: docs
       - name: bundle.js and bundle-demo.js are built from the current sources
+        if: steps.docs.outputs.only != 'true'
         run: |
           python3 ../../scripts/build_web.py
           # status, not diff: a bundle deleted from the commit comes back as
@@ -696,12 +705,14 @@ jobs:
           fi
       - &node
         uses: actions/setup-node@v7
+        if: steps.docs.outputs.only != 'true'
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: tests/web/package-lock.json
       - &node-packages
         run: npm ci
+        if: steps.docs.outputs.only != 'true'
       # The browser comes from Playwright's download host and its system
       # libraries from Ubuntu's apt mirrors, and a DNS blip on the runner
       # failed whole runs at that step. So the browser is cached per
@@ -709,10 +720,12 @@ jobs:
       # library is missing (the runner image normally has them all).
       - &playwright-version
         name: Playwright version
+        if: steps.docs.outputs.only != 'true'
         id: playwright
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
       - &chromium-cache
         name: Chromium from the cache
+        if: steps.docs.outputs.only != 'true'
         id: chromium-cache
         uses: actions/cache@v6
         with:
@@ -720,11 +733,12 @@ jobs:
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
       - &chromium
         name: Download Chromium
-        if: steps.chromium-cache.outputs.cache-hit != 'true'
+        if: steps.docs.outputs.only != 'true' && steps.chromium-cache.outputs.cache-hit != 'true'
         # Headless runs use only the headless shell, so skip full Chromium.
         run: ../../scripts/retry.sh npx playwright install --only-shell chromium
       - &chromium-libraries
         name: Chromium's system libraries
+        if: steps.docs.outputs.only != 'true'
         run: |
           # Playwright checks the same way at launch: ldd on the browser and
           # its .so files.
@@ -741,6 +755,7 @@ jobs:
           echo "$missing"
           ../../scripts/retry.sh npx playwright install-deps chromium
       - run: npm test
+        if: steps.docs.outputs.only != 'true'
 
   # The same firmware and tests with every league on, the ones an owner build
   # leaves out included (components/gameday/league_switches.h), so a league
