@@ -37,6 +37,8 @@ TEST_PROGRAMS += build/test_panels_near
 TEST_PROGRAMS += build/test_site_guard
 # What did I miss: when it plays, what it plays and its frames (catchup.h).
 TEST_PROGRAMS += build/test_catchup
+# The end of a reply on a kept ESPN connection (reply_end.h).
+TEST_PROGRAMS += build/test_reply_end
 # The weather now from airport weather stations (weather_station.h).
 TEST_PROGRAMS += build/test_weather_station
 
@@ -95,6 +97,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_team_up
 	./build/test_frame_guard
 	./build/test_read_pace
+	./build/test_reply_end
 	./build/test_screen_answer
 	./build/test_panels_near
 	./build/test_site_guard
@@ -431,6 +434,11 @@ build/test_frame_guard: test_frame_guard.cpp ../components/gameday/frame_guard.h
 build/test_read_pace: test_read_pace.cpp ../components/gameday/read_pace.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_read_pace.cpp -o $@ $(LDFLAGS)
+
+# On the stand-in HTTP client in reply_stubs/.
+build/test_reply_end: test_reply_end.cpp ../components/gameday/reply_end.h $(wildcard reply_stubs/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -Ireply_stubs test_reply_end.cpp -o $@ $(LDFLAGS)
 
 # What the live screen answers in place of a picture: dark or Effects (screen_answer.h).
 build/test_screen_answer: test_screen_answer.cpp ../components/gameday/screen_answer.h

@@ -6160,6 +6160,7 @@ const SWITCHES = {
   leaders: { tab: "display" },
   scores: { tab: "display" },
   field: { tab: "display" },
+  catchup: { tab: "display" },
   winbar: { tab: "display" },
   opp: { tab: "display" },
   bigplays: { tab: "display" },

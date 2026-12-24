@@ -24,6 +24,7 @@
 #include "logo_lru.h"
 #include "panel_text.h"
 #include "racing_big.h"
+#include "reply_end.h"
 #include "timezones.h"
 #include "timezones_parsed.h"
 
@@ -356,10 +357,8 @@ class EspnConn::Reply : public http_request::HttpContainer {
         break;
       drained += (size_t) n;
     }
-    if (!this->is_read_complete() || !esp_http_client_is_persistent_connection(this->client_)) {
-      esp_http_client_close(this->client_);
+    if (!::espn::end_reply(this->client_, this->is_read_complete()))
       *this->live_ = false;
-    }
     this->client_ = nullptr;
   }
   void add_header(std::string name, const char *value) { this->response_headers_.push_back({std::move(name), value}); }
