@@ -304,6 +304,37 @@ game in them is a final:
 | `day_nwsl_20261108.json` | `.../soccer/usa.nwsl/scoreboard?dates=20261108`, the two playoff semifinals: SEA @ GFC 0-1 and POR @ WAS 1-4, with no records and both of the second game's colors `000000` |
 | `day_mchk_20261205.json` | `.../hockey/mens-college-hockey/scoreboard?dates=20261205`, 27 finals, six "Final/OT" (#1 WISC 5-4 at #2 MICH among them), 14 with a ranked side, no team colors except Augustana's `"NULL"` |
 
+College baseball and college softball (`test_college_diamond.cpp`), recorded
+2026-12-24 from `.../baseball/college-baseball` and
+`.../baseball/college-softball`, neither in season. The four marked *set
+back* are a recorded final put back to one of the plays of its own recorded
+play list, in the shape MLB's games have while they are on. ESPN's own
+document for a college game in progress hasn't been recorded yet.
+
+| File | Source |
+| --- | --- |
+| `event_cbase_final.json` | 401874453, OU 13 at UNC 2, the last game of the 2026 Men's College World Series, "OU wins series 2-1" |
+| `event_cbase_extra14.json` | 401847285, UGA 9 at MISS 7, "Final/14", the second game of a doubleheader |
+| `event_cbase_regional.json` | 401873840, ALA 9 at OKST 7, "Final/11", its note "NCAA Baseball Championship - Tuscaloosa Regional - Alabama advances to Super Regional" |
+| `event_cbase_tenrun.json` | 401847894, UNC 13, DUKE 0, "Final/7" on the ten-run rule: DUKE has seven innings and UNC six |
+| `event_cbase_tie.json` | 401848140, ECU 3 at UNC 3, "Final/5", called and left a tie, no innings listed |
+| `event_cbase_noletters.json` | 401854255, Kentucky State (no `abbreviation`, no color, a logo by number) at EKU, "Final/7", no innings listed |
+| `event_cbase_smallschool.json` | 401856340, Chaminade (no `abbreviation`, no color) at HAW, "Final/7" |
+| `event_cbase_pre.json` | 401948108, M-OH at ECU on 2027-02-19, the first game of a doubleheader |
+| `event_cbase_pre_tbd.json` | 401950822, DSU at TNTC on 2027-02-20, "TBD" with `timeValid` false |
+| `event_cbase_hr_before.json`, `event_cbase_hr.json` | 401874453 *set back* to the pitch before K. Branch's three-run home run in the top of the 8th, and to the home run |
+| `day_cbase_20260531.json` | `/scoreboard?dates=20260531`, trimmed to three regional finals, two after ten innings and one after eleven |
+| `day_cbase_20270219.json` | `/scoreboard?dates=20270219`, trimmed to three games to come: M-OH at ECU twice, and CLEM and TEX in the "Shriners Children's College Showdown" |
+| `team_cbase_tex.json` | `/teams/126`, its next game 401939632 |
+| `event_csoft_final.json` | 401873593, TEX 4 at TTU 1, the last game of the 2026 Women's College World Series, "TEX wins series 2-0" |
+| `event_csoft_final10.json`, `summary_csoft_final10.json` | 401873585, NEB 5, ARK 3, "Final/10", and its game summary |
+| `event_csoft_final5.json` | 401873582, TTU 8, MSST 0, "Final/5" on the eight-run rule |
+| `event_csoft_tie.json` | 401846192, UTAH 2 at UCF 2, "Final/9", left a tie, no innings listed |
+| `event_csoft_pre.json` | 401948373, TXST and ALA on 2027-02-11, softball's opening day |
+| `event_csoft_walkoff_before.json`, `event_csoft_walkoff.json` | 401873585 *set back* to the pitch before A. Kuszak's two-run home run in the bottom of the 10th, and to the home run |
+| `day_csoft_20260528.json` | `/scoreboard?dates=20260528`, the four games of the Women's College World Series' first day |
+| `team_csoft_tex.json` | `/teams/538`, its next game 401948397 |
+
 Golf leaderboards (`test_golf_leaderboard.cpp`), recorded 2026-12-03 from
 `site.web.api.espn.com/apis/site/v2/sports/golf/leaderboard?league=<tour>&event=<id>`.
 Each whole document is about 275 KB, so these keep events[0]'s id, name,

@@ -195,7 +195,7 @@ static void test_next_game() {
   GameSnapshot tbd = event("event_cbase_pre_tbd.json", 441);
   CHECK(tbd.state == GameState::PRE && tbd.time_tbd);
   // Softball's first game of 2027.
-  GameSnapshot soft = event("event_csoft_pre.json", 454);
+  GameSnapshot soft = event("event_csoft_pre.json", 559);
   CHECK(soft.valid && soft.mlb.college && soft.state == GameState::PRE);
   CHECK_EQ((int) soft.mlb.innings, 7);
   CHECK_EQ((int) p.mlb.innings, 9);
@@ -230,7 +230,7 @@ static void test_finals() {
   CHECK_EQ(status_text(r5, o, "").substr(0, 8), std::string("Final/5 "));
   CHECK_EQ((int) line_inning_cols(r5, 2, true).size(), 5 + 3);
   GameSnapshot r7 = event("event_cbase_tenrun.json", kDuke);
-  CHECK_EQ(status_text(r7, o, ""), std::string("Final/7 | DUKE 4 H 0 E, UNC 16 H 0 E | DUKE 22-24, UNC 36-9-1"));
+  CHECK_EQ(status_text(r7, o, ""), std::string("Final/7 | DUKE 3 H 3 E, UNC 11 H 0 E | DUKE 23-24 | #2 UNC 37-9-1"));
 
   // Extra innings: MISS and UGA through 14, the second game of a doubleheader.
   GameSnapshot x = event("event_cbase_extra14.json", kMiss);
@@ -239,8 +239,8 @@ static void test_finals() {
   // NEB 5, ARK 3 in the 10th of a softball game.
   GameSnapshot x10 = event("event_csoft_final10.json", kNeb);
   CHECK_EQ(status_text(x10, o, ""),
-           std::string("Final/10 | Women's College World Series - Double Elimination Round | NEB 8 H 1 E, ARK 8 H 1 E | "
-                       "NEB 52-6, ARK 47-12"));
+           std::string("Final/10 | Women's College World Series - Double Elimination Round | "
+                       "NEB 8 H 1 E, ARK 8 H 1 E | #4 NEB 52-6 | #5 ARK 47-12"));
   // A regional that ended in the 11th: the note's result is no name.
   GameSnapshot reg = event("event_cbase_regional.json", 148);
   CHECK_EQ(reg.game_name, std::string("NCAA Tuscaloosa Regional"));
@@ -259,14 +259,15 @@ static void test_finals() {
     CHECK_EQ((int) line_inning_cols(t, 2, true).size(), 3);
   }
 
-  // Schools outside Division I. Kentucky State comes with no letters and a
-  // logo of ESPN's own link; Hawaii Hilo with its school's picture by GUID.
+  // Schools outside Division I come with no letters: Kentucky State's aren't
+  // Kent State's KENT, and Chaminade has a logo link and no color.
   GameSnapshot k = event("event_cbase_noletters.json", kEKU);
-  CHECK_EQ(k.opp_abbr, std::string("KENT"));
-  CHECK(!k.opp_logo.empty());
+  CHECK_EQ(k.opp_abbr, std::string("KENS"));
+  CHECK_EQ(k.opp_logo, school_logo(2310));
   GameSnapshot h = event("event_cbase_smallschool.json", kHawaii);
-  CHECK(!h.opp_abbr.empty() && h.opp_abbr.size() <= 4);
-  CHECK(h.opp_logo.empty() || h.opp_logo.find("&w=64&h=64") != std::string::npos);
+  CHECK_EQ(h.opp_abbr, std::string("CHAM"));
+  CHECK_EQ(h.opp_logo, std::string("https://a.espncdn.com/combiner/i?img=/guid/ac97e846-3743-337d-94e1-b935381e9b97/"
+                                   "logos/default-dark.png&w=64&h=64"));
 }
 
 static void test_live() {
@@ -344,8 +345,8 @@ static void test_softball_seven() {
   CHECK(leaders_stage(playing(base, 5, Half::END, 1, 0)) == LeadersStage::HALF);
   CHECK(leaders_stage(playing(base, 4, Half::END, 1, 0)) == LeadersStage::NONE);
   GameLeaders gl;
-  CHECK(parse_summary_str(slurp("summary_csoft_final10.json"), Sport::BASEBALL, kNeb, "401873585", LeadersStage::FINAL,
-                          gl));
+  const std::string sum = slurp("summary_csoft_final10.json");
+  CHECK(parse_summary_str(sum, Sport::BASEBALL, kNeb, "401873585", LeadersStage::FINAL, gl));
   CHECK(gl.valid && gl.any());
 }
 

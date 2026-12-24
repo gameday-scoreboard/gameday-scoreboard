@@ -82,10 +82,17 @@ void college_diamond(JsonObjectConst ev, GameSnapshot &s) {
     }
     if (!url.empty())
       logo = url;
-    // A few schools outside Division I come with no letters.
-    if (abbr.empty())
-      for (char ch : str_or_empty(c["team"]["location"]).substr(0, 4))
-        abbr += (char) toupper((unsigned char) ch);
+    // A few schools outside Division I come with no letters: "CHAM" for
+    // Chaminade, and "KENS" for Kentucky State, as KENT is Kent State.
+    if (abbr.empty()) {
+      abbr = str_or_empty(c["team"]["location"]);
+      const size_t last = abbr.rfind(' ');
+      if (last != std::string::npos && last > 3 && last + 1 < abbr.size())
+        abbr[3] = abbr[last + 1];
+      abbr.resize(std::min<size_t>(abbr.size(), 4));
+      for (char &ch : abbr)
+        ch = (char) toupper((unsigned char) ch);
+    }
   }
 }
 

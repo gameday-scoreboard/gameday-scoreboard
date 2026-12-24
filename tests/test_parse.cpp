@@ -6805,11 +6805,12 @@ static void test_later_today() {
 }
 
 // A day read for each league that had no recorded day: WNBA, MLS, the
-// Premier League, the NWSL and men's college hockey. Each is a past date, so
-// every game is a final: the live games scan finds nothing on now and
-// nothing to come, the finals come in ESPN's order, and the team-day read
-// finds no game on now for a team that played or one that was off. The
-// expected values were read by hand from the documents.
+// Premier League, the NWSL, men's college hockey, college baseball and
+// college softball. Each is a past date, so every game is a final: the live
+// games scan finds nothing on now and nothing to come, the finals come in
+// ESPN's order, and the team-day read finds no game on now for a team that
+// played or one that was off. The expected values were read by hand from the
+// documents.
 static void test_league_days() {
   struct Day {
     League league;
@@ -6834,6 +6835,16 @@ static void test_league_days() {
       {League::MCHK, "fixtures/day_mchk_20261205.json", "2026-12-05T17:00Z",
        "https://site.api.espn.com/apis/site/v2/sports/hockey/mens-college-hockey/scoreboard?dates=20261205", 27, 225,
        213},  // BRWN; PSU
+#if LEAGUE_CBASE()
+      {League::CBASE, "fixtures/day_cbase_20260531.json", "2026-05-31T16:00Z",
+       "https://site.api.espn.com/apis/site/v2/sports/baseball/college-baseball/scoreboard?dates=20260531", 3, 66,
+       117},  // UCLA; CLEM
+#endif
+#if LEAGUE_CSOFT()
+      {League::CSOFT, "fixtures/day_csoft_20260528.json", "2026-05-28T16:00Z",
+       "https://site.api.espn.com/apis/site/v2/sports/baseball/college-softball/scoreboard?dates=20260528", 4, 560,
+       506},  // ALA; ECU
+#endif
   };
   for (const auto &d : days) {
     CHECK_EQ(scan_url(d.league, parse_iso8601_z(d.noon)), std::string(d.url));
@@ -13805,6 +13816,12 @@ static void test_logo_url_matches_game() {
       {League::MLS, Sport::SOCCER, "fixtures/event_mls_final.json", kMiami},
 #if LEAGUE_NWSL()
       {League::NWSL, Sport::SOCCER, "fixtures/event_nwsl_final.json", 20907},
+#endif
+#if LEAGUE_CBASE()
+      {League::CBASE, Sport::BASEBALL, "fixtures/event_cbase_final.json", 96},  // UNC
+#endif
+#if LEAGUE_CSOFT()
+      {League::CSOFT, Sport::BASEBALL, "fixtures/event_csoft_final.json", 538},  // TEX
 #endif
   };
   for (const auto &c : cases) {
