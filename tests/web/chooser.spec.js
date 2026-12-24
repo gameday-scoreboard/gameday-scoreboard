@@ -698,9 +698,19 @@ test("the chooser says when this device couldn't reach ESPN, and asks again at t
   await page.locator('.tabs [data-lg="nfl"]').click();
   await expect(chooserNote(page)).toHaveText("This device couldn't reach ESPN. Try again in a moment.");
   await expect(page.locator('#tiles [data-key="nfl:6"]')).toBeVisible();
+  // Typing on On now finds teams without asking ESPN again at each letter
+  await page.locator('.tabs [data-lg="now"]').click();
+  await expect(chooserNote(page)).toHaveText("This device couldn't reach ESPN. Try again in a moment.");
+  let before = reads;
+  await page.locator("#q").pressSequentially("cowb");
+  await expect(page.locator('#tiles [data-key="nfl:6"]')).toBeVisible();
+  expect(reads).toBe(before);
+  await page.locator("#q").fill("");
   // Nothing read, so nothing kept: ESPN is back at the next look
   down = false;
-  const before = reads;
+  before = reads;
+  await page.locator('.tabs [data-lg="nfl"]').click();
+  await expect(page.locator('#tiles [data-key="nfl:6"]')).toBeVisible();
   await page.locator('.tabs [data-lg="now"]').click();
   await expect(chooserNote(page)).toHaveText("No games today");
   expect(reads).toBeGreaterThan(before);

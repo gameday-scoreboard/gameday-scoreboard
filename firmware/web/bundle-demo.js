@@ -5802,8 +5802,11 @@ const homeColleges = (state) => {
   // Callers while a load is out share it. A league feed that hangs is given
   // up after 6 seconds, so it can't hold up the others.
   let gamesLoad = null;
-  const loadGames = () => {
+  // typing: a letter in the search box doesn't ask again right after a read
+  // where every league failed; the next tab or a reopen does.
+  const loadGames = (typing) => {
     if (gamesFresh()) return Promise.resolve(games);
+    if (typing && !gamesLoad && gamesFailed.length && Date.now() - gamesAt < 60000) return Promise.resolve([]);
     if (!gamesLoad) gamesLoad = fetchGames().finally(() => { gamesLoad = null; });
     return gamesLoad;
   };
@@ -5851,12 +5854,12 @@ const homeColleges = (state) => {
       : "This device couldn't reach ESPN. Try again in a moment.");
   };
 
-  const renderGames = async () => {
+  const renderGames = async (typing) => {
     const tiles = $("#tiles");
     tiles.className = "games";
     tiles.innerHTML = "";
     tiles.appendChild(el("div", "none", "Loading today's games"));
-    const list = await loadGames();
+    const list = await loadGames(typing);
     if (league !== "now") return;  // the user moved on while we were loading
     tiles.innerHTML = "";
     const q = searchText($("#q").value);
@@ -6046,8 +6049,8 @@ const homeColleges = (state) => {
         });
     }, 300);
   };
-  const renderTiles = () => {
-    if (league === "now") return renderGames();
+  const renderTiles = (typing) => {
+    if (league === "now") return renderGames(typing);
     if (isGolf(league)) return renderGolfTiles();
     const q = searchText($("#q").value);
     const tiles = $("#tiles");
@@ -6152,7 +6155,7 @@ const homeColleges = (state) => {
       showTab(on[j % n].dataset.lg);
     };
   });
-  $("#q").oninput = renderTiles;
+  $("#q").oninput = () => renderTiles(true);
   const closePicker = () => $("#modal").classList.remove("open");
   $("#close").onclick = closePicker;
   $("#modal").onclick = (ev) => { if (ev.target.id === "modal") closePicker(); };

@@ -558,7 +558,7 @@ def entity_post(path, q):
     elif domain == "text":
         # ESPHome answers 200 and drops a value over max_length bytes (text_call.cpp).
         if len(q.get("value", "").encode()) > e["max_length"]:
-            return False
+            return True
         e["state"] = e["value"] = q.get("value", "")
     elif domain == "button" and e["name"] == "Clear WizMote Pairing":
         WIZMOTE["mac"] = ""
