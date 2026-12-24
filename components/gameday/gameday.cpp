@@ -7644,7 +7644,7 @@ void GamedayComponent::splash_up_(uint32_t celeb_ms) {
 
 ::espn::CelebNowBlock GamedayComponent::celeb_now_block_now_() {
   return ::espn::celeb_now_block(this->celebrations(), this->screen_dark(), this->board_live_(),
-                                 this->showing_ == ::espn::Showing::BOARD);
+                                 this->board_page_up_());
 }
 
 // celebnow: the board as it is, with the team's score show over it. The

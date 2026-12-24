@@ -14,6 +14,7 @@
 #include "golf.h"
 #include "racing.h"
 #include "score_strip.h"
+#include "showing.h"
 #include "ufc.h"
 
 namespace espn {
@@ -209,5 +210,10 @@ inline bool sport_step(SportTurn &t, SportUp want, bool team_live, uint32_t now,
 inline bool sport_reshow(SportUp up, bool on_board, bool board_page_shown) {
   return up != SportUp::NONE && on_board && board_page_shown;
 }
+
+// Whether the board's own page is the one on the screen, where a celebration
+// plays. Showing stays on Scoreboard while a sport's page or two or four games
+// are up in the board's place.
+inline bool board_page_up(Showing showing, SportUp up) { return showing == Showing::BOARD && up == SportUp::NONE; }
 
 }  // namespace espn
