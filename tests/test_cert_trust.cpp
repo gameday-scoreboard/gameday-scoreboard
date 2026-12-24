@@ -1,6 +1,8 @@
 // Host tests for cert_trust.h: which servers the panel reads from when it
 // can't verify them. Build with `make` in tests/.
 #include <cstdio>
+#include <fstream>
+#include <iterator>
 #include <string>
 
 #include "cert_trust.h"
@@ -21,6 +23,16 @@ static int failures = 0, checks = 0;
 // answer when it has no list at all.
 static const uint32_t WRONG_NAME = 0x04;
 static const int FATAL = -0x3000;
+
+// How often a source file has some text.
+static int count_in(const char *path, const std::string &what) {
+  std::ifstream f(path, std::ios::binary);
+  const std::string s((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+  int n = 0;
+  for (size_t at = s.find(what); at != std::string::npos; at = s.find(what, at + what.size()))
+    n++;
+  return n;
+}
 
 int main() {
   const Source kinds[] = {Source::SCORES, Source::LOGOS, Source::FORECAST};
@@ -127,6 +139,17 @@ int main() {
   CHECK(std::string(source_word(Source::SCORES)) == "scores");
   CHECK(std::string(source_word(Source::LOGOS)) == "logos");
   CHECK(std::string(source_word(Source::FORECAST)) == "forecast");
+
+  // Only the reads of scores, logos and the forecast may go unverified. A new
+  // one here must be public data, with no key or password in it.
+  const char *const PANEL = "../components/gameday/gameday.cpp", *const LOGO_READS = "../components/gameday/logo_cache.cpp";
+  CHECK(count_in(PANEL, "UnverifiedOk ") == 2);
+  CHECK(count_in(PANEL, "UnverifiedOk unverified_ok(::espn::Source::SCORES);") == 1);
+  CHECK(count_in(PANEL, "UnverifiedOk unverified_ok(j.need_wx == 5 ? ::espn::Source::NONE : ::espn::Source::FORECAST);") == 1);
+  CHECK(count_in(LOGO_READS, "UnverifiedOk ") == 1);
+  // Every look for an update forgets how the last one went (look_for_update_)
+  CHECK(count_in(PANEL, "beta_update_->update()") == 1);
+  CHECK(count_in(PANEL, "update_look_starts();") == 1);
 
   printf("cert trust: %d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;

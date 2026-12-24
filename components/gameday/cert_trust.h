@@ -28,11 +28,12 @@ static constexpr uint32_t kCertNotTrusted = 0x08;
 static constexpr uint32_t kCertBadMd = 0x4000;
 static constexpr int kCertVerifyFailed = -0x2700;
 
-// Whether ESP-IDF's check of one certificate failed only because nothing in
-// the list vouches for it. A wrong name or any other fault is not this. mbedTLS
-// gives the same answer for a bad signature further down the chain, so only
-// the top certificate's counts (CertCheck). Its own signature is one nobody
-// here can check, so a weak hash on it changes nothing.
+// Whether one certificate's only fault is that the list doesn't vouch for it.
+// A wrong name or any other fault is not this. ESP-IDF answers the same when
+// the root it names is in the list but its signature doesn't check out, and
+// mbedTLS for a bad signature further down the chain, so only the top
+// certificate's counts (CertCheck). Its own signature is one nobody here can
+// check, so a weak hash on it changes nothing.
 inline bool cert_unknown_root(int ret, uint32_t flags) {
   return ret == kCertVerifyFailed && (flags & ~kCertBadMd) == kCertNotTrusted;
 }

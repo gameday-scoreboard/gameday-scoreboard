@@ -460,7 +460,7 @@ build/test_reply_end: test_reply_end.cpp ../components/gameday/reply_end.h $(wil
 	$(CXX) $(CXXFLAGS) -Ireply_stubs test_reply_end.cpp -o $@ $(LDFLAGS)
 
 # Which servers the panel reads from when it can't verify them (cert_trust.h).
-build/test_cert_trust: test_cert_trust.cpp ../components/gameday/cert_trust.h
+build/test_cert_trust: test_cert_trust.cpp ../components/gameday/cert_trust.h ../components/gameday/gameday.cpp ../components/gameday/logo_cache.cpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_cert_trust.cpp -o $@ $(LDFLAGS)
 

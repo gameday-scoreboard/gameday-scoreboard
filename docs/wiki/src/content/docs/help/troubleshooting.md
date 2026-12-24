@@ -204,7 +204,7 @@ The device page says **The update to** the new version **didn't take and the pan
 
 The panel carries a list of the companies that vouch for websites' certificates, and uses it to check that a server is who it says it is. The list comes with the firmware, so a panel that hasn't been updated in years can have one that's out of date. Then the device page says **Couldn't verify where the scores, logos and forecast come from**, naming only the ones it couldn't verify.
 
-- **Scores, logos and the forecast** still show. The panel can't be sure they're real: someone on your network, or between you and the internet, could send it wrong ones. The panel sends no password or key with them. The forecast request does carry your town's place on the map.
+- **Scores, logos and the forecast** still show. The panel can't be sure they're real: someone on your network, or between you and the internet, could send it wrong ones. The panel sends no password or key with them. The forecast request does carry your town's place on the map, and looking up a town you type sends what you typed.
 - **Updates** are never installed from a server the panel can't verify. The page says **Couldn't verify the update server, so nothing was installed.**
 - **Flights and a [message list](/using/messages/)** at an `https://` address stop working when the panel can't verify the server, because they can carry a key or something private.
 

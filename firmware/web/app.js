@@ -6484,7 +6484,10 @@ const homeColleges = (state) => {
         async (r) => {
           if (!r.ok) return "checking";
           const j = await r.json();
-          if (S) S.unverified = D.unverified = j.unverified;
+          if (S) {
+            S.unverified = D.unverified = j.unverified;
+            renderTrust();
+          }
           return j.update_check;
         });
       if (how !== "checking") return how;

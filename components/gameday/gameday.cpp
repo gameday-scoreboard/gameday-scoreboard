@@ -4731,15 +4731,20 @@ void GamedayComponent::set_follow_beta(bool on) {
   this->forget_update_();
   this->channel_switched_ = true;
   // Read the new manifest now, so the page shows what this channel offers.
-  if (this->beta_update_ != nullptr) {
-    ::espn::update_look_starts();
-    this->beta_update_->update();
-  }
+  if (this->beta_update_ != nullptr)
+    this->look_for_update_();
   this->rebuild_state_(&this->last_fields_);
 #else
   (void) on;  // no beta channel in this build
 #endif
 }
+
+#ifdef GAMEDAY_BETA_CHANNEL
+void GamedayComponent::look_for_update_() {
+  ::espn::update_look_starts();
+  this->beta_update_->update();
+}
+#endif
 
 void GamedayComponent::check_for_update() {
 #ifdef GAMEDAY_BETA_CHANNEL
@@ -4749,8 +4754,7 @@ void GamedayComponent::check_for_update() {
   this->update_check_ms_ = millis();
   this->set_update_check_(::espn::UpdateCheck::RUNNING);
   this->drop_kept_conns_();
-  ::espn::update_look_starts();
-  this->beta_update_->update();
+  this->look_for_update_();
 #elif defined(USE_UPDATE)
   for (auto *u : App.get_updates())
     u->check();
@@ -4800,8 +4804,7 @@ void GamedayComponent::update_schedule_tick_() {
   if (this->beta_update_->state == update::UPDATE_STATE_INSTALLING)
     return;
   this->drop_kept_conns_();
-  ::espn::update_look_starts();
-  this->beta_update_->update();
+  this->look_for_update_();
 }
 
 void GamedayComponent::set_update_check_(::espn::UpdateCheck c) {
@@ -4854,7 +4857,7 @@ void GamedayComponent::check_channel_result_() {
   ESP_LOGI(TAG, "Follow beta: dropped %s, read from the other channel before the switch",
            u->update_info.latest_version.c_str());
   this->forget_update_();
-  this->defer([this]() { this->beta_update_->update(); });
+  this->defer([this]() { this->look_for_update_(); });
 }
 #endif
 
