@@ -519,6 +519,12 @@ void SavedNetworks::hotspot_timeout_() {
 
 SavedNetworks::HotspotFix SavedNetworks::hotspot_fix(bool from_page) {
   HotspotFix out{};
+#ifdef USE_IMPROV_BLE
+  // Read before join_failed_, which has a name by the time this says
+  // JOIN_FAILS.
+  if (improv_ble::global_improv_component != nullptr)
+    out.reason = improv_ble::global_improv_component->lost_reason();
+#endif
   bool tell = false;
   {
     std::lock_guard<std::mutex> lock(this->mutex_);
@@ -532,11 +538,29 @@ SavedNetworks::HotspotFix SavedNetworks::hotspot_fix(bool from_page) {
     out.active = !this->in_setup_ && this->list_.count > 0;
     out.state = this->try_.state;
     const char *ssid = out.state == wifi_list::TryState::NONE ? this->list_.nets[0].ssid : this->try_.net.ssid;
+    if (out.state == wifi_list::TryState::NONE && out.reason == wifi_list::LostReason::JOIN_FAILS) {
+      // Any saved network's joins can be the ones failing. One forgotten
+      // since says nothing about the rest.
+      const uint32_t failed = this->join_failed_;
+      size_t i = 0;
+      while (i < this->list_.count && fnv1_hash(this->list_.nets[i].ssid) != failed)
+        i++;
+      if (i < this->list_.count)
+        ssid = this->list_.nets[i].ssid;
+      else
+        out.reason = wifi_list::LostReason::UNKNOWN;
+    }
     memcpy(out.ssid, ssid, sizeof(out.ssid));
   }
   if (tell)
     this->set_timeout("hotspot-hold", wifi_list::HOTSPOT_READ_MS, [this]() { this->end_hotspot_hold_(); });
   return out;
+}
+
+void SavedNetworks::note_join_failed(const uint8_t *ssid, size_t len) {
+  char name[wifi_list::SSID_SIZE]{};
+  memcpy(name, ssid, std::min(len, sizeof(name) - 1));
+  this->join_failed_ = fnv1_hash(name);
 }
 
 void SavedNetworks::note_password_refused() {
@@ -569,7 +593,7 @@ void SavedNetworks::note_password_refused() {
   }
 }
 
-// ESPHome 2026.11.3 waits 30 seconds between joins while the hotspot is up
+// ESPHome 2026.12.2 waits 30 seconds between joins while the hotspot is up
 // (WIFI_COOLDOWN_WITH_AP_ACTIVE_MS), and set_sta() ends that wait.
 void SavedNetworks::hotspot_try_again_() {
   auto *w = wifi::global_wifi_component;
