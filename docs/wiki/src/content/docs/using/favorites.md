@@ -61,7 +61,7 @@ The checks behind Jump to the action and Score banner no longer affect the game 
 A playlist is a group of your favorites with a name, like your football teams or your basketball teams. It can hold whole sports too, like all NFL games. Favorite teams can play one playlist instead of every favorite.
 
 - **Playlists** on the device page's Teams tab makes them. **New playlist** adds one; tap the teams to put in it, and type over its name to rename it. A team can be in more than one playlist. Each row moves up or down, or comes out. Moving a favorite up or down under **Favorites** keeps it in its playlists, and removing one takes it out of them.
-- Up to 16 playlists. A name is up to 16 characters, fewer with accented letters.
+- Up to 16 playlists. A name is up to 16 characters, fewer with accented letters. Emoji are left out, and a name of emoji alone isn't saved.
 - **Playing**, under the mode cards on the device page's Home tab, picks the playlist. **All favorites** plays every favorite, as before. Picking a playlist switches the panel to Favorite teams.
 
 ### Sports in a playlist

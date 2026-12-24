@@ -196,7 +196,7 @@ The iPhone and Android apps ask the same question, with the same pictures and wo
 
 Both ways start with **Where is this scoreboard?** Tap **Living room**, **Office**, **Game room**, **Garage** or **Bar**, and that's the panel's name right away. For another name, type it under **Or type a name** and tap **Next**. The name shows at the top of the device page and in the Game Day app, the same on every phone, instead of the panel's own name with its six letters and numbers. It's the panel's **Nickname**, which you can change later on the Device tab.
 
-A name can be up to 32 characters, fewer with accents, and the box stops there. Running setup again shows the name the panel already has, and **Skip** keeps it.
+A name can be up to 32 characters, fewer with accents, and the box stops there. Emoji are left out, and **Next** asks for words if you type only emoji. Running setup again shows the name the panel already has, and **Skip** keeps it.
 
 ### Quick start
 
