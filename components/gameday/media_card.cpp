@@ -399,13 +399,33 @@ void GamedayComponent::library_tick_() {
     }
     return;
   }
-  // The date rule plays by the panel's local date, once the clock is set.
+  // The date and morning rules play by the panel's local time, once the
+  // clock is set.
   ::espn::LibNow ln;
   if (this->time_ != nullptr) {
     const ESPTime t = this->time_->now();
     ln.clock_ok = t.is_valid();
     ln.month = t.month;
     ln.day = t.day_of_month;
+    // Game day morning follows the favorites: their entries are the main
+    // loop's (favorites.h), and a button-only team counts only while its
+    // button is in use.
+    if (ln.clock_ok && t.hour >= ::espn::kLibMorningFrom && t.hour < ::espn::kLibMorningUntil &&
+        this->favorites_mode_())
+      for (const auto &e : this->fav_) {
+        if (this->fav_off_(e) || !e.game.valid || e.game.kickoff_epoch <= 0)
+          continue;
+        ::espn::LibGame g;
+        g.pre = e.game.state == GameState::PRE;
+        g.kickoff = e.game.kickoff_epoch;
+        const ESPTime k = ESPTime::from_epoch_local((time_t) g.kickoff);
+        g.month = k.month;
+        g.day = k.day_of_month;
+        if (::espn::lib_game_morning(ln, t.hour, (int64_t) t.timestamp, g)) {
+          ln.morning = true;
+          break;
+        }
+      }
   }
   LibItem next;
   const int any = this->media_->try_next_turn(v->last_id, ln, next);

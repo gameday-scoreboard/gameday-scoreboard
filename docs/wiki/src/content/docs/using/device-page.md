@@ -11,15 +11,45 @@ The page is plain HTML built into the firmware, so there is nothing to install a
 
 A change is saved on the panel the moment you make it, from the page, the app, Home Assistant or the remote, so you can unplug the panel right after and it comes back with the change.
 
+A website open in the same browser can't use the page or change your panel: the panel refuses requests from websites.
+
 Everything on the page is a web request to the panel, so a script or a command on your computer can make the same changes. See [Local API](/using/local-api/).
 
 If a change doesn't get through, the page says **Device did not respond** and the switch, dropdown, number, slider, time or day goes back to what the panel has. A panel that takes a change and doesn't answer within 8 seconds, as one losing power does, counts the same, and the changes you made after it go on to the panel instead of waiting behind it. A banner, **Show on panel** for the FCC information and **Send a test event** say they happened only once the panel has answered. A team, golfer or fighter you tapped stays as it was too, and the page says **Added** or **Following** only once the panel has the change. A message, list address or webhook address you typed stays in its box, so press **Save** again. So does a weather town or an ADS-B receiver address, and both also stay while you change other settings before pressing **Look up** or **Save**.
+
+The page reads the panel's settings as it opens, usually in well under a second, and on slow Wi-Fi in a few seconds. Until then **Add a favorite** and **New playlist** are dimmed, and a change to most other settings isn't sent: the page says **Still reading the panel's settings. Try again in a moment.** Brightness, **Showing** and scroll speed go straight to the panel, so they aren't held back.
 
 The page is split into four tabs: **Home**, **Teams**, **Display** and **Device**, described below, the same as the Game Day app. A Waveshare board with a storage area has a fifth, **Pictures**, between **Teams** and **Display**: your [picture library](/using/pictures/#the-picture-library). On a phone they sit in a bar at the bottom of the screen; on a computer they're under the panel's name at the top. The open tab is kept in the page's address, so a reload stays on it. Each setting has one short line on the page, and the full rules are here in the docs. The page fits a phone's screen.
 
 ## The header
 
 The top of the page shows the panel's name, big, or its nickname if you gave it one. It shrinks into a slim bar as you scroll down. A red **Not answering** pill shows next to it only while the page can't reach the panel.
+
+With another Game Day panel on your network, a button at the right end of the header says how many there are, like **4 panels**. It opens [Your panels](#your-panels). With just one panel there's no button.
+
+### Your panels
+
+The list has a card for every Game Day panel on your network, this one first with **You're here** beside its name:
+
+- **A picture** of what its screen shows right now, a new one every few seconds. It says **Screen off** while the panel is off, and **Playing an effect** on Effects, which can't be copied.
+- **Its name**, the nickname if you gave it one, or **Game Day** and its six characters if you didn't, with what it's showing under it: the game and score, the weather, the clock.
+- **Its addresses**, the IP address and the `gameday-xxxxxx.local` name. Tap one to copy it.
+- **Its size and firmware version**, or **Update ready** when a newer one is out.
+- **A power button**, the same as **Panel on** on that panel's own page.
+
+The **Team up** switch under the list has them all [split the live games and celebrate together](/using/team-up/), or each work alone again.
+
+Tap a card to open that panel's page, on the tab you were on. **Turn all off** at the top turns every panel off at once, and **Turn all on** turns them back on.
+
+A panel that stops answering stays at the end of the list, with **Not answering** and when it was last seen, so you can tell an unplugged one from a missing one. **Remove** takes it off the list; it comes back by itself if it answers again.
+
+The panels find each other, and the page puts together what each one has found with the ones your browser has seen before. A new panel shows up within a few seconds of joining your Wi-Fi. If one is missing:
+
+- Its firmware may be older than this list. Open its own page once and update it.
+- Your Wi-Fi may not let devices look for each other, as some routers and access points don't. **Search the whole network** at the bottom of the list asks every address on the panel's network, about 250 of them, and takes around 15 seconds. The browser remembers what it finds.
+- It may be on another network, like a separate [IoT network](/using/wifi/#iot-network-iot-vlan-or-iot-subnet). The search looks only at the network this panel is on.
+
+Only pages on your home network can read the list or use its buttons; a website can't.
 
 ## Home
 
@@ -78,7 +108,7 @@ Two cards pick what the panel follows, each with one line on what it does: **Fav
 
 The line under them says why the panel shows what it shows, like **None of your teams are playing. Showing their next games.** or **Dallas Cowboys are on**. With no favorites it offers **Add a team**. In Favorite teams with [playlists](/using/favorites/#playlists), **Playing** there picks the playlist the panel plays. With a playlist that holds [sports](/using/favorites/#sports-in-a-playlist) playing, the line names it and its sports, like **Playing your Sunday playlist: live NFL games, and its teams while they play**.
 
-In Live games, a row of league chips picks the leagues Live games chooses from. Until you pick, it follows the leagues of your favorites; **Back to automatic** goes back to that.
+In Live games, the leagues it chooses from show as chips under the mode cards: tap one to turn it off. **More leagues** under them lists every league by sport, to turn on or off. Until you pick, Live games follows the leagues of your favorites; **Back to automatic** goes back to that.
 
 ### Banner
 
@@ -118,9 +148,13 @@ Groups your favorites into named playlists you can switch between. **New playlis
 | **Pick the best game** | Off to start. Off, the panel picks a random live game and moves to another every **Switch every**; on, it follows the closest game with the least time left and never leaves it mid-play, moving only at a break. See [Live games](/using/modes/#live-games). |
 | **Favorites take over** | Off to start. On, a game one of your favorites is playing gets the panel until it ends, and **Two favorites at once** picks between two of them. See [Favorites take over](/using/modes/#favorites-take-over). |
 
+### Team up
+
+For two or more panels on the same Wi-Fi, off to start. **Split the games** keeps any two from showing the same live game, and either choice has them celebrate together. While it's on, the card lists the other panels and the game each is showing, and **Team word** keeps a neighbor's panels out. See [Team up](/using/team-up/).
+
 ### F1, Golf and UFC
 
-After **Live games**, a card each for F1, Golf and UFC. The **F1**, **Golf** and **UFC** chips that put their page up in Live games are on Home, after the league chips (see [Choosing the leagues](/using/modes/#choosing-the-leagues)).
+After **Team up**, a card each for F1, Golf and UFC. The **F1**, **Golf** and **UFC** chips that put their page up in Live games are on Home, under **More leagues** with the leagues (see [Choosing the leagues](/using/modes/#choosing-the-leagues)).
 
 - **F1**: a switch for each scene on the F1 page (**Track map**, **Gap ribbon**, **Battle cam**, **Your driver**), **Moments**, and **Follow** for the driver Your driver shows, with a line saying what it's reading. On a 256x64 or 128x128 screen, **Look** takes the place of the scene switches: **Take turns**, **Big track** or **Timing tower**, during races and sprints. See [F1](/using/f1/#on-a-256x64-or-128x128-screen).
 - **Golf**: a switch for each scene on the Golf page, **Leaderboard**, **Your golfer**, **Course map** and **Hole cam**, then **Moments** for the short films. See [Golf](/using/golf/#the-golf-page).
@@ -128,13 +162,27 @@ After **Live games**, a card each for F1, Golf and UFC. The **F1**, **Golf** and
 
 ### Choosing teams
 
-**Add a favorite** opens the team chooser. It has a search box and a tab per league: **NFL**, **NCAAF** (college football), **MLB**, **MLS**, **EPL** (Premier League), **NWSL**, **NBA**, **WNBA**, **NCAAM** (men's college basketball), **NCAAW** (women's college basketball), **NHL**, **NCAAVB** (women's college volleyball), **NCAAH** (men's college hockey), and **PGA**, **LPGA** and **DPWT** for golfers. Search looks through every league at once; on a golf tab it looks golfers up by name instead (see [Golf](/using/golf/#follow-a-golfer)). A golfer you add is listed by the name the panel keeps for them, so every phone or computer shows the same name. The chooser stays open so you can add several: a tap adds a team to the end of your list, a tap on a checked team takes it out, and **Done** closes it.
+**Add a favorite** opens the team chooser. With no team picked yet, it's a list of sports, each with its leagues in small text:
 
-The first tab, **On now**, lists today's games in every league, under **Live now**, **Later today**, **Final** and **Postponed or canceled**. Tap a side to add that team. The chooser opens on **On now** when a game is live, and on your first favorite's league otherwise.
+| Sport | Leagues |
+| --- | --- |
+| **Football** | NFL, College football |
+| **Basketball** | NBA, WNBA, Men's college basketball, Women's college basketball |
+| **Baseball** | MLB |
+| **Hockey** | NHL, Men's college hockey |
+| **Soccer** | MLS, Premier League, NWSL |
+| **Volleyball** | Women's college volleyball |
+| **Golf** | PGA Tour, LPGA, DP World Tour |
+
+Tap a sport to open its leagues, and a league for its teams. Once you have teams, the chooser has tabs instead: **On now**, one for each league your favorites are in, and **More leagues**, which opens the same list of sports. A league you open from there gets a tab until you close the chooser, and keeps it once you pick a team in it.
+
+The search box looks through every league at once, wherever you are in the chooser, and periods, accents, apostrophes and hyphens don't matter: `st louis` finds the St. Louis teams and `hawaii` finds Hawai'i. In a golf tour it looks golfers up by name instead (see [Golf](/using/golf/#follow-a-golfer)). A golfer you add is listed by the name the panel keeps for them, so every phone or computer shows the same name. The chooser stays open so you can add several: a tap adds a team to the end of your list, a tap on a checked team takes it out, and **Done** closes it.
+
+The first tab, **On now**, lists today's games in every league, under **Live now**, **Later today**, **Final** and **Postponed or canceled**. Tap a side to add that team. Once you have teams, the chooser opens on **On now** when a game is live, and on your first favorite's league otherwise.
 
 Each league tab starts with that league's games today, under the same headings, and lists all of its teams under a **Teams** heading after them. Tap a side to add that team. **Final** and **Postponed or canceled** start folded, with a count; tap the heading to open one. A league with no games today shows just its teams.
 
-On **On now**, a search that matches none of today's games lists the teams it matches under a **Teams** heading instead, with their league, so a team that isn't playing today still turns up.
+On **On now**, a search lists today's games that match, then the other teams that match under a **Teams** heading, with their league, so a team that isn't playing today still turns up.
 
 The chooser is for favorites only.
 
@@ -143,6 +191,10 @@ The chooser is for favorites only.
 Display holds how the panel looks, in the same groups as the app: **During a game**, **Between games**, **Pages** and **Schedule**. On a panel with a picture library, **What plays when** sits between **Between games** and **Pages**.
 
 ### During a game
+
+#### Games on screen
+
+**How many games** puts **Two games** or **Four games** on the panel together while more than one is on, your favorites first. **One game** to start. With more than one, **Look** picks how they are drawn: **Hot seat**, **Color wall** or **Every field**. Not on a single 64x64 panel. See [Two or four games at once](/using/games-on-screen/).
 
 #### Ticker
 
@@ -194,7 +246,7 @@ A **Celebrations** choice sets how big the show is:
 
 **Big plays**, on by default, gives some plays a pixel-art scene of their own on **Full**: a basketball dunk or alley-oop (see [Basketball](/using/basketball/)), a hockey hat trick (see [Hockey](/using/hockey/#big-plays)), a baseball grand slam or walk-off (see [Baseball](/using/baseball/#big-plays)), a soccer brace, hat trick, penalty or late go-ahead goal (see [Soccer](/using/soccer/)), and your football defense's interceptions, pick sixes, fumble recoveries and sacks (see [Football](/using/football/#big-plays)). Off, every score and the win keep their show; only the big plays go.
 
-The other side's scores stay quiet in every setting: a dim flash with white words, over in 2 seconds, and only with **Opponent scores too** on. In the Live games mode nobody is "the other side": the first team's scores always get the full show in its colors, and with **Opponent scores too** on the second team's do too.
+The other side's scores stay quiet in every setting: a dim flash with white words, over in 2 seconds, and only with **Opponent scores too** on. In the Live games mode nobody is "the other side": the first team's scores always get the full show in its colors, and with **Opponent scores too** on the second team's do too. When two of your favorites play each other in Favorite teams, neither is the other side: both get the full show.
 
 Each score and each win celebrates once. When ESPN drops a score for a moment and brings it back, the board's number follows but the show doesn't play again. A score that stays off for a minute and a half, like a touchdown overturned on review, is gone for good, and the next one celebrates as usual.
 
@@ -267,6 +319,7 @@ When the panel turns on, dims and turns off by itself, each on a card of its own
 
 - **Nickname**: give each panel a name, like "Living room" or "Garage", so you can tell them apart. Setup asks for it first, as [Where is this scoreboard?](/get-started/setup/#name-the-panel). The page's header and the browser tab show it, and so does the panel list in the iPhone app. Up to 32 characters (fewer with accents); emoji are left out. Clear the box to go back to the panel's own name. The nickname doesn't change the panel's network name, its address, its Wi-Fi hotspot or its name in Home Assistant.
 - **Address** and **Name**: the panel's IP address and its name on your network.
+- **Your panels**: how many Game Day panels are on your network. **Show** opens [the list](#your-panels), where you can also search for one that's missing.
 - **Check for updates** asks the update server now. The **Firmware** line under it says what it found, with **Install** when a new release is out. See [Firmware updates](/using/updates/).
 - **Install updates automatically**: off unless you turn it on. Installs a new release between 3 and 5 AM, never during a game the panel follows.
 - **Follow beta** can show here too. Beta versions are test builds for test panels and can have bugs. Leave it off.
@@ -281,7 +334,7 @@ The next sections are folded shut, each with a one-line summary. Tap one to open
 
 - **Setup**: things you set once.
   - **Run setup** opens the setup walkthrough: Quick start or Make it yours, a screen at a time. It opens by itself the first time the page loads on a panel nobody has set up yet. See [Set up on the device page](/get-started/setup/#set-up-on-the-device-page).
-  - **Time** names the panel's timezone, used for kickoff times and the clock. While it follows your browser, opening the page from a browser in another zone moves the panel to that zone, and the page says **Timezone set** once the panel has it. A move the panel doesn't get is sent again a few seconds later. Tap **choose manually** to pick one from the **Timezone** list instead; the page then leaves it alone until you tap **follow this browser**. The list covers the US zones (Eastern, Central, Mountain, Arizona, Pacific, Alaska and Hawaii), Canada Atlantic and Newfoundland, Mexico City, UK and Ireland, Central Europe, Australia Eastern and UTC. A new panel starts on US Central.
+  - **Time** names the panel's timezone, used for kickoff times and the clock. While it follows your browser, opening the page from a browser in another zone moves the panel to that zone, and the page says **Timezone set** once the panel has it. A move the panel doesn't get is sent again a few seconds later. Tap **choose manually** to pick one from the **Timezone** list instead; the page then leaves it alone until you tap **follow this browser**. The list covers the US zones (Eastern, Central, Mountain, Arizona, Pacific, Alaska and Hawaii), Canada Atlantic and Newfoundland, Mexico City, UK and Ireland, Central Europe, Australia Eastern and UTC. A browser anywhere in the 50 states, Indiana and Kentucky included, gets the one that keeps its time; only the western Aleutian Islands have none. A new panel starts on US Central.
   - **Show how to connect when the panel starts**: off unless you turn it on. When it's on, the panel shows its address for about 8 seconds after it joins Wi-Fi, then the scoreboard. Off, it goes straight to the scoreboard. Holding the top button shows the address any time, with a QR code for this page.
   - **Backup**: **Export settings** saves this panel's settings to a file, and **Import settings** loads a saved file back, onto this panel or another one. Wi-Fi networks and the WiZmote pairing aren't in the file. See [Back up and restore settings](/using/backup/).
 - **Game events**: tells Home Assistant when your team scores, with a heads-up before the start and an optional web address to post them to. See [Game events](/using/game-events/).

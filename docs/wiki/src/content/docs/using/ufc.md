@@ -9,7 +9,7 @@ sidebar:
 
 ## Turning it on
 
-UFC is a sport you follow, not a page under **Showing**. Follow a fighter on the **UFC** card on the [device page](/using/device-page/)'s Teams tab (see [What you follow](#what-you-follow)), or turn on the **UFC** chip in [Live games](/using/modes/#live-games).
+UFC is a sport you follow, not a page under **Showing**. Follow a fighter on the **UFC** card on the [device page](/using/device-page/)'s Teams tab (see [What you follow](#what-you-follow)), or turn on **UFC** in [Live games](/using/modes/#live-games).
 
 ### On the Scoreboard
 
@@ -67,6 +67,17 @@ On a two-panel (128x64) board:
 - At the bottom, **MAIN EVENT**, **CO-MAIN EVENT** or the part of the card (**MAIN CARD**, **PRELIMS**), and the weight class. A title fight's line is gold, like **FLYWEIGHT TITLE**.
 
 On one 64x64 panel the faces are in the top corners, with the round and its dots between them. Under them are the two names, the clock, and the weight class (**TITLE FIGHT** in gold for a title fight). Records show only on the two-panel board. A long name is cut to fit.
+
+### On a 192x64 screen
+
+Three panels in a row show the two-panel board on the left, with three more bouts from the card beside it: the one before the bout on the board and the two after it, in the order they're fought. At either end of the card it's the nearest three. The list stays up through the countdown, the Up next screen and the result.
+
+- A bout to come has its two names in their corners' colors, red over blue.
+- A finished bout has the winner in white with the round it ended in, like **R3**, and the loser in grey.
+- A draw or a no contest has both names in grey with **DRAW** or **NC** beside them. The panel knows that only for bouts it had on the board. Any other bout with no winner shows its round.
+- A bout that's on while the board shows another has its round in gold.
+
+A long name is shortened to make room for the round. Canceled bouts are left out.
 
 ### On a 256x64 or 128x128 screen
 

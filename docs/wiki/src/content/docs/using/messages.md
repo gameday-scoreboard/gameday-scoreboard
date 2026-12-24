@@ -12,11 +12,11 @@ The panel can show your words as well as scores, in two ways:
 
 Nothing shows until you set a message.
 
-The panel draws letters, numbers, punctuation and accented letters like é and ñ. Emoji are left out. Text takes the biggest size that fits the screen, and a page too long for it rolls up slowly.
+The panel draws letters, numbers, punctuation and accented letters like é and ñ. Emoji are left out. Text takes the biggest size that fits the screen, and a page too long for it rolls up slowly. A banner with a long word goes to smaller letters to keep the word on one line: on a single 64x64 panel, a word of 9 letters or more, counting a comma or an exclamation point after it. One too long for the smallest letters, over 12 on a 64x64 panel and over 25 on a 128x64, wraps onto the next line.
 
 ## A banner
 
-At the bottom of the device page's Home tab, find **Banner**. Type your words, set **Seconds on screen** (10 unless you change it, up to 600), and press **Show**. **Take down** clears it early. A banner holds about 200 characters (an accented letter counts as two), and emoji are left out.
+At the bottom of the device page's Home tab, find **Banner**. Type your words, set **Seconds on screen** (10 unless you change it, up to 600), and press **Show**. **Take down** clears it early. A banner holds 200 characters, where an accented letter counts as two and a curly quote as three, and emoji are left out. The box counts down the last 50, and **Show** asks you to shorten one that is too long.
 
 A banner covers everything, the clock page included, but it doesn't turn the panel on: if the panel is off, nobody sees it. It is never saved, so a restart clears it.
 
@@ -32,7 +32,7 @@ Use your panel's own name or address. Leaving `text` empty takes the banner down
 
 ## A message card
 
-On the same tab, under **Message card**, type your message and press **Save**. Each line is its own entry, so a list of specials can go one per line. The card holds about 200 characters (an accented letter counts as two). Emoji, and anything that isn't text, like a stray byte from a file saved in an old encoding, are left out.
+On the same tab, under **Message card**, type your message and press **Save**. Each line is its own entry, so a list of specials can go one per line. The card holds 200 characters, counted the same way as a banner, and **Save** asks you to shorten a longer one so its end is never cut off. Emoji, and anything that isn't text, like a stray byte from a file saved in an old encoding, are left out.
 
 **Show it** sets how often the card takes the board between games:
 

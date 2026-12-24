@@ -51,7 +51,7 @@ The panel remembers up to five Wi-Fi networks, like your home, a phone hotspot a
 
 If it's the only saved network, the panel stays on it, and the device page says so before you confirm. It joins that network again after a restart and puts it back on the list, and adding another network puts it back on the list too, at the top. To take the panel off it, use [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi).
 
-A network saved on the hotspot's setup page goes on the list only once the panel joins it, in case its name or password was mistyped, and a new password for a saved network doesn't replace the one that worked until then. The panel tries it for a minute, then goes back to your saved networks, so a typo made while your router is down doesn't keep it off Wi-Fi once the router is back. If the panel restarts before it joins, it tries the new network or password first for a minute again, then goes back to your saved networks. A typo never shows on the device page or pushes a saved network off a full list.
+A network saved on the hotspot's setup page goes on the list only once the panel joins it, in case its name or password was mistyped, and a new password for a saved network doesn't replace the one that worked until then. The panel tries it for up to a minute, less if the network turns the password down twice, then goes back to your saved networks, so a typo made while your router is down doesn't keep it off Wi-Fi once the router is back. If the panel restarts before it joins, it tries the new network or password first for a minute again, then goes back to your saved networks. A typo never shows on the device page or pushes a saved network off a full list.
 
 When the list is full, adding a sixth network drops the one at the bottom. The panel always keeps one network to join, so forgetting the last one doesn't take it off Wi-Fi. If the app then gives it a wrong name or password, the panel goes back to that network. [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi) keeps the saved networks. Only [Factory reset](/using/buttons-and-resets/#factory-reset) clears them.
 
@@ -107,6 +107,7 @@ A short drop, like a mesh system moving the panel to another access point, doesn
 - Setting up a new panel, or one after [Reset Wi-Fi](/using/buttons-and-resets/#reset-wi-fi), needs no press.
 - After a minute without its network, a panel that was on it earlier restarts itself once, to recover. It never restarts while the app is connected to it.
 - Without the app, press the top button and join the panel's **Game Day** hotspot as above. It comes up within a few minutes of the panel losing Wi-Fi, and after the press the screen takes turns showing its name and password: eight letters and numbers, like **pw K7MQ3XRD**. While the app is connected to the panel over Bluetooth, the screen leaves the password out, since the app doesn't need it.
+- The hotspot's page asks for the password of the network the panel lost, and says whether the panel can't see that network or can't join it. **Use a different network** lists the others in range. After **Save** the page stays open until the panel is **Back on** your network, or asks again if it **Couldn't join**. Each message is explained in [What the panel is telling you](/help/panel-messages/#on-the-hotspot-page).
 - The hotspot's password is new each time the panel loses its Wi-Fi or restarts, so one somebody saw last time doesn't work again. If your phone remembers the hotspot and can't join, forget that network on the phone, then join again with the password on the screen.
 
 When the network comes back, the panel rejoins and the board comes back by itself.
@@ -124,5 +125,9 @@ The device page's Diagnostics count every Wi-Fi drop and its cause, and draw the
 Every panel has a name on your network, `gameday-` and six characters, like `gameday-2f6a70`. Its device page is at that name plus `.local`, like `gameday-2f6a70.local`. Hold the top button for about 1.5 seconds and the panel shows a QR code that opens its device page, with the address beside it. It shows the address at start-up too, only with **Show how to connect when the panel starts** on, under **Setup** on the Device tab; that's off unless you turn it on. The device page shows it under **Panel** on the Device tab, as **Address** and **Name**.
 
 Some phones can't open `.local` addresses. Use the panel's IP address instead, a number like `192.168.1.50`. The panel shows it with the address when you hold the top button. Until you pick a team, the ticker says **Pick a team in the Game Day app, or hold the button for a code to scan**.
+
+### A name from your router
+
+If your router lets you name the panel yourself, use one word, like `scoreboard`. The panel answers to its IP address, to its own name with or without `.local`, and to any name of one word. It refuses every other name, like `scoreboard.lan` or an address on a domain you own, with **This panel doesn't answer to that name**. Use the IP address or the `.local` name there instead, in the Game Day app too.
 
 The panel treats your home network as trusted. Anyone on your Wi-Fi can open its device page and change its settings, and it isn't designed to be reached from the internet, so don't forward a port to it.

@@ -16,7 +16,7 @@ permissions:
 # may pin an ESPHome beta; main and release tags need a final release, which
 # Branch rules checks.
 env:
-  ESPHOME_VERSION: "2026.11.3"
+  ESPHOME_VERSION: "2026.12.2"
 
 # A newer push to the same ref cancels the older run. That stays on for dev
 # too: a merge that lands within a few minutes of the last one leaves the
@@ -92,137 +92,45 @@ jobs:
       # The override label on a promotion PR.
       pull-requests: read
     steps:
-      # The head branch's name stays in the merge commit for good, and this
-      # repo is public, so a branch is named after the change, not a ticket in
-      # a private tracker.
-      - name: Branch names say what the change is
-        if: github.event_name == 'pull_request'
-        env:
-          HEAD_REF: ${{ github.head_ref }}
-        run: |
-          ticket='(^|[/_.-])card-[0-9]'
-          for b in card-123-ha-log-noise fix/card-7 Card-12 fix/CARD-7-gzip; do
-            grep -qiE "$ticket" <<< "$b" || { echo "::error::The ticket pattern misses $b"; exit 1; }
-          done
-          for b in dev espn-gzip scorecard-2x power-cut-boot Scorecard-2x; do
-            grep -qiE "$ticket" <<< "$b" && { echo "::error::The ticket pattern wrongly takes $b"; exit 1; }
-          done
-          if grep -qiE "$ticket" <<< "$HEAD_REF"; then
-            echo "::error::The branch $HEAD_REF names a ticket. Push the change to a branch named after it, like espn-gzip, and open the PR from there."
-            exit 1
-          fi
-      - name: PRs into beta come from dev
-        if: github.event_name == 'pull_request' && github.base_ref == 'beta'
-        env:
-          HEAD_REF: ${{ github.head_ref }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-        run: |
-          if [ "$HEAD_REF" != "dev" ] || [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
-            echo "::error::beta only takes PRs from dev (this one is from $HEAD_REPO:$HEAD_REF). Target dev instead."
-            exit 1
-          fi
-      - name: PRs into main come from beta
-        if: github.event_name == 'pull_request' && github.base_ref == 'main'
-        env:
-          HEAD_REF: ${{ github.head_ref }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-        run: |
-          if [ "$HEAD_REF" != "beta" ] || [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
-            echo "::error::main only takes PRs from beta (this one is from $HEAD_REPO:$HEAD_REF). Target beta instead."
-            exit 1
-          fi
-      # Customers run main, so main and release tags build only on a final
-      # ESPHome release, like 2026.10.0. The maintainer's esphome-beta-ok
-      # label lets one promotion PR through, and the tag on its merge. Labels
-      # come from the API, not the event, so re-running this job after adding
-      # the label sees it.
-      - name: main builds on a final ESPHome
-        if: (github.event_name == 'pull_request' && github.base_ref == 'main') || startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          set -euo pipefail
-          final='^[0-9]+\.[0-9]+\.[0-9]+$'
-          # Check the pattern itself first, so an edit can't quietly weaken it.
-          for v in 2026.10.0 2026.9.12; do
-            grep -qE "$final" <<< "$v" || { echo "::error::The final-release pattern misses $v"; exit 1; }
-          done
-          for v in 2026.10.0b3 2026.10.0-dev beta latest dev; do
-            grep -qE "$final" <<< "$v" && { echo "::error::The final-release pattern wrongly takes $v"; exit 1; }
-          done
-          if grep -qE "$final" <<< "$ESPHOME_VERSION"; then
-            echo "ESPHome $ESPHOME_VERSION is a final release."
-            exit 0
-          fi
-          if [ -n "$PR" ]; then
-            prs=$PR
-          else
-            # A tag: the promotion PR that merged this commit into main.
-            prs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
-                    --jq '.[] | select(.base.ref == "main" and .merged_at != null) | .number')
-          fi
-          for n in $prs; do
-            ok=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$n" --jq '.labels[] | select(.name == "esphome-beta-ok") | .name')
-            if [ -n "$ok" ]; then
-              echo "::warning::ESPHome $ESPHOME_VERSION is a beta. Building it for main anyway: PR #$n has the esphome-beta-ok label."
-              exit 0
-            fi
-          done
-          echo "::error file=.github/workflows/build.yml::ESPHOME_VERSION is $ESPHOME_VERSION, a beta. main and release tags build only on a final ESPHome release: move the pin to a final release on dev, then promote again. To ship this beta anyway, the maintainer adds the esphome-beta-ok label to the promotion PR and re-runs this job."
-          exit 1
       - uses: actions/checkout@v7
         with:
-          # Tags need history for the main check. The quotes matter: a bare 0
-          # is falsy and would fall through to 1.
-          fetch-depth: ${{ startsWith(github.ref, 'refs/tags/v') && '0' || '1' }}
-      # The repo is public. Handoffs, session notes, plans, reviews and specs
-      # are kept privately and must never land here, even by accident.
-      - name: No private notes
-        run: |
-          pattern='(^|/)([^/]*HANDOFF[^/]*|[^/]*SESSION[^/]*|CLAUDE\.local)\.md$|(^|/)(plans|reviews|specs|notes)/|^docs/superpowers/'
-          # Check the pattern itself first, so an edit can't quietly weaken it.
-          for f in firmware-HANDOFF.md HANDOFF.md SESSION-2026-10-14.md CLAUDE.local.md \
-                   firmware/CLAUDE.local.md plans/x.md reviews/x.md specs/x.md notes/x.md \
-                   docs/plans/x.md docs/superpowers/x.md handoff.md pcb-Handoff.md session-notes.md \
-                   claude.local.md Plans/x.md docs/Reviews/x.md; do
-            grep -qiE "$pattern" <<< "$f" || { echo "::error::The private-notes pattern misses $f"; exit 1; }
-          done
-          for f in CLAUDE.md README.md docs/release-notes.md firmware/plans.yaml specs.md; do
-            grep -qiE "$pattern" <<< "$f" && { echo "::error::The private-notes pattern wrongly catches $f"; exit 1; }
-          done
-          found=$(git ls-files | grep -iE "$pattern" || true)
-          if [ -n "$found" ]; then
-            echo "$found" | while read -r f; do echo "::error file=$f::Private notes don't belong in this public repo. Remove the file."; done
-            exit 1
-          fi
-      # Showing is for screens (the Scoreboard, Clock, Effects, the Smart
-      # board, Flights, Weather). A sport or an event is followed under
-      # Favorites or Live games and drawn by the Scoreboard, so a PR that adds
-      # a Showing option waits for the repo owner's showing-ok label
-      # (scripts/showing_check.py). Labels come from the API, so re-running
-      # this job after adding the label sees it.
-      - name: Showing gets the owner's OK
-        if: github.event_name == 'pull_request' && github.base_ref == 'dev'
+          # Tags need history for the main check; the PR rules compare the
+          # merge with the base it was made from, one commit back. The quotes
+          # matter: a bare 0 is falsy and would fall through to 2.
+          fetch-depth: ${{ startsWith(github.ref, 'refs/tags/v') && '0' || '2' }}
+      # The rules are in scripts/pr_check.py, which also runs before a PR is
+      # opened. Labels (esphome-beta-ok, showing-ok) come from the API, not the
+      # event, so re-running this job after adding one sees it.
+      - name: Pull request rules
+        if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
           set -euo pipefail
-          python3 scripts/showing_check.py --selftest
-          git fetch --no-tags --depth=1 origin "$BASE_REF"
-          if added=$(python3 scripts/showing_check.py FETCH_HEAD); then
-            echo "$added"
-            exit 0
-          fi
-          ok=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.labels[] | select(.name == "showing-ok") | .name')
-          if [ -n "$ok" ]; then
-            echo "::warning::$added. Taken: the PR has the showing-ok label."
-            exit 0
-          fi
-          echo "::error file=CLAUDE.md::$added. Showing is for screens; a sport or an event goes under Favorites or Live games and the Scoreboard draws it. If this one belongs in Showing, the repo owner adds the showing-ok label and re-runs this job."
-          exit 1
+          LABELS=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '[.labels[].name] | join("|")')
+          export LABELS
+          python3 scripts/pr_check.py branch-name promotion private-notes esphome-final showing \
+            --base HEAD^1 --base-name="$BASE_REF" --head-name="$HEAD_REF"
+      - name: No private notes
+        if: github.event_name != 'pull_request'
+        run: python3 scripts/pr_check.py private-notes --base HEAD
+      # Customers run main, so a release tag builds only on a final ESPHome,
+      # unless the promotion PR that merged this commit into main has the
+      # esphome-beta-ok label.
+      - name: The tag builds on a final ESPHome
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          LABELS=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq '[.[] | select(.base.ref == "main" and .merged_at != null) | .labels[].name] | join("|")')
+          export LABELS
+          python3 scripts/pr_check.py esphome-final --base HEAD --base-name main
       # On main's own line of commits (its merges), not just reachable from
       # it: every dev and beta commit is an ancestor of main once promoted.
       - name: Release tags are on main
@@ -241,38 +149,26 @@ jobs:
     # waiting.
     name: What changed
     runs-on: ubuntu-latest
-    permissions:
-      pull-requests: read
     outputs:
       firmware: ${{ steps.files.outputs.firmware }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
       - id: files
         env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          docs='^docs/|^[^/]+\.md$'
-          # Check the pattern itself first, so an edit can't quietly widen it.
-          for f in docs/wiki/x.md docs/site/index.html README.md CHANGELOG.md; do
-            grep -qE "$docs" <<< "$f" || { echo "::error::The docs pattern misses $f"; exit 1; }
-          done
-          for f in firmware/gameday.yaml firmware/web/app.js components/gameday/x.h .github/workflows/build.yml scripts/x.py firmware/README.md; do
-            grep -qE "$docs" <<< "$f" && { echo "::error::The docs pattern wrongly takes $f"; exit 1; }
-          done
-          if [ "$GITHUB_EVENT_NAME" != pull_request ] || [ "$GITHUB_BASE_REF" != dev ]; then
-            echo "firmware=true" >> "$GITHUB_OUTPUT"
-            exit 0
+          docs_only=false
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            docs_only=$(python3 scripts/pr_check.py --docs-only --base HEAD^1 --base-name="$BASE_REF")
           fi
-          # A renamed file counts at its old path too, so moving firmware
-          # into docs/ isn't docs only.
-          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)')
-          if grep -qvE "$docs" <<< "$files"; then
-            echo "firmware=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Docs only, so the firmware builds are skipped:"
-            echo "$files"
+          echo "Docs only: $docs_only"
+          if [ "$docs_only" = true ]; then
             echo "firmware=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "firmware=true" >> "$GITHUB_OUTPUT"
           fi
 
   build:
@@ -337,10 +233,12 @@ jobs:
       - name: buildkit from a mirror, pinned
         if: needs.changes.outputs.firmware == 'true'
         uses: ./.github/actions/docker-hub-mirror
+      # Compiles what panels install, so it's pinned to a commit: a tag can be
+      # moved to other code. Dependabot (.github/dependabot.yml) opens the bumps.
       - name: Build firmware
         if: needs.changes.outputs.firmware == 'true'
         id: esphome
-        uses: esphome/build-action@v7
+        uses: esphome/build-action@1ea591a88df2ba3f54cdb205620eefea29400d2e # v8.2.0
         with:
           yaml-file: ${{ steps.yaml.outputs.file }}
           version: ${{ env.ESPHOME_VERSION }}
@@ -600,7 +498,7 @@ jobs:
         uses: ./.github/actions/docker-hub-mirror
       - name: Build firmware
         id: esphome
-        uses: esphome/build-action@v7
+        uses: esphome/build-action@1ea591a88df2ba3f54cdb205620eefea29400d2e # v8.2.0
         with:
           yaml-file: ${{ matrix.yaml }}
           version: ${{ env.ESPHOME_VERSION }}
@@ -716,14 +614,19 @@ jobs:
           python3 scripts/burnin_monitor.py --selftest
           python3 scripts/improv_scan.py --selftest
           python3 scripts/crash_report.py --selftest
+          bash scripts/check_site_firmware.sh --selftest
           python3 scripts/site_seo.py --selftest
           python3 scripts/beta_version.py --selftest
           python3 scripts/newest_release.py --selftest
+          python3 scripts/discord_post.py --selftest
           bash scripts/add_beta_channel.sh --selftest
+          bash scripts/check_live_site.sh --selftest
           python3 scripts/changelog_check.py --selftest
           python3 scripts/showing_check.py --selftest
           python3 scripts/promote.py --selftest
           python3 scripts/not_tested_check.py --selftest
+          python3 scripts/docs_coverage.py --selftest
+          python3 scripts/pr_check.py --selftest
           python3 scripts/restore_sync_lint.py --selftest
           python3 scripts/saved_size_lint.py --selftest
           python3 scripts/sdkconfig_check.py --selftest
@@ -731,6 +634,8 @@ jobs:
           python3 scripts/psram_gap_check.py --selftest
           python3 scripts/entity_fixture.py --selftest
           python3 scripts/build_home_teams.py --selftest
+          python3 scripts/build_web.py --selftest
+          python3 scripts/switch_leagues.py --selftest
           python3 scripts/osm_golf_course.py --selftest
           python3 scripts/espn_fixture_trim.py --selftest
           python3 scripts/build_f1_circuits.py --selftest
@@ -789,31 +694,37 @@ jobs:
             echo "::error::firmware/web/bundle.js or bundle-demo.js is out of date or missing. Run python scripts/build_web.py and commit both."
             exit 1
           fi
-      - uses: actions/setup-node@v7
+      - &node
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: tests/web/package-lock.json
-      - run: npm ci
+      - &node-packages
+        run: npm ci
       # The browser comes from Playwright's download host and its system
       # libraries from Ubuntu's apt mirrors, and a DNS blip on the runner
       # failed whole runs at that step. So the browser is cached per
       # Playwright version, downloads are retried, and apt runs only when a
       # library is missing (the runner image normally has them all).
-      - name: Playwright version
+      - &playwright-version
+        name: Playwright version
         id: playwright
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-      - name: Chromium from the cache
+      - &chromium-cache
+        name: Chromium from the cache
         id: chromium-cache
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
-      - name: Download Chromium
+      - &chromium
+        name: Download Chromium
         if: steps.chromium-cache.outputs.cache-hit != 'true'
         # Headless runs use only the headless shell, so skip full Chromium.
         run: ../../scripts/retry.sh npx playwright install --only-shell chromium
-      - name: Chromium's system libraries
+      - &chromium-libraries
+        name: Chromium's system libraries
         run: |
           # Playwright checks the same way at launch: ldd on the browser and
           # its .so files.
@@ -831,11 +742,111 @@ jobs:
           ../../scripts/retry.sh npx playwright install-deps chromium
       - run: npm test
 
+  # The same firmware and tests with every league on, the ones an owner build
+  # leaves out included (components/gameday/league_switches.h), so a league
+  # that is off can't break unseen. Nothing waits for these three jobs, and
+  # none leaves an artifact: this firmware never reaches a panel's update.
+  every-league-build:
+    name: Build waveshare, every league on
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - &every-league
+        name: Every league on
+        working-directory: .
+        run: python3 scripts/switch_leagues.py all
+      - name: External components from the last build
+        uses: actions/cache/restore@v6
+        with:
+          path: firmware/.esphome/external_components
+          key: esphome-components-${{ env.ESPHOME_VERSION }}-${{ hashFiles('firmware/**/*.yaml') }}
+          restore-keys: esphome-components-${{ env.ESPHOME_VERSION }}-
+      - name: buildkit from a mirror, pinned
+        uses: ./.github/actions/docker-hub-mirror
+      - name: Build firmware
+        id: esphome
+        uses: esphome/build-action@1ea591a88df2ba3f54cdb205620eefea29400d2e # v8.2.0
+        with:
+          yaml-file: firmware/gameday-waveshare.yaml
+          version: ${{ env.ESPHOME_VERSION }}
+      # Not held to the budget, which is for what owners get.
+      - name: Flash and static RAM
+        env:
+          BUILD: ${{ steps.esphome.outputs.name }}
+        run: |
+          python3 scripts/size_budget.py firmware "$BUILD" waveshare every-league.json
+          { echo "Every league on, waveshare:"; echo '```json'; cat every-league.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  every-league-host-tests:
+    name: Parser tests, every league on
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - *every-league
+      - run: |
+          make -j"$(nproc)" --output-sync=line -C tests programs
+          make -C tests
+      - name: Device page mock matches the firmware's set table
+        run: python3 tests/web/mock_device.py --selftest
+
+  every-league-web-tests:
+    name: Device page tests, every league on
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tests/web
+    steps:
+      - uses: actions/checkout@v7
+      - *every-league
+      - *node
+      - *node-packages
+      - *playwright-version
+      - *chromium-cache
+      - *chromium
+      - *chromium-libraries
+      - run: npm test
+
+  rehearse-release:
+    # Runs publish below, the Site workflow and Discord's release post on this
+    # run's firmware, with nothing published: gh, curl and the deploy are
+    # stand-ins (scripts/rehearse_release.py). Otherwise the first try of a
+    # change to them, their scripts or build-action is on release day. It has
+    # no token to publish with, and no other job waits for it.
+    name: Release rehearsal
+    needs: [build, changes]
+    if: needs.changes.outputs.firmware == 'true' && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: firmware-*
+          path: /tmp/firmware
+          merge-multiple: true
+      - run: python3 scripts/rehearse_release.py /tmp/firmware
+
   publish:
     name: Publish flasher and release
     needs: [build, host-tests, web-tests, notes]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    # site.yml's group: one deploy of the site at a time. A Site run beside
+    # this job reads the release before as the latest one, since this one is
+    # created after the deploy, and could put it back on the site. queue: max
+    # keeps a waiting release from being canceled by the next Site run.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
       pages: write
@@ -903,8 +914,13 @@ jobs:
           # docs/site/.well-known has to reach the site; v4 and later drop
           # dotfiles unless asked.
           include-hidden-files: true
+          # A name per attempt: a rerun finds the one before still there, and
+          # deploy-pages refuses two with one name.
+          name: github-pages-${{ github.run_attempt }}
       - id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
       - name: Create the release with notes and binaries
         env:
           GH_TOKEN: ${{ github.token }}
@@ -944,10 +960,15 @@ jobs:
           } > release/body.md
           gh release create "$GITHUB_REF_NAME" $ASSETS --title "$GITHUB_REF_NAME" --notes-file release/body.md || \
           { gh release upload "$GITHUB_REF_NAME" $ASSETS --clobber; gh release edit "$GITHUB_REF_NAME" --notes-file release/body.md; }
+      # After the release is created, so a slow CDN doesn't hold it back. When
+      # this or the step after it fails, run the failed job again: it deploys
+      # the site again, and Discord hears of a release once its Build passes.
+      - name: The site serves this release
+        run: bash scripts/check_live_site.sh site
       - name: The site has the Follow beta channel
         if: steps.beta.outputs.missing != ''
         env:
           MISSING: ${{ steps.beta.outputs.missing }}
         run: |
-          echo "::error::The release is out, but its site has no Follow beta channel, because $MISSING. Panels with Follow beta on find no update until the site is deployed again: run the Site workflow on main."
+          echo "::error::The release is out, but its site has no Follow beta channel, because $MISSING. Panels with Follow beta on find no update until the site is deployed again: run this job again."
           exit 1

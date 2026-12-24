@@ -24,6 +24,7 @@ Picking a mode from Home Assistant counts as setting the panel up, the same as t
 | **Mode** | Favorite teams or Live games. A panel on one of the older football-only live modes shows Live games. |
 | The panel's light | The panel on or off, and its brightness. It has the panel's own name, like **Game Day Scoreboard 2f6a70**. See [The panel's light](#the-panels-light). |
 | **Scroll Speed** | The ticker speed, 1 to 20. See [Ticker speed](/using/ticker/#ticker-speed). |
+| **TV delay**, **My TV just showed it** | Hold the scores back to match a TV that runs behind, 0 to 90 seconds, and the button that finds the number from the newest play. See [Sync with my TV](/using/modes/#sync-with-my-tv). |
 | **Select Page** | The page the panel shows, one of the pages under **Showing** on the device page: **Clock**, **Scoreboard**, **Effects**, **Smart board**, **Flights** or **Weather**, with **Page Next** and **Page Previous** buttons. |
 | **Game Status** | The game in one line: the matchup, whether it's upcoming, live or final, and the score. |
 | **Last Play** | ESPN's latest play. A very long one is cut short, since Home Assistant keeps 255 characters. |
@@ -77,7 +78,7 @@ The panel sends Home Assistant an event every time either side scores in the gam
 | `points` | The points since the panel's last check. In basketball that can be more than one basket. |
 | `team_score`, `opponent_score` | The score now, the scoring team's first. |
 | `sport` | `football`, `baseball`, `basketball`, `hockey`, `soccer` or `volleyball`. |
-| `my_team` | `true` when your team scored. Always `false` in Live games, where neither side is yours. |
+| `my_team` | `true` when your team scored. When two of your favorites play each other, either one is. Always `false` in Live games, where neither side is yours. |
 
 `esphome.gameday_final` carries `team` and `opponent` (the left and right sides of the board), both scores, `result` (`win`, `loss` or `draw` for `team`), `winner` (empty on a draw), `sport` and `my_team` (`true` when `team` is your team).
 
@@ -149,3 +150,5 @@ If you want room lighting to celebrate with the score, the separate [gameday-mat
 ## On your network
 
 The panel treats your home network as trusted: Home Assistant, the app and the device page all connect without a password. Anyone on your Wi-Fi can change its settings. Don't expose it to the internet.
+
+A website open in your browser isn't trusted: the panel refuses a change sent from another site's page, and answers only to [its own addresses](/using/wifi/#a-name-from-your-router).

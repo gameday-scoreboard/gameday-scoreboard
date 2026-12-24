@@ -111,6 +111,17 @@ esp32:
       # the settings partition, which cost about 2.6 KB of internal RAM with
       # four kept; in PSRAM the settings' own index moves out too.
       CONFIG_NVS_ALLOCATE_CACHE_IN_SPIRAM: y
+      # Keeps settings in the NVS format older releases read. ESPHome 2026.12
+      # (esphome#22127, esp32/preferences.cpp) saves each setting of 8 bytes
+      # or less as an integer the first time it changes, and a release built
+      # on ESPHome 2026.11 or earlier reads only blobs: on the 12/21 bench a
+      # panel taken back to v2026.12.1 lost the settings changed on the new
+      # build, and kept a stale copy for the next update. ESPHome stays on
+      # blobs when NVS keeps its legacy duplicate key mode, which only matters
+      # when one key is written with two types; this firmware writes each of
+      # its keys with one type. The panel size's old keys (panel_shape.h),
+      # kept for older releases, rely on this too.
+      CONFIG_NVS_LEGACY_DUP_KEYS_COMPATIBILITY: y
       # Wi-Fi code in flash instead of internal RAM. These two keep the
       # driver's hot paths in IRAM for peak throughput, which a panel reading
       # a few KB at a time never needs; on the ESP32-S3 IRAM is the same
@@ -254,8 +265,11 @@ esphome:
             // page comes back after Scoreboard is picked again.
             id(gameday_ctl).set_sport_show(
                 [](uint8_t sport) {
-                  lvgl::LvPageType *const pages[] = {id(gameday_live), id(gd_f1_page), id(gd_golfp_page), id(gd_ufc_page)};
-                  lvgl::LvPageType *const p = pages[sport < 4 ? sport : 0];
+                  // Two or four games at once share the UFC page's canvas
+                  // (games_page.cpp): the two are never up together.
+                  lvgl::LvPageType *const pages[] = {id(gameday_live), id(gd_f1_page), id(gd_golfp_page), id(gd_ufc_page),
+                                                     id(gd_ufc_page)};
+                  lvgl::LvPageType *const p = pages[sport < 5 ? sport : 0];
                   p->get_parent()->show_page(p->index, LV_SCREEN_LOAD_ANIM_NONE, 0);
                 },
                 []() { return lv_screen_active() == id(gameday_live)->obj; });
@@ -275,7 +289,9 @@ external_components:
     # last crash's backtrace in flash. storage mounts the Waveshare map's
     # storage area (controllers/waveshare.yaml).
     components: [gameday, panel_layout, improv_ble, saved_networks, crash_report, storage]
-  - source: github://pavlov-net/lvgl-page-manager@v0.3.0
+  # v0.3.0. Pinned to a commit, like hub75_studio_ref above: a tag can be
+  # moved, and ESPHome builds whatever it then points at.
+  - source: github://pavlov-net/lvgl-page-manager@2f202e6069ba0fb8f9acf0ab6885492e7c3096d8
     components: [lvgl_page_manager]
 
 packages:
@@ -855,6 +871,9 @@ gameday:
           id(gameday_ctl).walk_draw(logo, id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(),
                                     id(spleen_16)->get_lv_font(), id(spleen_32)->get_lv_font(),
                                     id(gd_logo_blank), id(qc_active));
+        // Sync with my TV's delay, for Home Assistant's number (tv_delay.cpp)
+        if (x == "tv_delay")
+          id(gd_tv_delay).publish_state(id(gameday_ctl).tv_delay());
         // Good night, before the night schedule turns the screen off (night_screen.cpp)
         if (x == "night_bye")
           id(gameday_ctl).night_bye_draw(id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(), id(spleen_16)->get_lv_font(),
@@ -1091,6 +1110,7 @@ gameday:
         celeb_alt: !lambda 'return (int) x.celeb_alt;'
         celeb_line2: !lambda 'return x.celeb_line2;'
         celeb_ms: !lambda 'return (int) x.celeb_ms;'
+        celeb_sweep: !lambda 'return (int) x.celeb_sweep;'
         sport: !lambda 'return (int) x.sport;'
         situation: !lambda 'return x.situation;'
         outs: !lambda 'return x.outs;'
@@ -1249,8 +1269,29 @@ number:
     entity_category: config
     set_action:
       - lambda: 'id(gameday_ctl).sync_soon();'
+  # Sync with my TV (components/gameday/tv_delay.h): the board's game this
+  # many seconds late, for a stream that runs behind. The component keeps it
+  # and publishes it from on_action above.
+  - platform: template
+    name: "TV delay"
+    id: gd_tv_delay
+    icon: "mdi:television-play"
+    min_value: 0
+    max_value: 90
+    step: 1
+    unit_of_measurement: "s"
+    entity_category: config
+    update_interval: never
+    set_action:
+      - lambda: 'id(gameday_ctl).set_tv_delay((int) x);'
 
 button:
+  - platform: template
+    name: "My TV just showed it"
+    id: gd_tv_sync
+    icon: "mdi:television-shimmer"
+    on_press:
+      - lambda: 'id(gameday_ctl).tv_sync();'
   - platform: template
     name: "Check for Updates"
     id: gd_check_update
@@ -1280,6 +1321,8 @@ button:
           id(gd_networks).start_setup();
       - delay: 500ms
       - lambda: |-
+          // Lit for setup, even if After the game had the panel off
+          gameday::GamedayComponent::forget_dark();
           App.safe_reboot();
   # ESPHome's factory_reset button, plus the storage area's files, the
   # picture library, which aren't in NVS (components/storage). It keeps one
@@ -1295,6 +1338,8 @@ button:
     entity_category: config
     on_press:
       - lambda: |-
+          // Lit for setup, as after Reset Wi-Fi. factory_reset() restarts.
+          gameday::GamedayComponent::forget_dark();
           id(gd_panels).factory_reset();
 
 text_sensor:

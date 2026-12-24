@@ -14,6 +14,7 @@ You need the panel's address. Any of these works:
 - Its name on your network, `gameday-xxxxxx.local`, with your panel's six characters, like `gameday-2f6a70.local`. The **Name** row under **Panel** on the device page's Device tab shows it.
 - Its IP address, like `192.168.1.63`, from the **Address** row in the same place, or your router's list of devices.
 - Hold the button on top of the panel for about 1.5 seconds and the screen shows both.
+- A name of one word that you gave it in your router, like `scoreboard`. The panel refuses a name with a dot in it, other than its own `.local` one (see [A name from your router](/using/wifi/#a-name-from-your-router)).
 
 Some phones and Windows computers don't open `.local` names. If a command answers that it can't find the host, use the IP address. The examples below use `PANEL-IP`: put your panel's name or IP address in its place.
 
@@ -63,6 +64,8 @@ curl -X POST -d "" "http://PANEL-IP/gameday/set?panels=2x2"
 | `404`, `{"error":"unknown route"}` | The request went as a GET, which is what a browser's address bar sends, or the address has a typo. `/gameday/set` and `/gameday/action` only take a POST. | Use one of the commands above. Check the spelling after `/gameday/`. |
 | `400`, `{"error":"nothing to set"}` | The request named no key `/gameday/set` knows, like a misspelled key or one from the settings backup that isn't a set key. | Check the key against [the list below](#settings-gamedayset). |
 | `200`, `{"ok":true}`, but nothing changed | The key was right and its value wasn't: a word the panel doesn't have, a team it doesn't know or a number that isn't a whole number. The panel skips that one key and applies the rest. | Read the setting back from `/gameday/state` to see whether it took. |
+| `403`, `This panel doesn't answer to that name` | The address is a name with a dot in it that isn't the panel's own, like `scoreboard.lan`. | Use the panel's IP address or its `gameday-xxxxxx.local` name. |
+| `403` with no message, or `not from this network` | The request came from a web page that isn't the panel's own. | Send it from a script, a command or the device page. |
 | `Could not resolve host`, or another error saying the name wasn't found | The computer can't find `gameday-xxxxxx.local`. | Use the panel's IP address. |
 | The command waits, then times out | The panel isn't on, isn't on your network, or the IP address changed. | Open the device page in a browser at the same address. If that fails too, see [Wi-Fi](/using/wifi/). |
 
@@ -112,6 +115,8 @@ How it reads a request:
 | `favs` | Teams in order, like `nfl:6,ncaa:251` | Your favorites, up to 16. An empty value clears them. |
 | `live` | Leagues, like `nfl,nba`, or empty | The Live games league chips. Empty goes back to automatic, the leagues of your favorites. |
 | `livesp` | Any of `f1`, `golf`, `ufc`, or empty | The F1, Golf and UFC chips in Live games. |
+| `games` | `1`, `2` or `4` | **How many games** under **Games on screen**. Anything else is refused, and a single 64x64 panel shows one game whatever it says. |
+| `gameslook` | `0` to `2` | **Look** under **Games on screen**: `0` Hot seat, `1` Color wall, `2` Every field. Anything else is refused. |
 | `lists` | Playlists, like `Football=nfl:6,ncaa:251;Hoops=nba:6` | Your playlists, all of them: one left out is deleted. See below. |
 | `list` | `0` to `16` | The playlist Favorite teams plays, counting from 1. `0` plays every favorite. |
 | `sport` | `football`, `baseball`, `basketball`, `hockey`, `soccer`, `volleyball`, `golf` or `none` | Plays one sport's row under **Playing**. `none` stops it. |
@@ -129,6 +134,10 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 | --- | --- | --- |
 | `lockon` | Minutes, `5` to `120` | **Take over**: how long before the start a favorite's game takes the panel. |
 | `release` | Seconds, `30` to `3600` | **After the final**: how long a favorite's final stays up. |
+| `tv_delay` | Seconds, `0` to `90` | [Sync with my TV](/using/modes/#sync-with-my-tv): how long the game on the board is held back. `0` is off. |
+| `tv_sync` | `1` or `0` | `1` is **My TV just showed it**: finds `tv_delay` from the newest play the panel read. `0` cancels a wait or a question. See below. |
+| `tv_pick` | `0` to `15`, or `-1` | Which play in the list your TV showed, or `-1` if it isn't there yet. |
+| `tv_reject` | `1` | Wrong play: undoes the match and lists the plays to choose from. |
 | `collide` | `1` alternate, `0` stick with the higher team | **Two games at once**. |
 | `rotate` | Minutes, `1` to `30` | **Switch every**, in minutes. |
 | `rotsec` | Seconds, `5` to `1800` | **Switch every**, in seconds: 5, 10, 15, 30 and 45, then whole minutes. Other numbers go to the nearest step. |
@@ -137,6 +146,34 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 | `banner` | `1` or `0` | **Score banner**. |
 | `best` | `1` or `0` | **Pick the best game**. |
 | `favtake` | `1` or `0` | **Favorites take over**. |
+| `teamup` | `off`, `split` or `same` | [Team up](/using/team-up/): the panels here split the live games, or only celebrate together. The state's `team` lists the other panels heard, each with its `name` and `game`. |
+| `teamask` | `0` or `1` | `0` says the owner answered the one-time offer of [Team up](/using/team-up/), and `1` offers it again. The state's `teamask` is `true` until somebody has answered. |
+| `teamword` | Up to 32 letters, numbers and signs, or empty | Team up's **Team word**. The panel never shows it back; the state's `teamword_set` says whether one is set. |
+
+Send `tv_sync=1` right after any play on your TV, then read the state's `tv_sync`. Its `result` is one of these:
+
+| `result` | What it means |
+| --- | --- |
+| `idle` | Not used since the panel started, or canceled. |
+| `set` | `tv_delay` is now the seconds since the panel read its newest play, and `matched` is that play. If your TV showed another one, send `tv_reject=1`. |
+| `pick` | After `tv_reject=1`. `tv_delay` is back to what it was, and `scores` lists the plays from the 90 seconds before, newest first. Send `tv_pick=0` for the first, `tv_pick=1` for the second, or `tv_pick=-1` if your TV's play isn't there yet. The question closes after five minutes. |
+| `waiting` | No play to go by yet. New plays are added to the end of `scores` as the panel reads them, up to 90 seconds from `tap`. Send its place in the list as `tv_pick` when your TV's play shows up, `0` for the first. |
+| `ahead` | The play you picked reached the panel `ahead_s` seconds after you sent `tv_sync=1`, so your TV is ahead of the panel. `tv_delay` is `0`, since a delay can't help. |
+| `none` | No play picked in 90 seconds, or no live game on the board. `tv_delay` is as it was. |
+
+Each play has:
+
+| Key | What it is |
+| --- | --- |
+| `kind` | `play`, `score`, or `period` for halftime, the end of a period and the final. |
+| `text` | The play in up to 48 characters, like `D.Prescott pass short right to C.Lamb`. |
+| `ago` | Seconds from the panel's read of it to `tv_sync=1`, below 0 for one that came after. |
+| `away`, `home` | The score after it. |
+| `clock` | The game clock, like `8:42 2nd`. Empty when `text` says it. |
+| `down` | Football plays: the down and the ball after it, like `1st & 10 at NYG 34`. |
+| `team` | A score: who scored. |
+
+Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv_sync=1`, and `at` is when the result came, both in seconds since 1970.
 
 ### On the board
 
@@ -308,6 +345,20 @@ The four slots are `/gameday/picture`: `GET ?slot=1` to `4` downloads one, a `PO
 ## The screen: `/gameday/screen`
 
 `GET /gameday/screen` is the picture on the screen right now, the one the device page draws on its board, marked **Live from your panel** (see [The live board](/using/device-page/#the-live-board)). It's raw pixels, 2 bytes each (RGB565, little-endian), row by row, with the size in the `X-Frame-Size` header, like `128x64`. While the screen is dark (**Panel on** off, or the night schedule's screen off) it answers `{"drawn":"dark"}` instead, and while **Effects** is up `{"drawn":"effects"}`, and the first request after a while can answer `409` while the panel starts copying. Ask again a second later.
+
+## Your panels: `/gameday/panels`
+
+`GET /gameday/panels` is what the device page's list of [your panels](/using/device-page/#your-panels) reads. `me` is this panel: its `name`, `nick`, `ip`, firmware `version`, the `update` waiting (empty for none), the `page` under **Showing**, the game in one `line`, its size as `w` and `h`, `on` for **Panel on**, `dark` when nothing is on the screen, and `teamup` and `teamask` as in the state. `panels` lists the other Game Day panels it has heard from, each with its `name`, `ip` and `age`, the seconds since it last answered.
+
+```sh
+curl "http://PANEL-IP/gameday/panels"
+```
+
+Asking is what makes the panel look for the others, so the first answer can be short: ask again a few seconds later while `looking` is `true`. Add `?me=1` to read `me` without starting a search.
+
+`POST /gameday/panels?on=0` turns the panel off and `on=1` turns it on. `teamup=split`, `same` or `off` sets **Team up**, and `teamask=0` ends its offer.
+
+A web page on another panel, or anywhere else on your home network, can use this address and `/gameday/screen`. The panel answers `403` to pages from the internet, and to other pages for every other address here.
 
 ## Previews from the apps: `/gameday/preview`
 

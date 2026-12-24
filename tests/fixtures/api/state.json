@@ -14,6 +14,37 @@
   "rotsec": 60,
   "lockon": 15,
   "release": 30,
+  "tv_delay": 22,
+  "tv_sync": {
+    "result": "ahead",
+    "tap": 1766359990,
+    "at": 1766360000,
+    "away": "MTL",
+    "home": "DAL",
+    "scores": [
+      {
+        "away": 7,
+        "home": 14,
+        "ago": -4,
+        "kind": "score",
+        "text": "D.Prescott pass deep right to C.Lamb",
+        "clock": "8:42 2nd",
+        "down": "",
+        "team": "DAL"
+      }
+    ],
+    "matched": {
+      "away": 7,
+      "home": 14,
+      "ago": -4,
+      "kind": "score",
+      "text": "D.Prescott pass deep right to C.Lamb",
+      "clock": "8:42 2nd",
+      "down": "",
+      "team": "DAL"
+    },
+    "ahead_s": 4
+  },
   "collide": 0,
   "favs": [
     {
@@ -120,6 +151,8 @@
   "favtake": true,
   "live": ["nfl", "ncaa", "mlb", "mls", "epl", "nwsl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"],
   "livesp": "",
+  "games": 1,
+  "gameslook": 0,
   "live_auto": true,
   "live_only": "",
   "tz": 1,
@@ -136,6 +169,15 @@
   "field": true,
   "winbar": true,
   "records": "breaks",
+  "teamup": "split",
+  "teamword_set": false,
+  "teamask": false,
+  "team": [
+    {
+      "name": "Garage",
+      "game": "DAL vs PHI"
+    }
+  ],
   "spark": true,
   "opp": true,
   "celebrate": 2,
@@ -215,6 +257,8 @@
     "code": 3,
     "cond": "Cloudy",
     "night": false,
+    "src": "nws",
+    "nws": 200,
     "days": [
       {"d": "Thu", "hi": 80, "lo": 66, "code": 61},
       {"d": "Fri", "hi": 75, "lo": 67, "code": 2}

@@ -27,7 +27,8 @@ people; this file is the short version.
 - `components/saved_networks`: the up-to-five Wi-Fi networks the panel
   remembers (ESPHome keeps one), handed to the Wi-Fi component at boot.
 - `firmware/pages`: the LVGL pages drawn on the panel.
-- `firmware/web`: the device page. `bundle.js` is generated from `app.js`
+- `firmware/web`: the device page. `bundle.js` is generated from `app.js`,
+  `panels.js` (finds the other panels on the network, for the page to list)
   and `app.css`.
 - `docs/site`: the installer and support site. Every page needs its own
   title, description, canonical link and share tags;
@@ -49,7 +50,7 @@ people; this file is the short version.
 
 ## Build and test
 
-- ESPHome 2026.11.3, the version CI pins (`ESPHOME_VERSION` in
+- ESPHome 2026.12.2, the version CI pins (`ESPHOME_VERSION` in
   `.github/workflows/build.yml`). Use `esphome compile
   firmware/gameday-waveshare.yaml` (and gameday.yaml) to check a change;
   `esphome config` misses C++ errors.
@@ -112,12 +113,17 @@ people; this file is the short version.
   resets the release block when a release is cut; CI checks that the new
   tag is a later release tag and that the baseline matches what its Build
   run measured.
+- Release rehearsal: `python3 scripts/rehearse_release.py` runs the steps of
+  `build.yml`'s publish job, `site.yml` and `discord.yml`'s release post with
+  nothing published. CI's "Release rehearsal" job does it on each PR's own
+  firmware. A new action or `gh` command in those steps is added to the
+  script's stand-ins too, or the rehearsal fails.
 - Device page tests: in `tests/web`, `npm ci` and
   `npx playwright install chromium` once, then `npm test`. The mock
   answers every request at once; `"serial": true` in a test's reset body
   has it answer one at a time on 7 sockets, as a panel does, for a change
   to what the page asks for and when (`mock_device.py` explains it).
-- After editing `firmware/web/app.js` or `app.css`, run
+- After editing `firmware/web/app.js`, `panels.js` or `app.css`, run
   `python scripts/build_web.py` and commit `bundle.js` and `bundle-demo.js`.
   CI fails if either is stale.
 - `components/gameday/teams.h`, `team_colors.h` and `timezones_parsed.h`
@@ -131,6 +137,18 @@ people; this file is the short version.
   the school's state from ESPN. Then `build_web.py`. CI's `--check` fails
   until both are done. The phone apps copy the file and
   `tests/fixtures/home_cases.json`, the lookup cases every copy runs.
+- `components/gameday/league_switches.h` says which leagues a build has. A
+  new league merges switched off: its row in `leagues.h`, its teams, its
+  metros and its row in `app.js` are all in the source, and an owner build
+  has none of it. If it has games, add its key to `every` in
+  `tests/fixtures/set_cases.json` too. Its own code goes inside `#if LEAGUE_X()` in C++ and
+  `// #if X` to `// #endif` in `app.js`, its own tests inside
+  `#if LEAGUE_X()`. CI builds and tests with every league on as well, on
+  each pull request. To do the same here, run
+  `python scripts/switch_leagues.py all` and put the files it changed back
+  before you commit. `python scripts/switch_leagues.py on laliga` turns one
+  on for owners: commit what it changes, and add the league's teams to
+  `home_cases.json`.
 
 ## Memory in C++
 
@@ -156,8 +174,10 @@ over is its own PR, never a side effect of another change.
   longer than 15 characters in internal RAM.
 - **ESPN reads** allocate on every read by design: the JSON document and
   the lists of games are in PSRAM, and `make -C tests heap` caps the
-  internal RAM one read takes (the Size budget's host heap figures). A
-  new parser field that is a `std::string` counts against that cap.
+  internal RAM one read takes (the Size budget's host heap figures) and
+  the number of blocks it asks for (`kMaxAllocs` in
+  `tests/heap_budget.cpp`). A new parser field that is a `std::string`
+  counts against both.
 - **No heap allocation after setup in code that runs over and over:**
   `loop()`, LVGL lambdas and draw code, intervals and timers, web
   request handlers. Format text into a `char` buffer with `snprintf`,
@@ -245,6 +265,14 @@ over is its own PR, never a side effect of another change.
 - Name the branch after the change (`espn-gzip`, `power-cut-boot`). The
   name stays in the merge commit, so CI's Branch rules job refuses a head
   branch with a tracker's ticket in it, like `card-123-...`.
+- Before opening a PR, commit, write its description to a file outside the
+  checkout, run `git fetch --tags origin dev` and then
+  `python3 scripts/pr_check.py --body-file <file>`. It checks the merge with
+  your copy of `origin/dev`, so an old copy can pass here and fail in CI;
+  from a fork, run `git fetch --tags upstream dev` and add `--base upstream/dev`. CI's
+  branch, docs, changelog and Not tested jobs run the same rules, so a pass
+  there is a pass in CI. A new rule about a PR goes in that script, not in
+  a workflow.
 - One PR, one change, small enough to read in a sitting: aim for under
   400 changed lines, not counting generated files and recorded fixtures.
   A bigger feature goes in as a series of PRs that each build and pass

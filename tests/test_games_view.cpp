@@ -1,0 +1,217 @@
+// Host tests for what one spot of a two or four game screen says
+// (games_view.h), on games recorded from ESPN. The expected words are read by
+// hand off the recordings' own status, score and situation. Build with `make`
+// in tests/.
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <sstream>
+
+#include "games_view.h"
+
+using namespace espn;
+
+static int failures = 0;
+static int checks = 0;
+
+#define CHECK(cond)                                          \
+  do {                                                       \
+    checks++;                                                \
+    if (!(cond)) {                                           \
+      failures++;                                            \
+      printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+    }                                                        \
+  } while (0)
+
+static std::string slurp(const std::string &name) {
+  std::ifstream f("fixtures/event_" + name + ".json");
+  std::stringstream s;
+  s << f.rdbuf();
+  return s.str();
+}
+
+// A local time in 2026: month from 1, weekday from 0 for Sunday.
+static struct tm at(int mon, int day, int wday, int hour, int min) {
+  static const int kBefore[12] = {0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334};
+  struct tm t {};
+  t.tm_year = 126;
+  t.tm_mon = mon - 1;
+  t.tm_mday = day;
+  t.tm_yday = kBefore[mon - 1] + day - 1;
+  t.tm_wday = wday;
+  t.tm_hour = hour;
+  t.tm_min = min;
+  return t;
+}
+
+struct Want {
+  const char *file;
+  Sport sport;
+  uint32_t away, home, event;
+  TileState state;
+  const char *away_abbr, *home_abbr;
+  int away_score, home_score;
+  const char *when, *clock, *note;
+};
+
+// Each recording read from both sides: the spot is the same, the away side on
+// the left, whichever team the panel follows.
+static void test_recorded() {
+  const TileState L = TileState::LIVE, F = TileState::FINAL;
+  const Want all[] = {
+      {"ncaa_live", Sport::FOOTBALL, 2229, 55, 401871053, L, "FIU", "JXST", 24, 27, "Q4", "0:33", "3&4"},
+      {"ncaa_live_field", Sport::FOOTBALL, 48, 98, 401871071, L, "DEL", "WKU", 35, 21, "Q3", "0:25", "4&11"},
+      {"nfl_sack", Sport::FOOTBALL, 20, 12, 401873045, L, "NYJ", "KC", 12, 28, "Q4", "7:20", "4&16"},
+      {"nfl_ot", Sport::FOOTBALL, 19, 6, 401772834, F, "NYG", "DAL", 37, 40, "OT", "FINAL", ""},
+      {"mlb_bottom", Sport::BASEBALL, 19, 15, 401908016, L, "LAD", "ATL", 1, 1, "BOT", "6TH", "1 OUT"},
+      {"mlb_top", Sport::BASEBALL, 19, 15, 401908016, L, "LAD", "ATL", 1, 1, "TOP", "7TH", "2 OUT"},
+      {"mlb_end", Sport::BASEBALL, 19, 15, 401908016, L, "LAD", "ATL", 1, 1, "END", "5TH", ""},
+      {"mlb_final_12", Sport::BASEBALL, 8, 30, 401908045, F, "MIL", "TB", 3, 4, "12", "FINAL", ""},
+      {"mlb_postponed", Sport::BASEBALL, 16, 5, 401814798, F, "CHC", "CLE", 0, 0, "", "PPD", ""},
+      {"nba_live", Sport::BASKETBALL, 16, 11, 401914123, L, "MIN", "IND", 73, 74, "Q3", "8:27", ""},
+      {"nba_clock", Sport::BASKETBALL, 15, 25, 401908620, L, "MIL", "OKC", 35, 44, "Q1", "12.3", ""},
+      {"nba_end", Sport::BASKETBALL, 15, 25, 401908620, L, "MIL", "OKC", 35, 44, "END", "Q1", ""},
+      {"wnba_half", Sport::BASKETBALL, 9, 20, 401918297, L, "NY", "ATL", 54, 56, "", "HALF", ""},
+      {"nhl_live", Sport::HOCKEY, 17, 28, 401892455, L, "COL", "WPG", 0, 0, "1ST", "3:21", ""},
+      {"nhl_final_so", Sport::HOCKEY, 16, 7, 401803369, F, "PIT", "CAR", 4, 5, "SO", "FINAL", ""},
+      {"nhl_final_2ot", Sport::HOCKEY, 14, 7, 401869781, F, "OTT", "CAR", 2, 3, "2OT", "FINAL", ""},
+      {"mchk_live_ot", Sport::HOCKEY, 127, 194, 401923165, L, "MSU", "OSU", 3, 3, "OT", "0:18", ""},
+      {"soccer_first_half", Sport::SOCCER, 2026, 2022, 401841249, L, "SAO", "CRU", 0, 0, "", "25'", ""},
+      {"soccer_halftime", Sport::SOCCER, 3454, 6086, 401841257, L, "VAS", "BOT", 1, 0, "", "HALF", ""},
+      {"soccer_stoppage", Sport::SOCCER, 874, 1936, 401841255, L, "COR", "INT", 1, 2, "", "90'+2'", ""},
+      {"soccer_full_time", Sport::SOCCER, 874, 1936, 401841255, F, "COR", "INT", 1, 2, "", "FINAL", ""},
+      {"soccer_aet", Sport::SOCCER, 2597, 202, 760500, F, "CPV", "ARG", 2, 3, "AET", "FINAL", ""},
+      {"soccer_pens", Sport::SOCCER, 359, 160, 401862897, F, "ARS", "PSG", 1, 1, "PENS", "FINAL", ""},
+      {"wcvb_final5", Sport::VOLLEYBALL, 61, 344, 401931873, F, "UGA", "MSST", 3, 2, "", "FINAL", ""},
+  };
+  const struct tm now = at(12, 22, 2, 12, 0);
+  for (const Want &w : all) {
+    const std::string json = slurp(w.file);
+    char id[16];
+    snprintf(id, sizeof(id), "%u", (unsigned) w.event);
+    for (uint32_t us : {w.away, w.home}) {
+      GameSnapshot g;
+      CHECK(parse_event_str(json, w.sport, us, g, id));
+      const Spot t = spot_from(g, now, now);
+      const bool ok = t.event == w.event && t.state == w.state && strcmp(t.side[0].abbr, w.away_abbr) == 0 &&
+                      strcmp(t.side[1].abbr, w.home_abbr) == 0 && t.side[0].score == w.away_score &&
+                      t.side[1].score == w.home_score && strcmp(t.when, w.when) == 0 &&
+                      strcmp(t.clock, w.clock) == 0 && strcmp(t.note, w.note) == 0;
+      CHECK(ok);
+      if (!ok)
+        printf("  %s from %u: event %u state %d %s %d %s %d \"%s\" \"%s\" \"%s\"\n", w.file, (unsigned) us,
+               (unsigned) t.event, (int) t.state, t.side[0].abbr, t.side[0].score, t.side[1].abbr, t.side[1].score,
+               t.when, t.clock, t.note);
+    }
+  }
+}
+
+static Spot live(const char *file, Sport sport, uint32_t us, const char *id) {
+  GameSnapshot g;
+  CHECK(parse_event_str(slurp(file), sport, us, g, id));
+  const struct tm now = at(12, 22, 2, 12, 0);
+  return spot_from(g, now, now);
+}
+
+// Where the ball is, counted from the left side's goal line. ESPN counts from
+// the home side's, and the home side is on the right.
+static void test_field() {
+  // FIU, away, 3rd and 4 on its own 31: it drives left to right, to its 35.
+  Spot t = live("ncaa_live", Sport::FOOTBALL, 55, "401871053");
+  CHECK(t.poss == 0 && t.ball == 31 && t.first == 35 && !t.threat);
+  CHECK(t.side[0].rgb == 0x091F3F && t.side[0].alt == 0xC3993F && t.side[1].rgb == 0xCC0000);
+  // Western Kentucky, home, 4th and 11 on Delaware's 45: right to left, to
+  // the 34.
+  t = live("ncaa_live_field", Sport::FOOTBALL, 48, "401871071");
+  CHECK(t.poss == 1 && t.ball == 45 && t.first == 34);
+  // The Dodgers, away, bat in the top half, the Braves in the bottom; a
+  // runner on second is a threat.
+  t = live("mlb_top", Sport::BASEBALL, 15, "401908016");
+  CHECK(t.poss == 0 && t.bases == Baseball::SECOND && t.outs == 2 && t.threat);
+  t = live("mlb_bottom", Sport::BASEBALL, 15, "401908016");
+  CHECK(t.poss == 1 && t.outs == 1);
+  // Between innings nobody bats
+  t = live("mlb_end", Sport::BASEBALL, 15, "401908016");
+  CHECK(t.outs == -1 && t.bases == 0 && !t.threat);
+
+  // First and goal has no line to gain, and the red zone is a threat
+  GameSnapshot g;
+  g.state = GameState::IN;
+  g.event_id = "7";
+  g.short_detail = "2:07 - 4th";
+  g.team_home = true;
+  g.possession = 2;
+  g.down = 3;
+  g.distance = 6;
+  g.yard_line = 6;
+  g.short_down_distance = "3rd & Goal";
+  g.is_red_zone = true;
+  const struct tm now = at(12, 22, 2, 12, 0);
+  t = spot_from(g, now, now);
+  CHECK(t.poss == 0 && t.ball == 94 && t.first == -1 && t.threat && strcmp(t.note, "3&GOAL") == 0);
+}
+
+static void test_start() {
+  const struct tm now = at(12, 22, 2, 12, 0);  // a Tuesday
+  auto words = [&](const struct tm &kick, bool tbd, const char *when, const char *clock) {
+    Spot t;
+    spot_start_words(t, kick, now, tbd);
+    CHECK(strcmp(t.when, when) == 0 && strcmp(t.clock, clock) == 0);
+  };
+  words(at(12, 22, 2, 19, 20), false, "PM", "7:20");
+  words(at(12, 22, 2, 0, 5), false, "AM", "12:05");
+  words(at(12, 22, 2, 12, 30), false, "PM", "12:30");
+  words(at(12, 23, 3, 13, 0), false, "WED", "1:00");
+  words(at(12, 28, 1, 19, 15), false, "MON", "7:15");
+  words(at(12, 29, 2, 19, 0), false, "", "12/29");
+  words(at(12, 26, 6, 12, 0), true, "SAT", "TBD");
+  words(at(12, 22, 2, 12, 0), true, "", "TBD");
+  words(at(12, 21, 1, 12, 0), false, "", "12/21");
+
+  GameSnapshot g;
+  CHECK(parse_event_str(slurp("nfl_pre"), Sport::FOOTBALL, 3, g, "401872999"));
+  const struct tm kick = at(10, 18, 0, 12, 0), then = at(10, 14, 3, 9, 0);
+  const Spot t = spot_from(g, kick, then);
+  CHECK(t.state == TileState::PRE && strcmp(t.when, "SUN") == 0 && strcmp(t.clock, "12:00") == 0);
+  CHECK(strcmp(t.side[0].abbr, "CHI") == 0 && strcmp(t.side[1].abbr, "ATL") == 0);
+}
+
+static void test_scored() {
+  Spot a = live("mlb_bottom", Sport::BASEBALL, 15, "401908016"), b = a;
+  CHECK(spot_scored(a, b) == -1);
+  b.side[1].score = 3;
+  CHECK(spot_scored(a, b) == 1);
+  CHECK(spot_scored(b, a) == -1);  // taken back
+  b.side[1].score = 1;
+  b.side[0].score = 2;
+  CHECK(spot_scored(a, b) == 0);
+  b.state = TileState::FINAL;  // the last run ends it
+  CHECK(spot_scored(a, b) == 0);
+  b.event++;
+  CHECK(spot_scored(a, b) == -1);  // another game took the spot
+  CHECK(spot_scored(Spot{}, a) == -1);
+
+  CHECK(strcmp(spot_score_word(Sport::FOOTBALL, 6), "TOUCHDOWN") == 0);
+  CHECK(strcmp(spot_score_word(Sport::FOOTBALL, 7), "TOUCHDOWN") == 0);
+  CHECK(strcmp(spot_score_word(Sport::FOOTBALL, 3), "FIELD GOAL") == 0);
+  CHECK(strcmp(spot_score_word(Sport::FOOTBALL, 2), "2-POINT") == 0);
+  CHECK(strcmp(spot_score_word(Sport::FOOTBALL, 1), "") == 0);
+  CHECK(strcmp(spot_score_word(Sport::HOCKEY, 1), "GOAL") == 0);
+  CHECK(strcmp(spot_score_word(Sport::BASEBALL, 2), "2 RUNS") == 0);
+  CHECK(strcmp(spot_score_word(Sport::BASKETBALL, 3), "") == 0);
+}
+
+static void test_event_ids() {
+  CHECK(spot_event("401871053") == 401871053u);
+  CHECK(spot_event("") == 0 && spot_event("40x") == 0);
+}
+
+int main() {
+  test_recorded();
+  test_field();
+  test_start();
+  test_scored();
+  test_event_ids();
+  printf("games view: %d checks, %d failures\n", checks, failures);
+  return failures ? 1 : 0;
+}

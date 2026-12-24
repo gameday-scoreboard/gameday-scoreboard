@@ -31,6 +31,7 @@ using lv_anim_exec_xcb_t = void (*)(void *, int32_t);
 
 static constexpr int32_t LV_COORD_MAX = (1 << 29) - 1;
 static constexpr int LV_TEXT_FLAG_NONE = 0;
+#define LV_TXT_BREAK_CHARS " ,.;:-_)]}"  // LVGL's default, which the build keeps
 static constexpr uint32_t LV_ANIM_REPEAT_INFINITE = 0xFFFFFFFF;
 
 inline lv_display_t stub_display{128, 64};

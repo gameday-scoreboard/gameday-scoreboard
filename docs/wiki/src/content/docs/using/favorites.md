@@ -9,7 +9,7 @@ Favorite teams lets the panel follow up to 16 teams from any league, in the orde
 
 ## Setting up your list
 
-On the device page's Teams tab, tap **Add a favorite** under **Favorites**. The team chooser opens and stays open, so you can add several teams in one go: tap a team to add it to the end of the list. Teams already in your list show a check mark, and tapping a checked team takes it out again. A line at the top counts them, like **5 of 16 favorites**; once the list is full, the chooser says so. Tap **Done** when you're finished.
+On the device page's Teams tab, tap **Add a favorite** under **Favorites**. The team chooser opens on a list of sports, or on your teams' leagues once you have some (see [Choosing teams](/using/device-page/#choosing-teams)). It stays open, so you can add several teams in one go: tap a team to add it to the end of the list. Teams already in your list show a check mark, and tapping a checked team takes it out again. A line at the top counts them, like **5 of 16 favorites**; once the list is full, the chooser says so. Tap **Done** when you're finished.
 
 Back under **Favorites**, each row has buttons to move the team up or down and to remove it. The Game Day app edits the same list.
 
@@ -44,6 +44,8 @@ A favorite's game takes the panel, or locks on, from a set time before kickoff u
 | **Two games at once** | **Stick with the higher team** shows the favorite higher in your list. **Alternate** switches between the games every **Switch every**, from 5 seconds to 30 minutes. | Alternate on a new panel |
 
 The time for **Alternate** is the same setting as **Switch every** in Live games, so changing one changes the other.
+
+**When two favorites play each other.** They share one spot. The higher one in your list is on the left for the whole game, unless you pick the other with its remote button or play a playlist that has only the other. A score or a win by either one gets the full celebration, once, with **Opponent scores too** on or off. The left one's says "TOUCHDOWN!" and the other's has its name, like "PHI TOUCHDOWN".
 
 Panels set up before Favorite teams could alternate keep **Stick with the higher team** until you change it.
 
