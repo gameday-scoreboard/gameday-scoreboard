@@ -41,6 +41,7 @@ The panel can show two or four live games at once, your favorites first, with th
 
 ### ⚠️ Heads up
 
+- 🏡 In Home Assistant? Update it to 2026.9 or newer before this update. An older one removes the panel's entities and adds them again, and helpers built on them delete themselves
 - 🛡️ Websites open in your browser can't reach the panel anymore. If you open it at a name from your router with a dot in it, like `scoreboard.lan`, use its IP address or its `gameday-xxxxxx.local` name instead. One-word names like `scoreboard` still work
 
 ### ✨ New
@@ -48,10 +49,11 @@ The panel can show two or four live games at once, your favorites first, with th
 - 🏠 More than one panel? The device page lists them all: tap the button beside the panel's name to see each one's live screen, open its page, copy its address or turn it on and off, or all of them at once
 - 🏈 **Games on screen** on the Display tab puts **Two games** or **Four games** on the panel together while more than one is on: your favorites first, then the closest ones. Pick a **Look**: **Hot seat**, one big game that changes with the action, **Color wall** or **Every field**. On 128x64, 256x64 and 128x128
 - 🤝 Two or more panels on the same Wi-Fi can **Team up**: the device page offers it once it finds the second one, and turns it on at all of them. They split the live games so no two show the same one, and a touchdown, home run, goal or win of a favorite runs from one to the next while a rival's panel goes gray
+- 📺 Scores showing up before your TV? **Sync with my TV** holds the game on the board back by up to 90 seconds to match. In Home Assistant, press **My TV just showed it** right after any play on your TV and the panel finds the delay by itself
 - 🗓️ Each picture on the **Pictures** tab has **When it plays**: **Between games**, **Game day morning** before a favorite's game, or **On a date** to have every turn that day each year, like a birthday GIF. The tile says when it plays, and **What plays when** on the Display tab lists them all
 - 🔎 **Add a favorite** starts with a list of sports: tap one for its leagues, then a league for its teams. Once you have teams, you get their leagues as tabs, and **More leagues** has the rest by sport. **Live games** on Home does the same, with only the leagues that are on in view
 - 🥊 On a 192x64 screen, **UFC** shows three more bouts from the card beside the one on the board, and the Scoreboard shows the time and date there when none of your other favorites has a game to list
-- 🌈 In **Effects**, **Colored Bursts** and **Rotozoomer** fill a 128x64 display, **Plasma Ball** is redrawn and runs faster there, and **Metaballs**, **Polar Lights**, **Sun Radiation** and **Crazy Bees** are drawn to fit the display's size
+- 🌈 In **Effects**, **Colored Bursts** and **Rotozoomer** fill a 128x64 display, **Plasma Ball** is redrawn and runs faster there, and **Metaballs**, **Polar Lights**, **Sun Radiation** and **Crazy Bees** are drawn to fit the display's size. The circles in **Blobs** are rounder
 - 🛜 On a panel that lost its Wi-Fi, the **Game Day** hotspot's page asks only for that network's password and says why it's off. It stays open until the panel is **Back on** your network, or asks again if it **Couldn't join**
 - 🌤️ In the US, the Weather card's and Weather page's highs, lows and skies for each day, and the forecast for kickoff when ESPN has none, now come from the National Weather Service. Open-Meteo fills in if it doesn't answer, and still has every other country
 
@@ -63,6 +65,7 @@ The panel can show two or four live games at once, your favorites first, with th
 - ⛈️ When it's storming or raining, the weather says so: the temperature and sky now come from the weather station nearest your town instead of a forecast
 - 🔌 With **Favorites take over** on, a panel back from a power cut during your favorite's game is locked on it again right away. Until its next look for a game, it used to celebrate the other team's scores as big as yours
 - 📆 When ESPN drops a game, as with one put back under a new number, the panel looks up your team again right away. It used to stay on that game until you tapped **Refresh scores**, and could miss your other favorites' games
+- 📰 On a 256x64 screen with **One game, full screen**, the ticker runs the full width of the screen under the game. It used to pass only between the two logos
 - 📶 If the setup page doesn't open by itself on the panel's **Game Day** hotspot, type `192.168.4.1` in the browser: it opens the Wi-Fi setup page on every panel. On one that was set up before, it used to open the device page
 - 🔎 Typing a team without its period, accent or apostrophe on the device page finds it, like `st louis`, `hawaii` or `san jose state`. It used to say **No team matches**
 - 💡 **Reset Wi-Fi** and **Factory reset** from the app, the device page or Home Assistant always bring the setup screen up lit. With **After the game** on **Turn off**, the panel could come back dark, or go dark partway through setup
@@ -70,8 +73,10 @@ The panel can show two or four live games at once, your favorites first, with th
 - 🤼 When two of your favorites play each other, the teams keep their places on the board for the whole game, and each score and the final are celebrated once. They used to swap sides every **Switch every** and celebrate again
 - 📶 On a new panel's **Game Day** hotspot, **Save** now ends on the page with the big **Open my scoreboard** button, as it already did on a panel that was set up before
 - 🐢 On a very slow connection, a read from ESPN or for a card that can't finish in time stops and is tried again, where it could run on into the next read and restart the panel, mix two reads on the board, or stop every read for minutes
+- 🏔️ In a town well above sea level, like Denver, **Flights** picks the plane that is really highest in your sky, and **Look up** gives the right angle. It used to measure from sea level, so a plane 8° up read 17°
 - ⭐ On the device page, **Add a favorite** and **New playlist** wait until the page has read the panel's settings. On slow Wi-Fi, a tap before that could replace all your favorites or playlists with the new one
 - 🏷️ A panel nickname typed with two spaces in a row no longer freezes the device page. It is saved with one
+- 💬 On the device page, a long **Message card** or **Banner** with accents or curly quotes no longer loses its end while the page says it saved. The box counts what is left and says when the text is too long for the panel
 
 ## v2026.12.2
 
