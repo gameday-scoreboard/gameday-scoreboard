@@ -5601,7 +5601,9 @@ void GamedayComponent::start_probe_() {
   // 3,392 of these 6,144 bytes untouched (probe_stack in /gameday/heap, on
   // 12/16 with ESPHome 2026.11.3): a redirect with a 1,500-character link,
   // with 40 long headers, a failed DNS lookup, a connect timeout, a 4 KB page
-  // and a slow body all ran. The new task makes this first probe at once.
+  // and a slow body all ran. With check_internet() after it, both addresses
+  // timing out and names that don't look up, it was 3,244 on 12/24 with
+  // ESPHome 2026.12.2. The new task makes this first probe at once.
   if (!this->probe_task_.create(&GamedayComponent::probe_task_fn_, "gameday_probe", 6144, this, 1, true)) {
     ESP_LOGW(TAG, "Could not start the Wi-Fi check (largest free PSRAM block %u bytes)",
              (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
