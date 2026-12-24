@@ -294,6 +294,27 @@ test("with teams picked the chooser still moves to On now when a game is live, u
   await expect(page.locator(".tabs button.on")).toHaveText("On now");
 });
 
+test("a league's finals are folded over its teams, and a team in one can still be followed", async ({ page, request }) => {
+  await page.route("https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard*", (route) => {
+    const side = (homeAway, id, abbr, name, score) => ({ homeAway, score, team: { id, abbreviation: abbr, shortDisplayName: name } });
+    return route.fulfill({ json: { events: [{
+      id: "401802002", date: "2026-10-11T23:00Z", status: { type: { state: "post", shortDetail: "Final" } },
+      competitions: [{ competitors: [side("home", "9", "DAL", "Stars", "4"), side("away", "4", "CHI", "Blackhawks", "2")] }],
+    }] } });
+  });
+  await reset(request, { favs: [{ l: "nhl", id: 25, abbr: "ANA", name: "Anaheim Ducks" }, {}, {}, {}] });
+  await openChooser(page);
+  await expect(page.locator(".tabs button.on")).toHaveText("NHL");
+  const fold = page.locator("#tiles details.gfold"), stars = fold.getByRole("button", { name: /Stars/ });
+  await expect(fold.locator("summary")).toContainText("(1)");
+  await expect(stars).toBeHidden();
+  await fold.locator("summary").click();
+  await expect(stars).toContainText("4");
+  await stars.click();
+  await expect(stars).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#tiles .tile[aria-pressed=true]", { hasText: "Stars" })).toHaveCount(1);
+});
+
 test("a golfer picked opens the chooser on the golfer's tour", async ({ page, request }) => {
   await reset(request, { favs: [{ l: "pga", id: 9478, name: "Scottie Scheffler", abbr: "Scheffler" }, {}, {}, {}] });
   await openChooser(page);

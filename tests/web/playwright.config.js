@@ -10,6 +10,7 @@ module.exports = defineConfig({
   testMatch: /.*\.spec\.js/,
   workers: 1, // one mock, one shared state
   timeout: 90000, // a hung test's limit, not a speed check: a busy machine runs these several times slower
+  expect: { timeout: 30000 }, // the same for one check: it waits for the page, however slow the machine
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [["list"], ["github"]] : "list",
   use: {

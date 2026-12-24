@@ -8415,7 +8415,7 @@ test("Keep score: a cornhole game, from picking it to the next one", async ({ pa
   await keepTap(page, "Play it another way");
   await page.getByLabel("First to, 0 for no end").fill("5");
   await keepTap(page, "Start the game");
-  await expect.poll(() => keeps(request)).toContainEqual({ do: "start", game: "cornhole", to: "5", by: "1", mins: "0",
+  await expect.poll(() => keeps(request)).toContainEqual({ do: "start", idle: "1", game: "cornhole", to: "5", by: "1", mins: "0",
     left: "Dad", right: "Away", lc: "2F7BFF", rc: "E8303A" });
   await expect(page.locator("#kTitle")).toHaveText("Round 1, first to 5");
   // Tap where the bags landed: two quick taps are two bags
@@ -8583,27 +8583,32 @@ test("Keep score: a second phone joins a game that's going, and never wipes it",
   await expect(page.locator("#kTitle")).toHaveText("Ping-pong, first to 11");
 });
 
-test("Keep score: another phone's game that starts between the look and the Start is joined too", async ({ page, request }) => {
-  await reset(request, {});
-  await page.goto("/");
-  await page.locator("#keepOpen").click();
-  await keepTap(page, /^Ping-pong/);
-  await page.locator("#kn0").fill("Dad");
-  // This phone has read that no game is on. Before its Start lands, another
-  // phone's game starts and scores.
-  await page.route("**/gameday/keep", async (route) => {
-    if (route.request().method() === "POST") {
+for (const [when, cut] of [["between the look and the Start", false], ["while the look at it is cut off", true]])
+  test(`Keep score: another phone's game that starts ${when} is joined too`, async ({ page, request }) => {
+    await reset(request, {});
+    await page.goto("/");
+    await page.locator("#keepOpen").click();
+    await keepTap(page, /^Ping-pong/);
+    await page.locator("#kn0").fill("Dad");
+    // This phone still thinks no game is on: its look before the Start said so,
+    // or never got an answer. By then another phone's game has begun and scored.
+    let looks = 0;
+    await page.route("**/gameday/keep", async (route) => {
+      if (route.request().method() !== "POST") {
+        looks++;
+        return cut ? route.abort() : route.fallback();
+      }
       await request.post("/gameday/keep", { form: { do: "start", game: "pingpong", left: "Sam", right: "Alex" } });
       await request.post("/gameday/keep", { form: { do: "add", side: "0", n: "3" } });
       await page.unroute("**/gameday/keep");
-    }
-    await route.fallback();
+      await route.fallback();
+    });
+    await keepTap(page, "Start the game");
+    await expect(page.locator(".khalf b").first()).toHaveText("3");
+    await expect(page.locator("#toast")).toHaveText("A game just started, so this phone joined it");
+    expect(looks).toBeGreaterThan(0);
+    expect((await keepDoc(request)).sides[0]).toMatchObject({ name: "Sam", score: 3 });
   });
-  await keepTap(page, "Start the game");
-  await expect(page.locator(".khalf b").first()).toHaveText("3");
-  await expect(page.locator("#toast")).toHaveText("A game just started, so this phone joined it");
-  expect((await keepDoc(request)).sides[0]).toMatchObject({ name: "Sam", score: 3 });
-});
 
 test("Keep score: two colors picked before the panel answers never end up the same", async ({ page, request }) => {
   await reset(request, {});

@@ -266,6 +266,7 @@ test("a second panel brings up Team up's offer: on at both, a touchdown to see, 
   await reset(request, { state: { nick: "Den", favs: COWBOYS }, panels: [heard(KITCHEN, "gameday-61dd00")] });
   await arrive(page);
   await expect(offer(page).getByRole("heading")).toHaveText("Two panels here. Want them to team up?");
+  await page.clock.resume();  // the show and the end of an Undo run on timers
   await expect(offer(page).locator(".ctl label")).toHaveText(["DenYou're here", "KitchenNot yours? Switch it off."]);
   await expect(offer(page).locator("canvas")).toHaveCount(2);
   await offer(page).getByRole("button", { name: "Team them up" }).click();
@@ -311,7 +312,8 @@ for (const [device, viewport] of [["phone", { width: 390, height: 844 }], ["comp
     net[KITCHEN] = teamed(KITCHEN, "gameday-61dd00", "Kitchen");
     // First with no other panel on the network, for where the picture goes.
     await reset(request, { picture: true, screen: "64x64" });
-    await arrive(page);
+    await page.clock.install();
+    await page.goto("/");
     const mirror = page.locator("#mirror");
     await expect(mirror).toBeVisible();
     await expect(offer(page)).toBeHidden();
@@ -320,7 +322,9 @@ for (const [device, viewport] of [["phone", { width: 390, height: 844 }], ["comp
     const was = await top();
     await reset(request, { picture: true, screen: "64x64", panels: [heard(KITCHEN, "gameday-61dd00")] });
     await page.reload();
+    await stopClock(page);
     await expect(offer(page)).toBeVisible();
+    await page.clock.resume();
     await expect(mirror).toBeVisible();
     expect(await top()).toBeCloseTo(was, 1);
     const under = await page.locator("#board").evaluate((n) => n.getBoundingClientRect().bottom);
