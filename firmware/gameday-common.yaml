@@ -144,15 +144,15 @@ esphome:
     # driver exists (the display sets up at 400), and the driver starts at its
     # config default instead. Apply the light's level once the display is up,
     # or the panel lights at the wrong brightness. The light is on at every
-    # start (RESTORE_AND_ON); the ternary is for the sleep check just above.
+    # start (RESTORE_AND_ON); the ternary is for the off check just below.
     # The repaint is belt and braces: nothing has rendered this early and
     # HUB75Display::setup leaves the driver enabled, so on this path there
     # should be nothing dropped to redraw.
     - priority: 300.0
       then:
-        # After the game turned the panel off, or it was off in the night
-        # schedule's hours, and it restarted (the nightly update): it stays
-        # off until the wake, the schedule or the owner turns it on.
+        # The panel was off, whoever turned it off, and it restarted (the
+        # nightly update, a minute without Wi-Fi): it stays off until the
+        # wake, the schedule or the owner turns it on.
         - if:
             condition:
               lambda: 'return gameday::GamedayComponent::asleep_at_boot();'
@@ -1205,8 +1205,8 @@ light:
     output: display_out
     icon: "mdi:television"
     # On at every start with the brightness it had, like the Power switch
-    # before it. The boot step at priority 300 turns it off again after a
-    # night the game put the panel to sleep.
+    # before it. The boot step at priority 300 turns it off again on a
+    # panel that was off when it restarted itself.
     restore_mode: RESTORE_AND_ON
     # A new panel starts at full brightness; one with a saved level keeps it.
     # The heat guard and the power mark still cap it (guard_brightness).

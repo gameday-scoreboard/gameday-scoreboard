@@ -85,6 +85,8 @@ static_assert(::espn::kResetPowerOn == ESP_RST_POWERON && ::espn::kResetSoftware
 
 // Survives a restart, a crash and a watchdog (health.h)
 RTC_NOINIT_ATTR static ::espn::BootLog boot_log;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+// Set by forget_dark(), for the restart it comes before: setup needs the screen.
+static bool light_next_start = false;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 // A skipped night (night.h) outlives a restart inside it, the nightly update's
 // among them, but not a power cut: forget_rtc_after_power() drops it then,
@@ -3053,7 +3055,7 @@ void GamedayComponent::dump_config() {
 }
 
 void GamedayComponent::on_shutdown() {
-  ::espn::boot_log_planned(boot_log);
+  ::espn::boot_log_planned(boot_log, this->display_ != nullptr && !this->display_on() && !light_next_start);
   this->team_leave_();  // another panel can have this one's game now
   bool sync = false;
   // An effect picked just before Reboot or an install, still waiting out
@@ -4320,6 +4322,9 @@ void GamedayComponent::save_night_skip_() {
 
 bool GamedayComponent::asleep_at_boot() {
   forget_rtc_after_power();
+  if (::espn::boot_log_dark(boot_log, (int) esp_reset_reason()))
+    return true;
+  // A crash or a watchdog lights the panel, but for the two below.
   if (night_skip_rtc.light == NIGHT_LIGHT_OURS || night_skip_rtc.light == NIGHT_LIGHT_THEIRS)
     return true;
   if (!wake_mark_known(wake_rtc.mark))
@@ -4335,6 +4340,7 @@ void GamedayComponent::forget_dark() {
   if (night_skip_rtc.light != NIGHT_LIGHT_TAKEN)
     night_skip_rtc.light = 0;
   wake_rtc.mark = 0;
+  light_next_start = true;
 }
 
 void GamedayComponent::save_wake_state_() {

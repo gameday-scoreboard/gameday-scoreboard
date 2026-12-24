@@ -8028,6 +8028,41 @@ static bool panel_drawable(const std::string &s) {
   return true;
 }
 
+// A panel that was off when it restarted itself comes back off, and any other
+// start lights it (gameday.cpp, asleep_at_boot).
+static void test_boot_dark() {
+  const int64_t now = 1792000000;
+  const uint32_t build_a = 111, build_b = 222;
+  const auto off_then = [&](int reason, bool off) {
+    BootLog log{};
+    boot_log_start(log, kResetPowerOn, build_a, now);
+    boot_log_planned(log, off);
+    return boot_log_dark(log, reason);
+  };
+  CHECK(off_then(kResetSoftware, true));
+  CHECK(off_then(kResetWdt, true));  // esp_restart() on the S3, now and then
+  CHECK(!off_then(kResetSoftware, false));
+  for (int reason : {kResetPowerOn, kResetBrownout, kResetPowerGlitch, kResetPanic, kResetTaskWdt, kResetUsb})
+    CHECK(!off_then(reason, true));
+
+  // A crash that never got to shut down lights it, though it was off.
+  BootLog log{};
+  boot_log_start(log, kResetPowerOn, build_a, now);
+  CHECK(!boot_log_dark(log, kResetSoftware));
+  // The nightly update's new build stays off too, and so does each restart of
+  // a long Wi-Fi outage. One that crashes in between lights.
+  boot_log_planned(log, true);
+  CHECK(boot_log_dark(log, kResetSoftware));
+  CHECK(boot_log_start(log, kResetSoftware, build_b, now) == Restart::UPDATE);
+  CHECK(!boot_log_dark(log, kResetSoftware));  // used once
+  CHECK(!boot_log_dark(log, kResetPanic));
+  boot_log_planned(log, true);
+  CHECK(boot_log_dark(log, kResetSoftware));
+  // Noise in RTC memory is nothing.
+  memset(&log, 0xA5, sizeof(log));
+  CHECK(!boot_log_dark(log, kResetSoftware));
+}
+
 static void test_boot_log() {
   const int64_t now = 1792000000;  // 2026-10-16
   const uint32_t build_a = 111, build_b = 222;
@@ -8047,7 +8082,7 @@ static void test_boot_log() {
   CHECK(log.fault == (uint8_t) Restart::CRASH);
   CHECK_EQ(boot_log_fault_ago(log, now + 600, 600), (int64_t) 600);
   // The owner presses Reboot: the start says restart, the crash stays.
-  boot_log_planned(log);
+  boot_log_planned(log, false);
   CHECK(boot_log_start(log, kResetSoftware, build_a, now + 3600) == Restart::RESTART);
   CHECK(log.fault == (uint8_t) Restart::CRASH);
   CHECK_EQ(boot_log_fault_ago(log, now + 7200, 3600), (int64_t) 7200);
@@ -8055,15 +8090,15 @@ static void test_boot_log() {
   CHECK_EQ(boot_log_fault_ago(log, 0, 3600), (int64_t) -1);
 
   // The S3 sometimes reports esp_restart() as a watchdog; the mark says not.
-  boot_log_planned(log);
+  boot_log_planned(log, false);
   CHECK(boot_log_start(log, kResetWdt, build_a, now) == Restart::RESTART);
   CHECK(boot_log_start(log, kResetWdt, build_a, now) == Restart::WATCHDOG);  // unmarked
   CHECK(log.fault == (uint8_t) Restart::WATCHDOG);
 
   // A planned restart into a different build is an update, either way.
-  boot_log_planned(log);
+  boot_log_planned(log, false);
   CHECK(boot_log_start(log, kResetSoftware, build_b, now) == Restart::UPDATE);
-  boot_log_planned(log);
+  boot_log_planned(log, false);
   CHECK(boot_log_start(log, kResetWdt, build_a, now) == Restart::UPDATE);
   // An unmarked software reset is still a restart, and the mark is used once.
   CHECK(boot_log_start(log, kResetSoftware, build_b, now) == Restart::RESTART);
@@ -8097,7 +8132,7 @@ static void test_boot_log() {
   CHECK_EQ(log.boots, 1u);
   CHECK_EQ((int) log.fault, 0);
   memset(&log, 0, sizeof(log));
-  boot_log_planned(log);  // no effect on an invalid log
+  boot_log_planned(log, false);  // no effect on an invalid log
   CHECK(!boot_log_valid(log));
 
   CHECK(classify_restart(kResetTaskWdt, true, false) == Restart::WATCHDOG);
@@ -14487,6 +14522,7 @@ int main() {
   test_update_check();
   test_update_mark();
   test_boot_log();
+  test_boot_dark();
   test_health_json();
   test_read_age();
   test_backoff_wait();
