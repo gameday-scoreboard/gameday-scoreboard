@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
-"""storage: mounts the flash map's LittleFS area at /storage at boot, so any
+"""storage_area: mounts the flash map's LittleFS area at /storage at boot, so any
 feature can keep files there in a folder of its own (storage.h).
 
 Only boards whose map has the area declare it (firmware/controllers/
@@ -15,8 +15,8 @@ from esphome.const import CONF_ID
 CODEOWNERS = ["@bharvey88"]
 DEPENDENCIES = ["esp32"]
 
-storage_ns = cg.esphome_ns.namespace("storage")
-StorageComponent = storage_ns.class_("StorageComponent", cg.Component)
+storage_area_ns = cg.esphome_ns.namespace("storage_area")
+StorageComponent = storage_area_ns.class_("StorageComponent", cg.Component)
 
 CONFIG_SCHEMA = cv.Schema(
     {
@@ -29,7 +29,7 @@ async def to_code(config):
     var = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(var, config)
     # Code that keeps files builds that part only when this is set (storage.h).
-    cg.add_define("USE_STORAGE")
+    cg.add_define("USE_STORAGE_AREA")
     # ESPHome builds in no file system; LittleFS comes from the IDF component
     # registry. 1.20.3, not the 1.20.1 ESP-IDF 5.5's own example uses: 1.20.1
     # calls time() without including time.h, which ESP-IDF 6.1.1 (ESPHome
