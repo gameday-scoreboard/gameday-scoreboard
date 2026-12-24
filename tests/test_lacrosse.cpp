@@ -269,7 +269,7 @@ static void test_nll_league() {
       if (t.espn_id == kHalifax)
         CHECK_EQ(team_option(t), std::string("NLL: Halifax Thunderbirds"));
     }
-  CHECK_EQ(n, 14);
+  CHECK_EQ(n, 12);
   CHECK(!leaderboard_league(League::NLL));
   CHECK(game_league_slot((uint8_t) League::NLL) < kGameLeagueCount);
 

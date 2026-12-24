@@ -1531,8 +1531,6 @@ inline constexpr Team kTeams[] = {
     {League::NLL, 125426, "HFX", "Halifax Thunderbirds", 0},
     {League::NLL, 127110, "LV", "Las Vegas Desert Dogs", 0},
     {League::NLL, 125424, "OSH", "Oshawa FireWolves", 0},
-    {League::NLL, 130222, "OTT", "Ottawa Black Bears", 0},
-    {League::NLL, 125430, "PHI", "Philadelphia Wings", 0},
     {League::NLL, 125428, "ROC", "Rochester Knighthawks", 0},
     {League::NLL, 125435, "SD", "San Diego Seals", 0},
     {League::NLL, 125431, "SAS", "Saskatchewan Rush", 0},

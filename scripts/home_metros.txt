@@ -92,7 +92,5 @@ Atlanta | nll:GA
 Calgary | nll:CGY
 Denver | nll:COL
 Las Vegas | nll:LV
-Ottawa | nll:OTT
-Philadelphia | nll:PHI
 San Diego | nll:SD
 Vancouver | nll:VAN
