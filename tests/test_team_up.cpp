@@ -406,6 +406,25 @@ static void test_late_read() {
     until(ms + 60000, 21, 21);
     CHECK(played[0] == 2 && played[1] == 2 && played[2] == 2);
   }
+  // A panel that had the touchdown and has another game on now can't see it
+  // taken off: the next one to the same number plays there, told by the other.
+  {
+    TeamScores p;
+    const uint64_t event = touchdown(0, 0).event;
+    p.keep(touchdown(21, 14), 1000, true);
+    p.board(NFL, event, DAL, 21, PHI, 14, false, 2000);
+    CHECK(!p.take(touchdown(21, 14), 110000));  // on the game: told late, not new
+    p.board(NFL, event + 1, 1, 0, 2, 0, false, 110000);
+    CHECK(p.take(touchdown(21, 14), 180000));
+  }
+  // The extra point alone taken off is not the touchdown taken off.
+  {
+    TeamScores p;
+    p.keep(touchdown(21, 14), 1000, true);
+    for (uint32_t ms = 2000; ms < 200000; ms += 10000)
+      p.board(NFL, touchdown(0, 0).event, DAL, 20, PHI, 14, false, ms);
+    CHECK(p.seen(touchdown(20, 14), 200000, true));
+  }
   // A win ESPN took back: the game goes on, and is won later at the same score.
   TeamScores t;
   TeamScore win = touchdown(21, 14);

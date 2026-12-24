@@ -647,11 +647,14 @@ class TeamScores {
   // next one like it is celebrated. One this panel never had is only late here.
   void board(uint8_t league, uint64_t event, uint32_t team, uint16_t us, uint32_t opp, uint16_t them, bool over,
              uint32_t now_ms) {
+    this->on_ = event;
     for (auto &e : this->last_) {
       const TeamScore &s = e.score;
       if (e.ms == 0 || s.league != league || s.event != event || (s.team != team && s.team != opp))
         continue;
-      if ((s.team == team ? us : them) >= s.us && (over || s.kind != CelebKind::WIN)) {
+      // The extra point alone taken off leaves the touchdown (same_score).
+      const int least = s.us - (s.kind == CelebKind::TOUCHDOWN ? 2 : 0);
+      if ((s.team == team ? us : them) >= least && (over || s.kind != CelebKind::WIN)) {
         e.had = true;
         e.gone_ms = 0;
       } else if (e.had && e.gone_ms == 0) {
@@ -665,7 +668,8 @@ class TeamScores {
   // it, and this isn't the panel's own read.
   bool seen(const TeamScore &s, uint32_t now_ms, bool told = false) const {
     for (const auto &e : this->last_)
-      if (e.ms != 0 && now_ms - e.ms < (told && !e.had ? kTeamHeardKeepMs : kTeamCelebKeepMs) && e.score.same_score(s))
+      if (e.ms != 0 && now_ms - e.ms < (told && !(e.had && e.score.event == this->on_) ? kTeamHeardKeepMs : kTeamCelebKeepMs) &&
+          e.score.same_score(s))
         return true;
     return false;
   }
@@ -697,6 +701,7 @@ class TeamScores {
   size_t next_{0};
   uint32_t heard_ms_{0};
   TeamScore board_;  // what the last draw said to news()
+  uint64_t on_{0};   // the game this panel's board has
 };
 
 inline const Team *team_up_team(uint8_t league, uint32_t id) {
