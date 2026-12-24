@@ -7982,8 +7982,8 @@ bool GamedayComponent::wx_wanted_() const {
   // half hour, and waits for a gap between ESPN's). A new town's first
   // forecast goes during a live game too (weather.h wx_live_holds).
   // Flights reads it too (fl_wants_wx_).
-  return (this->weather_on() || this->wxp_on_ || this->fl_wants_wx_() || this->walk_home_up_()) && this->wx_place_known_() &&
-         this->clock_set_() && !this->demo_playing_() &&
+  return (this->weather_on() || this->wxp_on_ || this->fl_wants_wx_() || this->walk_home_up_()) &&
+         this->wx_place_known_() && this->clock_set_() && !this->demo_playing_() &&
          !::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0);
 }
 
