@@ -3203,6 +3203,7 @@ void GamedayComponent::loop() {
     this->ha_track_();
   }
   this->hook_tick_();
+  this->ticker_cover_();
 #ifdef GAMEDAY_DEMO
   // While the scripted game plays, nothing new is fetched. A fetch already
   // running still finishes below, and is discarded as belonging to before.
@@ -12057,6 +12058,32 @@ void GamedayComponent::strip_tick_() {
     return;
   this->strip_.turn++;
   this->ticker_put_();
+}
+
+// One big game across four modules in a row: the ticker is wider than the
+// celebration, the score banner and the cards that cover the middle of the
+// screen, so it hides while one is up instead of showing its two ends.
+void GamedayComponent::ticker_cover_() {
+  lv_obj_t *lbl = this->strip_.lbl;
+  if (lbl == nullptr)
+    return;
+  bool covered = false;
+  if (lv_obj_get_style_width(lbl, LV_PART_MAIN) > card_w()) {
+    lv_obj_t *board = lv_obj_get_parent(lbl);
+    lv_obj_t *page = lv_obj_get_parent(board);
+    const uint32_t n = lv_obj_get_child_count(page);
+    for (uint32_t i = 0; i < n && !covered; i++) {
+      lv_obj_t *over = lv_obj_get_child(page, (int32_t) i);
+      covered = over != board && !lv_obj_is_hidden(over);
+    }
+  }
+  if (covered == this->strip_.covered)
+    return;
+  this->strip_.covered = covered;
+  if (covered)
+    lv_obj_set_style_text_opa(lbl, LV_OPA_TRANSP, LV_PART_MAIN);
+  else
+    lv_obj_remove_local_style_prop(lbl, LV_STYLE_TEXT_OPA, LV_PART_MAIN);
 }
 
 // ---- The golf card (golf.h) --------------------------------------------------
