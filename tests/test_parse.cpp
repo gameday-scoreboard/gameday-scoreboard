@@ -11434,6 +11434,14 @@ static void test_regulatory() {
   CHECK_EQ(wide[0], std::string("Game Day Scoreboard\nModel GDS-1\nContains FCC ID:\n2AC7Z-ESPS3WROOM2"));
 }
 
+// "Name 0" to "Name n-1", one per line.
+static std::string names_of(int n) {
+  std::string s;
+  for (int i = 0; i < n; i++)
+    s += "Name " + std::to_string(i) + "\n";
+  return s;
+}
+
 static void test_message() {
   // Cleaning: the saved text keeps its lines, a list entry is one line.
   CHECK_EQ(message_clean("  Wings $5 \r\n\n\tPints $3  \n", kMsgTextMax, true), std::string("Wings $5\nPints $3"));
@@ -11501,11 +11509,38 @@ static void test_message() {
     CHECK_EQ(msg_entries(r.list(), 4, 1), std::string(kMsgLineMax, 'L'));
     CHECK_EQ(msg_entries(r.list(), 5, 1), std::string("last"));
   }
+  // A web page in the file's place, at every piece size: a share page, one in
+  // capitals after a byte order mark and blank lines, and pages that start
+  // with some other tag, which only the Content-Type gives away.
+  for (size_t step : {1, 3, 7, 512}) {
+    auto page = [&](const std::string &type, const std::string &text) {
+      return msg_web_page(type, read_list(text, 0, kMsgChunkLines, step).head());
+    };
+    const std::string share = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<title>names.txt</title>\n";
+    CHECK(page("text/html; charset=utf-8", share));
+    CHECK(page("text/plain", share));
+    CHECK(page("", share));
+    CHECK(page("", "\xEF\xBB\xBF\r\n  <!doctype HTML PUBLIC \"-//W3C//DTD HTML 4.01//EN\">"));
+    CHECK(page("", "<HTML><body>Sign in to Guest Wi-Fi</body></HTML>"));
+    CHECK(page("text/html", "<!-- sign in --><html>"));
+    CHECK(page("Text/HTML", "\n<meta http-equiv=\"refresh\" content=\"0; url=/login\">"));
+    // Text files with a '<' in them, the first entry's included.
+    CHECK(!page("text/plain", "<3 Grandma\nSam\n"));
+    CHECK(!page("text/plain; charset=utf-8", "<b>Ann</b>\nBo\n"));
+    CHECK(!page("", "<!doc\nSam\n"));
+    CHECK(!page("text/plain", "Kids < 5 eat free\n<html> class at 7\n"));
+    // Plain names a home server's script sends as text/html.
+    CHECK(!page("text/html; charset=UTF-8", "Sam\nAva <3\nLeo\n"));
+    CHECK(!page("text/html", ""));
+    CHECK(!page("text/html", "\xC3\x89lodie\nSam\n"));
+    // The entries themselves read as they did.
+    CHECK_EQ(read_list("<3 Grandma\nKids < 5\n", 0, kMsgChunkLines, step).list(), std::string("<3 Grandma\nKids < 5"));
+  }
+  // A read further down a long list still sees the top of the file.
+  CHECK(msg_web_page("", read_list("<html>\n" + names_of(400), 250, kMsgChunkLines, 64).head()));
   // A window into a long list: entries 250-349 of 1000, and it stops reading
   // as soon as it has them.
-  std::string names;
-  for (int i = 0; i < 1000; i++)
-    names += "Name " + std::to_string(i) + "\n";
+  const std::string names = names_of(1000);
   auto w = read_list(names, 250, kMsgChunkLines, 64);
   CHECK(!w.eof());
   CHECK(w.full());
