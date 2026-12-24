@@ -6,10 +6,12 @@
 //
 // The rules: only while a newer release is out and Install updates
 // automatically is off, never while a game the panel follows is live, and
-// never with the night schedule's screen off. The day's hour starts the
-// first time all of that holds at or after kUpdateNudgeFromHour; a live game
-// in that hour hides the line, and once the hour is up it waits for the next
-// day. Installing the release ends it, since nothing newer is waiting.
+// only counting time the ticker is on screen: not on a dark panel, whatever
+// has it off, and not under another page. The day's hour starts the first
+// time all of that holds at or after kUpdateNudgeFromHour, so a panel that is
+// only on for its games says it as it comes on for one; a live game in that
+// hour hides the line, and once the hour is up it waits for the next day.
+// Installing the release ends it, since nothing newer is waiting.
 //
 // A release that fixes something broken (scores gone after an ESPN change)
 // is marked at release time: its CHANGELOG.md summary line starts with
@@ -47,7 +49,8 @@ struct UpdateNudgeInputs {
   int32_t today{0};    // auto_update_day() for the local date
   int64_t now{0};      // seconds
   bool live{false};    // a game the panel follows is in progress
-  bool dark{false};    // the night schedule has the screen off
+  bool dark{false};    // the screen is off, by hand, After the game or the night schedule
+  bool covered{false};  // a page without the ticker is up
 };
 
 // The day's hour, kept in RAM: a restart can show it once more that day.
@@ -61,7 +64,7 @@ struct UpdateNudgeDay {
 inline bool update_nudge_on(const UpdateNudgeInputs &in, UpdateNudgeDay &d) {
   if (!in.waiting || in.auto_on || !in.clock_valid)
     return false;
-  bool hidden = in.live || in.dark;
+  bool hidden = in.live || in.dark || in.covered;
   if (d.day != in.today) {
     if (in.hour < kUpdateNudgeFromHour || hidden)
       return false;
