@@ -55,20 +55,22 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
                                      "f1scenes", "f1moments", "f1driver", "f1look", "celebnow", "golfscenes", "walk",
                                      "golfmoments", "hometeams", "offer", "big", "scores", "serpentine",
-                                     "ufccards", "ufcfighters", "teamword", "teamup", "teamask"};
+                                     "ufccards", "ufcfighters", "teamword", "teamup", "teamask",
+                                     "tv_delay", "tv_sync", "tv_pick", "tv_reject"};
 
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
 // keepfav, fxlist, which effect playlist plays now (like Showing, not kept),
 // tourney, a tournament row that is only there while its tournament is on,
 // celebnow, a celebration played now (celeb_now.h), walk, the setup
-// screen while a phone's setup walkthrough is open (walk.h), and hometeams,
-// the count its Where's home shows. teamask is an answer to an offer, not a
-// setting.
+// screen while a phone's setup walkthrough is open (walk.h), hometeams,
+// the count its Where's home shows, teamask, an answer to an offer, and
+// tv_sync, tv_pick and tv_reject, My TV just showed it and the answers to it.
 inline bool set_key_once(const char *k) {
   return strcmp(k, "keepfav") == 0 || strcmp(k, "fxlist") == 0 || strcmp(k, "tourney") == 0 ||
          strcmp(k, "celebnow") == 0 || strcmp(k, "walk") == 0 || strcmp(k, "hometeams") == 0 ||
-         strcmp(k, "offer") == 0 || strcmp(k, "teamask") == 0;
+         strcmp(k, "offer") == 0 || strcmp(k, "teamask") == 0 || strcmp(k, "tv_sync") == 0 ||
+         strcmp(k, "tv_pick") == 0 || strcmp(k, "tv_reject") == 0;
 }
 
 // Set keys whose value is a secret: never in the state document or the
@@ -119,6 +121,15 @@ inline int clamp_lockon_minutes(int minutes) {
 
 inline int clamp_release_seconds(int seconds) {
   return seconds < kReleaseMinSeconds ? kReleaseMinSeconds : seconds > kReleaseMaxSeconds ? kReleaseMaxSeconds : seconds;
+}
+
+// Sync with my TV: how long the board's game can be held back (tv_delay.h).
+constexpr int kTvDelayMinSeconds = 0;
+constexpr int kTvDelayMaxSeconds = 90;
+constexpr int kTvPickMax = 16;  // the plays tv_pick can choose from
+
+inline int clamp_tv_delay(int seconds) {
+  return seconds < kTvDelayMinSeconds ? kTvDelayMinSeconds : seconds > kTvDelayMaxSeconds ? kTvDelayMaxSeconds : seconds;
 }
 
 // "nfl:6" -> league + id. False for "none"/"" (id 0) or garbage.
@@ -630,6 +641,10 @@ enum class SetKind : uint8_t {
   SCORES,        // on, other games' scores on the ticker after the game's own line (score_strip.h)
   UFC_CARDS,     // value, how much of a fight card the UFC page follows: a UfcCards (ufc_settings.h)
   UFC_FIGHTERS,  // text, the fighters it follows, "4285679:Israel Adesanya,..."; "" for none
+  TV_DELAY,      // value, Sync with my TV: seconds the board's game is held back, 0 = off (tv_delay.h)
+  TV_SYNC,       // on, My TV just showed it; off cancels
+  TV_PICK,       // value, which of the plays it was, -1 for one not here yet
+  TV_REJECT,     // Wrong play?: not the one it was set by
 };
 
 struct TeamRef {
@@ -1001,6 +1016,26 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
       return false;
     op.value = clamp_wake_lead(op.value);
     return true;
+  }
+  if (k == "tv_delay") {
+    op.kind = SetKind::TV_DELAY;
+    if (!parse_whole_int(v, op.value))
+      return false;
+    op.value = clamp_tv_delay(op.value);
+    return true;
+  }
+  if (k == "tv_sync") {
+    op.kind = SetKind::TV_SYNC;
+    op.on = v == "1";
+    return op.on || v == "0";
+  }
+  if (k == "tv_pick") {
+    op.kind = SetKind::TV_PICK;
+    return parse_whole_int(v, op.value) && op.value >= -1 && op.value < kTvPickMax;
+  }
+  if (k == "tv_reject") {
+    op.kind = SetKind::TV_REJECT;
+    return v == "1";
   }
   if (k == "teamup") {
     // "off", "split" or "same"; a choice this firmware doesn't have is refused.

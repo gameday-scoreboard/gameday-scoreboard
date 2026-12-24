@@ -877,6 +877,9 @@ gameday:
         // Keep score is up (keep_score_screen.cpp): not over a held button, the FCC information or setup
         if (x == "keep")
           id(gameday_ctl).keep_busy(!espn::night_rule_on(id(qc_active), id(reg_active), id(boot_hold), id(gd_networks).in_setup()));
+        // Sync with my TV's delay, for Home Assistant's number (tv_delay.cpp)
+        if (x == "tv_delay")
+          id(gd_tv_delay).publish_state(id(gameday_ctl).tv_delay());
         // Good night, before the night schedule turns the screen off (night_screen.cpp)
         if (x == "night_bye")
           id(gameday_ctl).night_bye_draw(id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(), id(spleen_16)->get_lv_font(),
@@ -1272,8 +1275,29 @@ number:
     entity_category: config
     set_action:
       - lambda: 'id(gameday_ctl).sync_soon();'
+  # Sync with my TV (components/gameday/tv_delay.h): the board's game this
+  # many seconds late, for a stream that runs behind. The component keeps it
+  # and publishes it from on_action above.
+  - platform: template
+    name: "TV delay"
+    id: gd_tv_delay
+    icon: "mdi:television-play"
+    min_value: 0
+    max_value: 90
+    step: 1
+    unit_of_measurement: "s"
+    entity_category: config
+    update_interval: never
+    set_action:
+      - lambda: 'id(gameday_ctl).set_tv_delay((int) x);'
 
 button:
+  - platform: template
+    name: "My TV just showed it"
+    id: gd_tv_sync
+    icon: "mdi:television-shimmer"
+    on_press:
+      - lambda: 'id(gameday_ctl).tv_sync();'
   - platform: template
     name: "Check for Updates"
     id: gd_check_update
