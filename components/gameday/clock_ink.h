@@ -264,6 +264,7 @@ struct ClkNow {
   int wday{0}, month{1}, mday{1};  // 0 Sunday, 1 January
   uint32_t team{0};                // the favorite team's color as the panel draws it, 0 none
   int sunrise{390}, sunset{1110};  // minutes into the day
+  bool date{true};                 // Digital's Show date (WakePrefs::clock_nodate == 0)
 
   int hour12() const { return this->hour % 12 == 0 ? 12 : this->hour % 12; }
   const char *ampm() const { return this->hour < 12 ? "AM" : "PM"; }

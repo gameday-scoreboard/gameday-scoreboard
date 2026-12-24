@@ -522,6 +522,7 @@ const homeColleges = (state) => {
         <div id="clkCtls" hidden>
           <div class="pgsub">Look</div>
           <div class="chips pgchips" id="clkLookChips" role="group" aria-label="Clock look"></div>
+          <div class="ctl" id="clkDateRow"><label>Show date<small>The date and AM or PM under the time. Off, the numbers fill the screen.</small></label><button class="sw" data-set="clkdate" aria-label="Show date"></button></div>
         </div>
         <div id="flCtls" hidden>
           <div class="pgsub">Look</div>
@@ -1400,7 +1401,7 @@ const homeColleges = (state) => {
       return ((S && S.cards) || []).map((c) => (pairs.has(c.id) ? Object.assign({}, c, { on: pairs.get(c.id) === "1" }) : c));
     },
     cdname: String, cddate: (v) => (v === "none" ? "" : v),
-    town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number, wxlook: Number, clklook: Number,
+    town: String, wxon: (v) => v === "1", wxunit: Number, wxline: Number, wxlook: Number, clklook: Number, clkdate: (v) => v === "1",
     leaderboards: (v) => {
       const m = lbParse(S && S.leaderboards);
       for (const [sport, keys] of lbParse(v)) m.set(sport, keys);
@@ -2902,6 +2903,7 @@ const homeColleges = (state) => {
     }
     $("#clkCtls").hidden = page !== "Clock" || S.clklook === undefined;  // firmware from before the looks
     clkLook();
+    $("#clkDateRow").hidden = S.clkdate === undefined || S.clklook !== 0;  // Digital's own
     const box = $("#pageTown");
     box.hidden = S.town === undefined || !(wx || fl);  // firmware from before the town
     if (box.hidden) return;

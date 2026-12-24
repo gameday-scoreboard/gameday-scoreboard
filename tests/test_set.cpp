@@ -414,6 +414,9 @@ void load(Settings &s, JsonObjectConst o) {
   bool holidayfx = s.wake.noholiday == 0;
   flag("holidayfx", holidayfx);
   s.wake.noholiday = holidayfx ? 0 : 1;
+  bool clkdate = s.wake.clock_nodate == 0;
+  flag("clkdate", clkdate);
+  s.wake.clock_nodate = clkdate ? 0 : 1;
   bool takeover = s.wake.notake == 0;
   flag("takeover", takeover);
   s.wake.notake = takeover ? 0 : 1;
@@ -727,6 +730,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::TEAM_WORD: s.teamword = op.text; break;
     case SetKind::BIG: s.big = op.value; break;
     case SetKind::HOLIDAYFX: s.wake.noholiday = op.on ? 0 : 1; break;
+    case SetKind::CLOCK_DATE: s.wake.clock_nodate = op.on ? 0 : 1; break;
     case SetKind::TAKEOVER: s.wake.notake = op.on ? 0 : 1; break;
     case SetKind::CELEB_NOW: break;  // a show on the panel, no setting
     case SetKind::WALK: s.walk = op.on; break;
@@ -905,6 +909,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["wxline"] = s.wxline;
   doc["wxlook"] = s.wxlook;
   doc["clklook"] = s.clklook;
+  doc["clkdate"] = s.wake.clock_nodate == 0;
   doc["leaderboards"] = boards_text(s.leaderboards);
   doc["flrad"] = s.flrad;
   doc["flface"] = s.flface;

@@ -236,6 +236,7 @@
   "wxline": 0,
   "wxlook": 1,
   "clklook": 0,
+  "clkdate": true,
   "leaderboards": "golf:pga",
   "lbleagues": [
     {"key": "pga", "name": "PGA Tour", "sport": "golf"},

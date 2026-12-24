@@ -82,7 +82,11 @@ struct WakePrefs {
   // The Clock page's look (clock_look.h, ClkLook). A spare byte from before it
   // reads as 0, digital, the one a new panel starts on.
   uint8_t clock_look;
-  uint8_t spare[2];
+  // 1 = Digital's Show date off: the time alone fills the screen
+  // (clock_digital.h). An "off" byte, so a spare byte from before it reads as
+  // on.
+  uint8_t clock_nodate;
+  uint8_t spare[1];
 } __attribute__((packed));
 static_assert(sizeof(WakePrefs) == 8,
               "WakePrefs is saved: a new size needs a new preference key or a migration, not a new number");
@@ -105,6 +109,7 @@ inline void wake_sanitize(WakePrefs &p) {
   p.notake = p.notake ? 1 : 0;
   if (p.clock_look >= kClkLooks)
     p.clock_look = 0;
+  p.clock_nodate = p.clock_nodate ? 1 : 0;
 }
 
 // True from lead minutes before the kickoff until kWakeLateS after it.

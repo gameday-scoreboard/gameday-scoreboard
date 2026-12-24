@@ -2,8 +2,9 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // The Clock's Digital look, the one a new panel starts on: the time in big
 // white digits made of straight bars, like a digital clock's, and under it the
-// date and AM or PM in small letters. Nothing moves; it is drawn again when
-// the minute turns.
+// date and AM or PM in small letters. With Show date off there is no small
+// line and the digits fill the screen. Nothing moves; it is drawn again when
+// the minute turns or the switch is flipped.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
@@ -22,7 +23,21 @@ struct ClkDigitalLay {
   int y0, date;     // the rows of the digits and of the small line
   ClkFont font;
 };
-inline ClkDigitalLay clk_digital_size(const ClkFrame &f) {
+// With no small line: as large as leaves 12:58 a pixel or more at each side
+inline ClkDigitalLay clk_digital_alone(const ClkFrame &f) {
+  if (f.w < 128)
+    return {14, 52, 4, 2, 8, 6, 0, ClkFont::F8};
+  if (f.h >= 128)
+    return {32, 104, 8, 4, 14, 12, 0, ClkFont::F8};
+  if (f.w < 192)
+    return {32, 60, 8, 4, 14, 2, 0, ClkFont::F8};
+  if (f.w < 256)
+    return {48, 60, 9, 7, 20, 2, 0, ClkFont::F8};
+  return {62, 60, 10, 9, 28, 2, 0, ClkFont::F8};
+}
+inline ClkDigitalLay clk_digital_size(const ClkFrame &f, bool date) {
+  if (!date)
+    return clk_digital_alone(f);
   if (f.w < 128)
     return {12, 38, 3, 2, 7, 5, 51, ClkFont::F8};
   if (f.h >= 128)
@@ -52,10 +67,10 @@ inline void clk_digital_digit(ClkFrame &f, const ClkDigitalLay &l, int digit, in
 }
 
 inline uint32_t clk_digital(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
-  const int key = ((t.month * 32 + t.mday) * 7 + t.wday) * 1440 + t.hour * 60 + t.minute;
+  const int key = (((t.month * 32 + t.mday) * 7 + t.wday) * 1440 + t.hour * 60 + t.minute) * 2 + t.date;
   if (k.fresh || k.back_key != key) {
     k.back_key = key;
-    const ClkDigitalLay l = clk_digital_size(f);
+    const ClkDigitalLay l = clk_digital_size(f, t.date);
     clk_clear(f);
     // The time in the middle of the screen, three digits or four
     const int h = t.hour12();
@@ -74,11 +89,13 @@ inline uint32_t clk_digital(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
     x += l.colon;
     clk_digital_digit(f, l, t.minute / 10, x, l.y0);
     clk_digital_digit(f, l, t.minute % 10, x + l.dw + l.gap, l.y0);
-    // "THU DEC 24  PM"
-    char date[24], line[32];
-    clk_date(date, sizeof(date), t);
-    snprintf(line, sizeof(line), f.w < 128 ? "%s %s" : "%s  %s", date, t.ampm());
-    clk_text_mid(f, f.w / 2, l.date, line, kClkDigitalSmall, l.font);
+    if (t.date) {
+      // "THU DEC 24  PM"
+      char date[24], line[32];
+      clk_date(date, sizeof(date), t);
+      snprintf(line, sizeof(line), f.w < 128 ? "%s %s" : "%s  %s", date, t.ampm());
+      clk_text_mid(f, f.w / 2, l.date, line, kClkDigitalSmall, l.font);
+    }
   }
   return clk_next(false, t);
 }

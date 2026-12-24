@@ -275,13 +275,57 @@ static void test_digital() {
   CHECK(s.differs(later, x, y) == 0, "the picture changes inside the minute, first %d,%d", x, y);
 }
 
-// Every minute of half a day on every size: the time is in the middle, clear
-// of the small line under it, and no two minutes look alike
-static void test_digital_middle() {
+// Show date off, on every size: 12:58 has only digits and its colon, all white,
+// in the rows and columns worked out by hand from the sizes on paper. Flipping
+// the switch in the middle of a minute draws the other picture whole.
+static void test_digital_alone() {
+  static const int kBox[5][4] = {{3, 6, 60, 57}, {1, 2, 126, 61}, {1, 12, 126, 115}, {2, 2, 188, 61}, {7, 2, 248, 61}};
+  for (int i = 0; i < 5; i++) {
+    const int w = kSizes[i][0], h = kSizes[i][1];
+    ClkNow t = when(hms(12, 58, 0), 900);
+    Screen with(w, h, 0);
+    clk_draw(with.f, with.k, (uint8_t) ClkLook::DIGITAL, t);
+    t.date = false;
+    Screen s(w, h, 0);
+    clk_draw(s.f, s.k, (uint8_t) ClkLook::DIGITAL, t);
+    int box[4] = {w, h, -1, -1}, other = 0;
+    for (int y = 0; y < h; y++)
+      for (int x = 0; x < w; x++) {
+        other += s.at(x, y) != 0 && !lit(s, x, y);
+        if (lit(s, x, y)) {
+          box[0] = x < box[0] ? x : box[0];
+          box[1] = y < box[1] ? y : box[1];
+          box[2] = x > box[2] ? x : box[2];
+          box[3] = y > box[3] ? y : box[3];
+        }
+      }
+    CHECK(other == 0, "%dx%d: %d pixels of a small line are left", w, h, other);
+    for (int e = 0; e < 4; e++)
+      CHECK(box[e] == kBox[i][e], "%dx%d: 12:58's edge %d is at %d, not %d", w, h, e, box[e], kBox[i][e]);
+    CHECK(light(s) < 0.65f, "%dx%d: the digits alone are %.0f%% of full white", w, h, (double) (light(s) * 100));
+    printf("digital alone %dx%d: %.0f%% of full white\n", w, h, (double) (light(s) * 100));
+    int x = 0, y = 0;
+    t.ms += 50;
+    clk_draw(with.f, with.k, (uint8_t) ClkLook::DIGITAL, t);
+    CHECK(with.differs(s, x, y) == 0, "%dx%d: switched off mid-minute, %d,%d is left over", w, h, x, y);
+    t.date = true;
+    clk_draw(s.f, s.k, (uint8_t) ClkLook::DIGITAL, t);
+    Screen again(w, h, 0);
+    clk_draw(again.f, again.k, (uint8_t) ClkLook::DIGITAL, t);
+    CHECK(s.differs(again, x, y) == 0, "%dx%d: switched back on mid-minute, %d,%d is left over", w, h, x, y);
+  }
+}
+
+// Every minute of half a day on every size, with the date and without: the
+// time is in the middle, clear of the small line under it, and no two minutes
+// look alike
+static void test_digital_middle(bool date) {
   for (const auto &z : kSizes) {
     Screen s(z[0], z[1], 0), before(z[0], z[1], 0);
     for (int m = 0; m < 720; m++) {
-      clk_draw(s.f, s.k, (uint8_t) ClkLook::DIGITAL, when(m * 60));
+      ClkNow t = when(m * 60);
+      t.date = date;
+      clk_draw(s.f, s.k, (uint8_t) ClkLook::DIGITAL, t);
       int left = z[0], right = -1, bottom = -1, small = z[1];
       for (int y = 0; y < z[1]; y++)
         for (int x = 0; x < z[0]; x++) {
@@ -296,7 +340,7 @@ static void test_digital_middle() {
       const int off = left - (z[0] - 1 - right);
       CHECK(off >= -1 && off <= 1 && left >= 1, "%dx%d at %d:%02d: %d px free at the left, %d at the right", z[0], z[1],
             m / 60, m % 60, left, z[0] - 1 - right);
-      CHECK(small > bottom + 1 && small < z[1], "%dx%d at %d:%02d: the small line starts on row %d, the digits end on %d", z[0],
+      CHECK(date ? small > bottom + 1 && small < z[1] : small == z[1], "%dx%d at %d:%02d: the small line starts on row %d, the digits end on %d", z[0],
             z[1], m / 60, m % 60, small, bottom);
       int x = 0, y = 0;
       CHECK(m == 0 || s.differs(before, x, y) > 0, "%dx%d: %d:%02d looks like the minute before", z[0], z[1], m / 60, m % 60);
@@ -464,7 +508,9 @@ int main() {
   test_second_hand_steps();
   test_light();
   test_digital();
-  test_digital_middle();
+  test_digital_alone();
+  test_digital_middle(true);
+  test_digital_middle(false);
   test_bulbs();
   test_bulbs_edge();
   test_team();

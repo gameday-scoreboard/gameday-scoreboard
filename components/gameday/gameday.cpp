@@ -8267,8 +8267,9 @@ void GamedayComponent::weather_view(::espn::WxPageView &v, int w, int h) const {
   ::espn::wx_page_compose(in, this->wx_now_(), v);
 }
 
-// The time for the Clock page's looks (clock_looks.h), with what two of them
-// follow: the first favorite's color, and when the sun rises and sets.
+// The time for the Clock page's looks (clock_looks.h), with what three of them
+// follow: the first favorite's color, when the sun rises and sets, and
+// Digital's Show date.
 // False until the clock is set.
 bool GamedayComponent::clock_now(::espn::ClkNow &t) const {
   const ESPTime now = this->time_->now();
@@ -8280,6 +8281,7 @@ bool GamedayComponent::clock_now(::espn::ClkNow &t) const {
   t.wday = now.day_of_week - 1;
   t.month = now.month;
   t.mday = now.day_of_month;
+  t.date = this->wake_.clock_nodate == 0;
   // Built in (team_colors.h): Live games never reads favorite #1's schedule
   // while other teams' games are on.
   const ::espn::Team *team = this->fallback_team_();
@@ -10774,6 +10776,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["wxline"] = this->wx_page_.line;
   doc["wxlook"] = ::espn::wx_look_from_stored(this->wx_page_.look);
   doc["clklook"] = this->wake_.clock_look;
+  doc["clkdate"] = this->wake_.clock_nodate == 0;
   // Every leaderboard sport's leagues, "golf:pga,lpga", and the leagues the
   // page and the apps draw as chips. lbleagues has its own key so the backup
   // never copies the list (settings_doc.h settings_from_state).
@@ -14518,6 +14521,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::CLOCK_LOOK:
         wake.clock_look = (uint8_t) op.value;
+        break;
+      case ::espn::SetKind::CLOCK_DATE:
+        wake.clock_nodate = op.on ? 0 : 1;
         break;
       case ::espn::SetKind::FL_RADIUS:
         fl.rad = (uint8_t) op.value;

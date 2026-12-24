@@ -6580,6 +6580,7 @@ const SWITCHES = {
   wake: { tab: "display" },
   holidayfx: { tab: "display", state: { after: "effects" } },
   takeover: { tab: "board", page: "Weather", state: { town: "Coppell" } },
+  clkdate: { tab: "board", page: "Clock" },
   fliss: { tab: "board", page: "Flights", state: { town: "75019", wxon: true, wx: { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: 0, wait_s: 0 } } },
   down: { tab: "display" },
   count: { tab: "display", state: ALL_SPORTS },
@@ -6734,6 +6735,32 @@ test("clock page: Look picks how the time is drawn", async ({ page, request }) =
   await expectSet(request, { clklook: "7" });
   await pickPage(page, "Scoreboard");
   await expect(page.locator("#clkCtls")).toBeHidden();
+});
+
+test("clock page: Show date is Digital's own switch", async ({ page, request }) => {
+  await reset(request, { clklook: 0 });
+  await page.goto("/");
+  await pickPage(page, "Clock");
+  const row = page.locator("#clkDateRow"), looks = page.locator("#clkLookChips .chip");
+  await expect(row).toBeVisible();
+  await expect(row.locator("label")).toContainText("Show date");
+  await expect(row.locator(".sw")).toHaveAttribute("aria-checked", "true");
+  await row.locator(".sw").click();
+  await expectSet(request, { clkdate: "0" });
+  // Another look hides it, and Digital finds it as it was left
+  await looks.nth(1).click();
+  await expect(row).toBeHidden();
+  await expect.poll(async () => (await deviceState(request)).clklook).toBe(1);
+  await looks.nth(0).click();
+  await expect(row).toBeVisible();
+  await expect(row.locator(".sw")).toHaveAttribute("aria-checked", "false");
+  expect((await deviceState(request)).clkdate).toBe(false);
+  // Firmware with the looks and not the switch
+  await reset(request, { clklook: 0, clkdate: null });
+  await page.reload();
+  await pickPage(page, "Clock");
+  await expect(page.locator("#clkCtls")).toBeVisible();
+  await expect(row).toBeHidden();
 });
 
 test("clock page: Look shows when the page opens on the Clock before the settings are read", async ({ page, request }) => {

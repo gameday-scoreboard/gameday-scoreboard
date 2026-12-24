@@ -93,7 +93,7 @@ The app and the settings backup have the same settings.
 
 The Clock page shows the time and the date in the panel's timezone, the one under **Time** in Setup on the [device page](/using/device-page/#the-folded-sections). Pick how it looks under **Look**, right under **Showing** while the Clock is up:
 
-- **Digital:** the time in big white digits, like **7:05**, and one small line under it with the date and AM or PM, like **FRI DEC 5 PM**. Nothing on it moves. A new panel starts on it.
+- **Digital:** the time in big white digits, like **7:05**, and one small line under it with the date and AM or PM, like **FRI DEC 5 PM**. Nothing on it moves. A new panel starts on it. Turn off **Show date**, under the looks while Digital is picked, and the small line goes away and the numbers get as big as the screen allows. It starts on, and stays as you left it when you try another look.
 - **Nixie tubes:** orange digits glowing in glass tubes, like a clock from the 1960s. On the hour the tubes run through all ten digits.
 - **Wall clock:** a cream dial with a red second hand, and a calendar page beside it where there's room.
 - **Night dial:** a black dial with green glowing hands and marks, for a dark room.

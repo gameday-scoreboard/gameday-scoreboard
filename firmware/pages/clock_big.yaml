@@ -44,6 +44,7 @@ interval:
           }
           ::espn::ClkNow &t = keep->now;
           const int second = t.second;
+          const bool date = t.date;
           t.ms = ms;
           if (!id(gameday_ctl).clock_now(t))
             return;  // the clock isn't set yet: the page's own lines say so
@@ -70,7 +71,7 @@ interval:
           const bool turned = !shown || t.second != second;
           if (turned)
             t.sec_ms = ms;
-          if (!turned && keep->look.look == look && (int32_t) (ms - keep->at) < 0)
+          if (!turned && keep->look.look == look && t.date == date && (int32_t) (ms - keep->at) < 0)
             return;
           keep->at = ms + ::espn::clk_draw(keep->frame, keep->look, look, t);
           gameday::screen_picture_send(keep->canvas);
