@@ -140,7 +140,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 🏆 With a tournament row playing, like **Bowl season**, the card for the next game names the bowl or the round, like **Rose Bowl**, where it said only **Next:** with the teams and the time
 - 📰 **Other games' scores** on the ticker: a league whose day can't be read leaves the ticker after a few minutes, where its last scores stayed up as live for hours, and its reads slow down while they keep failing
 - 🏈 **Season recap** names a college team's bowl behind a long sponsor, like **won Gasparilla Bowl**, where it said **won Union Home Mortgage**
-- 🖼️ Your messages, pictures, news and other cards between games wait while **After the game** has **Flights**, **Weather**, the **Smart board** or an effect up, and carry on where they stopped, where they took turns nobody saw and a picture you just added could be used up
+- 🖼️ Your messages, pictures, news and other cards between games wait while **After the game** has **Flights**, **Weather** or the **Smart board** up, and carry on where they stopped, where they took turns nobody saw and a picture you just added could be used up
 
 ## v2026.12.1
 

@@ -276,8 +276,10 @@ void GamedayComponent::library_load_tick_() {
   }
   if (v->load_now)
     this->library_now_in_();
-  else
+  else if (this->card_between_(millis()))
     this->library_show_in_();
+  // Else another page has the screen since the last check: library_tick_
+  // drops the turn, and the picture keeps its place.
 }
 
 // The picture in PictureCard over the whole screen, whatever its shape,

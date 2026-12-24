@@ -3211,10 +3211,14 @@ void GamedayComponent::loop() {
     return;
 #endif
   // The finals rotation turns its cards on its own clock, fetch or no fetch.
-  // Under a sport's page or the games' they wait: nobody would see them turn.
-  if (this->recap_on_ && !this->demo_playing_() && !this->standby_ && this->showing_ != ::espn::Showing::PICKED &&
-      this->sport_page_() == ::espn::SportUp::NONE)
-    this->recap_tick_();
+  // Under a sport's page or the games' they wait, where nobody would see them
+  // turn, and the card that was up has its full time after.
+  if (this->recap_on_ && !this->demo_playing_() && !this->standby_ && this->showing_ != ::espn::Showing::PICKED) {
+    if (this->sport_page_() == ::espn::SportUp::NONE)
+      this->recap_tick_();
+    else if (this->recap_step_ms_ != 0)
+      this->recap_step_ms_ = millis() == 0 ? 1 : millis();
+  }
   this->countdown_tick_();
   this->strip_tick_();
   if (this->busy_) {

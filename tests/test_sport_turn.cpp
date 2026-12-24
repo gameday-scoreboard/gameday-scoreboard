@@ -571,6 +571,24 @@ static void test_card_turns() {
   CHECK(card_turns(Showing::BOARD, SportUp::NONE, true) == CardTurns::MESSAGE);
 }
 
+static void test_fx_has_screen() {
+  // No effect between games, whatever the last check left behind
+  for (bool want : {false, true})
+    for (bool ours : {false, true})
+      CHECK(!fx_has_screen(false, want, ours, false));
+  // Up, and stepped aside for a card's turn or a banner: the screen is its own
+  CHECK(fx_has_screen(true, true, true, false));
+  CHECK(fx_has_screen(true, false, false, false));
+  // The boot button took it down, and nothing puts it back up until the next
+  // card's turn: the board has the screen, so a race can come up and every
+  // card has its turns
+  const bool fx = fx_has_screen(true, true, false, false);
+  CHECK(!fx);
+  CHECK(card_turns(Showing::BOARD, SportUp::NONE, fx) == CardTurns::ALL);
+  // The heat or power mark keeps it down
+  CHECK(!fx_has_screen(true, false, false, true));
+}
+
 // A message card of twelve entries, four a turn, every 2 minutes, and three
 // pictures, every 3 minutes, on the component's 250 ms tick with its gates.
 struct Cards {
@@ -686,6 +704,7 @@ int main() {
   test_board_page_up();
   test_golf_gate();
   test_card_turns();
+  test_fx_has_screen();
   test_cards_wait();
   printf("%d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;

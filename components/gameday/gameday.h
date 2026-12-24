@@ -2263,10 +2263,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t fx_between_ms_{0};
   void fx_between_tick_();  // from loop(), four times a second
   void fx_between_check_(uint32_t now);
-  // The screen is the effect's between games: it is up, or has stepped aside
-  // for a moment. Not under the heat or power mark, which keeps it down.
-  bool fx_has_screen_() const {
-    return this->wake_fx_ && this->fx_state_ != nullptr && this->fx_state_->page != nullptr && this->guard_mark() == 0;
+  bool fx_has_screen_() const {  // sport_turn.h, fx_has_screen
+    return this->fx_state_ != nullptr && this->fx_state_->page != nullptr &&
+           ::espn::fx_has_screen(this->wake_fx_, this->fx_want_, this->fx_ours_, this->guard_mark() != 0);
   }
   // A message card on Whenever no game is on keeps the effect down for good,
   // so the Scoreboard still puts a sport up then, and the card waits for it.
