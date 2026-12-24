@@ -2557,14 +2557,16 @@ static void test_fav_read_due() {
   // reads, in football either (1,433 a day): a day's worth, from a 1:00 PM
   // kickoff's final at 4:00 PM.
   const uint32_t minute = 60000;
-  CHECK_EQ(fav_same_final_ms(2, 3 * 3600, refresh), refresh);          // looked ahead: nothing for days
-  CHECK_EQ(fav_same_final_ms(0, 3 * 3600, refresh), 15 * minute);     // the next game can come any time
-  CHECK_EQ(fav_same_final_ms(0, 12 * 3600 - 1, refresh), 15 * minute);
-  CHECK_EQ(fav_same_final_ms(0, 12 * 3600, refresh), 60 * minute);
-  CHECK_EQ(fav_same_final_ms(0, 60 * 86400, refresh), 60 * minute);   // the season is over
-  CHECK_EQ(fav_same_final_ms(-1, 60 * 86400, refresh), 15 * minute);  // the look ahead failed: soon again
+  CHECK_EQ(fav_same_final_ms(true, 2, 3 * 3600, refresh), refresh);          // looked ahead: nothing for days
+  CHECK_EQ(fav_same_final_ms(true, 0, 3 * 3600, refresh), 15 * minute);     // the next game can come any time
+  CHECK_EQ(fav_same_final_ms(true, 0, 12 * 3600 - 1, refresh), 15 * minute);
+  CHECK_EQ(fav_same_final_ms(true, 0, 12 * 3600, refresh), 60 * minute);
+  CHECK_EQ(fav_same_final_ms(true, 0, 60 * 86400, refresh), 60 * minute);   // the season is over
+  CHECK_EQ(fav_same_final_ms(true, -1, 60 * 86400, refresh), 15 * minute);  // the look ahead failed: soon again
+  // Hockey and volleyball can play the next day: 15 minutes all along.
+  CHECK_EQ(fav_same_final_ms(false, 0, 17 * 3600, refresh), 15 * minute);
   int reads = 0;
-  for (int64_t t = 3 * 3600; t < 27 * 3600; t += fav_same_final_ms(0, t, refresh) / 1000)
+  for (int64_t t = 3 * 3600; t < 27 * 3600; t += fav_same_final_ms(true, 0, t, refresh) / 1000)
     reads++;
   CHECK_EQ(reads, 9 * 4 + 15);
   // Add a team, remove another 0.4 s later: the new team's read is thrown

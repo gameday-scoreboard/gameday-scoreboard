@@ -57,14 +57,14 @@ static const uint32_t kFavDarkRetryMs = 15u * 60u * 1000u;
 
 // How long until the team is read again when its page still names the final it
 // had. lookahead is the look at the coming days (Job::lookahead): 2 found no
-// game, so with the six-hour refresh; -1 failed, so again in 15 minutes; 0 for
-// a sport with none (football, soccer favorites). There ESPN can name the next
-// game any time, so every 15 minutes, and every hour from 12 hours after the
-// kickoff: ESPN hasn't for a while, as after a season's last game.
-inline uint32_t fav_same_final_ms(int lookahead, int64_t since_kickoff_s, uint32_t refresh_ms) {
+// game, so with the six-hour refresh. Otherwise (it failed, or the league has
+// none, which season_list in leagues.h says) every 15 minutes, since ESPN can
+// name the next game any time. Football plays once a week, so every hour from
+// 12 hours after its kickoff, as after a team's last game of the season.
+inline uint32_t fav_same_final_ms(bool football, int lookahead, int64_t since_kickoff_s, uint32_t refresh_ms) {
   if (lookahead == 2)
     return refresh_ms;
-  return (lookahead == 0 && since_kickoff_s >= 12 * 3600 ? 60u : 15u) * 60u * 1000u;
+  return (football && lookahead == 0 && since_kickoff_s >= 12 * 3600 ? 60u : 15u) * 60u * 1000u;
 }
 
 // The stamp a favorite keeps when the answer to its read is thrown away,
