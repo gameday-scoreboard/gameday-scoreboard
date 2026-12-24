@@ -8101,8 +8101,33 @@ static void test_update_nudge() {
   t.dark = true;
   CHECK(!update_nudge_on(t, d));
   CHECK_EQ(d.day, 0);
-  // It starts the first time it may show and runs an hour.
+  // So does a page with no ticker: After the game's, or a golf round's.
   t.dark = false;
+  t.covered = true;
+  CHECK(!update_nudge_on(t, d));
+  CHECK_EQ(d.day, 0);
+  {
+    // Game days only: off from the last final, on at 6:45 for a 7 PM game.
+    // It says so for the 15 minutes before the game, and not under it.
+    UpdateNudgeInputs g = in;
+    UpdateNudgeDay day;
+    g.dark = true;
+    for (int s = 0; s < 105 * 60; s += 10) {
+      g.now = in.now + s;
+      CHECK(!update_nudge_on(g, day));
+    }
+    CHECK_EQ(day.day, 0);
+    g.hour = 18;
+    g.dark = false;
+    g.now = in.now + 105 * 60;
+    CHECK(update_nudge_on(g, day));
+    g.now += 14 * 60;
+    CHECK(update_nudge_on(g, day));
+    g.live = true;
+    CHECK(!update_nudge_on(g, day));
+  }
+  // It starts the first time it may show and runs an hour.
+  t.covered = false;
   t.now = in.now + 600;
   CHECK(update_nudge_on(t, d));
   CHECK_EQ(d.day, in.today);
@@ -8114,6 +8139,10 @@ static void test_update_nudge() {
   CHECK(!update_nudge_on(t, d));
   CHECK_EQ(d.since, in.now + 600);
   t.live = false;
+  t.covered = true;  // and another page
+  CHECK(!update_nudge_on(t, d));
+  CHECK_EQ(d.since, in.now + 600);
+  t.covered = false;
   CHECK(update_nudge_on(t, d));
   t.now = in.now + 600 + kUpdateNudgeS - 1;
   CHECK(update_nudge_on(t, d));
@@ -11417,6 +11446,12 @@ static void test_message() {
   CHECK_EQ(message_clean("Jos\xC3\xA9\xE2\x80\x99s", kMsgTextMax, true), std::string("Jos\xC3\xA9\xE2\x80\x99s"));
   // Cut at the cap, never inside a character, and no trailing space.
   CHECK_EQ(message_clean("abc\xC3\xA9", 4, true), std::string("abc"));
+  // 200 accented letters from Home Assistant are 400 bytes: the banner keeps
+  // the first 100, none cut in half.
+  std::string accents, kept;
+  for (int i = 0; i < 200; i++)
+    (i < 100 ? kept : accents) += "\xC3\xA9";
+  CHECK_EQ(message_clean(kept + accents, kMsgTextMax, true), kept);
   CHECK_EQ(message_clean("ab cd", 3, true), std::string("ab"));
   CHECK_EQ(message_clean(std::string(300, 'x'), kMsgTextMax, true).size(), kMsgTextMax);
   // A byte that isn't UTF-8 is left out: the state document carries the

@@ -1428,7 +1428,7 @@ void GamedayComponent::select_playlist(const std::string &option) {
       return;
     }
   for (uint8_t n = 1; n <= this->prefs9_.count; n++)
-    if (this->list_name_(n) == option) {
+    if (::espn::list_is_option(this->list_name_(n), option)) {
       this->set_active_list_(n, false);
       return;
     }
@@ -1466,7 +1466,7 @@ void GamedayComponent::publish_playlist_select_() {
     }
   size_t first_list = this->playlist_options_.size();
   for (uint8_t n = 1; n <= this->prefs9_.count; n++)
-    this->playlist_options_.push_back(this->list_name_(n));
+    this->playlist_options_.push_back(::espn::list_option_name(this->list_name_(n), rows, trows));
   if (playing == 0 && this->prefs9_.active != 0)
     current = first_list + this->prefs9_.active - 1;
   FixedVector<const char *> options;
@@ -5122,7 +5122,10 @@ void GamedayComponent::update_nudge_tick_() {
   in.today = ::espn::auto_update_day(now.year, now.day_of_year);
   in.now = (int64_t) now.timestamp;
   in.live = this->followed_game_live_();
-  in.dark = this->night_now_ == ::espn::Night::DARK;
+  in.dark = this->screen_dark() || this->night_now_ == ::espn::Night::DARK;
+  // A page picked under Showing or put up by After the game, two or four
+  // games, or a race, a golf round or a fight card.
+  in.covered = this->showing_now_() != ::espn::Showing::BOARD || this->sport_page_() != ::espn::SportUp::NONE;
   int64_t shown = this->nudge_day_.since;
   bool on = ::espn::update_nudge_on(in, this->nudge_day_) && !this->demo_playing_();
   bool important = out && ::espn::update_important(u->update_info.summary);
