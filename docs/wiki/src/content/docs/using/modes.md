@@ -97,6 +97,30 @@ When there has been no game in the last week and none is coming, the board shows
 
 A change to the leagues, or to the favorites they follow, takes effect right away.
 
+## Sync with my TV
+
+Scores showing up before your TV? A streaming service or IPTV often runs 30 seconds or more behind the game, so the panel can give away a touchdown before you see it. **Sync with my TV** holds the game on the board back to match, by up to 90 seconds. It's off until you turn it on.
+
+Set it from [Home Assistant](/using/home-assistant/):
+
+1. Watch a live game that's on the panel.
+2. Right after any play on your TV, press **My TV just showed it**. A score, a timeout and halftime count too.
+3. **TV delay** changes to the number of seconds your TV is behind. From then on, the two match.
+
+A second or two off? Change **TV delay** by hand. `0` turns it off.
+
+With no Home Assistant, a script can do the same with `tv_sync` and `tv_delay` on the [Local API](/using/local-api/#when-games-are-on).
+
+The button goes by the newest play the panel has read. If your TV runs far behind, the panel may already be a play or two further on. Press it on the first play after a break, or change **TV delay** by hand. A script on the Local API can say which play it was.
+
+If the panel hasn't read a play in the last 90 seconds, **TV delay** stays as it is. Try again after the next one. College hockey, volleyball and soccer have no play-by-play, so there it goes by scores and breaks.
+
+**What waits:** everything about the game on the board. The score, the clock, the celebration, the last play, the final, and what Home Assistant and your [game events](/using/game-events/) get all come late together, and the clock keeps moving. In Live games, the panel stays on a game that ended until its final has been up.
+
+**What doesn't:** other games. Other games' scores on the ticker, another favorite's score banner and the cards between games stay live. When the board moves to another game, that game shows right away as it is now, and the delay starts again from its next update.
+
+**Switch every gets longer.** A game's first update is up only after the delay, so each turn lasts **Switch every** plus **TV delay**: with 1 minute and a delay of 60, a game stays up for 2 minutes and starts to move about halfway through. **Alternate** in Favorite teams works the same way. With **Switch every** under 15 seconds, the panel moves on before that first update.
+
 ## Remote buttons and modes
 
 Buttons 1 to 4 on a WiZmote remote pick your first four favorites. In Favorite teams, a button jumps to that favorite. In Live games, a button switches the panel to Favorite teams on that favorite. See [WiZmote remote](/using/remote/).

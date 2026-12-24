@@ -273,6 +273,23 @@ static void test_reshow() {
   CHECK(sport_reshow(t.up, true, true));
 }
 
+static void test_board_page_up() {
+  CHECK(board_page_up(Showing::BOARD, SportUp::NONE));
+  // Showing stays on Scoreboard with these up in the board's place
+  for (SportUp up : {SportUp::F1, SportUp::GOLF, SportUp::UFC, SportUp::GAMES})
+    CHECK(!board_page_up(Showing::BOARD, up));
+  CHECK(!board_page_up(Showing::PICKED, SportUp::NONE));
+  CHECK(!board_page_up(Showing::AUTO, SportUp::NONE));
+  // Through a turn: the board's, Golf's, the board's again
+  SportTurn t;
+  CHECK(!sport_step(t, SportUp::GOLF, true, 59999, 60000));
+  CHECK(board_page_up(Showing::BOARD, t.up));
+  CHECK(sport_step(t, SportUp::GOLF, true, 60000, 60000));
+  CHECK(!board_page_up(Showing::BOARD, t.up));
+  CHECK(sport_step(t, SportUp::GOLF, true, 120000, 60000));
+  CHECK(board_page_up(Showing::BOARD, t.up));
+}
+
 static void test_golf_gate() {
   // A followed golfer's tour during a team's live game, the Golf page down:
   // only with the ticker's gap (6 s) to go before the board's next read
@@ -373,6 +390,7 @@ int main() {
   test_step();
   test_reads();
   test_reshow();
+  test_board_page_up();
   test_golf_gate();
   printf("%d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
