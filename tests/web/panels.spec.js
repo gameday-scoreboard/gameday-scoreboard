@@ -10,7 +10,9 @@ const PORT = Number(process.env.MOCK_PORT) || 8791;
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "X-Frame-Seq, X-Frame-Size" };
 
 // Panels at other addresses: net[ip] is one's line, {down: true} one that
-// doesn't answer. asked is every request that went to one.
+// doesn't answer. asked is every request that went to one. {late: true} is one
+// that hasn't rewritten its own line since a switch (SELF_MS in
+// panels_near.cpp): it answers with the line from before until late is false.
 const test = base.test.extend({
   net: async ({}, use) => use({}),
   asked: async ({}, use) => use([]),
@@ -29,13 +31,14 @@ const test = base.test.extend({
       }
       if (url.pathname !== "/gameday/panels") return route.fulfill({ status: 403, headers: CORS, body: "" });
       if (route.request().method() === "POST") {
+        p.before = p.before || { ...p.me };
         const team = url.searchParams.get("teamup");
         if (team) p.me.teamup = team;
         if (team || url.searchParams.get("teamask")) p.me.teamask = false;
         if (url.searchParams.has("on")) p.me.dark = !(p.me.on = url.searchParams.get("on") === "1");
         return route.fulfill({ json: { ok: true }, headers: CORS });
       }
-      return route.fulfill({ json: { me: p.me, panels: p.panels || [], looking: false }, headers: CORS });
+      return route.fulfill({ json: { me: p.late && p.before ? p.before : p.me, panels: p.panels || [], looking: false }, headers: CORS });
     });
     await page.route("https://site.api.espn.com/**", (route) => route.fulfill({ json: { events: [] } }));
     await use(page);
@@ -195,6 +198,71 @@ test("a panel that stops answering says so with when it was last seen, and can b
   await page.getByRole("button", { name: "Remove Office from the list" }).click();
   await expect(cards(page)).toHaveCount(1);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("panels")).map((k) => k.name))).toEqual(["gameday-2f6a70"]);
+});
+
+test("a panel taken off the list stays off while others still name it, and comes back once it answers", async ({ page, request, net, asked }) => {
+  net["192.168.1.21"] = panel("192.168.1.21", "gameday-61dd00", "Office");
+  // This panel heard it two seconds ago, and goes on saying so.
+  await reset(request, { panels: [heard("192.168.1.21", "gameday-61dd00")] });
+  await page.goto("/");
+  await expect(page.locator("#pansPill")).toHaveText("2 panels");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("panels"))).toContain("Office");
+  net["192.168.1.21"].down = true;
+  await page.reload();
+  await open(page);
+  await expect(card(page, "Office").locator(".panshot")).toHaveText("Not answering");
+  await page.getByRole("button", { name: "Remove Office from the list" }).click();
+  await expect(cards(page)).toHaveCount(1);
+  // Opening the list asks everyone again. Its answer is in once Office's address was tried.
+  const again = async () => {
+    const n = asked.length;
+    await page.keyboard.press("Escape");
+    await open(page);
+    await expect.poll(() => asked.length).toBeGreaterThan(n);
+  };
+  await again();
+  await again();
+  await expect(cards(page)).toHaveCount(1);
+  const n = asked.length;
+  await page.reload();
+  await expect.poll(() => asked.length).toBeGreaterThan(n);
+  await open(page);
+  await expect(cards(page)).toHaveCount(1);
+  // Plugged back in
+  net["192.168.1.21"].down = false;
+  await again();
+  await expect(card(page, "Office").locator(".panpower")).toBeVisible();
+});
+
+test("a switched panel's button keeps the tap until that panel's own line catches up", async ({ page, request, net, asked }) => {
+  net["192.168.1.21"] = { ...panel("192.168.1.21", "gameday-61dd00", "Office", { teamup: "off", teamask: false }), late: true };
+  await reset(request, { state: { teamask: false }, panels: [heard("192.168.1.21", "gameday-61dd00")] });
+  await page.clock.install();
+  await page.goto("/");
+  await expect(page.locator("#pansPill")).toHaveText("2 panels");
+  await stopClock(page);
+  await open(page);
+  const team = page.locator("#pansTeamSw");
+  await page.getByRole("button", { name: "Turn Office off" }).click();
+  await expect.poll(() => asked).toContain("POST 192.168.1.21/gameday/panels?on=0");
+  await team.click();
+  await expect(team).toHaveAttribute("aria-pressed", "true");
+  // The clock stands still, so the read that opening the list sends leaves right
+  // after the taps and gets the old line. Its version says when it was drawn.
+  net["192.168.1.21"].before.version = "2026.12.9";
+  await page.keyboard.press("Escape");
+  await open(page);
+  await expect(card(page, "Office").locator(".panver")).toHaveText("v2026.12.9");
+  await expect(card(page, "Office").locator(".panline")).toHaveText("Panel is off");
+  await expect(page.getByRole("button", { name: "Turn Office on" })).toHaveAttribute("aria-pressed", "false");
+  await expect(team).toHaveAttribute("aria-pressed", "true");
+  // Later the panel's own word counts: somebody else turned it back on.
+  Object.assign(net["192.168.1.21"], { late: false });
+  Object.assign(net["192.168.1.21"].me, { on: true, dark: false });
+  await expect.poll(async () => {
+    await page.clock.runFor(4000);
+    return page.getByRole("button", { name: "Turn Office off" }).count();
+  }).toBe(1);
 });
 
 test("a panel at another panel's old address takes its place", async ({ page, request, net }) => {

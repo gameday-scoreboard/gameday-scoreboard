@@ -30,6 +30,11 @@ const makePanelFinder = (changed) => {
   const SCAN_MS = 1500;
   const READS_MS = 30000;    // an opening read that never answers holds the list this long
   const KEY = "panels";
+  const REMOVED = "panelsremoved";
+  // A panel answers a switch at once and rewrites the line it lists itself with
+  // up to a second later (SELF_MS in panels_near.cpp), so a read sent this soon
+  // after the answer may still have the old value.
+  const HOLD_MS = 2000;
   // The panels all serve on the page's own port: 80, or the test server's.
   const base = (ip) => "http://" + ip + (location.port ? ":" + location.port : "");
   // Only addresses a home network uses, so a link can't point the page at the internet.
@@ -37,8 +42,9 @@ const makePanelFinder = (changed) => {
   const okIp = (ip) => typeof ip === "string" && ip.split(".").length === 4 && HOME_IP.test(ip);
   const okName = (n) => typeof n === "string" && /^[A-Za-z0-9-]{1,31}$/.test(n);
 
-  const rows = new Map();   // name -> {name, ip, nick, me, seen, misses, busy, self}
+  const rows = new Map();   // name -> {name, ip, nick, me, seen, misses, busy, self, holds}
   const maybe = new Set();  // addresses to try once, whose panel isn't known yet
+  const removed = new Set();  // names taken off the list, until they answer
   let self = "";            // this panel's name, once it has answered
   let watching = false;
   let looking = true;
@@ -54,11 +60,15 @@ const makePanelFinder = (changed) => {
       if (!k || !okName(k.name) || !okIp(k.ip) || !(Date.now() - k.seen < KEEP_MS)) continue;
       rows.set(k.name, { name: k.name, ip: k.ip, nick: String(k.nick || ""), me: null, seen: k.seen, misses: 0 });
     }
+    try { for (const n of JSON.parse(localStorage.getItem(REMOVED)) || []) if (okName(n)) removed.add(n); } catch (_) {}
   };
   const save = () => {
     const keep = [...rows.values()].filter((r) => r.seen).sort((a, b) => b.seen - a.seen).slice(0, MAX)
       .map((r) => ({ name: r.name, ip: r.ip, nick: r.nick, seen: r.seen }));
-    try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch (_) {}
+    try {
+      localStorage.setItem(KEY, JSON.stringify(keep));
+      localStorage.setItem(REMOVED, JSON.stringify([...removed].slice(-MAX)));
+    } catch (_) {}
   };
 
   const ask = async (url, ms = WAIT_MS, init, read = (r) => r.json()) => {
@@ -74,8 +84,18 @@ const makePanelFinder = (changed) => {
     }
   };
 
+  // What was switched here counts over the panel's own line until a read sent
+  // HOLD_MS after it answered. until: when that is, never while it hasn't.
+  const hold = (r, vals, until) => {
+    const h = { vals, until };
+    r.holds = (r.holds || []).concat(h);
+    return h;
+  };
+  const held = (r, me) => Object.assign({}, me, ...(r.holds || []).map((h) => h.vals));
+
   // A panel's answer. ip is where it was asked, "" for this page's own panel.
-  const got = (ip, doc) => {
+  // left: when the read was sent.
+  const got = (ip, doc, left) => {
     const me = doc && doc.me;
     if (!me || !okName(me.name)) return false;
     if (!ip) {
@@ -87,13 +107,16 @@ const makePanelFinder = (changed) => {
     }
     for (const r of rows.values()) if (r.ip === ip && r.name !== me.name) rows.delete(r.name);  // the address changed hands
     const r = rows.get(me.name) || { name: me.name };
-    Object.assign(r, { ip, me, nick: String(me.nick || ""), seen: Date.now(), misses: 0, self: me.name === self });
+    r.holds = (r.holds || []).filter((h) => left < h.until);
+    removed.delete(me.name);
+    Object.assign(r, { ip, me: held(r, me), nick: String(me.nick || ""), seen: Date.now(), misses: 0, self: me.name === self });
     rows.set(r.name, r);
     for (const p of Array.isArray(doc.panels) ? doc.panels : []) {
       if (!p || !okName(p.name) || !okIp(p.ip) || p.name === self) continue;
       const known = rows.get(p.name);
       if (known ? known.misses > 0 && known.ip !== p.ip : p.age < FRESH_S) maybe.add(p.ip);
-      if (!known && p.age < FRESH_S && rows.size < MAX)
+      // One taken off the list is only tried: its address answers, or it stays off
+      if (!known && !removed.has(p.name) && p.age < FRESH_S && rows.size < MAX)
         rows.set(p.name, { name: p.name, ip: p.ip, nick: "", me: null, seen: 0, misses: 0 });
     }
     return true;
@@ -103,9 +126,10 @@ const makePanelFinder = (changed) => {
     if (r.busy) return;
     r.busy = true;
     const first = !r.me;  // its list of others once, then only its own line
+    const left = Date.now();
     const doc = await ask(base(r.ip) + "/gameday/panels" + (first ? "" : "?me=1"));
     r.busy = false;
-    if (doc && got(r.ip, doc)) {
+    if (doc && got(r.ip, doc, left)) {
       if (doc.me.name !== r.name) rows.delete(r.name);
     } else {
       r.misses++;
@@ -115,7 +139,8 @@ const makePanelFinder = (changed) => {
   const tryIps = async () => {
     const ips = [...maybe].filter((ip) => ![...rows.values()].some((r) => r.ip === ip && r.me));
     maybe.clear();
-    await Promise.all(ips.slice(0, MAX).map(async (ip) => got(ip, await ask(base(ip) + "/gameday/panels"))));
+    const left = Date.now();
+    await Promise.all(ips.slice(0, MAX).map(async (ip) => got(ip, await ask(base(ip) + "/gameday/panels"), left)));
   };
 
   const round = async (everyone) => {
@@ -124,7 +149,8 @@ const makePanelFinder = (changed) => {
     begun = true;
     if (!document.hidden) {
       const mine = rows.get(self);
-      if (!got("", await ask("/gameday/panels")) && mine) mine.misses++;
+      const left = Date.now();
+      if (!got("", await ask("/gameday/panels"), left) && mine) mine.misses++;
       changed();
       let next = [...rows.values()].filter((r) => !r.self && (everyone || watching || !r.me));
       // Each one's list may name others, asked in turn until there's nobody new.
@@ -183,6 +209,7 @@ const makePanelFinder = (changed) => {
     },
     forget(name) {
       rows.delete(name);
+      removed.add(name);
       save();
       changed();
     },
@@ -190,11 +217,17 @@ const makePanelFinder = (changed) => {
       const r = rows.get(name);
       if (!r || !r.me) return false;
       const was = r.me;
-      r.me = Object.assign({}, was, { on, dark: !on });
+      const h = hold(r, { on, dark: !on }, Infinity);
+      r.me = held(r, was);
       changed();
       const url = (r.self ? "" : base(r.ip)) + "/gameday/panels?on=" + (on ? 1 : 0);
       const ok = await ask(url, 8000, { method: "POST" });
-      if (!ok) r.me = was;
+      if (ok) {
+        h.until = Date.now() + HOLD_MS;
+      } else {
+        r.holds = r.holds.filter((x) => x !== h);
+        r.me = held(r, was);
+      }
       changed();
       return !!ok;
     },
@@ -204,7 +237,10 @@ const makePanelFinder = (changed) => {
       const r = rows.get(name);
       if (!r || !r.me) return false;
       const ok = await ask((r.self ? "" : base(r.ip)) + "/gameday/panels?" + (teamup ? "teamup=" + teamup : "teamask=0"), 8000, { method: "POST" });
-      if (ok) r.me = Object.assign({}, r.me, { teamask: false }, teamup ? { teamup } : {});
+      if (ok) {
+        hold(r, Object.assign({ teamask: false }, teamup ? { teamup } : {}), Date.now() + HOLD_MS);
+        r.me = held(r, r.me);
+      }
       changed();
       return !!ok;
     },
@@ -236,8 +272,9 @@ const makePanelFinder = (changed) => {
       const worker = async () => {
         while (todo.length && !s.stop) {
           const ip = todo.shift();
+          const left = Date.now();
           const doc = await ask(base(ip) + "/gameday/panels?me=1", SCAN_MS);
-          if (doc && got(ip, doc) && doc.me.name !== self && !had.has(doc.me.name)) {
+          if (doc && got(ip, doc, left) && doc.me.name !== self && !had.has(doc.me.name)) {
             had.add(doc.me.name);
             s.found++;
           }
