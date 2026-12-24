@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "celeb_now.h"
+#include "sport_turn.h"
 #include "fx_names_stub.h"
 #include "fx_playlists.h"
 #include "gameday_card.h"
@@ -941,6 +942,20 @@ bool switched_off(const std::string &key) {
   return switches.find("#define LEAGUE_" + name + "() 0") != std::string::npos;
 }
 
+// "up" in a case's panel: the page the Scoreboard has up in the board's place.
+SportUp fixture_up(const std::string &word) {
+  if (word == "f1")
+    return SportUp::F1;
+  if (word == "golf")
+    return SportUp::GOLF;
+  if (word == "ufc")
+    return SportUp::UFC;
+  if (word == "games")
+    return SportUp::GAMES;
+  SCHECK(word.empty(), "\"%s\" is no page the Scoreboard puts up", word.c_str());
+  return SportUp::NONE;
+}
+
 void test_fixture_cases() {
   JsonDocument fx;
   DeserializationError err = deserializeJson(fx, slurp("fixtures/set_cases.json"));
@@ -965,8 +980,9 @@ void test_fixture_cases() {
     for (const auto &p : kv)
       if (p.first == "celebnow") {
         JsonObjectConst panel = c["panel"];
+        const Showing showing = panel["page"] | false ? Showing::PICKED : Showing::BOARD;
         CelebNowBlock b = celeb_now_block((CelebLevel) s.celebrate, panel["dark"] | false, panel["live"] | false,
-                                          !(panel["page"] | false));
+                                          board_page_up(showing, fixture_up(panel["up"] | "")));
         if (b != CelebNowBlock::NONE) {
           status = 409;
           why = celeb_now_why(b);

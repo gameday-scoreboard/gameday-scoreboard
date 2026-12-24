@@ -2008,6 +2008,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool ufc_follows_() const;   // UFC is followed in this mode
   void sport_put_(::espn::SportUp was);  // the page of what is up now, after `was`
   ::espn::SportUp sport_page_() const;   // which page that is
+  bool board_page_up_() const;  // the board's own page is up, where a celebration plays
   bool games_step_(uint32_t now);  // two or four games: which are up; true when the page goes up or down
   void games_list_();
   void games_take_board_(uint32_t now);
