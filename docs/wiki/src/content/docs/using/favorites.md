@@ -150,7 +150,7 @@ When the College Football Playoff title game or the Super Bowl is final, a card 
 - It shows on a panel with the champion in its favorites, and on one playing the **Bowl season** or **NFL playoffs** row. A panel with the losing team in its favorites, and not the champion, never shows it.
 - While a playlist plays, the champion has to be one of its teams, as with the other cards between games.
 - There is nothing to turn on. It follows **Celebrations** on the device page's Display tab: **Full** opens it with **CHAMPIONS** on the team's color and drops confetti in the team's colors, **Subtle** shows the card with neither, and **Off** leaves it out.
-- On a 128x64 panel the road is up to three rows. A team that played four playoff games has the first three there, with the title game's score above them. On a single 64x64 panel the road scrolls along the bottom, and a 128x128 screen shows each game under the other team's logo.
+- On a 128x64 panel the road is up to three rows. A team that played four playoff games has the first three there, with the title game's score above them. A single 64x64 panel opens with **CHAMPS**, says **CHAMPIONS** (**SB CHAMPIONS** for the Super Bowl) and scrolls the road along the bottom. A 128x128 screen shows each game under the other team's logo.
 - If ESPN is slow with the winner's earlier games, the card shows without them until they come.
 
 ## Using the remote
