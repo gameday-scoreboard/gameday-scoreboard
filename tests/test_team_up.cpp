@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "sport_turn.h"
 #include "team_up.h"
 
 using namespace espn;
@@ -364,6 +365,8 @@ static void test_scores() {
   // the extra point or without.
   s.keep(touchdown(20, 14), 1000);
   CHECK(!s.take(touchdown(20, 14), 1200) && !s.take(touchdown(21, 14), 1300) && s.seen(touchdown(21, 14), 1300));
+  // Nor from a panel that held it back 90 s for its TV, and read it later too.
+  CHECK(!s.take(touchdown(20, 14), 1000 + 105000));
   // Another touchdown, and the win, are new.
   CHECK(!s.seen(touchdown(27, 14), 60000));
   TeamScore win = touchdown(21, 14);
@@ -465,6 +468,23 @@ static void test_wave() {
   m.hear(s, 1000, kNow);
   CHECK(m.size() == 3 && m.apart(panel(9), "Den") == 1 && m.apart(panel(1), "Den") == 2);
   CHECK(team_wave_wait(9999, 0) == 15 * 350);
+}
+
+// Another panel's score, or its Show me a touchdown, plays only where it can
+// be seen.
+static void test_can_play() {
+  const bool board = board_page_up(Showing::BOARD, SportUp::NONE);
+  CHECK(team_can_play(false, board, 0, 1000));
+  CHECK(!team_can_play(true, board, 0, 1000));
+  // Golf, F1, UFC or two or four games in the board's place, or another page
+  for (SportUp up : {SportUp::GOLF, SportUp::F1, SportUp::UFC, SportUp::GAMES})
+    CHECK(!team_can_play(false, board_page_up(Showing::BOARD, up), 0, 1000));
+  CHECK(!team_can_play(false, board_page_up(Showing::PICKED, SportUp::NONE), 0, 1000));
+  // This panel's own celebration keeps its 5 seconds, over the clock's wrap too
+  CHECK(!team_can_play(false, board, 1000, 5999));
+  CHECK(team_can_play(false, board, 1000, 6000));
+  CHECK(!team_can_play(false, board, 0xFFFFFF00u, 0x100));
+  CHECK(team_can_play(false, board, 0xFFFFFF00u, 0x1400));
 }
 
 static void test_settings() {
@@ -672,6 +692,7 @@ int main() {
   test_redraws();
   test_other_side();
   test_wave();
+  test_can_play();
   test_settings();
   test_room();
   test_bar();

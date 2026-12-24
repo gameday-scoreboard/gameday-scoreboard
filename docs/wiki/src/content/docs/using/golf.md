@@ -17,7 +17,7 @@ You don't need to follow any golfer for this. The card stays greyed out, with **
 
 ## Follow a golfer
 
-On the **Teams** tab, open **Add a favorite**, pick the **PGA**, **LPGA** or **DPWT** tab and type part of a name in the search box, like `schef`. The page looks the name up with ESPN's player search and lists the golfers who match, each with their tour. Tap one to follow them, and tap again to stop. ESPN sends 25 golfers at most, so for a common name like `kim` the search says to type more of the name; `kim si`, for one, finds Si Woo Kim.
+On the **Teams** tab, tap **Add a favorite**, then **Golf**, then **PGA Tour**, **LPGA** or **DP World Tour**, and type part of a name in the search box, like `schef`. Once you have teams, **Golf** is under **More leagues**. The page looks the name up with ESPN's player search and lists the golfers who match, each with their tour. Tap one to follow them, and tap again to stop. ESPN sends 25 golfers at most, so for a common name like `kim` the search says to type more of the name; `kim si`, for one, finds Si Woo Kim.
 
 A golfer you follow:
 
@@ -94,7 +94,7 @@ Golf is a sport you follow, not a page under **Showing**. [Follow a golfer](#fol
 
 ### On the Scoreboard
 
-With a [golfer you follow](#follow-a-golfer) and the panel in **Favorite teams**, the Scoreboard puts the Golf page up by itself, with or without a team picked, while that golfer is on the course, from their first hole to their 18th, and goes back to the board after it, or when play stops for the night or for weather. **Showing** stays on **Scoreboard** the whole time. If one of your teams is playing at the same time, the game and the round take turns on the panel, each for **Switch every** (at least 30 seconds). When more than one of F1, Golf and UFC is on, a bout comes first, then a race, then a golf round. Picking **Scoreboard** again under **Showing** while the round is up, from Home Assistant say, brings the round straight back.
+With a [golfer you follow](#follow-a-golfer) and the panel in **Favorite teams**, the Scoreboard puts the Golf page up by itself, with or without a team picked, while that golfer is on the course, from their first hole to their 18th, and goes back to the board after it, or when play stops for the night or for weather. **Showing** stays on **Scoreboard** the whole time. If one of your teams is playing at the same time, the game and the round take turns on the panel, each for **Switch every** (at least 30 seconds). A switch waits for a celebration or a [film](#moments) on the screen to finish, up to 15 seconds, so your team's win plays out before the round comes back. When more than one of F1, Golf and UFC is on, a bout comes first, then a race, then a golf round. Picking **Scoreboard** again under **Showing** while the round is up, from Home Assistant say, brings the round straight back.
 
 It shows the tours you picked on the **Golf leaderboard** card and the tours of the golfers you follow, or the PGA Tour when there are none. With more than one, it shows the tour with a round being played, then one with a golfer you follow on its board. You don't need the leaderboard card on **Between games** for the page.
 
@@ -142,7 +142,9 @@ With **Moments** on (the switch on the **Golf** card, on to start with), a short
 
 Each film plays to its end, 7 to 12 seconds, then the scene that was up gets its full turn. Up to three more wait their turn; when more happen at once, the smallest are skipped. From the biggest: a playoff, a hole in one, a new leader, your golfer's birdie or the cut line, an eagle, the back nine. ESPN sends each hole's score, not the shot, so the hole in one and the birdie putt are drawn to fit the real score. A golfer still finishing an earlier round, after a weather delay, has no total yet, so their eagle or birdie film shows their name without a score. A film's place counts the same golfers the board does: golfers who missed the cut or withdrew don't count.
 
-The panel learns the field from its first read of a tournament, again when the Golf page comes back after more than an hour away (a night with the screen off), and again when you turn Moments back on, so it doesn't replay what's already on the board. The hole films need the PGA Tour's hole-by-hole scores; so does the back nine, which waits for a leader to finish the front nine. On the LPGA and DP World Tour only the new leader, cut line and playoff films play.
+A film plays only for something that just happened. While one of your teams' games has the screen, the panel keeps reading the leaderboard, and a film found then plays when the Golf page is back up, if that's within 3 minutes. When the panel hasn't read the leaderboard for more than 15 minutes of a round (the screen off, or another page picked under **Showing**), the first read back only learns where everyone stands and plays nothing. The same goes for the first read of a tournament, the first after you turn Moments back on, and, between rounds, the first after more than an hour.
+
+The hole films need the PGA Tour's hole-by-hole scores; so does the back nine, which waits for a leader to finish the front nine. On the LPGA and DP World Tour only the new leader, cut line and playoff films play.
 
 ### Before and between tournaments
 
