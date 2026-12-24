@@ -70,9 +70,15 @@ inline void spot_upper(char *out, size_t n, const char *s) {
   out[i] = '\0';
 }
 
-// "4th" in football and pro basketball is "Q4"; elsewhere it stays "4TH",
-// and overtime stays "OT" or "2OT".
+// "4th" in football and pro basketball is "Q4"; elsewhere it stays "4TH".
+// Overtime is "OT" or "2OT", as on the one-game board, also where ESPN says
+// "1st OT" and "2nd OT" (between two overtimes).
 inline void spot_period(char *out, size_t n, const GameSnapshot &g, const char *s) {
+  const std::string end = clock_detail(std::string("End of ") + s);
+  if (end.compare(0, 7, "End of ") != 0) {  // "End 2OT"
+    spot_upper(out, n, end.c_str() + 4);
+    return;
+  }
   const bool quarters = g.sport == Sport::FOOTBALL || (g.sport == Sport::BASKETBALL && g.nba.regulation == 4);
   if (quarters && s[0] >= '1' && s[0] <= '4' && isalpha((unsigned char) s[1]) && s[1] != 'O')
     snprintf(out, n, "Q%c", s[0]);
