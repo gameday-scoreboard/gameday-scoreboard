@@ -582,6 +582,17 @@ def entity_post(path, q):
         state_doc()
     return True
 
+def send_pushed(write, sent):
+    """Writes the changes in PUSHED after the first `sent` to an open stream and
+    returns how many have gone out now. Counted as they are written: a post that
+    lands during the writes goes out on the next call, not never."""
+    # A reset empties the list under an open stream
+    sent = min(sent, len(PUSHED))
+    for e in PUSHED[sent:]:
+        write(("event: state\ndata: " + json.dumps(state_event(e)) + "\n\n").encode())
+        sent += 1
+    return sent
+
 STATE = copy.deepcopy(INITIAL)
 FAIL = set()
 # The /gameday/screen size: 128x64 unless the reset body asks for another layout.
@@ -2545,6 +2556,21 @@ def selftest():
         e.update(copy.deepcopy(next(x for x in ENTITIES_INITIAL if x["id"] == e["id"])))
     PUSHED.clear()
     print(f"entity URLs: {bad} failures in all")
+    # A post that lands while a stream is writing the one before it still goes out.
+    wrote = []
+
+    def write_as_a_post_lands(data):
+        wrote.append(data)
+        if len(wrote) == 1:
+            entity_post("/number/Effect%20Speed/set", {"value": "41"})
+    entity_post("/number/Effect%20Speed/set", {"value": "40"})
+    send_pushed(write_as_a_post_lands, send_pushed(write_as_a_post_lands, 0))
+    if len(wrote) != 2 or b'"41"' not in wrote[-1]:
+        bad += 1
+        print(f"FAIL a change made while a stream was writing: {len(wrote)} of 2 sent")
+    next(e for e in ENTITIES if e["name"] == "Effect Speed").update(
+        copy.deepcopy(next(x for x in ENTITIES_INITIAL if x["name"] == "Effect Speed")))
+    PUSHED.clear()
     # The picture library: add, rename (a long name cut to 31 bytes, quotes dropped), delete two at once.
     lib_reset({"present": True, "items": [{"n": "Old"}]})
     gif = (PICS / "box_d2.gif").read_bytes()
@@ -2893,11 +2919,7 @@ class Handler(BaseHTTPRequestHandler):
                     if dropped or self._peer_closed():
                         return
                     conn_used(conn)
-                # A reset empties the list under an open stream
-                sent = min(sent, len(PUSHED))
-                for e in PUSHED[sent:]:
-                    self.wfile.write(("event: state\ndata: " + json.dumps(state_event(e)) + "\n\n").encode())
-                sent = len(PUSHED)
+                sent = send_pushed(self.wfile.write, sent)
                 if tick % 10 == 9:
                     self.wfile.write(b"event: ping\ndata: \n\n")
                 self.wfile.flush()
