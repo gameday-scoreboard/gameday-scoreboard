@@ -492,7 +492,8 @@
     "cutCount": true,
     "cutRound": true,
     "cutScore": true
-   }
+   },
+   "uid": true
   }
  ],
  "flag": true,

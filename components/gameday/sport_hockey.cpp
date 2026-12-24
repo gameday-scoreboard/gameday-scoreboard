@@ -121,21 +121,6 @@ static void scorer(const std::string &short_name, const std::string &text, char 
 // college hockey. The event alone says so, whichever way it was read.
 static bool college_uid(const char *uid) { return uid != nullptr && strstr(uid, "~l:91~") != nullptr; }
 
-#if LEAGUE_WCHK()
-// Women's college hockey, league 92. Its period 5 is a shootout only when
-// ESPN's words say so ("Final/SO"): "Final/2OT" is a conference tournament.
-static void womens_college(const char *uid, GameSnapshot &s) {
-  if (uid == nullptr || strstr(uid, "~l:92~") == nullptr)
-    return;
-  Hockey &h = s.nhl;
-  h.college = true;
-  h.college_so = s.period >= 5 && (s.short_detail.find("SO") != std::string::npos ||
-                                   s.short_detail.find("Shootout") != std::string::npos);
-  fill_hockey_color(League::WCHK, s.team_id, s.team_color);
-  fill_hockey_color(League::WCHK, s.opp_id, s.opp_color);
-}
-#endif
-
 // ESPN's college hockey events can spell a school out where its team list
 // has a short form ("STONEHILL", "STO" in the list, Dec 2026). Five letters
 // is the most the label under a logo holds, so a longer one takes the team
@@ -144,11 +129,28 @@ static void college_abbr(uint32_t id, std::string &abbr) {
   if (abbr.size() <= 5)
     return;
   for (const Team &t : kTeams)
-    if (t.league == League::MCHK && t.espn_id == id) {
+    if (college_hockey(t.league) && t.espn_id == id) {
       abbr = t.abbr;
       return;
     }
 }
+
+#if LEAGUE_WCHK()
+// Women's college hockey, league 92. Its period 5 is a shootout only when
+// ESPN's words say so ("Final/SO"): "Final/2OT" is a conference tournament.
+static void womens_college(const char *uid, GameSnapshot &s) {
+  if (uid == nullptr || strstr(uid, "~l:92~") == nullptr)
+    return;
+  Hockey &h = s.nhl;
+  h.college = true;
+  college_abbr(s.team_id, s.team_abbr);
+  college_abbr(s.opp_id, s.opp_abbr);
+  h.college_so = s.period >= 5 && (s.short_detail.find("SO") != std::string::npos ||
+                                   s.short_detail.find("Shootout") != std::string::npos);
+  fill_hockey_color(League::WCHK, s.team_id, s.team_color);
+  fill_hockey_color(League::WCHK, s.opp_id, s.opp_color);
+}
+#endif
 
 void hockey_from_event(JsonObjectConst ev, GameSnapshot &s) {
   Hockey &h = s.nhl;
