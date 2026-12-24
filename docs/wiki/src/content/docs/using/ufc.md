@@ -13,7 +13,7 @@ UFC is a sport you follow, not a page under **Showing**. Follow a fighter in **U
 
 ### On the Scoreboard
 
-With a fighter you follow (see [What you follow](#what-you-follow)) and the panel in **Favorite teams**, the Scoreboard puts UFC up by itself, with or without a team picked, for that fighter's bout, from the walkouts to a few minutes after the result, and goes back to the board after it. **Showing** stays on **Scoreboard** the whole time. **Fight cards** alone doesn't put the page up. If one of your teams is playing at the same time, the game and the bout take turns on the panel, each for **Switch every** (at least 30 seconds). The panel keeps reading the bout during the game's turns, so the bout's turn shows the round and clock as they are. When more than one of F1, Golf and UFC is on, a bout comes first, then a race, then a golf round. Picking **Scoreboard** again under **Showing** while the bout is up, from Home Assistant say, brings the bout straight back.
+With a fighter you follow (see [What you follow](#what-you-follow)) and the panel in **Favorite teams**, the Scoreboard puts UFC up by itself, with or without a team picked, for that fighter's bout, from the walkouts to a few minutes after the result, and goes back to the board after it. **Showing** stays on **Scoreboard** the whole time. **Fight cards** alone doesn't put the page up. If one of your teams is playing at the same time, the game and the bout take turns on the panel, each for **Switch every** (at least 30 seconds). The panel keeps reading the bout during the game's turns, so the bout's turn shows the round and clock as they are. A switch waits for a celebration, a knockdown or a result splash on the screen to finish, up to 15 seconds. When more than one of F1, Golf and UFC is on, a bout comes first, then a race, then a golf round. Picking **Scoreboard** again under **Showing** while the bout is up, from Home Assistant say, brings the bout straight back.
 
 A status line at the bottom of **UFC** on the Teams tab says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. The age at the end, in seconds, counts up until the next read, which is every half hour for a card days away.
 
@@ -106,7 +106,7 @@ When a bout first comes up, the faces can take a few seconds to appear.
 
 When ESPN logs a knockdown in the bout on the board, the board flashes gold with **KNOCKDOWN**, both names, the round and the clock, then goes back to the bout after about 4 seconds. Each knockdown flashes once. A submission attempt is quieter: **SUB ATTEMPT** takes the weight class's line for about 6 seconds.
 
-One that happened before you turned the page on, or while the panel couldn't reach ESPN for more than about a minute, isn't shown late. A knockdown that ends the fight can go straight to the result.
+One that happened before you turned the page on, or while the panel couldn't reach ESPN for more than about a minute, isn't shown late. One that comes during your team's turn on the panel flashes when the bout is back up, with the round and clock it happened at, if that's within two minutes. A submission attempt then isn't shown. A knockdown that ends the fight can go straight to the result.
 
 ## When a bout ends
 
@@ -127,7 +127,7 @@ Then the winner's name in gold with how, the round and the time, like **TRIANGLE
 
 ESPN sometimes corrects a result in the minutes after a bout. If the winner or the kind of result changes while the bout is still up, the splash plays again with the new one. For the last bout of the night, that goes on for 15 minutes. A corrected round or time just changes on the board.
 
-The splash plays for a bout you follow that ends while UFC is on screen.
+The splash plays for a bout you follow that ends while the Scoreboard is up. If the bout ends during your team's turn, the splash waits and plays when UFC is back on the screen, unless the next bout you follow is under way by then.
 
 ## Between bouts
 

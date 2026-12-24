@@ -1522,6 +1522,16 @@ test("Try it plays the first favorite's celebration, and a no comes back in the 
   await expect(page.locator("#toast")).toHaveText("A game is live on the board.");
   const posts = (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/set");
   expect(posts).toHaveLength(1);
+  // With Golf, or two or four games, up in the board's place it says so.
+  for (const up of ["golf", "games"]) {
+    await reset(request, { favs: [t("nfl", 6, "DAL", "Dallas Cowboys"), {}, {}, {}], game: { s: "NOT_FOUND", l: "nfl" } });
+    await request.post("/_sportup?s=" + up);
+    await page.reload();
+    await tab(page, "display");
+    await open(page, "display/celebrations");
+    await page.locator("#celebTry").click();
+    await expect(page.locator("#toast")).toHaveText("Another page is up. Celebrations play on the Scoreboard.");
+  }
   // Celebrations off says so first.
   await reset(request, { celebrate: 0, game: { s: "IN" } });
   const r = await request.post("/gameday/set", { form: { celebnow: "panel", opp: "0" } });
