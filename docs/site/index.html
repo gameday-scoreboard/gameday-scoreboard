@@ -113,7 +113,7 @@
 
   <div class="card">
     <h2>1. Install</h2>
-    <p class="warn" id="no-usb" hidden>This browser cannot talk to the controller over USB. Open this page in Chrome or Edge on a computer to install.</p>
+    <p class="warn" id="no-usb" hidden>Installing needs Chrome or Edge on a computer. Open this page there.</p>
     <p>Which controller board is it? Click the one you have.</p>
     <div class="panels" id="boards">
       <button type="button" class="panelpick boardpick" data-board="waveshare" aria-pressed="false">
@@ -141,18 +141,22 @@
         const boards = document.querySelectorAll("#boards .boardpick");
         const installer = document.querySelector("#install esp-web-install-button");
         const hint = document.getElementById("install-hint");
-        const usb = "serial" in navigator;
+        // Android's Chrome can have serial too, but the controller plugs into a computer.
+        const usb = "serial" in navigator && !/Android/.test(navigator.userAgent);
         document.getElementById("no-usb").hidden = usb;
         // What to do once a board is picked, or why Install isn't there.
         let picked = "";
         const tell = () => {
           if (!picked) return;
-          document.getElementById("install").hidden = !usb || installerMissing;
+          const ready = !!customElements.get("esp-web-install-button");
+          document.getElementById("install").hidden = !usb || !ready;
           hint.textContent = !usb ? `${picked} picked. Installing it needs Chrome or Edge on a computer.`
-            : installerMissing ? "The installer didn't load. Check your connection and any ad blocker, then reload this page."
+            : installerMissing ? `${picked} picked, but the installer didn't load. Check your connection and any ad blocker, then reload this page.`
+            : !ready ? `${picked} picked. Loading the installer...`
             : `${picked} picked. Plug the controller into this computer over USB, then click Install.`;
         };
         document.addEventListener("installerfailed", tell);
+        customElements.whenDefined("esp-web-install-button").then(tell);
         boards.forEach((b) => b.addEventListener("click", () => {
           boards.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
           const waveshare = b.dataset.board === "waveshare";
