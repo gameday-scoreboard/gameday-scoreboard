@@ -7,12 +7,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
 
 #include "espn_parse.h"
 #include "game_tiles.h"
+#include "games_list.h"
 #include "espn_parse_impl.h"
 
 using namespace espn;
@@ -203,6 +205,70 @@ static void test_games_at_once() {
   CHECK(ou.size() == 4 && ou[3] == 401856722);
   const std::vector<uint32_t> lsu = day_picks(v, 2, 99);
   CHECK(lsu.size() == 2 && lsu[0] == 401856720 && lsu[1] == 401856724);
+}
+
+// Two or four games in Favorite teams come from the leagues of the favorites
+// alone. The ticker's days keep a league that was dropped, or that Live games
+// went through, and its games on now don't take a place.
+static void test_games_followed() {
+  constexpr uint32_t kNow = 5000000;
+  constexpr int64_t kClock = 1792267200;  // Oct 17, 2026, 3 PM Central
+  const uint8_t ncaa = (uint8_t) League::NCAA, mlb = (uint8_t) League::MLB;
+  for (bool ticker : {false, true}) {
+    // Both leagues' days are read and kept, as apply_strip_job_ does
+    StripReads reads{};
+    StripList days;
+    const uint8_t both[] = {ncaa, mlb};
+    for (uint8_t lg : both) {
+      StripList day;
+      CHECK(read_day(lg == ncaa ? "day_ncaa_20261017.json" : "day_mlb_20261012.json", (League) lg, day));
+      StripRead *r = strip_read_entry(reads, both, 2, lg, kNow);
+      CHECK(r != nullptr);
+      if (r == nullptr)
+        return;
+      strip_read_ok(*r, kNow);
+      strip_drop_old(reads, days, lg);
+      strip_add_day(days, day);
+    }
+    std::unique_ptr<GamesFeed> feed(new GamesFeed());
+    uint32_t now = kNow;
+    auto run = [&](uint16_t followed, const uint8_t *lg, size_t n) {
+      strip_show(reads, days, lg, ticker ? n : 0, now, kClock);  // ticker_put_
+      for (int i = 0; i < 20; i++, now += 500) {
+        feed->clear();
+        games_from_days(days, followed, [&](GamesCand &c, int interest) {
+          c.t.interest = interest;
+          feed->add(c);
+        });
+        feed->step(4, true, now);
+        if (GamesRead *r = feed->due(0, now, kClock)) {
+          Spot s;
+          s.event = r->c.t.event;
+          s.state = r->c.t.state;
+          feed->read_ok(s.event, s, now);
+        }
+      }
+    };
+    auto from = [&](uint8_t league) {
+      int n = 0;
+      for (size_t p = 0; p < feed->n; p++)
+        n += feed->find(feed->place[p])->c.league == league ? 1 : 0;
+      return n;
+    };
+    // The Saturday has three on, the baseball day has one
+    run(scan_league_bit(ncaa) | scan_league_bit(mlb), both, 2);
+    CHECK(feed->up && from(ncaa) == 3 && from(mlb) == 1);
+    // The last baseball team comes off the favorites: the fourth place goes
+    // to the next college kickoff
+    run(scan_league_bit(ncaa), &ncaa, 1);
+    CHECK(feed->up && from(ncaa) == 4 && from(mlb) == 0);
+    CHECK(!days.empty() && std::any_of(days.begin(), days.end(), [&](const StripGame &g) { return g.league == mlb; }));
+    // From Live games to Favorite teams: the days it went through are kept,
+    // and the screen starts from the favorites' leagues
+    feed.reset(new GamesFeed());
+    run(scan_league_bit(ncaa), &ncaa, 1);
+    CHECK(feed->up && from(ncaa) == 4 && from(mlb) == 0);
+  }
 }
 
 // The volleyball tournament's first round, 12/3: most matches at a neutral
@@ -799,6 +865,7 @@ int main() {
   test_parse_college_saturday();
   test_parse_other_days();
   test_games_at_once();
+  test_games_followed();
   test_parse_neutral();
   test_order();
   test_game_text();
