@@ -43,7 +43,7 @@ On iPhone and Android, the update section gets a page of its own: tap **Updates*
 
 When a new release is out, the panel says so on its ticker: **Update ready: open the Game Day app**, in front of the usual line.
 
-- It shows for an hour a day. The hour starts at 5 PM in the panel's timezone, or the first time after that the ticker is on screen: later if a game the panel follows is live, the panel is off, or another page is up, like the clock or a golf round. A panel that is only on for its games says it as it comes on for one.
+- It shows for an hour a day. The hour starts at 5 PM in the panel's timezone, or the first time after that the ticker is on screen: later if a game the panel follows is live, the panel is off, or another page is up, like **Flights** or a golf round. A panel that is only on for its games says it as it comes on for one after 5 PM.
 - It never shows during a live game, including the moment Live games moves from one game to the next.
 - It goes away once the update is installed.
 - With **Install updates automatically** on, the panel doesn't show it, since it installs the update overnight by itself.
