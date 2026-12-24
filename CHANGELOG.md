@@ -164,6 +164,7 @@ The device page is new, with a live picture of your panel you can tap to change 
 - 🏈 A blocked field goal run back for a touchdown says **blocked FG return** in the ticker's list of scores, not a field goal
 - 💾 Restoring a settings backup brings every favorite back, where a team that was a favorite in the backup but only on a remote button on the panel went missing, or stayed on the button only
 - ⛳ **Golf**: when five or more golfers share the lead and one drops back, the **New leader** film no longer plays for a golfer who was already tied for it
+- 🩺 The recent log in **Report a problem** has the reason when the panel couldn't join your Wi-Fi, so support can tell a wrong password from a router that's off
 
 ## v2026.12.1
 

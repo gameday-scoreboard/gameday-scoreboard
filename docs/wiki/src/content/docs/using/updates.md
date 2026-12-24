@@ -30,13 +30,14 @@ In the Game Day app on iPhone, the update section is in **Settings > Device**, i
 
 <img src="/updates/app-iphone-device.png" alt="The Game Day app on an iPhone, on Settings > Device. The Panel box shows the nickname Game room, the address and name, Firmware v2026.12.1, a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off." width="560" height="1218" style="width:280px;max-width:100%;height:auto;border-radius:6px">
 
-:::note[Coming in the next app update]
-On iPhone and Android, the update section gets a page of its own: tap **Updates** on the **Device** tab. The row shows the version the panel runs, with **automatic** after it while **Install updates automatically** is on. The page has **Check for updates**, the line with what the panel found, **Install updates automatically** and **Follow beta**.
+On Android, the update section has a page of its own: tap **Updates** on the **Device** tab. The row shows the version the panel runs, with **automatic** after it while **Install updates automatically** is on. The page has **Check for updates**, the line with what the panel found, **Install updates automatically** and **Follow beta**.
 
-<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start">
-<img src="/updates/app-iphone-updates.png" alt="The Updates page of the Game Day app on an iPhone: Firmware v2026.12.1, a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off. The Device tab is picked at the bottom." width="440" height="957" style="width:220px;max-width:calc(50% - 6px);height:auto;border-radius:6px;margin:0">
-<img src="/updates/app-android-updates.png" alt="The Updates page of the Game Day app on an Android phone: a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off." width="440" height="978" style="width:220px;max-width:calc(50% - 6px);height:auto;border-radius:6px;margin:0">
-</div>
+<img src="/updates/app-android-updates.png" alt="The Updates page of the Game Day app on an Android phone: a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off." width="440" height="978" style="width:280px;max-width:100%;height:auto;border-radius:6px">
+
+:::note[Coming in the next app update]
+On iPhone, the update section gets the same page of its own, under **Updates** on the **Device** tab.
+
+<img src="/updates/app-iphone-updates.png" alt="The Updates page of the Game Day app on an iPhone: Firmware v2026.12.1, a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off. The Device tab is picked at the bottom." width="440" height="957" style="width:280px;max-width:100%;height:auto;border-radius:6px">
 :::
 
 ## Update ready on the ticker

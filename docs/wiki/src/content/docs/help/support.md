@@ -44,8 +44,8 @@ Built from source? `python3 scripts/crash_report.py <panel address>` in the firm
 
 Use the [return and warranty form](https://support.gameday-scoreboard.com/claim) for a Game Day Scoreboard you bought:
 
-- **Return it for a refund** within 30 days of delivery.
-- **Something's wrong with it**, covered for 1 year from delivery.
+- **Return it for a refund** within 30 days of delivery. Ordered in November or December? You have until January 31, or 30 days from delivery, whichever is later.
+- **Something's wrong with it**, covered for 1 year from the first delivery, also if it was a gift or you bought it used.
 - **It didn't arrive**, if tracking says delivered and it isn't there, or it's late or stuck.
 
-We reply by email within one business day. If it's covered, we email you a return label, so please don't ship anything before it comes. For a warranty claim the label is free. For a return for a refund, the label's cost comes out of your refund. You can also email [support@gameday-scoreboard.com](mailto:support@gameday-scoreboard.com) with your order number.
+We reply by email within one business day. If it's covered, we email you a return label, so please don't ship anything before it comes. If it arrived broken or has a defect, the label is free. For a return for a refund, the label's cost comes out of your refund. You can also email [support@gameday-scoreboard.com](mailto:support@gameday-scoreboard.com) with your order number.

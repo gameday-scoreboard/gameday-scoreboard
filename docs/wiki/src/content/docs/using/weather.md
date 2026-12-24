@@ -38,6 +38,7 @@ At night a clear sky shows a moon instead of a sun.
 
 The page works whether the weather card's switch is on or off.
 
+Its settings, **Look**, **Degrees** and **Bottom line**, are under **Weather** on the Display tab.
 
 ### When your team plays
 
@@ -162,7 +163,7 @@ Current conditions: NOAA Aviation Weather Center station reports.
 
 For a town in the United States, Puerto Rico, Guam, the US Virgin Islands, American Samoa or the Northern Mariana Islands, each day's high, low and sky come from the [National Weather Service](https://www.weather.gov/) (NWS), the US government's forecast. The low is that night's, as the Weather Service gives it. Everywhere else they come from [Open-Meteo](https://open-meteo.com/), a free weather service.
 
-Open-Meteo also finds your town, and has the next hours, the chance of rain, and sunrise and sunset, in every country. When the National Weather Service doesn't answer, Open-Meteo's days fill in until it does, so the forecast is never blank for it. The line under your town on the device page says which one the days came from, like **Forecast from the National Weather Service**.
+Open-Meteo also finds your town, and has the next hours, the chance of rain, and sunrise and sunset, in every country. When the National Weather Service doesn't answer, Open-Meteo's days fill in until it does, so the forecast is never blank for it. The line under your town, under **Weather** on the Display tab, says which one the days came from, like **Forecast from the National Weather Service**.
 
 Neither one needs an account or key. Your town and the panel's time zone go to Open-Meteo, the time zone so that its days are your days. The National Weather Service gets the town's location and the panel's firmware version. Nothing else about you or the panel goes to either. For the kickoff forecast the panel sends Open-Meteo the stadium's city, like "Green Bay, WI", and asks the National Weather Service or Open-Meteo about that city's location. When the National Weather Service doesn't answer, Open-Meteo has that read too.
 
