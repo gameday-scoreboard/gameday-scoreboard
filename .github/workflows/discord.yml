@@ -6,7 +6,10 @@ name: Discord
 # secret set, the job says so and passes.
 #
 # A release is made with Build's own token, which starts no "release" event,
-# so this waits for Build to finish on the tag instead.
+# so this waits for Build to pass on the tag instead. A Build whose last check
+# failed after the release was made posts nothing until it passes on a rerun.
+# Each posted release leaves a discord/release status on its commit, so
+# running its Build, or this, again posts nothing.
 #
 # A merge is a push to its branch, and the job asks GitHub which pull request
 # the pushed commit merged. A pull_request event gets no secrets when the PR
@@ -68,6 +71,13 @@ jobs:
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event != 'pull_request' &&
       startsWith(github.event.workflow_run.head_branch, 'v')
+    permissions:
+      contents: read
+      statuses: write
+    # One at a time for a tag, so the second sees the first one's status.
+    concurrency:
+      group: discord-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -80,7 +90,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
           TAG: ${{ github.event.workflow_run.head_branch }}
-          STARTED: ${{ github.event.workflow_run.run_started_at }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
           if ! grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$' <<< "$TAG"; then
@@ -92,12 +102,22 @@ jobs:
             exit 0
           fi
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
-          # Build run again on a tag that is already out finds the release
-          # older than its own start, and that one was posted the first time.
+          # Releases from before the statuses, v2026.12.1 the last, are all posted.
           published=$(jq -r .published_at release.json)
-          if [[ "$published" < "$STARTED" ]]; then
-            echo "$TAG went out at $published, before this Build started, so it isn't posted again."
+          if [[ "$published" < 2026-12-24 ]]; then
+            echo "$TAG went out at $published and was posted then."
+            exit 0
+          fi
+          posted=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/statuses?per_page=100" \
+                     --jq '[.[] | select(.context == "discord/release" and .state == "success")] | length')
+          if [ "$posted" != 0 ]; then
+            echo "$TAG is already posted, so it isn't posted again."
             exit 0
           fi
           python3 scripts/discord_post.py release release.json > post.json
           curl -sS --fail-with-body --retry 3 -H 'Content-Type: application/json' -d @post.json "$WEBHOOK?with_components=true"
+          if ! bash scripts/retry.sh gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state=success \
+                 -f context=discord/release -f description="$TAG is posted in Discord" > /dev/null; then
+            echo "::error::$TAG is posted, but its commit didn't get the discord/release status. Running this or its Build again would post it twice."
+            exit 1
+          fi

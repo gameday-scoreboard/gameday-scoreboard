@@ -24,6 +24,7 @@ Picking a mode from Home Assistant counts as setting the panel up, the same as t
 | **Mode** | Favorite teams or Live games. A panel on one of the older football-only live modes shows Live games. |
 | The panel's light | The panel on or off, and its brightness. It has the panel's own name, like **Game Day Scoreboard 2f6a70**. See [The panel's light](#the-panels-light). |
 | **Scroll Speed** | The ticker speed, 1 to 20. See [Ticker speed](/using/ticker/#ticker-speed). |
+| **TV delay**, **My TV just showed it** | Hold the scores back to match a TV that runs behind, 0 to 90 seconds, and the button that finds the number from the newest play. See [Sync with my TV](/using/modes/#sync-with-my-tv). |
 | **Select Page** | The page the panel shows, one of the pages under **Showing** on the device page: **Clock**, **Scoreboard**, **Effects**, **Smart board**, **Flights** or **Weather**, with **Page Next** and **Page Previous** buttons. |
 | **Game Status** | The game in one line: the matchup, whether it's upcoming, live or final, and the score. |
 | **Last Play** | ESPN's latest play. A very long one is cut short, since Home Assistant keeps 255 characters. |
