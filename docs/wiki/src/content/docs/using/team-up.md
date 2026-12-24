@@ -9,11 +9,16 @@ With two or more Game Day panels on the same Wi-Fi, **Team up** has them work to
 
 ## Turn it on
 
-1. Open the device page of one panel and go to the **Teams** tab.
-2. On the **Team up** card, set **Together, they** to **Split the games**.
-3. Do the same on each of your other panels.
+The first time a panel's page finds another panel that can team up, it asks at the top of **Home**. Switch off any panel that isn't yours and press **Team them up**: that turns it on at every panel on the list, so you don't have to open each one's page. **Show me a touchdown** then runs one across all of them, unless a game is live or the panel you're on shows something other than its board, like a golf round or two games at once. It's asked once. **No thanks** counts for all of them, on every phone and computer.
 
-The card then lists the other panels by name, each with the game it's showing. Give your panels names under **Device** to tell them apart.
+Put another panel up later and its page asks to add it to your team.
+
+To turn it on or off yourself:
+
+- For all your panels at once, tap the button that says how many panels you have, like **2 panels**, and use the **Team up** switch under the list.
+- For one panel, open its page, go to the **Teams** tab and set **Together, they** on the **Team up** card.
+
+The **Team up** card then lists the other panels by name, each with the game it's showing. Give your panels names under **Device** to tell them apart.
 
 | Choice | What the panels do |
 | --- | --- |
@@ -40,7 +45,9 @@ A touchdown, home run, goal or win of a favorite runs from panel to panel like a
 
 **Rivals in the house?** When one panel follows a team and another follows the side it just scored on, that second panel goes gray for five seconds while the rest celebrate. Turn off **Opponent scores too** there and it stays as it is. It goes the other way too: a panel hears about its own team's scores even when only the rival's panel has the game up.
 
-A panel with **Celebrations** off, its screen off or another page up stays as it is. A smaller score, like a field goal or a basket, stays on the panel showing the game.
+A panel stays as it is with **Celebrations** off, with its screen off, and while it shows another page, a golf round, race or fight, or two or four games at once. A smaller score, like a field goal or a basket, stays on the panel showing the game.
+
+A panel that holds its game back with [Sync with my TV](/using/modes/#sync-with-my-tv) doesn't join in early for that game: it celebrates when its own board gets to the score.
 
 ## When a panel drops out
 

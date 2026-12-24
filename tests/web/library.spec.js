@@ -696,11 +696,19 @@ const OPENING_READS = ["GET /gameday/state?", "GET /gameday/settings?", "GET /ga
 test("on a panel that answers one at a time, a switch tapped at load is saved and read back next", async ({ page, request }) => {
   const items = Array.from({ length: 30 }, (_, i) => ({ n: "P" + i }));
   await request.post("/_reset", { data: { library: { present: true, items }, serial: true } });
+  // One opening read stays out until the save is read back, so the tap comes
+  // while the page is still opening, however slow the machine is.
+  let release;
+  const held = new Promise((ok) => (release = ok));
+  await page.route("**/gameday/wifi?*", async (route) => { await held; await route.continue(); });
   try {
     await page.goto("/");
     await tab(page, "display");
     const sw = page.locator('#pane-display .sw[data-set="play"]');
-    await expect(sw).toBeVisible();
+    // On, as the panel has it: the settings are in, and the page saves a tap from here.
+    await expect(sw).toHaveAttribute("aria-checked", "true");
+    // The library is in, so its pictures would be in line by now.
+    await expect(page.locator("#tab-pictures")).toBeVisible();
     const from = (await served(request)).length;
     await sw.click();
     // The save, then the first state read after it.
@@ -719,7 +727,11 @@ test("on a panel that answers one at a time, a switch tapped at load is saved an
     const ahead = after.slice(0, back).filter((s, i) => i !== save);
     expect(ahead.filter((s) => !OPENING_READS.some((p) => s.startsWith(p))),
       "answered between the tap and the read back: " + after.slice(0, back + 1).join(", ")).toEqual([]);
+    // The list of other panels comes once the opening reads are in.
+    release();
+    await expect.poll(async () => (await served(request)).some((s) => s.startsWith("GET /gameday/panels")), { timeout: 20000 }).toBe(true);
   } finally {
+    release();
     await request.post("/_reset", { data: {} });
   }
 });

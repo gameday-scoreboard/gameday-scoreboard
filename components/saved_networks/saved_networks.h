@@ -73,6 +73,8 @@
 #include "esphome/core/preferences.h"
 
 #include "hotspot_key.h"
+#include "hotspot_try.h"
+#include "lost_reason.h"
 #include "network_list.h"
 #include "setup_network.h"
 #include "setup_window.h"
@@ -115,6 +117,7 @@ enum class AddResult {
 
 class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
  public:
+  SavedNetworks();
   void setup() override;
   void dump_config() override;
   // Right after the Wi-Fi component (setup_priority::WIFI), which loads
@@ -196,6 +199,25 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // blank name or a name or password too long to keep. Safe from the HTTP
   // task; the save runs on the main loop.
   bool hotspot_save(const std::string &ssid, const std::string &password);
+  // What the hotspot page shows on a panel with a saved network to get back
+  // on (components/gameday/hotspot_page.h).
+  struct HotspotFix {
+    bool active;  // false on a new panel and in setup after "Reset Wi-Fi"
+    wifi_list::TryState state;
+    char ssid[wifi_list::SSID_SIZE];  // the network tried or joined, else the first saved one
+  };
+  // from_page: the page that waits for the join is asking. Safe from the HTTP
+  // task.
+  HotspotFix hotspot_fix(bool from_page);
+  // A join was refused over its password. For the network typed on the hotspot
+  // page, the first one has it tried again at once and the second ends its
+  // minute early. Called on the event task.
+  void note_password_refused();
+  // ESPHome takes the hotspot down as the panel joins. True when it stays up
+  // a little longer, for the page to say so; end_hotspot_hold_() takes it down
+  // then. Main loop only (hotspot_hold.cpp).
+  bool hold_hotspot();
+  bool hotspot_held() const { return this->hotspot_held_; }
   // The setup hotspot's password (hotspot_key.h) for this outage, or for the
   // next one while the panel is on Wi-Fi. Blank on a new panel and one in
   // setup after "Reset Wi-Fi", whose hotspot is open. The Lost Wi-Fi screen
@@ -244,6 +266,8 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   void fallback_timeout_();
   wifi::WiFiAP fallback_ap_();  // fallback_to_ for set_sta(); main loop only
   void hotspot_timeout_();
+  void hotspot_try_again_();
+  void end_hotspot_hold_();  // main loop only
 
   NetworkList list_{};
   // A new password for a saved network, tried first this boot and stored
@@ -260,12 +284,19 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // The hotspot page saved a network while a setup from the app ran, and
   // nothing has joined since (app_gave_up_()). Main loop only.
   bool hotspot_during_app_{false};
+  // Under mutex_: the HTTP task starts a try and reads it, the event task
+  // counts refusals and the main loop ends it. In PSRAM, made once.
+  wifi_list::HotspotTry &try_;
+  // The hotspot is up past its join. Written on the main loop, read on the
+  // HTTP task.
+  std::atomic<bool> hotspot_held_{false};
   // list_'s order differs from flash and a save is due within
   // ORDER_SAVE_MS. Main loop only.
   bool order_unsaved_{false};
   // What the last scan found, one entry per name, strongest first, under
-  // mutex_, and millis() when it finished. Fixed, so a scan never allocates.
-  std::array<Nearby, MAX_SCANNED> scanned_{};
+  // mutex_, and millis() when it finished. Fixed, so a scan never allocates,
+  // and in PSRAM, made once: 840 bytes.
+  std::array<Nearby, MAX_SCANNED> &scanned_;
   size_t scanned_n_{0};
   uint32_t scanned_ms_{0};
   std::atomic<bool> scanning_{false};

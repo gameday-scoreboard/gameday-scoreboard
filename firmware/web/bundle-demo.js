@@ -4,7 +4,7 @@ const TZS=[["US Eastern","America/New_York"],["US Central","America/Chicago"],["
 const LIST_LOOKS={"colors":[["red","#ff2020"],["orange","#ff8000"],["yellow","#ffd800"],["green","#20d020"],["teal","#00c8c8"],["blue","#3070ff"],["purple","#a040ff"],["pink","#ff40b0"]],"icons":[["star",[".....#.....","....###....","....###....","###########",".#########.","..#######..","...#####...","..#######..","..###.###..",".###...###.",".#.......#."]],["heart",["...........","..##...##..",".####.####.","###########","###########","###########",".#########.","..#######..","...#####...","....###....",".....#....."]],["bolt",["......####.",".....####..","....####...","...####....","..########.",".########..","....####...","...####....","..####.....","..###......",".##........"]],["crown",["...........","#....#....#","##..###..##","###.###.###","###########","###########","###########","...........","###########","###########","..........."]],["flag",["##.........","#####......","########...","##########.","########...","#####......","##.........","##.........","##.........","##.........","##........."]],["trophy",[".#########.","##.#####.##","#..#####..#","#..#####..#",".#.#####.#.","..#######..","....###....",".....#.....",".....#.....","...#####...","..#######.."]]]};
 const HOME={"max_km":400,"metros":[{"name":"Phoenix","region":"AZ","country":"US","lat":33.45,"lon":-112.07,"teams":["nfl:22","mlb:29","nba:21","wnba:11"]},{"name":"Atlanta","region":"GA","country":"US","lat":33.75,"lon":-84.39,"teams":["nfl:1","mlb:15","mls:18418","nba:1","wnba:20"]},{"name":"Austin","region":"TX","country":"US","lat":30.27,"lon":-97.74,"teams":["mls:20906"]},{"name":"Baltimore","region":"MD","country":"US","lat":39.29,"lon":-76.61,"teams":["nfl:33","mlb:1"]},{"name":"Boston","region":"MA","country":"US","lat":42.36,"lon":-71.06,"teams":["nfl:17","mlb:2","mls:189","nwsl:131562","nba:2","nhl:1"]},{"name":"Buffalo","region":"NY","country":"US","lat":42.89,"lon":-78.88,"teams":["nfl:2","nhl:2"]},{"name":"Charlotte","region":"NC","country":"US","lat":35.23,"lon":-80.84,"teams":["nfl:29","mls:21300","nba:30"]},{"name":"Chicago","region":"IL","country":"US","lat":41.88,"lon":-87.63,"teams":["nfl:3","mlb:16","mlb:4","mls:182","nwsl:15360","nba:4","wnba:19","nhl:4"]},{"name":"Cincinnati","region":"OH","country":"US","lat":39.1,"lon":-84.51,"teams":["nfl:4","mlb:17","mls:18267"]},{"name":"Cleveland","region":"OH","country":"US","lat":41.5,"lon":-81.69,"teams":["nfl:5","mlb:5","nba:5"]},{"name":"Columbus","region":"OH","country":"US","lat":39.96,"lon":-83.0,"teams":["mls:183","nhl:29"]},{"name":"Connecticut","region":"CT","country":"US","lat":41.76,"lon":-72.67,"teams":["wnba:18"]},{"name":"Dallas-Fort Worth","region":"TX","country":"US","lat":32.78,"lon":-96.8,"teams":["nfl:6","mlb:13","mls:185","nba:6","wnba:3","nhl:9"]},{"name":"Denver","region":"CO","country":"US","lat":39.74,"lon":-104.99,"teams":["nfl:7","mlb:27","mls:184","nwsl:131563","nba:7","nhl:17"]},{"name":"Detroit","region":"MI","country":"US","lat":42.33,"lon":-83.05,"teams":["nfl:8","mlb:6","nba:8","nhl:5"]},{"name":"Green Bay","region":"WI","country":"US","lat":44.51,"lon":-88.01,"teams":["nfl:9"]},{"name":"Houston","region":"TX","country":"US","lat":29.76,"lon":-95.37,"teams":["nfl:34","mlb:18","mls:6077","nwsl:17346","nba:10"]},{"name":"Indianapolis","region":"IN","country":"US","lat":39.77,"lon":-86.16,"teams":["nfl:11","nba:11","wnba:5"]},{"name":"Jacksonville","region":"FL","country":"US","lat":30.33,"lon":-81.66,"teams":["nfl:30"]},{"name":"Kansas City","region":"MO","country":"US","lat":39.1,"lon":-94.58,"teams":["nfl:12","mlb:7","mls:186","nwsl:20907"]},{"name":"Las Vegas","region":"NV","country":"US","lat":36.17,"lon":-115.14,"teams":["nfl:13","wnba:17","nhl:37"]},{"name":"Los Angeles","region":"CA","country":"US","lat":34.05,"lon":-118.24,"teams":["nfl:14","nfl:24","mlb:19","mlb:3","mls:187","mls:18966","nwsl:21422","nba:13","nba:12","wnba:6","nhl:8","nhl:25"]},{"name":"Louisville","region":"KY","country":"US","lat":38.25,"lon":-85.76,"teams":["nfl:4","mlb:17","mls:18267","nwsl:20905"]},{"name":"Memphis","region":"TN","country":"US","lat":35.15,"lon":-90.05,"teams":["nba:29"]},{"name":"Miami","region":"FL","country":"US","lat":25.76,"lon":-80.19,"teams":["nfl:15","mlb:28","mls:20232","nba:14","nhl:26"]},{"name":"Milwaukee","region":"WI","country":"US","lat":43.04,"lon":-87.91,"teams":["nfl:9","mlb:8","nba:15"]},{"name":"Minneapolis-Saint Paul","region":"MN","country":"US","lat":44.98,"lon":-93.27,"teams":["nfl:16","mlb:9","mls:17362","nba:16","wnba:8","nhl:30"]},{"name":"Nashville","region":"TN","country":"US","lat":36.16,"lon":-86.78,"teams":["nfl:10","mls:18986","nhl:27"]},{"name":"New Orleans","region":"LA","country":"US","lat":29.95,"lon":-90.07,"teams":["nfl:18","nba:3"]},{"name":"New York","region":"NY","country":"US","lat":40.71,"lon":-74.01,"teams":["nfl:19","nfl:20","mlb:10","mlb:21","mls:17606","mls:190","nwsl:15364","nba:18","nba:17","wnba:9","nhl:13","nhl:12","nhl:11"]},{"name":"Oklahoma City","region":"OK","country":"US","lat":35.47,"lon":-97.52,"teams":["nba:25"]},{"name":"Orlando","region":"FL","country":"US","lat":28.54,"lon":-81.38,"teams":["mls:12011","nwsl:18206","nba:19"]},{"name":"Philadelphia","region":"PA","country":"US","lat":39.95,"lon":-75.17,"teams":["nfl:21","mlb:22","mls:10739","nba:20","nhl:15"]},{"name":"Pittsburgh","region":"PA","country":"US","lat":40.44,"lon":-80.0,"teams":["nfl:23","mlb:23","nhl:16"]},{"name":"Portland","region":"OR","country":"US","lat":45.52,"lon":-122.68,"teams":["mls:9723","nwsl:15362","nba:22","wnba:132052"]},{"name":"Raleigh","region":"NC","country":"US","lat":35.78,"lon":-78.64,"teams":["nwsl:15366","nhl:7"]},{"name":"Sacramento","region":"CA","country":"US","lat":38.58,"lon":-121.49,"teams":["mlb:11","nba:23"]},{"name":"Salt Lake City","region":"UT","country":"US","lat":40.76,"lon":-111.89,"teams":["mls:4771","nwsl:19141","nba:26","nhl:129764"]},{"name":"San Antonio","region":"TX","country":"US","lat":29.42,"lon":-98.49,"teams":["nba:24"]},{"name":"San Diego","region":"CA","country":"US","lat":32.72,"lon":-117.16,"teams":["mlb:25","mls:22529","nwsl:21423"]},{"name":"San Francisco Bay Area","region":"CA","country":"US","lat":37.77,"lon":-122.42,"teams":["nfl:25","mlb:26","mls:191","nwsl:22187","nba:9","wnba:129689","nhl:18"]},{"name":"Seattle","region":"WA","country":"US","lat":47.61,"lon":-122.33,"teams":["nfl:26","mlb:12","mls:9726","nwsl:15363","wnba:14","nhl:124292"]},{"name":"St. Louis","region":"MO","country":"US","lat":38.63,"lon":-90.2,"teams":["mlb:24","mls:21812","nhl:19"]},{"name":"Tampa Bay","region":"FL","country":"US","lat":27.95,"lon":-82.46,"teams":["nfl:27","mlb:30","nhl:20"]},{"name":"Washington","region":"DC","country":"US","lat":38.91,"lon":-77.04,"teams":["nfl:28","mlb:20","mls:193","nwsl:15365","nba:27","wnba:16","nhl:23"]},{"name":"Calgary","region":"AB","country":"CA","lat":51.05,"lon":-114.07,"teams":["nhl:3"]},{"name":"Edmonton","region":"AB","country":"CA","lat":53.55,"lon":-113.49,"teams":["nhl:6"]},{"name":"Montreal","region":"QC","country":"CA","lat":45.5,"lon":-73.57,"teams":["mls:9720","nhl:10"]},{"name":"Ottawa","region":"ON","country":"CA","lat":45.42,"lon":-75.7,"teams":["nhl:14"]},{"name":"Toronto","region":"ON","country":"CA","lat":43.65,"lon":-79.38,"teams":["mlb:14","mls:7318","nba:28","wnba:131935","nhl:21"]},{"name":"Vancouver","region":"BC","country":"CA","lat":49.28,"lon":-123.12,"teams":["mls:9727","nhl:22"]},{"name":"Winnipeg","region":"MB","country":"CA","lat":49.9,"lon":-97.14,"teams":["nhl:28"]},{"name":"Birmingham","region":"England","country":"GB","lat":52.49,"lon":-1.89,"teams":["epl:362"]},{"name":"Bournemouth","region":"England","country":"GB","lat":50.72,"lon":-1.88,"teams":["epl:349"]},{"name":"Brighton","region":"England","country":"GB","lat":50.82,"lon":-0.14,"teams":["epl:331"]},{"name":"Coventry","region":"England","country":"GB","lat":52.41,"lon":-1.51,"teams":["epl:388"]},{"name":"Hull","region":"England","country":"GB","lat":53.74,"lon":-0.33,"teams":["epl:306"]},{"name":"Ipswich","region":"England","country":"GB","lat":52.06,"lon":1.16,"teams":["epl:373"]},{"name":"Leeds","region":"England","country":"GB","lat":53.8,"lon":-1.55,"teams":["epl:357"]},{"name":"Liverpool","region":"England","country":"GB","lat":53.41,"lon":-2.98,"teams":["epl:364","epl:368"]},{"name":"London","region":"England","country":"GB","lat":51.51,"lon":-0.13,"teams":["epl:359","epl:363","epl:367","epl:384","epl:370","epl:337"]},{"name":"Manchester","region":"England","country":"GB","lat":53.48,"lon":-2.24,"teams":["epl:360","epl:382"]},{"name":"Newcastle","region":"England","country":"GB","lat":54.98,"lon":-1.61,"teams":["epl:361"]},{"name":"Nottingham","region":"England","country":"GB","lat":52.95,"lon":-1.15,"teams":["epl:393"]},{"name":"Sunderland","region":"England","country":"GB","lat":54.91,"lon":-1.38,"teams":["epl:366"]}],"states":[{"code":"AL","name":"Alabama","colleges":[{"teams":["ncaa:333","mcbb:333","wcbb:333","wcvb:333"]},{"teams":["ncaa:2","mcbb:2","wcbb:2","wcvb:2"]},{"teams":["ncaa:55","mcbb:55","wcbb:55","wcvb:55"]},{"teams":["ncaa:6","mcbb:6","wcbb:6","wcvb:6"]},{"teams":["ncaa:2653","mcbb:2653","wcbb:2653","wcvb:2653"]},{"teams":["ncaa:5","mcbb:5","wcbb:5","wcvb:5"]},{"teams":["mcbb:2010","wcbb:2010","wcvb:2010"]},{"teams":["mcbb:2011","wcbb:2011","wcvb:2011"]},{"teams":["mcbb:2453","wcbb:2453","wcvb:2453"]},{"teams":["mcbb:2535","wcbb:2535","wcvb:2535"]}]},{"code":"AK","name":"Alaska","colleges":[{"teams":["mchk:1"]},{"teams":["mchk:298"]}]},{"code":"AZ","name":"Arizona","colleges":[{"teams":["ncaa:9","mcbb:9","wcbb:9","wcvb:9","mchk:9"]},{"teams":["ncaa:12","mcbb:12","wcbb:12","wcvb:12"]},{"teams":["mcbb:2253","wcbb:2253","wcvb:2253"]},{"teams":["mcbb:2464","wcbb:2464","wcvb:2464"]}]},{"code":"AR","name":"Arkansas","colleges":[{"teams":["ncaa:8","mcbb:8","wcbb:8","wcvb:8"]},{"teams":["ncaa:2032","mcbb:2032","wcbb:2032","wcvb:2032"]},{"teams":["mcbb:2029","wcbb:2029","wcvb:2029"]},{"teams":["mcbb:2110","wcbb:2110","wcvb:2110"]},{"teams":["mcbb:2031","wcbb:2031","wcvb:2031"]}]},{"code":"CA","name":"California","colleges":[{"teams":["ncaa:25","mcbb:25","wcbb:25","wcvb:25"]},{"teams":["ncaa:278","mcbb:278","wcbb:278","wcvb:278"]},{"teams":["ncaa:16","mcbb:16","wcbb:16","wcvb:16"]},{"teams":["ncaa:21","mcbb:21","wcbb:21","wcvb:21"]},{"teams":["ncaa:23","mcbb:23","wcbb:23","wcvb:23"]},{"teams":["ncaa:24","mcbb:24","wcbb:24","wcvb:24"]},{"teams":["ncaa:26","mcbb:26","wcbb:26","wcvb:26"]},{"teams":["ncaa:30","mcbb:30","wcbb:30","wcvb:30"]},{"teams":["mcbb:13","wcbb:13","wcvb:13"]},{"teams":["mcbb:2934","wcbb:2934","wcvb:2934"]},{"teams":["mcbb:2239","wcbb:2239","wcvb:2239"]},{"teams":["mcbb:2463","wcbb:2463","wcvb:2463"]},{"teams":["mcbb:2856","wcbb:2856","wcvb:2856"]},{"teams":["mcbb:299","wcbb:299","wcvb:299"]},{"teams":["mcbb:2351","wcbb:2351","wcvb:2351"]},{"teams":["mcbb:279","wcbb:279","wcvb:279"]},{"teams":["mcbb:2492","wcbb:2492","wcvb:2492"]},{"teams":["mcbb:2608","wcbb:2608","wcvb:2608"]},{"teams":["mcbb:301","wcbb:301","wcvb:301"]},{"teams":["mcbb:2539","wcbb:2539","wcvb:2539"]},{"teams":["mcbb:2541","wcbb:2541","wcvb:2541"]},{"teams":["mcbb:302","wcbb:302","wcvb:302"]},{"teams":["mcbb:300","wcbb:300","wcvb:300"]},{"teams":["mcbb:27","wcbb:27","wcvb:27"]},{"teams":["mcbb:28","wcbb:28","wcvb:28"]},{"teams":["mcbb:2540","wcbb:2540","wcvb:2540"]}]},{"code":"CO","name":"Colorado","colleges":[{"teams":["ncaa:2005","mcbb:2005","wcbb:2005","wcvb:2005","mchk:2005"]},{"teams":["ncaa:38","mcbb:38","wcbb:38","wcvb:38"]},{"teams":["ncaa:36","mcbb:36","wcbb:36","wcvb:36"]},{"teams":["mchk:2144"]},{"teams":["mcbb:2172","wcbb:2172","wcvb:2172","mchk:2172"]},{"teams":["mcbb:2458","wcbb:2458","wcvb:2458"]}]},{"code":"CT","name":"Connecticut","colleges":[{"teams":["ncaa:41","mcbb:41","wcbb:41","wcvb:41","mchk:41"]},{"teams":["mcbb:2115","wcbb:2115","wcvb:2115"]},{"teams":["mcbb:2217","wcbb:2217","wcvb:2217"]},{"teams":["mcbb:2441","wcbb:2441","wcvb:2441"]},{"teams":["mcbb:2514","wcbb:2514","wcvb:2514","mchk:2514"]},{"teams":["mcbb:2529","wcbb:2529","wcvb:2529","mchk:2529"]},{"teams":["mcbb:43","wcbb:43","wcvb:43","mchk:43"]}]},{"code":"DE","name":"Delaware","colleges":[{"teams":["ncaa:48","mcbb:48","wcbb:48","wcvb:48"]},{"teams":["mcbb:2169","wcbb:2169","wcvb:2169"]}]},{"code":"DC","name":"District of Columbia","colleges":[{"teams":["mcbb:44","wcbb:44","wcvb:44"]},{"teams":["mcbb:45","wcbb:45","wcvb:45"]},{"teams":["mcbb:46","wcbb:46","wcvb:46"]},{"teams":["mcbb:47","wcbb:47","wcvb:47"]}]},{"code":"FL","name":"Florida","colleges":[{"teams":["ncaa:2226","mcbb:2226","wcbb:2226","wcvb:2226"]},{"teams":["ncaa:57","mcbb:57","wcbb:57","wcvb:57"]},{"teams":["ncaa:2229","mcbb:2229","wcbb:2229","wcvb:2229"]},{"teams":["ncaa:52","mcbb:52","wcbb:52","wcvb:52"]},{"teams":["ncaa:2390","mcbb:2390","wcbb:2390","wcvb:2390"]},{"teams":["ncaa:58","mcbb:58","wcbb:58","wcvb:58"]},{"teams":["ncaa:2116","mcbb:2116","wcbb:2116","wcvb:2116"]},{"teams":["mcbb:2065","wcbb:2065","wcvb:2065"]},{"teams":["mcbb:50","wcbb:50","wcvb:50"]},{"teams":["mcbb:526","wcbb:526","wcvb:526"]},{"teams":["mcbb:294","wcbb:294","wcvb:294"]},{"teams":["mcbb:2454","wcbb:2454","wcvb:2454"]},{"teams":["mcbb:56","wcbb:56","wcvb:56"]},{"teams":["mcbb:2697","wcbb:2697","wcvb:2697"]}]},{"code":"GA","name":"Georgia","colleges":[{"teams":["ncaa:61","mcbb:61","wcbb:61","wcvb:61"]},{"teams":["ncaa:290","mcbb:290","wcbb:290","wcvb:290"]},{"teams":["ncaa:2247","mcbb:2247","wcbb:2247","wcvb:2247"]},{"teams":["ncaa:59","mcbb:59","wcbb:59","wcvb:59"]},{"teams":["ncaa:338","mcbb:338","wcbb:338","wcvb:338"]},{"teams":["mcbb:2382","wcbb:2382","wcvb:2382"]},{"teams":["mcbb:2698","wcbb:2698","wcvb:2698"]}]},{"code":"HI","name":"Hawaii","colleges":[{"teams":["ncaa:62","mcbb:62","wcbb:62","wcvb:62"]}]},{"code":"ID","name":"Idaho","colleges":[{"teams":["ncaa:68","mcbb:68","wcbb:68","wcvb:68"]},{"teams":["mcbb:304","wcbb:304","wcvb:304"]},{"teams":["mcbb:70","wcbb:70","wcvb:70"]}]},{"code":"IL","name":"Illinois","colleges":[{"teams":["ncaa:356","mcbb:356","wcbb:356","wcvb:356"]},{"teams":["ncaa:2459","mcbb:2459","wcbb:2459","wcvb:2459"]},{"teams":["ncaa:77","mcbb:77","wcbb:77","wcvb:77"]},{"teams":["mcbb:71","wcbb:71","wcvb:71"]},{"teams":["mcbb:2130","wcbb:2130","wcvb:2130"]},{"teams":["mcbb:305","wcbb:305","wcvb:305"]},{"teams":["mcbb:2197","wcbb:2197","wcvb:2197"]},{"teams":["mcbb:2287","wcbb:2287","wcvb:2287"]},{"teams":["mcbb:2350","wcbb:2350","wcvb:2350"]},{"teams":["mcbb:2565","wcbb:2565","wcvb:2565"]},{"teams":["mcbb:79","wcbb:79","wcvb:79"]},{"teams":["mcbb:82","wcbb:82","wcvb:82"]},{"teams":["mcbb:2710","wcbb:2710","wcvb:2710"]}]},{"code":"IN","name":"Indiana","colleges":[{"teams":["ncaa:2050","mcbb:2050","wcbb:2050","wcvb:2050"]},{"teams":["ncaa:84","mcbb:84","wcbb:84","wcvb:84"]},{"teams":["ncaa:87","mcbb:87","wcbb:87","wcvb:87","mchk:87"]},{"teams":["ncaa:2509","mcbb:2509","wcbb:2509","wcvb:2509"]},{"teams":["mcbb:2086","wcbb:2086","wcvb:2086"]},{"teams":["mcbb:339","wcbb:339","wcvb:339"]},{"teams":["mcbb:282","wcbb:282","wcvb:282"]},{"teams":["mcbb:85","wcbb:85","wcvb:85"]},{"teams":["mcbb:2870","wcbb:2870","wcvb:2870"]},{"teams":["mcbb:88","wcbb:88","wcvb:88"]},{"teams":["mcbb:2674","wcbb:2674","wcvb:2674"]}]},{"code":"IA","name":"Iowa","colleges":[{"teams":["ncaa:2294","mcbb:2294","wcbb:2294","wcvb:2294"]},{"teams":["ncaa:66","mcbb:66","wcbb:66","wcvb:66"]},{"teams":["mcbb:2181","wcbb:2181","wcvb:2181"]},{"teams":["mcbb:2460","wcbb:2460","wcvb:2460"]}]},{"code":"KS","name":"Kansas","colleges":[{"teams":["ncaa:2305","mcbb:2305","wcbb:2305","wcvb:2305"]},{"teams":["ncaa:2306","mcbb:2306","wcbb:2306","wcvb:2306"]},{"teams":["mcbb:2724","wcbb:2724","wcvb:2724"]}]},{"code":"KY","name":"Kentucky","colleges":[{"teams":["ncaa:96","mcbb:96","wcbb:96","wcvb:96"]},{"teams":["ncaa:97","mcbb:97","wcbb:97","wcvb:97"]},{"teams":["ncaa:98","mcbb:98","wcbb:98","wcvb:98"]},{"teams":["mcbb:91","wcbb:91","wcvb:91"]},{"teams":["mcbb:2198","wcbb:2198","wcvb:2198"]},{"teams":["mcbb:2413","wcbb:2413","wcvb:2413"]},{"teams":["mcbb:93","wcbb:93","wcvb:93"]},{"teams":["mcbb:94","wcbb:94","wcvb:94"]}]},{"code":"LA","name":"Louisiana","colleges":[{"teams":["ncaa:309","mcbb:309","wcbb:309","wcvb:309"]},{"teams":["ncaa:2348","mcbb:2348","wcbb:2348","wcvb:2348"]},{"teams":["ncaa:99","mcbb:99","wcbb:99","wcvb:99"]},{"teams":["ncaa:2655","mcbb:2655","wcbb:2655","wcvb:2655"]},{"teams":["ncaa:2433","mcbb:2433","wcbb:2433","wcvb:2433"]},{"teams":["mcbb:2755","wcbb:2755","wcvb:2755"]},{"teams":["mcbb:2443","wcbb:2443","wcvb:2443"]},{"teams":["mcbb:2377","wcbb:2377","wcvb:2377"]},{"teams":["mcbb:2447","wcbb:2447","wcvb:2447"]},{"teams":["mcbb:2466","wcbb:2466","wcvb:2466"]},{"teams":["mcbb:2545","wcbb:2545","wcvb:2545"]},{"teams":["mcbb:2582","wcbb:2582","wcvb:2582"]}]},{"code":"ME","name":"Maine","colleges":[{"teams":["mcbb:311","wcbb:311","mchk:311"]}]},{"code":"MD","name":"Maryland","colleges":[{"teams":["ncaa:120","mcbb:120","wcbb:120","wcvb:120"]},{"teams":["ncaa:2426","mcbb:2426","wcbb:2426","wcvb:2426"]},{"teams":["mcbb:2154","wcbb:2154","wcvb:2154"]},{"teams":["mcbb:2352","wcbb:2352","wcvb:2352"]},{"teams":["mcbb:2379","wcbb:2379","wcvb:2379"]},{"teams":["mcbb:2415","wcbb:2415","wcvb:2415"]},{"teams":["mcbb:116","wcbb:116"]},{"teams":["mcbb:119","wcbb:119","wcvb:119"]},{"teams":["mcbb:2378","wcbb:2378","wcvb:2378"]}]},{"code":"MA","name":"Massachusetts","colleges":[{"teams":["ncaa:103","mcbb:103","wcbb:103","wcvb:103","mchk:103"]},{"teams":["ncaa:113","mcbb:113","wcbb:113","mchk:113"]},{"teams":["mchk:2060"]},{"teams":["mcbb:104","wcbb:104","mchk:104"]},{"teams":["mcbb:108","wcbb:108","wcvb:108","mchk:108"]},{"teams":["mcbb:107","wcbb:107","wcvb:107","mchk:107"]},{"teams":["mcbb:2771","wcbb:2771","wcvb:2771","mchk:2771"]},{"teams":["mcbb:111","wcbb:111","wcvb:111","mchk:111"]},{"teams":["mcbb:284","wcbb:284","wcvb:284","mchk:284"]},{"teams":["mcbb:2349","wcbb:2349","mchk:2349"]}]},{"code":"MI","name":"Michigan","colleges":[{"teams":["ncaa:2117","mcbb:2117","wcbb:2117","wcvb:2117"]},{"teams":["ncaa:2199","mcbb:2199","wcbb:2199","wcvb:2199"]},{"teams":["ncaa:127","mcbb:127","wcbb:127","wcvb:127","mchk:127"]},{"teams":["ncaa:130","mcbb:130","wcbb:130","wcvb:130","mchk:130"]},{"teams":["ncaa:2711","mcbb:2711","wcbb:2711","wcvb:2711","mchk:2711"]},{"teams":["mcbb:2174","wcbb:2174"]},{"teams":["mchk:2222"]},{"teams":["mchk:285"]},{"teams":["mchk:2392"]},{"teams":["mchk:128"]},{"teams":["mcbb:2473","wcbb:2473","wcvb:2473"]}]},{"code":"MN","name":"Minnesota","colleges":[{"teams":["ncaa:135","mcbb:135","wcbb:135","wcvb:135","mchk:135"]},{"teams":["mchk:132"]},{"teams":["mchk:134"]},{"teams":["mchk:2364"]},{"teams":["mchk:2594"]},{"teams":["mcbb:2900","wcbb:2900","wcvb:2900","mchk:2900"]}]},{"code":"MS","name":"Mississippi","colleges":[{"teams":["ncaa:344","mcbb:344","wcbb:344","wcvb:344"]},{"teams":["ncaa:145","mcbb:145","wcbb:145","wcvb:145"]},{"teams":["ncaa:2572","mcbb:2572","wcbb:2572","wcvb:2572"]},{"teams":["mcbb:2016","wcbb:2016","wcvb:2016"]},{"teams":["mcbb:2296","wcbb:2296","wcvb:2296"]},{"teams":["mcbb:2400","wcbb:2400","wcvb:2400"]}]},{"code":"MO","name":"Missouri","colleges":[{"teams":["ncaa:2623","mcbb:2623","wcbb:2623","wcvb:2623"]},{"teams":["ncaa:142","mcbb:142","wcbb:142","wcvb:142"]},{"teams":["mcbb:140","wcbb:140","wcvb:140"]},{"teams":["mcbb:2815","wcbb:2815","wcvb:2815","mchk:2815"]},{"teams":["mcbb:139","wcbb:139","wcvb:139"]},{"teams":["mcbb:2546","wcbb:2546","wcvb:2546"]}]},{"code":"MT","name":"Montana","colleges":[{"teams":["mcbb:149","wcbb:149","wcvb:149"]},{"teams":["mcbb:147","wcbb:147","wcvb:147"]}]},{"code":"NE","name":"Nebraska","colleges":[{"teams":["ncaa:158","mcbb:158","wcbb:158","wcvb:158"]},{"teams":["mcbb:156","wcbb:156","wcvb:156"]},{"teams":["mcbb:2437","wcbb:2437","wcvb:2437","mchk:2437"]}]},{"code":"NV","name":"Nevada","colleges":[{"teams":["ncaa:2440","mcbb:2440","wcbb:2440","wcvb:2440"]},{"teams":["ncaa:2439","mcbb:2439","wcbb:2439","wcvb:2439"]}]},{"code":"NH","name":"New Hampshire","colleges":[{"teams":["mcbb:159","wcbb:159","wcvb:159","mchk:159"]},{"teams":["mcbb:160","wcbb:160","wcvb:160","mchk:160"]}]},{"code":"NJ","name":"New Jersey","colleges":[{"teams":["ncaa:164","mcbb:164","wcbb:164","wcvb:164"]},{"teams":["mcbb:161","wcbb:161","wcvb:161"]},{"teams":["mcbb:2405","wcbb:2405"]},{"teams":["mcbb:2885","wcbb:2885","wcvb:2885"]},{"teams":["mcbb:163","wcbb:163","wcvb:163","mchk:163"]},{"teams":["mcbb:2520","wcbb:2520","wcvb:2520"]},{"teams":["mcbb:2612","wcbb:2612","wcvb:2612"]},{"teams":["mcbb:2550","wcbb:2550","wcvb:2550"]}]},{"code":"NM","name":"New Mexico","colleges":[{"teams":["ncaa:167","mcbb:167","wcbb:167","wcvb:167"]},{"teams":["ncaa:166","mcbb:166","wcbb:166","wcvb:166"]}]},{"code":"NY","name":"New York","colleges":[{"teams":["ncaa:349","mcbb:349","wcbb:349","wcvb:349","mchk:349"]},{"teams":["ncaa:2084","mcbb:2084","wcbb:2084","wcvb:2084"]},{"teams":["ncaa:183","mcbb:183","wcbb:183","wcvb:183"]},{"teams":["mcbb:2066","wcbb:2066","wcvb:2066"]},{"teams":["mcbb:2099","wcbb:2099","wcvb:2099","mchk:2099"]},{"teams":["mchk:2137"]},{"teams":["mcbb:2142","wcbb:2142","wcvb:2142","mchk:2142"]},{"teams":["mcbb:171","wcbb:171","wcvb:171"]},{"teams":["mcbb:172","wcbb:172","wcvb:172","mchk:172"]},{"teams":["mcbb:2230","wcbb:2230","wcvb:2230"]},{"teams":["mcbb:2275","wcbb:2275","wcvb:2275"]},{"teams":["mcbb:314","wcbb:314","wcvb:314"]},{"teams":["mcbb:2330","wcbb:2330","wcvb:2330"]},{"teams":["mcbb:112358","wcbb:112358","wcvb:2341","mchk:110133"]},{"teams":["mcbb:2363","wcbb:2363","wcvb:2363"]},{"teams":["mcbb:2368","wcbb:2368","wcvb:2368"]},{"teams":["mcbb:315","wcbb:315","wcvb:315","mchk:315"]},{"teams":["mchk:2528"]},{"teams":["mchk:178"]},{"teams":["mcbb:2561","wcbb:2561","wcvb:2561"]},{"teams":["mcbb:179","wcbb:179"]},{"teams":["mcbb:2599","wcbb:2599","wcvb:2599"]},{"teams":["mchk:2779"]},{"teams":["mcbb:2619","wcbb:2619","wcvb:2619"]},{"teams":["mcbb:399","wcbb:399","wcvb:399"]},{"teams":["mchk:2785"]},{"teams":["mcbb:2681","wcbb:2681"]}]},{"code":"NC","name":"North Carolina","colleges":[{"teams":["ncaa:2026","mcbb:2026","wcbb:2026","wcvb:2026"]},{"teams":["ncaa:2429","mcbb:2429","wcbb:2429","wcvb:2429"]},{"teams":["ncaa:150","mcbb:150","wcbb:150","wcvb:150"]},{"teams":["ncaa:151","mcbb:151","wcbb:151","wcvb:151"]},{"teams":["ncaa:152","mcbb:152","wcbb:152","wcvb:152"]},{"teams":["ncaa:153","mcbb:153","wcbb:153","wcvb:153"]},{"teams":["ncaa:154","mcbb:154","wcbb:154","wcvb:154"]},{"teams":["mcbb:2097","wcbb:2097","wcvb:2097"]},{"teams":["mcbb:2166","wcbb:2166","wcvb:2166"]},{"teams":["mcbb:2210","wcbb:2210","wcvb:2210"]},{"teams":["mcbb:2241","wcbb:2241","wcvb:2241"]},{"teams":["mcbb:2272","wcbb:2272","wcvb:2272"]},{"teams":["mcbb:2448","wcbb:2448","wcvb:2448"]},{"teams":["mcbb:2428","wcbb:2428","wcvb:2428"]},{"teams":["mcbb:2511","wcbb:2511","wcvb:2511"]},{"teams":["mcbb:2427","wcbb:2427","wcvb:2427"]},{"teams":["mcbb:2430","wcbb:2430","wcvb:2430"]},{"teams":["mcbb:350","wcbb:350","wcvb:350"]},{"teams":["mcbb:2717","wcbb:2717","wcvb:2717"]}]},{"code":"ND","name":"North Dakota","colleges":[{"teams":["ncaa:2449","mcbb:2449","wcbb:2449","wcvb:2449"]},{"teams":["mcbb:155","wcbb:155","wcvb:155","mchk:155"]}]},{"code":"OH","name":"Ohio","colleges":[{"teams":["ncaa:2006","mcbb:2006","wcbb:2006","wcvb:2006"]},{"teams":["ncaa:189","mcbb:189","wcbb:189","wcvb:189","mchk:189"]},{"teams":["ncaa:2132","mcbb:2132","wcbb:2132","wcvb:2132"]},{"teams":["ncaa:2309","mcbb:2309","wcbb:2309","wcvb:2309"]},{"teams":["ncaa:193","mcbb:193","wcbb:193","wcvb:193","mchk:193"]},{"teams":["ncaa:195","mcbb:195","wcbb:195","wcvb:195"]},{"teams":["ncaa:194","mcbb:194","wcbb:194","wcvb:194","mchk:194"]},{"teams":["ncaa:2649","mcbb:2649","wcbb:2649","wcvb:2649"]},{"teams":["mcbb:325","wcbb:325","wcvb:325"]},{"teams":["mcbb:2168","wcbb:2168","wcvb:2168"]},{"teams":["mcbb:2750","wcbb:2750","wcvb:2750"]},{"teams":["mcbb:2752","wcbb:2752","wcvb:2752"]},{"teams":["mcbb:2754","wcbb:2754","wcvb:2754"]}]},{"code":"OK","name":"Oklahoma","colleges":[{"teams":["ncaa:201","mcbb:201","wcbb:201","wcvb:201"]},{"teams":["ncaa:197","mcbb:197","wcbb:197"]},{"teams":["ncaa:202","mcbb:202","wcbb:202","wcvb:202"]},{"teams":["mcbb:198","wcbb:198","wcvb:198"]}]},{"code":"OR","name":"Oregon","colleges":[{"teams":["ncaa:2483","mcbb:2483","wcbb:2483","wcvb:2483"]},{"teams":["ncaa:204","mcbb:204","wcbb:204","wcvb:204"]},{"teams":["mcbb:2501","wcbb:2501","wcvb:2501"]},{"teams":["mcbb:2502","wcbb:2502","wcvb:2502"]}]},{"code":"PA","name":"Pennsylvania","colleges":[{"teams":["ncaa:213","mcbb:213","wcbb:213","wcvb:213","mchk:213"]},{"teams":["ncaa:221","mcbb:221","wcbb:221","wcvb:221"]},{"teams":["ncaa:218","mcbb:218","wcbb:218","wcvb:218"]},{"teams":["mcbb:2083","wcbb:2083","wcvb:2083"]},{"teams":["mcbb:2182","wcbb:2182"]},{"teams":["mcbb:2184","wcbb:2184","wcvb:2184"]},{"teams":["mcbb:2325","wcbb:2325"]},{"teams":["mcbb:322","wcbb:322","wcvb:322"]},{"teams":["mcbb:2329","wcbb:2329","wcvb:2329"]},{"teams":["mcbb:2385","wcbb:2385","wcvb:2385"]},{"teams":["mcbb:219","wcbb:219","wcvb:219"]},{"teams":["mcbb:2523","wcbb:2523","wcvb:2523","mchk:2523"]},{"teams":["mcbb:2603","wcbb:2603"]},{"teams":["mcbb:222","wcbb:222","wcvb:222"]}]},{"code":"RI","name":"Rhode Island","colleges":[{"teams":["mcbb:225","wcbb:225","wcvb:225","mchk:225"]},{"teams":["mcbb:2803","wcbb:2803","wcvb:2803"]},{"teams":["mcbb:2507","wcbb:2507","wcvb:2507","mchk:2507"]},{"teams":["mcbb:227","wcbb:227","wcvb:227"]}]},{"code":"SC","name":"South Carolina","colleges":[{"teams":["ncaa:228","mcbb:228","wcbb:228","wcvb:228"]},{"teams":["ncaa:324","mcbb:324","wcbb:324","wcvb:324"]},{"teams":["ncaa:2579","mcbb:2579","wcbb:2579","wcvb:2579"]},{"teams":["mcbb:232","wcbb:232","wcvb:232"]},{"teams":["mcbb:2127","wcbb:2127","wcvb:2127"]},{"teams":["mcbb:231","wcbb:231","wcvb:231"]},{"teams":["mcbb:2506","wcbb:2506","wcvb:2506"]},{"teams":["mcbb:2569","wcbb:2569","wcvb:2569"]},{"teams":["mcbb:2908","wcbb:2908","wcvb:2908"]},{"teams":["mcbb:2643","wcvb:2643"]},{"teams":["mcbb:2737","wcbb:2737","wcvb:2737"]},{"teams":["mcbb:2747","wcbb:2747","wcvb:2747"]}]},{"code":"SD","name":"South Dakota","colleges":[{"teams":["mchk:2043"]},{"teams":["mcbb:233","wcbb:233","wcvb:233"]},{"teams":["mcbb:2571","wcbb:2571","wcvb:2571"]}]},{"code":"TN","name":"Tennessee","colleges":[{"teams":["ncaa:235","mcbb:235","wcbb:235","wcvb:235"]},{"teams":["ncaa:2393","mcbb:2393","wcbb:2393","wcvb:2393"]},{"teams":["ncaa:2633","mcbb:2633","wcbb:2633","wcvb:2633"]},{"teams":["ncaa:238","mcbb:238","wcbb:238","wcvb:238"]},{"teams":["mcbb:2046","wcbb:2046","wcvb:2046"]},{"teams":["mcbb:2057","wcbb:2057","wcvb:2057"]},{"teams":["mcbb:236","wcbb:236","wcvb:236"]},{"teams":["mcbb:2193","wcbb:2193","wcvb:2193"]},{"teams":["mcbb:288","wcbb:288","wcvb:288"]},{"teams":["mcbb:2634","wcbb:2634","wcvb:2634"]},{"teams":["mcbb:2635","wcbb:2635","wcvb:2635"]},{"teams":["mcbb:2630","wcbb:2630","wcvb:2630"]}]},{"code":"TX","name":"Texas","colleges":[{"teams":["ncaa:239","mcbb:239","wcbb:239","wcvb:239"]},{"teams":["ncaa:248","mcbb:248","wcbb:248","wcvb:248"]},{"teams":["ncaa:249","mcbb:249","wcbb:249","wcvb:249"]},{"teams":["ncaa:242","mcbb:242","wcbb:242","wcvb:242"]},{"teams":["ncaa:2534","mcbb:2534","wcbb:2534","wcvb:2534"]},{"teams":["ncaa:2567","mcbb:2567","wcbb:2567","wcvb:2567"]},{"teams":["ncaa:2628","mcbb:2628","wcbb:2628","wcvb:2628"]},{"teams":["ncaa:245","mcbb:245","wcbb:245","wcvb:245"]},{"teams":["ncaa:251","mcbb:251","wcbb:251","wcvb:251"]},{"teams":["ncaa:326","mcbb:326","wcbb:326","wcvb:326"]},{"teams":["ncaa:2641","mcbb:2641","wcbb:2641","wcvb:2641"]},{"teams":["ncaa:2638","mcbb:2638","wcbb:2638","wcvb:2638"]},{"teams":["ncaa:2636","mcbb:2636","wcbb:2636","wcvb:2636"]},{"teams":["mcbb:2000","wcbb:2000","wcvb:2000"]},{"teams":["mcbb:2837","wcbb:2837","wcvb:2837"]},{"teams":["mcbb:2277","wcbb:2277","wcvb:2277"]},{"teams":["mcbb:2916","wcbb:2916","wcvb:2916"]},{"teams":["mcbb:2320","wcbb:2320","wcvb:2320"]},{"teams":["mcbb:2504","wcbb:2504","wcvb:2504"]},{"teams":["mcbb:2617","wcbb:2617","wcvb:2617"]},{"teams":["mcbb:2627","wcbb:2627","wcvb:122886"]},{"teams":["mcbb:357","wcbb:357","wcvb:357"]},{"teams":["mcbb:2640","wcbb:2640","wcvb:2640"]},{"teams":["mcbb:250","wcbb:250","wcvb:250"]},{"teams":["mcbb:292","wcbb:292","wcvb:292"]}]},{"code":"UT","name":"Utah","colleges":[{"teams":["ncaa:252","mcbb:252","wcbb:252","wcvb:252"]},{"teams":["ncaa:328","mcbb:328","wcbb:328","wcvb:328"]},{"teams":["ncaa:254","mcbb:254","wcbb:254","wcvb:254"]},{"teams":["mcbb:253","wcbb:253","wcvb:253"]},{"teams":["mcbb:3101","wcbb:3101","wcvb:3101"]},{"teams":["mcbb:3084","wcbb:3084","wcvb:3084"]},{"teams":["mcbb:2692","wcbb:2692","wcvb:2692"]}]},{"code":"VT","name":"Vermont","colleges":[{"teams":["mcbb:261","wcbb:261","mchk:261"]}]},{"code":"VA","name":"Virginia","colleges":[{"teams":["ncaa:256","mcbb:256","wcbb:256","wcvb:256"]},{"teams":["ncaa:2335","mcbb:2335","wcbb:2335","wcvb:2335"]},{"teams":["ncaa:295","mcbb:295","wcbb:295","wcvb:295"]},{"teams":["ncaa:258","mcbb:258","wcbb:258","wcvb:258"]},{"teams":["ncaa:259","mcbb:259","wcbb:259","wcvb:259"]},{"teams":["mcbb:2244","wcbb:2244","wcvb:2244"]},{"teams":["mcbb:2261","wcbb:2261","wcvb:2261"]},{"teams":["mcbb:2344","wcbb:2344"]},{"teams":["mcbb:2450","wcbb:2450","wcvb:2450"]},{"teams":["mcbb:2515","wcbb:2515","wcvb:2515"]},{"teams":["mcbb:257","wcbb:257"]},{"teams":["mcbb:2670","wcbb:2670","wcvb:2670"]},{"teams":["mcbb:2678"]},{"teams":["mcbb:2729","wcbb:2729","wcvb:2729"]}]},{"code":"WA","name":"Washington","colleges":[{"teams":["ncaa:264","mcbb:264","wcbb:264","wcvb:264"]},{"teams":["ncaa:265","mcbb:265","wcbb:265","wcvb:265"]},{"teams":["mcbb:331","wcbb:331","wcvb:331"]},{"teams":["mcbb:2250","wcbb:2250","wcvb:2250"]},{"teams":["mcbb:2547","wcbb:2547","wcvb:2547"]}]},{"code":"WV","name":"West Virginia","colleges":[{"teams":["ncaa:276","mcbb:276","wcbb:276","wcvb:276"]},{"teams":["ncaa:277","mcbb:277","wcbb:277","wcvb:277"]}]},{"code":"WI","name":"Wisconsin","colleges":[{"teams":["ncaa:275","mcbb:275","wcbb:275","wcvb:275","mchk:275"]},{"teams":["mcbb:2739","wcbb:2739","wcvb:2739"]},{"teams":["mcbb:269","wcbb:269","wcvb:269"]},{"teams":["mcbb:270","wcbb:270","wcvb:270"]}]},{"code":"WY","name":"Wyoming","colleges":[{"teams":["ncaa:2751","mcbb:2751","wcbb:2751","wcvb:2751"]}]}]};
 // The other Game Day panels on this network: how the page finds them, keeps
-// up with them and switches them on or off. No page elements in here; the
+// up with them, switches them on or off and teams them up. No page elements in here; the
 // list itself is drawn by app.js ("your panels"), which can change its looks
 // without touching this. Bundled ahead of app.js by scripts/build_web.py.
 //
@@ -28,6 +28,7 @@ const makePanelFinder = (changed) => {
   const MAX = 24;
   const SCAN_AT_ONCE = 32;
   const SCAN_MS = 1500;
+  const READS_MS = 30000;    // an opening read that never answers holds the list this long
   const KEY = "panels";
   // The panels all serve on the page's own port: 80, or the test server's.
   const base = (ip) => "http://" + ip + (location.port ? ":" + location.port : "");
@@ -42,6 +43,7 @@ const makePanelFinder = (changed) => {
   let watching = false;
   let looking = true;
   let timer = 0;
+  let begun = false;        // a round has run, or is running
   let stopped = false;
   let scanning = null;      // {done, total, found, stop}
 
@@ -119,6 +121,7 @@ const makePanelFinder = (changed) => {
   const round = async (everyone) => {
     clearTimeout(timer);
     if (stopped) return;
+    begun = true;
     if (!document.hidden) {
       const mine = rows.get(self);
       if (!got("", await ask("/gameday/panels")) && mine) mine.misses++;
@@ -143,11 +146,16 @@ const makePanelFinder = (changed) => {
   const label = (r) => r.nick || (/^gameday-[0-9a-f]{6}$/.test(r.name) ? "Game Day " + r.name.slice(8) : r.name);
 
   return {
-    // from: the addresses a link from another panel's page carried
-    start(from) {
+    // from: the addresses a link from another panel's page carried.
+    // reads: the page's own opening reads, as promises. The panel answers one
+    // request at a time, so asking before they're in would stand in line ahead
+    // of them, and of a save made as the page opens.
+    start(from, reads) {
       load();
       for (const ip of from) if (okIp(ip) && maybe.size < MAX) maybe.add(ip);
-      timer = setTimeout(() => round(true), 1200);  // after the page's own first reads
+      const begin = () => { if (!begun) round(true); };  // opening the list may have come first
+      timer = setTimeout(begin, READS_MS);
+      Promise.allSettled(reads).then(begin);
     },
     // The panel is going into setup, so this page asks nobody any more.
     stop() {
@@ -187,6 +195,16 @@ const makePanelFinder = (changed) => {
       const url = (r.self ? "" : base(r.ip)) + "/gameday/panels?on=" + (on ? 1 : 0);
       const ok = await ask(url, 8000, { method: "POST" });
       if (!ok) r.me = was;
+      changed();
+      return !!ok;
+    },
+    // Team up there: "off", "split" or "same", or nothing for Not now, which
+    // only ends its offer.
+    async team(name, teamup) {
+      const r = rows.get(name);
+      if (!r || !r.me) return false;
+      const ok = await ask((r.self ? "" : base(r.ip)) + "/gameday/panels?" + (teamup ? "teamup=" + teamup : "teamask=0"), 8000, { method: "POST" });
+      if (ok) r.me = Object.assign({}, r.me, { teamask: false }, teamup ? { teamup } : {});
       changed();
       return !!ok;
     },
@@ -300,22 +318,23 @@ const homeColleges = (state) => {
   // The leagues the firmware knows (components/gameday/leagues.h), in tab
   // order. prefix: team list label; tab: picker tab; name: the long name;
   // path: ESPN's; byId: logo files named by team id; scan: extra query for
-  // today's scoreboard. scripts/build_web.py checks prefix, path, logo and
-  // byId against leagues.h and stops the build when they differ.
+  // today's scoreboard; months: when it plays, 1 to 12, roughly.
+  // scripts/build_web.py checks prefix, path, logo and byId against leagues.h,
+  // stops the build when they differ, and drops the row of a league that is off.
   const LEAGUES = {
-    nfl: { prefix: "NFL", tab: "NFL", name: "NFL", path: "football/nfl", logo: "nfl", byId: false, scan: "" },
-    ncaa: { prefix: "NCAAF", tab: "NCAAF", name: "College football", path: "football/college-football", logo: "ncaa", byId: true, scan: "groups=80&limit=300&" },
-    mlb: { prefix: "MLB", tab: "MLB", name: "MLB", path: "baseball/mlb", logo: "mlb", byId: false, scan: "" },
-    mls: { prefix: "MLS", tab: "MLS", name: "MLS", path: "soccer/usa.1", logo: "soccer", byId: true, scan: "" },
-    epl: { prefix: "EPL", tab: "EPL", name: "Premier League", path: "soccer/eng.1", logo: "soccer", byId: true, scan: "" },
-    nwsl: { prefix: "NWSL", tab: "NWSL", name: "NWSL", path: "soccer/usa.nwsl", logo: "soccer", byId: true, scan: "" },
-    nba: { prefix: "NBA", tab: "NBA", name: "NBA", path: "basketball/nba", logo: "nba", byId: false, scan: "" },
-    wnba: { prefix: "WNBA", tab: "WNBA", name: "WNBA", path: "basketball/wnba", logo: "wnba", byId: false, scan: "" },
-    mcbb: { prefix: "NCAAM", tab: "NCAAM", name: "Men's college basketball", path: "basketball/mens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&" },
-    wcbb: { prefix: "NCAAW", tab: "NCAAW", name: "Women's college basketball", path: "basketball/womens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&" },
-    nhl: { prefix: "NHL", tab: "NHL", name: "NHL", path: "hockey/nhl", logo: "nhl", byId: false, scan: "" },
-    wcvb: { prefix: "NCAAVB", tab: "NCAAVB", name: "Women's college volleyball", path: "volleyball/womens-college-volleyball", logo: "ncaa", byId: true, scan: "" },
-    mchk: { prefix: "NCAAH", tab: "NCAAH", name: "Men's college hockey", path: "hockey/mens-college-hockey", logo: "ncaa", byId: true, scan: "" },
+    nfl: { prefix: "NFL", tab: "NFL", name: "NFL", path: "football/nfl", logo: "nfl", byId: false, scan: "", months: [9, 10, 11, 12, 1, 2] },
+    ncaa: { prefix: "NCAAF", tab: "NCAAF", name: "College football", path: "football/college-football", logo: "ncaa", byId: true, scan: "groups=80&limit=300&", months: [8, 9, 10, 11, 12, 1] },
+    mlb: { prefix: "MLB", tab: "MLB", name: "MLB", path: "baseball/mlb", logo: "mlb", byId: false, scan: "", months: [3, 4, 5, 6, 7, 8, 9, 10] },
+    mls: { prefix: "MLS", tab: "MLS", name: "MLS", path: "soccer/usa.1", logo: "soccer", byId: true, scan: "", months: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+    epl: { prefix: "EPL", tab: "EPL", name: "Premier League", path: "soccer/eng.1", logo: "soccer", byId: true, scan: "", months: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5] },
+    nwsl: { prefix: "NWSL", tab: "NWSL", name: "NWSL", path: "soccer/usa.nwsl", logo: "soccer", byId: true, scan: "", months: [3, 4, 5, 6, 7, 8, 9, 10, 11] },
+    nba: { prefix: "NBA", tab: "NBA", name: "NBA", path: "basketball/nba", logo: "nba", byId: false, scan: "", months: [10, 11, 12, 1, 2, 3, 4, 5, 6] },
+    wnba: { prefix: "WNBA", tab: "WNBA", name: "WNBA", path: "basketball/wnba", logo: "wnba", byId: false, scan: "", months: [5, 6, 7, 8, 9, 10] },
+    mcbb: { prefix: "NCAAM", tab: "NCAAM", name: "Men's college basketball", path: "basketball/mens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&", months: [11, 12, 1, 2, 3, 4] },
+    wcbb: { prefix: "NCAAW", tab: "NCAAW", name: "Women's college basketball", path: "basketball/womens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&", months: [11, 12, 1, 2, 3, 4] },
+    nhl: { prefix: "NHL", tab: "NHL", name: "NHL", path: "hockey/nhl", logo: "nhl", byId: false, scan: "", months: [10, 11, 12, 1, 2, 3, 4, 5, 6] },
+    wcvb: { prefix: "NCAAVB", tab: "NCAAVB", name: "Women's college volleyball", path: "volleyball/womens-college-volleyball", logo: "ncaa", byId: true, scan: "", months: [8, 9, 10, 11, 12] },
+    mchk: { prefix: "NCAAH", tab: "NCAAH", name: "Men's college hockey", path: "hockey/mens-college-hockey", logo: "ncaa", byId: true, scan: "", months: [10, 11, 12, 1, 2, 3, 4] },
     // Golf has no teams: a favorite is a golfer, by ESPN athlete id. The
     // picker searches golfers by name instead of showing team tiles, and the
     // On now list skips these leagues: a tournament is not a game.
@@ -324,6 +343,71 @@ const homeColleges = (state) => {
     eur: { prefix: "DPWT", tab: "DPWT", name: "DP World Tour", path: "golf/eur", logo: "golf", byId: true, scan: "", golf: true },
   };
   const lgInfo = (lg) => LEAGUES[lg] || LEAGUES.nfl;
+  const isGolf = (lg) => !!(LEAGUES[lg] && LEAGUES[lg].golf);
+  const sportOf = (lg) => lgInfo(lg).path.split("/")[0];
+  // The sports in the order the page lists them: the first part of a league's
+  // path, its name and its emoji. One with no league in this build shows nowhere.
+  const SPORTS = [["football", "Football", "🏈"], ["basketball", "Basketball", "🏀"], ["baseball", "Baseball", "⚾"], ["hockey", "Hockey", "🏒"],
+    ["soccer", "Soccer", "⚽"], ["volleyball", "Volleyball", "🏐"], ["lacrosse", "Lacrosse", "🥍"], ["golf", "Golf", "⛳"], ["racing", "Racing", "🏎️"],
+    ["mma", "Fighting", "🥊"]];
+  // What a team, or a golfer, can be picked from: [key, name, sport].
+  const pickLeagues = Object.keys(LEAGUES).filter((lg) => isGolf(lg) || TEAMS.some((t) => t[0] === lg))
+    .map((lg) => [lg, LEAGUES[lg].name, sportOf(lg)]);
+  // The ones with games to play or show: a golf tour has none.
+  const gameItems = pickLeagues.filter((it) => !isGolf(it[0]));
+  const gameLeagues = gameItems.map((it) => it[0]);
+  // A row that opens to show body.
+  const foldRow = (title, small, body) => {
+    const row = el("div", "xrow");
+    const b = el("button", "xbtn");
+    b.innerHTML = '<span class="xname"><span></span><small></small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+    $(".xname span", b).textContent = title;
+    $("small", b).textContent = small;
+    b.setAttribute("aria-expanded", "false");
+    b.onclick = () => {
+      body.hidden = !body.hidden;
+      b.setAttribute("aria-expanded", String(!body.hidden));
+    };
+    body.classList.add("xbody");
+    body.hidden = true;
+    row.append(b, body);
+    return row;
+  };
+  // Leagues in small text under their sport's name: "Men's college" is enough
+  // under Basketball, and a lone league named like its sport adds nothing.
+  const sportSmall = (title, names) => {
+    const small = names.map((n) => n.replace(/( college) \w+$/, "$1")).join(", ");
+    return small === title ? "" : small;
+  };
+  // The list of sports: a row each, opening to its leagues. chip makes the
+  // button for one of items, which are like pickLeagues.
+  const sportList = (items, chip) => {
+    const list = el("div", "sports");
+    for (const [sp, title, emoji] of SPORTS) {
+      const mine = items.filter((it) => it[2] === sp);
+      if (!mine.length) continue;
+      const name = sp === "baseball" && mine.some((it) => /softball/i.test(it[1])) ? "Baseball and softball" : title;
+      const body = el("div", "chips");
+      body.setAttribute("role", "group");
+      body.setAttribute("aria-label", name);
+      body.append(...mine.map(chip));
+      const row = foldRow(name, sportSmall(name, mine.map((it) => it[1])), body);
+      const icon = el("span", "emoji", emoji);
+      icon.setAttribute("aria-hidden", "true");
+      $(".xbtn", row).prepend(icon);
+      list.appendChild(row);
+    }
+    return list;
+  };
+  // Marks the leagues in on, and names them under their sport in place of all it has.
+  const markSports = (list, on) => {
+    for (const row of list.children) {
+      const chips = [...row.querySelectorAll(".chip")];
+      chips.forEach((c) => setOn(c, on.includes(c.dataset.lg), "aria-pressed"));
+      const lit = chips.filter((c) => on.includes(c.dataset.lg)).map((c) => c.textContent);
+      $("small", row).textContent = lit.length ? sportSmall($(".xname span", row).textContent, lit) : "Off";
+    }
+  };
   // The leaderboards setting, "golf:pga,lpga;racing:" (leaderboards.h), as a
   // Map of sport to its league keys and back. A save names one sport; the
   // panel keeps the others as they are.
@@ -332,11 +416,12 @@ const homeColleges = (state) => {
     return [i < 0 ? p : p.slice(0, i), i < 0 ? [] : p.slice(i + 1).split(",").filter(Boolean)];
   }));
   const lbText = (m) => [...m].map(([sport, keys]) => sport + ":" + keys.join(",")).join(";");
+  const isCollege = (lg) => lgInfo(lg).logo === "ncaa";
   // The league's name in "All NFL live games": its short name, or the long one
   // where the short one is an abbreviation owners don't use.
-  const liveName = (lg) => ({ ncaa: "college football", mcbb: "men's college basketball", wcbb: "women's college basketball", wcvb: "women's college volleyball", mchk: "men's college hockey", epl: "Premier League" }[lg] || lgInfo(lg).name);
+  const liveName = (lg) => { const n = lgInfo(lg).name; return isCollege(lg) ? n[0].toLowerCase() + n.slice(1) : n; };
   // "NFL", "NFL and NHL", "NFL, NBA and NHL".
-  const andJoin = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0] || "");
+  const andJoin = (a, and = " and ") => (a.length > 1 ? a.slice(0, -1).join(", ") + and + a[a.length - 1] : a[0] || "");
   const logoUrl = (league, id, abbr) => {
     const l = lgInfo(league);
     return `https://a.espncdn.com/i/teamlogos/${l.logo}/500-dark/${l.byId ? id : String(abbr).toLowerCase()}.png`;
@@ -402,6 +487,13 @@ const homeColleges = (state) => {
       <div class="splash" id="splash"></div>
     </section>
     <div class="pagestatus" id="pageStatus" hidden><i></i><span></span></div>
+    <section class="teamoffer" id="teamOffer" aria-labelledby="toTitle" hidden>
+      <div class="toshots" id="toShots"></div>
+      <h2 id="toTitle"></h2>
+      <p class="hint" id="toText" role="status"></p>
+      <div id="toPicks"></div>
+      <div class="actions" id="toActs"></div>
+    </section>
     <div class="boardctl">
       <div id="quickCtls"></div>
       <div class="actions" id="quickActions"></div>
@@ -451,7 +543,7 @@ const homeColleges = (state) => {
             <div class="pgsub" id="wxpLineSub">Bottom line</div>
             <div class="chips pgchips" id="wxpLineChips" role="group" aria-label="Bottom line"></div>
           </div>
-          <p class="hint">Your town goes to Open-Meteo for the forecast.</p>
+          <p class="hint">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now and, in the US, to the National Weather Service for the days ahead.</p>
         </div>
       </div>
     </div>
@@ -476,7 +568,7 @@ const homeColleges = (state) => {
       <button data-mode="5" aria-pressed="false">Live games<small>Games on right now, in leagues you pick</small></button>
     </div>
     <div class="teambar livebar" id="livebar" hidden>
-      <div class="cur"><div><div class="name" id="liveName">Showing a random live game.</div><div class="lg" id="liveLg" hidden></div><div class="chips" id="liveChips" role="group" aria-label="Leagues"></div><button class="linkbtn" id="liveAuto" hidden>Back to automatic</button></div></div>
+      <div class="cur"><div><div class="name" id="liveName">Showing a random live game.</div><div class="lg" id="liveLg" hidden></div><div class="chips" id="liveChips" role="group" aria-label="Your leagues"></div><div class="leaguefold" id="liveMore"></div><button class="linkbtn" id="liveAuto" hidden>Back to automatic</button></div></div>
     </div>
     <div class="teambar favbar" id="favbar" hidden>
       <div class="cur"><div><div class="name" id="favName">None of your teams are playing. Showing their next games.</div><button class="linkbtn" id="favStart" hidden>Add a team</button></div></div>
@@ -493,7 +585,8 @@ const homeColleges = (state) => {
       <h2>Banner</h2>
       <div class="cbody">
         <p class="hint">Your words over whatever the panel shows, for a few seconds.</p>
-        <textarea id="sayText" class="field" rows="2" maxlength="200" placeholder="Pizza's here!" aria-label="Banner text"></textarea>
+        <textarea id="sayText" class="field" rows="2" placeholder="Pizza's here!" aria-label="Banner text" aria-describedby="sayLeft"></textarea>
+        <p class="hint textleft" id="sayLeft" role="status" hidden></p>
         <div class="ctl"><label for="saySecs">Seconds on screen</label><input type="number" id="saySecs" class="num" min="1" max="600" step="1" value="10"></div>
         <div class="actions"><button class="btn primary" id="sayGo">Show</button><button class="btn" id="sayStop">Take down</button></div>
       </div>
@@ -510,7 +603,7 @@ const homeColleges = (state) => {
           <div class="ctl"><label>Jump to the action<small>Jumps to the big moments when two favorites play at once.</small></label><button class="sw" data-set="jump" aria-label="Jump to the action"></button></div>
           <div class="ctl"><label>Score banner<small>Shows scores from your other favorites along the bottom.</small></label><button class="sw" data-set="banner" aria-label="Score banner"></button></div>
           <div id="favCtls"></div>
-          <button class="btn" id="favAdd">Add a favorite</button>
+          <button class="btn" id="favAdd" disabled>Add a favorite</button>
         </div>
       </div>
       <div class="card">
@@ -518,7 +611,7 @@ const homeColleges = (state) => {
         <div class="cbody">
           <p class="hint">Groups of favorites and sports you can switch between.</p>
           <div id="listCtls"></div>
-          <div class="actions" id="listActions"><button class="btn" id="listAdd">New playlist</button></div>
+          <div class="actions" id="listActions"><button class="btn" id="listAdd" disabled>New playlist</button></div>
         </div>
       </div>
       <div class="card">
@@ -727,7 +820,7 @@ const homeColleges = (state) => {
               <option value="1">Sky</option><option value="2">Big picture</option><option value="3">Day ahead</option><option value="0">Take turns</option>
             </select></div>
             <p class="hint" id="wxRead" hidden></p>
-            <p class="hint">Your town goes to Open-Meteo for the forecast.</p>
+            <p class="hint">Your town goes to Open-Meteo for the forecast, and its place on the map to the Aviation Weather Center for the weather now and, in the US, to the National Weather Service for the days ahead.</p>
           </div>
         </div>
       </div>
@@ -736,7 +829,8 @@ const homeColleges = (state) => {
         <div class="cbody">
           <div class="ctl cardsw" data-card="message" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show the message card between games"></button></div>
           <p class="hint">Your own text or list, between games.</p>
-          <textarea id="msgText" class="field" rows="3" maxlength="200" placeholder="One per line, like Wings $5 till 7" aria-label="Message card text"></textarea>
+          <textarea id="msgText" class="field" rows="3" placeholder="One per line, like Wings $5 till 7" aria-label="Message card text" aria-describedby="msgLeft"></textarea>
+          <p class="hint textleft" id="msgLeft" role="status" hidden></p>
           <label class="fl" for="msgUrl">Or a list from a web address<small>Shows each line of a text file from the web.</small></label>
           <input type="url" id="msgUrl" class="field" maxlength="160" placeholder="https://" autocomplete="off">
           <p class="hint" id="msgRead" hidden></p>
@@ -1064,8 +1158,8 @@ const homeColleges = (state) => {
   <div class="modal" id="modal">
     <div class="sheet">
       <div class="head">
-        <input type="search" id="q" placeholder="Search teams" aria-label="Search teams" autocomplete="off">
-        <div class="tabs" role="tablist" aria-label="Leagues"><button data-lg="now" class="on" role="tab" aria-selected="true" aria-controls="tiles">On now</button></div>
+        <input type="search" id="q" autocomplete="off">
+        <div class="tabs" role="tablist" aria-label="Leagues"></div>
         <button class="btn" id="close">Done</button>
       </div>
       <div class="favcount" id="favCount" role="status" hidden></div>
@@ -1080,6 +1174,7 @@ const homeColleges = (state) => {
         <button class="btn primary" id="pansClose">Done</button>
       </div>
       <div class="pans" id="pansList" role="list"></div>
+      <div class="ctl" id="pansTeam" hidden><label>Team up<small>Each shows a different live game, and they celebrate together. More on the Teams tab.</small></label><button class="sw" id="pansTeamSw" aria-label="Team up"></button></div>
       <div class="pansfoot">
         <p class="hint" id="pansStatus" role="status"></p>
         <button class="btn" id="pansScan">Search the whole network</button>
@@ -1174,11 +1269,13 @@ const homeColleges = (state) => {
   let curPane = "";
   // What a tab does when it opens: the Pictures tab builds its grid then.
   const paneOpens = {};
+  let offerLeft = null;  // Team up's card goes once it has said its piece
   const showPane = (k) => {
     if (k === "customize") k = "display";
     if (!paneTabs.some((b) => b.dataset.tab === k && !b.hidden)) k = "board";
     if (k === curPane) return;
     curPane = k;
+    if (offerLeft) offerLeft();
     for (const b of paneTabs) {
       const on = b.dataset.tab === k;
       b.setAttribute("aria-selected", String(on));
@@ -1279,7 +1376,7 @@ const homeColleges = (state) => {
     best: (v) => v === "1",
     bootaddr: (v) => v === "1", today: (v) => v === "1", jump: (v) => v === "1", banner: (v) => v === "1", favtake: (v) => v === "1",
     countdown: (v) => v === "1", top25: (v) => v === "1", news: (v) => v === "1", gameleaders: (v) => v === "1",
-    field: (v) => v === "1", winbar: (v) => v === "1", records: String, teamup: String, autoupd: (v) => v === "1", beta: (v) => v === "1",
+    field: (v) => v === "1", winbar: (v) => v === "1", records: String, teamup: String, teamask: (v) => v === "1", autoupd: (v) => v === "1", beta: (v) => v === "1",
     // "next:0,clock:1" onto the list the page shows: the cards named change, the rest stay.
     cards: (v) => {
       const pairs = new Map(v.split(",").map((p) => p.split(":")));
@@ -1518,9 +1615,29 @@ const homeColleges = (state) => {
       setTimeout(() => { throw e; });
     }
   };
+  // The panel's last answer carried its settings: false until the first one,
+  // and for one from a panel that just started (fetchState).
+  const settingsRead = () => !!D && D.mode !== undefined;
+  // A dropdown, number, slider, time or day box with the focus, which a
+  // redraw skips; null for anything else.
+  const focusedBox = () => {
+    const a = document.activeElement;
+    return a && a.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") ? a : null;
+  };
   // also: settings the panel changes by itself for this post, held the same
   // way but not posted.
   const setGD = (params, also) => {
+    // Favorites and playlists post whole, so one added to a list not read yet
+    // would replace the panel's list with itself.
+    if (!settingsRead()) {
+      toast("Still reading the panel's settings. Try again in a moment.");
+      // The box gives up the focus, so the read puts the panel's value in it.
+      // The cards with a signature forget it, or they'd skip that redraw.
+      const box = focusedBox();
+      if (box) box.blur();
+      listSig = fxSig = remoteSig = "";
+      return Promise.resolve(false);
+    }
     const from = document.activeElement;
     const mine = {};
     const hold = Object.assign({}, also, params);
@@ -1548,8 +1665,7 @@ const homeColleges = (state) => {
         // a choice (a number box after Enter, a slider, time or day box after
         // a change). So the box this came from gives it up for the redraw, or
         // it would keep what the panel never got.
-        const box = from === document.activeElement
-          && from.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") && from;
+        const box = from === document.activeElement && focusedBox();
         if (box) box.blur();
         // The playlist, effect playlist and remote cards redraw only when
         // their signature changes, and they skipped the redraw the tap made
@@ -1913,8 +2029,8 @@ const homeColleges = (state) => {
     b.onclick = () => {
       const cur = S ? String(S.mode || 0) : "";
       if (cur === b.dataset.mode || (b.dataset.mode === "5" && isLive(cur))) return;
-      setGD({ mode: b.dataset.mode });
-      toast(b.firstChild.textContent);  // the name, not its line underneath
+      const name = b.firstChild.textContent;  // not its line underneath
+      setGD({ mode: b.dataset.mode }).then((ok) => { if (ok) toast(name); });
     };
   });
   // Switch every's steps, in seconds (startup.h kRotateSecondSteps, then 1 to 30 minutes).
@@ -1974,6 +2090,7 @@ const homeColleges = (state) => {
     }
     $("#teamWordNew").hidden = !!S.teamword_set;
     $("#teamWordSet").hidden = !S.teamword_set;
+    renderOffer();
   };
   // The first favorite's score show, or the panel's own with none; a no comes back as a toast.
   $("#celebTry").onclick = () => {
@@ -2016,13 +2133,22 @@ const homeColleges = (state) => {
   // No leagues picked: the device follows the favorites' leagues, and that
   // list changes by itself when a favorite is added.
   const liveAuto = () => String(S.mode || 0) === "5" && !!S.live_auto;
-  // Automatic with no favorites is every league (live_leagues), so the first
-  // tap picks that one league instead of turning it off out of all of them.
-  const noFavs = () => !(S.favs || []).some((t) => t && t.id && !t.btn);
+  // Automatic with no favorites, or only golfers, is the panel's own list
+  // (live_leagues), so the first tap picks that one league instead of turning
+  // it off out of all of them.
+  const noFavs = () => !(S.favs || []).some((t) => t && t.id && !t.btn && !isGolf(t.l));
   const everyAuto = () => liveAuto() && noFavs();
+  // "Every league", or "13 of 33 leagues" when the panel reads only some.
+  const leagueCount = (lgs) => {
+    const n = gameLeagues.filter((lg) => lgs.includes(lg)).length;
+    return n < gameLeagues.length ? n + " of " + gameLeagues.length + " leagues" : "Every league";
+  };
+  // Turned off on top: the chip stays there with the focus, so a second tap
+  // puts it back. Added before the tap: a tap redraws the bar right away.
+  const liveKept = new Set();
   $("#liveAuto").onclick = () => {
-    setGD({ live: "" });
-    toast("Leagues follow your favorites");
+    liveKept.clear();
+    setGD({ live: "" }).then((ok) => { if (ok) toast("Leagues follow your favorites"); });
   };
   const everyText = (s) => (s < 60 ? s + " seconds" : s > 60 ? s / 60 + " minutes" : "minute");
   const renderLiveBar = () => {
@@ -2038,65 +2164,62 @@ const homeColleges = (state) => {
             : "Showing a random live game. A new one every " + everyText(rotateSecs()) + ", or when it ends.";
     // A league button in use: its one league, the owner's own chips stay as they are.
     const only = S.live_only ? "Remote button " + S.held + ": " + liveName(S.live_only) + " games only, until you pick a mode, a playlist or another button." : "";
-    $("#liveLg").textContent = only || (auto ? (noFavs() ? "Every league until you add a favorite. Tap one to follow only that league."
+    $("#liveLg").textContent = only || (auto ? (noFavs() ? leagueCount(liveKeys()) + " until you add a team. Pick one under More leagues to follow only that league."
       : "Leagues follow your favorites. Tap one to choose by hand.") : "");
     $("#liveLg").hidden = !only && !auto;
-    $("#liveChips").classList.toggle("auto", auto);
+    $("#livebar").classList.toggle("auto", auto);
     $("#liveAuto").hidden = auto || String(S.mode || 0) !== "5";
     renderLiveChips();
   };
+  // F1, Golf and UFC (livesp), in the panel's order: with one on, the board
+  // puts that sport up while a race, a round or a bout is on, taking turns
+  // with the live game.
+  const LIVE_SPORTS = [["f1", "F1", "racing", true], ["golf", "Golf", "golf", true], ["ufc", "UFC", "mma", true]]
+    .filter((it) => it[0] !== "golf" || pickLeagues.some((lg) => isGolf(lg[0])));
+  const liveSp = () => String(S.livesp || "").split(",").filter(Boolean);
+  // From the lists as they are now, not as they were when the chips were
+  // drawn: a second tap can come before the redraw.
+  const liveTap = (key, sp) => {
+    const cur = sp ? liveSp() : liveKeys();
+    const next = !sp && everyAuto() ? [key] : cur.includes(key) ? cur.filter((k) => k !== key) : cur.concat([key]);
+    if (!sp && !next.length) return toast("Pick at least one league");
+    const params = sp ? { livesp: LIVE_SPORTS.map((it) => it[0]).filter((k) => next.includes(k)).join(",") } : { live: next.join(",") };
+    if (String(S.mode || 0) !== "5") params.mode = 5;
+    setGD(params);
+  };
+  const liveChip = ([key, name, , sp]) => {
+    const b = el("button", "chip", name);
+    b.dataset[sp ? "sp" : "lg"] = key;
+    b.onclick = () => { liveKept.add(b); liveTap(key, sp); };
+    return b;
+  };
+  // What's on, as chips on top, and every league by sport under More leagues.
   // Built once and updated in place: every state read redraws the bar, and a
   // rebuilt chip would take keyboard and screen reader focus with it.
   const renderLiveChips = () => {
     const host = $("#liveChips");
+    if (!host.children.length) {
+      const items = gameItems.concat(S.livesp === undefined ? [] : LIVE_SPORTS);
+      for (const it of items) host.appendChild(liveChip(it));
+      $("#liveMore").appendChild(foldRow("More leagues", "All " + items.length + ", by sport", sportList(items, liveChip)));
+    }
     const on = liveKeys();
-    // F1, Golf and UFC (livesp): with one on, the board puts that sport up
-    // while a race, a round or a bout is on, taking turns with the live game.
-    const sp = String(S.livesp || "").split(",").filter(Boolean);
-    if (host.children.length) {
-      for (const b of host.children) setOn(b, b.dataset.sp ? sp.includes(b.dataset.sp) : on.includes(b.dataset.lg), "aria-pressed");
-      return;
+    const sp = liveSp();
+    // The panel's own list is no pick of the owner's: none of it on top.
+    const every = everyAuto();
+    for (const b of document.querySelectorAll("#livebar .chip")) {
+      const lit = b.dataset.sp ? sp.includes(b.dataset.sp) : on.includes(b.dataset.lg);
+      setOn(b, lit, "aria-pressed");
+      if (b.parentNode === host) b.hidden = !liveKept.has(b) && (!lit || (every && !b.dataset.sp));
     }
-    for (const lg of Object.keys(LEAGUES)) {
-      if (!TEAMS.some((t) => t[0] === lg)) continue;
-      const b = el("button", "chip", LEAGUES[lg].tab);
-      b.dataset.lg = lg;
-      setOn(b, on.includes(lg), "aria-pressed");
-      // From the list as it is now, not as it was when the chips were drawn:
-      // a second tap can come before the redraw.
-      b.onclick = () => {
-        const cur = liveKeys();
-        const next = everyAuto() ? [lg] : cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
-        if (!next.length) return toast("Pick at least one league");
-        const params = { live: next.join(",") };
-        if (String(S.mode || 0) !== "5") params.mode = 5;
-        setGD(params);
-      };
-      host.appendChild(b);
-    }
-    if (S.livesp === undefined) return;
-    for (const [key, name] of [["f1", "F1"], ["golf", "Golf"], ["ufc", "UFC"]]) {
-      const b = el("button", "chip", name);
-      b.dataset.sp = key;
-      setOn(b, sp.includes(key), "aria-pressed");
-      b.onclick = () => {
-        // From the value as it is now (a tap held until the panel has it),
-        // in the panel's order, so the state reads back the same text.
-        const cur = String(S.livesp || "").split(",").filter(Boolean);
-        const on = cur.includes(key) ? cur.filter((k) => k !== key) : cur.concat([key]);
-        const params = { livesp: ["f1", "golf", "ufc"].filter((k) => on.includes(k)).join(",") };
-        if (String(S.mode || 0) !== "5") params.mode = 5;
-        setGD(params);
-      };
-      host.appendChild(b);
-    }
+    host.hidden = !$(".chip:not([hidden])", host);
   };
   const renderMode = () => {
     if (!S) return;
     const mode = String(S.mode || 0);
     modeButtons.forEach((b) => setOn(b, b.dataset.mode === mode || (b.dataset.mode === "5" && isLive(mode)), "aria-pressed"));
     const live = isLive(mode);
-    if (live) renderLiveBar();
+    if (live) renderLiveBar(); else liveKept.clear();
     const favs = !live;
     $("#livebar").hidden = !live;
     $("#favbar").hidden = !favs;
@@ -2130,7 +2253,10 @@ const homeColleges = (state) => {
     if (document.activeElement !== gamesSelect) gamesSelect.value = String(S.games || 1);
     $("#gamesLookRow").hidden = S.gameslook === undefined || (S.games || 1) < 2;
     if (document.activeElement !== gamesLook) gamesLook.value = String(S.gameslook || 0);
-    $("#gamesLookHint").textContent = GAMES_LOOKS[S.gameslook || 0] || "";
+    // On 128x64 Every field has room for two (games_field.h games_field_draw)
+    $("#gamesLookHint").textContent = S.gameslook === 2 && (S.panels || 1) < 4 && (S.rows || 1) < 2
+      ? "Two games over their own field, court or rink. Three or four get a line each, with big scores."
+      : GAMES_LOOKS[S.gameslook || 0] || "";
     $("#liveCollideRow").hidden = !S.favtake;
     if (document.activeElement !== liveCollide) liveCollide.value = String(S.collide || 0);
     if (favs) {
@@ -2436,7 +2562,7 @@ const homeColleges = (state) => {
     if (!w.place) return;
     read.hidden = false;
     if (w.read_s !== undefined) {
-      read.textContent = `Read ${ago(w.read_s)}: ${w.temp}°${w.unit || "F"}, ${w.cond ? w.cond.toLowerCase() + ", " : ""}high ${w.hi}, low ${w.lo}.`;
+      read.textContent = `Read ${ago(w.read_s)}: ${w.temp}°${w.unit || "F"}, ${w.cond ? w.cond.toLowerCase() + ", " : ""}high ${w.hi}, low ${w.lo}.${wxFrom(w)}`;
       if (w.held) read.textContent += " The next read waits for the game to end.";
       else if (w.read !== 200 && w.read !== -1) read.textContent += ` The last read failed${retry}.`;
     } else if (w.held) {
@@ -2663,6 +2789,11 @@ const homeColleges = (state) => {
     if (await setGD({ town })) townSaidYes = town;
     renderPageSetup();
   };
+  // Whose forecast days they are; "" on firmware from before it said.
+  const wxFrom = (w) => w.src === "nws" ? " Forecast from the National Weather Service."
+    : w.src !== "open-meteo" ? ""
+    : w.nws === undefined || w.nws === 200 || w.nws === 404 ? " Forecast from Open-Meteo."
+    : " Forecast from Open-Meteo, since the National Weather Service didn't answer.";
   // The page's town line and the strip under the board, in words.
   const wxAgo = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "1 min ago" : mins(s) + " min ago");
   // A town with no place yet, in the town box's own tests: -1 is a lookup
@@ -3219,7 +3350,6 @@ const homeColleges = (state) => {
   const playingTourney = () => (S && S.tourney ? tourneyRows().find((t) => t.k === S.tourney) || null : null);
   // What each one plays, for the bar (tourney.h kTourneys what).
   const tourneyWhat = { bowls: "bowl games and the CFP", nfl_playoffs: "the NFL playoffs", ncaa_volleyball: "the NCAA volleyball tournament" };
-  const sportOf = (lg) => lgInfo(lg).path.split("/")[0];
   // A playlist's options (playlists.h ListOpt) ride in its lists= text as @
   // tokens among its teams: @d:06 the schedule's days (0 Sunday), @t:11:00-23:00
   // its hours, @only, @today:1 or @today:0, its look, @c:blue and @i:star, and
@@ -3267,8 +3397,26 @@ const homeColleges = (state) => {
     if (a && a.matches("input, select")) a.blur();
   };
   let listSig = "";
+  // A league turned off on top of a playlist: its chip stays there with the
+  // focus, so a second tap puts it back, until a playlist is removed (a new
+  // one can take its name) or another tab opens.
+  const listKept = new Set();
+  paneOpens.teams = () => {
+    if (!listKept.size) return;
+    listKept.clear();
+    renderLists();
+  };
+  // What a redraw would lose of each playlist's sports: the rows that are open
+  // and the league with the focus.
+  const rowTitle = (b) => $(".xname span", b).textContent;
+  const sportsHeld = () => new Map([...document.querySelectorAll("#listCtls .psports")].map((box) => {
+    const at = $("[data-lg]:focus", box);
+    return [box.dataset.n, { open: [...box.querySelectorAll('.xbtn[aria-expanded="true"]')].map(rowTitle),
+      at: at && (at.closest(".ptop") ? ".ptop" : ".sports") + ' [data-lg="' + at.dataset.lg + '"]' }];
+  }));
   const renderLists = () => {
     const host = $("#listCtls");
+    const held = sportsHeld();
     host.innerHTML = "";
     const ls = lists();
     ls.forEach((l, i) => {
@@ -3312,7 +3460,7 @@ const homeColleges = (state) => {
       };
       mk("\u25B2", "Move up", () => swap(i - 1));
       mk("\u25BC", "Move down", () => swap(i + 1));
-      mk("\u2715", "Remove", () => { leaveField(); postLists(lists().filter((_, k) => k !== i)); });
+      mk("\u2715", "Remove", () => { leaveField(); listKept.clear(); postLists(lists().filter((_, k) => k !== i)); });
       row.appendChild(ctl);
       box.appendChild(row);
       const chips = el("div", "chips pteams");
@@ -3337,26 +3485,35 @@ const homeColleges = (state) => {
       // plays as Live games over its sports and its teams take over.
       const lgs = l.lg || [];
       const sports = el("div", "psports");
+      sports.dataset.n = l.n;
+      sports.setAttribute("role", "group");
+      sports.setAttribute("aria-label", "Sports in " + l.n);
       sports.appendChild(el("span", "plabel", "Sports"));
-      const sc = el("span", "chips");
-      sc.setAttribute("role", "group");
-      sc.setAttribute("aria-label", "Sports in " + l.n);
-      Object.keys(LEAGUES).filter((lg) => TEAMS.some((t) => t[0] === lg)).forEach((lg) => {
-        const c = el("button", "chip", lgInfo(lg).name);
+      const sportChip = (top) => ([lg, title]) => {
+        const c = el("button", "chip", title);
+        c.dataset.lg = lg;
         c.title = "All " + liveName(lg) + " live games";
-        const on = lgs.includes(lg);
-        setOn(c, on, "aria-pressed");
+        setOn(c, lgs.includes(lg), "aria-pressed");
         c.onclick = () => {
           const was = cur().lg || [];
+          if (top) listKept.add(l.n + ":" + lg);
           put({ lg: Object.keys(LEAGUES).filter((k) => (k === lg ? !was.includes(k) : was.includes(k))) });
         };
-        sc.appendChild(c);
-      });
-      sports.appendChild(sc);
+        return c;
+      };
+      // As under Live games: the ones it plays on top, every league by sport under More leagues.
+      const top = el("span", "chips ptop");
+      top.append(...gameItems.filter(([lg]) => lgs.includes(lg) || listKept.has(l.n + ":" + lg)).map(sportChip(true)));
+      if (top.firstChild) sports.appendChild(top);
       if (lgs.length) {
         sports.appendChild(el("small", "phint", "Plays live " + andJoin(lgs.map(liveName)) + " games. " +
           (l.f.length ? "Its teams take over while their game is on." : "Add teams to have them take over while they play.")));
       }
+      const more = el("div", "leaguefold");
+      const bySport = sportList(gameItems, sportChip(false));
+      markSports(bySport, lgs);
+      more.appendChild(foldRow("More leagues", "All " + gameItems.length + ", by sport", bySport));
+      sports.appendChild(more);
       box.appendChild(sports);
       // Its options: the schedule's days and hours, Only this list's games,
       // its own Only today's games.
@@ -3452,6 +3609,11 @@ const homeColleges = (state) => {
       look("Icon", "icon", LOOKS.icons, (k) => lookMark({ icon: k, color: l.color }));
       box.appendChild(opts);
       host.appendChild(box);
+      const was = held.get(l.n);
+      if (!was) return;
+      sports.querySelectorAll(".xbtn").forEach((b) => { if (was.open.includes(rowTitle(b))) b.click(); });
+      const at = was.at && $(was.at, sports);
+      if (at) at.focus({ preventScroll: true });
     });
     if (!ls.length) host.appendChild(el("p", "hint", "No playlists yet."));
     $("#listActions").hidden = false;
@@ -3746,8 +3908,6 @@ const homeColleges = (state) => {
   // saves what Effects is set to now, and Change opens its own controls,
   // which change the button, not what the panel is playing.
   let remoteSig = "";
-  const SPORTS = [["football", "Football"], ["baseball", "Baseball"], ["basketball", "Basketball"],
-    ["hockey", "Hockey"], ["soccer", "Soccer"], ["volleyball", "Volleyball"]];
   // A team's league, from a target or key ("team:nfl:6", "nfl:6").
   const keyLeague = (k) => k.replace(/^team:/, "").split(":")[0];
   // Which league's team list a button shows ("" for none): one picked with
@@ -3765,7 +3925,7 @@ const homeColleges = (state) => {
       const mine = real.filter((k) => lgs.includes(keyLeague(k)));
       if (rows.includes(sp) && mine.length >= 2) opts.push(["sport:" + sp, "My " + sp + " teams"]);
       for (const k of mine) { const t = teamByKey(k); opts.push(["team:" + k, t ? t[3] : k]); }
-      for (const lg of lgs) opts.push(["pick:" + lg, "Another " + (lg === "ncaa" || lg === "mcbb" || lg === "wcbb" || lg === "wcvb" || lg === "mchk" ? liveName(lg) : lgInfo(lg).name) + " team..."]);
+      for (const lg of lgs) opts.push(["pick:" + lg, "Another " + liveName(lg) + " team..."]);
       groups.push([title, opts]);
     }
     groups.push(["", [["all", "All favorites"], ["live", "Live games"], ["none", "Nothing"]]]);
@@ -3982,6 +4142,7 @@ const homeColleges = (state) => {
   };
   const renderSettings = () => {
     if (!S) return;
+    $("#favAdd").disabled = $("#listAdd").disabled = !settingsRead();
     document.querySelectorAll(".sw[data-set]").forEach((sw) => setOn(sw, !!S[sw.dataset.set], "aria-checked"));
     favSlots = (S.favs || []).map(refKey);
     btnKeys = (S.favs || []).filter((f) => f && f.id && f.btn).map(refKey);
@@ -4152,6 +4313,7 @@ const homeColleges = (state) => {
     $("#msgCard").hidden = $("#sayCard").hidden = S.msg === undefined;
     if (S.msg === undefined) return;
     fillField($("#msgText"), "msg");
+    showLeft($("#msgText"), $("#msgLeft"));
     fillField($("#msgUrl"), "msgurl");
     fillField($("#msgEvery"), "msgevery");
     const read = S.msgread;
@@ -4164,20 +4326,39 @@ const homeColleges = (state) => {
     else if (read.entries !== undefined) line.textContent = "The list has " + read.entries + (read.entries === 1 ? " entry." : " entries.");
     else line.textContent = "Reading the list a page at a time.";
   };
-  // The panel takes a form body up to 1024 bytes and keeps 200 bytes of the
-  // banner. The box counts characters, and 200 of them in Cyrillic or emoji
-  // encode past 1024, so the end comes off until the body fits.
-  const sayFit = (text) => {
-    let cps = Array.from(text);
-    while (("text=" + encodeURIComponent(cps.join("")) + "&secs=600").length > 1024) cps = cps.slice(0, -1);
-    return cps.join("");
+  // The panel keeps kMsgTextMax bytes (message.h) of a banner or a message
+  // and cuts the rest, so the boxes count bytes of the text it would keep
+  // (message_clean), and a text past them isn't sent.
+  const MSG_MAX = 200;
+  const NOT_KEPT = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}\u{E0000}-\u{E007F}\0-\x08\x0b-\x1f\x7f]/gu;
+  const panelText = (v) => v.replace(NOT_KEPT, "").replace(/\t/g, " ").split("\n")
+    .map((l) => l.replace(/^ +| +$/g, "")).filter(Boolean).join("\n").replace(/ +/g, " ");
+  const msgLeft = (v) => MSG_MAX - new TextEncoder().encode(panelText(v)).length;
+  // The count shows for the last 50, and says why a text that looks short
+  // enough isn't.
+  const showLeft = (box, line) => {
+    const left = msgLeft(box.value);
+    line.hidden = left > 50;
+    line.classList.toggle("over", left < 0);
+    line.textContent = left >= 0 ? left + " left"
+      : "Too long by " + -left + ". An accented letter counts as 2, a curly quote as 3.";
+  };
+  $("#sayText").oninput = () => showLeft($("#sayText"), $("#sayLeft"));
+  $("#msgText").oninput = () => showLeft($("#msgText"), $("#msgLeft"));
+  // Why the panel can't keep the text as typed, or "" when it can.
+  const cantKeep = (v) => {
+    const left = msgLeft(v);
+    if (left < 0) return "Too long for the panel by " + -left;
+    return v.trim() && left === MSG_MAX ? "The panel can't show emoji. Type some words" : "";
   };
   $("#sayGo").onclick = () => {
     const text = $("#sayText").value.trim();
     if (!text) return toast("Type the banner first");
+    const no = cantKeep(text);
+    if (no) return toast(no);
     const secs = Math.min(600, Math.max(1, Number($("#saySecs").value) || 10));
     $("#saySecs").value = secs;
-    doAction("say", { text: sayFit(text), secs }).then((ok) => { if (ok) toast("Banner up for " + secs + " s"); });
+    doAction("say", { text: panelText(text), secs }).then((ok) => { if (ok) toast("Banner up for " + secs + " s"); });
   };
   $("#sayStop").onclick = () => doAction("say", { text: "" });
   $("#fccShow").onclick = () => {
@@ -4191,8 +4372,10 @@ const homeColleges = (state) => {
     const url = $("#msgUrl").value.trim();
     if (url && !/^https?:\/\/\S+$/.test(url)) return toast("The list's address starts with http:// or https://");
     if (!asciiUrl(url)) return toast(ASCII_URL);
-    $("#msgUrl").value = url;
     const msg = $("#msgText").value;
+    const no = cantKeep(msg);
+    if (no) return toast(no);
+    $("#msgUrl").value = url;
     saveBoxes(msgSeen, { msg, msgurl: url, msgevery: $("#msgEvery").value })
       .then((ok) => { if (ok) toast(url || msg.trim() ? "Message card saved" : "Message card off"); });
   };
@@ -4983,7 +5166,7 @@ const homeColleges = (state) => {
     };
     make();
   };
-  libLoad(2);
+  const libRead = libLoad(2);
 
   // ---- game events: the heads-up and the webhook ---------------------------------
   const evSeen = { hook: null, pregame: null };
@@ -5067,7 +5250,9 @@ const homeColleges = (state) => {
     }
     return out;
   };
-  const nickClean = (s) => nickFit(s.trim()).trim();
+  // One space at a time, as the panel saves it. A tab's title never holds two:
+  // with two in the name, keeping the title the nickname never ended.
+  const nickClean = (s) => nickFit(s.trim().replace(/\s+/g, " ")).trim();
   const nickBox = (input) => {
     const v = input.value;
     if (nickFit(v) !== v) input.value = nickFit(v);
@@ -5650,76 +5835,88 @@ const homeColleges = (state) => {
 
   // ---- today's games (fetched by the browser, not the device) -------------
   const ESPN = "https://site.api.espn.com/apis/site/v2/sports/";
-  let games = null;        // [{league, id, state, detail, away:{...}, home:{...}}]
-  let gamesAt = 0;
+  const gamesIn = {};      // league -> {at, list: [{league, id, state, detail, away:{...}, home:{...}}]}
   const teamById = (lg, id) => TEAMS.find((t) => t[0] === lg && t[1] === id);
   // The day the panel reads (scan_day_shift in espn_parse.h) turns over at
   // 4 AM Eastern, so a late West Coast game stays on today's list.
   const scanDate = () => new Date(Date.now() - 9 * 3600000).toISOString().slice(0, 10).replace(/-/g, "");
-  const gamesFresh = () => games && Date.now() - gamesAt < 60000;
-  // Callers while a load is out share it. A league feed that hangs is given
-  // up after 6 seconds, so it can't hold up the others.
-  let gamesLoad = null;
-  const loadGames = () => {
-    if (gamesFresh()) return Promise.resolve(games);
-    if (!gamesLoad) gamesLoad = fetchGames().finally(() => { gamesLoad = null; });
-    return gamesLoad;
-  };
-  const fetchGames = async () => {
-    const urls = Object.keys(LEAGUES).filter((lg) => !LEAGUES[lg].golf)
-      .map((lg) => [lg, `${ESPN}${LEAGUES[lg].path}/scoreboard?${LEAGUES[lg].scan}dates=${scanDate()}`]);
-    const out = [];
-    await Promise.all(urls.map(async ([lg, u]) => {
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 6000);
-      try {
-        const j = await (await fetch(u, { signal: ctl.signal })).json();
-        for (const ev of j.events || []) {
-          const c = ev.competitions?.[0];
-          if (!c) continue;
-          // Not a two-team game (a golf leaderboard, say): no sides to show.
-          if (!(c.competitors || []).some((k) => k.homeAway)) continue;
-          const side = (ha) => {
-            const x = c.competitors.find((k) => k.homeAway === ha) || {};
-            return { id: Number(x.team?.id), abbr: x.team?.abbreviation || "", score: x.score || "0", name: x.team?.shortDisplayName || x.team?.displayName || "" };
-          };
-          const type = ev.status?.type || {};
-          // "off": ended without being completed, so postponed, canceled or suspended
-          const state = type.state === "post" && type.completed === false ? "off" : type.state || "pre";
-          out.push({ league: lg, id: ev.id, state, detail: type.shortDetail || "", away: side("away"), home: side("home"), date: ev.date });
-        }
-      } catch (_) { /* one league failing should not hide the other */ }
-      clearTimeout(timer);
-    }));
+  const gamesFresh = (lgs) => lgs.every((lg) => gamesIn[lg] && Date.now() - gamesIn[lg].at < 60000);
+  const gamesOf = (lgs) => {
     const rank = { in: 0, pre: 1, post: 2, off: 3 };
-    out.sort((a, b) => (rank[a.state] - rank[b.state]) || (a.date < b.date ? -1 : 1));
-    games = out;
-    gamesAt = Date.now();
-    return out;
+    return lgs.flatMap((lg) => gamesIn[lg].list).sort((a, b) => (rank[a.state] - rank[b.state]) || (a.date < b.date ? -1 : 1));
   };
+  // Today's games in lgs, one read a league. Callers while a league's read is
+  // out share it. A feed that hangs is given up after 6 seconds, so it can't
+  // hold up the others.
+  const gamesLoad = {};
+  const loadGames = async (lgs) => {
+    await Promise.all(lgs.filter((lg) => !gamesFresh([lg]))
+      .map((lg) => gamesLoad[lg] || (gamesLoad[lg] = fetchGames(lg).finally(() => { delete gamesLoad[lg]; }))));
+    return gamesOf(lgs);
+  };
+  const fetchGames = async (lg) => {
+    const out = [];
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 6000);
+    try {
+      const j = await (await fetch(`${ESPN}${LEAGUES[lg].path}/scoreboard?${LEAGUES[lg].scan}dates=${scanDate()}`, { signal: ctl.signal })).json();
+      for (const ev of j.events || []) {
+        const c = ev.competitions?.[0];
+        if (!c) continue;
+        // Not a two-team game (a golf leaderboard, say): no sides to show.
+        if (!(c.competitors || []).some((k) => k.homeAway)) continue;
+        const side = (ha) => {
+          const x = c.competitors.find((k) => k.homeAway === ha) || {};
+          return { id: Number(x.team?.id), abbr: x.team?.abbreviation || "", score: x.score || "0", name: x.team?.shortDisplayName || x.team?.displayName || "" };
+        };
+        const type = ev.status?.type || {};
+        // "off": ended without being completed, so postponed, canceled or suspended
+        const state = type.state === "post" && type.completed === false ? "off" : type.state || "pre";
+        out.push({ league: lg, id: ev.id, state, detail: type.shortDetail || "", away: side("away"), home: side("home"), date: ev.date });
+      }
+    } catch (_) { /* one league failing should not hide the others */ }
+    clearTimeout(timer);
+    gamesIn[lg] = { at: Date.now(), list: out };
+  };
+  // What On now reads by itself: the leagues of the favorites and of Live
+  // games, which with nothing picked are the panel's own list.
+  const followed = () => {
+    const mine = realFavKeys().map(keyLeague).concat(liveKeys());
+    const out = gameLeagues.filter((lg) => mine.includes(lg));
+    return out.length ? out : gameLeagues;
+  };
+  let gamesAll = false;    // every league was asked for; until the chooser opens again
+  let gamesSeq = 0;        // the newest draw of On now, the only one that finishes
 
   const renderGames = async () => {
     const tiles = $("#tiles");
     tiles.className = "games";
     tiles.innerHTML = "";
     tiles.appendChild(el("div", "none", "Loading today's games"));
-    const list = await loadGames();
-    if (league !== "now") return;  // the user moved on while we were loading
+    const seq = ++gamesSeq;
+    const lgs = gamesAll ? gameLeagues : followed();
+    const list = await loadGames(lgs);
+    if (league !== "now" || seq !== gamesSeq) return;  // the user moved on while we were loading
     tiles.innerHTML = "";
-    const q = $("#q").value.trim().toLowerCase();
-    const shown = list.filter((g) => !q || (g.away.name + " " + g.home.name + " " + g.away.abbr + " " + g.home.abbr).toLowerCase().includes(q));
-    if (!shown.length) {
-      // The box says "Search teams", so a team that isn't playing today still
-      // turns up: the matching teams from every league, under their own heading.
-      const teams = q ? searchTeams(q) : [];
-      if (!teams.length) {
-        tiles.appendChild(el("div", "none", list.length ? "No game matches" : "No games today"));
-        return;
-      }
-      tiles.appendChild(el("div", "gh", "Teams"));
-      const grid = el("div", "tiles");
-      for (const t of teams) grid.appendChild(teamTile(t));
-      tiles.appendChild(grid);
+    if (lgs.length < gameLeagues.length) {
+      const row = el("div", "gwhich");
+      row.appendChild(el("span", null, "Games in " + (lgs.length > 4 ? leagueCount(lgs) : andJoin(lgs.map(liveName)))));
+      const all = el("button", "linkbtn", "Show every league");
+      all.onclick = () => {
+        gamesAll = true;
+        renderGames();
+        tabOf("now").focus({ preventScroll: true });
+      };
+      row.appendChild(all);
+      tiles.appendChild(row);
+    }
+    const q = searchText($("#q").value);
+    const shown = list.filter((g) => !q || searchText(g.away.name + " " + g.home.name + " " + g.away.abbr + " " + g.home.abbr).includes(q));
+    // The box says every team, so one that isn't playing today still turns up:
+    // the other teams that match, from every league, under the games.
+    const teams = q ? searchTeams(q).filter((t) => !shown.some((g) => g.league === t[0] && [g.away.id, g.home.id].includes(t[1]))) : [];
+    if (!shown.length && !teams.length) {
+      tiles.appendChild(el("div", "none", list.length ? "No game matches" : "No games today"));
       return;
     }
     let lastState = null;
@@ -5730,6 +5927,11 @@ const homeColleges = (state) => {
       }
       tiles.appendChild(gameCard(g));
     }
+    if (!teams.length) return;
+    tiles.appendChild(el("div", "gh", "Teams"));
+    const grid = el("div", "tiles");
+    for (const t of teams) grid.appendChild(teamTile(t));
+    tiles.appendChild(grid);
   };
   const GAME_HEADING = { in: "Live now", pre: "Later today", post: "Final", off: "Postponed or canceled" };
   // One game: a button per side that adds or takes out that team.
@@ -5794,6 +5996,7 @@ const homeColleges = (state) => {
   // a line counts them, Done closes.
   // After a favorites change, mark the tiles in place so the list keeps its scroll.
   const markPicked = () => {
+    showTabs();
     document.querySelectorAll("#tiles [data-key]").forEach((b) => {
       const on = realFavKeys().includes(b.dataset.key);
       b.classList.toggle("on", on);
@@ -5806,9 +6009,15 @@ const homeColleges = (state) => {
     line.hidden = false;
     line.textContent = favKeys.length + " of " + favMax() + " favorites";
   };
-  let league = "now";
-  // Name or abbreviation, in every league; q is already trimmed and lowercased.
-  const searchTeams = (q) => TEAMS.filter((t) => (t[3] + " " + t[2]).toLowerCase().includes(q));
+  let league = "now";      // the tab: a league, "now" or "more", the list of sports
+  let sportsBox = null;    // that list, one per opening, so its open rows stay open
+  // Typed text and team names compare in this form, so "st louis" finds St. Louis
+  // and "hawaii" finds Hawai'i: lower case, no accents, periods or apostrophes
+  // (straight, curly, okina, backtick), a hyphen as a space. The phone apps use
+  // the same rule.
+  const searchText = (s) => s.normalize("NFD").replace(/[\u0300-\u036f.'`\u2018\u2019\u02bb\u02bc]/g, "").replace(/-/g, " ").toLowerCase().trim();
+  // Name or abbreviation, in every league; q has been through searchText.
+  const searchTeams = (q) => TEAMS.filter((t) => searchText(t[3] + " " + t[2]).includes(q));
   // One team's tile: logo, name, league and abbreviation; a tap adds or takes it out.
   const teamTile = (t) => {
     const on = realFavKeys().includes(keyOf(t));
@@ -5874,7 +6083,7 @@ const homeColleges = (state) => {
           const found = items.filter((it) => it.sport === "golf" && LEAGUES[it.league] && LEAGUES[it.league].golf && it.id && it.displayName);
           tiles.innerHTML = "";
           if (items.length >= SEARCH_MAX) tiles.appendChild(el("p", "hint", "More golfers match than ESPN sends at once. Type more of the name to find others."));
-          else if (!found.length) return tiles.appendChild(el("div", "none", "No golfer on the PGA Tour, LPGA or DP World Tour matches"));
+          else if (!found.length) return tiles.appendChild(el("div", "none", "No golfer on the " + andJoin(pickLeagues.filter((lg) => isGolf(lg[0])).map((lg) => lg[1]), " or ") + " matches"));
           for (const it of found) tiles.appendChild(golferTile(it.league + ":" + Number(it.id), it.displayName, it.league));
         })
         .catch(() => {
@@ -5886,8 +6095,8 @@ const homeColleges = (state) => {
   };
   const renderTiles = () => {
     if (league === "now") return renderGames();
-    if (LEAGUES[league] && LEAGUES[league].golf) return renderGolfTiles();
-    const q = $("#q").value.trim().toLowerCase();
+    if (isGolf(league)) return renderGolfTiles();
+    const q = searchText($("#q").value);
     const tiles = $("#tiles");
     tiles.innerHTML = "";
     if (q) {
@@ -5895,6 +6104,11 @@ const homeColleges = (state) => {
       const found = searchTeams(q);
       if (!found.length) tiles.appendChild(el("div", "none", "No team matches"));
       for (const t of found) tiles.appendChild(teamTile(t));
+      return;
+    }
+    if (league === "more") {
+      tiles.className = "";
+      tiles.appendChild(sportsBox);
       return;
     }
     // Show the teams at once, so a slow ESPN read can't hold them up.
@@ -5905,9 +6119,9 @@ const homeColleges = (state) => {
     for (const t of TEAMS.filter((t) => t[0] === league)) grid.appendChild(teamTile(t));
     tiles.appendChild(slot);
     tiles.appendChild(grid);
-    if (gamesFresh()) return leagueGames(slot, games);
     const lg = league;
-    loadGames().then((list) => {
+    if (gamesFresh([lg])) return leagueGames(slot, gamesOf([lg]));
+    loadGames([lg]).then((list) => {
       if (league === lg && slot.isConnected && !slot.firstChild) leagueGames(slot, list);
     });
   };
@@ -5915,56 +6129,76 @@ const homeColleges = (state) => {
   $("#favStart").onclick = () => { showPane("teams"); openPicker(); };
   const openPicker = () => {
     // On the first favorite's league, or On now while a game is live. It
-    // opens at once; today's games, when they come, move it to On now
-    // unless a tab or a search was picked meanwhile.
-    const first = teamByKey(favKeys[0] || "");
+    // opens at once; today's games in the leagues followed, when they come,
+    // move it to On now unless a tab or a search was picked meanwhile. With no
+    // favorite it opens on the list of sports and stays there.
+    const mine = realFavKeys().map(keyLeague).find(tabOf);
     const live = (list) => list.some((g) => g.state === "in");
-    const opened = gamesFresh() && live(games) ? "now" : first ? first[0] : "nfl";
-    league = opened;
-    $$tabs(league);
-    $("#q").value = "";
-    renderFavCount();
-    renderTiles();
+    const lgs = followed();
+    const opened = !mine ? "more" : gamesFresh(lgs) && live(gamesOf(lgs)) ? "now" : mine;
+    gamesAll = false;
+    tabButtons.forEach((b) => { b.hidden = b.dataset.lg !== "now"; });
+    sportsBox = sportList(pickLeagues, (it) => {
+      const b = el("button", "chip", it[1]);
+      b.dataset.lg = it[0];
+      b.onclick = () => { showTab(it[0]); tabOf(it[0]).focus(); };
+      return b;
+    });
     $("#modal").classList.add("open");
+    renderFavCount();
+    showTab(opened);
     setTimeout(() => $("#q").focus(), 50);
-    if (opened !== "now") loadGames().then((list) => {
-      if (league === opened && !$("#q").value.trim() && $("#modal").classList.contains("open") && live(list)) showTab(tabButtons.find((b) => b.dataset.lg === "now"));
+    if (opened === mine) loadGames(lgs).then((list) => {
+      if (league === opened && !$("#q").value.trim() && $("#modal").classList.contains("open") && live(list)) showTab("now");
     });
   };
-  // One tab per league that has teams in this firmware's list, and one per
-  // golf tour: golfers are picked by athlete id, not from a team list.
-  for (const lg of Object.keys(LEAGUES)) {
-    if (!LEAGUES[lg].golf && !TEAMS.some((t) => t[0] === lg)) continue;
-    const b = el("button", null, LEAGUES[lg].tab);
+  // A tab per league, all built once. The ones on show: On now, the leagues of
+  // the favorites, any opened from the list of sports, and More leagues, that list.
+  const tabButtons = [["now", "On now"], ...pickLeagues, ["more", "More leagues"]].map(([lg, name]) => {
+    const b = el("button", null, name);
     b.dataset.lg = lg;
     b.setAttribute("role", "tab");
     b.setAttribute("aria-controls", "tiles");
     $(".tabs").appendChild(b);
-  }
-  // Only the chosen tab is in the Tab order; the arrow keys move between tabs.
-  const tabButtons = Array.from(document.querySelectorAll(".tabs button"));
-  const $$tabs = (lg) => tabButtons.forEach((b) => {
-    setOn(b, b.dataset.lg === lg, "aria-selected");
-    b.tabIndex = b.dataset.lg === lg ? 0 : -1;
+    return b;
   });
-  const showTab = (b) => {
-    league = b.dataset.lg;
-    $$tabs(league);
-    $("#q").value = "";
-    const golf = LEAGUES[league] && LEAGUES[league].golf;
-    $("#q").placeholder = golf ? "Search golfers" : "Search teams";
-    $("#q").setAttribute("aria-label", golf ? "Search golfers" : "Search teams");
-    renderTiles();
+  const tabOf = (lg) => tabButtons.find((b) => b.dataset.lg === lg);
+  // A tab that shows stays until the chooser closes, so none goes from under a
+  // finger. With nothing picked or opened yet the sports are all there is, and
+  // More leagues, the way back to them, waits for something to come back from.
+  // Only the chosen tab is in the Tab order; the arrow keys move between tabs.
+  const showTabs = () => {
+    const mine = realFavKeys().map(keyLeague);
+    const more = tabOf("more");
+    for (const b of tabButtons) if (b !== more && (b.dataset.lg === league || mine.includes(b.dataset.lg))) b.hidden = false;
+    if (league !== "more" || tabButtons.some((b) => !b.hidden && b.dataset.lg !== "now")) more.hidden = false;
+    for (const b of tabButtons) {
+      setOn(b, b.dataset.lg === league, "aria-selected");
+      b.tabIndex = b.dataset.lg === (more.hidden ? "now" : league) ? 0 : -1;
+    }
   };
-  tabButtons.forEach((b, i) => {
-    b.onclick = () => showTab(b);
+  const showTab = (lg) => {
+    league = lg;
+    showTabs();
+    const q = $("#q");
+    q.value = "";
+    q.placeholder = isGolf(lg) ? "Search golfers" : "Search every team";
+    q.setAttribute("aria-label", q.placeholder);
+    renderTiles();
+    tabOf(lg).scrollIntoView({ block: "nearest" });
+    $("#modal .sheet").scrollTop = 0;
+  };
+  tabButtons.forEach((b) => {
+    b.onclick = () => showTab(b.dataset.lg);
     b.onkeydown = (ev) => {
-      const n = tabButtons.length;
+      const on = tabButtons.filter((t) => !t.hidden);
+      const i = on.indexOf(b);
+      const n = on.length;
       const j = { ArrowRight: i + 1, ArrowLeft: i - 1 + n, Home: 0, End: n - 1 }[ev.key];
       if (j === undefined) return;
       ev.preventDefault();
-      tabButtons[j % n].focus();
-      showTab(tabButtons[j % n]);
+      on[j % n].focus();
+      showTab(on[j % n].dataset.lg);
     };
   });
   $("#q").oninput = renderTiles;
@@ -5983,15 +6217,29 @@ const homeColleges = (state) => {
   // Browsers report an IANA zone; the device's list carries one IANA name per
   // entry plus a few common aliases here. Same-zone cities all map to the
   // same POSIX rule, so a near match is still the right choice. Every alias
-  // points at a zone in the list (tests/test_parse.cpp checks it).
+  // points at a zone in the list, and every US zone, by its older names too
+  // (Chrome says America/Indianapolis), at one that keeps the same time
+  // (tests/test_parse.cpp checks both).
   const TZ_ALIASES = {
     "America/Detroit": "America/New_York", "America/Toronto": "America/New_York", "America/Indiana/Indianapolis": "America/New_York",
     "America/Kentucky/Louisville": "America/New_York", "America/Montreal": "America/New_York", "America/Nassau": "America/New_York",
+    "America/Indianapolis": "America/New_York", "America/Louisville": "America/New_York", "America/Fort_Wayne": "America/New_York",
+    "America/Indiana/Marengo": "America/New_York", "America/Indiana/Petersburg": "America/New_York", "America/Indiana/Vevay": "America/New_York",
+    "America/Indiana/Vincennes": "America/New_York", "America/Indiana/Winamac": "America/New_York", "America/Kentucky/Monticello": "America/New_York",
+    "US/Eastern": "America/New_York", "US/East-Indiana": "America/New_York", "US/Michigan": "America/New_York", "EST5EDT": "America/New_York",
     "America/Winnipeg": "America/Chicago", "America/Indiana/Knox": "America/Chicago", "America/Menominee": "America/Chicago",
     "America/North_Dakota/Center": "America/Chicago", "America/Matamoros": "America/Chicago", "America/Ojinaga": "America/Chicago",
+    "America/North_Dakota/Beulah": "America/Chicago", "America/North_Dakota/New_Salem": "America/Chicago",
+    "America/Indiana/Tell_City": "America/Chicago", "America/Knox_IN": "America/Chicago",
+    "US/Central": "America/Chicago", "US/Indiana-Starke": "America/Chicago", "CST6CDT": "America/Chicago",
     "America/Edmonton": "America/Denver", "America/Boise": "America/Denver", "America/Ciudad_Juarez": "America/Denver",
+    "America/Shiprock": "America/Denver", "Navajo": "America/Denver", "US/Mountain": "America/Denver", "MST7MDT": "America/Denver",
+    "US/Arizona": "America/Phoenix", "MST": "America/Phoenix",
     "America/Vancouver": "America/Los_Angeles", "America/Tijuana": "America/Los_Angeles",
+    "US/Pacific": "America/Los_Angeles", "PST8PDT": "America/Los_Angeles",
     "America/Juneau": "America/Anchorage", "America/Sitka": "America/Anchorage", "America/Nome": "America/Anchorage",
+    "America/Metlakatla": "America/Anchorage", "America/Yakutat": "America/Anchorage", "US/Alaska": "America/Anchorage",
+    "US/Hawaii": "Pacific/Honolulu", "HST": "Pacific/Honolulu",
     "Europe/Dublin": "Europe/London", "Europe/Paris": "Europe/Berlin", "Europe/Madrid": "Europe/Berlin", "Europe/Rome": "Europe/Berlin",
     "Europe/Amsterdam": "Europe/Berlin", "Europe/Brussels": "Europe/Berlin", "Europe/Vienna": "Europe/Berlin", "Europe/Zurich": "Europe/Berlin",
     "Europe/Stockholm": "Europe/Berlin", "Europe/Oslo": "Europe/Berlin", "Europe/Copenhagen": "Europe/Berlin", "Europe/Warsaw": "Europe/Berlin",
@@ -7003,8 +7251,10 @@ const homeColleges = (state) => {
   // Where is this scoreboard: one tap names the panel, or type another.
   const NICK_PICKS = ["Living room", "Office", "Game room", "Garage", "Bar"];
   const BETWEEN_ORDER = ["every", "teams", "clock", "gameday"];
-  const PRO = ["nfl", "mlb", "nba", "wnba", "nhl", "mls", "epl", "nwsl"];
-  const COLLEGE = ["ncaa", "mcbb", "wcbb", "wcvb", "mchk"];
+  const COLLEGE = Object.keys(LEAGUES).filter(isCollege);
+  // Soccer last.
+  const PRO = Object.keys(LEAGUES).filter((lg) => !isCollege(lg) && !LEAGUES[lg].golf)
+    .sort((a, b) => (sportOf(a) === "soccer") - (sportOf(b) === "soccer"));
   let wiz = null;          // the open walkthrough: {path, i, setup, applied, was, left, before, kind}
   let wizAutoSeen = false; // the first state read decided whether it opens by itself
   const cardOn = (id) => !!((S.cards || []).find((c) => c.id === id) || {}).on;
@@ -7172,6 +7422,7 @@ const homeColleges = (state) => {
     return t ? "the " + t[3] : "your team";
   };
   const upFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const lowFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1);
   const possessive = (s) => s + (/s$/.test(s) ? "'" : "'s");
   // What the panel does from now on, in a sentence or two, from the panel's
   // own settings: "Showing live NFL and NBA games. The Dallas Cowboys take
@@ -7182,8 +7433,8 @@ const homeColleges = (state) => {
     let s;
     if (isLive(mode) || !who) {
       const lg = liveKeys().length ? liveKeys() : Object.keys(LEAGUES);
-      const all = Object.keys(LEAGUES).filter((k) => TEAMS.some((t) => t[0] === k)).every((k) => lg.includes(k));
-      s = all ? "Showing live games from every league." : "Showing live " + andJoin(lg.map(liveName)) + " games.";
+      s = (S.live_auto && noFavs()) || gameLeagues.every((k) => lg.includes(k)) ? "Showing live games from " + lowFirst(leagueCount(lg)) + "."
+        : "Showing live " + andJoin(lg.map(liveName)) + " games.";
       if (who && isLive(mode) && S.favtake) s += " " + upFirst(who) + " take over at kickoff.";
     } else if (S.wake && S.after === "off") {
       s = "Dark until " + who + " play. On " + (S.wakelead || 15) + " minutes before kickoff, off after the final.";
@@ -7263,15 +7514,9 @@ const homeColleges = (state) => {
   // The town's place, as the panel's geocoder found it, gives the point and
   // the state: "Coppell, Texas".
   const haveHome = () => typeof HOME !== "undefined" && typeof homeMetro === "function";
-  // Months each league plays, 1 to 12, roughly: Add all puts the leagues in
-  // season first, since the favorites' order is their priority.
-  const SEASON = {
-    nfl: [9, 10, 11, 12, 1, 2], ncaa: [8, 9, 10, 11, 12, 1], mlb: [3, 4, 5, 6, 7, 8, 9, 10], nba: [10, 11, 12, 1, 2, 3, 4, 5, 6],
-    wnba: [5, 6, 7, 8, 9, 10], nhl: [10, 11, 12, 1, 2, 3, 4, 5, 6], mls: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-    epl: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5], mcbb: [11, 12, 1, 2, 3, 4], wcbb: [11, 12, 1, 2, 3, 4], wcvb: [8, 9, 10, 11, 12], mchk: [10, 11, 12, 1, 2, 3, 4],
-    nwsl: [3, 4, 5, 6, 7, 8, 9, 10, 11],
-  };
-  const inSeason = (key) => (SEASON[key.split(":")[0]] || []).includes(new Date().getMonth() + 1);
+  // Add all puts the leagues in season first, since the favorites' order is
+  // their priority.
+  const inSeason = (key) => ((LEAGUES[key.split(":")[0]] || {}).months || []).includes(new Date().getMonth() + 1);
   const homeFound = () => {
     const wx = S.wx;
     if (!haveHome() || !S.town || !wx || !wx.place || (!wx.lat && !wx.lon)) return null;
@@ -7619,46 +7864,50 @@ const homeColleges = (state) => {
       title: "What you watch",
       build: (body) => {
         const lgs = (list) => list.filter((k) => TEAMS.some((t) => t[0] === k));
-        const chips = el("div", "chips wizlg");
         const w = wiz;
+        const kinds = { pro: lgs(PRO), college: lgs(COLLEGE), both: lgs(PRO.concat(COLLEGE)) };
+        const list = el("div", "wizlg");
+        // Before an answer, every league, with what Live games shows now marked.
+        const shown = () => kinds[w.kind] || kinds.both;
+        const on = () => (w.kind ? w.watch : liveKeys());
         let had = [w.kind, w.watch];  // the last answer the panel got
-        const watch = async (kind, list) => {
+        const watch = async (kind, leagues) => {
           w.kind = kind;
-          w.watch = list;
-          const ok = await setGD({ live: list.join(",") });
-          if (ok) had = [kind, list];
-          else if (w.watch === list && wiz === w) {
+          w.watch = leagues;
+          draw();
+          const ok = await setGD({ live: leagues.join(",") });
+          if (ok) had = [kind, leagues];
+          else if (w.watch === leagues && wiz === w) {
             [w.kind, w.watch] = had;
-            drawChips();
-          }
-          return ok;
-        };
-        const drawChips = () => {
-          chips.innerHTML = "";
-          const list = wiz.kind === "pro" ? lgs(PRO) : wiz.kind === "college" ? lgs(COLLEGE) : wiz.kind ? lgs(PRO.concat(COLLEGE)) : [];
-          const on = wiz.watch;
-          for (const lg of list) {
-            const b = el("button", "chip", LEAGUES[lg].tab);
-            b.dataset.lg = lg;
-            setOn(b, on.includes(lg), "aria-pressed");
-            b.onclick = () => {
-              const cur = wiz.watch.filter((k) => list.includes(k));
-              const next = cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
-              if (!next.length) return toast("Pick at least one league");
-              setOn(b, !cur.includes(lg), "aria-pressed");
-              watch(wiz.kind, next);
-            };
-            chips.appendChild(b);
+            draw();
           }
         };
-        body.appendChild(wizSeg("Pro sports, college sports, or both?", [["pro", "Pro"], ["college", "College"], ["both", "Both"]], wiz.kind, (v) => {
-          const sent = watch(v, v === "pro" ? lgs(PRO) : v === "college" ? lgs(COLLEGE) : lgs(PRO.concat(COLLEGE)));
-          drawChips();
-          return sent;
-        }));
-        body.appendChild(chips);
-        body.appendChild(el("p", "hint", "Live games shows these leagues. Tap one to leave it out."));
-        drawChips();
+        const chip = ([lg, name]) => {
+          const b = el("button", "chip", name);
+          b.dataset.lg = lg;
+          b.onclick = () => {
+            const cur = on().filter((k) => shown().includes(k));
+            const next = cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
+            if (!next.length) return toast("Pick at least one league");
+            watch(w.kind || "both", next);
+          };
+          return b;
+        };
+        const kind = wizSeg("Pro sports, college sports, or both?", [["pro", "Pro"], ["college", "College"], ["both", "Both"]], w.kind, (v) => {
+          watch(v, kinds[v]);
+        });
+        // The rows are built again only for another kind, so an open one stays open.
+        const draw = () => {
+          const items = gameItems.filter((it) => shown().includes(it[0]));
+          if (list.dataset.n !== String(items)) {
+            list.dataset.n = String(items);
+            list.replaceChildren(sportList(items, chip));
+          }
+          markSports(list.firstChild, on());
+          kind.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.v === w.kind)));
+        };
+        body.append(kind, list, el("p", "hint", "Live games shows the leagues named here. Tap a sport to turn one on or off."));
+        draw();
       },
     },
     Y2: {
@@ -8402,6 +8651,7 @@ const homeColleges = (state) => {
     pansShotTimer = setTimeout(pansShots, PANS_SHOT_MS);
   };
   const renderPans = () => {
+    renderOffer();
     const list = pans.list();
     const others = list.filter((p) => !p.self && p.state !== "wait");
     const live = list.filter((p) => p.state === "ok");
@@ -8413,6 +8663,9 @@ const homeColleges = (state) => {
     $("#pansHint").textContent = others.length ? count + " on this network." : "Just this one on this network. Another Game Day panel shows up here by itself.";
     if (!pansIsOpen()) return;
     $("#pansSub").textContent = Math.max(1, live.length) + " on this network";
+    const can = teamCan();
+    $("#pansTeam").hidden = !can.length;
+    setOn($("#pansTeamSw"), S && S.teamup !== "off" && can.every((p) => p.me.teamup !== "off"), "aria-pressed");
     const all = $("#pansAll");
     all.hidden = live.length < 2;
     all.textContent = live.some((p) => p.me.on) ? "Turn all off" : "Turn all on";
@@ -8464,6 +8717,173 @@ const homeColleges = (state) => {
     if (missed.length) toast(missed.join(", ") + " did not respond. Try again.");
     scheduleState(300);
   };
+  // ---- Team up's offer --------------------------------------------------
+  // Asked once, at the top of Home, when this page finds another panel that
+  // can team up. The answer is saved on the panels (teamask), so another
+  // phone or an app doesn't ask again.
+  const offer = {
+    said: "",         // "on" or "off" once answered here, until another tab opens
+    skip: new Set(),  // panels switched off on the card, by name
+    turned: [],       // the ones it turned on, for Undo
+    at: 0,            // when they were
+    busy: false,
+    shots: new Map(), // name -> a small picture of its screen (panShot)
+  };
+  const TEAM_WAIT_MS = 15000;  // by then the panels have heard each other, or the Wi-Fi keeps them apart
+  const COUNTS = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+  // The other panels here that have Team up, answering now.
+  const teamCan = () => (S && S.teamup !== undefined ? pans.list().filter((p) => !p.self && p.state === "ok" && p.me.teamup !== undefined) : []);
+  // One at a time to each panel, the others first. mode undefined: Not now. Returns the ones that took it.
+  const teamSet = async (list, mode) => {
+    const took = await Promise.all(list.map(async (p) => ((await pans.team(p.name, mode)) ? p : null)));
+    const missed = list.filter((p) => !took.includes(p));
+    if (missed.length) toast(missed.map((p) => p.label).join(", ") + " did not respond. Try again.");
+    return took.filter(Boolean);
+  };
+  // A big score of the first favorite whose sport's scores run from panel to panel.
+  const TEAM_SHOWS = { football: "a touchdown", baseball: "a home run", hockey: "a goal", soccer: "a goal" };
+  const teamShow = () => {
+    for (const f of S.favs || []) {
+      const what = f && f.id && !f.btn && TEAM_SHOWS[sportOf(f.l)];
+      if (what) return { key: refKey(f), what };
+    }
+    return null;
+  };
+  const offerShot = async (name, tries) => {
+    const s = await pans.screen(name, "");
+    if (!s && tries && offer.shots.has(name)) return setTimeout(() => offerShot(name, tries - 1), 400);
+    const card = offer.shots.get(name);
+    if (s && card) panShot(card, s);
+  };
+  const offerShots = (list) => {
+    const key = list.map((p) => p.name).join();
+    if (offer.shotKey === key) return;
+    offer.shotKey = key;
+    offer.shots.clear();
+    const box = $("#toShots");
+    box.textContent = "";
+    for (const p of list) {
+      const n = el("div");
+      n.innerHTML = '<div class="panshot"><canvas width="128" height="64" hidden></canvas><span></span></div>';
+      n.append(el("small", null, p.label));
+      offer.shots.set(p.name, { n, seq: "" });
+      box.append(n);
+      if (p.me.on && !p.me.dark) offerShot(p.name, 2);
+      else panShot(offer.shots.get(p.name), { drawn: "dark" });
+    }
+  };
+  const offerBtn = (text, cls, run) => {
+    const b = el("button", "btn" + (cls ? " " + cls : ""), text);
+    b.onclick = async () => {
+      if (offer.busy) return;
+      offer.busy = true;
+      for (const x of $("#toActs").children) x.disabled = true;
+      await run();
+      offer.busy = false;
+      offer.sig = "";
+      renderOffer();
+    };
+    return b;
+  };
+  const renderOffer = () => {
+    const box = $("#teamOffer");
+    if (!S || offer.busy) return;
+    const list = pans.list();
+    const self = list.find((p) => p.self);
+    const can = teamCan();
+    const on = can.filter((p) => p.me.teamup !== "off");
+    // A panel put beside a team can join it. With the others off, one Not now is everyone's.
+    const ask = S.setup !== false && S.teamup === "off" && S.teamask === true && can.length > 0
+      && (on.length > 0 || can.every((p) => p.me.teamask !== false));
+    box.hidden = !self || !(offer.said || ask);
+    if (box.hidden) return;
+    const old = list.filter((p) => !p.self && p.state === "ok" && p.me.teamup === undefined);
+    const off = can.filter((p) => p.me.teamup === "off");
+    const heard = (S.team || []).length > 0;
+    const late = Date.now() - offer.at > TEAM_WAIT_MS;
+    const show = teamShow();
+    offerShots([self].concat(can).slice(0, 3));
+    // Redrawn only when what it says changes, so a button keeps the focus.
+    const sig = JSON.stringify([offer.said, heard, late, show, on.map((p) => p.label), off.map((p) => [p.label, offer.skip.has(p.name)]), old.map((p) => p.label)]);
+    if (sig === offer.sig) return;
+    offer.sig = sig;
+    const picks = $("#toPicks"), acts = $("#toActs");
+    const focused = picks.contains(document.activeElement) ? document.activeElement.dataset.name : "";
+    picks.textContent = acts.textContent = "";
+    if (offer.said === "off") {
+      $("#toTitle").textContent = "OK, each panel stays on its own";
+      $("#toText").textContent = "Team up is in the panel list and on the Teams tab if you want it later.";
+      return;
+    }
+    if (offer.said === "on") {
+      $("#toTitle").textContent = "Your panels are a team now";
+      $("#toText").textContent = heard ? "Change it any time on the Teams tab."
+        : late ? "They haven't heard each other yet. Your Wi-Fi may keep devices apart: the Teams tab says when they do."
+          : "They find each other in a few seconds.";
+      if (show && heard) {
+        acts.append(offerBtn("Show me " + show.what, "primary", async () => {
+          await setGD({ celebnow: show.key });
+        }));
+      }
+      acts.append(offerBtn("Undo", "", async () => {
+        await teamSet(offer.turned, "off");
+        await setGD({ teamup: "off" });
+        offer.said = "off";
+      }));
+      return;
+    }
+    const n = 1 + can.length;
+    $("#toTitle").textContent = on.length ? "Add this panel to your team?" : (COUNTS[n] || n) + " panels here. Want them to team up?";
+    $("#toText").textContent = "Each shows a different live game, and your team's big scores run from one to the next.";
+    const line = (label, small) => {
+      const r = el("div", "ctl"), l = el("label", null, label);
+      l.append(el("small", null, small));
+      r.append(l);
+      picks.append(r);
+      return r;
+    };
+    line(self.label, "You're here");
+    for (const p of on) line(p.label, "On the team");
+    for (const p of off) {
+      const sw = el("button", "sw");
+      sw.dataset.name = p.name;
+      sw.setAttribute("aria-label", "Team up " + p.label);
+      setOn(sw, !offer.skip.has(p.name), "aria-pressed");
+      sw.onclick = () => {
+        if (!offer.skip.delete(p.name)) offer.skip.add(p.name);
+        renderOffer();
+      };
+      line(p.label, "Not yours? Switch it off.").append(sw);
+      if (p.name === focused) sw.focus();
+    }
+    for (const p of old) line(p.label, "Needs an update first. It can join later.");
+    const picked = () => off.filter((p) => !offer.skip.has(p.name));
+    const yes = offerBtn(on.length ? "Add it" : "Team them up", "primary", async () => {
+      const mode = on.length ? on[0].me.teamup : "split";
+      const took = await teamSet(picked(), mode);
+      if (!took.length && !on.length) return;
+      if (!(await setGD({ teamup: mode }))) return;
+      Object.assign(offer, { said: "on", turned: took, at: Date.now(), shotKey: "" });
+      // They hear each other within a few seconds, and the pictures follow.
+      for (const ms of [3000, 6000, TEAM_WAIT_MS + 500]) setTimeout(() => { offer.shotKey = ""; fetchState(); }, ms);
+    });
+    yes.disabled = !on.length && !picked().length;
+    acts.append(yes, offerBtn("No thanks", "", async () => {
+      if (!(await setGD({ teamask: 0 }))) return;
+      await teamSet(picked());
+      offer.said = "off";
+    }));
+  };
+  $("#pansTeamSw").onclick = async () => {
+    const can = teamCan();
+    const on = can.filter((p) => p.me.teamup !== "off");
+    const all = S.teamup !== "off" && on.length === can.length;
+    const mode = all ? "off" : S.teamup !== "off" ? S.teamup : on.length ? on[0].me.teamup : "split";
+    offer.said = "";
+    await teamSet(can.filter((p) => p.me.teamup !== mode), mode);
+    if (S.teamup !== mode) await setGD({ teamup: mode });
+    renderPans();
+  };
   $("#pansScan").onclick = async () => {
     const s = pans.scan();
     if (s) { s.stop = true; return; }
@@ -8472,7 +8892,7 @@ const homeColleges = (state) => {
     pansScanned = found === null ? "" : found ? "Found " + plural(found, "more panel") : "No more panels found on this network.";
     renderPans();
   };
-  pans.start((askedPans || "").split(","));
+  offerLeft = () => { offer.said = ""; renderOffer(); };
 
   let streamOpened = false;  // the event stream has opened once this page load
   const connect = () => {
@@ -8507,8 +8927,7 @@ const homeColleges = (state) => {
     es.onerror = () => { setConn(false); fetchState(); };
   };
   connect();
-  fetchState();
-  loadNetworks(3);
+  pans.start((askedPans || "").split(","), [libRead, fetchState(), loadNetworks(3)]);
 })();
 
 // SPDX-License-Identifier: GPL-3.0-only

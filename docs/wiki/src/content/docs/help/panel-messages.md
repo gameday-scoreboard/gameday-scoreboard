@@ -71,6 +71,20 @@ These show while setup is open on the device page or in the app, once the panel 
 | **Waiting for** and a network name, with **Power cut? Routers take a few minutes to start** | The panel just started and hasn't found its Wi-Fi yet. After a power cut the panel is up in seconds, and the router takes a few minutes. | Wait. The panel joins by itself once the router is back. If it still can't after 3 minutes, it says **Lost Wi-Fi**. |
 | **Wi-Fi needs sign-in / use home or a hotspot**, with a QR code, or **Wi-Fi needs a sign-in** on the board | The network wants a sign-in on a web page, like many bar, hotel and dorm networks. The panel can't sign in. | Set it up on a home network or a phone hotspot. The message goes by itself once scores come through. |
 
+### On the hotspot page
+
+When you join the panel's own hotspot on a phone or laptop, a page opens. On a panel that lost its Wi-Fi it asks for that network's password and says these:
+
+| The page says | What it means | What to do |
+| --- | --- | --- |
+| **Password for** and your network's name | The panel can't get back on this network. | Type the network's password and tap **Save**. To move the panel to another network, tap **Use a different network** and pick it from the list. |
+| **Your router looks off, the panel rejoins by itself** | The panel can't see your network at all. | If the router is off or restarting, wait: there's nothing to type. If you have a new router or a new network name, tap **Use a different network**. |
+| **Wi-Fi password changed?** | The panel sees your network but can't join it, most often because the password changed. | Type the new password. If it's the same as before, check the Wi-Fi security setting on your router. |
+| **Joining** and a network name | The panel is trying the network. It takes up to a minute. | Keep the page open. |
+| **Couldn't join** a network, **Check the password** | The network turned the password down, or the panel couldn't join it within a minute. | Type the password again. **Show password** shows what you type. |
+| **Back on** and a network name | The panel is on your Wi-Fi again. | Tap **Open my scoreboard**, or close the page. |
+| **Look at your scoreboard** | Your phone left the panel's hotspot before the panel could answer. | Check the scoreboard: when your board is back, it's done. If it still says **Lost Wi-Fi**, join the hotspot again. |
+
 ## On the scoreboard
 
 These show on the board or in the ticker.
@@ -91,6 +105,7 @@ These show on the board or in the ticker.
 | **No live NFL games, showing CHI** | In Live games with nothing on, the panel shows your own team until a game starts. | Nothing. |
 | **Favorites: add teams in the app or on the page** | The panel is in Favorite teams with no favorites. | Add a favorite, or switch to Live games. See [Favorite teams](/using/favorites/). |
 | **Later today** | A card before the games still to come today, each with both logos, the start time and the TV channel. | Nothing. |
+| **Tomorrow** | The same card before games that start after midnight where you are. | Nothing. |
 | **Yesterday's NHL scores**, or another day and league | A card before that day's final scores. | Nothing. |
 | **Next: BOS at NYR Thu 6:00 PM** | No game is left today. This is the next one. | Nothing. |
 | **National Championship**, or a bowl or round, over two teams and a time | No game is left today in the [tournament](/using/favorites/#tournament-rows-bowl-games-nfl-playoffs-and-ncaa-volleyball) the panel is playing. This is the next one. | Nothing. |
