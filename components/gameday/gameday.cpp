@@ -3182,7 +3182,7 @@ void GamedayComponent::loop() {
   this->golf_tick_();
   this->news_tick_();
   this->season_tick_();
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
   if (this->library_playing_())
     this->library_tick_();  // media_card.cpp
   else
@@ -3898,7 +3898,7 @@ bool GamedayComponent::card_ok_(::espn::Card c) const {
     case ::espn::Card::PICTURE: {
       ::espn::PicInfo slots[::espn::kPicSlots];
       this->pictures_.slots(slots);
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
       if (this->library_playing_())
         return true;
 #endif
@@ -11138,20 +11138,20 @@ std::string GamedayComponent::ages_json_() const {
   }
 #endif
   const uint32_t now = millis();
-  char buf[152];  // ages_json's widest is 144 characters
+#if RACING_BOARDS()
+  char buf[152 + 64 * ::espn::kBoards];  // ages_json's widest is 144 characters, board_ages_add's 59 more a board
+#else
+  char buf[152];
+#endif
   ::espn::ages_json(buf, sizeof(buf), ::espn::read_age_s(wx_ms, now), this->wx_wait_s_(),
                     ::espn::read_age_s(fl_ms, now), this->fl_wait_s_(), ::espn::read_age_s(f1_ms, now),
                     ::espn::read_age_s(ufc_ms, now));
-  std::string out = buf;
 #if RACING_BOARDS()
-  for (uint8_t i = 0; i < ::espn::kBoards; i++) {
-    char board[64];
-    ::espn::board_ages_json(board, sizeof(board), ::espn::kBoardSeries[i]->key, ::espn::read_age_s(board_ms[i], now),
-                            ::espn::read_age_s(moved_ms[i], now));
-    out.insert(out.size() - 1, board);
-  }
+  for (uint8_t i = 0; i < ::espn::kBoards; i++)
+    ::espn::board_ages_add(buf, sizeof(buf), ::espn::kBoardSeries[i]->key, ::espn::read_age_s(board_ms[i], now),
+                           ::espn::read_age_s(moved_ms[i], now));
 #endif
-  return out;
+  return buf;
 }
 
 std::string GamedayComponent::wifi_json_() {
@@ -13138,7 +13138,7 @@ void GamedayComponent::handle_picture_(AsyncWebServerRequest *request) {
   PsString body;
   body.swap(this->picture_body_);
   const size_t length = request->contentLength();
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
   // While the library has pictures the four slots sit out, so a fifth
   // would never come up (a phone app still sends here). Answered before
   // the error string below, so this refusal takes no heap.
