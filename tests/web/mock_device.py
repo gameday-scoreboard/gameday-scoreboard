@@ -1052,10 +1052,12 @@ def state_view():
     return {k: v for k, v in s.items() if k not in ("shown", "locked")}
 
 
-# Which of F1, Golf and UFC the Scoreboard has up (sport_turn.h), "" for the
-# board itself: the firmware works it out from what's on; here a test sets it
-# with POST /_sportup?s=f1|golf|ufc (s= for none).
+# Which of F1, Golf, UFC and two or four games the Scoreboard has up
+# (sport_turn.h), "" for the board itself: the firmware works it out from
+# what's on; here a test sets it with POST /_sportup?s=f1|golf|ufc|games (s=
+# for none).
 SPORT_UP = [""]
+SPORTS_UP = ("f1", "golf", "ufc", "games")
 
 
 def board_has(sport, light):
@@ -1887,7 +1889,8 @@ def wizmote_listen_off():
 def celeb_now_block():
     """celeb_now.h celeb_now_block for the mock panel: the "why" it won't play
     a celebration now, "" when it will. Off, a dark screen (the light off or
-    the night's screen-off), a live game on the board, another page up."""
+    the night's screen-off), a live game on the board, another page up, Golf's
+    or two or four games' in the board's place included."""
     light = next(e for e in ENTITIES if e["domain"] == "light")
     if STATE.get("celebrate") == 0:
         return "off"
@@ -1895,7 +1898,7 @@ def celeb_now_block():
         return "dark"
     if (STATE.get("game") or {}).get("s") == "IN":
         return "live"
-    if entity("Select Page")["value"] != "Scoreboard":
+    if entity("Select Page")["value"] != "Scoreboard" or SPORT_UP[0]:
         return "page"
     return ""
 
@@ -2357,17 +2360,23 @@ def selftest():
         light = next(e for e in ENTITIES if e["domain"] == "light")
         if any(k == "celebnow" for k, _ in kv):
             # What the panel is doing ("panel" in the case): a dark screen, a
-            # live game on the board, another page up. None unless it says.
+            # live game on the board, another page up, "up" for one in the
+            # board's place. None unless it says.
             panel = case.get("panel", {})
             light["state"] = "OFF" if panel.get("dark") else "ON"
             STATE["game"] = {"s": "IN" if panel.get("live") else "PRE"}
             entity("Select Page")["value"] = "Clock" if panel.get("page") else "Scoreboard"
+            SPORT_UP[0] = panel.get("up", "")
+            if SPORT_UP[0] and SPORT_UP[0] not in SPORTS_UP:
+                bad += 1
+                print(f"FAIL {case['name']}: {SPORT_UP[0]} is no page the Scoreboard puts up")
             why = celeb_now_block()
             status = 409 if why else 200
         if status == 200 and kv:
             apply_set(kv)
         light["state"] = "ON"
         entity("Select Page")["value"] = "Scoreboard"
+        SPORT_UP[0] = ""
         got = state_doc()
         if status != case.get("status", 200) or why != case.get("why", ""):
             bad += 1
@@ -2926,7 +2935,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"ok": True})
         if u.path == "/_sportup":
             s = pairs.get("s", [""])[0]
-            SPORT_UP[0] = s if s in ("f1", "golf", "ufc") else ""
+            SPORT_UP[0] = s if s in SPORTS_UP else ""
             return self._json(200, {"ok": True, "up": SPORT_UP[0]})
         if u.path == "/_wizmote":
             n = int(self.headers.get("Content-Length") or 0)

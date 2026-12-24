@@ -632,6 +632,13 @@ inline void golf_film_push(GolfPageState &ps, const GolfFilmCue &q) {
   ps.film_q[ps.nfilm - 1] = q;
 }
 
+// A film is on the page or about to be: a switch away from it would cut it
+// off (sport_turn.h).
+inline bool golf_film_on(const GolfPageState &ps, uint32_t now_ms) {
+  return ps.nfilm > 0 ||
+         (ps.film.film != ::golf::Film::kCount && (float) (now_ms - ps.film_ms) / 1000.0f < ps.film.dur);
+}
+
 // Whether a moment found in a read of tour `slot` is queued: not while
 // another tour's board is on screen. A film draws over the shown board's
 // leaders, so another tour's new leader would play over the wrong names.

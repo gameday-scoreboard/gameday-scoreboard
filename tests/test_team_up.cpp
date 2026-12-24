@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "sport_turn.h"
 #include "team_up.h"
 
 using namespace espn;
@@ -420,6 +421,23 @@ static void test_wave() {
   CHECK(team_wave_wait(9999, 0) == 15 * 350);
 }
 
+// Another panel's score, or its Show me a touchdown, plays only where it can
+// be seen.
+static void test_can_play() {
+  const bool board = board_page_up(Showing::BOARD, SportUp::NONE);
+  CHECK(team_can_play(false, board, 0, 1000));
+  CHECK(!team_can_play(true, board, 0, 1000));
+  // Golf, F1, UFC or two or four games in the board's place, or another page
+  for (SportUp up : {SportUp::GOLF, SportUp::F1, SportUp::UFC, SportUp::GAMES})
+    CHECK(!team_can_play(false, board_page_up(Showing::BOARD, up), 0, 1000));
+  CHECK(!team_can_play(false, board_page_up(Showing::PICKED, SportUp::NONE), 0, 1000));
+  // This panel's own celebration keeps its 5 seconds, over the clock's wrap too
+  CHECK(!team_can_play(false, board, 1000, 5999));
+  CHECK(team_can_play(false, board, 1000, 6000));
+  CHECK(!team_can_play(false, board, 0xFFFFFF00u, 0x100));
+  CHECK(team_can_play(false, board, 0xFFFFFF00u, 0x1400));
+}
+
 static void test_settings() {
   CHECK(team_up_parse("off") == 0 && team_up_parse("split") == 1 && team_up_parse("same") == 2);
   CHECK(team_up_parse("") == -1 && team_up_parse("Split") == -1 && team_up_parse("1") == -1);
@@ -624,6 +642,7 @@ int main() {
   test_scores();
   test_other_side();
   test_wave();
+  test_can_play();
   test_settings();
   test_room();
   test_bar();
