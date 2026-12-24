@@ -181,6 +181,21 @@ def _literals_beside_code():
     add_src_cmake("target_compile_options(${COMPONENT_LIB} PRIVATE -mtext-section-literals)\n")
 
 
+def _inline_like_gameday_cpp():
+    """Hold back inlining in game_events.cpp as in gameday.cpp, where its code was.
+
+    Past large-unit-insns GCC stops inlining that makes a file's code grow,
+    and gameday.cpp is far past it. A small file isn't: the same functions
+    built to about 16 KB more there (xtensa GCC in ESP-IDF 6.1.1, -O2).
+    """
+    if not CORE.using_toolchain_esp_idf:
+        return
+    add_src_cmake(
+        "set_source_files_properties(\"${CMAKE_CURRENT_SOURCE_DIR}/esphome/components/gameday/game_events.cpp\""
+        ' PROPERTIES COMPILE_OPTIONS "--param=large-unit-insns=0;--param=inline-unit-growth=0")\n'
+    )
+
+
 async def to_code(config):
     var = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(var, config)
@@ -214,6 +229,7 @@ async def to_code(config):
     # build as it was (about 2.4 KB of IRAM and 1.5 KB of DRAM otherwise).
     cg.add_build_flag("-DNDEBUG=1")
     _literals_beside_code()
+    _inline_like_gameday_cpp()
     runtime_image.enable_format("PNG")  # logo_cache.cpp decodes ESPN's PNG logos
     cg.add(var.set_http(await cg.get_variable(config[CONF_HTTP_REQUEST_ID])))
     cg.add(var.set_board(config[CONF_BOARD]))
