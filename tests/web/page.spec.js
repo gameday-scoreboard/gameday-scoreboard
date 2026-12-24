@@ -1010,6 +1010,13 @@ test("effect playlists: four at most, eight effects each, and none on older firm
   await card.getByRole("textbox", { name: "Effect playlist name" }).nth(1).press("Enter");
   await expect(page.locator("#toast")).toContainText("That name is taken");
   await expect(card.getByRole("textbox", { name: "Effect playlist name" }).nth(1)).toHaveValue("B");
+  // And each of those with an emoji, which the panel leaves out, or an emoji alone.
+  for (const [typed, why] of [["None🎉", "That name is taken"], ["A 🎉", "Another effect playlist has that name"], ["🎉", NO_EMOJI]]) {
+    await card.getByRole("textbox", { name: "Effect playlist name" }).nth(1).fill(typed);
+    await card.getByRole("textbox", { name: "Effect playlist name" }).nth(1).press("Enter");
+    await expect(page.locator("#toast")).toHaveText(why);
+    await expect(card.getByRole("textbox", { name: "Effect playlist name" }).nth(1)).toHaveValue("B");
+  }
   expect(await fxPosts(request)).toEqual([]);
 
   // Firmware without effect playlists: no card, no picker.
@@ -1196,6 +1203,42 @@ test("a playlist renamed back to its first name is sent", async ({ page, request
   await name.fill("Sundays");
   await name.press("Enter");
   await expectLists(request, "Sundays=nfl:6");
+});
+
+// The panel leaves emoji out of every name (message.h message_clean), so the
+// page checks a name as the panel would keep it.
+const NO_EMOJI = "The panel can't show emoji. Type some words";
+test("a playlist renamed with emoji: alone it's refused, beside words the words are saved", async ({ page, request }) => {
+  await reset(request, { lists: [{ n: "Football", f: [0] }, { n: "Hoops", f: [1] }] });
+  await page.goto("/");
+  await tab(page, "teams");
+  const name = page.locator("#listCtls .pname");
+  await name.nth(0).fill("🏈");
+  await name.nth(0).press("Enter");
+  await expect(page.locator("#toast")).toHaveText(NO_EMOJI);
+  await expect(name.nth(0)).toHaveValue("Football");
+  // The same name to the panel as the first one.
+  await name.nth(1).fill("Football 🏈");
+  await name.nth(1).press("Enter");
+  await expect(page.locator("#toast")).toHaveText("Another playlist has that name");
+  await expect(name.nth(1)).toHaveValue("Hoops");
+  expect(await sets(request)).toEqual([]);
+  // 16 letters, the most the panel keeps: the emoji take none of the room.
+  await name.nth(1).fill("🏀🏀 Winter 🏀 hoops 2026 🏀");
+  await name.nth(1).press("Enter");
+  await expectLists(request, "Football=nfl:6;Winter hoops 202=nfl:34");
+  await expect.poll(async () => (await deviceState(request)).lists.map((l) => l.n)).toEqual(["Football", "Winter hoops 202"]);
+});
+
+test("a playlist the panel leaves out shows a message", async ({ page, request }) => {
+  // The page is told of room for 17; the panel keeps 16.
+  const lists = Array.from({ length: 16 }, (_, i) => ({ n: "List " + (i + 1), f: [0] }));
+  await reset(request, { lists, listmax: 17 });
+  await page.goto("/");
+  await tab(page, "teams");
+  await page.locator("#listAdd").click();
+  await expect(page.locator("#toast")).toHaveText("The panel didn't keep the playlist Playlist 17");
+  await expect(page.locator("#listCtls .plist")).toHaveCount(16);
 });
 
 // Safari leaves the focus in the box when a button is tapped. click() from
@@ -2839,6 +2882,25 @@ test("between games: the custom countdown posts its name and day", async ({ page
   await expect.poll(async () => (await deviceState(request)).cddate).toBe("");
   await expect(page.locator("#cdname")).toHaveValue("");
   await expect(page.locator("#cdClear")).toBeHidden();
+});
+
+test("between games: a countdown name of emoji alone is refused, and emoji beside words are left out", async ({ page, request }) => {
+  await reset(request, { cdname: "Christmas", cddate: "2026-12-25" });
+  await page.goto("/");
+  await tab(page, "display");
+  const name = page.locator("#cdname");
+  await expect(name).toHaveValue("Christmas");
+  await name.fill("🎄");
+  await name.press("Tab");
+  await expect(page.locator("#toast")).toHaveText(NO_EMOJI);
+  await expect(name).toHaveValue("Christmas");
+  expect(await sets(request)).toEqual([]);
+  // 20 letters, the most the panel keeps.
+  await name.fill("🎄🎄 Christmas at Grandma's 🎄");
+  await name.press("Tab");
+  await expectSet(request, { cdname: "Christmas at Grandma" });
+  await expect(name).toHaveValue("Christmas at Grandma");
+  await expect.poll(async () => (await deviceState(request)).cdname).toBe("Christmas at Grandma");
 });
 
 test("between games: firmware from before the list has a switch per card, each posting its own key", async ({ page, request }) => {
@@ -5487,6 +5549,27 @@ test("the nickname names the page and the header, and saving it posts nick", asy
   await expect(page.locator("#toast")).toHaveText("Nickname cleared");
   await expect(page).not.toHaveTitle(/·/);
   await expect(page.locator("#devname")).not.toHaveText("Living room");
+});
+
+test("a nickname of emoji alone is refused and the old one stays; emoji beside words are left out", async ({ page, request }) => {
+  await reset(request, { nick: "Garage" });
+  await page.goto("/");
+  await tab(page, "device");
+  const nick = page.locator("#nick");
+  await expect(nick).toHaveValue("Garage");
+  for (const typed of ["🏈", "★★★"]) {
+    await nick.fill(typed);
+    await nick.press("Enter");
+    await expect(page.locator("#toast")).toHaveText(NO_EMOJI);
+    await expect(nick).toHaveValue("Garage");
+  }
+  expect(await sets(request)).toEqual([]);
+  // 32 letters, the most the panel keeps.
+  await nick.fill("🍺🍺 The big bar beside the back door 🍺");
+  await nick.press("Enter");
+  await expectSet(request, { nick: "The big bar beside the back door" });
+  await expect(page.locator("#toast")).toHaveText("Nickname saved");
+  await expect.poll(async () => (await deviceState(request)).nick).toBe("The big bar beside the back door");
 });
 
 test("the nickname keeps the tab title when something else renames it, and the box while it is being typed in", async ({ page, request }) => {
@@ -8651,6 +8734,21 @@ test("setup asks where the panel is: a tap names it, a typed name goes with Next
   await expect(wizTitle(page)).toHaveText("Where's home?");
   await expectSet(request, { nick: "é".repeat(16) });
   expect((await deviceState(request)).nick).toBe("é".repeat(16));
+});
+
+test("setup stays on the name screen for a name of emoji alone", async ({ page, request }) => {
+  await reset(request, { ...NEW_PANEL, nick: "Office" });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Quick start/ }).click();
+  await page.locator("#wizNick").fill("🏈");
+  await page.locator("#wizNext").click();
+  await expect(page.locator("#toast")).toHaveText(NO_EMOJI);
+  await expect(wizTitle(page)).toHaveText("Where is this scoreboard?");
+  expect((await deviceState(request)).nick).toBe("Office");
+  await page.locator("#wizNick").fill("Den 🏈");
+  await page.locator("#wizNext").click();
+  await expect(wizTitle(page)).toHaveText("Where's home?");
+  await expectSet(request, { nick: "Den" });
 });
 
 test("setup run again shows the panel's name filled in and Skip keeps it", async ({ page, request }) => {
