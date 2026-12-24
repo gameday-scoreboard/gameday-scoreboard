@@ -1,7 +1,8 @@
 # What to test on the beta
 
 One small file per pull request, so two pull requests never edit the same
-one. Name it after the branch (`power-cut-boot.md`). Each line says one
+one. Name it after the branch, with a dash for a slash (`power-cut-boot.md`),
+in this folder itself. Each line says one
 thing to do on the beta and what should happen:
 
 ```
