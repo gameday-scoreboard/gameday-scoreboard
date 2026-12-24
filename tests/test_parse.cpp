@@ -660,6 +660,9 @@ static void test_best_game() {
   CHECK_EQ(clock_seconds(""), -1);
   CHECK_EQ(clock_seconds("99999999999:00"), -1);
   CHECK_EQ(clock_seconds("1:99999999999"), -1);
+  CHECK_EQ(clock_seconds("9:05"), 545);
+  CHECK_EQ(clock_seconds("END"), -1);
+  CHECK_EQ(clock_seconds(":30"), -1);
   // An over/under far past int's range prints as a decimal (the fuzzer's find).
   JsonDocument ou;
   deserializeJson(ou, "[44, 47.5, 2.14748e10]");
@@ -679,6 +682,11 @@ static void test_best_game() {
   CHECK(in_overtime(League::NFL, 5));
   CHECK(!in_overtime(League::MCBB, 2));
   CHECK(in_overtime(League::MLB, 10));
+
+  // Volleyball: two sets for either side is late, whichever set it is.
+  CHECK(late_in_game(lg(League::WCVB, 2, 0, 3, -1)));
+  CHECK(late_in_game(lg(League::WCVB, 0, 2, 3, -1)));
+  CHECK(!late_in_game(lg(League::WCVB, 1, 1, 3, -1)));
 
   // Upset alert: the better-ranked side trails late.
   CHECK(upset_alert(lg(League::NCAA, 24, 21, 4, 600, 99, 2)));
@@ -7288,6 +7296,10 @@ static void test_backoff() {
   CHECK_EQ(parse_retry_after_ms(""), 0u);
   CHECK_EQ(parse_retry_after_ms("Wed, 21 Oct 2015 07:28:00 GMT"), 0u);
   CHECK_EQ(parse_retry_after_ms("1234567"), 0u);
+  CHECK_EQ(parse_retry_after_ms("90"), 90000u);
+  CHECK_EQ(parse_retry_after_ms("999999"), 999999000u);
+  CHECK_EQ(parse_retry_after_ms("12x"), 0u);
+  CHECK_EQ(parse_retry_after_ms("-5"), 0u);
   CHECK(is_throttle_status(403));
   CHECK(is_throttle_status(429));
   CHECK(!is_throttle_status(404));
@@ -13531,6 +13543,45 @@ static void test_score_log() {
     CHECK_EQ(l[6], std::string("Q4 4:00 Williams 1 yd run, DAL 23-12"));
     CHECK_EQ(l[7], std::string("Q4 3:50 Safety, PHI 14-23"));
     CHECK_EQ(l[8], std::string("OT 6:01 Aubrey 33 yd FG, DAL 26-14"));
+  }
+
+  // A field goal blocked and run back is a touchdown, as in Rams at Eagles on
+  // September 21, 2025 (ESPN's type, points, yards and text). A made one still
+  // reads FG.
+  {
+    ScoreLog bfg;
+    bfg.update(log_read(26, 27, 4, "1:51"));
+    bfg.update(log_read(26, 30, 4, "1:50", "Field Goal Good", 3, 21, "J. Elliott", 38));
+    bfg.update(log_read(26, 36, 4, "0:03", "Blocked Field Goal", 6, 21, "J. Karty", 61,
+                        "Jordan Davis 61 Yd Return of Blocked Field Goal "));
+    std::vector<std::string> b = bfg.lines("401");
+    CHECK_EQ(b.size(), (size_t) 2);
+    CHECK_EQ(b[0], std::string("Q4 1:50 Elliott 38 yd FG, PHI 30-26"));
+    CHECK_EQ(b[1], std::string("Q4 0:03 Davis 61 yd blocked FG return, PHI 36-26"));
+    // Two scores between reads, the last a made field goal: still a field goal.
+    bfg.update(log_read(29, 36, 5, "9:00", "Field Goal Good", 3, 6, "B. Aubrey", 50));
+    bfg.update(log_read(29, 46, 5, "2:00", "Field Goal Good", 3, 21, "J. Elliott", 20));
+    b = bfg.lines("401");
+    CHECK_EQ(b.back(), std::string("OT 2:00 Elliott 20 yd FG, PHI 46-29"));
+    // Text that doesn't say who ran it back: no name, as the one ESPN gives may
+    // be the kicker's
+    GameSnapshot ret = log_read(26, 36, 4, "0:03", "Blocked Field Goal", 6, 21, "J. Karty", 61,
+                                "J.Karty 44 yard field goal is BLOCKED, TOUCHDOWN.");
+    CHECK_EQ(espn::detail::football_score_play(ret), std::string("blocked FG return"));
+    ret.last_play = "";
+    CHECK_EQ(espn::detail::football_score_play(ret), std::string("blocked FG return"));
+    ret.last_play = "Davis 61 Yd Return of Blocked Field Goal";
+    CHECK_EQ(espn::detail::football_score_play(ret), std::string("blocked FG return"));
+    ret.last_play = " Yd Return of ";
+    CHECK_EQ(espn::detail::football_score_play(ret), std::string("blocked FG return"));
+    // Short, and run back the length of the field
+    GameSnapshot miss = log_read(0, 6, 1, "7:00", "Missed Field Goal Return Touchdown", 6, 21, "J. Davis", 109);
+    CHECK_EQ(espn::detail::football_score_play(miss), std::string("missed FG return"));
+    // The play listed under the kicker's team: a touchdown for the side that scored
+    ScoreLog kicker;
+    kicker.update(log_read(26, 30, 4, "0:10"));
+    kicker.update(log_read(26, 36, 4, "0:03", "Blocked Field Goal", 6, 6, "J. Karty", 61));
+    CHECK_EQ(kicker.lines("401").back(), std::string("Q4 0:03 PHI TD, PHI 36-26"));
   }
 
   // A second game, then a third: the first is forgotten, the second kept
