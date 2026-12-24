@@ -42,9 +42,10 @@ static void cut(JsonVariant v, size_t keep) {
 
 // A feed's document with its long lists cut: the planes (adsb.lol's "ac",
 // a receiver's "aircraft"), the F1 weekend's drivers in each session, the
-// season calendar (its last few Grands Prix, which hold the one after the
-// recorded weekend), a running order's cars and the National Weather Service's
-// periods (eight are four days, all its days reader needs).
+// NASCAR and IndyCar points (14 rows, one more than the reader keeps), the season calendar
+// (its last few Grands Prix, which hold the one after the recorded weekend), a
+// running order's cars and the National Weather Service's periods (eight are
+// four days, all its days reader needs).
 static std::string feed_seed(const std::string &json) {
   JsonDocument doc;
   if (deserializeJson(doc, json, DeserializationOption::NestingLimit(40)))
@@ -54,6 +55,7 @@ static std::string feed_seed(const std::string &json) {
   cut(doc["aircraft"], 8);
   cut(doc["competitors"], 12);
   cut(doc["events"], 2);
+  cut(doc["children"][0]["standings"]["entries"], 14);
   cut(doc["properties"]["periods"], 8);
   for (JsonObject ev : doc["events"].as<JsonArray>()) {
     JsonArray comps = ev["competitions"];
@@ -100,12 +102,12 @@ static size_t feed_seeds(const fs::path &fixtures, const fs::path &out) {
     std::ofstream(out / (name + ".json"), std::ios::binary) << seed;
     n++;
   };
-  for (const fs::path &dir : {fixtures, fixtures / "f1"})
+  for (const fs::path &dir : {fixtures, fixtures / "f1", fixtures / "nascar", fixtures / "indycar"})
     for (const auto &e : fs::directory_iterator(dir)) {
       const std::string name = e.path().filename().string();
       const bool feed = dir != fixtures || name.rfind("wx_", 0) == 0 || name.rfind("nws_", 0) == 0 || name.rfind("flights_", 0) == 0;
       if (feed && e.path().extension() == ".json")
-        keep((dir == fixtures ? "" : "f1_") + e.path().stem().string(), slurp(e.path()));
+        keep((dir == fixtures ? "" : dir.filename().string() + "_") + e.path().stem().string(), slurp(e.path()));
     }
   // The UFC cards recorded on fight night and before UFC 335, and the bouts'
   // details documents as ESPN sent them

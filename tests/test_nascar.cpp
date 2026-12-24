@@ -14,10 +14,17 @@ static void test_urls() {
   char u[160];
   board_races_url(u, sizeof(u), kNascarSeries, utc("2026-12-23T18:00Z"));
   CHECK_STR(u, "https://site.api.espn.com/apis/site/v2/sports/racing/nascar-premier/scoreboard"
-               "?dates=20261223-20270412&limit=3");
+               "?dates=20261221-20270412&limit=3");
   // A night race is still in it hours after midnight UTC
   board_races_url(u, sizeof(u), kNascarSeries, utc("2027-02-19T04:30Z"));
-  CHECK(strstr(u, "dates=20270218-") != nullptr);
+  CHECK(strstr(u, "dates=20270217-") != nullptr);
+  // So is one that rain stopped, the evening after: ESPN has it under the
+  // day it was due in New York, Sunday the 21st, or Saturday the 13th for a
+  // start on Saturday night
+  board_races_url(u, sizeof(u), kNascarSeries, utc("2027-02-22T23:30Z"));
+  CHECK(strstr(u, "dates=20270220-") != nullptr);
+  board_races_url(u, sizeof(u), kNascarSeries, utc("2027-02-15T23:30Z"));
+  CHECK(strstr(u, "dates=20270213-") != nullptr);
   board_points_url(u, sizeof(u), kNascarSeries);
   CHECK_STR(u, "https://site.api.espn.com/apis/v2/sports/racing/nascar-premier/standings");
   f1_url(u, sizeof(u), 1, 202702210001ULL, 202702210001ULL, 0, kNascarSeries);
@@ -158,14 +165,22 @@ static void test_races() {
   now.s[0].state = F1State::POST;
   const int64_t end = was.s[0].start + 8 * 3600;
   CHECK_EQ(f1_active(now, end), -1);
-  board_keep_ended(was, now, end);
+  board_keep_ended(was, now, end, 60000);
   CHECK_EQ(f1_active(now, end), 0);
   F1Weekend again = now;
   again.s[0].ended_min = 0;
-  board_keep_ended(now, again, end + 600);
+  board_keep_ended(now, again, end + 600, 600000);
   CHECK_EQ((int) again.s[0].ended_min, 480);
   CHECK_EQ(f1_active(again, end + kF1AfterS - 1), 0);
   CHECK_EQ(f1_active(again, end + kF1AfterS), -1);
+  // A panel dark since the third hour didn't see it end: the result of a race
+  // that could have been over for hours doesn't come up
+  for (uint32_t ago : {kBoardSawEndMs, kBoardSawEndMs + 1, (uint32_t) (5 * 3600 * 1000)}) {
+    F1Weekend dark = now;
+    dark.s[0].ended_min = 0;
+    board_keep_ended(was, dark, end, ago);
+    CHECK_EQ(f1_active(dark, end), ago <= kBoardSawEndMs ? 0 : -1);
+  }
 
   // Not a scoreboard, and one with no race
   for (const char *bad : {"", "{}", "[]", "{\"events\":5}", "{\"events\":[{\"id\":\"1\""}) {
@@ -234,6 +249,20 @@ static void test_points() {
     CHECK(!parse_board_points_from(s, 0, p));
   }
   CHECK_EQ((int) p.n, 13);  // a failed read leaves what there was
+
+  // Points read before the race that is over now aren't the points after it
+  F1Weekend w;
+  CHECK_EQ(board_last_over(w), (RacingId) 0);
+  CHECK(!board_points_old(w, 0) && !board_points_old(w, 7));
+  w = races(slurp("fixtures/nascar/races_daytona_week.json"), utc("2027-02-18T23:50Z"));
+  CHECK(!board_points_old(w, 7));  // last week's race is out of the read, and they are still the latest
+  w.s[0].state = F1State::POST;
+  CHECK(board_points_old(w, 0) && board_points_old(w, 7) && !board_points_old(w, w.s[0].comp));
+  w.s[1].state = F1State::POST;
+  CHECK_EQ(board_last_over(w), w.s[1].comp);
+  CHECK(board_points_old(w, w.s[0].comp) && !board_points_old(w, w.s[1].comp));
+  std::swap(w.s[0], w.s[1]);  // by its start, not its place in the read
+  CHECK(board_points_old(w, w.s[1].comp) && !board_points_old(w, w.s[0].comp));
 }
 
 // The driver followed, the Live games chip and the Scoreboard's turn.
@@ -304,11 +333,24 @@ static void test_age() {
   CHECK_STR(t, "2 HR AGO");
   board_age_text(t, sizeof(t), 0xFFFFFF00u, 0x0000EA60u);  // across millis() starting over
   CHECK_STR(t, "2 MIN AGO");
-  CHECK_EQ(board_since(500, 40, 141, 141, false, 9000), 500u);
-  CHECK_EQ(board_since(500, 40, 141, 150, true, 9000), 9000u);
-  CHECK_EQ(board_since(500, 40, 141, 141, true, 9000), 9000u);
-  CHECK_EQ(board_since(500, 40, 150, 141, true, 9000), 0u);  // an old copy
-  CHECK_EQ(board_since(500, 0, 0, 141, true, 9000), 0u);
+  uint16_t top = 0;
+  CHECK_EQ(board_since(500, top, 0, 141, true, 9000), 0u);  // first read
+  CHECK_EQ((int) top, 141);
+  CHECK_EQ(board_since(0, top, 40, 141, false, 9000), 0u);
+  CHECK_EQ(board_since(0, top, 40, 150, true, 9000), 9000u);
+  CHECK_EQ(board_since(9000, top, 40, 150, false, 69000), 9000u);
+  // An old copy, then the same order as before it: lap 150 is no newer for
+  // having been away
+  uint32_t since = board_since(9000, top, 40, 141, true, 909000);
+  CHECK_EQ(since, 0u);
+  since = board_since(since, top, 40, 150, true, 969000);
+  CHECK_EQ(since, 0u);
+  CHECK_EQ((int) top, 150);
+  // An order that changed with the lap as it was could be an old copy too
+  CHECK_EQ(board_since(9000, top, 40, 150, true, 969000), 0u);
+  CHECK_EQ(board_since(0, top, 40, 151, true, 969000), 969000u);
+  CHECK_EQ(board_since(969000, top, 0, 3, true, 999000), 0u);  // the next race
+  CHECK_EQ(board_since(0, top, 40, 4, true, 999000), 999000u);
 
   // What takes turns
   for (uint32_t ms = 0; ms < 200000; ms += 500) {

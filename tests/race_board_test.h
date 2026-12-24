@@ -189,6 +189,7 @@ static void test_replay(const RaceCase &rc) {
   F1PageState ps;
   const BoardPoints pts = points(rc.points, rc.follow);
   uint32_t ok_ms = 0, since = 0;
+  uint16_t top_lap = 0;
   double moved_at = -1;  // when the recorder last saw the order or the lap move
   int laps = 0, laps_drawn = 0, aged = 0, finished = 0, frames = 0;
   std::string last_lap;
@@ -205,7 +206,7 @@ static void test_replay(const RaceCase &rc) {
       if (x.t <= t && x.k == "status")
         moved_at = x.t;
     F1Weekend next = races(doc["races"]->d, now, rc.series);
-    board_keep_ended(w, next, now);
+    board_keep_ended(w, next, now, 60000);
     w = next;
     const int s = f1_active(w, now);
     if (s < 0 || doc["order"] == nullptr)
@@ -213,12 +214,11 @@ static void test_replay(const RaceCase &rc) {
     f1_begin(r, w.s[s].comp, w.s[s].kind);
     const uint32_t sum = board_sum(r);
     const uint8_t had = r.n;
-    const uint16_t lap_before = r.lap;
     StrSource src(doc["status"]->d);
     F1Status st;
     CHECK(parse_f1_status_from(src, st));
     f1_apply_round(r, st, order(doc["order"]->d), &w, ms, ok_ms);
-    since = board_since(since, had, lap_before, r.lap, board_sum(r) != sum, ok_ms);
+    since = board_since(since, top_lap, had, r.lap, board_sum(r) != sum, ok_ms);
     ok_ms = ms;
     CHECK_EQ((int) r.n, rc.cars);
     char lap[12];

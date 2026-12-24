@@ -31,10 +31,14 @@ TEST_PROGRAMS += build/test_team_up
 TEST_PROGRAMS += build/test_saved_networks_slots
 # The golf card between games (golf_card_look.h).
 TEST_PROGRAMS += build/test_golf_card
+# A league switched off below one that is on (league_gap.h).
+TEST_PROGRAMS += build/test_league_gap
 # The other panels on the network (panels_near.h).
 TEST_PROGRAMS += build/test_panels_near
 # The addresses the panel answers to (site_guard.h).
 TEST_PROGRAMS += build/test_site_guard
+# The end of a reply on a kept ESPN connection (reply_end.h).
+TEST_PROGRAMS += build/test_reply_end
 # The weather now from airport weather stations (weather_station.h).
 TEST_PROGRAMS += build/test_weather_station
 
@@ -65,6 +69,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_wake_day
 	./build/test_schedule_walk
 	./build/test_score_strip
+	./build/test_league_gap
 	./build/test_sport_turn
 	./build/test_win_chart
 	./build/test_flights
@@ -91,6 +96,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_team_up
 	./build/test_frame_guard
 	./build/test_read_pace
+	./build/test_reply_end
 	./build/test_screen_answer
 	./build/test_panels_near
 	./build/test_site_guard
@@ -206,6 +212,12 @@ celebrate-gifs: build/render_celebrations
 build/test_score_strip: test_score_strip.cpp $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_score_strip.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+
+# The league lookups, picks and masks with a gap in the League numbers. It
+# compiles the parser itself, so every source agrees on which leagues exist.
+build/test_league_gap: test_league_gap.cpp league_gap.h $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -include league_gap.h test_league_gap.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
 
 # F1, Golf and UFC on the Scoreboard: when each goes up, and the turns (sport_turn.h).
 build/test_sport_turn: test_sport_turn.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
@@ -423,6 +435,11 @@ build/test_frame_guard: test_frame_guard.cpp ../components/gameday/frame_guard.h
 build/test_read_pace: test_read_pace.cpp ../components/gameday/read_pace.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_read_pace.cpp -o $@ $(LDFLAGS)
+
+# On the stand-in HTTP client in reply_stubs/.
+build/test_reply_end: test_reply_end.cpp ../components/gameday/reply_end.h $(wildcard reply_stubs/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -Ireply_stubs test_reply_end.cpp -o $@ $(LDFLAGS)
 
 # What the live screen answers in place of a picture: dark or Effects (screen_answer.h).
 build/test_screen_answer: test_screen_answer.cpp ../components/gameday/screen_answer.h
@@ -712,7 +729,7 @@ build/fuzz_seeds: fuzz_seeds.cpp build/miniz.o $(PARSER_SRCS_OBJS) $(wildcard ..
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) fuzz_seeds.cpp $(PARSER_SRCS_OBJS) build/miniz.o -o $@ $(LDFLAGS)
 
-build/seeds/.done: build/fuzz_seeds $(wildcard fixtures/*.json) $(wildcard fixtures/f1/*) $(wildcard fixtures/ufc/*)
+build/seeds/.done: build/fuzz_seeds $(wildcard fixtures/*.json) $(wildcard fixtures/f1/*) $(wildcard fixtures/nascar/*) $(wildcard fixtures/indycar/*) $(wildcard fixtures/ufc/*)
 	rm -rf build/seeds
 	./build/fuzz_seeds fixtures build/seeds/espn build/seeds/set build/seeds/feeds
 	@touch $@
