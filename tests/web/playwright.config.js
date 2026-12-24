@@ -3,12 +3,20 @@
 // PYTHON picks the interpreter for the mock (default python3, python on Windows).
 const { defineConfig } = require("@playwright/test");
 
-const PORT = Number(process.env.MOCK_PORT) || 8791;
+// The mock is one panel with one shared state, so each worker has a mock of its
+// own, on ports counted up from the first. Change the number here: a worker
+// added with --workers has no mock.
+const WORKERS = 3;
+const FIRST_PORT = Number(process.env.MOCK_PORT) || 8791;
+const PORT = FIRST_PORT + Number(process.env.TEST_PARALLEL_INDEX || 0);
+const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
 
 module.exports = defineConfig({
   testDir: ".",
   testMatch: /.*\.spec\.js/,
-  workers: 1, // one mock, one shared state
+  workers: WORKERS,
+  // The tests in one file too: most of the time is in page.spec.js.
+  fullyParallel: true,
   timeout: 90000, // a hung test's limit, not a speed check: a busy machine runs these several times slower
   expect: { timeout: 30000 }, // the same for one check: it waits for the page, however slow the machine
   forbidOnly: !!process.env.CI,
@@ -20,11 +28,11 @@ module.exports = defineConfig({
     timezoneId: "America/Chicago",
     locale: "en-US",
   },
-  webServer: {
-    command: `${process.env.PYTHON || (process.platform === "win32" ? "python" : "python3")} mock_device.py ${PORT}`,
-    url: `http://127.0.0.1:${PORT}/gameday/state`,
+  webServer: Array.from({ length: WORKERS }, (_, i) => ({
+    command: `${python} mock_device.py ${FIRST_PORT + i}`,
+    url: `http://127.0.0.1:${FIRST_PORT + i}/gameday/state`,
     env: { MOCK_TEXT_BOARD: "1" },
     reuseExistingServer: false,
     timeout: 20000,
-  },
+  })),
 });

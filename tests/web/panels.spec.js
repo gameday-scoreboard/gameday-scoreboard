@@ -6,7 +6,6 @@ const base = require("@playwright/test");
 const { expect } = base;
 const { stopClock } = require("./clock");
 
-const PORT = Number(process.env.MOCK_PORT) || 8791;
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "X-Frame-Seq, X-Frame-Size" };
 
 // Panels at other addresses: net[ip] is one's line, {down: true} one that
@@ -129,7 +128,7 @@ test("lists every panel: this one first, then by name, with what each shows and 
   await expect(card(page, "Game Day 500ebc").locator("canvas")).toBeHidden();
 });
 
-test("a card opens that panel on the same tab, and hands over the addresses known here", async ({ page, request, net }) => {
+test("a card opens that panel on the same tab, and hands over the addresses known here", async ({ page, request, net, baseURL }) => {
   net["192.168.1.21"] = panel("192.168.1.21", "gameday-61dd00", "Office");
   net["192.168.1.22"] = panel("192.168.1.22", "gameday-aba970", "Garage");
   await reset(request, { panels: [heard("192.168.1.21", "gameday-61dd00"), heard("192.168.1.22", "gameday-aba970")] });
@@ -137,7 +136,7 @@ test("a card opens that panel on the same tab, and hands over the addresses know
   await expect(page.locator("#pansPill")).toHaveText("3 panels");
   await open(page);
   await expect(page.getByRole("link", { name: "Office" }))
-    .toHaveAttribute("href", `http://192.168.1.21:${PORT}/#teams;p=127.0.0.1,192.168.1.22`);
+    .toHaveAttribute("href", `http://192.168.1.21:${new URL(baseURL).port}/#teams;p=127.0.0.1,192.168.1.22`);
   await expect(card(page, "Game Day 2f6a70").locator("a")).not.toHaveAttribute("href", /./);
 });
 
