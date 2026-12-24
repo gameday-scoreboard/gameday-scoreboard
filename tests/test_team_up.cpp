@@ -315,6 +315,8 @@ static void test_scores() {
   // the extra point or without.
   s.keep(touchdown(20, 14), 1000);
   CHECK(!s.take(touchdown(20, 14), 1200) && !s.take(touchdown(21, 14), 1300) && s.seen(touchdown(21, 14), 1300));
+  // Nor from a panel that held it back 90 s for its TV, and read it later too.
+  CHECK(!s.take(touchdown(20, 14), 1000 + 105000));
   // Another touchdown, and the win, are new.
   CHECK(!s.seen(touchdown(27, 14), 60000));
   TeamScore win = touchdown(21, 14);
