@@ -137,6 +137,9 @@ static void keep_tests() {
   check(keep(2, "gameday.media"), "picture library store warnings kept");
   check(keep(2, "gameday.library"), "picture library route warnings kept");
   check(keep(2, "storage"), "storage area warnings kept (a format at boot)");
+  check(keep(2, "wifi_esp32"), "why a join failed kept");
+  check(keep(2, "improv_ble.component"), "why a setup from the app failed kept");
+  check(!keep(3, "improv_ble.component"), "a setup's info lines, with its network's name, left out");
   check(!keep(3, "gameday"), "info left out");
   check(!keep(4, "gameday"), "debug left out");
   check(!keep(0, "gameday"), "level 0 left out");
@@ -217,6 +220,35 @@ static void scrub_tests() {
   check_eq(scrub(""), "", "empty");
 }
 
+// A panel that can't get on Wi-Fi, from the log to the report: the reason is
+// there and the network's name and address aren't. The lines are ESPHome
+// 2026.12.2's (wifi_component_esp_idf.cpp) and components/improv_ble's.
+static void wifi_reason_tests() {
+  struct Line {
+    const char *tag;
+    const char *text;
+  };
+  const Line lines[] = {
+      {"wifi_esp32", "\033[0;33m[W][wifi_esp32:1190]: Disconnected ssid='Maple Street 5G' "
+                     "bssid=\033[8maa:bb:cc:dd:ee:ff\033[28m reason='4-Way Handshake Timeout'\033[0m"},
+      {"wifi_esp32", "[W][wifi_esp32:1184]: Disconnected ssid='Maple Street 5G' reason='Probe Request Unsuccessful'"},
+      {"improv_ble.component", "[W][improv_ble.component:542]: Settings received, but not authorized"},
+      {"improv_ble.component", "[W][improv_ble.component:708]: Timed out while connecting to Wi-Fi network"},
+  };
+  char buf[1024];
+  log_ring::LogRing r;
+  r.attach(buf, sizeof(buf));
+  for (const Line &l : lines)
+    if (log_ring::keep(2, l.tag))
+      r.add(61, l.text, strlen(l.text));
+  check_eq(scrub(copy_all(r)),
+           "61 [W][wifi_esp32:1190]: Disconnected ssid='<wifi>' bssid=<mac> reason='4-Way Handshake Timeout'\n"
+           "61 [W][wifi_esp32:1184]: Disconnected ssid='<wifi>' reason='Probe Request Unsuccessful'\n"
+           "61 [W][improv_ble.component:542]: Settings received, but not authorized\n"
+           "61 [W][improv_ble.component:708]: Timed out while connecting to Wi-Fi network\n",
+           "why Wi-Fi failed, without the network");
+}
+
 static std::string esc(const std::string &s) {
   std::string out(2 * s.size(), '\0');
   out.resize(espn::json_escape(&out[0], out.size(), s.data(), s.size()));
@@ -279,6 +311,7 @@ int main() {
   ring_tests();
   keep_tests();
   scrub_tests();
+  wifi_reason_tests();
   escape_tests();
   writer_tests();
   printf("test_report: %d checks, %d failures\n", checks, failures);

@@ -9,7 +9,7 @@ Try [Troubleshooting](/help/troubleshooting/) and [What the panel is telling you
 
 ## Report a problem from the device page
 
-The quickest way: open the panel's device page, go to the **Device** tab, and tap **Report a problem** under **Help**. Type your email and what happened, and tap **Send**. The report carries the panel's version, board, memory, Wi-Fi signal, last crash and recent warnings for you, and you see all of it under **What gets sent** before it goes. Untick **Include recent log** to leave the recent warnings out. Nothing is sent until you tap **Send**, and closing the form sends nothing. We reply by email within one business day. See [Help on the device page](/using/device-page/#help).
+The quickest way: open the panel's device page, go to the **Device** tab, and tap **Report a problem** under **Help**. Type your email and what happened, and tap **Send**. The report carries the panel's version, board, memory, Wi-Fi signal, last crash and recent warnings for you, with why it last failed to get on Wi-Fi among them (never the network's name), and you see all of it under **What gets sent** before it goes. Untick **Include recent log** to leave the recent warnings out. Nothing is sent until you tap **Send**, and closing the form sends nothing. We reply by email within one business day. See [Help on the device page](/using/device-page/#help).
 
 ## Email support
 

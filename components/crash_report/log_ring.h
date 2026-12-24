@@ -32,13 +32,16 @@ static constexpr uint8_t LEVEL_WARN = 2;
 // new component adds stays out until it is named here. The problem report
 // still scrubs what it sends (gameday/report.h), since a warning can carry
 // a network name, an address or a link.
+// wifi_esp32 is ESPHome's own disconnect line, with the reason that tells a
+// wrong password from a router that is off, and improv_ble.component says a
+// setup from the app failed or was refused for want of a button press.
 inline bool keep(uint8_t level, const char *tag) {
   static const char *const TAGS[] = {
       "gameday",      "gameday.logo",        "gameday.picture",  "crash_report", "esp32.crash",
       "saved_networks", "panel_layout",      "wifi",             "http_request", "http_request.idf",
       "http_request.update", "http_request.ota", "esphome.ota",   "ota",          "safe_mode",
       "app",          "component",           "api",              "api.connection",
-      "storage",      "gameday.media",       "gameday.library",
+      "storage",      "gameday.media",       "gameday.library",  "wifi_esp32",   "improv_ble.component",
   };
   if (level == 0 || level > LEVEL_WARN || tag == nullptr)
     return false;
