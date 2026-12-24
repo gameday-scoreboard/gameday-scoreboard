@@ -1912,8 +1912,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // rather than on the component so they add no static RAM. Only the main
     // loop's apply_golf_job_ touches them.
     ::espn::golf::GolfMomentState *moment_state[::espn::kGolfSlots]{};
-    uint32_t moment_event[::espn::kGolfSlots]{};  // ESPN id of the event each state learned; 0 none
-    uint32_t moment_ms[::espn::kGolfSlots]{};  // millis() at each state's last read; 0 none
+    ::espn::GolfMomentsSeen moment_seen[::espn::kGolfSlots]{};  // the last read each state learned from
   };
   GolfPage &golf_page_{psram_object<GolfPage>()};
   // The UFC page (ufc.h, ufc_page.h, pages/ufc.yaml): the card ESPN lists,
