@@ -493,10 +493,16 @@ wifi:
         id(gd_offline_seconds) = 0;
         // The next outage picks the name Lost Wi-Fi shows afresh.
         id(boot_lost_count) = -1;
+        // Setup after "Reset Wi-Fi" cut both waits to a second (on_boot).
+        // Left there, a drop of a few seconds brings the hotspot up, and
+        // ESPHome (2026.12.2) then waits 30 seconds between tries to join.
+        // Back to ESPHome's own wait and wifi_timeout below.
+        wifi::global_wifi_component->set_ap_timeout(90000);
         if (improv_ble::global_improv_component != nullptr) {
           // Setup is over once the panel is on a network: a failed handover
           // later this boot goes back to that one.
           improv_ble::global_improv_component->set_setup_mode(false);
+          improv_ble::global_improv_component->set_wifi_timeout(30000);
           improv_ble::global_improv_component->remember_sta(wifi::global_wifi_component->get_sta());
           improv_ble::global_improv_component->set_has_saved_network(true);
         }
@@ -725,7 +731,7 @@ improv_ble:
   authorized_duration: 3min
   # Ready when Bluetooth comes on (gd_ble_grace) and well before the offline
   # restart, so the app can reach a panel early in an outage.
-  wifi_timeout: 30s
+  wifi_timeout: 30s  # and in wifi: on_connect
 
 web_server:
   version: 3
