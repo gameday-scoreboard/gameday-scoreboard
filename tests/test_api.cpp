@@ -692,6 +692,49 @@ void test_schedule_writes_in_order() {
   }
 }
 
+// What a panel keeps over its own restart (kept_rtc.h, tested in
+// test_wake_day): setup() reads it back, and every place that changes it saves
+// it, or the nightly update brings the old state back.
+void test_kept_state_is_saved() {
+  const std::string src = strip_comments(slurp(kSource));
+  const std::string setup = function_body(src, "void GamedayComponent::setup(");
+  size_t at = 0;
+  for (const char *call : {"rtc_after_start(", "this->night_skip_until_ = ::espn::rtc_skip(", "rtc_load_light(",
+                           "rtc_load_wake(", "this->wake_loaded_ = true"}) {
+    const size_t found = setup.find(call, at);
+    SCHECK(found != std::string::npos, "setup() has no %s after the calls before it", call);
+    at = found == std::string::npos ? at : found;
+  }
+  struct Change {
+    const char *what, *save;
+    bool next;     // the save is the next statement, not just later in the function
+    size_t least;  // so the scan can't pass by finding nothing
+  };
+  const std::string read_back = "this->night_skip_until_ = ::espn::rtc_skip(";  // setup()'s
+  for (const Change &c : {Change{"this->night_skip_until_ =", "this->save_night_skip_();", true, 5},
+                          Change{"this->wake_state_.asleep = ", "this->save_wake_state_();", true, 2},
+                          Change{"::espn::wake_unlit(this->wake_state_)", "this->save_wake_state_();", true, 2},
+                          Change{"::espn::wake_step(this->wake_, this->wake_state_", "this->save_wake_state_();", false, 1},
+                          Change{"::espn::wake_light(", "this->save_night_light_();", false, 1},
+                          Change{"::espn::night_boot_hand(this->night_boot_", "this->save_night_light_();", false, 1},
+                          Change{"::espn::night_boot_step(this->night_boot_", "this->save_night_light_();", false, 1}}) {
+    size_t found = 0;
+    for (size_t p = src.find(c.what); p != std::string::npos; p = src.find(c.what, p + 1)) {
+      if (src.compare(p, read_back.size(), read_back) == 0 || src[p + strlen(c.what)] == '=')  // or a ==
+        continue;
+      found++;
+      const size_t save = src.find(c.save, p);
+      const bool ok = c.next ? src.find_first_not_of(" \n", src.find(';', p) + 1) == save : save < src.find("\n}\n", p);
+      SCHECK(ok, "%s: a change (%s) isn't saved with %s", kSource, c.what, c.save);
+    }
+    SCHECK(found >= c.least, "the source scan found %zu of %zu changes (%s); update test_api.cpp", found, c.least,
+           c.what);
+  }
+  for (const char *save : {"rtc_save_skip(night_rtc, this->night_skip_until_)", "rtc_save_wake(wake_rtc, this->wake_state_)",
+                           "rtc_save_light(night_rtc, this->night_light_, this->night_boot_,"})
+    SCHECK(src.find(save) != std::string::npos, "%s has no %s", kSource, save);
+}
+
 // A remote button's team that isn't a favorite is read only while its button
 // is in use, so the waits for a gap between the favorites' reads skip it.
 // Counted, its read is due forever, and the weather, the kickoff forecast, the
@@ -756,6 +799,7 @@ int main() {
   test_setters_rebuild_state();
   test_timed_changes_leave_the_panel_off();
   test_schedule_writes_in_order();
+  test_kept_state_is_saved();
   test_button_team_leaves_gaps();
   test_gone_game_is_let_go();
   test_wifi_route();

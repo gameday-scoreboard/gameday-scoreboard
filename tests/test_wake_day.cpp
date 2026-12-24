@@ -7,11 +7,14 @@
 // awake, dark or asleep, and why. Build with `make` in tests/.
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <sstream>
 #include <string>
 #include <vector>
 
+#include "health.h"
+#include "kept_rtc.h"
 #include "leagues.h"
 #include "night.h"
 #include "showing.h"
@@ -1078,7 +1081,182 @@ static void test_reset_lights_setup() {
   }
 }
 
+// ---- Over the panel's own restart (kept_rtc.h) ----------------------------------
+
+// The RTC memory and what setup() reads out of it. The memory starts as a
+// power cut leaves it: random.
+struct Kept {
+  NightRtc night;
+  WakeRtc wake;
+  int64_t skip{0};
+  NightLight light;
+  NightBoot boot;
+  WakeState state;
+  bool wake_read{false};
+  bool dark{false};  // asleep_at_boot(): the light stays off
+
+  Kept() {
+    memset(&this->night, 0xA5, sizeof(this->night));
+    memset(&this->wake, 0xA5, sizeof(this->wake));
+  }
+  // on_boot, then setup()
+  void start(int reason) {
+    this->light = {};
+    this->boot = {};
+    this->state = {};
+    rtc_after_start(this->night, this->wake, reason);
+    this->dark = rtc_asleep(this->night, this->wake);
+    rtc_after_start(this->night, this->wake, reason);
+    this->skip = rtc_skip(this->night);
+    rtc_load_light(this->night, this->light, this->boot);
+    this->wake_read = rtc_load_wake(this->wake, this->state);
+  }
+};
+
+static void test_kept_over_restart() {
+  Kept k;
+  k.start(kResetPowerOn);
+  CHECK(!k.dark && k.skip == 0 && !k.light.off && k.boot.kept == NightKept::NONE && k.boot.taken_ms == 0 && !k.wake_read);
+  // Random memory with no power cut seen: the marks catch it
+  Kept noise;
+  noise.start(kResetSoftware);
+  CHECK(!noise.dark && noise.skip == 0 && !noise.light.off && noise.boot.kept == NightKept::NONE && !noise.wake_read);
+
+  // A night skipped until 7 AM, and a panel After the game turned off
+  const int64_t seven = 1798203600;
+  WakeState s;
+  s.woke_for = 1798160400;
+  s.ended_at = 1798171200;
+  s.linger_s = 1800;
+  s.was_live = false;
+  s.asleep = true;
+  s.held = true;
+  s.lit = true;
+  auto fill = [&](Kept &p) {
+    p.start(kResetPowerOn);
+    rtc_save_skip(p.night, seven);
+    rtc_save_wake(p.wake, s);
+  };
+  // The update, a crash, a watchdog, a brownout, a USB flash
+  for (int reason : {kResetSoftware, kResetPanic, kResetTaskWdt, kResetBrownout, kResetUsb}) {
+    Kept p;
+    fill(p);
+    for (int again = 0; again < 2; again++) {
+      p.start(reason);
+      CHECK(p.dark && p.skip == seven && p.wake_read);
+      CHECK(p.state.woke_for == s.woke_for && p.state.ended_at == s.ended_at && p.state.linger_s == 1800);
+      CHECK(!p.state.was_live && p.state.asleep && p.state.held && p.state.lit);
+    }
+  }
+  // A power cut too short to scramble the memory, and the reset button
+  for (int reason : {kResetPowerOn, kResetExternal}) {
+    Kept p;
+    fill(p);
+    rtc_save_light(p.night, NightLight{0, true}, NightBoot{}, true);
+    p.start(reason);
+    CHECK(!p.dark && p.skip == 0 && !p.light.off && p.boot.kept == NightKept::NONE && !p.wake_read && !p.state.asleep);
+    p.start(kResetSoftware);  // and nothing comes back at the restart after it
+    CHECK(!p.dark && p.skip == 0 && !p.wake_read);
+  }
+  // The night schedule is back on: no skip is kept
+  Kept back;
+  fill(back);
+  rtc_save_skip(back.night, 0);
+  back.start(kResetSoftware);
+  CHECK(back.skip == 0 && back.wake_read);
+}
+
+static void test_kept_night_light() {
+  struct Row {
+    const char *what;
+    NightLight light;
+    NightBoot boot;
+    bool night_off;
+    bool dark;       // at the next start
+    bool ours;       // the schedule lights it again
+    NightKept kept;
+    bool taken;
+  };
+  const Row rows[] = {
+      {"lit, by day or by night", {0, false}, {}, false, false, false, NightKept::NONE, false},
+      {"the schedule's", {0, true}, {}, true, true, true, NightKept::OURS, false},
+      {"switched off by hand in the night", {0, false}, {}, true, true, false, NightKept::THEIRS, false},
+      {"two restarts before the time is known", {0, false}, {NightKept::OURS, false, 0}, false, true, true,
+       NightKept::OURS, false},
+      {"and off by hand", {0, false}, {NightKept::THEIRS, false, 0}, false, true, false, NightKept::THEIRS, false},
+      {"switched on before the time is known", {0, false}, {NightKept::NONE, false, 5000}, false, false, false,
+       NightKept::NONE, true},
+  };
+  for (const Row &r : rows) {
+    Kept p;
+    p.start(kResetPowerOn);
+    rtc_save_light(p.night, r.light, r.boot, r.night_off);
+    p.start(kResetSoftware);
+    if (p.dark != r.dark || p.light.off != r.ours || p.boot.kept != r.kept || (p.boot.taken_ms != 0) != r.taken)
+      printf("%s: dark %d, ours %d, kept %d, taken %u\n", r.what, p.dark, p.light.off, (int) p.boot.kept,
+             (unsigned) p.boot.taken_ms);
+    CHECK(p.dark == r.dark);
+    CHECK(p.light.off == r.ours);
+    CHECK(p.boot.kept == r.kept);
+    CHECK((p.boot.taken_ms != 0) == r.taken);
+  }
+}
+
+// An update reads what the version before it left: the bytes as releases
+// wrote them, by hand.
+static void test_kept_from_older_firmware() {
+  uint8_t bytes[24] = {};
+  const int64_t woke_for = 1798160400;
+  memcpy(bytes, &woke_for, 8);
+  bytes[16] = 0x08, bytes[17] = 0x07;  // 1800 s
+  bytes[21] = bytes[22] = bytes[23] = 1;
+  struct Row {
+    uint32_t mark;
+    bool read, held, lit;
+  };
+  // "WAK1" had neither held nor lit, "WAK2" no lit: whatever was in those
+  // bytes is not an answer. "WAK4" is a version this one doesn't know.
+  const Row rows[] = {{0x57414B31, true, false, false},
+                      {0x57414B32, true, true, false},
+                      {0x57414B33, true, true, true},
+                      {0x57414B34, false, false, false}};
+  for (const Row &r : rows) {
+    Kept p;
+    p.start(kResetPowerOn);
+    p.wake.mark = r.mark;
+    memcpy(p.wake.state, bytes, sizeof(bytes));
+    p.start(kResetSoftware);
+    CHECK(p.wake_read == r.read && p.dark == r.read);
+    CHECK(p.state.asleep == r.read && p.state.held == r.held && p.state.lit == r.lit);
+    CHECK(p.state.woke_for == (r.read ? woke_for : 0) && p.state.linger_s == (r.read ? 1800u : 0u));
+  }
+  CHECK(sizeof(bytes) == sizeof(WakeState));
+}
+
+// Reset Wi-Fi and a factory reset light the panel for setup, and leave a
+// skipped night and a panel somebody switched on as they are.
+static void test_kept_forget_dark() {
+  Kept p;
+  p.start(kResetPowerOn);
+  WakeState s;
+  s.asleep = true;
+  rtc_save_wake(p.wake, s);
+  rtc_save_light(p.night, NightLight{0, true}, NightBoot{}, true);
+  rtc_save_skip(p.night, 1798203600);
+  rtc_forget_dark(p.night, p.wake);
+  p.start(kResetSoftware);
+  CHECK(!p.dark && !p.light.off && !p.state.asleep && p.skip == 1798203600);
+  rtc_save_light(p.night, NightLight{}, NightBoot{NightKept::NONE, false, 1}, false);
+  rtc_forget_dark(p.night, p.wake);
+  p.start(kResetSoftware);
+  CHECK(!p.dark && p.boot.taken_ms != 0);
+}
+
 int main() {
+  test_kept_over_restart();
+  test_kept_night_light();
+  test_kept_from_older_firmware();
+  test_kept_forget_dark();
   test_night_light();
   test_wake_light();
   test_night_wait_clock();

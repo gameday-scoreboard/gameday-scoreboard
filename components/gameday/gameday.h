@@ -79,6 +79,7 @@
 #include "scroll_speed.h"
 #include "health.h"
 #include "hook.h"
+#include "kept_rtc.h"
 #include "leaderboards.h"
 #include "line_score.h"
 #include "live_scan.h"
