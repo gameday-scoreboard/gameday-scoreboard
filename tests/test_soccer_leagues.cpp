@@ -129,7 +129,7 @@ static const std::vector<Case> kCases = {
      376, "SOU 3 BLK 2",
      "Full time | Goals SOU 15' Larin, 52' Matsuki, 68' Larin (P); BLK 11' Beyuku, 63' Cantwell | Red cards BLK 1 | "
      "W-D-L SOU 11-6-5, BLK 8-5-9",
-     0, ""},
+     306, "HUL 0 MID 0 73'"},
 #endif
 #if LEAGUE_WSL()
     {League::WSL, 24, "wsl", "soccer/eng.w.1", "WSL", 14, "uefa.wchampions",
@@ -172,7 +172,7 @@ static void test_league(const Case &c) {
     return;
   CHECK_EQ((int) c.league, c.number);
   CHECK_EQ(std::string(l->prefix), std::string(c.name));
-  CHECK_EQ(league_live_name(c.league), std::string(c.name));
+  CHECK_EQ(league_live_name(c.league), std::string(c.league == League::WSL ? "Women's Super League" : c.name));
   const std::string base = std::string("https://site.api.espn.com/apis/site/v2/sports/") + c.path;
   CHECK_EQ(team_url(c.league, c.club), base + "/teams/" + std::to_string(c.club));
   CHECK_EQ(event_url(c.league, c.next_game), base + "/scoreboard/" + c.next_game);

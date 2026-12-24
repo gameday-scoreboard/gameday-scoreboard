@@ -191,6 +191,7 @@ upcoming games:
 | `schedule_ligamx_caz_2025.json` | `.../soccer/mex.1/teams/218/schedule?season=2025`: a whole season, the Apertura and then the Clausura, each with its own playoffs (recorded 2026-12-24) |
 | `event_eflc_pre.json` | `soccer/eng.2` 401880073 SOU @ CHA, 12/26 (recorded 2026-12-24) |
 | `event_eflc_final.json` | `soccer/eng.2` 401880081 BLK @ SOU, FT 3-2, a penalty and a red card (12/19, recorded 2026-12-24) |
+| `event_eflc_live.json` | `soccer/eng.2` 401872576 MID @ HUL, the 2026 promotion final, 73', 0-0, cut from the web.archive.org copy of `.../soccer/eng.2/scoreboard` taken 2026-05-23 16:04 UTC, while it was played |
 | `event_eflc_leg2.json` | `soccer/eng.2` 401871355 HUL @ MIL, a promotion semifinal's second leg, 0-2 and 0-2 over both (5/11/2026, recorded 2026-12-24) |
 | `event_wsl_pre.json` | `soccer/eng.w.1` 401902837 BHA @ ARS, 1/10/2027 (recorded 2026-12-24) |
 | `event_wsl_final.json` | `soccer/eng.w.1` 401902839 EVE @ MNC, FT 5-1 (12/20, recorded 2026-12-24) |
