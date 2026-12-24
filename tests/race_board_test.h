@@ -299,7 +299,7 @@ static void test_replay(const RaceCase &rc) {
     F1Status st;
     CHECK(parse_f1_status_from(src, st));
     f1_apply_round(r, st, order(doc["order"]->d), &w, ms, ok_ms);
-    since = board_since(since, top_lap, had, r.lap, board_sum(r) != sum, ok_ms);
+    since = board_since(since, top_lap, had, r.lap, board_sum(r) != sum, ok_ms, ms);
     ok_ms = ms;
     CHECK_EQ((int) r.n, rc.cars);
     char lap[12];

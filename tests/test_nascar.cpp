@@ -196,20 +196,31 @@ static void test_races() {
   CHECK_EQ(f1_watch_every(wet, start + kBoardRaceS), kF1WatchMaxMs);
   wet.s[0].state = F1State::IN;
   CHECK_EQ(f1_active(wet, start + 25 * 3600), 0);
-  // ESPN's "post" for a race that was put off isn't a finish. One that is
-  // called off isn't there at all, and the next race is.
-  const std::string pre = "\"state\":\"pre\"";
+  // ESPN's "post" for a race that was put off isn't a finish, and the page
+  // doesn't come up for it. It is looked for the same way, and is on again
+  // when ESPN has it under way. One that is called off isn't there at all,
+  // and the next race is.
+  const std::string pre = "\"state\":\"pre\",\"name\":\"STATUS_SCHEDULED\"";
   const size_t at = doc.find(pre);
   CHECK(at != std::string::npos);
-  auto status = [&](const char *name) {
+  auto status = [&](const char *name, const char *state = "post") {
     std::string d = doc;
-    return d.replace(at, pre.size(), std::string("\"state\":\"post\",\"name\":\"") + name + "\"");
+    return d.replace(at, pre.size(), std::string("\"state\":\"") + state + "\",\"name\":\"" + name + "\"");
   };
-  wet = races(status("STATUS_POSTPONED"), start + 3600);
-  CHECK_STR(wet.s[0].name, "DAYTONA 500");
-  CHECK(wet.s[0].state == F1State::PRE && board_last_over(wet) == 0);
-  CHECK_EQ(f1_active(wet, start + 3600), 0);
-  CHECK_EQ(f1_watch_every(wet, start + 24 * 3600), kF1WeekendMs);
+  for (const char *state : {"pre", "post"})
+    for (const char *name : {"STATUS_POSTPONED", "STATUS_SUSPENDED"}) {
+      wet = races(status(name, state), start + 3600);
+      CHECK_STR(wet.s[0].name, "DAYTONA 500");
+      CHECK(wet.s[0].state == F1State::PRE && board_last_over(wet) == 0);
+      // Suspended and still "pre" is only a late start
+      const bool off = !strcmp(name, "STATUS_POSTPONED") || !strcmp(state, "post");
+      CHECK_EQ(f1_active(wet, start + 3600), off ? -1 : 0);
+      CHECK_EQ(f1_watch_every(wet, start + 24 * 3600), kF1WeekendMs);
+    }
+  wet = races(status("STATUS_IN_PROGRESS", "in"), start + 25 * 3600);
+  CHECK_EQ(f1_active(wet, start + 25 * 3600), 0);
+  // Its own status can say so minutes before the scoreboard is read again
+  wet = races(doc, start + 3600);
   F1Race grid;
   grid.state = F1State::POST;
   CHECK(board_put_off(wet.s[0], grid));
@@ -390,23 +401,28 @@ static void test_age() {
   board_age_text(t, sizeof(t), 0xFFFFFF00u, 0x0000EA60u);  // across millis() starting over
   CHECK_STR(t, "2 MIN AGO");
   uint16_t top = 0;
-  CHECK_EQ(board_since(500, top, 0, 141, true, 9000), 0u);  // first read
+  CHECK_EQ(board_since(500, top, 0, 141, true, 9000, 69000), 0u);  // first read
   CHECK_EQ((int) top, 141);
-  CHECK_EQ(board_since(0, top, 40, 141, false, 9000), 0u);
-  CHECK_EQ(board_since(0, top, 40, 150, true, 9000), 9000u);
-  CHECK_EQ(board_since(9000, top, 40, 150, false, 69000), 9000u);
+  CHECK_EQ(board_since(0, top, 40, 141, false, 9000, 69000), 0u);
+  CHECK_EQ(board_since(0, top, 40, 150, true, 9000, 69000), 9000u);
+  CHECK_EQ(board_since(9000, top, 40, 150, false, 69000, 129000), 9000u);
   // An old copy, then the same order as before it: lap 150 is no newer for
   // having been away
-  uint32_t since = board_since(9000, top, 40, 141, true, 909000);
+  uint32_t since = board_since(9000, top, 40, 141, true, 909000, 969000);
   CHECK_EQ(since, 0u);
-  since = board_since(since, top, 40, 150, true, 969000);
+  since = board_since(since, top, 40, 150, true, 969000, 1029000);
   CHECK_EQ(since, 0u);
   CHECK_EQ((int) top, 150);
   // An order that changed with the lap as it was could be an old copy too
-  CHECK_EQ(board_since(9000, top, 40, 150, true, 969000), 0u);
-  CHECK_EQ(board_since(0, top, 40, 151, true, 969000), 969000u);
-  CHECK_EQ(board_since(969000, top, 0, 3, true, 999000), 0u);  // the next race
-  CHECK_EQ(board_since(0, top, 40, 4, true, 999000), 999000u);
+  CHECK_EQ(board_since(9000, top, 40, 150, true, 969000, 1029000), 0u);
+  CHECK_EQ(board_since(0, top, 40, 151, true, 969000, 1029000), 969000u);
+  CHECK_EQ(board_since(969000, top, 0, 3, true, 999000, 1059000), 0u);  // the next race
+  CHECK_EQ(board_since(0, top, 40, 4, true, 999000, 1059000), 999000u);
+  // The first round in an hour, or since last night: no "20 HR AGO" on an
+  // order just in, and the next lap has an age again
+  CHECK_EQ(board_since(999000, top, 40, 5, true, 1000000, 1000000 + kBoardGapMs - 1), 1000000u);
+  CHECK_EQ(board_since(999000, top, 40, 6, true, 1000000, 1000000 + kBoardGapMs), 0u);
+  CHECK_EQ(board_since(0, top, 40, 7, true, 80000000, 80060000), 80000000u);
 
   // Its part of the state's ages, at its widest too: 57 characters more
   char buf[144 + 57 + 1];
