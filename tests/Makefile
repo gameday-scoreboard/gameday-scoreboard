@@ -615,7 +615,7 @@ build/test_boot_button: test_boot_button.cpp ../components/gameday/boot_button.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_boot_button.cpp -o $@ $(LDFLAGS)
 
-# The restart one minute into a Wi-Fi outage, and what holds it off.
+# The restart 90 seconds into a Wi-Fi outage, and what holds it off.
 build/test_offline_restart: test_offline_restart.cpp ../components/gameday/offline_restart.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_offline_restart.cpp -o $@ $(LDFLAGS)
