@@ -28,6 +28,7 @@
 #include "racing_big.h"
 #include "racing_page.h"
 #include "ufc.h"
+#include "ufc_column.h"
 #include "ufc_page.h"
 #include "ufc_result.h"
 #include "ufc_splash.h"
@@ -287,8 +288,11 @@ size_t wx_view_sum(const WxPageView &v, int w) {
   check_text(v.feels, "the weather page's feels like");
   check_text(v.words, "the weather page's words");
   check_text(v.line, "the weather page's line of facts");
-  // Every fact fits the line; a live game is held to its own row
-  const size_t max = v.fact == WxFact::LIVE ? (w >= 128 ? kWxRowWide : kWxRowNarrow) : wx_line_max(w);
+  // Every fact fits the line; a live game is held to its own row, and the
+  // high and low have a letter more on a 64 wide screen
+  const size_t max = v.fact == WxFact::LIVE   ? (w >= 128 ? kWxRowWide : kWxRowNarrow)
+                     : v.fact == WxFact::HILO ? wx_hilo_max(w)
+                                              : wx_line_max(w);
   if (wx_letters(v.line) > max) {
     fprintf(stderr, "weather line too long for %d wide: %s\n", w, v.line);
     abort();
@@ -626,6 +630,15 @@ size_t ufc_run(const UfcCard &card, bool card_ok, const UfcBoutInfo &info, bool 
         n += strlen(t);
       }
     }
+    // The 192x64 side column beside every bout, with a result for each
+    UfcMethods how;
+    for (uint8_t i = 0; card_ok && w == 64 && i < card.n; i++) {
+      UfcResult r;
+      r.bout = card.bout[i].id;
+      r.method = (UfcMethod) ((knobs + i) % ((unsigned) UfcMethod::OTHER + 1));
+      how.take(r);
+      ufc_column_draw(c, card, i, how);
+    }
     // The splash of every kind of result, on each of its screens
     for (uint8_t i = 0; card_ok && i < card.n; i++) {
       const UfcBout &b = card.bout[i];
@@ -757,6 +770,11 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
       forecast.day0 = days.day0 + (knobs & 3);
       wx_use_nws(forecast, days);
     }
+  }
+  {
+    ChunkSource s(data, size, chunk);
+    if (parse_nws_hour_from(s, now, hour))
+      hour_ok = true;
   }
   sink = sink + wx_run(place, place_ok, forecast, forecast_ok, hour, hour_ok, knobs, now);
 
