@@ -6858,6 +6858,21 @@ test("f1: Follow lists the weekend's drivers and keeps one that isn't listed", a
   await expectSet(request, { f1driver: "" });
 });
 
+test("f1: a panel that follows nobody and has read nothing lists the grid to pick from", async ({ page, request }) => {
+  await reset(request);
+  const s = await deviceState(request);
+  expect(s.f1driver).toBe("");
+  expect(s.f1.gp).toBe("");
+  await page.goto("/");
+  await tab(page, "teams");
+  const follow = page.locator("#f1Driver");
+  await expect(follow).toHaveValue("");
+  await expect(follow.locator("option")).toHaveCount(23);  // Nobody and the 22 drivers
+  await follow.selectOption("VER");
+  await expectSet(request, { f1driver: "VER" });
+  await expect.poll(async () => (await deviceState(request)).f1driver).toBe("VER");
+});
+
 test("f1: the status line says what the page is doing", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
