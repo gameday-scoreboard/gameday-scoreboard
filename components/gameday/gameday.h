@@ -2171,14 +2171,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::LeaguePrefs &leagues_{psram_object<::espn::LeaguePrefs>()};
   void load_leagues_();
   // A change to leagues_. The caller saves its old copy, where firmware
-  // before leagues_ saved it; write_prefs_ saves the new one after the rest.
+  // before leagues_ saved it; write_prefs_ saves the new one when it is needed.
   void change_leagues_(const ::espn::LeaguePrefs &to);
   void save_old_live_();
   void save_old_lists_();
-  // Writes what was saved to flash, leagues_ too when it changed.
+  // Writes what was saved to flash, leagues_ too when its change is marked.
   void write_prefs_();
   bool leagues_changed_{false};
-  bool leagues_mark_{false};  // that change needs the mark (league_prefs_mark)
+  bool leagues_mark_{false};  // that change has a league past 15 (league_prefs_mark)
   // The playing playlist's sports, 0 when Favorite teams plays its teams as
   // ever (playlists.h sport_list_playing). Not 0: the panel runs Live games
   // over them, and the playlist's own teams take over.

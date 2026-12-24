@@ -1075,17 +1075,17 @@ void GamedayComponent::load_leagues_() {
   const bool old_lists =
       this->pref13_.load(&old) && old.names == ::espn::list_names_sum(this->prefs9_.name, this->prefs9_.count);
   this->league_pref_ = global_preferences->make_preference<::espn::LeaguePrefs>(fnv1_hash("gameday_leagues_v1"));
-  const bool had = this->league_pref_.load(&this->leagues_);
-  if (!had)
-    this->leagues_ = ::espn::LeaguePrefs{};  // the first start with it: from the old copies
-  const ::espn::LeaguePrefs was = this->leagues_;
-  ::espn::league_prefs_load(this->leagues_, this->prefs7_.live_mask, old_lists ? old.leagues : nullptr,
-                            this->prefs9_.name, this->prefs9_.count);
-  if (had && memcmp(&was, &this->leagues_, sizeof(was)) == 0)
+  if (!this->league_pref_.load(&this->leagues_))
+    this->leagues_ = ::espn::LeaguePrefs{};
+  const bool save =
+      ::espn::league_prefs_load(this->leagues_, this->prefs7_.live_mask, old_lists ? old.leagues : nullptr,
+                                this->prefs9_.name, this->prefs9_.count);
+  this->prefs7_.live_mask = (uint16_t) this->leagues_.live;
+  if (!save)
     return;
   // Now: left queued, these would go to flash ahead of the playlists of a
   // change made before the next write.
-  this->leagues_changed_ = true;
+  this->leagues_changed_ = this->leagues_mark_ = true;
   this->write_prefs_();
 }
 
@@ -1109,10 +1109,6 @@ void GamedayComponent::save_old_lists_() {
 }
 
 void GamedayComponent::write_prefs_() {
-  if (!this->leagues_changed_) {
-    global_preferences->sync();
-    return;
-  }
   // sync() writes in the order each setting was first saved, and saving one
   // again keeps its place. Read in ESPHome 2026.12.2; look again when the
   // version changes.
@@ -1120,18 +1116,21 @@ void GamedayComponent::write_prefs_() {
     this->leagues_.pending = 1;
     this->league_pref_.save(&this->leagues_);
     this->league_pref_.sync();  // this one alone, ahead of the rest
+    this->save_old_live_();
+    this->save_old_lists_();
+    this->leagues_.pending = 0;
+    this->league_pref_.save(&this->leagues_);
   }
-  this->save_old_live_();
-  this->save_old_lists_();
-  this->leagues_.pending = 0;
-  this->league_pref_.save(&this->leagues_);
-  const bool ok = global_preferences->sync();
-  this->leagues_changed_ = this->leagues_mark_ = !ok;
-  if (ok)
+  if (global_preferences->sync()) {
+    this->leagues_changed_ = this->leagues_mark_ = false;
+    return;
+  }
+  if (!this->leagues_changed_)
     return;
   // sync() doesn't say which write failed. If it was an old copy, the next
-  // start would take it for a pick made on older firmware, so the new one is
-  // marked. The next write tries all of them again.
+  // start would read the picks before this change from it, so the new one is
+  // saved marked. The next write tries all of them again.
+  this->leagues_mark_ = true;
   this->leagues_.pending = 1;
   this->league_pref_.save(&this->leagues_);
   this->league_pref_.sync();
@@ -1239,8 +1238,7 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
     p.mask[n] = ::espn::list_mask(lists[n].teams, favs);
   }
   ::espn::league_prefs_name(leagues, p.name, p.count);
-  const bool leagues_moved = memcmp(&leagues, &this->leagues_, sizeof(leagues)) != 0;
-  if (leagues_moved)
+  if (memcmp(&leagues, &this->leagues_, sizeof(leagues)) != 0)
     this->change_leagues_(leagues);
   // The playlist being played stays chosen by its name; with that name gone
   // it is every favorite. keep (list= in the same request, as a rename sends
@@ -1267,8 +1265,7 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   this->pref10_.save(&this->prefs10_);
   this->prefs12_ = p12;
   this->pref12_.save(&this->prefs12_);
-  if (leagues_moved)
-    this->save_old_lists_();
+  this->save_old_lists_();
   this->sync_prefs_();
   ESP_LOGI(TAG, "Playlists: %u", (unsigned) p.count);
   this->publish_playlist_select_();

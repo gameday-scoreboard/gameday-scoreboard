@@ -5,17 +5,23 @@
 // live_mask and Prefs13 in gameday.h), and those copies are still written on
 // every change, so a panel that goes back to it keeps its picks.
 //
-// Two copies can disagree for two reasons, told apart by `pending`:
+// With no league past 15 picked, the old copies hold everything: a save writes
+// them alone, as that firmware does, and a start reads them alone. This copy
+// is first written when such a league is picked, not on the first start, since
+// one more write in every save holds the main loop longer. It is written again
+// with every change that has one before or after it (league_prefs_mark), so it
+// also learns that the last one went. From then on it stays behind, unread.
+//
+// With one picked, the copies can disagree for two reasons, told apart by
+// `pending`:
 // - Older firmware ran and the owner changed a pick there. The last firmware
 //   that knew a league decides it: leagues 0 to 15 as the old copy says, the
 //   later ones, which older firmware can't show or change, as this one says.
-// - The power went partway through a save. This copy is written last, so until
-//   then the old copies decide and a cut leaves what older firmware's own order
-//   of writes leaves. They can't say a league past 15, so a change with one
-//   before or after it (league_prefs_mark) writes this copy first as well,
-//   marked pending, and it wins. The playlists themselves are written after
-//   it. A cut between those two brings back one the edit dropped with its
-//   leagues 0 to 15, but without its own later ones. That loss is accepted.
+// - The power went partway through a save. This copy goes first, marked
+//   pending, and wins until it is written again without the mark, after the
+//   old ones. The playlists themselves are written in between. A cut before
+//   them brings back one the edit dropped with its leagues 0 to 15, but
+//   without its own later ones. That loss is accepted.
 // Pure, no ESPHome includes, so the host tests cover it.
 #pragma once
 
@@ -74,8 +80,8 @@ inline void league_prefs_name(LeaguePrefs &p, ListNames names, uint8_t count) {
 
 constexpr LeagueMask kOldLeagues = 0xFFFF;  // the leagues the old copies have a bit for
 
-// Whether the change from before to after is saved pending first: a league the
-// old copies can't hold is in either of them.
+// Whether the change from before to after needs this copy: a league the old
+// ones can't hold is in either of them.
 inline bool league_prefs_mark(const LeaguePrefs &before, const LeaguePrefs &after) {
   LeagueMask all = before.live | after.live;
   for (uint8_t n = 0; n < kListMax; n++)
@@ -84,12 +90,15 @@ inline bool league_prefs_mark(const LeaguePrefs &before, const LeaguePrefs &afte
 }
 
 // p as setup() uses it, from both saved copies. p is all zero when there was
-// none to load: the first start after the update. old_lists is nullptr when
-// the old copy of the playlists' sports is missing or belongs to other
-// playlists (list_names_sum). names and count are the playlists now.
-inline void league_prefs_load(LeaguePrefs &p, uint16_t old_live, const uint16_t *old_lists, ListNames names,
+// none to load. old_lists is nullptr when the old copy of the playlists'
+// sports is missing or belongs to other playlists (list_names_sum). names and
+// count are the playlists now. True when p has to be saved, marked.
+inline bool league_prefs_load(LeaguePrefs &p, uint16_t old_live, const uint16_t *old_lists, ListNames names,
                               uint8_t count) {
+  const LeaguePrefs saved = p;
   const bool cut = p.pending != 0;
+  if (!cut && !league_prefs_mark(p, p))
+    p = LeaguePrefs{};
   old_live = (uint16_t) live_mask_games(old_live);
   // None picked any more is "Leagues follow your favorites", which clears
   // every pick here too.
@@ -107,6 +116,7 @@ inline void league_prefs_load(LeaguePrefs &p, uint16_t old_live, const uint16_t 
       p.lists[n] = (p.lists[n] & ~kOldLeagues) | old_lists[n];
   }
   p.pending = 0;
+  return (cut || league_prefs_mark(saved, p)) && memcmp(&saved, &p, sizeof(p)) != 0;
 }
 
 }  // namespace espn
