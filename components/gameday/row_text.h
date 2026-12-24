@@ -289,8 +289,7 @@ inline void fill_row_lines(RowLines &r, const GameSnapshot &g, const RowOptions 
   if (g.sport == Sport::LACROSSE) {
     char forms[3][kLacrosseRowMax];
     lacrosse_row_forms(g, forms);
-    if (RowLine *l = r.put(forms[0], forms[1], forms[2], 4))
-      l->rgb = 0xAAAAAA;
+    r.put(forms[0], forms[1], forms[2], 4);
     return;
   }
 #endif
