@@ -27,7 +27,7 @@ The components in `components/` are:
 - `improv_ble`: Bluetooth Wi-Fi setup for the Game Day app.
 - `saved_networks`: the up to five Wi-Fi networks the panel remembers.
 - `crash_report`: keeps the report of the last crash, watchdog or power dip restart in flash, read back from `/gameday/crash`.
-- `storage`: the storage area on the Waveshare board, where features keep their files, in a folder each (see [the Waveshare board's flash layout](/diy/boards/#flash-layout-and-storage)).
+- `storage_area`: the storage area on the Waveshare board, where features keep their files, in a folder each (see [the Waveshare board's flash layout](/diy/boards/#flash-layout-and-storage)).
 
 `gameday-common.yaml` also pulls in [lvgl-page-manager](https://github.com/pavlov-net/lvgl-page-manager) and the theme and clock packages from [hub75-studio](https://github.com/pavlov-net/hub75-studio), each pinned to a commit so a build always gets the same thing, and, for the Effects page, [esphome-wled-fx](https://github.com/bharvey88/esphome-wled-fx) at a fixed version.
 

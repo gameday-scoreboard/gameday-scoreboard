@@ -828,7 +828,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // While held, LVGL draws the picture, the effect's loop is parked, Showing
   // stays Effects and the effect playlist's clock stops; at the end the
   // playlist's next effect is due as much later as the picture was up.
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
   bool show_now_up() const;
 #else
   bool show_now_up() const { return false; }
@@ -1346,7 +1346,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // owner's pictures in the storage area's media folder, on a board whose
   // flash map has one. Made in PSRAM at setup when the area is there, else
   // null; it has its own lock.
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
   MediaStore *media_{nullptr};
   // The library on the board (media_card.cpp): the picture card's turns
   // between games, and Show now on LVGL's top layer over any page. Made in

@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "health.h"
 #include "league_switches.h"
 #include "miniz.h"
 #include "racing_board.h"
@@ -266,6 +267,46 @@ static void test_races() {
     CHECK_EQ(f1_active(dark, end), ago <= kBoardSawEndMs ? 0 : -1);
   }
 
+  // The Daytona 500 rained out before its start. The page goes down four hours
+  // after it, and the scoreboard is still read every ten minutes for two days,
+  // so Monday's start isn't missed; then only for the race a week off.
+  const int64_t start = w.s[0].start;
+  F1Weekend wet = races(doc, day);
+  for (int64_t t = start + 5 * 3600; t < start + kBoardRaceS; t += 3600) {
+    CHECK_EQ(f1_active(wet, t), -1);
+    CHECK_EQ(f1_watch_every(wet, t), kF1WeekendMs);
+  }
+  CHECK_EQ(f1_watch_every(wet, start + kBoardRaceS), kF1WatchMaxMs);
+  wet.s[0].state = F1State::IN;
+  CHECK_EQ(f1_active(wet, start + 25 * 3600), 0);
+  // ESPN's "post" for a race that was put off isn't a finish. One that is
+  // called off isn't there at all, and the next race is.
+  const std::string pre = "\"state\":\"pre\"";
+  const size_t at = doc.find(pre);
+  CHECK(at != std::string::npos);
+  auto status = [&](const char *name) {
+    std::string d = doc;
+    return d.replace(at, pre.size(), std::string("\"state\":\"post\",\"name\":\"") + name + "\"");
+  };
+  wet = races(status("STATUS_POSTPONED"), start + 3600);
+  CHECK_STR(wet.s[0].name, "DAYTONA 500");
+  CHECK(wet.s[0].state == F1State::PRE && board_last_over(wet) == 0);
+  CHECK_EQ(f1_active(wet, start + 3600), 0);
+  CHECK_EQ(f1_watch_every(wet, start + 24 * 3600), kF1WeekendMs);
+  F1Race grid;
+  grid.state = F1State::POST;
+  CHECK(board_put_off(wet.s[0], grid));
+  grid.state = F1State::PRE;
+  CHECK(!board_put_off(wet.s[0], grid));
+  wet = races(status("STATUS_CANCELED"), start + 3600);
+  CHECK_EQ((int) wet.ns, (int) w.ns - 1);
+  CHECK_STR(wet.s[0].name, "ATLANTA");
+  CHECK_EQ(f1_active(wet, start + 3600), -1);
+  wet = races(status("STATUS_FINAL"), start + 3600);
+  CHECK(wet.s[0].state == F1State::POST);
+  grid.state = F1State::POST;
+  CHECK(!board_put_off(wet.s[0], grid));
+
   // Not a scoreboard, and one with no race
   for (const char *bad : {"", "{}", "[]", "{\"events\":5}", "{\"events\":[{\"id\":\"1\""}) {
     const std::string b = bad;
@@ -347,6 +388,20 @@ static void test_points() {
   CHECK(board_points_old(w, w.s[0].comp) && !board_points_old(w, w.s[1].comp));
   std::swap(w.s[0], w.s[1]);  // by its start, not its place in the read
   CHECK(board_points_old(w, w.s[1].comp) && !board_points_old(w, w.s[0].comp));
+
+  // The race's own status can say it is over a minute before the scoreboard
+  // does, with last week's race out of the read: last week's points wait
+  w = races(slurp("fixtures/nascar/races_daytona_day.json"), utc("2027-02-21T19:00Z"));
+  w.s[0].state = F1State::IN;
+  F1Race r;
+  r.comp = w.s[0].comp;
+  r.state = F1State::POST;
+  auto shown = [&](RacingId read_for) { return board_points_shown(w, read_for, true, f1_over(w, 0, r, 1000)); };
+  CHECK(!board_points_old(w, 7) && !shown(7));
+  w.s[0].state = F1State::POST;
+  CHECK(!shown(7) && shown(w.s[0].comp));
+  w.s[0].state = F1State::PRE;  // between races they are the latest there are
+  CHECK(board_points_shown(w, 7, false, false));
 }
 
 // The driver followed, the Live games chip and the Scoreboard's turn.
@@ -436,12 +491,16 @@ static void test_age() {
   CHECK_EQ(board_since(969000, top, 0, 3, true, 999000), 0u);  // the next race
   CHECK_EQ(board_since(0, top, 40, 4, true, 999000), 999000u);
 
-  // Its part of the state's ages, at its widest too
-  char part[64];
-  CHECK_EQ(board_ages_json(part, sizeof(part), "nascar", INT32_MIN, INT32_MIN), 57);
-  board_ages_json(part, sizeof(part), "nascar", 12, -1);
+  // Its part of the state's ages, at its widest too: 57 characters more
+  char buf[144 + 57 + 1];
+  CHECK_EQ(ages_json(buf, sizeof(buf), INT32_MIN, UINT32_MAX, INT32_MIN, UINT32_MAX, INT32_MIN, INT32_MIN), 144);
+  board_ages_add(buf, sizeof(buf), "nascar", INT32_MIN, INT32_MIN);
+  CHECK_EQ((int) strlen(buf), 144 + 57);
   JsonDocument ages;
-  CHECK(!deserializeJson(ages, "{\"ufc_read_s\":45" + std::string(part) + "}"));
+  CHECK(!deserializeJson(ages, (const char *) buf) && ages["nascar_moved_s"] == INT32_MIN);
+  ages_json(buf, sizeof(buf), 1, 2, 3, 4, 5, 45);
+  board_ages_add(buf, sizeof(buf), "nascar", 12, -1);
+  CHECK(!deserializeJson(ages, (const char *) buf));
   CHECK(ages["ufc_read_s"] == 45 && ages["nascar_read_s"] == 12 && ages["nascar_moved_s"] == -1);
 
   // A race that was over before the panel came on is over at its first round

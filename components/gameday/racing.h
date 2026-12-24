@@ -115,6 +115,7 @@ struct RacingSeries {
   uint32_t round_ms;  // a round of reads starts this long after the last began
   uint32_t stale_ms;  // a round older than this isn't drawn as live
   int64_t result_s;   // a session's result stays up until this long after its start
+  int64_t late_s{4 * 3600};  // one still "pre" this long after its listed start won't run then
 };
 inline constexpr RacingSeries kF1Series{"f1", "F1", true, true, kF1RoundMs, kF1StaleMs, 2 * 3600 + kF1AfterS};
 
@@ -1232,7 +1233,7 @@ inline uint32_t f1_watch_every(const F1Weekend &w, int64_t now) {
     const F1Session &x = w.s[i];
     if (x.state == F1State::IN)
       return every;
-    if (x.state != F1State::PRE || x.start == 0 || now - x.start >= 4 * 3600)
+    if (x.state != F1State::PRE || x.start == 0 || now - x.start >= w.series->late_s)
       continue;  // over, no time, or one ESPN never moved past "pre"
     if (x.start - now < kF1WatchDayS)
       return every;
@@ -1265,9 +1266,10 @@ inline bool f1_over(const F1Weekend &w, int s, const F1Race &r, uint32_t round_o
          r.state == F1State::POST && (r.picked || !w.series->gaps) && round_ok_ms != 0;
 }
 
-// How long after one round starts the next is due.
+// How long after one round starts the next is due. An order without gaps can
+// still move after ESPN calls the race over, so its rounds don't slow down.
 inline uint32_t f1_round_every(bool over, const RacingSeries &series = kF1Series) {
-  return over ? kF1OverMs : series.round_ms;
+  return over && series.gaps ? kF1OverMs : series.round_ms;
 }
 
 // The round's statistics reads that worked, a bit each.
