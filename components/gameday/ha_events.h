@@ -62,7 +62,7 @@ struct HaEvent {
   std::string play;  // a score: "touchdown", "field_goal", "run", "goal"...; "final" for a final
   int points{0};     // a score: the points between two reads
   int team_score{0}, opponent_score{0};
-  std::string sport;   // "football", "baseball", "basketball", "hockey", "soccer", "volleyball"
+  std::string sport;   // "football", "baseball", "basketball", "hockey", "soccer", "volleyball", "lacrosse"
   std::string result;  // a final: "win", "loss" or "draw" for team
   std::string winner;  // a final: the winner's abbreviation, "" on a draw
   // A lead change: "took_lead" from a tie, "lead_change" from the other side,

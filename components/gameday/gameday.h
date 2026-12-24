@@ -302,7 +302,8 @@ class GamedaySelect : public select::Select, public Component {
 //                                    beta=0/1 (follow the beta channel; release builds only)
 //                                    lists=Name=nfl:6,nba:6;Name2=... (every playlist, playlists.h)
 //                                    list=0-16 (the playlist Favorite teams plays, 0 = every favorite)
-//                                    sport=football|baseball|basketball|hockey|soccer|volleyball|none (a sport row)
+//                                    sport=football|baseball|basketball|hockey|soccer|volleyball|lacrosse|none
+//                                    (a sport row; lacrosse in a build with its leagues)
 //                                    a playlist's teams may carry its options as @ tokens (playlists.h ListOpt)
 //                                    fxlists=Name=Matrix|Party|128|128|15,...,@shuffle;Name2=... (every
 //                                    effect playlist, fx_playlists.h) fxlist=0-4 (play one, 0 stops)

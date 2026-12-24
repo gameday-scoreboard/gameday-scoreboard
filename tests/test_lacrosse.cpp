@@ -21,6 +21,7 @@
 #include "ha_events.h"
 #include "lacrosse.h"
 #include "line_score.h"
+#include "offseason.h"
 #include "recap.h"
 #include "row_text.h"
 #include "score_log.h"
@@ -299,6 +300,12 @@ static void test_nll_team_and_season() {
   CHECK_EQ((int) r.losses, 2);
   CHECK_EQ(season_record(r, Sport::LACROSSE, ""), std::string("0-2"));
   CHECK_EQ(season_record(r, Sport::LACROSSE, "0-1"), std::string("0-1"));  // ESPN's own: no playoff game in it
+
+  // Oshawa's next game after its opener was 22 days off: still the season.
+  const int64_t horizon = season_horizon(Sport::LACROSSE), day = 24 * 3600;
+  CHECK(!off_season(GameState::PRE, s.kickoff_epoch, s.kickoff_epoch - 22 * day, horizon));
+  CHECK(off_season(GameState::PRE, s.kickoff_epoch, s.kickoff_epoch - 32 * day, horizon));
+  CHECK(off_season(GameState::POST, s.kickoff_epoch, s.kickoff_epoch + 32 * day, horizon));
   CHECK(!r.next.empty());
   CHECK_EQ(r.next.empty() ? std::string() : std::string(r.next[0].opp), std::string("TOR"));
   std::vector<Upcoming> up;
@@ -338,7 +345,8 @@ static void test_nll_finals() {
   CHECK_EQ(ha_status_text(g, ""), std::string("Final | BUF 9, HFX 10"));
   CHECK(leaders_stage(g) == LeadersStage::NONE);
   GameLeaders gl;
-  CHECK(parse_summary_str(slurp("summary_nll_ot.json"), Sport::LACROSSE, kBuffalo, "401931364", LeadersStage::FINAL, gl));
+  const std::string summary = slurp("summary_nll_ot.json");
+  CHECK(parse_summary_str(summary, Sport::LACROSSE, kBuffalo, "401931364", LeadersStage::FINAL, gl));
   CHECK(!gl.any());
 
   // LV 15, ROC 14 the day before.
