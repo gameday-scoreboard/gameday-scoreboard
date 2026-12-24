@@ -506,15 +506,14 @@ script:
           // A side with no team yet (just after a team change) shows no logo.
           // A side with no logo to fetch (a team ESPN has no logo for, or the
           // demo build's made-up teams) shows its abbreviation in the logo's
-          // place, in its team color on black (badge.h, badge_text).
+          // place, in its team color on black (badge.h, badge_text). The
+          // letters are set for every side: gd_show_logos shows them when a
+          // logo can't be loaded.
           auto slot = [](lv_obj_t *img, lv_obj_t *box, lv_obj_t *lbl, const std::string &abbr, bool badge,
                          uint32_t rgb) {
             if (abbr.empty() || badge) lv_obj_set_hidden(img, true);
             else lv_obj_set_hidden(img, false);
-            if (abbr.empty() || !badge) {
-              lv_obj_set_hidden(box, true);
-              return;
-            }
+            lv_obj_set_hidden(box, abbr.empty() || !badge);
             lv_obj_set_style_text_color(lbl, lv_color_hex(rgb), 0);
             // In the big board's 64 px slot an abbreviation of up to four
             // letters takes the 32 px font, the size of the score under it.
@@ -523,7 +522,6 @@ script:
             const char *cur = lv_label_get_text(lbl);
             if (cur == nullptr || abbr != cur)
               lv_label_set_text(lbl, abbr.c_str());
-            lv_obj_set_hidden(box, false);
           };
           slot(id(gd_team_logo_img), id(gd_team_badge), id(gd_team_badge_lbl), team_abbr, team_badge,
                (uint32_t) team_badge_rgb);

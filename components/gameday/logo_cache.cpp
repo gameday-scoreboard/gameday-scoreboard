@@ -251,6 +251,8 @@ void LogoCache::run_() {
         job->state = State::FAILED;
         job->failed_ms = millis();
         ::espn::logo_failed(job->fails, job->wait_ms, throttled, retry_after_ms, random_uint32(), missing);
+        if (job->fails == 1)
+          this->missed_ = true;
         wait_ms = job->wait_ms;
       }
     }
@@ -370,6 +372,8 @@ bool LogoCache::loop() {
       job->state = State::FAILED;
       job->failed_ms = millis();
       ::espn::logo_failed(job->fails, job->wait_ms, false, 0, random_uint32());
+      if (job->fails == 1)
+        this->missed_ = true;
     }
   }
 }

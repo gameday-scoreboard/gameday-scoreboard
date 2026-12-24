@@ -68,6 +68,7 @@ static void test_download_decode_drops_the_decoder() {
   CHECK(c.waiting(url(1)));
   run_task(c);
   CHECK(c.loop());
+  CHECK(!c.take_missed());  // it came at once
   CHECK(c.get(url(1)) != nullptr);
   CHECK(!c.waiting(url(1)));
   // The picture is in; nothing holds a decoder for it.
@@ -107,17 +108,29 @@ static void test_missing() {
   CHECK(!c.missing(url(1)));  // never asked for
   c.get(url(1), true);
   CHECK(!c.missing(url(1)));  // on its way
+  CHECK(!c.take_missed());
   run_task(c);
   tick(c, 10);
   CHECK(c.missing(url(1)));
+  CHECK(c.take_missed());   // the board is told once
+  CHECK(!c.take_missed());
   // Past the first wait, 5 min at most for a 404, it is asked for again
   fake_clock::now_ms += 300000;
   CHECK(c.get(url(1), true) == nullptr);
   CHECK(c.waiting(url(1)));
   CHECK(c.missing(url(1)));
-  http.replies[url(1)] = {200, "PNG face"};
+  // It fails again: nothing new for the board
   run_task(c);
   tick(c, 10);
+  CHECK(c.missing(url(1)) && !c.waiting(url(1)));
+  CHECK(!c.take_missed());
+  fake_clock::now_ms += 3600000;
+  c.get(url(1), true);
+  http.replies[url(1)] = {200, "PNG face"};
+  run_task(c);
+  fake_clock::now_ms += 10;
+  CHECK(c.loop());  // it came: the board is told
+  CHECK(!c.take_missed());
   CHECK(!c.missing(url(1)));
   CHECK(c.get(url(1), true) != nullptr);
 }
@@ -153,6 +166,7 @@ static void test_bad_png_fails_and_frees() {
   CHECK(!c.loop());
   CHECK(c.get(url(1)) == nullptr);
   CHECK(!c.waiting(url(1)));  // failed is not on its way
+  CHECK(c.missing(url(1)) && c.take_missed());
   CHECK(runtime_image::fake_decoder::live == 0);
 }
 
@@ -471,6 +485,7 @@ static void test_missing_dark_logo_uses_the_plain_one() {
     c.get(dark);
     run_task(c);
     CHECK(c.loop());
+    CHECK(!c.take_missed() && !c.missing(dark));
     CHECK(c.get(dark) != nullptr);
     CHECK(http.asked.size() == 2 && http.asked[0] == dark && http.asked[1] == plain);
     run_task(c);
