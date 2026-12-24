@@ -187,6 +187,19 @@ NBA (preseason) and WNBA (semifinals), recorded 2026-10-07 from
 | `team_nba_ind.json` | `.../basketball/nba/teams/11` (next event is the game in progress) |
 | `team_wnba_ny.json` | `.../basketball/wnba/teams/9` (next event is the game in progress) |
 
+The G League, recorded 2026-12-24 from `.../basketball/nba-development/`, with
+no game live that day:
+
+| File | Source |
+| --- | --- |
+| `event_gleague_pre.json` | `scoreboard/401914719`, MCC @ NOB on 12/27, whose logo has an address of its own (`/guid/`) |
+| `event_gleague_ot_final.json` | `scoreboard/401914690` RCITY @ SAN, Final/OT 123-119 (12/12): tied at 115, so the first to 122 won; Rip City has no color |
+| `event_gleague_finals.json` | `scoreboard/401867657` GBO @ STO, "G League Finals - Game 2" (4/10/26), series 2-0 |
+| `day_gleague_20261213.json` | `scoreboard?dates=20261213`, seven finals, two "Final/OT" |
+| `team_gleague_val.json` | `teams/129713`, Valley, no color; its next game is 12/27 at MXC |
+| `schedule_gleague_gbo_2026_post.json` | `teams/9/schedule?season=2026&seasontype=3`: Greensboro's five playoff wins, "East 1st Round" to "G League Finals - Game 2" |
+| `summary_gleague_ot.json` | `summary?event=401914690`, its leaders and box score |
+
 Men's college basketball, recorded 2026-10-07 between seasons from
 `.../basketball/mens-college-basketball/scoreboard/<event id>`. ESPN serves a
 past game only in its final state, so there is no live college fixture:

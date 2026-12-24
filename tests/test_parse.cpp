@@ -4073,6 +4073,157 @@ static void test_nba_urls() {
   CHECK(wnba >= 13);
 }
 
+// The G League on the NBA's board (fixtures/README.md). No game was live
+// while these were recorded, so the overtime below is by hand: the recorded
+// final put back in play with the clock ESPN's own play list has, counting
+// down from 99 minutes.
+#if LEAGUE_GLEAGUE()
+constexpr uint32_t kRipCity = 128019, kValley = 129713, kSwarm = 9;
+
+static GameSnapshot gleague_overtime(const char *clock, int away, int home) {
+  JsonDocument doc;
+  CHECK(!deserializeJson(doc, slurp("fixtures/event_gleague_ot_final.json")));
+  JsonObject status = doc["status"];
+  status["displayClock"] = clock;
+  status["type"]["name"] = "STATUS_IN_PROGRESS";
+  status["type"]["state"] = "in";
+  status["type"]["completed"] = false;
+  status["type"]["shortDetail"] = std::string(clock) + " - OT";
+  JsonArray sides = doc["competitions"][0]["competitors"];
+  for (JsonObject c : sides) {
+    const int score = c["homeAway"] == "home" ? home : away;
+    c["score"] = std::to_string(score);
+    c["linescores"][4]["value"] = score - 115;
+    c.remove("winner");
+  }
+  std::string json;
+  serializeJson(doc, json);
+  GameSnapshot g;
+  CHECK(parse_event_str(json, Sport::BASKETBALL, kRipCity, g, "401914690"));
+  return g;
+}
+
+static void test_gleague() {
+  const std::string base = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba-development";
+  CHECK_EQ(team_url(League::GLEAGUE, kRipCity), base + "/teams/128019");
+  CHECK_EQ(event_url(League::GLEAGUE, "401914690"), base + "/scoreboard/401914690");
+  const LeagueInfo *l = league_by_key("gleague");
+  CHECK(l != nullptr && l->league == League::GLEAGUE && l->sport == Sport::BASKETBALL && !l->season_list);
+  CHECK_EQ((int) League::GLEAGUE, 30);  // saved on panels: never renumbered
+  CHECK_EQ(league_live_name(League::GLEAGUE), std::string("G League"));
+  CHECK_EQ(std::string(recap_league_word((uint8_t) League::GLEAGUE)), std::string("G League"));
+
+  // The 31 clubs of 2026-27, by the league's own short codes: four letters
+  // fit beside a logo, and ESPN has "RCITY" and "VALLEY".
+  int clubs = 0;
+  for (size_t i = 0; i < kTeamCount; i++) {
+    const Team &t = kTeams[i];
+    if (t.league != League::GLEAGUE)
+      continue;
+    clubs++;
+    CHECK(strlen(t.abbr) <= 4);
+    CHECK(strstr(t.name, "Ignite") == nullptr && strstr(t.name, "United") == nullptr);
+    if (t.espn_id == kRipCity)
+      CHECK_EQ(std::string(t.abbr) + " " + team_option(t), std::string("RCR G League: Rip City Remix"));
+    if (t.espn_id == kValley)
+      CHECK_EQ(std::string(t.abbr), std::string("VAL"));
+  }
+  CHECK_EQ(clubs, 31);
+
+  // Logos: most sit under /scoreboard/, two have an address of their own, and
+  // Rip City's is with the plain ones. All of them come at 64 by 64.
+  const std::string logos = "https://a.espncdn.com/combiner/i?img=/i/teamlogos/nba-development/500-dark/";
+  CHECK_EQ(team_logo_url(League::GLEAGUE, kSwarm, "GBO"), logos + "scoreboard/gbo.png&w=64&h=64");
+  CHECK_EQ(team_logo_url(League::GLEAGUE, kValley, "VAL"), logos + "scoreboard/valley.png&w=64&h=64");
+  CHECK_EQ(team_logo_url(League::GLEAGUE, kRipCity, "RCR"), logos + "rcity.png&w=64&h=64");
+  CHECK_EQ(team_logo_url(League::GLEAGUE, 22, "CVL"),
+           std::string("https://a.espncdn.com/combiner/i?img=/guid/ed81f2d5-eaa5-343d-5b76-c685a731f733/logos/"
+                       "default-dark.png&w=64&h=64"));
+
+  // The next game, MCC at NOB on 12/27, and a club with no color.
+  GameSnapshot pre = hoops_event("fixtures/event_gleague_pre.json", 7);
+  CHECK(pre.state == GameState::PRE && pre.team_home);
+  CHECK_EQ(pre.team_logo, team_logo_url(League::GLEAGUE, 7, "NOB"));
+  CHECK_EQ(pre.nba.ot_played, -1);
+  Schedule s;
+  CHECK(parse_team_str(slurp("fixtures/team_gleague_val.json"), s));
+  CHECK_EQ(s.kickoff_epoch, parse_iso8601_z("2026-12-27T22:00Z"));
+  CHECK_EQ(s.opp_abbr, std::string("MXC"));
+  CHECK_EQ(s.team_color, std::string(""));
+  CHECK_EQ(s.team_record, std::string("2-0"));
+
+  // RCR 123, SAN 119 on 12/12, tied at 115 after regulation: the first to
+  // 122 won it.
+  TickerOptions o;
+  GameSnapshot f = hoops_event("fixtures/event_gleague_ot_final.json", kRipCity);
+  CHECK(f.state == GameState::POST && f.team_winner && !f.team_home);
+  CHECK_EQ(f.team_abbr, std::string("RCR"));
+  CHECK_EQ(f.team_logo, team_logo_url(League::GLEAGUE, kRipCity, "RCR"));
+  CHECK_EQ(f.team_color, std::string(""));  // the board draws the default white
+  CHECK_EQ(f.period, 5);
+  CHECK_EQ(clock_text(f), std::string("Final/OT"));
+  // ESPN sent "0-0" for both, as for every game of the Tip-Off Tournament.
+  CHECK(f.team_record.empty() && f.opp_record.empty());
+  CHECK_EQ(status_text(f, o, ""), std::string("Final/OT"));
+  CHECK_EQ(f.nba.ot_played, -1);
+
+  // Nor on a day's finals, seven of them.
+  LiveList live;
+  FinalList day;
+  std::string body = slurp("fixtures/day_gleague_20261213.json");
+  CHECK(parse_live_games(body, live, nullptr, &day));
+  CHECK_EQ(day.size(), (size_t) 7);
+  for (const auto &g : day)
+    CHECK(g.away_record.empty() && g.home_record.empty());
+  // Maine kept a "1-0" all through it. The NBA's Play-In, the same season
+  // type, keeps its records.
+  JsonDocument stray;
+  CHECK(!deserializeJson(stray, slurp("fixtures/event_gleague_ot_final.json")));
+  stray["competitions"][0]["competitors"][0]["records"][0]["summary"] = "1-0";
+  stray["competitions"][0]["competitors"][1]["records"][0]["summary"] = "44-38";
+  body.clear();
+  serializeJson(stray, body);
+  GameSnapshot kept;
+  CHECK(parse_event_str(body, Sport::BASKETBALL, kRipCity, kept, "401914690"));
+  CHECK_EQ(kept.team_record + kept.opp_record, std::string("44-38"));
+
+  // In that overtime there is no clock, only the score to reach.
+  for (const char *clock : {"1:36:29", "96:29"}) {
+    GameSnapshot g = gleague_overtime(clock, 119, 117);
+    CHECK_EQ(g.nba.ot_played, 151);
+    CHECK(g.team_record.empty() && g.opp_record.empty());
+    CHECK_EQ(clock_text(g), std::string("OT to 122"));
+    CHECK(g.display_clock.empty());
+    CHECK(status_text(g, o, "").find(":29") == std::string::npos);
+    CHECK_EQ(status_text(g, o, "").substr(0, 9), std::string("OT to 122"));
+    CHECK(in_action(g, League::GLEAGUE));
+  }
+  CHECK_EQ(gleague_overtime("1:39:00", 115, 115).nba.ot_played, 0);
+  // A made-up clock past any overtime doesn't wrap.
+  CHECK_EQ(gleague_overtime("0:00", 119, 117).nba.ot_played, 999);
+  CHECK_EQ(gleague_overtime("99999:59:59", 119, 117).nba.ot_played, 0);
+
+  // ESPN's names for its December tournament and its playoffs.
+  for (const char *name : {"Winter Showcase - Championship", "Tip-Off Tournament", "East 1st Round"})
+    CHECK_EQ(short_game_name(name), std::string(name));
+
+  // The 2026 finals: Greensboro won the second game and the series.
+  GameSnapshot w = hoops_event("fixtures/event_gleague_finals.json", kSwarm);
+  CHECK_EQ(w.game_name, std::string("G League Finals - Game 2"));
+  CHECK_EQ(w.nba.series, std::string("GBO wins series 2-0"));
+  CHECK_EQ(basketball_series(w), std::string("GBO lead 2-0"));
+  SeasonRead r;
+  CHECK(parse_season_str(slurp("fixtures/schedule_gleague_gbo_2026_post.json"), kSwarm, r));
+  CHECK(r.post && r.post_won);
+  CHECK_EQ(std::string(r.round), std::string("G League Finals"));
+
+  GameLeaders gl;
+  CHECK(parse_summary_str(slurp("fixtures/summary_gleague_ot.json"), Sport::BASKETBALL, kRipCity, "401914690",
+                          LeadersStage::FINAL, gl));
+  CHECK(gl.valid && gl.any());
+}
+#endif
+
 static void test_nba_team() {
   Schedule s;
   CHECK(parse_team_str(slurp("fixtures/team_nba_ind.json"), s));
@@ -6981,6 +7132,11 @@ static void test_league_days() {
       {League::NWSL, "fixtures/day_nwsl_20261108.json", "2026-11-08T17:00Z",
        "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.nwsl/scoreboard?dates=20261108", 2, 15363,
        20907},  // SEA; KC
+#endif
+#if LEAGUE_GLEAGUE()
+      {League::GLEAGUE, "fixtures/day_gleague_20261213.json", "2026-12-13T17:00Z",
+       "https://site.api.espn.com/apis/site/v2/sports/basketball/nba-development/scoreboard?dates=20261213", 7, 129713,
+       128019},  // VAL; RCR
 #endif
       {League::MCHK, "fixtures/day_mchk_20261205.json", "2026-12-05T17:00Z",
        "https://site.api.espn.com/apis/site/v2/sports/hockey/mens-college-hockey/scoreboard?dates=20261205", 27, 225,
@@ -12565,6 +12721,29 @@ static bool story_says(const Story &st, const GameSnapshot &g, const char *text)
   return false;
 }
 
+#if LEAGUE_GLEAGUE()
+// An overtime with no clock (test_gleague): the rows tell its runs and
+// droughts and never say how long is left or when a basket was.
+static void test_story_no_clock() {
+  Story st;
+  uint32_t ms = 1000;
+  auto read = [&](const char *clock, int away, int home) {
+    GameSnapshot g = gleague_overtime(clock, away, home);
+    st.read(g, ms += 11000);
+    for (int i = 0; i < st.count(g); i++)
+      CHECK(strstr(st.line(i).text, " left") == nullptr && strstr(st.line(i).detail, "since") == nullptr);
+    return g;
+  };
+  read("1:39:00", 115, 115);
+  read("1:38:50", 115, 117);
+  read("1:38:20", 117, 117);
+  read("1:37:50", 119, 117);
+  GameSnapshot g = read("1:36:50", 121, 117);
+  CHECK(story_says(st, g, "USA on a 6-0 run"));
+  CHECK(story_says(st, g, "FAMU scoreless 2:00"));
+}
+#endif
+
 static void test_story() {
   auto read = [](Story &st, int p, const char *clock, int us, int them, uint32_t ms) {
     GameSnapshot g = story_read(p, clock, us, them);
@@ -14195,6 +14374,11 @@ static void test_logo_url_matches_game() {
 #if LEAGUE_NWSL()
       {League::NWSL, Sport::SOCCER, "fixtures/event_nwsl_final.json", 20907},
 #endif
+#if LEAGUE_GLEAGUE()
+      {League::GLEAGUE, Sport::BASKETBALL, "fixtures/event_gleague_ot_final.json", 128019},
+      {League::GLEAGUE, Sport::BASKETBALL, "fixtures/event_gleague_finals.json", 9},
+      {League::GLEAGUE, Sport::BASKETBALL, "fixtures/event_gleague_pre.json", 7},
+#endif
   };
   for (const auto &c : cases) {
     GameSnapshot s;
@@ -14992,6 +15176,10 @@ int main() {
   test_pregame_extras();
   test_nhl_splash();
   test_nba_urls();
+#if LEAGUE_GLEAGUE()
+  test_gleague();
+  test_story_no_clock();
+#endif
   test_nba_team();
   test_nba_live();
   test_wnba_live();
