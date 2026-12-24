@@ -3521,7 +3521,7 @@ void GamedayComponent::loop() {
     this->clock_check_ = true;
     return;
   }
-  if ((int32_t) (millis() - this->next_fetch_ms_) < 0)
+  if (!::espn::board_read_due(millis(), this->next_fetch_ms_))
     return;
   if (!network::is_connected() || !this->clock_set_()) {
     this->wait_for_clock_();
