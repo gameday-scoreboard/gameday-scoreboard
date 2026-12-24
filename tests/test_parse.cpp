@@ -8101,8 +8101,33 @@ static void test_update_nudge() {
   t.dark = true;
   CHECK(!update_nudge_on(t, d));
   CHECK_EQ(d.day, 0);
-  // It starts the first time it may show and runs an hour.
+  // So does a page with no ticker: After the game's, or a golf round's.
   t.dark = false;
+  t.covered = true;
+  CHECK(!update_nudge_on(t, d));
+  CHECK_EQ(d.day, 0);
+  {
+    // Game days only: off from the last final, on at 6:45 for a 7 PM game.
+    // It says so for the 15 minutes before the game, and not under it.
+    UpdateNudgeInputs g = in;
+    UpdateNudgeDay day;
+    g.dark = true;
+    for (int s = 0; s < 105 * 60; s += 10) {
+      g.now = in.now + s;
+      CHECK(!update_nudge_on(g, day));
+    }
+    CHECK_EQ(day.day, 0);
+    g.hour = 18;
+    g.dark = false;
+    g.now = in.now + 105 * 60;
+    CHECK(update_nudge_on(g, day));
+    g.now += 14 * 60;
+    CHECK(update_nudge_on(g, day));
+    g.live = true;
+    CHECK(!update_nudge_on(g, day));
+  }
+  // It starts the first time it may show and runs an hour.
+  t.covered = false;
   t.now = in.now + 600;
   CHECK(update_nudge_on(t, d));
   CHECK_EQ(d.day, in.today);
@@ -8114,6 +8139,10 @@ static void test_update_nudge() {
   CHECK(!update_nudge_on(t, d));
   CHECK_EQ(d.since, in.now + 600);
   t.live = false;
+  t.covered = true;  // and another page
+  CHECK(!update_nudge_on(t, d));
+  CHECK_EQ(d.since, in.now + 600);
+  t.covered = false;
   CHECK(update_nudge_on(t, d));
   t.now = in.now + 600 + kUpdateNudgeS - 1;
   CHECK(update_nudge_on(t, d));
