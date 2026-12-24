@@ -26,7 +26,6 @@
 #include "panel_text.h"
 #include "racing_big.h"
 #include "reply_end.h"
-#include "sport_rows.h"
 #include "timezones.h"
 #include "timezones_parsed.h"
 
@@ -899,7 +898,7 @@ void GamedayComponent::set_favorite_(uint8_t slot, uint8_t league, uint32_t id) 
   this->favorites_changed_(first_pick, live_before);
 }
 
-void GamedayComponent::set_favorites_(const std::vector<std::pair<uint8_t, uint32_t>> &list) {
+void GamedayComponent::set_favorites_(const std::vector<std::pair<uint8_t, uint32_t>> &list, bool restore) {
   std::vector<League> live_before = this->live_leagues_();
   std::vector<::espn::TeamRef> before = this->fav_refs_all_();
   bool any = false;
@@ -910,7 +909,7 @@ void GamedayComponent::set_favorites_(const std::vector<std::pair<uint8_t, uint3
   }
   this->pref3_.save(&this->prefs3_);
   this->pref7_.save(&this->prefs7_);
-  this->remap_lists_(before);
+  this->remap_lists_(before, restore);
   bool first_pick = any && this->mark_setup_done_();
   this->sync_prefs_();
   ESP_LOGI(TAG, "Favorites: %u team(s)", (unsigned) list.size());
@@ -986,10 +985,9 @@ std::vector<::espn::TeamRef> GamedayComponent::fav_refs_all_() const {
   return out;
 }
 
-void GamedayComponent::remap_lists_(const std::vector<::espn::TeamRef> &before) {
+void GamedayComponent::remap_lists_(const std::vector<::espn::TeamRef> &before, bool restore) {
   std::vector<::espn::TeamRef> after = this->fav_refs_all_();
-  // The button-only marks move with their teams, and go with them.
-  uint16_t solo = ::espn::remap_mask(this->prefs11_.solo, before, after);
+  uint16_t solo = ::espn::solo_after_favs(this->prefs11_.solo, before, after, restore);
   if (solo != this->prefs11_.solo) {
     this->prefs11_.solo = solo;
     this->pref11_.save(&this->prefs11_);
@@ -1157,7 +1155,7 @@ void GamedayComponent::schedule_tick_() {
     } else {
       ESP_LOGI(TAG, "Schedule: over, back to %s",
                back.tourney != 0 ? ::espn::kTourneys[back.tourney - 1].name
-               : back.sport != 0 ? ::espn::sport_row_name(back.sport)
+               : back.sport != 0 ? ::espn::kSportRowNames[back.sport - 1]
                : back.list == 0  ? "every favorite"
                                  : this->list_name_(back.list).c_str());
       this->play_list_(back.list, back.sport, false, back.tourney, t.owner_pick);
@@ -1288,14 +1286,14 @@ void GamedayComponent::play_list_(uint8_t n, uint8_t row, bool announce, uint8_t
     this->sync_prefs_();
     ESP_LOGI(TAG, "Playlist: %s",
              ti != nullptr ? ti->name
-             : row != 0    ? ::espn::sport_row_name(row)
+             : row != 0    ? ::espn::kSportRowNames[row - 1]
              : n == 0      ? "every favorite"
                            : this->list_name_(n).c_str());
   }
   this->publish_playlist_select_();
   if (announce)  // in the playlist's color and icon, if it has them
     this->say(ti != nullptr ? std::string(ti->name)
-              : row != 0    ? ::espn::sport_row_name(row)
+              : row != 0    ? ::espn::kSportRowNames[row - 1]
               : n == 0      ? "All favorites"
                             : this->list_name_(n),
               3, this->list_mark_(n));
@@ -1340,7 +1338,7 @@ void GamedayComponent::save_playing_(uint8_t n, uint8_t row, uint8_t tourney) {
   this->sync_prefs_();
   ESP_LOGI(TAG, "Playlist: %s",
            tourney != 0 ? ::espn::kTourneys[tourney - 1].name
-           : row != 0   ? ::espn::sport_row_name(row)
+           : row != 0   ? ::espn::kSportRowNames[row - 1]
            : n == 0     ? "every favorite"
                         : this->list_name_(n).c_str());
   this->publish_playlist_select_();
@@ -1417,7 +1415,7 @@ void GamedayComponent::select_playlist(const std::string &option) {
   }
   uint8_t rows = this->sport_rows_();
   for (uint8_t row = 1; row <= ::espn::kSportCount; row++)
-    if (::espn::sport_row_has(rows, row) && option == ::espn::sport_row_name(row)) {
+    if (::espn::sport_row_has(rows, row) && option == ::espn::kSportRowNames[row - 1]) {
       this->set_sport_row_(row, false);
       return;
     }
@@ -1428,7 +1426,7 @@ void GamedayComponent::select_playlist(const std::string &option) {
       return;
     }
   for (uint8_t n = 1; n <= this->prefs9_.count; n++)
-    if (this->list_name_(n) == option) {
+    if (::espn::list_is_option(this->list_name_(n), option)) {
       this->set_active_list_(n, false);
       return;
     }
@@ -1454,7 +1452,7 @@ void GamedayComponent::publish_playlist_select_() {
     if (::espn::sport_row_has(rows, row)) {
       if (row == playing)
         current = this->playlist_options_.size();
-      this->playlist_options_.push_back(::espn::sport_row_name(row));
+      this->playlist_options_.push_back(::espn::kSportRowNames[row - 1]);
     }
   // The tournament rows on offer now (tourney.h), after the sport rows.
   const uint8_t trows = this->tourney_rows_();
@@ -1466,7 +1464,7 @@ void GamedayComponent::publish_playlist_select_() {
     }
   size_t first_list = this->playlist_options_.size();
   for (uint8_t n = 1; n <= this->prefs9_.count; n++)
-    this->playlist_options_.push_back(this->list_name_(n));
+    this->playlist_options_.push_back(::espn::list_option_name(this->list_name_(n), rows, trows));
   if (playing == 0 && this->prefs9_.active != 0)
     current = first_list + this->prefs9_.active - 1;
   FixedVector<const char *> options;
@@ -2270,7 +2268,7 @@ void GamedayComponent::remote_number(uint8_t n) {
         return;
       break;
     case ::espn::RemoteKind::SPORT:
-      ESP_LOGI(TAG, "Remote button %u: %s", (unsigned) n, ::espn::sport_row_name(a.sport_row));
+      ESP_LOGI(TAG, "Remote button %u: %s", (unsigned) n, ::espn::kSportRowNames[a.sport_row - 1]);
       this->set_sport_row_(a.sport_row, true);
       break;
     case ::espn::RemoteKind::LIST:
@@ -5111,7 +5109,10 @@ void GamedayComponent::update_nudge_tick_() {
   in.today = ::espn::auto_update_day(now.year, now.day_of_year);
   in.now = (int64_t) now.timestamp;
   in.live = this->followed_game_live_();
-  in.dark = this->night_now_ == ::espn::Night::DARK;
+  in.dark = this->screen_dark() || this->night_now_ == ::espn::Night::DARK;
+  // A page picked under Showing or put up by After the game, two or four
+  // games, or a race, a golf round or a fight card.
+  in.covered = this->showing_now_() != ::espn::Showing::BOARD || this->sport_page_() != ::espn::SportUp::NONE;
   int64_t shown = this->nudge_day_.since;
   bool on = ::espn::update_nudge_on(in, this->nudge_day_) && !this->demo_playing_();
   bool important = out && ::espn::update_important(u->update_info.summary);
@@ -14126,7 +14127,7 @@ uint32_t GamedayComponent::walk_sample_() {
   return r.plan.duration_ms;
 }
 
-void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool announce) {
+void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool announce, bool restore) {
   this->begin_batch_();  // the keys below share one flash write and one state build
   bool dirty = false;
   // The message card's keys are saved together, once.
@@ -14234,7 +14235,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         std::vector<std::pair<uint8_t, uint32_t>> list;
         for (const auto &t : op.teams)
           list.emplace_back(t.league, t.id);
-        this->set_favorites_(list);
+        this->set_favorites_(list, restore);
         this->put_fav_names_(op.teams, op.names);
         break;
       }
@@ -14724,7 +14725,7 @@ void GamedayComponent::apply_settings_(const ::espn::SettingsImport &in) {
   // Scroll Speed included, so a panel unplugged right after "Restored" keeps it.
   // One state build too, so no reader gets a half-restored document.
   this->begin_batch_();
-  this->apply_ops_(in.ops);
+  this->apply_ops_(in.ops, false, in.backup);
   // A restored pick lets go of a schedule's playlist, as on a new panel: the
   // next tick starts the hours again and goes back to the restored pick when
   // they end. Left on, the schedule takes the restored pick for one made

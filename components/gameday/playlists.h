@@ -20,6 +20,7 @@
 #include "league_mask.h"
 #include "message.h"
 #include "set_request.h"
+#include "tourney.h"
 
 namespace espn {
 
@@ -509,7 +510,14 @@ inline bool list_has(uint16_t mask, bool chosen, size_t i) {
 // are leagues.h's kSportKeys). "All ..." beside All favorites, so an owner's
 // own playlist named Football never shares a name with one.
 constexpr const char *kSportRowNames[kSportCount] = {"All football", "All baseball", "All basketball", "All hockey",
-                                                     "All soccer",   "All volleyball", "All golf"};
+                                                     "All soccer",   "All volleyball", "All golf",
+#if SPORT_LACROSSE()
+                                                     "All lacrosse"
+#endif
+};
+// A list that is short ends in nullptr, which the comparisons below would read.
+static_assert(kSportRowNames[kSportCount - 1] != nullptr, "a name per Sport");
+static_assert(kSportCount <= 8, "sport_bit and sport_rows have a bit per Sport in a uint8_t");
 
 // The bit of a favorite's sport (bit s = Sport s), 0 for a league byte this
 // firmware doesn't know and for a leaderboard sport, which has no games to
@@ -527,6 +535,27 @@ inline uint8_t sport_rows(uint8_t sports) { return (sports & (sports - 1)) != 0 
 // Is row (1 + Sport) one of these rows?
 inline bool sport_row_has(uint8_t rows, uint8_t row) {
   return row >= 1 && row <= kSportCount && ((rows >> (row - 1)) & 1u) != 0;
+}
+
+// A playlist's name in Home Assistant's Playlist select, given the sport and
+// tournament rows it offers now, a bit each. One the owner named like a row
+// above the playlists ("All favorites", "Bowl season") gets a word after it:
+// with two the same, picking it played the row. While that row isn't on offer
+// the playlist keeps its own name, which automations already use.
+inline std::string list_option_name(const std::string &name, uint8_t sport_rows, uint8_t tourney_rows) {
+  bool row = name == "All favorites";
+  for (uint8_t r = 1; r <= kSportCount; r++)
+    row = row || (sport_row_has(sport_rows, r) && name == kSportRowNames[r - 1]);
+  for (uint8_t t = 0; t < kTourneyCount; t++)
+    row = row || (((tourney_rows >> t) & 1u) != 0 && name == kTourneys[t].name);
+  return row ? name + " playlist" : name;
+}
+
+// Is option this playlist's? By either name, whichever the select lists now:
+// ESPHome drops a pick that isn't listed. Only a row's name has a second one, at
+// 17 bytes or more too long to be another playlist's own (kListNameMax).
+inline bool list_is_option(const std::string &name, const std::string &option) {
+  return name == option || list_option_name(name, 0xFF, 0xFF) == option;
 }
 
 // What played before a schedule: a playlist, a sport row or a tournament row
@@ -739,6 +768,18 @@ inline std::vector<TeamRef> sport_list_teams(uint16_t mask, const std::vector<Te
     if (((mask >> i) & 1u) && fav_counts(favs, solo, i))
       out.push_back(favs[i]);
   return out;
+}
+
+// The button-only marks after the favorites changed from before to after: each
+// mark moves with its team, and goes with it. A backup's list (restore) names
+// only full favorites and leaves a button-only team's place empty
+// (settings_doc.h), so no mark from before stays on it: the remote buttons
+// restored after the list bring their own teams back. A mark left on would
+// take the team out of the favorites with the first button set to something
+// else (solo_unused).
+inline uint16_t solo_after_favs(uint16_t solo, const std::vector<TeamRef> &before, const std::vector<TeamRef> &after,
+                                bool restore) {
+  return restore ? 0 : remap_mask(solo, before, after);
 }
 
 // Where a button-only team goes: the first empty place after the last team,

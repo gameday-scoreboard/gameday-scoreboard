@@ -406,6 +406,7 @@ inline std::string fav_score_banner(const GameSnapshot &prev, const GameSnapshot
       break;
 #endif
     case Sport::BASKETBALL:
+    case Sport::GOLF:
       break;
   }
   if (word.empty())
