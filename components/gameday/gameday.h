@@ -1034,7 +1034,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The state document; sched_backup, when given, gets the sched_backup_ built with it.
   PsString current_state_json_(uint32_t *sched_backup = nullptr);
   // The "health" object, read live on each GET /gameday/state (HTTP task).
-  std::string health_json_();
+  // This, wifi_json_ and ages_json_ append to the reply, in PSRAM.
+  void health_json_(PsString &out);
   ::espn::Restart start_reason_{::espn::Restart::NONE};
   bool boot_clock_noted_{false};  // boot_log_clock() ran
   // guard.h. heat_, power_log_ and power_dip_ are main loop only; the HTTP
@@ -1317,6 +1318,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     std::string record;  // the team read's, for a schedule of the playoffs alone
   };
   std::vector<SeasonTeam> season_teams_() const;
+  bool season_any_() const;  // season_teams_() has one, without building the list
   SeasonEntry *season_entry_(League league, uint32_t id, bool add = false);
   uint32_t season_pos_{0};  // the team the next turn starts from
   bool season_read_due_{false};
@@ -1423,10 +1425,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Wi-Fi history (wifi_history.h): sampled and fed link changes on the main
   // loop, read as the "wifi" object of GET /gameday/state on the HTTP task.
   void wifi_tick_();
-  std::string wifi_json_();
+  void wifi_json_(PsString &out);
   // Seconds since the weather and plane reads, and the flights wait left,
   // worked out per request because the cached state document goes stale
-  std::string ages_json_() const;
+  void ages_json_(PsString &out) const;
   ::espn::WifiHistory wifi_hist_;
   std::mutex wifi_mutex_;
   uint32_t wifi_sample_ms_{0};
@@ -2381,8 +2383,15 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_remote_(uint8_t button, const ::espn::RemoteTarget &t);
   // keepfav: a button-only team becomes a full favorite.
   void keep_favorite_(uint8_t league, uint32_t id);
+  // What the buttons' targets are looked up in, each list built only when a
+  // button is set to something in it.
+  struct RemoteNames {
+    std::vector<::espn::TeamRef> favs;
+    std::vector<std::string> lists, fx_lists;
+  };
+  RemoteNames remote_names_() const;
   // What button n does now (playlists.h remote_resolve).
-  ::espn::RemoteAction remote_action_(uint8_t button) const;
+  ::espn::RemoteAction remote_action_(uint8_t button, const RemoteNames &names) const;
   // Ask pages/wizmote.yaml to put Showing on a page (remote_page()). For the
   // Scoreboard this also ends After the game's clock or Smart board until
   // the next game's final (wake.h WakeState held).
@@ -3309,7 +3318,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     std::vector<Schedule> comps;  // soccer: reads per competition, as Job::comps
     int comp_next{-1};            // the cup read due next, -1 when none
     int64_t action_epoch{0};  // the last poll that found the game at its action, 0 = none
-    uint32_t side_ms{0};      // the last poll while another favorite had the board
+    uint32_t side_ms{0};      // the last poll while another favorite had the board, or look at its start
     uint8_t side_fails{0};    // those polls failed in a row (poll_timing.h, side_poll_wait_ms)
     uint8_t poll_fails{0};    // this game's polls failed in a row, with the board or without it
     bool gone{false};         // ESPN didn't serve this game and the team was read again for it, once
@@ -3376,6 +3385,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // poll of their own for the action, the score banner and a delayed start.
   // -1 when none is due.
   int fav_side_due_(uint32_t now, int64_t now_epoch) const;
+  int fav_look_due_(uint32_t now, int64_t now_epoch) const;  // a game not started, due a look at its start
   bool fav_released_(const FavEntry &e, uint32_t now, int64_t now_epoch) const;
   // Its team read is due. released: count it as missing its next game.
   bool fav_team_due_(const FavEntry &e, uint32_t now, bool released) const;
@@ -3386,6 +3396,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void rebuild_favorites_(bool keep_cards);
   ::espn::FavRules fav_rules_() const;
   std::vector<::espn::FavGame> fav_games_() const;
+  const ::espn::LeagueInfo *season_league_(const FavEntry &e) const;  // null for one the season cards leave out
   ::espn::FavGame fav_game_(const FavEntry &e, int64_t now) const;
   // The other side of e's game is a favorite too.
   bool fav_rival_(const FavEntry &e) const;
