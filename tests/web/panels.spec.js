@@ -282,6 +282,7 @@ test("a second panel brings up Team up's offer: on at both, a touchdown to see, 
   expect(net[KITCHEN].me.teamup).toBe("off");
   expect(await state()).toMatchObject({ teamup: "off", teamask: false });
   await page.reload();
+  await stopClock(page);
   await expect(page.locator("#pansPill")).toHaveText("2 panels");
   await expect(offer(page)).toBeHidden();
 });

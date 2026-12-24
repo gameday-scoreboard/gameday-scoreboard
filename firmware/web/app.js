@@ -7721,6 +7721,7 @@ const homeColleges = (state) => {
     segs.forEach((paint) => paint());
     drawHome();
     drawRows();
+    if (finding) freshFind();
   };
 
   const renderData = () => {
