@@ -136,6 +136,9 @@ void GamedayComponent::sport_put_(::espn::SportUp was) {
   if (up == was)
     return;
   ESP_LOGI(TAG, "Scoreboard: %s up, in place of %s", ::espn::sport_up_word(up), ::espn::sport_up_word(was));
+  // The state's gamespage; F1, golf and UFC rebuild it as their own page goes up or down
+  if (up == ::espn::SportUp::GAMES || was == ::espn::SportUp::GAMES)
+    this->rebuild_state_(&this->last_fields_);
   // The UFC page and two or four games share a canvas: a frame at once, so
   // neither comes up on the other's last one
   if (up == ::espn::SportUp::GAMES)

@@ -276,6 +276,7 @@
     "livesp": "string",
     "games": "int",
     "gameslook": "int",
+    "gamespage": "bool",
     "live_only": "string",
     "locked": "bool",
     "lockon": "int",

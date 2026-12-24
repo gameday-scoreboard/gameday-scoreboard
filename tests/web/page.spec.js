@@ -4916,6 +4916,38 @@ test("the board shows the panel's own screen on a page other than the Scoreboard
   await expect(page.locator("#tA")).toBeVisible();
 });
 
+// Golf, F1, UFC and two or four games come up with Showing on the Scoreboard,
+// so the page it names says nothing of them.
+for (const [up, words] of [["golf", "Showing golf"], ["f1", "Showing F1"], ["ufc", "Showing UFC"], ["games", "Showing your games"]]) {
+  test(`the board shows the panel's own screen while the Scoreboard has ${up} up`, async ({ page, request }) => {
+    await reset(request, { mode: 4, game: { s: "NOT_FOUND", l: "nfl" }, next: [] });
+    await request.post("/_sportup?s=" + up);
+    await page.goto("/");
+    const mirror = page.locator("#mirror");
+    await expect(mirror).toBeVisible();
+    await expect(page.locator("#mirrorTag")).toHaveText("Live from your panel");
+    await expect(page.locator("#msg")).toBeHidden();
+    await expect(page.locator("#tA")).toBeHidden();
+    // Showing is still on the Scoreboard, so its mode buttons stay
+    await expectPage(page, "Scoreboard");
+    await expect(page.locator("#modes")).toBeVisible();
+    await expect(page.locator("#sportsFold")).toBeHidden();
+    // The board's own turn: the game card is back
+    await request.post("/_sportup?s=");
+    await page.reload();
+    await expect(page.locator("#msg")).toHaveText("None of your favorites has a game coming up");
+    await expect(mirror).toBeHidden();
+    await expect(page.locator("#tA")).toBeVisible();
+    // Until the panel's first picture, and on firmware that sends none, it is named
+    await reset(request, { mode: 4, game: { s: "NOT_FOUND", l: "nfl" }, next: [] }, ["screen"]);
+    await request.post("/_sportup?s=" + up);
+    await page.reload();
+    await expect(page.locator("#pageView")).toHaveText(words);
+    await expect(page.locator("#msg")).toBeHidden();
+    await expect(mirror).toBeHidden();
+  });
+}
+
 test("the board says the panel's screen is off in place of its last picture while it is dark", async ({ page, request }) => {
   await reset(request, { mode: 5, game: { s: "NOT_FOUND", l: "nfl" }, next: [] });
   await page.goto("/");

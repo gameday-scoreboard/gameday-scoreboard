@@ -1780,8 +1780,9 @@ const homeColleges = (state) => {
   // the Smart board's rows on that page, and the page's name on any other.
   // Before the entity arrives (or on the Scoreboard) it draws the game.
   // ---- the panel's screen, live (GET /gameday/screen, screen_mirror.h) ----
-  // While a page other than the Scoreboard is up, the board shows the panel's
-  // own pixels, read twice a second while this tab is in view. The answer is
+  // While a page other than the Scoreboard is up, or the Scoreboard has golf,
+  // a race, a fight or two to four games on it (sportUp), the board shows the
+  // panel's own pixels, read twice a second while this tab is in view. The answer is
   // RGB565, little-endian, X-Frame-Size "WxH"; ?seq= with the last
   // X-Frame-Seq gets 204 when nothing changed. Firmware from before the
   // route answers 404, and the board keeps the page's name. Effects is drawn
@@ -1913,24 +1914,32 @@ const homeColleges = (state) => {
 
   // How the fold line under Showing names a page other than the Scoreboard.
   const PAGE_UP = { Clock: "the clock", Effects: "an effect", "Smart board": "the Smart board" };
+  // What the Scoreboard has up in place of its own board (sport_up.cpp), in
+  // the words after "Showing", or "" for the board.
+  const sportUp = () => {
+    const on = (k) => !!(S && S[k] && S[k].on);
+    return on("f1") ? "F1" : on("golfpage") ? "golf" : on("ufc") ? "UFC" : S && S.gamespage ? "your games" : "";
+  };
   const renderPage = () => {
     const page = entValue("Select Page");
     const away = !!page && page !== "Scoreboard";
+    const sport = page === "Scoreboard" ? sportUp() : "";
+    const live = away || !!sport;  // the panel's screen isn't the game this board draws
     const on = page === "Smart board";
     const fx = page === "Effects";
-    mirrorWant(away && !fx);
+    mirrorWant(live && !fx);
     // Up next, the mode buttons and their bars are about the Scoreboard: on
     // another page they fold into one line with the way back.
     $("#sportsHome").hidden = away;
     $("#sportsFold").hidden = !away;
     $("#sportsFoldText").textContent = away ? "Your teams and Live games wait down here while " + (PAGE_UP[page] || page) + " is up." : "";
-    $("#board").classList.toggle("away", away);
+    $("#board").classList.toggle("away", live);
     const effect = fx && entValue("Effect");
-    const dark = away && !fx && mirror.dark;
-    $("#pageView").hidden = !away || (on && !dark);
-    $("#pageView").textContent = !away || (on && !dark) ? ""
+    const dark = live && !fx && mirror.dark;
+    $("#pageView").hidden = !live || (on && !dark);
+    $("#pageView").textContent = !live || (on && !dark) ? ""
       : dark ? "The panel's screen is off"
-      : effect ? "Playing the " + effect + " effect" : PAGE_WORDS[page] || "Showing " + page;
+      : effect ? "Playing the " + effect + " effect" : PAGE_WORDS[page] || "Showing " + (sport || page);
     $("#sbView").hidden = !on || dark;
     if (!on) return;
     let any = false;
