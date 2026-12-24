@@ -48,6 +48,7 @@ inline Regulation regulation(League league) {
     case Sport::VOLLEYBALL:
       return {5, 0};
     case Sport::FOOTBALL:
+    case Sport::LACROSSE:
     case Sport::GOLF:  // no head to head games
       break;
   }
