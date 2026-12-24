@@ -1012,7 +1012,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
 #endif
   void apply_set_(const std::vector<std::pair<std::string, std::string>> &kv);
   // announce: a playlist or sport row picked goes up on the board by name.
-  // restore: the settings are an import's (apply_settings_).
+  // restore: the settings are a backup's (apply_settings_).
   void apply_ops_(const std::vector<::espn::SetOp> &ops, bool announce = false, bool restore = false);
   // GET and POST /gameday/settings, the backup (settings_doc.h).
   void handle_settings_(AsyncWebServerRequest *request);

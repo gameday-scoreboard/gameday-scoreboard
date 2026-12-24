@@ -14319,12 +14319,15 @@ void GamedayComponent::apply_settings_(const ::espn::SettingsImport &in) {
   // Scroll Speed included, so a panel unplugged right after "Restored" keeps it.
   // One state build too, so no reader gets a half-restored document.
   this->begin_batch_();
-  this->apply_ops_(in.ops, false, true);
+  // The page and the apps send a playlist edit this way too; only a backup
+  // says what plays (settings_picks).
+  const bool restore = ::espn::settings_picks(in);
+  this->apply_ops_(in.ops, false, restore);
   // A restored pick lets go of a schedule's playlist, as on a new panel: the
   // next tick starts the hours again and goes back to the restored pick when
   // they end. Left on, the schedule takes the restored pick for one made
   // during the hours and stays off until its next hours.
-  if (::espn::sched_lets_go(::espn::settings_picks(in), this->prefs10_.sched_applied, this->prefs9_.active,
+  if (::espn::sched_lets_go(restore, this->prefs10_.sched_applied, this->prefs9_.active,
                             this->sched_other_(), this->prefs9_.sport, this->prefs_tourney_.tourney)) {
     Prefs10 &p = this->prefs10_;
     const ::espn::SchedBack keep = ::espn::sched_let_go_playing(

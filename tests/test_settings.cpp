@@ -1114,7 +1114,8 @@ void test_restore_over_button_only() {
     std::string file;
     serializeJson(out, file);
     SettingsImport in = import(file);
-    SCHECK(in.error.empty() && in.skipped.empty(), "refused or left out: %s", file.c_str());
+    SCHECK(in.error.empty() && in.skipped.empty() && settings_picks(in), "refused, left out or no restore: %s",
+           file.c_str());
     // The panel now: the Eagles and the Mavericks, and the Cowboys on button 3 only.
     std::vector<TeamRef> favs(16);
     favs[0] = eagles;
@@ -1128,7 +1129,7 @@ void test_restore_over_button_only() {
         std::vector<TeamRef> before = favs;
         favs = op.teams;
         favs.resize(16);
-        solo = solo_after_favs(solo, before, favs, true);
+        solo = solo_after_favs(solo, before, favs, settings_picks(in));
       } else if (op.kind == SetKind::LISTS) {
         football = list_mask(parse_lists(op.text, 16)[0].teams, favs);
       } else if (op.kind == SetKind::REMOTE) {
