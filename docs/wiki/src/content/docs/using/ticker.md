@@ -30,7 +30,7 @@ Baseball, basketball and hockey get season leaders too, after the odds: the home
 
 On a single 64x64 panel, which has no room for the records on the board, the ticker shows both teams' records before the game, in football, baseball, basketball, hockey and volleyball. They come after the kickoff time, or after the playoff series in baseball, basketball and hockey when there is one.
 
-At halftime and the final, with **Last play** on, the ticker also runs the scoring plays the panel saw in football, baseball and hockey, like "Q1 7:12 Lamb 12 yd pass, DAL 7-0", and at the final ESPN's headline for the game when it has one. The board takes turns with the line score at the same time, whatever the switches say.
+At halftime and the final, with **Last play** on, the ticker also runs the scoring plays the panel saw in football, baseball and hockey, like "Q1 7:12 Lamb 12 yd pass, DAL 7-0", and at the final ESPN's headline for the game when it has one. A score taken back on review drops off the list after a minute and a half. The board takes turns with the line score at the same time, whatever the switches say.
 
 Each sport's page has the details: [Football](/using/football/), [Baseball](/using/baseball/), [Basketball](/using/basketball/), [Hockey](/using/hockey/), [Soccer](/using/soccer/) and [Volleyball](/using/volleyball/).
 
@@ -45,7 +45,7 @@ Accented letters in names, like the é in Atlético or the ñ in Peña, show in 
 | **Down and distance** | Football: the down, yards to go and where the ball is, like "3rd & 4 at FIU 31". |
 | **Count and at-bat** | Baseball: the count, outs, pitcher and batter. |
 | **Match stats** | Soccer: goals, cards, possession and shots. |
-| **Last play** | ESPN's latest play in every sport. In soccer, the latest goal or card. A very long play is cut short. |
+| **Last play** | ESPN's latest play in every sport. In soccer, the latest goal or card. A very long play is cut short and ends in "...". |
 | **Odds, TV and win chance** | The line, over/under and TV channel before the start, in every league, when ESPN has them. In football, the win chance during the game. |
 
 In football, **Last play** also adds how the drive went after a touchdown or field goal, like "Drive: 4 plays, 58 yards, 1:36", once, with the scoring play. **Odds, TV and win chance** shows ESPN's win chance during the game, like "KC 72% to win", for the side it favors, when ESPN has one.

@@ -136,6 +136,14 @@ inline bool fav_locked(const FavGame &g, int64_t now, const FavRules &r) {
   }
 }
 
+// A start held up, by weather say: ESPN still has the game before its start
+// this long after it. A poll or two late is ESPN, not a delay.
+constexpr int64_t kLateStartS = 15 * 60;
+// Reads a FavGame or a GameSnapshot.
+template<typename G> inline bool fav_start_late(const G &g, int64_t now) {
+  return g.state == GameState::PRE && !g.time_tbd && now - g.kickoff_epoch > kLateStartS;
+}
+
 // May the idle playlist show this card? `today` applies the today-only filter.
 inline bool fav_idle_ok(const FavGame &g, int64_t now, const FavRules &r, bool today) {
   if (!g.valid)
@@ -152,6 +160,21 @@ inline bool fav_idle_ok(const FavGame &g, int64_t now, const FavRules &r, bool t
     return true;
   int64_t day = g.time_tbd ? tbd_day_epoch(g.kickoff_epoch) : g.kickoff_epoch;
   return day >= r.day_start && day < r.day_end;
+}
+
+// How often Favorite teams reads a favorite's game that hasn't started, away
+// from the board's own polls, so a start that is set, moved up or missing is
+// seen: every hour in the day before the listed start, every 15 minutes on the
+// day of a game with no start time yet, which nothing else tells apart from
+// one under way. 0 is never: the team's six-hour read is enough. A TBD game's
+// kickoff is midnight Eastern on its day (tbd_day_epoch); a late one can start
+// after the next midnight.
+inline uint32_t fav_look_every_ms(GameState state, int64_t kickoff, bool time_tbd, int64_t now) {
+  if (state != GameState::PRE || kickoff <= 0)
+    return 0;
+  if (time_tbd)
+    return now >= kickoff && now - kickoff < 30 * 3600 ? 15u * 60u * 1000u : 0;
+  return kickoff - now < 24 * 3600 ? 60u * 60u * 1000u : 0;
 }
 
 // Next entry after `from` that satisfies `ok`, wrapping; -1 if none.
@@ -199,8 +222,13 @@ inline FavChoice pick_favorite(const std::vector<FavGame> &games, int64_t now, c
     if (plays(pinned)) {
       c.index = pinned;
     } else if (!r.alternate) {
+      // The higher slot, but its countdown doesn't hold the board through a
+      // delay while another favorite's game is on, or its final still up.
+      bool under_way = false;
       for (int i = 0; i < (int) games.size(); i++)
-        if (locked(i)) {
+        under_way = under_way || (locked(i) && games[i].state != GameState::PRE);
+      for (int i = 0; i < (int) games.size(); i++)
+        if (locked(i) && !(under_way && fav_start_late(games[i], now))) {
           c.index = i;
           break;
         }
