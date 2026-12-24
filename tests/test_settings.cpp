@@ -1114,7 +1114,7 @@ void test_restore_over_button_only() {
     std::string file;
     serializeJson(out, file);
     SettingsImport in = import(file);
-    SCHECK(in.error.empty() && in.skipped.empty() && settings_picks(in), "refused, left out or no restore: %s",
+    SCHECK(in.error.empty() && in.skipped.empty() && in.backup, "refused, left out or not a backup: %s",
            file.c_str());
     // The panel now: the Eagles and the Mavericks, and the Cowboys on button 3 only.
     std::vector<TeamRef> favs(16);
@@ -1129,7 +1129,7 @@ void test_restore_over_button_only() {
         std::vector<TeamRef> before = favs;
         favs = op.teams;
         favs.resize(16);
-        solo = solo_after_favs(solo, before, favs, settings_picks(in));
+        solo = solo_after_favs(solo, before, favs, in.backup);
       } else if (op.kind == SetKind::LISTS) {
         football = list_mask(parse_lists(op.text, 16)[0].teams, favs);
       } else if (op.kind == SetKind::REMOTE) {
@@ -1148,6 +1148,12 @@ void test_restore_over_button_only() {
     SCHECK(fav_counts(favs, solo, 2), "the Cowboys, %s, came back button-only", how);
     SCHECK(football == 0b101, "Football, the Cowboys %s, has teams %x", how, football);
   }
+  // A mode this firmware doesn't know is left out, and it is a backup all the
+  // same; the playlists as the page and the apps post them aren't one.
+  SettingsImport newer = import(R"({"schema":1,"mode":6,"favs":["nfl:6"]})");
+  SCHECK(newer.backup && skipped(newer, "mode=6"), "a later release's backup didn't count as one");
+  SCHECK(!import(R"({"schema":1,"lists":[{"n":"Football","t":["nfl:6"]}],"list":1})").backup,
+         "a playlist edit counted as a backup");
   // A favorites change that isn't a restore keeps the marks with their teams.
   std::vector<TeamRef> before{eagles, cowboys}, after{cowboys, eagles};
   SCHECK(solo_after_favs(0b10, before, after, false) == 0b01, "a move lost the button-only mark");
