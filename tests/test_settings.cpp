@@ -1099,6 +1099,59 @@ void test_best_default() {
   }
 }
 
+// A restore onto a panel that has a team on a remote button only, where the
+// backup has it as a favorite: it comes back as a favorite, in its playlist.
+// The panel's side as set_favorites_ and set_remote_ do it, with the
+// firmware's own rules. nfl:21 the Eagles, nfl:6 the Cowboys, nba:6 the Mavericks.
+void test_restore_over_button_only() {
+  const TeamRef eagles{(uint8_t) League::NFL, 21}, cowboys{(uint8_t) League::NFL, 6}, mavs{(uint8_t) League::NBA, 6};
+  for (const bool button_in_backup : {false, true}) {
+    JsonDocument state, out;
+    deserializeJson(state, R"({"mode":4,"favs":[{"l":"nfl","id":21},{"l":"nba","id":6},{"l":"nfl","id":6},null],)"
+                           R"("lists":[{"n":"Football","f":[0,2]}],"list":0,"remote":[{"v":"fav"},{"v":"fav"},{"v":")" +
+                               std::string(button_in_backup ? "team:nfl:6" : "fav") + R"("},{"v":"fav"}]})");
+    settings_from_state(state.as<JsonObjectConst>(), 0, -1, -1, out);
+    std::string file;
+    serializeJson(out, file);
+    SettingsImport in = import(file);
+    SCHECK(in.error.empty() && in.skipped.empty(), "refused or left out: %s", file.c_str());
+    // The panel now: the Eagles and the Mavericks, and the Cowboys on button 3 only.
+    std::vector<TeamRef> favs(16);
+    favs[0] = eagles;
+    favs[1] = mavs;
+    favs[2] = cowboys;
+    uint16_t solo = 1u << 2, football = 0;
+    RemoteTarget btn[4]{};
+    remote_parse("team:nfl:6", btn[2]);
+    for (const auto &op : in.ops) {
+      if (op.kind == SetKind::FAVS) {
+        std::vector<TeamRef> before = favs;
+        favs = op.teams;
+        favs.resize(16);
+        solo = solo_after_favs(solo, before, favs, true);
+      } else if (op.kind == SetKind::LISTS) {
+        football = list_mask(parse_lists(op.text, 16)[0].teams, favs);
+      } else if (op.kind == SetKind::REMOTE) {
+        remote_parse(op.text, btn[op.slot - 1]);
+        const uint16_t gone = solo_unused(solo, favs, btn, 4);
+        std::vector<TeamRef> before = favs;
+        for (size_t i = 0; i < 16; i++)
+          if ((gone >> i) & 1u)
+            favs[i] = TeamRef{};
+        solo &= (uint16_t) ~gone;
+        football = remap_mask(football, before, favs);
+      }
+    }
+    const char *how = button_in_backup ? "on a button in the backup" : "on no button in the backup";
+    SCHECK(favs[0] == eagles && favs[1] == mavs && favs[2] == cowboys, "the Cowboys, %s, left the favorites", how);
+    SCHECK(fav_counts(favs, solo, 2), "the Cowboys, %s, came back button-only", how);
+    SCHECK(football == 0b101, "Football, the Cowboys %s, has teams %x", how, football);
+  }
+  // A favorites change that isn't a restore keeps the marks with their teams.
+  std::vector<TeamRef> before{eagles, cowboys}, after{cowboys, eagles};
+  SCHECK(solo_after_favs(0b10, before, after, false) == 0b01, "a move lost the button-only mark");
+}
+
 int main() {
   fx_stub::install();
   test_types();
@@ -1113,6 +1166,7 @@ int main() {
   test_playlists();
   test_fx_playlists();
   test_remote();
+  test_restore_over_button_only();
   test_fullest_fits();
   test_reply();
   printf("%d checks, %d failures\n", checks, failures);
