@@ -247,6 +247,17 @@ std::string team_logo_url(League league, uint32_t espn_id, const char *abbr) {
   const LeagueInfo *l = league_info(league);
   if (l == nullptr)
     return "";
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  // ESPN gives a school a team id of its own in these two, but its logo
+  // files go by the number every other college league has it under.
+  if (league == League::CBASE || league == League::CSOFT) {
+    const Team *t = std::find_if(std::begin(kTeams), std::end(kTeams),
+                                 [&](const Team &x) { return x.league == league && x.espn_id == espn_id; });
+    if (t == std::end(kTeams))
+      return "";
+    espn_id = t->group;
+  }
+#endif
   std::string file = l->logo_by_id ? std::to_string(espn_id) : a;
   bool scoreboard = league == League::NFL || league == League::MLB || league == League::NBA || league == League::NHL;
   return dark_logo((std::string("https://a.espncdn.com/i/teamlogos/") + l->logo_dir +

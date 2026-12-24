@@ -54,6 +54,13 @@ struct Baseball {
   std::string team_probable, opp_probable;   // starting pitchers, pre-game
   std::string series;                        // "LAD lead series 2-1", postseason
   std::string play_type;                     // last play's type: "Home Run", "Ball"
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  bool college{false};
+  uint8_t innings{9};  // a full game's: 7 in softball and in college baseball's short games
+#else
+  static constexpr bool college = false;
+  static constexpr uint8_t innings = 9;
+#endif
 };
 
 // One goal from a soccer event's details. Names are plain ASCII (the panel
@@ -609,6 +616,13 @@ std::string ha_status_text(const GameSnapshot &s, const std::string &kickoff_loc
 // ("Rose Bowl"). ESPN has no short form of it. Empty for a note that is a
 // kickoff window, not a name.
 std::string short_game_name(const std::string &headline);
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+// College baseball and softball (sport_baseball.cpp): "NCAA Athens Regional -
+// Elimination Game" from ESPN's note, and the same in a card's
+// kTourneyRoundMax bytes.
+std::string diamond_game_name(const std::string &headline);
+std::string diamond_round(const std::string &headline);
+#endif
 // The local calendar day of a broken-down time, as a number that changes at
 // local midnight and goes up by one a day across New Year too. kickoff_label
 // counts "Today" and "Tomorrow" in these, so a board drawn on an earlier one

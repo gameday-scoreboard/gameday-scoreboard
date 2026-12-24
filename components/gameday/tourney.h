@@ -76,6 +76,12 @@ inline const char *tourney_key(uint8_t t) {
   return i != nullptr ? i->key : "";
 }
 
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+// No row of its own: a college baseball or softball read keeps every game,
+// and its cards say which tournament (diamond_round, sport_baseball.cpp).
+constexpr uint8_t kDiamondNames = 255;
+#endif
+
 // month 1 to 12, day 1 to 31, local.
 inline bool tourney_window(uint8_t t, int month, int day) {
   const TourneyInfo *i = tourney_info(t);
@@ -103,6 +109,10 @@ inline bool tourney_keeps(uint8_t t, int season_type, const std::string &headlin
     case 3:
       // Season type 2 in 2025 and 3 on 2026's games so far: the name holds either way.
       return starts_with(headline, kVolleyballTitle);
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+    case kDiamondNames:
+      return true;
+#endif
     default:
       return false;
   }

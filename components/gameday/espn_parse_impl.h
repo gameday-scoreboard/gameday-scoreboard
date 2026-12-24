@@ -152,6 +152,10 @@ inline void fill_baseball_filter(JsonObject ev) {
   c["errors"] = true;
   c["probables"][0]["athlete"]["shortName"] = true;
   comp["series"]["summary"] = true;
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  ev["uid"] = true;
+  c["team"]["location"] = true;
+#endif
 }
 
 inline void fill_upcoming_filter(JsonDocument &f) {
@@ -517,6 +521,10 @@ inline void leaders_from_event(JsonObjectConst ev, GameSnapshot &s) {
   }
 }
 
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+void college_diamond(JsonObjectConst ev, GameSnapshot &s);  // sport_baseball.cpp
+#endif
+
 // Fills s.mlb from an event already read into s by snapshot_from_event.
 inline void baseball_from_event(JsonObjectConst ev, GameSnapshot &s) {
   Baseball &b = s.mlb;
@@ -528,6 +536,9 @@ inline void baseball_from_event(JsonObjectConst ev, GameSnapshot &s) {
     (ours ? b.team_errors : b.opp_errors) = c["errors"] | 0;
     (ours ? b.team_probable : b.opp_probable) = str_or_empty(c["probables"][0]["athlete"]["shortName"]);
   }
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  college_diamond(ev, s);
+#endif
   if (s.state != GameState::IN)
     return;
   b.half = half_from_detail(s.short_detail);
@@ -1692,6 +1703,11 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
       std::string head = detail::str_or_empty(ev["competitions"][0]["notes"][0]["headline"]);
       counts = tourney_keeps(tourney, ev["season"]["type"] | 0, head);
       if (counts) {
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+        if (tourney == kDiamondNames)
+          snprintf(round, sizeof(round), "%s", diamond_round(head).c_str());
+        else
+#endif
         snprintf(round, sizeof(round), "%s", tourney_round(head).c_str());
         if (title_final != nullptr && state == "post" && (ev["status"]["type"]["completed"] | false) &&
             tourney_title(tourney, head)) {
