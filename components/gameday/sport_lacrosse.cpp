@@ -57,8 +57,8 @@ std::string lacrosse_status_text(const GameSnapshot &s, const TickerOptions &o, 
 }
 
 // The PLL's two-point goal, in football's word for its two-point try. ESPN
-// sends only the score, so two goals between two reads 10 seconds apart would
-// say it too; they are far rarer.
+// sends only the score, so two goals between two reads 10 seconds apart say it
+// too.
 static bool two_pointer(const GameSnapshot &g, int points) { return g.two_point_goals && points == 2; }
 
 // "GOAL!" for us, "HFX GOAL" for them or for either side in the live modes.
