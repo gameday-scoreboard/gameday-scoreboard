@@ -34,7 +34,7 @@ const MODULES = { "64x64": [1, 1], "128x64": [2, 1], "256x64": [4, 1], "128x128"
 const SPOTS = {
   "64x64": { "teams/favorites": [[14, 14], [50, 14], [32, 48]], "display/field": [[32, 36]], "display/line": [[32, 60]] },
   "128x64": { "teams/favorites": [[16, 24], [112, 24]], "display/games": [[64, 20]], "display/field": [[64, 40], [64, 50]], "display/line": [[64, 60]] },
-  "256x64": { "teams/favorites": [[30, 32], [226, 32]], "display/games": [[128, 16]], "display/field": [[128, 40], [128, 50]], "display/line": [[128, 60]] },
+  "256x64": { "teams/favorites": [[30, 32], [226, 52]], "display/games": [[128, 16]], "display/field": [[128, 40], [128, 50]], "display/line": [[128, 60], [20, 60], [236, 60]] },
   "128x128": { "teams/favorites": [[30, 30], [98, 30]], "display/games": [[64, 80]], "display/field": [[64, 104], [64, 114]], "display/line": [[64, 124]] },
 };
 for (const [device, use] of [["phone", { viewport: { width: 390, height: 844 }, hasTouch: true }], ["computer", { viewport: { width: 1280, height: 900 } }]]) {
