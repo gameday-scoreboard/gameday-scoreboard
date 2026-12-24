@@ -5038,6 +5038,7 @@ void GamedayComponent::restart_board_(bool keep_cards, bool owner_pick) {
     this->rebuild_favorites_(false);
   this->scan_live_sides_.clear();  // until the next scan
   this->sport_.games.live.clear();
+  this->sport_.games.live_ms = this->sport_.games.look_ms = 0;
   this->generation_++;  // a scan in flight read what the board followed before
   this->board_changed_(true);
   // Live games puts favorite #1's card up if the panel holds a fresh one;
@@ -5850,8 +5851,12 @@ uint32_t GamedayComponent::interval_for_phase_() const {
   return ms;
 }
 
+int GamedayComponent::live_switch_s_() const {
+  return ::espn::games_switch_s(this->rotate_s(), this->games_spots_() > 1 && this->sport_.games.live.size() > 1);
+}
+
 uint32_t GamedayComponent::rotate_switch_ms_(bool held, bool on_fav) const {
-  uint32_t sw = (uint32_t) this->rotate_s() * 1000u;
+  uint32_t sw = (uint32_t) this->live_switch_s_() * 1000u;
   if (!::espn::rotate_on_timer(held, on_fav, this->best_game()))
     return sw;
   return sw - ::espn::rotate_lead_ms(this->live_started_ms_ + sw, this->rot_.list_ms, this->rotate_s(),
@@ -6052,7 +6057,7 @@ void GamedayComponent::start_job_() {
         // A switch that will read every league starts early by the time the
         // last one took (rotate_lead_ms), so its board lands on time.
         uint32_t switch_ms = this->rotate_switch_ms_(held, on_fav);
-        bool early = switch_ms < (uint32_t) this->rotate_s() * 1000u;
+        bool early = switch_ms < (uint32_t) this->live_switch_s_() * 1000u;
         bool rotate = this->away_ms_ == 0 && this->live_started_ms_ != 0 &&
                       ::espn::rotate_due(now - this->live_started_ms_, switch_ms, held, on_fav,
                                          this->best_game(), brk, this->break_looked_);
@@ -6090,15 +6095,23 @@ void GamedayComponent::start_job_() {
           j.scan_leagues.clear();
           j.live = this->rot_.list;
         }
+        // Two or four games on the screen, picked from an old list or none.
+        SportPick::Games &games = this->sport_.games;
+        if (!j.need_scan && this->game_.valid && this->fail_run_.streak == 0 && this->games_spots_() > 1 &&
+            this->sport_board_() && ::espn::games_look_due(now, games.live_ms, games.look_ms)) {
+          games.look_ms = now == 0 ? 1 : now;
+          j.scan_look = true;
+          j.need_scan = true;
+        }
       }
       // Dark, nobody is waiting for the first game: the whole scan says
       // whether the owner's is on (dark_scan_shows_team).
-      j.scan_early =
-          j.need_scan && !this->standby_ && ::espn::scan_may_show_early(this->schedule_.valid, this->live_none_);
+      j.scan_early = j.need_scan && !j.scan_look && !this->standby_ &&
+                     ::espn::scan_may_show_early(this->schedule_.valid, this->live_none_);
       // With no team, nothing live means the finals rotation: the scan keeps
       // today's finals for it, and for a panel every live game is taken from
       // (Team up). A switch from the kept list read no finals.
-      j.want_finals = (j.team == nullptr || this->team_splits_()) && !j.scan_cached;
+      j.want_finals = (j.team == nullptr || this->team_splits_()) && !j.scan_cached && !j.scan_look;
       j.schedule = this->schedule_;
       this->start_worker_();
       return;
@@ -6639,7 +6652,7 @@ void GamedayComponent::apply_job_() {
   // panel off during doesn't light it, and the automatic update doesn't wait
   // on it (followed_game_live_). On a picked page the night schedule and the
   // wake go by the game on the board instead (owner_live_night).
-  if ((kind == ::espn::JobKind::BOARD || kind == ::espn::JobKind::FAV_TEAM) && !this->job_away_) {
+  if ((kind == ::espn::JobKind::BOARD || kind == ::espn::JobKind::FAV_TEAM) && !this->job_away_ && !j.scan_look) {
     this->game_read_ms_ = ::espn::ms_stamp(millis());
     // A job that read no game (a cup's team read, the season list, the
     // leaders, a day of finals, golf, a switch from the kept list) says
@@ -6740,6 +6753,16 @@ void GamedayComponent::apply_job_() {
     this->apply_recap_job_();
     return;
   }
+  if (j.scan_look) {
+    // The list for two or four games, and nothing else: the board's own read
+    // is next. One that failed is tried again after kGamesLookRetryMs.
+    if (j.scan_ok) {
+      this->sport_.games.live = j.live;
+      this->sport_.games.live_ms = ::espn::ms_stamp(now);
+    }
+    this->schedule_next_(!j.scan_ok && j.live.empty() && j.throttled ? this->back_off_() : 0);
+    return;
+  }
   if (j.need_scan) {
     if (!j.scan_ok && j.live.empty()) {
       this->count_miss_();
@@ -6806,8 +6829,10 @@ void GamedayComponent::apply_job_() {
         this->rot_.list_ms = 0;
       }
     }
-    if (!part && !j.scan_cached && j.scan_ok && j.generation == this->generation_)
+    if (!part && !j.scan_cached && j.scan_ok && j.generation == this->generation_) {
       this->sport_.games.live = j.live;
+      this->sport_.games.live_ms = ::espn::ms_stamp(now);
+    }
     const int had_fav = this->live_fav_;  // whose game a switch from the kept list leaves
     this->live_fav_ = -1;
     // For the night schedule: a game of the owner's on now, whichever game
