@@ -51,10 +51,15 @@ inline constexpr RacingSeries kNascarSeries{"nascar-premier", "NASCAR", false,  
 // The off season is 14 weeks, November to February.
 constexpr int64_t kBoardAheadS = 110 * 86400;
 
-// The races from half a day ago on: three, so two on one night (the Daytona
-// qualifiers) leave room for the next.
+// A race rain stops can finish a day late, and ESPN keeps it under its first
+// date.
+constexpr int64_t kBoardRaceS = 48 * 3600;
+
+// The races that could still be running, then the next: three, so two on one
+// night (the Daytona qualifiers) leave room for it. ESPN lists the oldest
+// first.
 inline void board_races_url(char *out, size_t n, const RacingSeries &series, int64_t now) {
-  const WxCivil a = wx_civil(now - 12 * 3600), b = wx_civil(now + kBoardAheadS);
+  const WxCivil a = wx_civil(now - kBoardRaceS), b = wx_civil(now + kBoardAheadS);
   snprintf(out, n, "%sracing/%s/scoreboard?dates=%04lld%02u%02u-%04lld%02u%02u&limit=3", current_site_root(),
            series.path, a.year, a.month, a.day, b.year, b.month, b.day);
 }
@@ -226,9 +231,14 @@ bool parse_board_races(TInput &input, int64_t now, F1Weekend &out, const RacingS
   return true;
 }
 
-// What the last read knew that this one can't: when a race still running
-// then was first seen over.
-inline void board_keep_ended(const F1Weekend &was, F1Weekend &w, int64_t now) {
+// Two reads this close saw a race end; further apart, it could have ended at
+// any time between them.
+constexpr uint32_t kBoardSawEndMs = 15 * 60 * 1000;
+
+// What the last read, `ago_ms` before this one, knew that this one can't: when
+// a race still running then was first seen over. Not known, its result stays up
+// by the race's start instead (f1_result_s).
+inline void board_keep_ended(const F1Weekend &was, F1Weekend &w, int64_t now, uint32_t ago_ms) {
   for (uint8_t i = 0; i < w.ns; i++) {
     F1Session &x = w.s[i];
     for (uint8_t k = 0; k < was.ns && x.state == F1State::POST; k++) {
@@ -237,7 +247,7 @@ inline void board_keep_ended(const F1Weekend &was, F1Weekend &w, int64_t now) {
         continue;
       if (p.state == F1State::POST)
         x.ended_min = p.ended_min;
-      else if (p.state == F1State::IN && now > x.start && now - x.start < 48 * 3600)
+      else if (p.state == F1State::IN && ago_ms <= kBoardSawEndMs && now > x.start && now - x.start < kBoardRaceS)
         x.ended_min = (uint16_t) ((now - x.start) / 60);
     }
   }
@@ -266,12 +276,19 @@ inline uint32_t board_sum(const F1Race &r) {
   return h;
 }
 
-// The order changed between the last round and this one, so it is no older
-// than the last round. 0 for not known: an order first read (cars before: 0)
-// or one from an earlier lap than the last, an old copy, could be any age.
-inline uint32_t board_since(uint32_t since_ms, uint8_t cars_before, uint16_t lap_before, uint16_t lap, bool changed,
+// When the order last moved, at the latest. A lap past every one read so far
+// (top_lap) came since the last round, so the order is no older than that. 0
+// for not known: an order first read (cars before: 0) could be any age, and so
+// could one that changed with no new lap. ESPN can answer with an old copy, and
+// the newer one coming back after it is not new either.
+inline uint32_t board_since(uint32_t since_ms, uint16_t &top_lap, uint8_t cars_before, uint16_t lap, bool changed,
                             uint32_t last_ok_ms) {
-  return changed ? (cars_before > 0 && lap >= lap_before ? last_ok_ms : 0) : since_ms;
+  if (cars_before > 0 && !changed)
+    return since_ms;
+  const bool moved = cars_before > 0 && lap > top_lap;
+  if (moved || cars_before == 0)
+    top_lap = lap;
+  return moved ? last_ok_ms : 0;
 }
 
 // "12 MIN AGO", never less than it is; "" when not known.
@@ -396,6 +413,22 @@ template<typename TInput> bool parse_board_points(TInput &input, uint32_t follow
     return false;
   out = p;
   return true;
+}
+
+// The race that was over last, by its start; 0 for none in the read.
+inline RacingId board_last_over(const F1Weekend &w) {
+  int last = -1;
+  for (uint8_t i = 0; i < w.ns; i++)
+    if (w.s[i].state == F1State::POST && (last < 0 || w.s[i].start > w.s[last].start))
+      last = i;
+  return last >= 0 ? w.s[last].comp : 0;
+}
+
+// Whether points read when `read_for` was the last race over are from before
+// the one that is now. They are never shown as the points after it.
+inline bool board_points_old(const F1Weekend &w, RacingId read_for) {
+  const RacingId last = board_last_over(w);
+  return last != 0 && last != read_for;
 }
 
 // The firmware's entry points (espn_parse.cpp), as racing.h's are.

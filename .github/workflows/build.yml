@@ -815,6 +815,28 @@ jobs:
       - *chromium-libraries
       - run: npm test
 
+  rehearse-release:
+    # Runs publish below, the Site workflow and Discord's release post on this
+    # run's firmware, with nothing published: gh, curl and the deploy are
+    # stand-ins (scripts/rehearse_release.py). Otherwise the first try of a
+    # change to them, their scripts or build-action is on release day. It has
+    # no token to publish with, and no other job waits for it.
+    name: Release rehearsal
+    needs: [build, changes]
+    if: needs.changes.outputs.firmware == 'true' && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: firmware-*
+          path: /tmp/firmware
+          merge-multiple: true
+      - run: python3 scripts/rehearse_release.py /tmp/firmware
+
   publish:
     name: Publish flasher and release
     needs: [build, host-tests, web-tests, notes]
@@ -895,8 +917,13 @@ jobs:
           # docs/site/.well-known has to reach the site; v4 and later drop
           # dotfiles unless asked.
           include-hidden-files: true
+          # A name per attempt: a rerun finds the one before still there, and
+          # deploy-pages refuses two with one name.
+          name: github-pages-${{ github.run_attempt }}
       - id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
       - name: Create the release with notes and binaries
         env:
           GH_TOKEN: ${{ github.token }}
@@ -936,7 +963,9 @@ jobs:
           } > release/body.md
           gh release create "$GITHUB_REF_NAME" $ASSETS --title "$GITHUB_REF_NAME" --notes-file release/body.md || \
           { gh release upload "$GITHUB_REF_NAME" $ASSETS --clobber; gh release edit "$GITHUB_REF_NAME" --notes-file release/body.md; }
-      # After the release is created, so a slow CDN doesn't hold it back.
+      # After the release is created, so a slow CDN doesn't hold it back. When
+      # this or the step after it fails, run the failed job again: it deploys
+      # the site again, and Discord hears of a release once its Build passes.
       - name: The site serves this release
         run: bash scripts/check_live_site.sh site
       - name: The site has the Follow beta channel
@@ -944,5 +973,5 @@ jobs:
         env:
           MISSING: ${{ steps.beta.outputs.missing }}
         run: |
-          echo "::error::The release is out, but its site has no Follow beta channel, because $MISSING. Panels with Follow beta on find no update until the site is deployed again: run the Site workflow on main."
+          echo "::error::The release is out, but its site has no Follow beta channel, because $MISSING. Panels with Follow beta on find no update until the site is deployed again: run this job again."
           exit 1

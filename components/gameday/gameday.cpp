@@ -24,6 +24,7 @@
 #include "logo_lru.h"
 #include "panel_text.h"
 #include "racing_big.h"
+#include "reply_end.h"
 #include "timezones.h"
 #include "timezones_parsed.h"
 
@@ -356,10 +357,8 @@ class EspnConn::Reply : public http_request::HttpContainer {
         break;
       drained += (size_t) n;
     }
-    if (!this->is_read_complete() || !esp_http_client_is_persistent_connection(this->client_)) {
-      esp_http_client_close(this->client_);
+    if (!::espn::end_reply(this->client_, this->is_read_complete()))
       *this->live_ = false;
-    }
     this->client_ = nullptr;
   }
   void add_header(std::string name, const char *value) { this->response_headers_.push_back({std::move(name), value}); }
@@ -9688,7 +9687,7 @@ void GamedayComponent::apply_f1_job_() {
     const bool changed = j.f1_week.event != d.week.event || !d.week.valid;
 #if LEAGUE_NASCAR()
     if (!d.week.series->gaps)
-      ::espn::board_keep_ended(d.week, j.f1_week, j.f1_now);
+      ::espn::board_keep_ended(d.week, j.f1_week, j.f1_now, now - d.week_ok_ms);
 #endif
     d.week = j.f1_week;
     d.week_ok_ms = now;
@@ -9716,8 +9715,9 @@ void GamedayComponent::apply_f1_job_() {
                          d.week.series->stale_ms);
 #if LEAGUE_NASCAR()
   if (!d.week.series->gaps) {
-    uint32_t &since = static_cast<BoardData &>(d).since_ms;
-    since = ::espn::board_since(since, cars, lap, d.race.lap, ::espn::board_sum(d.race) != sum, d.round_ok_ms);
+    BoardData &b = static_cast<BoardData &>(d);
+    b.since_ms = ::espn::board_since(b.since_ms, b.top_lap, cars, d.race.lap, ::espn::board_sum(d.race) != sum,
+                                     d.round_ok_ms);
   }
 #endif
   for (uint8_t i = 0; i < j.f1_nids; i++)
@@ -10185,7 +10185,7 @@ void GamedayComponent::nascar_state_(JsonDocument &doc) const {
   const BoardData &d = this->nascar_;
   char text[40];
   ::espn::board_driver_text(d.driver, text, sizeof(text));
-  doc["nascardriver"] = std::string(text);
+  doc["nascardriver"] = (char *) text;  // char *: the document copies it
   const int s = this->f1_session_(d);
   const bool followed = s >= 0 && d.race.comp == d.week.s[s].comp;
   JsonObject o = doc["nascar"].to<JsonObject>();
@@ -10197,11 +10197,11 @@ void GamedayComponent::nascar_state_(JsonDocument &doc) const {
   o["read_s"] = d.round_ok_ms != 0 ? (int32_t) ((millis() - d.round_ok_ms) / 1000) : -1;
   o["moved_s"] = followed && d.since_ms != 0 ? (int32_t) ((millis() - d.since_ms) / 1000) : -1;
   o["over"] = ::espn::f1_over(d.week, s, d.race, d.round_ok_ms);
-  o["fails"] = std::max(d.fail.b.streak, d.week_fail.b.streak);
+  o["fails"] = std::max({d.fail.b.streak, d.week_fail.b.streak, d.points_fail.b.streak});
   JsonArray drivers = o["drivers"].to<JsonArray>();
   for (uint8_t i = 0; i < d.week.nn; i++) {
     snprintf(text, sizeof(text), "%u:%s", (unsigned) d.week.names[i].id, d.week.names[i].code);
-    drivers.add(std::string(text));
+    drivers.add((char *) text);
   }
 }
 #endif
@@ -11789,10 +11789,9 @@ void GamedayComponent::set_ticker_scores(bool on) {
   this->ticker_put_();
 }
 
-// The board's league, then each favorite's, at most kStripLeagues. A
-// leaderboard (golf) has no games to show. None while Live games switches too
-// fast for a day read to fit (strip_has_gap): the ticker then runs only the
-// board's own line, not scores nothing reads again.
+// The board's league, then each favorite's (strip_add_league). None while Live
+// games switches too fast for a day read to fit (strip_has_gap): the ticker
+// then runs only the board's own line, not scores nothing reads again.
 size_t GamedayComponent::strip_leagues_(uint8_t out[::espn::kStripKept]) const {
   if (this->live_mode_() && !this->live_fallback_) {
     const bool on_fav = this->take_over_() && this->live_fav_ >= 0;
@@ -11801,19 +11800,10 @@ size_t GamedayComponent::strip_leagues_(uint8_t out[::espn::kStripKept]) const {
       return 0;
   }
   size_t n = 0;
-  auto add = [&](uint8_t lg) {
-    if (n == ::espn::kStripLeagues || ::espn::league_info((League) lg) == nullptr ||
-        ::espn::leaderboard_league((League) lg))
-      return;
-    for (size_t i = 0; i < n; i++)
-      if (out[i] == lg)
-        return;
-    out[n++] = lg;
-  };
-  add((uint8_t) this->board_league_());
+  ::espn::strip_add_league((uint8_t) this->board_league_(), out, n);
   for (uint8_t i = 0; i < FAV_MAX; i++)
     if (this->fav_counts_(i))
-      add(this->fav_league_(i));
+      ::espn::strip_add_league(this->fav_league_(i), out, n);
   return n;
 }
 
