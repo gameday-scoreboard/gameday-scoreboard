@@ -64,6 +64,18 @@ inline uint32_t fav_stamp_after_drop(uint32_t stamp, bool stamped_by_dropped_rea
   return stamped_by_dropped_read ? 0 : stamp;
 }
 
+// A favorite's live game is read again: is what changed since its last read
+// (read_ms) too old to be news? Nobody reads it while another mode or a
+// playlist without it is up, so a win can turn up days later: the board takes
+// it with no splash, and Home Assistant gets no events for it. An hour, as
+// showing.h's kAwayResumeMs: a short outage's win still counts, and so does
+// one from the other game's turn (Switch every goes to 30 minutes). A game
+// that hadn't started has nothing to celebrate, and its start is still sent.
+static const uint32_t kFavNewsMs = 60u * 60u * 1000u;
+inline bool fav_old_news(const GameSnapshot &last, uint32_t read_ms, uint32_t now) {
+  return last.valid && last.state == GameState::IN && now - read_ms > kFavNewsMs;
+}
+
 // After a favorite's game poll failed: read its team again now? As
 // reread_team_after_poll (poll_timing.h), once per game (again). A game under
 // way takes two failed polls in a row (fails, this one included): a single
