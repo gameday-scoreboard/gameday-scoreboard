@@ -278,7 +278,8 @@ def beta_test(pr):
     problems = bt.problems(here)
     if problems:
         raise Bad(*problems, f"{bt.FOLDER}/README.md has the format.")
-    if here:
+    before = pr.read([p for p in here if p in pr.files(bt.FOLDER, ref=pr.base)], pr.base)
+    if bt.added(here, before):
         return f"{', '.join(here)} says what to test."
     if not pr.firmware:
         return "No firmware or component change."
@@ -410,7 +411,9 @@ def selftest():
     dc = docs_coverage
     log = "# Changelog\n\n## Unreleased\n\nHockey.\n\n### ✨ New\n\n- 🏒 Hat tricks\n\n## v2026.12.0\n\nOld.\n"
     page = 'lvgl_page_manager:\n  pages:\n    - page: gd_x\n      friendly_name: "Clock"\n'
+    OLD_TEST = "- try: Pick a team. Its next game shows.\n"
     start = {
+        "beta-tests/old.md": OLD_TEST,
         WORKFLOW: 'env:\n  ESPHOME_VERSION: "2026.12.0b1"\n',
         "CHANGELOG.md": log,
         "firmware/pages/clock.yaml": page,
@@ -443,6 +446,10 @@ def selftest():
         ("no beta test, left as the template", code, none + "No beta test: <why>\n", {}, ["beta-test"]),
         ("no beta test, opened before the rule", code, none, {"opened": "2026-12-20T08:00:00Z"}, []),
         ("beta test out of shape", {**code, "beta-tests/x.md": "Try it.\n"}, none + "No beta test: a comment\n", {},
+         ["beta-test"]),
+        ("beta test out of shape, opened before the rule", {**code, "beta-tests/x.md": "Try it.\n"}, none,
+         {"opened": "2026-12-20T08:00:00Z"}, ["beta-test"]),
+        ("another PR's beta test touched, no new line", {**code, "beta-tests/old.md": OLD_TEST + "\n"}, none, {},
          ["beta-test"]),
         ("the release prep", {"firmware/gameday-common.yaml": "x\n"}, promote.prep_body("2026.12.3"), {}, []),
         ("docs only", doc, "", {}, []),

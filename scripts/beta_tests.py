@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FOLDER = "beta-tests"
-FILE = re.compile(rf"^{FOLDER}/(?!README\.md$)[^/]+\.md$")
+FILE = re.compile(rf"^{FOLDER}/(?!README\.md$)\w[\w.-]*\.md$", re.ASCII)
 LINE = re.compile(r"^- (try|bench)(?: \[([^\]]*)\])?: (\S.*)$")
 RUNS = ("live-game", "power-cut", "restart", "wifi-outage", "espn-down", "update", "pictures", "effects", "pages",
         "playlists", "memory")
@@ -70,11 +70,27 @@ def paths(ref):
     return [p for p in names if FILE.match(p)]
 
 
-def unreleased(ref="origin/dev", released="origin/main"):
-    """[{"file", "who", "run", "text"}] for the files in ref that released lacks."""
-    old = set(paths(released))
+def read(ref):
+    return {p: git("show", f"{ref}:{p}") for p in paths(ref)}
+
+
+def added(now, before):
+    """[{"file", "who", "run", "text"}] for the lines in now ({path: text}) that before's same file lacks."""
     return [{"file": p[len(FOLDER) + 1:-3], **t}
-            for p in paths(ref) if p not in old for t in parse(git("show", f"{ref}:{p}"))[0]]
+            for p, body in now.items() for t in parse(body)[0]
+            if t["text"] not in {o["text"] for o in parse(before.get(p, ""))[0]}]
+
+
+def unreleased(ref="origin/dev", released="origin/main"):
+    """The lines in ref that released lacks."""
+    return added(read(ref), read(released))
+
+
+def shipped(ref="origin/dev", released="origin/main"):
+    """The files in ref with nothing left to test: released has every line."""
+    now, before = read(ref), read(released)
+    left = {t["file"] for t in added(now, before)}
+    return sorted(p for p in now if p in before and p[len(FOLDER) + 1:-3] not in left)
 
 
 def markdown(tests):
@@ -102,8 +118,12 @@ def selftest():
     assert parse(good.replace("\n", "\r\n")) == (tests, [])
     assert problems({"beta-tests/a.md": good, "beta-tests/b.md": "x\n"})[0].startswith("beta-tests/b.md: line 1")
     assert FILE.match("beta-tests/power-cut-boot.md")
-    for p in ("beta-tests/README.md", "beta-tests/a.txt", "beta-tests/a/b.md", "docs/beta-tests/a.md"):
+    for p in ("beta-tests/README.md", "beta-tests/a.txt", "beta-tests/a/b.md", "docs/beta-tests/a.md", "beta-tests/*.md"):
         assert not FILE.match(p), p
+    a, b = "beta-tests/a.md", "beta-tests/b.md"
+    more = good + "- try: Pick another team. Its next game shows.\n"
+    assert [(t["file"], t["text"][:4]) for t in added({a: more, b: good}, {a: good, b: good})] == [("a", "Pick")]
+    assert len(added({a: good}, {})) == 2
     assert predates("2026-12-28T05:59:59Z") and not predates(SINCE) and not predates("") and not predates(None)
     md = markdown(tests)
     assert md.index("- [ ] Unplug") < md.index("On our test panels") < md.index("- [ ] Free memory"), md

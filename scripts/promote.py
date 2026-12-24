@@ -157,9 +157,9 @@ def prep(version, dry_run):
             y = wt / YAML
             y.write_text(set_version(y.read_text(encoding="utf-8"), version), encoding="utf-8", newline="\n")
             run("git", "add", "CHANGELOG.md", YAML, cwd=wt)
-            shipped = sorted(set(beta_tests.paths("origin/main")) & set(beta_tests.paths(DEV)))
+            shipped = beta_tests.shipped(DEV)
             if shipped:
-                run("git", "rm", "-q", *shipped, cwd=wt)
+                run("git", "rm", "-q", "--", *shipped, cwd=wt)
             run("git", "commit", "-m", f"Release prep: v{version}", cwd=wt)
             run("git", "push", "-u", "origin", branch, cwd=wt)
         finally:
@@ -181,10 +181,22 @@ def prep(version, dry_run):
     return number
 
 
+def with_new_tests(body, tests):
+    """The open promotion's description with the lines dev gained since, or None when it has them all."""
+    new = beta_tests.markdown([t for t in tests if t["text"] not in body])
+    return f"{body.rstrip()}\n\n## Added to this beta since\n\n{new}\n" if new else None
+
+
 def promote(version, prep_number, dry_run):
     existing = find_pr("beta", "dev")
     if existing:
         print(f"The promotion is already open: #{existing}.")
+        body = with_new_tests(run("gh", "pr", "view", existing, "-R", REPO, "--json", "body", "--jq", ".body"),
+                              beta_tests.unreleased(DEV))
+        if body and not dry_run:
+            run("gh", "pr", "edit", existing, "-R", REPO, "--body", body)
+        if body:
+            print("Its description " + ("would gain" if dry_run else "gained") + " the new lines to test.")
         return
     changelog = show(DEV, "CHANGELOG.md")
     notes = section_text(changelog, f"v{version}")
@@ -233,6 +245,10 @@ def selftest():
     assert past_untagged("2026.11.2", cl.replace("## v2026.11.1", "## v2026.11.2")) == "2026.11.3"
     assert past_untagged("2026.11.2", cl) == "2026.11.2"
     assert past_untagged("2026.11.2", "# Changelog\n\n## Unreleased\n\n## v2026.11.2\n\nS.\n") == "2026.11.2"
+    a, b = ({"who": "try", "run": None, "text": f"Pick team {n}. Its next game shows."} for n in "ab")
+    assert with_new_tests(f"x\n- [x] {a['text']}\n", [a]) is None
+    more = with_new_tests(f"x\n- [x] {a['text']}\n", [a, b])
+    assert "- [x] Pick team a" in more and more.count("Pick team a") == 1 and "- [ ] Pick team b" in more, more
     print("selftest ok")
 
 
