@@ -496,7 +496,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     ChunkReader r(data, size, chunk);
     if (parse_rankings(r, poll))
       for (uint32_t pg = 0; pg < top25_pages(poll, 2); pg++)
-        sink = sink + top25_column(League::NCAA, poll, pg, 2, 1).size() + top25_header(League::MCBB, poll).size();
+        sink = sink + top25_column(League::NCAA, poll, pg, 2, 1).size() + top25_ranks(poll, pg, 2, 1).size() +
+               top25_header(League::MCBB, poll).size();
   }
 
   {

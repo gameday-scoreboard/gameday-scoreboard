@@ -1440,20 +1440,26 @@ script:
             lv_obj_set_hidden(id(tt_top25), true);
             return;
           }
-          // Two columns of 12 characters (60 px in spleen_8) from 128 px up.
+          // Two columns from 128 px up (rankings.h top25_place).
           const int W = gameday::card_w();
           const bool two = W >= 128;
           lv_obj_set_size(id(tt_top25), W, 64);
           lv_obj_set_width(id(tt_top25_head_lbl), W);
           lv_label_set_text(id(tt_top25_head_lbl), head.c_str());
-          lv_obj_set_x(id(tt_top25_col0_lbl), two ? W / 2 - 62 : 1);
-          lv_label_set_text(id(tt_top25_col0_lbl), id(gameday_ctl).top25_col(0).c_str());
-          if (two) {
-            lv_obj_set_x(id(tt_top25_col1_lbl), W / 2 + 4);
-            lv_label_set_text(id(tt_top25_col1_lbl), id(gameday_ctl).top25_col(1).c_str());
-            lv_obj_set_hidden(id(tt_top25_col1_lbl), false);
-          } else {
-            lv_obj_set_hidden(id(tt_top25_col1_lbl), true);
+          const ::espn::Top25Place at = id(gameday_ctl).top25_place(W);
+          lv_obj_t *ranks[2] = {id(tt_top25_rank0_lbl), id(tt_top25_rank1_lbl)};
+          lv_obj_t *rows[2] = {id(tt_top25_col0_lbl), id(tt_top25_col1_lbl)};
+          for (int c = 0; c < 2; c++) {
+            const bool used = c == 0 || two;
+            lv_obj_set_hidden(ranks[c], !used);
+            lv_obj_set_hidden(rows[c], !used);
+            if (!used)
+              continue;
+            lv_obj_set_x(ranks[c], at.rank_x[c]);
+            lv_label_set_text(ranks[c], id(gameday_ctl).top25_rank(c).c_str());
+            lv_obj_set_x(rows[c], at.row_x[c]);
+            lv_obj_set_width(rows[c], (c == 0 && two ? at.rank_x[1] : W) - at.row_x[c]);
+            lv_label_set_text(rows[c], id(gameday_ctl).top25_col(c).c_str());
           }
           lv_obj_move_foreground(id(tt_top25));
           lv_obj_set_hidden(id(tt_top25), false);
@@ -2837,20 +2843,41 @@ lvgl:
                   text_color: 0xFFB000
                   text_font: spleen_8
               - label:
-                  id: tt_top25_col0_lbl
+                  id: tt_top25_rank0_lbl
                   x: 1
                   y: 10
-                  width: 62
+                  width: 10
                   long_mode: CLIP
                   text: ""
                   text_color: 0xFFFFFF
                   text_font: spleen_8
                   text_line_space: 3
               - label:
-                  id: tt_top25_col1_lbl
+                  id: tt_top25_col0_lbl
+                  x: 16
+                  y: 10
+                  width: 47
+                  long_mode: CLIP
+                  text: ""
+                  text_color: 0xFFFFFF
+                  text_font: spleen_8
+                  text_line_space: 3
+              - label:
+                  id: tt_top25_rank1_lbl
                   x: 66
                   y: 10
-                  width: 62
+                  width: 10
+                  long_mode: CLIP
+                  hidden: true
+                  text: ""
+                  text_color: 0xFFFFFF
+                  text_font: spleen_8
+                  text_line_space: 3
+              - label:
+                  id: tt_top25_col1_lbl
+                  x: 81
+                  y: 10
+                  width: 47
                   long_mode: CLIP
                   hidden: true
                   text: ""
