@@ -4917,7 +4917,9 @@ const homeColleges = (state) => {
     }
     return out;
   };
-  const nickClean = (s) => nickFit(s.trim()).trim();
+  // One space at a time, as the panel saves it. A tab's title never holds two:
+  // with two in the name, keeping the title the nickname never ended.
+  const nickClean = (s) => nickFit(s.trim().replace(/\s+/g, " ")).trim();
   const nickBox = (input) => {
     const v = input.value;
     if (nickFit(v) !== v) input.value = nickFit(v);
