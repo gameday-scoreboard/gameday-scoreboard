@@ -18,10 +18,12 @@ This goes for the power supply and the plug as much as the scoreboard. A small t
 
 ## The app can't find my panel
 
-Check that your phone is on the same Wi-Fi network as the panel. If the panel is on an IoT network or IoT VLAN on purpose, see [IoT network, IoT VLAN or IoT subnet](/using/wifi/#iot-network-iot-vlan-or-iot-subnet) for what your router has to allow. Then add the panel by address: tap **+** on the app's panel list (on iPhone, **Settings > Panels**) and enter the panel's name, like `gameday-2f6a70.local`, or its IP address. If you don't have either, hold the button on top of the scoreboard for about 1.5 seconds and the panel shows both for 20 seconds.
+Check that your phone is on the same Wi-Fi network as the panel. If the panel is on an IoT network or IoT VLAN on purpose, see [IoT network, IoT VLAN or IoT subnet](/using/wifi/#iot-network-iot-vlan-or-iot-subnet) for what your router has to allow. Then add the panel by address: tap **+** on the app's panel list (**Settings > Panels** on iPhone, **App > Panels** on Android) and enter the panel's name, like `gameday-2f6a70.local`, or its IP address. If you don't have either, hold the button on top of the scoreboard for about 1.5 seconds and the panel shows both for 20 seconds.
+
+The Android app checks that a panel answers at the address before saving it, and says so if none does. See [If the app doesn't list your panel](/get-started/the-app/#if-the-app-doesnt-list-your-panel).
 
 :::note[Coming in the next app update]
-In the Android and iPhone apps, the app checks that a panel answers at the address before saving it, and says so if none does. See [If the app doesn't list your panel](/get-started/the-app/#if-the-app-doesnt-list-your-panel).
+The iPhone app checks the address before saving it too.
 :::
 
 :::note[Coming in the next app update]
