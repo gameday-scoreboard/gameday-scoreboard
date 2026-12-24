@@ -3401,6 +3401,28 @@ test("team up: the choice, the other panels, the team word, and older firmware",
   await expect(card).toBeHidden();
 });
 
+test("a team word the panel didn't save stays in its box", async ({ page, request }) => {
+  await reset(request, { teamup: "split" });
+  await page.goto("/");
+  await tab(page, "teams");
+  const word = page.getByLabel("Team word");
+  const save = page.locator("#teamWordSave");
+  await word.fill("back bar");
+  const refuse = (route) => route.fulfill({ status: 500, body: "" });
+  await page.route("**/gameday/set?*", refuse);
+  await save.click();
+  await expect(page.locator("#toast")).toHaveText("Device did not respond (HTTP 500). Try again.");
+  await expect(word).toHaveValue("back bar");
+  await page.unroute("**/gameday/set?*", refuse);
+  await save.click();
+  await expectSet(request, { teamword: "back bar" });
+  await expect(page.locator("#teamWordSet")).toBeVisible();
+  // Cleared, the box is empty for the next one.
+  await page.locator("#teamWordClear").click();
+  await expect(word).toBeVisible();
+  await expect(word).toHaveValue("");
+});
+
 test("team records during games: at breaks by default, always and never, and older firmware", async ({ page, request }) => {
   const select = page.getByLabel("Team records during games");
   await reset(request);
