@@ -221,7 +221,9 @@ void CrashReport::on_log_(uint8_t level, const char *tag, const char *message, s
     this->ring_dropped_++;
     return;
   }
-  this->ring_.add((uint32_t) (esp_timer_get_time() / 1000000), message, len);
+  const uint32_t uptime_s = (uint32_t) (esp_timer_get_time() / 1000000);
+  if (!this->ring_repeats_.skip(uptime_s, tag, message, len))
+    this->ring_.add(uptime_s, message, len);
   this->ring_mutex_.unlock();
 }
 

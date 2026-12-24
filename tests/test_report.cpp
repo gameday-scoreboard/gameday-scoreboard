@@ -137,6 +137,9 @@ static void keep_tests() {
   check(keep(2, "gameday.media"), "picture library store warnings kept");
   check(keep(2, "gameday.library"), "picture library route warnings kept");
   check(keep(2, "storage"), "storage area warnings kept (a format at boot)");
+  check(keep(2, "wifi_esp32"), "why a join failed kept");
+  check(keep(2, "improv_ble.component"), "setup over Bluetooth refused kept");
+  check(!keep(3, "wifi_esp32"), "a Wi-Fi info line left out");
   check(!keep(3, "gameday"), "info left out");
   check(!keep(4, "gameday"), "debug left out");
   check(!keep(0, "gameday"), "level 0 left out");
@@ -224,6 +227,52 @@ static std::string esc(const std::string &s) {
   return out;
 }
 
+// A join that failed, from the logger's own lines (ESPHome 2026.12.2 wifi_component_esp_idf.cpp and
+// improv_ble_component.cpp, colors and all) to what the report sends: the reason, and no name or address.
+static void failed_join_tests() {
+  struct Line {
+    uint8_t level;
+    const char *tag;
+    const char *text;
+  };
+  const Line lines[] = {
+      {3, "wifi_esp32", "\033[0;32m[I][wifi_esp32:1173]: Disconnected ssid='Roamer Net' reason='Station Roaming'\033[0m"},
+      {2, "wifi_esp32",
+       "\033[0;33m[W][wifi_esp32:1190]: Disconnected ssid='O'Brien Home' bssid=\033[8mAA:BB:CC:01:02:03\033[28m "
+       "reason='4-Way Handshake Timeout'\033[0m"},
+      {2, "wifi_esp32", "\033[0;33m[W][wifi_esp32:1184]: Disconnected ssid='Attic' reason='Probe Request Unsuccessful'\033[0m"},
+      {2, "improv_ble.component", "\033[0;33m[W][improv_ble.component:542]: Settings received, but not authorized\033[0m"},
+      {4, "improv_ble.component", "[D][improv_ble.component:597]: Received Improv Wi-Fi settings ssid=Attic"},
+  };
+  char buf[1024];
+  log_ring::LogRing r;
+  r.attach(buf, sizeof(buf));
+  for (const Line &l : lines)
+    if (log_ring::keep(l.level, l.tag))
+      r.add(9, l.text, strlen(l.text));
+  check_eq(scrub(copy_all(r)),
+           "9 [W][wifi_esp32:1190]: Disconnected ssid='<wifi>' bssid=<mac> reason='4-Way Handshake Timeout'\n"
+           "9 [W][wifi_esp32:1184]: Disconnected ssid='*****' reason='Probe Request Unsuccessful'\n"
+           "9 [W][improv_ble.component:542]: Settings received, but not authorized\n",
+           "a failed join says why, with no name or address");
+}
+
+// An hour off Wi-Fi: five networks, each tried every 30 seconds.
+static void repeat_tests() {
+  log_ring::Repeats seen;
+  int kept = 0;
+  for (uint32_t t = 0; t < 3600; t += 30)
+    for (int net = 0; net < 5; net++) {
+      const std::string line = "[W][wifi_esp32:1190]: Disconnected ssid='Net " + std::to_string(net) + "' reason='Auth Expired'";
+      kept += !seen.skip(t, "wifi_esp32", line.data(), line.size());
+    }
+  check(kept == 30, "five networks, six lines each in an hour, not 120 each");
+  check(!seen.skip(3600, "wifi_esp32", "other", 5), "a new reason is kept at once");
+  check(seen.skip(3601, "wifi_esp32", "other", 5), "and not again a second later");
+  check(!seen.skip(3602, "gameday", "same", 4) && !seen.skip(3603, "gameday", "same", 4), "other components' lines all stay");
+  check(!seen.skip(3604, "wifi_esp32", nullptr, 0), "no text");
+}
+
 static void escape_tests() {
   check_eq(esc("a \"b\" \\ c\n\td"), "a \\\"b\\\" \\\\ c\\n\\td", "quotes, backslash, newline, tab");
   check_eq(esc(std::string("x\x01y\x7fz", 5)), "x?y?z", "control bytes");
@@ -279,6 +328,8 @@ int main() {
   ring_tests();
   keep_tests();
   scrub_tests();
+  failed_join_tests();
+  repeat_tests();
   escape_tests();
   writer_tests();
   printf("test_report: %d checks, %d failures\n", checks, failures);

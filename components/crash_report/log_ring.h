@@ -39,6 +39,9 @@ inline bool keep(uint8_t level, const char *tag) {
       "http_request.update", "http_request.ota", "esphome.ota",   "ota",          "safe_mode",
       "app",          "component",           "api",              "api.connection",
       "storage",      "gameday.media",       "gameday.library",
+      // Why a join failed: ESPHome's ESP-IDF Wi-Fi code logs "Disconnected ssid=... reason='4-Way Handshake
+      // Timeout'" (a wrong password) under a tag of its own, and setup over Bluetooth says why it refused one.
+      "wifi_esp32",   "improv_ble.component",
   };
   if (level == 0 || level > LEVEL_WARN || tag == nullptr)
     return false;
@@ -47,6 +50,46 @@ inline bool keep(uint8_t level, const char *tag) {
       return true;
   return false;
 }
+
+// ESPHome logs why a join failed again on every try, about every 30 seconds
+// for each saved network, which would leave an hour's outage nothing else in
+// the ring. So the same wifi_esp32 line is kept once per AGAIN_S. Used where
+// the ring is written, under the same guard.
+class Repeats {
+ public:
+  static constexpr uint32_t AGAIN_S = 600;
+
+  // True when this line went in less than AGAIN_S ago.
+  bool skip(uint32_t uptime_s, const char *tag, const char *msg, size_t len) {
+    if (tag == nullptr || msg == nullptr || strcmp(tag, "wifi_esp32") != 0)
+      return false;
+    uint32_t hash = 2166136261u;  // FNV-1a
+    for (size_t i = 0; i < len; i++)
+      hash = (hash ^ (uint8_t) msg[i]) * 16777619u;
+    for (Seen &s : this->seen_) {
+      if (s.used && s.hash == hash) {
+        if (uptime_s - s.at_s < AGAIN_S)
+          return true;
+        s.at_s = uptime_s;
+        return false;
+      }
+    }
+    this->seen_[this->next_] = {hash, uptime_s, true};
+    this->next_ = (uint8_t) ((this->next_ + 1) % SEEN);
+    return false;
+  }
+
+ private:
+  // Up to five saved networks, some with two reasons in turn
+  static constexpr size_t SEEN = 8;
+  struct Seen {
+    uint32_t hash;
+    uint32_t at_s;
+    bool used;
+  };
+  Seen seen_[SEEN]{};
+  uint8_t next_{0};
+};
 
 class LogRing {
  public:
