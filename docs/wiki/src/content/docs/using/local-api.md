@@ -274,7 +274,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 
 These still work so older apps keep working, but each has a newer way:
 
-- `fav1`, `fav2`, `fav3` and `fav4` set a remote button to a team. Use `remote1` to `remote4`.
+- `fav1`, `fav2`, `fav3` and `fav4` replace favorite 1 to 4. Use `favs`.
 - `countdown`, `top25`, `news` and `gameleaders` turn one between-games card on or off. Use `cards`.
 - `spark` and `flface` are accepted and do nothing.
 

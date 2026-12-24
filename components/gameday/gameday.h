@@ -933,7 +933,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void fire_action_(const std::string &name);
   void set_favorite_(uint8_t slot, uint8_t league, uint32_t id);
   // The whole list at once, in priority order (the page's favs= key).
-  void set_favorites_(const std::vector<std::pair<uint8_t, uint32_t>> &list);
+  // restore: the list is a backup's, with no button-only team in it (solo_after_favs).
+  void set_favorites_(const std::vector<std::pair<uint8_t, uint32_t>> &list, bool restore = false);
   // live_before: live_leagues_() from before the change.
   void favorites_changed_(bool first_pick, const std::vector<League> &live_before);
   // The favorites in list order, empty slots included, for playlists.h.
@@ -941,7 +942,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Moves each playlist's teams to where the favorites list put them (before:
   // fav_refs_all_() from before the change), and drops a sport row the new
   // list has no row for.
-  void remap_lists_(const std::vector<::espn::TeamRef> &before);
+  void remap_lists_(const std::vector<::espn::TeamRef> &before, bool restore = false);
   // keep: the playlist playing after the change (list= sent with lists=), or
   // -1 to keep the one playing by its name.
   void set_lists_(const std::vector<::espn::ListDef> &lists, int keep = -1);
@@ -1031,7 +1032,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
 #endif
   void apply_set_(const std::vector<std::pair<std::string, std::string>> &kv);
   // announce: a playlist or sport row picked goes up on the board by name.
-  void apply_ops_(const std::vector<::espn::SetOp> &ops, bool announce = false);
+  // restore: the settings are a backup's (apply_settings_).
+  void apply_ops_(const std::vector<::espn::SetOp> &ops, bool announce = false, bool restore = false);
   // GET and POST /gameday/settings, the backup (settings_doc.h).
   void handle_settings_(AsyncWebServerRequest *request);
   // Main loop: an import checked by handle_settings_.
