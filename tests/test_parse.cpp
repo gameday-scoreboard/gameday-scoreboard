@@ -2421,6 +2421,22 @@ static void test_live_games() {
                     R"({"id":"3","date":"2026-10-24T16:00Z","status":{"type":{"state":"post"}},"competitions":[{}]}]})";
   CHECK(parse_live_games(tbd, none, &next));
   CHECK_EQ(next, parse_iso8601_z("2026-10-24T19:30Z"));
+  // A day is read one game at a time, so one that stops partway has given up
+  // some of its games by then. The read fails and leaves everything it was
+  // handed as it was. The recording's live games are near its end.
+  for (size_t len : {json.size() / 2, json.size() - 3, json.size() - 1}) {
+    std::string cut = json.substr(0, len);
+    LiveList live(2);
+    FinalList fin(1);
+    PendingList pend(1);
+    int64_t kick = 5, watched = 6;
+    const std::vector<uint32_t> watch{kBoise};
+    CHECK(!parse_live_games(cut, live, &kick, &fin, &pend, &watch, &watched));
+    CHECK_EQ(live.size(), (size_t) 2);
+    CHECK_EQ(fin.size(), (size_t) 1);
+    CHECK_EQ(pend.size(), (size_t) 1);
+    CHECK(kick == 5 && watched == 6);
+  }
   CHECK(scan_url(League::NFL, parse_iso8601_z("2026-09-14T01:00Z")).find("dates=20260913") != std::string::npos);
   CHECK(scan_url(League::NCAA, 0).find("groups=80") != std::string::npos);
   // College basketball needs its group too, or the scan sees the Top 25 only.

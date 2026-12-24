@@ -155,6 +155,7 @@ static void test_parse_other_days() {
   CHECK(!parse_strip_day(junk, 0, bad));
   std::string cut = slurp("day_ncaa_20261017.json").substr(0, 5000);
   CHECK(!parse_strip_day(cut, 1, bad));
+  CHECK(bad.empty());  // the games read before the cut are dropped with it
 }
 
 // The same Saturday for two or four games on one screen: the three live
