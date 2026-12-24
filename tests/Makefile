@@ -45,6 +45,8 @@ TEST_PROGRAMS += build/test_site_guard
 TEST_PROGRAMS += build/test_reply_end
 # The weather now from airport weather stations (weather_station.h).
 TEST_PROGRAMS += build/test_weather_station
+# More than 16 leagues, and the saved picks across firmware versions.
+TEST_PROGRAMS += build/test_many_leagues
 # The fields each read keeps (the fill_*_filter functions).
 TEST_PROGRAMS += build/test_filters
 
@@ -135,6 +137,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_boot_button
 	./build/test_boot_screen
 	./build/test_offline_restart
+	./build/test_many_leagues
 
 programs: $(TEST_PROGRAMS)
 
@@ -558,6 +561,11 @@ build/test_saved_networks_slots: test_saved_networks.cpp ../components/saved_net
 build/test_api: test_api.cpp $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_api.cpp -o $@ $(LDFLAGS)
+
+# Compiled against a copy of the headers with a made-up league at 40.
+build/test_many_leagues: test_many_leagues.cpp made_up_league.py $(wildcard ../components/gameday/*.h)
+	$(PYTHON) made_up_league.py build/league40
+	$(CXX) -std=c++17 -O1 -Wall -Wextra -Ibuild/league40/gameday -I. test_many_leagues.cpp -o $@ $(LDFLAGS)
 
 # The settings backup (GET and POST /gameday/settings) against
 # fixtures/api/settings.json, the export of fixtures/api/state.json.
