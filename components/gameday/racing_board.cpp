@@ -58,6 +58,7 @@ bool GamedayComponent::board_points_due_(const BoardData &d, int s, int64_t tnow
   if (!d.on || d.points_fail.waiting(now) || (s >= 0 && !::espn::f1_over(d.week, s, d.race, d.round_ok_ms)))
     return false;
   return d.points_ms == 0 || d.points_fail.ms != 0 || d.points_for != d.driver.id ||
+         ::espn::board_points_old(d.week, d.points_race) ||
          now - d.points_ms >= ::espn::kBoardPointsMs;
 }
 
@@ -69,12 +70,17 @@ void GamedayComponent::apply_board_points_(BoardData &d) {
     f.backoff_ms = f.b.fail(j.throttled, j.retry_after_ms, random_uint32());
     ESP_LOGW(TAG, "Points read failed, %u in a row (HTTP %d%s), next in %us", (unsigned) f.b.streak, j.f1_http,
              j.throttled ? ", ESPN is refusing" : "", (unsigned) (f.backoff_ms / 1000));
+    this->rebuild_state_(&this->last_fields_);  // the state's nascar.fails
     return;
   }
+  const bool failing = f.b.streak != 0;
   f.ms = 0;
   f.b.clear();
   d.points = j.board_points;
+  d.points_race = ::espn::board_last_over(d.week);
   ESP_LOGI(TAG, "Points: %u, %s leads", (unsigned) d.points.season, d.points.row[0].name);
+  if (failing)
+    this->rebuild_state_(&this->last_fields_);
 }
 
 ::espn::F1Screen GamedayComponent::board_draw_(BoardData &d, ::espn::F1Frame &f) {
@@ -90,7 +96,7 @@ void GamedayComponent::apply_board_points_(BoardData &d) {
   in.dir = &d.dir;
   in.follow = this->f1_follow_(d);
   in.now_ms = now;
-  b.points = &d.points;
+  b.points = ::espn::board_points_old(d.week, d.points_race) ? nullptr : &d.points;
   b.since_ms = d.since_ms;
   char when[24] = "";
   if (tnow == 0 || !d.week.valid) {
@@ -118,7 +124,7 @@ void GamedayComponent::apply_board_points_(BoardData &d) {
     in.next_what = "NASCAR CUP";
     in.next_when = when;
     in.next_in_s = timed ? next.start - tnow : -1;
-  } else if (!in.live && d.points.n == 0 && in.msg_title[0] == '\0') {
+  } else if (!in.live && (b.points == nullptr || b.points->n == 0) && in.msg_title[0] == '\0') {
     in.msg_title = d.week.series->title;
     in.msg_sub = "No race on the calendar";
   }

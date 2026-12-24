@@ -67,7 +67,7 @@ void GamedayComponent::set_live_sports(uint8_t mask) {
   p.live_pref.save(&p.live);
   char keys[::espn::kLiveSportsText];
   ::espn::live_sports_keys(mask, keys);
-  ESP_LOGI(TAG, "Live games: F1, Golf and UFC chips %s", keys[0] != '\0' ? keys : "off");
+  ESP_LOGI(TAG, "Live games: sport chips %s", keys[0] != '\0' ? keys : "off");
   this->sync_prefs_();
   this->rebuild_state_(&this->last_fields_);
 }

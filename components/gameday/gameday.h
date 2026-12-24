@@ -1847,7 +1847,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::BoardDriver driver;  // followed, saved
     ESPPreferenceObject driver_pref;
     uint32_t since_ms{0};  // board_since
+    uint16_t top_lap{0};   // and the furthest lap read of this race
     ::espn::BoardPoints points;
+    ::espn::RacingId points_race{0};  // the last race over when they were read
     uint32_t points_ms{0};   // millis() of the last points read's start, 0 = none
     uint32_t points_for{0};  // and the driver followed then
     Fail points_fail;

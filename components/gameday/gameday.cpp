@@ -9687,7 +9687,7 @@ void GamedayComponent::apply_f1_job_() {
     const bool changed = j.f1_week.event != d.week.event || !d.week.valid;
 #if LEAGUE_NASCAR()
     if (!d.week.series->gaps)
-      ::espn::board_keep_ended(d.week, j.f1_week, j.f1_now);
+      ::espn::board_keep_ended(d.week, j.f1_week, j.f1_now, now - d.week_ok_ms);
 #endif
     d.week = j.f1_week;
     d.week_ok_ms = now;
@@ -9715,8 +9715,9 @@ void GamedayComponent::apply_f1_job_() {
                          d.week.series->stale_ms);
 #if LEAGUE_NASCAR()
   if (!d.week.series->gaps) {
-    uint32_t &since = static_cast<BoardData &>(d).since_ms;
-    since = ::espn::board_since(since, cars, lap, d.race.lap, ::espn::board_sum(d.race) != sum, d.round_ok_ms);
+    BoardData &b = static_cast<BoardData &>(d);
+    b.since_ms = ::espn::board_since(b.since_ms, b.top_lap, cars, d.race.lap, ::espn::board_sum(d.race) != sum,
+                                     d.round_ok_ms);
   }
 #endif
   for (uint8_t i = 0; i < j.f1_nids; i++)
@@ -10184,7 +10185,7 @@ void GamedayComponent::nascar_state_(JsonDocument &doc) const {
   const BoardData &d = this->nascar_;
   char text[40];
   ::espn::board_driver_text(d.driver, text, sizeof(text));
-  doc["nascardriver"] = std::string(text);
+  doc["nascardriver"] = (char *) text;  // char *: the document copies it
   const int s = this->f1_session_(d);
   const bool followed = s >= 0 && d.race.comp == d.week.s[s].comp;
   JsonObject o = doc["nascar"].to<JsonObject>();
@@ -10196,11 +10197,11 @@ void GamedayComponent::nascar_state_(JsonDocument &doc) const {
   o["read_s"] = d.round_ok_ms != 0 ? (int32_t) ((millis() - d.round_ok_ms) / 1000) : -1;
   o["moved_s"] = followed && d.since_ms != 0 ? (int32_t) ((millis() - d.since_ms) / 1000) : -1;
   o["over"] = ::espn::f1_over(d.week, s, d.race, d.round_ok_ms);
-  o["fails"] = std::max(d.fail.b.streak, d.week_fail.b.streak);
+  o["fails"] = std::max({d.fail.b.streak, d.week_fail.b.streak, d.points_fail.b.streak});
   JsonArray drivers = o["drivers"].to<JsonArray>();
   for (uint8_t i = 0; i < d.week.nn; i++) {
     snprintf(text, sizeof(text), "%u:%s", (unsigned) d.week.names[i].id, d.week.names[i].code);
-    drivers.add(std::string(text));
+    drivers.add((char *) text);
   }
 }
 #endif
