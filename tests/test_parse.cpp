@@ -13687,7 +13687,7 @@ static void test_leaders_book() {
       const std::string id = std::to_string(401910051 + i);
       if (!b->due(id, LeadersStage::FINAL, now))
         continue;
-      b->start(id, LeadersStage::FINAL, now);
+      b->start(id, LeadersStage::FINAL, 2, now);
       reads[i]++;
       if (served)
         b->done(read(id, LeadersStage::FINAL, "Tatum"));
@@ -13707,20 +13707,20 @@ static void test_leaders_book() {
   // One game from halftime to its final, with another game's in between
   *b = LeadersBook{};
   CHECK(b->due("1", LeadersStage::HALF, 1000));
-  b->start("1", LeadersStage::HALF, 1000);
+  b->start("1", LeadersStage::HALF, 2, 1000);
   CHECK(!b->due("1", LeadersStage::HALF, 1000 + kLeadersRetryMs - 1));  // under way, or failed a moment ago
   CHECK(b->due("1", LeadersStage::HALF, 1000 + kLeadersRetryMs));
   b->done(read("1", LeadersStage::HALF, "Tatum"));
   CHECK(!b->due("1", LeadersStage::HALF, 1000 + kLeadersRetryMs));
   b->find("1")->half_shown = true;
-  b->start("2", LeadersStage::FINAL, 2000);
+  b->start("2", LeadersStage::FINAL, 2, 2000);
   b->done(read("2", LeadersStage::FINAL, "George"));
   CHECK(b->find("1")->half_shown);  // the other game's read doesn't bring its card back
   CHECK_EQ(b->read_at("1", LeadersStage::HALF)->team.lines[0].name, std::string("Tatum"));
   CHECK_EQ(b->read_at("2", LeadersStage::FINAL)->team.lines[0].name, std::string("George"));
   CHECK(b->read_at("1", LeadersStage::FINAL) == nullptr);
   CHECK(b->due("1", LeadersStage::FINAL, 2001));  // the final reads again, with its own tries
-  b->start("1", LeadersStage::FINAL, 2001);
+  b->start("1", LeadersStage::FINAL, 2, 2001);
   CHECK(b->read_at("1", LeadersStage::HALF) == nullptr);
   CHECK_EQ((int) b->find("1")->tries, 1);
   // A read that answers for a stage the game has left is dropped
@@ -13733,14 +13733,34 @@ static void test_leaders_book() {
   // A seventeenth game takes the place of the one tried longest ago
   *b = LeadersBook{};
   for (int i = 0; i < (int) kLeadersGames; i++) {
-    b->start(std::to_string(100 + i), LeadersStage::FINAL, i);
+    b->start(std::to_string(100 + i), LeadersStage::FINAL, 2, i);
     b->done(read(std::to_string(100 + i), LeadersStage::FINAL, "Tatum"));
   }
-  b->start("200", LeadersStage::FINAL, 50);
+  b->start("200", LeadersStage::FINAL, 2, 50);
   CHECK(b->find("100") == nullptr);
   CHECK(b->read_at("101", LeadersStage::FINAL) != nullptr);
   CHECK(b->find("200") != nullptr);
   CHECK(b->find("") == nullptr);  // no game on the board isn't a free place
+
+  // Two favorites that played each other: the final is on the board from
+  // either side, another final between them. One read, and each side's lines
+  // stay with their team.
+  *b = LeadersBook{};
+  b->start("1", LeadersStage::FINAL, 8, 0);  // read for DET
+  GameLeaders both = read("1", LeadersStage::FINAL, "Cunningham");
+  both.opp.add("Ball", "31 pts");
+  b->done(both);
+  b->start("2", LeadersStage::FINAL, 22, 1000);
+  b->done(read("2", LeadersStage::FINAL, "Simons"));
+  CHECK(!b->due("1", LeadersStage::FINAL, 500000));
+  for (int width : {64, 128}) {
+    LeadersCardText det = leaders_card_text(*b->read_at("1", LeadersStage::FINAL), width, 55, b->other_side("1", 8));
+    LeadersCardText cha = leaders_card_text(*b->read_at("1", LeadersStage::FINAL), width, 55, b->other_side("1", 30));
+    CHECK_EQ(det.team_body, width == 64 ? std::string("Cunni 40 pts") : std::string("Cunningham 40 pts"));
+    CHECK_EQ(det.opp_body, std::string("Ball 31 pts"));
+    CHECK_EQ(cha.team_body, det.opp_body);
+    CHECK_EQ(cha.opp_body, det.team_body);
+  }
 }
 
 static void test_game_leaders() {

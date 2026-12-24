@@ -3924,7 +3924,10 @@ bool GamedayComponent::leaders_card_due() const { return this->leaders_card_() !
 
 ::espn::LeadersCardText GamedayComponent::leaders_card(int width_px) const {
   const ::espn::GameLeaders *l = this->leaders_card_();
-  return l == nullptr ? ::espn::LeadersCardText{} : ::espn::leaders_card_text(*l, width_px);
+  if (l == nullptr)
+    return ::espn::LeadersCardText{};
+  return ::espn::leaders_card_text(*l, width_px, 55,
+                                   this->leaders_.other_side(this->game_.event_id, this->game_.team_id));
 }
 
 void GamedayComponent::leaders_turn_taken() {
@@ -5934,7 +5937,7 @@ void GamedayComponent::start_job_() {
     j.leaders_event = this->game_.event_id;
     j.leaders_our_id = this->game_.team_id;
     j.leaders_stage = ::espn::leaders_stage(this->game_);
-    this->leaders_.start(j.leaders_event, j.leaders_stage, now);
+    this->leaders_.start(j.leaders_event, j.leaders_stage, j.leaders_our_id, now);
     this->start_worker_();
     return;
   }
