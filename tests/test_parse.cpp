@@ -2648,6 +2648,31 @@ static void test_fav_failed_reads() {
   CHECK_EQ(fav_failed_reads(16, false, false, 12), 64);  // the board's game answers: 4 for each team
 }
 
+// How often a favorite's game that hasn't started is looked at, so a start
+// that is set, moved up or missing is seen.
+static void test_fav_look_every() {
+  const uint32_t quarter = 15 * 60000u, hour = 60 * 60000u;
+  const GameState pre = GameState::PRE;
+  // Saturday April 10, 2027: game two of a doubleheader, at midnight Eastern
+  // for want of a time.
+  const int64_t day = parse_iso8601_z("2027-04-10T04:00Z");
+  CHECK_EQ(fav_look_every_ms(pre, day, true, day - 1), 0u);              // Friday, 11:59 PM Eastern
+  CHECK_EQ(fav_look_every_ms(pre, day, true, day), quarter);
+  CHECK_EQ(fav_look_every_ms(pre, day, true, day + 14 * 3600), quarter);   // 2 PM: under way, for all the panel knows
+  CHECK_EQ(fav_look_every_ms(pre, day, true, day + 25 * 3600), quarter);   // 1 AM Sunday: 10 PM Saturday in Seattle
+  CHECK_EQ(fav_look_every_ms(pre, day, true, day + 31 * 3600), 0u);      // not played, and no new day yet
+  // With a time, every hour from the day before.
+  const int64_t kick = parse_iso8601_z("2027-01-17T02:00Z");
+  CHECK_EQ(fav_look_every_ms(pre, kick, false, kick - 25 * 3600), 0u);
+  CHECK_EQ(fav_look_every_ms(pre, kick, false, kick - 9 * 3600), hour);
+  CHECK_EQ(fav_look_every_ms(pre, kick, false, kick + 3600), hour);      // delayed
+  // A game under way, a final or no game has its own reads.
+  CHECK_EQ(fav_look_every_ms(GameState::IN, kick, false, kick + 60), 0u);
+  CHECK_EQ(fav_look_every_ms(GameState::POST, kick, false, kick + 9000), 0u);
+  CHECK_EQ(fav_look_every_ms(GameState::NOT_FOUND, 0, false, kick), 0u);
+  CHECK_EQ(fav_look_every_ms(pre, 0, false, kick), 0u);
+}
+
 // A settings change and the reads around it (settings_change.h), one case
 // per stall the replay bench found.
 static void test_settings_change() {
@@ -14762,6 +14787,7 @@ int main() {
   test_favorites();
   test_rival_favorites();
   test_fav_read_due();
+  test_fav_look_every();
   test_fav_failed_reads();
   test_fav_action();
   test_take_over();

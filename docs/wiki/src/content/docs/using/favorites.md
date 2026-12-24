@@ -41,7 +41,7 @@ The device page's Teams tab has these settings, under **Before and after a game*
 
 | Setting | What it does | Starts at |
 | --- | --- | --- |
-| **Game comes up before the start** | How many minutes before kickoff the game takes the panel, 5 to 120. A game with no kickoff time yet locks on once it starts. | 15 minutes |
+| **Game comes up before the start** | How many minutes before kickoff the game takes the panel, 5 to 120. On the day of a game with no kickoff time yet, the panel looks every 15 minutes, so that game takes over within 15 minutes of its start. | 15 minutes |
 | **Stays after the final** | How long the final stays up before the cards come back, 30 seconds to 60 minutes. | 30 seconds |
 | **The panel should**, when two of your teams play at once | **Stay with the higher team** shows the favorite higher in your list. **Take turns** switches between the games every **Switch every**, from 5 seconds to 30 minutes. | **Take turns** on a new panel |
 

@@ -65,7 +65,7 @@ No. The panel runs on its own and gets its scores from ESPN by itself. If you us
 | --- | --- |
 | During a game | Every 10 seconds, about as often as ESPN updates |
 | In the hour before the start | Every minute |
-| Further from the start | Every 15 minutes |
+| Earlier on the day of the game | At least every hour, and every 15 minutes when it has no start time yet |
 | After the final | Every minute for half an hour, ten minutes for baseball, then it looks up the next game |
 
 In Live games with nothing on, the panel waits for the next start time instead of checking every few minutes. When a read fails, it waits longer before the next try.
