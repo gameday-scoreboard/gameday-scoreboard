@@ -54,6 +54,7 @@ jobs:
   docs:
     name: Docs updated with the firmware
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       # HEAD is the PR's merge, and the commit before it the base it merges into.
       - uses: actions/checkout@v7
@@ -70,6 +71,7 @@ jobs:
   changelog:
     name: Changelog ready to release
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       # The whole history, for the release tags: a tagged section can't change.
       - uses: actions/checkout@v7
@@ -83,6 +85,7 @@ jobs:
   not-tested:
     name: Says what wasn't tested
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
