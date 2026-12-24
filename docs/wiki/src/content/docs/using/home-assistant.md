@@ -17,6 +17,14 @@ With the panel on an IoT network or IoT VLAN and Home Assistant on your main net
 
 Picking a mode from Home Assistant counts as setting the panel up, the same as the app or the device page, so the ticker stops asking you to pick a team.
 
+## Update Home Assistant before the panel
+
+Is the panel already in Home Assistant? Update Home Assistant to 2026.9 or newer first, then the panel to anything newer than v2026.12.1. Newer firmware identifies each entity to Home Assistant by a new number. Home Assistant 2026.9 and newer matches the new numbers to the entities you have, and nothing changes.
+
+An older Home Assistant takes every entity for a new one the first time the updated panel connects. It removes them all and adds them again, and helpers you built on them in Home Assistant, like a **Template**, **Statistics**, **Trend** or **Change device type of a switch** helper, delete themselves. It happens once. A panel you add after its update isn't affected.
+
+If you turned on **Install updates automatically**, the panel can update by itself overnight. Turn it off until Home Assistant is on 2026.9 or newer.
+
 ## What appears
 
 | Entity | What it is |
@@ -24,6 +32,7 @@ Picking a mode from Home Assistant counts as setting the panel up, the same as t
 | **Mode** | Favorite teams or Live games. A panel on one of the older football-only live modes shows Live games. |
 | The panel's light | The panel on or off, and its brightness. It has the panel's own name, like **Game Day Scoreboard 2f6a70**. See [The panel's light](#the-panels-light). |
 | **Scroll Speed** | The ticker speed, 1 to 20. See [Ticker speed](/using/ticker/#ticker-speed). |
+| **TV delay**, **My TV just showed it** | Hold the scores back to match a TV that runs behind, 0 to 90 seconds, and the button that finds the number from the newest play. See [Sync with my TV](/using/modes/#sync-with-my-tv). |
 | **Select Page** | The page the panel shows, one of the pages under **Showing** on the device page: **Clock**, **Scoreboard**, **Effects**, **Smart board**, **Flights** or **Weather**, with **Page Next** and **Page Previous** buttons. |
 | **Game Status** | The game in one line: the matchup, whether it's upcoming, live or final, and the score. |
 | **Last Play** | ESPN's latest play. A very long one is cut short, since Home Assistant keeps 255 characters. |

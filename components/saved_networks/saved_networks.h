@@ -294,8 +294,9 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // ORDER_SAVE_MS. Main loop only.
   bool order_unsaved_{false};
   // What the last scan found, one entry per name, strongest first, under
-  // mutex_, and millis() when it finished. Fixed, so a scan never allocates.
-  std::array<Nearby, MAX_SCANNED> scanned_{};
+  // mutex_, and millis() when it finished. Fixed, so a scan never allocates,
+  // and in PSRAM, made once: 840 bytes.
+  std::array<Nearby, MAX_SCANNED> &scanned_;
   size_t scanned_n_{0};
   uint32_t scanned_ms_{0};
   std::atomic<bool> scanning_{false};

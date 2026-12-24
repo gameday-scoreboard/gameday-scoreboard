@@ -7,7 +7,7 @@ sidebar:
 
 Women's college volleyball matches get their own board. This page describes a 128x64 display and notes where a single 64x64 panel differs. See [Panel sizes and layouts](/using/panel-sizes/).
 
-Every Division I team is in the **NCAAVB** tab of the team picker. The season runs from late August to the NCAA championship in December.
+Every Division I team is in the team chooser: on the device page, tap **Add a favorite**, then **Volleyball**, then **Women's college volleyball**. The season runs from late August to the NCAA championship in December.
 
 ## Before the match
 
