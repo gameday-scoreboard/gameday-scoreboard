@@ -85,6 +85,9 @@ inline SettingType setting_type(const char *k) {
 #if LEAGUE_NASCAR()
                                       "nascardriver",
 #endif
+#if LEAGUE_INDYCAR()
+                                      "indycardriver",
+#endif
                                      };
   static const char *const kList[] = {"favs", "live"};
   for (const char *b : kBool)
@@ -161,6 +164,9 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
                                       "fxlists",  "big",      "serpentine",
 #if LEAGUE_NASCAR()
                                       "nascardriver",
+#endif
+#if LEAGUE_INDYCAR()
+                                      "indycardriver",
 #endif
                                      };
   for (const char *k : kKeys) {

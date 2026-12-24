@@ -19,7 +19,7 @@ TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks b
 # The media library's store (media_store.cpp).
 TEST_PROGRAMS += build/test_media_store build/test_media_store_asan
 # The board for a racing series with the order alone (racing_board.h).
-TEST_PROGRAMS += build/test_nascar
+TEST_PROGRAMS += build/test_nascar build/test_indycar
 # Two or four games on one screen
 TEST_PROGRAMS += build/test_game_tiles build/test_games_view build/test_games_board build/test_games_feed
 # Shared storage (components/storage) and the Waveshare flash map.
@@ -101,6 +101,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_f1_circuits
 	./build/test_racing_big
 	./build/test_nascar
+	./build/test_indycar
 	./build/test_ufc
 	./build/test_golf_scores
 	./build/test_golf_leaderboard
@@ -241,11 +242,11 @@ build/test_racing: test_racing.cpp build/miniz.o $(PARSER_OBJS) $(wildcard ../co
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_racing.cpp $(PARSER_OBJS) build/miniz.o -o $@ $(LDFLAGS)
 
-# The board for a series with the order alone (racing_board.h), empty while
-# NASCAR is off (league_switches.h).
-build/test_nascar: test_nascar.cpp race_board_test.h build/miniz.o $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+# The board for a series with the order alone (racing_board.h), each empty
+# while its league is off (league_switches.h).
+build/test_nascar build/test_indycar: build/%: %.cpp race_board_test.h build/miniz.o $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_nascar.cpp $(PARSER_OBJS) build/miniz.o -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) $< $(PARSER_OBJS) build/miniz.o -o $@ $(LDFLAGS)
 
 # Each Grand Prix's own outline on the track map (f1_circuits.h): picked by
 # the weekend's circuit id, one closed loop in its box at both widths.

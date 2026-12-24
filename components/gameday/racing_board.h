@@ -39,6 +39,10 @@
 #include "nascar_car_art.h"
 #include "nascar_paint.h"
 #endif
+#if LEAGUE_INDYCAR()
+#include "indycar_car_art.h"
+#include "indycar_paint.h"
+#endif
 
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC push_options
@@ -95,9 +99,36 @@ inline constexpr BoardSeries kNascarSeries{
     kNascarTracks};
 #endif
 
+#if LEAGUE_INDYCAR()
+// Its road course race is INDIANAPOLIS too, without the 500.
+inline constexpr BoardSay kIndycarSay[] = {{"INDIANAPOLIS 500", "INDY 500"}, {"INDIANAPOLIS", "INDY GP"},
+                                           {"ST. PETERSBURG", "ST. PETE"},   {"WASHINGTON", "WASHINGTON"},
+                                           {"MILWAUKEE RACE 1", "MILWAUKEE 1"}, {"MILWAUKEE RACE 2", "MILWAUKEE 2"},
+                                           {nullptr, nullptr}};
+// The off season is 26 weeks, September to March. How often ESPN moves this
+// order in a race isn't known: none has been recorded yet.
+inline constexpr BoardSeries kIndycarSeries{
+    {"irl", "INDYCAR", false, false, 60 * 1000, 300 * 1000, 5 * 3600},
+    "indycar",
+    "indycardriver",
+    SportUp::INDYCAR,
+    kLiveIndycar,
+    200 * 86400,
+    "INDYCAR",
+    {"GRAND PRIX OF ", ""},
+    kIndycarSay,
+    kIndycarPaint,
+    sizeof(kIndycarPaint) / sizeof(kIndycarPaint[0]),
+    &kIndycarCar,
+    kIndycarTracks};
+#endif
+
 inline constexpr const BoardSeries *kBoardSeries[] = {
 #if LEAGUE_NASCAR()
     &kNascarSeries,
+#endif
+#if LEAGUE_INDYCAR()
+    &kIndycarSeries,
 #endif
 };
 constexpr uint8_t kBoards = sizeof(kBoardSeries) / sizeof(kBoardSeries[0]);

@@ -14298,6 +14298,11 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         ::espn::board_driver_from(op.text, racer[::espn::board_at(::espn::SportUp::NASCAR)]);
         break;
 #endif
+#if LEAGUE_INDYCAR()
+      case ::espn::SetKind::INDYCAR_DRIVER:
+        ::espn::board_driver_from(op.text, racer[::espn::board_at(::espn::SportUp::INDYCAR)]);
+        break;
+#endif
     }
   }
   if (::espn::night_keep_hours(night, this->night_))
