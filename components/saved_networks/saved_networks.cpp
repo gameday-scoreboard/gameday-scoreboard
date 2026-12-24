@@ -589,6 +589,11 @@ void SavedNetworks::note_hotspot_up() {
 
 void SavedNetworks::note_hotspot_page() { this->hotspot_use_.page(millis()); }
 
+void SavedNetworks::note_hotspot_list() {
+  if (!this->list_opened_.exchange(true))
+    this->note_hotspot_page();
+}
+
 bool SavedNetworks::tries_held() {
   if (!this->hotspot_use_.active(millis()) || this->in_setup_ || app_provisioning())
     return false;
@@ -788,6 +793,7 @@ void SavedNetworks::on_wifi_scan_results(const wifi::wifi_scan_vector_t<wifi::Wi
     std::lock_guard<std::mutex> lock(this->mutex_);
     this->fill_scanned_(results);
   }
+  this->list_opened_ = false;
 #ifdef USE_IMPROV_BLE
   // Off Wi-Fi, whether a saved network was in range is half of what the
   // Bluetooth advert says about why the panel can't get back on

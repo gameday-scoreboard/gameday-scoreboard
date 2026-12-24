@@ -225,6 +225,10 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   void note_hotspot_phones(uint8_t phones);
   // The hotspot page was opened. Safe from the HTTP task.
   void note_hotspot_page();
+  // The hotspot's list of networks was opened. Loading the same list again
+  // doesn't count, or it would put off the scan that brings a newer one. Safe
+  // from the HTTP task.
+  void note_hotspot_list();
   // The button press that puts the hotspot's password on the screen. Main
   // loop only.
   void note_hotspot_press();
@@ -315,6 +319,9 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // HTTP task.
   std::atomic<bool> hotspot_held_{false};
   wifi_list::HotspotUse hotspot_use_{};
+  // The list from the last scan has been opened. Set on the HTTP task,
+  // cleared on the main loop by a scan.
+  std::atomic<bool> list_opened_{false};
   // The join under way is pinned. Set on the main loop, cleared on the event
   // task.
   std::atomic<bool> pinned_{false};

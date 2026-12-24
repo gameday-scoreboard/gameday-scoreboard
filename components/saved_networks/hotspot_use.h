@@ -26,8 +26,9 @@ static constexpr uint32_t USE_EARLY_MS = 180000;
 static constexpr uint32_t USE_JOINED_MS = 60000;
 // From the page's last request, for reading it and typing a password.
 static constexpr uint32_t USE_PAGE_MS = 180000;
-// The most a phone gets from joining, or from its last Save. A phone that
-// remembers the hotspot can join it from a pocket and keep asking for pages.
+// The most an outage's phones get, from the first to join, the last press or
+// the last Save. A phone that remembers the hotspot can join it from a pocket,
+// ask for pages, and drop and join again.
 static constexpr uint32_t USE_MAX_MS = 600000;
 
 // The event task counts the phones and notes the hotspot's start, the HTTP
@@ -37,13 +38,18 @@ struct HotspotUse {
   std::atomic<bool> paged{false};
   std::atomic<bool> pressed{false};
   std::atomic<bool> early{false};     // the hotspot hasn't started since the press
+  std::atomic<bool> counting{false};  // max_ms is set for this outage
   std::atomic<uint32_t> since_ms{0};  // the last phone to join, or the last Save
+  std::atomic<uint32_t> max_ms{0};    // where USE_MAX_MS counts from
   std::atomic<uint32_t> page_ms{0};   // the last request, when paged
   std::atomic<uint32_t> press_ms{0};  // the last press, when pressed
 
   void set_phones(uint8_t n, uint32_t now) {
-    if (n > this->phones)
+    if (n > this->phones) {
       this->since_ms = now;
+      if (!this->counting)
+        this->count_(now);
+    }
     if (n == 0)
       this->paged = false;
     this->phones = n;
@@ -52,28 +58,38 @@ struct HotspotUse {
     this->press_ms = now;
     this->early = true;
     this->pressed = true;
+    this->count_(now);
   }
   void hotspot_up(uint32_t now) {
     if (this->pressed && this->early.exchange(false) && now - this->press_ms < USE_EARLY_MS)
       this->press_ms = now;
   }
   // Back on a network: the press was for the outage that ended.
-  void online() { this->pressed = false; }
+  void online() {
+    this->pressed = false;
+    this->counting = false;
+  }
   void page(uint32_t now) {
     this->page_ms = now;
     this->paged = true;
   }
   void saved(uint32_t now) {
     this->since_ms = now;
+    this->count_(now);
     this->page(now);
   }
   bool active(uint32_t now) const {
     if (this->pressed && now - this->press_ms < USE_PRESS_MS)
       return true;
-    if (this->phones == 0)
+    if (this->phones == 0 || now - this->max_ms >= USE_MAX_MS)
       return false;
-    const uint32_t since = now - this->since_ms;
-    return since < USE_JOINED_MS || (this->paged && now - this->page_ms < USE_PAGE_MS && since < USE_MAX_MS);
+    return now - this->since_ms < USE_JOINED_MS || (this->paged && now - this->page_ms < USE_PAGE_MS);
+  }
+
+ protected:
+  void count_(uint32_t now) {
+    this->max_ms = now;
+    this->counting = true;
   }
 };
 

@@ -1422,6 +1422,13 @@ static void test_tries_wait_for_the_phone() {
   }
   p.nets->note_hotspot_page();
   CHECK(!p.nets->tries_held());
+  // Ten minutes are up for one that drops and joins again too, until a press.
+  p.nets->note_hotspot_phones(0);
+  p.nets->note_hotspot_phones(1);
+  CHECK(!p.nets->tries_held());
+  p.nets->note_hotspot_press();
+  p.run(120000);
+  CHECK(!p.nets->tries_held());
   // The phone that leaves lets the panel try at once, and its page is over.
   p.nets->note_hotspot_phones(0);
   p.nets->note_hotspot_phones(1);
@@ -1634,6 +1641,83 @@ static void test_a_press_ends_with_its_outage() {
   CHECK(!p.nets->tries_held());
 }
 
+// A phone in a pocket that keeps leaving a hotspot with no internet and
+// joining it again gets ten minutes in all, not a minute each time.
+static void test_a_phone_that_comes_and_goes_runs_out() {
+  Panel p;
+  home_lost(p);
+  for (int i = 0; i < 10; i++) {
+    p.nets->note_hotspot_phones(1);
+    CHECK(p.nets->tries_held());
+    p.run(50000);
+    p.nets->note_hotspot_phones(0);
+    p.run(10000);
+  }
+  const int before = p.wifi.disconnects;
+  p.nets->note_hotspot_phones(1);
+  p.run(0);
+  CHECK(!p.nets->tries_held());
+  CHECK(p.wifi.disconnects == before);
+  // The next outage starts over.
+  p.join();
+  p.nets->note_hotspot_phones(0);
+  p.wifi.on_air.clear();
+  radio_mode = WIFI_MODE_APSTA;
+  p.nets->note_hotspot_phones(1);
+  CHECK(p.nets->tries_held());
+}
+
+// The list on the hotspot page, loaded again every minute for a network that
+// isn't in it yet: only the scan the hold keeps back can bring it.
+static void test_loading_the_list_again_lets_the_panel_scan() {
+  Panel p;
+  home_lost(p);
+  p.nets->note_hotspot_phones(1);
+  p.run(60000);
+  CHECK(!p.nets->tries_held());
+  p.nets->note_hotspot_list();
+  CHECK(p.nets->tries_held());
+  for (int i = 0; i < 3; i++) {
+    p.run(60000);
+    p.nets->note_hotspot_list();
+  }
+  CHECK(!p.nets->tries_held());
+  // A new list to read.
+  p.wifi.results = {{"Home", -50, 1, 1}};
+  p.nets->on_wifi_scan_results(p.wifi.results);
+  p.nets->note_hotspot_list();
+  CHECK(p.nets->tries_held());
+}
+
+// An extender with the network's old password is the one a Save is held to.
+// The right password, typed again, goes to any access point.
+static void test_the_same_password_again_is_tried_anywhere() {
+  Panel p;
+  home_lost(p);
+  radio_channel = 1;
+  p.wifi.results = {{"Home", -50, 1, 1}, {"Home", -60, 11, 11}};
+  p.nets->note_hotspot_phones(1);
+  p.hotspot_save("Home", "new-pw");
+  CHECK(pinned_to(p, "Home") == 1);
+  refused(p);
+  CHECK(pinned_to(p, "Home") == 1);
+  refused(p);
+  CHECK(page_asks(p) == "failed Home");
+  p.hotspot_save("Home", "new-pw");
+  CHECK(page_asks(p) == "joining Home");
+  CHECK(pinned_to(p, "Home") == 0);
+  refused(p);
+  CHECK(pinned_to(p, "Home") == 0);
+  refused(p);
+  CHECK(page_asks(p) == "failed Home");
+  // Another password is a new guess, held to one again.
+  p.hotspot_save("Home", "other-pw");
+  CHECK(pinned_to(p, "Home") == 1);
+  // Save tapped twice is one try.
+  p.hotspot_save("Home", "other-pw");
+  CHECK(pinned_to(p, "Home") == 1);
+}
+
 // A phone that joins during the panel's own try ends it. A Save's try, a
 // join that landed and a second phone's Save are left alone.
 static void test_a_phone_ends_the_panels_own_try() {
@@ -1667,6 +1751,9 @@ int main() {
   test_tries_wait_from_the_press();
   test_an_early_press_counts_from_the_hotspots_start();
   test_a_press_ends_with_its_outage();
+  test_a_phone_that_comes_and_goes_runs_out();
+  test_loading_the_list_again_lets_the_panel_scan();
+  test_the_same_password_again_is_tried_anywhere();
   test_a_save_is_tried_at_once();
   test_tries_wait_after_a_slow_failure();
   test_no_wait_in_setup();

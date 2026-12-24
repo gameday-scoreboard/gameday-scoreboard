@@ -79,7 +79,7 @@ static bool is_hotspot_fix(AsyncWebServerRequest *request) {
   const char *uri = req->uri;
   if (strcmp(uri, "/wifi?list") == 0) {
     // The portal answers it, and it is part of fixing the Wi-Fi too.
-    nets->note_hotspot_page();
+    nets->note_hotspot_list();
     return false;
   }
   if (path_is(uri, "/config.json") || path_is(uri, "/events") ||

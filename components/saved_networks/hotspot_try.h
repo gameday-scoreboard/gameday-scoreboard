@@ -28,6 +28,9 @@ static constexpr uint32_t TRY_PAGE_MS = 30000;
 static constexpr uint32_t HOTSPOT_HOLD_MS = 12000;
 static constexpr uint32_t HOTSPOT_READ_MS = 8000;
 
+// HotspotTry::pinned of a try left to any access point.
+static constexpr uint8_t TRY_ANYWHERE = 0xFF;
+
 struct HotspotTry {
   TryState state = TryState::NONE;
   uint8_t refused = 0;    // joins in a row the router refused over the password
@@ -35,10 +38,18 @@ struct HotspotTry {
   bool told = false;      // the page has heard about BACK
   uint32_t ended_ms = 0;  // when FAILED or BACK began
   uint32_t page_ms = 0;   // when the page last asked, 0 for never
+  uint32_t typed = 0;     // slot_hash() of the network and password typed
   Network net{};          // the network typed, or for BACK the one joined
 
+  // The same password again after it failed: the owner is sure of it, and the
+  // access point it was held to can be the one that's wrong, like an extender
+  // that still has the old password.
   void begin(const char *ssid, const char *password) {
+    const uint32_t now_typed = slot_hash(ssid, password);
+    const bool again = this->state == TryState::FAILED && this->typed == now_typed;
     *this = HotspotTry{};
+    this->typed = now_typed;
+    this->pinned = again ? TRY_ANYWHERE : 0;
     this->state = TryState::JOINING;
     copy_(this->net.ssid, ssid, SSID_SIZE);
     copy_(this->net.password, password, PASSWORD_SIZE);
