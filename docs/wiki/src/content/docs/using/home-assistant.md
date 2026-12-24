@@ -41,7 +41,7 @@ A few diagnostic sensors, the Wi-Fi signal (**RSSI**) and the free memory readin
 
 Favorites, the timezone, the ticker switches, the celebrations, the Live games leagues and the panel size have no entities. Nor do the night schedule, **Game-day wake**, **After the game**, the **Between games** cards, the Weather and Flights settings, the WiZmote's buttons 1 to 4, or what's in each effect playlist (the **Effect playlist** select below plays one, but can't change what's in it). Set them on the device page, in the app, or with a [web request](/using/local-api/). To dim or turn off the panel from an automation, use [the panel's light](#the-panels-light).
 
-A **Playlist** select picks the playlist Favorite teams plays: **All favorites** or one of your playlists by name. Choosing one switches the panel to Favorite teams. Home Assistant reads the names when it connects to the panel, so a playlist you add or rename shows in the list after the panel restarts or Home Assistant reconnects. See [Playlists](/using/favorites/#playlists).
+A **Playlist** select picks the playlist Favorite teams plays: **All favorites** or one of your playlists by name. Choosing one switches the panel to Favorite teams. Home Assistant reads the names when it connects to the panel, so a playlist you add or rename shows in the list after the panel restarts or Home Assistant reconnects. A playlist you gave the name of one of the select's own choices, like **All favorites** or **Bowl season**, is listed with a word after it: **Bowl season playlist**. See [Playlists](/using/favorites/#playlists).
 
 With favorites in more than one sport, the select also lists **All football**, **All basketball** and so on, one for each sport, after **All favorites**. See [A row for each sport](/using/favorites/#a-row-for-each-sport).
 
@@ -105,7 +105,7 @@ Use `play: goal` for hockey or soccer, `play: home_run` for baseball, or leave `
 
 ## Messages
 
-The **Message** text entity puts a banner on the panel: set it, from a dashboard or an automation's `text.set_value`, and the text goes over the board for 10 seconds. The **show_message** action, listed as `esphome.<your panel's name>_show_message`, does the same with `message` and `seconds` (0 for 10):
+The **Message** text entity puts a banner on the panel: set it, from a dashboard or an automation's `text.set_value`, and the text goes over the board for 10 seconds. The banner keeps the first 200 characters (an accented letter counts as two). The **show_message** action, listed as `esphome.<your panel's name>_show_message`, does the same with `message` and `seconds` (0 for 10):
 
 ```yaml
 - alias: "Tell the room the pizza is here"

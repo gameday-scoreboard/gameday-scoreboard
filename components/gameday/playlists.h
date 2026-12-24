@@ -20,6 +20,7 @@
 #include "leagues.h"
 #include "message.h"
 #include "set_request.h"
+#include "tourney.h"
 
 namespace espn {
 
@@ -523,6 +524,20 @@ inline bool list_has(uint16_t mask, bool chosen, size_t i) {
 // own playlist named Football never shares a name with one.
 constexpr const char *kSportRowNames[kSportCount] = {"All football", "All baseball", "All basketball", "All hockey",
                                                      "All soccer",   "All volleyball", "All golf"};
+
+// A playlist's name in Home Assistant's Playlist select. One the owner named
+// like a row above the playlists ("All favorites", "Bowl season") gets a word
+// after it: with two the same, picking it played the row. The row's name goes
+// by whether this firmware has it, not by whether it is on offer today, so an
+// automation's playlist keeps its name when a tournament starts.
+inline std::string list_option_name(const std::string &name) {
+  bool row = name == "All favorites";
+  for (const char *n : kSportRowNames)
+    row = row || name == n;
+  for (const auto &t : kTourneys)
+    row = row || name == t.name;
+  return row ? name + " playlist" : name;
+}
 
 // The bit of a favorite's sport (bit s = Sport s), 0 for a league byte this
 // firmware doesn't know and for a leaderboard sport, which has no games to

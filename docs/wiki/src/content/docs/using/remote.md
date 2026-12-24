@@ -40,7 +40,7 @@ In the Game Day app, **Remote** pairs the same way as the device page. With no r
 
 ### Pair from Home Assistant
 
-If you know the remote's address, you can pair it from [Home Assistant](/using/home-assistant/) without pressing anything. Set the panel's **WizMote MAC Address** text entity to it, written like `aa:bb:cc:dd:ee:ff`, and the panel pairs that remote at once, with no 30-second window. It replaces a remote that was paired before. **WizMote Status** then says **Paired:** and the address.
+If you know the remote's address, you can pair it from [Home Assistant](/using/home-assistant/) without pressing anything. Set the panel's **WizMote MAC Address** text entity to it, written like `aa:bb:cc:dd:ee:ff` (capitals and dashes work too), and the panel pairs that remote at once, with no 30-second window. It replaces a remote that was paired before. Anything that isn't an address is refused, and the remote you had stays paired. **WizMote Status** then says **Paired:** and the address.
 
 Two places show a remote's address: **WizMote Status** on a panel it's already paired with, and the panel's log, where a press from a remote that isn't paired writes **Unpaired WizMote** and its address.
 
