@@ -6,6 +6,7 @@
 #include <fstream>
 #include <map>
 #include <sstream>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -13662,6 +13663,86 @@ static void test_logo_url_matches_game() {
 // This game's leaders at halftime and the final (game_leaders.h), from the
 // recorded summary documents: each sport, a game with no leaders yet, a
 // document cut short, and the card at both widths.
+// Each game's leaders are read once a stage, however many finals take turns
+// on the board (they used to share one place, and each turn read again).
+static void test_leaders_book() {
+  std::unique_ptr<LeadersBook> b(new LeadersBook);
+  auto read = [](const std::string &id, LeadersStage st, const char *name) {
+    GameLeaders l;
+    l.valid = true;
+    l.event_id = id;
+    l.stage = st;
+    if (name != nullptr)
+      l.team.add(name, "40 pts");
+    return l;
+  };
+  // A minute's worth of ten-second turns between finals, for two hours, served
+  // or refused: the reads for each.
+  auto evening = [&](int finals, bool served) {
+    *b = LeadersBook{};
+    std::vector<int> reads(finals, 0);
+    uint32_t now = 0xFFFFFFFFu - 60 * 1000;  // millis() wraps on the way
+    for (int turn = 0; turn < 720; turn++, now += 10000) {
+      const int i = turn % finals;
+      const std::string id = std::to_string(401910051 + i);
+      if (!b->due(id, LeadersStage::FINAL, now))
+        continue;
+      b->start(id, LeadersStage::FINAL, now);
+      reads[i]++;
+      if (served)
+        b->done(read(id, LeadersStage::FINAL, "Tatum"));
+    }
+    return reads;
+  };
+  for (int finals : {1, 2, 3, (int) kLeadersGames}) {
+    for (int n : evening(finals, true))
+      CHECK_EQ(n, 1);
+    for (int i = 0; i < finals; i++)
+      CHECK(b->read_at(std::to_string(401910051 + i), LeadersStage::FINAL) != nullptr);
+    for (int n : evening(finals, false))
+      CHECK_EQ(n, 3);
+    CHECK(b->read_at("401910051", LeadersStage::FINAL) == nullptr);
+  }
+
+  // One game from halftime to its final, with another game's in between
+  *b = LeadersBook{};
+  CHECK(b->due("1", LeadersStage::HALF, 1000));
+  b->start("1", LeadersStage::HALF, 1000);
+  CHECK(!b->due("1", LeadersStage::HALF, 1000 + kLeadersRetryMs - 1));  // under way, or failed a moment ago
+  CHECK(b->due("1", LeadersStage::HALF, 1000 + kLeadersRetryMs));
+  b->done(read("1", LeadersStage::HALF, "Tatum"));
+  CHECK(!b->due("1", LeadersStage::HALF, 1000 + kLeadersRetryMs));
+  b->find("1")->half_shown = true;
+  b->start("2", LeadersStage::FINAL, 2000);
+  b->done(read("2", LeadersStage::FINAL, "George"));
+  CHECK(b->find("1")->half_shown);  // the other game's read doesn't bring its card back
+  CHECK_EQ(b->read_at("1", LeadersStage::HALF)->team.lines[0].name, std::string("Tatum"));
+  CHECK_EQ(b->read_at("2", LeadersStage::FINAL)->team.lines[0].name, std::string("George"));
+  CHECK(b->read_at("1", LeadersStage::FINAL) == nullptr);
+  CHECK(b->due("1", LeadersStage::FINAL, 2001));  // the final reads again, with its own tries
+  b->start("1", LeadersStage::FINAL, 2001);
+  CHECK(b->read_at("1", LeadersStage::HALF) == nullptr);
+  CHECK_EQ((int) b->find("1")->tries, 1);
+  // A read that answers for a stage the game has left is dropped
+  b->done(read("1", LeadersStage::HALF, "Tatum"));
+  CHECK(!b->find("1")->leaders.valid);
+  // A summary with no leaders in it counts as read
+  b->done(read("1", LeadersStage::FINAL, nullptr));
+  CHECK(!b->due("1", LeadersStage::FINAL, 2001 + kLeadersRetryMs));
+
+  // A seventeenth game takes the place of the one tried longest ago
+  *b = LeadersBook{};
+  for (int i = 0; i < (int) kLeadersGames; i++) {
+    b->start(std::to_string(100 + i), LeadersStage::FINAL, i);
+    b->done(read(std::to_string(100 + i), LeadersStage::FINAL, "Tatum"));
+  }
+  b->start("200", LeadersStage::FINAL, 50);
+  CHECK(b->find("100") == nullptr);
+  CHECK(b->read_at("101", LeadersStage::FINAL) != nullptr);
+  CHECK(b->find("200") != nullptr);
+  CHECK(b->find("") == nullptr);  // no game on the board isn't a free place
+}
+
 static void test_game_leaders() {
   // When the read happens: football and basketball halftime, hockey's second
   // intermission, baseball after the 5th, and a completed final. Never soccer.
@@ -14521,6 +14602,7 @@ int main() {
   test_ha_fields();
   test_line_score();
   test_game_leaders();
+  test_leaders_book();
   test_score_log();
   test_best_game();
   test_live_scan();

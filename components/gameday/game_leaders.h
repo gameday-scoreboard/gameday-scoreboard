@@ -7,6 +7,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <string>
@@ -94,6 +95,83 @@ struct GameLeaders {
 // three times, then it lets that stage go.
 static constexpr uint8_t kLeadersTries = 3;
 static constexpr uint32_t kLeadersRetryMs = 60 * 1000;
+
+// How many games' leaders are kept: one for each favorite there can be
+// (FAV_MAX in gameday.h), so finals that take turns on the board
+// are each read once.
+static constexpr size_t kLeadersGames = 16;
+
+// The leaders of the board's games: what each read brought, and the tries for
+// the stage each game is at. Main loop only. It is about 6 KB, so the
+// component keeps it in PSRAM.
+struct LeadersBook {
+  struct Entry {
+    GameLeaders leaders;       // valid once this stage was read
+    std::string event_id;      // "" for a free place
+    LeadersStage stage{LeadersStage::NONE};
+    uint8_t tries{0};          // reads started for the stage
+    bool half_shown{false};    // the halftime card has had its one turn
+    uint32_t tried_ms{0};      // when the last one started
+    uint32_t order{0};         // which game was tried last, for the place to give up
+  };
+  std::array<Entry, kLeadersGames> games;
+  uint32_t order{0};
+
+  Entry *find(const std::string &event_id) {
+    if (event_id.empty())
+      return nullptr;
+    for (Entry &e : this->games)
+      if (e.event_id == event_id)
+        return &e;
+    return nullptr;
+  }
+  const Entry *find(const std::string &event_id) const { return const_cast<LeadersBook *>(this)->find(event_id); }
+
+  // This game's leaders as read at this stage, nullptr when they weren't.
+  const GameLeaders *read_at(const std::string &event_id, LeadersStage stage) const {
+    const Entry *e = this->find(event_id);
+    return e != nullptr && e->stage == stage && e->leaders.valid ? &e->leaders : nullptr;
+  }
+
+  // Is a read for the game at this stage due? Not once it was read, with or
+  // without leaders in it, nor after kLeadersTries that failed.
+  bool due(const std::string &event_id, LeadersStage stage, uint32_t now) const {
+    const Entry *e = this->find(event_id);
+    if (e == nullptr || e->stage != stage)
+      return true;
+    return !e->leaders.valid && e->tries < kLeadersTries && now - e->tried_ms >= kLeadersRetryMs;
+  }
+
+  // A read starts. A game not in the book takes a free place, else the place
+  // of the one tried longest ago.
+  void start(const std::string &event_id, LeadersStage stage, uint32_t now) {
+    Entry *e = this->find(event_id);
+    if (e == nullptr) {
+      e = &this->games[0];
+      for (Entry &g : this->games)
+        if (g.order < e->order)
+          e = &g;
+      *e = Entry{};
+      e->event_id = event_id;
+    }
+    if (e->stage != stage) {
+      e->stage = stage;
+      e->tries = 0;
+      e->leaders = GameLeaders{};
+      e->half_shown = false;
+    }
+    e->tries++;
+    e->tried_ms = now;
+    e->order = ++this->order;
+  }
+
+  // The read brought the leaders.
+  void done(const GameLeaders &l) {
+    Entry *e = this->find(l.event_id);
+    if (e != nullptr && e->stage == l.stage)
+      e->leaders = l;
+  }
+};
 
 namespace detail {
 
