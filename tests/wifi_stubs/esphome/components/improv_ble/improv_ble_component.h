@@ -2,7 +2,7 @@
 // setup from the app over Bluetooth, as far as it touches the Wi-Fi
 // component. send() is the app's name and password arriving
 // (process_incoming_data_()), give_up() its 30 second timeout
-// (on_wifi_connect_timeout_() for a panel that had a network) and
+// (on_wifi_connect_timeout_(), but not after "Reset Wi-Fi") and
 // succeeded() the join it reports (check_wifi_connection_()). The test moves
 // the clock between them.
 #pragma once
@@ -12,6 +12,7 @@
 
 #include "esphome/components/wifi/wifi_component.h"
 #include "lost_reason.h"
+#include "setup_network.h"
 
 namespace esphome::improv {
 enum State { STATE_STOPPED, STATE_AWAITING_AUTHORIZATION, STATE_AUTHORIZED, STATE_PROVISIONING, STATE_PROVISIONED };
@@ -61,6 +62,12 @@ class ImprovBLEComponent {
   // components/improv_ble/improv_ble_component.cpp.
   void give_up() {
     auto *w = wifi::global_wifi_component;
+    if (this->restore_.get_ssid().empty()) {
+      // A new panel: the setup network, and the join under way goes on.
+      w->set_sta(saved_networks::setup_network());
+      this->state_ = improv::STATE_AUTHORIZED;
+      return;
+    }
     wifi::WiFiAP back = this->restore_;
     if (this->restore_networks_) {
       // A hand-back that ended the hotspot page's try goes to the front

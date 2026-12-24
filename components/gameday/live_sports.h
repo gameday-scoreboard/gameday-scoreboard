@@ -12,12 +12,21 @@
 #include <cstring>
 #include <string>
 
+#include "league_switches.h"
+
 namespace espn {
 
 constexpr uint8_t kLiveF1 = 1;
 constexpr uint8_t kLiveGolf = 2;
 constexpr uint8_t kLiveUfc = 4;
+#if LEAGUE_NASCAR()
+constexpr uint8_t kLiveNascar = 8;
+constexpr uint8_t kLiveSportsAll = kLiveF1 | kLiveGolf | kLiveUfc | kLiveNascar;
+constexpr size_t kLiveSportsText = 24;
+#else
 constexpr uint8_t kLiveSportsAll = kLiveF1 | kLiveGolf | kLiveUfc;
+constexpr size_t kLiveSportsText = 16;
+#endif
 
 // "f1,ufc" to its bits. Unknown words and spaces are skipped, as live= skips
 // a league it doesn't know.
@@ -39,17 +48,26 @@ inline uint8_t live_sports_from_keys(const std::string &keys) {
       mask |= kLiveGolf;
     else if (key == "ufc")
       mask |= kLiveUfc;
+#if LEAGUE_NASCAR()
+    else if (key == "nascar")
+      mask |= kLiveNascar;
+#endif
     start = comma + 1;
   }
   return mask;
 }
 
-// The bits as text, in the chips' order: "f1,golf,ufc". out holds 16.
-inline void live_sports_keys(uint8_t mask, char out[16]) {
+// The bits as text, in the chips' order: "f1,golf,ufc".
+inline void live_sports_keys(uint8_t mask, char out[kLiveSportsText]) {
   out[0] = '\0';
+#if LEAGUE_NASCAR()
+  const char *const keys[] = {"f1", "golf", "ufc", "nascar"};
+  const uint8_t bits[] = {kLiveF1, kLiveGolf, kLiveUfc, kLiveNascar};
+#else
   const char *const keys[] = {"f1", "golf", "ufc"};
   const uint8_t bits[] = {kLiveF1, kLiveGolf, kLiveUfc};
-  for (int i = 0; i < 3; i++) {
+#endif
+  for (size_t i = 0; i < sizeof(bits); i++) {
     if (!(mask & bits[i]))
       continue;
     if (out[0] != '\0')

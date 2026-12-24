@@ -15,20 +15,30 @@ namespace esphome::gameday {
 
 static const char *const TAG = "gameday.golfcard";
 
+// Whether the picture's buffer is there, made on the first call. Asked
+// before a turn starts, so a panel with no room for it keeps its board up
+// rather than an empty box.
+bool GamedayComponent::golf_card_room_() {
+  GolfCard &c = *this->golf_;
+  if (c.px != nullptr)
+    return true;
+  const int32_t w = card_w();
+  c.px = (uint16_t *) heap_caps_calloc((size_t) w * kCardH, sizeof(uint16_t), MALLOC_CAP_SPIRAM);
+  if (c.px == nullptr) {
+    ESP_LOGW(TAG, "Golf card: no room for its picture, turn skipped");
+    return false;
+  }
+  c.px_w = (int16_t) w;
+  return true;
+}
+
 void GamedayComponent::golf_card_up(lv_obj_t *box) {
   if (this->golf_ == nullptr || box == nullptr)
     return;
   GolfCard &c = *this->golf_;
-  if (c.canvas == nullptr) {
-    const int32_t w = card_w();
-    c.px = (uint16_t *) heap_caps_calloc((size_t) w * kCardH, sizeof(uint16_t), MALLOC_CAP_SPIRAM);
-    if (c.px == nullptr) {
-      ESP_LOGW(TAG, "Golf card: no room for its picture");
-      return;
-    }
-    c.px_w = (int16_t) w;
+  if (c.canvas == nullptr && c.px != nullptr) {
     c.canvas = lv_canvas_create(box);
-    lv_canvas_set_buffer(c.canvas, c.px, w, kCardH, LV_COLOR_FORMAT_RGB565);
+    lv_canvas_set_buffer(c.canvas, c.px, c.px_w, kCardH, LV_COLOR_FORMAT_RGB565);
     lv_obj_set_pos(c.canvas, 0, 0);
   }
   this->golf_card_frame_();

@@ -35,6 +35,7 @@ struct Panel {
   wifi::WiFiComponent wifi;
   improv_ble::ImprovBLEComponent app;
   std::unique_ptr<SavedNetworks> nets;
+  bool slot_blanked{false};  // "Reset Wi-Fi" in older firmware saved a blank name over the slot
 
   Panel() {
     fake_flash::blobs.clear();
@@ -51,7 +52,7 @@ struct Panel {
     this->wifi = {};
     this->wifi.slot = slot;
     // WiFiComponent::start() hands its slot to set_sta().
-    if (!slot.get_ssid().empty())
+    if (!slot.get_ssid().empty() || this->slot_blanked)
       this->wifi.set_sta(slot);
     wifi::global_wifi_component = &this->wifi;
     this->app.unsaved = false;  // in RAM: a restart forgets the try
@@ -202,6 +203,61 @@ static void test_join_after_app_gave_up() {
   CHECK(p.live() == "IoT,Home");
   p.boot();
   CHECK(p.live() == "IoT,Home");
+}
+
+// The same on a new panel, with nothing saved to go back to: a network that
+// lets it in 38 seconds after the app sends it. The app gives up at 30, the
+// panel stays in setup with its hotspot open, and then it is on Home. It is
+// set up like any other: Home is in flash, in ESPHome's slot too, and in
+// memory for the next drop, and the hotspot asks for a password from then on,
+// also after a restart with the router down.
+static void test_new_panel_joins_after_app_gave_up() {
+  Panel p;
+  p.boot();
+  p.app.send("Home", "pw-home");
+  p.run(30000);
+  p.app.give_up();
+  // The setup network: one, with no name.
+  CHECK(p.wifi.live.size() == 1 && p.live().empty());
+  CHECK(p.saved().empty());
+  CHECK(p.wifi.ap.get_password().empty());
+  p.run(8000);
+  p.land();
+  CHECK(p.wifi.on_air == "Home");
+  CHECK(p.saved() == "Home");
+  CHECK(p.live_pw() == "Home:pw-home");
+  CHECK(p.wifi.slot.get_ssid().str() == "Home");
+  CHECK(p.wifi.slot.get_password().str() == "pw-home");
+  CHECK(p.wifi.ap.get_password().size() == 8);
+  p.boot();
+  CHECK(!p.nets->in_setup());
+  CHECK(p.saved() == "Home");
+  CHECK(p.live_pw() == "Home:pw-home");
+  CHECK(p.wifi.ap.get_password().size() == 8);
+  // Set up once: the next join finds nothing left to do.
+  p.join();
+  CHECK(p.saved() == "Home");
+  CHECK(p.live_pw() == "Home:pw-home");
+
+  // A wrong password never joins: nothing is saved, and the panel is new
+  // again after a restart, with its hotspot open.
+  Panel w;
+  w.boot();
+  w.app.send("Home", "typo");
+  w.run(30000);
+  w.app.give_up();
+  w.run(10 * 60000);
+  CHECK(w.wifi.live.size() == 1 && w.live().empty());
+  CHECK(w.saved().empty());
+  CHECK(w.wifi.slot.get_ssid().empty());
+  CHECK(w.wifi.ap.get_password().empty());
+  // The app's next try starts over, and joins in time.
+  w.app.send("Home", "pw-home");
+  w.land();
+  w.app.succeeded();
+  CHECK(w.saved() == "Home");
+  CHECK(w.live_pw() == "Home:pw-home");
+  CHECK(w.wifi.slot.get_password().str() == "pw-home");
 }
 
 // Forget the only network: the panel stays on it. Add another and the one it
@@ -1099,6 +1155,102 @@ static void test_hotspot_password_each_outage() {
   CHECK(!in_flash(third));
 }
 
+// A new panel gets a wrong password on its hotspot page, and the owner
+// unplugs it. It was never on that network, so it starts as a new panel
+// again: nothing saved, nothing to join, its hotspot open for setup. The
+// right password is saved once it joins, and from then on every start has a
+// network to get back on.
+static void test_new_panel_hotspot_typo_then_unplug() {
+  Panel p;
+  p.boot();
+  CHECK(p.hotspot_save("Home", "typo"));
+  CHECK(p.live_pw() == "Home:typo");
+  CHECK(p.wifi.no_wait);
+  p.run(10 * 60000);
+  CHECK(p.live_pw() == "Home:typo");
+  p.boot();
+  CHECK(p.saved().empty());
+  CHECK(p.wifi.live.empty());
+  CHECK(hotspot_key(p).empty());
+
+  CHECK(p.hotspot_save("Home", "typo"));
+  CHECK(p.hotspot_save("Home", "pw-home"));
+  p.join();
+  CHECK(p.saved() == "Home");
+  CHECK(p.live_pw() == "Home:pw-home");
+  CHECK(p.wifi.slot.get_ssid().str() == "Home");
+  CHECK(p.wifi.slot.get_password().str() == "pw-home");
+  p.boot();
+  CHECK(p.live_pw() == "Home:pw-home");
+  CHECK(hotspot_key(p).size() == 8);
+  // Set up now: a typo in an outage goes into the slot as before, for the
+  // next start to try first with Home behind it.
+  p.hotspot_save("Cabin", "typo");
+  CHECK(p.wifi.slot.get_ssid().str() == "Cabin");
+  p.boot();
+  CHECK(p.live() == "Cabin,Home");
+  CHECK(hotspot_key(p).size() == 8);
+
+  // The app sets it up on another network after the typo.
+  Panel a;
+  a.boot();
+  a.hotspot_save("Hoem", "pw-home");
+  a.app.send("Home", "pw-home");
+  a.land();
+  a.app.succeeded();
+  CHECK(a.saved() == "Home");
+  CHECK(a.wifi.slot.get_ssid().str() == "Home");
+  a.boot();
+  CHECK(a.live_pw() == "Home:pw-home");
+}
+
+// Only a panel that has never been set up starts as a new one again after a
+// typo. Every other one keeps what it did: the next start has a network to
+// join, and its hotspot asks for a password.
+static void test_hotspot_typo_after_a_first_setup() {
+  // The only network was forgotten; the slot still has it.
+  Panel f;
+  f.wifi.save_wifi_sta("Home", "pw-home");
+  f.boot();
+  f.join();
+  f.nets->forget("Home");
+  f.run(0);
+  f.wifi.on_air.clear();
+  f.hotspot_save("Home", "typo");
+  CHECK(f.wifi.slot.get_password().str() == "typo");
+  f.boot();
+  CHECK(!f.wifi.live.empty());
+  CHECK(hotspot_key(f).size() == 8);
+
+  // Setup after Reset Wi-Fi.
+  Panel r;
+  r.reset_from_home();
+  r.hotspot_save("Home", "typo");
+  CHECK(r.wifi.slot.get_password().str() == "typo");
+  r.boot();
+  CHECK(r.saved() == "Home");
+  CHECK(hotspot_key(r).size() == 8);
+
+  // "Reset Wi-Fi" in older firmware, which left a blank slot and no list.
+  Panel o;
+  o.slot_blanked = true;
+  o.boot();
+  CHECK(o.saved().empty());
+  o.hotspot_save("Home", "typo");
+  CHECK(o.wifi.slot.get_password().str() == "typo");
+  o.boot();
+  CHECK(o.saved() == "Home");
+  CHECK(hotspot_key(o).size() == 8);
+
+  // A network saved while the app's setup runs goes into the slot as before:
+  // the app giving up takes it out of memory on a new panel.
+  Panel b;
+  b.boot();
+  b.app.send("Hotel", "pw-wrong");
+  b.hotspot_save("Home", "pw-home");
+  CHECK(b.wifi.slot.get_ssid().str() == "Home");
+}
+
 // Setup takes no password: a new panel, also after a wrong password on its
 // hotspot page, and one after "Reset Wi-Fi", "Reset Wi-Fi" in older firmware
 // (a blank slot and no list) or Factory Reset.
@@ -1463,6 +1615,7 @@ int main() {
   test_forget_another_after_setup();
   test_add_after_setup();
   test_join_after_app_gave_up();
+  test_new_panel_joins_after_app_gave_up();
   test_forget_the_only_one_then_add();
   test_hotspot_typo_in_an_outage();
   test_hotspot_typo_then_restart();
@@ -1484,6 +1637,8 @@ int main() {
   test_app_setup_from_a_switch_fails_in_its_fallback();
   test_scans_tell_the_advert();
   test_hotspot_password_each_outage();
+  test_new_panel_hotspot_typo_then_unplug();
+  test_hotspot_typo_after_a_first_setup();
   test_hotspot_open_for_setup();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;

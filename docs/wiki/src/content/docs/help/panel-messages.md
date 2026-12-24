@@ -95,7 +95,7 @@ These show on the board or in the ticker.
 | **Getting ready** | The panel is on Wi-Fi but hasn't set its clock yet. It can't read scores before it has. It shows for at most the first 30 seconds after the panel joins Wi-Fi. | Wait a few seconds. If it lasts, see [Troubleshooting](/help/troubleshooting/#the-panel-says-getting-ready-for-a-long-time). |
 | **No internet** | The panel joined Wi-Fi, but 30 seconds later neither a time server nor ESPN had answered. | Check that other devices on the network can get online. See [Troubleshooting](/help/troubleshooting/#the-panel-says-no-internet). |
 | **Can't reach ESPN** | The panel is on Wi-Fi but gets no answer from ESPN, where the scores come from. | Check the internet connection. The panel keeps trying. |
-| **Update ready: open the Game Day app** at the start of the ticker, or **Important update ready** | A new release is waiting and **Install updates automatically** is off. It shows for an hour a day from 5 PM, never during a live game the panel follows or with the screen off for the night. **Important** marks a release that fixes something broken, like scores that stopped. | Install it from the app, or with **Install** on the device page. See [Updates](/using/updates/). |
+| **Update ready: open the Game Day app** at the start of the ticker, or **Important update ready** | A new release is waiting and **Install updates automatically** is off. It shows for an hour a day, from 5 PM or the first time after that the ticker is on screen, never during a live game the panel follows. **Important** marks a release that fixes something broken, like scores that stopped. | Install it from the app, or with **Install** on the device page. See [Updates](/using/updates/). |
 | **no update yet** at the end of the ticker | Three reads from ESPN in a row failed, and none has worked since the panel started. | Check the internet connection. |
 | **no update for 12 min** at the end of the ticker | Three reads in a row failed. The score on the board is from that many minutes ago. | Check the internet connection. The board catches up once a read works. |
 | **Good night**, **Screen off until 7:00 AM**, **Press the top button to turn it on** (**Good night**, **Off until** and the time on a 64x64 panel) | The [night schedule](/using/brightness-and-clock/#night-schedule) is about to turn the screen off. It shows for 8 seconds. | Nothing. The panel comes back on at that time. To keep it on tonight, press the top button. |
@@ -105,6 +105,7 @@ These show on the board or in the ticker.
 | **No live NFL games, showing CHI** | In Live games with nothing on, the panel shows your own team until a game starts. | Nothing. |
 | **Favorites: add teams in the app or on the page** | The panel is in Favorite teams with no favorites. | Add a favorite, or switch to Live games. See [Favorite teams](/using/favorites/). |
 | **Later today** | A card before the games still to come today, each with both logos, the start time and the TV channel. | Nothing. |
+| **Tomorrow** | The same card before games that start after midnight where you are. | Nothing. |
 | **Yesterday's NHL scores**, or another day and league | A card before that day's final scores. | Nothing. |
 | **Next: BOS at NYR Thu 6:00 PM** | No game is left today. This is the next one. | Nothing. |
 | **National Championship**, or a bowl or round, over two teams and a time | No game is left today in the [tournament](/using/favorites/#tournament-rows-bowl-games-nfl-playoffs-and-ncaa-volleyball) the panel is playing. This is the next one. | Nothing. |
@@ -128,15 +129,9 @@ These show in place of the page, under its name, like **GOLF**, **UFC**, **Weath
 | **No tournament this week** | None of the page's tours has a tournament this week. | Nothing. |
 | **No scores right now, trying again** | The Golf page can't read the leaderboard. The last one it has is over an hour old during a round, or a tournament has started and the panel hasn't read it for an hour. | Check the internet connection. The page catches up once a read works. See [Golf](/using/golf/#before-and-between-tournaments). |
 | **Waiting for the clock** | After a power cut, the Golf page waits for the time from the internet. | Wait. |
-| **Loading the race weekend** | The F1 page is reading the race weekend for the first time. | Wait. See [F1](/using/f1/#what-it-cant-show). |
-| **No race data right now, trying again** | The F1 page can't read the race weekend. | Check the internet connection. |
-| **No race on the calendar** | F1 is between seasons. | Nothing. |
 | **Waiting for timing** | A session is on, and the F1 page has no timing for it yet. | Wait. |
 | **No timing right now, trying again** | A session is on, and the F1 page hasn't had a good read of the timing for two minutes. | Wait. The timing comes back by itself. See [F1](/using/f1/#what-it-cant-show). |
-| **Loading the fight card** | The UFC page is reading the fight card for the first time. | Wait. See [UFC](/using/ufc/#what-it-cant-show). |
 | **No fight data right now, trying again** | The UFC page can't read the fight card, or its reads have stopped working. | Check the internet connection. The page catches up once a read works. |
-| **No fight card listed right now** | ESPN lists no UFC card. | Nothing. |
-| **The bouts aren't listed yet** | ESPN has the next card but no bouts on it. | Nothing. They show once ESPN has them. |
 | **No fighter you follow on this card** | **Fight cards** is off, and none of your fighters is on this card. | Nothing, or pick more under **Fight cards**. See [What you follow](/using/ufc/#what-you-follow). |
 | **Fight cards is off in UFC settings** | **Fight cards** is off and you follow no fighters, so there is no bout to show. | Pick a **Fight cards** choice or a fighter on the **UFC** card on the Teams tab. |
 | **Pick your town at** and an address, like **Pick your town at gameday-74de74.local** | The Weather or Flights page has no town to work from, and the panel couldn't find one by itself. Flights uses the town you set for Weather. | Open that address in a browser on the same Wi-Fi and type your town or ZIP code under **Showing** on Home. See [Set your town](/using/weather/#set-your-town). |

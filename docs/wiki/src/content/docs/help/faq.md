@@ -7,7 +7,7 @@ sidebar:
 
 ## My team's season is over. What does the panel show?
 
-A clock in your first favorite's colors. Under the time is the next game once it's on the schedule, like **Next: at PHI Mar 26 7:05 PM**, or the date until then. Nothing is wrong with the panel, and it picks the next season up by itself. See [The off-season clock](/using/brightness-and-clock/#the-off-season-clock).
+A clock in your team's colors. On **Favorite teams** that's the favorite who plays next, or your first favorite when none has a game scheduled. On **Live games** with nothing live, it's your first favorite. Under the time is that team's next game once it's on the schedule, like **Next: at PHI Mar 26 7:05 PM**, or the date until then. Nothing is wrong with the panel, and it picks the next season up by itself. See [The off-season clock](/using/brightness-and-clock/#the-off-season-clock).
 
 To keep the board busy, add favorites from leagues that are in season, or switch to **Live games** for whatever is on right now. See [Modes](/using/modes/).
 
@@ -65,7 +65,7 @@ No. The panel runs on its own and gets its scores from ESPN by itself. If you us
 | --- | --- |
 | During a game | Every 10 seconds, about as often as ESPN updates |
 | In the hour before the start | Every minute |
-| Further from the start | Every 15 minutes |
+| Earlier on the day of the game | At least every hour, and every 15 minutes when it has no start time yet |
 | After the final | Every minute for half an hour, ten minutes for baseball, then it looks up the next game |
 
 In Live games with nothing on, the panel waits for the next start time instead of checking every few minutes. When a read fails, it waits longer before the next try.
@@ -96,13 +96,13 @@ See [Remote](/using/remote/).
 
 ## Will it update itself?
 
-It checks for a new release every six hours, and the device page shows an **Install** button when one is out. If you turn on **Install updates automatically** on the device page's Device tab, the panel installs a new release on its own between 3 and 5 AM, never during a live game it's showing. That switch is off unless you turn it on. While it's off and a release is waiting, the ticker says **Update ready: open the Game Day app** for an hour a day from 5 PM, never during a live game the panel follows.
+It checks for a new release every six hours, and the device page shows an **Install** button when one is out. If you turn on **Install updates automatically** on the device page's Device tab, the panel installs a new release on its own between 3 and 5 AM, never during a live game it's showing. That switch is off unless you turn it on. While it's off and a release is waiting, the ticker says **Update ready: open the Game Day app** for an hour a day, from 5 PM or the first time after that it's on screen, never during a live game the panel follows.
 
 Your team and settings stay through an update. See [Updates](/using/updates/).
 
 ## How do I return it or make a warranty claim?
 
-You can return it within 30 days of delivery for a refund, and it has a 1-year warranty. Start either one with the [return and warranty form](https://support.gameday-scoreboard.com/claim), which also takes an order that didn't arrive. We email you a return label. For a warranty claim the label is free; for a return, its cost comes out of your refund. See [Get support](/help/support/#returns-warranty-and-missing-orders).
+You can return it within 30 days of delivery for a refund (an order from November or December until January 31, if that's later), and it has a 1-year warranty. Start either one with the [return and warranty form](https://support.gameday-scoreboard.com/claim), which also takes an order that didn't arrive. We email you a return label. If it arrived broken or has a defect, the label is free; for a return, its cost comes out of your refund. See [Get support](/help/support/#returns-warranty-and-missing-orders).
 
 ## How fast does support answer?
 
