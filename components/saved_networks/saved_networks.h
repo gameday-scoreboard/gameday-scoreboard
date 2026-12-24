@@ -38,8 +38,9 @@
 // takes the slot's network as its list, as before.
 //
 // A setup from the app narrows the live list to the new network the way
-// ESPHome always did; a failed one hands the whole list back (reapply(),
-// from improv_ble). Forgetting a network takes it out of flash and out of
+// ESPHome always did, and so does the hotspot page's Save. A failed one hands
+// the whole list back (reapply()), and so does one that joins, with its
+// network now first. Forgetting a network takes it out of flash and out of
 // the live list at once. Forgetting the one the panel is on, with another
 // saved network left, also takes it off that one a second later (time for
 // the HTTP reply to go out), and ESPHome scans and joins the rest the way it
@@ -250,6 +251,7 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
  protected:
   bool apply_();  // hands the list to the Wi-Fi component (false: nothing saved); main loop only
   bool app_gave_up_();  // improv_ble's hand-back after a failed setup; main loop only
+  void app_joined_();  // a setup from the app joined, and its save narrowed the live list; main loop only
   void save_();   // main loop only
   // note_connected() once it knows the network the driver joined.
   void note_joined_(const std::string &ssid, const std::string &password);
@@ -284,6 +286,10 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // The hotspot page saved a network while a setup from the app ran, and
   // nothing has joined since (app_gave_up_()). Main loop only.
   bool hotspot_during_app_{false};
+  // save_wifi_sta() left the live list with only the network it saved, from
+  // the hotspot page or the app. The next join hands the whole list back, or
+  // hotspot_timeout_() does. Main loop only.
+  bool narrowed_{false};
   // Under mutex_: the HTTP task starts a try and reads it, the event task
   // counts refusals and the main loop ends it. In PSRAM, made once.
   wifi_list::HotspotTry &try_;
