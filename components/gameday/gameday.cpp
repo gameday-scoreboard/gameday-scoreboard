@@ -2754,6 +2754,8 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
   // In the gaps, the other live favorites' own polls, then (soccer) one
   // cup's team read per cycle.
   int side = refresh == -1 && !forced ? this->fav_side_due_(now, tnow) : -1;
+  if (refresh == -1 && side < 0 && !forced)
+    side = this->fav_look_due_(now, tnow);
   int cup = -1;
   for (size_t i = 0; refresh == -1 && side < 0 && cup < 0 && i < this->fav_.size(); i++) {
     const FavEntry &c = this->fav_[i];
@@ -2820,6 +2822,31 @@ int GamedayComponent::fav_side_due_(uint32_t now, int64_t now_epoch) const {
       continue;
     uint32_t age = e.side_ms == 0 ? UINT32_MAX : now - e.side_ms;
     if (age < ::espn::side_poll_wait_ms(e.side_fails, FAV_SIDE_INTERVAL) || (due >= 0 && age <= oldest))
+      continue;
+    due = (int) i;
+    oldest = age;
+  }
+  return due;
+}
+
+// A favorite's game that hasn't started, due a look at its start
+// (fav_look_every_ms). It reads the one game, as a side poll does, not the
+// team and its league's day. The board's own game has its poll.
+int GamedayComponent::fav_look_due_(uint32_t now, int64_t now_epoch) const {
+  int due = -1;
+  uint32_t oldest = 0;
+  for (size_t i = 0; i < this->fav_.size(); i++) {
+    const FavEntry &e = this->fav_[i];
+    if ((this->fav_locked_ && (int) i == this->fav_shown_) || !e.game.valid || !e.sched.valid || e.stale ||
+        e.game.event_id != e.sched.event_id || this->fav_off_(e))
+      continue;
+    const uint32_t every =
+        ::espn::fav_look_every_ms(e.game.state, e.game.kickoff_epoch, e.game.time_tbd, now_epoch);
+    // The team's read reads the game too.
+    uint32_t age = now - e.fetched_ms;
+    if (e.side_ms != 0)
+      age = std::min(age, now - e.side_ms);
+    if (every == 0 || age < ::espn::side_poll_wait_ms(e.side_fails, every) || (due >= 0 && age <= oldest))
       continue;
     due = (int) i;
     oldest = age;
@@ -5369,7 +5396,7 @@ bool GamedayComponent::standby_owed_(int64_t now_epoch) const {
           (this->fav_team_due_(e, now, this->fav_released_(e, now, now_epoch)) ||
            (e.comp_next > 0 && e.comp_next < (int) e.comps.size())))
         return true;
-    return false;
+    return this->fav_look_due_(now, now_epoch) >= 0;
   }
   if (!this->live_mode_())
     return false;

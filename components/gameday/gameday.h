@@ -3309,7 +3309,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     std::vector<Schedule> comps;  // soccer: reads per competition, as Job::comps
     int comp_next{-1};            // the cup read due next, -1 when none
     int64_t action_epoch{0};  // the last poll that found the game at its action, 0 = none
-    uint32_t side_ms{0};      // the last poll while another favorite had the board
+    uint32_t side_ms{0};      // the last poll while another favorite had the board, or look at its start
     uint8_t side_fails{0};    // those polls failed in a row (poll_timing.h, side_poll_wait_ms)
     uint8_t poll_fails{0};    // this game's polls failed in a row, with the board or without it
     bool gone{false};         // ESPN didn't serve this game and the team was read again for it, once
@@ -3376,6 +3376,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // poll of their own for the action, the score banner and a delayed start.
   // -1 when none is due.
   int fav_side_due_(uint32_t now, int64_t now_epoch) const;
+  int fav_look_due_(uint32_t now, int64_t now_epoch) const;  // a game not started, due a look at its start
   bool fav_released_(const FavEntry &e, uint32_t now, int64_t now_epoch) const;
   // Its team read is due. released: count it as missing its next game.
   bool fav_team_due_(const FavEntry &e, uint32_t now, bool released) const;
