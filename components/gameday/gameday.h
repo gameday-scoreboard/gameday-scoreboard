@@ -1063,8 +1063,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_msg_(const std::string *text, const std::string *url, int every);
   void msg_reset_();    // a new text or address: back to the top, up soon
   void msg_tick_();     // main loop: the card's turns and the reads they need
-  bool card_between_(uint32_t now) const;  // the message and news cards may be up
-  bool board_between_(uint32_t now) const;  // card_between_, the Game Day card aside
+  // Whether a card may be up now; message: the message card, which an effect
+  // between games steps aside for (sport_turn.h, card_turns).
+  bool card_between_(uint32_t now, bool message = false) const;
+  bool board_between_(uint32_t now, bool message = false) const;  // card_between_, the Game Day card aside
   void msg_show_(const std::string &page);
   std::string say_text_;
   int say_secs_{::espn::kSayDefaultSecs};
@@ -2308,6 +2310,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t fx_between_ms_{0};
   void fx_between_tick_();  // from loop(), four times a second
   void fx_between_check_(uint32_t now);
+  bool fx_has_screen_() const {  // sport_turn.h, fx_has_screen
+    return this->fx_state_ != nullptr && this->fx_state_->page != nullptr &&
+           ::espn::fx_has_screen(this->wake_fx_, this->fx_want_, this->fx_ours_, this->guard_mark() != 0);
+  }
+  // A message card on Whenever no game is on keeps the effect down for good,
+  // so the Scoreboard still puts a sport up then, and the card waits for it.
+  bool msg_holds_() const { return this->msg_shown_ && this->msg_every_ == 0; }
   // Team colors and holiday effects (fx_theme.h), ticked with the effect
   // between games. fx_slots_ is what the color slots were last loaded with;
   // fx_pal_auto_ stays true until somebody picks a palette, fx_pal_set_
