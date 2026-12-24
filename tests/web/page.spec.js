@@ -1471,15 +1471,6 @@ test("Try it plays the first favorite's celebration, and a no comes back in the 
   await expect(page.locator("#toast")).toHaveText("A game is live on the board.");
   const posts = (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/set");
   expect(posts).toHaveLength(1);
-  // With Golf, or two or four games, up in the board's place it says so.
-  for (const up of ["golf", "games"]) {
-    await reset(request, { favs: [t("nfl", 6, "DAL", "Dallas Cowboys"), {}, {}, {}], game: { s: "NOT_FOUND", l: "nfl" } });
-    await request.post("/_sportup?s=" + up);
-    await page.reload();
-    await tab(page, "display");
-    await page.locator("#celebTry").click();
-    await expect(page.locator("#toast")).toHaveText("Another page is up. Celebrations play on the Scoreboard.");
-  }
   // Celebrations off says so first.
   await reset(request, { celebrate: 0, game: { s: "IN" } });
   const r = await request.post("/gameday/set", { form: { celebnow: "panel", opp: "0" } });
@@ -1487,6 +1478,18 @@ test("Try it plays the first favorite's celebration, and a no comes back in the 
   expect(await r.json()).toEqual({ error: "Celebrations are set to Off.", why: "off" });
   expect((await deviceState(request)).opp).toBe(true);
 });
+
+for (const [what, up] of [["Golf", "golf"], ["several games", "games"]]) {
+  test(`Try it with ${what} up in the board's place says celebrations play on the Scoreboard`, async ({ page, request }) => {
+    await reset(request, { favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}], game: { s: "NOT_FOUND", l: "nfl" } });
+    await request.post("/_sportup?s=" + up);
+    await page.goto("/");
+    await settingsIn(page);
+    await tab(page, "display");
+    await page.locator("#celebTry").click();
+    await expect(page.locator("#toast")).toHaveText("Another page is up. Celebrations play on the Scoreboard.");
+  });
+}
 
 test("a button-only team leaves the favorites when no button is set to it, and a full list adds none", async ({ page, request }) => {
   const t = (l, id, abbr, name) => ({ l, id, abbr, name });
@@ -2590,7 +2593,7 @@ test("between games: weather is added from the sheet, a town is looked up, and t
 
 // The weather card on with a town found, as the test above leaves it, and its
 // box open: each part below in its own test, so a busy machine's slow steps
-// don't add up past one test's 30 s.
+// don't add up past one test's time limit.
 const weatherOn = async (page, request) => {
   await reset(request);
   await request.post("/gameday/set?cards=weather:1&town=75019");
@@ -2661,7 +2664,7 @@ test("between games: weather with a town nobody knows waits, and removing it hid
 
 // One page load per test from here: on a busy machine a load can take
 // several seconds, and a test that loads the page again and again runs out
-// of its 30 s.
+// of time.
 for (const [what, wx, words] of [
   ["a read that failed waits to try again", { read: 0, wait_s: 240 }, "Couldn't reach Open-Meteo, tries again in 4 minutes."],
   ["a read held for a live game waits for it to end", { read: -1, held: true }, "Not read yet: waiting for the game to end."],
@@ -4274,7 +4277,7 @@ test("firmware without the saved network list keeps its section hidden", async (
 // The saved network card and the Add network form. Each save waits on the
 // page's own timers: 1.5 s for the panel's scan, then 5 s before the first
 // read after a switch. So each case below is a test of its own, well inside
-// the 30 s a test gets on a busy machine; as one test they took 23 s with
+// the time a test gets on a busy machine; as one test they took 23 s with
 // nothing else running.
 const netForm = async (page, request, wifi) => {
   await netsCard(page, request, wifi);
