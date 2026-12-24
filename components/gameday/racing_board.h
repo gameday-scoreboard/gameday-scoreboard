@@ -25,6 +25,7 @@
 
 #if LEAGUE_NASCAR()
 
+#include <algorithm>
 #include <string>
 
 #include "fav_names.h"
@@ -122,11 +123,19 @@ inline void board_race_name(char *out, size_t n, const char *name) {
 }
 
 // As many letters of a surname as fit: one that is too long loses its VAN or
-// its initial before its end.
-inline void board_fit(char *out, size_t n, const char *name, int letters) {
+// its initial, and one still too long slides a letter at a time to its end and
+// back.
+inline void board_fit(char *out, size_t n, const char *name, int letters, uint32_t now_ms) {
   const char *sp = strrchr(name, ' ');
   if ((int) strlen(name) > letters && sp != nullptr)
     name = sp + 1;
+  const int over = (int) strlen(name) - letters;
+  if (letters > 0 && over > 0) {
+    constexpr int kHold = 5;  // steps at each end
+    const int there = over + kHold, t = (int) (now_ms / 400 % (uint32_t) (2 * there));
+    const int gone = std::clamp((t < there ? t : t - there) - kHold + 1, 0, over);
+    name += t < there ? gone : over - gone;
+  }
   snprintf(out, n, "%.*s", letters > 0 ? letters : 0, name);
 }
 
@@ -525,7 +534,7 @@ inline void board_order(F1Frame &f, const F1PageIn &in, const BoardIn &b) {
     f1_text(f, bx + (bw - f1_text_w(c.num, F1Font::F8) + 1) / 2, y, c.num, f1_ink(box));
     const int nx = bx + bw + (narrow ? 1 : 3);
     char name[kRacerMax];
-    board_fit(name, sizeof(name), c.code, (x1 + 2 - nx) / 5);
+    board_fit(name, sizeof(name), c.code, (x1 + 2 - nx) / 5, in.now_ms);
     const uint32_t ink = (int) i == in.follow ? kF1Yellow : kF1White;
     f1_text(f, nx, y, name, ink);
     const char *make = f1_big(f) ? board_make_word(c.make) : "";
@@ -552,7 +561,7 @@ inline void board_points(F1Frame &f, const BoardPoints &p, uint32_t follow, uint
     snprintf(t, sizeof(t), "%u", (unsigned) r.points);
     f1_text(f, x1 + 1, y, t, kF1Grey, F1Font::F8, F1Align::RIGHT);
     char name[kRacerMax];
-    board_fit(name, sizeof(name), r.name, (x1 + 1 - f1_text_w(t, F1Font::F8) - nx) / 5);
+    board_fit(name, sizeof(name), r.name, (x1 + 1 - f1_text_w(t, F1Font::F8) - nx) / 5, now_ms);
     f1_text(f, nx, y, name, i == mine ? kF1Yellow : kF1White);
   }
 }
