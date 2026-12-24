@@ -70,6 +70,7 @@ The panel can show two or four live games at once, your favorites first, with th
 - 📶 On a new panel's **Game Day** hotspot, **Save** now ends on the page with the big **Open my scoreboard** button, as it already did on a panel that was set up before
 - 🐢 On a very slow connection, a read from ESPN or for a card that can't finish in time stops and is tried again, where it could run on into the next read and restart the panel, mix two reads on the board, or stop every read for minutes
 - ⭐ On the device page, **Add a favorite** and **New playlist** wait until the page has read the panel's settings. On slow Wi-Fi, a tap before that could replace all your favorites or playlists with the new one
+- 🏀 On a single 64x64 panel, a three by a team with a four letter name, like **SEMO THREE!**, fits on the screen. Its bottom used to be cut off
 - 🏷️ A panel nickname typed with two spaces in a row no longer freezes the device page. It is saved with one
 
 ## v2026.12.2

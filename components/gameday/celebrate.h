@@ -337,8 +337,8 @@ struct CelebTextPlace {
 inline bool celeb_tall(int w, int h) { return w >= 128 && h >= 128; }
 
 // lines and lines2 are how many lines the words and the second part take
-// (celeb_label counts them); only a tall screen uses them, where font is the
-// size celeb_label picked.
+// (celeb_label counts them). font is the size celeb_label picked for a tall
+// screen; the others have one size each.
 inline CelebTextPlace celeb_text_place(CelebKind kind, int w, int h, int font = 24, int lines = 1, int lines2 = 0) {
   if (celeb_tall(w, h)) {
     // Spleen's line height equals its size; the label adds 2 between lines.
@@ -366,6 +366,7 @@ inline CelebTextPlace celeb_text_place(CelebKind kind, int w, int h, int font = 
   const bool wide = w >= 128;
   CelebTextPlace t{0, wide ? 16 : 12, -1};
   const int lh = t.font;  // Spleen's line height equals its size
+  const int block = lines * (lh + 2) - 2;  // the label adds 2 between lines
   switch (kind) {
     case CelebKind::WIN:
       t.y = h / 2 - lh - 1;
@@ -378,7 +379,8 @@ inline CelebTextPlace celeb_text_place(CelebKind kind, int w, int h, int font = 
       t.y = wide ? 4 : 2;  // the ball peaks under it and leaves high on the right
       break;
     case CelebKind::THREE:
-      t.y = h - lh - (wide ? 14 : 10);  // the ball flies over it to the hoop
+      // The ball flies over it to the hoop. Two lines keep 4 rows under them.
+      t.y = h - block - (wide ? 14 : lines > 1 ? 4 : 10);
       break;
     default:
       if (celeb_is_art(kind)) {
@@ -386,7 +388,7 @@ inline CelebTextPlace celeb_text_place(CelebKind kind, int w, int h, int font = 
         t.line2_y = -1;
         break;
       }
-      t.y = (h - lh) / 2;
+      t.y = (h - block) / 2;
       break;
   }
   return t;
@@ -465,7 +467,12 @@ inline CelebLabel celeb_label(CelebKind kind, const std::string &text, const std
   CelebLabel l;
   if (!celeb_tall(w, h)) {
     l.words = line2.empty() ? text : text + "\n" + line2;
-    l.place = celeb_text_place(kind, w, h);
+    // One size of letters, half as wide as they are tall: the label breaks
+    // words that don't fit a line itself, so only their place needs the count.
+    std::string broken;
+    const int font = w >= 128 ? 16 : 12;
+    const int lines = detail::celeb_break(text, w / (font / 2), broken);
+    l.place = celeb_text_place(kind, w, h, font, lines > 0 ? lines : 1);
     return l;
   }
   const int longest = std::max(detail::celeb_longest_word(text), detail::celeb_longest_word(line2));
