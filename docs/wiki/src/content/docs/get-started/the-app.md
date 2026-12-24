@@ -159,6 +159,16 @@ On iPhone and Android, once the panel runs firmware where the night schedule swi
 
 - **Favorites**, in priority order. **Add a favorite** opens the team chooser. Each team can move up or down or come out of the list. See [Favorite teams](/using/favorites/).
 
+:::note[Coming in the next app update]
+On iPhone, with no team picked yet, the chooser opens on a list of sports, each with its leagues under it in small text. Tap a sport to open its leagues, and a league for its teams. Golf's tours are under **Golf**.
+
+Once you have teams, the chooser has a tab for each of their leagues, with **On now** first and **More leagues** last. **More leagues** is the same list of sports, and a league you open from there gets a tab until you close the chooser. The tabs have the leagues' full names, so **Women's college basketball** takes the place of **NCAAW**. **Search every team** finds a team in any league from every tab, and **On now** lists the matching teams that aren't playing today under the games that match.
+
+**Live games** works the same way: the leagues that are on show at the top, and **More leagues** under them has every league by sport, to turn on or off. **F1** is under **Racing** and **UFC** under **Fighting**. With no team picked, the panel follows every league, and the first league you tap is the only one it follows.
+
+The list has only the leagues your panel's firmware has.
+:::
+
 On iPhone, the chooser has an **NCAAW** tab for women's college basketball and an **NCAAVB** tab for women's college volleyball, with every Division I team in each, once the panel runs firmware with them. Both leagues are in **Live games**, a playlist's **Sports** and the remote buttons' lists too. During a volleyball match the Board shows the points in the set being played, with the set and the sets won under them, like "Set 3 1-1". At the final it shows the sets, like 3-1.
 
 :::note[Coming in the next app update]
