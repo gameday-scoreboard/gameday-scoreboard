@@ -76,9 +76,9 @@ people; this file is the short version.
   report in flash (`components/crash_report`, `GET /gameday/crash`).
   `python3 scripts/crash_report.py <panel>` prints it and decodes the
   backtrace with the release's ELF.
-- Fuzzing: `make -C tests fuzz` runs mutated ESPN documents and set
+- Fuzzing: `make -j3 -C tests fuzz` runs mutated ESPN documents and set
   requests through the parsers under the address and undefined behavior
-  sanitizers for 30 seconds a target, about four minutes in all, as CI
+  sanitizers for 60 seconds a target, three targets at a time, as CI
   does on every PR;
   `make -C tests fuzz-long` runs 30 minutes a target. clang with libFuzzer
   makes it coverage guided; other compilers get a random mutator. A crash
@@ -113,6 +113,11 @@ people; this file is the short version.
   resets the release block when a release is cut; CI checks that the new
   tag is a later release tag and that the baseline matches what its Build
   run measured.
+- Release rehearsal: `python3 scripts/rehearse_release.py` runs the steps of
+  `build.yml`'s publish job, `site.yml` and `discord.yml`'s release post with
+  nothing published. CI's "Release rehearsal" job does it on each PR's own
+  firmware. A new action or `gh` command in those steps is added to the
+  script's stand-ins too, or the rehearsal fails.
 - Device page tests: in `tests/web`, `npm ci` and
   `npx playwright install chromium` once, then `npm test`. The mock
   answers every request at once; `"serial": true` in a test's reset body
