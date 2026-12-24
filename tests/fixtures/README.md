@@ -171,6 +171,21 @@ upcoming games:
 | `event_seriea_pre.json` | `soccer/ita.1` 401874815 UDI @ VEN, pre-game (recorded 2026-11-06) |
 | `event_ligue1_pre.json` | `soccer/fra.1` 401876405 STR @ TOU, pre-game (recorded 2026-11-06) |
 | `event_ligamx_pre.json` | `soccer/mex.1` 401876910 JUA @ ASL, pre-game (recorded 2026-11-06) |
+| `event_laliga_final.json` | `soccer/esp.1` 401882761 LEV @ GET, FT 1-0, a penalty at 90'+1' (12/20, recorded 2026-12-24) |
+| `event_bundesliga_final.json` | `soccer/ger.1` 401884698 SGE @ B04, FT 4-1, SGE a red card (12/19, recorded 2026-12-24) |
+| `event_seriea_final.json` | `soccer/ita.1` 401874836 BOL @ FIO, FT 1-3, FIO a red card (12/20, recorded 2026-12-24) |
+| `event_ligue1_final.json` | `soccer/fra.1` 401876372 LILL @ LOR, FT 2-0, LILL a red card (12/13, recorded 2026-12-24) |
+| `event_ligamx_final.json` | `soccer/mex.1` 401877051 LEO @ SAN, FT 1-2, an own goal and a red card (11/21, recorded 2026-12-24) |
+| `event_ligamx_live.json` | `soccer/mex.1` 401840944 TIJ @ CAZ, 52', 1-1, cut from the web.archive.org copy of `.../soccer/mex.1/scoreboard` taken 2026-04-19 00:17 UTC, while it was played |
+| `event_laliga_live.json` | `soccer/esp.1` 748396 SEV @ BET, 84', 2-1, cut from the web.archive.org copy of `.../soccer/esp.1/scoreboard` taken 2026-03-01 19:18 UTC, while it was played |
+| `event_ligamx_leg1.json` | `soccer/mex.1` 401938871 GDL @ CAZ, the first leg of the 2026 Apertura final, FT 2-1 (12/10, recorded 2026-12-24) |
+| `event_ligamx_leg2_pens.json` | `soccer/mex.1` 401938872 CAZ @ GDL, the second leg: GDL 2-1 after extra time, 3-3 over both, CAZ win 5-4 on penalties. ESPN gives the total in `aggregateScore` (12/13, recorded 2026-12-24) |
+| `event_ligamx_leg2_level.json` | `soccer/mex.1` 401931987 MTY @ GDL, a semifinal's second leg, FT 1-1 and 1-1 over both. GDL, the better seed, went on; ESPN names no winner (12/6, recorded 2026-12-24) |
+| `event_ligamx_leg1_live.json` | `soccer/mex.1` 401870486 GDL @ UANL, a quarterfinal's first leg, 72', 3-1, cut from the web.archive.org copy of `.../soccer/mex.1/scoreboard` taken 2026-05-03 02:43 UTC |
+| `event_ucl_leg2_live.json` | `soccer/uefa.champions` 401862896 ATM @ ARS, a semifinal's second leg, 53', 1-0 and 2-1 over both, cut from the web.archive.org copy of `.../soccer/uefa.champions/scoreboard?dates=20260505-20260519` taken 2026-05-05 20:11 UTC |
+| `schedule_ligamx_caz_2026.json` | `.../soccer/mex.1/teams/218/schedule?season=2026`, after the Apertura: 17 games (10-2-5) and three rounds of two legs, the final won on penalties; the links ESPN puts with each score left out (recorded 2026-12-24) |
+| `schedule_ligamx_gdl_2026.json` | `.../soccer/mex.1/teams/219/schedule?season=2026`, the same from the side that lost the final (recorded 2026-12-24) |
+| `schedule_ligamx_caz_2025.json` | `.../soccer/mex.1/teams/218/schedule?season=2025`: a whole season, the Apertura and then the Clausura, each with its own playoffs (recorded 2026-12-24) |
 | `team_laliga_rma.json` | `.../soccer/esp.1/teams/86` (recorded 2026-11-06) |
 | `team_bundesliga_mun.json` | `.../soccer/ger.1/teams/132` (recorded 2026-11-06) |
 | `team_seriea_mil.json` | `.../soccer/ita.1/teams/103` (recorded 2026-11-06) |

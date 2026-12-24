@@ -279,6 +279,11 @@ constexpr CupInfo kCups[] = {
 #endif
 };
 
+// Whether this build's leagues play two-leg ties, or send their clubs to a
+// cup that does: the board then shows a second leg's total score.
+#define SOCCER_TWO_LEGS() \
+  (LEAGUE_LALIGA() || LEAGUE_BUNDESLIGA() || LEAGUE_SERIEA() || LEAGUE_LIGUE1() || LEAGUE_LIGAMX())
+
 // The n-th cup of a league (0-based), nullptr past the last one.
 inline const char *league_cup(League league, size_t n) {
   for (const auto &c : kCups)
