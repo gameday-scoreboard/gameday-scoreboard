@@ -22,7 +22,8 @@ __attribute__((noinline)) inline void keep(JsonObject o, std::initializer_list<c
     o[JsonString(key, true)] = true;
 }
 
-// The object at o[key], made when it isn't there.
+// The object at o[key], made when it isn't there. Not for a key already kept
+// whole (`true`): it would keep only the fields added next.
 __attribute__((noinline)) inline JsonObject keep_in(JsonObject o, const char *key) {
   JsonVariant v = o[JsonString(key, true)];
   return v.is<JsonObject>() ? v.as<JsonObject>() : o[JsonString(key, true)].to<JsonObject>();
