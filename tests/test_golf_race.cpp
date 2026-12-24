@@ -147,55 +147,10 @@ static void test_rsm_frames_six() {
   for (int i = 0; i < RSM_ROWS; i++) CHECK(f[i].visible);
 }
 
-static void test_rsm_frames_64() {
-  RaceLayout l = race_layout(64);
-  CHECK_EQ(l.cup_x, 43);
-  CHECK_EQ(l.step, 4);
-  std::array<LaneFrame, kRaceRows> f{};
-  race_frame(kRsm, RSM_ROWS, l, 10.0f, f);
-  CHECK_NEAR(f[LI].ball_x, 35);  // 43 - 2 * 4
-  CHECK_NEAR(f[HOJGAARD].ball_x, 43);
-  CHECK_EQ(race_layout(96).cup_x, 43);  // narrower than 128 takes the 64 layout
-}
-
-// The top three at 128 x 64 and 64 x 64: three lanes 19 px apart from y 4.
-// At t = 10 Hojgaard leads in lane 1, Greyserman and Thorbjornsen a stroke
-// back in lanes 2 and 3, and Koivun, Neergaard and Li are below them.
-static void test_rsm_frames_top_three() {
-  RaceLayout l = race_layout(128);
-  CHECK(l.top_three);
-  CHECK_EQ((int) l.lanes, 3);
-  CHECK_EQ(l.track_x, 38);
-  CHECK_EQ(l.step, 8);
-  std::array<LaneFrame, kRaceRows> f{};
-  race_frame(kRsm, RSM_ROWS, l, 10.0f, f);
-  CHECK_EQ(f[HOJGAARD].y, 4);
-  CHECK_EQ(f[GREYSERMAN].y, 23);
-  CHECK_EQ(f[THORBJORNSEN].y, 42);
-  CHECK_NEAR(f[GREYSERMAN].ball_x, 96);  // 104 - 8
-  CHECK(f[THORBJORNSEN].visible);
-  CHECK(!f[KOIVUN].visible);
-  CHECK(!f[LI].visible);
-  // Before the change Hojgaard is third (T1 with the two ahead of him in
-  // the read's order), in lane 3
-  race_frame(kRsm, RSM_ROWS, l, 3.0f, f);
-  CHECK_EQ(f[HOJGAARD].y, 42);
-  CHECK(!f[KOIVUN].visible);
-  l = race_layout(64);
-  CHECK(l.top_three);
-  CHECK_EQ(l.track_x, 17);
-  race_frame(kRsm, RSM_ROWS, l, 10.0f, f);
-  CHECK_NEAR(f[GREYSERMAN].ball_x, 39);  // 43 - 4
-  CHECK_EQ(f[GREYSERMAN].y, 23);
-  // The strip and the square keep six and four lanes' worth of their own
-  CHECK(!race_layout(256).top_three);
-  CHECK_EQ((int) race_layout(256).lanes, 6);
-  CHECK(!race_layout(128, 128).top_three);
-}
 
 static void test_empty() {
   std::array<LaneFrame, kRaceRows> f{};
-  RaceLayout l = race_layout(128);
+  RaceLayout l = race_layout(256);
   CHECK_EQ(race_frame(nullptr, 0, l, 5.0f, f), (size_t) 0);
   CHECK_EQ(race_frame(kRsm, 0, l, 5.0f, f), (size_t) 0);
   CHECK_EQ(race_frame(nullptr, 6, l, 5.0f, f), (size_t) 0);
@@ -305,57 +260,33 @@ static void test_flags() {
   }
 }
 
-// One painted frame of the RSM race at 128 x 64, the top three. RGB565
-// values worked out by hand: white 0xFFFF; the lighter fairway stripe at
-// 70% (23, 89, 22) is 0x12C2; the green at 70% (42, 137, 44) is 0x2C45.
+// Painted frames of the RSM race on the 256 x 64 strip. RGB565 values
+// worked out by hand: white 0xFFFF; the lighter fairway stripe at 70%
+// (23, 89, 22) is 0x12C2.
 static void test_draw() {
-  static uint16_t buf[128 * 64];
-  RaceCanvas c{buf, 128, 64, 0};
-  const Flag *fl[RSM_ROWS] = {find_flag("usa"), find_flag("nor"), find_flag("den"),
-                              find_flag("fin"), find_flag("den"), find_flag("chn")};
+  static uint16_t buf[256 * 64];
+  RaceCanvas c{buf, 256, 64, 0};
+  // t = 10: Hojgaard on the cup (x 226) in lane 1, Greyserman a stroke back
+  // at 226 - 14 = 212 in lane 2 (y 18, ball rows 21 and 22).
   for (auto &p : buf) p = 0;
-  CHECK_EQ(draw_race(c, kRsm, fl, RSM_ROWS, 10.0f), (size_t) 6);
-  // Three lanes from y 4, 19 px apart, the mowed lane on rows y+1 to y+17,
-  // the 2x2 ball on rows y+8 and y+9. Hojgaard on the cup in lane 1 (rows
-  // 12, 13), Greyserman a stroke back at 104 - 8 = 96 in lane 2 (y 23).
-  CHECK_EQ(buf[12 * 128 + 104], 0xFFFF);
-  CHECK_EQ(buf[13 * 128 + 105], 0xFFFF);
-  CHECK_EQ(buf[31 * 128 + 96], 0xFFFF);
-  CHECK_EQ(buf[32 * 128 + 97], 0xFFFF);
-  // No flags: left of the lanes (x 38) stays black for the page's names.
-  CHECK_EQ(buf[10 * 128 + 17], 0);
-  CHECK_EQ(buf[10 * 128 + 2], 0);
-  // At t = 10 the stripes have moved 40 px: x 62 in lane 1 is the lighter one.
-  CHECK_EQ(buf[5 * 128 + 62], 0x12C2);
-  // Lane 2's green, 4 px before the cup.
-  CHECK_EQ(buf[24 * 128 + 100], 0x2C45);
-  // The lane's top and bottom rows stay black; nothing under lane 3.
-  CHECK_EQ(buf[23 * 128 + 62], 0);
-  CHECK_EQ(buf[41 * 128 + 62], 0);
-  CHECK_EQ(buf[61 * 128 + 62], 0);
-  // The pole is 7 px from the top lane's top (y 5 to 11), not the lane's height.
-  CHECK_EQ(buf[11 * 128 + 104], race_565(kRacePole));
-  CHECK_EQ(buf[14 * 128 + 104], race_565(kRaceGreen2));  // under the ball, green
-
-  // t = 0: no ball has rolled in; each waits as one dot at the lane start.
+  CHECK_EQ(draw_race(c, kRsm, nullptr, RSM_ROWS, 10.0f), (size_t) 6);
+  CHECK_EQ(buf[12 * 256 + 226], race_565(kRacePole));  // the pin stands over it
+  CHECK_EQ(buf[13 * 256 + 227], 0xFFFF);
+  CHECK_EQ(buf[21 * 256 + 212], 0xFFFF);
+  CHECK_EQ(buf[22 * 256 + 213], 0xFFFF);
+  // The stripes have moved 40 px: x 102 in lane 1 is the lighter one.
+  CHECK_EQ(buf[12 * 256 + 102], 0x12C2);
+  // t = 0: no ball has rolled in; each waits as one dot at the lane start
+  // (x 90), on the ball's bottom row: lane 1 is y 9, its ball rows 12, 13.
   for (auto &p : buf) p = 0;
-  draw_race(c, kRsm, fl, RSM_ROWS, 0.0f);
-  CHECK_EQ(buf[(4 + 9) * 128 + 38], 0xFFFF);
-  CHECK(buf[(23 + 8) * 128 + 96] != 0xFFFF);
-
+  draw_race(c, kRsm, nullptr, RSM_ROWS, 0.0f);
+  CHECK_EQ(buf[13 * 256 + 90], 0xFFFF);
+  CHECK(buf[12 * 256 + 226] != 0xFFFF);
   // No golfers: lanes only, no ball, no crash.
   for (auto &p : buf) p = 0;
   CHECK_EQ(draw_race(c, nullptr, nullptr, 0, 10.0f), (size_t) 0);
-  CHECK(buf[31 * 128 + 96] != 0xFFFF);
-  CHECK_EQ(buf[5 * 128 + 62], 0x12C2);
-
-  // 64 wide: Greyserman at 43 - 4 = 39 in lane 2, no flag at the left.
-  static uint16_t small[64 * 64];
-  RaceCanvas s{small, 64, 64, 0};
-  for (auto &p : small) p = 0;
-  draw_race(s, kRsm, nullptr, RSM_ROWS, 10.0f);
-  CHECK_EQ(small[31 * 64 + 39], 0xFFFF);
-  CHECK_EQ(small[10 * 64 + 0], 0);
+  CHECK(buf[12 * 256 + 226] != 0xFFFF);
+  CHECK(buf[12 * 256 + 100] != 0);
 }
 
 // The 23 s loop: race 0 to 8.5 s, climb to 16, movers to 23, then again.
@@ -515,8 +446,6 @@ static void test_bigger_screens() {
   CHECK_EQ(st.cup_x, 226);
   CHECK_EQ(st.lane_h, kLaneH);
   CHECK_EQ(st.name_chars, 12);
-  CHECK_EQ(race_layout(128).name_chars, 7);  // 128 x 64 as it was
-  CHECK_EQ(race_layout(128, 64).track_end, 0);
 
   static uint16_t sbuf[128 * 128];
   RaceCanvas s{sbuf, 128, 128, 0};
@@ -604,8 +533,6 @@ int main() {
   test_rsm_order();
   test_rsm_moved();
   test_rsm_frames_six();
-  test_rsm_frames_top_three();
-  test_rsm_frames_64();
   test_empty();
   test_full();
   test_climb_y();
