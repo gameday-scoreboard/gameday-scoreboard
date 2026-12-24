@@ -537,8 +537,8 @@ static void test_live_scan() {
   last.push_back(lg(League::NHL, 1, 0, 2, 600, 99, 99, "h1"));
   last.push_back(lg(League::NBA, 50, 48, 2, 300, 99, 99, "b1"));
   last.push_back(lg(League::NBA, 20, 30, 1, 100, 99, 99, "b2"));
-  uint16_t mask = scan_live_leagues(last);
-  CHECK_EQ((int) mask, (int) (scan_league_bit((uint8_t) League::NBA) | scan_league_bit((uint8_t) League::NHL)));
+  LeagueMask mask = scan_live_leagues(last);
+  CHECK(mask == (league_bit(League::NBA) | league_bit(League::NHL)));
   const std::vector<League> want = {League::NBA, League::NHL, League::NFL, League::NCAA, League::MLB,
                                     League::WNBA, League::MCBB, League::MLS, League::EPL};
   CHECK(scan_order(nine, mask) == want);
@@ -547,14 +547,14 @@ static void test_live_scan() {
   // A league the owner no longer follows is never added back.
   CHECK(scan_order({League::NFL, League::MLB}, mask) == (std::vector<League>{League::NFL, League::MLB}));
   CHECK(scan_order({}, mask).empty());
-  CHECK_EQ((int) scan_league_bit(16), 0);
+  CHECK(league_bit(63) == 0x8000000000000000u && league_bit(64) == 0 && league_bit(200) == 0);
 
   // What the next scan goes by: a whole scan replaces it, a part of one
   // (an early show, or a league that failed) only adds.
-  const uint16_t nfl = scan_league_bit((uint8_t) League::NFL);
-  CHECK_EQ((int) scan_live_after(mask, nfl, true), (int) nfl);
-  CHECK_EQ((int) scan_live_after(mask, nfl, false), (int) (mask | nfl));
-  CHECK_EQ((int) scan_live_after(mask, 0, true), 0);  // everything ended
+  const LeagueMask nfl = league_bit(League::NFL);
+  CHECK(scan_live_after(mask, nfl, true) == nfl);
+  CHECK(scan_live_after(mask, nfl, false) == (mask | nfl));
+  CHECK(scan_live_after(mask, 0, true) == 0);  // everything ended
 
   // The early show: only for a board with no game in progress on it.
   CHECK(scan_may_show_early(false, false));  // nothing picked yet (a settings change, startup)
@@ -2957,38 +2957,33 @@ static void test_no_live_rescan() {
   CHECK_EQ(no_live_rescan_ms(0, now + 3600, lo, hi), lo);   // no clock yet
 }
 
-// The 16-bit league masks hold League value v as bit 1 << v. A league whose
-// bit is 0, or shared with another league, drops out of the live scan, the
-// finals rotation or a playlist's sports with no error.
+// A LeagueMask holds League value v as bit 1 << v. A league whose bit is 0,
+// or shared with another league, drops out of the live scan, the finals
+// rotation or a playlist's sports with no error.
 static void test_league_bits() {
-  uint32_t scan_seen = 0, recap_seen = 0, list_seen = 0;
+  LeagueMask seen = 0, list_seen = 0;
   size_t game_leagues = 0;
   for (const auto &l : kLeagues) {
     const uint8_t v = (uint8_t) l.league;
-    const uint32_t want = 1u << v;
-    const uint32_t scan = scan_league_bit(v), recap = recap_bit(v);
-    CHECK(scan != 0 && recap != 0);
-    CHECK_EQ(scan, want);
-    CHECK_EQ(recap, want);
-    CHECK((scan_seen & scan) == 0 && (recap_seen & recap) == 0);
-    scan_seen |= scan;
-    recap_seen |= recap;
+    const LeagueMask want = 1ull << v;
+    CHECK(league_bit(v) == want && league_bit(l.league) == want);
+    CHECK((seen & want) == 0);
+    seen |= want;
     // A playlist's sports skip leaderboard leagues, which have no games to scan
-    uint16_t list = 0;
+    LeagueMask list = 0;
     CHECK(list_league_token(std::string("@lg:") + l.key, list));
     if (leaderboard_sport(l.sport)) {
-      CHECK_EQ((uint32_t) list, 0u);
+      CHECK(list == 0);
       continue;
     }
     game_leagues++;
     CHECK(list != 0);
-    CHECK_EQ((uint32_t) list, want);
+    CHECK(list == want);
     CHECK((list_seen & list) == 0);
     list_seen |= list;
   }
-  CHECK_EQ((size_t) __builtin_popcount(scan_seen), kLeagueRowCount);
-  CHECK_EQ((size_t) __builtin_popcount(recap_seen), kLeagueRowCount);
-  CHECK_EQ((size_t) __builtin_popcount(list_seen), game_leagues);
+  CHECK_EQ((size_t) __builtin_popcountll(seen), kLeagueRowCount);
+  CHECK_EQ((size_t) __builtin_popcountll(list_seen), game_leagues);
 }
 
 // The scan clock in the Live modes: when the wait for a live game is over,
@@ -3904,8 +3899,8 @@ static void test_nwsl() {
   CHECK_EQ(league_live_name(League::NWSL), std::string("NWSL"));
   CHECK_EQ(std::string(recap_league_word((uint8_t) League::NWSL)), std::string("NWSL"));
   CHECK_EQ(league_cup_count(League::NWSL), (size_t) 0);
-  // Saved league masks are 16 bits: League 15 is the last value that fits.
-  CHECK(recap_bit((uint8_t) League::NWSL) == (uint16_t) 0x8000);
+  // The last value firmware up to v2026.12 has room to save.
+  CHECK(league_bit(League::NWSL) == 0x8000);
   int nwsl = 0;
   bool racing = false;
   for (size_t i = 0; i < kTeamCount; i++) {
@@ -6381,7 +6376,7 @@ static void test_recap() {
     c.finals.push_back(mkfinal(NCAA, 99, i, "C"));
   recap_merge(two, c);
   CHECK_EQ(two[0].finals.size(), (size_t) 22);  // a day keeps what one loop can show
-  const uint8_t both = kRecapNfl | kRecapCollege;
+  const LeagueMask pro = league_bit(League::NFL), ncaa = league_bit(League::NCAA), both = pro | ncaa;
   RecapCards cards = recap_cards(two, both, true, 0, zone_tm);
   CHECK_EQ(cards.size(), (size_t) (1 + 22 + 1));
   CHECK(cards.front().kind == RecapKind::HEADER);
@@ -6412,11 +6407,11 @@ static void test_recap() {
   CHECK(cards.back().kind == RecapKind::FINAL);
   // A league the mode does not read gets no cards, and the other one the
   // whole cap
-  cards = recap_cards(two, kRecapNfl, false, 0, zone_tm);
+  cards = recap_cards(two, pro, false, 0, zone_tm);
   CHECK_EQ(cards.size(), (size_t) (2 + 14));
   for (const auto &k : cards)
     CHECK_EQ((int) two[k.day].league, (int) NFL);
-  CHECK_EQ(recap_cards(two, kRecapCollege, false, 0, zone_tm).size(), (size_t) 23);
+  CHECK_EQ(recap_cards(two, ncaa, false, 0, zone_tm).size(), (size_t) 23);
   CHECK_EQ(recap_cards({}, both, true, 0, zone_tm).size(), (size_t) 1);
   CHECK_EQ(recap_cards({}, both, false, 0, zone_tm).size(), (size_t) 0);
   CHECK_EQ(recap_card_ms(RecapKind::FINAL), (uint32_t) 7000);
@@ -6463,7 +6458,7 @@ static void test_recap_day_words() {
     RecapDays days;
     recap_absorb(days, {}, {mkpending(NFL, 99, at("2026-11-15T18:00Z"), "NYG")}, now);
     CHECK_EQ(days.size(), (size_t) 1);
-    RecapCards cards = recap_cards(days, kRecapNfl, false, now, zone_tm);
+    RecapCards cards = recap_cards(days, league_bit(League::NFL), false, now, zone_tm);
     CHECK_EQ(cards.size(), (size_t) 2);
     CHECK(cards[0].kind == RecapKind::LATER_HEADER);
     const Pending &p = days[cards[0].day].later[cards[0].final];
@@ -6482,7 +6477,7 @@ static void test_recap_day_words() {
     RecapDays days;
     recap_absorb(days, {}, {mkpending(NBA, 99, at("2026-11-18T22:00Z"), "BOS"), mkpending(NBA, 99, midnight, "NY"),
                             mkpending(NBA, 99, midnight + 1800, "CHI")}, now);
-    RecapCards cards = recap_cards(days, recap_bit(NBA), false, now, zone_tm);
+    RecapCards cards = recap_cards(days, league_bit(NBA), false, now, zone_tm);
     CHECK_EQ(cards.size(), (size_t) 5);
     std::string shown;
     for (const auto &c : cards) {
@@ -6532,7 +6527,7 @@ static void test_recap_day_words() {
     recap_absorb(days, finals, {}, now);
     CHECK_EQ(days.size(), (size_t) 1);
     for (size_t cap : {(size_t) 2, (size_t) 22}) {
-      const RecapCards cards = recap_cards(days, kRecapCollege, false, now, zone_tm, cap);
+      const RecapCards cards = recap_cards(days, league_bit(League::NCAA), false, now, zone_tm, cap);
       CHECK_EQ(cards.size(), 1 + std::min(cap, (size_t) 7));
       CHECK(cards[0].kind == RecapKind::HEADER);
       CHECK_EQ(recap_header(days[0], now, zone_tm, cards[0].final),
@@ -6848,7 +6843,7 @@ static void test_later_today() {
       mkpending(MLB, 99, noon + 4 * h, "B1"),
   };
   recap_absorb(days, {}, later, noon);
-  const uint16_t three = recap_bit(NBA) | recap_bit(NHL) | recap_bit(MLB);
+  const LeagueMask three = league_bit(NBA) | league_bit(NHL) | league_bit(MLB);
   RecapCards cards = recap_cards(days, three, true, noon, zone_tm);
   // "Later today" and the seven in kickoff order, then the finals: the
   // other 15 of the 22 shared out one by one (NBA has only 3), no Next card
@@ -6886,7 +6881,7 @@ static void test_later_today() {
   if (cards.size() > 1)
     CHECK_EQ(days[cards[1].day].later[cards[1].final].away_abbr, std::string("B1"));
   // A league the mode does not read has no cards
-  cards = recap_cards(days, recap_bit(NHL), false, noon, zone_tm);
+  cards = recap_cards(days, league_bit(NHL), false, noon, zone_tm);
   for (const auto &k : cards)
     if (k.kind == RecapKind::LATER || k.kind == RecapKind::FINAL || k.kind == RecapKind::HEADER)
       CHECK_EQ((int) days[k.day].league, (int) NHL);
@@ -6935,10 +6930,10 @@ static void test_later_today() {
   // finals come down to the 14 left of the 22
   RecapDays all;
   PendingList two_each;
-  uint16_t every = 0;
+  LeagueMask every = 0;
   for (const auto &info : kLeagues) {
     uint8_t l = (uint8_t) info.league;
-    every |= recap_bit(l);
+    every |= league_bit(l);
     two_each.push_back(mkpending(l, 99, noon + 2 * h, "A"));
     two_each.push_back(mkpending(l, 99, noon + 3 * h, "B"));
   }
