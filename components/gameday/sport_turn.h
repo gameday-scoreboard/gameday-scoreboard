@@ -17,6 +17,7 @@
 #include "score_strip.h"
 #include "showing.h"
 #include "ufc.h"
+#include "wake.h"
 
 namespace espn {
 
@@ -53,6 +54,9 @@ inline const char *sport_up_word(SportUp s) {
   }
 }
 
+// The sessions the Scoreboard puts up and wakes for: practice isn't one.
+inline bool f1_counts(F1Kind k) { return k == F1Kind::RACE || k == F1Kind::SPRINT || k == F1Kind::QUALI; }
+
 // F1: a race, a sprint or a qualifying session is on (f1_active: from just
 // before its start to a while after the flag, for the podium) and the owner
 // follows a driver. Practice isn't put up on its own.
@@ -60,10 +64,7 @@ inline bool f1_on_for(const F1Weekend &w, int64_t now, bool follows_driver) {
   if (!follows_driver)
     return false;
   const int s = f1_active(w, now);
-  if (s < 0)
-    return false;
-  const F1Kind k = w.s[s].kind;
-  return k == F1Kind::RACE || k == F1Kind::SPRINT || k == F1Kind::QUALI;
+  return s >= 0 && f1_counts(w.s[s].kind);
 }
 
 // Golf: a round is being played and a golfer the owner follows is on the
@@ -176,6 +177,63 @@ inline bool ufc_up_clears_fail(bool throttled, uint32_t down_ms, uint32_t now, u
 // minutes past the flag, so the podium is up first.
 inline bool f1_holds(const F1Weekend &w, int64_t now, bool follows_driver) {
   return f1_on_for(w, now, follows_driver) && w.s[f1_active(w, now)].state != F1State::POST;
+}
+
+// Game-day wake's start for F1 and NASCAR: a race, sprint or qualifying
+// session is lead minutes away or less, as a team's kickoff is. From its
+// listed start on, f1_holds has it, late or not.
+inline bool f1_near(const F1Weekend &w, int64_t now, uint8_t lead, bool follows_driver) {
+  if (!follows_driver || !w.valid)
+    return false;
+  for (uint8_t i = 0; i < w.ns; i++) {
+    const F1Session &x = w.s[i];
+    if (x.state == F1State::PRE && f1_counts(x.kind) && f1_timed(x) && x.start > now &&
+        x.start - now <= (int64_t) lead * 60)
+      return true;
+  }
+  return false;
+}
+
+// And for UFC, where ESPN gives only the start of a bout's part of the card:
+// a followed fighter's bout is the next to be fought, once the bout before it
+// is over. For the night's first bout, that start is lead minutes away or
+// less. A bout ESPN leaves on the card unfought isn't next for ever.
+constexpr int64_t kUfcPartS = 6 * 3600;
+inline bool ufc_near(const UfcCard &c, const UfcFollow &f, int64_t now, uint8_t lead) {
+  if (!c.valid)
+    return false;
+  for (uint8_t i = 0; i < c.n; i++) {
+    const UfcBout &b = c.bout[i];
+    if (b.state == UfcState::FINAL || b.state == UfcState::CANCELED)
+      continue;
+    if (b.state != UfcState::SCHEDULED || !ufc_mine(b, f) || b.start == 0 || now - b.start >= kUfcPartS)
+      return false;
+    return ufc_underway(c) || b.start - now <= (int64_t) lead * 60;
+  }
+  return false;
+}
+
+// Whether what a sport last read (valid) says what is on now. On a dark screen
+// the read that got it (ok_ms, 0 for none) has to be recent: the panel may
+// have stopped reading in the middle of a race days ago. The slowest reads
+// on the day are UFC's and golf's, every 30 minutes. Lit, a page coming up
+// clears ok_ms to read again and keeps what it has meanwhile.
+constexpr uint32_t kSportFreshMs = 40 * 60 * 1000;
+inline bool sport_read_known(bool dark, bool valid, uint32_t ok_ms, uint32_t now) {
+  return valid && (!dark || (ok_ms != 0 && now - ok_ms <= kSportFreshMs));
+}
+
+// One sport for After the game and Game-day wake. shown: the Scoreboard puts
+// it up at all, by a pick or a chip. known: sport_read_known.
+inline void sport_note(SportsOn &s, uint8_t bit, bool shown, bool known, bool on, bool due) {
+  if (!shown || known)
+    s.read |= bit;
+  if (!shown || !known)
+    return;
+  if (on)
+    s.on |= bit;
+  if (due)
+    s.due |= bit;
 }
 
 // A switch waits while the page on the screen plays something it would cut

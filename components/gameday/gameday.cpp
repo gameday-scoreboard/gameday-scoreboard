@@ -127,14 +127,16 @@ static_assert(std::is_trivially_copyable<::espn::WakeState>::value, "WakeState i
 // the mark too, or the first boot after it reads the old bytes as the new
 // layout; the size check catches most such changes.
 static_assert(sizeof(::espn::WakeState) == 24, "WakeState changed: change WAKE_MARK and this size");
-static const uint32_t WAKE_MARK = 0x57414B33;
-// The layouts before WakeState had lit, and before that held, in the same 24
-// bytes: read as they are, with the missing ones off, so the update that adds
-// them keeps a panel After the game turned off still off.
+static const uint32_t WAKE_MARK = 0x57414B34;
+// The layouts before WakeState had sport_woke (the upper bytes, always 0, of a
+// longer linger_s), lit, and before that held, in the same 24 bytes: read as
+// they are, with the missing ones off, so the update that adds them keeps a
+// panel After the game turned off still off.
+static const uint32_t WAKE_MARK_V3 = 0x57414B33;
 static const uint32_t WAKE_MARK_V2 = 0x57414B32;
 static const uint32_t WAKE_MARK_V1 = 0x57414B31;
 static bool wake_mark_known(uint32_t mark) {
-  return mark == WAKE_MARK || mark == WAKE_MARK_V2 || mark == WAKE_MARK_V1;
+  return mark == WAKE_MARK || mark == WAKE_MARK_V3 || mark == WAKE_MARK_V2 || mark == WAKE_MARK_V1;
 }
 RTC_NOINIT_ATTR static WakeRtc wake_rtc;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
@@ -830,7 +832,7 @@ void GamedayComponent::setup() {
     memcpy(&this->wake_state_, wake_rtc.state, sizeof(this->wake_state_));
     if (wake_rtc.mark == WAKE_MARK_V1)
       this->wake_state_.held = false;
-    if (wake_rtc.mark != WAKE_MARK)
+    if (wake_rtc.mark == WAKE_MARK_V1 || wake_rtc.mark == WAKE_MARK_V2)
       this->wake_state_.lit = false;
     if (this->wake_state_.asleep)
       ESP_LOGI(TAG, "Game-day wake: off since the last game, as After the game asks");
@@ -3533,8 +3535,11 @@ void GamedayComponent::loop() {
   // The golf card's leaderboard and the followed golfers' tours, the same
   // way, with kStripGapMs to go before the board's next read like the
   // ticker's day read. For the golf page, as the F1 page's reads.
+  // On a dark screen the followed golfers' tours have no board read to wait
+  // for, so they go at once too: Game-day wake turns the panel on for them.
   const bool golf_page_reads =
-      this->golf_page_.on && (paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_())));
+      (this->golf_page_.on && (paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_())))) ||
+      (this->standby_ && this->sport_look_() && this->golf_watch_slots_() != 0);
   if (this->golf_read_due_ &&
       ::espn::golf_read_may_start(golf_page_reads, paused, side_wait, this->strip_quiet_ms_()) &&
       network::is_connected() &&
@@ -4286,7 +4291,7 @@ bool GamedayComponent::owner_team_(uint8_t league, uint32_t id) const {
 // What followed_live (wake.h) reads: the page, the mode, and the games at
 // their last read.
 void GamedayComponent::follow_facts_(::espn::WakeFacts &f) const {
-  f.sport = this->sport_.holds;
+  f.sport = this->sport_.on;
   f.standby = this->standby_;
   f.showing = this->showing_;
   f.weather = this->wxp_on_;
@@ -4636,16 +4641,19 @@ void GamedayComponent::wake_tick_() {
   const ::espn::WakeInputs in = this->wake_inputs_();
   const bool was_asleep = this->wake_state_.asleep;
   const bool night_had = this->night_light_.off;
+  const uint8_t sports_had = this->wake_state_.sport_woke;
   const ::espn::WakeStep step = ::espn::wake_step(this->wake_, this->wake_state_, in);
   const ::espn::WakeLight light = ::espn::wake_light(step, this->wake_state_, this->night_light_, this->power_on_,
                                                      this->night_now_ == ::espn::Night::DARK);
   switch (step) {
     case ::espn::WakeStep::WAKE:
       if (light == ::espn::WakeLight::NONE) {
-        ESP_LOGD(TAG, "Game-day wake: a game is near and the panel is %s",
-                 this->night_light_.off ? "dark for the night until it is live" : "already on");
+        ESP_LOGD(TAG, "Game-day wake: a game or a sport you follow is near and the panel is %s",
+                 this->night_light_.off ? "dark for the night until a game is live" : "already on");
       } else {
-        if (in.owner_live)
+        if ((this->wake_state_.sport_woke & ~sports_had) != 0)
+          ESP_LOGI(TAG, "Game-day wake: a race, round or bout you follow is on or about to start, turning the panel on");
+        else if (in.owner_live)
           ESP_LOGI(TAG, "Game-day wake: a game of yours is live, turning the panel on");
         else
           ESP_LOGI(TAG, "Game-day wake: a game starts in %d min, turning the panel on",

@@ -49,7 +49,9 @@ bool GamedayComponent::nascar_follows_() const {
   return this->sport_live_() ? (this->live_sports() & ::espn::kLiveNascar) != 0 : this->nascar_.driver.id != 0;
 }
 
-bool GamedayComponent::nascar_watch_() { return this->nascar_follows_() && this->sport_board_(); }
+bool GamedayComponent::nascar_watch_() {
+  return this->nascar_follows_() && (this->nascar_.driver.id != 0 || this->sport_lit_()) && this->sport_look_();
+}
 
 // The points once the race is over, for the page that takes turns with its
 // result, and again now and then: ESPN adds the race to them later.

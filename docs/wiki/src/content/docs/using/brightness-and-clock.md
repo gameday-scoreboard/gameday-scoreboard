@@ -47,7 +47,7 @@ A running [effect](/using/effects/) dims with the night brightness like the boar
 
 ## Turning the panel off and on
 
-**Panel on** turns the panel's lights off and on. While it's off, the panel rests: it draws nothing, turns no cards and sends Home Assistant nothing about games, but it still takes the [Smart board](/using/smart-board/) rows Home Assistant sends. With **Game-day wake** on, it watches for your next game so it can turn on before it; with it off, it reads nothing from ESPN until you turn it back on. Either way, a game it was showing when you turned it off gets its score checked once a minute while that game is live. Back on, the board is on the same game, with the score current, and no celebration plays for a score that came while it was off. Off for an hour or more with no game on, it starts over instead and says **Loading scores** and your team, or the live games it follows, for the second or two it takes to catch up. In Live games, a restart during a game also comes back to that game while it's still on.
+**Panel on** turns the panel's lights off and on. While it's off, the panel rests: it draws nothing, turns no cards and sends Home Assistant nothing about games, but it still takes the [Smart board](/using/smart-board/) rows Home Assistant sends. With **Game-day wake** on, it watches for your next game, and for a race, a golf round or a bout you follow, so it can turn on for it; with it off, it reads nothing from ESPN until you turn it back on. Either way, a game it was showing when you turned it off gets its score checked once a minute while that game is live. Back on, the board is on the same game, with the score current, and no celebration plays for a score that came while it was off. Off for an hour or more with no game on, it starts over instead and says **Loading scores** and your team, or the live games it follows, for the second or two it takes to catch up. In Live games, a restart during a game also comes back to that game while it's still on.
 
 You can also turn it off and on with:
 
@@ -71,6 +71,14 @@ The panel can turn itself on before your games and decide what it does once they
 
 **Game-day wake** turns a panel you switched off back on before a game of your team or one of your favorites starts. Pick how long before under **Turns on**: 5 minutes to 2 hours, 15 minutes to start. It wakes the panel once per game, so if you turn it off again before the start, it stays off for that game. In Live games it wakes for your first favorite's games, and with **Favorites take over** on, for any favorite's. If you turn the panel off in Live games while another team's game is on, it looks up your first favorite's next game once that one is over. During the night schedule's hours it still turns the panel on, but the night setting holds until the game is live: dimmed, or off with **Screen at night** off.
 
+It also turns the panel on for a race, a golf round or a bout you follow, with or without a favorite team picked, while **Showing** is on the Scoreboard:
+
+- **[F1](/using/f1/)**, for the driver you follow: the **Turns on** time before a race, a sprint or qualifying. Practice doesn't count.
+- **[UFC](/using/ufc/)**, for a fighter you follow: when the bout before theirs is over. ESPN gives no time for each bout, only for the card, so the **Turns on** time counts only for the first bout of the night.
+- **[Golf](/using/golf/#the-golf-page)**, for a golfer you follow: once they've finished their first hole, usually within five minutes. The leaderboard doesn't say when they tee off.
+
+In Live games the sport's chip has to be on too, and a chip with nobody followed doesn't turn the panel on. Like a game, each one turns the panel on once: turn it off again and it stays off until the next session, round or bout. While the night schedule has the screen off, the panel stays dark for all three, and comes on in the morning if one is still on. On a dimmed night it comes on dimmed.
+
 **After the game** picks what the panel does once the final has been up a while (30 minutes, 10 for baseball, so the second game of a doubleheader isn't missed):
 
 - **Stay on the scoreboard**: the final, then your next game's card, as before.
@@ -86,7 +94,7 @@ A race, a golf round or a bout the Scoreboard puts up by itself ([F1](/using/f1/
 - **Turn off** turns the panel off about five minutes later, if your game's final has been up its time too. With no game of your team that day, a race, a round or a bout doesn't turn the panel off. Pick another page in the middle of it and the panel no longer waits: once the final has had its time, it goes off about five minutes after you pick.
 - The clock, the Smart board, the effect, Flights or the Weather page goes up.
 
-One that starts while that page is up gets the screen, and the page comes back after it. One that starts after **Turn off** has turned the panel off doesn't turn it back on, and **Game-day wake** doesn't wake the panel for it: turn the panel on yourself to see it. For F1, over is when the session ends, a while after the flag, and not when its result leaves the Scoreboard.
+One that starts while that page is up gets the screen, and the page comes back after it. One that starts after **Turn off** has turned the panel off turns it back on with **Game-day wake** on, and the panel goes off again about five minutes after it's over. With **Game-day wake** off it stays dark: turn the panel on yourself to see it. For F1, over is when the session ends, a while after the flag, and not when its result leaves the Scoreboard.
 
 A [remote](/using/remote/#the-numbered-buttons) button set to a team, a playlist, a sport or Live games, or to the **Scoreboard** page, ends the clock, the Smart board, the effect, Flights or Weather between games: the panel shows what you pressed and stays there, and that page comes back after your next game's final.
 
