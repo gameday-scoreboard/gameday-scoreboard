@@ -2484,12 +2484,15 @@ bool GamedayComponent::every_league_() const {
     return true;
   if (this->effective_mode_() != (uint8_t) Mode::LIVE || this->held_league_() >= 0 || this->sport_list_() != 0)
     return false;
-  // A mask, not a list: this runs every 250 ms (top25_slots_).
-  uint16_t fav_mask = 0;
+  return ::espn::live_every_league(this->prefs7_.live_mask, this->fav_league_bits_());
+}
+
+uint16_t GamedayComponent::fav_league_bits_() const {
+  uint16_t bits = 0;
   for (uint8_t i = 0; i < FAV_MAX; i++)
     if (this->fav_counts_(i) && this->fav_league_(i) < 16)
-      fav_mask |= (uint16_t) (1u << this->fav_league_(i));
-  return ::espn::live_every_league(this->prefs7_.live_mask, fav_mask);
+      bits |= (uint16_t) (1u << this->fav_league_(i));
+  return bits;
 }
 
 void GamedayComponent::set_collision_alternate(bool alternate) {
@@ -2567,6 +2570,7 @@ void GamedayComponent::rebuild_favorites_(bool keep_cards) {
 
 std::vector<::espn::FavGame> GamedayComponent::fav_games_() const {
   std::vector<::espn::FavGame> out;
+  out.reserve(this->fav_.size());
   int64_t now = (int64_t) this->time_->timestamp_now();
   for (const auto &e : this->fav_)
     out.push_back(this->fav_game_(e, now));
@@ -11778,21 +11782,20 @@ void GamedayComponent::apply_msg_job_() {
 // league. A panel with nothing picked yet follows every league, which isn't
 // following college, so it gets no card; so does Live games with no league
 // picked and no favorites, which reads the same leagues (every_league_).
+// Bits, not scan_leagues_()'s lists: the card asks every 250 ms.
 uint8_t GamedayComponent::top25_slots_() const {
   if (this->every_league_())
     return 0;
+  // The leagues live_leagues_() lists, less the ones it takes from the
+  // favorites: those count here in any mode.
+  const int held = this->held_league_();
+  const uint16_t sport = this->sport_list_();
+  const uint16_t live = held >= 0 ? (uint16_t) (1u << held) : sport != 0 ? sport : this->prefs7_.live_mask;
+  const uint16_t leagues = this->fav_league_bits_() | ::espn::scan_league_bits(this->effective_mode_(), live);
   uint8_t slots = 0;
-  auto add = [&slots](League l) {
-    int s = ::espn::top25_slot(l);
-    if (s >= 0)
+  for (uint8_t s = 0; s < 2; s++)
+    if (leagues & (1u << (uint8_t) ::espn::top25_slot_league(s)))
       slots |= (uint8_t) (1u << s);
-  };
-  for (uint8_t i = 0; i < FAV_MAX; i++)
-    if (this->fav_counts_(i))
-      add((League) this->fav_league_(i));
-  if (this->live_mode_())
-    for (League l : this->scan_leagues_())
-      add(l);
   return slots;
 }
 
@@ -11824,13 +11827,12 @@ void GamedayComponent::top25_tick_() {
   if (now - this->top25_tick_ms_ < 250)
     return;
   this->top25_tick_ms_ = now;
-  const uint8_t slots = this->top25_on() ? this->top25_slots_() : 0;
   // Between games only, as the message card (msg_tick_), and not over it,
   // the news card, the picture card or the season card.
-  const bool between = slots != 0 && this->clock_set_() && this->time_ != nullptr && this->card_between_(now) &&
-                       !this->msg_shown_ && !this->news_shown_ && !this->pic_shown_ && !this->season_shown_ &&
-                       !this->golf_shown_();
-  if (!between) {
+  const bool between = this->top25_on() && this->clock_set_() && this->card_between_(now) && !this->msg_shown_ &&
+                       !this->news_shown_ && !this->pic_shown_ && !this->season_shown_ && !this->golf_shown_();
+  const uint8_t slots = between ? this->top25_slots_() : 0;
+  if (slots == 0) {
     this->top25_hide_();
     return;
   }
