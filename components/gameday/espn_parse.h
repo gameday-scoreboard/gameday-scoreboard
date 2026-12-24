@@ -467,7 +467,7 @@ std::string team_day_url(League league, uint32_t group, int64_t day_epoch);
 std::string team_url(League league, uint32_t espn_id, const char *comp_slug);
 std::string event_url(League league, const std::string &event_id, const char *comp_slug);
 std::string team_day_url(League league, uint32_t group, int64_t day_epoch, const char *comp_slug);
-std::string dark_logo(const std::string &url);
+std::string dark_logo(const char *url);
 std::string team_logo_url(League league, uint32_t espn_id, const char *abbr);  // for a team with no game loaded yet
 // The news feed's latest headlines (news.h): the team's with an id, else the
 // league's. 15 to 170 KB.
@@ -631,7 +631,7 @@ void kickoff_label(char *out, size_t n, const struct tm &kick_local, const struc
 // needs the game's day uses noon Eastern instead: the same calendar day from
 // Hawaii to central Europe.
 inline int64_t tbd_day_epoch(int64_t placeholder) { return placeholder + 12 * 3600; }
-int64_t parse_iso8601_z(const std::string &s);
+int64_t parse_iso8601_z(const char *s);  // 0 for nullptr
 // An HTTP Date header, "Sat, 17 Oct 2026 23:39:29 GMT" (the only form a
 // server may send), as a UTC epoch. 0 when it is anything else or outside
 // 2020 to 2099.
