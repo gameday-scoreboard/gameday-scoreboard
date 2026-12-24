@@ -3326,6 +3326,15 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   }
   std::vector<::espn::FavRef> fav_refs_() const;
   int live_fav_{-1};          // the fav_ entry whose game took the board, -1 for none
+  // A favorite's game the last look didn't find on (read_before_leaving):
+  // READ it once more, then LOOK for a game again. Counts only while the
+  // board is on last_read_event_. Main loop only.
+  enum class LastRead : uint8_t { NONE, READ, LOOK };
+  LastRead last_read_{LastRead::NONE};
+  std::string last_read_event_;
+  LastRead last_read_now_() const {
+    return this->schedule_.valid && this->last_read_event_ == this->schedule_.event_id ? this->last_read_ : LastRead::NONE;
+  }
   bool break_looked_{false};  // Pick the best game looked at this break and kept the game (rotate_due)
   int64_t take_scan_at_{0};   // epoch: scan then for a favorite's kickoff, 0 for none
 

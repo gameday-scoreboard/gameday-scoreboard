@@ -449,6 +449,22 @@ inline int take_over_pick(const LiveList &live, const std::vector<FavRef> &favs,
   return cand[0].second;
 }
 
+// Live games, a look at the leagues is back: read the board's game once more
+// before moving on? Yes for a favorite's game (fav) that was in progress at
+// its last read (on) and isn't among the live games now: it has most likely
+// just ended, and moving on would skip its final and its win. Only when every
+// league answered (whole), and once per game (again): one ESPN still calls in
+// progress, or won't give, doesn't keep the board.
+inline bool read_before_leaving(const LiveList &live, const std::string &current, bool fav, bool on, bool whole,
+                                bool again) {
+  if (!fav || !on || !whole || again || current.empty())
+    return false;
+  for (const auto &g : live)
+    if (g.event_id == current)
+      return false;
+  return true;
+}
+
 // When to scan again for a favorite's kickoff: at the earliest kickoff the
 // last scan saw for one (0 for none). A kickoff already past means ESPN still
 // says "pre": look again in two minutes, and after twenty, every ten, so a

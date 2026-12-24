@@ -13271,6 +13271,22 @@ static LiveGame take_lg(League l, uint32_t away, uint32_t home, const char *id) 
   return g;
 }
 
+// A favorite's game that is off the list of live games is read once more
+// before the board moves on: it may have just ended.
+static void test_read_before_leaving() {
+  const LiveList live = {take_lg(League::NBA, 2, 6, "bos-dal"), take_lg(League::NBA, 19, 7, "mia-hou")};
+  // read_before_leaving(live, current, fav, on, whole, again)
+  CHECK(read_before_leaving(live, "phx-sa", true, true, true, false));
+  CHECK(read_before_leaving({}, "phx-sa", true, true, true, false));    // nothing on at all
+  CHECK(!read_before_leaving(live, "bos-dal", true, true, true, false));  // still on
+  CHECK(!read_before_leaving(live, "mia-hou", true, true, true, false));
+  CHECK(!read_before_leaving(live, "phx-sa", false, true, true, false));  // nobody's team
+  CHECK(!read_before_leaving(live, "phx-sa", true, false, true, false));  // its final was read already
+  CHECK(!read_before_leaving(live, "phx-sa", true, true, false, false));  // a league didn't answer: it may still be on
+  CHECK(!read_before_leaving(live, "phx-sa", true, true, true, true));    // read once more already
+  CHECK(!read_before_leaving(live, "", true, true, true, false));         // no game on the board
+}
+
 static void test_take_over() {
   // Cowboys, Mavericks, Stars: ids are per league, so NBA team 6 isn't the Cowboys.
   std::vector<FavRef> favs = {{(uint8_t) League::NFL, 6}, {(uint8_t) League::NBA, 6}, {(uint8_t) League::NHL, 9}};
@@ -14390,6 +14406,7 @@ int main() {
   test_rival_favorites();
   test_fav_read_due();
   test_fav_action();
+  test_read_before_leaving();
   test_take_over();
   test_followed_favorite();
   test_schedule_league();

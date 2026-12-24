@@ -3296,6 +3296,10 @@ void GamedayComponent::loop() {
         if (this->job_.need_scan)
           this->live_started_ms_ =
               ::espn::live_clock_after_failed_scan(this->live_started_ms_, this->live_fallback_, this->recap_on_);
+        // A favorite's game that was to be read once more has had its read.
+        if (!this->job_.need_scan && this->job_kind_() == ::espn::JobKind::BOARD &&
+            this->last_read_now_() == LastRead::READ)
+          this->last_read_ = LastRead::LOOK;
         // The look for a game in place of one ESPN stopped serving is still
         // owed, as after one that failed (apply_job_).
         if (this->job_.scan_lost)
@@ -6056,6 +6060,11 @@ void GamedayComponent::start_job_() {
         bool rotate = this->away_ms_ == 0 && this->live_started_ms_ != 0 &&
                       ::espn::rotate_due(now - this->live_started_ms_, switch_ms, held, on_fav,
                                          this->best_game(), brk, this->break_looked_);
+        // The last look didn't find the favorite's game on: this read is the
+        // game's own, and the one after it looks again (read_before_leaving).
+        const LastRead last = this->last_read_now_();
+        if (last == LastRead::READ)
+          rotate = false;
         bool ended = this->game_.valid && this->game_.state != GameState::IN;
         // Switch every under a minute: move to another game the last scan
         // found and read only that one. Reading every league takes longer
@@ -6080,7 +6089,8 @@ void GamedayComponent::start_job_() {
         if (lost)
           this->force_schedule_ = false;
         j.scan_lost = lost;
-        j.need_scan = !this->schedule_.valid || rotate || ended || this->live_none_ || take_due || lost;
+        j.need_scan = !this->schedule_.valid || this->live_none_ ||
+                      (last != LastRead::READ && (rotate || ended || take_due || lost || last == LastRead::LOOK));
         j.rotate = rotate;
         // A switch that reads every league: timed for the next one's lead.
         this->rot_.scan_start_ms = rotate && !j.scan_cached ? (now == 0 ? 1 : now) : 0;
@@ -6817,6 +6827,19 @@ void GamedayComponent::apply_job_() {
       this->scan_live_sides_.push_back({g.away_id, g.league});
       this->scan_live_sides_.push_back({g.home_id, g.league});
     }
+    if (::espn::read_before_leaving(j.live, this->schedule_.event_id, had_fav >= 0 && !this->live_none_,
+                                    this->game_.valid && this->game_.state == GameState::IN,
+                                    j.scan_ok && !part && !j.scan_cached && !j.scan_lost,
+                                    this->last_read_now_() != LastRead::NONE)) {
+      ESP_LOGI(TAG, "Favorites take over: %s vs %s isn't on any more, reading it once more", this->game_.team_abbr.c_str(),
+               this->game_.opp_abbr.c_str());
+      this->live_fav_ = had_fav;
+      this->last_read_ = LastRead::READ;
+      this->last_read_event_ = this->schedule_.event_id;
+      this->schedule_next_(0);
+      return;
+    }
+    this->last_read_ = LastRead::NONE;
     // Team up: without the games other panels have. After the lines above,
     // which are about the owner's games wherever they show.
     const bool extra = this->team_filter_(j.live, part);
@@ -7069,6 +7092,12 @@ void GamedayComponent::apply_job_() {
     // side's scores celebrate too, until the next look for a game.
     if (this->take_over_())
       this->live_fav_ = ::espn::live_fav_side(this->schedule_.league, j.game.team_id, this->fav_refs_());
+  }
+  if (this->last_read_now_() == LastRead::READ) {
+    // Read or not, the next read looks for a game. Switch every starts over,
+    // so a final has its time on the board first.
+    this->last_read_ = LastRead::LOOK;
+    this->live_started_ms_ = now == 0 ? 1 : now;
   }
   if (!j.game_ok) {
     // A switch from the kept list whose new game couldn't be read: the board
