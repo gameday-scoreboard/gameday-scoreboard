@@ -36,6 +36,8 @@ inline Regulation regulation(League league) {
     return {4, 600};
   if (league == League::MCBB)
     return {2, 1200};
+  if (league == League::PLL)
+    return {4, 720};
   switch (league_sport(league)) {
     case Sport::BASKETBALL:
       return {4, 720};

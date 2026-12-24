@@ -154,8 +154,14 @@ inline constexpr LeagueInfo kLeagues[] = {
     LEAGUE_ROW(PGA, "pga", "golf/pga", "PGA", "golf", Sport::GOLF, false, true, 30)
     LEAGUE_ROW(LPGA, "lpga", "golf/lpga", "LPGA", "golf", Sport::GOLF, false, true, 30)
     LEAGUE_ROW(EUR, "eur", "golf/eur", "DPWT", "golf", Sport::GOLF, false, true, 30)
-    // Box lacrosse. A team's season schedule is ~155 KB.
+    // Lacrosse: the PLL outdoors, the NLL indoors (box lacrosse), and college.
+    // A team's season schedule is ~155 KB or less.
+    LEAGUE_ROW(PLL, "pll", "lacrosse/pll", "PLL", "pll", Sport::LACROSSE, true, true, 30)
     LEAGUE_ROW(NLL, "nll", "lacrosse/nll", "NLL", "nll", Sport::LACROSSE, true, true, 30)
+    LEAGUE_ROW(MCLAX, "mclax", "lacrosse/mens-college-lacrosse", "NCAAMLAX", "ncaa", Sport::LACROSSE, true, true, 30,
+               "men's college lacrosse")
+    LEAGUE_ROW(WCLAX, "wclax", "lacrosse/womens-college-lacrosse", "NCAAWLAX", "ncaa", Sport::LACROSSE, true, true, 30,
+               "women's college lacrosse")
 };
 
 #undef LEAGUE_ROW
