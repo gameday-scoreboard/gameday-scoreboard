@@ -36,7 +36,7 @@ A [playlist](/using/favorites/#playlists) with **Only this list's games** on, or
 
 Every field, and Hot seat's big game, draw the sport's own ground: a football field with the ball, the line to gain and the red zone, a diamond with its runners, a basketball or volleyball court, a rink, or a soccer pitch.
 
-A touchdown or a goal plays in its game's own place in all three.
+A touchdown or a goal plays in its game's own place in all three. In football the words are **TOUCHDOWN**, **FIELD GOAL** and, for a two-point conversion or a safety, **2-POINT**. An extra point only changes the score, which blinks gold, and a try that lands in the same update as its touchdown is part of that **TOUCHDOWN**. The narrow rows in Hot seat on 128x64 shorten the first two to **TD!** and **FG!**.
 
 ## The big game in Hot seat
 
