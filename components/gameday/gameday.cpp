@@ -3708,6 +3708,9 @@ void GamedayComponent::select_timezone(const std::string &option) {
     this->wx_reread_ = this->wx_forecast_.valid;
     if (this->timezone_select_ != nullptr)
       this->timezone_select_->publish_state(::espn::kTimezones[i].name);
+    // Which games to come are tomorrow's depends on the zone too.
+    if (this->recap_on_)
+      this->recap_rebuild_();
     // Re-render so a PRE ticker picks up the new kickoff time.
     if (this->game_.valid)
       this->emit_({});
@@ -9954,6 +9957,9 @@ int64_t GamedayComponent::recap_next_kickoff_(std::string *matchup, const char *
   return best;
 }
 
+// The finals rotation's way to the panel's clock (recap.h LocalTm).
+static struct tm panel_tm(int64_t epoch) { return ESPTime::from_epoch_local((time_t) epoch).to_c_tm(); }
+
 std::string GamedayComponent::live_word_() const {
   uint8_t m = this->effective_mode_();
   if (m == (uint8_t) Mode::LIVE_NCAA)
@@ -9972,7 +9978,7 @@ std::string GamedayComponent::live_word_() const {
 // until its time is over; a rotation with nothing up yet starts now.
 void GamedayComponent::recap_rebuild_() {
   ::espn::recap_fill_cards(this->recap_cards_, this->recap_days_, this->recap_leagues_(),
-                           this->recap_next_kickoff_() != 0, (int64_t) this->time_->timestamp_now());
+                           this->recap_next_kickoff_() != 0, (int64_t) this->time_->timestamp_now(), panel_tm);
   if (!this->recap_on_)
     return;
   if (this->recap_step_ >= this->recap_cards_.size())
@@ -10025,7 +10031,7 @@ void GamedayComponent::recap_show_() {
   switch (c.kind) {
     case ::espn::RecapKind::HEADER:
       ::espn::reset_in_place(this->game_);
-      this->recap_message_ = ::espn::recap_header(this->recap_days_[c.day], tnow);
+      this->recap_message_ = ::espn::recap_header(this->recap_days_[c.day], tnow, panel_tm, c.final);
       this->recap_ticker_ = none;
       break;
     case ::espn::RecapKind::FINAL: {
@@ -10034,7 +10040,7 @@ void GamedayComponent::recap_show_() {
       std::string detail = this->game_.short_detail.empty() ? std::string("Final") : this->game_.short_detail;
       // A tournament row's round between: "... scores | Rose Bowl | Final".
       const char *round = this->recap_days_[c.day].finals[c.final].round;
-      this->recap_ticker_ = ::espn::recap_header(this->recap_days_[c.day], tnow);
+      this->recap_ticker_ = ::espn::recap_final_text(this->recap_days_[c.day].finals[c.final], tnow, panel_tm);
       this->recap_ticker_.append(" | ");
       if (round[0] != '\0')
         this->recap_ticker_.append(round).append(" | ");
@@ -10046,7 +10052,7 @@ void GamedayComponent::recap_show_() {
     }
     case ::espn::RecapKind::LATER_HEADER:
       ::espn::reset_in_place(this->game_);
-      this->recap_message_ = "Later today";
+      this->recap_message_ = ::espn::recap_later_header(this->recap_days_[c.day].later[c.final], tnow, panel_tm);
       this->recap_ticker_ = none;
       break;
     case ::espn::RecapKind::LATER: {
@@ -10055,7 +10061,8 @@ void GamedayComponent::recap_show_() {
       this->recap_message_.clear();
       struct tm k = ESPTime::from_epoch_local((time_t) p.kickoff_epoch).to_c_tm();
       struct tm n = this->time_->now().to_c_tm();
-      this->recap_ticker_ = ::espn::recap_later_ticker(p, ::espn::kickoff_label(k, n));
+      this->recap_ticker_ = ::espn::recap_later_ticker(p, ::espn::recap_later_header(p, tnow, panel_tm),
+                                                       ::espn::kickoff_label(k, n));
       if (std::string ranked = ::espn::detail::ranked_teams(this->game_); !ranked.empty())
         this->recap_ticker_.append(" | ").append(ranked);
       break;
