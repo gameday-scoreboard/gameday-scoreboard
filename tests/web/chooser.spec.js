@@ -681,3 +681,58 @@ for (const planned of [false, true]) for (const [width, height] of [[390, 844], 
     expect(await contrast(more.locator("small").first())).toBeGreaterThan(4.5);
   });
 }
+
+const chooserNote = (page) => page.locator("#tiles .none");
+
+test("the chooser says when this device couldn't reach ESPN, and asks again at the next look", async ({ page, request }) => {
+  await reset(request, { favs: [DAL, {}, {}, {}] });
+  let down = true, reads = 0;
+  await page.route("https://site.api.espn.com/**", (route) => {
+    reads++;
+    return down ? route.abort() : route.fulfill({ json: { events: [] } });
+  });
+  await openChooser(page);
+  await page.locator('.tabs [data-lg="now"]').click();
+  await expect(chooserNote(page)).toHaveText("This device couldn't reach ESPN. Try again in a moment.");
+  // A league's own tab says it over its teams
+  await page.locator('.tabs [data-lg="nfl"]').click();
+  await expect(chooserNote(page)).toHaveText("This device couldn't reach ESPN. Try again in a moment.");
+  await expect(page.locator('#tiles [data-key="nfl:6"]')).toBeVisible();
+  // Nothing read, so nothing kept: ESPN is back at the next look
+  down = false;
+  const before = reads;
+  await page.locator('.tabs [data-lg="now"]').click();
+  await expect(chooserNote(page)).toHaveText("No games today");
+  expect(reads).toBeGreaterThan(before);
+});
+
+test("the chooser names the leagues ESPN gave no games for, on their own tabs and on a reopen too", async ({ page, request }) => {
+  await reset(request, { favs: [DAL, {}, {}, {}] });
+  await liveNow(page);
+  let reads = 0;
+  for (const lg of ["basketball/nba", "hockey/nhl"]) {
+    await page.route(`https://site.api.espn.com/apis/site/v2/sports/${lg}/scoreboard*`, (route) => {
+      reads++;
+      return route.fulfill({ status: 503, body: "" });
+    });
+  }
+  const line = "Couldn't load NBA, NHL. Try again in a moment.";
+  await openChooser(page);
+  await page.locator('.tabs [data-lg="now"]').click();
+  await expect(chooserNote(page)).toHaveText(line);
+  await expect(page.locator("#tiles .game")).not.toHaveCount(0);
+  // Closed and opened inside the minute the list is kept: the names are kept with it
+  await page.locator("#close").click();
+  await page.locator("#favAdd").click();
+  await page.locator('.tabs [data-lg="now"]').click();
+  await expect(chooserNote(page)).toHaveText(line);
+  expect(reads).toBe(2);
+  // A league that loaded says nothing; one that didn't names itself
+  await page.locator('.tabs [data-lg="nfl"]').click();
+  await expect(page.locator("#tiles .game")).not.toHaveCount(0);
+  await expect(chooserNote(page)).toHaveCount(0);
+  await page.locator('.tabs [data-lg="more"]').click();
+  await page.locator("#tiles").getByRole("button", { name: /Hockey/ }).click();
+  await page.locator('#tiles [data-lg="nhl"]').click();
+  await expect(chooserNote(page)).toHaveText("Couldn't load NHL. Try again in a moment.");
+});

@@ -5527,12 +5527,16 @@ const homeColleges = (state) => {
     custom.oninput = () => pick(custom.value.slice(1).toLowerCase());
     sw.appendChild(custom);
     const many = el("p", "hint", "This row has more than one color. Saving it here gives it one.");
+    const long = el("p", "hint long", "Too long. Shorten it a little.");
+    long.setAttribute("role", "alert");
+    long.hidden = true;
+    text.oninput = () => { long.hidden = true; };
     const acts = el("div", "sbacts");
     const save = el("button", "btn", "Save");
     const clear = el("button", "btn", "Clear row");
     const cancel = el("button", "btn", "Cancel");
     acts.append(save, clear, cancel);
-    form.append(el("span", "sbnum", def.label), text, sw, many, acts);
+    form.append(el("span", "sbnum", def.label), text, long, sw, many, acts);
     row.appendChild(form);
     host.appendChild(row);
 
@@ -5560,12 +5564,17 @@ const homeColleges = (state) => {
       text.value = (segs || []).map((g) => g.t).join("");
       pick(segs ? segs[0].c : "ffffff");
       many.hidden = !segs || segs.length < 2;
+      long.hidden = true;
       head.hidden = true;
       form.hidden = false;
       text.focus();
     };
     // A save the panel never got leaves the editor open with what was typed.
+    // The panel answers 200 to a row over its 255 bytes and keeps the old one;
+    // an accented letter counts as two or three.
     const send = async (value) => {
+      long.hidden = new TextEncoder().encode(value).length <= 255;
+      if (!long.hidden) return text.focus();
       if (!(await post(e.id, "set", { value }))) return;
       raw = value;
       close();
@@ -5760,6 +5769,7 @@ const homeColleges = (state) => {
   const ESPN = "https://site.api.espn.com/apis/site/v2/sports/";
   let games = null;        // [{league, id, state, detail, away:{...}, home:{...}}]
   let gamesAt = 0;
+  let gamesFailed = [];    // the leagues ESPN gave no list for in that read
   const teamById = (lg, id) => TEAMS.find((t) => t[0] === lg && t[1] === id);
   // The day the panel reads (scan_day_shift in espn_parse.h) turns over at
   // 4 AM Eastern, so a late West Coast game stays on today's list.
@@ -5776,12 +5786,14 @@ const homeColleges = (state) => {
   const fetchGames = async () => {
     const urls = Object.keys(LEAGUES).filter((lg) => !LEAGUES[lg].golf)
       .map((lg) => [lg, `${ESPN}${LEAGUES[lg].path}/scoreboard?${LEAGUES[lg].scan}dates=${scanDate()}`]);
-    const out = [];
+    const out = [], failed = [];
     await Promise.all(urls.map(async ([lg, u]) => {
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), 6000);
       try {
-        const j = await (await fetch(u, { signal: ctl.signal })).json();
+        const r = await fetch(u, { signal: ctl.signal });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const j = await r.json();
         for (const ev of j.events || []) {
           const c = ev.competitions?.[0];
           if (!c) continue;
@@ -5796,14 +5808,23 @@ const homeColleges = (state) => {
           const state = type.state === "post" && type.completed === false ? "off" : type.state || "pre";
           out.push({ league: lg, id: ev.id, state, detail: type.shortDetail || "", away: side("away"), home: side("home"), date: ev.date });
         }
-      } catch (_) { /* one league failing should not hide the other */ }
+      } catch (_) { failed.push(lg); }  // one league failing should not hide the others
       clearTimeout(timer);
     }));
     const rank = { in: 0, pre: 1, post: 2, off: 3 };
     out.sort((a, b) => (rank[a.state] - rank[b.state]) || (a.date < b.date ? -1 : 1));
-    games = out;
+    gamesFailed = urls.map(([lg]) => lg).filter((lg) => failed.includes(lg));
+    games = failed.length < urls.length ? out : null;  // with nothing read, the next look asks again
     gamesAt = Date.now();
     return out;
+  };
+  // The browser reads this list, so the panel's own words for an ESPN outage
+  // don't fit. leagues: the ones the tab shows.
+  const gamesNote = (leagues) => {
+    const out = gamesFailed.filter((lg) => leagues.includes(lg));
+    if (!out.length) return null;
+    return el("div", "none", games ? `Couldn't load ${out.map((lg) => LEAGUES[lg].tab).join(", ")}. Try again in a moment.`
+      : "This device couldn't reach ESPN. Try again in a moment.");
   };
 
   const renderGames = async () => {
@@ -5819,8 +5840,10 @@ const homeColleges = (state) => {
     // The box says every team, so one that isn't playing today still turns up:
     // the other teams that match, from every league, under the games.
     const teams = q ? searchTeams(q).filter((t) => !shown.some((g) => g.league === t[0] && [g.away.id, g.home.id].includes(t[1]))) : [];
+    const note = gamesNote(Object.keys(LEAGUES));
+    if (note) tiles.appendChild(note);
     if (!shown.length && !teams.length) {
-      tiles.appendChild(el("div", "none", list.length ? "No game matches" : "No games today"));
+      if (list.length || !note) tiles.appendChild(el("div", "none", list.length ? "No game matches" : "No games today"));
       return;
     }
     let lastState = null;
@@ -5875,8 +5898,10 @@ const homeColleges = (state) => {
   };
   // Fold finals and postponed games shut so the team list stays near the top on a busy day
   const leagueGames = (slot, list) => {
+    const note = gamesNote([league]);
+    if (note) slot.appendChild(note);
     const mine = list.filter((g) => g.league === league);
-    if (!mine.length) return;
+    if (!mine.length && !note) return;
     for (const state of ["in", "pre", "post", "off"]) {
       const group = mine.filter((g) => g.state === state);
       if (!group.length) continue;

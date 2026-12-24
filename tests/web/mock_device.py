@@ -556,7 +556,10 @@ def entity_post(path, q):
         elif e["name"] == "Effect Palette" and was != q["option"]:
             STATE["fxlist"] = 0
     elif domain == "text":
-        e["state"] = e["value"] = q.get("value", "")[:e["max_length"]]
+        # ESPHome answers 200 and drops a value over max_length bytes (text_call.cpp).
+        if len(q.get("value", "").encode()) > e["max_length"]:
+            return False
+        e["state"] = e["value"] = q.get("value", "")
     elif domain == "button" and e["name"] == "Clear WizMote Pairing":
         WIZMOTE["mac"] = ""
         wizmote_status()
