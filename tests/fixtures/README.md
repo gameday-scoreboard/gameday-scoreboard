@@ -178,6 +178,9 @@ upcoming games:
 | `event_ligamx_final.json` | `soccer/mex.1` 401877051 LEO @ SAN, FT 1-2, an own goal and a red card (11/21, recorded 2026-12-24) |
 | `event_ligamx_live.json` | `soccer/mex.1` 401840944 TIJ @ CAZ, 52', 1-1, cut from the web.archive.org copy of `.../soccer/mex.1/scoreboard` taken 2026-04-19 00:17 UTC, while it was played |
 | `event_laliga_live.json` | `soccer/esp.1` 748396 SEV @ BET, 84', 2-1, cut from the web.archive.org copy of `.../soccer/esp.1/scoreboard` taken 2026-03-01 19:18 UTC, while it was played |
+| `event_seriea_live.json` | `soccer/ita.1` 737067 PAR @ TOR, 36', 1-1, cut from the web.archive.org copy of `.../soccer/ita.1/scoreboard` taken 2026-03-13 20:23 UTC, while it was played |
+| `event_bundesliga_live.json` | `soccer/ger.1` 746930 RBL @ HSV, 45'+3', 1-1, cut from the web.archive.org copy of `.../soccer/ger.1/scoreboard` taken 2026-03-01 19:18 UTC, while it was played |
+| `event_ligue1_live.json` | `soccer/fra.1` 746656 REN @ BRE, 90'+1', 3-4, cut from the web.archive.org copy of `.../soccer/fra.1/scoreboard` taken 2026-04-04 18:55 UTC, while it was played |
 | `event_ligamx_leg1.json` | `soccer/mex.1` 401938871 GDL @ CAZ, the first leg of the 2026 Apertura final, FT 2-1 (12/10, recorded 2026-12-24) |
 | `event_ligamx_leg2_pens.json` | `soccer/mex.1` 401938872 CAZ @ GDL, the second leg: GDL 2-1 after extra time, 3-3 over both, CAZ win 5-4 on penalties. ESPN gives the total in `aggregateScore` (12/13, recorded 2026-12-24) |
 | `event_ligamx_leg2_level.json` | `soccer/mex.1` 401931987 MTY @ GDL, a semifinal's second leg, FT 1-1 and 1-1 over both. GDL, the better seed, went on; ESPN names no winner (12/6, recorded 2026-12-24) |

@@ -94,7 +94,7 @@ static const std::vector<Case> kCases = {
      131, "B04 4 SGE 1",
      "Full time | Goals B04 11' Moreira, 83' Schick (P), 88' Moreira, 90'+2' Tella; SGE 90' Pimpong | "
      "Red cards SGE 1 | W-D-L B04 10-1-3, SGE 5-5-4",
-     0, ""},
+     127, "HSV 1 RBL 1 45'+3'"},
 #endif
 #if LEAGUE_SERIEA()
     {League::SERIEA, 18, "seriea", "soccer/ita.1", "Serie A", 20, kUefa,
@@ -103,7 +103,7 @@ static const std::vector<Case> kCases = {
      107, "BOL 3 FIO 1",
      "Full time | Goals BOL 51' Darmian, 66' Piccoli (P), 87' Odgaard; FIO 12' Pellegrino | Red cards FIO 1 | "
      "W-D-L BOL 7-4-5, FIO 3-3-10",
-     0, ""},
+     239, "TOR 1 PAR 1 36'"},
 #endif
 #if LEAGUE_LIGUE1()
     {League::LIGUE1, 19, "ligue1", "soccer/fra.1", "Ligue 1", 18, kUefa,
@@ -111,14 +111,15 @@ static const std::vector<Case> kCases = {
      179, "TOU STR",
      273, "LOR 2 LILL 0",
      "Full time | Goals LOR 84' Mbamba, 90' Bernardeau (P) | Red cards LILL 1 | W-D-L LOR 6-4-4, LILL 6-4-4",
-     0, ""},
+     169, "REN 4 BRE 3 90'+1'"},
 #endif
 #if LEAGUE_LIGAMX()
     {League::LIGAMX, 20, "ligamx", "soccer/mex.1", "Liga MX", 18, "concacaf.champions",
      227, "Liga MX: América", "team_ligamx_ame.json", "401876904", "2026-11-08T03:10Z",
      15720, "ASL JUA",
      228, "LEO 2 SAN 1",
-     "Full time | Goals LEO 90' Diaz; SAN 50' Sordo | Red cards SAN 1 | W-D-L LEO 7-5-5, SAN 8-1-8",
+     "Full time | Goals LEO 37' Echeverria (OG), 90' Diaz; SAN 50' Sordo | Red cards SAN 1 | "
+     "W-D-L LEO 7-5-5, SAN 8-1-8",
      218, "CAZ 1 TIJ 1 52'"},
 #endif
 };
@@ -299,7 +300,8 @@ static void test_second_leg_final() {
   CHECK_EQ(decide_splash(before, after, true).text, std::string("ATM WINS!"));
   CHECK(celeb_team_won(after));
   CHECK_EQ(celeb_final_line(after, true), std::string("AGG 4-3"));
-  CHECK_EQ(status_text(after, TickerOptions(), "").substr(0, 38), std::string("Full time | ATM win 4-3 on aggregate |"));
+  CHECK_EQ(status_text(after, TickerOptions(), "").substr(0, 38),
+           std::string("Full time | ATM win 4-3 on aggregate |"));
   CHECK_EQ(final_event(before, after).result, std::string("win"));
   CHECK_EQ(final_event(before, after).winner, std::string("ATM"));
 }
