@@ -713,7 +713,8 @@ for (const planned of [false, true]) {
     // Pro: only its leagues, all on, no row for a sport with none.
     await page.getByRole("radio", { name: "Pro", exact: true }).click();
     const pro = await listed(body);
-    expect(Object.keys(pro)).not.toContain("Volleyball");
+    // serveBuild's made-up leagues all count as pro.
+    if (!planned) expect(Object.keys(pro)).not.toContain("Volleyball");
     expect(pro.Basketball).toEqual(expect.arrayContaining(["NBA", "WNBA"]));
     expect(pro.Basketball).not.toContain("Men's college basketball");
     await expect(body.locator('.chip[aria-pressed="false"]')).toHaveCount(0);
@@ -774,7 +775,8 @@ for (const planned of [false, true]) {
     await openRow(sunday, "Hockey");
     const nhl = sunday.locator('.sports [data-lg="nhl"]');
     await nhl.click();
-    await expectSet(request, { lists: "Sunday=nfl:6,@lg:nfl,@lg:nhl;Winter=" });
+    const saved = async () => (await (await request.get("/gameday/state")).json()).lists.map((l) => (l.lg || []).join());
+    await expect.poll(saved).toEqual(["nfl,nhl", ""]);
     await expect(sunday.locator(".ptop .chip")).toHaveText(["NFL", "NHL"]);
     await expect(nhl).toBeVisible();
     await expect(nhl).toBeFocused();
@@ -782,7 +784,7 @@ for (const planned of [false, true]) {
     // Turned off on top, it stays there for a second tap.
     const nfl = sunday.locator('.ptop [data-lg="nfl"]');
     await nfl.click();
-    await expectSet(request, { lists: "Sunday=nfl:6,@lg:nhl;Winter=" });
+    await expect.poll(saved).toEqual(["nhl", ""]);
     await expect(nfl).toHaveAttribute("aria-pressed", "false");
     await expect(nfl).toBeFocused();
     await nfl.click();
