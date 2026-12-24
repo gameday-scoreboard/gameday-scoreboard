@@ -33,7 +33,7 @@ The components in `components/` are:
 
 ## Install ESPHome
 
-Use the ESPHome version CI builds with. It's `ESPHOME_VERSION` at the top of `.github/workflows/build.yml`, 2026.12.2 on the `dev` branch. It needs Python 3.12 or newer. The Python that comes with macOS is older, so on a Mac install one from [python.org](https://www.python.org/downloads/) or with Homebrew first.
+Use the ESPHome version CI builds with. It's `ESPHOME_VERSION` at the top of `.github/workflows/build.yml`, 2026.12.2 on the `dev` branch. It needs Python 3.12 or newer. The Python that comes with macOS is older, so on a Mac install one from [python.org](https://www.python.org/downloads/) or with Homebrew first, then open a new Terminal window. Debian and Ubuntu also need the `python3-venv` package.
 
 Install ESPHome in a Python virtual environment. On macOS or Linux, check the version, then make the environment and turn it on:
 
@@ -61,6 +61,12 @@ py -m venv esphome-venv
 
 ```powershell
 esphome-venv\Scripts\activate
+```
+
+If PowerShell says that running scripts is disabled, run this in the same window and activate it again:
+
+```powershell
+Set-ExecutionPolicy -Scope Process RemoteSigned
 ```
 
 With the environment on, `python` and `pip` are its own on every system.
