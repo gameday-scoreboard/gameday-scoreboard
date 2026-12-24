@@ -45,6 +45,8 @@ A favorite's game takes the panel, or locks on, from a set time before kickoff u
 | **After the final** | How long the final stays up before the cards come back, 30 seconds to 60 minutes. | 30 seconds |
 | **Two games at once** | **Stick with the higher team** shows the favorite higher in your list. **Alternate** switches between the games every **Switch every**, from 5 seconds to 30 minutes. | Alternate on a new panel |
 
+With **Stick with the higher team**, a start held up by weather doesn't keep the panel on a countdown: 15 minutes past the set time, another favorite's game that's on takes over until the delayed one starts. If ESPN posts a new start time, the delayed game takes the panel back its **Take over** minutes before that.
+
 The time for **Alternate** is the same setting as **Switch every** in Live games, so changing one changes the other.
 
 **When two favorites play each other.** They share one spot. The higher one in your list is on the left for the whole game, unless you pick the other with its remote button or play a playlist that has only the other. A score or a win by either one gets the full celebration, once, with **Opponent scores too** on or off. The left one's says "TOUCHDOWN!" and the other's has its name, like "PHI TOUCHDOWN".

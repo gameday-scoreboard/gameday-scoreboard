@@ -396,7 +396,7 @@ const homeColleges = (state) => {
             <option value="off">Off</option><option value="split">Split the games</option><option value="same">Same games</option>
           </select></div>
           <div id="teamOn" hidden>
-            <p class="hint" id="teamNone">No other panel heard yet. Turn Team up on there too. If it is on, the Wi-Fi may be keeping them apart.</p>
+            <p class="hint" id="teamNone">No other panel heard yet. Turn Team up on there too, with the same Team word or none. If they match, the Wi-Fi may be keeping them apart.</p>
             <div id="teamList" aria-live="off"></div>
             <label class="fl" for="teamWord">Team word<small>Optional, for Wi-Fi you share with neighbors or other bars. Only panels with the same word team up.</small></label>
             <div id="teamWordNew">
@@ -1069,15 +1069,28 @@ const homeColleges = (state) => {
   // settings posts queued behind it all wait on the answer. read(r) runs
   // inside the limit, for an answer whose body is read too.
   const ANSWER_MS = 8000;
-  const fetchIn = async (url, init, read = (r) => r) => {
+  const fetchIn = async (url, init, read = (r) => r, ms = ANSWER_MS) => {
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), ANSWER_MS);
+    const timer = setTimeout(() => ctl.abort(), ms);
     try {
-      return await read(await fetch(url, Object.assign({}, init, { signal: ctl.signal })));
+      const got = await read(await fetch(url, Object.assign({}, init, { signal: ctl.signal })));
+      // An answer the limit cut off partway is no answer, whatever read made of it.
+      if (ctl.signal.aborted) throw new DOMException("no answer", "AbortError");
+      return got;
     } finally {
       clearTimeout(timer);
     }
   };
+  // A post that takes the panel longer gets 30 seconds, and one with a file a
+  // second more for each 8 KB: a panel on good Wi-Fi takes a 1 MB GIF at
+  // about 50 KB a second, so weak Wi-Fi has room to finish.
+  const SLOW_MS = 30000;
+  const sendMs = (bytes) => SLOW_MS + bytes / 8;
+  // For fetchIn's read: the answer with its JSON, {} when it has none.
+  const withJson = async (r) => ({ ok: r.ok, status: r.status, j: await r.json().catch(() => ({})) });
+  // The panel takes one request at a time, so one the page gave up on may
+  // still go through: the owner looks before doing it again.
+  const LATE = "The panel didn't answer. Check the list before you try again.";
   const whyNot = (e) => (e.name === "AbortError" ? "no answer" : e.message || "network");
   const post = async (id, action, params, attempt = 0) => {
     const e = ents[id] || { id };
@@ -1384,9 +1397,9 @@ const homeColleges = (state) => {
   const pause = (ms) => new Promise((res) => setTimeout(res, ms));
   // The panel's state now, null if it doesn't answer or has just started. It
   // answers a save before its main loop applies it, so a read waits APPLY_MS
-  // after one, and for SLOW_MS a read that still has the list from before the
+  // after one, and for APPLY_MAX_MS a read that still has the list from before the
   // last tap is taken again: made from that, this tap would undo it.
-  const SLOW_MS = 6000;
+  const APPLY_MAX_MS = 6000;
   const panelNow = async (attempt = 0) => {
     const wait = savedAt + APPLY_MS - Date.now();
     if (wait > 0) await pause(wait);
@@ -1396,7 +1409,7 @@ const homeColleges = (state) => {
     // Later than fetchIn waits: the phone slept on this answer, so it's old.
     if (doc && Date.now() - asked > ANSWER_MS + 1000) return panelNow(attempt);
     if (doc && doc.mode !== undefined) {
-      if (!lastWhole || Date.now() - savedAt > SLOW_MS || !same(lastWhole.k, doc[lastWhole.k], lastWhole.was)) return doc;
+      if (!lastWhole || Date.now() - savedAt > APPLY_MAX_MS || !same(lastWhole.k, doc[lastWhole.k], lastWhole.was)) return doc;
       await pause(APPLY_MS);
       return panelNow(attempt);
     }
@@ -2342,17 +2355,59 @@ const homeColleges = (state) => {
     sw.setAttribute("role", "switch");
     sw.onclick = () => toggleCard(sw.closest(".cardsw").dataset.card);
   });
+  // ---- boxes with text to save ----------------------------------------------
+  // The one rule for the text boxes a redraw fills in: a box follows the panel
+  // until someone types in it. What they typed then stays, with the focus or
+  // without, until it is saved or is what the panel has. An emptied box stays
+  // empty the same way, as empty is a value to save too; one where it isn't
+  // (needed) goes back to the panel's.
+  const boxHad = new WeakMap();     // box -> the panel's text for it, at the last redraw or save
+  const boxSaving = new WeakMap();  // box -> its saves the panel hasn't answered
+  const boxUnsent = new WeakMap();  // box -> the text of a save that failed
+  const setBox = (box, v) => {
+    box.value = v;
+    boxHad.set(box, box.value);  // as the box has it: it can change line ends
+  };
+  const fillBox = (box, v, needed) => {
+    if (document.activeElement === box || boxSaving.get(box)) return;
+    const had = boxHad.get(box) || "", now = box.value.trim();
+    const typed = box.value !== had && (box.value || !needed);
+    // The panel drops spaces at the ends, so text that differs from it only
+    // there follows it. The space itself stays until the panel's text changes,
+    // as someone may come back to type on.
+    if (!typed || (now === had.trim() && now !== v.trim())) setBox(box, v);
+    else boxHad.set(box, v);  // so text typed back to an older one stays too
+  };
+  // Posts the boxes' settings. No redraw touches a box until the panel has
+  // answered: the page shows the new value before that, and a save the panel
+  // never got has to leave what was typed.
+  const saveBoxes = async (boxes, params) => {
+    const sent = boxes.map((b) => b.value);
+    boxes.forEach((b) => { boxSaving.set(b, (boxSaving.get(b) || 0) + 1); boxUnsent.delete(b); });
+    const ok = await setGD(params);
+    boxes.forEach((b, i) => {
+      boxSaving.set(b, boxSaving.get(b) - 1);
+      if (!ok) boxUnsent.set(b, sent[i]);
+      else if (b.value === sent[i]) boxHad.set(b, sent[i]);  // not typed in since
+    });
+    return ok;
+  };
+  // A box without a Save button saves on its change event. After a failed save
+  // the text hasn't changed again, so Enter sends it.
+  const enterResends = (box) => box.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && boxUnsent.get(box) === box.value) box.onchange();
+  });
   // The custom countdown: the name and the day post on their own, as they change.
   const cdName = $("#cdname");
   const cdDate = $("#cddate");
-  cdName.onchange = () => setGD({ cdname: cdName.value.trim() });
+  cdName.onchange = () => saveBoxes([cdName], { cdname: cdName.value.trim() });
+  enterResends(cdName);
   cdDate.onchange = () => setGD({ cddate: cdDate.value || "none" });
-  $("#cdClear").onclick = () => setGD({ cdname: "", cddate: "none" });
+  $("#cdClear").onclick = () => { setBox(cdName, ""); setGD({ cdname: "", cddate: "none" }); };
   // The weather card's town: Look up (or Enter) posts it; the same town again
   // retries a lookup that found nothing.
   const town = $("#town");
-  const townSeen = { town: null };
-  const postTown = () => saveBoxes(townSeen, { town: town.value.trim() });
+  const postTown = () => saveBoxes([town], { town: town.value.trim() });
   $("#townGo").onclick = postTown;
   town.onkeydown = (e) => { if (e.key === "Enter") postTown(); };
   // Degrees: auto follows the town's country, else the time zone.
@@ -2368,7 +2423,7 @@ const homeColleges = (state) => {
   const renderWeather = () => {
     $("#wxBox").hidden = S.town === undefined;  // firmware from before the card
     if (S.town === undefined) return;
-    fillField(town, "town", townSeen);
+    fillBox(town, S.town || "");
     // Older firmware has Fahrenheit only.
     $("#wxUnitRow").hidden = S.wxunit === undefined;
     if (S.wxunit !== undefined && document.activeElement !== wxUnit) {
@@ -2413,7 +2468,6 @@ const homeColleges = (state) => {
   const flRad = $("#flRad");
   const flLook = $("#flLook");
   const flRx = $("#flRx");
-  const rxSeen = { flrx: null };
   const flKey = $("#flKey");
   let flUnit = "";
   // A receiver address or key the panel takes: printable, no spaces, 63 at most.
@@ -2423,11 +2477,11 @@ const homeColleges = (state) => {
   const postRx = () => {
     const v = flRx.value.trim();
     if (!flTextOk(v)) return toast("The receiver address can't have spaces.");
-    saveBoxes(rxSeen, { flrx: v });
+    saveBoxes([flRx], { flrx: v });
   };
   $("#flRxSave").onclick = postRx;
   flRx.onkeydown = (e) => { if (e.key === "Enter") postRx(); };
-  $("#flRxClear").onclick = () => { flRx.value = ""; setGD({ flrx: "" }); };
+  $("#flRxClear").onclick = () => { setBox(flRx, ""); setGD({ flrx: "" }); };
   // The key goes to the panel and nowhere else: the box empties once it is
   // sent, and the state only ever says whether one is set.
   const postKey = () => {
@@ -2591,24 +2645,21 @@ const homeColleges = (state) => {
   let townSaidYes = "";      // the guess said yes to, until the state stops asking
   const ptTown = $("#ptTown");
   // A phone's keyboard closing takes the focus away before Show weather is
-  // tapped; what was typed stays through the state reads until then.
+  // tapped; the box stays open through the state reads until then.
   ptTown.oninput = () => { townEdit = true; };
   const postPageTown = async () => {
     const v = ptTown.value.trim();
     if (!v) return ptTown.focus();
     townEdit = false;
     // A town the panel never got opens the box again with what was typed.
-    if (!(await setGD({ town: v }))) {
-      townEdit = true;
-      ptTown.value = v;
-    }
+    if (!(await saveBoxes([ptTown], { town: v }))) townEdit = true;
     renderPageSetup();
   };
   $("#ptGo").onclick = postPageTown;
   ptTown.onkeydown = (e) => { if (e.key === "Enter") postPageTown(); };
   const openTownBox = () => {
     townEdit = true;
-    ptTown.value = S.town || "";
+    setBox(ptTown, S.town || "");
     renderPageSetup();
     ptTown.focus();
     ptTown.select();
@@ -2690,7 +2741,7 @@ const homeColleges = (state) => {
       $("#ptAsk small").textContent = notFound
         ? `No place found for "${S.town}". Try the town and state, or a ZIP code.`
         : "A ZIP code is enough. Weather, Flights and your home teams all use it.";
-      if (!townEdit && document.activeElement !== ptTown) ptTown.value = notFound ? S.town : "";
+      fillBox(ptTown, S.town || "", true);
     } else if (guess) {
       $("#ptGuess b").textContent = "Is this your town? " + (w.place || S.town);
     } else {
@@ -2757,7 +2808,7 @@ const homeColleges = (state) => {
     }
     if (document.activeElement !== flRad) flRad.value = String(S.flrad);
     if (document.activeElement !== flLook) flLook.value = String(S.fllook || 0);
-    fillField(flRx, "flrx", rxSeen);
+    fillBox(flRx, S.flrx || "");
     $("#flRxClear").hidden = !S.flrx;
     $("#flKeyNew").hidden = !!S.flkey_set;
     $("#flKeySet").hidden = !S.flkey_set;
@@ -4092,7 +4143,7 @@ const homeColleges = (state) => {
     $("#glRow").hidden = S.gameleaders === undefined;  // firmware from before the card
     $("#top25Row").hidden = S.top25 === undefined;
     $("#newsRow").hidden = S.news === undefined;  // and before the news card
-    if (document.activeElement !== cdName) cdName.value = S.cdname || "";
+    fillBox(cdName, S.cdname || "");
     if (document.activeElement !== cdDate) cdDate.value = S.cddate || "";
     $("#cdClear").hidden = !S.cdname && !S.cddate;
     renderWeather();
@@ -4186,41 +4237,25 @@ const homeColleges = (state) => {
   const nightHolding = () => !!S && (S.night_now === "dim" || S.night_now === "off");
 
   // ---- message: the banner and the message card ---------------------------------
-  // The boxes take the panel's text when it changes there, never while
-  // someone is typing in them.
-  const msgSeen = { msg: null, msgurl: null, msgevery: null };
-  // Save: no redraw touches the boxes until the panel has answered, and what
-  // it has then counts as seen. So a save it never got leaves what was typed,
-  // to send again.
-  const saveBoxes = async (seen, params) => {
-    seen.saving = (seen.saving || 0) + 1;
-    const ok = await setGD(params);
-    seen.saving--;
-    for (const k of Object.keys(params)) seen[k] = boxText(k);
-    return ok;
-  };
-  const boxText = (key) => String(S[key] || (key === "msgevery" ? 0 : ""));
-  const fillField = (input, key, seen = msgSeen) => {
-    const v = boxText(key);
-    if (v === seen[key] || seen.saving || document.activeElement === input) return;
-    seen[key] = v;
-    // Home Assistant or a backup can set minutes the list doesn't offer
-    // (3, 7): shown as their own choice, in order, not as a blank.
-    if (input.tagName === "SELECT" && !Array.from(input.options).some((o) => o.value === v)) {
-      const o = el("option", null, "Every " + v + " minutes");
-      o.value = v;
-      input.insertBefore(o, Array.from(input.options).find((x) => Number(x.value) > Number(v)) || null);
-    }
-    input.value = v;
-  };
+  // How often is saved with the text, so it waits for Save as the text does.
+  setBox($("#msgEvery"), $("#msgEvery").value);
   const renderMsg = () => {
     // Older firmware has no message card.
     $("#msgCard").hidden = $("#sayCard").hidden = S.msg === undefined;
     if (S.msg === undefined) return;
-    fillField($("#msgText"), "msg");
+    fillBox($("#msgText"), S.msg || "");
     showLeft($("#msgText"), $("#msgLeft"));
-    fillField($("#msgUrl"), "msgurl");
-    fillField($("#msgEvery"), "msgevery");
+    fillBox($("#msgUrl"), S.msgurl || "");
+    const every = $("#msgEvery");
+    const now = String(S.msgevery || 0);
+    // Home Assistant or a backup can set minutes the list doesn't offer
+    // (3, 7): shown as their own choice, in order, not as a blank.
+    if (!Array.from(every.options).some((o) => o.value === now)) {
+      const o = el("option", null, "Every " + now + " minutes");
+      o.value = now;
+      every.insertBefore(o, Array.from(every.options).find((x) => Number(x.value) > Number(now)) || null);
+    }
+    fillBox(every, now);
     const read = S.msgread;
     const line = $("#msgRead");
     line.hidden = !S.msgurl;
@@ -4281,13 +4316,13 @@ const homeColleges = (state) => {
     const no = cantKeep(msg);
     if (no) return toast(no);
     $("#msgUrl").value = url;
-    saveBoxes(msgSeen, { msg, msgurl: url, msgevery: $("#msgEvery").value })
+    saveBoxes([$("#msgText"), $("#msgUrl"), $("#msgEvery")], { msg, msgurl: url, msgevery: $("#msgEvery").value })
       .then((ok) => { if (ok) toast(url || msg.trim() ? "Message card saved" : "Message card off"); });
   };
   $("#msgClear").onclick = () => {
-    $("#msgText").value = "";
-    $("#msgUrl").value = "";
-    msgSeen.msg = msgSeen.msgurl = msgSeen.msgevery = null;
+    setBox($("#msgText"), "");
+    setBox($("#msgUrl"), "");
+    setBox($("#msgEvery"), String(S.msgevery || 0));
     setGD({ msg: "", msgurl: "" }).then((ok) => { if (ok) toast("Message card off"); });
   };
 
@@ -4443,10 +4478,12 @@ const homeColleges = (state) => {
       del.onclick = async () => {
         if (!confirm("Delete this picture from the panel?")) return;
         try {
-          const r = await fetch("/gameday/picture?delete=" + p.s, { method: "POST" });
-          if (!r.ok) throw new Error();
+          const r = await fetchIn("/gameday/picture?delete=" + p.s, { method: "POST" });
+          // 404: an earlier try already took it off.
+          if (!r.ok && r.status !== 404) { toast("Not deleted. Try again."); return; }
         } catch (_) {
-          toast("Device did not respond. Try again.");
+          toast(LATE);
+          scheduleState(0);
           return;
         }
         toast("Picture deleted");
@@ -4502,16 +4539,15 @@ const homeColleges = (state) => {
     }
     if (body.size > PIC_MAX) { picNote("That file is " + Math.round(body.size / 1024) + " KB. A picture can be up to 64 KB."); return; }
     picNote("Sending...");
-    let r, j;
+    let r;
     try {
-      r = await fetch("/gameday/picture", { method: "POST", headers: { "Content-Type": body.type || "application/octet-stream" }, body });
-      j = await r.json().catch(() => ({}));
+      r = await fetchIn("/gameday/picture", { method: "POST", headers: { "Content-Type": body.type || "application/octet-stream" }, body }, withJson, sendMs(body.size));
     } catch (_) {
-      picNote("");
-      toast("Device did not respond. Try again.");
+      picNote(LATE);
+      scheduleState(0);
       return;
     }
-    if (!r.ok) { picNote("Not added: " + (j.error || "the panel answered " + r.status + ".")); return; }
+    if (!r.ok) { picNote("Not added: " + (r.j.error || "the panel answered " + r.status + ".")); return; }
     picAddedNote();
     scheduleState(APPLY_MS + 100);
   };
@@ -4547,12 +4583,13 @@ const homeColleges = (state) => {
   const LIB_STALE = "The panel didn't answer, so this list may be out of date. Try again in a minute.";
   // A POST to the library: the panel's answer, or {error} for the owner.
   const libPost = async (query, body) => {
+    // 25 pictures can go in one delete, so it gets longer than a tap does.
+    const ms = body ? sendMs(body.size) : query.startsWith("delete=") ? SLOW_MS : ANSWER_MS;
     try {
-      const r = await fetch("/gameday/library?" + query, body ? { method: "POST", headers: { "Content-Type": body.type }, body } : { method: "POST" });
-      const j = await r.json().catch(() => ({}));
-      return r.ok ? j : { error: j.error || "The panel answered " + r.status + "." };
+      const r = await fetchIn("/gameday/library?" + query, body ? { method: "POST", headers: { "Content-Type": body.type }, body } : { method: "POST" }, withJson, ms);
+      return r.ok ? r.j : { error: r.j.error || "The panel answered " + r.status + "." };
     } catch (_) {
-      return { error: "Device did not respond. Try again." };
+      return { error: "Device did not respond. Try again.", late: true };
     }
   };
   // tries: how many more times to ask when the panel doesn't answer.
@@ -4565,7 +4602,7 @@ const homeColleges = (state) => {
     } catch (_) {
       if (tries > 0) { setTimeout(() => libLoad(tries - 1), 5000); return; }
       // The tiles on the page may be ones just deleted: say so.
-      if (L) { libNote(LIB_STALE); libRender(); }
+      if (L) { if ($("#libNote").textContent !== LATE) libNote(LIB_STALE); libRender(); }
       return;
     }
     if ($("#libNote").textContent === LIB_STALE) libNote("");
@@ -4745,10 +4782,10 @@ const homeColleges = (state) => {
     q("del").onclick = async () => {
       if (!confirm("Delete " + it.n + " from the panel?")) return;
       const j = await libPost("delete=" + id);
-      if (j.error) { toast(j.error); return; }
-      toast("Deleted");
+      if (j.error && !j.late) { toast(j.error); return; }
+      toast(j.late ? LATE : "Deleted");
       close();
-      libLoad();
+      libLoad(j.late ? 2 : 0);
     };
     sync();
     q("x").focus();
@@ -4760,7 +4797,8 @@ const homeColleges = (state) => {
   // clip opens the clip sheet, which makes it a GIF.
   const libAdd = async (f) => {
     const [maxW, maxH] = libFit();
-    const name = f.name.replace(/\.[^.]*$/, "").slice(0, 31) || "Picture";
+    // Cut by whole characters: half an emoji can't go in an address.
+    const name = [...f.name.replace(/\.[^.]*$/, "")].slice(0, 31).join("") || "Picture";
     // A dropped file can come with no type (a .mov or .mkv on some computers); its ending says.
     if (/^video\//.test(f.type) || (!f.type && /\.(mp4|m4v|mov|webm|mkv|avi|3gp)$/i.test(f.name))) { libNote(""); clipSheet(f, name); return; }
     let body = f;
@@ -4791,6 +4829,7 @@ const homeColleges = (state) => {
   const libSend = async (name, body, note = libNote) => {
     note("Sending...");
     const j = await libPost(qs({ name }), body);
+    if (j.late) { note(LATE); libLoad(2); return false; }
     if (j.error) { note("Not added: " + j.error); return false; }
     note("");
     // S is null until the panel's state first reads.
@@ -5074,16 +5113,12 @@ const homeColleges = (state) => {
   const libRead = libLoad(2);
 
   // ---- game events: the heads-up and the webhook ---------------------------------
-  const evSeen = { hook: null, pregame: null };
+  const evSeen = { pregame: null };
   const renderEvents = () => {
     // Older firmware sends no events of its own.
     $("#evCard").hidden = S.pregame === undefined;
     if (S.pregame === undefined) return;
-    const hook = boxText("hook");
-    if (hook !== evSeen.hook && !evSeen.saving && document.activeElement !== $("#evHook")) {
-      evSeen.hook = hook;
-      $("#evHook").value = hook;
-    }
+    fillBox($("#evHook"), S.hook || "");
     const sel = $("#evPregame");
     const pre = String(S.pregame);
     if (pre !== evSeen.pregame && document.activeElement !== sel) {
@@ -5112,7 +5147,7 @@ const homeColleges = (state) => {
     if (url && !/^http:\/\/[^\s/?#]+\S*$/.test(url)) return toast(/^https:/.test(url) ? "Use plain http://, the panel posts on your home network" : "The address starts with http://");
     if (!asciiUrl(url)) return toast(ASCII_URL);
     $("#evHook").value = url;
-    saveBoxes(evSeen, { hook: url }).then((ok) => { if (ok) toast(url ? "Events go to that address too" : "Webhook off"); });
+    saveBoxes([$("#evHook")], { hook: url }).then((ok) => { if (ok) toast(url ? "Events go to that address too" : "Webhook off"); });
   };
   $("#evTest").onclick = () => {
     const hook = S.hook;
@@ -5121,7 +5156,6 @@ const homeColleges = (state) => {
 
   // ---- nickname: the header, the tab title and the box ---------------------------
   let pingTitle = "";  // the device's own name, from the event stream
-  let nickSeen = null;
   // ESPHome's own page script names the tab after the device on each of its
   // pings; while there is a nickname the tab keeps it.
   let nickTitle = "";
@@ -5136,10 +5170,7 @@ const homeColleges = (state) => {
     if (document.title !== title) document.title = title;
     // Older firmware has no nickname.
     $("#nickRow").hidden = !S || S.nick === undefined;
-    const input = $("#nick");
-    if (nick === nickSeen || document.activeElement === input) return;
-    nickSeen = nick;
-    input.value = nick;
+    fillBox($("#nick"), nick);
   };
   // The panel keeps kNickMax bytes (message.h) and cuts a longer name at a
   // letter's edge; the boxes cut it the same way as it's typed, so what
@@ -5166,9 +5197,9 @@ const homeColleges = (state) => {
   $("#nick").onchange = () => {
     const nick = nickClean($("#nick").value);
     $("#nick").value = nick;
-    nickSeen = null;
-    setGD({ nick }).then((ok) => { if (ok) toast(nick ? "Nickname saved" : "Nickname cleared"); });
+    saveBoxes([$("#nick")], { nick }).then((ok) => { if (ok) toast(nick ? "Nickname saved" : "Nickname cleared"); });
   };
+  enterResends($("#nick"));
 
   // ---- panel picker ------------------------------------------------------------
   // Picking a layout restarts the device; the page waits it out.
@@ -5315,14 +5346,14 @@ const homeColleges = (state) => {
     // only on a panel of two rows, the one place the page shows it.
     const own = other ? ", and so do this panel's " + ((S.rows || 1) > 1 ? "nickname, panel size and Serpentine" : "nickname and panel size") : "";
     if (!confirm("Replace this panel's settings with " + f.name + from + "? Wi-Fi networks and the WiZmote pairing stay as they are" + own + ".")) return;
-    let r, j;
+    let r;
     try {
-      r = await fetch("/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body });
-      j = await r.json().catch(() => ({}));
+      r = await fetchIn("/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body }, withJson, sendMs(body.length));
     } catch (_) {
       toast("Device did not respond. Try again.");
       return;
     }
+    const j = r.j;
     if (!r.ok) { backupNote("Not restored: " + (j.error || "the panel answered " + r.status + ".") + " Nothing was changed."); return; }
     const left = (j.skipped || []).join(", ");
     const kept = (j.kept || []).map((k) => ({ nick: "nickname", panels: "panel size", serpentine: "Serpentine setting" })[k] || k).join(" and ");
@@ -6832,8 +6863,8 @@ const homeColleges = (state) => {
         if (!confirm(ask)) return;
         b.disabled = true;
         try {
-          const r = await fetch("/gameday/wifi?forget=" + encodeURIComponent(n.ssid), { method: "POST" });
-          const j = r.ok ? await r.json().catch(() => ({})) : null;
+          const r = await fetchIn("/gameday/wifi?forget=" + encodeURIComponent(n.ssid), { method: "POST" }, withJson);
+          const j = r.ok ? r.j : null;
           if (!j) toast("Could not forget " + n.ssid);
           else if (j.moving) {
             toast("Forgot " + n.ssid + ". Moving to " + (others.length > 1 ? "the next saved network" : next) + " now");
@@ -6843,7 +6874,10 @@ const homeColleges = (state) => {
           else if (n.connected && !others.length) toast("Forgot " + n.ssid + ". It's the only saved network, so the panel stays on it");
           else toast("Forgot " + n.ssid);
         } catch (_) {
-          toast("Could not forget " + n.ssid);
+          toast(LATE);
+          b.disabled = false;
+          followMove();
+          return;
         }
         loadNetworks();
       };
@@ -6934,12 +6968,15 @@ const homeColleges = (state) => {
     const name = netNameValue();
     document.querySelectorAll("#netNearby .netpick").forEach((b) => setOn(b, b.dataset.ssid === name, "aria-pressed"));
   };
+  const othersNear = (j) => {
+    const on = ((j && j.networks) || []).find((n) => n.connected);
+    return ((j && j.nearby) || []).filter((n) => !on || n.ssid !== on.ssid);
+  };
   const renderNearby = (j) => {
     const box = $("#netNearby");
     box.innerHTML = "";
-    const on = ((j && j.networks) || []).find((n) => n.connected);
     const saved = new Set(((j && j.networks) || []).map((n) => n.ssid));
-    const list = ((j && j.nearby) || []).filter((n) => !on || n.ssid !== on.ssid);
+    const list = othersNear(j);
     if (!list.length) return scanMsg("The panel can't see another 2.4 GHz network. Type its name below, or move closer and look again.");
     scanMsg("");
     list.forEach((n) => {
@@ -6968,9 +7005,12 @@ const homeColleges = (state) => {
     const again = $("#netRescan");
     again.disabled = true;
     scanMsg("Looking for networks…");
+    let asked = true;
     try {
-      await fetch("/gameday/wifi?scan=1", { method: "POST" });
-    } catch (_) {}
+      asked = (await fetchIn("/gameday/wifi?scan=1", { method: "POST" })).ok;
+    } catch (_) {
+      asked = false;
+    }
     let j = null;
     for (let i = 0; i < 8; i++) {
       await nap(1500);
@@ -6985,8 +7025,8 @@ const homeColleges = (state) => {
     }
     if (run !== scanRun) return;
     again.disabled = false;
-    if (!j) return scanMsg("The panel didn't answer. Type the network's name below, or look again.");
-    renderNetworks(j);
+    if (j) renderNetworks(j);
+    if (!j || (!asked && !othersNear(j).length)) return scanMsg("The panel didn't answer. Type the network's name below, or look again.");
     renderNearby(j);
   };
   const openNetForm = (open) => {
@@ -7013,10 +7053,16 @@ const homeColleges = (state) => {
   const switchTo = async (ssid, home) => {
     let r = null;
     try {
-      r = await fetch("/gameday/wifi?switch=" + encodeURIComponent(ssid), { method: "POST" });
+      r = await fetchIn("/gameday/wifi?switch=" + encodeURIComponent(ssid), { method: "POST" });
     } catch (_) {}
-    if (!r || !r.ok) return netMsg("The panel can't switch to " + ssid + " right now. It's still on " + home + ".");
-    netMsg("Switching to " + ssid + ". The panel shows Joining while it tries.");
+    const stays = "The panel can't switch to " + ssid + " right now. It's still on " + home + ".";
+    if (r && !r.ok) return netMsg(stays);
+    // With no answer the panel may switch all the same, so look before saying.
+    netMsg(r ? "Switching to " + ssid + ". The panel shows Joining while it tries." : "The panel didn't answer. Checking whether it switches to " + ssid + "…");
+    let still = 0;
+    // The panel names a failed switch for two minutes: with no answer, one
+    // named before this try says nothing about it.
+    let old = !r && netsDoc.failed === ssid;
     // The panel is off Wi-Fi for a few seconds at least, longer when the new
     // network doesn't work. Ask until it answers with how it went.
     const until = Date.now() + 90000;
@@ -7029,11 +7075,13 @@ const homeColleges = (state) => {
         await nap(3000);
         continue;
       }
-      if (!j.switching) {
+      if (j.switching) old = false;
+      else {
         renderNetworks(j);
         if ((j.networks || []).some((n) => n.ssid === ssid && n.connected)) return netMsg("The panel is on " + ssid + " now.");
-        if (j.failed === ssid)
+        if (j.failed === ssid && !old)
           return netMsg("The panel couldn't join " + ssid + ", so it went back to " + home + ". Check the name and password, then add it again.");
+        if (!r && (j.networks || []).some((n) => n.connected) && ++still === 3) return netMsg(stays);
       }
       await nap(3000);
     }
@@ -7081,16 +7129,13 @@ const homeColleges = (state) => {
     $("#netSave").disabled = true;
     let r = null;
     try {
-      r = await fetch("/gameday/wifi", { method: "POST", body: new URLSearchParams({ ssid, password: pass }) });
+      r = await fetchIn("/gameday/wifi", { method: "POST", body: new URLSearchParams({ ssid, password: pass }) }, withJson);
     } catch (_) {}
     $("#netSave").disabled = false;
-    if (!r || !r.ok) {
-      let why = "";
-      try {
-        why = (await r.json()).error || "";
-      } catch (_) {}
-      return netMsg(why || "The panel didn't save " + ssid + ". Try again.");
-    }
+    // The list can't show whether a saved network's password changed.
+    if (!r && known) return netMsg("The panel didn't answer, so it may still have the old password for " + ssid + ". Save it again.");
+    if (!r) { loadNetworks(2); return netMsg(LATE); }
+    if (!r.ok) return netMsg(r.j.error || "The panel didn't save " + ssid + ". Try again.");
     openNetForm(false);
     netMsg("Saved " + ssid + ". Checking whether the panel can see it…");
     offerSwitch(ssid);
@@ -7457,9 +7502,10 @@ const homeColleges = (state) => {
     }).then((ok) => { if (ok && left) toast(FAVS_FULL); });
   };
   // Starter playlists, one per league among the favorites: that league's live
-  // games, with its favorites taking over (lists=NFL=nfl:6,@lg:nfl).
+  // games, with its favorites taking over (lists=NFL=nfl:6,@lg:nfl). Not golf:
+  // a tour has no games, so the panel keeps none in a playlist.
   const starterChips = (host) => {
-    const leagues = [...new Set(realFavKeys().map((k) => k.split(":")[0]))];
+    const leagues = [...new Set(realFavKeys().map((k) => k.split(":")[0]))].filter((lg) => LEAGUES[lg] && !LEAGUES[lg].golf);
     if (!leagues.length || S.lists === undefined) return;
     host.appendChild(el("div", "sub", "Start a playlist"));
     const chips = el("div", "chips");
@@ -7943,7 +7989,6 @@ const homeColleges = (state) => {
     const nick = nickClean(input.value);
     input.value = nick;
     if (nick === (S.nick || "")) return;
-    nickSeen = null;
     setGD({ nick });
   };
   const wizTown = () => {
@@ -8723,7 +8768,7 @@ const homeColleges = (state) => {
     if (offer.said === "on") {
       $("#toTitle").textContent = "Your panels are a team now";
       $("#toText").textContent = heard ? "Change it any time on the Teams tab."
-        : late ? "They haven't heard each other yet. Your Wi-Fi may keep devices apart: the Teams tab says when they do."
+        : late ? "They haven't heard each other yet. If the others have a Team word, set the same one on the Teams tab. If not, your Wi-Fi may keep devices apart."
           : "They find each other in a few seconds.";
       if (show && heard) {
         acts.append(offerBtn("Show me " + show.what, "primary", async () => {

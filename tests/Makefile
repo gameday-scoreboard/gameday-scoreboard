@@ -18,12 +18,16 @@ PYTHON ?= python3
 TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_wake_day build/test_schedule_walk build/test_flights build/test_flights_radar build/test_flights_sky build/test_flights_board build/test_flights_trip build/test_flights_rare build/test_flights_empty build/test_frame_bands build/test_weather_page build/test_nws build/test_weather_sky build/test_weather_big build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_racing_big build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_typed_join build/test_boot_button build/test_boot_screen build/test_offline_restart build/test_score_strip build/test_sport_turn build/test_win_chart build/test_panel_shape build/test_frame_rows build/test_frame_guard build/test_screen_answer build/test_board_text build/test_read_pace
 # The media library's store (media_store.cpp).
 TEST_PROGRAMS += build/test_media_store build/test_media_store_asan
+# The board for a racing series with the order alone (racing_board.h).
+TEST_PROGRAMS += build/test_nascar
 # Two or four games on one screen
 TEST_PROGRAMS += build/test_game_tiles build/test_games_view build/test_games_board build/test_games_feed
 # Shared storage (components/storage_area) and the Waveshare flash map.
 TEST_PROGRAMS += build/test_storage
 # Team up's rules (team_up.h).
 TEST_PROGRAMS += build/test_team_up
+# One webhook post under one time limit (hook_send.h).
+TEST_PROGRAMS += build/test_hook_send
 # Sync with my TV (tv_delay.h).
 TEST_PROGRAMS += build/test_tv_delay
 # saved_networks.cpp against ESPHome 2026.12's station list, sized as
@@ -94,6 +98,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_frame_rows
 	./build/test_board_text
 	./build/test_team_up
+	./build/test_hook_send
 	./build/test_tv_delay
 	./build/test_frame_guard
 	./build/test_read_pace
@@ -107,6 +112,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_racing
 	./build/test_f1_circuits
 	./build/test_racing_big
+	./build/test_nascar
 	./build/test_ufc
 	./build/test_golf_scores
 	./build/test_golf_leaderboard
@@ -253,6 +259,12 @@ build/test_racing: test_racing.cpp build/miniz.o $(PARSER_OBJS) $(wildcard ../co
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_racing.cpp $(PARSER_OBJS) build/miniz.o -o $@ $(LDFLAGS)
 
+# The board for a series with the order alone (racing_board.h), empty while
+# NASCAR is off (league_switches.h).
+build/test_nascar: test_nascar.cpp build/miniz.o $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_nascar.cpp $(PARSER_OBJS) build/miniz.o -o $@ $(LDFLAGS)
+
 # Each Grand Prix's own outline on the track map (f1_circuits.h): picked by
 # the weekend's circuit id, one closed loop in its box at both widths.
 build/test_f1_circuits: test_f1_circuits.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
@@ -268,6 +280,11 @@ build/test_racing_big: test_racing_big.cpp $(PARSER_OBJS) $(wildcard ../componen
 build/test_team_up: test_team_up.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_team_up.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# One webhook post, on the stand-in HTTP client in hook_stubs/.
+build/test_hook_send: test_hook_send.cpp ../components/gameday/hook_send.h $(wildcard hook_stubs/*.h hook_stubs/*/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -Ihook_stubs test_hook_send.cpp -o $@ $(LDFLAGS)
 
 # Sync with my TV: the board's game held back (tv_delay.h).
 build/test_tv_delay: test_tv_delay.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
@@ -599,7 +616,7 @@ build/test_boot_button: test_boot_button.cpp ../components/gameday/boot_button.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_boot_button.cpp -o $@ $(LDFLAGS)
 
-# The restart one minute into a Wi-Fi outage, and what holds it off.
+# The restart 90 seconds into a Wi-Fi outage, and what holds it off.
 build/test_offline_restart: test_offline_restart.cpp ../components/gameday/offline_restart.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_offline_restart.cpp -o $@ $(LDFLAGS)
@@ -727,7 +744,7 @@ build/fuzz_seeds: fuzz_seeds.cpp build/miniz.o $(PARSER_SRCS_OBJS) $(wildcard ..
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) fuzz_seeds.cpp $(PARSER_SRCS_OBJS) build/miniz.o -o $@ $(LDFLAGS)
 
-build/seeds/.done: build/fuzz_seeds $(wildcard fixtures/*.json) $(wildcard fixtures/f1/*) $(wildcard fixtures/ufc/*) fixtures/api/settings.json
+build/seeds/.done: build/fuzz_seeds $(wildcard fixtures/*.json) $(wildcard fixtures/f1/*) $(wildcard fixtures/nascar/*) $(wildcard fixtures/ufc/*) fixtures/api/settings.json
 	rm -rf build/seeds
 	./build/fuzz_seeds fixtures build/seeds/espn build/seeds/set build/seeds/feeds
 	@mkdir -p build/seeds/settings
