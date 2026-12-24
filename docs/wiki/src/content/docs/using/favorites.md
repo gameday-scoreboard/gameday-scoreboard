@@ -71,7 +71,7 @@ Under each playlist's teams, **Sports** lists every league the panel follows: NF
 A playlist with a sport in it plays like Live games over its sports:
 
 - The panel shows the live games in those leagues, with your **Live games** settings for switching between them and picking the best game. Your own Live games leagues stay as they are.
-- The playlist's teams take over while their game is on, even a team whose sport isn't in the playlist. A playlist of NFL, the Cowboys and the Mavericks shows NFL games, and the Mavericks game while it's on, but no other NBA game. This works whether **Take over** is on or off, and only the playlist's teams take over.
+- The playlist's teams take over while their game is on, even a team whose sport isn't in the playlist. A playlist of NFL, the Cowboys and the Mavericks shows NFL games, and the Mavericks game while it's on, but no other NBA game. This works whether **Favorites take over** is on or off, and only the playlist's teams take over.
 - With nothing live, it shows what Live games shows then: the playlist's first team's next game, or recent finals in its sports when it has no teams.
 - **Only this list's games** and **Only today's games** don't apply to live games, so they're hidden for a playlist with a sport in it.
 - The bar on the Home tab says what it plays, like **Playing your Sunday playlist: live NFL games, and its teams while they play**.

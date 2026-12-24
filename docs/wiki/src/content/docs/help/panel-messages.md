@@ -128,15 +128,9 @@ These show in place of the page, under its name, like **GOLF**, **UFC**, **Weath
 | **No tournament this week** | None of the page's tours has a tournament this week. | Nothing. |
 | **No scores right now, trying again** | The Golf page can't read the leaderboard. The last one it has is over an hour old during a round, or a tournament has started and the panel hasn't read it for an hour. | Check the internet connection. The page catches up once a read works. See [Golf](/using/golf/#before-and-between-tournaments). |
 | **Waiting for the clock** | After a power cut, the Golf page waits for the time from the internet. | Wait. |
-| **Loading the race weekend** | The F1 page is reading the race weekend for the first time. | Wait. See [F1](/using/f1/#what-it-cant-show). |
-| **No race data right now, trying again** | The F1 page can't read the race weekend. | Check the internet connection. |
-| **No race on the calendar** | F1 is between seasons. | Nothing. |
 | **Waiting for timing** | A session is on, and the F1 page has no timing for it yet. | Wait. |
 | **No timing right now, trying again** | A session is on, and the F1 page hasn't had a good read of the timing for two minutes. | Wait. The timing comes back by itself. See [F1](/using/f1/#what-it-cant-show). |
-| **Loading the fight card** | The UFC page is reading the fight card for the first time. | Wait. See [UFC](/using/ufc/#what-it-cant-show). |
 | **No fight data right now, trying again** | The UFC page can't read the fight card, or its reads have stopped working. | Check the internet connection. The page catches up once a read works. |
-| **No fight card listed right now** | ESPN lists no UFC card. | Nothing. |
-| **The bouts aren't listed yet** | ESPN has the next card but no bouts on it. | Nothing. They show once ESPN has them. |
 | **No fighter you follow on this card** | **Fight cards** is off, and none of your fighters is on this card. | Nothing, or pick more under **Fight cards**. See [What you follow](/using/ufc/#what-you-follow). |
 | **Fight cards is off in UFC settings** | **Fight cards** is off and you follow no fighters, so there is no bout to show. | Pick a **Fight cards** choice or a fighter on the **UFC** card on the Teams tab. |
 | **Pick your town at** and an address, like **Pick your town at gameday-74de74.local** | The Weather or Flights page has no town to work from, and the panel couldn't find one by itself. Flights uses the town you set for Weather. | Open that address in a browser on the same Wi-Fi and type your town or ZIP code under **Showing** on Home. See [Set your town](/using/weather/#set-your-town). |

@@ -80,7 +80,7 @@ When ESPN answers but no longer has your team's next game under the number it ha
 
 ## The panel says Getting ready for a long time
 
-Try another network, like your home Wi-Fi or a phone hotspot.
+Try another network, like your home Wi-Fi or a phone hotspot. If the panel doesn't see an iPhone's hotspot, turn on **Maximize Compatibility** in **Settings > Personal Hotspot** (iPhone 12 or newer). On an Android phone, set the hotspot to 2.4 GHz, the only band the panel sees.
 
 **Why:** the panel needs the time before it can read any scores, and it gets the time from the internet. Some guest, office and school networks block that.
 

@@ -361,7 +361,7 @@ A red box near the bottom of the Device tab has the three buttons that restart t
 
 ### FCC information
 
-Folded at the very bottom. **Show on panel** puts the panel's model, FCC ID and FCC statement on its own screen for about a minute, then it goes back to the board. A panel that was switched off turns on for it and stays on. One that is dimmed or dark for the night lights up for it, then goes back to the night setting. See [FCC information](/fcc/).
+Folded at the very bottom. **Show on panel** puts the panel's model, FCC ID and FCC statement on its own screen for about 80 seconds, then it goes back to the board. A panel that was switched off turns on for it and stays on. One that is dimmed or dark for the night lights up for it, then goes back to the night setting. See [FCC information](/fcc/).
 
 ## Help shape Game Day
 
