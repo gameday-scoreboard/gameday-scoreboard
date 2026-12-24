@@ -766,8 +766,8 @@ void add_odds(std::string &out, const GameSnapshot &s, const TickerOptions &o);
 void add_odds(std::string &out, const GameSnapshot &s, const TickerOptions &o, const std::string &odds);
 // Both sides' season leaders before the start, when the ticker shows them.
 void add_leaders(std::string &out, const GameSnapshot &s, const TickerOptions &o);
-// The last play, cut to 160 characters so one long description doesn't fill
-// the ticker.
+// The last play, cut to 160 bytes at the end of a letter so one long
+// description doesn't fill the ticker.
 void add_last_play(std::string &out, std::string play);
 }  // namespace detail
 
