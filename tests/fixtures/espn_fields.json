@@ -594,6 +594,19 @@
   }
  ],
  "score": true,
+ "scoringPlays": [
+  {
+   "awayScore": true,
+   "clock": {
+    "displayValue": true
+   },
+   "homeScore": true,
+   "period": {
+    "number": true
+   },
+   "text": true
+  }
+ ],
  "season": {
   "type": true,
   "year": true

@@ -135,6 +135,7 @@
   "odds": true,
   "leaders": true,
   "scores": false,
+  "catchup": false,
   "field": true,
   "winbar": true,
   "records": "breaks",

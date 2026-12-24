@@ -2991,6 +2991,7 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     this->fav_banner_color_ =
         ::espn::parse_color(e.game.team_score > old.team_score ? e.game.team_color : e.game.opp_color);
     ESP_LOGI(TAG, "Score banner: %s", banner.c_str());
+    this->catchup_splash_(0);
     this->fire_action_("fav_banner");  // gd_fav_banner in firmware/pages/gameday-live.yaml
   }
   if (!switched && shown) {
@@ -3150,6 +3151,7 @@ void GamedayComponent::loop() {
   this->golf_tick_();
   this->news_tick_();
   this->season_tick_();
+  this->catchup_tick_();
 #ifdef USE_STORAGE
   if (this->library_playing_())
     this->library_tick_();  // media_card.cpp
@@ -3198,6 +3200,11 @@ void GamedayComponent::loop() {
     if (!this->job_done_ && this->job_.need_golf && !this->job_moot_ &&
         ::espn::golf_read_stop(this->golf_stop_decided_, this->strip_quiet_ms_(), this->job_.golf_page,
                                this->golf_cut_, this->golf_body_))
+      this->job_moot_ = true;
+    // The scores for What did I miss: stopped once nobody is owed them, and
+    // when slow, since the board's own game waits for them.
+    if (!this->job_done_ && this->job_.need_catchup && !this->job_moot_ &&
+        (this->catch_.step != CatchPage::Step::READING || millis() - this->busy_since_ms_ >= ::espn::kCatchReadMs))
       this->job_moot_ = true;
     if (!this->job_done_) {
       // A worker that died without setting job_done_ would block the loop
@@ -3349,6 +3356,13 @@ void GamedayComponent::loop() {
   const bool paused = picked || this->standby_;
   if (this->board_first_ms_ != 0 && millis() - this->board_first_ms_ >= ::espn::kBoardFirstMs)
     this->board_first_ms_ = 0;
+  // The scores for What did I miss, once for each replay: the owner is
+  // waiting in front of the board, so it goes ahead of the cards' reads.
+  if (this->catch_.step == CatchPage::Step::READ && !paused && !side_wait && network::is_connected() &&
+      (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
+    this->start_catchup_job_();
+    return;
+  }
   // The message card's list, between ESPN reads and outside their timing,
   // but never sooner after a written-off worker than the next ESPN read is.
   if (this->msg_read_due_ && !paused && !side_wait && network::is_connected() &&
@@ -5326,7 +5340,7 @@ void GamedayComponent::board_changed_(bool board_cleared) {
 ::espn::JobKind GamedayComponent::job_kind_() const {
   const Job &j = this->job_;
   if (j.need_msg || j.need_top25 || j.need_strip || j.need_news || j.need_wx != 0 || j.need_fl != 0 ||
-      j.need_f1 != 0 || j.need_ufc || j.need_games || j.need_clock)
+      j.need_f1 != 0 || j.need_ufc || j.need_games || j.need_clock || j.need_catchup)
     return ::espn::JobKind::SIDE;
   if (j.need_season)
     return ::espn::JobKind::SEASON;
@@ -6427,6 +6441,10 @@ void GamedayComponent::run_job_() {
     this->run_strip_job_();
     return;
   }
+  if (j.need_catchup) {
+    this->run_catchup_job_();
+    return;
+  }
   if (j.need_golf) {
     this->run_golf_job_();
     return;
@@ -6684,6 +6702,10 @@ void GamedayComponent::apply_job_() {
   }
   if (j.need_f1 != 0) {
     this->apply_f1_job_();  // the race is the same whatever the board follows
+    return;
+  }
+  if (j.need_catchup) {
+    this->apply_catchup_job_();  // checks that the board still has the game
     return;
   }
   if (j.need_games) {
@@ -7565,6 +7587,7 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
 }
 
 void GamedayComponent::splash_up_(uint32_t celeb_ms) {
+  this->catchup_splash_(celeb_ms);
   // The message card makes way at once, and stays away for a while after.
   this->splash_ms_ = millis() == 0 ? 1 : millis();
   // A long celebration (the win) holds the cards off for its whole run.
@@ -10281,6 +10304,7 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["odds"] = this->ticker_odds();
   doc["leaders"] = this->ticker_leaders();
   doc["scores"] = this->ticker_scores();
+  doc["catchup"] = this->catchup_on();
   doc["field"] = this->field_strip_on();
   doc["winbar"] = this->win_chance_on();
   // The score margin chart is gone; apps from before still read the key.
@@ -11761,6 +11785,30 @@ void GamedayComponent::run_games_job_() {
   container->end();
   if (!j.game_ok)
     ESP_LOGW(TAG, "Games at once: %s not read (%s)", id, reader.stats());
+}
+
+// Worker task. The game's summary, as fetch_leaders_ reads it, for its list
+// of scores. Parsed in catchup_read.cpp, away from this file's literal pool.
+void GamedayComponent::run_catchup_job_() {
+  Job &j = this->job_;
+  const uint32_t t0 = millis();
+  EspnFetch fetch;
+  auto container = this->open_(::espn::summary_url((League) j.catch_league, j.catch_event), &fetch);
+  if (container == nullptr)
+    return;
+  ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
+  this->bound_read_(reader.pace());
+  struct Source : ::espn::ByteSource {
+    ContainerReader &r;
+    explicit Source(ContainerReader &reader) : r(reader) {}
+    int read() override { return r.read(); }
+    size_t readBytes(char *dst, size_t n) override { return r.readBytes(dst, n); }
+  } src(reader);
+  j.catchup_ok = ::espn::parse_catchup_from(src, j.catch_event.c_str(), j.catch_home, j.catchup) &&
+                 !reader.aborted() && !reader.timed_out();
+  container->end();
+  ESP_LOGI(TAG, "What did I miss: %s, %u score(s) in %u ms (%s)", j.catchup_ok ? "read" : "not read",
+           (unsigned) j.catchup.n, (unsigned) (millis() - t0), reader.stats());
 }
 
 void GamedayComponent::apply_strip_job_() {
@@ -13928,6 +13976,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::LEADERS:
         this->set_ticker_leaders(op.on);
+        break;
+      case ::espn::SetKind::CATCHUP:
+        this->set_catchup(op.on);
         break;
       case ::espn::SetKind::SCORES:
         this->set_ticker_scores(op.on);

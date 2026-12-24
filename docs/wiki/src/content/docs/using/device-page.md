@@ -222,6 +222,10 @@ Drawn in the row under the clock during a game, on a 128-wide board. A single 64
 | **Field strip** | Football: the field across the row, with the ball, the line to gain and the direction of play. See [Football](/using/football/#during-the-game). |
 | **Win chance** | Football and basketball: the row under the clock takes turns with the team ESPN favors in words, like "ND 84% to win", when the game comes up, after a touchdown, field goal or turnover, and when the number moves 10 points or more (basketball: when it comes up and on a move). At halftime and the final it also turns on or off the [win chance card](/using/football/#halftime-and-the-final), the whole game drawn as one line, on every panel size. |
 
+#### What did I miss?
+
+**Play the scores you missed** is off to start. With it on, a panel turned on in the middle of a football game shows the live score, then plays every score you missed and goes back to the game. See [What did I miss?](/using/football/#what-did-i-miss).
+
 #### Team records
 
 Each team's record sits under its logo on a 128-wide board before and after every game (a single 64x64 panel has no room for them). During a game it shares the row with the clock, so a long record like hockey's "16-11-3" can run into "12:30 3rd". **Team records during games** picks what happens then:

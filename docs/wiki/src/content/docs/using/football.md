@@ -55,6 +55,20 @@ After a touchdown or field goal, the ticker adds how the drive went next to the 
 
 On a single 64x64 panel, the logos sit side by side with the scores under them. During play the clock takes the abbreviations' place and the gold possession line goes under the score. There is no room for records, timeout pips or the down and distance row, so down and distance is only in the ticker. A ranked college team's rank is in the ticker, as on a wider board.
 
+## What did I miss?
+
+Turn the panel on in the fourth quarter and it can catch you up. Turn on **Play the scores you missed** on the Display tab. It's off to start.
+
+The live score comes up first. A few seconds later a marker runs along the whole game, from kickoff to now, and stops at each score with the clock, the points and who scored, like "Nowakowski 1 yd run". Your team's scores stand above the line and the other team's hang below it, so at the end you also see how the game went. Then the board is back.
+
+- It plays when the panel is turned on, or when the Scoreboard comes back after 5 minutes or more on another page. A game that takes the board more than 2 minutes after that doesn't get one.
+- If you had already seen part of the game, it plays only the scores since then. After a restart the panel doesn't remember, so it plays the whole game.
+- A game with seven scores takes about 15 seconds. With more than eight, the early ones go by quickly and the last eight stop.
+- A new score ends it at once, so it never covers a touchdown.
+- It takes one read from ESPN. If ESPN is slow or doesn't have the scores, there is no replay and the board stays as it is.
+- It needs one game on the screen, so it doesn't play while more than one is up under **How many games**, or when Live games switches faster than every 15 seconds.
+- NFL and college football only.
+
 ## Scoring splashes
 
 When the score changes, the panel fills the screen with a splash in the scoring team's color. Your team's splashes say:

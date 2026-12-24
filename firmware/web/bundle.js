@@ -746,6 +746,11 @@ const homeColleges = (state) => {
         </div>
       </div>
       <div class="card">
+        <h2>What did I miss?</h2>
+        <p class="hint">Catches you up when you turn the panel on in the middle of a game.</p>
+        <div class="ctl"><label>Play the scores you missed<small>Football: the live score comes up first, then every score since you last looked runs past, and the board is back in about 15 seconds. Also after 5 minutes on another page. A new score ends it at once.</small></label><button class="sw" data-set="catchup" aria-label="Play the scores you missed"></button></div>
+      </div>
+      <div class="card">
         <h2>Team records</h2>
         <p class="hint">Under the logos, before and after every game.<span class="only64" hidden> Not on a single 64x64 panel.</span></p>
         <div class="ctl"><label for="records">Team records during games<small>At breaks: hidden while the clock runs, back at the end of a quarter or period, halftime and intermissions. Always keeps them up beside the clock. Never hides them until the final.</small></label><select id="records">
@@ -1353,7 +1358,7 @@ const homeColleges = (state) => {
   const ref = (key) => ({ l: key.split(":")[0], id: Number(key.split(":")[1]) });
   const stateForm = {
     mode: Number, rotate: Number, rotsec: Number, lockon: Number, release: Number, collide: Number,
-    down: (v) => v === "1", count: (v) => v === "1", match: (v) => v === "1", play: (v) => v === "1", odds: (v) => v === "1", leaders: (v) => v === "1", scores: (v) => v === "1", opp: (v) => v === "1",
+    down: (v) => v === "1", count: (v) => v === "1", match: (v) => v === "1", play: (v) => v === "1", odds: (v) => v === "1", leaders: (v) => v === "1", scores: (v) => v === "1", catchup: (v) => v === "1", opp: (v) => v === "1",
     celebrate: Number, bigplays: (v) => v === "1",
     best: (v) => v === "1",
     bootaddr: (v) => v === "1", today: (v) => v === "1", jump: (v) => v === "1", banner: (v) => v === "1", favtake: (v) => v === "1",

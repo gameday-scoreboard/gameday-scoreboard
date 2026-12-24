@@ -74,6 +74,7 @@
 #include "read_pace.h"
 #include "board_text.h"
 #include "card_size.h"
+#include "catchup_draw.h"
 #include "screen_picture.h"
 #include "other_scores.h"
 #include "scroll_speed.h"
@@ -522,6 +523,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool ticker_leaders() const { return (this->prefs8_.ticker & TICK8_NOLEADERS) == 0; }
   // Other games' scores after the game's own line (score_strip.h), off by default.
   bool ticker_scores() const { return (this->prefs8_.ticker & TICK8_SCORES) != 0; }
+  // What did I miss: the scores since the owner last looked, played over a
+  // live football game (catchup.h), off by default.
+  bool catchup_on() const { return (this->prefs8_.ticker & TICK8_CATCHUP) != 0; }
   // Live games follows the best game on (best_game.h) rather than a random one.
   bool best_game() const { return ::espn::best_game_on(this->prefs8_.live); }
   // Football's field strip (game_viz.h) and the win chance line on the
@@ -597,6 +601,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_ticker_soccer_stats(bool on) { this->set_ticker8_(TICK8_MATCH, on); }
   void set_ticker_leaders(bool on) { this->set_ticker8_(TICK8_NOLEADERS, !on); }
   void set_ticker_scores(bool on);
+  void set_catchup(bool on) { this->set_ticker8_(TICK8_CATCHUP, on); }
   void set_best_game(bool on);
   void set_ticker_last_play(bool on) { this->set_flag_(FLAG_PLAY, on); }
   void set_ticker_odds(bool on) { this->set_flag_(FLAG_ODDS, on); }
@@ -1545,6 +1550,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Season leaders before the start, on by default: set means off.
   static constexpr uint8_t TICK8_NOLEADERS = 4;
   static constexpr uint8_t TICK8_SCORES = 8;  // other games' scores on the ticker, off by default
+  static constexpr uint8_t TICK8_CATCHUP = 16;  // What did I miss, off by default
   void set_ticker8_(uint8_t f, bool on);
   // The countdown card's settings (countdown.h), in their own blob. A panel
   // without it has the next game's countdown on and no custom one.
@@ -1990,6 +1996,37 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void run_games_job_();
   void apply_games_job_();
   uint8_t games_spots_() const;  // how many this screen shows, 1 for the board alone
+  // What did I miss (catchup.h, catchup_page.cpp). Main loop only: the summary
+  // is read into the job and copied over.
+  struct CatchPage {
+    ::espn::CatchWhen when;
+    ::espn::CatchUp up;    // what is asked for, then what plays
+    enum class Step : uint8_t { IDLE, READ, READING, PLAY } step{Step::IDLE};
+    bool home{false};      // ours was the home side when it was read
+    uint32_t good_ms{0};   // last_good_ms_ of the board's read taken in
+    uint32_t due_ms{0};    // when it was asked for, while step isn't IDLE
+    uint32_t splash_ms{0};  // a celebration has the board until then, 0 for none
+    uint32_t start_ms{0};  // when the replay began, 0 while none plays
+    uint32_t frame_ms{0};
+    char logo[2][160]{};
+    lv_obj_t *canvas{nullptr};  // made for the replay, deleted after it
+    uint16_t *px{nullptr};
+    int16_t w{0}, h{0};
+    ::espn::FrameRows rows;
+  };
+  CatchPage &catch_{psram_object<CatchPage>()};
+  bool catchup_board_();
+  ::espn::CatchLook catchup_look_() const;
+  void catchup_tick_();
+  void catchup_games_();
+  void catchup_splash_(uint32_t ms);
+  void catchup_stop_();
+  void catchup_play_();
+  bool catchup_canvas_();
+  void catchup_frame_();
+  void start_catchup_job_();
+  void run_catchup_job_();  // gameday.cpp, on the fetch task
+  void apply_catchup_job_();
   // The owner's place for a game, kTileNotFav for nobody's.
   int games_fav_(uint8_t league, uint32_t away_id, uint32_t home_id) const;
   // The UFC page's canvas at the size `fills` says: its own screen-sized
@@ -2589,6 +2626,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t games_away{0};
     uint8_t games_league{0};
     const char *games_comp{nullptr};
+    // A football game's scores for What did I miss (catchup.h), read into catchup
+    bool need_catchup{false};
+    bool catchup_ok{false};
+    bool catch_home{false};
+    uint8_t catch_league{0};
+    std::string catch_event;
+    ::espn::CatchUp catchup;
     // The UFC page (ufc.h): the card from the site scoreboard, then the
     // document of the bout the board will show when ufc_have isn't it, and
     // how that bout ended once it is final (ufc_result.h).
