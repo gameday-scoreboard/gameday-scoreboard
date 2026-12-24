@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "celeb_now.h"
+#include "sport_turn.h"
 #include "fx_names_stub.h"
 #include "fx_playlists.h"
 #include "gameday_card.h"
@@ -70,7 +71,7 @@ std::string keys(const std::vector<League> &leagues) {
 // 4 wide and 2 rows in gameday-common.yaml) is the one refusal outside
 // set_request.h.
 struct Settings {
-  int mode{4}, rotate{1}, lockon{15}, release{30}, tz{1}, panels{1}, rows{1};
+  int mode{4}, rotate{1}, lockon{15}, release{30}, tv_delay{0}, tz{1}, panels{1}, rows{1};
   int rotsec{0};  // Switch every under a minute, 0 when the minutes rule (PrefsRot)
   bool collide{false}, today{false}, tz_auto{true}, down{true}, count{true}, match{true}, play{true}, odds{true}, opp{true}, best{true};
   bool jump{false}, banner{true}, favtake{false};
@@ -277,6 +278,7 @@ void load(Settings &s, JsonObjectConst o) {
   }
   num("lockon", s.lockon);
   num("release", s.release);
+  num("tv_delay", s.tv_delay);
   num("tz", s.tz);
   num("panels", s.panels);
   num("rows", s.rows);
@@ -466,6 +468,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       break;
     case SetKind::LOCKON: s.lockon = op.value; break;
     case SetKind::RELEASE: s.release = op.value; break;
+    case SetKind::TV_DELAY: s.tv_delay = op.value; break;
     case SetKind::COLLIDE: s.collide = op.on; break;
     case SetKind::TODAY: s.today = op.on; break;
     case SetKind::LIVE: s.live_mask = live_mask_after(s.live_mask, op.mask); break;
@@ -583,6 +586,9 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
           break;
         }
       break;
+    case SetKind::TV_SYNC:  // these need a game: test_tv_delay.cpp
+    case SetKind::TV_PICK:
+    case SetKind::TV_REJECT:
     case SetKind::HOMETEAMS:
     case SetKind::OFFER:
       break;  // walk_set_: the setup screen's Where's home, no setting
@@ -727,6 +733,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["rotsec"] = s.rotsec != 0 ? s.rotsec : s.rotate * 60;
   doc["lockon"] = s.lockon;
   doc["release"] = s.release;
+  doc["tv_delay"] = s.tv_delay;
   doc["collide"] = s.collide ? 1 : 0;
   int fav_n = 4;
   for (int i = 4; i < kFavMax; i++)
@@ -934,6 +941,20 @@ bool switched_off(const std::string &key) {
   return switches.find("#define LEAGUE_" + name + "() 0") != std::string::npos;
 }
 
+// "up" in a case's panel: the page the Scoreboard has up in the board's place.
+SportUp fixture_up(const std::string &word) {
+  if (word == "f1")
+    return SportUp::F1;
+  if (word == "golf")
+    return SportUp::GOLF;
+  if (word == "ufc")
+    return SportUp::UFC;
+  if (word == "games")
+    return SportUp::GAMES;
+  SCHECK(word.empty(), "\"%s\" is no page the Scoreboard puts up", word.c_str());
+  return SportUp::NONE;
+}
+
 void test_fixture_cases() {
   JsonDocument fx;
   DeserializationError err = deserializeJson(fx, slurp("fixtures/set_cases.json"));
@@ -958,8 +979,9 @@ void test_fixture_cases() {
     for (const auto &p : kv)
       if (p.first == "celebnow") {
         JsonObjectConst panel = c["panel"];
+        const Showing showing = panel["page"] | false ? Showing::PICKED : Showing::BOARD;
         CelebNowBlock b = celeb_now_block((CelebLevel) s.celebrate, panel["dark"] | false, panel["live"] | false,
-                                          !(panel["page"] | false));
+                                          board_page_up(showing, fixture_up(panel["up"] | "")));
         if (b != CelebNowBlock::NONE) {
           status = 409;
           why = celeb_now_why(b);
@@ -1118,6 +1140,16 @@ void test_parse_set() {
   SCHECK(!parse_set("mode", "1.5", op, kFavMax), "mode 1.5 is refused");
   SCHECK(!parse_set("rotate", "9999999", op, kFavMax), "rotate past six digits is refused");
   SCHECK(parse_set("release", "100000", op, kFavMax) && op.value == kReleaseMaxSeconds, "release 100000");
+  SCHECK(parse_set("tv_sync", "1", op, kFavMax) && op.kind == SetKind::TV_SYNC && op.on, "tv_sync 1");
+  SCHECK(parse_set("tv_sync", "0", op, kFavMax) && op.kind == SetKind::TV_SYNC && !op.on, "tv_sync 0 cancels");
+  SCHECK(!parse_set("tv_sync", "", op, kFavMax) && !parse_set("tv_sync", "2", op, kFavMax), "tv_sync takes 1 or 0");
+  SCHECK(parse_set("tv_pick", "-1", op, kFavMax) && op.kind == SetKind::TV_PICK && op.value == -1, "tv_pick -1");
+  SCHECK(parse_set("tv_pick", "15", op, kFavMax) && op.value == 15, "tv_pick 15");
+  SCHECK(!parse_set("tv_pick", "-2", op, kFavMax) && !parse_set("tv_pick", "16", op, kFavMax), "tv_pick out of range");
+  SCHECK(parse_set("tv_reject", "1", op, kFavMax) && op.kind == SetKind::TV_REJECT, "tv_reject 1");
+  SCHECK(!parse_set("tv_reject", "0", op, kFavMax), "tv_reject takes 1 only");
+  SCHECK(set_key_once("tv_pick") && set_key_once("tv_reject"), "the backup keeps neither answer");
+  SCHECK(set_key_once("tv_sync") && !set_key_once("tv_delay"), "the backup keeps tv_delay, not tv_sync");
   SCHECK(parse_set("mode", "0", op, kFavMax) && op.value == (int) Mode::FAVORITES, "mode 0, My team before, is Favorites");
   SCHECK(parse_set("mode", "2", op, kFavMax) && op.value == 2, "an old live mode stays");
   SCHECK(read_mode(0) == 4 && read_mode(4) == 4 && read_mode(5) == 5 && read_mode(6) == -1 && read_mode(-1) == -1,

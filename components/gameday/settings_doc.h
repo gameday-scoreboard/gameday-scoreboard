@@ -76,7 +76,7 @@ inline SettingType setting_type(const char *k) {
                                       "serpentine", "fliss"};
   static const char *const kInt[] = {"mode",  "rotate",   "rotsec",   "panels",    "lockon",
                                      "release", "collide", "msgevery", "nightlevel", "list", "pregame",
-                                     "wakelead", "celebrate", "wxunit", "wxline", "wxlook", "flrad", "flface", "fllook", "flrare", "flkind", "flempty", "f1look", "games", "gameslook"};
+                                     "wakelead", "celebrate", "wxunit", "wxline", "wxlook", "flrad", "flface", "fllook", "flrare", "flkind", "flempty", "f1look", "games", "gameslook", "tv_delay"};
   static const char *const kText[] = {"fav1", "fav2", "fav3",       "fav4",     "tz",   "msg",
                                       "msgurl", "nightstart", "nightend", "nick", "cdname", "cddate", "hook",
                                       "sport", "livesp", "town", "after", "records", "teamup", "remote1", "remote2", "remote3", "remote4", "flrx",
@@ -145,7 +145,7 @@ inline void settings_from_state(JsonObjectConst s, LeagueMask live_mask, int bri
   // In the device page's order. Ints, switches and text have the state's
   // key and type; the rest are converted.
   static const char *const kKeys[] = {"nick",     "mode",     "favs",     "rotate",      "rotsec",     "lockon",     "release",
-                                      "collide",  "today",    "jump",     "banner",      "favtake",    "live",       "livesp",     "games", "gameslook",
+                                      "tv_delay", "collide",  "today",    "jump",     "banner",      "favtake",    "live",       "livesp",     "games", "gameslook",
                                       "tz",       "tzauto",   "down",     "count",       "match",      "play",
                                       "odds",     "leaders",  "scores",   "field",    "winbar",      "spark",      "records",    "teamup",   "opp",      "celebrate",   "bigplays",    "best",        "bootaddr",   "night",
                                       "nightstart", "nightend", "nightscreen", "nightlevel", "wake", "wakelead",
@@ -452,7 +452,7 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
         if (rows > 1)
           text += "x" + std::to_string(rows);
         in_range = in_range && parse_set(k, text, op, target.fav_max);
-        bool clamped = op.kind == SetKind::ROTATE || op.kind == SetKind::ROTSEC || op.kind == SetKind::LOCKON || op.kind == SetKind::RELEASE ||
+        bool clamped = op.kind == SetKind::ROTATE || op.kind == SetKind::ROTSEC || op.kind == SetKind::LOCKON || op.kind == SetKind::RELEASE || op.kind == SetKind::TV_DELAY ||
                        op.kind == SetKind::MSGEVERY || op.kind == SetKind::NIGHT_LEVEL ||
                        op.kind == SetKind::PREGAME || op.kind == SetKind::WAKE_LEAD;
         if (!in_range || (clamped && op.value != n)) {
