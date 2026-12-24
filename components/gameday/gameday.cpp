@@ -10707,14 +10707,6 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   if (const char *check = ::espn::update_check_word(this->update_check_))
     doc["update_check"] = check;
 #endif
-  // What the panel read in the last day from a server it couldn't verify, and
-  // "updates" when its last look for one was refused for that (cert_trust.h).
-  // Left out when there is none.
-  for (auto s : {::espn::Source::SCORES, ::espn::Source::LOGOS, ::espn::Source::FORECAST})
-    if (::espn::source_unverified(s))
-      doc["unverified"].add(::espn::source_word(s));
-  if (::espn::update_refused_unverified())
-    doc["unverified"].add("updates");
 #ifdef USE_UPDATE
   // A release that rolled back here, after a manual install or an automatic
   // one; left out when there is none.
@@ -13424,8 +13416,8 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
     if (body.size() >= 2 && body.back() == '}') {
       body.pop_back();
       // Grown once: the health object is under 480 bytes, and the ages, the
-      // preview and the keys under 280.
-      body.reserve(body.size() + ::espn::kWifiJsonMax + 760);
+      // preview, the unverified list and the keys under 340.
+      body.reserve(body.size() + ::espn::kWifiJsonMax + 820);
       body += ",\"health\":";
       this->health_json_(body);
       body += ",\"wifi\":";
@@ -13439,6 +13431,13 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
         ::espn::preview_json(preview, sizeof(preview), ::espn::preview_left_s(preview_end, millis()));
         body += ",\"preview\":";
         body += preview;
+      }
+      // Other tasks set these and a day clears them, with no rebuild for either.
+      char unverified[::espn::kUnverifiedJsonMax];
+      ::espn::unverified_json(unverified, ::espn::unverified_now());
+      if (unverified[0] != '\0') {
+        body += ",\"unverified\":";
+        body += unverified;
       }
       body += '}';
     }

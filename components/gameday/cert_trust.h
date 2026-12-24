@@ -9,7 +9,9 @@
 // cert_trust.cpp hooks this into the TLS check; the rules are here so the
 // host test drives them (tests/test_cert_trust.cpp).
 
+#include <cstddef>
 #include <cstdint>
+#include <cstdio>
 
 namespace espn {
 
@@ -77,6 +79,31 @@ static constexpr uint32_t kUnverifiedForS = 24 * 3600;
 // at and now in seconds since the start; at 0: never.
 inline bool unverified_lately(uint32_t at, uint32_t now) { return at != 0 && now - at < kUnverifiedForS; }
 
+// What the panel couldn't verify, as the state has it: what it read in the
+// last day, and "updates" when its last look for one was refused for that.
+struct Unverified {
+  bool scores, logos, forecast, updates;
+};
+
+// The state's "unverified" list: ["scores","updates"], or "" when there is none.
+static constexpr size_t kUnverifiedJsonMax = 48;
+inline void unverified_json(char (&out)[kUnverifiedJsonMax], const Unverified &u) {
+  const struct {
+    bool on;
+    const char *word;
+  } parts[] = {{u.scores, source_word(Source::SCORES)},
+               {u.logos, source_word(Source::LOGOS)},
+               {u.forecast, source_word(Source::FORECAST)},
+               {u.updates, "updates"}};
+  size_t n = 0;
+  out[0] = '\0';
+  for (const auto &p : parts)
+    if (p.on)
+      n += snprintf(out + n, sizeof(out) - n, "%c\"%s\"", n == 0 ? '[' : ',', p.word);
+  if (n != 0)
+    snprintf(out + n, sizeof(out) - n, "]");
+}
+
 // What the read running on this task is for. A handshake runs start to end on
 // the task that asked for the read.
 inline Source &source_here() {
@@ -99,15 +126,12 @@ class UnverifiedOk {
 };
 
 #ifdef USE_ESP32
-// Whether a source was read lately from a server the panel couldn't verify.
-bool source_unverified(Source source);
-// Whether the last look for an update was refused for that reason.
-bool update_refused_unverified();
+// As it stands now. From any task.
+Unverified unverified_now();
 // A new look for an update starts: forget how the last one went.
 void update_look_starts();
 #else
-inline bool source_unverified(Source) { return false; }
-inline bool update_refused_unverified() { return false; }
+inline Unverified unverified_now() { return {}; }
 inline void update_look_starts() {}
 #endif
 

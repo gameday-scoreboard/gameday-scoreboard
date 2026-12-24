@@ -77,8 +77,15 @@ extern "C" esp_err_t __wrap_esp_crt_bundle_attach(void *conf) {
 
 namespace espn {
 
-bool source_unverified(Source source) { return unverified_lately(s_unverified_at[(int) source].load(), now_s()); }
-bool update_refused_unverified() { return s_update_refused.load(); }
+Unverified unverified_now() {
+  // Each time is read before the clock: one a read sets in between would be
+  // ahead of it, and look long past.
+  const auto lately = [](Source s) {
+    const uint32_t at = s_unverified_at[(int) s].load();
+    return unverified_lately(at, now_s());
+  };
+  return {lately(Source::SCORES), lately(Source::LOGOS), lately(Source::FORECAST), s_update_refused.load()};
+}
 void update_look_starts() { s_update_refused = false; }
 
 }  // namespace espn

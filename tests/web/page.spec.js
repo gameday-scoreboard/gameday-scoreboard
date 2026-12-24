@@ -4241,6 +4241,21 @@ test("Check for updates says so when the panel couldn't verify the update server
   await expect(page.locator("#fwSub")).toContainText("Couldn't verify the update server, so nothing was installed.");
 });
 
+test("the firmware box says a check nobody tapped couldn't verify the update server", async ({ page, request }) => {
+  const fw = { id: "update/Firmware", domain: "update", name: "Firmware", state: "NO UPDATE", summary: "", release_url: "",
+    value: "2026.10.0", current_version: "2026.10.0" };
+  // The panel's own checks leave update_check out, refused or not.
+  await reset(request, { unverified: ["updates"], update_check: undefined });
+  let state = "NO UPDATE";
+  await page.route("**/update/Firmware*", (route) => route.fulfill({ json: { ...fw, state } }));
+  for (state of ["NO UPDATE", ""]) {
+    await page.goto("/");
+    await tab(page, "device");
+    await expect(page.locator("#fwSub")).toContainText("Couldn't verify the update server, so nothing was installed.");
+    await expect(page.locator("#fwText")).toHaveText("Firmware v2026.10.0");
+  }
+});
+
 // The Device tab's saved network card, open, after a reset (wifi as in reset).
 const netsCard = async (page, request, wifi) => {
   await reset(request, {}, [], wifi);

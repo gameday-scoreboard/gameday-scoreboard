@@ -6684,7 +6684,7 @@ const homeColleges = (state) => {
         }
         waitForReboot(curVer, "Installing " + latest + ". This page reloads when the panel is back.");
       };
-    } else if (fwUnreached) {
+    } else if (fwUnreached || fwUnverified) {
       $("#fwText").textContent = "Firmware " + cur;
       sub.textContent = checkFailed();
     } else if (st.includes("NO UPDATE")) {

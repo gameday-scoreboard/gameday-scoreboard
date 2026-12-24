@@ -140,9 +140,26 @@ int main() {
   CHECK(std::string(source_word(Source::LOGOS)) == "logos");
   CHECK(std::string(source_word(Source::FORECAST)) == "forecast");
 
+  const char *const PANEL = "../components/gameday/gameday.cpp", *const LOGO_READS = "../components/gameday/logo_cache.cpp";
+
+  // The state's list, left out when there is nothing in it. The widest fits.
+  const auto listed = [](Unverified u) {
+    char out[kUnverifiedJsonMax];
+    unverified_json(out, u);
+    return std::string(out);
+  };
+  CHECK(listed({}) == "");
+  CHECK(listed({true, false, false, false}) == "[\"scores\"]");
+  CHECK(listed({false, false, false, true}) == "[\"updates\"]");
+  CHECK(listed({false, true, false, true}) == "[\"logos\",\"updates\"]");
+  CHECK(listed({true, true, true, true}) == "[\"scores\",\"logos\",\"forecast\",\"updates\"]");
+  // It goes in as each state is sent. A panel left on the Clock hardly ever
+  // rebuilds the kept document, so one written there would be hours old.
+  CHECK(count_in(PANEL, "unverified_json(unverified, ::espn::unverified_now());") == 1);
+  CHECK(count_in(PANEL, "doc[\"unverified\"]") == 0);
+
   // Only the reads of scores, logos and the forecast may go unverified. A new
   // one here must be public data, with no key or password in it.
-  const char *const PANEL = "../components/gameday/gameday.cpp", *const LOGO_READS = "../components/gameday/logo_cache.cpp";
   CHECK(count_in(PANEL, "UnverifiedOk ") == 2);
   CHECK(count_in(PANEL, "UnverifiedOk unverified_ok(::espn::Source::SCORES);") == 1);
   CHECK(count_in(PANEL, "UnverifiedOk unverified_ok(j.need_wx == 5 ? ::espn::Source::NONE : ::espn::Source::FORECAST);") == 1);
