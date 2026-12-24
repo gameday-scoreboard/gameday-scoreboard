@@ -48,6 +48,7 @@ The panel can show two or four live games at once, your favorites first, with th
 - 🏠 More than one panel? The device page lists them all: tap the button beside the panel's name to see each one's live screen, open its page, copy its address or turn it on and off, or all of them at once
 - 🏈 **Games on screen** on the Display tab puts **Two games** or **Four games** on the panel together while more than one is on: your favorites first, then the closest ones. Pick a **Look**: **Hot seat**, one big game that changes with the action, **Color wall** or **Every field**. On 128x64, 256x64 and 128x128
 - 🤝 Two or more panels on the same Wi-Fi can **Team up**: the device page offers it once it finds the second one, and turns it on at all of them. They split the live games so no two show the same one, and a touchdown, home run, goal or win of a favorite runs from one to the next while a rival's panel goes gray
+- 📺 Scores showing up before your TV? **Sync with my TV** holds the game on the board back by up to 90 seconds to match. In Home Assistant, press **My TV just showed it** right after any play on your TV and the panel finds the delay by itself
 - 🗓️ Each picture on the **Pictures** tab has **When it plays**: **Between games**, **Game day morning** before a favorite's game, or **On a date** to have every turn that day each year, like a birthday GIF. The tile says when it plays, and **What plays when** on the Display tab lists them all
 - 🔎 **Add a favorite** starts with a list of sports: tap one for its leagues, then a league for its teams. Once you have teams, you get their leagues as tabs, and **More leagues** has the rest by sport. **Live games** on Home does the same, with only the leagues that are on in view
 - 🥊 On a 192x64 screen, **UFC** shows three more bouts from the card beside the one on the board, and the Scoreboard shows the time and date there when none of your other favorites has a game to list
@@ -69,9 +70,11 @@ The panel can show two or four live games at once, your favorites first, with th
 - 🤼 When two of your favorites play each other, the teams keep their places on the board for the whole game, and each score and the final are celebrated once. They used to swap sides every **Switch every** and celebrate again
 - 📶 On a new panel's **Game Day** hotspot, **Save** now ends on the page with the big **Open my scoreboard** button, as it already did on a panel that was set up before
 - 🐢 On a very slow connection, a read from ESPN or for a card that can't finish in time stops and is tried again, where it could run on into the next read and restart the panel, mix two reads on the board, or stop every read for minutes
+- 🏔️ In a town well above sea level, like Denver, **Flights** picks the plane that is really highest in your sky, and **Look up** gives the right angle. It used to measure from sea level, so a plane 8° up read 17°
 - ⭐ On the device page, **Add a favorite** and **New playlist** wait until the page has read the panel's settings. On slow Wi-Fi, a tap before that could replace all your favorites or playlists with the new one
 - 🏈 A blocked field goal run back for a touchdown says **blocked FG return** in the ticker's list of scores, not a field goal
 - 🏷️ A panel nickname typed with two spaces in a row no longer freezes the device page. It is saved with one
+- 💬 On the device page, a long **Message card** or **Banner** with accents or curly quotes no longer loses its end while the page says it saved. The box counts what is left and says when the text is too long for the panel
 
 ## v2026.12.2
 
