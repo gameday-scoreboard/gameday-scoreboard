@@ -48,7 +48,11 @@ script:
           // band takes the ticker's row only.
           const int W = gameday::card_w();
           const bool wide = W >= 128;
-          lv_obj_set_pos(id(tt_fav_banner), 0, wide ? 48 : 55);
+          // One big game has the card's rows in the bottom half of a 128x128
+          // screen and between the logos of a 256x64 one (tt_apply_layout).
+          const bool big = wide && id(gameday_ctl).big_game();
+          const bool tall = big && lv_display_get_vertical_resolution(lv_display_get_default()) >= 128;
+          lv_obj_set_pos(id(tt_fav_banner), big && !tall ? 64 : 0, tall ? 112 : wide ? 48 : 55);
           lv_obj_set_size(id(tt_fav_banner), W, wide ? 16 : 9);
           lv_obj_set_width(id(tt_fav_banner_lbl), W);
           lv_obj_set_style_text_font(id(tt_fav_banner_lbl), wide ? id(spleen_12)->get_lv_font() : id(spleen_8)->get_lv_font(), 0);
