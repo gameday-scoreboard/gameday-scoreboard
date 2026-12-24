@@ -3452,9 +3452,10 @@ void GamedayComponent::loop() {
   // lookup and first forecast don't wait for the gap (wx_read_may_start):
   // during a live game none comes, and setup needs the place and its weather.
   // Flights up with the weather picked for an empty sky reads it the way the
-  // Weather page does, or a picked page's forecast runs out of date.
+  // Weather page does, or a picked page's forecast runs out of date; it also
+  // reads it once for a town whose height it doesn't have.
   const bool wx_new = this->wx_new_town_due_();
-  const bool fl_wx = this->fl_on_ && this->fl_.empty == 1;
+  const bool fl_wx = this->fl_wants_wx_();
   if ((!paused || wx_new || this->wxp_on_ || fl_wx) && network::is_connected() &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
     const bool gap = paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()));
@@ -7980,9 +7981,8 @@ bool GamedayComponent::wx_wanted_() const {
   // live game (its bottom row has the score; the read is one small one each
   // half hour, and waits for a gap between ESPN's). A new town's first
   // forecast goes during a live game too (weather.h wx_live_holds).
-  // Flights reads it too while it is up with the weather picked for an empty sky.
-  const bool fl_wx = this->fl_on_ && this->fl_.empty == 1;
-  return (this->weather_on() || this->wxp_on_ || fl_wx || this->walk_home_up_()) && this->wx_place_known_() &&
+  // Flights reads it too (fl_wants_wx_).
+  return (this->weather_on() || this->wxp_on_ || this->fl_wants_wx_() || this->walk_home_up_()) && this->wx_place_known_() &&
          this->clock_set_() && !this->demo_playing_() &&
          !::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0);
 }
@@ -8254,6 +8254,7 @@ void GamedayComponent::apply_wx_job_() {
   this->wx_forecast_ = j.wx_forecast;
   this->wx_read_ms_ = now == 0 ? 1 : now;
   this->wx_reread_ = false;
+  this->keep_home_(this->wx_forecast_.elev_m);
   this->wx_use_nws_();
   ESP_LOGI(TAG, "Weather: %.1f F now, %.1f/%.1f today, code %u", this->wx_forecast_.t10 / 10.0,
            this->wx_forecast_.today.hi10 / 10.0, this->wx_forecast_.today.lo10 / 10.0,
@@ -8771,6 +8772,25 @@ void GamedayComponent::load_fl_() {
     memset(this->fl_.rx, 0, sizeof(this->fl_.rx));
   if (!::espn::fl_text_ok(this->fl_.key))
     memset(this->fl_.key, 0, sizeof(this->fl_.key));
+  FlData &d = this->fl_data_;
+  d.home_pref = global_preferences->make_preference<PrefsHome>(fnv1_hash("gameday_home_v1"));
+  if (!d.home_pref.load(&d.home) || !::espn::wx_elev_ok(d.home.elev_m))
+    d.home = PrefsHome{0, 0, ::espn::kWxNoFact};
+}
+
+bool GamedayComponent::fl_home_known_() const {
+  const PrefsHome &h = this->fl_data_.home;
+  return h.elev_m != ::espn::kWxNoFact && h.lat == this->wx_.lat && h.lon == this->wx_.lon;
+}
+
+void GamedayComponent::keep_home_(int16_t elev_m) {
+  PrefsHome &h = this->fl_data_.home;
+  if (elev_m == ::espn::kWxNoFact || (this->fl_home_known_() && h.elev_m == elev_m))
+    return;
+  h = PrefsHome{this->wx_.lat, this->wx_.lon, elev_m};
+  ESP_LOGI(TAG, "Flights: home is %d m above sea level", (int) elev_m);
+  this->fl_data_.home_pref.save(&h);
+  this->sync_prefs_();
 }
 
 void GamedayComponent::set_fl_(const PrefsFl &p) {
@@ -9121,6 +9141,8 @@ void GamedayComponent::apply_fl_job_() {
     return;  // the town or the distance changed meanwhile; the next read is for the new ones
   ::espn::Sky &sky = this->fl_data_.sky;
   sky = j.fl_sky;
+  for (uint8_t i = 0; i < sky.n; i++)
+    sky.p[i].home_ft = this->fl_home_ft_();
   this->fl_read_ms_ = now;
   this->fl_data_.read_far_km = j.fl_radius_km;
   // Looking farther out: no plane within the distance, so the next reads go
@@ -9180,6 +9202,7 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
     sky.n = 0;
     for (uint8_t i = 0; i < read.n; i++) {
       ::espn::Plane p = read.p[i];
+      p.home_ft = this->fl_home_ft_();  // the town's height can come after the read
       ::espn::plane_advance(p, secs, this->wx_.lat, this->wx_.lon);
       if (p.dist_km <= km)
         ::espn::detail::sky_insert(sky, p);
