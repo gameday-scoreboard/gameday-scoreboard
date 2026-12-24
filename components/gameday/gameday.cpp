@@ -2754,6 +2754,8 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
   // In the gaps, the other live favorites' own polls, then (soccer) one
   // cup's team read per cycle.
   int side = refresh == -1 && !forced ? this->fav_side_due_(now, tnow) : -1;
+  if (refresh == -1 && side < 0 && !forced)
+    side = this->fav_look_due_(now, tnow);
   int cup = -1;
   for (size_t i = 0; refresh == -1 && side < 0 && cup < 0 && i < this->fav_.size(); i++) {
     const FavEntry &c = this->fav_[i];
@@ -2820,6 +2822,31 @@ int GamedayComponent::fav_side_due_(uint32_t now, int64_t now_epoch) const {
       continue;
     uint32_t age = e.side_ms == 0 ? UINT32_MAX : now - e.side_ms;
     if (age < ::espn::side_poll_wait_ms(e.side_fails, FAV_SIDE_INTERVAL) || (due >= 0 && age <= oldest))
+      continue;
+    due = (int) i;
+    oldest = age;
+  }
+  return due;
+}
+
+// A favorite's game that hasn't started, due a look at its start
+// (fav_look_every_ms). It reads the one game, as a side poll does, not the
+// team and its league's day. The board's own game has its poll.
+int GamedayComponent::fav_look_due_(uint32_t now, int64_t now_epoch) const {
+  int due = -1;
+  uint32_t oldest = 0;
+  for (size_t i = 0; i < this->fav_.size(); i++) {
+    const FavEntry &e = this->fav_[i];
+    if ((this->fav_locked_ && (int) i == this->fav_shown_) || !e.game.valid || !e.sched.valid || e.stale ||
+        e.game.event_id != e.sched.event_id || this->fav_off_(e))
+      continue;
+    const uint32_t every =
+        ::espn::fav_look_every_ms(e.game.state, e.game.kickoff_epoch, e.game.time_tbd, now_epoch);
+    // The team's read reads the game too.
+    uint32_t age = now - e.fetched_ms;
+    if (e.side_ms != 0)
+      age = std::min(age, now - e.side_ms);
+    if (every == 0 || age < ::espn::side_poll_wait_ms(e.side_fails, every) || (due >= 0 && age <= oldest))
       continue;
     due = (int) i;
     oldest = age;
@@ -5369,7 +5396,7 @@ bool GamedayComponent::standby_owed_(int64_t now_epoch) const {
           (this->fav_team_due_(e, now, this->fav_released_(e, now, now_epoch)) ||
            (e.comp_next > 0 && e.comp_next < (int) e.comps.size())))
         return true;
-    return false;
+    return this->fav_look_due_(now, now_epoch) >= 0;
   }
   if (!this->live_mode_())
     return false;
@@ -11041,7 +11068,7 @@ PsString GamedayComponent::current_state_json_(uint32_t *sched_backup) {
   return this->state_json_;
 }
 
-std::string GamedayComponent::health_json_() {
+void GamedayComponent::health_json_(PsString &out) {
   ::espn::Health h{};
   h.uptime_s = esp_timer_get_time() / 1000000;
   h.start = this->start_reason_;
@@ -11073,24 +11100,23 @@ std::string GamedayComponent::health_json_() {
 #else
   h.channel = "none";
 #endif
-  // Written into the reply's own heap buffer: this runs on the web server
-  // task, whose stack is small.
+  // Written straight into the reply: this runs on the web server task, whose
+  // stack is small.
   static constexpr size_t HEALTH_MAX = 384, GUARD_MAX = 96;
-  std::string out(HEALTH_MAX + GUARD_MAX, '\0');
-  int n = ::espn::health_json(&out[0], HEALTH_MAX, h);
-  if (n <= 0 || n >= (int) HEALTH_MAX)
-    return "{}";
-  // The heat and power keys go in over its closing brace (guard.h)
-  int g = ::espn::guard_json_keys(&out[n - 1], GUARD_MAX, this->heat_.last_c, this->heat_.hot,
-                                  this->power_log_.brownouts, this->power_dipped_);
-  if (g <= 0 || g >= (int) GUARD_MAX) {
-    out[n - 1] = '}';
-    out.resize(n);
-    return out;
+  const size_t from = out.size();
+  out.resize(from + HEALTH_MAX + GUARD_MAX);
+  char *p = &out[from];
+  int n = ::espn::health_json(p, HEALTH_MAX, h);
+  if (n <= 0 || n >= (int) HEALTH_MAX) {
+    out.resize(from);
+    out += "{}";
+    return;
   }
-  out.resize(n - 1 + g);
+  // The heat and power keys go in over its closing brace (guard.h)
+  int g = ::espn::guard_json_keys(p + n - 1, GUARD_MAX, this->heat_.last_c, this->heat_.hot,
+                                  this->power_log_.brownouts, this->power_dipped_);
+  out.resize(from + n - 1 + (g > 0 && g < (int) GUARD_MAX ? g : 0));
   out += '}';
-  return out;
 }
 
 // Every loop for the link going down or up, every WIFI_SAMPLE_INTERVAL for
@@ -11131,7 +11157,7 @@ void GamedayComponent::wifi_tick_() {
 #endif
 }
 
-std::string GamedayComponent::ages_json_() const {
+void GamedayComponent::ages_json_(PsString &out) const {
   // On the web server task, while the main loop can record a read. Each time
   // is copied once, and before the clock is read: one recorded after the
   // clock would be ahead of it, and its age would wrap to 4,294,967 s.
@@ -11152,13 +11178,13 @@ std::string GamedayComponent::ages_json_() const {
   ::espn::board_ages_add(buf, sizeof(buf), "nascar", ::espn::read_age_s(nascar_ms, now),
                          ::espn::read_age_s(nascar_moved_ms, now));
 #endif
-  return buf;
+  out += buf;
 }
 
-std::string GamedayComponent::wifi_json_() {
+void GamedayComponent::wifi_json_(PsString &out) {
   const uint32_t now_s = (uint32_t) (esp_timer_get_time() / 1000000);
   std::lock_guard<std::mutex> lock(this->wifi_mutex_);
-  return this->wifi_hist_.json(now_s, this->wifi_up_, this->wifi_rssi_);
+  this->wifi_hist_.json(out, now_s, this->wifi_up_, this->wifi_rssi_);
 }
 
 // ---- banner and message card (message.h) -------------------------------------
@@ -13341,14 +13367,16 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
     // The cached document is rebuilt on changes; the health and Wi-Fi
     // numbers move all the time, so they go in fresh at its end.
     if (body.size() >= 2 && body.back() == '}') {
-      std::string health = this->health_json_(), wifi = this->wifi_json_();
       body.pop_back();
+      // Grown once: the health object is under 480 bytes, and the ages, the
+      // preview and the keys under 280.
+      body.reserve(body.size() + ::espn::kWifiJsonMax + 760);
       body += ",\"health\":";
-      body.append(health.data(), health.size());
+      this->health_json_(body);
       body += ",\"wifi\":";
-      body.append(wifi.data(), wifi.size());
+      this->wifi_json_(body);
       body += ",\"ages\":";
-      body += this->ages_json_();
+      this->ages_json_(body);
       // Only while a preview plays; its seconds left move every second.
       const uint32_t preview_end = this->preview_end_ms_.load();
       if (preview_end != 0) {

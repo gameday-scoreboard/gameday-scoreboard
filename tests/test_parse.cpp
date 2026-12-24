@@ -2648,6 +2648,31 @@ static void test_fav_failed_reads() {
   CHECK_EQ(fav_failed_reads(16, false, false, 12), 64);  // the board's game answers: 4 for each team
 }
 
+// How often a favorite's game that hasn't started is looked at, so a start
+// that is set, moved up or missing is seen.
+static void test_fav_look_every() {
+  const uint32_t quarter = 15 * 60000u, hour = 60 * 60000u;
+  const GameState pre = GameState::PRE;
+  // Saturday April 10, 2027: game two of a doubleheader, at midnight Eastern
+  // for want of a time.
+  const int64_t day = parse_iso8601_z("2027-04-10T04:00Z");
+  CHECK_EQ(fav_look_every_ms(pre, day, true, day - 1), 0u);              // Friday, 11:59 PM Eastern
+  CHECK_EQ(fav_look_every_ms(pre, day, true, day), quarter);
+  CHECK_EQ(fav_look_every_ms(pre, day, true, day + 14 * 3600), quarter);   // 2 PM: under way, for all the panel knows
+  CHECK_EQ(fav_look_every_ms(pre, day, true, day + 25 * 3600), quarter);   // 1 AM Sunday: 10 PM Saturday in Seattle
+  CHECK_EQ(fav_look_every_ms(pre, day, true, day + 31 * 3600), 0u);      // not played, and no new day yet
+  // With a time, every hour from the day before.
+  const int64_t kick = parse_iso8601_z("2027-01-17T02:00Z");
+  CHECK_EQ(fav_look_every_ms(pre, kick, false, kick - 25 * 3600), 0u);
+  CHECK_EQ(fav_look_every_ms(pre, kick, false, kick - 9 * 3600), hour);
+  CHECK_EQ(fav_look_every_ms(pre, kick, false, kick + 3600), hour);      // delayed
+  // A game under way, a final or no game has its own reads.
+  CHECK_EQ(fav_look_every_ms(GameState::IN, kick, false, kick + 60), 0u);
+  CHECK_EQ(fav_look_every_ms(GameState::POST, kick, false, kick + 9000), 0u);
+  CHECK_EQ(fav_look_every_ms(GameState::NOT_FOUND, 0, false, kick), 0u);
+  CHECK_EQ(fav_look_every_ms(pre, 0, false, kick), 0u);
+}
+
 // A settings change and the reads around it (settings_change.h), one case
 // per stall the replay bench found.
 static void test_settings_change() {
@@ -11754,6 +11779,14 @@ static void test_tbd_kickoff() {
   CHECK(!team_cache_load(c, League::NCAA, kIowa, placeholder - 5 * 86400 + 60, back));
 }
 
+// json() as text, checking that it adds to what the reply already has.
+static std::string wifi_text(const WifiHistory &w, uint32_t now_s, bool connected, int8_t rssi) {
+  PsString out = "before";
+  w.json(out, now_s, connected, rssi);
+  CHECK_EQ(out.compare(0, 6, "before"), 0);
+  return std::string(out.data() + 6, out.size() - 6);
+}
+
 static void test_wifi_history() {
   CHECK(wifi_cause(200) == WifiCause::SIGNAL);  // beacon timeout
   CHECK(wifi_cause(3) == WifiCause::ROUTER);    // deauth from the router
@@ -11773,7 +11806,7 @@ static void test_wifi_history() {
   none.up(0);
   none.down(10, WifiCause::SIGNAL);
   none.up(15);
-  CHECK_EQ(none.json(20, true, -60), std::string("{\"rssi\":-60,\"step\":300,\"hist\":[],\"weak\":false,"
+  CHECK_EQ(wifi_text(none, 20, true, -60), std::string("{\"rssi\":-60,\"step\":300,\"hist\":[],\"weak\":false,"
                                                  "\"drops\":1,\"day\":0,\"causes\":{}}"));
 
   // A panel that drops all the time still answers whole JSON.
@@ -11786,7 +11819,7 @@ static void test_wifi_history() {
       flap.up(i * 2);
       flap.down(i * 2 + 1, WifiCause::OTHER);
     }
-    std::string fj = flap.json(2000000, false, -127);
+    std::string fj = wifi_text(flap, 2000000, false, -127);
     CHECK(fj.find("\"weak\":false,\"drops\":1000000,\"day\":64,\"causes\":{\"other\":64},\"last\":\"other\",\"last_ago\":1}") !=
           std::string::npos);
     CHECK(fj.back() == '}');
@@ -11805,7 +11838,7 @@ static void test_wifi_history() {
   CHECK_EQ((int) rssi[0], -62);
   h.sample(120, true, -70);
   CHECK_EQ((int) rssi[1], 0);
-  CHECK_EQ(h.json(130, false, -127), std::string("{\"step\":300,\"hist\":[-62],\"weak\":false,"
+  CHECK_EQ(wifi_text(h, 130, false, -127), std::string("{\"step\":300,\"hist\":[-62],\"weak\":false,"
                                                   "\"drops\":0,\"day\":0,\"causes\":{}}"));
 
   // A loop that stalled past several minutes fills them in as off Wi-Fi.
@@ -11814,18 +11847,18 @@ static void test_wifi_history() {
   CHECK_EQ((int) rssi[2], -70);
   CHECK_EQ((int) rssi[3], 0);
   // Points end at the newest minute: [-62] then [off, -70, off, off, off]
-  CHECK(h.json(400, true, -70).find("\"hist\":[-62,-70]") != std::string::npos);
+  CHECK(wifi_text(h, 400, true, -70).find("\"hist\":[-62,-70]") != std::string::npos);
 
   // Drops: the cause, how long it lasted, and the panel leaving on purpose
   // or a roam not counted as trouble.
   h.down(1000, WifiCause::SIGNAL);
-  std::string j = h.json(1010, false, -127);
+  std::string j = wifi_text(h, 1010, false, -127);
   CHECK(j.find("\"drops\":1,\"day\":1,\"causes\":{\"signal\":1},\"last\":\"signal\",\"last_ago\":10}") !=
         std::string::npos);
   h.up(1042);
-  CHECK(h.json(1100, true, -60).find("\"last_ago\":100,\"last_down\":42}") != std::string::npos);
+  CHECK(wifi_text(h, 1100, true, -60).find("\"last_ago\":100,\"last_down\":42}") != std::string::npos);
   h.up(1050);  // already up
-  CHECK(h.json(1100, true, -60).find("\"last_down\":42}") != std::string::npos);
+  CHECK(wifi_text(h, 1100, true, -60).find("\"last_down\":42}") != std::string::npos);
   h.down(1200, WifiCause::PANEL);
   h.up(1210);
   h.down(1300, WifiCause::ROAM);
@@ -11834,11 +11867,11 @@ static void test_wifi_history() {
   h.down(1401, WifiCause::SIGNAL);  // already down: the first cause stands
   h.up(1460);
   CHECK_EQ(h.total(), 2u);
-  j = h.json(1500, true, -60);
+  j = wifi_text(h, 1500, true, -60);
   CHECK(j.find("\"drops\":2,\"day\":2,\"causes\":{\"signal\":1,\"router\":1,\"roam\":1},"
                "\"last\":\"router\",\"last_ago\":100,\"last_down\":60}") != std::string::npos);
   // A day later the drops are history: still in the total, out of the day.
-  j = h.json(1400 + 24 * 3600, true, -60);
+  j = wifi_text(h, 1400 + 24 * 3600, true, -60);
   CHECK(j.find("\"drops\":2,\"day\":0,\"causes\":{},\"last\":\"router\"") != std::string::npos);
 
   // The weak-signal hint: a median under -75 dBm over the last half hour,
@@ -11868,7 +11901,7 @@ static void test_wifi_history() {
   CHECK(!w.weak());  // five readings in the last half hour: too few to say
   run(30, false, -127);
   CHECK(!w.weak());  // off Wi-Fi: no readings, no hint
-  CHECK(w.json(t, false, -127).find("-80,null,null,null,null,null,null]") != std::string::npos);
+  CHECK(wifi_text(w, t, false, -127).find("-80,null,null,null,null,null,null]") != std::string::npos);
 
   // The ring holds a day: after 25 hours the JSON has 288 points.
   WifiHistory d;
@@ -11876,7 +11909,7 @@ static void test_wifi_history() {
   for (uint32_t m = 0; m <= 25 * 60; m++)
     d.sample(m * 60, true, (int8_t) (m < 24 * 60 ? -50 : -77));
   CHECK_EQ(d.minutes(), 25u * 60);
-  j = d.json(25 * 3600, true, -77);
+  j = wifi_text(d, 25 * 3600, true, -77);
   size_t points = 1;
   for (char c : j.substr(j.find("\"hist\":["), j.find(']') - j.find("\"hist\":[")))
     if (c == ',')
@@ -11884,6 +11917,25 @@ static void test_wifi_history() {
   CHECK_EQ(points, (size_t) (kWifiMinutes / kWifiStep));
   CHECK(j.find(",-77]") != std::string::npos);
   CHECK(d.weak());
+
+  // The longest it gets, at 100 days up: a full day of three-digit readings,
+  // every cause, seven-digit counts. The reply makes room for kWifiJsonMax.
+  WifiHistory big;
+  big.attach(rssi, drops);
+  uint32_t s = 100 * 24 * 3600;
+  for (uint32_t m = 0; m <= 24 * 60; m++)
+    big.sample(s + m * 60, true, -126);
+  s += 24 * 3600;
+  big.up(s);
+  for (uint32_t i = 0; i < 5000000; i++) {
+    big.down(s, (WifiCause) (i % kWifiCauses));
+    big.up(s + 3000000);
+  }
+  j = wifi_text(big, s + 1, true, -126);
+  CHECK(j.find("\"causes\":{\"signal\":12,\"router\":13,\"password\":13,\"roam\":13,\"other\":13}") !=
+        std::string::npos);
+  CHECK(j.find("\"drops\":4000000,") != std::string::npos);
+  CHECK(j.size() > 1550 && j.size() <= kWifiJsonMax);
 }
 
 // The line score at halftime and the final (line_score.h), from the recorded
@@ -14762,6 +14814,7 @@ int main() {
   test_favorites();
   test_rival_favorites();
   test_fav_read_due();
+  test_fav_look_every();
   test_fav_failed_reads();
   test_fav_action();
   test_take_over();
