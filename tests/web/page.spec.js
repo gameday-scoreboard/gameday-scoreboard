@@ -3531,12 +3531,16 @@ test("sync with my TV: the tap, Wrong play?, catching up, a TV ahead, and older 
   // Two quick taps here are both this page's.
   await go.click();
   await expectSet(request, { tv_sync: "1" });
-  await panelSays({ tv_sync: { ...sync, tap: 1766000000, result: "none" } });
-  await panelSays({ tv_sync: { ...sync, tap: 1766000001, result: "none" } });
+  // (Each answer has its own delay, to tell when the page has read it.)
+  await panelSays({ tv_delay: 5, tv_sync: { ...sync, tap: 1766000000, result: "none" } });
+  await expect(card.locator("#tvDelayVal")).toHaveText("5 s");
+  await panelSays({ tv_delay: 6, tv_sync: { ...sync, tap: 1766000001, result: "none" } });
+  await expect(card.locator("#tvDelayVal")).toHaveText("6 s");
   await expect(card.locator("#tvNoteText")).toHaveText(nothing);
   // The same from Home Assistant's button later on isn't this page's to answer.
   await page.evaluate(() => { const now = Date.now; Date.now = () => now() + 10000; });
-  await panelSays({ tv_sync: { ...sync, tap: 1766000100, result: "none" } });
+  await panelSays({ tv_delay: 7, tv_sync: { ...sync, tap: 1766000100, result: "none" } });
+  await expect(card.locator("#tvDelayVal")).toHaveText("7 s");
   await expect(card.locator("#tvNote")).toBeHidden();
   // A page opened later doesn't bring that up again.
   await page.reload();
