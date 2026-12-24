@@ -275,7 +275,9 @@ def beta_test(pr):
     pr.into_dev()
     bt = beta_tests
     here = pr.read([p for p in pr.files(bt.FOLDER) if bt.FILE.match(p) and p in pr.changed])
-    problems = bt.problems(here)
+    unread = [p for p in pr.files(bt.FOLDER) if p in pr.changed and p not in here and p != f"{bt.FOLDER}/README.md"]
+    problems = bt.problems(here) + [f"{p} is never read: put one .md file in {bt.FOLDER}/ itself, with a dash for "
+                                    "a slash in the branch name." for p in unread]
     if problems:
         raise Bad(*problems, f"{bt.FOLDER}/README.md has the format.")
     before = pr.read([p for p in here if p in pr.files(bt.FOLDER, ref=pr.base)], pr.base)
@@ -448,6 +450,8 @@ def selftest():
         ("beta test out of shape", {**code, "beta-tests/x.md": "Try it.\n"}, none + "No beta test: a comment\n", {},
          ["beta-test"]),
         ("beta test out of shape, opened before the rule", {**code, "beta-tests/x.md": "Try it.\n"}, none,
+         {"opened": "2026-12-20T08:00:00Z"}, ["beta-test"]),
+        ("beta test in a folder of its own", {**code, "beta-tests/fix/x.md": fw["beta-tests/espn-gzip.md"]}, none,
          {"opened": "2026-12-20T08:00:00Z"}, ["beta-test"]),
         ("another PR's beta test touched, no new line", {**code, "beta-tests/old.md": OLD_TEST + "\n"}, none, {},
          ["beta-test"]),

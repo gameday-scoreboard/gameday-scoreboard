@@ -183,7 +183,8 @@ def prep(version, dry_run):
 
 def with_new_tests(body, tests):
     """The open promotion's description with the lines dev gained since, or None when it has them all."""
-    new = beta_tests.markdown([t for t in tests if t["text"] not in body])
+    have = {line[6:].strip() for line in body.splitlines() if line.startswith("- [")}
+    new = beta_tests.markdown([t for t in tests if t["text"] not in have])
     return f"{body.rstrip()}\n\n## Added to this beta since\n\n{new}\n" if new else None
 
 
@@ -248,6 +249,8 @@ def selftest():
     a, b = ({"who": "try", "run": None, "text": f"Pick team {n}. Its next game shows."} for n in "ab")
     assert with_new_tests(f"x\n- [x] {a['text']}\n", [a]) is None
     more = with_new_tests(f"x\n- [x] {a['text']}\n", [a, b])
+    longer = with_new_tests(f"- [ ] {a['text']} So does its score.\n", [a])
+    assert longer and longer.endswith(f"- [ ] {a['text']}\n"), longer
     assert "- [x] Pick team a" in more and more.count("Pick team a") == 1 and "- [ ] Pick team b" in more, more
     print("selftest ok")
 
