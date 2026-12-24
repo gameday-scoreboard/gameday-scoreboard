@@ -6,6 +6,7 @@
 // size and the clock. Build with `make` in tests/.
 #include "clock_looks.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <vector>
 
