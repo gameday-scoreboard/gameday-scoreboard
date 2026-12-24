@@ -6,6 +6,14 @@ concatenated here. bundle-demo.js is the same plus demo.js, for the demo
 build only (firmware/pages/demo.yaml). Run after editing firmware/web/app.js,
 panels.js or demo.js, regenerating components/gameday/teams.h or firmware/web/home_teams.json
 (scripts/build_home_teams.py), and commit both bundles.
+
+A league that is off (components/gameday/league_switches.h) is left out: its
+LEAGUES row, its teams, and anything in app.js between `// #if NAME` and
+`// #endif` (`// #if PLL || NLL` keeps it when either is on). The build stops
+when an off league is still named in what's left.
+
+    build_web.py               write both bundles
+    build_web.py --selftest    test the leaving out, no writes
 """
 
 import json
@@ -15,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "components" / "gameday"))
-from leagues_table import leagues as league_rows  # noqa: E402
+from leagues_table import leagues as league_rows, switches  # noqa: E402
 
 TEAMS_H = ROOT / "components" / "gameday" / "teams.h"
 APP_JS = ROOT / "firmware" / "web" / "app.js"
@@ -28,6 +36,8 @@ DEMO_BUNDLE = ROOT / "firmware" / "web" / "bundle-demo.js"
 TEAM_RE = re.compile(r'\{League::(\w+),\s*(\d+),\s*"([^"]*)",\s*"([^"]*)",\s*(\d+)\}')
 # One row of app.js's LEAGUES table, the fields it copies from leagues.h.
 JS_LEAGUE_RE = re.compile(r'^\s*(\w+): \{ prefix: "([^"]*)",.*?path: "([^"]*)", logo: "([^"]*)", byId: (true|false)', re.M)
+# `// #if NAME || NAME` and `// #endif`, alone on a line.
+MARK_RE = re.compile(r"^\s*// #(?:(if)|endif)\b(.*)$")
 TZ_H = ROOT / "components" / "gameday" / "timezones.h"
 TZ_RE = re.compile(r'\{"([^"]+)",\s*"([^"]+)",\s*"([^"]+)"\}')
 # A playlist's colors and icons (playlists.h kListColors, kListIcons).
@@ -50,6 +60,54 @@ def check_leagues(leagues, app_js):
             raise SystemExit(f"app.js LEAGUES.{key} is {have.get(key)}, leagues.h says {want.get(key)}")
 
 
+def without_off(app_js, on):
+    """app.js with only the leagues in `on` ({"NFL": True, ...})."""
+    out, cond = [], None
+    for n, line in enumerate(app_js.splitlines(keepends=True), 1):
+        m = MARK_RE.match(line)
+        if m and m.group(1):  # #if
+            names = [x.strip() for x in m.group(2).split("||")]
+            if cond is not None or any(x not in on for x in names):
+                raise SystemExit(f"app.js:{n}: #if takes names in league_switches.h, joined by ||, and doesn't nest")
+            cond = any(on[x] for x in names)
+        elif m:
+            if cond is None or m.group(2).strip():
+                raise SystemExit(f"app.js:{n}: an #endif with no #if, or with text after it")
+            cond = None
+        elif cond is not False:
+            row = JS_LEAGUE_RE.match(line)
+            if not row or on.get(row.group(1).upper(), True):
+                out.append(line)
+    if cond is not None:
+        raise SystemExit("app.js: an #if with no #endif")
+    text = "".join(out)
+    for name in sorted(k for k, v in on.items() if not v):
+        left = re.search(rf"\b{name}\b", text, re.I)
+        if left:
+            line = text[text.rfind("\n", 0, left.start()) + 1:].split("\n", 1)[0].strip()
+            raise SystemExit(f"{name} is off but the page still has it; put it in // #if {name}:\n  {line[:200]}")
+    return text
+
+
+def selftest():
+    on = {"NFL": True, "PLL": False, "NLL": False}
+    row = '    %s: { prefix: "X", tab: "X", name: "X", path: "a/b", logo: "x", byId: true, scan: "" },\n'
+    page = "a\n" + row % "nfl" + row % "pll" + "  // #if PLL || NLL\nlacrosse\n  // #endif\n// #if NFL || PLL\nfootball\n// #endif\nb\n"
+    assert without_off(page, on) == "a\n" + row % "nfl" + "football\nb\n"
+    assert without_off(page, dict.fromkeys(on, True)) == "a\n" + row % "nfl" + row % "pll" + "lacrosse\nfootball\nb\n"
+    for bad, words in (("// #if XFL\n// #endif\n", "names in league_switches.h"),
+                       ("// #if NFL\n// #if PLL\n// #endif\n// #endif\n", "doesn't nest"),
+                       ("// #if NFL\n", "no #endif"), ("// #endif\n", "no #if"),
+                       ('const PRO = ["nfl", "pll"];\n', "PLL is off but the page still has it")):
+        try:
+            without_off(bad, on)
+        except SystemExit as ex:
+            assert words in str(ex), f"stopped with {ex}, want {words!r}"
+        else:
+            raise AssertionError(f"didn't stop: {bad!r}")
+    print("build_web selftest: ok")
+
+
 def list_looks():
     """The colors and pixel icons a playlist can have, from playlists.h, so
     the device page draws what the panel draws."""
@@ -65,13 +123,14 @@ def list_looks():
 
 
 def main():
-    leagues = league_rows()
     app_js = APP_JS.read_text(encoding="utf-8")
-    check_leagues(leagues, app_js)
-    keys = {r["league"]: r["key"] for r in leagues}
+    check_leagues(league_rows(off=True), app_js)
+    app_js = without_off(app_js, switches())
+    keys = {r["league"]: r["key"] for r in league_rows()}
     rows = []
     for league, tid, abbr, name, _group in TEAM_RE.findall(TEAMS_H.read_text(encoding="utf-8")):
-        rows.append([keys[league], int(tid), abbr, name])
+        if league in keys:
+            rows.append([keys[league], int(tid), abbr, name])
     if len(rows) < 100:
         raise SystemExit("teams.h looks truncated")
     header = "// Generated by scripts/build_web.py from teams.h, playlists.h, home_teams.json, panels.js and app.js. Do not edit.\n"
@@ -94,4 +153,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    selftest() if "--selftest" in sys.argv[1:] else main()

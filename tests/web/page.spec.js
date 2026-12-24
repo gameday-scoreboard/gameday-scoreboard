@@ -64,6 +64,9 @@ const walks = async (request) =>
     .filter((p) => p.path === "/gameday/set" && isWalk(p.q))
     .map((p) => p.q.walk);
 const expectSet = (request, q) => expect.poll(() => sets(request)).toContainEqual(q);
+// The leagues this build has, in kLeagues order: {key, tab, name, sport, games, college}.
+const leagues = async (request) => (await request.get("/_leagues")).json();
+const gameLeagues = async (request) => (await leagues(request)).filter((l) => l.games);
 // A choice made by hand leaves the focus in the dropdown; selectOption alone doesn't put it there.
 const choose = async (sel, option) => {
   await sel.focus();
@@ -482,6 +485,60 @@ test("the picker opens on today's live games and adds a side", async ({ page, re
   await expect(page.locator("#tiles .side.on .n")).toHaveText("Cowboys");
   await page.locator("#tiles .side", { hasText: "Eagles" }).click();
   await expectSet(request, { favs: "nfl:6,nfl:34,ncaa:145,nfl:21" });
+});
+
+test("the team search ignores periods, accents, apostrophes and hyphens", async ({ page, request }) => {
+  const side = (homeAway, id, abbr, name) => ({ homeAway, score: "1", team: { id, abbreviation: abbr, shortDisplayName: name } });
+  await page.route("https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard*", (route) =>
+    route.fulfill({
+      json: {
+        events: [{
+          id: "401772001",
+          date: "2026-10-11T20:25Z",
+          status: { type: { state: "in", shortDetail: "8:12 - 2nd" } },
+          competitions: [{ competitors: [side("home", "62", "HAW", "Hawai'i"), side("away", "23", "SJSU", "San José St")] }],
+        }],
+      },
+    }),
+  );
+  await reset(request);
+  await page.goto("/");
+  await tab(page, "teams");
+  await page.locator("#favAdd").click();
+  await expect(page.locator(".tabs button.on")).toHaveText("On now");
+  await page.locator(".tabs button", { hasText: "NFL" }).click();
+  const names = page.locator("#tiles .tile .n");
+  for (const [typed, team] of [
+    ["st louis", "St. Louis Blues"],
+    ["St. Louis", "St. Louis Cardinals"],
+    ["st johns", "St. John's Red Storm"],
+    ["st. john\u2019s", "St. John's Red Storm"],
+    ["hawaii", "Hawai'i Rainbow Warriors"],
+    ["hawai\u02bbi", "Hawai'i Rainbow Warriors"],
+    ["montreal", "CF Montréal"],
+    ["montréal", "Montreal Canadiens"],
+    ["san jose state", "San José State Spartans"],
+    ["ragin cajuns", "Louisiana Ragin' Cajuns"],
+    ["dc united", "D.C. United"],
+    ["a&m corpus", "Texas A&M-Corpus Christi Islanders"],
+    ["a&m-corpus", "Texas A&M-Corpus Christi Islanders"],
+    ["miami (oh)", "Miami (OH) RedHawks"],
+  ]) {
+    await page.locator("#q").fill(typed);
+    await expect(names.filter({ hasText: team }).first(), typed).toHaveText(team);
+  }
+  // Only the teams meant: every St. Louis team and no other.
+  await page.locator("#q").fill("st louis");
+  await expect(names).toHaveText(["St. Louis Cardinals", "St. Louis CITY SC", "St. Louis Blues"]);
+  await page.locator("#q").fill("st zzzz");
+  await expect(page.locator("#tiles .none")).toHaveText("No team matches");
+  // The filter over today's games reads names the same way.
+  await page.locator(".tabs button", { hasText: "On now" }).click();
+  for (const typed of ["hawaii", "san jose st"]) {
+    await page.locator("#q").fill(typed);
+    await expect(page.locator("#tiles .side .n"), typed).toHaveText(["San José St", "Hawai'i"]);
+    await expect(page.locator("#tiles .tile"), typed).toHaveCount(0);
+  }
 });
 
 test("an On now search that matches no game finds the team instead", async ({ page, request }) => {
@@ -1620,8 +1677,7 @@ test("a playlist's sports post as @lg tokens beside its teams, and the bar says 
   const box = page.locator("#listCtls .plist").nth(0);
   const sports = box.getByRole("group", { name: "Sports in Sunday" }).getByRole("button");
   // Every league the panel knows, in kLeagues order.
-  await expect(sports).toHaveText(["NFL", "College football", "MLB", "MLS", "Premier League", "NWSL", "NBA", "WNBA",
-    "Men's college basketball", "Women's college basketball", "NHL", "Women's college volleyball", "Men's college hockey"]);
+  await expect(sports).toHaveText((await gameLeagues(request)).map((l) => l.name));
   await expect(box.locator(".psports small")).toHaveCount(0);
   await expect(box.getByRole("switch", { name: "Only this list's games Sunday" })).toBeVisible();
   await box.getByRole("button", { name: "NFL", exact: true }).click();
@@ -1957,7 +2013,7 @@ test("Live games chips post the leagues, and move an old live mode to mode 5", a
   await page.goto("/");
   await expect(page.locator("#livebar")).toBeVisible();
   await expect(page.locator("#modes button.on")).toHaveText(/^Live games/);
-  await expect(page.locator("#liveChips .chip")).toHaveText(["NFL", "NCAAF", "MLB", "MLS", "EPL", "NWSL", "NBA", "WNBA", "NCAAM", "NCAAW", "NHL", "NCAAVB", "NCAAH", "F1", "Golf", "UFC"]);
+  await expect(page.locator("#liveChips .chip")).toHaveText([...(await gameLeagues(request)).map((l) => l.tab), "F1", "Golf", "UFC"]);
   await expect(page.locator("#liveChips .chip.on")).toHaveText(["MLB", "NHL"]);
   await page.locator("#liveChips .chip", { hasText: /^NBA$/ }).click();
   await expectSet(request, { live: "mlb,nhl,nba" });
@@ -3474,7 +3530,7 @@ test("the picker has a tab per league and adds a team from another sport", async
   await page.goto("/");
   await tab(page, "teams");
   await page.locator("#favAdd").click();
-  await expect(page.locator(".tabs button")).toHaveText(["On now", "NFL", "NCAAF", "MLB", "MLS", "EPL", "NWSL", "NBA", "WNBA", "NCAAM", "NCAAW", "NHL", "NCAAVB", "NCAAH", "PGA", "LPGA", "DPWT"]);
+  await expect(page.locator(".tabs button")).toHaveText(["On now", ...(await leagues(request)).map((l) => l.tab)]);
   await page.locator(".tabs button", { hasText: "NHL" }).click();
   await expect(page.locator(".tabs button.on")).toHaveText("NHL");
   await expect(page.locator("#tiles .tile")).toHaveCount(32);
@@ -7989,7 +8045,10 @@ test("on firmware from before You're all set, the payoff plays a celebration for
   const thenAPost = async (kind) => {
     await page.locator("#wizMore").click();
     await page.getByRole("radio", { name: kind }).click();
-    await expectSet(request, { live: kind === "Pro" ? "nfl,mlb,nba,wnba,nhl,mls,epl,nwsl" : "ncaa,mcbb,wcbb,wcvb,mchk" });
+    const picked = (await gameLeagues(request)).filter((l) => l.college === (kind !== "Pro"));
+    // Soccer last.
+    const live = [...picked.filter((l) => l.sport !== "soccer"), ...picked.filter((l) => l.sport === "soccer")];
+    await expectSet(request, { live: live.map((l) => l.key).join(",") });
   };
   const celebs = async () => (await sets(request)).filter((q) => "celebnow" in q);
   await reset(request, { ...NEW_PANEL, favs: [{ l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" }, {}, {}, {}], next: COWBOYS_NEXT });

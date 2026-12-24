@@ -262,6 +262,11 @@ template<class T> T &psram_object() {
 // jump to the first four.
 static constexpr uint8_t FAV_MAX = 16;
 
+#ifdef USE_CAPTIVE_PORTAL
+// Whether a request came in on the panel's own hotspot (hotspot_save.cpp).
+bool on_hotspot(httpd_req_t *req);
+#endif
+
 class GamedayComponent;
 class EspnFetch;
 class EspnConn;
@@ -369,6 +374,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_time(time::RealTimeClock *time) { this->time_ = time; }
   void set_web_server_base(web_server_base::WebServerBase *base) {
     this->base_ = base;
+    this->add_site_guard_();  // first: it turns away what no other handler should see
 #ifdef USE_CAPTIVE_PORTAL
     this->add_hotspot_handler_();
 #endif
@@ -960,6 +966,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
   void handle_wifi_(AsyncWebServerRequest *request);
 #endif
+  // Refuses requests sent under another website's name (site_guard.cpp).
+  void add_site_guard_();
 #ifdef USE_CAPTIVE_PORTAL
   // The hotspot page's Save (GET /wifisave) and its address (GET /) while it
   // is up, answered in the captive portal's and the web server's place
@@ -1859,13 +1867,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   };
   F1Data &f1_data_{psram_object<F1Data>()};
   std::atomic<uint64_t> f1_bytes_{0};
-  void f1_tick_();    // from loop(): whether the page is up, and Director
-  uint8_t f1_due_();  // the Job's need_f1 for a read due now, 0 for none
-  void start_f1_job_(uint8_t kind);
+  // Each works on one series' data; which one is its weekend's `series`.
+  void f1_tick_(F1Data &d, ::espn::SportUp page);  // from loop(): whether the page is up, and Director
+  uint8_t f1_due_(const F1Data &d);  // the Job's need_f1 for a read due now, 0 for none
+  void start_f1_job_(F1Data &d, uint8_t kind);
   void run_f1_job_();
   void apply_f1_job_();
-  int f1_session_() const;  // the session followed now (racing.h f1_active), -1 none
-  int f1_follow_() const;   // the followed driver's index in the race, -1 none
+  int f1_session_(const F1Data &d) const;  // the session followed now (racing.h f1_active), -1 none
+  int f1_follow_(const F1Data &d) const;   // the followed driver's index in the race, -1 none
   // The golf page (golf_page.h, pages/golf.yaml): the scenes picked in their
   // own blob, and while the page is up what its frames keep, in PSRAM. Its
   // boards are the golf card's (golf_), read for the page's tours too while
@@ -2595,8 +2604,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // 2 a round of the session's reads (its order, its status and the
     // statistics of the drivers in f1_ids), on this task like the weather.
     uint8_t need_f1{0};
-    int64_t f1_now{0};  // epoch seconds when the job started
-    uint32_t f1_event{0}, f1_comp{0};
+    F1Data *f1_data{nullptr};  // the series read, for the main loop: the worker goes by f1_week.series
+    int64_t f1_now{0};         // epoch seconds when the job started
+    ::espn::RacingId f1_event{0}, f1_comp{0};
     uint32_t f1_ids[::espn::kF1StatReads]{};
     uint8_t f1_nids{0};
     ::espn::F1Weekend f1_week;
