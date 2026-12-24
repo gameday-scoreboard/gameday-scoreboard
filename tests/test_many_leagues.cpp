@@ -7,8 +7,10 @@
 
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "leaderboards.h"
 #include "league_prefs.h"
 #include "live_scan.h"
 #include "recap.h"
@@ -34,12 +36,16 @@ constexpr LeagueMask L36 = 0x1000000000;   // the made-up one that is off
 constexpr uint8_t V40 = (uint8_t) League::MADEUP, V36 = (uint8_t) League::MADEOFF;
 constexpr size_t kFavMax = 16;  // gameday.h FAV_MAX
 
-// What flash holds: Prefs7 live_mask, the playlists' names (Prefs9), Prefs13
-// and the new copy, all zero until it is first written.
+// What flash holds: Prefs7 live_mask, the playlists' names and teams (Prefs9),
+// Prefs13 and the new copy, all zero until it is first written, and two more
+// settings a restore changes: the favorites and one applied after the playlists.
 struct Flash {
   uint16_t live7{0};
   char names[kListMax][kListNameMax]{};
+  uint16_t teams[kListMax]{};
   uint8_t count{0};
+  std::vector<TeamRef> favs;
+  int later{0};
   uint16_t lists13[kListMax]{};
   uint32_t sum13{0};
   LeaguePrefs p{};
@@ -56,6 +62,78 @@ struct Flash {
       out.emplace_back(this->names[n], strnlen(this->names[n], kListNameMax));
     return out;
   }
+  // The playlists as parsed from a request, their teams as bits of favs.
+  void set_playlists(const std::vector<ListDef> &defs) {
+    std::vector<std::string> to;
+    memset(this->teams, 0, sizeof(this->teams));
+    for (size_t n = 0; n < defs.size(); n++) {
+      to.push_back(defs[n].name);
+      this->teams[n] = list_mask(defs[n].teams, this->favs);
+    }
+    this->set_names(to);
+  }
+  // The favorites, and the playlists' teams moved with them (remap_lists_).
+  void set_favs(const std::vector<TeamRef> &to) {
+    for (uint8_t n = 0; n < this->count; n++)
+      this->teams[n] = remap_mask(this->teams[n], this->favs, to);
+    this->favs = to;
+  }
+};
+
+// What ESPHome's sync() writes: each saved setting in the order it was first
+// saved, a later save of it in the same place.
+enum class Pref { FAVS, LIVE7, LISTS9, LISTS13, LATER, NEW };
+struct Writes {
+  std::vector<std::pair<Pref, Flash>> items;
+  void save(Pref what, const Flash &now) {
+    for (auto &i : this->items)
+      if (i.first == what) {
+        i.second = now;
+        return;
+      }
+    this->items.emplace_back(what, now);
+  }
+  // The first n of them reach flash. fail: that one doesn't.
+  void run(Flash &f, size_t n, int fail = -1) const {
+    for (size_t i = 0; i < std::min(n, this->items.size()); i++) {
+      const Flash &from = this->items[i].second;
+      if ((int) i == fail)
+        continue;
+      switch (this->items[i].first) {
+        case Pref::FAVS:
+          f.favs = from.favs;
+          break;
+        case Pref::LIVE7:
+          f.live7 = from.live7;
+          break;
+        case Pref::LISTS9:
+          memcpy(f.names, from.names, sizeof(f.names));
+          memcpy(f.teams, from.teams, sizeof(f.teams));
+          f.count = from.count;
+          break;
+        case Pref::LISTS13:
+          memcpy(f.lists13, from.lists13, sizeof(f.lists13));
+          f.sum13 = from.sum13;
+          break;
+        case Pref::LATER:
+          f.later = from.later;
+          break;
+        case Pref::NEW:
+          f.p = from.p;
+          break;
+      }
+    }
+  }
+};
+
+// One request or restore, its settings in the order they are applied. A
+// nullptr, an empty favs or a 0 leaves that one alone.
+struct Change {
+  const char *what;
+  std::vector<TeamRef> favs;
+  const char *live;
+  const char *lists;
+  int later;
 };
 
 // Older firmware (v2026.12): 16 bits, and playlists whose sports drop when
@@ -78,62 +156,114 @@ void set_lists(Flash &f, const std::string &text) {
     names.push_back(defs[n].name);
     to[n] = (uint16_t) (list_leagues_after(defs, n, old_names, had) & kKnown);
   }
-  f.set_names(names);
+  f.set_playlists(defs);
   memcpy(f.lists13, to, sizeof(to));
   f.sum13 = list_names_sum(f.names, f.count);
 }
+// Its writes for a change, in the order set_favorites_, set_live_mask_ and
+// set_lists_ have on dev.
+Writes writes(Flash now, const Change &c) {
+  Writes w;
+  if (!c.favs.empty()) {
+    now.set_favs(c.favs);
+    w.save(Pref::FAVS, now);
+    w.save(Pref::LIVE7, now);  // favorites 5 to 16 share it
+    w.save(Pref::LISTS9, now);
+  }
+  if (c.live != nullptr) {
+    now.live7 = (uint16_t) (live_mask_from_keys(c.live) & kKnown);
+    w.save(Pref::LIVE7, now);
+  }
+  if (c.lists != nullptr) {
+    set_lists(now, c.lists);
+    w.save(Pref::LISTS9, now);
+    w.save(Pref::LISTS13, now);
+  }
+  if (c.later != 0) {
+    now.later = c.later;
+    w.save(Pref::LATER, now);
+  }
+  return w;
+}
 }  // namespace old_fw
 
-// This firmware, writing flash in the order of gameday.cpp's mark_leagues_,
-// set_lists_ and save_leagues_. writes: the power goes after that many.
+// This firmware, writing flash in the order of gameday.cpp's set_favorites_,
+// set_live_mask_, set_lists_ and write_prefs_. writes: the power goes after
+// that many.
 namespace new_fw {
 constexpr int kAll = 99;
-void save(Flash &f, LeaguePrefs p, int writes) {
-  if (writes-- > 0)
-    f.live7 = (uint16_t) p.live;
-  if (writes-- > 0) {
-    for (uint8_t n = 0; n < kListMax; n++)
-      f.lists13[n] = (uint16_t) p.lists[n];
-    f.sum13 = list_names_sum(f.names, f.count);
+void old_lists(Flash &now) {
+  for (uint8_t n = 0; n < kListMax; n++)
+    now.lists13[n] = (uint16_t) now.p.lists[n];
+  now.sum13 = list_names_sum(now.names, now.count);
+}
+// write_prefs_: what w holds already, and the picks around it.
+Writes write_prefs(const Writes &w, Flash now, bool mark) {
+  Writes out;
+  if (mark) {
+    now.p.pending = 1;
+    out.items.emplace_back(Pref::NEW, now);
   }
-  p.pending = 0;
-  if (writes-- > 0)
-    f.p = p;
+  Writes rest = w;
+  now.live7 = (uint16_t) now.p.live;
+  rest.save(Pref::LIVE7, now);
+  old_lists(now);
+  rest.save(Pref::LISTS13, now);
+  now.p.pending = 0;
+  rest.save(Pref::NEW, now);
+  out.items.insert(out.items.end(), rest.items.begin(), rest.items.end());
+  return out;
 }
 LeaguePrefs boot(Flash &f, int writes = kAll) {
-  LeaguePrefs p = f.p;
-  league_prefs_load(p, f.live7, f.sum13 == list_names_sum(f.names, f.count) ? f.lists13 : nullptr, f.names, f.count);
-  save(f, p, writes);
-  return p;
+  Flash now = f;
+  league_prefs_load(now.p, f.live7, f.sum13 == list_names_sum(f.names, f.count) ? f.lists13 : nullptr, f.names,
+                    f.count);
+  write_prefs({}, now, false).run(f, writes);
+  return now.p;
 }
-void set_live(Flash &f, const std::string &keys, int writes = kAll) {
-  LeaguePrefs p = boot(f);
-  p.live = live_mask_after(p.live, live_mask_from_keys(keys));
-  p.pending = 1;
-  if (writes-- > 0)
-    f.p = p;
-  save(f, p, writes);
-}
-void set_lists(Flash &f, const std::string &text, int writes = kAll) {
-  LeaguePrefs p = boot(f);
-  const std::vector<ListDef> defs = parse_lists(text, kFavMax);
-  const std::vector<std::string> old_names = f.name_list();
-  std::vector<std::string> names;
-  LeagueMask to[kListMax]{};
-  for (size_t n = 0; n < defs.size(); n++) {
-    names.push_back(defs[n].name);
-    to[n] = list_leagues_after(defs, n, old_names, p.lists);
+Writes writes(Flash now, const Change &c) {
+  Writes w;
+  bool mark = false;
+  if (!c.favs.empty()) {
+    now.set_favs(c.favs);
+    w.save(Pref::FAVS, now);
+    w.save(Pref::LIVE7, now);
+    w.save(Pref::LISTS9, now);
   }
-  Flash after;
-  after.set_names(names);
-  memcpy(p.lists, to, sizeof(to));
-  league_prefs_name(p, after.names, after.count);
-  p.pending = 1;
-  if (writes-- > 0)
-    f.p = p;
-  if (writes-- > 0)
-    f.set_names(names);
-  save(f, p, writes);
+  if (c.live != nullptr) {
+    LeaguePrefs to = now.p;
+    to.live = live_mask_after(to.live, live_mask_from_keys(c.live));
+    mark = mark || league_prefs_mark(now.p, to);
+    now.p = to;
+    now.live7 = (uint16_t) now.p.live;
+    w.save(Pref::LIVE7, now);
+  }
+  if (c.lists != nullptr) {
+    const std::vector<ListDef> defs = parse_lists(c.lists, kFavMax);
+    LeaguePrefs to = now.p;
+    for (size_t n = 0; n < kListMax; n++)
+      to.lists[n] = n < defs.size() ? list_leagues_after(defs, n, now.name_list(), now.p.lists) : 0;
+    now.set_playlists(defs);
+    league_prefs_name(to, now.names, now.count);
+    mark = mark || league_prefs_mark(now.p, to);
+    now.p = to;
+    w.save(Pref::LISTS9, now);
+    old_lists(now);
+    w.save(Pref::LISTS13, now);
+  }
+  if (c.later != 0) {
+    now.later = c.later;
+    w.save(Pref::LATER, now);
+  }
+  return write_prefs(w, now, mark);
+}
+void set_live(Flash &f, const std::string &keys, int n = kAll) {
+  boot(f);
+  writes(f, {"", {}, keys.c_str(), nullptr, 0}).run(f, n);
+}
+void set_lists(Flash &f, const std::string &text, int n = kAll) {
+  boot(f);
+  writes(f, {"", {}, nullptr, text.c_str(), 0}).run(f, n);
 }
 }  // namespace new_fw
 
@@ -166,7 +296,8 @@ static void test_update() {
   // A second start changes nothing.
   const Flash once = f;
   new_fw::boot(f);
-  CHECK(memcmp(&once, &f, sizeof(f)) == 0);
+  CHECK(memcmp(&once.p, &f.p, sizeof(f.p)) == 0 && once.live7 == f.live7 && once.sum13 == f.sum13);
+  CHECK(memcmp(once.lists13, f.lists13, sizeof(f.lists13)) == 0);
 
   // A power cut anywhere in that first start: the next one ends the same.
   for (int writes = 0; writes <= 3; writes++) {
@@ -286,6 +417,156 @@ static void test_step_back_lists() {
       CHECK(p.count == 2 && p.lists[0] == NWSL && p.lists[1] == (NBA | L40) && p.lists[2] == 0);
     check_settled(cut);
   }
+}
+
+// The mark goes to flash first only for a league past 15, in any pick before
+// or after the change.
+static void test_mark() {
+  LeaguePrefs none{}, low{};
+  low.live = 0xFFFF;
+  for (LeagueMask &l : low.lists)
+    l = 0xFFFF;
+  CHECK(!league_prefs_mark(none, none) && !league_prefs_mark(none, low) && !league_prefs_mark(low, low));
+  for (const LeagueMask high : {(LeagueMask) 0x10000, L40, (LeagueMask) 0x8000000000000000}) {
+    LeaguePrefs p = low;
+    p.live |= high;
+    CHECK(league_prefs_mark(p, low) && league_prefs_mark(low, p));
+    for (uint8_t n = 0; n < kListMax; n++) {
+      p = low;
+      p.lists[n] = high;
+      CHECK(league_prefs_mark(p, none) && league_prefs_mark(none, p));
+    }
+  }
+}
+
+// The power goes after each write of a change. With leagues 0 to 15 alone the
+// next start has what dev's own order leaves at that write, except that a
+// playlist keeps its sports by name where dev, with the names written and the
+// sports not, drops every playlist's. better: that happens at one of the cuts.
+static void test_power_cuts() {
+  const std::vector<TeamRef> favs = {{0, 6}, {4, 13}, {3, 9}, {2, 7}};
+  Flash start;
+  start.favs = favs;
+  start.live7 = (uint16_t) (NFL | NHL | NWSL);
+  start.later = 1;
+  old_fw::set_lists(start, "Sunday=nfl:6,@lg:nfl;Hockey=nhl:9,@lg:nhl,@lg:nba;Teams=mlb:13;Soccer=@lg:nwsl");
+  new_fw::boot(start);
+  CHECK(start.teams[0] == 1 && start.teams[1] == 4 && start.teams[2] == 2 && start.teams[3] == 0);
+
+  const std::vector<TeamRef> other = {{2, 7}, {4, 13}, {0, 12}};
+  const std::vector<std::pair<Change, bool>> today = {
+      {{"live", {}, "nba,mlb", nullptr, 0}, false},
+      {{"live, auto", {}, "", nullptr, 0}, false},
+      {{"teams and sports under the same name", {}, nullptr,
+        "Sunday=mlb:13,@lg:mlb;Hockey=nhl:9,@lg:nhl,@lg:nba;Teams=mlb:13;Soccer=@lg:nwsl", 0},
+       false},
+      {{"rename", {}, nullptr, "Sundays=nfl:6,@lg:nfl;Hockey=nhl:9,@lg:nhl,@lg:nba;Teams=mlb:13;Soccer=@lg:nwsl", 0},
+       true},
+      {{"delete", {}, nullptr, "Hockey=nhl:9,@lg:nhl,@lg:nba;Teams=mlb:13;Soccer=@lg:nwsl", 0}, true},
+      {{"add", {}, nullptr,
+        "Sunday=nfl:6,@lg:nfl;Hockey=nhl:9,@lg:nhl,@lg:nba;Teams=mlb:13;Soccer=@lg:nwsl;Night=@lg:mlb", 0},
+       true},
+      {{"move", {}, nullptr, "Hockey=nhl:9,@lg:nhl,@lg:nba;Sunday=nfl:6,@lg:nfl;Teams=mlb:13;Soccer=@lg:nwsl", 0},
+       true},
+      {{"restore, other playlists", other, "nba", "Hockey=nba:7,@lg:nba;Night=mlb:13,@lg:mlb,@lg:nhl", 5}, true},
+      {{"restore, the same names", other, "nba",
+        "Sunday=nfl:12,@lg:nfl,@lg:mlb;Hockey=nba:7,@lg:nba;Teams=mlb:13;Soccer=@lg:nwsl,@lg:nba", 5},
+       false},
+  };
+  for (const auto &t : today) {
+    const Change &c = t.first;
+    const Writes dev = old_fw::writes(start, c), ours = new_fw::writes(start, c);
+    // The same writes in the same order, then the new copy, last and once.
+    CHECK(ours.items.size() > dev.items.size() && ours.items.back().first == Pref::NEW);
+    for (size_t i = 0; i < ours.items.size(); i++) {
+      if (i < dev.items.size())
+        CHECK(ours.items[i].first == dev.items[i].first);
+      CHECK((ours.items[i].first == Pref::NEW) == (i + 1 == ours.items.size()));
+    }
+    int better = 0;
+    for (size_t n = 0; n <= ours.items.size(); n++) {
+      Flash there = start, here = start;
+      dev.run(there, n);
+      ours.run(here, n);
+      const LeaguePrefs p = new_fw::boot(here);
+      CHECK(here.favs == there.favs && here.later == there.later && here.count == there.count);
+      CHECK(memcmp(here.names, there.names, sizeof(here.names)) == 0);
+      CHECK(memcmp(here.teams, there.teams, sizeof(here.teams)) == 0);
+      CHECK(p.live == old_fw::live(there));
+      if (there.sum13 == list_names_sum(there.names, there.count)) {
+        for (uint8_t k = 0; k < kListMax; k++)
+          CHECK(p.lists[k] == old_fw::list(there, k));
+      } else {
+        better++;
+        for (uint8_t k = 0; k < here.count; k++) {
+          const std::string name(here.names[k], strnlen(here.names[k], kListNameMax));
+          const LeagueMask had = name.rfind("Sunday", 0) == 0 ? NFL
+                                 : name == "Hockey"           ? (NHL | NBA)
+                                 : name == "Soccer"           ? NWSL
+                                                              : 0;
+          CHECK(p.lists[k] == had && old_fw::list(there, k) == 0);
+        }
+      }
+      check_settled(here);
+    }
+    if (better != (t.second ? 1 : 0))
+      printf("%s: better than dev at %d cuts\n", c.what, better);
+    CHECK(better == (t.second ? 1 : 0));
+  }
+
+  // With league 40 in it, before or after: marked first, and from there on
+  // Live games' picks are whole. The favorites never go to flash before it.
+  Flash with = start;
+  new_fw::set_lists(with, "Sunday=nfl:6,@lg:nfl,@lg:madeup;Hockey=nhl:9,@lg:nhl;Teams=mlb:13;Soccer=@lg:nwsl");
+  const Change in = {"restore", other, "nba,madeup", "Hockey=nba:7,@lg:nba;Night=mlb:13,@lg:mlb,@lg:madeup", 5};
+  const Change out = {"restore", other, "nba", "Hockey=nba:7,@lg:nba;Night=mlb:13,@lg:mlb", 5};
+  for (const auto &[from, c] : {std::pair<Flash, Change>{start, in}, {with, out}, {with, in}}) {
+    const Writes w = new_fw::writes(from, c);
+    CHECK(w.items.size() == 7 && w.items[0].first == Pref::NEW && w.items.back().first == Pref::NEW);
+    Flash whole = from;
+    w.run(whole, new_fw::kAll);
+    for (size_t n = 0; n <= w.items.size(); n++) {
+      Flash cut = from;
+      w.run(cut, n);
+      const LeaguePrefs p = new_fw::boot(cut);
+      CHECK(p.live == (n == 0 ? from.p.live : whole.p.live));
+      CHECK((cut.favs == other) == (n >= 2));
+      // The playlists are the fourth write: with the new ones there, so are their sports.
+      if (n == 0 || n >= 4)
+        CHECK(memcmp(p.lists, n == 0 ? from.p.lists : whole.p.lists, sizeof(p.lists)) == 0);
+      check_settled(cut);
+    }
+  }
+}
+
+// A write that fails with the rest written: the new copy is marked after
+// it, and the next start keeps the change.
+static void test_failed_write() {
+  for (const char *live : {"nba", "nba,madeup", ""}) {
+    Flash f = release_panel();
+    new_fw::boot(f);
+    const Change c = {"", {}, live, "Sunday=@lg:mlb;Hockey=@lg:nhl;Teams=nfl:6;Soccer=@lg:nwsl", 0};
+    const Writes w = new_fw::writes(f, c);
+    for (size_t i = 0; i < w.items.size(); i++) {
+      if (w.items[i].first != Pref::LIVE7 && w.items[i].first != Pref::LISTS13)
+        continue;
+      Flash failed = f;
+      w.run(failed, new_fw::kAll, (int) i);
+      failed.p.pending = 1;
+      const LeaguePrefs p = new_fw::boot(failed);
+      CHECK(p.live == live_mask_from_keys(live) && p.lists[0] == MLB && p.lists[1] == NHL && p.lists[3] == NWSL);
+      check_settled(failed);
+    }
+  }
+}
+
+// The leaderboards keep 32 bits. A league past them has none.
+static void test_leaderboards() {
+  CHECK(league_bit32(League::PGA) == PGA && league_bit32(League::MADEUP) == 0 && league_bit32(League::MADEOFF) == 0);
+  CHECK(league_bit32((League) 31) == 0x80000000 && league_bit32((League) 32) == 0 && league_bit32((League) 42) == 0);
+  LeaderboardsText t;
+  CHECK(parse_leaderboards("golf:pga,madeup", t) && t.on == PGA);
+  CHECK(t.skipped == std::vector<std::string>{"golf:madeup"});
 }
 
 // A league picked on other firmware that this one has no row for.
@@ -454,6 +735,10 @@ int main() {
   test_update();
   test_step_back_live();
   test_step_back_lists();
+  test_mark();
+  test_power_cuts();
+  test_failed_write();
+  test_leaderboards();
   test_missing_league();
   test_scan();
   test_playlist();

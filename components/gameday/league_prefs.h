@@ -9,10 +9,13 @@
 // - Older firmware ran and the owner changed a pick there. The last firmware
 //   that knew a league decides it: leagues 0 to 15 as the old copy says, the
 //   later ones, which older firmware can't show or change, as this one says.
-// - The power went between the two writes. This copy goes first, marked
-//   pending, so it wins. The playlists themselves are written after it. A cut
-//   between those two brings back one the edit dropped with its leagues 0 to
-//   15, but without its own later ones. That loss is accepted.
+// - The power went partway through a save. This copy is written last, so until
+//   then the old copies decide and a cut leaves what older firmware's own order
+//   of writes leaves. They can't say a league past 15, so a change with one
+//   before or after it (league_prefs_mark) writes this copy first as well,
+//   marked pending, and it wins. The playlists themselves are written after
+//   it. A cut between those two brings back one the edit dropped with its
+//   leagues 0 to 15, but without its own later ones. That loss is accepted.
 // Pure, no ESPHome includes, so the host tests cover it.
 #pragma once
 
@@ -30,7 +33,7 @@ struct LeaguePrefs {
   LeagueMask lists[kListMax];  // the sports of playlist n + 1
   uint32_t names[kListMax];    // that playlist's name (list_name_hash)
   uint8_t count;               // how many playlists there were
-  uint8_t pending;             // 1: the old copies were not written yet
+  uint8_t pending;             // 1: the old copies may not be written yet
   uint8_t spare[6];
 };
 static_assert(sizeof(LeaguePrefs) == 208,
@@ -69,19 +72,29 @@ inline void league_prefs_name(LeaguePrefs &p, ListNames names, uint8_t count) {
     p.names[n] = n < count ? list_name_hash(names[n]) : 0;
 }
 
+constexpr LeagueMask kOldLeagues = 0xFFFF;  // the leagues the old copies have a bit for
+
+// Whether the change from before to after is saved pending first: a league the
+// old copies can't hold is in either of them.
+inline bool league_prefs_mark(const LeaguePrefs &before, const LeaguePrefs &after) {
+  LeagueMask all = before.live | after.live;
+  for (uint8_t n = 0; n < kListMax; n++)
+    all |= before.lists[n] | after.lists[n];
+  return (all & ~kOldLeagues) != 0;
+}
+
 // p as setup() uses it, from both saved copies. p is all zero when there was
 // none to load: the first start after the update. old_lists is nullptr when
 // the old copy of the playlists' sports is missing or belongs to other
 // playlists (list_names_sum). names and count are the playlists now.
 inline void league_prefs_load(LeaguePrefs &p, uint16_t old_live, const uint16_t *old_lists, ListNames names,
                               uint8_t count) {
-  constexpr LeagueMask kOld = 0xFFFF;  // the leagues the old copies have a bit for
   const bool cut = p.pending != 0;
   old_live = (uint16_t) live_mask_games(old_live);
   // None picked any more is "Leagues follow your favorites", which clears
   // every pick here too.
-  if (!cut && (p.live & kOld) != old_live)
-    p.live = old_live == 0 ? 0 : (p.live & ~kOld) | old_live;
+  if (!cut && (p.live & kOldLeagues) != old_live)
+    p.live = old_live == 0 ? 0 : (p.live & ~kOldLeagues) | old_live;
 
   const LeaguePrefs was = p;
   league_prefs_name(p, names, count);
@@ -91,7 +104,7 @@ inline void league_prefs_load(LeaguePrefs &p, uint16_t old_live, const uint16_t 
     const int k = n < count ? league_prefs_place(was, names, count, n) : -1;
     p.lists[n] = k >= 0 ? was.lists[k] : 0;
     if (n < count && old_lists != nullptr && !reached)
-      p.lists[n] = (p.lists[n] & ~kOld) | old_lists[n];
+      p.lists[n] = (p.lists[n] & ~kOldLeagues) | old_lists[n];
   }
   p.pending = 0;
 }

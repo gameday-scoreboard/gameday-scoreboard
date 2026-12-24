@@ -1081,29 +1081,60 @@ void GamedayComponent::load_leagues_() {
   const ::espn::LeaguePrefs was = this->leagues_;
   ::espn::league_prefs_load(this->leagues_, this->prefs7_.live_mask, old_lists ? old.leagues : nullptr,
                             this->prefs9_.name, this->prefs9_.count);
-  if (!had || memcmp(&was, &this->leagues_, sizeof(was)) != 0)
-    this->save_leagues_();
+  if (had && memcmp(&was, &this->leagues_, sizeof(was)) == 0)
+    return;
+  // Now: left queued, these would go to flash ahead of the playlists of a
+  // change made before the next write.
+  this->leagues_changed_ = true;
+  this->write_prefs_();
 }
 
-void GamedayComponent::mark_leagues_() {
-  this->leagues_.pending = 1;
-  this->league_pref_.save(&this->leagues_);
-  // Now, even inside a batch: from here on a power cut finds this copy whole.
-  global_preferences->sync();
+void GamedayComponent::change_leagues_(const ::espn::LeaguePrefs &to) {
+  this->leagues_mark_ = this->leagues_mark_ || ::espn::league_prefs_mark(this->leagues_, to);
+  this->leagues_changed_ = true;
+  this->leagues_ = to;
 }
 
-void GamedayComponent::save_leagues_() {
+void GamedayComponent::save_old_live_() {
   this->prefs7_.live_mask = (uint16_t) this->leagues_.live;
   this->pref7_.save(&this->prefs7_);
+}
+
+void GamedayComponent::save_old_lists_() {
   Prefs13 old{};
   for (uint8_t n = 0; n < ::espn::kListMax; n++)
     old.leagues[n] = (uint16_t) this->leagues_.lists[n];
   old.names = ::espn::list_names_sum(this->prefs9_.name, this->prefs9_.count);
   this->pref13_.save(&old);
-  // Last: sync() writes in the order of the saves. Read in ESPHome 2026.12.2;
-  // look again when the version changes.
+}
+
+void GamedayComponent::write_prefs_() {
+  if (!this->leagues_changed_) {
+    global_preferences->sync();
+    return;
+  }
+  // sync() writes in the order each setting was first saved, and saving one
+  // again keeps its place. Read in ESPHome 2026.12.2; look again when the
+  // version changes.
+  if (this->leagues_mark_) {
+    this->leagues_.pending = 1;
+    this->league_pref_.save(&this->leagues_);
+    this->league_pref_.sync();  // this one alone, ahead of the rest
+  }
+  this->save_old_live_();
+  this->save_old_lists_();
   this->leagues_.pending = 0;
   this->league_pref_.save(&this->leagues_);
+  const bool ok = global_preferences->sync();
+  this->leagues_changed_ = this->leagues_mark_ = !ok;
+  if (ok)
+    return;
+  // sync() doesn't say which write failed. If it was an old copy, the next
+  // start would take it for a pick made on older firmware, so the new one is
+  // marked. The next write tries all of them again.
+  this->leagues_.pending = 1;
+  this->league_pref_.save(&this->leagues_);
+  this->league_pref_.sync();
 }
 
 ::espn::ListOpt GamedayComponent::list_opt_(uint8_t n) const {
@@ -1209,10 +1240,8 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   }
   ::espn::league_prefs_name(leagues, p.name, p.count);
   const bool leagues_moved = memcmp(&leagues, &this->leagues_, sizeof(leagues)) != 0;
-  if (leagues_moved) {
-    this->leagues_ = leagues;
-    this->mark_leagues_();
-  }
+  if (leagues_moved)
+    this->change_leagues_(leagues);
   // The playlist being played stays chosen by its name; with that name gone
   // it is every favorite. keep (list= in the same request, as a rename sends
   // it) names it instead.
@@ -1239,7 +1268,7 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   this->prefs12_ = p12;
   this->pref12_.save(&this->prefs12_);
   if (leagues_moved)
-    this->save_leagues_();
+    this->save_old_lists_();
   this->sync_prefs_();
   ESP_LOGI(TAG, "Playlists: %u", (unsigned) p.count);
   this->publish_playlist_select_();
@@ -2463,14 +2492,15 @@ void GamedayComponent::set_live_mask_(::espn::LeagueMask mask) {
   if (mask == this->leagues_.live)
     return;
   std::vector<League> before = this->live_leagues_();
-  this->leagues_.live = mask;
+  ::espn::LeaguePrefs leagues = this->leagues_;
+  leagues.live = mask;
+  this->change_leagues_(leagues);
   {
     // Before the flash writes: a backup asked for during them has the pick.
     std::lock_guard<std::mutex> lock(this->state_mutex_);
     this->live_backup_ = mask;
   }
-  this->mark_leagues_();
-  this->save_leagues_();
+  this->save_old_live_();
   this->sync_prefs_();
   if (!this->live_leagues_changed_(before))
     this->rebuild_state_(&this->last_fields_);
@@ -4058,7 +4088,7 @@ void GamedayComponent::set_custom_countdown_day(uint32_t ymd) {
 // apply_ops_ share one write at its end (end_batch_).
 void GamedayComponent::sync_prefs_() {
   if (this->sync_gate_.request())
-    global_preferences->sync();
+    this->write_prefs_();
 }
 
 void GamedayComponent::begin_batch_() {
@@ -4070,7 +4100,7 @@ void GamedayComponent::end_batch_() {
   if (this->state_gate_.end())
     this->rebuild_state_(&this->last_fields_);
   if (this->sync_gate_.end())
-    global_preferences->sync();
+    this->write_prefs_();
 }
 
 void GamedayComponent::set_auto_update(bool on) {
