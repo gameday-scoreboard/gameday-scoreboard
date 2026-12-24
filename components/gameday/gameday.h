@@ -56,6 +56,7 @@
 #include "flights_looks.h"
 #include "flights_page.h"
 #include "frame_rows.h"
+#include "racing_board.h"
 #include "racing_page.h"
 #include "golf_card_look.h"
 #include "golf_page.h"
@@ -478,6 +479,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // (no_team_default), or Live games' own list on auto with no favorites
   // (live_every_league). Men's college basketball is the Top 25 slate then.
   bool every_league_() const;
+  uint16_t fav_league_bits_() const;  // the favorites' leagues, a bit per League; builds no list
   bool today_only() const { return (this->prefs7_.flags & FAV7_TODAY) != 0; }
   bool jump_to_action() const { return (this->prefs7_.flags & FAV7_JUMP) != 0; }
   bool score_banner() const { return (this->prefs7_.flags & FAV7_NO_BANNER) == 0; }
@@ -791,7 +793,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   }
   // The F1 page is up on a lit screen, picked or put up by the Scoreboard
   // (pages/f1.yaml draws it only then).
+#if LEAGUE_NASCAR()
+  bool f1_up() const { return this->f1_data_.on || this->nascar_.on; }
+#else
   bool f1_up() const { return this->f1_data_.on; }
+#endif
   // pages/weather.yaml's gd_wxp_pinned, read for showing_now_().
   void set_wxp_pinned_ref(const bool *pinned) { this->wxp_pinned_ = pinned; }
   // After the game is Weather and it is between games: the Weather page goes
@@ -1266,6 +1272,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void golf_show_();
   void golf_hide_();
   void golf_card_frame_();
+  bool golf_card_room_();
   void golf_card_free_();
   // The news card (news.h): the last read's headlines, one per line (PSRAM),
   // where they came from, and the card's turns. It and the message card take
@@ -1862,6 +1869,32 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   std::atomic<uint64_t> f1_bytes_{0};
   // Each works on one series' data; which one is its weekend's `series`.
   void f1_tick_(F1Data &d, ::espn::SportUp page);  // from loop(): whether the page is up, and Director
+#if LEAGUE_NASCAR()
+  // NASCAR on the same page as a board (racing_board.h, racing_board.cpp):
+  // its race is an F1Data like F1's, with what the board adds.
+  struct BoardData : F1Data {
+    ::espn::BoardDriver driver;  // followed, saved
+    ESPPreferenceObject driver_pref;
+    uint32_t since_ms{0};  // board_since
+    uint16_t top_lap{0};   // and the furthest lap read of this race
+    ::espn::BoardPoints points;
+    ::espn::RacingId points_race{0};  // the last race over when they were read
+    uint32_t points_ms{0};   // millis() of the last points read's start, 0 = none
+    uint32_t points_for{0};  // and the driver followed then
+    Fail points_fail;
+  };
+  static_assert(sizeof(::espn::BoardDriver) == 28,
+                "BoardDriver is saved: a new size needs a new preference key or a migration, not a new number");
+  BoardData &nascar_{psram_object<BoardData>()};
+  void load_nascar_();
+  void set_nascar_driver_(const ::espn::BoardDriver &d);
+  bool nascar_follows_() const;  // NASCAR is followed in this mode
+  bool nascar_watch_();          // and its races are read with the page down
+  bool board_points_due_(const BoardData &d, int s) const;
+  void apply_board_points_(BoardData &d);
+  ::espn::F1Screen board_draw_(BoardData &d, ::espn::F1Frame &f);
+  void nascar_state_(JsonDocument &doc) const;
+#endif
   uint8_t f1_due_(const F1Data &d);  // the Job's need_f1 for a read due now, 0 for none
   void start_f1_job_(F1Data &d, uint8_t kind);
   void run_f1_job_();
@@ -2593,7 +2626,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool fl_ok{false};
     int fl_status{0};        // HTTP status, 0 for no answer
     uint32_t fl_wait_ms{0};  // a refusal's Retry-After, else its x-ratelimit-reset; 0 for none
-    // The F1 page (racing.h): 1 reads the weekend from the site scoreboard,
+    // The F1 page (racing.h): 3 reads a board's points (racing_board.h),
+    // 1 reads the weekend from the site scoreboard,
     // 2 a round of the session's reads (its order, its status and the
     // statistics of the drivers in f1_ids), on this task like the weather.
     uint8_t need_f1{0};
@@ -2612,6 +2646,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t f1_ms{0};                 // how long the round's reads took
     uint8_t f1_conns{0};               // connections the round opened (1 when every read rode the first)
     uint32_t f1_cut{0};                // the driver whose statistics reply was cut off, 0 = none
+#if LEAGUE_NASCAR()
+    uint32_t board_follow{0};  // the followed driver, read past the points' first twelve
+    ::espn::BoardPoints board_points;
+    bool board_points_ok{false};
+#endif
     // One of two or four games on one screen (games_feed.h), read into game
     bool need_games{false};
     uint32_t games_event{0};
@@ -3226,7 +3265,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void save_team_cache_(const ::espn::Team *team);
   // Boot, before the first fetch: Wi-Fi is up but the clock is not set yet.
   void wait_for_clock_();
-  bool clock_set_() const { return this->time_ != nullptr && this->time_->now().is_valid(); }
+  // The epoch alone, not now().is_valid(): the loop asks several times a
+  // pass, and now() works out the whole local time.
+  bool clock_set_() const {
+    return this->time_ != nullptr && (int64_t) this->time_->timestamp_now() >= ::espn::kClockSetEpoch;
+  }
   uint32_t wifi_up_ms_{0};      // millis() when the loop first saw Wi-Fi this boot, 0 = not yet
   uint32_t sntp_asked_ms_{0};   // millis() of the last nudge to the time server, 0 = none since Wi-Fi came up
   uint32_t http_clock_ms_{0};   // millis() of the last Date header read, 0 = none since Wi-Fi came up
@@ -3330,7 +3373,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void strip_tick_();
   void ticker_cover_();
   // While a favorite has the board, the others that are live get a slower
-  // poll of their own for the action and the score banner. -1 when none is due.
+  // poll of their own for the action, the score banner and a delayed start.
+  // -1 when none is due.
   int fav_side_due_(uint32_t now, int64_t now_epoch) const;
   bool fav_released_(const FavEntry &e, uint32_t now, int64_t now_epoch) const;
   // Its team read is due. released: count it as missing its next game.
