@@ -17,7 +17,7 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 
-namespace esphome::storage {
+namespace esphome::storage_area {
 
 static const char *const TAG = "storage";
 static const char *const ROOT = "/storage";
@@ -286,4 +286,4 @@ void StorageComponent::dump_config() {
                 g_formatted ? ", formatted first" : "");
 }
 
-}  // namespace esphome::storage
+}  // namespace esphome::storage_area
