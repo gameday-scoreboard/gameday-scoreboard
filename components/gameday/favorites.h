@@ -34,7 +34,7 @@ struct FavGame {
   // The team is in the playlist being played (playlists.h). One that isn't
   // still locks on near its kickoff, but stays out of the idle playlist.
   bool in_list{true};
-  // The game's league and ESPN id in one number, 0 for none: two favorites
+  // The game's league (club_group) and ESPN id in one number, 0 for none: two favorites
   // playing each other have the same.
   uint64_t event{0};
 };
@@ -438,7 +438,7 @@ inline int followed_favorite(const std::vector<FavGame> &games) {
 // board while it is live. Two favorites live at once follow Favorites' own
 // rule: stick with the one higher in the list, or alternate on the rotate timer.
 
-// One favorite team. ESPN team ids are per league.
+// One favorite team. ESPN team ids are per league, soccer's for them all (same_clubs).
 struct FavRef {
   uint8_t league{0};
   uint32_t id{0};
@@ -448,7 +448,7 @@ struct FavRef {
 // when no favorite is.
 inline int live_fav_rank(const LiveGame &g, const std::vector<FavRef> &favs) {
   for (int i = 0; i < (int) favs.size(); i++)
-    if (favs[i].league == g.league && favs[i].id != 0 && (favs[i].id == g.away_id || favs[i].id == g.home_id))
+    if (same_clubs(favs[i].league, g.league) && favs[i].id != 0 && (favs[i].id == g.away_id || favs[i].id == g.home_id))
       return i;
   return -1;
 }

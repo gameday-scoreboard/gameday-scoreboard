@@ -179,3 +179,37 @@ Liverpool | eflc:WXM wsl:EVE wsl:LIV
 London | eflc:CHA eflc:MIL eflc:QPR eflc:WAT eflc:WHU wsl:ARS wsl:CHA wsl:CHE wsl:CRY wsl:LCL wsl:TOT wsl:WHU
 Manchester | eflc:BLK eflc:BOL eflc:BUR eflc:PNE wsl:MAN wsl:MNC
 Nottingham | eflc:DER eflc:LCN
+# The Champions League's and the Europa League's clubs from other countries. One that plays in a league above
+# is in its metro already.
+Alkmaar | Netherlands | NL | 52.63 | 4.75 | uel:AZ
+Athens | Greece | GR | 37.98 | 23.73 | ucl:AEK uel:OLY
+Baku | Azerbaijan | AZ | 40.41 | 49.87 | ucl:SAB
+Be'er Sheva | Israel | IL | 31.25 | 34.79 | uel:HBE
+Białystok | Poland | PL | 53.13 | 23.16 | uel:JAG
+Bodø | Norway | NO | 67.28 | 14.40 | ucl:BODO
+Bratislava | Slovakia | SK | 48.15 | 17.11 | ucl:SLB
+Bruges | Belgium | BE | 51.21 | 3.22 | ucl:BRU
+Brussels | Belgium | BE | 50.85 | 4.35 | uel:AND uel:USG
+Budapest | Hungary | HU | 47.50 | 19.04 | uel:FER
+Celje | Slovenia | SI | 46.23 | 15.26 | uel:NKC
+Donetsk | Ukraine | UA | 48.00 | 37.80 | ucl:SHK
+Eindhoven | Netherlands | NL | 51.44 | 5.47 | ucl:PSV
+Glasgow | Scotland | GB | 55.86 | -4.25 | uel:CEL
+Graz | Austria | AT | 47.07 | 15.44 | uel:STG
+Heraklion | Greece | GR | 35.34 | 25.13 | uel:OFI
+Istanbul | Türkiye | TR | 41.01 | 28.98 | ucl:FEN ucl:GAL uel:BES
+Linz | Austria | AT | 48.31 | 14.29 | ucl:LAS
+Lisbon | Portugal | PT | 38.72 | -9.14 | ucl:SCP uel:SLB uel:TOR
+Nicosia | Cyprus | CY | 35.19 | 33.38 | uel:OMON
+Nijmegen | Netherlands | NL | 51.84 | 5.85 | uel:NEC
+Oslo | Norway | NO | 59.91 | 10.75 | uel:LSK
+Plzeň | Czechia | CZ | 49.75 | 13.38 | uel:PLZ
+Porto | Portugal | PT | 41.15 | -8.61 | ucl:FCP
+Poznań | Poland | PL | 52.41 | 16.93 | uel:LECH
+Prague | Czechia | CZ | 50.08 | 14.44 | ucl:SLP uel:SPP
+Rotterdam | Netherlands | NL | 51.92 | 4.48 | ucl:FEY
+Salzburg | Austria | AT | 47.81 | 13.06 | uel:SLZ
+Sofia | Bulgaria | BG | 42.70 | 23.32 | uel:LEV
+Stavanger | Norway | NO | 58.97 | 5.73 | ucl:VFK
+Yerevan | Armenia | AM | 40.18 | 44.51 | uel:ARA
+Zagreb | Croatia | HR | 45.81 | 15.98 | uel:DZG

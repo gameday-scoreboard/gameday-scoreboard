@@ -71,6 +71,10 @@ NAME_ORDER = first("mcbb", "ncaa", "wcvb", "mchk", "wcbb")
 # leagues.h leaderboard_sport(): a golf tour ranks golfers and has no teams,
 # so it has no home team.
 LEADERBOARD_SPORTS = ("GOLF",)
+# ESPN numbers a soccer club once for every competition. A club in one of these
+# cups is offered as its own league's team, and as the cup's only when no other
+# league in teams.h has it or that league is off (set_request.h own_league).
+CUPS = ("ucl", "uel")
 CORE_ROOT = "https://sports.core.api.espn.com/v2/sports"
 
 STATES = {
@@ -151,7 +155,9 @@ def parse_metros(text):
 def resolve_metros(metros, rows):
     """Turns league:ABBR into league:id. Stops on an unknown team, a college
     team, a team twice in one metro, or a pro team in no metro."""
-    by_abbr = {(lg, abbr): tid for lg, tid, abbr, _n in rows}
+    at_home = {tid for lg, tid, _a, _n in rows if LEAGUES[lg]["sport"] == "SOCCER" and lg not in CUPS}
+    in_cup = [(lg, tid) for lg, tid, _a, _n in rows if lg in CUPS]
+    by_abbr = {(lg, abbr): tid for lg, tid, abbr, _n in rows if (lg, tid) not in in_cup or tid not in at_home}
     order = list(LEAGUES)
     placed = set()
     out = []
@@ -168,6 +174,10 @@ def resolve_metros(metros, rows):
                 raise SystemExit(f"home_metros.txt:{m['line']}: {ref} is listed twice")
             refs.append((lg, tid))
             placed.add((lg, tid))
+            if tid in at_home and LEAGUES[lg]["sport"] == "SOCCER":
+                cups = [ref for ref in in_cup if ref[1] == tid]
+                placed.update(cups)
+                refs += cups if lg not in ON else []
         refs.sort(key=lambda r: order.index(r[0]))  # stable: a league keeps its own order
         out.append({"name": m["name"], "region": m["region"], "country": m["country"],
                     "lat": m["lat"], "lon": m["lon"], "teams": [f"{lg}:{tid}" for lg, tid in refs]})
@@ -404,7 +414,7 @@ def selftest():
     """The ways the build has to stop, and the lookup's edges, on made-up rows."""
     rows = [("nfl", 6, "DAL", "Dallas Cowboys"), ("nba", 6, "DAL", "Dallas Mavericks"),
             ("ncaa", 251, "TEX", "Texas Longhorns")]
-    rows += [(lg, 1, "X", "X") for lg, r in LEAGUES.items()
+    rows += [(lg, 2 if lg in CUPS else 1, "X", "X") for lg, r in LEAGUES.items()
              if lg not in ("nfl", "nba", "ncaa") and r["sport"] not in LEADERBOARD_SPORTS]
     base = "max_km 400\nDallas | TX | US | 32.78 | -96.80 | nfl:DAL nba:DAL "
     every = " ".join(f"{lg}:X" for lg, *_ in rows[3:] if lg not in COLLEGE)
@@ -433,6 +443,15 @@ def selftest():
     got = resolve_metros(metros, rows)[0]["teams"]
     assert [ref for ref in got if ref.split(":")[0] in ("nfl", "mlb", "mls", "epl", "nba", "wnba", "nhl")] == [
         "nfl:6", "mlb:1", "mls:1", "epl:1", "nba:6", "wnba:1", "nhl:1"], got
+
+    # A cup's club is its own league's team, and the cup's while that league is off.
+    was, ON[:] = ON[:], ["epl", "ucl"]
+    clubs = [("epl", 359, "ARS", "Arsenal"), ("laliga", 85, "CEL", "Celta Vigo"), ("ucl", 359, "ARS", "Arsenal"),
+             ("ucl", 85, "CEL", "Celta Vigo"), ("ucl", 256, "CEL", "Celtic")]
+    metros, _o, _k = parse_metros(base + every + "\nHere | X | GB | 0 | 0 | epl:ARS laliga:CEL ucl:CEL\n")
+    got = resolve_metros(metros, rows + clubs)[1]["teams"]
+    ON[:] = was
+    assert sorted(got) == ["epl:359", "laliga:85", "ucl:256", "ucl:85"], got
 
     # A league that is off takes its teams, and a school or metro left with none, out.
     was, ON[:] = ON[:], ["nfl", "ncaa"]
