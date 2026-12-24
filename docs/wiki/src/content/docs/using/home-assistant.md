@@ -114,7 +114,7 @@ Use `play: goal` for hockey or soccer, `play: home_run` for baseball, or leave `
 
 ## Messages
 
-The **Message** text entity puts a banner on the panel: set it, from a dashboard or an automation's `text.set_value`, and the text goes over the board for 10 seconds. The banner keeps the first 200 characters (an accented letter counts as two). The **show_message** action, listed as `esphome.<your panel's name>_show_message`, does the same with `message` and `seconds` (0 for 10):
+The **Message** text entity puts a banner on the panel: set it, from a dashboard or an automation's `text.set_value`, and the text goes over the board for 10 seconds. The banner keeps the first 200 characters, where an accented letter counts as two and a curly quote as three. The **show_message** action, listed as `esphome.<your panel's name>_show_message`, does the same with `message` and `seconds` (0 for 10):
 
 ```yaml
 - alias: "Tell the room the pizza is here"
