@@ -79,18 +79,18 @@ void GamedayComponent::set_golf_moments_(bool on) {
   // Back on: the next read learns the field again, so nothing that
   // happened while Moments was off plays as new
   if (on) {
-    for (uint32_t &ev : this->golf_page_.moment_event)
-      ev = 0;
+    for (::espn::GolfMomentsSeen &seen : this->golf_page_.moment_seen)
+      seen = ::espn::GolfMomentsSeen{};
   }
   this->sync_prefs_();
   this->rebuild_state_(&this->last_fields_);
 }
 
 // The golf moments (golf_moments.h) in a new read of the tour the Golf
-// page shows, each queued as a film. The first read of an event, the
-// first after an hour without one and the first after Moments is turned
-// back on only learn the field. Empties the read's whole-field copy either
-// way.
+// page shows, each queued as a film, the page up or waiting for its turn.
+// The first read of an event, the first after a gap (golf_moments_event) and
+// the first after Moments is turned back on only learn the field. Empties
+// the read's whole-field copy either way.
 void GamedayComponent::golf_find_moments_(uint8_t slot, ::espn::GolfBoard &b) {
   if (slot >= ::espn::kGolfSlots || b.all.empty()) {
     b.all.clear();
@@ -112,8 +112,7 @@ void GamedayComponent::golf_find_moments_(uint8_t slot, ::espn::GolfBoard &b) {
     st = new (mem) ::espn::golf::GolfMomentState();
   }
   const uint32_t now = millis() == 0 ? 1 : millis();
-  if (::espn::golf_moments_event(*st, this->golf_page_.moment_event[slot], this->golf_page_.moment_ms[slot],
-                                 b.event_id, now))
+  if (::espn::golf_moments_event(*st, this->golf_page_.moment_seen[slot], b.event_id, b.round_live, now))
     ESP_LOGI(TAG, "Golf moments: learning the field of event %u", (unsigned) b.event_id);
   char ids[FAV_MAX][12];
   const char *followed[FAV_MAX];
@@ -142,7 +141,7 @@ void GamedayComponent::golf_find_moments_(uint8_t slot, ::espn::GolfBoard &b) {
     if (!::espn::golf_film_cue(found.list[i], b, now, q))
       continue;
     ESP_LOGI(TAG, "Golf moment: %s, %s", ::espn::golf_film_name(q.film), q.name[0] != '\0' ? q.name : q.top[0]);
-    if (this->golf_page_.on && this->golf_page_.prefs.moments_off == 0 && shown)
+    if (this->golf_page_.prefs.moments_off == 0 && shown)
       ::espn::golf_film_push(this->golf_page_.ps, q);
   }
   if (found.dropped > 0)
