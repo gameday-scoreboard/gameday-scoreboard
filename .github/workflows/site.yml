@@ -43,6 +43,7 @@ jobs:
   gate:
     name: Skip while a release is pending
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       go: ${{ steps.check.outputs.go }}
     steps:
@@ -74,6 +75,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     # actions: read is for the Build artifact fallback (gh run download).
     permissions:
       contents: read
