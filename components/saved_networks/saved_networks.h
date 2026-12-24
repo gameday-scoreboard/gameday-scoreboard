@@ -241,7 +241,7 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   static constexpr uint32_t FAILED_MS = 120000;
   // How long a failed switch gives the network the panel was on, alone,
   // before the whole list goes back. Rejoining a network in range takes a
-  // few seconds; the offline restart in gameday-common.yaml runs a minute
+  // few seconds; the offline restart in gameday-common.yaml runs 90 seconds
   // after the switch gave up.
   static constexpr uint32_t FALLBACK_MS = 20000;
   // The longest a rejoin that only changed the order waits to be saved.
