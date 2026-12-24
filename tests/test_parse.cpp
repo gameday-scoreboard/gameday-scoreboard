@@ -13111,24 +13111,42 @@ static void test_score_log() {
   }
 
   // A field goal blocked and run back is a touchdown, as in Rams at Eagles on
-  // September 21, 2025 (ESPN's type, points and yards). A made one still reads FG.
+  // September 21, 2025 (ESPN's type, points, yards and text). A made one still
+  // reads FG.
   {
     ScoreLog bfg;
     bfg.update(log_read(26, 27, 4, "1:51"));
     bfg.update(log_read(26, 30, 4, "1:50", "Field Goal Good", 3, 21, "J. Elliott", 38));
-    bfg.update(log_read(26, 36, 4, "0:03", "Blocked Field Goal", 6, 21, "J. Davis", 61));
+    bfg.update(log_read(26, 36, 4, "0:03", "Blocked Field Goal", 6, 21, "J. Karty", 61,
+                        "Jordan Davis 61 Yd Return of Blocked Field Goal "));
     std::vector<std::string> b = bfg.lines("401");
     CHECK_EQ(b.size(), (size_t) 2);
     CHECK_EQ(b[0], std::string("Q4 1:50 Elliott 38 yd FG, PHI 30-26"));
-    CHECK_EQ(b[1], std::string("Q4 0:03 blocked FG return, PHI 36-26"));
+    CHECK_EQ(b[1], std::string("Q4 0:03 Davis 61 yd blocked FG return, PHI 36-26"));
     // Two scores between reads, the last a made field goal: still a field goal.
     bfg.update(log_read(29, 36, 5, "9:00", "Field Goal Good", 3, 6, "B. Aubrey", 50));
     bfg.update(log_read(29, 46, 5, "2:00", "Field Goal Good", 3, 21, "J. Elliott", 20));
     b = bfg.lines("401");
     CHECK_EQ(b.back(), std::string("OT 2:00 Elliott 20 yd FG, PHI 46-29"));
+    // Text that doesn't say who ran it back: no name, as the one ESPN gives may
+    // be the kicker's
+    GameSnapshot ret = log_read(26, 36, 4, "0:03", "Blocked Field Goal", 6, 21, "J. Karty", 61,
+                                "J.Karty 44 yard field goal is BLOCKED, TOUCHDOWN.");
+    CHECK_EQ(espn::detail::football_score_play(ret), std::string("blocked FG return"));
+    ret.last_play = "";
+    CHECK_EQ(espn::detail::football_score_play(ret), std::string("blocked FG return"));
+    ret.last_play = "Davis 61 Yd Return of Blocked Field Goal";
+    CHECK_EQ(espn::detail::football_score_play(ret), std::string("blocked FG return"));
+    ret.last_play = " Yd Return of ";
+    CHECK_EQ(espn::detail::football_score_play(ret), std::string("blocked FG return"));
     // Short, and run back the length of the field
     GameSnapshot miss = log_read(0, 6, 1, "7:00", "Missed Field Goal Return Touchdown", 6, 21, "J. Davis", 109);
     CHECK_EQ(espn::detail::football_score_play(miss), std::string("missed FG return"));
+    // The play listed under the kicker's team: a touchdown for the side that scored
+    ScoreLog kicker;
+    kicker.update(log_read(26, 30, 4, "0:10"));
+    kicker.update(log_read(26, 36, 4, "0:03", "Blocked Field Goal", 6, 6, "J. Karty", 61));
+    CHECK_EQ(kicker.lines("401").back(), std::string("Q4 0:03 PHI TD, PHI 36-26"));
   }
 
   // A second game, then a third: the first is forgotten, the second kept

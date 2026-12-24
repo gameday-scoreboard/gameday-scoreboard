@@ -58,17 +58,30 @@ inline std::string pass_target(const std::string &text) {
 
 inline bool has(const std::string &s, const char *part) { return s.find(part) != std::string::npos; }
 
+// Who ran a kick back and how far, "Davis 61 yd ", from ESPN's play text
+// "Jordan Davis 61 Yd Return of Blocked Field Goal". "" for any other wording.
+inline std::string returner(const std::string &text) {
+  size_t yd = text.find(" Yd Return of ");
+  if (yd == std::string::npos || yd == 0)
+    return "";
+  size_t first = text.find(' ');
+  size_t yards = text.rfind(' ', yd - 1);
+  if (yards == std::string::npos || first == yards)
+    return "";
+  return ascii_fold(text.substr(first + 1, yd - first - 1)) + " yd ";
+}
+
 // "Grier 28 yd run", "Kittle 11 yd pass", "Spetic 48 yd FG", "Safety",
-// "blocked FG return", or ""
-// when the last play does not say how the points came.
+// "Davis 61 yd blocked FG return", or "" when the last play does not say how
+// the points came.
 inline std::string football_score_play(const GameSnapshot &g) {
   const std::string &t = g.play_type;
   std::string who = last_name(g.play_athlete);
   std::string kind;
   if (has(t, "Field Goal") && g.play_value >= 6) {
-    // A try that was blocked, or fell short, and was run back for a touchdown.
-    // No name: ESPN can give the kicker's.
-    return has(t, "Blocked") ? "blocked FG return" : "missed FG return";
+    // Blocked, or short, and run back for a touchdown. The name comes from the
+    // text alone, because play_athlete may be the kicker.
+    return returner(g.last_play) + (has(t, "Blocked") ? "blocked FG return" : "missed FG return");
   } else if (has(t, "Field Goal")) {
     kind = "FG";
   } else if (has(t, "Safety")) {
