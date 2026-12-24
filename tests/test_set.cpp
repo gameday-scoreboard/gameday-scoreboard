@@ -1531,6 +1531,14 @@ void test_playlists() {
              list_option_name("all favorites", 0xFF, 0xFF) == "all favorites" &&
              list_option_name("Bowl", 0xFF, 0xFF) == "Bowl",
          "any other name as it is");
+  SCHECK(list_is_option("Bowl season", "Bowl season playlist") && list_is_option("Bowl season", "Bowl season"),
+         "picked by either name");
+  SCHECK(!list_is_option("Sunday", "Sunday playlist") && list_is_option("Sunday playlist", "Sunday playlist"),
+         "another playlist's own name isn't this one's");
+  for (const char *n : kSportRowNames)
+    SCHECK(list_option_name(n, 0xFF, 0).size() > kListNameMax, "%s: no playlist can have that name", n);
+  for (const auto &t : kTourneys)
+    SCHECK(list_option_name(t.name, 0, 0xFF).size() > kListNameMax, "%s: no playlist can have that name", t.name);
   SCHECK(parse_lists("All favorites=nfl:6", kFavMax).size() == 1, "and the playlist itself is kept");
   // WizMote MAC Address (remote_mac.h).
   SCHECK(remote_mac("a8:bb:50:01:02:0f") == "a8:bb:50:01:02:0f", "an address as the panel writes it");

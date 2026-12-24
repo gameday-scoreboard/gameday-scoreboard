@@ -1387,9 +1387,7 @@ void GamedayComponent::select_playlist(const std::string &option) {
       return;
     }
   for (uint8_t n = 1; n <= this->prefs9_.count; n++)
-    // Either spelling: Home Assistant may still hold the options from before
-    // a row came or went.
-    if (this->list_name_(n) == option || this->list_name_(n) + " playlist" == option) {
+    if (::espn::list_is_option(this->list_name_(n), option)) {
       this->set_active_list_(n, false);
       return;
     }
