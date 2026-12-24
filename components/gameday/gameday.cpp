@@ -2952,7 +2952,7 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
   if (j.need_schedule && old.valid && old.event_id == e.game.event_id && e.game.state == GameState::POST) {
     e.stuck_event = e.game.event_id;
     e.stuck_ms = now == 0 ? 1 : now;
-    e.stuck_for_ms = ::espn::fav_same_final_ms(j.lookahead == 2, tnow - e.game.kickoff_epoch, SCHEDULE_INTERVAL);
+    e.stuck_for_ms = ::espn::fav_same_final_ms(j.lookahead, tnow - e.game.kickoff_epoch, SCHEDULE_INTERVAL);
   }
   if (!old.valid || old.event_id != e.game.event_id)
     e.final_epoch = 0;
