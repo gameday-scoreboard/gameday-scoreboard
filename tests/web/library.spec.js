@@ -162,11 +162,15 @@ test("a picture that lands without its answer arriving shows in the list", async
   await libShown(page);
   let kept = 0;
   await page.route("**/gameday/library?name=*", async (route) => { await route.fetch(); kept++; });  // and no answer
+  // Nor to the first read after it: the panel is still off Wi-Fi.
+  let reads = 0;
+  await page.route("**/gameday/library?_=*", (route) => (kept && !reads++ ? route.abort() : route.fallback()));
   await page.setInputFiles("#libFile", pic("box_d2.gif"));
   await expect.poll(() => kept).toBe(1);
   await expect(page.locator("#libCount")).toHaveText("Yours (0)");
   await page.clock.fastForward(31000);
-  await expect(page.locator("#libCount")).toHaveText("Yours (1)");
+  await expect.poll(() => reads).toBe(1);
+  await expect.poll(async () => { await page.clock.runFor(1000); return page.locator("#libCount").textContent(); }, { timeout: 20000 }).toBe("Yours (1)");
   await expect(page.locator("#libNote")).toHaveText("The panel didn't answer. Check the list before you try again.");
 });
 
@@ -188,7 +192,23 @@ test("Show now and Delete say so when the panel never answers", async ({ page, r
   await sheet.locator("[data-del]").click();
   await expect.poll(() => hungPosts(request)).toBe(1);
   await page.clock.fastForward(31000);
-  await expect(toast).toHaveText("Device did not respond. Try again.");
+  await expect(toast).toHaveText("The panel didn't answer. Check the list before you try again.");
+});
+
+test("a picture deleted without the answer arriving leaves the list", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }] });
+  await page.clock.install();
+  await page.goto("/#pictures");
+  await expect(page.locator("#libCount")).toHaveText("Yours (1)");
+  let gone = 0;
+  await page.route("**/gameday/library?delete=*", async (route) => { await route.fetch(); gone++; });  // and no answer
+  await page.locator(".libtile").first().click();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("dialog", { name: "Picture" }).locator("[data-del]").click();
+  await expect.poll(() => gone).toBe(1);
+  await page.clock.fastForward(31000);
+  await expect(page.locator("#toast")).toHaveText("The panel didn't answer. Check the list before you try again.");
+  await expect(page.locator("#libCount")).toHaveText("Yours (0)");
 });
 
 test("a file name with an emoji at the 31st character is cut after it, never through it", async ({ page, request }) => {

@@ -4427,9 +4427,11 @@ const homeColleges = (state) => {
         if (!confirm("Delete this picture from the panel?")) return;
         try {
           const r = await fetchIn("/gameday/picture?delete=" + p.s, { method: "POST" });
-          if (!r.ok) throw new Error();
+          // 404: an earlier try already took it off.
+          if (!r.ok && r.status !== 404) { toast("Not deleted. Try again."); return; }
         } catch (_) {
-          toast("Device did not respond. Try again.");
+          toast(LATE);
+          scheduleState(0);
           return;
         }
         toast("Picture deleted");
@@ -4548,7 +4550,7 @@ const homeColleges = (state) => {
     } catch (_) {
       if (tries > 0) { setTimeout(() => libLoad(tries - 1), 5000); return; }
       // The tiles on the page may be ones just deleted: say so.
-      if (L) { libNote(LIB_STALE); libRender(); }
+      if (L) { if ($("#libNote").textContent !== LATE) libNote(LIB_STALE); libRender(); }
       return;
     }
     if ($("#libNote").textContent === LIB_STALE) libNote("");
@@ -4728,10 +4730,10 @@ const homeColleges = (state) => {
     q("del").onclick = async () => {
       if (!confirm("Delete " + it.n + " from the panel?")) return;
       const j = await libPost("delete=" + id);
-      if (j.error) { toast(j.error); return; }
-      toast("Deleted");
+      if (j.error && !j.late) { toast(j.error); return; }
+      toast(j.late ? LATE : "Deleted");
       close();
-      libLoad();
+      libLoad(j.late ? 2 : 0);
     };
     sync();
     q("x").focus();
@@ -4775,7 +4777,7 @@ const homeColleges = (state) => {
   const libSend = async (name, body, note = libNote) => {
     note("Sending...");
     const j = await libPost(qs({ name }), body);
-    if (j.late) { note(LATE); libLoad(); return false; }
+    if (j.late) { note(LATE); libLoad(2); return false; }
     if (j.error) { note("Not added: " + j.error); return false; }
     note("");
     // S is null until the panel's state first reads.
@@ -6878,12 +6880,15 @@ const homeColleges = (state) => {
     const name = netNameValue();
     document.querySelectorAll("#netNearby .netpick").forEach((b) => setOn(b, b.dataset.ssid === name, "aria-pressed"));
   };
+  const othersNear = (j) => {
+    const on = ((j && j.networks) || []).find((n) => n.connected);
+    return ((j && j.nearby) || []).filter((n) => !on || n.ssid !== on.ssid);
+  };
   const renderNearby = (j) => {
     const box = $("#netNearby");
     box.innerHTML = "";
-    const on = ((j && j.networks) || []).find((n) => n.connected);
     const saved = new Set(((j && j.networks) || []).map((n) => n.ssid));
-    const list = ((j && j.nearby) || []).filter((n) => !on || n.ssid !== on.ssid);
+    const list = othersNear(j);
     if (!list.length) return scanMsg("The panel can't see another 2.4 GHz network. Type its name below, or move closer and look again.");
     scanMsg("");
     list.forEach((n) => {
@@ -6914,7 +6919,7 @@ const homeColleges = (state) => {
     scanMsg("Looking for networks…");
     let asked = true;
     try {
-      await fetchIn("/gameday/wifi?scan=1", { method: "POST" });
+      asked = (await fetchIn("/gameday/wifi?scan=1", { method: "POST" })).ok;
     } catch (_) {
       asked = false;
     }
@@ -6933,7 +6938,7 @@ const homeColleges = (state) => {
     if (run !== scanRun) return;
     again.disabled = false;
     if (j) renderNetworks(j);
-    if (!j || (!asked && !(j.nearby || []).length)) return scanMsg("The panel didn't answer. Type the network's name below, or look again.");
+    if (!j || (!asked && !othersNear(j).length)) return scanMsg("The panel didn't answer. Type the network's name below, or look again.");
     renderNearby(j);
   };
   const openNetForm = (open) => {
@@ -6967,6 +6972,9 @@ const homeColleges = (state) => {
     // With no answer the panel may switch all the same, so look before saying.
     netMsg(r ? "Switching to " + ssid + ". The panel shows Joining while it tries." : "The panel didn't answer. Checking whether it switches to " + ssid + "…");
     let still = 0;
+    // The panel names a failed switch for two minutes: with no answer, one
+    // named before this try says nothing about it.
+    let old = !r && netsDoc.failed === ssid;
     // The panel is off Wi-Fi for a few seconds at least, longer when the new
     // network doesn't work. Ask until it answers with how it went.
     const until = Date.now() + 90000;
@@ -6979,10 +6987,11 @@ const homeColleges = (state) => {
         await nap(3000);
         continue;
       }
-      if (!j.switching) {
+      if (j.switching) old = false;
+      else {
         renderNetworks(j);
         if ((j.networks || []).some((n) => n.ssid === ssid && n.connected)) return netMsg("The panel is on " + ssid + " now.");
-        if (j.failed === ssid)
+        if (j.failed === ssid && !old)
           return netMsg("The panel couldn't join " + ssid + ", so it went back to " + home + ". Check the name and password, then add it again.");
         if (!r && (j.networks || []).some((n) => n.connected) && ++still === 3) return netMsg(stays);
       }
@@ -7035,6 +7044,8 @@ const homeColleges = (state) => {
       r = await fetchIn("/gameday/wifi", { method: "POST", body: new URLSearchParams({ ssid, password: pass }) }, withJson);
     } catch (_) {}
     $("#netSave").disabled = false;
+    // The list can't show whether a saved network's password changed.
+    if (!r && known) return netMsg("The panel didn't answer, so it may still have the old password for " + ssid + ". Save it again.");
     if (!r) { loadNetworks(2); return netMsg(LATE); }
     if (!r.ok) return netMsg(r.j.error || "The panel didn't save " + ssid + ". Try again.");
     openNetForm(false);

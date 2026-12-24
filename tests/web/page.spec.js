@@ -5973,6 +5973,57 @@ test("a network saved without the answer arriving shows in the list, and Save co
   await expect(f.rows.nth(1).locator("label")).toContainText("Lake");
 });
 
+test("a saved network's new password with no answer says to save it again", async ({ page, request }) => {
+  const f = await netForm(page, request, [{ ssid: "Home", connected: true }, { ssid: "Cabin", connected: false }]);
+  const taken = await unheard(page, "**/gameday/wifi", true);
+  page.on("dialog", (d) => d.accept());
+  await page.clock.install();
+  await f.add("Cabin", "newcabinpass");
+  await expect.poll(() => taken.length).toBe(1);
+  await page.clock.fastForward(ANSWER_MS);
+  await expect(f.msg).toHaveText("The panel didn't answer, so it may still have the old password for Cabin. Save it again.");
+  await expect(page.locator("#netSave")).toBeEnabled();
+});
+
+test("a switch that never reached the panel isn't blamed on the password that failed before it", async ({ page, request }) => {
+  const f = await netForm(page, request);
+  const taken = await unheard(page, "**/gameday/wifi?switch=*", true);
+  await page.route("**/gameday/wifi?_=*", async (route) => {
+    const r = await route.fetch();
+    await route.fulfill({ response: r, json: { ...(await r.json()), failed: "Cabin" } });
+  });
+  page.on("dialog", (d) => d.accept());
+  await page.clock.install();
+  await f.add("Cabin", "cabinpass");
+  await expect.poll(async () => { await page.clock.runFor(1500); return taken.length; }).toBe(1);
+  await page.clock.fastForward(ANSWER_MS);
+  await expect(f.msg).toHaveText("The panel didn't answer. Checking whether it switches to Cabin…");
+  await expect.poll(async () => { await page.clock.runFor(1000); return f.msg.textContent(); }, { timeout: 20000 })
+    .not.toContain("Checking");
+  await expect(f.msg).toHaveText("The panel can't switch to Cabin right now. It's still on Home.");
+});
+
+test("a four-picture card delete with no answer looks again, and one already gone counts as deleted", async ({ page, request }) => {
+  await reset(request, { pics: [{ s: 1, k: "png", w: 64, h: 64, b: 900, f: 1, id: 7 }] });
+  await page.goto("/");
+  await tab(page, "display");
+  const del = page.locator("#picList button");
+  await expect(del).toHaveCount(1);
+  page.on("dialog", (d) => d.accept());
+  await page.clock.install();
+  let mode = "lost";
+  await page.route("**/gameday/picture?delete=*", (route) => { if (mode === "gone") return route.fulfill({ status: 404, json: {} }); mode = "gone"; });
+  await del.click();
+  await expect.poll(() => mode).toBe("gone");
+  const looked = page.waitForRequest("**/gameday/state*");
+  await page.clock.fastForward(ANSWER_MS);
+  await expect(page.locator("#toast")).toHaveText(LATE);
+  await page.clock.runFor(100);
+  await looked;
+  await del.click();
+  await expect(page.locator("#toast")).toHaveText("Picture deleted");
+});
+
 test("a network forgotten without the answer arriving leaves the list, and one not forgotten can be tried again", async ({ page, request }) => {
   page.on("dialog", (d) => d.accept());
   for (const lost of [false, true]) {
@@ -6006,6 +6057,11 @@ for (const [lost, said] of [[false, "The panel is on Cabin now."], [true, "The p
 
 test("a look for networks that never reached the panel doesn't say there are none", async ({ page, request }) => {
   await netForm(page, request);
+  // The panel's last scan can still hold the one network it joined.
+  await page.route("**/gameday/wifi?_=*", async (route) => {
+    const r = await route.fetch();
+    await route.fulfill({ response: r, json: { ...(await r.json()), nearby: [{ ssid: "Home", rssi: -50, auth: true }] } });
+  });
   const taken = await unheard(page, "**/gameday/wifi?scan=1", true);
   await page.clock.install();
   await page.locator("#netAdd").click();
