@@ -13092,6 +13092,27 @@ static void test_score_log() {
     CHECK_EQ(l[8], std::string("OT 6:01 Aubrey 33 yd FG, DAL 26-14"));
   }
 
+  // A field goal blocked and run back is a touchdown, as in Rams at Eagles on
+  // September 21, 2025 (ESPN's type, points and yards). A made one still reads FG.
+  {
+    ScoreLog bfg;
+    bfg.update(log_read(26, 27, 4, "1:51"));
+    bfg.update(log_read(26, 30, 4, "1:50", "Field Goal Good", 3, 21, "J. Elliott", 38));
+    bfg.update(log_read(26, 36, 4, "0:03", "Blocked Field Goal", 6, 21, "J. Davis", 61));
+    std::vector<std::string> b = bfg.lines("401");
+    CHECK_EQ(b.size(), (size_t) 2);
+    CHECK_EQ(b[0], std::string("Q4 1:50 Elliott 38 yd FG, PHI 30-26"));
+    CHECK_EQ(b[1], std::string("Q4 0:03 blocked FG return, PHI 36-26"));
+    // Two scores between reads, the last a made field goal: still a field goal.
+    bfg.update(log_read(29, 36, 5, "9:00", "Field Goal Good", 3, 6, "B. Aubrey", 50));
+    bfg.update(log_read(29, 46, 5, "2:00", "Field Goal Good", 3, 21, "J. Elliott", 20));
+    b = bfg.lines("401");
+    CHECK_EQ(b.back(), std::string("OT 2:00 Elliott 20 yd FG, PHI 46-29"));
+    // Short, and run back the length of the field
+    GameSnapshot miss = log_read(0, 6, 1, "7:00", "Missed Field Goal Return Touchdown", 6, 21, "J. Davis", 109);
+    CHECK_EQ(espn::detail::football_score_play(miss), std::string("missed FG return"));
+  }
+
   // A second game, then a third: the first is forgotten, the second kept
   GameSnapshot other = log_read(0, 0, 1, "15:00");
   other.event_id = "402";

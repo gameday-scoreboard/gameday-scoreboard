@@ -58,13 +58,18 @@ inline std::string pass_target(const std::string &text) {
 
 inline bool has(const std::string &s, const char *part) { return s.find(part) != std::string::npos; }
 
-// "Grier 28 yd run", "Kittle 11 yd pass", "Spetic 48 yd FG", "Safety", or ""
+// "Grier 28 yd run", "Kittle 11 yd pass", "Spetic 48 yd FG", "Safety",
+// "blocked FG return", or ""
 // when the last play does not say how the points came.
 inline std::string football_score_play(const GameSnapshot &g) {
   const std::string &t = g.play_type;
   std::string who = last_name(g.play_athlete);
   std::string kind;
-  if (has(t, "Field Goal")) {
+  if (has(t, "Field Goal") && g.play_value >= 6) {
+    // A try that was blocked, or fell short, and was run back for a touchdown.
+    // No name: ESPN can give the kicker's.
+    return has(t, "Blocked") ? "blocked FG return" : "missed FG return";
+  } else if (has(t, "Field Goal")) {
     kind = "FG";
   } else if (has(t, "Safety")) {
     return "Safety";
