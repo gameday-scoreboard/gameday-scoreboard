@@ -44,9 +44,10 @@ def indent(s):
 
 
 def norm(v):
-    """One spelling per value: y, n, or the text without quotes."""
+    """One spelling per value: y, n, or the text without quotes. A text
+    option has two pairs in the YAML: YAML's own, and the ones ESP-IDF needs."""
     v = v.strip()
-    if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+    while len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
         v = v[1:-1]
     low = v.lower()
     if low in ("y", "yes", "true", "on"):
@@ -207,6 +208,7 @@ CONFIG_ON=y
 # CONFIG_OFF is not set
 CONFIG_DELAY=1000
 CONFIG_NEW_NAME=y
+CONFIG_FILE="src/a.pem"
 
 # Deprecated options for backward compatibility
 CONFIG_OLD_NAME=y
@@ -219,12 +221,16 @@ CONFIG_OFF=n
 CONFIG_DELAY=1000
 CONFIG_OLD_NAME=y
 CONFIG_GAMEDAY_MADE_UP=y
+CONFIG_FILE="src/a.pem"
 """
 
 # name: (text added to COMMON's sdkconfig_options, FINAL edit, want problems
 # that each contain these words)
 SELFTEST = {
     "today's options pass": ("", None, []),
+    "a text option passes": ("      CONFIG_FILE: '\"src/a.pem\"'\n", None, []),
+    "a text option with other text fails": (
+        "      CONFIG_FILE: '\"src/b.pem\"'\n", None, ["CONFIG_FILE not passed", "CONFIG_FILE different"]),
     "a made-up option fails with its name": (
         "      CONFIG_GAMEDAY_MADE_UP: y\n", None, ["CONFIG_GAMEDAY_MADE_UP missing"]),
     "a renamed option fails as deprecated": (
