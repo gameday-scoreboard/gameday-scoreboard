@@ -114,6 +114,7 @@
 #include "weather.h"
 #include "sport_turn.h"
 #include "team_up.h"
+#include "tv_delay.h"
 #include "weather_page.h"
 #include "weather_station.h"
 #include "wifi_history.h"
@@ -441,6 +442,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Favorite Teams mode timing (see favorites.h for the rules).
   void set_lockon_minutes(int minutes);
   void set_release_seconds(int seconds);
+  // Sync with my TV (tv_delay.h): seconds the board's game is held back for a
+  // TV that runs behind, 0 = off, and My TV just showed it, which finds them.
+  int tv_delay() const { return this->tv_.hold.delay(); }
+  void set_tv_delay(int seconds);
+  void tv_sync(bool on = true);  // false cancels
+  void tv_pick(int which);  // -1: none of those
+  void tv_reject();
   void set_collision_alternate(bool alternate);
   void set_today_only(bool on);
   // Jump to the action (off by default) and the banner when another favorite
@@ -1715,6 +1723,22 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   PrefsFl fl_{};
   void load_fl_();
   void set_fl_(const PrefsFl &p);
+  bool fl_home_known_() const;    // home's height is the town's set now
+  void keep_home_(int16_t elev_m);  // from the town's forecast
+  int16_t fl_home_ft_() const { return this->fl_home_known_() ? ::espn::fl_home_ft(this->fl_data_.home.elev_m) : 0; }
+  // Flights is up and needs the forecast: the owner picked the weather for
+  // an empty sky, or the town's height isn't known yet.
+  bool fl_wants_wx_() const { return this->fl_on_ && (this->fl_.empty == 1 || !this->fl_home_known_()); }
+  // The town's height above sea level, from its forecast, for how high a
+  // plane is in the owner's sky. Saved with the coordinates it is for, so a
+  // new town's is not the old one's, and with the Weather card off one read
+  // of the forecast is enough.
+  struct PrefsHome {
+    float lat, lon;
+    int16_t elev_m;  // ::espn::kWxNoFact for not known
+  } __attribute__((packed));
+  static_assert(sizeof(PrefsHome) == 10,
+                "PrefsHome is saved: a new size needs a new preference key or a migration, not a new number");
   // A route adsbdb answered, kept for kFlRouteHitMs (kFlRouteMissMs when it
   // knew none); call "" for an empty slot.
   struct FlRouteSlot {
@@ -1741,6 +1765,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // the distance, so the reads go out to fl_far_km until one is.
     bool far{false};
     float read_far_km{0};  // how far out the read in sky went
+    ESPPreferenceObject home_pref;
+    PrefsHome home{0, 0, ::espn::kWxNoFact};
   };
   FlData &fl_data_{psram_object<FlData>()};
   bool fl_on_{false};      // the Flights page is up on a lit screen
@@ -2662,6 +2688,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void drop_kept_conns_();
   void run_job_();
   void apply_job_();
+  void take_board_read_(GameSnapshot &g, bool fresh);
   void start_clock_job_();
   void apply_clock_job_();
   void start_msg_job_();
@@ -2816,6 +2843,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     this->last_good_ms_ = millis() == 0 ? 1 : millis();
     this->clear_backoff_();
   }
+  // This many failed reads in a row, and the ticker says "no update for".
+  static constexpr uint8_t kMissesShown = 3;
   // A read failed: one more in the run the ticker and the page report.
   void count_miss_() { this->misses_ = ::espn::miss_count_after(this->misses_); }
   // A read failed: start the next, longer wait (poll_timing.h) and return it.
@@ -2971,6 +3000,21 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool answered{false};  // turned on, or Not now said (PrefsTeam)
   };
   TeamKeep &team_{psram_object<TeamKeep>()};
+  // Sync with my TV (tv_delay.h, tv_delay.cpp). In PSRAM. Main loop only.
+  struct TvKeep {
+    ESPPreferenceObject pref;
+    ::espn::TvHold hold;
+    uint8_t saved{0};     // the delay in flash
+    uint32_t steps{0};    // hold.steps() as last told
+    int64_t tap{0};       // when the sync was last pressed, 0 for never or no clock then
+    int64_t at{0};        // when its result came, the same way
+  };
+  TvKeep &tv_{psram_object<TvKeep>()};
+  void load_tv_();
+  void tv_tick_();  // from loop()
+  bool tv_between_picks_() const;
+  void tv_read_good_();
+  void tv_changed_();
   void load_team_();
   void set_team_(int mode, const std::string *word, int answered = -1);  // -1 or null leaves that one as it is
   void team_tick_();   // from loop()
@@ -3102,7 +3146,12 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool want_finals{false};
   };
   ScanRest scan_rest_;
-  // Switch every in ms for Live games' plain timer, less the lead above.
+  // How long a game's turn lasts, in Live games and Alternate: Switch every,
+  // and the owner's TV delay on top. A game's updates wait that long before
+  // the first is up, so without it a turn no longer than the delay would end
+  // with the game never having moved.
+  int turn_s_() const { return this->rotate_s() + this->tv_delay(); }
+  // A Live games turn in ms on the plain timer, less the lead above.
   uint32_t rotate_switch_ms_(bool held, bool on_fav) const;
   // A switch from the kept list: the board it leaves, in rot_.back_*, and fav,
   // the fav_ entry whose game it was (-1 for none).
@@ -3261,6 +3310,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool board{false};      // the board shows a game, so the strip goes after its line
     uint32_t cuts{0};       // day reads stopped for the board's read, since boot
     lv_obj_t *lbl{nullptr};
+    bool covered{false};  // the ticker is hidden for what covers the middle of the screen (ticker_cover_)
     float speed{NAN};
     PsString own;  // the board's own line as last drawn
     char line[::espn::kStripLine]{};  // the line with this pass's games, reused for each draw
@@ -3275,6 +3325,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void strip_board_(const GameSnapshot &g, bool shows_game);
   void ticker_put_();
   void strip_tick_();
+  void ticker_cover_();
   // While a favorite has the board, the others that are live get a slower
   // poll of their own for the action and the score banner. -1 when none is due.
   int fav_side_due_(uint32_t now, int64_t now_epoch) const;
@@ -3300,6 +3351,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   const GameSnapshot &ha_game_() const;  // the game Home Assistant's sensors follow
   void start_fav_job_(uint32_t now);
   void apply_fav_job_(uint32_t now);
+  void take_fav_read_(int index, GameSnapshot &g, bool team_read, int lookahead, const ::espn::FavPollEffect &fx);
   // The followed live game's away team, or with Favorites take over the
   // favorite's side, so the favorite is the board's own team.
   uint32_t live_away_id_{0};
