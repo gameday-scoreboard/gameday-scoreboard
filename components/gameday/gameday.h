@@ -925,7 +925,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void remap_lists_(const std::vector<::espn::TeamRef> &before, bool restore = false);
   // keep: the playlist playing after the change (list= sent with lists=), or
   // -1 to keep the one playing by its name.
-  void set_lists_(const std::vector<::espn::ListDef> &lists, int keep = -1);
+  // restore: a backup's playlists, where a new name is a new playlist, never a rename.
+  void set_lists_(const std::vector<::espn::ListDef> &lists, int keep = -1, bool restore = false);
   // n: 1 to the playlist count, 0 = every favorite.
   void set_active_list_(uint8_t n, bool announce, bool owner_pick = true) {
     this->play_list_(n, 0, announce, 0, owner_pick);
@@ -2139,6 +2140,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // A mode, a playlist or another button was picked: the button in use lets
   // go. refresh: the board picks or scans again for what it held.
   void clear_held_(bool refresh);
+  void clear_held_gone_();  // its team is no button-only team any more (held_team_gone)
   // Plays what Favorite teams plays now from its first card, as a playlist pick does.
   void repick_favorites_();
 

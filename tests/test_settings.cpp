@@ -1159,6 +1159,42 @@ void test_restore_over_button_only() {
   SCHECK(solo_after_favs(0b10, before, after, false) == 0b01, "a move lost the button-only mark");
 }
 
+// Another panel's backup restored during a playlist's hours: its playlist in
+// the same place is another playlist, not a rename, so the schedule lets go
+// and the next tick leaves the restored pick on. "Kids" with hours was on
+// this panel, "Football" with none is the backup's.
+void test_restore_during_hours() {
+  SettingsImport in = import(R"({"schema":1,"name":"gameday-ffffff","mode":4,)"
+                             R"("lists":[{"n":"Football","t":["nfl:6"]}],"list":1,"sport":"none"})");
+  SCHECK(in.error.empty() && in.backup, "another panel's backup didn't count as one");
+  SchedSaved s{};
+  s.applied = 1;
+  s.mode = (uint8_t) Mode::LIVE;  // Live games before the hours
+  s = sched_after_lists({"Kids"}, {"Football"}, s, in.backup);
+  SCHECK(s.applied == 0, "the schedule took Football for Kids renamed");
+  SchedPanel p{};
+  p.active = 1;  // the restored pick, Football
+  p.mode = (uint8_t) Mode::FAVORITES;
+  SCHECK(schedule_tick(0, s, p).what == SchedDo::NOTHING, "the next tick took the restored pick off");
+  // The same playlist name in both keeps its place; what the hours go back to
+  // is found by name too.
+  s.applied = 1;
+  s.before = 2;
+  s = sched_after_lists({"Kids", "Weekend"}, {"Weekend", "Kids"}, s, true);
+  SCHECK(s.applied == 2 && s.before == 1, "a restore lost playlists it has: %d %d", s.applied, s.before);
+  // The page's own rename keeps the schedule, as before.
+  in = import(R"({"schema":1,"lists":[{"n":"Football","t":["nfl:6"]}],"list":1})");
+  s = SchedSaved{};
+  s.applied = 1;
+  SCHECK(sched_after_lists({"Kids"}, {"Football"}, s, in.backup).applied == 1, "a rename let go of the schedule");
+  // A backup from firmware without sports in playlists: Football doesn't get Kids' sports.
+  const uint16_t kids_sports[kListMax] = {(uint16_t) (1u << (uint8_t) League::NBA)};
+  std::vector<ListDef> lists = parse_lists("Football=nfl:6,@lg", 16);
+  SCHECK(lists[0].keep_leagues, "@lg isn't the token for the sports it had");
+  SCHECK(list_leagues_after(lists, 0, {"Kids"}, kids_sports, true) == 0, "Football got Kids' sports");
+  SCHECK(list_leagues_after(lists, 0, {"Kids"}, kids_sports) == kids_sports[0], "a rename lost its sports");
+}
+
 int main() {
   fx_stub::install();
   test_types();
@@ -1174,6 +1210,7 @@ int main() {
   test_fx_playlists();
   test_remote();
   test_restore_over_button_only();
+  test_restore_during_hours();
   test_fullest_fits();
   test_reply();
   printf("%d checks, %d failures\n", checks, failures);

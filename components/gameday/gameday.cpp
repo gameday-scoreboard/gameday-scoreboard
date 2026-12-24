@@ -775,7 +775,8 @@ void GamedayComponent::setup() {
   for (auto &b : this->prefs11_.btn)
     if (b.kind > ::espn::kRemoteKindLast)
       b = ::espn::RemoteTarget{};
-  if (this->prefs11_.held > 4)
+  if (this->prefs11_.held > 4 ||
+      ::espn::held_team_gone(this->prefs11_.held, this->prefs11_.btn, 4, this->fav_refs_all_(), this->prefs11_.solo))
     this->prefs11_.held = 0;
   this->load_msg_();
   this->load_nick_();
@@ -1021,6 +1022,7 @@ void GamedayComponent::remap_lists_(const std::vector<::espn::TeamRef> &before, 
     this->pref11_.save(&this->prefs11_);
     this->sync_prefs_();
   }
+  this->clear_held_gone_();
   // A sport row whose sport left the favorites, or the only sport left in
   // them, has no row now: Favorite teams plays every favorite.
   bool sport_gone = this->prefs9_.sport != 0 && this->sport_playing_() == 0;
@@ -1131,7 +1133,7 @@ void GamedayComponent::schedule_tick_() {
     this->rebuild_state_(&this->last_fields_);  // the state's sched, 0 now
 }
 
-void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int keep) {
+void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int keep, bool restore) {
   // A sport playlist playing: its sports and its teams, to see below whether
   // the board follows something else now.
   const uint16_t sport_was = this->sport_list_();
@@ -1148,7 +1150,7 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   // A WizMote button set to a renamed playlist follows it to its new name.
   bool btn_moved = false;
   for (auto &b : this->prefs11_.btn) {
-    if (b.kind != (uint8_t) ::espn::RemoteKind::LIST)
+    if (restore || b.kind != (uint8_t) ::espn::RemoteKind::LIST)
       continue;
     std::string to = ::espn::list_renamed(old_names, new_names, ::espn::remote_name(b));
     if (to.empty())
@@ -1167,7 +1169,7 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   for (uint8_t n = 0; n < ::espn::kListMax; n++) {
     p10.opt[n] = n < p.count ? lists[n].opt : ::espn::ListOpt{};
     p12.mark[n] = n < p.count ? lists[n].mark : 0;
-    p13.leagues[n] = n < p.count ? ::espn::list_leagues_after(lists, n, old_names, this->prefs13_.leagues) : 0;
+    p13.leagues[n] = n < p.count ? ::espn::list_leagues_after(lists, n, old_names, this->prefs13_.leagues, restore) : 0;
   }
   for (uint8_t n = 0; n < p.count; n++) {
     strncpy(p.name[n], lists[n].name.c_str(), ::espn::kListNameMax);
@@ -1193,7 +1195,7 @@ void GamedayComponent::set_lists_(const std::vector<::espn::ListDef> &lists, int
   this->pref9_.save(&this->prefs9_);
   // The playlist a schedule put on, and the one to go back to, follow their
   // names (sched_after_lists).
-  put_sched_(p10, ::espn::sched_after_lists(old_names, new_names, sched_saved_(p10)));
+  put_sched_(p10, ::espn::sched_after_lists(old_names, new_names, sched_saved_(p10), restore));
   this->prefs10_ = p10;
   this->pref10_.save(&this->prefs10_);
   this->prefs12_ = p12;
@@ -2011,6 +2013,11 @@ void GamedayComponent::clear_held_(bool refresh) {
     this->repick_favorites_();
 }
 
+void GamedayComponent::clear_held_gone_() {
+  if (::espn::held_team_gone(this->prefs11_.held, this->prefs11_.btn, 4, this->fav_refs_all_(), this->prefs11_.solo))
+    this->clear_held_(false);  // the caller picks the board again
+}
+
 void GamedayComponent::repick_favorites_() {
   if (this->prefs2_.mode != (uint8_t) Mode::FAVORITES)
     return;
@@ -2106,6 +2113,7 @@ void GamedayComponent::keep_favorite_(uint8_t league, uint32_t id) {
     std::vector<League> live_before = this->live_leagues_();
     this->prefs11_.solo &= (uint16_t) ~(1u << i);
     this->pref11_.save(&this->prefs11_);
+    this->clear_held_gone_();
     this->sync_prefs_();
     ESP_LOGI(TAG, "Favorite %u: %s, a favorite now", (unsigned) (i + 1), this->favorite_option_(i + 1).c_str());
     this->publish_playlist_select_();  // a sport row may come with it
@@ -13849,7 +13857,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         this->set_favorite_(op.slot, op.team.league, op.team.id);
         break;
       case ::espn::SetKind::LISTS:
-        this->set_lists_(::espn::parse_lists(op.text, FAV_MAX), keep_list);
+        this->set_lists_(::espn::parse_lists(op.text, FAV_MAX), keep_list, restore);
         break;
       case ::espn::SetKind::KEEPFAV:
         this->keep_favorite_(op.team.league, op.team.id);
