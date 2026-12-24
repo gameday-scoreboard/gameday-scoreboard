@@ -833,7 +833,7 @@ const homeColleges = (state) => {
       <div class="card" id="cdOwnCard" hidden>
         <div class="cbody">
           <div class="ctl cardsw" data-card="custom" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show the date countdown between games"></button></div>
-          <div class="ctl"><label for="cdname">Name</label><input type="text" id="cdname" maxlength="20" placeholder="Christmas" autocomplete="off"></div>
+          <div class="ctl"><label for="cdname">Name</label><input type="text" id="cdname" placeholder="Christmas" autocomplete="off"></div>
           <div class="ctl"><label for="cddate">Day</label><input type="date" id="cddate" min="2020-01-01" max="2099-12-31"></div>
           <button class="btn" id="cdClear" hidden>Clear the countdown</button>
         </div>
@@ -946,7 +946,7 @@ const homeColleges = (state) => {
         <div class="cbody">
           <div id="nickRow" hidden>
             <label class="fl" for="nick">Nickname<small>A name for this panel, like Living room.</small></label>
-            <div class="named"><input type="text" id="nick" class="field" maxlength="32" placeholder="Living room" autocomplete="off" enterkeyhint="done"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.500 4.500l3 3L8 19z"/><path d="M14 7l3 3"/></svg></div>
+            <div class="named"><input type="text" id="nick" class="field" placeholder="Living room" autocomplete="off" enterkeyhint="done"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.500 4.500l3 3L8 19z"/><path d="M14 7l3 3"/></svg></div>
           </div>
           <div class="ctl"><label>Address</label><span class="val" id="ip"></span></div>
           <div class="ctl"><label>Name</label><span class="val" id="hostname"></span></div>
@@ -2043,11 +2043,29 @@ const homeColleges = (state) => {
     if (params.list !== undefined) doc.list = Number(params.list);
     return ["/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(doc) }];
   };
+  // What the settings import left out, from its "skipped" list: "lists=Football",
+  // or "lists=" for a playlist with no name left.
+  const LEFT_OUT = { lists: "playlist", fxlists: "effect playlist" };
+  const leftOut = (skipped) => {
+    const [, key, name] = /^(\w+)=(.*)$/.exec(skipped[0]) || [];
+    const what = !LEFT_OUT[key] ? skipped[0] : name ? "the " + LEFT_OUT[key] + " " + name : "a playlist";
+    return "The panel didn't keep " + what + (skipped.length > 1 ? " and " + (skipped.length - 1) + " more" : "");
+  };
   const postSet = async (params, attempt = 0) => {
     let why = "";
     try {
       const [url, opts] = setRequest(params);
-      const r = await fetchIn(url, opts, async (r) => ({ ok: r.ok, status: r.status, no: r.status === 409 && (await r.json().catch(() => ({}))) }));
+      const r = await fetchIn(url, opts, async (r) => ({
+        ok: r.ok,
+        status: r.status,
+        no: r.status === 409 && (await r.json().catch(() => ({}))),
+        skipped: r.ok && url === "/gameday/settings" ? (await r.json().catch(() => ({}))).skipped || [] : [],
+      }));
+      // False shows the panel's own values again and keeps a "saved" toast away.
+      if (r.skipped.length) {
+        toast(leftOut(r.skipped));
+        return false;
+      }
       if (r.ok) return true;
       // The panel said no and why (celebnow): its words, and no second try.
       if (r.no) {
@@ -3082,10 +3100,49 @@ const homeColleges = (state) => {
   const enterResends = (box) => box.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && boxUnsent.get(box) === box.value) box.onchange();
   });
+  // ---- text as the panel keeps it (components/gameday/message.h message_clean) ----
+  const NOT_KEPT = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}\u{E0000}-\u{E007F}\0-\x08\x0b-\x1f\x7f]/gu;
+  const panelText = (v) => v.replace(NOT_KEPT, "").replace(/\t/g, " ").split("\n")
+    .map((l) => l.replace(/^ +| +$/g, "")).filter(Boolean).join("\n").replace(/ +/g, " ");
+  const textBytes = (v) => new TextEncoder().encode(v).length;
+  // The start of v whose name fits in max bytes. What the panel drops takes no
+  // room: emoji, and the spaces around them past one between words.
+  const fitBytes = (v, max) => {
+    let out = "", bytes = 0, gap = 0;
+    for (const ch of v) {
+      const kept = ch.replace(NOT_KEPT, "");
+      if (/\s/.test(kept)) gap = bytes ? 1 : 0;
+      else if (kept) {
+        bytes += gap + textBytes(kept);
+        gap = 0;
+      }
+      if (bytes > max) break;
+      out += ch;
+    }
+    return out;
+  };
+  // Cuts a box at max bytes as it's typed in, so what shows is what's saved.
+  const fitBox = (input, max) => {
+    const v = fitBytes(input.value, max);
+    if (v !== input.value) input.value = v;
+  };
+  // A name on one line, at most max bytes.
+  const panelName = (v, max) => panelText(fitBytes(v, max).replace(/\s+/g, " "));
+  const nothingKept = (v) => !!v.trim() && !panelText(v);
+  const NO_EMOJI = "The panel can't show emoji. Type some words";
   // The custom countdown: the name and the day post on their own, as they change.
   const cdName = $("#cdname");
   const cdDate = $("#cddate");
-  cdName.onchange = () => saveBoxes([cdName], { cdname: cdName.value.trim() });
+  const CD_NAME_MAX = 20;  // countdown.h kCountdownNameMax
+  cdName.oninput = () => fitBox(cdName, CD_NAME_MAX);
+  cdName.onchange = () => {
+    if (nothingKept(cdName.value)) {
+      cdName.value = S.cdname || "";
+      return toast(NO_EMOJI);
+    }
+    cdName.value = panelName(cdName.value, CD_NAME_MAX);
+    saveBoxes([cdName], { cdname: cdName.value });
+  };
   enterResends(cdName);
   cdDate.onchange = () => setGD({ cddate: cdDate.value || "none" });
   $("#cdClear").onclick = () => { setBox(cdName, ""); setGD({ cdname: "", cddate: "none" }); };
@@ -4183,16 +4240,10 @@ const homeColleges = (state) => {
   const listsParam = (ls) => ls.map((l) => l.n + "=" + l.f.map((i) => favSlots[i]).filter(Boolean).join(",") + optTokens(l)).join(";");
   // set_lists_ keeps the playing playlist by name, so a rename of it says again which one it is.
   const postLists = (ls, list) => setGD(list === undefined ? { lists: listsParam(ls) } : { lists: listsParam(ls), list });
-  // The panel keeps 16 bytes of a name (kListNameMax), so an accented letter counts as two.
-  const cleanName = (v) => {
-    let out = "", bytes = 0;
-    for (const ch of v.replace(/[;=]/g, "").replace(/\s+/g, " ").trim()) {
-      bytes += new TextEncoder().encode(ch).length;
-      if (bytes > 16) break;
-      out += ch;
-    }
-    return out.trim();
-  };
+  // A playlist's name as the panel keeps it (playlists.h list_name_clean).
+  const LIST_NAME_MAX = 16;  // kListNameMax, bytes
+  const listName = (v) => v.replace(/[;=]/g, "");
+  const cleanName = (v) => panelName(listName(v), LIST_NAME_MAX);
   const listMax = () => (S && S.listmax) || 16;
   // A playlist card isn't redrawn while a field in it has the focus, and Safari
   // leaves the focus there when a button is tapped. Move and Remove let go of
@@ -4234,12 +4285,13 @@ const homeColleges = (state) => {
       const row = el("div", "ctl");
       const name = el("input", "field pname");
       name.value = l.n;
-      name.maxLength = 16;
+      name.oninput = () => fitBox(name, LIST_NAME_MAX);
       name.setAttribute("aria-label", "Playlist name");
       row.appendChild(lookMark(l));
       name.onchange = () => {
         const n = cleanName(name.value);
-        if (!n || n === cur().n) { name.value = cur().n; return; }
+        const emoji = nothingKept(listName(name.value));
+        if (!n || n === cur().n) { name.value = cur().n; return emoji && toast(NO_EMOJI); }
         if (lists().some((o, k) => k !== i && o.n === n)) { name.value = cur().n; return toast("Another playlist has that name"); }
         // Done typing: let the card redraw under its new name.
         name.blur();
@@ -4493,11 +4545,12 @@ const homeColleges = (state) => {
       const row = el("div", "ctl");
       const name = el("input", "field pname");
       name.value = l.n;
-      name.maxLength = 16;
+      name.oninput = () => fitBox(name, LIST_NAME_MAX);
       name.setAttribute("aria-label", "Effect playlist name");
       name.onchange = () => {
         const n = cleanName(name.value);
-        if (!n || n === cur().n) { name.value = cur().n; return; }
+        const emoji = nothingKept(listName(name.value));
+        if (!n || n === cur().n) { name.value = cur().n; return emoji && toast(NO_EMOJI); }
         if (fxLists().some((o, k) => k !== i && o.n === n)) { name.value = cur().n; return toast("Another effect playlist has that name"); }
         // "None" is Home Assistant's choice to stop a playlist.
         if (n === "None") { name.value = cur().n; return toast("That name is taken"); }
@@ -5584,10 +5637,7 @@ const homeColleges = (state) => {
   // and cuts the rest, so the boxes count bytes of the text it would keep
   // (message_clean), and a text past them isn't sent.
   const MSG_MAX = 200;
-  const NOT_KEPT = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}\u{E0000}-\u{E007F}\0-\x08\x0b-\x1f\x7f]/gu;
-  const panelText = (v) => v.replace(NOT_KEPT, "").replace(/\t/g, " ").split("\n")
-    .map((l) => l.replace(/^ +| +$/g, "")).filter(Boolean).join("\n").replace(/ +/g, " ");
-  const msgLeft = (v) => MSG_MAX - new TextEncoder().encode(panelText(v)).length;
+  const msgLeft = (v) => MSG_MAX - textBytes(panelText(v));
   // The count shows for the last 50, and says why a text that looks short
   // enough isn't.
   const showLeft = (box, line) => {
@@ -5603,7 +5653,7 @@ const homeColleges = (state) => {
   const cantKeep = (v) => {
     const left = msgLeft(v);
     if (left < 0) return "Too long for the panel by " + -left;
-    return v.trim() && left === MSG_MAX ? "The panel can't show emoji. Type some words" : "";
+    return nothingKept(v) ? NO_EMOJI : "";
   };
   $("#sayGo").onclick = () => {
     const text = $("#sayText").value.trim();
@@ -6499,25 +6549,15 @@ const homeColleges = (state) => {
   // letter's edge; the boxes cut it the same way as it's typed, so what
   // shows is what's saved. Setup's name box uses the same rules.
   const NICK_MAX = 32;
-  const nickFit = (s) => {
-    const enc = new TextEncoder();
-    if (enc.encode(s).length <= NICK_MAX) return s;
-    let out = "";
-    for (const ch of s) {
-      if (enc.encode(out + ch).length > NICK_MAX) break;
-      out += ch;
-    }
-    return out;
-  };
   // One space at a time, as the panel saves it. A tab's title never holds two:
   // with two in the name, keeping the title the nickname never ended.
-  const nickClean = (s) => nickFit(s.trim().replace(/\s+/g, " ")).trim();
-  const nickBox = (input) => {
-    const v = input.value;
-    if (nickFit(v) !== v) input.value = nickFit(v);
-  };
-  $("#nick").oninput = () => nickBox($("#nick"));
+  const nickClean = (v) => panelName(v, NICK_MAX);
+  $("#nick").oninput = () => fitBox($("#nick"), NICK_MAX);
   $("#nick").onchange = () => {
+    if (nothingKept($("#nick").value)) {
+      $("#nick").value = S.nick || "";
+      return toast(NO_EMOJI);
+    }
     const nick = nickClean($("#nick").value);
     $("#nick").value = nick;
     saveBoxes([$("#nick")], { nick }).then((ok) => { if (ok) toast(nick ? "Nickname saved" : "Nickname cleared"); });
@@ -9272,7 +9312,7 @@ const homeColleges = (state) => {
           wizNick();
         });
         box.oninput = () => {
-          nickBox(box);
+          fitBox(box, NICK_MAX);
           const v = box.value.trim();
           for (const b of seg.querySelectorAll("button")) b.setAttribute("aria-checked", String(b.dataset.v === v));
         };
@@ -9502,10 +9542,15 @@ const homeColleges = (state) => {
     draw();
     return box;
   };
-  // The box as the name, cleared too, unless it's the name already.
+  // The box as the name, cleared too, unless it's the name already. False for
+  // one the panel can't keep, so setup stays on this screen.
   const wizNick = () => {
     const input = $("#wizNick");
     if (!input) return;
+    if (nothingKept(input.value)) {
+      toast(NO_EMOJI);
+      return false;
+    }
     const nick = nickClean(input.value);
     input.value = nick;
     if (nick === (S.nick || "")) return;

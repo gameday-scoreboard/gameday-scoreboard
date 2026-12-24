@@ -34,7 +34,7 @@ It takes the last 10 seconds of every minute, whenever no game is on, in every m
 
 **Show between games** at the top of **Countdown to a day** turns its turns on or off, on to start. Off, the countdown keeps its name and day but stops taking turns. While it's on, the **What takes turns** list on the [device page](/using/device-page/#what-takes-turns) names it under **Also taking turns**.
 
-The name can be up to 20 characters long, fewer with accented letters. Emoji are left out, since the panel can't draw them. Without a name, the panel shows the day, like "Dec 25". It's in your team's colors, or your favorite's in Favorite teams. When Live games is showing other teams' games, or no team is picked, it's gray.
+The name can be up to 20 characters long, fewer with accented letters. Emoji are left out, since the panel can't draw them, and a name of emoji alone isn't saved. Without a name, the panel shows the day, like "Dec 25". It's in your team's colors, or your favorite's in Favorite teams. When Live games is showing other teams' games, or no team is picked, it's gray.
 
 ## On a 64x64 panel
 

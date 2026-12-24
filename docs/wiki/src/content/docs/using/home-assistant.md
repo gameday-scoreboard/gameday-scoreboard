@@ -50,7 +50,7 @@ A few diagnostic sensors, the Wi-Fi signal (**RSSI**) and the free memory readin
 
 Favorites, the timezone, the ticker switches, the celebrations, the Live games leagues and the panel size have no entities. Nor do the night schedule, **Turn on for the game**, **After the final**, the cards under **What takes turns**, the Weather and Flights settings, the WiZmote's buttons 1 to 4, or what's in each effect playlist (the **Effect playlist** select below plays one, but can't change what's in it). Set them on the device page, in the app, or with a [web request](/using/local-api/). To dim or turn off the panel from an automation, use [the panel's light](#the-panels-light).
 
-A **Playlist** select picks the playlist Favorite teams plays: **All favorites** or one of your playlists by name. Choosing one switches the panel to Favorite teams. Home Assistant reads the names when it connects to the panel, so a playlist you add or rename shows in the list after the panel restarts or Home Assistant reconnects. See [Playlists](/using/favorites/#playlists).
+A **Playlist** select picks the playlist Favorite teams plays: **All favorites** or one of your playlists by name. Choosing one switches the panel to Favorite teams. Home Assistant reads the names when it connects to the panel, so a playlist you add or rename shows in the list after the panel restarts or Home Assistant reconnects. A playlist you gave the name of one of the select's own choices, like **All favorites**, is listed with a word after it, **All favorites playlist**, while the panel offers that choice. The choices come and go: a tournament like **Bowl season** is there only while it is on, and a sport like **All hockey** only while you have favorites in more than one sport. If a playlist has one of those names, reload the panel in Home Assistant after its choice appears or goes away. See [Playlists](/using/favorites/#playlists).
 
 With favorites in more than one sport, the select also lists **All football**, **All basketball** and so on, one for each sport, after **All favorites**. See [A row for each sport](/using/favorites/#a-row-for-each-sport).
 
@@ -114,7 +114,7 @@ Use `play: goal` for hockey or soccer, `play: home_run` for baseball, or leave `
 
 ## Messages
 
-The **Message** text entity puts a banner on the panel: set it, from a dashboard or an automation's `text.set_value`, and the text goes over the board for 10 seconds. The **show_message** action, listed as `esphome.<your panel's name>_show_message`, does the same with `message` and `seconds` (0 for 10):
+The **Message** text entity puts a banner on the panel: set it, from a dashboard or an automation's `text.set_value`, and the text goes over the board for 10 seconds. The banner keeps the first 200 characters, where an accented letter counts as two and a curly quote as three. The **show_message** action, listed as `esphome.<your panel's name>_show_message`, does the same with `message` and `seconds` (0 for 10):
 
 ```yaml
 - alias: "Tell the room the pizza is here"

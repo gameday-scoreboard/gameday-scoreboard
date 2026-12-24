@@ -1316,6 +1316,58 @@ static void home_lost(Panel &p) {
   radio_mode = WIFI_MODE_APSTA;
 }
 
+// A join the router refused, as improv_ble's on_wifi_event_() takes it.
+static void join_failed(Panel &p, const std::string &ssid) {
+  p.app.lost_state = wifi_list::lost_step(p.app.lost_state, wifi_list::LostEvent::JOIN_FAILED);
+  p.nets->note_join_failed(reinterpret_cast<const uint8_t *>(ssid.data()), ssid.size());
+}
+// The network the form names, and why.
+static std::string form_says(Panel &p) {
+  static const char *const WHY[] = {"unknown", "not seen", "join fails"};
+  const auto fix = p.nets->hotspot_fix(false);
+  return std::string(fix.ssid) + ": " + WHY[(int) fix.reason];
+}
+
+// Home and the cabin are saved, Home first. At the cabin, whose password
+// changed, the form asks for the cabin's, not Home's.
+static void test_form_names_the_network_that_failed() {
+  Panel p;
+  const std::string longest(32, 'x');  // the driver's name has no terminator then
+  home_lost(p);
+  p.nets->add("Cabin", "pw-cabin");
+  p.nets->add(longest, "pw-long");
+  p.run(0);
+  CHECK(p.saved() == "Home," + longest + ",Cabin");
+  CHECK(form_says(p) == "Home: unknown");
+  join_failed(p, "Cabin");
+  CHECK(form_says(p) == "Home: unknown");  // one refusal isn't a reason yet
+  join_failed(p, "Cabin");
+  CHECK(form_says(p) == "Cabin: join fails");
+  join_failed(p, longest);
+  CHECK(form_says(p) == longest + ": join fails");
+  join_failed(p, "Home");
+  CHECK(form_says(p) == "Home: join fails");
+
+  // A network typed on the page is the one it names, until that try is over.
+  join_failed(p, "Cabin");
+  p.hotspot_save("Hotel", "typo");
+  CHECK(page_asks(p) == "joining Hotel");
+  p.run(SavedNetworks::PENDING_MS);
+  CHECK(page_asks(p) == "failed Hotel");
+
+  // Out of range of them all: about the first one.
+  p.run(wifi_list::TRY_FAILED_MS);
+  p.app.lost_state = wifi_list::lost_step(p.app.lost_state, wifi_list::LostEvent::SCAN_NOT_SEEN);
+  CHECK(form_says(p) == "Home: not seen");
+
+  // Forgotten since: its password says nothing about Home's.
+  join_failed(p, "Cabin");
+  join_failed(p, "Cabin");
+  CHECK(form_says(p) == "Cabin: join fails");
+  p.nets->forget("Cabin");
+  CHECK(form_says(p) == "Home: unknown");
+}
+
 // A second Save lands between the first one's refusal and its second try.
 static void test_second_save_beats_the_retry() {
   Panel p;
@@ -1546,6 +1598,7 @@ static void test_no_fix_mode_in_setup() {
 }
 
 int main() {
+  test_form_names_the_network_that_failed();
   test_hotspot_page_follows_the_try();
   test_second_save_beats_the_retry();
   test_hotspot_not_held_for_nobody();

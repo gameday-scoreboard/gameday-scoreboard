@@ -67,7 +67,7 @@ An effect playlist is a list of effects the panel steps through on its own, each
 
 To make one, open **Effects** on the device page's Display tab and find **Effect playlists**:
 
-1. Tap **New effect playlist** and give it a name of up to 16 characters. Any name works except one another effect playlist has and **None**, which is the choice that stops a playlist.
+1. Tap **New effect playlist** and give it a name of up to 16 characters. Any name works except one another effect playlist has and **None**, which is the choice that stops a playlist. Emoji are left out of the name.
 2. Tap **Add an effect**. The new effect starts as whatever the panel is showing now, so you can try an effect, palette, speed and intensity above it first and then add it. Change any of them in the row after: the effect and palette from their lists, the speed and intensity with their sliders.
 3. Pick how long it stays up from **For**, from 1 second to 1 hour. A new effect stays up for 15 seconds.
 4. Use the arrows to put the effects in order, and the **✕** to take one out.

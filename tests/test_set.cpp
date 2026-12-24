@@ -19,6 +19,7 @@
 #include "fx_playlists.h"
 #include "gameday_card.h"
 #include "playlists.h"
+#include "remote_mac.h"
 #include "../components/panel_layout/panel_shape.h"
 #include "set_request.h"
 #include "walk.h"
@@ -1591,6 +1592,40 @@ void test_playlists() {
     many += "P" + std::to_string(i) + "=nfl:6;";
   SCHECK(parse_lists(many, kFavMax).size() == (size_t) kListMax, "at most kListMax playlists");
   SCHECK(parse_lists("A=nfl:1,nfl:2,nfl:3", 2)[0].teams.size() == 2, "no more teams than favorites");
+  // Home Assistant's select plays the row of a name the owner also gave a
+  // playlist, so that playlist is listed under another one.
+  const uint8_t hockey = 1u << (uint8_t) Sport::HOCKEY, bowls = 1;
+  SCHECK(list_option_name("All favorites", 0, 0) == "All favorites playlist", "a playlist named like the first row");
+  SCHECK(list_option_name("All hockey", hockey, 0) == "All hockey playlist", "one named like a sport's row");
+  SCHECK(list_option_name("Bowl season", 0, bowls) == "Bowl season playlist", "one named like a tournament's");
+  SCHECK(list_option_name("All football", hockey, 0) == "All football" &&
+             list_option_name("Bowl season", 0xFF, 0) == "Bowl season" &&
+             list_option_name("NFL playoffs", 0, bowls) == "NFL playoffs",
+         "its own name while that row isn't on offer");
+  SCHECK(list_option_name("Sundays", 0xFF, 0xFF) == "Sundays" &&
+             list_option_name("all favorites", 0xFF, 0xFF) == "all favorites" &&
+             list_option_name("Bowl", 0xFF, 0xFF) == "Bowl",
+         "any other name as it is");
+  SCHECK(list_is_option("Bowl season", "Bowl season playlist") && list_is_option("Bowl season", "Bowl season"),
+         "picked by either name");
+  SCHECK(!list_is_option("Sunday", "Sunday playlist") && list_is_option("Sunday playlist", "Sunday playlist"),
+         "another playlist's own name isn't this one's");
+  for (const char *n : kSportRowNames)
+    SCHECK(list_option_name(n, 0xFF, 0).size() > kListNameMax, "%s: no playlist can have that name", n);
+  for (const auto &t : kTourneys)
+    SCHECK(list_option_name(t.name, 0, 0xFF).size() > kListNameMax, "%s: no playlist can have that name", t.name);
+  SCHECK(parse_lists("All favorites=nfl:6", kFavMax).size() == 1, "and the playlist itself is kept");
+  // WizMote MAC Address (remote_mac.h).
+  SCHECK(remote_mac("a8:bb:50:01:02:0f") == "a8:bb:50:01:02:0f", "an address as the panel writes it");
+  SCHECK(remote_mac("A8-BB-50-01-02-0F") == "a8:bb:50:01:02:0f", "dashes and capitals");
+  SCHECK(remote_mac("00:00:00:00:00:00") == "00:00:00:00:00:00", "all zeros, which unpairs");
+  SCHECK(remote_mac("a8:bb:50:01:02:0g").empty() && remote_mac("a8bb.5001.020f...").empty() &&
+             remote_mac("a8:bb:50:01:02").empty() && remote_mac("a8:bb:50:01:02:0f0").empty() &&
+             remote_mac("not a mac address").empty() && remote_mac("").empty(),
+         "anything else isn't one");
+  SCHECK(remote_mac_after("not a mac address", "a8:bb:50:01:02:0f") == "a8:bb:50:01:02:0f", "a typo keeps the remote");
+  SCHECK(remote_mac_after("not a mac address", "") == "00:00:00:00:00:00", "with none paired, none");
+  SCHECK(remote_mac_after("A8-BB-50-01-02-10", "a8:bb:50:01:02:0f") == "a8:bb:50:01:02:10", "a new one takes over");
   SCHECK(list_name_clean("  Sunday   Football Crew  ") == "Sunday Football", "cut to 16 bytes, spaces squeezed");
   SCHECK(list_name_clean("a\tb\x01" "c") == "a bc", "tabs to spaces, control characters out");
   SCHECK(list_name_clean("ÉÉÉÉÉÉÉÉÉ").size() == 16, "cut at a character boundary");
