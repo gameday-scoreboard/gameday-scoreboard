@@ -51,7 +51,7 @@ With **Switch every** under a minute, the panel moves between the games it found
 
 Leave **Pick the best game** off for a random game and a move every **Switch every**.
 
-A late game, like a 10:30 PM Eastern college football kickoff on the West Coast, stays in Live games until it ends, past midnight too.
+A late game, like a 10:30 PM Eastern college football kickoff on the West Coast, stays in Live games until it ends, past midnight too. A Hawai'i home game that starts after midnight Eastern comes up too.
 
 A soccer match has no stops in play, so it counts as at a break from the 45th minute to halftime and from the 90th minute on. The panel looks once per break: a long break, like a hockey intermission, gets one look instead of one every **Switch every**.
 

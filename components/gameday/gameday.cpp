@@ -5691,6 +5691,11 @@ bool GamedayComponent::take_game_on_now_(const ::espn::Team *team, Schedule &s, 
     return true;
   Schedule today;
   int found = this->fetch_team_day_(team, s.group, now - 4 * 3600, done_event, today, comp_slug);
+  // A home game of Hawaii's that started after midnight Eastern is on the
+  // next day's (late_start_day; team_day_url is 4 hours ahead of scan_url).
+  const int64_t late = found == 0 ? ::espn::late_start_day(team->league, now) : 0;
+  if (late != 0)
+    found = this->fetch_team_day_(team, s.group, late - 4 * 3600, done_event, today, comp_slug);
   const std::string named = s.event_id;
   if (!::espn::take_today_game(s, found, today)) {
     ESP_LOGW(TAG, "%s: today's scoreboard didn't answer, so the team read counts as failed", team->abbr);
@@ -5768,6 +5773,31 @@ bool GamedayComponent::fetch_live_games_(League league, ::espn::LiveList &out, i
       !this->fetch_live_games_(league, out, next_kickoff, finals, pending, epoch, top25, watch, watch_kickoff, 81))
     ESP_LOGW(TAG, "Bowl season: no FCS games this pass (the read failed)");
   return ok;
+}
+
+bool GamedayComponent::fetch_late_starts_(League league, ::espn::LiveList &out, bool top25,
+                                          const std::vector<uint32_t> &watch, int64_t &watch_kickoff) {
+  const int64_t now = (int64_t) this->time_->timestamp_now();
+  const int64_t day = ::espn::late_start_day(league, now);
+  ::espn::LateDay &late = this->late_day_[(size_t) league];
+  if (day == 0) {
+    late = ::espn::LateDay{};
+    return true;
+  }
+  uint32_t key = this->job_.tourney * 2u + (top25 ? 1u : 0u);
+  for (uint32_t id : watch)
+    key = key * 31u + id;
+  if (late.due(now, key)) {
+    const size_t had = out.size();
+    int64_t next = 0, watched = 0;
+    if (!this->fetch_live_games_(league, out, next, nullptr, nullptr, day, top25, watch.empty() ? nullptr : &watch,
+                                 &watched))
+      return false;
+    late.read(now, out.size() > had, next, watched);
+  }
+  if (late.watched != 0 && (watch_kickoff == 0 || late.watched < watch_kickoff))
+    watch_kickoff = late.watched;
+  return true;
 }
 
 bool GamedayComponent::fetch_game_(const ::espn::Team *team, const Schedule &schedule, GameSnapshot &out) {
@@ -6288,15 +6318,21 @@ bool GamedayComponent::written_off_running_() const {
 // gets the same allowance per request (60 s) as the rest.
 uint32_t GamedayComponent::job_deadline_ms_() {
   uint32_t deadline = WORKER_DEADLINE;
-  if (this->job_.need_scan && this->job_.scan_leagues.size() > 2)
-    deadline = WORKER_DEADLINE / 2 * (uint32_t) this->job_.scan_leagues.size();
+  const int64_t now = (int64_t) this->time_->timestamp_now();
+  if (this->job_.need_scan) {
+    uint32_t reads = 0;  // a league with late starts reads two days (fetch_late_starts_)
+    for (League l : this->job_.scan_leagues)
+      reads += ::espn::late_start_day(l, now) != 0 ? 2 : 1;
+    if (reads > 2)
+      deadline = WORKER_DEADLINE / 2 * reads;
+  }
   // A team read can add the look-ahead's day reads, and any other team or
   // cup read today's scoreboard (run_job_).
   const ::espn::Team *team = this->job_.team;
   if (this->job_.need_schedule && team != nullptr && this->needs_lookahead_(team->league))
     deadline = WORKER_DEADLINE / 2 * (2 + LOOKAHEAD_DAYS);
   else if ((this->job_.need_schedule || this->job_.comp > 0) && team != nullptr)
-    deadline = WORKER_DEADLINE / 2 * 3;
+    deadline = WORKER_DEADLINE / 2 * (::espn::late_start_day(team->league, now) != 0 ? 4 : 3);
   // An F1 round reads the order, the status and each picked driver.
   if (this->job_.need_f1 == 2)
     deadline = WORKER_DEADLINE / 2 * (2 + this->job_.f1_nids);
@@ -6510,14 +6546,11 @@ void GamedayComponent::run_job_() {
           watch.push_back(f.id);
       const size_t had = j.live.size();
       const int64_t fav_kick_was = j.fav_kickoff;
-      const bool read_ok = this->fetch_live_games_(l, j.live, j.next_kickoff, finals, pending, 0, j.top25,
-                                                   watch.empty() ? nullptr : &watch, &j.fav_kickoff);
+      const bool read_ok =
+          this->fetch_live_games_(l, j.live, j.next_kickoff, finals, pending, 0, j.top25,
+                                  watch.empty() ? nullptr : &watch, &j.fav_kickoff) &&
+          this->fetch_late_starts_(l, j.live, j.top25, watch, j.fav_kickoff);
       j.scan_ok = read_ok && j.scan_ok;
-      if (::espn::scan_stops(read_ok, this->espn_status_)) {
-        ESP_LOGW(TAG, "Scan stopped at %s: no answer, so the %u leagues after it would wait out the timeout too",
-                 ::espn::league_key(l), (unsigned) (j.scan_leagues.size() - li - 1));
-        return;
-      }
       if (j.fav_kickoff != fav_kick_was)
         j.fav_kick_league = (uint8_t) l;
       if (j.sport_lg != 0 && !((j.sport_lg >> (uint8_t) l) & 1u)) {
@@ -6534,6 +6567,13 @@ void GamedayComponent::run_job_() {
           }
         while (j.live.size() > keep)
           j.live.pop_back();
+      }
+      // After the list above: the league's first read may have answered and
+      // its second (fetch_late_starts_) not.
+      if (::espn::scan_stops(read_ok, this->espn_status_)) {
+        ESP_LOGW(TAG, "Scan stopped at %s: no answer, so the %u leagues after it would wait out the timeout too",
+                 ::espn::league_key(l), (unsigned) (j.scan_leagues.size() - li - 1));
+        return;
       }
       // The board has no game on it and this league has one: hand it over
       // now, and read the leagues left in a job of their own.
@@ -6842,6 +6882,10 @@ void GamedayComponent::apply_job_() {
       // league the mode reads.
       this->live_rescan_ms_ = ::espn::no_live_rescan_ms((int64_t) this->time_->timestamp_now(), j.next_kickoff,
                                                         NO_LIVE_RESCAN, NO_GAMES_RESCAN);
+      for (League l : this->scan_leagues_())
+        this->live_rescan_ms_ =
+            ::espn::wait_for_late_starts(l, (int64_t) this->time_->timestamp_now(), this->late_day_[(size_t) l],
+                                         NO_LIVE_RESCAN, this->live_rescan_ms_);
       if (dark_team || extra)
         this->live_rescan_ms_ = NO_LIVE_RESCAN;  // lit again, or a game free, the live games are a scan away
       if (this->live_rescan_ms_ > NO_LIVE_RESCAN)
