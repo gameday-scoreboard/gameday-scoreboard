@@ -6,6 +6,7 @@
 #include <ArduinoJson.h>
 
 #include <cstdio>
+#include <ctime>
 #include <string>
 #include <utility>
 #include <vector>
@@ -754,6 +755,14 @@ static void test_backup() {
   CHECK(in2.skipped == (std::vector<std::string>{"live=curling", "lists=Sunday:lg=curling"}));
 }
 
+// The panel's clock for recap.h, here UTC.
+static struct tm utc_tm(int64_t epoch) {
+  time_t t = (time_t) epoch;
+  struct tm tm {};
+  gmtime_r(&t, &tm);
+  return tm;
+}
+
 static void test_finals() {
   const int64_t noon = 1766422800;  // 2025-12-22, 12 PM Eastern
   Final f;
@@ -765,11 +774,11 @@ static void test_finals() {
   RecapDays days;
   recap_absorb(days, {f, n}, {}, noon);
   CHECK(recap_count(days, V40) == 1);
-  const RecapCards cards = recap_cards(days, L40, false, noon);
+  const RecapCards cards = recap_cards(days, L40, false, noon, utc_tm);
   CHECK(cards.size() == 2 && cards[0].kind == RecapKind::HEADER && cards[1].kind == RecapKind::FINAL);
   CHECK(cards.size() == 2 && days[cards[1].day].league == V40);
-  CHECK(recap_cards(days, L40 | NFL, false, noon).size() == 4);
-  CHECK(recap_cards(days, NFL, false, noon).size() == 2);
+  CHECK(recap_cards(days, L40 | NFL, false, noon, utc_tm).size() == 4);
+  CHECK(recap_cards(days, NFL, false, noon, utc_tm).size() == 2);
   CHECK(game_league_slot(V40) == kGameLeagueCount - 1);  // its walks have a place
 }
 
@@ -821,7 +830,8 @@ static void test_switched_off() {
   fin.kickoff_epoch = noon - 3600;
   RecapDays days;
   recap_absorb(days, {fin}, {}, noon);
-  CHECK(recap_cards(days, L36 | L40, false, noon).size() == 2 && recap_cards(days, L36, false, noon).empty());
+  CHECK(recap_cards(days, L36 | L40, false, noon, utc_tm).size() == 2);
+  CHECK(recap_cards(days, L36, false, noon, utc_tm).empty());
 }
 
 int main() {

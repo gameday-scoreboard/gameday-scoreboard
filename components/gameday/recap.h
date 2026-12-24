@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // The finals rotation: what a live mode shows on a panel with no team picked
-// when nothing is live. The games later today under a "Later today" header,
+// when nothing is live. The games later today under a "Later today" header
+// (and a "Tomorrow" one where ESPN's day runs past the panel's midnight),
 // then a header per game day and league ("Yesterday's NHL scores") and that
 // day's finals, and a "Next: BOS at NYR Thu 6:00 PM" card when nothing is
 // left today, round and round. Pure, with no ESPHome includes, so the host
@@ -9,6 +10,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -160,6 +162,23 @@ template<typename DayDue> RecapRead recap_next_read(bool rescan_due, DayDue &&da
 static const size_t kRecapCap = 22;
 static const size_t kRecapLaterCap = kPendingKeep;
 
+// An epoch on the panel's clock. The panel has its own way to its time zone
+// (ESPTime), the host tests have localtime_r.
+using LocalTm = struct tm (*)(int64_t epoch);
+
+// The panel's calendar day, counted like espn_day() from 1970-01-01.
+inline int32_t panel_day(int64_t epoch, LocalTm local) {
+  static constexpr int64_t kFirstDay = 26027;  // local_day() of 1970-01-01
+  return (int32_t) (local_day(local(epoch)) - kFirstDay);
+}
+
+// The panel's day a final belongs to, to an owner: a night runs to 4 AM. At
+// 1 AM tonight's finals are still today's, and in London last night's NBA
+// games, on after midnight there, are yesterday's in the morning.
+inline int32_t panel_night(int64_t epoch, LocalTm local) {
+  return panel_day(epoch, local) - (local(epoch).tm_hour < 4 ? 1 : 0);
+}
+
 // "Today's", "Yesterday's", or the weekday: "Saturday's".
 inline std::string recap_day_word(int32_t day, int32_t today) {
   static const char *kDays[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
@@ -182,16 +201,49 @@ inline const char *recap_league_word(uint8_t league) {
   return l != nullptr ? l->prefix : "";
 }
 
-// "Saturday's college scores", counted in the league's own day.
-inline std::string recap_header(const RecapDay &d, int64_t now) {
-  return recap_day_word(d.day, espn_day(now, d.league)) + " " + recap_league_word(d.league) + " scores";
+// "Saturday's college scores": the day of a final in the panel's own time
+// zone, not ESPN's day, which turns over at 11 PM in Hawaii and at 9 AM in
+// London.
+inline std::string recap_scores_text(uint8_t league, int32_t night, int64_t now, LocalTm local) {
+  return recap_day_word(night, panel_night(now, local)) + " " + recap_league_word(league) + " scores";
+}
+inline std::string recap_final_text(const Final &f, int64_t now, LocalTm local) {
+  return recap_scores_text(f.league, panel_night(f.kickoff_epoch, local), now, local);
+}
+// The header over a day's finals, the first `shown` of them. Far from the US
+// one ESPN day has games of two of the panel's: the day most of them are of,
+// the later one on a tie.
+inline std::string recap_header(const RecapDay &d, int64_t now, LocalTm local, size_t shown = kRecapCap) {
+  std::array<int32_t, kRecapCap> nights;
+  size_t count = 0;
+  for (const auto &f : d.finals)  // kRecapCap at most (recap_merge)
+    if (count < std::min(shown, nights.size()))
+      nights[count++] = panel_night(f.kickoff_epoch, local);
+  int32_t best = d.day;
+  std::ptrdiff_t most = 0;
+  for (size_t i = 0; i < count; i++) {
+    const std::ptrdiff_t n = std::count(nights.begin(), nights.begin() + count, nights[i]);
+    if (n > most || (n == most && nights[i] > best)) {
+      best = nights[i];
+      most = n;
+    }
+  }
+  return recap_scores_text(d.league, best, now, local);
 }
 
-// The ticker under a game later today: "Later today's NHL games | Today
-// 7:00 PM | ESPN+", with a tournament row's round after the header: "Later
-// today's college games | Rose Bowl | Today 3:00 PM". when is the kickoff_label().
-inline std::string recap_later_ticker(const Pending &p, const std::string &when) {
-  std::string out = std::string("Later today's ") + recap_league_word(p.league) + " games | ";
+// The card before the games to come, by the day the first of them is on:
+// ESPN's day can end after the panel's midnight.
+inline const char *recap_later_header(const Pending &p, int64_t now, LocalTm local) {
+  return panel_day(p.kickoff_epoch, local) > panel_day(now, local) ? "Tomorrow" : "Later today";
+}
+
+// The ticker under a game to come: "Later today's NHL games | Today 7:00 PM
+// | ESPN+", or "Tomorrow's NBA games | Tomorrow 12:30 AM", with a tournament
+// row's round after the header: "Later today's college games | Rose Bowl |
+// Today 3:00 PM". header is the recap_later_header(), when the
+// kickoff_label().
+inline std::string recap_later_ticker(const Pending &p, const char *header, const std::string &when) {
+  std::string out = std::string(header) + "'s " + recap_league_word(p.league) + " games | ";
   if (p.round[0] != '\0')
     out.append(p.round).append(" | ");
   out += when;
@@ -363,13 +415,15 @@ inline size_t recap_count(const RecapDays &days, uint8_t league) {
   return n;
 }
 
-// LATER_HEADER is the "Later today" card, LATER a game later today.
+// LATER_HEADER is the "Later today" or "Tomorrow" card, LATER a game to come.
 enum class RecapKind : uint8_t { HEADER, FINAL, NEXT, LATER_HEADER, LATER };
 
 struct RecapCard {
   RecapKind kind{RecapKind::NEXT};
   uint8_t day{0};     // index into the day list
-  uint16_t final{0};  // index into that day's finals, or its later list for LATER
+  // Index into that day's finals, or into its later list for LATER and
+  // LATER_HEADER (the first game it heads). HEADER: how many finals follow.
+  uint16_t final{0};
 };
 
 // How long each card stays up.
@@ -387,7 +441,8 @@ inline uint32_t recap_card_ms(RecapKind k) {
 }
 
 // One loop of cards for the leagues in `leagues`:
-// "Later today" and the games still to come at `now`, in kickoff order; then
+// "Later today" and the games still to come at `now`, in kickoff order, with
+// a header of their own for the ones past the panel's midnight; then
 // per day a header and its finals; then the next kickoff when there is one
 // and nothing is left today. The cap is shared evenly between the leagues
 // that have cards, later today first; a day the cap leaves empty gets no
@@ -396,7 +451,7 @@ inline uint32_t recap_card_ms(RecapKind k) {
 using RecapCards = PsVector<RecapCard>;
 
 inline void recap_fill_cards(RecapCards &out, const RecapDays &days, LeagueMask leagues, bool have_next,
-                             int64_t now = 0, size_t cap = kRecapCap) {
+                             int64_t now, LocalTm local, size_t cap = kRecapCap) {
   out.clear();
   size_t later_have[kLeagueCount] = {}, final_have[kLeagueCount] = {};
   for (const auto &d : days) {
@@ -433,8 +488,15 @@ inline void recap_fill_cards(RecapCards &out, const RecapDays &days, LeagueMask 
     return days[a.day].later[a.final].kickoff_epoch < days[b.day].later[b.final].kickoff_epoch;
   });
   const bool later = out.size() > 1;
-  if (!later)
+  if (!later) {
     out.clear();
+  } else {
+    out[0] = {RecapKind::LATER_HEADER, out[1].day, out[1].final};
+    auto day_of = [&](size_t i) { return panel_day(days[out[i].day].later[out[i].final].kickoff_epoch, local); };
+    for (size_t i = out.size() - 1; i > 1; i--)
+      if (day_of(i) != day_of(i - 1))
+        out.insert(out.begin() + (std::ptrdiff_t) i, {RecapKind::LATER_HEADER, out[i].day, out[i].final});
+  }
   for (size_t i = 0; i < days.size(); i++) {
     const RecapDay &d = days[i];
     if (d.league >= kLeagueCount || !(leagues & league_bit(d.league)))
@@ -442,7 +504,7 @@ inline void recap_fill_cards(RecapCards &out, const RecapDays &days, LeagueMask 
     size_t take = std::min(d.finals.size(), final_left[d.league]);
     if (take == 0)
       continue;
-    out.push_back({RecapKind::HEADER, (uint8_t) i, 0});
+    out.push_back({RecapKind::HEADER, (uint8_t) i, (uint16_t) take});
     for (size_t f = 0; f < take; f++)
       out.push_back({RecapKind::FINAL, (uint8_t) i, (uint16_t) f});
     final_left[d.league] -= take;
@@ -451,10 +513,10 @@ inline void recap_fill_cards(RecapCards &out, const RecapDays &days, LeagueMask 
     out.push_back({RecapKind::NEXT, 0, 0});
 }
 
-inline RecapCards recap_cards(const RecapDays &days, LeagueMask leagues, bool have_next, int64_t now = 0,
+inline RecapCards recap_cards(const RecapDays &days, LeagueMask leagues, bool have_next, int64_t now, LocalTm local,
                               size_t cap = kRecapCap) {
   RecapCards out;
-  recap_fill_cards(out, days, leagues, have_next, now, cap);
+  recap_fill_cards(out, days, leagues, have_next, now, local, cap);
   return out;
 }
 
