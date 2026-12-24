@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "log_ring.h"
 #include "report.h"
@@ -259,18 +260,46 @@ static void failed_join_tests() {
 
 // An hour off Wi-Fi: five networks, each tried every 30 seconds.
 static void repeat_tests() {
+  std::vector<char> buf(16 * 1024);
+  log_ring::LogRing r;
+  r.attach(buf.data(), buf.size());
   log_ring::Repeats seen;
   int kept = 0;
   for (uint32_t t = 0; t < 3600; t += 30)
     for (int net = 0; net < 5; net++) {
       const std::string line = "[W][wifi_esp32:1190]: Disconnected ssid='Net " + std::to_string(net) + "' reason='Auth Expired'";
-      kept += !seen.skip(t, "wifi_esp32", line.data(), line.size());
+      if (seen.skip(r, t, "wifi_esp32", line.data(), line.size()))
+        continue;
+      r.add(t, line.data(), line.size());
+      kept++;
     }
   check(kept == 30, "five networks, six lines each in an hour, not 120 each");
-  check(!seen.skip(3600, "wifi_esp32", "other", 5), "a new reason is kept at once");
-  check(seen.skip(3601, "wifi_esp32", "other", 5), "and not again a second later");
-  check(!seen.skip(3602, "gameday", "same", 4) && !seen.skip(3603, "gameday", "same", 4), "other components' lines all stay");
-  check(!seen.skip(3604, "wifi_esp32", nullptr, 0), "no text");
+  check(!seen.skip(r, 3600, "wifi_esp32", "other", 5), "a new reason is kept at once");
+  check(seen.skip(r, 3601, "wifi_esp32", "other", 5), "and not again a second later");
+  check(!seen.skip(r, 3602, "gameday", "same", 4) && !seen.skip(r, 3603, "gameday", "same", 4), "other components' lines all stay");
+  check(!seen.skip(r, 3604, "wifi_esp32", nullptr, 0), "no text");
+}
+
+// The same outage with the board trying for team logos all along, as a panel logged it: about 95 bytes a second, which
+// fills the ring in three minutes. The reason is in the report at every moment, not only for three minutes in ten.
+static void repeat_busy_tests() {
+  std::vector<char> buf(16 * 1024);
+  log_ring::LogRing r;
+  r.attach(buf.data(), buf.size());
+  log_ring::Repeats seen;
+  const std::string why = "[W][wifi_esp32:1190]: Disconnected ssid='Attic' reason='4-Way Handshake Timeout'";
+  const std::string logo(190, 'x');
+  int missing = 0, kept = 0;
+  for (uint32_t t = 0; t < 3600; t += 2) {
+    if (t % 30 == 0 && !seen.skip(r, t, "wifi_esp32", why.data(), why.size())) {
+      r.add(t, why.data(), why.size());
+      kept++;
+    }
+    r.add(t, logo.data(), logo.size());
+    missing += copy_all(r, buf.size()).find("4-Way Handshake Timeout") == std::string::npos;
+  }
+  check(missing == 0, "a busy outage never pushes the reason out");
+  check(kept < 60, "and it still doesn't go in on every try");
 }
 
 static void escape_tests() {
@@ -330,6 +359,7 @@ int main() {
   scrub_tests();
   failed_join_tests();
   repeat_tests();
+  repeat_busy_tests();
   escape_tests();
   writer_tests();
   printf("test_report: %d checks, %d failures\n", checks, failures);

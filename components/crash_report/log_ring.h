@@ -51,46 +51,6 @@ inline bool keep(uint8_t level, const char *tag) {
   return false;
 }
 
-// ESPHome logs why a join failed again on every try, about every 30 seconds
-// for each saved network, which would leave an hour's outage nothing else in
-// the ring. So the same wifi_esp32 line is kept once per AGAIN_S. Used where
-// the ring is written, under the same guard.
-class Repeats {
- public:
-  static constexpr uint32_t AGAIN_S = 600;
-
-  // True when this line went in less than AGAIN_S ago.
-  bool skip(uint32_t uptime_s, const char *tag, const char *msg, size_t len) {
-    if (tag == nullptr || msg == nullptr || strcmp(tag, "wifi_esp32") != 0)
-      return false;
-    uint32_t hash = 2166136261u;  // FNV-1a
-    for (size_t i = 0; i < len; i++)
-      hash = (hash ^ (uint8_t) msg[i]) * 16777619u;
-    for (Seen &s : this->seen_) {
-      if (s.used && s.hash == hash) {
-        if (uptime_s - s.at_s < AGAIN_S)
-          return true;
-        s.at_s = uptime_s;
-        return false;
-      }
-    }
-    this->seen_[this->next_] = {hash, uptime_s, true};
-    this->next_ = (uint8_t) ((this->next_ + 1) % SEEN);
-    return false;
-  }
-
- private:
-  // Up to five saved networks, some with two reasons in turn
-  static constexpr size_t SEEN = 8;
-  struct Seen {
-    uint32_t hash;
-    uint32_t at_s;
-    bool used;
-  };
-  Seen seen_[SEEN]{};
-  uint8_t next_{0};
-};
-
 class LogRing {
  public:
   // buf holds size bytes for as long as the ring is used.
@@ -101,6 +61,9 @@ class LogRing {
     this->wrapped_ = false;
   }
   bool ready() const { return this->buf_ != nullptr; }
+  size_t size() const { return this->size_; }
+  // Bytes ever added. Comes round to 0 after 4 GB, so only differences count.
+  uint32_t written() const { return this->written_; }
 
   // Adds one line as the logger hands it over: ANSI color sequences are
   // dropped, and so are a carriage return and the newline at its end.
@@ -168,6 +131,7 @@ class LogRing {
  private:
   void put_(char c) {
     this->buf_[this->head_++] = c;
+    this->written_++;
     if (this->head_ == this->size_) {
       this->head_ = 0;
       this->wrapped_ = true;
@@ -178,6 +142,51 @@ class LogRing {
   size_t size_{0};
   size_t head_{0};  // where the next byte goes
   bool wrapped_{false};
+  uint32_t written_{0};
+};
+
+// ESPHome logs why a join failed again on every try, about every 30 seconds
+// for each saved network, which would leave an hour's outage little else in
+// the ring. So a wifi_esp32 line the ring already has is skipped: the same
+// line is kept again after AGAIN_S, or sooner once half the ring has been
+// written since. Off Wi-Fi the failed downloads can fill the ring in three
+// minutes, and the reason must still be in it. Same guard as the ring.
+class Repeats {
+ public:
+  static constexpr uint32_t AGAIN_S = 600;
+
+  // True when the ring has this line already, so it needn't go in.
+  bool skip(const LogRing &ring, uint32_t uptime_s, const char *tag, const char *msg, size_t len) {
+    if (tag == nullptr || msg == nullptr || strcmp(tag, "wifi_esp32") != 0)
+      return false;
+    uint32_t hash = 2166136261u;  // FNV-1a
+    for (size_t i = 0; i < len; i++)
+      hash = (hash ^ (uint8_t) msg[i]) * 16777619u;
+    hash |= 1;  // 0 is an empty place
+    const Seen now{hash, uptime_s, ring.written()};
+    for (Seen &s : this->seen_) {
+      if (s.hash != hash)
+        continue;
+      if (uptime_s - s.at_s < AGAIN_S && now.at_byte - s.at_byte < ring.size() / 2)
+        return true;
+      s = now;
+      return false;
+    }
+    this->seen_[this->next_] = now;
+    this->next_ = (uint8_t) ((this->next_ + 1) % SEEN);
+    return false;
+  }
+
+ private:
+  // Up to five saved networks, some with two reasons in turn
+  static constexpr size_t SEEN = 8;
+  struct Seen {
+    uint32_t hash;
+    uint32_t at_s;
+    uint32_t at_byte;
+  };
+  Seen seen_[SEEN]{};
+  uint8_t next_{0};
 };
 
 }  // namespace log_ring
