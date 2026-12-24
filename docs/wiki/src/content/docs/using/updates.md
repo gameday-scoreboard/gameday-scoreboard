@@ -95,4 +95,6 @@ In the Game Day app, **Follow beta** is the last switch of the update section, u
 
 <img src="/updates/follow-beta.gif" alt="A short clip of the Panel box on the Device tab. Follow beta is turned on, then Check for updates is tapped. The button says Checking, and the Firmware line changes from You're up to date, v2026.12.2 to Update available: v2026.12.3-beta.3274, with an Install button and You have v2026.12.2." width="520" height="396" style="width:420px;max-width:100%;height:auto;border-radius:6px">
 
+After the panel updates to a new beta, the device page shows a **New beta** box with what's new and a few things to try. **Got it** closes it, and it comes up once for each beta in each browser. **Something's broken** opens **Report a problem**. The box needs the internet, and panels with **Follow beta** off never show it.
+
 A beta carries the number of the release it's building toward, then `-beta.` and a build number: 2026.12.2-beta.3260 is build 3260, a beta of 2026.12.2. The build number keeps counting up from one beta to the next and never starts over at 1, so a big number is normal, and a later beta always has a bigger one. Turn **Follow beta** off and the panel stays on its beta until that release comes out, then installs it like any update.
