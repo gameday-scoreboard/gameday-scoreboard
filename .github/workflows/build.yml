@@ -238,7 +238,7 @@ jobs:
       - name: Build firmware
         if: needs.changes.outputs.firmware == 'true'
         id: esphome
-        uses: esphome/build-action@f0a331817f5535854a10a42621b6a8b7ebe95c4c # v7.2.0
+        uses: esphome/build-action@1ea591a88df2ba3f54cdb205620eefea29400d2e # v8.2.0
         with:
           yaml-file: ${{ steps.yaml.outputs.file }}
           version: ${{ env.ESPHOME_VERSION }}
@@ -498,7 +498,7 @@ jobs:
         uses: ./.github/actions/docker-hub-mirror
       - name: Build firmware
         id: esphome
-        uses: esphome/build-action@f0a331817f5535854a10a42621b6a8b7ebe95c4c # v7.2.0
+        uses: esphome/build-action@1ea591a88df2ba3f54cdb205620eefea29400d2e # v8.2.0
         with:
           yaml-file: ${{ matrix.yaml }}
           version: ${{ env.ESPHOME_VERSION }}
@@ -767,7 +767,7 @@ jobs:
         uses: ./.github/actions/docker-hub-mirror
       - name: Build firmware
         id: esphome
-        uses: esphome/build-action@f0a331817f5535854a10a42621b6a8b7ebe95c4c # v7.2.0
+        uses: esphome/build-action@1ea591a88df2ba3f54cdb205620eefea29400d2e # v8.2.0
         with:
           yaml-file: firmware/gameday-waveshare.yaml
           version: ${{ env.ESPHOME_VERSION }}
