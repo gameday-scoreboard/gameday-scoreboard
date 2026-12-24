@@ -20,7 +20,7 @@ TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks b
 TEST_PROGRAMS += build/test_media_store build/test_media_store_asan
 # Two or four games on one screen
 TEST_PROGRAMS += build/test_game_tiles build/test_games_view build/test_games_board build/test_games_feed
-# Shared storage (components/storage) and the Waveshare flash map.
+# Shared storage (components/storage_area) and the Waveshare flash map.
 TEST_PROGRAMS += build/test_storage
 # Team up's rules (team_up.h).
 TEST_PROGRAMS += build/test_team_up
@@ -442,9 +442,9 @@ build/test_frame_rows: test_frame_rows.cpp ../components/gameday/frame_rows.h
 
 # Shared storage's folder names and the Waveshare flash map (storage_path.h,
 # firmware/partitions-waveshare.csv).
-build/test_storage: test_storage.cpp ../components/storage/storage_path.h ../firmware/partitions-waveshare.csv
+build/test_storage: test_storage.cpp ../components/storage_area/storage_path.h ../firmware/partitions-waveshare.csv
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) -I../components/storage test_storage.cpp -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) -I../components/storage_area test_storage.cpp -o $@ $(LDFLAGS)
 
 # The other scores list in a bigger screen's second area (other_scores.h).
 build/test_other_scores: test_other_scores.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
