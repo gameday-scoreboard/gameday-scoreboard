@@ -12337,6 +12337,12 @@ void GamedayComponent::golf_hide_() {
   if (this->golf_ == nullptr || !this->golf_->shown)
     return;
   GolfCard &c = *this->golf_;
+  if (c.step == 0) {
+    // The next turn moves from the board this one was seen to show
+    const ::espn::GolfCardRow *left = ::espn::golf_card_left(c.turn, millis() - c.turn_ms);
+    for (uint8_t i = 0; i < ::espn::kGolfCardLines; i++)
+      c.last[c.slot][i] = left[i];
+  }
   c.shown = false;
   c.head[0] = '\0';
   c.since_ms = ::espn::ms_stamp(millis());  // 0 is never (golf_tick_)
@@ -12462,6 +12468,10 @@ void GamedayComponent::golf_tick_() {
   const int next = ::espn::golf_next(ready, c.slot);
   if (next < 0)
     return;
+  if (!this->golf_card_room_()) {
+    c.since_ms = ::espn::ms_stamp(now);  // the board keeps the screen; tried again at the next turn
+    return;
+  }
   c.slot = next;
   c.step = 0;
   c.steps = ::espn::golf_card_steps(c.board[next]);

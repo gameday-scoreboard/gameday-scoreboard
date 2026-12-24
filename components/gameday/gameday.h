@@ -1271,6 +1271,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void golf_show_();
   void golf_hide_();
   void golf_card_frame_();
+  bool golf_card_room_();
   void golf_card_free_();
   // The news card (news.h): the last read's headlines, one per line (PSRAM),
   // where they came from, and the card's turns. It and the message card take
