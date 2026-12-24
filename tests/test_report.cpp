@@ -10,6 +10,8 @@
 #include <string>
 
 #include "log_ring.h"
+#include "hook.h"
+#include "message.h"
 #include "report.h"
 
 static int checks = 0;
@@ -199,6 +201,24 @@ static void scrub_tests() {
            "logo https://a.espncdn.com/i/teamlogos/nfl/500/dal.png", "ESPN CDN kept");
   check_eq(scrub("bad http://notespn.com/x and https://espn.com.evil.io/y"), "bad <url> and <url>",
            "lookalike hosts scrubbed");
+  // An address the message list or the webhook takes (msg_url_ok(),
+  // hook_url_ok()) with a mark in it: nothing after the mark stays, a sharing
+  // key least of all. The line is ESPHome's own http_request's.
+  for (const char *mark : {"'", "\"", "<", ">"}) {
+    const std::string list = std::string("http://example.com/bob") + mark + "s-list.txt?key=SECRET";
+    check(espn::msg_url_ok(list.c_str()), "the message list takes the address");
+    check_eq(scrub("HTTP Request failed; URL: " + list + "; Code: 403"), "HTTP Request failed; URL: <url> Code: 403",
+             "message list address with a mark");
+    const std::string hook = std::string("http://homeassistant.local:8123/api/webhook/a") + mark + "SECRET";
+    check(espn::hook_url_ok(hook.c_str()), "the webhook takes the address");
+    check_eq(scrub("Webhook: no answer from " + hook + " (12 bytes)"), "Webhook: no answer from <url> (12 bytes)",
+             "webhook address with a mark");
+  }
+  check_eq(scrub("url='http://a.example/k' then \"https://site.api.espn.com/x\" here"),
+           "url='<url> then \"https://site.api.espn.com/x\" here", "quoted links");
+  check_eq(scrub("https://site.api.espn.com/x'http://a.example/SECRET"), "https://site.api.espn.com/x'<url>",
+           "a link against an ESPN one");
+  check_eq(scrub("http://espn.com'.example/SECRET"), "<url>", "a mark in the host is no ESPN host");
   check_eq(scrub("version 2026.11.7 on 1.2.3.4.5 at 300.1.1.1"), "version 2026.11.7 on 1.2.3.4.5 at 300.1.1.1",
            "versions and non-addresses kept");
   check_eq(scrub("at 10.0.0.7:6053."), "at x.x.x.x:6053.", "address with a port, sentence end");

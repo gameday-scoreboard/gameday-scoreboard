@@ -56,11 +56,18 @@ inline bool host_is(const char *host, size_t n, const char *domain) {
   return n == d || host[n - d - 1] == '.';
 }
 
-inline bool url_stop(char c) {
-  return c == ' ' || c == '\n' || c == '\r' || c == '\t' || c == '"' || c == '\'' || c == '<' || c == '>';
-}
+// The end of a link: a space, a line end or another control character, none of
+// which a saved address can hold (msg_url_ok(), hook_url_ok()). It can hold a
+// quote mark, an apostrophe or an angle bracket, with a sharing key after it.
+inline bool url_stop(char c) { return (unsigned char) c <= ' ' || c == 0x7F; }
+
+// Those four end an ESPN link, which stays in the report, so a link quoted
+// right behind it is looked at too.
+inline bool quote_stop(char c) { return c == '"' || c == '\'' || c == '<' || c == '>'; }
 
 // Length of the http or https link at s, 0 for none. *keep: an ESPN host.
+// Anything else goes up to the next space, with whatever the log line put
+// against its end, like a closing quote.
 inline size_t url_at(const char *s, size_t len, bool *keep) {
   size_t scheme;
   if (starts_with_ci(s, len, "http://"))
@@ -78,6 +85,12 @@ inline size_t url_at(const char *s, size_t len, bool *keep) {
   const char *host = s + scheme;
   const size_t hn = host_end - scheme;
   *keep = hn > 0 && (host_is(host, hn, "espn.com") || host_is(host, hn, "espncdn.com"));
+  if (*keep) {
+    size_t quote = host_end;
+    while (quote < end && !quote_stop(s[quote]))
+      quote++;
+    return quote;
+  }
   return end;
 }
 

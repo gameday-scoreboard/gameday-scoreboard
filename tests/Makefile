@@ -481,7 +481,7 @@ build/test_games_feed: test_games_feed.cpp $(wildcard ../components/gameday/*.h)
 	$(CXX) $(CXXFLAGS) test_games_feed.cpp -o $@ $(LDFLAGS)
 
 # The problem report's log ring, scrubbers and JSON writer (GET /gameday/report).
-build/test_report: test_report.cpp ../components/crash_report/log_ring.h ../components/gameday/report.h
+build/test_report: test_report.cpp ../components/crash_report/log_ring.h ../components/gameday/report.h ../components/gameday/hook.h ../components/gameday/message.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -I../components/crash_report test_report.cpp -o $@ $(LDFLAGS)
 
