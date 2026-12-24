@@ -230,6 +230,7 @@ int main() {
   test_paint();
   test_points();
   test_follow();
+  test_clock();
   test_replay(kIndy500);
   test_screens(kIndy500);
   test_show(kIndy500);
