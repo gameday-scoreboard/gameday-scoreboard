@@ -310,7 +310,53 @@ static void test_list() {
   delete &f;
 }
 
+// One old read from ESPN's cache, as in PHI at BUF on October 21, 2026: 1-0,
+// 0-0, 1-0 is one goal. The shows started, counted from the reads.
+static int shows(std::initializer_list<std::array<int, 2>> reads, Sport sport, uint32_t every = 20000) {
+  GamesFeed feed;
+  GamesCand c;
+  c.t.event = 7;
+  c.t.state = TileState::LIVE;
+  GamesCand other = c;
+  other.t.event = 8;
+  feed.add(c);
+  feed.add(other);
+  uint32_t now = 1000000, last = 0;
+  feed.step(2, false, now);
+  int n = 0;
+  for (const auto &r : reads) {
+    Spot s;
+    s.event = 7;
+    s.sport = sport;
+    s.state = TileState::LIVE;
+    s.side[0].score = (int16_t) r[0], s.side[1].score = (int16_t) r[1];
+    feed.read_ok(7, s, now);
+    const GamesRead *g = feed.find(7);
+    CHECK(g != nullptr && g->spot.side[0].score == r[0] && g->spot.side[1].score == r[1]);
+    if (g != nullptr && g->scored_ms != last)
+      last = g->scored_ms, n++;
+    now += every;
+  }
+  return n;
+}
+
+static void test_old_read() {
+  CHECK(shows({{0, 0}, {0, 0}, {1, 0}, {1, 0}}, Sport::HOCKEY) == 1);
+  CHECK(shows({{0, 0}, {0, 0}, {1, 0}, {0, 0}, {1, 0}, {1, 0}}, Sport::HOCKEY) == 1);
+  CHECK(shows({{0, 0}, {0, 0}, {0, 1}, {0, 0}, {0, 0}, {0, 1}}, Sport::HOCKEY) == 1);
+  CHECK(shows({{0, 7}, {7, 7}, {0, 7}, {7, 7}}, Sport::FOOTBALL) == 1);
+  // The other side scored for real in the read that brings it back.
+  CHECK(shows({{0, 0}, {1, 0}, {0, 0}, {1, 1}}, Sport::HOCKEY) == 2);
+  // The old read, then more than there was: the field goal is new.
+  CHECK(shows({{0, 0}, {7, 0}, {0, 0}, {10, 0}}, Sport::FOOTBALL) == 2);
+  // Taken off for good: a touchdown on review and the field goal after it, and
+  // a goal waved off, then scored minutes later.
+  CHECK(shows({{0, 0}, {6, 0}, {0, 0}, {3, 0}}, Sport::FOOTBALL) == 2);
+  CHECK(shows({{0, 0}, {1, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {1, 0}}, Sport::HOCKEY) == 2);
+}
+
 int main() {
+  test_old_read();
   test_goes_up();
   test_one_game_is_the_boards();
   test_reads();
