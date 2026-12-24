@@ -7,6 +7,7 @@
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
 #include "logo_lru.h"
+#include "png_lock.h"
 
 namespace esphome::gameday {
 
@@ -311,6 +312,7 @@ bool LogoCache::download_(const std::string &url, Bytes &body, bool &throttled, 
 // READY, so nothing draws it and nothing drops it. px is the side it is
 // scaled to fit, 0 for the PNG's own size.
 bool LogoCache::decode_(std::optional<Logo> &image, const Bytes &body, int px) {
+  std::lock_guard<std::mutex> one(png_lock());
   image.emplace(runtime_image::PNG, image::IMAGE_TYPE_RGB565, image::TRANSPARENCY_ALPHA_CHANNEL, nullptr, false,
                 px, px);
   bool ok = image->begin_decode(body.size());

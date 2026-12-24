@@ -57,14 +57,15 @@ static void trying_unsaved(bool trying) {
 
 // ESPHome's allocator, because psram.h belongs to the gameday component and
 // this one builds without it.
-static wifi_list::HotspotTry &make_try() {
-  auto *p = RAMAllocator<wifi_list::HotspotTry>().allocate(1);
+template<class T> static T &make_once() {
+  auto *p = RAMAllocator<T>().allocate(1);
   if (p == nullptr)
     abort();
-  return *new (p) wifi_list::HotspotTry();
+  return *new (p) T();
 }
 
-SavedNetworks::SavedNetworks() : try_(make_try()) {}
+SavedNetworks::SavedNetworks()
+    : try_(make_once<wifi_list::HotspotTry>()), scanned_(make_once<std::array<Nearby, MAX_SCANNED>>()) {}
 
 void SavedNetworks::setup() {
   global_saved_networks = this;

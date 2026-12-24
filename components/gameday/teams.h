@@ -16,6 +16,7 @@ struct Team {
 };
 
 inline constexpr Team kTeams[] = {
+#if LEAGUE_NFL()
     {League::NFL, 22, "ARI", "Arizona Cardinals", 0},
     {League::NFL, 1, "ATL", "Atlanta Falcons", 0},
     {League::NFL, 33, "BAL", "Baltimore Ravens", 0},
@@ -48,6 +49,8 @@ inline constexpr Team kTeams[] = {
     {League::NFL, 27, "TB", "Tampa Bay Buccaneers", 0},
     {League::NFL, 10, "TEN", "Tennessee Titans", 0},
     {League::NFL, 28, "WSH", "Washington Commanders", 0},
+#endif
+#if LEAGUE_NCAA()
     {League::NCAA, 2005, "AFA", "Air Force Falcons", 17},
     {League::NCAA, 2006, "AKR", "Akron Zips", 15},
     {League::NCAA, 333, "ALA", "Alabama Crimson Tide", 8},
@@ -186,6 +189,8 @@ inline constexpr Team kTeams[] = {
     {League::NCAA, 2711, "WMU", "Western Michigan Broncos", 15},
     {League::NCAA, 275, "WIS", "Wisconsin Badgers", 5},
     {League::NCAA, 2751, "WYO", "Wyoming Cowboys", 17},
+#endif
+#if LEAGUE_MLB()
     {League::MLB, 29, "ARI", "Arizona Diamondbacks", 0},
     {League::MLB, 11, "ATH", "Athletics", 0},
     {League::MLB, 15, "ATL", "Atlanta Braves", 0},
@@ -216,6 +221,8 @@ inline constexpr Team kTeams[] = {
     {League::MLB, 13, "TEX", "Texas Rangers", 0},
     {League::MLB, 14, "TOR", "Toronto Blue Jays", 0},
     {League::MLB, 20, "WSH", "Washington Nationals", 0},
+#endif
+#if LEAGUE_MLS()
     {League::MLS, 18418, "ATL", "Atlanta United FC", 0},
     {League::MLS, 20906, "ATX", "Austin FC", 0},
     {League::MLS, 9720, "MTL", "CF Montréal", 0},
@@ -246,6 +253,8 @@ inline constexpr Team kTeams[] = {
     {League::MLS, 21812, "STL", "St. Louis CITY SC", 0},
     {League::MLS, 7318, "TOR", "Toronto FC", 0},
     {League::MLS, 9727, "VAN", "Vancouver Whitecaps", 0},
+#endif
+#if LEAGUE_EPL()
     {League::EPL, 349, "BOU", "AFC Bournemouth", 0},
     {League::EPL, 359, "ARS", "Arsenal", 0},
     {League::EPL, 362, "AVL", "Aston Villa", 0},
@@ -266,6 +275,8 @@ inline constexpr Team kTeams[] = {
     {League::EPL, 393, "NFO", "Nottingham Forest", 0},
     {League::EPL, 366, "SUN", "Sunderland", 0},
     {League::EPL, 367, "TOT", "Tottenham Hotspur", 0},
+#endif
+#if LEAGUE_NWSL()
     {League::NWSL, 21422, "LA", "Angel City FC", 0},
     {League::NWSL, 22187, "BAY", "Bay FC", 0},
     {League::NWSL, 131562, "BOS", "Boston Legacy FC", 0},
@@ -282,6 +293,8 @@ inline constexpr Team kTeams[] = {
     {League::NWSL, 15363, "SEA", "Seattle Reign FC", 0},
     {League::NWSL, 19141, "UTA", "Utah Royals", 0},
     {League::NWSL, 15365, "WAS", "Washington Spirit", 0},
+#endif
+#if LEAGUE_NBA()
     {League::NBA, 1, "ATL", "Atlanta Hawks", 0},
     {League::NBA, 2, "BOS", "Boston Celtics", 0},
     {League::NBA, 17, "BKN", "Brooklyn Nets", 0},
@@ -312,6 +325,8 @@ inline constexpr Team kTeams[] = {
     {League::NBA, 28, "TOR", "Toronto Raptors", 0},
     {League::NBA, 26, "UTAH", "Utah Jazz", 0},
     {League::NBA, 27, "WSH", "Washington Wizards", 0},
+#endif
+#if LEAGUE_WNBA()
     {League::WNBA, 20, "ATL", "Atlanta Dream", 0},
     {League::WNBA, 19, "CHI", "Chicago Sky", 0},
     {League::WNBA, 18, "CON", "Connecticut Sun", 0},
@@ -327,6 +342,8 @@ inline constexpr Team kTeams[] = {
     {League::WNBA, 14, "SEA", "Seattle Storm", 0},
     {League::WNBA, 131935, "TOR", "Toronto Tempo", 0},
     {League::WNBA, 16, "WSH", "Washington Mystics", 0},
+#endif
+#if LEAGUE_MCBB()
     {League::MCBB, 2000, "ACU", "Abilene Christian Wildcats", 0},
     {League::MCBB, 2005, "AF", "Air Force Falcons", 0},
     {League::MCBB, 2006, "AKR", "Akron Zips", 0},
@@ -692,6 +709,8 @@ inline constexpr Team kTeams[] = {
     {League::MCBB, 2752, "XAV", "Xavier Musketeers", 0},
     {League::MCBB, 43, "YALE", "Yale Bulldogs", 0},
     {League::MCBB, 2754, "YSU", "Youngstown State Penguins", 0},
+#endif
+#if LEAGUE_WCBB()
     {League::WCBB, 2000, "ACU", "Abilene Christian Wildcats", 0},
     {League::WCBB, 2005, "AF", "Air Force Falcons", 0},
     {League::WCBB, 2006, "AKR", "Akron Zips", 0},
@@ -1055,6 +1074,8 @@ inline constexpr Team kTeams[] = {
     {League::WCBB, 2752, "XAV", "Xavier Musketeers", 0},
     {League::WCBB, 43, "YALE", "Yale Bulldogs", 0},
     {League::WCBB, 2754, "YSU", "Youngstown State Penguins", 0},
+#endif
+#if LEAGUE_NHL()
     {League::NHL, 25, "ANA", "Anaheim Ducks", 0},
     {League::NHL, 1, "BOS", "Boston Bruins", 0},
     {League::NHL, 2, "BUF", "Buffalo Sabres", 0},
@@ -1087,6 +1108,8 @@ inline constexpr Team kTeams[] = {
     {League::NHL, 37, "VGK", "Vegas Golden Knights", 0},
     {League::NHL, 23, "WSH", "Washington Capitals", 0},
     {League::NHL, 28, "WPG", "Winnipeg Jets", 0},
+#endif
+#if LEAGUE_WCVB()
     {League::WCVB, 2000, "ACU", "Abilene Christian Wildcats", 0},
     {League::WCVB, 2005, "AF", "Air Force Falcons", 0},
     {League::WCVB, 2006, "AKR", "Akron Zips", 0},
@@ -1435,6 +1458,8 @@ inline constexpr Team kTeams[] = {
     {League::WCVB, 2752, "XAV", "Xavier Musketeers", 0},
     {League::WCVB, 43, "YALE", "Yale Bulldogs", 0},
     {League::WCVB, 2754, "YSU", "Youngstown State Penguins", 0},
+#endif
+#if LEAGUE_MCHK()
     {League::MCHK, 2005, "AF", "Air Force Falcons", 0},
     {League::MCHK, 1, "UAA", "Alaska Anchorage Seawolves", 0},
     {League::MCHK, 298, "AKFB", "Alaska Nanooks", 0},
@@ -1497,6 +1522,7 @@ inline constexpr Team kTeams[] = {
     {League::MCHK, 2711, "WMU", "Western Michigan Broncos", 0},
     {League::MCHK, 275, "WIS", "Wisconsin Badgers", 0},
     {League::MCHK, 43, "YALE", "Yale Bulldogs", 0},
+#endif
 };
 
 inline constexpr size_t kTeamCount = sizeof(kTeams) / sizeof(kTeams[0]);
