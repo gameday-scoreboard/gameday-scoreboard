@@ -338,6 +338,7 @@ void SavedNetworks::note_joined_(const std::string &ssid, const std::string &pas
   // Forget and Add network are held off while it is set. The live list may
   // still be the blank setup network, so the saved ones go back below.
   const bool was_setup = this->in_setup_.exchange(false);
+  this->hotspot_use_.online();
   // This outage is over, and so is its hotspot password. The next one's is
   // made now rather than at the drop, so the hotspot never comes up open or
   // with the old one. A hotspot held for the phone's page keeps the old one:
@@ -581,6 +582,11 @@ void SavedNetworks::note_hotspot_press() {
   this->defer([this]() { this->stop_own_try_(); });
 }
 
+void SavedNetworks::note_hotspot_up() {
+  this->hotspot_use_.hotspot_up(millis());
+  this->defer([this]() { this->stop_own_try_(); });
+}
+
 void SavedNetworks::note_hotspot_page() { this->hotspot_use_.page(millis()); }
 
 bool SavedNetworks::tries_held() {
@@ -591,12 +597,20 @@ bool SavedNetworks::tries_held() {
 }
 
 // The hold stops the next try. One already under way would still scan and
-// move the hotspot for about ten seconds.
+// move the hotspot for about ten seconds. During the hold retry_connect()
+// (ESPHome 2026.12.2) only puts the Wi-Fi component in its cooldown, where a
+// Save is tried at once. After esp_wifi_disconnect() alone it can take the
+// end of this try for the leave it expects from the one before, and a Save
+// waits out its 46 second connect timeout.
 void SavedNetworks::stop_own_try_() {
   auto *w = wifi::global_wifi_component;
   wifi_ap_record_t ap;
-  if (w == nullptr || w->is_connected() || !this->tries_held() || esp_wifi_sta_get_ap_info(&ap) == ESP_OK)
+  wifi_mode_t mode;
+  // Without the hotspot there is no hold, and retry_connect() would try.
+  if (w == nullptr || w->is_connected() || this->hotspot_held_ || !this->tries_held() ||
+      esp_wifi_get_mode(&mode) != ESP_OK || mode != WIFI_MODE_APSTA || esp_wifi_sta_get_ap_info(&ap) == ESP_OK)
     return;
+  w->retry_connect();
   esp_wifi_disconnect();
 }
 

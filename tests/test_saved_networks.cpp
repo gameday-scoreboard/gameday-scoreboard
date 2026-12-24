@@ -1583,6 +1583,57 @@ static void test_a_save_gives_up_a_silent_access_point() {
   CHECK(p.live_pw() == ":");  // this one wasn't held, so ESPHome's own wait stands
 }
 
+// The screen asks for the press while the hotspot is still 50 s off.
+static void test_an_early_press_counts_from_the_hotspots_start() {
+  Panel p;
+  home_lost(p);
+  radio_mode = WIFI_MODE_STA;
+  const int before = p.wifi.disconnects;
+  const int retries = p.wifi.retries;
+  p.nets->note_hotspot_press();
+  p.run(50000);
+  // No hotspot, no phone to keep: the panel's own try goes on.
+  CHECK(p.wifi.disconnects == before);
+  CHECK(p.wifi.retries == retries);
+  radio_mode = WIFI_MODE_APSTA;
+  p.nets->note_hotspot_up();
+  p.run(0);
+  CHECK(p.wifi.disconnects == before + 1);
+  CHECK(p.wifi.retries == retries + 1);
+  p.run(119999);
+  CHECK(p.nets->tries_held());
+  // Once a press.
+  p.nets->note_hotspot_up();
+  p.run(1);
+  CHECK(!p.nets->tries_held());
+
+  // Too old a press, and none at all.
+  Panel q;
+  home_lost(q);
+  q.nets->note_hotspot_press();
+  q.run(180000);
+  q.nets->note_hotspot_up();
+  CHECK(!q.nets->tries_held());
+  Panel r;
+  home_lost(r);
+  r.nets->note_hotspot_up();
+  CHECK(!r.nets->tries_held());
+}
+
+// The router drops the panel again within two minutes of a press that ended
+// the last outage.
+static void test_a_press_ends_with_its_outage() {
+  Panel p;
+  home_lost(p);
+  p.nets->note_hotspot_press();
+  p.run(1000);
+  CHECK(p.nets->tries_held());
+  p.join();
+  CHECK(!p.nets->tries_held());
+  p.nets->note_hotspot_up();
+  CHECK(!p.nets->tries_held());
+}
+
 // A phone that joins during the panel's own try ends it. A Save's try, a
 // join that landed and a second phone's Save are left alone.
 static void test_a_phone_ends_the_panels_own_try() {
@@ -1614,6 +1665,8 @@ int main() {
   test_a_phone_ends_the_panels_own_try();
   test_tries_wait_for_the_phone();
   test_tries_wait_from_the_press();
+  test_an_early_press_counts_from_the_hotspots_start();
+  test_a_press_ends_with_its_outage();
   test_a_save_is_tried_at_once();
   test_tries_wait_after_a_slow_failure();
   test_no_wait_in_setup();

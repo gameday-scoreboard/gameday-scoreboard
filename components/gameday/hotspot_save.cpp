@@ -150,7 +150,6 @@ void GamedayComponent::handle_hotspot_fix_(AsyncWebServerRequest *request) {
     request->send(200, "text/plain; charset=utf-8", answer);
     return;
   }
-  nets->note_hotspot_page();
   PsString page;
   page.reserve(::espn::HOTSPOT_PAGE_MAX);
   if (fix.state == TryState::JOINING || fix.state == TryState::BACK) {
@@ -168,6 +167,10 @@ void GamedayComponent::handle_hotspot_fix_(AsyncWebServerRequest *request) {
                                                         : ::espn::FixReason::UNKNOWN;
     }
 #endif
+    // With the router off the page says the panel rejoins by itself, so it
+    // keeps looking.
+    if (why != ::espn::FixReason::NOT_SEEN)
+      nets->note_hotspot_page();
     ::espn::hotspot_fix_form(page, fix.ssid, why);
   }
   httpd_resp_set_hdr(*request, "Cache-Control", "no-store");

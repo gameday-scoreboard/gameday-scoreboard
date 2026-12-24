@@ -90,6 +90,8 @@ class WiFiComponent {
   std::string on_air;        // the network the radio is on, blank for none
   WiFiAP radio;              // what the driver was last told to join
   int disconnects{0};
+  int retries{0};
+  void retry_connect() { this->retries++; }
   bool no_wait{false};       // the next join starts at once
 
   WiFiAP ap;                 // the setup hotspot

@@ -81,6 +81,8 @@ namespace esphome::saved_networks {
 static void on_hotspot_event(void *arg, esp_event_base_t base, int32_t id, void *data) {
   if (id == WIFI_EVENT_STA_DISCONNECTED)
     static_cast<SavedNetworks *>(arg)->note_join_failed();
+  if (id == WIFI_EVENT_AP_START)
+    static_cast<SavedNetworks *>(arg)->note_hotspot_up();
   if (id != WIFI_EVENT_AP_STACONNECTED && id != WIFI_EVENT_AP_STADISCONNECTED && id != WIFI_EVENT_AP_STOP)
     return;
   wifi_sta_list_t phones{};

@@ -228,6 +228,8 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // The button press that puts the hotspot's password on the screen. Main
   // loop only.
   void note_hotspot_press();
+  // The hotspot started. Called on the event task (hotspot_hold.cpp).
+  void note_hotspot_up();
   // True while the panel's own tries wait for a phone on the hotspot. A
   // network typed there or sent by the app is tried at once. Main loop only
   // (hotspot_hold.cpp).
