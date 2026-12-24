@@ -162,6 +162,8 @@ static void test_pwhl_record() {
   CHECK_EQ(pwhl_board_record("2-0-1-0", true), std::string("7 pts"));
   CHECK_EQ(pwhl_board_record("0-2-1-2", true), std::string("5 pts"));
   CHECK_EQ(pwhl_board_record("", true), std::string(""));
+  for (const char *odd : {"21-12-2", "1-2-3-4-5", "1-2--3-4", "1068893704-1-1-1", "9-8-1-"})
+    CHECK_EQ(pwhl_board_record(odd, true), std::string(odd));
 
   // Ottawa's 2025-26 schedule, every game in it: the record comes out as
   // ESPN's games wrote it at the end of the season.

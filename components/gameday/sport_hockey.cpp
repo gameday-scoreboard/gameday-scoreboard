@@ -332,10 +332,19 @@ std::string hockey_board_record(const std::string &wlo, bool college) {
 
 #if LEAGUE_PWHL()
 std::string pwhl_board_record(const std::string &record, bool live) {
-  int w = 0, otw = 0, otl = 0, l = 0;
-  if ((record.size() <= 7 && !live) || sscanf(record.c_str(), "%3d-%3d-%3d-%3d", &w, &otw, &otl, &l) != 4)
+  if (record.size() <= 7 && !live)
     return record;
-  return std::to_string(3 * w + 2 * otw + otl) + " pts";
+  long points = 0;
+  const char *p = record.c_str();
+  for (int each = 3; each >= 0; each--) {
+    char *end = nullptr;
+    const long games = strtol(p, &end, 10);
+    if (end == p || games < 0 || games > 999 || *end != (each > 0 ? '-' : '\0'))
+      return record;
+    points += each * games;
+    p = end + 1;
+  }
+  return std::to_string(points) + " pts";
 }
 #endif
 
