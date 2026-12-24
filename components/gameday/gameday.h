@@ -2386,6 +2386,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool scan_early{false};
     bool scan_cont{false};
     std::vector<League> scan_rest;
+    uint64_t scan_read{0};  // the leagues ESPN answered for in full, recap.h recap_read_bit()s
+    int64_t recap_now{0};   // when the job started: the day a scan's finals are of
     bool top25{false};  // no team picked: college basketball's Top 25 slate (scan_url)
     ::espn::LiveList live;
     bool scan_ok{false};
@@ -2397,7 +2399,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint8_t fav_kick_league{0};  // fav_kickoff's League
     // A sport playlist playing: its sports, a bit per League. A league the
     // scan reads only for the playlist's teams (fav_watch) keeps only their
-    // games (playlists.h sport_list_keeps). 0: every game stays.
+    // games (playlists.h sport_list_teams_only). 0: every game stays.
     uint16_t sport_lg{0};
     // A tournament row playing (tourney.h), 1 up, 0 none: the scan and the
     // finals rotation's reads keep only its games (parse_live_games), and
@@ -3095,6 +3097,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::LiveList live;
     ::espn::FinalList finals;
     ::espn::PendingList pending;
+    uint64_t scan_read{0};
+    int64_t recap_now{0};
     int64_t next_kickoff{0};
     int64_t fav_kickoff{0};
     uint8_t fav_kick_league{0};
@@ -3355,11 +3359,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   };
   using RecapLeagues = std::array<RecapLeague, ::espn::kGameLeagueCount>;
   RecapLeagues &recap_walks_{psram_object<RecapLeagues>()};
-  uint8_t recap_tourney_{0};  // the tournament row the finals and walks were read for, 0 for none
-  void recap_follow_tourney_();  // before each job: drops them when that changes
+  uint32_t recap_key_{0};  // which games the finals and walks were read for (sport_list_finals_key)
+  void recap_follow_list_();  // before each job: drops them when that changes
   bool recap_job_(Job &j, int64_t tnow);  // fills j with the next walk step, if any
   void apply_recap_job_();
-  void recap_absorb_(const Job &j, int64_t tnow);  // a scan's finals, games to come and next kickoff
+  void recap_absorb_(const Job &j);  // a scan's finals, games to come and next kickoff
   // The next kickoff after today's games, and its matchup when known.
   int64_t recap_next_kickoff_(std::string *matchup = nullptr, const char **round = nullptr) const;
   // "college ", "NHL ", or "" when the mode reads several leagues: the word

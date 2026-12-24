@@ -146,7 +146,7 @@ static void test_finals() {
     finals.push_back(f);
   }
   RecapDays days;
-  recap_absorb(days, finals, {}, noon);
+  recap_absorb(days, finals, {}, 0, noon);
   CHECK(recap_count(days, ABOVE) == 1);
   // A header and a final for each league picked, and none for hockey.
   const RecapCards cards = recap_cards(days, live_mask_from_keys("nhl,mchk,nwsl"), false, noon);

@@ -399,6 +399,15 @@ struct FavRef {
   uint32_t id{0};
 };
 
+// The ids of the favorites in one league, for a read of its games.
+inline std::vector<uint32_t> watched_ids(const std::vector<FavRef> &favs, uint8_t league) {
+  std::vector<uint32_t> ids;
+  for (const auto &f : favs)
+    if (f.league == league)
+      ids.push_back(f.id);
+  return ids;
+}
+
 // The list position (the priority) of the best favorite playing in g, -1
 // when no favorite is.
 inline int live_fav_rank(const LiveGame &g, const std::vector<FavRef> &favs) {

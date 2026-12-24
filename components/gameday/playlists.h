@@ -164,7 +164,7 @@ static_assert(kLeagueCount <= 16, "a playlist's sports hold a bit per League val
 // like the options ("Sunday=nfl:6,nba:6,@lg:nfl"), a bit per League. A
 // playlist with one plays as Live games over those leagues, and its own
 // teams take the panel while their game is on, whatever their league
-// (sport_list_scan, sport_list_keeps). '@lg' alone keeps the sports the
+// (sport_list_scan, sport_list_teams_only). '@lg' alone keeps the sports the
 // playlist of that name has now: the settings import writes it for a
 // playlist sent with no sports field, from an app that doesn't know them yet.
 inline bool list_league_token(const std::string &tok, uint16_t &leagues, bool *keep = nullptr) {
@@ -214,17 +214,24 @@ inline std::vector<League> sport_list_scan(uint16_t leagues, const std::vector<T
   return out;
 }
 
-// Does a live game a sport playlist's scan found stay in it? Every game in
-// its leagues does; from a league it reads only for its teams, only their
-// games. leagues 0 (no sport playlist playing): every game.
-inline bool sport_list_keeps(uint16_t leagues, const std::vector<TeamRef> &teams, uint8_t league, uint32_t away,
-                             uint32_t home) {
-  if (leagues == 0 || (league < 16 && ((leagues >> league) & 1u)))
-    return true;
+// Does a sport playlist's scan read this league for its teams alone, so only
+// their games count (parse_live_games watched_only)? leagues 0: no sport
+// playlist playing, every game counts.
+inline bool sport_list_teams_only(uint16_t leagues, uint8_t league) {
+  return leagues != 0 && (league >= 16 || !((leagues >> league) & 1u));
+}
+
+// Which games the finals rotation's days (recap.h) leave out: a tournament
+// row keeps its own, and a sport playlist (leagues) only its teams' games in
+// the leagues it reads for them alone. Days read under one key are the wrong
+// ones under another. 0: every game of every league. The teams' order changes
+// nothing, nor does a team in a league read whole.
+inline uint32_t sport_list_finals_key(uint8_t tourney, uint16_t leagues, const std::vector<TeamRef> &teams) {
+  uint32_t key = tourney;
   for (const auto &t : teams)
-    if (t.id != 0 && t.league == league && (t.id == away || t.id == home))
-      return true;
-  return false;
+    if (t.id != 0 && sport_list_teams_only(leagues, t.league))
+      key += ((t.league + 1u) * 0x9E3779B1u) ^ (t.id * 0x85EBCA6Bu);
+  return key;
 }
 
 // The sports the playing playlist holds, a bit per League, 0 when Favorite
