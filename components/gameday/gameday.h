@@ -3279,7 +3279,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // While a favorite has the board, the others that are live get a slower
   // poll of their own for the action and the score banner. -1 when none is due.
   int fav_side_due_(uint32_t now, int64_t now_epoch) const;
-  void fav_final_up_(const FavEntry &e, int64_t now_epoch);  // a final that waited for its turn is up
+  ::espn::Splash fav_final_up_(int64_t now_epoch);  // a final that waited for its turn is up
   bool fav_released_(const FavEntry &e, uint32_t now, int64_t now_epoch) const;
   // Its team read is due. released: count it as missing its next game.
   bool fav_team_due_(const FavEntry &e, uint32_t now, bool released) const;

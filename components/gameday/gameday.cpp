@@ -2266,7 +2266,7 @@ bool GamedayComponent::press_favorite(uint8_t slot) {
       ::espn::reset_in_place(this->prev_);
       this->game_ = this->fav_[i].game;
       this->post_since_ms_ = 0;
-      this->emit_({});
+      this->emit_(this->fav_final_up_(this->fav_shown_since_));
       this->end_backoff_wait_();
       this->schedule_next_(0);
       return true;
@@ -2642,8 +2642,12 @@ bool GamedayComponent::fav_choose_(int64_t now_epoch) {
   // Jump to the action, except over a game picked with the remote or a final
   // that is just in.
   int board = c.index;
-  if (this->jump_to_action() && c.locked && !(this->fav_pinned_ >= 0 && c.index == this->fav_pinned_) &&
-      !::espn::fav_final_first(games[c.index], now_epoch)) {
+  const bool pinned = this->fav_pinned_ >= 0 && c.index == this->fav_pinned_;
+  if (c.locked && !pinned && this->fav_shown_ >= 0 && this->fav_shown_ != c.index &&
+      ::espn::fav_final_first(games[this->fav_shown_], now_epoch)) {
+    board = this->fav_shown_;  // the game it jumped to just ended: its final first, then back
+  } else if (this->jump_to_action() && c.locked && !pinned &&
+             !::espn::fav_final_first(games[c.index], now_epoch)) {
     int action = ::espn::action_favorite(games, c.index, this->fav_shown_);
     if (action >= 0)
       board = action;
@@ -2671,31 +2675,33 @@ bool GamedayComponent::fav_choose_(int64_t now_epoch) {
   if (board >= 0)
     ESP_LOGD(TAG, "Favorites: showing %s%s", this->fav_[board].team->abbr,
              board != c.index ? " (for the action)" : c.locked ? " (locked)" : "");
-  ::espn::Splash splash;
-  if (board >= 0 && this->fav_[board].final_new) {
-    // It went final while another game had the board: its win is celebrated
-    // now, and After the final counts from now.
-    this->fav_final_up_(this->fav_[board], now_epoch);
-    this->prev_ = this->game_;
-    this->prev_.state = GameState::IN;
-    const bool rival = this->fav_rival_news_();
-    splash = ::espn::decide_splash(this->prev_, this->game_, rival || this->opponent_splashes(), rival);
-  }
-  this->emit_(splash);
+  this->emit_(this->fav_final_up_(now_epoch));
   if (this->fav_shown_ >= 0 && this->game_.valid)
     this->mark_board_ready_();  // a kept card counts as the first board too
   return true;
 }
 
-// A final that waited for its turn is on the board now, for the other favorite
-// in the game too.
-void GamedayComponent::fav_final_up_(const FavEntry &e, int64_t now_epoch) {
+// The game that just took the board went final while another one had it: After
+// the final counts from now, for the other favorite in the game too, and its
+// win is celebrated now. No splash for any other game.
+::espn::Splash GamedayComponent::fav_final_up_(int64_t now_epoch) {
+  if (this->fav_shown_ < 0 || !this->fav_[this->fav_shown_].final_new)
+    return {};
+  const FavEntry &e = this->fav_[this->fav_shown_];
+  const bool over = ::espn::fav_final_over(e.final_epoch, true, now_epoch, this->prefs4_.release_seconds);
   for (auto &o : this->fav_) {
-    if (!o.final_new || o.team->league != e.team->league || o.game.event_id != e.game.event_id)
+    if (o.team->league != e.team->league || o.game.event_id != e.game.event_id)
       continue;
     o.final_new = false;
-    o.final_epoch = now_epoch;
+    if (!over)
+      o.final_epoch = now_epoch;
   }
+  if (over)
+    return {};
+  this->prev_ = this->game_;
+  this->prev_.state = GameState::IN;
+  const bool rival = this->fav_rival_news_();
+  return ::espn::decide_splash(this->prev_, this->game_, rival || this->opponent_splashes(), rival);
 }
 
 // The board's game, except in the Favorites idle playlist, where the card on
@@ -2727,6 +2733,9 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
   for (auto &e : this->fav_) {
     if (this->fav_released_(e, now, tnow))
       e.stale = true;  // released: the team endpoint now points at the next game
+    // It waited too long for a turn: an old final, with no win to celebrate.
+    if (e.final_new && ::espn::fav_final_over(e.final_epoch, true, tnow, this->prefs4_.release_seconds))
+      e.final_new = false;
   }
   // The playlist's own teams first, so its cards come up before the rest.
   int refresh = -1;
@@ -2988,9 +2997,12 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
   if (e.game.state == GameState::POST && old.valid && old.event_id == e.game.event_id && old.state != GameState::POST) {
     e.final_epoch = tnow;
     // Seen while another game has the board: it still has its turn coming.
-    // Not a game that was stopped, which has no winner.
-    e.final_new = e.game.completed && this->fav_locked_ && this->fav_shown_ >= 0 &&
-                  e.game.event_id != this->game_.event_id;
+    // Not a game that was stopped, which has no winner, one never seen under
+    // way, nor one that another teamed-up panel is showing.
+    e.final_new = e.game.completed && old.state == GameState::IN && this->fav_locked_ && this->fav_shown_ >= 0 &&
+                  e.game.event_id != this->game_.event_id &&
+                  !(this->team_splits_() && this->team_taken_((uint8_t) e.team->league, e.game.event_id,
+                                                              ::espn::ClaimRank::FAVORITE));
     if (j.fav_index == this->fav_base_)
       this->fav_base_since_ = tnow;  // on Alternate the final has a turn of its own, not what was left of the game's
   }
