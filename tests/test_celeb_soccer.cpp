@@ -402,10 +402,10 @@ static void test_caption() {
 
 // Every pixel of the caption, against the outline worked out the slow way: a
 // 3x3 square of the team's color stamped round each lit pixel, then the lit
-// pixels in white. At every scale, with the words running off each edge of
-// the board, and part way through a fade. '+' fills the column that is blank
-// in the other letters; at the end of the words its outline stops a pixel
-// past them, as it always has.
+// pixels in white. At every scale, with the words running off the top and the
+// bottom of the board, and part way through a fade. '+' and 'T' fill the
+// column that is blank in the other letters; at the end of the words their
+// outline stops a pixel past them, as it always has.
 static void test_caption_outline() {
   const int stride = 131;  // wider than the board, so a pixel past a row's end shows
   const uint32_t team = 0xEF0107;
