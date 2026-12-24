@@ -331,7 +331,18 @@ void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
   }
   if (ssid.empty())
     return;
+  // The same on a new panel: with nothing saved, only a setup from the app
+  // that gave up leaves the setup network in memory at a join.
+  const bool first_late = ap.get_ssid().empty() && !this->in_setup_ && this->count() == 0;
   this->note_joined_(ssid, password);
+  // ESPHome's slot too, which improv_ble saves only for a join in time:
+  // WiFiComponent::start() reads the slot, and with a blank one it starts as
+  // on a new panel until the join. Then the network goes into memory, for the
+  // next drop.
+  if (first_late) {
+    wifi::global_wifi_component->save_wifi_sta(ssid.c_str(), password.c_str());
+    this->apply_();
+  }
 }
 
 void SavedNetworks::note_joined_(const std::string &ssid, const std::string &password) {
