@@ -2054,9 +2054,9 @@ static void test_wrap_stamps() {
 static void test_no_game_text() {
   // Favorites: ESPN said "no game" only once every favorite's read answered.
   // An off-season first favorite read before ESPN went away says nothing of
-  // the three unread ones, so the board still says Can't reach ESPN.
+  // the three unread ones, so the board still says Waiting on ESPN.
   CHECK(!no_game_said(4, 1, true));
-  CHECK_EQ(no_game_text(true, false, no_game_said(4, 1, true), 2), std::string("Can't reach ESPN"));
+  CHECK_EQ(no_game_text(true, false, no_game_said(4, 1, true), 2), std::string("Waiting on ESPN"));
   CHECK(no_game_said(4, 4, false));
   CHECK_EQ(no_game_text(true, false, no_game_said(4, 4, false), 2), std::string(""));
   CHECK(no_game_said(0, 0, true));  // My team, and the Live fallback's card
@@ -2071,34 +2071,42 @@ static void test_no_game_text() {
   // Clock set, first read still out
   CHECK_EQ(no_game_text(true, false, false, 0), std::string(""));
   // Reads failing, ESPN never answered for this team: after boot or a team change
-  CHECK_EQ(no_game_text(true, false, false, 1), std::string("Can't reach ESPN"));
-  CHECK_EQ(no_game_text(true, false, false, 7), std::string("Can't reach ESPN"));
+  CHECK_EQ(no_game_text(true, false, false, 1), std::string("Waiting on ESPN"));
+  CHECK_EQ(no_game_text(true, false, false, 7), std::string("Waiting on ESPN"));
   // ESPN said there is no game: stays so when later reads fail (the ticker adds the age)
   CHECK_EQ(no_game_text(true, false, true, 0), std::string(""));
   CHECK_EQ(no_game_text(true, false, true, 3), std::string(""));
-  // Live modes keep their own "Looking for a live game"
-  CHECK_EQ(no_game_text(true, true, false, 1), std::string(""));
-  CHECK_EQ(no_game_text(true, true, false, 3), std::string(""));
+  // Live modes keep their own "Looking for a live game" until a scan fails,
+  // and "No live games right now" for a miss or two after one that worked
+  CHECK_EQ(no_game_text(true, true, false, 0), std::string(""));
+  CHECK_EQ(no_game_text(true, true, false, 1), std::string("Waiting on ESPN"));
+  CHECK_EQ(no_game_text(true, true, true, 2), std::string(""));
+  CHECK_EQ(no_game_text(true, true, true, 3), std::string("Waiting on ESPN"));
+  // Nothing on the internet answered either
+  CHECK_EQ(no_game_text(true, false, false, 2, false, 600000, Net::OFFLINE), std::string("Can't get online"));
+  CHECK_EQ(no_game_text(true, true, false, 2, false, 600000, Net::OFFLINE), std::string("Can't get online"));
+  CHECK_EQ(no_game_text(true, false, true, 2, false, 600000, Net::OFFLINE), std::string(""));
+  // No clock on a network that only blocks the time servers, with ESPN out
+  CHECK_EQ(no_game_text(false, false, false, 0, false, 30000, Net::ONLINE), std::string("Waiting on ESPN"));
   // A sign-in Wi-Fi says so in place of all of them, live modes too
   CHECK_EQ(no_game_text(false, false, false, 0, true), std::string("Wi-Fi needs a sign-in"));
   CHECK_EQ(no_game_text(true, false, false, 2, true), std::string("Wi-Fi needs a sign-in"));
   CHECK_EQ(no_game_text(true, true, false, 1, true), std::string("Wi-Fi needs a sign-in"));
-  CHECK_EQ(no_game_text(true, false, false, 2, false), std::string("Can't reach ESPN"));
-  // No clock: "Getting ready" for the first 30 s on Wi-Fi, then "No internet"
+  CHECK_EQ(no_game_text(true, false, false, 2, false), std::string("Waiting on ESPN"));
+  // No clock: "Getting ready" for the first 30 s on Wi-Fi, then "Can't get online"
   // (no time server and no ESPN Date header answered), live modes too
   CHECK_EQ(kClockGraceMs, (uint32_t) 30000);
   CHECK_EQ(no_game_text(false, false, false, 0, false, 0), std::string("Getting ready"));  // off Wi-Fi
   CHECK_EQ(no_game_text(false, false, false, 0, false, 29999), std::string("Getting ready"));
-  CHECK_EQ(no_game_text(false, false, false, 0, false, 30000), std::string("No internet"));
-  CHECK_EQ(no_game_text(false, true, false, 0, false, 30000), std::string("No internet"));
-  CHECK_EQ(no_game_text(false, false, true, 5, false, 600000), std::string("No internet"));
+  CHECK_EQ(no_game_text(false, false, false, 0, false, 30000), std::string("Can't get online"));
+  CHECK_EQ(no_game_text(false, true, false, 0, false, 30000), std::string("Can't get online"));
+  CHECK_EQ(no_game_text(false, false, true, 5, false, 600000), std::string("Can't get online"));
   // A sign-in page answered: that, before or after the 30 s
   CHECK_EQ(no_game_text(false, false, false, 0, true, 1000), std::string("Wi-Fi needs a sign-in"));
   CHECK_EQ(no_game_text(false, false, false, 0, true, 30000), std::string("Wi-Fi needs a sign-in"));
   // The clock is set: the time on Wi-Fi no longer matters
   CHECK_EQ(no_game_text(true, false, false, 0, false, 600000), std::string(""));
-  CHECK_EQ(no_game_text(true, false, false, 1, false, 600000), std::string("Can't reach ESPN"));
-  CHECK_EQ(no_game_text(true, true, false, 3, false, 600000), std::string(""));
+  CHECK_EQ(no_game_text(true, false, false, 1, false, 600000), std::string("Waiting on ESPN"));
   CHECK(!clock_late(true, 600000));
   CHECK(!clock_late(false, 29999));
   CHECK(clock_late(false, 30000));
@@ -7095,7 +7103,7 @@ static void test_fav_side_polls() {
   CHECK_EQ(side_poll_wait_ms(255, base), 60 * min);
 
   // A side poll that worked clears nothing: the board's own poll may be the
-  // one failing, and its "Can't reach ESPN" must still come.
+  // one failing, and its "Waiting on ESPN" must still come.
   FavPollEffect fx = fav_poll_effect(true, true, false, false);
   CHECK(!fx.mark_good && !fx.clear_backoff && !fx.count_miss && !fx.back_off);
   // One that failed counts no miss and starts no back-off, so the board's

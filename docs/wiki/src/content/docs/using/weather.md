@@ -114,7 +114,7 @@ Four panels in a row (256x64) or two rows of two (128x128) keep six columns of t
 
 ### Messages
 
-When the page has no forecast to show, it says why under **Weather**: **Pick your town at** and the device page's address with no town set, **Town not found** when the town couldn't be found, **Getting the forecast** while it reads, and **Can't reach the weather** when the read fails. It keeps trying. A live game's score still shows along the bottom, unless **Bottom line** stays on one thing.
+When the page has no forecast to show, it says why under **Weather**: **Pick your town at** and the device page's address with no town set, **Town not found** when the town couldn't be found, **Getting the forecast** while it reads, **Waiting on the forecast** when the weather service isn't answering, and **Can't get online** when there's no internet. It keeps trying, and the device page says in how many minutes. A live game's score still shows along the bottom, unless **Bottom line** stays on one thing.
 
 The page dims or goes dark with the [night schedule](/using/brightness-and-clock/) like every other page.
 

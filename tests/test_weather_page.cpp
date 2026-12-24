@@ -735,11 +735,14 @@ static void test_rain_and_live() {
   m.fresh = false;
   wx_page_compose(m, s, v);
   CHECK_STR(v.sub, "Getting the forecast");
-  m.failing = true;
+  m.trouble = Trouble::OFFLINE;
+  wx_page_compose(m, s, v);
+  CHECK_STR(v.sub, "Can't get online");
+  m.trouble = Trouble::WEATHER;
   m.n_live = 1;
   m.live[0] = &a;
   wx_page_compose(m, s, v);
-  CHECK_STR(v.sub, "Can't reach the weather");
+  CHECK_STR(v.sub, "Waiting on the forecast");
   CHECK_STR(v.line, "DAL 21 PHI 17  4:12 - 3rd");
   // Nothing is drawn for a message: the page's labels have it
   static uint16_t px[128 * 64];

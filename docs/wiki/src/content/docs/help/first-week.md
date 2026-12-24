@@ -69,7 +69,9 @@ It's made for indoors. Keep it out of rain and damp.
 
 **It says Lost Wi-Fi.** If your router restarted or the internet dropped, wait: it rejoins by itself. New router or new Wi-Fi password? Give it the new one from the app or its **Game Day** network. See [Troubleshooting](/help/troubleshooting/).
 
-**It says Can't reach ESPN or No internet.** The scoreboard is on your Wi-Fi but can't get online. Check that other devices on the same network can, and restart the router if they can't. It keeps trying by itself.
+**It says Can't get online.** The scoreboard is on your Wi-Fi, but there's no internet. Check whether other devices on the same network can get online, and restart the router if they can't. It keeps trying by itself.
+
+**It says Waiting on ESPN.** Your internet is fine, and ESPN isn't answering. Scores come back by themselves.
 
 **The app can't find it.** Make sure your phone is on the same Wi-Fi as the scoreboard, not a guest network or mobile data. You can also add it by address: hold the top button for about 1.5 seconds to see it.
 

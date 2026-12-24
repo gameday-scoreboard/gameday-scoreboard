@@ -217,6 +217,11 @@
     "lookup": 200,
     "read": 200,
     "wait_s": 0,
+    "trouble": {
+      "s": "weather",
+      "head": "Waiting on the forecast",
+      "text": "Your internet is fine. Trying again in 5 minutes."
+    },
     "held": true,
     "read_s": 412,
     "unit": "F",
@@ -336,6 +341,11 @@
   },
   "misses": 0,
   "captive": false,
+  "trouble": {
+    "s": "espn",
+    "head": "Waiting on ESPN",
+    "text": "Your internet is fine. Scores will be back soon."
+  },
   "espn_kb": 3241,
   "espn_reads": 197,
   "stale_s": 0,
@@ -350,7 +360,7 @@
   },
   "game": {
     "s": "IN",
-    "why": "Can't reach ESPN",
+    "why": "Waiting on ESPN",
     "l": "nfl",
     "ta": "DAL",
     "ti": 6,
