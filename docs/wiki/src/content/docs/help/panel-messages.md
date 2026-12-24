@@ -79,7 +79,7 @@ When you join the panel's own hotspot on a phone or laptop, a page opens. On a p
 | --- | --- | --- |
 | **Password for** and your network's name | The panel can't get back on this network. | Type the network's password and tap **Save**. To move the panel to another network, tap **Use a different network** and pick it from the list. |
 | **Your router looks off, the panel rejoins by itself** | The panel can't see your network at all. | If the router is off or restarting, wait: there's nothing to type. If you have a new router or a new network name, tap **Use a different network**. |
-| **Wi-Fi password changed?** | The panel sees your network but can't join it, most often because the password changed. | Type the new password. If it's the same as before, check the Wi-Fi security setting on your router. |
+| **Wi-Fi password changed?** | The panel sees the network named below it but can't join it, most often because the password changed. | Type the new password. If it's the same as before, check the Wi-Fi security setting on your router. |
 | **Joining** and a network name | The panel is trying the network. It takes up to a minute. | Keep the page open. |
 | **Couldn't join** a network, **Check the password** | The network turned the password down, or the panel couldn't join it within a minute. | Type the password again. **Show password** shows what you type. |
 | **Back on** and a network name | The panel is on your Wi-Fi again. | Tap **Open my scoreboard**, or close the page. |

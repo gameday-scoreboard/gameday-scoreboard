@@ -6,7 +6,7 @@
 
 #include "saved_networks.h"
 
-// ESPHome (2026.11.3, WiFiComponent::check_connecting_finished()) takes the
+// ESPHome (2026.12.2, WiFiComponent::check_connecting_finished()) takes the
 // hotspot down in the same pass that sees the join, with no option to wait,
 // so a phone on the hotspot page could never hear that it worked. The build
 // wraps esp_wifi_set_mode (-Wl,--wrap=esp_wifi_set_mode, __init__.py) and

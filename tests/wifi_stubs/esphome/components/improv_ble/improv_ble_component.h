@@ -11,6 +11,7 @@
 #include <string>
 
 #include "esphome/components/wifi/wifi_component.h"
+#include "lost_reason.h"
 
 namespace esphome::improv {
 enum State { STATE_STOPPED, STATE_AWAITING_AUTHORIZATION, STATE_AUTHORIZED, STATE_PROVISIONING, STATE_PROVISIONED };
@@ -42,6 +43,9 @@ class ImprovBLEComponent {
   }
   bool unsaved{false};
   int unsaved_tries{0};
+  // Stepped by the test: only the driver's events reach it on the panel.
+  uint8_t lost_state{0};
+  wifi_list::LostReason lost_reason() const { return wifi_list::lost_reason(this->lost_state); }
 
   void send(const char *ssid, const char *password) {
     auto *w = wifi::global_wifi_component;

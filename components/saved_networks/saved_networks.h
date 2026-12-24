@@ -204,7 +204,11 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   struct HotspotFix {
     bool active;  // false on a new panel and in setup after "Reset Wi-Fi"
     wifi_list::TryState state;
-    char ssid[wifi_list::SSID_SIZE];  // the network tried or joined, else the first saved one
+    // Why the panel can't get back on. JOIN_FAILS is about ssid.
+    wifi_list::LostReason reason;
+    // The network tried or joined, else the saved one whose joins fail, else
+    // the first saved one.
+    char ssid[wifi_list::SSID_SIZE];
   };
   // from_page: the page that waits for the join is asking. Safe from the HTTP
   // task.
@@ -213,6 +217,10 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // page, the first one has it tried again at once and the second ends its
   // minute early. Called on the event task.
   void note_password_refused();
+  // A join of a saved network failed and counts towards JOIN_FAILS
+  // (lost_reason.h). ssid as the driver's event has it, not terminated.
+  // Called on the event task.
+  void note_join_failed(const uint8_t *ssid, size_t len);
   // ESPHome takes the hotspot down as the panel joins. True when it stays up
   // a little longer, for the page to say so; end_hotspot_hold_() takes it down
   // then. Main loop only (hotspot_hold.cpp).
@@ -287,6 +295,9 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // Under mutex_: the HTTP task starts a try and reads it, the event task
   // counts refusals and the main loop ends it. In PSRAM, made once.
   wifi_list::HotspotTry &try_;
+  // fnv1_hash() of the name note_join_failed() was last given, 0 for none.
+  // Written on the event task, read on the HTTP task.
+  std::atomic<uint32_t> join_failed_{0};
   // The hotspot is up past its join. Written on the main loop, read on the
   // HTTP task.
   std::atomic<bool> hotspot_held_{false};
