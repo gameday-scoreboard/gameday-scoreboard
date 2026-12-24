@@ -6664,6 +6664,52 @@ static void test_later_today() {
   CHECK_EQ(nfl_finals, (size_t) 14);
 }
 
+// The finals rotation's card for a match won on penalties says who won: the
+// recorded Arsenal 1, Paris Saint-Germain 1 (Paris 4-3 on penalties), as one
+// of its day's events.
+static void test_shootout_final() {
+  const std::string event = slurp("fixtures/event_soccer_pens.json");
+  auto card = [](const std::string &doc) {
+    LiveList live;
+    FinalList finals;
+    std::string day = "{\"events\":[" + doc + "]}";
+    CHECK(parse_live_games(day, live, nullptr, &finals));
+    CHECK_EQ(finals.size(), (size_t) 1);
+    Final f = finals.empty() ? Final{} : finals[0];
+    f.league = (uint8_t) League::MLS;
+    return final_snapshot(f);
+  };
+  auto with = [&](const char *was, const char *now) {
+    std::string doc = event;
+    const size_t at = doc.find(was);
+    CHECK(at != std::string::npos);
+    return at == std::string::npos ? doc : doc.replace(at, strlen(was), now);
+  };
+  GameSnapshot g = card(event);
+  CHECK_EQ(g.team_abbr, std::string("ARS"));
+  CHECK_EQ(g.team_score, 1);
+  CHECK_EQ(g.opp_score, 1);
+  CHECK_EQ(g.short_detail, std::string("PSG win 4-3 on penalties"));  // the ticker
+  CHECK_EQ(clock_text(g), std::string("PENS"));
+  CHECK(shootout_decides(g) && g.soc.opp_shootout == 4);
+  // The away side's win, 5-4
+  g = card(with("\"shootoutScore\":3", "\"shootoutScore\":5"));
+  CHECK_EQ(g.short_detail, std::string("ARS win 5-4 on penalties"));
+  // No shootout score sent: ESPN's own words, as before
+  g = card(with("\"shootoutScore\":3", "\"x\":3"));
+  CHECK_EQ(g.short_detail, std::string("FT-Pens"));
+  // Every other final keeps its words
+  std::string day = slurp("fixtures/day_mls_20261028.json");
+  LiveList live;
+  FinalList finals;
+  CHECK(parse_live_games(day, live, nullptr, &finals));
+  for (Final &f : finals) {
+    f.league = (uint8_t) League::MLS;
+    CHECK_EQ(final_snapshot(f).short_detail, std::string("FT"));
+    CHECK_EQ(clock_text(final_snapshot(f)), std::string("FT"));
+  }
+}
+
 // A day read for each league that had no recorded day: WNBA, MLS, the
 // Premier League, the NWSL and men's college hockey. Each is a past date, so
 // every game is a final: the live games scan finds nothing on now and
@@ -14468,6 +14514,7 @@ int main() {
   test_tourney();
   test_recap_walk();
   test_later_today();
+  test_shootout_final();
   test_league_days();
   test_backoff();
   test_gzip();

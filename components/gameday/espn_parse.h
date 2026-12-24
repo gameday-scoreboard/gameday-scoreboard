@@ -339,6 +339,7 @@ struct Final {
   uint8_t league{0};
   uint8_t rank{99};  // the better AP rank of the two sides, 99 when neither is ranked
   uint8_t away_rank{99}, home_rank{99};  // each side's AP rank for its logo, 99 when unranked
+  int8_t away_shootout{-1}, home_shootout{-1};  // soccer: the penalties each side scored, -1 for no shootout
   int64_t kickoff_epoch{0};
   std::string detail;  // "Final", "Final/OT"
   uint32_t away_id{0}, home_id{0};
@@ -687,6 +688,7 @@ std::string hockey_board_record(const std::string &wlo, bool college = false);
 // Soccer (sport_soccer.cpp).
 std::string soccer_status_text(const GameSnapshot &s, const TickerOptions &o, const std::string &kickoff_local);
 std::string soccer_clock_text(const GameSnapshot &s);
+std::string soccer_final_text(const GameSnapshot &s);  // "Full time", "PSG win 4-3 on penalties"
 Splash soccer_splash(const GameSnapshot &prev, const GameSnapshot &cur, bool opponent_splashes, bool neutral);
 // The latest goal for the 128-wide situation row, at most `max` characters:
 // "52' Saka", "55' Hany OG", "52' Saka (P)". "" before the first goal.
