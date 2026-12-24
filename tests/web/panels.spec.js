@@ -202,32 +202,35 @@ test("a panel that stops answering says so with when it was last seen, and can b
 
 test("a panel taken off the list stays off while others still name it, and comes back once it answers", async ({ page, request, net, asked }) => {
   net["192.168.1.21"] = panel("192.168.1.21", "gameday-61dd00", "Office");
-  // This panel heard it two seconds ago, and goes on saying so.
-  await reset(request, { panels: [heard("192.168.1.21", "gameday-61dd00")] });
+  // A third panel, since the button that opens the list hides once no other panel is left.
+  net["192.168.1.22"] = panel("192.168.1.22", "gameday-aba970", "Kitchen");
+  // This panel heard them two seconds ago, and goes on saying so.
+  await reset(request, { panels: [heard("192.168.1.21", "gameday-61dd00"), heard("192.168.1.22", "gameday-aba970")] });
   await page.goto("/");
-  await expect(page.locator("#pansPill")).toHaveText("2 panels");
+  await expect(page.locator("#pansPill")).toHaveText("3 panels");
   await expect.poll(() => page.evaluate(() => localStorage.getItem("panels"))).toContain("Office");
   net["192.168.1.21"].down = true;
   await page.reload();
   await open(page);
   await expect(card(page, "Office").locator(".panshot")).toHaveText("Not answering");
   await page.getByRole("button", { name: "Remove Office from the list" }).click();
-  await expect(cards(page)).toHaveCount(1);
+  await expect(cards(page)).toHaveCount(2);
   // Opening the list asks everyone again. Its answer is in once Office's address was tried.
+  const tries = () => asked.filter((a) => a.startsWith("GET 192.168.1.21/gameday/panels")).length;
   const again = async () => {
-    const n = asked.length;
+    const n = tries();
     await page.keyboard.press("Escape");
     await open(page);
-    await expect.poll(() => asked.length).toBeGreaterThan(n);
+    await expect.poll(tries).toBeGreaterThan(n);
   };
   await again();
   await again();
-  await expect(cards(page)).toHaveCount(1);
-  const n = asked.length;
+  await expect(cards(page)).toHaveCount(2);
+  const n = tries();
   await page.reload();
-  await expect.poll(() => asked.length).toBeGreaterThan(n);
+  await expect.poll(tries).toBeGreaterThan(n);
   await open(page);
-  await expect(cards(page)).toHaveCount(1);
+  await expect(cards(page)).toHaveCount(2);
   // Plugged back in
   net["192.168.1.21"].down = false;
   await again();
