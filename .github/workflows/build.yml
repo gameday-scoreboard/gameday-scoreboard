@@ -113,7 +113,7 @@ jobs:
           set -euo pipefail
           LABELS=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '[.labels[].name] | join("|")')
           export LABELS
-          python3 scripts/pr_check.py branch-name promotion private-notes esphome-final showing \
+          python3 scripts/pr_check.py branch-name promotion private-notes esphome-final showing memory \
             --base HEAD^1 --base-name="$BASE_REF" --head-name="$HEAD_REF"
       - name: No private notes
         if: github.event_name != 'pull_request'
@@ -629,6 +629,7 @@ jobs:
           python3 scripts/pr_check.py --selftest
           python3 scripts/restore_sync_lint.py --selftest
           python3 scripts/saved_size_lint.py --selftest
+          python3 scripts/memory_lint.py --selftest
           python3 scripts/sdkconfig_check.py --selftest
           python3 scripts/device_page_check.py --selftest
           python3 scripts/psram_gap_check.py --selftest

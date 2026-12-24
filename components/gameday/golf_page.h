@@ -2018,7 +2018,7 @@ inline void golf_film(GolfCanvas &c, const GolfPageIn &in, const GolfPageState &
       // The rows slide up from under the bottom edge. Above the line is
       // white, the golfer on the number gold; below it dim.
       for (int i = 0; i < ::espn::golf::kCutRows; i++) {
-        if (q.cut_name[i][0] == ' ')
+        if (q.cut_name[i][0] == '\0')
           continue;
         const int y = ::golf::cut_row_y(i, t, h);
         const bool in = ::golf::cut_row_in(i, t);
