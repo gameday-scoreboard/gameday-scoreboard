@@ -329,7 +329,7 @@ def team(lg, tid):
 
 INITIAL = {
     "name": "gameday-2f6a70", "version": "v1.5.4", "board": "waveshare", "setup": True, "panels": 2, "rows": 1, "big": "game", "serpentine": False, "built": "128x64",
-    "mode": 4, "rotate": 1, "rotsec": 60, "lockon": 15, "release": 30, "collide": 0,
+    "mode": 4, "rotate": 1, "rotsec": 60, "lockon": 15, "release": 30, "tv_delay": 0, "tv_sync": {"result": "idle", "tap": 0, "at": 0, "away": "", "home": "", "scores": []}, "collide": 0,
     "favs": [team("nfl", 6), team("nfl", 34), team("ncaa", 145), {}],
     "favmax": FAV_MAX, "lists": [], "list": 0, "listmax": LIMITS["kListMax"], "sports": [], "sport": "", "sched": 0,
     # Tournament rows (tourney.h): the ones offered now, {"k", "n"}, and the one
@@ -1486,6 +1486,35 @@ def apply_set(kv):
         elif k == "release":
             if whole_int(v):
                 STATE["release"] = clamp(int(v), "kReleaseMinSeconds", "kReleaseMaxSeconds")
+        elif k == "tv_delay":
+            if whole_int(v):
+                STATE["tv_delay"] = clamp(int(v), "kTvDelayMinSeconds", "kTvDelayMaxSeconds")
+        elif k == "tv_sync":
+            # No play ever comes in here: waiting in a live game, none
+            # outside one. A test sets the other results in the reset body,
+            # with the plays Wrong play? lists in "plays".
+            if v == "1":
+                now, on = int(time.time()), (STATE.get("game") or {}).get("s") == "IN"
+                STATE["tv_sync"] = {**STATE["tv_sync"], "result": "waiting" if on else "none", "tap": now,
+                                    "at": 0 if on else now, "scores": []}
+            elif v == "0":
+                STATE["tv_sync"] = {**STATE["tv_sync"], "result": "idle", "at": 0, "scores": []}
+        elif k == "tv_pick":
+            sync = STATE["tv_sync"]
+            if sync["result"] in ("pick", "waiting") and whole_int(v) and -1 <= int(v) < len(sync["scores"]):
+                if int(v) >= 0:
+                    got = sync["scores"][int(v)]
+                    late = sync["result"] == "waiting"  # it came after the tap: the TV is ahead
+                    STATE["tv_delay"] = 0 if late else got["ago"]
+                    STATE["tv_sync"] = {**sync, "result": "ahead" if late else "set", "at": int(time.time()),
+                                        "scores": [], "matched": got, **({"ahead_s": -got["ago"]} if late else {})}
+                elif sync["result"] == "pick":
+                    STATE["tv_sync"] = {**sync, "result": "waiting", "at": 0, "scores": []}
+        elif k == "tv_reject":
+            if v == "1" and STATE["tv_sync"]["result"] == "set":
+                STATE["tv_delay"] = 0
+                STATE["tv_sync"] = {n: x for n, x in STATE["tv_sync"].items() if n != "matched"}
+                STATE["tv_sync"].update(result="pick", at=0, scores=STATE["tv_sync"].get("plays", []))
         elif k == "collide":
             STATE["collide"] = 1 if v == "1" else 0
         elif k == "favs":
@@ -2004,6 +2033,7 @@ def import_settings(doc):
     same_panel = isinstance(doc.get("name"), str) and doc["name"] == STATE.get("name")
     ranges = {"rotate": ("kRotateMinMinutes", "kRotateMaxMinutes"), "lockon": ("kLockonMinMinutes", "kLockonMaxMinutes"),
               "release": ("kReleaseMinSeconds", "kReleaseMaxSeconds"),
+              "tv_delay": ("kTvDelayMinSeconds", "kTvDelayMaxSeconds"),
               "wakelead": ("kWakeLeadMin", "kWakeLeadMax")}
     # A sport row only plays in Favorite teams (settings_doc.h).
     favorites = not is_int(doc.get("mode")) or doc["mode"] == 4
@@ -2011,7 +2041,7 @@ def import_settings(doc):
         if k not in doc or doc[k] is None:
             continue
         # set_key_once: no setting to restore; set_key_secret: never in a backup
-        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "teamask", "flkey", "teamword"):
+        if (k == "sport" and not favorites) or k in ("keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "teamask", "tv_sync", "tv_pick", "tv_reject", "flkey", "teamword"):
             continue
         v, kind = doc[k], SETTINGS_TYPES.get(k)
         if k == "lists":
@@ -2248,7 +2278,7 @@ def import_settings(doc):
                 skipped.append(f"{name}={doc[name]}")
                 continue
             numbers[ent] = doc[name]
-    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "teamask", "flkey", "teamword"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
+    known = (set(SET_KEYS) - {"keepfav", "fxlist", "tourney", "celebnow", "walk", "hometeams", "offer", "teamask", "tv_sync", "tv_pick", "tv_reject", "flkey", "teamword"}) | {"schema", "version", "name", "brightness", "speed", "rows"}
     skipped += [k for k in doc if k not in known]
     restart = any(k == "panels" and parse_shape(v) != (STATE.get("panels"), STATE.get("rows", 1)) for k, v in kv) or any(
         k == "big" and v != STATE.get("big") and (STATE.get("rows", 1) >= 2 or STATE.get("panels", 1) >= 4) for k, v in kv) or any(
