@@ -3453,7 +3453,7 @@ void GamedayComponent::loop() {
   // during a live game none comes, and setup needs the place and its weather.
   // Flights up with the weather picked for an empty sky reads it the way the
   // Weather page does, or a picked page's forecast runs out of date; it also
-  // reads it once for a town whose height it doesn't have.
+  // reads it until it has the town's height, which one reply gives.
   const bool wx_new = this->wx_new_town_due_();
   const bool fl_wx = this->fl_wants_wx_();
   if ((!paused || wx_new || this->wxp_on_ || fl_wx) && network::is_connected() &&
