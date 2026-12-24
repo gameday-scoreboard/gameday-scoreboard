@@ -1,6 +1,6 @@
 ---
 title: "Weather"
-description: "Your town's forecast between games or as a full Weather page with a moving sky, a big picture of the weather or the day ahead as a colored line, feels like, wind, humidity, the next hours, rain chance and sunset, and the forecast for kickoff on the next game's board, in °F or °C, from the nearest weather station, Open-Meteo and ESPN."
+description: "Your town's forecast between games or as a full Weather page with a moving sky, a big picture of the weather or the day ahead as a colored line, feels like, wind, humidity, the next hours, rain chance and sunset, and the forecast for kickoff on the next game's board, in °F or °C, from the nearest weather station, ESPN, the National Weather Service in the US, and Open-Meteo."
 sidebar:
   order: 12.6
 ---
@@ -132,19 +132,19 @@ Before a football, baseball or soccer game at an outdoor stadium, the next game'
 
 For a kickoff after sunset at a US stadium, a clear sky shows a moon instead of a sun. Sunset goes by the date and the stadium's state, so a 5 PM kickoff in mid-November shows a sun in Florida and a moon in Massachusetts.
 
-The forecast is ESPN's when ESPN has one for the game, which it usually does for NFL, college football and baseball games a few days out. That's the same forecast the ticker already shows ("54F Clear at Ryan Field"). When ESPN has none, which is most soccer games and games further out, the panel asks Open-Meteo for the hour of kickoff at the stadium's city, as soon as the game is 15 days away or closer. Then the ticker shows that forecast too.
+The forecast is ESPN's when ESPN has one for the game, which it usually does for NFL, college football and baseball games a few days out. That's the same forecast the ticker already shows ("54F Clear at Ryan Field"). When ESPN has none, which is most soccer games and games further out, the panel gets the hour of kickoff at the stadium's city itself, as soon as the game is 15 days away or closer: from the National Weather Service for a stadium in the US once kickoff is about six days away, and from Open-Meteo before that and everywhere else. Then the ticker shows that forecast too.
 
 This works without a town set and whether the weather card is on or off. The panel keeps the forecasts of the last 16 games it read, one for each favorite you can add, so with Favorite teams turning its cards, each game's forecast is read at most once every three hours (a game moved to another time or stadium is read again). Like the weather card's, these reads only start while the next ESPN read is at least 25 seconds away, so they never hold up the scores. While ESPN isn't answering and the panel waits to try it again, that wait counts as the gap, so the weather, the kickoff forecast, the ticker's other scores, Flights and F1 and UFC keep updating.
 
 ## How often it reads
 
-The panel reads the forecast every 30 minutes, and once right after you set a town, change the time zone or the panel starts. Just after midnight it reads again, and until that read comes in the card already shows the new day's high and low. While a game it follows is live it waits, so the forecast never takes time from the scores, and reads again once the game ends. Two things don't wait. A town with no forecast yet, set during the game or found when the panel starts, gets its first one a few seconds after the town is found, between two score reads. And while the Weather page is on screen, the forecast keeps its 30 minutes, live game or not.
+The panel reads the forecast every 30 minutes, and once right after you set a town, change the time zone or the panel starts. Just after midnight it reads again, and until that read comes in the card already shows the new day's high and low. While a game it follows is live it waits, so the forecast never takes time from the scores, and reads again once the game ends. Two things don't wait. A town with no forecast yet, set during the game or found when the panel starts, gets its first one a few seconds after the town is found, between two score reads. In the US that first one is Open-Meteo's, and the National Weather Service's days follow when the game ends. And while the Weather page is on screen, the forecast keeps its 30 minutes, live game or not.
 
 The hours, sunrise and sunset follow the panel's clock, the nights the clocks change for daylight saving time included: a forecast read the evening before already names the hours after 2 AM by the new time. On the night the clocks spring forward, the columns, the next hours on the line and the day ahead count only the hours that come: 2 hours after midnight is 3 AM, and no column is left empty for the 2 AM the clock skips.
 
 The weather now, the temperature and the sky at this moment, is read apart from the forecast, every 15 minutes, by the same rules: it waits during a live game unless the Weather page is on screen. Airports send a report about once an hour, and a new one within minutes when the weather turns, so a storm is on the panel soon after the station reports it.
 
-If a read fails, the panel tries again a little later, waiting longer each time it fails. The device page says when the last good read was, and after a failed read how many minutes are left before the next try, counting down while the page is open. A forecast more than 3 hours old leaves the rotation until a read works again.
+If a read fails, the panel tries again a little later, waiting longer each time it fails. The device page says when the last good read was and which service the forecast came from, and after a failed read how many minutes are left before the next try, counting down while the page is open. A forecast more than 3 hours old leaves the rotation until a read works again.
 
 ## Where the weather now comes from
 
@@ -154,13 +154,17 @@ The panel picks the nearest station with a report less than 90 minutes old and a
 
 A station a few miles away can have rain when your street is dry, or the other way round.
 
-Your town's place on the map, to about half a mile, goes to the Aviation Weather Center, and nothing else about you or the panel does.
+The Aviation Weather Center gets your town's place on the map, to about half a mile, and the panel's firmware version. Nothing else about you or the panel goes to it.
 
 Current conditions: NOAA Aviation Weather Center station reports.
 
 ## Where the forecast comes from
 
-The panel asks [Open-Meteo](https://open-meteo.com/), a free weather service, for your town's place and forecast. It needs no account or key. Your town and the panel's time zone go to Open-Meteo for the forecast, the time zone so that its days are your days; nothing else about you or the panel does. For the kickoff forecast the panel sends the stadium's city, like "Green Bay, WI", and the hour of kickoff.
+For a town in the United States, Puerto Rico, Guam, the US Virgin Islands, American Samoa or the Northern Mariana Islands, each day's high, low and sky come from the [National Weather Service](https://www.weather.gov/) (NWS), the US government's forecast. The low is that night's, as the Weather Service gives it. Everywhere else they come from [Open-Meteo](https://open-meteo.com/), a free weather service.
+
+Open-Meteo also finds your town, and has the next hours, the chance of rain, and sunrise and sunset, in every country. When the National Weather Service doesn't answer, Open-Meteo's days fill in until it does, so the forecast is never blank for it. The line under your town on the device page says which one the days came from, like **Forecast from the National Weather Service**.
+
+Neither one needs an account or key. Your town and the panel's time zone go to Open-Meteo, the time zone so that its days are your days. The National Weather Service gets the town's location and the panel's firmware version. Nothing else about you or the panel goes to either. For the kickoff forecast the panel sends Open-Meteo the stadium's city, like "Green Bay, WI", and asks the National Weather Service or Open-Meteo about that city's location. When the National Weather Service doesn't answer, Open-Meteo has that read too.
 
 To find its town when none is set, the panel asks [freeipapi.com](https://freeipapi.com/), a free service with no account or key, where its internet address is. The request carries the address it comes from and nothing else. It asks up to three times each time it starts, and stops for good once it has a town or you set or clear one.
 
