@@ -6,7 +6,9 @@
 #include <cstring>
 #include <fstream>
 #include <sstream>
+#include <vector>
 
+#include "games_field.h"
 #include "games_view.h"
 
 using namespace espn;
@@ -151,6 +153,59 @@ static void test_field() {
   CHECK(t.poss == 0 && t.ball == 94 && t.first == -1 && t.threat && strcmp(t.note, "3&GOAL") == 0);
 }
 
+// A final that penalties decided: the side that lost them is the one shown as
+// the loser (games_lost), whatever the goals say.
+static void test_penalties() {
+  using espn::detail::games_lost;
+  auto away_lost = [](const Spot &t) { return games_lost(t, 0) && !games_lost(t, 1); };
+  const struct tm now = at(12, 22, 2, 12, 0);
+  // Arsenal 1, Paris 1: Paris, at home, won 4-3 on penalties
+  for (uint32_t us : {359u, 160u}) {
+    GameSnapshot g;
+    CHECK(parse_event_str(slurp("soccer_pens"), Sport::SOCCER, us, g, "401862897"));
+    CHECK(away_lost(spot_from(g, now, now)));
+    // The second leg of a tie, lost 1-2 on the night and won on penalties
+    (g.team_home ? g.opp_score : g.team_score) = 2;
+    CHECK(away_lost(spot_from(g, now, now)));
+    // The shootout still on: nobody has lost
+    g.state = GameState::IN;
+    const Spot on = spot_from(g, now, now);
+    CHECK(!games_lost(on, 0) && !games_lost(on, 1));
+  }
+  // No shootout: the fewer goals, and in a draw nobody
+  CHECK(away_lost(live("soccer_aet", Sport::SOCCER, 202, "760500")));
+  Spot draw = live("soccer_full_time", Sport::SOCCER, 1936, "401841255");
+  CHECK(away_lost(draw));
+  draw.side[0].score = draw.side[1].score;
+  CHECK(!games_lost(draw, 0) && !games_lost(draw, 1));
+
+  // Drawn: in every look and size the final looks different from a draw with
+  // the same words
+  const Spot won = live("soccer_pens", Sport::SOCCER, 160, "401862897");
+  Spot level = draw;
+  for (int i = 0; i < 2; i++)
+    level.side[i] = won.side[i];
+  snprintf(level.when, sizeof(level.when), "%s", won.when);
+  const int sizes[][2] = {{128, 64}, {256, 64}, {128, 128}};
+  for (auto look : {games_board_draw, games_wall_draw, games_field_draw})
+    for (const auto &z : sizes)
+      for (uint8_t n : {(uint8_t) 2, (uint8_t) 4}) {
+        std::vector<uint16_t> px[2];
+        for (int k = 0; k < 2; k++) {
+          const Spot spots[kTilesMax] = {k ? won : level, k ? won : level, k ? won : level, k ? won : level};
+          px[k].assign((size_t) z[0] * z[1], 0);
+          GamesCanvas c;
+          c.px = px[k].data();
+          c.w = z[0], c.h = z[1], c.stride = z[0];
+          GamesIn in;
+          in.spot = spots;
+          in.n = n;
+          look(c, in);
+        }
+        CHECK(px[0] != px[1]);
+      }
+}
+
 static void test_start() {
   const struct tm now = at(12, 22, 2, 12, 0);  // a Tuesday
   auto words = [&](const struct tm &kick, bool tbd, const char *when, const char *clock) {
@@ -209,6 +264,7 @@ static void test_event_ids() {
 int main() {
   test_recorded();
   test_field();
+  test_penalties();
   test_start();
   test_scored();
   test_event_ids();
