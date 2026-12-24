@@ -775,7 +775,7 @@ static void test_finals() {
   Final n = f;
   n.league = (uint8_t) League::NFL;
   RecapDays days;
-  recap_absorb(days, {f, n}, {}, noon);
+  recap_absorb(days, {f, n}, {}, 0, noon);
   CHECK(recap_count(days, V40) == 1);
   const RecapCards cards = recap_cards(days, L40, false, noon, utc_tm);
   CHECK(cards.size() == 2 && cards[0].kind == RecapKind::HEADER && cards[1].kind == RecapKind::FINAL);
@@ -832,7 +832,7 @@ static void test_switched_off() {
   fin.league = V40;
   fin.kickoff_epoch = noon - 3600;
   RecapDays days;
-  recap_absorb(days, {fin}, {}, noon);
+  recap_absorb(days, {fin}, {}, 0, noon);
   CHECK(recap_cards(days, L36 | L40, false, noon, utc_tm).size() == 2);
   CHECK(recap_cards(days, L36, false, noon, utc_tm).empty());
 }
