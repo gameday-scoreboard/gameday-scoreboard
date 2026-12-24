@@ -12,7 +12,7 @@ One firmware drives every arrangement of HUB75 LED panels below. The panel size 
 | One 128x64 panel | Wide | **128x64** |
 | Two 64x64 panels side by side | Wide | **128x64** |
 | One 64x64 panel | Single | **64x64** |
-| Three 64x64 panels side by side, or a 128x64 and a 64x64 | Three wide | **192x64** |
+| Three 64x64 panels side by side | Three wide | **192x64** |
 | Two 128x64 panels side by side | Bigger screen | **256x64** |
 | Two 128x64 panels, one above the other | Bigger screen | **128x128** |
 

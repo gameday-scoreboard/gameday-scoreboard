@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-The firmware is made for the common indoor HUB75 panels with an E pin (1/32 scan). It drives one 64x64 panel, a 128x64 display (one 128x64 panel or two 64x64 panels side by side), a 192x64 screen of three 64x64 panels side by side (or a 128x64 and a 64x64), or a bigger screen of 256x64 or 128x128 made of two 128x64 panels or four 64x64. Other sizes, like 64x32, aren't supported.
+The firmware is made for the common indoor HUB75 panels with an E pin (1/32 scan). It drives one 64x64 panel, a 128x64 display (one 128x64 panel or two 64x64 panels side by side), a 192x64 screen of three 64x64 panels side by side, or a bigger screen of 256x64 or 128x128 made of two 128x64 panels or four 64x64. Other sizes, like 64x32, aren't supported.
 
 ## What the firmware expects
 
