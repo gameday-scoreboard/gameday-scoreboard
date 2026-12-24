@@ -33,10 +33,20 @@ class Series:
     sizes: tuple = (("side", 62), ("side", 56), ("side", 50), ("hero", 104), ("hero", 66))
     # CarArt's pictures, in its order: far, near, side64, hero, hero64
     art: tuple = ("Side56", "Side62", "Side50", "Hero104", "Hero66")
+    # The sheet's cars: number, body, trim, ink
+    looks: tuple = ()
 
 
 SERIES = {
     "nascar": Series("Nascar", "The stock car on the NASCAR page and the digits on its door", 255),
+    # Its far lane has the small car of a one module panel, which saves 1.2 KB
+    "indycar": Series("Indycar", "The open wheel car on the IndyCar page and the digits on its side", 112,
+                      (("side", 62), ("side", 50), ("hero", 104), ("hero", 66)),
+                      ("Side50", "Side62", "Side50", "Hero104", "Hero66"),
+                      looks=(("10", (255, 205, 0), (215, 20, 30), (24, 24, 28)), ("5", (24, 24, 28), (255, 125, 0), (255, 255, 255)),
+                             ("12", (255, 50, 45), (230, 255, 50), (230, 255, 50)), ("9", (255, 110, 30), (10, 75, 180), (10, 75, 180)),
+                             ("27", (20, 130, 240), (24, 24, 28), (255, 255, 255)), ("66", (190, 20, 40), (255, 255, 255), (255, 255, 255)),
+                             ("3", (255, 255, 255), (230, 20, 30), (230, 20, 30)), ("20", (180, 220, 230), (255, 220, 30), (24, 24, 28)))),
 }
 RANGE = 6.0  # the brightest light an entry holds
 SOLID = 0.12  # pixels fainter than this are left out
@@ -228,11 +238,12 @@ def main():
     (OUT / f"{args.series}_car_art.h").write_text("\n".join(h), encoding="utf-8", newline="\n")
     print(f"{total} bytes in all")
     if args.sheet:
-        looks = [("5", (235, 235, 235), (20, 60, 190), (200, 20, 30)), ("17", (12, 70, 215), (235, 235, 235), (255, 255, 255)),
+        looks = car.looks or [("5", (235, 235, 235), (20, 60, 190), (200, 20, 30)), ("17", (12, 70, 215), (235, 235, 235), (255, 255, 255)),
                  ("24", (190, 12, 18), (20, 50, 170), (255, 220, 40)), ("22", (255, 205, 0), (205, 15, 15), (15, 15, 15)),
                  ("45", (200, 10, 22), (235, 235, 235), (255, 255, 255)), ("8", (24, 24, 28), (200, 10, 22), (255, 255, 255)),
                  ("60", (225, 225, 225), (0, 90, 60), (0, 80, 50)), ("93", (20, 150, 60), (24, 24, 28), (255, 255, 255))]
-        full = np.vstack([entries, [0] * 6])
+        full = np.zeros((256, 6), int)
+        full[:car.entries] = entries
         big = Image.new("RGB", (112 * len(looks), 170), (70, 73, 80))
         y = 4
         for idx, masks, at, dw, dh in sheet:
