@@ -201,6 +201,12 @@ Each setting has one short line saying what it does. The longer rules are on the
 - **Display**: [The ticker](/using/ticker/), [Celebrations](/using/device-page/#celebrations), [Between games](/using/device-page/#between-games), [Countdowns](/using/countdowns/), and [Brightness and the clock](/using/brightness-and-clock/) for the night schedule.
 - **Device**: [Wi-Fi](/using/wifi/), [WiZmote remote](/using/remote/), [Firmware updates](/using/updates/) and [Back up and restore settings](/using/backup/).
 
+:::note[Coming in the next app update]
+On Android, a setting can read **New option**, with **Update the app to see it.** under it. The panel has updated to firmware with a choice this version of the app doesn't have a name for yet. The panel keeps that choice until you pick another one. Update the app to see its name.
+
+In the same way, a mode the app doesn't know lights neither **Favorite teams** nor **Live games**, and a league it doesn't know shows a short name, like "XFL". Changing your **Live games** leagues in the app keeps the ones it doesn't know.
+:::
+
 On iPhone, **Settings > Display** has ticker speed, the night schedule, the ticker, celebrations and **Between games**. **Settings > Customize** has the banner, the message card, your pictures, the date countdown, F1 and Flights. **Settings > Device** has the nickname, address and firmware first, then **Setup** (the timezone, and the walkthrough again), **Backup**, **Game events**, Wi-Fi networks, **Remote**, **Matrix** (the panel size) and **Diagnostics**, with the panel's memory, **Free PSRAM**. **Reboot**, **Reset Wi-Fi** and **Factory reset** are near the bottom, and **FCC information** is last.
 
 The [device page](/using/device-page/) has its own tabs, **Home**, **Teams**, **Display** and **Device**, with **Pictures** too on a panel with a picture library.
