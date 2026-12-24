@@ -13,6 +13,7 @@
 #include <array>
 #include <cstdint>
 
+#include "celebrate.h"
 #include "games_board.h"
 #include "live_sports.h"
 
@@ -62,6 +63,7 @@ struct GamesRead {
   uint32_t read_ms{0};     // the last try
   uint32_t scored_ms{0};   // the last score seen, 0 for none
   uint32_t final_ms{0};    // when it was seen to end, 0 if it was over at its first read
+  std::array<CelebScoreHold::Held, 2> back;  // a score ESPN took back, by side, so its return isn't a new one
   char logo[2][160]{};     // the two logos' addresses, made at the first read
 };
 
@@ -171,8 +173,15 @@ struct GamesFeed {
     if (r == nullptr)
       return;
     now = now == 0 ? 1 : now;
-    const Spot before = r->spot;
+    Spot before = r->spot;
     const bool fresh = r->ok && now - r->read_ms < kGamesFreshMs;
+    // An older copy from ESPN (1-0, 0-0, 1-0) is not a second goal: before
+    // gets the score that was there, as on the one game board.
+    for (int s = 0; s < 2; s++) {
+      if (!fresh)
+        r->back[s] = {};
+      before.side[s].score = (int16_t) r->back[s].read(before.side[s].score, spot.side[s].score, now);
+    }
     r->spot = spot;
     r->spot.hit = before.hit;
     r->spot.word = before.word;
