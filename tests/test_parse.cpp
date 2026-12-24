@@ -2812,6 +2812,18 @@ static void test_no_live_rescan() {
   CHECK_EQ(no_live_rescan_ms(now, now - 600, lo, hi), lo);  // due but not under way yet
   CHECK_EQ(no_live_rescan_ms(now, 0, lo, hi), hi);          // nothing left today
   CHECK_EQ(no_live_rescan_ms(0, now + 3600, lo, hi), lo);   // no clock yet
+
+  // Saturday, 10 AM in London in summer, is when the day the scan reads
+  // changes (09:00Z). A look at 9:15 has Friday's games, none to come: the
+  // next is at 10, not 12:15, and that one has the 12:30 kickoff.
+  const int64_t kick = parse_iso8601_z("2026-10-17T11:30Z");
+  CHECK_EQ(no_live_rescan_ms(parse_iso8601_z("2026-10-17T08:15Z"), 0, lo, hi), (uint32_t) 45 * 60 * 1000 + 1000);
+  CHECK_EQ(no_live_rescan_ms(parse_iso8601_z("2026-10-17T08:59Z"), 0, lo, hi), (uint32_t) 61 * 1000);
+  CHECK_EQ(no_live_rescan_ms(parse_iso8601_z("2026-10-17T09:00Z"), kick, lo, hi), (uint32_t) 150 * 60 * 1000);
+  CHECK_EQ(no_live_rescan_ms(parse_iso8601_z("2026-10-17T09:00Z"), 0, lo, hi), hi);  // nothing that day either
+  // A kickoff before the change still comes first
+  CHECK_EQ(no_live_rescan_ms(parse_iso8601_z("2026-10-17T08:15Z"), parse_iso8601_z("2026-10-17T08:30Z"), lo, hi),
+           (uint32_t) 15 * 60 * 1000);
 }
 
 // The 16-bit league masks hold League value v as bit 1 << v. A league whose

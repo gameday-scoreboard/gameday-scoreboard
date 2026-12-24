@@ -203,7 +203,8 @@ static const uint32_t UPDATE_GOOD_BOOT = 2 * MINUTE;
 static const uint32_t WIFI_SAMPLE_INTERVAL = 10 * 1000;
 // A college scan is ~750KB on a Saturday. With nothing live it waits for the
 // next kickoff instead of re-reading every 2 minutes, but never longer than
-// this, so a moved kickoff or the next day's slate is still picked up.
+// this, so a moved kickoff is still picked up, nor past the change of day
+// (no_live_rescan_ms).
 static const uint32_t NO_GAMES_RESCAN = 3 * 60 * MINUTE;
 // How long the loop waits on a worker task before writing it off. Most jobs
 // chain at most two requests (schedule then game, or the NFL then the NCAA

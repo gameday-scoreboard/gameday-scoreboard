@@ -828,20 +828,24 @@ inline bool team_names_game_on_now(League league) { return league == League::NFL
 
 // How long a live mode waits after a scan that found nothing in progress:
 // until the day's next kickoff, but at least min_ms (the game is due and
-// not under way yet) and at most max_ms (kickoffs move, and the day the scan
-// reads rolls over). With no kickoff left (next_kickoff 0) it waits max_ms,
-// and with no clock min_ms.
+// not under way yet) and at most max_ms (kickoffs move). With no kickoff left
+// (next_kickoff 0) it waits max_ms, and with no clock min_ms. It never waits
+// more than a second past the change of the day scan_url() reads: the new
+// day's games aren't in the scan it goes by, and a match in Europe can start
+// less than max_ms after it (12:30 PM in London in summer is two and a half
+// hours).
 inline uint32_t no_live_rescan_ms(int64_t now_epoch, int64_t next_kickoff, uint32_t min_ms, uint32_t max_ms) {
   if (now_epoch < 1000000000)
     return min_ms;
-  if (next_kickoff == 0)
-    return max_ms;
-  int64_t ms = (next_kickoff - now_epoch) * 1000;
+  int64_t ms = next_kickoff == 0 ? (int64_t) max_ms : (next_kickoff - now_epoch) * 1000;
   if (ms < (int64_t) min_ms)
-    return min_ms;
+    ms = min_ms;
   if (ms > (int64_t) max_ms)
-    return max_ms;
-  return (uint32_t) ms;
+    ms = max_ms;
+  // The shift is the same for every league. A second into the new day, since
+  // now_epoch is whole seconds and the wait is counted on another clock.
+  const int64_t new_day_ms = (86400 - (now_epoch - scan_day_shift(League::EPL)) % 86400 + 1) * 1000;
+  return (uint32_t) (ms < new_day_ms ? ms : new_day_ms);
 }
 
 }  // namespace espn
