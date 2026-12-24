@@ -6223,6 +6223,7 @@ test("a picture the panel stops answering in the middle of says so, and the next
   await hang(request, "/gameday/picture");
   await page.clock.install();
   await page.goto("/");
+  await settingsIn(page);
   await tab(page, "display");
   const blue = { name: "blue.png", mimeType: "image/png",
     buffer: fs.readFileSync(require("path").join(__dirname, "../fixtures/pictures/blue.png")) };
