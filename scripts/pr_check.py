@@ -280,7 +280,7 @@ def memory(pr):
     problems = ml.problems(sources(pr.tree), sources(pr.base))
     if problems:
         raise Bad(*problems, "AGENTS.md, Memory in C++, has the rules. A line that needs one of these says why in a "
-                  "comment on it or above it: '// memory-ok: <why>'.")
+                  "comment at its end or above it: '// memory-ok: <why>'.")
     return "None of the patterns AGENTS.md rules out, and no more sscanf than before."
 
 

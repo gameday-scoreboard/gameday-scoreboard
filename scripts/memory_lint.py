@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Patterns AGENTS.md's "Memory in C++" rules out, in components/ and firmware/.
+In tests/, which never runs on a panel, only the NUL byte counts.
 
 The "memory" rule of scripts/pr_check.py runs this on a pull request's merge
 and on its base. NEVER are patterns the tree has none of: any use fails.
 FEWER are ones older code still has: a PR may move them but not raise the
 tree's total, so there is no file of today's counts for two PRs to conflict
-on. A line that needs one says why, on it or on the line above:
-`// memory-ok: <why>`.
+on. A line that needs one says why at its end, or in a comment by itself on
+the line above: `// memory-ok: <why>`.
 
 It reads text, not C++. It can't tell code that runs over and over from
 setup, or a list that grows from one that doesn't: those stay with review.
@@ -18,9 +19,11 @@ import re
 import sys
 from collections import Counter
 
-FOLDERS = ("components", "firmware")
+FOLDERS = ("components", "firmware", "tests")
 SUFFIXES = (".h", ".hpp", ".c", ".cpp", ".yaml")
 OK = re.compile(r"(?://|#).*\bmemory-ok:\s*[^\s<].{3,}")
+COMMENT_LINE = re.compile(r"\s*(?://|#)")
+NUL = "a NUL byte in the source"
 NEVER = {
     "new (std::nothrow)": (re.compile(r"\bnew\s*\(\s*std::nothrow"),
                            "it aborts anyway with exceptions off. Use psram_alloc, or RAMAllocator and check for nullptr"),
@@ -31,7 +34,7 @@ NEVER = {
                                  "it costs heap and flash. Use snprintf or a small parser"),
     "a delay() of 50 ms or more": (re.compile(r"(?<![\w.])delay\s*\(\s*(?:[5-9]\d|[1-9]\d{2,})[uUlL]*\s*\)"),
                                    "it stops the main loop, and the panel with it. Use set_timeout"),
-    "a NUL byte in the source": (re.compile("\0"), "grep takes the file for a binary and skips it. Write '\\0'"),
+    NUL: (re.compile("\0"), "grep takes the file for a binary and skips it. Write '\\0'"),
 }
 FEWER = {
     "sscanf": (re.compile(r"\bv?sscanf\s*\("), "use strtol, so the build can drop scanf once the last one is gone"),
@@ -39,17 +42,21 @@ FEWER = {
 RULES = {**NEVER, **FEWER}
 # A string or a character, or a comment. A quote between digits (1'000) is neither.
 QUOTED_OR_COMMENT = re.compile(r'("(?:\\.|[^"\\\n])*"|(?<![0-9a-fA-F])\'(?:\\.|[^\'\\\n])+\')|//[^\n]*|/\*.*?\*/', re.S)
+YAML_COMMENT = re.compile(r"^[ \t]*#.*$|//.*$", re.M)
 
 
 def code(text, yaml):
     """text without its comments and what is in quotes, its lines kept."""
-    if yaml:  # its quotes hold lambdas, so they stay
-        return re.sub(r"(?m)^\s*#.*$|//[^\n]*", "", text)
-
     def blank(m):
         # A NUL counts wherever it is, a quoted one most of all.
         return " " + "".join(c for c in m.group(0) if c in "\n\0")
-    return QUOTED_OR_COMMENT.sub(blank, text)
+    # YAML's quotes hold lambdas, so they stay.
+    return (YAML_COMMENT if yaml else QUOTED_OR_COMMENT).sub(blank, text)
+
+
+def excused(raw, n):
+    """Whether line n (from 0) has its reason, on it or in a comment above."""
+    return bool(OK.search(raw[n]) or (n and COMMENT_LINE.match(raw[n - 1]) and OK.search(raw[n - 1])))
 
 
 def hits(files):
@@ -58,9 +65,11 @@ def hits(files):
     for path, text in sorted(files.items()):
         body, raw = code(text, path.endswith(".yaml")), text.split("\n")
         for name, (pattern, _) in RULES.items():
+            if path.startswith("tests/") and name != NUL:
+                continue
             for m in pattern.finditer(body):
                 n = body.count("\n", 0, m.start())
-                if not any(OK.search(line) for line in raw[max(0, n - 1):n + 1]):
+                if not excused(raw, n):
                     out.append((name, path, n + 1))
     return out
 
@@ -72,9 +81,10 @@ def problems(now, was):
     out = [f"{path}:{line}: {name}: {NEVER[name][1]}." for name, path, line in new if name in NEVER]
     for name in FEWER:
         a, b = (Counter(path for n, path, _ in found if n == name) for found in (new, old))
-        if a.total() > b.total():
+        before, after = sum(b.values()), sum(a.values())
+        if after > before:
             where = ", ".join(f"{path} +{a[path] - b[path]}" for path in sorted(a) if a[path] > b[path])
-            out.append(f"{name}: {b.total()} before, {a.total()} now ({where}): {FEWER[name][1]}.")
+            out.append(f"{name}: {before} before, {after} now ({where}): {FEWER[name][1]}.")
     return out
 
 
@@ -102,8 +112,14 @@ SELFTEST = {
     "allowed, with a reason": ({H: "// memory-ok: the driver needs one\nstd::map<int, int> m;\n"}, {}, 0),
     "allowed, no reason": ({H: "// memory-ok:\nstd::map<int, int> m;\n"}, {}, 1),
     "allowed, the reason left as <why>": ({H: "std::map<int, int> m;  // memory-ok: <why>\n"}, {}, 1),
+    "a reason at the end of the line above": (
+        {H: "std::map<int, int> m;  // memory-ok: the driver needs one\nstd::map<int, int> n;\n"}, {}, 1),
+    "allowed in a lambda": ({Y: "  # memory-ok: the driver needs one\n  static std::map<int, int> m;\n"}, {}, 0),
     "NUL in quotes": ({H: "if (c == '\0')\n"}, {}, 1),
     "NUL in a comment": ({H: "// a \0\n"}, {}, 1),
+    "NUL in a yaml comment": ({Y: "  # a \0\n"}, {}, 1),
+    "NUL in a test": ({"tests/a.cpp": "char c = '\0';\n"}, {}, 1),
+    "map in a test": ({"tests/a.cpp": "std::map<int, int> m;\n"}, {}, 0),
     "NUL written out": ({H: "if (c == '\\0')\n"}, {}, 0),
     "as many sscanf": (ONE, ONE, 0),
     "one more sscanf": ({H: ONE[H] * 2}, ONE, 1),

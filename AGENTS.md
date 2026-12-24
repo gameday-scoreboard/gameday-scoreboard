@@ -213,10 +213,12 @@ over is its own PR, never a side effect of another change.
 - **CI refuses the ones a script can see** (`scripts/memory_lint.py`, the
   `memory` rule of `scripts/pr_check.py`): `new (std::nothrow)`, a
   `std::map`, set, deque or list, `sprintf`, a string stream or regex, a
-  `delay()` of 50 ms or more, a raw NUL byte in a source file, and more
-  `sscanf` calls than `dev` has. A line that needs one says why in a
-  comment on it or above it: `// memory-ok: <why>`. Everything else here
-  is for the author and the reviewer.
+  `delay()` of 50 ms or more, and more `sscanf` calls than `dev` has, in
+  `components/` and `firmware/`. There and in `tests/` it also refuses a
+  raw NUL byte, which makes search tools skip the file as binary. A line
+  that needs one says why at its end or in a comment above it:
+  `// memory-ok: <why>`. Everything else here is for the author and the
+  reviewer.
 - **To check a PR,** read "Where the bytes went" in its Size budget
   summary: a new `_M_realloc_insert`, `_M_default_append`, `_Rb_tree`,
   `_Hashtable` or `deque` symbol there points at one of the patterns
