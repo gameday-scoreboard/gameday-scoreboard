@@ -3261,6 +3261,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool board{false};      // the board shows a game, so the strip goes after its line
     uint32_t cuts{0};       // day reads stopped for the board's read, since boot
     lv_obj_t *lbl{nullptr};
+    bool covered{false};  // the ticker is hidden for what covers the middle of the screen (ticker_cover_)
     float speed{NAN};
     PsString own;  // the board's own line as last drawn
     char line[::espn::kStripLine]{};  // the line with this pass's games, reused for each draw
@@ -3275,6 +3276,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void strip_board_(const GameSnapshot &g, bool shows_game);
   void ticker_put_();
   void strip_tick_();
+  void ticker_cover_();
   // While a favorite has the board, the others that are live get a slower
   // poll of their own for the action and the score banner. -1 when none is due.
   int fav_side_due_(uint32_t now, int64_t now_epoch) const;
