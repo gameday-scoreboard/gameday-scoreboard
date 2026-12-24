@@ -82,9 +82,11 @@ inline bool golf_on_for(const GolfBoard &b) {
 // UFC: a fighter the owner follows is walking out, fighting, or in the bout
 // that just ended (held: the caller keeps it ufc_hold_ms, as the page does).
 // Only the fighters: Fight cards alone doesn't put the page up.
+// A bout that is on comes before the held result of the one before it.
 inline const UfcBout *ufc_on_bout(const UfcCard &c, const UfcFollow &f, uint32_t held) {
   if (!c.valid)
     return nullptr;
+  const UfcBout *over = nullptr;
   for (uint8_t i = 0; i < c.n; i++) {
     const UfcBout &b = c.bout[i];
     if (!ufc_mine(b, f))
@@ -92,9 +94,9 @@ inline const UfcBout *ufc_on_bout(const UfcCard &c, const UfcFollow &f, uint32_t
     if (ufc_on(b.state) || ufc_walking(b.state))
       return &b;
     if (held != 0 && b.id == held && b.state == UfcState::FINAL)
-      return &b;
+      over = &b;
   }
-  return nullptr;
+  return over;
 }
 inline bool ufc_on_for(const UfcCard &c, const UfcFollow &f, uint32_t held) {
   return ufc_on_bout(c, f, held) != nullptr;
