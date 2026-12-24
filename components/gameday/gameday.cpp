@@ -3379,7 +3379,7 @@ void GamedayComponent::loop() {
   // A dark screen reads no cards either, and only the game reads that could
   // light it again (standby_read_due_()).
   const bool picked = this->showing_ == ::espn::Showing::PICKED;
-  const bool paused = picked || this->standby_;
+  const bool paused = this->reads_paused_();
   if (this->board_first_ms_ != 0 && millis() - this->board_first_ms_ >= ::espn::kBoardFirstMs)
     this->board_first_ms_ = 0;
   // The message card's list, between ESPN reads and outside their timing,
@@ -5488,49 +5488,63 @@ void GamedayComponent::probe_task_fn_(void *arg) {
 
 // Whether a plain connection to the address opens in time. It sends nothing,
 // so it needs no TLS memory, and networks that drop pings let it through.
-static bool net_connects(const char *ip) {
+static ::espn::Try net_connects(const char *ip) {
   const int fd = ::lwip_socket(AF_INET, SOCK_STREAM, 0);
   if (fd < 0)
-    return false;
+    return ::espn::Try::COULDNT;
   sockaddr_in to = {};
   to.sin_family = AF_INET;
   to.sin_port = htons(::espn::kNetPort);
   to.sin_addr.s_addr = ipaddr_addr(ip);
   ::lwip_fcntl(fd, F_SETFL, O_NONBLOCK);
-  bool open = ::lwip_connect(fd, (sockaddr *) &to, sizeof(to)) == 0;
-  if (!open && errno == EINPROGRESS) {
+  int err = ::lwip_connect(fd, (sockaddr *) &to, sizeof(to)) == 0 ? 0 : errno;
+  if (err == EINPROGRESS) {
     fd_set w;
     FD_ZERO(&w);
     FD_SET(fd, &w);
     timeval tv = {::espn::kNetConnectMs / 1000, (::espn::kNetConnectMs % 1000) * 1000};
-    int err = -1;
     socklen_t len = sizeof(err);
-    open = ::lwip_select(fd + 1, nullptr, &w, nullptr, &tv) == 1 &&
-           ::lwip_getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len) == 0 && err == 0;
+    const int ready = ::lwip_select(fd + 1, nullptr, &w, nullptr, &tv);
+    if (ready == 0)
+      err = ETIMEDOUT;
+    else if (ready < 0 || ::lwip_getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len) != 0)
+      err = ENOMEM;
   }
   ::lwip_close(fd);
-  return open;
+  return err == 0                            ? ::espn::Try::YES
+         : err == ENOMEM || err == ENOBUFS ? ::espn::Try::COULDNT
+                                             : ::espn::Try::NO;
 }
 
-static bool net_looks_up(const char *name) {
+static ::espn::Try net_looks_up(const char *name) {
   addrinfo hints = {};
   hints.ai_family = AF_INET;
   addrinfo *found = nullptr;
-  if (::lwip_getaddrinfo(name, nullptr, &hints, &found) != 0)
-    return false;
+  const int err = ::lwip_getaddrinfo(name, nullptr, &hints, &found);
+  if (err != 0)
+    return err == EAI_MEMORY ? ::espn::Try::COULDNT : ::espn::Try::NO;
   ::lwip_freeaddrinfo(found);
-  return true;
+  return ::espn::Try::YES;
 }
 
 // Whether the internet works when ESPN gave no answer (trouble.h). On the
 // probe task: up to 6 s for the addresses, and with no name lookup working
 // lwIP's own tries on top.
 static ::espn::Net check_internet() {
-  const bool reached = net_connects(::espn::kNetAddresses[0]) || net_connects(::espn::kNetAddresses[1]);
-  const bool names = reached && (net_looks_up(::espn::kNetNames[0]) || net_looks_up(::espn::kNetNames[1]));
+  bool reached = false;
+  const ::espn::Net net = ::espn::check_internet(
+      [&reached](const char *ip) {
+        const ::espn::Try t = net_connects(ip);
+        reached = reached || t == ::espn::Try::YES;
+        return t;
+      },
+      net_looks_up);
   ESP_LOGI(TAG, "Internet check: %s",
-           names ? "works" : reached ? "connects, but no name can be looked up" : "neither address answered");
-  return names ? ::espn::Net::ONLINE : ::espn::Net::OFFLINE;
+           net == ::espn::Net::ONLINE    ? "works"
+           : net == ::espn::Net::UNKNOWN ? "couldn't run, no socket or memory free"
+           : reached                     ? "connects, but no name can be looked up"
+                                         : "neither address answered");
+  return net;
 }
 
 // One probe, on the probe task. Its own esp_http_client rather than
@@ -5567,13 +5581,7 @@ void GamedayComponent::run_probe_() {
            redirect ? ::espn::detail::url_host(h.location).c_str() : "");
   this->probe_result_ = (uint8_t) r;
   this->probe_heard_ = status > 0;
-  // A sign-in page says nothing of the internet behind it.
-  ::espn::Net net = ::espn::Net::UNKNOWN;
-  if (status > 0 && r != ::espn::Probe::CAPTIVE)
-    net = ::espn::Net::ONLINE;
-  else if (status <= 0 && this->probe_net_)
-    net = check_internet();
-  this->probe_online_ = (uint8_t) net;
+  this->probe_online_ = (uint8_t) ::espn::net_after_probe(r, this->probe_net_, check_internet);
   this->probe_done_ = true;
 }
 
@@ -5695,8 +5703,10 @@ void GamedayComponent::captive_tick_() {
     this->set_captive_(false);
     return;
   }
-  if (this->probe_join_ms_ == 0)
+  if (this->probe_join_ms_ == 0) {
     this->probe_join_ms_ = now == 0 ? 1 : now;
+    this->net_.joined(this->misses_ >= ::espn::kNetMisses || this->wx_fail_ms_ != 0);
+  }
   // Any good ESPN read, whichever job made it.
   if (this->espn_ok_reads_.load() != this->net_ok_mark_) {
     this->net_ok_mark_ = this->espn_ok_reads_.load();
@@ -7410,9 +7420,15 @@ bool GamedayComponent::wx_fresh_() const {
 }
 
 ::espn::Trouble GamedayComponent::wx_trouble_() const {
-  if (this->wx_fail_ms_ == 0 || this->wx_fresh_())
+  if (this->wx_fresh_())
     return ::espn::Trouble::NONE;
-  return this->net_.net() == ::espn::Net::OFFLINE ? ::espn::Trouble::OFFLINE : ::espn::Trouble::WEATHER;
+  // The same tests as the loop's before a weather read, but for the clock and
+  // the waits. A town still to be looked up is read whatever is on screen.
+  const bool reading =
+      !this->wx_place_known_() ||
+      (this->wx_shown_() && (!this->reads_paused_() || this->wx_read_ms_ == 0 || this->wxp_on_ || this->fl_wants_wx_()));
+  return ::espn::wx_trouble(reading, !this->captive_ && ::espn::clock_late(this->clock_set_(), this->since_join_ms_()),
+                            this->wx_fail_ms_ != 0, this->net_.net());
 }
 
 // What the screen, the page and the apps have been told, as one number.
@@ -8174,14 +8190,16 @@ bool GamedayComponent::wx_due_() const {
   return this->wx_wanted_() && (this->wx_forecast_due_() || this->wx_station_due_());
 }
 
-bool GamedayComponent::wx_wanted_() const {
+bool GamedayComponent::wx_wanted_() const { return this->wx_shown_() && this->clock_set_(); }
+
+bool GamedayComponent::wx_shown_() const {
   // The Weather page on screen reads it with the card off, and during a
   // live game (its bottom row has the score; the read is one small one each
   // half hour, and waits for a gap between ESPN's). A new town's first
   // forecast goes during a live game too (weather.h wx_live_holds).
   // Flights reads it too (fl_wants_wx_).
   return (this->weather_on() || this->wxp_on_ || this->fl_wants_wx_() || this->walk_home_up_()) &&
-         this->wx_place_known_() && this->clock_set_() && !this->demo_playing_() &&
+         this->wx_place_known_() && !this->demo_playing_() &&
          !::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0);
 }
 

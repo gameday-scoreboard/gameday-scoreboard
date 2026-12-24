@@ -217,7 +217,7 @@ build/test_score_strip: test_score_strip.cpp $(PARSER_ONLY) $(wildcard ../compon
 
 # The league lookups, picks and masks with a gap in the League numbers. It
 # compiles the parser itself, so every source agrees on which leagues exist.
-build/test_trouble: test_trouble.cpp ../components/gameday/trouble.h
+build/test_trouble: test_trouble.cpp ../components/gameday/trouble.h ../components/gameday/captive.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_trouble.cpp -o $@ $(LDFLAGS)
 

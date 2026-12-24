@@ -96,10 +96,91 @@ static void test_watch() {
   // Another Wi-Fi network starts from nothing
   n.reset();
   CHECK(n.net() == Net::UNKNOWN && !n.due());
+  // Joined with all well before the drop: no check. With reads failing, at once
+  n.joined(false);
+  CHECK(!n.due());
+  n.joined(true);
+  CHECK(n.due());
+  n.started();
+  n.checked(Net::OFFLINE);
+  CHECK(n.net() == Net::OFFLINE);
+}
+
+static void test_wx_trouble() {
+  CHECK(wx_trouble(true, false, false, Net::ONLINE) == Trouble::NONE);
+  CHECK(wx_trouble(true, false, true, Net::UNKNOWN) == Trouble::WEATHER);
+  CHECK(wx_trouble(true, false, true, Net::ONLINE) == Trouble::WEATHER);
+  CHECK(wx_trouble(true, false, true, Net::OFFLINE) == Trouble::OFFLINE);
+  // Dark, or nothing shows the weather: no retry is coming, so none is promised
+  CHECK(wx_trouble(false, false, true, Net::ONLINE) == Trouble::NONE);
+  CHECK(wx_trouble(false, true, true, Net::OFFLINE) == Trouble::NONE);
+  // Power back before the internet: no clock, so no read is made that could fail
+  CHECK(wx_trouble(true, true, false, Net::OFFLINE) == Trouble::OFFLINE);
+  CHECK(wx_trouble(true, true, false, Net::UNKNOWN) == Trouble::OFFLINE);
+  CHECK(wx_trouble(true, true, false, Net::ONLINE) == Trouble::WEATHER);
+}
+
+// The check with each address and name answering as told; asked has what was tried, in order.
+static std::string asked;
+static Net check_with(Try one, Try nine, Try name1, Try name2) {
+  asked.clear();
+  const auto say = [](const char *what, const char *first, Try a, Try b) {
+    asked += std::string(what) + " ";
+    return std::string(what) == first ? a : b;
+  };
+  return check_internet([&](const char *ip) { return say(ip, "1.1.1.1", one, nine); },
+                        [&](const char *name) { return say(name, "pool.ntp.org", name1, name2); });
+}
+
+static void test_check() {
+  const Try y = Try::YES, n = Try::NO, c = Try::COULDNT;
+  CHECK(check_with(y, y, y, y) == Net::ONLINE);
+  CHECK(asked == "1.1.1.1 pool.ntp.org ");
+  // One address blocked or down, or one name blocked, sends nobody to the router
+  CHECK(check_with(n, y, y, y) == Net::ONLINE);
+  CHECK(asked == "1.1.1.1 9.9.9.9 pool.ntp.org ");
+  CHECK(check_with(y, n, n, y) == Net::ONLINE);
+  CHECK(asked == "1.1.1.1 pool.ntp.org api.open-meteo.com ");
+  CHECK(check_with(n, n, y, y) == Net::OFFLINE);
+  CHECK(asked == "1.1.1.1 9.9.9.9 ");
+  CHECK(check_with(y, y, n, n) == Net::OFFLINE);
+  // No socket or memory on the panel for a try: it says nothing of the internet
+  CHECK(check_with(c, c, y, y) == Net::UNKNOWN);
+  CHECK(check_with(c, n, y, y) == Net::UNKNOWN);
+  CHECK(check_with(n, c, y, y) == Net::UNKNOWN);
+  CHECK(check_with(y, y, c, n) == Net::UNKNOWN);
+  CHECK(check_with(c, y, y, y) == Net::ONLINE);
+  // A name nobody could look up after an address that couldn't be tried: no is no
+  CHECK(check_with(c, y, n, n) == Net::OFFLINE);
+}
+
+static void test_after_probe() {
+  int ran = 0;
+  const auto check = [&ran]() {
+    ran++;
+    return Net::OFFLINE;
+  };
+  const char *json = "application/json", *html = "text/html";
+  CHECK(net_after_probe(classify_probe(200, "", json, "{}"), true, check) == Net::ONLINE);
+  // A sign-in page says nothing of the internet behind it
+  CHECK(net_after_probe(classify_probe(200, "", html, "<html>"), true, check) == Net::UNKNOWN);
+  CHECK(ran == 0);
+  // A router's own error page or redirect in ESPN's place isn't the internet
+  CHECK(net_after_probe(classify_probe(503, "", html, "<html>"), true, check) == Net::OFFLINE);
+  CHECK(net_after_probe(classify_probe(302, "/offline", html, ""), true, check) == Net::OFFLINE);
+  CHECK(net_after_probe(classify_probe(0, "", "", ""), true, check) == Net::OFFLINE);
+  CHECK(ran == 3);
+  // Nothing failed, so nothing is asked
+  CHECK(net_after_probe(classify_probe(0, "", "", ""), false, check) == Net::UNKNOWN);
+  CHECK(net_after_probe(classify_probe(503, "", html, "<html>"), false, check) == Net::UNKNOWN);
+  CHECK(ran == 3);
 }
 
 int main() {
   test_words();
+  test_wx_trouble();
+  test_check();
+  test_after_probe();
   test_score_trouble();
   test_watch();
   printf("trouble: %d checks, %d failures\n", checks, failures);

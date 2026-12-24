@@ -1636,6 +1636,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void wx_failed_(uint32_t at, int status, uint32_t retry_after_ms);
   bool wx_due_() const;      // a lookup, a forecast read or a station read is due now
   bool wx_wanted_() const;   // something shows the town's forecast, and it may be read now
+  bool wx_shown_() const;    // the same, with the clock set or not
   bool wx_waiting_() const;  // a failed lookup or forecast read waits to try again
   bool wx_forecast_due_() const;
   // The weather stations' reports (weather_station.h), read between
@@ -2314,6 +2315,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Home Assistant, and only the game reads that could light it again
   // (standby_read_due_()). standby_ms_ is millis() of the last of those.
   bool standby_{false};
+  // A picked page or a dark screen: only the few reads that say so go out.
+  bool reads_paused_() const { return this->showing_ == ::espn::Showing::PICKED || this->standby_; }
   uint32_t standby_ms_{0};
   uint32_t standby_tick_ms_{0};
   uint32_t game_read_ms_{0};  // millis() of the last board or favorite game read applied
