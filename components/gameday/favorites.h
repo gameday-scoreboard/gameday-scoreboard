@@ -23,7 +23,10 @@ struct FavGame {
   GameState state{GameState::NOT_FOUND};
   int64_t kickoff_epoch{0};
   bool time_tbd{false};    // no kickoff time yet: kickoff_epoch is a midnight Eastern placeholder
-  int64_t final_epoch{0};  // when the panel first saw it go final; 0 = fetched already final
+  // When the panel first saw it go final, 0 = fetched already final. A final
+  // seen while another favorite had the board counts again from its turn.
+  int64_t final_epoch{0};
+  bool final_new{false};  // that final hasn't had the board yet
   // How far ahead (or back, for a final) a card may be and still cycle while
   // idle; 0 = no limit. Football has none, so a bye week never hides a team;
   // other leagues use it to drop a team that is out of season.
@@ -97,6 +100,32 @@ struct FavChoice {
   bool again{false};  // the playlist moved on and came back to the card already up (a playlist of one)
 };
 
+// A final seen while another favorite had the board waits this long for its
+// turn (Stick with the higher team can keep it waiting). Later it is old news.
+constexpr int64_t kFinalWaitS = 5 * 60;
+// A final keeps the board this long before another favorite's game takes it,
+// so a win is celebrated to its end (kCelebWinMs) and the score can be read.
+constexpr int64_t kFinalFirstS = 15;
+
+// The final has had its time on the board (After the final), or waited too
+// long for a turn. A game fetched already final never had one coming.
+inline bool fav_final_over(int64_t final_epoch, bool final_new, int64_t now, int64_t release_s) {
+  return now - final_epoch >= (final_new && release_s < kFinalWaitS ? kFinalWaitS : release_s);
+}
+
+// On Stick with Score banner and Jump to the action both off, nothing reads the
+// other favorites' games until the one on the board is over, hours later.
+constexpr int64_t kFinalLateS = 5 * 60;
+
+// There, when a game just found over went final, for After the final: now, or
+// the last read of it when that is longer ago. It ended some time since, and a
+// game that ended long ago doesn't keep a live one off the board. on_board: the
+// board has had it since before last_read, or it was picked with the remote,
+// so it gets its whole time however long ago that read was.
+inline int64_t fav_final_epoch(int64_t now, int64_t last_read, bool on_board) {
+  return on_board || last_read == 0 || now - last_read <= kFinalLateS ? now : last_read;
+}
+
 inline bool fav_locked(const FavGame &g, int64_t now, const FavRules &r) {
   if (!g.valid)
     return false;
@@ -108,10 +137,17 @@ inline bool fav_locked(const FavGame &g, int64_t now, const FavRules &r) {
       // A TBD game has no kickoff to count down to; it locks once it starts.
       return !g.time_tbd && g.kickoff_epoch - now <= r.lockon_s;
     case GameState::POST:
-      return g.final_epoch != 0 && now - g.final_epoch < r.release_s;
+      return g.final_epoch != 0 && !fav_final_over(g.final_epoch, g.final_new, now, r.release_s);
     default:
       return false;
   }
+}
+
+// A final nothing but the remote moves off the board yet: it waits for its
+// turn, or its turn just began.
+inline bool fav_final_first(const FavGame &g, int64_t now) {
+  return g.valid && g.state == GameState::POST && g.final_epoch != 0 &&
+         (g.final_new || now - g.final_epoch < kFinalFirstS);
 }
 
 // May the idle playlist show this card? `today` applies the today-only filter.
@@ -182,10 +218,14 @@ inline FavChoice pick_favorite(const std::vector<FavGame> &games, int64_t now, c
           c.index = i;
           break;
         }
-    } else if (locked(current) && now - shown_since < r.rotate_s) {
-      c.index = current;
     } else {
-      c.index = fav_next_(games, current, locked);
+      // A final seen while another game had the board takes it now, not at the
+      // next flip. Two together go one after the other.
+      const int fin = fav_next_(games, current, [&](int i) { return locked(i) && games[i].final_new; });
+      if (locked(current) && (fav_final_first(games[current], now) || (fin < 0 && now - shown_since < r.rotate_s)))
+        c.index = current;
+      else
+        c.index = fin >= 0 ? fin : fav_next_(games, current, locked);
     }
     return c;
   }

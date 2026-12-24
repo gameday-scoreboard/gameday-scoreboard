@@ -2761,6 +2761,199 @@ static void test_favorites() {
   CHECK(c.locked);
 }
 
+// A favorite's game that ends while the other favorite's game has the board.
+// The board is walked a second at a time, as start_fav_job_ does: each time a
+// game takes it, a final that waited counts from then (fav_final_up_).
+struct FinalWalk {
+  std::vector<FavGame> games;
+  FavRules rules;
+  int at{0};
+  int64_t since{0};
+  int pinned{-1};
+  // Seconds each game had the board from `from` to `to`, and the first of them.
+  std::vector<int64_t> secs, first;
+  void ends(int i, int64_t now) {
+    games[i].state = GameState::POST;
+    games[i].final_epoch = now;
+    games[i].final_new = i != at;
+    if (i == at)
+      since = now;
+  }
+  void run(int64_t from, int64_t to) {
+    secs.assign(games.size(), 0);
+    first.assign(games.size(), 0);
+    for (int64_t t = from; t < to; t++) {
+      FavChoice c = pick_favorite(games, t, rules, at, since, pinned);
+      if (c.index != at) {
+        at = c.index;
+        since = t;
+        if (games[at].final_new) {
+          games[at].final_new = false;
+          games[at].final_epoch = t;
+        }
+      }
+      if (first[at] == 0)
+        first[at] = t;
+      secs[at]++;
+    }
+  }
+};
+
+// Stick, with nothing reading the other favorites' games: a game that ended
+// hours before it is read again gives the board to the one still going.
+static void test_fav_final_late() {
+  const int64_t T = 1786060800;
+  FavRules r;
+  r.alternate = false;
+  for (int64_t release : {30, 120, 1800, 3600}) {
+    r.release_s = release;
+    // Last read at its start, found over 3 h 31 min later.
+    std::vector<FavGame> games = {fav(GameState::POST, T - 12000), fav(GameState::POST, T - 14000),
+                                  fav(GameState::IN, T - 3600)};
+    games[0].final_epoch = T - release;  // the top favorite's, just released
+    games[1].final_epoch = fav_final_epoch(T, T - 12660, false);
+    CHECK_EQ(pick_favorite(games, T, r, 0, T - 10000, -1).index, 2);
+    CHECK_EQ(pick_favorite(games, T, r, 1, T - 2, -1).index, 2);
+    // Read 30 seconds before: it has just ended, and gets its whole time.
+    games[1].final_epoch = fav_final_epoch(T, T - 30, false);
+    CHECK_EQ(pick_favorite(games, T, r, 1, T - 2, -1).index, 1);
+    CHECK_EQ(pick_favorite(games, T + release - 1, r, 1, T - 2, -1).index, 1);
+    CHECK_EQ(pick_favorite(games, T + release, r, 1, T - 2, -1).index, 2);
+  }
+  CHECK_EQ(fav_final_epoch(T, T - 300, false), T);        // five minutes is still just over
+  CHECK_EQ(fav_final_epoch(T, T - 301, false), T - 301);  // past them, from the last read
+  CHECK_EQ(fav_final_epoch(T, T - 3600, true), T);        // on the board through an outage, or picked with the remote
+  CHECK_EQ(fav_final_epoch(T, 0, false), T);              // never read: now, as before
+}
+
+static void test_fav_final_off_board() {
+  const int64_t T = 1786060800;
+  auto start = [&](bool alternate) {
+    FinalWalk w;
+    w.games = {fav(GameState::IN, T - 9000), fav(GameState::IN, T - 8000)};
+    w.rules.alternate = alternate;
+    w.rules.rotate_s = 60;
+    w.rules.release_s = 30;
+    w.since = T;
+    return w;
+  };
+  // Alternate: wherever in the other game's minute it ends, the final has the
+  // board at once, for the whole of After the final, then the live game is back.
+  for (int sec = 0; sec < 60; sec++) {
+    FinalWalk w = start(true);
+    w.ends(1, T + sec);
+    w.run(T + sec, T + sec + 300);
+    CHECK_EQ(w.first[1], T + sec);
+    CHECK_EQ(w.secs[1], 30);
+    CHECK_EQ(w.at, 0);
+  }
+  // A long After the final: they take turns, and the final is not on the
+  // board after its time, counted from when it took it.
+  {
+    FinalWalk w = start(true);
+    w.rules.release_s = 600;
+    w.ends(1, T + 40);
+    w.run(T + 40, T + 40 + 600);
+    CHECK_EQ(w.first[1], T + 40);
+    CHECK_EQ(w.secs[1], 300);
+    w.run(T + 40 + 600, T + 40 + 900);
+    CHECK_EQ(w.secs[1], 0);
+  }
+  // The board's own game ends in the last second of its turn: the final still
+  // has its time.
+  {
+    FinalWalk w = start(true);
+    w.ends(0, T + 59);
+    w.run(T + 59, T + 59 + 300);
+    CHECK_EQ(w.secs[0], 30);
+    CHECK_EQ(w.at, 1);
+  }
+  // Switch every 5 seconds: its win screen (10 s) isn't cut off.
+  {
+    FinalWalk w = start(true);
+    w.rules.rotate_s = 5;
+    w.ends(1, T + 3);
+    w.run(T + 3, T + 3 + 15);
+    CHECK_EQ(w.secs[1], 15);
+  }
+  // Two finals together: one, then the other.
+  {
+    FinalWalk w = start(true);
+    w.games.push_back(fav(GameState::IN, T - 7000));
+    w.ends(1, T + 20);
+    w.ends(2, T + 20);
+    w.run(T + 20, T + 20 + 300);
+    CHECK_EQ(w.first[1], T + 20);
+    CHECK_EQ(w.first[2], T + 20 + 15);
+    CHECK(w.secs[1] >= 15 && w.secs[2] >= 15);
+    CHECK_EQ(w.at, 0);
+  }
+  // The board's own game ends at the end of its turn, the other a second
+  // later: the first win still plays out, then the second has its turn.
+  {
+    FinalWalk w = start(true);
+    w.ends(0, T + 58);
+    w.run(T + 58, T + 59);
+    w.ends(1, T + 59);
+    w.run(T + 59, T + 59 + 60);
+    CHECK_EQ(w.first[1], T + 58 + 15);
+    CHECK(w.secs[1] >= 30);
+  }
+  // Stick with the higher team keeps the higher team's game, and drops the
+  // other's final after five minutes: old news then.
+  {
+    FinalWalk w = start(false);
+    w.ends(1, T + 10);
+    w.run(T + 10, T + 10 + 299);
+    CHECK_EQ(w.secs[1], 0);
+    CHECK(fav_locked(w.games[1], T + 10 + 299, w.rules));
+    CHECK(!fav_locked(w.games[1], T + 10 + 300, w.rules));
+    CHECK(fav_final_over(w.games[1].final_epoch, true, T + 10 + 300, 30));
+  }
+  // A long After the final counts from the end of the game: once the wait is
+  // over, a live game gets the board when that time is up, not later.
+  {
+    FinalWalk w = start(false);
+    w.rules.release_s = 1800;
+    w.games.push_back(fav(GameState::IN, T - 7000));
+    w.ends(1, T);
+    w.run(T, T + 300);
+    CHECK_EQ(w.at, 0);
+    w.games[1].final_new = false;  // the component's, at kFinalWaitS
+    w.ends(0, T + 300);
+    w.run(T + 300, T + 3600);
+    CHECK_EQ(w.first[2], T + 300 + 1800);
+  }
+  // The higher team's game ends within those five minutes: both finals get
+  // their time.
+  {
+    FinalWalk w = start(false);
+    w.ends(1, T + 10);
+    w.run(T + 10, T + 100);
+    w.ends(0, T + 100);
+    w.run(T + 100, T + 160);
+    CHECK_EQ(w.secs[0], 30);
+    CHECK_EQ(w.first[1], T + 130);
+    CHECK_EQ(w.secs[1], 30);
+  }
+  // A game picked with the remote stays up.
+  {
+    FinalWalk w = start(true);
+    w.pinned = 0;
+    w.ends(1, T + 10);
+    w.run(T + 10, T + 200);
+    CHECK_EQ(w.secs[1], 0);
+  }
+  // Only a final that waits, or that just came up, holds off Jump to the action.
+  FavGame g = fav(GameState::POST, T - 9000, T);
+  CHECK(fav_final_first(g, T + 14));
+  CHECK(!fav_final_first(g, T + 15));
+  g.final_new = true;
+  CHECK(fav_final_first(g, T + 60));
+  CHECK(!fav_final_first(fav(GameState::POST, T - 9000), T));  // fetched already final
+  CHECK(!fav_final_first(fav(GameState::IN, T - 9000), T));
+}
+
 // A schedule parsed from the team endpoint does not know its own league, so
 // the caller has to stamp it. Without the stamp a college favorite polls the
 // NFL scoreboard and never finds its game.
@@ -14389,6 +14582,8 @@ int main() {
   test_favorites();
   test_rival_favorites();
   test_fav_read_due();
+  test_fav_final_off_board();
+  test_fav_final_late();
   test_fav_action();
   test_take_over();
   test_followed_favorite();
