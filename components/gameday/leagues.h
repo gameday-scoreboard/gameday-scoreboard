@@ -127,6 +127,10 @@ inline constexpr LeagueInfo kLeagues[] = {
     // size of football's.
     LEAGUE_ROW(WCVB, "wcvb", "volleyball/womens-college-volleyball", "NCAAVB", "ncaa", Sport::VOLLEYBALL, true, true, 30,
                "women's college volleyball")
+    // Men's college volleyball, on the same board. Its season runs January
+    // to May, and a team's schedule is up to ~280 KB.
+    LEAGUE_ROW(MCVB, "mcvb", "volleyball/mens-college-volleyball", "NCAAMVB", "ncaa", Sport::VOLLEYBALL, true, true, 30,
+               "men's college volleyball")
     // Men's college hockey, on the NHL's board with college rules (Hockey,
     // espn_parse.h). A team's season schedule is ~285 KB, the size of
     // football's.

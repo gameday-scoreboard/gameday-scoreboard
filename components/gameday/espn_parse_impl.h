@@ -52,6 +52,10 @@ inline void short_code([[maybe_unused]] std::string &text) {
   else if (text.compare(0, 6, "VALLEY") == 0)
     text.replace(0, 6, "VAL");
 #endif
+#if LEAGUE_MCVB()
+  if (text == "MERCY")
+    text = "MRCY";
+#endif
 }
 
 // A score, "21" or 21, kept to 0..999. strtol, not atoi: a number past
@@ -1624,7 +1628,7 @@ template<typename TInput> bool parse_season(TInput &input, uint32_t our_team_id,
     const bool won = us["winner"] | false, lost = them["winner"] | false;
     const bool playoff = type == 3 || type_name.find("Playoff") != std::string::npos;
     const std::string headline = playoff ? detail::str_or_empty(comp["notes"][0]["headline"]) : std::string();
-    if (playoff && !starts_with(headline, kVolleyballTitle)) {
+    if (playoff && !volleyball_tourney(headline)) {
       // Soccer lists its results newest first: the latest by date.
       if (at >= last_post) {
         last_post = at;

@@ -91,6 +91,16 @@ static constexpr char kVolleyballTitle[] = "NCAA Women's Volleyball Championship
 
 inline bool starts_with(const std::string &s, const char *p) { return s.compare(0, strlen(p), p) == 0; }
 
+// A game of an NCAA volleyball tournament. The men's was "NC Men's Volleyball
+// Tournament - Final" on 5/11/2026.
+inline bool volleyball_tourney(const std::string &headline) {
+#if LEAGUE_MCVB()
+  if (starts_with(headline, "NC Men's Volleyball") || starts_with(headline, "NCAA Men's Volleyball"))
+    return true;
+#endif
+  return starts_with(headline, kVolleyballTitle);
+}
+
 // Does a game in the row's league count? season_type is ESPN's
 // events[].season.type (2 regular season, 3 postseason), headline its
 // competitions[0].notes[0].headline ("" for none).

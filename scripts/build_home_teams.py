@@ -65,9 +65,9 @@ def first(*keys):
 
 # The league a school's state is read from: basketball has the most schools and
 # fills in its venue most often.
-STATE_ORDER = first("mcbb", "wcbb", "wcvb", "ncaa", "mchk")
+STATE_ORDER = first("mcbb", "wcbb", "wcvb", "ncaa", "mchk", "mcvb")
 # The league a school's name and abbreviation are taken from.
-NAME_ORDER = first("mcbb", "ncaa", "wcvb", "mchk", "wcbb")
+NAME_ORDER = first("mcbb", "ncaa", "wcvb", "mchk", "wcbb", "mcvb")
 # leagues.h leaderboard_sport(): a golf tour ranks golfers and has no teams,
 # so it has no home team.
 LEADERBOARD_SPORTS = ("GOLF",)
@@ -82,7 +82,7 @@ STATES = {
     "MS": "Mississippi", "MO": "Missouri", "MT": "Montana", "NE": "Nebraska", "NV": "Nevada",
     "NH": "New Hampshire", "NJ": "New Jersey", "NM": "New Mexico", "NY": "New York",
     "NC": "North Carolina", "ND": "North Dakota", "OH": "Ohio", "OK": "Oklahoma", "OR": "Oregon",
-    "PA": "Pennsylvania", "RI": "Rhode Island", "SC": "South Carolina", "SD": "South Dakota",
+    "PA": "Pennsylvania", "PR": "Puerto Rico", "RI": "Rhode Island", "SC": "South Carolina", "SD": "South Dakota",
     "TN": "Tennessee", "TX": "Texas", "UT": "Utah", "VT": "Vermont", "VA": "Virginia",
     "WA": "Washington", "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming",
 }

@@ -220,7 +220,7 @@ std::string scan_url(League league, int64_t now_epoch, bool top25, uint32_t grou
 std::string dark_logo(const char *url) {
   if (url == nullptr)
     return "";
-#if LEAGUE_GLEAGUE()
+#if LEAGUE_GLEAGUE() || LEAGUE_MCVB()
   // ".../guid/<id>/logos/default.png", where ESPN keeps a few teams' logos.
   const char *guid = strstr(url, "/guid/");
   const char *file = guid != nullptr ? strstr(guid, "/default.png") : nullptr;
@@ -818,6 +818,10 @@ std::string short_game_name(const std::string &headline) {
   size_t n = sizeof(kPlayoffs) - 1;
   if (s.size() > n && s.compare(s.size() - n, n, kPlayoffs) == 0)
     s.resize(s.size() - n);
+#if LEAGUE_MCVB()
+  // The NCAA's: "NC" is National Collegiate, one title for every division.
+  replace_first(s, "NC Men's Volleyball Tournament", "NCAA Tournament");
+#endif
   for (const char *bowl : kBowls) {
     // "<bowl> Bowl" at the start or after a space: the first time it is there
     const size_t len = strlen(bowl);
