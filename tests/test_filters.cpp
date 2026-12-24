@@ -133,6 +133,13 @@ int main(int argc, char **argv) {
     JsonDocument got;
     f.second(got);
     seen.insert(f.first);
+#if LEAGUE_PWHL()
+    // With the PWHL on, a scan also keeps what tells its level finals (pwhl_level_final).
+    if (strncmp(f.first, "scan", 4) == 0) {
+      want[f.first]["events"][0]["uid"] = true;
+      want[f.first]["events"][0]["status"]["type"]["completed"] = true;
+    }
+#endif
     JsonVariantConst w = want[f.first];
     CHECK_MSG(w.is<JsonObjectConst>(), "\"%s\" isn't in fixtures/filters.json", f.first);
     // Compared as JSON: the same fields, in any order.
