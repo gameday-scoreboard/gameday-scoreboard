@@ -68,7 +68,7 @@ The panel can show two or four live games at once, your favorites first, with th
 - 🤼 When two of your favorites play each other, the teams keep their places on the board for the whole game, and each score and the final are celebrated once. They used to swap sides every **Switch every** and celebrate again
 - 📶 On a new panel's **Game Day** hotspot, **Save** now ends on the page with the big **Open my scoreboard** button, as it already did on a panel that was set up before
 - 🐢 On a very slow connection, a read from ESPN or for a card that can't finish in time stops and is tried again, where it could run on into the next read and restart the panel, mix two reads on the board, or stop every read for minutes
-- ⭐ On the device page, **Add a favorite** and **New playlist** wait until the page has read the panel's settings. On slow Wi-Fi, a tap before that could replace all your favorites or playlists with the new one
+- ⭐ On the device page, a tap on your favorites, playlists or Live games leagues changes only that one thing. It could undo what someone had just changed on another phone or, on slow Wi-Fi, replace the whole list with the new one
 - 🏷️ A panel nickname typed with two spaces in a row no longer freezes the device page. It is saved with one
 
 ## v2026.12.2

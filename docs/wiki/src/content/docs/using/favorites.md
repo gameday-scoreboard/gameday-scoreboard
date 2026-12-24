@@ -13,6 +13,8 @@ On the device page's Teams tab, tap **Add a favorite** under **Favorites**. The 
 
 Back under **Favorites**, each row has buttons to move the team up or down and to remove it. The Game Day app edits the same list.
 
+Two people can change favorites, playlists and the leagues of Live games on the device page at once. Each tap reads the panel's list first and changes only the one thing you tapped, so it doesn't undo what someone else just did. Only two taps at the same moment can still cross, and then the later one wins. If the page can't read the list, it says so and saves nothing.
+
 The order is the priority. Higher teams win when two games clash (unless you choose **Alternate**, below), and the first four are buttons 1 to 4 on a WiZmote remote. While a remote is paired, the page marks those four with their button number, like **remote button 1**.
 
 Then tap **Favorite teams** under the board to switch the panel to it. The list is kept when you switch to another mode and back.
