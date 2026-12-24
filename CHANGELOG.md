@@ -118,6 +118,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 🔐 The panel now knows the newest certificates behind ESPN's scores and logos, the forecast and its own updates. Without them, any of these could one day stop, and once updates stop, no update can fix the rest
 - 🏁 **F1**: a lapped car no longer shows one lap too many just after the leader starts a new lap, so a **+2L** never sits above a **+1L**
 - 🥊 **UFC**: a round ESPN still calls over while it's being fought shows live with its clock running, where the board showed **END R2** for the whole round
+- ⏰ In **Favorite teams**, a game with no start time yet, like game two of a doubleheader, takes the panel within 15 minutes of its start, and a game moved to an earlier time is seen within the hour. Either could be missed for up to six hours
 - 🥊 **UFC**: the round clock keeps counting down while ESPN repeats the same time, where it jumped back up and counted the same seconds again, about 7 times a round
 - 🥊 **UFC**: after a KO or a submission the board leaves the time out until ESPN posts the official one, a few minutes later, where it showed the time left on the round clock as the time the bout ended (**KO R1 4:04** for a 0:58 knockout)
 - ⏱️ On the device page, **After the final** shows a time set from the app or a backup that its list doesn't offer, like **4 min**, where the box was blank

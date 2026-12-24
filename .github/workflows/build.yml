@@ -115,7 +115,7 @@ jobs:
           set -euo pipefail
           LABELS=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '[.labels[].name] | join("|")')
           export LABELS
-          python3 scripts/pr_check.py branch-name promotion private-notes esphome-final showing \
+          python3 scripts/pr_check.py branch-name promotion private-notes esphome-final showing memory \
             --base HEAD^1 --base-name="$BASE_REF" --head-name="$HEAD_REF"
       - name: No private notes
         if: github.event_name != 'pull_request'
@@ -645,6 +645,7 @@ jobs:
           python3 scripts/beta_tests.py --selftest
           python3 scripts/restore_sync_lint.py --selftest
           python3 scripts/saved_size_lint.py --selftest
+          python3 scripts/memory_lint.py --selftest
           python3 scripts/sdkconfig_check.py --selftest
           python3 scripts/device_page_check.py --selftest
           python3 scripts/trusted_roots_check.py --selftest
@@ -691,6 +692,19 @@ jobs:
             tests/build/leak-*
             tests/build/oom-*
           if-no-files-found: ignore
+
+  sanitized-tests:
+    # The same tests under the address, undefined behavior and leak
+    # sanitizers, which stop on a read of freed memory or past the end of a
+    # list. Beside Parser tests, so a pull request doesn't wait longer.
+    name: Parser tests, memory checked
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: make -j"$(nproc)" --output-sync=line -C tests sanitize
 
   web-tests:
     # The device page (firmware/web/bundle.js) in Chromium against

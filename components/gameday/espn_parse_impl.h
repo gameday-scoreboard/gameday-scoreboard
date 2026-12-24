@@ -13,6 +13,7 @@
 
 #include "badge.h"
 #include "best_game.h"
+#include "json_filter.h"
 #include "message.h"
 #include "news.h"
 #include "score_strip.h"
@@ -68,62 +69,44 @@ inline bool time_tbd(JsonObjectConst comp) {
 // every league polls its game on its own (fetch_game_), so a whole day's
 // scoreboard, up to 750 KB for college football, leaves them out.
 inline void fill_event_filter(JsonObject ev, bool board_extras = true) {
-  ev["id"] = true;
-  ev["date"] = true;
-  ev["status"]["displayClock"] = true;
-  ev["status"]["period"] = true;
-  ev["status"]["type"]["state"] = true;
-  ev["status"]["type"]["completed"] = true;
-  ev["status"]["type"]["shortDetail"] = true;
-  JsonObject comp = ev["competitions"].add<JsonObject>();
-  comp["timeValid"] = true;
-  comp["neutralSite"] = true;
-  comp["situation"]["lastPlay"]["id"] = true;
-  comp["situation"]["lastPlay"]["text"] = true;
-  comp["situation"]["lastPlay"]["scoreValue"] = true;
-  comp["situation"]["lastPlay"]["drive"]["description"] = true;
-  comp["situation"]["lastPlay"]["probability"]["homeWinPercentage"] = true;
-  comp["situation"]["lastPlay"]["probability"]["awayWinPercentage"] = true;
-  comp["situation"]["downDistanceText"] = true;
-  comp["situation"]["shortDownDistanceText"] = true;
-  comp["situation"]["isRedZone"] = true;
-  comp["situation"]["possession"] = true;
-  comp["situation"]["yardLine"] = true;
-  comp["situation"]["down"] = true;
-  comp["situation"]["distance"] = true;
-  comp["situation"]["homeTimeouts"] = true;
-  comp["situation"]["awayTimeouts"] = true;
-  JsonObject c = comp["competitors"].add<JsonObject>();
-  c["id"] = true;
-  c["homeAway"] = true;
-  c["score"] = true;
-  c["winner"] = true;
-  c["records"].add<JsonObject>()["summary"] = true;
-  c["curatedRank"]["current"] = true;
-  c["team"]["abbreviation"] = true;
-  c["team"]["color"] = true;
-  c["team"]["logo"] = true;
-  comp["odds"].add<JsonObject>()["details"] = true;
-  comp["odds"][0]["overUnder"] = true;
-  comp["broadcasts"].add<JsonObject>()["names"] = true;
-  comp["venue"]["fullName"] = true;
-  comp["notes"].add<JsonObject>()["headline"] = true;
+  keep(ev, {"id", "date"});
+  JsonObject st = keep_in(ev, "status");
+  keep(st, {"displayClock", "period"});
+  keep(keep_in(st, "type"), {"state", "completed", "shortDetail"});
+  JsonObject comp = keep_each(ev, "competitions");
+  keep(comp, {"timeValid", "neutralSite"});
+  JsonObject sit = keep_in(comp, "situation");
+  JsonObject last = keep_in(sit, "lastPlay");
+  keep(last, {"id", "text", "scoreValue"});
+  keep(keep_in(last, "drive"), {"description"});
+  keep(keep_in(last, "probability"), {"homeWinPercentage", "awayWinPercentage"});
+  keep(sit, {"downDistanceText", "shortDownDistanceText", "isRedZone", "possession", "yardLine", "down", "distance",
+             "homeTimeouts", "awayTimeouts"});
+  JsonObject c = keep_each(comp, "competitors");
+  keep(c, {"id", "homeAway", "score", "winner"});
+  keep(keep_each(c, "records"), {"summary"});
+  keep(keep_in(c, "curatedRank"), {"current"});
+  JsonObject team = keep_in(c, "team");
+  keep(team, {"abbreviation", "color", "logo"});
+  keep(keep_each(comp, "odds"), {"details", "overUnder"});
+  keep(keep_each(comp, "broadcasts"), {"names"});
+  JsonObject venue = keep_in(comp, "venue");
+  keep(venue, {"fullName"});
+  keep(keep_each(comp, "notes"), {"headline"});
   if (!board_extras)
     return;
-  comp["situation"]["lastPlay"]["type"]["text"] = true;
-  comp["situation"]["lastPlay"]["statYardage"] = true;
-  comp["situation"]["lastPlay"]["team"]["id"] = true;
-  comp["situation"]["lastPlay"]["athletesInvolved"][0]["shortName"] = true;
-  c["linescores"][0]["value"] = true;
+  keep(keep_in(last, "type"), {"text"});
+  keep(last, {"statYardage"});
+  keep(keep_in(last, "team"), {"id"});
+  keep(keep_each(last, "athletesInvolved"), {"shortName"});
+  keep(keep_each(c, "linescores"), {"value"});
   // The second color, for the letters of a side with no logo (badge.h).
-  c["team"]["alternateColor"] = true;
-  comp["headlines"][0]["shortLinkText"] = true;
-  ev["season"]["type"] = true;
-  ev["week"]["number"] = true;
-  ev["weather"]["temperature"] = true;
-  ev["weather"]["displayValue"] = true;
-  ev["weather"]["conditionId"] = true;
-  comp["venue"]["indoor"] = true;
+  keep(team, {"alternateColor"});
+  keep(keep_each(comp, "headlines"), {"shortLinkText"});
+  keep(keep_in(ev, "season"), {"type"});
+  keep(keep_in(ev, "week"), {"number"});
+  keep(keep_in(ev, "weather"), {"temperature", "displayValue", "conditionId"});
+  keep(venue, {"indoor"});
 }
 
 // The venue's city, for a forecast of the panel's own (weather.h). Only in
