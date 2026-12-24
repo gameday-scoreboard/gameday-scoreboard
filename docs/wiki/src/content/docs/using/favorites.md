@@ -39,9 +39,11 @@ A favorite's game takes the panel, or locks on, from a set time before kickoff u
 
 | Setting | What it does | Starts at |
 | --- | --- | --- |
-| **Take over** | How many minutes before kickoff the game takes the panel, 5 to 120. A game with no kickoff time yet locks on once it starts. | 15 minutes |
+| **Take over** | How many minutes before kickoff the game takes the panel, 5 to 120. On the day of a game with no kickoff time yet, the panel looks every 15 minutes, so that game takes over within 15 minutes of its start. | 15 minutes |
 | **After the final** | How long the final stays up before the cards come back, 30 seconds to 60 minutes. | 30 seconds |
 | **Two games at once** | **Stick with the higher team** shows the favorite higher in your list. **Alternate** switches between the games every **Switch every**, from 5 seconds to 30 minutes. | Alternate on a new panel |
+
+With **Stick with the higher team**, a start held up by weather doesn't keep the panel on a countdown: 15 minutes past the set time, another favorite's game that's on takes over until the delayed one starts. If ESPN posts a new start time, the delayed game takes the panel back its **Take over** minutes before that.
 
 The time for **Alternate** is the same setting as **Switch every** in Live games, so changing one changes the other.
 
@@ -66,23 +68,19 @@ A playlist is a group of your favorites with a name, like your football teams or
 
 ### Sports in a playlist
 
-Under each playlist's teams, **Sports** lists every league the panel follows: NFL, College football, MLB, MLS, Premier League, NWSL, NBA, WNBA, Men's college basketball, Women's college basketball, NHL, Men's college hockey and Women's college volleyball. Tap one to put it in the playlist, and tap it again to take it out. A playlist can hold sports, teams or both, and needs no favorites to hold only sports.
+Under each playlist's teams, **Sports** shows the leagues in it: tap one to take it out. **More leagues** under them opens the list of sports: tap a sport to see its leagues, and a league to put it in the playlist or take it out. The leagues are NFL, College football, MLB, MLS, Premier League, NWSL, NBA, WNBA, Men's college basketball, Women's college basketball, NHL, Men's college hockey and Women's college volleyball. A playlist can hold sports, teams or both, and needs no favorites to hold only sports.
 
 A playlist with a sport in it plays like Live games over its sports:
 
 - The panel shows the live games in those leagues, with your **Live games** settings for switching between them and picking the best game. Your own Live games leagues stay as they are.
-- The playlist's teams take over while their game is on, even a team whose sport isn't in the playlist. A playlist of NFL, the Cowboys and the Mavericks shows NFL games, and the Mavericks game while it's on, but no other NBA game. This works whether **Take over** is on or off, and only the playlist's teams take over.
+- The playlist's teams take over while their game is on, even a team whose sport isn't in the playlist. A playlist of NFL, the Cowboys and the Mavericks shows NFL games, and the Mavericks game while it's on, but no other NBA game. This works whether **Favorites take over** is on or off, and only the playlist's teams take over.
 - With nothing live, it shows what Live games shows then: the playlist's first team's next game, or recent finals in its sports when it has no teams.
 - **Only this list's games** and **Only today's games** don't apply to live games, so they're hidden for a playlist with a sport in it.
 - The bar on the Home tab says what it plays, like **Playing your Sunday playlist: live NFL games, and its teams while they play**.
 
 Its schedule, color, icon and remote button work as with any playlist, and a settings backup carries its sports. A playlist of teams only plays exactly as before.
 
-The Game Day app on iPhone shows a playlist's sports under its teams and lets you change them.
-
-:::note[Coming in the next app update]
-The Android app shows a playlist's sports and lets you change them too.
-:::
+The Game Day app shows a playlist's sports under its teams and lets you change them.
 
 ### A row for each sport
 
@@ -110,11 +108,7 @@ While a tournament is on, **Playing** has a **Tournaments** group with a row for
 - When the row's time is over, at the end of its dates or two days after the title game is final, a panel playing it says so ("Bowl season is over") and goes back to **All favorites** by itself, after a restart too. A panel you've moved to another mode, or to a remote button, stays where it is.
 - You don't make or edit these rows, and they aren't on the remote's buttons. Home Assistant's Playlist select lists the ones on offer by name; see [Home Assistant](/using/home-assistant/).
 
-The Game Day app on iPhone shows the tournament rows in **Playing**.
-
-:::note[Coming in the next app update]
-The Android app shows the tournament rows in **Playing** too. Until then, pick one on the device page.
-:::
+The Game Day app shows the tournament rows in **Playing** too.
 
 While a playlist plays, the cards between games are its teams only, with the same rules as above. A favorite outside the playlist still takes the panel near its kickoff, so a playlist never makes you miss a game. The Up next list dims the favorites outside it.
 
