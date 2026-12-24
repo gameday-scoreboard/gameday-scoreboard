@@ -98,9 +98,9 @@ static void test_races() {
   CHECK_EQ(f1_next_session(w, utc("2026-12-23T18:00Z")), 1);
   CHECK_EQ(w.s[1].start, utc("2027-03-07T17:00Z"));
   CHECK(f1_timed(w.s[1]));
-  // Rained out, it is looked for until Tuesday
-  CHECK_EQ(f1_watch_every(w, utc("2027-03-09T16:50Z")), kF1WeekendMs);
-  CHECK_EQ(f1_watch_every(w, utc("2027-03-09T17:00Z")), kF1WatchMaxMs);
+  // Rained out, it is looked for until Thursday
+  CHECK_EQ(f1_watch_every(w, utc("2027-03-11T16:50Z")), kF1WeekendMs);
+  CHECK_EQ(f1_watch_every(w, utc("2027-03-11T17:00Z")), kF1WatchMaxMs);
 
   // Two races in two days on one track
   std::string doc = slurp("fixtures/indycar/races_milwaukee_2026.json");
