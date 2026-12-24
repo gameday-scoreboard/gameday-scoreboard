@@ -17,6 +17,7 @@ Build from the YAML when your board has its own pins, when you want to change so
 | `firmware/gameday-common.yaml` | Everything else: version, update feed, Wi-Fi, the panel size, the pages and settings. Don't build it directly. |
 | `firmware/pages/` | The pages drawn on the panel. The scoreboard is `gameday-live.yaml`. |
 | `firmware/web/` | The device page. |
+| `firmware/certs/` | Two newer certificates the panel trusts on top of ESP-IDF's list, so it can keep reading scores and updates. |
 | `components/` | The firmware's own ESPHome components. |
 | `tests/` | Host tests for the parser and game logic, and browser tests for the device page. |
 

@@ -64,6 +64,16 @@ inline uint32_t fav_stamp_after_drop(uint32_t stamp, bool stamped_by_dropped_rea
   return stamped_by_dropped_read ? 0 : stamp;
 }
 
+// The stamp after a favorite's refresh failed, its team read or the read of
+// the game that named. One with no game of its own (missing) is due after
+// fav_read_due's retry already. One with its game would wait the whole
+// refresh_ms, so its stamp moves back to make it due retry_ms after `now`: an
+// outage doesn't use up the read.
+inline uint32_t fav_stamp_after_fail(uint32_t stamp, bool missing, uint32_t now, uint32_t retry_ms,
+                                     uint32_t refresh_ms) {
+  return missing ? stamp : now - (refresh_ms - retry_ms);
+}
+
 // After a favorite's game poll failed: read its team again now? As
 // reread_team_after_poll (poll_timing.h), once per game (again). A game under
 // way takes two failed polls in a row (fails, this one included): a single
