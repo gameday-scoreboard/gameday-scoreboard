@@ -82,6 +82,9 @@ inline const char *tv_score_word(Sport sport, int points) {
       return "basket";
     case Sport::HOCKEY:
     case Sport::SOCCER:
+#if SPORT_LACROSSE()
+    case Sport::LACROSSE:
+#endif
       return "goal";
     default:
       return "score";

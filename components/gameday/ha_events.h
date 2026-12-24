@@ -90,6 +90,10 @@ inline const char *ha_sport(Sport s) {
       return "volleyball";
     case Sport::GOLF:
       return "golf";
+#if SPORT_LACROSSE()
+    case Sport::LACROSSE:
+      return "lacrosse";
+#endif
     default:
       return "football";
   }
@@ -105,6 +109,9 @@ inline const char *ha_play(const GameSnapshot &cur, int points) {
       return baseball_home_run(cur) ? "home_run" : "run";
     case Sport::HOCKEY:
     case Sport::SOCCER:
+#if SPORT_LACROSSE()
+    case Sport::LACROSSE:
+#endif
       return "goal";
     case Sport::BASKETBALL:
       return "score";

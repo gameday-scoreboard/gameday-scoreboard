@@ -1523,6 +1523,22 @@ inline constexpr Team kTeams[] = {
     {League::MCHK, 275, "WIS", "Wisconsin Badgers", 0},
     {League::MCHK, 43, "YALE", "Yale Bulldogs", 0},
 #endif
+#if LEAGUE_NLL()
+    {League::NLL, 125429, "BUF", "Buffalo Bandits", 0},
+    {League::NLL, 125423, "CGY", "Calgary Roughnecks", 0},
+    {League::NLL, 125422, "COL", "Colorado Mammoth", 0},
+    {League::NLL, 125425, "GA", "Georgia Swarm", 0},
+    {League::NLL, 125426, "HFX", "Halifax Thunderbirds", 0},
+    {League::NLL, 127110, "LV", "Las Vegas Desert Dogs", 0},
+    {League::NLL, 125424, "OSH", "Oshawa FireWolves", 0},
+    {League::NLL, 130222, "OTT", "Ottawa Black Bears", 0},
+    {League::NLL, 125430, "PHI", "Philadelphia Wings", 0},
+    {League::NLL, 125428, "ROC", "Rochester Knighthawks", 0},
+    {League::NLL, 125435, "SD", "San Diego Seals", 0},
+    {League::NLL, 125431, "SAS", "Saskatchewan Rush", 0},
+    {League::NLL, 125433, "TOR", "Toronto Rock", 0},
+    {League::NLL, 125432, "VAN", "Vancouver Warriors", 0},
+#endif
 };
 
 inline constexpr size_t kTeamCount = sizeof(kTeams) / sizeof(kTeams[0]);

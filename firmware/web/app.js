@@ -79,6 +79,7 @@ const homeColleges = (state) => {
     nhl: { prefix: "NHL", tab: "NHL", name: "NHL", path: "hockey/nhl", logo: "nhl", byId: false, scan: "", months: [10, 11, 12, 1, 2, 3, 4, 5, 6] },
     wcvb: { prefix: "NCAAVB", tab: "NCAAVB", name: "Women's college volleyball", path: "volleyball/womens-college-volleyball", logo: "ncaa", byId: true, scan: "", months: [8, 9, 10, 11, 12] },
     mchk: { prefix: "NCAAH", tab: "NCAAH", name: "Men's college hockey", path: "hockey/mens-college-hockey", logo: "ncaa", byId: true, scan: "", months: [10, 11, 12, 1, 2, 3, 4] },
+    nll: { prefix: "NLL", tab: "NLL", name: "NLL", path: "lacrosse/nll", logo: "nll", byId: true, scan: "", months: [11, 12, 1, 2, 3, 4, 5] },
     // Golf has no teams: a favorite is a golfer, by ESPN athlete id. The
     // picker searches golfers by name instead of showing team tiles, and the
     // On now list skips these leagues: a tournament is not a game.

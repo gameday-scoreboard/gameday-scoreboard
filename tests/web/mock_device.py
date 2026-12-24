@@ -167,10 +167,11 @@ NO_TEAM_LEAGUES = [lg.lower() for lg in re.findall(r"League::(\w+)", re.search(
 LB_NAMES = {"pga": "PGA Tour", "lpga": "LPGA", "eur": "DP World Tour"}
 LB_LEAGUES = [{"key": lg, "name": LB_NAMES.get(lg, lg.upper()), "sport": LEAGUE_SPORT[lg]}
               for lg in LEAGUES if LEAGUE_SPORT[lg] in LEADERBOARD_SPORTS]
-# leagues.h kSportKeys: the sport rows' words, in Sport order.
-SPORT_KEYS = tuple(re.findall(r'"(\w+)"', re.search(r"kSportKeys\[kSportCount\] = \{(.*?)\};",
-                                                    (REPO / "components/gameday/leagues.h").read_text(encoding="utf-8"),
-                                                    re.S).group(1)))
+# leagues.h kSportKeys: the sport rows' words, in Sport order. Lacrosse is a sport only with one of its leagues on.
+SPORT_KEYS = tuple(k for k in re.findall(r'"(\w+)"', re.search(r"kSportKeys\[kSportCount\] = \{(.*?)\};",
+                                                              (REPO / "components/gameday/leagues.h").read_text(encoding="utf-8"),
+                                                              re.S).group(1))
+                   if k != "lacrosse" or k in LEAGUE_SPORT.values())
 # tourney.h kTourneys: every tournament row's key, offered now or not.
 TOURNEY_KEYS = tuple(re.findall(r'^\s*\{"(\w+)",', re.search(
     r"kTourneys\[kTourneyCount\] = \{(.*?)\n\};",

@@ -242,13 +242,17 @@ inline uint32_t alternate_flip_in_ms(const FavRules &r, bool pinned_locked, bool
 constexpr int64_t kActionHoldS = 60;
 // How far behind a side can be for the last two minutes to count, in
 // points: one score in football, two possessions in basketball, a goal in
-// hockey and soccer.
+// hockey and soccer, two in lacrosse, which has four times as many.
 inline int action_margin(Sport sport) {
   switch (sport) {
     case Sport::FOOTBALL:
       return 8;
     case Sport::BASKETBALL:
       return 6;
+#if SPORT_LACROSSE()
+    case Sport::LACROSSE:
+      return 2;
+#endif
     default:
       return 1;
   }
@@ -358,6 +362,11 @@ inline std::string fav_score_banner(const GameSnapshot &prev, const GameSnapshot
     case Sport::VOLLEYBALL:
       word = "SET";
       break;
+#if SPORT_LACROSSE()
+    case Sport::LACROSSE:
+      word = "GOAL";
+      break;
+#endif
     case Sport::BASKETBALL:
       break;
   }

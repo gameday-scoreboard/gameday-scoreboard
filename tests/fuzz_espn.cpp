@@ -163,6 +163,19 @@ size_t render(const GameSnapshot &prev, const GameSnapshot &g, int64_t now) {
     n += basketball_series(g).size();
   n += volleyball_sets(g).size() + (size_t) board_team_score(g) + (size_t) board_opp_score(g);
   n += volleyball_match_point(g) ? 1 : 0;
+#if SPORT_LACROSSE()
+  {
+    char forms[3][41];
+    lacrosse_row_forms(g, forms);
+    n += strlen(forms[0]) + strlen(forms[1]) + strlen(forms[2]);
+    const LacrosseQuarters q = lacrosse_quarters(g);
+    uint16_t px[kLacrosseGridW * kLacrosseGridH];
+    if (lacrosse_grid_fits(q)) {
+      lacrosse_grid_draw(px, q, 0xF800, 0x001F);
+      n += px[0];
+    }
+  }
+#endif
   // The halftime and final boards: the line score at both widths, and the
   // scoring log from the two reads.
   for (int width : {64, 128, 256}) {
@@ -217,7 +230,11 @@ size_t recap(FinalList finals, PendingList pending, int64_t next_kickoff, int64_
 }
 
 const Sport kSports[] = {Sport::FOOTBALL, Sport::BASEBALL,   Sport::BASKETBALL,
-                         Sport::HOCKEY,   Sport::SOCCER,     Sport::VOLLEYBALL};
+                         Sport::HOCKEY,   Sport::SOCCER,     Sport::VOLLEYBALL,
+#if SPORT_LACROSSE()
+                         Sport::LACROSSE,
+#endif
+};
 
 // parse_golf as it read the whole document through one filter before it
 // streamed, kept here to check the streaming read against. It has the

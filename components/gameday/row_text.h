@@ -31,6 +31,7 @@
 
 #include "espn_parse.h"
 #include "game_leaders.h"
+#include "lacrosse.h"
 #include "panel_text.h"
 
 namespace espn {
@@ -283,6 +284,16 @@ inline void add_down(RowLines &r, const GameSnapshot &g, uint32_t rgb) {
 // game on and not at halftime (gameday.cpp emit_).
 inline void fill_row_lines(RowLines &r, const GameSnapshot &g, const RowOptions &o, bool playing) {
   r.n = 0;
+#if SPORT_LACROSSE()
+  // The goals by quarter stay up at halftime and after the final.
+  if (g.sport == Sport::LACROSSE) {
+    char forms[3][41];
+    lacrosse_row_forms(g, forms);
+    if (RowLine *l = r.put(forms[0], forms[1], forms[2], 4))
+      l->rgb = 0xAAAAAA;
+    return;
+  }
+#endif
   if (!g.valid || g.state != GameState::IN)
     return;
   const uint32_t white = 0xFFFFFF;

@@ -200,6 +200,12 @@ inline CelebPlan decide_celebration(const GameSnapshot &prev, const GameSnapshot
       p.kind = CelebKind::WAVE;
       p.duration_ms = kCelebWaveMs;
       return p;
+#if SPORT_LACROSSE()
+    case Sport::LACROSSE:
+      p.kind = CelebKind::LAX_GOAL;
+      p.duration_ms = kCelebLaxGoalMs;
+      return p;
+#endif
     case Sport::BASKETBALL:
     default:
       // Nothing but the win splashes here; a stray text gets the flash.
@@ -354,6 +360,11 @@ inline CelebTextPlace celeb_text_place(CelebKind kind, int w, int h, int font = 
       case CelebKind::THREE:
         t.y = h - block - 14;  // the ball flies over it to the hoop
         break;
+#if SPORT_LACROSSE()
+      case CelebKind::LAX_GOAL:
+        t.y = (h * 5 / 16 - block) / 2;  // over the goal
+        break;
+#endif
       default:
         if (celeb_is_art(kind))
           t.y = h + 4;  // the art draws its own title; the words sit off the board
@@ -380,6 +391,11 @@ inline CelebTextPlace celeb_text_place(CelebKind kind, int w, int h, int font = 
     case CelebKind::THREE:
       t.y = h - lh - (wide ? 14 : 10);  // the ball flies over it to the hoop
       break;
+#if SPORT_LACROSSE()
+    case CelebKind::LAX_GOAL:
+      t.y = wide ? 2 : 5;  // over the goal
+      break;
+#endif
     default:
       if (celeb_is_art(kind)) {
         t.y = h + 4;  // the art draws its own title; the words sit off the board

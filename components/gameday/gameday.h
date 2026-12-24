@@ -847,6 +847,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // display width_px wide (line_score.h); font 0 the rest of the time. Read by
   // gd_update in firmware/pages/gameday-live.yaml.
   ::espn::LineScoreText line_score(int width_px) const { return ::espn::line_score_text(this->game_, width_px); }
+  // Lacrosse's goals by quarter on a single panel, drawn on the field strip's
+  // canvas (lacrosse_board.cpp). For gd_update in firmware/pages/gameday-live.yaml.
+#if SPORT_LACROSSE()
+  void lacrosse_grid(lv_obj_t *canvas);
+#else
+  void lacrosse_grid(lv_obj_t *) {}
+#endif
   // The board game's field strip for a strip width_px wide (game_viz.h),
   // valid only while football is on. Read by gd_update in
   // firmware/pages/gameday-live.yaml.

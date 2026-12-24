@@ -82,3 +82,17 @@ Manchester | England | GB | 53.48 | -2.24 | epl:MAN epl:MNC
 Newcastle | England | GB | 54.98 | -1.61 | epl:NEW
 Nottingham | England | GB | 52.95 | -1.15 | epl:NFO
 Sunderland | England | GB | 54.91 | -1.38 | epl:SUN
+
+# Box lacrosse. Rochester's fans have Buffalo's other teams too.
+Halifax | NS | CA | 44.65 | -63.58 | nll:HFX
+Saskatoon | SK | CA | 52.13 | -106.67 | nll:SAS
+Buffalo | nll:BUF nll:ROC
+Toronto | nll:TOR nll:OSH
+Atlanta | nll:GA
+Calgary | nll:CGY
+Denver | nll:COL
+Las Vegas | nll:LV
+Ottawa | nll:OTT
+Philadelphia | nll:PHI
+San Diego | nll:SD
+Vancouver | nll:VAN

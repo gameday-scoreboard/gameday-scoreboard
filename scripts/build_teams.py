@@ -75,6 +75,7 @@ MIN_TEAMS = {
     "NHL": 32,
     "WCVB": 340,
     "MCHK": 60,
+    "NLL": 14,
 }
 
 
