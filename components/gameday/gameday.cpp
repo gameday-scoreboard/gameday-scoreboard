@@ -1426,7 +1426,7 @@ void GamedayComponent::select_playlist(const std::string &option) {
       return;
     }
   for (uint8_t n = 1; n <= this->prefs9_.count; n++)
-    if (this->list_name_(n) == option) {
+    if (::espn::list_is_option(this->list_name_(n), option)) {
       this->set_active_list_(n, false);
       return;
     }
@@ -1464,7 +1464,7 @@ void GamedayComponent::publish_playlist_select_() {
     }
   size_t first_list = this->playlist_options_.size();
   for (uint8_t n = 1; n <= this->prefs9_.count; n++)
-    this->playlist_options_.push_back(this->list_name_(n));
+    this->playlist_options_.push_back(::espn::list_option_name(this->list_name_(n), rows, trows));
   if (playing == 0 && this->prefs9_.active != 0)
     current = first_list + this->prefs9_.active - 1;
   FixedVector<const char *> options;

@@ -96,6 +96,7 @@
 #include "recap.h"
 #include "records.h"
 #include "regulatory.h"
+#include "remote_mac.h"
 #include "score_log.h"
 #include "game_viz.h"
 #include "poll_timing.h"
