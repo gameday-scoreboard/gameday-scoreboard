@@ -2840,12 +2840,19 @@ static void test_late_starts() {
   const uint32_t three_hours = 3 * 60 * 60 * 1000;
   const int64_t nine_pm = parse_iso8601_z("2027-01-17T03:00Z");
   const uint32_t two_min = 2 * 60 * 1000;
-  CHECK_EQ(wait_for_late_starts(League::MCBB, nine_pm, 0, two_min, three_hours), (uint32_t) 60 * 60 * 1000 + 1000);
-  CHECK_EQ(wait_for_late_starts(League::MCBB, nine_pm, 0, two_min, two_min), two_min);
-  CHECK_EQ(wait_for_late_starts(League::NBA, nine_pm, 0, two_min, three_hours), three_hours);
-  CHECK_EQ(wait_for_late_starts(League::MCBB, parse_iso8601_z("2027-01-17T04:00Z"), 0, two_min, three_hours),
+  CHECK_EQ(wait_for_late_starts(League::MCBB, nine_pm, LateDay{}, two_min, three_hours), (uint32_t) 60 * 60 * 1000 + 1000);
+  CHECK_EQ(wait_for_late_starts(League::MCBB, nine_pm, LateDay{}, two_min, two_min), two_min);
+  CHECK_EQ(wait_for_late_starts(League::NBA, nine_pm, LateDay{}, two_min, three_hours), three_hours);
+  // One that began before 04:00Z and ended after it didn't read the new day:
+  // the next look is soon. Read with none to come, there is nothing to wait for.
+  const int64_t just_in = parse_iso8601_z("2027-01-17T04:00Z") + 5;
+  CHECK_EQ(wait_for_late_starts(League::MCBB, just_in, LateDay{}, two_min, three_hours), two_min);
+  LateDay none;
+  none.read(just_in, false, 0, 0);
+  CHECK_EQ(wait_for_late_starts(League::MCBB, just_in, none, two_min, three_hours), three_hours);
+  CHECK_EQ(wait_for_late_starts(League::MCBB, parse_iso8601_z("2027-01-17T09:00Z"), LateDay{}, two_min, three_hours),
            three_hours);
-  CHECK_EQ(wait_for_late_starts(League::MCBB, 0, 0, two_min, three_hours), three_hours);  // no clock yet
+  CHECK_EQ(wait_for_late_starts(League::MCBB, 0, LateDay{}, two_min, three_hours), three_hours);  // no clock yet
 
   // A West Coast game is on at 04:02Z and the new day has the 05:00Z tip. It
   // ends, and the 04:50Z look, which doesn't read the new day, still knows
@@ -2857,9 +2864,9 @@ static void test_late_starts() {
   late.read(first_look, false, tip, 0);
   CHECK(!late.due(second, 7));
   CHECK_EQ(late.next, tip);
-  CHECK_EQ(wait_for_late_starts(League::MCBB, second, late.next, two_min, three_hours), (uint32_t) 10 * 60 * 1000);
+  CHECK_EQ(wait_for_late_starts(League::MCBB, second, late, two_min, three_hours), (uint32_t) 10 * 60 * 1000);
   CHECK(late.due(tip, 7));
-  CHECK_EQ(wait_for_late_starts(League::MCBB, tip + 30, late.next, two_min, three_hours), two_min);  // not under way yet
+  CHECK_EQ(wait_for_late_starts(League::MCBB, tip + 30, late, two_min, three_hours), two_min);  // not under way yet
   late.read(tip + 120, true, noon, 0);
   CHECK(late.due(tip + 121, 7));  // on: read at every look
   // Only noon's game: nothing in these hours, so not read again in them

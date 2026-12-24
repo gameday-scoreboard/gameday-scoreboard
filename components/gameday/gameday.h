@@ -2708,7 +2708,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool fetch_late_starts_(League league, ::espn::LiveList &out, bool top25, const std::vector<uint32_t> &watch,
                           int64_t &watch_kickoff);
   // Each league's last such read. The scan's worker writes it; the main loop
-  // reads it only while it applies that scan, when no worker runs.
+  // reads it only while it applies that scan. A worker given up on can still
+  // be running then, as with job_: a wrong value mistimes one look.
   std::array<::espn::LateDay, ::espn::kLeagueCount> late_day_{};
   // The mode the panel runs: the saved one, except that Favorites with none
   // set runs as Live games over every league (live_leagues_).

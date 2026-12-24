@@ -6885,8 +6885,8 @@ void GamedayComponent::apply_job_() {
                                                         NO_LIVE_RESCAN, NO_GAMES_RESCAN);
       for (League l : this->scan_leagues_())
         this->live_rescan_ms_ =
-            ::espn::wait_for_late_starts(l, (int64_t) this->time_->timestamp_now(),
-                                         this->late_day_[(size_t) l].next, NO_LIVE_RESCAN, this->live_rescan_ms_);
+            ::espn::wait_for_late_starts(l, (int64_t) this->time_->timestamp_now(), this->late_day_[(size_t) l],
+                                         NO_LIVE_RESCAN, this->live_rescan_ms_);
       if (dark_team || extra)
         this->live_rescan_ms_ = NO_LIVE_RESCAN;  // lit again, or a game free, the live games are a scan away
       if (this->live_rescan_ms_ > NO_LIVE_RESCAN)
