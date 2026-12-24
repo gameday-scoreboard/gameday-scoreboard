@@ -133,8 +133,13 @@ jobs:
           # docs/site/.well-known has to reach the site; v4 and later drop
           # dotfiles unless asked.
           include-hidden-files: true
+          # A name per attempt: a rerun finds the one before still there, and
+          # deploy-pages refuses two with one name.
+          name: github-pages-${{ github.run_attempt }}
       - id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
       # A deploy of a commit Pages had deployed before once reported success
       # and changed nothing (v1.4.3). Beta publishes redeploy main's commit,
       # so check the site really changed instead of leaving panels on the old
