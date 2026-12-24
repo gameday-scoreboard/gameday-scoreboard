@@ -186,6 +186,15 @@ inline std::string recap_header(const RecapDay &d, int64_t now) {
   return recap_day_word(d.day, espn_day(now, d.league)) + " " + recap_league_word(d.league) + " scores";
 }
 
+// How a final score card's game ended, for its ticker: ESPN's words, "Final"
+// without any. A match won on penalties says who won, since its score is
+// level: "PSG win 4-3 on penalties", not "FT-Pens".
+inline std::string recap_final_detail(const GameSnapshot &g) {
+  if (shootout_decides(g))
+    return soccer_final_text(g);
+  return g.short_detail.empty() ? std::string("Final") : g.short_detail;
+}
+
 // The ticker under a game later today: "Later today's NHL games | Today
 // 7:00 PM | ESPN+", with a tournament row's round after the header: "Later
 // today's college games | Rose Bowl | Today 3:00 PM". when is the kickoff_label().

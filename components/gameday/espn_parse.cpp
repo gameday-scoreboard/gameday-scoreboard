@@ -275,6 +275,8 @@ GameSnapshot final_snapshot(const Final &f) {
   g.team_logo = team_logo_url((League) f.league, f.away_id, f.away_abbr.c_str());
   g.opp_logo = team_logo_url((League) f.league, f.home_id, f.home_abbr.c_str());
   g.sport = league_sport((League) f.league);
+  g.soc.team_shootout = f.away_shootout;
+  g.soc.opp_shootout = f.home_shootout;
   g.game_name = f.round;  // "" off a tournament row; a card's snapshot, built once per card like the logos above
   return g;
 }
