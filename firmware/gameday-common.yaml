@@ -129,6 +129,16 @@ esp32:
       # is the biggest download.
       CONFIG_ESP_WIFI_IRAM_OPT: n
       CONFIG_ESP_WIFI_RX_IRAM_OPT: n
+      # Two more roots for ESP-IDF's list of trusted certificates. Let's
+      # Encrypt now issues from its new roots, YR and YE, which the list
+      # (ESP-IDF 6.1.1) lacks. ESPN's scores and logos, the forecast and the
+      # update site still work because their servers also send a copy of the
+      # new root signed by an old one that is in the list. If they stop, a
+      # panel without the new roots loses them, and no update can add the
+      # roots. The path is in the build folder, where esphome: includes: puts
+      # the file. scripts/trusted_roots_check.py checks the image.
+      CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE: y
+      CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE_PATH: '"src/certs/trusted-roots.pem"'
 
 esphome:
   name: "${name}"
@@ -136,6 +146,9 @@ esphome:
   name_add_mac_suffix: true
   comment: "v${version}"
   build_path: build/gameday-${variant}
+  # Copied to src/certs/ in the build folder, for the certificate option above.
+  includes:
+    - certs
   project:
     name: Game Day.Scoreboard
     version: "${version}"
@@ -748,8 +761,9 @@ http_request:
   # out, ESPHome would use 3 x timeout + 1 s, and each request ending would
   # cut that back to 30 s.
   watchdog_timeout: 30s
-  # ESPN, its logo CDN and GitHub Pages all use Let's Encrypt, which is in the
-  # ESP-IDF certificate bundle, so every fetch (including firmware) is verified.
+  # Every fetch, firmware included, is checked against ESP-IDF's list of trusted
+  # certificates plus Let's Encrypt's two new roots (esp32: above), which
+  # ESPN's scores and logos and the update site use.
   verify_ssl: true
   buffer_size_rx: 2048
 
