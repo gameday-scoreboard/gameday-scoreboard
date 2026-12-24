@@ -42,10 +42,10 @@ static void cut(JsonVariant v, size_t keep) {
 
 // A feed's document with its long lists cut: the planes (adsb.lol's "ac",
 // a receiver's "aircraft"), the F1 weekend's drivers in each session, the
-// NASCAR and IndyCar points (14 rows, one more than the reader keeps), the season calendar
-// (its last few Grands Prix, which hold the one after the recorded weekend), a
-// running order's cars and the National Weather Service's periods (eight are
-// four days, all its days reader needs).
+// NASCAR and IndyCar points (14 rows, one more than the reader keeps), the
+// season calendar (its last few Grands Prix, which hold the one after the
+// recorded weekend), a running order's cars and the National Weather Service's
+// periods (eight are four days, all its days reader needs).
 static std::string feed_seed(const std::string &json) {
   JsonDocument doc;
   if (deserializeJson(doc, json, DeserializationOption::NestingLimit(40)))
