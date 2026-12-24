@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "espn_parse.h"
+#include "league_mask.h"
 #include "psram.h"
 
 namespace espn {
@@ -375,17 +376,13 @@ inline void recap_share(const size_t (&have)[kLeagueCount], size_t cap, size_t (
   }
 }
 
-// The leagues a scan read, a bit per League value.
-static_assert(kLeagueCount <= 64, "recap_read_bit holds a bit per League value in 64 bits");
-inline uint64_t recap_read_bit(uint8_t league) { return league < 64 ? (uint64_t) 1 << league : 0; }
-
 // A scan's finals and games to come are today's: they replace what the list
 // had for today, so the rotation fills up as games end and drops the ones
 // that started, were postponed or canceled. read: the leagues ESPN answered
-// for (recap_read_bit). A league it didn't answer for keeps its days, so a
-// scan that failed for one league never empties it. Each league keeps only
-// the games to come its share of a loop could show.
-inline void recap_absorb(RecapDays &days, const FinalList &finals, const PendingList &pending, uint64_t read,
+// for. A league it didn't answer for keeps its days, so a scan that failed
+// for one league never empties it. Each league keeps only the games to come
+// its share of a loop could show.
+inline void recap_absorb(RecapDays &days, const FinalList &finals, const PendingList &pending, LeagueMask read,
                          int64_t now) {
   size_t have[kLeagueCount] = {}, keep[kLeagueCount];
   auto today = [now](const Pending &p) {
@@ -406,7 +403,7 @@ inline void recap_absorb(RecapDays &days, const FinalList &finals, const Pending
     for (const auto &p : pending)
       if (p.league == league && d.later.size() < keep[league] && today(p))
         d.later.push_back(p);
-    if (!d.finals.empty() || !d.later.empty() || (read & recap_read_bit(league)) != 0)
+    if (!d.finals.empty() || !d.later.empty() || (read & league_bit(league)) != 0)
       recap_merge(days, std::move(d));
   }
   recap_trim(days, now);
@@ -447,13 +444,6 @@ struct RecapCard {
   uint16_t final{0};
 };
 
-// Which leagues a mode reads, for recap_cards(): 1 << League per league.
-static const uint16_t kRecapNfl = 1 << (int) League::NFL, kRecapCollege = 1 << (int) League::NCAA;
-// A 17th league needs every 16-bit league mask widened. The saved ones
-// (gameday.h Prefs7 live_mask and Prefs13) must move to a new preference key
-static_assert(kLeagueCount <= 16, "recap_bit holds a bit per League value in 16 bits");
-inline uint16_t recap_bit(uint8_t league) { return league < 16 ? (uint16_t) (1u << league) : 0; }
-
 // How long each card stays up.
 inline uint32_t recap_card_ms(RecapKind k) {
   switch (k) {
@@ -468,7 +458,7 @@ inline uint32_t recap_card_ms(RecapKind k) {
   }
 }
 
-// One loop of cards for the leagues in `leagues` (recap_bit() per league):
+// One loop of cards for the leagues in `leagues`:
 // "Later today" and the games still to come at `now`, in kickoff order, with
 // a header of their own for the ones past the panel's midnight; then
 // per day a header and its finals; then the next kickoff when there is one
@@ -478,12 +468,12 @@ inline uint32_t recap_card_ms(RecapKind k) {
 // PSRAM and reuses its block on every scan and walk read.
 using RecapCards = PsVector<RecapCard>;
 
-inline void recap_fill_cards(RecapCards &out, const RecapDays &days, uint16_t leagues, bool have_next,
+inline void recap_fill_cards(RecapCards &out, const RecapDays &days, LeagueMask leagues, bool have_next,
                              int64_t now, LocalTm local, size_t cap = kRecapCap) {
   out.clear();
   size_t later_have[kLeagueCount] = {}, final_have[kLeagueCount] = {};
   for (const auto &d : days) {
-    if (d.league >= kLeagueCount || !(leagues & recap_bit(d.league)))
+    if (d.league >= kLeagueCount || !(leagues & league_bit(d.league)))
       continue;
     final_have[d.league] += d.finals.size();
     for (const auto &p : d.later)
@@ -502,7 +492,7 @@ inline void recap_fill_cards(RecapCards &out, const RecapDays &days, uint16_t le
   out.push_back({RecapKind::LATER_HEADER, 0, 0});
   for (size_t i = 0; i < days.size(); i++) {
     const RecapDay &d = days[i];
-    if (d.league >= kLeagueCount || !(leagues & recap_bit(d.league)))
+    if (d.league >= kLeagueCount || !(leagues & league_bit(d.league)))
       continue;
     // Kept best first, so a league's share is its best games.
     for (size_t f = 0; f < d.later.size() && later_left[d.league] > 0; f++) {
@@ -527,7 +517,7 @@ inline void recap_fill_cards(RecapCards &out, const RecapDays &days, uint16_t le
   }
   for (size_t i = 0; i < days.size(); i++) {
     const RecapDay &d = days[i];
-    if (d.league >= kLeagueCount || !(leagues & recap_bit(d.league)))
+    if (d.league >= kLeagueCount || !(leagues & league_bit(d.league)))
       continue;
     size_t take = std::min(d.finals.size(), final_left[d.league]);
     if (take == 0)
@@ -541,7 +531,7 @@ inline void recap_fill_cards(RecapCards &out, const RecapDays &days, uint16_t le
     out.push_back({RecapKind::NEXT, 0, 0});
 }
 
-inline RecapCards recap_cards(const RecapDays &days, uint16_t leagues, bool have_next, int64_t now, LocalTm local,
+inline RecapCards recap_cards(const RecapDays &days, LeagueMask leagues, bool have_next, int64_t now, LocalTm local,
                               size_t cap = kRecapCap) {
   RecapCards out;
   recap_fill_cards(out, days, leagues, have_next, now, local, cap);

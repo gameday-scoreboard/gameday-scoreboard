@@ -5,7 +5,7 @@
 // forecast and a kickoff hour, weather.h), flights (the planes around home
 // and a callsign's route, flights.h) and UFC (the card and a bout's details,
 // ufc.h, how it ended, ufc_result.h, and a fighter's height, reach and age,
-// ufc_week.h). Each is read through WxSource, as gameday.cpp reads the reply,
+// ufc_week.h). Each is read through ByteSource, as gameday.cpp reads the reply,
 // and what it reads goes on to what the panel builds from it: the F1 race and
 // every scene and moment of its page, the weather page and card, the flights
 // page, every bout of the UFC card on its board, through its result's splash
@@ -43,13 +43,12 @@ using namespace espn;
 
 namespace {
 
-// The reply as gameday.cpp's ContainerReader hands it to a WxSource: a byte
+// The reply as gameday.cpp's ContainerReader hands it to a ByteSource: a byte
 // or a block at a time. Small blocks put the block edges inside tokens.
-class ChunkSource : public WxSource {
+class ChunkSource : public ByteSource {
  public:
   ChunkSource(const uint8_t *data, size_t size, size_t chunk) : data_(data), size_(size), chunk_(chunk) {}
-  int read() override { return this->pos_ < this->size_ ? this->data_[this->pos_++] : -1; }
-  size_t readBytes(char *dst, size_t n) override {
+  size_t next_block(char *dst, size_t n) override {
     size_t take = std::min(std::min(n, this->chunk_), this->size_ - this->pos_);
     memcpy(dst, this->data_ + this->pos_, take);
     this->pos_ += take;

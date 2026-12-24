@@ -2458,8 +2458,7 @@ struct DocSource : espn::ByteSource {
   const std::string &s;
   size_t at{0};
   explicit DocSource(const std::string &str) : s(str) {}
-  int read() override { return at < s.size() ? (unsigned char) s[at++] : -1; }
-  size_t readBytes(char *dst, size_t n) override {
+  size_t next_block(char *dst, size_t n) override {
     size_t k = std::min(n, s.size() - at);
     memcpy(dst, s.data() + at, k);
     at += k;
@@ -2667,7 +2666,7 @@ static void test_cut_line() {
     GolfFilmCue one = q;
     for (int i = 0; i < ::espn::golf::kCutRows; i++)
       if (i != 2) {
-        one.cut_name[i][0] = ' ';
+        one.cut_name[i][0] = '\0';
         one.cut_total[i] = ::espn::golf::kNoTotal;
       }
     for (int w : {128, 64}) {
