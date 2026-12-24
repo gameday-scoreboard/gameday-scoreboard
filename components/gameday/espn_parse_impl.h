@@ -1649,13 +1649,15 @@ inline uint8_t best_rank(JsonObjectConst comp) {
 // come or next kickoff, unless a watched team plays in it, which is still a
 // live game and a kickoff to watch. Finals and games to come carry their
 // round, and title_final gets the latest kickoff of a title game that is
-// final (tourney_title), left as it was when there is none. False when the
-// document does not parse or has no list of games.
+// final (tourney_title), left as it was when there is none.
+// With watched_only, a game counts for anything only when a watched team
+// plays in it: a league a playlist reads for its teams' games alone.
+// False when the document does not parse or has no list of games.
 template<typename TInput, typename TOut>
 bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
                       FinalList *finals = nullptr, PendingList *pending = nullptr,
                       const std::vector<uint32_t> *watch = nullptr, int64_t *watch_kickoff = nullptr,
-                      uint8_t tourney = 0, int64_t *title_final = nullptr) {
+                      uint8_t tourney = 0, int64_t *title_final = nullptr, bool watched_only = false) {
   JsonDocument filter(detail::json_allocator());
   detail::fill_scan_filter(filter, finals != nullptr, pending != nullptr, tourney != 0);
   JsonDocument doc(detail::json_allocator());
@@ -1691,12 +1693,12 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
     // A watched team plays in it: a game outside the tournament still counts
     // as live, and its kickoff as one to watch.
     bool watched = false;
-    if (!counts && watch != nullptr)
+    if ((!counts || watched_only) && watch != nullptr)
       for (JsonObjectConst c : ev["competitions"][0]["competitors"].as<JsonArrayConst>()) {
         uint32_t id = (uint32_t) atol(detail::str_or_empty(c["id"]).c_str());
         watched = watched || (id != 0 && std::find(watch->begin(), watch->end(), id) != watch->end());
       }
-    if (!counts && !watched)
+    if (!watched && (!counts || watched_only))
       continue;
     uint32_t away = 0;
     if (finals != nullptr || pending != nullptr)

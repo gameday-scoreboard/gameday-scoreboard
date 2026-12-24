@@ -523,7 +523,7 @@ static void test_recap() {
   f.home_score = 3;
   finals.push_back(f);
   RecapDays days;
-  recap_absorb(days, finals, {}, now);
+  recap_absorb(days, finals, {}, 0, now);
   CHECK_EQ((int) recap_count(days, (uint8_t) League::WCVB), 1);
   CHECK_EQ(days.empty() ? std::string() : recap_header(days[0], now, utc_tm), std::string("Today's NCAAVB scores"));
   RecapCards cards = recap_cards(days, league_bit((uint8_t) League::WCVB), false, now, utc_tm);
@@ -535,7 +535,7 @@ static void test_recap() {
   // A league byte with no row is dropped, not indexed.
   finals[0].league = 11;
   days.clear();
-  recap_absorb(days, finals, {}, now);
+  recap_absorb(days, finals, {}, 0, now);
   CHECK(recap_cards(days, league_bit((uint8_t) League::WCVB), false, now, utc_tm).empty());
 }
 
