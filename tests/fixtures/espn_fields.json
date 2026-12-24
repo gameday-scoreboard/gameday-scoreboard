@@ -134,6 +134,7 @@
       "abbreviation": true,
       "alternateColor": true,
       "color": true,
+      "location": true,
       "logo": true
      },
      "winner": true
