@@ -178,7 +178,7 @@ static void test_names() {
       {"Duel #1", "DUEL 1"},
       {"", ""}};
   for (const auto &x : say) {
-    board_race_name(n, sizeof(n), x.first.c_str());
+    board_race_name(n, sizeof(n), x.first.c_str(), kNascarSeries);
     CHECK_STR(n, x.second);
   }
 }
@@ -360,10 +360,10 @@ static void test_follow() {
   CHECK_EQ((int) live_sports_from_keys("nascar, f1"), kLiveNascar | kLiveF1);
 
   // NASCAR after a bout and F1, before a golf round; it is drawn on F1's page
-  CHECK(sport_want(SportUp::NONE, false, true, false, true) == SportUp::NASCAR);
-  CHECK(sport_want(SportUp::NONE, true, true, false, true) == SportUp::F1);
-  CHECK(sport_want(SportUp::NASCAR, true, true, true, true) == SportUp::NASCAR);
-  CHECK(sport_want(SportUp::NASCAR, true, false, false, false) == SportUp::F1);
+  CHECK(sport_want(SportUp::NONE, false, true, false, SportUp::NASCAR) == SportUp::NASCAR);
+  CHECK(sport_want(SportUp::NONE, true, true, false, SportUp::NASCAR) == SportUp::F1);
+  CHECK(sport_want(SportUp::NASCAR, true, true, true, SportUp::NASCAR) == SportUp::NASCAR);
+  CHECK(sport_want(SportUp::NASCAR, true, false, false) == SportUp::F1);
   CHECK_EQ((int) sport_page_of(SportUp::NASCAR), 1);
   CHECK_EQ((int) sport_page_of(SportUp::GAMES), 4);
   const F1Weekend w = races(slurp("fixtures/nascar/races_daytona_day.json"), utc("2027-02-21T19:00Z"));
@@ -703,11 +703,11 @@ static void test_show() {
   f.px = px;
   static PaintedCar paint;
   std::map<std::string, std::string> seen;
-  for (const NascarSprite *a : {&kNascarSide62, &kNascarSide56, &kNascarSide50, &kNascarHero104, &kNascarHero66}) {
+  for (const CarSprite *a : {&kNascarSide62, &kNascarSide56, &kNascarSide50, &kNascarHero104, &kNascarHero66}) {
     seen.clear();
     for (int n = 0; n < 101; n++) {
       const std::string num = n == 100 ? "" : std::to_string(n);
-      car_paint_table(paint, {0x0C46D7, 0xEBEBEB, 0xFFFFFF});
+      car_paint_table(paint, kNascarCar, {0x0C46D7, 0xEBEBEB, 0xFFFFFF});
       memset(px, 0, sizeof(px));
       car_draw(f, *a, 4, 4, paint, num.c_str());
       const std::string look((const char *) px, 120 * 64 * 2);
@@ -719,8 +719,11 @@ static void test_show() {
     CHECK_STR(seen[std::string((const char *) px, 120 * 64 * 2)], "");
   }
   // A car not in the list wears its maker's colors, "05" isn't the 5
-  CHECK(car_paint("199", RaceMake::FORD).body != car_paint("199", RaceMake::TOYOTA).body);
-  CHECK(car_paint("05", RaceMake::FORD).body == car_paint("199", RaceMake::FORD).body);
+  auto body = [](const char *num, RaceMake make) {
+    return car_paint(kNascarSeries.paint, kNascarSeries.paints, num, make).body;
+  };
+  CHECK(body("199", RaceMake::FORD) != body("199", RaceMake::TOYOTA));
+  CHECK(body("05", RaceMake::FORD) == body("199", RaceMake::FORD));
 
   // Every frame of every scene inside a canvas wider than the screen
   const F1Weekend w = races(slurp("fixtures/nascar/races_daytona_2026.json"), utc("2026-02-15T18:28Z"));
@@ -777,7 +780,8 @@ static void test_show() {
       f.w = z.w;
       f.h = z.h;
       ShowTrack &t = show.track;
-      espn::detail::show_track_fit(f, t, track.word);
+      b.race = track.word;
+      espn::detail::show_track_fit(f, t, b);
       CHECK(t.src == (const void *) track.pt);
       CHECK(t.n > 3 && t.w * t.h <= kShowGround);
       for (float u = 0; u < 1; u += 0.01f)

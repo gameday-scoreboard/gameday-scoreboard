@@ -784,10 +784,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   }
   // The F1 page is up on a lit screen, picked or put up by the Scoreboard
   // (pages/f1.yaml draws it only then).
-#if LEAGUE_NASCAR()
-  bool f1_up() const { return this->f1_data_.on || this->nascar_.on; }
-  // How long until the page's next frame: a NASCAR scene moves, the rest holds still or glides
-  uint32_t f1_frame_ms() const { return this->nascar_.on && this->nascar_.moving ? 66 : 200; }
+#if RACING_BOARDS()
+  bool f1_up() const { return this->f1_data_.on || this->board_on_() != nullptr; }
+  // How long until the page's next frame: a racing board's scene moves, the rest holds still or glides
+  uint32_t f1_frame_ms() const {
+    const BoardData *d = this->board_on_();
+    return d != nullptr && d->moving ? 66 : 200;
+  }
 #else
   bool f1_up() const { return this->f1_data_.on; }
 #endif
@@ -1842,10 +1845,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   std::atomic<uint64_t> f1_bytes_{0};
   // Each works on one series' data; which one is its weekend's `series`.
   void f1_tick_(F1Data &d, ::espn::SportUp page);  // from loop(): whether the page is up, and Director
-#if LEAGUE_NASCAR()
-  // NASCAR on the same page as a board (racing_board.h, racing_board.cpp):
-  // its race is an F1Data like F1's, with what the board adds.
+#if RACING_BOARDS()
+  // NASCAR and IndyCar on the same page as a board (racing_board.h,
+  // racing_board.cpp): a race is an F1Data like F1's, with what the board adds.
   struct BoardData : F1Data {
+    const ::espn::BoardSeries &series() const { return *static_cast<const ::espn::BoardSeries *>(this->week.series); }
     ::espn::BoardDriver driver;  // followed, saved
     ESPPreferenceObject driver_pref;
     uint32_t since_ms{0};  // board_since
@@ -1859,15 +1863,20 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   };
   static_assert(sizeof(::espn::BoardDriver) == 28,
                 "BoardDriver is saved: a new size needs a new preference key or a migration, not a new number");
-  BoardData &nascar_{psram_object<BoardData>()};
-  void load_nascar_();
-  void set_nascar_driver_(const ::espn::BoardDriver &d);
-  bool nascar_follows_() const;  // NASCAR is followed in this mode
-  bool nascar_watch_();          // and its races are read with the page down
+  struct Boards {
+    BoardData of[::espn::kBoards];  // in kBoardSeries' order
+  };
+  Boards &boards_{psram_object<Boards>()};
+  void load_boards_();
+  void set_board_driver_(BoardData &d, const ::espn::BoardDriver &driver);
+  bool board_follows_(const BoardData &d) const;  // the series is followed in this mode
+  bool board_watch_(const BoardData &d);          // and its races are read with the page down
+  const BoardData *board_on_() const;             // the one on the page, nullptr for none
+  ::espn::SportUp board_up_next_(::espn::SportUp cur, int64_t tnow) const;  // board_turn's pick
   bool board_points_due_(const BoardData &d, int s, int64_t tnow) const;
   void apply_board_points_(BoardData &d);
   ::espn::F1Screen board_draw_(BoardData &d, ::espn::F1Frame &f);
-  void nascar_state_(JsonDocument &doc) const;
+  void board_state_(const BoardData &d, JsonDocument &doc) const;
 #endif
   uint8_t f1_due_(const F1Data &d);  // the Job's need_f1 for a read due now, 0 for none
   void start_f1_job_(F1Data &d, uint8_t kind);
@@ -2618,7 +2627,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t f1_ms{0};                 // how long the round's reads took
     uint8_t f1_conns{0};               // connections the round opened (1 when every read rode the first)
     uint32_t f1_cut{0};                // the driver whose statistics reply was cut off, 0 = none
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
     uint32_t board_follow{0};  // the followed driver, read past the points' first twelve
     ::espn::BoardPoints board_points;
     bool board_points_ok{false};

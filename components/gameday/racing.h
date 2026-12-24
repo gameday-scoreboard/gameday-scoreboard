@@ -157,7 +157,7 @@ struct F1Session {
   F1Kind kind{F1Kind::OTHER};
   F1State state{F1State::PRE};
   char abbr[8]{};  // ESPN's "FP1", "Qual", "Race", for the page: f1_session_word
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
   bool day_only{false};     // ESPN has the race's day but no time yet: start is midday on it
   uint16_t ended_min{0};    // minutes past start when the race was first seen over, 0 for not seen
   char name[kF1NameMax]{};  // "DAYTONA 500"
@@ -470,13 +470,14 @@ bool parse_f1_weekend(TInput &input, int64_t now, F1Weekend &out, const RacingSe
 // ---- A session's reads -----------------------------------------------------
 
 // Who built the car, in a series that says.
-enum class RaceMake : uint8_t { NONE, TOYOTA, CHEVROLET, FORD };
+enum class RaceMake : uint8_t { NONE, TOYOTA, CHEVROLET, FORD, HONDA };
 
 inline RaceMake race_make(const char *s) {
   return !strcmp(s, "Toyota") ? RaceMake::TOYOTA
          : !strcmp(s, "Chevrolet") ? RaceMake::CHEVROLET
          : !strcmp(s, "Ford") ? RaceMake::FORD
-                              : RaceMake::NONE;
+         : !strcmp(s, "Honda") ? RaceMake::HONDA
+                               : RaceMake::NONE;
 }
 
 struct F1Entry {
@@ -484,7 +485,7 @@ struct F1Entry {
   uint8_t order{0};  // ESPN's running order, 0 when it has none yet
   uint8_t grid{0};   // startOrder
   char num[4]{};     // the car's number
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
   RaceMake make{RaceMake::NONE};
 #endif
   uint32_t rgb{0xFFFFFF};
@@ -524,7 +525,7 @@ template<typename TInput> bool parse_f1_order(TInput &input, F1Order &out) {
     e.grid = (uint8_t) (grid > 0 && grid <= 99 ? grid : 0);
     snprintf(e.num, sizeof(e.num), "%s", x["vehicle"]["number"] | "");
     e.rgb = detail::f1_rgb(x["vehicle"]["teamColor"] | (const char *) nullptr);
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
     e.make = race_make(x["vehicle"]["manufacturer"] | "");
 #endif
     o.n++;
@@ -625,7 +626,7 @@ struct F1Car {
   uint32_t rgb{0xFFFFFF};
   uint8_t order{0};
   uint8_t grid{0};
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
   RaceMake make{RaceMake::NONE};
 #endif
   // From the driver's statistics, when read
@@ -809,7 +810,7 @@ inline bool f1_apply_order(F1Race &r, const F1Order &o, const F1Weekend *w, uint
     c.order = e.order;
     c.grid = e.grid;
     c.rgb = e.rgb;
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
     c.make = e.make;
 #endif
     memcpy(c.num, e.num, sizeof(c.num));
@@ -1142,7 +1143,7 @@ inline void f1_direct(F1Director &d, F1Race &r, uint8_t scenes, bool moments, in
 
 // Whether ESPN says what time a session starts.
 inline bool f1_timed(const F1Session &s) {
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
   if (s.day_only)
     return false;
 #endif
@@ -1152,7 +1153,7 @@ inline bool f1_timed(const F1Session &s) {
 // How long after its start a session's result stays up. A race seen to end
 // counts from then: one that rain stopped for hours ends late.
 inline int64_t f1_result_s(const F1Weekend &w, [[maybe_unused]] const F1Session &s) {
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
   if (s.ended_min != 0)
     return (int64_t) s.ended_min * 60 + kF1AfterS;
 #endif

@@ -1,20 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
-// Paints and draws the stock car on the NASCAR page (nascar_car_art.h) in a
-// car's own colors, with its number on the door.
+// Paints and draws a racing series' car (nascar_car_art.h, indycar_car_art.h)
+// in a car's own colors, with its number on it.
 //
 // ESPN sends each car's number and make and no colors, so the colors most
-// cars wore for most of the season are kept here (nascar_paint.h); a car not
-// in the list wears its maker's.
+// cars wore for most of the season are kept in a list for each series
+// (nascar_paint.h, indycar_paint.h); a car not in it wears its maker's.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
-#include "racing_page.h"
+#include "race_art.h"
 
-#if LEAGUE_NASCAR()
-
-#include "nascar_car_art.h"
-#include "nascar_paint.h"
+#if RACING_BOARDS()
 
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC push_options
@@ -23,12 +20,20 @@
 
 namespace espn {
 
-inline CarPaint car_paint(const char *num, RaceMake make) {
-  const int n = atoi(num);
+// A car's number as a list has it: the 06 is 106, since the 6 is another car.
+constexpr int car_key(const char *num) {
+  int n = 0;
+  for (const char *c = num; *c >= '0' && *c <= '9'; c++)
+    n = n * 10 + (*c - '0');
+  return num[0] == '0' && num[1] != '\0' ? n + 100 : n;
+}
+
+inline CarPaint car_paint(const PaintRow *list, size_t len, const char *num, RaceMake make) {
+  const int n = car_key(num);
   auto rgb = [](uint16_t c) { return (uint32_t) (c >> 11) * 255 / 31 << 16 | (uint32_t) (c >> 5 & 63) * 255 / 63 << 8 | (uint32_t) (c & 31) * 255 / 31; };
-  for (const NascarPaint &c : kNascarPaint)
-    if (c.num == n && num[0] != '0')
-      return {rgb(c.body), rgb(c.trim), rgb(c.ink)};
+  for (size_t i = 0; i < len; i++)
+    if (list[i].num == n)
+      return {rgb(list[i].body), rgb(list[i].trim), rgb(list[i].ink)};
   switch (make) {
     case RaceMake::TOYOTA:
       return {0xD0102A, 0xF0F0F0, 0xFFFFFF};
@@ -36,6 +41,8 @@ inline CarPaint car_paint(const char *num, RaceMake make) {
       return {0xE0A000, 0x18181C, 0x101010};
     case RaceMake::FORD:
       return {0x1450D8, 0xF0F0F0, 0xFFFFFF};
+    case RaceMake::HONDA:
+      return {0xD0102A, 0xF0F0F0, 0xFFFFFF};
     default:
       return {0x9098A0, 0x18181C, 0x101010};
   }
@@ -64,8 +71,9 @@ inline void f1_mix(F1Frame &f, int x, int y, uint32_t rgb, int k) {
 
 // The art's table in one car's colors, and in its number's.
 struct PaintedCar {
-  uint32_t key{0};  // the colors it was painted in, 0 for not yet
-  uint16_t body[sizeof(kNascarCarTable) / 6], ink[sizeof(kNascarCarTable) / 6];
+  uint32_t key{0};           // the colors it was painted in, 0 for not yet
+  const CarArt *art{nullptr};  // and whose car
+  uint16_t body[kCarEntries], ink[kCarEntries];
 };
 
 namespace detail {
@@ -97,19 +105,20 @@ inline uint16_t car_entry(const uint8_t *e, uint32_t body, uint32_t trim) {
 
 }  // namespace detail
 
-inline void car_paint_table(PaintedCar &p, const CarPaint &c) {
+inline void car_paint_table(PaintedCar &p, const CarArt &art, const CarPaint &c) {
   const uint32_t key = (c.body * 31 + c.trim) * 31 + c.ink + 1;
-  if (p.key == key)
+  if (p.key == key && p.art == &art)
     return;
   p.key = key;
-  for (size_t i = 0; i < sizeof(p.body) / sizeof(p.body[0]); i++) {
-    p.body[i] = detail::car_entry(kNascarCarTable[i], c.body, c.trim);
-    p.ink[i] = detail::car_entry(kNascarCarTable[i], c.ink, c.ink);
+  p.art = &art;
+  for (int i = 0; i < art.entries; i++) {
+    p.body[i] = detail::car_entry(art.table[i], c.body, c.trim);
+    p.ink[i] = detail::car_entry(art.table[i], c.ink, c.ink);
   }
 }
 
 // The car with its top left at x, y. A number of three digits is left off.
-inline void car_draw(F1Frame &f, const NascarSprite &s, int x, int y, const PaintedCar &p, const char *num) {
+inline void car_draw(F1Frame &f, const CarSprite &s, int x, int y, const PaintedCar &p, const char *num) {
   if (f.px == nullptr)
     return;
   const int n = (int) strlen(num), row_bytes = (s.dw + 1) / 2;
@@ -137,7 +146,7 @@ inline void car_draw(F1Frame &f, const NascarSprite &s, int x, int y, const Pain
         if (m > 0)
           c = car_mix(c, p.ink[e], m + 1);
       }
-      const int a = (kNascarCarTable[e][5] + 8) / 16;
+      const int a = (p.art->table[e][5] + 8) / 16;
       line[xx] = a >= 16 ? c : car_mix(line[xx], c, a);
     }
   }
@@ -149,4 +158,4 @@ inline void car_draw(F1Frame &f, const NascarSprite &s, int x, int y, const Pain
 #pragma GCC pop_options
 #endif
 
-#endif  // LEAGUE_NASCAR()
+#endif  // RACING_BOARDS()

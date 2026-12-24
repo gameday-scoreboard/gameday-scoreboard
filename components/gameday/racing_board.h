@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // The racing page for a series whose feed has the running order alone:
-// NASCAR's Cup. No gaps and no circuit, so in place of F1's scenes it is a
-// board: each car's place, its number in a box and its driver's surname.
+// NASCAR's Cup and IndyCar. No gaps and no circuit, so in place of F1's scenes
+// it is a board: each car's place, its number in a box and its driver's
+// surname.
 //
 // Where each fact comes from:
 // - The races, their times and states and the drivers' names: ESPN's site
@@ -23,13 +24,20 @@
 #include "racing.h"
 #include "racing_big.h"
 
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
 
 #include <algorithm>
 #include <string>
 
 #include "fav_names.h"
+#include "live_sports.h"
+#include "race_tracks.h"
 #include "racing_cars.h"
+#include "sport_turn.h"
+#if LEAGUE_NASCAR()
+#include "nascar_car_art.h"
+#include "nascar_paint.h"
+#endif
 
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC push_options
@@ -40,21 +48,74 @@ namespace espn {
 
 // ---- The series ------------------------------------------------------------
 
+// A race's name as ESPN has it, and as the board says it.
+struct BoardSay {
+  const char *has, *say;
+};
+
+// What a board has of its own for each series, beside its reads.
+struct BoardSeries : RacingSeries {
+  const char *key;     // its block in the state, and the followed driver's preference
+  const char *driver;  // the followed driver's key in the state and in a setting
+  SportUp up;
+  uint8_t chip;            // its Live games bit (live_sports.h)
+  int64_t ahead_s;         // races this far ahead are asked for: the off season and more
+  const char *next_what;   // over the next race's name
+  const char *front[2];    // left off the front of a race's name
+  const BoardSay *say;     // the names said another way, up to one with no `has`
+  const PaintRow *paint;
+  uint8_t paints;
+  const CarArt *art;
+  const RaceTrack *track;
+};
+
 // A round a minute is plenty for an order that moves every ten. A race runs
 // three to four hours; a panel that didn't see it end keeps its result up
 // until five after its start.
-inline constexpr RacingSeries kNascarSeries{"nascar-premier", "NASCAR", false,      false,
-                                            60 * 1000,        300 * 1000, 5 * 3600};
+#if LEAGUE_NASCAR()
+inline constexpr BoardSay kNascarSay[] = {{"CIRCUIT OF THE AMERICAS", "COTA"},
+                                          {"WORLD WIDE TECHNOLOGY", "WWT RACEWAY"},
+                                          {" CLASH", "CLASH"},
+                                          {nullptr, nullptr}};
+// The off season is 14 weeks, November to February.
+inline constexpr BoardSeries kNascarSeries{
+    {"nascar-premier", "NASCAR", false, false, 60 * 1000, 300 * 1000, 5 * 3600},
+    "nascar",
+    "nascardriver",
+    SportUp::NASCAR,
+    kLiveNascar,
+    110 * 86400,
+    "NASCAR CUP",
+    {"NASCAR CUP SERIES ", "AT "},
+    kNascarSay,
+    kNascarPaint,
+    sizeof(kNascarPaint) / sizeof(kNascarPaint[0]),
+    &kNascarCar,
+    kNascarTracks};
+#endif
+
+inline constexpr const BoardSeries *kBoardSeries[] = {
+#if LEAGUE_NASCAR()
+    &kNascarSeries,
+#endif
+};
+constexpr uint8_t kBoards = sizeof(kBoardSeries) / sizeof(kBoardSeries[0]);
+
+// Where a series is in kBoardSeries, and so in the component's boards; -1 for
+// a page that isn't a board's.
+constexpr int board_at(SportUp up) {
+  for (uint8_t i = 0; i < kBoards; i++)
+    if (kBoardSeries[i]->up == up)
+      return i;
+  return -1;
+}
 
 // ---- Where the reads go ----------------------------------------------------
 
-// The off season is 14 weeks, November to February.
-constexpr int64_t kBoardAheadS = 110 * 86400;
-
 // The races from half a day ago on: three, so two on one night (the Daytona
 // qualifiers) leave room for the next.
-inline void board_races_url(char *out, size_t n, const RacingSeries &series, int64_t now) {
-  const WxCivil a = wx_civil(now - 12 * 3600), b = wx_civil(now + kBoardAheadS);
+inline void board_races_url(char *out, size_t n, const BoardSeries &series, int64_t now) {
+  const WxCivil a = wx_civil(now - 12 * 3600), b = wx_civil(now + series.ahead_s);
   snprintf(out, n, "%sracing/%s/scoreboard?dates=%04lld%02u%02u-%04lld%02u%02u&limit=3", current_site_root(),
            series.path, a.year, a.month, a.day, b.year, b.month, b.day);
 }
@@ -105,19 +166,16 @@ inline void board_name(char *out, size_t n, const char *full, bool shared) {
 }
 
 // A race's name on the board: its track, or the name it is known by.
-inline void board_race_name(char *out, size_t n, const char *name) {
-  static constexpr struct {
-    const char *has, *say;
-  } kSay[] = {{"CIRCUIT OF THE AMERICAS", "COTA"}, {"WORLD WIDE TECHNOLOGY", "WWT RACEWAY"}, {" CLASH", "CLASH"}};
+inline void board_race_name(char *out, size_t n, const char *name, const BoardSeries &series) {
   char up[64];
   detail::f1_upper(up, sizeof(up), name);
-  for (const auto &k : kSay)
-    if (strstr(up, k.has) != nullptr) {
-      snprintf(out, n, "%s", k.say);
+  for (const BoardSay *k = series.say; k->has != nullptr; k++)
+    if (strstr(up, k->has) != nullptr) {
+      snprintf(out, n, "%s", k->say);
       return;
     }
   const char *s = up;
-  for (const char *front : {"NASCAR CUP SERIES ", "AT "})
+  for (const char *front : series.front)
     if (!strncmp(s, front, strlen(front)))
       s += strlen(front);
   snprintf(out, n, "%s", s);
@@ -153,7 +211,7 @@ inline bool board_no_time(int64_t start) {
 // everyone entered, the race followed now first. True for a scoreboard
 // document, even one with no race.
 template<typename TInput>
-bool parse_board_races(TInput &input, int64_t now, F1Weekend &out, const RacingSeries &series) {
+bool parse_board_races(TInput &input, int64_t now, F1Weekend &out, const BoardSeries &series) {
   JsonDocument filter(detail::json_allocator());
   JsonObject ev = filter["events"][0].to<JsonObject>();
   ev["name"] = true;
@@ -187,7 +245,7 @@ bool parse_board_races(TInput &input, int64_t now, F1Weekend &out, const RacingS
       x.day_only = true;
       x.start += 12 * 3600;
     }
-    board_race_name(x.name, sizeof(x.name), e["name"] | "");
+    board_race_name(x.name, sizeof(x.name), e["name"] | "", series);
     entries[w.ns++] = r["competitors"];
   }
   w.valid = true;
@@ -399,7 +457,7 @@ template<typename TInput> bool parse_board_points(TInput &input, uint32_t follow
 }
 
 // The firmware's entry points (espn_parse.cpp), as racing.h's are.
-bool parse_board_races_from(WxSource &input, int64_t now, F1Weekend &out, const RacingSeries &series);
+bool parse_board_races_from(WxSource &input, int64_t now, F1Weekend &out, const BoardSeries &series);
 bool parse_board_points_from(WxSource &input, uint32_t follow, BoardPoints &out);
 
 // ---- The board -------------------------------------------------------------
@@ -412,6 +470,8 @@ inline const char *board_make_word(RaceMake m) {
       return "CHEVY";
     case RaceMake::FORD:
       return "FORD";
+    case RaceMake::HONDA:
+      return "HONDA";
     default:
       return "";
   }
@@ -421,6 +481,7 @@ struct ShowState;  // what the scenes keep (racing_show.h)
 
 // What the page is given beyond F1PageIn.
 struct BoardIn {
+  const BoardSeries *series{kBoardSeries[0]};
   const char *race{""};               // the race on the board, "DAYTONA 500"
   const BoardPoints *points{nullptr};
   uint32_t since_ms{0};  // board_since
@@ -451,6 +512,10 @@ inline BoardView board_view(bool live, F1State state, bool points, bool next, ui
 }
 
 namespace detail {
+
+inline CarPaint board_paint(const BoardIn &b, const F1Car &c) {
+  return car_paint(b.series->paint, b.series->paints, c.num, c.make);
+}
 
 constexpr uint32_t kBoardTurnMs = 4000;
 
@@ -497,11 +562,11 @@ inline int board_place(F1Frame &f, int x0, int y, int place) {
 
 // The car at index i on a row from x0 to x1: its place, its number on its
 // color and its driver.
-inline void board_row(F1Frame &f, const F1PageIn &in, int i, int x0, int x1, int y) {
+inline void board_row(F1Frame &f, const F1PageIn &in, const BoardIn &b, int i, int x0, int x1, int y) {
   const bool narrow = f.w < 128;
   const F1Car &c = in.race->car[i];
   const int bx = board_place(f, x0, y, i + 1), bw = narrow ? 12 : 15;
-  const uint32_t box = car_dot_rgb(car_paint(c.num, c.make));
+  const uint32_t box = car_dot_rgb(board_paint(b, c));
   f1_rect(f, bx, y, bx + bw - 1, y + 7, box);
   f1_text(f, bx + (bw - f1_text_w(c.num, F1Font::F8) + 1) / 2, y, c.num, f1_ink(box));
   const int nx = bx + bw + (narrow ? 1 : 3);
@@ -543,7 +608,7 @@ inline void board_order(F1Frame &f, const F1PageIn &in, const BoardIn &b) {
   for (uint8_t k = 0; k < rows && k < in.race->n; k++) {
     int x0, x1, y;
     board_row_at(f, k, x0, x1, y);
-    board_row(f, in, board_row_car(in, k, rows), x0, x1, y);
+    board_row(f, in, b, board_row_car(in, k, rows), x0, x1, y);
   }
 }
 
@@ -578,4 +643,4 @@ inline void board_points(F1Frame &f, const BoardPoints &p, uint32_t follow, uint
 #pragma GCC pop_options
 #endif
 
-#endif  // LEAGUE_NASCAR()
+#endif  // RACING_BOARDS()

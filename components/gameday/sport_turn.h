@@ -22,12 +22,12 @@ namespace espn {
 // What the Scoreboard has up of the three: 0 the board itself. GAMES, two or
 // four games at once (games_feed.h), goes up in the board's place, so it
 // takes the board's turns and is never in SportTurn.
-enum class SportUp : uint8_t { NONE = 0, F1 = 1, GOLF = 2, UFC = 3, GAMES = 4, NASCAR = 5 };
+enum class SportUp : uint8_t { NONE = 0, F1 = 1, GOLF = 2, UFC = 3, GAMES = 4, NASCAR = 5, INDYCAR = 6 };
 
 // The page a sport is drawn on, as gameday-common.yaml counts them.
 inline uint8_t sport_page_of(SportUp s) {
-#if LEAGUE_NASCAR()
-  if (s == SportUp::NASCAR)
+#if RACING_BOARDS()
+  if (s == SportUp::NASCAR || s == SportUp::INDYCAR)
     s = SportUp::F1;
 #endif
   return (uint8_t) s;
@@ -46,6 +46,10 @@ inline const char *sport_up_word(SportUp s) {
 #if LEAGUE_NASCAR()
     case SportUp::NASCAR:
       return "NASCAR";
+#endif
+#if LEAGUE_INDYCAR()
+    case SportUp::INDYCAR:
+      return "IndyCar";
 #endif
     default:
       return "the board";
@@ -127,19 +131,41 @@ inline bool ufc_any_on(const UfcCard &c, uint32_t held) {
 // which goes by the chips as Live games does.
 inline bool sport_by_chips(bool live, bool no_team, bool sport_list) { return live && (!no_team || sport_list); }
 
+// What a racing board (racing_board.h) has on: its race over, with the result
+// up, or on the grid or under way.
+enum class BoardOn : uint8_t { NO, OVER, RACE };
+
+// How long a board has the page while another has as much to show: once
+// through its three scenes.
+constexpr uint32_t kBoardRunMs = 45000;
+
+// Which of n boards goes up, -1 for none: a race before a result, and two the
+// same take turns. cur: the one up now, -1 for none, for up_ms so far.
+// away_ms: how long since each was last drawn, UINT32_MAX for never.
+inline int board_turn(const BoardOn *on, const uint32_t *away_ms, int n, int cur, uint32_t up_ms) {
+  int best = -1;
+  for (int i = 0; i < n; i++)
+    if (on[i] != BoardOn::NO &&
+        (best < 0 || on[i] > on[best] || (on[i] == on[best] && away_ms[i] > away_ms[best])))
+      best = i;
+  return best >= 0 && cur >= 0 && on[cur] == on[best] && up_ms < kBoardRunMs ? cur : best;
+}
+
 // Which of the three goes up: the one up stays while it is still on, else
 // the shortest first (a bout, then a race, then a golf round), so the long
-// one never keeps a short one off the board.
-inline SportUp sport_want(SportUp cur, bool f1, bool golf, bool ufc, bool nascar = false) {
-  if ((cur == SportUp::F1 && f1) || (cur == SportUp::GOLF && golf) || (cur == SportUp::UFC && ufc) ||
-      (cur == SportUp::NASCAR && nascar))
+// one never keeps a short one off the board. board: the racing board that is
+// on (board_turn), which can change while one is up.
+inline SportUp sport_want(SportUp cur, bool f1, bool golf, bool ufc, SportUp board = SportUp::NONE) {
+  if ((cur == SportUp::F1 && f1) || (cur == SportUp::GOLF && golf) || (cur == SportUp::UFC && ufc))
     return cur;
+  if (kRacingBoards && board != SportUp::NONE && (cur == SportUp::NASCAR || cur == SportUp::INDYCAR))
+    return board;
   if (ufc)
     return SportUp::UFC;
   if (f1)
     return SportUp::F1;
-  if (nascar)
-    return SportUp::NASCAR;
+  if (kRacingBoards && board != SportUp::NONE)
+    return board;
   if (golf)
     return SportUp::GOLF;
   return SportUp::NONE;
