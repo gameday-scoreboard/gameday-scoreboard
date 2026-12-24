@@ -365,25 +365,18 @@ inline int64_t f1_time(const char *iso) { return parse_iso8601_z(iso); }
 namespace detail {
 
 inline void fill_f1_weekend_filter(JsonDocument &f) {
-  JsonObject cal = f["leagues"][0]["calendar"][0].to<JsonObject>();
-  cal["label"] = true;
-  cal["startDate"] = true;
-  cal["endDate"] = true;
-  JsonObject ev = f["events"][0].to<JsonObject>();
-  ev["id"] = true;
-  ev["name"] = true;
-  ev["endDate"] = true;
-  ev["circuit"]["id"] = true;
-  JsonObject c = ev["competitions"][0].to<JsonObject>();
-  c["id"] = true;
-  c["date"] = true;
-  c["type"]["abbreviation"] = true;
-  c["type"]["text"] = true;
-  c["status"]["type"]["state"] = true;
-  JsonObject a = c["competitors"][0].to<JsonObject>();
-  a["id"] = true;
-  a["athlete"]["shortName"] = true;
-  a["athlete"]["displayName"] = true;
+  JsonObject root = f.to<JsonObject>();
+  keep(keep_each(keep_each(root, "leagues"), "calendar"), {"label", "startDate", "endDate"});
+  JsonObject ev = keep_each(root, "events");
+  keep(ev, {"id", "name", "endDate"});
+  keep(keep_in(ev, "circuit"), {"id"});
+  JsonObject c = keep_each(ev, "competitions");
+  keep(c, {"id", "date"});
+  keep(keep_in(c, "type"), {"abbreviation", "text"});
+  keep(keep_in(keep_in(c, "status"), "type"), {"state"});
+  JsonObject a = keep_each(c, "competitors");
+  keep(a, {"id"});
+  keep(keep_in(a, "athlete"), {"shortName", "displayName"});
 }
 
 }  // namespace detail
@@ -518,9 +511,9 @@ struct F1Status {
 namespace detail {
 
 inline void fill_f1_status_filter(JsonDocument &f) {
-  f["period"] = true;
-  f["flag"] = true;
-  f["type"]["state"] = true;
+  JsonObject root = f.to<JsonObject>();
+  keep(root, {"period", "flag"});
+  keep(keep_in(root, "type"), {"state"});
 }
 
 }  // namespace detail
@@ -554,9 +547,7 @@ struct F1Stat {
 namespace detail {
 
 inline void fill_f1_stat_filter(JsonDocument &f) {
-  JsonObject st = f["splits"]["categories"][0]["stats"][0].to<JsonObject>();
-  st["name"] = true;
-  st["value"] = true;
+  keep(keep_each(keep_each(keep_in(f.to<JsonObject>(), "splits"), "categories"), "stats"), {"name", "value"});
 }
 
 }  // namespace detail

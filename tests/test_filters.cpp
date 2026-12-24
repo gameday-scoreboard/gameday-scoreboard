@@ -4,8 +4,9 @@
 // A field missing from its list reads as absent on the panel and nothing says
 // so; a field too many costs memory on every read. So each list is compared
 // with fixtures/filters.json, which was written by the code as it was when
-// each field had a line of its own (dev c556615b). A read that starts keeping
-// another field adds it to that file by hand.
+// each field had a line of its own (dev c556615b, 3b645722 for the F1, UFC,
+// National Weather Service, single hour, ticker and Top 25 reads). A read that
+// starts keeping another field adds it to that file by hand.
 //
 // Build with `make` in tests/. `./build/test_filters --print` prints every
 // list as it is now, in the file's shape.

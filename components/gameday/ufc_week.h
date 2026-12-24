@@ -58,10 +58,7 @@ void ufc_fighter_url(char *out, size_t n, uint32_t fighter);
 namespace detail {
 
 inline void fill_ufc_tape_filter(JsonDocument &f) {
-  f["id"] = true;
-  f["height"] = true;
-  f["reach"] = true;
-  f["age"] = true;
+  keep(f.to<JsonObject>(), {"id", "height", "reach", "age"});
 }
 
 }  // namespace detail

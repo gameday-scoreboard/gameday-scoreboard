@@ -597,24 +597,17 @@ template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
 namespace detail {
 
 inline void fill_strip_filter(JsonDocument &f) {
-  JsonObject ev = f["events"].add<JsonObject>();
-  ev["id"] = true;
-  ev["date"] = true;
-  ev["status"]["period"] = true;
-  ev["status"]["clock"] = true;
-  ev["status"]["type"]["state"] = true;
-  ev["status"]["type"]["completed"] = true;
-  ev["status"]["type"]["shortDetail"] = true;
-  JsonObject co = ev["competitions"].add<JsonObject>();
-  co["timeValid"] = true;
-  co["neutralSite"] = true;
-  JsonObject c = co["competitors"].add<JsonObject>();
-  c["id"] = true;
-  c["homeAway"] = true;
-  c["team"]["abbreviation"] = true;
-  c["team"]["color"] = true;
-  c["score"] = true;
-  c["curatedRank"]["current"] = true;
+  JsonObject ev = keep_each(f.to<JsonObject>(), "events");
+  keep(ev, {"id", "date"});
+  JsonObject st = keep_in(ev, "status");
+  keep(st, {"period", "clock"});
+  keep(keep_in(st, "type"), {"state", "completed", "shortDetail"});
+  JsonObject comp = keep_each(ev, "competitions");
+  keep(comp, {"timeValid", "neutralSite"});
+  JsonObject c = keep_each(comp, "competitors");
+  keep(c, {"id", "homeAway", "score"});
+  keep(keep_in(c, "team"), {"abbreviation", "color"});
+  keep(keep_in(c, "curatedRank"), {"current"});
 }
 
 }  // namespace detail
@@ -688,14 +681,13 @@ template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, St
 namespace detail {
 
 inline void fill_rankings_filter(JsonDocument &f) {
-  f["date"] = true;
-  f["occurrence"]["displayValue"] = true;
-  f["occurrence"]["last"] = true;
-  JsonObject rank = f["ranks"][0].to<JsonObject>();
-  rank["current"] = true;
-  rank["previous"] = true;
-  rank["record"]["summary"] = true;
-  rank["team"]["$ref"] = true;
+  JsonObject root = f.to<JsonObject>();
+  keep(root, {"date"});
+  keep(keep_in(root, "occurrence"), {"displayValue", "last"});
+  JsonObject rank = keep_each(root, "ranks");
+  keep(rank, {"current", "previous"});
+  keep(keep_in(rank, "record"), {"summary"});
+  keep(keep_in(rank, "team"), {"$ref"});
 }
 
 }  // namespace detail

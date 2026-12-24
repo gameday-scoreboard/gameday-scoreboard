@@ -122,10 +122,7 @@ inline uint8_t nws_code(const char *words) {
 namespace detail {
 
 inline void fill_nws_grid_filter(JsonDocument &f) {
-  JsonObject p = f["properties"].to<JsonObject>();
-  p["gridId"] = true;
-  p["gridX"] = true;
-  p["gridY"] = true;
+  keep(keep_in(f.to<JsonObject>(), "properties"), {"gridId", "gridX", "gridY"});
 }
 
 }  // namespace detail
@@ -156,11 +153,7 @@ template<typename TInput> bool parse_nws_grid(TInput &input, NwsGrid &out) {
 namespace detail {
 
 inline void fill_nws_period_filter(JsonDocument &f) {
-  f["startTime"] = true;
-  f["isDaytime"] = true;
-  f["temperature"] = true;
-  f["temperatureUnit"] = true;
-  f["shortForecast"] = true;
+  keep(f.to<JsonObject>(), {"startTime", "isDaytime", "temperature", "temperatureUnit", "shortForecast"});
 }
 
 }  // namespace detail

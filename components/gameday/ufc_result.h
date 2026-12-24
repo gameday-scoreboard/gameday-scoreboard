@@ -93,11 +93,9 @@ inline bool ufc_finish_time_in(const UfcBout &b, const UfcResult *r) {
 namespace detail {
 
 inline void fill_ufc_result_filter(JsonDocument &f) {
-  f["type"]["name"] = true;
-  JsonObject r = f["result"].to<JsonObject>();
-  r["name"] = true;
-  r["displayName"] = true;
-  r["displayDescription"] = true;
+  JsonObject root = f.to<JsonObject>();
+  keep(keep_in(root, "type"), {"name"});
+  keep(keep_in(root, "result"), {"name", "displayName", "displayDescription"});
 }
 
 }  // namespace detail

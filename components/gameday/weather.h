@@ -723,10 +723,7 @@ inline std::string hour_url(float lat, float lon, int64_t epoch) {
 namespace detail {
 
 inline void fill_hour_filter(JsonDocument &f) {
-  JsonObject h = f["hourly"].to<JsonObject>();
-  h["temperature_2m"] = true;
-  h["weather_code"] = true;
-  h["is_day"] = true;
+  keep(keep_in(f.to<JsonObject>(), "hourly"), {"temperature_2m", "weather_code", "is_day"});
 }
 
 }  // namespace detail
