@@ -22,6 +22,7 @@
 #include "leaderboards.h"
 #include "league_mask.h"
 #include "league_switches.h"
+#include "leagues.h"
 #include "live_sports.h"
 #include "message.h"
 #include "night.h"
@@ -282,7 +283,7 @@ inline LeagueMask scan_league_bits(uint8_t mode, LeagueMask live) {
     case Mode::LIVE_ANY:
       return nfl | ncaa;
     case Mode::LIVE:
-      return game_leagues(live);
+      return live_mask_games(live);
     default:
       return 0;
   }
