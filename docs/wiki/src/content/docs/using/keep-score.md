@@ -83,6 +83,6 @@ After a win, **1** or **2** starts the next game, and **3** or **4** takes the l
 - A game stays on until you end it. If nobody touches it for 3 hours, or for 10 minutes after a win, the panel goes back to what it was showing.
 - If the Wi-Fi drops, the game and its clock stay on the screen, and phones can score again once the panel is back on it. If nobody has touched the game for 10 minutes and its clock isn't running, the panel may restart to get back on, and the score comes back with it.
 - The score survives a power cut, once it has stood for about 4 seconds. The clock comes back stopped, less than a minute from where it was, and Undo can only take back the last round, or the point that won.
-- Your teams' games don't take the panel over while you keep score, and the panel doesn't install an update.
+- Your teams' games don't take the panel over while you keep score, and the panel doesn't install an update. With [Team up](/using/team-up/) on **Split the games**, another panel may show the game this one had.
 - It works on every [panel size](/using/panel-sizes/), and with no internet: the phone only has to be on the same Wi-Fi as the panel.
 - Scripts can keep score too. See [Local API](/using/local-api/#keep-score-gamedaykeep).

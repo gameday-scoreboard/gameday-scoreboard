@@ -37,7 +37,7 @@ A panel with **Games at once** set to two or four counts with one game, the one 
 
 A panel with [F1](/using/f1/), [Golf](/using/golf/) or [UFC](/using/ufc/) up still counts with the game its board was on, so the others leave that game to it. With a team picked, or in **Live games**, the sport and the game take turns, and the game is back after **Switch every** (at least 30 seconds). A panel in **Favorite teams** that follows a driver, golfer or fighter and no team keeps them up until they're done, so the game behind them can be on no panel until then. Pick a team there, or set it to **Live games**, to have them take turns.
 
-A panel that turned to another page, like Weather, or whose screen is off, isn't showing a game, so another panel may take it.
+A panel that turned to another page, like Weather, that you're [keeping score](/using/keep-score/) on, or whose screen is off, isn't showing a game, so another panel may take it.
 
 ## Celebrations
 

@@ -493,6 +493,25 @@ static void test_can_play() {
   CHECK(team_can_play(false, board, 0xFFFFFF00u, 0x1400));
 }
 
+// Panel 1 has the only live game and starts keeping score over it. Panel 2 may
+// have the game then, and panel 1 says it has it again once the score is off.
+static void test_keep_score_frees_its_game() {
+  CHECK(team_has_board(false, true, false, false));
+  CHECK(!team_has_board(true, true, false, false));   // a dark screen
+  CHECK(!team_has_board(false, false, false, false)); // another page
+  CHECK(!team_has_board(false, true, true, false));   // a demo
+  const GameClaim game = claim(9, 100), other = claim(9, 0).later();
+  auto says = [&](bool keep) { return team_has_board(false, true, false, keep) ? game : GameClaim{}; };
+  Teammates two;
+  two.me = panel(2);
+  two.hear(beat(1, 1, says(false)), 1000, kNow);
+  CHECK(two.taken(other));
+  CHECK(two.hear(beat(1, 2, says(true)), 2000, kNow) == Teammates::Heard::CHANGED);
+  CHECK(two.size() == 1 && !two.at(0).claim.on() && !two.taken(other));
+  CHECK(two.hear(beat(1, 3, says(false)), 3000, kNow) == Teammates::Heard::CHANGED);
+  CHECK(two.taken(other));
+}
+
 static void test_settings() {
   CHECK(team_up_parse("off") == 0 && team_up_parse("split") == 1 && team_up_parse("same") == 2);
   CHECK(team_up_parse("") == -1 && team_up_parse("Split") == -1 && team_up_parse("1") == -1);
@@ -824,6 +843,7 @@ int main() {
   test_other_side();
   test_wave();
   test_can_play();
+  test_keep_score_frees_its_game();
   test_settings();
   test_room();
   test_bar();
