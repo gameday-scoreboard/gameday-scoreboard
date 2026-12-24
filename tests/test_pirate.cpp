@@ -64,9 +64,12 @@ static int32_t utc(int64_t) { return 0; }
 // US Central: CDT until 2 AM on 2026-11-01, CST until 2 AM on 2027-03-14.
 static int32_t central(int64_t t) { return t >= 1793516400 && t < 1805011200 ? -6 * 3600 : -5 * 3600; }
 
-static bool read(const std::string &json, WxForecast &f, WxUtcOffset offset, float lat = 39.06f, float lon = -108.57f) {
+// `at`: the panel's clock when it asked, a few seconds after the recording's.
+static constexpr int64_t kReadAt = 1694524760;
+static bool read(const std::string &json, WxForecast &f, WxUtcOffset offset, float lat = 39.06f, float lon = -108.57f,
+                 int64_t at = kReadAt) {
   StringSource s(json);
-  return parse_pirate_from(s, lat, lon, f, offset);
+  return parse_pirate_from(s, lat, lon, at, f, offset);
 }
 
 static const char *const kRecorded = "fixtures/pirate_grand_junction.json";
@@ -104,8 +107,8 @@ static void test_recorded() {
   CHECK(!f.hours[12].night && f.hours[13].night);  // 7 PM and 8 PM
   CHECK_EQ(f.hours[14].code, 2);
 
-  // A panel on another clock than the town's: the days are the town's, the
-  // hours and suns the panel's.
+  // A panel on another clock than the town's: the hours and suns are the
+  // panel's.
   CHECK(read(slurp(kRecorded), f, utc));
   CHECK_EQ(f.day0, wx_days_from_civil(2023, 9, 12));
   CHECK_EQ(f.hour0, wx_days_from_civil(2023, 9, 12) * 24 + 13);
@@ -118,6 +121,58 @@ static void test_recorded() {
   s.at = 1694524740;
   s.t10 = 900;
   CHECK_EQ(wx_with_station(f, s, s.at + 60).t10, 596);
+}
+
+// A reply for Dallas read at `now`, whose hours start there and whose days
+// start at the four local midnights given.
+static std::string reply(int64_t now, int offset_h, const int64_t (&midnight)[4], const char *hour0 = "50") {
+  std::string s = "{\"offset\":" + std::to_string(offset_h) + ",\"currently\":{\"time\":" + std::to_string(now) +
+                  ",\"icon\":\"clear-night\",\"temperature\":30,\"humidity\":-999,\"windSpeed\":-999},\"hourly\":{\"data\":[";
+  for (int i = 0; i < 20; i++)
+    s += std::string(i ? "," : "") + "{\"time\":" + std::to_string(now + i * 3600) + ",\"icon\":\"rain\",\"temperature\":" +
+         (i == 0 ? hour0 : std::to_string(50 + i).c_str()) + ",\"precipProbability\":0.256}";
+  s += "]},\"daily\":{\"data\":[";
+  for (int i = 0; i < 4; i++)
+    s += std::string(i ? "," : "") + "{\"time\":" + std::to_string(midnight[i]) +
+         ",\"icon\":\"snow\",\"temperatureHigh\":60,\"temperatureLow\":40}";
+  return s + "]}}";
+}
+
+// The panel's day tick (gameday.cpp wx_day_tick_) reads again whenever
+// wx_roll_day moves the forecast on, so a forecast just read must not move, or
+// the panel reads without end and uses up the owner's key.
+static void test_panel_date_ahead() {
+  WxForecast f;
+  // 3:19 AM on the 13th on the panel, still 7:19 AM on the 12th in the town
+  const auto ahead = [](int64_t) { return (int32_t) 14 * 3600; };
+  const int32_t panel_day = wx_days_from_civil(2023, 9, 13);
+  CHECK(read(slurp(kRecorded), f, ahead));
+  CHECK_EQ(f.day0, panel_day);
+  CHECK_EQ(f.today.hi10, 820);
+  CHECK_EQ(f.today.lo10, 540);
+  CHECK_EQ(f.today.wday, 3);
+  CHECK_EQ(f.next[0].hi10, 738);
+  CHECK_EQ(f.next[1].hi10, 759);
+  CHECK(f.has_later);
+  CHECK(!wx_roll_day(f, panel_day));
+  // At the panel's next midnight it moves on once, and the read after that stays
+  CHECK(wx_roll_day(f, panel_day + 1));
+  CHECK(read(slurp(kRecorded), f, ahead, 39.06f, -108.57f, kReadAt + 86400));
+  CHECK_EQ(f.day0, panel_day + 1);
+  CHECK(!wx_roll_day(f, panel_day + 1));
+
+  // Too old a reply to have three days left is a failed read, which waits
+  const int64_t days[] = {1793422800, 1793509200, 1793599200, 1793685600};
+  const std::string four = reply(1793505600, -5, days);
+  CHECK(read(four, f, central, 32.95f, -97.0f, 1793505600 + 86400));
+  CHECK(!f.has_later && !wx_roll_day(f, wx_days_from_civil(2026, 11, 1)));
+  CHECK(!read(four, f, central, 32.95f, -97.0f, 1793505600 + 2 * 86400));
+
+  // A panel whose date is behind the town's keeps the town's days
+  const auto behind = [](int64_t) { return (int32_t) -14 * 3600; };
+  CHECK(read(slurp(kRecorded), f, behind));
+  CHECK_EQ(f.day0, wx_days_from_civil(2023, 9, 12));
+  CHECK(!wx_roll_day(f, wx_days_from_civil(2023, 9, 11)));
 }
 
 static void test_codes() {
@@ -141,21 +196,6 @@ static void test_codes() {
              k.code);
     }
   }
-}
-
-// A reply for Dallas read at `now`, whose hours start there and whose days
-// start at the four local midnights given.
-static std::string reply(int64_t now, int offset_h, const int64_t (&midnight)[4], const char *hour0 = "50") {
-  std::string s = "{\"offset\":" + std::to_string(offset_h) + ",\"currently\":{\"time\":" + std::to_string(now) +
-                  ",\"icon\":\"clear-night\",\"temperature\":30,\"humidity\":-999,\"windSpeed\":-999},\"hourly\":{\"data\":[";
-  for (int i = 0; i < 20; i++)
-    s += std::string(i ? "," : "") + "{\"time\":" + std::to_string(now + i * 3600) + ",\"icon\":\"rain\",\"temperature\":" +
-         (i == 0 ? hour0 : std::to_string(50 + i).c_str()) + ",\"precipProbability\":0.256}";
-  s += "]},\"daily\":{\"data\":[";
-  for (int i = 0; i < 4; i++)
-    s += std::string(i ? "," : "") + "{\"time\":" + std::to_string(midnight[i]) +
-         ",\"icon\":\"snow\",\"temperatureHigh\":60,\"temperatureLow\":40}";
-  return s + "]}}";
 }
 
 static void test_daylight_saving() {
@@ -257,6 +297,7 @@ static void test_waits() {
 
 int main() {
   test_recorded();
+  test_panel_date_ahead();
   test_codes();
   test_daylight_saving();
   test_not_a_forecast();

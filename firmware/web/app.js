@@ -2226,6 +2226,7 @@ const homeColleges = (state) => {
   wxKey.onkeydown = (e) => { if (e.key === "Enter") postWxKey(); };
   $("#wxKeyClear").onclick = () => setGD({ wxsrc: wxSrc.value, wxkey: "" }).then((ok) => { if (ok) toast("Key cleared"); });
   // How the owner's source is doing: "" while it works or hasn't been asked.
+  const wxGoesUsual = $("#wxGoes").textContent;
   const wxOwnText = () => {
     if (!S.wxkey_set) return "Until you save a key, the weather is from the usual sources.";
     const st = (S.wx || {}).own;
@@ -2259,6 +2260,9 @@ const homeColleges = (state) => {
     const own = S.wxsrc ? wxOwnText() : "";
     $("#wxOwn").hidden = !own;
     $("#wxOwn").textContent = own;
+    $("#wxGoes").textContent = S.wxsrc && S.wxkey_set
+      ? "Your town's place on the map and your key go to Pirate Weather for the forecast. Open-Meteo finds the town, and the usual sources fill in when Pirate Weather can't be used."
+      : wxGoesUsual;
     const w = S.wx;
     const place = $("#wxPlace");
     const read = $("#wxRead");

@@ -352,7 +352,7 @@ int main() {
     measure("weather_pirate", [&] {
       Source source(json);
       WxForecast f;
-      return parse_pirate_from(source, 39.06f, -108.57f, f, [](int64_t) { return (int32_t) -6 * 3600; });
+      return parse_pirate_from(source, 39.06f, -108.57f, 1694524740, f, [](int64_t) { return (int32_t) -6 * 3600; });
     });
   }
   {

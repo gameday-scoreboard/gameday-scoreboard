@@ -70,9 +70,11 @@ inline int32_t pirate_minutes(JsonVariantConst t, WxUtcOffset offset) {
 // Parses the reply. False when it lacks the reading now or three days. A
 // value Pirate Weather has no data for is -999, out of range here. The high is
 // the day's from 6 AM to 6 PM and the low is that night's, as the National
-// Weather Service has them.
+// Weather Service has them. `at` is the panel's clock: the days before its date,
+// which a town behind it still has, are passed over. A forecast that began with
+// one would be moved on (wx_roll_day) and read again at once, without end.
 template<typename TInput>
-bool parse_pirate(TInput &input, float lat, float lon, WxForecast &out, WxUtcOffset offset) {
+bool parse_pirate(TInput &input, float lat, float lon, int64_t at, WxForecast &out, WxUtcOffset offset) {
   JsonDocument filter(detail::json_allocator());
   detail::fill_pirate_filter(filter);
   JsonDocument doc(detail::json_allocator());
@@ -100,12 +102,20 @@ bool parse_pirate(TInput &input, float lat, float lon, WxForecast &out, WxUtcOff
   const float town_h = doc["offset"] | 0.0f;
   if (!(town_h >= -14.0f && town_h <= 14.0f))
     return false;
+  auto date_of = [&](JsonObjectConst r) {
+    if (detail::pirate_minutes(r["time"], offset) == 0)
+      return (int32_t) 0;
+    return (int32_t) (((r["time"] | (int64_t) 0) + 12 * 3600 + (int64_t) (town_h * 3600.0f)) / 86400);
+  };
+  const int32_t today = (int32_t) ((at + offset(at)) / 86400);
   JsonArrayConst days = doc["daily"]["data"];
+  size_t past = 0;
+  while (past < days.size() && date_of(days[past]) < today)
+    past++;
   for (size_t i = 0; i < 4; i++) {
-    JsonObjectConst r = days[i];
+    JsonObjectConst r = days[past + i];
     WxDay &d = i == 0 ? f.today : i < 3 ? f.next[i - 1] : f.later;
-    const int64_t noon = (r["time"] | (int64_t) 0) + 12 * 3600 + (int64_t) (town_h * 3600.0f);
-    const int32_t date = detail::pirate_minutes(r["time"], offset) == 0 ? 0 : (int32_t) (noon / 86400);
+    const int32_t date = date_of(r);
     if (date == 0 || (i > 0 && date != f.day0 + (int32_t) i) || !detail::wx_degrees(r["temperatureHigh"], d.hi10) ||
         !detail::wx_degrees(r["temperatureLow"], d.lo10)) {
       if (i < 3)
@@ -163,7 +173,7 @@ bool parse_pirate(TInput &input, float lat, float lon, WxForecast &out, WxUtcOff
 }
 
 // Compiled once for the HTTP reply, in espn_parse.cpp (weather.h WxSource).
-bool parse_pirate_from(WxSource &input, float lat, float lon, WxForecast &out, WxUtcOffset offset);
+bool parse_pirate_from(WxSource &input, float lat, float lon, int64_t at, WxForecast &out, WxUtcOffset offset);
 
 // How the owner's source is doing. In PSRAM, main loop only.
 struct WxOwnReads {

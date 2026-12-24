@@ -375,8 +375,8 @@ bool parse_hour_from(WxSource &input, WxHour &out) { return parse_hour(input, ou
 bool parse_stations_from(WxSource &input, float lat, float lon, int64_t now, WxStation &out) {
   return parse_stations(input, lat, lon, now, out);
 }
-bool parse_pirate_from(WxSource &input, float lat, float lon, WxForecast &out, WxUtcOffset offset) {
-  return parse_pirate(input, lat, lon, out, offset);
+bool parse_pirate_from(WxSource &input, float lat, float lon, int64_t at, WxForecast &out, WxUtcOffset offset) {
+  return parse_pirate(input, lat, lon, at, out, offset);
 }
 bool parse_nws_grid_from(WxSource &input, NwsGrid &out) { return parse_nws_grid(input, out); }
 bool parse_nws_days_from(WxSource &input, NwsDays &out) { return parse_nws_days(input, out); }

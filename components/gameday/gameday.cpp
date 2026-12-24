@@ -8176,7 +8176,8 @@ void GamedayComponent::start_wx_job_() {
     this->job_.need_wx = 11;
     this->job_.wx_lat = this->wx_.lat;
     this->job_.wx_lon = this->wx_.lon;
-    this->job_.wx_key = this->wx_own_.saved.key();
+    this->job_.wx_at = (int64_t) this->time_->timestamp_now();
+    memcpy(this->job_.wx_key, this->wx_own_.saved.key(), sizeof(this->job_.wx_key));
     this->job_.wx_url = ::espn::pirate_url(this->wx_.lat, this->wx_.lon);
   } else {
     this->job_.need_wx = 2;
@@ -8234,7 +8235,7 @@ void GamedayComponent::run_wx_job_() {
     size_t readBytes(char *dst, size_t n) override { return this->r.readBytes(dst, n); }
     ContainerReader &r;
   } source(reader);
-  bool ok = own ? ::espn::parse_pirate_from(source, j.wx_lat, j.wx_lon, j.wx_forecast, utc_offset_at)
+  bool ok = own ? ::espn::parse_pirate_from(source, j.wx_lat, j.wx_lon, j.wx_at, j.wx_forecast, utc_offset_at)
              : j.need_wx == 1 || j.need_wx == 3 ? ::espn::parse_geocode_from(source, j.wx_place)
              : j.need_wx == 5                ? ::espn::parse_where_from(source, j.wx_place)
              : j.need_wx == 4                ? ::espn::parse_hour_from(source, j.wx_hour)

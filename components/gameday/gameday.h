@@ -1658,7 +1658,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool wx_job_current_() const { return this->job_.wx_lat == this->wx_.lat && this->job_.wx_lon == this->wx_.lon; }
   // And, for the owner's source, for the key set now.
   bool wx_own_job_current_() const {
-    return this->wx_job_current_() && this->wx_own_.saved.has_key() && this->job_.wx_key == this->wx_own_.saved.key();
+    return this->wx_job_current_() && this->wx_own_.saved.has_key() &&
+           strcmp(this->job_.wx_key, this->wx_own_.saved.key()) == 0;
   }
   void apply_station_job_();
   void wx_redraw_();  // the state document and whatever shows the weather
@@ -2560,7 +2561,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // task so it never runs alongside an ESPN read.
     uint8_t need_wx{0};
     std::string wx_url;
-    std::string wx_key;   // the owner's key for a read of their source
+    char wx_key[::espn::kFlTextMax + 1]{};  // the owner's key for a read of their source
     std::string wx_town;  // the town the lookup is for
     float wx_lat{0}, wx_lon{0};  // the place the forecast is for
     ::espn::WxPlace wx_place;
