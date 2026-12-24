@@ -95,14 +95,6 @@ inline const Team *find_team(League league, uint32_t espn_id) {
   return nullptr;
 }
 
-// ESPN's primary color for a team in teams.h, white if it has none.
-inline uint32_t team_rgb(League league, uint32_t espn_id) {
-  for (size_t i = 0; i < kTeamColorCount; i++)
-    if (kTeamColors[i].league == league && kTeamColors[i].espn_id == espn_id)
-      return kTeamColors[i].rgb;
-  return 0xFFFFFF;
-}
-
 // The stock matchups when nobody has picked one: Cowboys at Eagles, and
 // Michigan at Ohio State.
 constexpr uint32_t kDemoProHome = 6, kDemoProAway = 21;

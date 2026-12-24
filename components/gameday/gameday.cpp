@@ -25,6 +25,7 @@
 #include "panel_text.h"
 #include "racing_big.h"
 #include "reply_end.h"
+#include "team_colors.h"
 #include "timezones.h"
 #include "timezones_parsed.h"
 
@@ -8148,18 +8149,13 @@ bool GamedayComponent::clock_now(::espn::ClkNow &t) const {
   t.wday = now.day_of_week - 1;
   t.month = now.month;
   t.mday = now.day_of_month;
-  // Favorite #1 as fallback_team_() has it, by its schedule's color; a panel
-  // on Live games has read only the one team's schedule.
-  const std::string *color = &this->schedule_.team_color;
-  if (this->favorites_mode_()) {
-    for (const auto &e : this->fav_)
-      if (!e.solo) {
-        color = &e.sched.team_color;
-        break;
-      }
-  }
-  // No color until ESPN's first read: the look has one of its own
-  t.team = color->empty() ? 0 : ::espn::clock_color(true, ::espn::parse_color(*color));
+  // Built in (team_colors.h): Live games never reads favorite #1's schedule
+  // while other teams' games are on.
+  const ::espn::Team *team = this->fallback_team_();
+  t.team = team == nullptr ? 0 : ::espn::clock_color(true, ::espn::team_rgb(team));
+  const ::espn::ClkNow usual;  // the sun's times without a forecast
+  t.sunrise = usual.sunrise;
+  t.sunset = usual.sunset;
   const ::espn::WxForecast &f = this->wx_forecast_;
   const int32_t day = ::espn::wx_days_from_civil(now.year, now.month, now.day_of_month) - f.day0;
   if (f.valid && day >= 0 && day < (int32_t) ::espn::kWxSunDays && f.sunrise[day] != ::espn::kWxNoSun &&

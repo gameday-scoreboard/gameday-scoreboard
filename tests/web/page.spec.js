@@ -6332,6 +6332,22 @@ test("clock page: Look picks how the time is drawn", async ({ page, request }) =
   await expect(page.locator("#clkCtls")).toBeHidden();
 });
 
+test("clock page: Look shows when the page opens on the Clock before the settings are read", async ({ page, request }) => {
+  await reset(request, { clklook: 3 });
+  await page.goto("/");
+  await pickPage(page, "Clock");
+  await expect(page.locator("#clkCtls")).toBeVisible();
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route("**/gameday/state*", async (route) => { await held; await route.continue(); });
+  await page.reload();
+  await expectPage(page, "Clock");
+  await expect(page.locator("#clkCtls")).toBeHidden();
+  release();
+  await expect(page.locator("#clkCtls")).toBeVisible();
+  await expect(page.locator("#clkLookChips .chip.on")).toHaveText("Night dial");
+});
+
 test("clock page: firmware from before the looks has no Look", async ({ page, request }) => {
   await reset(request, { clklook: null });
   await page.goto("/");

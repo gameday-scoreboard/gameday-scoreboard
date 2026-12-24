@@ -185,7 +185,7 @@ constexpr uint32_t kClkPressMs = 420, kClkShineMs = 900;
 inline uint32_t clk_team(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
   const ClkTeamLay l = clk_team_size(f);
   const ClkKit c = clk_kit(t.team);
-  const int key = (t.mday * 4 + (t.hour >= 12) * 2 + (t.hour12() < 10)) ^ (int) (t.team << 7 & 0x3FFFFFFF);
+  const int key = (t.mday * 4 + (t.hour >= 12) * 2 + (t.hour12() < 10)) ^ (int) (t.team << 7);
   const bool redo = k.fresh || k.back_key != key;
   if (k.fresh)
     clk_block_make(k.digits, l.dw - 1, l.dh, l.r + l.edge);

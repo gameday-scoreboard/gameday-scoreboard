@@ -2828,6 +2828,7 @@ const homeColleges = (state) => {
       $("#takeBackNow").textContent = "Back to " + back + " now";
       $("#takeBackNow").onclick = () => post(byName["Select Page"] || "select/Select Page", "set", { option: back });
     }
+    $("#clkCtls").hidden = page !== "Clock" || S.clklook === undefined;  // firmware from before the looks
     clkLook();
     const box = $("#pageTown");
     box.hidden = S.town === undefined || !(wx || fl);  // firmware from before the town
@@ -5410,7 +5411,6 @@ const homeColleges = (state) => {
     { name: "Select Page", into: "#showCtls", label: "Showing", tiles: true, onValue: (v) => {
       $("#fxCtls").hidden = v !== "Effects";
       $("#sbCtls").hidden = v !== "Smart board";
-      $("#clkCtls").hidden = v !== "Clock" || !S || S.clklook === undefined;  // firmware from before the looks
       $("#flCtls").hidden = v !== "Flights";
       $("#wxpCtls").hidden = v !== "Weather";
       renderPageSetup();
