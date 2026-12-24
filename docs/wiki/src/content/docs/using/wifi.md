@@ -100,7 +100,7 @@ The Android app gets **Add network** too.
 
 ## When Wi-Fi drops
 
-A short drop, like a mesh system moving the panel to another access point, doesn't show. After 10 seconds without Wi-Fi the panel covers the board with **Lost Wi-Fi**, the network's name and the QR code for the Game Day app, so a stale score isn't left up.
+A short drop, like a mesh system moving the panel to another access point, doesn't show. After 10 seconds without Wi-Fi the panel covers the board with **Lost Wi-Fi**, the network's name and the QR code for the Game Day app, so a stale score isn't left up. When the router is only away for a few seconds, the panel is back on seconds after it.
 
 - After 30 seconds, the panel turns Bluetooth back on so the Game Day app can reach it. A changed router password is the common case: press the top button once, then open the app and give the panel the new password.
 - The panel asks for that press so nobody nearby can move it onto their own network while your Wi-Fi is down. Its screen says **Press the top button** until you do, then **Scan to fix**. After the press, the app has 3 minutes to connect, and once it's connected there's no time limit. A short press here doesn't turn the screen off. On a DIY panel, press the board's **BOOT** button instead.
