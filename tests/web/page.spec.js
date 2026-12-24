@@ -5845,6 +5845,7 @@ test("a setup screen post the panel never answers holds the settings after it fo
   await expect.poll(() => walks(request)).toEqual(["1", "0"]);
 });
 
+const LATE = "The panel didn't answer. Check the list before you try again.";
 // The page gives a file 30 seconds, and a second more for each 8 KB (sendMs in app.js).
 test("a picture the panel stops answering in the middle of says so, and the next one goes", async ({ page, request }) => {
   await hang(request, "/gameday/picture");
@@ -5858,18 +5859,29 @@ test("a picture the panel stops answering in the middle of says so, and the next
   await page.clock.fastForward(29000);
   await expect(page.locator("#picNote")).toHaveText("Sending...");
   await page.clock.fastForward(2000);
-  await expect(page.locator("#toast")).toHaveText("Device did not respond. Try again.");
-  await expect(page.locator("#picNote")).toBeHidden();
+  await expect(page.locator("#picNote")).toHaveText(LATE);
   await reset(request);
   await page.locator("#picFile").evaluate((i) => { i.value = ""; });
   await page.setInputFiles("#picFile", blue);
   await expect(page.locator("#picNote")).toHaveText(PIC_NEXT);
 });
 
-test("a restore the panel never answers says so", async ({ page, request }) => {
+for (const cut of [false, true]) test("a restore the panel never answers says so" + (cut ? ", nor one cut off after its first line" : ""), async ({ page, request }) => {
+  await reset(request);
   const doc = await (await request.get("/gameday/settings")).json();
   await hang(request, "/gameday/settings");
   await page.clock.install();
+  // An answer that starts, says 200 and stops there.
+  if (cut) await page.addInitScript(() => {
+    const real = window.fetch;
+    window.fetch = (url, init) => {
+      if (url !== "/gameday/settings" || !init || init.method !== "POST") return real(url, init);
+      real(url, init).catch(() => {});
+      return Promise.resolve(new Response(new ReadableStream({
+        start: (c) => init.signal.addEventListener("abort", () => c.error(new DOMException("cut off", "AbortError"))),
+      })));
+    };
+  });
   // The page's own reads of the settings are answered; the restore's post isn't.
   await page.route("**/gameday/settings?*", (route) => route.fulfill({ json: doc }));
   await page.goto("/");
@@ -5882,15 +5894,71 @@ test("a restore the panel never answers says so", async ({ page, request }) => {
   await expect(page.locator("#toast")).toHaveText("Device did not respond. Try again.");
 });
 
-test("a network the panel never answers about gives Save back after 8 seconds", async ({ page, request }) => {
+// A Wi-Fi card post the panel takes (or, with lost, never gets) and the page never hears back about.
+const unheard = async (page, glob, lost) => {
+  const taken = [];
+  await page.route(glob, async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    if (!lost) await route.fetch();
+    taken.push(route.request().url());
+  });
+  return taken;
+};
+
+test("a network saved without the answer arriving shows in the list, and Save comes back after 8 seconds", async ({ page, request }) => {
   const f = await netForm(page, request);
-  await page.route("**/gameday/wifi", () => {});  // the save, never answered
+  const taken = await unheard(page, "**/gameday/wifi");
   await page.clock.install();
   await f.add("Lake", "lakepass1");
   await expect(page.locator("#netSave")).toBeDisabled();
+  await expect.poll(() => taken.length).toBe(1);
   await page.clock.fastForward(ANSWER_MS);
-  await expect(f.msg).toHaveText("The panel didn't save Lake. Try again.");
+  await expect(f.msg).toHaveText(LATE);
   await expect(page.locator("#netSave")).toBeEnabled();
+  await expect(f.rows).toHaveCount(3);
+  await expect(f.rows.nth(1).locator("label")).toContainText("Lake");
+});
+
+test("a network forgotten without the answer arriving leaves the list, and one not forgotten can be tried again", async ({ page, request }) => {
+  page.on("dialog", (d) => d.accept());
+  for (const lost of [false, true]) {
+    const f = await netForm(page, request);
+    const taken = await unheard(page, "**/gameday/wifi?forget=*", lost);
+    await page.clock.install();
+    await expect(f.rows).toHaveCount(2);
+    await f.rows.nth(0).locator("button").click();
+    await expect.poll(() => taken.length).toBe(1);
+    await page.clock.fastForward(ANSWER_MS);
+    await expect(page.locator("#toast")).toHaveText(LATE);
+    await expect.poll(async () => { await page.clock.runFor(1000); return f.rows.count(); }, { timeout: 20000 }).toBe(lost ? 2 : 1);
+    await expect(f.rows.nth(0).locator("label small")).toHaveText("Connected");
+    await expect(f.rows.nth(0).locator("button")).toBeEnabled();
+    await page.unrouteAll();
+  }
+});
+
+for (const [lost, said] of [[false, "The panel is on Cabin now."], [true, "The panel can't switch to Cabin right now. It's still on Home."]])
+  test("a switch the page never hears back about is looked up: " + said, async ({ page, request }) => {
+    const f = await netForm(page, request);
+    const taken = await unheard(page, "**/gameday/wifi?switch=*", lost);
+    page.on("dialog", (d) => d.accept());
+    await page.clock.install();
+    await f.add("Cabin", "cabinpass");
+    await expect.poll(async () => { await page.clock.runFor(1500); return taken.length; }).toBe(1);
+    await page.clock.fastForward(ANSWER_MS);
+    await expect(f.msg).toHaveText("The panel didn't answer. Checking whether it switches to Cabin…");
+    await expect.poll(async () => { await page.clock.runFor(1000); return f.msg.textContent(); }, { timeout: 20000 }).toBe(said);
+  });
+
+test("a look for networks that never reached the panel doesn't say there are none", async ({ page, request }) => {
+  await netForm(page, request);
+  const taken = await unheard(page, "**/gameday/wifi?scan=1", true);
+  await page.clock.install();
+  await page.locator("#netAdd").click();
+  await expect.poll(() => taken.length).toBe(1);
+  await page.clock.fastForward(ANSWER_MS);
+  await expect.poll(async () => { await page.clock.runFor(1500); return page.locator("#netScanMsg").textContent(); })
+    .toBe("The panel didn't answer. Type the network's name below, or look again.");
 });
 
 for (const { name, open, tap, said } of [

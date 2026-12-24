@@ -143,7 +143,7 @@ test("a picture the panel stops answering in the middle of isn't left on Sending
   await page.clock.fastForward(29000);
   await expect(note).toHaveText("Sending...");
   await page.clock.fastForward(2000);
-  await expect(note).toHaveText("Not added: Device did not respond. Try again.");
+  await expect(note).toHaveText("The panel didn't answer. Check the list before you try again.");
 
   // 800 KB: 30 seconds and 100 more.
   const big = pic("box_d2.gif");
@@ -152,7 +152,22 @@ test("a picture the panel stops answering in the middle of isn't left on Sending
   await page.clock.fastForward(129000);
   await expect(note).toHaveText("Sending...");
   await page.clock.fastForward(2000);
-  await expect(note).toHaveText("Not added: Device did not respond. Try again.");
+  await expect(note).toHaveText("The panel didn't answer. Check the list before you try again.");
+});
+
+test("a picture that lands without its answer arriving shows in the list", async ({ page, request }) => {
+  await reset(request, { present: true });
+  await page.clock.install();
+  await page.goto("/#pictures");
+  await libShown(page);
+  let kept = 0;
+  await page.route("**/gameday/library?name=*", async (route) => { await route.fetch(); kept++; });  // and no answer
+  await page.setInputFiles("#libFile", pic("box_d2.gif"));
+  await expect.poll(() => kept).toBe(1);
+  await expect(page.locator("#libCount")).toHaveText("Yours (0)");
+  await page.clock.fastForward(31000);
+  await expect(page.locator("#libCount")).toHaveText("Yours (1)");
+  await expect(page.locator("#libNote")).toHaveText("The panel didn't answer. Check the list before you try again.");
 });
 
 test("Show now and Delete say so when the panel never answers", async ({ page, request }) => {

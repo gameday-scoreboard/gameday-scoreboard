@@ -1006,7 +1006,10 @@ const homeColleges = (state) => {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), ms);
     try {
-      return await read(await fetch(url, Object.assign({}, init, { signal: ctl.signal })));
+      const got = await read(await fetch(url, Object.assign({}, init, { signal: ctl.signal })));
+      // An answer the limit cut off partway is no answer, whatever read made of it.
+      if (ctl.signal.aborted) throw new DOMException("no answer", "AbortError");
+      return got;
     } finally {
       clearTimeout(timer);
     }
@@ -1018,6 +1021,9 @@ const homeColleges = (state) => {
   const sendMs = (bytes) => SLOW_MS + bytes / 8;
   // For fetchIn's read: the answer with its JSON, {} when it has none.
   const withJson = async (r) => ({ ok: r.ok, status: r.status, j: await r.json().catch(() => ({})) });
+  // The panel takes one request at a time, so one the page gave up on may
+  // still go through: the owner looks before doing it again.
+  const LATE = "The panel didn't answer. Check the list before you try again.";
   const whyNot = (e) => (e.name === "AbortError" ? "no answer" : e.message || "network");
   const post = async (id, action, params, attempt = 0) => {
     const e = ents[id] || { id };
@@ -4227,8 +4233,8 @@ const homeColleges = (state) => {
     try {
       r = await fetchIn("/gameday/picture", { method: "POST", headers: { "Content-Type": body.type || "application/octet-stream" }, body }, withJson, sendMs(body.size));
     } catch (_) {
-      picNote("");
-      toast("Device did not respond. Try again.");
+      picNote(LATE);
+      scheduleState(0);
       return;
     }
     if (!r.ok) { picNote("Not added: " + (r.j.error || "the panel answered " + r.status + ".")); return; }
@@ -4273,7 +4279,7 @@ const homeColleges = (state) => {
       const r = await fetchIn("/gameday/library?" + query, body ? { method: "POST", headers: { "Content-Type": body.type }, body } : { method: "POST" }, withJson, ms);
       return r.ok ? r.j : { error: r.j.error || "The panel answered " + r.status + "." };
     } catch (_) {
-      return { error: "Device did not respond. Try again." };
+      return { error: "Device did not respond. Try again.", late: true };
     }
   };
   // tries: how many more times to ask when the panel doesn't answer.
@@ -4513,6 +4519,7 @@ const homeColleges = (state) => {
   const libSend = async (name, body, note = libNote) => {
     note("Sending...");
     const j = await libPost(qs({ name }), body);
+    if (j.late) { note(LATE); libLoad(); return false; }
     if (j.error) { note("Not added: " + j.error); return false; }
     note("");
     // S is null until the panel's state first reads.
@@ -6516,7 +6523,10 @@ const homeColleges = (state) => {
           else if (n.connected && !others.length) toast("Forgot " + n.ssid + ". It's the only saved network, so the panel stays on it");
           else toast("Forgot " + n.ssid);
         } catch (_) {
-          toast("Could not forget " + n.ssid);
+          toast(LATE);
+          b.disabled = false;
+          followMove();
+          return;
         }
         loadNetworks();
       };
@@ -6641,9 +6651,12 @@ const homeColleges = (state) => {
     const again = $("#netRescan");
     again.disabled = true;
     scanMsg("Looking for networks…");
+    let asked = true;
     try {
       await fetchIn("/gameday/wifi?scan=1", { method: "POST" });
-    } catch (_) {}
+    } catch (_) {
+      asked = false;
+    }
     let j = null;
     for (let i = 0; i < 8; i++) {
       await nap(1500);
@@ -6658,8 +6671,8 @@ const homeColleges = (state) => {
     }
     if (run !== scanRun) return;
     again.disabled = false;
-    if (!j) return scanMsg("The panel didn't answer. Type the network's name below, or look again.");
-    renderNetworks(j);
+    if (j) renderNetworks(j);
+    if (!j || (!asked && !(j.nearby || []).length)) return scanMsg("The panel didn't answer. Type the network's name below, or look again.");
     renderNearby(j);
   };
   const openNetForm = (open) => {
@@ -6688,8 +6701,11 @@ const homeColleges = (state) => {
     try {
       r = await fetchIn("/gameday/wifi?switch=" + encodeURIComponent(ssid), { method: "POST" });
     } catch (_) {}
-    if (!r || !r.ok) return netMsg("The panel can't switch to " + ssid + " right now. It's still on " + home + ".");
-    netMsg("Switching to " + ssid + ". The panel shows Joining while it tries.");
+    const stays = "The panel can't switch to " + ssid + " right now. It's still on " + home + ".";
+    if (r && !r.ok) return netMsg(stays);
+    // With no answer the panel may switch all the same, so look before saying.
+    netMsg(r ? "Switching to " + ssid + ". The panel shows Joining while it tries." : "The panel didn't answer. Checking whether it switches to " + ssid + "…");
+    let still = 0;
     // The panel is off Wi-Fi for a few seconds at least, longer when the new
     // network doesn't work. Ask until it answers with how it went.
     const until = Date.now() + 90000;
@@ -6707,6 +6723,7 @@ const homeColleges = (state) => {
         if ((j.networks || []).some((n) => n.ssid === ssid && n.connected)) return netMsg("The panel is on " + ssid + " now.");
         if (j.failed === ssid)
           return netMsg("The panel couldn't join " + ssid + ", so it went back to " + home + ". Check the name and password, then add it again.");
+        if (!r && (j.networks || []).some((n) => n.connected) && ++still === 3) return netMsg(stays);
       }
       await nap(3000);
     }
@@ -6757,7 +6774,8 @@ const homeColleges = (state) => {
       r = await fetchIn("/gameday/wifi", { method: "POST", body: new URLSearchParams({ ssid, password: pass }) }, withJson);
     } catch (_) {}
     $("#netSave").disabled = false;
-    if (!r || !r.ok) return netMsg((r && r.j.error) || "The panel didn't save " + ssid + ". Try again.");
+    if (!r) { loadNetworks(2); return netMsg(LATE); }
+    if (!r.ok) return netMsg(r.j.error || "The panel didn't save " + ssid + ". Try again.");
     openNetForm(false);
     netMsg("Saved " + ssid + ". Checking whether the panel can see it…");
     offerSwitch(ssid);
