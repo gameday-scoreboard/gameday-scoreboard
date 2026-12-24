@@ -15,7 +15,7 @@ endif
 # parsers read (fixtures/espn_fields.json, scripts/espn_fixture_trim.py).
 PYTHON ?= python3
 
-TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_wake_day build/test_schedule_walk build/test_flights build/test_flights_radar build/test_flights_sky build/test_flights_board build/test_flights_trip build/test_flights_rare build/test_flights_empty build/test_frame_bands build/test_weather_page build/test_weather_sky build/test_weather_big build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_racing_big build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_typed_join build/test_boot_button build/test_boot_screen build/test_offline_restart build/test_score_strip build/test_sport_turn build/test_win_chart build/test_panel_shape build/test_frame_rows build/test_frame_guard build/test_screen_answer build/test_board_text build/test_read_pace
+TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_wake_day build/test_schedule_walk build/test_flights build/test_flights_radar build/test_flights_sky build/test_flights_board build/test_flights_trip build/test_flights_rare build/test_flights_empty build/test_frame_bands build/test_weather_page build/test_nws build/test_weather_sky build/test_weather_big build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_racing_big build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_typed_join build/test_boot_button build/test_boot_screen build/test_offline_restart build/test_score_strip build/test_sport_turn build/test_win_chart build/test_panel_shape build/test_frame_rows build/test_frame_guard build/test_screen_answer build/test_board_text build/test_read_pace
 # The media library's store (media_store.cpp).
 TEST_PROGRAMS += build/test_media_store build/test_media_store_asan
 # Two or four games on one screen
@@ -31,6 +31,10 @@ TEST_PROGRAMS += build/test_saved_networks_slots
 TEST_PROGRAMS += build/test_golf_card
 # The other panels on the network (panels_near.h).
 TEST_PROGRAMS += build/test_panels_near
+# The addresses the panel answers to (site_guard.h).
+TEST_PROGRAMS += build/test_site_guard
+# The weather now from airport weather stations (weather_station.h).
+TEST_PROGRAMS += build/test_weather_station
 
 # The tests run one at a time, after every program is built, even under
 # `make -j`. `make programs` builds them without running anything.
@@ -70,6 +74,8 @@ all: $(TEST_PROGRAMS)
 	./build/test_flights_empty
 	./build/test_frame_bands
 	./build/test_weather_page
+	./build/test_weather_station
+	./build/test_nws
 	./build/test_weather_sky
 	./build/test_weather_big
 	./build/test_other_scores
@@ -85,6 +91,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_read_pace
 	./build/test_screen_answer
 	./build/test_panels_near
+	./build/test_site_guard
 	./build/test_storage
 	./build/test_clock
 	./build/test_report
@@ -213,7 +220,7 @@ build/test_smart_board: test_smart_board.cpp ../components/gameday/smart_board.h
 
 # A day of Game-day wake, After the game and the night schedule, walked one
 # minute at a time (wake.h, night.h).
-build/test_wake_day: test_wake_day.cpp ../components/gameday/wake.h ../components/gameday/night.h ../components/gameday/showing.h ../components/gameday/leagues.h
+build/test_wake_day: test_wake_day.cpp ../components/gameday/wake.h ../components/gameday/night.h ../components/gameday/showing.h ../components/gameday/leagues.h ../components/gameday/league_switches.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_wake_day.cpp -o $@ $(LDFLAGS)
 
@@ -381,6 +388,17 @@ build/test_weather_page: test_weather_page.cpp $(PARSER_OBJS) $(wildcard ../comp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_weather_page.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
+# The weather now: the stations' reports, which one is used and when they are
+# read (weather_station.h).
+build/test_weather_station: test_weather_station.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_weather_station.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The National Weather Service's forecast days for a town in the US (nws.h).
+build/test_nws: test_nws.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_nws.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
 # The shape a panel starts in: the bench's built-as byte and Factory Reset (panel_shape.h).
 build/test_panel_shape: test_panel_shape.cpp ../components/panel_layout/panel_shape.h
 	@mkdir -p build
@@ -405,6 +423,11 @@ build/test_screen_answer: test_screen_answer.cpp ../components/gameday/screen_an
 build/test_panels_near: test_panels_near.cpp ../components/gameday/panels_near.h ../components/gameday/report.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_panels_near.cpp -o $@ $(LDFLAGS)
+
+# The addresses the panel answers to, and the websites it doesn't (site_guard.h).
+build/test_site_guard: test_site_guard.cpp ../components/gameday/site_guard.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_site_guard.cpp -o $@ $(LDFLAGS)
 
 # The font and line width a full-screen message gets (board_text.h), against a
 # stand-in for LVGL.

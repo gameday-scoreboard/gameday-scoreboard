@@ -77,7 +77,7 @@ The panel sends Home Assistant an event every time either side scores in the gam
 | `points` | The points since the panel's last check. In basketball that can be more than one basket. |
 | `team_score`, `opponent_score` | The score now, the scoring team's first. |
 | `sport` | `football`, `baseball`, `basketball`, `hockey`, `soccer` or `volleyball`. |
-| `my_team` | `true` when your team scored. Always `false` in Live games, where neither side is yours. |
+| `my_team` | `true` when your team scored. When two of your favorites play each other, either one is. Always `false` in Live games, where neither side is yours. |
 
 `esphome.gameday_final` carries `team` and `opponent` (the left and right sides of the board), both scores, `result` (`win`, `loss` or `draw` for `team`), `winner` (empty on a draw), `sport` and `my_team` (`true` when `team` is your team).
 
@@ -149,3 +149,5 @@ If you want room lighting to celebrate with the score, the separate [gameday-mat
 ## On your network
 
 The panel treats your home network as trusted: Home Assistant, the app and the device page all connect without a password. Anyone on your Wi-Fi can change its settings. Don't expose it to the internet.
+
+A website open in your browser isn't trusted: the panel refuses a change sent from another site's page, and answers only to [its own addresses](/using/wifi/#a-name-from-your-router).
