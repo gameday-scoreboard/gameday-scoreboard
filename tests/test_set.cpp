@@ -1451,6 +1451,20 @@ void test_live_leagues() {
   SCHECK(keys(live_leagues(mlb_nba, {(uint8_t) League::NHL})) == "mlb,nba", "an explicit mask ignores the favorites");
   SCHECK(keys(live_leagues(golf, none)) == keys(no_team_leagues()), "a mask of only golf tours is every league");
 
+  // scan_league_bits names the leagues scan_leagues lists, for every saved
+  // mode and every mask.
+  for (int mode = 0; mode < kModeCount; mode++)
+    for (uint32_t mask = 0; mask <= 0xFFFF; mask++) {
+      uint16_t listed = 0;
+      for (League l : scan_leagues((uint8_t) mode, live_mask_leagues((uint16_t) mask, none)))
+        listed |= (uint16_t) (1u << (uint8_t) l);
+      if (scan_league_bits((uint8_t) mode, (uint16_t) mask) != listed) {
+        SCHECK(false, "mode %d, mask %04x: bits %04x, listed %04x", mode, (unsigned) mask,
+               (unsigned) scan_league_bits((uint8_t) mode, (uint16_t) mask), (unsigned) listed);
+        break;
+      }
+    }
+
   SCHECK(live_mask_from_keys("") == 0, "empty keys");
   SCHECK(live_mask_from_keys("xfl,MLB") == 0, "unknown and upper-case keys");
   SCHECK(live_mask_from_keys("mlb,,mlb") == (1u << (uint8_t) League::MLB), "repeats and empty items");
