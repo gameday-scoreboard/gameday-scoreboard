@@ -113,6 +113,11 @@ people; this file is the short version.
   resets the release block when a release is cut; CI checks that the new
   tag is a later release tag and that the baseline matches what its Build
   run measured.
+- Release rehearsal: `python3 scripts/rehearse_release.py` runs the steps of
+  `build.yml`'s publish job, `site.yml` and `discord.yml`'s release post with
+  nothing published. CI's "Release rehearsal" job does it on each PR's own
+  firmware. A new action or `gh` command in those steps is added to the
+  script's stand-ins too, or the rehearsal fails.
 - Device page tests: in `tests/web`, `npm ci` and
   `npx playwright install chromium` once, then `npm test`. The mock
   answers every request at once; `"serial": true` in a test's reset body
