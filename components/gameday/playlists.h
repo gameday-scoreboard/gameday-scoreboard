@@ -557,9 +557,9 @@ inline std::string list_option_name(const std::string &name, uint8_t sport_rows,
   return row ? name + " playlist" : name;
 }
 
-// Is option this playlist's? By either name: a row can come or go between the
-// options going out and the pick. Only a row's name has a second one, and at 17
-// bytes or more it is too long to be another playlist's own (kListNameMax).
+// Is option this playlist's? By either name, whichever the select lists now:
+// ESPHome drops a pick that isn't listed. Only a row's name has a second one, at
+// 17 bytes or more too long to be another playlist's own (kListNameMax).
 inline bool list_is_option(const std::string &name, const std::string &option) {
   return name == option || list_option_name(name, 0xFF, 0xFF) == option;
 }
