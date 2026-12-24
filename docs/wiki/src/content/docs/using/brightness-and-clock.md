@@ -98,7 +98,7 @@ The Clock page shows the time and the date in the panel's timezone, the one unde
 - **Wall clock:** a cream dial with a red second hand, and a calendar page beside it where there's room.
 - **Night dial:** a black dial with green glowing hands and marks, for a dark room.
 - **Flip cards:** white digits on split cards that flip over as the time changes.
-- **Team jersey:** the back of a jersey in your first favorite's color, with the day as the name and the time as the number. It's blue until you have a favorite. The stripe along the hem fills over each minute.
+- **Team jersey:** the back of a jersey in your first favorite's color, with the day as the name and the time as the number. A black team, like the Steelers or the Raiders, gets very dark gray with white numbers. It's blue until you have a favorite. The stripe along the hem fills over each minute.
 - **Old scoreboard:** digits made of light bulbs on a green board. A bulb lights along the bottom each second, or round the edge on 128x128.
 - **Ballpark sky:** the time in the sky over a ballpark. The sun and moon cross it, and it turns to sunset and night with the time of day, by your town's sunrise and sunset when you've set a town for the weather.
 

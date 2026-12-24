@@ -428,6 +428,39 @@ static void test_team() {
   }
 }
 
+// A black team's jersey: very dark gray cloth that no pixel leaves off, with
+// white numbers and a white stripe, on every size.
+static void test_black_team() {
+  // ESPN's colors: the Steelers, Iowa, the Kings, the Reign
+  for (const uint32_t rgb : {0x000000u, 0x231F20u, 0x121212u, 0x292431u})
+    CHECK(clk_black_team(rgb), "%06x is not a black team", (unsigned) rgb);
+  // A dark color is still a color: the Texans, Bears, Kraken, Padres, Athletics
+  for (const uint32_t rgb : {0x021018u, 0x0B1C3Au, 0x000D33u, 0x2F241Du, 0x003831u, 0xFFFFFFu})
+    CHECK(!clk_black_team(rgb), "%06x is a black team", (unsigned) rgb);
+  for (const auto &z : kSizes) {
+    Screen s(z[0], z[1], 0);
+    ClkNow t = when(hms(10, 10, 29), 900);
+    t.team = kClkBlackCloth;
+    clk_draw(s.f, s.k, (uint8_t) ClkLook::TEAM, t);
+    // The cloth down the left edge, clear of the digits, the text and the hem
+    int off = 0, wrong = 0;
+    for (int y = 0; y < z[1] * 3 / 4; y++) {
+      const uint16_t p = s.at(0, y);
+      const int r = red(p), g = green(p), b = blue(p), hi = std::max({r, g, b}), lo = std::min({r, g, b});
+      off += lo == 0;
+      wrong += hi > 70 || hi - lo > 16;
+    }
+    CHECK(off == 0, "%dx%d: %d pixels of a black team's cloth have an LED off", z[0], z[1], off);
+    CHECK(wrong == 0, "%dx%d: %d pixels of a black team's cloth aren't dark gray", z[0], z[1], wrong);
+    int white = 0;
+    for (int y = 0; y < z[1]; y++)
+      for (int x = 0; x < z[0]; x++)
+        white += s.at(x, y) == 0xFFFF;
+    CHECK(white > z[0] * z[1] / 10, "%dx%d: only %d white pixels on a black team's jersey", z[0], z[1], white);
+    CHECK(s.at(0, z[1] - 1) == 0xFFFF, "%dx%d: a black team's stripe is %04x", z[0], z[1], s.at(0, z[1] - 1));
+  }
+}
+
 // Ballpark sky: bright at noon, dark at midnight, warm at sunset. The corner
 // above the digits is sky on every size.
 static void test_sky() {
@@ -514,6 +547,7 @@ int main() {
   test_bulbs();
   test_bulbs_edge();
   test_team();
+  test_black_team();
   test_sky();
   test_nixie_empty();
   test_nixie_hour();

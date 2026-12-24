@@ -107,11 +107,24 @@ inline void clk_block_make(ClkDigits &g, int w, int h, float pad) {
   }
 }
 
+// A black team's jersey is very dark gray: black would leave the LEDs off.
+// ClkNow::team holds this for those teams.
+constexpr uint32_t kClkBlackCloth = 0x34343A;
+// Black, or so near it that only a gray is left (Iowa, the Bruins). A dark
+// navy or green has a color to show, so it isn't one.
+inline bool clk_black_team(uint32_t rgb) {
+  const uint32_t r = rgb >> 16 & 0xFF, g = rgb >> 8 & 0xFF, b = rgb & 0xFF;
+  const uint32_t hi = r > g ? (r > b ? r : b) : (g > b ? g : b), lo = r < g ? (r < b ? r : b) : (g < b ? g : b);
+  return hi <= 0x38 && hi - lo <= 0x10;
+}
+
 // What a jersey is sewn from. A light cloth takes dark numbers.
 struct ClkKit {
   uint32_t cloth, number, border;
 };
 inline ClkKit clk_kit(uint32_t team) {
+  if (team == kClkBlackCloth)
+    return {kClkBlackCloth, 0xFFFFFF, 0x808088};
   const uint32_t rgb = team != 0 ? team : 0x2F6FE0;
   const float lum = 0.30f * (float) (rgb >> 16 & 0xFF) + 0.59f * (float) (rgb >> 8 & 0xFF) + 0.11f * (float) (rgb & 0xFF);
   if (lum > 140)

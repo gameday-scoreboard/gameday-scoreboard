@@ -8285,7 +8285,10 @@ bool GamedayComponent::clock_now(::espn::ClkNow &t) const {
   // Built in (team_colors.h): Live games never reads favorite #1's schedule
   // while other teams' games are on.
   const ::espn::Team *team = this->fallback_team_();
-  t.team = team == nullptr ? 0 : ::espn::clock_color(true, ::espn::team_rgb(team));
+  const uint32_t rgb = team == nullptr ? 0 : ::espn::team_rgb(team);
+  t.team = team == nullptr                ? 0
+           : ::espn::clk_black_team(rgb) ? ::espn::kClkBlackCloth
+                                         : ::espn::clock_color(true, rgb);
   const ::espn::ClkNow usual;  // the sun's times without a forecast
   t.sunrise = usual.sunrise;
   t.sunset = usual.sunset;
