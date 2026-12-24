@@ -14,6 +14,37 @@
   "rotsec": 60,
   "lockon": 15,
   "release": 30,
+  "tv_delay": 22,
+  "tv_sync": {
+    "result": "ahead",
+    "tap": 1766359990,
+    "at": 1766360000,
+    "away": "MTL",
+    "home": "DAL",
+    "scores": [
+      {
+        "away": 7,
+        "home": 14,
+        "ago": -4,
+        "kind": "score",
+        "text": "D.Prescott pass deep right to C.Lamb",
+        "clock": "8:42 2nd",
+        "down": "",
+        "team": "DAL"
+      }
+    ],
+    "matched": {
+      "away": 7,
+      "home": 14,
+      "ago": -4,
+      "kind": "score",
+      "text": "D.Prescott pass deep right to C.Lamb",
+      "clock": "8:42 2nd",
+      "down": "",
+      "team": "DAL"
+    },
+    "ahead_s": 4
+  },
   "collide": 0,
   "favs": [
     {
