@@ -91,7 +91,7 @@ A ranked college team has its AP rank on the tickers of the Later today and fina
 
 The panel waits for the next kickoff before it checks again, instead of checking every few minutes, and never waits more than 3 hours.
 
-A check that fails, on a slow or dropped connection, is tried again within a few minutes instead of waiting for that kickoff. The check for a live game comes first: a day of final scores that won't load is tried again after it, so it never holds up a game that kicked off.
+A check that fails, on a slow or dropped connection or because ESPN answered with an error, is tried again within a few minutes instead of waiting for that kickoff. The check for a live game comes first: a day of final scores that won't load is tried again after it, so it never holds up a game that kicked off.
 
 When there has been no game in the last week and none is coming, the board shows a gray clock and the ticker says "No live games right now".
 

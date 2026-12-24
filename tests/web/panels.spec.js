@@ -351,6 +351,24 @@ test("a panel put beside a team is asked to join it, the way the team plays", as
   expect(posts(asked)).toEqual([]);
 });
 
+test("a panel that hears nobody after joining is told about the Team word and the Wi-Fi", async ({ page, request, net }) => {
+  net[KITCHEN] = teamed(KITCHEN, "gameday-61dd00", "Kitchen", { teamup: "split", teamask: false });
+  await reset(request, { panels: [heard(KITCHEN, "gameday-61dd00")] });
+  // The others are signed with a word this panel doesn't have, so it hears none of them.
+  await page.route("**/gameday/state?*", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), team: [] } });
+  });
+  await page.clock.install();
+  await page.goto("/");
+  await offer(page).getByRole("button", { name: "Add it" }).click();
+  await expect(page.locator("#toText")).toHaveText("They find each other in a few seconds.");
+  await expect.poll(async () => {
+    await page.clock.runFor(5000);
+    return page.locator("#toText").textContent();
+  }).toBe("They haven't heard each other yet. If the others have a Team word, set the same one on the Teams tab. If not, your Wi-Fi may keep devices apart.");
+});
+
 test("a panel that doesn't take it is named, and this one stays off", async ({ page, request, net }) => {
   net[KITCHEN] = teamed(KITCHEN, "gameday-61dd00", "Kitchen");
   await reset(request, { panels: [heard(KITCHEN, "gameday-61dd00")] });

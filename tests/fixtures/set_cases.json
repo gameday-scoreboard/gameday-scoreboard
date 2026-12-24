@@ -13,6 +13,7 @@
     "favbtn: the places in favs holding a button-only team (playlists.h), as favs[].btn reports them.",
     "live: \"every\" in expect is the list below without the leagues that league_switches.h has off.",
     "every: the leagues with games in kLeagues order, written by hand so that a missing or misplaced one fails.",
+    "if: the case is for a build with that league on (league_switches.h).",
     "Every key in kSetKeys has a case here and a line in fuzz_set.dict; test_set.cpp fails when one is missing."
   ],
   "every": [
@@ -138,7 +139,8 @@
     {"name": "live list skips unknown keys", "set": [["live", "nhl,xfl"]], "expect": {"live": ["nhl"], "live_auto": false}},
     {"name": "empty live puts auto back", "start": {"live": ["mlb"], "live_auto": false}, "set": [["live", ""]], "expect": {"live": "every", "live_auto": true}},
     {"name": "livesp turns on the F1, Golf and UFC chips, in the chips' order", "set": [["livesp", "ufc,f1"]], "expect": {"livesp": "f1,ufc"}},
-    {"name": "livesp skips unknown words and spaces", "set": [["livesp", " golf ,nascar"]], "expect": {"livesp": "golf"}},
+    {"name": "livesp skips unknown words and spaces", "set": [["livesp", " golf ,cricket"]], "expect": {"livesp": "golf"}},
+    {"name": "livesp turns on the NASCAR chip, after the others", "if": "NASCAR", "set": [["livesp", "nascar,f1"]], "expect": {"livesp": "f1,nascar"}},
     {"name": "empty livesp turns the chips off", "start": {"livesp": "f1,golf,ufc"}, "set": [["livesp", ""]], "expect": {"livesp": ""}},
     {"name": "four games at once", "set": [["games", "4"]], "expect": {"games": 4}},
     {"name": "two games at once", "start": {"games": 4}, "set": [["games", "2"]], "expect": {"games": 2}},
@@ -502,6 +504,9 @@
     {"name": "f1 follow a driver in lower case", "set": [["f1driver", "nor"]], "expect": {"f1driver": "NOR"}},
     {"name": "f1 follow nobody", "start": {"f1driver": "NOR"}, "set": [["f1driver", ""]], "expect": {"f1driver": ""}},
     {"name": "f1 a code with a digit is refused", "start": {"f1driver": "VER"}, "set": [["f1driver", "V3R"]], "expect": {"f1driver": "VER"}},
+    {"name": "nascar follow a driver", "if": "NASCAR", "set": [["nascardriver", "4480:Chris Buescher"]], "expect": {"nascardriver": "4480:Chris Buescher"}},
+    {"name": "nascar follow nobody", "if": "NASCAR", "start": {"nascardriver": "4480:Chris Buescher"}, "set": [["nascardriver", ""]], "expect": {"nascardriver": ""}},
+    {"name": "nascar a driver with no name is refused", "if": "NASCAR", "start": {"nascardriver": "4480:Chris Buescher"}, "set": [["nascardriver", "4539"]], "expect": {"nascardriver": "4480:Chris Buescher"}},
     {"name": "flights facing past northwest is refused", "set": [["flface", "9"]], "expect": {"flface": 0}},
     {"name": "flights look is the flight board", "set": [["fllook", "3"]], "expect": {"fllook": 3}},
     {"name": "flights looks back to taking turns", "start": {"fllook": 2}, "set": [["fllook", "0"]], "expect": {"fllook": 0}},

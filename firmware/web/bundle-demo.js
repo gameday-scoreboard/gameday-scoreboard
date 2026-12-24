@@ -819,7 +819,7 @@ document.body.innerHTML = `
 <option value="off">Off</option><option value="split">Split the games</option><option value="same">Same games</option>
 </select></div>
 <div id="teamOn" hidden>
-<p class="hint" id="teamNone">No other panel heard yet. Turn Team up on there too. If it is on, the Wi-Fi may be keeping them apart.</p>
+<p class="hint" id="teamNone">No other panel heard yet. Turn Team up on there too, with the same Team word or none. If they match, the Wi-Fi may be keeping them apart.</p>
 <div id="teamList" aria-live="off"></div>
 <label class="fl" for="teamWord">Team word<small>Optional, for Wi-Fi you share with neighbors or other bars. Only panels with the same word team up.</small></label>
 <div id="teamWordNew">
@@ -1843,15 +1843,21 @@ toastTimer = setTimeout(() => n.classList.remove("on"), 1800);
 
 const domainOf = (e) => e.domain || String(e.id || "").split(/[\/-]/)[0];
 const ANSWER_MS = 8000;
-const fetchIn = async (url, init, read = (r) => r) => {
+const fetchIn = async (url, init, read = (r) => r, ms = ANSWER_MS) => {
 const ctl = new AbortController();
-const timer = setTimeout(() => ctl.abort(), ANSWER_MS);
+const timer = setTimeout(() => ctl.abort(), ms);
 try {
-return await read(await fetch(url, Object.assign({}, init, { signal: ctl.signal })));
+const got = await read(await fetch(url, Object.assign({}, init, { signal: ctl.signal })));
+if (ctl.signal.aborted) throw new DOMException("no answer", "AbortError");
+return got;
 } finally {
 clearTimeout(timer);
 }
 };
+const SLOW_MS = 30000;
+const sendMs = (bytes) => SLOW_MS + bytes / 8;
+const withJson = async (r) => ({ ok: r.ok, status: r.status, j: await r.json().catch(() => ({})) });
+const LATE = "The panel didn't answer. Check the list before you try again.";
 const whyNot = (e) => (e.name === "AbortError" ? "no answer" : e.message || "network");
 const post = async (id, action, params, attempt = 0) => {
 const e = ents[id] || { id };
@@ -2887,14 +2893,42 @@ document.querySelectorAll(".cardsw .sw").forEach((sw) => {
 sw.setAttribute("role", "switch");
 sw.onclick = () => toggleCard(sw.closest(".cardsw").dataset.card);
 });
+const boxHad = new WeakMap();     // box -> the panel's text for it, at the last redraw or save
+const boxSaving = new WeakMap();  // box -> its saves the panel hasn't answered
+const boxUnsent = new WeakMap();  // box -> the text of a save that failed
+const setBox = (box, v) => {
+box.value = v;
+boxHad.set(box, box.value);  // as the box has it: it can change line ends
+};
+const fillBox = (box, v, needed) => {
+if (document.activeElement === box || boxSaving.get(box)) return;
+const had = boxHad.get(box) || "", now = box.value.trim();
+const typed = box.value !== had && (box.value || !needed);
+if (!typed || (now === had.trim() && now !== v.trim())) setBox(box, v);
+else boxHad.set(box, v);  // so text typed back to an older one stays too
+};
+const saveBoxes = async (boxes, params) => {
+const sent = boxes.map((b) => b.value);
+boxes.forEach((b) => { boxSaving.set(b, (boxSaving.get(b) || 0) + 1); boxUnsent.delete(b); });
+const ok = await setGD(params);
+boxes.forEach((b, i) => {
+boxSaving.set(b, boxSaving.get(b) - 1);
+if (!ok) boxUnsent.set(b, sent[i]);
+else if (b.value === sent[i]) boxHad.set(b, sent[i]);  // not typed in since
+});
+return ok;
+};
+const enterResends = (box) => box.addEventListener("keydown", (e) => {
+if (e.key === "Enter" && boxUnsent.get(box) === box.value) box.onchange();
+});
 const cdName = $("#cdname");
 const cdDate = $("#cddate");
-cdName.onchange = () => setGD({ cdname: cdName.value.trim() });
+cdName.onchange = () => saveBoxes([cdName], { cdname: cdName.value.trim() });
+enterResends(cdName);
 cdDate.onchange = () => setGD({ cddate: cdDate.value || "none" });
-$("#cdClear").onclick = () => setGD({ cdname: "", cddate: "none" });
+$("#cdClear").onclick = () => { setBox(cdName, ""); setGD({ cdname: "", cddate: "none" }); };
 const town = $("#town");
-const townSeen = { town: null };
-const postTown = () => saveBoxes(townSeen, { town: town.value.trim() });
+const postTown = () => saveBoxes([town], { town: town.value.trim() });
 $("#townGo").onclick = postTown;
 town.onkeydown = (e) => { if (e.key === "Enter") postTown(); };
 const mins = (s) => Math.max(1, Math.round(s / 60));
@@ -2902,7 +2936,7 @@ const ago = (s) => (s < 60 ? "just now" : mins(s) === 1 ? "a minute ago" : `${mi
 const renderWeather = () => {
 $("#wxCard").hidden = S.town === undefined;  // firmware from before the card
 if (S.town === undefined) return;
-fillField(town, "town", townSeen);
+fillBox(town, S.town || "");
 const w = S.wx;
 const place = $("#wxPlace");
 const read = $("#wxRead");
@@ -2931,17 +2965,16 @@ read.textContent = "Not read yet.";
 const FL_MI = [5, 10, 15, 25, 50];
 const FL_KM = [10, 15, 25, 40, 80];
 const flRx = $("#flRx");
-const rxSeen = { flrx: null };
 const flKey = $("#flKey");
 const flTextOk = (v) => v.length <= 63 && /^[!-~]*$/.test(v);
 const postRx = () => {
 const v = flRx.value.trim();
 if (!flTextOk(v)) return toast("The receiver address can't have spaces.");
-saveBoxes(rxSeen, { flrx: v });
+saveBoxes([flRx], { flrx: v });
 };
 $("#flRxSave").onclick = postRx;
 flRx.onkeydown = (e) => { if (e.key === "Enter") postRx(); };
-$("#flRxClear").onclick = () => { flRx.value = ""; setGD({ flrx: "" }); };
+$("#flRxClear").onclick = () => { setBox(flRx, ""); setGD({ flrx: "" }); };
 const postKey = () => {
 const v = flKey.value.trim();
 if (!v) return;
@@ -3078,17 +3111,14 @@ const postPageTown = async () => {
 const v = ptTown.value.trim();
 if (!v) return ptTown.focus();
 townEdit = false;
-if (!(await setGD({ town: v }))) {
-townEdit = true;
-ptTown.value = v;
-}
+if (!(await saveBoxes([ptTown], { town: v }))) townEdit = true;
 renderPageSetup();
 };
 $("#ptGo").onclick = postPageTown;
 ptTown.onkeydown = (e) => { if (e.key === "Enter") postPageTown(); };
 const openTownBox = () => {
 townEdit = true;
-ptTown.value = S.town || "";
+setBox(ptTown, S.town || "");
 renderPageSetup();
 ptTown.focus();
 ptTown.select();
@@ -3165,7 +3195,7 @@ $("#ptAsk b").textContent = S.town && !notFound ? "Your town" : "Where's the pan
 $("#ptAsk small").textContent = notFound
 ? `No place found for "${S.town}". Try the town and state, or a ZIP code.`
 : "A ZIP code is enough. Weather, Flights and your home teams all use it.";
-if (!townEdit && document.activeElement !== ptTown) ptTown.value = notFound ? S.town : "";
+fillBox(ptTown, S.town || "", true);
 } else if (guess) {
 $("#ptGuess b").textContent = "Is this your town? " + (w.place || S.town);
 } else {
@@ -3469,7 +3499,7 @@ $("#flHome").textContent = f.place ? "Planes near " + f.place : "";
 $("#flHome").hidden = !f.place;
 $("#flTown").hidden = !!f.place;
 const unit = /km$/.test(f.radius || "") ? "km" : "mi";
-fillField(flRx, "flrx", rxSeen);
+fillBox(flRx, S.flrx || "");
 $("#flRxClear").hidden = !S.flrx;
 $("#flKeyNew").hidden = !!S.flkey_set;
 $("#flKeySet").hidden = !S.flkey_set;
@@ -4572,7 +4602,7 @@ renderCards();
 $("#glRow").hidden = S.gameleaders === undefined;  // firmware from before the card
 $("#top25Row").hidden = S.top25 === undefined;
 $("#newsRow").hidden = S.news === undefined;  // and before the news card
-if (document.activeElement !== cdName) cdName.value = S.cdname || "";
+fillBox(cdName, S.cdname || "");
 if (document.activeElement !== cdDate) cdDate.value = S.cddate || "";
 $("#cdClear").hidden = !S.cdname && !S.cddate;
 renderWeather();
@@ -4659,26 +4689,7 @@ scheduleState(300);
 };
 const nightHolding = () => !!S && (S.night_now === "dim" || S.night_now === "off");
 
-const msgSeen = { msg: null, msgurl: null, msgevery: null };
-const saveBoxes = async (seen, params) => {
-seen.saving = (seen.saving || 0) + 1;
-const ok = await setGD(params);
-seen.saving--;
-for (const k of Object.keys(params)) seen[k] = boxText(k);
-return ok;
-};
-const boxText = (key) => String(S[key] || (key === "msgevery" ? 0 : ""));
-const fillField = (input, key, seen = msgSeen) => {
-const v = boxText(key);
-if (v === seen[key] || seen.saving || document.activeElement === input) return;
-seen[key] = v;
-if (input.tagName === "SELECT" && !Array.from(input.options).some((o) => o.value === v)) {
-const o = el("option", null, "Every " + v + " minutes");
-o.value = v;
-input.insertBefore(o, Array.from(input.options).find((x) => Number(x.value) > Number(v)) || null);
-}
-input.value = v;
-};
+setBox($("#msgEvery"), $("#msgEvery").value);
 const KEEP_GAMES = [
 ["cornhole", "Cornhole", "Rounds, 4 bags each", 21, 1, 0, [11, 15, 21], []],
 ["pingpong", "Ping-pong", "Win by 2", 11, 2, 0, [11, 21], [1]],
@@ -5098,10 +5109,17 @@ if (ev.key === "Escape") { if (keepSheet) keepDo.shut(); else keepDo.back(); }
 const renderMsg = () => {
 $("#msgCard").hidden = $("#sayCard").hidden = S.msg === undefined;
 if (S.msg === undefined) return;
-fillField($("#msgText"), "msg");
+fillBox($("#msgText"), S.msg || "");
 showLeft($("#msgText"), $("#msgLeft"));
-fillField($("#msgUrl"), "msgurl");
-fillField($("#msgEvery"), "msgevery");
+fillBox($("#msgUrl"), S.msgurl || "");
+const every = $("#msgEvery");
+const now = String(S.msgevery || 0);
+if (!Array.from(every.options).some((o) => o.value === now)) {
+const o = el("option", null, "Every " + now + " minutes");
+o.value = now;
+every.insertBefore(o, Array.from(every.options).find((x) => Number(x.value) > Number(now)) || null);
+}
+fillBox(every, now);
 const read = S.msgread;
 const line = $("#msgRead");
 line.hidden = !S.msgurl;
@@ -5158,13 +5176,13 @@ const msg = $("#msgText").value;
 const no = cantKeep(msg);
 if (no) return toast(no);
 $("#msgUrl").value = url;
-saveBoxes(msgSeen, { msg, msgurl: url, msgevery: $("#msgEvery").value })
+saveBoxes([$("#msgText"), $("#msgUrl"), $("#msgEvery")], { msg, msgurl: url, msgevery: $("#msgEvery").value })
 .then((ok) => { if (ok) toast(url || msg.trim() ? "Message saved" : "Message off"); });
 };
 $("#msgClear").onclick = () => {
-$("#msgText").value = "";
-$("#msgUrl").value = "";
-msgSeen.msg = msgSeen.msgurl = msgSeen.msgevery = null;
+setBox($("#msgText"), "");
+setBox($("#msgUrl"), "");
+setBox($("#msgEvery"), String(S.msgevery || 0));
 setGD({ msg: "", msgurl: "" }).then((ok) => { if (ok) toast("Message off"); });
 };
 
@@ -5296,10 +5314,11 @@ const del = el("button", "btn danger", "Delete");
 del.onclick = async () => {
 if (!confirm("Delete this picture from the panel?")) return;
 try {
-const r = await fetch("/gameday/picture?delete=" + p.s, { method: "POST" });
-if (!r.ok) throw new Error();
+const r = await fetchIn("/gameday/picture?delete=" + p.s, { method: "POST" });
+if (!r.ok && r.status !== 404) { toast("Not deleted. Try again."); return; }
 } catch (_) {
-toast("Device did not respond. Try again.");
+toast(LATE);
+scheduleState(0);
 return;
 }
 toast("Picture deleted");
@@ -5353,16 +5372,15 @@ return;
 }
 if (body.size > PIC_MAX) { picNote("That file is " + Math.round(body.size / 1024) + " KB. A picture can be up to 64 KB."); return; }
 picNote("Sending...");
-let r, j;
+let r;
 try {
-r = await fetch("/gameday/picture", { method: "POST", headers: { "Content-Type": body.type || "application/octet-stream" }, body });
-j = await r.json().catch(() => ({}));
+r = await fetchIn("/gameday/picture", { method: "POST", headers: { "Content-Type": body.type || "application/octet-stream" }, body }, withJson, sendMs(body.size));
 } catch (_) {
-picNote("");
-toast("Device did not respond. Try again.");
+picNote(LATE);
+scheduleState(0);
 return;
 }
-if (!r.ok) { picNote("Not added: " + (j.error || "the panel answered " + r.status + ".")); return; }
+if (!r.ok) { picNote("Not added: " + (r.j.error || "the panel answered " + r.status + ".")); return; }
 picAddedNote();
 scheduleState(APPLY_MS + 100);
 };
@@ -5389,12 +5407,12 @@ const plural = (n, one) => n + " " + one + (n === 1 ? "" : "s");
 const libNote = (t) => { $("#libNote").textContent = t; $("#libNote").hidden = !t; };
 const LIB_STALE = "The panel didn't answer, so this list may be out of date. Try again in a minute.";
 const libPost = async (query, body) => {
+const ms = body ? sendMs(body.size) : query.startsWith("delete=") ? SLOW_MS : ANSWER_MS;
 try {
-const r = await fetch("/gameday/library?" + query, body ? { method: "POST", headers: { "Content-Type": body.type }, body } : { method: "POST" });
-const j = await r.json().catch(() => ({}));
-return r.ok ? j : { error: j.error || "The panel answered " + r.status + "." };
+const r = await fetchIn("/gameday/library?" + query, body ? { method: "POST", headers: { "Content-Type": body.type }, body } : { method: "POST" }, withJson, ms);
+return r.ok ? r.j : { error: r.j.error || "The panel answered " + r.status + "." };
 } catch (_) {
-return { error: "Device did not respond. Try again." };
+return { error: "Device did not respond. Try again.", late: true };
 }
 };
 const libLoad = async (tries = 0) => {
@@ -5404,7 +5422,7 @@ const j = r.ok ? await r.json() : null;
 L = j && j.present ? j : null;
 } catch (_) {
 if (tries > 0) { setTimeout(() => libLoad(tries - 1), 5000); return; }
-if (L) { libNote(LIB_STALE); libRender(); }
+if (L) { if ($("#libNote").textContent !== LATE) libNote(LIB_STALE); libRender(); }
 return;
 }
 if ($("#libNote").textContent === LIB_STALE) libNote("");
@@ -5572,11 +5590,11 @@ toast(j.error || "Showing on the panel");
 q("del").onclick = async () => {
 if (!confirm("Delete " + it.n + " from the panel?")) return;
 const j = await libPost("delete=" + id);
-if (j.error) { toast(j.error); return; }
-toast("Deleted");
+if (j.error && !j.late) { toast(j.error); return; }
+toast(j.late ? LATE : "Deleted");
 q("n").value = it.n;
 close();
-libLoad();
+libLoad(j.late ? 2 : 0);
 };
 sync();
 q("x").focus();
@@ -5584,7 +5602,7 @@ q("x").focus();
 const libFit = () => [Math.min(L.w || 128, 64 * ((S && S.panels) || 2)), Math.min(L.h || 64, 64 * ((S && S.rows) || 1))];
 const libAdd = async (f) => {
 const [maxW, maxH] = libFit();
-const name = f.name.replace(/\.[^.]*$/, "").slice(0, 31) || "Picture";
+const name = [...f.name.replace(/\.[^.]*$/, "")].slice(0, 31).join("") || "Picture";
 if (/^video\//.test(f.type) || (!f.type && /\.(mp4|m4v|mov|webm|mkv|avi|3gp)$/i.test(f.name))) { libNote(""); clipSheet(f, name); return; }
 let body = f;
 if (f.type === "image/gif") {
@@ -5612,6 +5630,7 @@ libSend(name, body);
 const libSend = async (name, body, note = libNote) => {
 note("Sending...");
 const j = await libPost(qs({ name }), body);
+if (j.late) { note(LATE); libLoad(2); return false; }
 if (j.error) { note("Not added: " + j.error); return false; }
 note("");
 const card = ((S && S.cards) || []).find((c) => c.id === "picture");
@@ -5854,15 +5873,11 @@ make();
 };
 const libRead = libLoad(2);
 
-const evSeen = { hook: null, pregame: null };
+const evSeen = { pregame: null };
 const renderEvents = () => {
 $("#evCard").hidden = S.pregame === undefined;
 if (S.pregame === undefined) return;
-const hook = boxText("hook");
-if (hook !== evSeen.hook && !evSeen.saving && document.activeElement !== $("#evHook")) {
-evSeen.hook = hook;
-$("#evHook").value = hook;
-}
+fillBox($("#evHook"), S.hook || "");
 const sel = $("#evPregame");
 const pre = String(S.pregame);
 if (pre !== evSeen.pregame && document.activeElement !== sel) {
@@ -5890,7 +5905,7 @@ const url = $("#evHook").value.trim();
 if (url && !/^http:\/\/[^\s/?#]+\S*$/.test(url)) return toast(/^https:/.test(url) ? "Use plain http://, the panel posts on your home network" : "The address starts with http://");
 if (!asciiUrl(url)) return toast(ASCII_URL);
 $("#evHook").value = url;
-saveBoxes(evSeen, { hook: url }).then((ok) => { if (ok) toast(url ? "Events go to that address too" : "Webhook off"); });
+saveBoxes([$("#evHook")], { hook: url }).then((ok) => { if (ok) toast(url ? "Events go to that address too" : "Webhook off"); });
 };
 $("#evTest").onclick = () => {
 const hook = S.hook;
@@ -5898,7 +5913,6 @@ doAction("event_test").then((ok) => { if (ok) toast(hook ? "Test event sent to H
 };
 
 let pingTitle = "";  // the device's own name, from the event stream
-let nickSeen = null;
 let nickTitle = "";
 new MutationObserver(() => {
 if (nickTitle && document.title !== nickTitle) document.title = nickTitle;
@@ -5910,10 +5924,7 @@ nickTitle = nick ? nick + " · Game Day Scoreboard" : "";
 const title = nickTitle || pingTitle || "Game Day Scoreboard";
 if (document.title !== title) document.title = title;
 $("#nickRow").hidden = !S || S.nick === undefined;
-const input = $("#nick");
-if (nick === nickSeen || document.activeElement === input) return;
-nickSeen = nick;
-input.value = nick;
+fillBox($("#nick"), nick);
 };
 const NICK_MAX = 32;
 const nickFit = (s) => {
@@ -5935,9 +5946,9 @@ $("#nick").oninput = () => nickBox($("#nick"));
 $("#nick").onchange = () => {
 const nick = nickClean($("#nick").value);
 $("#nick").value = nick;
-nickSeen = null;
-setGD({ nick }).then((ok) => { if (ok) toast(nick ? "Nickname saved" : "Nickname cleared"); });
+saveBoxes([$("#nick")], { nick }).then((ok) => { if (ok) toast(nick ? "Nickname saved" : "Nickname cleared"); });
 };
+enterResends($("#nick"));
 
 const PANEL_NAMES = { 2: "128x64", 1: "64x64", 4: "256x64", "2x2": "128x128" };
 const BIG_NAMES = { game: "One game, full screen", scores: "Game + other scores" };
@@ -6058,14 +6069,14 @@ const other = !!S && doc.name !== S.name;
 const from = other && typeof doc.name === "string" ? " (saved from " + doc.name + ")" : "";
 const own = other ? ", and so do this panel's " + ((S.rows || 1) > 1 ? "nickname, panel size and Serpentine" : "nickname and panel size") : "";
 if (!confirm("Replace this panel's settings with " + f.name + from + "? Wi-Fi networks and the WiZmote pairing stay as they are" + own + ".")) return;
-let r, j;
+let r;
 try {
-r = await fetch("/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body });
-j = await r.json().catch(() => ({}));
+r = await fetchIn("/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body }, withJson, sendMs(body.length));
 } catch (_) {
 toast("Device did not respond. Try again.");
 return;
 }
+const j = r.j;
 if (!r.ok) { backupNote("Not restored: " + (j.error || "the panel answered " + r.status + ".") + " Nothing was changed."); return; }
 const left = (j.skipped || []).join(", ");
 const kept = (j.kept || []).map((k) => ({ nick: "nickname", panels: "panel size", serpentine: "Serpentine setting" })[k] || k).join(" and ");
@@ -7561,8 +7572,8 @@ ask += " It's the only saved network, so the panel stays on it and saves it agai
 if (!confirm(ask)) return;
 b.disabled = true;
 try {
-const r = await fetch("/gameday/wifi?forget=" + encodeURIComponent(n.ssid), { method: "POST" });
-const j = r.ok ? await r.json().catch(() => ({})) : null;
+const r = await fetchIn("/gameday/wifi?forget=" + encodeURIComponent(n.ssid), { method: "POST" }, withJson);
+const j = r.ok ? r.j : null;
 if (!j) toast("Could not forget " + n.ssid);
 else if (j.moving) {
 toast("Forgot " + n.ssid + ". Moving to " + (others.length > 1 ? "the next saved network" : next) + " now");
@@ -7572,7 +7583,10 @@ return;
 else if (n.connected && !others.length) toast("Forgot " + n.ssid + ". It's the only saved network, so the panel stays on it");
 else toast("Forgot " + n.ssid);
 } catch (_) {
-toast("Could not forget " + n.ssid);
+toast(LATE);
+b.disabled = false;
+followMove();
+return;
 }
 loadNetworks();
 };
@@ -7643,12 +7657,15 @@ const markNetPick = () => {
 const name = netNameValue();
 document.querySelectorAll("#netNearby .netpick").forEach((b) => setOn(b, b.dataset.ssid === name, "aria-pressed"));
 };
+const othersNear = (j) => {
+const on = ((j && j.networks) || []).find((n) => n.connected);
+return ((j && j.nearby) || []).filter((n) => !on || n.ssid !== on.ssid);
+};
 const renderNearby = (j) => {
 const box = $("#netNearby");
 box.innerHTML = "";
-const on = ((j && j.networks) || []).find((n) => n.connected);
 const saved = new Set(((j && j.networks) || []).map((n) => n.ssid));
-const list = ((j && j.nearby) || []).filter((n) => !on || n.ssid !== on.ssid);
+const list = othersNear(j);
 if (!list.length) return scanMsg("The panel can't see another 2.4 GHz network. Type its name below, or move closer and look again.");
 scanMsg("");
 list.forEach((n) => {
@@ -7678,9 +7695,12 @@ const run = ++scanRun;
 const again = $("#netRescan");
 again.disabled = true;
 scanMsg("Looking for networks…");
+let asked = true;
 try {
-await fetch("/gameday/wifi?scan=1", { method: "POST" });
-} catch (_) {}
+asked = (await fetchIn("/gameday/wifi?scan=1", { method: "POST" })).ok;
+} catch (_) {
+asked = false;
+}
 let j = null;
 for (let i = 0; i < 8; i++) {
 await nap(1500);
@@ -7695,8 +7715,8 @@ if (!j.scanning) break;
 }
 if (run !== scanRun) return;
 again.disabled = false;
-if (!j) return scanMsg("The panel didn't answer. Type the network's name below, or look again.");
-renderNetworks(j);
+if (j) renderNetworks(j);
+if (!j || (!asked && !othersNear(j).length)) return scanMsg("The panel didn't answer. Type the network's name below, or look again.");
 renderNearby(j);
 };
 const openNetForm = (open) => {
@@ -7730,10 +7750,13 @@ $("#netPass").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#ne
 const switchTo = async (ssid, home) => {
 let r = null;
 try {
-r = await fetch("/gameday/wifi?switch=" + encodeURIComponent(ssid), { method: "POST" });
+r = await fetchIn("/gameday/wifi?switch=" + encodeURIComponent(ssid), { method: "POST" });
 } catch (_) {}
-if (!r || !r.ok) return netMsg("The panel can't switch to " + ssid + " right now. It's still on " + home + ".");
-netMsg("Switching to " + ssid + ". The panel shows Joining while it tries.");
+const stays = "The panel can't switch to " + ssid + " right now. It's still on " + home + ".";
+if (r && !r.ok) return netMsg(stays);
+netMsg(r ? "Switching to " + ssid + ". The panel shows Joining while it tries." : "The panel didn't answer. Checking whether it switches to " + ssid + "…");
+let still = 0;
+let old = !r && netsDoc.failed === ssid;
 const until = Date.now() + 90000;
 await nap(5000);
 while (Date.now() < until) {
@@ -7744,11 +7767,13 @@ j = await wifiDoc(3000);
 await nap(3000);
 continue;
 }
-if (!j.switching) {
+if (j.switching) old = false;
+else {
 renderNetworks(j);
 if ((j.networks || []).some((n) => n.ssid === ssid && n.connected)) return netMsg("The panel is on " + ssid + " now.");
-if (j.failed === ssid)
+if (j.failed === ssid && !old)
 return netMsg("The panel couldn't join " + ssid + ", so it went back to " + home + ". Check the name and password, then add it again.");
+if (!r && (j.networks || []).some((n) => n.connected) && ++still === 3) return netMsg(stays);
 }
 await nap(3000);
 }
@@ -7795,16 +7820,12 @@ if (!known && list.length >= (netsDoc.max || 5) &&
 $("#netSave").disabled = true;
 let r = null;
 try {
-r = await fetch("/gameday/wifi", { method: "POST", body: new URLSearchParams({ ssid, password: pass }) });
+r = await fetchIn("/gameday/wifi", { method: "POST", body: new URLSearchParams({ ssid, password: pass }) }, withJson);
 } catch (_) {}
 $("#netSave").disabled = false;
-if (!r || !r.ok) {
-let why = "";
-try {
-why = (await r.json()).error || "";
-} catch (_) {}
-return netMsg(why || "The panel didn't save " + ssid + ". Try again.");
-}
+if (!r && known) return netMsg("The panel didn't answer, so it may still have the old password for " + ssid + ". Save it again.");
+if (!r) { loadNetworks(2); return netMsg(LATE); }
+if (!r.ok) return netMsg(r.j.error || "The panel didn't save " + ssid + ". Try again.");
 openNetForm(false);
 netMsg("Saved " + ssid + ". Checking whether the panel can see it…");
 offerSwitch(ssid);
@@ -8099,7 +8120,7 @@ postFavs(favKeys.concat(add));
 return add.length;
 };
 const starterChips = (host) => {
-const leagues = [...new Set(realFavKeys().map((k) => k.split(":")[0]))];
+const leagues = [...new Set(realFavKeys().map((k) => k.split(":")[0]))].filter((lg) => LEAGUES[lg] && !LEAGUES[lg].golf);
 if (!leagues.length || S.lists === undefined) return;
 host.appendChild(el("div", "sub", "Start a playlist"));
 const chips = el("div", "chips");
@@ -8552,7 +8573,6 @@ if (!input) return;
 const nick = nickClean(input.value);
 input.value = nick;
 if (nick === (S.nick || "")) return;
-nickSeen = null;
 setGD({ nick });
 };
 const wizTown = () => {
@@ -9266,7 +9286,7 @@ return;
 if (offer.said === "on") {
 $("#toTitle").textContent = "Your panels are a team now";
 $("#toText").textContent = heard ? "Change it any time on the Teams tab."
-: late ? "They haven't heard each other yet. Your Wi-Fi may keep devices apart: the Teams tab says when they do."
+: late ? "They haven't heard each other yet. If the others have a Team word, set the same one on the Teams tab. If not, your Wi-Fi may keep devices apart."
 : "They find each other in a few seconds.";
 if (show && heard) {
 acts.append(offerBtn("Show me " + show.what, "primary", async () => {

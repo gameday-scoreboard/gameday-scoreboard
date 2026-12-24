@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "live_scan.h"
 #include "sport_turn.h"
 #include "team_up.h"
 
@@ -308,6 +309,55 @@ static void test_offer() {
   CHECK(team_answered(no, no, -1) == 1 && team_answered(no, no, 0) == 0);
   // Turned on, or off again, there's nothing left to offer.
   CHECK(team_answered(split, off, -1) == 1 && team_answered(off, split, -1) == 1 && team_answered(split, split, 0) == 1);
+}
+
+// Panel 1 reads a big score, then only redraws its board: every minute, or on
+// each read ESPN doesn't answer. team_score_ runs on every draw, and panel 2
+// celebrates what it is told. One score is one celebration, however long it lasts.
+static void test_redraws() {
+  TeamScores one, two;
+  uint32_t ms = 1000000;
+  auto draw = [&](const TeamScore &s) {
+    if (!one.news(s) || one.seen(s, ms))
+      return 0;
+    one.keep(s, ms);
+    return (int) two.take(s, ms);
+  };
+  const TeamScore quiet{};  // a read with nothing new in it
+  TeamScore win = touchdown(23, 20);
+  win.kind = CelebKind::WIN;
+  int played = draw(win);
+  for (int i = 0; i < 180; i++) {  // three hours with the clock up
+    ms += 60000;
+    played += draw(win);
+  }
+  CHECK(played == 1);
+  // A touchdown, then no answer from ESPN for half an hour.
+  ms += 600000;
+  played = draw(quiet) + draw(touchdown(20, 14));
+  for (uint32_t wait : {10000u, 20000u, 40000u, 80000u, 160000u, 300000u, 300000u, 300000u, 300000u, 300000u}) {
+    ms += wait;
+    played += draw(touchdown(20, 14));
+  }
+  CHECK(played == 1);
+  // ESPN is back: the extra point is no news, the next touchdown is.
+  ms += 10000;
+  CHECK(draw(quiet) == 0);
+  ms += 600000;
+  CHECK(draw(touchdown(27, 14)) == 1);
+  // Taken off after the review, and scored again two minutes later to the same number.
+  ms += 30000;
+  CHECK(draw(quiet) == 0);
+  ms += 120000;
+  CHECK(draw(touchdown(27, 14)) == 1 && draw(touchdown(27, 14)) == 0);
+  // Smaller scores never are, and the same numbers in another game are another score.
+  TeamScore kick = touchdown(30, 14);
+  kick.kind = CelebKind::WAVE;
+  CHECK(!one.news(kick));
+  TeamScore other = touchdown(27, 14);
+  CHECK(one.news(other));
+  other.event++;
+  CHECK(one.news(other) && !one.news(other));
 }
 
 static void test_scores() {
@@ -629,6 +679,131 @@ static void test_finals() {
   CHECK(team_card(700, 5, 0) == 0 && team_card(700, 5, 1) == 0);
 }
 
+// Favorite teams on two panels with the same list, panel 2 seen from here:
+// panel 1 has the first favorite's game, on since a minute ago. What panel 2
+// shows for each second favorite, from docs/using/team-up.md: "when more than
+// one of those teams is playing", a different game; "only one game to show,
+// both show it".
+static void test_same_favorites() {
+  Teammates t;
+  t.me = panel(2);
+  t.hear(beat(1, 1, claim(401772980, (uint32_t) kNow - 60, ClaimRank::FAVORITE)), 1000, kNow);
+  const FavRules usual;  // a game takes the board 15 minutes before kickoff and keeps it 30 s after the final
+  auto game = [](GameState s, int64_t kickoff) {
+    FavGame g;
+    g.valid = true;
+    g.state = s;
+    g.kickoff_epoch = kickoff;
+    return g;
+  };
+  // Both games as panel 2 has them, the second one's id free; split, then picked as fav_choose_ does.
+  auto shows = [&](const FavGame &first, const FavGame &second, const FavRules &r, int pinned = -1) {
+    std::vector<FavGame> games = {first, second};
+    team_split_favorites(games, kNow, r, [&](size_t i) {
+      return t.taken(claim(i == 0 ? 401772980 : 401800001, 0, ClaimRank::FAVORITE).later());
+    });
+    return pick_favorite(games, kNow, r, 0, kNow, pinned);
+  };
+  const FavGame live = game(GameState::IN, kNow - 1800);
+
+  // The second plays tomorrow, next week, is off the air or was never read: one game to show.
+  FavChoice c = shows(live, game(GameState::PRE, kNow + 26 * 3600), usual);
+  CHECK(c.index == 0 && c.locked);
+  c = shows(live, game(GameState::PRE, kNow + 7 * 86400), usual);
+  CHECK(c.index == 0 && c.locked);
+  c = shows(live, FavGame{}, usual);
+  CHECK(c.index == 0 && c.locked);
+  // Its game ended yesterday, or later today with no time set yet.
+  c = shows(live, game(GameState::POST, kNow - 86400), usual);
+  CHECK(c.index == 0 && c.locked);
+  FavGame tbd = game(GameState::PRE, kNow);
+  tbd.time_tbd = true;
+  c = shows(live, tbd, usual);
+  CHECK(c.index == 0 && c.locked);
+  // A remote press on that card doesn't leave the live game for it either.
+  c = shows(live, game(GameState::PRE, kNow + 26 * 3600), usual, 1);
+  CHECK(c.index == 0 && c.locked);
+
+  // The second is on too, or 15 minutes from its kickoff but not 16: a game each.
+  c = shows(live, game(GameState::IN, kNow - 600), usual);
+  CHECK(c.index == 1 && c.locked);
+  c = shows(live, game(GameState::PRE, kNow + 15 * 60), usual);
+  CHECK(c.index == 1 && c.locked);
+  c = shows(live, game(GameState::PRE, kNow + 16 * 60), usual);
+  CHECK(c.index == 0 && c.locked);
+  // Its final stays up 30 s, then it is back to the one game left.
+  FavGame over = game(GameState::POST, kNow - 3 * 3600);
+  over.final_epoch = kNow - 29;
+  CHECK(shows(live, over, usual).index == 1);
+  over.final_epoch = kNow - 30;
+  CHECK(shows(live, over, usual).index == 0);
+  // Alternate has nothing to flip to while the first is panel 1's.
+  FavRules flip = usual;
+  flip.alternate = true;
+  CHECK(shows(live, game(GameState::IN, kNow - 600), flip).index == 1);
+  CHECK(shows(live, game(GameState::PRE, kNow + 26 * 3600), flip).index == 0);
+
+  // A playlist without the second team: on, it still counts, but not with Only this list's games.
+  FavGame out = game(GameState::IN, kNow - 600);
+  out.in_list = false;
+  CHECK(shows(live, out, usual).index == 1);
+  FavRules only = usual;
+  only.only_list = true;
+  c = shows(live, out, only);
+  CHECK(c.index == 0 && c.locked);
+  // Nothing on: the cards go round as they do alone, and a list of none stays one.
+  c = shows(game(GameState::PRE, kNow + 86400), game(GameState::PRE, kNow + 26 * 3600), usual);
+  CHECK(c.index == 0 && !c.locked);
+  std::vector<FavGame> none;
+  team_split_favorites(none, kNow, usual, [](size_t) { return true; });
+  CHECK(none.empty());
+}
+
+// A panel left over shows finals and scans every league again every two
+// minutes, the ones with a game first. How often such a scan has it put up a
+// game another panel has, before it reads on: never, over a three hour game.
+static int finals_left(bool split, const std::vector<std::pair<League, uint64_t>> &live, const Teammates &mates,
+                       int scans) {
+  int left = 0;
+  uint16_t last = 0;
+  for (int s = 0; s < scans; s++) {
+    LiveList found;
+    const std::vector<League> order = scan_order({League::NFL, League::NBA, League::NHL, League::MCBB}, last);
+    for (size_t li = 0; li < order.size(); li++) {
+      for (const auto &[league, event] : live)
+        if (league == order[li]) {
+          LiveGame g;
+          g.league = (uint8_t) league;
+          g.event_id = std::to_string(event);
+          found.push_back(g);
+        }
+      if (!scan_show_now(finals_may_show_early(split), found.size(), order.size() - li - 1))
+        continue;
+      // The board takes one of these now: another panel's when it has them all (team_filter_).
+      bool free = false;
+      for (const auto &g : found) {
+        GameClaim c = claim(event_number(g.event_id), 0);
+        c.league = g.league;
+        free = free || !mates.taken(c.later());
+      }
+      left += !free;
+      break;
+    }
+    last = scan_live_leagues(found);
+  }
+  return left;
+}
+static void test_finals_stay_up() {
+  Teammates t;
+  t.me = panel(2);
+  t.hear(beat(1, 1, claim(401772980, 100)), 1000, kNow);
+  CHECK(finals_left(true, {{League::NFL, 401772980}}, t, 90) == 0);
+  // A second game is on in another league, and only the whole scan finds it.
+  CHECK(finals_left(true, {{League::NFL, 401772980}, {League::MCBB, 401800001}}, t, 90) == 0);
+  // With nobody to split with, the first game found goes up at once, as before.
+  CHECK(finals_may_show_early(false) && scan_show_now(finals_may_show_early(false), 1, 3));
+}
+
 int main() {
   test_siphash();
   test_notes();
@@ -640,6 +815,7 @@ int main() {
   test_strangers();
   test_offer();
   test_scores();
+  test_redraws();
   test_other_side();
   test_wave();
   test_can_play();
@@ -647,6 +823,8 @@ int main() {
   test_room();
   test_bar();
   test_finals();
+  test_same_favorites();
+  test_finals_stay_up();
   printf("test_team_up: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

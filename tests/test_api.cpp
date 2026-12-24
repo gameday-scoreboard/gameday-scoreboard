@@ -29,6 +29,7 @@
 #include "health.h"
 #include "keep_score.h"
 #include "media_lib.h"
+#include "owner_keys.h"
 #include "preview.h"
 #include "set_request.h"
 #include "wifi_history.h"
@@ -360,8 +361,16 @@ void test_wifi_route() {
   compare("tests/fixtures/api/wifi.json", "key", firmware, listed);
 }
 
+std::set<std::string> owner_set_keys() {
+  std::set<std::string> keys;
+  for (const char *k : espn::kSetKeys)
+    if (owner_key(k))
+      keys.insert(k);
+  return keys;
+}
+
 void test_set_params() {
-  std::set<std::string> firmware(std::begin(espn::kSetKeys), std::end(espn::kSetKeys));
+  std::set<std::string> firmware = owner_set_keys();
   compare("tests/fixtures/api/set_params.json", "set parameter", firmware,
           string_array("fixtures/api/set_params.json"));
 }
@@ -582,7 +591,7 @@ void test_set_forms() {
   JsonDocument forms;
   if (!load_fixture("fixtures/api/set_forms.json", forms))
     return;
-  std::set<std::string> firmware(std::begin(espn::kSetKeys), std::end(espn::kSetKeys)), listed;
+  std::set<std::string> firmware = owner_set_keys(), listed;
   for (JsonPairConst p : forms.as<JsonObjectConst>()) {
     const std::string k = p.key().c_str();
     listed.insert(k);
@@ -749,6 +758,12 @@ void test_gone_game_is_let_go() {
          "%s: start_fav_job_ doesn't keep whose turn was last", kSource);
   SCHECK(std::regex_search(fav, std::regex(R"(if \(::espn::team_read_ends_run\([^;{]*j\.throttled\)\)\s*this->clear_backoff_\(\);)")),
          "%s: a team read ends the run of failures though its game was refused", kSource);
+  // A favorite's refresh is asked for again whichever of its two reads failed.
+  // Left alone, a team with its game waits six hours.
+  SCHECK(std::regex_search(fav, std::regex(R"(if \(!j\.schedule_ok\) \{[^}]*e\.fetched_ms =\s*::espn::fav_stamp_after_fail\()")),
+         "%s: a favorite's failed team read isn't tried again for six hours", kSource);
+  SCHECK(std::regex_search(fav, std::regex(R"(if \(!j\.game_ok\) \{\s*if \(j\.need_schedule\)\s*e\.fetched_ms =\s*::espn::fav_stamp_after_fail\()")),
+         "%s: a favorite's game read that failed after its team's isn't tried again for six hours", kSource);
 }
 
 int main() {

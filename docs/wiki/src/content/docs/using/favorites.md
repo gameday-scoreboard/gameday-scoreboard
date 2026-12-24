@@ -47,6 +47,8 @@ The device page's Teams tab has these settings, under **Before and after a game*
 
 The Game Day app calls these **Take over**, **After the final** and **Two games at once**.
 
+With **Stay with the higher team**, a start held up by weather doesn't keep the panel on a countdown: 15 minutes past the set time, another favorite's game that's on takes over until the delayed one starts. If ESPN posts a new start time, the delayed game takes the panel back as many minutes before that as **Game comes up before the start** says.
+
 The time for **Take turns** is the same setting as **Switch every** in Live games, so changing one changes the other.
 
 **When two favorites play each other.** They share one spot. The higher one in your list is on the left for the whole game, unless you pick the other with its remote button or play a playlist that has only the other. A score or a win by either one gets the full celebration, once, with **Opponent scores too** on or off. The left one's says "TOUCHDOWN!" and the other's has its name, like "PHI TOUCHDOWN".

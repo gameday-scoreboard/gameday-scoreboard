@@ -134,6 +134,9 @@ struct Settings {
   bool f1moments{true};
   std::string f1driver;
   int f1look{0};
+#if LEAGUE_NASCAR()
+  BoardDriver nascar;
+#endif
   // The golf page (golf_settings.h): its scenes as bits.
   int golfscenes{kGolfAllScenes};
   bool golfmoments{true};
@@ -314,6 +317,10 @@ void load(Settings &s, JsonObjectConst o) {
     s.f1moments = o["f1moments"].as<bool>();
   if (o["f1driver"].is<const char *>())
     s.f1driver = o["f1driver"].as<const char *>();
+#if LEAGUE_NASCAR()
+  if (o["nascardriver"].is<const char *>())
+    board_driver_from(o["nascardriver"].as<const char *>(), s.nascar);
+#endif
   // A case starts with a key set by its own value; the state has only flkey_set.
   if (o["flkey"].is<const char *>())
     s.flkey = o["flkey"].as<const char *>();
@@ -693,6 +700,9 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::F1_MOMENTS: s.f1moments = op.on; break;
     case SetKind::F1_DRIVER: s.f1driver = op.text; break;
     case SetKind::F1_LOOK: s.f1look = op.value; break;
+#if LEAGUE_NASCAR()
+    case SetKind::NASCAR_DRIVER: board_driver_from(op.text, s.nascar); break;
+#endif
     case SetKind::GOLF_SCENES: s.golfscenes = op.mask; break;
     case SetKind::GOLF_MOMENTS: s.golfmoments = op.on; break;
     case SetKind::UFC_CARDS: s.ufc.cards = (uint8_t) op.value; break;
@@ -834,7 +844,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   for (League l : no_team ? no_team_leagues() : live_leagues(s.live_mask, fav_leagues))
     live.add(league_key(l));
   doc["live_auto"] = s.live_mask == 0;
-  char sp[16];
+  char sp[kLiveSportsText];
   live_sports_keys(s.live_sports, sp);
   doc["livesp"] = sp;
   doc["games"] = s.games;
@@ -909,6 +919,13 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["f1moments"] = s.f1moments;
   doc["f1driver"] = s.f1driver;
   doc["f1look"] = s.f1look;
+#if LEAGUE_NASCAR()
+  {
+    char driver[40];
+    board_driver_text(s.nascar, driver, sizeof(driver));
+    doc["nascardriver"] = driver;
+  }
+#endif
   {
     char scenes[48];
     golf_scenes_text((uint8_t) s.golfscenes, scenes, sizeof(scenes));
@@ -929,6 +946,13 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["after"] = after_word(s.wake.after);
   doc["holidayfx"] = s.wake.noholiday == 0;
   doc["takeover"] = s.wake.notake == 0;
+}
+
+// A case with "if" is for a build with that league on.
+bool case_on(JsonObjectConst c) {
+  const std::string league = c["if"] | "";
+  SCHECK(league.empty() || league == "NASCAR", "%s: no such league as %s", c["name"] | "?", league.c_str());
+  return league != "NASCAR" || LEAGUE_NASCAR();
 }
 
 // Read from the switches' own text, so a league that is on and has lost its
@@ -961,6 +985,8 @@ void test_fixture_cases() {
   SCHECK(!err, "fixtures/set_cases.json: %s", err.c_str());
   int n = 0;
   for (JsonObjectConst c : fx["cases"].as<JsonArrayConst>()) {
+    if (!case_on(c))
+      continue;
     n++;
     const char *name = c["name"] | "?";
     Settings s;
@@ -1424,6 +1450,20 @@ void test_live_leagues() {
   uint16_t mlb_nba = (uint16_t) ((1u << (uint8_t) League::MLB) | (1u << (uint8_t) League::NBA));
   SCHECK(keys(live_leagues(mlb_nba, {(uint8_t) League::NHL})) == "mlb,nba", "an explicit mask ignores the favorites");
   SCHECK(keys(live_leagues(golf, none)) == keys(no_team_leagues()), "a mask of only golf tours is every league");
+
+  // scan_league_bits names the leagues scan_leagues lists, for every saved
+  // mode and every mask.
+  for (int mode = 0; mode < kModeCount; mode++)
+    for (uint32_t mask = 0; mask <= 0xFFFF; mask++) {
+      uint16_t listed = 0;
+      for (League l : scan_leagues((uint8_t) mode, live_mask_leagues((uint16_t) mask, none)))
+        listed |= (uint16_t) (1u << (uint8_t) l);
+      if (scan_league_bits((uint8_t) mode, (uint16_t) mask) != listed) {
+        SCHECK(false, "mode %d, mask %04x: bits %04x, listed %04x", mode, (unsigned) mask,
+               (unsigned) scan_league_bits((uint8_t) mode, (uint16_t) mask), (unsigned) listed);
+        break;
+      }
+    }
 
   SCHECK(live_mask_from_keys("") == 0, "empty keys");
   SCHECK(live_mask_from_keys("xfl,MLB") == 0, "unknown and upper-case keys");
