@@ -658,6 +658,15 @@ class TeamScores {
   uint32_t heard_ms_{0};
 };
 
+constexpr uint32_t kTeamSplashMs = 5000;  // a celebration of this panel's own isn't cut short
+
+// Whether another panel's score would show here: not over a celebration of
+// this panel's own (splash_ms, 0 for none yet), on a dark screen or with the
+// board's page down (board_page_up(), sport_turn.h).
+inline bool team_can_play(bool dark, bool board_up, uint32_t splash_ms, uint32_t now_ms) {
+  return !dark && board_up && (splash_ms == 0 || now_ms - splash_ms >= kTeamSplashMs);
+}
+
 inline const Team *team_up_team(uint8_t league, uint32_t id) {
   for (size_t i = 0; i < kTeamCount; i++)
     if ((uint8_t) kTeams[i].league == league && kTeams[i].espn_id == id)
