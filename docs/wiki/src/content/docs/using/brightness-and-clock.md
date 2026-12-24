@@ -81,6 +81,13 @@ The panel can turn itself on before your games and decide what it does once they
 - **Show flights**: the planes near your town until the **Turns on** time before your next game, then the scoreboard. It only takes over while **Showing** is on the Scoreboard. See [Flights](/using/flights/).
 - **Show the weather**: the Weather page, with the weather now, the next few hours and the chance of rain for your town, until the **Turns on** time before your next game, then the scoreboard. It only takes over while **Showing** is on the Scoreboard. See [The Weather page](/using/weather/#the-weather-page).
 
+A race, a golf round or a bout the Scoreboard puts up by itself ([F1](/using/f1/), [Golf](/using/golf/#the-golf-page) or [UFC](/using/ufc/)) isn't cut off by any of these, in Favorite teams and Live games alike. It stays up until it's over, and then:
+
+- **Turn off** turns the panel off about five minutes later, if your game's final has been up its time too. With no game of your team that day, a race, a round or a bout doesn't turn the panel off.
+- The clock, the Smart board, the effect, Flights or the Weather page goes up.
+
+One that starts while that page is up gets the screen, and the page comes back after it. One that starts after **Turn off** has turned the panel off doesn't turn it back on, and **Game-day wake** doesn't wake the panel for it: turn the panel on yourself to see it. For F1, over is when the session ends, a while after the flag, and not when its result leaves the Scoreboard.
+
 A [remote](/using/remote/#the-numbered-buttons) button set to a team, a playlist, a sport or Live games, or to the **Scoreboard** page, ends the clock, the Smart board, the effect, Flights or Weather between games: the panel shows what you pressed and stays there, and that page comes back after your next game's final.
 
 Anything that turns the panel on still does: **Panel on**, the remote, picking a team, or Home Assistant. With **Game-day wake** on, a panel that **Turn off** put to sleep also comes back on by itself when a game of yours goes live without a start time to wake for, like one ESPN lists as TBD.

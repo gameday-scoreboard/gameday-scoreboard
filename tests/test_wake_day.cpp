@@ -356,6 +356,143 @@ static void test_favorites_night_clock() {
   CHECK(same_steps(p.steps, {{22 * 60 + 15, WakeStep::WAKE}, {25 * 60 + 35, WakeStep::SLEEP}}));
 }
 
+// A Sunday with the owner's NFL game from noon to 3:10 PM, nothing else of
+// theirs for a week, and a golfer, driver or fighter they follow on from
+// sport_from to sport_to. The panel's page is walked with after_game_move, as
+// pages/weather.yaml and the others do, and the sport goes up whenever the
+// Scoreboard is up on a lit screen. Only a lit panel knows a sport is on.
+struct SundayLog {
+  std::vector<std::pair<int, std::string>> screen;  // what came up, and when, from the final on
+  std::vector<std::pair<int, WakeStep>> steps;
+};
+static SundayLog sunday(After after, int sport_from, int sport_to, int press_at = -1, int missed_at = -1) {
+  const int noon = 12 * 60, final = 15 * 60 + 10;
+  Panel p;
+  p.wake.after = (uint8_t) after;
+  std::string page = "Scoreboard";
+  SundayLog log;
+  for (int m = noon; m < 21 * 60; m++) {
+    WakeFacts f;
+    f.clock_valid = true;
+    f.favorites = true;
+    f.fav_in = f.board_in = m < final;
+    f.showing = page == "Scoreboard" ? Showing::BOARD : Showing::AUTO;
+    f.kick = at_minute(noon + 7 * 1440);
+    // Four minutes of failed reads, during which the sport looks over
+    const bool missed = missed_at >= 0 && m >= missed_at && m < missed_at + 4;
+    f.sport = p.power_on && m >= sport_from && m < sport_to && !missed;
+    p.tick(m, f, League::NFL, League::NFL);
+    f.now = at_minute(m);
+    f.has_team = true;
+    f.power_on = p.power_on;
+    const WakeInputs in = wake_inputs(f);
+    // A remote button for the Scoreboard (remote_show_)
+    if (m == press_at && (page != "Scoreboard" || wake_page_waits(p.wake, p.state, in)))
+      p.state.held = true;
+    const bool between = wake_clock(p.wake, p.state, in) || wake_smart(p.wake, p.state, in) ||
+                         wake_effects(p.wake, p.state, in) || wake_flights(p.wake, p.state, in) ||
+                         wake_weather(p.wake, p.state, in);
+    switch (after_game_move(between, page == "Scoreboard", page == "After", false)) {
+      case AfterMove::UP:
+        page = "After";
+        break;
+      case AfterMove::DOWN:
+        page = "Scoreboard";
+        break;
+      case AfterMove::NONE:
+        break;
+    }
+    const std::string up = !p.power_on ? "off" : page != "Scoreboard" ? page : f.sport ? "sport" : "board";
+    if (m >= final && (log.screen.empty() || log.screen.back().second != up))
+      log.screen.push_back({m, up});
+  }
+  log.steps = p.steps;
+  return log;
+}
+
+static bool same_screen(const char *what, const std::vector<std::pair<int, std::string>> &got,
+                        const std::vector<std::pair<int, std::string>> &want) {
+  if (got == want)
+    return true;
+  printf("%s:\n", what);
+  for (const auto &s : got)
+    printf("  got  %s  %s\n", clock_text(s.first).c_str(), s.second.c_str());
+  for (const auto &s : want)
+    printf("  want %s  %s\n", clock_text(s.first).c_str(), s.second.c_str());
+  return false;
+}
+
+// After the game waits for a race, golf round or bout that is on. The NFL's
+// final lingers 30 minutes, to 3:40 PM.
+static void test_after_game_sport() {
+  const int final = 15 * 60 + 10, over = 15 * 60 + 40;
+  const After pages[] = {After::CLOCK, After::SMART, After::EFFECTS, After::FLIGHTS, After::WEATHER};
+
+  // On from 1 to 6 PM, past the final. Turn off waits, and five minutes more.
+  // The walk goes a minute at a time and last sees it on at 5:59, so 6:04.
+  SundayLog off = sunday(After::OFF, 13 * 60, 18 * 60);
+  CHECK(same_screen("Turn off, a sport until 6 PM", off.screen,
+                    {{final, "sport"}, {18 * 60, "board"}, {18 * 60 + 4, "off"}}));
+  CHECK(same_steps(off.steps, {{18 * 60 + 4, WakeStep::SLEEP}}));
+  // Each page waits too
+  for (After a : pages)
+    CHECK(same_screen(after_word((uint8_t) a), sunday(a, 13 * 60, 18 * 60).screen,
+                      {{final, "sport"}, {18 * 60, "After"}}));
+  // Over before the final has had its half hour: nothing changes
+  CHECK(same_steps(sunday(After::OFF, 13 * 60, 15 * 60 + 20).steps, {{over, WakeStep::SLEEP}}));
+  // Over 2 minutes before it has, last seen on at 3:37: the result still gets
+  // its five
+  CHECK(same_steps(sunday(After::OFF, 13 * 60, over - 2).steps, {{over + 2, WakeStep::SLEEP}}));
+  // Reads that fail for four minutes in the middle don't turn it off
+  CHECK(same_steps(sunday(After::OFF, 13 * 60, 18 * 60, -1, 17 * 60).steps, {{18 * 60 + 4, WakeStep::SLEEP}}));
+
+  // Starting at 5 PM: a page After the game put up gives the screen to it,
+  // and comes back at 7. A panel that went dark stays dark.
+  for (After a : pages)
+    CHECK(same_screen(after_word((uint8_t) a), sunday(a, 17 * 60, 19 * 60).screen,
+                      {{final, "board"}, {over, "After"}, {17 * 60, "sport"}, {19 * 60, "After"}}));
+  CHECK(same_screen("Turn off, a sport from 5 PM", sunday(After::OFF, 17 * 60, 19 * 60).screen,
+                    {{final, "board"}, {over, "off"}}));
+  // Stay on the scoreboard: as before
+  CHECK(same_screen("Stay on the scoreboard", sunday(After::SCOREBOARD, 17 * 60, 19 * 60).screen,
+                    {{final, "board"}, {17 * 60, "sport"}, {19 * 60, "board"}}));
+
+  // A remote button pressed during it: the page doesn't come up after it
+  CHECK(same_screen("A remote press at 5:30 PM", sunday(After::WEATHER, 17 * 60, 19 * 60, 17 * 60 + 30).screen,
+                    {{final, "board"}, {over, "After"}, {17 * 60, "sport"}, {19 * 60, "board"}}));
+
+  // A sport starts and ends nothing by itself: with no game of the owner's
+  // it doesn't turn the panel off, nor wake one that is dark
+  for (bool lit : {true, false}) {
+    Panel p;
+    p.wake.on = 1;
+    p.wake.after = (uint8_t) After::OFF;
+    p.state.asleep = !lit;
+    p.power_on = lit;
+    for (int m = 12 * 60; m < 20 * 60; m++) {
+      WakeFacts f;
+      f.favorites = true;
+      f.sport = m >= 13 * 60 && m < 15 * 60;
+      p.tick(m, f, League::NFL, League::NFL);
+    }
+    CHECK(p.steps.empty());
+  }
+
+  // Games take over goes by the games alone: a Flights or Weather page it
+  // took comes back once the final has been up a while, as before
+  WakePrefs w = wake_defaults();
+  w.after = (uint8_t) After::WEATHER;
+  WakeState s;
+  WakeInputs in;
+  in.clock_valid = in.has_team = in.sport = true;
+  in.now = at_minute(over);
+  CHECK(!take_game_time(w, s, in));
+  CHECK(!wake_weather(w, s, in) && wake_page_waits(w, s, in));
+  // Somebody else's live game keeps that page away already
+  in.others = true;
+  CHECK(!wake_page_waits(w, s, in));
+}
+
 // The rules the walks build their inputs with, one at a time.
 static void test_facts() {
   WakeFacts f;
@@ -1087,6 +1224,7 @@ int main() {
   test_quiet_nights();
   test_take_over();
   test_after_game_move();
+  test_after_game_sport();
   test_take_over_after_game();
   test_facts();
   test_favorites_day();

@@ -152,6 +152,14 @@ inline bool ufc_up_clears_fail(bool throttled, uint32_t down_ms, uint32_t now, u
   return !throttled && down_ms != 0 && now - down_ms >= backoff_ms;
 }
 
+// Whether F1 still holds off After the game: a session about to start or
+// running. Its result stays on the Scoreboard for hours after (f1_active),
+// and After the game doesn't wait for that. ESPN keeps a race "in" about 18
+// minutes past the flag, so the podium is up first.
+inline bool f1_holds(const F1Weekend &w, int64_t now, bool follows_driver) {
+  return f1_on_for(w, now, follows_driver) && w.s[f1_active(w, now)].state != F1State::POST;
+}
+
 struct SportTurn {
   SportUp up{SportUp::NONE};
   uint32_t since_ms{0};  // millis() when `up` last changed

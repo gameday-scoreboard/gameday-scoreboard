@@ -1956,6 +1956,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool (*board_shown)(){nullptr};
     ::espn::PrefsLiveSports live{};  // the chips in Live games, saved
     ESPPreferenceObject live_pref;
+    bool holds{false};  // one of the three is on: After the game waits (wake.h). Main loop only.
     // Two or four games on the board's turn (games_page.cpp). Main loop only.
     struct Games {
       ::espn::GamesFeed feed;
@@ -1970,6 +1971,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   SportPick &sport_{psram_object<SportPick>()};
   void sport_tick_();          // from loop()
   void load_sport_();
+  bool sport_look_();          // a sport is looked for: sport_board_, or a page After the game put up
   bool sport_board_();         // the Scoreboard is up on a lit screen and can put a sport up (guard_brightness isn't const)
   bool sport_up_(::espn::SportUp s) const;  // the Scoreboard has this one up now
   bool f1_watch_();      // a driver followed: the weekend is read with the page down

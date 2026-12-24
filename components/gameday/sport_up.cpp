@@ -80,13 +80,19 @@ bool GamedayComponent::sport_live_() const {
   return ::espn::sport_by_chips(this->live_mode_(), this->no_team_default(), this->sport_list_() != 0);
 }
 
-// The Scoreboard is on a lit screen in Favorite teams or Live games, with the
-// clock set and no demo playing: the only time it puts a sport up, or reads
-// to find one.
+// The Scoreboard, or a page After the game put up over it, is on a lit screen
+// in Favorite teams or Live games, with the clock set and no demo playing: the
+// only time it reads to find a sport. One that is on takes After the game's
+// page down (wake.h wake_page_between).
+bool GamedayComponent::sport_look_() {
+  return (this->favorites_mode_() || this->live_mode_()) && this->showing_now_() != ::espn::Showing::PICKED &&
+         !this->standby_ && this->power_on_ && this->display_on() && this->guard_brightness(255) != 0 &&
+         this->clock_set_() && !this->demo_playing_();
+}
+
+// The same with the Scoreboard itself up: the only time it puts a sport up.
 bool GamedayComponent::sport_board_() {
-  return (this->favorites_mode_() || this->live_mode_()) && this->showing_now_() == ::espn::Showing::BOARD && !this->standby_ &&
-         this->power_on_ && this->display_on() && this->guard_brightness(255) != 0 && this->clock_set_() &&
-         !this->demo_playing_();
+  return this->showing_now_() == ::espn::Showing::BOARD && this->sport_look_();
 }
 
 bool GamedayComponent::sport_up_(::espn::SportUp s) const {
@@ -101,9 +107,9 @@ bool GamedayComponent::ufc_follows_() const {
   return this->sport_live_() ? (this->live_sports() & ::espn::kLiveUfc) != 0 : this->ufc_.follow.fighter[0].id != 0;
 }
 
-bool GamedayComponent::f1_watch_() { return this->f1_follows_() && this->sport_board_(); }
+bool GamedayComponent::f1_watch_() { return this->f1_follows_() && this->sport_look_(); }
 
-bool GamedayComponent::ufc_watch_() { return this->ufc_follows_() && this->sport_board_(); }
+bool GamedayComponent::ufc_watch_() { return this->ufc_follows_() && this->sport_look_(); }
 
 // The tours read to find a round on: the followed golfers' in Favorite
 // teams, the Golf page's own tours with the Golf chip in Live games.
@@ -155,8 +161,9 @@ void GamedayComponent::sport_tick_() {
   if (now - p.tick_ms < 500)
     return;
   p.tick_ms = now;
+  p.holds = false;
   ::espn::SportUp want = ::espn::SportUp::NONE;
-  if (this->sport_board_()) {
+  if (this->sport_look_()) {
     const int64_t t = (int64_t) this->time_->timestamp_now();
     const bool live = this->sport_live_();
     const bool f1 = ::espn::f1_on_for(this->f1_data_.week, t, this->f1_follows_());
@@ -170,7 +177,9 @@ void GamedayComponent::sport_tick_() {
     const uint32_t held = this->ufc_held_();
     const bool ufc = this->ufc_follows_() && (live ? ::espn::ufc_any_on(this->ufc_.card, held)
                                                    : ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held));
-    want = ::espn::sport_want(p.turn.up, f1, golf, ufc);
+    p.holds = golf || ufc || ::espn::f1_holds(this->f1_data_.week, t, this->f1_follows_());
+    if (this->showing_now_() == ::espn::Showing::BOARD)
+      want = ::espn::sport_want(p.turn.up, f1, golf, ufc);
   }
   const ::espn::SportUp was = this->sport_page_();
   const bool games = this->games_step_(now);

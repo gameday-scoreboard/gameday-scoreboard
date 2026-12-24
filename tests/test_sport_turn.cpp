@@ -54,6 +54,14 @@ static void test_f1() {
   // for the podium (f1_active keeps a finished session up to two hours past
   // its start plus the after time)
   CHECK(f1_on_for(weekend(F1Kind::RACE, F1State::POST, kNow - 6000), kNow, true));
+  // but its result alone doesn't hold off After the game: only a session
+  // running, or about to start
+  CHECK(!f1_holds(weekend(F1Kind::RACE, F1State::POST, kNow - 6000), kNow, true));
+  CHECK(f1_holds(weekend(F1Kind::RACE, F1State::IN, kNow - 6000), kNow, true));
+  CHECK(f1_holds(weekend(F1Kind::RACE, F1State::PRE, kNow + 60), kNow, true));
+  CHECK(!f1_holds(weekend(F1Kind::RACE, F1State::IN, kNow - 6000), kNow, false));
+  CHECK(!f1_holds(weekend(F1Kind::PRACTICE, F1State::IN, kNow - 600), kNow, true));
+  CHECK(!f1_holds(F1Weekend{}, kNow, true));
   // A day later it's over
   CHECK(!f1_on_for(weekend(F1Kind::RACE, F1State::POST, kNow - 86400), kNow, true));
 }

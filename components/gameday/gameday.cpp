@@ -1801,7 +1801,10 @@ void GamedayComponent::fx_theme_tick_() {
 }
 
 void GamedayComponent::fx_between_end_(const char *why) {
-  if (!this->wake_fx_ || this->wake_state_.held)
+  // While a race, round or bout holds the effect off, a pick ends it too
+  const bool waits = this->wake_.after == (uint8_t) ::espn::After::EFFECTS &&
+                     ::espn::wake_page_waits(this->wake_, this->wake_state_, this->wake_inputs_());
+  if ((!this->wake_fx_ && !waits) || this->wake_state_.held)
     return;
   ESP_LOGI(TAG, "After the game: %s, so no effects until the next game's final", why);
   this->wake_state_.held = true;
@@ -2117,15 +2120,11 @@ void GamedayComponent::keep_favorite_(uint8_t league, uint32_t id) {
 }
 
 void GamedayComponent::remote_show_(::espn::RemoteKind page, const ::espn::RemoteTarget &fx) {
-  if (page == ::espn::RemoteKind::SCOREBOARD &&
-      (this->wake_clock_ || this->wake_smart_ || this->wake_fx_ || this->wake_fl_ || this->wake_wxp_) &&
-      !this->wake_state_.held) {
+  if (page == ::espn::RemoteKind::SCOREBOARD && !this->wake_state_.held &&
+      (this->wake_clock_ || this->wake_smart_ || this->wake_fx_ || this->wake_fl_ || this->wake_wxp_ ||
+       ::espn::wake_page_waits(this->wake_, this->wake_state_, this->wake_inputs_()))) {
     ESP_LOGI(TAG, "After the game: the remote asked for the scoreboard, so no %s until the next game's final",
-             this->wake_clock_   ? "clock"
-             : this->wake_smart_ ? "Smart board"
-             : this->wake_fl_    ? "Flights"
-             : this->wake_wxp_   ? "Weather"
-                                 : "effects");
+             ::espn::after_word(this->wake_.after));
     this->wake_state_.held = true;
     this->wake_tick_();
   }
@@ -4124,6 +4123,7 @@ bool GamedayComponent::owner_team_(uint8_t league, uint32_t id) const {
 // What followed_live (wake.h) reads: the page, the mode, and the games at
 // their last read.
 void GamedayComponent::follow_facts_(::espn::WakeFacts &f) const {
+  f.sport = this->sport_.holds;
   f.standby = this->standby_;
   f.showing = this->showing_;
   f.weather = this->wxp_on_;
@@ -12104,7 +12104,7 @@ void GamedayComponent::golf_tick_() {
   // of the golfers followed are read so the Scoreboard knows when one is on
   // the course (sport_turn.h).
   const uint8_t up_slots = this->golf_page_.on ? this->golf_page_slots_() : 0;
-  const uint8_t page_slots = up_slots | (this->sport_board_() ? this->golf_watch_slots_() : 0);
+  const uint8_t page_slots = up_slots | (this->sport_look_() ? this->golf_watch_slots_() : 0);
   const uint8_t card_slots = this->golf_on() ? this->golf_slots_() : 0;
   uint8_t slots = card_slots | page_slots;
   if (slots == 0) {
