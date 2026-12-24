@@ -31,6 +31,10 @@ struct NightRtc {
   uint32_t light;
   int64_t until;
 };
+// Releases have written this layout with these marks. A change to either is a
+// new mark, or the update to it forgets the night or misreads it.
+static_assert(sizeof(NightRtc) == 16 && offsetof(NightRtc, light) == 4 && offsetof(NightRtc, until) == 8,
+              "NightRtc changed: change its marks and this layout");
 static const uint32_t kNightSkipMark = 0x4E534B31;
 static const uint32_t kNightLightOurs = 0x4E4C5431;
 static const uint32_t kNightLightTheirs = 0x4E4C5432;

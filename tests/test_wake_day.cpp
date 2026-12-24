@@ -1231,6 +1231,23 @@ static void test_kept_from_older_firmware() {
     CHECK(p.state.woke_for == (r.read ? woke_for : 0) && p.state.linger_s == (r.read ? 1800u : 0u));
   }
   CHECK(sizeof(bytes) == sizeof(WakeState));
+
+  // The night's record: the mark, the light, when the skip ends
+  const int64_t seven = 1798203600;
+  for (uint32_t light : {0x4E4C5431u, 0x4E4C5432u, 0x4E4C5433u}) {
+    uint8_t night[16] = {};
+    const uint32_t mark = 0x4E534B31;
+    memcpy(night, &mark, 4);
+    memcpy(night + 4, &light, 4);
+    memcpy(night + 8, &seven, 8);
+    Kept p;
+    p.start(kResetPowerOn);
+    memcpy(&p.night, night, sizeof(night));
+    p.start(kResetSoftware);
+    CHECK(p.skip == seven);
+    CHECK(p.dark == (light != 0x4E4C5433u) && p.light.off == (light == 0x4E4C5431u));
+    CHECK((p.boot.kept == NightKept::THEIRS) == (light == 0x4E4C5432u) && (p.boot.taken_ms != 0) == (light == 0x4E4C5433u));
+  }
 }
 
 // Reset Wi-Fi and a factory reset light the panel for setup, and leave a

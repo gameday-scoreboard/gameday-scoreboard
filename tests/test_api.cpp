@@ -705,6 +705,15 @@ void test_kept_state_is_saved() {
     SCHECK(found != std::string::npos, "setup() has no %s after the calls before it", call);
     at = found == std::string::npos ? at : found;
   }
+  // on_boot asks before setup() runs, and the resets light the panel.
+  const std::string asleep = function_body(src, "bool GamedayComponent::asleep_at_boot(");
+  const size_t after_start = asleep.find("rtc_after_start(");
+  SCHECK(after_start != std::string::npos && asleep.find("return ::espn::rtc_asleep(") != std::string::npos &&
+             after_start < asleep.find("return"),
+         "asleep_at_boot() doesn't read what was kept, or doesn't drop it after a power cut first");
+  SCHECK(function_body(src, "void GamedayComponent::forget_dark(").find("rtc_forget_dark(night_rtc, wake_rtc)") !=
+             std::string::npos,
+         "forget_dark() doesn't forget");
   struct Change {
     const char *what, *save;
     bool next;     // the save is the next statement, not just later in the function
@@ -725,13 +734,14 @@ void test_kept_state_is_saved() {
       found++;
       const size_t save = src.find(c.save, p);
       const bool ok = c.next ? src.find_first_not_of(" \n", src.find(';', p) + 1) == save : save < src.find("\n}\n", p);
-      SCHECK(ok, "%s: a change (%s) isn't saved with %s", kSource, c.what, c.save);
+      SCHECK(ok, "%s: a change (%s) needs %s %s", kSource, c.what, c.save,
+             c.next ? "as the next statement" : "later in its function");
     }
     SCHECK(found >= c.least, "the source scan found %zu of %zu changes (%s); update test_api.cpp", found, c.least,
            c.what);
   }
   for (const char *save : {"rtc_save_skip(night_rtc, this->night_skip_until_)", "rtc_save_wake(wake_rtc, this->wake_state_)",
-                           "rtc_save_light(night_rtc, this->night_light_, this->night_boot_,"})
+                           "this->night_now_ != ::espn::Night::DAY && !this->display_on())"})
     SCHECK(src.find(save) != std::string::npos, "%s has no %s", kSource, save);
 }
 
