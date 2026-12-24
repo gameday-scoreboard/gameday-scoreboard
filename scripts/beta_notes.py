@@ -16,8 +16,8 @@ on that runs that version:
 
 Only what the beta before didn't have is in it. The beta before is --before:
 beta only moves by merging dev, so it is the first parent of the new commit.
-"new" is the changelog's summary line, or its first new lines when an earlier
-beta already had that summary. "try" is the `- try:` lines in beta-tests/.
+"new" is the changelog's summary line, and empty when an earlier beta already
+had that summary: the page and the apps then show the first of "changes". "try" is the `- try:` lines in beta-tests/.
 """
 
 import argparse
@@ -64,7 +64,7 @@ def notes(version, now, before, tests):
     had = {plain(r[2:]) for r in before.splitlines() if r.startswith("- ")}
     changes = [c for c in lines if c not in had]
     old = {plain(r) for r in before.splitlines()}
-    new = sentences(summary) if summary and summary not in old else changes
+    new = sentences(summary) if summary and summary not in old else []
     tries = [split_try(t["text"]) for t in tests if t["who"] == "try"]
     if not changes and not tries:
         return None
@@ -86,7 +86,7 @@ def selftest():
     # The next beta of the same release: the summary was in the one before.
     later = now.replace("- 🌤️ Weather\n", "- 🌤️ Weather\n- ⛳ Golf\n")
     d = notes("2026.12.2-beta.12", later, now, [])
-    assert d["new"] == d["changes"] == ["⛳ Golf"] and d["try"] == [], d
+    assert d["new"] == [] and d["changes"] == ["⛳ Golf"] and d["try"] == [], d
     # The release prep only renames Unreleased, which is nothing new.
     assert notes("x", now, now.replace("## v2026.12.2", "## Unreleased"), []) is None
     assert notes("x", now, now, tests)["new"] == []

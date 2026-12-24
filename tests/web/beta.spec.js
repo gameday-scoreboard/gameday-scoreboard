@@ -63,6 +63,14 @@ test("A short changelog can be read too, when the summary is as long", async ({ 
   await expect(box(page).locator("li")).toHaveText(["🌤️ Weather"]);
 });
 
+test("With no new summary the changes are listed, with nothing more to show", async ({ page, request }) => {
+  await panel(request);
+  await notes(page, { json: { ...DOC, new: [], changes: ["🌤️ Weather", "⛳ Golf"], try: [] } });
+  await page.goto("/");
+  await expect(box(page).locator("li")).toHaveText(["🌤️ Weather", "⛳ Golf"]);
+  await expect(box(page).getByRole("button", { name: /Show all/ })).toHaveCount(0);
+});
+
 test("The next beta shows its own", async ({ page, request }) => {
   await panel(request);
   await notes(page);
