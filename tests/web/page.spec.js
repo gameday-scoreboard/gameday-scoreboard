@@ -4569,6 +4569,13 @@ test("weather page: no forecast says whose problem it is, under the board and in
     await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
     await expect(page.locator("#wxRead")).toHaveText(t.head + ". " + t.text);
   }
+  // An old forecast is still shown there, and why no newer one came
+  await reset(request, { town: "75019", wxon: true, wx: { ...wx, read_s: 4 * 3600, temp: 60, hi: 70, lo: 50, unit: "F", trouble: NO_NET } });
+  await page.goto("/");
+  await page.reload();
+  await tab(page, "display");
+  await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
+  await expect(page.locator("#wxRead")).toContainText("high 70, low 50. " + NO_NET.head + ". " + NO_NET.text);
   // The town's own lookup, before there is a place
   await reset(request, { town: "Dallas", wx: { place: "", lat: 0, lon: 0, lookup: 0, read: -1, trouble: NO_WX } });
   await page.goto("/");

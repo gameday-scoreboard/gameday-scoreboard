@@ -144,7 +144,7 @@ The hours, sunrise and sunset follow the panel's clock, the nights the clocks ch
 
 The weather now, the temperature and the sky at this moment, is read apart from the forecast, every 15 minutes, by the same rules: it waits during a live game unless the Weather page is on screen. Airports send a report about once an hour, and a new one within minutes when the weather turns, so a storm is on the panel soon after the station reports it.
 
-If a read fails, the panel tries again a little later, waiting longer each time it fails. The device page says when the last good read was and which service the forecast came from, and after a failed read how many minutes are left before the next try, counting down while the page is open. With no internet and no forecast to show, it says **Can't get online** instead. A forecast more than 3 hours old leaves the rotation until a read works again.
+If a read fails, the panel tries again a little later, waiting longer each time it fails. The device page says when the last good read was and which service the forecast came from, and after a failed read how many minutes are left before the next try, counting down while the page is open. With no internet, and no forecast or one over three hours old, it says **Can't get online** instead. A forecast more than 3 hours old leaves the rotation until a read works again.
 
 ## Where the weather now comes from
 

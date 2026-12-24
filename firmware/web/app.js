@@ -2297,6 +2297,7 @@ const homeColleges = (state) => {
     if (w.read_s !== undefined) {
       read.textContent = `Read ${ago(w.read_s)}: ${w.temp}°${w.unit || "F"}, ${w.cond ? w.cond.toLowerCase() + ", " : ""}high ${w.hi}, low ${w.lo}.${wxFrom(w)}`;
       if (w.held) read.textContent += " The next read waits for the game to end.";
+      else if (w.trouble) read.textContent += " " + troubleLine(w.trouble);
       else if (w.read !== 200 && w.read !== -1) read.textContent += ` The last read failed${retry}.`;
     } else if (w.held) {
       read.textContent = "Not read yet: waiting for the game to end.";
