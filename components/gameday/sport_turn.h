@@ -12,8 +12,10 @@
 #include <cstdint>
 
 #include "golf.h"
+#include "league_switches.h"
 #include "racing.h"
 #include "score_strip.h"
+#include "showing.h"
 #include "ufc.h"
 
 namespace espn {
@@ -21,7 +23,16 @@ namespace espn {
 // What the Scoreboard has up of the three: 0 the board itself. GAMES, two or
 // four games at once (games_feed.h), goes up in the board's place, so it
 // takes the board's turns and is never in SportTurn.
-enum class SportUp : uint8_t { NONE = 0, F1 = 1, GOLF = 2, UFC = 3, GAMES = 4 };
+enum class SportUp : uint8_t { NONE = 0, F1 = 1, GOLF = 2, UFC = 3, GAMES = 4, NASCAR = 5 };
+
+// The page a sport is drawn on, as gameday-common.yaml counts them.
+inline uint8_t sport_page_of(SportUp s) {
+#if LEAGUE_NASCAR()
+  if (s == SportUp::NASCAR)
+    s = SportUp::F1;
+#endif
+  return (uint8_t) s;
+}
 
 inline const char *sport_up_word(SportUp s) {
   switch (s) {
@@ -33,6 +44,10 @@ inline const char *sport_up_word(SportUp s) {
       return "UFC";
     case SportUp::GAMES:
       return "the games";
+#if LEAGUE_NASCAR()
+    case SportUp::NASCAR:
+      return "NASCAR";
+#endif
     default:
       return "the board";
   }
@@ -116,13 +131,16 @@ inline bool sport_by_chips(bool live, bool no_team, bool sport_list) { return li
 // Which of the three goes up: the one up stays while it is still on, else
 // the shortest first (a bout, then a race, then a golf round), so the long
 // one never keeps a short one off the board.
-inline SportUp sport_want(SportUp cur, bool f1, bool golf, bool ufc) {
-  if ((cur == SportUp::F1 && f1) || (cur == SportUp::GOLF && golf) || (cur == SportUp::UFC && ufc))
+inline SportUp sport_want(SportUp cur, bool f1, bool golf, bool ufc, bool nascar = false) {
+  if ((cur == SportUp::F1 && f1) || (cur == SportUp::GOLF && golf) || (cur == SportUp::UFC && ufc) ||
+      (cur == SportUp::NASCAR && nascar))
     return cur;
   if (ufc)
     return SportUp::UFC;
   if (f1)
     return SportUp::F1;
+  if (nascar)
+    return SportUp::NASCAR;
   if (golf)
     return SportUp::GOLF;
   return SportUp::NONE;
@@ -152,16 +170,27 @@ inline bool ufc_up_clears_fail(bool throttled, uint32_t down_ms, uint32_t now, u
   return !throttled && down_ms != 0 && now - down_ms >= backoff_ms;
 }
 
+// A switch waits while the page on the screen plays something it would cut
+// off (busy: a team's celebration, a golf film, an F1 moment, a bout's
+// result), but no longer than this from when it was due: the longest are an
+// F1 podium and a decision's result with the judges' cards, 14 seconds each,
+// and a walk-off with the win after it, 14.5.
+constexpr uint32_t kSportBusyMaxMs = 15 * 1000;
+
 struct SportTurn {
   SportUp up{SportUp::NONE};
   uint32_t since_ms{0};  // millis() when `up` last changed
+  bool waiting{false};   // a switch is due and waits for the page on the screen
+  uint32_t due_ms{0};    // millis() when that wait began
 };
 
 // One step: what the Scoreboard shows now. want: sport_want's pick.
 // team_live: a game of the owner's teams is live on the board; the board and
 // the sport then take turns, each switch_ms long, starting from when `up`
-// last changed. True when `up` changed.
-inline bool sport_step(SportTurn &t, SportUp want, bool team_live, uint32_t now, uint32_t switch_ms) {
+// last changed. busy: the page on the screen is in the middle of something
+// (kSportBusyMaxMs). True when `up` changed.
+inline bool sport_step(SportTurn &t, SportUp want, bool team_live, uint32_t now, uint32_t switch_ms,
+                       bool busy = false) {
   SportUp next = t.up;
   if (want == SportUp::NONE)
     next = SportUp::NONE;
@@ -171,8 +200,19 @@ inline bool sport_step(SportTurn &t, SportUp want, bool team_live, uint32_t now,
     next = want;  // another sport took over the sport's turn: no new turn
   else if (now - t.since_ms >= switch_ms)
     next = t.up == SportUp::NONE ? want : SportUp::NONE;
-  if (next == t.up)
+  if (next == t.up) {
+    t.waiting = false;
     return false;
+  }
+  if (busy) {
+    if (!t.waiting) {
+      t.waiting = true;
+      t.due_ms = now;
+    }
+    if (now - t.due_ms < kSportBusyMaxMs)
+      return false;
+  }
+  t.waiting = false;
   const bool keep_turn = t.up != SportUp::NONE && next != SportUp::NONE;
   t.up = next;
   if (!keep_turn)
@@ -187,5 +227,10 @@ inline bool sport_step(SportTurn &t, SportUp want, bool team_live, uint32_t now,
 inline bool sport_reshow(SportUp up, bool on_board, bool board_page_shown) {
   return up != SportUp::NONE && on_board && board_page_shown;
 }
+
+// Whether the board's own page is the one on the screen, where a celebration
+// plays. Showing stays on Scoreboard while a sport's page or two or four games
+// are up in the board's place.
+inline bool board_page_up(Showing showing, SportUp up) { return showing == Showing::BOARD && up == SportUp::NONE; }
 
 }  // namespace espn

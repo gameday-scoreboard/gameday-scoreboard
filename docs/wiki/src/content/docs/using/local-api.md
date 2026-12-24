@@ -192,7 +192,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `opp` | `1` or `0` | **Opponent scores too**. |
 | `celebrate` | `0` off, `1` subtle, `2` full | **Celebrations**. |
 | `bigplays` | `1` or `0` | **Big plays**. |
-| `celebnow` | A team, like `nfl:6`, or `panel` | Plays that team's score celebration now, like **Try it**. `panel` plays the panel's own. While the panel can't play one (Celebrations off, the screen dark, a live game up, or another page up in place of the Scoreboard), it answers `409` with the reason. |
+| `celebnow` | A team, like `nfl:6`, or `panel` | Plays that team's score celebration now, like **Try it**. `panel` plays the panel's own. While the panel can't play one (Celebrations off, the screen dark, a live game up, or another page, a golf round, race or fight, or two or four games up in place of the board), it answers `409` with the reason. |
 
 ### Between games
 
@@ -273,7 +273,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 
 These still work so older apps keep working, but each has a newer way:
 
-- `fav1`, `fav2`, `fav3` and `fav4` set a remote button to a team. Use `remote1` to `remote4`.
+- `fav1`, `fav2`, `fav3` and `fav4` replace favorite 1 to 4. Use `favs`.
 - `countdown`, `top25`, `news` and `gameleaders` turn one between-games card on or off. Use `cards`.
 - `spark` and `flface` are accepted and do nothing.
 
