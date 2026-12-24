@@ -62,19 +62,15 @@ const GamedayComponent::BoardData *GamedayComponent::board_on_() const {
   return nullptr;
 }
 
+static_assert(::espn::kBoardRunMs >= 4 * ::espn::kBoardViewMs, "a result needs time for its four screens");
+
 ::espn::SportUp GamedayComponent::board_up_next_(::espn::SportUp cur, int64_t tnow) const {
   ::espn::BoardOn on[::espn::kBoards];
   uint32_t away[::espn::kBoards];
   const uint32_t now = millis();
   for (uint8_t i = 0; i < ::espn::kBoards; i++) {
     const BoardData &d = this->boards_.of[i];
-    on[i] = ::espn::BoardOn::NO;
-    if (::espn::f1_on_for(d.week, tnow, this->board_follows_(d))) {
-      const ::espn::F1Session &s = d.week.s[::espn::f1_active(d.week, tnow)];
-      const bool over =
-          s.state == ::espn::F1State::POST || (d.race.comp == s.comp && d.race.state == ::espn::F1State::POST);
-      on[i] = over ? ::espn::BoardOn::OVER : ::espn::BoardOn::RACE;
-    }
+    on[i] = ::espn::board_on_for(d.week, d.race, tnow, this->board_follows_(d));
     away[i] = d.drawn_ms == 0 ? UINT32_MAX : now - d.drawn_ms;
   }
   const int at = ::espn::board_at(cur);
