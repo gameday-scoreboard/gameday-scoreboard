@@ -76,6 +76,7 @@ The panel can show two or four live games at once, your favorites first, with th
 - ⭐ On the device page, **Add a favorite** and **New playlist** wait until the page has read the panel's settings. On slow Wi-Fi, a tap before that could replace all your favorites or playlists with the new one
 - 🏷️ A panel nickname typed with two spaces in a row no longer freezes the device page. It is saved with one
 - 💬 On the device page, a long **Message card** or **Banner** with accents or curly quotes no longer loses its end while the page says it saved. The box counts what is left and says when the text is too long for the panel
+- 🎉 When your team's game takes turns with a golf round, a race or a bout, your team's win, a score, a golf film or the podium finishes before the panel switches. Your fighter's result or knockdown that comes during the game's turn plays when **UFC** is back up
 
 ## v2026.12.2
 
