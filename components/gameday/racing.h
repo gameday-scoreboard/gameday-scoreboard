@@ -609,12 +609,12 @@ template<typename TInput> bool parse_f1_stat(TInput &input, F1Stat &out) {
 }
 
 // The firmware's entry points, reading the HTTP reply through the same
-// WxSource as the weather reads. Compiled once, in espn_parse.cpp, for the
+// ByteSource as the weather reads. Compiled once, in espn_parse.cpp, for the
 // reason weather.h gives.
-bool parse_f1_weekend_from(WxSource &input, int64_t now, F1Weekend &out, const RacingSeries &series = kF1Series);
-bool parse_f1_order_from(WxSource &input, F1Order &out);
-bool parse_f1_status_from(WxSource &input, F1Status &out);
-bool parse_f1_stat_from(WxSource &input, F1Stat &out);
+bool parse_f1_weekend_from(ByteSource &input, int64_t now, F1Weekend &out, const RacingSeries &series = kF1Series);
+bool parse_f1_order_from(ByteSource &input, F1Order &out);
+bool parse_f1_status_from(ByteSource &input, F1Status &out);
+bool parse_f1_stat_from(ByteSource &input, F1Stat &out);
 
 // ---- The race the scenes draw ----------------------------------------------
 

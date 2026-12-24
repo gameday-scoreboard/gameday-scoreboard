@@ -3,7 +3,9 @@
 # 7.4.3 to match ESPHome).
 CXX ?= g++
 CC ?= gcc
-CXXFLAGS ?= -std=c++17 -O1 -Wall -Wextra -I../components/gameday -I.
+# -Werror=switch: a switch over an enum (League, Sport) with no `default` names
+# every value, so a new sport can't be left out of one unseen.
+CXXFLAGS ?= -std=c++17 -O1 -Wall -Wextra -Werror=switch -I../components/gameday -I.
 # Link the GCC runtime in on Windows. Git Bash puts its own older
 # libstdc++-6.dll ahead of the compiler's on PATH, and the mismatched
 # runtime faults on the first ifstream.
@@ -47,11 +49,16 @@ TEST_PROGRAMS += build/test_site_guard
 TEST_PROGRAMS += build/test_reply_end
 # The weather now from airport weather stations (weather_station.h).
 TEST_PROGRAMS += build/test_weather_station
+# More than 16 leagues, and the saved picks across firmware versions.
+TEST_PROGRAMS += build/test_many_leagues
+# The fields each read keeps (the fill_*_filter functions).
+TEST_PROGRAMS += build/test_filters
 
 # The tests run one at a time, after every program is built, even under
 # `make -j`. `make programs` builds them without running anything.
 all: $(TEST_PROGRAMS)
 	./build/test_parse
+	./build/test_filters
 	./build/test_networks
 	./build/test_saved_networks
 	./build/test_saved_networks_slots
@@ -135,8 +142,26 @@ all: $(TEST_PROGRAMS)
 	./build/test_boot_button
 	./build/test_boot_screen
 	./build/test_offline_restart
+	./build/test_many_leagues
 
 programs: $(TEST_PROGRAMS)
+
+# Not part of `all`: every test above under the address, undefined behavior and
+# leak sanitizers, as CI does on every PR. It starts and, when it passes, ends
+# with an empty build/, since make can't tell an object built with other flags;
+# after a failure the program that failed is still there to run again (then
+# `make clean`). -O0 -g1 because -O1 -g builds several times slower. GCC's
+# use after return check is off unless asked for.
+#   make -j4 sanitize
+SANITIZE_CXXFLAGS = $(filter-out -O%,$(CXXFLAGS)) -O0 -g1 -fno-omit-frame-pointer \
+	-fsanitize=address,undefined -fno-sanitize-recover=all -D_GLIBCXX_ASSERTIONS
+sanitize: export ASAN_OPTIONS = detect_stack_use_after_return=1
+sanitize: export UBSAN_OPTIONS = print_stacktrace=1
+sanitize: export LSAN_OPTIONS = suppressions=$(CURDIR)/lsan.supp:print_suppressions=0
+sanitize:
+	$(MAKE) clean
+	$(MAKE) all CXXFLAGS="$(SANITIZE_CXXFLAGS)"
+	$(MAKE) clean
 
 SRCS = test_parse.cpp golden_football.cpp test_set.cpp test_fx_playlists.cpp test_fx_theme.cpp ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
 PARSER_ONLY = ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
@@ -440,6 +465,11 @@ build/test_weather_station: test_weather_station.cpp $(PARSER_OBJS) $(wildcard .
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_weather_station.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
+# The fields each read keeps, against fixtures/filters.json.
+build/test_filters: test_filters.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_filters.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
 # The National Weather Service's forecast days for a town in the US (nws.h).
 build/test_nws: test_nws.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
@@ -559,6 +589,11 @@ build/test_saved_networks_slots: test_saved_networks.cpp ../components/saved_net
 build/test_api: test_api.cpp $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_api.cpp -o $@ $(LDFLAGS)
+
+# Compiled against a copy of the headers with a made-up league at 40.
+build/test_many_leagues: test_many_leagues.cpp made_up_league.py $(wildcard ../components/gameday/*.h)
+	$(PYTHON) made_up_league.py build/league40
+	$(CXX) -std=c++17 -O1 -Wall -Wextra -Ibuild/league40/gameday -I. test_many_leagues.cpp -o $@ $(LDFLAGS)
 
 # The settings backup (GET and POST /gameday/settings) against
 # fixtures/api/settings.json, the export of fixtures/api/state.json.
@@ -790,4 +825,4 @@ fuzz-long:
 
 clean:
 	rm -rf build
-.PHONY: all programs clean replay heap fuzz fuzz-build fuzz-long $(FUZZ_TARGETS:%=fuzz-run-%)
+.PHONY: all programs sanitize clean replay heap fuzz fuzz-build fuzz-long $(FUZZ_TARGETS:%=fuzz-run-%)

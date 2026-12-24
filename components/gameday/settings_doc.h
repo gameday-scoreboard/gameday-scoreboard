@@ -139,7 +139,7 @@ inline std::string fav_ref_text(JsonObjectConst t) {
 // are left out here too. sched is sched_backup's number: during a schedule's
 // hours the state's mode and playlist are the schedule's, and a restore would
 // make them the owner's.
-inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brightness, int scroll, JsonDocument &out,
+inline void settings_from_state(JsonObjectConst s, LeagueMask live_mask, int brightness, int scroll, JsonDocument &out,
                                 uint32_t sched = 0) {
   out.clear();
   out["schema"] = kSettingsSchema;
@@ -261,7 +261,7 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
     } else if (strcmp(k, "live") == 0) {
       JsonArray live = out["live"].to<JsonArray>();
       for (const auto &l : kLeagues)
-        if (live_mask_games(live_mask) & (1u << (uint8_t) l.league))
+        if (game_leagues(live_mask) & league_bit(l.league))
           live.add(l.key);
     } else if (strcmp(k, "tz") == 0) {
       if (s["tz_name"].is<const char *>())
@@ -332,6 +332,7 @@ struct SettingsTarget {
 
 struct SettingsImport {
   std::vector<SetOp> ops;  // in kSetKeys order, as apply_ops_ applies them
+  bool backup{false};      // a whole backup: it names a mode, known here or not. A playlist edit doesn't
   int brightness{-1};      // -1: leave it
   int scroll{-1};
   bool restart{false};  // the screen's shape, or what two rows show, changes, so the panel restarts
@@ -397,6 +398,7 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
     return detail::settings_fail(out, "Not a settings backup.");
   if (schema > kSettingsSchema)
     return detail::settings_fail(out, "This backup is from newer firmware. Update the panel, then restore it.");
+  out.backup = !doc["mode"].isNull();
   // Saved from this panel (after a factory reset, say), not from another one.
   bool same_panel = !target.name.empty() && doc["name"].is<const char *>() && target.name == doc["name"].as<const char *>();
   // A sport row only plays in Favorite teams, and putting one on switches
@@ -708,7 +710,7 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
           // (from newer firmware) is left out and listed. No lg at all (an
           // app or a backup from before sports): the playlist keeps the
           // sports it has now ('@lg').
-          uint16_t leagues = 0;
+          LeagueMask leagues = 0;
           std::string keep = e["lg"].isNull() ? ",@lg" : "";
           if (!e["lg"].isNull()) {
             if (!e["lg"].is<JsonArrayConst>())
