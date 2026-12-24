@@ -1182,6 +1182,16 @@ void test_restore_during_hours() {
   s.before = 2;
   s = sched_after_lists({"Kids", "Weekend"}, {"Weekend", "Kids"}, s, true);
   SCHECK(s.applied == 2 && s.before == 1, "a restore lost playlists it has: %d %d", s.applied, s.before);
+  // Football on both, with hours here and none in the backup: it plays on as
+  // the owner's pick, and not Live games from before the hours.
+  s = SchedSaved{};
+  s.applied = 1;
+  s.mode = (uint8_t) Mode::LIVE;
+  s = sched_after_lists({"Football"}, {"Football"}, s, true);
+  SCHECK(s.applied == 1 && schedule_tick(0, s, p).what == SchedDo::GO_BACK, "the mark alone didn't end the hours");
+  SCHECK(sched_lets_go(settings_picks(in), s.applied, 1, false, 0, 0, false), "hours that aren't there stayed on");
+  SchedBack stays = sched_let_go_playing(s.applied, 1, 0, 0, {2, 0, 0}, false);
+  SCHECK(stays.list == 1, "Football gave way to the playlist before the hours: %d", stays.list);
   // The page's own rename keeps the schedule, as before.
   in = import(R"({"schema":1,"lists":[{"n":"Football","t":["nfl:6"]}],"list":1})");
   s = SchedSaved{};

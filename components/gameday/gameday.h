@@ -2110,6 +2110,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Every 10 s from loop(): a schedule that starts puts its playlist on, one
   // that ends puts back what played before (playlists.h schedule_step).
   void schedule_tick_();
+  int scheduled_now_() const;  // the playlist whose hours are on, 1 up, 0 none (scheduled_list)
 
   // The four WizMote buttons' targets (set_request.h RemoteTarget), in
   // their own fixed-size blob. A panel without it has each button on its
@@ -2216,7 +2217,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // its Effects page; 0 stops the one playing.
   void play_fx_list_(uint8_t n);
   void stop_fx_list_(const char *why);
-  void set_fx_lists_(const std::string &text);
+  void set_fx_lists_(const std::string &text, bool restore = false);  // restore: as set_lists_
   void fx_tick_();
   void fx_show_();
   void fx_changed_();

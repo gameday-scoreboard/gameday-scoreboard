@@ -571,8 +571,12 @@ inline SchedBack schedule_back(SchedBack back, uint8_t sport_rows, uint8_t tourn
 // is the owner's pick, as on a new panel, and the next tick starts the hours
 // again. No when it plays the scheduled playlist itself, as a backup from
 // before backups kept the owner's pick does: what the hours go back to stays.
-inline bool sched_lets_go(bool picks, int applied, int active, bool other, uint8_t sport, uint8_t tourney) {
-  return picks && applied != 0 && (other || active != applied || sport != 0 || tourney != 0);
+// Yes again when the restored playlist of that name has no hours on now
+// (on_now): no schedule put it on, so it is the owner's pick, and the next tick
+// would end hours that aren't there.
+inline bool sched_lets_go(bool picks, int applied, int active, bool other, uint8_t sport, uint8_t tourney,
+                          bool on_now = true) {
+  return picks && applied != 0 && (other || active != applied || sport != 0 || tourney != 0 || !on_now);
 }
 
 // What Favorite teams plays once a restore let go of the schedule
@@ -580,9 +584,11 @@ inline bool sched_lets_go(bool picks, int applied, int active, bool other, uint8
 // when the restore left the scheduled playlist itself under another mode (a
 // backup from before backups kept the owner's pick, saved in Live games
 // during the hours), what the hours go back to (schedule_back), as the end of
-// the hours would have kept it.
-inline SchedBack sched_let_go_playing(int applied, int active, uint8_t sport, uint8_t tourney, SchedBack back) {
-  if (active == applied && sport == 0 && tourney == 0)
+// the hours would have kept it. With its hours not on (on_now) that playlist
+// is the restored pick too.
+inline SchedBack sched_let_go_playing(int applied, int active, uint8_t sport, uint8_t tourney, SchedBack back,
+                                      bool on_now = true) {
+  if (on_now && active == applied && sport == 0 && tourney == 0)
     return back;
   return {(uint8_t) active, sport, tourney};
 }

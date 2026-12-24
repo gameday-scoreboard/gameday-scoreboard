@@ -1078,14 +1078,18 @@ bool GamedayComponent::fav_in_list_(size_t i) const {
   return n >= 1 && n <= this->prefs9_.count ? this->prefs10_.opt[n - 1] : ::espn::ListOpt{};
 }
 
-void GamedayComponent::schedule_tick_() {
-  if (this->time_ == nullptr || this->demo_playing_())
-    return;
-  ESPTime now = this->time_->now();
+int GamedayComponent::scheduled_now_() const {
+  const ESPTime now = this->time_ != nullptr ? this->time_->now() : ESPTime{};
   if (!now.is_valid())
+    return this->prefs10_.sched_applied;  // nobody can tell: as it was
+  return ::espn::scheduled_list(this->prefs10_.opt, this->prefs9_.count, now.day_of_week - 1,
+                                now.hour * 60 + now.minute);
+}
+
+void GamedayComponent::schedule_tick_() {
+  if (this->time_ == nullptr || this->demo_playing_() || !this->time_->now().is_valid())
     return;
-  int want = ::espn::scheduled_list(this->prefs10_.opt, this->prefs9_.count, now.day_of_week - 1,
-                                    now.hour * 60 + now.minute);
+  const int want = this->scheduled_now_();
   ::espn::SchedPanel panel;
   panel.active = this->prefs9_.active;
   panel.sport = this->sport_playing_();
@@ -1812,7 +1816,7 @@ void GamedayComponent::fx_between_end_(const char *why) {
   this->wake_tick_();
 }
 
-void GamedayComponent::set_fx_lists_(const std::string &text) {
+void GamedayComponent::set_fx_lists_(const std::string &text, bool restore) {
   FxState &f = this->fx_();
   ::espn::FxList before{};
   if (this->fx_player_.list >= 1 && this->fx_player_.list <= f.store.count)
@@ -1828,7 +1832,7 @@ void GamedayComponent::set_fx_lists_(const std::string &text) {
   // set to a team playlist does (set_lists_).
   bool btn_moved = false;
   for (auto &b : this->prefs11_.btn) {
-    if (b.kind != (uint8_t) ::espn::RemoteKind::FXLIST)
+    if (restore || b.kind != (uint8_t) ::espn::RemoteKind::FXLIST)
       continue;
     std::string to = ::espn::list_renamed(old_names, new_names, ::espn::remote_name(b));
     if (to.empty())
@@ -13970,7 +13974,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         this->set_records_live((::espn::RecordsLive) op.value);
         break;
       case ::espn::SetKind::FX_LISTS:
-        this->set_fx_lists_(op.text);
+        this->set_fx_lists_(op.text, restore);
         break;
       case ::espn::SetKind::FX_LIST:
         if (op.value > this->fx_().store.count)
@@ -14332,13 +14336,15 @@ void GamedayComponent::apply_settings_(const ::espn::SettingsImport &in) {
   // next tick starts the hours again and goes back to the restored pick when
   // they end. Left on, the schedule takes the restored pick for one made
   // during the hours and stays off until its next hours.
+  const bool on_now = this->scheduled_now_() == this->prefs10_.sched_applied;
   if (::espn::sched_lets_go(::espn::settings_picks(in), this->prefs10_.sched_applied, this->prefs9_.active,
-                            this->sched_other_(), this->prefs9_.sport, this->prefs_tourney_.tourney)) {
+                            this->sched_other_(), this->prefs9_.sport, this->prefs_tourney_.tourney, on_now)) {
     Prefs10 &p = this->prefs10_;
     const ::espn::SchedBack keep = ::espn::sched_let_go_playing(
         p.sched_applied, this->prefs9_.active, this->prefs9_.sport, this->prefs_tourney_.tourney,
         ::espn::schedule_back({(uint8_t) p.sched_before, p.sched_sport, p.sched_tourney}, this->sport_rows_(),
-                              this->tourney_rows_()));
+                              this->tourney_rows_()),
+        on_now);
     if (keep.list != this->prefs9_.active || keep.sport != this->prefs9_.sport ||
         keep.tourney != this->prefs_tourney_.tourney)
       this->save_playing_(keep.list, keep.sport, keep.tourney);
