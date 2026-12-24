@@ -321,12 +321,16 @@ button { font: inherit; color: inherit; }
 .ctl.pic img { width: auto; height: 32px; max-width: 64px; object-fit: contain; image-rendering: pixelated; background: #000; border-radius: 3px; }
 /* Sync with my TV */
 .tvgo { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px; border: 0; border-radius: 12px; background: var(--accent); color: var(--on-accent); text-align: left; cursor: pointer; }
-.tvgo svg { flex: none; width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+#tvCard svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tvicon { flex: none; display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 10px; background: rgba(0, 0, 0, .14); }
+.tvagain, .tvgo.again .tvfirst, .tvgood, .tvnote.ok .tvbad { display: none; }
+.tvgo.again .tvagain, .tvnote.ok .tvgood { display: inline; }
 .tvgo b, .tvgo small, .tvplay b, .tvplay small, .tvcatch b, .tvcatch small, .tvnote small { display: block; }
 .tvgo b { font-size: 16px; }
 .tvgo small { font-size: 12px; font-weight: 600; margin-top: 2px; }
-.tvnote { margin-top: 12px; color: var(--warn); font-weight: 600; }
-.tvnote.ok { padding: 10px 12px; border: 1px solid var(--green); border-radius: 10px; color: var(--text); }
+.tvnote { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; color: var(--warn); font-weight: 600; }
+.tvnote.ok { padding: 10px 12px; border: 1px solid var(--green); border-radius: 10px; background: rgba(46, 213, 115, .1); color: var(--text); }
+.tvnote.ok svg { color: var(--green); }
 .tvnote small { margin-top: 3px; color: var(--muted); font-weight: 400; }
 .tvnote .linkbtn { margin: 0; padding: 4px; }
 .tvwait { display: flex; justify-content: space-between; align-items: baseline; margin-top: 16px; color: var(--muted); }
@@ -334,24 +338,34 @@ button { font: inherit; color: inherit; }
 .tvslide { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
 .tvslide .btn { flex: none; width: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: 18px; }
 .tvslide .btn:disabled { opacity: .45; cursor: default; }
-.tvslide input { flex: 1; min-width: 0; accent-color: var(--accent); }
-.tvticks { display: flex; justify-content: space-between; margin: 2px 46px 0; color: var(--muted); font-size: 11px; }
+/* The thumb is the TV; what's left of it is the wait. Its middle runs from 15px in to 15px from the end. */
+.tvslide input { --to: calc(15px + (100% - 30px) * var(--at, 0)); flex: 1; min-width: 0; height: 30px; margin: 0; -webkit-appearance: none; appearance: none; cursor: pointer; background: linear-gradient(90deg, var(--gold) var(--to), var(--line) var(--to)) center / calc(100% - 16px) 5px no-repeat; }
+.tvslide input::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 28px; border: 0; border-radius: 8px; background: #8a95a6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111827' stroke-width='2' stroke-linecap='round'%3E%3Crect x='4' y='6' width='16' height='10.5' rx='2'/%3E%3Cpath d='M9 19.5h6'/%3E%3C/svg%3E") center / 18px no-repeat; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+.tvslide input::-moz-range-thumb { width: 30px; height: 28px; border: 0; border-radius: 8px; background: #8a95a6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111827' stroke-width='2' stroke-linecap='round'%3E%3Crect x='4' y='6' width='16' height='10.5' rx='2'/%3E%3Cpath d='M9 19.5h6'/%3E%3C/svg%3E") center / 18px no-repeat; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+.tvslide input.on::-webkit-slider-thumb { background-color: #fff; }
+.tvslide input.on::-moz-range-thumb { background-color: #fff; }
+.tvslide input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+.tvticks { display: flex; justify-content: space-between; margin: 2px 54px 0; color: var(--muted); font-size: 11px; }
+.tvoff .btn { display: flex; align-items: center; gap: 6px; border-color: var(--danger-ink); border-radius: 20px; }
+#tvCard .tvoff svg { width: 16px; height: 16px; }
 .tvoff { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 12px; }
 #tvWhich { padding-top: 10px; }
 #tvWhich p.hint { margin-top: 4px; }
 .tvplay { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-top: 8px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); text-align: left; cursor: pointer; }
 .tvplay:hover { border-color: var(--hover); }
+#tvWhich:not([hidden]) ~ #tvPlays .tvplay:first-child { border-color: var(--accent); }
 .tvplay.fresh { border-color: var(--green); }
 .tvplay.later { border-style: dashed; }
 .tvplay b { overflow-wrap: anywhere; }
 .tvplay small, .tvplay > span:last-child { color: var(--muted); font-size: 12px; }
 .tvplay > span:last-child { flex: none; }
 .tvscore { padding: 1px 6px; border-radius: 4px; background: var(--gold); color: #1b1500; font-size: 10px; font-style: normal; text-transform: uppercase; letter-spacing: .06em; }
-.tvcatch { position: relative; overflow: hidden; margin-top: 10px; padding: 13px; border: 1px solid var(--accent); border-radius: 12px; background: var(--panel-2); }
+.tvcatch .tvicon { background: var(--accent-soft); color: var(--accent); }
+.tvcatch { position: relative; display: flex; align-items: center; gap: 14px; overflow: hidden; margin-top: 10px; padding: 13px; border: 1px solid var(--accent); border-radius: 12px; background: var(--panel-2); }
 .tvcatch small { margin-top: 3px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.tvcatch i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); transition: width 1s linear; }
+.tvcatch #tvBar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); transition: width 1s linear; }
 #tvAsk .actions { justify-content: flex-end; margin-top: 12px; }
-@media (prefers-reduced-motion: reduce) { .tvcatch i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #tvBar { transition: none; } }
 .card .sub { font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 6px; }
 .card .sub:first-of-type { margin-top: 4px; }
 .ctl .val { color: var(--muted); font-size: 12px; min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; }

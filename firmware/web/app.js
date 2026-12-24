@@ -393,8 +393,8 @@ const homeColleges = (state) => {
         <div class="cbody">
           <div id="tvMain">
             <p class="hint">Scores showing up before your TV? Hold them back to match.</p>
-            <button class="tvgo" id="tvGo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="11.5" rx="2"/><path d="M9 20h6"/></svg><span><b>My TV just showed it</b><small id="tvGoHint"></small></span></button>
-            <div class="tvnote" id="tvNote" role="status" hidden><span id="tvNoteText"></span><small id="tvNoteMore" hidden><span id="tvNoteWait"></span> <button class="linkbtn" id="tvWrong">Wrong play?</button></small></div>
+            <button class="tvgo" id="tvGo"><i class="tvicon"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="tvfirst"><rect x="3.5" y="5" width="17" height="11.5" rx="2"/><path d="M9 20h6"/></g><path class="tvagain" d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4v5h-5"/></svg></i><span><b>My TV just showed it</b><small id="tvGoHint"></small></span></button>
+            <div class="tvnote" id="tvNote" role="status" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="tvbad" d="M12 4 2.8 19.5h18.4zM12 10v4.5M12 17v.1"/><path class="tvgood" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 12.2l2.8 2.8L16 9.5"/></svg><div><span id="tvNoteText"></span><small id="tvNoteMore" hidden><span id="tvNoteWait"></span> <button class="linkbtn" id="tvWrong">Wrong play?</button></small></div></div>
             <div class="tvwait"><label for="tvDelay">Scores wait</label><output id="tvDelayVal" for="tvDelay"></output></div>
             <div class="tvslide">
               <button class="btn" id="tvLess" aria-label="Wait 1 second less">\u2212</button>
@@ -402,11 +402,11 @@ const homeColleges = (state) => {
               <button class="btn" id="tvMore" aria-label="Wait 1 second more">+</button>
             </div>
             <div class="tvticks" aria-hidden="true"><span>Off</span><span>30 s</span><span>60 s</span><span>90 s</span></div>
-            <div class="tvoff" id="tvOffRow"><span>Clock keeps running the whole time</span><button class="btn danger" id="tvOff">Turn off</button></div>
+            <div class="tvoff" id="tvOffRow"><span>Clock keeps running the whole time</span><button class="btn danger" id="tvOff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5V12M7 6.5a8 8 0 1 0 10 0"/></svg>Turn off</button></div>
           </div>
           <div id="tvAsk" hidden>
             <div id="tvWhich"><b>Which play did your TV just show?</b><p class="hint">The wait counts from your tap, so there's no rush.</p></div>
-            <div class="tvcatch" id="tvCatch"><b>Waiting for the panel to catch up...</b><small>New plays show up below.<span id="tvLeft"></span></small><i id="tvBar"></i></div>
+            <div class="tvcatch" id="tvCatch"><i class="tvicon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17M12 7.5V12l3 2"/></svg></i><div><b>Waiting for the panel to catch up...</b><small>New plays show up below.<span id="tvLeft"></span></small></div><i id="tvBar"></i></div>
             <div id="tvPlays"></div>
             <button class="tvplay later" id="tvLater"><b>Not here yet</b><span>My TV is ahead</span></button>
             <div class="actions"><button class="btn" id="tvCancel">Cancel</button></div>
@@ -1889,7 +1889,8 @@ const homeColleges = (state) => {
     const text = n ? n + " s" : "Off";
     $("#tvDelayVal").textContent = text;
     tvDelay.setAttribute("aria-valuetext", n ? tvSeconds(n) : "Off");
-    tvDelay.style.setProperty("--at", (n / 90) * 100 + "%");
+    tvDelay.style.setProperty("--at", n / 90);
+    tvDelay.classList.toggle("on", n > 0);
   };
   const setTvDelay = (n) => setGD({ tv_delay: Math.min(90, Math.max(0, n)) });
   tvDelay.oninput = () => { tvDragging = true; showTvDelay(Number(tvDelay.value)); };
@@ -1973,6 +1974,7 @@ const homeColleges = (state) => {
     }
     const n = S.tv_delay;
     const synced = sync.result === "set" && n > 0 && sync.matched;
+    $("#tvGo").classList.toggle("again", !!synced);
     $("#tvGoHint").textContent = synced ? "Tap again to re-sync" : "Tap right after any play on your TV";
     // What came of a tap somewhere else, or before the page opened, is old news.
     const note = synced ? 'Synced to "' + sync.matched.text + '".'
