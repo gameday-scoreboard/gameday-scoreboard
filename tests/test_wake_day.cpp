@@ -365,7 +365,8 @@ struct SundayLog {
   std::vector<std::pair<int, std::string>> screen;  // what came up, and when, from the final on
   std::vector<std::pair<int, WakeStep>> steps;
 };
-static SundayLog sunday(After after, int sport_from, int sport_to, int press_at = -1, int missed_at = -1) {
+static SundayLog sunday(After after, int sport_from, int sport_to, int press_at = -1, int missed_at = -1,
+                        int picked_at = -1) {
   const int noon = 12 * 60, final = 15 * 60 + 10;
   Panel p;
   p.wake.after = (uint8_t) after;
@@ -378,9 +379,13 @@ static SundayLog sunday(After after, int sport_from, int sport_to, int press_at 
     f.fav_in = f.board_in = m < final;
     f.showing = page == "Scoreboard" ? Showing::BOARD : Showing::AUTO;
     f.kick = at_minute(noon + 7 * 1440);
+    // The owner picks the Clock page: no sport is looked for from then on
+    const bool picked = picked_at >= 0 && m >= picked_at;
+    if (picked)
+      f.showing = Showing::PICKED;
     // Four minutes of failed reads, during which the sport looks over
     const bool missed = missed_at >= 0 && m >= missed_at && m < missed_at + 4;
-    f.sport = p.power_on && m >= sport_from && m < sport_to && !missed;
+    f.sport = p.power_on && m >= sport_from && m < sport_to && !missed && !picked;
     p.tick(m, f, League::NFL, League::NFL);
     f.now = at_minute(m);
     f.has_team = true;
@@ -445,6 +450,10 @@ static void test_after_game_sport() {
   CHECK(same_steps(sunday(After::OFF, 13 * 60, over - 2).steps, {{over + 2, WakeStep::SLEEP}}));
   // Reads that fail for four minutes in the middle don't turn it off
   CHECK(same_steps(sunday(After::OFF, 13 * 60, 18 * 60, -1, 17 * 60).steps, {{18 * 60 + 4, WakeStep::SLEEP}}));
+
+  // Another page picked at 5 PM, mid-round: Turn off doesn't wait for a sport
+  // nobody sees, as it doesn't wait for a page picked during the final
+  CHECK(same_steps(sunday(After::OFF, 13 * 60, 18 * 60, -1, -1, 17 * 60).steps, {{17 * 60 + 4, WakeStep::SLEEP}}));
 
   // Starting at 5 PM: a page After the game put up gives the screen to it,
   // and comes back at 7. A panel that went dark stays dark.

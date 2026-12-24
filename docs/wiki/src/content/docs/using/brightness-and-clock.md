@@ -83,7 +83,7 @@ The panel can turn itself on before your games and decide what it does once they
 
 A race, a golf round or a bout the Scoreboard puts up by itself ([F1](/using/f1/), [Golf](/using/golf/#the-golf-page) or [UFC](/using/ufc/)) isn't cut off by any of these, in Favorite teams and Live games alike. It stays up until it's over, and then:
 
-- **Turn off** turns the panel off about five minutes later, if your game's final has been up its time too. With no game of your team that day, a race, a round or a bout doesn't turn the panel off.
+- **Turn off** turns the panel off about five minutes later, if your game's final has been up its time too. With no game of your team that day, a race, a round or a bout doesn't turn the panel off. Pick another page in the middle of it and the panel no longer waits: once the final has had its time, it goes off about five minutes after you pick.
 - The clock, the Smart board, the effect, Flights or the Weather page goes up.
 
 One that starts while that page is up gets the screen, and the page comes back after it. One that starts after **Turn off** has turned the panel off doesn't turn it back on, and **Game-day wake** doesn't wake the panel for it: turn the panel on yourself to see it. For F1, over is when the session ends, a while after the flag, and not when its result leaves the Scoreboard.
