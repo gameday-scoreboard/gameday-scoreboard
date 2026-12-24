@@ -150,6 +150,21 @@ inline bool fav_idle_ok(const FavGame &g, int64_t now, const FavRules &r, bool t
   return day >= r.day_start && day < r.day_end;
 }
 
+// How often Favorite teams reads a favorite's game that hasn't started, away
+// from the board's own polls, so a start that is set, moved up or missing is
+// seen: every hour in the day before the listed start, every 15 minutes on the
+// day of a game with no start time yet, which nothing else tells apart from
+// one under way. 0 is never: the team's six-hour read is enough. A TBD game's
+// kickoff is midnight Eastern on its day (tbd_day_epoch); a late one can start
+// after the next midnight.
+inline uint32_t fav_look_every_ms(GameState state, int64_t kickoff, bool time_tbd, int64_t now) {
+  if (state != GameState::PRE || kickoff <= 0)
+    return 0;
+  if (time_tbd)
+    return now >= kickoff && now - kickoff < 30 * 3600 ? 15u * 60u * 1000u : 0;
+  return kickoff - now < 24 * 3600 ? 60u * 60u * 1000u : 0;
+}
+
 // Next entry after `from` that satisfies `ok`, wrapping; -1 if none.
 template<typename F> static int fav_next_(const std::vector<FavGame> &games, int from, F ok) {
   int n = (int) games.size();
@@ -382,6 +397,7 @@ inline std::string fav_score_banner(const GameSnapshot &prev, const GameSnapshot
       word = "SET";
       break;
     case Sport::BASKETBALL:
+    case Sport::GOLF:
       break;
   }
   if (word.empty())
