@@ -222,7 +222,7 @@ A name can be up to 32 characters, fewer with accents, and the box stops there. 
 ### Make it yours
 
 1. **Where is this scoreboard?**, as above.
-2. **What you watch**: **Pro**, **College** or **Both**, then the leagues of that kind, all on. **Live games** shows these leagues; tap one to leave it out.
+2. **What you watch**: **Pro**, **College** or **Both** turns on every league of that kind. Under them is the same list of sports as in the team chooser, and each sport names its leagues that are on. **Live games** shows those; tap a sport to turn one of its leagues on or off.
 3. **Where's home?**, as above, following What you watch: **Pro** shows no college row, **College** shows it first, and a home team in a league you left out starts unticked.
 4. **Brightness**: the same slider, and **Dim the panel overnight?**, **No** on a new panel. **Yes** shows the night schedule: **Starts at** (11 PM on a new panel), **Ends at** (7 AM), **Screen at night** (**Dimmed** or **Off**) and, while dimmed, **Night brightness**. A game of yours that runs late stays at full brightness until it ends. These are the night schedule's settings on the Display tab.
 5. **Between games**: when your teams aren't playing, **Other live games**, **A countdown to the next game**, **A clock** or **Nothing, dark until a game**. These are the four setups of What's this panel for under other names, and the one picked there is marked.
