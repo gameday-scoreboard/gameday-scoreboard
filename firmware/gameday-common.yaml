@@ -93,8 +93,9 @@ esp32:
       CONFIG_BT_ALLOCATION_FROM_SPIRAM_FIRST: y
       CONFIG_BT_BLE_DYNAMIC_ENV_MEMORY: y
       # The Bluetooth controller's code in flash instead of internal RAM, which
-      # it held all year for a radio that is on only for setup: about 15.3 KB
-      # back on both boards, for 90 KB more image (ESPHome 2026.12.2). Its
+      # it held all year for a radio that is on only for setup and in a Wi-Fi
+      # drop over 30 s: about 15.3 KB back on both boards, for 90 KB more image
+      # (ESPHome 2026.12.2). Its
       # interrupt then waits while the flash cache is off. This build runs from
       # PSRAM, so most flash writes leave the cache on.
       CONFIG_BT_CTRL_RUN_IN_FLASH_ONLY: y
