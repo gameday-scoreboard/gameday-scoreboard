@@ -3398,8 +3398,14 @@ const homeColleges = (state) => {
   };
   let listSig = "";
   // A league turned off on top of a playlist: its chip stays there with the
-  // focus, so a second tap puts it back.
+  // focus, so a second tap puts it back, until a playlist is removed (a new
+  // one can take its name) or another tab opens.
   const listKept = new Set();
+  paneOpens.teams = () => {
+    if (!listKept.size) return;
+    listKept.clear();
+    renderLists();
+  };
   // What a redraw would lose of each playlist's sports: the rows that are open
   // and the league with the focus.
   const rowTitle = (b) => $(".xname span", b).textContent;
@@ -3454,7 +3460,7 @@ const homeColleges = (state) => {
       };
       mk("\u25B2", "Move up", () => swap(i - 1));
       mk("\u25BC", "Move down", () => swap(i + 1));
-      mk("\u2715", "Remove", () => { leaveField(); postLists(lists().filter((_, k) => k !== i)); });
+      mk("\u2715", "Remove", () => { leaveField(); listKept.clear(); postLists(lists().filter((_, k) => k !== i)); });
       row.appendChild(ctl);
       box.appendChild(row);
       const chips = el("div", "chips pteams");

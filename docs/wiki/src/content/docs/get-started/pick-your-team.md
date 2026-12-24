@@ -11,7 +11,7 @@ Favorites are the only way to pick a team.
 
 ## From the Game Day app
 
-Once the app has put the panel on your Wi-Fi, it opens the panel so you can add your teams. Later, open the **Teams** tab and tap **Add a favorite** to add more. The app's team chooser has a tab for each league, with the same search and **On now** tab as the device page's. See [The Game Day app](/get-started/the-app/).
+Once the app has put the panel on your Wi-Fi, it opens the panel so you can add your teams. Later, open the **Teams** tab and tap **Add a favorite** to add more. The app's team chooser has a tab for each league, with the same search, and an **On now** tab for today's games. See [The Game Day app](/get-started/the-app/).
 
 :::note[Coming in the next app update]
 The iPhone app's team chooser opens on a list of sports, as the device page's does: tap a sport, then a league, then your team. Once you have teams, it has tabs for their leagues and **More leagues** for the rest.

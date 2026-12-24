@@ -718,7 +718,7 @@ for (const planned of [false, true]) {
     expect(pro.Basketball).toEqual(expect.arrayContaining(["NBA", "WNBA"]));
     expect(pro.Basketball).not.toContain("Men's college basketball");
     await expect(body.locator('.chip[aria-pressed="false"]')).toHaveCount(0);
-    expect((await sets(request)).pop().live.split(",")).toHaveLength(Object.values(pro).flat().length);
+    await expect.poll(async () => ((await sets(request)).pop().live || "").split(",").length).toBe(Object.values(pro).flat().length);
 
     // Leaving one out: the row stays open with the focus on it, then names what's left.
     await openRow(body, "Basketball");
@@ -793,6 +793,13 @@ for (const planned of [false, true]) {
     await nhl.click();
     await expect(sunday.locator(".ptop .chip")).toHaveText(["NFL"]);
     await fits(page, "#listCtls");
+    // Turned off on top, it goes with a visit to another tab.
+    await nfl.click();
+    await expect(nfl).toHaveAttribute("aria-pressed", "false");
+    await page.locator('.tabbar [data-tab="board"]').click();
+    await page.locator('.tabbar [data-tab="teams"]').click();
+    await expect(sunday.locator(".ptop .chip")).toHaveCount(0);
+    await expect.poll(saved).toEqual(["", ""]);
   });
 
   test(`On now reads the leagues followed, and the rest when asked, ${which}`, async ({ page, request }) => {
@@ -865,5 +872,16 @@ for (const planned of [false, true]) {
     expect(reads.size).toBe(13);
     if (some) await expect(tiles.locator(".gwhich span")).toHaveText("Games in 13 of " + all + " leagues");
     else await expect(tiles.locator(".gwhich")).toHaveCount(0);
+    // Setup's last screen counts them the same way.
+    await reset(request, { setup: false, mode: 5, favs: NONE, next: [] });
+    await page.goto("about:blank");
+    await page.goto("/");
+    await page.getByRole("button", { name: /^Make it yours/ }).click();
+    const title = page.locator("#wizTitle");
+    for (const at of ["Where is this scoreboard?", "What you watch", "Where's home?", "Brightness", "Between games", "Big moments"]) {
+      await expect(title).toHaveText(at);
+      await page.locator("#wizSkip").click();
+    }
+    await expect(page.locator("#wizSays")).toContainText("Showing live games from " + (some ? "13 of " + all + " leagues." : "every league."));
   });
 }

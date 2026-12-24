@@ -182,7 +182,7 @@ The first tab, **On now**, lists today's games in the leagues you follow, your f
 
 Each league tab starts with that league's games today, under the same headings, and lists all of its teams under a **Teams** heading after them. Tap a side to add that team. **Final** and **Postponed or canceled** start folded, with a count; tap the heading to open one. A league with no games today shows just its teams.
 
-On **On now**, a search lists today's games that match, then the other teams that match under a **Teams** heading, with their league, so a team that isn't playing today still turns up.
+On **On now**, a search lists the games there that match, then the other teams that match under a **Teams** heading, with their league, so a team that isn't playing today still turns up.
 
 The chooser is for favorites only.
 
