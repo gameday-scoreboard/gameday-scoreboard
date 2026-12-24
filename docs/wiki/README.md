@@ -54,12 +54,18 @@ A change often belongs on more than one page. Change each page the list names fo
 
 Images go in `src/assets/` and are pulled in with a relative Markdown image link. Files in `public/` are served as they are.
 
+## Links
+
+`python3 scripts/docs_links.py`, from the top of the repo after `npm run build`, checks that every link between the docs, the install site and the panel's own page lands on a page and a heading that exist. The build alone passes with a broken one. It doesn't open links to other sites.
+
+`linked-from-outside.txt` lists the docs addresses that the phone apps, the app site or printed papers send people to. Those can't be changed once they're out, so when a page moves, add a redirect for its old address in `astro.config.mjs`. Link to a new page from outside this repo? Add its address there.
+
 ## The changelog page
 
 `src/content/docs/changelog.md` is generated from the `CHANGELOG.md` at the repo root by `scripts/changelog.mjs`, which runs before every build. Do not edit the generated file and do not commit it (it is gitignored). Change `CHANGELOG.md` instead.
 
 ## Publishing
 
-The site is published to docs.gameday-scoreboard.com by GitHub Pages in the [gameday-scoreboard/docs](https://github.com/gameday-scoreboard/docs) repo. Its Publish workflow builds this repo's `main` every 15 minutes and deploys it when `main` has moved, so what is live is always what customers run. Nothing is edited over there. Here, a pull request that touches `docs/wiki/` or `CHANGELOG.md` builds the site through the Docs workflow (`.github/workflows/docs.yml`) to catch broken pages.
+The site is published to docs.gameday-scoreboard.com by GitHub Pages in the [gameday-scoreboard/docs](https://github.com/gameday-scoreboard/docs) repo. Its Publish workflow builds this repo's `main` every 15 minutes and deploys it when `main` has moved, so what is live is always what customers run. Nothing is edited over there. Here, a pull request that touches `docs/wiki/`, a page in `docs/site/` or `CHANGELOG.md` builds the site and checks its links through the Docs workflow (`.github/workflows/docs.yml`).
 
 A pull request into `dev` that changes `firmware/` or `components/` must also change a page under `src/content/docs/`, or say why not on a line of the PR description: `No owner-visible change, no docs: <why>`. The reviewer checks that claim. The Docs updated workflow (`.github/workflows/docs-check.yml`) enforces that.

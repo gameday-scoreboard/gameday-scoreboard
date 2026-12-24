@@ -2,12 +2,14 @@ name: Docs
 
 # Build the documentation site (docs/wiki, Astro + Starlight) so a broken
 # page or link fails the PR, and again after a merge into dev, beta or main.
+# The build itself passes with a link to a page that isn't there, so
+# scripts/docs_links.py reads the built site for those.
 # The changelog page is generated from CHANGELOG.md at build time.
 #
-# Every PR runs the job, and one that touches neither docs/wiki nor
-# CHANGELOG.md passes with the build steps skipped. A path filter on the
-# workflow would leave no check at all on those PRs, so the check couldn't
-# be made required.
+# Every PR runs the job, and one that touches none of the docs, the install
+# site's pages, CHANGELOG.md and the link check passes with the build steps
+# skipped. A path filter on the workflow would leave no check at all on those
+# PRs, so the check couldn't be made required.
 #
 # Publishing is not done here. The gameday-scoreboard/docs repo's Publish
 # workflow builds this repo's main every 15 minutes and deploys it to
@@ -20,7 +22,9 @@ on:
     branches: [dev, beta, main]
     paths:
       - "docs/wiki/**"
+      - "docs/site/**.html"
       - "CHANGELOG.md"
+      - "scripts/docs_links.py"
   workflow_dispatch:
 
 permissions:
@@ -43,10 +47,10 @@ jobs:
         run: |
           set -euo pipefail
           files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)')
-          if grep -qE '^docs/wiki/|^CHANGELOG\.md$' <<< "$files"; then
+          if grep -qE '^docs/wiki/|^docs/site/.*\.html$|^CHANGELOG\.md$|^scripts/docs_links\.py$' <<< "$files"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Nothing under docs/wiki and no CHANGELOG.md change, so the build is skipped."
+            echo "Nothing the docs build or its link check reads changed, so the build is skipped."
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/checkout@v7
@@ -65,3 +69,8 @@ jobs:
         if: steps.changed.outputs.run != 'false'
         working-directory: docs/wiki
         run: npm run build
+      - name: Links land on something
+        if: steps.changed.outputs.run != 'false'
+        run: |
+          python3 scripts/docs_links.py --selftest
+          python3 scripts/docs_links.py
