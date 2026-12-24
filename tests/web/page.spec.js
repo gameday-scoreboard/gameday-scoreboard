@@ -5313,6 +5313,166 @@ test("a webhook or nickname the panel never got isn't called saved, and the type
   await expect(page.locator("#toast")).toHaveText("Events go to that address too");
 });
 
+// Another phone's change, with a nickname that shows in the title once the page
+// has drawn it: every box is filled in the same redraw.
+const elsewhere = async (page, request, state, nick, fail) => {
+  await reset(request, Object.assign({}, state, { nick }), fail);
+  // A reset empties the mock's list of events to send, and a stream can miss
+  // the one right after it, so push until the page has read the change.
+  await expect.poll(async () => { await push(request); return page.title(); }).toBe(nick + " · Game Day Scoreboard");
+};
+// save: the button; without one the box saves on Enter.
+for (const { id, on, open, state, key, values: [was, typed, second, third, last], save } of [
+  { id: "#msgText", on: "display", key: "msg", values: ["Old", "Wings $5", "Pints $3", "Quiz at 8", "Closed"], save: "#msgSave" },
+  { id: "#msgUrl", on: "display", key: "msgurl", values: ["", "http://a.example/1", "http://a.example/2", "http://a.example/3", "http://a.example/4"], save: "#msgSave" },
+  { id: "#evHook", on: "device", open: "#evCard", key: "hook", values: ["", "http://192.168.1.20/a", "http://192.168.1.20/b", "http://192.168.1.20/c", "http://192.168.1.20/d"], save: "#evSave" },
+  { id: "#town", on: "display", state: { wxon: true }, key: "town", values: ["Coppell", "Dallas", "Frisco", "Plano", "Allen"], save: "#townGo" },
+  { id: "#flRx", on: "display", key: "flrx", values: ["", "192.168.1.50", "192.168.1.60", "192.168.1.70", "192.168.1.80"], save: "#flRxSave" },
+  { id: "#cdname", on: "display", key: "cdname", values: ["Christmas", "Vacation", "Playoffs", "Opening day", "Birthday"] },
+  { id: "#nick", on: "device", key: "nick", values: ["Garage", "Den", "Office", "Bar", "Attic"] },
+]) {
+  test(`${id}: text typed and not saved stays when another phone saves the box, until it is saved`, async ({ page, request }) => {
+    // The nickname box's own changes show in the title as they are.
+    const panel = (v, nick, fail) => elsewhere(page, request, Object.assign({}, state, { [key]: v }), key === "nick" ? v : nick, fail);
+    const box = page.locator(id);
+    await reset(request, Object.assign({}, state, { [key]: was }), save ? undefined : ["set"]);
+    await page.goto("/");
+    await tab(page, on);
+    if (open) await unfold(page, open);
+    if (id === "#town") await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
+    await expect(box).toHaveValue(was);
+    await box.fill(typed);
+    if (save) {
+      await box.blur();
+      await panel(second, "Second", ["set"]);
+      await expect(box).toHaveValue(typed);
+      await page.locator(save).click();
+    } else {
+      await box.press("Enter");
+    }
+    // The save failed: the text stays, with another change on the panel too
+    await expect(page.locator("#toast")).toHaveText(FAILED);
+    await box.blur();
+    await expect(box).toHaveValue(typed);
+    await panel(third, "Third");
+    await expect(box).toHaveValue(typed);
+    // The same text again, and this time the panel has it
+    const saved = page.waitForResponse((r) => /[/]gameday[/]set/.test(r.url()) && r.ok());
+    if (save) await page.locator(save).click();
+    else await box.press("Enter");
+    await expect.poll(async () => (await deviceState(request))[key]).toBe(typed);
+    await saved;
+    await box.blur();
+    // Saved: the box follows the panel again
+    await panel(last, "Last");
+    await expect(box).toHaveValue(last);
+  });
+}
+
+test("a message box emptied and not saved stays empty, and one typed the same as the panel's follows it", async ({ page, request }) => {
+  await reset(request, { msg: "Old", msgevery: 0 });
+  await page.goto("/");
+  await tab(page, "display");
+  const box = page.locator("#msgText");
+  await expect(box).toHaveValue("Old");
+  await box.fill("");
+  await box.blur();
+  await page.locator("#msgEvery").selectOption("5");
+  await page.locator("#msgEvery").blur();
+  await elsewhere(page, request, { msg: "Pints $3", msgevery: 10 }, "Second");
+  await expect(box).toHaveValue("");
+  await expect(page.locator("#msgEvery")).toHaveValue("5");
+  await page.locator("#msgSave").click();
+  await expectSet(request, { msg: "", msgurl: "", msgevery: "5" });
+  await expect(page.locator("#toast")).toHaveText("Message card off");
+  // The box follows the panel again once the page has read back its own save
+  await elsewhere(page, request, { msg: "Pints $3" }, "Between");
+  await expect(box).toHaveValue("Pints $3");
+  // Typed here, and the same saved from another phone: nothing left to save
+  await box.fill("Quiz at 8");
+  await box.blur();
+  await elsewhere(page, request, { msg: "Quiz at 8" }, "Third");
+  await expect(box).toHaveValue("Quiz at 8");
+  await elsewhere(page, request, { msg: "Closed" }, "Last");
+  await expect(box).toHaveValue("Closed");
+});
+
+test("text typed back to what the box had before another phone's save stays", async ({ page, request }) => {
+  await reset(request, { msg: "Old" });
+  await page.goto("/");
+  await tab(page, "display");
+  const box = page.locator("#msgText");
+  await expect(box).toHaveValue("Old");
+  await box.fill("Pints $3");
+  await box.blur();
+  await elsewhere(page, request, { msg: "Quiz at 8" }, "Second");
+  await expect(box).toHaveValue("Pints $3");
+  await box.fill("Old");
+  await box.blur();
+  await elsewhere(page, request, { msg: "Quiz at 8" }, "Third");
+  await expect(box).toHaveValue("Old");
+  // The panel gets the same text: the box follows it again
+  await elsewhere(page, request, { msg: "Old" }, "Fourth");
+  await elsewhere(page, request, { msg: "Closed" }, "Last");
+  await expect(box).toHaveValue("Closed");
+});
+
+test("a message with a space at its end, saved but the answer lost: the space stays while typing, and the box then follows the panel", async ({ page, request }) => {
+  await reset(request, { msg: "Old" });
+  await page.goto("/");
+  await tab(page, "display");
+  const box = page.locator("#msgText");
+  await expect(box).toHaveValue("Old");
+  // The panel takes the save, and the page never hears of it
+  await page.route("**/gameday/set?*", async (r) => { await r.fetch(); await r.abort(); });
+  await box.fill("Pints $3 ");
+  await page.locator("#msgSave").click();
+  await expect(page.locator("#toast")).toHaveText(/Device did not respond/);
+  expect((await deviceState(request)).msg).toBe("Pints $3");
+  // Still typing: the panel's text without the space doesn't take it away
+  await box.focus();
+  await elsewhere(page, request, { msg: "Pints $3" }, "Second");
+  await expect(box).toHaveValue("Pints $3 ");
+  // The keyboard closed for a moment: the space is still there to type on from
+  await box.blur();
+  await elsewhere(page, request, { msg: "Pints $3" }, "Third");
+  await expect(box).toHaveValue("Pints $3 ");
+  await elsewhere(page, request, { msg: "Closed" }, "Last");
+  await expect(box).toHaveValue("Closed");
+});
+
+test("a space typed at the end, the keyboard closed and a read: typing on keeps the space", async ({ page, request }) => {
+  await reset(request, { msg: "Pizza" });
+  await page.goto("/");
+  await tab(page, "display");
+  const box = page.locator("#msgText");
+  await expect(box).toHaveValue("Pizza");
+  await box.press("Control+End");
+  await box.pressSequentially(" ");
+  await box.blur();
+  await elsewhere(page, request, { msg: "Pizza" }, "Second");
+  await box.press("Control+End");
+  await box.pressSequentially("night");
+  await expect(box).toHaveValue("Pizza night");
+});
+
+test("weather page: the town box, which can't be saved empty, takes the panel's town again when emptied", async ({ page, request }) => {
+  const unknown = (town) => ({ town, wx: { place: "", lat: 0, lon: 0, lookup: 200, read: -1 } });
+  await reset(request, unknown("nowhere"));
+  await page.goto("/");
+  await pickPage(page, "Weather");
+  const box = page.locator("#ptTown");
+  await expect(box).toHaveValue("nowhere");
+  await box.fill("Lewisville");
+  await box.blur();
+  await elsewhere(page, request, unknown("neverland"), "Second");
+  await expect(box).toHaveValue("Lewisville");
+  await box.fill("");
+  await box.blur();
+  await elsewhere(page, request, unknown("neverland"), "Third");
+  await expect(box).toHaveValue("neverland");
+});
+
 test("the game events card saves the heads-up and the webhook, refuses https, and sends a test", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");

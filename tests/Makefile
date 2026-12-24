@@ -26,6 +26,8 @@ TEST_PROGRAMS += build/test_game_tiles build/test_games_view build/test_games_bo
 TEST_PROGRAMS += build/test_storage
 # Team up's rules (team_up.h).
 TEST_PROGRAMS += build/test_team_up
+# One webhook post under one time limit (hook_send.h).
+TEST_PROGRAMS += build/test_hook_send
 # Sync with my TV (tv_delay.h).
 TEST_PROGRAMS += build/test_tv_delay
 # saved_networks.cpp against ESPHome 2026.12's station list, sized as
@@ -96,6 +98,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_frame_rows
 	./build/test_board_text
 	./build/test_team_up
+	./build/test_hook_send
 	./build/test_tv_delay
 	./build/test_frame_guard
 	./build/test_read_pace
@@ -277,6 +280,11 @@ build/test_racing_big: test_racing_big.cpp $(PARSER_OBJS) $(wildcard ../componen
 build/test_team_up: test_team_up.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_team_up.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# One webhook post, on the stand-in HTTP client in hook_stubs/.
+build/test_hook_send: test_hook_send.cpp ../components/gameday/hook_send.h $(wildcard hook_stubs/*.h hook_stubs/*/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -Ihook_stubs test_hook_send.cpp -o $@ $(LDFLAGS)
 
 # Sync with my TV: the board's game held back (tv_delay.h).
 build/test_tv_delay: test_tv_delay.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
@@ -608,7 +616,7 @@ build/test_boot_button: test_boot_button.cpp ../components/gameday/boot_button.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_boot_button.cpp -o $@ $(LDFLAGS)
 
-# The restart one minute into a Wi-Fi outage, and what holds it off.
+# The restart 90 seconds into a Wi-Fi outage, and what holds it off.
 build/test_offline_restart: test_offline_restart.cpp ../components/gameday/offline_restart.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_offline_restart.cpp -o $@ $(LDFLAGS)
