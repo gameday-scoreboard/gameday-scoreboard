@@ -537,6 +537,53 @@ test("a rule the panel saved without its answer arriving shows once the list is 
   await expect(morning).toHaveAttribute("aria-checked", "true");
 });
 
+test("a sheet closed and opened again shows the changes still on their way", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Coffee" }] });
+  await page.goto("/#pictures");
+  await page.locator(".libtile").click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  const morning = sheet.getByRole("switch", { name: "Game day morning" });
+  const between = sheet.getByRole("switch", { name: "Between games" });
+  const held = await holdSets(page);
+  await morning.click();
+  await expect.poll(() => held.seen).toBe(1);
+  await between.click();
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await expect(sheet).toBeHidden();
+  await page.locator(".libtile").click();
+  await expect(morning).toHaveAttribute("aria-checked", "true");
+  await expect(between).toHaveAttribute("aria-checked", "false");
+  // One more tap, on the new sheet, goes after the two.
+  await between.click();
+  held.go();
+  await expect.poll(async () => (await libPosts(request)).map((p) => p.q.r)).toEqual(["5", "4", "5"]);
+  await expect(page.locator(".libtile .libwhat")).toHaveText("Between games, Game day morning");
+  await expect(morning).toHaveAttribute("aria-checked", "true");
+  await expect(between).toHaveAttribute("aria-checked", "true");
+});
+
+test("a picture deleted with changes still on their way is gone, with nothing sent after it", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Coffee" }, { n: "Cheers" }] });
+  await page.goto("/#pictures");
+  await page.locator(".libtile").first().click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  const held = await holdSets(page);
+  await sheet.getByRole("switch", { name: "Game day morning" }).click();
+  await expect.poll(() => held.seen).toBe(1);
+  await sheet.getByRole("switch", { name: "Between games" }).click();
+  page.once("dialog", (d) => d.accept());
+  await sheet.getByRole("button", { name: "Delete" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator("#toast")).toHaveText("Deleted");
+  held.go();
+  // A change to the other picture goes in the same line, behind anything left of the first one's.
+  await page.locator(".libtile", { hasText: "Cheers" }).click();
+  await sheet.getByRole("switch", { name: "Between games" }).click();
+  await expect(page.locator("#toast")).toHaveText("Saved");
+  expect((await libPosts(request)).map((p) => p.q)).toEqual([{ delete: "100" }, { set: "100", r: "5" }, { set: "101", r: "0" }]);
+  await expect(page.locator("#libCount")).toHaveText("Yours (1)");
+});
+
 // A 4 s, 160 by 90 test clip (ffmpeg's testsrc2, VP8).
 const clip = () => pic("clip.webm", "video/webm");
 

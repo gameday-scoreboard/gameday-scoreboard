@@ -4577,6 +4577,12 @@ const homeColleges = (state) => {
   // them, else why not. In turn, whichever sheet it comes from: see save().
   let libLine = Promise.resolve();
   let libSaves = 0;  // changes the panel has answered, or not in time
+  // The changes on their way, oldest first, by picture: a sheet closed and
+  // opened again still shows its own. Each gives what it changes in the
+  // picture it is handed. A deleted picture's are dropped.
+  let libWaiting = [];
+  const libForget = (ids) => { libWaiting = libWaiting.filter((w) => !ids.includes(w.id)); };
+  let libSync = () => {};  // draws the open sheet again
   const libSet = (id, change) =>
     fetchIn("/gameday/library?" + qs(Object.assign({ set: id }, change)), { method: "POST" }, async (r) =>
       r.ok ? "" : (await r.json().catch(() => ({}))).error || "The panel answered " + r.status + "."
@@ -4679,7 +4685,9 @@ const homeColleges = (state) => {
     // 512 characters, and an id runs to 8 digits.
     let j = { deleted: 0 };
     for (let i = 0; i < ids.length; i += 25) {
-      const r = await libPost("delete=" + ids.slice(i, i + 25).join(","));
+      const some = ids.slice(i, i + 25);
+      const r = await libPost("delete=" + some.join(","));
+      if (!r.error) libForget(some);
       j = { ...r, deleted: j.deleted + (r.deleted || 0) };
       if (r.error) break;
     }
@@ -4717,11 +4725,9 @@ const homeColleges = (state) => {
     q("x").onclick = close;
     q("kind").textContent = it.k === "gif" && it.f > 1 ? "GIF, " + it.f + " frames" : it.k.toUpperCase();
     if (q("m")) MONTHS.forEach((m, i) => q("m").appendChild(new Option(m, i + 1)));
-    // The changes on their way, oldest first: each gives what it changes in
-    // the picture it is handed. The sheet shows what the panel has with these on top.
-    const waiting = [];
     const withChange = (p, c) => Object.assign({}, p, c, c.name === undefined ? {} : { n: c.name });
-    const shown = () => waiting.reduce((p, change) => withChange(p, change(p)), it);
+    // What the panel has, with the changes on their way on top.
+    const shown = () => libWaiting.filter((w) => w.id === id).reduce((p, w) => withChange(p, w.change(p)), it);
     const latest = () => (it = (L && L.items.find((x) => x.id === id)) || it);
     const sync = () => {
       latest();
@@ -4744,17 +4750,20 @@ const homeColleges = (state) => {
     // leaves it alone. One the panel didn't take goes back to what it has. A
     // saved one is kept even when the list doesn't come back after it.
     const save = (change) => {
-      waiting.push(change);
+      const mine = { id, change };
+      libWaiting.push(mine);
       sync();
       libLine = libLine.catch(() => {}).then(async () => {
+        if (!libWaiting.includes(mine)) return;
         const c = change(latest());
         const why = await libSet(id, c);
         libSaves++;
-        waiting.shift();
         if (!why) Object.assign(latest(), withChange({}, c));
-        toast(why || "Saved");
-        sync();
-        libLoad().then(sync);
+        // Nothing to say about a picture deleted meanwhile.
+        if (libWaiting.includes(mine)) toast(why || "Saved");
+        libWaiting = libWaiting.filter((w) => w !== mine);
+        libSync();
+        libLoad().then(() => libSync());
       });
     };
     q("n").onchange = () => {
@@ -4794,10 +4803,12 @@ const homeColleges = (state) => {
       if (!confirm("Delete " + it.n + " from the panel?")) return;
       const j = await libPost("delete=" + id);
       if (j.error) { toast(j.error); return; }
+      libForget([id]);
       toast("Deleted");
       close();
       libLoad();
     };
+    libSync = sync;
     sync();
     q("x").focus();
   };
