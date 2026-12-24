@@ -84,9 +84,10 @@ interval:
             // Drawn only while the page is the one on a lit screen: the
             // picture is another page's the rest of the time. Hidden until
             // the first frame, so neither that page's picture nor an old
-            // time ever shows.
+            // time ever shows. It runs on while the change to the Scoreboard
+            // is held for a fresh read (page_change.h).
             lv_obj_t *page = id(page_time_date)->obj;
-            if (lv_screen_active() != page || id(page_time_date)->get_parent()->is_paused()) {
+            if (!gameday::PageChanger::get().shows(page) || id(page_time_date)->get_parent()->is_paused()) {
               if (keep->up && !lv_obj_has_flag(keep->canvas, LV_OBJ_FLAG_HIDDEN))
                 lv_obj_set_hidden(keep->canvas, true);
               return;
