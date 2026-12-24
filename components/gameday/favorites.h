@@ -395,16 +395,12 @@ inline std::string fav_score_banner(const GameSnapshot &prev, const GameSnapshot
       break;
     case Sport::HOCKEY:
     case Sport::SOCCER:
+    case Sport::LACROSSE:
       word = "GOAL";
       break;
     case Sport::VOLLEYBALL:
       word = "SET";
       break;
-#if SPORT_LACROSSE()
-    case Sport::LACROSSE:
-      word = "GOAL";
-      break;
-#endif
     case Sport::BASKETBALL:
     case Sport::GOLF:
       break;
