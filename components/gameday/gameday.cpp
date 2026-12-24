@@ -3,6 +3,7 @@
 #include "gameday.h"
 
 #include "esphome/components/json/json_util.h"
+#include "hook_send.h"
 #include "in_place.h"
 
 #include <utility>
@@ -3179,7 +3180,7 @@ void GamedayComponent::loop() {
   this->golf_tick_();
   this->news_tick_();
   this->season_tick_();
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
   if (this->library_playing_())
     this->library_tick_();  // media_card.cpp
   else
@@ -3714,6 +3715,9 @@ void GamedayComponent::select_timezone(const std::string &option) {
     this->wx_reread_ = this->wx_forecast_.valid;
     if (this->timezone_select_ != nullptr)
       this->timezone_select_->publish_state(::espn::kTimezones[i].name);
+    // Which games to come are tomorrow's depends on the zone too.
+    if (this->recap_on_)
+      this->recap_rebuild_();
     // Re-render so a PRE ticker picks up the new kickoff time.
     if (this->game_.valid)
       this->emit_({});
@@ -3885,7 +3889,7 @@ bool GamedayComponent::card_ok_(::espn::Card c) const {
     case ::espn::Card::PICTURE: {
       ::espn::PicInfo slots[::espn::kPicSlots];
       this->pictures_.slots(slots);
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
       if (this->library_playing_())
         return true;
 #endif
@@ -9960,6 +9964,9 @@ int64_t GamedayComponent::recap_next_kickoff_(std::string *matchup, const char *
   return best;
 }
 
+// The finals rotation's way to the panel's clock (recap.h LocalTm).
+static struct tm panel_tm(int64_t epoch) { return ESPTime::from_epoch_local((time_t) epoch).to_c_tm(); }
+
 std::string GamedayComponent::live_word_() const {
   uint8_t m = this->effective_mode_();
   if (m == (uint8_t) Mode::LIVE_NCAA)
@@ -9978,7 +9985,7 @@ std::string GamedayComponent::live_word_() const {
 // until its time is over; a rotation with nothing up yet starts now.
 void GamedayComponent::recap_rebuild_() {
   ::espn::recap_fill_cards(this->recap_cards_, this->recap_days_, this->recap_leagues_(),
-                           this->recap_next_kickoff_() != 0, (int64_t) this->time_->timestamp_now());
+                           this->recap_next_kickoff_() != 0, (int64_t) this->time_->timestamp_now(), panel_tm);
   if (!this->recap_on_)
     return;
   if (this->recap_step_ >= this->recap_cards_.size())
@@ -10031,7 +10038,7 @@ void GamedayComponent::recap_show_() {
   switch (c.kind) {
     case ::espn::RecapKind::HEADER:
       ::espn::reset_in_place(this->game_);
-      this->recap_message_ = ::espn::recap_header(this->recap_days_[c.day], tnow);
+      this->recap_message_ = ::espn::recap_header(this->recap_days_[c.day], tnow, panel_tm, c.final);
       this->recap_ticker_ = none;
       break;
     case ::espn::RecapKind::FINAL: {
@@ -10040,7 +10047,7 @@ void GamedayComponent::recap_show_() {
       std::string detail = this->game_.short_detail.empty() ? std::string("Final") : this->game_.short_detail;
       // A tournament row's round between: "... scores | Rose Bowl | Final".
       const char *round = this->recap_days_[c.day].finals[c.final].round;
-      this->recap_ticker_ = ::espn::recap_header(this->recap_days_[c.day], tnow);
+      this->recap_ticker_ = ::espn::recap_final_text(this->recap_days_[c.day].finals[c.final], tnow, panel_tm);
       this->recap_ticker_.append(" | ");
       if (round[0] != '\0')
         this->recap_ticker_.append(round).append(" | ");
@@ -10052,7 +10059,7 @@ void GamedayComponent::recap_show_() {
     }
     case ::espn::RecapKind::LATER_HEADER:
       ::espn::reset_in_place(this->game_);
-      this->recap_message_ = "Later today";
+      this->recap_message_ = ::espn::recap_later_header(this->recap_days_[c.day].later[c.final], tnow, panel_tm);
       this->recap_ticker_ = none;
       break;
     case ::espn::RecapKind::LATER: {
@@ -10061,7 +10068,8 @@ void GamedayComponent::recap_show_() {
       this->recap_message_.clear();
       struct tm k = ESPTime::from_epoch_local((time_t) p.kickoff_epoch).to_c_tm();
       struct tm n = this->time_->now().to_c_tm();
-      this->recap_ticker_ = ::espn::recap_later_ticker(p, ::espn::kickoff_label(k, n));
+      this->recap_ticker_ = ::espn::recap_later_ticker(p, ::espn::recap_later_header(p, tnow, panel_tm),
+                                                       ::espn::kickoff_label(k, n));
       if (std::string ranked = ::espn::detail::ranked_teams(this->game_); !ranked.empty())
         this->recap_ticker_.append(" | ").append(ranked);
       break;
@@ -11337,9 +11345,10 @@ void GamedayComponent::hook_task_fn_(void *arg) {
   }
 }
 
-// The post itself, on the hook task: one try, three seconds at most to
-// connect and three for the answer, whose body is never read.
+// The post itself, on the hook task: one try, kHookLimitMs at most for all
+// of it. Only the answer's status is kept (hook_send).
 void GamedayComponent::hook_post_() {
+  const uint32_t since = millis();
   std::string url = this->hook_task_url_;
   std::string host;
 #ifdef USE_MDNS
@@ -11361,7 +11370,6 @@ void GamedayComponent::hook_post_() {
   esp_http_client_config_t cfg = {};
   cfg.url = url.c_str();
   cfg.method = HTTP_METHOD_POST;
-  cfg.timeout_ms = 3000;
   cfg.disable_auto_redirect = true;
   cfg.user_agent = "GameDayScoreboard";
   cfg.buffer_size = 512;
@@ -11372,9 +11380,8 @@ void GamedayComponent::hook_post_() {
     esp_http_client_set_header(client, "Content-Type", "application/json");
     if (!host.empty())
       esp_http_client_set_header(client, "Host", host.c_str());
-    esp_http_client_set_post_field(client, this->hook_task_body_.data(), (int) this->hook_task_body_.size());
-    if (esp_http_client_perform(client) == ESP_OK)
-      status = esp_http_client_get_status_code(client);
+    status = ::espn::hook_send(client, this->hook_task_body_.data(), (int) this->hook_task_body_.size(), since,
+                               ::espn::kHookLimitMs, []() { return millis(); });
     esp_http_client_cleanup(client);
   }
   this->hook_task_status_ = status;
@@ -12360,8 +12367,12 @@ void GamedayComponent::start_golf_job_(bool page_read) {
   this->job_.golf_courses = kept.courses;
   this->job_.golf_cut = kept.cut;
   // The moments compare every golfer read to read, so the read keeps the
-  // whole field while the Golf page is up with Moments on.
-  this->job_.golf_keep_field = this->golf_page_.on && this->golf_page_.prefs.moments_off == 0;
+  // whole field with Moments on while the Golf page is up or the Scoreboard
+  // reads for it (sport_tick_): waiting for its turn with a live game, or for
+  // a followed golfer to tee off. A read without the field is a gap in the
+  // moments' memory.
+  this->job_.golf_keep_field = this->golf_page_.prefs.moments_off == 0 &&
+                               (this->golf_page_.on || (this->sport_board_() && this->golf_watch_slots_() != 0));
   this->job_.golf_page = page_read;
   this->golf_body_ = false;
   this->golf_stop_decided_ = false;
@@ -13011,7 +13022,7 @@ void GamedayComponent::handle_picture_(AsyncWebServerRequest *request) {
   PsString body;
   body.swap(this->picture_body_);
   const size_t length = request->contentLength();
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
   // While the library has pictures the four slots sit out, so a fifth
   // would never come up (a phone app still sends here). Answered before
   // the error string below, so this refusal takes no heap.

@@ -7,10 +7,10 @@
 // the one PictureCard, so only one picture is decoded at a time: Show now
 // takes it from the card. In a file of its own so gameday.cpp's literal
 // pool stays in range.
-#include "esphome/core/defines.h"  // USE_STORAGE
+#include "esphome/core/defines.h"  // USE_STORAGE_AREA
 #include "gameday.h"
 
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
 
 #include <cstring>
 #include <new>
@@ -448,4 +448,4 @@ void GamedayComponent::library_tick_() {
 
 }  // namespace esphome::gameday
 
-#endif  // USE_STORAGE
+#endif  // USE_STORAGE_AREA

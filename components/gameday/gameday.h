@@ -821,7 +821,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // While held, LVGL draws the picture, the effect's loop is parked, Showing
   // stays Effects and the effect playlist's clock stops; at the end the
   // playlist's next effect is due as much later as the picture was up.
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
   bool show_now_up() const;
 #else
   bool show_now_up() const { return false; }
@@ -1341,7 +1341,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // owner's pictures in the storage area's media folder, on a board whose
   // flash map has one. Made in PSRAM at setup when the area is there, else
   // null; it has its own lock.
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
   MediaStore *media_{nullptr};
   // The library on the board (media_card.cpp): the picture card's turns
   // between games, and Show now on LVGL's top layer over any page. Made in
@@ -1619,7 +1619,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint8_t wx_where_tries_{0};  // this boot's; three failed and it waits for the next
   bool town_guessed_() const { return this->wx_page_.town_by == kTownByGuess && this->wx_.town[0] != '\0'; }
   void apply_where_job_();
-  ::espn::WxForecast wx_forecast_;  // main loop only
+  ::espn::WxForecast &wx_forecast_{psram_object<::espn::WxForecast>()};  // main loop only, in PSRAM
   bool wx_lookup_due_{false};       // a town waits for its lookup
   int wx_lookup_status_{-1};  // the last lookup's HTTP status, 0 no answer, -1 waiting or none yet
   int wx_status_{-1};         // the last forecast read's status, 0 no answer, -1 none yet
@@ -1915,8 +1915,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // rather than on the component so they add no static RAM. Only the main
     // loop's apply_golf_job_ touches them.
     ::espn::golf::GolfMomentState *moment_state[::espn::kGolfSlots]{};
-    uint32_t moment_event[::espn::kGolfSlots]{};  // ESPN id of the event each state learned; 0 none
-    uint32_t moment_ms[::espn::kGolfSlots]{};  // millis() at each state's last read; 0 none
+    ::espn::GolfMomentsSeen moment_seen[::espn::kGolfSlots]{};  // the last read each state learned from
   };
   GolfPage &golf_page_{psram_object<GolfPage>()};
   // The UFC page (ufc.h, ufc_page.h, pages/ufc.yaml): the card ESPN lists,
@@ -2947,15 +2946,15 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // favorites (story.h), in PSRAM.
   ::espn::StoryBook stories_;
   // When the board game's win chance shows (row_text.h WinSwing): after a
-  // score, a turnover or a big move, not on every turn of the row.
-  ::espn::WinSwing win_swing_;
+  // score, a turnover or a big move, not on every turn of the row. In PSRAM.
+  ::espn::WinSwing &win_swing_{psram_object<::espn::WinSwing>()};
   std::string row_news_;
   uint32_t row_news_n_{0};
   uint32_t row_story_n_{0}, row_play_n_{0};
   uint8_t row_jump_{0};
   // Hockey's latest goal per game, for the row under the clock: four games,
-  // about 200 bytes (sport_hockey.cpp).
-  ::espn::GoalHolds goal_holds_;
+  // about 200 bytes, in PSRAM (sport_hockey.cpp).
+  ::espn::GoalHolds &goal_holds_{psram_object<::espn::GoalHolds>()};
 
   ESPPreferenceObject pref_;
   Prefs prefs_{};
@@ -3222,7 +3221,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ESPPreferenceObject pref8_;
   Prefs8 prefs8_{};
   ESPPreferenceObject pref9_;
-  Prefs9 prefs9_{};
+  Prefs9 &prefs9_{psram_object<Prefs9>()};  // 292 bytes, in PSRAM
   // The select's options point into these, so they live as long as it does.
   std::vector<std::string> playlist_options_;
   // The team endpoint's answer for the fallback team (startup.h), so a boot can
@@ -3436,14 +3435,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
 
   // This game's leaders (game_leaders.h): the last summary read, the read
   // being tried (event and stage, how many times and when last), and whether
-  // the halftime card has had its one turn.
-  ::espn::GameLeaders leaders_;
+  // the halftime card has had its one turn. The summary is in PSRAM.
+  ::espn::GameLeaders &leaders_{psram_object<::espn::GameLeaders>()};
   std::string leaders_try_event_;
   ::espn::LeadersStage leaders_try_stage_{::espn::LeadersStage::NONE};
   uint8_t leaders_tries_{0};
   uint32_t leaders_tried_ms_{0};
   bool leaders_half_shown_{false};
-  Schedule schedule_;
+  Schedule &schedule_{psram_object<Schedule>()};  // in PSRAM
   uint32_t schedule_fetched_ms_{0};
   // Soccer: the fallback team's reads per competition (as Job::comps), the cup
   // read due next (-1 when none) and the last game seen to finish.
