@@ -377,6 +377,20 @@ test("the checks and the panel list don't claim what the panel hasn't read yet",
   await expect(page.locator("#row-device-panels .rv")).toHaveText("Looking");
   await page.unroute("**/gameday/panels*");
   await expect(page.locator("#row-device-panels .rv")).toHaveText("Just this one", { timeout: 15000 });
+  // Just started, with the internet out: stale_s is the time since the start.
+  const scores = page.locator("#checkList .checkrow", { hasText: "Scores from ESPN" });
+  const net = page.locator("#checkList .checkrow", { hasText: "Internet" });
+  await request.post("/_reset", { data: { state: { espn_kb: 0, stale_s: 20, misses: 0 } } });
+  await page.reload();
+  await expect(scores).toContainText("Waiting for the first answer.");
+  await expect(scores.locator(".val")).toHaveText("Not read yet");
+  await expect(net).toContainText("Can't tell yet.");
+  await expect(page.locator("#row-device-check .rv")).toHaveText("Still checking");
+  // ESPN answers, with no game to show: no score has an age.
+  await request.post("/_reset", { data: { state: { espn_kb: 300, stale_s: 32400, game: { s: "NOT_FOUND", l: "nfl", ta: "", ts: 0, oa: "", os: 0 } } } });
+  await page.reload();
+  await expect(scores.locator(".val")).toHaveText("OK");
+  await expect(scores.locator("small")).toHaveText("Working.");
   await request.post("/_reset", { data: { state: { town: "75019", wx: { place: "Coppell", read: 200, read_s: 60 } } } });
   await page.reload();
   await expect(weather.locator(".val")).toHaveText("OK");

@@ -992,6 +992,17 @@ static void test_win_plan() {
   CHECK(keep_win_plan(p.g, CelebLevel::SUBTLE).kind == CelebKind::FLASH);
 }
 
+// A game started while the one before it is being saved: the loop still holds
+// the ended one, and the panel lights for the new one on its next pass.
+static void test_light_waits() {
+  std::atomic<bool> asked{true};
+  KeepGame g{};
+  CHECK(!keep_light_due(asked, g));
+  g.on = 1;
+  CHECK(keep_light_due(asked, g));
+  CHECK(!keep_light_due(asked, g));
+}
+
 int main() {
   test_cornhole();
   test_horseshoes();
@@ -1008,6 +1019,7 @@ int main() {
   test_remote_end();
   test_in_play();
   test_remote_start();
+  test_light_waits();
   test_requests();
   test_names();
   test_json();

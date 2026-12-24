@@ -184,7 +184,7 @@ void GamedayComponent::keep_tick_() {
   // had off, not the schedule, goes back off as well, unless a game of theirs
   // is live by then. A turn off by hand during the game clears both
   // (set_power): the panel is theirs from then on.
-  if (k.light.exchange(false) && g.on && !this->display_on()) {
+  if (::espn::keep_light_due(k.light, g) && !this->display_on()) {
     const ::espn::NightBorrow b = this->night_borrow();
     k.asleep = this->wake_state_.asleep;
     this->fire_action_("wake_on");  // gameday-common.yaml lights the panel

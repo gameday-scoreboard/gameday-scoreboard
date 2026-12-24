@@ -27,6 +27,7 @@
 // ESPHome includes, so the host tests compile it directly.
 #pragma once
 
+#include <atomic>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
@@ -909,5 +910,9 @@ inline size_t keep_json(char *out, size_t size, const KeepGame &g, const KeepRun
   o.put("%s", "]}");
   return o.at;
 }
+
+// Light a dark panel for this game? True once for each time it was asked for.
+// Asked while the last game is still being put away, it waits for the new one.
+inline bool keep_light_due(std::atomic<bool> &asked, const KeepGame &g) { return g.on && asked.exchange(false); }
 
 }  // namespace espn
