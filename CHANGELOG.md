@@ -161,6 +161,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 🌍 **Later today**, **Today's** and **Yesterday's** over games and final scores go by your own time zone, and games after your midnight come under **Tomorrow**, where they went by the time in New York
 - 🔌 A new panel that got a wrong password on its **Game Day** hotspot page and was then unplugged shows **Scan to set up** again. It used to wait for your router, then say **Lost Wi-Fi**
 - 🏈 A blocked field goal run back for a touchdown says **blocked FG return** in the ticker's list of scores, not a field goal
+- 💾 Restoring a settings backup brings every favorite back, where a team that was a favorite in the backup but only on a remote button on the panel went missing, or stayed on the button only
 
 ## v2026.12.1
 
