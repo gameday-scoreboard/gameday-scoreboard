@@ -461,6 +461,14 @@ inline int64_t take_over_rescan_at(int64_t now, int64_t fav_kickoff) {
   return now + (now - fav_kickoff < 20 * 60 ? 2 * 60 : 10 * 60);
 }
 
+// The same for Live games back, after a restart, on the game it followed
+// before (startup.h, LiveCache): it got there with no scan, so nothing has
+// said when another favorite's game starts. With a favorite's game up
+// (live_fav, its place in the list) the scan is due now: it stays on that game
+// unless take_over_pick has another. Any other game keeps what was set: a scan
+// can move a random pick to another game, and a restart shouldn't.
+inline int64_t take_over_rescan_back(int live_fav, int64_t scan_at) { return live_fav >= 0 ? 1 : scan_at; }
+
 // The same after a scan where a league's read failed: that league's favorite
 // kickoff can be missing from `next`, so the rescan already set stays when it
 // comes sooner. One already due moves two minutes out, so a league that keeps

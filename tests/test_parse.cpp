@@ -13341,6 +13341,38 @@ static void test_take_over() {
   CHECK_EQ(take_over_rescan_keep(k, 0, 1), k + 120);  // a "scan now" after a settings change
   CHECK_EQ(take_over_rescan_keep(k, k + 60, k), k + 60);
 
+  // The power goes during the Mavericks' game and is back a minute before the
+  // Cowboys, higher in the list, kick off. With Stick, whatever Switch every
+  // is, the board moves at their kickoff, as it would have with no power cut.
+  // The board's own rules (start_job_, apply_job_), a poll every 10 s.
+  for (uint32_t switch_min : {1u, 5u, 15u, 30u}) {
+    const LiveList before = {live[1]}, after = {live[1], live[3]};
+    std::string up = "bos-dal";
+    const int fav = live_fav_side(live[1].league, live[1].home_id, favs);
+    int64_t scan_at = take_over_rescan_back(fav, 0), moved = 0, looked = k - 60;
+    int looks = 0;
+    for (int64_t t = k - 60; t < k + 3600 && moved == 0; t += 10) {
+      const bool due = scan_at != 0 && t >= scan_at;
+      if (!due && !rotate_due((uint32_t) (t - looked) * 1000u, switch_min * 60000u, true, true, false, false, false))
+        continue;
+      looks++;
+      looked = t;
+      const LiveList &on = t < k ? before : after;
+      const std::string &now_up = on[take_over_pick(on, favs, up, false, false, false)].event_id;
+      if (now_up != up)
+        moved = t;
+      up = now_up;
+      scan_at = take_over_rescan_at(t, t < k ? k : 0);
+    }
+    CHECK_EQ(up, std::string("nyg-dal"));
+    CHECK_EQ(moved - k, (int64_t) 0);
+    CHECK_EQ(looks, 2);  // one as it comes back, which stays, and one at the kickoff
+  }
+  // Back on a game of no favorite's: no scan, which could move it to another
+  // game, and one a settings change asked for still comes.
+  CHECK_EQ(take_over_rescan_back(-1, 0), (int64_t) 0);
+  CHECK_EQ(take_over_rescan_back(-1, 1), (int64_t) 1);
+
   // The scan reports the earliest favorite kickoff it saw, per league's ids.
   std::string nfl = slurp("fixtures/scoreboard_nfl.json");
   LiveList games;

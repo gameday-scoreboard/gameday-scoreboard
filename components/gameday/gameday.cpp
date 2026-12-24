@@ -7067,8 +7067,10 @@ void GamedayComponent::apply_job_() {
              j.game.opp_abbr.c_str());
     // The favorite's game it was locked on, still so: without this the other
     // side's scores celebrate too, until the next look for a game.
-    if (this->take_over_())
+    if (this->take_over_()) {
       this->live_fav_ = ::espn::live_fav_side(this->schedule_.league, j.game.team_id, this->fav_refs_());
+      this->take_scan_at_ = ::espn::take_over_rescan_back(this->live_fav_, this->take_scan_at_);
+    }
   }
   if (!j.game_ok) {
     // A switch from the kept list whose new game couldn't be read: the board
