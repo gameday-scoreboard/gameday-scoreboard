@@ -298,6 +298,7 @@ static void test_nll_team_and_season() {
   CHECK_EQ((int) r.wins, 0);
   CHECK_EQ((int) r.losses, 2);
   CHECK_EQ(season_record(r, Sport::LACROSSE, ""), std::string("0-2"));
+  CHECK_EQ(season_record(r, Sport::LACROSSE, "0-1"), std::string("0-1"));  // ESPN's own: no playoff game in it
   CHECK(!r.next.empty());
   CHECK_EQ(r.next.empty() ? std::string() : std::string(r.next[0].opp), std::string("TOR"));
   std::vector<Upcoming> up;
