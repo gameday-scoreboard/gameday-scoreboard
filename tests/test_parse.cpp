@@ -13660,9 +13660,6 @@ static void test_logo_url_matches_game() {
   }
 }
 
-// This game's leaders at halftime and the final (game_leaders.h), from the
-// recorded summary documents: each sport, a game with no leaders yet, a
-// document cut short, and the card at both widths.
 // Each game's leaders are read once a stage, however many finals take turns
 // on the board (they used to share one place, and each turn read again).
 static void test_leaders_book() {
@@ -13676,7 +13673,7 @@ static void test_leaders_book() {
       l.team.add(name, "40 pts");
     return l;
   };
-  // A minute's worth of ten-second turns between finals, for two hours, served
+  // Ten-second turns between finals, for two hours, served
   // or refused: the reads for each.
   auto evening = [&](int finals, bool served) {
     *b = LeadersBook{};
@@ -13763,6 +13760,9 @@ static void test_leaders_book() {
   }
 }
 
+// This game's leaders at halftime and the final (game_leaders.h), from the
+// recorded summary documents: each sport, a game with no leaders yet, a
+// document cut short, and the card at both widths.
 static void test_game_leaders() {
   // When the read happens: football and basketball halftime, hockey's second
   // intermission, baseball after the 5th, and a completed final. Never soccer.
