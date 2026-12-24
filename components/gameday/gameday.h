@@ -1034,7 +1034,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // The state document; sched_backup, when given, gets the sched_backup_ built with it.
   PsString current_state_json_(uint32_t *sched_backup = nullptr);
   // The "health" object, read live on each GET /gameday/state (HTTP task).
-  std::string health_json_();
+  // This, wifi_json_ and ages_json_ append to the reply, in PSRAM.
+  void health_json_(PsString &out);
   ::espn::Restart start_reason_{::espn::Restart::NONE};
   bool boot_clock_noted_{false};  // boot_log_clock() ran
   // guard.h. heat_, power_log_ and power_dip_ are main loop only; the HTTP
@@ -1423,10 +1424,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Wi-Fi history (wifi_history.h): sampled and fed link changes on the main
   // loop, read as the "wifi" object of GET /gameday/state on the HTTP task.
   void wifi_tick_();
-  std::string wifi_json_();
+  void wifi_json_(PsString &out);
   // Seconds since the weather and plane reads, and the flights wait left,
   // worked out per request because the cached state document goes stale
-  std::string ages_json_() const;
+  void ages_json_(PsString &out) const;
   ::espn::WifiHistory wifi_hist_;
   std::mutex wifi_mutex_;
   uint32_t wifi_sample_ms_{0};
