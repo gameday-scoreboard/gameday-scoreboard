@@ -2378,6 +2378,15 @@ static void test_upcoming() {
     CHECK_EQ(up[0].tv, std::string("ESPN2"));
     CHECK_EQ(up[2].tv, std::string(""));  // no broadcast listed yet
   }
+  // A reply with no list of games is a failed read and leaves the list alone.
+  // A season with nothing left to play has an empty list, and that clears it.
+  for (const char *body : {"{}", R"({"code":500,"message":"internal error"})", R"({"events":null})",
+                           R"({"events":{"message":"try again"}})"}) {
+    CHECK(!parse_upcoming_str(body, 103, 4, up));
+    CHECK_EQ(up.size(), (size_t) 4);
+  }
+  CHECK(parse_upcoming_str(slurp("fixtures/schedule_ncaa_bc_2026_post.json"), 103, 4, up));
+  CHECK(up.empty());
   CHECK_EQ(schedule_url(League::NFL, 6), std::string("https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/6/schedule"));
 }
 
@@ -2421,6 +2430,20 @@ static void test_live_games() {
                     R"({"id":"3","date":"2026-10-24T16:00Z","status":{"type":{"state":"post"}},"competitions":[{}]}]})";
   CHECK(parse_live_games(tbd, none, &next));
   CHECK_EQ(next, parse_iso8601_z("2026-10-24T19:30Z"));
+  // ESPN's own day with no games has an empty list and is an answer. A reply
+  // with no list is a failed read, tried again in a minute or so: taken as an
+  // empty day, the next look at the games was three hours away.
+  std::string off = slurp("fixtures/day_mlb_20261009.json");
+  games.clear();
+  CHECK(parse_live_games(off, games, &next));
+  CHECK(games.empty() && next == 0);
+  for (const char *body : {"{}", R"({"code":500,"message":"internal error"})", R"({"events":null})",
+                           R"({"events":{"message":"try again"}})"}) {
+    std::string doc = body;
+    CHECK(!parse_live_games(doc, games, &next));
+    Schedule day;
+    CHECK_EQ(parse_team_game(doc, 6, std::string(), day), -1);
+  }
   CHECK(scan_url(League::NFL, parse_iso8601_z("2026-09-14T01:00Z")).find("dates=20260913") != std::string::npos);
   CHECK(scan_url(League::NCAA, 0).find("groups=80") != std::string::npos);
   // College basketball needs its group too, or the scan sees the Top 25 only.
