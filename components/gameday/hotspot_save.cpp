@@ -22,9 +22,6 @@
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
 #include "esphome/components/saved_networks/saved_networks.h"
 #endif
-#ifdef USE_IMPROV_BLE
-#include "esphome/components/improv_ble/improv_ble_component.h"
-#endif
 
 namespace esphome {
 namespace gameday {
@@ -153,15 +150,11 @@ void GamedayComponent::handle_hotspot_fix_(AsyncWebServerRequest *request) {
     auto why = ::espn::FixReason::UNKNOWN;
     if (fix.state == TryState::FAILED) {
       why = ::espn::FixReason::DIDNT_JOIN;
+    } else if (fix.reason == wifi_list::LostReason::NOT_SEEN) {
+      why = ::espn::FixReason::NOT_SEEN;
+    } else if (fix.reason == wifi_list::LostReason::JOIN_FAILS) {
+      why = ::espn::FixReason::JOIN_FAILS;
     }
-#ifdef USE_IMPROV_BLE
-    else if (improv_ble::global_improv_component != nullptr) {
-      const auto lost = improv_ble::global_improv_component->lost_reason();
-      why = lost == wifi_list::LostReason::NOT_SEEN     ? ::espn::FixReason::NOT_SEEN
-            : lost == wifi_list::LostReason::JOIN_FAILS ? ::espn::FixReason::JOIN_FAILS
-                                                        : ::espn::FixReason::UNKNOWN;
-    }
-#endif
     ::espn::hotspot_fix_form(page, fix.ssid, why);
   }
   httpd_resp_set_hdr(*request, "Cache-Control", "no-store");

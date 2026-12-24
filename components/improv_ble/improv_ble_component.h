@@ -216,7 +216,8 @@ class ImprovBLEComponent final : public Component,
   wifi_list::LostReason advertised_lost_{wifi_list::LostReason::UNKNOWN};
   void lost_event_(wifi_list::LostEvent e);
   // lost_event_() for the events wifi_list::lost_counts() lets through.
-  void lost_note_(wifi_list::LostEvent e);
+  // True when it went through.
+  bool lost_note_(wifi_list::LostEvent e);
   // The fix step's facts, gathered now (wifi_list::FixFacts).
   wifi_list::FixFacts fix_facts_(uint32_t now);
   // Works out which step of fixing a lost Wi-Fi network the panel is on
