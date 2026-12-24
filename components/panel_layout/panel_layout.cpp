@@ -6,8 +6,8 @@
 #include "esphome/core/defines.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
-#ifdef USE_STORAGE
-#include "esphome/components/storage/storage.h"
+#ifdef USE_STORAGE_AREA
+#include "esphome/components/storage_area/storage.h"
 #endif
 
 #include <cstring>
@@ -254,12 +254,12 @@ void PanelLayout::factory_reset() {
     ESP_LOGI(TAG, "Factory reset: erasing every setting, keeping the built-as byte 0x%02X", this->built_byte_);
   else
     ESP_LOGI(TAG, "Factory reset: erasing every setting");
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
   // The storage area's files (the picture library) aren't in NVS. They go
   // first, so a power cut can't leave them on a panel whose settings are
-  // erased (components/storage/storage_path.h erase_for_reset). One that
+  // erased (components/storage_area/storage_path.h erase_for_reset). One that
   // won't erase doesn't stop the reset: the next start tries again.
-  storage::erase_for_reset();
+  storage_area::erase_for_reset();
 #endif
   // ESPHome's own reset, as its factory_reset button does it: erases the
   // whole NVS partition and stops ESPHome's saves until the restart, so no
@@ -276,7 +276,7 @@ void PanelLayout::factory_reset() {
   // this write leaves no note, and the next start formats the area because
   // it reads blank, unless the flash refused both erases above.
   bool keep = this->built_byte_present_;
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
   keep = true;
 #endif
   if (keep) {
@@ -286,8 +286,8 @@ void PanelLayout::factory_reset() {
     } else {
       if (this->built_byte_present_ && !save_built(this->built_byte_))
         ESP_LOGW(TAG, "Couldn't keep the built-as byte");
-#ifdef USE_STORAGE
-      storage::note_after_reset();
+#ifdef USE_STORAGE_AREA
+      storage_area::note_after_reset();
 #endif
       nvs_flash_deinit();
     }

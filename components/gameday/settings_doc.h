@@ -48,6 +48,7 @@
 #include "auto_update.h"
 #include "espn_parse.h"
 #include "fx_playlists.h"
+#include "league_switches.h"
 #include "playlists.h"
 #include "scroll_speed.h"
 #include "set_request.h"
@@ -80,7 +81,11 @@ inline SettingType setting_type(const char *k) {
   static const char *const kText[] = {"fav1", "fav2", "fav3",       "fav4",     "tz",   "msg",
                                       "msgurl", "nightstart", "nightend", "nick", "cdname", "cddate", "hook",
                                       "sport", "livesp", "town", "after", "records", "teamup", "remote1", "remote2", "remote3", "remote4", "flrx",
-                                      "f1scenes", "f1driver", "golfscenes", "leaderboards", "big", "ufccards", "ufcfighters"};
+                                      "f1scenes", "f1driver", "golfscenes", "leaderboards", "big", "ufccards", "ufcfighters",
+#if LEAGUE_NASCAR()
+                                      "nascardriver",
+#endif
+                                     };
   static const char *const kList[] = {"favs", "live"};
   for (const char *b : kBool)
     if (strcmp(k, b) == 0)
@@ -153,7 +158,11 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
                                       "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "wxline",   "wxlook",   "clklook",  "flrad",    "flface",   "fllook",   "flrare",   "flkind",   "flempty",  "fliss",    "flrx",     "f1scenes", "f1moments", "f1driver", "f1look", "golfscenes", "golfmoments", "ufccards", "ufcfighters", "gameleaders",
                                       "msg",      "msgurl",   "msgevery", "autoupd",     "beta",
                                       "lists",    "list",     "sport",    "hook",       "pregame",  "remote1",  "remote2",  "remote3",  "remote4",
-                                      "fxlists",  "big",      "serpentine"};
+                                      "fxlists",  "big",      "serpentine",
+#if LEAGUE_NASCAR()
+                                      "nascardriver",
+#endif
+                                     };
   for (const char *k : kKeys) {
     if (strcmp(k, "favs") == 0) {
       // An empty slot is "", kept so the teams after it keep their buttons;
