@@ -524,6 +524,56 @@ static void test_line_words() {
   CHECK(draw(hit).mostly(0, 0, 0, 27, 15) > 200);
 }
 
+// The narrow row of Hot seat on 128x64 is 48 wide with its scores up to 31.
+// Drawn on a wider screen, nothing of it is past its edge, and the word in the
+// last columns leaves the scores as they are.
+static void test_narrow_row_words() {
+  const auto draw = [](TileState state, const char *when, const char *clock, int poss) {
+    Spot g = spot(1, 0xC00000, 0x0000C0);
+    g.state = state;
+    g.poss = (int8_t) poss;
+    g.side[0].score = 108, g.side[1].score = 28;
+    snprintf(g.when, sizeof(g.when), "%s", when);
+    snprintf(g.clock, sizeof(g.clock), "%s", clock);
+    Screen scr(80, 21);
+    GamesCanvas c = scr.canvas();
+    c.fill(0, 0, c.w, c.h, 0);
+    espn::detail::games_row_narrow(c, g, 0);
+    return scr;
+  };
+  const auto lit = [](const Screen &a, int x0, int x1) {
+    int n = 0;
+    for (int y = 0; y < a.h; y++)
+      for (int x = x0; x < x1; x++)
+        n += a.at(x, y) != 0 ? 1 : 0;
+    return n;
+  };
+  struct {
+    TileState state;
+    const char *when, *clock;
+  } const words[] = {
+      {TileState::FINAL, "", "FINAL"},  {TileState::FINAL, "OT", "FINAL"}, {TileState::FINAL, "", "PPD"},
+      {TileState::FINAL, "", "CANC"},   {TileState::FINAL, "", "SUSP"},    {TileState::FINAL, "", "CANCELED"},
+      {TileState::FINAL, "", "FORF"},   {TileState::LIVE, "Q4", "2:07"},   {TileState::LIVE, "4OT", "2:07"},
+      {TileState::LIVE, "BOT", "9TH"},  {TileState::LIVE, "TOP", "10TH"},  {TileState::LIVE, "MID", "5TH"},
+      {TileState::LIVE, "END", "2OT"},  {TileState::LIVE, "1ST", "19:58"}, {TileState::LIVE, "2ND", "8:22"},
+      {TileState::LIVE, "", "HALF"},    {TileState::LIVE, "", "90'+12'"},  {TileState::LIVE, "SET", "5TH"},
+      {TileState::LIVE, "", "DELAYED"},
+  };
+  for (const auto &w : words)
+    for (int poss = w.state == TileState::LIVE ? 0 : -1; poss < (w.state == TileState::LIVE ? 2 : 0); poss++) {
+      const Screen a = draw(w.state, w.when, w.clock, poss), bare = draw(w.state, "", "", poss);
+      bool scores = true;
+      for (int y = 0; y < a.h; y++)
+        for (int x = 0; x < 32; x++)
+          scores = scores && a.at(x, y) == bare.at(x, y);
+      const bool ok = lit(a, 48, 80) == 0 && scores && lit(a, 32, 48) > lit(bare, 32, 48);
+      CHECK(ok);
+      if (!ok)
+        printf("  \"%s\" \"%s\": %d past the edge, scores %s\n", w.when, w.clock, lit(a, 48, 80), scores ? "clear" : "covered");
+    }
+}
+
 int main() {
   test_every_board();
   test_bold_digits();
@@ -532,6 +582,7 @@ int main() {
   test_places();
   test_lines();
   test_line_words();
+  test_narrow_row_words();
   test_two_games();
   test_even_places();
   test_grounds();

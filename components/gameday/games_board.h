@@ -219,18 +219,23 @@ inline void games_row_narrow(GamesCanvas &c, const Spot &g, uint32_t t) {
     snprintf(s, sizeof(s), "%d", g.side[i].score);
     games_text_r(c, 31, y + 1, s, games_score_rgb(g, i, t), small, strlen(s) > 2 ? GAMES_PLAIN : GAMES_BOLD);
   }
+  char s[4];  // three letters fit
   if (g.state == TileState::PRE) {
     games_text(c, 34, 1, g.when, kGamesSoft, small);
     games_text(c, 34, g.when[0] != '\0' ? 11 : 6, g.clock, kGamesWhite, small);
   } else if (g.state == TileState::FINAL) {
-    games_text(c, 41, 6, g.clock[0] == 'F' ? "F" : g.clock, kGamesSoft, small, GAMES_BOLD);
+    const bool over = strcmp(g.clock, "FINAL") == 0;
+    snprintf(s, sizeof(s), "%.3s", over ? "F" : g.clock);  // or one that stopped: "PPD", "CAN", "SUS"
+    games_text(c, 41, 6, s, kGamesSoft, small, over ? GAMES_BOLD : GAMES_PLAIN);
   } else {
     const char *word = g.when[0] != '\0' ? g.when : g.clock[0] == 'H' ? "HT" : g.clock;
-    char s[4];
     snprintf(s, sizeof(s), "%.3s", word);
     if (char *mark = strchr(s, '\''))
       *mark = '\0';  // a soccer minute
-    games_text(c, 41, g.poss == 0 ? 11 : 1, s, kGamesSoft, small);
+    // A T is a column wider than the other letters: "BOT" and "4OT" start one
+    // further left, or it runs off the row.
+    const bool wide_end = strlen(s) == 3 && s[2] == 'T';
+    games_text(c, wide_end ? 40 : 41, g.poss == 0 ? 11 : 1, s, kGamesSoft, small);
     if (g.poss >= 0)
       games_arrow(c, 39, g.poss * 10 + 4, 1, 4, g.threat ? kGamesNear : kGamesGold);
   }
