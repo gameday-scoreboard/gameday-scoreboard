@@ -3453,6 +3453,7 @@ test("sync with my TV: the tap, Wrong play?, catching up, a TV ahead, and older 
   const play = (text, ago, more) => ({ kind: "play", text, ago, away: 14, home: 7, clock: "8:42 2nd", down: "", team: "", ...more });
   const pass = play("D.Prescott pass short right to C.Lamb", 22, { down: "1st & 10 at NYG 34" });
   const kick = play("G.Gano 38 yard field goal is GOOD", 84, { kind: "score", home: 10, clock: "9:31 2nd", team: "NYG" });
+  const nothing = "Nothing new came in. Try again after the next play.";
   const sync = { tap: 0, at: 0, away: "DAL", home: "NYG", scores: [] };
   // A result the panel comes to by itself, as the page's next read finds it.
   const panelSays = async (state) => { await reset(request, state); await push(request); };
@@ -3479,6 +3480,7 @@ test("sync with my TV: the tap, Wrong play?, catching up, a TV ahead, and older 
   // Synced: the play it went by, the wait, and a way to say it was another.
   await go.click();
   await expectSet(request, { tv_sync: "1" });
+  await expect(card.locator("#tvNoteText")).toHaveText(nothing);  // the mock's answer with no live game
   await panelSays({ tv_delay: 22, tv_sync: { ...sync, result: "set", matched: pass, plays: [pass, kick] } });
   await expect(card.locator("#tvNoteText")).toHaveText('Synced to "D.Prescott pass short right to C.Lamb".');
   await expect(card.locator("#tvNoteWait")).toHaveText("Scores wait 22 seconds.");
@@ -3525,9 +3527,16 @@ test("sync with my TV: the tap, Wrong play?, catching up, a TV ahead, and older 
   await expect(go).toBeVisible();
   await expect(card.locator("#tvNote")).toBeHidden();
   await panelSays({ tv_sync: { ...sync, result: "none" } });
-  await expect(card.locator("#tvNoteText")).toHaveText("Nothing new came in. Try again after the next play.");
-  // The same from Home Assistant's button isn't this page's to answer.
+  await expect(card.locator("#tvNoteText")).toHaveText(nothing);
+  // Two quick taps here are both this page's.
+  await go.click();
+  await expectSet(request, { tv_sync: "1" });
   await panelSays({ tv_sync: { ...sync, tap: 1766000000, result: "none" } });
+  await panelSays({ tv_sync: { ...sync, tap: 1766000001, result: "none" } });
+  await expect(card.locator("#tvNoteText")).toHaveText(nothing);
+  // The same from Home Assistant's button later on isn't this page's to answer.
+  await page.evaluate(() => { const now = Date.now; Date.now = () => now() + 10000; });
+  await panelSays({ tv_sync: { ...sync, tap: 1766000100, result: "none" } });
   await expect(card.locator("#tvNote")).toBeHidden();
   // A page opened later doesn't bring that up again.
   await page.reload();

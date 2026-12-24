@@ -1958,7 +1958,8 @@ const homeColleges = (state) => {
     }
     if ($("#tvCard").hidden) return;
     if (sync.tap && sync.tap !== tvTap) {
-      if (!tvSent) tvTapped = 0;  // Home Assistant's button, or another page
+      // Home Assistant's button, or another page. Not the second of two quick taps here.
+      if (!tvSent && Date.now() - tvTapped > 5000) tvTapped = 0;
       tvSent = false;
       tvTap = sync.tap;
     }
