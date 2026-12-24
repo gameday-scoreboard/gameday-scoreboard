@@ -13548,9 +13548,9 @@ static void test_score_log() {
   st.update(log_read(0, 0, 1, "7:00"), 200000 + kScoreBackHoldMs);
   st.update(log_read(3, 0, 1, "6:00", "Field Goal Good", 3, 6, "B. Aubrey", 40), 300000);
   l = st.lines("401");
-  CHECK_EQ(l.size(), (size_t) 2);
-  if (l.size() == 2)
-    CHECK_EQ(l[1], std::string("Q1 6:00 Aubrey 40 yd FG, DAL 3-0"));
+  CHECK_EQ(l.size(), (size_t) 1);  // the touchdown was taken off for good
+  if (l.size() == 1)
+    CHECK_EQ(l[0], std::string("Q1 6:00 Aubrey 40 yd FG, DAL 3-0"));
   // Held across the millis() wrap too.
   ScoreLog wrap;
   wrap.update(log_read(0, 0, 1, "15:00"), 0xFFFFFFFFu - 5000);
@@ -13559,6 +13559,62 @@ static void test_score_log() {
   wrap.update(log_read(0, 0, 1, "15:00"), 10000);
   wrap.update(log_read(7, 0, 1, "9:50"), 11000);
   CHECK_EQ(wrap.lines("401").size(), (size_t) 1);
+
+  // A touchdown overturned after 30 s, then a field goal 40 s later, inside
+  // the 90 s: once they're up, the field goal is there and the touchdown
+  // isn't. The other side's scores stay, the one that came in between too.
+  ScoreLog ov;
+  ov.update(log_read(20, 10, 4, "11:00"), 0);
+  ov.update(log_read(20, 16, 4, "10:00", "Passing Touchdown", 6, 21, "J. Hurts", 12), 1000);
+  ov.update(log_read(20, 17, 4, "10:00", "Extra Point Good", 1, 21), 5000);
+  ov.update(log_read(26, 17, 4, "8:50", "Rushing Touchdown", 6, 6, "J. Williams", 1), 10000);
+  ov.update(log_read(20, 17, 4, "8:50"), 40000);
+  ov.update(log_read(23, 17, 4, "8:10", "Field Goal Good", 3, 6, "B. Aubrey", 22), 80000);
+  CHECK_EQ(ov.lines("401").size(), (size_t) 2);  // still held: it could be an old copy
+  ov.update(log_read(23, 17, 4, "8:10", "Field Goal Good", 3, 6, "B. Aubrey", 22), 130000);
+  l = ov.lines("401");
+  CHECK_EQ(l.size(), (size_t) 2);
+  if (l.size() == 2) {
+    CHECK_EQ(l[0], std::string("Q4 10:00 Hurts 12 yd pass, PHI 17-20"));
+    CHECK_EQ(l[1], std::string("Q4 8:10 Aubrey 22 yd FG, DAL 23-17"));
+  }
+  // The field goal in the same read that takes the touchdown off, read from
+  // the other side
+  ScoreLog sides;
+  sides.update(log_read(20, 17, 4, "9:54"), 0);
+  sides.update(log_read(26, 17, 4, "8:50", "Rushing Touchdown", 6, 6, "J. Williams", 1), 10000);
+  GameSnapshot from_phi = log_read(17, 23, 4, "8:10", "Field Goal Good", 3, 6, "B. Aubrey", 22);
+  std::swap(from_phi.team_abbr, from_phi.opp_abbr);
+  std::swap(from_phi.team_id, from_phi.opp_id);
+  sides.update(from_phi, 70000);
+  sides.update(from_phi, 70000 + kScoreBackHoldMs);
+  l = sides.lines("401");
+  CHECK_EQ(l.size(), (size_t) 1);
+  if (l.size() == 1)
+    CHECK_EQ(l[0], std::string("Q4 8:10 Aubrey 22 yd FG, DAL 23-17"));
+  // Only the two-point try taken off: the touchdown stays, worth 6
+  ScoreLog tr;
+  tr.update(log_read(0, 7, 2, "5:00"), 0);
+  tr.update(log_read(6, 7, 2, "4:10", "Rushing Touchdown", 6, 6, "J. Williams", 3), 10000);
+  tr.update(log_read(8, 7, 2, "4:10", "Two Point Rush", 2, 6), 20000);
+  tr.update(log_read(6, 7, 2, "4:10"), 40000);
+  tr.update(log_read(6, 7, 2, "4:02"), 40000 + kScoreBackHoldMs);
+  l = tr.lines("401");
+  CHECK_EQ(l.size(), (size_t) 1);
+  if (l.size() == 1)
+    CHECK_EQ(l[0], std::string("Q2 4:10 Williams 3 yd run, DAL 6-7"));
+  // A goal ruled out leaves no line
+  ScoreLog go;
+  GameSnapshot ice = log_read(1, 1, 3, "9:00");
+  ice.sport = Sport::HOCKEY;
+  go.update(ice, 0);
+  ice.team_score = 2;
+  go.update(ice, 10000);
+  CHECK_EQ(go.lines("401").size(), (size_t) 1);
+  ice.team_score = 1;
+  go.update(ice, 60000);
+  go.update(ice, 60000 + kScoreBackHoldMs);
+  CHECK(go.lines("401").empty());
 
   // A missed extra point: once the clock has moved on, a safety the reads
   // missed is a line of its own. A try a read missed still finishes its
@@ -13577,6 +13633,42 @@ static void test_score_log() {
     CHECK_EQ(l[0], std::string("Q1 7:12 Williams 1 yd run, DAL 6-0"));
     CHECK_EQ(l[1], std::string("Q2 12:00 DAL safety, DAL 8-0"));
     CHECK_EQ(l[2], std::string("Q3 5:00 Smith 12 yd pass, DAL 15-0"));
+  }
+
+  // College football from the third overtime (period 7) on: each side gets
+  // one two-point play a period, so two points there are never a safety,
+  // whether the read has the play or missed it.
+  ScoreLog ot;
+  ot.update(log_read(34, 34, 6, "0:00"));
+  ot.update(log_read(34, 34, 7, "0:00"));
+  ot.update(log_read(36, 34, 7, "0:00", "Two Point Rush", 2, 6, "", 0, "QB run for two-point conversion"));
+  ot.update(log_read(36, 36, 7, "0:00", "Timeout", 0, 6));
+  ot.update(log_read(38, 36, 8, "0:00", "Two Point Pass", 2, 6));
+  l = ot.lines("401");
+  CHECK_EQ(l.size(), (size_t) 3);
+  if (l.size() == 3) {
+    CHECK_EQ(l[0], std::string("3OT DAL 2-pt play, DAL 36-34"));
+    CHECK_EQ(l[1], std::string("3OT PHI 2-pt play, PHI 36-36"));
+    CHECK_EQ(l[2], std::string("4OT DAL 2-pt play, DAL 38-36"));
+  }
+
+  // A blocked extra point run back for two by the other side, and a safety
+  // whose play has another type but says so in its text. The missed one
+  // above ("Q2 12:00 DAL safety") stays a safety too.
+  ScoreLog rb;
+  rb.update(log_read(17, 20, 4, "9:54"));
+  rb.update(log_read(17, 26, 4, "9:30", "Rushing Touchdown", 6, 21, "J. Hurts", 1));
+  rb.update(log_read(19, 26, 4, "9:30", "Defensive 2pt Conversion", 2, 6, "D. Bland", 98,
+                     "D.Bland recovered the blocked kick. DEFENSIVE TWO-POINT ATTEMPT. ATTEMPT SUCCEEDS."));
+  rb.update(log_read(21, 26, 4, "5:00", "Sack", 2, 6, "M. Parsons", 0,
+                     "J.Hurts sacked in End Zone for -7 yards (M.Parsons), SAFETY."));
+  rb.update(log_read(23, 26, 4, "2:00", "Safety", 2, 6));
+  l = rb.lines("401");
+  CHECK_EQ(l.size(), (size_t) 4);
+  if (l.size() == 4) {
+    CHECK_EQ(l[1], std::string("Q4 9:30 DAL 2-pt play, DAL 19-26"));
+    CHECK_EQ(l[2], std::string("Q4 5:00 DAL safety, DAL 21-26"));
+    CHECK_EQ(l[3], std::string("Q4 2:00 Safety, DAL 23-26"));
   }
 
   // The ticker: headline and log after the first part

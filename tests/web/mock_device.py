@@ -149,7 +149,7 @@ TEAM_RE = re.compile(r'\{League::(\w+),\s*(\d+),\s*"([^"]*)",\s*"([^"]*)",\s*(\d
 TZ_RE = re.compile(r'\{"([^"]+)",\s*"([^"]+)",\s*"([^"]+)"\}')
 # kLeagues order, which is the order the firmware lists live leagues in.
 sys.path.insert(0, str(REPO / "components" / "gameday"))
-from leagues_table import leagues, switches  # noqa: E402
+from leagues_table import leagues, switches, without_off  # noqa: E402
 
 LEAGUES = [row["key"] for row in leagues()]
 # teams.h holds the leagues that are off too.
@@ -177,12 +177,13 @@ TZ_ROWS = TZ_RE.findall(TZ_TEXT)
 TZS = [name for name, _posix, _iana in TZ_ROWS]
 
 # /gameday/set's keys in the order the firmware applies them, and its limits.
-SET_H = (REPO / "components/gameday/set_request.h").read_text(encoding="utf-8")
+SET_H = without_off((REPO / "components/gameday/set_request.h").read_text(encoding="utf-8"))
 # The F1 page's scenes in the panel's order (racing_settings.h), and the
 # drivers of the recorded Qatar race (tests/fixtures/f1) its state lists.
 F1_SCENES = ("track", "ribbon", "battle", "driver")
 # golf_settings.h kGolfSceneKeys, in the panel's order
 GOLF_SCENES = ("board", "golfer", "course", "holecam")
+LIVE_SPORTS = ("f1", "golf", "ufc") + (("nascar",) if switches()["NASCAR"] else ())
 F1_DRIVERS = ("ANT", "RUS", "PIA", "NOR", "VER", "LEC", "HAM", "ALO")
 SET_KEYS = tuple(re.findall(r'"(\w+)"', re.search(r"kSetKeys\[\] = \{(.*?)\};", SET_H, re.S).group(1)))
 # celebnow's refusals (celeb_now.h celeb_now_words), by their "why".
@@ -260,7 +261,7 @@ CARDS = [(m[1], m[2], m[3] == "true", m[4]) for m in re.finditer(
 OWN_SWITCH_CARDS = {"countdown": "countdown", "top25": "top25", "news": "news", "gameleaders": "gameleaders",
                     "weather": "wxon"}
 # The settings backup's key types and export order (settings_doc.h).
-SETTINGS_H = (REPO / "components/gameday/settings_doc.h").read_text(encoding="utf-8")
+SETTINGS_H = without_off((REPO / "components/gameday/settings_doc.h").read_text(encoding="utf-8"))
 
 
 def _settings_list(name):
@@ -295,6 +296,15 @@ def athlete_abbr(name):
 
 
 UFC_CARDS = ("main", "maincard", "all", "off")  # ufc_settings.h kUfcCardsKeys
+
+
+def nascar_driver(v):
+    """racing_board.h board_driver_from(): an id and a name, "" for none. None for anything else."""
+    m = re.fullmatch(r"([0-9]{1,10}):(.*)", v)
+    name = message_clean(re.sub("[,;]", "", m[2]), 23, False) if m else ""
+    if v and (not name or not 0 < int(m[1]) < 2 ** 32):
+        return None
+    return f"{int(m[1])}:{name}" if v else ""
 
 
 def ufc_fighters(v):
@@ -1645,9 +1655,9 @@ def apply_set(kv):
             STATE["live_auto"] = not keys
             LIVE_LIST[0] = keys
         elif k == "livesp":
-            # live_sports.h: f1, golf and ufc in the chips' order, the rest skipped
+            # live_sports.h: the sports in the chips' order, the rest skipped
             words = [w.strip() for w in v.split(",")]
-            STATE["livesp"] = ",".join(sp for sp in ("f1", "golf", "ufc") if sp in words)
+            STATE["livesp"] = ",".join(sp for sp in LIVE_SPORTS if sp in words)
         elif k == "games":
             if v in ("1", "2", "4"):
                 STATE["games"] = int(v)
@@ -1759,6 +1769,9 @@ def apply_set(kv):
             # f1_code_ok: two or three letters, lower case read as upper, "" for none
             if re.fullmatch(r"([A-Za-z]{2,3})?", v):
                 STATE["f1driver"] = v.upper()
+        elif k == "nascardriver":
+            if nascar_driver(v) is not None:
+                STATE["nascardriver"] = nascar_driver(v)
         elif k == "nick":
             # utf8_only(): parse_qs turns bytes that aren't UTF-8 into U+FFFD; the firmware drops them.
             STATE["nick"] = message_clean(v.replace("\ufffd", ""), LIMITS["kNickMax"], False)
@@ -2351,7 +2364,8 @@ def selftest():
                 for t in favs if t and athlete_league(t["l"]) and t.get("name")}
 
     bad = 0
-    for case in fx["cases"]:
+    cases = [c for c in fx["cases"] if switches().get(c.get("if"), True)]
+    for case in cases:
         start = {**fx["base"], **case.get("start", {})}
         names = start.pop("favnames", {})
         solo = start.pop("favbtn", [])
@@ -2405,7 +2419,7 @@ def selftest():
                 bad += 1
                 print(f"FAIL {case['name']}: {key} is {json.dumps(have)}, expected {json.dumps(want)}")
     reset_state({})
-    print(f"{len(fx['cases'])} set cases, {bad} failures")
+    print(f"{len(cases)} set cases, {bad} failures")
 
     # The export of the API fixture's state is the API fixture's backup, as in
     # tests/test_settings.cpp, and the backup comes back with nothing left out.
