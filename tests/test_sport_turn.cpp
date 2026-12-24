@@ -11,9 +11,11 @@
 #include <cstdio>
 #include <cstring>
 
+#include "golf_page.h"
 #include "message.h"
 #include "picture.h"
 #include "sport_turn.h"
+#include "ufc_moment.h"
 
 using namespace espn;
 
@@ -254,6 +256,176 @@ static void test_step() {
   }
 }
 
+// The panel's own loop for the tests below: the turn is looked at twice a
+// second, a page draws ten times a second. Switch every is a minute.
+constexpr uint32_t kTick = 500, kFrame = 100, kEvery = 60000;
+
+// A team's win, read during the board's turn with a followed golfer's round
+// on. The final ends the turns with the game, so the round is due the screen
+// at once; "DAL WINS!" has it for its 10 seconds first.
+static void test_win_keeps_board() {
+  const uint32_t final_ms = 25000, win_ms = 10000;
+  SportTurn t;
+  uint32_t up_ms = 0;
+  for (uint32_t now = 0; now <= 60000 && up_ms == 0; now += kTick) {
+    const bool splash = now >= final_ms && now - final_ms < win_ms;
+    if (sport_step(t, SportUp::GOLF, now < final_ms, now, kEvery, splash))
+      up_ms = now;
+  }
+  CHECK(t.up == SportUp::GOLF);
+  CHECK(up_ms == 35000);
+
+  // A touchdown 5 seconds before the board's turn ends, 5 seconds long: the
+  // round goes up as it ends, and still gets its whole minute
+  SportTurn td;
+  up_ms = 0;
+  uint32_t down_ms = 0;
+  for (uint32_t now = 0; now <= 180000 && down_ms == 0; now += kTick) {
+    const bool splash = now >= 57000 && now - 57000 < 5000;
+    if (sport_step(td, SportUp::GOLF, true, now, kEvery, splash))
+      (td.up == SportUp::GOLF ? up_ms : down_ms) = now;
+  }
+  CHECK(up_ms == 62000);
+  CHECK(down_ms == 122000);
+
+  // With nothing playing the switch is on time, and the wait is over: the
+  // next one gets its own 15 seconds
+  SportTurn cap;
+  CHECK(!sport_step(cap, SportUp::GOLF, true, 60000, kEvery, true));
+  CHECK(!sport_step(cap, SportUp::GOLF, true, 74500, kEvery, true));
+  CHECK(sport_step(cap, SportUp::GOLF, true, 75000, kEvery, true));  // never longer
+  CHECK(cap.up == SportUp::GOLF && cap.since_ms == 75000);
+  CHECK(!sport_step(cap, SportUp::GOLF, true, 135000, kEvery, true));
+  CHECK(!sport_step(cap, SportUp::GOLF, true, 149500, kEvery, true));
+  CHECK(sport_step(cap, SportUp::GOLF, true, 150000, kEvery, true));
+  CHECK(cap.up == SportUp::NONE);
+
+  // The switch stops being due while it waits (the game ends, so the round
+  // keeps the screen): a later one starts its own wait
+  SportTurn off;
+  off.up = SportUp::GOLF;
+  CHECK(!sport_step(off, SportUp::GOLF, true, 60000, kEvery, true));
+  CHECK(!sport_step(off, SportUp::GOLF, false, 61000, kEvery, true));
+  CHECK(!sport_step(off, SportUp::NONE, false, 90000, kEvery, true));
+  CHECK(sport_step(off, SportUp::NONE, false, 105000, kEvery, true));
+
+  // The wait runs over the wrap of millis()
+  SportTurn wrap;
+  wrap.since_ms = 0xFFFFFFFFu - 64999;
+  CHECK(!sport_step(wrap, SportUp::GOLF, true, 0xFFFFFFFFu - 4999, kEvery, true));
+  CHECK(!sport_step(wrap, SportUp::GOLF, true, 9999, kEvery, true));
+  CHECK(sport_step(wrap, SportUp::GOLF, true, 10000, kEvery, true));
+}
+
+// A golf film that starts 4 seconds before Golf's turn ends plays to its end,
+// and one found by the read that says the round is over plays too.
+static void test_film_ends_turn() {
+  for (const bool round_over : {false, true}) {
+    SportTurn t;
+    t.up = SportUp::GOLF;
+    GolfPageState ps;
+    GolfPageIn in;
+    in.moments = true;
+    GolfFilmCue q;
+    q.film = ::golf::Film::kEagle;
+    q.dur = 9;
+    q.at_ms = 56000;
+    uint32_t down_ms = 0, played = 0;
+    for (uint32_t now = kFrame; now <= 90000 && down_ms == 0; now += kFrame) {
+      if (now == q.at_ms)
+        golf_film_push(ps, q);
+      const bool over = round_over && now >= q.at_ms;
+      if (now % kTick == 0 &&
+          sport_step(t, over ? SportUp::NONE : SportUp::GOLF, true, now, kEvery, golf_film_on(ps, now)))
+        down_ms = now;
+      in.now_ms = now;
+      if (down_ms == 0 && espn::detail::golf_film_direct(ps, in))
+        played += kFrame;
+    }
+    CHECK(played == 9000);
+    CHECK(down_ms == 65000);
+  }
+}
+
+// The chequered flag read in F1's last seconds: the podium has its 14
+static void test_podium_ends_turn() {
+  SportTurn t;
+  t.up = SportUp::F1;
+  F1Director d;
+  F1Race r;
+  F1Moment m;
+  m.kind = F1MomentKind::FINISH;
+  m.at_ms = 58000;
+  uint32_t down_ms = 0, played = 0;
+  for (uint32_t now = 250; now <= 90000 && down_ms == 0; now += 250) {
+    if (now == m.at_ms)
+      f1_push_moment(r, m);
+    if (now % kTick == 0 && sport_step(t, SportUp::F1, true, now, kEvery, f1_moment_on(d, r, true, now)))
+      down_ms = now;
+    if (down_ms == 0) {
+      f1_direct(d, r, 0, true, -1, now);
+      played += d.playing.kind == F1MomentKind::FINISH ? 250 : 0;
+    }
+  }
+  CHECK(played == 14000);
+  CHECK(down_ms == 72000);
+  // Moments off: one still in the queue holds nothing up
+  F1Race off;
+  f1_push_moment(off, m);
+  CHECK(!f1_moment_on(F1Director{}, off, false, 58000));
+}
+
+// A followed fighter's knockout read during a team's turn, as the panel runs
+// it: the UFC page draws only in its own turn. The result waits for that turn,
+// however long Switch every is, and plays whole; the knockdown before it waits
+// up to two minutes.
+static void test_result_waits_for_page() {
+  UfcFollow f;
+  memset(&f, 0, sizeof f);
+  f.fighter[0].id = 21;
+  for (const uint32_t every : {60000u, 300000u, 1800000u}) {
+    UfcCard c = ufc_card(UfcState::LIVE, 21);
+    c.n = 3;  // one still to come, so this one is held 3 minutes
+    c.bout[2].id = 503;
+    SportTurn t;  // the board's turn began at 0
+    UfcSplash s;
+    UfcResult r;
+    r.bout = 502;
+    r.method = UfcMethod::KO;
+    uint32_t held = 0, held_ms = 0, up_ms = 0, seen = 0, hidden = 0, down_ms = 0;
+    const uint32_t ko_ms = 20000;
+    for (uint32_t now = 0; now <= 2 * every + 60000 && down_ms == 0; now += kFrame) {
+      if (now == ko_ms) {
+        c.bout[1].state = UfcState::FINAL;
+        c.bout[1].red.winner = true;
+        held = 502;
+        held_ms = now;
+        CHECK(ufc_splash_due(s, c.bout[1], r));
+        s.bout = 502;
+        s.method = r.method;
+        s.winner = 21;
+        s.waiting = true;
+      }
+      const uint32_t h = ufc_still_held(c, held, held_ms, s, now) ? held : 0;
+      const SportUp want = sport_want(t.up, false, false, ufc_on_for(c, f, h));
+      const bool busy = t.up == SportUp::UFC && h == 502 && ufc_splash_on(s, 502, now);
+      if (now % kTick == 0 && sport_step(t, want, true, now, every, busy))
+        (t.up == SportUp::UFC ? up_ms : down_ms) = now;
+      const bool due = s.bout == 502;
+      if (t.up == SportUp::UFC && h == 502)
+        ufc_splash_seen(s, now);
+      if (due && !s.waiting && now - s.start_ms < ufc_splash_ms(s))
+        (t.up == SportUp::UFC ? seen : hidden) += kFrame;
+    }
+    CHECK(up_ms == every);
+    CHECK(seen == 10000);  // the word 2 s, the winner 8
+    CHECK(hidden == 0);
+    // Then the page goes: at its turn's end, or once the result has played
+    // when that came after the bout's three minutes were up
+    CHECK(down_ms == (every == 60000 ? 2 * every : every + 10000));
+  }
+}
+
 static void test_reshow() {
   // Scoreboard picked again while F1 is up: the board's page is on the
   // screen, so F1's page goes back up
@@ -274,6 +446,23 @@ static void test_reshow() {
   CHECK(sport_step(t, SportUp::F1, false, 1000, 300000));
   CHECK(!sport_step(t, SportUp::F1, false, 1500, 300000));
   CHECK(sport_reshow(t.up, true, true));
+}
+
+static void test_board_page_up() {
+  CHECK(board_page_up(Showing::BOARD, SportUp::NONE));
+  // Showing stays on Scoreboard with these up in the board's place
+  for (SportUp up : {SportUp::F1, SportUp::GOLF, SportUp::UFC, SportUp::GAMES})
+    CHECK(!board_page_up(Showing::BOARD, up));
+  CHECK(!board_page_up(Showing::PICKED, SportUp::NONE));
+  CHECK(!board_page_up(Showing::AUTO, SportUp::NONE));
+  // Through a turn: the board's, Golf's, the board's again
+  SportTurn t;
+  CHECK(!sport_step(t, SportUp::GOLF, true, 59999, 60000));
+  CHECK(board_page_up(Showing::BOARD, t.up));
+  CHECK(sport_step(t, SportUp::GOLF, true, 60000, 60000));
+  CHECK(!board_page_up(Showing::BOARD, t.up));
+  CHECK(sport_step(t, SportUp::GOLF, true, 120000, 60000));
+  CHECK(board_page_up(Showing::BOARD, t.up));
 }
 
 static void test_golf_gate() {
@@ -488,8 +677,13 @@ int main() {
   test_by_chips();
   test_want();
   test_step();
+  test_win_keeps_board();
+  test_film_ends_turn();
+  test_podium_ends_turn();
+  test_result_waits_for_page();
   test_reads();
   test_reshow();
+  test_board_page_up();
   test_golf_gate();
   test_card_turns();
   test_cards_wait();

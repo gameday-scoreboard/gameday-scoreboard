@@ -134,6 +134,10 @@ uint8_t GamedayComponent::golf_fav_slots_() const {
   return p.turn.up == ::espn::SportUp::NONE && p.games.page ? ::espn::SportUp::GAMES : p.turn.up;
 }
 
+bool GamedayComponent::board_page_up_() const {
+  return ::espn::board_page_up(this->showing_, this->sport_page_());
+}
+
 void GamedayComponent::sport_put_(::espn::SportUp was) {
   const ::espn::SportUp up = this->sport_page_();
   if (up == was)
@@ -149,6 +153,24 @@ void GamedayComponent::sport_put_(::espn::SportUp was) {
     this->sport_.show((uint8_t) up);
 }
 
+// Whether the page on the screen is in the middle of a celebration, a film or
+// a result, which a switch waits for (sport_step). With two or four games up a
+// celebration plays under them, unseen, so nothing waits for it.
+bool GamedayComponent::sport_busy_(uint32_t now) const {
+  switch (this->sport_page_()) {
+    case ::espn::SportUp::NONE:
+      return this->walk_off_win_ms_ != 0 || (this->splash_ms_ != 0 && now - this->splash_ms_ < this->splash_play_ms_);
+    case ::espn::SportUp::F1:
+      return ::espn::f1_moment_on(this->f1_data_.dir, this->f1_data_.race, this->f1_data_.prefs.moments != 0, now);
+    case ::espn::SportUp::GOLF:
+      return ::espn::golf_film_on(this->golf_page_.ps, now);
+    case ::espn::SportUp::UFC:
+      return this->ufc_busy_(now);
+    default:
+      return false;
+  }
+}
+
 // Twice a second: which of the three is on for the owner, and whose turn it
 // is against a live game of theirs (Switch every). A change puts the page up
 // or the board's page back, unless Showing has another page on the screen.
@@ -159,7 +181,8 @@ void GamedayComponent::sport_tick_() {
     return;
   p.tick_ms = now;
   ::espn::SportUp want = ::espn::SportUp::NONE;
-  if (this->sport_board_()) {
+  const bool board = this->sport_board_();
+  if (board) {
     const int64_t t = (int64_t) this->time_->timestamp_now();
     const bool live = this->sport_live_();
     const bool f1 = ::espn::f1_on_for(this->f1_data_.week, t, this->f1_follows_());
@@ -181,7 +204,9 @@ void GamedayComponent::sport_tick_() {
   // no team picked and no playlist the board follows anyone's game, so the
   // followed driver, golfer or fighter keeps the screen.
   const bool game = this->board_live_() && (!this->no_team_default() || this->sport_list_() != 0);
-  if (!::espn::sport_step(p.turn, want, game, now, ::espn::sport_turn_ms(this->rotate_s())) && !games) {
+  if (!::espn::sport_step(p.turn, want, game, now, ::espn::sport_turn_ms(this->rotate_s()),
+                          board && this->sport_busy_(now)) &&
+      !games) {
     const bool on_board = this->showing_now_() == ::espn::Showing::BOARD;
     if (p.show != nullptr && p.board_shown != nullptr &&
         ::espn::sport_reshow(was, on_board, on_board && p.board_shown())) {

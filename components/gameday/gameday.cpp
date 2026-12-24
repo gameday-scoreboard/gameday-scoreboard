@@ -7637,6 +7637,7 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
 void GamedayComponent::splash_up_(uint32_t celeb_ms) {
   // The message card makes way at once, and stays away for a while after.
   this->splash_ms_ = millis() == 0 ? 1 : millis();
+  this->splash_play_ms_ = celeb_ms;
   // A long celebration (the win) holds the cards off for its whole run.
   this->splash_hold_ms_ = celeb_ms + 2000 > ::espn::kMsgSplashGapMs ? celeb_ms + 2000 : ::espn::kMsgSplashGapMs;
   if (this->msg_shown_)
@@ -7645,7 +7646,7 @@ void GamedayComponent::splash_up_(uint32_t celeb_ms) {
 
 ::espn::CelebNowBlock GamedayComponent::celeb_now_block_now_() {
   return ::espn::celeb_now_block(this->celebrations(), this->screen_dark(), this->board_live_(),
-                                 this->showing_ == ::espn::Showing::BOARD);
+                                 this->board_page_up_());
 }
 
 // celebnow: the board as it is, with the team's score show over it. The
