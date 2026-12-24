@@ -990,6 +990,12 @@ test.describe("effect playlists: a card that hasn't redrawn acts on what it show
     await page.goto("/#display");
     await expect(card(page).locator(".fxlist")).toHaveCount(fxlists.length);
   };
+  // Party's effect n gets another palette, and the panel has it: a save from
+  // elsewhere sent before that would be overwritten by it.
+  const sunset = async (page, request, n) => {
+    await choose(card(page).getByRole("combobox", { name: "Palette " + n + " in Party" }), "Sunset");
+    await expect.poll(async () => (await deviceState(request)).fxlists[0].fx[n - 1].p).toBe("Sunset");
+  };
   // Saved on another phone; the Home tab's picker isn't held back, so its
   // names say when the page has read it.
   const elsewhere = async (page, request, fxlists, picker) => {
@@ -1000,8 +1006,7 @@ test.describe("effect playlists: a card that hasn't redrawn acts on what it show
 
   test("Move up twice moves an effect up two places", async ({ page, request }) => {
     await open(page, request, [{ n: "Party", shuffle: false, fx: [fx("Matrix"), fx("Drift"), fx("DNA")] }]);
-    await choose(card(page).getByRole("combobox", { name: "Palette 2 in Party" }), "Sunset");
-    await expect.poll(async () => ((await lastFx(request)) || [{ fx: [{}, {}] }])[0].fx[1].p).toBe("Sunset");
+    await sunset(page, request, 2);
     // Move up on the row that shows DNA, wherever the card has it.
     const up = () => card(page).locator(".fxentry").evaluateAll((rows) =>
       rows.find((r) => r.querySelector("select").value === "DNA").querySelector('[title="Move up"]').click());
@@ -1013,7 +1018,7 @@ test.describe("effect playlists: a card that hasn't redrawn acts on what it show
 
   test("Remove takes the effect on that row", async ({ page, request }) => {
     await open(page, request, [{ n: "Party", shuffle: false, fx: [fx("Matrix"), fx("Drift"), fx("DNA")] }]);
-    await choose(card(page).getByRole("combobox", { name: "Palette 2 in Party" }), "Sunset");
+    await sunset(page, request, 2);
     await elsewhere(page, request, "Party=Drift|Sunset|128|128|15," + text("DNA") + ";New=", ["Party", "New"]);
     await expect(card(page).getByRole("combobox", { name: "Effect 3 in Party" })).toHaveValue("DNA");
     await tapHeld(card(page), "Remove effect 2 in Party");
@@ -1022,7 +1027,7 @@ test.describe("effect playlists: a card that hasn't redrawn acts on what it show
 
   test("an effect changed on another phone is left alone, and the card shows it", async ({ page, request }) => {
     await open(page, request, [{ n: "Party", shuffle: false, fx: [fx("Matrix"), fx("Drift")] }]);
-    await choose(card(page).getByRole("combobox", { name: "Palette 1 in Party" }), "Sunset");
+    await sunset(page, request, 1);
     await elsewhere(page, request, "Party=" + text("Matrix", "Fireworks") + ";New=", ["Party", "New"]);
     await tapHeld(card(page), "Remove effect 2 in Party");
     await expect(page.locator("#toast")).toHaveText("That effect was changed somewhere else. Try again.");
