@@ -41,7 +41,7 @@ struct Spot {
   TileState state{TileState::LIVE};
   SpotSide side[2];   // away, home
   char when[6]{};     // "Q4", "TOP", "SUN", "END"
-  char clock[9]{};    // "2:07", "5TH", "7:20", "HALF"
+  char clock[9]{};    // "2:07", "5TH", "7:20", "HALF", "SUSP"
   char note[8]{};     // "3&7", "3&GOAL", "2 OUT"
   int8_t poss{-1};    // the side with the ball or at bat
   int8_t ball{-1};    // football: yards from the left side's goal line
@@ -104,7 +104,9 @@ inline void spot_live_words(Spot &t, const GameSnapshot &g) {
 inline void spot_final_words(Spot &t, const GameSnapshot &g) {
   const char *d = g.short_detail.c_str();
   if (!g.completed && strncmp(d, "Final", 5) != 0 && d[0] != '\0') {
-    spot_upper(t.clock, sizeof(t.clock), strncmp(d, "Postponed", 9) == 0 ? "PPD" : d);
+    // The whole word is wider than the room between two scores: "PPD", and
+    // four letters of the rest, "CANC", "SUSP".
+    spot_upper(t.clock, sizeof(t.clock), strncmp(d, "Postponed", 9) == 0 ? "PPD" : std::string(d, strnlen(d, 4)).c_str());
     return;
   }
   snprintf(t.clock, sizeof(t.clock), "FINAL");

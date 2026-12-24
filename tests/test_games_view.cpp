@@ -201,6 +201,21 @@ static void test_scored() {
   CHECK(strcmp(spot_score_word(Sport::BASKETBALL, 3), "") == 0);
 }
 
+// A game that stopped has a word that fits between two scores.
+static void test_stopped_words() {
+  const struct tm now = at(12, 22, 2, 12, 0);
+  const char *const words[][2] = {{"Postponed", "PPD"}, {"Canceled", "CANC"}, {"Suspended", "SUSP"},
+                                  {"Abandoned", "ABAN"}, {"Forfeit", "FORF"}, {"Final", "FINAL"}};
+  for (const auto &w : words) {
+    GameSnapshot g;
+    g.state = GameState::POST;
+    g.event_id = "7";
+    g.short_detail = w[0];
+    const Spot t = spot_from(g, now, now);
+    CHECK(t.state == TileState::FINAL && t.when[0] == '\0' && strcmp(t.clock, w[1]) == 0);
+  }
+}
+
 static void test_event_ids() {
   CHECK(spot_event("401871053") == 401871053u);
   CHECK(spot_event("") == 0 && spot_event("40x") == 0);
@@ -211,6 +226,7 @@ int main() {
   test_field();
   test_start();
   test_scored();
+  test_stopped_words();
   test_event_ids();
   printf("games view: %d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
