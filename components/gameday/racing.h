@@ -56,6 +56,14 @@ namespace espn {
 #define RACING_BOARDS() (LEAGUE_NASCAR() || LEAGUE_INDYCAR())
 inline constexpr bool kRacingBoards = RACING_BOARDS();
 
+// One copy in flash of a helper that every series calls. With F1 alone the
+// compiler picks, as it always has.
+#if RACING_BOARDS()
+#define RACING_SHARED __attribute__((noinline))
+#else
+#define RACING_SHARED
+#endif
+
 // 22 on F1's 2026 grid; the 2026 Daytona 500 listed 45
 constexpr uint8_t kF1Cars = kRacingBoards ? 48 : 24;
 // A driver on the page: F1's three letters, or a surname
@@ -322,7 +330,7 @@ inline F1Kind f1_kind(const char *abbr, const char *text) {
   return F1Kind::OTHER;
 }
 
-inline F1State f1_state(const char *state) {
+RACING_SHARED inline F1State f1_state(const char *state) {
   if (state != nullptr && strcmp(state, "in") == 0)
     return F1State::IN;
   if (state != nullptr && strcmp(state, "post") == 0)
@@ -1163,7 +1171,7 @@ inline int64_t f1_result_s(const F1Weekend &w, [[maybe_unused]] const F1Session 
 // The session the page follows now: one running, else the next to start
 // within kF1LeadS, else one that ended within kF1AfterS (its result). -1 for
 // none: the page shows when the next session is.
-inline int f1_active(const F1Weekend &w, int64_t now) {
+RACING_SHARED inline int f1_active(const F1Weekend &w, int64_t now) {
   if (!w.valid)
     return -1;
   for (uint8_t i = 0; i < w.ns; i++)
@@ -1185,7 +1193,7 @@ inline int f1_active(const F1Weekend &w, int64_t now) {
 }
 
 // The next session still to start in the weekend, -1 for none.
-inline int f1_next_session(const F1Weekend &w, int64_t now) {
+RACING_SHARED inline int f1_next_session(const F1Weekend &w, int64_t now) {
   int best = -1;
   for (uint8_t i = 0; i < w.ns; i++)
     if (w.s[i].state == F1State::PRE && w.s[i].start > now - kF1LeadS && (best < 0 || w.s[i].start < w.s[best].start))
@@ -1255,7 +1263,7 @@ inline uint32_t f1_week_wait(const F1Weekend &w, bool page_up, int64_t read_at, 
 // Whether session s is over and its result read: the weekend and the
 // session's own status both say "post", and a round that could ask for the
 // drivers' statistics has read it.
-inline bool f1_over(const F1Weekend &w, int s, const F1Race &r, uint32_t round_ok_ms) {
+RACING_SHARED inline bool f1_over(const F1Weekend &w, int s, const F1Race &r, uint32_t round_ok_ms) {
   return s >= 0 && s < w.ns && w.s[s].state == F1State::POST && r.comp == w.s[s].comp &&
          r.state == F1State::POST && r.picked && round_ok_ms != 0;
 }

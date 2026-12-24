@@ -1877,6 +1877,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void apply_board_points_(BoardData &d);
   ::espn::F1Screen board_draw_(BoardData &d, ::espn::F1Frame &f);
   void board_state_(const BoardData &d, JsonDocument &doc) const;
+  bool start_board_job_();
 #endif
   uint8_t f1_due_(const F1Data &d);  // the Job's need_f1 for a read due now, 0 for none
   void start_f1_job_(F1Data &d, uint8_t kind);

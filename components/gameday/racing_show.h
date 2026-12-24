@@ -42,17 +42,18 @@ enum class ShowScene : uint8_t { FIELD, SPEEDWAY, CAR };
 // The speedway as drawn: the outline in units of half its length, x to the
 // right and y away, seen from above the grandstand.
 struct ShowTrack {
-  const void *src{nullptr};
-  bool road{false};
-  int x0{0}, y0{0}, w{0}, h{0};
-  int row{0};  // rows of `ground` painted so far
-  uint8_t n{0};  // points, the first again at the end
-  float x[kShowPts + 1]{}, y[kShowPts + 1]{}, cum[kShowPts + 1]{};
-  float cx{0}, cy{0}, sc{1}, tilt{kShowTilt};
-  uint16_t ground[kShowGround]{};
+  const void *src;
+  bool road;
+  int x0, y0, w, h;
+  int row;    // rows of `ground` painted so far
+  uint8_t n;  // points, the first again at the end
+  float x[kShowPts + 1], y[kShowPts + 1], cum[kShowPts + 1];
+  float cx, cy, sc, tilt;
+  uint16_t ground[kShowGround];
 };
 
-// What the scenes keep between frames; big, so it lives in PSRAM.
+// What the scenes keep between frames; big, so it lives in PSRAM. All zero to
+// start with, ShowState(): with no values of its own that is one memset.
 struct ShowState {
   PaintedCar car[kShowPainted];
   ShowTrack track;
@@ -382,7 +383,7 @@ inline void track_fit(ShowTrack &t, const F1Outline &o, bool road, int x0, int y
 // outline, so they are painted a few a frame while another scene plays.
 inline void track_paint(ShowTrack &t, int rows) {
   const float half = t.road ? kRoadHalf : kOvalHalf;
-  auto over = [](float v[3], uint32_t rgb, float k) {
+  auto over = [](float v[3], uint32_t rgb, float k) __attribute__((noinline)) {
     k = k < 0 ? 0 : k > 1 ? 1 : k;
     for (int c = 0; c < 3; c++)
       v[c] += ((float) (rgb >> (16 - 8 * c) & 0xFF) - v[c]) * k;

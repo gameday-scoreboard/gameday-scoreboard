@@ -3451,17 +3451,9 @@ void GamedayComponent::loop() {
     }
   }
 #if RACING_BOARDS()
-  for (BoardData &d : this->boards_.of) {
-    if (!(d.on || this->board_watch_(d)) || !network::is_connected() ||
-        !::espn::sport_read_may_start(paused, side_wait, this->strip_quiet_ms_()) ||
-        (this->gave_up_ms_ != 0 && millis() - this->gave_up_ms_ < RETRY_INTERVAL))
-      continue;
-    const uint8_t board = this->f1_due_(d);
-    if (board != 0) {
-      this->start_f1_job_(d, board);
-      return;
-    }
-  }
+  if (network::is_connected() && ::espn::sport_read_may_start(paused, side_wait, this->strip_quiet_ms_()) &&
+      (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL) && this->start_board_job_())
+    return;
 #endif
   // The UFC page's reads, the same way, and with a fighter followed the
   // card with the page down, so the Scoreboard knows when their bout is on.
@@ -9521,22 +9513,25 @@ void GamedayComponent::run_f1_job_() {
   const ::espn::RacingSeries &series = *j.f1_week.series;
   char url[160];
 #if RACING_BOARDS()
-  if (j.need_f1 == 3) {
-    ::espn::board_points_url(url, sizeof(url), series);
-    j.board_points_ok = one(url, nullptr, [&j](::espn::WxSource &s) {
-      return ::espn::parse_board_points_from(s, j.board_follow, j.board_points);
+  // One lambda for a series' points and either kind of its races: each more is another copy of `one`
+  const bool points = j.need_f1 == 3;
+  if (points || j.need_f1 == 1) {
+    const auto *board = points || !series.gaps ? static_cast<const ::espn::BoardSeries *>(&series) : nullptr;
+    if (points)
+      ::espn::board_points_url(url, sizeof(url), series);
+    else if (board != nullptr)
+      ::espn::board_races_url(url, sizeof(url), *board, j.f1_now);
+    else
+      ::espn::f1_weekend_url(url, sizeof(url), series);
+    const bool ok = one(url, nullptr, [&j, &series, board, points](::espn::WxSource &s) {
+      return points             ? ::espn::parse_board_points_from(s, j.board_follow, j.board_points)
+             : board != nullptr ? ::espn::parse_board_races_from(s, j.f1_now, j.f1_week, *board)
+                                : ::espn::parse_f1_weekend_from(s, j.f1_now, j.f1_week, series);
     });
+    (points ? j.board_points_ok : j.f1_week_ok) = ok;
     return;
   }
-  if (j.need_f1 == 1 && !series.gaps) {
-    const auto &board = static_cast<const ::espn::BoardSeries &>(series);
-    ::espn::board_races_url(url, sizeof(url), board, j.f1_now);
-    j.f1_week_ok = one(url, nullptr, [&j, &board](::espn::WxSource &s) {
-      return ::espn::parse_board_races_from(s, j.f1_now, j.f1_week, board);
-    });
-    return;
-  }
-#endif
+#else
   if (j.need_f1 == 1) {
     ::espn::f1_weekend_url(url, sizeof(url), series);
     j.f1_week_ok = one(url, nullptr, [&j, &series](::espn::WxSource &s) {
@@ -9544,6 +9539,7 @@ void GamedayComponent::run_f1_job_() {
     });
     return;
   }
+#endif
   if (j.f1_comp == 0)
     return;
   const uint32_t start = millis();
@@ -10192,25 +10188,32 @@ static void put_team(JsonObject o, uint8_t league, uint32_t id, const char *name
 // have moved, -1 for not known. drivers: the cars entered, "4480:BUESCHER",
 // for picking the one to follow.
 void GamedayComponent::board_state_(const BoardData &d, JsonDocument &doc) const {
+  // One function each, where every o["key"] = v compiles to code of its own
+  struct Put {
+    __attribute__((noinline)) static void number(JsonObject o, const char *key, int32_t v) {
+      o[JsonString(key, true)] = v;
+    }
+    __attribute__((noinline)) static void flag(JsonObject o, const char *key, bool v) { o[JsonString(key, true)] = v; }
+  };
   char text[40];
   ::espn::board_driver_text(d.driver, text, sizeof(text));
-  doc[d.series().driver] = std::string(text);
+  doc[d.series().driver] = (const char *) text;
   const int s = this->f1_session_(d);
   const bool followed = s >= 0 && d.race.comp == d.week.s[s].comp;
   JsonObject o = doc[d.series().key].to<JsonObject>();
-  o["on"] = d.on;
+  Put::flag(o, "on", d.on);
   o["race"] = d.week.valid ? (const char *) d.week.name : "";
-  o["racing"] = s >= 0;
-  o["lap"] = followed ? d.race.lap : 0;
-  o["cars"] = followed ? d.race.n : 0;
-  o["read_s"] = d.round_ok_ms != 0 ? (int32_t) ((millis() - d.round_ok_ms) / 1000) : -1;
-  o["moved_s"] = followed && d.since_ms != 0 ? (int32_t) ((millis() - d.since_ms) / 1000) : -1;
-  o["over"] = ::espn::f1_over(d.week, s, d.race, d.round_ok_ms);
-  o["fails"] = std::max(d.fail.b.streak, d.week_fail.b.streak);
+  Put::flag(o, "racing", s >= 0);
+  Put::number(o, "lap", followed ? d.race.lap : 0);
+  Put::number(o, "cars", followed ? d.race.n : 0);
+  Put::number(o, "read_s", d.round_ok_ms != 0 ? (int32_t) ((millis() - d.round_ok_ms) / 1000) : -1);
+  Put::number(o, "moved_s", followed && d.since_ms != 0 ? (int32_t) ((millis() - d.since_ms) / 1000) : -1);
+  Put::flag(o, "over", ::espn::f1_over(d.week, s, d.race, d.round_ok_ms));
+  Put::number(o, "fails", std::max(d.fail.b.streak, d.week_fail.b.streak));
   JsonArray drivers = o["drivers"].to<JsonArray>();
   for (uint8_t i = 0; i < d.week.nn; i++) {
     snprintf(text, sizeof(text), "%u:%s", (unsigned) d.week.names[i].id, d.week.names[i].code);
-    drivers.add(std::string(text));
+    drivers.add((const char *) text);
   }
 }
 #endif

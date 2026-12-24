@@ -27,6 +27,7 @@
 #if RACING_BOARDS()
 
 #include <algorithm>
+#include <ctime>
 #include <string>
 
 #include "fav_names.h"
@@ -115,9 +116,14 @@ constexpr int board_at(SportUp up) {
 // The races from half a day ago on: three, so two on one night (the Daytona
 // qualifiers) leave room for the next.
 inline void board_races_url(char *out, size_t n, const BoardSeries &series, int64_t now) {
-  const WxCivil a = wx_civil(now - 12 * 3600), b = wx_civil(now + series.ahead_s);
-  snprintf(out, n, "%sracing/%s/scoreboard?dates=%04lld%02u%02u-%04lld%02u%02u&limit=3", current_site_root(),
-           series.path, a.year, a.month, a.day, b.year, b.month, b.day);
+  char day[2][12];
+  const time_t at[2] = {(time_t) (now - 12 * 3600), (time_t) (now + series.ahead_s)};
+  for (int i = 0; i < 2; i++) {
+    struct tm utc;
+    gmtime_r(&at[i], &utc);
+    strftime(day[i], sizeof(day[i]), "%Y%m%d", &utc);
+  }
+  snprintf(out, n, "%sracing/%s/scoreboard?dates=%s-%s&limit=3", current_site_root(), series.path, day[0], day[1]);
 }
 
 // The standings sit beside the site root, not under it: /apis/v2/ in place
@@ -198,6 +204,57 @@ inline void board_fit(char *out, size_t n, const char *name, int letters, uint32
   snprintf(out, n, "%.*s", letters > 0 ? letters : 0, name);
 }
 
+// ---- Reading ESPN's documents ----------------------------------------------
+
+// Each is one function in flash, where every o["a"]["b"] written out compiles
+// to code of its own.
+
+// What to keep of a document, as JSON: far less of it than the code that builds the same.
+constexpr char kBoardRacesKeep[] =
+    R"({"events":[{"name":true,"competitions":[{"id":true,"date":true,"status":{"type":{"state":true}},"competitors":[{"id":true,"athlete":{"displayName":true}}]}]}]})";
+constexpr char kBoardPointsKeep[] =
+    R"({"children":[{"standings":{"season":true,"entries":[{"athlete":{"id":true,"displayName":true},"stats":[{"name":true,"value":true}]}]}}]})";
+constexpr size_t kBoardKeepMax = 176;
+static_assert(sizeof(kBoardRacesKeep) <= kBoardKeepMax && sizeof(kBoardPointsKeep) <= kBoardKeepMax);
+
+// Read as the lengths of text in espn_parse_impl.h are, so no reader is built for it alone.
+__attribute__((noinline)) inline void board_filter(JsonDocument &filter, const char *keep) {
+  char text[kBoardKeepMax];
+  const size_t n = strlen(keep);
+  memcpy(text, keep, n);
+  deserializeJson(filter, text, n);
+}
+
+// A field's text, or the one inside it; "" for none.
+__attribute__((noinline)) inline const char *board_text(JsonObjectConst o, const char *key, const char *in = nullptr) {
+  JsonVariantConst v = o[key];
+  if (in != nullptr)
+    v = v[in];
+  return v | "";
+}
+
+// A driver's id: beside the name, or in the standings with it.
+__attribute__((noinline)) inline uint32_t board_id(JsonObjectConst driver) {
+  JsonVariantConst id = driver["id"];
+  return detail::f1_id(id.isNull() ? driver["athlete"]["id"] : id);
+}
+
+// A driver's name on the board, with an initial when another of them has the surname.
+__attribute__((noinline)) inline void board_name_of(char *out, size_t n, JsonObjectConst driver, JsonArrayConst all) {
+  const char *full = board_text(driver, "athlete", "displayName");
+  const uint32_t id = board_id(driver);
+  char mine[kRacerMax], other[kRacerMax];
+  board_surname(mine, sizeof(mine), full);
+  bool shared = false;
+  for (JsonObjectConst o : all) {
+    if (shared || board_id(o) == id)
+      continue;
+    board_surname(other, sizeof(other), board_text(o, "athlete", "displayName"));
+    shared = !strcmp(mine, other);
+  }
+  board_name(out, n, full, shared);
+}
+
 // ---- The races -------------------------------------------------------------
 
 // ESPN gives a race whose time isn't set midnight in New York. Midday on that
@@ -213,15 +270,7 @@ inline bool board_no_time(int64_t start) {
 template<typename TInput>
 bool parse_board_races(TInput &input, int64_t now, F1Weekend &out, const BoardSeries &series) {
   JsonDocument filter(detail::json_allocator());
-  JsonObject ev = filter["events"][0].to<JsonObject>();
-  ev["name"] = true;
-  JsonObject c = ev["competitions"][0].to<JsonObject>();
-  c["id"] = true;
-  c["date"] = true;
-  c["status"]["type"]["state"] = true;
-  JsonObject a = c["competitors"][0].to<JsonObject>();
-  a["id"] = true;
-  a["athlete"]["displayName"] = true;
+  board_filter(filter, kBoardRacesKeep);
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                              DeserializationOption::NestingLimit(20));
@@ -236,16 +285,16 @@ bool parse_board_races(TInput &input, int64_t now, F1Weekend &out, const BoardSe
     JsonObjectConst r = e["competitions"][0];
     F1Session &x = w.s[w.ns];
     x.comp = detail::racing_id(r["id"]);
-    x.start = detail::f1_time(r["date"] | (const char *) nullptr);
+    x.start = detail::f1_time(board_text(r, "date"));
     if (x.comp == 0 || x.start == 0)
       continue;
     x.kind = F1Kind::RACE;
-    x.state = f1_state(r["status"]["type"]["state"] | "");
+    x.state = f1_state(board_text(r["status"], "type", "state"));
     if (x.state == F1State::PRE && board_no_time(x.start)) {
       x.day_only = true;
       x.start += 12 * 3600;
     }
-    board_race_name(x.name, sizeof(x.name), e["name"] | "", series);
+    board_race_name(x.name, sizeof(x.name), board_text(e, "name"), series);
     entries[w.ns++] = r["competitors"];
   }
   w.valid = true;
@@ -255,29 +304,19 @@ bool parse_board_races(TInput &input, int64_t now, F1Weekend &out, const BoardSe
     w.event = w.s[first].comp;
     snprintf(w.name, sizeof(w.name), "%s", w.s[first].name);
   }
-  for (int k = 0; k < w.ns; k++) {
-    // The race followed, then the others
-    const int s = first < 0 ? k : k == 0 ? first : k <= first ? k - 1 : k;
-    for (JsonObjectConst d : entries[s]) {
-      const uint32_t id = detail::f1_id(d["id"]);
-      const char *full = d["athlete"]["displayName"] | "";
-      bool known = id == 0 || full[0] == '\0' || w.nn >= kF1Cars;
+  // The race followed, then all of them: a name already in is passed over
+  for (int k = first < 0 ? 0 : -1; k < w.ns; k++) {
+    const JsonArrayConst entered = entries[k < 0 ? first : k];
+    for (JsonObjectConst d : entered) {
+      const uint32_t id = board_id(d);
+      bool known = id == 0 || board_text(d, "athlete", "displayName")[0] == '\0' || w.nn >= kF1Cars;
       for (uint8_t i = 0; i < w.nn && !known; i++)
         known = w.names[i].id == id;
       if (known)
         continue;
-      char mine[kRacerMax], other[kRacerMax];
-      board_surname(mine, sizeof(mine), full);
-      bool shared = false;
-      for (JsonObjectConst o : entries[s]) {
-        if (shared || detail::f1_id(o["id"]) == id)
-          continue;
-        board_surname(other, sizeof(other), o["athlete"]["displayName"] | "");
-        shared = !strcmp(mine, other);
-      }
       F1Name &nm = w.names[w.nn++];
       nm.id = id;
-      board_name(nm.code, sizeof(nm.code), full, shared);
+      board_name_of(nm.code, sizeof(nm.code), d, entered);
     }
   }
   out = w;
@@ -404,31 +443,25 @@ struct BoardPoints {
 // ESPN's standings. False for another document, or one with no one in it.
 template<typename TInput> bool parse_board_points(TInput &input, uint32_t follow, BoardPoints &out) {
   JsonDocument filter(detail::json_allocator());
-  JsonObject st = filter["children"][0]["standings"].to<JsonObject>();
-  st["season"] = true;
-  JsonObject e = st["entries"][0].to<JsonObject>();
-  e["athlete"]["id"] = true;
-  e["athlete"]["displayName"] = true;
-  JsonObject s = e["stats"][0].to<JsonObject>();
-  s["name"] = true;
-  s["value"] = true;
+  board_filter(filter, kBoardPointsKeep);
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                              DeserializationOption::NestingLimit(20));
-  JsonArrayConst all = doc["children"][0]["standings"]["entries"];
+  JsonObjectConst standings = doc["children"][0]["standings"];
+  JsonArrayConst all = standings["entries"];
   if (err || all.size() == 0)
     return false;
   BoardPoints p;
-  p.season = (uint16_t) detail::f1_id(doc["children"][0]["standings"]["season"]);
+  p.season = (uint16_t) detail::f1_id(standings["season"]);
   for (JsonObjectConst x : all) {
-    const uint32_t id = detail::f1_id(x["athlete"]["id"]);
+    const uint32_t id = board_id(x);
     if (id == 0 || p.n > kBoardPoints || (p.n == kBoardPoints && id != follow))
       continue;
     BoardPoint &r = p.row[p.n];
     r = BoardPoint{};
     r.id = id;
     for (JsonObjectConst v : x["stats"].as<JsonArrayConst>()) {
-      const char *name = v["name"] | "";
+      const char *name = board_text(v, "name");
       const int value = (int) (v["value"] | 0.0f);  // ESPN writes 2501.0
       if (!strcmp(name, "championshipPts"))
         r.points = (uint16_t) (value > 0 && value < 65536 ? value : 0);
@@ -437,17 +470,7 @@ template<typename TInput> bool parse_board_points(TInput &input, uint32_t follow
     }
     if (r.rank == 0)
       continue;
-    const char *full = x["athlete"]["displayName"] | "";
-    char mine[kRacerMax], other[kRacerMax];
-    board_surname(mine, sizeof(mine), full);
-    bool shared = false;
-    for (JsonObjectConst o : all) {
-      if (shared || detail::f1_id(o["athlete"]["id"]) == id)
-        continue;
-      board_surname(other, sizeof(other), o["athlete"]["displayName"] | "");
-      shared = !strcmp(mine, other);
-    }
-    board_name(r.name, sizeof(r.name), full, shared);
+    board_name_of(r.name, sizeof(r.name), x, all);
     p.n++;
   }
   if (p.n == 0)

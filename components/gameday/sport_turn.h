@@ -33,7 +33,7 @@ inline uint8_t sport_page_of(SportUp s) {
   return (uint8_t) s;
 }
 
-inline const char *sport_up_word(SportUp s) {
+RACING_SHARED inline const char *sport_up_word(SportUp s) {
   switch (s) {
     case SportUp::F1:
       return "F1";

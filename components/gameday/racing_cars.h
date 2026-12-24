@@ -71,8 +71,8 @@ inline void f1_mix(F1Frame &f, int x, int y, uint32_t rgb, int k) {
 
 // The art's table in one car's colors, and in its number's.
 struct PaintedCar {
-  uint32_t key{0};           // the colors it was painted in, 0 for not yet
-  const CarArt *art{nullptr};  // and whose car
+  uint32_t key;       // the colors it was painted in, 0 for not yet
+  const CarArt *art;  // and whose car
   uint16_t body[kCarEntries], ink[kCarEntries];
 };
 

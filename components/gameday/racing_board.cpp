@@ -82,6 +82,18 @@ const GamedayComponent::BoardData *GamedayComponent::board_on_() const {
   return next < 0 ? ::espn::SportUp::NONE : this->boards_.of[next].series().up;
 }
 
+// The boards' next read, when one is due: true once it has started.
+bool GamedayComponent::start_board_job_() {
+  for (BoardData &d : this->boards_.of) {
+    const uint8_t due = d.on || this->board_watch_(d) ? this->f1_due_(d) : 0;
+    if (due != 0) {
+      this->start_f1_job_(d, due);
+      return true;
+    }
+  }
+  return false;
+}
+
 // The points once the race is over, for the page that takes turns with its
 // result, and again now and then: ESPN adds the race to them later.
 bool GamedayComponent::board_points_due_(const BoardData &d, int s, int64_t tnow) const {
