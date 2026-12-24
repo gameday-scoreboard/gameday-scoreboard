@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "byte_source.h"
 #include "golf.h"
 #include "psram.h"
 #include "rankings.h"
@@ -476,14 +477,9 @@ std::string news_url(League league, uint32_t team_id);
 bool parse_team_str(const std::string &json, Schedule &out);
 // Up to `max` games not yet started, in date order, from the schedule endpoint.
 bool parse_upcoming_str(const std::string &json, uint32_t our_team_id, size_t max, std::vector<Upcoming> &out);
-// A byte stream for a parse compiled in espn_parse.cpp: a big parse
-// template instantiated in gameday.cpp can overflow that file's literal pool
-// and fail the link ("l32r: literal target out of range").
-struct ByteSource {
-  virtual ~ByteSource() = default;
-  virtual int read() = 0;
-  virtual size_t readBytes(char *dst, size_t n) = 0;
-};
+// Compiled in espn_parse.cpp: a big parse template instantiated in gameday.cpp
+// can overflow that file's literal pool and fail the link ("l32r: literal
+// target out of range").
 // parse_season (season.h) from a stream, and from a string for the host tests.
 bool parse_season_from(ByteSource &in, uint32_t our_team_id, SeasonRead &out);
 bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead &out);
@@ -534,6 +530,10 @@ std::string basketball_tidy_play(const GameSnapshot &s, const std::string &play)
 // (favs > 0) only once every favorite's team read has answered (`read` of
 // them): one answered favorite says nothing of the others.
 inline bool no_game_said(size_t favs, size_t read, bool team_said) { return favs > 0 ? read == favs : team_said; }
+// The first moment of 2019, UTC. The clock starts at 1970 with the panel, so
+// a time before this one means nothing has set it: the year ESPTime's
+// is_valid() asks for too.
+constexpr int64_t kClockSetEpoch = 1546300800;
 // How long after joining Wi-Fi a panel with no clock says "Getting ready".
 // A time server answers in a second or two, and ESPN's Date header is read
 // 5 s after joining; past this, neither has answered.
@@ -762,8 +762,8 @@ void add_odds(std::string &out, const GameSnapshot &s, const TickerOptions &o);
 void add_odds(std::string &out, const GameSnapshot &s, const TickerOptions &o, const std::string &odds);
 // Both sides' season leaders before the start, when the ticker shows them.
 void add_leaders(std::string &out, const GameSnapshot &s, const TickerOptions &o);
-// The last play, cut to 160 characters so one long description doesn't fill
-// the ticker.
+// The last play, cut to 160 bytes at the end of a letter so one long
+// description doesn't fill the ticker.
 void add_last_play(std::string &out, std::string play);
 }  // namespace detail
 

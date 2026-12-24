@@ -1805,6 +1805,15 @@ static void test_status_text() {
   std::string t = status_text(s, only_play, "");
   CHECK_EQ(t.size(), (size_t) 160);
   CHECK(t.substr(157) == "...");
+  // and never in the middle of a letter: one that ends at byte 157 stays
+  // whole, one that runs over it goes.
+  const std::string rest(40, 'y');
+  s.last_play = std::string(155, 'x') + "\xC3\xA9" + rest;  // é
+  CHECK_EQ(status_text(s, only_play, ""), std::string(155, 'x') + "\xC3\xA9...");
+  s.last_play = std::string(156, 'x') + "\xC3\xA9" + rest;
+  CHECK_EQ(status_text(s, only_play, ""), std::string(156, 'x') + "...");
+  s.last_play = std::string(155, 'x') + "\xE2\x80\x99" + rest;  // a curly apostrophe, three bytes
+  CHECK_EQ(status_text(s, only_play, ""), std::string(155, 'x') + "...");
   // A scoring play's drive follows Last play; the win chance follows Odds.
   GameSnapshot sc = live(10, 7);
   sc.last_play = "G.Spetic field goal GOOD";
@@ -2099,6 +2108,7 @@ static void test_no_game_text() {
   CHECK_EQ(no_game_text(true, false, false, 0, false, 600000), std::string(""));
   CHECK_EQ(no_game_text(true, false, false, 1, false, 600000), std::string("Can't reach ESPN"));
   CHECK_EQ(no_game_text(true, true, false, 3, false, 600000), std::string(""));
+  CHECK_EQ(kClockSetEpoch, parse_iso8601_z("2019-01-01T00:00:00Z"));
   CHECK(!clock_late(true, 600000));
   CHECK(!clock_late(false, 29999));
   CHECK(clock_late(false, 30000));
@@ -2638,6 +2648,31 @@ static void test_fav_failed_reads() {
   CHECK_EQ(fav_failed_reads(16, false, false, 12), 64);  // the board's game answers: 4 for each team
 }
 
+// How often a favorite's game that hasn't started is looked at, so a start
+// that is set, moved up or missing is seen.
+static void test_fav_look_every() {
+  const uint32_t quarter = 15 * 60000u, hour = 60 * 60000u;
+  const GameState pre = GameState::PRE;
+  // Saturday April 10, 2027: game two of a doubleheader, at midnight Eastern
+  // for want of a time.
+  const int64_t day = parse_iso8601_z("2027-04-10T04:00Z");
+  CHECK_EQ(fav_look_every_ms(pre, day, true, day - 1), 0u);              // Friday, 11:59 PM Eastern
+  CHECK_EQ(fav_look_every_ms(pre, day, true, day), quarter);
+  CHECK_EQ(fav_look_every_ms(pre, day, true, day + 14 * 3600), quarter);   // 2 PM: under way, for all the panel knows
+  CHECK_EQ(fav_look_every_ms(pre, day, true, day + 25 * 3600), quarter);   // 1 AM Sunday: 10 PM Saturday in Seattle
+  CHECK_EQ(fav_look_every_ms(pre, day, true, day + 31 * 3600), 0u);      // not played, and no new day yet
+  // With a time, every hour from the day before.
+  const int64_t kick = parse_iso8601_z("2027-01-17T02:00Z");
+  CHECK_EQ(fav_look_every_ms(pre, kick, false, kick - 25 * 3600), 0u);
+  CHECK_EQ(fav_look_every_ms(pre, kick, false, kick - 9 * 3600), hour);
+  CHECK_EQ(fav_look_every_ms(pre, kick, false, kick + 3600), hour);      // delayed
+  // A game under way, a final or no game has its own reads.
+  CHECK_EQ(fav_look_every_ms(GameState::IN, kick, false, kick + 60), 0u);
+  CHECK_EQ(fav_look_every_ms(GameState::POST, kick, false, kick + 9000), 0u);
+  CHECK_EQ(fav_look_every_ms(GameState::NOT_FOUND, 0, false, kick), 0u);
+  CHECK_EQ(fav_look_every_ms(pre, 0, false, kick), 0u);
+}
+
 // A settings change and the reads around it (settings_change.h), one case
 // per stall the replay bench found.
 static void test_settings_change() {
@@ -2833,6 +2868,40 @@ static void test_favorites() {
   c = pick_favorite(takes, T, r, 0, T, -1);
   CHECK_EQ(c.index, 1);
   CHECK(c.locked);
+
+  // Stick, two 7 PM games: rain holds the higher favorite's up, and ESPN
+  // keeps it before its start. A quarter of an hour in, the lower one's live
+  // game takes the board, and keeps it through its final.
+  const int64_t K = T;
+  std::vector<FavGame> rain = {fav(GameState::PRE, K), fav(GameState::IN, K)};
+  c = pick_favorite(rain, K + 15 * 60, r, 0, K, -1);
+  CHECK_EQ(c.index, 0);
+  c = pick_favorite(rain, K + 16 * 60, r, 0, K, -1);
+  CHECK_EQ(c.index, 1);
+  CHECK(c.locked);
+  CHECK_EQ(pick_favorite(rain, K + 3600, r, 1, K, 0).index, 0);  // picked with the remote: it holds
+  rain[1] = fav(GameState::POST, K, K + 7200);
+  CHECK_EQ(pick_favorite(rain, K + 7229, r, 1, K, -1).index, 1);
+  CHECK_EQ(pick_favorite(rain, K + 7230, r, 1, K, -1).index, 0);  // nothing else on: the countdown again
+  // It starts: the higher favorite has the board again.
+  rain = {fav(GameState::IN, K), fav(GameState::IN, K)};
+  CHECK_EQ(pick_favorite(rain, K + 7300, r, 1, K, -1).index, 0);
+  // Another countdown is no reason to leave it, nor is an idle card.
+  rain = {fav(GameState::PRE, K), fav(GameState::PRE, K + 3600), fav(GameState::PRE, K + 86400)};
+  CHECK_EQ(pick_favorite(rain, K + 3000, r, 0, K, -1).index, 0);
+  // ESPN gives the delayed game a new start, 8:30: its countdown is due the
+  // usual time before that one, as for any higher favorite.
+  rain = {fav(GameState::PRE, K + 5400), fav(GameState::IN, K)};
+  CHECK_EQ(pick_favorite(rain, K + 5400 - r.lockon_s - 1, r, 1, K, -1).index, 1);
+  CHECK_EQ(pick_favorite(rain, K + 5400 - r.lockon_s, r, 1, K, -1).index, 0);
+  // Two held up and a third under way.
+  rain = {fav(GameState::PRE, K), fav(GameState::PRE, K), fav(GameState::IN, K)};
+  CHECK_EQ(pick_favorite(rain, K + 1800, r, 0, K, -1).index, 2);
+  // The lower favorite is the one they play: one game, on the higher one's
+  // side, though its card is read a poll behind the other's.
+  rain = {fav(GameState::PRE, K), fav(GameState::IN, K)};
+  rain[0].event = rain[1].event = 401;
+  CHECK_EQ(pick_favorite(rain, K + 1800, r, 0, K, -1).index, 0);
 }
 
 // A schedule parsed from the team endpoint does not know its own league, so
@@ -7187,6 +7256,49 @@ static std::string inflate_all(const std::string &packed, size_t chunk, size_t o
   return out;
 }
 
+// The reader under every JSON parse on the panel (byte_source.h): single
+// bytes and copies come out in order across block edges, and the end is final.
+static void test_byte_source() {
+  struct Blocks : ByteSource {
+    std::vector<std::string> blocks;
+    int calls{0};
+    explicit Blocks(std::vector<std::string> b) : blocks(std::move(b)) {}
+    size_t next_block(char *buf, size_t n) override {
+      if ((size_t) this->calls >= this->blocks.size()) {
+        this->calls++;
+        return 0;
+      }
+      return this->blocks[this->calls++].copy(buf, n);
+    }
+  };
+  // A socket that gives 3, 1 and 4 bytes, then has more after its end
+  Blocks in({"ab\xff", "d", "efgh", "", "late"});
+  char out[8] = {};
+  CHECK_EQ(in.read(), (int) 'a');
+  CHECK_EQ((int) in.readBytes(out, 4), 4);
+  CHECK_EQ(std::string(out, 4), std::string("b\xff" "de"));
+  CHECK_EQ(in.read(), (int) 'f');
+  CHECK_EQ((int) in.readBytes(out, 8), 2);  // cut short: what there was
+  CHECK_EQ(std::string(out, 2), std::string("gh"));
+  CHECK_EQ(in.read(), -1);
+  CHECK_EQ((int) in.readBytes(out, 8), 0);
+  CHECK_EQ(in.calls, 4);  // not asked again after the end
+  // A byte over 127 isn't taken for the end
+  Blocks high({"\xff"});
+  CHECK_EQ(high.read(), 255);
+  CHECK_EQ(high.read(), -1);
+  // Nothing at all
+  Blocks none({});
+  CHECK_EQ(none.read(), -1);
+  CHECK_EQ((int) none.readBytes(out, 1), 0);
+  CHECK_EQ(none.calls, 1);
+  // Whole blocks of 1 KB, a copy longer than one
+  Blocks big({std::string(1024, 'x'), std::string(1024, 'y'), "z"});
+  std::string all(3000, '\0');
+  CHECK_EQ((int) big.readBytes(&all[0], all.size()), 2049);
+  CHECK_EQ(all.substr(0, 2049), std::string(1024, 'x') + std::string(1024, 'y') + "z");
+}
+
 static void test_gzip() {
   CHECK(gz::is_gzip_encoding("gzip"));
   CHECK(gz::is_gzip_encoding(" gzip"));
@@ -8696,8 +8808,7 @@ static void test_golf() {
       const std::string &s;
       size_t at{0};
       explicit Src(const std::string &str) : s(str) {}
-      int read() override { return at < s.size() ? (unsigned char) s[at++] : -1; }
-      size_t readBytes(char *dst, size_t n) override {
+      size_t next_block(char *dst, size_t n) override {
         size_t k = std::min(n, s.size() - at);
         memcpy(dst, s.data() + at, k);
         at += k;
@@ -10888,11 +10999,10 @@ static void test_weather() {
   CHECK(!parse_where(json, p));
   json = "<html>";
   CHECK(!parse_where(json, p));
-  // The firmware's entry points read through a WxSource, a byte at a time.
-  struct StringSource : WxSource {
+  // The firmware's entry points read through a ByteSource.
+  struct StringSource : ByteSource {
     explicit StringSource(const std::string &s) : s(s) {}
-    int read() override { return pos < s.size() ? (unsigned char) s[pos++] : -1; }
-    size_t readBytes(char *dst, size_t n) override {
+    size_t next_block(char *dst, size_t n) override {
       size_t take = std::min(n, s.size() - pos);
       memcpy(dst, s.data() + pos, take);
       pos += take;
@@ -11710,6 +11820,14 @@ static void test_tbd_kickoff() {
   CHECK(!team_cache_load(c, League::NCAA, kIowa, placeholder - 5 * 86400 + 60, back));
 }
 
+// json() as text, checking that it adds to what the reply already has.
+static std::string wifi_text(const WifiHistory &w, uint32_t now_s, bool connected, int8_t rssi) {
+  PsString out = "before";
+  w.json(out, now_s, connected, rssi);
+  CHECK_EQ(out.compare(0, 6, "before"), 0);
+  return std::string(out.data() + 6, out.size() - 6);
+}
+
 static void test_wifi_history() {
   CHECK(wifi_cause(200) == WifiCause::SIGNAL);  // beacon timeout
   CHECK(wifi_cause(3) == WifiCause::ROUTER);    // deauth from the router
@@ -11729,7 +11847,7 @@ static void test_wifi_history() {
   none.up(0);
   none.down(10, WifiCause::SIGNAL);
   none.up(15);
-  CHECK_EQ(none.json(20, true, -60), std::string("{\"rssi\":-60,\"step\":300,\"hist\":[],\"weak\":false,"
+  CHECK_EQ(wifi_text(none, 20, true, -60), std::string("{\"rssi\":-60,\"step\":300,\"hist\":[],\"weak\":false,"
                                                  "\"drops\":1,\"day\":0,\"causes\":{}}"));
 
   // A panel that drops all the time still answers whole JSON.
@@ -11742,7 +11860,7 @@ static void test_wifi_history() {
       flap.up(i * 2);
       flap.down(i * 2 + 1, WifiCause::OTHER);
     }
-    std::string fj = flap.json(2000000, false, -127);
+    std::string fj = wifi_text(flap, 2000000, false, -127);
     CHECK(fj.find("\"weak\":false,\"drops\":1000000,\"day\":64,\"causes\":{\"other\":64},\"last\":\"other\",\"last_ago\":1}") !=
           std::string::npos);
     CHECK(fj.back() == '}');
@@ -11761,7 +11879,7 @@ static void test_wifi_history() {
   CHECK_EQ((int) rssi[0], -62);
   h.sample(120, true, -70);
   CHECK_EQ((int) rssi[1], 0);
-  CHECK_EQ(h.json(130, false, -127), std::string("{\"step\":300,\"hist\":[-62],\"weak\":false,"
+  CHECK_EQ(wifi_text(h, 130, false, -127), std::string("{\"step\":300,\"hist\":[-62],\"weak\":false,"
                                                   "\"drops\":0,\"day\":0,\"causes\":{}}"));
 
   // A loop that stalled past several minutes fills them in as off Wi-Fi.
@@ -11770,18 +11888,18 @@ static void test_wifi_history() {
   CHECK_EQ((int) rssi[2], -70);
   CHECK_EQ((int) rssi[3], 0);
   // Points end at the newest minute: [-62] then [off, -70, off, off, off]
-  CHECK(h.json(400, true, -70).find("\"hist\":[-62,-70]") != std::string::npos);
+  CHECK(wifi_text(h, 400, true, -70).find("\"hist\":[-62,-70]") != std::string::npos);
 
   // Drops: the cause, how long it lasted, and the panel leaving on purpose
   // or a roam not counted as trouble.
   h.down(1000, WifiCause::SIGNAL);
-  std::string j = h.json(1010, false, -127);
+  std::string j = wifi_text(h, 1010, false, -127);
   CHECK(j.find("\"drops\":1,\"day\":1,\"causes\":{\"signal\":1},\"last\":\"signal\",\"last_ago\":10}") !=
         std::string::npos);
   h.up(1042);
-  CHECK(h.json(1100, true, -60).find("\"last_ago\":100,\"last_down\":42}") != std::string::npos);
+  CHECK(wifi_text(h, 1100, true, -60).find("\"last_ago\":100,\"last_down\":42}") != std::string::npos);
   h.up(1050);  // already up
-  CHECK(h.json(1100, true, -60).find("\"last_down\":42}") != std::string::npos);
+  CHECK(wifi_text(h, 1100, true, -60).find("\"last_down\":42}") != std::string::npos);
   h.down(1200, WifiCause::PANEL);
   h.up(1210);
   h.down(1300, WifiCause::ROAM);
@@ -11790,11 +11908,11 @@ static void test_wifi_history() {
   h.down(1401, WifiCause::SIGNAL);  // already down: the first cause stands
   h.up(1460);
   CHECK_EQ(h.total(), 2u);
-  j = h.json(1500, true, -60);
+  j = wifi_text(h, 1500, true, -60);
   CHECK(j.find("\"drops\":2,\"day\":2,\"causes\":{\"signal\":1,\"router\":1,\"roam\":1},"
                "\"last\":\"router\",\"last_ago\":100,\"last_down\":60}") != std::string::npos);
   // A day later the drops are history: still in the total, out of the day.
-  j = h.json(1400 + 24 * 3600, true, -60);
+  j = wifi_text(h, 1400 + 24 * 3600, true, -60);
   CHECK(j.find("\"drops\":2,\"day\":0,\"causes\":{},\"last\":\"router\"") != std::string::npos);
 
   // The weak-signal hint: a median under -75 dBm over the last half hour,
@@ -11824,7 +11942,7 @@ static void test_wifi_history() {
   CHECK(!w.weak());  // five readings in the last half hour: too few to say
   run(30, false, -127);
   CHECK(!w.weak());  // off Wi-Fi: no readings, no hint
-  CHECK(w.json(t, false, -127).find("-80,null,null,null,null,null,null]") != std::string::npos);
+  CHECK(wifi_text(w, t, false, -127).find("-80,null,null,null,null,null,null]") != std::string::npos);
 
   // The ring holds a day: after 25 hours the JSON has 288 points.
   WifiHistory d;
@@ -11832,7 +11950,7 @@ static void test_wifi_history() {
   for (uint32_t m = 0; m <= 25 * 60; m++)
     d.sample(m * 60, true, (int8_t) (m < 24 * 60 ? -50 : -77));
   CHECK_EQ(d.minutes(), 25u * 60);
-  j = d.json(25 * 3600, true, -77);
+  j = wifi_text(d, 25 * 3600, true, -77);
   size_t points = 1;
   for (char c : j.substr(j.find("\"hist\":["), j.find(']') - j.find("\"hist\":[")))
     if (c == ',')
@@ -11840,6 +11958,25 @@ static void test_wifi_history() {
   CHECK_EQ(points, (size_t) (kWifiMinutes / kWifiStep));
   CHECK(j.find(",-77]") != std::string::npos);
   CHECK(d.weak());
+
+  // The longest it gets, at 100 days up: a full day of three-digit readings,
+  // every cause, seven-digit counts. The reply makes room for kWifiJsonMax.
+  WifiHistory big;
+  big.attach(rssi, drops);
+  uint32_t s = 100 * 24 * 3600;
+  for (uint32_t m = 0; m <= 24 * 60; m++)
+    big.sample(s + m * 60, true, -126);
+  s += 24 * 3600;
+  big.up(s);
+  for (uint32_t i = 0; i < 5000000; i++) {
+    big.down(s, (WifiCause) (i % kWifiCauses));
+    big.up(s + 3000000);
+  }
+  j = wifi_text(big, s + 1, true, -126);
+  CHECK(j.find("\"causes\":{\"signal\":12,\"router\":13,\"password\":13,\"roam\":13,\"other\":13}") !=
+        std::string::npos);
+  CHECK(j.find("\"drops\":4000000,") != std::string::npos);
+  CHECK(j.size() > 1550 && j.size() <= kWifiJsonMax);
 }
 
 // The line score at halftime and the final (line_score.h), from the recorded
@@ -13442,9 +13579,9 @@ static void test_score_log() {
   st.update(log_read(0, 0, 1, "7:00"), 200000 + kScoreBackHoldMs);
   st.update(log_read(3, 0, 1, "6:00", "Field Goal Good", 3, 6, "B. Aubrey", 40), 300000);
   l = st.lines("401");
-  CHECK_EQ(l.size(), (size_t) 2);
-  if (l.size() == 2)
-    CHECK_EQ(l[1], std::string("Q1 6:00 Aubrey 40 yd FG, DAL 3-0"));
+  CHECK_EQ(l.size(), (size_t) 1);  // the touchdown was taken off for good
+  if (l.size() == 1)
+    CHECK_EQ(l[0], std::string("Q1 6:00 Aubrey 40 yd FG, DAL 3-0"));
   // Held across the millis() wrap too.
   ScoreLog wrap;
   wrap.update(log_read(0, 0, 1, "15:00"), 0xFFFFFFFFu - 5000);
@@ -13453,6 +13590,62 @@ static void test_score_log() {
   wrap.update(log_read(0, 0, 1, "15:00"), 10000);
   wrap.update(log_read(7, 0, 1, "9:50"), 11000);
   CHECK_EQ(wrap.lines("401").size(), (size_t) 1);
+
+  // A touchdown overturned after 30 s, then a field goal 40 s later, inside
+  // the 90 s: once they're up, the field goal is there and the touchdown
+  // isn't. The other side's scores stay, the one that came in between too.
+  ScoreLog ov;
+  ov.update(log_read(20, 10, 4, "11:00"), 0);
+  ov.update(log_read(20, 16, 4, "10:00", "Passing Touchdown", 6, 21, "J. Hurts", 12), 1000);
+  ov.update(log_read(20, 17, 4, "10:00", "Extra Point Good", 1, 21), 5000);
+  ov.update(log_read(26, 17, 4, "8:50", "Rushing Touchdown", 6, 6, "J. Williams", 1), 10000);
+  ov.update(log_read(20, 17, 4, "8:50"), 40000);
+  ov.update(log_read(23, 17, 4, "8:10", "Field Goal Good", 3, 6, "B. Aubrey", 22), 80000);
+  CHECK_EQ(ov.lines("401").size(), (size_t) 2);  // still held: it could be an old copy
+  ov.update(log_read(23, 17, 4, "8:10", "Field Goal Good", 3, 6, "B. Aubrey", 22), 130000);
+  l = ov.lines("401");
+  CHECK_EQ(l.size(), (size_t) 2);
+  if (l.size() == 2) {
+    CHECK_EQ(l[0], std::string("Q4 10:00 Hurts 12 yd pass, PHI 17-20"));
+    CHECK_EQ(l[1], std::string("Q4 8:10 Aubrey 22 yd FG, DAL 23-17"));
+  }
+  // The field goal in the same read that takes the touchdown off, read from
+  // the other side
+  ScoreLog sides;
+  sides.update(log_read(20, 17, 4, "9:54"), 0);
+  sides.update(log_read(26, 17, 4, "8:50", "Rushing Touchdown", 6, 6, "J. Williams", 1), 10000);
+  GameSnapshot from_phi = log_read(17, 23, 4, "8:10", "Field Goal Good", 3, 6, "B. Aubrey", 22);
+  std::swap(from_phi.team_abbr, from_phi.opp_abbr);
+  std::swap(from_phi.team_id, from_phi.opp_id);
+  sides.update(from_phi, 70000);
+  sides.update(from_phi, 70000 + kScoreBackHoldMs);
+  l = sides.lines("401");
+  CHECK_EQ(l.size(), (size_t) 1);
+  if (l.size() == 1)
+    CHECK_EQ(l[0], std::string("Q4 8:10 Aubrey 22 yd FG, DAL 23-17"));
+  // Only the two-point try taken off: the touchdown stays, worth 6
+  ScoreLog tr;
+  tr.update(log_read(0, 7, 2, "5:00"), 0);
+  tr.update(log_read(6, 7, 2, "4:10", "Rushing Touchdown", 6, 6, "J. Williams", 3), 10000);
+  tr.update(log_read(8, 7, 2, "4:10", "Two Point Rush", 2, 6), 20000);
+  tr.update(log_read(6, 7, 2, "4:10"), 40000);
+  tr.update(log_read(6, 7, 2, "4:02"), 40000 + kScoreBackHoldMs);
+  l = tr.lines("401");
+  CHECK_EQ(l.size(), (size_t) 1);
+  if (l.size() == 1)
+    CHECK_EQ(l[0], std::string("Q2 4:10 Williams 3 yd run, DAL 6-7"));
+  // A goal ruled out leaves no line
+  ScoreLog go;
+  GameSnapshot ice = log_read(1, 1, 3, "9:00");
+  ice.sport = Sport::HOCKEY;
+  go.update(ice, 0);
+  ice.team_score = 2;
+  go.update(ice, 10000);
+  CHECK_EQ(go.lines("401").size(), (size_t) 1);
+  ice.team_score = 1;
+  go.update(ice, 60000);
+  go.update(ice, 60000 + kScoreBackHoldMs);
+  CHECK(go.lines("401").empty());
 
   // A missed extra point: once the clock has moved on, a safety the reads
   // missed is a line of its own. A try a read missed still finishes its
@@ -13471,6 +13664,42 @@ static void test_score_log() {
     CHECK_EQ(l[0], std::string("Q1 7:12 Williams 1 yd run, DAL 6-0"));
     CHECK_EQ(l[1], std::string("Q2 12:00 DAL safety, DAL 8-0"));
     CHECK_EQ(l[2], std::string("Q3 5:00 Smith 12 yd pass, DAL 15-0"));
+  }
+
+  // College football from the third overtime (period 7) on: each side gets
+  // one two-point play a period, so two points there are never a safety,
+  // whether the read has the play or missed it.
+  ScoreLog ot;
+  ot.update(log_read(34, 34, 6, "0:00"));
+  ot.update(log_read(34, 34, 7, "0:00"));
+  ot.update(log_read(36, 34, 7, "0:00", "Two Point Rush", 2, 6, "", 0, "QB run for two-point conversion"));
+  ot.update(log_read(36, 36, 7, "0:00", "Timeout", 0, 6));
+  ot.update(log_read(38, 36, 8, "0:00", "Two Point Pass", 2, 6));
+  l = ot.lines("401");
+  CHECK_EQ(l.size(), (size_t) 3);
+  if (l.size() == 3) {
+    CHECK_EQ(l[0], std::string("3OT DAL 2-pt play, DAL 36-34"));
+    CHECK_EQ(l[1], std::string("3OT PHI 2-pt play, PHI 36-36"));
+    CHECK_EQ(l[2], std::string("4OT DAL 2-pt play, DAL 38-36"));
+  }
+
+  // A blocked extra point run back for two by the other side, and a safety
+  // whose play has another type but says so in its text. The missed one
+  // above ("Q2 12:00 DAL safety") stays a safety too.
+  ScoreLog rb;
+  rb.update(log_read(17, 20, 4, "9:54"));
+  rb.update(log_read(17, 26, 4, "9:30", "Rushing Touchdown", 6, 21, "J. Hurts", 1));
+  rb.update(log_read(19, 26, 4, "9:30", "Defensive 2pt Conversion", 2, 6, "D. Bland", 98,
+                     "D.Bland recovered the blocked kick. DEFENSIVE TWO-POINT ATTEMPT. ATTEMPT SUCCEEDS."));
+  rb.update(log_read(21, 26, 4, "5:00", "Sack", 2, 6, "M. Parsons", 0,
+                     "J.Hurts sacked in End Zone for -7 yards (M.Parsons), SAFETY."));
+  rb.update(log_read(23, 26, 4, "2:00", "Safety", 2, 6));
+  l = rb.lines("401");
+  CHECK_EQ(l.size(), (size_t) 4);
+  if (l.size() == 4) {
+    CHECK_EQ(l[1], std::string("Q4 9:30 DAL 2-pt play, DAL 19-26"));
+    CHECK_EQ(l[2], std::string("Q4 5:00 DAL safety, DAL 21-26"));
+    CHECK_EQ(l[3], std::string("Q4 2:00 Safety, DAL 23-26"));
   }
 
   // The ticker: headline and log after the first part
@@ -14626,6 +14855,7 @@ int main() {
   test_favorites();
   test_rival_favorites();
   test_fav_read_due();
+  test_fav_look_every();
   test_fav_failed_reads();
   test_fav_action();
   test_take_over();
@@ -14709,6 +14939,7 @@ int main() {
   test_later_today();
   test_league_days();
   test_backoff();
+  test_byte_source();
   test_gzip();
   test_cup_backoff();
   test_fav_side_polls();

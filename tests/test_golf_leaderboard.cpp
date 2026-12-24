@@ -667,8 +667,7 @@ struct ChunkSource : espn::ByteSource {
   size_t at{0};
   size_t chunk;
   ChunkSource(const std::string &str, size_t n) : s(str), chunk(n) {}
-  int read() override { return at < s.size() ? (unsigned char) s[at++] : -1; }
-  size_t readBytes(char *dst, size_t n) override {
+  size_t next_block(char *dst, size_t n) override {
     size_t k = std::min(std::min(n, chunk), s.size() - at);
     memcpy(dst, s.data() + at, k);
     at += k;

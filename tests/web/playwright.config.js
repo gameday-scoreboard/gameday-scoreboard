@@ -17,6 +17,10 @@ module.exports = defineConfig({
   workers: WORKERS,
   // The tests in one file too: most of the time is in page.spec.js.
   fullyParallel: true,
+  // A test gets 90 s, not Playwright's 30: with the browser slowed 20 times, as
+  // on a machine running other builds, a test that loads the page four times
+  // needs over 30. Only a test that hangs waits it out.
+  timeout: 90000,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [["list"], ["github"]] : "list",
   use: {
