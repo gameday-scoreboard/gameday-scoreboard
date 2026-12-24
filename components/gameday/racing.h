@@ -1252,10 +1252,10 @@ inline uint32_t f1_week_wait(const F1Weekend &w, bool page_up, int64_t read_at, 
 
 // Whether session s is over and its result read: the weekend and the
 // session's own status both say "post", and a round that could ask for the
-// drivers' statistics has read it.
+// drivers' statistics has read it; any round, for a series with none to ask for.
 inline bool f1_over(const F1Weekend &w, int s, const F1Race &r, uint32_t round_ok_ms) {
   return s >= 0 && s < w.ns && w.s[s].state == F1State::POST && r.comp == w.s[s].comp &&
-         r.state == F1State::POST && r.picked && round_ok_ms != 0;
+         r.state == F1State::POST && (r.picked || !w.series->gaps) && round_ok_ms != 0;
 }
 
 // How long after one round starts the next is due.
@@ -1282,6 +1282,12 @@ inline uint8_t f1_stat_count(F1StatMask m, uint8_t n) {
 // each wait out the timeout. A 404 or a 500 answers at once: the round
 // goes on.
 inline bool f1_round_stops(bool refused, int status, bool cut = false) { return refused || status <= 0 || cut; }
+
+// A round's kth read, 0 or 1, as f1_url counts them: the order, then the
+// status. A series with no gaps has a page that names the winner, from an
+// order ESPN moves only now and then, so its status is read first: the order
+// under a race that is over is then always from after its finish.
+inline uint8_t f1_round_read(const RacingSeries &series, uint8_t k) { return series.gaps ? k : 1 - k; }
 
 // Whether a round failed, so the next waits out a backoff (a refusal's
 // longer one) instead of coming kF1RoundMs later. Its order or status
