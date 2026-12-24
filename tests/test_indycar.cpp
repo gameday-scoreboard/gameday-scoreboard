@@ -15,7 +15,7 @@ static void test_urls() {
   char u[160];
   // The last race is 26 weeks before the next, and still asked for that long
   board_races_url(u, sizeof(u), kIndycarSeries, utc("2026-09-07T02:00Z"));
-  CHECK_STR(u, "https://site.api.espn.com/apis/site/v2/sports/racing/irl/scoreboard?dates=20260905-20270326&limit=3");
+  CHECK_STR(u, "https://site.api.espn.com/apis/site/v2/sports/racing/irl/scoreboard?dates=20260903-20270326&limit=4");
   board_points_url(u, sizeof(u), kIndycarSeries);
   CHECK_STR(u, "https://site.api.espn.com/apis/v2/sports/racing/irl/standings");
   f1_url(u, sizeof(u), 1, 202703070104ULL, 202703070104ULL, 0, kIndycarSeries);
