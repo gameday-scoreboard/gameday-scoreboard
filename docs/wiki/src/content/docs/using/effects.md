@@ -15,7 +15,7 @@ On the [device page](/using/device-page/)'s Home tab:
 
 1. Set **Showing** to **Effects**. A panel that was switched off lights up for it.
 2. Tap **Effects settings** under it and pick an **Effect** and a **Palette**. The same page is **Effects** on the Display tab. On a panel with a team, the palette starts on **\* Colors Only**, your team's colors (see [Your team's colors](#your-teams-colors)). **Default** is the palette the effect was designed with.
-3. Set **Speed** and **Intensity**, 0 to 255. What intensity does depends on the effect: how many drops in **Rain**, how big the blobs in **Metaballs**, how many fireworks go up.
+3. Set **Speed** and **Intensity**, 0 to 255. What intensity does depends on the effect: how many drops in **Rain**, how many circles drift around in **Blobs**, how big the blobs in **Metaballs**, how many fireworks go up.
 
 The panel keeps the effect, speed and intensity through a restart, an update or a power cut. It saves them once they have stayed the same for 2 seconds, so a slider you drag is saved where you let go. **Reboot** and an update keep a change made just before them too; a power cut in those 2 seconds brings back the one before. The palette starts over on your team's colors. After a crash or a freeze the effect is **Matrix**, in case yours caused it; yours is back after the next normal restart, or when you pick it.
 
