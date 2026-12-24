@@ -1982,7 +1982,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void sport_put_(::espn::SportUp was);  // the page of what is up now, after `was`
   ::espn::SportUp sport_page_() const;   // which page that is
   bool games_step_(uint32_t now);  // two or four games: which are up; true when the page goes up or down
-  void games_list_();
+  void games_list_(uint32_t now);
   void games_take_board_(uint32_t now);
   void games_took_(::espn::GamesRead &r, const GameSnapshot &g, uint32_t now);
   void games_frame_();
