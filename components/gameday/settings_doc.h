@@ -48,6 +48,7 @@
 #include "auto_update.h"
 #include "espn_parse.h"
 #include "fx_playlists.h"
+#include "league_switches.h"
 #include "playlists.h"
 #include "scroll_speed.h"
 #include "set_request.h"
@@ -80,7 +81,11 @@ inline SettingType setting_type(const char *k) {
   static const char *const kText[] = {"fav1", "fav2", "fav3",       "fav4",     "tz",   "msg",
                                       "msgurl", "nightstart", "nightend", "nick", "cdname", "cddate", "hook",
                                       "sport", "livesp", "town", "after", "records", "teamup", "remote1", "remote2", "remote3", "remote4", "flrx",
-                                      "f1scenes", "f1driver", "golfscenes", "leaderboards", "big", "ufccards", "ufcfighters"};
+                                      "f1scenes", "f1driver", "golfscenes", "leaderboards", "big", "ufccards", "ufcfighters",
+#if LEAGUE_NASCAR()
+                                      "nascardriver",
+#endif
+                                     };
   static const char *const kList[] = {"favs", "live"};
   for (const char *b : kBool)
     if (strcmp(k, b) == 0)
@@ -134,7 +139,7 @@ inline std::string fav_ref_text(JsonObjectConst t) {
 // are left out here too. sched is sched_backup's number: during a schedule's
 // hours the state's mode and playlist are the schedule's, and a restore would
 // make them the owner's.
-inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brightness, int scroll, JsonDocument &out,
+inline void settings_from_state(JsonObjectConst s, LeagueMask live_mask, int brightness, int scroll, JsonDocument &out,
                                 uint32_t sched = 0) {
   out.clear();
   out["schema"] = kSettingsSchema;
@@ -153,7 +158,11 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
                                       "top25",    "leaderboards", "news",     "cdname",   "cddate",   "town",        "wxon",     "wxunit",   "wxline",   "wxlook",   "flrad",    "flface",   "fllook",   "flrare",   "flkind",   "flempty",  "fliss",    "flrx",     "f1scenes", "f1moments", "f1driver", "f1look", "golfscenes", "golfmoments", "ufccards", "ufcfighters", "gameleaders",
                                       "msg",      "msgurl",   "msgevery", "autoupd",     "beta",
                                       "lists",    "list",     "sport",    "hook",       "pregame",  "remote1",  "remote2",  "remote3",  "remote4",
-                                      "fxlists",  "big",      "serpentine"};
+                                      "fxlists",  "big",      "serpentine",
+#if LEAGUE_NASCAR()
+                                      "nascardriver",
+#endif
+                                     };
   for (const char *k : kKeys) {
     if (strcmp(k, "favs") == 0) {
       // An empty slot is "", kept so the teams after it keep their buttons;
@@ -252,7 +261,7 @@ inline void settings_from_state(JsonObjectConst s, uint16_t live_mask, int brigh
     } else if (strcmp(k, "live") == 0) {
       JsonArray live = out["live"].to<JsonArray>();
       for (const auto &l : kLeagues)
-        if (live_mask_games(live_mask) & (1u << (uint8_t) l.league))
+        if (game_leagues(live_mask) & league_bit(l.league))
           live.add(l.key);
     } else if (strcmp(k, "tz") == 0) {
       if (s["tz_name"].is<const char *>())
@@ -699,7 +708,7 @@ inline bool parse_settings(JsonVariantConst root, const SettingsTarget &target, 
           // (from newer firmware) is left out and listed. No lg at all (an
           // app or a backup from before sports): the playlist keeps the
           // sports it has now ('@lg').
-          uint16_t leagues = 0;
+          LeagueMask leagues = 0;
           std::string keep = e["lg"].isNull() ? ",@lg" : "";
           if (!e["lg"].isNull()) {
             if (!e["lg"].is<JsonArrayConst>())
