@@ -20,6 +20,10 @@
 namespace esphome {
 namespace gameday {
 
+// A panel that holds its game for the TV tells of a score that much later.
+static_assert(::espn::kTeamCelebKeepMs >= ::espn::kTvDelayMaxSeconds * 1000u + 20000u,
+              "a score told after the longest TV delay is still one celebrated here");
+
 static const char *const TAG = "gameday.team";
 
 static constexpr uint32_t kTeamTickMs = 50;          // how often the socket is looked at
@@ -301,6 +305,10 @@ void GamedayComponent::team_say_(const ::espn::TeamScore &s, bool ours, uint32_t
 void GamedayComponent::team_take_(const ::espn::TeamNote &note, uint32_t now) {
   TeamRun *t = this->team_.run;
   const ::espn::TeamScore &s = note.score;
+  // Sync with my TV holds this game back here: its score shows and
+  // celebrates when the board gets to it, not when a panel without the delay does.
+  if (s.event != 0 && s.event == ::espn::event_number(this->tv_.hold.event()))
+    return;
   const bool mine = this->team_follows_(s.league, s.team);
   const bool gray = !mine && this->team_follows_(s.league, s.other);
   if ((!note.ours && !mine) || !this->team_can_play_(now) || (gray && !this->opponent_splashes()) ||
