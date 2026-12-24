@@ -10651,9 +10651,10 @@ static void test_season() {
   CHECK(season_read_due(t, 0, t - kSeasonBigRetryMs, true, true));
 
   // Which leagues have the cards, and which read once a day. Golf has no
-  // season schedule to recap, like MLB's is too big to read.
+  // season schedule to recap, MLB's is too big to read, and college
+  // baseball's and softball's stop at the regionals.
   for (const auto &l : kLeagues) {
-    CHECK_EQ(season_cards(l), l.league != League::MLB && !golf_league(l.league));
+    CHECK_EQ(season_cards(l), l.sport != Sport::BASEBALL && !golf_league(l.league));
     CHECK_EQ(season_big(l), !l.season_list);
   }
   CHECK(season_big(*league_info(League::NHL)) && season_cards(*league_info(League::NHL)));
