@@ -47,6 +47,8 @@ A touchdown, home run, goal or win of a favorite runs from panel to panel like a
 
 A panel with **Celebrations** off, its screen off or another page up stays as it is. A smaller score, like a field goal or a basket, stays on the panel showing the game.
 
+A panel that holds its game back with [Sync with my TV](/using/modes/#sync-with-my-tv) doesn't join in early for that game: it celebrates when its own board gets to the score.
+
 ## When a panel drops out
 
 Unplug a panel, or let it lose its Wi-Fi, and after about 16 seconds the others count it as gone and its game is free. A panel that you restart or turn **Team up** off on says goodbye, so the others take over right away. When it comes back, it joins again by itself.
