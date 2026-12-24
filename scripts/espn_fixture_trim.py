@@ -335,6 +335,8 @@ def learn():
             shutil.copytree(REPO / part, root / part, ignore=shutil.ignore_patterns("build", "__pycache__"))
         # Every league on: a field only a switched-off league reads stays listed.
         subprocess.run([sys.executable, str(root / "scripts" / "switch_leagues.py"), "all"], check=True)
+        # test_many_leagues's headers, which PYTHON=true below leaves unwritten.
+        subprocess.run([sys.executable, "made_up_league.py", "build/league40"], cwd=root / "tests", check=True)
         header = root / "tests" / "ArduinoJson.h"
         header.write_text(patch_arduinojson(header.read_text()))
         patch_sites(root)
