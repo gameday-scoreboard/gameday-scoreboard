@@ -9511,7 +9511,7 @@ uint8_t GamedayComponent::f1_due_(const F1Data &d) {
     return 0;  // rounds only for the page up
   const int s = ::espn::f1_active(d.week, tnow);
 #if LEAGUE_NASCAR()
-  if (!d.week.series->gaps && this->board_points_due_(static_cast<const BoardData &>(d), s, tnow))
+  if (!d.week.series->gaps && this->board_points_due_(static_cast<const BoardData &>(d), s))
     return 3;
 #endif
   if (s < 0)
@@ -9813,7 +9813,7 @@ void GamedayComponent::apply_f1_job_() {
   if (!d.week.series->gaps) {
     BoardData &b = static_cast<BoardData &>(d);
     b.since_ms = ::espn::board_since(b.since_ms, b.top_lap, cars, d.race.lap, ::espn::board_sum(d.race) != sum,
-                                     d.round_ok_ms);
+                                     d.round_ok_ms, now);
   }
 #endif
   for (uint8_t i = 0; i < j.f1_nids; i++)

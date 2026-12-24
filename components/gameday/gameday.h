@@ -1888,7 +1888,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_nascar_driver_(const ::espn::BoardDriver &d);
   bool nascar_follows_() const;  // NASCAR is followed in this mode
   bool nascar_watch_();          // and its races are read with the page down
-  bool board_points_due_(const BoardData &d, int s, int64_t tnow) const;
+  bool board_points_due_(const BoardData &d, int s) const;
   void apply_board_points_(BoardData &d);
   ::espn::F1Screen board_draw_(BoardData &d, ::espn::F1Frame &f);
   void nascar_state_(JsonDocument &doc) const;

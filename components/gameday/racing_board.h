@@ -191,7 +191,14 @@ bool parse_board_races(TInput &input, int64_t now, F1Weekend &out, const RacingS
     const char *status = r["status"]["type"]["name"] | "";
     if (!strcmp(status, "STATUS_CANCELED"))
       continue;
-    x.state = !strcmp(status, "STATUS_POSTPONED") ? F1State::PRE : f1_state(r["status"]["type"]["state"] | "");
+    x.state = f1_state(r["status"]["type"]["state"] | "");
+    // Nor is any other but a final one a finish: it was put off, so the page
+    // doesn't come up for its first time, only once ESPN has it under way
+    if (!strcmp(status, "STATUS_POSTPONED") ||
+        (x.state == F1State::POST && status[0] != '\0' && strcmp(status, "STATUS_FINAL") != 0)) {
+      x.state = F1State::PRE;
+      x.day_only = true;
+    }
     if (x.state == F1State::PRE && board_no_time(x.start)) {
       x.day_only = true;
       x.start += 12 * 3600;
@@ -280,19 +287,22 @@ inline uint32_t board_sum(const F1Race &r) {
   return h;
 }
 
+constexpr uint32_t kBoardGapMs = 60 * 60 * 1000;
+
 // When the order last moved, at the latest. A lap past every one read so far
 // (top_lap) came since the last round, so the order is no older than that. 0
 // for not known: an order first read (cars before: 0) could be any age, and so
 // could one that changed with no new lap. ESPN can answer with an old copy, and
-// the newer one coming back after it is not new either.
+// the newer one coming back after it is not new either. After an hour with no
+// round, "at the latest" says nothing: a race can resume the next day.
 inline uint32_t board_since(uint32_t since_ms, uint16_t &top_lap, uint8_t cars_before, uint16_t lap, bool changed,
-                            uint32_t last_ok_ms) {
+                            uint32_t last_ok_ms, uint32_t now_ms) {
   if (cars_before > 0 && !changed)
     return since_ms;
   const bool moved = cars_before > 0 && lap > top_lap;
   if (moved || cars_before == 0)
     top_lap = lap;
-  return moved ? last_ok_ms : 0;
+  return moved && now_ms - last_ok_ms < kBoardGapMs ? last_ok_ms : 0;
 }
 
 // Adds the board's part to /gameday/state's ages, the object in buf: seconds
@@ -452,8 +462,8 @@ inline bool board_points_shown(const F1Weekend &w, RacingId read_for, bool live,
   return (!live || over) && !board_points_old(w, read_for);
 }
 
-// Whether a race's own status calls it over while the scoreboard has it still
-// to come: rain put it off, so its order is only the grid.
+// Whether a race's own status calls it over while the scoreboard, read less
+// often, has it still to come: it was put off, and its order is only the grid.
 inline bool board_put_off(const F1Session &x, const F1Race &r) {
   return x.state == F1State::PRE && r.state == F1State::POST;
 }

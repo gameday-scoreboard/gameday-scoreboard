@@ -53,7 +53,7 @@ bool GamedayComponent::nascar_watch_() { return this->nascar_follows_() && this-
 
 // The points once the race is over, for the page that takes turns with its
 // result, and again now and then: ESPN adds the race to them later.
-bool GamedayComponent::board_points_due_(const BoardData &d, int s, int64_t tnow) const {
+bool GamedayComponent::board_points_due_(const BoardData &d, int s) const {
   const uint32_t now = millis();
   if (!d.on || d.points_fail.waiting(now) || (s >= 0 && !::espn::f1_over(d.week, s, d.race, d.round_ok_ms)))
     return false;
