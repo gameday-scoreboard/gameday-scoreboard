@@ -9,7 +9,7 @@ Favorite teams lets the panel follow up to 16 teams from any league, in the orde
 
 ## Setting up your list
 
-On the device page's Teams tab, tap **Add a favorite** under **Favorites**. The team chooser opens and stays open, so you can add several teams in one go: tap a team to add it to the end of the list. Teams already in your list show a check mark, and tapping a checked team takes it out again. A line at the top counts them, like **5 of 16 favorites**; once the list is full, the chooser says so. Tap **Done** when you're finished.
+On the device page's Teams tab, tap **Add a favorite** under **Favorites**. The team chooser opens on a list of sports, or on your teams' leagues once you have some (see [Choosing teams](/using/device-page/#choosing-teams)). It stays open, so you can add several teams in one go: tap a team to add it to the end of the list. Teams already in your list show a check mark, and tapping a checked team takes it out again. A line at the top counts them, like **5 of 16 favorites**; once the list is full, the chooser says so. Tap **Done** when you're finished.
 
 Back under **Favorites**, each row has buttons to move the team up or down and to remove it. The Game Day app edits the same list.
 
@@ -68,7 +68,7 @@ A playlist is a group of your favorites with a name, like your football teams or
 
 ### Sports in a playlist
 
-Under each playlist's teams, **Sports** lists every league the panel follows: NFL, College football, MLB, MLS, Premier League, NWSL, NBA, WNBA, Men's college basketball, Women's college basketball, NHL, Men's college hockey and Women's college volleyball. Tap one to put it in the playlist, and tap it again to take it out. A playlist can hold sports, teams or both, and needs no favorites to hold only sports.
+Under each playlist's teams, **Sports** shows the leagues in it: tap one to take it out. **More leagues** under them opens the list of sports: tap a sport to see its leagues, and a league to put it in the playlist or take it out. The leagues are NFL, College football, MLB, MLS, Premier League, NWSL, NBA, WNBA, Men's college basketball, Women's college basketball, NHL, Men's college hockey and Women's college volleyball. A playlist can hold sports, teams or both, and needs no favorites to hold only sports.
 
 A playlist with a sport in it plays like Live games over its sports:
 
