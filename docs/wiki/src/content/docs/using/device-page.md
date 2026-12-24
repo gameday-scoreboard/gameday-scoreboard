@@ -7,7 +7,7 @@ sidebar:
 
 Every panel serves its own web page. The quickest way in is the QR code: hold the button on top of the scoreboard for about 1.5 seconds and point your phone's camera at the code the panel shows. Right after setup on the hotspot page, the panel shows that code by itself. You can also type the panel's address in a browser on any phone or computer on the same Wi-Fi: its `gameday-xxxxxx.local` name (your panel's six characters, like `gameday-2f6a70.local`), or its IP address if your phone won't open `.local` names. The same button hold shows both under the code. See [Wi-Fi](/using/wifi/) for more on the address.
 
-The page is plain HTML built into the firmware, so there is nothing to install and no account. It works with no internet connection except for what your browser reaches itself: the team logos, the **On now** list and the golfer search from ESPN, a new release's full notes from GitHub, and [Report a problem](#help) and [Help shape Game Day](#help-shape-game-day), which go to Game Day. The Game Day app shows the same settings, so a change in one shows up in the other.
+The page is plain HTML built into the firmware, so there is nothing to install and no account. It needs iOS 14.5 or iPadOS 14.5 on an iPhone or iPad, Safari 14.1 on a Mac, or a version of Chrome, Edge or Firefox from the end of 2020 or later. On an older one, parts of the page are off the screen, and on one like an iPad that stops at iOS 12 it stays blank or on **connecting**: open it on a newer phone, tablet or computer. It works with no internet connection except for what your browser reaches itself: the team logos, the **On now** list and the golfer search from ESPN, a new release's full notes from GitHub, and [Report a problem](#help) and [Help shape Game Day](#help-shape-game-day), which go to Game Day. The Game Day app shows the same settings, so a change in one shows up in the other.
 
 A change is saved on the panel the moment you make it, from the page, the app, Home Assistant or the remote, so you can unplug the panel right after and it comes back with the change.
 
@@ -15,7 +15,9 @@ A website open in the same browser can't use the page or change your panel: the 
 
 Everything on the page is a web request to the panel, so a script or a command on your computer can make the same changes. See [Local API](/using/local-api/).
 
-If a change doesn't get through, the page says **Device did not respond** and the switch, dropdown, number, slider, time or day goes back to what the panel has. A panel that takes a change and doesn't answer within 8 seconds, as one losing power does, counts the same, and the changes you made after it go on to the panel instead of waiting behind it. A banner, **Show on panel** for the FCC information and **Send a test event** say they happened only once the panel has answered. A team, golfer or fighter you tapped stays as it was too, and the page says **Added** or **Following** only once the panel has the change. A message, list address or webhook address you typed stays in its box, so press **Save** again. So does a weather town or an ADS-B receiver address, and both also stay while you change other settings before pressing **Look up** or **Save**.
+If a change doesn't get through, the page says **Device did not respond** and the switch, dropdown, number, slider, time or day goes back to what the panel has. A panel that takes a change and doesn't answer within 8 seconds, as one losing power does, counts the same, and the changes you made after it go on to the panel instead of waiting behind it. A picture has longer, from half a minute for a small one to just under three minutes for the biggest. When a picture or a new network gets no answer, the page says to check the list before you try again, since the panel may have it. A banner, **Show on panel** for the FCC information and **Send a test event** say they happened only once the panel has answered. A team, golfer or fighter you tapped stays as it was too, and the page says **Added** or **Following** only once the panel has the change. A message, list address or webhook address you typed stays in its box, so press **Save** again. So does a weather town or an ADS-B receiver address, and both also stay while you change other settings before pressing **Look up** or **Save**.
+
+Text you've typed in one of those boxes and not saved also stays when somebody saves something else there from another phone. The **Nickname** and the countdown's **Name** work the same way, and have no button: press Enter to save again. Once you save it, the box shows what the panel has again. A box you empty stays empty until you save it, except the town box under **Showing**, which fills in the panel's town again. To drop what you typed and see what the panel has, reload the page.
 
 The page reads the panel's settings as it opens, usually in well under a second, and on slow Wi-Fi in a few seconds. Until then **Add a favorite** and **New playlist** are dimmed, and a change to most other settings isn't sent: the page says **Still reading the panel's settings. Try again in a moment.** Brightness, **Showing** and scroll speed go straight to the panel, so they aren't held back.
 
@@ -317,7 +319,7 @@ When the panel turns on, dims and turns off by itself, each on a card of its own
 
 ### Panel
 
-- **Nickname**: give each panel a name, like "Living room" or "Garage", so you can tell them apart. Setup asks for it first, as [Where is this scoreboard?](/get-started/setup/#name-the-panel). The page's header and the browser tab show it, and so does the panel list in the iPhone app. Up to 32 characters (fewer with accents); emoji are left out. Clear the box to go back to the panel's own name. The nickname doesn't change the panel's network name, its address, its Wi-Fi hotspot or its name in Home Assistant.
+- **Nickname**: give each panel a name, like "Living room" or "Garage", so you can tell them apart. Setup asks for it first, as [Where is this scoreboard?](/get-started/setup/#name-the-panel). The page's header and the browser tab show it, and so does the panel list in the iPhone app. Up to 32 characters (fewer with accents); emoji are left out, and a name of emoji alone isn't saved. Clear the box to go back to the panel's own name. The nickname doesn't change the panel's network name, its address, its Wi-Fi hotspot or its name in Home Assistant.
 - **Address** and **Name**: the panel's IP address and its name on your network.
 - **Your panels**: how many Game Day panels are on your network. **Show** opens [the list](#your-panels), where you can also search for one that's missing.
 - **Check for updates** asks the update server now. The **Firmware** line under it says what it found, with **Install** when a new release is out. See [Firmware updates](/using/updates/).
@@ -359,7 +361,7 @@ While a new release waits, **Diagnostics** also shows **Update ready on the tick
 
 - **Email** is where we reply.
 - **What happened** is what the panel did or showed, and when.
-- **Include recent log** (on to start) adds the panel's recent warnings and errors. Turn it off and the report goes without them. We'll help you either way.
+- **Include recent log** (on to start) adds the panel's recent warnings and errors, such as why it couldn't join your Wi-Fi (the network's name is left out). Turn it off and the report goes without them. We'll help you either way.
 - **What gets sent**, folded shut, shows the whole report in words: the panel's name, board and size, the firmware, the last restart, memory, chip temperature, Wi-Fi signal and drops, the last ESPN read, the mode, your favorites, any saved crash, the log lines and the level the log is kept at (the **Log detail** setting under [Diagnostics](#diagnostics)). **Show the raw report** shows it exactly as it goes, with your email and what you wrote.
 
 After **Send**, the box says it's sent and that we reply by email within one business day. If it can't get through, it says why, keeps what you wrote, and **Send** becomes **Try again**. If support doesn't answer in time, the report may still have arrived, so look for our email before you try again. Closing the box while it says **Sending...** doesn't stop a report already on its way: open it again to see how the send ended. Until support answers, it says **Your earlier report is still sending...**. Once a report is in, the words you sent are cleared, so pressing **Send** again can't send the same report twice.
@@ -375,7 +377,7 @@ A red box near the bottom of the Device tab has the three buttons that restart t
 
 ### FCC information
 
-Folded at the very bottom. **Show on panel** puts the panel's model, FCC ID and FCC statement on its own screen for about a minute, then it goes back to the board. A panel that was switched off turns on for it and stays on. One that is dimmed or dark for the night lights up for it, then goes back to the night setting. See [FCC information](/fcc/).
+Folded at the very bottom. **Show on panel** puts the panel's model, FCC ID and FCC statement on its own screen for about 80 seconds, then it goes back to the board. A panel that was switched off turns on for it and stays on. One that is dimmed or dark for the night lights up for it, then goes back to the night setting. See [FCC information](/fcc/).
 
 ## Help shape Game Day
 
