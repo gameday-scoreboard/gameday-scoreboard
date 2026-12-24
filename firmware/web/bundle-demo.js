@@ -3375,6 +3375,16 @@ const homeColleges = (state) => {
     const a = document.activeElement;
     if (a && a.matches("input, select")) a.blur();
   };
+  // A card can also be behind another phone or computer, so a tap finds its
+  // playlist by name and changes nothing when the panel no longer has it. The
+  // place it was drawn in goes first: a restored backup can hold a name twice.
+  const placeOf = (ls, i, n) => ((ls[i] || {}).n === n ? i : ls.findIndex((o) => o.n === n));
+  const missing = (what) => {
+    leaveField();
+    redraw();
+    toast(what);
+  };
+  const playlistGone = (n) => missing(n + " isn't on the panel anymore");
   let listSig = "";
   const renderLists = () => {
     const host = $("#listCtls");
@@ -3384,8 +3394,15 @@ const homeColleges = (state) => {
       // Every change posts the playlists whole, from the playlists as they are
       // now: the card isn't redrawn while a field in it has focus, so this row
       // can be behind the last post.
-      const cur = () => lists()[i] || l;
-      const put = (patch, list) => postLists(lists().map((o, k) => (k === i ? Object.assign({}, o, patch) : o)), list);
+      let named = l.n;
+      const at = () => placeOf(lists(), i, named);
+      const cur = () => lists()[at()] || l;
+      const swapIn = (next, list) => {
+        const here = at();
+        if (here < 0) return playlistGone(named);
+        postLists(lists().map((o, k) => (k === here ? next : o)), list);
+      };
+      const put = (patch, list) => swapIn(Object.assign({}, cur(), patch), list);
       const box = el("div", "plist");
       const row = el("div", "ctl");
       const name = el("input", "field pname");
@@ -3395,11 +3412,15 @@ const homeColleges = (state) => {
       row.appendChild(lookMark(l));
       name.onchange = () => {
         const n = cleanName(name.value);
-        if (!n || n === cur().n) { name.value = cur().n; return; }
-        if (lists().some((o, k) => k !== i && o.n === n)) { name.value = cur().n; return toast("Another playlist has that name"); }
+        if (!n || n === named) { name.value = named; return; }
+        const here = at();
+        if (here < 0) return playlistGone(named);
+        if (lists().some((o) => o.n === n)) { name.value = named; return toast("Another playlist has that name"); }
         // Done typing: let the card redraw under its new name.
         name.blur();
-        put({ n }, S.list === i + 1 ? i + 1 : undefined);
+        put({ n }, S.list === here + 1 ? here + 1 : undefined);
+        // Safari: a tap on Move or Remove is what ends the typing, and goes on after this.
+        named = n;
       };
       row.appendChild(name);
       const btns = remotePaired ? remoteTargets().map((r, b) => (r.v === "list:" + l.n ? b + 1 : 0)).filter(Boolean) : [];
@@ -3412,30 +3433,40 @@ const homeColleges = (state) => {
         b.onclick = fn;
         ctl.appendChild(b);
       };
-      const swap = (j) => {
+      const move = (by) => {
         leaveField();
+        const here = at(), to = here + by;
+        if (here < 0) return playlistGone(named);
         const next = lists().slice();
-        if (j < 0 || j >= next.length) return;
-        [next[i], next[j]] = [next[j], next[i]];
+        if (to < 0 || to >= next.length) return;
+        [next[here], next[to]] = [next[to], next[here]];
         postLists(next);
       };
-      mk("\u25B2", "Move up", () => swap(i - 1));
-      mk("\u25BC", "Move down", () => swap(i + 1));
-      mk("\u2715", "Remove", () => { leaveField(); postLists(lists().filter((_, k) => k !== i)); });
+      mk("\u25B2", "Move up", () => move(-1));
+      mk("\u25BC", "Move down", () => move(1));
+      mk("\u2715", "Remove", () => {
+        leaveField();
+        const here = at();
+        if (here < 0) return playlistGone(named);
+        postLists(lists().filter((_, k) => k !== here));
+      });
       row.appendChild(ctl);
       box.appendChild(row);
       const chips = el("div", "chips pteams");
       chips.setAttribute("role", "group");
       chips.setAttribute("aria-label", "Teams in " + l.n);
-      favSlots.forEach((key, fi) => {
+      favSlots.forEach((key, drawn) => {
         // A golfer has no games to play in a playlist.
         if (!key || btnKeys.includes(key) || (LEAGUES[key.split(":")[0]] || {}).golf) return;
         const t = teamByKey(key);
-        const on = l.f.includes(fi);
+        const on = l.f.includes(drawn);
         const c = el("button", "chip", t ? t[2] : key);
         c.title = t ? t[3] : key;
         setOn(c, on, "aria-pressed");
         c.onclick = () => {
+          // The favorites can have moved since this card was drawn too.
+          const fi = favSlots.indexOf(key);
+          if (fi < 0) return missing(c.title + " isn't a favorite anymore");
           const was = cur().f;
           put({ f: was.includes(fi) ? was.filter((x) => x !== fi) : was.concat([fi]).sort((a, b) => a - b) });
         };
@@ -3532,7 +3563,7 @@ const homeColleges = (state) => {
       ts.onchange = () => {
         const next = Object.assign({}, cur());
         if (ts.value === "") delete next.today; else next.today = ts.value === "1";
-        postLists(lists().map((o, k) => (k === i ? next : o)));
+        swapIn(next);
       };
       today.appendChild(tl);
       today.appendChild(ts);
@@ -3582,7 +3613,8 @@ const homeColleges = (state) => {
   const fxLists = () => (S && S.fxlists) || [];
   const fxWaits = () => (S && S.fxwaits) || [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 120, 300, 600, 900, 1800, 3600];
   const FX_WAIT_NEW = 15;  // fx_playlists.h kFxWaitDefault
-  const fxListsText = (ls) => ls.map((l) => l.n + "=" + l.fx.map((e) => [e.e, e.p, e.s, e.i, e.w].join("|"))
+  const entryText = (e) => [e.e, e.p, e.s, e.i, e.w].join("|");
+  const fxListsText = (ls) => ls.map((l) => l.n + "=" + l.fx.map(entryText)
     .concat(l.shuffle ? ["@shuffle"] : []).join(",")).join(";");
   function fxFromText(v) {
     return v.split(";").filter(Boolean).map((p) => {
@@ -3628,9 +3660,16 @@ const homeColleges = (state) => {
     const ls = fxLists();
     const effects = fxOptions("Effect"), palettes = fxOptions("Effect Palette");
     ls.forEach((l, i) => {
-      // Every change posts the playlists whole, from the playlists as they are now.
-      const cur = () => fxLists()[i] || l;
-      const put = (patch) => postFx(fxLists().map((o, k) => (k === i ? Object.assign({}, o, patch) : o)));
+      // Every change posts the playlists whole, from the playlists as they are
+      // now, and finds this one by name (renderLists).
+      let named = l.n;
+      const at = () => placeOf(fxLists(), i, named);
+      const cur = () => fxLists()[at()] || l;
+      const put = (patch) => {
+        const here = at();
+        if (here < 0) return playlistGone(named);
+        postFx(fxLists().map((o, k) => (k === here ? Object.assign({}, o, patch) : o)));
+      };
       const box = el("div", "plist fxlist");
       const row = el("div", "ctl");
       const name = el("input", "field pname");
@@ -3639,13 +3678,15 @@ const homeColleges = (state) => {
       name.setAttribute("aria-label", "Effect playlist name");
       name.onchange = () => {
         const n = cleanName(name.value);
-        if (!n || n === cur().n) { name.value = cur().n; return; }
-        if (fxLists().some((o, k) => k !== i && o.n === n)) { name.value = cur().n; return toast("Another effect playlist has that name"); }
+        if (!n || n === named) { name.value = named; return; }
+        if (at() < 0) return playlistGone(named);
+        if (fxLists().some((o) => o.n === n)) { name.value = named; return toast("Another effect playlist has that name"); }
         // "None" is Home Assistant's choice to stop a playlist.
-        if (n === "None") { name.value = cur().n; return toast("That name is taken"); }
-        put({ n });
+        if (n === "None") { name.value = named; return toast("That name is taken"); }
         // Done typing: let the card redraw under its new name.
         name.blur();
+        put({ n });
+        named = n;
       };
       row.appendChild(name);
       const btns = remotePaired ? remoteTargets().map((r, b) => (r.v === "fxlist:" + l.n ? b + 1 : 0)).filter(Boolean) : [];
@@ -3654,7 +3695,10 @@ const homeColleges = (state) => {
       const play = el("button", "btn" + (playing ? "" : " primary"), playing ? "Stop" : "Play");
       play.setAttribute("aria-label", (playing ? "Stop " : "Play ") + l.n);
       play.disabled = !l.fx.length;
-      play.onclick = () => setGD({ fxlist: playing ? 0 : i + 1 });
+      play.onclick = () => {
+        if (at() < 0) return playlistGone(named);
+        setGD({ fxlist: playing ? 0 : at() + 1 });
+      };
       row.appendChild(play);
       const ctl = el("span", "favmove");
       const mk = (label, title, fn) => {
@@ -3664,19 +3708,23 @@ const homeColleges = (state) => {
         b.onclick = fn;
         ctl.appendChild(b);
       };
-      const swap = (j) => {
+      const move = (by) => {
         leaveField();
+        const here = at(), to = here + by;
+        if (here < 0) return playlistGone(named);
         const next = fxLists().slice();
-        if (j < 0 || j >= next.length) return;
-        [next[i], next[j]] = [next[j], next[i]];
+        if (to < 0 || to >= next.length) return;
+        [next[here], next[to]] = [next[to], next[here]];
         postFx(next);
       };
-      mk("▲", "Move up", () => swap(i - 1));
-      mk("▼", "Move down", () => swap(i + 1));
+      mk("▲", "Move up", () => move(-1));
+      mk("▼", "Move down", () => move(1));
       mk("✕", "Delete", () => {
-        if (!confirm("Delete the effect playlist " + cur().n + "?")) return;
         leaveField();
-        postFx(fxLists().filter((_, k) => k !== i));
+        const here = at();
+        if (here < 0) return playlistGone(named);
+        if (!confirm("Delete the effect playlist " + named + "?")) return;
+        postFx(fxLists().filter((_, k) => k !== here));
       });
       row.appendChild(ctl);
       box.appendChild(row);
@@ -3689,6 +3737,17 @@ const homeColleges = (state) => {
       const putFx = (fx) => put({ fx });
       l.fx.forEach((e, j) => {
         const r = el("div", "fxentry");
+        // An effect has no name of its own, so this row's is the one that
+        // still has the settings the row shows: in its place, or wherever
+        // another phone or computer moved it.
+        let shown = entryText(e);
+        const find = () => {
+          if (at() < 0) { playlistGone(named); return -1; }
+          const fx = cur().fx.map(entryText);
+          const k = fx[j] === shown ? j : fx.indexOf(shown);
+          if (k < 0) missing("That effect was changed somewhere else. Try again.");
+          return k;
+        };
         const sel = (label, items, value, onSet) => {
           const s = el("select");
           s.setAttribute("aria-label", label + " " + (j + 1) + " in " + l.n);
@@ -3698,7 +3757,13 @@ const homeColleges = (state) => {
           s.onchange = () => onSet(s.value);
           return s;
         };
-        const set = (patch) => putFx(cur().fx.map((x, k) => (k === j ? Object.assign({}, x, patch) : x)));
+        const set = (patch) => {
+          const here = find();
+          if (here < 0) return;
+          const next = Object.assign({}, cur().fx[here], patch);
+          shown = entryText(next);
+          putFx(cur().fx.map((x, k) => (k === here ? next : x)));
+        };
         const top = el("div", "fxrow");
         top.appendChild(el("span", "fxnum", String(j + 1)));
         top.appendChild(sel("Effect", effects, e.e, (v) => set({ e: v })));
@@ -3744,17 +3809,22 @@ const homeColleges = (state) => {
           b.onclick = fn;
           mv.appendChild(b);
         };
-        const swapFx = (k) => {
-          const f = cur().fx;
-          if (k < 0 || k >= f.length) return;
-          const next = f.slice();
-          next[j] = f[k];
-          next[k] = f[j];
+        const moveFx = (by) => {
+          leaveField();
+          const here = find(), to = here + by;
+          if (here < 0) return;
+          const next = cur().fx.slice();
+          if (to < 0 || to >= next.length) return;
+          [next[here], next[to]] = [next[to], next[here]];
           putFx(next);
         };
-        mkFx("▲", "Move up", () => swapFx(j - 1));
-        mkFx("▼", "Move down", () => swapFx(j + 1));
-        mkFx("✕", "Remove", () => putFx(cur().fx.filter((_, k) => k !== j)));
+        mkFx("▲", "Move up", () => moveFx(-1));
+        mkFx("▼", "Move down", () => moveFx(1));
+        mkFx("✕", "Remove", () => {
+          leaveField();
+          const here = find();
+          if (here >= 0) putFx(cur().fx.filter((_, k) => k !== here));
+        });
         bottom.appendChild(mv);
         r.appendChild(bottom);
         list.appendChild(r);
@@ -3767,6 +3837,7 @@ const homeColleges = (state) => {
       add.setAttribute("aria-label", "Add an effect to " + l.n);
       add.hidden = l.fx.length >= ((S && S.fxmax) || 8) || !effects.length;
       add.onclick = () => {
+        leaveField();
         const now = (name, dflt) => { const v = entValue(name); return v === "" ? dflt : v; };
         const e = now("Effect", effects[0]);
         putFx(cur().fx.concat([{

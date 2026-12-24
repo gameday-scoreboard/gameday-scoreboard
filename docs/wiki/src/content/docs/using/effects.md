@@ -83,6 +83,8 @@ The playlist stops, and the panel stays on the effect it was showing, when:
 
 Editing the one that's playing doesn't start it over. It carries on from the effect that's up: change that effect and the change shows at once, take it out and the next one comes up, and changing, adding or moving the others leaves it playing. Renaming the playlist or moving it in the list doesn't interrupt it either.
 
+If someone changes the same effect from another phone or computer while you have the page open, a tap on it changes nothing and the page says **That effect was changed somewhere else. Try again.** The card then shows it as it is now.
+
 A playlist that was playing when the panel restarted, or lost power, carries on when it's back. The effect playlists themselves are kept, and a [settings backup](/using/backup/) saves them.
 
 A [WiZmote remote](/using/remote/#a-button-that-plays-an-effect-playlist) button can start one too: set it to **Effect playlist:** and the playlist's name under **Showing**.

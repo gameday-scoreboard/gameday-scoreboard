@@ -60,7 +60,7 @@ The checks behind Jump to the action and Score banner no longer affect the game 
 
 A playlist is a group of your favorites with a name, like your football teams or your basketball teams. It can hold whole sports too, like all NFL games. Favorite teams can play one playlist instead of every favorite.
 
-- **Playlists** on the device page's Teams tab makes them. **New playlist** adds one; tap the teams to put in it, and type over its name to rename it. A team can be in more than one playlist. Each row moves up or down, or comes out. Moving a favorite up or down under **Favorites** keeps it in its playlists, and removing one takes it out of them.
+- **Playlists** on the device page's Teams tab makes them. **New playlist** adds one; tap the teams to put in it, and type over its name to rename it. A team can be in more than one playlist. Each row moves up or down, or comes out. Moving a favorite up or down under **Favorites** keeps it in its playlists, and removing one takes it out of them. If a playlist you tap was deleted or renamed from another phone or computer in the meantime, nothing changes and the page says so, like **Kids isn't on the panel anymore**.
 - Up to 16 playlists. A name is up to 16 characters, fewer with accented letters.
 - **Playing**, under the mode cards on the device page's Home tab, picks the playlist. **All favorites** plays every favorite, as before. Picking a playlist switches the panel to Favorite teams.
 
