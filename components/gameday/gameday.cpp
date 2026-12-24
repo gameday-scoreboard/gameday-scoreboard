@@ -11670,8 +11670,10 @@ void GamedayComponent::top25_hide_() {
     return;
   this->top25_shown_ = false;
   this->top25_head_.clear();
-  this->top25_col_[0].clear();
-  this->top25_col_[1].clear();
+  for (int c = 0; c < 2; c++) {
+    this->top25_col_[c].clear();
+    this->top25_rank_[c].clear();
+  }
   this->top25_since_ms_ = ::espn::ms_stamp(millis());  // 0 is never (top25_tick_)
   this->fire_action_("top25");  // gd_top25_card in firmware/pages/gameday-live.yaml
 }
@@ -11681,9 +11683,11 @@ void GamedayComponent::top25_show_() {
   const ::espn::Poll &p = this->top25_[this->top25_slot_];
   this->top25_shown_ = true;
   this->top25_head_ = ::espn::top25_header(l, p);
-  for (uint32_t c = 0; c < 2; c++)
-    this->top25_col_[c] = c < this->top25_cols_ ? ::espn::top25_column(l, p, this->top25_page_, this->top25_cols_, c)
-                                                : std::string();
+  for (uint32_t c = 0; c < 2; c++) {
+    const bool used = c < this->top25_cols_;
+    this->top25_col_[c] = used ? ::espn::top25_column(l, p, this->top25_page_, this->top25_cols_, c) : std::string();
+    this->top25_rank_[c] = used ? ::espn::top25_ranks(p, this->top25_page_, this->top25_cols_, c) : std::string();
+  }
   this->top25_since_ms_ = ::espn::ms_stamp(millis());  // 0 is never (top25_tick_)
   this->fire_action_("top25");
 }

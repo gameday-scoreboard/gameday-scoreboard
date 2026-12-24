@@ -99,6 +99,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 📶 On a new panel's **Game Day** hotspot, **Save** now ends on the page with the big **Open my scoreboard** button, as it already did on a panel that was set up before
 - 🐢 On a very slow connection, a read from ESPN or for a card that can't finish in time stops and is tried again, where it could run on into the next read and restart the panel, mix two reads on the board, or stop every read for minutes
 - ⭐ On the device page, **Add a favorite** and **New playlist** wait until the page has read the panel's settings. On slow Wi-Fi, a tap before that could replace all your favorites or playlists with the new one
+- 🔢 The **College Top 25** card shows a whole record for a basketball team with ten losses or more. 23-11 used to read 23-1
 - 🏷️ A panel nickname typed with two spaces in a row no longer freezes the device page. It is saved with one
 - 💬 On the device page, a long **Message card** or **Banner** with accents or curly quotes no longer loses its end while the page says it saved. The box counts what is left and says when the text is too long for the panel
 - 📶 While ESPN isn't answering, Favorite teams keeps the weather, the kickoff forecast, the ticker's other scores, Flights and F1 and UFC updating, Live games' recent finals no longer hold up the check for a game that kicked off, and a town lookup cut off on a bad connection no longer says **Town not found**

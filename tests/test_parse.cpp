@@ -9336,13 +9336,16 @@ static void test_rankings() {
   for (const auto &r : f.rows)
     CHECK(std::string(top25_abbr(League::NCAA, r.id)) != "?");
   CHECK_EQ(top25_header(League::NCAA, f), std::string("CFB AP WK 9"));
-  CHECK_EQ(top25_row(League::NCAA, f.rows[0]), std::string(" 1 MIA  7-0"));
-  CHECK_EQ(top25_row(League::NCAA, f.rows[9]), std::string("10 ALA  6-2"));
+  CHECK_EQ(top25_row(League::NCAA, f.rows[0]), std::string("MIA  7-0"));
+  CHECK_EQ(top25_row(League::NCAA, f.rows[9]), std::string("ALA  6-2"));
+  CHECK_EQ(top25_ranks(f, 0, 1, 0), std::string(" 1\n 2\n 3\n 4\n 5"));
+  CHECK_EQ(top25_ranks(f, 0, 2, 1), std::string(" 6\n 7\n 8\n 9\n10"));
+  CHECK_EQ(top25_ranks(f, 2, 2, 1), std::string(""));
   // Five rows to a column: five pages on a single panel, three on a wide one.
   CHECK_EQ(top25_pages(f, 1), 5u);
   CHECK_EQ(top25_pages(f, 2), 3u);
   CHECK_EQ(top25_column(League::NCAA, f, 0, 1, 0),
-           std::string(" 1 MIA  7-0\n 2 OSU  6-1\n 3 UGA  6-1\n 4 IU   7-1\n 5 ND   6-1"));
+           std::string("MIA  7-0\nOSU  6-1\nUGA  6-1\nIU   7-1\nND   6-1"));
   CHECK_EQ(top25_column(League::NCAA, f, 0, 2, 1), top25_column(League::NCAA, f, 1, 1, 0));
   CHECK_EQ(top25_column(League::NCAA, f, 2, 2, 0), top25_column(League::NCAA, f, 4, 1, 0));
   CHECK_EQ(top25_column(League::NCAA, f, 2, 2, 1), std::string(""));
@@ -9352,7 +9355,7 @@ static void test_rankings() {
     while (at <= col.size()) {
       size_t nl = col.find('\n', at);
       size_t len = (nl == std::string::npos ? col.size() : nl) - at;
-      CHECK(len <= 12);  // 12 columns of a 5x8 font fit a single panel's 62 px
+      CHECK(len <= 9);  // with the rank and a space, 12 letters of a 5x8 font fit 62 px
       if (nl == std::string::npos)
         break;
       at = nl + 1;
@@ -9374,7 +9377,41 @@ static void test_rankings() {
   CHECK_EQ(top25_header(League::MCBB, b), std::string("CBB AP PRE"));
   for (const auto &r : b.rows)
     CHECK(std::string(top25_abbr(League::MCBB, r.id)) != "?");
-  CHECK_EQ(top25_row(League::MCBB, b.rows[0]), std::string(" 1 FLA"));
+  CHECK_EQ(top25_row(League::MCBB, b.rows[0]), std::string("FLA"));
+
+  // Late in a basketball season: 23-11 beside a four letter name. Every letter
+  // is on the screen, the last one's lit pixels (4 of its 5) included, and the
+  // columns don't touch. Worked out by hand from the letter counts.
+  Poll march;
+  for (int i = 0; i < 25; i++) {
+    RankRow r;
+    r.rank = (uint8_t) (i + 1);
+    r.id = 130;  // MICH
+    strcpy(r.rec, i == 15 ? "23-11" : i > 18 ? "22-9" : "30-4");
+    march.rows.push_back(r);
+  }
+  CHECK_EQ(top25_row(League::MCBB, march.rows[15]), std::string("MICH 23-11"));
+  for (int width : {64, 128, 192})
+    for (uint32_t cols : {1u, 2u}) {
+      if ((cols == 2) != (width >= 128))
+        continue;
+      for (uint32_t pg = 0; pg < top25_pages(march, cols); pg++) {
+        const bool longest = cols == 2 ? pg == 1 : pg == 3;  // the page with the 16th
+        const Top25Place at = top25_place(march, pg, cols, width);
+        const int letters = longest ? 10 : 9;
+        for (uint32_t c = 0; c < cols; c++) {
+          CHECK(at.rank_x[c] >= 0 && at.row_x[c] >= at.rank_x[c] + 10);
+          const int end = at.row_x[c] + letters * 5 - 1;
+          CHECK(end <= (c == 0 && cols == 2 ? at.rank_x[1] - 2 : width));
+        }
+        if (!longest) {  // where it has always been
+          CHECK_EQ(at.rank_x[0], cols == 2 ? width / 2 - 62 : 1);
+          CHECK_EQ(at.row_x[0], at.rank_x[0] + 15);
+        }
+        if (cols == 2)
+          CHECK_EQ(at.row_x[1] - at.rank_x[1], at.row_x[0] - at.rank_x[0]);
+      }
+    }
 
   // The poll's name for the header.
   char when[8];
@@ -9407,7 +9444,7 @@ static void test_rankings() {
   CHECK_EQ(std::string(o.rows[0].rec), std::string(""));
   CHECK_EQ(std::string(o.rows[1].rec), std::string(""));
   CHECK_EQ((int) o.rows[1].prev, 0);
-  CHECK_EQ(top25_row(League::NCAA, o.rows[1]), std::string(" 3 ?"));
+  CHECK_EQ(top25_row(League::NCAA, o.rows[1]), std::string("?"));
   std::string many = R"({"date":"2026-10-25T07:00Z","ranks":[)";
   for (int i = 1; i <= 30; i++)
     many += std::string(i > 1 ? "," : "") + R"({"current":)" + std::to_string(i) + R"(,"team":{"$ref":"x/teams/2390"}})";

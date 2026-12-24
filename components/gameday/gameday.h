@@ -852,10 +852,15 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   ::espn::FieldStrip field_strip(int width_px) const { return ::espn::field_strip(this->game_, width_px); }
   void set_msg_roll_ms(uint32_t ms) { this->msg_roll_ms_ = ms; }
   // The Top 25 card's page (gd_top25_card in firmware/pages/gameday-live.yaml):
-  // its header, "" while the card is down, and up to two columns of rows.
-  // The page says how many columns the display has room for.
+  // its header, "" while the card is down, and up to two columns of rows,
+  // each with its ranks. The page says how many columns the display has room
+  // for, and top25_place where they go on one this wide.
   const std::string &top25_head() const { return this->top25_head_; }
   const std::string &top25_col(int i) const { return this->top25_col_[i == 1 ? 1 : 0]; }
+  const std::string &top25_rank(int i) const { return this->top25_rank_[i == 1 ? 1 : 0]; }
+  ::espn::Top25Place top25_place(int width) const {
+    return ::espn::top25_place(this->top25_[this->top25_slot_ == 1 ? 1 : 0], this->top25_page_, this->top25_cols_, width);
+  }
   void set_top25_cols(uint32_t cols) { this->top25_cols_ = cols >= 2 ? 2 : 1; }
   // The golf card's page (gd_golf_card in firmware/pages/gameday-live.yaml):
   // its header, "" while the card is down, and its rows. wide says the
@@ -1209,7 +1214,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool top25_shown_{false};
   uint32_t top25_since_ms_{0};  // when the page went up, or the card last came down
   uint32_t top25_tick_ms_{0};
-  std::string top25_head_, top25_col_[2];
+  std::string top25_head_, top25_col_[2], top25_rank_[2];
   uint8_t top25_slots_() const;  // bit per slot: the college leagues the panel follows
   void top25_tick_();
   void top25_show_();
