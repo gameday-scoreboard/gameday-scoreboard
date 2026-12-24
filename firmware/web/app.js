@@ -8480,7 +8480,8 @@ const homeColleges = (state) => {
     if (!S || offer.busy) return;
     const list = pans.list();
     const self = list.find((p) => p.self);
-    const can = teamAll(), mine = teamCan();
+    // One list for all of these: each call makes its own copies of the panels.
+    const can = teamAll(), mine = can.filter((p) => !notMine(p.name));
     const on = mine.filter((p) => p.me.teamup !== "off");
     // A panel put beside a team can join it. With the others off, one Not now is everyone's.
     const ask = S.setup !== false && S.teamup === "off" && S.teamask === true && can.length > 0
