@@ -147,7 +147,7 @@ static void test_times() {
   CHECK_EQ(own_epoch(nullptr), 0);
   // A town on UTC
   WxForecast f;
-  CHECK(read(swap(recorded(), "-04:00", "Z"), f, utc));
+  CHECK(read(swap(recorded(), "-04:00", "Z"), f, utc, kReadAt - 4 * 3600));
   CHECK_EQ(f.hour0, wx_days_from_civil(2022, 4, 16) * 24 + 22);
   CHECK_EQ(f.sunrise[0], 6 * 60 + 55);
 }
