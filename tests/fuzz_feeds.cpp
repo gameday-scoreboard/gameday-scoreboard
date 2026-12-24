@@ -288,8 +288,11 @@ size_t wx_view_sum(const WxPageView &v, int w) {
   check_text(v.feels, "the weather page's feels like");
   check_text(v.words, "the weather page's words");
   check_text(v.line, "the weather page's line of facts");
-  // Every fact fits the line; a live game is held to its own row
-  const size_t max = v.fact == WxFact::LIVE ? (w >= 128 ? kWxRowWide : kWxRowNarrow) : wx_line_max(w);
+  // Every fact fits the line; a live game is held to its own row, and the
+  // high and low have a letter more on a 64 wide screen
+  const size_t max = v.fact == WxFact::LIVE   ? (w >= 128 ? kWxRowWide : kWxRowNarrow)
+                     : v.fact == WxFact::HILO ? wx_hilo_max(w)
+                                              : wx_line_max(w);
   if (wx_letters(v.line) > max) {
     fprintf(stderr, "weather line too long for %d wide: %s\n", w, v.line);
     abort();
@@ -767,6 +770,11 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
       forecast.day0 = days.day0 + (knobs & 3);
       wx_use_nws(forecast, days);
     }
+  }
+  {
+    ChunkSource s(data, size, chunk);
+    if (parse_nws_hour_from(s, now, hour))
+      hour_ok = true;
   }
   sink = sink + wx_run(place, place_ok, forecast, forecast_ok, hour, hour_ok, knobs, now);
 

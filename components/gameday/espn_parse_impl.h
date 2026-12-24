@@ -302,7 +302,7 @@ inline std::string venue_place(const std::string &city, const std::string &state
 inline bool snapshot_from_event(JsonObjectConst ev, uint32_t our_team_id, GameSnapshot &out) {
   GameSnapshot s;
   s.event_id = str_or_empty(ev["id"]);
-  s.kickoff_epoch = parse_iso8601_z(str_or_empty(ev["date"]));
+  s.kickoff_epoch = parse_iso8601_z(ev["date"].as<const char *>());
   JsonObjectConst status = ev["status"];
   std::string state = str_or_empty(status["type"]["state"]);
   if (state == "in")
@@ -351,7 +351,7 @@ inline bool snapshot_from_event(JsonObjectConst ev, uint32_t our_team_id, GameSn
     int rank_v = c["curatedRank"]["current"] | 99;
     uint8_t rank = (uint8_t) (rank_v >= 1 && rank_v <= 25 ? rank_v : 99);
     std::string color = str_or_empty(c["team"]["color"]);
-    std::string logo = dark_logo(str_or_empty(c["team"]["logo"]));
+    std::string logo = dark_logo(c["team"]["logo"].as<const char *>());
     bool winner = c["winner"] | false;
     int timeouts = home ? home_to : away_to;
     bool ours = id == our_team_id;
@@ -445,7 +445,7 @@ inline bool snapshot_from_event(JsonObjectConst ev, uint32_t our_team_id, GameSn
     }
   }
   s.valid = true;
-  out = s;
+  out = std::move(s);
   return true;
 }
 
@@ -589,7 +589,7 @@ template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
   JsonObjectConst ne = team["nextEvent"][0];
   if (!ne.isNull()) {
     s.event_id = detail::str_or_empty(ne["id"]);
-    s.kickoff_epoch = parse_iso8601_z(detail::str_or_empty(ne["date"]));
+    s.kickoff_epoch = parse_iso8601_z(ne["date"].as<const char *>());
     s.time_tbd = detail::time_tbd(ne["competitions"][0]);
     s.next_final = detail::str_or_empty(ne["competitions"][0]["status"]["type"]["state"]) == "post";
     s.neutral = ne["competitions"][0]["neutralSite"] | false;
@@ -607,7 +607,7 @@ template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
     }
   }
   s.valid = true;
-  out = s;
+  out = std::move(s);
   return true;
 }
 
@@ -661,7 +661,7 @@ template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, St
       continue;
     }
     g.event = (uint32_t) strtoul(detail::str_or_empty(e["id"]).c_str(), nullptr, 10);
-    g.kickoff = parse_iso8601_z(detail::str_or_empty(e["date"]));
+    g.kickoff = parse_iso8601_z(e["date"].as<const char *>());
     LiveGame live;  // where it stands, for its interest
     live.league = league;
     live.period = (uint8_t) (e["status"]["period"] | 0);
@@ -717,7 +717,7 @@ template<typename TInput> bool parse_rankings(TInput &input, Poll &out) {
   if (ranks.isNull() || ranks.size() == 0)
     return false;
   Poll p;
-  p.date = parse_iso8601_z(detail::str_or_empty(doc["date"]));
+  p.date = parse_iso8601_z(doc["date"].as<const char *>());
   top25_when(doc["occurrence"]["displayValue"] | "", doc["occurrence"]["last"] | false, p.when);
   for (JsonObjectConst r : ranks) {
     if (p.rows.size() >= kTop25RowsMax)
@@ -1104,9 +1104,9 @@ class GolfRead {
     } else if (strcmp(key, "name") == 0) {
       snprintf(b.event, sizeof(b.event), "%s", str_or_empty(v).c_str());
     } else if (strcmp(key, "date") == 0) {
-      b.start_epoch = parse_iso8601_z(str_or_empty(v));
+      b.start_epoch = parse_iso8601_z(v.as<const char *>());
     } else if (strcmp(key, "endDate") == 0) {
-      b.end_epoch = parse_iso8601_z(str_or_empty(v));
+      b.end_epoch = parse_iso8601_z(v.as<const char *>());
     } else {
       const std::string state = str_or_empty(v["type"]["state"]);
       b.state = state == "in" ? GolfState::IN : state == "post" ? GolfState::POST : GolfState::PRE;
@@ -1503,7 +1503,7 @@ bool parse_upcoming(TInput &input, uint32_t our_team_id, size_t max, std::vector
       continue;
     Upcoming u;
     u.event_id = detail::str_or_empty(ev["id"]);
-    u.kickoff_epoch = parse_iso8601_z(detail::str_or_empty(ev["date"]));
+    u.kickoff_epoch = parse_iso8601_z(ev["date"].as<const char *>());
     u.time_tbd = detail::time_tbd(comp);
     u.neutral = comp["neutralSite"] | false;
     for (JsonObjectConst c : comp["competitors"].as<JsonArrayConst>()) {
@@ -1576,7 +1576,7 @@ template<typename TInput> bool parse_season(TInput &input, uint32_t our_team_id,
   for (JsonObjectConst ev : doc["events"].as<JsonArrayConst>()) {
     JsonObjectConst comp = ev["competitions"][0];
     const std::string state = detail::str_or_empty(comp["status"]["type"]["state"]);
-    const int64_t at = parse_iso8601_z(detail::str_or_empty(ev["date"]));
+    const int64_t at = parse_iso8601_z(ev["date"].as<const char *>());
     JsonObjectConst us, them;
     for (JsonObjectConst c : comp["competitors"].as<JsonArrayConst>()) {
       if ((uint32_t) atol(detail::str_or_empty(c["team"]["id"]).c_str()) == our_team_id)
@@ -1699,7 +1699,7 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
         snprintf(round, sizeof(round), "%s", tourney_round(head).c_str());
         if (title_final != nullptr && state == "post" && (ev["status"]["type"]["completed"] | false) &&
             tourney_title(tourney, head)) {
-          int64_t k = parse_iso8601_z(detail::str_or_empty(ev["date"]));
+          int64_t k = parse_iso8601_z(ev["date"].as<const char *>());
           if (k > *title_final)
             *title_final = k;
         }
@@ -1721,7 +1721,7 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
         if (detail::str_or_empty(c["homeAway"]) != "home")
           away = (uint32_t) atol(detail::str_or_empty(c["id"]).c_str());
     if (state == "pre" && !tbd) {
-      int64_t k = parse_iso8601_z(detail::str_or_empty(ev["date"]));
+      int64_t k = parse_iso8601_z(ev["date"].as<const char *>());
       if (k > 0 && counts && next_kickoff != nullptr && (*next_kickoff == 0 || k < *next_kickoff))
         *next_kickoff = k;
       if (k > 0 && watch != nullptr && watch_kickoff != nullptr && (*watch_kickoff == 0 || k < *watch_kickoff))
@@ -1845,7 +1845,7 @@ int parse_team_game(TInput &input, uint32_t our_team_id, const std::string &skip
       if ((uint32_t) atol(detail::str_or_empty(c["id"]).c_str()) != our_team_id)
         continue;
       out.event_id = detail::str_or_empty(ev["id"]);
-      out.kickoff_epoch = parse_iso8601_z(detail::str_or_empty(ev["date"]));
+      out.kickoff_epoch = parse_iso8601_z(ev["date"].as<const char *>());
       out.time_tbd = detail::time_tbd(ev["competitions"][0]);
       return out.event_id.empty() ? 0 : 1;
     }
@@ -1901,6 +1901,9 @@ bool parse_event(TInput &input, Sport sport, uint32_t our_team_id, GameSnapshot 
     detail::basketball_from_event(doc.as<JsonObjectConst>(), s);
   if (sport == Sport::HOCKEY)
     detail::hockey_from_event(doc.as<JsonObjectConst>(), s);
+  // A copy, not a move: the panel reads every poll into the same game, whose
+  // strings already have the room. A move would trade them for this read's,
+  // and long-lived strings that change address split the internal heap.
   out = s;
   return true;
 }

@@ -1,6 +1,8 @@
 // Host tests for the Weather page: the forecast's hours, suns and facts
 // (weather.h), what the page says (weather_page.h), and its place under
 // Showing and After the game (showing.h, wake.h). Build with `make` in tests/.
+#include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -784,7 +786,7 @@ static void test_held() {
     uint32_t rgb = 0;
     WxFact fact = WxFact::HILO;
     const std::string s = line_at(in, fc, 0, &fact, &rgb);
-    CHECK(wx_letters(s.c_str()) <= wx_line_max(w));
+    CHECK(wx_letters(s.c_str()) <= (fact == WxFact::HILO ? wx_hilo_max(w) : wx_line_max(w)));
     CHECK_EQ(rgb, kWxsLight);
     // Two minutes of turns, with and without a live game. Held on the next
     // hours of a 64x64 or 128x64, the hours take turns: 2, 4 and 6 hours out
@@ -909,6 +911,141 @@ static void test_held() {
   CHECK(wx_hold_from_stored(5) == WxHold::SUN);
   CHECK(wx_hold_from_stored(6) == WxHold::TURNS);
   CHECK(wx_hold_from_stored(255) == WxHold::TURNS);
+}
+
+// The columns a Spleen 5x8 line has ink in, from the font the panel draws
+// with: the first and the last, counted from the line's left edge.
+static void ink_cols(const std::string &s, int &first, int &last) {
+  static std::vector<std::vector<int>> rows;
+  if (rows.empty()) {
+    rows.resize(128);
+    std::ifstream bdf("../firmware/fonts/spleen-5x8.bdf");
+    std::string line;
+    int code = -1;
+    bool bits = false;
+    while (std::getline(bdf, line)) {
+      if (line.rfind("ENCODING ", 0) == 0)
+        code = atoi(line.c_str() + 9);
+      else if (line.rfind("BITMAP", 0) == 0)
+        bits = true;
+      else if (line.rfind("ENDCHAR", 0) == 0)
+        bits = false;
+      else if (bits && code >= 0 && code < 128)
+        rows[code].push_back((int) strtol(line.c_str(), nullptr, 16));
+    }
+  }
+  first = 1000;
+  last = -1;
+  for (size_t i = 0; i < s.size(); i++)
+    for (int row : rows[(unsigned char) s[i] & 127])
+      for (int c = 0; c < 5; c++)
+        if ((row & (0x80 >> c)) != 0) {
+          first = std::min(first, (int) i * 5 + c);
+          last = std::max(last, (int) i * 5 + c);
+        }
+}
+
+// Every high and low from -99 to 199 degrees, in F and C, is whole on every
+// panel size, today's and tomorrow's.
+static void test_hilo_fits() {
+  // The words at the edges, on a 64 wide screen and wider
+  struct Want {
+    int hi, lo;
+    const char *small, *small_tmrw, *wide, *wide_tmrw;
+  };
+  const Want want[] = {
+      {82, 67, "Hi 82 Lo 67", "Tmrw 82/67", "Hi 82  Lo 67", "Tomorrow 82 / 67"},
+      {-5, -12, "Hi -5 Lo -12", "Tmrw -5/-12", "Hi -5  Lo -12", "Tomorrow -5 / -12"},
+      {-23, -29, "Hi -23 Lo -29", "Tmrw -23/-29", "Hi -23  Lo -29", "Tomorrow -23 / -29"},
+      {105, 100, "Hi 105 Lo 100", "Tmrw 105/100", "Hi 105  Lo 100", "Tomorrow 105 / 100"},
+      // What the fuzzer found, and the lowest the readers let through
+      {48, -136, "Hi 48 Lo -136", "Tmrw 48/-136", "Hi 48  Lo -136", "Tomorrow 48 / -136"},
+      {-136, -140, "Hi-136 Lo-140", "Tmrw-136/-140", "Hi -136  Lo -140", "Tomorrow -136 / -140"},
+  };
+  const int sizes[5][2] = {{64, 64}, {128, 64}, {192, 64}, {256, 64}, {128, 128}};
+  WxForecast f = coppell();
+  auto text = [&](int hi, int lo, bool fahr, bool tomorrow, int w, int h, char (&out)[56]) {
+    // Tenths of a degree F, as the forecast has them; a degree C is 1.8 F
+    const int hi10 = fahr ? hi * 10 : 320 + hi * 18, lo10 = fahr ? lo * 10 : 320 + lo * 18;
+    WxDay &d = tomorrow ? f.next[0] : f.today;
+    d.hi10 = hi10;
+    d.lo10 = lo10;
+    WxPageIn in = page_in(at(tomorrow ? 21 : 9, 0), w, h);
+    in.fahrenheit = fahr;
+    uint32_t rgb = 0;
+    wx_fact_text(out, sizeof(out), rgb, WxFact::HILO, in, f);
+  };
+  char s[56];
+  for (const Want &x : want)
+    for (bool fahr : {true, false}) {
+      text(x.hi, x.lo, fahr, false, 64, 64, s);
+      CHECK_STR(s, x.small);
+      text(x.hi, x.lo, fahr, true, 64, 64, s);
+      CHECK_STR(s, x.small_tmrw);
+      text(x.hi, x.lo, fahr, false, 128, 64, s);
+      CHECK_STR(s, x.wide);
+      text(x.hi, x.lo, fahr, true, 128, 64, s);
+      CHECK_STR(s, x.wide_tmrw);
+    }
+
+  // Each pair's line, drawn: every bit of ink on the screen, both numbers in
+  // full, and the spaces kept. One check a size, naming the first that fails.
+  size_t walked = 0;
+  for (const auto &wh : sizes) {
+    std::string bad;
+    for (int hi = -99; hi <= 199 && bad.empty(); hi++)
+      for (int lo = -99; lo <= hi && bad.empty(); lo++)
+        for (int k = 0; k < 4 && bad.empty(); k++) {
+          const bool tomorrow = (k & 2) != 0;
+          text(hi, lo, (k & 1) != 0, tomorrow, wh[0], wh[1], s);
+          WxPageView v;
+          v.fact = WxFact::HILO;
+          snprintf(v.line, sizeof(v.line), "%s", s);
+          F1Frame fr;
+          fr.w = wh[0];
+          fr.h = wh[1];
+          WxsTexts out;
+          wxs_line(out, fr, v);
+          int a = 0, b = 0;
+          if (tomorrow ? sscanf(s, wh[0] < 128 ? "Tmrw %d/%d" : "Tomorrow %d / %d", &a, &b) != 2
+                       : sscanf(s, "Hi %d Lo %d", &a, &b) != 2)
+            bad = s;
+          int first, last;
+          ink_cols(s, first, last);
+          if (a != hi || b != lo || s[tomorrow ? (wh[0] < 128 ? 4 : 8) : 2] != ' ' || out.n != 1 ||
+              out.t[0].font != WxsFont::F8 || last < 0 || out.t[0].x + first < 0 || out.t[0].x + last >= fr.w)
+            bad = s;
+          walked++;
+        }
+    CHECK_STR(bad, "");
+  }
+  // 299 highs, each with every low up to it, in F and C, today and tomorrow
+  CHECK_EQ(walked, (size_t) 299 * 300 / 2 * 4 * 5);
+
+  // Past what the readers let through, a line may run long but never past
+  // its own bytes
+  for (int t10 : {INT16_MIN, INT16_MAX, INT32_MIN / 1000, INT32_MAX / 1000})
+    for (bool tomorrow : {false, true})
+      for (int w : {64, 128}) {
+        struct {
+          char line[24];
+          char after[8];
+        } g;
+        memset(&g, 'x', sizeof(g));
+        f.today.hi10 = f.today.lo10 = f.next[0].hi10 = f.next[0].lo10 = t10;
+        uint32_t rgb = 0;
+        wx_fact_text(g.line, sizeof(g.line), rgb, WxFact::HILO, page_in(at(tomorrow ? 21 : 9, 0), w, 64), f);
+        CHECK(memchr(g.line, '\0', sizeof(g.line)) != nullptr);
+        CHECK(memcmp(g.after, "xxxxxxxx", 8) == 0);
+      }
+
+  // The forecast CI's fuzzer found: its second day is 47.9 and -136.2
+  std::string json = slurp("fixtures/wx_forecast_bad_low.json");
+  WxForecast odd;
+  CHECK(parse_forecast(json, odd));
+  WxPageIn in = page_in(at(21, 30), 64, 64);
+  in.hold = WxHold::HILO;
+  CHECK_STR(line_at(in, odd, 0), "Tmrw 48/-136");
 }
 
 // The texts' places on each screen: inside it, off the ground (but the line
@@ -1426,9 +1563,9 @@ static int kick_reads(int games, int hours) {
     const std::string event = std::to_string(401800000 + g), place = "Town " + std::to_string(g);
     const int64_t kickoff = 1797000000 + g * 3600;
     const uint32_t now = (uint32_t) t * 1000u;
-    switch (kicks.due(event, kickoff, place, now)) {
+    switch (kicks.due(event, kickoff, place, now, 0)) {
       case 3:
-        kicks.put_venue(place, true, 30.0f + g, -90.0f);
+        kicks.put_venue(place, true, 30.0f + g, -90.0f, false);
         reads++;
         break;
       case 4:
@@ -1454,14 +1591,14 @@ static void test_kick_reads() {
   CHECK_EQ(kick_reads(6, 7), 6 * 4);
   // A place Open-Meteo doesn't know isn't asked for again.
   WxKicks k;
-  k.put_venue("Nowhere", false, 0, 0);
-  CHECK_EQ((int) k.due("1", 100, "Nowhere", 5000), 0);
+  k.put_venue("Nowhere", false, 0, 0, false);
+  CHECK_EQ((int) k.due("1", 100, "Nowhere", 5000, 0), 0);
   // A game moved to another hour or place reads again; the old read stays its own.
-  k.put_venue("Town", true, 1, 2);
+  k.put_venue("Town", true, 1, 2, false);
   k.put_slot("1", 100, "Town", WxHour{true, 700, 0, false}, 5000);
-  CHECK_EQ((int) k.due("1", 100, "Town", 6000), 0);
-  CHECK_EQ((int) k.due("1", 200, "Town", 6000), 4);
-  CHECK_EQ((int) k.due("1", 100, "City", 6000), 3);
+  CHECK_EQ((int) k.due("1", 100, "Town", 6000, 0), 0);
+  CHECK_EQ((int) k.due("1", 200, "Town", 6000, 0), 4);
+  CHECK_EQ((int) k.due("1", 100, "City", 6000, 0), 3);
 }
 
 // A forecast at 10:20 AM on kDay with the hours from 10 AM in whole degrees
@@ -1683,6 +1820,7 @@ int main() {
   test_sky_facts();
   test_rain_and_live();
   test_held();
+  test_hilo_fits();
   test_layout();
   test_looks();
   test_big_layout();
