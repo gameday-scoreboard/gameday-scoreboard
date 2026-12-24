@@ -1980,6 +1980,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool f1_follows_() const;    // F1 is followed in this mode
   bool ufc_follows_() const;   // UFC is followed in this mode
   void sport_put_(::espn::SportUp was);  // the page of what is up now, after `was`
+  // fav_base_since_ and live_started_ms_ less the time a sport hid the board (turn_since)
+  int64_t fav_turn_since_(int64_t now_epoch) const;
+  uint32_t live_turn_since_(uint32_t now) const;
   ::espn::SportUp sport_page_() const;   // which page that is
   bool games_step_(uint32_t now);  // two or four games: which are up; true when the page goes up or down
   void games_list_();

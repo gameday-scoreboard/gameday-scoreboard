@@ -146,6 +146,28 @@ void GamedayComponent::sport_put_(::espn::SportUp was) {
     this->sport_.show((uint8_t) up);
 }
 
+// Favorite teams: when the turn of the favorite on the board began, less the
+// time a sport hid it. The idle playlist goes on as it was: a sport never
+// takes turns with it.
+int64_t GamedayComponent::fav_turn_since_(int64_t now_epoch) const {
+  if (!this->fav_locked_)
+    return this->fav_base_since_;
+  return ::espn::turn_since<int64_t>(this->fav_base_since_, ::espn::sport_hid_ms(this->sport_.turn, millis()) / 1000,
+                                     now_epoch);
+}
+
+// The same for the game Live games follows. Only while its next switch comes
+// on the plain timer: Pick the best game waits for a break in the game, and
+// Stick with a favorite up looks slowly, whatever the screen shows.
+uint32_t GamedayComponent::live_turn_since_(uint32_t now) const {
+  const bool on_fav = this->take_over_() && this->live_fav_ >= 0;
+  if (this->live_fallback_ || this->live_none_ || this->live_started_ms_ == 0 ||
+      !::espn::rotate_on_timer(on_fav && this->prefs4_.collide == 0, on_fav, this->best_game()))
+    return this->live_started_ms_;
+  const uint32_t since = ::espn::turn_since(this->live_started_ms_, ::espn::sport_hid_ms(this->sport_.turn, now), now);
+  return since == 0 ? 1 : since;  // 0 is no game picked
+}
+
 // Twice a second: which of the three is on for the owner, and whose turn it
 // is against a live game of theirs (Switch every). A change puts the page up
 // or the board's page back, unless Showing has another page on the screen.
@@ -178,7 +200,22 @@ void GamedayComponent::sport_tick_() {
   // no team picked and no playlist the board follows anyone's game, so the
   // followed driver, golfer or fighter keeps the screen.
   const bool game = this->board_live_() && (!this->no_team_default() || this->sport_list_() != 0);
-  if (!::espn::sport_step(p.turn, want, game, now, ::espn::sport_turn_ms(this->rotate_s())) && !games) {
+  const bool hid = p.turn.up != ::espn::SportUp::NONE;
+  const int64_t fav_since = hid ? this->fav_turn_since_((int64_t) this->time_->timestamp_now()) : 0;
+  const uint32_t live_since = this->live_turn_since_(now);
+  const bool turned = ::espn::sport_step(p.turn, want, game, now, ::espn::sport_turn_ms(this->rotate_s()));
+  if (hid && p.turn.up == ::espn::SportUp::NONE) {
+    // The board is back: its game's turn goes on from where it stood
+    this->fav_base_since_ = fav_since;
+    this->live_started_ms_ = live_since;
+    if (this->live_mode_() && this->schedule_.valid && !this->live_none_ && !this->live_fallback_ &&
+        !this->backing_off_()) {
+      const uint32_t wait = this->interval_for_phase_();
+      if ((int32_t) (this->next_fetch_ms_ - (now + wait)) > 0)
+        this->schedule_next_(wait);  // the read waited as if no switch were coming
+    }
+  }
+  if (!turned && !games) {
     const bool on_board = this->showing_now_() == ::espn::Showing::BOARD;
     if (p.show != nullptr && p.board_shown != nullptr &&
         ::espn::sport_reshow(was, on_board, on_board && p.board_shown())) {

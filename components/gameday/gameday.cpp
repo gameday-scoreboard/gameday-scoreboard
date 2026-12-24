@@ -2607,8 +2607,8 @@ bool GamedayComponent::fav_rival_news_() const {
 // from the main loop while a ticker day read runs, so no list is built.
 uint32_t GamedayComponent::alt_flip_in_ms_() const {
   if (!this->favorites_mode_() || this->prefs4_.collide != 1 || !this->fav_locked_ || this->demo_playing_() ||
-      this->time_ == nullptr)
-    return UINT32_MAX;
+      this->time_ == nullptr || this->sport_.turn.up != ::espn::SportUp::NONE)
+    return UINT32_MAX;  // a sport on the board's screen holds the turn too
   const ::espn::FavRules r = this->fav_rules_();
   const int64_t now = (int64_t) this->time_->timestamp_now();
   ::espn::FavGame base;
@@ -2629,7 +2629,7 @@ uint32_t GamedayComponent::alt_flip_in_ms_() const {
 bool GamedayComponent::fav_choose_(int64_t now_epoch) {
   std::vector<::espn::FavGame> games = this->fav_games_();
   ::espn::FavChoice c = ::espn::pick_favorite(games, now_epoch, this->fav_rules_(), this->fav_base_,
-                                              this->fav_base_since_, this->fav_pinned_);
+                                              this->fav_turn_since_(now_epoch), this->fav_pinned_);
   bool was_locked = this->fav_locked_;
   this->fav_locked_ = c.locked;
   if (this->fav_pinned_ >= 0 && !c.locked && c.index != this->fav_pinned_)
@@ -3905,7 +3905,7 @@ bool GamedayComponent::leaders_fit_(uint32_t now) const {
   const bool stays = this->rot_.list.size() < 2 &&
                      ::espn::rotate_list_fresh(now, this->rot_.list_ms, this->rotate_s(),
                                                this->rot_.list_gen == this->generation_);
-  return ::espn::leaders_fit(::espn::rotate_on_timer(held, on_fav, this->best_game()), now - this->live_started_ms_,
+  return ::espn::leaders_fit(::espn::rotate_on_timer(held, on_fav, this->best_game()), now - this->live_turn_since_(now),
                              this->rotate_switch_ms_(held, on_fav), stays);
 }
 
@@ -5839,9 +5839,11 @@ uint32_t GamedayComponent::interval_for_phase_() const {
     uint32_t left = since >= this->live_rescan_ms_ ? 0 : this->live_rescan_ms_ - since;
     if (ms > left)
       ms = left;
-  } else if (this->live_mode_() && this->live_started_ms_ != 0 && this->away_ms_ == 0) {
+  } else if (this->live_mode_() && this->live_started_ms_ != 0 && this->away_ms_ == 0 &&
+             this->sport_.turn.up == ::espn::SportUp::NONE) {
     // Live games: the read that comes when Switch every runs out, not the
     // one after it (rotate_wait_ms). The same on_fav and held as start_job_.
+    // No switch comes while a sport has the screen (turn_since).
     bool on_fav = this->take_over_() && this->live_fav_ >= 0;
     bool held = on_fav && this->prefs4_.collide == 0;
     ms = ::espn::rotate_wait_ms(ms, millis() - this->live_started_ms_, this->rotate_switch_ms_(held, on_fav), held,
@@ -5854,7 +5856,7 @@ uint32_t GamedayComponent::rotate_switch_ms_(bool held, bool on_fav) const {
   uint32_t sw = (uint32_t) this->rotate_s() * 1000u;
   if (!::espn::rotate_on_timer(held, on_fav, this->best_game()))
     return sw;
-  return sw - ::espn::rotate_lead_ms(this->live_started_ms_ + sw, this->rot_.list_ms, this->rotate_s(),
+  return sw - ::espn::rotate_lead_ms(this->live_turn_since_(millis()) + sw, this->rot_.list_ms, this->rotate_s(),
                                      this->rot_.list_gen == this->generation_, this->rot_.scan_ms);
 }
 
@@ -6054,7 +6056,7 @@ void GamedayComponent::start_job_() {
         uint32_t switch_ms = this->rotate_switch_ms_(held, on_fav);
         bool early = switch_ms < (uint32_t) this->rotate_s() * 1000u;
         bool rotate = this->away_ms_ == 0 && this->live_started_ms_ != 0 &&
-                      ::espn::rotate_due(now - this->live_started_ms_, switch_ms, held, on_fav,
+                      ::espn::rotate_due(now - this->live_turn_since_(now), switch_ms, held, on_fav,
                                          this->best_game(), brk, this->break_looked_);
         bool ended = this->game_.valid && this->game_.state != GameState::IN;
         // Switch every under a minute: move to another game the last scan

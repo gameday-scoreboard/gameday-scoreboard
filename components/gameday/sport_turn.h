@@ -180,6 +180,24 @@ inline bool sport_step(SportTurn &t, SportUp want, bool team_live, uint32_t now,
   return true;
 }
 
+// How long a sport has had the screen in the board's place so far, 0 with the
+// board up.
+inline uint32_t sport_hid_ms(const SportTurn &t, uint32_t now) {
+  return t.up == SportUp::NONE ? 0 : now - t.since_ms;
+}
+
+// Two games taking turns on the board (Two games at once, Live games) and the
+// board taking turns with a sport all run on Switch every. A game's turn
+// stands still while a sport hides the board, or the same game tends to be up
+// each time the board comes back and the other is hardly seen. since: when the
+// game's turn began; hid: how long the board has been hidden, up to now. The
+// answer is `since` moved on by the part of the turn nobody saw. In
+// milliseconds or seconds, all three the same.
+template<typename T> inline T turn_since(T since, T hid, T now) {
+  const T age = now - since;
+  return since + (age < hid ? age : hid);
+}
+
 // Whether a sport that is up needs its page put back: Showing is on the
 // Scoreboard and the board's own page is on the screen. Picking Scoreboard
 // again (Home Assistant's select, an app) makes the page manager load the
