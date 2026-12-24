@@ -92,8 +92,9 @@ inline uint32_t backoff_left_ms(uint32_t since_ms, uint32_t wait_ms, uint32_t no
 // board. A read the job's time limit stopped is tried again after a failed
 // read's wait, kUpcomingTries reads in all, and never before the game on the
 // board was read again: on a link that slow one try takes the 90 s the limit
-// allows, and the score can't wait behind several. A read that failed any
-// other way waits for the next team read. Main loop only.
+// allows, and the score can't wait behind several. A read the loop wrote off
+// at the job's deadline counts as stopped too. One that failed any other way
+// waits for the next team read. Main loop only.
 static const uint8_t kUpcomingTries = 3;
 struct UpcomingDue {
   bool due{false};

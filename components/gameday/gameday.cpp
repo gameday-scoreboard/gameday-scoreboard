@@ -3323,6 +3323,9 @@ void GamedayComponent::loop() {
         if (this->job_.need_scan)
           this->live_started_ms_ =
               ::espn::live_clock_after_failed_scan(this->live_started_ms_, this->live_fallback_, this->recap_on_);
+        // One of the list's tries, unless the board follows another team now.
+        if (this->job_.need_upcoming && this->job_.generation == this->generation_)
+          this->upcoming_ended_(true, this->gave_up_ms_);
         // The look for a game in place of one ESPN stopped serving is still
         // owed, as after one that failed (apply_job_).
         if (this->job_.scan_lost)
@@ -5878,6 +5881,15 @@ uint32_t GamedayComponent::interval_for_phase_() const {
   return ms;
 }
 
+void GamedayComponent::upcoming_ended_(bool stopped, uint32_t now) {
+  if (this->upcoming_due_.ended(stopped, now, random_uint32()))
+    ESP_LOGW(TAG, "Upcoming: the read ran out of time, next try in %us",
+             (unsigned) (this->upcoming_due_.wait_ms / 1000));
+  else if (stopped)
+    ESP_LOGW(TAG, "Upcoming: the read ran out of time %u times, waiting for the next schedule read",
+             (unsigned) ::espn::kUpcomingTries);
+}
+
 uint32_t GamedayComponent::board_wait_() const {
   const uint32_t ms = this->interval_for_phase_();
   // Live games on a live game reads no list (start_job_), so one left due
@@ -7064,12 +7076,7 @@ void GamedayComponent::apply_job_() {
     return;
   }
   if (j.need_upcoming) {
-    if (this->upcoming_due_.ended(j.upcoming_stopped, now, random_uint32()))
-      ESP_LOGW(TAG, "Upcoming: the read ran out of time, next try in %us",
-               (unsigned) (this->upcoming_due_.wait_ms / 1000));
-    else if (j.upcoming_stopped)
-      ESP_LOGW(TAG, "Upcoming: the read ran out of time %u times, waiting for the next schedule read",
-               (unsigned) ::espn::kUpcomingTries);
+    this->upcoming_ended_(j.upcoming_stopped, now);
     if (j.upcoming_ok)
       this->upcoming_ = j.upcoming;
     this->rebuild_state_(&this->last_fields_);

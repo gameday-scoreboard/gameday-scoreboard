@@ -3441,6 +3441,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool force_schedule_{false};
   std::vector<::espn::Upcoming> upcoming_;  // next games after the one on the board
   ::espn::UpcomingDue upcoming_due_;  // when to read that list
+  void upcoming_ended_(bool stopped, uint32_t now);  // a read of it ended, or was written off
   // The wait before the board's next cycle: the list's, or the game's own.
   uint32_t board_wait_() const;
   // True while the demo build's scripted game owns the board. Always false
