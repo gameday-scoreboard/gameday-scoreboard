@@ -10,7 +10,10 @@
 #include <cstdio>
 #include <cstring>
 
+#include "golf_page.h"
+#include "racing_board.h"
 #include "sport_turn.h"
+#include "ufc_moment.h"
 
 using namespace espn;
 
@@ -182,82 +185,112 @@ static void test_want() {
 // Two racing series with a race on one day.
 static void test_boards() {
   constexpr BoardOn NO = BoardOn::NO, OVER = BoardOn::OVER, RACE = BoardOn::RACE;
-  auto turn = [](BoardOn a, BoardOn b, uint32_t away_a, uint32_t away_b, int cur, uint32_t up_ms) {
+  constexpr uint32_t DONE = kBoardRunMs, MID = kBoardRunMs - 1;
+  auto turn = [](BoardOn a, BoardOn b, uint32_t away_a, uint32_t away_b, uint32_t run_a, uint32_t run_b, int cur) {
     const BoardOn on[2] = {a, b};
-    const uint32_t away[2] = {away_a, away_b};
-    return board_turn(on, away, 2, cur, up_ms);
+    const uint32_t away[2] = {away_a, away_b}, run[2] = {run_a, run_b};
+    return board_turn(on, away, run, 2, cur);
   };
-  CHECK(turn(NO, NO, 0, 0, -1, 0) == -1);
-  CHECK(turn(NO, NO, 0, 0, 1, 0) == -1);  // the one up has ended
-  CHECK(turn(NO, RACE, UINT32_MAX, 0, -1, 0) == 1);
-  // A race goes before a result, once the result has had its run
-  CHECK(turn(OVER, RACE, UINT32_MAX, 0, -1, 0) == 1);
-  CHECK(turn(RACE, OVER, 0, 5000, 1, kBoardRunMs - 1) == 1);
-  CHECK(turn(RACE, OVER, 0, 5000, 1, kBoardRunMs) == 0);
-  // Two alike: the one up keeps the page for its three scenes, then the other
+  CHECK(turn(NO, NO, 0, 0, 0, 0, -1) == -1);
+  CHECK(turn(NO, NO, 0, 0, 0, MID, 1) == -1);  // the one up has ended
+  CHECK(turn(NO, RACE, UINT32_MAX, 0, 0, 0, -1) == 1);
+  // A race goes before a result that has been shown, once that one's run is out
+  CHECK(turn(OVER, RACE, UINT32_MAX, 0, 0, 0, -1) == 1);
+  CHECK(turn(RACE, OVER, 5000, 0, DONE, MID, 1) == 1);
+  CHECK(turn(RACE, OVER, 5000, 0, DONE, DONE, 1) == 0);
   for (BoardOn on : {OVER, RACE}) {
-    CHECK(turn(on, on, 0, UINT32_MAX, 0, kBoardRunMs - 1) == 0);
-    CHECK(turn(on, on, 0, UINT32_MAX, 0, kBoardRunMs) == 1);
-    CHECK(turn(on, on, 45000, 0, 1, kBoardRunMs) == 0);
-    // After a game's turn: the one that was away longer
-    CHECK(turn(on, on, 60000, 15000, -1, 0) == 0);
-    CHECK(turn(on, on, 15000, 60000, -1, 0) == 1);
+    // Two alike: the one up keeps the page for its run, then the other
+    CHECK(turn(on, on, 0, UINT32_MAX, 0, 0, 0) == 0);
+    CHECK(turn(on, on, 0, UINT32_MAX, MID, 0, 0) == 0);
+    CHECK(turn(on, on, 0, UINT32_MAX, DONE, 0, 0) == 1);
+    CHECK(turn(on, on, 45000, 0, DONE, DONE, 1) == 0);
+    // After a game's turn: the one it cut short, else the one away longer
+    CHECK(turn(on, on, 60000, 75000, MID, DONE, -1) == 0);
+    CHECK(turn(on, on, 75000, 60000, DONE, 1, -1) == 1);
+    CHECK(turn(on, on, 60000, 15000, DONE, DONE, -1) == 0);
+    CHECK(turn(on, on, 15000, 60000, DONE, DONE, -1) == 1);
   }
-  CHECK(turn(RACE, NO, 0, UINT32_MAX, 0, 10 * kBoardRunMs) == 0);  // alone, it stays
-  CHECK(board_turn(nullptr, nullptr, 0, -1, 0) == -1);
+  CHECK(turn(NO, RACE, 0, 60000, MID, DONE, -1) == 1);          // cut short, but over now
+  CHECK(turn(RACE, NO, 0, UINT32_MAX, 10 * DONE, 0, 0) == 0);  // alone, it stays
+  CHECK(board_turn(nullptr, nullptr, nullptr, 0, -1) == -1);
 
-  // What each has on: a result counts as over once its page has read it
+  // What each has on: a result counts as over once it has had its run
   F1Weekend w = weekend(F1Kind::RACE, F1State::PRE, kNow + 60);
-  F1Race r;
-  CHECK(board_on_for(w, r, kNow, false) == NO);
-  CHECK(board_on_for(w, r, kNow, true) == RACE);
+  CHECK(board_on_for(w, 0, kNow, false) == NO);
+  CHECK(board_on_for(w, 0, kNow, true) == RACE);
   w = weekend(F1Kind::RACE, F1State::POST, kNow - 6000);
-  CHECK(board_on_for(w, r, kNow, true) == RACE);
-  r.comp = 2;  // the race before
-  r.state = F1State::POST;
-  CHECK(board_on_for(w, r, kNow, true) == RACE);
-  r.comp = 1;
-  CHECK(board_on_for(w, r, kNow, true) == OVER);
-  CHECK(board_on_for(w, r, kNow + 86400, true) == NO);
+  CHECK(board_on_for(w, 0, kNow, true) == RACE);
+  CHECK(board_on_for(w, 2, kNow, true) == RACE);  // the race before was shown
+  CHECK(board_on_for(w, 1, kNow, true) == OVER);
+  CHECK(board_on_for(w, 1, kNow + 86400, true) == NO);
 }
 
-// Two races under way, 0 ending at `end` and 1 an hour later, a second at a
-// time as the panel goes: a round is read only with the page up, once a
-// minute, and the turn starts again with the result.
-static void test_result_shown(uint32_t end) {
+#if RACING_BOARDS()
+// Two races under way from the start, `first` ending `end` in and the other an
+// hour later, a frame at a time as the panel goes: a round is read only with
+// the page up, a minute after the last and `read_ms` in the reading. With
+// game, a live game of the owner's takes turns with them, Switch every sw_s.
+static void test_result_shown(int first, uint32_t end, uint32_t read_ms, bool game, int sw_s) {
+  constexpr SportUp kUp[2] = {SportUp::NASCAR, SportUp::INDYCAR};
+  constexpr uint32_t kFrame = 100, kHour = 3600000;
   F1Weekend w[2] = {weekend(F1Kind::RACE, F1State::IN, kNow - 3600), weekend(F1Kind::RACE, F1State::IN, kNow - 3600)};
-  F1Race r[2];
-  uint32_t up = 0, drawn[2] = {0, 0}, round[2] = {0, 0}, shown = 0, after = 0;
-  int cur = -1;
-  for (uint32_t t = 1; t < end + 3600; t++) {
+  w[0].series = w[1].series = kBoardSeries[0];
+  static F1Race r[2];
+  r[0] = r[1] = {};
+  BoardClock clock[2];
+  SportTurn turn;
+  uint32_t asked[2] = {}, got[2] = {}, raced[2] = {}, result[2] = {}, early = 0;
+  int was = -1;
+  for (uint32_t t = kFrame; t < end + 2 * kHour; t += kFrame) {
     if (t == end)
-      w[0].s[0].state = F1State::POST;
-    BoardOn on[2];
-    uint32_t away[2];
-    for (int i = 0; i < 2; i++) {
-      on[i] = board_on_for(w[i], r[i], kNow + t, true);
-      away[i] = drawn[i] == 0 ? UINT32_MAX : (t - drawn[i]) * 1000;
+      w[first].s[0].state = F1State::POST;
+    if (t == end + kHour)
+      w[1 - first].s[0].state = F1State::POST;
+    const auto at = [&turn, &kUp] { return turn.up == kUp[0] ? 0 : turn.up == kUp[1] ? 1 : -1; };
+    if (t % 500 == 0) {
+      BoardOn on[2];
+      uint32_t away[2], run[2];
+      for (int i = 0; i < 2; i++) {
+        on[i] = board_on_for(w[i], clock[i].shown, kNow + t / 1000, true);
+        away[i] = clock[i].drawn_ms == 0 ? UINT32_MAX : t - clock[i].drawn_ms;
+        run[i] = clock[i].run_ms;
+      }
+      const int next = board_turn(on, away, run, 2, at());
+      CHECK(next >= 0);
+      if (next < 0)
+        return;
+      if (next != at())
+        clock[next].pick();
+      sport_step(turn, sport_want(turn.up, false, false, false, kUp[next]), game, t, sport_turn_ms(sw_s));
     }
-    const int next = board_turn(on, away, 2, cur, (t - up) * 1000);
-    if (next != cur)
-      up = t;
-    cur = next;
-    drawn[cur] = t;
-    if (round[cur] == 0 || t - round[cur] >= 60) {
-      round[cur] = t;
-      r[cur].comp = 1;
-      if (r[cur].state != w[cur].s[0].state && w[cur].s[0].state == F1State::POST)
-        up = t;
-      r[cur].state = w[cur].s[0].state;
+    const int up = at();
+    for (int i = 0; i < 2; i++)
+      if (asked[i] != 0 && t - asked[i] == read_ms) {
+        got[i] = t;
+        r[i].comp = 1;
+        r[i].state = w[i].s[0].state;
+      }
+    if (up >= 0) {
+      // Up again: at once, unless it was up a moment ago
+      if (asked[up] == 0 || t - asked[up] >= 60000 || (up != was && t - got[up] >= 120000))
+        asked[up] = t;
+      clock[up].tick(t, got[up] != 0, r[up]);
+      (r[up].state == F1State::POST ? result : raced)[up] += t < end + kHour ? kFrame : 0;
+      if (t < end)
+        early = std::max(early, raced[0] > raced[1] ? raced[0] - raced[1] : raced[1] - raced[0]);
     }
-    if (cur == 0 && r[0].state == F1State::POST)
-      shown++;
-    else if (r[0].state == F1State::POST)
-      after++;
+    was = up;
+    // The result has gone by, all of it, soon after the race
+    if (t == end + 10 * 60000)
+      CHECK(result[first] >= kBoardRunMs);
   }
-  CHECK(shown == kBoardRunMs / 1000);  // once, all of it
-  CHECK(after > 3400);                 // and soon enough
+  // Until then the two had the page alike, and the result had it once
+  CHECK(early <= 2 * kBoardRunMs);
+  CHECK(result[first] >= kBoardRunMs && result[first] <= kBoardRunMs + 1000);
+  CHECK(result[1 - first] == 0 && raced[1 - first] > raced[first]);
+  CHECK(clock[first].shown == 1 && clock[1 - first].shown == 1);  // and later the other's
 }
+#endif
 
 static void test_step() {
   const uint32_t sw = 60000;  // Switch every: one minute
@@ -328,6 +361,176 @@ static void test_step() {
     }
     CHECK(race_ms == 60u * 60u * 1000u);
     CHECK(up_changes == 24);
+  }
+}
+
+// The panel's own loop for the tests below: the turn is looked at twice a
+// second, a page draws ten times a second. Switch every is a minute.
+constexpr uint32_t kTick = 500, kFrame = 100, kEvery = 60000;
+
+// A team's win, read during the board's turn with a followed golfer's round
+// on. The final ends the turns with the game, so the round is due the screen
+// at once; "DAL WINS!" has it for its 10 seconds first.
+static void test_win_keeps_board() {
+  const uint32_t final_ms = 25000, win_ms = 10000;
+  SportTurn t;
+  uint32_t up_ms = 0;
+  for (uint32_t now = 0; now <= 60000 && up_ms == 0; now += kTick) {
+    const bool splash = now >= final_ms && now - final_ms < win_ms;
+    if (sport_step(t, SportUp::GOLF, now < final_ms, now, kEvery, splash))
+      up_ms = now;
+  }
+  CHECK(t.up == SportUp::GOLF);
+  CHECK(up_ms == 35000);
+
+  // A touchdown 5 seconds before the board's turn ends, 5 seconds long: the
+  // round goes up as it ends, and still gets its whole minute
+  SportTurn td;
+  up_ms = 0;
+  uint32_t down_ms = 0;
+  for (uint32_t now = 0; now <= 180000 && down_ms == 0; now += kTick) {
+    const bool splash = now >= 57000 && now - 57000 < 5000;
+    if (sport_step(td, SportUp::GOLF, true, now, kEvery, splash))
+      (td.up == SportUp::GOLF ? up_ms : down_ms) = now;
+  }
+  CHECK(up_ms == 62000);
+  CHECK(down_ms == 122000);
+
+  // With nothing playing the switch is on time, and the wait is over: the
+  // next one gets its own 15 seconds
+  SportTurn cap;
+  CHECK(!sport_step(cap, SportUp::GOLF, true, 60000, kEvery, true));
+  CHECK(!sport_step(cap, SportUp::GOLF, true, 74500, kEvery, true));
+  CHECK(sport_step(cap, SportUp::GOLF, true, 75000, kEvery, true));  // never longer
+  CHECK(cap.up == SportUp::GOLF && cap.since_ms == 75000);
+  CHECK(!sport_step(cap, SportUp::GOLF, true, 135000, kEvery, true));
+  CHECK(!sport_step(cap, SportUp::GOLF, true, 149500, kEvery, true));
+  CHECK(sport_step(cap, SportUp::GOLF, true, 150000, kEvery, true));
+  CHECK(cap.up == SportUp::NONE);
+
+  // The switch stops being due while it waits (the game ends, so the round
+  // keeps the screen): a later one starts its own wait
+  SportTurn off;
+  off.up = SportUp::GOLF;
+  CHECK(!sport_step(off, SportUp::GOLF, true, 60000, kEvery, true));
+  CHECK(!sport_step(off, SportUp::GOLF, false, 61000, kEvery, true));
+  CHECK(!sport_step(off, SportUp::NONE, false, 90000, kEvery, true));
+  CHECK(sport_step(off, SportUp::NONE, false, 105000, kEvery, true));
+
+  // The wait runs over the wrap of millis()
+  SportTurn wrap;
+  wrap.since_ms = 0xFFFFFFFFu - 64999;
+  CHECK(!sport_step(wrap, SportUp::GOLF, true, 0xFFFFFFFFu - 4999, kEvery, true));
+  CHECK(!sport_step(wrap, SportUp::GOLF, true, 9999, kEvery, true));
+  CHECK(sport_step(wrap, SportUp::GOLF, true, 10000, kEvery, true));
+}
+
+// A golf film that starts 4 seconds before Golf's turn ends plays to its end,
+// and one found by the read that says the round is over plays too.
+static void test_film_ends_turn() {
+  for (const bool round_over : {false, true}) {
+    SportTurn t;
+    t.up = SportUp::GOLF;
+    GolfPageState ps;
+    GolfPageIn in;
+    in.moments = true;
+    GolfFilmCue q;
+    q.film = ::golf::Film::kEagle;
+    q.dur = 9;
+    q.at_ms = 56000;
+    uint32_t down_ms = 0, played = 0;
+    for (uint32_t now = kFrame; now <= 90000 && down_ms == 0; now += kFrame) {
+      if (now == q.at_ms)
+        golf_film_push(ps, q);
+      const bool over = round_over && now >= q.at_ms;
+      if (now % kTick == 0 &&
+          sport_step(t, over ? SportUp::NONE : SportUp::GOLF, true, now, kEvery, golf_film_on(ps, now)))
+        down_ms = now;
+      in.now_ms = now;
+      if (down_ms == 0 && espn::detail::golf_film_direct(ps, in))
+        played += kFrame;
+    }
+    CHECK(played == 9000);
+    CHECK(down_ms == 65000);
+  }
+}
+
+// The chequered flag read in F1's last seconds: the podium has its 14
+static void test_podium_ends_turn() {
+  SportTurn t;
+  t.up = SportUp::F1;
+  F1Director d;
+  F1Race r;
+  F1Moment m;
+  m.kind = F1MomentKind::FINISH;
+  m.at_ms = 58000;
+  uint32_t down_ms = 0, played = 0;
+  for (uint32_t now = 250; now <= 90000 && down_ms == 0; now += 250) {
+    if (now == m.at_ms)
+      f1_push_moment(r, m);
+    if (now % kTick == 0 && sport_step(t, SportUp::F1, true, now, kEvery, f1_moment_on(d, r, true, now)))
+      down_ms = now;
+    if (down_ms == 0) {
+      f1_direct(d, r, 0, true, -1, now);
+      played += d.playing.kind == F1MomentKind::FINISH ? 250 : 0;
+    }
+  }
+  CHECK(played == 14000);
+  CHECK(down_ms == 72000);
+  // Moments off: one still in the queue holds nothing up
+  F1Race off;
+  f1_push_moment(off, m);
+  CHECK(!f1_moment_on(F1Director{}, off, false, 58000));
+}
+
+// A followed fighter's knockout read during a team's turn, as the panel runs
+// it: the UFC page draws only in its own turn. The result waits for that turn,
+// however long Switch every is, and plays whole; the knockdown before it waits
+// up to two minutes.
+static void test_result_waits_for_page() {
+  UfcFollow f;
+  memset(&f, 0, sizeof f);
+  f.fighter[0].id = 21;
+  for (const uint32_t every : {60000u, 300000u, 1800000u}) {
+    UfcCard c = ufc_card(UfcState::LIVE, 21);
+    c.n = 3;  // one still to come, so this one is held 3 minutes
+    c.bout[2].id = 503;
+    SportTurn t;  // the board's turn began at 0
+    UfcSplash s;
+    UfcResult r;
+    r.bout = 502;
+    r.method = UfcMethod::KO;
+    uint32_t held = 0, held_ms = 0, up_ms = 0, seen = 0, hidden = 0, down_ms = 0;
+    const uint32_t ko_ms = 20000;
+    for (uint32_t now = 0; now <= 2 * every + 60000 && down_ms == 0; now += kFrame) {
+      if (now == ko_ms) {
+        c.bout[1].state = UfcState::FINAL;
+        c.bout[1].red.winner = true;
+        held = 502;
+        held_ms = now;
+        CHECK(ufc_splash_due(s, c.bout[1], r));
+        s.bout = 502;
+        s.method = r.method;
+        s.winner = 21;
+        s.waiting = true;
+      }
+      const uint32_t h = ufc_still_held(c, held, held_ms, s, now) ? held : 0;
+      const SportUp want = sport_want(t.up, false, false, ufc_on_for(c, f, h));
+      const bool busy = t.up == SportUp::UFC && h == 502 && ufc_splash_on(s, 502, now);
+      if (now % kTick == 0 && sport_step(t, want, true, now, every, busy))
+        (t.up == SportUp::UFC ? up_ms : down_ms) = now;
+      const bool due = s.bout == 502;
+      if (t.up == SportUp::UFC && h == 502)
+        ufc_splash_seen(s, now);
+      if (due && !s.waiting && now - s.start_ms < ufc_splash_ms(s))
+        (t.up == SportUp::UFC ? seen : hidden) += kFrame;
+    }
+    CHECK(up_ms == every);
+    CHECK(seen == 10000);  // the word 2 s, the winner 8
+    CHECK(hidden == 0);
+    // Then the page goes: at its turn's end, or once the result has played
+    // when that came after the bout's three minutes were up
+    CHECK(down_ms == (every == 60000 ? 2 * every : every + 10000));
   }
 }
 
@@ -468,9 +671,20 @@ int main() {
   test_by_chips();
   test_want();
   test_boards();
-  for (uint32_t end = 600; end < 720; end++)
-    test_result_shown(end);
+#if RACING_BOARDS()
+  for (int first : {0, 1})
+    for (uint32_t end = 1200000; end < 1320000; end += 7100)
+      for (uint32_t read_ms : {100u, 4000u, 12000u}) {
+        test_result_shown(first, end, read_ms, false, 60);
+        for (int sw_s : {10, 30, 45, 60, 120})
+          test_result_shown(first, end, read_ms, true, sw_s);
+      }
+#endif
   test_step();
+  test_win_keeps_board();
+  test_film_ends_turn();
+  test_podium_ends_turn();
+  test_result_waits_for_page();
   test_reads();
   test_reshow();
   test_board_page_up();

@@ -99,6 +99,7 @@ static void test_names() {
       {"NASCAR Cup Series at World Wide Technology Raceway", "WWT RACEWAY"},
       {"NASCAR Cup Series All Star Race", "ALL STAR RACE"},
       {"Wheatley Vodka Clash", "CLASH"},
+      {"Cook Out Clash at Bowman Gray", "BOWMAN GRAY"},
       {"Duel #1", "DUEL 1"},
       {"", ""}};
   for (const auto &x : say) {
@@ -352,15 +353,44 @@ static void test_age() {
   CHECK_EQ(board_since(969000, top, 0, 3, true, 999000), 0u);  // the next race
   CHECK_EQ(board_since(0, top, 40, 4, true, 999000), 999000u);
 
+  // Its part of the state's ages, at its widest too
+  char part[64];
+  CHECK_EQ(board_ages_json(part, sizeof(part), "nascar", INT32_MIN, INT32_MIN), 57);
+  board_ages_json(part, sizeof(part), "nascar", 12, -1);
+  JsonDocument ages;
+  CHECK(!deserializeJson(ages, "{\"ufc_read_s\":45" + std::string(part) + "}"));
+  CHECK(ages["ufc_read_s"] == 45 && ages["nascar_read_s"] == 12 && ages["nascar_moved_s"] == -1);
+
+  // A race that was over before the panel came on is over at its first round
+  F1Weekend w;
+  w.series = &kNascarSeries;
+  w.ns = 1;
+  w.s[0].comp = 7;
+  w.s[0].state = F1State::POST;
+  F1Race r;
+  r.comp = 7;
+  F1Status st;
+  st.state = F1State::POST;
+  f1_apply_round(r, st, F1Order{}, &w, 5000, 0);
+  CHECK(!f1_over(w, 0, r, 0));  // the round hasn't been counted
+  CHECK(f1_over(w, 0, r, 5000));
+  w.series = &kF1Series;
+  CHECK(!f1_over(w, 0, r, 5000));  // F1's next round asks for the gaps
+
+  // The order under a finished race is read after its status
+  CHECK(f1_round_read(kNascarSeries, 0) == 1 && f1_round_read(kNascarSeries, 1) == 0);
+  CHECK(f1_round_read(kF1Series, 0) == 0 && f1_round_read(kF1Series, 1) == 1);
+
   // What takes turns
   for (uint32_t ms = 0; ms < 200000; ms += 500) {
     CHECK(board_view(true, F1State::IN, true, true, ms) == BoardView::SCENE);
     CHECK(board_view(false, F1State::PRE, false, true, ms) == BoardView::NEXT);
     CHECK(board_view(false, F1State::PRE, true, false, ms) == BoardView::POINTS);
     CHECK(board_view(false, F1State::PRE, false, false, ms) == BoardView::NEXT);
-    const bool first = ms / 10000 % 2 == 0;
-    CHECK(board_view(true, F1State::PRE, true, true, ms) == (first ? BoardView::SCENE : BoardView::ORDER));
-    CHECK(board_view(true, F1State::POST, false, false, ms) == (first ? BoardView::SCENE : BoardView::ORDER));
+    CHECK(board_view(true, F1State::PRE, true, true, ms) ==
+          (ms % 25000 < 15000 ? BoardView::SCENE : BoardView::ORDER));
+    CHECK(board_view(true, F1State::POST, false, false, ms) ==
+          (ms / 10000 % 2 == 0 ? BoardView::SCENE : BoardView::ORDER));
   }
   int n[4] = {};
   for (uint32_t ms = 0; ms < 40000; ms += 1000)
@@ -413,6 +443,7 @@ int main() {
   test_points();
   test_age();
   test_follow();
+  test_clock();
   test_paint();
   test_replay(kTalladega);
   test_screens(kTalladega);

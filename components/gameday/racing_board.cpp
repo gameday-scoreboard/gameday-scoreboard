@@ -64,18 +64,24 @@ const GamedayComponent::BoardData *GamedayComponent::board_on_() const {
 
 static_assert(::espn::kBoardRunMs >= 4 * ::espn::kBoardViewMs, "a result needs time for its four screens");
 
-::espn::SportUp GamedayComponent::board_up_next_(::espn::SportUp cur, int64_t tnow) const {
+::espn::SportUp GamedayComponent::board_up_next_(::espn::SportUp cur, int64_t tnow) {
   ::espn::BoardOn on[::espn::kBoards];
-  uint32_t away[::espn::kBoards];
+  uint32_t away[::espn::kBoards], run[::espn::kBoards];
   const uint32_t now = millis();
   for (uint8_t i = 0; i < ::espn::kBoards; i++) {
     const BoardData &d = this->boards_.of[i];
-    on[i] = ::espn::board_on_for(d.week, d.race, tnow, this->board_follows_(d));
-    away[i] = d.drawn_ms == 0 ? UINT32_MAX : now - d.drawn_ms;
+    on[i] = ::espn::board_on_for(d.week, d.clock.shown, tnow, this->board_follows_(d));
+    away[i] = d.clock.drawn_ms == 0 ? UINT32_MAX : now - d.clock.drawn_ms;
+    run[i] = d.clock.run_ms;
   }
   const int at = ::espn::board_at(cur);
-  const int next = ::espn::board_turn(on, away, ::espn::kBoards, at, at < 0 ? 0 : now - this->boards_.of[at].up_ms);
-  return next < 0 ? ::espn::SportUp::NONE : this->boards_.of[next].series().up;
+  const int next = ::espn::board_turn(on, away, run, ::espn::kBoards, at);
+  if (next < 0)
+    return ::espn::SportUp::NONE;
+  BoardData &d = this->boards_.of[next];
+  if (next != at)
+    d.clock.pick();
+  return d.series().up;
 }
 
 // The boards' next read, when one is due: true once it has started.
@@ -168,13 +174,10 @@ void GamedayComponent::apply_board_points_(BoardData &d) {
     in.msg_title = d.week.series->title;
     in.msg_sub = "No race on the calendar";
   }
-  // The turns start with the page: it is drawn every 200 ms or sooner
-  if (d.drawn_ms == 0 || now - d.drawn_ms > 1000)
-    d.up_ms = now;
-  d.drawn_ms = now;
   if (d.show == nullptr)
     d.show = new (::espn::psram_alloc(sizeof(::espn::ShowState)))::espn::ShowState();
-  const ::espn::F1Screen screen = ::espn::board_page_draw(f, in, b, d.driver.id, d.ps, *d.show, now - d.up_ms);
+  const uint32_t turn_ms = d.clock.tick(now, in.live && d.race.n > 0, d.race);
+  const ::espn::F1Screen screen = ::espn::board_page_draw(f, in, b, d.driver.id, d.ps, *d.show, turn_ms);
   d.moving = screen == ::espn::F1Screen::SCENE;
   return screen;
 }
