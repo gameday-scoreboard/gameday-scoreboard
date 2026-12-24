@@ -5908,14 +5908,14 @@ test("Live pictures and update switches hold their tap through a slow read", asy
   await expect(field).toHaveAttribute("aria-checked", "true");
   await field.click();
   // At once, not when the slow read lands.
-  await expect(field).toHaveAttribute("aria-checked", "false", { timeout: 300 });
+  expect(await field.getAttribute("aria-checked")).toBe("false");
   for (const end = Date.now() + 2500; Date.now() < end; await sleep(100))
     expect(await field.getAttribute("aria-checked")).toBe("false");
   await expectSet(request, { field: "0" });
   await tab(page, "device");
   const beta = page.locator('.sw[data-set="beta"]');
   await beta.click();
-  await expect(beta).toHaveAttribute("aria-checked", "true", { timeout: 300 });
+  expect(await beta.getAttribute("aria-checked")).toBe("true");
   for (const end = Date.now() + 2500; Date.now() < end; await sleep(100))
     expect(await beta.getAttribute("aria-checked")).toBe("true");
 });

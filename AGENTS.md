@@ -78,7 +78,7 @@ people; this file is the short version.
   backtrace with the release's ELF.
 - Fuzzing: `make -j3 -C tests fuzz` runs mutated ESPN documents and set
   requests through the parsers under the address and undefined behavior
-  sanitizers for 30 seconds a target, three targets at a time, as CI
+  sanitizers for 60 seconds a target, three targets at a time, as CI
   does on every PR;
   `make -C tests fuzz-long` runs 30 minutes a target. clang with libFuzzer
   makes it coverage guided; other compilers get a random mutator. A crash

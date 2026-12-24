@@ -647,7 +647,7 @@ build/heap_budget: heap_budget.cpp $(PARSER_SRCS_OBJS) $(wildcard ../components/
 ifeq ($(origin FUZZ_CXX),undefined)
 FUZZ_CXX := $(shell echo 'int main() { return 0; }' | clang++ -x c++ -fsanitize=address,undefined - -o /dev/null 2>/dev/null && echo clang++ || echo $(CXX))
 endif
-FUZZ_TIME ?= 30
+FUZZ_TIME ?= 60
 FUZZ_LONG_TIME ?= 1800
 FUZZ_CXXFLAGS = -std=c++17 -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined \
 	-fno-sanitize-recover=all -D_GLIBCXX_ASSERTIONS -I../components/gameday -I.

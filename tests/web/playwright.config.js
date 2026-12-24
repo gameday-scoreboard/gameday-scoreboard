@@ -4,7 +4,8 @@
 const { defineConfig } = require("@playwright/test");
 
 // The mock is one panel with one shared state, so each worker has a mock of its
-// own, on ports counted up from the first.
+// own, on ports counted up from the first. Change the number here: a worker
+// added with --workers has no mock.
 const WORKERS = 3;
 const FIRST_PORT = Number(process.env.MOCK_PORT) || 8791;
 const PORT = FIRST_PORT + Number(process.env.TEST_PARALLEL_INDEX || 0);

@@ -665,9 +665,9 @@ jobs:
         run: python3 scripts/site_seo.py check docs/site
       - name: Device page mock matches the firmware's set table
         run: python3 tests/web/mock_device.py --selftest
-      # Three at a time takes 95 s in place of 281. They share the runner's
-      # cores, so each tries a third to two thirds fewer inputs in its 30 s.
-      - name: Fuzz the parsers (30 s a target)
+      # Three at a time, for a minute each. They share the runner's cores, so
+      # a target tries about half as many inputs a second as it does alone.
+      - name: Fuzz the parsers (60 s a target)
         run: make -j3 --output-sync=line -C tests fuzz
       # libFuzzer names the input after what went wrong: a crash, a hang
       # (timeout), a leak or running out of memory (oom).
