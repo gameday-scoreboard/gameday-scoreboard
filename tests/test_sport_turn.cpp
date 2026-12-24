@@ -7,9 +7,13 @@
 // comments: a race, sprint or qualifying session; a golfer thru 1 to 17 of
 // a live round; a fighter walking out, fighting or just done; turns of
 // Switch every.
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <random>
 
+#include "best_game.h"
+#include "favorites.h"
 #include "sport_turn.h"
 
 using namespace espn;
@@ -362,7 +366,130 @@ static void test_reads() {
   CHECK(ufc_up_clears_fail(false, 0xFFFFF000u, 60000, 40000));
 }
 
+// The part of a game's turn a sport hid doesn't count.
+static void test_turn_since() {
+  // Began at 100 s, the board hidden for the last 15 s, 40 s in: 25 s seen
+  CHECK(turn_since<int64_t>(100, 15, 140) == 115);
+  // Began while the board was hidden: nothing seen yet
+  CHECK(turn_since<int64_t>(135, 15, 140) == 140);
+  // The board up: as it was
+  CHECK(turn_since<int64_t>(100, 0, 140) == 100);
+  // millis() wrapped in between: began 5 s before the wrap, hidden for the
+  // last 8 of 15 s, so 7 s seen
+  CHECK((uint32_t) (10000u - turn_since<uint32_t>(0xFFFFFFFFu - 4999u, 8000, 10000u)) == 7000);
+
+  SportTurn t;
+  t.since_ms = 1000;
+  CHECK(sport_hid_ms(t, 61000) == 0);  // the board is up
+  CHECK(sport_step(t, SportUp::GOLF, true, 61000, 60000));
+  CHECK(sport_hid_ms(t, 71000) == 10000);
+  // A bout takes over the round's turn: the board has been hidden all along
+  CHECK(sport_step(t, SportUp::UFC, true, 81000, 60000));
+  CHECK(sport_hid_ms(t, 91000) == 30000);
+  CHECK(sport_step(t, SportUp::UFC, true, 121000, 60000));
+  CHECK(t.up == SportUp::NONE && sport_hid_ms(t, 131000) == 0);
+}
+
+// Two games on at once and a sport on too, from many different starts. The
+// board's time is the two games' to share, so each is due half of it; a read
+// that holds up a switch by a few seconds can't move that far. As the panel
+// runs it: no switch while a read runs (0.5 to 3 s, the live game's every
+// 10 s), the sport's turn looked at twice a second. live: Live games, whose
+// switch is rotate_due and picks the other game of the two; else Favorite
+// teams on Alternate, pick_favorite.
+static void both_games_seen(bool live, int switch_s) {
+  std::mt19937 rng(7);
+  double least = 1;
+  for (int run = 0; run < 100; run++) {
+    std::uniform_int_distribution<int> read(500, 3000), off(0, switch_s * 1000 - 1);
+    FavRules r;
+    r.alternate = true;
+    r.rotate_s = switch_s;
+    std::vector<FavGame> g(2);
+    for (int i = 0; i < 2; i++) {
+      g[i].valid = true;
+      g[i].state = GameState::IN;
+      g[i].kickoff_epoch = kNow - 600;
+      g[i].event = 100 + i;
+    }
+    const uint32_t start = 0xFFFFFFFFu - 1800000u;  // millis() wraps half an hour in
+    SportTurn turn;
+    turn.since_ms = start - off(rng);
+    int up = 0;
+    int64_t fav_since = kNow;
+    uint32_t live_since = start;
+    uint32_t busy = 0, polled = 0;
+    double seen[2] = {0, 0};
+    for (uint32_t t = 0; t < 3u * 3600000u; t += 100) {
+      const uint32_t ms = start + t;
+      const int64_t now = kNow + t / 1000;
+      if (t >= busy) {
+        const uint32_t hid = sport_hid_ms(turn, ms);
+        const int was = up;
+        if (live)
+          up = rotate_due(ms - turn_since(live_since, hid, ms), switch_s * 1000u, false, false, false, false, false)
+                   ? 1 - up
+                   : up;
+        else
+          up = pick_favorite(g, now, r, up, turn_since<int64_t>(fav_since, hid / 1000, now), -1).index;
+        if (up != was) {
+          fav_since = now;
+          live_since = ms;
+        }
+        if (up != was || t - polled >= 10000) {
+          polled = t;
+          busy = t + read(rng);
+        }
+      }
+      if (t % 500 == 0) {
+        const uint32_t hid = sport_hid_ms(turn, ms);
+        sport_step(turn, SportUp::GOLF, true, ms, sport_turn_ms(switch_s));
+        if (hid != 0 && turn.up == SportUp::NONE) {
+          fav_since = turn_since<int64_t>(fav_since, hid / 1000, now);
+          live_since = turn_since(live_since, hid, ms);
+        }
+      }
+      if (turn.up == SportUp::NONE)
+        seen[up]++;
+    }
+    CHECK(seen[0] + seen[1] > 0.4 * 3 * 36000);  // the board had its half, so the walk ran
+    least = std::min(least, std::min(seen[0], seen[1]) / (seen[0] + seen[1]));
+  }
+  printf("%s, Switch every %d s, a round on: the game seen less had %.0f%% of the board's time at worst\n",
+         live ? "Live games" : "Two favorites", switch_s, 100 * least);
+  CHECK(least > 0.4);
+}
+
+// Jump to the action with a sport on: the pick stands still while the sport
+// has the screen, and the other game's big moment is still what the board
+// comes back to.
+static void test_jump() {
+  std::vector<FavGame> g(2);
+  for (int i = 0; i < 2; i++) {
+    g[i].valid = true;
+    g[i].state = GameState::IN;
+    g[i].kickoff_epoch = kNow - 600;
+    g[i].event = 100 + i;
+  }
+  g[1].action = true;
+  FavRules r;
+  r.alternate = true;
+  r.rotate_s = 60;
+  // Game 0 was 20 s into its turn when the sport came up, 60 s ago
+  const FavChoice c = pick_favorite(g, kNow, r, 0, turn_since<int64_t>(kNow - 80, 60, kNow), -1);
+  CHECK(c.index == 0 && c.locked);
+  CHECK(action_favorite(g, c.index, 0) == 1);
+  // A game picked with the remote holds, sport or not
+  CHECK(pick_favorite(g, kNow, r, 0, turn_since<int64_t>(kNow - 80, 60, kNow), 1).index == 1);
+}
+
 int main() {
+  test_turn_since();
+  test_jump();
+  for (int switch_s : {5, 30, 60, 120, 300}) {
+    both_games_seen(false, switch_s);
+    both_games_seen(true, switch_s);
+  }
   test_turn_length();
   test_f1();
   test_golf();
