@@ -160,6 +160,12 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 🏈 **Season recap** names a college team's bowl behind a long sponsor, like **won Gasparilla Bowl**, where it said **won Union Home Mortgage**
 - 🌍 **Later today**, **Today's** and **Yesterday's** over games and final scores go by your own time zone, and games after your midnight come under **Tomorrow**, where they went by the time in New York
 - 🔌 A new panel that got a wrong password on its **Game Day** hotspot page and was then unplugged shows **Scan to set up** again. It used to wait for your router, then say **Lost Wi-Fi**
+- 🏈 A blocked field goal run back for a touchdown says **blocked FG return** in the ticker's list of scores, not a field goal
+- 💾 Restoring a settings backup brings every favorite back, where a team that was a favorite in the backup but only on a remote button on the panel went missing, or stayed on the button only
+- ⛳ **Golf**: when five or more golfers share the lead and one drops back, the **New leader** film no longer plays for a golfer who was already tied for it
+- 🩺 The recent log in **Report a problem** has the reason when the panel couldn't join your Wi-Fi, so support can tell a wrong password from a router that's off
+- 📣 **Update ready** on the ticker waits for the panel to be on and showing the scoreboard. A panel that turns on only for its games, or shows an effect or Flights between them, could go months without ever saying it
+- 💬 In Home Assistant, a long **Message** with accents now shows, a mistyped **WizMote MAC Address** keeps your remote paired, and a playlist you named **All favorites** can be picked
 
 ## v2026.12.1
 

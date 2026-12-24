@@ -3,7 +3,9 @@
 # 7.4.3 to match ESPHome).
 CXX ?= g++
 CC ?= gcc
-CXXFLAGS ?= -std=c++17 -O1 -Wall -Wextra -I../components/gameday -I.
+# -Werror=switch: a switch over an enum (League, Sport) with no `default` names
+# every value, so a new sport can't be left out of one unseen.
+CXXFLAGS ?= -std=c++17 -O1 -Wall -Wextra -Werror=switch -I../components/gameday -I.
 # Link the GCC runtime in on Windows. Git Bash puts its own older
 # libstdc++-6.dll ahead of the compiler's on PATH, and the mismatched
 # runtime faults on the first ifstream.
@@ -143,6 +145,23 @@ all: $(TEST_PROGRAMS)
 	./build/test_lacrosse
 
 programs: $(TEST_PROGRAMS)
+
+# Not part of `all`: every test above under the address, undefined behavior and
+# leak sanitizers, as CI does on every PR. It starts and, when it passes, ends
+# with an empty build/, since make can't tell an object built with other flags;
+# after a failure the program that failed is still there to run again (then
+# `make clean`). -O0 -g1 because -O1 -g builds several times slower. GCC's
+# use after return check is off unless asked for.
+#   make -j4 sanitize
+SANITIZE_CXXFLAGS = $(filter-out -O%,$(CXXFLAGS)) -O0 -g1 -fno-omit-frame-pointer \
+	-fsanitize=address,undefined -fno-sanitize-recover=all -D_GLIBCXX_ASSERTIONS
+sanitize: export ASAN_OPTIONS = detect_stack_use_after_return=1
+sanitize: export UBSAN_OPTIONS = print_stacktrace=1
+sanitize: export LSAN_OPTIONS = suppressions=$(CURDIR)/lsan.supp:print_suppressions=0
+sanitize:
+	$(MAKE) clean
+	$(MAKE) all CXXFLAGS="$(SANITIZE_CXXFLAGS)"
+	$(MAKE) clean
 
 SRCS = test_parse.cpp golden_football.cpp test_set.cpp test_fx_playlists.cpp test_fx_theme.cpp ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp ../components/gameday/sport_lacrosse.cpp
 PARSER_ONLY = ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp ../components/gameday/sport_lacrosse.cpp
@@ -805,4 +824,4 @@ fuzz-long:
 
 clean:
 	rm -rf build
-.PHONY: all programs clean replay heap fuzz fuzz-build fuzz-long $(FUZZ_TARGETS:%=fuzz-run-%)
+.PHONY: all programs sanitize clean replay heap fuzz fuzz-build fuzz-long $(FUZZ_TARGETS:%=fuzz-run-%)
