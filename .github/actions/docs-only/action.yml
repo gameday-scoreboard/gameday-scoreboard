@@ -1,0 +1,27 @@
+name: Docs only
+description: Whether this run is a pull request into dev that changes only docs/ and the top-level .md files
+
+# Needs actions/checkout with fetch-depth 2: HEAD is the pull request's merge,
+# and the commit before it is the base it merges into. The rule is DOCS_ONLY in
+# scripts/pr_check.py. When the script can't tell, the step fails and so does
+# the job, so a check is never skipped by mistake.
+outputs:
+  only:
+    description: '"true" for a docs only pull request, "false" for everything else'
+    value: ${{ steps.files.outputs.only }}
+
+runs:
+  using: composite
+  steps:
+    - id: files
+      shell: bash
+      env:
+        BASE_REF: ${{ github.base_ref }}
+      run: |
+        set -euo pipefail
+        only=false
+        if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+          only=$(python3 scripts/pr_check.py --docs-only --base HEAD^1 --base-name="$BASE_REF")
+        fi
+        echo "Docs only: $only"
+        echo "only=$only" >> "$GITHUB_OUTPUT"
