@@ -1212,7 +1212,7 @@ const homeColleges = (state) => {
         b.innerHTML = ico(r.icon) + '<span class="rn"></span><span class="rv"></span>' + CHEV;
         b.querySelector(".rn").textContent = r.name;
         b.id = "row-" + tab + "-" + r.id;
-        b.onclick = () => (byRow(DO, at) ? byRow(DO, at)() : ROWS[at].away ? go(r.to) : go(at));
+        b.onclick = () => (byRow(DO, at) ? byRow(DO, at)() : go(at));
         box.appendChild(b);
         const x = (ROWS[at] = { at, tab, r, btn: b, group, cards: [], page: null });
         LISTS[tab].push(x);
@@ -1300,6 +1300,11 @@ const homeColleges = (state) => {
     }
     for (const x of Object.values(ROWS)) x.group.hidden = ![...x.group.querySelectorAll(".row")].some((b) => !b.hidden);
     const up = openPage();
+    // The parts of this one are on a tab of their own here.
+    if (curRow && up && up.away) {
+      history.replaceState(history.state, "", hashOf(up.r.to));
+      return route(up.r.to);
+    }
     for (const x of LISTS[curPane] || []) {
       if (x.page) x.page.hidden = x !== up;
       if (x === up) x.btn.setAttribute("aria-current", "page");
@@ -1312,7 +1317,7 @@ const homeColleges = (state) => {
     $("#home").hidden = curPane === "board" && !!curRow;
   };
   let rowsDue = 0;
-  const rowsSoon = () => { if (!rowsDue) rowsDue = requestAnimationFrame(() => { rowsDue = 0; drawHome(); drawRows(); }); };
+  const rowsSoon = () => { if (!rowsDue) rowsDue = requestAnimationFrame(() => { rowsDue = 0; drawHome(); drawRows(); if (finding) freshFind(); }); };
 
   // Where each list was scrolled to, for the way back.
   const listAt = {};
@@ -1365,11 +1370,12 @@ const homeColleges = (state) => {
   // go Back over; so does a jump to another tab.
   const go = (at, hit) => {
     at = movedTo(at);
+    if (ROWS[at] && ROWS[at].away) at = ROWS[at].r.to;
     const old = here();
-    if (at === old && !hit) return;
+    if (at === old && !hit) return finding ? leaveFind() : undefined;
     const [tab] = at.split("/");
     const list = old === curPane;
-    if (list) listAt[curPane] = { y: scrollY, id: document.activeElement && document.activeElement.id };
+    if (list) listAt[curPane] = finding ? { y: finding.y, id: "findOpen" } : { y: scrollY, id: document.activeElement && document.activeElement.id };
     const step = finding || tab !== curPane || !wide.matches || !$("#list-" + tab);
     const root = litTab();
     if (finding) {
@@ -1443,7 +1449,15 @@ const homeColleges = (state) => {
     const at = location.hash.slice(1).split(";p=")[0];
     if (at === "keep") return;
     if (at === "find") return openFind();
-    if (finding) closeFind();
+    if (finding) {
+      closeFind();
+      // Back where the search was opened, which hasn't moved under it.
+      if (hashOf(here()) === (at ? "#" + at : hashOf("board"))) {
+        twin = twinState();
+        $("#findOpen").focus({ preventScroll: true });
+        return;
+      }
+    }
     const over = twin && !twinState() && !at;
     twin = twinState();
     backTo(at);
@@ -1513,7 +1527,7 @@ const homeColleges = (state) => {
       const cut = to.indexOf(" ");
       const at = to.slice(0, cut), hit = to.slice(cut + 1);
       const n = document.querySelector(hit);
-      if (n && partUp(n, document.body.querySelector("#home"))) out.push({ name, words, now: "", place: tabName(at.split("/")[0]), icon: "home", rank: 0, open: () => go(at, hit) });
+      if (n && partUp(n, n.closest(".rowpage") || $("#home"))) out.push({ name, words, now: "", place: tabName(at.split("/")[0]), icon: "home", rank: 0, open: () => go(at, hit) });
     }
     return out;
   };
@@ -1544,7 +1558,7 @@ const homeColleges = (state) => {
     const team = found.some((f) => f.hits === ask.length) ? null : teamAsked(ask);
     found = found.filter((f) => best && f.fit === (team ? ask.length : best)).sort((a, b) => b.score - a.score).slice(0, 12);
     if (team) found.unshift({ e: { name: "Add " + team[3], now: "", place: tabName("teams") + ", Add a team", icon: "plus", open: () => { ROWS[movedTo("teams/add")].btn.click(); $("#q").value = team[3]; $("#q").oninput(); } } });
-    note.textContent = found.length ? found.length + (found.length === 1 ? " setting" : " settings") : "Nothing found. Try another word, like dark, town or logo.";
+    note.textContent = !S ? "Still loading your panel's settings." : found.length ? found.length + (found.length === 1 ? " setting" : " settings") : "Nothing found. Try another word, like dark, town or logo.";
     for (const { e } of found) {
       const b = el("button", "row");
       b.innerHTML = ico(e.icon) + '<span class="rn"><span></span><small></small></span><span class="rv"></span>' + CHEV;
@@ -1555,9 +1569,18 @@ const homeColleges = (state) => {
       host.appendChild(b);
     }
   };
+  // The settings came in, or a part of the page came or went, with the search
+  // open: what it looks through is read again.
+  const freshFind = () => {
+    const index = findIndex(), names = (list) => list.map((e) => e.place + e.name).join();
+    if ((finding.ready === !!S && names(index) === names(finding.index)) || $("#findList").contains(document.activeElement)) return;
+    finding.ready = !!S;
+    finding.index = index;
+    drawFind();
+  };
   const openFind = () => {
     if (finding) return;
-    finding = { from: here(), index: findIndex(), y: scrollY };
+    finding = { from: here(), index: findIndex(), y: scrollY, ready: !!S };
     $("#panes").hidden = true;
     $("#finder").hidden = false;
     $("#findOpen").setAttribute("aria-expanded", "true");
@@ -2261,8 +2284,8 @@ const homeColleges = (state) => {
       mirrorLost(2);
       return mirrorNext(2000);
     }
-    // Nobody sees it under the scorekeeper, or with another page open.
-    if (document.hidden || keepScreen || !$("#board").offsetParent) return mirrorNext(mirror.ms);
+    // Nobody sees it under the scorekeeper or setup, or with another page open.
+    if (document.hidden || keepScreen || !$("#wiz").hidden || !$("#board").offsetParent) return mirrorNext(mirror.ms);
     // A panel answers one request at a time, so the picture waits for the
     // page's opening reads and for a change to be saved and read back, up to
     // 6 seconds.
@@ -4971,7 +4994,7 @@ const homeColleges = (state) => {
   const keepGame = (key) => KEEP_GAMES.find((g) => g[0] === key) || KEEP_GAMES[KEEP_GAMES.length - 1];
   const keepCalled = (k) => (k.game === "score" && k.title) || keepGame(k.game)[1];
   const keepPlayed = () => K.over || K.round > 1 || K.sides.some((x) => x.score || x.round);
-  const keepTake = (k) => {
+  const keepTake = (k, own) => {
     const was = K;
     K = k;
     keepAt = Date.now();
@@ -4982,6 +5005,14 @@ const homeColleges = (state) => {
       keepClose();
       toast("The panel is back to what it was showing");
     }
+    // Somebody else's game started while this phone was picking one.
+    if (!own && K.on && (keepScreen === "pick" || keepScreen === "setup")) {
+      keepSet = null;
+      keepGo("play");
+      keepNext();
+      toast("A game just started, so this phone joined it");
+      return;
+    }
     drawKeep();
   };
   // Taps go out one after another, so three quick ones are three points.
@@ -4991,7 +5022,7 @@ const homeColleges = (state) => {
       try {
         const r = await fetchIn("/gameday/keep", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: qs(params) },
           async (a) => ({ ok: a.ok, status: a.status, body: await a.json().catch(() => ({})) }));
-        if (r.ok) { keepTaps++; keepTake(r.body); return true; }
+        if (r.ok) { keepTaps++; keepTake(r.body, true); return true; }
         why = r.body.error || "The panel didn't take that (HTTP " + r.status + ")";
       } catch (e) {
         why = "Device did not respond (" + whyNot(e) + ")";
@@ -5178,7 +5209,7 @@ const homeColleges = (state) => {
     $("#keepNow").textContent = line;
     $("#keepOpen small").textContent = on ? "Back to your game, " + line : PAGE.doNow.find((d) => d.id === "keepOpen").say;
     if (!keepScreen || !K) return;
-    // A phone that was setting a game up joins one another phone just started.
+    // This phone's own start: its answer opens the game.
     if (keepScreen !== "play" && on && !force) return;
     const sig = keepScreen === "play" ? JSON.stringify([K, keepFix, keepSheet].concat(K.running ? [] : [K.clock]), (k, v) => (k === "clock" ? v >= 0 : v)) : "";
     if (!force && sig === keepSig) return;
@@ -5215,6 +5246,7 @@ const homeColleges = (state) => {
   const keepOpen = async () => {
     if (keepScreen) return;
     await keepRead();
+    if (keepScreen) return;  // a second tap, while the first was asking
     if (!K) { toast("Device did not respond"); return; }
     if (location.hash !== "#keep") history.pushState({ keep: true }, "", "#keep");
     $("#keeper").hidden = false;
@@ -5236,7 +5268,10 @@ const homeColleges = (state) => {
   };
   addEventListener("popstate", () => {
     if (location.hash === "#keep") keepOpen();
-    else if (keepScreen) keepClose();
+    else if (keepScreen) {
+      if (keepSheet) keepSaveNames();
+      keepClose();
+    }
   });
   $("#keepOpen").onclick = keepOpen;
   const keepField = (id) => { const f = $("#" + id); return f ? f.value.trim() : ""; };
@@ -5261,11 +5296,18 @@ const homeColleges = (state) => {
     if (sides[1 - i].rgb === rgb) post[i ? "lc" : "rc"] = sides[i].rgb;
     return post;
   };
+  // Starting clears the panel's game, so it is asked first whether another
+  // phone has one going: that one is joined (keepTake), not wiped.
+  const keepStart = async (post) => {
+    await keepRead();
+    if (K.on || !keepScreen) return;
+    if (await keepPost(post)) { keepSet = null; keepGo("play"); keepNext(); }
+  };
   const keepDo = {
     back: () => (keepScreen === "setup" ? keepGo("pick") : keepClose()),
     sheet: (d) => { if (keepSheet) keepSaveNames(); keepShow(d.to); },
     shut: () => { const done = keepSaveNames(); keepShow(""); return done; },
-    again: () => keepPost({ do: "start", game: K.game, to: K.to, by: K.by, mins: K.mins }).then((ok) => { if (ok) { keepGo("play"); keepNext(); } }),
+    again: () => keepStart({ do: "start", game: K.game, to: K.to, by: K.by, mins: K.mins }),
     game: (d) => {
       const g = keepGame(d.game), again = K.game === g[0];
       keepSet = { game: g[0], to: again ? K.to : g[3], by: again ? K.by : g[4], mins: again ? K.mins : g[5], title: K.title, sides: K.sides.map((x) => ({ name: x.name, rgb: x.rgb })) };
@@ -5294,7 +5336,7 @@ const homeColleges = (state) => {
       const s = keepSet;
       const post = { do: "start", game: s.game, to: s.to, by: s.by, mins: s.mins, left: s.sides[0].name, right: s.sides[1].name, lc: s.sides[0].rgb, rc: s.sides[1].rgb };
       if (s.game === "score") post.title = s.title || "-";
-      keepPost(post).then((ok) => { if (ok) { keepSet = null; keepGo("play"); keepNext(); } });
+      return keepStart(post);
     },
     add: (d) => keepPost({ do: "add", side: d.side, n: d.n }),
     bag: (d) => {
@@ -5792,10 +5834,11 @@ const homeColleges = (state) => {
     toast("Deleted " + plural(j.deleted ?? ids.length, "picture"));
   };
   // A sheet over the page; Escape, the backdrop or close() takes it down.
-  const libLayer = (label, html) => {
+  // leave runs first, for what is still being typed.
+  const libLayer = (label, html, leave) => {
     const sh = el("div", "lsheet");
     sh.innerHTML = `<div class="lpanel libpanel" role="dialog" aria-modal="true" aria-label="${label}">${html}</div>`;
-    const close = () => sh.remove();
+    const close = () => { if (leave) leave(); sh.remove(); };
     sh.onclick = (ev) => { if (ev.target === sh) close(); };
     sh.onkeydown = (ev) => { if (ev.key === "Escape") close(); };
     document.body.appendChild(sh);
@@ -5813,7 +5856,7 @@ const homeColleges = (state) => {
       <div data-rules${rules.length ? "" : " hidden"}><div class="sub">When it plays</div>${rules.map((x) => `<div class="ctl"><label>${x.name}<small>${x.hint}</small></label><button class="sw" role="switch" data-r${x.bit} aria-label="${x.name}"></button></div>`
         + (x.bit === 16 ? `<div class="ctl" data-drow><label>Date</label><span><select data-m aria-label="Month"></select> <select data-d aria-label="Day"></select></span></div>` : "")).join("")}
       <p class="hint" data-none>Not playing: it comes up only when you tap Show now.</p></div>
-      <div class="actions"><button class="btn danger" data-del>Delete</button></div>`);
+      <div class="actions"><button class="btn danger" data-del>Delete</button></div>`, () => q("n").blur());
     q("x").onclick = close;
     q("kind").textContent = it.k === "gif" && it.f > 1 ? "GIF, " + it.f + " frames" : it.k.toUpperCase();
     if (q("m")) MONTHS.forEach((m, i) => q("m").appendChild(new Option(m, i + 1)));
@@ -5877,6 +5920,7 @@ const homeColleges = (state) => {
       const j = await libPost("delete=" + id);
       if (j.error) { toast(j.error); return; }
       toast("Deleted");
+      q("n").value = it.n;
       close();
       libLoad();
     };

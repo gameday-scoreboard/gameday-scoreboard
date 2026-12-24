@@ -124,6 +124,58 @@ test("Escape closes the search where it was opened", async ({ page, request }) =
   await expect(page.getByRole("button", { name: "Find a setting" })).toBeFocused();
 });
 
+test("a search typed before the settings are in finds them once they come", async ({ page, request }) => {
+  await reset(request);
+  let release;
+  const held = new Promise((go) => { release = go; });
+  await page.route("**/gameday/state*", async (route) => { await held; await route.fallback(); });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Find a setting" }).click();
+  await page.locator("#findBox").fill("night schedule");
+  await expect(page.locator("#findNote")).toHaveText("Still loading your panel's settings.");
+  release();
+  await expect(page.locator("#findList .row .rn > span").first()).toHaveText("Night schedule");
+  await expect(page.locator("#findBox")).toBeFocused();
+});
+
+test("the search closes on the page it's already on, and finds Reset Wi-Fi", async ({ page, request }) => {
+  await reset(request);
+  await page.goto("/#display/night");
+  const open = page.getByRole("button", { name: "Find a setting" });
+  await open.click();
+  await page.locator("#findBox").fill("night schedule");
+  await page.locator("#findList .row").first().click();
+  await expect(page.locator("#finder")).toBeHidden();
+  await expect(panel(page, "display/night")).toBeVisible();
+  await open.click();
+  await page.locator("#findBox").fill("forget network");
+  await page.locator("#findList .row").filter({ hasText: "Reset Wi-Fi" }).click();
+  await expect(page).toHaveURL(/#device\/reset$/);
+  await expect(page.locator("#resetActions")).toBeInViewport();
+});
+
+test("the list is where it was after a search over it", async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await reset(request);
+  await page.goto("/#display");
+  await expect(row(page, "display/night")).toBeVisible();
+  const find = () => page.evaluate(() => document.querySelector("#findOpen").click());
+  await page.evaluate(() => scrollTo(0, 300));
+  const at = await page.evaluate(() => scrollY);
+  expect(at).toBeGreaterThan(200);
+  await find();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#finder")).toBeHidden();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(at);
+  await find();
+  await page.locator("#findBox").fill("confetti");
+  await page.keyboard.press("Enter");
+  await expect(panel(page, "display/celebrations")).toBeVisible();
+  await page.goBack();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(at);
+  await expect(page.locator("#findOpen")).toBeFocused();
+});
+
 test.describe("on a computer", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 

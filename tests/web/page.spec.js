@@ -8463,6 +8463,48 @@ test("Keep score follows a game started and scored somewhere else", async ({ pag
   expect((await keepDoc(request)).title).toBe("Darts");
 });
 
+test("Keep score: a second phone joins a game that's going, and never wipes it", async ({ page, request }) => {
+  await reset(request, {});
+  await page.goto("/");
+  await page.locator("#keepOpen").click();
+  await keepTap(page, /^Ping-pong/);
+  // Another phone starts and scores while this one is still on the names, and
+  // this one hasn't heard.
+  await request.post("/gameday/keep", { form: { do: "start", game: "pingpong", left: "Sam", right: "Alex" } });
+  await request.post("/gameday/keep", { form: { do: "add", side: "0", n: "3" } });
+  await keepTap(page, "Start the game");
+  await expect(page.locator(".khalf b").first()).toHaveText("3");
+  await expect(page.locator("#toast")).toHaveText("A game just started, so this phone joined it");
+  expect((await keepDoc(request)).sides[0]).toMatchObject({ name: "Sam", score: 3 });
+  expect((await keeps(request)).filter((q) => q.do === "start")).toHaveLength(1);
+  // The same from the first screen, once the panel says a game is on.
+  await request.post("/gameday/keep", { form: { do: "end" } });
+  await expect(keeper(page)).toBeHidden();
+  await page.locator("#keepOpen").click();
+  await expect(keeper(page).getByRole("heading", { name: "What are you playing?" })).toBeVisible();
+  await request.post("/gameday/keep", { form: { do: "start", game: "pingpong" } });
+  await push(request);
+  await expect(page.locator("#kTitle")).toHaveText("Ping-pong, first to 11");
+});
+
+test("Keep score: a second tap on it, answered late, leaves the setup alone", async ({ page, request }) => {
+  await reset(request, {});
+  const held = [];
+  await page.route("**/gameday/keep", (route) => { held.push(route); });
+  await page.goto("/");
+  await page.locator("#keepOpen").click();
+  await page.locator("#keepOpen").click();
+  await expect.poll(() => held.length).toBe(2);
+  await held[0].fallback();
+  await keepTap(page, /^Ping-pong/);
+  await page.locator("#kn0").fill("Sam");
+  const late = page.waitForResponse("**/gameday/keep");
+  await held[1].fallback();
+  await (await late).finished();
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 0)));
+  await expect(page.locator("#kn0")).toHaveValue("Sam");
+});
+
 test("Keep score says why the panel refused, and a remote button can start it", async ({ page, request }) => {
   await reset(request, {});
   await request.post("/gameday/keep", { form: { do: "start", game: "hoops", to: "2" } });

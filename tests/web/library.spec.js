@@ -136,6 +136,38 @@ test("files the panel can't take say why and send nothing", async ({ page, reque
   await expect(page.locator("#libCount")).toHaveText("Yours (0)");
 });
 
+test("a picture's new name is kept when the sheet closes with it still being typed", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }, { n: "Cheers" }] });
+  await page.goto("/#pictures");
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  await page.locator(".libtile").first().click();
+  await sheet.locator("[data-n]").press("ControlOrMeta+a");
+  await sheet.locator("[data-n]").pressSequentially("Fireworks at home");
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator(".libtile .libname").first()).toHaveText("Fireworks at home");
+  await page.locator(".libtile").last().click();
+  await sheet.locator("[data-n]").press("ControlOrMeta+a");
+  await sheet.locator("[data-n]").pressSequentially("Cheers!");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".libtile .libname").last()).toHaveText("Cheers!");
+});
+
+test("the Pictures button and an old address go to the library on a panel that has one", async ({ page, request }) => {
+  await reset(request, { present: true, items: [{ n: "Fireworks" }] });
+  await page.goto("/#display/pictures");
+  await expect(page.locator("#pane-pictures")).toBeVisible();
+  await expect(page).toHaveURL(/#pictures$/);
+  await page.locator(".libtile").first().click();
+  const sheet = page.getByRole("dialog", { name: "Picture" });
+  await sheet.getByRole("button", { name: "Show now" }).click();
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await page.locator('.tabbar [data-tab="board"]').click();
+  await page.locator("#partbar").getByRole("button", { name: "Pictures" }).click();
+  await expect(page.locator(".libtile")).toHaveCount(1);
+  await expect(page.locator("#pane-pictures")).toBeVisible();
+});
+
 test("a picture's sheet renames it, shows it now and deletes it", async ({ page, request }) => {
   await reset(request, { present: true, items: [{ n: "Fireworks" }, { n: "Cheers" }] });
   await page.goto("/#pictures");

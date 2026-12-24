@@ -56,7 +56,7 @@ The scorekeeper fills the phone, so there's nothing else to tap by accident. In 
 - **Undo** takes back the last tap, then the one before it, up to 24. It brings back a round ended too soon, a win and a game started over.
 - **A name with a pencil** is a button: tap it to change the name or the color.
 - **Options** has **Switch sides**, for when you change ends, a clock for any game, who serves in ping-pong, **Start this game over** and **Stop keeping score**. The last two ask first.
-- **Score from another phone**, also under Options, has the address to open on the other phone.
+- **Score from another phone**, also under Options, has the address to open on the other phone. A phone that's still picking a game when one starts joins that game, so its **Start the game** can't wipe the score.
 
 The arrow at the top left goes back to the device page and leaves the game on. **Keeping score** is then at the top of Home, with the score and **Back to the game**.
 
