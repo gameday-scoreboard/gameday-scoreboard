@@ -90,7 +90,7 @@ On a network that blocks time servers, the panel sets its clock from ESPN a few 
 
 ## The panel says Can't get online
 
-There's no internet on your Wi-Fi. If your other devices can't get online either, restart the router. The panel keeps trying by itself and shows today's games as soon as the internet is back.
+There's no internet on your Wi-Fi. If your other devices can't get online either, restart the router. The panel keeps trying by itself and waits a little longer after each failed try. Once the internet is back, tap **Refresh scores** on the device page to try right away.
 
 If other devices are fine, the network may be keeping the panel off the internet, with a pause, a schedule or a block in the router's app or parental controls. Allow the panel there, or try another network, like a phone hotspot.
 
