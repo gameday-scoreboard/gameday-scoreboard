@@ -38,7 +38,7 @@ At night a clear sky shows a moon instead of a sun.
 
 The page works whether the weather card's switch is on or off.
 
-Its settings, **Look**, **Degrees** and **Bottom line**, are on Home, right under **Showing**, while **Weather** is picked there. With the weather card on, they're also on the Display tab: open **Weather** in the **Between games** list. With the card off, that row isn't in the list, so use Home.
+Its settings, **Look**, **Degrees** and **Bottom line**, are on Home, right under **Showing**, while **Weather** is picked there and the panel has found your town. With the weather card on, they're also on the Display tab: open **Weather** in the **Between games** list. With the card off, that row isn't in the list, so use Home.
 
 ### When your team plays
 

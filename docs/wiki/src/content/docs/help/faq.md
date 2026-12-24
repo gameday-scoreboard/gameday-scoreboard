@@ -7,7 +7,7 @@ sidebar:
 
 ## My team's season is over. What does the panel show?
 
-A clock in the colors of the favorite who plays next, or your first favorite's when none has a game scheduled. Under the time is the next game once it's on the schedule, like **Next: at PHI Mar 26 7:05 PM**, or the date until then. Nothing is wrong with the panel, and it picks the next season up by itself. See [The off-season clock](/using/brightness-and-clock/#the-off-season-clock).
+A clock in your team's colors. On **Favorite teams** that's the favorite who plays next, or your first favorite when none has a game scheduled. On **Live games** with nothing live, it's your first favorite. Under the time is that team's next game once it's on the schedule, like **Next: at PHI Mar 26 7:05 PM**, or the date until then. Nothing is wrong with the panel, and it picks the next season up by itself. See [The off-season clock](/using/brightness-and-clock/#the-off-season-clock).
 
 To keep the board busy, add favorites from leagues that are in season, or switch to **Live games** for whatever is on right now. See [Modes](/using/modes/).
 

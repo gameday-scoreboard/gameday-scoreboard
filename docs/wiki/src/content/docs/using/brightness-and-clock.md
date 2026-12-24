@@ -37,7 +37,7 @@ You can always get past the schedule. During its hours, any of these turns night
 
 The device page then says **Night mode off until 11:00 PM**, the next start time. To go back to the schedule before then, press **Back to night mode** there, or **NIGHT** on the remote. The next night the schedule runs as usual. On the night the clocks go back, night mode stays off until the end time, through the repeated hour too. An automation in Home Assistant that turns the panel's light on during the night counts too: the panel comes on and stays on until the next night. Turn it off again and it stays off, in the morning too.
 
-The Game Day app has these too: **Turn on for tonight** under **Night mode until** on **Home** (the **Board** on iPhone), and **Panel on** in the app, turn night mode off for the rest of the night. The app then says **Night mode off until 11:00 PM**, with **Back to night mode**. See [The Game Day app](/get-started/the-app/#home).
+The Game Day app has these too: **Turn on for tonight** and **Panel on**, on **Home** (the **Board** on iPhone), turn night mode off for the rest of the night. **Turn on for tonight** is under **Night mode until**, or on Android under **Panel on** while the screen is off for the night. The app then says **Night mode off until 11:00 PM**, with **Back to night mode**. See [The Game Day app](/get-started/the-app/#home).
 
 The schedule runs on the panel's own clock, set from the internet, in the timezone under Setup. Until the panel has the time after it starts, it stays at its normal brightness, or off if it was off for the night before a restart ([Turning the panel off and on](#turning-the-panel-off-and-on)).
 
