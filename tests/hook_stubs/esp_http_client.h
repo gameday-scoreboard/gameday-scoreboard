@@ -1,5 +1,5 @@
 // A stand-in for ESP-IDF's HTTP client: the calls a webhook post makes. The
-// connection is a real socket, whose other end the test writes the answer to.
+// answer is read off the stand-in socket in lwip/sockets.h.
 #pragma once
 
 #include <string>
@@ -10,7 +10,7 @@ constexpr esp_err_t ESP_OK = 0, ESP_FAIL = -1;
 struct FakeHttp {
   bool connects{true};
   int takes{1 << 20};  // how much of the body the connection takes before it drops
-  int fd{-1};
+  int fd{3};
   void (*connecting)(){nullptr};  // runs while it connects
 
   std::string sent;
