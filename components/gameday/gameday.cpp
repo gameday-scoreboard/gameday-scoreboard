@@ -3075,6 +3075,7 @@ void GamedayComponent::take_fav_read_(int index, GameSnapshot &g, bool team_read
   // one for the comparisons below instead of a 1.2 KB copy on the stack.
   std::swap(e.game, g);
   const GameSnapshot &old = g;
+  ::espn::read_try(old, e.game);
   this->goal_holds_.update(e.game);
   this->stories_.read(e.game, millis());
   // A refresh that came back with the same final backs off instead of

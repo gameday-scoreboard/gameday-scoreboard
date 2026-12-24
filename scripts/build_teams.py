@@ -76,6 +76,7 @@ MIN_TEAMS = {
     "WCVB": 340,
     "MCHK": 60,
     "GLEAGUE": 31,
+    "UFL": 8,
     "MCVB": 70,
 }
 
@@ -133,7 +134,8 @@ SHORT_CODES = {"RCITY": "RCR", "VALLEY": "VAL", "MERCY": "MRCY"}
 def standings_teams(league, path):
     """The clubs in the league's standings, where ESPN's team list has more:
     the G League's (34 in December 2026) keeps a team that closed in 2024
-    and two guest teams."""
+    and two guest teams. The UFL's has the same eight in both, but writes
+    one of them "DC DEFENDERS" there."""
     data = get(f"{STANDINGS_ROOT}/{path}/standings")
     teams = []
     for table in [data, *data.get("children", [])]:
@@ -313,7 +315,7 @@ def main():
             fresh = mens_volleyball_teams(lg, paths[lg])
         elif lg == "MCHK":
             fresh = college_hockey_teams(lg, paths[lg])
-        elif lg == "GLEAGUE":
+        elif lg in ("GLEAGUE", "UFL"):
             fresh = standings_teams(lg, paths[lg])
         else:
             fresh = pro_teams(lg, paths[lg])

@@ -168,7 +168,7 @@ inline CelebPlan decide_celebration(const GameSnapshot &prev, const GameSnapshot
     p.duration_ms = kCelebWinMs;
     return p;
   }
-  const int pts = ours ? delta : odelta;
+  const int pts = football_points(cur, ours ? delta : odelta);
   switch (cur.sport) {
     case Sport::FOOTBALL:
       if (pts >= 6 && pts <= 8) {
@@ -247,7 +247,8 @@ struct CelebScoreHold {
   };
   Held team, opp, over;
 
-  void read(GameSnapshot &prev, const GameSnapshot &cur, uint32_t now) {
+  void read(GameSnapshot &prev, GameSnapshot &cur, uint32_t now) {
+    read_try(prev, cur);
     if (!celeb_same_game(prev, cur) || prev.team_id != cur.team_id) {
       *this = CelebScoreHold{};
       return;

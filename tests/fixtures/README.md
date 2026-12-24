@@ -200,6 +200,19 @@ no game live that day:
 | `schedule_gleague_gbo_2026_post.json` | `teams/9/schedule?season=2026&seasontype=3`: Greensboro's five playoff wins, "East 1st Round" to "G League Finals - Game 2" |
 | `summary_gleague_ot.json` | `summary?event=401914690`, its leaders and box score |
 
+The UFL, recorded 2026-12-24 from `.../football/ufl/`, between seasons: ESPN's
+2026 documents hold scores and no plays, drives or leaders, and no game under
+way has been recorded yet:
+
+| File | Source |
+| --- | --- |
+| `event_ufl_ot.json` | `scoreboard/401857550` DAL @ BHAM, 17-21 (5/9/26), Final/OT: tied at 17, two good tries to none |
+| `event_ufl_bowl.json` | `scoreboard/401857566` DC @ LOU, "United Bowl" (6/13/26), 20-27 on a neutral field |
+| `day_ufl_20260509.json` | `scoreboard?dates=20260509`, two finals |
+| `team_ufl_bham.json` | `teams/126073`, Birmingham, 4-6 with no next game |
+| `schedule_ufl_bham.json` | `teams/126073/schedule`, its ten 2026 games |
+| `summary_ufl_ot.json` | `summary?event=401857550`, with no leaders in it |
+
 Men's college volleyball, recorded 2026-12-24 from
 `.../volleyball/mens-college-volleyball/`, before its season: no match under
 way has been recorded yet:

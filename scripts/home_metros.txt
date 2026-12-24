@@ -117,6 +117,16 @@ Washington | gleague:CAP
 Toronto | gleague:RAP
 Mexico City | Mexico | MX | 19.43 | -99.13 | gleague:MXC
 
+# The UFL, Birmingham in its nearest metro.
+Atlanta | ufl:BHAM
+Columbus | ufl:CLB
+Dallas-Fort Worth | ufl:DAL
+Houston | ufl:HOU
+Louisville | ufl:LOU
+Orlando | ufl:ORL
+St. Louis | ufl:STL
+Washington | ufl:DC
+
 # Men's college volleyball's schools in no other college league here.
 college 111369 CA  # Concordia University Irvine Golden Eagles
 college 117485 FL  # Edward Waters Tigers

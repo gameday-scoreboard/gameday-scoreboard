@@ -306,8 +306,12 @@ inline bool in_action(const GameSnapshot &g, League league) {
   }
   if (sport == Sport::VOLLEYBALL)
     return g.period >= 5 || volleyball_match_point(g);
-  if (sport == Sport::FOOTBALL && g.is_red_zone)
+  if (sport == Sport::FOOTBALL && (g.is_red_zone || football_shootout(g)))
     return true;
+#if LEAGUE_UFL()
+  if (league == League::UFL && abs(g.team_score - g.opp_score) == 9)
+    return g.period >= 4 && clock_seconds(g.display_clock) >= 0 && clock_seconds(g.display_clock) <= 120;
+#endif
   if (abs(g.team_score - g.opp_score) > action_margin(sport))
     return false;
 #if LEAGUE_GLEAGUE()
@@ -385,6 +389,10 @@ inline std::string fav_score_banner(const GameSnapshot &prev, const GameSnapshot
   std::string word;
   switch (cur.sport) {
     case Sport::FOOTBALL:
+#if LEAGUE_UFL()
+      if (cur.three_try)
+        break;
+#endif
       if (delta >= 6)
         word = "TD";
       else if (delta >= 3)

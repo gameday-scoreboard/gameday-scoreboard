@@ -558,6 +558,21 @@ inline void baseball_from_event(JsonObjectConst ev, GameSnapshot &s) {
   s.possession = we_bat ? 1 : 2;
 }
 
+#if LEAGUE_UFL()
+// Marks a game of the UFL's: the uid names ESPN's league,
+// "s:20~l:37~e:401857550". Its overtime has no clock (football_shootout),
+// whatever ESPN's says.
+inline void football_from_event(JsonObjectConst ev, GameSnapshot &s) {
+  const char *uid = ev["uid"].as<const char *>();
+  s.ufl = uid != nullptr && strstr(uid, "~l:37~") != nullptr;
+  if (!football_shootout(s))
+    return;
+  s.display_clock.clear();
+  if (s.short_detail.find(':') != std::string::npos)
+    s.short_detail = "OT";
+}
+#endif
+
 // Soccer (sport_soccer.cpp): the status name, details, form, stats and
 // moneyline on top of the shared event filter, read into s.soc.
 void fill_soccer_filter(JsonObject ev);
@@ -659,9 +674,10 @@ template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, St
     if (state == "in") {
       g.state = StripState::LIVE;
       strip_status(detail::str_or_empty(e["status"]["type"]["shortDetail"]), g.status, sizeof g.status);
-#if LEAGUE_GLEAGUE()
-      // Its overtime has no clock (target_overtime).
-      if (league == (uint8_t) League::GLEAGUE && strncmp(g.status, "OT ", 3) == 0)
+#if LEAGUE_GLEAGUE() || LEAGUE_UFL()
+      // Their overtimes have no clock (target_overtime, football_shootout).
+      if ((league == (uint8_t) League::GLEAGUE || league == (uint8_t) League::UFL) &&
+          strncmp(g.status, "OT ", 3) == 0)
         g.status[2] = '\0';
 #endif
     } else if (state == "post") {
@@ -1897,6 +1913,10 @@ bool parse_event(TInput &input, Sport sport, uint32_t our_team_id, GameSnapshot 
     detail::fill_hockey_filter(filter.as<JsonObject>());
   if (sport == Sport::FOOTBALL || sport == Sport::BASEBALL || sport == Sport::SOCCER)
     detail::fill_venue_place_filter(filter.as<JsonObject>());
+#if LEAGUE_UFL()
+  if (sport == Sport::FOOTBALL)
+    filter["uid"] = true;
+#endif
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                               DeserializationOption::NestingLimit(40));
@@ -1919,6 +1939,10 @@ bool parse_event(TInput &input, Sport sport, uint32_t our_team_id, GameSnapshot 
     detail::basketball_from_event(doc.as<JsonObjectConst>(), s);
   if (sport == Sport::HOCKEY)
     detail::hockey_from_event(doc.as<JsonObjectConst>(), s);
+#if LEAGUE_UFL()
+  if (sport == Sport::FOOTBALL)
+    detail::football_from_event(doc.as<JsonObjectConst>(), s);
+#endif
   // A copy, not a move: the panel reads every poll into the same game, whose
   // strings already have the room. A move would trade them for this read's,
   // and long-lived strings that change address split the internal heap.

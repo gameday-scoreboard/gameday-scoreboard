@@ -126,6 +126,10 @@ inline int live_interest(const LiveGame &g) {
   switch (league_sport(league)) {
     case Sport::FOOTBALL:
       units = (margin + 7) / 8;
+#if LEAGUE_UFL()
+      if (league == League::UFL)
+        units = (margin + 8) / 9;  // a touchdown and its try from the 8
+#endif
       break;
     case Sport::BASKETBALL:
       units = (margin + 2) / 3;

@@ -190,6 +190,16 @@ inline constexpr Team kTeams[] = {
     {League::NCAA, 275, "WIS", "Wisconsin Badgers", 5},
     {League::NCAA, 2751, "WYO", "Wyoming Cowboys", 17},
 #endif
+#if LEAGUE_UFL()
+    {League::UFL, 126073, "BHAM", "Birmingham Stallions", 0},
+    {League::UFL, 132261, "CLB", "Columbus Aviators", 0},
+    {League::UFL, 112646, "DC", "DC Defenders", 0},
+    {League::UFL, 112647, "DAL", "Dallas Renegades", 0},
+    {League::UFL, 126075, "HOU", "Houston Gamblers", 0},
+    {League::UFL, 132262, "LOU", "Louisville Kings", 0},
+    {League::UFL, 132263, "ORL", "Orlando Storm", 0},
+    {League::UFL, 112651, "STL", "St. Louis Battlehawks", 0},
+#endif
 #if LEAGUE_MLB()
     {League::MLB, 29, "ARI", "Arizona Diamondbacks", 0},
     {League::MLB, 11, "ATH", "Athletics", 0},

@@ -6175,10 +6175,10 @@ static void test_demo() {
     total_ms += kDemoSteps[i].hold_ms;
   CHECK(total_ms == 52500);
 
-  // Every football team has its color (the demo is football only), and the
-  // color table matches teams.h, where football comes first.
+  // Every NFL and college football team has its color (the demo plays only
+  // those two), and the color table matches teams.h, where they come first.
   size_t football = 0;
-  while (football < kTeamCount && league_sport(kTeams[football].league) == Sport::FOOTBALL)
+  while (football < kTeamCount && (kTeams[football].league == League::NFL || kTeams[football].league == League::NCAA))
     football++;
   CHECK(kTeamColorCount == football);
   for (size_t t = 0; t < football && t < kTeamColorCount; t++)
@@ -13635,6 +13635,212 @@ static GameSnapshot log_read(int us, int them, int period, const char *clock, co
   return g;
 }
 
+// The UFL on the football board (fixtures/README.md): its tries of 1, 2 and 3
+// points, its 4-point field goal and its overtime with no clock. ESPN's
+// documents of its 2026 season are all finals, with no play, drive or leader
+// in them, so the reads of a game under way here are made by hand.
+#if LEAGUE_UFL()
+constexpr uint32_t kStallions = 126073, kRenegades = 112647;
+
+// The recorded overtime final put back in play with a clock like the NFL's.
+static GameSnapshot ufl_overtime(const char *detail, int away, int home, int espn_league = 37,
+                                 const char *clock = "0:00") {
+  JsonDocument doc;
+  CHECK(!deserializeJson(doc, slurp("fixtures/event_ufl_ot.json")));
+  CHECK_EQ(std::string(doc["uid"] | ""), std::string("s:20~l:37~e:401857550"));
+  doc["uid"] = "s:20~l:" + std::to_string(espn_league) + "~e:401857550";
+  JsonObject status = doc["status"];
+  status["displayClock"] = clock;
+  status["type"]["name"] = "STATUS_IN_PROGRESS";
+  status["type"]["state"] = "in";
+  status["type"]["completed"] = false;
+  status["type"]["shortDetail"] = detail;
+  JsonArray sides = doc["competitions"][0]["competitors"];
+  for (JsonObject c : sides) {
+    c["score"] = std::to_string(c["homeAway"] == "home" ? home : away);
+    c.remove("winner");
+  }
+  std::string json;
+  serializeJson(doc, json);
+  GameSnapshot g;
+  CHECK(parse_event_str(json, Sport::FOOTBALL, kStallions, g, "401857550"));
+  return g;
+}
+
+// A read of a UFL game, as log_read.
+static GameSnapshot ufl_read(int us, int them, int period, const char *clock) {
+  GameSnapshot g = log_read(us, them, period, clock);
+  g.ufl = true;
+  return g;
+}
+
+static void test_ufl() {
+  const LeagueInfo *l = league_by_key("ufl");
+  CHECK(l != nullptr && l->league == League::UFL && l->sport == Sport::FOOTBALL && l->season_list && !l->logo_by_id);
+  CHECK_EQ((int) League::UFL, 29);  // saved on panels: never renumbered
+  CHECK_EQ(league_live_name(League::UFL), std::string("UFL"));
+  const std::string base = "https://site.api.espn.com/apis/site/v2/sports/football/ufl";
+  CHECK_EQ(team_url(League::UFL, kStallions), base + "/teams/126073");
+  CHECK_EQ(scoreboard_url(League::UFL, 0, parse_iso8601_z("2026-05-10T00:00Z"), false),
+           base + "/scoreboard?dates=20260509");
+  int clubs = 0;
+  for (const Team &t : kTeams)
+    if (t.league == League::UFL) {
+      clubs++;
+      CHECK(strlen(t.abbr) <= 4);
+      if (t.espn_id == 112646)
+        CHECK_EQ(team_option(t), std::string("UFL: DC Defenders"));
+    }
+  CHECK_EQ(clubs, 8);
+
+  // BHAM 21, DAL 17 on 5/9/2026, tied at 17 after regulation.
+  TickerOptions o, quiet;
+  quiet.clock = false;
+  GameSnapshot f;
+  CHECK(parse_event_str(slurp("fixtures/event_ufl_ot.json"), Sport::FOOTBALL, kStallions, f, "401857550"));
+  CHECK(f.state == GameState::POST && f.completed && f.team_winner && f.team_home);
+  CHECK_EQ(f.team_logo, team_logo_url(League::UFL, kStallions, "BHAM"));
+  CHECK_EQ(f.opp_logo, team_logo_url(League::UFL, kRenegades, "DAL"));
+  CHECK_EQ(clock_text(f), std::string("Final/OT"));
+  CHECK_EQ(status_text(f, o, ""), std::string("Final | BHAM 3-4 | DAL 3-4"));
+  CHECK(f.team_line_count == 5 && f.team_lines[4] == 4);
+  CHECK(!football_shootout(f));
+  // No timeouts in the document: no marks that say none are left.
+  CHECK(!timeouts_known(f));
+  f.opp_timeouts = 1;
+  CHECK(timeouts_known(f));
+  // Its last game, on a neutral field.
+  GameSnapshot b;
+  CHECK(parse_event_str(slurp("fixtures/event_ufl_bowl.json"), Sport::FOOTBALL, 132262, b, "401857566"));
+  CHECK(b.neutral_site && b.team_winner && !b.regular_season);
+  CHECK_EQ(b.game_name, std::string("United Bowl"));
+
+  // That overtime under way: "OT", never a clock.
+  for (const char *detail : {"0:00 - OT", "15:00 - OT", "OT"}) {
+    GameSnapshot g = ufl_overtime(detail, 17, 19);
+    CHECK_EQ(clock_text(g), std::string("OT"));
+    // No play to show: the network, not the clock row's word a second time.
+    CHECK_EQ(status_text(g, o, ""), std::string("OT"));
+    CHECK_EQ(status_text(g, quiet, ""), std::string("ESPN"));
+    CHECK(football_shootout(g) && in_action(g, League::UFL));
+    CHECK_EQ(ha_period_text(g), std::string("overtime"));
+    CHECK(!field_strip(g, 128).valid);
+  }
+  CHECK_EQ(clock_text(ufl_overtime("End of OT", 17, 19)), std::string("End of OT"));
+  // The NFL's (28) keeps its clock.
+  GameSnapshot nfl = ufl_overtime("7:41 - OT", 17, 19, 28, "7:41");
+  CHECK_EQ(clock_text(nfl), std::string("7:41 OT"));
+  CHECK(!nfl.ufl && !football_shootout(nfl) && timeouts_known(nfl));
+
+  // Each side's tries there are 2 points apiece.
+  ScoreLog log;
+  log.update(ufl_overtime("0:00 - OT", 17, 17), 1000);
+  GameSnapshot ot = ufl_overtime("0:00 - OT", 17, 19);
+  log.update(ot, 2000);
+  log.update(ufl_overtime("0:00 - OT", 19, 19), 3000);
+  // The winning one comes with the final.
+  GameSnapshot won = ufl_overtime("Final/OT", 19, 21);
+  won.state = GameState::POST;
+  won.completed = true;
+  log.update(won, 4000);
+  auto lines = log.lines("401857550");
+  CHECK_EQ(lines.size(), (size_t) 3);
+  CHECK_EQ(lines[0], std::string("OT BHAM try, BHAM 19-17"));
+  CHECK_EQ(lines[1], std::string("OT DAL try, DAL 19-19"));
+  CHECK_EQ(lines[2], std::string("OT BHAM try, BHAM 21-19"));
+  CHECK_EQ(decide_splash(ufl_overtime("0:00 - OT", 17, 17), ot, true).text, std::string("2-POINT!"));
+
+  // A drive to the 3-point try. Down and distance show when they come.
+  GameSnapshot g = ufl_read(0, 0, 2, "7:12");
+  g.short_detail = "7:12 - 2nd";
+  CHECK_EQ(status_text(g, o, ""), std::string("7:12 - 2nd"));
+  g.down_distance = "3rd & 4 at DAL 31";
+  CHECK_EQ(status_text(g, o, ""), std::string("3rd & 4 at DAL 31 | 7:12 - 2nd"));
+  struct Read {
+    int us, them;
+    const char *clock;
+    const char *splash, *banner, *play;
+  };
+  const Read reads[] = {
+      {6, 0, "7:05", "TOUCHDOWN!", "DAL TD, 6-0", "touchdown"},
+      {6, 0, "7:05", "", "", ""},
+      {9, 0, "7:05", "3-POINT!", "", "three_point"},  // from the 8
+      {9, 3, "3:10", "PHI FIELD GOAL", "PHI FG, 3-9", "field_goal"},
+      {9, 9, "1:55", "PHI TOUCHDOWN", "PHI TD, 9-9", "touchdown"},
+      {12, 9, "1:55", "3-POINT!", "", "three_point"},  // the defense ran the try back
+      {16, 9, "0:12", "FIELD GOAL!", "DAL FG, 16-9", "field_goal"},  // from 60 yards
+      {25, 9, "0:04", "TOUCHDOWN!", "DAL TD, 25-9", "touchdown"},  // with its try
+      {28, 9, "0:01", "FIELD GOAL!", "DAL FG, 28-9", "field_goal"},
+      {34, 9, "0:01", "TOUCHDOWN!", "DAL TD, 34-9", "touchdown"},
+      {36, 9, "0:01", "2-POINT!", "", "two_point"},
+  };
+  ScoreLog sl;
+  HaTracker ha;
+  GameSnapshot prev = ufl_read(0, 0, 2, "7:12");
+  sl.update(prev, 0);
+  sf(ha.update(prev, false));
+  uint32_t ms = 0;
+  for (const Read &r : reads) {
+    GameSnapshot cur = ufl_read(r.us, r.them, 2, r.clock);
+    read_try(prev, cur);
+    CHECK_EQ(decide_splash(prev, cur, true).text, std::string(r.splash));
+    CHECK_EQ(fav_score_banner(prev, cur, true), std::string(r.banner));
+    auto e = sf(ha.update(cur, false));
+    CHECK(e.size() == (*r.play != '\0' ? 1u : 0u) && (e.empty() || e[0].play == r.play));
+    sl.update(cur, ms += 10000);
+    prev = cur;
+  }
+  const std::vector<std::string> want = {"Q2 7:05 DAL TD, DAL 9-0",   "Q2 3:10 PHI FG, PHI 3-9",
+                                         "Q2 1:55 PHI TD, PHI 9-9",   "Q2 1:55 DAL FG, DAL 12-9",
+                                         "Q2 0:12 DAL FG, DAL 16-9",  "Q2 0:04 DAL TD, DAL 25-9",
+                                         "Q2 0:01 DAL FG, DAL 28-9",  "Q2 0:01 DAL TD, DAL 36-9"};
+  lines = sl.lines("401");
+  CHECK_EQ(lines.size(), want.size());
+  for (size_t i = 0; i < want.size() && i < lines.size(); i++) {
+    CHECK_EQ(lines[i], want[i]);
+    if (lines[i] != want[i])
+      printf("  %s\n", lines[i].c_str());
+  }
+  // The other side off, and in the neutral modes.
+  GameSnapshot td = ufl_read(0, 6, 2, "7:05"), t3 = ufl_read(0, 9, 2, "7:05");
+  read_try(ufl_read(0, 0, 2, "7:05"), td);
+  read_try(td, t3);
+  CHECK(decide_splash(td, t3, false).text.empty());
+  CHECK_EQ(decide_splash(td, t3, true, true).text, std::string("PHI 3-POINT"));
+  // The same points in the NFL: no 3-point try, no 4-point field goal.
+  td.ufl = t3.ufl = false;
+  read_try(td, t3);
+  CHECK_EQ(decide_splash(td, t3, true).text, std::string("PHI FIELD GOAL"));
+  t3.opp_score = 10;
+  CHECK_EQ(decide_splash(td, t3, true).text, std::string("PHI SCORE"));
+
+  // One score is 9 points here, 8 anywhere else.
+  CHECK(live_interest(lg(League::UFL, 9, 0, 4, 100)) > live_interest(lg(League::UFL, 10, 0, 4, 100)));
+  CHECK_EQ(live_interest(lg(League::UFL, 9, 0, 4, 100)), live_interest(lg(League::NFL, 8, 0, 4, 100)));
+  CHECK_EQ(live_interest(lg(League::NFL, 9, 0, 4, 100)), live_interest(lg(League::NFL, 10, 0, 4, 100)));
+  GameSnapshot late = ufl_read(20, 11, 4, "1:30");
+  CHECK(in_action(late, League::UFL) && !in_action(late, League::NFL));
+  late.display_clock = "2:30";
+  CHECK(!in_action(late, League::UFL));
+
+  // Birmingham's 2026, 4-6, and nothing to come: ESPN had no 2027 schedule.
+  SeasonRead r;
+  CHECK(parse_season_str(slurp("fixtures/schedule_ufl_bham.json"), kStallions, r));
+  CHECK_EQ(season_record(r, Sport::FOOTBALL, ""), std::string("4-6"));
+  std::vector<Upcoming> up;
+  CHECK(parse_upcoming_str(slurp("fixtures/schedule_ufl_bham.json"), kStallions, 4, up));
+  CHECK(up.empty());
+  Schedule s;
+  parse_team_str(slurp("fixtures/team_ufl_bham.json"), s);
+  CHECK(s.event_id.empty());
+  // Its box score comes with no player in it.
+  GameLeaders gl;
+  parse_summary_str(slurp("fixtures/summary_ufl_ot.json"), Sport::FOOTBALL, kStallions, "401857550", LeadersStage::FINAL,
+                    gl);
+  CHECK(!gl.any());
+}
+#endif
+
 static void test_score_log() {
   CHECK_EQ(espn::detail::last_name("J. Grier"), std::string("Grier"));
   CHECK_EQ(espn::detail::last_name("O. Mabson II"), std::string("Mabson II"));
@@ -15261,6 +15467,9 @@ int main() {
   test_line_score();
   test_game_leaders();
   test_score_log();
+#if LEAGUE_UFL()
+  test_ufl();
+#endif
   test_best_game();
   test_live_scan();
   test_league_bits();

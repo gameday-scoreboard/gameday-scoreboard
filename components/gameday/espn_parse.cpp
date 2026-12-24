@@ -259,6 +259,9 @@ std::string team_logo_url(League league, uint32_t espn_id, const char *abbr) {
     return "";
   std::string file = l->logo_by_id ? std::to_string(espn_id) : a;
   bool scoreboard = league == League::NFL || league == League::MLB || league == League::NBA || league == League::NHL;
+#if LEAGUE_UFL()
+  scoreboard = scoreboard || league == League::UFL;
+#endif
 #if LEAGUE_GLEAGUE()
   if (league == League::GLEAGUE) {
     const char *guid = espn_id == 22  ? "ed81f2d5-eaa5-343d-5b76-c685a731f733"   // Coachella Valley
@@ -477,12 +480,18 @@ Splash decide_splash(const GameSnapshot &prev, const GameSnapshot &cur, bool opp
   }
   if (prev.state != GameState::IN || cur.state != GameState::IN)
     return none;
-  int delta = cur.team_score - prev.team_score;
+  int delta = football_points(cur, cur.team_score - prev.team_score);
+#if LEAGUE_UFL()
+  if (cur.three_try && delta > 0)
+    return Splash{neutral ? cur.team_abbr + " 3-POINT" : "3-POINT!", parse_color(cur.team_color)};
+  if (cur.three_try)
+    return opponent_splashes ? Splash{cur.opp_abbr + " 3-POINT", parse_color(cur.opp_color)} : none;
+#endif
   if (delta > 0 && neutral)
     return Splash{cur.team_abbr + " " + score_word(delta, false), parse_color(cur.team_color)};
   if (delta > 0)
     return Splash{score_word(delta, true), parse_color(cur.team_color)};
-  int odelta = cur.opp_score - prev.opp_score;
+  int odelta = football_points(cur, cur.opp_score - prev.opp_score);
   if (odelta > 0 && opponent_splashes)
     return Splash{cur.opp_abbr + " " + score_word(odelta, false), parse_color(cur.opp_color)};
   return none;
@@ -705,6 +714,11 @@ std::string status_text(const GameSnapshot &s, const TickerOptions &o, const std
   }
   if (o.odds && !o.row_win && o.win_due)
     add_part(out, win_chance(s));
+#if LEAGUE_UFL()
+  // ESPN sends no plays for it: the network, not the clock a second time
+  if (out.empty() && s.ufl)
+    out = s.tv;
+#endif
   if (out.empty())
     out = s.short_detail.empty() ? "In Progress" : s.short_detail;
   return out;

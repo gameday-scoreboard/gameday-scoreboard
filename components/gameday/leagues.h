@@ -97,6 +97,9 @@ inline constexpr LeagueInfo kLeagues[] = {
     LEAGUE_ROW(NFL, "nfl", "football/nfl", "NFL", "nfl", Sport::FOOTBALL, true, false, 30)
     LEAGUE_ROW(NCAA, "ncaa", "football/college-football", "NCAAF", "ncaa", Sport::FOOTBALL, true, true, 30,
                "college football")
+    // The UFL, spring pro football with scoring rules of its own (read_try,
+    // espn_parse.h). A team's season schedule is ~100 KB.
+    LEAGUE_ROW(UFL, "ufl", "football/ufl", "UFL", "ufl", Sport::FOOTBALL, true, false, 30)
     // A regular-season team schedule is ~2.7 MB, so no Up next list. Game 2
     // of a doubleheader can start half an hour after game 1: short linger.
     LEAGUE_ROW(MLB, "mlb", "baseball/mlb", "MLB", "mlb", Sport::BASEBALL, false, false, 10)
