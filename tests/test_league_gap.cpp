@@ -19,6 +19,14 @@
 
 using namespace espn;
 
+// The panel's clock for recap.h, here UTC.
+static struct tm utc_tm(int64_t epoch) {
+  time_t t = (time_t) epoch;
+  struct tm out {};
+  gmtime_r(&t, &out);
+  return out;
+}
+
 static int failures = 0, checks = 0;
 #define CHECK(cond)                                          \
   do {                                                       \
@@ -149,7 +157,7 @@ static void test_finals() {
   recap_absorb(days, finals, {}, noon);
   CHECK(recap_count(days, ABOVE) == 1);
   // A header and a final for each league picked, and none for hockey.
-  const RecapCards cards = recap_cards(days, live_mask_from_keys("nhl,mchk,nwsl"), false, noon);
+  const RecapCards cards = recap_cards(days, live_mask_from_keys("nhl,mchk,nwsl"), false, noon, utc_tm);
   CHECK(cards.size() == 4);
   for (const auto &c : cards)
     CHECK(days[c.day].league != GAP);
