@@ -32,30 +32,24 @@ struct Regulation {
 };
 
 inline Regulation regulation(League league) {
-  switch (league) {
-    case League::NFL:
-    case League::NCAA:
-      return {4, 900};
-    case League::NBA:
+  if (league == League::WNBA || league == League::WCBB)
+    return {4, 600};
+  if (league == League::MCBB)
+    return {2, 1200};
+  switch (league_sport(league)) {
+    case Sport::BASKETBALL:
       return {4, 720};
-    case League::WNBA:
-    case League::WCBB:
-      return {4, 600};
-    case League::MCBB:
-      return {2, 1200};
-    case League::NHL:
-    case League::MCHK:
+    case Sport::HOCKEY:
       return {3, 1200};
-    case League::MLB:
+    case Sport::BASEBALL:
       return {9, 0};
-    case League::MLS:
-    case League::EPL:
-    case League::NWSL:
+    case Sport::SOCCER:
       return {2, 2700};
-    case League::WCVB:
+    case Sport::VOLLEYBALL:
       return {5, 0};
+    default:
+      return {4, 900};
   }
-  return {4, 900};
 }
 
 }  // namespace detail
