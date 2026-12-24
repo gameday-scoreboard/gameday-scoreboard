@@ -31,6 +31,7 @@
 #include "golf_status.h"
 #include "nws.h"
 #include "racing.h"
+#include "racing_board.h"
 #include "ufc.h"
 #include "ufc_result.h"
 #include "ufc_week.h"
@@ -421,6 +422,31 @@ int main() {
       return parse_f1_stat(json, x);
     });
   }
+#if LEAGUE_NASCAR()
+  // The same page's NASCAR reads (racing_board.h; fixtures/nascar/README.md):
+  // three races with their entries, a round's order of 45 cars, the points.
+  {
+    std::string json = slurp("fixtures/nascar/races_daytona_2026.json");
+    measure("nascar_races", [&] {
+      F1Weekend w;
+      return parse_board_races(json, 1771180200, w, kNascarSeries) && w.valid;  // 2026-02-15 18:30 UTC
+    });
+  }
+  {
+    std::string json = slurp("fixtures/nascar/order_daytona_2026.json");
+    measure("nascar_order", [&] {
+      F1Order o;
+      return parse_f1_order(json, o) && o.n == 45;
+    });
+  }
+  {
+    std::string json = slurp("fixtures/nascar/points_2026.json");
+    measure("nascar_points", [&] {
+      BoardPoints p;
+      return parse_board_points(json, 0, p) && p.n > 0;
+    });
+  }
+#endif
   // The UFC page's reads (ufc.h): the card during the 12/5/2026 main event
   // (fixtures/ufc/README.md), every 20 s while a bout is on, and the bout on
   // the board's own document, once per bout.

@@ -28,6 +28,7 @@
 #include "guard.h"
 #include "health.h"
 #include "media_lib.h"
+#include "owner_keys.h"
 #include "preview.h"
 #include "set_request.h"
 #include "wifi_history.h"
@@ -359,8 +360,16 @@ void test_wifi_route() {
   compare("tests/fixtures/api/wifi.json", "key", firmware, listed);
 }
 
+std::set<std::string> owner_set_keys() {
+  std::set<std::string> keys;
+  for (const char *k : espn::kSetKeys)
+    if (owner_key(k))
+      keys.insert(k);
+  return keys;
+}
+
 void test_set_params() {
-  std::set<std::string> firmware(std::begin(espn::kSetKeys), std::end(espn::kSetKeys));
+  std::set<std::string> firmware = owner_set_keys();
   compare("tests/fixtures/api/set_params.json", "set parameter", firmware,
           string_array("fixtures/api/set_params.json"));
 }
@@ -581,7 +590,7 @@ void test_set_forms() {
   JsonDocument forms;
   if (!load_fixture("fixtures/api/set_forms.json", forms))
     return;
-  std::set<std::string> firmware(std::begin(espn::kSetKeys), std::end(espn::kSetKeys)), listed;
+  std::set<std::string> firmware = owner_set_keys(), listed;
   for (JsonPairConst p : forms.as<JsonObjectConst>()) {
     const std::string k = p.key().c_str();
     listed.insert(k);
@@ -692,6 +701,19 @@ void test_schedule_writes_in_order() {
   }
 }
 
+// A favorite's game with no start time, or one moved up, is looked at before
+// it starts, on a dark screen too: gameday.cpp can't run here, so this checks
+// that the rule test_parse.cpp covers is asked.
+void test_start_is_looked_at() {
+  const std::string src = strip_comments(slurp(kSource));
+  for (const char *sig : {"void GamedayComponent::start_fav_job_(", "bool GamedayComponent::standby_owed_("}) {
+    const std::string body = function_body(src, sig);
+    SCHECK(!body.empty(), "the source scan found no %s; update test_api.cpp", sig);
+    SCHECK(body.find("fav_look_due_(") != std::string::npos, "%s: %s waits six hours to see a start that moved", kSource,
+           sig);
+  }
+}
+
 // A remote button's team that isn't a favorite is read only while its button
 // is in use, so the waits for a gap between the favorites' reads skip it.
 // Counted, its read is due forever, and the weather, the kickoff forecast, the
@@ -762,6 +784,7 @@ int main() {
   test_setters_rebuild_state();
   test_timed_changes_leave_the_panel_off();
   test_schedule_writes_in_order();
+  test_start_is_looked_at();
   test_button_team_leaves_gaps();
   test_gone_game_is_let_go();
   test_wifi_route();

@@ -97,6 +97,18 @@ inline std::string football_score_play(const GameSnapshot &g) {
   return who + " " + kind;
 }
 
+// Whether two points on their own came from a two-point play and not a
+// safety. From the third overtime on, college teams only trade two-point
+// plays. Before that it takes a last play that is this score (play_is_it) and
+// that ESPN calls no safety, in its type or its text ("... SAFETY."): the
+// other side's try run back.
+inline bool football_two_point(const GameSnapshot &g, bool play_is_it) {
+  if (g.period >= 7)
+    return true;
+  return play_is_it && g.play_value == 2 && !g.play_type.empty() && !has(g.play_type, "Safety") &&
+         !has(g.last_play, "SAFETY") && !has(g.last_play, "Safety") && !has(g.last_play, "safety");
+}
+
 // "Mesa Jr. homered to right center, Caminero scored": ESPN's play text
 // without the distance in brackets or the closing full stop, at most 60
 // characters.
@@ -332,7 +344,11 @@ class ScoreLog {
         if (play_is_it)
           what = detail::football_score_play(cur);
         if (what.empty())
-          what = abbr + (points >= 6 ? " TD" : points == 3 ? " FG" : points == 2 ? " safety" : " scores");
+          what = abbr + (points >= 6   ? " TD"
+                         : points == 3 ? " FG"
+                         : points != 2 ? " scores"
+                         : detail::football_two_point(cur, play_is_it) ? " 2-pt play"
+                                                                       : " safety");
         e.try_due = points == 6;
         e.period = cur.period;
         e.clock = cur.display_clock;
