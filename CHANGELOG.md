@@ -145,6 +145,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - ⛳ **Golf** films play only for what just happened: when the screen was off or on another page for more than 15 minutes of a round, eagles and lead changes from then no longer play as new. One that lands while your team's game has the screen plays when Golf is back up, where it was lost
 - 🏈 **Season recap** names a college team's bowl behind a long sponsor, like **won Gasparilla Bowl**, where it said **won Union Home Mortgage**
 - 🌍 **Later today**, **Today's** and **Yesterday's** over games and final scores go by your own time zone, and games after your midnight come under **Tomorrow**, where they went by the time in New York
+- 🔌 A new panel that got a wrong password on its **Game Day** hotspot page and was then unplugged shows **Scan to set up** again. It used to wait for your router, then say **Lost Wi-Fi**
 
 ## v2026.12.1
 
