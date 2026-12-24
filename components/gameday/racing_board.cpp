@@ -87,8 +87,8 @@ void GamedayComponent::apply_board_points_(BoardData &d) {
   const uint32_t now = millis() == 0 ? 1 : millis();
   const int64_t tnow = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
   const int s = this->f1_session_(d);
-  const bool fresh =
-      ::espn::f1_fresh(::espn::f1_over(d.week, s, d.race, d.round_ok_ms), d.round_ok_ms, now, *d.week.series);
+  const bool over = ::espn::f1_over(d.week, s, d.race, d.round_ok_ms);
+  const bool fresh = ::espn::f1_fresh(over, d.round_ok_ms, now, *d.week.series);
   ::espn::F1PageIn in;
   ::espn::BoardIn b;
   in.race = &d.race;
@@ -96,19 +96,20 @@ void GamedayComponent::apply_board_points_(BoardData &d) {
   in.dir = &d.dir;
   in.follow = this->f1_follow_(d);
   in.now_ms = now;
-  b.points = ::espn::board_points_old(d.week, d.points_race) ? nullptr : &d.points;
   b.since_ms = d.since_ms;
   char when[24] = "";
   if (tnow == 0 || !d.week.valid) {
     in.msg_title = d.week.series->title;
     in.msg_sub = d.week_fail.ms != 0 ? "No race data right now, trying again" : "Loading the next race";
-  } else if (s >= 0 && d.race.comp == d.week.s[s].comp && d.race.n > 0 && fresh) {
+  } else if (s >= 0 && d.race.comp == d.week.s[s].comp && d.race.n > 0 && fresh &&
+             !::espn::board_put_off(d.week.s[s], d.race)) {
     in.live = true;
     b.race = d.week.s[s].name;
   } else if (s >= 0 && d.week.s[s].start <= tnow) {
     in.msg_title = "RACE";
     in.msg_sub = d.fail.ms != 0 ? "No timing right now, trying again" : "Waiting for timing";
   }
+  b.points = ::espn::board_points_shown(d.week, d.points_race, in.live, over) ? &d.points : nullptr;
   // The next race, for its own turn once this one is over
   const int k = s >= 0 && !in.live ? s : ::espn::f1_next_session(d.week, tnow);
   if (tnow != 0 && k >= 0) {

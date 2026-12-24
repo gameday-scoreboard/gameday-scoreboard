@@ -11122,18 +11122,15 @@ std::string GamedayComponent::ages_json_() const {
   const uint32_t nascar_moved_ms = this->nascar_.since_ms;
 #endif
   const uint32_t now = millis();
-  char buf[152];  // ages_json's widest is 144 characters
+  char buf[152 + 64];  // ages_json's widest is 144 characters, board_ages_add's 57 more
   ::espn::ages_json(buf, sizeof(buf), ::espn::read_age_s(wx_ms, now), this->wx_wait_s_(),
                     ::espn::read_age_s(fl_ms, now), this->fl_wait_s_(), ::espn::read_age_s(f1_ms, now),
                     ::espn::read_age_s(ufc_ms, now));
-  std::string out = buf;
 #if LEAGUE_NASCAR()
-  char board[64];
-  ::espn::board_ages_json(board, sizeof(board), "nascar", ::espn::read_age_s(nascar_ms, now),
-                          ::espn::read_age_s(nascar_moved_ms, now));
-  out.insert(out.size() - 1, board);
+  ::espn::board_ages_add(buf, sizeof(buf), "nascar", ::espn::read_age_s(nascar_ms, now),
+                         ::espn::read_age_s(nascar_moved_ms, now));
 #endif
-  return out;
+  return buf;
 }
 
 std::string GamedayComponent::wifi_json_() {
