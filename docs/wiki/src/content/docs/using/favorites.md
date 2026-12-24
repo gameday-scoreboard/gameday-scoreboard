@@ -45,13 +45,15 @@ A favorite's game takes the panel, or locks on, from a set time before kickoff u
 
 The time for **Alternate** is the same setting as **Switch every** in Live games, so changing one changes the other.
 
+**When one of them ends.** On **Alternate**, a favorite's game that ends while the other game has the board takes it as soon as the panel sees the final. A win is celebrated there, the final stays up for **After the final**, counted from then, and the other game comes back. Two that end together go one after the other. A game you picked with a remote button stays up, and **Stick with the higher team** keeps the higher team's game on.
+
 **When two favorites play each other.** They share one spot. The higher one in your list is on the left for the whole game, unless you pick the other with its remote button or play a playlist that has only the other. A score or a win by either one gets the full celebration, once, with **Opponent scores too** on or off. The left one's says "TOUCHDOWN!" and the other's has its name, like "PHI TOUCHDOWN".
 
 Panels set up before Favorite teams could alternate keep **Stick with the higher team** until you change it.
 
 **When two favorites are playing.** While one favorite's game is on the board, the panel also checks your other favorites' games in progress, each about every 30 seconds. Two switches under **Favorites** on the Teams tab use those checks:
 
-- **Jump to the action** moves the panel to another favorite's game at its big moment, then back to the game it left once that moment has passed for a minute. A big moment is football in the red zone, the bases loaded, a volleyball match's fifth set or match point, or a game within one score (6 points in basketball) in its last two minutes or overtime (from the 88th minute in soccer). It's off on every panel until you turn it on. A game you picked with a remote button stays up.
+- **Jump to the action** moves the panel to another favorite's game at its big moment, then back to the game it left once that moment has passed for a minute. A big moment is football in the red zone, the bases loaded, a volleyball match's fifth set or match point, or a game within one score (6 points in basketball) in its last two minutes or overtime (from the 88th minute in soccer). It's off on every panel until you turn it on. A game you picked with a remote button stays up, and so does a favorite's final for its first 15 seconds.
 - **Score banner** shows another favorite's score along the bottom of the board for five seconds, like **KC TD, 21-17**, the favorite's score first. It covers touchdowns, field goals, runs, home runs, goals and volleyball sets, not basketball, where teams score on most trips down the floor. A banner comes within about 30 seconds of the score. It's on until you turn it off.
 
 The checks behind Jump to the action and Score banner no longer affect the game on the board. If one of your other favorites' games can't be read, the panel checks it again after a few minutes, then less often, up to once an hour, instead of every 30 seconds. The board's game keeps updating on time, and a board whose own score stops updating says **Can't reach ESPN** as it should. The same goes for the panel's look every few hours at each favorite's next game: one that fails no longer delays the board's next update.
