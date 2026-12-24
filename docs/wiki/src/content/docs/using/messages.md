@@ -32,7 +32,7 @@ Use your panel's own name or address. Leaving `text` empty takes the banner down
 
 ## A message card
 
-On the same tab, under **Message card**, type your message and press **Save**. Each line is its own entry, so a list of specials can go one per line. The card holds 200 characters, counted the same way as a banner, and **Save** asks you to shorten a longer one so its end is never cut off. Emoji, and anything that isn't text, like a stray byte from a file saved in an old encoding, are left out.
+On the **Display** tab, under **Between games**, find **Message card**. Type your message and press **Save**. Each line is its own entry, so a list of specials can go one per line. The card holds 200 characters, counted the same way as a banner, and **Save** asks you to shorten a longer one so its end is never cut off. Emoji, and anything that isn't text, like a stray byte from a file saved in an old encoding, are left out.
 
 **Show it** sets how often the card takes the board between games:
 
@@ -44,6 +44,8 @@ On the same tab, under **Message card**, type your message and press **Save**. E
 Each turn shows up to four entries. With more than that, the next turn picks up where the last one stopped, and after the last entry it starts again at the top.
 
 The card never covers a live game or a score celebration.
+
+It also waits while a [golf round](/using/golf/#the-golf-page), a [race](/using/f1/), a [bout](/using/ufc/) or [two or four games](/using/games-on-screen/) have the screen, and while **After the game** has Flights, Weather or the Smart board up. Your list keeps its place: the next turn picks up where the last one stopped.
 
 The card makes way for the panel's own trouble line. When three reads from ESPN in a row fail, when the Wi-Fi wants a sign-in, or when the panel has no internet, the board says so in place of your message, on **Whenever no game is on** too. Your message comes back by itself once the trouble clears: right away on **Whenever no game is on**, at its next turn otherwise. See [Panel messages](/help/panel-messages/) for what each line means.
 
