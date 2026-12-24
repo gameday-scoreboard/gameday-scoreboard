@@ -31,8 +31,12 @@ TEST_PROGRAMS += build/test_team_up
 TEST_PROGRAMS += build/test_saved_networks_slots
 # The golf card between games (golf_card_look.h).
 TEST_PROGRAMS += build/test_golf_card
+# A league switched off below one that is on (league_gap.h).
+TEST_PROGRAMS += build/test_league_gap
 # The other panels on the network (panels_near.h).
 TEST_PROGRAMS += build/test_panels_near
+# The addresses the panel answers to (site_guard.h).
+TEST_PROGRAMS += build/test_site_guard
 # The weather now from airport weather stations (weather_station.h).
 TEST_PROGRAMS += build/test_weather_station
 
@@ -63,6 +67,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_wake_day
 	./build/test_schedule_walk
 	./build/test_score_strip
+	./build/test_league_gap
 	./build/test_sport_turn
 	./build/test_win_chart
 	./build/test_flights
@@ -91,6 +96,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_read_pace
 	./build/test_screen_answer
 	./build/test_panels_near
+	./build/test_site_guard
 	./build/test_storage
 	./build/test_clock
 	./build/test_clock_looks
@@ -203,6 +209,12 @@ build/test_score_strip: test_score_strip.cpp $(PARSER_ONLY) $(wildcard ../compon
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_score_strip.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
 
+# The league lookups, picks and masks with a gap in the League numbers. It
+# compiles the parser itself, so every source agrees on which leagues exist.
+build/test_league_gap: test_league_gap.cpp league_gap.h $(PARSER_ONLY) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -include league_gap.h test_league_gap.cpp $(PARSER_ONLY) -o $@ $(LDFLAGS)
+
 # F1, Golf and UFC on the Scoreboard: when each goes up, and the turns (sport_turn.h).
 build/test_sport_turn: test_sport_turn.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
@@ -220,7 +232,7 @@ build/test_smart_board: test_smart_board.cpp ../components/gameday/smart_board.h
 
 # A day of Game-day wake, After the game and the night schedule, walked one
 # minute at a time (wake.h, night.h).
-build/test_wake_day: test_wake_day.cpp ../components/gameday/wake.h ../components/gameday/night.h ../components/gameday/showing.h ../components/gameday/leagues.h
+build/test_wake_day: test_wake_day.cpp ../components/gameday/wake.h ../components/gameday/night.h ../components/gameday/showing.h ../components/gameday/leagues.h ../components/gameday/league_switches.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_wake_day.cpp -o $@ $(LDFLAGS)
 
@@ -423,6 +435,11 @@ build/test_screen_answer: test_screen_answer.cpp ../components/gameday/screen_an
 build/test_panels_near: test_panels_near.cpp ../components/gameday/panels_near.h ../components/gameday/report.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_panels_near.cpp -o $@ $(LDFLAGS)
+
+# The addresses the panel answers to, and the websites it doesn't (site_guard.h).
+build/test_site_guard: test_site_guard.cpp ../components/gameday/site_guard.h
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_site_guard.cpp -o $@ $(LDFLAGS)
 
 # The font and line width a full-screen message gets (board_text.h), against a
 # stand-in for LVGL.

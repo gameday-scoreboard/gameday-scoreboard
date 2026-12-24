@@ -14,6 +14,7 @@ You need the panel's address. Any of these works:
 - Its name on your network, `gameday-xxxxxx.local`, with your panel's six characters, like `gameday-2f6a70.local`. The **Name** row under **Panel** on the device page's Device tab shows it.
 - Its IP address, like `192.168.1.63`, from the **Address** row in the same place, or your router's list of devices.
 - Hold the button on top of the panel for about 1.5 seconds and the screen shows both.
+- A name of one word that you gave it in your router, like `scoreboard`. The panel refuses a name with a dot in it, other than its own `.local` one (see [A name from your router](/using/wifi/#a-name-from-your-router)).
 
 Some phones and Windows computers don't open `.local` names. If a command answers that it can't find the host, use the IP address. The examples below use `PANEL-IP`: put your panel's name or IP address in its place.
 
@@ -63,6 +64,8 @@ curl -X POST -d "" "http://PANEL-IP/gameday/set?panels=2x2"
 | `404`, `{"error":"unknown route"}` | The request went as a GET, which is what a browser's address bar sends, or the address has a typo. `/gameday/set` and `/gameday/action` only take a POST. | Use one of the commands above. Check the spelling after `/gameday/`. |
 | `400`, `{"error":"nothing to set"}` | The request named no key `/gameday/set` knows, like a misspelled key or one from the settings backup that isn't a set key. | Check the key against [the list below](#settings-gamedayset). |
 | `200`, `{"ok":true}`, but nothing changed | The key was right and its value wasn't: a word the panel doesn't have, a team it doesn't know or a number that isn't a whole number. The panel skips that one key and applies the rest. | Read the setting back from `/gameday/state` to see whether it took. |
+| `403`, `This panel doesn't answer to that name` | The address is a name with a dot in it that isn't the panel's own, like `scoreboard.lan`. | Use the panel's IP address or its `gameday-xxxxxx.local` name. |
+| `403` with no message, or `not from this network` | The request came from a web page that isn't the panel's own. | Send it from a script, a command or the device page. |
 | `Could not resolve host`, or another error saying the name wasn't found | The computer can't find `gameday-xxxxxx.local`. | Use the panel's IP address. |
 | The command waits, then times out | The panel isn't on, isn't on your network, or the IP address changed. | Open the device page in a browser at the same address. If that fails too, see [Wi-Fi](/using/wifi/). |
 
@@ -177,7 +180,7 @@ A playlist in `lists` is a name, `=`, then its teams, each already a favorite, a
 | `wxunit` | `0` auto, `1` °F, `2` °C | **Degrees**. |
 | `wxline` | `0` to `5` | **Bottom line** on the Weather page: `0` takes turns, then high and low, rain and wind, the next hours, humidity and sunset. |
 | `wxlook` | `0` to `3` | **Weather look**: `0` takes turns, `1` sky, `2` big picture, `3` day ahead. |
-| `clklook` | `0` to `7` | **Look** on the Clock: `0` plain, `1` nixie tubes, `2` wall clock, `3` night dial, `4` flip cards, `5` team color, `6` old scoreboard, `7` ballpark sky. |
+| `clklook` | `0` to `7` | **Look** on the Clock: `0` plain, `1` nixie tubes, `2` wall clock, `3` night dial, `4` flip cards, `5` team jersey, `6` old scoreboard, `7` ballpark sky. |
 
 ### Pages: Flights, F1, Golf, UFC
 
