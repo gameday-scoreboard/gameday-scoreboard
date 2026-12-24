@@ -17,6 +17,14 @@ With the panel on an IoT network or IoT VLAN and Home Assistant on your main net
 
 Picking a mode from Home Assistant counts as setting the panel up, the same as the app or the device page, so the ticker stops asking you to pick a team.
 
+## Update Home Assistant before the panel
+
+Is the panel already in Home Assistant? Update Home Assistant to 2026.9 or newer first, then the panel to anything newer than v2026.12.1. After that release the panel's firmware identifies each entity to Home Assistant by a new number. Home Assistant 2026.9 and newer matches the new numbers to the entities you have, and nothing changes.
+
+An older Home Assistant takes every entity for a new one the first time the updated panel connects. It removes them all and adds them again, and helpers you built on them in Home Assistant, like a template, statistics, trend or **Switch as X** helper, delete themselves. It happens once. A panel you add after its update isn't affected.
+
+With **Install updates automatically** on, the panel can update by itself overnight, so turn it off until Home Assistant is updated.
+
 ## What appears
 
 | Entity | What it is |
