@@ -21,6 +21,10 @@ has and the table doesn't stops the build until --fetch reads it (run it
 after build_teams.py adds a college). A `college <id> <state>` line in
 home_metros.txt sets a school's state by hand when ESPN has none.
 
+A league that is off (league_switches.h) is checked the same way and left out
+of the file. A school only such a league has needs a `college` line, since the
+file can't keep its state; the build stops and prints the lines to add.
+
 The build stops when a team in home_metros.txt isn't in teams.h, when a pro
 team (any league that isn't a college one) is in no metro, or when the
 lookup cases in tests/fixtures/home_cases.json fail. The device page and both
@@ -46,12 +50,24 @@ CASES = ROOT / "tests" / "fixtures" / "home_cases.json"
 sys.path.insert(0, str(COMPONENT))
 from leagues_table import leagues as league_rows  # noqa: E402
 
-# The college leagues, by their key in leagues.h. Every other league is a pro
+# Every league, on or off, by its key in leagues.h.
+LEAGUES = {r["key"]: r for r in league_rows(off=True)}
+ON = [lg for lg, r in LEAGUES.items() if r["on"]]
+# The college leagues use ESPN's college logos. Every other league is a pro
 # league, and each of its teams has to be in a metro.
-COLLEGE = ("ncaa", "mcbb", "wcbb", "wcvb", "mchk")
-# The league a school's state is read from first: basketball has the most
-# schools and fills in its venue most often.
-STATE_ORDER = ("mcbb", "wcbb", "wcvb", "ncaa", "mchk")
+COLLEGE = tuple(lg for lg, r in LEAGUES.items() if r["logo_dir"] == "ncaa")
+
+
+def first(*keys):
+    """The college leagues, these ahead of the rest."""
+    return sorted(COLLEGE, key=lambda lg: (*keys, lg).index(lg))
+
+
+# The league a school's state is read from: basketball has the most schools and
+# fills in its venue most often.
+STATE_ORDER = first("mcbb", "wcbb", "wcvb", "ncaa", "mchk")
+# The league a school's name and abbreviation are taken from.
+NAME_ORDER = first("mcbb", "ncaa", "wcvb", "mchk", "wcbb")
 # leagues.h leaderboard_sport(): a golf tour ranks golfers and has no teams,
 # so it has no home team.
 LEADERBOARD_SPORTS = ("GOLF",)
@@ -87,7 +103,7 @@ TEAM_RE = re.compile(r'\{League::(\w+),\s*(\d+),\s*"((?:[^"\\]|\\.)*)",\s*"((?:[
 
 def team_rows(text):
     """(league key, id, abbreviation, name) for every teams.h row."""
-    keys = {r["league"]: r["key"] for r in league_rows()}
+    keys = {r["league"]: lg for lg, r in LEAGUES.items()}
     return [(keys[lg], int(tid), abbr, name) for lg, tid, abbr, name, _g in TEAM_RE.findall(text)]
 
 
@@ -108,6 +124,12 @@ def parse_metros(text):
             overrides[int(parts[1])] = parts[2]
             continue
         cells = [c.strip() for c in line.split("|")]
+        if len(cells) == 2:
+            m = next((m for m in metros if m["name"] == cells[0]), None)
+            if m is None:
+                raise SystemExit(f"home_metros.txt:{n}: {cells[0]} is no metro above")
+            m["refs"] += cells[1].split()
+            continue
         if len(cells) != 6:
             raise SystemExit(f"home_metros.txt:{n}: want six cells split by |, got {len(cells)}")
         name, region, country, lat, lon, teams = cells
@@ -130,7 +152,7 @@ def resolve_metros(metros, rows):
     """Turns league:ABBR into league:id. Stops on an unknown team, a college
     team, a team twice in one metro, or a pro team in no metro."""
     by_abbr = {(lg, abbr): tid for lg, tid, abbr, _n in rows}
-    order = [r["key"] for r in league_rows()]
+    order = list(LEAGUES)
     placed = set()
     out = []
     for m in metros:
@@ -153,7 +175,7 @@ def resolve_metros(metros, rows):
                if lg not in COLLEGE and (lg, tid) not in placed]
     if missing:
         raise SystemExit("pro teams in no metro; add them to home_metros.txt:\n  " + "\n  ".join(missing))
-    team_leagues = {r["key"] for r in league_rows() if r["sport"] not in LEADERBOARD_SPORTS}
+    team_leagues = {lg for lg, r in LEAGUES.items() if r["sport"] not in LEADERBOARD_SPORTS}
     unknown = sorted(team_leagues - set(COLLEGE) - {lg for lg, *_ in rows})
     if unknown:
         raise SystemExit(f"leagues with no teams in teams.h: {unknown}; is the league a college one?")
@@ -165,13 +187,13 @@ def schools(rows):
     found = {}
     for lg, tid, abbr, name in rows:
         if lg in COLLEGE:
-            s = found.setdefault(tid, {"leagues": [], "names": {}, "abbr": abbr})
+            s = found.setdefault(tid, {"leagues": [], "names": {}})
             s["leagues"].append(lg)
-            s["names"][lg] = name
+            s["names"][lg] = (name, abbr)
     order = list(COLLEGE)
     for s in found.values():
         s["leagues"].sort(key=order.index)
-        s["name"] = next(s["names"][lg] for lg in ("mcbb", "ncaa", "wcvb", "mchk", "wcbb") if lg in s["names"])
+        s["name"], s["abbr"] = next(s["names"][lg] for lg in NAME_ORDER if lg in s["names"])
     return found
 
 
@@ -195,10 +217,9 @@ def get(url):
 
 
 def fetch_state(tid, leagues):
-    paths = {r["key"]: r["path"] for r in league_rows()}
     tried = []
     for lg in sorted(leagues, key=STATE_ORDER.index):
-        sport, league = paths[lg].split("/")
+        sport, league = LEAGUES[lg]["path"].split("/")
         try:
             team = get(f"{CORE_ROOT}/{sport}/leagues/{league}/teams/{tid}")
         except Exception as ex:  # a league without the page: try the next
@@ -265,6 +286,16 @@ def build_states(found, known):
     return out
 
 
+def only_on(table):
+    """The table with the teams of leagues that are off taken out."""
+    def on(refs):
+        return [ref for ref in refs if ref.split(":")[0] in ON]
+
+    states = [{**s, "colleges": [{"teams": on(c["teams"])} for c in s["colleges"] if on(c["teams"])]} for s in table["states"]]
+    return {**table, "metros": [{**m, "teams": on(m["teams"])} for m in table["metros"] if on(m["teams"])],
+            "states": [s for s in states if s["colleges"]]}
+
+
 def build(fetch=False):
     rows = team_rows(TEAMS_H.read_text(encoding="utf-8"))
     if len(rows) < 100:
@@ -279,9 +310,14 @@ def build(fetch=False):
                              "to home_metros.txt:\n  " + "\n  ".join(failed))
     else:
         known = current_states()
+    lost = [f"college {tid} {known[tid]}  # {s['name']}" for tid, s in sorted(found.items())
+            if tid in known and tid not in overrides and not set(s["leagues"]) & set(ON)]
+    if lost:
+        raise SystemExit("only a league that is off has these schools; add these lines to home_metros.txt:\n"
+                         + "\n".join(lost))
     known.update(overrides)
-    return {"about": ABOUT, "max_km": max_km, "metros": resolve_metros(metros, rows),
-            "states": build_states(found, known)}
+    return only_on({"about": ABOUT, "max_km": max_km, "metros": resolve_metros(metros, rows),
+                    "states": build_states(found, known)})
 
 
 def dump(table):
@@ -326,12 +362,19 @@ def state_colleges(table, state):
 
 
 def run_cases(table, cases):
-    """The failures, as lines; an empty list is a pass."""
+    """The failures, as lines; an empty list is a pass. Only leagues that are on
+    and that a case names count, so a league just switched on fails nothing."""
+    named = {ref.split(":")[0] for c in cases["metros"] + cases["states"]
+             for ref in c.get("teams", []) + c.get("includes", []) + c.get("school", [])}
+
+    def seen(refs):
+        return sorted(ref for ref in refs if ref.split(":")[0] in named and ref.split(":")[0] in ON)
+
     bad = []
     for c in cases["metros"]:
         m = nearest_metro(table, c["lat"], c["lon"])
-        got = (m["name"] if m else None, sorted(m["teams"]) if m else [])
-        want = (c["metro"], sorted(c["teams"]))
+        got = (m["name"] if m else None, seen(m["teams"]) if m else [])
+        want = (c["metro"], seen(c["teams"]))
         if got != want:
             bad.append(f"{c['city']}: got {got}, want {want}")
     for c in cases["states"]:
@@ -345,12 +388,12 @@ def run_cases(table, cases):
         refs = [ref for x in s["colleges"] for ref in x["teams"]]
         football = [int(ref[5:]) for ref in refs if ref.startswith("ncaa:")]
         plays = [any(ref.startswith("ncaa:") for ref in x["teams"]) for x in s["colleges"]]
-        for want in c.get("includes", []):
+        for want in seen(c.get("includes", [])):
             if want not in refs:
                 bad.append(f"state {c['state']!r}: {want} missing")
         if sorted(football) != sorted(c.get("football", football)):
             bad.append(f"state {c['state']!r}: football schools {sorted(football)}, want {sorted(c['football'])}")
-        if "school" in c and sorted(c["school"]) not in [sorted(x["teams"]) for x in s["colleges"]]:
+        if "school" in c and seen(c["school"]) not in [seen(x["teams"]) for x in s["colleges"]]:
             bad.append(f"state {c['state']!r}: no one school has exactly {c['school']}")
         if plays != sorted(plays, reverse=True):
             bad.append(f"state {c['state']!r}: football schools aren't first")
@@ -361,8 +404,8 @@ def selftest():
     """The ways the build has to stop, and the lookup's edges, on made-up rows."""
     rows = [("nfl", 6, "DAL", "Dallas Cowboys"), ("nba", 6, "DAL", "Dallas Mavericks"),
             ("ncaa", 251, "TEX", "Texas Longhorns")]
-    rows += [(r["key"], 1, "X", "X") for r in league_rows()
-             if r["key"] not in ("nfl", "nba", "ncaa") and r["sport"] not in LEADERBOARD_SPORTS]
+    rows += [(lg, 1, "X", "X") for lg, r in LEAGUES.items()
+             if lg not in ("nfl", "nba", "ncaa") and r["sport"] not in LEADERBOARD_SPORTS]
     base = "max_km 400\nDallas | TX | US | 32.78 | -96.80 | nfl:DAL nba:DAL "
     every = " ".join(f"{lg}:X" for lg, *_ in rows[3:] if lg not in COLLEGE)
 
@@ -383,10 +426,22 @@ def selftest():
     stops(base.replace("| US |", "| US | 1 |") + every + "\n", "six cells")
     stops(base.replace("| TX |", "| Texas |") + every + "\n", "not a US state code")
     stops(base + every + "\n" + base.split("\n")[1] + every + "\n", "names a metro twice")
-    metros, _o, _k = parse_metros(base + every + "\n")
+    stops("Austin | mls:X\n" + base + every + "\n", "no metro above")
+    # A second line can add a metro's teams.
+    metros, _o, _k = parse_metros(base + "\nDallas | " + every + "\n")
     # Teams come out in leagues.h's order whatever order the line has.
     got = resolve_metros(metros, rows)[0]["teams"]
-    assert got == ["nfl:6", "mlb:1", "mls:1", "epl:1", "nwsl:1", "nba:6", "wnba:1", "nhl:1"], got
+    assert [ref for ref in got if ref.split(":")[0] in ("nfl", "mlb", "mls", "epl", "nba", "wnba", "nhl")] == [
+        "nfl:6", "mlb:1", "mls:1", "epl:1", "nba:6", "wnba:1", "nhl:1"], got
+
+    # A league that is off takes its teams, and a school or metro left with none, out.
+    was, ON[:] = ON[:], ["nfl", "ncaa"]
+    got = only_on({"metros": [{"name": "A", "teams": ["nfl:1", "nba:1"]}, {"name": "B", "teams": ["nba:2"]}],
+                   "states": [{"code": "TX", "colleges": [{"teams": ["ncaa:1", "mcbb:1"]}, {"teams": ["mcbb:2"]}]},
+                              {"code": "NY", "colleges": [{"teams": ["mcbb:3"]}]}]})
+    ON[:] = was
+    assert got == {"metros": [{"name": "A", "teams": ["nfl:1"]}],
+                   "states": [{"code": "TX", "colleges": [{"teams": ["ncaa:1"]}]}]}, got
 
     # One degree of latitude along a meridian is 6371 km * pi / 180.
     assert abs(distance_km(10, 20, 11, 20) - 111.19) < 0.01

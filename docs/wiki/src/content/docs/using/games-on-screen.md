@@ -36,7 +36,7 @@ A [playlist](/using/favorites/#playlists) with **Only this list's games** on, or
 
 Every field, and Hot seat's big game, draw the sport's own ground: a football field with the ball, the line to gain and the red zone, a diamond with its runners, a basketball or volleyball court, a rink, or a soccer pitch.
 
-A touchdown or a goal plays in its game's own place in all three.
+A touchdown or a goal plays in its game's own place in all three. In football the words are **TOUCHDOWN**, **FIELD GOAL** and, for a two-point conversion or a safety, **2-POINT**. An extra point only changes the score, which blinks gold, and a try that lands in the same update as its touchdown is part of that **TOUCHDOWN**. The narrow rows in Hot seat on 128x64 shorten the first two to **TD!** and **FG!**.
 
 ## The big game in Hot seat
 
@@ -64,4 +64,4 @@ Where Every field has no room for both, the clock and the quarter take turns eve
 
 A quarter of a 128x64 panel is too small for a field, so with three or four games on, **Every field** gives each one a plain line across the whole panel: the teams' letters on their colors at the ends, big scores, and the quarter and the clock in the middle. An arrow beside the quarter points to the team with the ball or at bat, and both turn red in the red zone or with a runner on second or third. A touchdown or a goal takes its game's line for a moment.
 
-The ticker, the full-screen [celebrations](/using/football/#scoring-splashes) and the cards between games wait while more than one game is up.
+The ticker and the cards between games wait while more than one game is up. The full-screen [celebrations](/using/football/#scoring-splashes), your team's win included, don't show then or after.
