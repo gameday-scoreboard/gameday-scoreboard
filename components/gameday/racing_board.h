@@ -74,6 +74,10 @@ struct BoardSeries : RacingSeries {
   const RaceTrack *track;
 };
 
+// A race rain stops or puts off can run a day late, and ESPN keeps it under
+// its first date.
+constexpr int64_t kBoardRaceS = 48 * 3600;
+
 // A round a minute is plenty: ESPN moves NASCAR's order every ten or more. A
 // race runs three to four hours; a panel that didn't see it end keeps its
 // result up until five after its start.
@@ -85,7 +89,7 @@ inline constexpr BoardSay kNascarSay[] = {{"CIRCUIT OF THE AMERICAS", "COTA"},
                                           {nullptr, nullptr}};
 // The off season is 14 weeks, November to February.
 inline constexpr BoardSeries kNascarSeries{
-    {"nascar-premier", "NASCAR", false, false, 60 * 1000, 300 * 1000, 5 * 3600},
+    {"nascar-premier", "NASCAR", false, false, 60 * 1000, 300 * 1000, 5 * 3600, kBoardRaceS},
     "nascar",
     "nascardriver",
     SportUp::NASCAR,
@@ -109,7 +113,7 @@ inline constexpr BoardSay kIndycarSay[] = {{"INDIANAPOLIS 500", "INDY 500"}, {"I
 // The off season is 26 weeks, September to March. How often ESPN moves this
 // order in a race isn't known: none has been recorded yet.
 inline constexpr BoardSeries kIndycarSeries{
-    {"irl", "INDYCAR", false, false, 60 * 1000, 300 * 1000, 5 * 3600},
+    {"irl", "INDYCAR", false, false, 60 * 1000, 300 * 1000, 5 * 3600, kBoardRaceS},
     "indycar",
     "indycardriver",
     SportUp::INDYCAR,
@@ -144,10 +148,6 @@ constexpr int board_at(SportUp up) {
 }
 
 // ---- Where the reads go ----------------------------------------------------
-
-// A race rain stops can finish a day late, and ESPN keeps it under its first
-// date.
-constexpr int64_t kBoardRaceS = 48 * 3600;
 
 // The races that could still be running, then the next: three, so two on one
 // night (the Daytona qualifiers) leave room for it. ESPN lists the oldest
@@ -248,12 +248,12 @@ inline void board_fit(char *out, size_t n, const char *name, int letters, uint32
 
 // What to keep of a document, as JSON: far less of it than the code that builds the same.
 constexpr char kBoardRacesKeep[] =
-    R"({"events":[{"name":true,"competitions":[{"id":true,"date":true,"status":{"type":{"state":true}},)"
+    R"({"events":[{"name":true,"competitions":[{"id":true,"date":true,"status":{"type":{"state":true,"name":true}},)"
     R"("competitors":[{"id":true,"athlete":{"displayName":true}}]}]}]})";
 constexpr char kBoardPointsKeep[] =
     R"({"children":[{"standings":{"season":true,"entries":[{"athlete":{"id":true,"displayName":true},)"
     R"("stats":[{"name":true,"value":true}]}]}}]})";
-constexpr size_t kBoardKeepMax = 176;
+constexpr size_t kBoardKeepMax = 192;
 static_assert(sizeof(kBoardRacesKeep) <= kBoardKeepMax && sizeof(kBoardPointsKeep) <= kBoardKeepMax);
 
 // Read as the lengths of text in espn_parse_impl.h are, so no reader is built for it alone.
@@ -328,7 +328,11 @@ bool parse_board_races(TInput &input, int64_t now, F1Weekend &out, const BoardSe
     if (x.comp == 0 || x.start == 0)
       continue;
     x.kind = F1Kind::RACE;
-    x.state = f1_state(board_text(r["status"], "type", "state"));
+    // ESPN calls a race that didn't run "post" too
+    const char *status = board_text(r["status"], "type", "name");
+    if (!strcmp(status, "STATUS_CANCELED"))
+      continue;
+    x.state = !strcmp(status, "STATUS_POSTPONED") ? F1State::PRE : f1_state(board_text(r["status"], "type", "state"));
     if (x.state == F1State::PRE && board_no_time(x.start)) {
       x.day_only = true;
       x.start += 12 * 3600;
@@ -422,11 +426,14 @@ inline uint32_t board_since(uint32_t since_ms, uint16_t &top_lap, uint8_t cars_b
   return moved ? last_ok_ms : 0;
 }
 
-// The board's part of /gameday/state's ages, to go in before the closing
-// brace: seconds since the last round that read, and since the order last
-// moved at the latest, -1 for not known. At most 59 characters for "indycar".
-inline int board_ages_json(char *buf, size_t n, const char *key, int32_t read_s, int32_t moved_s) {
-  return snprintf(buf, n, ",\"%s_read_s\":%ld,\"%s_moved_s\":%ld", key, (long) read_s, key, (long) moved_s);
+// Adds the board's part to /gameday/state's ages, the object in buf: seconds
+// since the last round that read, and since the order last moved at the
+// latest, -1 for not known. At most 59 characters more for "indycar".
+inline void board_ages_add(char *buf, size_t n, const char *key, int32_t read_s, int32_t moved_s) {
+  const size_t len = strlen(buf);
+  if (len > 0)  // from its closing brace
+    snprintf(buf + len - 1, n - (len - 1), ",\"%s_read_s\":%ld,\"%s_moved_s\":%ld}", key, (long) read_s, key,
+             (long) moved_s);
 }
 
 // "12 MIN AGO", never less than it is; "" when not known.
@@ -546,11 +553,24 @@ inline RacingId board_last_over(const F1Weekend &w) {
   return last >= 0 ? w.s[last].comp : 0;
 }
 
-// Whether points read when `read_for` was the last race over are from before
-// the one that is now. They are never shown as the points after it.
+// Whether points read when `read_for` was the last race over were read before
+// the one that is now ended. Points read after it can still be without it for
+// a while: ESPN adds it later, and nothing in them says when.
 inline bool board_points_old(const F1Weekend &w, RacingId read_for) {
   const RacingId last = board_last_over(w);
   return last != 0 && last != read_for;
+}
+
+// Whether the points get a turn. Beside a race they wait until it is over in
+// both reads (f1_over): until then they are from before it.
+inline bool board_points_shown(const F1Weekend &w, RacingId read_for, bool live, bool over) {
+  return (!live || over) && !board_points_old(w, read_for);
+}
+
+// Whether a race's own status calls it over while the scoreboard has it still
+// to come: rain put it off, so its order is only the grid.
+inline bool board_put_off(const F1Session &x, const F1Race &r) {
+  return x.state == F1State::PRE && r.state == F1State::POST;
 }
 
 // The firmware's entry points (espn_parse.cpp), as racing.h's are.
