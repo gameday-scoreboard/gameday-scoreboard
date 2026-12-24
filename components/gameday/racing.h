@@ -1295,7 +1295,7 @@ inline bool f1_round_stops(bool refused, int status, bool cut = false) { return 
 // A round's kth read, 0 or 1, as f1_url counts them: the order, then the
 // status. A series with no gaps has a page that names the winner, from an
 // order ESPN moves only now and then, so its status is read first: the order
-// under a race that is over is then always from after its finish.
+// under a race that is over is then always read after its finish.
 inline uint8_t f1_round_read(const RacingSeries &series, uint8_t k) { return series.gaps ? k : 1 - k; }
 
 // Whether a round failed, so the next waits out a backoff (a refusal's

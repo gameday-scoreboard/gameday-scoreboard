@@ -5,7 +5,8 @@ the fields `racing_board.h` and `racing.h` read, for `test_nascar.cpp`.
 
 - `races_*.json`: the site scoreboard
   (`site.api.espn.com/apis/site/v2/sports/racing/nascar-premier/scoreboard`)
-  asked for by date with `limit=3`, read on 2026-12-23.
+  asked for by date with `limit=3`, read on 2026-12-23, the statuses' names a
+  day later.
   - `races_off_season.json`: `dates=20261107-20270215`, the 2026 finale and
     the Clash.
   - `races_daytona_week.json`: `dates=20261222-20270401`, the Clash and the

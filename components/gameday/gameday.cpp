@@ -9511,7 +9511,7 @@ uint8_t GamedayComponent::f1_due_(const F1Data &d) {
     return 0;  // rounds only for the page up
   const int s = ::espn::f1_active(d.week, tnow);
 #if LEAGUE_NASCAR()
-  if (!d.week.series->gaps && this->board_points_due_(static_cast<const BoardData &>(d), s, tnow))
+  if (!d.week.series->gaps && this->board_points_due_(static_cast<const BoardData &>(d), s))
     return 3;
 #endif
   if (s < 0)
@@ -9813,7 +9813,7 @@ void GamedayComponent::apply_f1_job_() {
   if (!d.week.series->gaps) {
     BoardData &b = static_cast<BoardData &>(d);
     b.since_ms = ::espn::board_since(b.since_ms, b.top_lap, cars, d.race.lap, ::espn::board_sum(d.race) != sum,
-                                     d.round_ok_ms);
+                                     d.round_ok_ms, now);
   }
 #endif
   for (uint8_t i = 0; i < j.f1_nids; i++)
@@ -12466,8 +12466,12 @@ void GamedayComponent::start_golf_job_(bool page_read) {
   this->job_.golf_courses = kept.courses;
   this->job_.golf_cut = kept.cut;
   // The moments compare every golfer read to read, so the read keeps the
-  // whole field while the Golf page is up with Moments on.
-  this->job_.golf_keep_field = this->golf_page_.on && this->golf_page_.prefs.moments_off == 0;
+  // whole field with Moments on while the Golf page is up or the Scoreboard
+  // reads for it (sport_tick_): waiting for its turn with a live game, or for
+  // a followed golfer to tee off. A read without the field is a gap in the
+  // moments' memory.
+  this->job_.golf_keep_field = this->golf_page_.prefs.moments_off == 0 &&
+                               (this->golf_page_.on || (this->sport_board_() && this->golf_watch_slots_() != 0));
   this->job_.golf_page = page_read;
   this->golf_body_ = false;
   this->golf_stop_decided_ = false;
