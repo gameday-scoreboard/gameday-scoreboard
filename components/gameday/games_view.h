@@ -52,6 +52,9 @@ struct Spot {
   int8_t hit{-1};     // the side that scored last
   uint32_t hit_ms{UINT32_MAX};  // since it did
   const char *word{""};         // "TOUCHDOWN", "" for a score with no show
+#if SPORT_LACROSSE()
+  bool two_point_goals{false};  // a PLL game
+#endif
 };
 
 // An ESPN event id as a number, 0 for one that isn't.
@@ -160,6 +163,9 @@ inline Spot spot_from(const GameSnapshot &g, const struct tm &kick, const struct
     return t;
   }
   detail::spot_live_words(t, g);
+#if SPORT_LACROSSE()
+  t.two_point_goals = g.two_point_goals;
+#endif
   if (g.possession == 1 || g.possession == 2)
     t.poss = (int8_t) (g.possession == 1 ? us : 1 - us);
   if (g.sport == Sport::FOOTBALL) {

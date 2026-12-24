@@ -257,6 +257,9 @@ struct GameSnapshot {
   Soccer soc;
   Basketball nba;  // every basketball league
   Hockey nhl;
+#if SPORT_LACROSSE()
+  bool two_point_goals{false};  // a PLL game: a goal from behind its arc counts 2
+#endif
   std::string game_name;  // "Rose Bowl", "Super Bowl LX"; empty for most games
 };
 

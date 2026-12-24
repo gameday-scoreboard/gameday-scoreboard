@@ -187,7 +187,12 @@ struct GamesFeed {
     r->spot.word = before.word;
     const int side = fresh ? spot_scored(before, spot) : -1;
     if (side >= 0) {
-      const char *word = spot_score_word(spot.sport, spot.side[side].score - before.side[side].score);
+      const int points = spot.side[side].score - before.side[side].score;
+      const char *word = spot_score_word(spot.sport, points);
+#if SPORT_LACROSSE()
+      if (spot.two_point_goals && points == 2)
+        word = "2-POINT";
+#endif
       // An extra point doesn't cut its touchdown's show short
       if (word[0] != '\0' || r->scored_ms == 0 || now - r->scored_ms >= kGamesShowMs) {
         r->spot.hit = (int8_t) side;
