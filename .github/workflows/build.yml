@@ -281,6 +281,13 @@ jobs:
         env:
           VARIANT: ${{ matrix.variant }}
         run: python3 scripts/device_page_check.py "out/$VARIANT/gameday-esp32s3.ota.bin"
+      # A panel that lacks a root its servers move to loses scores and updates
+      # at once, and no release can reach it. This looks for ours in the image.
+      - name: The image trusts Let's Encrypt's new roots
+        if: needs.changes.outputs.firmware == 'true'
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: python3 scripts/trusted_roots_check.py "out/$VARIANT/gameday-esp32s3.ota.bin"
       # The installer would say "Installing Game Day.Scoreboard".
       - name: Product name in the manifest
         if: needs.changes.outputs.firmware == 'true'
@@ -639,6 +646,7 @@ jobs:
           python3 scripts/saved_size_lint.py --selftest
           python3 scripts/sdkconfig_check.py --selftest
           python3 scripts/device_page_check.py --selftest
+          python3 scripts/trusted_roots_check.py --selftest
           python3 scripts/psram_gap_check.py --selftest
           python3 scripts/entity_fixture.py --selftest
           python3 scripts/build_home_teams.py --selftest

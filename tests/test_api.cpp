@@ -757,6 +757,12 @@ void test_gone_game_is_let_go() {
          "%s: start_fav_job_ doesn't keep whose turn was last", kSource);
   SCHECK(std::regex_search(fav, std::regex(R"(if \(::espn::team_read_ends_run\([^;{]*j\.throttled\)\)\s*this->clear_backoff_\(\);)")),
          "%s: a team read ends the run of failures though its game was refused", kSource);
+  // A favorite's refresh is asked for again whichever of its two reads failed.
+  // Left alone, a team with its game waits six hours.
+  SCHECK(std::regex_search(fav, std::regex(R"(if \(!j\.schedule_ok\) \{[^}]*e\.fetched_ms =\s*::espn::fav_stamp_after_fail\()")),
+         "%s: a favorite's failed team read isn't tried again for six hours", kSource);
+  SCHECK(std::regex_search(fav, std::regex(R"(if \(!j\.game_ok\) \{\s*if \(j\.need_schedule\)\s*e\.fetched_ms =\s*::espn::fav_stamp_after_fail\()")),
+         "%s: a favorite's game read that failed after its team's isn't tried again for six hours", kSource);
 }
 
 int main() {

@@ -24,6 +24,14 @@
 
 using namespace espn;
 
+// The panel's clock for recap.h, here UTC.
+static struct tm utc_tm(int64_t epoch) {
+  time_t t = (time_t) epoch;
+  struct tm out {};
+  gmtime_r(&t, &out);
+  return out;
+}
+
 static int failures = 0;
 static int checks = 0;
 
@@ -517,8 +525,8 @@ static void test_recap() {
   RecapDays days;
   recap_absorb(days, finals, {}, now);
   CHECK_EQ((int) recap_count(days, (uint8_t) League::WCVB), 1);
-  CHECK_EQ(days.empty() ? std::string() : recap_header(days[0], now), std::string("Today's NCAAVB scores"));
-  RecapCards cards = recap_cards(days, recap_bit((uint8_t) League::WCVB), false, now);
+  CHECK_EQ(days.empty() ? std::string() : recap_header(days[0], now, utc_tm), std::string("Today's NCAAVB scores"));
+  RecapCards cards = recap_cards(days, recap_bit((uint8_t) League::WCVB), false, now, utc_tm);
   CHECK_EQ((int) cards.size(), 2);  // the header and the final
   GameSnapshot s = final_snapshot(f);
   CHECK(s.sport == Sport::VOLLEYBALL);
@@ -528,7 +536,7 @@ static void test_recap() {
   finals[0].league = 11;
   days.clear();
   recap_absorb(days, finals, {}, now);
-  CHECK(recap_cards(days, recap_bit((uint8_t) League::WCVB), false, now).empty());
+  CHECK(recap_cards(days, recap_bit((uint8_t) League::WCVB), false, now, utc_tm).empty());
 }
 
 int main() {

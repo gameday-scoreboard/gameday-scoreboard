@@ -699,7 +699,7 @@ size_t ufc_week_run(const UfcCard &card, const UfcBoutInfo *info, const UfcTape 
 // The page at every size: with the race the scoreboard has on, or one made of
 // the order alone, partway through every scene of a race and each thing that
 // takes turns once it is over.
-size_t board_run(const BoardSeries &series, const F1Weekend &w, bool week_ok, F1Order o, const F1Status &st,
+size_t board_run(const BoardSeries &series, const F1Weekend &w, bool week_ok, F1Order o, F1Status st,
                  const BoardPoints &pts, uint8_t knobs, int64_t now) {
   static const int kSizes[5][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}, {192, 64}};
   size_t n = (size_t) board_last_over(w) + (size_t) board_points_old(w, 1);
@@ -712,10 +712,12 @@ size_t board_run(const BoardSeries &series, const F1Weekend &w, bool week_ok, F1
   for (F1Session &x : later.s)
     x.state = F1State::POST;
   board_keep_ended(w, later, now, knobs * 10000u);
+  n += board_lost_races(w, F1Weekend{}, now);
   const int s = f1_active(w, now);
   F1Race r;
   f1_begin(r, s >= 0 ? w.s[s].comp : 1, F1Kind::RACE);
   board_drop_unplaced(o);
+  board_stopped(st);
   f1_apply_round(r, st, o, week_ok ? &w : nullptr, 1000, 0);
   uint16_t top = 0;
   BoardIn b;
