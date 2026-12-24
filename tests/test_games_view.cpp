@@ -201,6 +201,48 @@ static void test_scored() {
   CHECK(strcmp(spot_score_word(Sport::BASKETBALL, 3), "") == 0);
 }
 
+// The break after an overtime is the overtime's, never the quarter with its
+// number. ESPN words it "End of 2nd OT" for some games and "End of 2OT" for
+// others.
+static void test_overtime_words() {
+  const struct tm now = at(12, 22, 2, 12, 0);
+  auto words = [&](Sport sport, int regulation, const char *detail, const char *when, const char *clock) {
+    GameSnapshot g;
+    g.state = GameState::IN;
+    g.event_id = "7";
+    g.sport = sport;
+    g.nba.regulation = (uint8_t) regulation;
+    g.short_detail = detail;
+    const Spot t = spot_from(g, now, now);
+    const bool ok = strcmp(t.when, when) == 0 && strcmp(t.clock, clock) == 0;
+    CHECK(ok);
+    if (!ok)
+      printf("  \"%s\": \"%s\" \"%s\"\n", detail, t.when, t.clock);
+  };
+  struct {
+    Sport sport;
+    int regulation;
+    const char *fourth;
+  } const kinds[] = {{Sport::FOOTBALL, 4, "Q4"},
+                     {Sport::BASKETBALL, 4, "Q4"},
+                     {Sport::BASKETBALL, 2, "4TH"},
+                     {Sport::HOCKEY, 4, "4TH"}};
+  for (const auto &k : kinds) {
+    words(k.sport, k.regulation, "End of 1st OT", "END", "OT");
+    words(k.sport, k.regulation, "End of 2nd OT", "END", "2OT");
+    words(k.sport, k.regulation, "End of 3rd OT", "END", "3OT");
+    words(k.sport, k.regulation, "End of 4th OT", "END", "4OT");
+    words(k.sport, k.regulation, "End of 5th OT", "END", "5OT");
+    words(k.sport, k.regulation, "End of OT", "END", "OT");
+    words(k.sport, k.regulation, "End of 2OT", "END", "2OT");
+    words(k.sport, k.regulation, "1:12 - OT", "OT", "1:12");
+    words(k.sport, k.regulation, "1:12 - 2OT", "2OT", "1:12");
+    words(k.sport, k.regulation, "1:12 - 2nd OT", "2OT", "1:12");
+    words(k.sport, k.regulation, "End of 4th", "END", k.fourth);
+    words(k.sport, k.regulation, "1:12 - 4th", k.fourth, "1:12");
+  }
+}
+
 static void test_event_ids() {
   CHECK(spot_event("401871053") == 401871053u);
   CHECK(spot_event("") == 0 && spot_event("40x") == 0);
@@ -211,6 +253,7 @@ int main() {
   test_field();
   test_start();
   test_scored();
+  test_overtime_words();
   test_event_ids();
   printf("games view: %d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
