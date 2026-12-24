@@ -292,9 +292,9 @@ inline bool hockey_overtimes(const Hockey &h) {
 // No PWHL game ends level, but ESPN calls one final before the last goal is
 // in its score: "Final/OT" at 3-3, then 3-4 up to a quarter hour later (DET
 // at OTT, 12/23/26). The game stays on until that goal lands, so its winner
-// is announced and the board keeps its live pace. past_ot is how long a game
-// that never gets its goal waits: 4 hours from the start, more in the
-// playoffs, whose overtimes are 20 minutes with a break before each.
+// is announced and the board keeps its live pace. A game that never gets
+// its goal is let go 4 hours after its start, later in the playoffs, whose
+// overtimes are 20 minutes with a break before each.
 constexpr int64_t kPwhlLevelWait = 4 * 3600, kPwhlOvertimeWait = 40 * 60;
 inline void pwhl_hold_level(GameSnapshot &g, int64_t now) {
   if (g.sport != Sport::HOCKEY || !g.nhl.pwhl || g.state != GameState::POST || !g.completed ||
