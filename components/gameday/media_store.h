@@ -15,7 +15,7 @@ namespace esphome::gameday {
 
 // The media library's files (media_lib.h): one file per picture and an
 // index of what each is, in a folder of the storage area
-// (components/storage, /storage/media). A build or a flash map with no
+// (components/storage_area, /storage/media). A build or a flash map with no
 // storage area never calls setup(), and the store stays empty.
 //
 // Only plain file calls (open, write, rename, unlink, stat), so the host
@@ -44,7 +44,7 @@ namespace esphome::gameday {
 class MediaStore {
  public:
   // The storage area's size and used bytes, or false when they couldn't be
-  // read. The firmware passes storage::space; the host tests numbers they
+  // read. The firmware passes storage_area::space; the host tests numbers they
   // set.
   using SpaceFn = bool (*)(size_t &total, size_t &used);
   // Checks that a PNG of w x h decodes (picture_card.cpp); null skips it.
