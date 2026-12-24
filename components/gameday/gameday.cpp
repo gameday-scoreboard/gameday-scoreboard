@@ -2789,13 +2789,21 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
 }
 
 int GamedayComponent::fav_side_due_(uint32_t now, int64_t now_epoch) const {
-  if ((!this->jump_to_action() && !this->score_banner()) || !this->fav_locked_ || this->fav_shown_ < 0)
+  if (!this->fav_locked_ || this->fav_shown_ < 0)
     return -1;
+  // Without the action and the banner, only what Stick needs for a delayed
+  // start (pick_favorite): the delayed game itself, to see it begin, and with
+  // its countdown on the board the others, to see one that is on.
+  const bool extras = this->jump_to_action() || this->score_banner();
+  const bool stick = this->prefs4_.collide != 1;
+  const bool board_late = ::espn::fav_start_late(this->game_, now_epoch);
   int due = -1;
   uint32_t oldest = 0;
   for (size_t i = 0; i < this->fav_.size(); i++) {
     const FavEntry &e = this->fav_[i];
     if ((int) i == this->fav_shown_ || !e.game.valid || !e.sched.valid || e.stale || this->fav_off_(e))
+      continue;
+    if (!extras && !(stick && (board_late || ::espn::fav_start_late(e.game, now_epoch))))
       continue;
     // Under way, or due to be: ESPN can say PRE a poll or two past kickoff.
     bool live = e.game.state == GameState::IN ||
