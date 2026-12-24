@@ -25,6 +25,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import promote
+
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "gameday-scoreboard/gameday-scoreboard"
 SITE = "https://install.gameday-scoreboard.com/"
@@ -251,6 +253,11 @@ class World:
                 if f and (ROOT / f).is_file():
                     (work / f).parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy(ROOT / f, work / f)
+            # A version not released yet has its notes under Unreleased. The release renames that heading.
+            notes = work / "CHANGELOG.md"
+            text = notes.read_text(encoding="utf-8")
+            if not re.search(rf"^## {re.escape(self.tag)}$", text, re.M):
+                notes.write_text(promote.rename_unreleased(text, self.tag[1:]), encoding="utf-8")
         elif uses == "actions/upload-artifact":
             (store / given["name"]).mkdir(exist_ok=True)
             shutil.copy(work / given["path"], store / given["name"])
