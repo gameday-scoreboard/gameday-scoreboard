@@ -9,7 +9,7 @@ Favorite teams lets the panel follow up to 16 teams from any league, in the orde
 
 ## Setting up your list
 
-On the device page's Teams tab, tap **Add a favorite** under **Favorites**. The team chooser opens and stays open, so you can add several teams in one go: tap a team to add it to the end of the list. Teams already in your list show a check mark, and tapping a checked team takes it out again. A line at the top counts them, like **5 of 16 favorites**; once the list is full, the chooser says so. Tap **Done** when you're finished.
+On the device page's Teams tab, tap **Add a favorite** under **Favorites**. The team chooser opens on a list of sports, or on your teams' leagues once you have some (see [Choosing teams](/using/device-page/#choosing-teams)). It stays open, so you can add several teams in one go: tap a team to add it to the end of the list. Teams already in your list show a check mark, and tapping a checked team takes it out again. A line at the top counts them, like **5 of 16 favorites**; once the list is full, the chooser says so. Tap **Done** when you're finished.
 
 Back under **Favorites**, each row has buttons to move the team up or down and to remove it. The Game Day app edits the same list.
 
@@ -43,6 +43,8 @@ A favorite's game takes the panel, or locks on, from a set time before kickoff u
 | **After the final** | How long the final stays up before the cards come back, 30 seconds to 60 minutes. | 30 seconds |
 | **Two games at once** | **Stick with the higher team** shows the favorite higher in your list. **Alternate** switches between the games every **Switch every**, from 5 seconds to 30 minutes. | Alternate on a new panel |
 
+With **Stick with the higher team**, a start held up by weather doesn't keep the panel on a countdown: 15 minutes past the set time, another favorite's game that's on takes over until the delayed one starts. If ESPN posts a new start time, the delayed game takes the panel back its **Take over** minutes before that.
+
 The time for **Alternate** is the same setting as **Switch every** in Live games, so changing one changes the other.
 
 **When two favorites play each other.** They share one spot. The higher one in your list is on the left for the whole game, unless you pick the other with its remote button or play a playlist that has only the other. A score or a win by either one gets the full celebration, once, with **Opponent scores too** on or off. The left one's says "TOUCHDOWN!" and the other's has its name, like "PHI TOUCHDOWN".
@@ -66,7 +68,7 @@ A playlist is a group of your favorites with a name, like your football teams or
 
 ### Sports in a playlist
 
-Under each playlist's teams, **Sports** lists every league the panel follows: NFL, College football, MLB, MLS, Premier League, NWSL, NBA, WNBA, Men's college basketball, Women's college basketball, NHL, Men's college hockey and Women's college volleyball. Tap one to put it in the playlist, and tap it again to take it out. A playlist can hold sports, teams or both, and needs no favorites to hold only sports.
+Under each playlist's teams, **Sports** shows the leagues in it: tap one to take it out. **More leagues** under them opens the list of sports: tap a sport to see its leagues, and a league to put it in the playlist or take it out. The leagues are NFL, College football, MLB, MLS, Premier League, NWSL, NBA, WNBA, Men's college basketball, Women's college basketball, NHL, Men's college hockey and Women's college volleyball. A playlist can hold sports, teams or both, and needs no favorites to hold only sports.
 
 A playlist with a sport in it plays like Live games over its sports:
 

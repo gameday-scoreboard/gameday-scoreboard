@@ -20,6 +20,10 @@
 namespace esphome {
 namespace gameday {
 
+// A panel that holds its game for the TV tells of a score that much later.
+static_assert(::espn::kTeamCelebKeepMs >= ::espn::kTvDelayMaxSeconds * 1000u + 20000u,
+              "a score told after the longest TV delay is still one celebrated here");
+
 static const char *const TAG = "gameday.team";
 
 static constexpr uint32_t kTeamTickMs = 50;          // how often the socket is looked at
@@ -28,7 +32,6 @@ static constexpr uint32_t kTeamRepickMs = 3000;      // between two tries at ano
 static constexpr uint32_t kTeamStateMs = 1000;       // the state document follows the others at most this often
 static constexpr uint32_t kTeamListMs = 60 * 1000;   // a scan's list of live games is picked from this long
 static constexpr uint32_t kTeamSocketMs = 30 * 1000; // a socket that wouldn't open is tried again after this
-static constexpr uint32_t kTeamSplashMs = 5000;      // a celebration of this panel's own isn't cut short
 // A note can be lost on Wi-Fi, so a score goes out five times: with three in ten
 // lost, a panel misses all of them once in about 400 scores.
 static constexpr uint32_t kTeamScoreAgainMs[] = {0, 250, 700, 1400, 2200};
@@ -270,11 +273,8 @@ const char *GamedayComponent::team_name_() const {
   return this->nick_.empty() ? this->team_.run->host : this->nick_.c_str();
 }
 
-// Whether another panel's score would show here: not over a celebration of
-// this panel's own, on a dark screen or on another page.
 bool GamedayComponent::team_can_play_(uint32_t now) {
-  return !this->screen_dark() && this->showing_ == ::espn::Showing::BOARD &&
-         (this->splash_ms_ == 0 || now - this->splash_ms_ >= kTeamSplashMs);
+  return ::espn::team_can_play(this->screen_dark(), this->board_page_up_(), this->splash_ms_, now);
 }
 
 bool GamedayComponent::team_follows_(uint8_t league, uint32_t id) const {
@@ -301,6 +301,10 @@ void GamedayComponent::team_say_(const ::espn::TeamScore &s, bool ours, uint32_t
 void GamedayComponent::team_take_(const ::espn::TeamNote &note, uint32_t now) {
   TeamRun *t = this->team_.run;
   const ::espn::TeamScore &s = note.score;
+  // Sync with my TV holds this game back here: its score shows and
+  // celebrates when the board gets to it, not when a panel without the delay does.
+  if (s.event != 0 && s.event == ::espn::event_number(this->tv_.hold.event()))
+    return;
   const bool mine = this->team_follows_(s.league, s.team);
   const bool gray = !mine && this->team_follows_(s.league, s.other);
   if ((!note.ours && !mine) || !this->team_can_play_(now) || (gray && !this->opponent_splashes()) ||
@@ -334,19 +338,17 @@ void GamedayComponent::team_play_(uint32_t now) {
 // From emit_(): celeb is what this read plays here. The others hear of a big
 // score of either side: every one of them celebrates a team followed here,
 // and the other side's is for a panel that follows it. One this panel heard
-// of first was celebrated already and isn't again.
+// of first was celebrated already and isn't again. This runs for redraws too:
+// only the first draw of a score tells the others (TeamScores::news).
 void GamedayComponent::team_score_(::espn::CelebPlan &celeb) {
   TeamRun *t = this->team_.run;
-  if (this->team_.mode == ::espn::TeamUp::OFF || t == nullptr || t->sock == nullptr || this->demo_playing_() ||
-      this->standby_)
+  if (this->team_.mode == ::espn::TeamUp::OFF || t == nullptr || this->demo_playing_())
     return;
   const GameSnapshot &g = this->game_;
   // What it is for either side, on Full with no big plays, whatever this
   // panel's own settings.
   const ::espn::CelebPlan p = ::espn::decide_celebration(
       this->prev_, g, ::espn::decide_splash(this->prev_, g, true, true), ::espn::CelebLevel::FULL, true, true, false);
-  if (!::espn::team_celeb_kind(p.kind))
-    return;
   const bool left = p.kind == ::espn::CelebKind::WIN ? ::espn::celeb_team_won(g) : g.team_score > this->prev_.team_score;
   const uint16_t us = (uint16_t) std::max(g.team_score, 0), them = (uint16_t) std::max(g.opp_score, 0);
   const ::espn::TeamScore s = {p.kind,
@@ -357,6 +359,10 @@ void GamedayComponent::team_score_(::espn::CelebPlan &celeb) {
                                left ? them : us,
                                ::espn::parse_color(left ? g.team_color : g.opp_color),
                                left ? g.opp_id : g.team_id};
+  // Asked on every draw, so a score read on a dark screen isn't told as news
+  // when the screen is lit again.
+  if (!t->scores.news(s) || t->sock == nullptr || this->standby_)
+    return;
   const uint32_t now = millis();
   if (t->scores.seen(s, now)) {
     celeb = ::espn::CelebPlan{};

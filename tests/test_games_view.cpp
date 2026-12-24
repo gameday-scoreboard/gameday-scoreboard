@@ -194,7 +194,7 @@ static void test_scored() {
   CHECK(strcmp(spot_score_word(Sport::FOOTBALL, 6), "TOUCHDOWN") == 0);
   CHECK(strcmp(spot_score_word(Sport::FOOTBALL, 7), "TOUCHDOWN") == 0);
   CHECK(strcmp(spot_score_word(Sport::FOOTBALL, 3), "FIELD GOAL") == 0);
-  CHECK(strcmp(spot_score_word(Sport::FOOTBALL, 2), "SAFETY") == 0);
+  CHECK(strcmp(spot_score_word(Sport::FOOTBALL, 2), "2-POINT") == 0);
   CHECK(strcmp(spot_score_word(Sport::FOOTBALL, 1), "") == 0);
   CHECK(strcmp(spot_score_word(Sport::HOCKEY, 1), "GOAL") == 0);
   CHECK(strcmp(spot_score_word(Sport::BASEBALL, 2), "2 RUNS") == 0);
