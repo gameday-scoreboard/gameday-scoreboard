@@ -87,6 +87,55 @@ inline uint32_t backoff_left_ms(uint32_t since_ms, uint32_t wait_ms, uint32_t no
   return age >= wait_ms ? 0 : wait_ms - age;
 }
 
+// When the fallback team's list of coming games (Up next) is read. Each team
+// read asks for it, and it goes on a cycle of its own, after the game on the
+// board. A read the job's time limit stopped is tried again after a failed
+// read's wait, kUpcomingTries reads in all, and never before the game on the
+// board was read again: on a link that slow one try takes the 90 s the limit
+// allows, and the score can't wait behind several. A read that failed any
+// other way waits for the next team read. Main loop only.
+static const uint8_t kUpcomingTries = 3;
+struct UpcomingDue {
+  bool due{false};
+  bool after_poll{false};  // not before the board's game was read
+  uint8_t stops{0};        // reads the limit stopped since ask()
+  uint32_t since_ms{0};    // when the last of them ended
+  uint32_t wait_ms{0};     // and the wait after it
+
+  void ask(bool behind_game = false) {
+    *this = UpcomingDue{};
+    this->due = true;
+    this->after_poll = behind_game;
+  }
+  void clear() { *this = UpcomingDue{}; }
+  void game_read() { this->after_poll = false; }
+  // Read it now? `has_game`: the board has a game to read first.
+  bool ready(uint32_t now, bool has_game) const {
+    return this->due && !(this->after_poll && has_game) && this->left(now) == 0;
+  }
+  uint32_t left(uint32_t now) const { return backoff_left_ms(this->since_ms, this->wait_ms, now); }
+  // The wait before the board's next cycle, `phase_ms` without a list due.
+  uint32_t next_in(uint32_t now, uint32_t phase_ms) const {
+    if (!this->due)
+      return phase_ms;
+    const uint32_t ms = this->left(now);
+    return ms < phase_ms ? ms : phase_ms;
+  }
+  // A read of the list ended; `stopped`: at the time limit. `rnd` is any
+  // random number. True when it will be tried again after wait_ms.
+  bool ended(bool stopped, uint32_t now, uint32_t rnd) {
+    if (!stopped || this->stops + 1 >= kUpcomingTries) {
+      this->clear();
+      return false;
+    }
+    this->stops++;
+    this->since_ms = now;
+    this->wait_ms = backoff_ms(this->stops, false, 0, rnd);
+    this->after_poll = true;
+    return true;
+  }
+};
+
 // The count of failed reads in a row after one more. It stops at 255 instead
 // of wrapping to 0, which would read as "ESPN answered" after about 42 hours
 // of outage.

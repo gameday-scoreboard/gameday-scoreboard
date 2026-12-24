@@ -2411,6 +2411,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool need_upcoming{false};
     std::vector<::espn::Upcoming> upcoming;
     bool upcoming_ok{false};
+    bool upcoming_stopped{false};  // the time limit ended that read
     bool no_event{false};
     GameSnapshot game;
     bool game_ok{false};
@@ -3169,7 +3170,6 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool team_cache_tried_{false};     // one look per boot
   bool cache_unconfirmed_{false};    // schedule_ came from the cache and no poll has confirmed it
   std::string gone_event_;           // the last game ESPN didn't serve that the team was read again for
-  bool upcoming_after_poll_{false};  // booted from the cache: season list after the first board
   bool load_team_cache_(const ::espn::Team *team);
   void save_team_cache_(const ::espn::Team *team);
   // Boot, before the first fetch: Wi-Fi is up but the clock is not set yet.
@@ -3390,7 +3390,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // that fails on a flaky network is retried rather than dropped.
   bool force_schedule_{false};
   std::vector<::espn::Upcoming> upcoming_;  // next games after the one on the board
-  bool upcoming_due_{false};  // fetch the list on its own cycle, after the board has its game
+  ::espn::UpcomingDue upcoming_due_;  // when to read that list
+  // The wait before the board's next cycle: the list's, or the game's own.
+  uint32_t board_wait_() const;
   // True while the demo build's scripted game owns the board. Always false
   // in release firmware, so the checks on it compile away.
   bool demo_playing_() const {
@@ -3475,11 +3477,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   std::atomic<uint64_t> espn_bytes_{0};
   std::atomic<uint32_t> espn_requests_{0};
   std::atomic<uint32_t> espn_conns_{0};  // connections those reads opened (/gameday/heap)
-  // The last ESPN read through open_() (every read but logos and the probe):
-  // its HTTP status (0 for no answer)
-  // and millis() when it came, 0 before the first. Fetch task, HTTP task.
-  std::atomic<int> espn_status_{0};
-  std::atomic<uint32_t> espn_answer_ms_{0};
+  // The last ESPN read through open_() (every read but logos and the probe).
+  ::espn::ReadStatus espn_status_;
 
   // Sign-in Wi-Fi (captive.h). The probe runs on its own task, since it is
   // needed before the clock is set, when no fetch job runs. The task starts
