@@ -10855,6 +10855,7 @@ static void test_weather() {
   CHECK_EQ(std::string(weekday_text(f.next[1].wday)), std::string("Sat"));
   CHECK_EQ(f.day0, wx_days_from_civil(2026, 10, 29));
   CHECK(!f.has_later);  // recorded with three days
+  CHECK_EQ(f.elev_m, 159);
   // After midnight the first day is yesterday's: a three-day forecast can't
   // move on, so it goes; a four-day one moves on a day; two days behind goes.
   WxForecast old3 = f;
@@ -10892,6 +10893,23 @@ static void test_weather() {
   rolled = f4;
   CHECK(!wx_roll_day(rolled, f4.day0 - 1));  // a time zone to the west: the read again fixes it
   CHECK(rolled.valid && rolled.day0 == f4.day0);
+  // The town's height above sea level: Denver's, recorded, then what isn't one.
+  CHECK_EQ(f4.elev_m, kWxNoFact);  // a reply without it
+  std::string denver = slurp("fixtures/wx_forecast_denver.json");
+  CHECK(parse_forecast(denver, f));
+  CHECK_EQ(f.elev_m, 1609);
+  const std::string rest = json.substr(1);
+  const struct {
+    const char *sent;
+    int m;
+  } heights[] = {{"-430.4", -430},  {"0", 0},          {"5099.6", 5100}, {"null", kWxNoFact},
+                 {"\"12\"", kWxNoFact}, {"1e9", kWxNoFact}, {"-501", kWxNoFact}, {"9001", kWxNoFact}};
+  for (const auto &h : heights) {
+    std::string reply = std::string("{\"elevation\":") + h.sent + "," + rest;
+    WxForecast at;
+    CHECK(parse_forecast(reply, at));
+    CHECK_EQ(at.elev_m, h.m);
+  }
   // Below zero rounds away from it; night comes from is_day.
   json = "{\"current\":{\"temperature_2m\":-3.5,\"weather_code\":0,\"is_day\":0},\"daily\":{\"time\":[\"2027-01-03\","
          "\"2027-01-04\",\"2027-01-05\"],\"weather_code\":[71,73,0],\"temperature_2m_max\":[1,2,3],"
