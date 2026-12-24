@@ -335,6 +335,24 @@ test("the search takes everyday words and a team's name", async ({ page, request
   await expect(page.locator("#tiles button")).toHaveCount(1);
 });
 
+test("a search left open follows a setting changed on another phone", async ({ page, request }) => {
+  await request.post("/_reset", { data: { state: { night: false } } });
+  await page.goto("/");
+  await page.locator("#findOpen").click();
+  await page.locator("#findBox").fill("night schedule");
+  const found = page.locator("#findList .row").first();
+  await expect(found.locator(".rn span")).toHaveText("Night schedule");
+  const was = await found.locator(".rv").textContent();
+  await request.post("/gameday/set", { form: { night: "1" } });
+  await request.post("/_push?name=Game%20Status");
+  await expect(row(page, "display/night").locator(".rv")).not.toHaveText(was);
+  const now = await row(page, "display/night").locator(".rv").textContent();
+  await expect(found.locator(".rv")).toHaveText(now);
+  // And so does the next search
+  await page.locator("#findBox").fill("night sched");
+  await expect(found.locator(".rv")).toHaveText(now);
+});
+
 test("Show a picture says when it can't go up right away", async ({ page, request }) => {
   await request.post("/_reset", { data: { state: {} } });
   await page.goto("/");

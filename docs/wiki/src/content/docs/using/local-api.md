@@ -280,7 +280,7 @@ An action the panel doesn't have answers `404` with `unknown action`, and a requ
 
 | `do` | What it does |
 | --- | --- |
-| `start` | Starts `game`: `score`, `cornhole`, `pingpong`, `pickleball`, `horseshoes`, `volleyball`, `hoops` or `timed`. `to` (0 to 99), `by` (1 or 2) and `mins` (0 to 99) replace that game's own rules. |
+| `start` | Starts `game`: `score`, `cornhole`, `pingpong`, `pickleball`, `horseshoes`, `volleyball`, `hoops` or `timed`. `to` (0 to 99), `by` (1 or 2) and `mins` (0 to 99) replace that game's own rules. It clears a game that is on, with its Undo; add `idle=1` and it answers `400` instead, and leaves that game alone. |
 | `bag` | A bag for `side`, in the hole with `hole=1` or on the board with `hole=0`. `n=1` adds it, `n=-1` takes it off. Cornhole and horseshoes only. |
 | `add` | `n` points, 1 to 9, to `side` 0 (left) or 1 (right). -1 to -9 takes them back. |
 | `round` | Ends the round in cornhole and horseshoes. With `at`, only if that is the round being played, so a request sent twice ends one round. |
@@ -289,7 +289,7 @@ An action the panel doesn't have answers `404` with `unknown action`, and a requ
 | `clock` | Starts the clock with `on=1`, stops it with `on=0`, or turns it over with neither. |
 | `reset` | Puts the clock back to its start. |
 | `serve` | Gives the serve to `side`. |
-| `new` | The next game, keeping the games won. Does nothing to a game nobody has scored in yet. |
+| `new` | The next game, keeping the games won. Does nothing to a game that hasn't begun: no points, no round ended and the clock not run. |
 | `swap` | Switches the two sides. |
 | `names` | Sets `left`, `right`, `lc` and `rc`: names of up to 10 letters, and colors like `E8303A`. `title` is what a `score` game is called, up to 12 letters, or `-` for no name. They work with any other `do` as well. |
 | `end` | Ends it. |

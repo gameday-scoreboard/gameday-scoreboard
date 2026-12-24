@@ -314,6 +314,37 @@ static void test_live_games_night() {
   CHECK(same_steps(p.steps, {{23 * 60 + 15, WakeStep::WAKE}, {25 * 60 + 30, WakeStep::SLEEP}}));
 }
 
+// People keep score of their own game on a lit panel from before a 1 PM NFL
+// kickoff until 45 minutes after its 4 PM final. After the game's Turn off
+// waits for them, then for the time a final stays up. A game kept while no
+// game of the owner's is on turns nothing off.
+static void test_keep_score_over_a_game() {
+  const int kick = 13 * 60, final = 16 * 60, kept_from = 12 * 60, kept_until = 16 * 60 + 45;
+  for (bool game : {true, false}) {
+    Panel p;
+    p.wake.on = 1;
+    p.wake.after = (uint8_t) After::OFF;
+    for (int m = 11 * 60; m < 20 * 60; m++) {
+      WakeFacts f;
+      f.favorites = true;
+      f.keep = m >= kept_from && m < kept_until;
+      if (game) {
+        f.board_in = f.board_owner = m >= kick && m < final;
+        if (m < kick)
+          f.kick = at_minute(kick);
+      }
+      p.tick(m, f, League::NFL, League::NFL);
+      if (m < kept_until + 30)
+        CHECK(p.power_on);
+    }
+    CHECK(p.power_on != game);
+    if (game)
+      CHECK(same_steps(p.steps, {{kept_until + 30, WakeStep::SLEEP}}));
+    else
+      CHECK(p.steps.empty());
+  }
+}
+
 // Favorite teams through the night hours, the night schedule dark from 11 PM
 // to 7 AM and After the game on Turn off. The panel starts off and the wake
 // turns it on for a 10:30 PM NHL game; the owner picks the Clock at 12:15 AM,
@@ -1100,6 +1131,7 @@ int main() {
   test_favorites_day();
   test_live_games_night();
   test_favorites_night_clock();
+  test_keep_score_over_a_game();
   test_reset_lights_setup();
   printf("%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;

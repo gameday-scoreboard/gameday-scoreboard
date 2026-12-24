@@ -236,7 +236,7 @@ static void test_fix() {
   CHECK(p.ask(fix("1", "5,1", "6,2")) == nullptr && p.is(4, 7));  // round 1 was 5 to 6
   CHECK(p.g.round_n == 4 && keep_undo_next(p.g, p.u) == KeepDid::FIX);
   CHECK(p.ask(act("undo")) == nullptr && p.is(6, 6));
-  for (const char *no : {"13,4", "5,2", "-1,0", "5", "5,1,", "5, 1x", "", "a,b"})
+  for (const char *no : {"13,4", "5,0", "8,1", "5,2", "-1,0", "5", "5,1,", "5, 1x", "", "a,b"})
     CHECK(p.ask(fix("1", no, "0,0")) != nullptr && p.is(6, 6));
   CHECK(p.ask(fix("4", "1,0", "0,0")) != nullptr);  // the one being played
   CHECK(p.ask(fix("0", "1,0", "0,0")) != nullptr && p.ask(act("fix")) != nullptr);
@@ -591,6 +591,31 @@ static void test_off_and_leaving() {
   CHECK(!o.g.on);
 }
 
+// OFF twice with the clock running: the game is over and so is its clock.
+static void test_remote_end() {
+  Panel p("timed");
+  p.press(KEEP_NIGHT);
+  CHECK(p.r.running);
+  p.wait(60000);
+  p.press(KEEP_OFF);
+  p.wait(1000);
+  p.press(KEEP_OFF);
+  CHECK(!p.g.on && !p.r.running && p.g.clock_s == 539);  // 10 minutes less 61 seconds
+  p.wait(60000);
+  JsonDocument doc;
+  CHECK(!deserializeJson(doc, p.json()));
+  CHECK(doc["on"] == false && doc["running"] == false && doc["clock"] == 539);
+}
+
+// What holds the restart of a Wi-Fi outage: a change in the last ten minutes,
+// or the clock of a half nobody scores in.
+static void test_in_play() {
+  const uint32_t ten = 10u * 60u * 1000u;
+  CHECK(keep_in_play(true, false, ten - 1) && !keep_in_play(true, false, ten));
+  CHECK(keep_in_play(true, true, 2 * ten));
+  CHECK(!keep_in_play(false, true, 0));
+}
+
 static void test_remote_start() {
   Panel p("pingpong");
   KeepArgs a = act("start");
@@ -622,6 +647,19 @@ static void test_requests() {
   KeepArgs a = act("start");
   a.game = "curling";
   CHECK(refused(a));
+  // idle=1 starts a panel with no game on, and leaves one that has a game alone
+  Panel i;
+  KeepArgs first = act("start");
+  first.game = "pingpong";
+  first.idle = "1";
+  first.name[0] = "Sam";
+  CHECK(i.ask(first) == nullptr && i.g.on);
+  i.one(3);
+  const KeepGame going = i.g;
+  first.name[0] = "Alex";
+  CHECK(i.ask(first) != nullptr && memcmp(&i.g, &going, sizeof(going)) == 0);
+  first.idle = "0";
+  CHECK(i.ask(first) == nullptr && i.is(0, 0) && !strcmp(i.g.name[0], "Alex"));
   a.game = "cornhole";
   for (const char *to : {"100", "-1", "ten", "21 ", "1e1", ""}) {
     a.to = to;
@@ -806,7 +844,7 @@ static void test_cases() {
       CHECK(ok);
     }
   }
-  CHECK(steps == 122);
+  CHECK(steps == 123);
 }
 
 // A game read from flash that a build never wrote is refused.
@@ -967,6 +1005,8 @@ int main() {
   test_two_phones();
   test_long_afternoons();
   test_off_and_leaving();
+  test_remote_end();
+  test_in_play();
   test_remote_start();
   test_requests();
   test_names();

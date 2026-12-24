@@ -9,7 +9,7 @@ Between games the panel can show the weather where you live: the temperature now
 
 ## Set your town
 
-On the [device page](/using/device-page/#the-other-screens)'s Display tab, open **Weather** under **The other screens**, type your town in **Town or ZIP code** and press **Look up**. That turns the forecast on between games too. Any of these work:
+On the [device page](/using/device-page/#the-other-screens)'s Display tab, open **Weather** under **The other screens**, type your town in **Town or ZIP code** and press **Look up**. That turns the forecast on between games too. If you turned its card off before and look up the same town, add it back under **What takes turns**. Any of these work:
 
 - A US ZIP code, like `75019`
 - A town and state, like `Springfield, IL` or `Portland, Maine`, which picks the right one of several towns with the same name

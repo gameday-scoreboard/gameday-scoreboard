@@ -166,6 +166,7 @@ struct WakeInputs {
   bool power_on{true};
   bool away{false};    // any page picked, Weather too, or a mode that isn't about the owner's teams
   bool others{false};  // Live games on somebody else's game, where kick can miss the owner's
+  bool keep{false};    // people keep score of a game of their own on the lit panel
 };
 
 // What the component knows at a tick, for the rules below: it fills these in
@@ -251,6 +252,7 @@ inline WakeInputs wake_inputs(const WakeFacts &f) {
   in.power_on = f.power_on;
   in.away = picked_away(f.showing, f.favorites || f.live);
   in.others = games.others;
+  in.keep = f.keep;
   return in;
 }
 
@@ -274,6 +276,14 @@ inline void wake_unlit(WakeState &s) {
   s.ended_at = 0;
 }
 
+// A game of the owner's is live: its final is what After the game waits for.
+inline void wake_saw_live(WakeState &s) {
+  s.lit = false;
+  s.was_live = true;
+  s.ended_at = 0;
+  s.held = false;
+}
+
 // One tick. WAKE turns Power on (the panel only does it when Power is off),
 // SLEEP turns it off. Each fires once: once per kickoff, once per final.
 inline WakeStep wake_step(const WakePrefs &p, WakeState &s, const WakeInputs &in) {
@@ -282,13 +292,17 @@ inline WakeStep wake_step(const WakePrefs &p, WakeState &s, const WakeInputs &in
     s.ended_at = 0;
     return WakeStep::NONE;
   }
+  // After the game waits until they are done keeping score, and knows then
+  // that a game of the owner's was on meanwhile.
+  if (in.keep) {
+    if (in.owner_live)
+      wake_saw_live(s);
+    return WakeStep::NONE;
+  }
   if (!in.power_on || in.away)
     wake_unlit(s);
   if (in.owner_live) {
-    s.lit = false;
-    s.was_live = true;
-    s.ended_at = 0;
-    s.held = false;
+    wake_saw_live(s);
     // A panel After the game put to sleep comes back for a game that went
     // live with no start time to wake for (a TBD start, a restart mid-game).
     if (p.on && s.asleep) {

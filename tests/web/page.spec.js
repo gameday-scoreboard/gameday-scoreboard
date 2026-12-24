@@ -154,6 +154,12 @@ const staysAs = async (locator, texts, ms) => {
 // A reload stays on the tab, which the address keeps.
 const tab = (page, name) => page.locator(`.tabbar [data-tab="${name}"]`).click();
 // Opens a row's own page the way an owner does: its tab, then its row.
+// Left out by the page itself, or by the card it is in. toBeHidden() passes for
+// anything on a page that isn't open.
+const left = (loc) => expect.poll(() => loc.evaluate((n) => {
+  for (; n && !n.matches(".rowpage, .pane"); n = n.parentElement) if (n.hidden) return true;
+  return false;
+}), "left out of the page").toBe(true);
 const open = async (page, at) => {
   const [name, row] = at.split("/");
   if (await page.locator(`#page-${name}-${row}`).isVisible()) return;
@@ -389,7 +395,7 @@ test("Diagnostics shows the Wi-Fi history, its drops and the weak-signal hint", 
   await open(page, "device/diagnostics");
   await open(page, "device/name");
   await expect(page.locator("#hostname")).toHaveText("gameday-2f6a70.local");
-  await expect(page.locator("#wifiDiag")).toBeHidden();
+  await left(page.locator("#wifiDiag"));
 });
 
 test("a failed settings post is retried once, then reported", async ({ page, request }) => {
@@ -2481,7 +2487,7 @@ test("install updates automatically: off by default, posts 0 and 1, hidden when 
   await tab(page, "device");
   await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
-  await expect(page.locator("#autoupdRow")).toBeHidden();
+  await left(page.locator("#autoupdRow"));
 });
 
 test("between games: a row per card that is on, in the panel's order, the rest behind Add a card, each posting cards=", async ({ page, request }) => {
@@ -2629,16 +2635,16 @@ test("between games: firmware from before the list has a switch per card, each p
   await expect(page.locator("#hostname")).not.toBeEmpty();
   await open(page, "display/turns");
   await expect(page.locator("#cdCard")).toBeVisible();
-  await expect(page.locator("#glRow")).toBeHidden();
-  await expect(page.locator("#top25Row")).toBeHidden();
-  await expect(page.locator("#newsRow")).toBeHidden();
+  await left(page.locator("#glRow"));
+  await left(page.locator("#top25Row"));
+  await left(page.locator("#newsRow"));
   // Before the countdown card there was no Between games card at all.
   await reset(request, { cards: null, countdown: null, cdname: null, cddate: null });
   await page.goto("/");
   await tab(page, "display");
   await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
-  await expect(page.locator("#cdCard")).toBeHidden();
+  await left(page.locator("#cdCard"));
 });
 
 test("between games: weather is added from the sheet, a town is looked up, and the page says what was read", async ({ page, request }) => {
@@ -2836,7 +2842,7 @@ test("pictures: adds a PNG and a GIF as they are, fits a big still, refuses a wi
   await tab(page, "display");
   await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
-  await expect(page.locator("#picCard")).toBeHidden();
+  await left(page.locator("#picCard"));
 });
 
 // message.h msg_turn: every 0 never hides the card between games, so the
@@ -2932,7 +2938,7 @@ test("follow beta: off by default, posts 0 and 1, hidden when the firmware has n
   await tab(page, "device");
   await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
-  await expect(page.locator("#betaRow")).toBeHidden();
+  await left(page.locator("#betaRow"));
 });
 
 test("a beta carries the next release's number: newer than the last release, older than its own", async ({ page, request }) => {
@@ -4404,7 +4410,7 @@ test("saved Wi-Fi networks are listed in order and one can be forgotten", async 
   await tab(page, "device");
   await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
-  await expect(page.locator("#netsCard")).toBeHidden();
+  await left(page.locator("#netsCard"));
 });
 
 // The Device tab's saved network card, after a reset (wifi as in reset), and
@@ -5533,7 +5539,7 @@ test("the game events card says how the last post went, and hides on firmware wi
   await page.reload();
   await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
-  await expect(page.locator("#evCard")).toBeHidden();
+  await left(page.locator("#evCard"));
 });
 
 test("the message card says how the list's last read went, and hides on firmware without it", async ({ page, request }) => {
@@ -5560,7 +5566,7 @@ test("the message card says how the list's last read went, and hides on firmware
   await tab(page, "display");
   await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
-  await expect(page.locator("#msgCard")).toBeHidden();
+  await left(page.locator("#msgCard"));
 });
 
 test("night schedule: off by default, its times, screen and brightness post, hidden on firmware without it", async ({ page, request }) => {
@@ -5610,7 +5616,7 @@ test("night schedule: off by default, its times, screen and brightness post, hid
   await tab(page, "display");
   await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
-  await expect(page.locator("#nightCtls")).toBeHidden();
+  await left(page.locator("#nightCtls"));
 });
 
 test("game-day wake: off by default, its lead and after the game post, hidden on firmware without it", async ({ page, request }) => {
@@ -5672,7 +5678,7 @@ test("game-day wake: off by default, its lead and after the game post, hidden on
   await tab(page, "display");
   await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
-  await expect(page.locator("#wakeCtls")).toBeHidden();
+  await left(page.locator("#wakeCtls"));
 });
 
 test("holiday effects: shown only with Show effects, on by default, posts holidayfx, hidden on firmware without it", async ({ page, request }) => {
@@ -5725,7 +5731,7 @@ test("night mode says it is on, until when, and when a live game holds it off", 
   await page.reload();
   await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
-  await expect(page.locator("#nightbar")).toBeHidden();
+  await left(page.locator("#nightbar"));
 });
 
 test("night mode can be turned off for the rest of tonight and back on, from its bar or Panel on", async ({ page, request }) => {
@@ -6486,7 +6492,7 @@ test("flights: no card or After the game choice on firmware without the Flights 
   await tab(page, "display");
   await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
-  await expect(page.locator("#flCard")).toBeHidden();
+  await left(page.locator("#flCard"));
   await tab(page, "display");
   await open(page, "display/after");
   await expect(page.locator('#afterGame option[value="flights"]')).toBeDisabled();
@@ -6958,7 +6964,7 @@ test("golf page: no card on firmware without the golf page", async ({ page, requ
   await tab(page, "teams");
   await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
-  await expect(page.locator("#golfpCard")).toBeHidden();
+  await left(page.locator("#golfpCard"));
 });
 
 test("golf page: scene switches post the scenes in the panel's order and keep one on", async ({ page, request }) => {
@@ -7005,7 +7011,7 @@ test("f1: no card on firmware without the F1 page", async ({ page, request }) =>
   await tab(page, "teams");
   await open(page, "device/name");
   await expect(page.locator("#hostname")).not.toBeEmpty();
-  await expect(page.locator("#f1Card")).toBeHidden();
+  await left(page.locator("#f1Card"));
 });
 
 test("f1: scene switches post the scenes in the panel's order and keep one on", async ({ page, request }) => {
@@ -8575,6 +8581,48 @@ test("Keep score: a second phone joins a game that's going, and never wipes it",
   await request.post("/gameday/keep", { form: { do: "start", game: "pingpong" } });
   await push(request);
   await expect(page.locator("#kTitle")).toHaveText("Ping-pong, first to 11");
+});
+
+test("Keep score: another phone's game that starts between the look and the Start is joined too", async ({ page, request }) => {
+  await reset(request, {});
+  await page.goto("/");
+  await page.locator("#keepOpen").click();
+  await keepTap(page, /^Ping-pong/);
+  await page.locator("#kn0").fill("Dad");
+  // This phone has read that no game is on. Before its Start lands, another
+  // phone's game starts and scores.
+  await page.route("**/gameday/keep", async (route) => {
+    if (route.request().method() === "POST") {
+      await request.post("/gameday/keep", { form: { do: "start", game: "pingpong", left: "Sam", right: "Alex" } });
+      await request.post("/gameday/keep", { form: { do: "add", side: "0", n: "3" } });
+      await page.unroute("**/gameday/keep");
+    }
+    await route.fallback();
+  });
+  await keepTap(page, "Start the game");
+  await expect(page.locator(".khalf b").first()).toHaveText("3");
+  await expect(page.locator("#toast")).toHaveText("A game just started, so this phone joined it");
+  expect((await keepDoc(request)).sides[0]).toMatchObject({ name: "Sam", score: 3 });
+});
+
+test("Keep score: two colors picked before the panel answers never end up the same", async ({ page, request }) => {
+  await reset(request, {});
+  await request.post("/gameday/keep", { form: { do: "start", game: "pingpong", lc: "E8303A", rc: "2F6BFF" } });
+  await page.goto("/#keep");
+  await keepTap(page, "Options");
+  await keepTap(page, /^Names and colors/);
+  const held = [];
+  await page.route("**/gameday/keep", (route) => { route.request().method() === "POST" ? held.push(route) : route.fallback(); });
+  const dots = page.locator('#kSheet [data-a="rgb"]');
+  const pick = async (side) => dots.and(page.locator(`[data-side="${side}"][data-c="20C060"]`)).click();
+  await pick(0);
+  await expect.poll(() => held.length).toBe(1);
+  await pick(1);
+  await held[0].fallback();
+  await expect.poll(() => held.length).toBe(2);
+  await held[1].fallback();
+  // The right side took the green, so the left has the color the right had.
+  await expect.poll(async () => (await keepDoc(request)).sides.map((x) => x.rgb)).toEqual(["2F6BFF", "20C060"]);
 });
 
 test("Keep score: a second tap on it, answered late, leaves the setup alone", async ({ page, request }) => {

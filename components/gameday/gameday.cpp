@@ -3086,8 +3086,7 @@ void GamedayComponent::on_shutdown() {
     sync = true;
   }
 #endif
-  if (this->save_keep_())  // a score from the last few seconds
-    sync = true;
+  this->save_keep_();  // a score from the last few seconds
   if (sync && !global_preferences->sync())
     fx_ok = false;
   if (fx_ok) {
@@ -4379,6 +4378,8 @@ void GamedayComponent::set_wake_(const ::espn::WakePrefs &p) {
 // turn the panel back off.
 void GamedayComponent::set_power(bool on) {
   this->power_on_ = on;
+  if (!on)
+    this->keep_.lit = false;  // somebody turned it off during a kept game
   if (this->wake_loaded_ && !this->night_turning_ && !this->night_clock_seen_)
     this->night_hand_(on);
   if (on && this->wake_loaded_ && !this->night_turning_)
@@ -4481,13 +4482,14 @@ int64_t GamedayComponent::owner_next_kick_(int64_t now, League *league) const {
 void GamedayComponent::wake_tick_() {
   if (!this->wake_loaded_)
     return;
-  // People keeping score on a lit panel: After the game waits until they are done.
-  if (this->keep_up() && this->display_on())
-    return;
   const ::espn::WakeInputs in = this->wake_inputs_();
   const bool was_asleep = this->wake_state_.asleep;
   const bool night_had = this->night_light_.off;
   const ::espn::WakeStep step = ::espn::wake_step(this->wake_, this->wake_state_, in);
+  if (this->keep_up() && this->display_on()) {
+    this->save_wake_state_();
+    return;  // the page under a kept score stays as it is
+  }
   const ::espn::WakeLight light = ::espn::wake_light(step, this->wake_state_, this->night_light_, this->power_on_,
                                                      this->night_now_ == ::espn::Night::DARK);
   switch (step) {
@@ -7590,8 +7592,10 @@ void GamedayComponent::splash_up_(uint32_t celeb_ms) {
 }
 
 ::espn::CelebNowBlock GamedayComponent::celeb_now_block_now_() {
-  return ::espn::celeb_now_block(this->celebrations(), this->screen_dark(), this->board_live_(),
-                                 this->showing_ == ::espn::Showing::BOARD);
+  // Keep score covers the board, so a celebration would play behind it.
+  const bool keep = this->keep_up();
+  return ::espn::celeb_now_block(this->celebrations(), this->screen_dark(), this->board_live_() && !keep,
+                                 this->showing_ == ::espn::Showing::BOARD && !keep);
 }
 
 // celebnow: the board as it is, with the team's score show over it. The

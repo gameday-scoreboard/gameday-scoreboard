@@ -12,7 +12,7 @@ On a Waveshare board with a storage area, the panel keeps a whole library of you
 ## Add a picture
 
 1. Open the [device page](/using/device-page/) and open **Pictures** on the Display tab, under **Between games**.
-2. Tap **Add a picture** and pick a file.
+2. Tap **Add a picture** and pick a file. On a panel with a library, **Pictures** opens the Pictures tab, and the button is **+ Add**.
 
 The app has it too: on iPhone, **Settings > Customize > Pictures** (or **Customize** on the Board); on Android, **Pictures** under **Between games** on the **Display** tab. Then **Add a picture** picks one from your phone's photos. The app treats each file the same way as the device page, below.
 

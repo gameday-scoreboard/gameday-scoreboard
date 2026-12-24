@@ -569,6 +569,13 @@ inline void keep_start_again(KeepGame &g, KeepRun &r, uint32_t now) {
   keep_clock_reset(g, r);
 }
 
+// The scoreboard is done, and its clock with it.
+inline void keep_end(KeepGame &g, KeepRun &r, uint32_t now) {
+  if (r.running)
+    keep_clock_stop(g, r, now);
+  g.on = 0;
+}
+
 // Each loop: the clock running out, the prompts timing out, and nobody there
 // any more. True when the picture changes; g.on goes to 0 when it is over.
 inline bool keep_tick(KeepGame &g, KeepRun &r, uint32_t now) {
@@ -587,12 +594,17 @@ inline bool keep_tick(KeepGame &g, KeepRun &r, uint32_t now) {
   }
   // A running clock is somebody playing, but one left running isn't.
   if (now - r.touched_ms >= (g.over ? kKeepOverMs : kKeepIdleMs)) {
-    if (r.running)
-      keep_clock_stop(g, r, now);
-    g.on = 0;
+    keep_end(g, r, now);
     changed = true;
   }
   return changed;
+}
+
+// People are playing: a change in the last ten minutes, or a clock running (a
+// half can go longer than that without a point). Holds the restart a Wi-Fi
+// outage asks for (offline_restart.h).
+inline bool keep_in_play(bool up, bool running, uint32_t since_change_ms) {
+  return up && (running || since_change_ms < kKeepOverMs);
 }
 
 // ---- The remote ----
@@ -619,7 +631,7 @@ inline bool keep_press(KeepGame &g, KeepRun &r, KeepUndo &u, uint8_t button, uin
   r.help_ms = 0;
   if (button == KEEP_OFF) {
     if (r.ask_ms != 0 && now - r.ask_ms < kKeepAskMs)
-      g.on = 0;
+      keep_end(g, r, now);
     else
       r.ask_ms = now == 0 ? 1 : now;
     return true;
@@ -671,13 +683,14 @@ struct KeepArgs {
   const char *hole{nullptr};  // a bag: in the hole or on the board
   const char *l{nullptr}, *r{nullptr};  // a round put right: "points,hole" a side
   const char *title{nullptr};
+  const char *idle{nullptr};  // start only a panel with no game on
 };
 // The arguments' names in the request, in keep_args' order.
 constexpr const char *kKeepArgNames[] = {"do", "game", "to", "by", "mins", "side", "n", "left", "right",
-                                         "lc", "rc", "at", "on", "hole", "l", "r", "title"};
+                                         "lc", "rc", "at", "on", "hole", "l", "r", "title", "idle"};
 constexpr size_t kKeepArgCount = sizeof(kKeepArgNames) / sizeof(kKeepArgNames[0]);
 inline KeepArgs keep_args(const char *const *v) {
-  return {v[0], v[1], v[2], v[3], v[4], v[5], v[6], {v[7], v[8]}, {v[9], v[10]}, v[11], v[12], v[13], v[14], v[15], v[16]};
+  return {v[0], v[1], v[2], v[3], v[4], v[5], v[6], {v[7], v[8]}, {v[9], v[10]}, v[11], v[12], v[13], v[14], v[15], v[16], v[17]};
 }
 
 // A whole number from lo to hi; false for anything else.
@@ -696,7 +709,7 @@ inline bool keep_int(const char *v, int lo, int hi, int &out) {
 inline bool keep_side_round(const char *v, const KeepGame &g, uint8_t &points, uint8_t &hole) {
   int p = 0, h = 0, end = 0;
   if (v == nullptr || strlen(v) > 4 || sscanf(v, "%2d,%1d%n", &p, &h, &end) != 2 || v[end] != '\0' || p < 0 || h < 0 ||
-      p > g.round_most() || h * kKeepHole > p)
+      h * kKeepHole > p || h + (p - h * kKeepHole) > g.rules().bags)
     return false;
   points = (uint8_t) p;
   hole = (uint8_t) h;
@@ -706,7 +719,8 @@ inline bool keep_side_round(const char *v, const KeepGame &g, uint8_t &points, u
 // Does what a POST asks. Null when it did, else why not, in words the owner
 // can be shown; a refused request changes nothing.
 //   do=start  game=, and optionally to=, by=, mins= (0 for no clock) in place
-//             of that game's own
+//             of that game's own. It clears the game that is on, unless
+//             idle=1, which refuses then: another phone started one first
 //   do=add    side=0 or 1, n=-9 to 9
 //   do=round  at= is the round it ends: nothing when that one is over already
 //   do=bag    side=, hole=1 or 0 (on the board), n=1 or -1: a game with bags
@@ -731,6 +745,8 @@ inline const char *keep_request(KeepGame &g, KeepRun &r, KeepUndo &u, const Keep
     if (a.rgb[i] != nullptr && !keep_rgb(a.rgb[i], rgb[i]))
       return "A color is six hex digits, like E8303A.";
   if (is("start")) {
+    if (g.on && a.idle != nullptr && strcmp(a.idle, "1") == 0)
+      return "A game is on already.";
     const int game = a.game != nullptr ? keep_game_index(a.game) : g.game;
     if (game < 0)
       return "This panel doesn't know that game.";
@@ -811,9 +827,7 @@ inline const char *keep_request(KeepGame &g, KeepRun &r, KeepUndo &u, const Keep
       keep_swap(g);
       keep_undo_push(u, was, KeepDid::SWAP);
     } else if (is("end")) {
-      if (r.running)
-        keep_clock_stop(g, r, now);
-      g.on = 0;
+      keep_end(g, r, now);
     } else {
       return "unknown do";
     }

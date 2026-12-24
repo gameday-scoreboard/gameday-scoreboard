@@ -1602,6 +1602,7 @@ const homeColleges = (state) => {
     if (!ask.length) ask.push(...typed);
     const host = $("#findList");
     host.textContent = "";
+    finding.shown = [];
     const note = $("#findNote");
     if (!ask.length) return (note.textContent = "Type what you want to change, like night, confetti or town.");
     // Every word has to fit. When nothing fits them all, the closest come up.
@@ -1617,6 +1618,7 @@ const homeColleges = (state) => {
     found = found.filter((f) => best && f.fit === (team ? ask.length : best)).sort((a, b) => b.score - a.score).slice(0, 12);
     if (team) found.unshift({ e: { name: "Add " + team[3], now: "", place: tabName("teams") + ", Add a team", icon: "plus", open: () => { ROWS[movedTo("teams/add")].btn.click(); $("#q").value = team[3]; $("#q").oninput(); } } });
     note.textContent = !S ? "Still loading your panel's settings." : found.length ? found.length + (found.length === 1 ? " setting" : " settings") : "Nothing found. Try another word, like dark, town or logo.";
+    finding.shown = found.map((f) => f.e);
     for (const { e } of found) {
       const b = el("button", "row");
       b.innerHTML = ico(e.icon) + '<span class="rn"><span></span><small></small></span><span class="rv"></span>' + CHEV;
@@ -1631,6 +1633,11 @@ const homeColleges = (state) => {
   // open: what it looks through is read again.
   const freshFind = () => {
     const index = findIndex(), names = (list) => list.map((e) => e.place + e.name).join();
+    // The same settings: what each is set to is written over the old, in place.
+    if (names(index) === names(finding.index)) {
+      finding.index.forEach((e, i) => { e.now = index[i].now; });
+      finding.shown.forEach((e, i) => $("#findList").children[i].querySelector(".rv").textContent = e.now);
+    }
     if ((finding.ready === !!S && names(index) === names(finding.index)) || $("#findList").contains(document.activeElement)) return;
     finding.ready = !!S;
     finding.index = index;
@@ -5077,12 +5084,13 @@ const homeColleges = (state) => {
     }
     drawKeep();
   };
-  // Taps go out one after another, so three quick ones are three points.
+  // Taps go out one after another, so three quick ones are three points. What
+  // to send can be a function, for one that depends on the answer before it.
   const keepPost = (params) => {
     keepChain = keepChain.then(async () => {
       let why;
       try {
-        const r = await fetchIn("/gameday/keep", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: qs(params) },
+        const r = await fetchIn("/gameday/keep", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: qs(typeof params === "function" ? params() : params) },
           async (a) => ({ ok: a.ok, status: a.status, body: await a.json().catch(() => ({})) }));
         if (r.ok) { keepTaps++; keepTake(r.body, true); return true; }
         why = r.body.error || "The panel didn't take that (HTTP " + r.status + ")";
@@ -5359,11 +5367,12 @@ const homeColleges = (state) => {
     return post;
   };
   // Starting clears the panel's game, so it is asked first whether another
-  // phone has one going: that one is joined (keepTake), not wiped.
+  // phone has one going: that one is joined (keepTake), not wiped. idle has the
+  // panel refuse when one starts in between, and the read after that joins it.
   const keepStart = async (post) => {
     await keepRead();
     if (K.on || !keepScreen) return;
-    if (await keepPost(post)) { keepSet = null; keepGo("play"); keepNext(); }
+    if (await keepPost(Object.assign({ idle: 1 }, post))) { keepSet = null; keepGo("play"); keepNext(); }
   };
   const keepDo = {
     back: () => (keepScreen === "setup" ? keepGo("pick") : keepClose()),
@@ -5391,7 +5400,7 @@ const homeColleges = (state) => {
         return;
       }
       keepSaveNames();
-      keepPost(Object.assign({ do: "names" }, keepColor(K.sides, i, d.c))).then(() => { if (keepSheet) drawKeep(true); });
+      keepPost(() => Object.assign({ do: "names" }, keepColor(K.sides, i, d.c))).then(() => { if (keepSheet) drawKeep(true); });
     },
     start: () => {
       keepTyped();

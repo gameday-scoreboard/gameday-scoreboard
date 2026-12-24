@@ -929,11 +929,16 @@ def keep_undo_next():
     return "point" if k["over"] and not k["game"][3] else ""
 
 
-def keep_doc():
-    k = KEEP
-    if k["since"] is not None and k["mins"] and keep_clock() == 0:  # keep_tick(): the clock ran out
+def keep_tick():
+    """keep_tick() in keep_score.h: the clock ran out."""
+    if KEEP["since"] is not None and KEEP["mins"] and keep_clock() == 0:
         keep_stop()
         keep_check()
+
+
+def keep_doc():
+    k = KEEP
+    keep_tick()
     return {"on": k["on"], "game": k["game"][0], "title": k["title"], "to": k["to"], "by": k["by"], "mins": k["mins"],
             "bags": k["game"][3], "round": k["round_n"], "undo": keep_undo_next(), "over": k["over"],
             "winner": k["winner"] if k["over"] else -1,
@@ -1041,6 +1046,7 @@ def keep_undo():
 
 def keep_request(q):
     """keep_request() and what it calls in keep_score.h: None, or why not."""
+    keep_tick()  # the panel's loop has, before a request gets here
     k, act = KEEP, q.get("do", "")
     q = {a: v for a, v in q.items() if v != ""}
 
@@ -1056,6 +1062,8 @@ def keep_request(q):
         return "A color is six hex digits, like E8303A."
     was, was_clock, did = copy.deepcopy({a: k[a] for a in KEEP_SCORE}), keep_clock(), ""
     if act == "start":
+        if k["on"] and q.get("idle") == "1":
+            return "A game is on already."
         game = next((g for g in KEEP_GAMES if g[0] == q.get("game", k["game"][0])), None)
         if game is None:
             return "This panel doesn't know that game."
@@ -1103,7 +1111,7 @@ def keep_request(q):
         elif act == "fix":
             rows = [re.fullmatch(r"([0-9]{1,2}),([0-9])", q.get(a, "")) for a in ("l", "r")]
             rows = [tuple(int(x) for x in m.groups()) if m else None for m in rows]
-            if "at" not in q or any(m is None or m[0] > 3 * k["game"][3] or m[1] * 3 > m[0] for m in rows):
+            if "at" not in q or any(m is None or m[1] * 3 > m[0] or m[0] - 2 * m[1] > k["game"][3] for m in rows):
                 return "That isn't a round this game can have."
             i = at - (k["round_n"] - len(k["hist"]))
             if not 0 <= i < len(k["hist"]):
@@ -2092,7 +2100,7 @@ def apply_set(kv):
             if whole_int(v) and 0 <= int(v) <= 4:
                 STATE["fllook"] = int(v)
         elif k in ("flrare", "flkind"):
-            if whole_int(v) and 0 <= int(v) <= (2 if k == "flrare" and "watch" in STATE["fl"] else 1):
+            if whole_int(v) and 0 <= int(v) <= (2 if k == "flrare" and "watch" in STATE.get("fl", {}) else 1):
                 STATE[k] = int(v)
         elif k == "flempty":
             if whole_int(v) and 0 <= int(v) <= 2:
@@ -2566,7 +2574,7 @@ def import_settings(doc):
             lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "collide": (0, 1),
                       "msgevery": (0, LIMITS["kMsgEveryMax"]), "nightlevel": (1, 255), "celebrate": (0, 2),
                       "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2), "wxline": (0, 5), "wxlook": (0, 3),
-                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 4), "flrare": (0, 2 if "watch" in STATE["fl"] else 1), "flkind": (0, 1), "flempty": (0, 2), "f1look": (0, 2), "gameslook": (0, 2),
+                      "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 4), "flrare": (0, 2 if "watch" in STATE.get("fl", {}) else 1), "flkind": (0, 1), "flempty": (0, 2), "f1look": (0, 2), "gameslook": (0, 2),
                       "list": (0, LIMITS["kListMax"]), "fxlist": (0, LIMITS["kFxListMax"])}.get(k, (None, None))
             if k in ranges:
                 lo, hi = LIMITS[ranges[k][0]], LIMITS[ranges[k][1]]

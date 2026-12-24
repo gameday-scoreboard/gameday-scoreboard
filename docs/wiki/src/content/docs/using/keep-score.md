@@ -26,7 +26,7 @@ On the device page's Home tab, under **Do something now**:
 
 For a game that isn't in the list, tap **Anything else** and answer **What's the game called?**, like Darts, up to 12 letters. The panel shows the name when the game has no end, and the game is in the list under its own name next time. Next time you can also skip all of this: **Cornhole again**, at the top of the list, starts the last game with the same two sides.
 
-If the panel is off, or the night schedule has it dark, starting a game lights it, and the night schedule waits until you're done. Started with the remote, the panel stays on for the rest of the night, as after any press of it.
+If the panel is off, or the night schedule has it dark, starting a game lights it, and the night schedule waits until you're done. Then a panel that was off goes back off, unless a game of yours is on. Started with the remote, the panel stays on for the rest of the night, as after any press of it.
 
 | Game | Play to | How it scores |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ The phone shows a cornhole board for each side. Tap where each bag landed, in th
 
 **Round done** says who gets what before you tap it. Only the difference counts: 5 points against 3 is 2 for the side with 5. The first to 21 when a round ends wins, and going past 21 is fine.
 
-Every round is listed under the boards. If one was written down wrong, tap **Fix** next to it, put the bags where they belong and tap **Save round**. The score follows.
+The last 48 rounds are listed under the boards. If one was written down wrong, tap **Fix** next to it, put the bags where they belong and tap **Save round**. The score follows.
 
 Horseshoes works the same way, with two shoes a side: tap the stake for a ringer, 3 points, or the pit for the closest shoe, 1 point.
 
@@ -81,8 +81,8 @@ After a win, **1** or **2** starts the next game, and **3** or **4** takes the l
 ## Good to know
 
 - A game stays on until you end it. If nobody touches it for 3 hours, or for 10 minutes after a win, the panel goes back to what it was showing.
-- If the Wi-Fi drops, the game and its clock stay on the screen, and phones can score again once the panel is back on it.
-- The score survives a power cut, once it has stood for about 4 seconds. The clock comes back stopped, less than a minute from where it was, and Undo only goes back one step.
+- If the Wi-Fi drops, the game and its clock stay on the screen, and phones can score again once the panel is back on it. If nobody has touched the game for 10 minutes and its clock isn't running, the panel may restart to get back on, and the score comes back with it.
+- The score survives a power cut, once it has stood for about 4 seconds. The clock comes back stopped, less than a minute from where it was, and Undo can only take back the last round, or the point that won.
 - Your teams' games don't take the panel over while you keep score, and the panel doesn't install an update.
 - It works on every [panel size](/using/panel-sizes/), and with no internet: the phone only has to be on the same Wi-Fi as the panel.
 - Scripts can keep score too. See [Local API](/using/local-api/#keep-score-gamedaykeep).

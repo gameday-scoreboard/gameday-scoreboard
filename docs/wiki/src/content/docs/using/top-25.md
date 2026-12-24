@@ -36,7 +36,7 @@ A single 64x64 panel shows five teams a page, so a turn is five pages. A 128x64 
 
 ## Turning it off
 
-The Top 25 is on for every panel. Turn it off with **College Top 25** under **What takes turns** on the [device page](/using/device-page/#what-takes-turns)'s Display tab. A ranked team's rank in the ticker under the [game board](/using/football/#before-the-game) is always shown; this switch doesn't change it.
+The Top 25 is on for every panel. To turn it off, open **What takes turns** on the [device page](/using/device-page/#what-takes-turns)'s Display tab and tap the **✕** beside **College Top 25**. A ranked team's rank in the ticker under the [game board](/using/football/#before-the-game) is always shown, with the card on or off.
 
 ## Where it comes from
 

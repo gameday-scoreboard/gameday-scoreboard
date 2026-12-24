@@ -896,9 +896,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // is up, false for one that does what it always does; keep_busy says a
   // page somebody asked for by hand needs the screen, on the "keep" action.
   bool keep_up() const { return this->keep_.up.load(); }
-  // Somebody changed the game in the last ten minutes (offline_restart.h).
+  // offline_restart.h asks, on the main loop.
   bool keep_playing() const {
-    return this->keep_up() && millis() - this->keep_.changed_ms.load() < ::espn::kKeepOverMs;
+    return ::espn::keep_in_play(this->keep_up(), this->keep_.running, millis() - this->keep_.changed_ms.load());
   }
   bool keep_remote(uint8_t button);
   void keep_busy(bool busy) { this->keep_.busy = busy; }
@@ -1187,7 +1187,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::KeepGame saved;  // as in flash
     ESPPreferenceObject pref;
     bool unsaved{false};
+    bool running{false};  // the clock, as of the last loop
     bool night{false};  // it lit a panel the night schedule had dark
+    bool lit{false};  // it lit a panel that was off, and nobody has turned it off since
+    bool asleep{false};  // and After the final had turned that one off
     bool busy{false};  // a held button, the FCC information or setup has the screen
     bool was_over{false};
     uint32_t saved_ms{0};  // save_keep_ last looked
@@ -1201,7 +1204,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   };
   KeepScreen &keep_{psram_object<KeepScreen>()};
   void load_keep_();
-  bool save_keep_();  // true when there was something to save
+  void save_keep_();
   void keep_changed_();
   void handle_keep_(AsyncWebServerRequest *request);
   void keep_start_remote_();

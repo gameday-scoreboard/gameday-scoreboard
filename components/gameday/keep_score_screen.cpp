@@ -50,7 +50,7 @@ void GamedayComponent::load_keep_() {
 }
 
 // The score as it is now, its clock included, into flash when it changed.
-bool GamedayComponent::save_keep_() {
+void GamedayComponent::save_keep_() {
   KeepScreen &k = this->keep_;
   KeepGame g;
   {
@@ -60,10 +60,11 @@ bool GamedayComponent::save_keep_() {
   }
   k.saved_ms = millis();
   if (memcmp(&g, &k.saved, sizeof(g)) == 0)
-    return false;
-  k.saved = g;
-  k.pref.save(&g);
-  return true;
+    return;
+  // A write that fails stays queued for ESPHome's own next one, and k.saved
+  // stays old, so the next change and a clean restart write it again.
+  if (k.pref.save(&g) && k.pref.sync())
+    k.saved = g;
 }
 
 // Every change ends here, on either task: the next loop lights a dark panel
@@ -77,6 +78,8 @@ void GamedayComponent::handle_keep_(AsyncWebServerRequest *request) {
   KeepScreen &k = this->keep_;
   const char *why = nullptr;
   if (request->method() == HTTP_POST) {
+    // Only arg() reads a value, and it hands out a string: on the heap past 15
+    // characters, which here only a title is. One tap, one request, then freed.
     std::string v[::espn::kKeepArgCount];
     const char *p[::espn::kKeepArgCount];
     for (size_t i = 0; i < ::espn::kKeepArgCount; i++) {
@@ -147,6 +150,7 @@ void GamedayComponent::keep_end_() {
     return;
   ::espn::keep_clock_stop(this->keep_.g, this->keep_.run, millis());
   this->keep_.g.on = 0;
+  this->keep_.lit = false;  // what ended it needs the panel on
   this->keep_changed_();
 }
 
@@ -172,16 +176,20 @@ void GamedayComponent::keep_tick_() {
   if ((k.unsaved && (!g.on || now - k.changed_ms.load() >= kKeepSaveMs)) ||
       (r.running && now - k.saved_ms >= kKeepClockSaveMs)) {
     k.unsaved = false;
-    if (this->save_keep_())
-      this->sync_prefs_();
+    this->save_keep_();
   }
   // The night schedule waits while the game is up on a lit panel (wake.h).
   // Turning a panel on that the night has dark skips the rest of the night
-  // (set_power), so that is taken back when the game ends.
+  // (set_power), so that is taken back when the game ends. So is turning on
+  // one that was simply off, unless somebody turned it off during the game
+  // (set_power clears k.lit) or a game of theirs is live by then.
   if (k.light.exchange(false) && g.on && !this->display_on()) {
     k.night = this->night_holding();
+    k.asleep = this->wake_state_.asleep;
     this->fire_action_("wake_on");  // gameday-common.yaml lights the panel
+    k.lit = !k.night;
   }
+  k.running = r.running;
   if (g.on != 0 && !k.up.exchange(true)) {
     ESP_LOGI(TAG, "Keep score: %s", g.rules().name);
   } else if (g.on == 0 && k.up.exchange(false)) {
@@ -190,7 +198,13 @@ void GamedayComponent::keep_tick_() {
     this->keep_down_();
     if (k.night)
       this->night_resume();
-    k.night = false;
+    if (k.lit && !this->wake_inputs_().owner_live) {
+      const bool asleep = k.asleep;
+      this->fire_action_("wake_off");
+      this->wake_state_.asleep = asleep;
+      this->save_wake_state_();
+    }
+    k.night = k.lit = false;
     if (!this->show_now_up())
       this->fire_action_("show_now_done");
     return;
