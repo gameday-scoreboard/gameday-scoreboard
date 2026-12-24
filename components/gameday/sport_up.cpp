@@ -131,6 +131,10 @@ uint8_t GamedayComponent::golf_fav_slots_() const {
   return p.turn.up == ::espn::SportUp::NONE && p.games.page ? ::espn::SportUp::GAMES : p.turn.up;
 }
 
+bool GamedayComponent::board_page_up_() const {
+  return ::espn::board_page_up(this->showing_, this->sport_page_());
+}
+
 void GamedayComponent::sport_put_(::espn::SportUp was) {
   const ::espn::SportUp up = this->sport_page_();
   if (up == was)
