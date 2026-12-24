@@ -2254,17 +2254,59 @@ const homeColleges = (state) => {
     sw.setAttribute("role", "switch");
     sw.onclick = () => toggleCard(sw.closest(".cardsw").dataset.card);
   });
+  // ---- boxes with text to save ----------------------------------------------
+  // The one rule for the text boxes a redraw fills in: a box follows the panel
+  // until someone types in it. What they typed then stays, with the focus or
+  // without, until it is saved or is what the panel has. An emptied box stays
+  // empty the same way, as empty is a value to save too; one where it isn't
+  // (needed) goes back to the panel's.
+  const boxHad = new WeakMap();     // box -> the panel's text for it, at the last redraw or save
+  const boxSaving = new WeakMap();  // box -> its saves the panel hasn't answered
+  const boxUnsent = new WeakMap();  // box -> the text of a save that failed
+  const setBox = (box, v) => {
+    box.value = v;
+    boxHad.set(box, box.value);  // as the box has it: it can change line ends
+  };
+  const fillBox = (box, v, needed) => {
+    if (document.activeElement === box || boxSaving.get(box)) return;
+    const had = boxHad.get(box) || "", now = box.value.trim();
+    const typed = box.value !== had && (box.value || !needed);
+    // The panel drops spaces at the ends, so text that differs from it only
+    // there follows it. The space itself stays until the panel's text changes,
+    // as someone may come back to type on.
+    if (!typed || (now === had.trim() && now !== v.trim())) setBox(box, v);
+    else boxHad.set(box, v);  // so text typed back to an older one stays too
+  };
+  // Posts the boxes' settings. No redraw touches a box until the panel has
+  // answered: the page shows the new value before that, and a save the panel
+  // never got has to leave what was typed.
+  const saveBoxes = async (boxes, params) => {
+    const sent = boxes.map((b) => b.value);
+    boxes.forEach((b) => { boxSaving.set(b, (boxSaving.get(b) || 0) + 1); boxUnsent.delete(b); });
+    const ok = await setGD(params);
+    boxes.forEach((b, i) => {
+      boxSaving.set(b, boxSaving.get(b) - 1);
+      if (!ok) boxUnsent.set(b, sent[i]);
+      else if (b.value === sent[i]) boxHad.set(b, sent[i]);  // not typed in since
+    });
+    return ok;
+  };
+  // A box without a Save button saves on its change event. After a failed save
+  // the text hasn't changed again, so Enter sends it.
+  const enterResends = (box) => box.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && boxUnsent.get(box) === box.value) box.onchange();
+  });
   // The custom countdown: the name and the day post on their own, as they change.
   const cdName = $("#cdname");
   const cdDate = $("#cddate");
-  cdName.onchange = () => setGD({ cdname: cdName.value.trim() });
+  cdName.onchange = () => saveBoxes([cdName], { cdname: cdName.value.trim() });
+  enterResends(cdName);
   cdDate.onchange = () => setGD({ cddate: cdDate.value || "none" });
-  $("#cdClear").onclick = () => setGD({ cdname: "", cddate: "none" });
+  $("#cdClear").onclick = () => { setBox(cdName, ""); setGD({ cdname: "", cddate: "none" }); };
   // The weather card's town: Look up (or Enter) posts it; the same town again
   // retries a lookup that found nothing.
   const town = $("#town");
-  const townSeen = { town: null };
-  const postTown = () => saveBoxes(townSeen, { town: town.value.trim() });
+  const postTown = () => saveBoxes([town], { town: town.value.trim() });
   $("#townGo").onclick = postTown;
   town.onkeydown = (e) => { if (e.key === "Enter") postTown(); };
   // Degrees: auto follows the town's country, else the time zone.
@@ -2280,7 +2322,7 @@ const homeColleges = (state) => {
   const renderWeather = () => {
     $("#wxBox").hidden = S.town === undefined;  // firmware from before the card
     if (S.town === undefined) return;
-    fillField(town, "town", townSeen);
+    fillBox(town, S.town || "");
     // Older firmware has Fahrenheit only.
     $("#wxUnitRow").hidden = S.wxunit === undefined;
     if (S.wxunit !== undefined && document.activeElement !== wxUnit) {
@@ -2325,7 +2367,6 @@ const homeColleges = (state) => {
   const flRad = $("#flRad");
   const flLook = $("#flLook");
   const flRx = $("#flRx");
-  const rxSeen = { flrx: null };
   const flKey = $("#flKey");
   let flUnit = "";
   // A receiver address or key the panel takes: printable, no spaces, 63 at most.
@@ -2335,11 +2376,11 @@ const homeColleges = (state) => {
   const postRx = () => {
     const v = flRx.value.trim();
     if (!flTextOk(v)) return toast("The receiver address can't have spaces.");
-    saveBoxes(rxSeen, { flrx: v });
+    saveBoxes([flRx], { flrx: v });
   };
   $("#flRxSave").onclick = postRx;
   flRx.onkeydown = (e) => { if (e.key === "Enter") postRx(); };
-  $("#flRxClear").onclick = () => { flRx.value = ""; setGD({ flrx: "" }); };
+  $("#flRxClear").onclick = () => { setBox(flRx, ""); setGD({ flrx: "" }); };
   // The key goes to the panel and nowhere else: the box empties once it is
   // sent, and the state only ever says whether one is set.
   const postKey = () => {
@@ -2503,24 +2544,21 @@ const homeColleges = (state) => {
   let townSaidYes = "";      // the guess said yes to, until the state stops asking
   const ptTown = $("#ptTown");
   // A phone's keyboard closing takes the focus away before Show weather is
-  // tapped; what was typed stays through the state reads until then.
+  // tapped; the box stays open through the state reads until then.
   ptTown.oninput = () => { townEdit = true; };
   const postPageTown = async () => {
     const v = ptTown.value.trim();
     if (!v) return ptTown.focus();
     townEdit = false;
     // A town the panel never got opens the box again with what was typed.
-    if (!(await setGD({ town: v }))) {
-      townEdit = true;
-      ptTown.value = v;
-    }
+    if (!(await saveBoxes([ptTown], { town: v }))) townEdit = true;
     renderPageSetup();
   };
   $("#ptGo").onclick = postPageTown;
   ptTown.onkeydown = (e) => { if (e.key === "Enter") postPageTown(); };
   const openTownBox = () => {
     townEdit = true;
-    ptTown.value = S.town || "";
+    setBox(ptTown, S.town || "");
     renderPageSetup();
     ptTown.focus();
     ptTown.select();
@@ -2602,7 +2640,7 @@ const homeColleges = (state) => {
       $("#ptAsk small").textContent = notFound
         ? `No place found for "${S.town}". Try the town and state, or a ZIP code.`
         : "A ZIP code is enough. Weather, Flights and your home teams all use it.";
-      if (!townEdit && document.activeElement !== ptTown) ptTown.value = notFound ? S.town : "";
+      fillBox(ptTown, S.town || "", true);
     } else if (guess) {
       $("#ptGuess b").textContent = "Is this your town? " + (w.place || S.town);
     } else {
@@ -2669,7 +2707,7 @@ const homeColleges = (state) => {
     }
     if (document.activeElement !== flRad) flRad.value = String(S.flrad);
     if (document.activeElement !== flLook) flLook.value = String(S.fllook || 0);
-    fillField(flRx, "flrx", rxSeen);
+    fillBox(flRx, S.flrx || "");
     $("#flRxClear").hidden = !S.flrx;
     $("#flKeyNew").hidden = !!S.flkey_set;
     $("#flKeySet").hidden = !S.flkey_set;
@@ -4003,7 +4041,7 @@ const homeColleges = (state) => {
     $("#glRow").hidden = S.gameleaders === undefined;  // firmware from before the card
     $("#top25Row").hidden = S.top25 === undefined;
     $("#newsRow").hidden = S.news === undefined;  // and before the news card
-    if (document.activeElement !== cdName) cdName.value = S.cdname || "";
+    fillBox(cdName, S.cdname || "");
     if (document.activeElement !== cdDate) cdDate.value = S.cddate || "";
     $("#cdClear").hidden = !S.cdname && !S.cddate;
     renderWeather();
@@ -4097,41 +4135,25 @@ const homeColleges = (state) => {
   const nightHolding = () => !!S && (S.night_now === "dim" || S.night_now === "off");
 
   // ---- message: the banner and the message card ---------------------------------
-  // The boxes take the panel's text when it changes there, never while
-  // someone is typing in them.
-  const msgSeen = { msg: null, msgurl: null, msgevery: null };
-  // Save: no redraw touches the boxes until the panel has answered, and what
-  // it has then counts as seen. So a save it never got leaves what was typed,
-  // to send again.
-  const saveBoxes = async (seen, params) => {
-    seen.saving = (seen.saving || 0) + 1;
-    const ok = await setGD(params);
-    seen.saving--;
-    for (const k of Object.keys(params)) seen[k] = boxText(k);
-    return ok;
-  };
-  const boxText = (key) => String(S[key] || (key === "msgevery" ? 0 : ""));
-  const fillField = (input, key, seen = msgSeen) => {
-    const v = boxText(key);
-    if (v === seen[key] || seen.saving || document.activeElement === input) return;
-    seen[key] = v;
-    // Home Assistant or a backup can set minutes the list doesn't offer
-    // (3, 7): shown as their own choice, in order, not as a blank.
-    if (input.tagName === "SELECT" && !Array.from(input.options).some((o) => o.value === v)) {
-      const o = el("option", null, "Every " + v + " minutes");
-      o.value = v;
-      input.insertBefore(o, Array.from(input.options).find((x) => Number(x.value) > Number(v)) || null);
-    }
-    input.value = v;
-  };
+  // How often is saved with the text, so it waits for Save as the text does.
+  setBox($("#msgEvery"), $("#msgEvery").value);
   const renderMsg = () => {
     // Older firmware has no message card.
     $("#msgCard").hidden = $("#sayCard").hidden = S.msg === undefined;
     if (S.msg === undefined) return;
-    fillField($("#msgText"), "msg");
+    fillBox($("#msgText"), S.msg || "");
     showLeft($("#msgText"), $("#msgLeft"));
-    fillField($("#msgUrl"), "msgurl");
-    fillField($("#msgEvery"), "msgevery");
+    fillBox($("#msgUrl"), S.msgurl || "");
+    const every = $("#msgEvery");
+    const now = String(S.msgevery || 0);
+    // Home Assistant or a backup can set minutes the list doesn't offer
+    // (3, 7): shown as their own choice, in order, not as a blank.
+    if (!Array.from(every.options).some((o) => o.value === now)) {
+      const o = el("option", null, "Every " + now + " minutes");
+      o.value = now;
+      every.insertBefore(o, Array.from(every.options).find((x) => Number(x.value) > Number(now)) || null);
+    }
+    fillBox(every, now);
     const read = S.msgread;
     const line = $("#msgRead");
     line.hidden = !S.msgurl;
@@ -4192,13 +4214,13 @@ const homeColleges = (state) => {
     const no = cantKeep(msg);
     if (no) return toast(no);
     $("#msgUrl").value = url;
-    saveBoxes(msgSeen, { msg, msgurl: url, msgevery: $("#msgEvery").value })
+    saveBoxes([$("#msgText"), $("#msgUrl"), $("#msgEvery")], { msg, msgurl: url, msgevery: $("#msgEvery").value })
       .then((ok) => { if (ok) toast(url || msg.trim() ? "Message card saved" : "Message card off"); });
   };
   $("#msgClear").onclick = () => {
-    $("#msgText").value = "";
-    $("#msgUrl").value = "";
-    msgSeen.msg = msgSeen.msgurl = msgSeen.msgevery = null;
+    setBox($("#msgText"), "");
+    setBox($("#msgUrl"), "");
+    setBox($("#msgEvery"), String(S.msgevery || 0));
     setGD({ msg: "", msgurl: "" }).then((ok) => { if (ok) toast("Message card off"); });
   };
 
@@ -4985,16 +5007,12 @@ const homeColleges = (state) => {
   const libRead = libLoad(2);
 
   // ---- game events: the heads-up and the webhook ---------------------------------
-  const evSeen = { hook: null, pregame: null };
+  const evSeen = { pregame: null };
   const renderEvents = () => {
     // Older firmware sends no events of its own.
     $("#evCard").hidden = S.pregame === undefined;
     if (S.pregame === undefined) return;
-    const hook = boxText("hook");
-    if (hook !== evSeen.hook && !evSeen.saving && document.activeElement !== $("#evHook")) {
-      evSeen.hook = hook;
-      $("#evHook").value = hook;
-    }
+    fillBox($("#evHook"), S.hook || "");
     const sel = $("#evPregame");
     const pre = String(S.pregame);
     if (pre !== evSeen.pregame && document.activeElement !== sel) {
@@ -5023,7 +5041,7 @@ const homeColleges = (state) => {
     if (url && !/^http:\/\/[^\s/?#]+\S*$/.test(url)) return toast(/^https:/.test(url) ? "Use plain http://, the panel posts on your home network" : "The address starts with http://");
     if (!asciiUrl(url)) return toast(ASCII_URL);
     $("#evHook").value = url;
-    saveBoxes(evSeen, { hook: url }).then((ok) => { if (ok) toast(url ? "Events go to that address too" : "Webhook off"); });
+    saveBoxes([$("#evHook")], { hook: url }).then((ok) => { if (ok) toast(url ? "Events go to that address too" : "Webhook off"); });
   };
   $("#evTest").onclick = () => {
     const hook = S.hook;
@@ -5032,7 +5050,6 @@ const homeColleges = (state) => {
 
   // ---- nickname: the header, the tab title and the box ---------------------------
   let pingTitle = "";  // the device's own name, from the event stream
-  let nickSeen = null;
   // ESPHome's own page script names the tab after the device on each of its
   // pings; while there is a nickname the tab keeps it.
   let nickTitle = "";
@@ -5047,10 +5064,7 @@ const homeColleges = (state) => {
     if (document.title !== title) document.title = title;
     // Older firmware has no nickname.
     $("#nickRow").hidden = !S || S.nick === undefined;
-    const input = $("#nick");
-    if (nick === nickSeen || document.activeElement === input) return;
-    nickSeen = nick;
-    input.value = nick;
+    fillBox($("#nick"), nick);
   };
   // The panel keeps kNickMax bytes (message.h) and cuts a longer name at a
   // letter's edge; the boxes cut it the same way as it's typed, so what
@@ -5077,9 +5091,9 @@ const homeColleges = (state) => {
   $("#nick").onchange = () => {
     const nick = nickClean($("#nick").value);
     $("#nick").value = nick;
-    nickSeen = null;
-    setGD({ nick }).then((ok) => { if (ok) toast(nick ? "Nickname saved" : "Nickname cleared"); });
+    saveBoxes([$("#nick")], { nick }).then((ok) => { if (ok) toast(nick ? "Nickname saved" : "Nickname cleared"); });
   };
+  enterResends($("#nick"));
 
   // ---- panel picker ------------------------------------------------------------
   // Picking a layout restarts the device; the page waits it out.
@@ -7854,7 +7868,6 @@ const homeColleges = (state) => {
     const nick = nickClean(input.value);
     input.value = nick;
     if (nick === (S.nick || "")) return;
-    nickSeen = null;
     setGD({ nick });
   };
   const wizTown = () => {
