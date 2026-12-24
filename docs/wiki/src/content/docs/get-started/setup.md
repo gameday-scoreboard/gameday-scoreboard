@@ -68,7 +68,7 @@ On iPhone, once the panel runs firmware with setup on its device page, the walkt
 
 Each choice goes to the panel as you make it, and **Skip** moves on and leaves that setting as it is. Past the first screen, **Back** at the bottom goes to the screen before, and **Close setup** leaves setup, like **Skip setup**, and gives the panel its own screen back. **You're all set** plays the panel's payoff: **ALL SET** with your teams' logos, then your next game. It says in a sentence what the panel does now and lists your teams' next games under **Your week**.
 
-**Where's home?** starts with **Use my location**, and **Type a city instead** under it. The iPhone asks to use your location only when you tap it, and the app fills in your town from it and sets the panel's timezone. Then it asks **Add all 5?** with the number of home teams it found; **Add all** adds them and **No thanks** leaves them out. If you say no to the location, or the phone can't tell where it is, the city box opens: type your city or town and tap **Find**. The app doesn't send your location to the panel: it gets only the town, as a ZIP code in the US, and the timezone. On older firmware the walkthrough stays as it is. To go through it later, open **Settings > Device > Setup** and tap **Walk through the settings again**.
+**Where's home?** starts with **Use my location**, and **Type a city instead** under it. The iPhone asks to use your location only when you tap it, and the app fills in your town from it and sets the panel's timezone. Then it asks **Add all 5?** with the number of home teams it found; **Add all** adds them and **No thanks** leaves them out. If you say no to the location, or the phone can't tell where it is, the city box opens: type your city or town and tap **Find**, or **Next**, which goes on to the next screen once it's found. If there's no such place, the app says **Couldn't find** and the town, and tapping **Next** again goes on without one. The app doesn't send your location to the panel: it gets only the town, as a ZIP code in the US, and the timezone. On older firmware the walkthrough stays as it is. To go through it later, open **Settings > Device > Setup** and tap **Walk through the settings again**.
 :::
 
 :::note[Coming in the next app update]
@@ -209,7 +209,7 @@ A name can be up to 32 characters, fewer with accents, and the box stops there. 
    - A town with no metro area or state the table knows says **No home teams near** it.
    - **Start a playlist** offers one chip per league among your teams, like **NFL**: a playlist of every live game in that league, your teams in it taking over. Making it doesn't start it; play it from **Playing** on the Home tab.
 
-   **Search for another team** opens the team chooser, and the teams you pick show under **Your teams**. Close it with its close button or **Escape** to go back to setup.
+   **Search for another team** opens the team chooser, where you find a team by name or by its sport and league, and the teams you pick show under **Your teams**. Close it with its close button or **Escape** to go back to setup.
 3. **What's this panel for?** Tap one of four:
    - **My teams**: your teams' games, and their next game in between. This is **Favorite teams** with **Turn on for the game** off and **After the final** on **Stay on the scoreboard**.
    - **Every game**: every live game in your sports, all day. Your teams take over when they play. This is **Live games** with **Favorites take over** on; the leagues stay as they were.

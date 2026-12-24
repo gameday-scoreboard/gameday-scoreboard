@@ -168,13 +168,27 @@ In Favorite teams, the **Up next** list has one row per favorite: the live score
 
 ### Choosing teams
 
-**Add a team**, and **Add a favorite** on the Favorites page, open the team chooser. It has a search box and a tab per league: **NFL**, **NCAAF** (college football), **MLB**, **MLS**, **EPL** (Premier League), **NWSL**, **NBA**, **WNBA**, **NCAAM** (men's college basketball), **NCAAW** (women's college basketball), **NHL**, **NCAAVB** (women's college volleyball), **NCAAH** (men's college hockey), and **PGA**, **LPGA** and **DPWT** for golfers. Search looks through every league at once, and periods, accents, apostrophes and hyphens don't matter: `st louis` finds the St. Louis teams and `hawaii` finds Hawai'i. On a golf tab it looks golfers up by name instead (see [Golf](/using/golf/#follow-a-golfer)). A golfer you add is listed by the name the panel keeps for them, so every phone or computer shows the same name. The chooser stays open so you can add several: a tap adds a team to the end of your list, a tap on a checked team takes it out, and **Done** closes it.
+**Add a team**, and **Add a favorite** on the Favorites page, open the team chooser. With no team picked yet, it's a list of sports, each with its leagues in small text:
 
-The first tab, **On now**, lists today's games in every league, under **Live now**, **Later today**, **Final** and **Postponed or canceled**. Tap a side to add that team. The chooser opens on **On now** when a game is live, and on your first favorite's league otherwise.
+| Sport | Leagues |
+| --- | --- |
+| **Football** | NFL, College football |
+| **Basketball** | NBA, WNBA, Men's college basketball, Women's college basketball |
+| **Baseball** | MLB |
+| **Hockey** | NHL, Men's college hockey |
+| **Soccer** | MLS, Premier League, NWSL |
+| **Volleyball** | Women's college volleyball |
+| **Golf** | PGA Tour, LPGA, DP World Tour |
+
+Tap a sport to open its leagues, and a league for its teams. Once you have teams, the chooser has tabs instead: **On now**, one for each league your favorites are in, and **More leagues**, which opens the same list of sports. A league you open from there gets a tab until you close the chooser, and keeps it once you pick a team in it.
+
+The search box looks through every league at once, wherever you are in the chooser, and periods, accents, apostrophes and hyphens don't matter: `st louis` finds the St. Louis teams and `hawaii` finds Hawai'i. In a golf tour it looks golfers up by name instead (see [Golf](/using/golf/#follow-a-golfer)). A golfer you add is listed by the name the panel keeps for them, so every phone or computer shows the same name. The chooser stays open so you can add several: a tap adds a team to the end of your list, a tap on a checked team takes it out, and **Done** closes it.
+
+The first tab, **On now**, lists today's games in every league, under **Live now**, **Later today**, **Final** and **Postponed or canceled**. Tap a side to add that team. Once you have teams, the chooser opens on **On now** when a game is live, and on your first favorite's league otherwise.
 
 Each league tab starts with that league's games today, under the same headings, and lists all of its teams under a **Teams** heading after them. Tap a side to add that team. **Final** and **Postponed or canceled** start folded, with a count; tap the heading to open one. A league with no games today shows just its teams.
 
-On **On now**, a search that matches none of today's games lists the teams it matches under a **Teams** heading instead, with their league, so a team that isn't playing today still turns up.
+On **On now**, a search lists today's games that match, then the other teams that match under a **Teams** heading, with their league, so a team that isn't playing today still turns up.
 
 The chooser is for favorites only.
 
@@ -203,7 +217,7 @@ The chooser is for favorites only.
 
 | Setting | What it does |
 | --- | --- |
-| **Leagues** | The leagues Live games chooses from. Until you pick, it follows the leagues of your favorites; **Back to automatic** goes back to that. **F1**, **Golf** and **UFC** here put their page up while they're on. See [Choosing the leagues](/using/modes/#choosing-the-leagues). |
+| **Leagues** | The leagues Live games chooses from show as chips: tap one to turn it off. **More leagues** under them lists every league by sport, to turn on or off. Until you pick, Live games follows the leagues of your favorites; **Back to automatic** goes back to that. **F1**, **Golf** and **UFC**, in the same list, put their page up while they're on. See [Choosing the leagues](/using/modes/#choosing-the-leagues). |
 | **Pick the best game** | Off to start. Off, the panel picks a random live game and moves to another every **Switch every**; on, it follows the closest game with the least time left and never leaves it mid-play, moving only at a break. See [Live games](/using/modes/#live-games). |
 | **Switch every** | Moves to another game in progress after this long: 5, 10, 15, 30 or 45 seconds, or 1 to 30 minutes. A new panel starts at 1 minute. |
 | **Favorites take over** | Off to start. On, a game one of your favorites is playing gets the panel until it ends, and **Two teams at once** picks between two of them. See [Favorites take over](/using/modes/#favorites-take-over). |

@@ -5,7 +5,7 @@ sidebar:
   order: 9
 ---
 
-MLS, Premier League and NWSL matches share one board. Pick your club from the **MLS**, **EPL** or **NWSL** tab of the team picker: 30 MLS clubs, 20 Premier League clubs and 16 NWSL clubs. This page describes a 128x64 display and notes where a single 64x64 panel differs. See [Panel sizes and layouts](/using/panel-sizes/).
+MLS, Premier League and NWSL matches share one board. To pick your club tap **Add a team** on the device page's Teams tab, then **Soccer**, then **MLS**, **Premier League** or **NWSL**: 30 MLS clubs, 20 Premier League clubs and 16 NWSL clubs. This page describes a 128x64 display and notes where a single 64x64 panel differs. See [Panel sizes and layouts](/using/panel-sizes/).
 
 ## Cup games
 

@@ -113,7 +113,7 @@ How it reads a request:
 | --- | --- | --- |
 | `mode` | `4` Favorite teams, `5` Live games | What the panel follows. See [Show: Favorite teams, Live games](/using/modes/). |
 | `favs` | Teams in order, like `nfl:6,ncaa:251` | Your favorites, up to 16. An empty value clears them. |
-| `live` | Leagues, like `nfl,nba`, or empty | The Live games league chips. Empty goes back to automatic, the leagues of your favorites. |
+| `live` | Leagues, like `nfl,nba`, or empty | The leagues of Live games. Empty goes back to automatic, the leagues of your favorites. |
 | `livesp` | Any of `f1`, `golf`, `ufc`, or empty | The F1, Golf and UFC chips in Live games. |
 | `games` | `1`, `2` or `4` | **How many games** under **Games at once**. Anything else is refused, and a single 64x64 panel shows one game whatever it says. |
 | `gameslook` | `0` to `2` | **Look** under **Games at once**: `0` Hot seat, `1` Color wall, `2` Every field. Anything else is refused. |

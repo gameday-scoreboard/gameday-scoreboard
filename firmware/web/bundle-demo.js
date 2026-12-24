@@ -278,6 +278,49 @@ lpga: { prefix: "LPGA", tab: "LPGA", name: "LPGA", path: "golf/lpga", logo: "gol
 eur: { prefix: "DPWT", tab: "DPWT", name: "DP World Tour", path: "golf/eur", logo: "golf", byId: true, scan: "", golf: true },
 };
 const lgInfo = (lg) => LEAGUES[lg] || LEAGUES.nfl;
+const isGolf = (lg) => !!(LEAGUES[lg] && LEAGUES[lg].golf);
+const sportOf = (lg) => lgInfo(lg).path.split("/")[0];
+const SPORTS = [["football", "Football", "🏈"], ["basketball", "Basketball", "🏀"], ["baseball", "Baseball", "⚾"], ["hockey", "Hockey", "🏒"],
+["soccer", "Soccer", "⚽"], ["volleyball", "Volleyball", "🏐"], ["lacrosse", "Lacrosse", "🥍"], ["golf", "Golf", "⛳"], ["racing", "Racing", "🏎️"],
+["mma", "Fighting", "🥊"]];
+const pickLeagues = Object.keys(LEAGUES).filter((lg) => isGolf(lg) || TEAMS.some((t) => t[0] === lg))
+.map((lg) => [lg, LEAGUES[lg].name, sportOf(lg)]);
+const leagueWords = pickLeagues.map((it) => it[1]).join(" ").toLowerCase();
+const foldRow = (title, small, body) => {
+const row = el("div", "xrow");
+const b = el("button", "xbtn");
+b.innerHTML = '<span class="xname"><span></span><small></small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+$(".xname span", b).textContent = title;
+$("small", b).textContent = small;
+b.setAttribute("aria-expanded", "false");
+b.onclick = () => {
+body.hidden = !body.hidden;
+b.setAttribute("aria-expanded", String(!body.hidden));
+};
+body.classList.add("xbody");
+body.hidden = true;
+row.append(b, body);
+return row;
+};
+const sportList = (items, chip) => {
+const list = el("div", "sports");
+for (const [sp, title, emoji] of SPORTS) {
+const mine = items.filter((it) => it[2] === sp);
+if (!mine.length) continue;
+const name = sp === "baseball" && mine.some((it) => /softball/i.test(it[1])) ? "Baseball and softball" : title;
+const body = el("div", "chips");
+body.setAttribute("role", "group");
+body.setAttribute("aria-label", name);
+body.append(...mine.map(chip));
+const small = mine.map((it) => it[1].replace(/( college) \w+$/, "$1")).join(", ");
+const row = foldRow(name, small === name ? "" : small, body);
+const icon = el("span", "emoji", emoji);
+icon.setAttribute("aria-hidden", "true");
+$(".xbtn", row).prepend(icon);
+list.appendChild(row);
+}
+return list;
+};
 const lbParse = (v) => new Map(String(v || "").split(";").filter(Boolean).map((p) => {
 const i = p.indexOf(":");
 return [i < 0 ? p : p.slice(0, i), i < 0 ? [] : p.slice(i + 1).split(",").filter(Boolean)];
@@ -285,14 +328,14 @@ return [i < 0 ? p : p.slice(0, i), i < 0 ? [] : p.slice(i + 1).split(",").filter
 const lbText = (m) => [...m].map(([sport, keys]) => sport + ":" + keys.join(",")).join(";");
 const isCollege = (lg) => lgInfo(lg).logo === "ncaa";
 const liveName = (lg) => { const n = lgInfo(lg).name; return isCollege(lg) ? n[0].toLowerCase() + n.slice(1) : n; };
-const andJoin = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0] || "");
+const andJoin = (a, and = " and ") => (a.length > 1 ? a.slice(0, -1).join(", ") + and + a[a.length - 1] : a[0] || "");
 const lightLook = () => document.documentElement.classList.contains("light");
 const logoUrl = (league, id, abbr, black) => {
 const l = lgInfo(league);
 return `https://a.espncdn.com/i/teamlogos/${l.logo}/${lightLook() && !black ? "500" : "500-dark"}/${l.byId ? id : String(abbr).toLowerCase()}.png`;
 };
 const keyOf = (t) => t[0] + ":" + t[1];
-const shortTeam = (t) => (/^(nfl|nba|mlb|nhl|wnba)$/.test(t[0]) ? (t[3].match(/(Red|White) Sox$|Blue Jays$|Trail Blazers$|Maple Leafs$|Blue Jackets$|Red Wings$|Golden Knights$|Hockey Club$|\S+$/) || [t[3]])[0] : t[3]);
+const shortTeam = (t) => (!isCollege(t[0]) && sportOf(t[0]) !== "soccer" ? (t[3].match(/(Red|White) Sox$|Blue Jays$|Trail Blazers$|Maple Leafs$|Blue Jackets$|Red Wings$|Golden Knights$|Hockey Club$|\S+$/) || [t[3]])[0] : t[3]);
 const teamByKey = (key) => TEAMS.find((t) => keyOf(t) === key);
 const refKey = (r) => (r && r.id ? r.l + ":" + r.id : "");
 
@@ -360,7 +403,7 @@ board: [
 teams: [
 { name: "Your teams", rows: [
 { id: "favorites", name: "Favorites", icon: "teams", say: "The panel puts their games up when they play.", words: "team teams golfer follow order priority", cards: ["favCard"] },
-{ id: "add", name: "Add a team", icon: "plus", words: "favorite new pick follow nfl nba mlb nhl college golfer", go: true },
+{ id: "add", name: "Add a team", icon: "plus", words: "favorite new pick follow golfer " + leagueWords, go: true },
 { id: "playlists", name: "Playlists", icon: "list", say: "Groups of teams to switch between, like Sunday football.", words: "list group schedule tournament", cards: ["listsCard"] },
 ] },
 { name: "When they play", rows: [
@@ -368,7 +411,7 @@ teams: [
 { id: "two", name: "Two teams at once", icon: "two", say: "When two of your teams play at the same time.", words: "collide both turns switch jump action score banner higher alternate favorites", cards: ["twoCard"] },
 ] },
 { name: "Other games", rows: [
-{ id: "live", name: "Live games", icon: "live", say: "What the panel shows when Home is set to Live games.", words: "leagues random best game nfl nba any switch rotate", cards: ["liveCard"] },
+{ id: "live", name: "Live games", icon: "live", say: "What the panel shows when Home is set to Live games.", words: "leagues sport random best game any switch rotate " + leagueWords, cards: ["liveCard"] },
 { id: "f1", name: "F1", icon: "flag", say: "What the panel shows on race weekends.", words: "formula race track driver", cards: ["f1Card"] },
 { id: "golf", name: "Golf", icon: "golf", say: "What the panel shows during a tournament.", words: "pga lpga leaderboard course", cards: ["golfpCard"] },
 { id: "ufc", name: "UFC", icon: "ufc", say: "Fight cards and the fighters you follow.", words: "fight fighter bout mma", cards: ["ufcCard"] },
@@ -502,7 +545,7 @@ const NOW = {
 "teams/playlists": () => { const p = playingList(); return p ? p.n + " playing" : lists().length ? lists().length + " saved" : "None yet"; },
 "teams/play": () => (S.lockon || 15) + " min before",
 "teams/two": () => (S.collide ? "Take turns" : "The higher team"),
-"teams/live": () => (liveAuto() ? "Follows your teams" : some(liveKeys().map(liveName))),
+"teams/live": () => (everyAuto() ? "Every league" : liveAuto() ? "Follows your teams" : some(liveKeys().map(liveName))),
 "teams/f1": () => ($("#f1LookRow").hidden ? howMany("#f1Card") : picked("#f1Look")),
 "teams/golf": () => howMany("#golfpCard"),
 "teams/ufc": () => picked("#ufcCards"),
@@ -747,7 +790,8 @@ document.body.innerHTML = `
 <div class="card" id="liveCard">
 <div class="cbody">
 <div class="pgsub">Leagues</div>
-<div class="chips pgchips" id="liveChips" role="group" aria-label="Leagues"></div>
+<div class="chips pgchips" id="liveChips" role="group" aria-label="Your leagues"></div>
+<div id="liveMore"></div>
 <p class="hint" id="liveLg" hidden></p>
 <button class="linkbtn" id="liveAuto" hidden>Back to automatic</button>
 <div class="ctl"><label>Pick the best game<small>Shows the closest game with the least time left. Moves only at a break in play.</small></label><button class="sw" data-set="best" aria-label="Pick the best game"></button></div>
@@ -1209,8 +1253,8 @@ document.body.innerHTML = `
 <div class="modal" id="modal">
 <div class="sheet">
 <div class="head">
-<input type="search" id="q" placeholder="Search teams" aria-label="Search teams" autocomplete="off">
-<div class="tabs" role="tablist" aria-label="Leagues"><button data-lg="now" class="on" role="tab" aria-selected="true" aria-controls="tiles">On now</button></div>
+<input type="search" id="q" autocomplete="off">
+<div class="tabs" role="tablist" aria-label="Leagues"></div>
 <button class="btn" id="close">Done</button>
 </div>
 <div class="favcount" id="favCount" role="status" hidden></div>
@@ -1474,6 +1518,7 @@ if (tab === "home") tab = "board";
 if (!paneTabs.some((b) => b.dataset.tab === tab && !b.hidden)) { tab = "board"; row = ""; }
 if (!(ROWS[tab + "/" + row] || {}).page) row = "";
 const was = curPane;
+const left = here();
 curRow = row;
 if (tab !== was) {
 curPane = tab;
@@ -1481,6 +1526,7 @@ if (offerLeft) offerLeft();
 for (const p of document.querySelectorAll(".pane")) p.hidden = p.dataset.tab !== tab;
 if (paneOpens[tab]) paneOpens[tab]();
 }
+if (left === "teams/live" && here() !== left) leaveLive();
 drawRows();
 paintBack();
 paintTabs();
@@ -2489,9 +2535,15 @@ if (m === "3") return ["nfl", "ncaa"];
 return S.live || [];
 };
 const liveAuto = () => String(S.mode || 0) === "5" && !!S.live_auto;
-const noFavs = () => !(S.favs || []).some((t) => t && t.id && !t.btn);
+const noFavs = () => !(S.favs || []).some((t) => t && t.id && !t.btn && !isGolf(t.l));
 const everyAuto = () => liveAuto() && noFavs();
+const liveKept = new Set();
+const leaveLive = () => {
+liveKept.clear();
+if (S) renderLiveChips();
+};
 $("#liveAuto").onclick = () => {
+liveKept.clear();
 setGD({ live: "" }).then((ok) => { if (ok) toast("Leagues follow your favorites"); });
 };
 const everyText = (s) => (s < 60 ? s + " seconds" : s > 60 ? s / 60 + " minutes" : "minute");
@@ -2504,50 +2556,46 @@ $("#liveName").textContent = lock ? (lock.name || lock.abbr) + " are on, so the 
 : S.best ? "Showing the best game on. It moves only at a break in play."
 : "Showing a random live game. A new one every " + everyText(rotateSecs()) + ", or when it ends.";
 const only = S.live_only ? "Remote button " + S.held + ": " + liveName(S.live_only) + " games only, until you pick a mode, a playlist or another button." : "";
-$("#liveLg").textContent = only || (auto ? (noFavs() ? "Every league until you add a favorite. Tap one to follow only that league."
+$("#liveLg").textContent = only || (auto ? (noFavs() ? "Every league until you add a team. Pick one under More leagues to follow only that league."
 : "Leagues follow your favorites. Tap one to choose by hand.") : "");
 $("#liveLg").hidden = !only && !auto;
-$("#liveChips").classList.toggle("auto", auto);
+$("#liveCard").classList.toggle("auto", auto);
 $("#liveAuto").hidden = auto;
 renderLiveChips();
 };
+const LIVE_SPORTS = [["f1", "F1", "racing", true], ["golf", "Golf", "golf", true], ["ufc", "UFC", "mma", true]]
+.filter((it) => it[0] !== "golf" || pickLeagues.some((lg) => isGolf(lg[0])));
+const liveSp = () => String(S.livesp || "").split(",").filter(Boolean);
+const liveTap = (key, sp) => {
+const cur = sp ? liveSp() : liveKeys();
+const next = !sp && everyAuto() ? [key] : cur.includes(key) ? cur.filter((k) => k !== key) : cur.concat([key]);
+if (!sp && !next.length) return toast("Pick at least one league");
+const params = sp ? { livesp: LIVE_SPORTS.map((it) => it[0]).filter((k) => next.includes(k)).join(",") } : { live: next.join(",") };
+if (isLive(String(S.mode || 0)) && String(S.mode) !== "5") params.mode = 5;
+setGD(params);
+};
+const liveChip = ([key, name, , sp]) => {
+const b = el("button", "chip", name);
+b.dataset[sp ? "sp" : "lg"] = key;
+b.onclick = () => { liveKept.add(b); liveTap(key, sp); };
+return b;
+};
 const renderLiveChips = () => {
 const host = $("#liveChips");
+if (!host.children.length) {
+const items = pickLeagues.filter((it) => !isGolf(it[0])).concat(S.livesp === undefined ? [] : LIVE_SPORTS);
+for (const it of items) host.appendChild(liveChip(it));
+$("#liveMore").appendChild(foldRow("More leagues", "All " + items.length + ", by sport", sportList(items, liveChip)));
+}
 const on = liveKeys();
-const sp = String(S.livesp || "").split(",").filter(Boolean);
-if (host.children.length) {
-for (const b of host.children) setOn(b, b.dataset.sp ? sp.includes(b.dataset.sp) : on.includes(b.dataset.lg), "aria-pressed");
-return;
+const sp = liveSp();
+const every = everyAuto();
+for (const b of document.querySelectorAll("#liveCard .chip")) {
+const lit = b.dataset.sp ? sp.includes(b.dataset.sp) : on.includes(b.dataset.lg);
+setOn(b, lit, "aria-pressed");
+if (b.parentNode === host) b.hidden = !liveKept.has(b) && (!lit || (every && !b.dataset.sp));
 }
-for (const lg of Object.keys(LEAGUES)) {
-if (!TEAMS.some((t) => t[0] === lg)) continue;
-const b = el("button", "chip", LEAGUES[lg].tab);
-b.dataset.lg = lg;
-setOn(b, on.includes(lg), "aria-pressed");
-b.onclick = () => {
-const cur = liveKeys();
-const next = everyAuto() ? [lg] : cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
-if (!next.length) return toast("Pick at least one league");
-const params = { live: next.join(",") };
-if (isLive(String(S.mode || 0)) && String(S.mode) !== "5") params.mode = 5;
-setGD(params);
-};
-host.appendChild(b);
-}
-if (S.livesp === undefined) return;
-for (const [key, name] of [["f1", "F1"], ["golf", "Golf"], ["ufc", "UFC"]]) {
-const b = el("button", "chip", name);
-b.dataset.sp = key;
-setOn(b, sp.includes(key), "aria-pressed");
-b.onclick = () => {
-const cur = String(S.livesp || "").split(",").filter(Boolean);
-const on = cur.includes(key) ? cur.filter((k) => k !== key) : cur.concat([key]);
-const params = { livesp: ["f1", "golf", "ufc"].filter((k) => on.includes(k)).join(",") };
-if (isLive(String(S.mode || 0)) && String(S.mode) !== "5") params.mode = 5;
-setGD(params);
-};
-host.appendChild(b);
-}
+host.hidden = !$(".chip:not([hidden])", host);
 };
 const renderMode = () => {
 if (!S) return;
@@ -3752,7 +3800,6 @@ const playingSport = () => (S && S.sport && sportRows().includes(S.sport) ? S.sp
 const tourneyRows = () => (S && S.tourneys) || [];
 const playingTourney = () => (S && S.tourney ? tourneyRows().find((t) => t.k === S.tourney) || null : null);
 const tourneyWhat = { bowls: "bowl games and the CFP", nfl_playoffs: "the NFL playoffs", ncaa_volleyball: "the NCAA volleyball tournament" };
-const sportOf = (lg) => lgInfo(lg).path.split("/")[0];
 const listOpts = (toks) => {
 const o = { days: "", start: "00:00", end: "00:00", only: false };
 let color = "", icon = "";
@@ -4220,8 +4267,6 @@ setGD(v.startsWith("s:") ? { mode: 4, list: 0, sport: v.slice(2) } : { mode: 4, 
 playingTourney() ? { tourney: "none" } : undefined);
 };
 let remoteSig = "";
-const SPORTS = [["football", "Football"], ["baseball", "Baseball"], ["basketball", "Basketball"],
-["hockey", "Hockey"], ["soccer", "Soccer"], ["volleyball", "Volleyball"]];
 const keyLeague = (k) => k.replace(/^team:/, "").split(":")[0];
 const remotePick = ["", "", "", ""];
 const remoteGroups = () => {
@@ -5809,7 +5854,7 @@ out += ch;
 }
 return out;
 };
-const nickClean = (s) => nickFit(s.trim()).trim();
+const nickClean = (s) => nickFit(s.trim().replace(/\s+/g, " ")).trim();
 const nickBox = (input) => {
 const v = input.value;
 if (nickFit(v) !== v) input.value = nickFit(v);
@@ -6391,16 +6436,9 @@ if (league !== "now") return;  // the user moved on while we were loading
 tiles.innerHTML = "";
 const q = searchText($("#q").value);
 const shown = list.filter((g) => !q || searchText(g.away.name + " " + g.home.name + " " + g.away.abbr + " " + g.home.abbr).includes(q));
-if (!shown.length) {
-const teams = q ? searchTeams(q) : [];
-if (!teams.length) {
+const teams = q ? searchTeams(q).filter((t) => !shown.some((g) => g.league === t[0] && [g.away.id, g.home.id].includes(t[1]))) : [];
+if (!shown.length && !teams.length) {
 tiles.appendChild(el("div", "none", list.length ? "No game matches" : "No games today"));
-return;
-}
-tiles.appendChild(el("div", "gh", "Teams"));
-const grid = el("div", "tiles");
-for (const t of teams) grid.appendChild(teamTile(t));
-tiles.appendChild(grid);
 return;
 }
 let lastState = null;
@@ -6411,6 +6449,11 @@ tiles.appendChild(el("div", "gh", GAME_HEADING[g.state] || "Final"));
 }
 tiles.appendChild(gameCard(g));
 }
+if (!teams.length) return;
+tiles.appendChild(el("div", "gh", "Teams"));
+const grid = el("div", "tiles");
+for (const t of teams) grid.appendChild(teamTile(t));
+tiles.appendChild(grid);
 };
 const GAME_HEADING = { in: "Live now", pre: "Later today", post: "Final", off: "Postponed or canceled" };
 const gameCard = (g) => {
@@ -6469,6 +6512,7 @@ slot.appendChild(el("div", "gh", "Teams"));
 };
 
 const markPicked = () => {
+showTabs();
 document.querySelectorAll("#tiles [data-key]").forEach((b) => {
 const on = realFavKeys().includes(b.dataset.key);
 b.classList.toggle("on", on);
@@ -6481,7 +6525,8 @@ const line = $("#favCount");
 line.hidden = false;
 line.textContent = favKeys.length + " of " + favMax() + " favorites";
 };
-let league = "now";
+let league = "now";      // the tab: a league, "now" or "more", the list of sports
+let sportsBox = null;    // that list, one per opening, so its open rows stay open
 const searchText = (s) => s.normalize("NFD").replace(/[\u0300-\u036f.'`\u2018\u2019\u02bb\u02bc]/g, "").replace(/-/g, " ").toLowerCase().trim();
 const searchTeams = (q) => TEAMS.filter((t) => searchText(t[3] + " " + t[2]).includes(q));
 const teamTile = (t) => {
@@ -6544,7 +6589,7 @@ const items = j.items || [];
 const found = items.filter((it) => it.sport === "golf" && LEAGUES[it.league] && LEAGUES[it.league].golf && it.id && it.displayName);
 tiles.innerHTML = "";
 if (items.length >= SEARCH_MAX) tiles.appendChild(el("p", "hint", "More golfers match than ESPN sends at once. Type more of the name to find others."));
-else if (!found.length) return tiles.appendChild(el("div", "none", "No golfer on the PGA Tour, LPGA or DP World Tour matches"));
+else if (!found.length) return tiles.appendChild(el("div", "none", "No golfer on the " + andJoin(pickLeagues.filter((lg) => isGolf(lg[0])).map((lg) => lg[1]), " or ") + " matches"));
 for (const it of found) tiles.appendChild(golferTile(it.league + ":" + Number(it.id), it.displayName, it.league));
 })
 .catch(() => {
@@ -6556,7 +6601,7 @@ tiles.appendChild(el("div", "none", "Couldn't reach ESPN's search. Try again in 
 };
 const renderTiles = () => {
 if (league === "now") return renderGames();
-if (LEAGUES[league] && LEAGUES[league].golf) return renderGolfTiles();
+if (isGolf(league)) return renderGolfTiles();
 const q = searchText($("#q").value);
 const tiles = $("#tiles");
 tiles.innerHTML = "";
@@ -6565,6 +6610,11 @@ tiles.className = "tiles";
 const found = searchTeams(q);
 if (!found.length) tiles.appendChild(el("div", "none", "No team matches"));
 for (const t of found) tiles.appendChild(teamTile(t));
+return;
+}
+if (league === "more") {
+tiles.className = "";
+tiles.appendChild(sportsBox);
 return;
 }
 tiles.className = "games";
@@ -6583,51 +6633,65 @@ $("#favAdd").onclick = () => openPicker();
 $("#favStart").onclick = () => openPicker();
 const openPicker = () => {
 if (!settingsRead()) return stillReading();
-const first = teamByKey(favKeys[0] || "");
+const mine = realFavKeys().map(keyLeague).find(tabOf);
 const live = (list) => list.some((g) => g.state === "in");
-const opened = gamesFresh() && live(games) ? "now" : first ? first[0] : "nfl";
-league = opened;
-$$tabs(league);
-$("#q").value = "";
-renderFavCount();
-renderTiles();
+const opened = !mine ? "more" : gamesFresh() && live(games) ? "now" : mine;
+tabButtons.forEach((b) => { b.hidden = b.dataset.lg !== "now"; });
+sportsBox = sportList(pickLeagues, (it) => {
+const b = el("button", "chip", it[1]);
+b.dataset.lg = it[0];
+b.onclick = () => { showTab(it[0]); tabOf(it[0]).focus(); };
+return b;
+});
 $("#modal").classList.add("open");
+renderFavCount();
+showTab(opened);
 setTimeout(() => $("#q").focus(), 50);
-if (opened !== "now") loadGames().then((list) => {
-if (league === opened && !$("#q").value.trim() && $("#modal").classList.contains("open") && live(list)) showTab(tabButtons.find((b) => b.dataset.lg === "now"));
+if (opened === mine) loadGames().then((list) => {
+if (league === opened && !$("#q").value.trim() && $("#modal").classList.contains("open") && live(list)) showTab("now");
 });
 };
-for (const lg of Object.keys(LEAGUES)) {
-if (!LEAGUES[lg].golf && !TEAMS.some((t) => t[0] === lg)) continue;
-const b = el("button", null, LEAGUES[lg].tab);
+const tabButtons = [["now", "On now"], ...pickLeagues, ["more", "More leagues"]].map(([lg, name]) => {
+const b = el("button", null, name);
 b.dataset.lg = lg;
 b.setAttribute("role", "tab");
 b.setAttribute("aria-controls", "tiles");
 $(".tabs").appendChild(b);
-}
-const tabButtons = Array.from(document.querySelectorAll(".tabs button"));
-const $$tabs = (lg) => tabButtons.forEach((b) => {
-setOn(b, b.dataset.lg === lg, "aria-selected");
-b.tabIndex = b.dataset.lg === lg ? 0 : -1;
+return b;
 });
-const showTab = (b) => {
-league = b.dataset.lg;
-$$tabs(league);
-$("#q").value = "";
-const golf = LEAGUES[league] && LEAGUES[league].golf;
-$("#q").placeholder = golf ? "Search golfers" : "Search teams";
-$("#q").setAttribute("aria-label", golf ? "Search golfers" : "Search teams");
-renderTiles();
+const tabOf = (lg) => tabButtons.find((b) => b.dataset.lg === lg);
+const showTabs = () => {
+const mine = realFavKeys().map(keyLeague);
+const more = tabOf("more");
+for (const b of tabButtons) if (b !== more && (b.dataset.lg === league || mine.includes(b.dataset.lg))) b.hidden = false;
+if (league !== "more" || tabButtons.some((b) => !b.hidden && b.dataset.lg !== "now")) more.hidden = false;
+for (const b of tabButtons) {
+setOn(b, b.dataset.lg === league, "aria-selected");
+b.tabIndex = b.dataset.lg === (more.hidden ? "now" : league) ? 0 : -1;
+}
 };
-tabButtons.forEach((b, i) => {
-b.onclick = () => showTab(b);
+const showTab = (lg) => {
+league = lg;
+showTabs();
+const q = $("#q");
+q.value = "";
+q.placeholder = isGolf(lg) ? "Search golfers" : "Search every team";
+q.setAttribute("aria-label", q.placeholder);
+renderTiles();
+tabOf(lg).scrollIntoView({ block: "nearest" });
+$("#modal .sheet").scrollTop = 0;
+};
+tabButtons.forEach((b) => {
+b.onclick = () => showTab(b.dataset.lg);
 b.onkeydown = (ev) => {
-const n = tabButtons.length;
+const on = tabButtons.filter((t) => !t.hidden);
+const i = on.indexOf(b);
+const n = on.length;
 const j = { ArrowRight: i + 1, ArrowLeft: i - 1 + n, Home: 0, End: n - 1 }[ev.key];
 if (j === undefined) return;
 ev.preventDefault();
-tabButtons[j % n].focus();
-showTab(tabButtons[j % n]);
+on[j % n].focus();
+showTab(on[j % n].dataset.lg);
 };
 });
 $("#q").oninput = renderTiles;
