@@ -176,6 +176,11 @@ struct GamesFeed {
     r->spot = spot;
     r->spot.hit = before.hit;
     r->spot.word = before.word;
+    // A new volleyball set starts at 0, and a final has the sets: neither blinks
+    // for the point before it.
+    if (spot.sport == Sport::VOLLEYBALL && before.hit >= 0 &&
+        spot.side[before.hit].score < before.side[before.hit].score)
+      r->scored_ms = 0;
     const int side = fresh ? spot_scored(before, spot) : -1;
     if (side >= 0) {
       const char *word = spot_score_word(spot.sport, spot.side[side].score - before.side[side].score);
