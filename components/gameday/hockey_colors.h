@@ -117,7 +117,7 @@ inline void fill_hockey_color(League league, uint32_t espn_id, std::string &colo
   if (rgb == 0)
     return;
   char hex[8];
-  snprintf(hex, sizeof(hex), "%06X", (unsigned) rgb);
+  snprintf(hex, sizeof(hex), "%06X", (unsigned) (rgb & 0xFFFFFF));
   color = hex;
 }
 #endif

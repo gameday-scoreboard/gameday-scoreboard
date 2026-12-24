@@ -107,7 +107,7 @@ static void test_colors(League league, int teams) {
     n++;
     const uint32_t rgb = hockey_color(league, t.espn_id);
     char hex[8];
-    snprintf(hex, sizeof(hex), "%06X", (unsigned) rgb);
+    snprintf(hex, sizeof(hex), "%06X", (unsigned) (rgb & 0xFFFFFF));
     const uint32_t drawn = strip_rgb(hex);  // as the ticker and the abbreviations lift it
     if (rgb == 0 || drawn == 0xFFFFFF || contrast(drawn) < 2.5)
       printf("  %s %s: %.2f\n", t.name, hex, contrast(drawn));
@@ -290,7 +290,7 @@ static void test_pwhl_day() {
 }
 
 static void test_pwhl_finals() {
-  // BOS at TOR on 12/12/26, won in a shootout: the winner's extra goal is
+  // BOS at TOR on 12/12/26, 2-1 in a shootout: the winner's extra goal is
   // in the score, and period 5 is the shootout, as the NHL's.
   GameSnapshot so = event("event_pwhl_final_so.json", kToronto);
   CHECK_EQ((int) so.period, 5);
