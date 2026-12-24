@@ -2799,6 +2799,33 @@ struct FinalWalk {
   }
 };
 
+// Stick, with nothing reading the other favorites' games: a game that ended
+// hours before it is read again gives the board to the one still going.
+static void test_fav_final_late() {
+  const int64_t T = 1786060800;
+  FavRules r;
+  r.alternate = false;
+  for (int64_t release : {30, 120, 1800, 3600}) {
+    r.release_s = release;
+    // Last read at its start, found over 3 h 31 min later.
+    std::vector<FavGame> games = {fav(GameState::POST, T - 12000), fav(GameState::POST, T - 14000),
+                                  fav(GameState::IN, T - 3600)};
+    games[0].final_epoch = T - release;  // the top favorite's, just released
+    games[1].final_epoch = fav_final_epoch(T, T - 12660, false);
+    CHECK_EQ(pick_favorite(games, T, r, 0, T - 10000, -1).index, 2);
+    CHECK_EQ(pick_favorite(games, T, r, 1, T - 2, -1).index, 2);
+    // Read 30 seconds before: it has just ended, and gets its whole time.
+    games[1].final_epoch = fav_final_epoch(T, T - 30, false);
+    CHECK_EQ(pick_favorite(games, T, r, 1, T - 2, -1).index, 1);
+    CHECK_EQ(pick_favorite(games, T + release - 1, r, 1, T - 2, -1).index, 1);
+    CHECK_EQ(pick_favorite(games, T + release, r, 1, T - 2, -1).index, 2);
+  }
+  CHECK_EQ(fav_final_epoch(T, T - 300, false), T);        // five minutes is still just over
+  CHECK_EQ(fav_final_epoch(T, T - 301, false), T - 301);  // past them, from the last read
+  CHECK_EQ(fav_final_epoch(T, T - 3600, true), T);        // on the board through an outage, or picked with the remote
+  CHECK_EQ(fav_final_epoch(T, 0, false), T);              // never read: now, as before
+}
+
 static void test_fav_final_off_board() {
   const int64_t T = 1786060800;
   auto start = [&](bool alternate) {
@@ -14556,6 +14583,7 @@ int main() {
   test_rival_favorites();
   test_fav_read_due();
   test_fav_final_off_board();
+  test_fav_final_late();
   test_fav_action();
   test_take_over();
   test_followed_favorite();

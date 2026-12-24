@@ -2995,18 +2995,26 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     e.final_epoch = 0;
     e.final_new = false;
   }
+  auto ended = [&](int64_t last_read) {
+    const bool unread = this->prefs4_.collide == 0 && !this->score_banner() && !this->jump_to_action();
+    const bool on_board = this->fav_shown_ >= 0 && this->game_.event_id == e.game.event_id &&
+                          this->fav_shown_since_ <= last_read;
+    const bool pinned = this->fav_pinned_ >= 0 && this->fav_[this->fav_pinned_].game.event_id == e.game.event_id;
+    return unread ? ::espn::fav_final_epoch(tnow, last_read, on_board || pinned) : tnow;
+  };
   if (e.game.state == GameState::POST && old.valid && old.event_id == e.game.event_id && old.state != GameState::POST) {
-    e.final_epoch = tnow;
+    e.final_epoch = ended(e.read_epoch);
     // Seen while another game has the board: it still has its turn coming.
     // Not a game that was stopped, which has no winner, one never seen under
     // way, nor one that another teamed-up panel is showing.
-    e.final_new = e.game.completed && old.state == GameState::IN && this->fav_locked_ && this->fav_shown_ >= 0 &&
-                  e.game.event_id != this->game_.event_id &&
+    e.final_new = e.final_epoch == tnow && e.game.completed && old.state == GameState::IN && this->fav_locked_ &&
+                  this->fav_shown_ >= 0 && e.game.event_id != this->game_.event_id &&
                   !(this->team_splits_() && this->team_taken_((uint8_t) e.team->league, e.game.event_id,
                                                               ::espn::ClaimRank::FAVORITE));
     if (j.fav_index == this->fav_base_)
       this->fav_base_since_ = tnow;  // on Alternate the final has a turn of its own, not what was left of the game's
   }
+  e.read_epoch = tnow;
   if (::espn::in_action(e.game, e.team->league))
     e.action_epoch = tnow;
   if (fx.mark_good)
@@ -3018,12 +3026,13 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     if (&o == &e || o.team->league != e.team->league || !o.game.valid || o.game.event_id != e.game.event_id)
       continue;
     if (e.game.state == GameState::POST && o.game.state != GameState::POST) {
-      o.final_epoch = tnow;
+      o.final_epoch = ended(o.read_epoch);
       o.final_new = e.final_new;
     }
     ::espn::read_other_side(e.game, o.game);
     o.action_epoch = e.action_epoch;
     o.side_ms = e.side_ms;
+    o.read_epoch = tnow;
   }
   std::string banner =
       shown || !this->score_banner() ? "" : ::espn::fav_score_banner(old, e.game, this->fav_rival_(e));

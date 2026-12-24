@@ -113,6 +113,19 @@ inline bool fav_final_over(int64_t final_epoch, bool final_new, int64_t now, int
   return now - final_epoch >= (final_new && release_s < kFinalWaitS ? kFinalWaitS : release_s);
 }
 
+// On Stick with Score banner and Jump to the action both off, nothing reads the
+// other favorites' games until the one on the board is over, hours later.
+constexpr int64_t kFinalLateS = 5 * 60;
+
+// There, when a game just found over went final, for After the final: now, or
+// the last read of it when that is longer ago. It ended some time since, and a
+// game that ended long ago doesn't keep a live one off the board. on_board: the
+// board has had it since before last_read, or it was picked with the remote,
+// so it gets its whole time however long ago that read was.
+inline int64_t fav_final_epoch(int64_t now, int64_t last_read, bool on_board) {
+  return on_board || last_read == 0 || now - last_read <= kFinalLateS ? now : last_read;
+}
+
 inline bool fav_locked(const FavGame &g, int64_t now, const FavRules &r) {
   if (!g.valid)
     return false;
