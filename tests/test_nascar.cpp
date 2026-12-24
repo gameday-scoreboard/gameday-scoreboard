@@ -602,12 +602,6 @@ static bool shows(const F1Frame &f, const char *s) {
       return true;
   return false;
 }
-static uint32_t ink_of(const F1Frame &f, const char *s) {
-  for (uint8_t i = 0; i < f.nt; i++)
-    if (!strcmp(f.t[i].s, s))
-      return f.t[i].rgb;
-  return 0;
-}
 
 // The whole Talladega race as a panel reads it: the races every minute, a
 // round a minute, the board drawn at every size.
