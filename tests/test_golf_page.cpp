@@ -2458,8 +2458,7 @@ struct DocSource : espn::ByteSource {
   const std::string &s;
   size_t at{0};
   explicit DocSource(const std::string &str) : s(str) {}
-  int read() override { return at < s.size() ? (unsigned char) s[at++] : -1; }
-  size_t readBytes(char *dst, size_t n) override {
+  size_t next_block(char *dst, size_t n) override {
     size_t k = std::min(n, s.size() - at);
     memcpy(dst, s.data() + at, k);
     at += k;
