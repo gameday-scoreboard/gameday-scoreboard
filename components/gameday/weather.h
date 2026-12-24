@@ -317,7 +317,7 @@ inline uint8_t weekday_of(const char *date) {
 }
 
 inline const char *weekday_text(uint8_t wday) {
-  static const char *kDays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+  static const char *const kDays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
   return kDays[wday % 7];
 }
 
@@ -534,21 +534,13 @@ inline bool wx_roll_day(WxForecast &f, int32_t today) {
   return true;
 }
 
-// What the firmware's parsers read from: the HTTP reply, straight from the
-// socket (gameday.cpp). They are compiled once for it, in espn_parse.cpp:
+// The firmware's entry points, reading the HTTP reply straight from the
+// socket (byte_source.h). They are compiled once, in espn_parse.cpp:
 // instantiated in gameday.cpp, their literal pools landed out of reach of
 // their code and the link failed.
-class WxSource {
- public:
-  virtual int read() = 0;
-  virtual size_t readBytes(char *dst, size_t n) = 0;
-
- protected:
-  ~WxSource() = default;
-};
-bool parse_geocode_from(WxSource &input, WxPlace &out);
-bool parse_where_from(WxSource &input, WxPlace &out);
-bool parse_forecast_from(WxSource &input, WxForecast &out, WxUtcOffset offset = nullptr);
+bool parse_geocode_from(ByteSource &input, WxPlace &out);
+bool parse_where_from(ByteSource &input, WxPlace &out);
+bool parse_forecast_from(ByteSource &input, WxForecast &out, WxUtcOffset offset = nullptr);
 
 // ---- The kickoff forecast ------------------------------------------------------
 
@@ -755,7 +747,7 @@ template<typename TInput> bool parse_hour(TInput &input, WxHour &out) {
   out = w;
   return true;
 }
-bool parse_hour_from(WxSource &input, WxHour &out);
+bool parse_hour_from(ByteSource &input, WxHour &out);
 
 // Whether the next game gets a forecast of the panel's own: before the start
 // with a real kickoff time, in a sport played outside (football, baseball,
@@ -922,7 +914,7 @@ inline WxLook wx_look_now(uint8_t pick, uint8_t turn) {
 
 // Places that read Fahrenheit: the US and its territories, and a few others.
 inline bool wx_country_f(const std::string &cc) {
-  static const char *kF[] = {"US", "PR", "GU", "VI", "AS", "MP", "UM", "LR", "BS", "BZ", "KY", "PW", "FM", "MH"};
+  static const char *const kF[] = {"US", "PR", "GU", "VI", "AS", "MP", "UM", "LR", "BS", "BZ", "KY", "PW", "FM", "MH"};
   for (const char *c : kF)
     if (cc == c)
       return true;
@@ -934,8 +926,8 @@ inline bool wx_country_f(const std::string &cc) {
 inline bool wx_tz_f(const char *iana) {
   if (iana == nullptr)
     return true;
-  static const char *kF[] = {"America/New_York", "America/Chicago",   "America/Denver",  "America/Phoenix",
-                             "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu"};
+  static const char *const kF[] = {"America/New_York", "America/Chicago",   "America/Denver",  "America/Phoenix",
+                                   "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu"};
   for (const char *z : kF)
     if (strcmp(iana, z) == 0)
       return true;

@@ -2,8 +2,9 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // Plays a celebration (celebrate_fx.h) on an LVGL canvas: an lv_timer at
 // kCelebFps draws each frame straight into the canvas's RGB565 buffer and
-// invalidates it. The page (firmware/pages/gameday-live.yaml) starts it with
-// the splash and stops it with the splash. The engine lives in PSRAM.
+// marks the rows that changed (frame_rows.h). The page
+// (firmware/pages/gameday-live.yaml) starts it with the splash and stops it
+// with the splash. The engine lives in PSRAM.
 #pragma once
 
 #include "esphome/core/defines.h"
@@ -15,7 +16,9 @@
 #include "esphome/core/log.h"
 
 #include "celebrate_fx.h"
+#include "frame_rows.h"
 #include "psram.h"
+#include "screen_picture.h"
 
 namespace esphome::gameday {
 
@@ -33,7 +36,7 @@ class CelebrationPlayer {
     if (buf == nullptr || buf->data == nullptr)
       return;
     if (this->show_ == nullptr)
-      this->show_ = new (::espn::psram_alloc(sizeof(::espn::Celebration))) ::espn::Celebration();
+      this->show_ = new (::espn::psram_alloc(sizeof(Show))) Show();
     this->canvas_ = canvas;
     // The buffer is the widest layout's; a single panel shows its left part.
     lv_display_t *disp = lv_display_get_default();
@@ -44,7 +47,9 @@ class CelebrationPlayer {
     this->frame_.w = w < bw ? w : bw;
     this->frame_.h = h < bh ? h : bh;
     // A different seed each time, so two touchdowns don't look the same.
-    this->show_->start(plan, this->frame_.w, this->frame_.h, millis() * 2654435761u + 1);
+    this->show_->fx.start(plan, this->frame_.w, this->frame_.h, millis() * 2654435761u + 1);
+    // What the canvas last showed is from another show: send every row.
+    ::espn::frame_rows_reset(this->show_->rows);
     this->frames_ = 0;
     this->draw_us_ = 0;
     this->worst_us_ = 0;
@@ -86,9 +91,10 @@ class CelebrationPlayer {
     float dt = (now - this->last_ms_) / 1000.0f;
     this->last_ms_ = now;
     uint32_t t0 = micros();
-    bool more = this->show_->step(dt);
-    this->show_->render(this->frame_);
-    lv_obj_invalidate(this->canvas_);
+    bool more = this->show_->fx.step(dt);
+    this->show_->fx.render(this->frame_);
+    canvas_send_rows(this->canvas_, this->show_->rows, this->frame_.px, this->frame_.stride, this->frame_.w,
+                     this->frame_.h);
     uint32_t us = micros() - t0;
     this->frames_++;
     this->draw_us_ += us;
@@ -104,7 +110,13 @@ class CelebrationPlayer {
     }
   }
 
-  ::espn::Celebration *show_{nullptr};  // in PSRAM, made on the first show
+  // The show playing and the hash of each row it last sent.
+  struct Show {
+    ::espn::Celebration fx;
+    ::espn::FrameRows rows;
+  };
+
+  Show *show_{nullptr};  // in PSRAM, made on the first show
   ::espn::CelebFrame frame_;
   lv_obj_t *canvas_{nullptr};
   lv_timer_t *timer_{nullptr};
