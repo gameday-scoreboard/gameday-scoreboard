@@ -152,7 +152,7 @@ inline void show_bar(F1Frame &f, const F1PageIn &in, int i, int y) {
     const int n = f1_text_w(t, F1Font::F8);
     f1_rect(f, 0, y, n + 1, y + 8, ink);
     f1_text(f, 1, y + 1, t, 0x000000);
-    board_fit(name, sizeof(name), c.code, (f.w - n - 4) / 5);
+    board_fit(name, sizeof(name), c.code, (f.w - n - 4) / 5, in.now_ms);
     f1_text(f, n + 4, y + 1, name, ink);
     return;
   }
@@ -162,7 +162,7 @@ inline void show_bar(F1Frame &f, const F1PageIn &in, int i, int y) {
   char moved[12];
   const uint32_t rgb = show_moved(moved, sizeof(moved), *in.race, i);
   const int room = f.w - n - 8 - f1_text_w(moved, F1Font::F8) - 4;
-  board_fit(name, sizeof(name), c.code, room / 6);
+  board_fit(name, sizeof(name), c.code, room / 6, in.now_ms);
   f1_text(f, n + 8, y, name, ink, F1Font::F12);
   f1_text(f, f.w, y + 2, moved, rgb, F1Font::F8, F1Align::RIGHT);
 }
@@ -290,7 +290,7 @@ inline void show_car(F1Frame &f, const F1PageIn &in, ShowState &st, uint32_t ms)
   const uint32_t rgb = show_moved(moved, sizeof(moved), r, i);
   if (f.w >= 192) {
     // Room beside the car
-    board_fit(name, sizeof(name), r.car[i].code, (f.w - a.w) / 8);
+    board_fit(name, sizeof(name), r.car[i].code, (f.w - a.w) / 8, in.now_ms);
     const int w = f1_text_w(name, F1Font::F16) + 4;
     show_shade(f, 0, 9, w > 52 ? w : 52, 63, 11);
     f1_text(f, 2, 8, p, ink, F1Font::F32);
@@ -299,7 +299,7 @@ inline void show_car(F1Frame &f, const F1PageIn &in, ShowState &st, uint32_t ms)
     return;
   }
   const int nx = 1 + f1_text_w(p, F1Font::F16) + 4;
-  board_fit(name, sizeof(name), r.car[i].code, (f.w - nx) / 6);
+  board_fit(name, sizeof(name), r.car[i].code, (f.w - nx) / 6, in.now_ms);
   show_shade(f, 0, 9, nx + f1_text_w(name, F1Font::F12), 25, 11);
   f1_text(f, 1, 10, p, ink, F1Font::F16);
   f1_text(f, nx, 12, name, ink, F1Font::F12);
@@ -529,7 +529,7 @@ inline void show_speedway(F1Frame &f, const F1PageIn &in, const BoardIn &b, Show
   const int i = in.follow >= 0 ? in.follow : 0;
   char moved[12], name[kRacerMax];
   const uint32_t rgb = show_moved(moved, sizeof(moved), r, i);
-  board_fit(name, sizeof(name), r.car[i].code, (f.w - edge - 3 - f1_text_w(moved, F1Font::F8)) / 5 - 1);
+  board_fit(name, sizeof(name), r.car[i].code, (f.w - edge - 3 - f1_text_w(moved, F1Font::F8)) / 5 - 1, in.now_ms);
   f1_text(f, edge + 3, f.h - 8, name, i == in.follow ? kF1Yellow : kF1White);
   f1_text(f, f.w, f.h - 8, moved, rgb, F1Font::F8, F1Align::RIGHT);
 }

@@ -915,9 +915,10 @@ inline void f1_apply_status(F1Race &r, const F1Status &s, uint32_t now_ms) {
 }
 
 // One round's status and order, the status first so an overtake counts its
-// lap, and the podium of a flag in the round taken from the order. last_ok_ms is when the last round read, 0 for never. A round after a
-// gap (the first since a restart, or the page back after more than
-// stale_ms, the series' own) compares with a race read long ago or never, so what it would
+// lap, and the podium of a flag in the round taken from the order. last_ok_ms
+// is when the last round read, 0 for never. A round after a gap (the first
+// since a restart, or the page back after more than stale_ms, the series' own)
+// compares with a race read long ago or never, so what it would
 // tell already happened: lights out at lap 30, a pass from half an hour ago.
 // It keeps the race and leaves those moments out. Returns how many.
 inline uint8_t f1_apply_round(F1Race &r, const F1Status &s, const F1Order &o, const F1Weekend *w, uint32_t now_ms,
@@ -1292,7 +1293,7 @@ inline bool f1_round_failed(bool order_ok, bool status_ok, bool refused, uint8_t
 }
 
 // Whether the page draws the race as read, rather than waiting for timing:
-// a round read within kF1StaleMs, or a session that is over (f1_over),
+// a round read within the series' stale_ms, or a session that is over (f1_over),
 // whose result no longer changes and is read only every kF1OverMs.
 inline bool f1_fresh(bool over, uint32_t round_ok_ms, uint32_t now_ms, const RacingSeries &series = kF1Series) {
   return round_ok_ms != 0 && (over || now_ms - round_ok_ms < series.stale_ms);

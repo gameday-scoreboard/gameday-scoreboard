@@ -131,14 +131,41 @@ static void test_names() {
   CHECK_STR(s, "S VAN GISBERGEN");
 
   char f[26];
-  board_fit(f, sizeof(f), "VAN GISBERGEN", 13);
+  board_fit(f, sizeof(f), "VAN GISBERGEN", 13, 0);
   CHECK_STR(f, "VAN GISBERGEN");
-  board_fit(f, sizeof(f), "VAN GISBERGEN", 9);
-  CHECK_STR(f, "GISBERGEN");
-  board_fit(f, sizeof(f), "KESELOWSKI", 9);
-  CHECK_STR(f, "KESELOWSK");
-  board_fit(f, sizeof(f), "KESELOWSKI", -1);
+  for (uint32_t ms = 0; ms < 20000; ms += 200) {
+    board_fit(f, sizeof(f), "VAN GISBERGEN", 9, ms);
+    CHECK_STR(f, "GISBERGEN");
+    board_fit(f, sizeof(f), "KESELOWSKI", 0, ms);
+    CHECK_STR(f, "");
+  }
+  board_fit(f, sizeof(f), "KESELOWSKI", -1, 0);
   CHECK_STR(f, "");
+  // Too long for its row: held at its start for two seconds, a letter at a
+  // time to its end, held there, and back
+  const std::string name = "KESELOWSKI";
+  int at = 0, at_start = 0, at_end = 0;
+  for (uint32_t k = 0; k < 2 * 18; k++) {
+    board_fit(f, sizeof(f), name.c_str(), 6, k * 400);
+    const int from = (int) name.find(f);
+    CHECK_EQ((int) strlen(f), 6);
+    CHECK(from >= 0 && std::abs(from - at) <= 1);
+    at = from;
+    if (k < 9) {
+      at_start += from == 0;
+      at_end += from == 4;
+    }
+  }
+  CHECK_EQ(at_start, 5);
+  CHECK_EQ(at_end, 1);
+  board_fit(f, sizeof(f), name.c_str(), 6, 9 * 400);
+  CHECK_STR(f, "LOWSKI");
+  board_fit(f, sizeof(f), name.c_str(), 6, 13 * 400 + 399);
+  CHECK_STR(f, "LOWSKI");
+  board_fit(f, sizeof(f), name.c_str(), 6, 14 * 400);
+  CHECK_STR(f, "ELOWSK");
+  board_fit(f, sizeof(f), name.c_str(), 6, 18 * 400);  // round again
+  CHECK_STR(f, "KESELO");
 
   char n[kF1NameMax];
   const std::map<std::string, std::string> say = {
@@ -538,8 +565,9 @@ static void test_replay() {
         if (r.state == F1State::IN) {
           CHECK(screen == F1Screen::SCENE);
           CHECK(!shows(f, "FINISH") && (r.lap == 0 || !shows(f, "GRID")));
-          for (const char *name : {"STENHOUSE", "STENHOUS", "STENHOU"})
-            mine[k / 15] |= ink_of(f, name) == kF1Yellow;
+          // The name, or as much of it as its place has room for
+          for (uint8_t i = 0; i < f.nt; i++)
+            mine[k / 15] |= f.t[i].rgb == kF1Yellow && strlen(f.t[i].s) >= 7 && strstr("STENHOUSE", f.t[i].s) != nullptr;
         }
         // No age shown is less than the order's own
         for (uint8_t i = 0; i < f.nt; i++) {
