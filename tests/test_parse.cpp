@@ -2883,6 +2883,20 @@ static void test_fav_final_off_board() {
     CHECK(!fav_locked(w.games[1], T + 10 + 300, w.rules));
     CHECK(fav_final_over(w.games[1].final_epoch, true, T + 10 + 300, 30));
   }
+  // A long After the final counts from the end of the game: once the wait is
+  // over, a live game gets the board when that time is up, not later.
+  {
+    FinalWalk w = start(false);
+    w.rules.release_s = 1800;
+    w.games.push_back(fav(GameState::IN, T - 7000));
+    w.ends(1, T);
+    w.run(T, T + 300);
+    CHECK_EQ(w.at, 0);
+    w.games[1].final_new = false;  // the component's, at kFinalWaitS
+    w.ends(0, T + 300);
+    w.run(T + 300, T + 3600);
+    CHECK_EQ(w.first[2], T + 300 + 1800);
+  }
   // The higher team's game ends within those five minutes: both finals get
   // their time.
   {

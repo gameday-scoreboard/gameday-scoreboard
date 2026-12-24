@@ -2688,15 +2688,15 @@ bool GamedayComponent::fav_choose_(int64_t now_epoch) {
   if (this->fav_shown_ < 0 || !this->fav_[this->fav_shown_].final_new)
     return {};
   const FavEntry &e = this->fav_[this->fav_shown_];
-  const bool over = ::espn::fav_final_over(e.final_epoch, true, now_epoch, this->prefs4_.release_seconds);
+  const bool old = now_epoch - e.final_epoch >= ::espn::kFinalWaitS;
   for (auto &o : this->fav_) {
     if (o.team->league != e.team->league || o.game.event_id != e.game.event_id)
       continue;
     o.final_new = false;
-    if (!over)
+    if (!old)
       o.final_epoch = now_epoch;
   }
-  if (over)
+  if (old)
     return {};
   this->prev_ = this->game_;
   this->prev_.state = GameState::IN;
@@ -2733,8 +2733,9 @@ void GamedayComponent::start_fav_job_(uint32_t now) {
   for (auto &e : this->fav_) {
     if (this->fav_released_(e, now, tnow))
       e.stale = true;  // released: the team endpoint now points at the next game
-    // It waited too long for a turn: an old final, with no win to celebrate.
-    if (e.final_new && ::espn::fav_final_over(e.final_epoch, true, tnow, this->prefs4_.release_seconds))
+    // It waited too long for a turn: an old final, with no win to celebrate
+    // and only what is left of its own After the final.
+    if (e.final_new && tnow - e.final_epoch >= ::espn::kFinalWaitS)
       e.final_new = false;
   }
   // The playlist's own teams first, so its cards come up before the rest.
