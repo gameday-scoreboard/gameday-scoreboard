@@ -524,6 +524,71 @@ static void test_line_words() {
   CHECK(draw(hit).mostly(0, 0, 0, 27, 15) > 200);
 }
 
+// `word` stands somewhere on the screen with every pixel of it lit in one color
+// and none of that color between its letters, in one of the boards' fonts.
+static bool reads_whole(const Screen &a, const char *word, uint32_t rgb) {
+  Screen ink(1, 1);
+  GamesCanvas one = ink.canvas();
+  one.put(0, 0, rgb);
+  const uint16_t lit = ink.at(0, 0);
+  for (GamesFont f : {GamesFont::F8, GamesFont::F12, GamesFont::F16}) {
+    const int w = games_text_w(word, f, GAMES_BOLD), h = f == GamesFont::F8 ? 8 : f == GamesFont::F12 ? 12 : 16;
+    Screen m(w + 2, h);
+    GamesCanvas c = m.canvas();
+    c.fill(0, 0, c.w, c.h, 0);
+    games_text(c, c.w / 2, 0, word, rgb, f, GAMES_BOLD);
+    for (int oy = 0; oy + m.h <= a.h; oy++)
+      for (int ox = -1; ox + m.w <= a.w + 1; ox++) {  // its empty columns may be off the screen
+        bool same = true;
+        for (int y = 0; y < m.h && same; y++)
+          for (int x = 0; x < m.w && same; x++)
+            same = (m.at(x, y) == lit) == (a.at(ox + x, oy + y) == lit);
+        if (same)
+          return true;
+      }
+  }
+  return false;
+}
+
+// A two-point score's word has room in every place of every look, for either
+// side. A longer one wouldn't: the narrow rows are 48 wide.
+static void test_two_point_fits() {
+  std::vector<uint8_t> logo(64 * 64 * 3, 0x40);
+  int narrow = 0;
+  for (const Size &z : kSizes)
+    for (int look = 0; look < 3; look++)
+      for (int n = 2; n <= 4; n++)
+        for (int place = 0; place < n; place++)
+          for (int side = 0; side < 2; side++) {
+            const auto draw = [&](const char *word) {
+              Spot s[kTilesMax];
+              for (int i = 0; i < (int) kTilesMax; i++) {
+                s[i] = spot(i + 1, 0xC00000, 0x0000C0);
+                s[i].side[0].pic = s[i].side[1].pic = SpotPic{logo.data(), 64, 64};
+              }
+              s[place].side[side].score = 108;
+              s[place].hit = (int8_t) side, s[place].word = word, s[place].hit_ms = 1000;
+              GamesIn in;
+              in.spot = s;
+              in.n = (uint8_t) n;
+              Screen scr(z.w, z.h);
+              GamesCanvas c = scr.canvas();
+              kLooks[look](c, in);
+              return scr;
+            };
+            const char *word = spot_score_word(Sport::FOOTBALL, 2);
+            const Screen a = draw(word);
+            const bool ok = reads_whole(a, word, kGamesWhite) || reads_whole(a, word, kGamesGold);
+            CHECK(ok);
+            if (!ok)
+              printf("  look %d, %dx%d, %d games, place %d, side %d\n", look, z.w, z.h, n, place, side);
+            const char *more = "2-POINT TRY";
+            const Screen b = draw(more);
+            narrow += reads_whole(b, more, kGamesWhite) || reads_whole(b, more, kGamesGold) ? 0 : 1;
+          }
+  CHECK(narrow > 0);  // a word that is cut off is seen
+}
+
 int main() {
   test_every_board();
   test_bold_digits();
@@ -533,6 +598,7 @@ int main() {
   test_lines();
   test_line_words();
   test_two_games();
+  test_two_point_fits();
   test_even_places();
   test_grounds();
   test_colors();
