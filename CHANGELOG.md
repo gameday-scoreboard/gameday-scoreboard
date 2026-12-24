@@ -107,6 +107,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 🖼️ On a 256x64 or 128x128 screen your picture takes the whole screen, on black, where it showed as a band in the middle with the scoreboard still around it
 - 🎉 On a 128x128 screen a celebration fills the whole screen, with confetti top to bottom and bigger words, where it played in the top half and the card's bottom rows showed under the confetti
 - 📡 A panel still joined to Wi-Fi that carries nothing, like a mesh point that lost its link to the router, leaves the network and joins it again by itself after half an hour, where it could stay on **Can't reach ESPN** until it was unplugged
+- 🔐 The panel now knows the newest certificates behind ESPN's scores and logos, the forecast and its own updates. Without them, any of these could one day stop, and once updates stop, no update can fix the rest
 - 🏁 **F1**: a lapped car no longer shows one lap too many just after the leader starts a new lap, so a **+2L** never sits above a **+1L**
 - 🥊 **UFC**: a round ESPN still calls over while it's being fought shows live with its clock running, where the board showed **END R2** for the whole round
 - 🥊 **UFC**: the round clock keeps counting down while ESPN repeats the same time, where it jumped back up and counted the same seconds again, about 7 times a round
