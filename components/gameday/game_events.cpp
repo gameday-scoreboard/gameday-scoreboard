@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
-
-// The game events Home Assistant gets and the owner's webhook, in a file of
-// their own so gameday.cpp is smaller to read and change.
-
 #include "gameday.h"
 
 #include "esphome/components/network/util.h"
@@ -32,8 +28,6 @@ namespace esphome {
 namespace gameday {
 
 static const char *const TAG = "gameday";
-
-using ::espn::League;
 
 // ---- Game events (ha_events.h) and the webhook (hook.h) --------------------
 
