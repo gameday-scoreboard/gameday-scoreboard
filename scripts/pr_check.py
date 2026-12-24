@@ -31,6 +31,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import changelog_check  # noqa: E402
 import docs_coverage  # noqa: E402
+import memory_lint  # noqa: E402
 import not_tested_check  # noqa: E402
 import showing_check  # noqa: E402
 
@@ -269,6 +270,20 @@ def not_tested(pr):
     raise Bad(*(f"Not an answer yet: {n.strip()}" for n in near), nt.ERROR)
 
 
+def memory(pr):
+    pr.into_dev()
+    ml = memory_lint
+
+    def sources(ref):
+        return pr.read([p for p in pr.files(*ml.FOLDERS, ref=ref) if p.endswith(ml.SUFFIXES)], ref=ref)
+
+    problems = ml.problems(sources(pr.tree), sources(pr.base))
+    if problems:
+        raise Bad(*problems, "AGENTS.md, Memory in C++, has the rules. A line that needs one of these says why in a "
+                  "comment at its end or above it: '// memory-ok: <why>'.")
+    return "None of the patterns AGENTS.md rules out, and no more sscanf than before."
+
+
 RULES = {
     "branch-name": ("Branch names say what the change is", branch_name),
     "promotion": ("PRs into beta come from dev, PRs into main from beta", promotion),
@@ -279,6 +294,7 @@ RULES = {
     "docs": ("Docs updated with the firmware", docs),
     "changelog": ("Changelog ready to release", changelog),
     "not-tested": ("Says what wasn't tested", not_tested),
+    "memory": ("Memory rules for C++", memory),
 }
 
 
@@ -421,6 +437,13 @@ def selftest():
         ("Showing option", {"firmware/pages/f1.yaml": page.replace("Clock", "F1")}, none, {}, ["showing"]),
         ("Showing option, OK'd", {"firmware/pages/f1.yaml": page.replace("Clock", "F1")}, none,
          {"labels": ["showing-ok"]}, []),
+        ("a map", {"components/gameday/a.cpp": "std::map<int, int> a;\n"}, none, {}, ["memory"]),
+        ("a map in a page's lambda", {"firmware/pages/clock.yaml": page + "# x\n- lambda: 'std::map<int, int> a;'\n"},
+         none, {}, ["memory"]),
+        ("a map, with its reason", {"components/gameday/a.cpp": "std::map<int, int> a;  // memory-ok: a test\n"},
+         none, {}, []),
+        ("one more sscanf", {"components/gameday/a.cpp": 'int a = sscanf(s, "%d", &n);\n'}, none, {}, ["memory"]),
+        ("a map in a test", {"tests/a.cpp": "std::map<int, int> a;\n"}, ok, {}, []),
         ("conflict", {"base.txt": "branch\n"}, "", {}, ["conflict"]),
         ("dev into beta", fw, "", {"base_name": "beta", "head_name": "dev"}, []),
         ("feature into beta", fw, "", {"base_name": "beta"}, ["promotion"]),

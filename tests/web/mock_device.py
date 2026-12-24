@@ -159,6 +159,10 @@ LEAGUE_SPORT = {row["key"]: row["sport"].lower() for row in leagues()}
 # leagues.h leaderboard_sport(): golf ranks a field, so its tours have no Live games.
 LEADERBOARD_SPORTS = ("golf",)
 GAME_LEAGUES = [lg for lg in LEAGUES if LEAGUE_SPORT[lg] not in LEADERBOARD_SPORTS]
+# set_request.h kNoTeamLeagues: what a panel with nothing picked scans.
+NO_TEAM_LEAGUES = [lg.lower() for lg in re.findall(r"League::(\w+)", re.search(
+    r"kNoTeamLeagues\[\] = \{(.*?)\};",
+    (REPO / "components/gameday/set_request.h").read_text(encoding="utf-8"), re.S).group(1)) if lg.lower() in LEAGUES]
 # The state's lbleagues: each leaderboard league with its name (leaderboards.h leaderboard_name).
 LB_NAMES = {"pga": "PGA Tour", "lpga": "LPGA", "eur": "DP World Tour"}
 LB_LEAGUES = [{"key": lg, "name": LB_NAMES.get(lg, lg.upper()), "sport": LEAGUE_SPORT[lg]}
@@ -944,10 +948,10 @@ def counts(t):
 
 
 def live_auto_leagues():
-    """live_leagues() with a mask of 0: the favorites' leagues, every league
-    with none (as no_team_leagues())."""
+    """live_leagues() with a mask of 0: the favorites' leagues,
+    no_team_leagues() with none."""
     used = {t["l"] for t in STATE["favs"] if counts(t)}
-    return [lg for lg in GAME_LEAGUES if lg in used] or list(GAME_LEAGUES)
+    return [lg for lg in GAME_LEAGUES if lg in used] or list(NO_TEAM_LEAGUES)
 
 
 def no_team_default():
@@ -968,8 +972,8 @@ def tourney_keys():
 
 
 def state_doc():
-    """rebuild_state_() works the leagues out each time: every league with no
-    favorite picked (no_team_leagues()), else the auto leagues from the favorites.
+    """rebuild_state_() works the leagues out each time: no_team_leagues() with
+    no favorite picked, else the auto leagues from the favorites.
     The sport rows come from the favorites too."""
     if "sport" in STATE:
         STATE["sports"] = sport_rows()
@@ -979,7 +983,7 @@ def state_doc():
     if STATE.get("tourney") and STATE["tourney"] not in tourney_keys():
         STATE["tourney"] = ""
     if no_team_default():
-        STATE["live"] = list(GAME_LEAGUES)
+        STATE["live"] = list(NO_TEAM_LEAGUES)
     elif STATE.get("live_auto"):
         STATE["live"] = live_auto_leagues()
     else:
@@ -1970,7 +1974,7 @@ def settings_doc():
                     e["lg"] = list(pl["lg"])
                 out["lists"].append(e)
         elif k == "live":
-            # Live games' own list, not the state's (every league with no favorite picked).
+            # Live games' own list, not the state's (no_team_leagues() with no favorite picked).
             out["live"] = list(LIVE_LIST[0])
         elif k == "tz":
             out["tz"] = s["tz_name"]

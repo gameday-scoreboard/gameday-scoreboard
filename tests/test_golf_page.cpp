@@ -2666,7 +2666,7 @@ static void test_cut_line() {
     GolfFilmCue one = q;
     for (int i = 0; i < ::espn::golf::kCutRows; i++)
       if (i != 2) {
-        one.cut_name[i][0] = ' ';
+        one.cut_name[i][0] = '\0';
         one.cut_total[i] = ::espn::golf::kNoTotal;
       }
     for (int w : {128, 64}) {
