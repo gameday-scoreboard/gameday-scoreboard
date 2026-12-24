@@ -65,7 +65,7 @@ The first tab in the team chooser, **On now**, lists today's games across the le
 
 Your browser reads this list from ESPN, so the tab needs your phone or computer to be online, not only the panel.
 
-Search on **On now** finds a team that isn't playing today. Today's games that match come first, then the other teams that match under a **Teams** heading, with their league, and a tap adds one.
+On the device page, search on **On now** finds a team that isn't playing today. Today's games that match come first, then the other teams that match under a **Teams** heading, with their league, and a tap adds one.
 
 On the device page, each league tab starts with that league's games today, the same way **On now** shows them, with all of its teams under them. **Final** and **Postponed or canceled** start folded; tap the heading to open one. A league with no games today shows just its teams.
 

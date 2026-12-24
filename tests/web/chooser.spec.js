@@ -24,6 +24,17 @@ const DAL = { l: "nfl", id: 6, abbr: "DAL", name: "Dallas Cowboys" };
 const TEX = { l: "ncaa", id: 251, abbr: "TEX", name: "Texas Longhorns" };
 const reset = (request, state, fail) => request.post("/_reset", { data: { state, fail } });
 const push = (request) => request.post("/_push?name=Game%20Status");
+// The panel's next board update, and the page redrawn from the read it asks for.
+// That read's data count is the sign: the page writes it in the same pass as its
+// lists. Each call in a test needs its own count.
+const redraw = async (page, request, reads) => {
+  await page.route("**/gameday/state*", async (route) => {
+    const doc = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...doc, espn_kb: 500, espn_reads: reads } });
+  });
+  await push(request);
+  await expect(page.locator("#espnData")).toHaveText(`500 KB in ${reads} reads`);
+};
 const sets = async (request) => (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/set").map((p) => p.q);
 const expectSet = (request, q) => expect.poll(() => sets(request)).toContainEqual(q);
 // {key, tab, name, sport, games, college} of every league in the build.
@@ -246,6 +257,13 @@ test("with teams picked the chooser still moves to On now when a game is live, u
   let release;
   const held = new Promise((r) => { release = r; });
   await liveNow(page);
+  await page.route("https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard*", (route) => {
+    const side = (homeAway, id, abbr, name) => ({ homeAway, team: { id, abbreviation: abbr, shortDisplayName: name } });
+    return route.fulfill({ json: { events: [{
+      id: "401802001", date: "2026-10-11T23:00Z", status: { type: { state: "pre", shortDetail: "7:00 PM" } },
+      competitions: [{ competitors: [side("home", "9", "DAL", "Stars"), side("away", "4", "CHI", "Blackhawks")] }],
+    }] } });
+  });
   await page.route("https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard*", async (route) => {
     await held;
     await route.fulfill({ json: { events: [] } });
@@ -253,11 +271,18 @@ test("with teams picked the chooser still moves to On now when a game is live, u
   await reset(request, { favs: [DAL, {}, {}, {}] });
   await openChooser(page);
   await expect(page.locator(".tabs button.on")).toHaveText("NFL");
+  const tiles = page.locator("#tiles");
   await tabOf(page, "more").click();
+  await openRow(tiles, "Hockey");
+  await sportRow(tiles, "Hockey").getByRole("button", { name: "NHL", exact: true }).click();
+  await expect(tiles.locator(".tile").first()).toBeVisible();
+  await expect(tiles.locator(".game")).toHaveCount(0);
   release();
-  await expect(page.locator("#tiles .xrow").first()).toBeVisible();
-  await page.waitForTimeout(300);
-  await expect(page.locator(".tabs button.on")).toHaveText("More leagues");
+  // The NHL tab asked for the games after the chooser did, so it hears second:
+  // with its game up, the chooser has had its chance to move to On now.
+  await expect(tiles.locator(".game")).toHaveCount(1);
+  await expect(page.locator(".tabs button.on")).toHaveText("NHL");
+  await expect(tiles.locator(".game")).toContainText("Blackhawks");
   // Read by now, so the next one opens on it.
   await page.locator("#close").click();
   await page.locator("#favAdd").click();
@@ -475,8 +500,7 @@ test("the chooser and Live games by keyboard: arrows over the tabs on show, focu
   const nfl = page.getByRole("group", { name: "Football" }).getByRole("button", { name: "NFL", exact: true });
   await expect(nfl).toBeFocused();
   // A state read redraws the page and leaves the list and its focus alone.
-  await push(request);
-  await page.waitForTimeout(500);
+  await redraw(page, request, 101);
   await expect(nfl).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(tabs.getByRole("tab", { name: "NFL" })).toBeFocused();
@@ -505,8 +529,7 @@ test("the chooser and Live games by keyboard: arrows over the tabs on show, focu
   const nhl = page.getByRole("group", { name: "Hockey" }).getByRole("button", { name: "NHL", exact: true });
   await nhl.press("Enter");
   await expectSet(request, { live: "mlb,nhl" });
-  await push(request);
-  await page.waitForTimeout(500);
+  await redraw(page, request, 102);
   await expect(nhl).toBeFocused();
   await expect(nhl).toHaveAttribute("aria-pressed", "true");
 });
