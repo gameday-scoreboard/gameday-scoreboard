@@ -22,7 +22,6 @@
 #include "remote_mac.h"
 #include "../components/panel_layout/panel_shape.h"
 #include "set_request.h"
-#include "sport_rows.h"
 #include "walk.h"
 
 using namespace espn;
@@ -1677,8 +1676,7 @@ void test_playlists() {
              !sport_row_has(0xff, kSportCount + 1),
          "rows by number");
   for (int s = 0; s < kSportCount; s++)
-    SCHECK(std::string(sport_row_name(s + 1)).size() <= kListNameMax, "%s is longer than a playlist name",
-           sport_row_name(s + 1));
+    SCHECK(std::string(kSportRowNames[s]).size() <= kListNameMax, "%s is longer than a playlist name", kSportRowNames[s]);
 }
 
 // A playlist's color and icon (playlists.h): their tokens in the lists=

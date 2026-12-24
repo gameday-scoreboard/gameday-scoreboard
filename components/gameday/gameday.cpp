@@ -26,7 +26,6 @@
 #include "panel_text.h"
 #include "racing_big.h"
 #include "reply_end.h"
-#include "sport_rows.h"
 #include "timezones.h"
 #include "timezones_parsed.h"
 
@@ -1156,7 +1155,7 @@ void GamedayComponent::schedule_tick_() {
     } else {
       ESP_LOGI(TAG, "Schedule: over, back to %s",
                back.tourney != 0 ? ::espn::kTourneys[back.tourney - 1].name
-               : back.sport != 0 ? ::espn::sport_row_name(back.sport)
+               : back.sport != 0 ? ::espn::kSportRowNames[back.sport - 1]
                : back.list == 0  ? "every favorite"
                                  : this->list_name_(back.list).c_str());
       this->play_list_(back.list, back.sport, false, back.tourney, t.owner_pick);
@@ -1287,14 +1286,14 @@ void GamedayComponent::play_list_(uint8_t n, uint8_t row, bool announce, uint8_t
     this->sync_prefs_();
     ESP_LOGI(TAG, "Playlist: %s",
              ti != nullptr ? ti->name
-             : row != 0    ? ::espn::sport_row_name(row)
+             : row != 0    ? ::espn::kSportRowNames[row - 1]
              : n == 0      ? "every favorite"
                            : this->list_name_(n).c_str());
   }
   this->publish_playlist_select_();
   if (announce)  // in the playlist's color and icon, if it has them
     this->say(ti != nullptr ? std::string(ti->name)
-              : row != 0    ? ::espn::sport_row_name(row)
+              : row != 0    ? ::espn::kSportRowNames[row - 1]
               : n == 0      ? "All favorites"
                             : this->list_name_(n),
               3, this->list_mark_(n));
@@ -1339,7 +1338,7 @@ void GamedayComponent::save_playing_(uint8_t n, uint8_t row, uint8_t tourney) {
   this->sync_prefs_();
   ESP_LOGI(TAG, "Playlist: %s",
            tourney != 0 ? ::espn::kTourneys[tourney - 1].name
-           : row != 0   ? ::espn::sport_row_name(row)
+           : row != 0   ? ::espn::kSportRowNames[row - 1]
            : n == 0     ? "every favorite"
                         : this->list_name_(n).c_str());
   this->publish_playlist_select_();
@@ -1416,7 +1415,7 @@ void GamedayComponent::select_playlist(const std::string &option) {
   }
   uint8_t rows = this->sport_rows_();
   for (uint8_t row = 1; row <= ::espn::kSportCount; row++)
-    if (::espn::sport_row_has(rows, row) && option == ::espn::sport_row_name(row)) {
+    if (::espn::sport_row_has(rows, row) && option == ::espn::kSportRowNames[row - 1]) {
       this->set_sport_row_(row, false);
       return;
     }
@@ -1453,7 +1452,7 @@ void GamedayComponent::publish_playlist_select_() {
     if (::espn::sport_row_has(rows, row)) {
       if (row == playing)
         current = this->playlist_options_.size();
-      this->playlist_options_.push_back(::espn::sport_row_name(row));
+      this->playlist_options_.push_back(::espn::kSportRowNames[row - 1]);
     }
   // The tournament rows on offer now (tourney.h), after the sport rows.
   const uint8_t trows = this->tourney_rows_();
@@ -2269,7 +2268,7 @@ void GamedayComponent::remote_number(uint8_t n) {
         return;
       break;
     case ::espn::RemoteKind::SPORT:
-      ESP_LOGI(TAG, "Remote button %u: %s", (unsigned) n, ::espn::sport_row_name(a.sport_row));
+      ESP_LOGI(TAG, "Remote button %u: %s", (unsigned) n, ::espn::kSportRowNames[a.sport_row - 1]);
       this->set_sport_row_(a.sport_row, true);
       break;
     case ::espn::RemoteKind::LIST:

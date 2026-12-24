@@ -22,12 +22,12 @@
 #include "lacrosse.h"
 #include "line_score.h"
 #include "offseason.h"
+#include "playlists.h"
 #include "recap.h"
 #include "row_text.h"
 #include "score_log.h"
 #include "season.h"
 #include "set_request.h"
-#include "sport_rows.h"
 #include "team_up.h"
 #include "tv_delay.h"
 
@@ -65,8 +65,8 @@ static void test_off() {
   CHECK(sport_row_from_key("lacrosse") == (SPORT_LACROSSE() ? 8 : 0));
   CHECK(is_lacrosse(Sport::LACROSSE) == (bool) SPORT_LACROSSE());
   CHECK(!is_lacrosse(Sport::HOCKEY));
-  CHECK_EQ(std::string(sport_row_name(1)), std::string("All football"));
-  CHECK_EQ(std::string(sport_row_name(7)), std::string("All golf"));
+  CHECK_EQ(std::string(kSportRowNames[0]), std::string("All football"));
+  CHECK_EQ(std::string(kSportRowNames[6]), std::string("All golf"));
 }
 
 #if SPORT_LACROSSE()
@@ -122,7 +122,13 @@ static std::string row(const GameSnapshot &g, int form = 0) {
 static void test_sport() {
   CHECK_EQ((int) Sport::LACROSSE, 7);
   CHECK_EQ(std::string(kSportKeys[7]), std::string("lacrosse"));
-  CHECK_EQ(std::string(sport_row_name(8)), std::string("All lacrosse"));
+  CHECK_EQ(std::string(kSportRowNames[7]), std::string("All lacrosse"));
+  // Home Assistant's select, which compares a playlist's name with every row's.
+  CHECK(list_is_option("Sundays", "Sundays") && !list_is_option("Sundays", "Hoops"));
+  const uint8_t row = 1u << (uint8_t) Sport::LACROSSE;
+  CHECK_EQ(list_option_name("All lacrosse", row, 0), std::string("All lacrosse playlist"));
+  CHECK_EQ(list_option_name("All lacrosse", 0, 0), std::string("All lacrosse"));
+  CHECK(list_is_option("All lacrosse", "All lacrosse playlist"));
   CHECK_EQ(std::string(ha_sport(Sport::LACROSSE)), std::string("lacrosse"));
   CHECK_EQ(std::string(remote_sport_key(7)), std::string("lacrosse"));
   CHECK(leaders_stage(GameSnapshot()) == LeadersStage::NONE);
