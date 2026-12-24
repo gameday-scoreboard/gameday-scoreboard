@@ -24,6 +24,8 @@ TEST_PROGRAMS += build/test_game_tiles build/test_games_view build/test_games_bo
 TEST_PROGRAMS += build/test_storage
 # Team up's rules (team_up.h).
 TEST_PROGRAMS += build/test_team_up
+# Sync with my TV (tv_delay.h).
+TEST_PROGRAMS += build/test_tv_delay
 # saved_networks.cpp against ESPHome 2026.12's station list, sized as
 # components/saved_networks/__init__.py asks.
 TEST_PROGRAMS += build/test_saved_networks_slots
@@ -35,6 +37,8 @@ TEST_PROGRAMS += build/test_league_gap
 TEST_PROGRAMS += build/test_panels_near
 # The addresses the panel answers to (site_guard.h).
 TEST_PROGRAMS += build/test_site_guard
+# The end of a reply on a kept ESPN connection (reply_end.h).
+TEST_PROGRAMS += build/test_reply_end
 # The weather now from airport weather stations (weather_station.h).
 TEST_PROGRAMS += build/test_weather_station
 
@@ -90,8 +94,10 @@ all: $(TEST_PROGRAMS)
 	./build/test_frame_rows
 	./build/test_board_text
 	./build/test_team_up
+	./build/test_tv_delay
 	./build/test_frame_guard
 	./build/test_read_pace
+	./build/test_reply_end
 	./build/test_screen_answer
 	./build/test_panels_near
 	./build/test_site_guard
@@ -263,6 +269,11 @@ build/test_team_up: test_team_up.cpp $(PARSER_OBJS) $(wildcard ../components/gam
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_team_up.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
+# Sync with my TV: the board's game held back (tv_delay.h).
+build/test_tv_delay: test_tv_delay.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_tv_delay.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
 # The UFC page (ufc.h, ufc_page.h) on scoreboards recorded on fight night
 # and before a card, and the bout board's frames at both widths.
 # --frames DIR saves each frame as a picture.
@@ -422,6 +433,11 @@ build/test_frame_guard: test_frame_guard.cpp ../components/gameday/frame_guard.h
 build/test_read_pace: test_read_pace.cpp ../components/gameday/read_pace.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_read_pace.cpp -o $@ $(LDFLAGS)
+
+# On the stand-in HTTP client in reply_stubs/.
+build/test_reply_end: test_reply_end.cpp ../components/gameday/reply_end.h $(wildcard reply_stubs/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -Ireply_stubs test_reply_end.cpp -o $@ $(LDFLAGS)
 
 # What the live screen answers in place of a picture: dark or Effects (screen_answer.h).
 build/test_screen_answer: test_screen_answer.cpp ../components/gameday/screen_answer.h
