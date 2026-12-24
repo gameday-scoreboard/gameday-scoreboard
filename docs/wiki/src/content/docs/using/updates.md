@@ -54,6 +54,8 @@ A release that fixes something broken, like scores that stopped after an ESPN ch
 
 ## Installing an update
 
+Is the panel in Home Assistant? Update Home Assistant to 2026.9 or newer before you install anything newer than v2026.12.1 on the panel. An older one removes the panel's entities and adds them again, and helpers you built on them delete themselves. See [Update Home Assistant before the panel](/using/home-assistant/#update-home-assistant-before-the-panel).
+
 1. Open the device page and tap **Install** next to **Firmware** on the Device tab.
 2. Confirm. The panel downloads the update and restarts.
 

@@ -24,6 +24,7 @@
 #include "logo_lru.h"
 #include "panel_text.h"
 #include "racing_big.h"
+#include "reply_end.h"
 #include "timezones.h"
 #include "timezones_parsed.h"
 
@@ -356,10 +357,8 @@ class EspnConn::Reply : public http_request::HttpContainer {
         break;
       drained += (size_t) n;
     }
-    if (!this->is_read_complete() || !esp_http_client_is_persistent_connection(this->client_)) {
-      esp_http_client_close(this->client_);
+    if (!::espn::end_reply(this->client_, this->is_read_complete()))
       *this->live_ = false;
-    }
     this->client_ = nullptr;
   }
   void add_header(std::string name, const char *value) { this->response_headers_.push_back({std::move(name), value}); }
@@ -787,6 +786,7 @@ void GamedayComponent::setup() {
   this->load_ufc_();
   this->load_sport_();
   this->load_team_();
+  this->load_tv_();
   this->pref_boot_ = global_preferences->make_preference<PrefsBoot>(fnv1_hash("gameday_prefs_boot_v1"));
   if (!this->pref_boot_.load(&this->prefs_boot_) || this->prefs_boot_.addr > 1)
     this->prefs_boot_ = PrefsBoot{};
@@ -2544,7 +2544,7 @@ void GamedayComponent::rebuild_favorites_(bool keep_cards) {
   r.lockon_s = (int64_t) this->prefs4_.lockon_minutes * 60;
   r.release_s = this->prefs4_.release_seconds;
   r.alternate = this->prefs4_.collide == 1;
-  r.rotate_s = this->rotate_s();
+  r.rotate_s = this->turn_s_();
   r.dwell_s = ::espn::kCountdownTurnS;
   r.countdown_s = ::espn::kCountdownTurnS;
   ::espn::ListOpt opt = this->list_opt_(this->prefs9_.active);
@@ -2854,6 +2854,10 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
   }
   FavEntry &e = this->fav_[j.fav_index];
   int64_t tnow = (int64_t) this->time_->timestamp_now();
+  // The favorites changed while this read ran: pick first, so the game that
+  // waits for the TV is the board's again and this read of it waits too.
+  if (this->tv_delay() != 0 && this->tv_between_picks_())
+    this->fav_choose_(tnow);
   bool shown = j.fav_index == this->fav_shown_;
   bool board = shown || this->fav_shown_ < 0;
   // A cup read that did not poll the game leaves the poll timer alone.
@@ -2940,21 +2944,42 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     return;
   }
   e.gone = false;
-  // The job's snapshot is spent once it is on the entry, so it takes the old
+  if (shown && this->tv_.hold.read(this->game_, j.game, now, j.need_schedule, j.lookahead)) {
+    // The board's game waits out the owner's delay (tv_tick_). The read
+    // itself is good now.
+    if (fx.mark_good)
+      this->tv_read_good_();
+    else if (fx.clear_backoff)
+      this->clear_backoff_();
+  } else {
+    this->take_fav_read_(j.fav_index, j.game, j.need_schedule, j.lookahead, fx);
+  }
+  this->schedule_next_(0);
+}
+
+// A read of a favorite's game, onto its entry and, when it is the one up, the
+// board. From apply_fav_job_, or once its delay is over from tv_tick_.
+void GamedayComponent::take_fav_read_(int index, GameSnapshot &g, bool team_read, int lookahead,
+                                      const ::espn::FavPollEffect &fx) {
+  FavEntry &e = this->fav_[index];
+  const uint32_t now = millis();
+  const int64_t tnow = (int64_t) this->time_->timestamp_now();
+  const bool shown = index == this->fav_shown_;
+  // The read's snapshot is spent once it is on the entry, so it takes the old
   // one for the comparisons below instead of a 1.2 KB copy on the stack.
-  std::swap(e.game, j.game);
-  const GameSnapshot &old = j.game;
+  std::swap(e.game, g);
+  const GameSnapshot &old = g;
   this->goal_holds_.update(e.game);
   this->stories_.read(e.game, millis());
   // A refresh that came back with the same final backs off instead of
   // retrying every minute: six hours when the look-ahead found no game in the
   // coming days, 15 minutes when a read failed or the league does not look
   // ahead (soccer favorites). Football keeps its old behavior.
-  if (j.need_schedule && old.valid && old.event_id == e.game.event_id && e.game.state == GameState::POST &&
+  if (team_read && old.valid && old.event_id == e.game.event_id && e.game.state == GameState::POST &&
       ::espn::league_sport(e.team->league) != ::espn::Sport::FOOTBALL) {
     e.stuck_event = e.game.event_id;
     e.stuck_ms = now == 0 ? 1 : now;
-    e.stuck_for_ms = j.lookahead == 2 ? SCHEDULE_INTERVAL : 15 * MINUTE;
+    e.stuck_for_ms = lookahead == 2 ? SCHEDULE_INTERVAL : 15 * MINUTE;
   }
   if (!old.valid || old.event_id != e.game.event_id)
     e.final_epoch = 0;
@@ -2966,9 +2991,13 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     this->mark_good_poll_();
   else if (fx.clear_backoff)
     this->clear_backoff_();
-  // Two favorites playing each other: this read is the other one's too.
+  // Two favorites playing each other: this read is the other one's too. Not
+  // the board's while the owner's delay is on: that one gets its own reads
+  // when they are due (tv_tick_).
+  const FavEntry *held = shown || this->fav_shown_ < 0 || this->tv_delay() == 0 ? &e : &this->fav_[this->fav_shown_];
   for (auto &o : this->fav_) {
-    if (&o == &e || o.team->league != e.team->league || !o.game.valid || o.game.event_id != e.game.event_id)
+    if (&o == &e || &o == held || o.team->league != e.team->league || !o.game.valid ||
+        o.game.event_id != e.game.event_id)
       continue;
     if (e.game.state == GameState::POST && o.game.state != GameState::POST)
       o.final_epoch = tnow;
@@ -2979,14 +3008,15 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
   std::string banner =
       shown || !this->score_banner() ? "" : ::espn::fav_score_banner(old, e.game, this->fav_rival_(e));
   bool switched = this->fav_choose_(tnow);
-  if (switched && j.fav_index == this->fav_shown_) {
+  if (switched && index == this->fav_shown_) {
     // This read's game just took the board (Jump to the action): it was the
     // board's poll, so the board is fresh and its next poll waits the interval.
     this->mark_good_poll_();
     this->fav_poll_ms_ = now == 0 ? 1 : now;
+    this->tv_.hold.start(this->game_);
   }
   // Not when that game just took the board, or is the one on it already.
-  if (!banner.empty() && j.fav_index != this->fav_shown_ && e.game.event_id != this->game_.event_id) {
+  if (!banner.empty() && index != this->fav_shown_ && e.game.event_id != this->game_.event_id) {
     this->fav_banner_text_ = banner;
     this->fav_banner_color_ =
         ::espn::parse_color(e.game.team_score > old.team_score ? e.game.team_color : e.game.opp_color);
@@ -3013,7 +3043,6 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
   }
   if (this->fav_shown_ >= 0 && this->game_.valid)
     this->mark_board_ready_();
-  this->schedule_next_(0);
 }
 
 // Worker task: only the job's own copy, set by the job's starter on the main
@@ -3166,6 +3195,7 @@ void GamedayComponent::loop() {
   this->games_frame_();
   this->wxp_tick_();
   this->team_tick_();
+  this->tv_tick_();  // before the demo's early return: its game drops what waits
   // The game events' clock-driven part (the reminder before the start), and
   // the webhook's posts. Before the demo's early return too.
   if (millis() - this->ha_tick_ms_ >= 15000) {
@@ -3173,6 +3203,7 @@ void GamedayComponent::loop() {
     this->ha_track_();
   }
   this->hook_tick_();
+  this->ticker_cover_();
 #ifdef GAMEDAY_DEMO
   // While the scripted game plays, nothing new is fetched. A fetch already
   // running still finishes below, and is discarded as belonging to before.
@@ -3453,9 +3484,10 @@ void GamedayComponent::loop() {
   // lookup and first forecast don't wait for the gap (wx_read_may_start):
   // during a live game none comes, and setup needs the place and its weather.
   // Flights up with the weather picked for an empty sky reads it the way the
-  // Weather page does, or a picked page's forecast runs out of date.
+  // Weather page does, or a picked page's forecast runs out of date; it also
+  // reads it until it has the town's height, which one reply gives.
   const bool wx_new = this->wx_new_town_due_();
-  const bool fl_wx = this->fl_on_ && this->fl_.empty == 1;
+  const bool fl_wx = this->fl_wants_wx_();
   if ((!paused || wx_new || this->wxp_on_ || fl_wx) && network::is_connected() &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
     const bool gap = paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()));
@@ -5812,7 +5844,7 @@ bool GamedayComponent::fetch_game_(const ::espn::Team *team, const Schedule &sch
 
 uint32_t GamedayComponent::interval_for_phase_() const {
   uint32_t ms;
-  switch (this->game_.state) {
+  switch (this->tv_.hold.newest(this->game_.state)) {
     case GameState::IN:
       ms = IN_INTERVAL;
       break;
@@ -5854,7 +5886,7 @@ uint32_t GamedayComponent::interval_for_phase_() const {
 }
 
 uint32_t GamedayComponent::rotate_switch_ms_(bool held, bool on_fav) const {
-  uint32_t sw = (uint32_t) this->rotate_s() * 1000u;
+  uint32_t sw = (uint32_t) this->turn_s_() * 1000u;
   if (!::espn::rotate_on_timer(held, on_fav, this->best_game()))
     return sw;
   return sw - ::espn::rotate_lead_ms(this->live_started_ms_ + sw, this->rot_.list_ms, this->rotate_s(),
@@ -5964,6 +5996,9 @@ void GamedayComponent::start_job_() {
     j.fav_watch = this->fav_refs_();
     take_due = this->take_scan_at_ != 0 && (int64_t) this->time_->timestamp_now() >= this->take_scan_at_;
   }
+  // The final waiting out the owner's delay goes up first (tv_delay.h).
+  const bool final_waits = this->tv_.hold.final_waits(this->game_);
+  take_due = take_due && !final_waits;
   j.sport_lg = this->sport_list_();
   if (j.team == nullptr && !this->live_mode_()) {
     this->schedule_next_(SCHEDULE_INTERVAL);
@@ -6055,11 +6090,17 @@ void GamedayComponent::start_job_() {
         // A switch that will read every league starts early by the time the
         // last one took (rotate_lead_ms), so its board lands on time.
         uint32_t switch_ms = this->rotate_switch_ms_(held, on_fav);
-        bool early = switch_ms < (uint32_t) this->rotate_s() * 1000u;
+        bool early = switch_ms < (uint32_t) this->turn_s_() * 1000u;
         bool rotate = this->away_ms_ == 0 && this->live_started_ms_ != 0 &&
                       ::espn::rotate_due(now - this->live_started_ms_, switch_ms, held, on_fav,
                                          this->best_game(), brk, this->break_looked_);
         bool ended = this->game_.valid && this->game_.state != GameState::IN;
+        if (final_waits) {
+          // Its scan wouldn't find this game any more, and would take the
+          // board from it before the final and its celebration were up.
+          rotate = false;
+          this->live_started_ms_ = now == 0 ? 1 : now;
+        }
         // Switch every under a minute: move to another game the last scan
         // found and read only that one. Reading every league takes longer
         // than the switch (best_game.h rotate_list_fresh). Pick the best game
@@ -6820,6 +6861,19 @@ void GamedayComponent::apply_job_() {
       this->scan_live_sides_.push_back({g.away_id, g.league});
       this->scan_live_sides_.push_back({g.home_id, g.league});
     }
+    // The board's game ended since its last read, with the owner's TV delay
+    // on: its waiting scores and its final go up before the next game.
+    if (!part && !j.scan_cached && !j.scan_lost && !this->live_fallback_ &&
+        std::none_of(j.live.begin(), j.live.end(),
+                     [this](const ::espn::LiveGame &g) { return g.event_id == this->game_.event_id; }) &&
+        this->tv_.hold.stay_for_end(this->game_)) {
+      ESP_LOGI(TAG, "Not live any more: staying on %s %s for its final", this->game_.team_abbr.c_str(),
+               this->game_.opp_abbr.c_str());
+      this->live_fav_ = had_fav;
+      this->live_started_ms_ = ::espn::ms_stamp(now);
+      this->schedule_next_(0);
+      return;
+    }
     // Team up: without the games other panels have. After the lines above,
     // which are about the owner's games wherever they show.
     const bool extra = this->team_filter_(j.live, part);
@@ -7116,17 +7170,28 @@ void GamedayComponent::apply_job_() {
   }
   this->cache_unconfirmed_ = false;
   this->gone_event_.clear();
-  this->goal_holds_.update(j.game);
-  this->stories_.read(j.game, millis());
-  this->prev_ = this->game_;
-  this->game_ = j.game;
-  this->rotate_drop_back_();
-  this->celeb_hold_.read(this->prev_, this->game_, millis());
-  this->mark_good_poll_();
   if (this->upcoming_after_poll_) {
     this->upcoming_after_poll_ = false;
     this->upcoming_due_ = true;
   }
+  if (this->tv_.hold.read(this->game_, j.game, now))
+    this->tv_read_good_();  // the board gets it once the owner's delay is over (tv_tick_)
+  else
+    this->take_board_read_(j.game, true);
+  this->schedule_next_(this->upcoming_due_ ? 0 : this->interval_for_phase_());
+}
+
+// A read of the game My team, a cup or Live games follows, onto the board:
+// from apply_job_ (fresh), or once its delay is over from tv_tick_.
+void GamedayComponent::take_board_read_(GameSnapshot &g, bool fresh) {
+  this->goal_holds_.update(g);
+  this->stories_.read(g, millis());
+  this->prev_ = this->game_;
+  this->game_ = g;
+  this->rotate_drop_back_();
+  this->celeb_hold_.read(this->prev_, this->game_, millis());
+  if (fresh)
+    this->mark_good_poll_();
   ::espn::Splash splash =
       ::espn::decide_splash(this->prev_, this->game_, this->opponent_splashes(),
                             this->live_mode_() && !this->live_fallback_ && this->live_fav_ < 0);
@@ -7141,13 +7206,12 @@ void GamedayComponent::apply_job_() {
   }
   if (this->game_.state == GameState::POST) {
     if (this->post_since_ms_ == 0)
-      this->post_since_ms_ = now == 0 ? 1 : now;
+      this->post_since_ms_ = ::espn::ms_stamp(millis());
   } else {
     this->post_since_ms_ = 0;
   }
   this->emit_(splash);
   this->mark_board_ready_();
-  this->schedule_next_(this->upcoming_due_ ? 0 : this->interval_for_phase_());
 }
 
 // Worker: one cup's team read, then the pick across every read so far. The
@@ -7206,12 +7270,16 @@ void GamedayComponent::apply_cup_job_(uint32_t now) {
   } else if (j.polled && !j.game_ok) {
     this->count_miss_();
     this->emit_({});
+  } else if (j.polled && !moved && this->tv_.hold.read(this->game_, j.game, now)) {
+    this->tv_read_good_();  // the board gets it once the owner's delay is over (tv_tick_)
   } else if (j.polled) {
     if (moved)
       ::espn::reset_in_place(this->prev_);
     else
       this->prev_ = this->game_;
     this->game_ = j.game;
+    if (moved)
+      this->tv_.hold.start(this->game_);
     this->celeb_hold_.read(this->prev_, this->game_, millis());
     this->mark_good_poll_();
     if (this->game_.state == GameState::POST) {
@@ -7519,7 +7587,7 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
     f.status_text = "Favorites: add teams in the app or on the page | " + f.status_text;
     f.ha_status_text = "Favorites: add teams in the app or on the page | " + f.ha_status_text;
   }
-  if (this->misses_ >= 3 && !this->demo_playing_()) {
+  if (this->misses_ >= kMissesShown && !this->demo_playing_()) {
     f.row.notice = true;
     if (!this->ever_polled_good_()) {
       // Nothing has ever come back, so there is no age to quote. Saying "no
@@ -7578,7 +7646,7 @@ void GamedayComponent::splash_up_(uint32_t celeb_ms) {
 
 ::espn::CelebNowBlock GamedayComponent::celeb_now_block_now_() {
   return ::espn::celeb_now_block(this->celebrations(), this->screen_dark(), this->board_live_(),
-                                 this->showing_ == ::espn::Showing::BOARD);
+                                 this->board_page_up_());
 }
 
 // celebnow: the board as it is, with the team's score show over it. The
@@ -7984,10 +8052,9 @@ bool GamedayComponent::wx_wanted_() const {
   // live game (its bottom row has the score; the read is one small one each
   // half hour, and waits for a gap between ESPN's). A new town's first
   // forecast goes during a live game too (weather.h wx_live_holds).
-  // Flights reads it too while it is up with the weather picked for an empty sky.
-  const bool fl_wx = this->fl_on_ && this->fl_.empty == 1;
-  return (this->weather_on() || this->wxp_on_ || fl_wx || this->walk_home_up_()) && this->wx_place_known_() &&
-         this->clock_set_() && !this->demo_playing_() &&
+  // Flights reads it too (fl_wants_wx_).
+  return (this->weather_on() || this->wxp_on_ || this->fl_wants_wx_() || this->walk_home_up_()) &&
+         this->wx_place_known_() && this->clock_set_() && !this->demo_playing_() &&
          !::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0);
 }
 
@@ -8258,6 +8325,7 @@ void GamedayComponent::apply_wx_job_() {
   this->wx_forecast_ = j.wx_forecast;
   this->wx_read_ms_ = now == 0 ? 1 : now;
   this->wx_reread_ = false;
+  this->keep_home_(this->wx_forecast_.elev_m);
   this->wx_use_nws_();
   ESP_LOGI(TAG, "Weather: %.1f F now, %.1f/%.1f today, code %u", this->wx_forecast_.t10 / 10.0,
            this->wx_forecast_.today.hi10 / 10.0, this->wx_forecast_.today.lo10 / 10.0,
@@ -8775,6 +8843,25 @@ void GamedayComponent::load_fl_() {
     memset(this->fl_.rx, 0, sizeof(this->fl_.rx));
   if (!::espn::fl_text_ok(this->fl_.key))
     memset(this->fl_.key, 0, sizeof(this->fl_.key));
+  FlData &d = this->fl_data_;
+  d.home_pref = global_preferences->make_preference<PrefsHome>(fnv1_hash("gameday_home_v1"));
+  if (!d.home_pref.load(&d.home) || !::espn::wx_elev_ok(d.home.elev_m))
+    d.home = PrefsHome{0, 0, ::espn::kWxNoFact};
+}
+
+bool GamedayComponent::fl_home_known_() const {
+  const PrefsHome &h = this->fl_data_.home;
+  return h.elev_m != ::espn::kWxNoFact && h.lat == this->wx_.lat && h.lon == this->wx_.lon;
+}
+
+void GamedayComponent::keep_home_(int16_t elev_m) {
+  PrefsHome &h = this->fl_data_.home;
+  if (elev_m == ::espn::kWxNoFact || (this->fl_home_known_() && h.elev_m == elev_m))
+    return;
+  h = PrefsHome{this->wx_.lat, this->wx_.lon, elev_m};
+  ESP_LOGI(TAG, "Flights: home is %d m above sea level", (int) elev_m);
+  this->fl_data_.home_pref.save(&h);
+  this->sync_prefs_();
 }
 
 void GamedayComponent::set_fl_(const PrefsFl &p) {
@@ -9125,6 +9212,8 @@ void GamedayComponent::apply_fl_job_() {
     return;  // the town or the distance changed meanwhile; the next read is for the new ones
   ::espn::Sky &sky = this->fl_data_.sky;
   sky = j.fl_sky;
+  for (uint8_t i = 0; i < sky.n; i++)
+    sky.p[i].home_ft = this->fl_home_ft_();
   this->fl_read_ms_ = now;
   this->fl_data_.read_far_km = j.fl_radius_km;
   // Looking farther out: no plane within the distance, so the next reads go
@@ -9184,6 +9273,7 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
     sky.n = 0;
     for (uint8_t i = 0; i < read.n; i++) {
       ::espn::Plane p = read.p[i];
+      p.home_ft = this->fl_home_ft_();  // the town's height can come after the read
       ::espn::plane_advance(p, secs, this->wx_.lat, this->wx_.lon);
       if (p.dist_km <= km)
         ::espn::detail::sky_insert(sky, p);
@@ -10074,6 +10164,18 @@ void GamedayComponent::save_live_cache_() {
 
 // ---- device page routes -----------------------------------------------------
 
+static void put_tv_play(JsonObject o, const ::espn::TvPlay &e, const ::espn::TvHold &hold) {
+  o["away"] = e.away;
+  o["home"] = e.home;
+  o["ago"] = hold.ago(e);
+  o["kind"] = e.kind;
+  // Copied: ArduinoJson keeps a pointer to a const char *.
+  o["text"] = (char *) e.text;
+  o["clock"] = (char *) e.clock;
+  o["down"] = (char *) e.down;
+  o["team"] = (char *) e.team;
+}
+
 // name: an athlete's kept name (fav_names.h), "" for a team or none kept.
 static void put_team(JsonObject o, uint8_t league, uint32_t id, const char *name = "") {
   // A golfer has no team entry: the ref, and the name the panel keeps, with
@@ -10135,6 +10237,30 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   doc["rotsec"] = this->rotate_s();             // Switch every in seconds, steps included
   doc["lockon"] = this->prefs4_.lockon_minutes;
   doc["release"] = this->prefs4_.release_seconds;
+  doc["tv_delay"] = this->tv_delay();
+  {
+    // My TV just showed it (tv_delay.h): the plays to pick from, and the one
+    // it went by.
+    const ::espn::TvHold &hold = this->tv_.hold;
+    const ::espn::TvSync now = hold.sync();
+    JsonObject sync = doc["tv_sync"].to<JsonObject>();
+    sync["result"] = ::espn::tv_sync_word(now);
+    sync["tap"] = this->tv_.tap;
+    sync["at"] = this->tv_.at;
+    sync["away"] = hold.away();
+    sync["home"] = hold.home();
+    JsonArray scores = sync["scores"].to<JsonArray>();
+    for (size_t i = 0; i < hold.picks(); i++) {
+      JsonObject o = scores.add<JsonObject>();
+      put_tv_play(o, hold.pick_at(i), hold);
+    }
+    if (now == ::espn::TvSync::SET || now == ::espn::TvSync::AHEAD) {
+      JsonObject matched = sync["matched"].to<JsonObject>();
+      put_tv_play(matched, hold.matched(), hold);
+    }
+    if (now == ::espn::TvSync::AHEAD)
+      sync["ahead_s"] = -hold.ago(hold.matched());
+  }
   doc["collide"] = this->prefs4_.collide;
   // Always the four remote slots (older apps expect four), then the rest of
   // the list up to its last entry.
@@ -11935,6 +12061,32 @@ void GamedayComponent::strip_tick_() {
     return;
   this->strip_.turn++;
   this->ticker_put_();
+}
+
+// One big game across four modules in a row: the ticker is wider than the
+// celebration, the score banner and the cards that cover the middle of the
+// screen, so it hides while one is up instead of showing its two ends.
+void GamedayComponent::ticker_cover_() {
+  lv_obj_t *lbl = this->strip_.lbl;
+  if (lbl == nullptr)
+    return;
+  bool covered = false;
+  if (lv_obj_get_style_width(lbl, LV_PART_MAIN) > card_w()) {
+    lv_obj_t *board = lv_obj_get_parent(lbl);
+    lv_obj_t *page = lv_obj_get_parent(board);
+    const uint32_t n = lv_obj_get_child_count(page);
+    for (uint32_t i = 0; i < n && !covered; i++) {
+      lv_obj_t *over = lv_obj_get_child(page, (int32_t) i);
+      covered = over != board && !lv_obj_is_hidden(over);
+    }
+  }
+  if (covered == this->strip_.covered)
+    return;
+  this->strip_.covered = covered;
+  if (covered)
+    lv_obj_set_style_text_opa(lbl, LV_OPA_TRANSP, LV_PART_MAIN);
+  else
+    lv_obj_remove_local_style_prop(lbl, LV_STYLE_TEXT_OPA, LV_PART_MAIN);
 }
 
 // ---- The golf card (golf.h) --------------------------------------------------
@@ -13811,6 +13963,18 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
       case ::espn::SetKind::RELEASE:
         this->set_release_seconds(op.value);
+        break;
+      case ::espn::SetKind::TV_DELAY:
+        this->set_tv_delay(op.value);
+        break;
+      case ::espn::SetKind::TV_SYNC:
+        this->tv_sync(op.on);
+        break;
+      case ::espn::SetKind::TV_PICK:
+        this->tv_pick(op.value);
+        break;
+      case ::espn::SetKind::TV_REJECT:
+        this->tv_reject();
         break;
       case ::espn::SetKind::COLLIDE:
         this->set_collision_alternate(op.on);
