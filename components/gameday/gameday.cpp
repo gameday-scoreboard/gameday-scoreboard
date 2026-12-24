@@ -9940,7 +9940,7 @@ void GamedayComponent::recap_show_() {
     case ::espn::RecapKind::FINAL: {
       this->game_ = ::espn::final_snapshot(this->recap_days_[c.day].finals[c.final]);
       this->recap_message_.clear();
-      std::string detail = this->game_.short_detail.empty() ? std::string("Final") : this->game_.short_detail;
+      std::string detail = ::espn::recap_final_detail(this->game_);
       // A tournament row's round between: "... scores | Rose Bowl | Final".
       const char *round = this->recap_days_[c.day].finals[c.final].round;
       this->recap_ticker_ = ::espn::recap_header(this->recap_days_[c.day], tnow);

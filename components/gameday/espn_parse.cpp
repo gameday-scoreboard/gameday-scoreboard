@@ -277,8 +277,6 @@ GameSnapshot final_snapshot(const Final &f) {
   g.sport = league_sport((League) f.league);
   g.soc.team_shootout = f.away_shootout;
   g.soc.opp_shootout = f.home_shootout;
-  if (shootout_decides(g))  // a level score doesn't say who won: "PSG win 4-3 on penalties", not "FT-Pens"
-    g.short_detail = soccer_final_text(g);
   g.game_name = f.round;  // "" off a tournament row; a card's snapshot, built once per card like the logos above
   return g;
 }

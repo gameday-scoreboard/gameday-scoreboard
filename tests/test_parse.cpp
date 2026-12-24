@@ -13,6 +13,7 @@
 #include "night.h"
 #include "badge.h"
 #include "best_game.h"
+#include "big_board.h"
 #include "captive.h"
 #include "countdown.h"
 #include "demo.h"
@@ -6689,15 +6690,19 @@ static void test_shootout_final() {
   CHECK_EQ(g.team_abbr, std::string("ARS"));
   CHECK_EQ(g.team_score, 1);
   CHECK_EQ(g.opp_score, 1);
-  CHECK_EQ(g.short_detail, std::string("PSG win 4-3 on penalties"));  // the ticker
+  CHECK_EQ(recap_final_detail(g), std::string("PSG win 4-3 on penalties"));  // the ticker
+  // One big game's row has 10 letters: ESPN's words, not the ticker's cut off
+  char row[11];
+  big_board_word(row, sizeof(row), g, tm{}, tm{});
+  CHECK_EQ(std::string(row), std::string("FT-Pens"));
   CHECK_EQ(clock_text(g), std::string("PENS"));
   CHECK(shootout_decides(g) && g.soc.opp_shootout == 4);
   // The away side's win, 5-4
   g = card(with("\"shootoutScore\":3", "\"shootoutScore\":5"));
-  CHECK_EQ(g.short_detail, std::string("ARS win 5-4 on penalties"));
+  CHECK_EQ(recap_final_detail(g), std::string("ARS win 5-4 on penalties"));
   // No shootout score sent: ESPN's own words, as before
   g = card(with("\"shootoutScore\":3", "\"x\":3"));
-  CHECK_EQ(g.short_detail, std::string("FT-Pens"));
+  CHECK_EQ(recap_final_detail(g), std::string("FT-Pens"));
   // Every other final keeps its words
   std::string day = slurp("fixtures/day_mls_20261028.json");
   LiveList live;
@@ -6705,7 +6710,7 @@ static void test_shootout_final() {
   CHECK(parse_live_games(day, live, nullptr, &finals));
   for (Final &f : finals) {
     f.league = (uint8_t) League::MLS;
-    CHECK_EQ(final_snapshot(f).short_detail, std::string("FT"));
+    CHECK_EQ(recap_final_detail(final_snapshot(f)), std::string("FT"));
     CHECK_EQ(clock_text(final_snapshot(f)), std::string("FT"));
   }
 }
