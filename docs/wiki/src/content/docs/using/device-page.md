@@ -178,11 +178,11 @@ Tap a sport to open its leagues, and a league for its teams. Once you have teams
 
 The search box looks through every league at once, wherever you are in the chooser, and periods, accents, apostrophes and hyphens don't matter: `st louis` finds the St. Louis teams and `hawaii` finds Hawai'i. In a golf tour it looks golfers up by name instead (see [Golf](/using/golf/#follow-a-golfer)). A golfer you add is listed by the name the panel keeps for them, so every phone or computer shows the same name. The chooser stays open so you can add several: a tap adds a team to the end of your list, a tap on a checked team takes it out, and **Done** closes it.
 
-The first tab, **On now**, lists today's games in every league, under **Live now**, **Later today**, **Final** and **Postponed or canceled**. Tap a side to add that team. Once you have teams, the chooser opens on **On now** when a game is live, and on your first favorite's league otherwise.
+The first tab, **On now**, lists today's games in the leagues you follow, your favorites' and the ones on in Live games, under **Live now**, **Later today**, **Final** and **Postponed or canceled**. **Show every league** at the top adds the rest, until you open the chooser again. Tap a side to add that team. Once you have teams, the chooser opens on **On now** when a game is live in one of those leagues, and on your first favorite's league otherwise.
 
 Each league tab starts with that league's games today, under the same headings, and lists all of its teams under a **Teams** heading after them. Tap a side to add that team. **Final** and **Postponed or canceled** start folded, with a count; tap the heading to open one. A league with no games today shows just its teams.
 
-On **On now**, a search lists today's games that match, then the other teams that match under a **Teams** heading, with their league, so a team that isn't playing today still turns up.
+On **On now**, a search lists the games there that match, then the other teams that match under a **Teams** heading, with their league, so a team that isn't playing today still turns up.
 
 The chooser is for favorites only.
 
@@ -250,7 +250,7 @@ The other side's scores stay quiet in every setting: a dim flash with white word
 
 Each score and each win celebrates once. When ESPN drops a score for a moment and brings it back, the board's number follows but the show doesn't play again. A score that stays off for a minute and a half, like a touchdown overturned on review, is gone for good, and the next one celebrates as usual.
 
-**Try it** plays a score celebration on the panel right away, so you can see your pick before a game: your first favorite's, in its sport and colors (a touchdown for a football team, a goal for hockey or soccer, a home run, a three, a set), as **Full** or **Subtle** shows it. With no favorite, the panel plays **GAME DAY!** over confetti in gold. A favorite added a moment ago can show in gold too until the panel has read its colors. The board comes back when it ends. The panel says no, with the reason on the page, while **Celebrations** is **Off**, while its screen is off or dark for the night, while a game is live on the board, and while it shows another page such as the Clock or Effects.
+**Try it** plays a score celebration on the panel right away, so you can see your pick before a game: your first favorite's, in its sport and colors (a touchdown for a football team, a goal for hockey or soccer, a home run, a three, a set), as **Full** or **Subtle** shows it. With no favorite, the panel plays **GAME DAY!** over confetti in gold. A favorite added a moment ago can show in gold too until the panel has read its colors. The board comes back when it ends. The panel says no, with the reason on the page, while **Celebrations** is **Off**, while its screen is off or dark for the night, while a game is live on the board, and while something other than the board is up: another page such as the Clock or Effects, a golf round, race or fight, or **Two games** or **Four games** at once.
 
 ### Between games
 

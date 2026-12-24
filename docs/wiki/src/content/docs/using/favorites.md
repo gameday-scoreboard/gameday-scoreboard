@@ -68,7 +68,7 @@ A playlist is a group of your favorites with a name, like your football teams or
 
 ### Sports in a playlist
 
-Under each playlist's teams, **Sports** lists every league the panel follows: NFL, College football, MLB, MLS, Premier League, NWSL, NBA, WNBA, Men's college basketball, Women's college basketball, NHL, Men's college hockey and Women's college volleyball. Tap one to put it in the playlist, and tap it again to take it out. A playlist can hold sports, teams or both, and needs no favorites to hold only sports.
+Under each playlist's teams, **Sports** shows the leagues in it: tap one to take it out. **More leagues** under them opens the list of sports: tap a sport to see its leagues, and a league to put it in the playlist or take it out. The leagues are NFL, College football, MLB, MLS, Premier League, NWSL, NBA, WNBA, Men's college basketball, Women's college basketball, NHL, Men's college hockey and Women's college volleyball. A playlist can hold sports, teams or both, and needs no favorites to hold only sports.
 
 A playlist with a sport in it plays like Live games over its sports:
 
