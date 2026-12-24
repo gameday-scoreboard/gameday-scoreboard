@@ -1974,11 +1974,11 @@ test("the favorites picker says when the list is full", async ({ page, request }
   await openLeague(page, "nfl");
   await page.locator("#tiles .tile", { hasText: "Dallas Cowboys" }).click();
   await expect(page.locator("#favCount")).toHaveText("16 of 16 favorites");
-  const before = (await sets(request)).length;
+  await expect.poll(async () => (await sets(request)).length).toBe(1);
   await page.locator("#tiles .tile", { hasText: "Green Bay Packers" }).click();
   await expect(page.locator("#toast")).toHaveText("That's the most favorites the panel holds");
   await sleep(500);
-  expect((await sets(request)).length).toBe(before);
+  expect((await sets(request)).length).toBe(1);
 });
 
 // Favorites and playlists post whole, so a post made from lists the page hasn't
@@ -2160,19 +2160,29 @@ test("quick favorite taps all land while the panel is still applying the one bef
   ]);
 });
 
-for (const ms of [2500, 4000])
-  test(`quick favorite taps all land on a panel that applies a save ${ms} ms after answering it`, async ({ page, request }) => {
-    test.setTimeout(60000);
+for (const reads of [1, 4])
+  test(`quick favorite taps all land on a panel that applies a save ${reads} reads after answering it`, async ({ page, request }) => {
     await openTeams(page, request, { favs: THREE.favs.concat([{ l: "mlb", id: 10 }]) });
+    // The page's date stands still, so a slow machine can't use up SLOW_MS.
+    await page.clock.setFixedTime(Date.now());
+    let save = null, left = 0;
     await page.route("**/gameday/set?favs*", async (route) => {
       const url = new URL(route.request().url());
-      setTimeout(() => request.post(url.pathname + url.search), ms);
+      save = url.pathname + url.search;
+      left = reads;
       await route.fulfill({ status: 200, body: "ok" });
+    });
+    await page.route("**/gameday/state*", async (route) => {
+      if (save && left-- === 0) {
+        await request.post(save);
+        save = null;
+      }
+      await route.continue();
     });
     for (const team of ["Dallas Cowboys", "Houston Texans", "Ole Miss"]) await favTap(page, team, "Remove");
     await expect.poll(async () => (await sets(request)).map((q) => q.favs), { timeout: 25000 })
       .toEqual(["nfl:34,ncaa:145,mlb:10", "ncaa:145,mlb:10", "mlb:10"]);
-    await expect.poll(() => favsNow(request), { timeout: 10000 }).toBe("mlb:10");
+    await expect.poll(() => favsNow(request)).toBe("mlb:10");
     await push(request);
     await expect(page.locator("#favCtls .ctl.fav")).toHaveCount(1);
   });
