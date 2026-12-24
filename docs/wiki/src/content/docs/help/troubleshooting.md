@@ -42,7 +42,7 @@ A panel that isn't set up yet shows **Scan to set up**. The app finds that one o
 
 While it joins, the panel shows **Joining** and the name of the network it was given, so a wrong pick shows up there.
 
-If the panel can't join, it says **Can't join**, the network's name and **Check the name and password in the app** for 30 seconds, and the app asks for them again. For a network typed on the panel's hotspot page or sent over USB it says **Check the name and password**. Type them again there.
+If the panel can't join, it says **Can't join**, the network's name and **Check the name and password in the app** for 30 seconds, and the app asks for them again. For a network typed on the panel's hotspot page or sent over USB it says **Check the name and password**. Type them again there. A panel that has never been set up keeps a network from its hotspot page only once it has joined it, so if you unplug it before that, it starts again at **Scan to set up**.
 
 **Why:** the panel's Wi-Fi only works on 2.4 GHz. A guest network can let the panel join but keep your phone from reaching it afterwards.
 
@@ -64,7 +64,7 @@ If you changed your router or your Wi-Fi password, open the Game Day app and giv
 On iPhone and Android, the app's Home tab says the same, with **Fix**, which walks you through it. See [A panel that lost its Wi-Fi](/get-started/the-app/#a-panel-that-lost-its-wi-fi).
 :::
 
-**Why:** the panel says so when it has been off its network for more than about 10 seconds. It turns Bluetooth back on so the app can reach it, and restarts itself once, a minute into the outage.
+**Why:** the panel says so when it has been off its network for more than about 10 seconds. It turns Bluetooth back on so the app can reach it, and restarts itself once, 90 seconds into the outage. Pressing the top button holds that restart off for 3 minutes, so you have time to connect, and it stays off while your phone is connected.
 
 Right after a power cut, the panel says **Waiting for** your network and **Power cut? Routers take a few minutes to start** instead, while your router starts. Wait. The panel joins by itself once the router is back, and only says **Lost Wi-Fi** if it still can't after 3 minutes.
 

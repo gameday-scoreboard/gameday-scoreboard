@@ -38,7 +38,7 @@ The app's own settings are under **App**, the button at the top of **Home**: you
 This page uses Android's names. On iPhone:
 
 - **Home** is the **Board**.
-- A page on the **Display** tab is in **Settings > Display**, or in **Settings > Customize** for the message card, your pictures, your own countdown and Flights.
+- A page on the **Display** tab is in **Settings > Display**, or in **Settings > Customize** for the message card, your pictures, your own countdown and Flights. **F1** is in **Settings > Customize** too.
 - A page on the **Device** tab is in **Settings > Device**.
 - **App** is **Settings**.
 
@@ -143,12 +143,22 @@ On iPhone, the line under **Panel on** says why the screen is off for the night 
 
 - **Favorites**, in priority order. **Add a favorite** opens the team chooser. Each team can move up or down or come out of the list. See [Favorite teams](/using/favorites/).
 
+:::note[Coming in the next app update]
+On iPhone, with no team picked yet, the chooser opens on a list of sports, each with its leagues under it in small text. Tap a sport to open its leagues, and a league for its teams. Golf's tours are under **Golf**.
+
+Once you have teams, the chooser has a tab for each of their leagues, with **On now** first and **More leagues** last. **More leagues** is the same list of sports, and a league you open from there gets a tab until you close the chooser. The tabs have the leagues' full names, so **Women's college basketball** takes the place of **NCAAW**. **Search every team** finds a team in any league, from every tab except a golf tour's, where the box is **Search golfers**. **On now** lists the matching teams that aren't playing today under the games that match.
+
+**Live games** works the same way: the leagues that are on show at the top, and **More leagues** under them has every league by sport, to turn on or off. **F1** is under **Racing**, **Golf** has its own row, and **UFC** is under **Fighting**. With no team picked, the panel follows every league, and the first league you tap is the only one it follows.
+
+The list has only the leagues your panel's firmware has.
+:::
+
 The chooser has an **NCAAW** tab for women's college basketball, an **NCAAVB** tab for women's college volleyball and an **NCAAH** tab for men's college hockey, with every Division I team in each, once the panel runs firmware with them. The three leagues are also among the **Live games** leagues, in a playlist's **Sports** and in the remote buttons' lists. During a volleyball match **Home** shows the points in the set being played, with the set and the sets won under them, like "Set 3 1-1". At the final it shows the sets, like 3-1. A college hockey game that ends tied after overtime shows **Final, tie**, and a college hockey team's record reads wins, losses and ties, like 7-4-2.
 
 On Android, the chooser has an **NWSL** tab with the league's 16 clubs, once the panel runs firmware with it. The league is also among the **Live games** leagues and a playlist's **Sports**, and the remote buttons' pickers list it in the **Soccer** group after the Premier League. In setup, **Pro** puts it in **Live games** with the other pro leagues, and **Where's home?** offers your nearest club, like the Kansas City Current, with your other home teams.
 
 :::note[Coming in the next app update]
-On iPhone, the chooser has the **NWSL** tab too, with the league in the same lists.
+On iPhone, the chooser has **NWSL** too: a tab while you have an NWSL team, and otherwise the league is under **Soccer** in the list of sports. It's in the same lists as on Android.
 :::
 
 In the chooser's **On now** tab, a search that matches none of today's games lists the matching teams under a **Teams** heading instead, so a team that isn't playing today still turns up.
@@ -163,7 +173,7 @@ Each league tab in the chooser starts with that league's games today, under the 
 
 Each playlist has **Options** under its teams, with the device page's playlist options: **Plays on** (tap the days, then set **From** and **To**), **Only this list's games**, and **Only today's games** (**Same as Favorites**, **On** or **Off**). The playlist's row shows its schedule, like "Weekends 8:00 PM to 2:00 AM". **Options** shows once the panel runs firmware with playlist options. See [Playlists](/using/favorites/#playlists).
 
-**Sports** under a playlist's teams has a button for each league, as on the device page: tap one to put it in the playlist, and again to take it out. The line under them says what the playlist plays, like "Plays live NFL games. Its teams take over while their game is on." A playlist with a sport hides **Only this list's games** and **Only today's games**, and its row lists its sports after its teams. **New playlist** works with no favorites, for a playlist of sports only. While one plays, **Home** says so, like "Playing your Sunday playlist: live NFL games, and its teams while they play". **Sports** shows once the panel runs firmware with sports in playlists. See [Sports in a playlist](/using/favorites/#sports-in-a-playlist).
+**Sports** under a playlist's teams has a button for each league: tap one to put it in the playlist, and again to take it out. The line under them says what the playlist plays, like "Plays live NFL games. Its teams take over while their game is on." A playlist with a sport hides **Only this list's games** and **Only today's games**, and its row lists its sports after its teams. **New playlist** works with no favorites, for a playlist of sports only. While one plays, **Home** says so, like "Playing your Sunday playlist: live NFL games, and its teams while they play". **Sports** shows once the panel runs firmware with sports in playlists. See [Sports in a playlist](/using/favorites/#sports-in-a-playlist).
 
 While a tournament is on, **Playing** has a **Tournaments** group after the sport rows with a row for it, like **Bowl season**, **NFL playoffs** or **NCAA volleyball**. Pick one to play it in Favorite teams, and **Home** says what it plays, like "Playing Bowl season: bowl games and the CFP, and your teams while they play". Pick **All favorites**, a sport row or a playlist to stop it. The demo panel offers **Bowl season** all year, so you can try it there. The rows show once the panel runs firmware with them. See [Favorites](/using/favorites/).
 
@@ -191,7 +201,7 @@ Each setting has one short line saying what it does. The longer rules are on the
 - **Display**: [The ticker](/using/ticker/), [Celebrations](/using/device-page/#celebrations), [Between games](/using/device-page/#between-games), [Countdowns](/using/countdowns/), and [Brightness and the clock](/using/brightness-and-clock/) for the night schedule.
 - **Device**: [Wi-Fi](/using/wifi/), [WiZmote remote](/using/remote/), [Firmware updates](/using/updates/) and [Back up and restore settings](/using/backup/).
 
-On iPhone, **Settings > Display** has ticker speed, the night schedule, the ticker, celebrations and **Between games**. **Settings > Customize** has the banner, the message card, your pictures, the date countdown and Flights. **Settings > Device** has the nickname, address and firmware first, then **Setup** (the timezone, and the walkthrough again), **Backup**, **Game events**, Wi-Fi networks, **Remote**, **Matrix** (the panel size) and **Diagnostics**, with the panel's memory, **Free PSRAM**. **Reboot**, **Reset Wi-Fi** and **Factory reset** are near the bottom, and **FCC information** is last.
+On iPhone, **Settings > Display** has ticker speed, the night schedule, the ticker, celebrations and **Between games**. **Settings > Customize** has the banner, the message card, your pictures, the date countdown, F1 and Flights. **Settings > Device** has the nickname, address and firmware first, then **Setup** (the timezone, and the walkthrough again), **Backup**, **Game events**, Wi-Fi networks, **Remote**, **Matrix** (the panel size) and **Diagnostics**, with the panel's memory, **Free PSRAM**. **Reboot**, **Reset Wi-Fi** and **Factory reset** are near the bottom, and **FCC information** is last.
 
 The [device page](/using/device-page/) has its own tabs, **Home**, **Teams**, **Display** and **Device**, with **Pictures** too on a panel with a picture library.
 
@@ -271,7 +281,7 @@ On iPhone, **Display** gets **Team records** too.
 Each card shows once the panel runs firmware with it.
 
 :::note[Coming in the next app update]
-On iPhone, the **Golf leaderboard** card in that list has a **Tours** row under it with **PGA Tour**, **LPGA** and **DP World Tour**, like the device page's: tap a tour to show its leaderboard between games, and tap it again to stop (see [Follow a tour](/using/golf/#follow-a-tour)). Turning the card back on with no tour picked and no golfer followed starts it with the PGA Tour. **Add a favorite** on **Teams** has **PGA**, **LPGA** and **DPWT** tabs after the leagues: type part of a name in **Search golfers** and tap a golfer to follow them, and again to stop (see [Follow a golfer](/using/golf/#follow-a-golfer)). A golfer in **Favorites** shows their tour under their name, like **PGA Tour golfer**. The demo panel has golfers to try. The tours and the tabs show once the panel runs firmware with the golf leaderboard.
+On iPhone, the **Golf leaderboard** card in that list has a **Tours** row under it with **PGA Tour**, **LPGA** and **DP World Tour**, like the device page's: tap a tour to show its leaderboard between games, and tap it again to stop (see [Follow a tour](/using/golf/#follow-a-tour)). Turning the card back on with no tour picked and no golfer followed starts it with the PGA Tour. **Add a favorite** on **Teams** has **PGA Tour**, **LPGA** and **DP World Tour** under **Golf** in its list of sports, which is under **More leagues** once you have teams. Tap a tour, type part of a name in **Search golfers** and tap a golfer to follow them, and again to stop (see [Follow a golfer](/using/golf/#follow-a-golfer)). A golfer in **Favorites** shows their tour under their name, like **PGA Tour golfer**. The demo panel has golfers to try. The tours show once the panel runs firmware with the golf leaderboard.
 :::
 
 On Android, the **Golf leaderboard** card in **Cards** has a chip for each tour under its row while it's on, **PGA Tour**, **LPGA** and **DP World Tour**, like the device page's: tap a tour to show its leaderboard between games, and tap it again to stop (see [Follow a tour](/using/golf/#follow-a-tour)). Turning the card back on with no tour picked and no golfer followed starts it with the PGA Tour. **Add a favorite** on **Teams** has **PGA**, **LPGA** and **DPWT** tabs after the leagues: type at least three letters of a name in **Search golfers** and tap a golfer to follow them, and again to stop (see [Follow a golfer](/using/golf/#follow-a-golfer)). A golfer in **Favorites** shows their tour under their name, like **PGA Tour golfer**. The demo panel has golfers to try. The chips and the tabs show once the panel runs firmware with the golf leaderboard.
@@ -348,7 +358,7 @@ On Android, **Teams** has a **UFC** card after **Golf**, like the device page's,
 :::note[Coming in the next app update]
 On iPhone, **Teams** has an **F1** card after **Live games**, like the device page's F1 card: a switch for each scene, **Track map**, **Gap ribbon**, **Battle cam** and **Your driver**, where one stays on screen and two or more take turns (the last one on stays on), then **Moments**, and **Follow**, the driver **Your driver** shows, or **Nobody**. A line at the bottom says what the page is doing, like **QATAR GRAND PRIX, race, lap 34, read 4 s ago**, or once a session is over **QATAR GRAND PRIX, race over after lap 57, result read 150 s ago**. The card shows once the panel runs firmware with the F1 page. On a 256x64 or 128x128 screen, **Look** takes the place of the four scene switches: **Take turns**, **Big track** or **Timing tower**, for races and sprints (see [On a 256x64 or 128x128 screen](/using/f1/#on-a-256x64-or-128x128-screen)). It shows once the panel runs firmware with the setting.
 
-**Live games** has **F1**, **Golf** and **UFC** chips after the leagues, as on Android, and **Showing** no longer offers the three. The chips show once the panel runs firmware with them.
+**Live games** has **F1**, **Golf** and **UFC** too, under **Racing**, **Golf** and **Fighting** in **More leagues**, and **Showing** no longer offers the three. They show once the panel runs firmware with them.
 :::
 
 :::note[Coming in the next app update]

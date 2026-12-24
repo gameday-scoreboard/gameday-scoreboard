@@ -46,10 +46,10 @@ static constexpr size_t REPORT_BUF_SIZE = 2 * crash_report::LOG_SIZE + 8192;
 //
 // On the HTTP task, whose stack is small: the reply is built in report_buf_
 // and the log copied into report_log_, both PSRAM and kept, so nothing is
-// allocated per request beyond the health and Wi-Fi strings /gameday/state
-// also makes. Mode and favorites are read without a lock, as single bytes
-// and words the main loop writes: a change landing mid-read shows at worst
-// one slot's old team.
+// allocated per request beyond the health and Wi-Fi text, in PSRAM as well.
+// Mode and favorites are read without a lock, as single bytes and words the
+// main loop writes: a change landing mid-read shows at worst one slot's old
+// team.
 void GamedayComponent::handle_report_(AsyncWebServerRequest *request) {
   auto *crash = crash_report::global_crash_report;
   if (this->report_buf_ == nullptr || this->report_log_ == nullptr) {
@@ -92,14 +92,11 @@ void GamedayComponent::handle_report_(AsyncWebServerRequest *request) {
       out.add(i > 0 ? ",\"\"" : "\"\"");
   }
   {
-    const std::string health = this->health_json_();
-    out.add("],\"health\":");
-    out.add(health.data(), health.size());
-  }
-  {
-    const std::string wifi = this->wifi_json_();
-    out.add(",\"wifi\":");
-    out.add(wifi.data(), wifi.size());
+    PsString live = "],\"health\":";
+    this->health_json_(live);
+    live += ",\"wifi\":";
+    this->wifi_json_(live);
+    out.add(live.data(), live.size());
   }
   out.add(",\"crash\":");
   crash->with_record([&out](const crash_report::Record *r) {

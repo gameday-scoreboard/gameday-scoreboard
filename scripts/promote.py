@@ -182,6 +182,8 @@ def promote(version, prep_number, dry_run):
         return
     changelog = show(DEV, "CHANGELOG.md")
     notes = section_text(changelog, f"v{version}")
+    if dry_run and not notes:  # the prep that renames the heading hasn't run
+        notes = section_text(changelog, "Unreleased")
     prep_line = f", with the release prep (#{prep_number})" if prep_number else ""
     body = (f"Promotes dev to beta for v{version}{prep_line}.\n\n{notes}\n\n"
             "Tested: dev's checks are green at the release prep. The beta's hardware sign-off follows this promotion.\n")
