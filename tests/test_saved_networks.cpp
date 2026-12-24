@@ -4,12 +4,16 @@
 // ESP-IDF calls are the stand-ins in wifi_stubs/.
 // Build with `make` in tests/.
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <string>
+#include <thread>
 
 #include "esp_wifi.h"
 #include "esphome/components/improv_ble/improv_ble_component.h"
+#include "esphome/core/helpers.h"
 #include "saved_networks.h"
 
 using namespace esphome;
@@ -778,6 +782,14 @@ static size_t nearby(Panel &p) {
   return n;
 }
 
+// The Add network form opens: the page asks for a scan, and this is what the
+// panel finds.
+static void form_scan(Panel &p, const wifi::wifi_scan_vector_t<wifi::WiFiScanResult> &found) {
+  p.nets->scan();
+  p.run(0);
+  p.nets->on_wifi_scan_results(found);
+}
+
 static bool seen(Panel &p, const char *ssid) {
   for (const auto &e : p.nets->list())
     if (e.ssid == ssid)
@@ -797,7 +809,7 @@ static void test_old_scan_at_the_wrap() {
   five_saved(p);
   near_the_wrap(p);
   const uint32_t at = fake_clock::now_ms;
-  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Library", -60), wifi::WiFiScanResult("Cafe", -70)});
+  form_scan(p, {wifi::WiFiScanResult("Library", -60), wifi::WiFiScanResult("Cafe", -70)});
   CHECK(nearby(p) == 2);
   CHECK(seen(p, "Library"));
   CHECK(!seen(p, "Cabin"));
@@ -811,9 +823,123 @@ static void test_old_scan_at_the_wrap() {
   CHECK(nearby(p) == 0);
   CHECK(!seen(p, "Library"));
   // A new scan counts as usual.
-  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Cabin", -50)});
+  form_scan(p, {wifi::WiFiScanResult("Cabin", -50)});
   CHECK(nearby(p) == 1);
   CHECK(seen(p, "Cabin"));
+}
+
+// The list of networks nearby takes memory only from a scan someone may be
+// waiting for until SEEN_MS after the last one.
+static void test_scan_list_only_while_needed() {
+  Panel p;
+  five_saved(p);
+  p.run(SavedNetworks::SEEN_MS);  // whatever the boot's scans left
+  const size_t none = fake_psram::in_use;
+  // 24 names of 33 bytes, a signal and a flag each.
+  const size_t list = 24 * 35;
+
+  // ESPHome's own scan while connected: nobody asked.
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Library", -60)});
+  CHECK(fake_psram::in_use == none);
+  CHECK(nearby(p) == 0);
+
+  form_scan(p, {wifi::WiFiScanResult("Library", -60), wifi::WiFiScanResult("Cafe", -70)});
+  CHECK(!p.nets->scanning());
+  CHECK(fake_psram::in_use == none + list);
+  CHECK(nearby(p) == 2);
+  // One of ESPHome's own meanwhile, which holds the saved networks only,
+  // leaves the form's list alone.
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Library", -60)});
+  CHECK(nearby(p) == 2);
+  // Look again a minute later: the same memory, and two minutes from now.
+  p.run(60000);
+  form_scan(p, {wifi::WiFiScanResult("Cafe", -70)});
+  CHECK(fake_psram::in_use == none + list);
+  p.run(SavedNetworks::SEEN_MS - 1);
+  CHECK(nearby(p) == 1);
+  p.run(1);
+  CHECK(nearby(p) == 0);
+  CHECK(fake_psram::in_use == none);
+
+  // A scan that finds nothing reaches no listener: the list goes at once.
+  form_scan(p, {wifi::WiFiScanResult("Cafe", -70)});
+  p.nets->scan();
+  p.run(0);
+  CHECK(p.nets->scanning());
+  p.run(10000);
+  CHECK(!p.nets->scanning());
+  CHECK(nearby(p) == 0);
+  CHECK(fake_psram::in_use == none);
+
+  // Off Wi-Fi every scan counts, for someone on the panel's hotspot, and
+  // they share one list.
+  p.wifi.on_air.clear();
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Neighbor", -40)});
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Neighbor", -40), wifi::WiFiScanResult("Cabin", -50)});
+  CHECK(nearby(p) == 2);
+  CHECK(seen(p, "Cabin"));
+  CHECK(fake_psram::in_use == none + list);
+  p.run(SavedNetworks::SEEN_MS);
+  CHECK(fake_psram::in_use == none);
+
+  // No memory for it: an empty list, and the next scan has it again.
+  fake_psram::full = true;
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Neighbor", -40)});
+  CHECK(nearby(p) == 0);
+  CHECK(!seen(p, "Cabin"));
+  fake_psram::full = false;
+  p.nets->on_wifi_scan_results({wifi::WiFiScanResult("Neighbor", -40)});
+  CHECK(nearby(p) == 1);
+}
+
+// A crowded building: the 24 strongest names, each once, in order.
+static void test_scan_list_full() {
+  Panel p;
+  five_saved(p);
+  wifi::wifi_scan_vector_t<wifi::WiFiScanResult> found;
+  for (int i = 0; i < 40; i++)  // Net00 at -90 up to Net39 at -51
+    found.push_back(wifi::WiFiScanResult("Net" + std::to_string(i / 10) + std::to_string(i % 10), -90 + i));
+  found.push_back(wifi::WiFiScanResult("Net20", -30));  // a second access point
+  form_scan(p, found);
+  std::string got;
+  p.nets->each_nearby([&](const saved_networks::Nearby &n) { got += n.ssid + 3 + std::string(" "); });
+  CHECK(got == "20 39 38 37 36 35 34 33 32 31 30 29 28 27 26 25 24 23 22 21 19 18 17 16 ");
+}
+
+// The device page's requests come in on another task. One reading the list
+// over and over never sees it half filled or freed under it; the build with
+// the address sanitizer stops at the first read of freed memory.
+static void test_scan_list_read_while_it_goes() {
+  Panel p;
+  five_saved(p);
+  wifi::wifi_scan_vector_t<wifi::WiFiScanResult> found;
+  for (int i = 0; i < 24; i++)
+    found.push_back(wifi::WiFiScanResult("A network with a long name " + std::to_string(10 + i), -40 - i));
+  std::atomic<bool> stop{false};
+  std::atomic<int> full{0}, empty{0}, wrong{0};
+  std::thread page([&]() {
+    while (!stop) {
+      size_t n = 0;
+      p.nets->each_nearby([&](const saved_networks::Nearby &x) {
+        if (x.rssi != -40 - (int) n || strncmp(x.ssid, "A network with a long name ", 27) != 0)
+          wrong++;
+        n++;
+      });
+      p.nets->list();
+      (n == 24 ? full : n == 0 ? empty : wrong)++;
+    }
+  });
+  // Until the page has read both a full list and none 100 times over at
+  // least 500 lists made and freed.
+  for (int made = 0; made < 500 || full < 100 || empty < 100; made++) {
+    form_scan(p, found);
+    std::this_thread::yield();
+    p.run(SavedNetworks::SEEN_MS);
+    std::this_thread::yield();
+  }
+  stop = true;
+  page.join();
+  CHECK(wrong == 0);
 }
 
 static void test_old_failed_switch_at_the_wrap() {
@@ -1420,6 +1546,9 @@ int main() {
   test_hotspot_save_needs_a_network();
   test_failed_switch_goes_home();
   test_old_scan_at_the_wrap();
+  test_scan_list_only_while_needed();
+  test_scan_list_full();
+  test_scan_list_read_while_it_goes();
   test_old_failed_switch_at_the_wrap();
   test_failed_switch_home_gone();
   test_failed_switch_joins_late();

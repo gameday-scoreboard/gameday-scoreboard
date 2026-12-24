@@ -27,6 +27,10 @@ TEST_PROGRAMS += build/test_team_up
 # saved_networks.cpp against ESPHome 2026.12's station list, sized as
 # components/saved_networks/__init__.py asks.
 TEST_PROGRAMS += build/test_saved_networks_slots
+# saved_networks.cpp under the address sanitizer: the list of networks nearby
+# is freed on one task and read on another. No leak check: the firmware makes
+# the component once and never takes it down.
+TEST_PROGRAMS += build/test_saved_networks_asan
 # The golf card between games (golf_card_look.h).
 TEST_PROGRAMS += build/test_golf_card
 # A league switched off below one that is on (league_gap.h).
@@ -47,6 +51,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_networks
 	./build/test_saved_networks
 	./build/test_saved_networks_slots
+	ASAN_OPTIONS=detect_leaks=0 ./build/test_saved_networks_asan
 	./build/test_api
 	$(PYTHON) ../scripts/entity_fixture.py
 	$(PYTHON) ../scripts/espn_fixture_trim.py check
@@ -509,6 +514,10 @@ build/test_networks: test_networks.cpp $(wildcard ../components/saved_networks/*
 build/test_saved_networks: test_saved_networks.cpp $(wildcard ../components/saved_networks/*) $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -std=c++20 -DUSE_ESP32 -DUSE_IMPROV_BLE -Iwifi_stubs -I../components/saved_networks test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@ $(LDFLAGS)
+
+build/test_saved_networks_asan: test_saved_networks.cpp $(wildcard ../components/saved_networks/*) $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -std=c++20 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -DUSE_ESP32 -DUSE_IMPROV_BLE -Iwifi_stubs -I../components/saved_networks test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@
 
 # The same tests with ESPHome 2026.12's station list: WIFI_NETWORK_COUNT is
 # STATION_SLOTS from __init__.py, as request_wifi_network_slots() makes it
