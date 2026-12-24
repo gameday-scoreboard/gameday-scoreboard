@@ -215,6 +215,15 @@ over is its own PR, never a side effect of another change.
   files use `std::array` and `psram.h`, which is the plain heap on the
   host. `StaticVector`, `FixedVector`, `StringRef` and `RAMAllocator` are
   for files only the firmware build compiles, such as `gameday.cpp`.
+- **CI refuses the ones a script can see** (`scripts/memory_lint.py`, the
+  `memory` rule of `scripts/pr_check.py`): `new (std::nothrow)`, a
+  `std::map`, set, deque or list, `sprintf`, a string stream or regex, a
+  `delay()` of 50 ms or more, and more `sscanf` calls than `dev` has, in
+  `components/` and `firmware/`. There and in `tests/` it also refuses a
+  raw NUL byte, which makes search tools skip the file as binary. A line
+  that needs one says why at its end or in a comment above it:
+  `// memory-ok: <why>`. Everything else here is for the author and the
+  reviewer.
 - **To check a PR,** read "Where the bytes went" in its Size budget
   summary: a new `_M_realloc_insert`, `_M_default_append`, `_Rb_tree`,
   `_Hashtable` or `deque` symbol there points at one of the patterns
@@ -270,7 +279,7 @@ over is its own PR, never a side effect of another change.
   `python3 scripts/pr_check.py --body-file <file>`. It checks the merge with
   your copy of `origin/dev`, so an old copy can pass here and fail in CI;
   from a fork, run `git fetch --tags upstream dev` and add `--base upstream/dev`. CI's
-  branch, docs, changelog and Not tested jobs run the same rules, so a pass
+  branch, memory, docs, changelog and Not tested jobs run the same rules, so a pass
   there is a pass in CI. A new rule about a PR goes in that script, not in
   a workflow.
 - One PR, one change, small enough to read in a sitting: aim for under
