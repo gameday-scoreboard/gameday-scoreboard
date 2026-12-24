@@ -13,6 +13,10 @@ Favorites are the only way to pick a team.
 
 Once the app has put the panel on your Wi-Fi, it opens the panel so you can add your teams. Later, open the **Teams** tab and tap **Add a favorite** to add more. The app's team chooser has a tab for each league, with the same search and **On now** tab as the device page's. See [The Game Day app](/get-started/the-app/).
 
+:::note[Coming in the next app update]
+The iPhone app's team chooser opens on a list of sports, as the device page's does: tap a sport, then a league, then your team. Once you have teams, it has tabs for their leagues and **More leagues** for the rest.
+:::
+
 ## From the device page
 
 1. Open the panel's device page. Hold the button on top of the scoreboard for about 1.5 seconds and point your phone's camera at the QR code the panel shows. Or type the address shown under the code in a browser on any phone or computer on the same Wi-Fi: the `gameday-xxxxxx.local` name, with your panel's own six characters, or the IP address if your phone won't open a `.local` address.

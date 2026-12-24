@@ -451,6 +451,8 @@ body.keeping .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)); 
 .dangercard { margin-top: 14px; }
 .dangercard > .cbody { border: 1px solid rgba(255,59,59,.45); padding-top: 12px; padding-bottom: 14px; }
 .card p.hint { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+.card p.textleft { margin: 4px 0 8px; }
+.card p.textleft.over { color: var(--warn); }
 #fxCtls p.hint { margin-top: 6px; }
 .ctl { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--rule); }
 .ctl:first-of-type { border-top: 0; }
