@@ -430,6 +430,88 @@ static void test_moving() {
   CHECK(left_edge(f, 34) == e0);
 }
 
+// The glow and the cloud written the plain way, every pixel worked out on its
+// own. The ones the page draws with take shortcuts (one quarter mirrored, a
+// blend reused along a row) that must not move a single pixel.
+static void plain_blend(F1Frame &f, int x, int y, uint32_t rgb, float k) {
+  if (x < 0 || y < 0 || x >= f.w || y >= f.h)
+    return;
+  uint16_t &px = f.px[y * (f.stride > 0 ? f.stride : f.w) + x];
+  px = f1_565(wxs_mix(wxs_888(px), rgb, k));
+}
+static void plain_glow(F1Frame &f, int cx, int cy, int r0, int r1, uint32_t rgb, float strength) {
+  for (int y = cy - r1; y <= cy + r1; y++)
+    for (int x = cx - r1; x <= cx + r1; x++) {
+      const float q = sqrtf((float) ((x - cx) * (x - cx) + (y - cy) * (y - cy)));
+      if (q > r1)
+        continue;
+      const float d = 1.0f - (q > r0 ? q - r0 : 0) / (float) (r1 - r0);
+      plain_blend(f, x, y, rgb, strength * d * d);
+    }
+}
+static void plain_cloud(F1Frame &f, int x, int y, int w, uint32_t top, uint32_t low, float opacity, int fade) {
+  static const float puffs[5][3] = {
+      {0.18f, 0.68f, 0.17f}, {0.38f, 0.46f, 0.24f}, {0.62f, 0.40f, 0.21f}, {0.82f, 0.66f, 0.17f}, {0.5f, 0.66f, 0.2f}};
+  const int base = y + wxs_round(w * 0.62f);
+  for (int i = x - 1; i <= x + w + 1; i++) {
+    float edge = 1e9f;
+    for (const auto &p : puffs) {
+      const float q = (i - (x + p[0] * w)) / (p[2] * w);
+      if (q >= -1 && q <= 1)
+        edge = fminf(edge, y + p[1] * w * 0.75f - p[2] * w * sqrtf(1 - q * q));
+    }
+    if (edge > 1e8f)
+      continue;
+    const int e = wxs_round(edge), side = (i - x) < (x + w - i) ? i - x : x + w - i;
+    for (int j = e; j <= base - (side < 2 ? 2 - side : 0); j++) {
+      const float k = 0.55f * (j - e) / (w * 0.3f) + 0.45f * (j - y) / (float) (base - y) - 0.2f;
+      const float thin = fade > 0 ? fminf(1, fmaxf(0, (fade - j) / 16.0f)) : 1;
+      const int s = wxs_round(k * 6);
+      if (opacity * thin > 0)
+        plain_blend(f, i, j, wxs_mix(top, low, (s < 0 ? 0 : s > 6 ? 6 : s) / 6.0f), opacity * thin);
+    }
+  }
+}
+
+static void test_same_as_plain() {
+  static uint16_t want[512 * 128];
+  // A sky with something different in every pixel, or in bands as the real one.
+  auto start = [](const Size &s, int bands) {
+    F1Frame f = frame(s, 0, 512);
+    for (int y = 0; y < s.h; y++)
+      for (int x = 0; x < s.w; x++)
+        f.px[y * 512 + x] = (uint16_t) wxs_hash(bands ? y / 2 : y * 512 + x);
+    return f;
+  };
+  for (const Size &s : kSizes)
+    for (int bands = 0; bands < 2; bands++) {
+      // The glow: in the middle, over each edge and off the screen.
+      const int at[7][2] = {{s.w / 2, s.h / 2}, {0, 5}, {s.w - 1, 12}, {s.w - 20, s.h - 1}, {3, -9}, {-12, 20}, {-200, 9}};
+      for (const auto &c : at)
+        for (int r : {8, 10, 14}) {
+          F1Frame f = start(s, bands);
+          plain_glow(f, c[0], c[1], r, r * 3, 0xFFE196, 0.8f);
+          memcpy(want, g_px, sizeof(want));
+          f = start(s, bands);
+          wxs_glow(f, c[0], c[1], r, r * 3, 0xFFE196, 0.8f);
+          CHECK(memcmp(want, g_px, sizeof(want)) == 0);
+        }
+      // The cloud: every width up to the widest, solid, thin and fading out.
+      for (int w = 12; w <= kWxsCloudMax; w++)
+        for (int k = 0; k < 9; k++) {
+          const int x = k % 3 == 0 ? 6 : k % 3 == 1 ? -w / 2 : s.w - w / 2, y = k == 4 ? -7 : k;
+          const float opacity = k < 3 ? 1.0f : 0.8f;
+          const int fade = k < 6 ? 0 : 24;
+          F1Frame f = start(s, bands);
+          plain_cloud(f, x, y, w, 0xFFFFFF, 0x5C76A5, opacity, fade);
+          memcpy(want, g_px, sizeof(want));
+          f = start(s, bands);
+          wxs_cloud(f, x, y, w, 0xFFFFFF, 0x5C76A5, opacity, fade);
+          CHECK(memcmp(want, g_px, sizeof(want)) == 0);
+        }
+    }
+}
+
 // Something that isn't an icon (a value past the last) draws as cloudy.
 static void test_unknown_icon() {
   static uint16_t cloudy[512 * 128];
@@ -482,6 +564,7 @@ int main(int argc, char **argv) {
   test_weather_in_the_sky();
   test_night();
   test_moving();
+  test_same_as_plain();
   test_unknown_icon();
   if (argc == 3 && strcmp(argv[1], "--ppm") == 0)
     dump(argv[2]);

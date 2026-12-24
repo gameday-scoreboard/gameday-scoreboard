@@ -109,10 +109,9 @@ static void test_names() {
   CHECK(f1_flag("WHATEVER") == F1Flag::NONE);
 }
 
-struct StrSource : WxSource {
+struct StrSource : ByteSource {
   explicit StrSource(const std::string &s) : s(s) {}
-  int read() override { return i < s.size() ? (unsigned char) s[i++] : -1; }
-  size_t readBytes(char *dst, size_t n) override {
+  size_t next_block(char *dst, size_t n) override {
     size_t k = std::min(n, s.size() - i);
     memcpy(dst, s.data() + i, k);
     i += k;
@@ -871,7 +870,7 @@ static void test_second_series() {
   CHECK(f1_active(v, start + 3 * 3600) == -1);
   // Its rounds and how old one may get
   CHECK_EQ(f1_round_every(false, kOther), 60000u);
-  CHECK_EQ(f1_round_every(true, kOther), kF1OverMs);
+  CHECK_EQ(f1_round_every(true, kOther), 60000u);  // its order can move after the finish
   CHECK(f1_fresh(false, 1000, 1000 + 299999, kOther) && !f1_fresh(false, 1000, 1000 + 300000, kOther));
   // A race of 267 laps
   const std::string late = "{\"period\":267,\"type\":{\"state\":\"in\"}}";

@@ -256,7 +256,7 @@ inline std::string season_time(const struct tm &kick, bool tbd) {
 // "@IND 7:15P" away. A neutral-site game reads like a home game, whichever
 // side ESPN calls home there.
 inline std::string schedule_line(const struct tm &kick, const SeasonGame &g, bool wide) {
-  static const char *kDays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+  static const char *const kDays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
   char day[16];
   snprintf(day, sizeof(day), "%s %d/%d", kDays[(kick.tm_wday % 7 + 7) % 7], kick.tm_mon + 1, kick.tm_mday);
   const std::string when = season_time(kick, g.time_tbd);

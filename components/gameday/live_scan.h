@@ -47,6 +47,12 @@ inline std::vector<League> scan_order(std::vector<League> leagues, LeagueMask li
 // that game until the whole scan is read, as before.
 inline bool scan_may_show_early(bool following_game, bool nothing_live) { return !following_game || nothing_live; }
 
+// The same with the finals up. With Team up splitting the games (split), the
+// first game a scan finds is often one another panel has: showing it took a
+// panel left over off its finals for a few seconds at every scan. The whole
+// scan says whether a game is free.
+inline bool finals_may_show_early(bool split) { return !split; }
+
 // Worker, after each league: stop here and let the board show a game while
 // the rest are read. Never after the last league, which is the whole scan.
 inline bool scan_show_now(bool may_show_early, size_t live_found, size_t leagues_left) {
