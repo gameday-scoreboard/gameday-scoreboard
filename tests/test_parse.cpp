@@ -2562,6 +2562,57 @@ static void test_fav_read_due() {
   CHECK_EQ(fav_stamp_after_drop(5000, false), 5000u);
   // millis() wrapping past zero between the stamp and now.
   CHECK(fav_read_due(true, 0xFFFFF000u, 60000, retry, refresh));
+
+  // A refresh that failed, begun 10 s before `now`: a favorite with its game
+  // is read again 15 minutes after it failed, not six hours after.
+  const uint32_t again = 15 * 60000u;
+  for (uint32_t now : {30 * 60000u, 3 * refresh, 5000u}) {  // up less than six hours, longer, just past the wrap
+    stamp = fav_stamp_after_fail(now - 10000, false, now, again, refresh);
+    CHECK(!fav_read_due(false, stamp, now, retry, refresh));
+    CHECK(!fav_read_due(false, stamp, now + again - 1, retry, refresh));
+    CHECK(fav_read_due(false, stamp, now + again, retry, refresh));
+    // One with no game yet keeps its minute.
+    stamp = fav_stamp_after_fail(now - 10000, true, now, again, refresh);
+    CHECK(!fav_read_due(true, stamp, now + 49999, retry, refresh));
+    CHECK(fav_read_due(true, stamp, now + 50000, retry, refresh));
+  }
+}
+
+// Favorites with their games, and every team read fails: the reads that start
+// in the last of `hours`. In an outage (board: the board's reads fail too) the
+// back-off holds them all, one read a wait however many teams are due. While
+// the board's game still answers, nothing backs off and each team has its own
+// 15 minutes.
+static int fav_failed_reads(int teams, bool board, bool refused, uint32_t hours) {
+  const uint32_t retry = 60000, refresh = 6 * 3600000u, again = 15 * 60000u;
+  std::vector<uint32_t> stamp(teams, 1);
+  Backoff run;
+  uint32_t since = 0, wait = 0;
+  int reads = 0;
+  const uint32_t start = refresh + 1, end = start + hours * 3600000u;
+  for (uint32_t now = start; now < end; now += 1000) {
+    if (backoff_left_ms(since, wait, now) > 0)
+      continue;
+    for (auto &s : stamp) {
+      if (!fav_read_due(false, s, now, retry, refresh))
+        continue;
+      reads += now >= end - 3600000u;
+      s = fav_stamp_after_fail(now, false, now, again, refresh);
+      if (fav_poll_effect(false, false, refused, board).back_off) {
+        since = now;
+        wait = run.fail(refused, 0, 0);  // 0: the shortest wait it can draw
+      }
+      break;
+    }
+  }
+  return reads;
+}
+
+static void test_fav_failed_reads() {
+  CHECK_EQ(fav_failed_reads(1, true, false, 12), 4);     // one team: every 15 minutes
+  CHECK_EQ(fav_failed_reads(16, true, false, 12), 12);   // sixteen: one every 5 minutes at the most
+  CHECK_EQ(fav_failed_reads(16, true, true, 12), 2);     // refused: one every 30 minutes at the most
+  CHECK_EQ(fav_failed_reads(16, false, false, 12), 64);  // the board's game answers: 4 for each team
 }
 
 // A settings change and the reads around it (settings_change.h), one case
@@ -14389,6 +14440,7 @@ int main() {
   test_favorites();
   test_rival_favorites();
   test_fav_read_due();
+  test_fav_failed_reads();
   test_fav_action();
   test_take_over();
   test_followed_favorite();

@@ -2862,13 +2862,12 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
   if (j.need_schedule) {
     if (!j.schedule_ok) {
       // Another favorite's failed team read retries on its own clock
-      // (RETRY_INTERVAL), not the board's. While the board's reads fail too it
-      // had their turn (team_read_first), so it counts as one of them, and the
-      // read a team with its game gets every six hours comes again in 15
-      // minutes: an outage doesn't use it up.
+      // (RETRY_INTERVAL, or 15 minutes for a team with its game), not the
+      // board's. While the board's reads fail too it had their turn
+      // (team_read_first), so it counts as one of them.
       const bool failing = this->fail_run_.streak != 0;
-      if (failing && !e.missing())
-        e.fetched_ms = now - (SCHEDULE_INTERVAL - PRE_FAR_INTERVAL);
+      e.fetched_ms =
+          ::espn::fav_stamp_after_fail(e.fetched_ms, e.missing(), now, PRE_FAR_INTERVAL, SCHEDULE_INTERVAL);
       ::espn::FavPollEffect fx = ::espn::fav_poll_effect(false, false, j.throttled, board || failing);
       if (fx.count_miss) {
         this->count_miss_();
@@ -2917,6 +2916,9 @@ void GamedayComponent::apply_fav_job_(uint32_t now) {
     e.side_fails = j.game_ok ? 0 : e.side_fails < 255 ? e.side_fails + 1 : 255;
   e.poll_fails = j.game_ok ? 0 : e.poll_fails < 255 ? e.poll_fails + 1 : 255;
   if (!j.game_ok) {
+    if (j.need_schedule)  // the team answered and its game didn't: the same retry
+      e.fetched_ms =
+          ::espn::fav_stamp_after_fail(e.fetched_ms, e.missing(), now, PRE_FAR_INTERVAL, SCHEDULE_INTERVAL);
     if (fx.count_miss) {
       this->count_miss_();
       this->emit_({});
