@@ -695,8 +695,17 @@ void ImprovBLEComponent::on_wifi_connect_timeout_() {
     }
     wifi::global_wifi_component->start_connecting(back);
   } else {
-    // A new panel, nothing to go back to: back to setup, as upstream.
+    // A new panel, nothing to go back to: back to setup, with the setup
+    // network in memory as after "Reset Wi-Fi". Upstream's clear_sta() leaves
+    // no network, and ESPHome 2026.12.2 looks at a join only while it has one
+    // (WiFiComponent::loop(), has_sta()). On Wi-Fi that takes over 30 seconds
+    // to let the panel in, the radio then got on unnoticed: nothing was saved
+    // and the panel stayed in setup, on every try.
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+    wifi::global_wifi_component->set_sta(saved_networks::setup_network());
+#else
     wifi::global_wifi_component->clear_sta();
+#endif
   }
   // GAMEDAY: end
   this->set_error_(improv::ERROR_UNABLE_TO_CONNECT);

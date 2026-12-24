@@ -10,6 +10,7 @@
 #include <string>
 
 #include "fx_names_stub.h"
+#include "owner_keys.h"
 #include "settings_doc.h"
 
 using namespace espn;
@@ -113,7 +114,7 @@ void test_export() {
   for (const char *k : kSetKeys) {
     std::string key = k;
     bool slot = key.size() == 4 && key.compare(0, 3, "fav") == 0;
-    SCHECK(slot || set_key_once(k) || set_key_secret(k) || !out[k].isNull(),
+    SCHECK(slot || set_key_once(k) || set_key_secret(k) || !owner_key(k) || !out[k].isNull(),
            "the export leaves out %s; add it to settings_from_state", k);
     SCHECK(!set_key_secret(k) || out[k].isNull(), "the export writes the secret %s", k);
   }
@@ -163,7 +164,7 @@ void test_round_trip() {
   // only do something once (set_key_once)
   size_t want = sizeof(kSetKeys) / sizeof(kSetKeys[0]) - 4;
   for (const char *k : kSetKeys)
-    want -= set_key_once(k) || set_key_secret(k) ? 1 : 0;
+    want -= set_key_once(k) || set_key_secret(k) || !owner_key(k) ? 1 : 0;
   SCHECK(in.ops.size() == want, "the fixture gives %zu ops, not %zu", in.ops.size(), want);
   SCHECK(in.brightness == 128 && in.scroll == 10, "brightness %d speed %d", in.brightness, in.scroll);
   SCHECK(!in.restart, "the same panel count restarts the panel");
@@ -187,7 +188,8 @@ void test_round_trip() {
   for (const char *key : kSetKeys) {
     std::string k = key;
     // fav1 to fav4: favs has them
-    if ((k.size() == 4 && k.compare(0, 3, "fav") == 0 && k != "favs") || set_key_once(key) || set_key_secret(key))
+    if ((k.size() == 4 && k.compare(0, 3, "fav") == 0 && k != "favs") || set_key_once(key) || set_key_secret(key) ||
+        !owner_key(key))
       continue;
     JsonVariantConst v = fx[key];
     SCHECK(!v.isNull(), "the fixture has no %s", key);

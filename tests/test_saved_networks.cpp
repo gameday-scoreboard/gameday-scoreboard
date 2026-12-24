@@ -205,6 +205,61 @@ static void test_join_after_app_gave_up() {
   CHECK(p.live() == "IoT,Home");
 }
 
+// The same on a new panel, with nothing saved to go back to: a network that
+// lets it in 38 seconds after the app sends it. The app gives up at 30, the
+// panel stays in setup with its hotspot open, and then it is on Home. It is
+// set up like any other: Home is in flash, in ESPHome's slot too, and in
+// memory for the next drop, and the hotspot asks for a password from then on,
+// also after a restart with the router down.
+static void test_new_panel_joins_after_app_gave_up() {
+  Panel p;
+  p.boot();
+  p.app.send("Home", "pw-home");
+  p.run(30000);
+  p.app.give_up();
+  // The setup network: one, with no name.
+  CHECK(p.wifi.live.size() == 1 && p.live().empty());
+  CHECK(p.saved().empty());
+  CHECK(p.wifi.ap.get_password().empty());
+  p.run(8000);
+  p.land();
+  CHECK(p.wifi.on_air == "Home");
+  CHECK(p.saved() == "Home");
+  CHECK(p.live_pw() == "Home:pw-home");
+  CHECK(p.wifi.slot.get_ssid().str() == "Home");
+  CHECK(p.wifi.slot.get_password().str() == "pw-home");
+  CHECK(p.wifi.ap.get_password().size() == 8);
+  p.boot();
+  CHECK(!p.nets->in_setup());
+  CHECK(p.saved() == "Home");
+  CHECK(p.live_pw() == "Home:pw-home");
+  CHECK(p.wifi.ap.get_password().size() == 8);
+  // Set up once: the next join finds nothing left to do.
+  p.join();
+  CHECK(p.saved() == "Home");
+  CHECK(p.live_pw() == "Home:pw-home");
+
+  // A wrong password never joins: nothing is saved, and the panel is new
+  // again after a restart, with its hotspot open.
+  Panel w;
+  w.boot();
+  w.app.send("Home", "typo");
+  w.run(30000);
+  w.app.give_up();
+  w.run(10 * 60000);
+  CHECK(w.wifi.live.size() == 1 && w.live().empty());
+  CHECK(w.saved().empty());
+  CHECK(w.wifi.slot.get_ssid().empty());
+  CHECK(w.wifi.ap.get_password().empty());
+  // The app's next try starts over, and joins in time.
+  w.app.send("Home", "pw-home");
+  w.land();
+  w.app.succeeded();
+  CHECK(w.saved() == "Home");
+  CHECK(w.live_pw() == "Home:pw-home");
+  CHECK(w.wifi.slot.get_password().str() == "pw-home");
+}
+
 // Forget the only network: the panel stays on it. Add another and the one it
 // is on goes back on the list ahead of it, in flash and in memory, so a drop
 // or a restart still finds it.
@@ -1507,6 +1562,7 @@ int main() {
   test_forget_another_after_setup();
   test_add_after_setup();
   test_join_after_app_gave_up();
+  test_new_panel_joins_after_app_gave_up();
   test_forget_the_only_one_then_add();
   test_hotspot_typo_in_an_outage();
   test_hotspot_typo_then_restart();

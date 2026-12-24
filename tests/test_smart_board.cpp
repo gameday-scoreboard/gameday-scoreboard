@@ -267,6 +267,30 @@ static void test_board_resumes() {
   CHECK(kAwayWatchMs == 60u * 1000u);
 }
 
+// A read due when the panel left the Scoreboard is still due however long
+// nothing takes it (showing.h, board_read_due): weeks on the Clock page, or a
+// screen off all summer. millis() starts over every 49.7 days.
+static void test_board_read_due() {
+  const uint64_t minute = 60u * 1000u, day = 24u * 60u * minute;
+  // Set 3 s ahead, as at boot: not due before, due at that moment.
+  uint32_t next = 3000;
+  CHECK(!board_read_due(0, next));
+  CHECK(!board_read_due(2999, next));
+  CHECK(next == 3000);  // one still to come keeps its time
+  CHECK(board_read_due(3000, next));
+  // Asked about for 100 days with nobody taking the read, as loop() does.
+  bool always = true;
+  for (uint64_t up = 3000; up < 100 * day; up += minute)
+    always = board_read_due((uint32_t) up, next) && always;
+  CHECK(always);
+  // Taken, the next one is set ahead again, across millis() starting over too.
+  const uint32_t late = 0xFFFFFFFFu - 1000u;
+  next = late + 60000u;
+  CHECK(!board_read_due(late, next));
+  CHECK(!board_read_due(late + 59999u, next));
+  CHECK(board_read_due(late + 60000u, next));
+}
+
 int main() {
   test_plain_rows();
   test_leading_tag();
@@ -280,6 +304,7 @@ int main() {
   test_standby_reads_every_favorite();
   test_dark_scan();
   test_board_resumes();
+  test_board_read_due();
   printf("%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }
