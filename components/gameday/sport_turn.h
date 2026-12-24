@@ -14,6 +14,7 @@
 #include "golf.h"
 #include "racing.h"
 #include "score_strip.h"
+#include "showing.h"
 #include "ufc.h"
 
 namespace espn {
@@ -186,6 +187,21 @@ inline bool sport_step(SportTurn &t, SportUp want, bool team_live, uint32_t now,
 // board's page over the sport's, though nothing about the turn changed.
 inline bool sport_reshow(SportUp up, bool on_board, bool board_page_shown) {
   return up != SportUp::NONE && on_board && board_page_shown;
+}
+
+// Which between-games cards may take a turn. They draw on the board's own
+// page, so a turn taken while another page has the screen is one nobody
+// sees, and it uses up the message's place or a new picture's first showing.
+// They wait instead, places kept. fx_between: After the game has an effect
+// up, or its place on the board while the effect steps aside, which it does
+// for the message card alone of these (gameday.cpp, fx_between_check_).
+enum class CardTurns : uint8_t { NONE, MESSAGE, ALL };
+inline CardTurns card_turns(Showing showing, SportUp up, bool fx_between) {
+  if (showing == Showing::PICKED || up != SportUp::NONE)
+    return CardTurns::NONE;
+  if (fx_between)
+    return CardTurns::MESSAGE;
+  return showing == Showing::BOARD ? CardTurns::ALL : CardTurns::NONE;
 }
 
 }  // namespace espn

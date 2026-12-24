@@ -82,8 +82,11 @@ bool GamedayComponent::sport_live_() const {
 
 // The Scoreboard is on a lit screen in Favorite teams or Live games, with the
 // clock set and no demo playing: the only time it puts a sport up, or reads
-// to find one.
+// to find one. Not in the seconds an effect between games steps aside for a
+// card's turn: the sport would cover the card, then go with it.
 bool GamedayComponent::sport_board_() {
+  if (this->showing_now_() == ::espn::Showing::BOARD && this->fx_has_screen_() && !this->msg_holds_())
+    return false;
   return (this->favorites_mode_() || this->live_mode_()) && this->showing_now_() == ::espn::Showing::BOARD && !this->standby_ &&
          this->power_on_ && this->display_on() && this->guard_brightness(255) != 0 && this->clock_set_() &&
          !this->demo_playing_();
