@@ -380,7 +380,9 @@ bool parse_sky_from(ByteSource &input, float home_lat, float home_lon, float rad
 }
 bool parse_route_from(ByteSource &input, Route &out) { return parse_route(input, out); }
 bool parse_iss_from(ByteSource &input, Iss &out) { return parse_iss(input, out); }
-bool parse_f1_weekend_from(ByteSource &input, int64_t now, F1Weekend &out) { return parse_f1_weekend(input, now, out); }
+bool parse_f1_weekend_from(ByteSource &input, int64_t now, F1Weekend &out, const RacingSeries &series) {
+  return parse_f1_weekend(input, now, out, series);
+}
 bool parse_f1_order_from(ByteSource &input, F1Order &out) { return parse_f1_order(input, out); }
 bool parse_f1_status_from(ByteSource &input, F1Status &out) { return parse_f1_status(input, out); }
 bool parse_f1_stat_from(ByteSource &input, F1Stat &out) { return parse_f1_stat(input, out); }
