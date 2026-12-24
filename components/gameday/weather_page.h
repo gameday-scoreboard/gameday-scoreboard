@@ -443,8 +443,9 @@ inline void wx_fact_text(char *out, size_t n, uint32_t &rgb, WxFact fact, const 
         return;
       const int hi = wx_deg(f.today.hi10, fahr), lo = wx_deg(f.today.lo10, fahr);
       snprintf(out, n, wide ? "Hi %d  Lo %d" : "Hi %d Lo %d", hi, lo);
-      // Only a bad reading gets here: from -99 to 199 the longest is 13. The
-      // readers keep -150 to 200, so "Hi-150 Lo-150" is the longest left.
+      // From -99 to 199 the longest is 13. Only a low of -100 or under is
+      // over it ("Hi -90 Lo -105"), and the readers keep -150 to 200 F, so
+      // "Hi-150 Lo-150" is the longest left.
       if (wx_letters(out) > wx_hilo_max(in.w))
         snprintf(out, n, "Hi%d Lo%d", hi, lo);
       return;
