@@ -104,6 +104,7 @@ least recently used one that isn't being answered, unanswered, as ESP-IDF's
 lru_purge does. GET /_serial is {"ms", "open": connections counted,
 "served": ["GET /gameday/state?_=...", ...]}, the requests answered since the
 reset, in order.
+GET /_leagues is every league this build has, as the page names it.
 GET /_log lists the /gameday/set, /gameday/action,
 /gameday/wifi and /gameday/settings requests seen since the last reset, and
 the entity posts (/select/Effect/set and the like), which change the entity
@@ -144,16 +145,16 @@ REPO = Path(__file__).resolve().parents[2]
 WEB = Path(os.environ.get("GAMEDAY_WEB", REPO / "firmware" / "web"))
 
 # Same tables the firmware and scripts/build_web.py read.
-TEAM_RE = re.compile(r'\{League::([A-Z]+),\s*(\d+),\s*"([^"]*)",\s*"([^"]*)",\s*(\d+)\}')
+TEAM_RE = re.compile(r'\{League::(\w+),\s*(\d+),\s*"([^"]*)",\s*"([^"]*)",\s*(\d+)\}')
 TZ_RE = re.compile(r'\{"([^"]+)",\s*"([^"]+)",\s*"([^"]+)"\}')
-TEAMS = {}
-for lg, tid, abbr, name, _ in TEAM_RE.findall((REPO / "components/gameday/teams.h").read_text(encoding="utf-8")):
-    TEAMS[(lg.lower(), int(tid))] = (abbr, name)
 # kLeagues order, which is the order the firmware lists live leagues in.
 sys.path.insert(0, str(REPO / "components" / "gameday"))
-from leagues_table import leagues  # noqa: E402
+from leagues_table import leagues, switches, without_off  # noqa: E402
 
 LEAGUES = [row["key"] for row in leagues()]
+# teams.h holds the leagues that are off too.
+TEAMS = {(lg.lower(), int(tid)): (abbr, name) for lg, tid, abbr, name, _ in TEAM_RE.findall(
+    (REPO / "components/gameday/teams.h").read_text(encoding="utf-8")) if lg.lower() in LEAGUES}
 LEAGUE_SPORT = {row["key"]: row["sport"].lower() for row in leagues()}
 # leagues.h leaderboard_sport(): golf ranks a field, so its tours have no Live games.
 LEADERBOARD_SPORTS = ("golf",)
@@ -176,12 +177,13 @@ TZ_ROWS = TZ_RE.findall(TZ_TEXT)
 TZS = [name for name, _posix, _iana in TZ_ROWS]
 
 # /gameday/set's keys in the order the firmware applies them, and its limits.
-SET_H = (REPO / "components/gameday/set_request.h").read_text(encoding="utf-8")
+SET_H = without_off((REPO / "components/gameday/set_request.h").read_text(encoding="utf-8"))
 # The F1 page's scenes in the panel's order (racing_settings.h), and the
 # drivers of the recorded Qatar race (tests/fixtures/f1) its state lists.
 F1_SCENES = ("track", "ribbon", "battle", "driver")
 # golf_settings.h kGolfSceneKeys, in the panel's order
 GOLF_SCENES = ("board", "golfer", "course", "holecam")
+LIVE_SPORTS = ("f1", "golf", "ufc") + (("nascar",) if switches()["NASCAR"] else ())
 F1_DRIVERS = ("ANT", "RUS", "PIA", "NOR", "VER", "LEC", "HAM", "ALO")
 SET_KEYS = tuple(re.findall(r'"(\w+)"', re.search(r"kSetKeys\[\] = \{(.*?)\};", SET_H, re.S).group(1)))
 # celebnow's refusals (celeb_now.h celeb_now_words), by their "why".
@@ -259,7 +261,7 @@ CARDS = [(m[1], m[2], m[3] == "true", m[4]) for m in re.finditer(
 OWN_SWITCH_CARDS = {"countdown": "countdown", "top25": "top25", "news": "news", "gameleaders": "gameleaders",
                     "weather": "wxon"}
 # The settings backup's key types and export order (settings_doc.h).
-SETTINGS_H = (REPO / "components/gameday/settings_doc.h").read_text(encoding="utf-8")
+SETTINGS_H = without_off((REPO / "components/gameday/settings_doc.h").read_text(encoding="utf-8"))
 
 
 def _settings_list(name):
@@ -294,6 +296,15 @@ def athlete_abbr(name):
 
 
 UFC_CARDS = ("main", "maincard", "all", "off")  # ufc_settings.h kUfcCardsKeys
+
+
+def nascar_driver(v):
+    """racing_board.h board_driver_from(): an id and a name, "" for none. None for anything else."""
+    m = re.fullmatch(r"([0-9]{1,10}):(.*)", v)
+    name = message_clean(re.sub("[,;]", "", m[2]), 23, False) if m else ""
+    if v and (not name or not 0 < int(m[1]) < 2 ** 32):
+        return None
+    return f"{int(m[1])}:{name}" if v else ""
 
 
 def ufc_fighters(v):
@@ -570,6 +581,16 @@ def entity_post(path, q):
     if domain in ("select", "number"):
         state_doc()
     return True
+
+def send_pushed(write, sent):
+    """Writes the changes in PUSHED after the first `sent` to an open stream and
+    returns how many have gone out now. Counted as they are written: a post that
+    lands during the writes goes out on the next call, not never."""
+    for e in PUSHED[sent:]:
+        if e is not None:  # a reset blanks what came before it
+            write(("event: state\ndata: " + json.dumps(state_event(e)) + "\n\n").encode())
+        sent += 1
+    return sent
 
 STATE = copy.deepcopy(INITIAL)
 FAIL = set()
@@ -1051,10 +1072,12 @@ def state_view():
     return {k: v for k, v in s.items() if k not in ("shown", "locked")}
 
 
-# Which of F1, Golf and UFC the Scoreboard has up (sport_turn.h), "" for the
-# board itself: the firmware works it out from what's on; here a test sets it
-# with POST /_sportup?s=f1|golf|ufc (s= for none).
+# Which of F1, Golf, UFC and two or four games the Scoreboard has up
+# (sport_turn.h), "" for the board itself: the firmware works it out from
+# what's on; here a test sets it with POST /_sportup?s=f1|golf|ufc|games (s=
+# for none).
 SPORT_UP = [""]
+SPORTS_UP = ("f1", "golf", "ufc", "games")
 
 
 def board_has(sport, light):
@@ -1421,6 +1444,7 @@ def wx_lookup(town):
     place = "Coppell, Texas" if town == "75019" else f"{town}, Texas"
     STATE["wx"] = {"place": place, "lat": 32.95, "lon": -97.02, "lookup": 200, "read": 200, "read_s": 60,
                    "unit": "F", "temp": 71, "hi": 81, "lo": 61, "code": 3, "cond": "Cloudy", "night": False,
+                   "src": "nws", "nws": 200,
                    "days": [{"d": "Thu", "hi": 80, "lo": 66, "code": 61}, {"d": "Fri", "hi": 75, "lo": 67, "code": 2}]}
     wx_units()
 
@@ -1630,9 +1654,9 @@ def apply_set(kv):
             STATE["live_auto"] = not keys
             LIVE_LIST[0] = keys
         elif k == "livesp":
-            # live_sports.h: f1, golf and ufc in the chips' order, the rest skipped
+            # live_sports.h: the sports in the chips' order, the rest skipped
             words = [w.strip() for w in v.split(",")]
-            STATE["livesp"] = ",".join(sp for sp in ("f1", "golf", "ufc") if sp in words)
+            STATE["livesp"] = ",".join(sp for sp in LIVE_SPORTS if sp in words)
         elif k == "games":
             if v in ("1", "2", "4"):
                 STATE["games"] = int(v)
@@ -1744,6 +1768,9 @@ def apply_set(kv):
             # f1_code_ok: two or three letters, lower case read as upper, "" for none
             if re.fullmatch(r"([A-Za-z]{2,3})?", v):
                 STATE["f1driver"] = v.upper()
+        elif k == "nascardriver":
+            if nascar_driver(v) is not None:
+                STATE["nascardriver"] = nascar_driver(v)
         elif k == "nick":
             # utf8_only(): parse_qs turns bytes that aren't UTF-8 into U+FFFD; the firmware drops them.
             STATE["nick"] = message_clean(v.replace("\ufffd", ""), LIMITS["kNickMax"], False)
@@ -1885,7 +1912,8 @@ def wizmote_listen_off():
 def celeb_now_block():
     """celeb_now.h celeb_now_block for the mock panel: the "why" it won't play
     a celebration now, "" when it will. Off, a dark screen (the light off or
-    the night's screen-off), a live game on the board, another page up."""
+    the night's screen-off), a live game on the board, another page up, Golf's
+    or two or four games' in the board's place included."""
     light = next(e for e in ENTITIES if e["domain"] == "light")
     if STATE.get("celebrate") == 0:
         return "off"
@@ -1893,7 +1921,7 @@ def celeb_now_block():
         return "dark"
     if (STATE.get("game") or {}).get("s") == "IN":
         return "live"
-    if entity("Select Page")["value"] != "Scoreboard":
+    if entity("Select Page")["value"] != "Scoreboard" or SPORT_UP[0]:
         return "page"
     return ""
 
@@ -2335,7 +2363,8 @@ def selftest():
                 for t in favs if t and athlete_league(t["l"]) and t.get("name")}
 
     bad = 0
-    for case in fx["cases"]:
+    cases = [c for c in fx["cases"] if switches().get(c.get("if"), True)]
+    for case in cases:
         start = {**fx["base"], **case.get("start", {})}
         names = start.pop("favnames", {})
         solo = start.pop("favbtn", [])
@@ -2355,22 +2384,30 @@ def selftest():
         light = next(e for e in ENTITIES if e["domain"] == "light")
         if any(k == "celebnow" for k, _ in kv):
             # What the panel is doing ("panel" in the case): a dark screen, a
-            # live game on the board, another page up. None unless it says.
+            # live game on the board, another page up, "up" for one in the
+            # board's place. None unless it says.
             panel = case.get("panel", {})
             light["state"] = "OFF" if panel.get("dark") else "ON"
             STATE["game"] = {"s": "IN" if panel.get("live") else "PRE"}
             entity("Select Page")["value"] = "Clock" if panel.get("page") else "Scoreboard"
+            SPORT_UP[0] = panel.get("up", "")
+            if SPORT_UP[0] and SPORT_UP[0] not in SPORTS_UP:
+                bad += 1
+                print(f"FAIL {case['name']}: {SPORT_UP[0]} is no page the Scoreboard puts up")
             why = celeb_now_block()
             status = 409 if why else 200
         if status == 200 and kv:
             apply_set(kv)
         light["state"] = "ON"
         entity("Select Page")["value"] = "Scoreboard"
+        SPORT_UP[0] = ""
         got = state_doc()
         if status != case.get("status", 200) or why != case.get("why", ""):
             bad += 1
             print(f"FAIL {case['name']}: status {status} {why}")
         for key, want in case["expect"].items():
+            if want == "every":
+                want = [k for k in fx["every"] if switches()[k.upper()]]
             if key == "favnames":
                 have = favnames(got["favs"])
             elif key == "favbtn":
@@ -2381,7 +2418,7 @@ def selftest():
                 bad += 1
                 print(f"FAIL {case['name']}: {key} is {json.dumps(have)}, expected {json.dumps(want)}")
     reset_state({})
-    print(f"{len(fx['cases'])} set cases, {bad} failures")
+    print(f"{len(cases)} set cases, {bad} failures")
 
     # The export of the API fixture's state is the API fixture's backup, as in
     # tests/test_settings.cpp, and the backup comes back with nothing left out.
@@ -2518,6 +2555,21 @@ def selftest():
         e.update(copy.deepcopy(next(x for x in ENTITIES_INITIAL if x["id"] == e["id"])))
     PUSHED.clear()
     print(f"entity URLs: {bad} failures in all")
+    # A post that lands while a stream is writing the one before it still goes out.
+    wrote = []
+
+    def write_as_a_post_lands(data):
+        wrote.append(data)
+        if len(wrote) == 1:
+            entity_post("/number/Effect%20Speed/set", {"value": "41"})
+    entity_post("/number/Effect%20Speed/set", {"value": "40"})
+    send_pushed(write_as_a_post_lands, send_pushed(write_as_a_post_lands, 0))
+    if len(wrote) != 2 or b'"41"' not in wrote[-1]:
+        bad += 1
+        print(f"FAIL a change made while a stream was writing: {len(wrote)} of 2 sent")
+    next(e for e in ENTITIES if e["name"] == "Effect Speed").update(
+        copy.deepcopy(next(x for x in ENTITIES_INITIAL if x["name"] == "Effect Speed")))
+    PUSHED.clear()
     # The picture library: add, rename (a long name cut to 31 bytes, quotes dropped), delete two at once.
     lib_reset({"present": True, "items": [{"n": "Old"}]})
     gif = (PICS / "box_d2.gif").read_bytes()
@@ -2677,7 +2729,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _gone(self, path):
         """True when the panel is set to not answer this path; the connection closes unanswered."""
-        if path in ("/_reset", "/_log", "/_push", "/_serial"):
+        if path in ("/_reset", "/_log", "/_leagues", "/_push", "/_serial"):
             return False
         if "down" in FAIL or ("events" in FAIL and path == "/events") or time.time() < DOWN_UNTIL[0]:
             self.close_connection = True
@@ -2820,6 +2872,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._events()
         if u.path == "/_log":
             return self._json(200, LOG)
+        if u.path == "/_leagues":
+            return self._json(200, [{"key": r["key"], "tab": r["prefix"], "name": r["live_name"][0].upper() + r["live_name"][1:],
+                                     "sport": LEAGUE_SPORT[r["key"]], "games": r["key"] in GAME_LEAGUES,
+                                     "college": r["logo_dir"] == "ncaa"} for r in leagues()])
         if u.path == "/_serial":
             with CONNS_LOCK:
                 return self._json(200, {"ms": SERIAL["ms"], "open": len(CONNS), "served": list(SERVED)})
@@ -2862,9 +2918,7 @@ class Handler(BaseHTTPRequestHandler):
                     if dropped or self._peer_closed():
                         return
                     conn_used(conn)
-                for e in filter(None, PUSHED[sent:]):  # a reset blanks them
-                    self.wfile.write(("event: state\ndata: " + json.dumps(state_event(e)) + "\n\n").encode())
-                sent = len(PUSHED)
+                sent = send_pushed(self.wfile.write, sent)
                 if tick % 10 == 9:
                     self.wfile.write(b"event: ping\ndata: \n\n")
                 self.wfile.flush()
@@ -2918,7 +2972,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"ok": True})
         if u.path == "/_sportup":
             s = pairs.get("s", [""])[0]
-            SPORT_UP[0] = s if s in ("f1", "golf", "ufc") else ""
+            SPORT_UP[0] = s if s in SPORTS_UP else ""
             return self._json(200, {"ok": True, "up": SPORT_UP[0]})
         if u.path == "/_wizmote":
             n = int(self.headers.get("Content-Length") or 0)

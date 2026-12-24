@@ -17,6 +17,14 @@ With the panel on an IoT network or IoT VLAN and Home Assistant on your main net
 
 Picking a mode from Home Assistant counts as setting the panel up, the same as the app or the device page, so the ticker stops asking you to pick a team.
 
+## Update Home Assistant before the panel
+
+Is the panel already in Home Assistant? Update Home Assistant to 2026.9 or newer first, then the panel to anything newer than v2026.12.1. Newer firmware identifies each entity to Home Assistant by a new number. Home Assistant 2026.9 and newer matches the new numbers to the entities you have, and nothing changes.
+
+An older Home Assistant takes every entity for a new one the first time the updated panel connects. It removes them all and adds them again, and helpers you built on them in Home Assistant, like a **Template**, **Statistics**, **Trend** or **Change device type of a switch** helper, delete themselves. It happens once. A panel you add after its update isn't affected.
+
+If you turned on **Install updates automatically**, the panel can update by itself overnight. Turn it off until Home Assistant is on 2026.9 or newer.
+
 ## What appears
 
 | Entity | What it is |
@@ -78,7 +86,7 @@ The panel sends Home Assistant an event every time either side scores in the gam
 | `points` | The points since the panel's last check. In basketball that can be more than one basket. |
 | `team_score`, `opponent_score` | The score now, the scoring team's first. |
 | `sport` | `football`, `baseball`, `basketball`, `hockey`, `soccer` or `volleyball`. |
-| `my_team` | `true` when your team scored. Always `false` in Live games, where neither side is yours. |
+| `my_team` | `true` when your team scored. When two of your favorites play each other, either one is. Always `false` in Live games, where neither side is yours. |
 
 `esphome.gameday_final` carries `team` and `opponent` (the left and right sides of the board), both scores, `result` (`win`, `loss` or `draw` for `team`), `winner` (empty on a draw), `sport` and `my_team` (`true` when `team` is your team).
 
@@ -150,3 +158,5 @@ If you want room lighting to celebrate with the score, the separate [gameday-mat
 ## On your network
 
 The panel treats your home network as trusted: Home Assistant, the app and the device page all connect without a password. Anyone on your Wi-Fi can change its settings. Don't expose it to the internet.
+
+A website open in your browser isn't trusted: the panel refuses a change sent from another site's page, and answers only to [its own addresses](/using/wifi/#a-name-from-your-router).

@@ -26,9 +26,9 @@
 
 namespace espn {
 
-// Live games reads its one game as often as Switch every, every 5 s at the
-// least (gameday.cpp interval_for_phase_), so the longest delay
-// (set_request.h kTvDelayMaxSeconds, 90 s) is up to 19 reads.
+// A live game is read every 10 s, so the longest delay (set_request.h
+// kTvDelayMaxSeconds, 90 s) is about ten reads. Refresh Now and the end of a
+// Live games turn add some between, and a read every 5 s still fits.
 constexpr size_t kTvHeldMax = 20;
 // The sync button goes by plays this recent, or waits this long for one.
 constexpr uint32_t kTvSyncMs = 90 * 1000;
@@ -246,11 +246,7 @@ class TvHold {
   // games, or a game that isn't on.
   bool read(const GameSnapshot &board, GameSnapshot &g, uint32_t now, bool team_read = false, int lookahead = 0) {
     if (!this->follows(board) || !this->same_(g)) {
-      this->forget();
-      this->event_ = g.event_id;
-      this->team_ = g.team_id;
-      this->score_play_ = g.play_value > 0 ? play_key_(g) : 0;  // its points are in the score already
-      this->saw_(g);
+      this->start(g);
       return false;
     }
     if (this->log_read_(g, now) && this->sync_ == TvSync::WAITING)
@@ -275,6 +271,16 @@ class TvHold {
     h.team_read = team_read;
     h.lookahead = (int8_t) lookahead;
     return true;
+  }
+
+  // The first read of a game, on the board already: the next ones wait. For
+  // one that took the board without going through read().
+  void start(const GameSnapshot &g) {
+    this->forget();
+    this->event_ = g.event_id;
+    this->team_ = g.team_id;
+    this->score_play_ = g.play_value > 0 ? play_key_(g) : 0;  // its points are in the score already
+    this->saw_(g);
   }
 
   // The newest read that has waited out the delay, whole again, or null. The
@@ -311,6 +317,7 @@ class TvHold {
     this->event_.clear();
     this->log_n_ = 0;
     this->tap_here_ = false;
+    this->end_asked_ = false;
     // Which play? can still be answered: its list is from before the press.
     if (this->sync_ == TvSync::WAITING)
       this->step_(TvSync::NONE);
@@ -323,6 +330,19 @@ class TvHold {
   // until it does (gameday.cpp start_job_).
   bool final_waits(const GameSnapshot &board) const {
     return this->count_ != 0 && this->state_ == GameState::POST && board.state != GameState::POST;
+  }
+  // A Live games scan no longer lists the board's game: true to stay on it
+  // and read it, so a game that ended since its last read still gets its
+  // waiting scores and its final up. Once a game: one that reads as still on
+  // is left out of the list for another reason, and Switch every may leave it.
+  bool stay_for_end(const GameSnapshot &board) {
+    if (this->delay_ == 0 || board.state != GameState::IN || !this->follows(board))
+      return false;
+    if (this->final_waits(board))
+      return true;
+    const bool first = !this->end_asked_;
+    this->end_asked_ = true;
+    return first;
   }
   // The game being held back, "" with the delay off.
   const char *event() const { return this->delay_ != 0 ? this->event_.c_str() : ""; }
@@ -343,9 +363,10 @@ class TvHold {
       this->set_(this->picks_[0]);
   }
   // Wrong play? The delay goes back, and the owner says which it was.
-  void reject() {
+  void reject(uint32_t now) {
     if (this->sync_ != TvSync::SET)
       return;
+    this->asked_ms_ = now;
     this->delay_ = this->before_;
     this->step_(TvSync::PICK);
   }
@@ -371,7 +392,7 @@ class TvHold {
       this->forget();
     if (this->sync_ == TvSync::WAITING && now - this->tap_ms_ >= kTvSyncMs)
       this->step_(TvSync::NONE);
-    if (this->sync_ == TvSync::PICK && now - this->tap_ms_ >= kTvPickMs)
+    if (this->sync_ == TvSync::PICK && now - this->asked_ms_ >= kTvPickMs)
       this->step_(TvSync::IDLE);
   }
 
@@ -503,7 +524,9 @@ class TvHold {
   size_t pick_n_{0};
   TvPlay matched_{};
   uint32_t tap_ms_{0};    // the press
+  uint32_t asked_ms_{0};  // Wrong play?, which can come long after it
   bool tap_here_{false};  // it was for the game the reads are of
+  bool end_asked_{false};  // stay_for_end() was true for this game
   char tap_away_[8]{}, tap_home_[8]{};
   uint8_t before_{0};  // the delay before the press
   uint32_t steps_{0};

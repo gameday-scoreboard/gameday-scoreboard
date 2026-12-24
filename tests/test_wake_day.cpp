@@ -7,6 +7,8 @@
 // awake, dark or asleep, and why. Build with `make` in tests/.
 #include <cstdint>
 #include <cstdio>
+#include <fstream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -1010,6 +1012,72 @@ static void test_quiet_nights() {
   CHECK(p.turns.size() == 2);
 }
 
+// Whether a reset button's press (firmware/gameday-common.yaml) forgets that
+// the panel was dark in the same step as its restart: the checks every 10
+// seconds would save it again in between.
+static bool press_forgets_dark(const std::string &yaml, const char *id, const char *restart) {
+  const size_t button = yaml.find(std::string("\n    id: ") + id + "\n");
+  CHECK(button != std::string::npos);
+  if (button == std::string::npos)
+    return false;
+  const size_t at = yaml.find(restart, button);
+  CHECK(at != std::string::npos);
+  if (at == std::string::npos)
+    return false;
+  const size_t step = yaml.rfind("- lambda:", at);
+  return step > button && yaml.find("gameday::GamedayComponent::forget_dark();", step) < at;
+}
+
+// Reset Wi-Fi or Factory Reset from the app, the device page or Home
+// Assistant (all three press these buttons) with After the game on Turn off,
+// 20 and 40 minutes after a final that stays up for 30: the panel is about to
+// go off, or is off. Both restart it into setup, where it knows the time but
+// reads no games, and its screen has to be lit all along.
+static void test_reset_lights_setup() {
+  std::stringstream yaml;
+  yaml << std::ifstream("../firmware/gameday-common.yaml", std::ios::binary).rdbuf();
+  const struct {
+    const char *what, *id, *restart;
+    bool keeps_settings;
+  } resets[] = {{"Reset Wi-Fi", "reset_wifi", "App.safe_reboot();", true},
+                {"Factory Reset", "factory_reset_btn", "id(gd_panels).factory_reset();", false}};
+  const int kick = 12 * 60, final = 15 * 60;
+  for (const auto &r : resets) {
+    const bool forgets = press_forgets_dark(yaml.str(), r.id, r.restart);
+    CHECK(forgets);
+    for (int after : {20, 40}) {
+      Panel p;
+      p.wake.on = 1;
+      p.wake.after = (uint8_t) After::OFF;
+      const int reset = final + after;
+      for (int m = kick; m < reset; m++) {
+        WakeFacts f;
+        f.favorites = true;
+        f.fav_in = f.board_in = m < final;
+        p.tick(m, f, League::NFL, League::NFL);
+      }
+      CHECK(p.power_on == (after < 30));
+      // The restart keeps what the panel was doing unless the press forgot it
+      Panel setup;
+      if (r.keeps_settings)
+        setup.wake = p.wake;
+      if (!forgets)
+        setup.state = p.state;
+      setup.power_on = !setup.state.asleep;  // asleep_at_boot()
+      int dark = 0;
+      for (int m = reset; m < reset + 25; m++) {  // the longest setup stays open
+        WakeFacts f;
+        f.favorites = true;
+        setup.tick(m, f, League::NFL, League::NFL);
+        dark += setup.power_on ? 0 : 1;
+      }
+      if (dark != 0)
+        printf("%s %d minutes after the final: the setup screen is dark for %d of 25 minutes\n", r.what, after, dark);
+      CHECK(dark == 0);
+    }
+  }
+}
+
 int main() {
   test_night_light();
   test_wake_light();
@@ -1024,6 +1092,7 @@ int main() {
   test_favorites_day();
   test_live_games_night();
   test_favorites_night_clock();
+  test_reset_lights_setup();
   printf("%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }
