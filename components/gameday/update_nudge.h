@@ -6,11 +6,11 @@
 //
 // The rules: only while a newer release is out and Install updates
 // automatically is off, never while a game the panel follows is live, and
-// only counting time the ticker is on screen: not on a dark panel, whatever
-// has it off, and not under another page. The day's hour starts the first
-// time all of that holds at or after kUpdateNudgeFromHour, so a panel that is
-// only on for its games says it as it comes on for one; a live game in that
-// hour hides the line, and once the hour is up it waits for the next day.
+// never with the ticker off screen: a dark panel, whatever has it off, or
+// another page up. The day's hour starts the first time all of that holds at
+// or after kUpdateNudgeFromHour, so a panel that is only on for its games says
+// it as it comes on for one. Anything that hides the line inside that hour
+// doesn't stretch it, and once the hour is up it waits for the next day.
 // Installing the release ends it, since nothing newer is waiting.
 //
 // A release that fixes something broken (scores gone after an ESPN change)
