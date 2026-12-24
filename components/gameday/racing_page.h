@@ -435,12 +435,12 @@ struct F1PageState {
   // The battle cam's pair when picked, and its gap and lap then, for the trend
   uint32_t bat_a{0}, bat_b{0};
   int32_t bat_gap0{-1};
-  uint8_t bat_lap0{0};
+  uint16_t bat_lap0{0};
   // The big track's line (racing_big.h): the car ahead and the driver it is
   // about, their gap when this lap began, and whether the last one closed it
   uint32_t line_a{0}, line_b{0};
   int32_t line_gap{0};
-  uint8_t line_lap{0};
+  uint16_t line_lap{0};
   bool line_closing{false};
   // Its map: the corner of the dot each code is at, the followed driver's and
   // the leader's

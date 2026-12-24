@@ -1466,6 +1466,8 @@ bool parse_golf(TInput &input, League league, const uint32_t *fav_ids, size_t fa
 }
 
 // Games that have not started yet, in the order ESPN lists them (by date).
+// False, with out left as it was, when the document does not parse or has no
+// list of games (an error in its place).
 template<typename TInput>
 bool parse_upcoming(TInput &input, uint32_t our_team_id, size_t max, std::vector<Upcoming> &out) {
   JsonDocument filter(detail::json_allocator());
@@ -1473,7 +1475,7 @@ bool parse_upcoming(TInput &input, uint32_t our_team_id, size_t max, std::vector
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                               DeserializationOption::NestingLimit(40));
-  if (err)
+  if (err || !doc["events"].is<JsonArrayConst>())
     return false;
   out.clear();
   for (JsonObjectConst ev : doc["events"].as<JsonArrayConst>()) {
@@ -1647,7 +1649,8 @@ inline uint8_t best_rank(JsonObjectConst comp) {
 // come or next kickoff, unless a watched team plays in it, which is still a
 // live game and a kickoff to watch. Finals and games to come carry their
 // round, and title_final gets the latest kickoff of a title game that is
-// final (tourney_title), left as it was when there is none.
+// final (tourney_title), left as it was when there is none. False when the
+// document does not parse or has no list of games.
 template<typename TInput, typename TOut>
 bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
                       FinalList *finals = nullptr, PendingList *pending = nullptr,
@@ -1658,7 +1661,8 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                               DeserializationOption::NestingLimit(40));
-  if (err)
+  // A day with no games has an empty list. No list is an error in its place.
+  if (err || !doc["events"].is<JsonArrayConst>())
     return false;
   if (next_kickoff != nullptr)
     *next_kickoff = 0;
@@ -1804,7 +1808,8 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
 // (game 2 of a doubleheader after game 1's final). skip_event is a game the
 // panel already saw finish, which the scoreboard may still list as live.
 // Returns 1 and fills event_id, kickoff_epoch and time_tbd, 0 when the team
-// does not play that day, -1 when the document does not parse.
+// does not play that day, -1 when the document does not parse or has no list
+// of games (an error in its place).
 template<typename TInput>
 int parse_team_game(TInput &input, uint32_t our_team_id, const std::string &skip_event, Schedule &out) {
   JsonDocument filter(detail::json_allocator());
@@ -1812,7 +1817,7 @@ int parse_team_game(TInput &input, uint32_t our_team_id, const std::string &skip
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                               DeserializationOption::NestingLimit(40));
-  if (err)
+  if (err || !doc["events"].is<JsonArrayConst>())
     return -1;
   for (JsonObjectConst ev : doc["events"].as<JsonArrayConst>()) {
     if (detail::str_or_empty(ev["status"]["type"]["state"]) == "post")

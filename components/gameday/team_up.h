@@ -104,7 +104,7 @@ constexpr uint32_t kTeamDirectBeats = 3;
 constexpr uint32_t kTeamSendGapMs = 200;      // never two notes closer than this
 constexpr int64_t kTeamSkewS = 30;            // a note from further off this panel's clock is old, or a replay
 constexpr uint32_t kTeamCelebGapMs = 8000;    // between two celebrations another panel asked for
-constexpr uint32_t kTeamCelebKeepMs = 90000;  // how long a celebrated score is remembered
+constexpr uint32_t kTeamCelebKeepMs = 120000;  // how long a celebrated score is remembered: past the longest TV delay
 constexpr uint32_t kTeamWaveMs = 350;         // a celebration reaches the next panel along this much later
 constexpr uint32_t kTeamGrayMs = 5000;        // how long the other side's panel goes gray
 constexpr uint32_t kTeamGray = 0x383838;
@@ -625,6 +625,16 @@ inline bool team_sample(const TeamScore &s) { return (s.event & kTeamSampleEvent
 // limit on what other panels can set off.
 class TeamScores {
  public:
+  // The score this panel's board has, on every draw (CelebKind::NONE for
+  // none). A redraw compares the same two reads again, also long after them
+  // (ESPN not answering, another page up), so a score is news only on the
+  // first one. A read with no score in it makes the next one news again.
+  bool news(const TeamScore &s) {
+    const bool big = team_celeb_kind(s.kind);
+    const bool fresh = big && !this->board_.same_score(s);
+    this->board_ = big ? s : TeamScore{};
+    return fresh;
+  }
   // Whether this score was celebrated here already.
   bool seen(const TeamScore &s, uint32_t now_ms) const {
     for (const auto &e : this->last_)
@@ -656,7 +666,17 @@ class TeamScores {
   Entry last_[kKeep];
   size_t next_{0};
   uint32_t heard_ms_{0};
+  TeamScore board_;  // what the last draw said to news()
 };
+
+constexpr uint32_t kTeamSplashMs = 5000;  // a celebration of this panel's own isn't cut short
+
+// Whether another panel's score would show here: not over a celebration of
+// this panel's own (splash_ms, 0 for none yet), on a dark screen or with the
+// board's page down (board_page_up(), sport_turn.h).
+inline bool team_can_play(bool dark, bool board_up, uint32_t splash_ms, uint32_t now_ms) {
+  return !dark && board_up && (splash_ms == 0 || now_ms - splash_ms >= kTeamSplashMs);
+}
 
 inline const Team *team_up_team(uint8_t league, uint32_t id) {
   for (size_t i = 0; i < kTeamCount; i++)

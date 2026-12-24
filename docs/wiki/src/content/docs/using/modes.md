@@ -72,26 +72,54 @@ With **Stick with the higher team**, the panel also checks every **Switch every*
 
 ### Choosing the leagues
 
-The league chips under the mode cards on the Home tab pick the leagues. Until you pick any, Live games follows the leagues of your favorites, and the page says so. With no favorites it follows every league, as a new panel does, with men's and women's college basketball from the Top 25 games, so tapping Live games on a new panel keeps what it was showing. Tapping a league then follows only that league; tap more to add them. Tap a league to choose by hand; **Back to automatic** goes back to following your favorites. At least one league stays on.
+The leagues Live games follows are the chips under the mode cards on the Home tab. Tap one to turn it off. **More leagues** under them opens the list of sports: tap a sport to see its leagues, and a league to turn it on or off.
 
-After the leagues come **F1**, **Golf** and **UFC**. With one on, the Scoreboard puts that sport's page up by itself while a race, a sprint or qualifying ([F1](/using/f1/)), a round on the Golf page's tours ([Golf](/using/golf/#the-golf-page)) or a bout ([UFC](/using/ufc/)) is on, whoever is in it, and goes back to the live games after. With a live game on too, the two take turns, each for **Switch every** (at least 30 seconds). They're apart from the leagues: turning one on or off leaves your leagues as they are, and **Showing** stays on **Scoreboard**.
+Until you pick any, Live games follows the leagues of your favorites, and the page says so. The first tap chooses by hand; **Back to automatic** goes back to following your favorites. At least one league stays on.
+
+With no favorites, or only golfers, it follows every league, as a new panel does, with men's and women's college basketball from the Top 25 games, so tapping Live games on a new panel keeps what it was showing. No league shows as a chip then. Tapping one under **More leagues** follows only that league; tap more to add them.
+
+**F1**, **Golf** and **UFC** are in the same list, under **Racing**, **Golf** and **Fighting**. With one on, the Scoreboard puts that sport's page up by itself while a race, a sprint or qualifying ([F1](/using/f1/)), a round on the Golf page's tours ([Golf](/using/golf/#the-golf-page)) or a bout ([UFC](/using/ufc/)) is on, whoever is in it, and goes back to the live games after. With a live game on too, the two take turns, each for **Switch every** (at least 30 seconds), and a switch waits up to 15 seconds for a celebration or a film to finish. They're apart from the leagues: turning one on or off leaves your leagues as they are, and **Showing** stays on **Scoreboard**.
 
 ### When nothing is live
 
 What the panel shows depends on whether you have favorites:
 
 - **With favorites**, it shows your first favorite's card, as in [How a team's game is shown](#how-a-teams-game-is-shown), with a line like "No live NFL games, showing DAL" at the front of the ticker. It keeps looking, and switches to a live game when one starts. When you switch to Live games, that card comes up at once if the panel read it in the last six hours, while the panel checks what's on; the line joins the ticker once it has checked, and a game that's on takes the board as soon as the panel finds it, usually within a second or two.
-- **With no favorites**, it rotates through the games still to come today under **Later today**, each with both logos, the start time and the TV channel, then the latest final scores for every league it follows, under headers like "Yesterday's NHL scores". When no game is left today, a "Next" card names the next matchup and its time, like "Next: BOS at NYR Thu 6:00 PM", or "vs" for a game at a neutral site, like a bowl game or a tournament game. A game drops off the Later today list once it starts.
+- **With no favorites**, it rotates through the games still to come today under **Later today**, each with both logos, the start time and the TV channel, then the latest final scores for every league it follows, under headers like "Yesterday's NHL scores". Games that start after midnight in your time zone come under **Tomorrow**. The days are your own time zone's. For final scores, a day lasts until 4 AM: at 1 AM tonight's games are still today's, and a game that started at 1 AM counts with the evening before. When no game is left today, a "Next" card names the next matchup and its time, like "Next: BOS at NYR Thu 6:00 PM", or "vs" for a game at a neutral site, like a bowl game or a tournament game. A game drops off the Later today list once it starts.
 
 A ranked college team has its AP rank on the tickers of the Later today and final score cards too, like "#19 ILL" at the end of the line, the same as in a game's own [ticker](/using/ticker/#what-it-shows).
 
 The panel waits for the next kickoff before it checks again, instead of checking every few minutes, and never waits more than 3 hours.
 
-A check that fails, on a slow or dropped connection, is tried again within a few minutes instead of waiting for that kickoff. The check for a live game comes first: a day of final scores that won't load is tried again after it, so it never holds up a game that kicked off.
+A check that fails, on a slow or dropped connection or because ESPN answered with an error, is tried again within a few minutes instead of waiting for that kickoff. The check for a live game comes first: a day of final scores that won't load is tried again after it, so it never holds up a game that kicked off.
 
 When there has been no game in the last week and none is coming, the board shows a gray clock and the ticker says "No live games right now".
 
 A change to the leagues, or to the favorites they follow, takes effect right away.
+
+## Sync with my TV
+
+Scores showing up before your TV? A streaming service or IPTV often runs 30 seconds or more behind the game, so the panel can give away a touchdown before you see it. **Sync with my TV** holds the game on the board back to match, by up to 90 seconds. It's off until you turn it on.
+
+Set it from [Home Assistant](/using/home-assistant/):
+
+1. Watch a live game that's on the panel.
+2. Right after any play on your TV, press **My TV just showed it**. A score, a timeout and halftime count too.
+3. **TV delay** changes to the number of seconds your TV is behind. From then on, the two match.
+
+A second or two off? Change **TV delay** by hand. `0` turns it off.
+
+With no Home Assistant, a script can do the same with `tv_sync` and `tv_delay` on the [Local API](/using/local-api/#when-games-are-on).
+
+The button goes by the newest play the panel has read. If your TV runs far behind, the panel may already be a play or two further on. Press it on the first play after a break, or change **TV delay** by hand. A script on the Local API can say which play it was.
+
+If the panel hasn't read a play in the last 90 seconds, **TV delay** stays as it is. Try again after the next one. College hockey, volleyball and soccer have no play-by-play, so there it goes by scores and breaks.
+
+**What waits:** everything about the game on the board. The score, the clock, the celebration, the last play, the final, and what Home Assistant and your [game events](/using/game-events/) get all come late together, and the clock keeps moving. In Live games, the panel stays on a game that ended until its final has been up.
+
+**What doesn't:** other games. Other games' scores on the ticker, another favorite's score banner and the cards between games stay live. When the board moves to another game, that game shows right away as it is now, and the delay starts again from its next update.
+
+**Switch every gets longer.** A game's first update is up only after the delay, so each turn lasts **Switch every** plus **TV delay**: with 1 minute and a delay of 60, a game stays up for 2 minutes and starts to move about halfway through. **Alternate** in Favorite teams works the same way. With **Switch every** under 15 seconds, the panel moves on before that first update.
 
 ## Remote buttons and modes
 
