@@ -46,6 +46,20 @@ int main() {
     CHECK(flags == 0 && c.unverified());
   }
 
+  // A bad signature further down reads the same to mbedTLS, and stays refused:
+  // under a root the panel knows, and under one it doesn't
+  for (bool known_root : {true, false}) {
+    for (uint32_t extra : {0u, kCertBadMd}) {
+      CertCheck c;
+      uint32_t flags = known_root ? 0 : kCertNotTrusted;
+      CHECK(c.step(known_root ? 0 : kCertVerifyFailed, 1, &flags, Source::SCORES) == 0);
+      flags = kCertNotTrusted | extra;
+      CHECK(c.step(kCertVerifyFailed, 0, &flags, Source::SCORES) == kCertVerifyFailed);
+      CHECK(flags == (kCertNotTrusted | extra));
+      CHECK(!c.unverified() && !c.refused());
+    }
+  }
+
   // Any other read is refused: updates, keys, webhooks
   {
     CertCheck c;

@@ -4676,8 +4676,10 @@ void GamedayComponent::set_follow_beta(bool on) {
   this->forget_update_();
   this->channel_switched_ = true;
   // Read the new manifest now, so the page shows what this channel offers.
-  if (this->beta_update_ != nullptr)
+  if (this->beta_update_ != nullptr) {
+    ::espn::update_look_starts();
     this->beta_update_->update();
+  }
   this->rebuild_state_(&this->last_fields_);
 #else
   (void) on;  // no beta channel in this build
@@ -4692,6 +4694,7 @@ void GamedayComponent::check_for_update() {
   this->update_check_ms_ = millis();
   this->set_update_check_(::espn::UpdateCheck::RUNNING);
   this->drop_kept_conns_();
+  ::espn::update_look_starts();
   this->beta_update_->update();
 #elif defined(USE_UPDATE)
   for (auto *u : App.get_updates())
@@ -4742,6 +4745,7 @@ void GamedayComponent::update_schedule_tick_() {
   if (this->beta_update_->state == update::UPDATE_STATE_INSTALLING)
     return;
   this->drop_kept_conns_();
+  ::espn::update_look_starts();
   this->beta_update_->update();
 }
 
@@ -6520,8 +6524,6 @@ void GamedayComponent::run_job_() {
     // Any status will do, a 404 or a 503 carries the date just the same.
     std::vector<http_request::Header> headers = {{"User-Agent", USER_AGENT}};
     this->espn_requests_++;
-    // A time server's answer isn't verified either.
-    ::espn::UnverifiedOk unverified_ok(::espn::Source::SCORES);
     auto container = this->http_->get(HTTP_CLOCK_URL, headers, {"date"});
     if (container == nullptr) {
       ESP_LOGW(TAG, "Request failed: %s", HTTP_CLOCK_URL);
@@ -8233,8 +8235,9 @@ void GamedayComponent::run_wx_job_() {
   // which the device page streams to the network and the problem report
   // keeps.
   ESP_LOGD(TAG, "Weather: reading the %s", stations ? "stations" : "forecast");
-  // Not the guess at the panel's own town (5): the owner's forecast would
-  // follow a wrong answer.
+  // Not the guess at the panel's own town (5): nobody asked for it, and the
+  // forecast would follow a wrong answer. A town the owner typed is looked up,
+  // or a panel with an old list could never be given one.
   ::espn::UnverifiedOk unverified_ok(j.need_wx == 5 ? ::espn::Source::NONE : ::espn::Source::FORECAST);
   auto container = this->http_->get(j.wx_url, headers, {"retry-after"});
   if (container == nullptr) {

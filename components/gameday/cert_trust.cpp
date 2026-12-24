@@ -68,8 +68,6 @@ extern "C" esp_err_t __wrap_esp_crt_bundle_attach(void *conf) {
   if (err != ESP_OK || conf == nullptr)
     return err;
   t_check = {};
-  if (on_update_task())
-    s_update_refused = false;
   mbedtls_ssl_conf_verify(static_cast<mbedtls_ssl_config *>(conf), verify, nullptr);
   return ESP_OK;
 }
@@ -78,6 +76,7 @@ namespace espn {
 
 bool source_unverified(Source source) { return unverified_lately(s_unverified_at[(int) source].load(), now_s()); }
 bool update_refused_unverified() { return s_update_refused.load(); }
+void update_look_starts() { s_update_refused = false; }
 
 }  // namespace espn
 

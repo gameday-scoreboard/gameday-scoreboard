@@ -28,21 +28,26 @@ static constexpr uint32_t kCertNotTrusted = 0x08;
 static constexpr uint32_t kCertBadMd = 0x4000;
 static constexpr int kCertVerifyFailed = -0x2700;
 
-// Whether ESP-IDF's check of one certificate failed only because no root in
-// the list vouches for it. Anything else wrong with it, like a wrong name,
-// is never let through.
+// Whether ESP-IDF's check of one certificate failed only because nothing in
+// the list vouches for it. A wrong name or any other fault is not this. mbedTLS
+// gives the same answer for a bad signature further down the chain, so only
+// the top certificate's counts (CertCheck). Its own signature is one nobody
+// here can check, so a weak hash on it changes nothing.
 inline bool cert_unknown_root(int ret, uint32_t flags) {
   return ret == kCertVerifyFailed && (flags & ~kCertBadMd) == kCertNotTrusted;
 }
 
 // One connection's certificates, checked from the root's end down to the
-// server's own at depth 0.
+// server's own at depth 0. Only the first can have an unknown root: each one
+// after it was signed by the one before, or the server is refused.
 class CertCheck {
  public:
   // Takes ESP-IDF's answer for one certificate and returns the one to give
   // mbedTLS, changing flags along with it. `allowed` is the running read's.
   int step(int ret, int depth, uint32_t *flags, Source allowed) {
-    if (cert_unknown_root(ret, *flags)) {
+    const bool top = !this->started_;
+    this->started_ = true;
+    if (top && cert_unknown_root(ret, *flags)) {
       if (allowed == Source::NONE) {
         this->refused_ = true;
         return ret;
@@ -61,7 +66,7 @@ class CertCheck {
   bool refused() const { return this->refused_; }
 
  private:
-  bool let_through_{false}, unverified_{false}, refused_{false};
+  bool started_{false}, let_through_{false}, unverified_{false}, refused_{false};
 };
 
 // How long after its last unverified read a source still counts as one. The
@@ -97,9 +102,12 @@ class UnverifiedOk {
 bool source_unverified(Source source);
 // Whether the last look for an update was refused for that reason.
 bool update_refused_unverified();
+// A new look for an update starts: forget how the last one went.
+void update_look_starts();
 #else
 inline bool source_unverified(Source) { return false; }
 inline bool update_refused_unverified() { return false; }
+inline void update_look_starts() {}
 #endif
 
 }  // namespace espn
