@@ -5385,6 +5385,9 @@ test("a message box emptied and not saved stays empty, and one typed the same as
   await page.locator("#msgSave").click();
   await expectSet(request, { msg: "", msgurl: "", msgevery: "5" });
   await expect(page.locator("#toast")).toHaveText("Message card off");
+  // The box follows the panel again once the page has read back its own save
+  await elsewhere(page, request, { msg: "Pints $3" }, "Between");
+  await expect(box).toHaveValue("Pints $3");
   // Typed here, and the same saved from another phone: nothing left to save
   await box.fill("Quiz at 8");
   await box.blur();
