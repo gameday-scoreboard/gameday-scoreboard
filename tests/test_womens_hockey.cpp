@@ -45,8 +45,8 @@ static int checks = 0;
       show(bv);                                           \
     }                                                     \
   } while (0)
-static void show(const std::string &s) { printf("  [%s]\n", s.c_str()); }
-static void show(int64_t v) { printf("  [%lld]\n", (long long) v); }
+[[maybe_unused]] static void show(const std::string &s) { printf("  [%s]\n", s.c_str()); }
+[[maybe_unused]] static void show(int64_t v) { printf("  [%lld]\n", (long long) v); }
 
 #if LEAGUE_PWHL() || LEAGUE_WCHK()
 using espn::detail::line_extra_name;

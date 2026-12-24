@@ -256,7 +256,7 @@ std::string team_logo_url(League league, uint32_t espn_id, const char *abbr) {
 
 // What a hockey league's own rules and colors add to a game built from the
 // day's list, which has no event to read them from (hockey_from_event).
-static void hockey_snapshot(League league, GameSnapshot &g) {
+static void hockey_snapshot([[maybe_unused]] League league, [[maybe_unused]] GameSnapshot &g) {
 #if LEAGUE_PWHL() || LEAGUE_WCHK()
   if (g.sport != Sport::HOCKEY)
     return;
