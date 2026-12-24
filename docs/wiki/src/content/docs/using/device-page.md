@@ -178,7 +178,7 @@ Tap a sport to open its leagues, and a league for its teams. Once you have teams
 
 The search box looks through every league at once, wherever you are in the chooser, and periods, accents, apostrophes and hyphens don't matter: `st louis` finds the St. Louis teams and `hawaii` finds Hawai'i. In a golf tour it looks golfers up by name instead (see [Golf](/using/golf/#follow-a-golfer)). A golfer you add is listed by the name the panel keeps for them, so every phone or computer shows the same name. The chooser stays open so you can add several: a tap adds a team to the end of your list, a tap on a checked team takes it out, and **Done** closes it.
 
-The first tab, **On now**, lists today's games in every league, under **Live now**, **Later today**, **Final** and **Postponed or canceled**. Tap a side to add that team. Once you have teams, the chooser opens on **On now** when a game is live, and on your first favorite's league otherwise.
+The first tab, **On now**, lists today's games in the leagues you follow, your favorites' and the ones on in Live games, under **Live now**, **Later today**, **Final** and **Postponed or canceled**. **Show every league** at the top adds the rest, until you open the chooser again. Tap a side to add that team. Once you have teams, the chooser opens on **On now** when a game is live in one of those leagues, and on your first favorite's league otherwise.
 
 Each league tab starts with that league's games today, under the same headings, and lists all of its teams under a **Teams** heading after them. Tap a side to add that team. **Final** and **Postponed or canceled** start folded, with a count; tap the heading to open one. A league with no games today shows just its teams.
 
