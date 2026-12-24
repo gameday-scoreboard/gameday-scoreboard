@@ -15,9 +15,10 @@ next release" notes out of the docs), so naming the release is mechanical:
 2. Work out the version the way a beta does (scripts/beta_version.py): the
    newest tag plus one, or YYYY.M.0 in a new month.
 3. Open "Release prep: vX.Y.Z" into dev, which renames `## Unreleased` to
-   `## vX.Y.Z` and sets `version` in firmware/gameday-common.yaml, wait for
-   its checks and merge it.
-4. Open "Promote dev to beta for vX.Y.Z". The promotion is never merged
+   `## vX.Y.Z`, sets `version` in firmware/gameday-common.yaml and deletes
+   the beta-tests files that already shipped, wait for its checks and merge it.
+4. Open "Promote dev to beta for vX.Y.Z", with what to test on the beta
+   (scripts/beta_tests.py) in its description. The promotion is never merged
    here: it merges on the repo owner's go, once its checks are green.
 
 Run it again after a failure: a step already done (the prep merged, the
@@ -36,6 +37,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import beta_tests  # noqa: E402
 import beta_version  # noqa: E402
 import changelog_check  # noqa: E402
 
@@ -131,13 +133,14 @@ def find_pr(base, head):
 
 def prep_body(version):
     """The release prep PR's description. It passes the PR checks in
-    docs-check.yml: the no-docs line, and the Not tested line
-    (scripts/not_tested_check.py)."""
+    docs-check.yml: the no-docs line, the Not tested line and the no beta
+    test line (scripts/pr_check.py)."""
     return (f"Names the release on dev: `## Unreleased` becomes `## v{version}` in CHANGELOG.md "
             f"and `version` in {YAML} is `{version}`. Made by scripts/promote.py.\n\n"
             "No owner-visible change, no docs: the release's notes and docs went in with each change.\n\n"
             "Not tested: nothing new, it only renames a heading and sets the version; "
-            "each change was tested in its own PR.\n")
+            "each change was tested in its own PR.\n\n"
+            "No beta test: each change brought its own.\n")
 
 
 def prep(version, dry_run):
@@ -154,6 +157,9 @@ def prep(version, dry_run):
             y = wt / YAML
             y.write_text(set_version(y.read_text(encoding="utf-8"), version), encoding="utf-8", newline="\n")
             run("git", "add", "CHANGELOG.md", YAML, cwd=wt)
+            shipped = sorted(set(beta_tests.paths("origin/main")) & set(beta_tests.paths(DEV)))
+            if shipped:
+                run("git", "rm", "-q", *shipped, cwd=wt)
             run("git", "commit", "-m", f"Release prep: v{version}", cwd=wt)
             run("git", "push", "-u", "origin", branch, cwd=wt)
         finally:
@@ -185,7 +191,9 @@ def promote(version, prep_number, dry_run):
     if dry_run and not notes:  # the prep that renames the heading hasn't run
         notes = section_text(changelog, "Unreleased")
     prep_line = f", with the release prep (#{prep_number})" if prep_number else ""
-    body = (f"Promotes dev to beta for v{version}{prep_line}.\n\n{notes}\n\n"
+    tests = beta_tests.markdown(beta_tests.unreleased(DEV))
+    tests = f"## What to test on this beta\n\n{tests}\n\n" if tests else ""
+    body = (f"Promotes dev to beta for v{version}{prep_line}.\n\n{notes}\n\n{tests}"
             "Tested: dev's checks are green at the release prep. The beta's hardware sign-off follows this promotion.\n")
     if dry_run:
         print(f"Would open 'Promote dev to beta for v{version}' with this description:\n\n{body}")

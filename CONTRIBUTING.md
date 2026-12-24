@@ -164,6 +164,12 @@ league, hardware. The PR template has the line; CI fails the PR while
 it's empty. If everything was covered, say what covered it:
 `Not tested: nothing, <what covered it>`.
 
+Then say what to try on the beta. A PR into `dev` that changes `firmware/`
+or `components/` adds one small file, `beta-tests/<branch>.md`, with a line
+for each thing worth trying and what should happen
+([the format](beta-tests/README.md)). If the beta can't show the change,
+write `No beta test: <why>` in the description instead.
+
 ### Docs
 
 The docs at [docs.gameday-scoreboard.com](https://docs.gameday-scoreboard.com/)

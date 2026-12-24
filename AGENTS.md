@@ -248,6 +248,13 @@ over is its own PR, never a side effect of another change.
   description: a board, a layout, a league, hardware. CI's "Says what
   wasn't tested" job fails a PR into `dev` opened from Dec 5, 2026 that
   changes `firmware/`, `components/` or `tests/` without one.
+- A PR that changes `firmware/` or `components/` also says what to test on
+  the beta, in a new file `beta-tests/<branch>.md`: `- try: ...` for what
+  anyone on the beta can do, in an owner's words, and `- bench: ...` for
+  what only the maintainers' test panels can (`beta-tests/README.md`). Start
+  from the `Not tested:` line. If the beta can't show the change, the
+  description has a line `No beta test: <why>`. CI's "Says what to test on
+  beta" job checks it on PRs opened from Dec 28, 2026.
 
 ## Shared data and workarounds
 
@@ -270,7 +277,7 @@ over is its own PR, never a side effect of another change.
   `python3 scripts/pr_check.py --body-file <file>`. It checks the merge with
   your copy of `origin/dev`, so an old copy can pass here and fail in CI;
   from a fork, run `git fetch --tags upstream dev` and add `--base upstream/dev`. CI's
-  branch, docs, changelog and Not tested jobs run the same rules, so a pass
+  branch, docs, changelog, Not tested and beta test jobs run the same rules, so a pass
   there is a pass in CI. A new rule about a PR goes in that script, not in
   a workflow.
 - One PR, one change, small enough to read in a sitting: aim for under
