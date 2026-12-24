@@ -85,13 +85,13 @@ With no favorites, or only golfers, it follows every league, as a new panel does
 What the panel shows depends on whether you have favorites:
 
 - **With favorites**, it shows your first favorite's card, as in [How a team's game is shown](#how-a-teams-game-is-shown), with a line like "No live NFL games, showing DAL" at the front of the ticker. It keeps looking, and switches to a live game when one starts. When you switch to Live games, that card comes up at once if the panel read it in the last six hours, while the panel checks what's on; the line joins the ticker once it has checked, and a game that's on takes the board as soon as the panel finds it, usually within a second or two.
-- **With no favorites**, it rotates through the games still to come today under **Later today**, each with both logos, the start time and the TV channel, then the latest final scores for every league it follows, under headers like "Yesterday's NHL scores". When no game is left today, a "Next" card names the next matchup and its time, like "Next: BOS at NYR Thu 6:00 PM", or "vs" for a game at a neutral site, like a bowl game or a tournament game. A game drops off the Later today list once it starts.
+- **With no favorites**, it rotates through the games still to come today under **Later today**, each with both logos, the start time and the TV channel, then the latest final scores for every league it follows, under headers like "Yesterday's NHL scores". Games that start after midnight in your time zone come under **Tomorrow**. The days are your own time zone's. For final scores, a day lasts until 4 AM: at 1 AM tonight's games are still today's, and a game that started at 1 AM counts with the evening before. When no game is left today, a "Next" card names the next matchup and its time, like "Next: BOS at NYR Thu 6:00 PM", or "vs" for a game at a neutral site, like a bowl game or a tournament game. A game drops off the Later today list once it starts.
 
 A ranked college team has its AP rank on the tickers of the Later today and final score cards too, like "#19 ILL" at the end of the line, the same as in a game's own [ticker](/using/ticker/#what-it-shows).
 
 The panel waits for the next kickoff before it checks again, instead of checking every few minutes, and never waits more than 3 hours.
 
-A check that fails, on a slow or dropped connection, is tried again within a few minutes instead of waiting for that kickoff. The check for a live game comes first: a day of final scores that won't load is tried again after it, so it never holds up a game that kicked off.
+A check that fails, on a slow or dropped connection or because ESPN answered with an error, is tried again within a few minutes instead of waiting for that kickoff. The check for a live game comes first: a day of final scores that won't load is tried again after it, so it never holds up a game that kicked off.
 
 When there has been no game in the last week and none is coming, the board shows a gray clock and the ticker says "No live games right now".
 

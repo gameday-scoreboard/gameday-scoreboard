@@ -64,6 +64,16 @@ inline uint32_t fav_stamp_after_drop(uint32_t stamp, bool stamped_by_dropped_rea
   return stamped_by_dropped_read ? 0 : stamp;
 }
 
+// The stamp after a favorite's refresh failed, its team read or the read of
+// the game that named. One with no game of its own (missing) is due after
+// fav_read_due's retry already. One with its game would wait the whole
+// refresh_ms, so its stamp moves back to make it due retry_ms after `now`: an
+// outage doesn't use up the read.
+inline uint32_t fav_stamp_after_fail(uint32_t stamp, bool missing, uint32_t now, uint32_t retry_ms,
+                                     uint32_t refresh_ms) {
+  return missing ? stamp : now - (refresh_ms - retry_ms);
+}
+
 // After a favorite's game poll failed: read its team again now? As
 // reread_team_after_poll (poll_timing.h), once per game (again). A game under
 // way takes two failed polls in a row (fails, this one included): a single
@@ -112,6 +122,14 @@ inline bool fav_locked(const FavGame &g, int64_t now, const FavRules &r) {
     default:
       return false;
   }
+}
+
+// A start held up, by weather say: ESPN still has the game before its start
+// this long after it. A poll or two late is ESPN, not a delay.
+constexpr int64_t kLateStartS = 15 * 60;
+// Reads a FavGame or a GameSnapshot.
+template<typename G> inline bool fav_start_late(const G &g, int64_t now) {
+  return g.state == GameState::PRE && !g.time_tbd && now - g.kickoff_epoch > kLateStartS;
 }
 
 // May the idle playlist show this card? `today` applies the today-only filter.
@@ -177,8 +195,13 @@ inline FavChoice pick_favorite(const std::vector<FavGame> &games, int64_t now, c
     if (plays(pinned)) {
       c.index = pinned;
     } else if (!r.alternate) {
+      // The higher slot, but its countdown doesn't hold the board through a
+      // delay while another favorite's game is on, or its final still up.
+      bool under_way = false;
       for (int i = 0; i < (int) games.size(); i++)
-        if (locked(i)) {
+        under_way = under_way || (locked(i) && games[i].state != GameState::PRE);
+      for (int i = 0; i < (int) games.size(); i++)
+        if (locked(i) && !(under_way && fav_start_late(games[i], now))) {
           c.index = i;
           break;
         }
