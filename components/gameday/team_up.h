@@ -104,7 +104,14 @@ constexpr uint32_t kTeamDirectBeats = 3;
 constexpr uint32_t kTeamSendGapMs = 200;      // never two notes closer than this
 constexpr int64_t kTeamSkewS = 30;            // a note from further off this panel's clock is old, or a replay
 constexpr uint32_t kTeamCelebGapMs = 8000;    // between two celebrations another panel asked for
-constexpr uint32_t kTeamCelebKeepMs = 90000;  // how long a celebrated score is remembered
+// How long a celebrated score is remembered. Long enough for a panel that
+// reads it late: three failed reads in a row, or the home's internet out for a
+// few minutes. Its first read of the score is not a new one.
+constexpr uint32_t kTeamCelebKeepMs = 15u * 60 * 1000;
+// And by a panel on another game, which only hears of it and can't see one
+// taken back on review and scored again to the same number.
+constexpr uint32_t kTeamHeardKeepMs = 90000;
+constexpr uint32_t kTeamBackHoldMs = 90000;   // a score gone from this panel's reads this long was taken back (celebrate.h)
 constexpr uint32_t kTeamWaveMs = 350;         // a celebration reaches the next panel along this much later
 constexpr uint32_t kTeamGrayMs = 5000;        // how long the other side's panel goes gray
 constexpr uint32_t kTeamGray = 0x383838;
@@ -635,20 +642,41 @@ class TeamScores {
     this->board_ = big ? s : TeamScore{};
     return fresh;
   }
-  // Whether this score was celebrated here already.
-  bool seen(const TeamScore &s, uint32_t now_ms) const {
+  // This panel's read of a game, on every draw. A score it had that is gone
+  // from it for kTeamBackHoldMs was taken back on review: forgotten, so the
+  // next one like it is celebrated. One this panel never had is only late here.
+  void board(uint8_t league, uint64_t event, uint32_t team, uint16_t us, uint32_t opp, uint16_t them, bool over,
+             uint32_t now_ms) {
+    for (auto &e : this->last_) {
+      const TeamScore &s = e.score;
+      if (e.ms == 0 || s.league != league || s.event != event || (s.team != team && s.team != opp))
+        continue;
+      if ((s.team == team ? us : them) >= s.us && (over || s.kind != CelebKind::WIN)) {
+        e.had = true;
+        e.gone_ms = 0;
+      } else if (e.had && e.gone_ms == 0) {
+        e.gone_ms = now_ms == 0 ? 1 : now_ms;
+      } else if (e.had && now_ms - e.gone_ms >= kTeamBackHoldMs) {
+        e = Entry{};
+      }
+    }
+  }
+  // Whether this score was celebrated here already. told: another panel says
+  // it, and this isn't the panel's own read.
+  bool seen(const TeamScore &s, uint32_t now_ms, bool told = false) const {
     for (const auto &e : this->last_)
-      if (e.ms != 0 && now_ms - e.ms < kTeamCelebKeepMs && e.score.same_score(s))
+      if (e.ms != 0 && now_ms - e.ms < (told && !e.had ? kTeamHeardKeepMs : kTeamCelebKeepMs) && e.score.same_score(s))
         return true;
     return false;
   }
-  void keep(const TeamScore &s, uint32_t now_ms) {
-    this->last_[this->next_] = {s, now_ms == 0 ? 1 : now_ms};
+  // had: this panel's own read has it.
+  void keep(const TeamScore &s, uint32_t now_ms, bool had = false) {
+    this->last_[this->next_] = {s, now_ms == 0 ? 1 : now_ms, had, 0};
     this->next_ = (this->next_ + 1) % kKeep;
   }
   // Another panel's score: true to celebrate it now.
   bool take(const TeamScore &s, uint32_t now_ms) {
-    if (!team_celeb_kind(s.kind) || this->seen(s, now_ms))
+    if (!team_celeb_kind(s.kind) || this->seen(s, now_ms, true))
       return false;
     if (this->heard_ms_ != 0 && now_ms - this->heard_ms_ < kTeamCelebGapMs)
       return false;
@@ -658,10 +686,12 @@ class TeamScores {
   }
 
  protected:
-  static constexpr size_t kKeep = 8;
+  static constexpr size_t kKeep = 16;
   struct Entry {
     TeamScore score;
     uint32_t ms{0};
+    bool had{false};      // this panel's own read had it too
+    uint32_t gone_ms{0};  // when that read lost it, 0 if it didn't
   };
   Entry last_[kKeep];
   size_t next_{0};
