@@ -117,6 +117,10 @@ inline constexpr LeagueInfo kLeagues[] = {
     // runs to a few hundred KB, so no Up next list either.
     LEAGUE_ROW(WCBB, "wcbb", "basketball/womens-college-basketball", "NCAAW", "ncaa", Sport::BASKETBALL, false, true, 30,
                "women's college basketball")
+    // The NBA's G League, on the NBA's board. A team's season schedule is
+    // ~570 KB, so no Up next list.
+    LEAGUE_ROW(GLEAGUE, "gleague", "basketball/nba-development", "G League", "nba-development", Sport::BASKETBALL,
+               false, false, 30)
     // A team's season schedule is ~1.1 MB, so no Up next list
     LEAGUE_ROW(NHL, "nhl", "hockey/nhl", "NHL", "nhl", Sport::HOCKEY, false, false, 30)
     // Women's college volleyball. A team's season schedule is ~300 KB, the

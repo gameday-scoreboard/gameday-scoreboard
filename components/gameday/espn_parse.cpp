@@ -220,6 +220,15 @@ std::string scan_url(League league, int64_t now_epoch, bool top25, uint32_t grou
 std::string dark_logo(const char *url) {
   if (url == nullptr)
     return "";
+#if LEAGUE_GLEAGUE()
+  // ".../guid/<id>/logos/default.png", where ESPN keeps a few teams' logos.
+  const char *guid = strstr(url, "/guid/");
+  const char *file = guid != nullptr ? strstr(guid, "/default.png") : nullptr;
+  if (file != nullptr)
+    return std::string("https://a.espncdn.com/combiner/i?img=")
+        .append(guid, file - guid)
+        .append("/default-dark.png&w=64&h=64");
+#endif
   // "/500/" becomes "/500-dark/", and a team logo goes through the resizer.
   const char *dark = strstr(url, "/500/");
   const char *path = strstr(url, "/i/teamlogos/");
@@ -250,6 +259,18 @@ std::string team_logo_url(League league, uint32_t espn_id, const char *abbr) {
     return "";
   std::string file = l->logo_by_id ? std::to_string(espn_id) : a;
   bool scoreboard = league == League::NFL || league == League::MLB || league == League::NBA || league == League::NHL;
+#if LEAGUE_GLEAGUE()
+  if (league == League::GLEAGUE) {
+    const char *guid = espn_id == 22  ? "ed81f2d5-eaa5-343d-5b76-c685a731f733"   // Coachella Valley
+                       : espn_id == 7 ? "373d77e0-4edd-aaeb-ec83-eefc2ca511cb"  // Noblesville
+                                      : nullptr;
+    if (guid != nullptr)
+      return dark_logo((std::string("https://a.espncdn.com/guid/") + guid + "/logos/default.png").c_str());
+    // Two go by ESPN's longer names, and Rip City's is with the plain ones.
+    scoreboard = espn_id != 128019;
+    file = espn_id == 128019 ? "rcity" : espn_id == 129713 ? "valley" : file;
+  }
+#endif
   return dark_logo((std::string("https://a.espncdn.com/i/teamlogos/") + l->logo_dir +
                     (scoreboard ? "/500/scoreboard/" : "/500/") + file + ".png").c_str());
 }

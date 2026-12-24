@@ -75,6 +75,7 @@ MIN_TEAMS = {
     "NHL": 32,
     "WCVB": 340,
     "MCHK": 60,
+    "GLEAGUE": 31,
 }
 
 
@@ -119,6 +120,24 @@ def pro_teams(league, path):
     for entry in data["sports"][0]["leagues"][0]["teams"]:
         t = entry["team"]
         teams.append((league, int(t["id"]), t["abbreviation"], t["displayName"], 0))
+    return teams
+
+
+# The G League's own codes for the two of ESPN's too long for a score's column.
+SHORT_CODES = {"RCITY": "RCR", "VALLEY": "VAL"}
+
+
+def standings_teams(league, path):
+    """The clubs in the league's standings, where ESPN's team list has more:
+    the G League's (34 in December 2026) keeps a team that closed in 2024
+    and two guest teams."""
+    data = get(f"{STANDINGS_ROOT}/{path}/standings")
+    teams = []
+    for table in [data, *data.get("children", [])]:
+        for entry in table.get("standings", {}).get("entries", []):
+            t = entry["team"]
+            abbr = SHORT_CODES.get(t["abbreviation"], t["abbreviation"])
+            teams.append((league, int(t["id"]), abbr, t["displayName"], 0))
     return teams
 
 
@@ -270,6 +289,8 @@ def main():
             fresh = college_volleyball_teams(lg, paths[lg])
         elif lg == "MCHK":
             fresh = college_hockey_teams(lg, paths[lg])
+        elif lg == "GLEAGUE":
+            fresh = standings_teams(lg, paths[lg])
         else:
             fresh = pro_teams(lg, paths[lg])
         print(f"{lg}: {len(fresh)} teams")

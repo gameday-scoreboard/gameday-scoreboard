@@ -82,3 +82,37 @@ Manchester | England | GB | 53.48 | -2.24 | epl:MAN epl:MNC
 Newcastle | England | GB | 54.98 | -1.61 | epl:NEW
 Nottingham | England | GB | 52.95 | -1.15 | epl:NFO
 Sunderland | England | GB | 54.91 | -1.38 | epl:SUN
+
+# The G League. A club in no metro above goes in its state's, or else the
+# nearest: a metro of its own would take the big clubs from the owners there.
+Phoenix | gleague:VAL
+Atlanta | gleague:CPS
+Austin | gleague:AUS
+Boston | gleague:MNE
+Charlotte | gleague:GBO
+Chicago | gleague:WCB
+Cleveland | gleague:CLC
+Dallas-Fort Worth | gleague:TEX
+Detroit | gleague:MCC gleague:GRD
+Green Bay | gleague:WIS
+Indianapolis | gleague:NOB
+Kansas City | gleague:IWA
+Los Angeles | gleague:CVL
+Memphis | gleague:MHU
+Milwaukee | gleague:WIS
+Minneapolis-Saint Paul | gleague:SXF
+New Orleans | gleague:LAK
+New York | gleague:LIN gleague:WES
+Oklahoma City | gleague:OKL
+Orlando | gleague:OSC
+Philadelphia | gleague:DEL
+Portland | gleague:RCR
+Raleigh | gleague:GBO
+Sacramento | gleague:STO
+Salt Lake City | gleague:SLC
+San Antonio | gleague:RGV
+San Diego | gleague:SAN
+San Francisco Bay Area | gleague:SCW
+Washington | gleague:CAP
+Toronto | gleague:RAP
+Mexico City | Mexico | MX | 19.43 | -99.13 | gleague:MXC

@@ -106,6 +106,11 @@ struct Basketball {
   // "Roman 9 reb"; "" under 3 of each. Arrays, not strings, as hockey's goal
   // is.
   char team_extra[24]{}, opp_extra[24]{};
+#if LEAGUE_GLEAGUE()
+  // Seconds played of a G League overtime, which has no clock
+  // (target_overtime, sport_basketball.cpp); -1 anywhere else.
+  int16_t ot_played{-1};
+#endif
 };
 
 // Hockey's extras. ESPN's period 5 is the shootout in an NHL regular-season

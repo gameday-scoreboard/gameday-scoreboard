@@ -310,6 +310,10 @@ inline bool in_action(const GameSnapshot &g, League league) {
     return true;
   if (abs(g.team_score - g.opp_score) > action_margin(sport))
     return false;
+#if LEAGUE_GLEAGUE()
+  if (g.nba.ot_played >= 0)
+    return true;  // an overtime with no clock
+#endif
   int clock = clock_seconds(g.display_clock);
   if (clock < 0)
     return false;
