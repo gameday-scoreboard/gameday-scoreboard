@@ -173,7 +173,7 @@ gameday:
                 // it: it stays until somebody picks something else.
                 if (want == K::SMART && !id(gd_sb_pinned)) {
                   id(gd_sb_pinned) = true;
-                  id(gd_sb_pin_sync).execute();
+                  id(gameday_ctl).sync_pick();
                 }
                 return;
               }

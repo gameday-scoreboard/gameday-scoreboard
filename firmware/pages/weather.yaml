@@ -63,7 +63,7 @@ esphome:
               }
               if (wx != id(gd_wxp_pinned)) {
                 id(gd_wxp_pinned) = wx;
-                id(gd_wxp_pin_sync).execute();
+                id(gameday_ctl).sync_pick();
                 ESP_LOGI("weather", wx ? "Showing Weather until somebody picks something else"
                                        : "Weather no longer picked under Showing");
               }
@@ -75,12 +75,6 @@ esphome:
             }
 
 script:
-  # Into flash at once, as gd_sb_pin_sync does for the Smart board.
-  - id: gd_wxp_pin_sync
-    mode: restart
-    then:
-      - delay: 1100ms
-      - lambda: 'id(gameday_ctl).sync_soon();'
   - id: gd_wxp_draw
     mode: single
     then:

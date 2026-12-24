@@ -260,6 +260,8 @@ template<class T> T &psram_object() {
 // Favorite Teams mode holds up to this many teams. The WizMote's buttons 1-4
 // jump to the first four.
 static constexpr uint8_t FAV_MAX = 16;
+// sync_pick(): past the 1 s poll that saves a restored YAML global.
+static constexpr uint32_t PICK_SYNC_MS = 1100;
 
 #ifdef USE_CAPTIVE_PORTAL
 // Whether a request came in on the panel's own hotspot (hotspot_save.cpp).
@@ -666,6 +668,15 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool board_waits_read() const;
   void sync_soon() {
     this->defer("prefs_sync", [this]() { this->sync_prefs_(); });
+  }
+  // What Showing has up (the gd_*_pinned globals and gd_fx_list_at in the
+  // page YAML), into flash at once like every other setting. A restored global
+  // saves itself on a 1 s poll and ESPHome writes flash only every 60 s, so a
+  // power cut in that minute brought the panel back on the page before. Waits
+  // out the poll first. Another pick starts the wait over, and the one write
+  // has both. Main loop only.
+  void sync_pick() {
+    this->set_timeout("pick_sync", PICK_SYNC_MS, [this]() { this->sync_prefs_(); });
   }
   // Heat and power marks (guard.h). guard_brightness() is what the display
   // gets for the owner's Brightness, after the night schedule (night.h)

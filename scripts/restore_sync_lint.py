@@ -7,10 +7,11 @@ Restart button, esphome upload) is a clean shutdown, so it always finds the
 value. An owner who unplugs the panel within the minute loses it. The
 firmware's rule since v2026.10.2 is "saved the moment you change them":
 the component's own setters call sync_prefs_(), and YAML entities call
-id(gameday_ctl).sync_soon() when they change (Scroll Speed, the light).
+id(gameday_ctl).sync_soon() when they change (Scroll Speed, the light), or
+sync_pick() for a global, which waits out the global's own 1 s poll first.
 
 This lint finds restored YAML values with no sync: an entity whose block has
-no sync_soon()/sync_prefs, or a global assigned in a lambda that has none.
+no sync_soon()/sync_pick()/sync_prefs, or a global assigned in a lambda that has none.
 
   python3 scripts/restore_sync_lint.py <repo dir>   exit 1 when any are found
   python3 scripts/restore_sync_lint.py --selftest
@@ -22,7 +23,7 @@ import tempfile
 from pathlib import Path
 
 RESTORES = re.compile(r"^\s*(restore_value:\s*(yes|true|True)|restore_mode:\s*RESTORE\w*)\s*$")
-SYNC = re.compile(r"sync_soon\(\)|sync_prefs_?\(\)|global_preferences->sync\(\)")
+SYNC = re.compile(r"sync_soon\(\)|sync_pick\(\)|sync_prefs_?\(\)|global_preferences->sync\(\)")
 
 
 def indent(s):
@@ -132,6 +133,10 @@ SELFTEST = {
     "good_global": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
                     "script:\n  - id: s1\n    then:\n      - lambda: 'id(gameday_ctl).sync_soon();'\n"
                     "interval:\n  - interval: 1s\n    then:\n      - lambda: 'id(g1) = true; id(s1).execute();'\n", 0),
+    # The same global, synced by the component past its poll: passes.
+    "good_pick": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
+                  "interval:\n  - interval: 1s\n    then:\n"
+                  "      - lambda: 'id(g1) = true; id(gameday_ctl).sync_pick();'\n", 0),
     # The bad number again, in the copy of a remote package a local build leaves: not ours, skipped.
     "esphome_copy": ("number:\n  - platform: template\n    id: n1\n    restore_value: yes\n"
                      "    set_action:\n      - lambda: 'x = 1;'\n", 0, ".esphome/packages/0a1b/t.yaml"),
