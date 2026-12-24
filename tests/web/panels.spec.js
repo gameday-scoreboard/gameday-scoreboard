@@ -297,6 +297,29 @@ test("No thanks is asked once, and leaves a neighbor's panel alone", async ({ pa
   expect(net[KITCHEN].me.teamup).toBe("split");
 });
 
+for (const [device, viewport] of [["phone", { width: 390, height: 844 }], ["computer", { width: 1280, height: 900 }]]) {
+  test(`Team up's offer comes up under the live picture on a ${device}, which stays where it was`, async ({ page, request, net }) => {
+    await page.setViewportSize(viewport);
+    net[KITCHEN] = teamed(KITCHEN, "gameday-61dd00", "Kitchen");
+    // First with no other panel on the network, for where the picture goes.
+    await reset(request, { picture: true, screen: "64x64" });
+    await page.goto("/");
+    const mirror = page.locator("#mirror");
+    await expect(mirror).toBeVisible();
+    await expect(offer(page)).toBeHidden();
+    // From the top of Home: the header grows a line on a phone, for its "2 panels" button.
+    const top = () => mirror.evaluate((n) => n.getBoundingClientRect().top - document.querySelector("#home").getBoundingClientRect().top);
+    const was = await top();
+    await reset(request, { picture: true, screen: "64x64", panels: [heard(KITCHEN, "gameday-61dd00")] });
+    await page.reload();
+    await expect(offer(page)).toBeVisible();
+    await expect(mirror).toBeVisible();
+    expect(await top()).toBeCloseTo(was, 1);
+    const under = await page.locator("#board").evaluate((n) => n.getBoundingClientRect().bottom);
+    expect(await offer(page).evaluate((n) => n.getBoundingClientRect().top)).toBeGreaterThanOrEqual(under);
+  });
+}
+
 test("nobody picked, nothing to turn on", async ({ page, request, net }) => {
   net[KITCHEN] = teamed(KITCHEN, "gameday-61dd00", "Kitchen");
   await reset(request, { panels: [heard(KITCHEN, "gameday-61dd00")] });

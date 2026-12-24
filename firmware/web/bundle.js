@@ -358,7 +358,7 @@ size: {
 },
 color: { light: {}, dark: {} },
 home: {
-left: ["teamOffer", "trouble", "keepBar", "guard", "boardBox", "nightbar", "showCard"],
+left: ["trouble", "keepBar", "guard", "boardBox", "teamOffer", "nightbar", "showCard"],
 right: ["doCard", "followCard", "upBox"],
 },
 doNow: [

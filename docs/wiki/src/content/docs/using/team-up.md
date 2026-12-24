@@ -9,7 +9,7 @@ With two or more Game Day panels on the same Wi-Fi, **Team up** has them work to
 
 ## Turn it on
 
-The first time a panel's page finds another panel that can team up, it asks at the top of **Home**. Switch off any panel that isn't yours and press **Team them up**: that turns it on at every panel on the list, so you don't have to open each one's page. **Show me a touchdown** then runs one across all of them, unless a game is live. It's asked once. **No thanks** counts for all of them, on every phone and computer.
+The first time a panel's page finds another panel that can team up, it asks on **Home**, under the picture of the panel. Switch off any panel that isn't yours and press **Team them up**: that turns it on at every panel on the list, so you don't have to open each one's page. **Show me a touchdown** then runs one across all of them, unless a game is live. It's asked once. **No thanks** counts for all of them, on every phone and computer.
 
 Put another panel up later and its page asks to add it to your team.
 

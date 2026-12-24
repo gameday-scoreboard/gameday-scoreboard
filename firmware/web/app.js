@@ -192,8 +192,10 @@ const homeColleges = (state) => {
     // Colors that differ from app.css, by look. Any variable at its top works here.
     color: { light: {}, dark: {} },
     // Home, top to bottom. A phone shows the left column, then the right one.
+    // teamOffer comes up seconds after the page does, so it goes under the
+    // picture: above it, it would move the picture from under a finger.
     home: {
-      left: ["teamOffer", "trouble", "keepBar", "guard", "boardBox", "nightbar", "showCard"],
+      left: ["trouble", "keepBar", "guard", "boardBox", "teamOffer", "nightbar", "showCard"],
       right: ["doCard", "followCard", "upBox"],
     },
     // Home's buttons: name, icon and the line under it.
