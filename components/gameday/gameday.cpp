@@ -10848,12 +10848,10 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   this->live_backup_ = this->leagues_.live;
 }
 
-PsString GamedayComponent::current_state_json_(uint32_t *sched_backup, ::espn::LeagueMask *live) {
+PsString GamedayComponent::current_state_json_(uint32_t *sched_backup) {
   std::lock_guard<std::mutex> lock(this->state_mutex_);
   if (sched_backup != nullptr)
     *sched_backup = this->sched_backup_;
-  if (live != nullptr)
-    *live = this->live_backup_;
   return this->state_json_;
 }
 
@@ -14300,8 +14298,7 @@ void GamedayComponent::handle_settings_(AsyncWebServerRequest *request) {
     // From the cached state document, built on the main loop, so nothing
     // here reads a setting while the loop changes it.
     uint32_t sched = 0;
-    ::espn::LeagueMask live = 0;  // not in the state: its live list is what the panel scans now
-    PsString state = this->current_state_json_(&sched, &live);
+    PsString state = this->current_state_json_(&sched);
     JsonDocument in(::espn::detail::json_allocator());
     // Before the first build the document is "{}", and a backup of it would be empty.
     if (deserializeJson(in, state.data(), state.size()) != DeserializationError::Ok || in["mode"].isNull()) {
@@ -14312,6 +14309,12 @@ void GamedayComponent::handle_settings_(AsyncWebServerRequest *request) {
     int brightness = this->display_ != nullptr ? (int) this->display_level() : -1;
     int scroll =
         this->scroll_number_ != nullptr && this->scroll_number_->has_state() ? (int) this->scroll_number_->state : -1;
+    ::espn::LeagueMask live;  // not in the state: its live list is what the panel scans now
+    {
+      // Last: a pick the main loop applies while the state is read above is in.
+      std::lock_guard<std::mutex> lock(this->state_mutex_);
+      live = this->live_backup_;
+    }
     ::espn::settings_from_state(in.as<JsonObjectConst>(), live, brightness, scroll, out, sched);
     PsString body;  // a few KB with 16 favorites and their playlists
     serializeJson(out, body);

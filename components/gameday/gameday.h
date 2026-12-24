@@ -1018,9 +1018,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Main loop: an import checked by handle_settings_.
   void apply_settings_(const ::espn::SettingsImport &in);
   void rebuild_state_(const UpdateFields *f);  // main loop only; inside a batch, once at its end
-  // The state document; sched_backup, when given, gets the sched_backup_
-  // built with it, and live the Live games picks.
-  PsString current_state_json_(uint32_t *sched_backup = nullptr, ::espn::LeagueMask *live = nullptr);
+  // The state document; sched_backup, when given, gets the sched_backup_ built with it.
+  PsString current_state_json_(uint32_t *sched_backup = nullptr);
   // The "health" object, read live on each GET /gameday/state (HTTP task).
   std::string health_json_();
   ::espn::Restart start_reason_{::espn::Restart::NONE};
