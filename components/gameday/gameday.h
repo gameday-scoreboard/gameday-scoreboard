@@ -797,7 +797,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // How long until the page's next frame: a racing board's scene moves, the rest holds still or glides
   uint32_t f1_frame_ms() const {
     const BoardData *d = this->board_on_();
-    return d != nullptr && d->moving ? 66 : 200;
+    return d != nullptr && d->moving ? ::espn::kBoardFrameMs : 200;
   }
 #else
   bool f1_up() const { return this->f1_data_.on; }
@@ -1101,6 +1101,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t msg_roll_ms_{0};
   uint32_t splash_ms_{0};  // the last splash, so the card never covers one
   uint32_t splash_hold_ms_{::espn::kMsgSplashGapMs};  // how long after it the cards wait
+  uint32_t splash_play_ms_{0};  // how long it plays (sport_busy_)
   ::espn::CelebScoreHold celeb_hold_;  // a score or a final ESPN took back, so its return is not celebrated again
   ::espn::CelebLatch celeb_latch_;  // the read a THREE or a big play was shown for, so a redraw never repeats it
   // A walk-off ESPN posts with the final plays first; the win screen waits
@@ -1886,7 +1887,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t points_for{0};  // and the driver followed then
     Fail points_fail;
     ::espn::ShowState *show{nullptr};  // the scenes' own (racing_show.h), made the first time the page is up
-    uint32_t up_ms{0}, drawn_ms{0};    // millis() when the page came up, and of its last frame
+    ::espn::BoardClock clock;          // and how long the page's turns have run
     bool moving{false};                // that frame was a scene's
   };
   static_assert(sizeof(::espn::BoardDriver) == 28,
@@ -1900,7 +1901,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool board_follows_(const BoardData &d) const;  // the series is followed in this mode
   bool board_watch_(const BoardData &d);          // and its races are read with the page down
   const BoardData *board_on_() const;             // the one on the page, nullptr for none
-  ::espn::SportUp board_up_next_(::espn::SportUp cur, int64_t tnow) const;  // board_turn's pick
+  ::espn::SportUp board_up_next_(::espn::SportUp cur, int64_t tnow);  // board_turn's pick
   bool board_points_due_(const BoardData &d, int s, int64_t tnow) const;
   void apply_board_points_(BoardData &d);
   ::espn::F1Screen board_draw_(BoardData &d, ::espn::F1Frame &f);
@@ -2049,6 +2050,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint8_t golf_fav_slots_() const;  // the tours of the golfers followed
   uint8_t golf_watch_slots_() const;  // the tours read to find a round on (sport_up.cpp)
   bool sport_live_() const;    // Live games: the chips decide, not the followed driver, golfers and fighters
+  bool sport_busy_(uint32_t now) const;  // the page up is playing something a switch waits for
   bool f1_follows_() const;    // F1 is followed in this mode
   bool ufc_follows_() const;   // UFC is followed in this mode
   void sport_put_(::espn::SportUp was);  // the page of what is up now, after `was`
@@ -2079,6 +2081,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void apply_ufc_job_();
   void ufc_fail_(uint32_t now, bool refused, uint32_t retry_after_ms);
   uint32_t ufc_held_() const;  // the bout held on the board now, 0 for none
+  bool ufc_busy_(uint32_t now) const;  // the page is playing a result or a knockdown
   int ufc_pick_() const;       // the bout on the board now (ufc_pick), -1 for none
   void set_ufc_follow_(const ::espn::UfcFollow &follow);
   void golf_page_tick_();             // from loop(): whether the page is up, and its frames

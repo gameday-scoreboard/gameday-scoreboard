@@ -12,7 +12,9 @@
 // What is real: the order, each car's number, colors and driver, the places
 // won since the start and the lap. ESPN has nothing about where a car is on
 // the track, so its spot there, and its speed, are for show. The order can be
-// 25 minutes old, so every scene says which lap it is from and its age.
+// 25 minutes old, so every scene says which lap it is from, and in turn with
+// the race's name how old it is, once a new lap has come while the panel read
+// (board_since).
 //
 // With no race on, and on the grid and once it is over in turn with the
 // scenes, the page is the board (racing_board.h).
@@ -30,9 +32,9 @@
 
 namespace espn {
 
-constexpr uint32_t kShowSceneMs = 15000;
-constexpr uint32_t kShowFrameMs = 66;  // 15 frames a second while a scene moves
-constexpr uint8_t kShowPainted = 16;
+constexpr uint32_t kShowSceneMs = kBoardSceneMs;
+constexpr uint8_t kShowPainted = 16;  // cars kept in their colors, more than any scene has on the screen
+constexpr int kShowRows = 4;          // rows of the speedway painted in a frame that shows it
 constexpr int kShowGround = 128 * 64;  // the most pixels the speedway takes
 constexpr uint8_t kShowPts = 64;
 constexpr float kShowTilt = 0.74f;  // how much the track is seen from the side; 1 is from straight above
@@ -56,6 +58,7 @@ struct ShowTrack {
 // start with, ShowState(): with no values of its own that is one memset.
 struct ShowState {
   PaintedCar car[kShowPainted];
+  uint32_t used[kShowPainted], uses;  // when each was last drawn, counted in cars
   ShowTrack track;
 };
 
@@ -79,10 +82,21 @@ inline void show_shade(F1Frame &f, int x0, int y0, int x1, int y1, int k) {
 }
 
 inline const PaintedCar &show_painted(ShowState &s, const BoardIn &b, const F1Car &c) {
-  // Two cars that share a slot are painted again each time, no more
-  PaintedCar &p = s.car[atoi(c.num) % kShowPainted];
-  car_paint_table(p, *b.series->art, board_paint(b, c));
-  return p;
+  // In its colors already, else in the place of the one not drawn for longest
+  const CarPaint paint = board_paint(b, c);
+  const uint32_t key = car_paint_key(paint);
+  int at = 0;
+  for (int i = 0; i < kShowPainted; i++) {
+    if (s.car[i].key == key) {
+      at = i;
+      break;
+    }
+    if (s.used[i] < s.used[at])
+      at = i;
+  }
+  s.used[at] = ++s.uses;
+  car_paint_table(s.car[at], *b.series->art, paint);
+  return s.car[at];
 }
 
 // "UP 4" and "DOWN 12", the places won or lost since the start; "" for none.
@@ -489,8 +503,8 @@ inline void track_field(F1Frame &f, const ShowTrack &t, const F1PageIn &in, cons
 
 inline void show_speedway(F1Frame &f, const F1PageIn &in, const BoardIn &b, ShowState &st, uint32_t ms) {
   const ShowTrack &t = st.track;
-  if (f.px != nullptr && t.n > 0)
-    for (int y = 0; y < t.h; y++)
+  if (f.px != nullptr)
+    for (int y = 0; y < t.row; y++)
       memcpy(f.px + (t.y0 + y) * (f.stride > 0 ? f.stride : f.w) + t.x0, t.ground + y * t.w, sizeof(uint16_t) * t.w);
   track_field(f, t, in, b, ms);
   const F1Race &r = *in.race;
@@ -547,7 +561,7 @@ inline void show_draw(F1Frame &f, const F1PageIn &in, const BoardIn &b, ShowStat
   for (int y = 0; f.px != nullptr && y < f.h; y++)
     memset(f.px + y * (f.stride > 0 ? f.stride : f.w), 0, sizeof(uint16_t) * f.w);
   show_track_fit(f, st.track, b);
-  track_paint(st.track, scene == ShowScene::SPEEDWAY ? st.track.h : 2);
+  track_paint(st.track, scene == ShowScene::SPEEDWAY ? kShowRows : 2);
   if (scene == ShowScene::SPEEDWAY) {
     show_speedway(f, in, b, st, ms);
   } else {
@@ -567,14 +581,15 @@ inline void show_draw(F1Frame &f, const F1PageIn &in, const BoardIn &b, ShowStat
 
 }  // namespace detail
 
-// Which scene, and how far into it, this long after the page came up.
+// Which scene, and how far into it, with the page's turns run for up_ms.
 inline ShowScene show_scene(uint32_t up_ms, uint32_t &ms) {
   ms = up_ms % kShowSceneMs;
   return (ShowScene) (up_ms / kShowSceneMs % 3);
 }
 
-// Draws one frame at any size, up_ms after the page came up. The messages and
-// the next race are drawn as F1's page draws them.
+// Draws one frame at any size, with the page's turns run for up_ms
+// (BoardClock). The messages and the next race are drawn as F1's page draws
+// them.
 inline F1Screen board_page_draw(F1Frame &f, F1PageIn in, const BoardIn &b, uint32_t follow, F1PageState &ps,
                                 ShowState &st, uint32_t up_ms) {
   const bool live = in.live && in.race != nullptr && in.race->n > 0;
@@ -587,7 +602,8 @@ inline F1Screen board_page_draw(F1Frame &f, F1PageIn in, const BoardIn &b, uint3
   }
   f.nt = 0;
   if (v == BoardView::SCENE) {
-    uint32_t ms = up_ms % kBoardViewMs;
+    uint32_t ms, len;
+    board_turn_at(true, state, up_ms, ms, len);
     ShowScene scene = state == F1State::PRE ? ShowScene::FIELD : ShowScene::CAR;
     if (state == F1State::IN)
       scene = show_scene(up_ms, ms);

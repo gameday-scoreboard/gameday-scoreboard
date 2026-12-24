@@ -30,7 +30,10 @@ constexpr int car_key(const char *num) {
 
 inline CarPaint car_paint(const PaintRow *list, size_t len, const char *num, RaceMake make) {
   const int n = car_key(num);
-  auto rgb = [](uint16_t c) { return (uint32_t) (c >> 11) * 255 / 31 << 16 | (uint32_t) (c >> 5 & 63) * 255 / 63 << 8 | (uint32_t) (c & 31) * 255 / 31; };
+  auto rgb = [](uint16_t c) {
+    return (uint32_t) (c >> 11) * 255 / 31 << 16 | (uint32_t) (c >> 5 & 63) * 255 / 63 << 8 |
+           (uint32_t) (c & 31) * 255 / 31;
+  };
   for (size_t i = 0; i < len; i++)
     if (list[i].num == n)
       return {rgb(list[i].body), rgb(list[i].trim), rgb(list[i].ink)};
@@ -105,8 +108,10 @@ inline uint16_t car_entry(const uint8_t *e, uint32_t body, uint32_t trim) {
 
 }  // namespace detail
 
+inline uint32_t car_paint_key(const CarPaint &c) { return (c.body * 31 + c.trim) * 31 + c.ink + 1; }
+
 inline void car_paint_table(PaintedCar &p, const CarArt &art, const CarPaint &c) {
-  const uint32_t key = (c.body * 31 + c.trim) * 31 + c.ink + 1;
+  const uint32_t key = car_paint_key(c);
   if (p.key == key && p.art == &art)
     return;
   p.key = key;
