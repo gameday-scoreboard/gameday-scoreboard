@@ -89,7 +89,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 🖼️ Uploading a PNG while the panel loads a team logo or another PNG no longer leaves specks of the wrong color in it
 - 🕐 In Indianapolis, Louisville and some smaller US places, opening the device page now sets the panel to your timezone. It used to say your zone wasn't in the list and leave the panel on US Central, an hour off for most
 - ⛈️ When it's storming or raining, the weather says so: the temperature and sky now come from the weather station nearest your town instead of a forecast
-- 🔌 With **Favorites take over** on, a panel back from a power cut during your favorite's game is locked on it again right away. Until its next look for a game, it used to celebrate the other team's scores as big as yours
+- 🔌 With **Favorites take over** on, a panel back from a power cut during your favorite's game is locked on it again right away, and with **Stick with the higher team** it moves to a higher favorite's game when that starts. Until its next look for a game, up to 30 minutes, it used to miss that start and celebrate the other team's scores as big as yours
 - 📆 When ESPN drops a game, as with one put back under a new number, the panel looks up your team again right away. It used to stay on that game until you tapped **Refresh scores**, and could miss your other favorites' games
 - 📶 If the setup page doesn't open by itself on the panel's **Game Day** hotspot, type `192.168.4.1` in the browser: it opens the Wi-Fi setup page on every panel. On one that was set up before, it used to open the device page
 - 🔎 Typing a team without its period, accent or apostrophe on the device page finds it, like `st louis`, `hawaii` or `san jose state`. It used to say **No team matches**
