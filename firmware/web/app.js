@@ -2498,7 +2498,7 @@ const homeColleges = (state) => {
     "Weather": LOOK_PICS.wx2,
     "Flights": LOOK_PICS.fl1,
     "Scoreboard": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAJFBMVEX///+9yr3/0gC9vr05iUopaTEgZcUYWawIOBDNECm0DCAAAABtKEqUAAACJ0lEQVR42u2VMW7rMAyGNRbQpM1z1zdq1AV6hJ4gV8jwlqehgK9g9AbtItRDYOty7ydlyZJjJ1bykIcCJQSFosRPJMXAwt8p4gewDjj50+n4GyMsPz5HDD/WAXiEJfmO4+dDAccjpVACxvoIYg3gjhqM96bgPx4MyGrAb1j1jI/vxEXnXZPufcDwQwnIiua/nif5tQog32F4/6eAsvOuSQAM5xHsrQHcUYPhQgpkF0KmhZPeCbGIwHeXAeSVFrJYrwPOajA7uAWA37B4xlXJAI4AWUr7OlEULOFqAVkJGCBcJUCUMCHvBfj/CUATybyRfj6u3wPg2Cqj4qZDcjdAxlmyKmdDHcDNrmijjb/jKoC6ThIgBS95VEQg8wiAuQmAf0CswW0A7/ytACfCI041CKHUFPHxnYiPqceXlH52SHn6/ggOh0PL8krTWzvPbGhfosFitskc5q7rZsBSrLKqbSwASrWkMSRJswn48xSP2LZRls9Ca8hDNUARp6ELtgBiCVBE4Cvt5Is92r0KQOCqDZFzBgkA5AVAnsIEoCvtXkBWRAC4iE0sYqtSDdQZ4MozNqV5fsZ97dKfWQxshjvR9BqqNl5DDUZ20RcApgCwyr6YTAIAB6hhECbSgs5+vAFPHQB6FeBhCxHFXVrhcG94iZXpiwi0BmFOge71bMCupt0J4BNA620AuYVUQwQc8BTaHIEXequIdBfnntUg5haWiI5qUCH9iu0v9IhsOX6yDsgAAAAASUVORK5CYII=",
-    "Clock": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABAAQMAAADoGO08AAAABlBMVEX///8AAABVwtN+AAAAfElEQVR42mP4jwYYRgXoJfDz/ef7z+4jCXw7/3b+LXkkgS/va++jCHwCajmEouX9+/u3kAV+Hk/sRxEYJL799v//j///3yIEPpyp/50sf7YeIbB1/++o/28RAt+AAk7/39gjCez+Hff/PZKKs7t/PJY/Xo9k7ffRNEZPAQCKBOpdsd7TuAAAAABJRU5ErkJggg==",
+    "Clock": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABAAgMAAACvuJfsAAAACVBMVEX////Gw8YAAABEc3clAAAA50lEQVR42u2SsQ3CMBBFn8EVooCCKbICRQagoHLNKIghmAFFFJZwR4ELZsgSaSjoYmGKxMJIEURIoETiGlvn77t//77IeB2DN+9IQI22K4DBDvI1QJR4W6ELAFmfGeSbwFxFiV+TvKl1J4VqrWSFzsi/3CIOVf/un1BxfGa5v2F+QTI4jJvqoeVE1gOSLQHOFUeN3xdHjdcFUGprozEd5znSSTtHOs6kOA7TtLmFxFdVn9ddAENdApixBJg+kbQzQCxm3sDiCngjY4C/BOWXwCRcogrpg4NrGlNMkpOhNImFoUnSjm3zDjV3Qu28tJVoAAAAAElFTkSuQmCC",
     "Smart board": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABABAMAAAAg+GJMAAAAElBMVEX///8A4uYg4kH/0gD/ICAAAAAacL+0AAAB3UlEQVR42uWXXZKDIAzHefEAPHgBZzwB4w3cd6zN/a+yBAiEL4tru9vpMqKWIT//CQSogItFPAUghCiIvI3KfV0bANBDAWBtVFa4f70OoI1kUwfhEazNthNgNW4YV+wzi4Ee8C78h4X9HWsAsJorcAABFUB0oQmgjl0AdKEJqLqQK4gBLQEsiP0AH2kXBydBxBEIQ4sTKYwCB5wp69Vc+HsAvCuA0qVWbtM0w1S0zgngSMgUbq8G6Dgfw7zkAOOKdYdqCtDYmTI/XQUIYMznCehZKIgrAmXEaUDMR/+euYBG6MZk5PcBsiA6o6jiuYC4GkAyEmEi3ewIoHyojkJZ9HAxFy4Cajvjm6dzd1FLG5CsCTaGMZBKGcsdLwW74hTRCHwOQGvlAKrpQjFyvGFfdvywqYcA2qPAXHxNsIB98WqOAJQD4Z1UKGT4eCw/AKBxrwJMpAAgFxT0A+wLV/NrgLAWWhfSldnG0EdPfejm+gGA2nk9lG2ETcrk9zmAHEFyq7OATY65VR0Q/jFk54NtiwA5SqcouJQoyPdGr8raOgOJtI27VDkf5Jur7ev7twHaGbmjtVsHEoBX3AaEczrf5tkwjo8AwzGADCQ8ioF3QTMXzCQaTdQZQJaAf52N39/xm3FGjF34AAAAAElFTkSuQmCC",
   };
   // A 128x64 picture drawn here: Effects draws past the panel's screen copy,
@@ -2552,7 +2552,7 @@ const homeColleges = (state) => {
     () => S.fllook || 0, (v) => setGD({ fllook: v }));
   // The live picture above shows each one as it's picked (clock_look.h's numbers)
   const clkLook = chipRow($("#clkLookChips"),
-    [[0, "Plain"], [1, "Nixie tubes"], [2, "Wall clock"], [3, "Night dial"], [4, "Flip cards"], [5, "Team jersey"], [6, "Old scoreboard"], [7, "Ballpark sky"]],
+    [[0, "Digital"], [1, "Nixie tubes"], [2, "Wall clock"], [3, "Night dial"], [4, "Flip cards"], [5, "Team jersey"], [6, "Old scoreboard"], [7, "Ballpark sky"]],
     () => S.clklook || 0, (v) => setGD({ clklook: v }));
   const flEmptyHome = chipRow($("#flEmptyChips"), [[0, "Look farther out"], [1, "Show the weather"], [2, "Show the clock"]],
     () => S.flempty || 0, (v) => setGD({ flempty: v }));

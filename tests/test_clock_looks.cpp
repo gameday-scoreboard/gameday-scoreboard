@@ -24,7 +24,7 @@ static int failed = 0, checked = 0;
   } while (0)
 
 static const int kSizes[5][2] = {{64, 64}, {128, 64}, {128, 128}, {192, 64}, {256, 64}};
-static const char *const kNames[kClkLooks] = {"plain", "nixie", "wall", "night", "flip", "team", "bulbs", "sky"};
+static const char *const kNames[kClkLooks] = {"digital", "nixie", "wall", "night", "flip", "team", "bulbs", "sky"};
 
 // A picture with a margin of marked pixels all round, so a write outside it
 // shows, and rows longer than the picture, as LVGL's buffers can have.
@@ -116,7 +116,7 @@ static void test_bounds() {
   // The widest words and the narrowest: September's and May's days, one and
   // two digits, at each hour
   for (const auto &z : kSizes)
-    for (uint8_t look = 1; look < kClkLooks; look++) {
+    for (uint8_t look = 0; look < kClkLooks; look++) {
       Screen a(z[0], z[1], 0x0000), b(z[0], z[1], 0xFFFF);
       for (int i = 0; i < 48; i++) {
         ClkNow t = when(i * 1800 + i, i * 37 % 1000);
@@ -150,7 +150,7 @@ static void test_nothing_left() {
                 {hms(23, 59, 56), "one day to the next"},
                 {hms(15, 7, 56), "3:07 to 3:08"}};
   for (const auto &z : kSizes)
-    for (uint8_t look = 1; look < kClkLooks; look++)
+    for (uint8_t look = 0; look < kClkLooks; look++)
       for (const auto &turn : kTurns) {
         Screen s(z[0], z[1], 0x1234), fresh(z[0], z[1], 0x4321);
         run(s, look, turn.from, 7900, 0xFFB612);
@@ -172,7 +172,7 @@ static void test_switching() {
   for (const auto &z : kSizes) {
     Screen s(z[0], z[1], 0);
     for (int i = 0; i < 40; i++) {
-      const uint8_t look = (uint8_t) (1 + i * 3 % 7);
+      const uint8_t look = (uint8_t) (i * 3 % kClkLooks);
       const ClkNow t = when(hms(10, 8, i), 700);
       clk_draw(s.f, s.k, look, t);
       Screen fresh(z[0], z[1], 0xFFFF);
@@ -234,7 +234,7 @@ static float light(const Screen &s) {
 static void test_light() {
   for (const auto &z : kSizes) {
     float at[kClkLooks] = {};
-    for (uint8_t look = 1; look < kClkLooks; look++) {
+    for (uint8_t look = 0; look < kClkLooks; look++) {
       Screen s(z[0], z[1], 0);
       clk_draw(s.f, s.k, look, when(hms(12, 38, 28), 900));
       at[look] = light(s);
@@ -242,10 +242,66 @@ static void test_light() {
       CHECK(at[look] < 0.65f, "%s %dx%d is %.0f%% of full white", kNames[look], z[0], z[1], (double) (at[look] * 100));
     }
     printf("light %dx%d, %% of full white:", z[0], z[1]);
-    for (uint8_t look = 1; look < kClkLooks; look++)
+    for (uint8_t look = 0; look < kClkLooks; look++)
       printf(" %s %.0f", kNames[look], (double) (at[look] * 100));
     printf("\n");
     CHECK(at[(int) ClkLook::NIGHT] < 0.15f, "the night dial is %.0f%% of full white", (double) (at[(int) ClkLook::NIGHT] * 100));
+  }
+}
+
+// Digital at 128x64: digits 25 wide and 44 tall from row 2, bars 6 thick, 4 px
+// between digits and 14 for the colon. 3:28 is 25 + 14 + 25 + 4 + 25 = 93 wide,
+// so it starts at 17 and its digits at 17, 56 and 85.
+static bool lit(const Screen &s, int x, int y) { return s.at(x, y) == 0xFFFF; }
+static void test_digital() {
+  Screen s(128, 64, 0);
+  clk_draw(s.f, s.k, (uint8_t) ClkLook::DIGITAL, when(hms(15, 28, 0), 900));
+  // Each digit's upper left, upper right, lower left and lower right bars
+  static const struct {
+    int x;
+    bool ul, ur, ll, lr;
+  } kDigits[] = {{17, false, true, false, true}, {56, false, true, true, false}, {85, true, true, true, true}};
+  for (const auto &d : kDigits) {
+    CHECK(lit(s, d.x + 2, 14) == d.ul && lit(s, d.x + 22, 14) == d.ur, "the digit at %d is wrong in its top half", d.x);
+    CHECK(lit(s, d.x + 2, 34) == d.ll && lit(s, d.x + 22, 34) == d.lr, "the digit at %d is wrong in its bottom half", d.x);
+    CHECK(lit(s, d.x + 12, 4) && lit(s, d.x + 12, 23) && lit(s, d.x + 12, 43), "the digit at %d is missing a bar across", d.x);
+  }
+  CHECK(!lit(s, 16, 4) && !lit(s, 110, 4) && lit(s, 109, 4), "3:28 is not from 17 to 109");
+  CHECK(lit(s, 48, 15) && lit(s, 48, 32) && !lit(s, 48, 23), "the colon is not two squares");
+  // Nothing on it moves inside a minute
+  Screen later(128, 64, 0);
+  clk_draw(later.f, later.k, (uint8_t) ClkLook::DIGITAL, when(hms(15, 28, 59), 300));
+  int x = 0, y = 0;
+  CHECK(s.differs(later, x, y) == 0, "the picture changes inside the minute, first %d,%d", x, y);
+}
+
+// Every minute of half a day on every size: the time is in the middle, clear
+// of the small line under it, and no two minutes look alike
+static void test_digital_middle() {
+  for (const auto &z : kSizes) {
+    Screen s(z[0], z[1], 0), before(z[0], z[1], 0);
+    for (int m = 0; m < 720; m++) {
+      clk_draw(s.f, s.k, (uint8_t) ClkLook::DIGITAL, when(m * 60));
+      int left = z[0], right = -1, bottom = -1, small = z[1];
+      for (int y = 0; y < z[1]; y++)
+        for (int x = 0; x < z[0]; x++) {
+          if (lit(s, x, y)) {
+            left = x < left ? x : left;
+            right = x > right ? x : right;
+            bottom = y;
+          } else if (s.at(x, y) != 0 && y < small) {
+            small = y;
+          }
+        }
+      const int off = left - (z[0] - 1 - right);
+      CHECK(off >= -1 && off <= 1 && left >= 1, "%dx%d at %d:%02d: %d px free at the left, %d at the right", z[0], z[1],
+            m / 60, m % 60, left, z[0] - 1 - right);
+      CHECK(small > bottom + 1 && small < z[1], "%dx%d at %d:%02d: the small line starts on row %d, the digits end on %d", z[0],
+            z[1], m / 60, m % 60, small, bottom);
+      int x = 0, y = 0;
+      CHECK(m == 0 || s.differs(before, x, y) > 0, "%dx%d: %d:%02d looks like the minute before", z[0], z[1], m / 60, m % 60);
+      before.mem = s.mem;
+    }
   }
 }
 
@@ -407,6 +463,8 @@ int main() {
   test_wall_hands();
   test_second_hand_steps();
   test_light();
+  test_digital();
+  test_digital_middle();
   test_bulbs();
   test_bulbs_edge();
   test_team();

@@ -89,13 +89,13 @@ The app and the settings backup have the same settings.
 
 ## Showing: the scoreboard or the clock
 
-**Showing** picks the page the panel shows: the **Scoreboard**, a **Clock** page, [Effects](/using/effects/), the [Smart board](/using/smart-board/), [Flights](/using/flights/) or [Weather](/using/weather/#the-weather-page). F1, Golf and UFC are sports you follow, which the Scoreboard puts up itself (see [F1](/using/f1/)). The scoreboard is the page that follows your games; the clock page is a plain clock for when you want one (see [The Clock page](#the-clock-page)). Home Assistant has the same choice as **Select Page**. The page you pick stays up through restarts and power cuts, until somebody picks another. Effects is the one exception: after a crash or a freeze the panel starts on the Scoreboard, in case the effect caused it. On any page but the Scoreboard, the panel stops reading scores from ESPN and sends Home Assistant nothing about games, since nothing on the screen needs them. It only checks the score of the game it was showing, once a minute while that game is live. Weather also checks your games now and then for its bottom line, and every minute while one is live, and still sends Home Assistant nothing about them. Back on the Scoreboard the same game is up, with the score current: the page you left stays on the panel for a moment, usually under a second, while the panel reads the score, so the score from when you left never shows. If that read takes longer than a few seconds, on weak Wi-Fi or while ESPN is slow, the board comes up as it was and updates when the read lands. After an hour or more on another page with no game on, it starts over instead and says **Loading scores** and your team, or the live games it follows, until the scores are in, usually a second or two. Turned off, or dark at night, the panel rests the same way on any page (see **Panel on** and night mode above).
+**Showing** picks the page the panel shows: the **Scoreboard**, a **Clock** page, [Effects](/using/effects/), the [Smart board](/using/smart-board/), [Flights](/using/flights/) or [Weather](/using/weather/#the-weather-page). F1, Golf and UFC are sports you follow, which the Scoreboard puts up itself (see [F1](/using/f1/)). The scoreboard is the page that follows your games; the clock page is a clock for when you want one (see [The Clock page](#the-clock-page)). Home Assistant has the same choice as **Select Page**. The page you pick stays up through restarts and power cuts, until somebody picks another. Effects is the one exception: after a crash or a freeze the panel starts on the Scoreboard, in case the effect caused it. On any page but the Scoreboard, the panel stops reading scores from ESPN and sends Home Assistant nothing about games, since nothing on the screen needs them. It only checks the score of the game it was showing, once a minute while that game is live. Weather also checks your games now and then for its bottom line, and every minute while one is live, and still sends Home Assistant nothing about them. Back on the Scoreboard the same game is up, with the score current: the page you left stays on the panel for a moment, usually under a second, while the panel reads the score, so the score from when you left never shows. If that read takes longer than a few seconds, on weak Wi-Fi or while ESPN is slow, the board comes up as it was and updates when the read lands. After an hour or more on another page with no game on, it starts over instead and says **Loading scores** and your team, or the live games it follows, until the scores are in, usually a second or two. Turned off, or dark at night, the panel rests the same way on any page (see **Panel on** and night mode above).
 
 ### The Clock page
 
 The Clock page shows the time and the date in the panel's timezone, the one under **Time** in Setup on the [device page](/using/device-page/#the-folded-sections). Pick how it looks under **Look**, right under **Showing** while the Clock is up:
 
-- **Plain:** the time and date in plain letters, as below. A new panel starts on it.
+- **Digital:** the time in big white digits, like **7:05**, and one small line under it with the date and AM or PM, like **FRI DEC 5 PM**. Nothing on it moves. A new panel starts on it.
 - **Nixie tubes:** orange digits glowing in glass tubes, like a clock from the 1960s. On the hour the tubes run through all ten digits.
 - **Wall clock:** a cream dial with a red second hand, and a calendar page beside it where there's room.
 - **Night dial:** a black dial with green glowing hands and marks, for a dark room.
@@ -106,14 +106,7 @@ The Clock page shows the time and the date in the panel's timezone, the one unde
 
 Every look fills the screen on each panel size. On 192x64 and 256x64, Nixie tubes and Flip cards show the seconds too. The looks follow **Brightness** and the night schedule like any other page. Your pick stays through restarts and is in the settings backup.
 
-How **Plain** looks depends on the size of the screen:
-
-- **64x64 and 128x64:** two lines in the middle, the time with AM or PM, like **07:05 PM**, and the date under it, like **Fri, Dec 05**.
-- **128x128:** the day on top, like **Friday**, then the time in big digits with a small AM or PM beside it, then the date, like **December 5**.
-- **256x64:** the time in big digits across most of the screen, like **7:05**, with a column to its right holding AM or PM, the day and the date, like **Dec 5**.
-- **192x64:** the same as 256x64 with a narrower column of three short lines: AM or PM, the day (**Fri**) and the day of the month (**5**).
-
-On **Plain** the time changes on the minute. Every time on the panel, on this page and everywhere else, is 12-hour. There's no 24-hour setting, whichever timezone you pick.
+Every time on the panel, on this page and everywhere else, is 12-hour. There's no 24-hour setting, whichever timezone you pick.
 
 ### The off-season clock
 

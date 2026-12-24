@@ -79,8 +79,8 @@ struct WakePrefs {
   // from a Flights or Weather page picked under Showing (take_over_due). An
   // "off" byte, so a spare byte from before it reads as on.
   uint8_t notake;
-  // The Clock page's look (clock_look.h, ClkLook). 0 is the plain one, so
-  // a spare byte from before it is what the Clock has always shown.
+  // The Clock page's look (clock_look.h, ClkLook). A spare byte from before it
+  // reads as 0, digital, the one a new panel starts on.
   uint8_t clock_look;
   uint8_t spare[2];
 } __attribute__((packed));

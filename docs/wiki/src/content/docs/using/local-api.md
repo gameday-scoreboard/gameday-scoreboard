@@ -209,7 +209,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `wxunit` | `0` auto, `1` °F, `2` °C | **Degrees**. |
 | `wxline` | `0` to `5` | **Bottom line** on the Weather page: `0` takes turns, then high and low, rain and wind, the next hours, humidity and sunset. |
 | `wxlook` | `0` to `3` | **Weather look**: `0` takes turns, `1` sky, `2` big picture, `3` day ahead. |
-| `clklook` | `0` to `7` | **Look** on the Clock: `0` plain, `1` nixie tubes, `2` wall clock, `3` night dial, `4` flip cards, `5` team jersey, `6` old scoreboard, `7` ballpark sky. |
+| `clklook` | `0` to `7` | **Look** on the Clock: `0` digital, `1` nixie tubes, `2` wall clock, `3` night dial, `4` flip cards, `5` team jersey, `6` old scoreboard, `7` ballpark sky. |
 
 ### Pages: Flights, F1, Golf, UFC
 

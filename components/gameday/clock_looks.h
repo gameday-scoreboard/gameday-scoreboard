@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // The Clock page's looks, and the one call that draws whichever is picked
-// (firmware/pages/clock_big.yaml). Plain is the page's own lines of text.
+// (firmware/pages/clock_big.yaml).
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
 #include "clock_bulbs.h"
 #include "clock_dials.h"
+#include "clock_digital.h"
 #include "clock_flip.h"
 #include "clock_look.h"
 #include "clock_nixie.h"
@@ -26,6 +27,9 @@ inline uint32_t clk_draw(ClkFrame &f, ClkKeep &k, uint8_t look, const ClkNow &t)
     k.back_key = -1;
   uint32_t next = 1000;
   switch ((ClkLook) look) {
+    case ClkLook::DIGITAL:
+      next = clk_digital(f, k, t);
+      break;
     case ClkLook::NIXIE:
       next = clk_nixie(f, k, t);
       break;
@@ -46,8 +50,6 @@ inline uint32_t clk_draw(ClkFrame &f, ClkKeep &k, uint8_t look, const ClkNow &t)
       break;
     case ClkLook::SKY:
       next = clk_sky(f, k, t);
-      break;
-    case ClkLook::PLAIN:
       break;
   }
   k.fresh = false;

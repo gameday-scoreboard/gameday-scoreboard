@@ -477,7 +477,7 @@
     {"name": "the playing effect playlist emptied stops", "start": {"fxlists": [{"n": "A", "shuffle": false, "fx": [{"e": "Matrix", "p": "Default", "s": 128, "i": 128, "w": 15}]}, {"n": "B", "shuffle": false, "fx": [{"e": "Drift", "p": "Sunset", "s": 64, "i": 200, "w": 300}, {"e": "DNA", "p": "Default", "s": 128, "i": 128, "w": 15}]}], "fxlist": 1}, "set": [["fxlists", "A=;B=Drift|Sunset|64|200|300,DNA"]], "expect": {"fxlist": 0}},
     {"name": "clock look is the nixie tubes", "set": [["clklook", "1"]], "expect": {"clklook": 1}},
     {"name": "clock look is the last one", "set": [["clklook", "7"]], "expect": {"clklook": 7}},
-    {"name": "clock look back to plain", "start": {"clklook": 3}, "set": [["clklook", "0"]], "expect": {"clklook": 0}},
+    {"name": "clock look back to digital", "start": {"clklook": 3}, "set": [["clklook", "0"]], "expect": {"clklook": 0}},
     {"name": "clock look past the last is refused", "start": {"clklook": 2}, "set": [["clklook", "8"]], "expect": {"clklook": 2}},
     {"name": "clock look takes no name", "set": [["clklook", "nixie"]], "expect": {"clklook": 0}},
     {"name": "flights within the fourth step", "set": [["flrad", "3"]], "expect": {"flrad": 3}},

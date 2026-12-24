@@ -8,9 +8,9 @@
 
 namespace espn {
 
-// PLAIN is the page's own lines of text, what the Clock has always shown.
-// Saved, and what the apps send: a new look goes at the end.
-enum class ClkLook : uint8_t { PLAIN, NIXIE, WALL, NIGHT, FLIP, TEAM, BULBS, SKY };
+// Saved, and what the apps send: DIGITAL, 0, is what a panel nobody has picked
+// a look on shows, and a new look goes at the end.
+enum class ClkLook : uint8_t { DIGITAL, NIXIE, WALL, NIGHT, FLIP, TEAM, BULBS, SKY };
 constexpr uint8_t kClkLooks = 8;
 
 }  // namespace espn
