@@ -567,7 +567,8 @@ static void test_replay() {
           CHECK(!shows(f, "FINISH") && (r.lap == 0 || !shows(f, "GRID")));
           // The name, or as much of it as its place has room for
           for (uint8_t i = 0; i < f.nt; i++)
-            mine[k / 15] |= f.t[i].rgb == kF1Yellow && strlen(f.t[i].s) >= 7 && strstr("STENHOUSE", f.t[i].s) != nullptr;
+            mine[k / 15] |=
+                f.t[i].rgb == kF1Yellow && strlen(f.t[i].s) >= 7 && strstr("STENHOUSE", f.t[i].s) != nullptr;
         }
         // No age shown is less than the order's own
         for (uint8_t i = 0; i < f.nt; i++) {

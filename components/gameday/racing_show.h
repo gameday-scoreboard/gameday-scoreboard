@@ -227,8 +227,9 @@ inline void show_field(F1Frame &f, const F1PageIn &in, ShowState &st, uint32_t m
       const float sway = rolling ? 1.6f * f1_wave(ms * 0.0014f + s * 1.7f) : 0;
       const int x = (int) std::lround(f.w / 2 - (s * gap - cam) + sway) - a.w / 2;
       const int bump = rolling && (ms / 90 + s * 3) % 9 == 0;
+      const F1Car &c = in.race->car[i];
       if (x > -a.w && x < f.w)
-        car_draw(f, a, x, end - (lane == 0 ? 9 : 0) - a.h + bump, show_painted(st, in.race->car[i]), in.race->car[i].num);
+        car_draw(f, a, x, end - (lane == 0 ? 9 : 0) - a.h + bump, show_painted(st, c), c.num);
     }
   f1_rect(f, 0, end, f.w - 1, h - 1, 0x000000);
   const int slot = field_stop(in, go > 0.5f ? k + 1 : k), i = field_car(in, slot);
