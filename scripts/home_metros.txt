@@ -9,7 +9,9 @@
 # for England. The point is the main city's center: an owner gets the metro
 # whose point is nearest, up to max_km. A team is its league key from
 # leagues.h and its abbreviation in teams.h; a team may be in more than one
-# metro (the Packers are Milwaukee's too).
+# metro (the Packers are Milwaukee's too). A line of just a name above and teams
+# (`Boston | pwhl:BOS`) adds to that metro: a new league keeps its teams together
+# at the end of the metros that way.
 
 max_km 400
 
