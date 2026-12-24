@@ -2017,6 +2017,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   CatchPage &catch_{psram_object<CatchPage>()};
   bool catchup_board_();
   ::espn::CatchLook catchup_look_() const;
+  bool catchup_brief_() const;
   void catchup_tick_();
   void catchup_games_();
   void catchup_splash_(uint32_t ms);

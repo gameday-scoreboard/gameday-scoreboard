@@ -41,6 +41,12 @@ bool GamedayComponent::catchup_board_() {
   return l;
 }
 
+// Live games, or two favorites on Alternate, taking turns faster than a replay
+// would only cut it short.
+bool GamedayComponent::catchup_brief_() const {
+  return this->rotate_s() < ::espn::kCatchTurnS && (this->live_mode_() || this->alt_flip_in_ms_() != UINT32_MAX);
+}
+
 void GamedayComponent::catchup_tick_() {
   CatchPage &p = this->catch_;
   const uint32_t now = millis();
@@ -73,9 +79,7 @@ void GamedayComponent::catchup_tick_() {
     p.good_ms = this->last_good_ms_;
     int16_t from = 0;
     const ::espn::CatchLook l = this->catchup_look_();
-    // Live games moving on sooner than a replay takes would only cut it short
-    const bool brief = this->live_mode_() && this->rotate_s() < ::espn::kCatchTurnS;
-    if (p.when.read(l, now, from) && this->catchup_on() && !brief) {
+    if (p.when.read(l, now, from) && this->catchup_on() && !this->catchup_brief_()) {
       ESP_LOGI(TAG, "What did I miss: %d-%d now, %d points seen", l.us, l.them, from);
       ::espn::reset_in_place(p.up);
       p.up.event = l.event;
@@ -173,6 +177,11 @@ void GamedayComponent::catchup_play_() {
   ::espn::CatchUp &u = p.up;
   if (!this->catchup_look_().football_live || g.team_home != p.home)
     return;
+  // Asked again: a second favorite's game can be found after the first is up
+  if (this->catchup_brief_()) {
+    ESP_LOGI(TAG, "What did I miss: no replay, games take turns too fast");
+    return;
+  }
   u.us = (int16_t) g.team_score;
   u.them = (int16_t) g.opp_score;
   u.period = (uint8_t) (g.period < 1 ? 1 : g.period > 13 ? 13 : g.period);

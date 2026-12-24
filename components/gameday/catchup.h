@@ -281,8 +281,9 @@ class CatchWhen {
 // The live board stands this long first, so the score now is the first thing
 // the owner sees.
 constexpr uint32_t kCatchBoardMs = 4u * 1000u;
-// Live games on a shorter switch than this get none.
-constexpr int kCatchTurnS = 15;
+// Games taking turns on a shorter switch than this get none: the longest replay
+// is 20 seconds, from 4 after the board comes up.
+constexpr int kCatchTurnS = 30;
 // Due and still not up this long after: the moment has passed.
 constexpr uint32_t kCatchLateMs = 45u * 1000u;
 // The board's own game waits while the summary is read, so a slow one is cut.

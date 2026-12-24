@@ -36,6 +36,8 @@ bool parse_catchup_from(ByteSource &in, const char *event, bool home, CatchUp &o
     if (now_us < us || now_them < them) {
       while (out.n > 0 && (out.score[out.n - 1].us > now_us || out.score[out.n - 1].them > now_them))
         out.n--;
+      if (out.n == 0)
+        out.from_us = out.from_them = 0;
       us = out.n > 0 ? out.score[out.n - 1].us : 0;
       them = out.n > 0 ? out.score[out.n - 1].them : 0;
     }

@@ -66,7 +66,7 @@ The live score comes up first. A few seconds later a marker runs along the whole
 - A game with seven scores takes about 15 seconds. With more than eight, the early ones go by quickly and the last eight stop.
 - A new score ends it at once, so it never covers a touchdown.
 - It takes one read from ESPN. If ESPN is slow or doesn't have the scores, there is no replay and the board stays as it is.
-- It needs one game on the screen, so it doesn't play while more than one is up under **How many games**, or when Live games switches faster than every 15 seconds.
+- It needs one game on the screen, so it doesn't play while more than one is up under **How many games**, or when games take turns faster than every 30 seconds.
 - NFL and college football only.
 
 ## Scoring splashes
