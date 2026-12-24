@@ -213,11 +213,18 @@ static void scrub_tests() {
                "a webhook address with a mark in it goes whole");
   }
   check(espn::hook_url_ok("http://o'brien.local:8123/api/webhook/SECRET"), "the panel takes this webhook address");
-  // The network's name in the address is replaced first, and leaves < > there.
-  check_eq(scrub("no answer from http://Maple Street 5G/x"), "no answer from <url> Street 5G/x", "a space ends a link");
+  // A network's name in the address is replaced first, and leaves < > there.
   const char *const home[] = {"smithhome"};
   check_eq(scrub("no answer from http://smithhome.example.net/list?key=SECRET now", home, 1), "no answer from <url> now",
            "an address that holds the network's name goes whole");
+  for (const char *network : {"http", "https", "ttp", "://", "from http"}) {
+    const char *const near[] = {network};
+    check_eq(scrub("no answer from https://lists.example.com/a?key=SECRET now", near, 1), "no answer from <url> now",
+             "a network named like the start of a link");
+  }
+  check_eq(scrub("http://espn.com:pw@lists.example.com/a?key=SECRET"), "<url>", "a login that looks like ESPN");
+  check_eq(scrub("http://lists.example.com\\.espn.com/a?key=SECRET"), "<url>", "a host that only ends like ESPN");
+  check_eq(scrub("https://site.api.espn.com/x?user=a@b"), "https://site.api.espn.com/x?user=a@b", "an @ after the host");
   check_eq(scrub("logo 'https://a.espncdn.com/i/dal.png' then \"http://10.0.0.7/x\" end"),
            "logo 'https://a.espncdn.com/i/dal.png' then \"<url> end", "an ESPN link in quotes, then another link");
   check_eq(scrub("https://espn.com/x'http://lists.example.com/k"), "https://espn.com/x'<url>", "a link stuck to an ESPN one");
