@@ -25,7 +25,10 @@ namespace espn {
 
 inline CarPaint car_paint(const char *num, RaceMake make) {
   const int n = atoi(num);
-  auto rgb = [](uint16_t c) { return (uint32_t) (c >> 11) * 255 / 31 << 16 | (uint32_t) (c >> 5 & 63) * 255 / 63 << 8 | (uint32_t) (c & 31) * 255 / 31; };
+  auto rgb = [](uint16_t c) {
+    return (uint32_t) (c >> 11) * 255 / 31 << 16 | (uint32_t) (c >> 5 & 63) * 255 / 63 << 8 |
+           (uint32_t) (c & 31) * 255 / 31;
+  };
   for (const NascarPaint &c : kNascarPaint)
     if (c.num == n && num[0] != '0')
       return {rgb(c.body), rgb(c.trim), rgb(c.ink)};
@@ -97,8 +100,10 @@ inline uint16_t car_entry(const uint8_t *e, uint32_t body, uint32_t trim) {
 
 }  // namespace detail
 
+inline uint32_t car_paint_key(const CarPaint &c) { return (c.body * 31 + c.trim) * 31 + c.ink + 1; }
+
 inline void car_paint_table(PaintedCar &p, const CarPaint &c) {
-  const uint32_t key = (c.body * 31 + c.trim) * 31 + c.ink + 1;
+  const uint32_t key = car_paint_key(c);
   if (p.key == key)
     return;
   p.key = key;

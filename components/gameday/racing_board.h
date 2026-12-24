@@ -113,7 +113,8 @@ inline void board_name(char *out, size_t n, const char *full, bool shared) {
 inline void board_race_name(char *out, size_t n, const char *name) {
   static constexpr struct {
     const char *has, *say;
-  } kSay[] = {{"CIRCUIT OF THE AMERICAS", "COTA"}, {"WORLD WIDE TECHNOLOGY", "WWT RACEWAY"}, {" CLASH", "CLASH"}};
+  } kSay[] = {{"CIRCUIT OF THE AMERICAS", "COTA"}, {"WORLD WIDE TECHNOLOGY", "WWT RACEWAY"},
+               {"BOWMAN GRAY", "BOWMAN GRAY"}, {" CLASH", "CLASH"}};
   char up[64];
   detail::f1_upper(up, sizeof(up), name);
   for (const auto &k : kSay)
@@ -470,6 +471,53 @@ struct BoardIn {
 enum class BoardView : uint8_t { SCENE, ORDER, POINTS, NEXT };
 
 constexpr uint32_t kBoardViewMs = 10000;
+constexpr uint32_t kBoardSceneMs = 15000;  // a race's scene, and the grid's, whose camera goes down all of it
+constexpr uint32_t kBoardFrameMs = 66;     // 15 frames a second while a scene moves
+
+// How far into its turn the page is with its turns run for up_ms, and how
+// long that turn is.
+inline void board_turn_at(bool live, F1State state, uint32_t up_ms, uint32_t &into, uint32_t &len) {
+  const bool grid = live && state == F1State::PRE;
+  len = grid || (live && state == F1State::IN) ? kBoardSceneMs : kBoardViewMs;
+  into = up_ms % (grid ? kBoardSceneMs + kBoardViewMs : len);
+  if (grid && into >= kBoardSceneMs) {  // the order's
+    into -= kBoardSceneMs;
+    len = kBoardViewMs;
+  }
+}
+
+// How long the page's turns have run. They start again when a race comes, goes
+// green or ends, so its winner is always the first thing after it. With the
+// page down they wait: a turn less than half seen starts again when the page
+// is back, and any other is followed by the next, so a page up for half a
+// minute at a time still gets through all of them.
+struct BoardClock {
+  uint32_t ms{0}, drawn_ms{0};
+  RacingId comp{0};
+  F1State state{F1State::PRE};
+  bool live{false};
+
+  // At each frame: how long they have run.
+  uint32_t tick(uint32_t now_ms, bool is_live, const F1Race &r) {
+    const RacingId c = is_live ? r.comp : 0;
+    const F1State s = is_live ? r.state : F1State::PRE;
+    const uint32_t gone = this->drawn_ms != 0 ? now_ms - this->drawn_ms : 0;
+    if (is_live != this->live || c != this->comp || s != this->state) {
+      this->ms = 0;
+    } else if (gone <= 1000) {  // a frame is drawn every 200 ms or sooner
+      this->ms += gone;
+    } else {
+      uint32_t into, len;
+      board_turn_at(is_live, s, this->ms, into, len);
+      this->ms += into * 2 < len ? 0 - into : len - into;
+    }
+    this->live = is_live;
+    this->comp = c;
+    this->state = s;
+    this->drawn_ms = now_ms != 0 ? now_ms : 1;
+    return this->ms;
+  }
+};
 
 // A race under way is its scenes. On the grid the scene and the order take
 // turns; once the race is over the winner, the result, the points and the
@@ -477,15 +525,17 @@ constexpr uint32_t kBoardViewMs = 10000;
 inline BoardView board_view(bool live, F1State state, bool points, bool next, uint32_t up_ms) {
   if (live && state == F1State::IN)
     return BoardView::SCENE;
+  if (live && state == F1State::PRE)
+    return up_ms % (kBoardSceneMs + kBoardViewMs) < kBoardSceneMs ? BoardView::SCENE : BoardView::ORDER;
   BoardView turn[4];
   uint8_t n = 0;
   if (live) {
     turn[n++] = BoardView::SCENE;
     turn[n++] = BoardView::ORDER;
   }
-  if (points && state != F1State::IN && !(live && state == F1State::PRE))
+  if (points)
     turn[n++] = BoardView::POINTS;
-  if (next && !(live && state == F1State::PRE))
+  if (next)
     turn[n++] = BoardView::NEXT;
   return n > 0 ? turn[up_ms / kBoardViewMs % n] : BoardView::NEXT;
 }
