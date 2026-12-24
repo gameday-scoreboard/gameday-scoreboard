@@ -4573,12 +4573,23 @@ const homeColleges = (state) => {
       return { error: "Device did not respond. Try again." };
     }
   };
+  // One picture's changed name, rules or date to the panel: "" once it has
+  // them, else why not. In turn, whichever sheet it comes from: see save().
+  let libLine = Promise.resolve();
+  let libSaves = 0;  // changes the panel has answered, or not in time
+  const libSet = (id, change) =>
+    fetchIn("/gameday/library?" + qs(Object.assign({ set: id }, change)), { method: "POST" }, async (r) =>
+      r.ok ? "" : (await r.json().catch(() => ({}))).error || "The panel answered " + r.status + "."
+    ).catch(() => "Device did not respond. Try again.");
   // tries: how many more times to ask when the panel doesn't answer.
   const libLoad = async (tries = 0) => {
+    const saves = libSaves;
     try {
       const r = await fetch("/gameday/library?_=" + Date.now(), { cache: "no-store" });
       // Firmware older than the library has no such route.
       const j = r.ok ? await r.json() : null;
+      // Asked before a change was in, so it may not have it: that change reads its own.
+      if (saves !== libSaves) return;
       L = j && j.present ? j : null;
     } catch (_) {
       if (tries > 0) { setTimeout(() => libLoad(tries - 1), 5000); return; }
@@ -4706,55 +4717,74 @@ const homeColleges = (state) => {
     q("x").onclick = close;
     q("kind").textContent = it.k === "gif" && it.f > 1 ? "GIF, " + it.f + " frames" : it.k.toUpperCase();
     if (q("m")) MONTHS.forEach((m, i) => q("m").appendChild(new Option(m, i + 1)));
+    // The changes on their way, oldest first: each gives what it changes in
+    // the picture it is handed. The sheet shows what the panel has with these on top.
+    const waiting = [];
+    const withChange = (p, c) => Object.assign({}, p, c, c.name === undefined ? {} : { n: c.name });
+    const shown = () => waiting.reduce((p, change) => withChange(p, change(p)), it);
+    const latest = () => (it = (L && L.items.find((x) => x.id === id)) || it);
     const sync = () => {
-      it = (L && L.items.find((x) => x.id === id)) || it;
-      if (document.activeElement !== q("n")) q("n").value = it.n;
-      for (const x of rules) setOn(q("r" + x.bit), !!(libRules(it) & x.bit), "aria-checked");
-      q("none").hidden = !!(libRules(it) & (L.rules || 0));
+      latest();
+      const p = shown();
+      if (document.activeElement !== q("n")) q("n").value = p.n;
+      for (const x of rules) setOn(q("r" + x.bit), !!(libRules(p) & x.bit), "aria-checked");
+      q("none").hidden = !!(libRules(p) & ((L && L.rules) || 0));
       if (!q("m")) return;
-      q("drow").hidden = !(libRules(it) & 16);
-      const m = it.m || new Date().getMonth() + 1;
+      q("drow").hidden = !(libRules(p) & 16);
+      const m = p.m || new Date().getMonth() + 1;
       q("m").value = String(m);
       const days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
       q("d").textContent = "";
       for (let i = 1; i <= days; i++) q("d").appendChild(new Option(i, i));
-      q("d").value = String(Math.min(days, it.d || new Date().getDate()));
+      q("d").value = String(Math.min(days, p.d || new Date().getDate()));
     };
-    // A change goes to the panel and the sheet shows what it kept. A saved
-    // rule is kept on the sheet even when the list doesn't come back after it.
-    const save = async (change) => {
-      const j = await libPost(qs(Object.assign({ set: id }, change)));
-      toast(j.error || "Saved");
-      if (!j.error) {
-        if (change.r !== undefined) it.r = change.r;
-        if (change.m !== undefined) Object.assign(it, { m: change.m, d: change.d });
-      }
-      await libLoad();
+    // A change shows at the tap. The panel takes all the rules as one number,
+    // so changes go one at a time, each worked out from what the panel kept
+    // of the ones before: a second tap that beats the first one's answer
+    // leaves it alone. One the panel didn't take goes back to what it has. A
+    // saved one is kept even when the list doesn't come back after it.
+    const save = (change) => {
+      waiting.push(change);
       sync();
+      libLine = libLine.catch(() => {}).then(async () => {
+        const c = change(latest());
+        const why = await libSet(id, c);
+        libSaves++;
+        waiting.shift();
+        if (!why) Object.assign(latest(), withChange({}, c));
+        toast(why || "Saved");
+        sync();
+        libLoad().then(sync);
+      });
     };
     q("n").onchange = () => {
       const n = q("n").value.trim();
-      if (!n || n === it.n) { q("n").value = it.n; return; }
-      save({ name: n });
+      if (!n || n === shown().n) { q("n").value = shown().n; return; }
+      save(() => ({ name: n }));
     };
     q("n").onkeydown = (ev) => { if (ev.key === "Enter") q("n").blur(); };
     for (const x of rules) {
       q("r" + x.bit).onclick = () => {
-        const r = libRules(it) ^ x.bit;
-        // On a date starts on today until another day is picked.
-        if (x.bit === 16 && r & 16 && !it.d) {
+        const on = !(libRules(shown()) & x.bit);
+        save((p) => {
+          const r = on ? libRules(p) | x.bit : libRules(p) & ~x.bit;
+          // On a date starts on today until another day is picked.
+          if (x.bit !== 16 || !on || p.d) return { r };
           const now = new Date();
-          return save({ r, m: now.getMonth() + 1, d: now.getDate() });
-        }
-        save({ r });
+          return { r, m: now.getMonth() + 1, d: now.getDate() };
+        });
       };
     }
     if (q("m")) {
       q("m").onchange = () => {
         const days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][Number(q("m").value) - 1];
-        save({ m: Number(q("m").value), d: Math.min(days, Number(q("d").value)) });
+        const picked = { m: Number(q("m").value), d: Math.min(days, Number(q("d").value)) };
+        save(() => picked);
       };
-      q("d").onchange = () => save({ m: Number(q("m").value), d: Number(q("d").value) });
+      q("d").onchange = () => {
+        const picked = { m: Number(q("m").value), d: Number(q("d").value) };
+        save(() => picked);
+      };
     }
     q("play").onclick = async () => {
       const j = await libPost("play=" + id);
