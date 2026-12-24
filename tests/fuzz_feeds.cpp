@@ -721,7 +721,7 @@ size_t board_run(const F1Weekend &w, bool week_ok, F1Order o, const F1Status &st
   BoardIn b;
   b.race = s >= 0 ? w.s[s].name : "";
   b.points = &pts;
-  b.since_ms = board_since(1000, top, knobs & 1, r.lap, true, 1000);
+  b.since_ms = board_since(1000, top, knobs & 1, r.lap, true, 1000, knobs * 100000u);
   F1PageIn in;
   in.race = &r;
   in.weekend = &w;
