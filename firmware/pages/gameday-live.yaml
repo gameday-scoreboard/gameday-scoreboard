@@ -1687,7 +1687,9 @@ script:
           // One big game takes the whole screen (panel_shape.h).
           if (id(gameday_ctl).big_game() || !gameday::second_area(&x, &y, &w))
             return;
-          static ::espn::OtherView was;  // what the labels show
+          // What the labels show. In PSRAM, taken on the first pass that gets
+          // here, so a screen with no second area never takes it.
+          static auto &was = gameday::psram_object<::espn::OtherView>();
           static bool placed = false;
           lv_obj_t *const away[::espn::kOtherRows] = {id(tt_more_a1), id(tt_more_a2), id(tt_more_a3),
                                                       id(tt_more_a4), id(tt_more_a5), id(tt_more_a6)};
