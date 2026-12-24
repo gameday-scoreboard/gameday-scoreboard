@@ -1137,6 +1137,13 @@ inline void f1_direct(F1Director &d, F1Race &r, uint8_t scenes, bool moments, in
   d.since_ms = now_ms;
 }
 
+// A moment is on the page or about to be: a switch away from it would cut it
+// off (sport_turn.h).
+inline bool f1_moment_on(const F1Director &d, const F1Race &r, bool moments, uint32_t now_ms) {
+  return (moments && r.nm > 0) ||
+         (d.playing.kind != F1MomentKind::NONE && now_ms - d.play_ms < f1_moment_ms(d.playing.kind));
+}
+
 // ---- The weekend's timing --------------------------------------------------
 
 // Whether ESPN says what time a session starts.
