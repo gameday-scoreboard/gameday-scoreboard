@@ -68,6 +68,9 @@ extern "C" esp_err_t __wrap_esp_crt_bundle_attach(void *conf) {
   if (err != ESP_OK || conf == nullptr)
     return err;
   t_check = {};
+  // Home Assistant can start an update check of its own, without look_for_update_
+  if (on_update_task())
+    s_update_refused = false;
   mbedtls_ssl_conf_verify(static_cast<mbedtls_ssl_config *>(conf), verify, nullptr);
   return ESP_OK;
 }

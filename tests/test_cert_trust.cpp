@@ -150,6 +150,8 @@ int main() {
   // Every look for an update forgets how the last one went (look_for_update_)
   CHECK(count_in(PANEL, "beta_update_->update()") == 1);
   CHECK(count_in(PANEL, "update_look_starts();") == 1);
+  // and so does one started from Home Assistant, once it connects
+  CHECK(count_in("../components/gameday/cert_trust.cpp", "s_update_refused = false;") == 2);
 
   printf("cert trust: %d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
