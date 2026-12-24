@@ -2703,6 +2703,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
                          int64_t epoch = 0, bool top25 = false,
                          const std::vector<uint32_t> *watch = nullptr, int64_t *watch_kickoff = nullptr,
                          uint32_t fcs_group = 0);  // scan_url's group: 81 is Bowl season's FCS read
+  // The games after midnight Eastern that a scan's day leaves out
+  // (late_start_day), added to out. False when that read failed.
+  bool fetch_late_starts_(League league, ::espn::LiveList &out, bool top25, const std::vector<uint32_t> &watch,
+                          int64_t &watch_kickoff);
+  // Each league's last such read. The scan's worker writes it; the main loop
+  // reads it only while it applies that scan, when no worker runs.
+  std::array<::espn::LateDay, ::espn::kLeagueCount> late_day_{};
   // The mode the panel runs: the saved one, except that Favorites with none
   // set runs as Live games over every league (live_leagues_).
   // A sport playlist plays as Live games over its sports (sport_list_).

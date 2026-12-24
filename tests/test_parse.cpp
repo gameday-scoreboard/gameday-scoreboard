@@ -2803,6 +2803,81 @@ static void test_schedule_league() {
 // constant.
 static const uint32_t kSix = 6u * 60u * 60u * 1000u;
 
+// Hawaii at home: a 7 PM tip in Honolulu is midnight Eastern in winter
+// (05:00Z), which ESPN lists under the new day while a scan still reads the
+// day before.
+static void test_late_starts() {
+  const int64_t tip = parse_iso8601_z("2027-01-17T05:00Z");
+  CHECK(scan_url(League::MCBB, tip).find("dates=20270116") != std::string::npos);
+  CHECK(late_start_day(League::MCBB, tip) != 0);
+  CHECK(scan_url(League::MCBB, late_start_day(League::MCBB, tip)).find("dates=20270117") != std::string::npos);
+  CHECK(team_day_url(League::MCBB, 50, late_start_day(League::MCBB, tip) - 4 * 3600).find("dates=20270117") !=
+        std::string::npos);
+  // From midnight Eastern in summer until the scan reads that day itself
+  CHECK_EQ(late_start_day(League::MCBB, parse_iso8601_z("2027-01-17T03:59Z")), (int64_t) 0);
+  for (const char *t : {"2027-01-17T04:00Z", "2027-01-17T08:59Z"})
+    CHECK(scan_url(League::WCVB, late_start_day(League::WCVB, parse_iso8601_z(t))).find("dates=20270117") !=
+          std::string::npos);
+  CHECK_EQ(late_start_day(League::MCBB, parse_iso8601_z("2027-01-17T09:00Z")), (int64_t) 0);
+  CHECK(scan_url(League::MCBB, parse_iso8601_z("2027-01-17T09:00Z")).find("dates=20270117") != std::string::npos);
+  CHECK_EQ(late_start_day(League::MCBB, 5 * 3600), (int64_t) 0);  // no clock yet
+  // The college leagues Hawaii has a team in, no others
+  for (League l : {League::NCAA, League::MCBB, League::WCBB, League::WCVB})
+    CHECK(late_start_day(l, tip) != 0);
+  for (League l : {League::NFL, League::MLB, League::NBA, League::NHL, League::MLS, League::EPL, League::MCHK})
+    CHECK_EQ(late_start_day(l, tip), (int64_t) 0);
+
+  // The next read: every look with a game on, at the next kickoff, or once the
+  // hours are over
+  const int64_t over = parse_iso8601_z("2027-01-17T09:00Z");
+  CHECK_EQ(late_start_again(tip, true, 0), (int64_t) 0);
+  CHECK_EQ(late_start_again(tip, false, 0), over);
+  CHECK_EQ(late_start_again(tip, false, parse_iso8601_z("2027-01-17T17:00Z")), over);  // noon Eastern
+  CHECK_EQ(late_start_again(tip - 1800, false, tip), tip);
+  CHECK_EQ(late_start_again(tip + 60, false, tip), tip);  // due and not under way yet: the next look reads it
+
+  // A look at 9 PM Central that found nothing on: the next is when they start
+  const uint32_t three_hours = 3 * 60 * 60 * 1000;
+  const int64_t nine_pm = parse_iso8601_z("2027-01-17T03:00Z");
+  const uint32_t two_min = 2 * 60 * 1000;
+  CHECK_EQ(wait_for_late_starts(League::MCBB, nine_pm, 0, two_min, three_hours), (uint32_t) 60 * 60 * 1000 + 1000);
+  CHECK_EQ(wait_for_late_starts(League::MCBB, nine_pm, 0, two_min, two_min), two_min);
+  CHECK_EQ(wait_for_late_starts(League::NBA, nine_pm, 0, two_min, three_hours), three_hours);
+  CHECK_EQ(wait_for_late_starts(League::MCBB, parse_iso8601_z("2027-01-17T04:00Z"), 0, two_min, three_hours),
+           three_hours);
+  CHECK_EQ(wait_for_late_starts(League::MCBB, 0, 0, two_min, three_hours), three_hours);  // no clock yet
+
+  // A West Coast game is on at 04:02Z and the new day has the 05:00Z tip. It
+  // ends, and the 04:50Z look, which doesn't read the new day, still knows
+  // the tip: ten minutes to wait, not three hours.
+  LateDay late;
+  const int64_t first_look = parse_iso8601_z("2027-01-17T04:02Z"), second = parse_iso8601_z("2027-01-17T04:50Z");
+  const int64_t noon = parse_iso8601_z("2027-01-17T17:00Z");
+  CHECK(late.due(first_look, 7));
+  late.read(first_look, false, tip, 0);
+  CHECK(!late.due(second, 7));
+  CHECK_EQ(late.next, tip);
+  CHECK_EQ(wait_for_late_starts(League::MCBB, second, late.next, two_min, three_hours), (uint32_t) 10 * 60 * 1000);
+  CHECK(late.due(tip, 7));
+  CHECK_EQ(wait_for_late_starts(League::MCBB, tip + 30, late.next, two_min, three_hours), two_min);  // not under way yet
+  late.read(tip + 120, true, noon, 0);
+  CHECK(late.due(tip + 121, 7));  // on: read at every look
+  // Only noon's game: nothing in these hours, so not read again in them
+  late.read(second, false, noon, noon);
+  CHECK_EQ(late.next, (int64_t) 0);
+  CHECK_EQ(late.watched, (int64_t) 0);
+  CHECK(!late.due(tip, 7));
+  // A favorite's game outside the tournament the list is for counts too
+  late.read(second, false, 0, tip);
+  CHECK_EQ(late.watched, tip);
+  CHECK(late.due(tip, 7));
+  // Read for something else, or before the clock was set right: due
+  late.read(second, false, 0, 0);
+  CHECK(late.due(second, 8));
+  late.read(second + 30 * 86400, false, 0, 0);
+  CHECK(late.due(second, 8));
+}
+
 static void test_no_live_rescan() {
   const uint32_t lo = 2 * 60 * 1000, hi = 3 * 60 * 60 * 1000;
   int64_t now = parse_iso8601_z("2026-10-17T13:00Z");
@@ -14395,6 +14470,7 @@ int main() {
   test_schedule_league();
   test_schedule_due();
   test_team_step();
+  test_late_starts();
   test_no_live_rescan();
   test_game_viz();
   test_win_swing();
