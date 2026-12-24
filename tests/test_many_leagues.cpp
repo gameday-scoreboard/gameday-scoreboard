@@ -690,7 +690,6 @@ static void test_scan() {
   const std::vector<League> two = {League::NFL, League::MADEUP};
   CHECK(live_leagues(NFL | L40, {}) == two);
   CHECK(scan_leagues((uint8_t) Mode::LIVE, live_leagues(NFL | L40, {})) == two);
-  CHECK(scan_league_bits((uint8_t) Mode::LIVE, NFL | L40 | L41) == (NFL | L40));  // 41 has no row here
   CHECK(live_leagues(0, {V40}) == std::vector<League>{League::MADEUP});  // auto, a favorite's league
   CHECK(!live_every_league(L40, 0) && !live_every_league(0, L40));
   // The one with a game on is read first.

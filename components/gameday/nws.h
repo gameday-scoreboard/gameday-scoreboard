@@ -290,10 +290,10 @@ inline void wx_use_nws(WxForecast &f, const NwsDays &d) {
   }
 }
 
-// Compiled once for the HTTP reply, in espn_parse.cpp (weather.h WxSource).
-bool parse_nws_grid_from(WxSource &input, NwsGrid &out);
-bool parse_nws_days_from(WxSource &input, NwsDays &out);
-bool parse_nws_hour_from(WxSource &input, int64_t kickoff, WxHour &out);
+// Compiled once for the HTTP reply, in espn_parse.cpp (weather.h says why).
+bool parse_nws_grid_from(ByteSource &input, NwsGrid &out);
+bool parse_nws_days_from(ByteSource &input, NwsDays &out);
+bool parse_nws_hour_from(ByteSource &input, int64_t kickoff, WxHour &out);
 
 // The town's Weather Service reads. In PSRAM, main loop only.
 struct NwsTown {
