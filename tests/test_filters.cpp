@@ -25,6 +25,11 @@
 #include "game_leaders.h"
 #include "golf_course.h"
 #include "golf_scores.h"
+#include "nws.h"
+#include "racing.h"
+#include "ufc.h"
+#include "ufc_result.h"
+#include "ufc_week.h"
 #include "weather.h"
 #include "weather_station.h"
 
@@ -101,6 +106,18 @@ static const std::vector<std::pair<const char *, std::function<void(JsonDocument
     {"where", [](JsonDocument &f) { espn::detail::fill_where_filter(f); }},
     {"forecast", [](JsonDocument &f) { espn::detail::fill_forecast_filter(f); }},
     {"stations", [](JsonDocument &f) { espn::detail::fill_stations_filter(f.to<JsonObject>()); }},
+    {"hour", [](JsonDocument &f) { espn::detail::fill_hour_filter(f); }},
+    {"nws grid", [](JsonDocument &f) { espn::detail::fill_nws_grid_filter(f); }},
+    {"nws period", [](JsonDocument &f) { espn::detail::fill_nws_period_filter(f); }},
+    {"strip", [](JsonDocument &f) { espn::detail::fill_strip_filter(f); }},
+    {"rankings", [](JsonDocument &f) { espn::detail::fill_rankings_filter(f); }},
+    {"f1 weekend", [](JsonDocument &f) { espn::detail::fill_f1_weekend_filter(f); }},
+    {"f1 status", [](JsonDocument &f) { espn::detail::fill_f1_status_filter(f); }},
+    {"f1 stat", [](JsonDocument &f) { espn::detail::fill_f1_stat_filter(f); }},
+    {"ufc card", [](JsonDocument &f) { espn::detail::fill_ufc_card_filter(f); }},
+    {"ufc bout", [](JsonDocument &f) { espn::detail::fill_ufc_bout_filter(f); }},
+    {"ufc result", [](JsonDocument &f) { espn::detail::fill_ufc_result_filter(f); }},
+    {"ufc tape", [](JsonDocument &f) { espn::detail::fill_ufc_tape_filter(f); }},
 };
 
 static std::string text(JsonVariantConst v) {

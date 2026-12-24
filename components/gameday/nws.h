@@ -119,13 +119,21 @@ inline uint8_t nws_code(const char *words) {
   return sure != 255 ? sure : slight;
 }
 
-// Parses the location lookup. False when it isn't one.
-template<typename TInput> bool parse_nws_grid(TInput &input, NwsGrid &out) {
-  JsonDocument filter(detail::json_allocator());
-  JsonObject p = filter["properties"].to<JsonObject>();
+namespace detail {
+
+inline void fill_nws_grid_filter(JsonDocument &f) {
+  JsonObject p = f["properties"].to<JsonObject>();
   p["gridId"] = true;
   p["gridX"] = true;
   p["gridY"] = true;
+}
+
+}  // namespace detail
+
+// Parses the location lookup. False when it isn't one.
+template<typename TInput> bool parse_nws_grid(TInput &input, NwsGrid &out) {
+  JsonDocument filter(detail::json_allocator());
+  detail::fill_nws_grid_filter(filter);
   JsonDocument doc(detail::json_allocator());
   if (deserializeJson(doc, input, DeserializationOption::Filter(filter), DeserializationOption::NestingLimit(10)))
     return false;
@@ -144,6 +152,18 @@ template<typename TInput> bool parse_nws_grid(TInput &input, NwsGrid &out) {
   out = g;
   return true;
 }
+
+namespace detail {
+
+inline void fill_nws_period_filter(JsonDocument &f) {
+  f["startTime"] = true;
+  f["isDaytime"] = true;
+  f["temperature"] = true;
+  f["temperatureUnit"] = true;
+  f["shortForecast"] = true;
+}
+
+}  // namespace detail
 
 // Hands `each` the forecast's periods one at a time, so the document never
 // holds more than one. `each` returns false to stop the read there. False
@@ -166,11 +186,7 @@ template<typename TInput, typename F> bool nws_periods(TInput &input, F &&each) 
   if (next() != ':' || next() != '[')
     return false;
   JsonDocument filter(detail::json_allocator());
-  filter["startTime"] = true;
-  filter["isDaytime"] = true;
-  filter["temperature"] = true;
-  filter["temperatureUnit"] = true;
-  filter["shortForecast"] = true;
+  detail::fill_nws_period_filter(filter);
   JsonDocument doc(detail::json_allocator());
   for (int i = 0; i < kNwsPeriodsMax; i++) {
     if (deserializeJson(doc, input, DeserializationOption::Filter(filter), DeserializationOption::NestingLimit(5)))

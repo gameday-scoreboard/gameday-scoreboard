@@ -345,12 +345,10 @@ inline void ufc_country(char (&out)[4], const char *href) {
 
 // ---- The reads -------------------------------------------------------------
 
-// ESPN's site scoreboard for mma/ufc: every bout of the card it lists, the
-// first event with a bout on when it lists more than one. True for a
-// scoreboard document, even one with no event or no bouts yet.
-template<typename TInput> bool parse_ufc_card(TInput &input, UfcCard &out) {
-  JsonDocument filter(detail::json_allocator());
-  JsonObject ev = filter["events"][0].to<JsonObject>();
+namespace detail {
+
+inline void fill_ufc_card_filter(JsonDocument &f) {
+  JsonObject ev = f["events"][0].to<JsonObject>();
   ev["id"] = true;
   ev["name"] = true;
   JsonObject c = ev["competitions"][0].to<JsonObject>();
@@ -375,6 +373,16 @@ template<typename TInput> bool parse_ufc_card(TInput &input, UfcCard &out) {
   a["athlete"]["flag"]["href"] = true;
   a["records"][0]["summary"] = true;
   a["linescores"][0]["linescores"][0]["value"] = true;
+}
+
+}  // namespace detail
+
+// ESPN's site scoreboard for mma/ufc: every bout of the card it lists, the
+// first event with a bout on when it lists more than one. True for a
+// scoreboard document, even one with no event or no bouts yet.
+template<typename TInput> bool parse_ufc_card(TInput &input, UfcCard &out) {
+  JsonDocument filter(detail::json_allocator());
+  detail::fill_ufc_card_filter(filter);
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                              DeserializationOption::NestingLimit(20));
@@ -464,15 +472,23 @@ template<typename TInput> bool parse_ufc_card(TInput &input, UfcCard &out) {
   return true;
 }
 
+namespace detail {
+
+inline void fill_ufc_bout_filter(JsonDocument &f) {
+  f["id"] = true;
+  f["matchNumber"] = true;
+  f["types"][0]["text"] = true;
+  f["cardSegment"]["description"] = true;
+}
+
+}  // namespace detail
+
 // One bout's competition document on ESPN's core API: whether it is a title
 // fight, its place on the card and its card part. False for another bout's
 // document or none.
 template<typename TInput> bool parse_ufc_bout(TInput &input, uint32_t bout, UfcBoutInfo &out) {
   JsonDocument filter(detail::json_allocator());
-  filter["id"] = true;
-  filter["matchNumber"] = true;
-  filter["types"][0]["text"] = true;
-  filter["cardSegment"]["description"] = true;
+  detail::fill_ufc_bout_filter(filter);
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                              DeserializationOption::NestingLimit(10));

@@ -720,14 +720,22 @@ inline std::string hour_url(float lat, float lon, int64_t epoch) {
          "&end_hour=" + h;
 }
 
+namespace detail {
+
+inline void fill_hour_filter(JsonDocument &f) {
+  JsonObject h = f["hourly"].to<JsonObject>();
+  h["temperature_2m"] = true;
+  h["weather_code"] = true;
+  h["is_day"] = true;
+}
+
+}  // namespace detail
+
 // Parses the hour's forecast. False with no reading for it (an hour past what
 // Open-Meteo forecasts answers {"error":true}).
 template<typename TInput> bool parse_hour(TInput &input, WxHour &out) {
   JsonDocument filter(detail::json_allocator());
-  JsonObject h = filter["hourly"].to<JsonObject>();
-  h["temperature_2m"] = true;
-  h["weather_code"] = true;
-  h["is_day"] = true;
+  detail::fill_hour_filter(filter);
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                              DeserializationOption::NestingLimit(10));

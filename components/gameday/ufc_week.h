@@ -55,14 +55,22 @@ inline bool ufc_tape_for(const UfcTape &t, uint32_t fighter, uint32_t event) {
 // A fighter's document on the core API. In espn_parse.cpp.
 void ufc_fighter_url(char *out, size_t n, uint32_t fighter);
 
+namespace detail {
+
+inline void fill_ufc_tape_filter(JsonDocument &f) {
+  f["id"] = true;
+  f["height"] = true;
+  f["reach"] = true;
+  f["age"] = true;
+}
+
+}  // namespace detail
+
 // False for another fighter's document or none. A value outside any
 // fighter's range counts as missing.
 template<typename TInput> bool parse_ufc_tape(TInput &input, uint32_t fighter, UfcTape &out) {
   JsonDocument filter(detail::json_allocator());
-  filter["id"] = true;
-  filter["height"] = true;
-  filter["reach"] = true;
-  filter["age"] = true;
+  detail::fill_ufc_tape_filter(filter);
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                              DeserializationOption::NestingLimit(10));
