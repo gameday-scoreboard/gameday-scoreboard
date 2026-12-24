@@ -7,13 +7,16 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
 
+#include "best_game.h"
 #include "espn_parse.h"
 #include "game_tiles.h"
 #include "espn_parse_impl.h"
+#include "games_feed.h"
 
 using namespace espn;
 
@@ -795,6 +798,112 @@ static void test_stale_drops() {
   }
 }
 
+// Live games with four games on one screen, on a made-up clock: the board
+// reads its own game every 10 s and looks at the leagues when a switch is due,
+// the screen reads its games in the gaps (gameday.cpp's loop), and every read
+// takes the 0.75 s it takes on a bench panel.
+struct LivePanel {
+  bool best;
+  int switch_s;
+  uint32_t on;  // games on, events 1 to on
+  uint32_t break_at{UINT32_MAX};  // when the followed game's quarter ends
+  std::unique_ptr<GamesFeed> feed{new GamesFeed()};
+  uint32_t now{1000000}, start{now}, started{now}, next{now}, busy{now};
+  uint32_t listed{0}, list_ms{0}, look_ms{0}, own{1}, looks{0};
+  uint32_t oldest{0};
+
+  void read(uint32_t event) {
+    Spot s;
+    s.event = event;
+    s.state = TileState::LIVE;
+    this->busy = this->now + 750;
+    this->feed->read_ok(event, s, this->now);
+  }
+  void look() {
+    this->listed = this->on;
+    this->list_ms = this->now;
+    this->looks++;
+    this->busy = this->now + 750;
+  }
+  uint32_t switch_ms() const { return (uint32_t) games_switch_s(this->switch_s, this->listed > 1) * 1000; }
+  void tick() {
+    this->now += 250;
+    const bool idle = this->now >= this->busy;
+    if (idle && this->now >= this->next) {  // start_job_
+      const bool brk = this->now >= this->break_at;
+      if (rotate_due(this->now - this->started, this->switch_ms(), false, false, this->best, brk, false)) {
+        // Under a minute a switch picks from the kept list while it is fresh
+        if (!rotate_list_fresh(this->now, this->list_ms, this->switch_s, true))
+          this->look();
+        this->own = this->own * 7 % 31 % this->on + 1;
+        this->started = this->now;
+        this->next = this->busy;
+      } else if (this->looks_alone()) {
+        this->look_ms = this->now;
+        this->look();
+        this->next = this->busy;
+      } else {
+        this->read(this->own);
+        this->next = this->busy + rotate_wait_ms(10000, this->busy - this->started, this->switch_ms(), false, false,
+                                                 this->best);
+      }
+    }
+    this->feed->clear();
+    for (uint32_t e = 1; e <= this->listed; e++) {
+      GamesCand c;
+      c.t.event = e;
+      c.t.interest = 100 - (int) e;
+      this->feed->add(c);
+    }
+    this->feed->step(4, true, this->now);
+    if (this->now >= this->busy && this->next >= this->now + kStripGapMs)
+      if (GamesRead *r = this->feed->due(this->own, this->now, 0))
+        this->read(r->c.t.event);
+    for (size_t p = 0; this->feed->up && p < this->feed->n; p++)
+      this->oldest = std::max(this->oldest, this->now - this->feed->find(this->feed->place[p])->read_ms);
+  }
+  bool looks_alone() const { return games_look_due(this->now, this->list_ms, this->look_ms); }
+  void run(uint32_t seconds) {
+    for (uint32_t i = 0; i < seconds * 4; i++)
+      this->tick();
+  }
+};
+
+static void test_live_games_at_once() {
+  // Pick the best game on, back on its game after a restart with 20 minutes
+  // left in the quarter. The four games don't wait for the quarter to end
+  LivePanel p{true, 60, 4};
+  p.break_at = p.now + 20 * 60000;
+  p.run(60);
+  CHECK(p.feed->up && p.feed->n == 4);
+  CHECK(p.own == 1);  // the board is still on its game
+  // Two more start mid quarter: found in three minutes, one look each time
+  p.on = 6;
+  p.run(200);
+  CHECK(p.listed == 6 && p.own == 1);
+  CHECK(p.looks <= 3);
+  // Leagues that can't be read are asked again after a minute, not each time
+  CHECK(!games_look_due(1030000, 0, 1000000) && games_look_due(1060000, 0, 1000000));
+  // A panel that looks at every switch, a minute apart, never needs one
+  CHECK(!games_look_due(1060000, 1000000, 0) && games_look_due(1180000, 1000000, 0));
+  CHECK(!games_look_due(60000, UINT32_MAX - 60000 + 1, 0));  // the clock turned over
+
+  // Switch every 5 s on a busy Sunday: the scores are still read in turn
+  // (every 20 s, and a read or a look can be ahead of one), not only when the
+  // board happens to land on their game
+  for (int s : {5, 10, 60}) {
+    LivePanel q{false, s, 30};
+    q.run(120);
+    CHECK(q.feed->up && q.feed->n == 4);
+    q.oldest = 0;
+    q.run(3600);
+    CHECK(q.feed->up && q.oldest <= 40000);
+    printf("four games of 30, Switch every %d s: a score is %u s old at most\n", s, (unsigned) (q.oldest / 1000));
+  }
+  // One game at a time keeps the owner's 5 seconds, and longer ones are theirs
+  CHECK(games_switch_s(5, false) == 5 && games_switch_s(5, true) == 10 && games_switch_s(15, true) == 15);
+}
+
 int main() {
   test_parse_college_saturday();
   test_parse_other_days();
@@ -810,6 +919,7 @@ int main() {
   test_read_back_off();
   test_stale_drops();
   test_reads_across_turns();
+  test_live_games_at_once();
   printf("%d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

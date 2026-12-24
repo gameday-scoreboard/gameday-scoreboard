@@ -1960,6 +1960,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     struct Games {
       ::espn::GamesFeed feed;
       ::espn::LiveList live;  // Live games: the games its last look found
+      uint32_t live_ms{0};    // when, 0 for no look yet
+      uint32_t look_ms{0};    // when a look for this list alone last started (games_look_due)
       std::array<::espn::Spot, ::espn::kTilesMax> spots;  // the frame being drawn
       bool page{false};       // its page is the one put up
       uint32_t frame_ms{0};
@@ -2379,6 +2381,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // Switch every under a minute: live is the last scan's list (rot_.list)
     // and no league is read; the pick moves to another of its games.
     bool scan_cached{false};
+    // A scan for the two or four games' list alone: the board keeps its game.
+    bool scan_look{false};
     std::vector<League> scan_leagues;
     // The board has no game on it: stop at the first league with one, leave
     // the leagues not read yet in scan_rest, and the main loop shows a game
@@ -3102,6 +3106,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool want_finals{false};
   };
   ScanRest scan_rest_;
+  int live_switch_s_() const;  // Switch every as Live games keeps it (games_switch_s)
   // Switch every in ms for Live games' plain timer, less the lead above.
   uint32_t rotate_switch_ms_(bool held, bool on_fav) const;
   // A switch from the kept list: the board it leaves, in rot_.back_*, and fav,

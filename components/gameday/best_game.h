@@ -266,6 +266,28 @@ inline uint32_t rotate_lead_ms(uint32_t due_at, uint32_t list_ms, int switch_s, 
   return scan_ms < half ? scan_ms : half;
 }
 
+// Two or four games on one screen in Live games are picked from the last look
+// at the leagues. The board looks when it may leave its own game, which with
+// Pick the best game can be a quarter away, and after a restart it goes back
+// to its game with no look at all. So with a list this old, or none, the
+// leagues are read for that list alone and the board keeps its game. list_ms
+// is when the list came in and look_ms when such a look last started, 0 for
+// neither.
+constexpr uint32_t kGamesLookMs = 3u * 60 * 1000, kGamesLookRetryMs = 60u * 1000;
+inline bool games_look_due(uint32_t now, uint32_t list_ms, uint32_t look_ms) {
+  if (look_ms != 0 && now - look_ms < kGamesLookRetryMs)
+    return false;
+  return list_ms == 0 || now - list_ms >= kGamesLookMs;
+}
+
+// Switch every while two or four games can be on the screen, which hides the
+// game it switches: never under 10 s. Their own reads need 6 s before the
+// board's next one (score_strip.h kStripGapMs), and at 5 s that never comes.
+constexpr int kGamesSwitchS = 10;
+inline int games_switch_s(int switch_s, bool games) {
+  return games && switch_s < kGamesSwitchS ? kGamesSwitchS : switch_s;
+}
+
 // Live games between a switch and the new game's first read: the pick is
 // made and the board's game emptied until that read lands, which at Switch
 // every 5 s is every 5 s. The game was live when the scan listed it, so it
