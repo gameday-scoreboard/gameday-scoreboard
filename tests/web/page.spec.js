@@ -4169,6 +4169,47 @@ test("a warm panel or one whose power dipped says so, with nothing to press", as
   await expect(page.locator("#guard")).toBeHidden();
 });
 
+test("a panel that couldn't verify a server says which, and what it did", async ({ page, request }) => {
+  await reset(request, { unverified: undefined });
+  await page.goto("/");
+  await expect(page.locator("#hTemp")).toHaveText("47 C");
+  await expect(page.locator("#trust")).toBeHidden();
+
+  await reset(request, { unverified: ["scores", "logos", "forecast"] });
+  await page.reload();
+  await expect(page.locator("#trustName")).toHaveText("Couldn't verify where the scores, logos and forecast come from");
+  await expect(page.locator("#trustText")).toHaveText("They still show, but the panel can't be sure they're real.");
+  await expect(page.locator("#trust a")).toHaveAttribute("href", /troubleshooting\/#the-device-page-says-it-couldnt-verify-a-server$/);
+
+  await reset(request, { unverified: ["forecast"] });
+  await page.reload();
+  await expect(page.locator("#trustName")).toHaveText("Couldn't verify where the forecast comes from");
+
+  await reset(request, { unverified: ["scores", "updates"], update_check: "failed" });
+  await page.reload();
+  await expect(page.locator("#trustName")).toHaveText("Couldn't verify where the scores come from");
+  await expect(page.locator("#trustText")).toContainText("It won't install an update from a server it can't verify.");
+
+  await reset(request, { unverified: ["updates"], update_check: "failed" });
+  await page.reload();
+  await expect(page.locator("#trustName")).toHaveText("Couldn't verify the update server");
+  await expect(page.locator("#trustText")).toHaveText("It won't install an update from a server it can't verify.");
+});
+
+test("Check for updates says so when the panel couldn't verify the update server", async ({ page, request }) => {
+  const fw = { id: "update/Firmware", domain: "update", name: "Firmware", state: "NO UPDATE", summary: "", release_url: "",
+    value: "2026.10.0", current_version: "2026.10.0" };
+  await reset(request, { unverified: undefined });
+  await page.route("**/update/Firmware*", (route) => route.fulfill({ json: fw }));
+  await page.goto("/");
+  await tab(page, "device");
+  await expect(page.locator("#fwText")).toHaveText("You're up to date, v2026.10.0");
+  await reset(request, { update_check: "failed", unverified: ["updates"] });
+  await page.locator("#actions button").click();
+  await expect(page.locator("#toast")).toHaveText("Couldn't verify the update server, so nothing was installed.", { timeout: 10000 });
+  await expect(page.locator("#fwSub")).toContainText("Couldn't verify the update server, so nothing was installed.");
+});
+
 test("saved Wi-Fi networks are listed in order and one can be forgotten", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");

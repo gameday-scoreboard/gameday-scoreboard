@@ -20,6 +20,7 @@
 #include <strings.h>
 #include <vector>
 
+#include "cert_trust.h"
 #include "f1_circuits.h"
 #include "gzip_stream.h"
 #include "logo_lru.h"
@@ -5428,6 +5429,7 @@ std::shared_ptr<http_request::HttpContainer> GamedayComponent::open_(const std::
     kept->close();
   const uint32_t had = conn != nullptr ? conn->connects() : 0;
   std::shared_ptr<http_request::HttpContainer> container;
+  ::espn::UnverifiedOk unverified_ok(::espn::Source::SCORES);
   if (conn != nullptr) {
     // A kept connection sets its headers from constants (EspnConn::get), so
     // the reads of a live game build no header lists.
@@ -6518,6 +6520,8 @@ void GamedayComponent::run_job_() {
     // Any status will do, a 404 or a 503 carries the date just the same.
     std::vector<http_request::Header> headers = {{"User-Agent", USER_AGENT}};
     this->espn_requests_++;
+    // A time server's answer isn't verified either.
+    ::espn::UnverifiedOk unverified_ok(::espn::Source::SCORES);
     auto container = this->http_->get(HTTP_CLOCK_URL, headers, {"date"});
     if (container == nullptr) {
       ESP_LOGW(TAG, "Request failed: %s", HTTP_CLOCK_URL);
@@ -8229,6 +8233,9 @@ void GamedayComponent::run_wx_job_() {
   // which the device page streams to the network and the problem report
   // keeps.
   ESP_LOGD(TAG, "Weather: reading the %s", stations ? "stations" : "forecast");
+  // Not the guess at the panel's own town (5): the owner's forecast would
+  // follow a wrong answer.
+  ::espn::UnverifiedOk unverified_ok(j.need_wx == 5 ? ::espn::Source::NONE : ::espn::Source::FORECAST);
   auto container = this->http_->get(j.wx_url, headers, {"retry-after"});
   if (container == nullptr) {
     ESP_LOGW(TAG, "Weather: no answer from %s", who);
@@ -10514,6 +10521,14 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   if (const char *check = ::espn::update_check_word(this->update_check_))
     doc["update_check"] = check;
 #endif
+  // What the panel read in the last day from a server it couldn't verify, and
+  // "updates" when its last look for one was refused for that (cert_trust.h).
+  // Left out when there is none.
+  for (auto s : {::espn::Source::SCORES, ::espn::Source::LOGOS, ::espn::Source::FORECAST})
+    if (::espn::source_unverified(s))
+      doc["unverified"].add(::espn::source_word(s));
+  if (::espn::update_refused_unverified())
+    doc["unverified"].add("updates");
 #ifdef USE_UPDATE
   // A release that rolled back here, after a manual install or an automatic
   // one; left out when there is none.
