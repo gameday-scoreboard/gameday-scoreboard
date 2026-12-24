@@ -557,7 +557,8 @@ script:
 
   # Point both logo slots at the cached logos. A logo that is still
   # downloading shows blank until the logo_ready action runs this again.
-  # A failed download is retried by the cache itself on a later board update.
+  # A failed download is retried by the cache itself, and until it loads that
+  # side shows its letters (gd_update has set them), like a team with no logo.
   - id: gd_show_logos
     then:
       - lambda: |-
@@ -567,6 +568,14 @@ script:
           image::Image *opp = logos.get(id(gd_opp_logo_url));
           lv_image_set_src(id(gd_team_logo_img), team != nullptr ? team : id(gd_logo_blank));
           lv_image_set_src(id(gd_opp_logo_img), opp != nullptr ? opp : id(gd_logo_blank));
+          auto letters = [&logos](const std::string &url, lv_obj_t *img, lv_obj_t *box, lv_obj_t *lbl) {
+            if (url.empty() || lv_label_get_text(lbl)[0] == '\0') return;  // as gd_update left it
+            const bool on = logos.missing(url);
+            lv_obj_set_hidden(img, on);
+            lv_obj_set_hidden(box, !on);
+          };
+          letters(id(gd_team_logo_url), id(gd_team_logo_img), id(gd_team_badge), id(gd_team_badge_lbl));
+          letters(id(gd_opp_logo_url), id(gd_opp_logo_img), id(gd_opp_badge), id(gd_opp_badge_lbl));
           // The game leaders card (pages/gameday-live.yaml) shows the same two at half size.
           lv_image_set_src(id(tt_ldr_team_img), team != nullptr ? team : id(gd_logo_blank));
           lv_image_set_src(id(tt_ldr_opp_img), opp != nullptr ? opp : id(gd_logo_blank));
@@ -859,8 +868,8 @@ gameday:
     beta: ${beta_update_source}
     check_every: 6h
   on_action:
-    # A logo came: the board's logos, and the setup screen's row if it waits
-    # on one. The setup screen changed: draw it (walk_screen.cpp). One lambda
+    # A logo came, or could not: the board's logos, and the setup screen's
+    # row if it waits on one. The setup screen changed: draw it (walk_screen.cpp). One lambda
     # for both: each if, condition and action here is an object in static
     # internal RAM, which has no room to spare.
     - lambda: |-

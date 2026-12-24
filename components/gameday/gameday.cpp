@@ -3093,7 +3093,8 @@ void GamedayComponent::on_shutdown() {
 void GamedayComponent::loop() {
   if (this->power_dip_.tick(millis()))
     this->fire_action_("guard");  // the dim start is over: pages/guard.yaml applies the owner's brightness
-  if (this->logos_.loop())
+  const bool logo_came = this->logos_.loop();
+  if (this->logos_.take_missed() || logo_came)
     this->fire_action_("logo_ready");  // gameday-common.yaml redraws the logos
   this->walk_loop_();  // the setup screen's brightness moves and give-up (walk.h)
   this->fx_tick_();  // the effect playlist's next effect, when one is due
@@ -7339,7 +7340,7 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   f.opponent_color = ::espn::parse_color(g.opp_color);
   // ESPN has no logo for some small schools (a Division III team on a
   // Division I schedule): that side shows its abbreviation badge, the way
-  // the app does.
+  // the app does. A logo that can't be loaded gets it from gd_show_logos.
   f.team_badge = f.team_logo.empty() && !f.team_abbr.empty();
   f.opponent_badge = f.opponent_logo.empty() && !f.opponent_abbr.empty();
   f.team_badge_rgb = ::espn::badge_text(::espn::badge_rgb(g.team_color), g.team_alt);

@@ -11,7 +11,7 @@ NFL and college football games share one board. What you see depends on your pan
 
 The next-game card shows both team logos, your team on the left, with each team's abbreviation in its own color and the season records under the logos.
 
-A team ESPN has no logo for, like a small-division school on a college schedule, shows its abbreviation in the logo's place, in its team color. A team color too dark to read on the panel, like navy or maroon, uses the team's second color, or white when that is dark too or ESPN has no color for the team.
+A team ESPN has no logo for, like a small-division school on a college schedule, shows its abbreviation in the logo's place, in its team color. So does a team whose logo couldn't be loaded, until it can. A team color too dark to read on the panel, like navy or maroon, uses the team's second color, or white when that is dark too or ESPN has no color for the team.
 
 A college team in the AP Top 25 has its rank in the ticker, in front of its abbreviation, like **#6 IU**. Nothing is drawn over a logo. Before the game the ticker names the ranked teams, like "#8 ORE, #19 ILL", with their records on a single 64x64 panel, where there is no room for records under the logos. At halftime and at the final the rank is in front of each record, like "Final | #8 ORE 21-10 | #19 ILL 7-0". While the clock runs the ticker is on the last play, so the rank isn't shown until halftime. It's also on the tickers of the Later today and final score cards [Live games](/using/modes/#when-nothing-is-live) shows when nothing is live. The rank comes from ESPN with the game, so it changes when the poll does. It is always shown; the **College Top 25** switch on the device page is for the [Top 25 card](/using/top-25/) between games, not for this.
 
