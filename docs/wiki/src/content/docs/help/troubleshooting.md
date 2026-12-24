@@ -214,4 +214,4 @@ What to do:
 2. Tap **Check for updates** on the **Device** tab. If an update is out, install it: it brings the newer list.
 3. If the page says it couldn't verify the update server, the panel can't update itself. On a panel you built, [install the firmware over USB](/get-started/install-firmware/), which erases its settings. For a Game Day Scoreboard you bought, don't open the case: use **Report a problem** under **Help** on the **Device** tab, or [contact support](https://support.gameday-scoreboard.com/).
 
-The notice goes away within a day of the last time the panel couldn't verify a server, or when it restarts.
+The notice about scores, logos and the forecast goes away within a day of the last time the panel couldn't verify a server. The one about updates goes away when the panel next checks for an update and that problem is gone. A restart clears both.
