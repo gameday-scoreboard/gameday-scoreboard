@@ -77,8 +77,10 @@ const homeColleges = (state) => {
     mcbb: { prefix: "NCAAM", tab: "NCAAM", name: "Men's college basketball", path: "basketball/mens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&", months: [11, 12, 1, 2, 3, 4] },
     wcbb: { prefix: "NCAAW", tab: "NCAAW", name: "Women's college basketball", path: "basketball/womens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&", months: [11, 12, 1, 2, 3, 4] },
     nhl: { prefix: "NHL", tab: "NHL", name: "NHL", path: "hockey/nhl", logo: "nhl", byId: false, scan: "", months: [10, 11, 12, 1, 2, 3, 4, 5, 6] },
+    pwhl: { prefix: "PWHL", tab: "PWHL", name: "PWHL", path: "hockey/pwhl", logo: "pwhl", byId: true, scan: "", months: [11, 12, 1, 2, 3, 4, 5] },
     wcvb: { prefix: "NCAAVB", tab: "NCAAVB", name: "Women's college volleyball", path: "volleyball/womens-college-volleyball", logo: "ncaa", byId: true, scan: "", months: [8, 9, 10, 11, 12] },
     mchk: { prefix: "NCAAH", tab: "NCAAH", name: "Men's college hockey", path: "hockey/mens-college-hockey", logo: "ncaa", byId: true, scan: "", months: [10, 11, 12, 1, 2, 3, 4] },
+    wchk: { prefix: "NCAAWH", tab: "NCAAWH", name: "Women's college hockey", path: "hockey/womens-college-hockey", logo: "ncaa", byId: true, scan: "", months: [9, 10, 11, 12, 1, 2, 3] },
     // Golf has no teams: a favorite is a golfer, by ESPN athlete id. The
     // picker searches golfers by name instead of showing team tiles, and the
     // On now list skips these leagues: a tournament is not a game.

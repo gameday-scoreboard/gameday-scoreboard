@@ -21,8 +21,8 @@ conference id.
 The college basketball team lists (men's and women's) are Division I only,
 but they can trail a school that just finished moving up; see
 college_basketball_teams(). Women's college volleyball's list is not Division
-I's at all; see college_volleyball_teams(). Men's college hockey's list
-holds Division II and III schools too; see college_hockey_teams().
+I's at all; see college_volleyball_teams(). College hockey's lists hold
+Division II and III schools too; see college_hockey_teams().
 """
 
 import argparse
@@ -37,7 +37,7 @@ SITE_ROOT = "https://site.api.espn.com/apis/site/v2/sports"
 STANDINGS_ROOT = "https://site.api.espn.com/apis/v2/sports"
 D1_GROUP = "50"  # NCAA Division I, the parent of every D1 basketball conference
 VOLLEYBALL_D1_GROUP = "90"  # the same in women's volleyball
-HOCKEY_D1_GROUP = "51"  # the same in men's hockey ("NCAA Mens Hockey")
+HOCKEY_D1_GROUP = "51"  # the same in men's hockey ("NCAA Mens Hockey"); women's answers to it with its one table
 SITE = f"{SITE_ROOT}/football"
 
 # ESPN conference group ids that make up the FBS.
@@ -75,6 +75,8 @@ MIN_TEAMS = {
     "NHL": 32,
     "WCVB": 340,
     "MCHK": 60,
+    "PWHL": 12,
+    "WCHK": 44,
 }
 
 
@@ -171,21 +173,29 @@ def college_hockey_teams(league, path):
     their names are off ("Alaska Bulldogs" for the Nanooks, Union's old
     "Dutchmen"), so each member takes its name and abbreviation from the
     team list where it is there. A D1 school the standings miss stops the
-    run (check_hockey_scoreboards)."""
+    run (check_hockey_scoreboards).
+
+    Women's standings are one table with no conferences: the 45 schools of
+    the NCAA's top women's division in December 2026. ESPN's team list had
+    47: Niagara and North Dakota, which have no team now, an old row for
+    Minnesota State and a second Saint Michael's, but no Delaware. Its games
+    write the standings' abbreviations ("STMIK", where the list has "STM"),
+    so those are kept."""
     listed = {int(e["team"]["id"]): e["team"] for e in
               get(f"{SITE_ROOT}/{path}/teams?limit=1000")["sports"][0]["leagues"][0]["teams"]}
     standings = get(f"{STANDINGS_ROOT}/{path}/standings?group={HOCKEY_D1_GROUP}")
     found = {}
-    for conf in standings.get("children", []):
-        for entry in conf.get("standings", {}).get("entries", []):
+    for table in standings.get("children") or [standings]:
+        for entry in table.get("standings", {}).get("entries", []):
             t = listed.get(int(entry["team"]["id"]), entry["team"])
             tid = int(t["id"])
-            found[tid] = (league, tid, t["abbreviation"], " ".join(t["displayName"].split()), 0)
-    check_hockey_scoreboards(path, found)
+            abbr = (entry["team"] if league == "WCHK" else t)["abbreviation"]
+            found[tid] = (league, tid, abbr, " ".join(t["displayName"].split()), 0)
+    check_hockey_scoreboards(league, path, found)
     return list(found.values())
 
 
-def check_hockey_scoreboards(path, found):
+def check_hockey_scoreboards(league, path, found):
     """A D1 school missing from the standings still plays D1 schools: every
     team that met two or more different D1 teams in the last four weeks'
     scoreboards has to be in found. An exhibition against a lower division
@@ -203,10 +213,10 @@ def check_hockey_scoreboards(path, found):
                         met.setdefault(a, set()).add(b)
     missing = sorted(tid for tid, opps in met.items() if tid not in found and len(opps) >= 2)
     if missing:
-        sys.exit(f"MCHK: teams {missing} played D1 teams but aren't in the D1 standings")
+        sys.exit(f"{league}: teams {missing} played D1 teams but aren't in the D1 standings")
     if len(met) < len(found) // 2:
-        sys.exit(f"MCHK: only {len(met)} teams in four weeks of scoreboards; is it the off season?")
-    print(f"MCHK: {len(met)} teams in four weeks of scoreboards, every one that met two D1 teams is listed")
+        sys.exit(f"{league}: only {len(met)} teams in four weeks of scoreboards; is it the off season?")
+    print(f"{league}: {len(met)} teams in four weeks of scoreboards, every one that met two D1 teams is listed")
 
 
 def volleyball_name(t):
@@ -268,7 +278,7 @@ def main():
             fresh = college_basketball_teams(lg, paths[lg])
         elif lg == "WCVB":
             fresh = college_volleyball_teams(lg, paths[lg])
-        elif lg == "MCHK":
+        elif lg in ("MCHK", "WCHK"):
             fresh = college_hockey_teams(lg, paths[lg])
         else:
             fresh = pro_teams(lg, paths[lg])
