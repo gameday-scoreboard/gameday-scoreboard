@@ -1767,10 +1767,6 @@ test("a playlist's sports post as @lg tokens beside its teams, and the bar says 
   await expectSet(request, { lists: "Sunday=nfl:6,nba:6,@c:blue,@lg:nfl,@lg:nhl" });
   const st = await deviceState(request);
   expect(st.lists[0].lg).toEqual(["nfl", "nhl"]);
-  // An app that doesn't know sports yet sends none: the playlist keeps its own.
-  await request.post("/gameday/settings", { data: { schema: 1, lists: [{ n: "Sunday", t: ["nfl:6"] }] } });
-  expect((await deviceState(request)).lists[0].lg).toEqual(["nfl", "nhl"]);
-  await request.post("/gameday/settings", { data: { schema: 1, lists: [{ n: "Sunday", t: ["nfl:6", "nba:6"], color: "blue", lg: ["nfl", "nhl"] }] } });
   await tab(page, "board");
   await expect(page.locator("#favName")).toHaveText("Playing your Sunday playlist: live NFL and NHL games, and its teams while they play");
   // Taking the sports back out makes it a playlist of teams again.
@@ -1780,6 +1776,11 @@ test("a playlist's sports post as @lg tokens beside its teams, and the bar says 
   await league("NHL").click();
   await expectSet(request, { lists: "Sunday=nfl:6,nba:6,@c:blue" });
   await expect(box.getByRole("switch", { name: "Only this list's games Sunday" })).toBeVisible();
+  // An app that doesn't know sports yet sends none: the playlist keeps its own.
+  // Last, as a tap here could go out on the first of these two posts.
+  await request.post("/gameday/settings", { data: { schema: 1, lists: [{ n: "Sunday", t: ["nfl:6", "nba:6"], lg: ["nfl", "nhl"] }] } });
+  await request.post("/gameday/settings", { data: { schema: 1, lists: [{ n: "Sunday", t: ["nfl:6"] }] } });
+  expect((await deviceState(request)).lists[0].lg).toEqual(["nfl", "nhl"]);
 });
 
 test("Favorite teams plays a playlist: the picker posts it, the bar names it, the others dim", async ({ page, request }) => {
