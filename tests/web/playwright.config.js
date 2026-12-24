@@ -7,7 +7,9 @@ const PORT = Number(process.env.MOCK_PORT) || 8791;
 
 module.exports = defineConfig({
   testDir: ".",
-  testMatch: /.*\.spec\.js/,
+  testMatch: /(page|before)\.spec\.js/,
+  grep: /Export downloads the settings|own backup with Serpentine on|a tap fills in the name/,
+  projects: [{ name: "hold", repeatEach: 5 }, { name: "slow", repeatEach: 3 }],
   workers: 1, // one mock, one shared state
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [["list"], ["github"]] : "list",

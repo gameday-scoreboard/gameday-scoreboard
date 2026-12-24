@@ -10,8 +10,19 @@ const { stopClock } = require("./clock");
 // ESPN's scoreboard feeds the picker's "On now" tab and has no games unless a test routes one.
 // Uncaught page errors fail the test.
 const test = base.test.extend({
-  page: async ({ page, baseURL }, use) => {
+  page: async ({ page, baseURL }, use, info) => {
     const errors = [];
+    if (info.project.name === "slow") {
+      await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 12 });
+    } else {
+      // Hold the first settings read after every load for a second.
+      let hold = true;
+      page.on("framenavigated", () => { hold = true; });
+      await page.route("**/gameday/state?*", async (route) => {
+        if (hold) { hold = false; await new Promise((r) => setTimeout(r, 1000)); }
+        await route.continue().catch(() => {});
+      });
+    }
     page.on("pageerror", (e) => errors.push(e.message));
     await page.route(
       (url) => url.origin !== new URL(baseURL).origin,
