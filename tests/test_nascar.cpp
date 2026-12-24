@@ -771,13 +771,14 @@ static void test_show() {
   }
 
   // Each track fits its box, the cars on it and in the race's direction
-  for (const char *name : kTrackRaces)
+  for (const RaceTrack &track : kNascarTracks)
     for (const Size &z : kSizes) {
       f = {};
       f.w = z.w;
       f.h = z.h;
       ShowTrack &t = show.track;
-      espn::detail::show_track_fit(f, t, name);
+      espn::detail::show_track_fit(f, t, track.word);
+      CHECK(t.src == (const void *) track.pt);
       CHECK(t.n > 3 && t.w * t.h <= kShowGround);
       for (float u = 0; u < 1; u += 0.01f)
         for (float side : {-1.0f, 1.0f}) {

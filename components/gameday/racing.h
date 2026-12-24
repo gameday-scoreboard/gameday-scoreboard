@@ -53,7 +53,8 @@ namespace espn {
 
 // A series whose feed has the running order alone gets a board of its own
 // (racing_board.h). With none switched on, every size below is as F1 needs it.
-inline constexpr bool kRacingBoards = LEAGUE_NASCAR();
+#define RACING_BOARDS() (LEAGUE_NASCAR() || LEAGUE_INDYCAR())
+inline constexpr bool kRacingBoards = RACING_BOARDS();
 
 // 22 on F1's 2026 grid; the 2026 Daytona 500 listed 45
 constexpr uint8_t kF1Cars = kRacingBoards ? 48 : 24;
