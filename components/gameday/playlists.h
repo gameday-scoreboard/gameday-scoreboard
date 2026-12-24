@@ -741,6 +741,18 @@ inline std::vector<TeamRef> sport_list_teams(uint16_t mask, const std::vector<Te
   return out;
 }
 
+// The button-only marks after the favorites changed from before to after: each
+// mark moves with its team, and goes with it. A backup's list (restore) names
+// only full favorites and leaves a button-only team's place empty
+// (settings_doc.h), so no mark from before stays on it: the remote buttons
+// restored after the list bring their own teams back. A mark left on would
+// take the team out of the favorites with the first button set to something
+// else (solo_unused).
+inline uint16_t solo_after_favs(uint16_t solo, const std::vector<TeamRef> &before, const std::vector<TeamRef> &after,
+                                bool restore) {
+  return restore ? 0 : remap_mask(solo, before, after);
+}
+
 // Where a button-only team goes: the first empty place after the last team,
 // else the first gap; -1 when all 16 are taken.
 inline int solo_slot(const std::vector<TeamRef> &favs) {

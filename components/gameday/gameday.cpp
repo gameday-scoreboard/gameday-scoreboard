@@ -900,7 +900,7 @@ void GamedayComponent::set_favorite_(uint8_t slot, uint8_t league, uint32_t id) 
   this->favorites_changed_(first_pick, live_before);
 }
 
-void GamedayComponent::set_favorites_(const std::vector<std::pair<uint8_t, uint32_t>> &list) {
+void GamedayComponent::set_favorites_(const std::vector<std::pair<uint8_t, uint32_t>> &list, bool restore) {
   std::vector<League> live_before = this->live_leagues_();
   std::vector<::espn::TeamRef> before = this->fav_refs_all_();
   bool any = false;
@@ -911,7 +911,7 @@ void GamedayComponent::set_favorites_(const std::vector<std::pair<uint8_t, uint3
   }
   this->pref3_.save(&this->prefs3_);
   this->pref7_.save(&this->prefs7_);
-  this->remap_lists_(before);
+  this->remap_lists_(before, restore);
   bool first_pick = any && this->mark_setup_done_();
   this->sync_prefs_();
   ESP_LOGI(TAG, "Favorites: %u team(s)", (unsigned) list.size());
@@ -987,10 +987,9 @@ std::vector<::espn::TeamRef> GamedayComponent::fav_refs_all_() const {
   return out;
 }
 
-void GamedayComponent::remap_lists_(const std::vector<::espn::TeamRef> &before) {
+void GamedayComponent::remap_lists_(const std::vector<::espn::TeamRef> &before, bool restore) {
   std::vector<::espn::TeamRef> after = this->fav_refs_all_();
-  // The button-only marks move with their teams, and go with them.
-  uint16_t solo = ::espn::remap_mask(this->prefs11_.solo, before, after);
+  uint16_t solo = ::espn::solo_after_favs(this->prefs11_.solo, before, after, restore);
   if (solo != this->prefs11_.solo) {
     this->prefs11_.solo = solo;
     this->pref11_.save(&this->prefs11_);
@@ -14126,7 +14125,7 @@ uint32_t GamedayComponent::walk_sample_() {
   return r.plan.duration_ms;
 }
 
-void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool announce) {
+void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool announce, bool restore) {
   this->begin_batch_();  // the keys below share one flash write and one state build
   bool dirty = false;
   // The message card's keys are saved together, once.
@@ -14234,7 +14233,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         std::vector<std::pair<uint8_t, uint32_t>> list;
         for (const auto &t : op.teams)
           list.emplace_back(t.league, t.id);
-        this->set_favorites_(list);
+        this->set_favorites_(list, restore);
         this->put_fav_names_(op.teams, op.names);
         break;
       }
@@ -14724,7 +14723,7 @@ void GamedayComponent::apply_settings_(const ::espn::SettingsImport &in) {
   // Scroll Speed included, so a panel unplugged right after "Restored" keeps it.
   // One state build too, so no reader gets a half-restored document.
   this->begin_batch_();
-  this->apply_ops_(in.ops);
+  this->apply_ops_(in.ops, false, in.backup);
   // A restored pick lets go of a schedule's playlist, as on a new panel: the
   // next tick starts the hours again and goes back to the restored pick when
   // they end. Left on, the schedule takes the restored pick for one made

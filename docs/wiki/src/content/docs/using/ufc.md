@@ -1,6 +1,6 @@
 ---
 title: "UFC"
-description: "UFC fight night live on the panel: follow the main event, the main card, the whole card or fighters by name, with both fighters' faces, the round and the round clock, a splash for each result, and before the card a fight week countdown and the tale of the tape."
+description: "UFC fight night live on the panel: follow the main event, the main card, the whole card or fighters by name, with both fighters' faces, the round and the round clock, and a splash for each result."
 sidebar:
   order: 13.8
 ---
@@ -15,7 +15,7 @@ UFC is a sport you follow, not a page under **Showing**. Follow a fighter on the
 
 With a fighter you follow (see [What you follow](#what-you-follow)) and the panel in **Favorite teams**, the Scoreboard puts UFC up by itself, with or without a team picked, for that fighter's bout, from the walkouts to a few minutes after the result, and goes back to the board after it. **Showing** stays on **Scoreboard** the whole time. **Fight cards** alone doesn't put the page up. If one of your teams is playing at the same time, the game and the bout take turns on the panel, each for **Switch every** (at least 30 seconds). The panel keeps reading the bout during the game's turns, so the bout's turn shows the round and clock as they are. A switch waits for a celebration, a knockdown or a result splash on the screen to finish, up to 15 seconds. When more than one of F1, Golf and UFC is on, a bout comes first, then a race, then a golf round. Picking **Scoreboard** again under **Showing** while the bout is up, from Home Assistant say, brings the bout straight back. With **Game-day wake** on, a panel that is off comes on for it: see [Game-day wake and after the game](/using/brightness-and-clock/#game-day-wake-and-after-the-game).
 
-A status line at the bottom of the **UFC** card says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. The age at the end, in seconds, counts up until the next read, which is every half hour for a card days away.
+A status line at the bottom of the **UFC** card says what the page is doing, like **UFC FIGHT NIGHT: ADESANYA VS KOPYLOV: ADESANYA vs KOPYLOV, round 3, 2:17 left, read 6 s ago**. The age at the end, in seconds, counts up until the next read.
 
 ## What you follow
 
@@ -37,24 +37,14 @@ A change shows on the panel right away, and both settings stay through restarts 
 Out of the bouts you follow, the panel picks one by itself:
 
 - **A bout is on**: that bout, with its round and the round clock.
-- **A bout just ended**: its [result splash](#when-a-bout-ends) plays, then the result stays up for about 3 minutes, with how it ended, the round and the time, like **KO R4** and **3:48**, and the loser's name dimmed (after a draw or a no contest, neither name is), unless the next bout you follow starts sooner. The last bout of the night stays up.
-- **Between bouts**: the next one you follow. When it's the next to fight, it has its own [Up next screen](#between-bouts), through the walkouts and introductions until the first round starts. If other bouts come first, the board shows when its part of the card starts, then how many are left before it, like **IN 3 BOUTS**.
-- **Before the card**: the first bout with a fighter you follow, or else the main event, as a countdown, and on fight day its tale of the tape too (see [Before the card](#before-the-card)).
-- **After the card**: the result of the last bout you follow, until ESPN lists the next card a day or so later.
+- **A bout just ended**: its [result splash](#when-a-bout-ends) plays, then the result stays up for about 3 minutes, with how it ended, the round and the time, like **KO R4** and **3:48**, and the loser's name dimmed (after a draw or a no contest, neither name is), unless the next bout you follow starts sooner. The last bout of the night stays up for about 15 minutes.
+- **Between bouts**: the next one you follow, on its own [Up next screen](#between-bouts) through the walkouts and introductions until the first round starts. With the **UFC** chip on in Live games, UFC is up for every bout of the night, so while a bout you don't follow is on, the board shows when your bout's part of the card starts, then how many are left before it, like **IN 3 BOUTS**. Pick **Whole card** to watch each bout instead.
+
+Before the first walkouts, and once the last result has been up a while, the Scoreboard is back.
 
 A cancelled bout is skipped. A fighter who isn't named yet shows as **TBA**.
 
 With **Fight cards** off, a card without any of your fighters shows **No fighter you follow on this card**. If you follow nobody either, it shows **Fight cards is off in UFC settings**.
-
-## Before the card
-
-In the days before a card, the panel counts down to the main event, or to the first bout with a fighter you follow: the event (**UFC 335**), both fighters, the weight class, and the day and time in your time zone, like **MAIN CARD SAT 8:00 PM**. Six days out or more it shows the date instead, like **SAT DEC 12**. The big line at the bottom is how long is left: **3 DAYS**, **TOMORROW**, then hours and minutes on fight day, like **5H 12M**. One 64x64 panel leaves out the weight class and puts **MAIN CARD** on its own line above the time; for a title fight that line is **TITLE FIGHT** in gold instead.
-
-The time is when that part of the card starts, not the bout itself. ESPN doesn't list a time for each bout, and a main event usually walks out a few hours after the main card begins.
-
-On fight day the countdown takes turns with the **tale of the tape**, ten seconds each: both fighters' records, heights, reaches and ages side by side. One 64x64 panel shortens the labels to **REC**, **HT** and **RCH**, and leaves draws off when both records won't fit. A number ESPN doesn't have shows as **--**. If the panel can't read the fighters' numbers, the countdown stays up by itself and the panel tries again in a few minutes. If ESPN turns it away, the panel waits longer each time it's turned away. Each card reads its fighters' numbers on its own fight day, so a fighter back for a later card shows their age as it is then.
-
-Both make way for the bout board when the first fighters of the night walk out, or when the listed start time for that part of the card passes, even if nobody has walked out yet.
 
 ## What's on the board
 
@@ -70,7 +60,7 @@ On one 64x64 panel the faces are in the top corners, with the round and its dots
 
 ### On a 192x64 screen
 
-Three panels in a row show the two-panel board on the left, with three more bouts from the card beside it: the one before the bout on the board and the two after it, in the order they're fought. At either end of the card it's the nearest three. The list stays up through the countdown, the Up next screen and the result.
+Three panels in a row show the two-panel board on the left, with three more bouts from the card beside it: the one before the bout on the board and the two after it, in the order they're fought. At either end of the card it's the nearest three. The list stays up through the Up next screen and the result.
 
 - A bout to come has its two names in their corners' colors, red over blue.
 - A finished bout has the winner in white with the round it ended in, like **R3**, and the loser in grey.
@@ -90,15 +80,13 @@ Between bouts, the Up next screen fills the screen the same way: the faces of th
 
 The flags board fills the screen too: a taller row for each fighter, with the bar in their corner's color, a bigger flag, the name in bigger letters and the record under it. On the square the round, its dots, the clock in numbers twice the size, the place on the card and the weight class are under the two rows. On the strip they are to the right of the rows.
 
-Before the card, the countdown and the tale of the tape show the fighters' faces too. On the square the countdown has the event at the top, the faces with **VS** between them and the names under them, then the weight class, the part of the card and when it starts, and the time to go (hours and minutes, or words like **3 DAYS**) in letters twice the size. The tale of the tape on the square puts the names, records, heights, reaches and ages under the faces. On the strip both go between the faces at its two ends.
-
 When a bout ends, the result splash keeps both faces up: under them on the square and between them on the strip. A gold bar appears under the winner's face once the word has flashed, and a draw or no contest gets no bar. A knockdown still flashes the whole screen gold, with **KNOCK** and **DOWN**, the round and the clock in letters twice the size on the square, and **KNOCKDOWN** twice the size across the strip.
 
-The messages (**Loading the fight card** and the others) sit in the middle of the screen.
+A message, like **No fight data right now, trying again**, sits in the middle of the screen.
 
 ### When there's no picture of a fighter
 
-The pictures come from ESPN. When it has none of one of the two fighters, or one isn't named yet, the board switches to flags for that bout: a row for each fighter with a bar in their corner's color, their country's flag and their name, and the round and clock underneath, with a bigger clock on the two-panel board. On a 256x64 or 128x128 screen the flags also take the faces' place on Up next, the countdown, the tale of the tape and the result splash. The panel keeps asking for a missing picture while the bout is up, and goes back to the faces if it arrives.
+The pictures come from ESPN. When it has none of one of the two fighters, or one isn't named yet, the board switches to flags for that bout: a row for each fighter with a bar in their corner's color, their country's flag and their name, and the round and clock underneath, with a bigger clock on the two-panel board. On a 256x64 or 128x128 screen the flags also take the faces' place on Up next and the result splash. The panel keeps asking for a missing picture while the bout is up, and goes back to the faces if it arrives.
 
 When a bout first comes up, the faces can take a few seconds to appear.
 
@@ -151,8 +139,8 @@ The panel reads ESPN's fight data every 20 seconds while a bout is on and counts
 - ESPN doesn't say which fighter was knocked down, or who went for the submission, so the board doesn't either.
 - On a card of more than 16 bouts, the panel keeps the last 16, so the earliest prelims are left off and the main event is always there.
 
-If the panel can't get the card it says **Loading the fight card**, or **No fight data right now, trying again**, and keeps trying. It also says that in place of a bout when its reads have stopped working for about a minute past the next one due, so an old round and clock never stay up looking live. With no card listed it says **No fight card listed right now**, and **The bouts aren't listed yet** when ESPN has the card but no bouts on it. On one 64x64 panel a message that needs four lines moves up to fit the whole of it.
+When the panel's reads have stopped working for about a minute past the next one due, it says **No fight data right now, trying again** in place of the bout and keeps trying, so an old round and clock never stay up looking live. On one 64x64 panel a message that needs four lines moves up to fit the whole of it.
 
 The title fight and the place on the card come from a second read for each bout. If ESPN turns that read away, the panel waits a few minutes before asking again, longer each time it's turned away, while the fighters, the round and the clock keep updating. Until then the board and the Up next screen leave out **CO-MAIN EVENT** or the part of the card, and a title fight shows its weight class without the gold. How a bout ended waits the same way: its board says **FINAL**, and the splash plays only if the result comes while the bout is still up.
 
-The panel reads the card while UFC is on screen, and with a fighter followed while the Scoreboard is up, so it knows when their bout is on. A panel that is off reads it only with **Game-day wake** on and a fighter followed: every half hour, and once a minute from an hour before the card.
+With a fighter you follow, or with the **UFC** chip on in Live games, the panel also reads the card while the Scoreboard shows something else, so it knows when a bout is on. A panel that is off reads it only with **Game-day wake** on and a fighter followed: every half hour, and once a minute from an hour before the card. In a night that turns the screen off it doesn't read it.
