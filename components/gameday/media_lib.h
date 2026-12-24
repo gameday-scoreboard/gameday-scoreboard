@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // The media library: the owner's own GIFs and pictures, kept as files in
 // the "media" folder of the shared storage area on boards whose flash map
-// has one (components/storage). Pure, with no ESPHome includes, so the host
+// has one (components/storage_area). Pure, with no ESPHome includes, so the host
 // tests run it; media_store.h keeps the files.
 #pragma once
 
@@ -135,7 +135,7 @@ inline bool lib_tight(size_t bytes, size_t free_bytes) {
 // of its own. A bigger one is a chain of 4 KB blocks, and each block after
 // the first gives up 4 bytes per pointer back along the chain: one, plus
 // one more for each time its number divides by two (lfs_ctz_index in
-// joltwallet/littlefs 1.20.3, the LittleFS the storage component builds).
+// joltwallet/littlefs 1.20.3, the LittleFS the storage_area component builds).
 constexpr size_t kLfsBlock = 4096;
 constexpr size_t kLfsInlineMax = 512;
 inline size_t lib_file_bytes(size_t bytes) {
