@@ -462,7 +462,7 @@ std::shared_ptr<http_request::HttpContainer> EspnConn::get(const std::string &ur
 // Feeds ArduinoJson straight from the HTTP socket so a scoreboard document
 // never has to sit in RAM as a whole, inflating it on the way when the reply
 // is gzip. Adds the bytes it took off the wire to `counter` when done.
-class ContainerReader {
+class ContainerReader final : public ::espn::ByteSource {
  public:
   // abort: a flag the main loop sets to stop the read (the main loop's
   // job_moot_), as at the end of the body; nullptr reads to the end.
@@ -483,24 +483,8 @@ class ContainerReader {
   ContainerReader(const ContainerReader &) = delete;
   ContainerReader &operator=(const ContainerReader &) = delete;
 
-  int read() {
-    if (!this->fill_())
-      return -1;
-    return static_cast<unsigned char>(this->buf_[this->pos_++]);
-  }
-
-  size_t readBytes(char *dst, size_t n) {
-    size_t copied = 0;
-    while (copied < n) {
-      if (!this->fill_())
-        break;
-      size_t take = std::min(n - copied, this->len_ - this->pos_);
-      memcpy(dst + copied, this->buf_ + this->pos_, take);
-      this->pos_ += take;
-      copied += take;
-    }
-    return copied;
-  }
+  // The one reader type the parse templates are built for (byte_source.h).
+  ::espn::ByteSource &source() { return *this; }
 
   size_t total() const { return this->total_; }  // bytes on the wire
 
@@ -548,21 +532,12 @@ class ContainerReader {
 
   // A gzip body that is corrupt or cut short reads as ended there, so the
   // parse fails on it.
-  bool fill_() {
-    if (this->pos_ < this->len_)
-      return true;
-    if (this->eof_)
-      return false;
-    int n = this->inflate_ ? this->inflate_->read(this->buf_, sizeof(this->buf_))
-                           : this->wire_read_(this->buf_, sizeof(this->buf_));
-    if (n <= 0) {
-      this->eof_ = true;
-      return false;
-    }
-    this->pos_ = 0;
-    this->len_ = (size_t) n;
+  size_t next_block(char *buf, size_t max) override {
+    const int n = this->inflate_ ? this->inflate_->read((uint8_t *) buf, max) : this->wire_read_((uint8_t *) buf, max);
+    if (n <= 0)
+      return 0;
     this->json_total_ += (size_t) n;
-    return true;
+    return (size_t) n;
   }
 
   std::shared_ptr<http_request::HttpContainer> container_;
@@ -570,14 +545,10 @@ class ContainerReader {
   ::espn::ReadPace pace_;
   Wire wire_{this};
   std::optional<gz::Inflate<Wire>> inflate_;
-  uint8_t buf_[1024];
-  size_t pos_{0};
-  size_t len_{0};
   size_t total_{0};
   size_t json_total_{0};
   uint32_t start_ms_;
   char stats_[64];
-  bool eof_{false};
   bool cut_{false};
 };
 
@@ -4084,7 +4055,7 @@ bool GamedayComponent::fetch_leaders_(Job &j) {
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
   this->bound_read_(reader.pace());
   ::espn::GameLeaders l;
-  bool ok = ::espn::parse_summary(reader, j.leaders_sport, j.leaders_our_id, j.leaders_event, j.leaders_stage, l);
+  bool ok = ::espn::parse_summary(reader.source(), j.leaders_sport, j.leaders_our_id, j.leaders_event, j.leaders_stage, l);
   container->end();
   ESP_LOGI(TAG, "Game leaders at the %s: %s, %u + %u lines (%s, internal heap %u/%u KB before, %u/%u after)",
            ::espn::leaders_stage_name(j.leaders_stage), ok ? "read" : "not parsed", (unsigned) l.team.count,
@@ -5759,7 +5730,7 @@ bool GamedayComponent::fetch_schedule_(const ::espn::Team *team, Schedule &out, 
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
   this->bound_read_(reader.pace());
   Schedule s;
-  bool ok = ::espn::parse_team(reader, s);
+  bool ok = ::espn::parse_team(reader.source(), s);
   container->end();
   if (!ok) {
     ESP_LOGW(TAG, "Schedule parse failed (%s)", reader.stats());
@@ -5786,7 +5757,7 @@ int GamedayComponent::fetch_team_day_(const ::espn::Team *team, uint32_t group, 
     return -1;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
   this->bound_read_(reader.pace());
-  int found = ::espn::parse_team_game(reader, team->espn_id, skip_event, out);
+  int found = ::espn::parse_team_game(reader.source(), team->espn_id, skip_event, out);
   container->end();
   return found;
 }
@@ -5836,7 +5807,7 @@ bool GamedayComponent::fetch_upcoming_(const ::espn::Team *team, std::vector<::e
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
   this->bound_read_(reader.pace());
   // Four: the game on the board plus the three after it.
-  bool ok = ::espn::parse_upcoming(reader, team->espn_id, 4, out);
+  bool ok = ::espn::parse_upcoming(reader.source(), team->espn_id, 4, out);
   container->end();
   ESP_LOGI(TAG, "Upcoming: %u game(s) (%s)", (unsigned) out.size(), reader.stats());
   return ok;
@@ -5864,7 +5835,7 @@ bool GamedayComponent::fetch_live_games_(League league, ::espn::LiveList &out, i
   size_t finals_before = finals != nullptr ? finals->size() : 0;
   size_t pending_before = pending != nullptr ? pending->size() : 0;
   int64_t next = 0, watched = 0;
-  bool ok = ::espn::parse_live_games(reader, out, &next, finals, pending, watch, &watched, tourney,
+  bool ok = ::espn::parse_live_games(reader.source(), out, &next, finals, pending, watch, &watched, tourney,
                                      &this->job_.tourney_title);
   for (size_t i = before; i < out.size(); i++)
     out[i].league = (uint8_t) league;
@@ -5912,7 +5883,7 @@ bool GamedayComponent::fetch_game_(const ::espn::Team *team, const Schedule &sch
   // parse_event writes out only once the whole document parsed, so no copy of
   // its own is needed here.
   bool parsed = false;
-  bool ok = ::espn::parse_event(reader, info->sport, this->our_id_(), out, schedule.event_id, &parsed);
+  bool ok = ::espn::parse_event(reader.source(), info->sport, this->our_id_(), out, schedule.event_id, &parsed);
   container->end();
   if (!ok) {
     ESP_LOGW(TAG, "Game %s %s (%s)", schedule.event_id.c_str(),
@@ -8322,20 +8293,14 @@ void GamedayComponent::run_wx_job_() {
   }
   ContainerReader reader(container, this->wx_bytes_);
   this->bound_read_(reader.pace());
-  struct Source : ::espn::WxSource {
-    explicit Source(ContainerReader &r) : r(r) {}
-    int read() override { return this->r.read(); }
-    size_t readBytes(char *dst, size_t n) override { return this->r.readBytes(dst, n); }
-    ContainerReader &r;
-  } source(reader);
-  bool ok = j.need_wx == 1 || j.need_wx == 3 ? ::espn::parse_geocode_from(source, j.wx_place)
-             : j.need_wx == 5                ? ::espn::parse_where_from(source, j.wx_place)
-             : j.need_wx == 4                ? ::espn::parse_hour_from(source, j.wx_hour)
-             : stations ? ::espn::parse_stations_from(source, j.wx_lat, j.wx_lon, j.wx_at, j.wx_station)
-             : j.need_wx == 10               ? ::espn::parse_nws_hour_from(source, j.wx_at, j.wx_hour)
-             : j.need_wx == 7 || j.need_wx == 9 ? ::espn::parse_nws_grid_from(source, j.nws_grid)
-             : j.need_wx == 8                ? ::espn::parse_nws_days_from(source, j.nws_days)
-                                             : ::espn::parse_forecast_from(source, j.wx_forecast, utc_offset_at);
+  bool ok = j.need_wx == 1 || j.need_wx == 3 ? ::espn::parse_geocode_from(reader, j.wx_place)
+             : j.need_wx == 5                ? ::espn::parse_where_from(reader, j.wx_place)
+             : j.need_wx == 4                ? ::espn::parse_hour_from(reader, j.wx_hour)
+             : stations ? ::espn::parse_stations_from(reader, j.wx_lat, j.wx_lon, j.wx_at, j.wx_station)
+             : j.need_wx == 10               ? ::espn::parse_nws_hour_from(reader, j.wx_at, j.wx_hour)
+             : j.need_wx == 7 || j.need_wx == 9 ? ::espn::parse_nws_grid_from(reader, j.nws_grid)
+             : j.need_wx == 8                ? ::espn::parse_nws_days_from(reader, j.nws_days)
+                                             : ::espn::parse_forecast_from(reader, j.wx_forecast, utc_offset_at);
   container->end();
   if (!ok) {
     static const char *const kWhat[] = {"",          "the lookup",       "the forecast", "the venue's lookup",
@@ -9182,15 +9147,9 @@ void GamedayComponent::run_fl_job_() {
   }
   ContainerReader reader(container, this->fl_bytes_);
   this->bound_read_(reader.pace());
-  struct Source : ::espn::WxSource {
-    explicit Source(ContainerReader &r) : r(r) {}
-    int read() override { return this->r.read(); }
-    size_t readBytes(char *dst, size_t n) override { return this->r.readBytes(dst, n); }
-    ContainerReader &r;
-  } source(reader);
-  const bool ok = j.need_fl == 3   ? ::espn::parse_route_from(source, j.fl_route)
-                  : j.need_fl == 4 ? ::espn::parse_iss_from(source, j.fl_iss)
-                                   : ::espn::parse_sky_from(source, j.fl_lat, j.fl_lon, j.fl_radius_km, j.fl_sky);
+  const bool ok = j.need_fl == 3   ? ::espn::parse_route_from(reader, j.fl_route)
+                  : j.need_fl == 4 ? ::espn::parse_iss_from(reader, j.fl_iss)
+                                   : ::espn::parse_sky_from(reader, j.fl_lat, j.fl_lon, j.fl_radius_km, j.fl_sky);
   container->end();
   if (!ok) {
     ESP_LOGW(TAG, "Flights: %s's answer didn't parse after %u bytes", what, (unsigned) reader.total());
@@ -9623,16 +9582,6 @@ void GamedayComponent::start_f1_job_(F1Data &d, uint8_t kind) {
   this->start_worker_();
 }
 
-namespace {
-// An F1 read's reply, for the parsers' WxSource.
-struct F1Source : ::espn::WxSource {
-  explicit F1Source(ContainerReader &r) : r(r) {}
-  int read() override { return this->r.read(); }
-  size_t readBytes(char *dst, size_t n) override { return this->r.readBytes(dst, n); }
-  ContainerReader &r;
-};
-}  // namespace
-
 // Worker task. A round reads the order and the status (f1_round_read), then
 // each driver's statistics, all on one connection; a round whose order failed
 // reads no statistics, and one that ESPN refused, that got no answer or whose
@@ -9653,8 +9602,7 @@ void GamedayComponent::run_f1_job_() {
     }
     ContainerReader reader(container, this->f1_bytes_, &this->job_moot_, &fetch);
     this->bound_read_(reader.pace());
-    F1Source source(reader);
-    const bool ok = parse(source);
+    const bool ok = parse(reader);
     container->end();
     if (!ok) {
       ESP_LOGW(TAG, "%s: %s didn't parse after %u bytes%s", j.f1_week.series->title, url, (unsigned) reader.total(),
@@ -9671,14 +9619,14 @@ void GamedayComponent::run_f1_job_() {
 #if LEAGUE_NASCAR()
   if (j.need_f1 == 3) {
     ::espn::board_points_url(url, sizeof(url), series);
-    j.board_points_ok = one(url, nullptr, [&j](::espn::WxSource &s) {
+    j.board_points_ok = one(url, nullptr, [&j](::espn::ByteSource &s) {
       return ::espn::parse_board_points_from(s, j.board_follow, j.board_points);
     });
     return;
   }
   if (j.need_f1 == 1 && !series.gaps) {
     ::espn::board_races_url(url, sizeof(url), series, j.f1_now);
-    j.f1_week_ok = one(url, nullptr, [&j, &series](::espn::WxSource &s) {
+    j.f1_week_ok = one(url, nullptr, [&j, &series](::espn::ByteSource &s) {
       return ::espn::parse_board_races_from(s, j.f1_now, j.f1_week, series);
     });
     return;
@@ -9686,7 +9634,7 @@ void GamedayComponent::run_f1_job_() {
 #endif
   if (j.need_f1 == 1) {
     ::espn::f1_weekend_url(url, sizeof(url), series);
-    j.f1_week_ok = one(url, nullptr, [&j, &series](::espn::WxSource &s) {
+    j.f1_week_ok = one(url, nullptr, [&j, &series](::espn::ByteSource &s) {
       return ::espn::parse_f1_weekend_from(s, j.f1_now, j.f1_week, series);
     });
     return;
@@ -9699,10 +9647,10 @@ void GamedayComponent::run_f1_job_() {
     ::espn::f1_url(url, sizeof(url), what, j.f1_event, j.f1_comp, 0, series);
     if (what == 0)
       j.f1_order_ok =
-          one(url, &conn, [&j](::espn::WxSource &s) { return ::espn::parse_f1_order_from(s, j.f1_order); });
+          one(url, &conn, [&j](::espn::ByteSource &s) { return ::espn::parse_f1_order_from(s, j.f1_order); });
     else
       j.f1_status_ok =
-          one(url, &conn, [&j](::espn::WxSource &s) { return ::espn::parse_f1_status_from(s, j.f1_status); });
+          one(url, &conn, [&j](::espn::ByteSource &s) { return ::espn::parse_f1_status_from(s, j.f1_status); });
   }
 #if LEAGUE_NASCAR()
   if (!series.gaps)
@@ -9710,7 +9658,7 @@ void GamedayComponent::run_f1_job_() {
 #endif
   for (uint8_t i = 0; i < j.f1_nids && j.f1_order_ok && !stop && !this->job_moot_; i++) {
     ::espn::f1_url(url, sizeof(url), 2, j.f1_event, j.f1_comp, j.f1_ids[i], series);
-    if (one(url, &conn, [&j, i](::espn::WxSource &s) { return ::espn::parse_f1_stat_from(s, j.f1_stat[i]); }))
+    if (one(url, &conn, [&j, i](::espn::ByteSource &s) { return ::espn::parse_f1_stat_from(s, j.f1_stat[i]); }))
       ::espn::f1_stat_mark(j.f1_stat_ok, i);
     else if (cut)
       j.f1_cut = j.f1_ids[i];  // read last next round, so one reply that keeps being cut can't hold up the rest
@@ -9737,8 +9685,7 @@ void GamedayComponent::run_ufc_job_() {
     }
     ContainerReader reader(container, this->ufc_.bytes, &this->job_moot_, &fetch);
     this->bound_read_(reader.pace());
-    F1Source source(reader);
-    const bool ok = parse(source);
+    const bool ok = parse(reader);
     container->end();
     if (!ok)
       ESP_LOGW(TAG, "UFC: %s didn't parse after %u bytes", url, (unsigned) reader.total());
@@ -9746,7 +9693,7 @@ void GamedayComponent::run_ufc_job_() {
   };
   char url[160];
   ::espn::ufc_url(url, sizeof(url), 0, 0);
-  j.ufc_ok = one(url, &j.ufc_http, [&j](::espn::WxSource &s) { return ::espn::parse_ufc_card_from(s, j.ufc_card); });
+  j.ufc_ok = one(url, &j.ufc_http, [&j](::espn::ByteSource &s) { return ::espn::parse_ufc_card_from(s, j.ufc_card); });
   if (!j.ufc_ok || this->job_moot_)
     return;
   const int pick = ::espn::ufc_pick(j.ufc_card, j.ufc_held, j.ufc_follow);
@@ -9774,14 +9721,14 @@ void GamedayComponent::run_ufc_job_() {
     const uint32_t id = j.ufc_card.bout[ended].id;
     ::espn::ufc_result_url(url, sizeof(url), j.ufc_card.event, id);
     j.ufc_result_ok =
-        detail(url, [&j, id](::espn::WxSource &s) { return ::espn::parse_ufc_result_from(s, id, j.ufc_result); });
+        detail(url, [&j, id](::espn::ByteSource &s) { return ::espn::parse_ufc_result_from(s, id, j.ufc_result); });
     if (this->job_moot_ || ::espn::is_throttle_status(j.ufc_info_http))
       return;
   }
   if (b.id != j.ufc_have) {
     ::espn::ufc_url(url, sizeof(url), j.ufc_card.event, b.id);
     j.ufc_info_ok =
-        detail(url, [&j, &b](::espn::WxSource &s) { return ::espn::parse_ufc_bout_from(s, b.id, j.ufc_info); });
+        detail(url, [&j, &b](::espn::ByteSource &s) { return ::espn::parse_ufc_bout_from(s, b.id, j.ufc_info); });
     if (::espn::is_throttle_status(j.ufc_info_http))
       return;
   }
@@ -9795,7 +9742,7 @@ void GamedayComponent::run_ufc_job_() {
     ::espn::ufc_fighter_url(url, sizeof(url), ids[i]);
     ::espn::UfcTape &to = j.ufc_tape[i];
     const uint32_t id = ids[i];
-    if (!detail(url, [&to, id](::espn::WxSource &s) { return ::espn::parse_ufc_tape_from(s, id, to); }))
+    if (!detail(url, [&to, id](::espn::ByteSource &s) { return ::espn::parse_ufc_tape_from(s, id, to); }))
       return;
     to.event = j.ufc_card.event;
   }
@@ -11946,7 +11893,7 @@ void GamedayComponent::run_top25_job_() {
     return;
   ContainerReader reader(container, this->espn_bytes_, nullptr, &fetch);
   this->bound_read_(reader.pace());
-  j.top25_ok = ::espn::parse_rankings(reader, j.top25_poll);
+  j.top25_ok = ::espn::parse_rankings(reader.source(), j.top25_poll);
   container->end();
   j.top25_bytes = (uint32_t) reader.total();
   if (!j.top25_ok)
@@ -12048,7 +11995,7 @@ void GamedayComponent::run_strip_job_() {
     return;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
   this->bound_read_(reader.pace());
-  j.strip_ok = ::espn::parse_strip_day(reader, j.strip_league, j.strip_games) && !this->job_moot_;
+  j.strip_ok = ::espn::parse_strip_day(reader.source(), j.strip_league, j.strip_games) && !this->job_moot_;
   container->end();
   j.strip_bytes = (uint32_t) reader.total();
   j.strip_ms = millis() - t0;
@@ -12069,7 +12016,7 @@ void GamedayComponent::run_games_job_() {
     return;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
   this->bound_read_(reader.pace());
-  j.game_ok = ::espn::parse_event(reader, info->sport, j.games_away, j.game, id);
+  j.game_ok = ::espn::parse_event(reader.source(), info->sport, j.games_away, j.game, id);
   container->end();
   if (!j.game_ok)
     ESP_LOGW(TAG, "Games at once: %s not read (%s)", id, reader.stats());
@@ -12578,13 +12525,7 @@ void GamedayComponent::run_golf_job_() {
   // instantiated here put this file's literal pool out of reach of its code
   // ("l32r: literal target out of range" linking the Waveshare build,
   // ESPHome 2026.11.2 / xtensa-esp-elf 14.2.0, 2026-12-06).
-  struct Source : ::espn::ByteSource {
-    ContainerReader &r;
-    explicit Source(ContainerReader &reader) : r(reader) {}
-    int read() override { return r.read(); }
-    size_t readBytes(char *dst, size_t n) override { return r.readBytes(dst, n); }
-  } src(reader);
-  j.golf_ok = ::espn::parse_golf_from(src, ::espn::golf_slot_league(j.golf_slot), j.golf_favs.data(), j.golf_fav_n,
+  j.golf_ok = ::espn::parse_golf_from(reader, ::espn::golf_slot_league(j.golf_slot), j.golf_favs.data(), j.golf_fav_n,
                                       j.golf_board, j.golf_keep_field);
   this->golf_body_ = false;
   container->end();
@@ -12633,16 +12574,10 @@ void GamedayComponent::read_golf_courses_() {
     return;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
   this->bound_read_(reader.pace());
-  struct Source : ::espn::ByteSource {
-    ContainerReader &r;
-    explicit Source(ContainerReader &reader) : r(reader) {}
-    int read() override { return r.read(); }
-    size_t readBytes(char *dst, size_t n) override { return r.readBytes(dst, n); }
-  } src(reader);
   uint32_t id = 0;
   uint8_t courses = 0;
   ::espn::GolfBoardCut cut = b.cut;
-  const bool ok = ::espn::parse_golf_courses_from(src, id, courses, cut);
+  const bool ok = ::espn::parse_golf_courses_from(reader, id, courses, cut);
   container->end();
   if (this->job_moot_) {
     j.golf_stopped = true;  // the whole read is dropped (apply_golf_job_), the cut's try with it
@@ -12831,7 +12766,7 @@ void GamedayComponent::run_news_job_() {
     return;
   ContainerReader reader(container, this->espn_bytes_, nullptr, &fetch);
   this->bound_read_(reader.pace());
-  j.news_n = ::espn::parse_news(reader, j.news_list);
+  j.news_n = ::espn::parse_news(reader.source(), j.news_list);
   container->end();
   j.news_bytes = (uint32_t) reader.total();
   if (j.news_n < 0)
@@ -13035,13 +12970,6 @@ void GamedayComponent::run_season_job_() {
     j.season_cut = true;  // a change came while the task started
     return;
   }
-  // Through espn_parse.cpp (ByteSource), away from this file's literal pool.
-  struct Source : ::espn::ByteSource {
-    ContainerReader &r;
-    explicit Source(ContainerReader &reader) : r(reader) {}
-    int read() override { return r.read(); }
-    size_t readBytes(char *dst, size_t n) override { return r.readBytes(dst, n); }
-  };
   bool opened = false, timed_out = false, post_failed = false;
   // One schedule document into out, both under the job's time limit
   // (bound_read_). False when it didn't open or parse, or the reader stopped.
@@ -13053,8 +12981,7 @@ void GamedayComponent::run_season_job_() {
     opened = true;
     ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
     this->bound_read_(reader.pace());
-    Source src(reader);
-    const bool ok = ::espn::parse_season_from(src, j.season_id, out);
+    const bool ok = ::espn::parse_season_from(reader, j.season_id, out);
     container->end();
     j.season_bytes += (uint32_t) reader.total();
     j.season_cut = j.season_cut || reader.aborted();
