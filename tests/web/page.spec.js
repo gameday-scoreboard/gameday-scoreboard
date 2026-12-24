@@ -4376,6 +4376,13 @@ test("the Add network form lists the networks the panel can see, and a tap fills
   // Typing another name takes the mark off.
   await page.locator("#netName").fill("Hidden");
   await expect(page.locator("#netNearby .netpick.on")).toHaveCount(0);
+
+  // Cancel closes the form, and it opens again empty, with the list read again.
+  await page.locator("#netCancel").click();
+  await expect(page.locator("#netForm")).toBeHidden();
+  await page.locator("#netAdd").click();
+  await expect(page.locator("#netName")).toHaveValue("");
+  await expect(picks).toHaveCount(4);
 });
 
 test("the Add network form scans once as it opens, and again on Look again", async ({ page, request }) => {
@@ -5541,6 +5548,7 @@ test("night mode can be turned off for the rest of tonight and back on, from its
 test("Export downloads the settings, and Import restores a backup checked whole", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
+  await settingsIn(page);
   await tab(page, "device");
   await unfold(page, "#setupCard");
   await expect(page.locator("#backup")).toBeVisible();
@@ -5651,6 +5659,7 @@ test("Import of this panel's own backup with Serpentine on waits out the restart
 
   await reset(request, { panels: 2, rows: 2 });
   await page.goto("/");
+  await settingsIn(page);
   await tab(page, "device");
   await unfold(page, "#setupCard");
   page.once("dialog", (d) => d.accept());
