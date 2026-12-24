@@ -167,11 +167,19 @@ inline bool owner_live_wake(const OwnerGames &o) {
 
 // The races, golf rounds and bouts the Scoreboard puts up by itself, a bit
 // each (live_sports.h), as sport_up.cpp fills them in twice a second.
+constexpr uint8_t kSportBits = 4;
 struct SportsOn {
   bool look{false};  // sports are looked for now: never on a picked page, nor dark with Wake off or for the night
   uint8_t on{0};     // on now, so After the game waits for it
   uint8_t due{0};    // with a driver, golfer or fighter the owner follows, on or about to start: wakes the panel
   uint8_t read{0};   // read lately enough to know that it is not on
+  uint64_t event[kSportBits]{};  // for each bit of due, ESPN's id of that session or bout; 1 for golf
+};
+
+// The session or bout each sport was last due for, 0 for none since the
+// restart. Kept beside WakeState, whose size in RTC memory is fixed.
+struct SportEvents {
+  uint64_t id[kSportBits]{};
 };
 
 struct WakeInputs {
@@ -292,6 +300,28 @@ inline void wake_unlit(WakeState &s) {
     return;
   s.lit = false;
   s.ended_at = 0;
+}
+
+// Before wake_step: a session or bout that is due as the one before it ends
+// leaves no tick with the sport's bit off, so a new id lets it wake the panel.
+inline void wake_next_event(WakeState &s, SportEvents &seen, const SportsOn &on) {
+  for (uint8_t i = 0; i < kSportBits; i++) {
+    const uint8_t bit = (uint8_t) (1u << i);
+    if ((on.due & bit) == 0)
+      continue;
+    if (seen.id[i] != 0 && seen.id[i] != on.event[i])
+      s.sport_woke &= (uint8_t) ~bit;
+    seen.id[i] = on.event[i];
+  }
+}
+
+// Somebody turned the panel off. What is due now doesn't turn it back on,
+// also when the wake hasn't had a tick since it became due.
+inline void wake_sport_off(const WakePrefs &p, WakeState &s, SportEvents &seen, const SportsOn &on) {
+  if (!p.on)
+    return;
+  wake_next_event(s, seen, on);
+  s.sport_woke |= on.due;
 }
 
 // One tick. WAKE turns Power on (the panel only does it when Power is off),

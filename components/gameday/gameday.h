@@ -2022,6 +2022,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     ::espn::PrefsLiveSports live{};  // the chips in Live games, saved
     ESPPreferenceObject live_pref;
     ::espn::SportsOn on;  // for After the game and Game-day wake (wake.h). Main loop only.
+    ::espn::SportEvents seen;  // what the wake last saw due there. Main loop only.
     // Two or four games on the board's turn (games_page.cpp). Main loop only.
     struct Games {
       ::espn::GamesFeed feed;

@@ -4541,6 +4541,10 @@ void GamedayComponent::set_power(bool on) {
     this->night_skip("turning the panel on");
   if (!on && this->night_bye_up())
     this->night_tick_();  // somebody was quicker: the goodnight goes, and the morning leaves it off
+  if (!on && this->wake_loaded_ && !this->night_turning_) {
+    ::espn::wake_sport_off(this->wake_, this->wake_state_, this->sport_.seen, this->sport_.on);
+    this->save_wake_state_();
+  }
   if (!on && this->wake_loaded_ && this->wake_state_.lit && !this->night_light_.off) {
     // Off and on again between two of the wake's checks still counts: the
     // owner has the panel now, so a game called off no longer turns it off.
@@ -4640,6 +4644,7 @@ void GamedayComponent::wake_tick_() {
   const ::espn::WakeInputs in = this->wake_inputs_();
   const bool was_asleep = this->wake_state_.asleep;
   const bool night_had = this->night_light_.off;
+  ::espn::wake_next_event(this->wake_state_, this->sport_.seen, in.sport);
   const uint8_t sports_had = this->wake_state_.sport_woke;
   const ::espn::WakeStep step = ::espn::wake_step(this->wake_, this->wake_state_, in);
   const ::espn::WakeLight light = ::espn::wake_light(step, this->wake_state_, this->night_light_, this->power_on_,

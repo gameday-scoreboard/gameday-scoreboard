@@ -72,6 +72,7 @@ struct Panel {
   WakePrefs wake = wake_defaults();
   NightPrefs night = night_defaults();
   WakeState state;
+  SportEvents seen;
   NightLight light;     // what the night schedule did with the panel's light
   bool power_on{true};  // the light is on
   bool night_dark{false};
@@ -94,6 +95,7 @@ struct Panel {
       this->last_live = live_league;
     in.linger_s = linger_of(this->last_live);
     in.kick_linger_s = linger_of(kick_league);
+    wake_next_event(this->state, this->seen, in.sport);
     const WakeStep step = wake_step(this->wake, this->state, in);
     if (step != WakeStep::NONE)
       this->steps.push_back({m, step});
@@ -614,6 +616,28 @@ static void test_sport_wake() {
   // and a second sport is one of its own
   in.sport.due = in.sport.read = kF1 | 2;
   CHECK(wake_step(w, s, in) == WakeStep::WAKE);
+
+  // Turned off by hand in the seconds between a race becoming due and the
+  // wake's next look: it stays off for that race, not for the next one
+  s = WakeState{};
+  SportEvents seen;
+  in.sport = SportsOn{};
+  in.sport.look = true;
+  in.sport.due = in.sport.on = in.sport.read = kF1;
+  in.sport.event[0] = 700;
+  wake_sport_off(w, s, seen, in.sport);
+  wake_next_event(s, seen, in.sport);
+  CHECK(wake_step(w, s, in) == WakeStep::NONE);
+  in.sport.event[0] = 701;
+  wake_next_event(s, seen, in.sport);
+  CHECK(wake_step(w, s, in) == WakeStep::WAKE);
+  // With Game-day wake off nothing is kept, so turning it on later wakes the
+  // panel for a race that is on
+  s = WakeState{};
+  w.on = 0;
+  wake_sport_off(w, s, seen, in.sport);
+  CHECK(s.sport_woke == 0);
+  w.on = 1;
 
   // Screen off for the night until 2 PM, on a panel somebody turned off before
   // it: dark through a race over by then, on at 2 for one that isn't.

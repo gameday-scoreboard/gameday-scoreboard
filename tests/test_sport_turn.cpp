@@ -607,6 +607,80 @@ static void test_wake_near() {
   CHECK(!sport_read_known(false, false, 1000, 1000));
 }
 
+// One look at the sports, then one at the wake, as sport_tick_ and wake_tick_
+// run them.
+static WakeStep look(uint8_t bit, uint64_t due, bool power_on, WakeState &s, SportEvents &seen) {
+  WakePrefs p = wake_defaults();
+  p.on = 1;
+  WakeInputs in;
+  in.clock_valid = true;
+  in.now = kNow;
+  in.power_on = power_on;
+  in.sport.look = true;
+  sport_note(in.sport, bit, true, true, due != 0, due);
+  wake_next_event(s, seen, in.sport);
+  return wake_step(p, s, in);
+}
+
+// Two that follow each other with no gap: a panel turned off by hand in the
+// first stays off for the rest of it and comes on for the second.
+static void test_back_to_back() {
+  // Both fighters are followed, in bouts 501 and 502
+  UfcFollow f;
+  memset(&f, 0, sizeof f);
+  f.fighter[0].id = 11;
+  f.fighter[1].id = 21;
+  UfcCard c = ufc_card(UfcState::SCHEDULED, 21);
+  c.bout[0].start = c.bout[1].start = kNow - 3600;
+  WakeState s;
+  SportEvents seen;
+  auto ufc = [&](uint32_t held, bool power_on) {
+    return look(kLiveUfc, ufc_due(c, f, held, kNow, 15), power_on, s, seen);
+  };
+  c.bout[0].state = UfcState::SCHEDULED;
+  CHECK(ufc(0, false) == WakeStep::WAKE);
+  for (UfcState st : {UfcState::WALKOUT, UfcState::LIVE, UfcState::BREAK, UfcState::LIVE}) {
+    c.bout[0].state = st;
+    CHECK(ufc_due(c, f, 0, kNow, 15) == 501);
+    CHECK(ufc(0, false) == WakeStep::NONE);
+  }
+  // Its result is still held when the next one is due
+  c.bout[0].state = UfcState::FINAL;
+  CHECK(ufc_due(c, f, 501, kNow, 15) == 502);
+  CHECK(ufc(501, false) == WakeStep::WAKE);
+  for (UfcState st : {UfcState::SCHEDULED, UfcState::WALKOUT, UfcState::LIVE, UfcState::FINAL}) {
+    c.bout[1].state = st;
+    CHECK(ufc(st == UfcState::FINAL ? 502 : 501, false) == WakeStep::NONE);
+  }
+  CHECK(ufc_due(c, f, 0, kNow, 15) == 0);
+
+  // A sprint, and qualifying 90 minutes after it with Turns on at 2 hours
+  F1Weekend w = weekend(F1Kind::SPRINT, F1State::PRE, kNow + 600);
+  w.ns = 2;
+  w.s[1].comp = 2;
+  w.s[1].kind = F1Kind::QUALI;
+  w.s[1].start = kNow + 90 * 60;
+#if LEAGUE_NASCAR()
+  for (uint8_t bit : {kLiveF1, kLiveNascar}) {
+#else
+  for (uint8_t bit : {kLiveF1}) {
+#endif
+    s = WakeState{};
+    seen = SportEvents{};
+    auto race = [&]() { return look(bit, f1_due(w, kNow, 120, true), false, s, seen); };
+    w.s[0].state = F1State::PRE;
+    w.s[0].start = kNow + 600;
+    CHECK(race() == WakeStep::WAKE);
+    w.s[0].state = F1State::IN;
+    w.s[0].start = kNow - 600;
+    CHECK(f1_due(w, kNow, 120, true) == 1 && race() == WakeStep::NONE);
+    w.s[0].state = F1State::POST;
+    CHECK(f1_due(w, kNow, 120, true) == 2 && race() == WakeStep::WAKE);
+    CHECK(race() == WakeStep::NONE);
+  }
+  CHECK(f1_due(w, kNow, 120, false) == 0);
+}
+
 // One sport's facts, on or over, as sport_up.cpp fills them in. shown: the
 // Scoreboard puts it up, by a pick or a Live games chip. picked: a driver,
 // golfer or fighter is followed. False for a sport this table doesn't know.
@@ -727,6 +801,7 @@ static void test_every_sport_and_page() {
 
 int main() {
   test_wake_near();
+  test_back_to_back();
   test_every_sport_and_page();
   test_turn_length();
   test_f1();

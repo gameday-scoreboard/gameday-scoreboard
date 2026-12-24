@@ -13,6 +13,7 @@
 
 #include "golf.h"
 #include "league_switches.h"
+#include "live_sports.h"
 #include "racing.h"
 #include "score_strip.h"
 #include "showing.h"
@@ -81,19 +82,22 @@ inline bool golf_on_for(const GolfBoard &b) {
 // UFC: a fighter the owner follows is walking out, fighting, or in the bout
 // that just ended (held: the caller keeps it ufc_hold_ms, as the page does).
 // Only the fighters: Fight cards alone doesn't put the page up.
-inline bool ufc_on_for(const UfcCard &c, const UfcFollow &f, uint32_t held) {
+inline const UfcBout *ufc_on_bout(const UfcCard &c, const UfcFollow &f, uint32_t held) {
   if (!c.valid)
-    return false;
+    return nullptr;
   for (uint8_t i = 0; i < c.n; i++) {
     const UfcBout &b = c.bout[i];
     if (!ufc_mine(b, f))
       continue;
     if (ufc_on(b.state) || ufc_walking(b.state))
-      return true;
+      return &b;
     if (held != 0 && b.id == held && b.state == UfcState::FINAL)
-      return true;
+      return &b;
   }
-  return false;
+  return nullptr;
+}
+inline bool ufc_on_for(const UfcCard &c, const UfcFollow &f, uint32_t held) {
+  return ufc_on_bout(c, f, held) != nullptr;
 }
 
 // A turn against a live game lasts Switch every, but never less than this:
@@ -182,16 +186,27 @@ inline bool f1_holds(const F1Weekend &w, int64_t now, bool follows_driver) {
 // Game-day wake's start for F1 and NASCAR: a race, sprint or qualifying
 // session is lead minutes away or less, as a team's kickoff is. From its
 // listed start on, f1_holds has it, late or not.
-inline bool f1_near(const F1Weekend &w, int64_t now, uint8_t lead, bool follows_driver) {
+inline const F1Session *f1_near_session(const F1Weekend &w, int64_t now, uint8_t lead, bool follows_driver) {
   if (!follows_driver || !w.valid)
-    return false;
+    return nullptr;
   for (uint8_t i = 0; i < w.ns; i++) {
     const F1Session &x = w.s[i];
     if (x.state == F1State::PRE && f1_counts(x.kind) && f1_timed(x) && x.start > now &&
         x.start - now <= (int64_t) lead * 60)
-      return true;
+      return &x;
   }
-  return false;
+  return nullptr;
+}
+inline bool f1_near(const F1Weekend &w, int64_t now, uint8_t lead, bool follows_driver) {
+  return f1_near_session(w, now, lead, follows_driver) != nullptr;
+}
+
+// The session Game-day wake is for, by ESPN's id: the one on, else the one
+// about to start. 0 for none.
+inline uint64_t f1_due(const F1Weekend &w, int64_t now, uint8_t lead, bool follows_driver) {
+  const F1Session *x = f1_holds(w, now, follows_driver) ? &w.s[f1_active(w, now)]
+                                                         : f1_near_session(w, now, lead, follows_driver);
+  return x == nullptr ? 0 : x->comp != 0 ? (uint64_t) x->comp : 1;
 }
 
 // And for UFC, where ESPN gives only the start of a bout's part of the card:
@@ -199,18 +214,30 @@ inline bool f1_near(const F1Weekend &w, int64_t now, uint8_t lead, bool follows_
 // is over. For the night's first bout, that start is lead minutes away or
 // less. A bout ESPN leaves on the card unfought isn't next for ever.
 constexpr int64_t kUfcPartS = 6 * 3600;
-inline bool ufc_near(const UfcCard &c, const UfcFollow &f, int64_t now, uint8_t lead) {
+inline const UfcBout *ufc_near_bout(const UfcCard &c, const UfcFollow &f, int64_t now, uint8_t lead) {
   if (!c.valid)
-    return false;
+    return nullptr;
   for (uint8_t i = 0; i < c.n; i++) {
     const UfcBout &b = c.bout[i];
     if (b.state == UfcState::FINAL || b.state == UfcState::CANCELED)
       continue;
     if (b.state != UfcState::SCHEDULED || !ufc_mine(b, f) || b.start == 0 || now - b.start >= kUfcPartS)
-      return false;
-    return ufc_underway(c) || b.start - now <= (int64_t) lead * 60;
+      return nullptr;
+    return (ufc_underway(c) || b.start - now <= (int64_t) lead * 60) ? &b : nullptr;
   }
-  return false;
+  return nullptr;
+}
+inline bool ufc_near(const UfcCard &c, const UfcFollow &f, int64_t now, uint8_t lead) {
+  return ufc_near_bout(c, f, now, lead) != nullptr;
+}
+
+// The bout Game-day wake is for, by ESPN's id: the next one, also while the
+// result of the one before it is still up, else the one on. 0 for none.
+inline uint64_t ufc_due(const UfcCard &c, const UfcFollow &f, uint32_t held, int64_t now, uint8_t lead) {
+  const UfcBout *b = ufc_near_bout(c, f, now, lead);
+  if (b == nullptr)
+    b = ufc_on_bout(c, f, held);
+  return b == nullptr ? 0 : b->id != 0 ? b->id : 1;
 }
 
 // Whether what a sport last read (valid) says what is on now. On a dark screen
@@ -224,16 +251,23 @@ inline bool sport_read_known(bool dark, bool valid, uint32_t ok_ms, uint32_t now
 }
 
 // One sport for After the game and Game-day wake. shown: the Scoreboard puts
-// it up at all, by a pick or a chip. known: sport_read_known.
-inline void sport_note(SportsOn &s, uint8_t bit, bool shown, bool known, bool on, bool due) {
+// it up at all, by a pick or a chip. known: sport_read_known. due: the id of
+// the session or bout, 0 for none due. Golf has no id to tell one golfer's
+// round from another's, so 1.
+static_assert(kLiveSportsAll < (1u << kSportBits), "a new sport needs a place in SportsOn::event");
+inline void sport_note(SportsOn &s, uint8_t bit, bool shown, bool known, bool on, uint64_t due) {
   if (!shown || known)
     s.read |= bit;
   if (!shown || !known)
     return;
   if (on)
     s.on |= bit;
-  if (due)
-    s.due |= bit;
+  if (due == 0)
+    return;
+  s.due |= bit;
+  for (uint8_t i = 0; i < kSportBits; i++)
+    if (bit == (1u << i))
+      s.event[i] = due;
 }
 
 // A switch waits while the page on the screen plays something it would cut

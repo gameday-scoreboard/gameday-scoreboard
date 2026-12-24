@@ -212,7 +212,7 @@ void GamedayComponent::sport_tick_() {
     auto racing = [&](uint8_t bit, const ::espn::F1Weekend &w, uint32_t ok_ms, bool shown, bool picked) {
       ::espn::sport_note(p.on, bit, shown, ::espn::sport_read_known(dark, w.valid, ok_ms, now),
                          ::espn::f1_holds(w, t, shown),
-                         ::espn::f1_holds(w, t, picked) || ::espn::f1_near(w, t, lead, picked));
+                         ::espn::f1_due(w, t, lead, picked));
     };
     const bool f1 = ::espn::f1_on_for(this->f1_data_.week, t, this->f1_follows_());
     racing(::espn::kLiveF1, this->f1_data_.week, this->f1_data_.week_ok_ms, this->f1_follows_(),
@@ -231,14 +231,13 @@ void GamedayComponent::sport_tick_() {
       golf_due = golf_due || ::espn::golf_on_for(b);
       golf = golf || (live ? ::espn::golf_round_on(b) : ::espn::golf_on_for(b));
     }
-    ::espn::sport_note(p.on, ::espn::kLiveGolf, slots != 0, golf_known || golf, golf, golf_due);
+    ::espn::sport_note(p.on, ::espn::kLiveGolf, slots != 0, golf_known || golf, golf, golf_due ? 1 : 0);
     const uint32_t held = this->ufc_held_();
     const bool ufc = this->ufc_follows_() && (live ? ::espn::ufc_any_on(this->ufc_.card, held)
                                                    : ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held));
     ::espn::sport_note(p.on, ::espn::kLiveUfc, this->ufc_follows_(),
                        ::espn::sport_read_known(dark, this->ufc_.card.valid, this->ufc_.ok_ms, now), ufc,
-                       ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held) ||
-                           ::espn::ufc_near(this->ufc_.card, this->ufc_.follow, t, lead));
+                       ::espn::ufc_due(this->ufc_.card, this->ufc_.follow, held, t, lead));
 #if LEAGUE_NASCAR()
     const bool nascar = ::espn::f1_on_for(this->nascar_.week, t, this->nascar_follows_());
     racing(::espn::kLiveNascar, this->nascar_.week, this->nascar_.week_ok_ms, this->nascar_follows_(),
