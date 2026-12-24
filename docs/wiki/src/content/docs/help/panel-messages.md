@@ -185,7 +185,7 @@ If the whole panel lights red, green, blue and white in turn, then a white line 
 
 ## During an update
 
-The panel shows no message of its own while it updates. It restarts when the update is done and comes back on its start-up screen. The device page shows how the update is going. See [Updates](/using/updates/).
+The panel shows no message of its own while it updates. It restarts when the update is done and comes back on its start-up screen, or stays off if it was off. The device page shows how the update is going. See [Updates](/using/updates/).
 
 | The device page says | What it means |
 | --- | --- |

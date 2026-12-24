@@ -253,7 +253,7 @@ inline bool night_wait_clock(bool kept_off, bool clock_valid, bool in_setup, uin
 enum class NightKept : uint8_t {
   NONE = 0,
   OURS,    // off, switched off by the schedule
-  THEIRS,  // off, switched off by anybody else
+  THEIRS,  // off, switched off by anybody else, before a crash or a dip in the power
 };
 struct NightBoot {
   NightKept kept{NightKept::NONE};
@@ -272,7 +272,7 @@ inline NightLightDo night_boot_step(NightBoot &b, Night next, bool clock_valid, 
     return theirs && !b.moved ? NightLightDo::ON : NightLightDo::NONE;
   if (clock_valid && next != Night::DAY)
     return theirs && b.moved ? NightLightDo::OFF : NightLightDo::NONE;
-  // The hours are over, so it lights as after any other restart, or the
+  // The hours are over, so it lights as after any other crash, or the
   // wait for the time is.
   const bool light = theirs && !b.moved && !asleep;
   b.moved = b.moved || b.kept != NightKept::NONE;
