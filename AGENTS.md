@@ -76,9 +76,9 @@ people; this file is the short version.
   report in flash (`components/crash_report`, `GET /gameday/crash`).
   `python3 scripts/crash_report.py <panel>` prints it and decodes the
   backtrace with the release's ELF.
-- Fuzzing: `make -C tests fuzz` runs mutated ESPN documents and set
+- Fuzzing: `make -j3 -C tests fuzz` runs mutated ESPN documents and set
   requests through the parsers under the address and undefined behavior
-  sanitizers for 30 seconds a target, about four minutes in all, as CI
+  sanitizers for 60 seconds a target, three targets at a time, as CI
   does on every PR;
   `make -C tests fuzz-long` runs 30 minutes a target. clang with libFuzzer
   makes it coverage guided; other compilers get a random mutator. A crash

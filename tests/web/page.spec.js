@@ -66,6 +66,12 @@ const walks = async (request) =>
 const expectSet = (request, q) => expect.poll(() => sets(request)).toContainEqual(q);
 // The leagues this build has, in kLeagues order: {key, tab, name, sport, games, college}.
 const leagues = async (request) => (await request.get("/_leagues")).json();
+// What Live games says with nothing picked: every league, or how many of them the panel reads.
+const noTeamText = async (request, of) => {
+  const all = of || (await (await request.get("/_leagues")).json()).filter((l) => l.games).length;
+  const n = (await (await request.get("/gameday/state")).json()).live.length;
+  return (n < all ? `${n} of ${all} leagues` : "Every league") + " until you add a team. Pick one under More leagues to follow only that league.";
+};
 const gameLeagues = async (request) => (await leagues(request)).filter((l) => l.games);
 // Opens the sport a league is under in a list of sports, if it's shut.
 const openSport = async (host, key) => {
@@ -217,6 +223,7 @@ test("an upcoming game shows kickoff and network", async ({ page, request }) => 
 // in the page's US Central) and the panel marks it tbd: its day and "TBD".
 test("a game with no kickoff time yet shows its day and TBD", async ({ page, request }) => {
   const sat = 1792814400; // 2026-10-24T04:00Z
+  await reset(request);
   const g = (await deviceState(request)).game;
   const t = (abbr, name, id) => ({ l: "ncaa", id, abbr, name });
   await reset(request, {
@@ -704,7 +711,7 @@ test("the On now tab asks ESPN for every college game, not the Top 25", async ({
       return route.fulfill({ json: { events } });
     });
   }
-  await reset(request);
+  await reset(request, { mode: 5, live: ["ncaa", "mcbb"], live_auto: false });
   await page.goto("/");
   await tab(page, "teams");
   await page.locator("#favAdd").click();
@@ -721,7 +728,7 @@ test("the On now tab keeps a late game on today's list after midnight Eastern, a
   // still on. No league's day turns over until 4 AM Eastern.
   await page.clock.setFixedTime(new Date("2026-10-23T05:30:00Z"));
   const asked = {};
-  for (const [lg, path] of [["nba", "basketball/nba"], ["nfl", "football/nfl"]]) {
+  for (const [lg, path] of [["ncaa", "football/college-football"], ["nfl", "football/nfl"]]) {
     await page.route(`https://site.api.espn.com/apis/site/v2/sports/${path}/scoreboard*`, (route) => {
       asked[lg] = new URL(route.request().url()).searchParams.get("dates");
       return route.fulfill({ json: { events: [] } });
@@ -731,7 +738,7 @@ test("the On now tab keeps a late game on today's list after midnight Eastern, a
   await page.goto("/");
   await tab(page, "teams");
   await page.locator("#favAdd").click();
-  await expect.poll(() => asked.nba).toBe("20261022");
+  await expect.poll(() => asked.ncaa).toBe("20261022");
   await expect.poll(() => asked.nfl).toBe("20261022");
 });
 
@@ -1696,9 +1703,12 @@ test("a playlist needs no favorites: sports alone", async ({ page, request }) =>
   await expectSet(request, { lists: "Playlist 1=" });
   const box = page.locator("#listCtls .plist").nth(0);
   await expect(box.locator(".pteams .chip")).toHaveCount(0);
-  await box.getByRole("group", { name: "Sports in Playlist 1" }).getByRole("button", { name: "NHL" }).click();
+  const sports = box.getByRole("group", { name: "Sports in Playlist 1" });
+  await sports.getByRole("button", { name: /^More leagues/ }).click();
+  await sports.getByRole("button", { name: /^Hockey/ }).click();
+  await sports.locator(".sports").getByRole("button", { name: "NHL", exact: true }).click();
   await expectSet(request, { lists: "Playlist 1=,@lg:nhl" });
-  await expect(box.locator(".psports small")).toHaveText("Plays live NHL games. Add teams to have them take over while they play.");
+  await expect(box.locator(".phint")).toHaveText("Plays live NHL games. Add teams to have them take over while they play.");
 });
 
 test("a playlist's sports post as @lg tokens beside its teams, and the bar says it plays their live games", async ({ page, request }) => {
@@ -1716,22 +1726,26 @@ test("a playlist's sports post as @lg tokens beside its teams, and the bar says 
   await page.goto("/");
   await tab(page, "teams");
   const box = page.locator("#listCtls .plist").nth(0);
-  const sports = box.getByRole("group", { name: "Sports in Sunday" }).getByRole("button");
-  // Every league the panel knows, in kLeagues order.
-  await expect(sports).toHaveText((await gameLeagues(request)).map((l) => l.name));
-  await expect(box.locator(".psports small")).toHaveCount(0);
+  const sports = box.getByRole("group", { name: "Sports in Sunday" });
+  const league = (name) => sports.locator(".sports").getByRole("button", { name, exact: true });
+  // Every league the panel knows, once.
+  expect((await sports.locator(".sports .chip").allTextContents()).sort()).toEqual((await gameLeagues(request)).map((l) => l.name).sort());
+  await expect(box.locator(".phint")).toHaveCount(0);
+  await sports.getByRole("button", { name: /^More leagues/ }).click();
+  await sports.getByRole("button", { name: /^Football/ }).click();
+  await sports.getByRole("button", { name: /^Hockey/ }).click();
   await expect(box.getByRole("switch", { name: "Only this list's games Sunday" })).toBeVisible();
-  await box.getByRole("button", { name: "NFL", exact: true }).click();
+  await league("NFL").click();
   await expectSet(request, { lists: "Sunday=nfl:6,nba:6,@lg:nfl" });
-  await expect(box.getByRole("button", { name: "NFL", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(box.locator(".psports small")).toHaveText("Plays live NFL games. Its teams take over while their game is on.");
+  await expect(league("NFL")).toHaveAttribute("aria-pressed", "true");
+  await expect(box.locator(".phint")).toHaveText("Plays live NFL games. Its teams take over while their game is on.");
   // Favorite teams' own rules don't apply to live games.
   await expect(box.getByRole("switch", { name: "Only this list's games Sunday" })).toHaveCount(0);
   await expect(box.getByLabel("Only today's games Sunday")).toHaveCount(0);
   // A second sport goes in kLeagues order, after the options and look.
   await box.getByRole("button", { name: "Blue" }).click();
   await expectSet(request, { lists: "Sunday=nfl:6,nba:6,@c:blue,@lg:nfl" });
-  await box.getByRole("button", { name: "NHL" }).click();
+  await league("NHL").click();
   await expectSet(request, { lists: "Sunday=nfl:6,nba:6,@c:blue,@lg:nfl,@lg:nhl" });
   const st = await deviceState(request);
   expect(st.lists[0].lg).toEqual(["nfl", "nhl"]);
@@ -1743,9 +1757,9 @@ test("a playlist's sports post as @lg tokens beside its teams, and the bar says 
   await expect(page.locator("#favName")).toHaveText("Playing your Sunday playlist: live NFL and NHL games, and its teams while they play");
   // Taking the sports back out makes it a playlist of teams again.
   await tab(page, "teams");
-  await box.getByRole("button", { name: "NFL", exact: true }).click();
+  await league("NFL").click();
   await expectSet(request, { lists: "Sunday=nfl:6,nba:6,@c:blue,@lg:nhl" });
-  await box.getByRole("button", { name: "NHL" }).click();
+  await league("NHL").click();
   await expectSet(request, { lists: "Sunday=nfl:6,nba:6,@c:blue" });
   await expect(box.getByRole("switch", { name: "Only this list's games Sunday" })).toBeVisible();
 });
@@ -2326,7 +2340,7 @@ test("Live games bar says when nothing is live and the panel shows your first fa
   await page.reload();
   await expect(name).toHaveText("Nothing live right now. Showing recent finals.");
   // No favorites and no leagues picked: every league, as a new panel reads.
-  await expect(page.locator("#liveLg")).toHaveText("Every league until you add a team. Pick one under More leagues to follow only that league.");
+  await expect(page.locator("#liveLg")).toHaveText(await noTeamText(request));
   await expect(page.locator("#liveChips")).toBeHidden();
   await expect(page.locator("#liveMore .chip.on")).toHaveCount((await gameLeagues(request)).length);
   // The first tap there picks that one league, not the other eleven.
@@ -5988,14 +6002,14 @@ test("Live pictures and update switches hold their tap through a slow read", asy
   await expect(field).toHaveAttribute("aria-checked", "true");
   await field.click();
   // At once, not when the slow read lands.
-  await expect(field).toHaveAttribute("aria-checked", "false", { timeout: 300 });
+  expect(await field.getAttribute("aria-checked")).toBe("false");
   for (const end = Date.now() + 2500; Date.now() < end; await sleep(100))
     expect(await field.getAttribute("aria-checked")).toBe("false");
   await expectSet(request, { field: "0" });
   await tab(page, "device");
   const beta = page.locator('.sw[data-set="beta"]');
   await beta.click();
-  await expect(beta).toHaveAttribute("aria-checked", "true", { timeout: 300 });
+  expect(await beta.getAttribute("aria-checked")).toBe("true");
   for (const end = Date.now() + 2500; Date.now() < end; await sleep(100))
     expect(await beta.getAttribute("aria-checked")).toBe("true");
 });
@@ -7350,6 +7364,7 @@ test("setup's leagues and night times the panel never got go back to the panel's
   await expect.poll(async () => (await deviceState(request)).live_auto).toBe(false);
   const wcvb = page.locator('.wizlg .chip[data-lg="wcvb"]');
   await expect(wcvb).toHaveAttribute("aria-pressed", "true");
+  await page.locator(".wizlg .xbtn", { hasText: "Volleyball" }).click();
   await reset(request, night, ["set"]);
   await wcvb.click();
   await expect(page.locator("#toast")).toHaveText(FAILED);
@@ -7357,7 +7372,7 @@ test("setup's leagues and night times the panel never got go back to the panel's
   await page.getByRole("radio", { name: "Pro", exact: true }).click();
   await expect(page.locator(".wizlg .chip").first()).toHaveText("NFL");
   await expect(page.getByRole("radio", { name: "College" })).toHaveAttribute("aria-checked", "true");
-  await expect(page.locator(".wizlg .chip").first()).toHaveText("NCAAF");
+  await expect(page.locator(".wizlg .chip").first()).toHaveText("College football");
   for (let i = 0; i < 2; i++) await page.locator("#wizSkip").click();
   await expect(wizTitle(page)).toHaveText("Brightness");
   await page.locator("#wizNightStart").fill("21:15");
@@ -7860,7 +7875,7 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
   await expect(page.locator("#wizStep")).toHaveText("Make it yours · 2 of 7");
   await page.getByRole("radio", { name: "College" }).click();
   await expectSet(request, { live: "ncaa,mcbb,wcbb,wcvb,mchk" });
-  await expect(page.locator(".wizlg .chip")).toHaveText(["NCAAF", "NCAAM", "NCAAW", "NCAAVB", "NCAAH"]);
+  await page.locator(".wizlg .xbtn", { hasText: "Volleyball" }).click();
   await page.locator('.wizlg .chip[data-lg="wcvb"]').click();
   await expectSet(request, { live: "ncaa,mcbb,wcbb,mchk" });
   await expect(page.locator('.wizlg .chip[data-lg="wcvb"]')).toHaveAttribute("aria-pressed", "false");

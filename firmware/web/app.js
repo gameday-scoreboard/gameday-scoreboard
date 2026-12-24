@@ -97,6 +97,9 @@ const homeColleges = (state) => {
   // What a team, or a golfer, can be picked from: [key, name, sport].
   const pickLeagues = Object.keys(LEAGUES).filter((lg) => isGolf(lg) || TEAMS.some((t) => t[0] === lg))
     .map((lg) => [lg, LEAGUES[lg].name, sportOf(lg)]);
+  // The ones with games to play or show: a golf tour has none.
+  const gameItems = pickLeagues.filter((it) => !isGolf(it[0]));
+  const gameLeagues = gameItems.map((it) => it[0]);
   // A row that opens to show body.
   const foldRow = (title, small, body) => {
     const row = el("div", "xrow");
@@ -114,6 +117,12 @@ const homeColleges = (state) => {
     row.append(b, body);
     return row;
   };
+  // Leagues in small text under their sport's name: "Men's college" is enough
+  // under Basketball, and a lone league named like its sport adds nothing.
+  const sportSmall = (title, names) => {
+    const small = names.map((n) => n.replace(/( college) \w+$/, "$1")).join(", ");
+    return small === title ? "" : small;
+  };
   // The list of sports: a row each, opening to its leagues. chip makes the
   // button for one of items, which are like pickLeagues.
   const sportList = (items, chip) => {
@@ -126,15 +135,22 @@ const homeColleges = (state) => {
       body.setAttribute("role", "group");
       body.setAttribute("aria-label", name);
       body.append(...mine.map(chip));
-      // "Men's college" is enough under Basketball.
-      const small = mine.map((it) => it[1].replace(/( college) \w+$/, "$1")).join(", ");
-      const row = foldRow(name, small === name ? "" : small, body);
+      const row = foldRow(name, sportSmall(name, mine.map((it) => it[1])), body);
       const icon = el("span", "emoji", emoji);
       icon.setAttribute("aria-hidden", "true");
       $(".xbtn", row).prepend(icon);
       list.appendChild(row);
     }
     return list;
+  };
+  // Marks the leagues in on, and names them under their sport in place of all it has.
+  const markSports = (list, on) => {
+    for (const row of list.children) {
+      const chips = [...row.querySelectorAll(".chip")];
+      chips.forEach((c) => setOn(c, on.includes(c.dataset.lg), "aria-pressed"));
+      const lit = chips.filter((c) => on.includes(c.dataset.lg)).map((c) => c.textContent);
+      $("small", row).textContent = lit.length ? sportSmall($(".xname span", row).textContent, lit) : "Off";
+    }
   };
   // The leaderboards setting, "golf:pga,lpga;racing:" (leaderboards.h), as a
   // Map of sport to its league keys and back. A save names one sport; the
@@ -297,7 +313,7 @@ const homeColleges = (state) => {
       <button data-mode="5" aria-pressed="false">Live games<small>Games on right now, in leagues you pick</small></button>
     </div>
     <div class="teambar livebar" id="livebar" hidden>
-      <div class="cur"><div><div class="name" id="liveName">Showing a random live game.</div><div class="lg" id="liveLg" hidden></div><div class="chips" id="liveChips" role="group" aria-label="Your leagues"></div><div id="liveMore"></div><button class="linkbtn" id="liveAuto" hidden>Back to automatic</button></div></div>
+      <div class="cur"><div><div class="name" id="liveName">Showing a random live game.</div><div class="lg" id="liveLg" hidden></div><div class="chips" id="liveChips" role="group" aria-label="Your leagues"></div><div class="leaguefold" id="liveMore"></div><button class="linkbtn" id="liveAuto" hidden>Back to automatic</button></div></div>
     </div>
     <div class="teambar favbar" id="favbar" hidden>
       <div class="cur"><div><div class="name" id="favName">None of your teams are playing. Showing their next games.</div><button class="linkbtn" id="favStart" hidden>Add a team</button></div></div>
@@ -1871,11 +1887,16 @@ const homeColleges = (state) => {
   // No leagues picked: the device follows the favorites' leagues, and that
   // list changes by itself when a favorite is added.
   const liveAuto = () => String(S.mode || 0) === "5" && !!S.live_auto;
-  // Automatic with no favorites, or only golfers, is every league
+  // Automatic with no favorites, or only golfers, is the panel's own list
   // (live_leagues), so the first tap picks that one league instead of turning
   // it off out of all of them.
   const noFavs = () => !(S.favs || []).some((t) => t && t.id && !t.btn && !isGolf(t.l));
   const everyAuto = () => liveAuto() && noFavs();
+  // "Every league", or "13 of 33 leagues" when the panel reads only some.
+  const leagueCount = (lgs) => {
+    const n = gameLeagues.filter((lg) => lgs.includes(lg)).length;
+    return n < gameLeagues.length ? n + " of " + gameLeagues.length + " leagues" : "Every league";
+  };
   // Turned off on top: the chip stays there with the focus, so a second tap
   // puts it back. Added before the tap: a tap redraws the bar right away.
   const liveKept = new Set();
@@ -1897,7 +1918,7 @@ const homeColleges = (state) => {
             : "Showing a random live game. A new one every " + everyText(rotateSecs()) + ", or when it ends.";
     // A league button in use: its one league, the owner's own chips stay as they are.
     const only = S.live_only ? "Remote button " + S.held + ": " + liveName(S.live_only) + " games only, until you pick a mode, a playlist or another button." : "";
-    $("#liveLg").textContent = only || (auto ? (noFavs() ? "Every league until you add a team. Pick one under More leagues to follow only that league."
+    $("#liveLg").textContent = only || (auto ? (noFavs() ? leagueCount(liveKeys()) + " until you add a team. Pick one under More leagues to follow only that league."
       : "Leagues follow your favorites. Tap one to choose by hand.") : "");
     $("#liveLg").hidden = !only && !auto;
     $("#livebar").classList.toggle("auto", auto);
@@ -1932,13 +1953,13 @@ const homeColleges = (state) => {
   const renderLiveChips = () => {
     const host = $("#liveChips");
     if (!host.children.length) {
-      const items = pickLeagues.filter((it) => !isGolf(it[0])).concat(S.livesp === undefined ? [] : LIVE_SPORTS);
+      const items = gameItems.concat(S.livesp === undefined ? [] : LIVE_SPORTS);
       for (const it of items) host.appendChild(liveChip(it));
       $("#liveMore").appendChild(foldRow("More leagues", "All " + items.length + ", by sport", sportList(items, liveChip)));
     }
     const on = liveKeys();
     const sp = liveSp();
-    // Every league by itself is no pick of the owner's: none of them on top.
+    // The panel's own list is no pick of the owner's: none of it on top.
     const every = everyAuto();
     for (const b of document.querySelectorAll("#livebar .chip")) {
       const lit = b.dataset.sp ? sp.includes(b.dataset.sp) : on.includes(b.dataset.lg);
@@ -3136,8 +3157,26 @@ const homeColleges = (state) => {
     if (a && a.matches("input, select")) a.blur();
   };
   let listSig = "";
+  // A league turned off on top of a playlist: its chip stays there with the
+  // focus, so a second tap puts it back, until a playlist is removed (a new
+  // one can take its name) or another tab opens.
+  const listKept = new Set();
+  paneOpens.teams = () => {
+    if (!listKept.size) return;
+    listKept.clear();
+    renderLists();
+  };
+  // What a redraw would lose of each playlist's sports: the rows that are open
+  // and the league with the focus.
+  const rowTitle = (b) => $(".xname span", b).textContent;
+  const sportsHeld = () => new Map([...document.querySelectorAll("#listCtls .psports")].map((box) => {
+    const at = $("[data-lg]:focus", box);
+    return [box.dataset.n, { open: [...box.querySelectorAll('.xbtn[aria-expanded="true"]')].map(rowTitle),
+      at: at && (at.closest(".ptop") ? ".ptop" : ".sports") + ' [data-lg="' + at.dataset.lg + '"]' }];
+  }));
   const renderLists = () => {
     const host = $("#listCtls");
+    const held = sportsHeld();
     host.innerHTML = "";
     const ls = lists();
     ls.forEach((l, i) => {
@@ -3181,7 +3220,7 @@ const homeColleges = (state) => {
       };
       mk("\u25B2", "Move up", () => swap(i - 1));
       mk("\u25BC", "Move down", () => swap(i + 1));
-      mk("\u2715", "Remove", () => { leaveField(); postLists(lists().filter((_, k) => k !== i)); });
+      mk("\u2715", "Remove", () => { leaveField(); listKept.clear(); postLists(lists().filter((_, k) => k !== i)); });
       row.appendChild(ctl);
       box.appendChild(row);
       const chips = el("div", "chips pteams");
@@ -3206,26 +3245,35 @@ const homeColleges = (state) => {
       // plays as Live games over its sports and its teams take over.
       const lgs = l.lg || [];
       const sports = el("div", "psports");
+      sports.dataset.n = l.n;
+      sports.setAttribute("role", "group");
+      sports.setAttribute("aria-label", "Sports in " + l.n);
       sports.appendChild(el("span", "plabel", "Sports"));
-      const sc = el("span", "chips");
-      sc.setAttribute("role", "group");
-      sc.setAttribute("aria-label", "Sports in " + l.n);
-      Object.keys(LEAGUES).filter((lg) => TEAMS.some((t) => t[0] === lg)).forEach((lg) => {
-        const c = el("button", "chip", lgInfo(lg).name);
+      const sportChip = (top) => ([lg, title]) => {
+        const c = el("button", "chip", title);
+        c.dataset.lg = lg;
         c.title = "All " + liveName(lg) + " live games";
-        const on = lgs.includes(lg);
-        setOn(c, on, "aria-pressed");
+        setOn(c, lgs.includes(lg), "aria-pressed");
         c.onclick = () => {
           const was = cur().lg || [];
+          if (top) listKept.add(l.n + ":" + lg);
           put({ lg: Object.keys(LEAGUES).filter((k) => (k === lg ? !was.includes(k) : was.includes(k))) });
         };
-        sc.appendChild(c);
-      });
-      sports.appendChild(sc);
+        return c;
+      };
+      // As under Live games: the ones it plays on top, every league by sport under More leagues.
+      const top = el("span", "chips ptop");
+      top.append(...gameItems.filter(([lg]) => lgs.includes(lg) || listKept.has(l.n + ":" + lg)).map(sportChip(true)));
+      if (top.firstChild) sports.appendChild(top);
       if (lgs.length) {
         sports.appendChild(el("small", "phint", "Plays live " + andJoin(lgs.map(liveName)) + " games. " +
           (l.f.length ? "Its teams take over while their game is on." : "Add teams to have them take over while they play.")));
       }
+      const more = el("div", "leaguefold");
+      const bySport = sportList(gameItems, sportChip(false));
+      markSports(bySport, lgs);
+      more.appendChild(foldRow("More leagues", "All " + gameItems.length + ", by sport", bySport));
+      sports.appendChild(more);
       box.appendChild(sports);
       // Its options: the schedule's days and hours, Only this list's games,
       // its own Only today's games.
@@ -3321,6 +3369,11 @@ const homeColleges = (state) => {
       look("Icon", "icon", LOOKS.icons, (k) => lookMark({ icon: k, color: l.color }));
       box.appendChild(opts);
       host.appendChild(box);
+      const was = held.get(l.n);
+      if (!was) return;
+      sports.querySelectorAll(".xbtn").forEach((b) => { if (was.open.includes(rowTitle(b))) b.click(); });
+      const at = was.at && $(was.at, sports);
+      if (at) at.focus({ preventScroll: true });
     });
     if (!ls.length) host.appendChild(el("p", "hint", "No playlists yet."));
     $("#listActions").hidden = false;
@@ -5542,62 +5595,81 @@ const homeColleges = (state) => {
 
   // ---- today's games (fetched by the browser, not the device) -------------
   const ESPN = "https://site.api.espn.com/apis/site/v2/sports/";
-  let games = null;        // [{league, id, state, detail, away:{...}, home:{...}}]
-  let gamesAt = 0;
+  const gamesIn = {};      // league -> {at, list: [{league, id, state, detail, away:{...}, home:{...}}]}
   const teamById = (lg, id) => TEAMS.find((t) => t[0] === lg && t[1] === id);
   // The day the panel reads (scan_day_shift in espn_parse.h) turns over at
   // 4 AM Eastern, so a late West Coast game stays on today's list.
   const scanDate = () => new Date(Date.now() - 9 * 3600000).toISOString().slice(0, 10).replace(/-/g, "");
-  const gamesFresh = () => games && Date.now() - gamesAt < 60000;
-  // Callers while a load is out share it. A league feed that hangs is given
-  // up after 6 seconds, so it can't hold up the others.
-  let gamesLoad = null;
-  const loadGames = () => {
-    if (gamesFresh()) return Promise.resolve(games);
-    if (!gamesLoad) gamesLoad = fetchGames().finally(() => { gamesLoad = null; });
-    return gamesLoad;
-  };
-  const fetchGames = async () => {
-    const urls = Object.keys(LEAGUES).filter((lg) => !LEAGUES[lg].golf)
-      .map((lg) => [lg, `${ESPN}${LEAGUES[lg].path}/scoreboard?${LEAGUES[lg].scan}dates=${scanDate()}`]);
-    const out = [];
-    await Promise.all(urls.map(async ([lg, u]) => {
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 6000);
-      try {
-        const j = await (await fetch(u, { signal: ctl.signal })).json();
-        for (const ev of j.events || []) {
-          const c = ev.competitions?.[0];
-          if (!c) continue;
-          // Not a two-team game (a golf leaderboard, say): no sides to show.
-          if (!(c.competitors || []).some((k) => k.homeAway)) continue;
-          const side = (ha) => {
-            const x = c.competitors.find((k) => k.homeAway === ha) || {};
-            return { id: Number(x.team?.id), abbr: x.team?.abbreviation || "", score: x.score || "0", name: x.team?.shortDisplayName || x.team?.displayName || "" };
-          };
-          const type = ev.status?.type || {};
-          // "off": ended without being completed, so postponed, canceled or suspended
-          const state = type.state === "post" && type.completed === false ? "off" : type.state || "pre";
-          out.push({ league: lg, id: ev.id, state, detail: type.shortDetail || "", away: side("away"), home: side("home"), date: ev.date });
-        }
-      } catch (_) { /* one league failing should not hide the other */ }
-      clearTimeout(timer);
-    }));
+  const gamesFresh = (lgs) => lgs.every((lg) => gamesIn[lg] && Date.now() - gamesIn[lg].at < 60000);
+  const gamesOf = (lgs) => {
     const rank = { in: 0, pre: 1, post: 2, off: 3 };
-    out.sort((a, b) => (rank[a.state] - rank[b.state]) || (a.date < b.date ? -1 : 1));
-    games = out;
-    gamesAt = Date.now();
-    return out;
+    return lgs.flatMap((lg) => gamesIn[lg].list).sort((a, b) => (rank[a.state] - rank[b.state]) || (a.date < b.date ? -1 : 1));
   };
+  // Today's games in lgs, one read a league. Callers while a league's read is
+  // out share it. A feed that hangs is given up after 6 seconds, so it can't
+  // hold up the others.
+  const gamesLoad = {};
+  const loadGames = async (lgs) => {
+    await Promise.all(lgs.filter((lg) => !gamesFresh([lg]))
+      .map((lg) => gamesLoad[lg] || (gamesLoad[lg] = fetchGames(lg).finally(() => { delete gamesLoad[lg]; }))));
+    return gamesOf(lgs);
+  };
+  const fetchGames = async (lg) => {
+    const out = [];
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 6000);
+    try {
+      const j = await (await fetch(`${ESPN}${LEAGUES[lg].path}/scoreboard?${LEAGUES[lg].scan}dates=${scanDate()}`, { signal: ctl.signal })).json();
+      for (const ev of j.events || []) {
+        const c = ev.competitions?.[0];
+        if (!c) continue;
+        // Not a two-team game (a golf leaderboard, say): no sides to show.
+        if (!(c.competitors || []).some((k) => k.homeAway)) continue;
+        const side = (ha) => {
+          const x = c.competitors.find((k) => k.homeAway === ha) || {};
+          return { id: Number(x.team?.id), abbr: x.team?.abbreviation || "", score: x.score || "0", name: x.team?.shortDisplayName || x.team?.displayName || "" };
+        };
+        const type = ev.status?.type || {};
+        // "off": ended without being completed, so postponed, canceled or suspended
+        const state = type.state === "post" && type.completed === false ? "off" : type.state || "pre";
+        out.push({ league: lg, id: ev.id, state, detail: type.shortDetail || "", away: side("away"), home: side("home"), date: ev.date });
+      }
+    } catch (_) { /* one league failing should not hide the others */ }
+    clearTimeout(timer);
+    gamesIn[lg] = { at: Date.now(), list: out };
+  };
+  // What On now reads by itself: the leagues of the favorites and of Live
+  // games, which with nothing picked are the panel's own list.
+  const followed = () => {
+    const mine = realFavKeys().map(keyLeague).concat(liveKeys());
+    const out = gameLeagues.filter((lg) => mine.includes(lg));
+    return out.length ? out : gameLeagues;
+  };
+  let gamesAll = false;    // every league was asked for; until the chooser opens again
+  let gamesSeq = 0;        // the newest draw of On now, the only one that finishes
 
   const renderGames = async () => {
     const tiles = $("#tiles");
     tiles.className = "games";
     tiles.innerHTML = "";
     tiles.appendChild(el("div", "none", "Loading today's games"));
-    const list = await loadGames();
-    if (league !== "now") return;  // the user moved on while we were loading
+    const seq = ++gamesSeq;
+    const lgs = gamesAll ? gameLeagues : followed();
+    const list = await loadGames(lgs);
+    if (league !== "now" || seq !== gamesSeq) return;  // the user moved on while we were loading
     tiles.innerHTML = "";
+    if (lgs.length < gameLeagues.length) {
+      const row = el("div", "gwhich");
+      row.appendChild(el("span", null, "Games in " + (lgs.length > 4 ? leagueCount(lgs) : andJoin(lgs.map(liveName)))));
+      const all = el("button", "linkbtn", "Show every league");
+      all.onclick = () => {
+        gamesAll = true;
+        renderGames();
+        tabOf("now").focus({ preventScroll: true });
+      };
+      row.appendChild(all);
+      tiles.appendChild(row);
+    }
     const q = searchText($("#q").value);
     const shown = list.filter((g) => !q || searchText(g.away.name + " " + g.home.name + " " + g.away.abbr + " " + g.home.abbr).includes(q));
     // The box says every team, so one that isn't playing today still turns up:
@@ -5807,9 +5879,9 @@ const homeColleges = (state) => {
     for (const t of TEAMS.filter((t) => t[0] === league)) grid.appendChild(teamTile(t));
     tiles.appendChild(slot);
     tiles.appendChild(grid);
-    if (gamesFresh()) return leagueGames(slot, games);
     const lg = league;
-    loadGames().then((list) => {
+    if (gamesFresh([lg])) return leagueGames(slot, gamesOf([lg]));
+    loadGames([lg]).then((list) => {
       if (league === lg && slot.isConnected && !slot.firstChild) leagueGames(slot, list);
     });
   };
@@ -5817,12 +5889,14 @@ const homeColleges = (state) => {
   $("#favStart").onclick = () => { showPane("teams"); openPicker(); };
   const openPicker = () => {
     // On the first favorite's league, or On now while a game is live. It
-    // opens at once; today's games, when they come, move it to On now
-    // unless a tab or a search was picked meanwhile. With no favorite it
-    // opens on the list of sports and stays there.
+    // opens at once; today's games in the leagues followed, when they come,
+    // move it to On now unless a tab or a search was picked meanwhile. With no
+    // favorite it opens on the list of sports and stays there.
     const mine = realFavKeys().map(keyLeague).find(tabOf);
     const live = (list) => list.some((g) => g.state === "in");
-    const opened = !mine ? "more" : gamesFresh() && live(games) ? "now" : mine;
+    const lgs = followed();
+    const opened = !mine ? "more" : gamesFresh(lgs) && live(gamesOf(lgs)) ? "now" : mine;
+    gamesAll = false;
     tabButtons.forEach((b) => { b.hidden = b.dataset.lg !== "now"; });
     sportsBox = sportList(pickLeagues, (it) => {
       const b = el("button", "chip", it[1]);
@@ -5834,7 +5908,7 @@ const homeColleges = (state) => {
     renderFavCount();
     showTab(opened);
     setTimeout(() => $("#q").focus(), 50);
-    if (opened === mine) loadGames().then((list) => {
+    if (opened === mine) loadGames(lgs).then((list) => {
       if (league === opened && !$("#q").value.trim() && $("#modal").classList.contains("open") && live(list)) showTab("now");
     });
   };
@@ -7108,6 +7182,7 @@ const homeColleges = (state) => {
     return t ? "the " + t[3] : "your team";
   };
   const upFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const lowFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1);
   const possessive = (s) => s + (/s$/.test(s) ? "'" : "'s");
   // What the panel does from now on, in a sentence or two, from the panel's
   // own settings: "Showing live NFL and NBA games. The Dallas Cowboys take
@@ -7118,8 +7193,8 @@ const homeColleges = (state) => {
     let s;
     if (isLive(mode) || !who) {
       const lg = liveKeys().length ? liveKeys() : Object.keys(LEAGUES);
-      const all = Object.keys(LEAGUES).filter((k) => TEAMS.some((t) => t[0] === k)).every((k) => lg.includes(k));
-      s = all ? "Showing live games from every league." : "Showing live " + andJoin(lg.map(liveName)) + " games.";
+      s = (S.live_auto && noFavs()) || gameLeagues.every((k) => lg.includes(k)) ? "Showing live games from " + lowFirst(leagueCount(lg)) + "."
+        : "Showing live " + andJoin(lg.map(liveName)) + " games.";
       if (who && isLive(mode) && S.favtake) s += " " + upFirst(who) + " take over at kickoff.";
     } else if (S.wake && S.after === "off") {
       s = "Dark until " + who + " play. On " + (S.wakelead || 15) + " minutes before kickoff, off after the final.";
@@ -7549,46 +7624,50 @@ const homeColleges = (state) => {
       title: "What you watch",
       build: (body) => {
         const lgs = (list) => list.filter((k) => TEAMS.some((t) => t[0] === k));
-        const chips = el("div", "chips wizlg");
         const w = wiz;
+        const kinds = { pro: lgs(PRO), college: lgs(COLLEGE), both: lgs(PRO.concat(COLLEGE)) };
+        const list = el("div", "wizlg");
+        // Before an answer, every league, with what Live games shows now marked.
+        const shown = () => kinds[w.kind] || kinds.both;
+        const on = () => (w.kind ? w.watch : liveKeys());
         let had = [w.kind, w.watch];  // the last answer the panel got
-        const watch = async (kind, list) => {
+        const watch = async (kind, leagues) => {
           w.kind = kind;
-          w.watch = list;
-          const ok = await setGD({ live: list.join(",") });
-          if (ok) had = [kind, list];
-          else if (w.watch === list && wiz === w) {
+          w.watch = leagues;
+          draw();
+          const ok = await setGD({ live: leagues.join(",") });
+          if (ok) had = [kind, leagues];
+          else if (w.watch === leagues && wiz === w) {
             [w.kind, w.watch] = had;
-            drawChips();
-          }
-          return ok;
-        };
-        const drawChips = () => {
-          chips.innerHTML = "";
-          const list = wiz.kind === "pro" ? lgs(PRO) : wiz.kind === "college" ? lgs(COLLEGE) : wiz.kind ? lgs(PRO.concat(COLLEGE)) : [];
-          const on = wiz.watch;
-          for (const lg of list) {
-            const b = el("button", "chip", LEAGUES[lg].tab);
-            b.dataset.lg = lg;
-            setOn(b, on.includes(lg), "aria-pressed");
-            b.onclick = () => {
-              const cur = wiz.watch.filter((k) => list.includes(k));
-              const next = cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
-              if (!next.length) return toast("Pick at least one league");
-              setOn(b, !cur.includes(lg), "aria-pressed");
-              watch(wiz.kind, next);
-            };
-            chips.appendChild(b);
+            draw();
           }
         };
-        body.appendChild(wizSeg("Pro sports, college sports, or both?", [["pro", "Pro"], ["college", "College"], ["both", "Both"]], wiz.kind, (v) => {
-          const sent = watch(v, v === "pro" ? lgs(PRO) : v === "college" ? lgs(COLLEGE) : lgs(PRO.concat(COLLEGE)));
-          drawChips();
-          return sent;
-        }));
-        body.appendChild(chips);
-        body.appendChild(el("p", "hint", "Live games shows these leagues. Tap one to leave it out."));
-        drawChips();
+        const chip = ([lg, name]) => {
+          const b = el("button", "chip", name);
+          b.dataset.lg = lg;
+          b.onclick = () => {
+            const cur = on().filter((k) => shown().includes(k));
+            const next = cur.includes(lg) ? cur.filter((k) => k !== lg) : cur.concat([lg]);
+            if (!next.length) return toast("Pick at least one league");
+            watch(w.kind || "both", next);
+          };
+          return b;
+        };
+        const kind = wizSeg("Pro sports, college sports, or both?", [["pro", "Pro"], ["college", "College"], ["both", "Both"]], w.kind, (v) => {
+          watch(v, kinds[v]);
+        });
+        // The rows are built again only for another kind, so an open one stays open.
+        const draw = () => {
+          const items = gameItems.filter((it) => shown().includes(it[0]));
+          if (list.dataset.n !== String(items)) {
+            list.dataset.n = String(items);
+            list.replaceChildren(sportList(items, chip));
+          }
+          markSports(list.firstChild, on());
+          kind.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.v === w.kind)));
+        };
+        body.append(kind, list, el("p", "hint", "Live games shows the leagues named here. Tap a sport to turn one on or off."));
+        draw();
       },
     },
     Y2: {

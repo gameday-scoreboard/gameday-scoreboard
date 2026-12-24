@@ -625,6 +625,16 @@ inline bool team_sample(const TeamScore &s) { return (s.event & kTeamSampleEvent
 // limit on what other panels can set off.
 class TeamScores {
  public:
+  // The score this panel's board has, on every draw (CelebKind::NONE for
+  // none). A redraw compares the same two reads again, also long after them
+  // (ESPN not answering, another page up), so a score is news only on the
+  // first one. A read with no score in it makes the next one news again.
+  bool news(const TeamScore &s) {
+    const bool big = team_celeb_kind(s.kind);
+    const bool fresh = big && !this->board_.same_score(s);
+    this->board_ = big ? s : TeamScore{};
+    return fresh;
+  }
   // Whether this score was celebrated here already.
   bool seen(const TeamScore &s, uint32_t now_ms) const {
     for (const auto &e : this->last_)
@@ -656,6 +666,7 @@ class TeamScores {
   Entry last_[kKeep];
   size_t next_{0};
   uint32_t heard_ms_{0};
+  TeamScore board_;  // what the last draw said to news()
 };
 
 constexpr uint32_t kTeamSplashMs = 5000;  // a celebration of this panel's own isn't cut short
