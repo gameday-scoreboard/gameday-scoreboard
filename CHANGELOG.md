@@ -118,6 +118,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 🔐 The panel now knows the newest certificates behind ESPN's scores and logos, the forecast and its own updates. Without them, any of these could one day stop, and once updates stop, no update can fix the rest
 - 🏁 **F1**: a lapped car no longer shows one lap too many just after the leader starts a new lap, so a **+2L** never sits above a **+1L**
 - 🥊 **UFC**: a round ESPN still calls over while it's being fought shows live with its clock running, where the board showed **END R2** for the whole round
+- ⏰ In **Favorite teams**, a game with no start time yet, like game two of a doubleheader, takes the panel within 15 minutes of its start, and a game moved to an earlier time is seen within the hour. Either could be missed for up to six hours
 - 🥊 **UFC**: the round clock keeps counting down while ESPN repeats the same time, where it jumped back up and counted the same seconds again, about 7 times a round
 - 🥊 **UFC**: after a KO or a submission the board leaves the time out until ESPN posts the official one, a few minutes later, where it showed the time left on the round clock as the time the bout ended (**KO R1 4:04** for a 0:58 knockout)
 - ⏱️ On the device page, **After the final** shows a time set from the app or a backup that its list doesn't offer, like **4 min**, where the box was blank
@@ -159,6 +160,9 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 🏈 **Season recap** names a college team's bowl behind a long sponsor, like **won Gasparilla Bowl**, where it said **won Union Home Mortgage**
 - 🌍 **Later today**, **Today's** and **Yesterday's** over games and final scores go by your own time zone, and games after your midnight come under **Tomorrow**, where they went by the time in New York
 - 🔌 A new panel that got a wrong password on its **Game Day** hotspot page and was then unplugged shows **Scan to set up** again. It used to wait for your router, then say **Lost Wi-Fi**
+- 🏈 A blocked field goal run back for a touchdown says **blocked FG return** in the ticker's list of scores, not a field goal
+- 💾 Restoring a settings backup brings every favorite back, where a team that was a favorite in the backup but only on a remote button on the panel went missing, or stayed on the button only
+- ⛳ **Golf**: when five or more golfers share the lead and one drops back, the **New leader** film no longer plays for a golfer who was already tied for it
 
 ## v2026.12.1
 

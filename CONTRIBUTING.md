@@ -60,8 +60,8 @@ email, which answers faster than an issue.
    https://github.com/gameday-scoreboard/gameday-scoreboard.git`, then
    `git fetch --tags upstream dev`) and run
    `python3 scripts/pr_check.py --base upstream/dev --body-file <file>`. It
-   checks the branch, docs, changelog and description by the same rules as
-   CI, on the merge with the `dev` you fetched.
+   checks the branch, the C++ memory rules, docs, changelog and description
+   by the same rules as CI, on the merge with the `dev` you fetched.
 4. Open a pull request against `dev`. `beta` and `main` only take
    promotion PRs from the maintainers, and CI fails anything else.
 
