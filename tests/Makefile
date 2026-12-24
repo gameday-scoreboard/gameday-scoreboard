@@ -243,7 +243,7 @@ build/test_racing: test_racing.cpp build/miniz.o $(PARSER_OBJS) $(wildcard ../co
 
 # The board for a series with the order alone (racing_board.h), empty while
 # NASCAR is off (league_switches.h).
-build/test_nascar: test_nascar.cpp build/miniz.o $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+build/test_nascar: test_nascar.cpp race_board_test.h build/miniz.o $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_nascar.cpp $(PARSER_OBJS) build/miniz.o -o $@ $(LDFLAGS)
 

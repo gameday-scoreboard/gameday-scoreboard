@@ -179,6 +179,33 @@ static void test_want() {
   CHECK(sport_want(SportUp::F1, false, true, true) == SportUp::UFC);
 }
 
+// Two racing series with a race on one day.
+static void test_boards() {
+  constexpr BoardOn NO = BoardOn::NO, OVER = BoardOn::OVER, RACE = BoardOn::RACE;
+  auto turn = [](BoardOn a, BoardOn b, uint32_t away_a, uint32_t away_b, int cur, uint32_t up_ms) {
+    const BoardOn on[2] = {a, b};
+    const uint32_t away[2] = {away_a, away_b};
+    return board_turn(on, away, 2, cur, up_ms);
+  };
+  CHECK(turn(NO, NO, 0, 0, -1, 0) == -1);
+  CHECK(turn(NO, NO, 0, 0, 1, 0) == -1);  // the one up has ended
+  CHECK(turn(NO, RACE, UINT32_MAX, 0, -1, 0) == 1);
+  // A race goes before a result, at once
+  CHECK(turn(OVER, RACE, UINT32_MAX, 0, -1, 0) == 1);
+  CHECK(turn(RACE, OVER, 0, 5000, 1, 1000) == 0);
+  // Two alike: the one up keeps the page for its three scenes, then the other
+  for (BoardOn on : {OVER, RACE}) {
+    CHECK(turn(on, on, 0, UINT32_MAX, 0, kBoardRunMs - 1) == 0);
+    CHECK(turn(on, on, 0, UINT32_MAX, 0, kBoardRunMs) == 1);
+    CHECK(turn(on, on, 45000, 0, 1, kBoardRunMs) == 0);
+    // After a game's turn: the one that was away longer
+    CHECK(turn(on, on, 60000, 15000, -1, 0) == 0);
+    CHECK(turn(on, on, 15000, 60000, -1, 0) == 1);
+  }
+  CHECK(turn(RACE, NO, 0, UINT32_MAX, 0, 10 * kBoardRunMs) == 0);  // alone, it stays
+  CHECK(board_turn(nullptr, nullptr, 0, -1, 0) == -1);
+}
+
 static void test_step() {
   const uint32_t sw = 60000;  // Switch every: one minute
   {
@@ -370,6 +397,7 @@ int main() {
   test_live_chips();
   test_by_chips();
   test_want();
+  test_boards();
   test_step();
   test_reads();
   test_reshow();
