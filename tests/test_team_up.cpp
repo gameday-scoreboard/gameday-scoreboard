@@ -309,6 +309,142 @@ static void test_offer() {
   CHECK(team_answered(split, off, -1) == 1 && team_answered(off, split, -1) == 1 && team_answered(split, split, 0) == 1);
 }
 
+// Panel 1 reads a big score, then only redraws its board: every minute, or on
+// each read ESPN doesn't answer. team_score_ runs on every draw, and panel 2
+// celebrates what it is told. One score is one celebration, however long it lasts.
+static void test_redraws() {
+  TeamScores one, two;
+  uint32_t ms = 1000000;
+  auto draw = [&](const TeamScore &s) {
+    if (!one.news(s) || one.seen(s, ms))
+      return 0;
+    one.keep(s, ms);
+    return (int) two.take(s, ms);
+  };
+  const TeamScore quiet{};  // a read with nothing new in it
+  TeamScore win = touchdown(23, 20);
+  win.kind = CelebKind::WIN;
+  int played = draw(win);
+  for (int i = 0; i < 180; i++) {  // three hours with the clock up
+    ms += 60000;
+    played += draw(win);
+  }
+  CHECK(played == 1);
+  // A touchdown, then no answer from ESPN for half an hour.
+  ms += 600000;
+  played = draw(quiet) + draw(touchdown(20, 14));
+  for (uint32_t wait : {10000u, 20000u, 40000u, 80000u, 160000u, 300000u, 300000u, 300000u, 300000u, 300000u}) {
+    ms += wait;
+    played += draw(touchdown(20, 14));
+  }
+  CHECK(played == 1);
+  // ESPN is back: the extra point is no news, the next touchdown is.
+  ms += 10000;
+  CHECK(draw(quiet) == 0);
+  ms += 600000;
+  CHECK(draw(touchdown(27, 14)) == 1);
+  // Taken off after the review, and scored again two minutes later to the same number.
+  ms += 30000;
+  auto read = [&](int us) { one.board(NFL, touchdown(0, 0).event, DAL, (uint16_t) us, PHI, 14, false, ms); };
+  read(27);
+  ms += 10000;
+  read(20);
+  CHECK(draw(quiet) == 0);
+  ms += 120000;
+  read(20);
+  CHECK(draw(touchdown(27, 14)) == 1 && draw(touchdown(27, 14)) == 0);
+  // Smaller scores never are, and the same numbers in another game are another score.
+  TeamScore kick = touchdown(30, 14);
+  kick.kind = CelebKind::WAVE;
+  CHECK(!one.news(kick));
+  TeamScore other = touchdown(27, 14);
+  CHECK(one.news(other));
+  other.event++;
+  CHECK(one.news(other) && !one.news(other));
+}
+
+// Three panels on DAL's game. Two read the touchdown at once and the third
+// late: from 60 seconds to 11 minutes, it is one celebration each. Then it is
+// taken off on review and scored again.
+static void test_late_read() {
+  for (uint32_t late : {60000u, 100000u, 110000u, 300000u, 660000u}) {
+    TeamScores p[3];
+    int played[3] = {};
+    int score[3] = {14, 14, 14};
+    uint32_t ms = 5000000;
+    // A read on panel i, as team_score_ and team_take_ go
+    auto read = [&](int i, int now) {
+      const TeamScore s = now > score[i] ? touchdown(now, 14) : TeamScore{};
+      score[i] = now;
+      p[i].board(NFL, touchdown(0, 0).event, 6, (uint16_t) now, 21, 14, false, ms);
+      if (!p[i].news(s) || p[i].seen(s, ms))
+        return;
+      p[i].keep(s, ms, true);
+      played[i]++;
+      for (int k = 0; k < 3; k++)
+        played[k] += k != i && p[k].take(s, ms) ? 1 : 0;
+    };
+    // Reads every 10 seconds, the third panel's old score up until its own
+    auto until = [&](uint32_t end, int a, int c) {
+      for (; ms < end; ms += 10000) {
+        read(0, a);
+        read(1, a);
+        read(2, c);
+      }
+    };
+    const uint32_t scored = ms;
+    until(scored + late, 21, 14);
+    until(scored + late + 60000, 21, 21);
+    CHECK(played[0] == 1 && played[1] == 1 && played[2] == 1);
+    // One old read from ESPN's cache is not a score taken back.
+    read(0, 14);
+    ms += 10000;
+    until(ms + 200000, 21, 21);
+    CHECK(played[0] == 1 && played[1] == 1 && played[2] == 1);
+    // Off on review for two minutes, then another touchdown to the same 21.
+    until(ms + 120000, 14, 14);
+    until(ms + 60000, 21, 21);
+    CHECK(played[0] == 2 && played[1] == 2 && played[2] == 2);
+  }
+  // A panel that had the touchdown and has another game on now can't see it
+  // taken off: the next one to the same number plays there, told by the other.
+  {
+    TeamScores p;
+    const uint64_t event = touchdown(0, 0).event;
+    p.keep(touchdown(21, 14), 1000, true);
+    p.board(NFL, event, DAL, 21, PHI, 14, false, 2000);
+    CHECK(!p.take(touchdown(21, 14), 110000));  // on the game: told late, not new
+    p.board(NFL, event + 1, 1, 0, 2, 0, false, 110000);
+    CHECK(p.take(touchdown(21, 14), 180000));
+  }
+  // The extra point alone taken off is not the touchdown taken off.
+  {
+    TeamScores p;
+    p.keep(touchdown(21, 14), 1000, true);
+    for (uint32_t ms = 2000; ms < 200000; ms += 10000)
+      p.board(NFL, touchdown(0, 0).event, DAL, 20, PHI, 14, false, ms);
+    CHECK(p.seen(touchdown(20, 14), 200000, true));
+  }
+  // A win ESPN took back: the game goes on, and is won later at the same score.
+  TeamScores t;
+  TeamScore win = touchdown(21, 14);
+  win.kind = CelebKind::WIN;
+  t.keep(win, 1000);
+  t.board(NFL, win.event, 21, 14, 6, 21, true, 2000);  // the board has DAL on the other side
+  CHECK(t.seen(win, 3000));
+  t.board(NFL, win.event, 21, 14, 6, 21, false, 10000);
+  t.board(NFL, win.event, 21, 14, 6, 21, false, 99000);
+  CHECK(t.seen(win, 99000));
+  t.board(NFL, win.event, 21, 14, 6, 21, false, 100000);
+  CHECK(!t.seen(win, 100000));
+  // Another game's score says nothing about this one.
+  t.keep(win, 200000);
+  t.board(NFL, win.event, 6, 21, 21, 14, true, 200000);
+  t.board(NFL, win.event + 1, 6, 0, 21, 0, false, 200000);
+  t.board(NFL, win.event + 1, 6, 0, 21, 0, false, 400000);
+  CHECK(t.seen(win, 400000));
+}
+
 static void test_scores() {
   TeamScores s;
   // This panel read it first: nothing the others say plays it again, with
@@ -620,6 +756,8 @@ int main() {
   test_strangers();
   test_offer();
   test_scores();
+  test_late_read();
+  test_redraws();
   test_other_side();
   test_wave();
   test_settings();
