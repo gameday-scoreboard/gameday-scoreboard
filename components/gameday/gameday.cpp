@@ -505,9 +505,7 @@ class ContainerReader final : public ::espn::ByteSource {
   ::espn::ReadPace &pace() { return this->pace_; }
   bool timed_out() const { return this->pace_.timed_out(); }
   bool aborted() const { return this->pace_.aborted(); }
-  // The socket gave out before the reply's end: its timeout, or a dropped
-  // connection, not a document that ended early.
-  bool cut() const { return this->cut_; }
+  bool cut() const { return this->pace_.cut(); }
 
  private:
   // The socket, for gz::Inflate.
@@ -526,7 +524,7 @@ class ContainerReader final : public ::espn::ByteSource {
     if (n > 0)
       this->total_ += (size_t) n;
     else if (!this->container_->is_read_complete())
-      this->cut_ = true;
+      this->pace_.lost();
     return n;
   }
 
@@ -549,7 +547,6 @@ class ContainerReader final : public ::espn::ByteSource {
   size_t json_total_{0};
   uint32_t start_ms_;
   char stats_[64];
-  bool cut_{false};
 };
 
 // ---- GamedaySelect ---------------------------------------------------------
@@ -3443,6 +3440,9 @@ void GamedayComponent::loop() {
         if (this->job_.need_scan)
           this->live_started_ms_ =
               ::espn::live_clock_after_failed_scan(this->live_started_ms_, this->live_fallback_, this->recap_on_);
+        // One of the list's tries, unless the board follows another team now.
+        if (this->job_.need_upcoming && this->job_.generation == this->generation_)
+          this->upcoming_ended_(true, this->gave_up_ms_);
         // The look for a game in place of one ESPN stopped serving is still
         // owed, as after one that failed (apply_job_).
         if (this->job_.scan_lost)
@@ -5187,8 +5187,7 @@ void GamedayComponent::reset_game_() {
   this->done_event_.clear();
   this->force_schedule_ = false;
   this->upcoming_.clear();
-  this->upcoming_due_ = false;
-  this->upcoming_after_poll_ = false;
+  this->upcoming_due_.clear();
   this->cache_unconfirmed_ = false;
   ::espn::reset_in_place(this->game_);
   ::espn::reset_in_place(this->prev_);
@@ -5527,7 +5526,7 @@ std::shared_ptr<http_request::HttpContainer> GamedayComponent::open_(const std::
   // asking once its time is up, so it ends before the loop writes it off.
   if (this->read_time_up_()) {
     ESP_LOGW(TAG, "Out of time for this job's reads, not asking for %s", url.c_str());
-    this->espn_status_ = 0;  // no answer, as for a request that failed
+    this->espn_status_.not_sent();
     return nullptr;
   }
   if (conn != nullptr) {
@@ -5561,8 +5560,7 @@ std::shared_ptr<http_request::HttpContainer> GamedayComponent::open_(const std::
   // A read through http_request opens its own connection, when it gets an
   // answer; a kept one counts each connect it made (EspnConn::event_).
   this->espn_conns_ += conn != nullptr ? conn->connects() - had : (container != nullptr ? 1 : 0);
-  this->espn_status_ = container == nullptr ? 0 : container->status_code;
-  this->espn_answer_ms_ = millis() == 0 ? 1 : millis();
+  this->espn_status_.answered(container == nullptr ? 0 : container->status_code, millis());
   if (container == nullptr) {
     ESP_LOGW(TAG, "Request failed: %s", url.c_str());
     return nullptr;
@@ -5884,6 +5882,8 @@ bool GamedayComponent::fetch_upcoming_(const ::espn::Team *team, std::vector<::e
   // Four: the game on the board plus the three after it.
   bool ok = ::espn::parse_upcoming(reader.source(), team->espn_id, 4, out);
   container->end();
+  // Worker task: the job is this task's until it reports done.
+  this->job_.upcoming_stopped = !ok && reader.timed_out();
   ESP_LOGI(TAG, "Upcoming: %u game(s) (%s)", (unsigned) out.size(), reader.stats());
   return ok;
 }
@@ -5950,7 +5950,7 @@ bool GamedayComponent::fetch_game_(const ::espn::Team *team, const Schedule &sch
   auto container = this->open_(url, &fetch, this->kept_conn_());
   if (container == nullptr) {
     // Worker task: the job is this task's until it reports done.
-    this->job_.game_gone = ::espn::poll_says_gone(false, this->espn_status_, false);
+    this->job_.game_gone = ::espn::poll_says_gone(false, this->espn_status_.job(), false);
     return false;
   }
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
@@ -6013,6 +6013,24 @@ uint32_t GamedayComponent::interval_for_phase_() const {
                                 on_fav, this->best_game());
   }
   return ms;
+}
+
+void GamedayComponent::upcoming_ended_(bool stopped, uint32_t now) {
+  if (this->upcoming_due_.ended(stopped, now, random_uint32()))
+    ESP_LOGW(TAG, "Upcoming: the read ran out of time, next try in %us",
+             (unsigned) (this->upcoming_due_.wait_ms / 1000));
+  else if (stopped)
+    ESP_LOGW(TAG, "Upcoming: the read ran out of time %u times, waiting for the next schedule read",
+             (unsigned) ::espn::kUpcomingTries);
+}
+
+uint32_t GamedayComponent::board_wait_() const {
+  const uint32_t ms = this->interval_for_phase_();
+  // Live games on a live game reads no list (start_job_), so one left due
+  // must not hurry the game's reads.
+  if (this->live_mode_() && !this->live_fallback_)
+    return ms;
+  return this->upcoming_due_.next_in(millis(), ms);
 }
 
 uint32_t GamedayComponent::rotate_switch_ms_(bool held, bool on_fav) const {
@@ -6286,9 +6304,9 @@ void GamedayComponent::start_job_() {
     if (this->load_team_cache_(j.team)) {
       this->schedule_fetched_ms_ = now == 0 ? 1 : now;
       this->cache_unconfirmed_ = true;
-      // Not upcoming_due_ yet: that would put the season download in front
-      // of the scoreboard, which is what the cache is here to skip.
-      this->upcoming_after_poll_ = true;
+      // Behind the game: the season download in front of the scoreboard is
+      // what the cache is here to skip.
+      this->upcoming_due_.ask(true);
     }
   }
   j.need_schedule = ::espn::schedule_due(this->schedule_.valid, this->force_schedule_, now,
@@ -6305,7 +6323,8 @@ void GamedayComponent::start_job_() {
   }
   // The season schedule is ~200KB; it is fetched on a cycle of its own right
   // after the board has its game, never in front of it.
-  if (this->upcoming_due_ && !j.need_schedule && this->schedule_.valid) {
+  if (!j.need_schedule && this->schedule_.valid &&
+      this->upcoming_due_.ready(now, !this->schedule_.event_id.empty())) {
     j.need_upcoming = true;
     j.schedule = this->schedule_;
     this->start_worker_();
@@ -6348,13 +6367,13 @@ void GamedayComponent::start_job_() {
         }
       }
       this->schedule_fetched_ms_ = now == 0 ? 1 : now;
-      this->upcoming_due_ = true;  // the list just lost an entry: refresh it
+      this->upcoming_due_.ask();  // the list just lost an entry: refresh it
     } else {
       j.need_schedule = true;  // no list yet: a fresh boot or the end of a season
     }
   }
   if (::espn::team_step(this->schedule_, j.need_schedule) == ::espn::TeamStep::WAIT) {
-    this->schedule_next_(this->interval_for_phase_());
+    this->schedule_next_(this->board_wait_());
     return;
   }
   j.schedule = this->schedule_;
@@ -6688,7 +6707,7 @@ void GamedayComponent::run_job_() {
       const bool read_ok = this->fetch_live_games_(l, j.live, j.next_kickoff, finals, pending, 0, j.top25,
                                                    watch.empty() ? nullptr : &watch, &j.fav_kickoff);
       j.scan_ok = read_ok && j.scan_ok;
-      if (::espn::scan_stops(read_ok, this->espn_status_)) {
+      if (::espn::scan_stops(read_ok, this->espn_status_.job())) {
         ESP_LOGW(TAG, "Scan stopped at %s: no answer, so the %u leagues after it would wait out the timeout too",
                  ::espn::league_key(l), (unsigned) (j.scan_leagues.size() - li - 1));
         return;
@@ -6720,7 +6739,7 @@ void GamedayComponent::run_job_() {
     return;  // the main loop picks a game, then the next cycle polls it
   }
   if (j.need_upcoming) {
-    j.upcoming_ok = this->fetch_upcoming_(j.team, j.upcoming);
+    j.upcoming_ok = this->fetch_upcoming_(j.team, j.upcoming);  // sets upcoming_stopped
     return;
   }
   if (j.comp > 0) {
@@ -7191,13 +7210,13 @@ void GamedayComponent::apply_job_() {
     return;
   }
   if (j.need_upcoming) {
-    this->upcoming_due_ = false;
+    this->upcoming_ended_(j.upcoming_stopped, now);
     if (j.upcoming_ok)
       this->upcoming_ = j.upcoming;
     this->rebuild_state_(&this->last_fields_);
-    // The list is optional and waits for the next schedule read, but a
-    // refusal still holds back the game poll that would come next.
-    this->schedule_next_(j.throttled ? this->back_off_() : this->interval_for_phase_());
+    // The list is optional and never counts as a failed read, but a refusal
+    // still holds back the game poll that would come next.
+    this->schedule_next_(j.throttled ? this->back_off_() : this->board_wait_());
     return;
   }
   if (j.comp > 0) {
@@ -7217,7 +7236,7 @@ void GamedayComponent::apply_job_() {
     // Nothing found ahead: check back hourly; a failed read: in 15 minutes.
     this->linger_backoff_ms_ = j.lookahead == 2 ? 60 * MINUTE : j.lookahead < 0 ? 15 * MINUTE : 0;
     this->force_schedule_ = false;
-    this->upcoming_due_ = true;  // refreshed on the next cycle, once the board is drawn
+    this->upcoming_due_.ask();  // refreshed on the next cycle, once the board is drawn
     this->cache_unconfirmed_ = false;
     this->save_team_cache_(j.team);
     if (!j.comps.empty()) {
@@ -7300,15 +7319,12 @@ void GamedayComponent::apply_job_() {
   }
   this->cache_unconfirmed_ = false;
   this->gone_event_.clear();
-  if (this->upcoming_after_poll_) {
-    this->upcoming_after_poll_ = false;
-    this->upcoming_due_ = true;
-  }
+  this->upcoming_due_.game_read();
   if (this->tv_.hold.read(this->game_, j.game, now))
     this->tv_read_good_();  // the board gets it once the owner's delay is over (tv_tick_)
   else
     this->take_board_read_(j.game, true);
-  this->schedule_next_(this->upcoming_due_ ? 0 : this->interval_for_phase_());
+  this->schedule_next_(this->board_wait_());
 }
 
 // A read of the game My team, a cup or Live games follows, onto the board:
@@ -7425,7 +7441,7 @@ void GamedayComponent::apply_cup_job_(uint32_t now) {
     this->schedule_next_(this->back_off_());
     return;
   }
-  this->schedule_next_(this->comp_next_ > 0 || this->upcoming_due_ ? 0 : this->interval_for_phase_());
+  this->schedule_next_(this->comp_next_ > 0 ? 0 : this->board_wait_());
 }
 
 std::string GamedayComponent::no_game_why_() const {
@@ -9671,7 +9687,7 @@ void GamedayComponent::run_f1_job_() {
     EspnFetch fetch;
     auto container = this->open_(url, &fetch, on);
     if (container == nullptr) {
-      j.f1_http = this->espn_status_;
+      j.f1_http = this->espn_status_.job();
       stop = ::espn::f1_round_stops(j.throttled, j.f1_http);
       return false;
     }
@@ -9755,7 +9771,7 @@ void GamedayComponent::run_ufc_job_() {
     auto container = this->open_(url, &fetch);
     if (container == nullptr) {
       if (http != nullptr)
-        *http = this->espn_status_;
+        *http = this->espn_status_.job();
       return false;
     }
     ContainerReader reader(container, this->ufc_.bytes, &this->job_moot_, &fetch);
@@ -11126,8 +11142,8 @@ void GamedayComponent::health_json_(PsString &out) {
   if (h.wifi)
     h.rssi = w->wifi_rssi();
 #endif
-  const uint32_t at = this->espn_answer_ms_.load();
-  h.espn_status = this->espn_status_.load();
+  const uint32_t at = this->espn_status_.shown_ms();
+  h.espn_status = this->espn_status_.shown();
   h.espn_ago = at == 0 ? -1 : (int64_t) ((millis() - at) / 1000);
 #ifdef ESPHOME_PROJECT_VERSION
   h.version = ESPHOME_PROJECT_VERSION;

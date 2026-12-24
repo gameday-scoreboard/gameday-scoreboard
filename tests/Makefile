@@ -477,7 +477,7 @@ build/test_frame_guard: test_frame_guard.cpp ../components/gameday/frame_guard.h
 	$(CXX) $(CXXFLAGS) -pthread test_frame_guard.cpp -o $@ $(LDFLAGS)
 
 # How long a fetch task's reads may run over a link that trickles (read_pace.h).
-build/test_read_pace: test_read_pace.cpp ../components/gameday/read_pace.h
+build/test_read_pace: test_read_pace.cpp $(addprefix ../components/gameday/,health.h poll_timing.h read_pace.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_read_pace.cpp -o $@ $(LDFLAGS)
 
