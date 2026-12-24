@@ -48,8 +48,7 @@ class ChunkReader {
 struct ChunkSource : ByteSource {
   ChunkReader r;
   ChunkSource(const uint8_t *data, size_t size, size_t chunk) : r(data, size, chunk) {}
-  int read() override { return this->r.read(); }
-  size_t readBytes(char *dst, size_t n) override { return this->r.readBytes(dst, n); }
+  size_t next_block(char *dst, size_t n) override { return this->r.readBytes(dst, n); }
 };
 
 // Which teams and events the input names, so the parsers that look for "our"
@@ -190,22 +189,22 @@ size_t recap(FinalList finals, PendingList pending, int64_t next_kickoff, int64_
   recap_absorb(days, finals, pending, now + 86400);
   size_t n = recap_count(days, league);
   int64_t next = recap_scan_next(next_kickoff, pending, now);
-  RecapCards cards = recap_cards(days, 0xFFFF, next != 0, now);
+  RecapCards cards = recap_cards(days, ~0ull, next != 0, now, panel_tm);
   for (const RecapCard &c : cards) {
     n += recap_card_ms(c.kind);
     switch (c.kind) {
       case RecapKind::HEADER:
-        n += recap_header(days.at(c.day), now).size();
+        n += recap_header(days.at(c.day), now, panel_tm).size();
         break;
       case RecapKind::FINAL:
         n += render(GameSnapshot{}, final_snapshot(days.at(c.day).finals.at(c.final)), now);
-        n += recap_header(days.at(c.day), now).size();
+        n += recap_final_text(days.at(c.day).finals.at(c.final), now, panel_tm).size();
         break;
       case RecapKind::LATER: {
         const Pending &p = days.at(c.day).later.at(c.final);
         n += render(GameSnapshot{}, pending_snapshot(p), now);
         std::string when = kickoff_label(panel_tm(p.kickoff_epoch), panel_tm(now));
-        n += recap_later_ticker(p, when).size() + recap_matchup(p).size();
+        n += recap_later_ticker(p, recap_later_header(p, now, panel_tm), when).size() + recap_matchup(p).size();
         break;
       }
       default:

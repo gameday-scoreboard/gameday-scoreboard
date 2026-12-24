@@ -15,7 +15,7 @@ On the [device page](/using/device-page/)'s Home tab, under the board:
 
 1. Set **Showing** to **Effects**. A panel that was switched off lights up for it.
 2. Pick an **Effect** and a **Palette** from the controls that appear under it. On a panel with a team, the palette starts on **\* Colors Only**, your team's colors (see [Your team's colors](#your-teams-colors)). **Default** is the palette the effect was designed with.
-3. Set **Speed** and **Intensity**, 0 to 255. What intensity does depends on the effect: how many drops in **Rain**, how big the blobs in **Metaballs**, how many fireworks go up.
+3. Set **Speed** and **Intensity**, 0 to 255. What intensity does depends on the effect: how many drops in **Rain**, how many circles drift around in **Blobs**, how big the blobs in **Metaballs**, how many fireworks go up.
 
 The panel keeps the effect, speed and intensity through a restart, an update or a power cut. It saves them once they have stayed the same for 2 seconds, so a slider you drag is saved where you let go. **Reboot** and an update keep a change made just before them too; a power cut in those 2 seconds brings back the one before. The palette starts over on your team's colors. After a crash or a freeze the effect is **Matrix**, in case yours caused it; yours is back after the next normal restart, or when you pick it.
 
@@ -67,7 +67,7 @@ An effect playlist is a list of effects the panel steps through on its own, each
 
 To make one, open the device page's **Display** tab and find **Effect playlists** under **Pages**:
 
-1. Tap **New effect playlist** and give it a name of up to 16 characters. Any name works except one another effect playlist has and **None**, which is the choice that stops a playlist.
+1. Tap **New effect playlist** and give it a name of up to 16 characters. Any name works except one another effect playlist has and **None**, which is the choice that stops a playlist. Emoji are left out of the name.
 2. Tap **Add an effect**. The new effect starts as whatever the panel is showing now, so you can try an effect, palette, speed and intensity on the Home tab first and then add it. Change any of them in the row after: the effect and palette from their lists, the speed and intensity with their sliders.
 3. Pick how long it stays up from **For**, from 1 second to 1 hour. A new effect stays up for 15 seconds.
 4. Use the arrows to put the effects in order, and the **✕** to take one out.
