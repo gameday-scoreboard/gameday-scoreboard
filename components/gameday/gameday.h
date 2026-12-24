@@ -1715,6 +1715,22 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   PrefsFl fl_{};
   void load_fl_();
   void set_fl_(const PrefsFl &p);
+  bool fl_home_known_() const;    // home's height is the town's set now
+  void keep_home_(int16_t elev_m);  // from the town's forecast
+  int16_t fl_home_ft_() const { return this->fl_home_known_() ? ::espn::fl_home_ft(this->fl_data_.home.elev_m) : 0; }
+  // Flights is up and needs the forecast: the owner picked the weather for
+  // an empty sky, or the town's height isn't known yet.
+  bool fl_wants_wx_() const { return this->fl_on_ && (this->fl_.empty == 1 || !this->fl_home_known_()); }
+  // The town's height above sea level, from its forecast, for how high a
+  // plane is in the owner's sky. Saved with the coordinates it is for, so a
+  // new town's is not the old one's, and with the Weather card off one read
+  // of the forecast is enough.
+  struct PrefsHome {
+    float lat, lon;
+    int16_t elev_m;  // ::espn::kWxNoFact for not known
+  } __attribute__((packed));
+  static_assert(sizeof(PrefsHome) == 10,
+                "PrefsHome is saved: a new size needs a new preference key or a migration, not a new number");
   // A route adsbdb answered, kept for kFlRouteHitMs (kFlRouteMissMs when it
   // knew none); call "" for an empty slot.
   struct FlRouteSlot {
@@ -1741,6 +1757,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     // the distance, so the reads go out to fl_far_km until one is.
     bool far{false};
     float read_far_km{0};  // how far out the read in sky went
+    ESPPreferenceObject home_pref;
+    PrefsHome home{0, 0, ::espn::kWxNoFact};
   };
   FlData &fl_data_{psram_object<FlData>()};
   bool fl_on_{false};      // the Flights page is up on a lit screen
