@@ -73,8 +73,6 @@ On Android, that menu starts with **Rename**. Type the new name and tap **Save**
 
 :::note[Coming in the next app update]
 On Android, the boxes for a message, a name and a town stop where the panel does, like 200 characters for a message, where an accented letter counts as two. The panel can't show emoji: a message of only emoji isn't sent, and the app says **The panel can't show emoji**. Emoji mixed in with words are left out.
-
-When a panel updates before the app does, it can be on a choice the app doesn't know yet. On Android that setting reads **New option**, with **Update the app to see it.** under it. It stays as it is until you pick another.
 :::
 
 :::note[Coming in the next app update]
