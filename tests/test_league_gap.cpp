@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -98,7 +99,7 @@ static void test_live_masks() {
   CHECK(live_every_league(0, with_gap("")) && live_leagues(0, {GAP}) == no_team_leagues());
 
   const Leagues all = no_team_leagues();
-  CHECK(all.size() == kGameLeagueCount);
+  CHECK(all.size() == std::size(kNoTeamLeagues) - 1);  // the gap's
   CHECK(std::find(all.begin(), all.end(), League::MCHK) == all.end());
   CHECK(std::find(all.begin(), all.end(), League::NWSL) != all.end());
   CHECK(scan_leagues((uint8_t) Mode::LIVE, all) == all);
