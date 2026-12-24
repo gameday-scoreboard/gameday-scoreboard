@@ -598,8 +598,8 @@ inline bool board_put_off(const F1Session &x, const F1Race &r) {
 }
 
 // The firmware's entry points (espn_parse.cpp), as racing.h's are.
-bool parse_board_races_from(WxSource &input, int64_t now, F1Weekend &out, const BoardSeries &series);
-bool parse_board_points_from(WxSource &input, uint32_t follow, BoardPoints &out);
+bool parse_board_races_from(ByteSource &input, int64_t now, F1Weekend &out, const BoardSeries &series);
+bool parse_board_points_from(ByteSource &input, uint32_t follow, BoardPoints &out);
 
 // ---- The board -------------------------------------------------------------
 

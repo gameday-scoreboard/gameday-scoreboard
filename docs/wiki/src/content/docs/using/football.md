@@ -90,7 +90,7 @@ The other side's big plays show nothing, unless the panel is following a game in
 
 At halftime the clock row says "Halftime" and the ticker shows both teams' records.
 
-At the final the ticker says "Final" with the records. The final stays up for half an hour, then the panel moves on to your team's next game. In Live games the panel moves to another game instead, and in Favorite teams **After the final** sets how long it stays; see [Favorite teams](/using/favorites/).
+At the final the ticker says "Final" with the records. In Favorite teams the final stays up for the **After the final** time (see [Favorite teams](/using/favorites/#when-a-game-is-on)). When Live games shows your first favorite with nothing live, the final stays up for half an hour, then the panel looks up the team's next game.
 
 A postponed, canceled or suspended game shows ESPN's word for it instead of "Final", and gets no victory splash.
 
