@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "celeb_now.h"
+#include "sport_turn.h"
 #include "fx_names_stub.h"
 #include "fx_playlists.h"
 #include "gameday_card.h"
@@ -70,7 +71,7 @@ std::string keys(const std::vector<League> &leagues) {
 // 4 wide and 2 rows in gameday-common.yaml) is the one refusal outside
 // set_request.h.
 struct Settings {
-  int mode{4}, rotate{1}, lockon{15}, release{30}, tz{1}, panels{1}, rows{1};
+  int mode{4}, rotate{1}, lockon{15}, release{30}, tv_delay{0}, tz{1}, panels{1}, rows{1};
   int rotsec{0};  // Switch every under a minute, 0 when the minutes rule (PrefsRot)
   bool collide{false}, today{false}, tz_auto{true}, down{true}, count{true}, match{true}, play{true}, odds{true}, opp{true}, best{true};
   bool jump{false}, banner{true}, favtake{false};
@@ -133,6 +134,9 @@ struct Settings {
   bool f1moments{true};
   std::string f1driver;
   int f1look{0};
+#if LEAGUE_NASCAR()
+  BoardDriver nascar;
+#endif
   // The golf page (golf_settings.h): its scenes as bits.
   int golfscenes{kGolfAllScenes};
   bool golfmoments{true};
@@ -277,6 +281,7 @@ void load(Settings &s, JsonObjectConst o) {
   }
   num("lockon", s.lockon);
   num("release", s.release);
+  num("tv_delay", s.tv_delay);
   num("tz", s.tz);
   num("panels", s.panels);
   num("rows", s.rows);
@@ -312,6 +317,10 @@ void load(Settings &s, JsonObjectConst o) {
     s.f1moments = o["f1moments"].as<bool>();
   if (o["f1driver"].is<const char *>())
     s.f1driver = o["f1driver"].as<const char *>();
+#if LEAGUE_NASCAR()
+  if (o["nascardriver"].is<const char *>())
+    board_driver_from(o["nascardriver"].as<const char *>(), s.nascar);
+#endif
   // A case starts with a key set by its own value; the state has only flkey_set.
   if (o["flkey"].is<const char *>())
     s.flkey = o["flkey"].as<const char *>();
@@ -466,6 +475,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
       break;
     case SetKind::LOCKON: s.lockon = op.value; break;
     case SetKind::RELEASE: s.release = op.value; break;
+    case SetKind::TV_DELAY: s.tv_delay = op.value; break;
     case SetKind::COLLIDE: s.collide = op.on; break;
     case SetKind::TODAY: s.today = op.on; break;
     case SetKind::LIVE: s.live_mask = op.mask; break;
@@ -583,6 +593,9 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
           break;
         }
       break;
+    case SetKind::TV_SYNC:  // these need a game: test_tv_delay.cpp
+    case SetKind::TV_PICK:
+    case SetKind::TV_REJECT:
     case SetKind::HOMETEAMS:
     case SetKind::OFFER:
       break;  // walk_set_: the setup screen's Where's home, no setting
@@ -687,6 +700,9 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::F1_MOMENTS: s.f1moments = op.on; break;
     case SetKind::F1_DRIVER: s.f1driver = op.text; break;
     case SetKind::F1_LOOK: s.f1look = op.value; break;
+#if LEAGUE_NASCAR()
+    case SetKind::NASCAR_DRIVER: board_driver_from(op.text, s.nascar); break;
+#endif
     case SetKind::GOLF_SCENES: s.golfscenes = op.mask; break;
     case SetKind::GOLF_MOMENTS: s.golfmoments = op.on; break;
     case SetKind::UFC_CARDS: s.ufc.cards = (uint8_t) op.value; break;
@@ -727,6 +743,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["rotsec"] = s.rotsec != 0 ? s.rotsec : s.rotate * 60;
   doc["lockon"] = s.lockon;
   doc["release"] = s.release;
+  doc["tv_delay"] = s.tv_delay;
   doc["collide"] = s.collide ? 1 : 0;
   int fav_n = 4;
   for (int i = 4; i < kFavMax; i++)
@@ -827,7 +844,7 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   for (League l : no_team ? no_team_leagues() : live_leagues(s.live_mask, fav_leagues))
     live.add(league_key(l));
   doc["live_auto"] = s.live_mask == 0;
-  char sp[16];
+  char sp[kLiveSportsText];
   live_sports_keys(s.live_sports, sp);
   doc["livesp"] = sp;
   doc["games"] = s.games;
@@ -902,6 +919,13 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["f1moments"] = s.f1moments;
   doc["f1driver"] = s.f1driver;
   doc["f1look"] = s.f1look;
+#if LEAGUE_NASCAR()
+  {
+    char driver[40];
+    board_driver_text(s.nascar, driver, sizeof(driver));
+    doc["nascardriver"] = driver;
+  }
+#endif
   {
     char scenes[48];
     golf_scenes_text((uint8_t) s.golfscenes, scenes, sizeof(scenes));
@@ -924,6 +948,13 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["takeover"] = s.wake.notake == 0;
 }
 
+// A case with "if" is for a build with that league on.
+bool case_on(JsonObjectConst c) {
+  const std::string league = c["if"] | "";
+  SCHECK(league.empty() || league == "NASCAR", "%s: no such league as %s", c["name"] | "?", league.c_str());
+  return league != "NASCAR" || LEAGUE_NASCAR();
+}
+
 // Read from the switches' own text, so a league that is on and has lost its
 // row still counts as one the build should have.
 bool switched_off(const std::string &key) {
@@ -934,12 +965,28 @@ bool switched_off(const std::string &key) {
   return switches.find("#define LEAGUE_" + name + "() 0") != std::string::npos;
 }
 
+// "up" in a case's panel: the page the Scoreboard has up in the board's place.
+SportUp fixture_up(const std::string &word) {
+  if (word == "f1")
+    return SportUp::F1;
+  if (word == "golf")
+    return SportUp::GOLF;
+  if (word == "ufc")
+    return SportUp::UFC;
+  if (word == "games")
+    return SportUp::GAMES;
+  SCHECK(word.empty(), "\"%s\" is no page the Scoreboard puts up", word.c_str());
+  return SportUp::NONE;
+}
+
 void test_fixture_cases() {
   JsonDocument fx;
   DeserializationError err = deserializeJson(fx, slurp("fixtures/set_cases.json"));
   SCHECK(!err, "fixtures/set_cases.json: %s", err.c_str());
   int n = 0;
   for (JsonObjectConst c : fx["cases"].as<JsonArrayConst>()) {
+    if (!case_on(c))
+      continue;
     n++;
     const char *name = c["name"] | "?";
     Settings s;
@@ -958,8 +1005,9 @@ void test_fixture_cases() {
     for (const auto &p : kv)
       if (p.first == "celebnow") {
         JsonObjectConst panel = c["panel"];
+        const Showing showing = panel["page"] | false ? Showing::PICKED : Showing::BOARD;
         CelebNowBlock b = celeb_now_block((CelebLevel) s.celebrate, panel["dark"] | false, panel["live"] | false,
-                                          !(panel["page"] | false));
+                                          board_page_up(showing, fixture_up(panel["up"] | "")));
         if (b != CelebNowBlock::NONE) {
           status = 409;
           why = celeb_now_why(b);
@@ -1118,6 +1166,16 @@ void test_parse_set() {
   SCHECK(!parse_set("mode", "1.5", op, kFavMax), "mode 1.5 is refused");
   SCHECK(!parse_set("rotate", "9999999", op, kFavMax), "rotate past six digits is refused");
   SCHECK(parse_set("release", "100000", op, kFavMax) && op.value == kReleaseMaxSeconds, "release 100000");
+  SCHECK(parse_set("tv_sync", "1", op, kFavMax) && op.kind == SetKind::TV_SYNC && op.on, "tv_sync 1");
+  SCHECK(parse_set("tv_sync", "0", op, kFavMax) && op.kind == SetKind::TV_SYNC && !op.on, "tv_sync 0 cancels");
+  SCHECK(!parse_set("tv_sync", "", op, kFavMax) && !parse_set("tv_sync", "2", op, kFavMax), "tv_sync takes 1 or 0");
+  SCHECK(parse_set("tv_pick", "-1", op, kFavMax) && op.kind == SetKind::TV_PICK && op.value == -1, "tv_pick -1");
+  SCHECK(parse_set("tv_pick", "15", op, kFavMax) && op.value == 15, "tv_pick 15");
+  SCHECK(!parse_set("tv_pick", "-2", op, kFavMax) && !parse_set("tv_pick", "16", op, kFavMax), "tv_pick out of range");
+  SCHECK(parse_set("tv_reject", "1", op, kFavMax) && op.kind == SetKind::TV_REJECT, "tv_reject 1");
+  SCHECK(!parse_set("tv_reject", "0", op, kFavMax), "tv_reject takes 1 only");
+  SCHECK(set_key_once("tv_pick") && set_key_once("tv_reject"), "the backup keeps neither answer");
+  SCHECK(set_key_once("tv_sync") && !set_key_once("tv_delay"), "the backup keeps tv_delay, not tv_sync");
   SCHECK(parse_set("mode", "0", op, kFavMax) && op.value == (int) Mode::FAVORITES, "mode 0, My team before, is Favorites");
   SCHECK(parse_set("mode", "2", op, kFavMax) && op.value == 2, "an old live mode stays");
   SCHECK(read_mode(0) == 4 && read_mode(4) == 4 && read_mode(5) == 5 && read_mode(6) == -1 && read_mode(-1) == -1,
@@ -1392,6 +1450,20 @@ void test_live_leagues() {
   uint16_t mlb_nba = (uint16_t) ((1u << (uint8_t) League::MLB) | (1u << (uint8_t) League::NBA));
   SCHECK(keys(live_leagues(mlb_nba, {(uint8_t) League::NHL})) == "mlb,nba", "an explicit mask ignores the favorites");
   SCHECK(keys(live_leagues(golf, none)) == keys(no_team_leagues()), "a mask of only golf tours is every league");
+
+  // scan_league_bits names the leagues scan_leagues lists, for every saved
+  // mode and every mask.
+  for (int mode = 0; mode < kModeCount; mode++)
+    for (uint32_t mask = 0; mask <= 0xFFFF; mask++) {
+      uint16_t listed = 0;
+      for (League l : scan_leagues((uint8_t) mode, live_mask_leagues((uint16_t) mask, none)))
+        listed |= (uint16_t) (1u << (uint8_t) l);
+      if (scan_league_bits((uint8_t) mode, (uint16_t) mask) != listed) {
+        SCHECK(false, "mode %d, mask %04x: bits %04x, listed %04x", mode, (unsigned) mask,
+               (unsigned) scan_league_bits((uint8_t) mode, (uint16_t) mask), (unsigned) listed);
+        break;
+      }
+    }
 
   SCHECK(live_mask_from_keys("") == 0, "empty keys");
   SCHECK(live_mask_from_keys("xfl,MLB") == 0, "unknown and upper-case keys");

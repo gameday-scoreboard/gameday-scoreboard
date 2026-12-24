@@ -146,6 +146,10 @@ class ImprovBLEComponent final : public Component,
   // range could move a set-up panel onto their own network while its Wi-Fi
   // was down (for the 30 s it takes Bluetooth to come on).
   bool needs_button() const;
+  // Whether a press of the authorizer has setup open now: from the press, also
+  // before Bluetooth is on, until authorized_duration_ runs out, and longer
+  // while a phone is connected. Main loop only.
+  bool press_open(uint32_t now) const;
   // True once after a press of the authorizer that counts for setup (off
   // Wi-Fi, on a panel that asks for it), so the button's own click (the
   // display toggle) can skip that press.

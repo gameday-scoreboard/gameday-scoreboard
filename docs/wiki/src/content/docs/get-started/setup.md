@@ -77,7 +77,7 @@ On iPhone, until a team or a mode is picked, the panel's Board shows **Make it y
 
 If the panel can't join, it says **Can't join**, the network's name and **Check the name and password in the app** for 30 seconds, and the app asks for them again.
 
-On Wi-Fi that's slow to let the panel in, the panel can still finish joining a few seconds after it says **Can't join**. It keeps that network and its password, and tries it first after a drop or a restart, like any network it joins.
+On Wi-Fi that's slow to let the panel in, the panel, a brand new one too, can still finish joining a few seconds after it says **Can't join**. It keeps that network and its password, and tries it first after a drop or a restart, like any network it joins.
 
 :::note[Coming in the next app update]
 When that happens, the app sees the panel join and moves on to it by itself, on iPhone and Android, so you don't type the password again.
@@ -222,7 +222,7 @@ A name can be up to 32 characters, fewer with accents, and the box stops there. 
 ### Make it yours
 
 1. **Where is this scoreboard?**, as above.
-2. **What you watch**: **Pro**, **College** or **Both**, then the leagues of that kind, all on. **Live games** shows these leagues; tap one to leave it out.
+2. **What you watch**: **Pro**, **College** or **Both** turns on every league of that kind. Under them is the same list of sports as in the team chooser, and each sport names its leagues that are on. **Live games** shows those; tap a sport to turn one of its leagues on or off.
 3. **Where's home?**, as above, following What you watch: **Pro** shows no college row, **College** shows it first, and a home team in a league you left out starts unticked.
 4. **Brightness**: the same slider, and **Dim the panel overnight?**, **No** on a new panel. **Yes** shows the night schedule: **Starts at** (11 PM on a new panel), **Ends at** (7 AM), **Screen at night** (**Dimmed** or **Off**) and, while dimmed, **Night brightness**. A game of yours that runs late stays at full brightness until it ends. These are the night schedule's settings on the Display tab.
 5. **Between games**: when your teams aren't playing, **Other live games**, **A countdown to the next game**, **A clock** or **Nothing, dark until a game**. These are the four setups of What's this panel for under other names, and the one picked there is marked.
@@ -246,7 +246,7 @@ Moving the panel to a new network while the old one still works, or the app can'
 
 If the app hands the panel a wrong password while it's in an outage, the panel goes back to the network it had. Without the app, join the panel's **Game Day** hotspot as above. It comes up within a few minutes of the panel losing Wi-Fi. Press the top button first: the screen then shows the hotspot's password. The page that opens asks for your network's password. Type it and tap **Save**, and keep the page open: it says **Back on** and your network when the panel has joined, or **Couldn't join** so you can type it again. New router with a new name? Tap **Use a different network** and pick it. The hotspot's password is new each time the panel loses its Wi-Fi, so if your phone remembers the hotspot from last time and can't join, forget that network on the phone and join again with the password on the screen.
 
-A panel that can't get back on its Wi-Fi restarts itself once, a minute into the outage, and not again however long the outage lasts. It never does that while you're connected to it from the app.
+A panel that can't get back on its Wi-Fi restarts itself once, 90 seconds into the outage, and not again however long the outage lasts. It never does that while you're connected to it from the app or on its hotspot, or in the 3 minutes after you press the top button.
 
 ### If the top button doesn't work
 

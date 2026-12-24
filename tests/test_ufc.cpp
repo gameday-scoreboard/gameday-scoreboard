@@ -62,10 +62,9 @@ static std::string slurp(const char *path) {
   return ss.str();
 }
 
-struct StrSource : WxSource {
+struct StrSource : ByteSource {
   explicit StrSource(const std::string &s) : s(s) {}
-  int read() override { return i < s.size() ? (unsigned char) s[i++] : -1; }
-  size_t readBytes(char *dst, size_t n) override {
+  size_t next_block(char *dst, size_t n) override {
     size_t k = std::min(n, s.size() - i);
     memcpy(dst, s.data() + i, k);
     i += k;
@@ -1673,6 +1672,46 @@ static void test_splash_due() {
   CHECK(ufc_splash_due(UfcSplash{}, r.bout[1], result("no_contest", r.bout[1].id)));
 }
 
+// A splash plays from the first frame its page draws, and its bout is held
+// for it
+static void test_splash_waits() {
+  UfcCard c = card("card_main_r3.json");
+  const uint32_t id = c.bout[11].id;  // not the night's last, so held 3 minutes
+  c.bout[11].state = UfcState::FINAL;
+  UfcSplash s;
+  CHECK(!ufc_splash_on(s, 0, 0));  // none yet
+  CHECK(!ufc_still_held(c, 0, 0, s, 5000));
+  CHECK(ufc_still_held(c, id, 1000, s, 1000 + kUfcHoldMs - 1));
+  CHECK(!ufc_still_held(c, id, 1000, s, 1000 + kUfcHoldMs));
+  s.bout = id;
+  s.method = UfcMethod::KO;
+  s.waiting = true;
+  // Not drawn yet: it hasn't begun, and holds the bout past its 3 minutes,
+  // but not past 35
+  CHECK_EQ(ufc_splash_at(s, 900000), 0u);
+  CHECK(ufc_splash_on(s, id, 900000));
+  CHECK(!ufc_splash_on(s, id + 1, 900000));
+  CHECK(ufc_still_held(c, id, 1000, s, 900000));
+  CHECK(!ufc_still_held(c, id, 1000, s, 1000 + kUfcSplashWaitMs));
+  // Drawn at 15 minutes: 10 seconds, then the bout is let go
+  ufc_splash_seen(s, 900000);
+  ufc_splash_seen(s, 900250);  // the next frame doesn't start it over
+  CHECK_EQ(s.start_ms, 900000u);
+  CHECK_EQ(ufc_splash_at(s, 903000), 3000u);
+  CHECK(ufc_still_held(c, id, 1000, s, 909999));
+  CHECK(!ufc_still_held(c, id, 1000, s, 910000));
+  CHECK(!ufc_splash_on(s, id, 910000));
+  // Judges' cards read while it waits come after the winner, as ever
+  UfcSplash d;
+  UfcBout dec = c.bout[11];
+  d.bout = id;
+  d.waiting = true;
+  for (int i = 0; i < 3; i++)
+    dec.red.judge[i] = 29, dec.blue.judge[i] = 28;
+  ufc_splash_cards(d, dec, ufc_splash_at(d, 500000));
+  CHECK_EQ(d.cards_ms, 8000u);
+}
+
 static void test_splash_frames() {
   UfcCard done = card("card_done.json"), past = card("card_results.json");
   struct Show {
@@ -2032,6 +2071,47 @@ static void test_moments() {
   CHECK(ufc_moment_read(bm, both, &before, 21000));
   CHECK(bm.knockdown);
   CHECK_EQ(bm.play, kPlay);
+
+  // Read while a team's game has the screen: the flash starts at the first
+  // frame drawn, with the round and clock of the read, 2:22 in round 1
+  {
+    UfcMoment w;
+    ufc_moment_read(w, before, nullptr, 1000);
+    CHECK(ufc_moment_read(w, down, &before, 21000));
+    CHECK(ufc_moment_on(w, down.bout[4], 80000));
+    // A submission attempt read after it doesn't take its place
+    UfcCard next = down;
+    next.bout[4].play[0] = kPlay + 1;
+    next.bout[4].play[1] = kPlay;
+    next.bout[4].knockdowns = 2;
+    CHECK(!ufc_moment_read(w, next, &down, 41000));
+    CHECK_EQ(w.play, kPlay);
+    UfcBout r2 = down.bout[4];  // a minute on, in round 2
+    r2.round = 2;
+    UfcMoment prompt = w;
+    ufc_moment_seen(w, r2, 80000);
+    ufc_moment_seen(w, r2, 80250);
+    CHECK_EQ(w.start_ms, 80000u);
+    CHECK(ufc_moment_on(w, r2, 80000 + kUfcDownMs - 1));
+    CHECK(!ufc_moment_on(w, r2, 80000 + kUfcDownMs));
+    Frame late(128, 64), at_read(128, 64), now(128, 64);
+    CHECK(ufc_moment_draw(late.c, r2, w, 280, 80000));
+    ufc_moment_seen(prompt, down.bout[4], 21250);
+    CHECK(ufc_moment_draw(at_read.c, down.bout[4], prompt, 142, 21250));
+    CHECK(late.px == at_read.px);
+    CHECK(ufc_moment_draw(now.c, r2, prompt, 280, 21250));  // the bout's own clock when it didn't wait
+    CHECK(now.px != at_read.px);
+    // Two minutes on it is let go, and nothing is left to hold the page up
+    UfcMoment old;
+    ufc_moment_read(old, before, nullptr, 1000);
+    CHECK(ufc_moment_read(old, down, &before, 21000));
+    CHECK(!ufc_moment_on(old, down.bout[4], 21000 + kUfcDownWaitMs));
+    ufc_moment_seen(old, down.bout[4], 21000 + kUfcDownWaitMs);
+    CHECK(!ufc_moment_draw(now.c, down.bout[4], old, 142, 21000 + kUfcDownWaitMs));
+    CHECK(!ufc_moment_on(old, down.bout[4], 21000 + kUfcDownWaitMs));
+    // The bout ends first: the result's, not a flash
+    CHECK(!ufc_moment_on(prompt, over.bout[4], 22000));
+  }
 
   // The parser: a play with no id, one with no type, other types, and more
   // than it keeps
@@ -2955,6 +3035,7 @@ int main(int argc, char **argv) {
   test_results();
   test_finish_time();
   test_splash_due();
+  test_splash_waits();
   test_splash_frames();
   test_moments();
   test_pictures();
