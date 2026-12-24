@@ -525,20 +525,6 @@ inline bool list_has(uint16_t mask, bool chosen, size_t i) {
 constexpr const char *kSportRowNames[kSportCount] = {"All football", "All baseball", "All basketball", "All hockey",
                                                      "All soccer",   "All volleyball", "All golf"};
 
-// A playlist's name in Home Assistant's Playlist select. One the owner named
-// like a row above the playlists ("All favorites", "Bowl season") gets a word
-// after it: with two the same, picking it played the row. The row's name goes
-// by whether this firmware has it, not by whether it is on offer today, so an
-// automation's playlist keeps its name when a tournament starts.
-inline std::string list_option_name(const std::string &name) {
-  bool row = name == "All favorites";
-  for (const char *n : kSportRowNames)
-    row = row || name == n;
-  for (const auto &t : kTourneys)
-    row = row || name == t.name;
-  return row ? name + " playlist" : name;
-}
-
 // The bit of a favorite's sport (bit s = Sport s), 0 for a league byte this
 // firmware doesn't know and for a leaderboard sport, which has no games to
 // play in a row.
@@ -555,6 +541,20 @@ inline uint8_t sport_rows(uint8_t sports) { return (sports & (sports - 1)) != 0 
 // Is row (1 + Sport) one of these rows?
 inline bool sport_row_has(uint8_t rows, uint8_t row) {
   return row >= 1 && row <= kSportCount && ((rows >> (row - 1)) & 1u) != 0;
+}
+
+// A playlist's name in Home Assistant's Playlist select, given the sport and
+// tournament rows it offers now, a bit each. One the owner named like a row
+// above the playlists ("All favorites", "Bowl season") gets a word after it:
+// with two the same, picking it played the row. While that row isn't on offer
+// the playlist keeps its own name, which automations already use.
+inline std::string list_option_name(const std::string &name, uint8_t sport_rows, uint8_t tourney_rows) {
+  bool row = name == "All favorites";
+  for (uint8_t r = 1; r <= kSportCount; r++)
+    row = row || (sport_row_has(sport_rows, r) && name == kSportRowNames[r - 1]);
+  for (uint8_t t = 0; t < kTourneyCount; t++)
+    row = row || (((tourney_rows >> t) & 1u) != 0 && name == kTourneys[t].name);
+  return row ? name + " playlist" : name;
 }
 
 // What played before a schedule: a playlist, a sport row or a tournament row

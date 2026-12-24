@@ -1519,12 +1519,17 @@ void test_playlists() {
   SCHECK(parse_lists("A=nfl:1,nfl:2,nfl:3", 2)[0].teams.size() == 2, "no more teams than favorites");
   // Home Assistant's select plays the row of a name the owner also gave a
   // playlist, so that playlist is listed under another one.
-  SCHECK(list_option_name("All favorites") == "All favorites playlist", "a playlist named like the first row");
-  SCHECK(list_option_name("All hockey") == "All hockey playlist", "one named like a sport's row");
-  SCHECK(list_option_name("Bowl season") == "Bowl season playlist", "one named like a tournament's");
-  SCHECK(list_option_name("NFL playoffs") == "NFL playoffs playlist", "whether or not it is on offer");
-  SCHECK(list_option_name("Sundays") == "Sundays" && list_option_name("all favorites") == "all favorites" &&
-             list_option_name("Bowl") == "Bowl",
+  const uint8_t hockey = 1u << (uint8_t) Sport::HOCKEY, bowls = 1;
+  SCHECK(list_option_name("All favorites", 0, 0) == "All favorites playlist", "a playlist named like the first row");
+  SCHECK(list_option_name("All hockey", hockey, 0) == "All hockey playlist", "one named like a sport's row");
+  SCHECK(list_option_name("Bowl season", 0, bowls) == "Bowl season playlist", "one named like a tournament's");
+  SCHECK(list_option_name("All football", hockey, 0) == "All football" &&
+             list_option_name("Bowl season", 0xFF, 0) == "Bowl season" &&
+             list_option_name("NFL playoffs", 0, bowls) == "NFL playoffs",
+         "its own name while that row isn't on offer");
+  SCHECK(list_option_name("Sundays", 0xFF, 0xFF) == "Sundays" &&
+             list_option_name("all favorites", 0xFF, 0xFF) == "all favorites" &&
+             list_option_name("Bowl", 0xFF, 0xFF) == "Bowl",
          "any other name as it is");
   SCHECK(parse_lists("All favorites=nfl:6", kFavMax).size() == 1, "and the playlist itself is kept");
   // WizMote MAC Address (remote_mac.h).
