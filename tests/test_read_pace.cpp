@@ -8,7 +8,10 @@
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 
+#include "health.h"
+#include "poll_timing.h"
 #include "read_pace.h"
 
 using espn::ReadPace;
@@ -213,6 +216,122 @@ static void test_abort() {
   both.add_abort(&slot);
   CHECK(both.ask(now_ms(), 1024) == 0);
   CHECK(both.aborted());
+}
+
+// The owner changes the board in the moment the limit runs out: the read was
+// stopped, it didn't fail.
+static void test_abort_at_the_limit() {
+  std::atomic<bool> moot{true};
+  ReadPace pace(0);
+  pace.set_limit(0, 90 * 1000);
+  pace.add_abort(&moot);
+  CHECK(pace.ask(90 * 1000, 1024) == 0);
+  CHECK(pace.aborted());
+  CHECK(!pace.timed_out());
+  CHECK(!pace.cut());
+}
+
+// cut(): the link let the read down. By its limit or by the socket, but not
+// by a flag, and not at the reply's own end.
+static void test_cut() {
+  {
+    g_us = 0;
+    Link link = steady(20000, 10000);  // 100 B/s: 200 s for a 90 s limit
+    ReadPace pace(now_ms());
+    pace.set_limit(0, espn::read_limit_ms(kDeadlineMs));
+    CHECK(read_body(link, pace) < 20000);
+    CHECK(pace.cut());
+  }
+  {
+    g_us = 0;
+    Link link = steady(200, 10000);  // 2 s: all of it came
+    ReadPace pace(now_ms());
+    pace.set_limit(0, espn::read_limit_ms(kDeadlineMs));
+    CHECK(read_body(link, pace) == 200);
+    CHECK(!pace.cut());
+    pace.lost();  // the socket closed with more to come
+    CHECK(pace.cut());
+    CHECK(!pace.timed_out());
+  }
+}
+
+// A look through the leagues: one read answers, and the job's time is up
+// before the next. The look stops there, and the status page goes on showing
+// the answer that came, with its own age.
+static void test_read_status() {
+  espn::ReadStatus s;
+  CHECK(s.shown_ms() == 0);  // nothing read yet
+  s.answered(200, 50 * 1000);
+  s.not_sent();
+  CHECK(s.job() == 0);
+  CHECK(s.shown() == 200);
+  CHECK(s.shown_ms() == 50 * 1000);
+  // What the page gets 70 s later.
+  espn::Health h{};
+  h.version = h.channel = "";
+  h.espn_status = s.shown();
+  h.espn_ago = (120 * 1000 - s.shown_ms()) / 1000;
+  char buf[384];
+  espn::health_json(buf, sizeof(buf), h);
+  CHECK(strstr(buf, "\"espn\":200,\"espn_ago\":70") != nullptr);
+  // A read that was sent and got nothing back is No answer, from now.
+  s.answered(0, 130 * 1000);
+  CHECK(s.job() == 0);
+  CHECK(s.shown() == 0);
+  CHECK(s.shown_ms() == 130 * 1000);
+  s.answered(200, 0);  // millis() wrapped to 0: still a read
+  CHECK(s.shown_ms() == 1);
+}
+
+// Up next's list on a link too slow for it. With a random number of 0 the
+// waits are half of 30 s, then half of 60 s.
+static void test_upcoming_due() {
+  const uint32_t kPhase = 15 * 60 * 1000;  // the game's own reads, before kickoff
+  espn::UpcomingDue up;
+  CHECK(!up.ready(1000, true));
+  CHECK(up.next_in(1000, kPhase) == kPhase);
+  up.ask();
+  CHECK(up.ready(1000, true));
+  CHECK(up.next_in(1000, kPhase) == 0);
+  // Stopped at the limit: due again 15 s later, not at the next team read.
+  CHECK(up.ended(true, 90 * 1000, 0));
+  CHECK(!up.ready(90 * 1000, true));
+  CHECK(up.next_in(90 * 1000, kPhase) == 15 * 1000);
+  CHECK(up.next_in(90 * 1000, 10 * 1000) == 10 * 1000);  // a live game's poll comes first
+  // Then the game on the board is read before the list is.
+  CHECK(!up.ready(105 * 1000, true));
+  up.game_read();
+  CHECK(!up.ready(105 * 1000 - 1, true));
+  CHECK(up.ready(105 * 1000, true));
+  // The second try stops too: 30 s. A team with no game has none to read
+  // first.
+  CHECK(up.ended(true, 200 * 1000, 0));
+  CHECK(up.next_in(200 * 1000, kPhase) == 30 * 1000);
+  CHECK(!up.ready(230 * 1000 - 1, false));
+  CHECK(up.ready(230 * 1000, false));
+  // The third is the last, until the next team read asks again.
+  CHECK(!up.ended(true, 330 * 1000, 0));
+  CHECK(!up.ready(24 * 3600 * 1000, false));
+  CHECK(up.next_in(330 * 1000, kPhase) == kPhase);
+  up.ask();
+  CHECK(up.ready(400 * 1000, true));
+  CHECK(up.ended(true, 490 * 1000, 0));
+  CHECK(up.left(490 * 1000) == 15 * 1000);  // and the count starts over
+  // Read, refused, or failed some other way: not due.
+  CHECK(!up.ended(false, 600 * 1000, 0));
+  CHECK(!up.ready(600 * 1000, false));
+  // Started from the saved team: behind the game's first read.
+  up.ask(true);
+  CHECK(!up.ready(1000, true));
+  up.game_read();
+  CHECK(up.ready(1000, true));
+  // Across millis() wrapping.
+  const uint32_t late = 0xFFFFFFFFu - 5 * 1000;
+  up.ask();
+  CHECK(up.ended(true, late, 0));
+  up.game_read();
+  CHECK(!up.ready(late + 14 * 1000, true));
+  CHECK(up.ready(late + 15 * 1000, true));
 }
 
 static void test_hold_rule() {
@@ -535,6 +654,10 @@ int main() {
   test_top25();
   test_byte_every_19s();
   test_abort();
+  test_abort_at_the_limit();
+  test_cut();
+  test_read_status();
+  test_upcoming_due();
   test_hold_rule();
   test_against_loop();
   test_drain_after_stop();
