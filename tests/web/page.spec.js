@@ -2702,10 +2702,12 @@ test("Live games bar says when nothing is live and the panel shows your first fa
   await reset(request, { mode: 5, favs: [{}, {}, {}, {}], recap: true, game: { s: "POST", l: "mlb" } });
   await page.reload();
   await expect(name).toHaveText("Nothing live right now. Showing recent finals.");
-  // No favorites and no leagues picked: every league, as a new panel reads.
+  // No favorites and no leagues picked: the leagues a new panel reads, which can be fewer than the build has.
   await expect(page.locator("#liveLg")).toHaveText(await noTeamText(request));
   await expect(page.locator("#liveChips")).toBeHidden();
-  await expect(page.locator("#liveMore .chip.on")).toHaveCount((await gameLeagues(request)).length);
+  const read = (await deviceState(request)).live;
+  await expect(page.locator("#liveMore .chip.on")).toHaveCount(read.length);
+  expect((await page.locator("#liveMore .chip.on").evaluateAll((cs) => cs.map((c) => c.dataset.lg))).sort()).toEqual([...read].sort());
   // The first tap there picks that one league, not the other eleven.
   await tapLive(page, "nba");
   await expectSet(request, { live: "nba" });
