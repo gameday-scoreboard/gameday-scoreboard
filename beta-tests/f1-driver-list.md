@@ -1,2 +1,2 @@
 - try: On a panel that has never followed a driver, with F1 off in Live games, open the F1 card. Follow lists 22 drivers.
-- try: Pick one of them. Within a couple of minutes the line at the bottom of the F1 card names the race weekend.
+- try: Pick one of them, then reload the page. Follow still shows that driver.
