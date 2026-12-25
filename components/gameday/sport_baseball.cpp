@@ -54,6 +54,18 @@ std::string diamond_round(const std::string &headline) {
 
 namespace detail {
 
+// A few schools outside Division I come with no letters: "CHAM" for
+// Chaminade, and "KENS" for Kentucky State, as KENT is Kent State.
+std::string school_letters(std::string name) {
+  const size_t last = name.rfind(' ');
+  if (last != std::string::npos && last > 3 && last + 1 < name.size())
+    name[3] = name[last + 1];
+  name.resize(std::min<size_t>(name.size(), 4));
+  for (char &c : name)
+    c = (char) toupper((unsigned char) c);
+  return name;
+}
+
 // ESPN's uid names the league: "s:1~l:14~..." is college baseball and
 // "s:1~l:102~..." softball. MLB's is l:10.
 void college_diamond(JsonObjectConst ev, GameSnapshot &s) {
@@ -68,9 +80,8 @@ void college_diamond(JsonObjectConst ev, GameSnapshot &s) {
   if (softball || (s.completed && (s.period == 7 || s.period == 8)))
     b.innings = 7;
   s.game_name = diamond_game_name(s.game_name);
-  for (JsonObjectConst c : ev["competitions"][0]["competitors"].as<JsonArrayConst>()) {
-    const bool ours = (uint32_t) atol(str_or_empty(c["id"]).c_str()) == s.team_id;
-    std::string &logo = ours ? s.team_logo : s.opp_logo, &abbr = ours ? s.team_abbr : s.opp_abbr;
+  for (const bool ours : {true, false}) {
+    std::string &logo = ours ? s.team_logo : s.opp_logo;
     // The event's logo is the same picture 500 px wide under a name of its
     // own: a school in the table takes the file its cards use, and any other
     // school's goes through ESPN's resizer.
@@ -81,18 +92,7 @@ void college_diamond(JsonObjectConst ev, GameSnapshot &s) {
         url = "https://a.espncdn.com/combiner/i?img=" + logo.substr(guid, file - guid) + "/default-dark.png&w=64&h=64";
     }
     if (!url.empty())
-      logo = url;
-    // A few schools outside Division I come with no letters: "CHAM" for
-    // Chaminade, and "KENS" for Kentucky State, as KENT is Kent State.
-    if (abbr.empty()) {
-      abbr = str_or_empty(c["team"]["location"]);
-      const size_t last = abbr.rfind(' ');
-      if (last != std::string::npos && last > 3 && last + 1 < abbr.size())
-        abbr[3] = abbr[last + 1];
-      abbr.resize(std::min<size_t>(abbr.size(), 4));
-      for (char &ch : abbr)
-        ch = (char) toupper((unsigned char) ch);
-    }
+      logo = std::move(url);
   }
 }
 

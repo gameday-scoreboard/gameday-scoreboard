@@ -332,6 +332,10 @@ inline bool snapshot_from_event(JsonObjectConst ev, uint32_t our_team_id, GameSn
     uint32_t id = (uint32_t) atol(str_or_empty(c["id"]).c_str());
     bool home = str_or_empty(c["homeAway"]) == "home";
     std::string abbr = str_or_empty(c["team"]["abbreviation"]);
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+    if (abbr.empty())
+      abbr = school_letters(str_or_empty(c["team"]["location"]));
+#endif
     int score = score_value(c["score"]);
     std::string record = str_or_empty(c["records"][0]["summary"]);
     // ESPN's AP rank: 1 to 25, 99 (or nothing) when unranked
@@ -505,7 +509,8 @@ inline void leaders_from_event(JsonObjectConst ev, GameSnapshot &s) {
 }
 
 #if LEAGUE_CBASE() || LEAGUE_CSOFT()
-void college_diamond(JsonObjectConst ev, GameSnapshot &s);  // sport_baseball.cpp
+void college_diamond(JsonObjectConst ev, GameSnapshot &s);
+std::string school_letters(std::string name);
 #endif
 
 // Fills s.mlb from an event already read into s by snapshot_from_event.
@@ -1669,6 +1674,10 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
                       uint8_t tourney = 0, int64_t *title_final = nullptr) {
   JsonDocument filter(detail::json_allocator());
   detail::fill_scan_filter(filter, finals != nullptr, pending != nullptr, tourney != 0);
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  if (tourney == kDiamondNames)
+    filter["events"][0]["competitions"][0]["competitors"][0]["team"]["location"] = true;
+#endif
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                               DeserializationOption::NestingLimit(40));

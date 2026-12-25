@@ -372,6 +372,16 @@ static void test_days() {
     CHECK_EQ((int) finals[0].away_rank, 1);  // UCLA
   }
 
+  // A side with no letters gets the same ones on the finals' cards.
+  day = "{\"events\":[" + slurp("event_cbase_noletters.json") + "]}";
+  finals.clear();
+  CHECK(parse_live_games(day, live, &next, &finals, &later, nullptr, nullptr, kDiamondNames));
+  CHECK_EQ((int) finals.size(), 1);
+  if (!finals.empty()) {
+    CHECK_EQ(finals[0].away_abbr, std::string("KENS"));
+    CHECK_EQ(finals[0].home_abbr, std::string("EKU"));
+  }
+
   // The Women's College World Series on 5/28/26.
   day = slurp("day_csoft_20260528.json");
   finals.clear();
