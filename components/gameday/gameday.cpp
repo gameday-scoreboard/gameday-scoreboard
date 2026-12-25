@@ -10463,10 +10463,9 @@ static void put_team(JsonObject o, uint8_t league, uint32_t id, const char *name
 
 #if RACING_BOARDS()
 // nascardriver, "4480:Chris Buescher" or "" for none; and nascar, what the
-// page is doing, as f1 says it (IndyCar's the same, in its own two). race: the
-// race followed now, or the next one. How old its order is goes in ages
-// (ages_json_). drivers: the cars entered, "4480:BUESCHER", for picking the
-// one to follow.
+// page is doing, as f1 says it. race: the race followed now, or the next one.
+// How old its order is goes in ages (ages_json_). drivers: the cars entered,
+// "4480:BUESCHER", for picking the one to follow.
 void GamedayComponent::board_state_(const BoardData &d, JsonDocument &doc) const {
   // One function each, where every o["key"] = v compiles to code of its own
   struct Put {

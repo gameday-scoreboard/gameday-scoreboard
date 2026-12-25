@@ -25,6 +25,8 @@
 
 #if RACING_BOARDS()
 
+#include "nascar_tracks.h"
+
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC push_options
 #pragma GCC optimize("Os")
@@ -551,8 +553,9 @@ inline void show_speedway(F1Frame &f, const F1PageIn &in, const BoardIn &b, Show
 // Where the speedway goes on a screen this size.
 inline void show_track_fit(const F1Frame &f, ShowTrack &t, const BoardIn &b) {
   const int x0 = f.w >= 256 ? 162 : f.w >= 192 ? 60 : f.h >= 128 || f.w < 128 ? 0 : 31;
-  const RaceTrack &r = race_track(b.series->track, b.race);
-  track_fit(t, F1Outline{r.pt, r.n}, r.road, x0, 9, f.w - x0, f.h >= 128 ? 55 : f.w < 128 ? 45 : 46);
+  bool road;
+  const F1Outline o = nascar_track(b.race, road);
+  track_fit(t, o, road, x0, 9, f.w - x0, f.h >= 128 ? 55 : f.w < 128 ? 45 : 46);
 }
 
 // One of the scenes, `ms` into it.

@@ -122,7 +122,7 @@ interval:
   # takes its turns. Only while the page is on the screen: f1_up() can stay
   # true for a tick after the owner picks Weather or Flights, and a frame
   # drawn then would go into the picture their page is showing. NASCAR's
-  # and IndyCar's scenes move, so 15 a second while one is up (racing_show.h).
+  # scenes move, so 15 a second while one is up (racing_show.h).
   - id: gd_f1_tick
     interval: 200ms
     then:

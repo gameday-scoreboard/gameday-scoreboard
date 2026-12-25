@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // The racing page for a series whose feed has the running order alone:
-// NASCAR's Cup and IndyCar. No gaps and no circuit, so in place of F1's scenes
-// it is a board: each car's place, its number in a box and its driver's
-// surname.
+// NASCAR's Cup. No gaps and no circuit, so in place of F1's scenes it is a
+// board: each car's place, its number in a box and its driver's surname.
 //
 // Where each fact comes from:
 // - The races, their times and states and the drivers' names: ESPN's site
@@ -16,7 +15,7 @@
 // ESPN moves the order and the lap together, every 10 to 25 minutes of a
 // NASCAR race (Talladega, October 2026), so the board never shows the order
 // without saying which lap it is from, and how long ago it came once the panel
-// has seen it move. How often it moves IndyCar's isn't known.
+// has seen it move.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
@@ -32,7 +31,6 @@
 
 #include "fav_names.h"
 #include "live_sports.h"
-#include "race_tracks.h"
 #include "racing_cars.h"
 #include "sport_turn.h"
 #if LEAGUE_NASCAR()
@@ -67,7 +65,6 @@ struct BoardSeries : RacingSeries {
   const PaintRow *paint;
   uint8_t paints;
   const CarArt *art;
-  const RaceTrack *track;
 };
 
 // A race rain stops or puts off can run days late, and ESPN keeps it under
@@ -96,8 +93,7 @@ inline constexpr BoardSeries kNascarSeries{
     kNascarSay,
     kNascarPaint,
     sizeof(kNascarPaint) / sizeof(kNascarPaint[0]),
-    &kNascarCar,
-    kNascarTracks};
+    &kNascarCar};
 #endif
 
 inline constexpr const BoardSeries *kBoardSeries[] = {
@@ -580,8 +576,6 @@ inline const char *board_make_word(RaceMake m) {
       return "CHEVY";
     case RaceMake::FORD:
       return "FORD";
-    case RaceMake::HONDA:
-      return "HONDA";
     default:
       return "";
   }

@@ -423,7 +423,7 @@ static void test_follow() {
 
   char keys[kLiveSportsText];
   live_sports_keys(kLiveSportsAll, keys);
-  CHECK_STR(keys, LEAGUE_INDYCAR() ? "f1,golf,ufc,nascar,indycar" : "f1,golf,ufc,nascar");
+  CHECK_STR(keys, "f1,golf,ufc,nascar");
   CHECK_EQ((int) live_sports_from_keys("nascar, f1"), kLiveNascar | kLiveF1);
 
   // NASCAR after a bout and F1, before a golf round; it is drawn on F1's page

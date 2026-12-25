@@ -19,11 +19,14 @@ namespace espn {
 constexpr uint8_t kLiveF1 = 1;
 constexpr uint8_t kLiveGolf = 2;
 constexpr uint8_t kLiveUfc = 4;
+#if LEAGUE_NASCAR()
 constexpr uint8_t kLiveNascar = 8;
-constexpr uint8_t kLiveIndycar = 16;
-constexpr uint8_t kLiveSportsAll = kLiveF1 | kLiveGolf | kLiveUfc | (LEAGUE_NASCAR() ? kLiveNascar : 0) |
-                                   (LEAGUE_INDYCAR() ? kLiveIndycar : 0);
-constexpr size_t kLiveSportsText = LEAGUE_INDYCAR() ? 32 : LEAGUE_NASCAR() ? 24 : 16;
+constexpr uint8_t kLiveSportsAll = kLiveF1 | kLiveGolf | kLiveUfc | kLiveNascar;
+constexpr size_t kLiveSportsText = 24;
+#else
+constexpr uint8_t kLiveSportsAll = kLiveF1 | kLiveGolf | kLiveUfc;
+constexpr size_t kLiveSportsText = 16;
+#endif
 
 // "f1,ufc" to its bits. Unknown words and spaces are skipped, as live= skips
 // a league it doesn't know.
@@ -49,10 +52,6 @@ inline uint8_t live_sports_from_keys(const std::string &keys) {
     else if (key == "nascar")
       mask |= kLiveNascar;
 #endif
-#if LEAGUE_INDYCAR()
-    else if (key == "indycar")
-      mask |= kLiveIndycar;
-#endif
     start = comma + 1;
   }
   return mask;
@@ -61,22 +60,13 @@ inline uint8_t live_sports_from_keys(const std::string &keys) {
 // The bits as text, in the chips' order: "f1,golf,ufc".
 inline void live_sports_keys(uint8_t mask, char out[kLiveSportsText]) {
   out[0] = '\0';
-  const char *const keys[] = {"f1", "golf", "ufc",
 #if LEAGUE_NASCAR()
-                              "nascar",
+  const char *const keys[] = {"f1", "golf", "ufc", "nascar"};
+  const uint8_t bits[] = {kLiveF1, kLiveGolf, kLiveUfc, kLiveNascar};
+#else
+  const char *const keys[] = {"f1", "golf", "ufc"};
+  const uint8_t bits[] = {kLiveF1, kLiveGolf, kLiveUfc};
 #endif
-#if LEAGUE_INDYCAR()
-                              "indycar",
-#endif
-  };
-  const uint8_t bits[] = {kLiveF1, kLiveGolf, kLiveUfc,
-#if LEAGUE_NASCAR()
-                          kLiveNascar,
-#endif
-#if LEAGUE_INDYCAR()
-                          kLiveIndycar,
-#endif
-  };
   for (size_t i = 0; i < sizeof(bits); i++) {
     if (!(mask & bits[i]))
       continue;

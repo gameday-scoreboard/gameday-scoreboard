@@ -53,7 +53,7 @@ namespace espn {
 
 // A series whose feed has the running order alone gets a board of its own
 // (racing_board.h). With none switched on, every size below is as F1 needs it.
-#define RACING_BOARDS() (LEAGUE_NASCAR() || LEAGUE_INDYCAR())
+#define RACING_BOARDS() LEAGUE_NASCAR()
 inline constexpr bool kRacingBoards = RACING_BOARDS();
 
 // One copy in flash of a helper that every series calls. With F1 alone the
@@ -479,14 +479,13 @@ bool parse_f1_weekend(TInput &input, int64_t now, F1Weekend &out, const RacingSe
 // ---- A session's reads -----------------------------------------------------
 
 // Who built the car, in a series that says.
-enum class RaceMake : uint8_t { NONE, TOYOTA, CHEVROLET, FORD, HONDA };
+enum class RaceMake : uint8_t { NONE, TOYOTA, CHEVROLET, FORD };
 
 inline RaceMake race_make(const char *s) {
   return !strcmp(s, "Toyota") ? RaceMake::TOYOTA
          : !strcmp(s, "Chevrolet") ? RaceMake::CHEVROLET
          : !strcmp(s, "Ford") ? RaceMake::FORD
-         : !strcmp(s, "Honda") ? RaceMake::HONDA
-                               : RaceMake::NONE;
+                              : RaceMake::NONE;
 }
 
 struct F1Entry {

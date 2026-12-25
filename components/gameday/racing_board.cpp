@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
-// NASCAR and IndyCar on the F1 page (racing_board.h): the driver followed, the
-// points, whose turn it is and what the board says. Their races and rounds are
+// NASCAR on the F1 page (racing_board.h): the driver followed, the
+// points, whose turn it is and what the board says. Its races and rounds are
 // read by F1's own code (gameday.cpp), and sport_up.cpp puts the page up.
 #include "gameday.h"
 

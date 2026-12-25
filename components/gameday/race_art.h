@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // The shapes a racing series' own data comes in: its cars' colors
-// (nascar_paint.h), its car's pictures (nascar_car_art.h) and its tracks
-// (race_tracks.h). racing_board.h's table of series points at them.
+// (nascar_paint.h) and its car's pictures (nascar_car_art.h). racing_board.h's
+// table of series points at them.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
@@ -47,13 +47,6 @@ struct CarArt {
   uint8_t entries;
   const CarSprite *far, *near, *side64;  // the field's two lanes, and both on one module
   const CarSprite *hero, *hero64;        // one car across the panel, and on one module
-};
-
-struct RaceTrack {
-  const char *word;         // in the race's name on the board
-  const uint8_t (*pt)[2];   // the outline, as F1Outline's
-  uint8_t n;
-  bool road;                // a road or street course, not an oval
 };
 
 }  // namespace espn
