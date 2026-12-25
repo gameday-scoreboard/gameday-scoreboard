@@ -619,9 +619,14 @@ template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
 // (score_strip.h), appended to out with league set: live, final and later
 // today. A postponed or canceled game is left out. A game later today gets
 // its status from the main loop, which has the clock.
-// now: the clock, for pwhl_level_final.
+// now: the clock, for pwhl_level_final. Only a build with the PWHL takes it:
+// unused, it still made the others 1.3 KB bigger.
 template<typename TInput>
-bool parse_strip_day(TInput &input, uint8_t league, StripList &out, [[maybe_unused]] int64_t now = 0) {
+bool parse_strip_day(TInput &input, uint8_t league, StripList &out
+#if LEAGUE_PWHL()
+                     , int64_t now = 0
+#endif
+) {
   JsonDocument filter(detail::json_allocator());
   JsonObject ev = filter["events"].add<JsonObject>();
   ev["id"] = true;
@@ -1761,13 +1766,17 @@ inline uint8_t best_rank(JsonObjectConst comp) {
 // live game and a kickoff to watch. Finals and games to come carry their
 // round, and title_final gets the latest kickoff of a title game that is
 // final (tourney_title), left as it was when there is none. now is the clock,
-// for pwhl_level_final. False when the document does not parse or has no list
-// of games.
+// as in parse_strip_day. False when the document does not parse or has no
+// list of games.
 template<typename TInput, typename TOut>
 bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
                       FinalList *finals = nullptr, PendingList *pending = nullptr,
                       const std::vector<uint32_t> *watch = nullptr, int64_t *watch_kickoff = nullptr,
-                      uint8_t tourney = 0, int64_t *title_final = nullptr, [[maybe_unused]] int64_t now = 0) {
+                      uint8_t tourney = 0, int64_t *title_final = nullptr
+#if LEAGUE_PWHL()
+                      , int64_t now = 0
+#endif
+) {
   JsonDocument filter(detail::json_allocator());
   detail::fill_scan_filter(filter, finals != nullptr, pending != nullptr, tourney != 0);
   JsonDocument doc(detail::json_allocator());

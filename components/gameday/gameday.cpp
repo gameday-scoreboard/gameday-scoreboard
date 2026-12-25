@@ -5968,7 +5968,11 @@ bool GamedayComponent::fetch_live_games_(League league, ::espn::LiveList &out, i
   size_t pending_before = pending != nullptr ? pending->size() : 0;
   int64_t next = 0, watched = 0;
   bool ok = ::espn::parse_live_games(reader.source(), out, &next, finals, pending, watch, &watched, tourney,
-                                     &this->job_.tourney_title, (int64_t) this->time_->timestamp_now());
+                                     &this->job_.tourney_title
+#if LEAGUE_PWHL()
+                                     , (int64_t) this->time_->timestamp_now()
+#endif
+  );
   for (size_t i = before; i < out.size(); i++)
     out[i].league = (uint8_t) league;
   if (finals != nullptr)
@@ -12182,8 +12186,11 @@ void GamedayComponent::run_strip_job_() {
     return;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
   this->bound_read_(reader.pace());
-  j.strip_ok = ::espn::parse_strip_day(reader.source(), j.strip_league, j.strip_games,
-                                       (int64_t) this->time_->timestamp_now()) &&
+  j.strip_ok = ::espn::parse_strip_day(reader.source(), j.strip_league, j.strip_games
+#if LEAGUE_PWHL()
+                                       , (int64_t) this->time_->timestamp_now()
+#endif
+                                       ) &&
                !this->job_moot_;
   container->end();
   j.strip_bytes = (uint32_t) reader.total();
