@@ -116,7 +116,7 @@ The Clock page shows the time, and in most looks the date, in the panel's timezo
 - **Old scoreboard:** digits made of light bulbs on a green board. A bulb lights along the bottom each second, or round the edge on 128x128.
 - **Ballpark sky:** the time in the sky over a ballpark. The sun and moon cross it, and it turns to sunset and night with the time of day, by your town's sunrise and sunset when you've set a [town for the weather](/using/weather/#set-your-town), or 6:30 AM and 6:30 PM when you haven't. The panel reads those times with the town's forecast, even with the Weather card off.
 
-Every look fills the screen on each panel size. On 192x64 and 256x64, Nixie tubes and Flip cards show the seconds too. The looks follow **Brightness** and the night schedule like any other page. Your pick stays through restarts and is in the settings backup.
+Every look is laid out for each panel size. On 192x64 and 256x64, Digital, Wall clock and Night dial have some black at the sides. On 192x64 and 256x64, Nixie tubes and Flip cards show the seconds too. The looks follow **Brightness** and the night schedule like any other page. Your pick stays through restarts and is in the settings backup.
 
 Every time on the panel, on this page and everywhere else, is 12-hour. There's no 24-hour setting, whichever timezone you pick.
 

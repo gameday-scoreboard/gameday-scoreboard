@@ -7,6 +7,8 @@
 #include "clock_looks.h"
 
 #include <cstdio>
+#include <cstdlib>
+#include <string>
 #include <vector>
 
 using namespace espn;
@@ -580,6 +582,144 @@ static void test_digits() {
   psram_free(g.d);
 }
 
+// ---- Reading the time off the picture --------------------------------------
+
+// The figures of a common 5x7 dot font, to tell what a drawn one is without
+// asking the code that drew it. 1 isn't here: it is the narrow one.
+static const char *const kFigures[10] = {
+    ".###.#...##...##...##...##...#.###.", nullptr,
+    ".###.#...#....#...#...#...#...#####", ".###.#...#....#..##.....##...#.###.",
+    "...#...##..#.#.#..#.#####...#....#.", "######....####.....#....##...#.###.",
+    ".###.#....#....####.#...##...#.###.", "#####....#...#...#....#...#....#...",
+    ".###.#...##...#.###.#...##...#.###.", ".###.#...##...##...#.####....#.###.",
+};
+
+// What is written in a box of the picture, left to right, as "10:38". A
+// figure is a run of columns with ink in them, `wide` pixels across; one much
+// narrower is a 1, or the colon if its middle is empty.
+template<typename Ink>
+static std::string read_figures(const Screen &s, int x0, int y0, int x1, int y1, int wide, Ink ink) {
+  std::string out;
+  for (int x = x0; x <= x1; x++) {
+    int top = 999, end = -1, last = x - 1;
+    for (int c = x; c <= x1; c++) {
+      bool any = false;
+      for (int y = y0; y <= y1; y++)
+        if (ink(s.at(c, y))) {
+          any = true;
+          top = y < top ? y : top;
+          end = y > end ? y : end;
+        }
+      if (!any)
+        break;
+      last = c;
+    }
+    const int w = last - x + 1, h = end - top + 1;
+    if (w <= 0 || h < 5)  // nothing, or a star or a lamp
+      continue;
+    if (w * 5 < wide * 3) {
+      bool middle = false;
+      for (int c = x; c <= last; c++)
+        middle |= ink(s.at(c, top + h / 2));
+      out += middle ? '1' : ':';
+    } else {
+      // How much of each of 5x7 cells is ink, set against each figure's dots
+      // around its own average, so a thin 6 and a thick one read the same
+      float cell[35] = {}, mean = 0, best = -1e9f;
+      for (int y = 0; y < 7; y++)
+        for (int c = 0; c < 5; c++) {
+          int n = 0, of = 0;
+          for (int j = y * h / 7; j < (y + 1) * h / 7; j++)
+            for (int i = c * w / 5; i < (c + 1) * w / 5; i++, of++)
+              n += ink(s.at(x + i, top + j));
+          cell[y * 5 + c] = of > 0 ? (float) n / (float) of : 0;
+          mean += cell[y * 5 + c] / 35;
+        }
+      char is = '?';
+      for (int d = 0; d < 10; d++) {
+        if (kFigures[d] == nullptr)
+          continue;
+        float dots = 0, score = 0;
+        for (int i = 0; i < 35; i++)
+          dots += kFigures[d][i] == '#' ? 1.0f / 35 : 0;
+        for (int i = 0; i < 35; i++)
+          score += ((kFigures[d][i] == '#' ? 1 : 0) - dots) * (cell[i] - mean);
+        score /= sqrtf(dots * (1 - dots));
+        if (score > best) {
+          best = score;
+          is = (char) ('0' + d);
+        }
+      }
+      out += is;
+    }
+    x = last;
+  }
+  return out;
+}
+
+// Every minute of half a day, read off the looks whose figures are strokes,
+// and every day of the month off Wall clock's calendar. 128x64.
+static void test_reads() {
+  Screen s(128, 64, 0);
+  for (int m = 0; m < 720; m++) {
+    char want[8], flip[8];
+    snprintf(want, sizeof(want), "%d:%02d", (m / 60 + 11) % 12 + 1, m % 60);
+    snprintf(flip, sizeof(flip), "%d%02d", (m / 60 + 11) % 12 + 1, m % 60);  // two cards, no colon
+    const ClkNow t = when(m * 60 + 30, 900);
+    auto draw = [&](ClkLook look) {
+      s.k.fresh = true;
+      clk_draw(s.f, s.k, (uint8_t) look, t);
+    };
+    draw(ClkLook::NIXIE);
+    std::string got = read_figures(s, 0, 4, 127, 52, 15, [](uint16_t c) { return red(c) > 235 && green(c) > 130; });
+    CHECK(got == want, "nixie shows %s at %s", got.c_str(), want);
+    draw(ClkLook::FLIP);
+    got = read_figures(s, 0, 2, 127, 48, 24, [](uint16_t c) { return blue(c) > 150; });
+    CHECK(got == flip, "flip shows %s at %s", got.c_str(), want);
+    draw(ClkLook::NIGHT);
+    got = read_figures(s, 66, 6, 127, 34, 9, [](uint16_t c) { return green(c) > 170; });
+    CHECK(got == want, "night shows %s at %s", got.c_str(), want);
+    draw(ClkLook::SKY);
+    got = read_figures(s, 0, 0, 127, 38, 17, [](uint16_t c) { return c == 0xFFFF; });
+    CHECK(got == want, "sky shows %s at %s", got.c_str(), want);
+  }
+  for (int d = 1; d <= 31; d++) {
+    ClkNow t = when(hms(10, 10, 30), 900);
+    t.mday = d;
+    s.k.fresh = true;
+    clk_draw(s.f, s.k, (uint8_t) ClkLook::WALL, t);
+    const std::string got = read_figures(s, 76, 19, 115, 48, 15, [](uint16_t c) { return green(c) < 120; });
+    CHECK(got == std::to_string(d), "the calendar shows %s on the %d", got.c_str(), d);
+  }
+}
+
+// The sun goes from left to right by day and the moon by night, from 6% of the
+// width to 94%. With the sun up at 6:30 and down at 6:30, 8 AM is an eighth of
+// the way over and 5 PM seven eighths: columns 22 and 106 of 128. 11 PM is
+// three eighths of the night and 2 AM five eighths: 50 and 78, where neither
+// the digits nor the stadium's lights cover the whole moon.
+static void test_sun_path() {
+  Screen s(128, 64, 0);
+  static const struct {
+    int hour, x;
+    uint32_t rgb;
+  } kAt[] = {{8, 22, 0xFFF6C8}, {17, 106, 0xFFF6C8}, {23, 50, 0xE6E4D4}, {2, 78, 0xE6E4D4}};
+  for (const auto &z : kAt) {
+    s.k.fresh = true;
+    clk_draw(s.f, s.k, (uint8_t) ClkLook::SKY, when(hms(z.hour, 0, 0)));
+    const uint16_t c = clk_565(z.rgb);
+    int n = 0, sum = 0;
+    for (int y = 0; y < 46; y++)
+      for (int x = 0; x < 128; x++)
+        if (s.at(x, y) == c) {
+          n++;
+          sum += x;
+        }
+    CHECK(n >= 8 && abs(sum / (n > 0 ? n : 1) - z.x) <= 5, "at %d:00 the %s is %d pixels near column %d, not %d", z.hour,
+          z.rgb == 0xFFF6C8 ? "sun" : "moon", n, n > 0 ? sum / n : -1, z.x);
+  }
+}
+
 int main() {
   test_bounds();
   test_nothing_left();
@@ -600,6 +740,8 @@ int main() {
   test_nixie_empty();
   test_nixie_hour();
   test_digits();
+  test_reads();
+  test_sun_path();
   printf("clock looks: %d checks, %d failed\n", checked, failed);
   return failed == 0 ? 0 : 1;
 }
