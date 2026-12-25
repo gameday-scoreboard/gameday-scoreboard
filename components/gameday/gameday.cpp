@@ -3074,6 +3074,7 @@ void GamedayComponent::take_fav_read_(int index, GameSnapshot &g, bool team_read
   // one for the comparisons below instead of a 1.2 KB copy on the stack.
   std::swap(e.game, g);
   const GameSnapshot &old = g;
+  ::espn::read_try(old, e.game);
   const bool old_news = ::espn::fav_old_news(old, e.read_ms, now);
   if (old_news) {
     ESP_LOGI(TAG, "%s's game was last read %u min ago: no celebration or game events for what changed since",

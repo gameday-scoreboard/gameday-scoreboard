@@ -118,6 +118,11 @@ struct Basketball {
   // "Roman 9 reb"; "" under 3 of each. Arrays, not strings, as hockey's goal
   // is.
   char team_extra[24]{}, opp_extra[24]{};
+#if LEAGUE_GLEAGUE()
+  // Seconds played of a G League overtime, which has no clock
+  // (target_overtime, sport_basketball.cpp); -1 anywhere else.
+  int16_t ot_played{-1};
+#endif
 };
 
 // Hockey's extras. ESPN's period 5 is the shootout in an NHL regular-season
@@ -266,12 +271,59 @@ struct GameSnapshot {
   bool neutral_site{false};
   // ESPN's season type 2. The NFL's overtime is 10 minutes in it, 15 after it.
   bool regular_season{false};
+#if LEAGUE_UFL()
+  // The UFL's scoring (football_points), and its points after a touchdown
+  // (read_try): one is still to come, and this read brought three of them,
+  // which are no field goal.
+  bool ufl{false}, try_due{false}, three_try{false};
+#endif
   Baseball mlb;
   Soccer soc;
   Basketball nba;  // every basketball league
   Hockey nhl;
   std::string game_name;  // "Rose Bowl", "Super Bowl LX"; empty for most games
 };
+
+// The UFL's points as the same score's in the NFL. Its try after a touchdown
+// is worth 1 kicked, 2 from the 2-yard line or 3 from the 8, so a touchdown
+// is up to 9, and a field goal from 60 yards or more is worth 4 (its rules
+// page, 2026).
+#if LEAGUE_UFL()
+inline int football_points(const GameSnapshot &g, int points) {
+  return !g.ufl ? points : points == 4 ? 3 : points == 9 ? 8 : points;
+}
+// The most points one try is worth.
+inline int try_most(const GameSnapshot &g) { return g.ufl ? 3 : 2; }
+
+// Three points are a field goal or a try, and the score alone doesn't say.
+// They are the try when the touchdown came just before them, with the clock
+// still where it left it. Call it with each new read of a game and the one
+// before it.
+inline void read_try(const GameSnapshot &prev, GameSnapshot &cur) {
+  const bool same = cur.ufl && prev.valid && cur.valid && prev.event_id == cur.event_id &&
+                    prev.state == GameState::IN && prev.period == cur.period;
+  const int ours = cur.team_score - prev.team_score, theirs = cur.opp_score - prev.opp_score;
+  const bool still = same && prev.try_due && prev.display_clock == cur.display_clock;
+  cur.try_due = (same && (ours == 6 || theirs == 6)) || (still && ours == 0 && theirs == 0);
+  cur.three_try = still && (ours == 3 || theirs == 3);
+}
+
+// Its overtime has no clock: the sides take tries from the 5-yard line, three
+// each, worth 2 points apiece (football_from_event).
+inline bool football_shootout(const GameSnapshot &g) {
+  return g.ufl && g.state == GameState::IN && g.period > 4;
+}
+
+// ESPN can send its games without timeouts, and the board's dim marks would
+// say both sides have none left.
+inline bool timeouts_known(const GameSnapshot &g) { return !g.ufl || g.team_timeouts + g.opp_timeouts > 0; }
+#else
+constexpr int football_points(const GameSnapshot &, int points) { return points; }
+constexpr int try_most(const GameSnapshot &) { return 2; }
+inline void read_try(const GameSnapshot &, GameSnapshot &) {}
+constexpr bool football_shootout(const GameSnapshot &) { return false; }
+constexpr bool timeouts_known(const GameSnapshot &) { return true; }
+#endif
 
 // A soccer shootout that was played and has a winner decides the match,
 // whatever the score says. In the second leg of a two-legged cup tie ESPN's

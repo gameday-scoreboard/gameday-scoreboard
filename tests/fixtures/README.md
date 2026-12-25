@@ -223,6 +223,46 @@ NBA (preseason) and WNBA (semifinals), recorded 2026-10-07 from
 | `team_nba_ind.json` | `.../basketball/nba/teams/11` (next event is the game in progress) |
 | `team_wnba_ny.json` | `.../basketball/wnba/teams/9` (next event is the game in progress) |
 
+The G League, recorded 2026-12-24 from `.../basketball/nba-development/`, with
+no game live that day:
+
+| File | Source |
+| --- | --- |
+| `event_gleague_pre.json` | `scoreboard/401914719`, MCC @ NOB on 12/27, whose logo has an address of its own (`/guid/`) |
+| `event_gleague_ot_final.json` | `scoreboard/401914690` RCITY @ SAN, Final/OT 123-119 (12/12): tied at 115, so the first to 122 won; Rip City has no color |
+| `event_gleague_finals.json` | `scoreboard/401867657` GBO @ STO, "G League Finals - Game 2" (4/10/26), series 2-0 |
+| `day_gleague_20261213.json` | `scoreboard?dates=20261213`, seven finals, two "Final/OT" |
+| `team_gleague_val.json` | `teams/129713`, Valley, no color; its next game is 12/27 at MXC |
+| `schedule_gleague_gbo_2026_post.json` | `teams/9/schedule?season=2026&seasontype=3`: Greensboro's five playoff wins, "East 1st Round" to "G League Finals - Game 2" |
+| `summary_gleague_ot.json` | `summary?event=401914690`, its leaders and box score |
+
+The UFL, recorded 2026-12-24 from `.../football/ufl/`, between seasons: ESPN's
+2026 documents hold scores and no plays, drives or leaders, and no game under
+way has been recorded yet:
+
+| File | Source |
+| --- | --- |
+| `event_ufl_ot.json` | `scoreboard/401857550` DAL @ BHAM, 17-21 (5/9/26), Final/OT: tied at 17, two good tries to none |
+| `event_ufl_bowl.json` | `scoreboard/401857566` DC @ LOU, "United Bowl" (6/13/26), 20-27 on a neutral field |
+| `day_ufl_20260509.json` | `scoreboard?dates=20260509`, two finals |
+| `team_ufl_bham.json` | `teams/126073`, Birmingham, 4-6 with no next game |
+| `schedule_ufl_bham.json` | `teams/126073/schedule`, its ten 2026 games |
+| `summary_ufl_ot.json` | `summary?event=401857550`, with no leaders in it |
+
+Men's college volleyball, recorded 2026-12-24 from
+`.../volleyball/mens-college-volleyball/`, before its season: no match under
+way has been recorded yet:
+
+| File | Source |
+| --- | --- |
+| `event_mcvb_pre.json` | `scoreboard/401938179` RWC @ PSU, the season's first match (1/6/27); Roberts Wesleyan has no logo and no color |
+| `event_mcvb_final5.json` | `scoreboard/401833864` UCI @ LBSU, Final 3-2 (4/17/26) |
+| `event_mcvb_title.json` | `scoreboard/401870476` UCI vs HAW, "NC Men's Volleyball Tournament - Final", 1-3 (5/11/26) |
+| `day_mcvb_20260424.json` | `scoreboard?dates=20260424`, five finals and an event with nothing in it (`{}`) |
+| `team_mcvb_uci.json` | `teams/300`, UC Irvine; its next match is 1/7/27 against NJIT |
+| `schedule_mcvb_uci.json` | `teams/300/schedule`, 27 matches to come |
+| `schedule_mcvb_uci_2026.json` | `teams/300/schedule?season=2026`, 21-9 with four NCAA tournament matches, all season type 2 |
+
 Men's college basketball, recorded 2026-10-07 between seasons from
 `.../basketball/mens-college-basketball/scoreboard/<event id>`. ESPN serves a
 past game only in its final state, so there is no live college fixture:

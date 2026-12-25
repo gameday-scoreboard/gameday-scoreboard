@@ -78,6 +78,9 @@ MIN_TEAMS = {
     "MCHK": 60,
     "CBASE": 300,
     "CSOFT": 300,
+    "GLEAGUE": 31,
+    "UFL": 8,
+    "MCVB": 70,
     "LALIGA": 20,
     "BUNDESLIGA": 18,
     "SERIEA": 20,
@@ -150,6 +153,26 @@ def pro_teams(league, path):
     return teams
 
 
+# Four letters fit in a score's column. The G League's own codes for its two
+# longer ones of ESPN's, and one for Mercy. espn_parse_impl.h short_code() is
+# the same list.
+SHORT_CODES = {"RCITY": "RCR", "VALLEY": "VAL", "MERCY": "MRCY"}
+
+
+def standings_teams(league, path):
+    """The clubs in the league's standings, where ESPN's team list has more:
+    the G League's (34 in December 2026) keeps a team that closed in 2024
+    and two guest teams. The UFL's has the same eight in both, but writes
+    one of them "DC DEFENDERS" there."""
+    data = get(f"{STANDINGS_ROOT}/{path}/standings")
+    teams = []
+    for table in [data, *data.get("children", [])]:
+        for entry in table.get("standings", {}).get("entries", []):
+            t = entry["team"]
+            teams.append((league, int(t["id"]), t["abbreviation"], t["displayName"], 0))
+    return teams
+
+
 def college_basketball_teams(league, path):
     """ESPN's college basketball lists (men's and women's) hold only
     Division I teams but can miss a school that just finished moving up.
@@ -188,7 +211,7 @@ def college_volleyball_teams(league, path):
             for entry in table.get("standings", {}).get("entries", []):
                 t = entry["team"]
                 tid = int(t["id"])
-                found[tid] = (league, tid, t["abbreviation"], volleyball_name(t), 0)
+                found[tid] = (league, tid, t["abbreviation"], volleyball_name(league, t), 0)
     return list(found.values())
 
 
@@ -237,17 +260,37 @@ def check_hockey_scoreboards(path, found):
     print(f"MCHK: {len(met)} teams in four weeks of scoreboards, every one that met two D1 teams is listed")
 
 
-def volleyball_name(t):
+def mens_volleyball_teams(league, path):
+    """The top division's standings, plus the members they miss: a team from
+    ESPN's list whose schedule meets two or more different teams of that
+    division (four in December 2026). One such team on it is a guest."""
+    found = {row[1]: row for row in college_volleyball_teams(league, path)}
+    members = set(found)
+    for entry in get(f"{SITE_ROOT}/{path}/teams?limit=1000")["sports"][0]["leagues"][0]["teams"]:
+        t = entry["team"]
+        tid = int(t["id"])
+        if tid <= 0 or tid in members:
+            continue
+        met = {int(c["id"]) for ev in get(f"{SITE_ROOT}/{path}/teams/{tid}/schedule").get("events", [])
+               for c in ev["competitions"][0]["competitors"]}
+        if len(met & members) >= 2:
+            print(f"{league}: adding {t['displayName']} ({tid}), missing from the standings")
+            found[tid] = (league, tid, t["abbreviation"], volleyball_name(league, t), 0)
+    return list(found.values())
+
+
+def volleyball_name(league, t):
     """Volleyball's standings can leave a school without a mascot, filling
     the name with the school again ("Valparaiso VALPARAISO" in November
-    2026). ESPN uses one team id across college sports, so take the men's
-    basketball name for that id, or the school alone if there is none."""
+    2026) or with its full name in capitals ("King (TN) KING UNIVERSITY").
+    ESPN uses one team id across college sports, so take the men's basketball
+    name for that id, or the school alone if there is none."""
     location, name = t.get("location", ""), t.get("name", "")
-    if name and name.casefold() != location.casefold():
+    if name and name.casefold() != location.casefold() and not name.isupper():
         return t["displayName"]
     basketball = {tid: n for lg, tid, _a, n, _g in current_rows() if lg == "MCBB"}
     fixed = basketball.get(int(t["id"])) or location or t["displayName"]
-    print(f"WCVB: {t['displayName']} ({t['id']}) has no mascot, using {fixed}")
+    print(f"{league}: {t['displayName']} ({t['id']}) has no mascot, using {fixed}")
     return fixed
 
 
@@ -334,15 +377,20 @@ def main():
             fresh = college_basketball_teams(lg, paths[lg])
         elif lg == "WCVB":
             fresh = college_volleyball_teams(lg, paths[lg])
+        elif lg == "MCVB":
+            fresh = mens_volleyball_teams(lg, paths[lg])
         elif lg == "MCHK":
             fresh = college_hockey_teams(lg, paths[lg])
         elif lg in ("CBASE", "CSOFT"):
             fresh = college_diamond_teams(lg, paths[lg])
+        elif lg in ("GLEAGUE", "UFL"):
+            fresh = standings_teams(lg, paths[lg])
         else:
             fresh = pro_teams(lg, paths[lg])
         print(f"{lg}: {len(fresh)} teams")
         if len(fresh) < MIN_TEAMS.get(lg, 1):
             sys.exit(f"expected at least {MIN_TEAMS[lg]} {lg} teams; is it the off season?")
+        fresh = [(row[0], row[1], SHORT_CODES.get(row[2], row[2]), *row[3:]) for row in fresh]
         by_league[lg] = sorted(fresh, key=lambda r: r[3])
 
     lines = [

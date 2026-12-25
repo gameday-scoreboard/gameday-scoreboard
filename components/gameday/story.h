@@ -130,7 +130,15 @@ class Story {
       return;
     this->sig_ = sig;
     this->sig_ms_ = now_ms;
+#if LEAGUE_GLEAGUE()
+    // An overtime with no clock counts down from the usual 5:00 in here only:
+    // left_ stays -1, so no line says how long is left.
+    const bool untimed = g.nba.ot_played >= 0;
+    const int left = untimed ? std::max(0, 300 - g.nba.ot_played) : clock_left(g.display_clock);
+#else
+    constexpr bool untimed = false;
     const int left = clock_left(g.display_clock);
+#endif
     if (left < 0 || g.period < 1 || g.period > 99)
       return;
     const int t = g.team_score, o = g.opp_score;
@@ -168,7 +176,7 @@ class Story {
     this->box_(g, now_ms);
     this->hold_play_(g, now_ms);
     this->final_ = g.period >= g.nba.regulation;
-    this->left_ = this->final_ ? left : -1;
+    this->left_ = this->final_ && !untimed ? left : -1;
     this->rank_(g, now_ms);
   }
 
@@ -519,6 +527,13 @@ class Story {
     snprintf(out, sizeof(out), "%s, %s", a, b);
   }
 
+#if LEAGUE_GLEAGUE()
+  // left_ is -1 in a final period only when it has no clock.
+  bool untimed_() const { return this->final_ && this->left_ < 0; }
+#else
+  static constexpr bool untimed_() { return false; }
+#endif
+
   // What the score says of a drought with no shots to count: how the other
   // side did, or the last basket. Never a team's leader, which would read
   // against it.
@@ -531,9 +546,10 @@ class Story {
       snprintf(out, sizeof(out), "%s", this->last_what_[i]);
     else if (this->last_opp_[i] >= 0 && now == this->last_opp_[i])
       snprintf(out, sizeof(out), "Neither team has scored");
-    else if (this->last_period_[i] == this->period_)
-      snprintf(out, sizeof(out), "None since %d:%02d", this->last_secs_[i] / 60, this->last_secs_[i] % 60);
-    else if (this->last_period_[i] > this->reg_)
+    else if (this->last_period_[i] == this->period_) {
+      if (!this->untimed_())
+        snprintf(out, sizeof(out), "None since %d:%02d", this->last_secs_[i] / 60, this->last_secs_[i] % 60);
+    } else if (this->last_period_[i] > this->reg_)
       snprintf(out, sizeof(out), "None since overtime");
     else if (this->last_period_[i] > 0 && this->reg_ == 2)
       snprintf(out, sizeof(out), "None since the 1st half");

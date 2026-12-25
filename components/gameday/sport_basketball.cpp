@@ -23,6 +23,9 @@ namespace detail {
 
 void fill_basketball_filter(JsonObject ev) {
   ev["status"]["type"]["name"] = true;
+#if LEAGUE_GLEAGUE()
+  ev["uid"] = true;
+#endif
   JsonObject comp = ev["competitions"][0];
   comp["format"]["regulation"]["periods"] = true;
   JsonObject series = comp["series"].to<JsonObject>();
@@ -67,6 +70,37 @@ static Basketball::Box box_of(JsonObjectConst side) {
   return b;
 }
 
+#if LEAGUE_GLEAGUE()
+// The G League's overtime has no clock: the first side to the tied score plus
+// 7 wins (its rules page, "Target Score Overtime"). ESPN runs a clock down
+// from 99 minutes meanwhile ("1:36:29", or "96:29"), which says nothing to a
+// viewer: the board says "OT to 122" instead.
+static void target_overtime(GameSnapshot &s) {
+  int left = 0, part = 0;
+  for (char c : s.display_clock) {
+    if (isdigit((unsigned char) c)) {
+      part = std::min(part * 10 + c - '0', 9999);
+    } else if (c == ':') {
+      left = std::min((left + part) * 60, 99999);
+      part = 0;
+    } else {
+      break;
+    }
+  }
+  s.nba.ot_played = (int16_t) std::min(999, std::max(0, 99 * 60 - left - part));
+  s.display_clock.clear();
+  if (s.nba.phase != Phase::PLAY)
+    return;
+  int team = 0, opp = 0;
+  const int reg = s.nba.regulation;
+  for (int i = 0; i < reg && i < s.team_line_count && i < s.opp_line_count; i++) {
+    team += s.team_lines[i];
+    opp += s.opp_lines[i];
+  }
+  s.short_detail = team > 0 && team == opp ? "OT to " + std::to_string(team + 7) : "OT";
+}
+#endif
+
 void basketball_from_event(JsonObjectConst ev, GameSnapshot &s) {
   Basketball &b = s.nba;
   JsonObjectConst comp = ev["competitions"][0];
@@ -79,6 +113,12 @@ void basketball_from_event(JsonObjectConst ev, GameSnapshot &s) {
     b.phase = Phase::END_PERIOD;
   else if (name == "STATUS_HALFTIME")
     b.phase = Phase::HALFTIME;
+#if LEAGUE_GLEAGUE()
+  // The uid names ESPN's league: "s:40~l:69~e:401914691".
+  const char *uid = ev["uid"].as<const char *>();
+  if (s.state == GameState::IN && s.period > b.regulation && uid != nullptr && strstr(uid, "~l:69~") != nullptr)
+    target_overtime(s);
+#endif
   // A college game's misses come with the points the shot was worth.
   if (s.last_play.find("misses ") != std::string::npos || s.last_play.find("missed ") != std::string::npos)
     s.play_value = 0;
@@ -113,6 +153,7 @@ void basketball_from_event(JsonObjectConst ev, GameSnapshot &s) {
   if (str_or_empty(series["type"]) != "playoff")
     return;
   b.series = str_or_empty(series["summary"]);
+  short_code(b.series);  // "RCITY leads series 1-0"
   for (JsonObjectConst c : series["competitors"].as<JsonArrayConst>()) {
     uint32_t id = (uint32_t) atol(str_or_empty(c["id"]).c_str());
     if (c["wins"].isNull())

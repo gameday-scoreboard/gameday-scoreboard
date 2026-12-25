@@ -127,6 +127,13 @@ int main(int argc, char **argv) {
   JsonDocument want;
   DeserializationError err = deserializeJson(want, ss.str(), DeserializationOption::NestingLimit(40));
   CHECK_MSG(!err, "fixtures/filters.json: %s", err.c_str());
+#if LEAGUE_GLEAGUE()
+  // Read only while the G League is on, so not in the file: which of ESPN's leagues a game is in,
+  // and which part of the season a day's games are.
+  want["event basketball"]["uid"] = true;
+  for (const char *scan : {"scan", "scan finals", "scan pending"})
+    want[scan]["events"][0]["season"]["type"] = true;
+#endif
 #if LEAGUE_CBASE() || LEAGUE_CSOFT()
   // College baseball and softball, in no build an owner installs: which of
   // the two a game is, and the school's name for one sent with no letters.

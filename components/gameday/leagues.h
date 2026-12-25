@@ -97,6 +97,9 @@ inline constexpr LeagueInfo kLeagues[] = {
     LEAGUE_ROW(NFL, "nfl", "football/nfl", "NFL", "nfl", Sport::FOOTBALL, true, false, 30)
     LEAGUE_ROW(NCAA, "ncaa", "football/college-football", "NCAAF", "ncaa", Sport::FOOTBALL, true, true, 30,
                "college football")
+    // The UFL, spring pro football with scoring rules of its own (read_try,
+    // espn_parse.h). A team's season schedule is ~100 KB.
+    LEAGUE_ROW(UFL, "ufl", "football/ufl", "UFL", "ufl", Sport::FOOTBALL, true, false, 30)
     // A regular-season team schedule is ~2.7 MB, so no Up next list. Game 2
     // of a doubleheader can start half an hour after game 1: short linger.
     LEAGUE_ROW(MLB, "mlb", "baseball/mlb", "MLB", "mlb", Sport::BASEBALL, false, false, 10)
@@ -126,12 +129,20 @@ inline constexpr LeagueInfo kLeagues[] = {
     // runs to a few hundred KB, so no Up next list either.
     LEAGUE_ROW(WCBB, "wcbb", "basketball/womens-college-basketball", "NCAAW", "ncaa", Sport::BASKETBALL, false, true, 30,
                "women's college basketball")
+    // The NBA's G League, on the NBA's board. A team's season schedule is
+    // ~570 KB, so no Up next list.
+    LEAGUE_ROW(GLEAGUE, "gleague", "basketball/nba-development", "G League", "nba-development", Sport::BASKETBALL,
+               false, false, 30)
     // A team's season schedule is ~1.1 MB, so no Up next list
     LEAGUE_ROW(NHL, "nhl", "hockey/nhl", "NHL", "nhl", Sport::HOCKEY, false, false, 30)
     // Women's college volleyball. A team's season schedule is ~300 KB, the
     // size of football's.
     LEAGUE_ROW(WCVB, "wcvb", "volleyball/womens-college-volleyball", "NCAAVB", "ncaa", Sport::VOLLEYBALL, true, true, 30,
                "women's college volleyball")
+    // Men's college volleyball, on the same board. Its season runs January
+    // to May, and a team's schedule is up to ~280 KB.
+    LEAGUE_ROW(MCVB, "mcvb", "volleyball/mens-college-volleyball", "NCAAMVB", "ncaa", Sport::VOLLEYBALL, true, true, 30,
+               "men's college volleyball")
     // Men's college hockey, on the NHL's board with college rules (Hockey,
     // espn_parse.h). A team's season schedule is ~285 KB, the size of
     // football's.
