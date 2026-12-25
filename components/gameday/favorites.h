@@ -380,6 +380,12 @@ inline void read_other_side(const GameSnapshot &read, GameSnapshot &card) {
   card.opp_score = read.team_score;
   card.soc.team_shootout = read.soc.opp_shootout;
   card.soc.opp_shootout = read.soc.team_shootout;
+#if SOCCER_TWO_LEGS()
+  card.soc.leg = read.soc.leg;
+  card.soc.team_total = read.soc.opp_total;
+  card.soc.opp_total = read.soc.team_total;
+  card.soc.through = (int8_t) -read.soc.through;
+#endif
 }
 
 // The banner when another favorite scores: "KC TD, 21-17", the favorite's

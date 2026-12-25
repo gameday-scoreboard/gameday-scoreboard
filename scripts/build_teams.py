@@ -78,6 +78,13 @@ MIN_TEAMS = {
     "GLEAGUE": 31,
     "UFL": 8,
     "MCVB": 70,
+    "LALIGA": 20,
+    "BUNDESLIGA": 18,
+    "SERIEA": 20,
+    "LIGUE1": 18,
+    "LIGAMX": 18,
+    "EFLC": 24,
+    "WSL": 14,
 }
 
 
