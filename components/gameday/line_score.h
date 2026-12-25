@@ -12,12 +12,13 @@
 #include <vector>
 
 #include "espn_parse.h"
+#include "lacrosse.h"
 
 namespace espn {
 
-// Football and basketball halftime. Hockey's intermissions and soccer's half
-// time are left out: hockey's board already says which period ended, and
-// ESPN sends soccer no line score.
+// Football, basketball and lacrosse halftime. Hockey's intermissions and
+// soccer's half time are left out: hockey's board already says which period
+// ended, and ESPN sends soccer no line score.
 inline bool at_halftime(const GameSnapshot &g) {
   if (g.state != GameState::IN)
     return false;
@@ -25,6 +26,8 @@ inline bool at_halftime(const GameSnapshot &g) {
     return g.short_detail.find("Halftime") != std::string::npos;
   if (g.sport == Sport::BASKETBALL)
     return g.nba.phase == Phase::HALFTIME;
+  if (is_lacrosse(g.sport))
+    return g.short_detail.find("Halftime") != std::string::npos;
   return false;
 }
 
@@ -33,6 +36,10 @@ inline bool at_halftime(const GameSnapshot &g) {
 inline bool line_score_due(const GameSnapshot &g) {
   if (!g.valid || g.sport == Sport::SOCCER || g.team_line_count == 0 || g.opp_line_count == 0)
     return false;
+#if SPORT_LACROSSE()
+  if (g.sport == Sport::LACROSSE && lacrosse_quarters(g).n == 0)
+    return false;
+#endif
   return (g.state == GameState::POST && g.completed) || at_halftime(g);
 }
 

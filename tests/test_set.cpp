@@ -136,8 +136,8 @@ struct Settings {
   bool f1moments{true};
   std::string f1driver;
   int f1look{0};
-#if LEAGUE_NASCAR()
-  BoardDriver nascar;
+#if RACING_BOARDS()
+  BoardDriver racer[kBoards];  // in kBoardSeries' order
 #endif
   // The golf page (golf_settings.h): its scenes as bits.
   int golfscenes{kGolfAllScenes};
@@ -320,9 +320,9 @@ void load(Settings &s, JsonObjectConst o) {
     s.f1moments = o["f1moments"].as<bool>();
   if (o["f1driver"].is<const char *>())
     s.f1driver = o["f1driver"].as<const char *>();
-#if LEAGUE_NASCAR()
-  if (o["nascardriver"].is<const char *>())
-    board_driver_from(o["nascardriver"].as<const char *>(), s.nascar);
+#if RACING_BOARDS()
+  for (uint8_t i = 0; i < kBoards; i++)
+    board_driver_from(o[kBoardSeries[i]->driver] | "", s.racer[i]);
 #endif
   // A case starts with a key set by its own value; the state has only flkey_set.
   if (o["flkey"].is<const char *>())
@@ -708,7 +708,10 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::F1_DRIVER: s.f1driver = op.text; break;
     case SetKind::F1_LOOK: s.f1look = op.value; break;
 #if LEAGUE_NASCAR()
-    case SetKind::NASCAR_DRIVER: board_driver_from(op.text, s.nascar); break;
+    case SetKind::NASCAR_DRIVER: board_driver_from(op.text, s.racer[board_at(SportUp::NASCAR)]); break;
+#endif
+#if LEAGUE_INDYCAR()
+    case SetKind::INDYCAR_DRIVER: board_driver_from(op.text, s.racer[board_at(SportUp::INDYCAR)]); break;
 #endif
     case SetKind::GOLF_SCENES: s.golfscenes = op.mask; break;
     case SetKind::GOLF_MOMENTS: s.golfmoments = op.on; break;
@@ -929,11 +932,11 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["f1moments"] = s.f1moments;
   doc["f1driver"] = s.f1driver;
   doc["f1look"] = s.f1look;
-#if LEAGUE_NASCAR()
-  {
+#if RACING_BOARDS()
+  for (uint8_t i = 0; i < kBoards; i++) {
     char driver[40];
-    board_driver_text(s.nascar, driver, sizeof(driver));
-    doc["nascardriver"] = driver;
+    board_driver_text(s.racer[i], driver, sizeof(driver));
+    doc[kBoardSeries[i]->driver] = driver;
   }
 #endif
   {
@@ -961,8 +964,12 @@ void state_doc(const Settings &s, JsonDocument &doc) {
 // A case with "if" is for a build with that league on.
 bool case_on(JsonObjectConst c) {
   const std::string league = c["if"] | "";
-  SCHECK(league.empty() || league == "NASCAR", "%s: no such league as %s", c["name"] | "?", league.c_str());
-  return league != "NASCAR" || LEAGUE_NASCAR();
+  if (league == "NASCAR")
+    return LEAGUE_NASCAR();
+  if (league == "INDYCAR")
+    return LEAGUE_INDYCAR();
+  SCHECK(league.empty(), "%s: no such league as %s", c["name"] | "?", league.c_str());
+  return true;
 }
 
 // Read from the switches' own text, so a league that is on and has lost its
@@ -1682,7 +1689,7 @@ void test_playlists() {
   SCHECK(sport_rows(football | hoops) == (football | hoops), "two sports: a row each");
   SCHECK(sport_row_has(football | hoops, 1) && sport_row_has(football | hoops, 3) &&
              !sport_row_has(football | hoops, 2) && !sport_row_has(0xff, 0) && sport_row_has(0xff, 7) &&
-             !sport_row_has(0xff, 8),
+             !sport_row_has(0xff, kSportCount + 1),
          "rows by number");
   for (int s = 0; s < kSportCount; s++)
     SCHECK(std::string(kSportRowNames[s]).size() <= kListNameMax, "%s is longer than a playlist name", kSportRowNames[s]);

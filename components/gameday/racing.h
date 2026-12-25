@@ -53,7 +53,16 @@ namespace espn {
 
 // A series whose feed has the running order alone gets a board of its own
 // (racing_board.h). With none switched on, every size below is as F1 needs it.
-inline constexpr bool kRacingBoards = LEAGUE_NASCAR();
+#define RACING_BOARDS() (LEAGUE_NASCAR() || LEAGUE_INDYCAR())
+inline constexpr bool kRacingBoards = RACING_BOARDS();
+
+// One copy in flash of a helper that every series calls. With F1 alone the
+// compiler picks, as it always has.
+#if RACING_BOARDS()
+#define RACING_SHARED __attribute__((noinline))
+#else
+#define RACING_SHARED
+#endif
 
 // 22 on F1's 2026 grid; the 2026 Daytona 500 listed 45
 constexpr uint8_t kF1Cars = kRacingBoards ? 48 : 24;
@@ -157,7 +166,7 @@ struct F1Session {
   F1Kind kind{F1Kind::OTHER};
   F1State state{F1State::PRE};
   char abbr[8]{};  // ESPN's "FP1", "Qual", "Race", for the page: f1_session_word
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
   bool day_only{false};     // ESPN has the race's day but no time yet: start is midday on it
   uint16_t ended_min{0};    // minutes past start when the race was first seen over, 0 for not seen
   char name[kF1NameMax]{};  // "DAYTONA 500"
@@ -322,7 +331,7 @@ inline F1Kind f1_kind(const char *abbr, const char *text) {
   return F1Kind::OTHER;
 }
 
-inline F1State f1_state(const char *state) {
+RACING_SHARED inline F1State f1_state(const char *state) {
   if (state != nullptr && strcmp(state, "in") == 0)
     return F1State::IN;
   if (state != nullptr && strcmp(state, "post") == 0)
@@ -470,13 +479,14 @@ bool parse_f1_weekend(TInput &input, int64_t now, F1Weekend &out, const RacingSe
 // ---- A session's reads -----------------------------------------------------
 
 // Who built the car, in a series that says.
-enum class RaceMake : uint8_t { NONE, TOYOTA, CHEVROLET, FORD };
+enum class RaceMake : uint8_t { NONE, TOYOTA, CHEVROLET, FORD, HONDA };
 
 inline RaceMake race_make(const char *s) {
   return !strcmp(s, "Toyota") ? RaceMake::TOYOTA
          : !strcmp(s, "Chevrolet") ? RaceMake::CHEVROLET
          : !strcmp(s, "Ford") ? RaceMake::FORD
-                              : RaceMake::NONE;
+         : !strcmp(s, "Honda") ? RaceMake::HONDA
+                               : RaceMake::NONE;
 }
 
 struct F1Entry {
@@ -484,7 +494,7 @@ struct F1Entry {
   uint8_t order{0};  // ESPN's running order, 0 when it has none yet
   uint8_t grid{0};   // startOrder
   char num[4]{};     // the car's number
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
   RaceMake make{RaceMake::NONE};
 #endif
   uint32_t rgb{0xFFFFFF};
@@ -524,7 +534,7 @@ template<typename TInput> bool parse_f1_order(TInput &input, F1Order &out) {
     e.grid = (uint8_t) (grid > 0 && grid <= 99 ? grid : 0);
     snprintf(e.num, sizeof(e.num), "%s", x["vehicle"]["number"] | "");
     e.rgb = detail::f1_rgb(x["vehicle"]["teamColor"] | (const char *) nullptr);
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
     e.make = race_make(x["vehicle"]["manufacturer"] | "");
 #endif
     o.n++;
@@ -537,12 +547,12 @@ struct F1Status {
   uint16_t lap{0};
   F1Flag flag{F1Flag::NONE};
   F1State state{F1State::PRE};
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
   bool finished{true};  // false: "post", and not for a finish (board_finished)
 #endif
 };
 
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
 // Whether ESPN's name for a race it has as "post" is a finish: one that was
 // stopped, put off or canceled is "post" too.
 inline bool board_finished(const char *status) { return status[0] == '\0' || !strcmp(status, "STATUS_FINAL"); }
@@ -566,7 +576,7 @@ template<typename TInput> bool parse_f1_status(TInput &input, F1Status &out) {
   s.lap = (uint16_t) (lap > 0 && lap < 1000 ? lap : 0);
   s.flag = f1_flag(doc["flag"] | "");
   s.state = f1_state(doc["type"]["state"]);
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
   s.finished = board_finished(doc["type"]["name"] | "");
 #endif
   out = s;
@@ -639,7 +649,7 @@ struct F1Car {
   uint32_t rgb{0xFFFFFF};
   uint8_t order{0};
   uint8_t grid{0};
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
   RaceMake make{RaceMake::NONE};
 #endif
   // From the driver's statistics, when read
@@ -823,7 +833,7 @@ inline bool f1_apply_order(F1Race &r, const F1Order &o, const F1Weekend *w, uint
     c.order = e.order;
     c.grid = e.grid;
     c.rgb = e.rgb;
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
     c.make = e.make;
 #endif
     memcpy(c.num, e.num, sizeof(c.num));
@@ -1163,7 +1173,7 @@ inline bool f1_moment_on(const F1Director &d, const F1Race &r, bool moments, uin
 
 // Whether ESPN says what time a session starts.
 inline bool f1_timed(const F1Session &s) {
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
   if (s.day_only)
     return false;
 #endif
@@ -1173,7 +1183,7 @@ inline bool f1_timed(const F1Session &s) {
 // How long after its start a session's result stays up. A race seen to end
 // counts from then: one that rain stopped for hours ends late.
 inline int64_t f1_result_s(const F1Weekend &w, [[maybe_unused]] const F1Session &s) {
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
   if (s.ended_min != 0)
     return (int64_t) s.ended_min * 60 + kF1AfterS;
 #endif
@@ -1183,7 +1193,7 @@ inline int64_t f1_result_s(const F1Weekend &w, [[maybe_unused]] const F1Session 
 // The session the page follows now: one running, else the next to start
 // within kF1LeadS, else one that ended within kF1AfterS (its result). -1 for
 // none: the page shows when the next session is.
-inline int f1_active(const F1Weekend &w, int64_t now) {
+RACING_SHARED inline int f1_active(const F1Weekend &w, int64_t now) {
   if (!w.valid)
     return -1;
   for (uint8_t i = 0; i < w.ns; i++)
@@ -1205,7 +1215,7 @@ inline int f1_active(const F1Weekend &w, int64_t now) {
 }
 
 // The next session still to start in the weekend, -1 for none.
-inline int f1_next_session(const F1Weekend &w, int64_t now) {
+RACING_SHARED inline int f1_next_session(const F1Weekend &w, int64_t now) {
   int best = -1;
   for (uint8_t i = 0; i < w.ns; i++)
     if (w.s[i].state == F1State::PRE && w.s[i].start > now - kF1LeadS && (best < 0 || w.s[i].start < w.s[best].start))
@@ -1275,7 +1285,7 @@ inline uint32_t f1_week_wait(const F1Weekend &w, bool page_up, int64_t read_at, 
 // Whether session s is over and its result read: the weekend and the
 // session's own status both say "post", and a round that could ask for the
 // drivers' statistics has read it; any round, for a series with none to ask for.
-inline bool f1_over(const F1Weekend &w, int s, const F1Race &r, uint32_t round_ok_ms) {
+RACING_SHARED inline bool f1_over(const F1Weekend &w, int s, const F1Race &r, uint32_t round_ok_ms) {
   return s >= 0 && s < w.ns && w.s[s].state == F1State::POST && r.comp == w.s[s].comp &&
          r.state == F1State::POST && (r.picked || !w.series->gaps) && round_ok_ms != 0;
 }

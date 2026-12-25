@@ -61,9 +61,10 @@ constexpr int kSettingsSchema = 1;
 // The largest import the panel reads. A typical document is about 1 KB; one
 // with every favorite in all 16 playlists is about 6 KB, four full effect
 // playlists add about 3 KB, and 16 followed golfers with names at their cap
-// add about 1.5 KB (test_settings.cpp checks the fullest export fits). The
-// buffer is PSRAM, held only during an import.
-constexpr size_t kSettingsMaxBytes = 16384;
+// add about 1.5 KB. Each playlist can name every league, so a league switched
+// on adds up to about 200 bytes. test_settings.cpp checks the fullest export
+// fits. The buffer is PSRAM, held only during an import.
+constexpr size_t kSettingsMaxBytes = 20480;
 
 enum class SettingType : uint8_t { NONE, BOOL, INT, TEXT, LIST, PLAYLISTS, CARDS, FX_PLAYLISTS };
 
@@ -84,6 +85,9 @@ inline SettingType setting_type(const char *k) {
                                       "f1scenes", "f1driver", "golfscenes", "leaderboards", "big", "ufccards", "ufcfighters",
 #if LEAGUE_NASCAR()
                                       "nascardriver",
+#endif
+#if LEAGUE_INDYCAR()
+                                      "indycardriver",
 #endif
                                      };
   static const char *const kList[] = {"favs", "live"};
@@ -161,6 +165,9 @@ inline void settings_from_state(JsonObjectConst s, LeagueMask live_mask, int bri
                                       "fxlists",  "big",      "serpentine",
 #if LEAGUE_NASCAR()
                                       "nascardriver",
+#endif
+#if LEAGUE_INDYCAR()
+                                      "indycardriver",
 #endif
                                      };
   for (const char *k : kKeys) {

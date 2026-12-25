@@ -374,6 +374,25 @@ static void test_more_than_it_keeps() {
   }
 }
 
+#if LEAGUE_UFL()
+static void test_ufl_try() {
+  Sunday s;
+  s.run(2);
+  s.feed->find(102)->c.league = (uint8_t) League::UFL;
+  const auto read = [&s](int away, const char *clock) {
+    Spot x = Sunday::spot(s.at(102));
+    x.side[0].score = (int16_t) away;
+    snprintf(x.clock, sizeof(x.clock), "%s", clock);
+    s.feed->read_ok(102, x, s.now += 10000);
+    return std::string(s.feed->find(102)->spot.word);
+  };
+  read(0, "7:05");
+  CHECK(read(6, "7:05") == "TOUCHDOWN" && read(9, "7:05") == "3-POINT");
+  CHECK(read(13, "2:00") == "FIELD GOAL" && read(16, "1:00") == "FIELD GOAL");  // the first from 60 yards
+  CHECK(read(25, "0:40") == "TOUCHDOWN" && read(28, "0:10") == "FIELD GOAL");
+}
+#endif
+
 int main() {
   test_goes_up();
   test_one_game_is_the_boards();
@@ -386,6 +405,9 @@ int main() {
   test_afternoon();
   test_list();
   test_more_than_it_keeps();
+#if LEAGUE_UFL()
+  test_ufl_try();
+#endif
   printf("games feed: %d checks, %d failures (%u B in PSRAM)\n", checks, failures, (unsigned) sizeof(GamesFeed));
   return failures ? 1 : 0;
 }

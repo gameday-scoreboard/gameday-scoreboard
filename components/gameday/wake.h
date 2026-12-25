@@ -15,6 +15,7 @@
 #include <string>
 
 #include "clock_look.h"
+#include "league_switches.h"
 #include "night.h"
 #include "showing.h"
 
@@ -178,7 +179,7 @@ inline bool owner_live_wake(const OwnerGames &o) {
 
 // The races, golf rounds and bouts the Scoreboard puts up by itself, a bit
 // each (live_sports.h), as sport_up.cpp fills them in twice a second.
-constexpr uint8_t kSportBits = 4;
+constexpr uint8_t kSportBits = LEAGUE_INDYCAR() ? 5 : 4;
 struct SportsOn {
   bool look{false};  // sports are looked for now: never on a picked page, nor dark with Wake off or for the night
   uint8_t on{0};     // on now, so After the game waits for it
