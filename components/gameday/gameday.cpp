@@ -7588,6 +7588,14 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   }
   f.team_color = ::espn::parse_color(g.team_color);
   f.opponent_color = ::espn::parse_color(g.opp_color);
+#if SPORT_LACROSSE()
+  // The names in the box score's colors: some colleges are a pure dark blue,
+  // still dim after the page's own lift.
+  if (g.sport == ::espn::Sport::LACROSSE) {
+    f.team_color = ::espn::row_name_rgb(f.team_color);
+    f.opponent_color = ::espn::row_name_rgb(f.opponent_color);
+  }
+#endif
   // ESPN has no logo for some small schools (a Division III team on a
   // Division I schedule): that side shows its abbreviation badge, the way
   // the app does.
