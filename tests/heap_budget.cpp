@@ -425,7 +425,7 @@ int main() {
   }
 #if LEAGUE_NASCAR()
   // The same page's NASCAR reads (racing_board.h; fixtures/nascar/README.md):
-  // three races with their entries, a round's order of 45 cars, the points.
+  // four races with their entries, a round's order of 45 cars, the points.
   {
     std::string json = slurp("fixtures/nascar/races_daytona_2026.json");
     measure("nascar_races", [&] {

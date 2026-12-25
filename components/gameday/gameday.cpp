@@ -9780,8 +9780,10 @@ void GamedayComponent::run_f1_job_() {
           one(url, &conn, [&j](::espn::ByteSource &s) { return ::espn::parse_f1_status_from(s, j.f1_status); });
   }
 #if LEAGUE_NASCAR()
-  if (!series.gaps)
+  if (!series.gaps) {
     ::espn::board_drop_unplaced(j.f1_order);
+    ::espn::board_stopped(j.f1_status);
+  }
 #endif
   for (uint8_t i = 0; i < j.f1_nids && j.f1_order_ok && !stop && !this->job_moot_; i++) {
     ::espn::f1_url(url, sizeof(url), 2, j.f1_event, j.f1_comp, j.f1_ids[i], series);
@@ -9888,6 +9890,10 @@ void GamedayComponent::apply_f1_job_() {
   const uint32_t now = millis() == 0 ? 1 : millis();
   // The weekend read and the rounds each keep their own failures and wait
   const bool week = j.need_f1 == 1;
+#if LEAGUE_NASCAR()
+  if (week && !d.week.series->gaps && ::espn::board_lost_races(d.week, j.f1_week, j.f1_now))
+    j.f1_week_ok = false;
+#endif
   F1Data::Fail &f = week ? d.week_fail : d.fail;
   const uint8_t stats = ::espn::f1_stat_count(j.f1_stat_ok, j.f1_nids);
   const uint8_t streak = f.b.streak;
