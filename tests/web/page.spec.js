@@ -558,7 +558,8 @@ test("the team search ignores periods, accents, apostrophes and hyphens", async 
   }
   // Only the teams meant: every St. Louis team and no other.
   await page.locator("#q").fill("st louis");
-  await expect(names).toHaveText(["St. Louis Cardinals", "St. Louis CITY SC", "St. Louis Blues"]);
+  const battlehawks = (await gameLeagues(request)).some((l) => l.key === "ufl") ? ["St. Louis Battlehawks"] : [];
+  await expect(names).toHaveText([...battlehawks, "St. Louis Cardinals", "St. Louis CITY SC", "St. Louis Blues"]);
   await page.locator("#q").fill("st zzzz");
   await expect(page.locator("#tiles .none")).toHaveText("No team matches");
   // The filter over today's games reads names the same way.
@@ -1390,17 +1391,21 @@ test("the Remote card sets each button: a favorite, a sport, a playlist, all, Li
   await expect(b1.locator("optgroup")).toHaveCount(8);
   expect(await b1.locator("optgroup").evaluateAll((gs) => gs.map((g) => g.label))).toEqual(
     ["Your playlists", "Football", "Basketball", "Baseball", "Hockey", "Soccer", "Volleyball", "Showing"]);
-  await expect(b1.locator("optgroup[label=Football] option")).toHaveText(["All NFL live games", "All college football live games",
-    "My football teams", "Dallas Cowboys", "Texas Longhorns", "Another NFL team...", "Another college football team..."]);
+  // A sport's rows with the leagues this build has, those in had among them, and the favorites' rows between.
+  const all = await gameLeagues(request);
+  const sportRows = (sport, had, favs = []) => {
+    const names = all.filter((l) => l.sport === sport)
+      .map((l) => (/^[A-Z][a-z]/.test(l.name) ? l.name[0].toLowerCase() + l.name.slice(1) : l.name));
+    expect(names).toEqual(expect.arrayContaining(had));
+    return [...names.map((n) => `All ${n} live games`), ...favs, ...names.map((n) => `Another ${n} team...`)];
+  };
+  await expect(b1.locator("optgroup[label=Football] option")).toHaveText(
+    sportRows("football", ["NFL", "college football"], ["My football teams", "Dallas Cowboys", "Texas Longhorns"]));
   // One basketball favorite: no row of its own.
-  await expect(b1.locator("optgroup[label=Basketball] option")).toHaveText(["All NBA live games", "All WNBA live games",
-    "All men's college basketball live games", "All women's college basketball live games", "Dallas Mavericks",
-    "Another NBA team...", "Another WNBA team...", "Another men's college basketball team...",
-    "Another women's college basketball team..."]);
-  await expect(b1.locator("optgroup[label=Hockey] option")).toHaveText(["All NHL live games", "All men's college hockey live games",
-    "Another NHL team...", "Another men's college hockey team..."]);
-  await expect(b1.locator("optgroup[label=Volleyball] option")).toHaveText(["All women's college volleyball live games",
-    "Another women's college volleyball team..."]);
+  await expect(b1.locator("optgroup[label=Basketball] option")).toHaveText(
+    sportRows("basketball", ["NBA", "WNBA", "men's college basketball", "women's college basketball"], ["Dallas Mavericks"]));
+  await expect(b1.locator("optgroup[label=Hockey] option")).toHaveText(sportRows("hockey", ["NHL", "men's college hockey"]));
+  await expect(b1.locator("optgroup[label=Volleyball] option")).toHaveText(sportRows("volleyball", ["women's college volleyball"]));
   await expect(b1.locator("optgroup[label=Showing] option")).toHaveText(["Scoreboard", "Clock", "Smart board", "Effects"]);
   await expect(b1.locator(":scope > option")).toHaveText(["Its own favorite", "All favorites", "Live games", "Nothing"]);
   await expect(b1).toHaveValue("fav");
@@ -8695,10 +8700,13 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
   await expect(wizTitle(page)).toHaveText("What you watch");
   await expect(page.locator("#wizStep")).toHaveText("Make it yours · 2 of 7");
   await page.getByRole("radio", { name: "College" }).click();
-  await expectSet(request, { live: "ncaa,mcbb,wcbb,wcvb,mchk" });
+  const colleges = (await gameLeagues(request)).filter((l) => l.college);
+  const college = colleges.map((l) => l.key);
+  expect(college).toEqual(expect.arrayContaining(["ncaa", "mcbb", "wcbb", "wcvb", "mchk"]));
+  await expectSet(request, { live: college.join(",") });
   await page.locator(".wizlg .xbtn", { hasText: "Volleyball" }).click();
   await page.locator('.wizlg .chip[data-lg="wcvb"]').click();
-  await expectSet(request, { live: "ncaa,mcbb,wcbb,mchk" });
+  await expectSet(request, { live: college.filter((k) => k !== "wcvb").join(",") });
   await expect(page.locator('.wizlg .chip[data-lg="wcvb"]')).toHaveAttribute("aria-pressed", "false");
 
   // Where's home, skipped: nothing sent.
@@ -8744,8 +8752,10 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
 
   await page.locator("#wizNext").click();
   await expect(wizTitle(page)).toHaveText("You're all set");
+  const said = colleges.filter((l) => l.key !== "wcvb").map((l) => l.name[0].toLowerCase() + l.name.slice(1));
+  expect(said).toEqual(expect.arrayContaining(["college football", "men's college basketball", "women's college basketball", "men's college hockey"]));
   await expect(page.locator("#wizSays")).toHaveText(
-    "Showing live college football, men's college basketball, women's college basketball and men's college hockey games. Dark from 10 PM to 7 AM.");
+    `Showing live ${said.slice(0, -1).join(", ")} and ${said.at(-1)} games. Dark from 10 PM to 7 AM.`);
   await expect(page.locator("#wizWeekBox")).toBeHidden();
   await expect(page.locator("#wizMore")).toHaveCount(0);
   const st = await deviceState(request);
@@ -8941,10 +8951,16 @@ test("Where's home offers the city's pro teams in one tap, in-season leagues fir
   await page.locator("#wizFind").click();
   // The mock's geocoder puts any town at Coppell's point, in Texas.
   await expect(page.locator(".wizpro .sub")).toHaveText("Home teams, " + COPPELL.metro);
-  const pro = page.locator(".wizpro .wizlogo");
-  expect((await pro.evaluateAll((bs) => bs.map((b) => b.dataset.key))).sort()).toEqual(COPPELL.teams.slice().sort());
-  await expect(page.locator('.wizpro .wizlogo[aria-pressed="true"]')).toHaveCount(6);
-  await expect(page.locator("#wizAddAll")).toHaveText("Add all 6");
+  const pro = await page.locator(".wizpro .wizlogo").evaluateAll((bs) => bs.map((b) => b.dataset.key));
+  // A build with a league home_cases.json doesn't name offers its teams too: unticked here, one at a time.
+  const more = pro.filter((k) => !COPPELL.teams.some((c) => c.split(":")[0] === k.split(":")[0]));
+  expect(pro.filter((k) => !more.includes(k)).sort()).toEqual(COPPELL.teams.slice().sort());
+  await expect(page.locator('.wizpro .wizlogo[aria-pressed="true"]')).toHaveCount(6 + more.length);
+  await expect(page.locator("#wizAddAll")).toHaveText("Add all " + (6 + more.length));
+  for (const [i, k] of more.entries()) {
+    await page.locator(`.wizpro .wizlogo[data-key="${k}"]`).click();
+    await expect(page.locator("#wizAddAll")).toHaveText("Add all " + (5 + more.length - i));
+  }
   // The panel's Where's home says the same number as the button.
   await expectSet(request, { hometeams: "6" });
   // Untick one first.
@@ -8958,7 +8974,7 @@ test("Where's home offers the city's pro teams in one tap, in-season leagues fir
   await expect(page.locator("#wizAddAll")).toBeDisabled();
   await expect(page.locator('.wizpro .wizlogo[data-key="nfl:6"]')).toBeDisabled();
   // Added, the button offers none: the panel keeps its count (it shows the team row now).
-  expect((await sets(request)).filter((q) => "hometeams" in q).map((q) => q.hometeams)).toEqual(["6", "5"]);
+  expect((await sets(request)).filter((q) => "hometeams" in q).map((q) => q.hometeams).slice(-2)).toEqual(["6", "5"]);
 
   // Texas's colleges: the football schools, then More for the rest.
   const col = page.locator(".wizcol .wizlogo");
