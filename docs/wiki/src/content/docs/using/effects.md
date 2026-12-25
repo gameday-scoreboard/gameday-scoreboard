@@ -41,6 +41,7 @@ The panel can play an effect by itself whenever no game of yours is on, and go b
 From then on, once your game's final has been up a while (30 minutes, 10 for baseball), the panel switches **Showing** to **Effects** and plays that effect. It does the same whenever no game of your team or your favorites is on and the next one isn't close, so a panel with no game coming up for months plays it instead of the off-season clock and "No upcoming game". It goes back to the scoreboard by itself:
 
 - at the **Turns on** time before your next game starts (it shows above **After the game**, 15 minutes to start), or when a game of yours goes live, and stays there through the game and its final.
+- while [F1](/using/f1/), [Golf](/using/golf/#the-golf-page) or [UFC](/using/ufc/) comes up by itself for a race, a round or a bout. The effect comes back after it.
 - when you pick a team, a mode or your favorites, press a [remote](/using/remote/) button that follows something or picks a page, or pick another page under **Showing**. The panel stays on what you picked, and the effect comes back after your next game's final.
 
 While it's between games, the effect steps aside for a few seconds, then comes back, for the cards you turned on under **Between games** that keep their turns: your own [countdown](/using/countdowns/), the [weather](/using/weather/) and the [message card](/using/messages/). A message card on **Whenever no game is on** keeps the board, so the effect doesn't come up. The countdown to your next game waits until the scoreboard is back.

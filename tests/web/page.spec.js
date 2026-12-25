@@ -2702,10 +2702,12 @@ test("Live games bar says when nothing is live and the panel shows your first fa
   await reset(request, { mode: 5, favs: [{}, {}, {}, {}], recap: true, game: { s: "POST", l: "mlb" } });
   await page.reload();
   await expect(name).toHaveText("Nothing live right now. Showing recent finals.");
-  // No favorites and no leagues picked: every league, as a new panel reads.
+  // No favorites and no leagues picked: the leagues a new panel reads, which can be fewer than the build has.
   await expect(page.locator("#liveLg")).toHaveText(await noTeamText(request));
   await expect(page.locator("#liveChips")).toBeHidden();
-  await expect(page.locator("#liveMore .chip.on")).toHaveCount((await gameLeagues(request)).length);
+  const read = (await deviceState(request)).live;
+  await expect(page.locator("#liveMore .chip.on")).toHaveCount(read.length);
+  expect((await page.locator("#liveMore .chip.on").evaluateAll((cs) => cs.map((c) => c.dataset.lg))).sort()).toEqual([...read].sort());
   // The first tap there picks that one league, not the other eleven.
   await tapLive(page, "nba");
   await expectSet(request, { live: "nba" });
@@ -4561,6 +4563,62 @@ test("a warm panel or one whose power dipped says so, with nothing to press", as
   await expect(page.locator("#hFault")).toHaveText("Crash, 1 d 1 h ago");
   await expect(page.locator("#hPowerRow")).toBeHidden();
   await expect(page.locator("#guard")).toBeHidden();
+});
+
+test("a panel that couldn't verify a server says which, and what it did", async ({ page, request }) => {
+  await reset(request, { unverified: undefined });
+  await page.goto("/");
+  await expect(page.locator("#hTemp")).toHaveText("47 C");
+  await expect(page.locator("#trust")).toBeHidden();
+
+  await reset(request, { unverified: ["scores", "logos", "forecast"] });
+  await page.reload();
+  await expect(page.locator("#trustName")).toHaveText("Couldn't verify where the scores, logos and forecast come from");
+  await expect(page.locator("#trustText")).toHaveText("They still show, but the panel can't be sure they're real.");
+  await expect(page.locator("#trust a")).toHaveAttribute("href", /troubleshooting\/#the-device-page-says-it-couldnt-verify-a-server$/);
+
+  await reset(request, { unverified: ["forecast"] });
+  await page.reload();
+  await expect(page.locator("#trustName")).toHaveText("Couldn't verify where the forecast comes from");
+
+  await reset(request, { unverified: ["scores", "updates"], update_check: "failed" });
+  await page.reload();
+  await expect(page.locator("#trustName")).toHaveText("Couldn't verify where the scores come from");
+  await expect(page.locator("#trustText")).toContainText("It won't install an update from a server it can't verify.");
+
+  await reset(request, { unverified: ["updates"], update_check: "failed" });
+  await page.reload();
+  await expect(page.locator("#trustName")).toHaveText("Couldn't verify the update server");
+  await expect(page.locator("#trustText")).toHaveText("It won't install an update from a server it can't verify.");
+});
+
+test("Check for updates says so when the panel couldn't verify the update server", async ({ page, request }) => {
+  const fw = { id: "update/Firmware", domain: "update", name: "Firmware", state: "NO UPDATE", summary: "", release_url: "",
+    value: "2026.10.0", current_version: "2026.10.0" };
+  await reset(request, { unverified: undefined });
+  await page.route("**/update/Firmware*", (route) => route.fulfill({ json: fw }));
+  await page.goto("/");
+  await tab(page, "device");
+  await expect(page.locator("#fwText")).toHaveText("You're up to date, v2026.10.0");
+  await reset(request, { update_check: "failed", unverified: ["updates"] });
+  await page.locator("#actions button").click();
+  await expect(page.locator("#toast")).toHaveText("Couldn't verify the update server, so nothing was installed.", { timeout: 10000 });
+  await expect(page.locator("#fwSub")).toContainText("Couldn't verify the update server, so nothing was installed.");
+});
+
+test("the firmware box says a check nobody tapped couldn't verify the update server", async ({ page, request }) => {
+  const fw = { id: "update/Firmware", domain: "update", name: "Firmware", state: "NO UPDATE", summary: "", release_url: "",
+    value: "2026.10.0", current_version: "2026.10.0" };
+  // The panel's own checks leave update_check out, refused or not.
+  await reset(request, { unverified: ["updates"], update_check: undefined });
+  let state = "NO UPDATE";
+  await page.route("**/update/Firmware*", (route) => route.fulfill({ json: { ...fw, state } }));
+  for (state of ["NO UPDATE", ""]) {
+    await page.goto("/");
+    await tab(page, "device");
+    await expect(page.locator("#fwSub")).toContainText("Couldn't verify the update server, so nothing was installed.");
+    await expect(page.locator("#fwText")).toHaveText("Firmware v2026.10.0");
+  }
 });
 
 // The Device tab's saved network card, open, after a reset (wifi as in reset).
