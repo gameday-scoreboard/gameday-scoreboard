@@ -56,6 +56,8 @@ TEST_PROGRAMS += build/test_weather_station
 TEST_PROGRAMS += build/test_many_leagues
 # The fields each read keeps (the fill_*_filter functions).
 TEST_PROGRAMS += build/test_filters
+# The soccer leagues past MLS, the Premier League and the NWSL.
+TEST_PROGRAMS += build/test_soccer_leagues
 
 # The tests run one at a time, after every program is built, even under
 # `make -j`. `make programs` builds them without running anything.
@@ -80,6 +82,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_celeb_hockey
 	./build/test_celeb_baseball
 	./build/test_celeb_soccer
+	./build/test_soccer_leagues
 	./build/test_volleyball
 	./build/test_college_hockey
 	./build/test_smart_board
@@ -236,6 +239,12 @@ build/test_volleyball: test_volleyball.cpp $(PARSER_OBJS) $(wildcard ../componen
 build/test_college_hockey: test_college_hockey.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_college_hockey.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The soccer leagues past MLS, the Premier League and the NWSL, on recorded
+# ESPN documents, and two-leg ties.
+build/test_soccer_leagues: test_soccer_leagues.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_soccer_leagues.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # Not part of `all`: renders every celebration to raw RGB565 frames for
 # render_celebrations.py, which turns them into GIFs. `make celebrate-gifs`.
