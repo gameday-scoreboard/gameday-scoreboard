@@ -209,10 +209,10 @@ jobs:
           path: firmware/.esphome/external_components
           key: esphome-components-${{ env.ESPHOME_VERSION }}-${{ hashFiles('firmware/**/*.yaml') }}
           restore-keys: esphome-components-${{ env.ESPHOME_VERSION }}-
-      # A build after dev's first of the day compiles only what changed. What
-      # panels install is compiled from nothing: the action skips itself on
-      # main, beta and release tags.
-      - name: Compiled files from dev's last build
+      # Compiles only what changed since a recent build of dev. What panels
+      # install is compiled from nothing: the action does nothing on main,
+      # beta and release tags.
+      - name: Compiled files from dev
         if: needs.changes.outputs.firmware == 'true'
         uses: ./.github/actions/compile-cache
         with:
@@ -818,7 +818,7 @@ jobs:
           path: firmware/.esphome/external_components
           key: esphome-components-${{ env.ESPHOME_VERSION }}-${{ hashFiles('firmware/**/*.yaml') }}
           restore-keys: esphome-components-${{ env.ESPHOME_VERSION }}-
-      - name: Compiled files from dev's last build
+      - name: Compiled files from dev
         uses: ./.github/actions/compile-cache
         with:
           variant: waveshare
