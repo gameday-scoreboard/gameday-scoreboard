@@ -338,19 +338,17 @@ void GamedayComponent::team_play_(uint32_t now) {
 // From emit_(): celeb is what this read plays here. The others hear of a big
 // score of either side: every one of them celebrates a team followed here,
 // and the other side's is for a panel that follows it. One this panel heard
-// of first was celebrated already and isn't again.
+// of first was celebrated already and isn't again. This runs for redraws too:
+// only the first draw of a score tells the others (TeamScores::news).
 void GamedayComponent::team_score_(::espn::CelebPlan &celeb) {
   TeamRun *t = this->team_.run;
-  if (this->team_.mode == ::espn::TeamUp::OFF || t == nullptr || t->sock == nullptr || this->demo_playing_() ||
-      this->standby_)
+  if (this->team_.mode == ::espn::TeamUp::OFF || t == nullptr || this->demo_playing_())
     return;
   const GameSnapshot &g = this->game_;
   // What it is for either side, on Full with no big plays, whatever this
   // panel's own settings.
   const ::espn::CelebPlan p = ::espn::decide_celebration(
       this->prev_, g, ::espn::decide_splash(this->prev_, g, true, true), ::espn::CelebLevel::FULL, true, true, false);
-  if (!::espn::team_celeb_kind(p.kind))
-    return;
   const bool left = p.kind == ::espn::CelebKind::WIN ? ::espn::celeb_team_won(g) : g.team_score > this->prev_.team_score;
   const uint16_t us = (uint16_t) std::max(g.team_score, 0), them = (uint16_t) std::max(g.opp_score, 0);
   const ::espn::TeamScore s = {p.kind,
@@ -361,6 +359,10 @@ void GamedayComponent::team_score_(::espn::CelebPlan &celeb) {
                                left ? them : us,
                                ::espn::parse_color(left ? g.team_color : g.opp_color),
                                left ? g.opp_id : g.team_id};
+  // Asked on every draw, so a score read on a dark screen isn't told as news
+  // when the screen is lit again.
+  if (!t->scores.news(s) || t->sock == nullptr || this->standby_)
+    return;
   const uint32_t now = millis();
   if (t->scores.seen(s, now)) {
     celeb = ::espn::CelebPlan{};
@@ -559,22 +561,16 @@ bool GamedayComponent::team_filter_(::espn::LiveList &live, bool part) {
 }
 
 // From fav_games_(): a favorite's game another panel keeps counts as one with
-// no card, unless that would leave this panel with none.
+// no card, unless that would leave this panel with no game (team_split_favorites).
 void GamedayComponent::team_favorites_(std::vector<::espn::FavGame> &games) const {
   if (!this->team_splits_())
     return;
-  const std::vector<::espn::FavGame> alone = games;
-  bool any = false;
-  for (size_t i = 0; i < games.size() && i < this->fav_.size(); i++) {
+  auto taken = [this](size_t i) {
     const FavEntry &e = this->fav_[i];
-    if (games[i].valid && games[i].state != GameState::POST &&
-        this->team_taken_((uint8_t) e.team->league, e.game.event_id,
-                          (int) i == this->fav_pinned_ ? ::espn::ClaimRank::PINNED : ::espn::ClaimRank::FAVORITE))
-      games[i].valid = false;
-    any = any || (games[i].valid && games[i].in_list);
-  }
-  if (!any)
-    games = alone;
+    return this->team_taken_((uint8_t) e.team->league, e.game.event_id,
+                             (int) i == this->fav_pinned_ ? ::espn::ClaimRank::PINNED : ::espn::ClaimRank::FAVORITE);
+  };
+  ::espn::team_split_favorites(games, (int64_t) this->time_->timestamp_now(), this->fav_rules_(), taken);
 }
 
 bool GamedayComponent::team_extra_() const { return this->team_.run != nullptr && this->team_.run->extra; }

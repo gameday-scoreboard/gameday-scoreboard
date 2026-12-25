@@ -65,9 +65,9 @@ void GamedayComponent::set_live_sports(uint8_t mask) {
     return;
   p.live.mask = mask;
   p.live_pref.save(&p.live);
-  char keys[16];
+  char keys[::espn::kLiveSportsText];
   ::espn::live_sports_keys(mask, keys);
-  ESP_LOGI(TAG, "Live games: F1, Golf and UFC chips %s", keys[0] != '\0' ? keys : "off");
+  ESP_LOGI(TAG, "Live games: sport chips %s", keys[0] != '\0' ? keys : "off");
   this->sync_prefs_();
   this->rebuild_state_(&this->last_fields_);
 }
@@ -82,8 +82,11 @@ bool GamedayComponent::sport_live_() const {
 
 // The Scoreboard is on a lit screen in Favorite teams or Live games, with the
 // clock set and no demo playing: the only time it puts a sport up, or reads
-// to find one.
+// to find one. Not in the seconds an effect between games steps aside for a
+// card's turn: the sport would cover the card, then go with it.
 bool GamedayComponent::sport_board_() {
+  if (this->showing_now_() == ::espn::Showing::BOARD && this->fx_has_screen_() && !this->msg_holds_())
+    return false;
   return (this->favorites_mode_() || this->live_mode_()) && this->showing_now_() == ::espn::Showing::BOARD && !this->standby_ &&
          this->power_on_ && this->display_on() && this->guard_brightness(255) != 0 && this->clock_set_() &&
          !this->demo_playing_();
@@ -147,7 +150,7 @@ void GamedayComponent::sport_put_(::espn::SportUp was) {
   if (up == ::espn::SportUp::UFC)
     this->ufc_.frame_ms = this->ufc_.tick_ms = millis() - 250;
   if (this->sport_.show != nullptr && this->showing_now_() == ::espn::Showing::BOARD)
-    this->sport_.show((uint8_t) up);
+    this->sport_.show(::espn::sport_page_of(up));
 }
 
 // Whether the page on the screen is in the middle of a celebration, a film or
@@ -193,7 +196,12 @@ void GamedayComponent::sport_tick_() {
     const uint32_t held = this->ufc_held_();
     const bool ufc = this->ufc_follows_() && (live ? ::espn::ufc_any_on(this->ufc_.card, held)
                                                    : ::espn::ufc_on_for(this->ufc_.card, this->ufc_.follow, held));
-    want = ::espn::sport_want(p.turn.up, f1, golf, ufc);
+#if LEAGUE_NASCAR()
+    const bool nascar = ::espn::f1_on_for(this->nascar_.week, t, this->nascar_follows_());
+#else
+    constexpr bool nascar = false;
+#endif
+    want = ::espn::sport_want(p.turn.up, f1, golf, ufc, nascar);
   }
   const ::espn::SportUp was = this->sport_page_();
   const bool games = this->games_step_(now);
@@ -208,7 +216,7 @@ void GamedayComponent::sport_tick_() {
     if (p.show != nullptr && p.board_shown != nullptr &&
         ::espn::sport_reshow(was, on_board, on_board && p.board_shown())) {
       ESP_LOGI(TAG, "Scoreboard picked again: %s back up", ::espn::sport_up_word(was));
-      p.show((uint8_t) was);
+      p.show(::espn::sport_page_of(was));
     }
     return;
   }

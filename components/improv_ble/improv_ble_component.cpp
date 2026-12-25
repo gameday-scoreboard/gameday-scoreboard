@@ -695,8 +695,17 @@ void ImprovBLEComponent::on_wifi_connect_timeout_() {
     }
     wifi::global_wifi_component->start_connecting(back);
   } else {
-    // A new panel, nothing to go back to: back to setup, as upstream.
+    // A new panel, nothing to go back to: back to setup, with the setup
+    // network in memory as after "Reset Wi-Fi". Upstream's clear_sta() leaves
+    // no network, and ESPHome 2026.12.2 looks at a join only while it has one
+    // (WiFiComponent::loop(), has_sta()). On Wi-Fi that takes over 30 seconds
+    // to let the panel in, the radio then got on unnoticed: nothing was saved
+    // and the panel stayed in setup, on every try.
+#ifdef USE_GAMEDAY_SAVED_NETWORKS
+    wifi::global_wifi_component->set_sta(saved_networks::setup_network());
+#else
     wifi::global_wifi_component->clear_sta();
+#endif
   }
   // GAMEDAY: end
   this->set_error_(improv::ERROR_UNABLE_TO_CONNECT);
@@ -829,6 +838,14 @@ bool ImprovBLEComponent::needs_button() const {
 #else
   return false;
 #endif
+}
+
+bool ImprovBLEComponent::press_open(uint32_t now) const {
+  // A press counts before Bluetooth is on too (setup()'s authorizer
+  // callback), and Improv keeps it while a phone is connected.
+  const bool press_holds = this->authorized_start_ != 0 && now - this->authorized_start_ < this->authorized_duration_;
+  return this->needs_button() && (this->state_ == improv::STATE_AUTHORIZED ||
+                                  this->state_ == improv::STATE_PROVISIONING || press_holds);
 }
 
 void ImprovBLEComponent::set_has_saved_network(bool saved) {
@@ -1008,7 +1025,7 @@ void ImprovBLEComponent::lost_event_(wifi_list::LostEvent e) {
   }
 }
 
-void ImprovBLEComponent::lost_note_(wifi_list::LostEvent e) {
+bool ImprovBLEComponent::lost_note_(wifi_list::LostEvent e) {
   // Read in this order: the tries' flags, then the quiet, then the time. A
   // try's end sets the quiet before it clears its flag (on_wifi_connect_timeout_(),
   // set_trying_unsaved()), so a failed join that races it sees one or the
@@ -1029,8 +1046,10 @@ void ImprovBLEComponent::lost_note_(wifi_list::LostEvent e) {
       now = millis();
   }
   g.quiet_until_ms = quiet;
-  if (wifi_list::lost_counts(g, e, now))
-    this->lost_event_(e);
+  if (!wifi_list::lost_counts(g, e, now))
+    return false;
+  this->lost_event_(e);
+  return true;
 }
 
 void ImprovBLEComponent::set_trying_unsaved(bool trying) {
@@ -1057,8 +1076,9 @@ void ImprovBLEComponent::on_wifi_event_(void *arg, esp_event_base_t base, int32_
   } else if (id == WIFI_EVENT_STA_DISCONNECTED) {
     self->lost_link_up_ = false;
     const auto *d = static_cast<const wifi_event_sta_disconnected_t *>(data);
-    if (d != nullptr && wifi_list::join_failure(d->reason))
-      self->lost_note_(wifi_list::LostEvent::JOIN_FAILED);
+    if (d != nullptr && wifi_list::join_failure(d->reason) && self->lost_note_(wifi_list::LostEvent::JOIN_FAILED) &&
+        saved_networks::global_saved_networks != nullptr)
+      saved_networks::global_saved_networks->note_join_failed(d->ssid, d->ssid_len);
     if (d != nullptr && wifi_list::password_failure(d->reason) && saved_networks::global_saved_networks != nullptr)
       saved_networks::global_saved_networks->note_password_refused();
   } else if (id == WIFI_EVENT_SCAN_DONE) {
@@ -1092,11 +1112,7 @@ wifi_list::FixFacts ImprovBLEComponent::fix_facts_(uint32_t now) {
   f.on_wifi = w != nullptr && w->is_connected();
   f.joining = this->state_ == improv::STATE_PROVISIONING || this->lost_unsaved_.load() ||
               (nets != nullptr && nets->switching());
-  // A press counts before Bluetooth is on too (setup()'s authorizer
-  // callback), and Improv keeps it while a phone is connected.
-  const bool press_holds = this->authorized_start_ != 0 && now - this->authorized_start_ < this->authorized_duration_;
-  f.pressed = this->needs_button() && (this->state_ == improv::STATE_AUTHORIZED ||
-                                       this->state_ == improv::STATE_PROVISIONING || press_holds);
+  f.pressed = this->press_open(now);
   f.ble_link = open_links() > 0;
   wifi_sta_list_t hotspot{};
   f.hotspot_client = esp_wifi_ap_get_sta_list(&hotspot) == ESP_OK && hotspot.num > 0;

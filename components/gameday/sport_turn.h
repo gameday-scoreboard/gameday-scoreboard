@@ -12,6 +12,7 @@
 #include <cstdint>
 
 #include "golf.h"
+#include "league_switches.h"
 #include "racing.h"
 #include "score_strip.h"
 #include "showing.h"
@@ -22,7 +23,16 @@ namespace espn {
 // What the Scoreboard has up of the three: 0 the board itself. GAMES, two or
 // four games at once (games_feed.h), goes up in the board's place, so it
 // takes the board's turns and is never in SportTurn.
-enum class SportUp : uint8_t { NONE = 0, F1 = 1, GOLF = 2, UFC = 3, GAMES = 4 };
+enum class SportUp : uint8_t { NONE = 0, F1 = 1, GOLF = 2, UFC = 3, GAMES = 4, NASCAR = 5 };
+
+// The page a sport is drawn on, as gameday-common.yaml counts them.
+inline uint8_t sport_page_of(SportUp s) {
+#if LEAGUE_NASCAR()
+  if (s == SportUp::NASCAR)
+    s = SportUp::F1;
+#endif
+  return (uint8_t) s;
+}
 
 inline const char *sport_up_word(SportUp s) {
   switch (s) {
@@ -34,6 +44,10 @@ inline const char *sport_up_word(SportUp s) {
       return "UFC";
     case SportUp::GAMES:
       return "the games";
+#if LEAGUE_NASCAR()
+    case SportUp::NASCAR:
+      return "NASCAR";
+#endif
     default:
       return "the board";
   }
@@ -117,13 +131,16 @@ inline bool sport_by_chips(bool live, bool no_team, bool sport_list) { return li
 // Which of the three goes up: the one up stays while it is still on, else
 // the shortest first (a bout, then a race, then a golf round), so the long
 // one never keeps a short one off the board.
-inline SportUp sport_want(SportUp cur, bool f1, bool golf, bool ufc) {
-  if ((cur == SportUp::F1 && f1) || (cur == SportUp::GOLF && golf) || (cur == SportUp::UFC && ufc))
+inline SportUp sport_want(SportUp cur, bool f1, bool golf, bool ufc, bool nascar = false) {
+  if ((cur == SportUp::F1 && f1) || (cur == SportUp::GOLF && golf) || (cur == SportUp::UFC && ufc) ||
+      (cur == SportUp::NASCAR && nascar))
     return cur;
   if (ufc)
     return SportUp::UFC;
   if (f1)
     return SportUp::F1;
+  if (nascar)
+    return SportUp::NASCAR;
   if (golf)
     return SportUp::GOLF;
   return SportUp::NONE;
@@ -215,5 +232,28 @@ inline bool sport_reshow(SportUp up, bool on_board, bool board_page_shown) {
 // plays. Showing stays on Scoreboard while a sport's page or two or four games
 // are up in the board's place.
 inline bool board_page_up(Showing showing, SportUp up) { return showing == Showing::BOARD && up == SportUp::NONE; }
+
+// Whether the screen is the effect's that After the game puts up between
+// games: it is up (ours), or has stepped aside for something that ends, when
+// it isn't wanted. Wanted and not up, a one-off took it down (the boot button,
+// an install, QC; pages/effects.yaml): the board then has the screen until the
+// effect's next chance to come up. mark: the heat or power mark, which keeps
+// it down.
+inline bool fx_has_screen(bool between, bool want, bool ours, bool mark) { return between && !mark && (ours || !want); }
+
+// Which between-games cards may take a turn. They draw on the board's own
+// page, so a turn taken while another page has the screen is one nobody
+// sees, and it uses up the message's place or a new picture's first showing.
+// They wait instead, places kept. fx_between: After the game has an effect
+// up, or its place on the board while the effect steps aside, which it does
+// for the message card alone of these (gameday.cpp, fx_between_check_).
+enum class CardTurns : uint8_t { NONE, MESSAGE, ALL };
+inline CardTurns card_turns(Showing showing, SportUp up, bool fx_between) {
+  if (showing == Showing::PICKED || up != SportUp::NONE)
+    return CardTurns::NONE;
+  if (fx_between)
+    return CardTurns::MESSAGE;
+  return showing == Showing::BOARD ? CardTurns::ALL : CardTurns::NONE;
+}
 
 }  // namespace espn
