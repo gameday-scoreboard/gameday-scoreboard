@@ -2065,6 +2065,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool (*board_shown)(){nullptr};
     ::espn::PrefsLiveSports live{};  // the chips in Live games, saved
     ESPPreferenceObject live_pref;
+    ::espn::SportsOn on;  // for After the game and Game-day wake (wake.h). Main loop only.
+    ::espn::SportEvents seen;  // what the wake last saw due there. Main loop only.
     // Two or four games on the board's turn (games_page.cpp). Main loop only.
     struct Games {
       ::espn::GamesFeed feed;
@@ -2079,12 +2081,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   SportPick &sport_{psram_object<SportPick>()};
   void sport_tick_();          // from loop()
   void load_sport_();
+  bool sport_lit_();           // the panel's screen is lit
+  bool sport_look_();          // a sport is looked for: sport_board_, a page After the game put up, or dark with Wake on
   bool sport_board_();         // the Scoreboard is up on a lit screen and can put a sport up (guard_brightness isn't const)
   bool sport_up_(::espn::SportUp s) const;  // the Scoreboard has this one up now
   bool f1_watch_();      // a driver followed: the weekend is read with the page down
   bool ufc_watch_();     // a fighter followed: the card is read with the page down
   uint8_t golf_fav_slots_() const;  // the tours of the golfers followed
-  uint8_t golf_watch_slots_() const;  // the tours read to find a round on (sport_up.cpp)
+  uint8_t golf_watch_slots_();  // the tours read to find a round on (sport_up.cpp)
   bool sport_live_() const;    // Live games: the chips decide, not the followed driver, golfers and fighters
   bool sport_busy_(uint32_t now) const;  // the page up is playing something a switch waits for
   bool f1_follows_() const;    // F1 is followed in this mode
@@ -3215,6 +3219,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t update_auto_ms_{0};          // millis() of the last one, 0 = none yet this boot
   bool update_auto_no_clock_{false};    // the first one ran before the clock was set
   void update_schedule_tick_();
+  // Every look for an update goes through here: it forgets how the last one went.
+  void look_for_update_();
 #endif
   void auto_update_tick_();
   bool followed_game_live_() const;
