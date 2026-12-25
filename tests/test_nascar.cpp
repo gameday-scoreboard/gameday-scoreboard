@@ -511,7 +511,11 @@ static void test_follow() {
   // NASCAR after a bout and F1, before a golf round; it is drawn on F1's page
   CHECK(sport_want(SportUp::NONE, false, true, false, true) == SportUp::NASCAR);
   CHECK(sport_want(SportUp::NONE, true, true, false, true) == SportUp::F1);
-  CHECK(sport_want(SportUp::NASCAR, true, true, true, true) == SportUp::NASCAR);
+  // Of two races, the one up stays; a bout takes over from either
+  CHECK(sport_want(SportUp::NASCAR, true, true, false, true) == SportUp::NASCAR);
+  CHECK(sport_want(SportUp::F1, true, true, false, true) == SportUp::F1);
+  CHECK(sport_want(SportUp::NASCAR, true, true, true, true) == SportUp::UFC);
+  CHECK(sport_want(SportUp::GOLF, false, true, false, true) == SportUp::NASCAR);
   CHECK(sport_want(SportUp::NASCAR, true, false, false, false) == SportUp::F1);
   CHECK_EQ((int) sport_page_of(SportUp::NASCAR), 1);
   CHECK_EQ((int) sport_page_of(SportUp::GAMES), 4);

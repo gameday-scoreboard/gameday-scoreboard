@@ -135,16 +135,14 @@ inline bool ufc_any_on(const UfcCard &c, uint32_t held) {
 // which goes by the chips as Live games does.
 inline bool sport_by_chips(bool live, bool no_team, bool sport_list) { return live && (!no_team || sport_list); }
 
-// Which of the three goes up: the one up stays while it is still on, else
-// the shortest first (a bout, then a race, then a golf round), so the long
-// one never keeps a short one off the board.
+// Which of the three goes up: the shortest that is on (a bout, then a race,
+// then a golf round), also over a longer one already up, so the long one
+// never keeps a short one off the board. The longer one comes back after it.
+// Of two races, F1 and NASCAR, the one up stays while it is still on.
 inline SportUp sport_want(SportUp cur, bool f1, bool golf, bool ufc, bool nascar = false) {
-  if ((cur == SportUp::F1 && f1) || (cur == SportUp::GOLF && golf) || (cur == SportUp::UFC && ufc) ||
-      (cur == SportUp::NASCAR && nascar))
-    return cur;
   if (ufc)
     return SportUp::UFC;
-  if (f1)
+  if (f1 && !(cur == SportUp::NASCAR && nascar))
     return SportUp::F1;
   if (nascar)
     return SportUp::NASCAR;

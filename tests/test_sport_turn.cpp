@@ -188,9 +188,46 @@ static void test_want() {
   // Shortest first: a bout before a race before a golf round
   CHECK(sport_want(SportUp::NONE, true, true, true) == SportUp::UFC);
   CHECK(sport_want(SportUp::NONE, true, true, false) == SportUp::F1);
-  // The one up stays while it's on
-  CHECK(sport_want(SportUp::GOLF, true, true, true) == SportUp::GOLF);
+  // A shorter one takes over from the one up
+  CHECK(sport_want(SportUp::GOLF, true, true, true) == SportUp::UFC);
+  CHECK(sport_want(SportUp::GOLF, true, true, false) == SportUp::F1);
+  CHECK(sport_want(SportUp::F1, true, true, true) == SportUp::UFC);
+  // A longer one never does
+  CHECK(sport_want(SportUp::UFC, true, true, true) == SportUp::UFC);
+  CHECK(sport_want(SportUp::F1, true, true, false) == SportUp::F1);
+  // The one up is over
   CHECK(sport_want(SportUp::F1, false, true, true) == SportUp::UFC);
+  CHECK(sport_want(SportUp::UFC, false, true, false) == SportUp::GOLF);
+}
+
+// A golf round is up when a followed fighter walks out, then a race starts
+// during the bout: the bout has the screen to its end, then the race, then the
+// round is back. No game of the owner's is live.
+static void test_shorter_takes_over() {
+  SportTurn t;
+  uint32_t bout_ms = 0, race_ms = 0, golf_ms = 0, changes = 0;
+  for (uint32_t s = 0; s < 3 * 3600; s++) {
+    const uint32_t min = s / 60;
+    const bool bout = min >= 30 && min < 50, race = min >= 40 && min < 140;
+    if (sport_step(t, sport_want(t.up, race, true, bout), false, s * 1000, 60000))
+      changes++;
+    bout_ms += t.up == SportUp::UFC ? 1000 : 0;
+    race_ms += t.up == SportUp::F1 ? 1000 : 0;
+    golf_ms += t.up == SportUp::GOLF ? 1000 : 0;
+  }
+  CHECK(bout_ms == 20u * 60000u);
+  CHECK(race_ms == 90u * 60000u);
+  CHECK(golf_ms == 70u * 60000u);
+  CHECK(changes == 4u);
+  CHECK(t.up == SportUp::GOLF);
+
+  // A golf film on the screen plays out before the bout takes over
+  SportTurn film;
+  film.up = SportUp::GOLF;
+  CHECK(!sport_step(film, sport_want(film.up, false, true, true), false, 1000, 60000, true));
+  CHECK(film.up == SportUp::GOLF);
+  CHECK(sport_step(film, sport_want(film.up, false, true, true), false, 5000, 60000, false));
+  CHECK(film.up == SportUp::UFC);
 }
 
 static void test_step() {
@@ -945,6 +982,7 @@ int main() {
   test_live_chips();
   test_by_chips();
   test_want();
+  test_shorter_takes_over();
   test_step();
   test_win_keeps_board();
   test_film_ends_turn();
