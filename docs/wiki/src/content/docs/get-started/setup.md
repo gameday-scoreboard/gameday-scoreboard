@@ -150,7 +150,7 @@ The first time you open the device page of a panel nobody has set up yet, setup 
 
 On a panel you built, both ways start with **Which panels does it drive?** (see [Pick the panel size](#pick-the-panel-size) below). A Game Day Scoreboard never asks: its size is set when it's made.
 
-Each choice goes to the panel as you make it. **Skip** leaves that setting as it is and moves on, **Back** goes to the screen before, and **Skip setup** on the first screen closes it. Everything can be changed later on the page's tabs, and **Run setup** under **Setup** on the Device tab opens it again. If a choice doesn't get to the panel, the page says **Device did not respond** near the bottom of the screen and most questions go back to what the panel has: tap the choice again. On **What's this panel for?** and **Between games** your choice stays marked, and **Next** sends it again. If you tapped **Next** before the panel answered, the page sends your choice again by itself once it hears the panel didn't get it.
+Each choice goes to the panel as you make it. **Skip** leaves that setting as it is and moves on, **Back** goes to the screen before, and **Skip setup** on the first screen closes it. Everything can be changed later on the page's tabs, and **Run setup** under **Setup** on the Device tab opens it again. If a choice doesn't get to the panel, the page says **Device did not respond** near the bottom of the screen and most questions go back to what the panel has: tap the choice again. For a team or a playlist it can say **Couldn't read the panel's list, so nothing was saved. Try again.** instead. On **What's this panel for?** and **Between games** your choice stays marked, and **Next** sends it again. If you tapped **Next** before the panel answered, the page sends your choice again by itself once it hears the panel didn't get it.
 
 ### What the panel shows during setup
 
@@ -194,7 +194,7 @@ The iPhone app asks it too.
 
 Both ways start with **Where is this scoreboard?** Tap **Living room**, **Office**, **Game room**, **Garage** or **Bar**, and that's the panel's name right away. For another name, type it under **Or type a name** and tap **Next**. The name shows at the top of the device page and in the Game Day app, the same on every phone, instead of the panel's own name with its six letters and numbers. It's the panel's **Nickname**, which you can change later on the Device tab.
 
-A name can be up to 32 characters, fewer with accents, and the box stops there. Running setup again shows the name the panel already has, and **Skip** keeps it.
+A name can be up to 32 characters, fewer with accents, and the box stops there. Emoji are left out, and **Next** asks for words if you type only emoji. Running setup again shows the name the panel already has, and **Skip** keeps it.
 
 ### Quick start
 

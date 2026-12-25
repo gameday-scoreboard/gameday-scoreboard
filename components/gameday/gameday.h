@@ -43,6 +43,7 @@
 #include "celeb_now.h"
 #include "celebrate.h"
 #include "celebrate_lvgl.h"
+#include "champ_card.h"
 #include "page_change.h"
 #include "panels_near.h"
 #include "screen_answer.h"
@@ -880,6 +881,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Puts the card's picture (golf_card_look.h) in `box`, made at the first
   // turn, and draws its frame; golf_tick_ draws the rest while it is up.
   void golf_card_up(lv_obj_t *box);
+  // Puts the Champions card's picture (champ_card.h) up where card_box, a
+  // card's box on the scoreboard page, is; champ_tick_ draws and hides it.
+  void champ_card_up(lv_obj_t *card_box);
   void set_golf_wide(bool wide) { this->golf_wide_ = wide; }
   bool golf_on() const { return this->card_on(::espn::Card::GOLF); }
   // The news card's headline on the scoreboard page now, "" while it is
@@ -1071,8 +1075,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_msg_(const std::string *text, const std::string *url, int every);
   void msg_reset_();    // a new text or address: back to the top, up soon
   void msg_tick_();     // main loop: the card's turns and the reads they need
-  bool card_between_(uint32_t now) const;  // the message and news cards may be up
-  bool board_between_(uint32_t now) const;  // card_between_, the Game Day card aside
+  // Whether a card may be up now; message: the message card, which an effect
+  // between games steps aside for (sport_turn.h, card_turns).
+  bool card_between_(uint32_t now, bool message = false) const;
+  bool board_between_(uint32_t now, bool message = false) const;  // card_between_, the Game Day card aside
   void msg_show_(const std::string &page);
   std::string say_text_;
   int say_secs_{::espn::kSayDefaultSecs};
@@ -1279,8 +1285,39 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t golf_tick_ms_{0};
   uint8_t golf_slots_() const;  // bit per slot: the tours with a followed golfer
   bool golf_shown_() const { return this->golf_ != nullptr && this->golf_->shown; }
-  // The Top 25 or golf card is up: no other card takes its turn over a list.
-  bool list_card_up_() const { return this->top25_shown_ || this->golf_shown_(); }
+  // The Champions card (champ_card.h, champ_card.cpp): the last title game's
+  // winner, in PSRAM from its final until two days after its kickoff. Main
+  // loop only; the road there is read into the job and copied over.
+  struct ChampCard {
+    ::espn::Champ c;
+    char logo[1 + ::espn::kChampGames][96]{};  // the winner's address, then each game's opponent's
+    bool shown{false};
+    bool read_due{false};
+    uint32_t found_ms{0};
+    uint32_t tick_ms{0};
+    uint32_t turn_ms{0}, up_ms{0};  // when the turn began, and how long it is
+    uint32_t since_ms{0};           // when the last turn ended, 0 before the first
+    uint32_t frame_ms{0};
+    uint32_t fail_ms{0};  // the last road read that failed, 0 for none
+    lv_obj_t *canvas{nullptr};
+    uint16_t *px{nullptr};
+    int16_t w{0}, h{0};
+    ::espn::FrameRows rows;
+  };
+  ChampCard *champ_{nullptr};
+  void champ_note_(const GameSnapshot &g);
+  bool champ_wanted_() const;
+  bool champ_shown_() const { return this->champ_ != nullptr && this->champ_->shown; }
+  void champ_tick_();
+  void champ_hide_();
+  void champ_free_();
+  void champ_frame_();
+  void start_champ_job_();
+  void run_champ_job_();  // gameday.cpp, on the fetch task
+  void apply_champ_job_();
+  // The Top 25, golf or Champions card is up: no other card takes its turn
+  // over it.
+  bool list_card_up_() const { return this->top25_shown_ || this->golf_shown_() || this->champ_shown_(); }
   void golf_tick_();
   void golf_show_();
   void golf_hide_();
@@ -2316,6 +2353,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t fx_between_ms_{0};
   void fx_between_tick_();  // from loop(), four times a second
   void fx_between_check_(uint32_t now);
+  bool fx_has_screen_() const {  // sport_turn.h, fx_has_screen
+    return this->fx_state_ != nullptr && this->fx_state_->page != nullptr &&
+           ::espn::fx_has_screen(this->wake_fx_, this->fx_want_, this->fx_ours_, this->guard_mark() != 0);
+  }
+  // A message card on Whenever no game is on keeps the effect down for good,
+  // so the Scoreboard still puts a sport up then, and the card waits for it.
+  bool msg_holds_() const { return this->msg_shown_ && this->msg_every_ == 0; }
   // Team colors and holiday effects (fx_theme.h), ticked with the effect
   // between games. fx_slots_ is what the color slots were last loaded with;
   // fx_pal_auto_ stays true until somebody picks a palette, fx_pal_set_
@@ -2503,6 +2547,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool need_upcoming{false};
     std::vector<::espn::Upcoming> upcoming;
     bool upcoming_ok{false};
+    bool upcoming_stopped{false};  // the time limit ended that read
     bool no_event{false};
     GameSnapshot game;
     bool game_ok{false};
@@ -2619,6 +2664,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t season_bytes{0};
     uint32_t season_ms{0};  // how long the read took
     bool season_cut{false};  // a settings change stopped it (settings_change.h)
+    // A champion's playoff games for the Champions card (champ_card.h), read
+    // into champ on this task.
+    bool need_champ{false};
+    bool champ_ok{false};
+    ::espn::Champ champ;
     // The weather (weather.h): 1 looks the town up, 2 reads the forecast,
     // 3 looks the next game's venue up, 4 reads its kickoff hour, 5 guesses
     // the town from the panel's internet address, 6 reads the weather
@@ -3290,7 +3340,6 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool team_cache_tried_{false};     // one look per boot
   bool cache_unconfirmed_{false};    // schedule_ came from the cache and no poll has confirmed it
   std::string gone_event_;           // the last game ESPN didn't serve that the team was read again for
-  bool upcoming_after_poll_{false};  // booted from the cache: season list after the first board
   bool load_team_cache_(const ::espn::Team *team);
   void save_team_cache_(const ::espn::Team *team);
   // Boot, before the first fetch: Wi-Fi is up but the clock is not set yet.
@@ -3340,6 +3389,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     int comp_next{-1};            // the cup read due next, -1 when none
     int64_t action_epoch{0};  // the last poll that found the game at its action, 0 = none
     uint32_t side_ms{0};      // the last poll while another favorite had the board, or look at its start
+    uint32_t read_ms{0};      // when game was last read, on the board or off it (fav_old_news)
     uint8_t side_fails{0};    // those polls failed in a row (poll_timing.h, side_poll_wait_ms)
     uint8_t poll_fails{0};    // this game's polls failed in a row, with the board or without it
     bool gone{false};         // ESPN didn't serve this game and the team was read again for it, once
@@ -3521,7 +3571,10 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // that fails on a flaky network is retried rather than dropped.
   bool force_schedule_{false};
   std::vector<::espn::Upcoming> upcoming_;  // next games after the one on the board
-  bool upcoming_due_{false};  // fetch the list on its own cycle, after the board has its game
+  ::espn::UpcomingDue upcoming_due_;  // when to read that list
+  void upcoming_ended_(bool stopped, uint32_t now);  // a read of it ended, or was written off
+  // The wait before the board's next cycle: the list's, or the game's own.
+  uint32_t board_wait_() const;
   // True while the demo build's scripted game owns the board. Always false
   // in release firmware, so the checks on it compile away.
   bool demo_playing_() const {
@@ -3606,11 +3659,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   std::atomic<uint64_t> espn_bytes_{0};
   std::atomic<uint32_t> espn_requests_{0};
   std::atomic<uint32_t> espn_conns_{0};  // connections those reads opened (/gameday/heap)
-  // The last ESPN read through open_() (every read but logos and the probe):
-  // its HTTP status (0 for no answer)
-  // and millis() when it came, 0 before the first. Fetch task, HTTP task.
-  std::atomic<int> espn_status_{0};
-  std::atomic<uint32_t> espn_answer_ms_{0};
+  // The last ESPN read through open_() (every read but logos and the probe).
+  ::espn::ReadStatus espn_status_;
 
   // Sign-in Wi-Fi (captive.h). The probe runs on its own task, since it is
   // needed before the clock is set, when no fetch job runs. The task starts

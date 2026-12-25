@@ -252,6 +252,11 @@ static void test_grid() {
   q.opp[2] = 10;
   CHECK(!lacrosse_grid_fits(q));
 
+  CHECK_EQ(lacrosse_grid_x(64, 9, 9), 22);
+  CHECK_EQ(lacrosse_grid_x(64, 10, 9), 23);
+  CHECK_EQ(lacrosse_grid_x(64, 9, 10), 21);
+  CHECK_EQ(lacrosse_grid_x(64, 14, 12), 22);
+
   // Two rows that would look alike: their second color, then white, then gray.
   const uint32_t navy = 0x3981FF, blue = 0x5A69FF, gold = 0xD8A020, orange = 0xFF6518;
   CHECK_EQ(lacrosse_grid_opp_rgb(navy, orange, gold), orange);

@@ -93,6 +93,12 @@ inline bool lacrosse_grid_fits(const LacrosseQuarters &q) {
   return true;
 }
 
+// Where it starts on a board w wide: the middle, a pixel away from a score of
+// two digits, which all but touches it.
+inline int lacrosse_grid_x(int w, int team_score, int opp_score) {
+  return (w - kLacrosseGridW) / 2 + (team_score > 9 ? 1 : 0) - (opp_score > 9 ? 1 : 0);
+}
+
 // The color of their row: their own, their second one when that looks like
 // ours (half of college wears navy), and white when both do, or gray when ours
 // is white.
