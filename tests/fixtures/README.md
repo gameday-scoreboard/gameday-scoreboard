@@ -166,6 +166,42 @@ upcoming games:
 | `event_soccer_aet.json` | `soccer/fifa.world` 760500 CPV @ ARG, AET 3-2, own goal at 111' |
 | `team_epl_ars.json` | `.../soccer/eng.1/teams/359` |
 | `team_mls_mia.json` | `.../soccer/usa.1/teams/20232` |
+| `event_laliga_pre.json` | `soccer/esp.1` 401882809 ALA @ SEV, pre-game (recorded 2026-11-06) |
+| `event_bundesliga_pre.json` | `soccer/ger.1` 401884739 BMG @ HSV, pre-game (recorded 2026-11-06) |
+| `event_seriea_pre.json` | `soccer/ita.1` 401874815 UDI @ VEN, pre-game (recorded 2026-11-06) |
+| `event_ligue1_pre.json` | `soccer/fra.1` 401876405 STR @ TOU, pre-game (recorded 2026-11-06) |
+| `event_ligamx_pre.json` | `soccer/mex.1` 401876910 JUA @ ASL, pre-game (recorded 2026-11-06) |
+| `event_laliga_final.json` | `soccer/esp.1` 401882761 LEV @ GET, FT 1-0, a penalty at 90'+1' (12/20, recorded 2026-12-24) |
+| `event_bundesliga_final.json` | `soccer/ger.1` 401884698 SGE @ B04, FT 4-1, SGE a red card (12/19, recorded 2026-12-24) |
+| `event_seriea_final.json` | `soccer/ita.1` 401874836 BOL @ FIO, FT 1-3, FIO a red card (12/20, recorded 2026-12-24) |
+| `event_ligue1_final.json` | `soccer/fra.1` 401876372 LILL @ LOR, FT 2-0, LILL a red card (12/13, recorded 2026-12-24) |
+| `event_ligamx_final.json` | `soccer/mex.1` 401877051 LEO @ SAN, FT 1-2, an own goal and a red card (11/21, recorded 2026-12-24) |
+| `event_ligamx_live.json` | `soccer/mex.1` 401840944 TIJ @ CAZ, 52', 1-1, cut from the web.archive.org copy of `.../soccer/mex.1/scoreboard` taken 2026-04-19 00:17 UTC, while it was played |
+| `event_laliga_live.json` | `soccer/esp.1` 748396 SEV @ BET, 84', 2-1, cut from the web.archive.org copy of `.../soccer/esp.1/scoreboard` taken 2026-03-01 19:18 UTC, while it was played |
+| `event_seriea_live.json` | `soccer/ita.1` 737067 PAR @ TOR, 36', 1-1, cut from the web.archive.org copy of `.../soccer/ita.1/scoreboard` taken 2026-03-13 20:23 UTC, while it was played |
+| `event_bundesliga_live.json` | `soccer/ger.1` 746930 RBL @ HSV, 45'+3', 1-1, cut from the web.archive.org copy of `.../soccer/ger.1/scoreboard` taken 2026-03-01 19:18 UTC, while it was played |
+| `event_ligue1_live.json` | `soccer/fra.1` 746656 REN @ BRE, 90'+1', 3-4, cut from the web.archive.org copy of `.../soccer/fra.1/scoreboard` taken 2026-04-04 18:55 UTC, while it was played |
+| `event_ligamx_leg1.json` | `soccer/mex.1` 401938871 GDL @ CAZ, the first leg of the 2026 Apertura final, FT 2-1 (12/10, recorded 2026-12-24) |
+| `event_ligamx_leg2_pens.json` | `soccer/mex.1` 401938872 CAZ @ GDL, the second leg: GDL 2-1 after extra time, 3-3 over both, CAZ win 5-4 on penalties. ESPN gives the total in `aggregateScore` (12/13, recorded 2026-12-24) |
+| `event_ligamx_leg2_level.json` | `soccer/mex.1` 401931987 MTY @ GDL, a semifinal's second leg, FT 1-1 and 1-1 over both. GDL, the better seed, went on; ESPN names no winner (12/6, recorded 2026-12-24) |
+| `event_ligamx_leg1_live.json` | `soccer/mex.1` 401870486 GDL @ UANL, a quarterfinal's first leg, 72', 3-1, cut from the web.archive.org copy of `.../soccer/mex.1/scoreboard` taken 2026-05-03 02:43 UTC |
+| `event_ucl_leg2_live.json` | `soccer/uefa.champions` 401862896 ATM @ ARS, a semifinal's second leg, 53', 1-0 and 2-1 over both, cut from the web.archive.org copy of `.../soccer/uefa.champions/scoreboard?dates=20260505-20260519` taken 2026-05-05 20:11 UTC |
+| `schedule_ligamx_caz_2026.json` | `.../soccer/mex.1/teams/218/schedule?season=2026`, after the Apertura: 17 games (10-2-5) and three rounds of two legs, the final won on penalties; the links ESPN puts with each score left out (recorded 2026-12-24) |
+| `schedule_ligamx_gdl_2026.json` | `.../soccer/mex.1/teams/219/schedule?season=2026`, the same from the side that lost the final (recorded 2026-12-24) |
+| `schedule_ligamx_caz_2025.json` | `.../soccer/mex.1/teams/218/schedule?season=2025`: a whole season, the Apertura and then the Clausura, each with its own playoffs (recorded 2026-12-24) |
+| `event_eflc_pre.json` | `soccer/eng.2` 401880073 SOU @ CHA, 12/26 (recorded 2026-12-24) |
+| `event_eflc_final.json` | `soccer/eng.2` 401880081 BLK @ SOU, FT 3-2, a penalty and a red card (12/19, recorded 2026-12-24) |
+| `event_eflc_live.json` | `soccer/eng.2` 401872576 MID @ HUL, the 2026 promotion final, 73', 0-0, cut from the web.archive.org copy of `.../soccer/eng.2/scoreboard` taken 2026-05-23 16:04 UTC, while it was played |
+| `event_eflc_leg2.json` | `soccer/eng.2` 401871355 HUL @ MIL, a promotion semifinal's second leg, 0-2 and 0-2 over both (5/11/2026, recorded 2026-12-24) |
+| `event_wsl_pre.json` | `soccer/eng.w.1` 401902837 BHA @ ARS, 1/10/2027 (recorded 2026-12-24) |
+| `event_wsl_final.json` | `soccer/eng.w.1` 401902839 EVE @ MNC, FT 5-1 (12/20, recorded 2026-12-24) |
+| `schedule_eflc_hul_2025.json` | `.../soccer/eng.2/teams/306/schedule?season=2025`: 46 games (21-10-15), the promotion semifinal over two legs and the final; the links ESPN puts with each score left out (recorded 2026-12-24) |
+| `team_eflc_sou.json`, `team_wsl_ars.json` | `.../soccer/eng.2/teams/376` and `.../soccer/eng.w.1/teams/19973` (recorded 2026-12-24) |
+| `team_laliga_rma.json` | `.../soccer/esp.1/teams/86` (recorded 2026-11-06) |
+| `team_bundesliga_mun.json` | `.../soccer/ger.1/teams/132` (recorded 2026-11-06) |
+| `team_seriea_mil.json` | `.../soccer/ita.1/teams/103` (recorded 2026-11-06) |
+| `team_ligue1_psg.json` | `.../soccer/fra.1/teams/160` (recorded 2026-11-06) |
+| `team_ligamx_ame.json` | `.../soccer/mex.1/teams/227` (recorded 2026-11-06) |
 | `team_ucl_ars.json` | `.../soccer/uefa.champions/teams/359`: the same club's next Champions League game |
 | `team_uel_ars.json` | `.../soccer/uefa.europa/teams/359`: a club not in the competition gets HTTP 200 with no `nextEvent` |
 | `schedule_mls_mia.json` | `.../soccer/usa.1/teams/20232/schedule?fixture=true`, trimmed to the first 2 events (without `fixture=true` the endpoint lists past results) |

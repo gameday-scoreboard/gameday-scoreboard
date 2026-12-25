@@ -87,6 +87,11 @@ struct Soccer {
   std::string team_possession, opp_possession;  // percent: "58.1"
   int team_shots{-1}, opp_shots{-1}, team_on_target{-1}, opp_on_target{-1};
   std::string note;  // "UEFA Champions League, League Phase"
+#if SOCCER_TWO_LEGS()
+  uint8_t leg{0};                         // 1 or 2 in a two-leg tie, 0 in any other game
+  int8_t team_total{-1}, opp_total{-1};   // in a second leg, the goals over both, live too
+  int8_t through{0};                      // after a second leg: 1 we go through, -1 they do, 0 not known
+#endif
 };
 
 // Where a basketball game is, from ESPN's status name.
@@ -276,6 +281,14 @@ inline bool shootout_decides(const GameSnapshot &g) {
   return g.sport == Sport::SOCCER && g.soc.team_shootout >= 0 && g.soc.opp_shootout >= 0 &&
          g.soc.team_shootout != g.soc.opp_shootout;
 }
+
+#if SOCCER_TWO_LEGS()
+// A second leg with ESPN's total: the tie decides who won, not this game's
+// score. A club can lose the second leg 3-2 and go through 7-5.
+inline bool tie_decides(const GameSnapshot &g) {
+  return g.sport == Sport::SOCCER && g.soc.leg == 2 && g.soc.team_total >= 0 && g.soc.opp_total >= 0;
+}
+#endif
 
 // Whether every overtime is a period of its own, so period 5 is 2OT and
 // never a shootout: the NHL playoffs, and college hockey always.
@@ -710,6 +723,10 @@ Splash soccer_splash(const GameSnapshot &prev, const GameSnapshot &cur, bool opp
 // The latest goal for the 128-wide situation row, at most `max` characters:
 // "52' Saka", "55' Hany OG", "52' Saka (P)". "" before the first goal.
 std::string soccer_situation(const GameSnapshot &s, size_t max = 12);
+#if SOCCER_TWO_LEGS()
+// A second leg's total once it is on: "ATM 7-5 agg", "2-2 agg". "" in any other game.
+std::string soccer_total(const GameSnapshot &s);
+#endif
 // A W-D-L record for the label under a logo (7 characters wide): as is when
 // it fits, else the league points ("38 pts").
 std::string soccer_board_record(const std::string &wdl);

@@ -1565,8 +1565,45 @@ inline void fill_season_filter(JsonDocument &f) {
   c["winner"] = true;
   c["team"]["id"] = true;
   c["team"]["abbreviation"] = true;
+#if SOCCER_TWO_LEGS()
+  comp["leg"]["value"] = true;
+  c["score"]["aggregateScore"] = true;
+  c["score"]["shootoutScore"] = true;
+#endif
   comp["broadcasts"].add<JsonObject>()["media"]["shortName"] = true;
 }
+
+#if SOCCER_TWO_LEGS()
+// A season schedule names soccer's rounds in the season type: "Round of 16",
+// "Promotion Semifinals", "Clausura - Quarterfinals", "Apertura - 7th Place
+// vs 8th Place", "Apertura - 8th Seed Game".
+inline bool soccer_knockout(const std::string &type_name) {
+  for (const char *word : {"inal", "Round of ", " Place", "Seed Game", "Playoff"})
+    if (type_name.find(word) != std::string::npos)
+      return true;
+  return false;
+}
+
+// That round for the recap card. Liga MX's games for the last two places
+// are its Play-In.
+inline std::string soccer_round(const std::string &type_name) {
+  if (type_name.find(" Place") != std::string::npos || type_name.find("Seed Game") != std::string::npos)
+    return type_name.substr(0, type_name.find(' ')) + " Play-In";
+  return season_round("", type_name);
+}
+
+// Whether we came through a second leg, by the rules sport_soccer.cpp has:
+// ESPN's winner here is this game's alone. seed: a level tie goes to the
+// side at home, as in Liga MX.
+inline bool season_tie_won(JsonObjectConst us, JsonObjectConst them, bool seed) {
+  for (const char *goals : {"aggregateScore", "shootoutScore"}) {
+    const float ours = us["score"][goals] | -1.0f, theirs = them["score"][goals] | -1.0f;
+    if (ours != theirs)
+      return ours > theirs;
+  }
+  return seed ? str_or_empty(us["homeAway"]) == "home" : us["winner"] | false;
+}
+#endif
 }  // namespace detail
 
 // A team's season schedule into out: the games not started (soonest first,
@@ -1590,6 +1627,9 @@ template<typename TInput> bool parse_season(TInput &input, uint32_t our_team_id,
   out.year = (uint16_t) (doc["requestedSeason"]["year"] | (doc["season"]["year"] | 0));
   out.type = (uint8_t) (doc["requestedSeason"]["type"] | 0);
   int64_t last_post = 0;
+#if SOCCER_TWO_LEGS()
+  bool clausura = false;
+#endif
   for (JsonObjectConst ev : doc["events"].as<JsonArrayConst>()) {
     JsonObjectConst comp = ev["competitions"][0];
     const std::string state = detail::str_or_empty(comp["status"]["type"]["state"]);
@@ -1626,7 +1666,26 @@ template<typename TInput> bool parse_season(TInput &input, uint32_t our_team_id,
     const int type = ev["seasonType"]["type"] | 0;
     const std::string type_name = detail::str_or_empty(ev["seasonType"]["name"]);
     const bool won = us["winner"] | false, lost = them["winner"] | false;
+#if SOCCER_TWO_LEGS()
+    // Liga MX plays two championships a season, the Apertura and then the
+    // Clausura: the recap is the newer one's alone.
+    const bool second = type_name.find("Clausura") != std::string::npos;
+    const bool halves = second || type_name.find("Apertura") != std::string::npos;
+    if (halves && clausura && !second)
+      continue;
+    if (second && !clausura) {
+      clausura = true;
+      last_post = 0;
+      out.wins = out.losses = out.ties = 0;
+      out.post = out.post_won = false;
+      out.round[0] = '\0';
+      out.year++;  // ESPN's year is the one the season began in
+    }
+    const bool knockout = type != 3 && detail::soccer_knockout(type_name);
+    const bool playoff = type == 3 || knockout;
+#else
     const bool playoff = type == 3 || type_name.find("Playoff") != std::string::npos;
+#endif
     const std::string headline = playoff ? detail::str_or_empty(comp["notes"][0]["headline"]) : std::string();
     if (playoff && !starts_with(headline, kVolleyballTitle)) {
       // Soccer lists its results newest first: the latest by date.
@@ -1635,6 +1694,13 @@ template<typename TInput> bool parse_season(TInput &input, uint32_t our_team_id,
         out.post = true;
         out.post_won = won;
         out.set_round(season_round(headline, type_name));
+#if SOCCER_TWO_LEGS()
+        if ((comp["leg"]["value"] | 0) == 2)
+          out.post_won = detail::season_tie_won(us, them, halves);
+        // A soccer headline is the leg, "2nd Leg - Toluca win 4-2 on aggregate".
+        if (knockout)
+          out.set_round(detail::soccer_round(type_name));
+#endif
       }
     } else if (type != 1) {
       uint8_t &n = won ? out.wins : lost ? out.losses : out.ties;

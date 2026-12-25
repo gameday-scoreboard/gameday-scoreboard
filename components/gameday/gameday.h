@@ -798,6 +798,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // (pages/f1.yaml draws it only then).
 #if LEAGUE_NASCAR()
   bool f1_up() const { return this->f1_data_.on || this->nascar_.on; }
+  // How long until the page's next frame: a NASCAR scene moves, the rest holds still or glides
+  uint32_t f1_frame_ms() const { return this->nascar_.on && this->nascar_.moving ? ::espn::kBoardFrameMs : 200; }
 #else
   bool f1_up() const { return this->f1_data_.on; }
 #endif
@@ -1926,6 +1928,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t points_ms{0};   // millis() of the last points read's start, 0 = none
     uint32_t points_for{0};  // and the driver followed then
     Fail points_fail;
+    ::espn::ShowState *show{nullptr};  // the scenes' own (racing_show.h), made the first time the page is up
+    ::espn::BoardClock clock;          // and how long the page's turns have run
+    bool moving{false};                // that frame was a scene's
   };
   static_assert(sizeof(::espn::BoardDriver) == 28,
                 "BoardDriver is saved: a new size needs a new preference key or a migration, not a new number");

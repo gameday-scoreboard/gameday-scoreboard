@@ -78,6 +78,13 @@ MIN_TEAMS = {
     "MCHK": 60,
     "CBASE": 300,
     "CSOFT": 300,
+    "LALIGA": 20,
+    "BUNDESLIGA": 18,
+    "SERIEA": 20,
+    "LIGUE1": 18,
+    "LIGAMX": 18,
+    "EFLC": 24,
+    "WSL": 14,
 }
 
 # Division I schools with no varsity team, by the number in ESPN's logo link,
