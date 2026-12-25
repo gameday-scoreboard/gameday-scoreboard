@@ -56,6 +56,11 @@ std::string lacrosse_status_text(const GameSnapshot &s, const TickerOptions &o, 
   return out;
 }
 
+// The PLL's two-point goal, in football's word for its two-point try. ESPN
+// sends only the score, so two goals between two reads 10 seconds apart say it
+// too.
+static bool two_pointer(const GameSnapshot &g, int points) { return g.two_point_goals && points == 2; }
+
 // "GOAL!" for us, "HFX GOAL" for them or for either side in the live modes.
 Splash lacrosse_splash(const GameSnapshot &prev, const GameSnapshot &cur, bool opponent_splashes, bool neutral) {
   Splash none;
@@ -72,10 +77,13 @@ Splash lacrosse_splash(const GameSnapshot &prev, const GameSnapshot &cur, bool o
   }
   if (prev.state != GameState::IN || cur.state != GameState::IN)
     return none;
-  if (cur.team_score > prev.team_score)
-    return Splash{neutral ? cur.team_abbr + " GOAL" : "GOAL!", parse_color(cur.team_color)};
-  if (cur.opp_score > prev.opp_score && opponent_splashes)
-    return Splash{cur.opp_abbr + " GOAL", parse_color(cur.opp_color)};
+  const int ours = cur.team_score - prev.team_score, theirs = cur.opp_score - prev.opp_score;
+  if (ours > 0) {
+    const char *word = two_pointer(cur, ours) ? "2-POINT" : "GOAL";
+    return Splash{neutral ? cur.team_abbr + " " + word : std::string(word) + "!", parse_color(cur.team_color)};
+  }
+  if (theirs > 0 && opponent_splashes)
+    return Splash{cur.opp_abbr + (two_pointer(cur, theirs) ? " 2-POINT" : " GOAL"), parse_color(cur.opp_color)};
   return none;
 }
 

@@ -189,6 +189,10 @@ struct GamesFeed {
     if (side >= 0) {
       const int points = spot.side[side].score - before.side[side].score;
       const char *word = spot_score_word(spot.sport, points);
+#if SPORT_LACROSSE()
+      if (spot.two_point_goals && points == 2)
+        word = "2-POINT";
+#endif
 #if LEAGUE_UFL()
       if (r->c.league == (uint8_t) League::UFL) {
         if (points == 4)

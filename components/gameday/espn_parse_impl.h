@@ -2079,6 +2079,10 @@ bool parse_event(TInput &input, Sport sport, uint32_t our_team_id, GameSnapshot 
     detail::fill_basketball_filter(filter.as<JsonObject>());
   if (sport == Sport::HOCKEY)
     detail::fill_hockey_filter(filter.as<JsonObject>());
+#if LEAGUE_PLL()
+  if (sport == Sport::LACROSSE)
+    filter["uid"] = true;
+#endif
   if (sport == Sport::FOOTBALL || sport == Sport::BASEBALL || sport == Sport::SOCCER)
     detail::fill_venue_place_filter(filter.as<JsonObject>());
 #if LEAGUE_UFL()
@@ -2107,6 +2111,11 @@ bool parse_event(TInput &input, Sport sport, uint32_t our_team_id, GameSnapshot 
     detail::basketball_from_event(doc.as<JsonObjectConst>(), s);
   if (sport == Sport::HOCKEY)
     detail::hockey_from_event(doc.as<JsonObjectConst>(), s);
+#if LEAGUE_PLL()
+  // ESPN's uid names the league: "s:500~l:20813~e:..."
+  if (sport == Sport::LACROSSE)
+    s.two_point_goals = strstr(doc["uid"] | "", "~l:20813~") != nullptr;
+#endif
 #if LEAGUE_UFL()
   if (sport == Sport::FOOTBALL)
     detail::football_from_event(doc.as<JsonObjectConst>(), s);

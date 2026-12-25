@@ -23,7 +23,8 @@ but they can trail a school that just finished moving up; see
 college_basketball_teams(). Women's college volleyball's list is not Division
 I's at all; see college_volleyball_teams(). College hockey's lists hold
 Division II and III schools too; see college_hockey_teams(). So do
-college baseball's and softball's; see college_diamond_teams().
+college baseball's and softball's; see college_diamond_teams(). College
+lacrosse has no list there; see college_lacrosse_teams().
 """
 
 import argparse
@@ -36,6 +37,7 @@ from pathlib import Path
 
 SITE_ROOT = "https://site.api.espn.com/apis/site/v2/sports"
 STANDINGS_ROOT = "https://site.api.espn.com/apis/v2/sports"
+CORE_ROOT = "https://sports.core.api.espn.com/v2/sports"
 D1_GROUP = "50"  # NCAA Division I, the parent of every D1 basketball conference
 VOLLEYBALL_D1_GROUP = "90"  # the same in women's volleyball
 HOCKEY_D1_GROUP = "51"  # the same in men's hockey ("NCAA Mens Hockey"); women's answers to it with its one table
@@ -92,7 +94,10 @@ MIN_TEAMS = {
     "UEL": 36,
     "EFLC": 24,
     "WSL": 14,
+    "PLL": 8,
     "NLL": 12,
+    "MCLAX": 70,
+    "WCLAX": 125,
 }
 
 # Division I schools with no varsity team, by the number in ESPN's logo link,
@@ -279,6 +284,51 @@ def check_hockey_scoreboards(league, path, found):
     print(f"{league}: {len(met)} teams in four weeks of scoreboards, every one that met two D1 teams is listed")
 
 
+def pll_teams(league, path):
+    """The PLL's list holds its clubs, and the national and All-Star teams
+    of its summer events, which have no color."""
+    listed = get(f"{SITE_ROOT}/{path}/teams?limit=1000")["sports"][0]["leagues"][0]["teams"]
+    return [(league, int(t["id"]), t["abbreviation"], t["displayName"], 0)
+            for t in (e["team"] for e in listed) if t.get("color")]
+
+
+def college_lacrosse_teams(league, path):
+    """ESPN's site list and standings are empty for college lacrosse. Its
+    core API lists Division I and, in December 2026, two schools from
+    elsewhere on the women's side that ESPN has no games for: a member met
+    two or more others in the last spring's March and April. A school has
+    one id across college sports; a name none of its other teams has ("Xavier
+    Muskateers") gives way to basketball's."""
+    sport, slug = path.split("/")
+    core = f"{CORE_ROOT}/{sport}/leagues/{slug}/teams"
+    ids = [int(i["$ref"].split("?")[0].rsplit("/", 1)[1]) for i in get(f"{core}?limit=1000")["items"]]
+    today = datetime.date.today()
+    year = today.year if today.month > 4 else today.year - 1
+    met = {}
+    for n in range(61):
+        day = datetime.date(year, 3, 1) + datetime.timedelta(days=n)
+        data = get(f"{SITE_ROOT}/{path}/scoreboard?limit=300&dates={day:%Y%m%d}")
+        for ev in data.get("events", []):
+            a, b = (int(c["id"]) for c in ev["competitions"][0]["competitors"])
+            met.setdefault(a, set()).add(b)
+            met.setdefault(b, set()).add(a)
+    basketball, names = {}, set()
+    for lg, tid, _a, name, _g in current_rows():
+        if lg == ("MCBB" if league == "MCLAX" else "WCBB"):
+            basketball[tid] = name
+        if lg not in ("MCLAX", "WCLAX"):
+            names.add((tid, name))
+    found = []
+    for tid in ids:
+        t = get(f"{core}/{tid}")
+        if len(met.get(tid, ())) < 2:
+            print(f"{league}: leaving out {t['displayName']} ({tid}), no games in spring {year}")
+            continue
+        name = t["displayName"] if (tid, t["displayName"]) in names else basketball.get(tid, t["displayName"])
+        found.append((league, tid, t["abbreviation"], name, 0))
+    return found
+
+
 def mens_volleyball_teams(league, path):
     """The top division's standings, plus the members they miss: a team from
     ESPN's list whose schedule meets two or more different teams of that
@@ -400,6 +450,10 @@ def main():
             fresh = mens_volleyball_teams(lg, paths[lg])
         elif lg in ("MCHK", "WCHK"):
             fresh = college_hockey_teams(lg, paths[lg])
+        elif lg == "PLL":
+            fresh = pll_teams(lg, paths[lg])
+        elif lg in ("MCLAX", "WCLAX"):
+            fresh = college_lacrosse_teams(lg, paths[lg])
         elif lg in ("CBASE", "CSOFT"):
             fresh = college_diamond_teams(lg, paths[lg])
         elif lg in ("GLEAGUE", "UFL"):

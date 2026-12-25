@@ -204,6 +204,21 @@ Las Vegas | nll:LV
 San Diego | nll:SD
 Vancouver | nll:VAN
 
+# The PLL's home cities: the Redwoods play San Diego's weekend, the Whipsnakes
+# Baltimore's and the Chaos Charlotte's.
+Boston | pll:CAN
+New York | pll:ATL
+Philadelphia | pll:WAT
+Baltimore | pll:WHP
+Charlotte | pll:CHA
+Denver | pll:OUT
+Salt Lake City | pll:ARC
+San Diego | pll:RED
+
+# College lacrosse's schools with no team in a bigger college sport here
+college 118 MD
+college 174 NY
+
 # The Champions League's and the Europa League's clubs from other countries. One that plays in a league above
 # is in its metro already.
 Alkmaar | Netherlands | NL | 52.63 | 4.75 | uel:AZ

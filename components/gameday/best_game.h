@@ -37,6 +37,8 @@ inline Regulation regulation(League league) {
     return {4, 600};
   if (league == League::MCBB)
     return {2, 1200};
+  if (league == League::PLL)
+    return {4, 720};
 #if LEAGUE_CSOFT()
   if (league == League::CSOFT)
     return {7, 0};

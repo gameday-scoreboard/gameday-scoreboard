@@ -17,6 +17,7 @@
 #include "celebrate_fx.h"
 #include "favorites.h"
 #include "game_leaders.h"
+#include "games_feed.h"
 #include "games_view.h"
 #include "ha_events.h"
 #include "lacrosse.h"
@@ -97,7 +98,8 @@ static GameSnapshot event(const char *file, uint32_t team) {
 
 // A recorded final wound back to the given quarter: the finished quarters'
 // real goals, and ours and theirs so far in this one.
-static GameSnapshot playing(GameSnapshot g, int quarter, int ours, int theirs, const char *clock, const char *detail) {
+[[maybe_unused]] static GameSnapshot playing(GameSnapshot g, int quarter, int ours, int theirs, const char *clock,
+                                             const char *detail) {
   g.state = GameState::IN;
   g.completed = g.team_winner = false;
   g.period = (uint8_t) quarter;
@@ -516,6 +518,204 @@ static void test_nll_day() {
 
 #endif  // LEAGUE_NLL()
 
+#if LEAGUE_PLL() || LEAGUE_MCLAX() || LEAGUE_WCLAX()
+
+static void check_league(League league, int number, const char *key, const char *prefix, const char *path, int teams) {
+  const LeagueInfo *l = league_by_key(key);
+  CHECK(l != nullptr && l->league == league && l->sport == Sport::LACROSSE && l->logo_by_id && l->season_list);
+  CHECK_EQ((int) league, number);  // saved on panels: never renumbered
+  CHECK_EQ(std::string(l->prefix), std::string(prefix));
+  CHECK_EQ(event_url(league, "7"),
+           std::string("https://site.api.espn.com/apis/site/v2/sports/lacrosse/") + path + "/scoreboard/7");
+  int n = 0;
+  for (const auto &t : kTeams) {
+    n += t.league == league;
+    if (t.league == league)
+      CHECK(strlen(t.abbr) <= 5);  // the most the label under a logo holds
+  }
+  CHECK_EQ(n, teams);
+  CHECK(game_league_slot((uint8_t) league) < kGameLeagueCount);
+  CHECK(!in_overtime(league, 4) && in_overtime(league, 5));
+}
+
+#endif
+
+#if LEAGUE_PLL()
+
+constexpr uint32_t kCannons = 122997, kWhipsnakes = 127638, kArchers = 127631, kOutlaws = 122896;
+
+static void test_pll() {
+  check_league(League::PLL, 32, "pll", "PLL", "pll", 8);
+  CHECK_EQ(team_logo_url(League::PLL, kArchers, "ARC"),
+           std::string("https://a.espncdn.com/combiner/i?img=/i/teamlogos/pll/500-dark/127631.png&w=64&h=64"));
+  CHECK_EQ(game_progress(League::PLL, 3, 360), 625);  // 12-minute quarters
+
+  // CAN 14, WHP 12: overtime won by a two-point goal, 8/7/2026.
+  GameSnapshot g = event("event_pll_ot.json", kCannons);
+  CHECK(g.completed && g.team_winner && g.two_point_goals);
+  CHECK_EQ(status_text(g, TickerOptions(), ""), std::string("Final/OT | CAN 6-5 | WHP 5-6"));
+  CHECK_EQ(row(g), std::string("CAN 5 0 4 3 2 | WHP 2 6 3 1 0"));
+  CHECK_EQ(line_score_text(g, 128).body, std::string(" 5  0  4  3  2  14\n 2  6  3  1  0  12"));
+
+  const GameSnapshot ot = playing(g, 5, 0, 0, "9:00", "9:00 - OT");
+  const GameSnapshot two = playing(g, 5, 2, 0, "8:10", "8:10 - OT");
+  const GameSnapshot one = playing(g, 5, 1, 0, "8:10", "8:10 - OT");
+  const GameSnapshot theirs = playing(g, 5, 0, 2, "8:10", "8:10 - OT");
+  CHECK_EQ(decide_splash(ot, two, true).text, std::string("2-POINT!"));
+  CHECK_EQ(decide_splash(ot, two, true, true).text, std::string("CAN 2-POINT"));
+  CHECK_EQ(decide_splash(ot, one, true).text, std::string("GOAL!"));
+  CHECK_EQ(decide_splash(ot, theirs, true).text, std::string("WHP 2-POINT"));
+  CHECK_EQ(fav_score_banner(ot, two), std::string("CAN GOAL, 14-12"));
+  CelebPlan p = decide_celebration(ot, two, decide_splash(ot, two, true), CelebLevel::FULL, false);
+  CHECK(p.kind == CelebKind::LAX_GOAL && p.text == "2-POINT!" && p.line2.empty());
+
+  // The same on a screen of two or four games
+  const std::tm now = utc_tm(parse_iso8601_z("2026-08-08T00:30Z"));
+  auto shown = [&](const GameSnapshot &after) {
+    const Spot a = spot_from(ot, now, now);
+    GamesFeed feed;
+    feed.pool[0].c.t.event = a.event;
+    feed.read_ok(a.event, a, 1000);
+    feed.read_ok(a.event, spot_from(after, now, now), 11000);
+    return std::string(feed.pool[0].spot.word);
+  };
+  CHECK_EQ(shown(two), std::string("2-POINT"));
+  CHECK_EQ(shown(one), std::string("GOAL"));
+
+  // ARC 16, OUT 11: ESPN has no quarters for it, and calls its period 0.
+  g = event("event_pll_final.json", kOutlaws);
+  CHECK(g.state == GameState::POST && g.completed && g.period == 0);
+  CHECK_EQ(status_text(g, TickerOptions(), "").substr(0, 7), std::string("Final |"));
+  CHECK_EQ(row(g), std::string(""));
+  CHECK_EQ((int) line_score_text(g, 128).font, 0);
+  // A regular-season game with no goal in overtime ends level: nobody wins it.
+  GameSnapshot level = g;
+  level.team_score = level.opp_score = 11;
+  level.team_winner = false;
+  GameSnapshot on = level;
+  on.state = GameState::IN;
+  on.completed = false;
+  CHECK_EQ(decide_splash(on, level, true, true).text, std::string(""));
+
+  // Between seasons there is no next game. ESPN's schedule calls the playoffs
+  // the regular season, so its own record, without them, is the one to show.
+  Schedule s;
+  CHECK(parse_team_str(slurp("team_pll_arc.json"), s));
+  CHECK_EQ(s.event_id, std::string(""));
+  CHECK_EQ(s.team_record, std::string("7-5"));
+  SeasonRead r;
+  CHECK(parse_season_str(slurp("schedule_pll_arc.json"), kArchers, r));
+  CHECK_EQ((int) r.finals(), 13);
+  CHECK_EQ(season_record(r, Sport::LACROSSE, s.team_record), std::string("7-5"));
+  CHECK_EQ(season_record(r, Sport::LACROSSE, ""), std::string("7-6"));
+
+  // The championship's day, WAT 14, OUT 4
+  FinalList finals;
+  LiveList live;
+  int64_t next = 0;
+  std::string day = slurp("day_pll_20260920.json");
+  CHECK(parse_live_games(day, live, &next, &finals));
+  CHECK_EQ((int) finals.size(), 1);
+  CHECK(live.empty() && next == 0);
+}
+
+#endif  // LEAGUE_PLL()
+
+#if LEAGUE_MCLAX()
+
+constexpr uint32_t kNotreDame = 87, kPrinceton = 163, kVirginia = 258;
+
+static void test_mclax() {
+  check_league(League::MCLAX, 34, "mclax", "NCAAMLAX", "mens-college-lacrosse", 77);
+  CHECK_EQ(team_logo_url(League::MCLAX, kNotreDame, "ND"),
+           std::string("https://a.espncdn.com/combiner/i?img=/i/teamlogos/ncaa/500-dark/87.png&w=64&h=64"));
+  CHECK_EQ(scan_url(League::MCLAX, parse_iso8601_z("2026-03-28T20:00Z")),
+           std::string("https://site.api.espn.com/apis/site/v2/sports/lacrosse/mens-college-lacrosse/"
+                       "scoreboard?dates=20260328"));
+  CHECK_EQ(game_progress(League::MCLAX, 3, 450), 625);  // 15-minute quarters
+
+  // The season's first game has no time yet.
+  Schedule s;
+  CHECK(parse_team_str(slurp("team_mclax_nd.json"), s));
+  CHECK_EQ(s.event_id, std::string("401947807"));
+  CHECK_EQ(s.opp_abbr, std::string("UTAH"));
+  CHECK(s.time_tbd);
+  GameSnapshot g = event("event_mclax_pre.json", kNotreDame);
+  CHECK(g.state == GameState::PRE && g.time_tbd && !g.two_point_goals);
+  CHECK_EQ(g.team_abbr + " " + g.opp_abbr, std::string("ND UTAH"));
+
+  // The 2026 final: both ranked, PRIN 16, ND 9.
+  g = event("event_mclax_final.json", kPrinceton);
+  CHECK(g.completed && g.team_winner);
+  CHECK_EQ(g.game_name, std::string("NCAA Men's Lacrosse Championship - Final"));
+  CHECK_EQ(status_text(g, TickerOptions(), ""),
+           std::string("Final | NCAA Men's Lacrosse Championship - Final | #1 PRIN 17-2 | #2 ND 13-3"));
+  CHECK_EQ(row(g), std::string("PRIN 3 8 2 3 | ND 3 0 4 2"));
+
+  // Three overtimes are one column. ESPN leaves the clock where it stopped.
+  g = event("event_mclax_3ot.json", kVirginia);
+  CHECK(g.completed && g.period == 7);
+  CHECK_EQ(status_text(g, TickerOptions(), "").substr(0, 11), std::string("Final/3OT |"));
+  CHECK_EQ(row(g), std::string("UVA 2 3 3 4 0 | MD 4 3 4 1 1"));
+  LineScoreText t = line_score_text(g, 128);
+  CHECK_EQ(t.title, std::string("Final/3OT"));
+  CHECK_EQ(t.body, std::string(" 2  3  3  4  0  12\n 4  3  4  1  1  13"));
+  // Two goals between two reads are two goals here.
+  const GameSnapshot a = playing(g, 4, 1, 0, "9:00", "9:00 - 4th"), b = playing(g, 4, 3, 0, "8:00", "8:00 - 4th");
+  CHECK_EQ(decide_splash(a, b, true).text, std::string("GOAL!"));
+
+  // With no record from ESPN between seasons, the schedule's count is it.
+  SeasonRead r;
+  CHECK(parse_season_str(slurp("schedule_mclax_nd.json"), kNotreDame, r));
+  CHECK_EQ(season_record(r, Sport::LACROSSE, ""), std::string("13-3"));
+}
+
+#endif  // LEAGUE_MCLAX()
+
+#if LEAGUE_WCLAX()
+
+constexpr uint32_t kMaryland = 120, kSyracuse = 183;
+
+static void test_wclax() {
+  check_league(League::WCLAX, 35, "wclax", "NCAAWLAX", "womens-college-lacrosse", 133);
+  CHECK_EQ(game_progress(League::WCLAX, 3, 450), 625);  // 15-minute quarters
+
+  Schedule s;
+  CHECK(parse_team_str(slurp("team_wclax_md.json"), s));
+  CHECK_EQ(s.event_id, std::string("401946335"));
+  CHECK_EQ(s.kickoff_epoch, parse_iso8601_z("2027-02-05T17:00Z"));
+  CHECK_EQ(s.opp_abbr, std::string("UMBC"));
+  GameSnapshot g = event("event_wclax_pre.json", kMaryland);
+  CHECK(g.state == GameState::PRE && !g.time_tbd);
+  TickerOptions o;
+  o.league = "NCAAWLAX";
+  CHECK_EQ(status_text(g, o, "Fri 11:00 AM"), std::string("NCAAWLAX | Fri 11:00 AM"));
+
+  // SYR 10, ND 9 in four overtimes on 4/11/2026: the longest game ESPN has
+  g = event("event_wclax_4ot.json", kSyracuse);
+  CHECK(g.completed && g.team_winner && g.period == 8);
+  CHECK_EQ(status_text(g, TickerOptions(), ""), std::string("Final/4OT | #3 SYR 12-3 | #15 ND 11-4"));
+  CHECK_EQ(row(g), std::string("SYR 2 1 4 2 1 | ND 2 2 2 3 0"));
+  CHECK_EQ(line_score_text(g, 128).title, std::string("Final/4OT"));
+  const std::tm now = utc_tm(parse_iso8601_z("2026-04-11T20:00Z"));
+  const Spot spot = spot_from(g, now, now);
+  CHECK_EQ(std::string(spot.when) + " " + spot.clock, std::string("4OT FINAL"));
+
+  SeasonRead r;
+  CHECK(parse_season_str(slurp("schedule_wclax_md.json"), kMaryland, r));
+  CHECK(r.finals() >= 15);
+
+  // A day of the season's first week, before its games
+  LiveList live;
+  int64_t next = 0;
+  std::string day = slurp("day_wclax_20270205.json");
+  CHECK(parse_live_games(day, live, &next));
+  CHECK(live.empty());
+  CHECK_EQ(next, parse_iso8601_z("2027-02-05T17:00Z"));  // the ones with no time yet don't count
+}
+
+#endif  // LEAGUE_WCLAX()
+
 int main() {
   test_off();
 #if SPORT_LACROSSE()
@@ -532,6 +732,15 @@ int main() {
   test_nll_live();
   test_nll_goals();
   test_nll_day();
+#endif
+#if LEAGUE_PLL()
+  test_pll();
+#endif
+#if LEAGUE_MCLAX()
+  test_mclax();
+#endif
+#if LEAGUE_WCLAX()
+  test_wclax();
 #endif
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
