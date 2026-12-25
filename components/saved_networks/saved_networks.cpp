@@ -91,6 +91,7 @@ void SavedNetworks::setup() {
   // Every scan, the Wi-Fi component's own and scan()'s, says which saved
   // networks are in range.
   w->add_scan_results_listener(this);
+  this->watch_hotspot_();
 #ifdef USE_IMPROV_BLE
   // A failed setup from the app hands the whole list back, not just the
   // network it was on.
@@ -351,6 +352,7 @@ void SavedNetworks::note_joined_(const std::string &ssid, const std::string &pas
   // Forget and Add network are held off while it is set. The live list may
   // still be the blank setup network, so the saved ones go back below.
   const bool was_setup = this->in_setup_.exchange(false);
+  this->hotspot_use_.online();
   // This outage is over, and so is its hotspot password. The next one's is
   // made now rather than at the drop, so the hotspot never comes up open or
   // with the old one. A hotspot held for the phone's page keeps the old one:
@@ -456,6 +458,7 @@ bool SavedNetworks::hotspot_save(const std::string &ssid, const std::string &pas
     std::lock_guard<std::mutex> lock(this->mutex_);
     this->try_.begin(ssid.c_str(), password.c_str());
   }
+  this->hotspot_use_.saved(millis());
   this->defer([this, ssid, password]() {
     auto *w = wifi::global_wifi_component;
     if (w == nullptr)
@@ -516,6 +519,7 @@ void SavedNetworks::hotspot_timeout_() {
   if (!this->in_setup_ && this->count() > 0)
     trying_unsaved(false);
   this->reapply();
+  this->stop_own_try_();
 }
 
 SavedNetworks::HotspotFix SavedNetworks::hotspot_fix(bool from_page) {
@@ -538,6 +542,8 @@ SavedNetworks::HotspotFix SavedNetworks::hotspot_fix(bool from_page) {
     }
     out.active = !this->in_setup_ && this->list_.count > 0;
     out.state = this->try_.state;
+    if (from_page && out.state == wifi_list::TryState::JOINING)
+      this->hotspot_use_.page(now);
     const char *ssid = out.state == wifi_list::TryState::NONE ? this->list_.nets[0].ssid : this->try_.net.ssid;
     if (out.state == wifi_list::TryState::NONE && out.reason == wifi_list::LostReason::JOIN_FAILS) {
       // Any saved network's joins can be the ones failing. One forgotten
@@ -621,6 +627,111 @@ bool SavedNetworks::hold_hotspot() {
   this->hotspot_held_ = true;
   this->set_timeout("hotspot-hold", wifi_list::HOTSPOT_HOLD_MS, [this]() { this->end_hotspot_hold_(); });
   return true;
+}
+
+void SavedNetworks::note_hotspot_phones(uint8_t phones) {
+  const bool joined = phones > this->hotspot_use_.phones;
+  this->hotspot_use_.set_phones(phones, millis());
+  if (joined)
+    this->defer([this]() { this->stop_own_try_(); });
+}
+
+void SavedNetworks::note_hotspot_press() {
+  this->hotspot_use_.press(millis());
+  this->defer([this]() { this->stop_own_try_(); });
+}
+
+void SavedNetworks::note_hotspot_up() {
+  this->hotspot_use_.hotspot_up(millis());
+  this->defer([this]() { this->stop_own_try_(); });
+}
+
+void SavedNetworks::note_hotspot_page() { this->hotspot_use_.page(millis()); }
+
+void SavedNetworks::note_hotspot_list() {
+  if (!this->list_opened_.exchange(true))
+    this->note_hotspot_page();
+}
+
+bool SavedNetworks::tries_held() {
+  if (!this->hotspot_use_.active(millis()) || this->in_setup_ || app_provisioning())
+    return false;
+  std::lock_guard<std::mutex> lock(this->mutex_);
+  return this->list_.count > 0 && this->try_.state != wifi_list::TryState::JOINING;
+}
+
+// The hold stops the next try. One already under way would still scan and
+// move the hotspot for about ten seconds. During the hold retry_connect()
+// (ESPHome 2026.12.2) only puts the Wi-Fi component in its cooldown, where a
+// Save is tried at once. After esp_wifi_disconnect() alone it can take the
+// end of this try for the leave it expects from the one before, and a Save
+// waits out its 46 second connect timeout.
+void SavedNetworks::stop_own_try_() {
+  auto *w = wifi::global_wifi_component;
+  wifi_ap_record_t ap;
+  wifi_mode_t mode;
+  // Without the hotspot there is no hold, and retry_connect() would try.
+  if (w == nullptr || w->is_connected() || this->hotspot_held_ || !this->tries_held() ||
+      esp_wifi_get_mode(&mode) != ESP_OK || mode != WIFI_MODE_APSTA || esp_wifi_sta_get_ap_info(&ap) == ESP_OK)
+    return;
+  w->retry_connect();
+  esp_wifi_disconnect();
+}
+
+// The weakest signal an access point on the hotspot's channel is picked at
+// over a stronger one elsewhere.
+static constexpr int8_t PIN_RSSI = -75;
+
+void SavedNetworks::pin_hotspot_try(wifi_sta_config_t *sta) {
+  this->pinned_ = false;
+  auto *w = wifi::global_wifi_component;
+  if (w == nullptr || this->hotspot_use_.phones == 0 || this->in_setup_)
+    return;
+  char ssid[wifi_list::SSID_SIZE];
+  {
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    // Again only after the router refused the password there. Any other end
+    // means that access point isn't answering, and the next try is for any.
+    if (this->list_.count == 0 || this->try_.state != wifi_list::TryState::JOINING ||
+        this->try_.pinned > this->try_.refused ||
+        strncmp(reinterpret_cast<const char *>(sta->ssid), this->try_.net.ssid, sizeof(sta->ssid)) != 0)
+      return;
+    memcpy(ssid, this->try_.net.ssid, sizeof(ssid));
+  }
+  uint8_t channel = 0;
+  wifi_second_chan_t second;
+  esp_wifi_get_channel(&channel, &second);
+  {
+    wifi::ScanResultsLock lock(w);
+    const wifi::WiFiScanResult *best = nullptr;
+    bool best_here = false;
+    for (const auto &r : w->get_scan_result()) {
+      if (strcmp(r.get_ssid().c_str(), ssid) != 0)
+        continue;
+      const bool here = r.get_channel() == channel && r.get_rssi() >= PIN_RSSI;
+      if (best == nullptr || (here && !best_here) || (here == best_here && r.get_rssi() > best->get_rssi())) {
+        best = &r;
+        best_here = here;
+      }
+    }
+    if (best == nullptr)
+      return;
+    sta->bssid_set = true;
+    memcpy(sta->bssid, best->get_bssid().data(), sizeof(sta->bssid));
+    sta->channel = best->get_channel();
+    sta->scan_method = WIFI_FAST_SCAN;
+  }
+  {
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    this->try_.pinned++;
+  }
+  this->pinned_ = true;
+  ESP_LOGD(TAG, "Trying it on channel %u, the hotspot is on %u", sta->channel, channel);
+}
+
+void SavedNetworks::note_join_failed() {
+  if (this->pinned_.exchange(false))
+    this->defer([this]() { this->hotspot_try_again_(); });
 }
 
 void SavedNetworks::end_hotspot_hold_() {
@@ -743,6 +854,7 @@ void SavedNetworks::on_wifi_scan_results(const wifi::wifi_scan_vector_t<wifi::Wi
     }
     this->forget_scan_later_();
   }
+  this->list_opened_ = false;
 #ifdef USE_IMPROV_BLE
   // Off Wi-Fi, whether a saved network was in range is half of what the
   // Bluetooth advert says about why the panel can't get back on
