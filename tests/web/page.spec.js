@@ -4873,6 +4873,7 @@ test("Check for updates says so when the panel couldn't verify the update server
   await tab(page, "device");
   await expect(page.locator("#fwText")).toHaveText("You're up to date, v2026.10.0");
   await reset(request, { update_check: "failed", unverified: ["updates"] });
+  await open(page, "device/updates");
   await page.locator("#actions button").click();
   await expect(page.locator("#toast")).toHaveText("Couldn't verify the update server, so nothing was installed.", { timeout: 10000 });
   await expect(page.locator("#fwSub")).toContainText("Couldn't verify the update server, so nothing was installed.");
