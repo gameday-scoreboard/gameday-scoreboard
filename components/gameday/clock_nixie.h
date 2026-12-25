@@ -176,10 +176,7 @@ inline uint32_t clk_nixie(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
   bool moving = running;
   for (int i = 0; i < l.n; i++) {
     const float p = clk_turning(k, t, i, kClkNixieFade);
-    // The frame after a change ends draws its last step
-    const bool was = k.fresh || running || t.ms - k.turned[i] < kClkNixieFade + 3 * kClkFrameMs ||
-                     run < kClkNixieRun + 3 * kClkFrameMs;
-    if (!was && !redo)
+    if (k.settled[i] && !running && !redo)
       continue;
     const int x0 = clk_nixie_x(l, i), y0 = l.y0;
     clk_back_box(f, k, x0, y0, x0 + l.tw - 2, y0 + l.th - 1);
@@ -190,7 +187,8 @@ inline uint32_t clk_nixie(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
         clk_nixie_light(f, k, l, x0, y0, k.from[i], 1 - p);
       clk_nixie_light(f, k, l, x0, y0, k.to[i], p);
     }
-    moving = moving || t.ms - k.turned[i] < kClkNixieFade + 2 * kClkFrameMs;
+    k.settled[i] = p >= 1 && !running;
+    moving = moving || !k.settled[i];
   }
   // The colon: two neon lamps that breathe once every two seconds
   const float in = clk_clamp((float) (t.ms - t.sec_ms) / 300.0f, 0, 1);

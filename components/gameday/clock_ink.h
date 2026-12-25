@@ -293,6 +293,9 @@ struct ClkKeep {
   int from[6]{};         // the digits before the last change, -1 blank
   int to[6]{};           // and now
   uint32_t turned[6]{};  // when each changed
+  // Whether the end of digit i's last change is on the screen. Until it is, the
+  // digit is drawn on every frame, however late a frame comes.
+  bool settled[6]{};
   ClkDigits digits{}, small{};
   uint16_t *back{nullptr};  // the parts that don't move, the screen's size
   int back_px{0};
@@ -326,10 +329,12 @@ inline void clk_turn(ClkKeep &k, const ClkNow &t) {
     if (k.fresh) {
       k.from[i] = k.to[i] = now[i];
       k.turned[i] = t.ms - 60000;
+      k.settled[i] = false;
     } else if (now[i] != k.to[i]) {
       k.from[i] = k.to[i];
       k.to[i] = now[i];
       k.turned[i] = t.sec_ms;
+      k.settled[i] = false;
     }
   }
 }

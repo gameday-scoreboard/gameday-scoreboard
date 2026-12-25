@@ -163,6 +163,55 @@ static void test_nothing_left() {
       }
 }
 
+// The page's own timing (firmware/pages/clock_big.yaml): a second begins when
+// the page sees it. No frame lands for gap ms from gap_from on, as when the
+// panel is busy with something else.
+static void run_paused(Screen &s, uint8_t look, int from, int ms, int gap_from, int gap) {
+  uint32_t due = 0, sec_ms = 0;
+  int second = -1;
+  for (int i = 0; i <= ms; i += 50) {
+    if (i >= gap_from && i < gap_from + gap)
+      continue;
+    ClkNow t = when(from + i / 1000, i % 1000);
+    if (t.second != second)
+      sec_ms = t.ms;
+    else if ((int32_t) (t.ms - due) < 0)
+      continue;
+    second = t.second;
+    t.sec_ms = sec_ms;
+    due = t.ms + clk_draw(s.f, s.k, look, t);
+  }
+}
+
+// A pause anywhere in a change: once the panel draws again the change ends,
+// and nothing of it is left on the screen
+static void test_paused_change() {
+  static const struct {
+    int from;
+    const char *what;
+  } kTurns[] = {{hms(14, 59, 59), "2:59 to 3:00"}, {hms(15, 9, 59), "3:09 to 3:10"}};
+  for (const auto &z : kSizes)
+    for (uint8_t look = 0; look < kClkLooks; look++)
+      for (const auto &turn : kTurns)
+        for (const int gap : {200, 500, 2500}) {
+          int stuck = 0, first = -1, most = 0;
+          for (int at = 0; at <= 2200; at += 50) {
+            Screen s(z[0], z[1], 0x1234), fresh(z[0], z[1], 0x4321);
+            run_paused(s, look, turn.from, 1000 + at + gap + 3400, 900 + at, gap);
+            const ClkNow t = when(turn.from + 9, 900);
+            clk_draw(s.f, s.k, look, t);
+            clk_draw(fresh.f, fresh.k, look, t);
+            int x = 0, y = 0;
+            const int n = s.differs(fresh, x, y);
+            if (n > 0 && stuck++ == 0)
+              first = at - 100;
+            most = n > most ? n : most;
+          }
+          CHECK(stuck == 0, "%s %dx%d, %s: a %d ms pause at %d places leaves up to %d pixels stuck, first %d ms in",
+                kNames[look], z[0], z[1], turn.what, gap, stuck, most, first);
+        }
+}
+
 // Picking one after another on the same page: each is the look it would be
 // had it come up first
 static void test_switching() {
@@ -467,6 +516,7 @@ static void test_digits() {
 int main() {
   test_bounds();
   test_nothing_left();
+  test_paused_change();
   test_switching();
   test_wall_hands();
   test_second_hand_steps();

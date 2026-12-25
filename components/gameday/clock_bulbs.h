@@ -122,11 +122,11 @@ inline uint32_t clk_bulbs(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
   }
   bool moving = false;
   for (int i = 0; i < 4; i++) {
-    const uint32_t since = t.ms - k.turned[i];
-    if (!redo && since >= kClkCoolMs + 3 * kClkFrameMs)
+    if (k.settled[i] && !redo)
       continue;
-    moving = moving || since < kClkCoolMs + kClkFrameMs;
     const float p = clk_turning(k, t, i, kClkCoolMs), warm = clk_clamp(p * 3, 0, 1), cool = (1 - p) * (1 - p);
+    k.settled[i] = p >= 1;
+    moving = moving || !k.settled[i];
     const int col = l.stacked ? i % 2 * l.step : i * l.step + (i / 2) * l.gap;
     const int x0 = l.x0 + col * l.pitch, y0 = l.y0 + (l.stacked ? i / 2 * (kClkBulbH * l.down + 1) : 0);
     for (int y = 0; y < kClkBulbH; y++)

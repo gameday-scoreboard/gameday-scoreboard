@@ -131,6 +131,7 @@ inline uint32_t clk_flip(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
       if (fresh) {
         k.from[i] = k.to[i] = now[i];
         k.turned[i] = t.ms - 60000;
+        k.settled[i] = true;  // the card below is its last step
       }
       if (i < l.n)
         clk_flip_card(f, k, l, l.x0 + i * (l.w + l.gap), k.to[i], k.to[i], i > 0, 1);
@@ -142,12 +143,14 @@ inline uint32_t clk_flip(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
       k.from[i] = k.to[i];
       k.to[i] = now[i];
       k.turned[i] = t.sec_ms;
+      k.settled[i] = false;
     }
-    const uint32_t since = t.ms - k.turned[i];
-    if (since >= kClkFlipMs + 3 * kClkFrameMs)
+    if (k.settled[i])
       continue;
-    clk_flip_card(f, k, l, l.x0 + i * (l.w + l.gap), k.from[i], k.to[i], i > 0, clk_turning(k, t, i, kClkFlipMs));
-    moving = moving || since < kClkFlipMs + kClkFrameMs;
+    const float p = clk_turning(k, t, i, kClkFlipMs);
+    clk_flip_card(f, k, l, l.x0 + i * (l.w + l.gap), k.from[i], k.to[i], i > 0, p);
+    k.settled[i] = p >= 1;
+    moving = moving || !k.settled[i];
   }
   return clk_next(moving, t);
 }
