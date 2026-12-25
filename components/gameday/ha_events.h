@@ -120,12 +120,16 @@ inline const char *ha_play(const GameSnapshot &cur, int points) {
     default:
       break;
   }
-  switch (points) {
+  switch (football_points(cur, points)) {
     case 6:
     case 7:
     case 8:
       return "touchdown";
     case 3:
+#if LEAGUE_UFL()
+      if (cur.three_try)
+        return "three_point";
+#endif
       return "field_goal";
     case 1:
       return "extra_point";
@@ -625,7 +629,7 @@ class HaTracker {
   // copy at the first that holds the whole 90 s would send the first again;
   // that needs ESPN to serve the old copy for a minute and a half.
   static int back_base_(const GameSnapshot &cur, int stored, int before, int now) {
-    int td = stored - before;
+    int td = football_points(cur, stored - before);
     if (cur.sport == Sport::FOOTBALL && td >= 6 && td <= 8 && now - before == 3)
       return before;
     return std::min(stored, now);

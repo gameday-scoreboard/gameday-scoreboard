@@ -161,6 +161,14 @@ size_t render(const GameSnapshot &prev, const GameSnapshot &g, int64_t now) {
   }
   if (g.sport == Sport::BASKETBALL)
     n += basketball_series(g).size();
+#if LEAGUE_PWHL()
+  if (g.sport == Sport::HOCKEY) {
+    n += pwhl_board_record(g.team_record).size() + pwhl_board_record(g.opp_record).size();
+    GameSnapshot held = g;  // as the panel reads a game that just ended
+    pwhl_hold_level(held, now);
+    n += hockey_clock_text(held).size() + hockey_situation(held, nullptr).size();
+  }
+#endif
   n += volleyball_sets(g).size() + (size_t) board_team_score(g) + (size_t) board_opp_score(g);
   n += volleyball_match_point(g) ? 1 : 0;
 #if SPORT_LACROSSE()
@@ -481,6 +489,11 @@ size_t season(const SeasonRead &r, int64_t now) {
       n += season_record(r, sport, record).size() + recap_body(r, sport, record).size();
       n += season_recap_ready(r, record) ? 1 : 0;
     }
+#if LEAGUE_PWHL()
+  SeasonRead pwhl = r;
+  pwhl.pwhl = true;
+  n += recap_body(pwhl, Sport::HOCKEY, "").size();
+#endif
   for (const SeasonGame &g : season_upcoming(r, now))
     for (bool wide : {false, true})
       n += schedule_line(panel_tm(g.kickoff_epoch), g, wide).size();
@@ -515,6 +528,29 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     for (const auto &g : live)
       sink = sink + g.away_abbr.size() + g.home_abbr.size();
   }
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  {
+    // Every game's note as its card's name (diamond_round).
+    LiveList live;
+    FinalList finals;
+    PendingList pending;
+    int64_t next = 0;
+    ChunkReader r(data, size, chunk);
+    if (parse_live_games(r, live, &next, &finals, &pending, nullptr, nullptr, kDiamondNames))
+      sink = sink + recap(finals, pending, next, now, (uint8_t) (LEAGUE_CSOFT() ? League::CSOFT : League::CBASE));
+  }
+#endif
+
+#if LEAGUE_PWHL() || LEAGUE_WCHK()
+  // The ticker's day of the leagues whose colors are the firmware's own.
+  for (League league : {League::PWHL, League::WCHK}) {
+    StripList strip;
+    ChunkReader r(data, size, chunk);
+    parse_strip_day(r, (uint8_t) league, strip);
+    for (const StripGame &g : strip)
+      sink = sink + g.away_rgb + g.home_rgb;
+  }
+#endif
 
   Schedule team;
   {

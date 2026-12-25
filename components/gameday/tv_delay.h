@@ -445,8 +445,16 @@ class TvHold {
         text = tv_play_text(g);
         this->score_play_ = key;
       }
+#if LEAGUE_UFL()
+      const std::string at = g.ufl ? clock_text(g) : std::string();
+      if (text.empty() && ours + theirs == 3 && !at.empty() && at == this->td_at_)
+        text = (ours > 0 ? g.team_abbr : g.opp_abbr) + " 3-point try";
+      snprintf(this->td_at_, sizeof(this->td_at_), "%s", ours + theirs == 6 ? at.c_str() : "");
+#endif
       if (text.empty())
-        text = both ? "New score" : (ours > 0 ? g.team_abbr : g.opp_abbr) + " " + tv_score_word(g.sport, ours > 0 ? ours : theirs);
+        text = both ? "New score"
+                    : (ours > 0 ? g.team_abbr : g.opp_abbr) + " " +
+                          tv_score_word(g.sport, football_points(g, ours > 0 ? ours : theirs));
     } else if (over || (ha_at_break(g) && !this->break_)) {
       kind = "period";
       text = ha_period_text(g);
@@ -520,6 +528,9 @@ class TvHold {
   bool break_{false};
   int64_t play_{0};
   int64_t score_play_{0};  // the play the latest score took its words from
+#if LEAGUE_UFL()
+  char td_at_[16]{};  // the clock at a touchdown that was the latest score, for its try (read_try)
+#endif
   char away_[8]{}, home_[8]{};
   TvPlay log_[kTvPlayMax];  // its plays, oldest first
   size_t log_n_{0};

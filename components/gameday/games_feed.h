@@ -193,6 +193,15 @@ struct GamesFeed {
       if (spot.two_point_goals && points == 2)
         word = "2-POINT";
 #endif
+#if LEAGUE_UFL()
+      if (r->c.league == (uint8_t) League::UFL) {
+        if (points == 4)
+          word = "FIELD GOAL";  // from 60 yards or more
+        // As read_try: its try from the 8, right after the touchdown
+        else if (points == 3 && before.word != nullptr && before.word[0] == 'T' && !strcmp(before.clock, spot.clock))
+          word = "3-POINT";
+      }
+#endif
       // An extra point doesn't cut its touchdown's show short
       if (word[0] != '\0' || r->scored_ms == 0 || now - r->scored_ms >= kGamesShowMs) {
         r->spot.hit = (int8_t) side;

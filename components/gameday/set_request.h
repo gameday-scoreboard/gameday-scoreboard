@@ -139,6 +139,20 @@ inline int clamp_tv_delay(int seconds) {
   return seconds < kTvDelayMinSeconds ? kTvDelayMinSeconds : seconds > kTvDelayMaxSeconds ? kTvDelayMaxSeconds : seconds;
 }
 
+#if LEAGUE_UCL() || LEAGUE_UEL()
+// A club picked in the Champions League or the Europa League is followed in
+// its own league when this firmware has that: every game it plays, the cup's
+// too, and never the same club twice.
+inline uint8_t own_league(uint8_t league, uint32_t id) {
+  if (league != (uint8_t) League::UCL && league != (uint8_t) League::UEL)
+    return league;
+  for (const Team &t : kTeams)
+    if (t.espn_id == id && t.league != League::UCL && t.league != League::UEL && same_clubs((uint8_t) t.league, league))
+      return (uint8_t) t.league;
+  return league;
+}
+#endif
+
 // "nfl:6" -> league + id. False for "none"/"" (id 0) or garbage.
 inline bool parse_team_ref(const std::string &v, uint8_t &league, uint32_t &id) {
   league = 0;
@@ -152,6 +166,9 @@ inline bool parse_team_ref(const std::string &v, uint8_t &league, uint32_t &id) 
   if (info == nullptr)
     return false;
   league = (uint8_t) info->league;
+#if LEAGUE_UCL() || LEAGUE_UEL()
+  league = own_league(league, id);
+#endif
   return id != 0;
 }
 
