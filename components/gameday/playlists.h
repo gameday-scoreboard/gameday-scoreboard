@@ -20,6 +20,7 @@
 #include "league_mask.h"
 #include "message.h"
 #include "set_request.h"
+#include "tourney.h"
 
 namespace espn {
 
@@ -527,6 +528,27 @@ inline uint8_t sport_rows(uint8_t sports) { return (sports & (sports - 1)) != 0 
 // Is row (1 + Sport) one of these rows?
 inline bool sport_row_has(uint8_t rows, uint8_t row) {
   return row >= 1 && row <= kSportCount && ((rows >> (row - 1)) & 1u) != 0;
+}
+
+// A playlist's name in Home Assistant's Playlist select, given the sport and
+// tournament rows it offers now, a bit each. One the owner named like a row
+// above the playlists ("All favorites", "Bowl season") gets a word after it:
+// with two the same, picking it played the row. While that row isn't on offer
+// the playlist keeps its own name, which automations already use.
+inline std::string list_option_name(const std::string &name, uint8_t sport_rows, uint8_t tourney_rows) {
+  bool row = name == "All favorites";
+  for (uint8_t r = 1; r <= kSportCount; r++)
+    row = row || (sport_row_has(sport_rows, r) && name == kSportRowNames[r - 1]);
+  for (uint8_t t = 0; t < kTourneyCount; t++)
+    row = row || (((tourney_rows >> t) & 1u) != 0 && name == kTourneys[t].name);
+  return row ? name + " playlist" : name;
+}
+
+// Is option this playlist's? By either name, whichever the select lists now:
+// ESPHome drops a pick that isn't listed. Only a row's name has a second one, at
+// 17 bytes or more too long to be another playlist's own (kListNameMax).
+inline bool list_is_option(const std::string &name, const std::string &option) {
+  return name == option || list_option_name(name, 0xFF, 0xFF) == option;
 }
 
 // What played before a schedule: a playlist, a sport row or a tournament row
