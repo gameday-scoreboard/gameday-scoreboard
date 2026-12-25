@@ -425,6 +425,15 @@ button { font: inherit; color: inherit; }
 .ideas-sheet .icheck input { accent-color: var(--accent); width: 18px; height: 18px; }
 .ideas-sheet .ideadetails { margin: 4px 0 0 26px; }
 .ideas-sheet .ideamsg { min-height: 1.2em; margin: 12px 0; font-size: 14px; }
+.beta-sheet h3 { margin: 14px 0 4px; font-size: 15px; }
+.beta-sheet ul { margin: 0; padding-left: 20px; line-height: 1.4; }
+.beta-sheet li { margin: 6px 0; }
+.beta-sheet li.try { margin-left: -20px; padding: 8px 0; list-style: none; border-top: 1px solid var(--line); }
+.beta-sheet li.try:first-child { border-top: 0; }
+.beta-sheet li.try span { display: block; color: var(--muted); font-size: 14px; }
+.beta-sheet .linkbtn { font-size: 14px; }
+.beta-sheet .actions { margin-top: 16px; align-items: center; }
+.beta-sheet .actions .linkbtn { margin: 0 8px; }
 /* Report a problem: what gets sent, in words, and the raw report */
 .rsent { margin: 14px 0 0; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
 .rsent summary { cursor: pointer; font-size: 14px; font-weight: 600; }
@@ -569,6 +578,8 @@ button { font: inherit; color: inherit; }
 .games { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 /* The Teams grid under an On now search: the column's gap spaces it. */
 .games .tiles { margin-top: 0; }
+.gwhich { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 2px 2px 0; color: var(--muted); font-size: 13px; }
+.gwhich .linkbtn { margin: 0; padding: 4px 0; font-size: 13px; }
 .gh { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 8px 2px 0; }
 /* A league tab: its games sit in the same column as the team grid under them. */
 .gslot { display: contents; }
@@ -667,7 +678,8 @@ button { font: inherit; color: inherit; }
 .plist .psports { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 0; }
 .plist .psports .plabel, .plist .psports .phint { color: var(--muted); font-size: 12px; }
 .plist .psports .chips { margin-top: 0; }
-.plist .psports .phint { flex-basis: 100%; }
+.plist .psports .phint, .plist .psports .leaguefold { flex-basis: 100%; }
+.plist .psports .leaguefold { margin-top: 0; }
 .popts .chip.look { display: inline-flex; align-items: center; min-height: 30px; padding: 3px 6px; }
 .popts .chip.look .pmark { width: 20px; height: 20px; }
 .popts .chip.look .pmark.dot { width: 14px; height: 14px; margin: 0 3px; }
@@ -814,15 +826,15 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .chev { width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2; transition: transform .15s; flex: none; margin-right: 4px; }
 .xbtn[aria-expanded="true"] .chev { transform: rotate(90deg); }
 .xbody { padding: 0 0 12px 32px; }
-/* The list of sports, in the team chooser and under Live games' More leagues */
-.sports, #liveMore { margin-top: 8px; }
-.sports .xbtn, #liveMore .xbtn { width: 100%; padding: 9px 0; gap: 10px; font-size: 15px; }
-.sports .xname small, #liveMore .xname small { color: var(--muted); line-height: 1.35; }
+/* The list of sports: the team chooser, setup, and More leagues under Live games and in a playlist */
+.sports, .leaguefold { margin-top: 8px; }
+.sports .xbtn, .leaguefold .xbtn { width: 100%; padding: 9px 0; gap: 10px; font-size: 15px; }
+.sports .xname small, .leaguefold .xname small { color: var(--muted); line-height: 1.35; }
 .sports .xbtn[aria-expanded="true"] small { display: none; }
-.sports .xbody, #liveMore .xbody { margin-top: 0; padding: 0 0 12px; }
+.sports .xbody, .leaguefold .xbody { margin-top: 0; padding: 0 0 12px; }
 .sports .chip { font-size: 13px; padding: 6px 12px; }
 .sports .emoji { flex: none; width: 28px; font-size: 21px; line-height: 1; text-align: center; }
-#liveMore .sports { margin-top: 0; }
+.leaguefold .sports { margin-top: 0; }
 .xbody .ctl:first-of-type { border-top: 1px solid var(--rule); }
 .xrow.waiting .xname > span { color: var(--muted); }
 .xrow.waiting .card-hint, .cardsw .card-hint { color: var(--warn); }
