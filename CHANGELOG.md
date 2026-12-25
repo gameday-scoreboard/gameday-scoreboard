@@ -86,6 +86,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 🗓️ Each picture on the **Pictures** tab has **When it plays**: **Between games**, **Game day morning** before a favorite's game, or **On a date** to have every turn that day each year, like a birthday GIF. The tile says when it plays, and **What plays when** on the Display tab lists them all
 - 🌤️ **Weather** page, sky look: the temperature, what it feels like and the words start on one edge, a few pixels in from the side, and the next hours turn shows one hour in bigger letters, a later one each time round (2, 4, then 6 hours out)
 - 📡 When scores or the weather stop, the panel, its page and the ticker say why: **Can't get online** when your internet is out, **Waiting on ESPN** or **Waiting on the forecast** when those aren't answering
+- 🧪 With **Follow beta** on, the device page says what's new in each beta and what to try, once per update
 - 🏆 When your team wins the College Football Playoff title game or the Super Bowl, a **Champions** card shows between games for two days, with the final score and every playoff win on the way. A panel playing **Bowl season** or **NFL playoffs** shows it too
 
 ### 🐛 Fixes
