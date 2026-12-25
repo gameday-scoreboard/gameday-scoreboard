@@ -1224,6 +1224,14 @@ const homeColleges = (state) => {
       </form>
     </div>
   </div>
+  <div class="modal" id="betaModal" role="dialog" aria-modal="true" aria-labelledby="betaTitle">
+    <div class="sheet ideas-sheet beta-sheet">
+      <h2 id="betaTitle"></h2>
+      <p class="hint">Your panel just updated. Thanks for testing.</p>
+      <div id="betaBody"></div>
+      <div class="actions"><button type="button" class="btn primary" id="betaDone">Got it</button><button type="button" class="linkbtn" id="betaBroken">Something's broken</button></div>
+    </div>
+  </div>
   <div class="wiz" id="wiz" role="dialog" aria-modal="true" aria-labelledby="wizTitle" hidden>
     <div class="wizsheet">
       <div class="wizhead"><button class="linkbtn" id="wizBack">Back</button><span class="wizstep" id="wizStep"></span><button class="wizx" id="wizClose" aria-label="Close setup">✕</button></div>
@@ -4471,6 +4479,7 @@ const homeColleges = (state) => {
     $("#autoupdRow").hidden = S.autoupd === undefined;
     // Older firmware and the demo build have no beta to follow.
     $("#betaRow").hidden = S.beta === undefined;
+    betaNews();
     // The rollback line and the important mark in the firmware box read this
     // document, which can land after the update entity does.
     if (((S.update_failed || "") !== fwFailed || !!S.update_important !== fwImportant ||
@@ -5593,10 +5602,10 @@ const homeColleges = (state) => {
   // the panel before anything changes. The page ships in the same firmware as
   // the route, so the file is read only for Export. A 404 there (firmware
   // without it) hides the section.
-  // The panel takes a backup of up to 16384 bytes (settings_doc.h
+  // The panel takes a backup of up to 20480 bytes (settings_doc.h
   // kSettingsMaxBytes), sent compact. A file can be bigger than that on disk:
   // pages before this one saved it indented.
-  const BACKUP_MAX = 16384;
+  const BACKUP_MAX = 20480;
   const BACKUP_FILE_MAX = 65536;
   const backupNote = (t) => { const n = $("#bkNote"); n.textContent = t; n.hidden = !t; };
   const readBackup = async () => {
@@ -8730,6 +8739,74 @@ const homeColleges = (state) => {
     if ($("#reportEmail").value) $("#reportText").focus(); else $("#reportEmail").focus();
     readReport();
   };
+  // ---- a new beta: what changed and what to try ----------------------------
+  // scripts/beta_notes.py writes the file for each beta. Shown once per beta
+  // in this browser, on a panel with Follow beta on that runs that beta.
+  const BETA_NOTES = "https://install.gameday-scoreboard.com/firmware/waveshare-beta/beta-notes.json";
+  let betaAsked = "";  // the version whose notes were read, or found missing
+  let betaDoc = null;  // notes waiting to be shown
+  let betaShown = "";  // the version whose notes are on the page now
+  const betaSeen = (v) => {
+    try {
+      if (v === undefined) return localStorage.getItem("betaSeen") || "";
+      localStorage.setItem("betaSeen", v);
+    } catch (_) {}
+    return "";
+  };
+  const betaList = (host, title, rows, more, draw) => {
+    if (!rows.length) return;
+    host.appendChild(el("h3", null, title));
+    const list = host.appendChild(el("ul"));
+    rows.slice(0, 3).forEach((r) => list.appendChild(draw(r)));
+    if (!more.length) return;
+    const btn = host.appendChild(el("button", "linkbtn", "Show all " + more.length));
+    btn.type = "button";
+    btn.onclick = () => {
+      list.replaceChildren(...more.map(draw));
+      btn.remove();
+    };
+  };
+  function betaNews() {
+    const version = String((S && S.version) || "").replace(/^v/, "");
+    if (!S || !S.beta || !version.includes("-beta.") || betaSeen() === version) return;
+    if (betaAsked !== version) {
+      betaAsked = version;
+      betaDoc = null;
+      fetch(BETA_NOTES, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+        // The site has the newest beta's notes only.
+        if (!d || d.v !== 1 || d.version !== version || betaAsked !== version) return;
+        betaDoc = d;
+        betaNews();
+      }).catch(() => {});
+      return;
+    }
+    // Setup and an open box or sheet go first; the next state brings this back.
+    if (!betaDoc || S.setup === false || !$("#wiz").hidden || document.querySelector(".modal.open, .lsheet:not([hidden])")) return;
+    const news = betaDoc.new || [], all = betaDoc.changes || [], tries = betaDoc.try || [];
+    const body = $("#betaBody");
+    body.replaceChildren();
+    $("#betaTitle").textContent = "New beta: v" + version;
+    betaList(body, "What's new", news.length ? news : all, news.length || all.length > 3 ? all : [], (t) => el("li", null, t));
+    betaList(body, "Try these", tries, tries.length > 3 ? tries : [], (t) => {
+      const li = el("li", "try");
+      li.appendChild(el("b", null, t.do));
+      if (t.see) li.appendChild(el("span", null, t.see));
+      return li;
+    });
+    betaShown = version;
+    betaDoc = null;
+    $("#betaModal").classList.add("open");
+    $("#betaDone").focus();
+  }
+  const closeBeta = () => {
+    betaSeen(betaShown);
+    $("#betaModal").classList.remove("open");
+  };
+  $("#betaDone").onclick = closeBeta;
+  $("#betaBroken").onclick = () => { closeBeta(); $("#reportOpen").click(); };
+  $("#betaModal").onclick = (ev) => { if (ev.target.id === "betaModal") closeBeta(); };
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && $("#betaModal").classList.contains("open")) closeBeta(); });
+
   $("#reportCancel").onclick = closeReport;
   $("#reportModal").onclick = (ev) => { if (ev.target.id === "reportModal") closeReport(); };
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && $("#reportModal").classList.contains("open")) closeReport(); });

@@ -184,6 +184,9 @@ void GamedayComponent::send_test_event_() {
         break;
       case ::espn::Sport::HOCKEY:
       case ::espn::Sport::SOCCER:
+#if SPORT_LACROSSE()
+      case ::espn::Sport::LACROSSE:
+#endif
         e.play = "goal";
         e.points = 1;
         break;
