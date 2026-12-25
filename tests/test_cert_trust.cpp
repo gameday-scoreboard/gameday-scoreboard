@@ -108,6 +108,17 @@ int main() {
     CHECK(flags == kCertNotTrusted && !c.unverified() && !c.refused());
   }
 
+  // The clock is never set from a server the panel can't verify: refused as for
+  // no source at all, and seen as refused
+  CHECK(may_go_unverified(Source::SCORES) && may_go_unverified(Source::LOGOS) && may_go_unverified(Source::FORECAST));
+  CHECK(!may_go_unverified(Source::NONE) && !may_go_unverified(Source::CLOCK));
+  {
+    CertCheck c;
+    uint32_t flags = kCertNotTrusted;
+    CHECK(c.step(kCertVerifyFailed, 1, &flags, Source::CLOCK) == kCertVerifyFailed);
+    CHECK(flags == kCertNotTrusted && c.refused() && !c.unverified());
+  }
+
   // A server the panel can verify
   {
     CertCheck c;
@@ -139,6 +150,7 @@ int main() {
   CHECK(std::string(source_word(Source::SCORES)) == "scores");
   CHECK(std::string(source_word(Source::LOGOS)) == "logos");
   CHECK(std::string(source_word(Source::FORECAST)) == "forecast");
+  CHECK(std::string(source_word(Source::CLOCK)) == "clock");
 
   const char *const PANEL = "../components/gameday/gameday.cpp", *const LOGO_READS = "../components/gameday/logo_cache.cpp";
 
@@ -149,13 +161,14 @@ int main() {
     return std::string(out);
   };
   CHECK(listed({}) == "");
-  CHECK(listed({true, false, false, false}) == "[\"scores\"]");
-  CHECK(listed({false, false, false, true}) == "[\"updates\"]");
-  CHECK(listed({false, true, false, true}) == "[\"logos\",\"updates\"]");
-  CHECK(listed({true, true, true, true}) == "[\"scores\",\"logos\",\"forecast\",\"updates\"]");
+  CHECK(listed({true, false, false, false, false}) == "[\"scores\"]");
+  CHECK(listed({false, false, false, false, true}) == "[\"updates\"]");
+  CHECK(listed({false, true, false, false, true}) == "[\"logos\",\"updates\"]");
+  CHECK(listed({false, false, false, true, true}) == "[\"clock\",\"updates\"]");
+  CHECK(listed({true, true, true, true, true}) == "[\"scores\",\"logos\",\"forecast\",\"clock\",\"updates\"]");
   // It goes in as each state is sent. A panel left on the Clock hardly ever
   // rebuilds the kept document, so one written there would be hours old.
-  CHECK(count_in(PANEL, "unverified_json(unverified, ::espn::unverified_now());") == 1);
+  CHECK(count_in(PANEL, "unverified_json(unverified, ::espn::unverified_now(this->clock_set_()));") == 1);
   CHECK(count_in(PANEL, "doc[\"unverified\"]") == 0);
 
   // Only the reads of scores, logos and the forecast may go unverified. A new
@@ -164,10 +177,17 @@ int main() {
   CHECK(count_in(PANEL, "UnverifiedOk unverified_ok(::espn::Source::SCORES);") == 1);
   CHECK(count_in(PANEL, "UnverifiedOk unverified_ok(j.need_wx == 5 ? ::espn::Source::NONE : ::espn::Source::FORECAST);") == 1);
   CHECK(count_in(LOGO_READS, "UnverifiedOk ") == 1);
-  // Every look for an update forgets how the last one went (look_for_update_)
-  CHECK(count_in(PANEL, "beta_update_->update()") == 1);
-  CHECK(count_in(PANEL, "update_look_starts();") == 1);
-  // and so does one started from Home Assistant, once it connects
+  // The clock read names itself, and only it does
+  CHECK(count_in(PANEL, "ReadFor read_for(::espn::Source::CLOCK);\n    auto container = this->http_->get(HTTP_CLOCK_URL") == 1);
+  CHECK(count_in(PANEL, "Source::CLOCK") == 1);
+  // A tapped check and a Follow beta switch forget how the last look for an
+  // update went. The panel's own two don't: in an outage they learn nothing
+  // about the server, and the notice stays up.
+  CHECK(count_in(PANEL, "beta_update_->update()") == 4);
+  CHECK(count_in(PANEL, "::espn::forget_update_refusal();\n  this->beta_update_->update();") == 1);
+  CHECK(count_in(PANEL, "::espn::forget_update_refusal();\n    this->beta_update_->update();") == 1);
+  CHECK(count_in(PANEL, "forget_update_refusal();") == 2);
+  // Any look that reaches a server forgets it too, on its own
   CHECK(count_in("../components/gameday/cert_trust.cpp", "s_update_refused = false;") == 2);
 
   printf("cert trust: %d checks, %d failures\n", checks, failures);

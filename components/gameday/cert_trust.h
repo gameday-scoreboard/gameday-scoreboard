@@ -15,13 +15,19 @@
 
 namespace espn {
 
-// What a read is for. NONE: refuse a server that can't be verified.
-enum class Source : uint8_t { NONE, SCORES, LOGOS, FORECAST };
-static constexpr int kSources = 4;
+// What a read is for. NONE: refuse a server that can't be verified. CLOCK is
+// refused as well, since anyone could set a false date, but the state says so:
+// with no clock the panel reads no scores.
+enum class Source : uint8_t { NONE, SCORES, LOGOS, FORECAST, CLOCK };
+static constexpr int kSources = 5;
+
+inline bool may_go_unverified(Source s) {
+  return s == Source::SCORES || s == Source::LOGOS || s == Source::FORECAST;
+}
 
 // The state's word for each, for the device page and the apps.
 inline const char *source_word(Source s) {
-  static const char *const kWords[kSources] = {"", "scores", "logos", "forecast"};
+  static const char *const kWords[kSources] = {"", "scores", "logos", "forecast", "clock"};
   return kWords[(int) s];
 }
 
@@ -51,7 +57,7 @@ class CertCheck {
     const bool top = !this->started_;
     this->started_ = true;
     if (top && cert_unknown_root(ret, *flags)) {
-      if (allowed == Source::NONE) {
+      if (!may_go_unverified(allowed)) {
         this->refused_ = true;
         return ret;
       }
@@ -80,9 +86,10 @@ static constexpr uint32_t kUnverifiedForS = 24 * 3600;
 inline bool unverified_lately(uint32_t at, uint32_t now) { return at != 0 && now - at < kUnverifiedForS; }
 
 // What the panel couldn't verify, as the state has it: what it read in the
-// last day, and "updates" when its last look for one was refused for that.
+// last day, "clock" when it has no time because that read was refused, and
+// "updates" when its last look for one was refused.
 struct Unverified {
-  bool scores, logos, forecast, updates;
+  bool scores, logos, forecast, clock, updates;
 };
 
 // The state's "unverified" list: ["scores","updates"], or "" when there is none.
@@ -94,6 +101,7 @@ inline void unverified_json(char (&out)[kUnverifiedJsonMax], const Unverified &u
   } parts[] = {{u.scores, source_word(Source::SCORES)},
                {u.logos, source_word(Source::LOGOS)},
                {u.forecast, source_word(Source::FORECAST)},
+               {u.clock, source_word(Source::CLOCK)},
                {u.updates, "updates"}};
   size_t n = 0;
   out[0] = '\0';
@@ -111,28 +119,38 @@ inline Source &source_here() {
   return source;
 }
 
-// While one of these lives, this task's connections may go ahead to a server
-// the panel can't verify. Only around a read of public data: never one that
-// sends a key or a password, and never the firmware or its release feed.
-class UnverifiedOk {
+// While one of these lives, this task's reads are for that source.
+class ReadFor {
  public:
-  explicit UnverifiedOk(Source source) : before_(source_here()) { source_here() = source; }
-  ~UnverifiedOk() { source_here() = this->before_; }
-  UnverifiedOk(const UnverifiedOk &) = delete;
-  UnverifiedOk &operator=(const UnverifiedOk &) = delete;
+  explicit ReadFor(Source source) : before_(source_here()) { source_here() = source; }
+  ~ReadFor() { source_here() = this->before_; }
+  ReadFor(const ReadFor &) = delete;
+  ReadFor &operator=(const ReadFor &) = delete;
 
  private:
   Source before_;
 };
 
+// The same for a source that may go unverified: this task's connections go
+// ahead to a server the panel can't verify. Only around a read of public data:
+// never one that sends a key or a password, and never the firmware or its
+// release feed.
+class UnverifiedOk : public ReadFor {
+ public:
+  using ReadFor::ReadFor;
+};
+
 #ifdef USE_ESP32
-// As it stands now. From any task.
-Unverified unverified_now();
-// A new look for an update starts: forget how the last one went.
-void update_look_starts();
+// As it stands now. From any task. A clock that is set, from whatever source,
+// ends the word about the refused read.
+Unverified unverified_now(bool clock_set);
+// The owner asked for a new look for an update: forget how the last one went.
+// The panel's own looks don't: one that never reaches the server says nothing
+// about it.
+void forget_update_refusal();
 #else
-inline Unverified unverified_now() { return {}; }
-inline void update_look_starts() {}
+inline Unverified unverified_now(bool) { return {}; }
+inline void forget_update_refusal() {}
 #endif
 
 }  // namespace espn

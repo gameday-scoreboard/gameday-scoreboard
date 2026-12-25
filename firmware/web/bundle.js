@@ -6732,19 +6732,21 @@ const homeColleges = (state) => {
       $("#guardText").textContent = "The panel is running hot. Keep it out of direct sun and give it some air behind it.";
     }
   };
-  // What the panel read in the last day from a server it couldn't verify, and
-  // "updates" when it refused the update server for that
-  // (components/gameday/cert_trust.h).
+  // What the panel read in the last day from a server it couldn't verify,
+  // "clock" when it has no time because it refused to take it from one, and
+  // "updates" when it refused the update server (components/gameday/cert_trust.h).
   const unverified = (what) => !!S && (S.unverified || []).includes(what);
   const renderTrust = () => {
     const read = ["scores", "logos", "forecast"].filter(unverified);
+    const clock = unverified("clock");
     const refused = unverified("updates");
-    $("#trust").hidden = !read.length && !refused;
-    if (!read.length && !refused) return;
+    $("#trust").hidden = !read.length && !clock && !refused;
+    if ($("#trust").hidden) return;
     const list = read.length > 2 ? "scores, logos and forecast" : read.join(" and ");
-    $("#trustName").textContent = read.length ? "Couldn't verify where the " + list + (read.join() === "forecast" ? " comes from" : " come from")
+    $("#trustName").textContent = clock ? "Couldn't verify where the time comes from" : read.length ? "Couldn't verify where the " + list + (read.join() === "forecast" ? " comes from" : " come from")
       : "Couldn't verify the update server";
-    $("#trustText").textContent = (read.length ? "They still show, but the panel can't be sure they're real. " : "")
+    $("#trustText").textContent = (clock ? "The panel needs the time before it can show scores. No time server has answered, and it won't take the time from a server it can't verify. "
+      : read.length ? "They still show, but the panel can't be sure they're real. " : "")
       + (refused ? "It won't install an update from a server it can't verify." : "");
   };
   // The history across the full width (a day at most), newest at the right,

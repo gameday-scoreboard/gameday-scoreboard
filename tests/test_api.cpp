@@ -273,7 +273,7 @@ std::string full_preview_json() {
 // The unverified list, spliced only when there is something in it (cert_trust.h).
 std::string full_unverified_json() {
   char buf[espn::kUnverifiedJsonMax];
-  espn::unverified_json(buf, {true, true, true, true});
+  espn::unverified_json(buf, {true, true, true, true, true});
   return buf;
 }
 

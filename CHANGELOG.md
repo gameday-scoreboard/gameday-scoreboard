@@ -55,7 +55,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 
 ### ✨ New
 
-- 🔏 A panel that hasn't been updated in years keeps showing scores, logos and the forecast when it can no longer verify where they come from, and the device page says so. It never installs an update from a server it can't verify
+- 🔏 A panel that hasn't been updated in years keeps showing scores, logos and the forecast when it can no longer verify where they come from, and the device page says so. It never installs an update or sets its clock from a server it can't verify
 - 🏠 More than one panel? The device page lists them all: tap the button beside the panel's name to see each one's live screen, open its page, copy its address or turn it on and off, or all of them at once
 - 🏈 **Games on screen** on the Display tab puts **Two games** or **Four games** on the panel together while more than one is on: your favorites first, then the closest ones. Pick a **Look**: **Hot seat**, one big game that changes with the action, **Color wall** or **Every field**. On 128x64, 256x64 and 128x128
 - 🤝 Two or more panels on the same Wi-Fi can **Team up**: the device page offers it once it finds the second one, and turns it on at all of them. They split the live games so no two show the same one, and a touchdown, home run, goal or win of a favorite runs from one to the next while a rival's panel goes gray
