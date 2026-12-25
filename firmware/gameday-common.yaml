@@ -620,7 +620,7 @@ script:
   # rather than risk the stall; the next connect tries again.
   # Advertising stops before any of that. ESPHome starts it again as soon as
   # a phone drops, and Bluedroid keeps it on air for the 0.2 s it takes to
-  # shut down (BTA_DISABLE_DELAY, ESP-IDF 5.5.6). A phone that connected then
+  # shut down (BTA_DISABLE_DELAY, ESP-IDF 6.1.1). A phone that connected then
   # crashed the panel: Bluedroid closes that link after freeing the table the
   # close reads (gap_ble_c_connect_cback, espressif/esp-idf#19197).
   - id: gd_ble_off
