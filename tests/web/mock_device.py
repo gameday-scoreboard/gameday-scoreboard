@@ -188,7 +188,8 @@ SET_H = without_off((REPO / "components/gameday/set_request.h").read_text(encodi
 F1_SCENES = ("track", "ribbon", "battle", "driver")
 # golf_settings.h kGolfSceneKeys, in the panel's order
 GOLF_SCENES = ("board", "golfer", "course", "holecam")
-LIVE_SPORTS = ("f1", "golf", "ufc") + (("nascar",) if switches()["NASCAR"] else ())
+BOARDS = tuple(s for s in ("nascar", "indycar") if switches()[s.upper()])  # racing_board.h kBoardSeries
+LIVE_SPORTS = ("f1", "golf", "ufc") + BOARDS
 F1_DRIVERS = ("ANT", "RUS", "PIA", "NOR", "VER", "LEC", "HAM", "ALO")
 SET_KEYS = tuple(re.findall(r'"(\w+)"', re.search(r"kSetKeys\[\] = \{(.*?)\};", SET_H, re.S).group(1)))
 # celebnow's refusals (celeb_now.h celeb_now_words), by their "why".
@@ -303,7 +304,7 @@ def athlete_abbr(name):
 UFC_CARDS = ("main", "maincard", "all", "off")  # ufc_settings.h kUfcCardsKeys
 
 
-def nascar_driver(v):
+def board_driver(v):
     """racing_board.h board_driver_from(): an id and a name, "" for none. None for anything else."""
     m = re.fullmatch(r"([0-9]{1,10}):(.*)", v)
     name = message_clean(re.sub("[,;]", "", m[2]), 23, False) if m else ""
@@ -1774,9 +1775,9 @@ def apply_set(kv):
             # f1_code_ok: two or three letters, lower case read as upper, "" for none
             if re.fullmatch(r"([A-Za-z]{2,3})?", v):
                 STATE["f1driver"] = v.upper()
-        elif k == "nascardriver":
-            if nascar_driver(v) is not None:
-                STATE["nascardriver"] = nascar_driver(v)
+        elif k in ("nascardriver", "indycardriver"):
+            if board_driver(v) is not None:
+                STATE[k] = board_driver(v)
         elif k == "nick":
             # utf8_only(): parse_qs turns bytes that aren't UTF-8 into U+FFFD; the firmware drops them.
             STATE["nick"] = message_clean(v.replace("\ufffd", ""), LIMITS["kNickMax"], False)

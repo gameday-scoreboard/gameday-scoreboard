@@ -26,7 +26,7 @@ namespace espn {
 // four games at once (games_feed.h), goes up in the board's place, so it
 // takes the board's turns and is never in SportTurn. NASCAR and each one
 // after it is a race board (racing_board.h), on F1's page.
-enum class SportUp : uint8_t { NONE = 0, F1 = 1, GOLF = 2, UFC = 3, GAMES = 4, NASCAR = 5 };
+enum class SportUp : uint8_t { NONE = 0, F1 = 1, GOLF = 2, UFC = 3, GAMES = 4, NASCAR = 5, INDYCAR = 6 };
 
 inline bool sport_is_race_board(SportUp s) { return kRacingBoards && s >= SportUp::NASCAR; }
 
@@ -46,6 +46,10 @@ RACING_SHARED inline const char *sport_up_word(SportUp s) {
 #if LEAGUE_NASCAR()
     case SportUp::NASCAR:
       return "NASCAR";
+#endif
+#if LEAGUE_INDYCAR()
+    case SportUp::INDYCAR:
+      return "IndyCar";
 #endif
     default:
       return "the board";

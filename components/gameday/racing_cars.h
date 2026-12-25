@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
-// Paints and draws a racing series' car (nascar_car_art.h)
+// Paints and draws a racing series' car (nascar_car_art.h, indycar_car_art.h)
 // in a car's own colors, with its number on it.
 //
 // ESPN sends each car's number and make and no colors, so the colors most
 // cars wore for most of the season are kept in a list for each series
-// (nascar_paint.h); a car not in it wears its maker's.
+// (nascar_paint.h, indycar_paint.h); a car not in it wears its maker's.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
@@ -44,6 +44,8 @@ inline CarPaint car_paint(const PaintRow *list, size_t len, const char *num, Rac
       return {0xE0A000, 0x18181C, 0x101010};
     case RaceMake::FORD:
       return {0x1450D8, 0xF0F0F0, 0xFFFFFF};
+    case RaceMake::HONDA:
+      return {0xD0102A, 0xF0F0F0, 0xFFFFFF};
     default:
       return {0x9098A0, 0x18181C, 0x101010};
   }

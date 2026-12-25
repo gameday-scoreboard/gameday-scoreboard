@@ -606,14 +606,16 @@ static void test_show(const RaceCase &rc) {
   }
 
   // Each track fits its box, the cars on it and in the race's direction
-  for (const char *name : kTrackRaces)
+  const RaceTrack *track = rc.series.track;
+  do {
     for (const Size &z : kSizes) {
       f = {};
       f.w = z.w;
       f.h = z.h;
       ShowTrack &t = show.track;
-      b.race = name;
+      b.race = track->word;
       espn::detail::show_track_fit(f, t, b);
+      CHECK(t.src == (const void *) track->pt);
       CHECK(t.n > 3 && t.w * t.h <= kShowGround);
       for (float u = 0; u < 1; u += 0.01f)
         for (float side : {-1.0f, 1.0f}) {
@@ -622,6 +624,7 @@ static void test_show(const RaceCase &rc) {
           CHECK(x >= t.x0 && y >= t.y0 && x <= t.x0 + t.w - 1 && y <= t.y0 + t.h - 1);
         }
     }
+  } while ((track++)->word[0] != '\0');
 }
 
 #endif  // RACING_BOARDS()

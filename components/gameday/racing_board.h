@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // The racing page for a series whose feed has the running order alone:
-// NASCAR's Cup. No gaps and no circuit, so in place of F1's scenes it is a
-// board: each car's place, its number in a box and its driver's surname.
+// NASCAR's Cup and IndyCar. No gaps and no circuit, so in place of F1's scenes
+// it is a board: each car's place, its number in a box and its driver's
+// surname.
 //
 // Where each fact comes from:
 // - The races, their times and states and the drivers' names: ESPN's site
@@ -15,7 +16,7 @@
 // ESPN moves the order and the lap together, every 10 to 25 minutes of a
 // NASCAR race (Talladega, October 2026), so the board never shows the order
 // without saying which lap it is from, and how long ago it came once the panel
-// has seen it move.
+// has seen it move. How often it moves IndyCar's isn't known.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
@@ -31,11 +32,16 @@
 
 #include "fav_names.h"
 #include "live_sports.h"
+#include "race_tracks.h"
 #include "racing_cars.h"
 #include "sport_turn.h"
 #if LEAGUE_NASCAR()
 #include "nascar_car_art.h"
 #include "nascar_paint.h"
+#endif
+#if LEAGUE_INDYCAR()
+#include "indycar_car_art.h"
+#include "indycar_paint.h"
 #endif
 
 #if defined(__GNUC__) && !defined(__clang__)
@@ -65,6 +71,7 @@ struct BoardSeries : RacingSeries {
   const PaintRow *paint;
   uint8_t paints;
   const CarArt *art;
+  const RaceTrack *track;
 };
 
 // A race rain stops or puts off can run days late, and ESPN keeps it under
@@ -93,12 +100,40 @@ inline constexpr BoardSeries kNascarSeries{
     kNascarSay,
     kNascarPaint,
     sizeof(kNascarPaint) / sizeof(kNascarPaint[0]),
-    &kNascarCar};
+    &kNascarCar,
+    kNascarTracks};
+#endif
+
+#if LEAGUE_INDYCAR()
+// Its road course race is INDIANAPOLIS too, without the 500.
+inline constexpr BoardSay kIndycarSay[] = {{"INDIANAPOLIS 500", "INDY 500"}, {"INDIANAPOLIS", "INDY GP"},
+                                           {"ST. PETERSBURG", "ST. PETE"},   {"WASHINGTON", "WASHINGTON"},
+                                           {"MILWAUKEE RACE 1", "MILWAUKEE 1"}, {"MILWAUKEE RACE 2", "MILWAUKEE 2"},
+                                           {nullptr, nullptr}};
+// The off season is 26 weeks, September to March. How often ESPN moves this
+// order in a race isn't known: none has been recorded yet.
+inline constexpr BoardSeries kIndycarSeries{
+    {"irl", "INDYCAR", false, false, 60 * 1000, 300 * 1000, 5 * 3600, kBoardRaceS},
+    "indycar",
+    "indycardriver",
+    SportUp::INDYCAR,
+    kLiveIndycar,
+    200 * 86400,
+    "INDYCAR",
+    {"GRAND PRIX OF ", ""},
+    kIndycarSay,
+    kIndycarPaint,
+    sizeof(kIndycarPaint) / sizeof(kIndycarPaint[0]),
+    &kIndycarCar,
+    kIndycarTracks};
 #endif
 
 inline constexpr const BoardSeries *kBoardSeries[] = {
 #if LEAGUE_NASCAR()
     &kNascarSeries,
+#endif
+#if LEAGUE_INDYCAR()
+    &kIndycarSeries,
 #endif
 };
 constexpr uint8_t kBoards = sizeof(kBoardSeries) / sizeof(kBoardSeries[0]);
@@ -417,7 +452,7 @@ inline uint32_t board_since(uint32_t since_ms, uint16_t &top_lap, uint8_t cars_b
 
 // Adds the board's part to /gameday/state's ages, the object in buf: seconds
 // since the last round that read, and since the order last moved at the
-// latest, -1 for not known. At most 57 characters more for "nascar".
+// latest, -1 for not known. At most 59 characters more for "indycar".
 inline void board_ages_add(char *buf, size_t n, const char *key, int32_t read_s, int32_t moved_s) {
   const size_t len = strlen(buf);
   if (len > 0)  // from its closing brace
@@ -576,6 +611,8 @@ inline const char *board_make_word(RaceMake m) {
       return "CHEVY";
     case RaceMake::FORD:
       return "FORD";
+    case RaceMake::HONDA:
+      return "HONDA";
     default:
       return "";
   }
@@ -612,9 +649,10 @@ inline void board_turn_at(bool live, F1State state, uint32_t up_ms, uint32_t &in
 
 // How long the page's turns have run. They start again when a race comes, goes
 // green or ends, so its winner is always the first thing after it. They start
-// again when the scoreboard has it over too (f1_over): it is read apart from
-// the race and can be a minute behind, and the points wait for it. With the
-// page down they wait: a turn less than half seen starts again when the page
+// again when its points are in: those wait for the scoreboard to have the race
+// over too (f1_over), which can be a minute later, and their read can fail and
+// be tried again. Until then its result hasn't been shown (`shown`). With the
+// page down the turns wait: a turn less than half seen starts again when the page
 // is back, and any other is followed by the next, so a page up for half a
 // minute at a time still gets through all of them.
 struct BoardClock {
@@ -624,7 +662,7 @@ struct BoardClock {
   RacingId comp{0};
   F1State state{F1State::PRE};
   bool live{false};
-  bool over{false};  // f1_over, since the turns last started
+  bool done{false};  // over with its points in, since the turns last started
 
   // The board is picked to go up: a new run, unless it is still in one.
   void pick() {
@@ -632,15 +670,16 @@ struct BoardClock {
       this->run_ms = 0;
   }
 
-  // At each frame: how long the turns have run.
-  uint32_t tick(uint32_t now_ms, bool is_live, bool is_over, const F1Race &r) {
+  // At each frame: how long the turns have run. is_done: the race is over in
+  // both reads and the points read after it are in (board_points_shown).
+  uint32_t tick(uint32_t now_ms, bool is_live, bool is_done, const F1Race &r) {
     const RacingId c = is_live ? r.comp : 0;
     const F1State s = is_live ? r.state : F1State::PRE;
     const uint32_t gone = this->drawn_ms != 0 ? now_ms - this->drawn_ms : 0;
-    const bool now_over = is_live && is_over;
-    if (is_live != this->live || c != this->comp || s != this->state || (now_over && !this->over)) {
+    const bool now_done = is_live && is_done;
+    if (is_live != this->live || c != this->comp || s != this->state || (now_done && !this->done)) {
       this->ms = this->run_ms = 0;
-      this->over = now_over;
+      this->done = now_done;
     } else if (gone <= 1000) {  // a frame is drawn every 200 ms or sooner
       this->ms += gone;
       this->run_ms += gone;
@@ -653,7 +692,7 @@ struct BoardClock {
     this->comp = c;
     this->state = s;
     this->drawn_ms = now_ms != 0 ? now_ms : 1;
-    if (this->over && this->run_ms >= kBoardRunMs)
+    if (this->done && this->run_ms >= kBoardRunMs)
       this->shown = c;
     return this->ms;
   }

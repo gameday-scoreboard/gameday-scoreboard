@@ -1928,7 +1928,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Each works on one series' data; which one is its weekend's `series`.
   void f1_tick_(F1Data &d, ::espn::SportUp page);  // from loop(): whether the page is up, and Director
 #if RACING_BOARDS()
-  // NASCAR on the same page as a board (racing_board.h,
+  // NASCAR and IndyCar on the same page as a board (racing_board.h,
   // racing_board.cpp): a race is an F1Data like F1's, with what the board adds.
   struct BoardData : F1Data {
     const ::espn::BoardSeries &series() const { return *static_cast<const ::espn::BoardSeries *>(this->week.series); }

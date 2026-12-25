@@ -790,7 +790,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
 #if RACING_BOARDS()
   // Each series, on the afternoon of a race the seeds have
   for (const BoardSeries *series : kBoardSeries) {
-    const int64_t then = 1803238080;
+    const int64_t then = series->up == SportUp::NASCAR ? 1803238080 : 1779645600;
     F1Weekend races;
     BoardPoints points;
     ChunkSource a(data, size, chunk), b(data, size, chunk);
