@@ -319,7 +319,7 @@ When the panel turns on, dims and turns off by itself, each on a card of its own
 
 ### Panel
 
-- **Nickname**: give each panel a name, like "Living room" or "Garage", so you can tell them apart. Setup asks for it first, as [Where is this scoreboard?](/get-started/setup/#name-the-panel). The page's header and the browser tab show it, and so does the panel list in the iPhone app. Up to 32 characters (fewer with accents); emoji are left out. Clear the box to go back to the panel's own name. The nickname doesn't change the panel's network name, its address, its Wi-Fi hotspot or its name in Home Assistant.
+- **Nickname**: give each panel a name, like "Living room" or "Garage", so you can tell them apart. Setup asks for it first, as [Where is this scoreboard?](/get-started/setup/#name-the-panel). The page's header and the browser tab show it, and so does the panel list in the iPhone app. Up to 32 characters (fewer with accents); emoji are left out, and a name of emoji alone isn't saved. Clear the box to go back to the panel's own name. The nickname doesn't change the panel's network name, its address, its Wi-Fi hotspot or its name in Home Assistant.
 - **Address** and **Name**: the panel's IP address and its name on your network.
 - **Your panels**: how many Game Day panels are on your network. **Show** opens [the list](#your-panels), where you can also search for one that's missing.
 - **Check for updates** asks the update server now. The **Firmware** line under it says what it found, with **Install** when a new release is out. See [Firmware updates](/using/updates/).
@@ -361,7 +361,7 @@ While a new release waits, **Diagnostics** also shows **Update ready on the tick
 
 - **Email** is where we reply.
 - **What happened** is what the panel did or showed, and when.
-- **Include recent log** (on to start) adds the panel's recent warnings and errors. Turn it off and the report goes without them. We'll help you either way.
+- **Include recent log** (on to start) adds the panel's recent warnings and errors, such as why it couldn't join your Wi-Fi (the network's name is left out). Turn it off and the report goes without them. We'll help you either way.
 - **What gets sent**, folded shut, shows the whole report in words: the panel's name, board and size, the firmware, the last restart, memory, chip temperature, Wi-Fi signal and drops, the last ESPN read, the mode, your favorites, any saved crash, the log lines and the level the log is kept at (the **Log detail** setting under [Diagnostics](#diagnostics)). **Show the raw report** shows it exactly as it goes, with your email and what you wrote.
 
 After **Send**, the box says it's sent and that we reply by email within one business day. If it can't get through, it says why, keeps what you wrote, and **Send** becomes **Try again**. If support doesn't answer in time, the report may still have arrived, so look for our email before you try again. Closing the box while it says **Sending...** doesn't stop a report already on its way: open it again to see how the send ended. Until support answers, it says **Your earlier report is still sending...**. Once a report is in, the words you sent are cleared, so pressing **Send** again can't send the same report twice.
@@ -377,7 +377,7 @@ A red box near the bottom of the Device tab has the three buttons that restart t
 
 ### FCC information
 
-Folded at the very bottom. **Show on panel** puts the panel's model, FCC ID and FCC statement on its own screen for about a minute, then it goes back to the board. A panel that was switched off turns on for it and stays on. One that is dimmed or dark for the night lights up for it, then goes back to the night setting. See [FCC information](/fcc/).
+Folded at the very bottom. **Show on panel** puts the panel's model, FCC ID and FCC statement on its own screen for about 80 seconds, then it goes back to the board. A panel that was switched off turns on for it and stays on. One that is dimmed or dark for the night lights up for it, then goes back to the night setting. See [FCC information](/fcc/).
 
 ## Help shape Game Day
 

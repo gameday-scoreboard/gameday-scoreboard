@@ -8101,8 +8101,33 @@ static void test_update_nudge() {
   t.dark = true;
   CHECK(!update_nudge_on(t, d));
   CHECK_EQ(d.day, 0);
-  // It starts the first time it may show and runs an hour.
+  // So does a page with no ticker: After the game's, or a golf round's.
   t.dark = false;
+  t.covered = true;
+  CHECK(!update_nudge_on(t, d));
+  CHECK_EQ(d.day, 0);
+  {
+    // Game days only: off from the last final, on at 6:45 for a 7 PM game.
+    // It says so for the 15 minutes before the game, and not under it.
+    UpdateNudgeInputs g = in;
+    UpdateNudgeDay day;
+    g.dark = true;
+    for (int s = 0; s < 105 * 60; s += 10) {
+      g.now = in.now + s;
+      CHECK(!update_nudge_on(g, day));
+    }
+    CHECK_EQ(day.day, 0);
+    g.hour = 18;
+    g.dark = false;
+    g.now = in.now + 105 * 60;
+    CHECK(update_nudge_on(g, day));
+    g.now += 14 * 60;
+    CHECK(update_nudge_on(g, day));
+    g.live = true;
+    CHECK(!update_nudge_on(g, day));
+  }
+  // It starts the first time it may show and runs an hour.
+  t.covered = false;
   t.now = in.now + 600;
   CHECK(update_nudge_on(t, d));
   CHECK_EQ(d.day, in.today);
@@ -8114,6 +8139,10 @@ static void test_update_nudge() {
   CHECK(!update_nudge_on(t, d));
   CHECK_EQ(d.since, in.now + 600);
   t.live = false;
+  t.covered = true;  // and another page
+  CHECK(!update_nudge_on(t, d));
+  CHECK_EQ(d.since, in.now + 600);
+  t.covered = false;
   CHECK(update_nudge_on(t, d));
   t.now = in.now + 600 + kUpdateNudgeS - 1;
   CHECK(update_nudge_on(t, d));
@@ -11417,6 +11446,12 @@ static void test_message() {
   CHECK_EQ(message_clean("Jos\xC3\xA9\xE2\x80\x99s", kMsgTextMax, true), std::string("Jos\xC3\xA9\xE2\x80\x99s"));
   // Cut at the cap, never inside a character, and no trailing space.
   CHECK_EQ(message_clean("abc\xC3\xA9", 4, true), std::string("abc"));
+  // 200 accented letters from Home Assistant are 400 bytes: the banner keeps
+  // the first 100, none cut in half.
+  std::string accents, kept;
+  for (int i = 0; i < 200; i++)
+    (i < 100 ? kept : accents) += "\xC3\xA9";
+  CHECK_EQ(message_clean(kept + accents, kMsgTextMax, true), kept);
   CHECK_EQ(message_clean("ab cd", 3, true), std::string("ab"));
   CHECK_EQ(message_clean(std::string(300, 'x'), kMsgTextMax, true).size(), kMsgTextMax);
   // A byte that isn't UTF-8 is left out: the state document carries the
@@ -13471,6 +13506,45 @@ static void test_score_log() {
     CHECK_EQ(l[6], std::string("Q4 4:00 Williams 1 yd run, DAL 23-12"));
     CHECK_EQ(l[7], std::string("Q4 3:50 Safety, PHI 14-23"));
     CHECK_EQ(l[8], std::string("OT 6:01 Aubrey 33 yd FG, DAL 26-14"));
+  }
+
+  // A field goal blocked and run back is a touchdown, as in Rams at Eagles on
+  // September 21, 2025 (ESPN's type, points, yards and text). A made one still
+  // reads FG.
+  {
+    ScoreLog bfg;
+    bfg.update(log_read(26, 27, 4, "1:51"));
+    bfg.update(log_read(26, 30, 4, "1:50", "Field Goal Good", 3, 21, "J. Elliott", 38));
+    bfg.update(log_read(26, 36, 4, "0:03", "Blocked Field Goal", 6, 21, "J. Karty", 61,
+                        "Jordan Davis 61 Yd Return of Blocked Field Goal "));
+    std::vector<std::string> b = bfg.lines("401");
+    CHECK_EQ(b.size(), (size_t) 2);
+    CHECK_EQ(b[0], std::string("Q4 1:50 Elliott 38 yd FG, PHI 30-26"));
+    CHECK_EQ(b[1], std::string("Q4 0:03 Davis 61 yd blocked FG return, PHI 36-26"));
+    // Two scores between reads, the last a made field goal: still a field goal.
+    bfg.update(log_read(29, 36, 5, "9:00", "Field Goal Good", 3, 6, "B. Aubrey", 50));
+    bfg.update(log_read(29, 46, 5, "2:00", "Field Goal Good", 3, 21, "J. Elliott", 20));
+    b = bfg.lines("401");
+    CHECK_EQ(b.back(), std::string("OT 2:00 Elliott 20 yd FG, PHI 46-29"));
+    // Text that doesn't say who ran it back: no name, as the one ESPN gives may
+    // be the kicker's
+    GameSnapshot ret = log_read(26, 36, 4, "0:03", "Blocked Field Goal", 6, 21, "J. Karty", 61,
+                                "J.Karty 44 yard field goal is BLOCKED, TOUCHDOWN.");
+    CHECK_EQ(espn::detail::football_score_play(ret), std::string("blocked FG return"));
+    ret.last_play = "";
+    CHECK_EQ(espn::detail::football_score_play(ret), std::string("blocked FG return"));
+    ret.last_play = "Davis 61 Yd Return of Blocked Field Goal";
+    CHECK_EQ(espn::detail::football_score_play(ret), std::string("blocked FG return"));
+    ret.last_play = " Yd Return of ";
+    CHECK_EQ(espn::detail::football_score_play(ret), std::string("blocked FG return"));
+    // Short, and run back the length of the field
+    GameSnapshot miss = log_read(0, 6, 1, "7:00", "Missed Field Goal Return Touchdown", 6, 21, "J. Davis", 109);
+    CHECK_EQ(espn::detail::football_score_play(miss), std::string("missed FG return"));
+    // The play listed under the kicker's team: a touchdown for the side that scored
+    ScoreLog kicker;
+    kicker.update(log_read(26, 30, 4, "0:10"));
+    kicker.update(log_read(26, 36, 4, "0:03", "Blocked Field Goal", 6, 6, "J. Karty", 61));
+    CHECK_EQ(kicker.lines("401").back(), std::string("Q4 0:03 PHI TD, PHI 36-26"));
   }
 
   // A second game, then a third: the first is forgotten, the second kept
