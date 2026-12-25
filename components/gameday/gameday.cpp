@@ -8515,6 +8515,7 @@ void GamedayComponent::apply_wx_job_() {
       memcpy(this->wx_.country, j.wx_place.country.data(), 2);
     this->wx_.lat = j.wx_place.lat;
     this->wx_.lon = j.wx_place.lon;
+    this->fl_new_home_();
     // The town, not its coordinates: the log is streamed to the network.
     ESP_LOGI(TAG, "Weather: %s is %s", this->wx_.town,
              this->wx_place_known_() ? this->wx_.place : "not a place Open-Meteo knows");
@@ -8682,6 +8683,7 @@ void GamedayComponent::apply_where_job_() {
     memcpy(this->wx_.country, j.wx_place.country.data(), 2);
   this->wx_.lat = j.wx_place.lat;
   this->wx_.lon = j.wx_place.lon;
+  this->fl_new_home_();
   this->wx_lookup_status_ = 200;
   this->wx_page_.town_by = kTownByGuess;
   this->wx_page_pref_.save(&this->wx_page_);
@@ -9109,6 +9111,15 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
   this->rebuild_state_(&this->last_fields_);
 }
 
+// The last read was the old town's sky: forget it and read the new one's
+// now. A wait after a limit or a failure still runs.
+void GamedayComponent::fl_new_home_() {
+  this->fl_data_.far = false;
+  this->fl_read_ms_ = 0;
+  this->fl_rx_ms_ = 0;
+  this->fl_lol_ms_ = 0;
+}
+
 void GamedayComponent::fl_radius_text_(char *out, size_t n) const {
   const bool metric = this->fl_metric_();
   snprintf(out, n, "%u %s", (unsigned) (metric ? ::espn::kFlRadiusKm[this->fl_.rad] : ::espn::kFlRadiusMi[this->fl_.rad]),
@@ -9446,6 +9457,7 @@ bool GamedayComponent::flights_draw(::espn::FlView &v, ::espn::F1Frame &f) const
   const uint32_t now = millis();
   ::espn::FlPageIn in;
   in.home = this->wx_place_known_();
+  in.finding = !in.home && this->wx_.town[0] != '\0' && this->wx_lookup_status_ == -1;
   char addr[48];
   snprintf(addr, sizeof(addr), "%s.local", App.get_name().c_str());
   in.addr = addr;
