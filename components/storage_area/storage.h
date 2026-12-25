@@ -10,7 +10,7 @@
 // waveshare.yaml), and only a panel whose partition table has the area
 // (firmware/partitions-waveshare.csv: new units, from the factory image) can
 // mount it. A Waveshare panel still on the older map runs the same build and
-// reports the area absent. Code that uses it checks `#ifdef USE_STORAGE` at
+// reports the area absent. Code that uses it checks `#ifdef USE_STORAGE_AREA` at
 // build time and present() at run time, and hides itself when either says no.
 //
 // These declarations need no ESPHome header. Every function is safe from any
@@ -20,7 +20,7 @@
 
 #include <cstddef>
 
-namespace esphome::storage {
+namespace esphome::storage_area {
 
 // True once the area is mounted at root(). False on a build or a flash map
 // without one, or when it couldn't be mounted or formatted.
@@ -61,4 +61,4 @@ bool erase_for_reset();
 // that wouldn't erase or that another task wrote meanwhile. Main loop only.
 void note_after_reset();
 
-}  // namespace esphome::storage
+}  // namespace esphome::storage_area

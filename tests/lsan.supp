@@ -1,0 +1,4 @@
+# Leaks the sanitized tests (make -C tests sanitize) let through: a panel makes
+# one of each and keeps it until it restarts, and a test makes many.
+leak:espn::StoryBook::read
+leak:esphome::saved_networks::SavedNetworks
