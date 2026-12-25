@@ -3,7 +3,9 @@
 # 7.4.3 to match ESPHome).
 CXX ?= g++
 CC ?= gcc
-CXXFLAGS ?= -std=c++17 -O1 -Wall -Wextra -I../components/gameday -I.
+# -Werror=switch: a switch over an enum (League, Sport) with no `default` names
+# every value, so a new sport can't be left out of one unseen.
+CXXFLAGS ?= -std=c++17 -O1 -Wall -Wextra -Werror=switch -I../components/gameday -I.
 # Link the GCC runtime in on Windows. Git Bash puts its own older
 # libstdc++-6.dll ahead of the compiler's on PATH, and the mismatched
 # runtime faults on the first ifstream.
@@ -33,8 +35,13 @@ TEST_PROGRAMS += build/test_tv_delay
 # saved_networks.cpp against ESPHome 2026.12's station list, sized as
 # components/saved_networks/__init__.py asks.
 TEST_PROGRAMS += build/test_saved_networks_slots
+# saved_networks.cpp under the address sanitizer: the list of networks nearby
+# is freed on one task and read on another. No leak check: the firmware makes
+# the component once and never takes it down.
+TEST_PROGRAMS += build/test_saved_networks_asan
 # The golf card between games (golf_card_look.h).
 TEST_PROGRAMS += build/test_golf_card
+TEST_PROGRAMS += build/test_champ_card
 # A league switched off below one that is on (league_gap.h).
 TEST_PROGRAMS += build/test_league_gap
 # The other panels on the network (panels_near.h).
@@ -58,6 +65,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_networks
 	./build/test_saved_networks
 	./build/test_saved_networks_slots
+	ASAN_OPTIONS=detect_leaks=0 ./build/test_saved_networks_asan
 	./build/test_api
 	$(PYTHON) ../scripts/entity_fixture.py
 	$(PYTHON) ../scripts/espn_fixture_trim.py check
@@ -132,6 +140,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_golf_moments
 	./build/test_golf_films
 	./build/test_golf_card
+	./build/test_champ_card
 	./build/test_scroll_speed
 	./build/test_hotspot_page
 	./build/test_typed_join
@@ -141,6 +150,23 @@ all: $(TEST_PROGRAMS)
 	./build/test_many_leagues
 
 programs: $(TEST_PROGRAMS)
+
+# Not part of `all`: every test above under the address, undefined behavior and
+# leak sanitizers, as CI does on every PR. It starts and, when it passes, ends
+# with an empty build/, since make can't tell an object built with other flags;
+# after a failure the program that failed is still there to run again (then
+# `make clean`). -O0 -g1 because -O1 -g builds several times slower. GCC's
+# use after return check is off unless asked for.
+#   make -j4 sanitize
+SANITIZE_CXXFLAGS = $(filter-out -O%,$(CXXFLAGS)) -O0 -g1 -fno-omit-frame-pointer \
+	-fsanitize=address,undefined -fno-sanitize-recover=all -D_GLIBCXX_ASSERTIONS
+sanitize: export ASAN_OPTIONS = detect_stack_use_after_return=1
+sanitize: export UBSAN_OPTIONS = print_stacktrace=1
+sanitize: export LSAN_OPTIONS = suppressions=$(CURDIR)/lsan.supp:print_suppressions=0
+sanitize:
+	$(MAKE) clean
+	$(MAKE) all CXXFLAGS="$(SANITIZE_CXXFLAGS)"
+	$(MAKE) clean
 
 SRCS = test_parse.cpp golden_football.cpp test_set.cpp test_fx_playlists.cpp test_fx_theme.cpp ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
 PARSER_ONLY = ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
@@ -330,6 +356,12 @@ build/test_golf_card: test_golf_card.cpp $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_golf_card.cpp -o $@ $(LDFLAGS)
 
+# The Champions card (champ_card.h): which finals make a champion, the road
+# from recorded schedules, and frames at each screen size.
+build/test_champ_card: test_champ_card.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_champ_card.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
 # The golf leaderboard made big: the race layout, the 23 s loop, country
 # flags and the painted race, climb chart and movers
 # (golf_race.h, golf_flags.h, golf_race_draw.h). Header-only, no parser.
@@ -464,7 +496,7 @@ build/test_frame_guard: test_frame_guard.cpp ../components/gameday/frame_guard.h
 	$(CXX) $(CXXFLAGS) -pthread test_frame_guard.cpp -o $@ $(LDFLAGS)
 
 # How long a fetch task's reads may run over a link that trickles (read_pace.h).
-build/test_read_pace: test_read_pace.cpp ../components/gameday/read_pace.h
+build/test_read_pace: test_read_pace.cpp $(addprefix ../components/gameday/,health.h poll_timing.h read_pace.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_read_pace.cpp -o $@ $(LDFLAGS)
 
@@ -551,6 +583,10 @@ build/test_networks: test_networks.cpp $(wildcard ../components/saved_networks/*
 build/test_saved_networks: test_saved_networks.cpp $(wildcard ../components/saved_networks/*) $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -std=c++20 -DUSE_ESP32 -DUSE_IMPROV_BLE -Iwifi_stubs -I../components/saved_networks test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@ $(LDFLAGS)
+
+build/test_saved_networks_asan: test_saved_networks.cpp $(wildcard ../components/saved_networks/*) $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -std=c++20 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -DUSE_ESP32 -DUSE_IMPROV_BLE -Iwifi_stubs -I../components/saved_networks test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@
 
 # The same tests with ESPHome 2026.12's station list: WIFI_NETWORK_COUNT is
 # STATION_SLOTS from __init__.py, as request_wifi_network_slots() makes it
@@ -803,4 +839,4 @@ fuzz-long:
 
 clean:
 	rm -rf build
-.PHONY: all programs clean replay heap fuzz fuzz-build fuzz-long $(FUZZ_TARGETS:%=fuzz-run-%)
+.PHONY: all programs sanitize clean replay heap fuzz fuzz-build fuzz-long $(FUZZ_TARGETS:%=fuzz-run-%)

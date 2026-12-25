@@ -52,9 +52,11 @@ inline Regulation regulation(League league) {
       return {2, 2700};
     case Sport::VOLLEYBALL:
       return {5, 0};
-    default:
-      return {4, 900};
+    case Sport::FOOTBALL:
+    case Sport::GOLF:  // no head to head games
+      break;
   }
+  return {4, 900};
 }
 
 }  // namespace detail

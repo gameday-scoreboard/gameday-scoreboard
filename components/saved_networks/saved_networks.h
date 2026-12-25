@@ -100,6 +100,21 @@ struct Nearby {
   bool open;    // no password
 };
 
+// Networks kept beside the saved list while one of them is tried. ssid[0] is
+// 0 when there is none.
+struct Spares {
+  // A new password for a saved network, tried first this boot and stored
+  // only once it connects. Main loop only.
+  wifi_list::Network pending{};
+  // The network being switched to, the one the panel left for it, the one
+  // that would not join, and the one a failed switch is going back to; all
+  // four under SavedNetworks::mutex_.
+  wifi_list::Network switch_to{};
+  wifi_list::Network switch_from{};
+  wifi_list::Network switch_failed{};
+  wifi_list::Network fallback_to{};
+};
+
 // What forget() did.
 enum class Forgot : uint8_t {
   NOT_SAVED,  // the network was not in the list; nothing changed
@@ -205,7 +220,11 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   struct HotspotFix {
     bool active;  // false on a new panel and in setup after "Reset Wi-Fi"
     wifi_list::TryState state;
-    char ssid[wifi_list::SSID_SIZE];  // the network tried or joined, else the first saved one
+    // Why the panel can't get back on. JOIN_FAILS is about ssid.
+    wifi_list::LostReason reason;
+    // The network tried or joined, else the saved one whose joins fail, else
+    // the first saved one.
+    char ssid[wifi_list::SSID_SIZE];
   };
   // from_page: the page that waits for the join is asking. Safe from the HTTP
   // task.
@@ -214,6 +233,10 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // page, the first one has it tried again at once and the second ends its
   // minute early. Called on the event task.
   void note_password_refused();
+  // A join of a saved network failed and counts towards JOIN_FAILS
+  // (lost_reason.h). ssid as the driver's event has it, not terminated.
+  // Called on the event task.
+  void note_join_failed(const uint8_t *ssid, size_t len);
   // ESPHome takes the hotspot down as the panel joins. True when it stays up
   // a little longer, for the page to say so; end_hotspot_hold_() takes it down
   // then. Main loop only (hotspot_hold.cpp).
@@ -257,7 +280,12 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   void pending_timeout_();
   void leave_(const std::string &ssid);  // main loop only
   void end_scan_();  // a scan of scan()'s is over; main loop only
-  void forget_scan_later_();  // scanned_ms_ back to 0 SEEN_MS from now; main loop only
+  void forget_scan_later_();  // drop_scan_() SEEN_MS from now; main loop only
+  // Whether a scan's networks are kept for the Add network form and the app:
+  // one scan() asked for, or any while the panel is off Wi-Fi, which is when
+  // someone may be setting it up from its hotspot. Main loop only.
+  bool keeps_scan_() const;
+  void drop_scan_();  // frees scanned_; main loop only, under mutex_
   // Puts a scan's networks in scanned_; under mutex_.
   void fill_scanned_(const wifi::wifi_scan_vector_t<wifi::WiFiScanResult> &results);
   // The network the panel is on, read from the driver; blank when on none.
@@ -265,15 +293,12 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   std::array<char, wifi::SSID_BUFFER_SIZE> connected_ssid_() const;
   void switch_timeout_();
   void fallback_timeout_();
-  wifi::WiFiAP fallback_ap_();  // fallback_to_ for set_sta(); main loop only
+  wifi::WiFiAP fallback_ap_();  // spare_.fallback_to for set_sta(); main loop only
   void hotspot_timeout_();
   void hotspot_try_again_();
   void end_hotspot_hold_();  // main loop only
 
   NetworkList list_{};
-  // A new password for a saved network, tried first this boot and stored
-  // only once it connects. ssid[0] is 0 when there is none.
-  wifi_list::Network pending_{};
   std::mutex mutex_;
   ESPPreferenceObject pref_;
   ESPPreferenceObject setup_pref_;
@@ -296,32 +321,32 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // Under mutex_: the HTTP task starts a try and reads it, the event task
   // counts refusals and the main loop ends it. In PSRAM, made once.
   wifi_list::HotspotTry &try_;
+  // fnv1_hash() of the name note_join_failed() was last given, 0 for none.
+  // Written on the event task, read on the HTTP task.
+  std::atomic<uint32_t> join_failed_{0};
   // The hotspot is up past its join. Written on the main loop, read on the
   // HTTP task.
   std::atomic<bool> hotspot_held_{false};
   // list_'s order differs from flash and a save is due within
   // ORDER_SAVE_MS. Main loop only.
   bool order_unsaved_{false};
-  // What the last scan found, one entry per name, strongest first, under
-  // mutex_, and millis() when it finished. Fixed, so a scan never allocates,
-  // and in PSRAM, made once: 840 bytes.
-  std::array<Nearby, MAX_SCANNED> &scanned_;
+  // What the last scan found, one entry per name, strongest first, and
+  // millis() when it finished. Made for a scan that keeps_scan_(), in PSRAM,
+  // and freed SEEN_MS after the last one; null in between. The main loop
+  // makes, fills and frees it and the HTTP task reads it, all under mutex_,
+  // so a list being read is never freed.
+  Nearby *scanned_{nullptr};  // MAX_SCANNED of them
   size_t scanned_n_{0};
   uint32_t scanned_ms_{0};
   std::atomic<bool> scanning_{false};
   std::atomic<bool> switching_{false};
   std::atomic<bool> switch_grace_{false};  // switch_timeout_() gave the extra time
-  // A failed switch has narrowed the live list to switch_from_ until the
-  // panel rejoins it or FALLBACK_MS pass. Set and cleared on the main loop;
-  // add() reads it on the HTTP task.
+  // A failed switch has narrowed the live list to spare_.fallback_to until
+  // the panel rejoins it or FALLBACK_MS pass. Set and cleared on the main
+  // loop; add() reads it on the HTTP task.
   std::atomic<bool> falling_back_{false};
-  // The network being switched to, the one the panel left for it, the one
-  // that would not join, and the one a failed switch is going back to; all
-  // four under mutex_.
-  wifi_list::Network switch_to_{};
-  wifi_list::Network switch_from_{};
-  wifi_list::Network switch_failed_{};
-  wifi_list::Network fallback_to_{};
+  // In PSRAM, made once.
+  Spares &spare_;
   std::atomic<uint32_t> switch_failed_ms_{0};
 };
 

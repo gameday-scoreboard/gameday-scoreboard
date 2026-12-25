@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "champ_card.h"
 #include "espn_parse.h"
 #include "game_leaders.h"
 #include "golf_course.h"
@@ -436,6 +437,25 @@ const char *golf_differs(const GolfBoard &a, const GolfBoard &b) {
   return nullptr;
 }
 
+// Every size of the Champions card, a moment into its turn that the input
+// picks. The canvas is exactly the card's size, so a pixel outside it is
+// caught.
+size_t champ(const Champ &c, uint32_t at) {
+  size_t n = 0;
+  for (const auto &s : {std::pair<int, int>{64, 64}, {128, 64}, {128, 128}}) {
+    std::vector<uint16_t> px((size_t) s.first * s.second);
+    GamesCanvas cv;
+    cv.px = px.data();
+    cv.w = cv.stride = s.first;
+    cv.h = s.second;
+    const SpotPic none[1 + kChampGames];
+    const uint32_t up = champ_up_ms(c, s.first >= kChampWide);
+    champ_draw(cv, c, at * 97 % up, none, at % 2 == 0);
+    n += px[0] + up;
+  }
+  return n;
+}
+
 // The schedule and season recap cards from one season read (season.h).
 size_t season(const SeasonRead &r, int64_t now) {
   size_t n = season_post_line(r).size() + recap_header("DAL", r.year).size();
@@ -580,6 +600,21 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
       abort();
     }
     sink = sink + id + courses + (uint32_t) cut.score;
+  }
+
+  // The Champions card (champ_card.h): the document as the road of each of the
+  // 2025 season's champions, whose schedules are seeds, and the card drawn from
+  // it at each size.
+  for (uint8_t t = 1; t <= 2; t++) {
+    Champ c;
+    c.tourney = t;
+    c.kickoff = t == 1 ? 1768869000 : 1770593400;  // Jan 19 and Feb 8, 2026
+    c.id = t == 1 ? 84 : 26;                       // Indiana, Seattle
+    c.n = 1;                                       // the title game, which the read keeps
+    c.game[0].at = c.kickoff;
+    ChunkSource src(data, size, chunk);
+    if (parse_champ_road(src, c))
+      sink = sink + champ(c, (uint32_t) size);
   }
 
   GameSnapshot prev;
