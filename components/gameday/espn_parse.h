@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "byte_source.h"
 #include "golf.h"
 #include "psram.h"
 #include "rankings.h"
@@ -79,6 +80,11 @@ struct Soccer {
   std::string team_possession, opp_possession;  // percent: "58.1"
   int team_shots{-1}, opp_shots{-1}, team_on_target{-1}, opp_on_target{-1};
   std::string note;  // "UEFA Champions League, League Phase"
+#if SOCCER_TWO_LEGS()
+  uint8_t leg{0};                         // 1 or 2 in a two-leg tie, 0 in any other game
+  int8_t team_total{-1}, opp_total{-1};   // in a second leg, the goals over both, live too
+  int8_t through{0};                      // after a second leg: 1 we go through, -1 they do, 0 not known
+#endif
 };
 
 // Where a basketball game is, from ESPN's status name.
@@ -268,6 +274,14 @@ inline bool shootout_decides(const GameSnapshot &g) {
   return g.sport == Sport::SOCCER && g.soc.team_shootout >= 0 && g.soc.opp_shootout >= 0 &&
          g.soc.team_shootout != g.soc.opp_shootout;
 }
+
+#if SOCCER_TWO_LEGS()
+// A second leg with ESPN's total: the tie decides who won, not this game's
+// score. A club can lose the second leg 3-2 and go through 7-5.
+inline bool tie_decides(const GameSnapshot &g) {
+  return g.sport == Sport::SOCCER && g.soc.leg == 2 && g.soc.team_total >= 0 && g.soc.opp_total >= 0;
+}
+#endif
 
 // Whether every overtime is a period of its own, so period 5 is 2OT and
 // never a shootout: the NHL playoffs, and college hockey always.
@@ -467,7 +481,7 @@ std::string team_day_url(League league, uint32_t group, int64_t day_epoch);
 std::string team_url(League league, uint32_t espn_id, const char *comp_slug);
 std::string event_url(League league, const std::string &event_id, const char *comp_slug);
 std::string team_day_url(League league, uint32_t group, int64_t day_epoch, const char *comp_slug);
-std::string dark_logo(const std::string &url);
+std::string dark_logo(const char *url);
 std::string team_logo_url(League league, uint32_t espn_id, const char *abbr);  // for a team with no game loaded yet
 // The news feed's latest headlines (news.h): the team's with an id, else the
 // league's. 15 to 170 KB.
@@ -476,16 +490,16 @@ std::string news_url(League league, uint32_t team_id);
 bool parse_team_str(const std::string &json, Schedule &out);
 // Up to `max` games not yet started, in date order, from the schedule endpoint.
 bool parse_upcoming_str(const std::string &json, uint32_t our_team_id, size_t max, std::vector<Upcoming> &out);
-// A byte stream for a parse compiled in espn_parse.cpp: a big parse
-// template instantiated in gameday.cpp can overflow that file's literal pool
-// and fail the link ("l32r: literal target out of range").
-struct ByteSource {
-  virtual ~ByteSource() = default;
-  virtual int read() = 0;
-  virtual size_t readBytes(char *dst, size_t n) = 0;
-};
+// Compiled in espn_parse.cpp: a big parse template instantiated in gameday.cpp
+// can overflow that file's literal pool and fail the link ("l32r: literal
+// target out of range").
 // parse_season (season.h) from a stream, and from a string for the host tests.
 bool parse_season_from(ByteSource &in, uint32_t our_team_id, SeasonRead &out);
+struct Champ;  // champ_card.h
+// The road to a title: the winner's postseason schedule (season_post_url)
+// into c, a row for each playoff game won in the weeks before the title game.
+// False when the document doesn't parse.
+bool parse_champ_road(ByteSource &in, Champ &c);
 bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead &out);
 // parse_golf (espn_parse_impl.h) from a stream, the same way. keep_field:
 // every golfer also goes into out.all, for the golf moments.
@@ -534,6 +548,10 @@ std::string basketball_tidy_play(const GameSnapshot &s, const std::string &play)
 // (favs > 0) only once every favorite's team read has answered (`read` of
 // them): one answered favorite says nothing of the others.
 inline bool no_game_said(size_t favs, size_t read, bool team_said) { return favs > 0 ? read == favs : team_said; }
+// The first moment of 2019, UTC. The clock starts at 1970 with the panel, so
+// a time before this one means nothing has set it: the year ESPTime's
+// is_valid() asks for too.
+constexpr int64_t kClockSetEpoch = 1546300800;
 // How long after joining Wi-Fi a panel with no clock says "Getting ready".
 // A time server answers in a second or two, and ESPN's Date header is read
 // 5 s after joining; past this, neither has answered.
@@ -631,7 +649,7 @@ void kickoff_label(char *out, size_t n, const struct tm &kick_local, const struc
 // needs the game's day uses noon Eastern instead: the same calendar day from
 // Hawaii to central Europe.
 inline int64_t tbd_day_epoch(int64_t placeholder) { return placeholder + 12 * 3600; }
-int64_t parse_iso8601_z(const std::string &s);
+int64_t parse_iso8601_z(const char *s);  // 0 for nullptr
 // An HTTP Date header, "Sat, 17 Oct 2026 23:39:29 GMT" (the only form a
 // server may send), as a UTC epoch. 0 when it is anything else or outside
 // 2020 to 2099.
@@ -691,6 +709,10 @@ Splash soccer_splash(const GameSnapshot &prev, const GameSnapshot &cur, bool opp
 // The latest goal for the 128-wide situation row, at most `max` characters:
 // "52' Saka", "55' Hany OG", "52' Saka (P)". "" before the first goal.
 std::string soccer_situation(const GameSnapshot &s, size_t max = 12);
+#if SOCCER_TWO_LEGS()
+// A second leg's total once it is on: "ATM 7-5 agg", "2-2 agg". "" in any other game.
+std::string soccer_total(const GameSnapshot &s);
+#endif
 // A W-D-L record for the label under a logo (7 characters wide): as is when
 // it fits, else the league points ("38 pts").
 std::string soccer_board_record(const std::string &wdl);
@@ -762,8 +784,8 @@ void add_odds(std::string &out, const GameSnapshot &s, const TickerOptions &o);
 void add_odds(std::string &out, const GameSnapshot &s, const TickerOptions &o, const std::string &odds);
 // Both sides' season leaders before the start, when the ticker shows them.
 void add_leaders(std::string &out, const GameSnapshot &s, const TickerOptions &o);
-// The last play, cut to 160 characters so one long description doesn't fill
-// the ticker.
+// The last play, cut to 160 bytes at the end of a letter so one long
+// description doesn't fill the ticker.
 void add_last_play(std::string &out, std::string play);
 }  // namespace detail
 

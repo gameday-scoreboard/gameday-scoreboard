@@ -171,17 +171,18 @@ static void test_showing() {
   CHECK(looking_for(false, "", "") == "your teams");
 }
 
-// How often a dark screen reads (showing.h): never with nothing to light it,
+// How often a dark screen reads (showing.h): never when no game can light it,
 // a minute near the owner's start, an hour on a game day, else 6 hours.
 static void test_standby_every() {
   const int64_t now = 1'800'000'000;
   CHECK(standby_every_ms(false, false, now, now + 600, 15) == 0);  // off by hand, Wake off
-  CHECK(standby_every_ms(true, false, now, 0, 15) == 6u * 3600u * 1000u);  // night, no game known
+  CHECK(standby_every_ms(true, false, now, 0, 15) == 0);  // off for the night: no game lights it
+  CHECK(standby_every_ms(true, true, now, now + 600, 15) == 0);  // Wake on or not
   CHECK(standby_every_ms(false, true, now, now + 3 * 86400, 15) == 6u * 3600u * 1000u);
   CHECK(standby_every_ms(false, true, now, now + 5 * 3600, 15) == 3600u * 1000u);  // game day
   CHECK(standby_every_ms(false, true, now, now + 21 * 60, 15) == 3600u * 1000u);  // just before the window
   CHECK(standby_every_ms(false, true, now, now + 20 * 60, 15) == 60u * 1000u);  // lead + 5 min
-  CHECK(standby_every_ms(true, false, now, now - 600, 15) == 60u * 1000u);  // past the start, not live yet
+  CHECK(standby_every_ms(false, true, now, now - 600, 15) == 60u * 1000u);  // past the start, not live yet
   CHECK(standby_every_ms(false, true, now, now + 40 * 60, 30) == 3600u * 1000u);
   CHECK(standby_every_ms(false, true, now, now + 35 * 60, 30) == 60u * 1000u);  // a longer lead
   CHECK(standby_every_ms(false, true, now, now + 20 * 60, 5) == 60u * 1000u);  // never under 15
@@ -267,6 +268,30 @@ static void test_board_resumes() {
   CHECK(kAwayWatchMs == 60u * 1000u);
 }
 
+// A read due when the panel left the Scoreboard is still due however long
+// nothing takes it (showing.h, board_read_due): weeks on the Clock page, or a
+// screen off all summer. millis() starts over every 49.7 days.
+static void test_board_read_due() {
+  const uint64_t minute = 60u * 1000u, day = 24u * 60u * minute;
+  // Set 3 s ahead, as at boot: not due before, due at that moment.
+  uint32_t next = 3000;
+  CHECK(!board_read_due(0, next));
+  CHECK(!board_read_due(2999, next));
+  CHECK(next == 3000);  // one still to come keeps its time
+  CHECK(board_read_due(3000, next));
+  // Asked about for 100 days with nobody taking the read, as loop() does.
+  bool always = true;
+  for (uint64_t up = 3000; up < 100 * day; up += minute)
+    always = board_read_due((uint32_t) up, next) && always;
+  CHECK(always);
+  // Taken, the next one is set ahead again, across millis() starting over too.
+  const uint32_t late = 0xFFFFFFFFu - 1000u;
+  next = late + 60000u;
+  CHECK(!board_read_due(late, next));
+  CHECK(!board_read_due(late + 59999u, next));
+  CHECK(board_read_due(late + 60000u, next));
+}
+
 int main() {
   test_plain_rows();
   test_leading_tag();
@@ -280,6 +305,7 @@ int main() {
   test_standby_reads_every_favorite();
   test_dark_scan();
   test_board_resumes();
+  test_board_read_due();
   printf("%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }

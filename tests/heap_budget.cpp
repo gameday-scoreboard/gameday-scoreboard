@@ -6,18 +6,24 @@
 //   heap   the most bytes everything else held at once through operator new
 //          (the result vectors and strings), which on the panel come out of
 //          internal RAM. Lists on PsramAllocator (a scan's) count in neither.
+//   allocs how many blocks a repeat of the read takes through operator new. A
+//          game poll runs every few seconds, so each one is asked for and
+//          given back thousands of times a day; more than kMaxAllocs fails.
 // These are host figures (64-bit pointers, glibc), larger than the panel's,
 // and the same on every run of the same code, so CI can compare them with a
 // budget and with the base branch. scripts/size_budget.py reads the output.
 //   make -C tests heap
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <new>
 #include <sstream>
 #include <string>
 #include <vector>
 
+#include "champ_card.h"
 #include "espn_parse.h"
 #include "espn_parse_impl.h"
 #include "flights.h"
@@ -27,6 +33,7 @@
 #include "golf_status.h"
 #include "nws.h"
 #include "racing.h"
+#include "racing_board.h"
 #include "ufc.h"
 #include "ufc_result.h"
 #include "ufc_week.h"
@@ -43,7 +50,9 @@ static const size_t kHead = alignof(std::max_align_t);
 struct Counter {
   size_t live = 0;
   size_t peak = 0;
+  size_t allocs = 0;  // how many blocks were asked for
   void add(size_t n) {
+    allocs++;
     live += n;
     if (live > peak)
       peak = live;
@@ -118,19 +127,49 @@ static std::string slurp(const std::string &path) {
 static int failures = 0;
 static bool first = true;
 
+// The most blocks a repeat of a read may take, two or three over what each
+// took on 2026-12-23. A read not listed here may take kFewAllocs.
+static const size_t kFewAllocs = 2;
+static const struct {
+  const char *name;
+  size_t max;
+} kMaxAllocs[] = {
+    {"scan_ncaa_live", 39}, {"scan_ncaa_day", 7},    {"scan_nba_day", 4},       {"scan_nhl_day", 6},
+    {"poll_ncaa_scoreboard", 8}, {"poll_nfl_event", 11}, {"poll_mlb_event", 9}, {"poll_nba_event", 9},
+    {"poll_nhl_event", 10}, {"poll_soccer_event", 17}, {"summary_nfl", 8},      {"summary_mlb", 228},
+    {"poll_golf", 15},      {"poll_golf_field", 38}, {"schedule_nfl", 5},     {"champ_road", 9},
+};
+
+static size_t max_allocs(const char *name) {
+  for (const auto &m : kMaxAllocs)
+    if (strcmp(m.name, name) == 0)
+      return m.max;
+  return kFewAllocs;
+}
+
 // Runs one read with the input already in memory (the panel streams it, so
-// the input is not counted) and prints its two peaks.
+// the input is not counted) and prints its two peaks, then runs it again for
+// the block count: a poll fills the same game every time, so its strings
+// already have room by then.
 template<typename F> static void measure(const char *name, F read) {
   heap_count.reset();
   json_count.reset();
   size_t heap_before = heap_count.live, json_before = json_count.live;
   bool ok = read();
+  const size_t json = json_count.peak - json_before, heap = heap_count.peak - heap_before;
+  const size_t allocs_before = heap_count.allocs;
+  ok = read() && ok;
+  const size_t allocs = heap_count.allocs - allocs_before;
   if (!ok) {
     fprintf(stderr, "heap_budget: %s did not parse\n", name);
     failures++;
   }
-  printf("%s\n  \"%s\": {\"json\": %zu, \"heap\": %zu}", first ? "" : ",", name, json_count.peak - json_before,
-         heap_count.peak - heap_before);
+  if (allocs > max_allocs(name)) {
+    fprintf(stderr, "heap_budget: %s took %zu blocks of internal RAM, over its %zu (kMaxAllocs)\n", name, allocs,
+            max_allocs(name));
+    failures++;
+  }
+  printf("%s\n  \"%s\": {\"json\": %zu, \"heap\": %zu, \"allocs\": %zu}", first ? "" : ",", name, json, heap, allocs);
   first = false;
 }
 
@@ -156,8 +195,8 @@ static void event(const char *name, const std::string &file, Sport sport) {
   uint32_t team = (uint32_t) atol(doc["competitions"][0]["competitors"][0]["id"] | "0");
   doc.clear();
   doc.shrinkToFit();
+  GameSnapshot g;
   measure(name, [&] {
-    GameSnapshot g;
     return parse_event(json, sport, team, g, event_id);
   });
 }
@@ -282,11 +321,10 @@ int main() {
       return parse_nws_grid(json, g);
     });
   }
-  struct Source : WxSource {
+  struct Source : ByteSource {
     explicit Source(const std::string &s) : s(s) {}
-    int read() override { return pos < s.size() ? (unsigned char) s[pos++] : -1; }
-    size_t readBytes(char *dst, size_t n) override {
-      const size_t take = s.copy(dst, n, pos);
+    size_t next_block(char *buf, size_t n) override {
+      const size_t take = s.copy(buf, n, pos);
       pos += take;
       return take;
     }
@@ -385,6 +423,31 @@ int main() {
       return parse_f1_stat(json, x);
     });
   }
+#if LEAGUE_NASCAR()
+  // The same page's NASCAR reads (racing_board.h; fixtures/nascar/README.md):
+  // four races with their entries, a round's order of 45 cars, the points.
+  {
+    std::string json = slurp("fixtures/nascar/races_daytona_2026.json");
+    measure("nascar_races", [&] {
+      F1Weekend w;
+      return parse_board_races(json, 1771180200, w, kNascarSeries) && w.valid;  // 2026-02-15 18:30 UTC
+    });
+  }
+  {
+    std::string json = slurp("fixtures/nascar/order_daytona_2026.json");
+    measure("nascar_order", [&] {
+      F1Order o;
+      return parse_f1_order(json, o) && o.n == 45;
+    });
+  }
+  {
+    std::string json = slurp("fixtures/nascar/points_2026.json");
+    measure("nascar_points", [&] {
+      BoardPoints p;
+      return parse_board_points(json, 0, p) && p.n > 0;
+    });
+  }
+#endif
   // The UFC page's reads (ufc.h): the card during the 12/5/2026 main event
   // (fixtures/ufc/README.md), every 20 s while a bout is on, and the bout on
   // the board's own document, once per bout.
@@ -440,6 +503,30 @@ int main() {
     measure("schedule_nfl", [&] {
       std::vector<Upcoming> up;
       return parse_upcoming(json, 6, 4, up);
+    });
+  }
+  {
+    // The Champions card's road (champ_card.h): Indiana's 2025 postseason.
+    std::string json = slurp("fixtures/schedule_ncaa_ind_2025_post.json");
+    GameSnapshot title;
+    if (!parse_scoreboard_str(slurp("fixtures/scoreboard_ncaa_cfp_final.json"), "401769076", 84, title))
+      failures++;
+    const Champ won = champ_from_final(title);
+    struct Text : ByteSource {
+      const std::string &s;
+      size_t at{0};
+      explicit Text(const std::string &str) : s(str) {}
+      size_t next_block(char *dst, size_t n) override {
+        const size_t k = std::min(n, s.size() - at);
+        memcpy(dst, s.data() + at, k);
+        at += k;
+        return k;
+      }
+    };
+    measure("champ_road", [&] {
+      Champ c = won;
+      Text src(json);
+      return parse_champ_road(src, c) && c.n == 3;
     });
   }
   {

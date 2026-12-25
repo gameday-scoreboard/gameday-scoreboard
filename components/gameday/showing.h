@@ -61,16 +61,27 @@ static const uint32_t kAwayResumeMs = 60u * 60u * 1000u;
 // was away: the read now says whether it still is.
 inline bool board_resumes(uint32_t away_ms, bool live) { return live || away_ms < kAwayResumeMs; }
 
-// A dark screen (Power off, or the night schedule's screen-off) reads only
-// what could light it again: night mode lights it for a live game of the
-// owner's (night_dark: the light is on, the night has the screen off), and
-// Wake, when on, before one. How long between those reads, in ms; 0 for
-// never (turned off by hand with Wake off). kick is the owner's next start
-// (0 when none is known), lead_min the wake lead. Near the start, a minute,
-// so the read that sees the game live lights the screen within one; on a
-// game day an hour, so a moved start is caught; otherwise 6 hours.
+// Whether the board's next read, set for next_ms (millis()), is due. A picked
+// page or a dark screen can leave a due read untaken for weeks, and a signed
+// compare calls a time more than 24.8 days old one still to come: back on the
+// Scoreboard, the panel then read nothing for up to 24.8 days. So a due read
+// moves up to now each time it is asked about and stays due until it is taken.
+inline bool board_read_due(uint32_t now, uint32_t &next_ms) {
+  if ((int32_t) (now - next_ms) < 0)
+    return false;
+  next_ms = now;
+  return true;
+}
+
+// A dark screen reads only what could light it again: Wake, when on, before a
+// game of the owner's. How long between those reads, in ms; 0 for never: with
+// Wake off, or when the night schedule switched the light off (night_dark),
+// since no game lights it before the end time and the board reads everything
+// then (board_resumes). kick is the owner's next start (0 when none is
+// known), lead_min the wake lead. Near the start, a minute, so a game that
+// goes live lights the screen within one; on a game day an hour, so a moved start is caught; otherwise 6 hours.
 inline uint32_t standby_every_ms(bool night_dark, bool wake_on, int64_t now, int64_t kick, int lead_min) {
-  if (!night_dark && !wake_on)
+  if (night_dark || !wake_on)
     return 0;
   const int64_t lead_s = ((int64_t) (lead_min > 15 ? lead_min : 15) + 5) * 60;
   if (kick > 0 && now >= kick - lead_s)

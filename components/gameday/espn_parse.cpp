@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 #include "espn_parse.h"
+#include "champ_card.h"
 #include "flights.h"
 #include "flights_iss.h"
 #include "game_leaders.h"
 #include "golf_course.h"
 #include "racing.h"
+#include "racing_board.h"
 #include "ufc.h"
 #include "ufc_result.h"
 #include "ufc_week.h"
@@ -216,17 +218,25 @@ std::string scan_url(League league, int64_t now_epoch, bool top25, uint32_t grou
 // Dark-background variant, shrunk to 64px by ESPN's image resizer. A 500px
 // logo PNG is up to 95KB and takes the ESP32 almost two seconds to decode;
 // the 64px one is about 3KB and decodes in a few milliseconds.
-std::string dark_logo(const std::string &url) {
-  if (url.empty())
-    return url;
-  std::string out = url;
-  size_t pos = out.find("/500/");
-  if (pos != std::string::npos)
-    out.replace(pos, 5, "/500-dark/");
-  size_t path = out.find("/i/teamlogos/");
-  if (path == std::string::npos)
-    return out;
-  return "https://a.espncdn.com/combiner/i?img=" + out.substr(path) + "&w=64&h=64";
+std::string dark_logo(const char *url) {
+  if (url == nullptr)
+    return "";
+  // "/500/" becomes "/500-dark/", and a team logo goes through the resizer.
+  const char *dark = strstr(url, "/500/");
+  const char *path = strstr(url, "/i/teamlogos/");
+  const char *from = path != nullptr ? path : url;
+  std::string out;
+  out.reserve(strlen(from) + 60);
+  if (path != nullptr)
+    out = "https://a.espncdn.com/combiner/i?img=";
+  if (dark != nullptr && dark >= from) {
+    out.append(from, dark - from).append("/500-dark/");
+    from = dark + 5;
+  }
+  out += from;
+  if (path != nullptr)
+    out += "&w=64&h=64";
+  return out;
 }
 
 // The same URL the scoreboard gives this team, so the logo cache downloads it
@@ -241,8 +251,8 @@ std::string team_logo_url(League league, uint32_t espn_id, const char *abbr) {
     return "";
   std::string file = l->logo_by_id ? std::to_string(espn_id) : a;
   bool scoreboard = league == League::NFL || league == League::MLB || league == League::NBA || league == League::NHL;
-  return dark_logo(std::string("https://a.espncdn.com/i/teamlogos/") + l->logo_dir +
-                   (scoreboard ? "/500/scoreboard/" : "/500/") + file + ".png");
+  return dark_logo((std::string("https://a.espncdn.com/i/teamlogos/") + l->logo_dir +
+                    (scoreboard ? "/500/scoreboard/" : "/500/") + file + ".png").c_str());
 }
 
 GameSnapshot final_snapshot(const Final &f) {
@@ -341,15 +351,63 @@ bool parse_golf_courses_from(ByteSource &in, uint32_t &host_id, uint8_t &courses
   cut.score = cut.made ? t.cut.score : 0;
   return true;
 }
+bool parse_champ_road(ByteSource &in, Champ &c) {
+  JsonDocument filter(detail::json_allocator());
+  JsonObject ev = filter["events"].add<JsonObject>();
+  ev["date"] = true;
+  JsonObject comp = ev["competitions"].add<JsonObject>();
+  comp["status"]["type"]["completed"] = true;
+  comp["notes"].add<JsonObject>()["headline"] = true;
+  JsonObject side = comp["competitors"].add<JsonObject>();
+  side["winner"] = true;
+  side["score"]["value"] = true;
+  side["team"]["id"] = true;
+  side["team"]["abbreviation"] = true;
+  JsonDocument doc(detail::json_allocator());
+  if (deserializeJson(doc, in, DeserializationOption::Filter(filter), DeserializationOption::NestingLimit(40)) ||
+      !doc["events"].is<JsonArrayConst>())
+    return false;
+  if (c.n == 0)
+    return false;
+  c.game[0] = c.title();  // a second read starts over from the title game
+  c.n = 1;
+  c.road = false;
+  uint8_t number = 0;
+  for (JsonObjectConst e : doc["events"].as<JsonArrayConst>()) {
+    JsonObjectConst game = e["competitions"][0];
+    ChampGame g;
+    g.at = parse_iso8601_z(e["date"].as<const char *>());
+    // Under two months from the first round to the title in both leagues
+    if (!(game["status"]["type"]["completed"] | false) || g.at >= c.kickoff || g.at < c.kickoff - 60 * 86400)
+      continue;
+    bool won = false;
+    for (JsonObjectConst s : game["competitors"].as<JsonArrayConst>()) {
+      const uint32_t id = (uint32_t) atol(s["team"]["id"] | "0");
+      const int16_t score = (int16_t) (s["score"]["value"] | 0.0f);
+      if (id == c.id) {
+        won = s["winner"] | false;
+        g.us = score;
+      } else {
+        g.opp_id = id;
+        g.them = score;
+        champ_copy(g.opp, sizeof(g.opp), s["team"]["abbreviation"] | "");
+      }
+    }
+    if (!won || g.opp_id == 0)
+      continue;
+    champ_round(detail::str_or_empty(game["notes"][0]["headline"]), ++number, g.round);
+    champ_add(c, g);
+  }
+  c.road = c.n > 1;
+  return true;
+}
 bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead &out) {
   struct StringSource : ByteSource {
     const std::string &s;
     size_t at{0};
     explicit StringSource(const std::string &str) : s(str) {}
-    int read() override { return at < s.size() ? (unsigned char) s[at++] : -1; }
-    size_t readBytes(char *dst, size_t n) override {
-      size_t k = std::min(n, s.size() - at);
-      memcpy(dst, s.data() + at, k);
+    size_t next_block(char *buf, size_t n) override {
+      const size_t k = s.copy(buf, n, at);
       at += k;
       return k;
     }
@@ -357,31 +415,41 @@ bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead 
   return parse_season_from(src, our_team_id, out);
 }
 
-bool parse_geocode_from(WxSource &input, WxPlace &out) { return parse_geocode(input, out); }
-bool parse_where_from(WxSource &input, WxPlace &out) { return parse_where(input, out); }
-bool parse_forecast_from(WxSource &input, WxForecast &out, WxUtcOffset offset) {
+bool parse_geocode_from(ByteSource &input, WxPlace &out) { return parse_geocode(input, out); }
+bool parse_where_from(ByteSource &input, WxPlace &out) { return parse_where(input, out); }
+bool parse_forecast_from(ByteSource &input, WxForecast &out, WxUtcOffset offset) {
   return parse_forecast(input, out, offset);
 }
-bool parse_hour_from(WxSource &input, WxHour &out) { return parse_hour(input, out); }
-bool parse_stations_from(WxSource &input, float lat, float lon, int64_t now, WxStation &out) {
+bool parse_hour_from(ByteSource &input, WxHour &out) { return parse_hour(input, out); }
+bool parse_stations_from(ByteSource &input, float lat, float lon, int64_t now, WxStation &out) {
   return parse_stations(input, lat, lon, now, out);
 }
-bool parse_nws_grid_from(WxSource &input, NwsGrid &out) { return parse_nws_grid(input, out); }
-bool parse_nws_days_from(WxSource &input, NwsDays &out) { return parse_nws_days(input, out); }
-bool parse_nws_hour_from(WxSource &input, int64_t kickoff, WxHour &out) { return parse_nws_hour(input, kickoff, out); }
-bool parse_sky_from(WxSource &input, float home_lat, float home_lon, float radius_km, Sky &out) {
+bool parse_nws_grid_from(ByteSource &input, NwsGrid &out) { return parse_nws_grid(input, out); }
+bool parse_nws_days_from(ByteSource &input, NwsDays &out) { return parse_nws_days(input, out); }
+bool parse_nws_hour_from(ByteSource &input, int64_t kickoff, WxHour &out) { return parse_nws_hour(input, kickoff, out); }
+bool parse_sky_from(ByteSource &input, float home_lat, float home_lon, float radius_km, Sky &out) {
   return parse_sky(input, home_lat, home_lon, radius_km, out);
 }
-bool parse_route_from(WxSource &input, Route &out) { return parse_route(input, out); }
-bool parse_iss_from(WxSource &input, Iss &out) { return parse_iss(input, out); }
-bool parse_f1_weekend_from(WxSource &input, int64_t now, F1Weekend &out) { return parse_f1_weekend(input, now, out); }
-bool parse_f1_order_from(WxSource &input, F1Order &out) { return parse_f1_order(input, out); }
-bool parse_f1_status_from(WxSource &input, F1Status &out) { return parse_f1_status(input, out); }
-bool parse_f1_stat_from(WxSource &input, F1Stat &out) { return parse_f1_stat(input, out); }
-bool parse_ufc_card_from(WxSource &input, UfcCard &out) { return parse_ufc_card(input, out); }
-bool parse_ufc_bout_from(WxSource &input, uint32_t bout, UfcBoutInfo &out) { return parse_ufc_bout(input, bout, out); }
-bool parse_ufc_result_from(WxSource &input, uint32_t bout, UfcResult &out) { return parse_ufc_result(input, bout, out); }
-bool parse_ufc_tape_from(WxSource &input, uint32_t fighter, UfcTape &out) {
+bool parse_route_from(ByteSource &input, Route &out) { return parse_route(input, out); }
+bool parse_iss_from(ByteSource &input, Iss &out) { return parse_iss(input, out); }
+bool parse_f1_weekend_from(ByteSource &input, int64_t now, F1Weekend &out, const RacingSeries &series) {
+  return parse_f1_weekend(input, now, out, series);
+}
+bool parse_f1_order_from(ByteSource &input, F1Order &out) { return parse_f1_order(input, out); }
+bool parse_f1_status_from(ByteSource &input, F1Status &out) { return parse_f1_status(input, out); }
+bool parse_f1_stat_from(ByteSource &input, F1Stat &out) { return parse_f1_stat(input, out); }
+#if LEAGUE_NASCAR()
+bool parse_board_races_from(ByteSource &input, int64_t now, F1Weekend &out, const RacingSeries &series) {
+  return parse_board_races(input, now, out, series);
+}
+bool parse_board_points_from(ByteSource &input, uint32_t follow, BoardPoints &out) {
+  return parse_board_points(input, follow, out);
+}
+#endif
+bool parse_ufc_card_from(ByteSource &input, UfcCard &out) { return parse_ufc_card(input, out); }
+bool parse_ufc_bout_from(ByteSource &input, uint32_t bout, UfcBoutInfo &out) { return parse_ufc_bout(input, bout, out); }
+bool parse_ufc_result_from(ByteSource &input, uint32_t bout, UfcResult &out) { return parse_ufc_result(input, bout, out); }
+bool parse_ufc_tape_from(ByteSource &input, uint32_t fighter, UfcTape &out) {
   return parse_ufc_tape(input, fighter, out);
 }
 
@@ -583,8 +651,14 @@ void add_leaders(std::string &out, const GameSnapshot &s, const TickerOptions &o
 }
 
 void add_last_play(std::string &out, std::string play) {
-  if (play.size() > 160)
-    play = play.substr(0, 157) + "...";
+  if (play.size() > 160) {
+    // Back to the start of a letter: an accented one is two bytes or more.
+    size_t cut = 157;
+    while (cut > 0 && ((unsigned char) play[cut] & 0xC0) == 0x80)
+      cut--;
+    play.resize(cut);
+    play += "...";
+  }
   add_part(out, play);
 }
 
@@ -740,6 +814,8 @@ static bool has_time_of_day(const std::string &lower) {
 }
 
 std::string short_game_name(const std::string &headline) {
+  if (headline.empty())
+    return "";
   std::string s = headline;
   std::string lower = s;
   for (char &c : lower)
@@ -773,10 +849,13 @@ std::string short_game_name(const std::string &headline) {
   if (s.size() > n && s.compare(s.size() - n, n, kPlayoffs) == 0)
     s.resize(s.size() - n);
   for (const char *bowl : kBowls) {
-    std::string name = std::string(bowl) + " Bowl";
-    size_t b = s.find(name);
+    // "<bowl> Bowl" at the start or after a space: the first time it is there
+    const size_t len = strlen(bowl);
+    size_t b = s.find(bowl);
+    while (b != std::string::npos && s.compare(b + len, 5, " Bowl") != 0)
+      b = s.find(bowl, b + 1);
     if (b != std::string::npos && (b == 0 || s[b - 1] == ' ')) {
-      s = name;
+      s = s.substr(b, len + 5);
       break;
     }
   }
@@ -834,9 +913,11 @@ static int64_t epoch_from_civil(int y, int mo, int d, int h, int mi, int sec) {
 // "2026-09-05T19:30Z" or "2026-09-05T19:30:00Z" (ESPN always sends UTC).
 // The field widths keep a run of digits from overflowing an int, and a date
 // out of range reads as no date, like garbage does.
-int64_t parse_iso8601_z(const std::string &s) {
+int64_t parse_iso8601_z(const char *s) {
+  if (s == nullptr)
+    return 0;
   int y = 0, mo = 0, d = 0, h = 0, mi = 0, sec = 0;
-  int n = sscanf(s.c_str(), "%4d-%2d-%2dT%2d:%2d:%2d", &y, &mo, &d, &h, &mi, &sec);
+  int n = sscanf(s, "%4d-%2d-%2dT%2d:%2d:%2d", &y, &mo, &d, &h, &mi, &sec);
   if (n < 5 || y < 1970 || mo < 1 || mo > 12 || d < 1 || d > 31 || h < 0 || h > 23 || mi < 0 || mi > 59 ||
       sec < 0 || sec > 60)
     return 0;

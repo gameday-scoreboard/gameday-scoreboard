@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "champ_card.h"
 #include "espn_parse.h"
 #include "game_leaders.h"
 #include "golf_course.h"
@@ -48,8 +49,7 @@ class ChunkReader {
 struct ChunkSource : ByteSource {
   ChunkReader r;
   ChunkSource(const uint8_t *data, size_t size, size_t chunk) : r(data, size, chunk) {}
-  int read() override { return this->r.read(); }
-  size_t readBytes(char *dst, size_t n) override { return this->r.readBytes(dst, n); }
+  size_t next_block(char *dst, size_t n) override { return this->r.readBytes(dst, n); }
 };
 
 // Which teams and events the input names, so the parsers that look for "our"
@@ -190,22 +190,22 @@ size_t recap(FinalList finals, PendingList pending, int64_t next_kickoff, int64_
   recap_absorb(days, finals, pending, now + 86400);
   size_t n = recap_count(days, league);
   int64_t next = recap_scan_next(next_kickoff, pending, now);
-  RecapCards cards = recap_cards(days, 0xFFFF, next != 0, now);
+  RecapCards cards = recap_cards(days, ~0ull, next != 0, now, panel_tm);
   for (const RecapCard &c : cards) {
     n += recap_card_ms(c.kind);
     switch (c.kind) {
       case RecapKind::HEADER:
-        n += recap_header(days.at(c.day), now).size();
+        n += recap_header(days.at(c.day), now, panel_tm).size();
         break;
       case RecapKind::FINAL:
         n += render(GameSnapshot{}, final_snapshot(days.at(c.day).finals.at(c.final)), now);
-        n += recap_header(days.at(c.day), now).size();
+        n += recap_final_text(days.at(c.day).finals.at(c.final), now, panel_tm).size();
         break;
       case RecapKind::LATER: {
         const Pending &p = days.at(c.day).later.at(c.final);
         n += render(GameSnapshot{}, pending_snapshot(p), now);
         std::string when = kickoff_label(panel_tm(p.kickoff_epoch), panel_tm(now));
-        n += recap_later_ticker(p, when).size() + recap_matchup(p).size();
+        n += recap_later_ticker(p, recap_later_header(p, now, panel_tm), when).size() + recap_matchup(p).size();
         break;
       }
       default:
@@ -283,8 +283,8 @@ bool golf_whole_document(const uint8_t *data, size_t size, const uint32_t *fav_i
   b.round = (uint8_t) (comp0["status"]["period"] | 0);
   b.round_done = comp0["status"]["type"]["completed"] | false;
   b.playoff = strncmp(b.detail, "Playoff", 7) == 0;
-  b.start_epoch = parse_iso8601_z(espn::detail::str_or_empty(pick["date"]));
-  b.end_epoch = parse_iso8601_z(espn::detail::str_or_empty(pick["endDate"]));
+  b.start_epoch = parse_iso8601_z(espn::detail::str_or_empty(pick["date"]).c_str());
+  b.end_epoch = parse_iso8601_z(espn::detail::str_or_empty(pick["endDate"]).c_str());
   size_t fav_kept = 0, top = 0;
   std::vector<espn::detail::GolfPending> kept;
   // Every golfer's total and whether they have a round 3 line, for the places.
@@ -437,6 +437,25 @@ const char *golf_differs(const GolfBoard &a, const GolfBoard &b) {
   return nullptr;
 }
 
+// Every size of the Champions card, a moment into its turn that the input
+// picks. The canvas is exactly the card's size, so a pixel outside it is
+// caught.
+size_t champ(const Champ &c, uint32_t at) {
+  size_t n = 0;
+  for (const auto &s : {std::pair<int, int>{64, 64}, {128, 64}, {128, 128}}) {
+    std::vector<uint16_t> px((size_t) s.first * s.second);
+    GamesCanvas cv;
+    cv.px = px.data();
+    cv.w = cv.stride = s.first;
+    cv.h = s.second;
+    const SpotPic none[1 + kChampGames];
+    const uint32_t up = champ_up_ms(c, s.first >= kChampWide);
+    champ_draw(cv, c, at * 97 % up, none, at % 2 == 0);
+    n += px[0] + up;
+  }
+  return n;
+}
+
 // The schedule and season recap cards from one season read (season.h).
 size_t season(const SeasonRead &r, int64_t now) {
   size_t n = season_post_line(r).size() + recap_header("DAL", r.year).size();
@@ -569,6 +588,21 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
       abort();
     }
     sink = sink + id + courses + (uint32_t) cut.score;
+  }
+
+  // The Champions card (champ_card.h): the document as the road of each of the
+  // 2025 season's champions, whose schedules are seeds, and the card drawn from
+  // it at each size.
+  for (uint8_t t = 1; t <= 2; t++) {
+    Champ c;
+    c.tourney = t;
+    c.kickoff = t == 1 ? 1768869000 : 1770593400;  // Jan 19 and Feb 8, 2026
+    c.id = t == 1 ? 84 : 26;                       // Indiana, Seattle
+    c.n = 1;                                       // the title game, which the read keeps
+    c.game[0].at = c.kickoff;
+    ChunkSource src(data, size, chunk);
+    if (parse_champ_road(src, c))
+      sink = sink + champ(c, (uint32_t) size);
   }
 
   GameSnapshot prev;

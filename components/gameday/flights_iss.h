@@ -189,7 +189,7 @@ template<typename TInput> bool parse_iss(TInput &input, Iss &out) {
 
 // The firmware's entry point, compiled once in espn_parse.cpp as
 // parse_sky_from is.
-bool parse_iss_from(WxSource &input, Iss &out);
+bool parse_iss_from(ByteSource &input, Iss &out);
 
 }  // namespace espn
 

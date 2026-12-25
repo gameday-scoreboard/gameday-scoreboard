@@ -272,7 +272,7 @@ inline uint32_t ufc_id(JsonVariantConst v) {
   return v | 0u;
 }
 
-inline int64_t ufc_time(const char *iso) { return iso != nullptr ? parse_iso8601_z(std::string(iso)) : 0; }
+inline int64_t ufc_time(const char *iso) { return parse_iso8601_z(iso); }
 
 // Where the last word of s[0..len) starts, 0 when it is the only one.
 inline size_t ufc_last_word(const char *s, size_t len) {
@@ -492,8 +492,8 @@ template<typename TInput> bool parse_ufc_bout(TInput &input, uint32_t bout, UfcB
 }
 
 // The parsers over a read's stream, in espn_parse.cpp
-bool parse_ufc_card_from(WxSource &input, UfcCard &out);
-bool parse_ufc_bout_from(WxSource &input, uint32_t bout, UfcBoutInfo &out);
+bool parse_ufc_card_from(ByteSource &input, UfcCard &out);
+bool parse_ufc_bout_from(ByteSource &input, uint32_t bout, UfcBoutInfo &out);
 
 // ---- Which bout, and when to read ------------------------------------------
 

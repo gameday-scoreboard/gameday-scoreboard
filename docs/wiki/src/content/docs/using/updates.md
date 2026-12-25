@@ -26,25 +26,28 @@ The **Firmware** line under it says what it found:
 
 If the check can't reach the update server, the page says **Could not reach the update server. Try again in a minute.** The **Firmware** line says it too, until a check gets through. A check on a slow connection can take up to a minute, and the button says **Checking** until it ends.
 
+If the panel reaches the server but can't verify it's the real one, it installs nothing and the page says **Couldn't verify the update server, so nothing was installed.** See [The device page says it couldn't verify a server](/help/troubleshooting/#the-device-page-says-it-couldnt-verify-a-server).
+
 In the Game Day app on iPhone, the update section is in **Settings > Device**, in the **Panel** box: **Check for updates**, the line with what the panel found, **Install updates automatically** and **Follow beta**.
 
 <img src="/updates/app-iphone-device.png" alt="The Game Day app on an iPhone, on Settings > Device. The Panel box shows the nickname Game room, the address and name, Firmware v2026.12.1, a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off." width="560" height="1218" style="width:280px;max-width:100%;height:auto;border-radius:6px">
 
-:::note[Coming in the next app update]
-On iPhone and Android, the update section gets a page of its own: tap **Updates** on the **Device** tab. The row shows the version the panel runs, with **automatic** after it while **Install updates automatically** is on. The page has **Check for updates**, the line with what the panel found, **Install updates automatically** and **Follow beta**.
+On Android, the update section has a page of its own: tap **Updates** on the **Device** tab. The row shows the version the panel runs, with **automatic** after it while **Install updates automatically** is on. The page has **Check for updates**, the line with what the panel found, **Install updates automatically** and **Follow beta**.
 
-<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start">
-<img src="/updates/app-iphone-updates.png" alt="The Updates page of the Game Day app on an iPhone: Firmware v2026.12.1, a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off. The Device tab is picked at the bottom." width="440" height="957" style="width:220px;max-width:calc(50% - 6px);height:auto;border-radius:6px;margin:0">
-<img src="/updates/app-android-updates.png" alt="The Updates page of the Game Day app on an Android phone: a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off." width="440" height="978" style="width:220px;max-width:calc(50% - 6px);height:auto;border-radius:6px;margin:0">
-</div>
+<img src="/updates/app-android-updates.png" alt="The Updates page of the Game Day app on an Android phone: a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off." width="440" height="978" style="width:280px;max-width:100%;height:auto;border-radius:6px">
+
+:::note[Coming in the next app update]
+On iPhone, the update section gets the same page of its own, under **Updates** on the **Device** tab.
+
+<img src="/updates/app-iphone-updates.png" alt="The Updates page of the Game Day app on an iPhone: Firmware v2026.12.1, a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off. The Device tab is picked at the bottom." width="440" height="957" style="width:280px;max-width:100%;height:auto;border-radius:6px">
 :::
 
 ## Update ready on the ticker
 
 When a new release is out, the panel says so on its ticker: **Update ready: open the Game Day app**, in front of the usual line.
 
-- It shows for an hour a day. The hour starts at 5 PM in the panel's timezone, or later if a game the panel follows is live then.
-- It never shows during a live game, including the moment Live games moves from one game to the next, and not while the night schedule has the screen off.
+- It shows for an hour a day. The hour starts at 5 PM in the panel's timezone, or the first time after that the ticker is on screen: later if a game the panel follows is live, the panel is off, or another page is up, like **Flights** or a golf round. A panel that is only on for its games says it as it comes on for one after 5 PM.
+- It never shows during a live game, including the moment Live games moves from one game to the next.
 - It goes away once the update is installed.
 - With **Install updates automatically** on, the panel doesn't show it, since it installs the update overnight by itself.
 
@@ -53,6 +56,8 @@ A release that fixes something broken, like scores that stopped after an ESPN ch
 **Diagnostics** on the device page has a row **Update ready on the ticker** while a release waits: when the ticker last started saying so, or that it hasn't yet since the panel restarted. A panel with **Install updates automatically** on says the ticker doesn't show it.
 
 ## Installing an update
+
+Is the panel in Home Assistant? Update Home Assistant to 2026.9 or newer before you install anything newer than v2026.12.1 on the panel. An older one removes the panel's entities and adds them again, and helpers you built on them delete themselves. See [Update Home Assistant before the panel](/using/home-assistant/#update-home-assistant-before-the-panel).
 
 1. Open the device page and tap **Install** next to **Firmware** on the Device tab.
 2. Confirm. The panel downloads the update and restarts.
@@ -69,7 +74,7 @@ You can install an update at any time, during a game too. Your team, favorites a
 
 - only between 3 and 5 AM in the panel's timezone
 - each panel at its own minute in the first hour, so a house with several panels doesn't download all at once
-- never while a game the panel follows is live, or while the Scoreboard has [F1](/using/f1/), [Golf](/using/golf/) or [UFC](/using/ufc/) up: it waits, and the second hour leaves room for a late game to finish
+- never while a game the panel follows is live, or while an [F1](/using/f1/) session, a [golf](/using/golf/) round or a [UFC](/using/ufc/) bout is on the Scoreboard: it waits, and the second hour leaves room for a late game to finish
 - only with the panel online: it reads the release feed again first, unless it read it in the last two hours, and installs on that answer. If the network is down at its minute, it reads the feed as soon as the network is back, and if the feed doesn't answer, it asks again every 10 minutes until 5 AM, so a router that restarts at night doesn't cost the night
 - one try a night; if that try fails, it tries again the next night
 
