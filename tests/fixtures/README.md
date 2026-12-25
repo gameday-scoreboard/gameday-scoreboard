@@ -379,6 +379,28 @@ game in them is a final:
 | `day_epl_20261031.json` | `.../soccer/eng.1/scoreboard?dates=20261031`, eight finals, two draws, BHA winning 1-0 at MNC, and Sunderland's color in capitals (`EB172B`) |
 | `day_nwsl_20261108.json` | `.../soccer/usa.nwsl/scoreboard?dates=20261108`, the two playoff semifinals: SEA @ GFC 0-1 and POR @ WAS 1-4, with no records and both of the second game's colors `000000` |
 | `day_mchk_20261205.json` | `.../hockey/mens-college-hockey/scoreboard?dates=20261205`, 27 finals, six "Final/OT" (#1 WISC 5-4 at #2 MICH among them), 14 with a ranked side, no team colors except Augustana's `"NULL"` |
+| `event_pwhl_pre.json` | DET at OTT (401935397) out of `.../hockey/pwhl/scoreboard?dates=20261223`, recorded 2026-12-23 at 16:47 UTC, seven hours before it started. The PWHL's games have no plays, shots or leaders, no team colors, and records with overtime wins and losses ("0-2-1-2") |
+| `event_pwhl_live_2nd.json` | The same game live at 12:29 of the 2nd, 0-2. The day's scoreboard was saved once a minute, and these are its row for the game |
+| `event_pwhl_live_end2.json` | The same at "End of 2nd", 1-2: the goal was counted a minute after the period ended |
+| `event_pwhl_live_end3.json` | The same at "End of 3rd", 3-3: two goals counted in one read |
+| `event_pwhl_live_ot.json` | The same at 1:40 of overtime, 3-3 |
+| `event_pwhl_live_level.json` | The same at 02:51 UTC, over in overtime: "Final/OT", `completed`, still 3-3 with no winner. ESPN counted the goal within the next quarter hour |
+| `event_pwhl_live_final.json` | The same at 03:06 UTC, settled: OTT 4-3. The records still leave the game out |
+| `event_pwhl_final_so.json` | BOS 2, TOR 1 on 2026-12-12 (401935370), out of `.../hockey/pwhl/scoreboard?dates=20261212`: "Final/SO", the shootout's extra goal in the score |
+| `event_pwhl_final_3ot.json` | MIN 0, MTL 1 on 2026-05-05 (401935214), out of `.../hockey/pwhl/scoreboard?dates=20260505`: a playoff game (season type 3) won in a third overtime, period 6 |
+| `day_pwhl_20261223_level.json` | `.../hockey/pwhl/scoreboard?dates=20261223` recorded at 02:51 UTC: DET at OTT "Final/OT" 3-3, BOS at SEA not started |
+| `day_pwhl_20261223.json` | The same day recorded at 05:59 UTC: both games final, records brought up to date |
+| `team_pwhl_ott.json` | `.../hockey/pwhl/teams/135280` recorded 2026-12-24: the next game, and a record that counts regulation wins and losses only ("0-2") |
+| `schedule_pwhl_ott_2026.json` | `.../hockey/pwhl/teams/135280/schedule?season=2026`, season types 2 and 3: 30 games, 9-8-1-12, then the playoffs to the final Ottawa lost |
+| `event_wchk_pre.json` | BST at BC on 2026-12-31 (401903853), out of `.../hockey/womens-college-hockey/scoreboard?dates=20261231` a week before: no team colors, like the PWHL |
+| `event_wchk_so.json` | BU 4, UNH 4 on 2026-10-09 (401903982), out of `.../hockey/womens-college-hockey/scoreboard?dates=20261009`: "Final/SO" at period 5: a conference shootout, which leaves the score and the result level |
+| `event_wchk_conf2ot.json` | BU 1, NE 2 on 2026-02-28 (401862335), out of `.../hockey/womens-college-hockey/scoreboard?dates=20260228`: "Final/2OT": a conference quarterfinal, still season type 2, so period 5 is an overtime |
+| `event_wchk_title.json` | The 2026 title game (401862338), out of `.../hockey/womens-college-hockey/scoreboard?dates=20260322`: WIS 3, OSU 2, season type 3 |
+| `event_wchk_noscore.json` | UNNY at RPI on 2026-01-24 (401814041), out of `.../hockey/womens-college-hockey/scoreboard?dates=20260124`: closed without a score: "Final", 0-0, period 0 |
+| `day_wchk_20261009.json` | `.../hockey/womens-college-hockey/scoreboard?dates=20261009`: 16 finals, a "Final/SO" among them |
+| `team_wchk_msu.json` | `.../hockey/womens-college-hockey/teams/24059` recorded 2026-12-24: Minnesota State, whose women have their own ESPN id |
+| `schedule_wchk_wis_2026_post.json` | `.../hockey/womens-college-hockey/teams/275/schedule?season=2026&seasontype=3`, cut to the three NCAA tournament games, the title won |
+| `schedule_wchk_rpi_2026.json` | `.../hockey/womens-college-hockey/teams/2528/schedule?season=2026`: 35 games, two of them closed without a score |
 
 College baseball and college softball (`test_college_diamond.cpp`), recorded
 2026-12-24 from `.../baseball/college-baseball` and

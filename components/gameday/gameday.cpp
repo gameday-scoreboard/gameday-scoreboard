@@ -5858,6 +5858,15 @@ bool GamedayComponent::fetch_schedule_(const ::espn::Team *team, Schedule &out, 
     ESP_LOGW(TAG, "Schedule parse failed (%s)", reader.stats());
     return false;
   }
+#if LEAGUE_PWHL() || LEAGUE_WCHK()
+  ::espn::fill_hockey_color(team->league, team->espn_id, s.team_color);
+#endif
+#if LEAGUE_PWHL()
+  // ESPN's team document counts regulation wins and losses only ("0-2" for
+  // a team that is 0-3-1-2). The games and the season's results have it all.
+  if (team->league == League::PWHL)
+    s.team_record.clear();
+#endif
   ESP_LOGI(TAG, "Schedule: event %s kickoff %lld group %u (%s)", s.event_id.c_str(),
            (long long) s.kickoff_epoch, (unsigned) s.group, reader.stats());
   out = s;
@@ -5966,7 +5975,11 @@ bool GamedayComponent::fetch_live_games_(League league, ::espn::LiveList &out, i
   size_t pending_before = pending != nullptr ? pending->size() : 0;
   int64_t next = 0, watched = 0;
   bool ok = ::espn::parse_live_games(reader.source(), out, &next, finals, pending, watch, &watched, tourney,
-                                     &this->job_.tourney_title);
+                                     &this->job_.tourney_title
+#if LEAGUE_PWHL()
+                                     , (int64_t) this->time_->timestamp_now()
+#endif
+  );
   for (size_t i = before; i < out.size(); i++)
     out[i].league = (uint8_t) league;
   if (finals != nullptr)
@@ -6022,6 +6035,9 @@ bool GamedayComponent::fetch_game_(const ::espn::Team *team, const Schedule &sch
     this->job_.game_cut = !parsed;
     return false;
   }
+#if LEAGUE_PWHL()
+  ::espn::pwhl_hold_level(out, (int64_t) this->time_->timestamp_now());
+#endif
   ESP_LOGD(TAG, "Game: %s %s %d - %s %d [%s] (%s)", ::espn::state_name(out.state), out.team_abbr.c_str(),
            out.team_score, out.opp_abbr.c_str(), out.opp_score, out.short_detail.c_str(), reader.stats());
   return true;
@@ -7568,6 +7584,12 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
     // "30-12-10" is a character too wide for the label under a logo.
     f.team_record = ::espn::hockey_board_record(g.team_record, g.nhl.college);
     f.opponent_record = ::espn::hockey_board_record(g.opp_record, g.nhl.college);
+#if LEAGUE_PWHL()
+    if (g.nhl.pwhl) {
+      f.team_record = ::espn::pwhl_board_record(g.team_record, g.state == GameState::IN);
+      f.opponent_record = ::espn::pwhl_board_record(g.opp_record, g.state == GameState::IN);
+    }
+#endif
   }
   // The field strip on a wide board's situation row (game_viz.h), and the
   // text lines the row takes turns showing (row_text.h). The strip is off at
@@ -12171,7 +12193,12 @@ void GamedayComponent::run_strip_job_() {
     return;
   ContainerReader reader(container, this->espn_bytes_, &this->job_moot_, &fetch);
   this->bound_read_(reader.pace());
-  j.strip_ok = ::espn::parse_strip_day(reader.source(), j.strip_league, j.strip_games) && !this->job_moot_;
+  j.strip_ok = ::espn::parse_strip_day(reader.source(), j.strip_league, j.strip_games
+#if LEAGUE_PWHL()
+                                       , (int64_t) this->time_->timestamp_now()
+#endif
+                                       ) &&
+               !this->job_moot_;
   container->end();
   j.strip_bytes = (uint32_t) reader.total();
   j.strip_ms = millis() - t0;
@@ -12194,6 +12221,10 @@ void GamedayComponent::run_games_job_() {
   this->bound_read_(reader.pace());
   j.game_ok = ::espn::parse_event(reader.source(), info->sport, j.games_away, j.game, id);
   container->end();
+#if LEAGUE_PWHL()
+  if (j.game_ok)
+    ::espn::pwhl_hold_level(j.game, (int64_t) this->time_->timestamp_now());
+#endif
   if (!j.game_ok)
     ESP_LOGW(TAG, "Games at once: %s not read (%s)", id, reader.stats());
 }
@@ -13100,7 +13131,8 @@ void GamedayComponent::season_tick_() {
     const std::string abbr = panel_text(t.team->abbr);
     if (c == ::espn::SeasonCard::RECAP) {
       this->season_show_(::espn::recap_header(abbr, e->read.year),
-                         panel_text(::espn::recap_body(e->read, info->sport, t.record, info->league == League::MCHK)));
+                         panel_text(::espn::recap_body(e->read, info->sport, t.record,
+                                                       ::espn::college_hockey(info->league))));
       return;
     }
     const bool wide = this->top25_cols_ == 2;  // the page's layout (tt_apply_layout)
@@ -13225,8 +13257,13 @@ void GamedayComponent::apply_season_job_() {
   if (e->reads < UINT16_MAX)
     e->reads++;
   e->read = std::move(j.season_read);
+#if LEAGUE_PWHL()
+  e->read.pwhl = e->league == League::PWHL;
+#endif
   ESP_LOGI(TAG, "Season: team %u, %u: %s, %u games ahead, playoffs: %s (%u bytes in %u ms, read %u)", (unsigned) e->id,
-           (unsigned) e->read.year, ::espn::season_record(e->read, ::espn::league_sport(e->league), "", e->league == League::MCHK).c_str(),
+           (unsigned) e->read.year,
+           ::espn::season_record(e->read, ::espn::league_sport(e->league), "", ::espn::college_hockey(e->league))
+               .c_str(),
            (unsigned) e->read.next.size(), e->read.post ? ::espn::season_post_line(e->read).c_str() : "none",
            (unsigned) j.season_bytes, (unsigned) j.season_ms, (unsigned) e->reads);
 }

@@ -69,6 +69,18 @@ Toronto | ON | CA | 43.65 | -79.38 | mlb:TOR mls:TOR nba:TOR wnba:TOR nhl:TOR
 Vancouver | BC | CA | 49.28 | -123.12 | mls:VAN nhl:VAN
 Winnipeg | MB | CA | 49.90 | -97.14 | nhl:WPG
 
+Boston | pwhl:BOS
+Detroit | pwhl:DET
+Las Vegas | pwhl:VGS
+Minneapolis-Saint Paul | pwhl:MIN
+Montreal | pwhl:MTL
+New York | pwhl:NY
+Ottawa | pwhl:OTT
+San Francisco Bay Area | pwhl:SJ
+Seattle | pwhl:SEA
+Toronto | pwhl:TOR pwhl:HAM
+Vancouver | pwhl:VAN
+
 Birmingham | England | GB | 52.49 | -1.89 | epl:AVL
 Bournemouth | England | GB | 50.72 | -1.88 | epl:BOU
 Brighton | England | GB | 50.82 | -0.14 | epl:BHA
@@ -179,6 +191,14 @@ Liverpool | eflc:WXM wsl:EVE wsl:LIV
 London | eflc:CHA eflc:MIL eflc:QPR eflc:WAT eflc:WHU wsl:ARS wsl:CHA wsl:CHE wsl:CRY wsl:LCL wsl:TOT wsl:WHU
 Manchester | eflc:BLK eflc:BOL eflc:BUR eflc:PNE wsl:MAN wsl:MNC
 Nottingham | eflc:DER eflc:LCN
+
+# Schools in no other league, where ESPN's venue has no state or can't be kept.
+college 121934 NH  # Franklin Pierce, Rindge
+college 127962 MA  # Assumption, Worcester
+college 24059 MN   # Minnesota State, Mankato
+college 260 VT     # Saint Michael's, Colchester
+college 2830 NH    # Saint Anselm, Manchester
+college 430 CT     # Post, Waterbury
 
 # Division I in baseball alone.
 college 2164 TX  # Dallas Baptist

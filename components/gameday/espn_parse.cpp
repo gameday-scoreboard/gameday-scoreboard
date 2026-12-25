@@ -249,8 +249,8 @@ std::string dark_logo(const char *url) {
 }
 
 // The same URL the scoreboard gives this team, so the logo cache downloads it
-// once. The scoreboard's NFL, MLB, NBA and NHL logos sit under /scoreboard/,
-// and that variant is not always the same picture (the Jets').
+// once. The scoreboard's NFL, MLB, NBA, NHL and PWHL logos sit under
+// /scoreboard/, and that variant is not always the same picture (the Jets').
 std::string team_logo_url(League league, uint32_t espn_id, const char *abbr) {
   std::string a = abbr ? abbr : "";
   for (auto &c : a)
@@ -272,7 +272,8 @@ std::string team_logo_url(League league, uint32_t espn_id, const char *abbr) {
   }
 #endif
   std::string file = l->logo_by_id ? std::to_string(espn_id) : a;
-  bool scoreboard = league == League::NFL || league == League::MLB || league == League::NBA || league == League::NHL;
+  bool scoreboard = league == League::NFL || league == League::MLB || league == League::NBA || league == League::NHL ||
+                    (LEAGUE_PWHL() != 0 && league == League::PWHL);
 #if LEAGUE_UFL()
   scoreboard = scoreboard || league == League::UFL;
 #endif
@@ -290,6 +291,23 @@ std::string team_logo_url(League league, uint32_t espn_id, const char *abbr) {
 #endif
   return dark_logo((std::string("https://a.espncdn.com/i/teamlogos/") + l->logo_dir +
                     (scoreboard ? "/500/scoreboard/" : "/500/") + file + ".png").c_str());
+}
+
+// What a hockey league's own rules and colors add to a game built from the
+// day's list, which has no event to read them from (hockey_from_event).
+static void hockey_snapshot([[maybe_unused]] League league, [[maybe_unused]] GameSnapshot &g) {
+#if LEAGUE_PWHL() || LEAGUE_WCHK()
+  if (g.sport != Sport::HOCKEY)
+    return;
+  fill_hockey_color(league, g.team_id, g.team_color);
+  fill_hockey_color(league, g.opp_id, g.opp_color);
+#endif
+#if LEAGUE_PWHL()
+  g.nhl.pwhl = league == League::PWHL;
+#endif
+#if LEAGUE_WCHK()
+  g.nhl.college = league == League::WCHK;
+#endif
 }
 
 GameSnapshot final_snapshot(const Final &f) {
@@ -314,6 +332,7 @@ GameSnapshot final_snapshot(const Final &f) {
   g.team_logo = team_logo_url((League) f.league, f.away_id, f.away_abbr.c_str());
   g.opp_logo = team_logo_url((League) f.league, f.home_id, f.home_abbr.c_str());
   g.sport = league_sport((League) f.league);
+  hockey_snapshot((League) f.league, g);
   g.game_name = f.round;  // "" off a tournament row; a card's snapshot, built once per card like the logos above
   return g;
 }
@@ -339,6 +358,7 @@ GameSnapshot pending_snapshot(const Pending &p) {
   g.team_logo = team_logo_url((League) p.league, p.away_id, p.away_abbr.c_str());
   g.opp_logo = team_logo_url((League) p.league, p.home_id, p.home_abbr.c_str());
   g.sport = league_sport((League) p.league);
+  hockey_snapshot((League) p.league, g);
   g.game_name = p.round;  // as final_snapshot's
   return g;
 }

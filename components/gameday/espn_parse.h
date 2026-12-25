@@ -130,10 +130,18 @@ struct Basketball {
 // regular-season game can end tied after a 5-minute overtime ("Final/OT",
 // period 4; ESPN never shows a conference's shootout), a conference
 // tournament (still season type 2) plays 20-minute overtimes, and the NCAA
-// tournament can go to "Final/2OT", so its period 5 is always 2OT.
+// tournament can go to "Final/2OT", so its period 5 is always 2OT. ESPN does
+// show a women's conference shootout ("Final/SO", the score still level), so
+// there its words tell the two apart. The PWHL plays by the NHL's rules.
 struct Hockey {
   bool playoffs{false};  // season type 3
-  bool college{false};   // men's college hockey (the event's uid names ESPN's league 91)
+  bool college{false};   // college hockey (the event's uid names ESPN's league, 91 or the women's 92)
+#if LEAGUE_WCHK()
+  bool college_so{false};  // a women's college shootout
+#endif
+#if LEAGUE_PWHL()
+  bool pwhl{false};  // the event's uid names ESPN's league 24531
+#endif
   std::string series;    // "CAR leads series 2-0", playoffs
   // Shots on goal: the other goalie's saves plus the side's goals, so a
   // shootout's attempts stay out. -1 when ESPN sends no stats.
@@ -343,8 +351,37 @@ inline bool tie_decides(const GameSnapshot &g) {
 #endif
 
 // Whether every overtime is a period of its own, so period 5 is 2OT and
-// never a shootout: the NHL playoffs, and college hockey always.
-inline bool hockey_overtimes(const Hockey &h) { return h.playoffs || h.college; }
+// never a shootout: the NHL playoffs, and college hockey always, but for a
+// women's game ESPN says is in one.
+inline bool hockey_overtimes(const Hockey &h) {
+#if LEAGUE_WCHK()
+  if (h.college_so)
+    return false;
+#endif
+  return h.playoffs || h.college;
+}
+
+#if LEAGUE_PWHL()
+// No PWHL game ends level, but ESPN calls one final before the last goal is
+// in its score: "Final/OT" at 3-3, then 3-4 up to a quarter hour later (DET
+// at OTT, 12/23/26). The game stays on until that goal lands, so its winner
+// is announced and the board keeps its live pace. A game that never gets
+// its goal is let go 4 hours after its start, later in the playoffs, whose
+// overtimes are 20 minutes with a break before each.
+constexpr int64_t kPwhlLevelWait = 4 * 3600, kPwhlOvertimeWait = 40 * 60;
+inline int64_t pwhl_level_until(int64_t kickoff, int period) {
+  return kickoff + kPwhlLevelWait + (period > 4 ? period - 4 : 0) * kPwhlOvertimeWait;
+}
+inline void pwhl_hold_level(GameSnapshot &g, int64_t now) {
+  if (g.sport != Sport::HOCKEY || !g.nhl.pwhl || g.state != GameState::POST || !g.completed ||
+      g.team_score != g.opp_score)
+    return;
+  if (now < pwhl_level_until(g.kickoff_epoch, g.period)) {
+    g.state = GameState::IN;
+    g.completed = false;
+  }
+}
+#endif
 
 // Late in a hockey intermission ESPN moves the game on to the next period
 // before the puck drops: "20:00 - 3rd", the clock full, and the last play
@@ -767,6 +804,13 @@ void hockey_row_forms(const GameSnapshot &s, const GoalHold *goal, std::string s
 // A W-L-OTL record for the label under a logo (7 characters wide): as is when
 // it fits, else the NHL points, two a win and one an overtime loss ("70 pts").
 std::string hockey_board_record(const std::string &wlo, bool college = false);
+#if LEAGUE_PWHL()
+// The PWHL's record is regulation wins, overtime wins, overtime losses and
+// regulation losses ("4-1-2-3"), overtime counting shootouts. One too wide
+// for the label becomes the points that rank its table: 3, 2, 1 and 0. So
+// does any record in a live game, where "End of 2nd" sits between the labels.
+std::string pwhl_board_record(const std::string &record, bool live = false);
+#endif
 
 // Soccer (sport_soccer.cpp).
 std::string soccer_status_text(const GameSnapshot &s, const TickerOptions &o, const std::string &kickoff_local);

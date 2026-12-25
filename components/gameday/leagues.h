@@ -135,6 +135,9 @@ inline constexpr LeagueInfo kLeagues[] = {
                false, false, 30)
     // A team's season schedule is ~1.1 MB, so no Up next list
     LEAGUE_ROW(NHL, "nhl", "hockey/nhl", "NHL", "nhl", Sport::HOCKEY, false, false, 30)
+    // The PWHL, women's pro hockey, on the NHL's board with its own points
+    // (Hockey, espn_parse.h). A team's season schedule is ~110 KB.
+    LEAGUE_ROW(PWHL, "pwhl", "hockey/pwhl", "PWHL", "pwhl", Sport::HOCKEY, true, true, 30)
     // Women's college volleyball. A team's season schedule is ~300 KB, the
     // size of football's.
     LEAGUE_ROW(WCVB, "wcvb", "volleyball/womens-college-volleyball", "NCAAVB", "ncaa", Sport::VOLLEYBALL, true, true, 30,
@@ -148,6 +151,10 @@ inline constexpr LeagueInfo kLeagues[] = {
     // football's.
     LEAGUE_ROW(MCHK, "mchk", "hockey/mens-college-hockey", "NCAAH", "ncaa", Sport::HOCKEY, true, true, 30,
                "men's college hockey")
+    // Women's college hockey, on the men's rules but for a shootout. A
+    // team's season schedule is ~320 KB.
+    LEAGUE_ROW(WCHK, "wchk", "hockey/womens-college-hockey", "NCAAWH", "ncaa", Sport::HOCKEY, true, true, 30,
+               "women's college hockey")
     // College baseball and softball, on MLB's board with college rules
     // (Baseball, espn_parse.h). A team's season schedule is ~550 KB, so no Up
     // next list. Game 2 of a doubleheader starts 20 minutes after game 1:
@@ -209,6 +216,12 @@ constexpr bool leaderboard_sport(Sport s) { return s == Sport::GOLF; }
 inline bool leaderboard_league(League league) {
   const LeagueInfo *l = league_info(league);
   return l != nullptr && leaderboard_sport(l->sport);
+}
+
+// Hockey by college rules: a game can end tied, and a record is wins, losses
+// and ties.
+constexpr bool college_hockey(League league) {
+  return league == League::MCHK || (LEAGUE_WCHK() != 0 && league == League::WCHK);
 }
 
 // The leagues with games between two teams, for arrays only those use.

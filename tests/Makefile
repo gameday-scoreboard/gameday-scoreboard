@@ -58,6 +58,8 @@ TEST_PROGRAMS += build/test_weather_station
 TEST_PROGRAMS += build/test_many_leagues
 # The fields each read keeps (the fill_*_filter functions).
 TEST_PROGRAMS += build/test_filters
+# The PWHL and women's college hockey.
+TEST_PROGRAMS += build/test_womens_hockey
 # The soccer leagues past MLS, the Premier League and the NWSL.
 TEST_PROGRAMS += build/test_soccer_leagues
 
@@ -87,6 +89,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_soccer_leagues
 	./build/test_volleyball
 	./build/test_college_hockey
+	./build/test_womens_hockey
 	./build/test_college_diamond
 	./build/test_smart_board
 	./build/test_wake_day
@@ -242,6 +245,11 @@ build/test_volleyball: test_volleyball.cpp $(PARSER_OBJS) $(wildcard ../componen
 build/test_college_hockey: test_college_hockey.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_college_hockey.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The PWHL and women's college hockey on the NHL's board, on recorded ESPN documents.
+build/test_womens_hockey: test_womens_hockey.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_womens_hockey.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # College baseball and softball on MLB's board (sport_baseball.cpp) on recorded ESPN documents.
 build/test_college_diamond: test_college_diamond.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
