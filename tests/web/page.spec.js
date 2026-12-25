@@ -3590,12 +3590,41 @@ test("sync with my TV: the tap, Wrong play?, catching up, a TV ahead, and older 
   await expect(card.locator("#tvNote")).toBeHidden();
   await panelSays({ tv_sync: { ...sync, result: "none" } });
   await expect(card.locator("#tvNoteText")).toHaveText(nothing);
+  // A drag that ends where it began can send no change (Firefox). The slider
+  // holds still while it lasts and follows the panel again after it.
+  await slider.dispatchEvent("pointerdown");
+  await slider.evaluate((r) => { r.value = 12; r.dispatchEvent(new Event("input", { bubbles: true })); });
+  await expect(card.locator("#tvDelayVal")).toHaveText("12 s");
+  await panelSays({ tv_delay: 33, tv_sync: { ...sync, result: "set", matched: pass } });
+  await expect(card.locator("#tvNoteWait")).toHaveText("Scores wait 33 seconds.");
+  await expect(card.locator("#tvDelayVal")).toHaveText("12 s");
+  await slider.dispatchEvent("pointerup");
+  await expect(card.locator("#tvDelayVal")).toHaveText("33 s");
+  await expect(slider).toHaveValue("33");
+  await panelSays({ tv_delay: 40, tv_sync: { ...sync, result: "set", matched: pass } });
+  await expect(card.locator("#tvDelayVal")).toHaveText("40 s");
+  // A real drag still saves where it was let go.
+  const track = await slider.boundingBox();
+  await page.mouse.move(track.x + track.width * 0.44, track.y + track.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(track.x + track.width + 20, track.y + track.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expectSet(request, { tv_delay: "90" });
+  await expect(slider).toHaveValue("90");
+  // Moved by hand after a tap that came to nothing: the line goes.
+  await go.click();
+  await panelSays({ tv_delay: 4, tv_sync: { ...sync, result: "none" } });
+  await expect(card.locator("#tvDelayVal")).toHaveText("4 s");
+  await expect(card.locator("#tvNoteText")).toHaveText(nothing);
+  await card.getByRole("button", { name: "Wait 1 second more" }).click();
+  await expectSet(request, { tv_delay: "5" });
+  await expect(card.locator("#tvNote")).toBeHidden();
   // Two quick taps here are both this page's.
   await go.click();
   await expectSet(request, { tv_sync: "1" });
   // (Each answer has its own delay, to tell when the page has read it.)
-  await panelSays({ tv_delay: 5, tv_sync: { ...sync, tap: 1766000000, result: "none" } });
-  await expect(card.locator("#tvDelayVal")).toHaveText("5 s");
+  await panelSays({ tv_delay: 8, tv_sync: { ...sync, tap: 1766000000, result: "none" } });
+  await expect(card.locator("#tvDelayVal")).toHaveText("8 s");
   await panelSays({ tv_delay: 6, tv_sync: { ...sync, tap: 1766000001, result: "none" } });
   await expect(card.locator("#tvDelayVal")).toHaveText("6 s");
   await expect(card.locator("#tvNoteText")).toHaveText(nothing);

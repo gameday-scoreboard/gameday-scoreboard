@@ -2166,8 +2166,25 @@ const homeColleges = (state) => {
     tvDelay.style.setProperty("--at", n / 90);
     tvDelay.classList.toggle("on", n > 0);
   };
-  const setTvDelay = (n) => setGD({ tv_delay: Math.min(90, Math.max(0, n)) });
-  tvDelay.oninput = () => { tvDragging = true; showTvDelay(Number(tvDelay.value)); };
+  const setTvDelay = (n) => {
+    tvTapped = 0;  // set by hand, so what came of the last tap is old news
+    setGD({ tv_delay: Math.min(90, Math.max(0, n)) });
+  };
+  // While a finger or the mouse holds the thumb the panel's value waits. A drag
+  // that ends where it began may send no change (Firefox), so the pointer ends
+  // it. The change comes after the pointerup and reads the slider, so the
+  // panel's value goes back in it only once that has had its turn.
+  tvDelay.onpointerdown = () => {
+    tvDragging = true;
+    const end = () => {
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      setTimeout(() => { tvDragging = false; renderTvSync(); }, 0);
+    };
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  };
+  tvDelay.oninput = () => showTvDelay(Number(tvDelay.value));
   tvDelay.onchange = () => { tvDragging = false; setTvDelay(Number(tvDelay.value)); };
   $("#tvLess").onclick = () => setTvDelay(S.tv_delay - 1);
   $("#tvMore").onclick = () => setTvDelay(S.tv_delay + 1);
@@ -2224,7 +2241,10 @@ const homeColleges = (state) => {
       let n = 0;
       tvTimer = setInterval(() => {
         tvTick();
-        if (++n % 3 === 0 && !document.hidden) scheduleState(0, false);  // the next play, sooner than the poll
+        // The next play, sooner than the poll. The panel gives up at 90 s; a
+        // few more catch its answer, and one that dropped off isn't asked on.
+        const since = tvSince();
+        if (++n % 3 === 0 && !document.hidden && (since === null ? n : since) < TV_SYNC_S + 6) scheduleState(0, false);
       }, 1000);
     } else if (!waiting && tvTimer) {
       clearInterval(tvTimer);
