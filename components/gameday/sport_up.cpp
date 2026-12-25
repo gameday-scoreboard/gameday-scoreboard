@@ -96,8 +96,12 @@ bool GamedayComponent::sport_look_() {
          (this->sport_lit_() || (this->wake_.on && this->night_now_ != ::espn::Night::DARK)) && this->clock_set_() && !this->demo_playing_();
 }
 
-// On a lit screen with the Scoreboard itself up: the only time it puts a sport up.
+// On a lit screen with the Scoreboard itself up: the only time it puts a sport
+// up. Not in the seconds an effect between games steps aside for a card's
+// turn: the sport would cover the card, then go with it.
 bool GamedayComponent::sport_board_() {
+  if (this->showing_now_() == ::espn::Showing::BOARD && this->fx_has_screen_() && !this->msg_holds_())
+    return false;
   return this->showing_now_() == ::espn::Showing::BOARD && this->sport_lit_() && this->sport_look_();
 }
 
