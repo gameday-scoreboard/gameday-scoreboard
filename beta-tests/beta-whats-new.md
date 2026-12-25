@@ -1,0 +1,1 @@
+- try: Open the device page after your panel updates to a new beta. A box says what's new and what to try, and it doesn't come back once you close it.

@@ -539,6 +539,8 @@ jobs:
       actions: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2  # beta_notes.py compares with the beta before
       - uses: actions/download-artifact@v8
         with:
           name: firmware-moonhub75
@@ -559,6 +561,11 @@ jobs:
           done
           ls -R stage
           bash scripts/check_site_firmware.sh --follow-beta stage "$BETA"
+          # What's new and what to try, for the pop-up on the device page and in the apps.
+          python3 scripts/beta_notes.py "$BETA" --out stage/beta-notes.json
+          for v in moonhub75 waveshare; do
+            [ ! -f stage/beta-notes.json ] || cp stage/beta-notes.json "stage/firmware/$v-beta/"
+          done
           mkdir -p release
           for v in moonhub75 waveshare; do
             (cd stage/firmware && zip -r "../../release/firmware-$v-beta.zip" "$v-beta")
@@ -632,6 +639,7 @@ jobs:
           bash scripts/check_site_firmware.sh --selftest
           python3 scripts/site_seo.py --selftest
           python3 scripts/beta_version.py --selftest
+          python3 scripts/beta_notes.py --selftest
           python3 scripts/newest_release.py --selftest
           python3 scripts/discord_post.py --selftest
           bash scripts/add_beta_channel.sh --selftest
@@ -657,11 +665,14 @@ jobs:
           python3 scripts/osm_golf_course.py --selftest
           python3 scripts/espn_fixture_trim.py --selftest
           python3 scripts/build_f1_circuits.py --selftest
+          python3 scripts/build_nascar_tracks.py --selftest
           python3 scripts/version_folders.py --selftest
       - name: Golf hole shapes header matches its data
         run: python3 scripts/build_golf_holes.py --check
       - name: F1 circuit outlines header matches its data
         run: python3 scripts/build_f1_circuits.py --check
+      - name: NASCAR track outlines header matches its data
+        run: python3 scripts/build_nascar_tracks.py --check
       - name: Restored YAML values reach flash at once
         run: python3 scripts/restore_sync_lint.py .
       - name: Saved structs have their size asserted
