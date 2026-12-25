@@ -4,6 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const base = require("@playwright/test");
 const { expect } = base;
+const { stopClock } = require("./clock");
 
 // Off-device requests answer 404 here, and an uncaught page error fails the test.
 const test = base.test.extend({
@@ -137,6 +138,7 @@ test("a picture the panel stops answering in the middle of isn't left on Sending
   await page.clock.install();
   await page.goto("/#pictures");
   await libShown(page);
+  await stopClock(page);
   const note = page.locator("#libNote");
   await page.setInputFiles("#libFile", pic("box_d2.gif"));
   await expect.poll(() => hungPosts(request)).toBe(1);
@@ -160,6 +162,7 @@ test("a picture that lands without its answer arriving shows in the list", async
   await page.clock.install();
   await page.goto("/#pictures");
   await libShown(page);
+  await stopClock(page);
   let kept = 0;
   await page.route("**/gameday/library?name=*", async (route) => { await route.fetch(); kept++; });  // and no answer
   // Nor to the first read after it: the panel is still off Wi-Fi.
