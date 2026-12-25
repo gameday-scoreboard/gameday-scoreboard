@@ -43,6 +43,10 @@ inline bool celeb_three_play(const GameSnapshot &cur, bool ours) {
 // Who won, the way each sport's splash decides it: more points, or in soccer
 // a shootout (shootout_decides).
 inline bool celeb_team_won(const GameSnapshot &cur) {
+#if SOCCER_TWO_LEGS()
+  if (tie_decides(cur))
+    return cur.soc.through > 0;
+#endif
   if (shootout_decides(cur))
     return cur.soc.team_shootout > cur.soc.opp_shootout;
   return cur.team_score > cur.opp_score;
@@ -52,6 +56,15 @@ inline bool celeb_team_won(const GameSnapshot &cur) {
 // brackets after the score, "1-1 (4-3)", or "1-2 (4-3)" after a second leg.
 inline std::string celeb_final_line(const GameSnapshot &cur, bool team_won) {
   int a = team_won ? cur.team_score : cur.opp_score, b = team_won ? cur.opp_score : cur.team_score;
+#if SOCCER_TWO_LEGS()
+  // A second leg's win is the tie's: "AGG 7-5", or "3-3 (5-4)" on penalties.
+  if (tie_decides(cur)) {
+    a = team_won ? cur.soc.team_total : cur.soc.opp_total;
+    b = team_won ? cur.soc.opp_total : cur.soc.team_total;
+    if (!shootout_decides(cur))
+      return "AGG " + std::to_string(a) + "-" + std::to_string(b);
+  }
+#endif
   std::string line = std::to_string(a) + "-" + std::to_string(b);
   if (shootout_decides(cur)) {
     int sa = team_won ? cur.soc.team_shootout : cur.soc.opp_shootout;
@@ -149,6 +162,15 @@ inline CelebPlan decide_celebration(const GameSnapshot &prev, const GameSnapshot
     p.kind = CelebKind::FLASH;
     p.duration_ms = kCelebFlashMs;
     return p;
+  }
+
+  // The CFP title game or the Super Bowl, for the winner's fans: they're
+  // champions, and the confetti falls in both of the team's colors. A panel
+  // with neither team or both in its favorites (neutral) says who won.
+  if (win && ours && !neutral && cur.sport == Sport::FOOTBALL && tourney_title_named(cur.game_name) != 0) {
+    p.text = "CHAMPIONS!";
+    if (cur.team_alt != 0 && cur.team_alt != splash.color)
+      p.alt = celeb_bright(cur.team_alt);
   }
 
   if (!ours && !neutral) {
