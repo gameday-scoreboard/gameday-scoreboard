@@ -5375,10 +5375,10 @@ const homeColleges = (state) => {
   // the panel before anything changes. The page ships in the same firmware as
   // the route, so the file is read only for Export. A 404 there (firmware
   // without it) hides the section.
-  // The panel takes a backup of up to 16384 bytes (settings_doc.h
+  // The panel takes a backup of up to 20480 bytes (settings_doc.h
   // kSettingsMaxBytes), sent compact. A file can be bigger than that on disk:
   // pages before this one saved it indented.
-  const BACKUP_MAX = 16384;
+  const BACKUP_MAX = 20480;
   const BACKUP_FILE_MAX = 65536;
   const backupNote = (t) => { const n = $("#bkNote"); n.textContent = t; n.hidden = !t; };
   const readBackup = async () => {
