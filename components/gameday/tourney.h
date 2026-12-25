@@ -123,6 +123,15 @@ inline bool tourney_title(uint8_t t, const std::string &headline) {
   }
 }
 
+// The row whose title game a football board's game is, from the name the board
+// keeps for it (GameSnapshot::game_name, short_game_name): 1 for the CFP
+// National Championship, 2 for the Super Bowl, 0 for any other game.
+inline uint8_t tourney_title_named(const std::string &game_name) {
+  if (game_name == "CFP Championship")
+    return 1;
+  return tourney_title(2, game_name) ? 2 : 0;
+}
+
 // What a card says the game is, from its headline, at most kTourneyRoundMax
 // bytes: "Rose Bowl", "CFP First Round", "FCS Quarterfinals", "NFC Wild Card",
 // "Semifinal". "" with no headline.

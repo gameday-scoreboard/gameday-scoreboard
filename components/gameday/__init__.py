@@ -225,6 +225,8 @@ async def to_code(config):
         )
     # web_stack.cpp raises the web server task's stack above ESPHome's fixed size.
     cg.add_build_flag("-Wl,--wrap=httpd_start")
+    # cert_trust.cpp decides what happens with a server the panel can't verify.
+    cg.add_build_flag("-Wl,--wrap=esp_crt_bundle_attach")
     # Every release since the first fireworks has been built with NDEBUG: the
     # fireworks component set it for its physics library, and it reaches all
     # of ESP-IDF, so assert() in FreeRTOS, the ring buffers and the queues

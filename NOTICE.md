@@ -43,6 +43,14 @@ share their source under the same license.
   in `scripts/data/f1/README.md`). Spa-Francorchamps' start/finish line
   position is read from Service public de Wallonie Orthophotos 2023, under
   CC BY 4.0.
+- **NASCAR track data is ODbL.** The track outlines in
+  `scripts/data/nascar/circuits.json` and
+  `components/gameday/nascar_tracks.h` come from OpenStreetMap, (c)
+  OpenStreetMap contributors, and are under the
+  [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/),
+  not GPLv3. Most start/finish line positions are read from the public
+  domain aerial photos of the USGS National Map (`scripts/data/nascar/README.md`
+  lists them).
 - **The light effects come from WLED.** The firmware is built with
   [esphome-wled-fx](https://github.com/bharvey88/esphome-wled-fx), a
   modified version of effect code from [WLED](https://github.com/wled/WLED)
