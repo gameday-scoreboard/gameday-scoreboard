@@ -1476,6 +1476,30 @@ static void test_new_panel_hotspot_save_during_the_apps_try() {
   CHECK(b.saved() == "Hotel");
 }
 
+// The network from the hotspot page joined during the app's try, and that link
+// is down for a moment when the try runs out. The panel goes back to the
+// network it just saved, not to the setup network.
+static void test_link_down_as_the_apps_try_runs_out() {
+  for (const bool reset : {false, true}) {
+    Panel p;
+    if (reset)
+      p.reset_from_home();
+    else
+      p.boot();
+    p.app.send("Hotel", "pw-wrong");
+    p.run(5000);
+    p.hotspot_save("Cabin", "pw-cabin");
+    p.join();
+    CHECK(p.saved() == (reset ? "Cabin,Home" : "Cabin"));
+    p.wifi.on_air.clear();
+    p.run(25000);
+    p.app.give_up();
+    CHECK(p.live() == (reset ? "Cabin,Home" : "Cabin"));
+    p.boot();
+    CHECK(p.live() == (reset ? "Cabin,Home" : "Cabin"));
+  }
+}
+
 // Setup takes no password: a new panel, also after a wrong password on its
 // hotspot page, and one after "Reset Wi-Fi", "Reset Wi-Fi" in older firmware
 // (a blank slot and no list) or Factory Reset.
@@ -2228,6 +2252,7 @@ int main() {
   test_hotspot_typo_after_a_first_setup();
   test_new_panel_two_networks_typed();
   test_new_panel_hotspot_save_during_the_apps_try();
+  test_link_down_as_the_apps_try_runs_out();
   test_hotspot_open_for_setup();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
