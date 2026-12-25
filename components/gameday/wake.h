@@ -2,9 +2,10 @@
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // Game-day wake and After the game. Wake turns a panel that is off back on a
 // set time before a game of the owner's team or one of their favorites
-// starts. After the game says what the panel does once that game's final has
-// been up for the league's linger: stay on the scoreboard (as before), turn
-// off, or show the clock until the next game is near. The night schedule
+// starts, and for a race, golf round or bout they follow (SportsOn), with a
+// team picked or not. After the game says what the panel does once that
+// game's final has been up for the league's linger: stay on the scoreboard
+// (as before), turn off, or show the clock until the next game is near. The night schedule
 // (night.h) still has the last word on brightness, so a panel woken inside
 // its hours stays dim or dark until the game is live. Off out of the box.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
@@ -22,6 +23,10 @@ namespace espn {
 constexpr int kWakeLeadDefault = 15;
 constexpr int kWakeLeadMin = 5;
 constexpr int kWakeLeadMax = 120;
+// Turn off waits this long after a race, round or bout that held it off: the
+// result stays up a moment, and a read that misses it, or a restart, doesn't
+// turn the panel off in the middle of it.
+constexpr uint32_t kSportDoneS = 5 * 60;
 // ESPN can keep a game "pre" well past its listed start (a rain delay), so a
 // kickoff stays the one the wake is for this long after it.
 static const int64_t kWakeLateS = 3 * 3600;
@@ -125,7 +130,12 @@ struct WakeState {
   int64_t ended_at{0};   // when the owner's game stopped being live, 0 when none is ending
   // How long that final stays up. While lit, the wait for the game the
   // panel woke for, in that game's league, set at the wake.
-  uint32_t linger_s{0};
+  uint16_t linger_s{0};
+  // The sports (SportsOn's bits) the panel woke for, or was on for, and that
+  // aren't over: one turned off by hand in the middle of a race isn't turned
+  // back on for the rest of it. With linger_s, the four bytes linger_s had.
+  uint8_t sport_woke{0};
+  uint8_t spare{0};
   bool was_live{false};
   bool asleep{false};  // After the game turned the panel off and nothing has turned it on since
   // A remote button that follows something (a team, a playlist, Live games)
@@ -133,8 +143,8 @@ struct WakeState {
   // or Smart board stays down until a game of the owner's is live again,
   // so it comes back after that game's final.
   bool held{false};
-  // The wake turned the panel on, and since then no game of the owner's was
-  // live, nobody turned it off, went away (WakeInputs::away) or picked
+  // The wake turned the panel on, for a game or a sport, and since then no
+  // game of the owner's was live, nobody turned it off, went away (WakeInputs::away) or picked
   // another team or playlist, and, unless After the game is Turn off, no
   // start has stopped being near.
   bool lit{false};
@@ -166,6 +176,23 @@ inline bool owner_live_wake(const OwnerGames &o) {
   return owner_live_night(o) || (o.away && o.others && o.scan_other);
 }
 
+// The races, golf rounds and bouts the Scoreboard puts up by itself, a bit
+// each (live_sports.h), as sport_up.cpp fills them in twice a second.
+constexpr uint8_t kSportBits = 4;
+struct SportsOn {
+  bool look{false};  // sports are looked for now: never on a picked page, nor dark with Wake off or for the night
+  uint8_t on{0};     // on now, so After the game waits for it
+  uint8_t due{0};    // with a driver, golfer or fighter the owner follows, on or about to start: wakes the panel
+  uint8_t read{0};   // read lately enough to know that it is not on
+  uint64_t event[kSportBits]{};  // for each bit of due, ESPN's id of that session or bout; 1 for golf
+};
+
+// The session or bout each sport was last due for, 0 for none since the
+// restart. Kept beside WakeState, whose size in RTC memory is fixed.
+struct SportEvents {
+  uint64_t id[kSportBits]{};
+};
+
 struct WakeInputs {
   bool clock_valid{false};
   bool has_team{false};  // a team or favorite is picked
@@ -177,6 +204,7 @@ struct WakeInputs {
   bool power_on{true};
   bool away{false};    // any page picked, Weather too, or a mode that isn't about the owner's teams
   bool others{false};  // Live games on somebody else's game, where kick can miss the owner's
+  SportsOn sport;      // the races, golf rounds and bouts
 };
 
 // What the component knows at a tick, for the rules below: it fills these in
@@ -194,6 +222,7 @@ struct WakeFacts {
   bool favorites{false};  // Favorite teams
   bool live{false};       // Live games
   bool live_fallback{false};  // Live games with nothing on, showing favorite #1
+  SportsOn sport;         // the races, golf rounds and bouts (gameday.h SportPick::on)
   uint32_t read_age_ms{0};    // since the game on the board was read
   bool board_in{false};   // the game on the board was in progress at that read
   bool board_owner{false};  // and one side of it is the owner's
@@ -261,6 +290,7 @@ inline WakeInputs wake_inputs(const WakeFacts &f) {
   in.power_on = f.power_on;
   in.away = picked_away(f.showing, f.favorites || f.live);
   in.others = games.others;
+  in.sport = f.sport;
   return in;
 }
 
@@ -283,17 +313,58 @@ inline void wake_unlit(WakeState &s) {
   s.ended_at = 0;
 }
 
+// Before wake_step: a session or bout that is due as the one before it ends
+// leaves no tick with the sport's bit off, so a new id lets it wake the panel.
+inline void wake_next_event(WakeState &s, SportEvents &seen, const SportsOn &on) {
+  for (uint8_t i = 0; i < kSportBits; i++) {
+    const uint8_t bit = (uint8_t) (1u << i);
+    if ((on.due & bit) == 0)
+      continue;
+    if (seen.id[i] != 0 && seen.id[i] != on.event[i])
+      s.sport_woke &= (uint8_t) ~bit;
+    seen.id[i] = on.event[i];
+  }
+}
+
+// Somebody turned the panel off. What is due now doesn't turn it back on,
+// also when the wake hasn't had a tick since it became due.
+inline void wake_sport_off(const WakePrefs &p, WakeState &s, SportEvents &seen, const SportsOn &on) {
+  if (!p.on)
+    return;
+  wake_next_event(s, seen, on);
+  s.sport_woke |= on.due;
+}
+
 // One tick. WAKE turns Power on (the panel only does it when Power is off),
-// SLEEP turns it off. Each fires once: once per kickoff, once per final.
+// SLEEP turns it off. Each fires once: once per kickoff, race, round or bout,
+// once per final. A sport wakes a panel with no team picked too; After the
+// game then only turns off again what the sport turned on.
 inline WakeStep wake_step(const WakePrefs &p, WakeState &s, const WakeInputs &in) {
-  if (!in.clock_valid || !in.has_team) {
+  if (!in.power_on || in.away)
+    wake_unlit(s);
+  if (!in.clock_valid || (!in.has_team && !in.sport.look)) {
     s.was_live = false;
     s.ended_at = 0;
     return WakeStep::NONE;
   }
-  if (!in.power_on || in.away)
-    wake_unlit(s);
-  if (in.owner_live) {
+  s.sport_woke &= (uint8_t) (in.sport.due | ~in.sport.read);
+  if (p.on && (in.sport.due & ~s.sport_woke) != 0) {
+    // On a lit panel there is nothing to turn on, and the rest of the tick
+    // still has the owner's games to look at.
+    s.sport_woke |= in.sport.due;
+    if (!in.power_on) {
+      s.asleep = false;
+      s.lit = true;
+      s.ended_at = 0;
+      s.linger_s = kSportDoneS;
+      return WakeStep::WAKE;
+    }
+  }
+  if (!in.has_team) {
+    s.was_live = false;
+    if (!s.lit)
+      s.ended_at = 0;
+  } else if (in.owner_live) {
     s.lit = false;
     s.was_live = true;
     s.ended_at = 0;
@@ -321,19 +392,30 @@ inline WakeStep wake_step(const WakePrefs &p, WakeState &s, const WakeInputs &in
       s.linger_s = in.kick_linger_s;  // that game's league, kept for a called-off game's wait
     return WakeStep::WAKE;
   }
-  // Lit for a game that was called off: no final comes, so the wait starts
-  // when no start is near. Only Turn off waits; with the other choices the
-  // panel stays on, and is no longer lit, so Turn off picked days later
-  // doesn't turn it off over this game.
+  // Somebody else's live game keeps the panel on only while it can stand in
+  // for one of the owner's teams.
+  const bool others = in.others && in.has_team;
+  const bool sport = (in.sport.on | in.sport.due) != 0;
+  // Lit for a sport, or for a game that was called off: no final comes, so
+  // the wait starts when no start is near. Only Turn off waits; with the other
+  // choices the panel stays on, and is no longer lit, so Turn off picked days
+  // later doesn't turn it off over this game.
   if (s.lit) {
     if (p.after != (uint8_t) After::OFF) {
-      if (!near && !in.others)
+      if (!near && !others && !sport)
         s.lit = false;
-    } else if (near || in.others) {
+    } else if (near || others) {
       s.ended_at = 0;
     } else if (s.ended_at == 0) {
       s.ended_at = in.now;
     }
+  }
+  // Turn off waits for a race, round or bout that is on or about to start,
+  // and kSportDoneS after it, by moving the final it counts from.
+  if (sport && s.ended_at != 0 && p.after == (uint8_t) After::OFF) {
+    const int64_t from = in.now + (int64_t) kSportDoneS - (int64_t) s.linger_s;
+    if (s.ended_at < from)
+      s.ended_at = from;
   }
   if (s.ended_at != 0 && in.now - s.ended_at >= (int64_t) s.linger_s) {
     s.ended_at = 0;
@@ -378,9 +460,19 @@ inline bool wake_between(const WakePrefs &p, const WakeState &s, const WakeInput
 }
 
 // The clock, Smart board or an effect between games, unless a remote press
-// or a pick ended it.
+// or a pick ended it, or a race, round or bout is on: that page waits for it,
+// and gives the Scoreboard back to one that starts later. wake_between leaves
+// the sport out for Games take over, whose picked page comes back at the
+// final as before.
 inline bool wake_page_between(const WakePrefs &p, const WakeState &s, const WakeInputs &in) {
-  return !s.held && wake_between(p, s, in);
+  return !s.held && in.sport.on == 0 && wake_between(p, s, in);
+}
+
+// Whether that page waits for a race, round or bout only. A remote press for
+// the Scoreboard meanwhile ends it for this stretch, as one over the page does.
+inline bool wake_page_waits(const WakePrefs &p, const WakeState &s, const WakeInputs &in) {
+  return in.sport.on != 0 && !in.others && !s.held && p.after != (uint8_t) After::SCOREBOARD &&
+         p.after != (uint8_t) After::OFF && wake_between(p, s, in);
 }
 
 // After the game is Clock and it is between games.
