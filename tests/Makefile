@@ -3,7 +3,9 @@
 # 7.4.3 to match ESPHome).
 CXX ?= g++
 CC ?= gcc
-CXXFLAGS ?= -std=c++17 -O1 -Wall -Wextra -I../components/gameday -I.
+# -Werror=switch: a switch over an enum (League, Sport) with no `default` names
+# every value, so a new sport can't be left out of one unseen.
+CXXFLAGS ?= -std=c++17 -O1 -Wall -Wextra -Werror=switch -I../components/gameday -I.
 # Link the GCC runtime in on Windows. Git Bash puts its own older
 # libstdc++-6.dll ahead of the compiler's on PATH, and the mismatched
 # runtime faults on the first ifstream.
@@ -18,17 +20,28 @@ PYTHON ?= python3
 TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_wake_day build/test_schedule_walk build/test_flights build/test_flights_radar build/test_flights_sky build/test_flights_board build/test_flights_trip build/test_flights_rare build/test_flights_empty build/test_frame_bands build/test_weather_page build/test_nws build/test_weather_sky build/test_weather_big build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_racing_big build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_typed_join build/test_boot_button build/test_boot_screen build/test_offline_restart build/test_score_strip build/test_sport_turn build/test_win_chart build/test_panel_shape build/test_frame_rows build/test_frame_guard build/test_screen_answer build/test_board_text build/test_read_pace
 # The media library's store (media_store.cpp).
 TEST_PROGRAMS += build/test_media_store build/test_media_store_asan
+# The board for a racing series with the order alone (racing_board.h).
+TEST_PROGRAMS += build/test_nascar
 # Two or four games on one screen
 TEST_PROGRAMS += build/test_game_tiles build/test_games_view build/test_games_board build/test_games_feed
-# Shared storage (components/storage) and the Waveshare flash map.
+# Shared storage (components/storage_area) and the Waveshare flash map.
 TEST_PROGRAMS += build/test_storage
 # Team up's rules (team_up.h).
 TEST_PROGRAMS += build/test_team_up
+# One webhook post under one time limit (hook_send.h).
+TEST_PROGRAMS += build/test_hook_send
+# Sync with my TV (tv_delay.h).
+TEST_PROGRAMS += build/test_tv_delay
 # saved_networks.cpp against ESPHome 2026.12's station list, sized as
 # components/saved_networks/__init__.py asks.
 TEST_PROGRAMS += build/test_saved_networks_slots
+# saved_networks.cpp under the address sanitizer: the list of networks nearby
+# is freed on one task and read on another. No leak check: the firmware makes
+# the component once and never takes it down.
+TEST_PROGRAMS += build/test_saved_networks_asan
 # The golf card between games (golf_card_look.h).
 TEST_PROGRAMS += build/test_golf_card
+TEST_PROGRAMS += build/test_champ_card
 # A league switched off below one that is on (league_gap.h).
 TEST_PROGRAMS += build/test_league_gap
 # The other panels on the network (panels_near.h).
@@ -39,14 +52,20 @@ TEST_PROGRAMS += build/test_site_guard
 TEST_PROGRAMS += build/test_reply_end
 # The weather now from airport weather stations (weather_station.h).
 TEST_PROGRAMS += build/test_weather_station
+# More than 16 leagues, and the saved picks across firmware versions.
+TEST_PROGRAMS += build/test_many_leagues
+# The fields each read keeps (the fill_*_filter functions).
+TEST_PROGRAMS += build/test_filters
 
 # The tests run one at a time, after every program is built, even under
 # `make -j`. `make programs` builds them without running anything.
 all: $(TEST_PROGRAMS)
 	./build/test_parse
+	./build/test_filters
 	./build/test_networks
 	./build/test_saved_networks
 	./build/test_saved_networks_slots
+	ASAN_OPTIONS=detect_leaks=0 ./build/test_saved_networks_asan
 	./build/test_api
 	$(PYTHON) ../scripts/entity_fixture.py
 	$(PYTHON) ../scripts/espn_fixture_trim.py check
@@ -92,6 +111,8 @@ all: $(TEST_PROGRAMS)
 	./build/test_frame_rows
 	./build/test_board_text
 	./build/test_team_up
+	./build/test_hook_send
+	./build/test_tv_delay
 	./build/test_frame_guard
 	./build/test_read_pace
 	./build/test_reply_end
@@ -104,6 +125,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_racing
 	./build/test_f1_circuits
 	./build/test_racing_big
+	./build/test_nascar
 	./build/test_ufc
 	./build/test_golf_scores
 	./build/test_golf_leaderboard
@@ -117,14 +139,33 @@ all: $(TEST_PROGRAMS)
 	./build/test_golf_moments
 	./build/test_golf_films
 	./build/test_golf_card
+	./build/test_champ_card
 	./build/test_scroll_speed
 	./build/test_hotspot_page
 	./build/test_typed_join
 	./build/test_boot_button
 	./build/test_boot_screen
 	./build/test_offline_restart
+	./build/test_many_leagues
 
 programs: $(TEST_PROGRAMS)
+
+# Not part of `all`: every test above under the address, undefined behavior and
+# leak sanitizers, as CI does on every PR. It starts and, when it passes, ends
+# with an empty build/, since make can't tell an object built with other flags;
+# after a failure the program that failed is still there to run again (then
+# `make clean`). -O0 -g1 because -O1 -g builds several times slower. GCC's
+# use after return check is off unless asked for.
+#   make -j4 sanitize
+SANITIZE_CXXFLAGS = $(filter-out -O%,$(CXXFLAGS)) -O0 -g1 -fno-omit-frame-pointer \
+	-fsanitize=address,undefined -fno-sanitize-recover=all -D_GLIBCXX_ASSERTIONS
+sanitize: export ASAN_OPTIONS = detect_stack_use_after_return=1
+sanitize: export UBSAN_OPTIONS = print_stacktrace=1
+sanitize: export LSAN_OPTIONS = suppressions=$(CURDIR)/lsan.supp:print_suppressions=0
+sanitize:
+	$(MAKE) clean
+	$(MAKE) all CXXFLAGS="$(SANITIZE_CXXFLAGS)"
+	$(MAKE) clean
 
 SRCS = test_parse.cpp golden_football.cpp test_set.cpp test_fx_playlists.cpp test_fx_theme.cpp ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
 PARSER_ONLY = ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
@@ -250,6 +291,12 @@ build/test_racing: test_racing.cpp build/miniz.o $(PARSER_OBJS) $(wildcard ../co
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_racing.cpp $(PARSER_OBJS) build/miniz.o -o $@ $(LDFLAGS)
 
+# The board for a series with the order alone (racing_board.h), empty while
+# NASCAR is off (league_switches.h).
+build/test_nascar: test_nascar.cpp build/miniz.o $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_nascar.cpp $(PARSER_OBJS) build/miniz.o -o $@ $(LDFLAGS)
+
 # Each Grand Prix's own outline on the track map (f1_circuits.h): picked by
 # the weekend's circuit id, one closed loop in its box at both widths.
 build/test_f1_circuits: test_f1_circuits.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
@@ -265,6 +312,16 @@ build/test_racing_big: test_racing_big.cpp $(PARSER_OBJS) $(wildcard ../componen
 build/test_team_up: test_team_up.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_team_up.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# One webhook post, on the stand-in HTTP client in hook_stubs/.
+build/test_hook_send: test_hook_send.cpp ../components/gameday/hook_send.h $(wildcard hook_stubs/*.h hook_stubs/*/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -Ihook_stubs test_hook_send.cpp -o $@ $(LDFLAGS)
+
+# Sync with my TV: the board's game held back (tv_delay.h).
+build/test_tv_delay: test_tv_delay.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_tv_delay.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # The UFC page (ufc.h, ufc_page.h) on scoreboards recorded on fight night
 # and before a card, and the bout board's frames at both widths.
@@ -292,6 +349,12 @@ build/test_golf_leaderboard: test_golf_leaderboard.cpp $(PARSER_OBJS) $(wildcard
 build/test_golf_card: test_golf_card.cpp $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_golf_card.cpp -o $@ $(LDFLAGS)
+
+# The Champions card (champ_card.h): which finals make a champion, the road
+# from recorded schedules, and frames at each screen size.
+build/test_champ_card: test_champ_card.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_champ_card.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # The golf leaderboard made big: the race layout, the 23 s loop, country
 # flags and the painted race, climb chart and movers
@@ -406,6 +469,11 @@ build/test_weather_station: test_weather_station.cpp $(PARSER_OBJS) $(wildcard .
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_weather_station.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
+# The fields each read keeps, against fixtures/filters.json.
+build/test_filters: test_filters.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_filters.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
 # The National Weather Service's forecast days for a town in the US (nws.h).
 build/test_nws: test_nws.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
@@ -422,7 +490,7 @@ build/test_frame_guard: test_frame_guard.cpp ../components/gameday/frame_guard.h
 	$(CXX) $(CXXFLAGS) -pthread test_frame_guard.cpp -o $@ $(LDFLAGS)
 
 # How long a fetch task's reads may run over a link that trickles (read_pace.h).
-build/test_read_pace: test_read_pace.cpp ../components/gameday/read_pace.h
+build/test_read_pace: test_read_pace.cpp $(addprefix ../components/gameday/,health.h poll_timing.h read_pace.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_read_pace.cpp -o $@ $(LDFLAGS)
 
@@ -459,9 +527,9 @@ build/test_frame_rows: test_frame_rows.cpp ../components/gameday/frame_rows.h
 
 # Shared storage's folder names and the Waveshare flash map (storage_path.h,
 # firmware/partitions-waveshare.csv).
-build/test_storage: test_storage.cpp ../components/storage/storage_path.h ../firmware/partitions-waveshare.csv
+build/test_storage: test_storage.cpp ../components/storage_area/storage_path.h ../firmware/partitions-waveshare.csv
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) -I../components/storage test_storage.cpp -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) -I../components/storage_area test_storage.cpp -o $@ $(LDFLAGS)
 
 # The other scores list in a bigger screen's second area (other_scores.h).
 build/test_other_scores: test_other_scores.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
@@ -510,6 +578,10 @@ build/test_saved_networks: test_saved_networks.cpp $(wildcard ../components/save
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -std=c++20 -DUSE_ESP32 -DUSE_IMPROV_BLE -Iwifi_stubs -I../components/saved_networks test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@ $(LDFLAGS)
 
+build/test_saved_networks_asan: test_saved_networks.cpp $(wildcard ../components/saved_networks/*) $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -std=c++20 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -DUSE_ESP32 -DUSE_IMPROV_BLE -Iwifi_stubs -I../components/saved_networks test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@
+
 # The same tests with ESPHome 2026.12's station list: WIFI_NETWORK_COUNT is
 # STATION_SLOTS from __init__.py, as request_wifi_network_slots() makes it
 # with no networks in the YAML.
@@ -525,6 +597,11 @@ build/test_saved_networks_slots: test_saved_networks.cpp ../components/saved_net
 build/test_api: test_api.cpp $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_api.cpp -o $@ $(LDFLAGS)
+
+# Compiled against a copy of the headers with a made-up league at 40.
+build/test_many_leagues: test_many_leagues.cpp made_up_league.py $(wildcard ../components/gameday/*.h)
+	$(PYTHON) made_up_league.py build/league40
+	$(CXX) -std=c++17 -O1 -Wall -Wextra -Ibuild/league40/gameday -I. test_many_leagues.cpp -o $@ $(LDFLAGS)
 
 # The settings backup (GET and POST /gameday/settings) against
 # fixtures/api/settings.json, the export of fixtures/api/state.json.
@@ -591,7 +668,7 @@ build/test_boot_button: test_boot_button.cpp ../components/gameday/boot_button.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_boot_button.cpp -o $@ $(LDFLAGS)
 
-# The restart one minute into a Wi-Fi outage, and what holds it off.
+# The restart 90 seconds into a Wi-Fi outage, and what holds it off.
 build/test_offline_restart: test_offline_restart.cpp ../components/gameday/offline_restart.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_offline_restart.cpp -o $@ $(LDFLAGS)
@@ -632,14 +709,14 @@ build/heap_budget: heap_budget.cpp $(PARSER_SRCS_OBJS) $(wildcard ../components/
 # clang) fuzz_main.cpp mutates at random. A failure leaves its input in
 # build/crash-*, or with libFuzzer timeout-*, leak-* or oom-*;
 # `./build/fuzz_espn build/crash-...` replays it.
-#   make fuzz              about a minute, as CI runs it
+#   make -j3 fuzz          three targets at a time, as CI runs it
 #   make fuzz-long         30 minutes a target (FUZZ_LONG_TIME seconds)
 # clang++ only when it can link a sanitized program: without compiler-rt
 # (a bare clang install) it can't, and g++ can.
 ifeq ($(origin FUZZ_CXX),undefined)
 FUZZ_CXX := $(shell echo 'int main() { return 0; }' | clang++ -x c++ -fsanitize=address,undefined - -o /dev/null 2>/dev/null && echo clang++ || echo $(CXX))
 endif
-FUZZ_TIME ?= 30
+FUZZ_TIME ?= 60
 FUZZ_LONG_TIME ?= 1800
 FUZZ_CXXFLAGS = -std=c++17 -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined \
 	-fno-sanitize-recover=all -D_GLIBCXX_ASSERTIONS -I../components/gameday -I.
@@ -719,39 +796,41 @@ build/fuzz_seeds: fuzz_seeds.cpp build/miniz.o $(PARSER_SRCS_OBJS) $(wildcard ..
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) fuzz_seeds.cpp $(PARSER_SRCS_OBJS) build/miniz.o -o $@ $(LDFLAGS)
 
-build/seeds/.done: build/fuzz_seeds $(wildcard fixtures/*.json) $(wildcard fixtures/f1/*) $(wildcard fixtures/ufc/*)
+build/seeds/.done: build/fuzz_seeds $(wildcard fixtures/*.json) $(wildcard fixtures/f1/*) $(wildcard fixtures/nascar/*) $(wildcard fixtures/ufc/*) fixtures/api/settings.json
 	rm -rf build/seeds
 	./build/fuzz_seeds fixtures build/seeds/espn build/seeds/set build/seeds/feeds
+	@mkdir -p build/seeds/settings
+	cp fixtures/api/settings.json build/seeds/settings/
 	@touch $@
 
 # `make fuzz-build` builds the fuzz targets and their seeds without running
 # them, so CI builds them beside the tests.
 fuzz-build: build/fuzz_espn build/fuzz_set build/fuzz_settings build/fuzz_picture build/fuzz_report build/fuzz_preview build/fuzz_networks build/fuzz_feeds build/fuzz_team build/seeds/.done
 
-fuzz: fuzz-build
-	@echo "Fuzzing with $(if $(LIBFUZZER),libFuzzer,fuzz_main.cpp) ($(FUZZ_CXX))"
-	@mkdir -p build/corpus/espn build/corpus/set
-	./build/fuzz_espn $(FUZZ_RUN) -max_len=$(FUZZ_MAX_ESPN) -dict=fuzz_espn.dict build/corpus/espn build/seeds/espn
-	./build/fuzz_set $(FUZZ_RUN) -max_len=$(FUZZ_MAX_SET) -dict=fuzz_set.dict build/corpus/set build/seeds/set
-	@mkdir -p build/corpus/settings build/seeds/settings
-	cp fixtures/api/settings.json build/seeds/settings/
-	./build/fuzz_settings $(FUZZ_RUN) -max_len=$(FUZZ_MAX_SETTINGS) -dict=fuzz_settings.dict build/corpus/settings build/seeds/settings
-	@mkdir -p build/corpus/picture
-	./build/fuzz_picture $(FUZZ_RUN) -max_len=$(FUZZ_MAX_PICTURE) build/corpus/picture fixtures/pictures
-	@mkdir -p build/corpus/report
-	./build/fuzz_report $(FUZZ_RUN) -max_len=$(FUZZ_MAX_REPORT) build/corpus/report fixtures/report
-	@mkdir -p build/corpus/preview
-	./build/fuzz_preview $(FUZZ_RUN) -max_len=$(FUZZ_MAX_PREVIEW) build/corpus/preview fixtures/preview
-	@mkdir -p build/corpus/networks
-	./build/fuzz_networks $(FUZZ_RUN) -max_len=$(FUZZ_MAX_NETWORKS) build/corpus/networks fixtures/networks
-	@mkdir -p build/corpus/feeds
-	./build/fuzz_feeds $(FUZZ_RUN) -max_len=$(FUZZ_MAX_FEEDS) -dict=fuzz_feeds.dict build/corpus/feeds build/seeds/feeds
-	@mkdir -p build/corpus/team
-	./build/fuzz_team $(FUZZ_RUN) -max_len=$(FUZZ_MAX_TEAM) build/corpus/team fixtures/team
+# One rule a target, so `make -j3 fuzz` runs three side by side, each for its
+# full FUZZ_TIME: the target's longest input, its seeds and, where it has one,
+# its dictionary (fuzz_<target>.dict).
+FUZZ_TARGETS = espn set settings picture report preview networks feeds team
+fuzz: $(FUZZ_TARGETS:%=fuzz-run-%)
+
+fuzz-run-espn: FUZZ_ARGS = -max_len=$(FUZZ_MAX_ESPN) -dict=fuzz_espn.dict build/corpus/espn build/seeds/espn
+fuzz-run-set: FUZZ_ARGS = -max_len=$(FUZZ_MAX_SET) -dict=fuzz_set.dict build/corpus/set build/seeds/set
+fuzz-run-settings: FUZZ_ARGS = -max_len=$(FUZZ_MAX_SETTINGS) -dict=fuzz_settings.dict build/corpus/settings build/seeds/settings
+fuzz-run-picture: FUZZ_ARGS = -max_len=$(FUZZ_MAX_PICTURE) build/corpus/picture fixtures/pictures
+fuzz-run-report: FUZZ_ARGS = -max_len=$(FUZZ_MAX_REPORT) build/corpus/report fixtures/report
+fuzz-run-preview: FUZZ_ARGS = -max_len=$(FUZZ_MAX_PREVIEW) build/corpus/preview fixtures/preview
+fuzz-run-networks: FUZZ_ARGS = -max_len=$(FUZZ_MAX_NETWORKS) build/corpus/networks fixtures/networks
+fuzz-run-feeds: FUZZ_ARGS = -max_len=$(FUZZ_MAX_FEEDS) -dict=fuzz_feeds.dict build/corpus/feeds build/seeds/feeds
+fuzz-run-team: FUZZ_ARGS = -max_len=$(FUZZ_MAX_TEAM) build/corpus/team fixtures/team
+
+$(FUZZ_TARGETS:%=fuzz-run-%): fuzz-run-%: fuzz-build
+	@echo "Fuzzing $* with $(if $(LIBFUZZER),libFuzzer,fuzz_main.cpp) ($(FUZZ_CXX))"
+	@mkdir -p build/corpus/$*
+	./build/fuzz_$* $(FUZZ_RUN) $(FUZZ_ARGS)
 
 fuzz-long:
 	$(MAKE) fuzz FUZZ_TIME=$(FUZZ_LONG_TIME)
 
 clean:
 	rm -rf build
-.PHONY: all programs clean replay heap fuzz fuzz-build fuzz-long
+.PHONY: all programs sanitize clean replay heap fuzz fuzz-build fuzz-long $(FUZZ_TARGETS:%=fuzz-run-%)

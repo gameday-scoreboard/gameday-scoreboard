@@ -33,6 +33,7 @@ jobs:
     # Release notes come from CHANGELOG.md. On a tag the section must exist.
     name: Release notes
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       summary: ${{ steps.notes.outputs.summary }}
       beta_version: ${{ steps.beta.outputs.version }}
@@ -87,6 +88,7 @@ jobs:
     # skips) when they don't apply and build still runs.
     name: Branch rules
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       # The override label on a promotion PR.
@@ -113,7 +115,7 @@ jobs:
           set -euo pipefail
           LABELS=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '[.labels[].name] | join("|")')
           export LABELS
-          python3 scripts/pr_check.py branch-name promotion private-notes esphome-final showing \
+          python3 scripts/pr_check.py branch-name promotion private-notes esphome-final showing memory \
             --base HEAD^1 --base-name="$BASE_REF" --head-name="$HEAD_REF"
       - name: No private notes
         if: github.event_name != 'pull_request'
@@ -149,6 +151,7 @@ jobs:
     # waiting.
     name: What changed
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       firmware: ${{ steps.files.outputs.firmware }}
     steps:
@@ -178,6 +181,7 @@ jobs:
     name: Build ${{ matrix.variant }}
     needs: [notes, branch-rules, changes]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       matrix:
         variant: [moonhub75, waveshare]
@@ -277,6 +281,13 @@ jobs:
         env:
           VARIANT: ${{ matrix.variant }}
         run: python3 scripts/device_page_check.py "out/$VARIANT/gameday-esp32s3.ota.bin"
+      # A panel that lacks a root its servers move to loses scores and updates
+      # at once, and no release can reach it. This looks for ours in the image.
+      - name: The image trusts Let's Encrypt's new roots
+        if: needs.changes.outputs.firmware == 'true'
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: python3 scripts/trusted_roots_check.py "out/$VARIANT/gameday-esp32s3.ota.bin"
       # The installer would say "Installing Game Day.Scoreboard".
       - name: Product name in the manifest
         if: needs.changes.outputs.firmware == 'true'
@@ -339,6 +350,7 @@ jobs:
     name: Size budget
     needs: [build, host-tests, changes]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       actions: read
@@ -485,6 +497,7 @@ jobs:
     if: ${{ !startsWith(github.ref, 'refs/tags/') && !(github.event_name == 'pull_request' && github.base_ref == 'dev') }}
     needs: branch-rules
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       matrix:
         include:
@@ -520,6 +533,7 @@ jobs:
     needs: [build, host-tests, web-tests, notes]
     if: github.ref == 'refs/heads/beta' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
       actions: write
@@ -587,6 +601,7 @@ jobs:
   host-tests:
     name: Parser tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       # The test and fuzz programs build side by side, one per core. The tests
@@ -629,8 +644,10 @@ jobs:
           python3 scripts/pr_check.py --selftest
           python3 scripts/restore_sync_lint.py --selftest
           python3 scripts/saved_size_lint.py --selftest
+          python3 scripts/memory_lint.py --selftest
           python3 scripts/sdkconfig_check.py --selftest
           python3 scripts/device_page_check.py --selftest
+          python3 scripts/trusted_roots_check.py --selftest
           python3 scripts/psram_gap_check.py --selftest
           python3 scripts/entity_fixture.py --selftest
           python3 scripts/build_home_teams.py --selftest
@@ -657,8 +674,10 @@ jobs:
         run: python3 scripts/site_seo.py check docs/site
       - name: Device page mock matches the firmware's set table
         run: python3 tests/web/mock_device.py --selftest
-      - name: Fuzz the parsers (30 s a target)
-        run: make -j"$(nproc)" --output-sync=line -C tests fuzz
+      # Three at a time, for a minute each. They share the runner's cores, so
+      # a target tries about half as many inputs a second as it does alone.
+      - name: Fuzz the parsers (60 s a target)
+        run: make -j3 --output-sync=line -C tests fuzz
       # libFuzzer names the input after what went wrong: a crash, a hang
       # (timeout), a leak or running out of memory (oom).
       - name: Keep the input a failed fuzz run left
@@ -673,11 +692,25 @@ jobs:
             tests/build/oom-*
           if-no-files-found: ignore
 
+  sanitized-tests:
+    # The same tests under the address, undefined behavior and leak
+    # sanitizers, which stop on a read of freed memory or past the end of a
+    # list. Beside Parser tests, so a pull request doesn't wait longer.
+    name: Parser tests, memory checked
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: make -j"$(nproc)" --output-sync=line -C tests sanitize
+
   web-tests:
     # The device page (firmware/web/bundle.js) in Chromium against
     # tests/web/mock_device.py.
     name: Device page tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: tests/web
@@ -751,6 +784,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.firmware == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev')
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - &every-league
@@ -784,6 +818,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.firmware == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev')
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - *every-league
@@ -798,6 +833,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.firmware == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev')
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: tests/web
@@ -839,6 +875,7 @@ jobs:
     needs: [build, host-tests, web-tests, notes]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     # site.yml's group: one deploy of the site at a time. A Site run beside
     # this job reads the release before as the latest one, since this one is
     # created after the deploy, and could put it back on the site. queue: max
