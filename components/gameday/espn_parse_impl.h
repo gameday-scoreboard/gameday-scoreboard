@@ -685,7 +685,7 @@ template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
 
 namespace detail {
 
-inline void fill_strip_filter(JsonDocument &f, uint8_t league) {
+inline void fill_strip_filter(JsonDocument &f, [[maybe_unused]] uint8_t league) {
   JsonObject ev = keep_each(f.to<JsonObject>(), "events");
   keep(ev, {"id", "date"});
   JsonObject st = keep_in(ev, "status");
