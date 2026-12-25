@@ -40,7 +40,7 @@ runs:
           # The lines that set an option or pin a component. One this misses
           # costs time, never a wrong file: ccache checks each file itself.
           options=$(git ls-files -z firmware components | grep -zE '\.(yaml|py)$' |
-            xargs -0 grep -hE 'CONFIG_[A-Z0-9_]+:|sdkconfig_option\(|^ *(- source|ref): ' | sha256sum | cut -c1-12)
+            xargs -0 grep -hE 'CONFIG_[A-Z0-9_]+:|sdkconfig_option\(|^ *(- source|[a-z0-9_]*ref): ' | sha256sum | cut -c1-12)
           echo "key=compiled-$ESPHOME_VERSION-$VARIANT-$options" >> "$GITHUB_OUTPUT"
           echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
           echo "CCACHE_DIR=$HOME/.cache/gameday-ccache" >> "$GITHUB_ENV"
