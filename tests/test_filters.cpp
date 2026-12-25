@@ -132,6 +132,7 @@ int main(int argc, char **argv) {
   // the two a game is, and the school's name for one sent with no letters.
   want["event baseball"]["uid"] = true;
   want["event baseball"]["competitions"][0]["competitors"][0]["team"]["location"] = true;
+  want["team"]["team"]["nextEvent"][0]["competitions"][0]["competitors"][0]["team"]["location"] = true;
 #endif
 
   std::set<std::string> seen;
