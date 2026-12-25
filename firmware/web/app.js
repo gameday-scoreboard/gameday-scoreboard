@@ -601,7 +601,7 @@ const homeColleges = (state) => {
         <div class="cbody">
           <div class="ctl cardsw" data-card="custom" hidden><label>Show between games<small class="card-hint"></small></label><button class="sw" aria-label="Show the date countdown between games"></button></div>
           <p class="hint">Counts down to any day, like Christmas.</p>
-          <div class="ctl"><label for="cdname">Name</label><input type="text" id="cdname" maxlength="20" placeholder="Christmas" autocomplete="off"></div>
+          <div class="ctl"><label for="cdname">Name</label><input type="text" id="cdname" placeholder="Christmas" autocomplete="off"></div>
           <div class="ctl"><label for="cddate">Day</label><input type="date" id="cddate" min="2020-01-01" max="2099-12-31"></div>
           <button class="btn" id="cdClear" hidden>Clear the countdown</button>
         </div>
@@ -700,7 +700,7 @@ const homeColleges = (state) => {
         <div class="cbody">
           <div id="nickRow" hidden>
             <label class="fl" for="nick">Nickname<small>A name for this panel, like Living room.</small></label>
-            <input type="text" id="nick" class="field" maxlength="32" placeholder="Living room" autocomplete="off" enterkeyhint="done">
+            <input type="text" id="nick" class="field" placeholder="Living room" autocomplete="off" enterkeyhint="done">
           </div>
           <div class="ctl" style="margin-top:8px"><label>Address</label><span class="val" id="ip"></span></div>
           <div class="ctl"><label>Name</label><span class="val" id="hostname"></span></div>
@@ -1170,10 +1170,10 @@ const homeColleges = (state) => {
       return name ? Object.assign(r, { name }) : r;
     }),
     // Teams as places in favs, which is how the state document lists them.
-    lists: (v) => v.split(";").filter(Boolean).map((p) => {
+    lists: (v, slots = favSlots) => v.split(";").filter(Boolean).map((p) => {
       const [n, refs] = p.split("=");
       const keys = (refs || "").split(",");
-      return Object.assign({ n, f: favSlots.map((k, i) => (k && keys.includes(k) ? i : -1)).filter((i) => i >= 0) }, listOpts(keys));
+      return Object.assign({ n, f: slots.map((k, i) => (k && keys.includes(k) ? i : -1)).filter((i) => i >= 0) }, listOpts(keys));
     }),
     list: Number,
     // Effect playlists (fx_playlists.h) from their set text, as the state lists them.
@@ -1343,11 +1343,32 @@ const homeColleges = (state) => {
     if (params.list !== undefined) doc.list = Number(params.list);
     return ["/gameday/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(doc) }];
   };
-  const postSet = async (params, attempt = 0) => {
+  // What the settings import left out, from its "skipped" list: "lists=Football",
+  // or "lists=" for a playlist with no name left.
+  const LEFT_OUT = { lists: "playlist", fxlists: "effect playlist" };
+  const leftOut = (skipped) => {
+    const [, key, name] = /^(\w+)=(.*)$/.exec(skipped[0]) || [];
+    const what = !LEFT_OUT[key] ? skipped[0] : name ? "the " + LEFT_OUT[key] + " " + name : "a playlist";
+    return "The panel didn't keep " + what + (skipped.length > 1 ? " and " + (skipped.length - 1) + " more" : "");
+  };
+  let savedAt = 0;  // when the panel last answered a save
+  // again: what the second try does, null when this is it.
+  const postSet = async (params, again = () => postSet(params, null)) => {
     let why = "";
     try {
       const [url, opts] = setRequest(params);
-      const r = await fetchIn(url, opts, async (r) => ({ ok: r.ok, status: r.status, no: r.status === 409 && (await r.json().catch(() => ({}))) }));
+      const r = await fetchIn(url, opts, async (r) => ({
+        ok: r.ok,
+        status: r.status,
+        no: r.status === 409 && (await r.json().catch(() => ({}))),
+        skipped: r.ok && url === "/gameday/settings" ? (await r.json().catch(() => ({}))).skipped || [] : [],
+      }));
+      if (r.ok) savedAt = Date.now();
+      // False shows the panel's own values again and keeps a "saved" toast away.
+      if (r.skipped.length) {
+        toast(leftOut(r.skipped));
+        return false;
+      }
       if (r.ok) return true;
       // The panel said no and why (celebnow): its words, and no second try.
       if (r.no) {
@@ -1359,9 +1380,9 @@ const homeColleges = (state) => {
       why = whyNot(e);
     }
     // A busy moment gets one more try; 8 seconds of silence doesn't.
-    if (attempt < 1 && why !== "no answer") {
+    if (again && why !== "no answer") {
       await new Promise((res) => setTimeout(res, 500));
-      return postSet(params, attempt + 1);
+      return again();
     }
     toast("Device did not respond (" + why + "). Try again.");
     return false;
@@ -1389,11 +1410,83 @@ const homeColleges = (state) => {
     const a = document.activeElement;
     return a && a.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") ? a : null;
   };
+  // Favorites, playlists, effect playlists and Live games' leagues post whole,
+  // and another phone, the app or Home Assistant may have changed them since
+  // this page's last read. So a tap on one is a function, change(doc): the
+  // params with that one change made to the state document it gets, null when
+  // the document has it already, or a text that says why it can't be made.
+  // changeNow reads the panel right before the save, and again before a
+  // second try, and makes the change to that.
+  const WHOLE = ["favs", "lists", "fxlists", "live", "livesp"];
+  const WHOLE_READ = WHOLE.concat(["list", "fxlist", "live_auto"]);
+  let lastWhole = null;  // the last such save: {k, was: the panel's list before it}
+  const favRefs = (doc) => (doc.favs || []).map(refKey);
+  const pause = (ms) => new Promise((res) => setTimeout(res, ms));
+  // The panel's state now, null if it doesn't answer or has just started. It
+  // answers a save before its main loop applies it, so a read waits APPLY_MS
+  // after one, and for APPLY_MAX_MS a read that still has the list from before the
+  // last tap is taken again: made from that, this tap would undo it.
+  const APPLY_MAX_MS = 6000;
+  const panelNow = async (attempt = 0) => {
+    const wait = savedAt + APPLY_MS - Date.now();
+    if (wait > 0) await pause(wait);
+    const asked = Date.now();
+    const doc = await fetchIn("/gameday/state?_=" + asked, { cache: "no-store" }, (r) => (r.ok ? r.json() : null))
+      .catch((e) => (whyNot(e) === "no answer" ? undefined : null));
+    // Later than fetchIn waits: the phone slept on this answer, so it's old.
+    if (doc && Date.now() - asked > ANSWER_MS + 1000) return panelNow(attempt);
+    if (doc && doc.mode !== undefined) {
+      if (!lastWhole || Date.now() - savedAt > APPLY_MAX_MS || !same(lastWhole.k, doc[lastWhole.k], lastWhole.was)) return doc;
+      await pause(APPLY_MS);
+      return panelNow(attempt);
+    }
+    // As in postSet, a busy moment gets one more try and 8 seconds of silence doesn't.
+    if (attempt || doc === undefined) return null;
+    await pause(500);
+    return panelNow(1);
+  };
+  // tried: what the first try posted, on the second.
+  const changeNow = async (change, mine, tried) => {
+    const doc = await panelNow();
+    if (!doc) {
+      toast("Couldn't read the panel's list, so nothing was saved. Try again.");
+      return false;
+    }
+    const whole = (p) => WHOLE.find((w) => p[w] !== undefined);
+    // The first try can have landed with only its answer lost: made again, a
+    // new playlist would be there twice.
+    const t = tried && whole(tried);
+    const landed = t && same(t, doc[t], stateForm[t](String(tried[t]), favRefs(doc)));
+    const params = landed ? null : change(doc);
+    const go = !!params && typeof params === "object";
+    let twice = false;
+    const again = tried ? null : () => { twice = true; return changeNow(change, mine, params); };
+    const sent = go && postSet(params, again);  // before the drawing, so nothing sits between the read and the save
+    for (const k of WHOLE_READ) if (doc[k] !== undefined) D[k] = doc[k];
+    // The tap was drawn on the page's older list, so draw it on this one. A
+    // later tap's stays until its own turn.
+    for (const k of Object.keys(mine)) if (held[k] === mine[k]) delete held[k];
+    overlay();
+    for (const k of go ? Object.keys(params) : []) {
+      if (!stateForm[k] || held[k]) continue;
+      mine[k] = held[k] = { v: stateForm[k](String(params[k]), favRefs(doc)), ack: 0 };
+      if (k === "lists") held[k].slots = favRefs(doc);
+      if (k === "live") mine.live_auto = held.live_auto = { v: false, ack: 0 };  // picked by hand (setGD)
+    }
+    redraw();
+    if (!go) {
+      if (params) toast(params);
+      return !params;
+    }
+    const ok = await sent;
+    const k = whole(params);
+    if (ok && k && !twice) lastWhole = { k, was: doc[k] };  // a second try noted its own
+    return ok;
+  };
   // also: settings the panel changes by itself for this post, held the same
-  // way but not posted.
+  // way but not posted. params can be a change(doc), above.
   const setGD = (params, also) => {
-    // Favorites and playlists post whole, so one added to a list not read yet
-    // would replace the panel's list with itself.
+    // The page has no settings yet: nothing to draw the tap on.
     if (!settingsRead()) {
       toast("Still reading the panel's settings. Try again in a moment.");
       // The box gives up the focus, so the read puts the panel's value in it.
@@ -1404,6 +1497,12 @@ const homeColleges = (state) => {
       return Promise.resolve(false);
     }
     const from = document.activeElement;
+    const change = typeof params === "function" ? params : null;
+    if (change) {
+      params = change(S);
+      // Not on this page's list; the panel's decides.
+      if (!params || typeof params === "string") params = {};
+    }
     const mine = {};
     const hold = Object.assign({}, also, params);
     for (const k of Object.keys(hold)) {
@@ -1419,7 +1518,9 @@ const homeColleges = (state) => {
       if (!mine.live.v.length) { delete mine.live; delete held.live; }
     }
     // The post is queued before the redraw, so a drawing bug can't stop a save.
-    const run = setQueue.then(() => postSet(params)).then((ok) => {
+    // Nor can one in changeNow stop the saves queued after it.
+    const oops = (e) => { setTimeout(() => { throw e; }); return false; };
+    const run = setQueue.then(() => (change ? changeNow(change, mine).catch(oops) : postSet(params))).then((ok) => {
       for (const k of Object.keys(mine)) {
         if (held[k] !== mine[k]) continue;  // a later tap posted this key again
         if (ok) held[k].ack = Date.now();
@@ -1888,21 +1989,22 @@ const homeColleges = (state) => {
   fillRotate(favRotate);
   favRotate.onchange = () => setGD({ rotsec: favRotate.value });
   // Leagues Live mode follows. An old football live mode reads as its leagues.
-  const liveKeys = () => {
-    const m = String(S.mode || 0);
+  // Each of these reads the page's state, or another document (liveTap).
+  const liveKeys = (doc = S) => {
+    const m = String(doc.mode || 0);
     if (m === "1") return ["nfl"];
     if (m === "2") return ["ncaa"];
     if (m === "3") return ["nfl", "ncaa"];
-    return S.live || [];
+    return doc.live || [];
   };
   // No leagues picked: the device follows the favorites' leagues, and that
   // list changes by itself when a favorite is added.
-  const liveAuto = () => String(S.mode || 0) === "5" && !!S.live_auto;
+  const liveAuto = (doc = S) => String(doc.mode || 0) === "5" && !!doc.live_auto;
   // Automatic with no favorites, or only golfers, is the panel's own list
   // (live_leagues), so the first tap picks that one league instead of turning
   // it off out of all of them.
-  const noFavs = () => !(S.favs || []).some((t) => t && t.id && !t.btn && !isGolf(t.l));
-  const everyAuto = () => liveAuto() && noFavs();
+  const noFavs = (doc = S) => !(doc.favs || []).some((t) => t && t.id && !t.btn && !isGolf(t.l));
+  const everyAuto = (doc = S) => liveAuto(doc) && noFavs(doc);
   // "Every league", or "13 of 33 leagues" when the panel reads only some.
   const leagueCount = (lgs) => {
     const n = gameLeagues.filter((lg) => lgs.includes(lg)).length;
@@ -1941,16 +2043,21 @@ const homeColleges = (state) => {
   // with the live game.
   const LIVE_SPORTS = [["f1", "F1", "racing", true], ["golf", "Golf", "golf", true], ["ufc", "UFC", "mma", true]]
     .filter((it) => it[0] !== "golf" || pickLeagues.some((lg) => isGolf(lg[0])));
-  const liveSp = () => String(S.livesp || "").split(",").filter(Boolean);
-  // From the lists as they are now, not as they were when the chips were
-  // drawn: a second tap can come before the redraw.
+  const liveSp = (doc = S) => String(doc.livesp || "").split(",").filter(Boolean);
+  // On or off is from the lists as they are now, not as they were when the
+  // chips were drawn: a second tap can come before the redraw. The one change
+  // is made to the panel's list (changeNow).
   const liveTap = (key, sp) => {
-    const cur = sp ? liveSp() : liveKeys();
-    const next = !sp && everyAuto() ? [key] : cur.includes(key) ? cur.filter((k) => k !== key) : cur.concat([key]);
-    if (!sp && !next.length) return toast("Pick at least one league");
-    const params = sp ? { livesp: LIVE_SPORTS.map((it) => it[0]).filter((k) => next.includes(k)).join(",") } : { live: next.join(",") };
-    if (String(S.mode || 0) !== "5") params.mode = 5;
-    setGD(params);
+    const want = sp ? !liveSp().includes(key) : everyAuto() || !liveKeys().includes(key);
+    const mode = String(S.mode || 0) !== "5" ? { mode: 5 } : null;
+    setGD((doc) => {
+      const cur = sp ? liveSp(doc) : liveKeys(doc);
+      const every = !sp && everyAuto(doc);
+      if (!(want && every) && cur.includes(key) === want) return mode;
+      const next = !want ? cur.filter((k) => k !== key) : every ? [key] : cur.concat([key]);
+      if (!sp && !next.length) return "Pick at least one league";
+      return Object.assign(sp ? { livesp: LIVE_SPORTS.map((it) => it[0]).filter((k) => next.includes(k)).join(",") } : { live: next.join(",") }, mode);
+    });
   };
   const liveChip = ([key, name, , sp]) => {
     const b = el("button", "chip", name);
@@ -2317,10 +2424,49 @@ const homeColleges = (state) => {
   const enterResends = (box) => box.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && boxUnsent.get(box) === box.value) box.onchange();
   });
+  // ---- text as the panel keeps it (components/gameday/message.h message_clean) ----
+  const NOT_KEPT = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}\u{E0000}-\u{E007F}\0-\x08\x0b-\x1f\x7f]/gu;
+  const panelText = (v) => v.replace(NOT_KEPT, "").replace(/\t/g, " ").split("\n")
+    .map((l) => l.replace(/^ +| +$/g, "")).filter(Boolean).join("\n").replace(/ +/g, " ");
+  const textBytes = (v) => new TextEncoder().encode(v).length;
+  // The start of v whose name fits in max bytes. What the panel drops takes no
+  // room: emoji, and the spaces around them past one between words.
+  const fitBytes = (v, max) => {
+    let out = "", bytes = 0, gap = 0;
+    for (const ch of v) {
+      const kept = ch.replace(NOT_KEPT, "");
+      if (/\s/.test(kept)) gap = bytes ? 1 : 0;
+      else if (kept) {
+        bytes += gap + textBytes(kept);
+        gap = 0;
+      }
+      if (bytes > max) break;
+      out += ch;
+    }
+    return out;
+  };
+  // Cuts a box at max bytes as it's typed in, so what shows is what's saved.
+  const fitBox = (input, max) => {
+    const v = fitBytes(input.value, max);
+    if (v !== input.value) input.value = v;
+  };
+  // A name on one line, at most max bytes.
+  const panelName = (v, max) => panelText(fitBytes(v, max).replace(/\s+/g, " "));
+  const nothingKept = (v) => !!v.trim() && !panelText(v);
+  const NO_EMOJI = "The panel can't show emoji. Type some words";
   // The custom countdown: the name and the day post on their own, as they change.
   const cdName = $("#cdname");
   const cdDate = $("#cddate");
-  cdName.onchange = () => saveBoxes([cdName], { cdname: cdName.value.trim() });
+  const CD_NAME_MAX = 20;  // countdown.h kCountdownNameMax
+  cdName.oninput = () => fitBox(cdName, CD_NAME_MAX);
+  cdName.onchange = () => {
+    if (nothingKept(cdName.value)) {
+      cdName.value = S.cdname || "";
+      return toast(NO_EMOJI);
+    }
+    cdName.value = panelName(cdName.value, CD_NAME_MAX);
+    saveBoxes([cdName], { cdname: cdName.value });
+  };
   enterResends(cdName);
   cdDate.onchange = () => setGD({ cddate: cdDate.value || "none" });
   $("#cdClear").onclick = () => { setBox(cdName, ""); setGD({ cdname: "", cddate: "none" }); };
@@ -2938,7 +3084,7 @@ const homeColleges = (state) => {
     document.querySelectorAll(".sw[data-golfp]").forEach((sw) => setOn(sw, picked.includes(sw.dataset.golfp), "aria-checked"));
   };
   // Favorites: one row per team in priority order. Every change posts the
-  // whole list (favs=) so the device always sees one ordered list.
+  // whole list (favs=), the panel's own with that one change made (changeNow).
   let favKeys = [];
   // A golfer has no team table: the panel keeps the name sent with the
   // follow (favs= "pga:9478:Scottie Scheffler") and reports it in the state.
@@ -3029,7 +3175,31 @@ const homeColleges = (state) => {
   let lastFavSig = null;
   const favMax = () => (S && S.favmax) || 4;
   // renderSettings() redraws the list from S, which already carries the post.
-  const postFavs = (keys) => setGD({ favs: keys.join(",") });
+  // change(keys, doc) gives the new list of keys, or what setGD's change can.
+  const postFavs = (change) => setGD((doc) => {
+    const r = change(favRefs(doc).filter(Boolean), doc);
+    return Array.isArray(r) ? { favs: r.join(",") } : r;
+  });
+  const FAVS_FULL = "That's the most favorites the panel holds";
+  const dropFav = (key) => postFavs((keys) => (keys.includes(key) ? keys.filter((k) => k !== key) : null));
+  // name: a golfer's, which goes with the follow; the panel keeps it (fav_names.h).
+  const addFav = (key, name) => postFavs((keys, doc) => {
+    if ((doc.favs || []).some((f) => f && f.btn && refKey(f) === key)) return { keepfav: key };
+    if (keys.includes(key)) return null;
+    if (keys.length >= (doc.favmax || 4)) return FAVS_FULL;
+    return keys.concat([name ? key + ":" + name : key]);
+  });
+  // list with the item at place at moved up (d -1) or down (1) past the one at
+  // place past, its neighbor on the page. With that one gone (-1) it moves one
+  // place. null when it is there already.
+  const moved = (list, at, past, d) => {
+    const to = past < 0 ? at + d : past;
+    if (to < 0 || to >= list.length || (to - at) * d <= 0) return null;
+    const out = list.slice();
+    out.splice(at, 1);
+    out.splice(to, 0, list[at]);
+    return out;
+  };
   // The WizMote's buttons (state remote, set remote1 to remote4): what each is
   // set to, as text: fav (its own favorite), team:nfl:6, list:Name,
   // sport:football, all, live, league:nfl, none, or a page under Showing:
@@ -3076,15 +3246,14 @@ const homeColleges = (state) => {
         ctl.appendChild(b);
       };
       const swap = (j) => {
-        if (j < 0 || j >= favKeys.length) return;
-        const next = favKeys.slice();
-        next[i] = favKeys[j];
-        next[j] = favKeys[i];
-        postFavs(next);
+        const past = favKeys[j];
+        if (!past) return;
+        postFavs((keys) => (keys.includes(key) ? moved(keys, keys.indexOf(key), keys.indexOf(past), j - i)
+          : "That one isn't in your favorites anymore"));
       };
       mk("\u25B2", "Move up", () => swap(i - 1));
       mk("\u25BC", "Move down", () => swap(i + 1));
-      mk("\u2715", "Remove", () => postFavs(favKeys.filter((_, k) => k !== i)));
+      mk("\u2715", "Remove", () => dropFav(key));
       row.appendChild(ctl);
       host.appendChild(row);
     });
@@ -3096,15 +3265,14 @@ const homeColleges = (state) => {
   const toggleFav = (t) => {
     const key = keyOf(t);
     if (btnKeys.includes(key)) {
-      setGD({ keepfav: key }).then((ok) => { if (ok) toast("The " + t[3] + " are a favorite now"); });
+      addFav(key).then((ok) => { if (ok) toast("The " + t[3] + " are a favorite now"); });
       return;
     }
     if (favKeys.includes(key)) {
-      postFavs(favKeys.filter((k) => k !== key)).then((ok) => { if (ok) toast("Removed the " + t[3]); });
+      dropFav(key).then((ok) => { if (ok) toast("Removed the " + t[3]); });
       return;
     }
-    if (favKeys.length >= favMax()) return toast("That's the most favorites the panel holds");
-    postFavs(favKeys.concat([key])).then((ok) => { if (ok) toast("Added the " + t[3]); });
+    addFav(key).then((ok) => { if (ok) toast("Added the " + t[3]); });
   };
   // A playlist's color and icon (playlists.h kListColors, kListIcons, copied
   // into the bundle as LIST_LOOKS by scripts/build_web.py): the panel shows
@@ -3140,7 +3308,8 @@ const homeColleges = (state) => {
   // The names owners read, as the docs give them.
   const lookName = (k) => ({ bolt: "Lightning bolt" }[k] || k.charAt(0).toUpperCase() + k.slice(1));
   // Playlists (components/gameday/playlists.h): named groups of favorites.
-  // Every change posts them all (lists=Name=nfl:6,nba:6;...), teams by key.
+  // Every change posts them all (lists=Name=nfl:6,nba:6;...), teams by key:
+  // the panel's own with that one change made (changeNow).
   const lists = () => (S && S.lists) || [];
   const playingList = () => (S && S.list ? lists()[S.list - 1] : null);
   // Sport rows: one per sport among the favorites, worked out by the panel
@@ -3178,19 +3347,40 @@ const homeColleges = (state) => {
     + (l.only ? ",@only" : "") + ("today" in l ? (l.today ? ",@today:1" : ",@today:0") : "")
     + (l.color ? ",@c:" + l.color : "") + (l.icon ? ",@i:" + l.icon : "")
     + (l.lg || []).map((lg) => ",@lg:" + lg).join("");
-  const listsParam = (ls) => ls.map((l) => l.n + "=" + l.f.map((i) => favSlots[i]).filter(Boolean).join(",") + optTokens(l)).join(";");
-  // set_lists_ keeps the playing playlist by name, so a rename of it says again which one it is.
-  const postLists = (ls, list) => setGD(list === undefined ? { lists: listsParam(ls) } : { lists: listsParam(ls), list });
-  // The panel keeps 16 bytes of a name (kListNameMax), so an accented letter counts as two.
-  const cleanName = (v) => {
-    let out = "", bytes = 0;
-    for (const ch of v.replace(/[;=]/g, "").replace(/\s+/g, " ").trim()) {
-      bytes += new TextEncoder().encode(ch).length;
-      if (bytes > 16) break;
-      out += ch;
-    }
-    return out.trim();
+  const listsParam = (ls, slots) => ls.map((l) => l.n + "=" + l.f.map((i) => slots[i]).filter(Boolean).join(",") + optTokens(l)).join(";");
+  // change(ls, slots, doc) gives the new playlists, or what setGD's change can.
+  const postLists = (change) => setGD((doc) => {
+    const slots = favRefs(doc);
+    const r = change(doc.lists || [], slots, doc);
+    return Array.isArray(r) ? { lists: listsParam(r, slots) } : r;
+  });
+  const LISTS_FULL = "That's the most playlists the panel holds";
+  // Where the playlist the page shows at place i as n is in ls: by its name,
+  // as another phone may have moved it. -1 when it's gone.
+  const listAt = (ls, i, n) => (ls[i] && ls[i].n === n ? i : ls.findIndex((l) => l.n === n));
+  const listGone = (n) => "The playlist " + n + " isn't on the panel anymore";
+  // ls with fn's fields set in that playlist, or fn's text; a field set to undefined goes.
+  const listEdit = (ls, i, n, fn) => {
+    const at = listAt(ls, i, n);
+    if (at < 0) return listGone(n);
+    const patch = fn(ls[at]);
+    if (typeof patch === "string") return patch;
+    const next = Object.assign({}, ls[at], patch);
+    for (const k of Object.keys(patch)) if (patch[k] === undefined) delete next[k];
+    return JSON.stringify(next) === JSON.stringify(ls[at]) ? null : ls.map((l, k) => (k === at ? next : l));
   };
+  const listMove = (ls, i, n, j, past) => {
+    const at = listAt(ls, i, n);
+    return at < 0 ? listGone(n) : moved(ls, at, listAt(ls, j, past), j - i);
+  };
+  const listDrop = (ls, i, n) => {
+    const at = listAt(ls, i, n);
+    return at < 0 ? null : ls.filter((_, k) => k !== at);
+  };
+  // A playlist's name as the panel keeps it (playlists.h list_name_clean).
+  const LIST_NAME_MAX = 16;  // kListNameMax, bytes
+  const listName = (v) => v.replace(/[;=]/g, "");
+  const cleanName = (v) => panelName(listName(v), LIST_NAME_MAX);
   const listMax = () => (S && S.listmax) || 16;
   // A playlist card isn't redrawn while a field in it has the focus, and Safari
   // leaves the focus there when a button is tapped. Move and Remove let go of
@@ -3223,25 +3413,32 @@ const homeColleges = (state) => {
     host.innerHTML = "";
     const ls = lists();
     ls.forEach((l, i) => {
-      // Every change posts the playlists whole, from the playlists as they are
-      // now: the card isn't redrawn while a field in it has focus, so this row
-      // can be behind the last post.
-      const cur = () => lists()[i] || l;
-      const put = (patch, list) => postLists(lists().map((o, k) => (k === i ? Object.assign({}, o, patch) : o)), list);
+      // The playlist as it is now: the card isn't redrawn while a field in it
+      // has focus, so this row can be behind the last post.
+      const cur = () => lists()[listAt(lists(), i, l.n)] || l;
+      // fn(o, slots) gives the fields to set from the panel's own playlist.
+      const put = (fn) => postLists((ls, slots) => listEdit(ls, i, l.n, (o) => fn(o, slots)));
       const box = el("div", "plist");
       const row = el("div", "ctl");
       const name = el("input", "field pname");
       name.value = l.n;
-      name.maxLength = 16;
+      name.oninput = () => fitBox(name, LIST_NAME_MAX);
       name.setAttribute("aria-label", "Playlist name");
       row.appendChild(lookMark(l));
       name.onchange = () => {
         const n = cleanName(name.value);
-        if (!n || n === cur().n) { name.value = cur().n; return; }
+        const emoji = nothingKept(listName(name.value));
+        if (!n || n === cur().n) { name.value = cur().n; return emoji && toast(NO_EMOJI); }
         if (lists().some((o, k) => k !== i && o.n === n)) { name.value = cur().n; return toast("Another playlist has that name"); }
         // Done typing: let the card redraw under its new name.
         name.blur();
-        put({ n }, S.list === i + 1 ? i + 1 : undefined);
+        postLists((ls, slots, doc) => {
+          if (ls.some((o) => o.n === n)) return "Another playlist has that name";
+          const next = listEdit(ls, i, l.n, () => ({ n }));
+          // set_lists_ keeps the playing playlist by name, so a rename of it says again which one it is.
+          const at = listAt(ls, i, l.n) + 1;
+          return Array.isArray(next) && doc.list === at ? { lists: listsParam(next, slots), list: at } : next;
+        });
       };
       row.appendChild(name);
       const btns = remotePaired ? remoteTargets().map((r, b) => (r.v === "list:" + l.n ? b + 1 : 0)).filter(Boolean) : [];
@@ -3256,14 +3453,12 @@ const homeColleges = (state) => {
       };
       const swap = (j) => {
         leaveField();
-        const next = lists().slice();
-        if (j < 0 || j >= next.length) return;
-        [next[i], next[j]] = [next[j], next[i]];
-        postLists(next);
+        const past = lists()[j];
+        if (past) postLists((ls) => listMove(ls, i, l.n, j, past.n));
       };
       mk("\u25B2", "Move up", () => swap(i - 1));
       mk("\u25BC", "Move down", () => swap(i + 1));
-      mk("\u2715", "Remove", () => { leaveField(); listKept.clear(); postLists(lists().filter((_, k) => k !== i)); });
+      mk("\u2715", "Remove", () => { leaveField(); listKept.clear(); postLists((ls) => listDrop(ls, i, l.n)); });
       row.appendChild(ctl);
       box.appendChild(row);
       const chips = el("div", "chips pteams");
@@ -3278,8 +3473,12 @@ const homeColleges = (state) => {
         c.title = t ? t[3] : key;
         setOn(c, on, "aria-pressed");
         c.onclick = () => {
-          const was = cur().f;
-          put({ f: was.includes(fi) ? was.filter((x) => x !== fi) : was.concat([fi]).sort((a, b) => a - b) });
+          const want = !cur().f.includes(favSlots.indexOf(key));
+          put((o, slots) => {
+            const at = slots.indexOf(key);
+            if (at < 0 && want) return "That one isn't in your favorites anymore";
+            return { f: o.f.filter((x) => x !== at).concat(want ? [at] : []).sort((a, b) => a - b) };
+          });
         };
         chips.appendChild(c);
       });
@@ -3298,9 +3497,9 @@ const homeColleges = (state) => {
         c.title = "All " + liveName(lg) + " live games";
         setOn(c, lgs.includes(lg), "aria-pressed");
         c.onclick = () => {
-          const was = cur().lg || [];
+          const want = !(cur().lg || []).includes(lg);
           if (top) listKept.add(l.n + ":" + lg);
-          put({ lg: Object.keys(LEAGUES).filter((k) => (k === lg ? !was.includes(k) : was.includes(k))) });
+          put((o) => ({ lg: Object.keys(LEAGUES).filter((k) => (k === lg ? want : (o.lg || []).includes(k))) }));
         };
         return c;
       };
@@ -3333,9 +3532,11 @@ const homeColleges = (state) => {
         const on = (l.days || "").includes(String(d));
         setOn(c, on, "aria-pressed");
         c.onclick = () => {
-          const was = cur().days || "";
-          const next = "0123456".split("").filter((x) => (x === String(d) ? !was.includes(x) : was.includes(x))).join("");
-          put(next ? { days: next } : { days: "", start: "00:00", end: "00:00" });
+          const want = !(cur().days || "").includes(String(d));
+          put((o) => {
+            const next = "0123456".split("").filter((x) => (x === String(d) ? want : (o.days || "").includes(x))).join("");
+            return next ? { days: next } : { days: "", start: "00:00", end: "00:00" };
+          });
         };
         days.appendChild(c);
       });
@@ -3352,7 +3553,8 @@ const homeColleges = (state) => {
           t.setAttribute("aria-label", label + " " + l.n);
           t.onchange = () => {
             if (!t.value) return;
-            put({ [key]: t.value });
+            const v = t.value;
+            put(() => ({ [key]: v }));
             hint.textContent = hintFor(Object.assign({}, cur(), { [key]: t.value }));
           };
           hours.appendChild(el("span", "plabel", label));
@@ -3370,7 +3572,7 @@ const homeColleges = (state) => {
       sw.setAttribute("role", "switch");
       sw.setAttribute("aria-label", "Only this list's games " + l.n);
       setOn(sw, !!l.only, "aria-checked");
-      sw.onclick = () => put({ only: !cur().only });
+      sw.onclick = () => { const only = !cur().only; put(() => ({ only })); };
       only.appendChild(sw);
       // A sport playlist plays live games: Favorite teams' own rules don't apply.
       if (!lgs.length) opts.appendChild(only);
@@ -3381,9 +3583,8 @@ const homeColleges = (state) => {
       [["", "Same as Favorites"], ["1", "On"], ["0", "Off"]].forEach(([v, t]) => { const o = el("option", null, t); o.value = v; ts.appendChild(o); });
       ts.value = "today" in l ? (l.today ? "1" : "0") : "";
       ts.onchange = () => {
-        const next = Object.assign({}, cur());
-        if (ts.value === "") delete next.today; else next.today = ts.value === "1";
-        postLists(lists().map((o, k) => (k === i ? next : o)));
+        const today = ts.value === "" ? undefined : ts.value === "1";
+        put(() => ({ today }));
       };
       today.appendChild(tl);
       today.appendChild(ts);
@@ -3402,7 +3603,7 @@ const homeColleges = (state) => {
           c.title = k ? lookName(k) : "None";
           c.setAttribute("aria-label", c.title);
           setOn(c, (l[key] || "") === k, "aria-pressed");
-          c.onclick = () => put({ [key]: k });
+          c.onclick = () => put(() => ({ [key]: k }));
           g.appendChild(c);
         });
         r.appendChild(g);
@@ -3422,19 +3623,21 @@ const homeColleges = (state) => {
     $("#listActions").hidden = false;
     $("#listAdd").hidden = ls.length >= listMax();
   };
-  $("#listAdd").onclick = () => {
-    const ls = lists();
+  // ls and a new one, named by the first free number.
+  const listNew = (ls, word, rest) => {
     let n = ls.length + 1;
-    while (ls.some((l) => l.n === "Playlist " + n)) n++;
-    postLists(ls.concat([{ n: "Playlist " + n, f: [] }]));
+    while (ls.some((l) => l.n === word + n)) n++;
+    return ls.concat([Object.assign({ n: word + n }, rest)]);
   };
+  $("#listAdd").onclick = () => postLists((ls, _, doc) =>
+    (ls.length >= (doc.listmax || 16) ? LISTS_FULL : listNew(ls, "Playlist ", { f: [] })));
   // ---- effect playlists ------------------------------------------------------
   // Effect playlists (components/gameday/fx_playlists.h): named lists of
   // effects the panel steps through on its Effects page. The state lists
   // them as [{n, shuffle, fx: [{e, p, s, i, w}]}], an effect and a palette
   // by name, w in seconds; fxlist is the one playing (0 none). Every change
-  // posts them all as set text: Name=effect|palette|speed|intensity|seconds,
-  // ...,@shuffle;Name2=...
+  // posts them all, the panel's own with that one change made, as set text:
+  // Name=effect|palette|speed|intensity|seconds,...,@shuffle;Name2=...
   const fxLists = () => (S && S.fxlists) || [];
   const fxWaits = () => (S && S.fxwaits) || [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 120, 300, 600, 900, 1800, 3600];
   const FX_WAIT_NEW = 15;  // fx_playlists.h kFxWaitDefault
@@ -3454,7 +3657,20 @@ const homeColleges = (state) => {
       };
     });
   }
-  const postFx = (ls) => setGD({ fxlists: fxListsText(ls) });
+  const postFx = (change) => setGD((doc) => {
+    const r = change(doc.fxlists || [], doc);
+    return Array.isArray(r) ? { fxlists: fxListsText(r) } : r;
+  });
+  // Where the effect at place j of shown, the page's list, is in fx, which
+  // another phone may have changed: there, moved, or, with none added or taken
+  // out, there with other settings. -1 when it's gone.
+  const fxAt = (fx, shown, j) => {
+    const text = (x) => (x ? fxListsText([{ n: "", fx: [x] }]) : "");
+    const is = (x) => text(x) === text(shown[j]);
+    if (fx[j] && is(fx[j])) return j;
+    const at = fx.findIndex(is);
+    return at < 0 && fx.length === shown.length && fx[j] && fx[j].e === shown[j].e ? j : at;
+  };
   // "1 s", "45 s", "1 min", "1 hour"
   const waitText = (w) => (w < 60 ? w + " s" : w < 3600 ? w / 60 + " min" : w / 3600 + (w === 3600 ? " hour" : " hours"));
   const fxOptions = (name) => { const e = ents[byName[name]]; return (e && e.option) || []; };
@@ -3484,24 +3700,25 @@ const homeColleges = (state) => {
     const ls = fxLists();
     const effects = fxOptions("Effect"), palettes = fxOptions("Effect Palette");
     ls.forEach((l, i) => {
-      // Every change posts the playlists whole, from the playlists as they are now.
-      const cur = () => fxLists()[i] || l;
-      const put = (patch) => postFx(fxLists().map((o, k) => (k === i ? Object.assign({}, o, patch) : o)));
+      // As for a playlist: this one now, and fn(o) with the fields to set in the panel's.
+      const cur = () => fxLists()[listAt(fxLists(), i, l.n)] || l;
+      const put = (fn) => postFx((ls) => listEdit(ls, i, l.n, fn));
       const box = el("div", "plist fxlist");
       const row = el("div", "ctl");
       const name = el("input", "field pname");
       name.value = l.n;
-      name.maxLength = 16;
+      name.oninput = () => fitBox(name, LIST_NAME_MAX);
       name.setAttribute("aria-label", "Effect playlist name");
       name.onchange = () => {
         const n = cleanName(name.value);
-        if (!n || n === cur().n) { name.value = cur().n; return; }
+        const emoji = nothingKept(listName(name.value));
+        if (!n || n === cur().n) { name.value = cur().n; return emoji && toast(NO_EMOJI); }
         if (fxLists().some((o, k) => k !== i && o.n === n)) { name.value = cur().n; return toast("Another effect playlist has that name"); }
         // "None" is Home Assistant's choice to stop a playlist.
         if (n === "None") { name.value = cur().n; return toast("That name is taken"); }
-        put({ n });
         // Done typing: let the card redraw under its new name.
         name.blur();
+        postFx((ls) => (ls.some((o) => o.n === n) ? "Another effect playlist has that name" : listEdit(ls, i, l.n, () => ({ n }))));
       };
       row.appendChild(name);
       const btns = remotePaired ? remoteTargets().map((r, b) => (r.v === "fxlist:" + l.n ? b + 1 : 0)).filter(Boolean) : [];
@@ -3522,17 +3739,15 @@ const homeColleges = (state) => {
       };
       const swap = (j) => {
         leaveField();
-        const next = fxLists().slice();
-        if (j < 0 || j >= next.length) return;
-        [next[i], next[j]] = [next[j], next[i]];
-        postFx(next);
+        const past = fxLists()[j];
+        if (past) postFx((ls) => listMove(ls, i, l.n, j, past.n));
       };
       mk("▲", "Move up", () => swap(i - 1));
       mk("▼", "Move down", () => swap(i + 1));
       mk("✕", "Delete", () => {
         if (!confirm("Delete the effect playlist " + cur().n + "?")) return;
         leaveField();
-        postFx(fxLists().filter((_, k) => k !== i));
+        postFx((ls) => listDrop(ls, i, l.n));
       });
       row.appendChild(ctl);
       box.appendChild(row);
@@ -3542,8 +3757,15 @@ const homeColleges = (state) => {
       const list = el("div", "fxentries");
       list.setAttribute("role", "group");
       list.setAttribute("aria-label", "Effects in " + l.n);
-      const putFx = (fx) => put({ fx });
       l.fx.forEach((e, j) => {
+        // fn(fx, at) gives the effects from the panel's own, this one at place at.
+        const putFx = (fn) => {
+          const shown = cur().fx;
+          put((o) => {
+            const at = fxAt(o.fx, shown, j);
+            return at < 0 ? "That effect isn't in " + l.n + " anymore" : { fx: fn(o.fx, at) || o.fx };
+          });
+        };
         const r = el("div", "fxentry");
         const sel = (label, items, value, onSet) => {
           const s = el("select");
@@ -3554,7 +3776,7 @@ const homeColleges = (state) => {
           s.onchange = () => onSet(s.value);
           return s;
         };
-        const set = (patch) => putFx(cur().fx.map((x, k) => (k === j ? Object.assign({}, x, patch) : x)));
+        const set = (patch) => putFx((fx, at) => fx.map((x, k) => (k === at ? Object.assign({}, x, patch) : x)));
         const top = el("div", "fxrow");
         top.appendChild(el("span", "fxnum", String(j + 1)));
         top.appendChild(sel("Effect", effects, e.e, (v) => set({ e: v })));
@@ -3601,16 +3823,12 @@ const homeColleges = (state) => {
           mv.appendChild(b);
         };
         const swapFx = (k) => {
-          const f = cur().fx;
-          if (k < 0 || k >= f.length) return;
-          const next = f.slice();
-          next[j] = f[k];
-          next[k] = f[j];
-          putFx(next);
+          const shown = cur().fx;
+          if (shown[k]) putFx((fx, at) => moved(fx, at, fxAt(fx, shown, k), k - j));
         };
         mkFx("▲", "Move up", () => swapFx(j - 1));
         mkFx("▼", "Move down", () => swapFx(j + 1));
-        mkFx("✕", "Remove", () => putFx(cur().fx.filter((_, k) => k !== j)));
+        mkFx("✕", "Remove", () => putFx((fx, at) => fx.filter((_, k) => k !== at)));
         bottom.appendChild(mv);
         r.appendChild(bottom);
         list.appendChild(r);
@@ -3625,10 +3843,11 @@ const homeColleges = (state) => {
       add.onclick = () => {
         const now = (name, dflt) => { const v = entValue(name); return v === "" ? dflt : v; };
         const e = now("Effect", effects[0]);
-        putFx(cur().fx.concat([{
+        const one = {
           e: effects.includes(e) ? e : effects[0], p: now("Effect Palette", palettes[0] || ""),
           s: Number(now("Effect Speed", 128)), i: Number(now("Effect Intensity", 128)), w: FX_WAIT_NEW,
-        }]));
+        };
+        put((o) => (o.fx.length >= ((S && S.fxmax) || 8) ? "That's the most effects " + l.n + " holds" : { fx: o.fx.concat([one]) }));
       };
       acts.appendChild(add);
       box.appendChild(acts);
@@ -3638,7 +3857,7 @@ const homeColleges = (state) => {
       sw.setAttribute("role", "switch");
       sw.setAttribute("aria-label", "Shuffle " + l.n);
       setOn(sw, !!l.shuffle, "aria-checked");
-      sw.onclick = () => put({ shuffle: !cur().shuffle });
+      sw.onclick = () => { const on = !cur().shuffle; put(() => ({ shuffle: on })); };
       shuffle.appendChild(sw);
       box.appendChild(shuffle);
       host.appendChild(box);
@@ -3646,12 +3865,8 @@ const homeColleges = (state) => {
     if (!ls.length) host.appendChild(el("p", "hint", "No effect playlists yet."));
     $("#fxListAdd").hidden = ls.length >= ((S && S.fxlistmax) || 4);
   };
-  $("#fxListAdd").onclick = () => {
-    const ls = fxLists();
-    let n = ls.length + 1;
-    while (ls.some((l) => l.n === "Effects " + n)) n++;
-    postFx(ls.concat([{ n: "Effects " + n, shuffle: false, fx: [] }]));
-  };
+  $("#fxListAdd").onclick = () => postFx((ls, doc) => (ls.length >= (doc.fxlistmax || 4)
+    ? "That's the most effect playlists the panel holds" : listNew(ls, "Effects ", { shuffle: false, fx: [] })));
   $("#fxPick").onchange = () => setGD({ fxlist: Number($("#fxPick").value) });
 
   const listPick = $("#favList");
@@ -4118,10 +4333,7 @@ const homeColleges = (state) => {
   // and cuts the rest, so the boxes count bytes of the text it would keep
   // (message_clean), and a text past them isn't sent.
   const MSG_MAX = 200;
-  const NOT_KEPT = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}\u{E0000}-\u{E007F}\0-\x08\x0b-\x1f\x7f]/gu;
-  const panelText = (v) => v.replace(NOT_KEPT, "").replace(/\t/g, " ").split("\n")
-    .map((l) => l.replace(/^ +| +$/g, "")).filter(Boolean).join("\n").replace(/ +/g, " ");
-  const msgLeft = (v) => MSG_MAX - new TextEncoder().encode(panelText(v)).length;
+  const msgLeft = (v) => MSG_MAX - textBytes(panelText(v));
   // The count shows for the last 50, and says why a text that looks short
   // enough isn't.
   const showLeft = (box, line) => {
@@ -4137,7 +4349,7 @@ const homeColleges = (state) => {
   const cantKeep = (v) => {
     const left = msgLeft(v);
     if (left < 0) return "Too long for the panel by " + -left;
-    return v.trim() && left === MSG_MAX ? "The panel can't show emoji. Type some words" : "";
+    return nothingKept(v) ? NO_EMOJI : "";
   };
   $("#sayGo").onclick = () => {
     const text = $("#sayText").value.trim();
@@ -5024,25 +5236,15 @@ const homeColleges = (state) => {
   // letter's edge; the boxes cut it the same way as it's typed, so what
   // shows is what's saved. Setup's name box uses the same rules.
   const NICK_MAX = 32;
-  const nickFit = (s) => {
-    const enc = new TextEncoder();
-    if (enc.encode(s).length <= NICK_MAX) return s;
-    let out = "";
-    for (const ch of s) {
-      if (enc.encode(out + ch).length > NICK_MAX) break;
-      out += ch;
-    }
-    return out;
-  };
   // One space at a time, as the panel saves it. A tab's title never holds two:
   // with two in the name, keeping the title the nickname never ended.
-  const nickClean = (s) => nickFit(s.trim().replace(/\s+/g, " ")).trim();
-  const nickBox = (input) => {
-    const v = input.value;
-    if (nickFit(v) !== v) input.value = nickFit(v);
-  };
-  $("#nick").oninput = () => nickBox($("#nick"));
+  const nickClean = (v) => panelName(v, NICK_MAX);
+  $("#nick").oninput = () => fitBox($("#nick"), NICK_MAX);
   $("#nick").onchange = () => {
+    if (nothingKept($("#nick").value)) {
+      $("#nick").value = S.nick || "";
+      return toast(NO_EMOJI);
+    }
     const nick = nickClean($("#nick").value);
     $("#nick").value = nick;
     saveBoxes([$("#nick")], { nick }).then((ok) => { if (ok) toast(nick ? "Nickname saved" : "Nickname cleared"); });
@@ -5832,12 +6034,10 @@ const homeColleges = (state) => {
     tile.appendChild(el("div", "a", LEAGUES[tour].name));
     tile.onclick = () => {
       if (favKeys.includes(key)) {
-        postFavs(favKeys.filter((k) => k !== key)).then((ok) => { if (ok) toast("Stopped following " + name); });
+        dropFav(key).then((ok) => { if (ok) toast("Stopped following " + name); });
         return;
       }
-      if (favKeys.length >= favMax()) return toast("That's the most favorites the panel holds");
-      // The name goes with the follow; the panel keeps it (fav_names.h).
-      postFavs(favKeys.concat([key + ":" + name.replace(/[,;]/g, "")]))
+      addFav(key, name.replace(/[,;]/g, ""))
         .then((ok) => { if (ok) toast("Following " + name); });
     };
     return tile;
@@ -7342,12 +7542,14 @@ const homeColleges = (state) => {
     b.setAttribute("aria-label", t[3]);
     return b;
   };
-  const addFavs = (keys) => {
-    const room = favMax() - favKeys.length;
-    const add = keys.filter((k) => !favKeys.includes(k)).slice(0, Math.max(0, room));
-    if (!add.length) return 0;
-    postFavs(favKeys.concat(add));
-    return add.length;
+  const addFavs = (teams) => {
+    let left = 0;  // the ones there was no room for
+    postFavs((keys, doc) => {
+      const add = teams.filter((k) => !keys.includes(k));
+      const room = Math.max(0, (doc.favmax || 4) - keys.length);
+      left = Math.max(0, add.length - room);
+      return !add.length ? null : room ? keys.concat(add.slice(0, room)) : FAVS_FULL;
+    }).then((ok) => { if (ok && left) toast(FAVS_FULL); });
   };
   // Starter playlists, one per league among the favorites: that league's live
   // games, with its favorites taking over (lists=NFL=nfl:6,@lg:nfl). Not golf:
@@ -7366,11 +7568,12 @@ const homeColleges = (state) => {
       b.title = "Every live " + liveName(lg) + " game, your " + name + " teams taking over";
       b.onclick = () => {
         if (lists().some((l) => l.n === name)) return toast("You have a " + name + " playlist");
-        if (lists().length >= listMax()) return toast("That's the most playlists the panel holds");
-        const f = favSlots.map((k, i) => (k && k.split(":")[0] === lg && !btnKeys.includes(k) ? i : -1)).filter((i) => i >= 0);
-        postLists(lists().concat([{ n: name, f, lg: [lg] }]));
-        setOn(b, true, "aria-pressed");
-        toast("Made a " + name + " playlist");
+        postLists((ls, slots, doc) => {
+          if (ls.some((l) => l.n === name)) return "You have a " + name + " playlist";
+          if (ls.length >= (doc.listmax || 16)) return LISTS_FULL;
+          const f = slots.map((k, i) => (k && k.split(":")[0] === lg && !doc.favs[i].btn ? i : -1)).filter((i) => i >= 0);
+          return ls.concat([{ n: name, f, lg: [lg] }]);
+        }).then((ok) => { if (ok) toast("Made a " + name + " playlist"); });
       };
       chips.appendChild(b);
     }
@@ -7425,8 +7628,7 @@ const homeColleges = (state) => {
       add.onclick = () => {
         const keys = ticked();
         const order = keys.filter(inSeason).concat(keys.filter((k) => !inSeason(k)));
-        const n = addFavs(order);
-        if (n < keys.length) toast("That's the most favorites the panel holds");
+        addFavs(order);
       };
       label();
       box.appendChild(row);
@@ -7600,7 +7802,7 @@ const homeColleges = (state) => {
           wizNick();
         });
         box.oninput = () => {
-          nickBox(box);
+          fitBox(box, NICK_MAX);
           const v = box.value.trim();
           for (const b of seg.querySelectorAll("button")) b.setAttribute("aria-checked", String(b.dataset.v === v));
         };
@@ -7830,10 +8032,15 @@ const homeColleges = (state) => {
     draw();
     return box;
   };
-  // The box as the name, cleared too, unless it's the name already.
+  // The box as the name, cleared too, unless it's the name already. False for
+  // one the panel can't keep, so setup stays on this screen.
   const wizNick = () => {
     const input = $("#wizNick");
     if (!input) return;
+    if (nothingKept(input.value)) {
+      toast(NO_EMOJI);
+      return false;
+    }
     const nick = nickClean(input.value);
     input.value = nick;
     if (nick === (S.nick || "")) return;

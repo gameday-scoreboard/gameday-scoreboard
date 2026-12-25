@@ -30,7 +30,7 @@ Baseball, basketball and hockey get season leaders too, after the odds: the home
 
 On a single 64x64 panel, which has no room for the records on the board, the ticker shows both teams' records before the game, in football, baseball, basketball, hockey and volleyball. They come after the kickoff time, or after the playoff series in baseball, basketball and hockey when there is one.
 
-At halftime and the final, with **Last play** on, the ticker also runs the scoring plays the panel saw in football, baseball and hockey, like "Q1 7:12 Lamb 12 yd pass, DAL 7-0", and at the final ESPN's headline for the game when it has one. A score taken back on review drops off the list after a minute and a half. The board takes turns with the line score at the same time, whatever the switches say.
+At halftime and the final, with **Last play** on, the ticker also runs the scoring plays the panel saw in football, baseball and hockey, like "Q1 7:12 Lamb 12 yd pass, DAL 7-0", and at the final ESPN's headline for the game when it has one. A field goal that is blocked and run back for a touchdown reads "Q4 blocked FG return, PHI 33-26", with the player and the yards when ESPN's short summary of the play names him. A score taken back on review drops off the list after a minute and a half. The board takes turns with the line score at the same time, whatever the switches say.
 
 Each sport's page has the details: [Football](/using/football/), [Baseball](/using/baseball/), [Basketball](/using/basketball/), [Hockey](/using/hockey/), [Soccer](/using/soccer/) and [Volleyball](/using/volleyball/).
 
@@ -96,7 +96,7 @@ The ticker also says when something needs your attention:
 - **Favorites: add teams in the app or on the page**: the panel is in Favorite teams with no favorites.
 - **No live games, showing** and a team, like "No live NFL games, showing DAL": Live games found nothing on, so it shows your first favorite until a game starts. See [Show: Favorite teams, Live games](/using/modes/#when-nothing-is-live).
 
-- **Update ready: open the Game Day app**: a new firmware release is out. It shows for an hour a day, starting at 5 PM or the first time after that the panel isn't showing a live game, and never during one. It goes away once you install the update. A release that fixes something broken says **Important update ready** instead. A panel with **Install updates automatically** on doesn't show it, since it installs the update overnight. See [Firmware updates](/using/updates/#update-ready-on-the-ticker).
+- **Update ready: open the Game Day app**: a new firmware release is out. It shows for an hour a day, starting at 5 PM or the first time after that the ticker is on screen with no live game, and never during one. It goes away once you install the update. A release that fixes something broken says **Important update ready** instead. A panel with **Install updates automatically** on doesn't show it, since it installs the update overnight. See [Firmware updates](/using/updates/#update-ready-on-the-ticker).
 
 For the messages that take over the whole board, see [Panel messages](/help/panel-messages/).
 
