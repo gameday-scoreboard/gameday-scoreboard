@@ -649,9 +649,10 @@ inline void board_turn_at(bool live, F1State state, uint32_t up_ms, uint32_t &in
 
 // How long the page's turns have run. They start again when a race comes, goes
 // green or ends, so its winner is always the first thing after it. They start
-// again when the scoreboard has it over too (f1_over): it is read apart from
-// the race and can be a minute behind, and the points wait for it. With the
-// page down they wait: a turn less than half seen starts again when the page
+// again when its points are in: those wait for the scoreboard to have the race
+// over too (f1_over), which can be a minute later, and their read can fail and
+// be tried again. Until then its result hasn't been shown (`shown`). With the
+// page down the turns wait: a turn less than half seen starts again when the page
 // is back, and any other is followed by the next, so a page up for half a
 // minute at a time still gets through all of them.
 struct BoardClock {
@@ -661,7 +662,7 @@ struct BoardClock {
   RacingId comp{0};
   F1State state{F1State::PRE};
   bool live{false};
-  bool over{false};  // f1_over, since the turns last started
+  bool done{false};  // over with its points in, since the turns last started
 
   // The board is picked to go up: a new run, unless it is still in one.
   void pick() {
@@ -669,15 +670,16 @@ struct BoardClock {
       this->run_ms = 0;
   }
 
-  // At each frame: how long the turns have run.
-  uint32_t tick(uint32_t now_ms, bool is_live, bool is_over, const F1Race &r) {
+  // At each frame: how long the turns have run. is_done: the race is over in
+  // both reads and the points read after it are in (board_points_shown).
+  uint32_t tick(uint32_t now_ms, bool is_live, bool is_done, const F1Race &r) {
     const RacingId c = is_live ? r.comp : 0;
     const F1State s = is_live ? r.state : F1State::PRE;
     const uint32_t gone = this->drawn_ms != 0 ? now_ms - this->drawn_ms : 0;
-    const bool now_over = is_live && is_over;
-    if (is_live != this->live || c != this->comp || s != this->state || (now_over && !this->over)) {
+    const bool now_done = is_live && is_done;
+    if (is_live != this->live || c != this->comp || s != this->state || (now_done && !this->done)) {
       this->ms = this->run_ms = 0;
-      this->over = now_over;
+      this->done = now_done;
     } else if (gone <= 1000) {  // a frame is drawn every 200 ms or sooner
       this->ms += gone;
       this->run_ms += gone;
@@ -690,7 +692,7 @@ struct BoardClock {
     this->comp = c;
     this->state = s;
     this->drawn_ms = now_ms != 0 ? now_ms : 1;
-    if (this->over && this->run_ms >= kBoardRunMs)
+    if (this->done && this->run_ms >= kBoardRunMs)
       this->shown = c;
     return this->ms;
   }

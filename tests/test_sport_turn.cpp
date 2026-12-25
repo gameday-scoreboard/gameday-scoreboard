@@ -241,12 +241,14 @@ static void test_boards() {
 // Two races under way from the start, `first` ending `end` in and the other an
 // hour later, a frame at a time as the panel goes: a round is read only with
 // the page up, a minute after the last and `read_ms` in the reading. The
-// scoreboard, read apart from it, has a race over `late` after it is. With
+// scoreboard, read apart from it, has a race over `late` after it is. Then the
+// points are read, with the page up, and the first `miss` reads fail. With
 // game, a live game of the owner's takes turns with them, Switch every sw_s.
-static void test_result_shown(int first, uint32_t end, uint32_t read_ms, uint32_t late, bool game, int sw_s) {
+static void test_result_shown(int first, uint32_t end, uint32_t read_ms, uint32_t late, int miss, bool game,
+                              int sw_s) {
   // The second is whichever series comes next: a build has only as many as are on
   constexpr SportUp kUp[2] = {SportUp::NASCAR, (SportUp) ((int) SportUp::NASCAR + 1)};
-  constexpr uint32_t kFrame = 100, kHour = 3600000;
+  constexpr uint32_t kFrame = 100, kHour = 3600000, kRetry = 30000;
   F1Weekend w[2] = {weekend(F1Kind::RACE, F1State::IN, kNow - 3600), weekend(F1Kind::RACE, F1State::IN, kNow - 3600)};
   w[0].series = w[1].series = kBoardSeries[0];
   static F1Race r[2];
@@ -254,6 +256,9 @@ static void test_result_shown(int first, uint32_t end, uint32_t read_ms, uint32_
   BoardClock clock[2];
   SportTurn turn;
   uint32_t asked[2] = {}, got[2] = {}, raced[2] = {}, result[2] = {}, full[2] = {}, early = 0;
+  RacingId points_race[2] = {};
+  uint32_t points_asked[2] = {}, points_wait[2] = {}, points_drawn[2] = {};
+  int missed[2] = {};
   int was = -1;
   for (uint32_t t = kFrame; t < end + 2 * kHour; t += kFrame) {
     const F1State really[2] = {t >= end + (first == 0 ? 0 : kHour) ? F1State::POST : F1State::IN,
@@ -286,12 +291,31 @@ static void test_result_shown(int first, uint32_t end, uint32_t read_ms, uint32_
         r[i].comp = 1;
         r[i].state = really[i];
       }
+    for (int i = 0; i < 2; i++)
+      if (points_asked[i] != 0 && t - points_asked[i] == read_ms) {
+        points_asked[i] = 0;
+        if (missed[i] < miss) {
+          missed[i]++;
+          points_wait[i] = t + kRetry;
+        } else {
+          points_race[i] = board_last_over(w[i]);
+        }
+      }
     if (up >= 0) {
       // Up again: at once, unless it was up a moment ago
       if (asked[up] == 0 || t - asked[up] >= 60000 || (up != was && t - got[up] >= 120000))
         asked[up] = t;
       const bool over = f1_over(w[up], 0, r[up], got[up]);
-      clock[up].tick(t, got[up] != 0, over, r[up]);
+      if (over && board_points_old(w[up], points_race[up]) && points_asked[up] == 0 && t >= points_wait[up])
+        points_asked[up] = t;
+      const bool live = got[up] != 0, points = board_points_shown(w[up], points_race[up], live, over);
+      const bool before = clock[up].shown == 0;
+      const uint32_t turn_ms = clock[up].tick(t, live, over && points, r[up]);
+      if (board_view(live, r[up].state, points, true, turn_ms) == BoardView::POINTS)
+        points_drawn[up] += kFrame;
+      // A turn cut short by a game goes on to the next once half of it was seen
+      if (before && clock[up].shown != 0)
+        CHECK(points_drawn[up] >= (game ? kBoardViewMs / 2 : kBoardViewMs));
       full[up] += over && t < end + kHour ? kFrame : 0;
       (r[up].state == F1State::POST ? result : raced)[up] += t < end + kHour ? kFrame : 0;
       if (t < end)
@@ -302,10 +326,11 @@ static void test_result_shown(int first, uint32_t end, uint32_t read_ms, uint32_
     if (t == end + late + 10 * 60000)
       CHECK(full[first] >= kBoardRunMs);
   }
-  // Until then the two had the page alike, and the result had it once
+  // Until then the two had the page alike, and the result had it once its points were in
+  const uint32_t reading = read_ms + miss * (kRetry + read_ms);
   CHECK(early <= 2 * kBoardRunMs);
-  CHECK(full[first] >= kBoardRunMs && full[first] <= kBoardRunMs + 1000);
-  CHECK(result[first] <= (late > 0 ? 2 : 1) * kBoardRunMs + 1000);
+  CHECK(full[first] >= kBoardRunMs && full[first] <= reading + kBoardRunMs + 1000);
+  CHECK(result[first] <= reading + (late > 0 ? 2 : 1) * kBoardRunMs + 1000);
   CHECK(result[1 - first] == 0 && raced[1 - first] > raced[first]);
   CHECK(clock[first].shown == 1 && clock[1 - first].shown == 1);  // and later the other's
 }
@@ -1066,9 +1091,10 @@ int main() {
     for (uint32_t end = 1200000; end < 1320000; end += 7100)
       for (uint32_t read_ms : {100u, 4000u, 12000u})
         for (uint32_t late : {0u, 30000u, 50000u}) {
-          test_result_shown(first, end, read_ms, late, false, 60);
+          for (int miss : {0, 1})
+            test_result_shown(first, end, read_ms, late, miss, false, 60);
           for (int sw_s : {10, 30, 45, 60, 120})
-            test_result_shown(first, end, read_ms, late, true, sw_s);
+            test_result_shown(first, end, read_ms, late, 1, true, sw_s);
         }
 #endif
   test_step();

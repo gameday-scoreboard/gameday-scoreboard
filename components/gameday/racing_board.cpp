@@ -179,7 +179,7 @@ void GamedayComponent::apply_board_points_(BoardData &d) {
   }
   if (d.show == nullptr)
     d.show = new (::espn::psram_alloc(sizeof(::espn::ShowState)))::espn::ShowState();
-  const uint32_t turn_ms = d.clock.tick(now, in.live && d.race.n > 0, over, d.race);
+  const uint32_t turn_ms = d.clock.tick(now, in.live && d.race.n > 0, over && b.points != nullptr, d.race);
   const ::espn::F1Screen screen = ::espn::board_page_draw(f, in, b, d.driver.id, d.ps, *d.show, turn_ms);
   d.moving = screen == ::espn::F1Screen::SCENE;
   return screen;
