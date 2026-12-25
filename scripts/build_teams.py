@@ -88,6 +88,8 @@ MIN_TEAMS = {
     "SERIEA": 20,
     "LIGUE1": 18,
     "LIGAMX": 18,
+    "UCL": 36,
+    "UEL": 36,
     "EFLC": 24,
     "WSL": 14,
 }

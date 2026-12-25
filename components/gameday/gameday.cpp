@@ -2653,13 +2653,14 @@ std::vector<::espn::FavGame> GamedayComponent::fav_games_() const {
   g.action = e.action_epoch != 0 && now - e.action_epoch < ::espn::kActionHoldS;
   g.in_list = this->fav_in_list_(e.slot - 1);
   const uint64_t event = ::espn::event_number(e.game.event_id);
-  g.event = event == 0 ? 0 : event << 8 | (uint8_t) e.team->league;
+  g.event = event == 0 ? 0 : event << 8 | ::espn::club_group((uint8_t) e.team->league);
   return g;
 }
 
 bool GamedayComponent::fav_rival_(const FavEntry &e) const {
   for (const auto &o : this->fav_)
-    if (o.team->league == e.team->league && o.team->espn_id == e.game.opp_id && !this->fav_off_(o))
+    if (::espn::same_clubs((uint8_t) o.team->league, (uint8_t) e.team->league) && o.team->espn_id == e.game.opp_id &&
+        !this->fav_off_(o))
       return true;
   return false;
 }
@@ -3109,8 +3110,8 @@ void GamedayComponent::take_fav_read_(int index, GameSnapshot &g, bool team_read
   // when they are due (tv_tick_).
   const FavEntry *held = shown || this->fav_shown_ < 0 || this->tv_delay() == 0 ? &e : &this->fav_[this->fav_shown_];
   for (auto &o : this->fav_) {
-    if (&o == &e || &o == held || o.team->league != e.team->league || !o.game.valid ||
-        o.game.event_id != e.game.event_id)
+    if (&o == &e || &o == held || !::espn::same_clubs((uint8_t) o.team->league, (uint8_t) e.team->league) ||
+        !o.game.valid || o.game.event_id != e.game.event_id)
       continue;
     if (e.game.state == GameState::POST && o.game.state != GameState::POST)
       o.final_epoch = tnow;
@@ -4310,7 +4311,7 @@ bool GamedayComponent::owner_team_(uint8_t league, uint32_t id) const {
   if (id == 0)
     return false;
   for (uint8_t i = 0; i < FAV_MAX; i++)
-    if (this->fav_counts_(i) && this->fav_id_(i) == id && this->fav_league_(i) == league)
+    if (this->fav_counts_(i) && this->fav_id_(i) == id && ::espn::same_clubs(this->fav_league_(i), league))
       return true;
   return false;
 }
@@ -6775,7 +6776,7 @@ void GamedayComponent::run_job_() {
       // Favorites take over: this league's favorites, for their next kickoff.
       std::vector<uint32_t> watch;
       for (const auto &f : j.fav_watch)
-        if (f.league == (uint8_t) l)
+        if (::espn::same_clubs(f.league, (uint8_t) l))
           watch.push_back(f.id);
       const size_t had = j.live.size();
       const int64_t fav_kick_was = j.fav_kickoff;
@@ -12288,7 +12289,7 @@ void GamedayComponent::strip_mark_(::espn::StripList &v) const {
   for (auto &g : v) {
     g.fav = false;
     for (uint8_t i = 0; i < FAV_MAX && !g.fav; i++)
-      g.fav = this->fav_counts_(i) && this->fav_league_(i) == g.league &&
+      g.fav = this->fav_counts_(i) && ::espn::same_clubs(this->fav_league_(i), g.league) &&
               (this->fav_id_(i) == g.away_id || this->fav_id_(i) == g.home_id);
     if (g.tbd) {
       snprintf(g.status, sizeof g.status, "TBD");

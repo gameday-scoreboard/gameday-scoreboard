@@ -78,6 +78,8 @@ const homeColleges = (state) => {
     seriea: { prefix: "Serie A", tab: "Serie A", name: "Serie A", path: "soccer/ita.1", logo: "soccer", byId: true, scan: "", months: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5] },
     ligue1: { prefix: "Ligue 1", tab: "Ligue 1", name: "Ligue 1", path: "soccer/fra.1", logo: "soccer", byId: true, scan: "", months: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5] },
     ligamx: { prefix: "Liga MX", tab: "Liga MX", name: "Liga MX", path: "soccer/mex.1", logo: "soccer", byId: true, scan: "", months: [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12] },
+    ucl: { prefix: "Champions League", tab: "Champions League", name: "Champions League", path: "soccer/uefa.champions", logo: "soccer", byId: true, scan: "", months: [9, 10, 11, 12, 1, 2, 3, 4, 5, 6] },
+    uel: { prefix: "Europa League", tab: "Europa League", name: "Europa League", path: "soccer/uefa.europa", logo: "soccer", byId: true, scan: "", months: [9, 10, 11, 12, 1, 2, 3, 4, 5] },
     eflc: { prefix: "Championship", tab: "Championship", name: "Championship", path: "soccer/eng.2", logo: "soccer", byId: true, scan: "", months: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5] },
     wsl: { prefix: "WSL", tab: "WSL", name: "Women's Super League", path: "soccer/eng.w.1", logo: "soccer", byId: true, scan: "", months: [9, 10, 11, 12, 1, 2, 3, 4, 5] },
     nba: { prefix: "NBA", tab: "NBA", name: "NBA", path: "basketball/nba", logo: "nba", byId: false, scan: "", months: [10, 11, 12, 1, 2, 3, 4, 5, 6] },
@@ -5373,10 +5375,10 @@ const homeColleges = (state) => {
   // the panel before anything changes. The page ships in the same firmware as
   // the route, so the file is read only for Export. A 404 there (firmware
   // without it) hides the section.
-  // The panel takes a backup of up to 16384 bytes (settings_doc.h
+  // The panel takes a backup of up to 20480 bytes (settings_doc.h
   // kSettingsMaxBytes), sent compact. A file can be bigger than that on disk:
   // pages before this one saved it indented.
-  const BACKUP_MAX = 16384;
+  const BACKUP_MAX = 20480;
   const BACKUP_FILE_MAX = 65536;
   const backupNote = (t) => { const n = $("#bkNote"); n.textContent = t; n.hidden = !t; };
   const readBackup = async () => {

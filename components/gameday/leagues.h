@@ -115,6 +115,10 @@ inline constexpr LeagueInfo kLeagues[] = {
     LEAGUE_ROW(SERIEA, "seriea", "soccer/ita.1", "Serie A", "soccer", Sport::SOCCER, true, true, 30)
     LEAGUE_ROW(LIGUE1, "ligue1", "soccer/fra.1", "Ligue 1", "soccer", Sport::SOCCER, true, true, 30)
     LEAGUE_ROW(LIGAMX, "ligamx", "soccer/mex.1", "Liga MX", "soccer", Sport::SOCCER, true, true, 30)
+    // The two European cups as leagues of their own, for the whole
+    // competition and the clubs from every other country.
+    LEAGUE_ROW(UCL, "ucl", "soccer/uefa.champions", "Champions League", "soccer", Sport::SOCCER, true, true, 30)
+    LEAGUE_ROW(UEL, "uel", "soccer/uefa.europa", "Europa League", "soccer", Sport::SOCCER, true, true, 30)
     // England's second division, and its top women's league.
     LEAGUE_ROW(EFLC, "eflc", "soccer/eng.2", "Championship", "soccer", Sport::SOCCER, true, true, 30)
     LEAGUE_ROW(WSL, "wsl", "soccer/eng.w.1", "WSL", "soccer", Sport::SOCCER, true, true, 30, "Women's Super League")
@@ -322,7 +326,22 @@ constexpr CupInfo kCups[] = {
 // cup that does: the board then shows a second leg's total score.
 #define SOCCER_TWO_LEGS()                                                                              \
   (LEAGUE_LALIGA() || LEAGUE_BUNDESLIGA() || LEAGUE_SERIEA() || LEAGUE_LIGUE1() || LEAGUE_LIGAMX() || \
-   LEAGUE_EFLC() || LEAGUE_WSL())
+   LEAGUE_UCL() || LEAGUE_UEL() || LEAGUE_EFLC() || LEAGUE_WSL())
+
+// Whose team ids a league's are: ESPN numbers a soccer club once for every
+// competition, so Arsenal in the Champions League is Arsenal in the Premier
+// League. Any other league has its own numbers.
+inline uint8_t club_group(uint8_t league) {
+#if SOCCER_TWO_LEGS()
+  if (league < kLeagueCount && league_sport((League) league) == Sport::SOCCER)
+    return (uint8_t) League::EPL;
+#endif
+  return league;
+}
+
+// The same team id in these two leagues is the same club, and the same game
+// id the same game.
+inline bool same_clubs(uint8_t a, uint8_t b) { return club_group(a) == club_group(b); }
 
 // The n-th cup of a league (0-based), nullptr past the last one.
 inline const char *league_cup(League league, size_t n) {
