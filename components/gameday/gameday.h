@@ -43,6 +43,7 @@
 #include "celeb_now.h"
 #include "celebrate.h"
 #include "celebrate_lvgl.h"
+#include "champ_card.h"
 #include "page_change.h"
 #include "panels_near.h"
 #include "screen_answer.h"
@@ -872,6 +873,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // Puts the card's picture (golf_card_look.h) in `box`, made at the first
   // turn, and draws its frame; golf_tick_ draws the rest while it is up.
   void golf_card_up(lv_obj_t *box);
+  // Puts the Champions card's picture (champ_card.h) up where card_box, a
+  // card's box on the scoreboard page, is; champ_tick_ draws and hides it.
+  void champ_card_up(lv_obj_t *card_box);
   void set_golf_wide(bool wide) { this->golf_wide_ = wide; }
   bool golf_on() const { return this->card_on(::espn::Card::GOLF); }
   // The news card's headline on the scoreboard page now, "" while it is
@@ -1273,8 +1277,39 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t golf_tick_ms_{0};
   uint8_t golf_slots_() const;  // bit per slot: the tours with a followed golfer
   bool golf_shown_() const { return this->golf_ != nullptr && this->golf_->shown; }
-  // The Top 25 or golf card is up: no other card takes its turn over a list.
-  bool list_card_up_() const { return this->top25_shown_ || this->golf_shown_(); }
+  // The Champions card (champ_card.h, champ_card.cpp): the last title game's
+  // winner, in PSRAM from its final until two days after its kickoff. Main
+  // loop only; the road there is read into the job and copied over.
+  struct ChampCard {
+    ::espn::Champ c;
+    char logo[1 + ::espn::kChampGames][96]{};  // the winner's address, then each game's opponent's
+    bool shown{false};
+    bool read_due{false};
+    uint32_t found_ms{0};
+    uint32_t tick_ms{0};
+    uint32_t turn_ms{0}, up_ms{0};  // when the turn began, and how long it is
+    uint32_t since_ms{0};           // when the last turn ended, 0 before the first
+    uint32_t frame_ms{0};
+    uint32_t fail_ms{0};  // the last road read that failed, 0 for none
+    lv_obj_t *canvas{nullptr};
+    uint16_t *px{nullptr};
+    int16_t w{0}, h{0};
+    ::espn::FrameRows rows;
+  };
+  ChampCard *champ_{nullptr};
+  void champ_note_(const GameSnapshot &g);
+  bool champ_wanted_() const;
+  bool champ_shown_() const { return this->champ_ != nullptr && this->champ_->shown; }
+  void champ_tick_();
+  void champ_hide_();
+  void champ_free_();
+  void champ_frame_();
+  void start_champ_job_();
+  void run_champ_job_();  // gameday.cpp, on the fetch task
+  void apply_champ_job_();
+  // The Top 25, golf or Champions card is up: no other card takes its turn
+  // over it.
+  bool list_card_up_() const { return this->top25_shown_ || this->golf_shown_() || this->champ_shown_(); }
   void golf_tick_();
   void golf_show_();
   void golf_hide_();
@@ -2621,6 +2656,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t season_bytes{0};
     uint32_t season_ms{0};  // how long the read took
     bool season_cut{false};  // a settings change stopped it (settings_change.h)
+    // A champion's playoff games for the Champions card (champ_card.h), read
+    // into champ on this task.
+    bool need_champ{false};
+    bool champ_ok{false};
+    ::espn::Champ champ;
     // The weather (weather.h): 1 looks the town up, 2 reads the forecast,
     // 3 looks the next game's venue up, 4 reads its kickoff hour, 5 guesses
     // the town from the panel's internet address, 6 reads the weather
