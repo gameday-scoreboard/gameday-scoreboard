@@ -255,41 +255,52 @@ text:
     min_length: 17
     max_length: 17
     on_value:
-      - lambda: |-
-          bool valid = true;
-          for (int i = 0; i < 17; i++) {
-            if (i % 3 == 2 ? x[i] != ':' : !std::isxdigit((unsigned char) x[i]))
-              valid = false;
-          }
-          if (!valid)
-            ESP_LOGW("wizmote", "Invalid MAC %s (expected aa:bb:cc:dd:ee:ff)", x.c_str());
-          // Into flash at once: a pairing or an unpair followed by a power cut
-          // within ESPHome's 60 s flash timer brought the old remote back.
-          id(gameday_ctl).sync_soon();
+      # Home Assistant takes any 17 characters. Capitals and dashes become the
+      # panel's own form; anything that isn't an address puts back the one it
+      # had, so a typo doesn't unpair the remote. A loop later (delay), because
+      # ESPHome saves the value it was given after this trigger returns.
       - if:
           condition:
-            lambda: 'return id(wizmote_previous_mac) != "" && id(wizmote_previous_mac) != "00:00:00:00:00:00";'
+            lambda: 'return espn::remote_mac_after(x, id(wizmote_previous_mac)) != x;'
           then:
-            - espnow.peer.delete:
-                address: !lambda |-
-                  std::array<uint8_t, 6> mac_bytes{};
-                  sscanf(id(wizmote_previous_mac).c_str(), "%hhx:%hhx:%hhx:%hhx:%hhx:%hhx",
-                         &mac_bytes[0], &mac_bytes[1], &mac_bytes[2], &mac_bytes[3], &mac_bytes[4], &mac_bytes[5]);
-                  return mac_bytes;
-      - if:
-          condition:
-            lambda: 'return x != "00:00:00:00:00:00" && x != "";'
-          then:
-            - espnow.peer.add:
-                address: !lambda |-
-                  std::array<uint8_t, 6> mac_bytes{};
-                  sscanf(x.c_str(), "%hhx:%hhx:%hhx:%hhx:%hhx:%hhx",
-                         &mac_bytes[0], &mac_bytes[1], &mac_bytes[2], &mac_bytes[3], &mac_bytes[4], &mac_bytes[5]);
-                  return mac_bytes;
-            - logger.log:
-                format: "WizMote paired: %s"
-                args: ['x.c_str()']
-      - lambda: 'id(wizmote_previous_mac) = x;'
+            - lambda: |-
+                if (espn::remote_mac(x).empty())
+                  ESP_LOGW("wizmote", "Not a MAC address (expected aa:bb:cc:dd:ee:ff), so the pairing stays as it was");
+            - delay: 0ms
+            - lambda: |-
+                if (id(wizmote_mac_address).state != x)
+                  return;  // set again since
+                auto call = id(wizmote_mac_address).make_call();
+                call.set_value(espn::remote_mac_after(x, id(wizmote_previous_mac)));
+                call.perform();
+          else:
+            # Into flash at once: a pairing or an unpair followed by a power cut
+            # within ESPHome's 60 s flash timer brought the old remote back.
+            - lambda: 'id(gameday_ctl).sync_soon();'
+            - if:
+                condition:
+                  lambda: 'return id(wizmote_previous_mac) != "" && id(wizmote_previous_mac) != "00:00:00:00:00:00";'
+                then:
+                  - espnow.peer.delete:
+                      address: !lambda |-
+                        std::array<uint8_t, 6> mac_bytes{};
+                        sscanf(id(wizmote_previous_mac).c_str(), "%hhx:%hhx:%hhx:%hhx:%hhx:%hhx",
+                               &mac_bytes[0], &mac_bytes[1], &mac_bytes[2], &mac_bytes[3], &mac_bytes[4], &mac_bytes[5]);
+                        return mac_bytes;
+            - if:
+                condition:
+                  lambda: 'return x != "00:00:00:00:00:00" && x != "";'
+                then:
+                  - espnow.peer.add:
+                      address: !lambda |-
+                        std::array<uint8_t, 6> mac_bytes{};
+                        sscanf(x.c_str(), "%hhx:%hhx:%hhx:%hhx:%hhx:%hhx",
+                               &mac_bytes[0], &mac_bytes[1], &mac_bytes[2], &mac_bytes[3], &mac_bytes[4], &mac_bytes[5]);
+                        return mac_bytes;
+                  - logger.log:
+                      format: "WizMote paired: %s"
+                      args: ['x.c_str()']
+            - lambda: 'id(wizmote_previous_mac) = x;'
       - lambda: 'id(wizmote_status).update();'
 
 button:

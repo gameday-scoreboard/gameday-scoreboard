@@ -273,4 +273,27 @@ inline bool sport_reshow(SportUp up, bool on_board, bool board_page_shown) {
 // are up in the board's place.
 inline bool board_page_up(Showing showing, SportUp up) { return showing == Showing::BOARD && up == SportUp::NONE; }
 
+// Whether the screen is the effect's that After the game puts up between
+// games: it is up (ours), or has stepped aside for something that ends, when
+// it isn't wanted. Wanted and not up, a one-off took it down (the boot button,
+// an install, QC; pages/effects.yaml): the board then has the screen until the
+// effect's next chance to come up. mark: the heat or power mark, which keeps
+// it down.
+inline bool fx_has_screen(bool between, bool want, bool ours, bool mark) { return between && !mark && (ours || !want); }
+
+// Which between-games cards may take a turn. They draw on the board's own
+// page, so a turn taken while another page has the screen is one nobody
+// sees, and it uses up the message's place or a new picture's first showing.
+// They wait instead, places kept. fx_between: After the game has an effect
+// up, or its place on the board while the effect steps aside, which it does
+// for the message card alone of these (gameday.cpp, fx_between_check_).
+enum class CardTurns : uint8_t { NONE, MESSAGE, ALL };
+inline CardTurns card_turns(Showing showing, SportUp up, bool fx_between) {
+  if (showing == Showing::PICKED || up != SportUp::NONE)
+    return CardTurns::NONE;
+  if (fx_between)
+    return CardTurns::MESSAGE;
+  return showing == Showing::BOARD ? CardTurns::ALL : CardTurns::NONE;
+}
+
 }  // namespace espn

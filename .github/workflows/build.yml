@@ -642,6 +642,7 @@ jobs:
           python3 scripts/not_tested_check.py --selftest
           python3 scripts/docs_coverage.py --selftest
           python3 scripts/pr_check.py --selftest
+          python3 scripts/beta_tests.py --selftest
           python3 scripts/restore_sync_lint.py --selftest
           python3 scripts/saved_size_lint.py --selftest
           python3 scripts/memory_lint.py --selftest

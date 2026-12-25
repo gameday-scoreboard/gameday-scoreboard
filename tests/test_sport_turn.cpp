@@ -1,6 +1,7 @@
 // Host tests for F1, Golf and UFC on the Scoreboard (components/gameday/
 // sport_turn.h): when a driver, golfer or fighter the owner follows is on,
-// which of the three goes up, and the turns with a live game of the owner's.
+// which of the three goes up, the turns with a live game of the owner's, and
+// the between-games cards that wait while another page has the screen.
 // Build with `make` in tests/.
 //
 // Expected values are worked out by hand from the rules in the header's
@@ -11,6 +12,8 @@
 #include <cstring>
 
 #include "golf_page.h"
+#include "message.h"
+#include "picture.h"
 #include "racing_board.h"
 #include "sport_turn.h"
 #include "ufc_moment.h"
@@ -662,6 +665,138 @@ static void test_reads() {
   CHECK(ufc_up_clears_fail(false, 0xFFFFF000u, 60000, 40000));
 }
 
+static void test_card_turns() {
+  // The Scoreboard's own page up: every card has its turns
+  CHECK(card_turns(Showing::BOARD, SportUp::NONE, false) == CardTurns::ALL);
+  // A sport's page or two or four games up in its place: none
+  for (SportUp up : {SportUp::F1, SportUp::GOLF, SportUp::UFC, SportUp::GAMES})
+    for (bool fx : {false, true})
+      CHECK(card_turns(Showing::BOARD, up, fx) == CardTurns::NONE);
+  // A page somebody picked: none
+  CHECK(card_turns(Showing::PICKED, SportUp::NONE, false) == CardTurns::NONE);
+  CHECK(card_turns(Showing::PICKED, SportUp::NONE, true) == CardTurns::NONE);
+  // After the game's Flights, Weather or Smart board: none. Its effect: the
+  // message card, while the effect is up and once it has stepped aside.
+  CHECK(card_turns(Showing::AUTO, SportUp::NONE, false) == CardTurns::NONE);
+  CHECK(card_turns(Showing::AUTO, SportUp::NONE, true) == CardTurns::MESSAGE);
+  CHECK(card_turns(Showing::BOARD, SportUp::NONE, true) == CardTurns::MESSAGE);
+}
+
+static void test_fx_has_screen() {
+  // No effect between games, whatever the last check left behind
+  for (bool want : {false, true})
+    for (bool ours : {false, true})
+      CHECK(!fx_has_screen(false, want, ours, false));
+  // Up, and stepped aside for a card's turn or a banner: the screen is its own
+  CHECK(fx_has_screen(true, true, true, false));
+  CHECK(fx_has_screen(true, false, false, false));
+  // The boot button took it down, and nothing puts it back up until the next
+  // card's turn: the board has the screen, so a race can come up and every
+  // card has its turns
+  const bool fx = fx_has_screen(true, true, false, false);
+  CHECK(!fx);
+  CHECK(card_turns(Showing::BOARD, SportUp::NONE, fx) == CardTurns::ALL);
+  // The heat or power mark keeps it down
+  CHECK(!fx_has_screen(true, false, false, true));
+}
+
+// A message card of twelve entries, four a turn, every 2 minutes, and three
+// pictures, every 3 minutes, on the component's 250 ms tick with its gates.
+struct Cards {
+  uint32_t now{0}, msg_since{0}, pic_since{0}, msg_pos{0};
+  bool msg_up{false}, pic_up{false};
+  int msg_turns{0}, pic_turns{0}, pic_last{-1};
+  uint32_t first{99};  // the entry the last message turn began at
+  PicInfo slots[kPicSlots]{};
+
+  Cards() {
+    for (int i = 0; i < 3; i++)
+      slots[i].kind = (uint8_t) PicKind::PNG;
+  }
+  void run(uint32_t ms, Showing showing, SportUp up, bool fx) {
+    for (const uint32_t end = now + ms; now < end; now += 250) {
+      const CardTurns t = card_turns(showing, up, fx);
+      switch (msg_turn(true, t != CardTurns::NONE && !pic_up && now - pic_since >= kMsgPageMs, msg_up,
+                       now - msg_since, 2, kMsgPageMs)) {
+        case MsgTurn::SHOW: {
+          const MsgPage page = msg_next_page(msg_pos, 0, 12, true, false, 4);
+          first = page.first;
+          msg_pos = page.next;
+          msg_turns++;
+          msg_up = true;
+          msg_since = now;
+          break;
+        }
+        case MsgTurn::HIDE:
+          msg_up = false;
+          msg_since = now;
+          break;
+        default:
+          break;
+      }
+      switch (msg_turn(true, t == CardTurns::ALL && !msg_up && now - msg_since >= kMsgPageMs, pic_up,
+                       now - pic_since, kPicEveryMin, 10000)) {
+        case MsgTurn::SHOW:
+          pic_last = pic_next_slot(slots, pic_last);
+          pic_turns++;
+          pic_up = true;
+          pic_since = now;
+          break;
+        case MsgTurn::HIDE:
+          pic_up = false;
+          pic_since = now;
+          break;
+        default:
+          break;
+      }
+    }
+  }
+};
+
+static const uint32_t kMin = 60000;
+
+static void test_cards_wait() {
+  // Two and a half minutes of board: the message's first turn, entries 0 to 3
+  Cards c;
+  c.run(150000, Showing::BOARD, SportUp::NONE, false);
+  CHECK(c.msg_turns == 1 && c.first == 0 && c.msg_pos == 4 && !c.msg_up);
+  CHECK(c.pic_turns == 0);
+  // A picture added now is up next: slot 3, after the three there
+  c.slots[3].kind = (uint8_t) PicKind::PNG;
+  c.pic_last = 2;
+  c.pic_since = c.now - kPicEveryMin * kMin;
+
+  // Four hours of golf use up neither, nor do a race, a bout or the games
+  for (SportUp up : {SportUp::GOLF, SportUp::F1, SportUp::UFC, SportUp::GAMES}) {
+    c.run(240 * kMin, Showing::BOARD, up, false);
+    CHECK(c.msg_turns == 1 && c.msg_pos == 4 && !c.msg_up);
+    CHECK(c.pic_turns == 0 && c.pic_last == 2 && !c.pic_up);
+  }
+  // Nor does a night of Flights, the Weather page or the Smart board
+  c.run(600 * kMin, Showing::AUTO, SportUp::NONE, false);
+  CHECK(c.msg_turns == 1 && c.msg_pos == 4 && c.pic_turns == 0 && c.pic_last == 2);
+
+  // The board back: within a minute the message carries on at entry 4 and
+  // the new picture has its first showing
+  c.run(kMin, Showing::BOARD, SportUp::NONE, false);
+  CHECK(c.msg_turns == 2 && c.first == 4 && c.msg_pos == 8);
+  CHECK(c.pic_turns == 1 && c.pic_last == 3);
+
+  // An effect between games: the message has its turns, one every 2 minutes
+  // and 10 seconds, so nine in 20 minutes at most; the pictures wait
+  const int turns = c.msg_turns;
+  c.run(20 * kMin, Showing::AUTO, SportUp::NONE, true);
+  CHECK(c.msg_turns >= turns + 8 && c.msg_turns <= turns + 10);
+  CHECK(c.pic_turns == 1 && c.pic_last == 3);
+
+  // A card up as the sport comes up goes down with the board
+  Cards d;
+  d.run(2 * kMin + 1000, Showing::BOARD, SportUp::NONE, false);
+  CHECK(d.msg_up && d.msg_pos == 4);
+  d.run(1000, Showing::BOARD, SportUp::GOLF, false);
+  CHECK(!d.msg_up && d.msg_pos == 4);
+}
+
 int main() {
   test_turn_length();
   test_f1();
@@ -689,6 +824,9 @@ int main() {
   test_reshow();
   test_board_page_up();
   test_golf_gate();
+  test_card_turns();
+  test_fx_has_screen();
+  test_cards_wait();
   printf("%d checks, %d failed\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }
