@@ -1396,8 +1396,12 @@ test("the Remote card sets each button: a favorite, a sport, a playlist, all, Li
     "All men's college basketball live games", "All women's college basketball live games", "Dallas Mavericks",
     "Another NBA team...", "Another WNBA team...", "Another men's college basketball team...",
     "Another women's college basketball team..."]);
-  await expect(b1.locator("optgroup[label=Hockey] option")).toHaveText(["All NHL live games", "All men's college hockey live games",
-    "Another NHL team...", "Another men's college hockey team..."]);
+  // The hockey leagues this build has.
+  const hockey = (await gameLeagues(request)).filter((l) => l.sport === "hockey")
+    .map((l) => (/^[A-Z][a-z]/.test(l.name) ? l.name[0].toLowerCase() + l.name.slice(1) : l.name));
+  expect(hockey).toEqual(expect.arrayContaining(["NHL", "men's college hockey"]));
+  await expect(b1.locator("optgroup[label=Hockey] option")).toHaveText(
+    [...hockey.map((n) => `All ${n} live games`), ...hockey.map((n) => `Another ${n} team...`)]);
   await expect(b1.locator("optgroup[label=Volleyball] option")).toHaveText(["All women's college volleyball live games",
     "Another women's college volleyball team..."]);
   await expect(b1.locator("optgroup[label=Showing] option")).toHaveText(["Scoreboard", "Clock", "Smart board", "Effects"]);
@@ -2402,10 +2406,12 @@ test("Live games bar says when nothing is live and the panel shows your first fa
   await reset(request, { mode: 5, favs: [{}, {}, {}, {}], recap: true, game: { s: "POST", l: "mlb" } });
   await page.reload();
   await expect(name).toHaveText("Nothing live right now. Showing recent finals.");
-  // No favorites and no leagues picked: every league, as a new panel reads.
+  // No favorites and no leagues picked: the leagues a new panel reads, which can be fewer than the build has.
   await expect(page.locator("#liveLg")).toHaveText(await noTeamText(request));
   await expect(page.locator("#liveChips")).toBeHidden();
-  await expect(page.locator("#liveMore .chip.on")).toHaveCount((await gameLeagues(request)).length);
+  const read = (await deviceState(request)).live;
+  await expect(page.locator("#liveMore .chip.on")).toHaveCount(read.length);
+  expect((await page.locator("#liveMore .chip.on").evaluateAll((cs) => cs.map((c) => c.dataset.lg))).sort()).toEqual([...read].sort());
   // The first tap there picks that one league, not the other eleven.
   await tapLive(page, "nba");
   await expectSet(request, { live: "nba" });
@@ -8261,10 +8267,13 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
   await expect(wizTitle(page)).toHaveText("What you watch");
   await expect(page.locator("#wizStep")).toHaveText("Make it yours · 2 of 7");
   await page.getByRole("radio", { name: "College" }).click();
-  await expectSet(request, { live: "ncaa,mcbb,wcbb,wcvb,mchk" });
+  const colleges = (await gameLeagues(request)).filter((l) => l.college);
+  const college = colleges.map((l) => l.key);
+  expect(college.slice(0, 5)).toEqual(["ncaa", "mcbb", "wcbb", "wcvb", "mchk"]);
+  await expectSet(request, { live: college.join(",") });
   await page.locator(".wizlg .xbtn", { hasText: "Volleyball" }).click();
   await page.locator('.wizlg .chip[data-lg="wcvb"]').click();
-  await expectSet(request, { live: "ncaa,mcbb,wcbb,mchk" });
+  await expectSet(request, { live: college.filter((k) => k !== "wcvb").join(",") });
   await expect(page.locator('.wizlg .chip[data-lg="wcvb"]')).toHaveAttribute("aria-pressed", "false");
 
   // Where's home, skipped: nothing sent.
@@ -8310,8 +8319,10 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
 
   await page.locator("#wizNext").click();
   await expect(wizTitle(page)).toHaveText("You're all set");
+  const said = colleges.filter((l) => l.key !== "wcvb").map((l) => l.name[0].toLowerCase() + l.name.slice(1));
+  expect(said.slice(0, 4)).toEqual(["college football", "men's college basketball", "women's college basketball", "men's college hockey"]);
   await expect(page.locator("#wizSays")).toHaveText(
-    "Showing live college football, men's college basketball, women's college basketball and men's college hockey games. Dark from 10 PM to 7 AM.");
+    `Showing live ${said.slice(0, -1).join(", ")} and ${said.at(-1)} games. Dark from 10 PM to 7 AM.`);
   await expect(page.locator("#wizWeekBox")).toBeHidden();
   await expect(page.locator("#wizMore")).toHaveCount(0);
   const st = await deviceState(request);
