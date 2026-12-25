@@ -548,6 +548,10 @@ Splash decide_splash(const GameSnapshot &prev, const GameSnapshot &cur, bool opp
     return hockey_splash(prev, cur, opponent_splashes, neutral);
   if (cur.sport == Sport::VOLLEYBALL)
     return volleyball_splash(prev, cur, opponent_splashes, neutral);
+#if SPORT_LACROSSE()
+  if (cur.sport == Sport::LACROSSE)
+    return lacrosse_splash(prev, cur, opponent_splashes, neutral);
+#endif
   Splash none;
   if (!prev.valid || !cur.valid || prev.event_id != cur.event_id)
     return none;
@@ -761,6 +765,10 @@ std::string status_text(const GameSnapshot &s, const TickerOptions &o, const std
     return hockey_status_text(s, o, kickoff_local);
   if (s.sport == Sport::VOLLEYBALL)
     return volleyball_status_text(s, o, kickoff_local);
+#if SPORT_LACROSSE()
+  if (s.sport == Sport::LACROSSE)
+    return lacrosse_status_text(s, o, kickoff_local);
+#endif
   std::string out;
   switch (s.state) {
     case GameState::NOT_FOUND:

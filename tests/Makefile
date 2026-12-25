@@ -56,6 +56,8 @@ TEST_PROGRAMS += build/test_cert_trust
 TEST_PROGRAMS += build/test_weather_station
 # More than 16 leagues, and the saved picks across firmware versions.
 TEST_PROGRAMS += build/test_many_leagues
+# Lacrosse: the NLL (sport_lacrosse.cpp, lacrosse.h).
+TEST_PROGRAMS += build/test_lacrosse
 # The fields each read keeps (the fill_*_filter functions).
 TEST_PROGRAMS += build/test_filters
 # The PWHL and women's college hockey.
@@ -157,6 +159,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_boot_screen
 	./build/test_offline_restart
 	./build/test_many_leagues
+	./build/test_lacrosse
 
 programs: $(TEST_PROGRAMS)
 
@@ -177,8 +180,8 @@ sanitize:
 	$(MAKE) all CXXFLAGS="$(SANITIZE_CXXFLAGS)"
 	$(MAKE) clean
 
-SRCS = test_parse.cpp golden_football.cpp test_set.cpp test_fx_playlists.cpp test_fx_theme.cpp ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
-PARSER_ONLY = ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
+SRCS = test_parse.cpp golden_football.cpp test_set.cpp test_fx_playlists.cpp test_fx_theme.cpp ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp ../components/gameday/sport_lacrosse.cpp
+PARSER_ONLY = ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp ../components/gameday/sport_lacrosse.cpp
 
 # Each source compiles once into build/obj/ and the programs link the objects,
 # so `make -j` spreads test_parse's sources over the cores and the parser
@@ -240,6 +243,11 @@ build/test_celeb_soccer: test_celeb_soccer.cpp $(PARSER_OBJS) $(wildcard ../comp
 build/test_volleyball: test_volleyball.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_volleyball.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# Lacrosse (sport_lacrosse.cpp, lacrosse.h) on recorded ESPN documents.
+build/test_lacrosse: test_lacrosse.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_lacrosse.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # Men's college hockey on the NHL's board (sport_hockey.cpp) on recorded ESPN documents.
 build/test_college_hockey: test_college_hockey.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)

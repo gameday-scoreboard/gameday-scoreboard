@@ -7640,6 +7640,14 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   }
   f.team_color = ::espn::parse_color(g.team_color);
   f.opponent_color = ::espn::parse_color(g.opp_color);
+#if SPORT_LACROSSE()
+  // The names in the box score's colors: some colleges are a pure dark blue,
+  // still dim after the page's own lift.
+  if (g.sport == ::espn::Sport::LACROSSE) {
+    f.team_color = ::espn::row_name_rgb(f.team_color);
+    f.opponent_color = ::espn::row_name_rgb(f.opponent_color);
+  }
+#endif
   // ESPN has no logo for some small schools (a Division III team on a
   // Division I schedule): that side shows its abbreviation badge, the way
   // the app does.
@@ -7713,6 +7721,10 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
   opts.win_due = playing && this->win_swing_.ticker;
   opts.row_timeout = wide;
   opts.row_sets = wide;
+#if SPORT_LACROSSE()
+  if (const ::espn::LeagueInfo *info = ::espn::league_info(this->board_league_()))
+    opts.league = info->prefix;
+#endif
   if (this->row_hold_.event_id == g.event_id) {
     opts.held_play = this->row_hold_.play.c_str();
     opts.held_break = this->row_hold_.timeout;
@@ -11562,6 +11574,9 @@ void GamedayComponent::send_test_event_() {
         break;
       case ::espn::Sport::HOCKEY:
       case ::espn::Sport::SOCCER:
+#if SPORT_LACROSSE()
+      case ::espn::Sport::LACROSSE:
+#endif
         e.play = "goal";
         e.points = 1;
         break;

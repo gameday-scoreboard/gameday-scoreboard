@@ -1388,9 +1388,11 @@ test("the Remote card sets each button: a favorite, a sport, a playlist, all, Li
   // Grouped by sport, every league: each league's live games, the sport
   // row with two favorites in it, the favorites, then another team of each
   // league; the pages under Showing last.
-  await expect(b1.locator("optgroup")).toHaveCount(8);
+  // Lacrosse is there only in a build with one of its leagues.
+  const lacrosse = (await gameLeagues(request)).some((l) => l.sport === "lacrosse") ? ["Lacrosse"] : [];
+  await expect(b1.locator("optgroup")).toHaveCount(8 + lacrosse.length);
   expect(await b1.locator("optgroup").evaluateAll((gs) => gs.map((g) => g.label))).toEqual(
-    ["Your playlists", "Football", "Basketball", "Baseball", "Hockey", "Soccer", "Volleyball", "Showing"]);
+    ["Your playlists", "Football", "Basketball", "Baseball", "Hockey", "Soccer", "Volleyball", ...lacrosse, "Showing"]);
   // A sport's rows with the leagues this build has, those in had among them, and the favorites' rows between.
   const all = await gameLeagues(request);
   const sportRows = (sport, had, favs = []) => {

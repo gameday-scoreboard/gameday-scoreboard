@@ -524,6 +524,9 @@ struct TickerOptions {
   bool row_down{false};
   bool row_timeout{false};
   bool row_sets{false};  // volleyball's finished sets
+#if SPORT_LACROSSE()
+  const char *league{nullptr};  // "NLL", for lacrosse's ticker
+#endif
   // The last play worth reading, shown while ESPN's last play is a
   // substitution (row_text.h RowHold); nullptr for none. Basketball.
   const char *held_play{nullptr};
@@ -858,6 +861,12 @@ bool volleyball_match_point(const GameSnapshot &s);
 // The finished sets' points, ours first: "25-19 17-25". "" before the first
 // one ends, and before the match.
 std::string volleyball_sets(const GameSnapshot &s, const char *sep = " ");
+
+#if SPORT_LACROSSE()
+// Lacrosse (sport_lacrosse.cpp; the goals by quarter are in lacrosse.h).
+std::string lacrosse_status_text(const GameSnapshot &s, const TickerOptions &o, const std::string &kickoff_local);
+Splash lacrosse_splash(const GameSnapshot &prev, const GameSnapshot &cur, bool opponent_splashes, bool neutral);
+#endif
 
 namespace detail {
 // Ticker helpers shared by the sport files.

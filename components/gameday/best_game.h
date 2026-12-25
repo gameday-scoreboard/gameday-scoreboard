@@ -53,6 +53,7 @@ inline Regulation regulation(League league) {
     case Sport::VOLLEYBALL:
       return {5, 0};
     case Sport::FOOTBALL:
+    case Sport::LACROSSE:
     case Sport::GOLF:  // no head to head games
       break;
   }
@@ -142,6 +143,11 @@ inline int live_interest(const LiveGame &g) {
     case Sport::VOLLEYBALL:
       units = margin * 2;  // sets: two behind is nearly over
       break;
+#if SPORT_LACROSSE()
+    case Sport::LACROSSE:
+      units = (margin + 1) / 2;
+      break;
+#endif
     default:
       units = margin;
       break;

@@ -92,6 +92,7 @@ MIN_TEAMS = {
     "UEL": 36,
     "EFLC": 24,
     "WSL": 14,
+    "NLL": 12,
 }
 
 # Division I schools with no varsity team, by the number in ESPN's logo link,
@@ -148,12 +149,18 @@ def ncaa_teams():
     return list(found.values())
 
 
+# Clubs ESPN still lists that have folded: the NLL's Ottawa Black Bears and
+# Philadelphia Wings, in September 2026.
+FOLDED = {130222, 125430}
+
+
 def pro_teams(league, path):
     data = get(f"{SITE_ROOT}/{path}/teams?limit=1000")
     teams = []
     for entry in data["sports"][0]["leagues"][0]["teams"]:
         t = entry["team"]
-        teams.append((league, int(t["id"]), t["abbreviation"], t["displayName"], 0))
+        if int(t["id"]) not in FOLDED:
+            teams.append((league, int(t["id"]), t["abbreviation"], t["displayName"], 0))
     return teams
 
 

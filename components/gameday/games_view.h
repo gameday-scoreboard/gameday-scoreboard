@@ -70,10 +70,11 @@ inline void spot_upper(char *out, size_t n, const char *s) {
   out[i] = '\0';
 }
 
-// "4th" in football and pro basketball is "Q4"; elsewhere it stays "4TH",
+// "4th" in football, lacrosse and pro basketball is "Q4"; elsewhere it stays "4TH",
 // and overtime stays "OT" or "2OT".
 inline void spot_period(char *out, size_t n, const GameSnapshot &g, const char *s) {
-  const bool quarters = g.sport == Sport::FOOTBALL || (g.sport == Sport::BASKETBALL && g.nba.regulation == 4);
+  const bool quarters = g.sport == Sport::FOOTBALL || is_lacrosse(g.sport) ||
+                        (g.sport == Sport::BASKETBALL && g.nba.regulation == 4);
   if (quarters && s[0] >= '1' && s[0] <= '4' && isalpha((unsigned char) s[1]) && s[1] != 'O')
     snprintf(out, n, "Q%c", s[0]);
   else
@@ -196,6 +197,9 @@ inline const char *spot_score_word(Sport sport, int points) {
       return points >= 6 ? "TOUCHDOWN" : points == 3 ? "FIELD GOAL" : points == 2 ? "2-POINT" : "";
     case Sport::HOCKEY:
     case Sport::SOCCER:
+#if SPORT_LACROSSE()
+    case Sport::LACROSSE:
+#endif
       return "GOAL";
     case Sport::BASEBALL:
       return points >= 4 ? "4 RUNS" : points == 3 ? "3 RUNS" : points == 2 ? "2 RUNS" : "RUN";

@@ -159,7 +159,7 @@ static void test_league() {
   CHECK_EQ((int) op.mask, (1 << 13) | (1 << 3));
   CHECK_EQ(std::string(remote_sport_key((uint8_t) Sport::VOLLEYBALL)), std::string("volleyball"));
   CHECK_EQ(std::string(remote_sport_key((uint8_t) Sport::GOLF)), std::string(""));
-  CHECK_EQ(std::string(remote_sport_key(7)), std::string(""));
+  CHECK_EQ(std::string(remote_sport_key(kSportCount)), std::string(""));
 }
 
 static void test_team() {

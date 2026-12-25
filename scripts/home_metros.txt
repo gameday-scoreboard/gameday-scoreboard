@@ -191,6 +191,19 @@ Liverpool | eflc:WXM wsl:EVE wsl:LIV
 London | eflc:CHA eflc:MIL eflc:QPR eflc:WAT eflc:WHU wsl:ARS wsl:CHA wsl:CHE wsl:CRY wsl:LCL wsl:TOT wsl:WHU
 Manchester | eflc:BLK eflc:BOL eflc:BUR eflc:PNE wsl:MAN wsl:MNC
 Nottingham | eflc:DER eflc:LCN
+
+# Box lacrosse. Rochester's fans have Buffalo's other teams too.
+Halifax | NS | CA | 44.65 | -63.58 | nll:HFX
+Saskatoon | SK | CA | 52.13 | -106.67 | nll:SAS
+Buffalo | nll:BUF nll:ROC
+Toronto | nll:TOR nll:OSH
+Atlanta | nll:GA
+Calgary | nll:CGY
+Denver | nll:COL
+Las Vegas | nll:LV
+San Diego | nll:SD
+Vancouver | nll:VAN
+
 # The Champions League's and the Europa League's clubs from other countries. One that plays in a league above
 # is in its metro already.
 Alkmaar | Netherlands | NL | 52.63 | 4.75 | uel:AZ

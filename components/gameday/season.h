@@ -185,6 +185,12 @@ inline std::string season_round(const std::string &headline, const std::string &
 inline std::string season_record(const SeasonRead &r, Sport sport, const std::string &record, bool college = false) {
   if (r.finals() == 0)
     return record;
+#if SPORT_LACROSSE()
+  // ESPN gives a lacrosse playoff game the regular season's type, so the
+  // count here holds it too and ESPN's own record doesn't.
+  if (is_lacrosse(sport) && !record.empty())
+    return record;
+#endif
   char buf[24];
 #if LEAGUE_PWHL()
   if (r.pwhl) {

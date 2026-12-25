@@ -55,13 +55,33 @@ enum class League : uint8_t {
   WCLAX = 35
 };
 
-enum class Sport : uint8_t { FOOTBALL = 0, BASEBALL = 1, BASKETBALL = 2, HOCKEY = 3, SOCCER = 4, VOLLEYBALL = 5, GOLF = 6 };
+enum class Sport : uint8_t {
+  FOOTBALL = 0,
+  BASEBALL = 1,
+  BASKETBALL = 2,
+  HOCKEY = 3,
+  SOCCER = 4,
+  VOLLEYBALL = 5,
+  GOLF = 6,
+  LACROSSE = 7
+};
+
+// Lacrosse is in a build that has one of its leagues.
+#define SPORT_LACROSSE() (LEAGUE_PLL() || LEAGUE_NLL() || LEAGUE_MCLAX() || LEAGUE_WCLAX())
 
 // The state document's and /gameday/set's word for each, in Sport order.
-constexpr int kSportCount = 7;
+constexpr int kSportCount = SPORT_LACROSSE() ? 8 : 7;
 constexpr const char *kSportKeys[kSportCount] = {"football", "baseball",   "basketball", "hockey",
-                                                 "soccer",   "volleyball", "golf"};
-static_assert((int) Sport::GOLF + 1 == kSportCount, "a key per Sport");
+                                                 "soccer",   "volleyball", "golf",
+#if SPORT_LACROSSE()
+                                                 "lacrosse"
+#endif
+};
+static_assert(kSportKeys[kSportCount - 1] != nullptr, "a key per Sport");
+
+// False at compile time in a build with no lacrosse league, so code behind it
+// takes no bytes there.
+constexpr bool is_lacrosse(Sport s) { return SPORT_LACROSSE() && s == Sport::LACROSSE; }
 
 // A sport row in Playing (playlists.h) is numbered 1 + its Sport; 0 is none.
 // "football" -> 1, and 0 for a word that names no sport.
@@ -174,6 +194,8 @@ inline constexpr LeagueInfo kLeagues[] = {
     LEAGUE_ROW(PGA, "pga", "golf/pga", "PGA", "golf", Sport::GOLF, false, true, 30)
     LEAGUE_ROW(LPGA, "lpga", "golf/lpga", "LPGA", "golf", Sport::GOLF, false, true, 30)
     LEAGUE_ROW(EUR, "eur", "golf/eur", "DPWT", "golf", Sport::GOLF, false, true, 30)
+    // Box lacrosse. A team's season schedule is ~155 KB.
+    LEAGUE_ROW(NLL, "nll", "lacrosse/nll", "NLL", "nll", Sport::LACROSSE, true, true, 30)
 };
 
 #undef LEAGUE_ROW
