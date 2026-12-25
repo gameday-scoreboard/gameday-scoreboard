@@ -1,0 +1,2 @@
+- try: Turn on Other games' scores, and turn off Score banner and Jump to the action. While two of your favorites play at once, the ticker keeps showing the day's other games with scores that move.
+- try: With those two still off, set Two games at once to Stick with the higher team and Games on screen to Two games. While two of your favorites play at once, both games stay up.
