@@ -89,6 +89,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 ### 🐛 Fixes
 
 - 📶 When your Wi-Fi is out for up to about a minute, as when a router restarts quickly, the panel rejoins without restarting itself. A longer outage still gets one restart, 90 seconds in, but never while your phone is connected to fix its Wi-Fi, or in the 3 minutes after you press the top button
+- 📱 A panel no longer restarts itself now and then as its Wi-Fi comes back while the Game Day app is connected over Bluetooth
 - 🖼️ Uploading a PNG while the panel loads a team logo or another PNG no longer leaves specks of the wrong color in it
 - 🕐 In Indianapolis, Louisville and some smaller US places, opening the device page now sets the panel to your timezone. It used to say your zone wasn't in the list and leave the panel on US Central, an hour off for most
 - ⛈️ When it's storming or raining, the weather says so: the temperature and sky now come from the weather station nearest your town instead of a forecast

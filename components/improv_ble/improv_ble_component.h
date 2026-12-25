@@ -114,6 +114,14 @@ class ImprovBLEComponent final : public Component,
   static uint16_t open_links();
   // Hang up on every phone connected to the BLE server.
   static void hang_up();
+  // Stop advertising before Bluetooth goes off, so no phone connects while
+  // Bluedroid shuts down: a link made then crashes it (gd_ble_off in
+  // gameday-common.yaml). Stays off until resume_advertising(), whatever
+  // Improv does meanwhile. True when the panel was advertising. Main loop only.
+  bool pause_advertising();
+  // Advertise again if Improv still wants to: Wi-Fi dropped again before
+  // Bluetooth was off, or this is the next outage. Main loop only.
+  void resume_advertising();
   // Called after a failed handover to hand the Wi-Fi component every saved
   // network again (components/saved_networks), not just the one put back.
   // It returns false when it left the live list alone (nothing saved), and
@@ -192,6 +200,7 @@ class ImprovBLEComponent final : public Component,
   bool setup_mode_{false};           // see set_setup_mode()
   bool authorizing_press_{false};    // see take_authorizing_press()
   bool handover_failed_{false};      // see handover_failed()
+  bool advertising_paused_{false};   // see pause_advertising()
   uint32_t failed_ms_{0};            // see failed_ms()
   std::string failed_ssid_;          // see failed_ssid()
   std::function<bool()> restore_networks_;  // see set_restore_networks()
