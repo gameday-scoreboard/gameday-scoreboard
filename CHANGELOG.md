@@ -55,6 +55,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 
 ### ✨ New
 
+- 🔏 A panel that hasn't been updated in years keeps showing scores, logos and the forecast when it can no longer verify where they come from, and the device page says so. It never installs an update from a server it can't verify
 - 🏠 More than one panel? The device page lists them all: tap the button beside the panel's name to see each one's live screen, open its page, copy its address or turn it on and off, or all of them at once
 - 🏈 **Games on screen** on the Display tab puts **Two games** or **Four games** on the panel together while more than one is on: your favorites first, then the closest ones. Pick a **Look**: **Hot seat**, one big game that changes with the action, **Color wall** or **Every field**. On 128x64, 256x64 and 128x128
 - 🤝 Two or more panels on the same Wi-Fi can **Team up**: the device page offers it once it finds the second one, and turns it on at all of them. They split the live games so no two show the same one, and a touchdown, home run, goal or win of a favorite runs from one to the next while a rival's panel goes gray
@@ -66,7 +67,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 🌤️ In the US, the Weather card's and Weather page's highs, lows and skies for each day, and the forecast for kickoff when ESPN has none, now come from the National Weather Service. Open-Meteo fills in if it doesn't answer, and still has every other country
 - 📈 At halftime and the final, football and basketball games take turns with a chart of the whole game's win chance, so a comeback is one picture. **Win chance** turns it off
 - 📐 **Panel size** on the device page offers **256x64** and **128x128** for a panel you built, with **Layout** (**One game, full screen** or **Game + other scores**), and **Serpentine** on 128x128 for a bottom panel mounted upside down
-- 🏁 **F1**, **Golf** and **UFC** come up on the Scoreboard by themselves while they're on: in **Favorite teams** for the driver, golfer or fighter you follow, and in **Live games** with their new chips beside the leagues. They take turns with a live game, each turn showing the race or the bout as it is now
+- 🏁 **F1**, **Golf** and **UFC** come up on the Scoreboard by themselves while they're on: in **Favorite teams** for the driver, golfer or fighter you follow, and in **Live games** with their new chips beside the leagues. They take turns with a live game, each turn showing the race or the bout as it is now, and **Game-day wake** turns the panel on for the ones you follow, with no team needed
 - 🛩️ **Flights**: a military plane, or a notable one like an A380 or a B-52, takes the page first with a **RARE PLANE** banner for 20 seconds. **Rare planes** and **Which planes** are under **Showing** on Home
 - 📺 The device page's board shows the panel's own screen, live, on every page other than the Scoreboard, and says when the panel's screen is off
 - 📍 A panel with no town finds it by itself and asks **Is this your town?**, and **Weather**, **Flights**, **F1**, **Golf** and **UFC** are set up right under **Showing** on Home
@@ -118,7 +119,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 🎉 On a 128x128 screen a celebration fills the whole screen, with confetti top to bottom and bigger words, where it played in the top half and the card's bottom rows showed under the confetti
 - 📡 A panel still joined to Wi-Fi that carries nothing, like a mesh point that lost its link to the router, leaves the network and joins it again by itself after half an hour, where it could stay on **Can't reach ESPN** until it was unplugged
 - 🖼️ Adding a picture while the panel loses power or Wi-Fi now ends with a message instead of **Sending...** for good, and a file name with an emoji in it always goes through
-- 🔐 The panel now knows the newest certificates behind ESPN's scores and logos, the forecast and its own updates. Without them, any of these could one day stop, and once updates stop, no update can fix the rest
+- 🔐 The panel now knows the newest certificates behind ESPN's scores and logos, the forecast and its own updates. Without them, updates could one day stop, and no update can fix that
 - 🏁 **F1**: a lapped car no longer shows one lap too many just after the leader starts a new lap, so a **+2L** never sits above a **+1L**
 - 🥊 **UFC**: a round ESPN still calls over while it's being fought shows live with its clock running, where the board showed **END R2** for the whole round
 - ⏰ In **Favorite teams**, a game with no start time yet, like game two of a doubleheader, takes the panel within 15 minutes of its start, and a game moved to an earlier time is seen within the hour. Either could be missed for up to six hours

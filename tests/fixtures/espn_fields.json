@@ -83,6 +83,7 @@
    ],
    "competitors": [
     {
+     "aggregateScore": true,
      "curatedRank": {
       "current": true
      },
@@ -174,6 +175,9 @@
      "shortLinkText": true
     }
    ],
+   "leg": {
+    "value": true
+   },
    "neutralSite": true,
    "notes": [
     {
@@ -395,6 +399,9 @@
      ],
      "date": true,
      "id": true,
+     "leg": {
+      "value": true
+     },
      "neutralSite": true,
      "notes": [
       {

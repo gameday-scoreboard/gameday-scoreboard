@@ -207,3 +207,19 @@ If you want to try the update again, press **Install** on the device page. A lat
 **Why:** when a new version crashes as it starts, the panel goes back to the firmware it had. It remembers that version and doesn't install it on its own again, so it doesn't restart into the same bad update every night. See [Updates](/using/updates/).
 
 The device page says **The update to** the new version **didn't take and the panel went back to** the version it's running, with **Install tries it again** under it.
+
+## The device page says it couldn't verify a server
+
+The panel carries a list of the companies that vouch for websites' certificates, and uses it to check that a server is who it says it is. The list comes with the firmware, so a panel that hasn't been updated in years can have one that's out of date. Then the device page says **Couldn't verify where the scores, logos and forecast come from**, naming only the ones it couldn't verify.
+
+- **Scores, logos and the forecast** still show. The panel can't be sure they're real: someone on your network, or between you and the internet, could send it wrong ones. The panel sends no password or key with them. The forecast request does carry your town's place on the map, and looking up a town you type sends what you typed.
+- **Updates** are never installed from a server the panel can't verify. The page says **Couldn't verify the update server, so nothing was installed.**
+- **Flights and a [message list](/using/messages/)** at an `https://` address stop working when the panel can't verify the server, because they can carry a key or something private.
+
+What to do:
+
+1. Check the panel's network. A work, school or hotel network that inspects traffic causes the same notice. Try a phone hotspot or your home Wi-Fi.
+2. Tap **Check for updates** on the **Device** tab. If an update is out, install it: it brings the newer list.
+3. If the page says it couldn't verify the update server, the panel can't update itself. On a panel you built, [install the firmware over USB](/get-started/install-firmware/), which erases its settings. For a Game Day Scoreboard you bought, don't open the case: use **Report a problem** under **Help** on the **Device** tab, or [contact support](https://support.gameday-scoreboard.com/).
+
+The notice about scores, logos and the forecast goes away within a day of the last time the panel couldn't verify a server. The one about updates goes away when the panel next checks for an update and that problem is gone. A restart clears both.

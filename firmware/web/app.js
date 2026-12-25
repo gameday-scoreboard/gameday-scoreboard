@@ -72,6 +72,13 @@ const homeColleges = (state) => {
     mls: { prefix: "MLS", tab: "MLS", name: "MLS", path: "soccer/usa.1", logo: "soccer", byId: true, scan: "", months: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
     epl: { prefix: "EPL", tab: "EPL", name: "Premier League", path: "soccer/eng.1", logo: "soccer", byId: true, scan: "", months: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5] },
     nwsl: { prefix: "NWSL", tab: "NWSL", name: "NWSL", path: "soccer/usa.nwsl", logo: "soccer", byId: true, scan: "", months: [3, 4, 5, 6, 7, 8, 9, 10, 11] },
+    laliga: { prefix: "La Liga", tab: "La Liga", name: "La Liga", path: "soccer/esp.1", logo: "soccer", byId: true, scan: "", months: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5] },
+    bundesliga: { prefix: "Bundesliga", tab: "Bundesliga", name: "Bundesliga", path: "soccer/ger.1", logo: "soccer", byId: true, scan: "", months: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5] },
+    seriea: { prefix: "Serie A", tab: "Serie A", name: "Serie A", path: "soccer/ita.1", logo: "soccer", byId: true, scan: "", months: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5] },
+    ligue1: { prefix: "Ligue 1", tab: "Ligue 1", name: "Ligue 1", path: "soccer/fra.1", logo: "soccer", byId: true, scan: "", months: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5] },
+    ligamx: { prefix: "Liga MX", tab: "Liga MX", name: "Liga MX", path: "soccer/mex.1", logo: "soccer", byId: true, scan: "", months: [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12] },
+    eflc: { prefix: "Championship", tab: "Championship", name: "Championship", path: "soccer/eng.2", logo: "soccer", byId: true, scan: "", months: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5] },
+    wsl: { prefix: "WSL", tab: "WSL", name: "Women's Super League", path: "soccer/eng.w.1", logo: "soccer", byId: true, scan: "", months: [9, 10, 11, 12, 1, 2, 3, 4, 5] },
     nba: { prefix: "NBA", tab: "NBA", name: "NBA", path: "basketball/nba", logo: "nba", byId: false, scan: "", months: [10, 11, 12, 1, 2, 3, 4, 5, 6] },
     wnba: { prefix: "WNBA", tab: "WNBA", name: "WNBA", path: "basketball/wnba", logo: "wnba", byId: false, scan: "", months: [5, 6, 7, 8, 9, 10] },
     mcbb: { prefix: "NCAAM", tab: "NCAAM", name: "Men's college basketball", path: "basketball/mens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&", months: [11, 12, 1, 2, 3, 4] },
@@ -295,6 +302,11 @@ const homeColleges = (state) => {
 
     <div class="teambar guardbar" id="guard" role="status" hidden>
       <div class="cur"><div><div class="name" id="guardName"></div><div class="lg" id="guardText"></div></div></div>
+    </div>
+
+    <div class="teambar guardbar" id="trust" role="status" hidden>
+      <div class="cur"><div><div class="name" id="trustName"></div><div class="lg"><span id="trustText"></span>
+        <a href="https://docs.gameday-scoreboard.com/help/troubleshooting/#the-device-page-says-it-couldnt-verify-a-server" target="_blank" rel="noopener">What to do</a></div></div></div>
     </div>
 
     <div class="teambar nightbar" id="nightbar" role="status" hidden>
@@ -674,7 +686,7 @@ const homeColleges = (state) => {
       <div class="card" id="wakeCtls" hidden>
         <h2>Game-day wake</h2>
         <div class="cbody">
-            <div class="ctl"><label>Game-day wake<small>Turns the panel on before your team plays.</small></label><button class="sw" data-set="wake" aria-label="Game-day wake"></button></div>
+            <div class="ctl"><label>Game-day wake<small>Turns the panel on before your team plays, and for a race, golf round or bout you follow.</small></label><button class="sw" data-set="wake" aria-label="Game-day wake"></button></div>
             <div class="ctl" id="wakeLeadRow" hidden><label for="wakeLead">Turns on</label><select id="wakeLead">
               <option value="5">5 minutes before</option><option value="10">10 minutes before</option><option value="15">15 minutes before</option>
               <option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option>
@@ -4230,8 +4242,9 @@ const homeColleges = (state) => {
     // The rollback line and the important mark in the firmware box read this
     // document, which can land after the update entity does.
     if (((S.update_failed || "") !== fwFailed || !!S.update_important !== fwImportant ||
-        (S.update_check === "failed") !== fwUnreached || (S.version || "") !== fwStateVer) && ents[byName["Firmware"]])
+        (S.update_check === "failed") !== fwUnreached || unverified("updates") !== fwUnverified || (S.version || "") !== fwStateVer) && ents[byName["Firmware"]])
       renderUpdate(ents[byName["Firmware"]]);
+    renderTrust();
     $("#ticker").textContent = S.status || "";
     $("#play").textContent = game && game.lp ? "Last play: " + game.lp : "";
     renderMsg();
@@ -6478,6 +6491,21 @@ const homeColleges = (state) => {
       $("#guardText").textContent = "The panel is running hot. Keep it out of direct sun and give it some air behind it.";
     }
   };
+  // What the panel read in the last day from a server it couldn't verify, and
+  // "updates" when it refused the update server for that
+  // (components/gameday/cert_trust.h).
+  const unverified = (what) => !!S && (S.unverified || []).includes(what);
+  const renderTrust = () => {
+    const read = ["scores", "logos", "forecast"].filter(unverified);
+    const refused = unverified("updates");
+    $("#trust").hidden = !read.length && !refused;
+    if (!read.length && !refused) return;
+    const list = read.length > 2 ? "scores, logos and forecast" : read.join(" and ");
+    $("#trustName").textContent = read.length ? "Couldn't verify where the " + list + (read.join() === "forecast" ? " comes from" : " come from")
+      : "Couldn't verify the update server";
+    $("#trustText").textContent = (read.length ? "They still show, but the panel can't be sure they're real. " : "")
+      + (refused ? "It won't install an update from a server it can't verify." : "");
+  };
   // The history across the full width (a day at most), newest at the right,
   // gaps where the panel was off Wi-Fi (a red tick along the bottom). -95 to
   // -35 dBm bottom to top.
@@ -6670,12 +6698,22 @@ const homeColleges = (state) => {
   // check went comes from the state: update_check is "checking", then "failed"
   // or gone. The panel gives up on one after a minute (auto_update.h).
   const UNREACHED = "Could not reach the update server. Try again in a minute.";
+  const UNVERIFIED = "Couldn't verify the update server, so nothing was installed.";
+  const checkFailed = () => (unverified("updates") ? UNVERIFIED : UNREACHED);
   const updateCheck = async () => {
     const until = Date.now() + 70000;
     for (let wait = 4000; ; wait = 2000) {
       await new Promise((r) => setTimeout(r, wait));
       const how = await fetchIn("/gameday/state?_=" + Date.now(), { cache: "no-store" },
-        async (r) => (r.ok ? (await r.json()).update_check : "checking"));
+        async (r) => {
+          if (!r.ok) return "checking";
+          const j = await r.json();
+          if (S) {
+            S.unverified = D.unverified = j.unverified;
+            renderTrust();
+          }
+          return j.update_check;
+        });
       if (how !== "checking") return how;
       if (Date.now() > until) return "failed";
     }
@@ -6710,10 +6748,10 @@ const homeColleges = (state) => {
         // The firmware row shows the result; only shout when there is something to do
         // A panel ahead of the release (a beta, or a build of its own) is offered
         // the older version too; the firmware row says it's ahead.
-        if (how === "failed") toast(UNREACHED);
+        if (how === "failed") toast(checkFailed());
         else if (st.includes("AVAILABLE") && isNewer(j.value, j.current_version) !== false) toast("Update available: v" + j.value);
         else if (st.includes("INSTALLING")) { /* the install is running; nothing to say */ }
-        else if (!st.includes("NO UPDATE")) toast(UNREACHED);
+        else if (!st.includes("NO UPDATE")) toast(checkFailed());
       } else if (uid) {
         renderUpdate(ents[uid]);
         toast("Could not read the update status");
@@ -6793,6 +6831,7 @@ const homeColleges = (state) => {
   let installing = false;
   let checking = false;  // Check for updates was tapped here and has no result yet
   let fwUnreached = false;  // the box as last drawn knew the last check failed
+  let fwUnverified = false;  // and that it was the server it couldn't verify
   let fwFailed = "";     // S.update_failed as the firmware box last drew it
   let fwImportant = false;  // S.update_important as it last drew it
   let fwWaiting = false;    // the box offers Install: a newer release is out
@@ -6822,6 +6861,7 @@ const homeColleges = (state) => {
     fwFailed = (S && S.update_failed) || "";
     fwImportant = !!(S && S.update_important);
     fwUnreached = !!S && S.update_check === "failed";
+    fwUnverified = unverified("updates");
     if (checking && !installing) {
       $("#fwText").textContent = "Checking for updates";
       sub.textContent = "";
@@ -6868,9 +6908,9 @@ const homeColleges = (state) => {
         }
         waitForReboot(curVer, "Installing " + latest + ". This page reloads when the panel is back.");
       };
-    } else if (fwUnreached) {
+    } else if (fwUnreached || fwUnverified) {
       $("#fwText").textContent = "Firmware " + cur;
-      sub.textContent = UNREACHED;
+      sub.textContent = checkFailed();
     } else if (st.includes("NO UPDATE")) {
       $("#fwText").textContent = "You're up to date, " + cur;
       sub.textContent = "";
