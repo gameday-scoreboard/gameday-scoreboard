@@ -537,6 +537,24 @@ static void test_sky() {
   CHECK(december < 40 && blue(s.at(64, 0)) > 80, "7:30 PM is %d blue in December and %d in June", december, blue(s.at(64, 0)));
 }
 
+// The town's sunrise and sunset can come a moment after the look is up, or
+// change with the time zone. The sky follows them at once, not at the next
+// minute: at 7:09 AM, a sun up since 6:30 gives way to one due at 7:28.
+static void test_sun_arrives() {
+  for (const auto &z : kSizes) {
+    Screen s(z[0], z[1], 0), want(z[0], z[1], 0);
+    ClkNow t = when(hms(7, 9, 40));
+    clk_draw(s.f, s.k, (uint8_t) ClkLook::SKY, t);
+    t = when(hms(7, 9, 41));
+    t.sun(448, 1047);
+    clk_draw(s.f, s.k, (uint8_t) ClkLook::SKY, t);
+    clk_draw(want.f, want.k, (uint8_t) ClkLook::SKY, t);
+    int x = 0, y = 0;
+    CHECK(s.differs(want, x, y) == 0, "%dx%d: %d pixels are still the old sunrise's, first at %d,%d", z[0], z[1],
+          s.differs(want, x, y), x, y);
+  }
+}
+
 // A Nixie tube with no digit is plain glass: at 5:17 the first one is a single
 // color inside its edges, with no unlit digit in it.
 static void test_nixie_empty() {
@@ -737,6 +755,7 @@ int main() {
   test_bulbs_edge();
   test_sky();
   test_sun();
+  test_sun_arrives();
   test_nixie_empty();
   test_nixie_hour();
   test_digits();

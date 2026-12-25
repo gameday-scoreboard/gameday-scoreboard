@@ -310,6 +310,7 @@ struct ClkKeep {
   ClkDigits digits{}, small{};
   uint16_t *back{nullptr};  // the parts that don't move, the screen's size
   int back_key{-1};  // what `back` was drawn for
+  int sunrise{-1}, sunset{-1};  // the sky's, when it was drawn
   uint32_t lut[256]{};  // a color for each distance (the nixie's light)
 };
 

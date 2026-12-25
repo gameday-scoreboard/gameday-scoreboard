@@ -160,9 +160,12 @@ inline uint32_t clk_sky(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
   const int key = t.day() * 1440 + t.hour * 60 + t.minute;
   if (k.fresh)
     clk_digits_make(k.digits, l.dw - 1, l.dh, l.r + 1.6f, l.r + 1.6f);
-  if (!k.fresh && k.back_key == key)
+  // The forecast can land, or the time zone change, partway through a minute
+  if (!k.fresh && k.back_key == key && k.sunrise == t.sunrise && k.sunset == t.sunset)
     return clk_next(false, t);
   k.back_key = key;
+  k.sunrise = t.sunrise;
+  k.sunset = t.sunset;
   clk_sky_back(f, l, t);
   clk_sky_park(f, l, t);
   const int h = t.hour12(), n = h >= 10 ? 4 : 3;
