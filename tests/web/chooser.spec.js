@@ -793,7 +793,7 @@ test("the chooser says when this device couldn't reach ESPN, and asks again at t
 });
 
 test("the chooser names the leagues ESPN gave no games for, on their own tabs and on a reopen too", async ({ page, request }) => {
-  await reset(request, { favs: [DAL, {}, {}, {}], live: ["nfl", "nba", "nhl"] });
+  await reset(request, { favs: [DAL, {}, {}, {}], live: ["nfl", "nba", "nhl"], live_auto: false });
   await liveNow(page);
   let reads = 0;
   for (const lg of ["basketball/nba", "hockey/nhl"]) {
