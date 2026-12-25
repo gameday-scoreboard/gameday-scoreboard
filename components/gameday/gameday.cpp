@@ -3327,10 +3327,10 @@ void GamedayComponent::loop() {
     return;
 #endif
   // The finals rotation turns its cards on its own clock, fetch or no fetch.
-  // Under a sport's page or the games' they wait, where nobody would see them
+  // Under a sport's page, the games' or Keep score they wait, where nobody would see them
   // turn, and the card that was up has its full time after.
   if (this->recap_on_ && !this->demo_playing_() && !this->standby_ && this->showing_ != ::espn::Showing::PICKED) {
-    if (this->sport_page_() == ::espn::SportUp::NONE)
+    if (this->sport_page_() == ::espn::SportUp::NONE && !this->keep_up())
       this->recap_tick_();
     else if (this->recap_step_ms_ != 0)
       this->recap_step_ms_ = millis() == 0 ? 1 : millis();
@@ -11727,7 +11727,7 @@ bool GamedayComponent::card_between_(uint32_t now, bool message) const {
 bool GamedayComponent::board_between_(uint32_t now, bool message) const {
   // Nobody sees a card on a dark screen or under another page.
   const ::espn::CardTurns turns =
-      ::espn::card_turns(this->showing_, this->sport_page_(), this->fx_has_screen_());
+      ::espn::card_turns(this->showing_, this->sport_page_(), this->fx_has_screen_(), this->keep_up());
   if (this->standby_ || turns == ::espn::CardTurns::NONE || (turns == ::espn::CardTurns::MESSAGE && !message))
     return false;
   const bool trouble = ::espn::msg_trouble(this->misses_, this->captive_,
@@ -11742,10 +11742,11 @@ void GamedayComponent::msg_tick_() {
     return;
   this->msg_tick_ms_ = now;
   const bool on = this->card_on(::espn::Card::MESSAGE) && this->card_ok_(::espn::Card::MESSAGE);
-  // A sport came up over a card that keeps the effect between games down.
+  // A sport or Keep score came up over a card that keeps the effect between games down.
   // Hiding the card would bring the effect back, and that the card again, so
-  // it stays, on the same entries, and has its full time after the sport.
-  if (on && this->msg_holds_() && this->fx_has_screen_() && this->sport_page_() != ::espn::SportUp::NONE) {
+  // it stays, on the same entries, and has its full time after.
+  if (on && this->msg_holds_() && this->fx_has_screen_() &&
+      (this->sport_page_() != ::espn::SportUp::NONE || this->keep_up())) {
     this->msg_since_ms_ = now;
     return;
   }

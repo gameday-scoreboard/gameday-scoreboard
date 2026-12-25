@@ -35,6 +35,6 @@ After the College Football Playoff title game and the Super Bowl, the winner's [
 
 Your own countdown, the weather and your message keep their turns while the clock or an effect is up, so the two mix. Pictures, news and the other cards wait while an effect is up.
 
-Your message, pictures, news and the other cards that take the screen never use up a turn you can't see. While Flights, Weather or the Smart board is up, or a [golf round](/using/golf/#the-golf-page), [race](/using/f1/), [bout](/using/ufc/) or [two or four games](/using/games-on-screen/) have the screen, they wait, and carry on where they stopped once the board is back. A picture you just added still comes up next.
+Your message, pictures, news and the other cards that take the screen never use up a turn you can't see. While Flights, Weather or the Smart board is up, or a [golf round](/using/golf/#the-golf-page), [race](/using/f1/), [bout](/using/ufc/) or [two or four games](/using/games-on-screen/) have the screen, or you're [keeping score](/using/keep-score/), they wait, and carry on where they stopped once the board is back. A picture you just added still comes up next.
 
 You can also pick any of these pages yourself at any time, under **Showing** on the Home tab.
