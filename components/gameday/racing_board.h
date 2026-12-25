@@ -611,7 +611,9 @@ inline void board_turn_at(bool live, F1State state, uint32_t up_ms, uint32_t &in
 }
 
 // How long the page's turns have run. They start again when a race comes, goes
-// green or ends, so its winner is always the first thing after it. With the
+// green or ends, so its winner is always the first thing after it. They start
+// again when the scoreboard has it over too (f1_over): it is read apart from
+// the race and can be a minute behind, and the points wait for it. With the
 // page down they wait: a turn less than half seen starts again when the page
 // is back, and any other is followed by the next, so a page up for half a
 // minute at a time still gets through all of them.
@@ -622,6 +624,7 @@ struct BoardClock {
   RacingId comp{0};
   F1State state{F1State::PRE};
   bool live{false};
+  bool over{false};  // f1_over, since the turns last started
 
   // The board is picked to go up: a new run, unless it is still in one.
   void pick() {
@@ -630,12 +633,14 @@ struct BoardClock {
   }
 
   // At each frame: how long the turns have run.
-  uint32_t tick(uint32_t now_ms, bool is_live, const F1Race &r) {
+  uint32_t tick(uint32_t now_ms, bool is_live, bool is_over, const F1Race &r) {
     const RacingId c = is_live ? r.comp : 0;
     const F1State s = is_live ? r.state : F1State::PRE;
     const uint32_t gone = this->drawn_ms != 0 ? now_ms - this->drawn_ms : 0;
-    if (is_live != this->live || c != this->comp || s != this->state) {
+    const bool now_over = is_live && is_over;
+    if (is_live != this->live || c != this->comp || s != this->state || (now_over && !this->over)) {
       this->ms = this->run_ms = 0;
+      this->over = now_over;
     } else if (gone <= 1000) {  // a frame is drawn every 200 ms or sooner
       this->ms += gone;
       this->run_ms += gone;
@@ -648,7 +653,7 @@ struct BoardClock {
     this->comp = c;
     this->state = s;
     this->drawn_ms = now_ms != 0 ? now_ms : 1;
-    if (s == F1State::POST && this->run_ms >= kBoardRunMs)
+    if (this->over && this->run_ms >= kBoardRunMs)
       this->shown = c;
     return this->ms;
   }

@@ -240,9 +240,10 @@ static void test_boards() {
 #if RACING_BOARDS()
 // Two races under way from the start, `first` ending `end` in and the other an
 // hour later, a frame at a time as the panel goes: a round is read only with
-// the page up, a minute after the last and `read_ms` in the reading. With
+// the page up, a minute after the last and `read_ms` in the reading. The
+// scoreboard, read apart from it, has a race over `late` after it is. With
 // game, a live game of the owner's takes turns with them, Switch every sw_s.
-static void test_result_shown(int first, uint32_t end, uint32_t read_ms, bool game, int sw_s) {
+static void test_result_shown(int first, uint32_t end, uint32_t read_ms, uint32_t late, bool game, int sw_s) {
   // The second is whichever series comes next: a build has only as many as are on
   constexpr SportUp kUp[2] = {SportUp::NASCAR, (SportUp) ((int) SportUp::NASCAR + 1)};
   constexpr uint32_t kFrame = 100, kHour = 3600000;
@@ -252,12 +253,14 @@ static void test_result_shown(int first, uint32_t end, uint32_t read_ms, bool ga
   r[0] = r[1] = {};
   BoardClock clock[2];
   SportTurn turn;
-  uint32_t asked[2] = {}, got[2] = {}, raced[2] = {}, result[2] = {}, early = 0;
+  uint32_t asked[2] = {}, got[2] = {}, raced[2] = {}, result[2] = {}, full[2] = {}, early = 0;
   int was = -1;
   for (uint32_t t = kFrame; t < end + 2 * kHour; t += kFrame) {
-    if (t == end)
+    const F1State really[2] = {t >= end + (first == 0 ? 0 : kHour) ? F1State::POST : F1State::IN,
+                               t >= end + (first == 1 ? 0 : kHour) ? F1State::POST : F1State::IN};
+    if (t == end + late)
       w[first].s[0].state = F1State::POST;
-    if (t == end + kHour)
+    if (t == end + kHour + late)
       w[1 - first].s[0].state = F1State::POST;
     const auto at = [&turn, &kUp] { return turn.up == kUp[0] ? 0 : turn.up == kUp[1] ? 1 : -1; };
     if (t % 500 == 0) {
@@ -281,25 +284,28 @@ static void test_result_shown(int first, uint32_t end, uint32_t read_ms, bool ga
       if (asked[i] != 0 && t - asked[i] == read_ms) {
         got[i] = t;
         r[i].comp = 1;
-        r[i].state = w[i].s[0].state;
+        r[i].state = really[i];
       }
     if (up >= 0) {
       // Up again: at once, unless it was up a moment ago
       if (asked[up] == 0 || t - asked[up] >= 60000 || (up != was && t - got[up] >= 120000))
         asked[up] = t;
-      clock[up].tick(t, got[up] != 0, r[up]);
+      const bool over = f1_over(w[up], 0, r[up], got[up]);
+      clock[up].tick(t, got[up] != 0, over, r[up]);
+      full[up] += over && t < end + kHour ? kFrame : 0;
       (r[up].state == F1State::POST ? result : raced)[up] += t < end + kHour ? kFrame : 0;
       if (t < end)
         early = std::max(early, raced[0] > raced[1] ? raced[0] - raced[1] : raced[1] - raced[0]);
     }
     was = up;
-    // The result has gone by, all of it, soon after the race
-    if (t == end + 10 * 60000)
-      CHECK(result[first] >= kBoardRunMs);
+    // The result has gone by, all of it and the points with it, soon after the race
+    if (t == end + late + 10 * 60000)
+      CHECK(full[first] >= kBoardRunMs);
   }
   // Until then the two had the page alike, and the result had it once
   CHECK(early <= 2 * kBoardRunMs);
-  CHECK(result[first] >= kBoardRunMs && result[first] <= kBoardRunMs + 1000);
+  CHECK(full[first] >= kBoardRunMs && full[first] <= kBoardRunMs + 1000);
+  CHECK(result[first] <= (late > 0 ? 2 : 1) * kBoardRunMs + 1000);
   CHECK(result[1 - first] == 0 && raced[1 - first] > raced[first]);
   CHECK(clock[first].shown == 1 && clock[1 - first].shown == 1);  // and later the other's
 }
@@ -1061,11 +1067,12 @@ int main() {
 #if RACING_BOARDS()
   for (int first : {0, 1})
     for (uint32_t end = 1200000; end < 1320000; end += 7100)
-      for (uint32_t read_ms : {100u, 4000u, 12000u}) {
-        test_result_shown(first, end, read_ms, false, 60);
-        for (int sw_s : {10, 30, 45, 60, 120})
-          test_result_shown(first, end, read_ms, true, sw_s);
-      }
+      for (uint32_t read_ms : {100u, 4000u, 12000u})
+        for (uint32_t late : {0u, 30000u, 50000u}) {
+          test_result_shown(first, end, read_ms, late, false, 60);
+          for (int sw_s : {10, 30, 45, 60, 120})
+            test_result_shown(first, end, read_ms, late, true, sw_s);
+        }
 #endif
   test_step();
   test_win_keeps_board();
