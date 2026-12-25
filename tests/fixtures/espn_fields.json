@@ -388,6 +388,7 @@
         "conferenceId": true,
         "displayName": true,
         "id": true,
+        "location": true,
         "logo": true,
         "shortDisplayName": true
        },
@@ -636,7 +637,8 @@
         "homeAway": true,
         "id": true,
         "team": {
-         "abbreviation": true
+         "abbreviation": true,
+         "location": true
         }
        }
       ],

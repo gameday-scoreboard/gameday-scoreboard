@@ -215,6 +215,9 @@ inline void fill_team_filter(JsonDocument &f) {
   c["id"] = true;
   c["homeAway"] = true;
   c["team"]["abbreviation"] = true;
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  c["team"]["location"] = true;
+#endif
 }
 
 inline void fill_team_game_filter(JsonDocument &f) {
@@ -290,6 +293,11 @@ inline std::string venue_place(const std::string &city, const std::string &state
 // College baseball and softball (sport_baseball.cpp).
 void college_diamond(JsonObjectConst ev, GameSnapshot &s);
 std::string school_letters(std::string name);
+// A side ESPN sends with no letters takes them from its name.
+inline void fill_letters(std::string &abbr, JsonObjectConst team) {
+  if (abbr.empty())
+    abbr = school_letters(str_or_empty(team["location"]));
+}
 #endif
 
 inline bool snapshot_from_event(JsonObjectConst ev, uint32_t our_team_id, GameSnapshot &out) {
@@ -339,8 +347,7 @@ inline bool snapshot_from_event(JsonObjectConst ev, uint32_t our_team_id, GameSn
     bool home = str_or_empty(c["homeAway"]) == "home";
     std::string abbr = str_or_empty(c["team"]["abbreviation"]);
 #if LEAGUE_CBASE() || LEAGUE_CSOFT()
-    if (abbr.empty())
-      abbr = school_letters(str_or_empty(c["team"]["location"]));
+    fill_letters(abbr, c["team"]);
 #endif
     int score = score_value(c["score"]);
     std::string record = str_or_empty(c["records"][0]["summary"]);
@@ -604,6 +611,9 @@ template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
         continue;
       s.opp_id = (uint32_t) atol(id.c_str());
       s.opp_abbr = detail::str_or_empty(c["team"]["abbreviation"]);
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+      detail::fill_letters(s.opp_abbr, c["team"]);
+#endif
     }
   }
   s.valid = true;
@@ -635,6 +645,10 @@ template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, St
   c["team"]["color"] = true;
   c["score"] = true;
   c["curatedRank"]["current"] = true;
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  if (league == (uint8_t) League::CBASE || league == (uint8_t) League::CSOFT)
+    c["team"]["location"] = true;
+#endif
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                               DeserializationOption::NestingLimit(20));
@@ -674,7 +688,10 @@ template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, St
       if (r >= 1 && r < g.rank)
         g.rank = (uint8_t) r;
       const bool home = detail::str_or_empty(t["homeAway"]) == "home";
-      const std::string abbr = detail::str_or_empty(t["team"]["abbreviation"]);
+      std::string abbr = detail::str_or_empty(t["team"]["abbreviation"]);
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+      detail::fill_letters(abbr, t["team"]);
+#endif
       const uint32_t rgb = strip_rgb(detail::str_or_empty(t["team"]["color"]).c_str());
       const uint32_t id = (uint32_t) atol(detail::str_or_empty(t["id"]).c_str());
       const int16_t pts = (int16_t) detail::score_value(t["score"]);

@@ -184,6 +184,15 @@ static void test_next_game() {
   CHECK_EQ(s.kickoff_epoch, parse_iso8601_z("2027-02-20T01:00Z"));
   CHECK(parse_team_str(slurp("team_csoft_tex.json"), s));
   CHECK_EQ(s.event_id, std::string("401948397"));
+  // An opponent sent with no letters has them before its game is read.
+  std::string small = slurp("team_cbase_tex.json");
+  const std::string clem = R"({"abbreviation":"CLEM"})";
+  const size_t at = small.find(clem);
+  CHECK(at != std::string::npos);
+  if (at != std::string::npos)
+    small.replace(at, clem.size(), R"({"location":"Kentucky State"})");
+  CHECK(parse_team_str(small, s));
+  CHECK_EQ(s.opp_abbr, std::string("KENS"));
 
   GameSnapshot p = event("event_cbase_pre.json", kECU);
   CHECK(p.state == GameState::PRE && p.mlb.college);
@@ -390,6 +399,15 @@ static void test_days() {
   if (!finals.empty()) {
     CHECK_EQ(finals[0].away_abbr, std::string("KENS"));
     CHECK_EQ(finals[0].home_abbr, std::string("EKU"));
+  }
+  // And on the ticker's other games, which leave out a side with none.
+  StripList strip;
+  CHECK(parse_strip_day(day, (uint8_t) League::CBASE, strip));
+  CHECK_EQ((int) strip.size(), 1);
+  if (!strip.empty()) {
+    CHECK_EQ(std::string(strip[0].away), std::string("KENS"));
+    CHECK_EQ(std::string(strip[0].home), std::string("EKU"));
+    CHECK_EQ((int) strip[0].home_score, 12);
   }
 
   // The Women's College World Series on 5/28/26.
