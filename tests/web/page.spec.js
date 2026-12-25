@@ -1343,9 +1343,11 @@ test("the Remote card sets each button: a favorite, a sport, a playlist, all, Li
   // Grouped by sport, every league: each league's live games, the sport
   // row with two favorites in it, the favorites, then another team of each
   // league; the pages under Showing last.
-  await expect(b1.locator("optgroup")).toHaveCount(8);
+  // Lacrosse is there only in a build with one of its leagues.
+  const lacrosse = (await gameLeagues(request)).some((l) => l.sport === "lacrosse") ? ["Lacrosse"] : [];
+  await expect(b1.locator("optgroup")).toHaveCount(8 + lacrosse.length);
   expect(await b1.locator("optgroup").evaluateAll((gs) => gs.map((g) => g.label))).toEqual(
-    ["Your playlists", "Football", "Basketball", "Baseball", "Hockey", "Soccer", "Volleyball", "Showing"]);
+    ["Your playlists", "Football", "Basketball", "Baseball", "Hockey", "Soccer", "Volleyball", ...lacrosse, "Showing"]);
   await expect(b1.locator("optgroup[label=Football] option")).toHaveText(["All NFL live games", "All college football live games",
     "My football teams", "Dallas Cowboys", "Texas Longhorns", "Another NFL team...", "Another college football team..."]);
   // One basketball favorite: no row of its own.
@@ -2359,10 +2361,12 @@ test("Live games bar says when nothing is live and the panel shows your first fa
   await reset(request, { mode: 5, favs: [{}, {}, {}, {}], recap: true, game: { s: "POST", l: "mlb" } });
   await page.reload();
   await expect(name).toHaveText("Nothing live right now. Showing recent finals.");
-  // No favorites and no leagues picked: every league, as a new panel reads.
+  // No favorites and no leagues picked: the leagues a new panel reads, which can be fewer than the build has.
   await expect(page.locator("#liveLg")).toHaveText(await noTeamText(request));
   await expect(page.locator("#liveChips")).toBeHidden();
-  await expect(page.locator("#liveMore .chip.on")).toHaveCount((await gameLeagues(request)).length);
+  const read = (await deviceState(request)).live;
+  await expect(page.locator("#liveMore .chip.on")).toHaveCount(read.length);
+  expect((await page.locator("#liveMore .chip.on").evaluateAll((cs) => cs.map((c) => c.dataset.lg))).sort()).toEqual([...read].sort());
   // The first tap there picks that one league, not the other eleven.
   await tapLive(page, "nba");
   await expectSet(request, { live: "nba" });
@@ -8178,10 +8182,12 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
   await expect(wizTitle(page)).toHaveText("What you watch");
   await expect(page.locator("#wizStep")).toHaveText("Make it yours · 2 of 7");
   await page.getByRole("radio", { name: "College" }).click();
-  await expectSet(request, { live: "ncaa,mcbb,wcbb,wcvb,mchk" });
+  const college = (await gameLeagues(request)).filter((l) => l.college).map((l) => l.key);
+  expect(college.slice(0, 5)).toEqual(["ncaa", "mcbb", "wcbb", "wcvb", "mchk"]);
+  await expectSet(request, { live: college.join(",") });
   await page.locator(".wizlg .xbtn", { hasText: "Volleyball" }).click();
   await page.locator('.wizlg .chip[data-lg="wcvb"]').click();
-  await expectSet(request, { live: "ncaa,mcbb,wcbb,mchk" });
+  await expectSet(request, { live: college.filter((k) => k !== "wcvb").join(",") });
   await expect(page.locator('.wizlg .chip[data-lg="wcvb"]')).toHaveAttribute("aria-pressed", "false");
 
   // Where's home, skipped: nothing sent.
