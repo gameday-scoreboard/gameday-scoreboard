@@ -2664,6 +2664,51 @@ static void test_fav_failed_reads() {
   CHECK_EQ(fav_failed_reads(16, false, false, 12), 64);  // the board's game answers: 4 for each team
 }
 
+// Back in Favorite teams with a game that was live when it was last read:
+// what happened since is celebrated and sent only while it is news.
+static void test_fav_old_news() {
+  const uint32_t min = 60000, day = 24 * 60 * min;
+  GameSnapshot last = live(7, 3), won = live(21, 3, GameState::POST);
+  CHECK_EQ(decide_splash(last, won, true).text, std::string("DAL WINS!"));  // what the old read would set off
+  CHECK(!fav_old_news(last, 5000, 5000 + 10000));         // the board's own poll
+  CHECK(!fav_old_news(last, 5000, 5000 + 20 * min));      // won during a 20-minute outage
+  CHECK(!fav_old_news(last, 5000, 5000 + 31 * min));      // the other game had its turn: Switch every at 30 minutes
+  CHECK(!fav_old_news(last, 5000, 5000 + 60 * min));
+  CHECK(fav_old_news(last, 5000, 5000 + 60 * min + 1));
+  CHECK(fav_old_news(last, 5000, 5000 + 17 * 60 * min));  // Live games since last night
+  CHECK(fav_old_news(last, 5000, 5000 + 16 * day));
+  // millis() wrapping (49.7 days) between the two reads.
+  CHECK(!fav_old_news(last, 0xFFFFFFFFu - 5000, 5000));
+  CHECK(fav_old_news(last, 0xFFFFFFFFu - 5000, 61 * min));
+  // A favorite added during a game has no read before this one.
+  CHECK(!fav_old_news(GameSnapshot{}, 0, 3 * day));
+  // Last read before the start, as a game with no time yet is for up to six
+  // hours: its start goes out. A final already read has nothing left to tell.
+  CHECK(!fav_old_news(live(0, 0, GameState::PRE), 5000, 5000 + 6 * 60 * min));
+  CHECK(!fav_old_news(won, 5000, 5000 + day));
+
+  // Home Assistant: that game's final from last night never fires, and the
+  // other favorite's next score still does.
+  GameSnapshot other = live(0, 0);
+  other.event_id = "other";
+  HaTracker t;
+  CHECK(t.update(last, false).empty());
+  CHECK(t.update(other, false).empty());
+  t.forget(last.event_id);
+  t.forget("never seen");
+  CHECK(t.update(won, false).empty());
+  other.team_score = 3;
+  CHECK_EQ(sf(t.update(other, false)).size(), (size_t) 1);
+  // Still on when the board is back: the next things that happen are news.
+  HaTracker back;
+  CHECK(back.update(last, false).empty());
+  back.forget(last.event_id);
+  CHECK(back.update(live(14, 3), false).empty());  // still on: the touchdown while away is old
+  auto e = sf(back.update(won, false));
+  CHECK_EQ(e.size(), (size_t) 2);  // the last touchdown and the final
+  CHECK(e.back().kind == HaKind::FINAL);
+}
+
 // How often a favorite's game that hasn't started is looked at, so a start
 // that is set, moved up or missing is seen.
 static void test_fav_look_every() {
@@ -14944,6 +14989,7 @@ int main() {
   test_favorites();
   test_rival_favorites();
   test_fav_read_due();
+  test_fav_old_news();
   test_fav_look_every();
   test_fav_failed_reads();
   test_fav_action();

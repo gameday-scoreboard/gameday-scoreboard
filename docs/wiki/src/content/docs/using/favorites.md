@@ -13,6 +13,8 @@ On the device page's Teams tab, tap **Add a favorite** under **Favorites**. The 
 
 Back under **Favorites**, each row has buttons to move the team up or down and to remove it. The Game Day app edits the same list.
 
+Two people can change favorites, playlists and the leagues of Live games on the device page at once. Each tap reads the panel's list first and changes only the one thing you tapped, so it doesn't undo what someone else just did. Only two taps at the same moment can still cross, and then the later one wins. If the page can't read the list, it says so and saves nothing.
+
 The order is the priority. Higher teams win when two games clash (unless you choose **Alternate**, below), and the first four are buttons 1 to 4 on a WiZmote remote. While a remote is paired, the page marks those four with their button number, like **remote button 1**.
 
 Then tap **Favorite teams** under the board to switch the panel to it. The list is kept when you switch to another mode and back.
@@ -46,6 +48,8 @@ A favorite's game takes the panel, or locks on, from a set time before kickoff u
 With **Stick with the higher team**, a start held up by weather doesn't keep the panel on a countdown: 15 minutes past the set time, another favorite's game that's on takes over until the delayed one starts. If ESPN posts a new start time, the delayed game takes the panel back its **Take over** minutes before that.
 
 The time for **Alternate** is the same setting as **Switch every** in Live games, so changing one changes the other.
+
+A game that ended while the panel was in Live games, or on a playlist without that team, isn't celebrated when Favorite teams comes back more than an hour later. The board shows its final for the **After the final** time, with no win screen. A win during a short internet outage still is, but not one from an outage of over an hour.
 
 **When two favorites play each other.** They share one spot. The higher one in your list is on the left for the whole game, unless you pick the other with its remote button or play a playlist that has only the other. A score or a win by either one gets the full celebration, once, with **Opponent scores too** on or off. The left one's says "TOUCHDOWN!" and the other's has its name, like "PHI TOUCHDOWN".
 
