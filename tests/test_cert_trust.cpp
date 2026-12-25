@@ -141,6 +141,32 @@ int main() {
   }
   CHECK(source_here() == Source::NONE);
 
+  // The clock's refusal is the last read's: it stands while the next one runs,
+  // and goes when that one fails for another reason, as in an outage
+  CHECK(!clock_refusal.last_read());
+  {
+    ClockRead read;
+    CHECK(source_here() == Source::CLOCK);
+    CHECK(clock_refusal.refused() && clock_refusal.last_read());
+  }
+  CHECK(source_here() == Source::NONE && clock_refusal.last_read());
+  {
+    ClockRead read;
+    CHECK(clock_refusal.last_read());
+    CHECK(!clock_refusal.refused());  // not news
+  }
+  CHECK(clock_refusal.last_read());
+  {
+    ClockRead read;
+    CHECK(clock_refusal.last_read());
+  }
+  CHECK(!clock_refusal.last_read());
+  {
+    ClockRead read;
+    CHECK(clock_refusal.refused());
+  }
+  CHECK(clock_refusal.last_read());
+
   // It counts for a day
   CHECK(!unverified_lately(0, 5));
   CHECK(unverified_lately(5, 5));
@@ -178,8 +204,8 @@ int main() {
   CHECK(count_in(PANEL, "UnverifiedOk unverified_ok(j.need_wx == 5 ? ::espn::Source::NONE : ::espn::Source::FORECAST);") == 1);
   CHECK(count_in(LOGO_READS, "UnverifiedOk ") == 1);
   // The clock read names itself, and only it does
-  CHECK(count_in(PANEL, "ReadFor read_for(::espn::Source::CLOCK);\n    auto container = this->http_->get(HTTP_CLOCK_URL") == 1);
-  CHECK(count_in(PANEL, "Source::CLOCK") == 1);
+  CHECK(count_in(PANEL, "ClockRead clock_read;\n    auto container = this->http_->get(HTTP_CLOCK_URL") == 1);
+  CHECK(count_in(PANEL, "ClockRead ") == 1 && count_in(PANEL, "Source::CLOCK") == 0);
   // A tapped check and a Follow beta switch forget how the last look for an
   // update went. The panel's own two don't: in an outage they learn nothing
   // about the server, and the notice stays up.

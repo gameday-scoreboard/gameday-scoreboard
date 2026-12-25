@@ -9,6 +9,7 @@
 // cert_trust.cpp hooks this into the TLS check; the rules are here so the
 // host test drives them (tests/test_cert_trust.cpp).
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -86,7 +87,7 @@ static constexpr uint32_t kUnverifiedForS = 24 * 3600;
 inline bool unverified_lately(uint32_t at, uint32_t now) { return at != 0 && now - at < kUnverifiedForS; }
 
 // What the panel couldn't verify, as the state has it: what it read in the
-// last day, "clock" when it has no time because that read was refused, and
+// last day, "clock" when it has no time and its last read of it was refused, and
 // "updates" when its last look for one was refused.
 struct Unverified {
   bool scores, logos, forecast, clock, updates;
@@ -138,6 +139,33 @@ class ReadFor {
 class UnverifiedOk : public ReadFor {
  public:
   using ReadFor::ReadFor;
+};
+
+// Whether the last clock read was refused. Once one fails for any other reason,
+// as in an outage, the certificate is no longer why there is no time. The fetch
+// task writes it, any task may ask.
+class ClockRefusal {
+ public:
+  void read_starts() { this->this_read_ = false; }
+  // True when the read before this one wasn't refused.
+  bool refused() {
+    this->this_read_ = true;
+    return !this->last_read_.exchange(true);
+  }
+  void read_ends() { this->last_read_ = this->this_read_; }
+  bool last_read() const { return this->last_read_; }
+
+ private:
+  bool this_read_{false};  // the fetch task's own
+  std::atomic<bool> last_read_{false};
+};
+inline ClockRefusal clock_refusal;
+
+// Around the clock read.
+class ClockRead : public ReadFor {
+ public:
+  ClockRead() : ReadFor(Source::CLOCK) { clock_refusal.read_starts(); }
+  ~ClockRead() { clock_refusal.read_ends(); }
 };
 
 #ifdef USE_ESP32

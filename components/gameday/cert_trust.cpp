@@ -39,7 +39,6 @@ thread_local espn::CertCheck t_check;
 // Seconds since the start of each source's last unverified read, 0 for none.
 std::atomic<uint32_t> s_unverified_at[espn::kSources];
 std::atomic<bool> s_update_refused{false};
-std::atomic<bool> s_clock_refused{false};
 
 uint32_t now_s() { return (uint32_t) (esp_timer_get_time() / 1000000) + 1; }
 
@@ -56,7 +55,7 @@ static int verify(void *buf, mbedtls_x509_crt *crt, int depth, uint32_t *flags) 
   const int ret = t_check.step(esp_crt_verify_callback(buf, crt, depth, flags), depth, flags, source);
   if (t_check.refused() && on_update_task())
     s_update_refused = true;
-  if (t_check.refused() && source == espn::Source::CLOCK && !s_clock_refused.exchange(true))
+  if (t_check.refused() && source == espn::Source::CLOCK && espn::clock_refusal.refused())
     ESP_LOGW(TAG, "Couldn't verify ESPN's server, so the clock isn't set from it");
   if (depth == 0 && t_check.unverified()) {
     const uint32_t now = now_s();
@@ -88,7 +87,7 @@ Unverified unverified_now(bool clock_set) {
     return unverified_lately(at, now_s());
   };
   return {lately(Source::SCORES), lately(Source::LOGOS), lately(Source::FORECAST),
-          s_clock_refused.load() && !clock_set, s_update_refused.load()};
+          clock_refusal.last_read() && !clock_set, s_update_refused.load()};
 }
 void forget_update_refusal() { s_update_refused = false; }
 

@@ -1,2 +1,2 @@
-- bench: On a build whose certificate list knows no real server, with time servers blocked, the device page says "Couldn't verify where the time comes from", and the notice goes once time servers answer.
+- bench: On a build whose certificate list knows no real server, with time servers blocked, the device page says "Couldn't verify where the time comes from", and the notice goes once time servers answer. With the internet out as well it goes too, and comes back with the internet.
 - bench: On the same build, the update server notice stays up through the panel's own check while the internet is out.
