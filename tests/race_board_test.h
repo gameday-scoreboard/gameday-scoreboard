@@ -107,11 +107,12 @@ static void test_clock() {
   r.state = F1State::IN;
   BoardClock c;
   uint32_t now = 500000, ms = 1;
+  bool over = false;
   auto run = [&](uint32_t for_ms) {
     for (uint32_t t = 0; t < for_ms; t += 100)
-      ms = c.tick(now += 100, true, r);
+      ms = c.tick(now += 100, true, over, r);
   };
-  CHECK_EQ(c.tick(now, true, r), 0u);
+  CHECK_EQ(c.tick(now, true, false, r), 0u);
   run(3000);
   CHECK_EQ(ms, 3000u);
 
@@ -125,7 +126,7 @@ static void test_clock() {
       uint32_t held = 0;
       for (uint32_t t = 0; t < up; t += 100) {
         uint32_t into;
-        const ShowScene s = show_scene(c.tick(now += 100, true, r), into);
+        const ShowScene s = show_scene(c.tick(now += 100, true, false, r), into);
         held = t != 0 && s == was ? held + 100 : 100;
         was = s;
         seen[(int) s] += 100;
@@ -139,33 +140,44 @@ static void test_clock() {
   // The finish, seen or not while the page was away: the winner first
   run(20000);
   r.state = F1State::POST;
-  CHECK_EQ(c.tick(now += 100, true, r), 0u);
+  CHECK_EQ(c.tick(now += 100, true, false, r), 0u);
   run(12000);
   CHECK(board_view(true, r.state, true, true, ms) == BoardView::ORDER);
   r.state = F1State::IN;
-  c.tick(now += 100, true, r);
+  c.tick(now += 100, true, false, r);
   run(20000);
   now += 600000;
   r.state = F1State::POST;
-  CHECK_EQ(c.tick(now, true, r), 0u);
+  CHECK_EQ(c.tick(now, true, false, r), 0u);
+  // The winner again once the scoreboard has the race over, and the result
+  // counts as shown only after a run from there
+  run(50000);
+  CHECK_EQ(c.shown, (RacingId) 0);
+  CHECK_EQ(c.tick(now += 100, true, true, r), 0u);
+  over = true;
+  run(44000);
+  CHECK_EQ(c.shown, (RacingId) 0);
+  run(2000);
+  CHECK_EQ(c.shown, (RacingId) 7);
   // After it each of the four turns comes round, half a minute at a time
   int n[4] = {};
   for (int visit = 0; visit < 4; visit++) {
     now += 30000;
     for (uint32_t t = 0; t < 30100; t += 100)
-      n[(int) board_view(true, r.state, true, true, c.tick(now += 100, true, r))]++;
+      n[(int) board_view(true, r.state, true, true, c.tick(now += 100, true, true, r))]++;
   }
   CHECK(n[0] >= 200 && n[1] >= 200 && n[2] >= 200 && n[3] >= 200);
   // The next race, a message in its place, and millis() starting over
   run(12000);
+  over = false;
   r.comp = 8;
-  CHECK_EQ(c.tick(now += 100, true, r), 0u);
+  CHECK_EQ(c.tick(now += 100, true, false, r), 0u);
   run(12000);
-  CHECK_EQ(c.tick(now += 100, false, r), 0u);
-  CHECK_EQ(c.tick(now += 100, true, r), 0u);
+  CHECK_EQ(c.tick(now += 100, false, false, r), 0u);
+  CHECK_EQ(c.tick(now += 100, true, false, r), 0u);
   BoardClock w;
-  w.tick(0xFFFFFF80u, true, r);
-  CHECK_EQ(w.tick(0x00000020u, true, r), 160u);
+  w.tick(0xFFFFFF80u, true, false, r);
+  CHECK_EQ(w.tick(0x00000020u, true, false, r), 160u);
 
   // On the grid the camera gets to the last car it goes to, before the order
   r.state = F1State::PRE;
