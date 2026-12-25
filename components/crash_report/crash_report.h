@@ -125,6 +125,7 @@ class CrashReport : public Component {
   // it, so a report being copied never holds up the main loop, and counts
   // the line it skips in ring_dropped_.
   log_ring::LogRing ring_;
+  log_ring::Repeats ring_repeats_;  // under ring_mutex_ too
   std::mutex ring_mutex_;
   std::atomic<uint32_t> ring_dropped_{0};
 };

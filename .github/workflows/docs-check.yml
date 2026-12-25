@@ -39,6 +39,12 @@ name: Docs updated
 #
 # scripts/promote.py writes the line into the release prep PR.
 #
+# Beta test: a change to the firmware or the components says what to test on
+# the beta, in a file of its own under beta-tests/ (the format is in
+# beta-tests/README.md), or why the beta can't show it:
+#
+#   No beta test: <why, in a few words>
+#
 # The rules are in scripts/pr_check.py. Run it before opening the PR and
 # these pass: python3 scripts/pr_check.py --body-file <the description>
 
@@ -54,6 +60,7 @@ jobs:
   docs:
     name: Docs updated with the firmware
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       # HEAD is the PR's merge, and the commit before it the base it merges into.
       - uses: actions/checkout@v7
@@ -70,6 +77,7 @@ jobs:
   changelog:
     name: Changelog ready to release
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       # The whole history, for the release tags: a tagged section can't change.
       - uses: actions/checkout@v7
@@ -83,6 +91,7 @@ jobs:
   not-tested:
     name: Says what wasn't tested
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -92,3 +101,17 @@ jobs:
           BODY: ${{ github.event.pull_request.body }}
           OPENED: ${{ github.event.pull_request.created_at }}
         run: python3 scripts/pr_check.py not-tested --base HEAD^1 --base-name dev
+
+  beta-test:
+    name: Says what to test on beta
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Check for a beta-tests file
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+          OPENED: ${{ github.event.pull_request.created_at }}
+        run: python3 scripts/pr_check.py beta-test --base HEAD^1 --base-name dev
