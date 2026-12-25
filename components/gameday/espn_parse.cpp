@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 #include "espn_parse.h"
+#include "champ_card.h"
 #include "flights.h"
 #include "flights_iss.h"
 #include "game_leaders.h"
 #include "golf_course.h"
 #include "racing.h"
+#include "racing_board.h"
 #include "ufc.h"
 #include "ufc_result.h"
 #include "ufc_week.h"
@@ -349,6 +351,56 @@ bool parse_golf_courses_from(ByteSource &in, uint32_t &host_id, uint8_t &courses
   cut.score = cut.made ? t.cut.score : 0;
   return true;
 }
+bool parse_champ_road(ByteSource &in, Champ &c) {
+  JsonDocument filter(detail::json_allocator());
+  JsonObject ev = filter["events"].add<JsonObject>();
+  ev["date"] = true;
+  JsonObject comp = ev["competitions"].add<JsonObject>();
+  comp["status"]["type"]["completed"] = true;
+  comp["notes"].add<JsonObject>()["headline"] = true;
+  JsonObject side = comp["competitors"].add<JsonObject>();
+  side["winner"] = true;
+  side["score"]["value"] = true;
+  side["team"]["id"] = true;
+  side["team"]["abbreviation"] = true;
+  JsonDocument doc(detail::json_allocator());
+  if (deserializeJson(doc, in, DeserializationOption::Filter(filter), DeserializationOption::NestingLimit(40)) ||
+      !doc["events"].is<JsonArrayConst>())
+    return false;
+  if (c.n == 0)
+    return false;
+  c.game[0] = c.title();  // a second read starts over from the title game
+  c.n = 1;
+  c.road = false;
+  uint8_t number = 0;
+  for (JsonObjectConst e : doc["events"].as<JsonArrayConst>()) {
+    JsonObjectConst game = e["competitions"][0];
+    ChampGame g;
+    g.at = parse_iso8601_z(e["date"].as<const char *>());
+    // Under two months from the first round to the title in both leagues
+    if (!(game["status"]["type"]["completed"] | false) || g.at >= c.kickoff || g.at < c.kickoff - 60 * 86400)
+      continue;
+    bool won = false;
+    for (JsonObjectConst s : game["competitors"].as<JsonArrayConst>()) {
+      const uint32_t id = (uint32_t) atol(s["team"]["id"] | "0");
+      const int16_t score = (int16_t) (s["score"]["value"] | 0.0f);
+      if (id == c.id) {
+        won = s["winner"] | false;
+        g.us = score;
+      } else {
+        g.opp_id = id;
+        g.them = score;
+        champ_copy(g.opp, sizeof(g.opp), s["team"]["abbreviation"] | "");
+      }
+    }
+    if (!won || g.opp_id == 0)
+      continue;
+    champ_round(detail::str_or_empty(game["notes"][0]["headline"]), ++number, g.round);
+    champ_add(c, g);
+  }
+  c.road = c.n > 1;
+  return true;
+}
 bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead &out) {
   struct StringSource : ByteSource {
     const std::string &s;
@@ -386,6 +438,14 @@ bool parse_f1_weekend_from(ByteSource &input, int64_t now, F1Weekend &out, const
 bool parse_f1_order_from(ByteSource &input, F1Order &out) { return parse_f1_order(input, out); }
 bool parse_f1_status_from(ByteSource &input, F1Status &out) { return parse_f1_status(input, out); }
 bool parse_f1_stat_from(ByteSource &input, F1Stat &out) { return parse_f1_stat(input, out); }
+#if LEAGUE_NASCAR()
+bool parse_board_races_from(ByteSource &input, int64_t now, F1Weekend &out, const RacingSeries &series) {
+  return parse_board_races(input, now, out, series);
+}
+bool parse_board_points_from(ByteSource &input, uint32_t follow, BoardPoints &out) {
+  return parse_board_points(input, follow, out);
+}
+#endif
 bool parse_ufc_card_from(ByteSource &input, UfcCard &out) { return parse_ufc_card(input, out); }
 bool parse_ufc_bout_from(ByteSource &input, uint32_t bout, UfcBoutInfo &out) { return parse_ufc_bout(input, bout, out); }
 bool parse_ufc_result_from(ByteSource &input, uint32_t bout, UfcResult &out) { return parse_ufc_result(input, bout, out); }
@@ -591,8 +651,14 @@ void add_leaders(std::string &out, const GameSnapshot &s, const TickerOptions &o
 }
 
 void add_last_play(std::string &out, std::string play) {
-  if (play.size() > 160)
-    play = play.substr(0, 157) + "...";
+  if (play.size() > 160) {
+    // Back to the start of a letter: an accented one is two bytes or more.
+    size_t cut = 157;
+    while (cut > 0 && ((unsigned char) play[cut] & 0xC0) == 0x80)
+      cut--;
+    play.resize(cut);
+    play += "...";
+  }
   add_part(out, play);
 }
 
