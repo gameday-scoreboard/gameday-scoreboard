@@ -333,6 +333,8 @@ def learn():
         # The tests also read the device page, the fonts and a script beside tests/.
         for part in ("components", "firmware", "scripts", "tests"):
             shutil.copytree(REPO / part, root / part, ignore=shutil.ignore_patterns("build", "__pycache__"))
+        # Every league on: a field only a switched-off league reads stays listed.
+        subprocess.run([sys.executable, str(root / "scripts" / "switch_leagues.py"), "all"], check=True)
         header = root / "tests" / "ArduinoJson.h"
         header.write_text(patch_arduinojson(header.read_text()))
         patch_sites(root)

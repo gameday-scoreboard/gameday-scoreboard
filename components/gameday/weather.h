@@ -103,6 +103,7 @@ struct WxForecast {
   WxDay next[2];    // tomorrow and the day after
   WxDay later;      // the day after those, for the move past midnight (wx_roll_day)
   bool has_later{false};
+  int16_t elev_m{kWxNoFact};  // the ground's height above sea level there, for Flights; kWxNoFact when left out
   int32_t day0{0};  // today's date in the reply, as days since 1970-01-01; 0 when it had none
   // The Weather page's: the hours from hour0 on (local hours since
   // 1970-01-01, wx_local_minutes / 60), one an entry, and each day's sunrise
@@ -204,6 +205,7 @@ inline void fill_where_filter(JsonDocument &f) {
 
 inline void fill_forecast_filter(JsonDocument &f) {
   f["utc_offset_seconds"] = true;
+  f["elevation"] = true;
   JsonObject c = f["current"].to<JsonObject>();
   c["temperature_2m"] = true;
   c["weather_code"] = true;
@@ -315,7 +317,7 @@ inline uint8_t weekday_of(const char *date) {
 }
 
 inline const char *weekday_text(uint8_t wday) {
-  static const char *kDays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+  static const char *const kDays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
   return kDays[wday % 7];
 }
 
@@ -391,6 +393,10 @@ template<typename TInput> bool parse_where(TInput &input, WxPlace &out) {
   return true;
 }
 
+// Whether a height in meters is a place on land: the Dead Sea's shore is at
+// -430, the highest town at 5,100. NaN isn't.
+inline bool wx_elev_ok(float m) { return m >= -500.0f && m <= 9000.0f; }
+
 // Parses the forecast. False when it lacks the reading now or three days.
 // offset, when given, puts the hours and suns on the panel's own clock
 // (wx_panel_minutes), so they stay right across a daylight saving change.
@@ -426,6 +432,9 @@ template<typename TInput> bool parse_forecast(TInput &input, WxForecast &out, Wx
     f.humidity = (int16_t) (hum.as<float>() + 0.5f);
   if (wind.is<float>() && wind.as<float>() >= 0.0f && wind.as<float>() < 500.0f)
     f.wind10 = (int16_t) (wind.as<float>() * 10.0f + 0.5f);
+  JsonVariantConst elev = doc["elevation"];
+  if (elev.is<float>() && wx_elev_ok(elev.as<float>()))
+    f.elev_m = (int16_t) lroundf(elev.as<float>());
   JsonObjectConst daily = doc["daily"];
   JsonArrayConst hi = daily["temperature_2m_max"], lo = daily["temperature_2m_min"], code = daily["weather_code"],
                  time = daily["time"];
@@ -525,21 +534,13 @@ inline bool wx_roll_day(WxForecast &f, int32_t today) {
   return true;
 }
 
-// What the firmware's parsers read from: the HTTP reply, straight from the
-// socket (gameday.cpp). They are compiled once for it, in espn_parse.cpp:
+// The firmware's entry points, reading the HTTP reply straight from the
+// socket (byte_source.h). They are compiled once, in espn_parse.cpp:
 // instantiated in gameday.cpp, their literal pools landed out of reach of
 // their code and the link failed.
-class WxSource {
- public:
-  virtual int read() = 0;
-  virtual size_t readBytes(char *dst, size_t n) = 0;
-
- protected:
-  ~WxSource() = default;
-};
-bool parse_geocode_from(WxSource &input, WxPlace &out);
-bool parse_where_from(WxSource &input, WxPlace &out);
-bool parse_forecast_from(WxSource &input, WxForecast &out, WxUtcOffset offset = nullptr);
+bool parse_geocode_from(ByteSource &input, WxPlace &out);
+bool parse_where_from(ByteSource &input, WxPlace &out);
+bool parse_forecast_from(ByteSource &input, WxForecast &out, WxUtcOffset offset = nullptr);
 
 // ---- The kickoff forecast ------------------------------------------------------
 
@@ -751,7 +752,7 @@ template<typename TInput> bool parse_hour(TInput &input, WxHour &out) {
   out = w;
   return true;
 }
-bool parse_hour_from(WxSource &input, WxHour &out);
+bool parse_hour_from(ByteSource &input, WxHour &out);
 
 // Whether the next game gets a forecast of the panel's own: before the start
 // with a real kickoff time, in a sport played outside (football, baseball,
@@ -918,7 +919,7 @@ inline WxLook wx_look_now(uint8_t pick, uint8_t turn) {
 
 // Places that read Fahrenheit: the US and its territories, and a few others.
 inline bool wx_country_f(const std::string &cc) {
-  static const char *kF[] = {"US", "PR", "GU", "VI", "AS", "MP", "UM", "LR", "BS", "BZ", "KY", "PW", "FM", "MH"};
+  static const char *const kF[] = {"US", "PR", "GU", "VI", "AS", "MP", "UM", "LR", "BS", "BZ", "KY", "PW", "FM", "MH"};
   for (const char *c : kF)
     if (cc == c)
       return true;
@@ -930,8 +931,8 @@ inline bool wx_country_f(const std::string &cc) {
 inline bool wx_tz_f(const char *iana) {
   if (iana == nullptr)
     return true;
-  static const char *kF[] = {"America/New_York", "America/Chicago",   "America/Denver",  "America/Phoenix",
-                             "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu"};
+  static const char *const kF[] = {"America/New_York", "America/Chicago",   "America/Denver",  "America/Phoenix",
+                                   "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu"};
   for (const char *z : kF)
     if (strcmp(iana, z) == 0)
       return true;

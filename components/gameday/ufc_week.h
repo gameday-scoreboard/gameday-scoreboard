@@ -87,7 +87,7 @@ template<typename TInput> bool parse_ufc_tape(TInput &input, uint32_t fighter, U
   return true;
 }
 
-bool parse_ufc_tape_from(WxSource &input, uint32_t fighter, UfcTape &out);
+bool parse_ufc_tape_from(ByteSource &input, uint32_t fighter, UfcTape &out);
 
 // ---- When ------------------------------------------------------------------
 

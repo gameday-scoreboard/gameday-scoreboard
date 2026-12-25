@@ -502,8 +502,8 @@ template<typename TInput> bool parse_ufc_bout(TInput &input, uint32_t bout, UfcB
 }
 
 // The parsers over a read's stream, in espn_parse.cpp
-bool parse_ufc_card_from(WxSource &input, UfcCard &out);
-bool parse_ufc_bout_from(WxSource &input, uint32_t bout, UfcBoutInfo &out);
+bool parse_ufc_card_from(ByteSource &input, UfcCard &out);
+bool parse_ufc_bout_from(ByteSource &input, uint32_t bout, UfcBoutInfo &out);
 
 // ---- Which bout, and when to read ------------------------------------------
 

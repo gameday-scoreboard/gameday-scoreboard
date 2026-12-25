@@ -26,7 +26,7 @@
 "iss": {"latitude":true,"longitude":true,"altitude":true,"visibility":true,"solar_lat":true,"solar_lon":true,"timestamp":true},
 "geocode": {"results":[{"name":true,"admin1":true,"country":true,"country_code":true,"latitude":true,"longitude":true}]},
 "where": {"cityName":true,"regionName":true,"countryName":true,"countryCode":true,"latitude":true,"longitude":true},
-"forecast": {"utc_offset_seconds":true,"current":{"temperature_2m":true,"weather_code":true,"is_day":true,"apparent_temperature":true,"relative_humidity_2m":true,"wind_speed_10m":true},"daily":{"time":true,"weather_code":true,"temperature_2m_max":true,"temperature_2m_min":true,"sunrise":true,"sunset":true},"hourly":{"time":true,"temperature_2m":true,"weather_code":true,"precipitation_probability":true,"is_day":true}},
+"forecast": {"utc_offset_seconds":true,"elevation":true,"current":{"temperature_2m":true,"weather_code":true,"is_day":true,"apparent_temperature":true,"relative_humidity_2m":true,"wind_speed_10m":true},"daily":{"time":true,"weather_code":true,"temperature_2m_max":true,"temperature_2m_min":true,"sunrise":true,"sunset":true},"hourly":{"time":true,"temperature_2m":true,"weather_code":true,"precipitation_probability":true,"is_day":true}},
 "stations": {"icaoId":true,"obsTime":true,"lat":true,"lon":true,"temp":true,"wxString":true,"cover":true,"clouds":[{"cover":true}]},
 "hour": {"hourly":{"temperature_2m":true,"weather_code":true,"is_day":true}},
 "nws grid": {"properties":{"gridId":true,"gridX":true,"gridY":true}},

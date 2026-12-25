@@ -126,7 +126,7 @@ template<typename TInput> bool parse_ufc_result(TInput &input, uint32_t bout, Uf
 }
 
 // The parser over a read's stream, and the document's address, in espn_parse.cpp
-bool parse_ufc_result_from(WxSource &input, uint32_t bout, UfcResult &out);
+bool parse_ufc_result_from(ByteSource &input, uint32_t bout, UfcResult &out);
 void ufc_result_url(char *out, size_t n, uint32_t event, uint32_t bout);
 
 // The bout whose result the read gets after the card: the board's (`pick`,
@@ -168,9 +168,12 @@ constexpr uint32_t kUfcFlashStepMs = 500;
 constexpr uint32_t kUfcResultMs = 8000;  // the winner and how, with no judges' cards to follow
 constexpr uint32_t kUfcCardsMs = 6000;   // each of the two screens when there are
 
-// The last splash played, kept to see ESPN change the result after it
+// The last splash, kept to see ESPN change the result after it. The bout is
+// read during a team's turn too, with the UFC page down, so a splash waits for
+// the first frame the page draws and plays from there.
 struct UfcSplash {
   uint32_t bout{0};
+  bool waiting{false};   // not drawn yet: start_ms isn't set
   uint32_t start_ms{0};
   uint32_t cards_ms{0};  // when the judges' cards go up, from start_ms; 0 for not in yet
   uint32_t winner{0};    // the winner's athlete id, 0 for none
@@ -214,6 +217,35 @@ inline void ufc_splash_cards(UfcSplash &s, const UfcBout &b, uint32_t ms) {
 
 inline uint32_t ufc_splash_ms(const UfcSplash &s) {
   return s.cards_ms != 0 ? s.cards_ms + kUfcCardsMs : kUfcFlashMs + kUfcResultMs;
+}
+
+// How far into the splash it is, 0 while it waits for the page
+inline uint32_t ufc_splash_at(const UfcSplash &s, uint32_t now_ms) { return s.waiting ? 0 : now_ms - s.start_ms; }
+
+// The page draws a frame of the splash's bout: one that waited starts now
+inline void ufc_splash_seen(UfcSplash &s, uint32_t now_ms) {
+  if (!s.waiting)
+    return;
+  s.waiting = false;
+  s.start_ms = now_ms;
+}
+
+// The bout's splash is still to play, or playing
+inline bool ufc_splash_on(const UfcSplash &s, uint32_t bout, uint32_t now_ms) {
+  return bout != 0 && s.bout == bout && (s.waiting || now_ms - s.start_ms < ufc_splash_ms(s));
+}
+
+// A splash waits this long at most after its bout ended: longer than a team's
+// turn at the longest Switch every, 30 minutes.
+constexpr uint32_t kUfcSplashWaitMs = 35 * 60 * 1000;
+
+// Whether `held`, a bout that ended at held_ms, is still held on the board:
+// ufc_hold_ms, or until its splash has played when the page was down for it.
+inline bool ufc_still_held(const UfcCard &c, uint32_t held, uint32_t held_ms, const UfcSplash &s, uint32_t now_ms) {
+  if (held == 0)
+    return false;
+  const uint32_t ms = now_ms - held_ms;
+  return ms < ufc_hold_ms(c, held) || (ms < kUfcSplashWaitMs && ufc_splash_on(s, held, now_ms));
 }
 
 // A record with one more win: "17-2" is "18-2"
