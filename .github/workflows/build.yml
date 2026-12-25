@@ -115,7 +115,7 @@ jobs:
           set -euo pipefail
           LABELS=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '[.labels[].name] | join("|")')
           export LABELS
-          python3 scripts/pr_check.py branch-name promotion private-notes esphome-final showing \
+          python3 scripts/pr_check.py branch-name promotion private-notes esphome-final showing memory \
             --base HEAD^1 --base-name="$BASE_REF" --head-name="$HEAD_REF"
       - name: No private notes
         if: github.event_name != 'pull_request'
@@ -539,6 +539,8 @@ jobs:
       actions: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2  # beta_notes.py compares with the beta before
       - uses: actions/download-artifact@v8
         with:
           name: firmware-moonhub75
@@ -559,6 +561,11 @@ jobs:
           done
           ls -R stage
           bash scripts/check_site_firmware.sh --follow-beta stage "$BETA"
+          # What's new and what to try, for the pop-up on the device page and in the apps.
+          python3 scripts/beta_notes.py "$BETA" --out stage/beta-notes.json
+          for v in moonhub75 waveshare; do
+            [ ! -f stage/beta-notes.json ] || cp stage/beta-notes.json "stage/firmware/$v-beta/"
+          done
           mkdir -p release
           for v in moonhub75 waveshare; do
             (cd stage/firmware && zip -r "../../release/firmware-$v-beta.zip" "$v-beta")
@@ -632,6 +639,7 @@ jobs:
           bash scripts/check_site_firmware.sh --selftest
           python3 scripts/site_seo.py --selftest
           python3 scripts/beta_version.py --selftest
+          python3 scripts/beta_notes.py --selftest
           python3 scripts/newest_release.py --selftest
           python3 scripts/discord_post.py --selftest
           bash scripts/add_beta_channel.sh --selftest
@@ -642,8 +650,10 @@ jobs:
           python3 scripts/not_tested_check.py --selftest
           python3 scripts/docs_coverage.py --selftest
           python3 scripts/pr_check.py --selftest
+          python3 scripts/beta_tests.py --selftest
           python3 scripts/restore_sync_lint.py --selftest
           python3 scripts/saved_size_lint.py --selftest
+          python3 scripts/memory_lint.py --selftest
           python3 scripts/sdkconfig_check.py --selftest
           python3 scripts/device_page_check.py --selftest
           python3 scripts/trusted_roots_check.py --selftest
@@ -655,11 +665,14 @@ jobs:
           python3 scripts/osm_golf_course.py --selftest
           python3 scripts/espn_fixture_trim.py --selftest
           python3 scripts/build_f1_circuits.py --selftest
+          python3 scripts/build_nascar_tracks.py --selftest
           python3 scripts/version_folders.py --selftest
       - name: Golf hole shapes header matches its data
         run: python3 scripts/build_golf_holes.py --check
       - name: F1 circuit outlines header matches its data
         run: python3 scripts/build_f1_circuits.py --check
+      - name: NASCAR track outlines header matches its data
+        run: python3 scripts/build_nascar_tracks.py --check
       - name: Restored YAML values reach flash at once
         run: python3 scripts/restore_sync_lint.py .
       - name: Saved structs have their size asserted
@@ -690,6 +703,19 @@ jobs:
             tests/build/leak-*
             tests/build/oom-*
           if-no-files-found: ignore
+
+  sanitized-tests:
+    # The same tests under the address, undefined behavior and leak
+    # sanitizers, which stop on a read of freed memory or past the end of a
+    # list. Beside Parser tests, so a pull request doesn't wait longer.
+    name: Parser tests, memory checked
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: make -j"$(nproc)" --output-sync=line -C tests sanitize
 
   web-tests:
     # The device page (firmware/web/bundle.js) in Chromium against

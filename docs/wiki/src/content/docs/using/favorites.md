@@ -13,6 +13,8 @@ On the device page's Teams tab, tap **Add a favorite** under **Favorites**. The 
 
 Back under **Favorites**, each row has buttons to move the team up or down and to remove it. The Game Day app edits the same list.
 
+Two people can change favorites, playlists and the leagues of Live games on the device page at once. Each tap reads the panel's list first and changes only the one thing you tapped, so it doesn't undo what someone else just did. Only two taps at the same moment can still cross, and then the later one wins. If the page can't read the list, it says so and saves nothing.
+
 The order is the priority. Higher teams win when two games clash (unless you choose **Alternate**, below), and the first four are buttons 1 to 4 on a WiZmote remote. While a remote is paired, the page marks those four with their button number, like **remote button 1**.
 
 Then tap **Favorite teams** under the board to switch the panel to it. The list is kept when you switch to another mode and back.
@@ -39,13 +41,15 @@ A favorite's game takes the panel, or locks on, from a set time before kickoff u
 
 | Setting | What it does | Starts at |
 | --- | --- | --- |
-| **Take over** | How many minutes before kickoff the game takes the panel, 5 to 120. A game with no kickoff time yet locks on once it starts. | 15 minutes |
+| **Take over** | How many minutes before kickoff the game takes the panel, 5 to 120. On the day of a game with no kickoff time yet, the panel looks every 15 minutes, so that game takes over within 15 minutes of its start. | 15 minutes |
 | **After the final** | How long the final stays up before the cards come back, 30 seconds to 60 minutes. | 30 seconds |
 | **Two games at once** | **Stick with the higher team** shows the favorite higher in your list. **Alternate** switches between the games every **Switch every**, from 5 seconds to 30 minutes. | Alternate on a new panel |
 
 With **Stick with the higher team**, a start held up by weather doesn't keep the panel on a countdown: 15 minutes past the set time, another favorite's game that's on takes over until the delayed one starts. If ESPN posts a new start time, the delayed game takes the panel back its **Take over** minutes before that.
 
 The time for **Alternate** is the same setting as **Switch every** in Live games, so changing one changes the other.
+
+A game that ended while the panel was in Live games, or on a playlist without that team, isn't celebrated when Favorite teams comes back more than an hour later. The board shows its final for the **After the final** time, with no win screen. A win during a short internet outage still is, but not one from an outage of over an hour.
 
 **When two favorites play each other.** They share one spot. The higher one in your list is on the left for the whole game, unless you pick the other with its remote button or play a playlist that has only the other. A score or a win by either one gets the full celebration, once, with **Opponent scores too** on or off. The left one's says "TOUCHDOWN!" and the other's has its name, like "PHI TOUCHDOWN".
 
@@ -62,8 +66,8 @@ The checks behind Jump to the action and Score banner no longer affect the game 
 
 A playlist is a group of your favorites with a name, like your football teams or your basketball teams. It can hold whole sports too, like all NFL games. Favorite teams can play one playlist instead of every favorite.
 
-- **Playlists** on the device page's Teams tab makes them. **New playlist** adds one; tap the teams to put in it, and type over its name to rename it. A team can be in more than one playlist. Each row moves up or down, or comes out. Moving a favorite up or down under **Favorites** keeps it in its playlists, and removing one takes it out of them. If a playlist you tap was deleted or renamed from another phone or computer in the meantime, nothing changes and the page says so, like **Kids isn't on the panel anymore**.
-- Up to 16 playlists. A name is up to 16 characters, fewer with accented letters.
+- **Playlists** on the device page's Teams tab makes them. **New playlist** adds one; tap the teams to put in it, and type over its name to rename it. A team can be in more than one playlist. Each row moves up or down, or comes out. Moving a favorite up or down under **Favorites** keeps it in its playlists, and removing one takes it out of them.
+- Up to 16 playlists. A name is up to 16 characters, fewer with accented letters. Emoji are left out, and a name of emoji alone isn't saved.
 - **Playing**, under the mode cards on the device page's Home tab, picks the playlist. **All favorites** plays every favorite, as before. Picking a playlist switches the panel to Favorite teams.
 
 ### Sports in a playlist
@@ -73,18 +77,14 @@ Under each playlist's teams, **Sports** shows the leagues in it: tap one to take
 A playlist with a sport in it plays like Live games over its sports:
 
 - The panel shows the live games in those leagues, with your **Live games** settings for switching between them and picking the best game. Your own Live games leagues stay as they are.
-- The playlist's teams take over while their game is on, even a team whose sport isn't in the playlist. A playlist of NFL, the Cowboys and the Mavericks shows NFL games, and the Mavericks game while it's on, but no other NBA game. This works whether **Take over** is on or off, and only the playlist's teams take over.
+- The playlist's teams take over while their game is on, even a team whose sport isn't in the playlist. A playlist of NFL, the Cowboys and the Mavericks shows NFL games, and the Mavericks game while it's on, but no other NBA game. This works whether **Favorites take over** is on or off, and only the playlist's teams take over.
 - With nothing live, it shows what Live games shows then: the playlist's first team's next game, or recent finals in its sports when it has no teams.
 - **Only this list's games** and **Only today's games** don't apply to live games, so they're hidden for a playlist with a sport in it.
 - The bar on the Home tab says what it plays, like **Playing your Sunday playlist: live NFL games, and its teams while they play**.
 
 Its schedule, color, icon and remote button work as with any playlist, and a settings backup carries its sports. A playlist of teams only plays exactly as before.
 
-The Game Day app on iPhone shows a playlist's sports under its teams and lets you change them.
-
-:::note[Coming in the next app update]
-The Android app shows a playlist's sports and lets you change them too.
-:::
+The Game Day app shows a playlist's sports under its teams and lets you change them.
 
 ### A row for each sport
 
@@ -109,14 +109,13 @@ While a tournament is on, **Playing** has a **Tournaments** group with a row for
 - Picking one switches the panel to Favorite teams playing that row, as a sport row does.
 - It plays like a playlist with whole sports in it: the tournament's live games, and every favorite still takes the panel near its kickoff and while its game is on, even a game that isn't part of the tournament.
 - Between games the panel shows the tournament's games later today, its recent finals and the next game, with your favorites' games among them, as a playlist's teams are. The ticker on a final and on the games later today carries the bowl or the round, like "Rose Bowl", "CFP First Round", "FCS Quarterfinals", "NFC Wild Card", "Semifinal" or "National Championship". When no tournament game is left today, the next game's card has the bowl or the round on its first line, then the teams and the time, like "National Championship", "LOU vs PITT", "Sun 2:30 PM".
+- After the College Football Playoff title game or the Super Bowl, the winner gets a [Champions card](#the-champions-card).
 - When the row's time is over, at the end of its dates or two days after the title game is final, a panel playing it says so ("Bowl season is over") and goes back to **All favorites** by itself, after a restart too. A panel you've moved to another mode, or to a remote button, stays where it is.
 - You don't make or edit these rows, and they aren't on the remote's buttons. Home Assistant's Playlist select lists the ones on offer by name; see [Home Assistant](/using/home-assistant/).
 
-The Game Day app on iPhone shows the tournament rows in **Playing**.
+The Game Day app shows the tournament rows in **Playing** too.
 
-:::note[Coming in the next app update]
-The Android app shows the tournament rows in **Playing** too. Until then, pick one on the device page.
-:::
+### While a playlist plays
 
 While a playlist plays, the cards between games are its teams only, with the same rules as above. A favorite outside the playlist still takes the panel near its kickoff, so a playlist never makes you miss a game. The Up next list dims the favorites outside it.
 
@@ -141,6 +140,16 @@ Picking a playlist or a sport row in **Playing** now shows its name on the panel
 The remote's buttons don't follow the playlists' order: set a button to a playlist under **Remote** on the Device tab. See below.
 
 A favorite you take out of your list leaves every playlist it was in. Adding it back doesn't put it back in them.
+
+### The Champions card
+
+When the College Football Playoff title game or the Super Bowl is final, a card for the winner takes turns on the scoreboard between games: the logo, **NATIONAL CHAMPIONS** or **SUPER BOWL CHAMPIONS**, the final score and the team's road there, each playoff game with its round, its score and who they beat. It has a turn every 2 minutes, for about 20 seconds, until two days after the title game kicked off.
+
+- It shows on a panel with the champion in its favorites, and on one playing the **Bowl season** or **NFL playoffs** row. A panel with the losing team in its favorites, and not the champion, never shows it.
+- While a playlist plays, the champion has to be one of its teams, as with the other cards between games.
+- There is nothing to turn on. It follows **Celebrations** on the device page's Display tab: **Full** opens it with **CHAMPIONS** on the team's color and drops confetti in the team's colors, **Subtle** shows the card with neither, and **Off** leaves it out.
+- On a 128x64 panel the road is up to three rows. A team that played four playoff games has the first three there, with the title game's score above them. A single 64x64 panel opens with **CHAMPS**, says **CHAMPIONS** (**SB CHAMPIONS** for the Super Bowl) and scrolls the road along the bottom. A 128x128 screen shows each game under the other team's logo.
+- If ESPN is slow with the winner's earlier games, the card shows without them until they come.
 
 ## Using the remote
 

@@ -5,7 +5,7 @@
 // forecast and a kickoff hour, weather.h), flights (the planes around home
 // and a callsign's route, flights.h) and UFC (the card and a bout's details,
 // ufc.h, how it ended, ufc_result.h, and a fighter's height, reach and age,
-// ufc_week.h). Each is read through WxSource, as gameday.cpp reads the reply,
+// ufc_week.h). Each is read through ByteSource, as gameday.cpp reads the reply,
 // and what it reads goes on to what the panel builds from it: the F1 race and
 // every scene and moment of its page, the weather page and card, the flights
 // page, every bout of the UFC card on its board, through its result's splash
@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -29,6 +30,7 @@
 #include "racing_big.h"
 #include "racing_board.h"
 #include "racing_page.h"
+#include "racing_show.h"
 #include "ufc.h"
 #include "ufc_column.h"
 #include "ufc_page.h"
@@ -43,13 +45,12 @@ using namespace espn;
 
 namespace {
 
-// The reply as gameday.cpp's ContainerReader hands it to a WxSource: a byte
+// The reply as gameday.cpp's ContainerReader hands it to a ByteSource: a byte
 // or a block at a time. Small blocks put the block edges inside tokens.
-class ChunkSource : public WxSource {
+class ChunkSource : public ByteSource {
  public:
   ChunkSource(const uint8_t *data, size_t size, size_t chunk) : data_(data), size_(size), chunk_(chunk) {}
-  int read() override { return this->pos_ < this->size_ ? this->data_[this->pos_++] : -1; }
-  size_t readBytes(char *dst, size_t n) override {
+  size_t next_block(char *dst, size_t n) override {
     size_t take = std::min(std::min(n, this->chunk_), this->size_ - this->pos_);
     memcpy(dst, this->data_ + this->pos_, take);
     this->pos_ += take;
@@ -694,9 +695,10 @@ size_t ufc_week_run(const UfcCard &card, const UfcBoutInfo *info, const UfcTape 
 }
 
 #if LEAGUE_NASCAR()
-// The board at every size: with the race the scoreboard has on, or one made
-// of the order alone, and each thing that takes turns once it is over.
-size_t board_run(const F1Weekend &w, bool week_ok, F1Order o, const F1Status &st, const BoardPoints &pts,
+// The page at every size: with the race the scoreboard has on, or one made of
+// the order alone, partway through every scene of a race and each thing that
+// takes turns once it is over.
+size_t board_run(const F1Weekend &w, bool week_ok, F1Order o, F1Status st, const BoardPoints &pts,
                  uint8_t knobs, int64_t now) {
   static const int kSizes[5][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}, {192, 64}};
   size_t n = (size_t) board_last_over(w) + (size_t) board_points_old(w, 1);
@@ -709,10 +711,12 @@ size_t board_run(const F1Weekend &w, bool week_ok, F1Order o, const F1Status &st
   for (F1Session &x : later.s)
     x.state = F1State::POST;
   board_keep_ended(w, later, now, knobs * 10000u);
+  n += board_lost_races(w, F1Weekend{}, now);
   const int s = f1_active(w, now);
   F1Race r;
   f1_begin(r, s >= 0 ? w.s[s].comp : 1, F1Kind::RACE);
   board_drop_unplaced(o);
+  board_stopped(st);
   f1_apply_round(r, st, o, week_ok ? &w : nullptr, 1000, 0);
   uint16_t top = 0;
   BoardIn b;
@@ -729,13 +733,14 @@ size_t board_run(const F1Weekend &w, bool week_ok, F1Order o, const F1Status &st
     in.next_in_s = w.s[next].start - now;
   }
   F1PageState ps;
+  const auto show = std::make_unique<ShowState>();  // one for every size, on the heap, where a write past it shows
   for (const auto &size : kSizes) {
     Canvas c(size[0], size[1]);
     for (bool live : {true, false})
-      for (uint32_t ms = 1000; ms < 41000; ms += 10000) {
+      for (uint32_t ms = 100u * (knobs % 90); ms < 45000; ms += 9000) {
         in.live = live;
         in.now_ms = ms;
-        board_page_draw(c.f, in, b, r.n > 0 ? r.car[0].id : 0, ps);
+        board_page_draw(c.f, in, b, r.n > 0 ? r.car[0].id : 0, ps, *show, ms);
         n += f1_frame_sum(c.f);
       }
   }

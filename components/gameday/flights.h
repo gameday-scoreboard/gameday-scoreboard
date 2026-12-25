@@ -1085,10 +1085,10 @@ inline bool route_fits(const Route &r, const Plane &p) {
 }
 
 // The firmware's entry points, reading the HTTP reply through the same
-// WxSource as the weather reads. Compiled once, in espn_parse.cpp, for the
+// ByteSource as the weather reads. Compiled once, in espn_parse.cpp, for the
 // reason weather.h gives.
-bool parse_sky_from(WxSource &input, float home_lat, float home_lon, float radius_km, Sky &out);
-bool parse_route_from(WxSource &input, Route &out);
+bool parse_sky_from(ByteSource &input, float home_lat, float home_lon, float radius_km, Sky &out);
+bool parse_route_from(ByteSource &input, Route &out);
 
 }  // namespace espn
 

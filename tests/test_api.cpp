@@ -24,6 +24,7 @@
 #include <sstream>
 #include <string>
 
+#include "cert_trust.h"
 #include "fx_names_stub.h"
 #include "guard.h"
 #include "health.h"
@@ -269,6 +270,13 @@ std::string full_preview_json() {
   return buf;
 }
 
+// The unverified list, spliced only when there is something in it (cert_trust.h).
+std::string full_unverified_json() {
+  char buf[espn::kUnverifiedJsonMax];
+  espn::unverified_json(buf, {true, true, true, true});
+  return buf;
+}
+
 std::string full_wifi_json() {
   static int8_t rssi[espn::kWifiMinutes];
   static espn::WifiDrop drops[espn::kWifiDrops];
@@ -286,7 +294,9 @@ std::string full_wifi_json() {
     w.up(t);
   }
   w.sample(t + 60, true, -60);
-  return w.json(t + 60, true, -60);
+  espn::PsString out;
+  w.json(out, t + 60, true, -60);
+  return std::string(out.data(), out.size());
 }
 
 void test_state() {
@@ -326,7 +336,7 @@ void test_state() {
   for (const auto &k : appended)
     firmware.insert(k);
   // Their contents, from the headers that write them
-  const std::pair<const char *, std::string> parts[] = {{"health", full_health_json()}, {"wifi", full_wifi_json()}, {"ages", full_ages_json()}, {"preview", full_preview_json()}};
+  const std::pair<const char *, std::string> parts[] = {{"health", full_health_json()}, {"wifi", full_wifi_json()}, {"ages", full_ages_json()}, {"preview", full_preview_json()}, {"unverified", full_unverified_json()}};
   for (const auto &p : parts) {
     JsonDocument doc;
     DeserializationError err = deserializeJson(doc, p.second);
@@ -499,7 +509,7 @@ void test_types() {
   if (deserializeJson(lib, library_json()) == DeserializationError::Ok)
     check_types("the firmware's library list", lib.as<JsonVariantConst>(), types["library"], "");
   JsonObjectConst state = types["state"];
-  const std::pair<const char *, std::string> parts[] = {{"health", full_health_json()}, {"wifi", full_wifi_json()}, {"ages", full_ages_json()}, {"preview", full_preview_json()}};
+  const std::pair<const char *, std::string> parts[] = {{"health", full_health_json()}, {"wifi", full_wifi_json()}, {"ages", full_ages_json()}, {"preview", full_preview_json()}, {"unverified", full_unverified_json()}};
   for (const auto &p : parts) {
     JsonDocument doc;
     if (deserializeJson(doc, p.second) == DeserializationError::Ok)
@@ -701,6 +711,19 @@ void test_schedule_writes_in_order() {
   }
 }
 
+// A favorite's game with no start time, or one moved up, is looked at before
+// it starts, on a dark screen too: gameday.cpp can't run here, so this checks
+// that the rule test_parse.cpp covers is asked.
+void test_start_is_looked_at() {
+  const std::string src = strip_comments(slurp(kSource));
+  for (const char *sig : {"void GamedayComponent::start_fav_job_(", "bool GamedayComponent::standby_owed_("}) {
+    const std::string body = function_body(src, sig);
+    SCHECK(!body.empty(), "the source scan found no %s; update test_api.cpp", sig);
+    SCHECK(body.find("fav_look_due_(") != std::string::npos, "%s: %s waits six hours to see a start that moved", kSource,
+           sig);
+  }
+}
+
 // A remote button's team that isn't a favorite is read only while its button
 // is in use, so the waits for a gap between the favorites' reads skip it.
 // Counted, its read is due forever, and the weather, the kickoff forecast, the
@@ -771,6 +794,7 @@ int main() {
   test_setters_rebuild_state();
   test_timed_changes_leave_the_panel_off();
   test_schedule_writes_in_order();
+  test_start_is_looked_at();
   test_button_team_leaves_gaps();
   test_gone_game_is_let_go();
   test_wifi_route();

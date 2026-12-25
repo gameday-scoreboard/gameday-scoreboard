@@ -64,6 +64,18 @@ inline uint32_t fav_stamp_after_drop(uint32_t stamp, bool stamped_by_dropped_rea
   return stamped_by_dropped_read ? 0 : stamp;
 }
 
+// A favorite's live game is read again: is what changed since its last read
+// (read_ms) too old to be news? Nobody reads it while another mode or a
+// playlist without it is up, so a win can turn up days later: the board takes
+// it with no splash, and Home Assistant gets no events for it. An hour, as
+// showing.h's kAwayResumeMs: a short outage's win still counts, and so does
+// one from the other game's turn (Switch every goes to 30 minutes). A game
+// that hadn't started has nothing to celebrate, and its start is still sent.
+static const uint32_t kFavNewsMs = 60u * 60u * 1000u;
+inline bool fav_old_news(const GameSnapshot &last, uint32_t read_ms, uint32_t now) {
+  return last.valid && last.state == GameState::IN && now - read_ms > kFavNewsMs;
+}
+
 // The stamp after a favorite's refresh failed, its team read or the read of
 // the game that named. One with no game of its own (missing) is due after
 // fav_read_due's retry already. One with its game would wait the whole
@@ -148,6 +160,21 @@ inline bool fav_idle_ok(const FavGame &g, int64_t now, const FavRules &r, bool t
     return true;
   int64_t day = g.time_tbd ? tbd_day_epoch(g.kickoff_epoch) : g.kickoff_epoch;
   return day >= r.day_start && day < r.day_end;
+}
+
+// How often Favorite teams reads a favorite's game that hasn't started, away
+// from the board's own polls, so a start that is set, moved up or missing is
+// seen: every hour in the day before the listed start, every 15 minutes on the
+// day of a game with no start time yet, which nothing else tells apart from
+// one under way. 0 is never: the team's six-hour read is enough. A TBD game's
+// kickoff is midnight Eastern on its day (tbd_day_epoch); a late one can start
+// after the next midnight.
+inline uint32_t fav_look_every_ms(GameState state, int64_t kickoff, bool time_tbd, int64_t now) {
+  if (state != GameState::PRE || kickoff <= 0)
+    return 0;
+  if (time_tbd)
+    return now >= kickoff && now - kickoff < 30 * 3600 ? 15u * 60u * 1000u : 0;
+  return kickoff - now < 24 * 3600 ? 60u * 60u * 1000u : 0;
 }
 
 // Next entry after `from` that satisfies `ok`, wrapping; -1 if none.
@@ -345,6 +372,12 @@ inline void read_other_side(const GameSnapshot &read, GameSnapshot &card) {
   card.opp_score = read.team_score;
   card.soc.team_shootout = read.soc.opp_shootout;
   card.soc.opp_shootout = read.soc.team_shootout;
+#if SOCCER_TWO_LEGS()
+  card.soc.leg = read.soc.leg;
+  card.soc.team_total = read.soc.opp_total;
+  card.soc.opp_total = read.soc.team_total;
+  card.soc.through = (int8_t) -read.soc.through;
+#endif
 }
 
 // The banner when another favorite scores: "KC TD, 21-17", the favorite's
@@ -382,6 +415,7 @@ inline std::string fav_score_banner(const GameSnapshot &prev, const GameSnapshot
       word = "SET";
       break;
     case Sport::BASKETBALL:
+    case Sport::GOLF:
       break;
   }
   if (word.empty())

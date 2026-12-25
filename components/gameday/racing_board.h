@@ -29,6 +29,7 @@
 #include <string>
 
 #include "fav_names.h"
+#include "racing_cars.h"
 
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC push_options
@@ -39,9 +40,9 @@ namespace espn {
 
 // ---- The series ------------------------------------------------------------
 
-// A race rain stops or puts off can run a day late, and ESPN keeps it under
-// its first date.
-constexpr int64_t kBoardRaceS = 48 * 3600;
+// A race rain stops or puts off can run days late, and ESPN keeps it under
+// its first date: Texas 2020 started on a Sunday and ended that Wednesday.
+constexpr int64_t kBoardRaceS = 4 * 24 * 3600;
 
 // A round a minute is plenty for an order that moves every ten. A race runs
 // three to four hours; a panel that didn't see it end keeps its result up
@@ -54,12 +55,12 @@ inline constexpr RacingSeries kNascarSeries{"nascar-premier", "NASCAR",   false,
 // The off season is 14 weeks, November to February.
 constexpr int64_t kBoardAheadS = 110 * 86400;
 
-// The races that could still be running, then the next: three, so two on one
-// night (the Daytona qualifiers) leave room for it. ESPN lists the oldest
-// first.
+// The races that could still be running, then the next: four, so the Daytona
+// qualifiers on one night and the 500 after them leave room for it. ESPN lists
+// the oldest first.
 inline void board_races_url(char *out, size_t n, const RacingSeries &series, int64_t now) {
   const WxCivil a = wx_civil(now - kBoardRaceS), b = wx_civil(now + kBoardAheadS);
-  snprintf(out, n, "%sracing/%s/scoreboard?dates=%04lld%02u%02u-%04lld%02u%02u&limit=3", current_site_root(),
+  snprintf(out, n, "%sracing/%s/scoreboard?dates=%04lld%02u%02u-%04lld%02u%02u&limit=4", current_site_root(),
            series.path, a.year, a.month, a.day, b.year, b.month, b.day);
 }
 
@@ -112,7 +113,8 @@ inline void board_name(char *out, size_t n, const char *full, bool shared) {
 inline void board_race_name(char *out, size_t n, const char *name) {
   static constexpr struct {
     const char *has, *say;
-  } kSay[] = {{"CIRCUIT OF THE AMERICAS", "COTA"}, {"WORLD WIDE TECHNOLOGY", "WWT RACEWAY"}, {" CLASH", "CLASH"}};
+  } kSay[] = {{"CIRCUIT OF THE AMERICAS", "COTA"}, {"WORLD WIDE TECHNOLOGY", "WWT RACEWAY"},
+               {"BOWMAN GRAY", "BOWMAN GRAY"}, {" CLASH", "CLASH"}};
   char up[64];
   detail::f1_upper(up, sizeof(up), name);
   for (const auto &k : kSay)
@@ -187,15 +189,13 @@ bool parse_board_races(TInput &input, int64_t now, F1Weekend &out, const RacingS
     if (x.comp == 0 || x.start == 0)
       continue;
     x.kind = F1Kind::RACE;
-    // ESPN calls a race that didn't run "post" too
     const char *status = r["status"]["type"]["name"] | "";
     if (!strcmp(status, "STATUS_CANCELED"))
       continue;
     x.state = f1_state(r["status"]["type"]["state"] | "");
-    // Nor is any other but a final one a finish: it was put off, so the page
-    // doesn't come up for its first time, only once ESPN has it under way
-    if (!strcmp(status, "STATUS_POSTPONED") ||
-        (x.state == F1State::POST && status[0] != '\0' && strcmp(status, "STATUS_FINAL") != 0)) {
+    // Put off, or over without a finish: the page doesn't come up for its
+    // first time, only once ESPN has it under way
+    if (!strcmp(status, "STATUS_POSTPONED") || (x.state == F1State::POST && !board_finished(status))) {
       x.state = F1State::PRE;
       x.day_only = true;
     }
@@ -242,6 +242,13 @@ bool parse_board_races(TInput &input, int64_t now, F1Weekend &out, const RacingS
   return true;
 }
 
+// Whether a read that lists no race is ESPN having a bad moment: the last one
+// had a race on, near or late. Taken as true, it would end the race on the page
+// and not look again for six hours (f1_watch_every).
+inline bool board_lost_races(const F1Weekend &was, const F1Weekend &w, int64_t now) {
+  return was.valid && w.ns == 0 && (f1_active(was, now) >= 0 || f1_watch_every(was, now) <= kF1WeekendMs);
+}
+
 // Two reads this close saw a race end; further apart, it could have ended at
 // any time between them.
 constexpr uint32_t kBoardSawEndMs = 15 * 60 * 1000;
@@ -262,6 +269,14 @@ inline void board_keep_ended(const F1Weekend &was, F1Weekend &w, int64_t now, ui
         x.ended_min = (uint16_t) ((now - x.start) / 60);
     }
   }
+}
+
+// A race stopped partway can be over in its own status too, minutes before the
+// scoreboard is read again: it is where its last lap left it, with no winner.
+// One that never started stays over (board_put_off).
+inline void board_stopped(F1Status &s) {
+  if (s.state == F1State::POST && !s.finished && s.lap > 0)
+    s.state = F1State::IN;
 }
 
 // Cars entered that aren't in the race: ESPN gives them neither a place nor a
@@ -469,34 +484,10 @@ inline bool board_put_off(const F1Session &x, const F1Race &r) {
 }
 
 // The firmware's entry points (espn_parse.cpp), as racing.h's are.
-bool parse_board_races_from(WxSource &input, int64_t now, F1Weekend &out, const RacingSeries &series);
-bool parse_board_points_from(WxSource &input, uint32_t follow, BoardPoints &out);
+bool parse_board_races_from(ByteSource &input, int64_t now, F1Weekend &out, const RacingSeries &series);
+bool parse_board_points_from(ByteSource &input, uint32_t follow, BoardPoints &out);
 
 // ---- The board -------------------------------------------------------------
-
-// ESPN has no team colors for the Cup, and cars change paint by the week. A
-// car known by one color for years has it; the rest wear their maker's.
-inline uint32_t board_box_rgb(const char *num, RaceMake make) {
-  static constexpr struct {
-    uint8_t num;
-    uint32_t rgb;
-  } kCars[] = {{6, 0x1339C0},  {9, 0x2060FF},  {12, 0xFFD000}, {20, 0xFFC000}, {22, 0xFFD000},
-               {38, 0xFF8000}, {43, 0x40A8E8}, {45, 0xD0102A}, {47, 0x1F5FD0}, {48, 0x8030D0}};
-  const int n = atoi(num);
-  for (const auto &c : kCars)
-    if (c.num == n && num[0] != '0')
-      return c.rgb;
-  switch (make) {
-    case RaceMake::TOYOTA:
-      return 0xD0102A;
-    case RaceMake::CHEVROLET:
-      return 0xD89000;
-    case RaceMake::FORD:
-      return 0x1F5FD0;
-    default:
-      return 0x606060;
-  }
-}
 
 inline const char *board_make_word(RaceMake m) {
   switch (m) {
@@ -511,6 +502,8 @@ inline const char *board_make_word(RaceMake m) {
   }
 }
 
+struct ShowState;  // what the scenes keep (racing_show.h)
+
 // What the page is given beyond F1PageIn.
 struct BoardIn {
   const char *race{""};               // the race on the board, "DAYTONA 500"
@@ -518,21 +511,77 @@ struct BoardIn {
   uint32_t since_ms{0};  // board_since
 };
 
-enum class BoardView : uint8_t { ORDER, POINTS, NEXT };
+// SCENE is racing_show.h's.
+enum class BoardView : uint8_t { SCENE, ORDER, POINTS, NEXT };
 
-// Once a race is over its result, the points and the next race take turns;
-// with no race followed, the last two.
-inline BoardView board_view(bool live, bool over, bool points, bool next, uint32_t now_ms) {
-  if (live && !over)
-    return BoardView::ORDER;
-  const BoardView have[4] = {live ? BoardView::ORDER : BoardView::NEXT, live ? BoardView::ORDER : BoardView::POINTS,
-                             BoardView::POINTS, BoardView::NEXT};
+constexpr uint32_t kBoardViewMs = 10000;
+constexpr uint32_t kBoardSceneMs = 15000;  // a race's scene, and the grid's, whose camera goes down all of it
+constexpr uint32_t kBoardFrameMs = 66;     // 15 frames a second while a scene moves
+
+// How far into its turn the page is with its turns run for up_ms, and how
+// long that turn is.
+inline void board_turn_at(bool live, F1State state, uint32_t up_ms, uint32_t &into, uint32_t &len) {
+  const bool grid = live && state == F1State::PRE;
+  len = grid || (live && state == F1State::IN) ? kBoardSceneMs : kBoardViewMs;
+  into = up_ms % (grid ? kBoardSceneMs + kBoardViewMs : len);
+  if (grid && into >= kBoardSceneMs) {  // the order's
+    into -= kBoardSceneMs;
+    len = kBoardViewMs;
+  }
+}
+
+// How long the page's turns have run. They start again when a race comes, goes
+// green or ends, so its winner is always the first thing after it. With the
+// page down they wait: a turn less than half seen starts again when the page
+// is back, and any other is followed by the next, so a page up for half a
+// minute at a time still gets through all of them.
+struct BoardClock {
+  uint32_t ms{0}, drawn_ms{0};
+  RacingId comp{0};
+  F1State state{F1State::PRE};
+  bool live{false};
+
+  // At each frame: how long they have run.
+  uint32_t tick(uint32_t now_ms, bool is_live, const F1Race &r) {
+    const RacingId c = is_live ? r.comp : 0;
+    const F1State s = is_live ? r.state : F1State::PRE;
+    const uint32_t gone = this->drawn_ms != 0 ? now_ms - this->drawn_ms : 0;
+    if (is_live != this->live || c != this->comp || s != this->state) {
+      this->ms = 0;
+    } else if (gone <= 1000) {  // a frame is drawn every 200 ms or sooner
+      this->ms += gone;
+    } else {
+      uint32_t into, len;
+      board_turn_at(is_live, s, this->ms, into, len);
+      this->ms += into * 2 < len ? 0 - into : len - into;
+    }
+    this->live = is_live;
+    this->comp = c;
+    this->state = s;
+    this->drawn_ms = now_ms != 0 ? now_ms : 1;
+    return this->ms;
+  }
+};
+
+// A race under way is its scenes. On the grid the scene and the order take
+// turns; once the race is over the winner, the result, the points and the
+// next race do; with no race followed, the last two.
+inline BoardView board_view(bool live, F1State state, bool points, bool next, uint32_t up_ms) {
+  if (live && state == F1State::IN)
+    return BoardView::SCENE;
+  if (live && state == F1State::PRE)
+    return up_ms % (kBoardSceneMs + kBoardViewMs) < kBoardSceneMs ? BoardView::SCENE : BoardView::ORDER;
   BoardView turn[4];
   uint8_t n = 0;
-  for (BoardView v : have)
-    if (v == BoardView::ORDER || (v == BoardView::POINTS && points) || (v == BoardView::NEXT && next))
-      turn[n++] = v;
-  return n > 0 ? turn[now_ms / 10000 % n] : BoardView::NEXT;
+  if (live) {
+    turn[n++] = BoardView::SCENE;
+    turn[n++] = BoardView::ORDER;
+  }
+  if (points)
+    turn[n++] = BoardView::POINTS;
+  if (next)
+    turn[n++] = BoardView::NEXT;
+  return n > 0 ? turn[up_ms / kBoardViewMs % n] : BoardView::NEXT;
 }
 
 namespace detail {
@@ -580,9 +629,36 @@ inline int board_place(F1Frame &f, int x0, int y, int place) {
   return x0 + (narrow && place < 10 ? 6 : narrow ? 11 : 10);
 }
 
-inline void board_order(F1Frame &f, const F1PageIn &in, const BoardIn &b) {
+// The car at index i on a row from x0 to x1: its place, its number on its
+// color and its driver.
+inline void board_row(F1Frame &f, const F1PageIn &in, int i, int x0, int x1, int y) {
+  const bool narrow = f.w < 128;
+  const F1Car &c = in.race->car[i];
+  const int bx = board_place(f, x0, y, i + 1), bw = narrow ? 12 : 15;
+  const uint32_t box = car_dot_rgb(car_paint(c.num, c.make));
+  f1_rect(f, bx, y, bx + bw - 1, y + 7, box);
+  f1_text(f, bx + (bw - f1_text_w(c.num, F1Font::F8) + 1) / 2, y, c.num, f1_ink(box));
+  const int nx = bx + bw + (narrow ? 1 : 3);
+  if (nx + 5 > x1)
+    return;
+  char name[kRacerMax];
+  board_fit(name, sizeof(name), c.code, (x1 + 2 - nx) / 5, in.now_ms);
+  f1_text(f, nx, y, name, i == in.follow ? kF1Yellow : kF1White);
+  const char *make = f1_big(f) ? board_make_word(c.make) : "";
+  if (nx + f1_text_w(name, F1Font::F8) + 3 <= x1 + 1 - f1_text_w(make, F1Font::F8))
+    f1_text(f, x1 + 1, y, make, kF1Grey, F1Font::F8, F1Align::RIGHT);
+}
+
+// Row k of `rows`: the running order, the followed car last when it is
+// further down.
+inline int board_row_car(const F1PageIn &in, int k, int rows) {
+  return k == rows - 1 && in.follow >= rows ? in.follow : k;
+}
+
+// The lap the order is from, and how old it is.
+inline void board_lap_text(char (&lap)[12], char (&age)[16], const F1PageIn &in, const BoardIn &b) {
   const F1Race &r = *in.race;
-  char lap[12], age[16] = "";
+  age[0] = '\0';
   if (r.state == F1State::POST) {
     snprintf(lap, sizeof(lap), "FINISH");
   } else if (r.state == F1State::PRE || r.lap == 0) {
@@ -591,26 +667,17 @@ inline void board_order(F1Frame &f, const F1PageIn &in, const BoardIn &b) {
     snprintf(lap, sizeof(lap), "LAP %u", (unsigned) r.lap);
     board_age_text(age, sizeof(age), b.since_ms, in.now_ms);
   }
+}
+
+inline void board_order(F1Frame &f, const F1PageIn &in, const BoardIn &b) {
+  char lap[12], age[16];
+  board_lap_text(lap, age, in, b);
   board_header(f, b.race, lap, age, in.now_ms);
-  const bool narrow = f.w < 128;
   const uint8_t rows = board_rows(f);
-  for (uint8_t k = 0; k < rows && k < r.n; k++) {
-    const uint8_t i = k == rows - 1 && in.follow >= rows ? (uint8_t) in.follow : k;
-    const F1Car &c = r.car[i];
+  for (uint8_t k = 0; k < rows && k < in.race->n; k++) {
     int x0, x1, y;
     board_row_at(f, k, x0, x1, y);
-    const int bx = board_place(f, x0, y, i + 1), bw = narrow ? 12 : 15;
-    const uint32_t box = board_box_rgb(c.num, c.make);
-    f1_rect(f, bx, y, bx + bw - 1, y + 7, box);
-    f1_text(f, bx + (bw - f1_text_w(c.num, F1Font::F8) + 1) / 2, y, c.num, f1_ink(box));
-    const int nx = bx + bw + (narrow ? 1 : 3);
-    char name[kRacerMax];
-    board_fit(name, sizeof(name), c.code, (x1 + 2 - nx) / 5, in.now_ms);
-    const uint32_t ink = (int) i == in.follow ? kF1Yellow : kF1White;
-    f1_text(f, nx, y, name, ink);
-    const char *make = f1_big(f) ? board_make_word(c.make) : "";
-    if (nx + f1_text_w(name, F1Font::F8) + 3 <= x1 + 1 - f1_text_w(make, F1Font::F8))
-      f1_text(f, x1 + 1, y, make, kF1Grey, F1Font::F8, F1Align::RIGHT);
+    board_row(f, in, board_row_car(in, k, rows), x0, x1, y);
   }
 }
 
@@ -638,27 +705,6 @@ inline void board_points(F1Frame &f, const BoardPoints &p, uint32_t follow, uint
 }
 
 }  // namespace detail
-
-// Draws one frame at any size. The messages and the next race are drawn as
-// F1's page draws them.
-inline F1Screen board_page_draw(F1Frame &f, F1PageIn in, const BoardIn &b, uint32_t follow, F1PageState &ps) {
-  const bool live = in.live && in.race != nullptr && in.race->n > 0;
-  const bool points = b.points != nullptr && b.points->n > 0;
-  const BoardView v =
-      board_view(live, live && in.race->state == F1State::POST, points, in.next_title[0] != '\0', in.now_ms);
-  if (in.msg_title[0] != '\0' || v == BoardView::NEXT) {
-    in.live = false;
-    return f1_page_draw(f, in, ps);
-  }
-  f.nt = 0;
-  if (f.px != nullptr)
-    memset(f.px, 0, sizeof(uint16_t) * (f.stride > 0 ? f.stride : f.w) * f.h);
-  if (v == BoardView::POINTS)
-    detail::board_points(f, *b.points, follow, in.now_ms);
-  else
-    detail::board_order(f, in, b);
-  return F1Screen::ORDER;
-}
 
 }  // namespace espn
 
