@@ -2238,6 +2238,7 @@ const homeColleges = (state) => {
   let tvDragging = false;
   let tvTapped = 0;  // when this page sent the tap; 0 for one from somewhere else
   let tvSent = false;  // sent, and the panel hasn't told of it yet
+  let tvOwed = false;  // tapped here, or this page asked about it: it says how that ended
   let tvTap = 0;  // the panel's time for the last tap it told of
   let tvTimer = 0;
   let tvSig = "";
@@ -2250,7 +2251,7 @@ const homeColleges = (state) => {
     tvDelay.classList.toggle("on", n > 0);
   };
   const setTvDelay = (n) => {
-    tvTapped = 0;  // set by hand, so what came of the last tap is old news
+    tvOwed = false;  // set by hand, so what came of the last tap is old news
     setGD({ tv_delay: Math.min(90, Math.max(0, n)) });
   };
   // While a finger or the mouse holds the thumb the panel's value waits. A drag
@@ -2272,7 +2273,16 @@ const homeColleges = (state) => {
   $("#tvLess").onclick = () => setTvDelay(S.tv_delay - 1);
   $("#tvMore").onclick = () => setTvDelay(S.tv_delay + 1);
   $("#tvOff").onclick = () => setTvDelay(0);
-  $("#tvGo").onclick = () => { tvTapped = Date.now(); tvSent = true; setGD({ tv_sync: 1 }); };
+  $("#tvGo").onclick = async () => {
+    const before = [tvTapped, tvOwed];
+    const now = tvTapped = Date.now();
+    tvSent = tvOwed = true;
+    if ((await setGD({ tv_sync: 1 })) || tvTapped !== now) return;
+    // No answer to it, so the next tap the panel tells of isn't taken for it.
+    tvSent = false;
+    [tvTapped, tvOwed] = before;
+    renderTvSync();
+  };
   $("#tvWrong").onclick = () => setGD({ tv_reject: 1 });
   $("#tvLater").onclick = () => setGD({ tv_pick: -1 });
   $("#tvCancel").onclick = () => setGD({ tv_sync: 0 });
@@ -2336,7 +2346,7 @@ const homeColleges = (state) => {
     if ($("#tvCard").hidden) return;
     if (sync.tap && sync.tap !== tvTap) {
       // Home Assistant's button, or another page. Not the second of two quick taps here.
-      if (!tvSent && Date.now() - tvTapped > 5000) tvTapped = 0;
+      if (!tvSent && Date.now() - tvTapped > 5000) { tvTapped = 0; tvOwed = false; }
       tvSent = false;
       tvTap = sync.tap;
     }
@@ -2344,6 +2354,7 @@ const homeColleges = (state) => {
     $("#tvMain").hidden = asking;
     $("#tvAsk").hidden = !asking;
     if (asking) {
+      tvOwed = true;
       $("#tvWhich").hidden = waiting;
       $("#tvLater").hidden = waiting;
       $("#tvCatch").hidden = !waiting;
@@ -2356,8 +2367,8 @@ const homeColleges = (state) => {
     $("#tvGoHint").textContent = synced ? "Tap again to re-sync" : "Tap right after any play on your TV";
     // What came of a tap somewhere else, or before the page opened, is old news.
     const note = synced ? 'Synced to "' + sync.matched.text + '".'
-      : tvTapped && sync.result === "ahead" ? "Your TV is already ahead, so there's nothing to sync."
-        : tvTapped && sync.result === "none" ? "Nothing new came in. Try again after the next play." : "";
+      : tvOwed && sync.result === "ahead" ? "Your TV is already ahead, so there's nothing to sync."
+        : tvOwed && sync.result === "none" ? "Nothing new came in. Try again after the next play." : "";
     $("#tvNote").hidden = !note;
     $("#tvNote").classList.toggle("ok", !!synced);
     $("#tvNoteText").textContent = note;

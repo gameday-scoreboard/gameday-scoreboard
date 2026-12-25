@@ -3920,6 +3920,46 @@ test("sync with my TV: the tap, Wrong play?, catching up, a TV ahead, and older 
   await card.getByRole("button", { name: "Wait 1 second more" }).click();
   await expectSet(request, { tv_delay: "5" });
   await expect(card.locator("#tvNote")).toBeHidden();
+  // Moved by hand while synced, then Wrong play?: the page still says how it ended.
+  const notHereYet = async () => {
+    await card.getByRole("button", { name: "Wrong play?" }).click();
+    await card.getByRole("button", { name: "Not here yet" }).click();
+    await expect(card.locator("#tvCatch")).toBeVisible();
+  };
+  const synced = { ...sync, result: "set", matched: pass, plays: [pass, kick] };
+  await panelSays({ tv_delay: 22, tv_sync: synced });
+  await expect(card.locator("#tvDelayVal")).toHaveText("22 s");
+  await card.getByRole("button", { name: "Wait 1 second more" }).click();
+  await expect(card.locator("#tvDelayVal")).toHaveText("23 s");
+  await notHereYet();
+  await panelSays({ tv_sync: { ...sync, result: "waiting", scores: [first] } });
+  await plays.first().click();
+  await expect(card.locator("#tvNoteText")).toHaveText("Your TV is already ahead, so there's nothing to sync.");
+  await panelSays({ tv_delay: 24, tv_sync: synced });
+  await expect(card.locator("#tvDelayVal")).toHaveText("24 s");
+  await card.getByRole("button", { name: "Wait 1 second more" }).click();
+  await expect(card.locator("#tvDelayVal")).toHaveText("25 s");
+  await notHereYet();
+  await panelSays({ tv_sync: { ...sync, result: "none" } });
+  await expect(card.locator("#tvNoteText")).toHaveText(nothing);
+  // The same on a page opened after the tap.
+  await panelSays({ tv_delay: 26, tv_sync: { ...synced, tap: 1765999000 } });
+  await page.reload();
+  await tab(page, "teams");
+  await expect(card.locator("#tvDelayVal")).toHaveText("26 s");
+  await notHereYet();
+  await panelSays({ tv_sync: { ...sync, tap: 1765999000, result: "none" } });
+  await expect(card.locator("#tvNoteText")).toHaveText(nothing);
+  // A tap that never got to the panel doesn't make Home Assistant's next one this page's.
+  await page.route("**/gameday/set*", (route) => route.abort());
+  await go.click();
+  await expect(page.locator("#toast")).toContainText("Device did not respond");
+  await page.unroute("**/gameday/set*");
+  await page.evaluate(() => { window.realNow = Date.now; const now = Date.now; Date.now = () => now() + 10000; });
+  await panelSays({ tv_delay: 27, tv_sync: { ...sync, tap: 1765999500, result: "none" } });
+  await expect(card.locator("#tvDelayVal")).toHaveText("27 s");
+  await expect(card.locator("#tvNote")).toBeHidden();
+  await page.evaluate(() => { Date.now = window.realNow; });
   // Two quick taps here are both this page's.
   await go.click();
   await expectSet(request, { tv_sync: "1" });
