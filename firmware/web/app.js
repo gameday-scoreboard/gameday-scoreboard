@@ -685,7 +685,7 @@ const homeColleges = (state) => {
       <div class="card" id="wakeCtls" hidden>
         <h2>Game-day wake</h2>
         <div class="cbody">
-            <div class="ctl"><label>Game-day wake<small>Turns the panel on before your team plays.</small></label><button class="sw" data-set="wake" aria-label="Game-day wake"></button></div>
+            <div class="ctl"><label>Game-day wake<small>Turns the panel on before your team plays, and for a race, golf round or bout you follow.</small></label><button class="sw" data-set="wake" aria-label="Game-day wake"></button></div>
             <div class="ctl" id="wakeLeadRow" hidden><label for="wakeLead">Turns on</label><select id="wakeLead">
               <option value="5">5 minutes before</option><option value="10">10 minutes before</option><option value="15">15 minutes before</option>
               <option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option>
