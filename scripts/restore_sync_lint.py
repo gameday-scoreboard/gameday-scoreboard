@@ -7,10 +7,13 @@ Restart button, esphome upload) is a clean shutdown, so it always finds the
 value. An owner who unplugs the panel within the minute loses it. The
 firmware's rule since v2026.10.2 is "saved the moment you change them":
 the component's own setters call sync_prefs_(), and YAML entities call
-id(gameday_ctl).sync_soon() when they change (Scroll Speed, the light).
+id(gameday_ctl).sync_soon() when they change (Scroll Speed, the light), or
+sync_pick() for a global, which waits out the global's own 1 s poll first.
 
 This lint finds restored YAML values with no sync: an entity whose block has
-no sync_soon()/sync_prefs, or a global assigned in a lambda that has none.
+no sync_soon()/sync_pick()/sync_prefs, or a global assigned in a lambda that
+neither calls sync_pick() nor starts a script that waits a second and syncs.
+A sync_soon() there runs before the global's poll, so it writes the old value.
 
   python3 scripts/restore_sync_lint.py <repo dir>   exit 1 when any are found
   python3 scripts/restore_sync_lint.py --selftest
@@ -22,7 +25,15 @@ import tempfile
 from pathlib import Path
 
 RESTORES = re.compile(r"^\s*(restore_value:\s*(yes|true|True)|restore_mode:\s*RESTORE\w*)\s*$")
-SYNC = re.compile(r"sync_soon\(\)|sync_prefs_?\(\)|global_preferences->sync\(\)")
+SYNC = re.compile(r"sync_soon\(\)|sync_pick\(\)|sync_prefs_?\(\)|global_preferences->sync\(\)")
+
+DELAY = re.compile(r"\bdelay:\s*(\d+(?:\.\d+)?)\s*(ms|s|min)\b")
+
+
+def outlasts_poll(script):
+    """The script waits 1 s or longer: past the poll that saves a restored global."""
+    ms = {"ms": 1, "s": 1000, "min": 60000}
+    return any(float(n) * ms[unit] >= 1000 for n, unit in DELAY.findall(script))
 
 
 def indent(s):
@@ -81,6 +92,7 @@ def check(root):
     # A script whose steps sync counts as a sync where it is started.
     sync = SYNC
     syncing_scripts = []
+    late_scripts = []
     for t in texts.values():
         lines = t.splitlines()
         for i, ln in enumerate(lines):
@@ -89,11 +101,18 @@ def check(root):
                 base, e = indent(ln), i + 1
                 while e < len(lines) and (not lines[e].strip() or indent(lines[e]) > base):
                     e += 1
-                if sync.search("\n".join(lines[i:e])):
+                body = "\n".join(lines[i:e])
+                if sync.search(body):
                     syncing_scripts.append(m.group(1))
-    if syncing_scripts:
-        sync = re.compile(sync.pattern + "|" + "|".join(r"id\(" + s + r"\)\.execute\(\)|script\.execute:\s*" + s
-                                                         for s in syncing_scripts))
+                    if outlasts_poll(body):
+                        late_scripts.append(m.group(1))
+
+    def or_started(pattern, scripts):
+        return re.compile("|".join([pattern] + [r"id\(" + s + r"\)\.execute\(\)|script\.execute:\s*" + s + r"\b"
+                                                for s in scripts]))
+
+    sync = or_started(SYNC.pattern, syncing_scripts)
+    global_sync = or_started(r"sync_pick\(\)", late_scripts)
     found = []
     for p, t in texts.items():
         lines = t.splitlines()
@@ -107,8 +126,9 @@ def check(root):
             sec = section_of(lines, s)
             if sec == "globals":
                 writes = [lb for lb in all_lambdas if re.search(r"id\(" + re.escape(eid) + r"\)\s*=[^=]", lb)]
-                ok = bool(writes) and all(sync.search(lb) for lb in writes)
-                why = f"{len(writes)} lambda(s) assign it, {sum(1 for lb in writes if not sync.search(lb))} without a sync"
+                missing = sum(1 for lb in writes if not global_sync.search(lb))
+                ok = bool(writes) and not missing
+                why = f"{len(writes)} lambda(s) assign it, {missing} without a sync that waits for its poll"
             else:
                 ok = bool(sync.search(block))
                 why = "its block has no sync_soon()"
@@ -128,10 +148,24 @@ SELFTEST = {
     # A restored global set in a lambda with no sync: caught.
     "bad_global": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
                    "interval:\n  - interval: 1s\n    then:\n      - lambda: 'id(g1) = true;'\n", 1),
-    # The same global, synced through a script started where it is set: passes.
+    # The same global, synced before its poll has seen the new value: caught.
+    "early_global": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
+                     "interval:\n  - interval: 1s\n    then:\n"
+                     "      - lambda: 'id(g1) = true; id(gameday_ctl).sync_soon();'\n", 1),
+    # The same, through a script that doesn't wait long enough: caught.
+    "early_script": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
+                     "script:\n  - id: s1\n    then:\n      - delay: 500ms\n"
+                     "      - lambda: 'id(gameday_ctl).sync_soon();'\n"
+                     "interval:\n  - interval: 1s\n    then:\n      - lambda: 'id(g1) = true; id(s1).execute();'\n", 1),
+    # The same global, synced through a script that waits out the poll: passes.
     "good_global": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
-                    "script:\n  - id: s1\n    then:\n      - lambda: 'id(gameday_ctl).sync_soon();'\n"
+                    "script:\n  - id: s1\n    then:\n      - delay: 1100ms\n"
+                    "      - lambda: 'id(gameday_ctl).sync_soon();'\n"
                     "interval:\n  - interval: 1s\n    then:\n      - lambda: 'id(g1) = true; id(s1).execute();'\n", 0),
+    # The same global, synced by the component past its poll: passes.
+    "good_pick": ("globals:\n  - id: g1\n    type: bool\n    restore_value: yes\n"
+                  "interval:\n  - interval: 1s\n    then:\n"
+                  "      - lambda: 'id(g1) = true; id(gameday_ctl).sync_pick();'\n", 0),
     # The bad number again, in the copy of a remote package a local build leaves: not ours, skipped.
     "esphome_copy": ("number:\n  - platform: template\n    id: n1\n    restore_value: yes\n"
                      "    set_action:\n      - lambda: 'x = 1;'\n", 0, ".esphome/packages/0a1b/t.yaml"),

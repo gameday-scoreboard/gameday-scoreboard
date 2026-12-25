@@ -1,0 +1,1 @@
+- try [power-cut]: Under Showing, pick Clock, wait two seconds and unplug the panel. It comes back on the Clock. The same goes for Effects, Flights, Weather and Smart board.

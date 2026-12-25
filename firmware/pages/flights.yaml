@@ -51,7 +51,7 @@ esphome:
               }
               if (fl != id(gd_fl_pinned)) {
                 id(gd_fl_pinned) = fl;
-                id(gd_fl_pin_sync).execute();
+                id(gameday_ctl).sync_pick();
                 ESP_LOGI("flights", fl ? "Showing Flights until somebody picks something else"
                                        : "Flights no longer picked under Showing");
               }
@@ -63,12 +63,6 @@ esphome:
             }
 
 script:
-  # Into flash at once, as gd_sb_pin_sync does for the Smart board.
-  - id: gd_fl_pin_sync
-    mode: restart
-    then:
-      - delay: 1100ms
-      - lambda: 'id(gameday_ctl).sync_soon();'
   - id: gd_fl_draw
     mode: single
     then:
