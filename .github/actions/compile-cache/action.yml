@@ -30,10 +30,14 @@ runs:
       shell: bash
       env:
         BASE_REF: ${{ github.base_ref }}
+        VARIANT: ${{ inputs.variant }}
       run: |
         set -euo pipefail
         if [ "$GITHUB_EVENT_NAME $BASE_REF" = "pull_request dev" ] || [ "$GITHUB_EVENT_NAME $GITHUB_REF" = "push refs/heads/dev" ]; then
           echo "yes=true" >> "$GITHUB_OUTPUT"
+          options=$(git ls-files -z firmware components | grep -zE '\.(yaml|py)$' |
+            xargs -0 grep -hE 'CONFIG_[A-Z0-9_]+:|sdkconfig_option\(|^ *(- source|ref): ' | sha256sum | cut -c1-12)
+          echo "key=compiled-$ESPHOME_VERSION-$VARIANT-$options" >> "$GITHUB_OUTPUT"
           echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
           echo "CCACHE_DIR=$HOME/.cache/gameday-ccache" >> "$GITHUB_ENV"
         else
@@ -44,15 +48,15 @@ runs:
       uses: actions/cache@v6
       with:
         path: ~/.cache/gameday-ccache
-        key: compiled-${{ env.ESPHOME_VERSION }}-${{ inputs.variant }}-${{ steps.use.outputs.day }}
+        key: ${{ steps.use.outputs.key }}-${{ steps.use.outputs.day }}
     # Before dev's first build of the day, yesterday's.
     - name: Compiled files from dev
       if: steps.use.outputs.yes == 'true' && !(inputs.save == 'true' && github.event_name == 'push')
       uses: actions/cache/restore@v6
       with:
         path: ~/.cache/gameday-ccache
-        key: compiled-${{ env.ESPHOME_VERSION }}-${{ inputs.variant }}-${{ steps.use.outputs.day }}
-        restore-keys: compiled-${{ env.ESPHOME_VERSION }}-${{ inputs.variant }}-
+        key: ${{ steps.use.outputs.key }}-${{ steps.use.outputs.day }}
+        restore-keys: ${{ steps.use.outputs.key }}-
     # ccache tells compilers and specs files apart by date unless told to read
     # them, and each build writes its specs file anew, so nothing would match.
     - name: ccache's settings
