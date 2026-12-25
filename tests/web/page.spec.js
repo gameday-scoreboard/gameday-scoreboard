@@ -5637,18 +5637,26 @@ test("on firmware without the live screen the board shows the Smart board's rows
   await expect(page.locator("#tA")).toBeVisible();
 });
 
-test("Smart board rows show in their colors and edit with words and a color, no tags", async ({ page, request }) => {
+// Smart board's rows with the first one filled, open on the Display tab.
+const openSbRows = async (page, request) => {
   await reset(request);
-  await page.goto("/");
   await request.post("/text/Smart%20board%20row%201/set?value=" + encodeURIComponent("[red]Front Door"));
   await request.post("/select/Select%20Page/set?option=Smart%20board");
-  await open(page, "display/board");
+  await page.goto("/#display/board");
   const lines = page.locator("#sbRows .sbline");
   await expect(lines.nth(0)).toHaveText("Front Door");
+  return lines;
+};
+
+test("Smart board rows show in their colors, no tags", async ({ page, request }) => {
+  const lines = await openSbRows(page, request);
   await expect(lines.nth(0).locator("span")).toHaveCSS("color", "rgb(255, 32, 32)");
   await expect(lines.nth(1)).toHaveText("Empty");
   await expect(page.getByRole("button", { name: "Add row 2" })).toBeVisible();
+});
 
+test("a Smart board row edits with words and a color, no tags", async ({ page, request }) => {
+  const lines = await openSbRows(page, request);
   await page.getByRole("button", { name: "Edit row 1" }).click();
   const text = page.getByRole("textbox", { name: "Row 1 text" });
   await expect(text).toHaveValue("Front Door");
@@ -5659,13 +5667,36 @@ test("Smart board rows show in their colors and edit with words and a color, no 
   await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/text/Smart%20board%20row%201/set", q: { value: "[#3070FF]Back Door" } });
   await expect(lines.nth(0)).toHaveText("Back Door");
   await expect(lines.nth(0).locator("span")).toHaveCSS("color", "rgb(48, 112, 255)");
+});
 
-  // Clear row empties it on the panel
+test("Clear row empties a Smart board row on the panel", async ({ page, request }) => {
+  const lines = await openSbRows(page, request);
   await page.getByRole("button", { name: "Edit row 1" }).click();
   await page.getByRole("button", { name: "Clear row" }).click();
   await expect.poll(() => entityPosts(request)).toContainEqual({ path: "/text/Smart%20board%20row%201/set", q: { value: "" } });
   await expect(lines.nth(0)).toHaveText("Empty");
 });
+
+// The page gives up on a read of the panel's picture after 4 seconds, and on a
+// busy computer every read can take longer. Here its clock stands still while
+// a read is out. Call it before the page loads, then the first call of what it
+// returns stops the clock, and each one moves it until check() is true.
+const pictureClock = async (page) => {
+  const out = new Set();
+  const isPicture = (r) => new URL(r.url()).pathname === "/gameday/screen";
+  page.on("request", (r) => { if (isPicture(r)) out.add(r); });
+  for (const ended of ["requestfinished", "requestfailed"]) page.on(ended, (r) => out.delete(r));
+  await page.clock.install();
+  let stopped = false;
+  return async (check, what) => {
+    if (!stopped) await stopClock(page);
+    stopped = true;
+    await expect.poll(async () => {
+      if (!out.size) await page.clock.runFor(100);
+      return check();
+    }, what).toBe(true);
+  };
+};
 
 test("the board shows the panel's own screen on a page other than the Scoreboard", async ({ page, request }) => {
   await reset(request, { mode: 5, game: { s: "NOT_FOUND", l: "nfl" }, next: [] });
@@ -5704,35 +5735,42 @@ test("the board shows the panel's own screen on a page other than the Scoreboard
 });
 
 test("the board says the panel's screen is off in place of its last picture while it is dark", async ({ page, request }) => {
+  const until = await pictureClock(page);
   await reset(request, { mode: 5, game: { s: "NOT_FOUND", l: "nfl" }, next: [] });
   await page.goto("/");
   const mirror = page.locator("#mirror");
   const view = page.locator("#pageView");
   await request.post("/select/Select%20Page/set?option=Clock");
-  await expect(mirror).toBeVisible();
+  await until(() => mirror.isVisible(), "the panel's picture shows");
   await expect(page.locator("#mirrorTag")).toHaveText("Live from your panel");
   // Panel on off: the panel answers {"drawn":"dark"} and the picture goes
   await page.getByRole("switch", { name: "Panel on" }).click();
-  await expect(mirror).toBeHidden();
+  await until(() => mirror.isHidden(), "the picture goes with the light");
   await expect(page.locator("#mirrorTag")).toBeHidden();
   await expect(view).toBeVisible();
   await expect(view).toHaveText("The panel's screen is off");
   // Another page while dark: still dark, no picture
   await request.post("/select/Select%20Page/set?option=Smart%20board");
+  await expect(page.getByRole("button", { name: "Smart board" })).toHaveAttribute("aria-pressed", "true");
   await expect(view).toHaveText("The panel's screen is off");
   await expect(page.locator("#sbView")).toBeHidden();
   await expect(mirror).toBeHidden();
   // Lit again: the live picture comes back
   await page.getByRole("switch", { name: "Panel on" }).click();
-  await expect(mirror).toBeVisible();
+  await until(() => mirror.isVisible(), "the picture is back with the light");
   await expect(page.locator("#mirrorTag")).toHaveText("Live from your panel");
   await expect(view).toBeHidden();
-  // The night's screen-off is dark too
+});
+
+test("the board says the panel's screen is off while the night schedule has it dark", async ({ page, request }) => {
+  const until = await pictureClock(page);
   await reset(request, { mode: 5, game: { s: "NOT_FOUND", l: "nfl" }, next: [], night: true, nightscreen: false, night_now: "off" });
   await request.post("/select/Select%20Page/set?option=Flights");
-  await page.reload();
-  await expect(view).toHaveText("The panel's screen is off");
-  await expect(mirror).toBeHidden();
+  await page.goto("/");
+  const view = page.locator("#pageView");
+  await until(async () => (await view.textContent()) === "The panel's screen is off", "the board says so");
+  await expect(view).toBeVisible();
+  await expect(page.locator("#mirror")).toBeHidden();
 });
 
 test("a 256x64 or 128x128 panel's live screen fits the board on a phone", async ({ page, request }) => {
