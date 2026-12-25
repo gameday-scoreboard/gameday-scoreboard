@@ -130,7 +130,7 @@ On the demo panel, the menu under its name plays each case: **Lost Wi-Fi: Router
 When the panel shows its thermometer or plug in the corner, **Home** shows the same words under the game, **Running warm** or **Power dipped**, with what to do. There's nothing to press: it goes when the panel's icon does. See [Icons in the corner](/help/panel-messages/#icons-in-the-corner).
 
 :::note[Coming in the next app update]
-On iPhone, when the panel couldn't verify the server its scores, logos or forecast come from, a notice on **Home** says which, as on the device page. They still show. The notice is in **Device > Updates** too, and it says when the panel couldn't verify the update server, so nothing was installed. There's nothing to press: it goes when the panel's own notice does. See [The device page says it couldn't verify a server](/help/troubleshooting/#the-device-page-says-it-couldnt-verify-a-server).
+On iPhone, when the panel couldn't verify the server its scores, logos or forecast come from, a notice on **Home** says which, as on the device page. They still show. The same notice is in **Device > Updates**, and both also say when the panel couldn't verify the update server, so nothing was installed. **What to do** opens the steps, and the notice goes when the panel's own does. See [The device page says it couldn't verify a server](/help/troubleshooting/#the-device-page-says-it-couldnt-verify-a-server).
 :::
 
 While the night schedule has the panel dimmed or dark, **Home** says so under the game, like **Night mode until 7:00 AM**, with what brings the panel back. See [Night schedule](/using/brightness-and-clock/#night-schedule).
