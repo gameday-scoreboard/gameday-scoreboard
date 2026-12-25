@@ -301,6 +301,9 @@ inline void fill_row_lines(RowLines &r, const GameSnapshot &g, const RowOptions 
       break;
     case Sport::SOCCER:
       r.add(soccer_situation(g), white);
+#if SOCCER_TWO_LEGS()
+      r.add(soccer_total(g), white);
+#endif
       break;
     case Sport::VOLLEYBALL:
       r.add(volleyball_sets(g), white);
