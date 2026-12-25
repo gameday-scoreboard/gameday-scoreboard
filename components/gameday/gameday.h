@@ -81,6 +81,7 @@
 #include "scroll_speed.h"
 #include "health.h"
 #include "hook.h"
+#include "kept_rtc.h"
 #include "leaderboards.h"
 #include "league_prefs.h"
 #include "line_score.h"
