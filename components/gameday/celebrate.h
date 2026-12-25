@@ -151,6 +151,15 @@ inline CelebPlan decide_celebration(const GameSnapshot &prev, const GameSnapshot
     return p;
   }
 
+  // The CFP title game or the Super Bowl, for the winner's fans: they're
+  // champions, and the confetti falls in both of the team's colors. A panel
+  // with neither team or both in its favorites (neutral) says who won.
+  if (win && ours && !neutral && cur.sport == Sport::FOOTBALL && tourney_title_named(cur.game_name) != 0) {
+    p.text = "CHAMPIONS!";
+    if (cur.team_alt != 0 && cur.team_alt != splash.color)
+      p.alt = celeb_bright(cur.team_alt);
+  }
+
   if (!ours && !neutral) {
     p.kind = CelebKind::MUTED;
     p.color = celeb_dim(p.color);

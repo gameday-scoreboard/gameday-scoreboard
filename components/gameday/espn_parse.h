@@ -485,6 +485,11 @@ bool parse_upcoming_str(const std::string &json, uint32_t our_team_id, size_t ma
 // target out of range").
 // parse_season (season.h) from a stream, and from a string for the host tests.
 bool parse_season_from(ByteSource &in, uint32_t our_team_id, SeasonRead &out);
+struct Champ;  // champ_card.h
+// The road to a title: the winner's postseason schedule (season_post_url)
+// into c, a row for each playoff game won in the weeks before the title game.
+// False when the document doesn't parse.
+bool parse_champ_road(ByteSource &in, Champ &c);
 bool parse_season_str(const std::string &json, uint32_t our_team_id, SeasonRead &out);
 // parse_golf (espn_parse_impl.h) from a stream, the same way. keep_field:
 // every golfer also goes into out.all, for the golf moments.
