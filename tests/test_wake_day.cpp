@@ -1419,9 +1419,9 @@ static void test_followed_sport_at_night() {
                         {{start, kBetween}, {over, kNightGame}, {end, kDim}, {noon, kBetween}});
   CHECK(p.turns.empty());
   sport_night("a chip alone, dimmed night", false, false, false, {{start, kBetween}, {end, kDim}, {noon, kBetween}});
-  // Turned on by the wake: off again 5 minutes after it, at the night brightness
+  // Turned on by the wake: off again 5 minutes after the last one it was on, 12:19 AM
   sport_night("followed, woken, dimmed night", false, true, true,
-              {{on, kOff}, {start, kBetween}, {over, kNightGame}, {over + 5, kDim}, {noon, kOff}});
+              {{on, kOff}, {start, kBetween}, {over, kNightGame}, {over + 4, kDim}, {noon, kOff}});
   // Screen off: dark at 11 PM whatever is on
   p = sport_night("followed, screen-off night", true, true, false,
                   {{start, kBetween}, {end, kDark}, {noon, kBetween}});
