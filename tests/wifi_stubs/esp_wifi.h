@@ -24,10 +24,22 @@ struct wifi_scan_config_t {
 };
 enum wifi_interface_t { WIFI_IF_STA };
 // ESP-IDF's sizes: neither field has room for a terminator when it is full.
+enum wifi_scan_method_t { WIFI_FAST_SCAN, WIFI_ALL_CHANNEL_SCAN };
 struct wifi_sta_config_t {
   uint8_t ssid[32];
   uint8_t password[64];
+  wifi_scan_method_t scan_method;
+  bool bssid_set;
+  uint8_t bssid[6];
+  uint8_t channel;
 };
+enum wifi_second_chan_t { WIFI_SECOND_CHAN_NONE };
+inline uint8_t radio_channel = 1;
+inline esp_err_t esp_wifi_get_channel(uint8_t *primary, wifi_second_chan_t *second) {
+  *primary = radio_channel;
+  *second = WIFI_SECOND_CHAN_NONE;
+  return ESP_OK;
+}
 union wifi_config_t {
   wifi_sta_config_t sta;
 };
