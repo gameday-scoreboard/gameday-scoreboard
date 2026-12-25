@@ -149,6 +149,15 @@ static void test_field() {
   const struct tm now = at(12, 22, 2, 12, 0);
   t = spot_from(g, now, now);
   CHECK(t.poss == 0 && t.ball == 94 && t.first == -1 && t.threat && strcmp(t.note, "3&GOAL") == 0);
+
+  // The G League's overtime, played to a score, on two short lines
+  g = GameSnapshot();
+  g.state = GameState::IN;
+  g.event_id = "8";
+  g.sport = Sport::BASKETBALL;
+  g.short_detail = "OT to 122";
+  t = spot_from(g, now, now);
+  CHECK(strcmp(t.when, "OT") == 0 && strcmp(t.clock, "TO 122") == 0);
 }
 
 static void test_start() {

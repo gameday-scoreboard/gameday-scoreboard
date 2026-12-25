@@ -11,6 +11,94 @@ using detail::add_part;
 using detail::pregame_records;
 using detail::records_line;
 
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+// The 2026 season's notes, as ESPN wrote them: "NCAA Baseball Championship -
+// Athens Regional - Georgia advances to Super Regional", "... - Atlanta
+// Regional Rescheduled from 5/29", "Women's College World Series -  Texas
+// advances to Championship Finals" (two spaces). A result or a new date is no
+// part of the name.
+std::string diamond_game_name(const std::string &headline) {
+  std::string s = short_game_name(headline);
+  size_t at = s.find(" Rescheduled");
+  if (at != std::string::npos)
+    s.resize(at);
+  at = s.find(" advances to ");
+  if (at != std::string::npos)
+    at = s.rfind(" - ", at);
+  if (at != std::string::npos)
+    s.resize(at);
+  static const char kTitle[] = " Championship - ";  // "NCAA Softball Championship - "
+  at = s.find(kTitle);
+  if (at != std::string::npos && s.compare(0, 5, "NCAA ") == 0)
+    s.erase(5, at + sizeof(kTitle) - 1 - 5);
+  while ((at = s.find("  ")) != std::string::npos)
+    s.erase(at, 1);
+  return s;
+}
+
+// Cut to fit: without the game's number, then the World Series without its
+// final, then a regional without its town.
+std::string diamond_round(const std::string &headline) {
+  std::string s = diamond_game_name(headline);
+  auto cut = [&s](size_t at) {
+    if (s.size() > kTourneyRoundMax && at != std::string::npos)
+      s.resize(at);
+  };
+  cut(s.rfind(" - "));
+  cut(s.find(" Championship Final"));
+  if (s.size() > kTourneyRoundMax && s.compare(0, 5, "NCAA ") == 0)
+    s = s.find(" Super ") != std::string::npos ? "NCAA Super Regional" : "NCAA Regional";
+  cut(s.rfind(' ', kTourneyRoundMax));
+  return s;
+}
+
+namespace detail {
+
+// A few schools outside Division I come with no letters: "CHAM" for
+// Chaminade, and "KENS" for Kentucky State, as KENT is Kent State.
+std::string school_letters(std::string name) {
+  const size_t last = name.rfind(' ');
+  if (last != std::string::npos && last >= 3 && last + 1 < name.size())
+    name[3] = name[last + 1];
+  name.resize(std::min<size_t>(name.size(), 4));
+  for (char &c : name)
+    c = (char) toupper((unsigned char) c);
+  return name;
+}
+
+// ESPN's uid names the league: "s:1~l:14~..." is college baseball and
+// "s:1~l:102~..." softball. MLB's is l:10.
+void college_diamond(JsonObjectConst ev, GameSnapshot &s) {
+  const char *uid = ev["uid"].as<const char *>();
+  const bool softball = uid != nullptr && strstr(uid, "~l:102~") != nullptr;
+  if (!softball && (uid == nullptr || strstr(uid, "~l:14~") == nullptr))
+    return;
+  Baseball &b = s.mlb;
+  b.college = true;
+  // Baseball plays nine but for some doubleheaders' seven, and ESPN marks
+  // those nowhere: a final after seven or eight was one, or the run rule.
+  if (softball || (s.completed && (s.period == 7 || s.period == 8)))
+    b.innings = 7;
+  s.game_name = diamond_game_name(s.game_name);
+  for (const bool ours : {true, false}) {
+    std::string &logo = ours ? s.team_logo : s.opp_logo;
+    // The event's logo is the same picture 500 px wide under a name of its
+    // own: a school in the table takes the file its cards use, and any other
+    // school's goes through ESPN's resizer.
+    std::string url = team_logo_url(softball ? League::CSOFT : League::CBASE, ours ? s.team_id : s.opp_id, "");
+    if (url.empty()) {
+      const size_t guid = logo.find("/guid/"), file = logo.rfind("/default.png");
+      if (guid != std::string::npos && file != std::string::npos)
+        url = "https://a.espncdn.com/combiner/i?img=" + logo.substr(guid, file - guid) + "/default-dark.png&w=64&h=64";
+    }
+    if (!url.empty())
+      logo = std::move(url);
+  }
+}
+
+}  // namespace detail
+#endif
+
 static std::string hits_line(const GameSnapshot &s) {
   const Baseball &b = s.mlb;
   return s.team_abbr + " " + std::to_string(b.team_hits) + " H " + std::to_string(b.team_errors) + " E, " +
@@ -47,6 +135,8 @@ std::string baseball_status_text(const GameSnapshot &s, const TickerOptions &o, 
         return s.short_detail;
       // "Final/10" after extra innings
       out = s.short_detail.rfind("Final", 0) == 0 ? s.short_detail : "Final";
+      if (b.college)
+        add_part(out, s.game_name);  // "Women's College World Series - Elimination Game"
       add_part(out, hits_line(s));
       add_part(out, b.series.empty() ? records_line(s) : b.series);
       return out;
@@ -56,6 +146,8 @@ std::string baseball_status_text(const GameSnapshot &s, const TickerOptions &o, 
   if (b.half != Half::TOP && b.half != Half::BOTTOM) {
     // Between half innings, or a delay: the clock row says which.
     out = hits_line(s);
+    if (b.college)
+      add_part(out, s.game_name);
     add_part(out, b.series);
     return out;
   }
