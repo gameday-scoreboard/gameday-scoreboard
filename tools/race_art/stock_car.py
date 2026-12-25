@@ -1,6 +1,6 @@
 """The stock car on the NASCAR page, modelled and rendered for painting later.
 
-    blender -b --python-exit-code 3 -P car.py -- <render folder>
+    blender -b --python-exit-code 3 -P stock_car.py -- <render folder>
 
 A car of our own design, of no real make and with no markings. Each view is
 rendered in linear light three times: with black paint, with the body white

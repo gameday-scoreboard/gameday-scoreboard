@@ -1,29 +1,43 @@
-"""Packs the rendered stock car into components/gameday/nascar_car_art.h.
+"""Packs a racing series' car into components/gameday/<series>_car_art.h.
 
-    python tools/nascar_art/pack.py <render folder> [--sheet <picture.png>]
+    python tools/race_art/pack.py nascar <render folder> [--sheet <picture.png>]
 
-Reads what car.py rendered and shrinks each view to the widths the NASCAR
-page draws (SIZES). A pixel becomes one byte, an entry in a table all the
+Reads what stock_car.py rendered and shrinks each view to the widths the
+page draws (Series). A pixel becomes one byte, an entry in a table all the
 sizes share. An entry holds the light that reaches the panel whatever the
 paint is (glass, tires, the shine), how much of the body's color and how much
 of the trim's to add to it, and how solid the pixel is. racing_cars.h paints
 the table once a car, then draws it.
 
-The digits on the door are our own, drawn here from strokes: 16 levels a
+The digits on the car are our own, drawn here from strokes: 16 levels a
 pixel, leaning as the door does.
 
 --sheet draws what the panel will, from the packed bytes, for checking by eye.
 """
 import argparse
 import json
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
 
-OUT = Path(__file__).resolve().parents[2] / "components" / "gameday" / "nascar_car_art.h"
-SIZES = [("side", 62), ("side", 56), ("side", 50), ("hero", 104), ("hero", 66)]
-ENTRIES = 255  # and 255 for nothing there
+OUT = Path(__file__).resolve().parents[2] / "components" / "gameday"
+
+
+@dataclass
+class Series:
+    name: str     # in the header's names
+    what: str     # for its top comment
+    entries: int  # in the table; 255 is a pixel with nothing there, so 255 at most
+    sizes: tuple = (("side", 62), ("side", 56), ("side", 50), ("hero", 104), ("hero", 66))
+    # CarArt's pictures, in its order: far, near, side64, hero, hero64
+    art: tuple = ("Side56", "Side62", "Side50", "Hero104", "Hero66")
+
+
+SERIES = {
+    "nascar": Series("Nascar", "The stock car on the NASCAR page and the digits on its door", 255),
+}
 RANGE = 6.0  # the brightest light an entry holds
 SOLID = 0.12  # pixels fainter than this are left out
 
@@ -73,15 +87,15 @@ def layers(src, view, w):
     return np.dstack([coded(rest[..., :3] * k[..., None], RANGE), coded(part[0] * k, RANGE), coded(part[1] * k, RANGE), a * 255])
 
 
-def table(px):
-    """The ENTRIES that fit the pixels best (k-means), and each pixel's."""
+def table(px, size):
+    """The entries that fit the pixels best (k-means), and each pixel's."""
     # Paint and light show; a step in a very bright pixel doesn't
     x = px * np.array([1, 1, 1, 1.4, 1.4, .8])
     rng = np.random.default_rng(1)
-    c = x[rng.choice(len(x), ENTRIES, replace=False)]
+    c = x[rng.choice(len(x), size, replace=False)]
     for _ in range(60):
         near = ((x[:, None] - c[None]) ** 2).sum(-1).argmin(1)
-        for i in range(ENTRIES):
+        for i in range(size):
             m = near == i
             c[i] = x[m].mean(0) if m.any() else x[((x - c[near]) ** 2).sum(-1).argmax()]
     near = ((x[:, None] - c[None]) ** 2).sum(-1).argmin(1)
@@ -143,27 +157,27 @@ def paint(entry, body, trim):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("series", choices=SERIES)
     ap.add_argument("src", type=Path)
     ap.add_argument("--sheet", type=Path)
     args = ap.parse_args()
     info = json.loads((args.src / "info.json").read_text())
+    car = SERIES[args.series]
+    k_ = "k" + car.name
     pics = []
-    for view, w in SIZES:
+    for view, w in car.sizes:
         a = layers(args.src, view, w)
         on = a[..., 5] > SOLID * 255
         rows = np.where(on.any(1))[0]
         pics.append((view, w, a[rows[0]:rows[-1] + 1], on[rows[0]:rows[-1] + 1], rows[0]))
-    entries, near = table(np.concatenate([a[on] for _, _, a, on, _ in pics]))
+    entries, near = table(np.concatenate([a[on] for _, _, a, on, _ in pics]), car.entries)
     h = ["// SPDX-License-Identifier: GPL-3.0-only",
          "// Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.",
-         "// The stock car on the NASCAR page and the digits on its door, made by",
-         "// tools/nascar_art/pack.py; do not edit. racing_cars.h draws them.",
-         "#pragma once", "", '#include "league_switches.h"', "", "#if LEAGUE_NASCAR()", "", "#include <cstdint>", "",
+         f"// {car.what}, made by",
+         "// tools/race_art/pack.py; do not edit. racing_cars.h draws them.",
+         "#pragma once", "", '#include "race_art.h"', "", f"#if LEAGUE_{args.series.upper()}()", "",
          "namespace espn {", "",
-         "// The light whatever the paint is (red, green, blue), then how much of the",
-         "// body's color and of the trim's, all (v / 255)^2 * 6 in linear light, and how",
-         "// solid the pixel is.",
-         f"inline constexpr uint8_t kNascarCarTable[{ENTRIES}][6] = {{"]
+         f"inline constexpr uint8_t {k_}CarTable[{car.entries}][6] = {{"]
     row = []
     for e in entries:
         row.append("{" + ",".join(str(int(v)) for v in e) + "}")
@@ -172,14 +186,8 @@ def main():
             row = []
     if row:
         h.append("    " + ", ".join(row) + ",")
-    h += ["};", "",
-          "struct NascarSprite {", "  uint8_t w, h;",
-          "  const uint8_t (*row)[2];  // each row's first pixel and how many",
-          "  const uint8_t *px;        // those pixels, row by row: an entry in kNascarCarTable",
-          "  uint8_t dw, dh;           // a door digit's size",
-          "  const uint8_t *digit;     // ten of them, two pixels a byte, each row a whole number of bytes",
-          "  int8_t at[3][2];          // the top left of one digit, then of two", "};", ""]
-    total, start, sheet = ENTRIES * 6, 0, []
+    h += ["};", ""]
+    total, start, sheet = car.entries * 6, 0, []
     for view, w, a, on, top in pics:
         idx = np.full(on.shape, 255)
         idx[on] = near[start:start + on.sum()]
@@ -201,22 +209,23 @@ def main():
                 r = list(r) + [0] * (len(r) % 2)
                 packed += [r[i] << 4 | r[i + 1] for i in range(0, len(r), 2)]
         def arr(kind, vals, per):
-            h.append(f"inline constexpr uint8_t kNascar{kind}{name}[] = {{")
+            h.append(f"inline constexpr uint8_t {k_}{kind}{name}[] = {{")
             for i in range(0, len(vals), per):
                 h.append("    " + ",".join(str(v) for v in vals[i:i + per]) + ",")
             h.append("};")
-        h.append(f"inline constexpr uint8_t kNascarRow{name}[][2] = {{{','.join(spans)}}};")
+        h.append(f"inline constexpr uint8_t {k_}Row{name}[][2] = {{{','.join(spans)}}};")
         arr("Px", px, 30)
         arr("Digit", packed, 30)
-        h.append(f"inline constexpr NascarSprite kNascar{name}{{{w}, {len(on)}, kNascarRow{name}, kNascarPx{name}, {dw}, {dh}, "
-                 f"kNascarDigit{name}, {{{', '.join('{%d, %d}' % tuple(p) for p in at)}}}}};")
+        h.append(f"inline constexpr CarSprite {k_}{name}{{{w}, {len(on)}, {k_}Row{name}, {k_}Px{name}, {dw}, {dh}, "
+                 f"{k_}Digit{name}, {{{', '.join('{%d, %d}' % tuple(p) for p in at)}}}}};")
         h.append("")
         size = len(spans) * 2 + len(px) + len(packed)
         total += size
         print(f"{name}: {w}x{len(on)}, {size} bytes, digits {dw}x{dh}")
         sheet.append((idx, masks, at, dw, dh))
-    h += ["}  // namespace espn", "", "#endif  // LEAGUE_NASCAR()", ""]
-    OUT.write_text("\n".join(h), encoding="utf-8", newline="\n")
+    h += [f"inline constexpr CarArt {k_}Car{{{k_}CarTable, {car.entries}, {', '.join(f'&{k_}{a}' for a in car.art)}}};", "",
+          "}  // namespace espn", "", f"#endif  // LEAGUE_{args.series.upper()}()", ""]
+    (OUT / f"{args.series}_car_art.h").write_text("\n".join(h), encoding="utf-8", newline="\n")
     print(f"{total} bytes in all")
     if args.sheet:
         looks = [("5", (235, 235, 235), (20, 60, 190), (200, 20, 30)), ("17", (12, 70, 215), (235, 235, 235), (255, 255, 255)),

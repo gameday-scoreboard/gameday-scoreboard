@@ -15,6 +15,7 @@
 #include "live_sports.h"
 #include "message.h"
 #include "picture.h"
+#include "racing_board.h"
 #include "sport_turn.h"
 #include "ufc_moment.h"
 
@@ -192,6 +193,123 @@ static void test_want() {
   CHECK(sport_want(SportUp::GOLF, true, true, true) == SportUp::GOLF);
   CHECK(sport_want(SportUp::F1, false, true, true) == SportUp::UFC);
 }
+
+// Two racing series with a race on one day.
+static void test_boards() {
+  constexpr BoardOn NO = BoardOn::NO, OVER = BoardOn::OVER, RACE = BoardOn::RACE;
+  constexpr uint32_t DONE = kBoardRunMs, MID = kBoardRunMs - 1;
+  auto turn = [](BoardOn a, BoardOn b, uint32_t away_a, uint32_t away_b, uint32_t run_a, uint32_t run_b, int cur) {
+    const BoardOn on[2] = {a, b};
+    const uint32_t away[2] = {away_a, away_b}, run[2] = {run_a, run_b};
+    return board_turn(on, away, run, 2, cur);
+  };
+  CHECK(turn(NO, NO, 0, 0, 0, 0, -1) == -1);
+  CHECK(turn(NO, NO, 0, 0, 0, MID, 1) == -1);  // the one up has ended
+  CHECK(turn(NO, RACE, UINT32_MAX, 0, 0, 0, -1) == 1);
+  // A race goes before a result that has been shown, once that one's run is out
+  CHECK(turn(OVER, RACE, UINT32_MAX, 0, 0, 0, -1) == 1);
+  CHECK(turn(RACE, OVER, 5000, 0, DONE, MID, 1) == 1);
+  CHECK(turn(RACE, OVER, 5000, 0, DONE, DONE, 1) == 0);
+  for (BoardOn on : {OVER, RACE}) {
+    // Two alike: the one up keeps the page for its run, then the other
+    CHECK(turn(on, on, 0, UINT32_MAX, 0, 0, 0) == 0);
+    CHECK(turn(on, on, 0, UINT32_MAX, MID, 0, 0) == 0);
+    CHECK(turn(on, on, 0, UINT32_MAX, DONE, 0, 0) == 1);
+    CHECK(turn(on, on, 45000, 0, DONE, DONE, 1) == 0);
+    // After a game's turn: the one it cut short, else the one away longer
+    CHECK(turn(on, on, 60000, 75000, MID, DONE, -1) == 0);
+    CHECK(turn(on, on, 75000, 60000, DONE, 1, -1) == 1);
+    CHECK(turn(on, on, 60000, 15000, DONE, DONE, -1) == 0);
+    CHECK(turn(on, on, 15000, 60000, DONE, DONE, -1) == 1);
+  }
+  CHECK(turn(NO, RACE, 0, 60000, MID, DONE, -1) == 1);          // cut short, but over now
+  CHECK(turn(RACE, NO, 0, UINT32_MAX, 10 * DONE, 0, 0) == 0);  // alone, it stays
+  CHECK(board_turn(nullptr, nullptr, nullptr, 0, -1) == -1);
+
+  // What each has on: a result counts as over once it has had its run
+  F1Weekend w = weekend(F1Kind::RACE, F1State::PRE, kNow + 60);
+  CHECK(board_on_for(w, 0, kNow, false) == NO);
+  CHECK(board_on_for(w, 0, kNow, true) == RACE);
+  w = weekend(F1Kind::RACE, F1State::POST, kNow - 6000);
+  CHECK(board_on_for(w, 0, kNow, true) == RACE);
+  CHECK(board_on_for(w, 2, kNow, true) == RACE);  // the race before was shown
+  CHECK(board_on_for(w, 1, kNow, true) == OVER);
+  CHECK(board_on_for(w, 1, kNow + 86400, true) == NO);
+}
+
+#if RACING_BOARDS()
+// Two races under way from the start, `first` ending `end` in and the other an
+// hour later, a frame at a time as the panel goes: a round is read only with
+// the page up, a minute after the last and `read_ms` in the reading. The
+// scoreboard, read apart from it, has a race over `late` after it is. With
+// game, a live game of the owner's takes turns with them, Switch every sw_s.
+static void test_result_shown(int first, uint32_t end, uint32_t read_ms, uint32_t late, bool game, int sw_s) {
+  // The second is whichever series comes next: a build has only as many as are on
+  constexpr SportUp kUp[2] = {SportUp::NASCAR, (SportUp) ((int) SportUp::NASCAR + 1)};
+  constexpr uint32_t kFrame = 100, kHour = 3600000;
+  F1Weekend w[2] = {weekend(F1Kind::RACE, F1State::IN, kNow - 3600), weekend(F1Kind::RACE, F1State::IN, kNow - 3600)};
+  w[0].series = w[1].series = kBoardSeries[0];
+  static F1Race r[2];
+  r[0] = r[1] = {};
+  BoardClock clock[2];
+  SportTurn turn;
+  uint32_t asked[2] = {}, got[2] = {}, raced[2] = {}, result[2] = {}, full[2] = {}, early = 0;
+  int was = -1;
+  for (uint32_t t = kFrame; t < end + 2 * kHour; t += kFrame) {
+    const F1State really[2] = {t >= end + (first == 0 ? 0 : kHour) ? F1State::POST : F1State::IN,
+                               t >= end + (first == 1 ? 0 : kHour) ? F1State::POST : F1State::IN};
+    if (t == end + late)
+      w[first].s[0].state = F1State::POST;
+    if (t == end + kHour + late)
+      w[1 - first].s[0].state = F1State::POST;
+    const auto at = [&turn, &kUp] { return turn.up == kUp[0] ? 0 : turn.up == kUp[1] ? 1 : -1; };
+    if (t % 500 == 0) {
+      BoardOn on[2];
+      uint32_t away[2], run[2];
+      for (int i = 0; i < 2; i++) {
+        on[i] = board_on_for(w[i], clock[i].shown, kNow + t / 1000, true);
+        away[i] = clock[i].drawn_ms == 0 ? UINT32_MAX : t - clock[i].drawn_ms;
+        run[i] = clock[i].run_ms;
+      }
+      const int next = board_turn(on, away, run, 2, at());
+      CHECK(next >= 0);
+      if (next < 0)
+        return;
+      if (next != at())
+        clock[next].pick();
+      sport_step(turn, sport_want(turn.up, false, false, false, kUp[next]), game, t, sport_turn_ms(sw_s));
+    }
+    const int up = at();
+    for (int i = 0; i < 2; i++)
+      if (asked[i] != 0 && t - asked[i] == read_ms) {
+        got[i] = t;
+        r[i].comp = 1;
+        r[i].state = really[i];
+      }
+    if (up >= 0) {
+      // Up again: at once, unless it was up a moment ago
+      if (asked[up] == 0 || t - asked[up] >= 60000 || (up != was && t - got[up] >= 120000))
+        asked[up] = t;
+      const bool over = f1_over(w[up], 0, r[up], got[up]);
+      clock[up].tick(t, got[up] != 0, over, r[up]);
+      full[up] += over && t < end + kHour ? kFrame : 0;
+      (r[up].state == F1State::POST ? result : raced)[up] += t < end + kHour ? kFrame : 0;
+      if (t < end)
+        early = std::max(early, raced[0] > raced[1] ? raced[0] - raced[1] : raced[1] - raced[0]);
+    }
+    was = up;
+    // The result has gone by, all of it and the points with it, soon after the race
+    if (t == end + late + 10 * 60000)
+      CHECK(full[first] >= kBoardRunMs);
+  }
+  // Until then the two had the page alike, and the result had it once
+  CHECK(early <= 2 * kBoardRunMs);
+  CHECK(full[first] >= kBoardRunMs && full[first] <= kBoardRunMs + 1000);
+  CHECK(result[first] <= (late > 0 ? 2 : 1) * kBoardRunMs + 1000);
+  CHECK(result[1 - first] == 0 && raced[1 - first] > raced[first]);
+  CHECK(clock[first].shown == 1 && clock[1 - first].shown == 1);  // and later the other's
+}
+#endif
 
 static void test_step() {
   const uint32_t sw = 60000;  // Switch every: one minute
@@ -945,6 +1063,17 @@ int main() {
   test_live_chips();
   test_by_chips();
   test_want();
+  test_boards();
+#if RACING_BOARDS()
+  for (int first : {0, 1})
+    for (uint32_t end = 1200000; end < 1320000; end += 7100)
+      for (uint32_t read_ms : {100u, 4000u, 12000u})
+        for (uint32_t late : {0u, 30000u, 50000u}) {
+          test_result_shown(first, end, read_ms, late, false, 60);
+          for (int sw_s : {10, 30, 45, 60, 120})
+            test_result_shown(first, end, read_ms, late, true, sw_s);
+        }
+#endif
   test_step();
   test_win_keeps_board();
   test_film_ends_turn();

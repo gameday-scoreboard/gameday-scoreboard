@@ -694,17 +694,17 @@ size_t ufc_week_run(const UfcCard &card, const UfcBoutInfo *info, const UfcTape 
   return n;
 }
 
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
 // The page at every size: with the race the scoreboard has on, or one made of
 // the order alone, partway through every scene of a race and each thing that
 // takes turns once it is over.
-size_t board_run(const F1Weekend &w, bool week_ok, F1Order o, F1Status st, const BoardPoints &pts,
-                 uint8_t knobs, int64_t now) {
+size_t board_run(const BoardSeries &series, const F1Weekend &w, bool week_ok, F1Order o, F1Status st,
+                 const BoardPoints &pts, uint8_t knobs, int64_t now) {
   static const int kSizes[5][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}, {192, 64}};
   size_t n = (size_t) board_last_over(w) + (size_t) board_points_old(w, 1);
   check_text(w.name, "the race's name");
   for (uint8_t i = 0; i < w.nn; i++)
-    check_text(w.names[i].code, "a NASCAR driver's name");
+    check_text(w.names[i].code, "a driver's name");
   for (const BoardPoint &p : pts.row)
     check_text(p.name, "a name in the points");
   F1Weekend later = w;
@@ -720,6 +720,7 @@ size_t board_run(const F1Weekend &w, bool week_ok, F1Order o, F1Status st, const
   f1_apply_round(r, st, o, week_ok ? &w : nullptr, 1000, 0);
   uint16_t top = 0;
   BoardIn b;
+  b.series = &series;
   b.race = s >= 0 ? w.s[s].name : "";
   b.points = &pts;
   b.since_ms = board_since(1000, top, knobs & 1, r.lap, true, 1000, knobs * 100000u);
@@ -786,16 +787,16 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   if (week_ok || order_ok || status_ok || stat_ok)
     sink = sink + f1_run(week, week_ok, order, status, status_ok, stat, knobs, now);
 
-#if LEAGUE_NASCAR()
-  // NASCAR, on the afternoon of a race the seeds have
-  {
+#if RACING_BOARDS()
+  // Each series, on the afternoon of a race the seeds have
+  for (const BoardSeries *series : kBoardSeries) {
     const int64_t then = 1803238080;
     F1Weekend races;
     BoardPoints points;
     ChunkSource a(data, size, chunk), b(data, size, chunk);
-    const bool races_ok = parse_board_races_from(a, then, races, kNascarSeries);
+    const bool races_ok = parse_board_races_from(a, then, races, *series);
     if (parse_board_points_from(b, 4351, points) || races_ok || order_ok || status_ok)
-      sink = sink + board_run(races, races_ok, order, status, points, knobs, then);
+      sink = sink + board_run(*series, races, races_ok, order, status, points, knobs, then);
   }
 #endif
 

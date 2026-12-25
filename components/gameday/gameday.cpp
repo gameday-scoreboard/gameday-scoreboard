@@ -750,8 +750,8 @@ void GamedayComponent::setup() {
   this->load_wx_();
   this->load_fl_();
   this->load_f1_();
-#if LEAGUE_NASCAR()
-  this->load_nascar_();
+#if RACING_BOARDS()
+  this->load_boards_();
 #endif
   this->load_golf_page_();
   this->load_ufc_();
@@ -3309,8 +3309,9 @@ void GamedayComponent::loop() {
   this->fl_tick_();
   this->sport_tick_();
   this->f1_tick_(this->f1_data_, ::espn::SportUp::F1);
-#if LEAGUE_NASCAR()
-  this->f1_tick_(this->nascar_, ::espn::SportUp::NASCAR);
+#if RACING_BOARDS()
+  for (BoardData &d : this->boards_.of)
+    this->f1_tick_(d, d.series().up);
 #endif
   this->golf_page_tick_();
   this->ufc_tick_();
@@ -3417,7 +3418,7 @@ void GamedayComponent::loop() {
         }
         if (this->job_.need_f1 != 0) {
           F1Data &d = *this->job_.f1_data;
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
           F1Data::Fail &f = this->job_.need_f1 == 3   ? static_cast<BoardData &>(d).points_fail
                             : this->job_.need_f1 == 1 ? d.week_fail
                                                       : d.fail;
@@ -3617,16 +3618,10 @@ void GamedayComponent::loop() {
       return;
     }
   }
-#if LEAGUE_NASCAR()
-  if ((this->nascar_.on || this->nascar_watch_()) && network::is_connected() &&
-      ::espn::sport_read_may_start(paused, side_wait, this->strip_quiet_ms_()) &&
-      (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
-    const uint8_t nascar = this->f1_due_(this->nascar_);
-    if (nascar != 0) {
-      this->start_f1_job_(this->nascar_, nascar);
-      return;
-    }
-  }
+#if RACING_BOARDS()
+  if (network::is_connected() && ::espn::sport_read_may_start(paused, side_wait, this->strip_quiet_ms_()) &&
+      (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL) && this->start_board_job_())
+    return;
 #endif
   // The UFC page's reads, the same way, and with a fighter followed the
   // card with the page down, so the Scoreboard knows when their bout is on.
@@ -9655,7 +9650,7 @@ int GamedayComponent::f1_session_(const F1Data &d) const {
 }
 
 int GamedayComponent::f1_follow_(const F1Data &d) const {
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
   if (!d.week.series->gaps) {
     const ::espn::F1Car *c = ::espn::f1_find(d.race, static_cast<const BoardData &>(d).driver.id);
     return c != nullptr ? (int) (c - d.race.car) : -1;
@@ -9677,8 +9672,12 @@ void GamedayComponent::f1_tick_(F1Data &d, ::espn::SportUp page) {
   const bool on = this->sport_up_(page) && this->power_on_ && this->display_on() && this->guard_brightness(255) != 0;
   if (on != d.on) {
     d.on = on;
-    if (on) {
-      // Up again: the weekend first, then a round, at once.
+    // Up again: the weekend first, then a round, at once. A round a minute is
+    // plenty for a board, so one that was up a moment ago, taking turns with
+    // another, reads when it would have.
+    const bool fresh = ::espn::kRacingBoards && !d.week.series->gaps && d.round_ok_ms != 0 &&
+                       now - d.round_ok_ms < 2 * d.week.series->round_ms;
+    if (on && !fresh) {
       d.week_ms = 0;
       d.round_ms = 0;
     }
@@ -9726,7 +9725,7 @@ uint8_t GamedayComponent::f1_due_(const F1Data &d) {
   if (d.fail.waiting(now) || !d.on)
     return 0;  // rounds only for the page up
   const int s = ::espn::f1_active(d.week, tnow);
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
   if (!d.week.series->gaps && this->board_points_due_(static_cast<const BoardData &>(d), s))
     return 3;
 #endif
@@ -9751,7 +9750,7 @@ void GamedayComponent::start_f1_job_(F1Data &d, uint8_t kind) {
   if (kind == 1) {
     d.week_ms = now;
     d.week_t = j.f1_now;
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
   } else if (kind == 3) {
     BoardData &b = static_cast<BoardData &>(d);
     b.points_ms = now;
@@ -9810,22 +9809,26 @@ void GamedayComponent::run_f1_job_() {
   };
   const ::espn::RacingSeries &series = *j.f1_week.series;
   char url[160];
-#if LEAGUE_NASCAR()
-  if (j.need_f1 == 3) {
-    ::espn::board_points_url(url, sizeof(url), series);
-    j.board_points_ok = one(url, nullptr, [&j](::espn::ByteSource &s) {
-      return ::espn::parse_board_points_from(s, j.board_follow, j.board_points);
+#if RACING_BOARDS()
+  // One lambda for a series' points and either kind of its races: each more is another copy of `one`
+  const bool points = j.need_f1 == 3;
+  if (points || j.need_f1 == 1) {
+    const auto *board = points || !series.gaps ? static_cast<const ::espn::BoardSeries *>(&series) : nullptr;
+    if (points)
+      ::espn::board_points_url(url, sizeof(url), series);
+    else if (board != nullptr)
+      ::espn::board_races_url(url, sizeof(url), *board, j.f1_now);
+    else
+      ::espn::f1_weekend_url(url, sizeof(url), series);
+    const bool ok = one(url, nullptr, [&j, &series, board, points](::espn::ByteSource &s) {
+      return points             ? ::espn::parse_board_points_from(s, j.board_follow, j.board_points)
+             : board != nullptr ? ::espn::parse_board_races_from(s, j.f1_now, j.f1_week, *board)
+                                : ::espn::parse_f1_weekend_from(s, j.f1_now, j.f1_week, series);
     });
+    (points ? j.board_points_ok : j.f1_week_ok) = ok;
     return;
   }
-  if (j.need_f1 == 1 && !series.gaps) {
-    ::espn::board_races_url(url, sizeof(url), series, j.f1_now);
-    j.f1_week_ok = one(url, nullptr, [&j, &series](::espn::ByteSource &s) {
-      return ::espn::parse_board_races_from(s, j.f1_now, j.f1_week, series);
-    });
-    return;
-  }
-#endif
+#else
   if (j.need_f1 == 1) {
     ::espn::f1_weekend_url(url, sizeof(url), series);
     j.f1_week_ok = one(url, nullptr, [&j, &series](::espn::ByteSource &s) {
@@ -9833,6 +9836,7 @@ void GamedayComponent::run_f1_job_() {
     });
     return;
   }
+#endif
   if (j.f1_comp == 0)
     return;
   const uint32_t start = millis();
@@ -9846,7 +9850,7 @@ void GamedayComponent::run_f1_job_() {
       j.f1_status_ok =
           one(url, &conn, [&j](::espn::ByteSource &s) { return ::espn::parse_f1_status_from(s, j.f1_status); });
   }
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
   if (!series.gaps) {
     ::espn::board_drop_unplaced(j.f1_order);
     ::espn::board_stopped(j.f1_status);
@@ -9947,7 +9951,7 @@ void GamedayComponent::run_ufc_job_() {
 void GamedayComponent::apply_f1_job_() {
   Job &j = this->job_;
   F1Data &d = *j.f1_data;
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
   if (j.need_f1 == 3) {
     this->apply_board_points_(static_cast<BoardData &>(d));
     return;
@@ -9957,7 +9961,7 @@ void GamedayComponent::apply_f1_job_() {
   const uint32_t now = millis() == 0 ? 1 : millis();
   // The weekend read and the rounds each keep their own failures and wait
   const bool week = j.need_f1 == 1;
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
   if (week && !d.week.series->gaps && ::espn::board_lost_races(d.week, j.f1_week, j.f1_now))
     j.f1_week_ok = false;
 #endif
@@ -9991,7 +9995,7 @@ void GamedayComponent::apply_f1_job_() {
   }
   if (week) {
     const bool changed = j.f1_week.event != d.week.event || !d.week.valid;
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
     if (!d.week.series->gaps)
       ::espn::board_keep_ended(d.week, j.f1_week, j.f1_now, now - d.week_ok_ms);
 #endif
@@ -10014,12 +10018,12 @@ void GamedayComponent::apply_f1_job_() {
   const uint8_t cars = d.race.n;
   const ::espn::F1State state = d.race.state;
   const bool first = d.round_ok_ms == 0;
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
   const uint32_t sum = ::espn::board_sum(d.race);
 #endif
   ::espn::f1_apply_round(d.race, j.f1_status, j.f1_order, &d.week, now, d.round_ok_ms, follow_id,
                          d.week.series->stale_ms);
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
   if (!d.week.series->gaps) {
     BoardData &b = static_cast<BoardData &>(d);
     b.since_ms = ::espn::board_since(b.since_ms, b.top_lap, cars, d.race.lap, ::espn::board_sum(d.race) != sum,
@@ -10040,9 +10044,10 @@ void GamedayComponent::apply_f1_job_() {
 }
 
 ::espn::F1Screen GamedayComponent::f1_draw(::espn::F1Frame &f) {
-#if LEAGUE_NASCAR()
-  if (this->nascar_.on)
-    return this->board_draw_(this->nascar_, f);
+#if RACING_BOARDS()
+  for (BoardData &b : this->boards_.of)
+    if (b.on)
+      return this->board_draw_(b, f);
 #endif
   F1Data &d = this->f1_data_;
   d.big = ::espn::f1_big(f);
@@ -10498,26 +10503,32 @@ static void put_team(JsonObject o, uint8_t league, uint32_t id, const char *name
   }
 }
 
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
 // nascardriver, "4480:Chris Buescher" or "" for none; and nascar, what the
 // page is doing, as f1 says it. race: the race followed now, or the next one.
-// How old its order is goes in ages (ages_json_).
-// drivers: the cars entered, "4480:BUESCHER", for picking the one to follow.
-void GamedayComponent::nascar_state_(JsonDocument &doc) const {
-  const BoardData &d = this->nascar_;
+// How old its order is goes in ages (ages_json_). drivers: the cars entered,
+// "4480:BUESCHER", for picking the one to follow.
+void GamedayComponent::board_state_(const BoardData &d, JsonDocument &doc) const {
+  // One function each, where every o["key"] = v compiles to code of its own
+  struct Put {
+    __attribute__((noinline)) static void number(JsonObject o, const char *key, int32_t v) {
+      o[JsonString(key, true)] = v;
+    }
+    __attribute__((noinline)) static void flag(JsonObject o, const char *key, bool v) { o[JsonString(key, true)] = v; }
+  };
   char text[40];
   ::espn::board_driver_text(d.driver, text, sizeof(text));
-  doc["nascardriver"] = (char *) text;  // char *: the document copies it
+  doc[d.series().driver] = (char *) text;  // char *: the document copies it
   const int s = this->f1_session_(d);
   const bool followed = s >= 0 && d.race.comp == d.week.s[s].comp;
-  JsonObject o = doc["nascar"].to<JsonObject>();
-  o["on"] = d.on;
+  JsonObject o = doc[d.series().key].to<JsonObject>();
+  Put::flag(o, "on", d.on);
   o["race"] = d.week.valid ? (const char *) d.week.name : "";
-  o["racing"] = s >= 0;
-  o["lap"] = followed ? d.race.lap : 0;
-  o["cars"] = followed ? d.race.n : 0;
-  o["over"] = ::espn::f1_over(d.week, s, d.race, d.round_ok_ms);
-  o["fails"] = std::max({d.fail.b.streak, d.week_fail.b.streak, d.points_fail.b.streak});
+  Put::flag(o, "racing", s >= 0);
+  Put::number(o, "lap", followed ? d.race.lap : 0);
+  Put::number(o, "cars", followed ? d.race.n : 0);
+  Put::flag(o, "over", ::espn::f1_over(d.week, s, d.race, d.round_ok_ms));
+  Put::number(o, "fails", std::max({d.fail.b.streak, d.week_fail.b.streak, d.points_fail.b.streak}));
   JsonArray drivers = o["drivers"].to<JsonArray>();
   for (uint8_t i = 0; i < d.week.nn; i++) {
     snprintf(text, sizeof(text), "%u:%s", (unsigned) d.week.names[i].id, d.week.names[i].code);
@@ -11021,8 +11032,9 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
     for (uint8_t i = 0; i < d.week.nn; i++)
       drivers.add((const char *) d.week.names[i].code);
   }
-#if LEAGUE_NASCAR()
-  this->nascar_state_(doc);
+#if RACING_BOARDS()
+  for (const BoardData &d : this->boards_.of)
+    this->board_state_(d, doc);
 #endif
   // The UFC page (ufc.h): what the owner follows (ufc_settings.h), ufccards,
   // "main", "maincard", "all" or "off", and ufcfighters, "4285679:Israel
@@ -11332,18 +11344,26 @@ void GamedayComponent::ages_json_(PsString &out) const {
   const uint32_t fl_ms = this->fl_read_ms_;
   const uint32_t f1_ms = this->f1_data_.round_ok_ms;
   const uint32_t ufc_ms = this->ufc_.ok_ms;
-#if LEAGUE_NASCAR()
-  const uint32_t nascar_ms = this->nascar_.round_ok_ms;
-  const uint32_t nascar_moved_ms = this->nascar_.since_ms;
+#if RACING_BOARDS()
+  uint32_t board_ms[::espn::kBoards], moved_ms[::espn::kBoards];
+  for (uint8_t i = 0; i < ::espn::kBoards; i++) {
+    board_ms[i] = this->boards_.of[i].round_ok_ms;
+    moved_ms[i] = this->boards_.of[i].since_ms;
+  }
 #endif
   const uint32_t now = millis();
-  char buf[152 + 64];  // ages_json's widest is 144 characters, board_ages_add's 57 more
+#if RACING_BOARDS()
+  char buf[152 + 64 * ::espn::kBoards];  // ages_json's widest is 144 characters, board_ages_add's 59 more a board
+#else
+  char buf[152];
+#endif
   ::espn::ages_json(buf, sizeof(buf), ::espn::read_age_s(wx_ms, now), this->wx_wait_s_(),
                     ::espn::read_age_s(fl_ms, now), this->fl_wait_s_(), ::espn::read_age_s(f1_ms, now),
                     ::espn::read_age_s(ufc_ms, now));
-#if LEAGUE_NASCAR()
-  ::espn::board_ages_add(buf, sizeof(buf), "nascar", ::espn::read_age_s(nascar_ms, now),
-                         ::espn::read_age_s(nascar_moved_ms, now));
+#if RACING_BOARDS()
+  for (uint8_t i = 0; i < ::espn::kBoards; i++)
+    ::espn::board_ages_add(buf, sizeof(buf), ::espn::kBoardSeries[i]->key, ::espn::read_age_s(board_ms[i], now),
+                           ::espn::read_age_s(moved_ms[i], now));
 #endif
   out += buf;
 }
@@ -14317,8 +14337,10 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
   ::espn::WakePrefs wake = this->wake_;
   PrefsFl fl = this->fl_;
   PrefsF1 f1 = this->f1_data_.prefs;
-#if LEAGUE_NASCAR()
-  ::espn::BoardDriver nascar = this->nascar_.driver;
+#if RACING_BOARDS()
+  ::espn::BoardDriver racer[::espn::kBoards];
+  for (uint8_t i = 0; i < ::espn::kBoards; i++)
+    racer[i] = this->boards_.of[i].driver;
 #endif
   uint8_t golf_scenes = 0;  // the golf page's scenes, 0 for no change
   int golf_moments = -1;   // the golf page's moments on (1) or off (0), -1 for no change
@@ -14717,7 +14739,7 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
         break;
 #if LEAGUE_NASCAR()
       case ::espn::SetKind::NASCAR_DRIVER:
-        ::espn::board_driver_from(op.text, nascar);
+        ::espn::board_driver_from(op.text, racer[::espn::board_at(::espn::SportUp::NASCAR)]);
         break;
 #endif
     }
@@ -14729,8 +14751,9 @@ void GamedayComponent::apply_ops_(const std::vector<::espn::SetOp> &ops, bool an
   this->set_wake_(wake);
   this->set_fl_(fl);
   this->set_f1_(f1);
-#if LEAGUE_NASCAR()
-  this->set_nascar_driver_(nascar);
+#if RACING_BOARDS()
+  for (uint8_t i = 0; i < ::espn::kBoards; i++)
+    this->set_board_driver_(this->boards_.of[i], racer[i]);
 #endif
   if (golf_scenes != 0)
     this->set_golf_scenes_(golf_scenes);
