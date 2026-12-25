@@ -58,7 +58,7 @@ namespace detail {
 // Chaminade, and "KENS" for Kentucky State, as KENT is Kent State.
 std::string school_letters(std::string name) {
   const size_t last = name.rfind(' ');
-  if (last != std::string::npos && last > 3 && last + 1 < name.size())
+  if (last != std::string::npos && last >= 3 && last + 1 < name.size())
     name[3] = name[last + 1];
   name.resize(std::min<size_t>(name.size(), 4));
   for (char &c : name)

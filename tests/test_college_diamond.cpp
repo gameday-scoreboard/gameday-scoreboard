@@ -264,6 +264,16 @@ static void test_finals() {
   GameSnapshot k = event("event_cbase_noletters.json", kEKU);
   CHECK_EQ(k.opp_abbr, std::string("KENS"));
   CHECK_EQ(k.opp_logo, school_logo(2310));
+  // A name whose fourth character is its space: no stray space in the letters.
+  std::string cal = slurp("event_cbase_noletters.json");
+  const std::string kyst = "\"Kentucky State\"";
+  const size_t at = cal.find(kyst);
+  CHECK(at != std::string::npos);
+  if (at != std::string::npos)
+    cal.replace(at, kyst.size(), "\"Cal Tech\"");
+  GameSnapshot ct;
+  CHECK(parse_event_str(cal, Sport::BASEBALL, kEKU, ct));
+  CHECK_EQ(ct.opp_abbr, std::string("CALT"));
   GameSnapshot h = event("event_cbase_smallschool.json", kHawaii);
   CHECK_EQ(h.opp_abbr, std::string("CHAM"));
   CHECK_EQ(h.opp_logo, std::string("https://a.espncdn.com/combiner/i?img=/guid/ac97e846-3743-337d-94e1-b935381e9b97/"
