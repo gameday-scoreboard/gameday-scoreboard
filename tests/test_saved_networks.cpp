@@ -1372,13 +1372,108 @@ static void test_hotspot_typo_after_a_first_setup() {
   CHECK(o.saved() == "Home");
   CHECK(hotspot_key(o).size() == 8);
 
-  // A network saved while the app's setup runs goes into the slot as before:
-  // the app giving up takes it out of memory on a new panel.
+}
+
+// A new panel, and two networks typed on its hotspot page in a row. The join
+// to the first is already under way and still lands after the second Save
+// (ESPHome 2026.12.2's set_sta() doesn't stop it). The panel stays on Guest,
+// which it saves, and Home, typed last, is what the next start tries first.
+static void test_new_panel_two_networks_typed() {
+  Panel p;
+  p.boot();
+  p.hotspot_save("Guest", "pw-guest");
+  p.wifi.radio = p.wifi.get_sta();
+  p.hotspot_save("Home", "pw-home");
+  p.land();
+  CHECK(p.wifi.on_air == "Guest");
+  CHECK(p.saved() == "Guest");
+  // A drop now goes back to the one that worked.
+  CHECK(p.live_pw() == "Guest:pw-guest");
+  CHECK(p.wifi.slot.get_ssid().str() == "Home");
+  CHECK(p.wifi.slot.get_password().str() == "pw-home");
+  p.boot();
+  CHECK(p.live_pw() == "Home:pw-home,Guest:pw-guest");
+  p.join();
+  CHECK(p.saved() == "Home,Guest");
+
+  // The second one was the typo: a minute after the next start the panel is
+  // back on the first.
+  Panel t;
+  t.boot();
+  t.hotspot_save("Home", "pw-home");
+  t.wifi.radio = t.wifi.get_sta();
+  t.hotspot_save("Hoem", "pw-home");
+  t.land();
+  t.boot();
+  CHECK(t.live() == "Hoem,Home");
+  t.run(SavedNetworks::PENDING_MS);
+  CHECK(t.live_pw() == "Home:pw-home");
+  CHECK(t.saved() == "Home");
+}
+
+// A new panel, and a network typed on its hotspot page while the app's own
+// try runs.
+static void test_new_panel_hotspot_save_during_the_apps_try() {
+  // A typo there is not in flash, so an unplug offers setup again.
+  Panel p;
+  p.boot();
+  p.app.send("Hotel", "pw-wrong");
+  p.hotspot_save("Home", "typo");
+  CHECK(p.wifi.slot.get_ssid().empty());
+  p.app.give_up();
+  p.boot();
+  CHECK(p.saved().empty());
+  CHECK(p.wifi.live.empty());
+  CHECK(hotspot_key(p).empty());
+
+  // The right one outlives the app's try, and is saved once it joins.
+  Panel c;
+  c.boot();
+  c.app.send("Hotel", "pw-wrong");
+  c.hotspot_save("Cabin", "pw-cabin");
+  c.run(30000);
+  c.app.give_up();
+  CHECK(c.live_pw() == "Cabin:pw-cabin");
+  CHECK(c.saved().empty());
+  c.join();
+  CHECK(c.saved() == "Cabin");
+  CHECK(c.wifi.slot.get_password().str() == "pw-cabin");
+  c.boot();
+  CHECK(c.live_pw() == "Cabin:pw-cabin");
+
+  // The app's network lands after all, late: both are kept.
+  Panel l;
+  l.boot();
+  l.app.send("Hotel", "pw-hotel");
+  l.hotspot_save("Cabin", "pw-cabin");
+  l.run(30000);
+  l.app.give_up();
+  l.land();
+  CHECK(l.saved() == "Hotel");
+  CHECK(l.live_pw() == "Hotel:pw-hotel");
+  l.boot();
+  CHECK(l.live_pw() == "Cabin:pw-cabin,Hotel:pw-hotel");
+
+  // The app's network joins in time: set up on it, as with nothing typed.
+  Panel a;
+  a.boot();
+  a.app.send("Hotel", "pw-hotel");
+  a.hotspot_save("Cabin", "typo");
+  a.land();
+  a.app.succeeded();
+  a.boot();
+  CHECK(a.saved() == "Hotel");
+  CHECK(a.live_pw() == "Hotel:pw-hotel");
+
+  // Typed before the app's try, and the app's joins: the app's is the newer.
   Panel b;
   b.boot();
-  b.app.send("Hotel", "pw-wrong");
-  b.hotspot_save("Home", "pw-home");
-  CHECK(b.wifi.slot.get_ssid().str() == "Home");
+  b.hotspot_save("Cabin", "typo");
+  b.app.send("Hotel", "pw-hotel");
+  b.land();
+  b.app.succeeded();
+  CHECK(b.wifi.slot.get_ssid().str() == "Hotel");
+  CHECK(b.saved() == "Hotel");
 }
 
 // Setup takes no password: a new panel, also after a wrong password on its
@@ -2131,6 +2226,8 @@ int main() {
   test_hotspot_password_each_outage();
   test_new_panel_hotspot_typo_then_unplug();
   test_hotspot_typo_after_a_first_setup();
+  test_new_panel_two_networks_typed();
+  test_new_panel_hotspot_save_during_the_apps_try();
   test_hotspot_open_for_setup();
   printf("%d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;

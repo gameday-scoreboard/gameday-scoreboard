@@ -335,13 +335,34 @@ void SavedNetworks::note_connected(const wifi::WiFiAP &ap) {
   // The same on a new panel: with nothing saved, only a setup from the app
   // that gave up leaves the setup network in memory at a join.
   const bool first_late = ap.get_ssid().empty() && !this->in_setup_ && this->count() == 0;
+  // A first network typed on the hotspot page has waited for this to go into
+  // ESPHome's slot (hotspot_save()).
+  const bool slot_due = this->slot_ == Slot::ON_JOIN;
+  this->slot_ = Slot::WRITTEN;
+  if (first_late || slot_due) {
+    // As if the list had seen this one in the slot: with nothing seen,
+    // merge_slot() saves whatever the slot holds at the next start, a typo
+    // too. note_joined_() saves the list.
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    this->list_.slot_hash = wifi_list::slot_hash(ssid.c_str(), password.c_str());
+  }
   this->note_joined_(ssid, password);
   // ESPHome's slot too, which improv_ble saves only for a join in time:
   // WiFiComponent::start() reads the slot, and with a blank one it starts as
   // on a new panel until the join. Then the network goes into memory, for the
   // next drop.
-  if (first_late) {
-    wifi::global_wifi_component->save_wifi_sta(ssid.c_str(), password.c_str());
+  if (first_late || slot_due) {
+    // set_sta() doesn't stop a join under way (ESPHome 2026.12.2), so the one
+    // that landed can be a network typed or sent before the last one typed.
+    // The last one goes into the slot: the next start tries it first for a
+    // minute, with the one that joined behind it (merge_slot()).
+    const std::string typed = ap.get_ssid().str();
+    if (typed.empty() || typed == ssid) {
+      wifi::global_wifi_component->save_wifi_sta(ssid.c_str(), password.c_str());
+    } else {
+      ESP_LOGI(TAG, "Joined %s before the network typed last; the next start tries that one first", ssid.c_str());
+      wifi::global_wifi_component->save_wifi_sta(typed.c_str(), ap.get_password().c_str());
+    }
     this->apply_();
   }
 }
@@ -358,10 +379,6 @@ void SavedNetworks::note_joined_(const std::string &ssid, const std::string &pas
   // with the old one. A hotspot held for the phone's page keeps the old one:
   // the driver reads it only as the hotspot starts.
   this->new_hotspot_key_();
-  // A first network typed on the hotspot page has waited for this to go into
-  // ESPHome's slot (hotspot_save()).
-  const bool slot_due = this->slot_ == Slot::ON_JOIN;
-  this->slot_ = Slot::WRITTEN;
   // switch_to() worked. It narrowed the live list to this network, so the
   // whole list goes back below, with this one now at the front.
   bool switched = false;
@@ -427,9 +444,7 @@ void SavedNetworks::note_joined_(const std::string &ssid, const std::string &pas
       this->save_();
     }
   }
-  if (slot_due)
-    wifi::global_wifi_component->save_wifi_sta(ssid.c_str(), password.c_str());
-  if (switched || was_setup || fell_back || slot_due)
+  if (switched || was_setup || fell_back)
     this->apply_();
 }
 
@@ -472,12 +487,13 @@ bool SavedNetworks::hotspot_save(const std::string &ssid, const std::string &pas
     }
     trying_unsaved(true);
     this->hotspot_during_app_ = app_provisioning();  // see app_gave_up_()
-    if (this->slot_ != Slot::WRITTEN && this->count() == 0 && !this->hotspot_during_app_) {
+    if (this->slot_ != Slot::WRITTEN && this->count() == 0) {
       // The first network of a panel that has never been set up. In the slot
       // before it joins, a typo was taken for the panel's network at the next
       // start (merge_slot()), which then waited for a router in place of
       // offering setup again. The live list alone starts the same join:
-      // save_wifi_sta() is the write and this set_sta().
+      // save_wifi_sta() is the write and this set_sta(). A setup from the app
+      // that gives up leaves it there (app_gave_up_()).
       wifi::WiFiAP first{};
       first.set_ssid(ssid.c_str());
       first.set_password(password.c_str());
