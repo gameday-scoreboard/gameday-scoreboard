@@ -13,6 +13,7 @@
 // and the same on every run of the same code, so CI can compare them with a
 // budget and with the base branch. scripts/size_budget.py reads the output.
 //   make -C tests heap
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -22,6 +23,7 @@
 #include <string>
 #include <vector>
 
+#include "champ_card.h"
 #include "espn_parse.h"
 #include "espn_parse_impl.h"
 #include "flights.h"
@@ -135,7 +137,7 @@ static const struct {
     {"scan_ncaa_live", 39}, {"scan_ncaa_day", 7},    {"scan_nba_day", 4},       {"scan_nhl_day", 6},
     {"poll_ncaa_scoreboard", 8}, {"poll_nfl_event", 11}, {"poll_mlb_event", 9}, {"poll_nba_event", 9},
     {"poll_nhl_event", 10}, {"poll_soccer_event", 17}, {"summary_nfl", 8},      {"summary_mlb", 228},
-    {"poll_golf", 15},      {"poll_golf_field", 38}, {"schedule_nfl", 5},
+    {"poll_golf", 15},      {"poll_golf_field", 38}, {"schedule_nfl", 5},     {"champ_road", 9},
 };
 
 static size_t max_allocs(const char *name) {
@@ -525,6 +527,30 @@ int main() {
     measure("schedule_nfl", [&] {
       std::vector<Upcoming> up;
       return parse_upcoming(json, 6, 4, up);
+    });
+  }
+  {
+    // The Champions card's road (champ_card.h): Indiana's 2025 postseason.
+    std::string json = slurp("fixtures/schedule_ncaa_ind_2025_post.json");
+    GameSnapshot title;
+    if (!parse_scoreboard_str(slurp("fixtures/scoreboard_ncaa_cfp_final.json"), "401769076", 84, title))
+      failures++;
+    const Champ won = champ_from_final(title);
+    struct Text : ByteSource {
+      const std::string &s;
+      size_t at{0};
+      explicit Text(const std::string &str) : s(str) {}
+      size_t next_block(char *dst, size_t n) override {
+        const size_t k = std::min(n, s.size() - at);
+        memcpy(dst, s.data() + at, k);
+        at += k;
+        return k;
+      }
+    };
+    measure("champ_road", [&] {
+      Champ c = won;
+      Text src(json);
+      return parse_champ_road(src, c) && c.n == 3;
     });
   }
   {

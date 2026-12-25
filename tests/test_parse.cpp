@@ -2656,6 +2656,51 @@ static void test_fav_failed_reads() {
   CHECK_EQ(fav_failed_reads(16, false, false, 12), 64);  // the board's game answers: 4 for each team
 }
 
+// Back in Favorite teams with a game that was live when it was last read:
+// what happened since is celebrated and sent only while it is news.
+static void test_fav_old_news() {
+  const uint32_t min = 60000, day = 24 * 60 * min;
+  GameSnapshot last = live(7, 3), won = live(21, 3, GameState::POST);
+  CHECK_EQ(decide_splash(last, won, true).text, std::string("DAL WINS!"));  // what the old read would set off
+  CHECK(!fav_old_news(last, 5000, 5000 + 10000));         // the board's own poll
+  CHECK(!fav_old_news(last, 5000, 5000 + 20 * min));      // won during a 20-minute outage
+  CHECK(!fav_old_news(last, 5000, 5000 + 31 * min));      // the other game had its turn: Switch every at 30 minutes
+  CHECK(!fav_old_news(last, 5000, 5000 + 60 * min));
+  CHECK(fav_old_news(last, 5000, 5000 + 60 * min + 1));
+  CHECK(fav_old_news(last, 5000, 5000 + 17 * 60 * min));  // Live games since last night
+  CHECK(fav_old_news(last, 5000, 5000 + 16 * day));
+  // millis() wrapping (49.7 days) between the two reads.
+  CHECK(!fav_old_news(last, 0xFFFFFFFFu - 5000, 5000));
+  CHECK(fav_old_news(last, 0xFFFFFFFFu - 5000, 61 * min));
+  // A favorite added during a game has no read before this one.
+  CHECK(!fav_old_news(GameSnapshot{}, 0, 3 * day));
+  // Last read before the start, as a game with no time yet is for up to six
+  // hours: its start goes out. A final already read has nothing left to tell.
+  CHECK(!fav_old_news(live(0, 0, GameState::PRE), 5000, 5000 + 6 * 60 * min));
+  CHECK(!fav_old_news(won, 5000, 5000 + day));
+
+  // Home Assistant: that game's final from last night never fires, and the
+  // other favorite's next score still does.
+  GameSnapshot other = live(0, 0);
+  other.event_id = "other";
+  HaTracker t;
+  CHECK(t.update(last, false).empty());
+  CHECK(t.update(other, false).empty());
+  t.forget(last.event_id);
+  t.forget("never seen");
+  CHECK(t.update(won, false).empty());
+  other.team_score = 3;
+  CHECK_EQ(sf(t.update(other, false)).size(), (size_t) 1);
+  // Still on when the board is back: the next things that happen are news.
+  HaTracker back;
+  CHECK(back.update(last, false).empty());
+  back.forget(last.event_id);
+  CHECK(back.update(live(14, 3), false).empty());  // still on: the touchdown while away is old
+  auto e = sf(back.update(won, false));
+  CHECK_EQ(e.size(), (size_t) 2);  // the last touchdown and the final
+  CHECK(e.back().kind == HaKind::FINAL);
+}
+
 // How often a favorite's game that hasn't started is looked at, so a start
 // that is set, moved up or missing is seen.
 static void test_fav_look_every() {
@@ -8101,8 +8146,33 @@ static void test_update_nudge() {
   t.dark = true;
   CHECK(!update_nudge_on(t, d));
   CHECK_EQ(d.day, 0);
-  // It starts the first time it may show and runs an hour.
+  // So does a page with no ticker: After the game's, or a golf round's.
   t.dark = false;
+  t.covered = true;
+  CHECK(!update_nudge_on(t, d));
+  CHECK_EQ(d.day, 0);
+  {
+    // Game days only: off from the last final, on at 6:45 for a 7 PM game.
+    // It says so for the 15 minutes before the game, and not under it.
+    UpdateNudgeInputs g = in;
+    UpdateNudgeDay day;
+    g.dark = true;
+    for (int s = 0; s < 105 * 60; s += 10) {
+      g.now = in.now + s;
+      CHECK(!update_nudge_on(g, day));
+    }
+    CHECK_EQ(day.day, 0);
+    g.hour = 18;
+    g.dark = false;
+    g.now = in.now + 105 * 60;
+    CHECK(update_nudge_on(g, day));
+    g.now += 14 * 60;
+    CHECK(update_nudge_on(g, day));
+    g.live = true;
+    CHECK(!update_nudge_on(g, day));
+  }
+  // It starts the first time it may show and runs an hour.
+  t.covered = false;
   t.now = in.now + 600;
   CHECK(update_nudge_on(t, d));
   CHECK_EQ(d.day, in.today);
@@ -8114,6 +8184,10 @@ static void test_update_nudge() {
   CHECK(!update_nudge_on(t, d));
   CHECK_EQ(d.since, in.now + 600);
   t.live = false;
+  t.covered = true;  // and another page
+  CHECK(!update_nudge_on(t, d));
+  CHECK_EQ(d.since, in.now + 600);
+  t.covered = false;
   CHECK(update_nudge_on(t, d));
   t.now = in.now + 600 + kUpdateNudgeS - 1;
   CHECK(update_nudge_on(t, d));
@@ -11417,6 +11491,12 @@ static void test_message() {
   CHECK_EQ(message_clean("Jos\xC3\xA9\xE2\x80\x99s", kMsgTextMax, true), std::string("Jos\xC3\xA9\xE2\x80\x99s"));
   // Cut at the cap, never inside a character, and no trailing space.
   CHECK_EQ(message_clean("abc\xC3\xA9", 4, true), std::string("abc"));
+  // 200 accented letters from Home Assistant are 400 bytes: the banner keeps
+  // the first 100, none cut in half.
+  std::string accents, kept;
+  for (int i = 0; i < 200; i++)
+    (i < 100 ? kept : accents) += "\xC3\xA9";
+  CHECK_EQ(message_clean(kept + accents, kMsgTextMax, true), kept);
   CHECK_EQ(message_clean("ab cd", 3, true), std::string("ab"));
   CHECK_EQ(message_clean(std::string(300, 'x'), kMsgTextMax, true).size(), kMsgTextMax);
   // A byte that isn't UTF-8 is left out: the state document carries the
@@ -14901,6 +14981,7 @@ int main() {
   test_favorites();
   test_rival_favorites();
   test_fav_read_due();
+  test_fav_old_news();
   test_fav_look_every();
   test_fav_failed_reads();
   test_fav_action();
