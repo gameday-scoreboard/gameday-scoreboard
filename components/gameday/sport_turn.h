@@ -183,6 +183,13 @@ inline bool f1_holds(const F1Weekend &w, int64_t now, bool follows_driver) {
   return f1_on_for(w, now, follows_driver) && w.s[f1_active(w, now)].state != F1State::POST;
 }
 
+// Whether a race goes to sport_want as on. Its result stays on the Scoreboard
+// for hours after (f1_active), but not in front of a golf round being played:
+// with one on (golf), only a session about to start or running counts.
+inline bool f1_wants(const F1Weekend &w, int64_t now, bool follows_driver, bool golf) {
+  return golf ? f1_holds(w, now, follows_driver) : f1_on_for(w, now, follows_driver);
+}
+
 // Game-day wake's start for F1 and NASCAR: a race, sprint or qualifying
 // session is lead minutes away or less, as a team's kickoff is. From its
 // listed start on, f1_holds has it, late or not.

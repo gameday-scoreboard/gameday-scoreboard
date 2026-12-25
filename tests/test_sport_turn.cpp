@@ -230,6 +230,27 @@ static void test_shorter_takes_over() {
   CHECK(film.up == SportUp::UFC);
 }
 
+// A race's result stays up for hours, but a golf round being played comes
+// first: from the race that just ended, and with the round up already.
+static void test_result_yields_to_golf() {
+  const F1Weekend over = weekend(F1Kind::RACE, F1State::POST, kNow - 6000);
+  const F1Weekend on = weekend(F1Kind::RACE, F1State::IN, kNow - 6000);
+  const F1Weekend soon = weekend(F1Kind::RACE, F1State::PRE, kNow + 60);
+  const auto want = [](SportUp cur, const F1Weekend &w, bool golf) {
+    return sport_want(cur, f1_wants(w, kNow, true, golf), golf, false);
+  };
+  CHECK(want(SportUp::F1, over, true) == SportUp::GOLF);
+  CHECK(want(SportUp::GOLF, over, true) == SportUp::GOLF);
+  CHECK(want(SportUp::NONE, over, true) == SportUp::GOLF);
+  // Running or about to start, it takes the screen from the round
+  CHECK(want(SportUp::GOLF, on, true) == SportUp::F1);
+  CHECK(want(SportUp::GOLF, soon, true) == SportUp::F1);
+  // With no round on the result stays, and comes back after one
+  CHECK(want(SportUp::F1, over, false) == SportUp::F1);
+  CHECK(want(SportUp::GOLF, over, false) == SportUp::F1);
+  CHECK(!f1_wants(on, kNow, false, true) && !f1_wants(on, kNow, false, false));
+}
+
 static void test_step() {
   const uint32_t sw = 60000;  // Switch every: one minute
   {
@@ -983,6 +1004,7 @@ int main() {
   test_by_chips();
   test_want();
   test_shorter_takes_over();
+  test_result_yields_to_golf();
   test_step();
   test_win_keeps_board();
   test_film_ends_turn();
