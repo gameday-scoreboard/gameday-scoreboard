@@ -1,3 +1,3 @@
-- try: With Night schedule on and Screen at night on, follow a driver, golfer or fighter who is on during the night hours, with the Scoreboard up. The panel goes to its normal brightness while they're on and back to the night brightness after.
+- try: With Night schedule and Screen at night on, follow a driver, golfer or fighter who is on late, with the Scoreboard up. The panel is at normal brightness while they are on, and dims after.
 - try: Pick the Clock page during it. The night brightness is back.
 - bench: An automatic update waits for a race, a golf round or a bout on the Scoreboard and installs once it's over.
