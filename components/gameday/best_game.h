@@ -17,7 +17,8 @@
 namespace espn {
 
 // The game counts as late from here (per mille of regulation): the fourth
-// quarter, the last ten minutes of a college basketball game, the 7th inning.
+// quarter, the last ten minutes of a college basketball game, the 7th inning
+// (softball's 6th).
 constexpr int kLateProgress = 750;
 // What a game already on the board gets on top of its own interest, so the
 // pick moves only for a clearly better game, not a field goal's worth.
@@ -36,6 +37,10 @@ inline Regulation regulation(League league) {
     return {4, 600};
   if (league == League::MCBB)
     return {2, 1200};
+#if LEAGUE_CSOFT()
+  if (league == League::CSOFT)
+    return {7, 0};
+#endif
   switch (league_sport(league)) {
     case Sport::BASKETBALL:
       return {4, 720};

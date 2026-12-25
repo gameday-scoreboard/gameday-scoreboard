@@ -54,8 +54,10 @@ inline LeadersStage leaders_stage(const GameSnapshot &g) {
                  ? LeadersStage::HALF
                  : LeadersStage::NONE;
     case Sport::BASEBALL:
-      return g.period == 5 && (g.mlb.half == Half::MID || g.mlb.half == Half::END) ? LeadersStage::HALF
-                                                                                    : LeadersStage::NONE;
+      // Halfway: after the 5th, softball's 4th
+      return g.period == (g.mlb.innings + 1) / 2 && (g.mlb.half == Half::MID || g.mlb.half == Half::END)
+                 ? LeadersStage::HALF
+                 : LeadersStage::NONE;
     default:
       return LeadersStage::NONE;
   }

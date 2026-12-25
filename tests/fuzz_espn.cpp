@@ -498,6 +498,18 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     for (const auto &g : live)
       sink = sink + g.away_abbr.size() + g.home_abbr.size();
   }
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  {
+    // Every game's note as its card's name (diamond_round).
+    LiveList live;
+    FinalList finals;
+    PendingList pending;
+    int64_t next = 0;
+    ChunkReader r(data, size, chunk);
+    if (parse_live_games(r, live, &next, &finals, &pending, nullptr, nullptr, kDiamondNames))
+      sink = sink + recap(finals, pending, next, now, (uint8_t) (LEAGUE_CSOFT() ? League::CSOFT : League::CBASE));
+  }
+#endif
 
   Schedule team;
   {

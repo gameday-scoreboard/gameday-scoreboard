@@ -179,3 +179,6 @@ Liverpool | eflc:WXM wsl:EVE wsl:LIV
 London | eflc:CHA eflc:MIL eflc:QPR eflc:WAT eflc:WHU wsl:ARS wsl:CHA wsl:CHE wsl:CRY wsl:LCL wsl:TOT wsl:WHU
 Manchester | eflc:BLK eflc:BOL eflc:BUR eflc:PNE wsl:MAN wsl:MNC
 Nottingham | eflc:DER eflc:LCN
+
+# Division I in baseball alone.
+college 2164 TX  # Dallas Baptist
