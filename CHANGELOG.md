@@ -101,6 +101,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 💡 **Reset Wi-Fi** and **Factory reset** from the app, the device page or Home Assistant always bring the setup screen up lit. With **After the game** on **Turn off**, the panel could come back dark, or go dark partway through setup
 - 🔤 On a single 64x64 panel, a banner like **NCAA volleyball is over** keeps each word on one line, in smaller letters when it has to. It used to break a long word in two
 - 🤼 When two of your favorites play each other, the teams keep their places on the board for the whole game, and each score and the final are celebrated once. They used to swap sides every **Switch every** and celebrate again
+- 🏆 Back in **Favorite teams** after a while in **Live games** or on a playlist, the panel no longer celebrates a favorite's win from hours or days ago, or sends it to Home Assistant as a new event
 - 📶 On a new panel's **Game Day** hotspot, **Save** now ends on the page with the big **Open my scoreboard** button, as it already did on a panel that was set up before
 - 🐢 On a very slow connection, a read from ESPN or for a card that can't finish in time stops and is tried again, where it could run on into the next read and restart the panel, mix two reads on the board, or stop every read for minutes
 - 📋 When ESPN sends an error in place of the day's games, the panel tries again within minutes. It used to take it as a day with no games, and in **Live games** could wait three hours to look again

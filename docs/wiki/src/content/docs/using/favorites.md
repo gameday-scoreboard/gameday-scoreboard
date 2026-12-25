@@ -47,6 +47,8 @@ With **Stick with the higher team**, a start held up by weather doesn't keep the
 
 The time for **Alternate** is the same setting as **Switch every** in Live games, so changing one changes the other.
 
+A game that ended while the panel was in Live games, or on a playlist without that team, isn't celebrated when Favorite teams comes back more than an hour later. The board shows its final for the **After the final** time, with no win screen. A win during a short internet outage still is, but not one from an outage of over an hour.
+
 **When two favorites play each other.** They share one spot. The higher one in your list is on the left for the whole game, unless you pick the other with its remote button or play a playlist that has only the other. A score or a win by either one gets the full celebration, once, with **Opponent scores too** on or off. The left one's says "TOUCHDOWN!" and the other's has its name, like "PHI TOUCHDOWN".
 
 Panels set up before Favorite teams could alternate keep **Stick with the higher team** until you change it.
