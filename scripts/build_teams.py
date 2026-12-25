@@ -22,7 +22,8 @@ The college basketball team lists (men's and women's) are Division I only,
 but they can trail a school that just finished moving up; see
 college_basketball_teams(). Women's college volleyball's list is not Division
 I's at all; see college_volleyball_teams(). Men's college hockey's list
-holds Division II and III schools too; see college_hockey_teams().
+holds Division II and III schools too; see college_hockey_teams(). So do
+college baseball's and softball's; see college_diamond_teams().
 """
 
 import argparse
@@ -75,6 +76,8 @@ MIN_TEAMS = {
     "NHL": 32,
     "WCVB": 340,
     "MCHK": 60,
+    "CBASE": 300,
+    "CSOFT": 300,
     "GLEAGUE": 31,
     "UFL": 8,
     "MCVB": 70,
@@ -86,6 +89,24 @@ MIN_TEAMS = {
     "EFLC": 24,
     "WSL": 14,
 }
+
+# Division I schools with no varsity team, by the number in ESPN's logo link,
+# from the NCAA's RPI tables of 2026 (ncaa.com, 308 teams in each sport).
+NO_BASEBALL = {
+    36, 38, 44, 47, 66, 68, 70, 85, 104, 140, 147, 149, 155, 160, 183, 202, 218, 231, 233, 236, 249, 253, 261, 269,
+    275, 304, 305, 325, 328, 331, 2084, 2130, 2142, 2172, 2174, 2181, 2182, 2184, 2261, 2350, 2352, 2415, 2428, 2460,
+    2464, 2502, 2507, 2523, 2567, 2569, 2634, 2638, 2692, 2739, 2751, 2837, 2870,
+}
+NO_SOFTBALL = {
+    30, 38, 44, 70, 111, 147, 154, 160, 198, 218, 238, 242, 257, 261, 265, 269, 270, 277, 292, 295, 300, 325, 331,
+    2005, 2031, 2032, 2130, 2132, 2166, 2172, 2184, 2199, 2250, 2272, 2306, 2325, 2352, 2390, 2426, 2427, 2443, 2464,
+    2492, 2501, 2539, 2567, 2628, 2643, 2655, 2670, 2678, 2729, 2750, 2751, 2752, 2870, 2885,
+}
+DALLAS_BAPTIST = 2164  # Division I in baseball alone, so basketball's table lacks it
+LIU = {2341: 112358}  # its logo number: its number in basketball's table
+# A school's old row, with no games since: UTRGV as Texas-Pan American,
+# Clemson, Le Moyne and Wofford.
+OLD_ROWS = {444, 529, 583, 620}
 
 
 # ESPN returns 403 to most unfamiliar agents but accepts ones that start with "curl/".
@@ -273,6 +294,44 @@ def volleyball_name(league, t):
     return fixed
 
 
+def college_diamond_teams(league, path):
+    """ESPN's college baseball and softball lists hold every division (441 and
+    447 teams in December 2026), and its Division I standings miss schools.
+    The team ids are these two sports' own, and one can be another school's in
+    basketball, but the logo link has the school's number: a team is in when
+    men's basketball's Division I table has that school and it plays the
+    sport. The number goes in the row's group, for team_logo_url
+    (espn_parse.cpp) and build_home_teams.py. A name or letters that both
+    basketball leagues agree on stand over this list's older ones ("Kansas City
+    Kangaroos", "Valparaiso VALPARAISO", "SCUP"): the games have those too."""
+    basketball = {"MCBB": {}, "WCBB": {}}
+    for row in current_rows():
+        if row[0] in basketball:
+            basketball[row[0]][row[1]] = (row[2], row[3])
+    schools = set(basketball["MCBB"]) - (NO_BASEBALL if league == "CBASE" else NO_SOFTBALL)
+    if league == "CBASE":
+        schools.add(DALLAS_BAPTIST)
+    found = {}
+    for entry in get(f"{SITE_ROOT}/{path}/teams?limit=1000")["sports"][0]["leagues"][0]["teams"]:
+        t = entry["team"]
+        link = re.search(r"/teamlogos/ncaa/500/(\d+)\.png", " ".join(x["href"] for x in t.get("logos", [])))
+        if link is None or int(t["id"]) in OLD_ROWS:
+            continue
+        logo = int(link.group(1))
+        school = LIU.get(logo, logo)
+        if school not in schools:
+            continue
+        if school in found:
+            sys.exit(f"{league}: {t['displayName']} ({t['id']}) is listed twice; which row has games?")
+        own = (t["abbreviation"].strip(), " ".join(t["displayName"].split()))
+        men, women = (basketball[lg].get(school, own) for lg in ("MCBB", "WCBB"))
+        abbr, name = (m if m == w else o for m, w, o in zip(men, women, own))
+        found[school] = (league, int(t["id"]), abbr, name, logo)
+    if schools - set(found):
+        sys.exit(f"{league}: no team for schools {sorted(schools - set(found))}")
+    return list(found.values())
+
+
 def cstr(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
@@ -322,6 +381,8 @@ def main():
             fresh = mens_volleyball_teams(lg, paths[lg])
         elif lg == "MCHK":
             fresh = college_hockey_teams(lg, paths[lg])
+        elif lg in ("CBASE", "CSOFT"):
+            fresh = college_diamond_teams(lg, paths[lg])
         elif lg in ("GLEAGUE", "UFL"):
             fresh = standings_teams(lg, paths[lg])
         else:
@@ -347,7 +408,9 @@ def main():
         "  uint32_t espn_id;",
         "  const char *abbr;",
         "  const char *name;",
-        "  uint32_t group;  // conference group id for the college scoreboard, 0 otherwise",
+        "  // Conference group id for the college scoreboard, the school's logo number",
+        "  // in college baseball and softball, 0 otherwise",
+        "  uint32_t group;",
         "};",
         "",
         "inline constexpr Team kTeams[] = {",

@@ -6,7 +6,7 @@
 // while the team is between seasons, is its regular-season record and how
 // its playoffs ended ("11-6, lost NFC Wild Card"). They share one turn,
 // over the board between games like the news card (news.h), and each turn
-// is the next favorite's. Every league but MLB has them (season_cards).
+// is the next favorite's. Every league but baseball's has them (season_cards).
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
@@ -40,7 +40,9 @@ constexpr size_t kSeasonRoundMax = 28;                   // "NFC Wild Card", in 
 // bigger (on 11/3: NBA 873 KB, NHL 1.3 MB with 70 games to go and 1.9 MB
 // for a whole season, college 280 to 545 KB, WNBA 809 KB after its
 // season), so those are read once a day a team. Not MLB: its regular
-// season is 2.8 MB.
+// season is 2.8 MB. Not college baseball or softball: their 2026 schedules
+// stop at the regionals (both Texas teams went on), so a recap would name
+// the wrong last round.
 inline bool season_big(const LeagueInfo &l) { return !l.season_list; }
 inline bool season_cards(const LeagueInfo &l) {
   return l.season_list || l.sport == Sport::BASKETBALL || l.sport == Sport::HOCKEY;

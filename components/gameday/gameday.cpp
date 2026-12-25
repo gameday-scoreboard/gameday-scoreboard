@@ -5945,7 +5945,13 @@ bool GamedayComponent::fetch_live_games_(League league, ::espn::LiveList &out, i
   // reads the FCS (group 81) too, after the FBS games every scan reads.
   // Another league, read for a favorite's game, scans as for any playlist.
   const ::espn::TourneyInfo *ti = ::espn::tourney_info(this->job_.tourney);
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  const uint8_t tourney = league == League::CBASE || league == League::CSOFT ? ::espn::kDiamondNames
+                          : ti != nullptr && ti->league == league            ? this->job_.tourney
+                                                                             : 0;
+#else
   const uint8_t tourney = ti != nullptr && ti->league == league ? this->job_.tourney : 0;
+#endif
   std::string url =
       ::espn::scan_url(league, epoch != 0 ? epoch : (int64_t) this->time_->timestamp_now(), top25, fcs_group);
   ESP_LOGD(TAG, "Scanning for live games: %s", url.c_str());

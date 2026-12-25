@@ -134,6 +134,13 @@ int main(int argc, char **argv) {
   for (const char *scan : {"scan", "scan finals", "scan pending"})
     want[scan]["events"][0]["season"]["type"] = true;
 #endif
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  // College baseball and softball, in no build an owner installs: which of
+  // the two a game is, and the school's name for one sent with no letters.
+  want["event baseball"]["uid"] = true;
+  want["event baseball"]["competitions"][0]["competitors"][0]["team"]["location"] = true;
+  want["team"]["team"]["nextEvent"][0]["competitions"][0]["competitors"][0]["team"]["location"] = true;
+#endif
 
 #if SOCCER_TWO_LEGS()
   // Read only while a league with two-leg ties is on, so not in the file.

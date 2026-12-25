@@ -13,7 +13,8 @@ come from ESPN: a school's venue address on its core API team page
 ESPN mostly uses one team id for a school across college sports; a school is
 its teams in each college league teams.h lists it in, merged by state,
 abbreviation and name where the ids differ (build_states), football schools
-first.
+first. College baseball and softball have ids of their own, so a school there
+goes by the number teams.h keeps in the team's group.
 
 Without --fetch a school's state is kept from the current home_teams.json, so
 CI and a rebuild after editing the metros need no network. A school teams.h
@@ -101,10 +102,20 @@ ABOUT = (
 TEAM_RE = re.compile(r'\{League::(\w+),\s*(\d+),\s*"((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\\.)*)",\s*(\d+)\}')
 
 
+# The leagues whose team ids aren't the school's.
+OWN_IDS = ("cbase", "csoft")
+
+
 def team_rows(text):
     """(league key, id, abbreviation, name) for every teams.h row."""
     keys = {r["league"]: lg for lg, r in LEAGUES.items()}
     return [(keys[lg], int(tid), abbr, name) for lg, tid, abbr, name, _g in TEAM_RE.findall(text)]
+
+
+def school_numbers(text):
+    """{(league key, id): the school's number} for the OWN_IDS leagues."""
+    keys = {r["league"]: lg for lg, r in LEAGUES.items()}
+    return {(keys[lg], int(tid)): int(g) for lg, tid, _a, _n, g in TEAM_RE.findall(text) if keys[lg] in OWN_IDS}
 
 
 def parse_metros(text):
@@ -182,14 +193,17 @@ def resolve_metros(metros, rows):
     return out
 
 
-def schools(rows):
-    """{id: {"leagues": [...], "name": ...}} for every college team."""
+def schools(rows, numbers):
+    """{id: {"leagues": [...], "name": ..., "ids": {league: id}}} for every
+    college team, by the school's number; ids has the leagues with their own."""
     found = {}
     for lg, tid, abbr, name in rows:
         if lg in COLLEGE:
-            s = found.setdefault(tid, {"leagues": [], "names": {}})
+            s = found.setdefault(numbers.get((lg, tid), tid), {"leagues": [], "names": {}, "ids": {}})
             s["leagues"].append(lg)
             s["names"][lg] = (name, abbr)
+            if (lg, tid) in numbers:
+                s["ids"][lg] = tid
     order = list(COLLEGE)
     for s in found.values():
         s["leagues"].sort(key=order.index)
@@ -216,12 +230,12 @@ def get(url):
         return json.load(r)
 
 
-def fetch_state(tid, leagues):
+def fetch_state(tid, leagues, ids):
     tried = []
     for lg in sorted(leagues, key=STATE_ORDER.index):
         sport, league = LEAGUES[lg]["path"].split("/")
         try:
-            team = get(f"{CORE_ROOT}/{sport}/leagues/{league}/teams/{tid}")
+            team = get(f"{CORE_ROOT}/{sport}/leagues/{league}/teams/{ids.get(lg, tid)}")
         except Exception as ex:  # a league without the page: try the next
             tried.append(f"{lg}: {ex}")
             continue
@@ -236,7 +250,7 @@ def fetch_state(tid, leagues):
 def fetch_states(found):
     states, failed = {}, []
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
-        jobs = {tid: pool.submit(fetch_state, tid, s["leagues"]) for tid, s in found.items()}
+        jobs = {tid: pool.submit(fetch_state, tid, s["leagues"], s["ids"]) for tid, s in found.items()}
         for tid, job in jobs.items():
             got = job.result()
             if got in STATES:
@@ -252,7 +266,8 @@ def current_states():
         return {}
     data = json.loads(OUT.read_text(encoding="utf-8"))
     return {int(ref.split(":")[1]): st["code"]
-            for st in data.get("states", []) for c in st["colleges"] for ref in c["teams"]}
+            for st in data.get("states", []) for c in st["colleges"] for ref in c["teams"]
+            if ref.split(":")[0] not in OWN_IDS}
 
 
 def build_states(found, known):
@@ -270,7 +285,7 @@ def build_states(found, known):
     for tid, s in sorted(found.items()):
         key = (known[tid], s["abbr"], s["name"])
         school = merged.setdefault(key, {"name": s["name"], "teams": []})
-        school["teams"] += [(lg, tid) for lg in s["leagues"]]
+        school["teams"] += [(lg, s.get("ids", {}).get(lg, tid)) for lg in s["leagues"]]
     by_state = {}
     for (code, _abbr, _name), school in merged.items():
         leagues = [lg for lg, _ in school["teams"]]
@@ -297,11 +312,12 @@ def only_on(table):
 
 
 def build(fetch=False):
-    rows = team_rows(TEAMS_H.read_text(encoding="utf-8"))
+    text = TEAMS_H.read_text(encoding="utf-8")
+    rows = team_rows(text)
     if len(rows) < 100:
         raise SystemExit("teams.h looks truncated")
     metros, overrides, max_km = parse_metros(METROS.read_text(encoding="utf-8"))
-    found = schools(rows)
+    found = schools(rows, school_numbers(text))
     if fetch:
         known, failed = fetch_states(found)
         failed = [f for f in failed if int(f.split()[0]) not in overrides]
@@ -463,6 +479,12 @@ def selftest():
     out = build_states(found, {112358: "NY", 2341: "NY", 251: "TX", 9: "TX"})
     assert out == [{"code": "NY", "name": "New York", "colleges": [{"teams": ["mcbb:112358", "wcbb:112358", "wcvb:2341"]}]},
                    {"code": "TX", "name": "Texas", "colleges": [{"teams": ["ncaa:251", "mcbb:251"]}, {"teams": ["mcbb:9"]}]}], out
+    # Texas baseball's 126 is another school's id in basketball.
+    rows = [("mcbb", 251, "TEX", "Texas Longhorns"), ("mcbb", 126, "ABC", "Abc"),
+            ("cbase", 126, "TEX", "Texas Longhorns")]
+    out = build_states(schools(rows, {("cbase", 126): 251}), {251: "TX", 126: "OH"})
+    assert [(s["code"], s["colleges"]) for s in out] == [
+        ("OH", [{"teams": ["mcbb:126"]}]), ("TX", [{"teams": ["mcbb:251", "cbase:126"]}])], out
     try:
         build_states(found, {112358: "NY", 251: "TX", 9: "TX"})
         raise AssertionError("a school with no state didn't stop the build")

@@ -180,6 +180,9 @@ London | eflc:CHA eflc:MIL eflc:QPR eflc:WAT eflc:WHU wsl:ARS wsl:CHA wsl:CHE ws
 Manchester | eflc:BLK eflc:BOL eflc:BUR eflc:PNE wsl:MAN wsl:MNC
 Nottingham | eflc:DER eflc:LCN
 
+# Division I in baseball alone.
+college 2164 TX  # Dallas Baptist
+
 # The G League. A club in no metro above goes in its state's, or else the
 # nearest: a metro of its own would take the big clubs from the owners there.
 Phoenix | gleague:VAL
