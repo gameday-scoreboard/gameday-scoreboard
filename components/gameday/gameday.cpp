@@ -26,7 +26,6 @@
 #include "panel_text.h"
 #include "racing_big.h"
 #include "reply_end.h"
-#include "team_colors.h"
 #include "timezones.h"
 #include "timezones_parsed.h"
 
