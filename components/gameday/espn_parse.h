@@ -310,12 +310,14 @@ inline bool hockey_overtimes(const Hockey &h) {
 // its goal is let go 4 hours after its start, later in the playoffs, whose
 // overtimes are 20 minutes with a break before each.
 constexpr int64_t kPwhlLevelWait = 4 * 3600, kPwhlOvertimeWait = 40 * 60;
+inline int64_t pwhl_level_until(int64_t kickoff, int period) {
+  return kickoff + kPwhlLevelWait + (period > 4 ? period - 4 : 0) * kPwhlOvertimeWait;
+}
 inline void pwhl_hold_level(GameSnapshot &g, int64_t now) {
   if (g.sport != Sport::HOCKEY || !g.nhl.pwhl || g.state != GameState::POST || !g.completed ||
       g.team_score != g.opp_score)
     return;
-  const int extra = g.period > 4 ? g.period - 4 : 0;
-  if (now < g.kickoff_epoch + kPwhlLevelWait + extra * kPwhlOvertimeWait) {
+  if (now < pwhl_level_until(g.kickoff_epoch, g.period)) {
     g.state = GameState::IN;
     g.completed = false;
   }

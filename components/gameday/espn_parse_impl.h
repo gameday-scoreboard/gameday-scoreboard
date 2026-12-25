@@ -159,11 +159,14 @@ inline void fill_upcoming_filter(JsonDocument &f) {
 inline bool pwhl_uid(const char *uid) { return uid != nullptr && strstr(uid, "~l:24531~") != nullptr; }
 
 // A PWHL final whose last goal ESPN hasn't counted yet (pwhl_hold_level): to
-// a day's list the game is still on.
-inline bool pwhl_level_final(JsonObjectConst ev) {
+// a day's list the game is still on, for as long as the board holds it. now
+// 0: no limit.
+inline bool pwhl_level_final(JsonObjectConst ev, int64_t now) {
   JsonObjectConst c = ev["competitions"][0];
+  const int64_t kickoff = parse_iso8601_z(ev["date"].as<const char *>());
   return pwhl_uid(ev["uid"].as<const char *>()) && (ev["status"]["type"]["completed"] | false) &&
-         score_value(c["competitors"][0]["score"]) == score_value(c["competitors"][1]["score"]);
+         score_value(c["competitors"][0]["score"]) == score_value(c["competitors"][1]["score"]) &&
+         (now == 0 || now < pwhl_level_until(kickoff, ev["status"]["period"] | 0));
 }
 #endif
 
@@ -616,7 +619,9 @@ template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
 // (score_strip.h), appended to out with league set: live, final and later
 // today. A postponed or canceled game is left out. A game later today gets
 // its status from the main loop, which has the clock.
-template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, StripList &out) {
+// now: the clock, for pwhl_level_final.
+template<typename TInput>
+bool parse_strip_day(TInput &input, uint8_t league, StripList &out, [[maybe_unused]] int64_t now = 0) {
   JsonDocument filter(detail::json_allocator());
   JsonObject ev = filter["events"].add<JsonObject>();
   ev["id"] = true;
@@ -650,7 +655,7 @@ template<typename TInput> bool parse_strip_day(TInput &input, uint8_t league, St
   for (JsonObjectConst e : events) {
     std::string state = detail::str_or_empty(e["status"]["type"]["state"]);
 #if LEAGUE_PWHL()
-    if (state == "post" && detail::pwhl_level_final(e))
+    if (state == "post" && detail::pwhl_level_final(e, now))
       state = "in";
 #endif
     StripGame g;
@@ -1755,13 +1760,14 @@ inline uint8_t best_rank(JsonObjectConst comp) {
 // come or next kickoff, unless a watched team plays in it, which is still a
 // live game and a kickoff to watch. Finals and games to come carry their
 // round, and title_final gets the latest kickoff of a title game that is
-// final (tourney_title), left as it was when there is none. False when the
-// document does not parse or has no list of games.
+// final (tourney_title), left as it was when there is none. now is the clock,
+// for pwhl_level_final. False when the document does not parse or has no list
+// of games.
 template<typename TInput, typename TOut>
 bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
                       FinalList *finals = nullptr, PendingList *pending = nullptr,
                       const std::vector<uint32_t> *watch = nullptr, int64_t *watch_kickoff = nullptr,
-                      uint8_t tourney = 0, int64_t *title_final = nullptr) {
+                      uint8_t tourney = 0, int64_t *title_final = nullptr, [[maybe_unused]] int64_t now = 0) {
   JsonDocument filter(detail::json_allocator());
   detail::fill_scan_filter(filter, finals != nullptr, pending != nullptr, tourney != 0);
   JsonDocument doc(detail::json_allocator());
@@ -1779,7 +1785,7 @@ bool parse_live_games(TInput &input, TOut &out, int64_t *next_kickoff = nullptr,
   for (JsonObjectConst ev : doc["events"].as<JsonArrayConst>()) {
     std::string state = detail::str_or_empty(ev["status"]["type"]["state"]);
 #if LEAGUE_PWHL()
-    if (state == "post" && detail::pwhl_level_final(ev))
+    if (state == "post" && detail::pwhl_level_final(ev, now))
       state = "in";
 #endif
     bool tbd = detail::time_tbd(ev["competitions"][0]);

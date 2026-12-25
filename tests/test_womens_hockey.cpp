@@ -279,6 +279,19 @@ static void test_pwhl_day() {
   CHECK(strip[0].state == StripState::LIVE && strip[1].state == StripState::LATER);
   CHECK_EQ((int64_t) strip[0].home_rgb, (int64_t) strip_rgb("A51B2F"));
 
+  // The lists let go of it when the board does, 4 hours after its start: a
+  // goal that never lands doesn't keep it live all night.
+  const int64_t over = strip[0].kickoff + 4 * 3600;
+  for (int64_t now : {over - 1, over}) {
+    const bool on = now < over;
+    live.clear(), finals.clear(), pending.clear(), strip.clear();
+    CHECK(parse_live_games(json, live, &next, &finals, &pending, nullptr, nullptr, 0, nullptr, now));
+    CHECK_EQ((int) live.size(), on ? 1 : 0);
+    CHECK_EQ((int) finals.size(), on ? 0 : 1);
+    CHECK(parse_strip_day(json, (uint8_t) League::PWHL, strip, now));
+    CHECK(strip.size() == 2 && strip[0].state == (on ? StripState::LIVE : StripState::FINAL));
+  }
+
   json = slurp("day_pwhl_20261223.json");
   live.clear(), finals.clear(), pending.clear(), strip.clear();
   CHECK(parse_live_games(json, live, &next, &finals, &pending));
