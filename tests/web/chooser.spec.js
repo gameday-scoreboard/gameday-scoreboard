@@ -509,6 +509,79 @@ test("firmware without F1, golf and the UFC in Live games has no row for them", 
   expect(Object.keys(await listed(page.locator("#liveMore"))).filter((t) => ["Racing", "Golf", "Fighting"].includes(t))).toEqual([]);
 });
 
+// Two phones: the page keeps the lists it read when it opened (the mock tells
+// it of no change) while the other phone saves its own. What is expected is
+// the other phone's list with the one tap made to it, worked out by hand.
+const otherPhone = (request, q) => request.post("/gameday/set?" + new URLSearchParams(q));
+const deviceState = async (request) => (await request.get("/gameday/state")).json();
+const favsNow = async (request) => (await deviceState(request)).favs.filter((f) => f.id).map((f) => f.l + ":" + f.id).join(",");
+
+test("a team or golfer tapped in the chooser keeps the favorites another phone just changed", async ({ page, request }) => {
+  await reset(request, { favs: [DAL, TEX, {}, {}] });
+  await liveNow(page);
+  await openChooser(page);
+  // From More leagues: a sport, a league, a team.
+  await tabOf(page, "more").click();
+  await openRow(page.locator("#tiles"), "Baseball");
+  await page.locator('#tiles .chip[data-lg="mlb"]').click();
+  await otherPhone(request, { favs: "nfl:6,ncaa:251,nhl:9" });
+  await page.locator('#tiles [data-key="mlb:10"]').click();
+  await expect.poll(() => favsNow(request)).toBe("nfl:6,ncaa:251,nhl:9,mlb:10");
+  // From the search box, on any screen.
+  await otherPhone(request, { favs: "nfl:6,nhl:9,mlb:10" });
+  await page.locator("#q").fill("green bay");
+  await page.locator('#tiles [data-key="nfl:9"]').click();
+  await expect.poll(() => favsNow(request)).toBe("nfl:6,nhl:9,mlb:10,nfl:9");
+  // From a game on On now, and out again.
+  await otherPhone(request, { favs: "nba:6,nfl:6,nhl:9,mlb:10,nfl:9" });
+  await tabOf(page, "now").click();
+  await page.locator("#tiles .side", { hasText: "PHI" }).click();
+  await expect.poll(() => favsNow(request)).toBe("nba:6,nfl:6,nhl:9,mlb:10,nfl:9,nfl:21");
+  await otherPhone(request, { favs: "nfl:21,nfl:6,mlb:10" });
+  await page.locator("#tiles .side", { hasText: "DAL" }).click();
+  await expect.poll(() => favsNow(request)).toBe("nfl:21,mlb:10");
+});
+
+test("a league tapped in Live games keeps the ones another phone just picked", async ({ page, request }) => {
+  await reset(request, { mode: 5, live_auto: false, live: ["nfl", "nba"], livesp: "" });
+  await page.goto("/#teams/live");
+  const top = page.locator("#liveChips");
+  const more = page.locator("#liveMore");
+  await openMore(page);
+  await openRow(more, "Baseball");
+  const live = async () => (await deviceState(request)).live;
+  await otherPhone(request, { live: "nfl,nba,nhl" });
+  await more.locator('.chip[data-lg="mlb"]').click();
+  await expect.poll(live).toEqual(expect.arrayContaining(["nfl", "nba", "nhl", "mlb"]));
+  expect(await live()).toHaveLength(4);
+  await expect(top.locator('.chip[data-lg="nhl"]')).toBeVisible();
+
+  await otherPhone(request, { live: "nfl,nba,nhl,mlb,mls" });
+  await top.locator('.chip[data-lg="nba"]').click();
+  await expect.poll(async () => (await live()).slice().sort()).toEqual(["mlb", "mls", "nfl", "nhl"]);
+  // The last one on is what the panel says, not this page.
+  await otherPhone(request, { live: "nfl" });
+  await top.locator('.chip[data-lg="nfl"]').click();
+  await expect(page.locator("#toast")).toHaveText("Pick at least one league");
+  expect(await live()).toEqual(["nfl"]);
+
+  await otherPhone(request, { livesp: "f1" });
+  await openRow(more, "Fighting");
+  await more.locator('.chip[data-sp="ufc"]').click();
+  await expect.poll(async () => (await deviceState(request)).livesp).toBe("f1,ufc");
+});
+
+test("the first league picked out of every one doesn't replace leagues another phone picked meanwhile", async ({ page, request }) => {
+  await reset(request, { mode: 5, favs: NONE, live_auto: true });
+  await page.goto("/#teams/live");
+  await openMore(page);
+  await openRow(page.locator("#liveMore"), "Hockey");
+  await otherPhone(request, { live: "nfl" });
+  await page.locator('#liveMore .chip[data-lg="nhl"]').click();
+  await expect.poll(async () => (await deviceState(request)).live.slice().sort()).toEqual(["nfl", "nhl"]);
+  await expect(page.locator("#liveAuto")).toBeVisible();
+});
+
 test("the chooser and Live games by keyboard: arrows over the tabs on show, focus kept, names for a screen reader", async ({ page, request }) => {
   await reset(request, { favs: NONE });
   await openChooser(page);

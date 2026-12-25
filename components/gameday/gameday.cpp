@@ -3079,6 +3079,13 @@ void GamedayComponent::take_fav_read_(int index, GameSnapshot &g, bool team_read
   // one for the comparisons below instead of a 1.2 KB copy on the stack.
   std::swap(e.game, g);
   const GameSnapshot &old = g;
+  const bool old_news = ::espn::fav_old_news(old, e.read_ms, now);
+  if (old_news) {
+    ESP_LOGI(TAG, "%s's game was last read %u min ago: no celebration or game events for what changed since",
+             e.team->abbr, (unsigned) ((now - e.read_ms) / MINUTE));
+    this->ha_tracker_.forget(e.game.event_id);
+  }
+  e.read_ms = now;
   this->goal_holds_.update(e.game);
   this->stories_.read(e.game, millis());
   // A refresh that came back with the same final backs off instead of
@@ -3114,9 +3121,10 @@ void GamedayComponent::take_fav_read_(int index, GameSnapshot &g, bool team_read
     ::espn::read_other_side(e.game, o.game);
     o.action_epoch = e.action_epoch;
     o.side_ms = e.side_ms;
+    o.read_ms = e.read_ms;
   }
   std::string banner =
-      shown || !this->score_banner() ? "" : ::espn::fav_score_banner(old, e.game, this->fav_rival_(e));
+      shown || old_news || !this->score_banner() ? "" : ::espn::fav_score_banner(old, e.game, this->fav_rival_(e));
   bool switched = this->fav_choose_(tnow);
   if (switched && index == this->fav_shown_) {
     // This read's game just took the board (Jump to the action): it was the
@@ -3135,7 +3143,10 @@ void GamedayComponent::take_fav_read_(int index, GameSnapshot &g, bool team_read
   }
   if (!switched && shown) {
     // Same game on the board: render the new poll with its splash.
-    this->prev_ = this->game_;
+    if (old_news)
+      ::espn::reset_in_place(this->prev_);
+    else
+      this->prev_ = this->game_;
     this->game_ = e.game;
     this->celeb_hold_.read(this->prev_, this->game_, millis());
     const bool rival = this->fav_rival_news_();

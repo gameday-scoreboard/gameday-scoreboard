@@ -1,0 +1,7 @@
+- try: Open the device page. Home shows a live picture of your panel. Tap a team, the score, the clock or the line along the bottom, and the page that changes it opens.
+- try: Look for a setting you've changed before with Find a setting, by the name you remember. It comes up, even if its name is new.
+- try: Under Do something now on the Home tab, tap Keep score, start a game of cornhole and score it from two phones at once. Both show the same score, and your team's board comes back when you stop.
+- try: Turn on a message between games, then keep score past its turn. The message waits, and shows once you stop keeping score.
+- try: With two panels on Split the games, keep score on one during a live game. The other may show the game that one had.
+- bench: Every part of the live picture opens its page on a 256x64 and a 128x128 screen, from a real iPhone too.
+- bench [memory]: Free memory holds steady with the device page left open on Home for an evening.
