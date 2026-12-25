@@ -561,7 +561,16 @@ struct F1Status {
   uint16_t lap{0};
   F1Flag flag{F1Flag::NONE};
   F1State state{F1State::PRE};
+#if LEAGUE_NASCAR()
+  bool finished{true};  // false: "post", and not for a finish (board_finished)
+#endif
 };
+
+#if LEAGUE_NASCAR()
+// Whether ESPN's name for a race it has as "post" is a finish: one that was
+// stopped, put off or canceled is "post" too.
+inline bool board_finished(const char *status) { return status[0] == '\0' || !strcmp(status, "STATUS_FINAL"); }
+#endif
 
 // The competition's status: the lap (period), the flag and the state.
 template<typename TInput> bool parse_f1_status(TInput &input, F1Status &out) {
@@ -569,6 +578,8 @@ template<typename TInput> bool parse_f1_status(TInput &input, F1Status &out) {
   filter["period"] = true;
   filter["flag"] = true;
   filter["type"]["state"] = true;
+  if (kRacingBoards)
+    filter["type"]["name"] = true;
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                              DeserializationOption::NestingLimit(10));
@@ -579,6 +590,9 @@ template<typename TInput> bool parse_f1_status(TInput &input, F1Status &out) {
   s.lap = (uint16_t) (lap > 0 && lap < 1000 ? lap : 0);
   s.flag = f1_flag(doc["flag"] | "");
   s.state = f1_state(doc["type"]["state"]);
+#if LEAGUE_NASCAR()
+  s.finished = board_finished(doc["type"]["name"] | "");
+#endif
   out = s;
   return true;
 }

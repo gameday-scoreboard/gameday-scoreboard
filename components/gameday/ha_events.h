@@ -521,6 +521,12 @@ class HaTracker {
   // happened while nobody was following (showing.h) stays unreported.
   void clear() { this->seen_.clear(); }
 
+  // The same for one game (favorites.h, fav_old_news).
+  void forget(const std::string &event_id) {
+    if (this->find_(event_id) != nullptr)
+      this->seen_.pop_back();  // find_ moved it there
+  }
+
  private:
   struct Seen {
     std::string event_id;
@@ -694,6 +700,12 @@ class HaTracker {
       us = cur.soc.team_shootout;
       them = cur.soc.opp_shootout;
     }
+#if SOCCER_TWO_LEGS()
+    if (tie_decides(cur)) {
+      us = cur.soc.through;
+      them = 0;
+    }
+#endif
     e.result = us > them ? "win" : us < them ? "loss" : "draw";
     e.winner = us > them ? cur.team_abbr : us < them ? cur.opp_abbr : "";
     return e;

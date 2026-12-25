@@ -150,7 +150,7 @@ The first time you open the device page of a panel nobody has set up yet, setup 
 
 On a panel you built, both ways start with **Which panels does it drive?** (see [Pick the panel size](#pick-the-panel-size) below). A Game Day Scoreboard never asks: its size is set when it's made.
 
-Each choice goes to the panel as you make it. **Skip** leaves that setting as it is and moves on, **Back** goes to the screen before, and **Skip setup** on the first screen closes it. Everything can be changed later on the page's tabs, and **Run setup** under **Setup** on the Device tab opens it again. If a choice doesn't get to the panel, the page says **Device did not respond** near the bottom of the screen and most questions go back to what the panel has: tap the choice again. On **What's this panel for?** and **Between games** your choice stays marked, and **Next** sends it again. If you tapped **Next** before the panel answered, the page sends your choice again by itself once it hears the panel didn't get it.
+Each choice goes to the panel as you make it. **Skip** leaves that setting as it is and moves on, **Back** goes to the screen before, and **Skip setup** on the first screen closes it. Everything can be changed later on the page's tabs, and **Run setup** under **Setup** on the Device tab opens it again. If a choice doesn't get to the panel, the page says **Device did not respond** near the bottom of the screen and most questions go back to what the panel has: tap the choice again. For a team or a playlist it can say **Couldn't read the panel's list, so nothing was saved. Try again.** instead. On **What's this panel for?** and **Between games** your choice stays marked, and **Next** sends it again. If you tapped **Next** before the panel answered, the page sends your choice again by itself once it hears the panel didn't get it.
 
 ### What the panel shows during setup
 
@@ -194,7 +194,7 @@ The iPhone app asks it too.
 
 Both ways start with **Where is this scoreboard?** Tap **Living room**, **Office**, **Game room**, **Garage** or **Bar**, and that's the panel's name right away. For another name, type it under **Or type a name** and tap **Next**. The name shows at the top of the device page and in the Game Day app, the same on every phone, instead of the panel's own name with its six letters and numbers. It's the panel's **Nickname**, which you can change later on the Device tab.
 
-A name can be up to 32 characters, fewer with accents, and the box stops there. Running setup again shows the name the panel already has, and **Skip** keeps it.
+A name can be up to 32 characters, fewer with accents, and the box stops there. Emoji are left out, and **Next** asks for words if you type only emoji. Running setup again shows the name the panel already has, and **Skip** keeps it.
 
 ### Quick start
 
@@ -211,7 +211,7 @@ A name can be up to 32 characters, fewer with accents, and the box stops there. 
 3. **What's this panel for?** Tap one of four:
    - **My teams**: your teams' games, and their next game in between. This is **Favorite teams** with **Game-day wake** off and **After the game** on **Stay on the scoreboard**.
    - **Every game**: every live game in your sports, all day. Your teams take over when they play. This is **Live games** with **Favorites take over** on; the leagues stay as they were.
-   - **Game days only**: dark until one of your teams plays. On before kickoff, off after the final. This is **Favorite teams** with **Game-day wake** on and **After the game** on **Turn off**.
+   - **Game days only**: dark until one of your teams plays, or a driver, golfer or fighter you follow does. On before kickoff, off after the final, or after a race, a golf round or a bout you follow that is still on then. This is **Favorite teams** with **Game-day wake** on and **After the game** on **Turn off**.
    - **Clock and scores**: a clock most of the time. Your teams' games take the panel while they're on. This is **Favorite teams** with the **Clock** card on and **Next game** off, under **Between games**.
 
    With a team picked, **My teams** is marked; with none, **Every game** is, and the other three say **Pick a team first** and take you back to Where's home. Tapping a second setup puts back what the first one changed and the second doesn't. If you run setup again and pick a different one, what **Game days only** or **Clock and scores** set before is undone: **Game-day wake** goes off, **After the game** goes back to **Stay on the scoreboard**, and **Next game** comes back on. **Next** keeps the one marked. The **Brightness** slider under them moves the panel as you drag it. None of the four touches the night schedule.

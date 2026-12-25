@@ -26,6 +26,8 @@ The **Firmware** line under it says what it found:
 
 If the check can't reach the update server, the page says **Could not reach the update server. Try again in a minute.** The **Firmware** line says it too, until a check gets through. A check on a slow connection can take up to a minute, and the button says **Checking** until it ends.
 
+If the panel reaches the server but can't verify it's the real one, it installs nothing and the page says **Couldn't verify the update server, so nothing was installed.** See [The device page says it couldn't verify a server](/help/troubleshooting/#the-device-page-says-it-couldnt-verify-a-server).
+
 In the Game Day app on iPhone, the update section is in **Settings > Device**, in the **Panel** box: **Check for updates**, the line with what the panel found, **Install updates automatically** and **Follow beta**.
 
 <img src="/updates/app-iphone-device.png" alt="The Game Day app on an iPhone, on Settings > Device. The Panel box shows the nickname Game room, the address and name, Firmware v2026.12.1, a Check for updates button, a line that says You're up to date, v2026.12.1, and the switches Install updates automatically, on, and Follow beta, off." width="560" height="1218" style="width:280px;max-width:100%;height:auto;border-radius:6px">
@@ -44,8 +46,8 @@ On iPhone, the update section gets the same page of its own, under **Updates** o
 
 When a new release is out, the panel says so on its ticker: **Update ready: open the Game Day app**, in front of the usual line.
 
-- It shows for an hour a day. The hour starts at 5 PM in the panel's timezone, or later if a game the panel follows is live then.
-- It never shows during a live game, including the moment Live games moves from one game to the next, and not while the night schedule has the screen off.
+- It shows for an hour a day. The hour starts at 5 PM in the panel's timezone, or the first time after that the ticker is on screen: later if a game the panel follows is live, the panel is off, or another page is up, like **Flights** or a golf round. A panel that is only on for its games says it as it comes on for one after 5 PM.
+- It never shows during a live game, including the moment Live games moves from one game to the next.
 - It goes away once the update is installed.
 - With **Install updates automatically** on, the panel doesn't show it, since it installs the update overnight by itself.
 

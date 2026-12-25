@@ -55,15 +55,26 @@ class WiFiAP {
 class WiFiScanResult {
  public:
   WiFiScanResult() = default;
-  WiFiScanResult(std::string ssid, int8_t rssi) : ssid_(std::move(ssid)), rssi_(rssi) {}
+  WiFiScanResult(std::string ssid, int8_t rssi, uint8_t channel = 1, uint8_t last = 0)
+      : ssid_(std::move(ssid)), rssi_(rssi), channel_(channel), bssid_{0, 0, 0, 0, 0, last} {}
   CompactString get_ssid() const { return this->ssid_; }
   bool get_is_hidden() const { return false; }
   bool get_with_auth() const { return true; }
   int8_t get_rssi() const { return this->rssi_; }
+  uint8_t get_channel() const { return this->channel_; }
+  const bssid_t &get_bssid() const { return this->bssid_; }
 
  protected:
   std::string ssid_;
   int8_t rssi_{0};
+  uint8_t channel_{1};
+  bssid_t bssid_{};
+};
+
+class WiFiComponent;
+class ScanResultsLock {
+ public:
+  explicit ScanResultsLock(WiFiComponent *) {}
 };
 
 class WiFiScanResultsListener {
@@ -79,6 +90,8 @@ class WiFiComponent {
   std::string on_air;        // the network the radio is on, blank for none
   WiFiAP radio;              // what the driver was last told to join
   int disconnects{0};
+  int retries{0};
+  void retry_connect() { this->retries++; }
   bool no_wait{false};       // the next join starts at once
 
   WiFiAP ap;                 // the setup hotspot
@@ -114,6 +127,8 @@ class WiFiComponent {
   }
   void add_scan_results_listener(WiFiScanResultsListener *) {}
   void set_keep_scan_results(bool) {}
+  const wifi_scan_vector_t<WiFiScanResult> &get_scan_result() const { return this->results; }
+  wifi_scan_vector_t<WiFiScanResult> results;
 };
 
 inline WiFiComponent *global_wifi_component = nullptr;

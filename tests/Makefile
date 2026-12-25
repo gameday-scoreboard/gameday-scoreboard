@@ -35,8 +35,13 @@ TEST_PROGRAMS += build/test_tv_delay
 # saved_networks.cpp against ESPHome 2026.12's station list, sized as
 # components/saved_networks/__init__.py asks.
 TEST_PROGRAMS += build/test_saved_networks_slots
+# saved_networks.cpp under the address sanitizer: the list of networks nearby
+# is freed on one task and read on another. No leak check: the firmware makes
+# the component once and never takes it down.
+TEST_PROGRAMS += build/test_saved_networks_asan
 # The golf card between games (golf_card_look.h).
 TEST_PROGRAMS += build/test_golf_card
+TEST_PROGRAMS += build/test_champ_card
 # A league switched off below one that is on (league_gap.h).
 TEST_PROGRAMS += build/test_league_gap
 # The other panels on the network (panels_near.h).
@@ -45,12 +50,16 @@ TEST_PROGRAMS += build/test_panels_near
 TEST_PROGRAMS += build/test_site_guard
 # The end of a reply on a kept ESPN connection (reply_end.h).
 TEST_PROGRAMS += build/test_reply_end
+# A server the panel can't verify (cert_trust.h).
+TEST_PROGRAMS += build/test_cert_trust
 # The weather now from airport weather stations (weather_station.h).
 TEST_PROGRAMS += build/test_weather_station
 # More than 16 leagues, and the saved picks across firmware versions.
 TEST_PROGRAMS += build/test_many_leagues
 # The fields each read keeps (the fill_*_filter functions).
 TEST_PROGRAMS += build/test_filters
+# The soccer leagues past MLS, the Premier League and the NWSL.
+TEST_PROGRAMS += build/test_soccer_leagues
 
 # The tests run one at a time, after every program is built, even under
 # `make -j`. `make programs` builds them without running anything.
@@ -60,6 +69,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_networks
 	./build/test_saved_networks
 	./build/test_saved_networks_slots
+	ASAN_OPTIONS=detect_leaks=0 ./build/test_saved_networks_asan
 	./build/test_api
 	$(PYTHON) ../scripts/entity_fixture.py
 	$(PYTHON) ../scripts/espn_fixture_trim.py check
@@ -74,6 +84,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_celeb_hockey
 	./build/test_celeb_baseball
 	./build/test_celeb_soccer
+	./build/test_soccer_leagues
 	./build/test_volleyball
 	./build/test_college_hockey
 	./build/test_smart_board
@@ -110,6 +121,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_frame_guard
 	./build/test_read_pace
 	./build/test_reply_end
+	./build/test_cert_trust
 	./build/test_screen_answer
 	./build/test_panels_near
 	./build/test_site_guard
@@ -133,6 +145,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_golf_moments
 	./build/test_golf_films
 	./build/test_golf_card
+	./build/test_champ_card
 	./build/test_scroll_speed
 	./build/test_hotspot_page
 	./build/test_typed_join
@@ -228,6 +241,12 @@ build/test_volleyball: test_volleyball.cpp $(PARSER_OBJS) $(wildcard ../componen
 build/test_college_hockey: test_college_hockey.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_college_hockey.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The soccer leagues past MLS, the Premier League and the NWSL, on recorded
+# ESPN documents, and two-leg ties.
+build/test_soccer_leagues: test_soccer_leagues.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_soccer_leagues.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # Not part of `all`: renders every celebration to raw RGB565 frames for
 # render_celebrations.py, which turns them into GIFs. `make celebrate-gifs`.
@@ -342,6 +361,12 @@ build/test_golf_leaderboard: test_golf_leaderboard.cpp $(PARSER_OBJS) $(wildcard
 build/test_golf_card: test_golf_card.cpp $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_golf_card.cpp -o $@ $(LDFLAGS)
+
+# The Champions card (champ_card.h): which finals make a champion, the road
+# from recorded schedules, and frames at each screen size.
+build/test_champ_card: test_champ_card.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_champ_card.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # The golf leaderboard made big: the race layout, the 23 s loop, country
 # flags and the painted race, climb chart and movers
@@ -477,7 +502,7 @@ build/test_frame_guard: test_frame_guard.cpp ../components/gameday/frame_guard.h
 	$(CXX) $(CXXFLAGS) -pthread test_frame_guard.cpp -o $@ $(LDFLAGS)
 
 # How long a fetch task's reads may run over a link that trickles (read_pace.h).
-build/test_read_pace: test_read_pace.cpp ../components/gameday/read_pace.h
+build/test_read_pace: test_read_pace.cpp $(addprefix ../components/gameday/,health.h poll_timing.h read_pace.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_read_pace.cpp -o $@ $(LDFLAGS)
 
@@ -485,6 +510,11 @@ build/test_read_pace: test_read_pace.cpp ../components/gameday/read_pace.h
 build/test_reply_end: test_reply_end.cpp ../components/gameday/reply_end.h $(wildcard reply_stubs/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -Ireply_stubs test_reply_end.cpp -o $@ $(LDFLAGS)
+
+# Which servers the panel reads from when it can't verify them (cert_trust.h).
+build/test_cert_trust: test_cert_trust.cpp ../components/gameday/cert_trust.h ../components/gameday/gameday.cpp ../components/gameday/logo_cache.cpp
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_cert_trust.cpp -o $@ $(LDFLAGS)
 
 # What the live screen answers in place of a picture: dark or Effects (screen_answer.h).
 build/test_screen_answer: test_screen_answer.cpp ../components/gameday/screen_answer.h
@@ -565,6 +595,10 @@ build/test_saved_networks: test_saved_networks.cpp $(wildcard ../components/save
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -std=c++20 -DUSE_ESP32 -DUSE_IMPROV_BLE -Iwifi_stubs -I../components/saved_networks test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@ $(LDFLAGS)
 
+build/test_saved_networks_asan: test_saved_networks.cpp $(wildcard ../components/saved_networks/*) $(wildcard wifi_stubs/*.h wifi_stubs/*/*/*.h wifi_stubs/*/*/*/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -std=c++20 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -DUSE_ESP32 -DUSE_IMPROV_BLE -Iwifi_stubs -I../components/saved_networks test_saved_networks.cpp ../components/saved_networks/saved_networks.cpp -o $@
+
 # The same tests with ESPHome 2026.12's station list: WIFI_NETWORK_COUNT is
 # STATION_SLOTS from __init__.py, as request_wifi_network_slots() makes it
 # with no networks in the YAML.
@@ -599,13 +633,13 @@ build/test_scroll_speed: test_scroll_speed.cpp ../components/gameday/scroll_spee
 
 # The logo cache's state machine, with FreeRTOS, http_request and RuntimeImage
 # replaced by the stand-ins in logo_stubs/.
-build/test_logo_cache: test_logo_cache.cpp ../components/gameday/logo_cache.cpp ../components/gameday/logo_cache.h ../components/gameday/logo_lru.h $(wildcard logo_stubs/*.h logo_stubs/*/*.h logo_stubs/*/*/*.h logo_stubs/*/*/*/*.h)
+build/test_logo_cache: test_logo_cache.cpp ../components/gameday/logo_cache.cpp ../components/gameday/logo_cache.h ../components/gameday/cert_trust.h ../components/gameday/logo_lru.h $(wildcard logo_stubs/*.h logo_stubs/*/*.h logo_stubs/*/*/*.h logo_stubs/*/*/*/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -Ilogo_stubs test_logo_cache.cpp ../components/gameday/logo_cache.cpp -o $@ $(LDFLAGS)
 
 # The same with the address sanitizer, which stops on a logo freed while the
 # logo task still writes to it (test_full_cache_keeps_busy_logos).
-build/test_logo_cache_asan: test_logo_cache.cpp ../components/gameday/logo_cache.cpp ../components/gameday/logo_cache.h ../components/gameday/logo_lru.h $(wildcard logo_stubs/*.h logo_stubs/*/*.h logo_stubs/*/*/*.h logo_stubs/*/*/*/*.h)
+build/test_logo_cache_asan: test_logo_cache.cpp ../components/gameday/logo_cache.cpp ../components/gameday/logo_cache.h ../components/gameday/cert_trust.h ../components/gameday/logo_lru.h $(wildcard logo_stubs/*.h logo_stubs/*/*.h logo_stubs/*/*/*.h logo_stubs/*/*/*/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -Ilogo_stubs test_logo_cache.cpp ../components/gameday/logo_cache.cpp -o $@
 
