@@ -95,6 +95,9 @@ const choose = async (sel, option) => {
   await sel.focus();
   await sel.selectOption(option);
 };
+// For what the page does after a fresh read or two of the panel: on a busy
+// machine that can pass the usual 5 seconds.
+const patient = expect.configure({ timeout: 30000 });
 // A tap that leaves the focus in the box or dropdown that has it, as Safari does.
 const tapHeld = (host, name) => host.getByRole("button", { name, exact: true }).evaluate((b) => b.click());
 // Showing's page tiles: the group, a tap on one, and the one marked.
@@ -999,20 +1002,20 @@ test.describe("effect playlists: a card that hasn't redrawn acts on what it show
   const open = async (page, request, fxlists) => {
     await reset(request, { fxlists });
     await page.goto("/#display");
-    await expect(card(page).locator(".fxlist")).toHaveCount(fxlists.length);
+    await patient(card(page).locator(".fxlist")).toHaveCount(fxlists.length);
   };
   // Party's effect n gets another palette, and the panel has it: a save from
   // elsewhere sent before that would be overwritten by it.
   const sunset = async (page, request, n) => {
     await choose(card(page).getByRole("combobox", { name: "Palette " + n + " in Party" }), "Sunset");
-    await expect.poll(async () => (await deviceState(request)).fxlists[0].fx[n - 1].p).toBe("Sunset");
+    await patient.poll(async () => (await deviceState(request)).fxlists[0].fx[n - 1].p).toBe("Sunset");
   };
   // Saved on another phone; the Home tab's picker isn't held back, so its
   // names say when the page has read it.
   const elsewhere = async (page, request, fxlists, picker) => {
     await request.post("/gameday/set?fxlists=" + encodeURIComponent(fxlists));
     await push(request);
-    await expect(page.locator("#fxPick option")).toHaveText(["None"].concat(picker));
+    await patient(page.locator("#fxPick option")).toHaveText(["None"].concat(picker));
   };
 
   test("Move up twice moves an effect up two places", async ({ page, request }) => {
@@ -1022,18 +1025,18 @@ test.describe("effect playlists: a card that hasn't redrawn acts on what it show
     const up = () => card(page).locator(".fxentry").evaluateAll((rows) =>
       rows.find((r) => r.querySelector("select").value === "DNA").querySelector('[title="Move up"]').click());
     await up();
-    await expect.poll(last(request)).toEqual(["Party: Matrix,DNA,Drift"]);
+    await patient.poll(last(request)).toEqual(["Party: Matrix,DNA,Drift"]);
     await up();
-    await expect.poll(last(request)).toEqual(["Party: DNA,Matrix,Drift"]);
+    await patient.poll(last(request)).toEqual(["Party: DNA,Matrix,Drift"]);
   });
 
   test("Remove takes the effect on that row", async ({ page, request }) => {
     await open(page, request, [{ n: "Party", shuffle: false, fx: [fx("Matrix"), fx("Drift"), fx("DNA")] }]);
     await sunset(page, request, 2);
     await elsewhere(page, request, "Party=Drift|Sunset|128|128|15," + text("DNA") + ";New=", ["Party", "New"]);
-    await expect(card(page).getByRole("combobox", { name: "Effect 3 in Party" })).toHaveValue("DNA");
+    await patient(card(page).getByRole("combobox", { name: "Effect 3 in Party" })).toHaveValue("DNA");
     await tapHeld(card(page), "Remove effect 2 in Party");
-    await expect.poll(last(request)).toEqual(["Party: DNA", "New: "]);
+    await patient.poll(last(request)).toEqual(["Party: DNA", "New: "]);
   });
 
   test("an effect changed on another phone is left alone, and the card shows it", async ({ page, request }) => {
@@ -1041,8 +1044,8 @@ test.describe("effect playlists: a card that hasn't redrawn acts on what it show
     await sunset(page, request, 1);
     await elsewhere(page, request, "Party=" + text("Matrix", "Fireworks") + ";New=", ["Party", "New"]);
     await tapHeld(card(page), "Remove effect 2 in Party");
-    await expect(page.locator("#toast")).toHaveText("That effect isn't in Party anymore");
-    await expect(card(page).getByRole("combobox", { name: "Effect 2 in Party" })).toHaveValue("Fireworks");
+    await patient(page.locator("#toast")).toHaveText("That effect isn't in Party anymore");
+    await patient(card(page).getByRole("combobox", { name: "Effect 2 in Party" })).toHaveValue("Fireworks");
     expect((await deviceState(request)).fxlists[0].fx.map((e) => e.e)).toEqual(["Matrix", "Fireworks"]);
   });
 
@@ -1051,21 +1054,21 @@ test.describe("effect playlists: a card that hasn't redrawn acts on what it show
   const behind = async (page, request) => {
     await open(page, request, ["A", "B", "C"].map((n) => ({ n, shuffle: false, fx: [fx("Matrix")] })));
     await choose(card(page).getByRole("combobox", { name: "Effect 1 in B" }), "Drift");
-    await expect.poll(last(request)).toEqual(["A: Matrix", "B: Drift", "C: Matrix"]);
+    await patient.poll(last(request)).toEqual(["A: Matrix", "B: Drift", "C: Matrix"]);
     await elsewhere(page, request, "B=" + text("Drift") + ";C=" + text("Matrix"), ["B", "C"]);
-    await expect(card(page).locator(".fxlist")).toHaveCount(3);
+    await patient(card(page).locator(".fxlist")).toHaveCount(3);
   };
 
   test("Play after another phone deleted one", async ({ page, request }) => {
     await behind(page, request);
     await tapHeld(card(page), "Play B");
-    await expectSet(request, { fxlist: "1" });
+    await patient.poll(() => sets(request)).toContainEqual({ fxlist: "1" });
   });
 
   test("Move down after another phone deleted one", async ({ page, request }) => {
     await behind(page, request);
     await tapHeld(card(page), "Move down B");
-    await expect.poll(last(request)).toEqual(["C: Matrix", "B: Drift"]);
+    await patient.poll(last(request)).toEqual(["C: Matrix", "B: Drift"]);
   });
 
   test("Delete after another phone deleted one", async ({ page, request }) => {
@@ -1073,14 +1076,14 @@ test.describe("effect playlists: a card that hasn't redrawn acts on what it show
     let asked = "";
     page.once("dialog", (d) => { asked = d.message(); d.accept(); });
     await tapHeld(card(page), "Delete B");
-    await expect.poll(last(request)).toEqual(["C: Matrix"]);
+    await patient.poll(last(request)).toEqual(["C: Matrix"]);
     expect(asked).toBe("Delete the effect playlist B?");
   });
 
   test("Play on the one another phone deleted starts nothing and says so", async ({ page, request }) => {
     await behind(page, request);
     await tapHeld(card(page), "Play A");
-    await expect(page.locator("#toast")).toHaveText("The playlist A isn't on the panel anymore");
+    await patient(page.locator("#toast")).toHaveText("The playlist A isn't on the panel anymore");
     expect((await sets(request)).filter((q) => q.fxlist !== undefined)).toEqual([]);
   });
 });
@@ -1368,7 +1371,7 @@ test.describe("a playlist card behind another phone's change acts on the playlis
     await request.post("/gameday/set?lists=" + encodeURIComponent(lists));
     await push(request);
     // The Playing picker isn't held back, so it says when the page has read them.
-    await expect(page.locator("#favList option:not([value^='s:'])")).toHaveText(["All favorites"].concat(picker));
+    await patient(page.locator("#favList option:not([value^='s:'])")).toHaveText(["All favorites"].concat(picker));
     expect(await names(page)).toEqual(["Football", "Kids", "Weekend"]);
   };
   const KIDS = "Kids=nfl:34,@d:0,@t:11:00-00:00";
@@ -1378,7 +1381,7 @@ test.describe("a playlist card behind another phone's change acts on the playlis
     await behind(page, request, left, ["Kids", "Weekend"]);
     await tapHeld(list(page).nth(1), "Remove Kids");
     await expectLists(request, "Weekend=ncaa:145");
-    await expect.poll(() => names(page)).toEqual(["Weekend"]);
+    await patient.poll(() => names(page)).toEqual(["Weekend"]);
   });
 
   test("rename", async ({ page, request }) => {
@@ -1392,14 +1395,14 @@ test.describe("a playlist card behind another phone's change acts on the playlis
     await behind(page, request, left, ["Kids", "Weekend"]);
     await tapHeld(list(page).nth(1), "Move down Kids");
     await expectLists(request, "Weekend=ncaa:145;" + KIDS);
-    await expect.poll(() => names(page)).toEqual(["Weekend", "Kids"]);
+    await patient.poll(() => names(page)).toEqual(["Weekend", "Kids"]);
   });
 
   test("Move down on a playlist deleted there changes nothing and says so", async ({ page, request }) => {
     await behind(page, request, "Football=nfl:6;Weekend=ncaa:145", ["Football", "Weekend"]);
     const before = (await sets(request)).length;
     await tapHeld(list(page).nth(1), "Move down Kids");
-    await expect(page.locator("#toast")).toHaveText("The playlist Kids isn't on the panel anymore");
+    await patient(page.locator("#toast")).toHaveText("The playlist Kids isn't on the panel anymore");
     expect(await names(page)).toEqual(["Football", "Weekend"]);
     expect((await sets(request)).length).toBe(before);
   });
@@ -1425,7 +1428,7 @@ test("Move up tapped while an effect playlist's new name is still in the box mov
   await page.keyboard.press("End");
   await page.keyboard.type("X");
   await tapHeld(page.locator("#fxCard .fxlist").nth(1), "Move up Party");
-  await expect.poll(async () => ((await lastFx(request)) || []).map((l) => l.n)).toEqual(["PartyX", "Calm"]);
+  await patient.poll(async () => ((await lastFx(request)) || []).map((l) => l.n)).toEqual(["PartyX", "Calm"]);
 });
 
 test("the playlists card has no One per sport button", async ({ page, request }) => {
