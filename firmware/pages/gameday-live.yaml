@@ -348,7 +348,7 @@ script:
             const bool strip = !lv_obj_is_hidden(id(tt_viz_canvas));
             for (int i = 0; i < 3; i++) {
               // Timeout pips are football's.
-              if (id(gd_sport) == 0) {
+              if (id(gd_sport) == 0 && id(gameday_ctl).timeouts_known()) {
                 lv_obj_set_hidden(abars[i], false);
                 lv_obj_set_hidden(hbars[i], false);
               } else {
@@ -775,7 +775,7 @@ script:
             lv_obj_t *pips[6] = {id(tt_away_to1), id(tt_away_to2), id(tt_away_to3),
                                  id(tt_home_to1), id(tt_home_to2), id(tt_home_to3)};
             for (int i = 0; i < 6; i++) {
-              if (sport == 0)
+              if (sport == 0 && id(gameday_ctl).timeouts_known())
                 lv_obj_set_hidden(pips[i], false);
               else
                 lv_obj_set_hidden(pips[i], true);
@@ -898,7 +898,7 @@ script:
               for (int i = 0; i < 6; i++) {
                 lv_obj_set_pos(pips[i], (i < 3 ? 18 : W - 18) - 9 + (i % 3) * 7, 46);
                 lv_obj_set_height(pips[i], 1);
-                lv_obj_set_hidden(pips[i], false);
+                lv_obj_set_hidden(pips[i], !id(gameday_ctl).timeouts_known());
               }
               // "3rd & 4" in the clear part of the strip, between an end
               // zone and the nearest marker, never across one.

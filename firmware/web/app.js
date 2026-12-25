@@ -68,6 +68,7 @@ const homeColleges = (state) => {
   const LEAGUES = {
     nfl: { prefix: "NFL", tab: "NFL", name: "NFL", path: "football/nfl", logo: "nfl", byId: false, scan: "", months: [9, 10, 11, 12, 1, 2] },
     ncaa: { prefix: "NCAAF", tab: "NCAAF", name: "College football", path: "football/college-football", logo: "ncaa", byId: true, scan: "groups=80&limit=300&", months: [8, 9, 10, 11, 12, 1] },
+    ufl: { prefix: "UFL", tab: "UFL", name: "UFL", path: "football/ufl", logo: "ufl", byId: false, scan: "", months: [3, 4, 5, 6] },
     mlb: { prefix: "MLB", tab: "MLB", name: "MLB", path: "baseball/mlb", logo: "mlb", byId: false, scan: "", months: [3, 4, 5, 6, 7, 8, 9, 10] },
     mls: { prefix: "MLS", tab: "MLS", name: "MLS", path: "soccer/usa.1", logo: "soccer", byId: true, scan: "", months: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
     epl: { prefix: "EPL", tab: "EPL", name: "Premier League", path: "soccer/eng.1", logo: "soccer", byId: true, scan: "", months: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5] },
@@ -77,16 +78,24 @@ const homeColleges = (state) => {
     seriea: { prefix: "Serie A", tab: "Serie A", name: "Serie A", path: "soccer/ita.1", logo: "soccer", byId: true, scan: "", months: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5] },
     ligue1: { prefix: "Ligue 1", tab: "Ligue 1", name: "Ligue 1", path: "soccer/fra.1", logo: "soccer", byId: true, scan: "", months: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5] },
     ligamx: { prefix: "Liga MX", tab: "Liga MX", name: "Liga MX", path: "soccer/mex.1", logo: "soccer", byId: true, scan: "", months: [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12] },
+    ucl: { prefix: "Champions League", tab: "Champions League", name: "Champions League", path: "soccer/uefa.champions", logo: "soccer", byId: true, scan: "", months: [9, 10, 11, 12, 1, 2, 3, 4, 5, 6] },
+    uel: { prefix: "Europa League", tab: "Europa League", name: "Europa League", path: "soccer/uefa.europa", logo: "soccer", byId: true, scan: "", months: [9, 10, 11, 12, 1, 2, 3, 4, 5] },
     eflc: { prefix: "Championship", tab: "Championship", name: "Championship", path: "soccer/eng.2", logo: "soccer", byId: true, scan: "", months: [8, 9, 10, 11, 12, 1, 2, 3, 4, 5] },
     wsl: { prefix: "WSL", tab: "WSL", name: "Women's Super League", path: "soccer/eng.w.1", logo: "soccer", byId: true, scan: "", months: [9, 10, 11, 12, 1, 2, 3, 4, 5] },
     nba: { prefix: "NBA", tab: "NBA", name: "NBA", path: "basketball/nba", logo: "nba", byId: false, scan: "", months: [10, 11, 12, 1, 2, 3, 4, 5, 6] },
     wnba: { prefix: "WNBA", tab: "WNBA", name: "WNBA", path: "basketball/wnba", logo: "wnba", byId: false, scan: "", months: [5, 6, 7, 8, 9, 10] },
     mcbb: { prefix: "NCAAM", tab: "NCAAM", name: "Men's college basketball", path: "basketball/mens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&", months: [11, 12, 1, 2, 3, 4] },
     wcbb: { prefix: "NCAAW", tab: "NCAAW", name: "Women's college basketball", path: "basketball/womens-college-basketball", logo: "ncaa", byId: true, scan: "groups=50&limit=300&", months: [11, 12, 1, 2, 3, 4] },
+    gleague: { prefix: "G League", tab: "G League", name: "G League", path: "basketball/nba-development", logo: "nba-development", byId: false, scan: "", months: [11, 12, 1, 2, 3, 4] },
     nhl: { prefix: "NHL", tab: "NHL", name: "NHL", path: "hockey/nhl", logo: "nhl", byId: false, scan: "", months: [10, 11, 12, 1, 2, 3, 4, 5, 6] },
+    pwhl: { prefix: "PWHL", tab: "PWHL", name: "PWHL", path: "hockey/pwhl", logo: "pwhl", byId: true, scan: "", months: [11, 12, 1, 2, 3, 4, 5] },
     wcvb: { prefix: "NCAAVB", tab: "NCAAVB", name: "Women's college volleyball", path: "volleyball/womens-college-volleyball", logo: "ncaa", byId: true, scan: "", months: [8, 9, 10, 11, 12] },
+    mcvb: { prefix: "NCAAMVB", tab: "NCAAMVB", name: "Men's college volleyball", path: "volleyball/mens-college-volleyball", logo: "ncaa", byId: true, scan: "", months: [1, 2, 3, 4, 5] },
     mchk: { prefix: "NCAAH", tab: "NCAAH", name: "Men's college hockey", path: "hockey/mens-college-hockey", logo: "ncaa", byId: true, scan: "", months: [10, 11, 12, 1, 2, 3, 4] },
     nll: { prefix: "NLL", tab: "NLL", name: "NLL", path: "lacrosse/nll", logo: "nll", byId: true, scan: "", months: [11, 12, 1, 2, 3, 4, 5] },
+    wchk: { prefix: "NCAAWH", tab: "NCAAWH", name: "Women's college hockey", path: "hockey/womens-college-hockey", logo: "ncaa", byId: true, scan: "", months: [9, 10, 11, 12, 1, 2, 3] },
+    cbase: { prefix: "NCAABSB", tab: "NCAABSB", name: "College baseball", path: "baseball/college-baseball", logo: "ncaa", byId: true, scan: "", months: [2, 3, 4, 5, 6] },
+    csoft: { prefix: "NCAASB", tab: "NCAASB", name: "College softball", path: "baseball/college-softball", logo: "ncaa", byId: true, scan: "", months: [2, 3, 4, 5, 6] },
     // Golf has no teams: a favorite is a golfer, by ESPN athlete id. The
     // picker searches golfers by name instead of showing team tiles, and the
     // On now list skips these leagues: a tournament is not a game.
@@ -174,8 +183,21 @@ const homeColleges = (state) => {
   const liveName = (lg) => { const n = lgInfo(lg).name; return isCollege(lg) ? n[0].toLowerCase() + n.slice(1) : n; };
   // "NFL", "NFL and NHL", "NFL, NBA and NHL".
   const andJoin = (a, and = " and ") => (a.length > 1 ? a.slice(0, -1).join(", ") + and + a[a.length - 1] : a[0] || "");
+  // #if CBASE || CSOFT
+  // A college row with no name, [league, espnId, school], has the letters and
+  // name of the school's men's basketball team (build_web.py leaves them out).
+  for (const t of TEAMS) if (t.length === 3) t.splice(2, 0, ...TEAMS.find((m) => m[0] === "mcbb" && m[1] === t[2]).slice(2, 4));
+  // #endif
   const logoUrl = (league, id, abbr) => {
     const l = lgInfo(league);
+    // #if CBASE || CSOFT
+    // Logo files go by the school's number there, the last in a team's row;
+    // an opponent with no row shows none.
+    if (l.byId && sportOf(league) === "baseball") {
+      id = (TEAMS.find((t) => t[0] === league && t[1] === Number(id)) || [])[4];
+      if (!id) return "";
+    }
+    // #endif
     return `https://a.espncdn.com/i/teamlogos/${l.logo}/500-dark/${l.byId ? id : String(abbr).toLowerCase()}.png`;
   };
   const keyOf = (t) => t[0] + ":" + t[1];
