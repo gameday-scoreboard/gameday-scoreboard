@@ -4,8 +4,8 @@
 // panels_near.h writes.
 const base = require("@playwright/test");
 const { expect } = base;
+const { stopClock } = require("./clock");
 
-const PORT = Number(process.env.MOCK_PORT) || 8791;
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "X-Frame-Seq, X-Frame-Size" };
 
 // Panels at other addresses: net[ip] is one's line, {down: true} one that
@@ -77,6 +77,36 @@ test("firmware without the list shows neither", async ({ page, request }) => {
   await expect(page.locator("#pansPill")).toBeHidden();
 });
 
+// Holds the page's opening read of the saved networks, and counts its asks for the list.
+const holdOpening = async (page) => {
+  const asks = { n: 0 };
+  page.on("request", (r) => { if (new URL(r.url()).pathname === "/gameday/panels") asks.n++; });
+  let release;
+  const held = new Promise((ok) => (release = ok));
+  await page.route("**/gameday/wifi?*", async (route) => { await held; await route.continue(); });
+  await page.clock.install();
+  await page.goto("/");
+  await expect(page.locator("#hostname")).toHaveText("gameday-2f6a70.local");
+  return { asks, release };
+};
+
+test("the list waits for the page's opening reads, however long they take", async ({ page, request }) => {
+  await reset(request, {});
+  const { asks, release } = await holdOpening(page);
+  await page.clock.runFor(10000);
+  expect(asks.n).toBe(0);
+  release();
+  await expect.poll(() => asks.n).toBeGreaterThan(0);
+});
+
+test("an opening read that never answers holds the list for 30 seconds, not for good", async ({ page, request }) => {
+  await reset(request, {});
+  const { asks, release } = await holdOpening(page);
+  await page.clock.runFor(30000);
+  await expect.poll(() => asks.n).toBeGreaterThan(0);
+  release();
+});
+
 test("lists every panel: this one first, then by name, with what each shows and its addresses", async ({ page, request, net }) => {
   // The office heard the garage, which this panel didn't.
   net["192.168.1.21"] = { ...panel("192.168.1.21", "gameday-61dd00", "Office", { page: "Weather" }), panels: [heard("192.168.1.22", "gameday-aba970")] };
@@ -97,7 +127,7 @@ test("lists every panel: this one first, then by name, with what each shows and 
   await expect(card(page, "Game Day 500ebc").locator("canvas")).toBeHidden();
 });
 
-test("a card opens that panel on the same tab, and hands over the addresses known here", async ({ page, request, net }) => {
+test("a card opens that panel on the same tab, and hands over the addresses known here", async ({ page, request, net, baseURL }) => {
   net["192.168.1.21"] = panel("192.168.1.21", "gameday-61dd00", "Office");
   net["192.168.1.22"] = panel("192.168.1.22", "gameday-aba970", "Garage");
   await reset(request, { panels: [heard("192.168.1.21", "gameday-61dd00"), heard("192.168.1.22", "gameday-aba970")] });
@@ -105,7 +135,7 @@ test("a card opens that panel on the same tab, and hands over the addresses know
   await expect(page.locator("#pansPill")).toHaveText("3 panels");
   await open(page);
   await expect(page.getByRole("link", { name: "Office" }))
-    .toHaveAttribute("href", `http://192.168.1.21:${PORT}/#teams;p=127.0.0.1,192.168.1.22`);
+    .toHaveAttribute("href", `http://192.168.1.21:${new URL(baseURL).port}/#teams;p=127.0.0.1,192.168.1.22`);
   await expect(card(page, "Game Day 2f6a70").locator("a")).not.toHaveAttribute("href", /./);
 });
 
@@ -183,12 +213,18 @@ test("Search the whole network finds a panel nobody heard, and only on a tap", a
   // This panel's own address is 127.0.0.1, so its network is 127.0.0.x here.
   net["127.0.0.40"] = panel("127.0.0.40", "gameday-61dd00", "Office");
   await reset(request, {});
+  await page.clock.install();
   await page.goto("/#device");
   await expect(page.locator("#pansHint")).toContainText("Just this one");
   expect(asked).toEqual([]);
+  // The search gives each address 1.5 s. With the clock stopped a busy machine
+  // can't run that out, and the search ends when all 253 have been asked. The
+  // long timeouts are only for a search that never ends.
+  await stopClock(page);
+  test.setTimeout(180000);
   await page.locator("#pansOpen").click();
   await page.locator("#pansScan").click();
-  await expect(page.locator("#pansStatus")).toHaveText("Found 1 more panel");
+  await expect(page.locator("#pansStatus")).toHaveText("Found 1 more panel", { timeout: 120000 });
   await expect(card(page, "Office")).toBeVisible();
   await expect(page.locator("#pansPill")).toHaveText("2 panels");
 });
@@ -275,6 +311,24 @@ test("a panel put beside a team is asked to join it, the way the team plays", as
   await expect(offer(page).getByRole("heading")).toHaveText("Your panels are a team now");
   expect(await (await request.get("/gameday/state")).json()).toMatchObject({ teamup: "same" });
   expect(posts(asked)).toEqual([]);
+});
+
+test("a panel that hears nobody after joining is told about the Team word and the Wi-Fi", async ({ page, request, net }) => {
+  net[KITCHEN] = teamed(KITCHEN, "gameday-61dd00", "Kitchen", { teamup: "split", teamask: false });
+  await reset(request, { panels: [heard(KITCHEN, "gameday-61dd00")] });
+  // The others are signed with a word this panel doesn't have, so it hears none of them.
+  await page.route("**/gameday/state?*", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), team: [] } });
+  });
+  await page.clock.install();
+  await page.goto("/");
+  await offer(page).getByRole("button", { name: "Add it" }).click();
+  await expect(page.locator("#toText")).toHaveText("They find each other in a few seconds.");
+  await expect.poll(async () => {
+    await page.clock.runFor(5000);
+    return page.locator("#toText").textContent();
+  }).toBe("They haven't heard each other yet. If the others have a Team word, set the same one on the Teams tab. If not, your Wi-Fi may keep devices apart.");
 });
 
 test("a panel that doesn't take it is named, and this one stays off", async ({ page, request, net }) => {

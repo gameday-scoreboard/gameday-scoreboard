@@ -18,7 +18,7 @@
 // An upload's body must not be form-typed (ESPHome's web server answers a
 // form body over 1 KB with 400 before any handler); the device page sends
 // the file's own type.
-#include "esphome/core/defines.h"  // USE_STORAGE, from the storage component
+#include "esphome/core/defines.h"  // USE_STORAGE_AREA, from the storage_area component
 #include "gameday.h"
 
 #include <cstdio>
@@ -33,8 +33,8 @@
 
 #include "esphome/core/log.h"
 
-#ifdef USE_STORAGE
-#include "esphome/components/storage/storage.h"
+#ifdef USE_STORAGE_AREA
+#include "esphome/components/storage_area/storage.h"
 #include "esphome/components/web_server_idf/utils.h"  // url_decode, query_has_key
 #endif
 
@@ -42,7 +42,7 @@ namespace esphome::gameday {
 
 static const char *const TAG = "gameday.library";
 
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
 
 namespace {
 
@@ -145,14 +145,14 @@ void list_item(void *ctx, const ::espn::LibItem &it) {
 
 void GamedayComponent::library_setup_() {
   char dir[32];
-  if (!storage::present() || !storage::folder("media", dir, sizeof(dir)))
+  if (!storage_area::present() || !storage_area::folder("media", dir, sizeof(dir)))
     return;
   g_scratch = static_cast<QueryScratch *>(::espn::psram_alloc(sizeof(QueryScratch)));
   // Lives as long as the firmware; in PSRAM, so the component's own size
   // in internal RAM grows by one pointer.
   void *mem = ::espn::psram_alloc(sizeof(MediaStore));
   this->media_ = new (mem) MediaStore();
-  if (!this->media_->setup(dir, storage::space, pic_png_ok)) {
+  if (!this->media_->setup(dir, storage_area::space, pic_png_ok)) {
     ESP_LOGW(TAG, "The picture library didn't start in %s", dir);
     return;
   }

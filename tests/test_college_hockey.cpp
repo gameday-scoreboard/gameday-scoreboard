@@ -114,9 +114,8 @@ static void test_league() {
   }
   CHECK(n >= 60 && alaska && union_ && stonehill);
 
-  CHECK_EQ((int) kLeagueCount, 16);  // the NWSL is 15
   CHECK_EQ((int) game_league_slot((uint8_t) League::MCHK), 11);
-  CHECK(recap_bit((uint8_t) League::MCHK) == (1u << 14));
+  CHECK(league_bit((uint8_t) League::MCHK) == (1u << 14));
 
   SetOp op;
   CHECK(parse_set("favs", "mchk:130,nhl:25", op, 16));

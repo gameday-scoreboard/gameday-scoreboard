@@ -7,13 +7,29 @@ sidebar:
 
 ## My team's season is over. What does the panel show?
 
-A clock in your first favorite's colors. Under the time is the next game once it's on the schedule, like **Next: at PHI Mar 26 7:05 PM**, or the date until then. Nothing is wrong with the panel, and it picks the next season up by itself. See [The off-season clock](/using/brightness-and-clock/#the-off-season-clock).
+A clock in your team's colors. On **Favorite teams** that's the favorite who plays next, or your first favorite when none has a game scheduled. On **Live games** with nothing live, it's your first favorite. Under the time is that team's next game once it's on the schedule, like **Next: at PHI Mar 26 7:05 PM**, or the date until then. Nothing is wrong with the panel, and it picks the next season up by itself. See [The off-season clock](/using/brightness-and-clock/#the-off-season-clock).
 
 To keep the board busy, add favorites from leagues that are in season, or switch to **Live games** for whatever is on right now. See [Modes](/using/modes/).
 
 ## Does it work during the offseason?
 
 Yes. Between seasons it shows the clock above, with your team's next game when ESPN has one. You can also show the clock page any time: set **Showing** under the board on the device page's Home tab. See [Brightness and the clock](/using/brightness-and-clock/).
+
+## My team is playing. Why does it still show the clock?
+
+**Showing** is set to another page. A page you pick there, like **Clock**, **Effects** or **Smart board**, stays up until somebody picks another, even while your team is playing. To go back, open the app or the device page, and on the Home tab set **Showing** to **Scoreboard**.
+
+To have a clock or an effect only between games, leave **Showing** on **Scoreboard** and set **After the game** on the Display tab instead. See [Showing](/using/brightness-and-clock/#showing-the-scoreboard-or-the-clock).
+
+## Which leagues does it cover?
+
+The NFL, college football, MLB, the NBA, the WNBA, men's and women's college basketball, women's college volleyball, the NHL, men's college hockey, MLS, the Premier League, the NWSL, the PGA Tour, the LPGA, the DP World Tour, Formula 1 and UFC. See [Pick your team](/get-started/pick-your-team/) for which teams each one has.
+
+It doesn't cover high school or minor league teams, Division II, Division III or NAIA colleges, FCS football teams, cricket, or soccer leagues other than those three.
+
+## How big is it?
+
+About 326 mm wide, 166 mm tall and 37 mm deep (12.8 x 6.5 x 1.5 inches), with the case.
 
 ## Can it show 24-hour time?
 
@@ -33,6 +49,12 @@ Yes. The Game Day app is for Android too, and you don't need the app at all. Set
 
 Once it's on your Wi-Fi, the setup page's **Open my scoreboard** button, or the QR code the panel shows, opens the panel's device page in your browser. Pick your team there and change everything the app would. See [Set up your panel](/get-started/setup/) and [The Game Day app](/get-started/the-app/).
 
+## My school's network asks for a MAC address. Where do I find it?
+
+Set the scoreboard up at home first, then open your router's list of connected devices and look for its name, like `gameday-2f6a70`. The MAC address is next to it. The six characters in the name are the last six of the MAC address, so you can check you have the right one. If you use Home Assistant, it's on the scoreboard's device page there too.
+
+The scoreboard can't join Wi-Fi that asks for a username as well as a password, or that wants you to sign in on a web page. Ask the school whether it can register the scoreboard on a network that doesn't need either.
+
 ## Does it need Home Assistant?
 
 No. The panel runs on its own and gets its scores from ESPN by itself. If you use Home Assistant, it finds the panel on your network and you can automate the playlist, mode, power, brightness and more. See [Home Assistant](/using/home-assistant/).
@@ -43,10 +65,14 @@ No. The panel runs on its own and gets its scores from ESPN by itself. If you us
 | --- | --- |
 | During a game | Every 10 seconds, about as often as ESPN updates |
 | In the hour before the start | Every minute |
-| Further from the start | Every 15 minutes |
+| Earlier on the day of the game | At least every hour, and every 15 minutes when it has no start time yet |
 | After the final | Every minute for half an hour, ten minutes for baseball, then it looks up the next game |
 
 In Live games with nothing on, the panel waits for the next start time instead of checking every few minutes. When a read fails, it waits longer before the next try.
+
+## Why does the score show before my TV?
+
+Streaming services run behind the game, often by 30 seconds or more, while the panel gets scores straight from ESPN. **Sync with my TV** holds the scores back to match, by up to 90 seconds. See [Sync with my TV](/using/modes/#sync-with-my-tv).
 
 ## What does it cost to run?
 
@@ -70,13 +96,13 @@ See [Remote](/using/remote/).
 
 ## Will it update itself?
 
-It checks for a new release every six hours, and the device page shows an **Install** button when one is out. If you turn on **Install updates automatically** on the device page's Device tab, the panel installs a new release on its own between 3 and 5 AM, never during a live game it's showing. That switch is off unless you turn it on. While it's off and a release is waiting, the ticker says **Update ready: open the Game Day app** for an hour a day from 5 PM, never during a live game the panel follows.
+It checks for a new release every six hours, and the device page shows an **Install** button when one is out. If you turn on **Install updates automatically** on the device page's Device tab, the panel installs a new release on its own between 3 and 5 AM, never during a live game it's showing. That switch is off unless you turn it on. While it's off and a release is waiting, the ticker says **Update ready: open the Game Day app** for an hour a day, from 5 PM or the first time after that it's on screen, never during a live game the panel follows.
 
 Your team and settings stay through an update. See [Updates](/using/updates/).
 
 ## How do I return it or make a warranty claim?
 
-You can return it within 30 days of delivery for a refund, and it has a 1-year warranty. Start either one with the [return and warranty form](https://support.gameday-scoreboard.com/claim), which also takes an order that didn't arrive. We email you a return label. For a warranty claim the label is free; for a return, its cost comes out of your refund. See [Get support](/help/support/#returns-warranty-and-missing-orders).
+You can return it within 30 days of delivery for a refund (an order from November or December until January 31, if that's later), and it has a 1-year warranty. Start either one with the [return and warranty form](https://support.gameday-scoreboard.com/claim), which also takes an order that didn't arrive. We email you a return label. If it arrived broken or has a defect, the label is free; for a return, its cost comes out of your refund. See [Get support](/help/support/#returns-warranty-and-missing-orders).
 
 ## How fast does support answer?
 

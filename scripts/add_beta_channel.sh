@@ -53,7 +53,7 @@ STUB
     local d="$t/pack/$1-beta" md5 sha
     rm -rf "$t/pack"
     mkdir -p "$d"
-    echo "$1 $2" > "$d/a.ota.bin"
+    echo "$1 $2 /firmware/$1/manifest.json" > "$d/a.ota.bin"
     md5=$(md5sum < "$d/a.ota.bin" | cut -d' ' -f1)
     sha=$(sha256sum < "$d/a.ota.bin" | cut -d' ' -f1)
     echo "{\"version\":\"$2\",\"builds\":[{\"ota\":{\"path\":\"a.ota.bin\",\"md5\":\"$md5\",\"sha256\":\"$sha\"}}]}" > "$d/manifest.json"
@@ -132,7 +132,7 @@ trap 'rm -rf "$tmp"' EXIT
 # End the run when a board's beta is missing, saying why.
 missing() {
   if [ $release = 1 ]; then
-    echo "::error::This release's site goes out without the Follow beta channel, because $1. Panels with Follow beta on find no update until the site is deployed again: run the Site workflow on main."
+    echo "::error::This release's site goes out without the Follow beta channel, because $1. Panels with Follow beta on find no update until the site is deployed again: run this job again."
     [ -z "${GITHUB_OUTPUT:-}" ] || echo "missing=$1" >> "$GITHUB_OUTPUT"
     exit 0
   fi

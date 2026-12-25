@@ -41,13 +41,31 @@ No team picked? It shows whatever games are live right now.
 
 The back of the setup sheet is a paper template the true size of the scoreboard. Tape it to the wall, push a pin through each **PIN HERE** cross, pull the paper off and hang the scoreboard on the pins. The two keyholes on the back are 200 mm (7 7/8 in) apart. Push pins aren't in the box.
 
+**Print the wall template.** If you don't have the setup sheet, download the template and print it at home:
+
+- [Wall template, Letter paper (PDF)](/wall-template/game-day-wall-template-letter.pdf): one 8.5 x 11 in page with both pin marks. The scoreboard is wider than the paper, so it reaches about an inch past each side. It also prints on A4.
+- [Wall template, legal paper (PDF)](/wall-template/game-day-wall-template-legal.pdf): one 8.5 x 14 in page with the scoreboard's whole outline.
+
+In the print window, pick **Actual size** or **100%**, not **Fit to page**. Before you tape it up, measure between the centers of the two crosses. It should be 200 mm (7 7/8 in). If it isn't, the printer changed the size: check that setting and print it again.
+
+**3D print the wall template.** If you have a 3D printer, you can print a reusable one:
+
+- [Marking strip (STL)](/wall-template/game-day-wall-template-strip.stl): 216 x 46 mm, for a 220 mm or larger bed. The scoreboard reaches about 55 mm (2 1/8 in) past each end.
+- [Full outline (STL)](/wall-template/game-day-wall-template-full.stl): 326 x 166 mm, for a large bed.
+
+Both are a single 0.2 mm layer, so set the first layer height to 0.2 mm and leave supports off. Hold it on the wall with the arrow pointing up, its top edge where the top of the scoreboard should go, and check that it's level. Mark the wall through the two small holes, take it down and push a pin in at each mark.
+
+**Hanging it with screws.** If you'd rather use screws than push pins, get two #6, #8 or M4 screws with a head 7 to 11 mm (9/32 to 7/16 in) wide. Pan head, flat head and drywall screws all fit. Put one at each mark, with a drywall anchor if there's no stud behind it, and stop when there's 10 mm (3/8 in) between the wall and the back of the head. If you drive it in farther than that, the keyhole can't catch the head. Then hang the scoreboard on both screws and let it slide down.
+
 It's made for indoors. Keep it out of rain and damp.
 
 ## When something looks wrong
 
+**It's hot, smoking or smells of burning.** Unplug it at the wall and leave it unplugged. Don't plug it back in for a photo. Then [email us](mailto:support@gameday-scoreboard.com).
+
 **The screen is dark.** Press the top button once. A quick press turns the screen on and off. If it goes dark at night by itself, the night schedule is on: change it on the settings page's Display tab.
 
-**Lines on the screen, or the wrong colors.** Unplug it for 10 seconds and plug it back in. Restarting from the app doesn't cut the power, so it won't clear this. If it comes back, [email us](/help/support/) with a photo.
+**Lines on the screen, or the wrong colors.** Unplug it for 10 seconds and plug it back in. Restarting from the app doesn't cut the power, so it won't clear this. If it comes back, take a photo and use the [return and warranty form](https://support.gameday-scoreboard.com/claim). Don't open the case.
 
 **It says Lost Wi-Fi.** If your router restarted or the internet dropped, wait: it rejoins by itself. New router or new Wi-Fi password? Give it the new one from the app or its **Game Day** network. See [Troubleshooting](/help/troubleshooting/).
 
@@ -72,6 +90,6 @@ It checks for new versions by itself. When one is ready, the app and the setting
 
 - **From the scoreboard:** on the settings page, open the Device tab and tap **Report a problem**. It sends us the details we'd ask for, and you see everything before it goes.
 - **By email:** [support@gameday-scoreboard.com](mailto:support@gameday-scoreboard.com). We reply within one business day. A photo of the screen helps.
-- **Returns and warranty:** 30 days to return it (the return label's cost comes out of the refund) and a 1-year warranty with a free label. Start either one with the [return and warranty form](https://support.gameday-scoreboard.com/claim), which also takes an order that didn't arrive.
+- **Returns and warranty:** 30 days to return it, or until January 31 for an order from November or December if that's later (the return label's cost comes out of the refund), and a 1-year warranty with a free label. Start either one with the [return and warranty form](https://support.gameday-scoreboard.com/claim), which also takes an order that didn't arrive.
 
 There's no subscription and no account. Scores come from ESPN for free, as long as it's on Wi-Fi.

@@ -11,7 +11,7 @@
 #include <cstdio>
 #include <cstring>
 
-namespace esphome::storage {
+namespace esphome::storage_area {
 
 // The longest feature name folder() takes. LittleFS keeps names up to 255
 // bytes; this keeps paths short enough for a small stack buffer.
@@ -193,4 +193,4 @@ inline bool note_after_mount(MountedBefore before, bool formatted) {
 // and an upload then says to try again rather than that there is no room.
 inline bool space_read(size_t total, size_t used) { return total > 0 && used < total; }
 
-}  // namespace esphome::storage
+}  // namespace esphome::storage_area

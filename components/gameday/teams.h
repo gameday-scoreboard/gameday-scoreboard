@@ -16,6 +16,7 @@ struct Team {
 };
 
 inline constexpr Team kTeams[] = {
+#if LEAGUE_NFL()
     {League::NFL, 22, "ARI", "Arizona Cardinals", 0},
     {League::NFL, 1, "ATL", "Atlanta Falcons", 0},
     {League::NFL, 33, "BAL", "Baltimore Ravens", 0},
@@ -48,6 +49,8 @@ inline constexpr Team kTeams[] = {
     {League::NFL, 27, "TB", "Tampa Bay Buccaneers", 0},
     {League::NFL, 10, "TEN", "Tennessee Titans", 0},
     {League::NFL, 28, "WSH", "Washington Commanders", 0},
+#endif
+#if LEAGUE_NCAA()
     {League::NCAA, 2005, "AFA", "Air Force Falcons", 17},
     {League::NCAA, 2006, "AKR", "Akron Zips", 15},
     {League::NCAA, 333, "ALA", "Alabama Crimson Tide", 8},
@@ -186,6 +189,8 @@ inline constexpr Team kTeams[] = {
     {League::NCAA, 2711, "WMU", "Western Michigan Broncos", 15},
     {League::NCAA, 275, "WIS", "Wisconsin Badgers", 5},
     {League::NCAA, 2751, "WYO", "Wyoming Cowboys", 17},
+#endif
+#if LEAGUE_MLB()
     {League::MLB, 29, "ARI", "Arizona Diamondbacks", 0},
     {League::MLB, 11, "ATH", "Athletics", 0},
     {League::MLB, 15, "ATL", "Atlanta Braves", 0},
@@ -216,6 +221,8 @@ inline constexpr Team kTeams[] = {
     {League::MLB, 13, "TEX", "Texas Rangers", 0},
     {League::MLB, 14, "TOR", "Toronto Blue Jays", 0},
     {League::MLB, 20, "WSH", "Washington Nationals", 0},
+#endif
+#if LEAGUE_MLS()
     {League::MLS, 18418, "ATL", "Atlanta United FC", 0},
     {League::MLS, 20906, "ATX", "Austin FC", 0},
     {League::MLS, 9720, "MTL", "CF Montréal", 0},
@@ -246,6 +253,8 @@ inline constexpr Team kTeams[] = {
     {League::MLS, 21812, "STL", "St. Louis CITY SC", 0},
     {League::MLS, 7318, "TOR", "Toronto FC", 0},
     {League::MLS, 9727, "VAN", "Vancouver Whitecaps", 0},
+#endif
+#if LEAGUE_EPL()
     {League::EPL, 349, "BOU", "AFC Bournemouth", 0},
     {League::EPL, 359, "ARS", "Arsenal", 0},
     {League::EPL, 362, "AVL", "Aston Villa", 0},
@@ -266,6 +275,8 @@ inline constexpr Team kTeams[] = {
     {League::EPL, 393, "NFO", "Nottingham Forest", 0},
     {League::EPL, 366, "SUN", "Sunderland", 0},
     {League::EPL, 367, "TOT", "Tottenham Hotspur", 0},
+#endif
+#if LEAGUE_NWSL()
     {League::NWSL, 21422, "LA", "Angel City FC", 0},
     {League::NWSL, 22187, "BAY", "Bay FC", 0},
     {League::NWSL, 131562, "BOS", "Boston Legacy FC", 0},
@@ -282,6 +293,154 @@ inline constexpr Team kTeams[] = {
     {League::NWSL, 15363, "SEA", "Seattle Reign FC", 0},
     {League::NWSL, 19141, "UTA", "Utah Royals", 0},
     {League::NWSL, 15365, "WAS", "Washington Spirit", 0},
+#endif
+#if LEAGUE_LALIGA()
+    {League::LALIGA, 96, "ALA", "Alavés", 0},
+    {League::LALIGA, 93, "ATH", "Athletic Club", 0},
+    {League::LALIGA, 1068, "ATM", "Atlético Madrid", 0},
+    {League::LALIGA, 83, "BAR", "Barcelona", 0},
+    {League::LALIGA, 85, "CEL", "Celta Vigo", 0},
+    {League::LALIGA, 90, "DEP", "Deportivo", 0},
+    {League::LALIGA, 3751, "ELC", "Elche", 0},
+    {League::LALIGA, 88, "ESP", "Espanyol", 0},
+    {League::LALIGA, 2922, "GET", "Getafe", 0},
+    {League::LALIGA, 1538, "LEV", "Levante", 0},
+    {League::LALIGA, 99, "MCF", "Málaga", 0},
+    {League::LALIGA, 97, "OSA", "Osasuna", 0},
+    {League::LALIGA, 87, "RAC", "Racing Santander", 0},
+    {League::LALIGA, 101, "RAY", "Rayo Vallecano", 0},
+    {League::LALIGA, 244, "BET", "Real Betis", 0},
+    {League::LALIGA, 86, "RMA", "Real Madrid", 0},
+    {League::LALIGA, 89, "RSO", "Real Sociedad", 0},
+    {League::LALIGA, 243, "SEV", "Sevilla", 0},
+    {League::LALIGA, 94, "VAL", "Valencia", 0},
+    {League::LALIGA, 102, "VIL", "Villarreal", 0},
+#endif
+#if LEAGUE_BUNDESLIGA()
+    {League::BUNDESLIGA, 598, "FCU", "1. FC Union Berlin", 0},
+    {League::BUNDESLIGA, 131, "B04", "Bayer Leverkusen", 0},
+    {League::BUNDESLIGA, 132, "MUN", "Bayern Munich", 0},
+    {League::BUNDESLIGA, 124, "DOR", "Borussia Dortmund", 0},
+    {League::BUNDESLIGA, 268, "BMG", "Borussia Mönchengladbach", 0},
+    {League::BUNDESLIGA, 125, "SGE", "Eintracht Frankfurt", 0},
+    {League::BUNDESLIGA, 3841, "FCA", "FC Augsburg", 0},
+    {League::BUNDESLIGA, 122, "KOE", "FC Cologne", 0},
+    {League::BUNDESLIGA, 127, "HSV", "Hamburg SV", 0},
+    {League::BUNDESLIGA, 2950, "M05", "Mainz", 0},
+    {League::BUNDESLIGA, 11420, "RBL", "RB Leipzig", 0},
+    {League::BUNDESLIGA, 126, "SCF", "SC Freiburg", 0},
+    {League::BUNDESLIGA, 3307, "SCP", "SC Paderborn 07", 0},
+    {League::BUNDESLIGA, 10388, "ELV", "SV Elversberg", 0},
+    {League::BUNDESLIGA, 133, "S04", "Schalke 04", 0},
+    {League::BUNDESLIGA, 7911, "TSG", "TSG Hoffenheim", 0},
+    {League::BUNDESLIGA, 134, "VFB", "VfB Stuttgart", 0},
+    {League::BUNDESLIGA, 137, "SVW", "Werder Bremen", 0},
+#endif
+#if LEAGUE_SERIEA()
+    {League::SERIEA, 103, "MIL", "AC Milan", 0},
+    {League::SERIEA, 104, "ROMA", "AS Roma", 0},
+    {League::SERIEA, 105, "ATA", "Atalanta", 0},
+    {League::SERIEA, 107, "BOL", "Bologna", 0},
+    {League::SERIEA, 2925, "CAG", "Cagliari", 0},
+    {League::SERIEA, 2572, "COMO", "Como", 0},
+    {League::SERIEA, 109, "FIO", "Fiorentina", 0},
+    {League::SERIEA, 4057, "FRO", "Frosinone", 0},
+    {League::SERIEA, 3263, "GEN", "Genoa", 0},
+    {League::SERIEA, 110, "INT", "Internazionale", 0},
+    {League::SERIEA, 111, "JUV", "Juventus", 0},
+    {League::SERIEA, 112, "LAZ", "Lazio", 0},
+    {League::SERIEA, 113, "LEC", "Lecce", 0},
+    {League::SERIEA, 4007, "MON", "Monza", 0},
+    {League::SERIEA, 114, "NAP", "Napoli", 0},
+    {League::SERIEA, 115, "PAR", "Parma", 0},
+    {League::SERIEA, 3997, "SAS", "Sassuolo", 0},
+    {League::SERIEA, 239, "TOR", "Torino", 0},
+    {League::SERIEA, 118, "UDI", "Udinese", 0},
+    {League::SERIEA, 17530, "VEN", "Venezia", 0},
+#endif
+#if LEAGUE_LIGUE1()
+    {League::LIGUE1, 172, "AUX", "AJ Auxerre", 0},
+    {League::LIGUE1, 174, "MON", "AS Monaco", 0},
+    {League::LIGUE1, 7868, "ANG", "Angers", 0},
+    {League::LIGUE1, 6997, "BRE", "Brest", 0},
+    {League::LIGUE1, 3236, "HAC", "Le Havre AC", 0},
+    {League::LIGUE1, 2697, "MNS", "Le Mans", 0},
+    {League::LIGUE1, 175, "RCL", "Lens", 0},
+    {League::LIGUE1, 166, "LILL", "Lille", 0},
+    {League::LIGUE1, 273, "LOR", "Lorient", 0},
+    {League::LIGUE1, 167, "LYON", "Lyon", 0},
+    {League::LIGUE1, 176, "OLM", "Marseille", 0},
+    {League::LIGUE1, 2502, "NICE", "Nice", 0},
+    {League::LIGUE1, 6851, "PAR", "Paris FC", 0},
+    {League::LIGUE1, 160, "PSG", "Paris Saint-Germain", 0},
+    {League::LIGUE1, 169, "REN", "Stade Rennais", 0},
+    {League::LIGUE1, 180, "STR", "Strasbourg", 0},
+    {League::LIGUE1, 179, "TOU", "Toulouse", 0},
+    {League::LIGUE1, 170, "TRY", "Troyes", 0},
+#endif
+#if LEAGUE_LIGAMX()
+    {League::LIGAMX, 227, "AME", "América", 0},
+    {League::LIGAMX, 226, "ATL", "Atlante", 0},
+    {League::LIGAMX, 216, "ATS", "Atlas", 0},
+    {League::LIGAMX, 15720, "ASL", "Atlético de San Luis", 0},
+    {League::LIGAMX, 218, "CAZ", "Cruz Azul", 0},
+    {League::LIGAMX, 17851, "JUA", "FC Juárez", 0},
+    {League::LIGAMX, 219, "GDL", "Guadalajara", 0},
+    {League::LIGAMX, 228, "LEO", "León", 0},
+    {League::LIGAMX, 220, "MTY", "Monterrey", 0},
+    {League::LIGAMX, 229, "NCX", "Necaxa", 0},
+    {League::LIGAMX, 234, "PAC", "Pachuca", 0},
+    {League::LIGAMX, 231, "PUE", "Puebla", 0},
+    {League::LIGAMX, 233, "UNAM", "Pumas UNAM", 0},
+    {League::LIGAMX, 222, "QRO", "Querétaro", 0},
+    {League::LIGAMX, 225, "SAN", "Santos", 0},
+    {League::LIGAMX, 232, "UANL", "Tigres UANL", 0},
+    {League::LIGAMX, 10125, "TIJ", "Tijuana", 0},
+    {League::LIGAMX, 223, "TOL", "Toluca", 0},
+#endif
+#if LEAGUE_EFLC()
+    {League::EFLC, 392, "BIR", "Birmingham City", 0},
+    {League::EFLC, 365, "BLK", "Blackburn Rovers", 0},
+    {League::EFLC, 358, "BOL", "Bolton Wanderers", 0},
+    {League::EFLC, 333, "BRC", "Bristol City", 0},
+    {League::EFLC, 379, "BUR", "Burnley", 0},
+    {League::EFLC, 347, "CAR", "Cardiff City", 0},
+    {League::EFLC, 372, "CHA", "Charlton Athletic", 0},
+    {League::EFLC, 374, "DER", "Derby County", 0},
+    {League::EFLC, 314, "LCN", "Lincoln City", 0},
+    {League::EFLC, 369, "MID", "Middlesbrough", 0},
+    {League::EFLC, 391, "MIL", "Millwall", 0},
+    {League::EFLC, 381, "NOR", "Norwich City", 0},
+    {League::EFLC, 385, "POR", "Portsmouth", 0},
+    {League::EFLC, 394, "PNE", "Preston North End", 0},
+    {League::EFLC, 334, "QPR", "Queens Park Rangers", 0},
+    {League::EFLC, 398, "SHU", "Sheffield United", 0},
+    {League::EFLC, 376, "SOU", "Southampton", 0},
+    {League::EFLC, 336, "STK", "Stoke City", 0},
+    {League::EFLC, 318, "SWA", "Swansea City", 0},
+    {League::EFLC, 395, "WAT", "Watford", 0},
+    {League::EFLC, 383, "WBA", "West Bromwich Albion", 0},
+    {League::EFLC, 371, "WHU", "West Ham United", 0},
+    {League::EFLC, 380, "WOL", "Wolverhampton Wanderers", 0},
+    {League::EFLC, 352, "WXM", "Wrexham", 0},
+#endif
+#if LEAGUE_WSL()
+    {League::WSL, 19973, "ARS", "Arsenal", 0},
+    {League::WSL, 20707, "AVL", "Aston Villa", 0},
+    {League::WSL, 19968, "BIR", "Birmingham City", 0},
+    {League::WSL, 19976, "BHA", "Brighton & Hove Albion", 0},
+    {League::WSL, 21035, "CHA", "Charlton Athletic", 0},
+    {League::WSL, 19970, "CHE", "Chelsea", 0},
+    {League::WSL, 21037, "CRY", "Crystal Palace", 0},
+    {League::WSL, 19972, "EVE", "Everton", 0},
+    {League::WSL, 19971, "LIV", "Liverpool", 0},
+    {League::WSL, 21053, "LCL", "London City Lionesses", 0},
+    {League::WSL, 19257, "MNC", "Manchester City", 0},
+    {League::WSL, 20061, "MAN", "Manchester United", 0},
+    {League::WSL, 20062, "TOT", "Tottenham Hotspur", 0},
+    {League::WSL, 19975, "WHU", "West Ham United", 0},
+#endif
+#if LEAGUE_NBA()
     {League::NBA, 1, "ATL", "Atlanta Hawks", 0},
     {League::NBA, 2, "BOS", "Boston Celtics", 0},
     {League::NBA, 17, "BKN", "Brooklyn Nets", 0},
@@ -312,6 +471,8 @@ inline constexpr Team kTeams[] = {
     {League::NBA, 28, "TOR", "Toronto Raptors", 0},
     {League::NBA, 26, "UTAH", "Utah Jazz", 0},
     {League::NBA, 27, "WSH", "Washington Wizards", 0},
+#endif
+#if LEAGUE_WNBA()
     {League::WNBA, 20, "ATL", "Atlanta Dream", 0},
     {League::WNBA, 19, "CHI", "Chicago Sky", 0},
     {League::WNBA, 18, "CON", "Connecticut Sun", 0},
@@ -327,6 +488,8 @@ inline constexpr Team kTeams[] = {
     {League::WNBA, 14, "SEA", "Seattle Storm", 0},
     {League::WNBA, 131935, "TOR", "Toronto Tempo", 0},
     {League::WNBA, 16, "WSH", "Washington Mystics", 0},
+#endif
+#if LEAGUE_MCBB()
     {League::MCBB, 2000, "ACU", "Abilene Christian Wildcats", 0},
     {League::MCBB, 2005, "AF", "Air Force Falcons", 0},
     {League::MCBB, 2006, "AKR", "Akron Zips", 0},
@@ -692,6 +855,8 @@ inline constexpr Team kTeams[] = {
     {League::MCBB, 2752, "XAV", "Xavier Musketeers", 0},
     {League::MCBB, 43, "YALE", "Yale Bulldogs", 0},
     {League::MCBB, 2754, "YSU", "Youngstown State Penguins", 0},
+#endif
+#if LEAGUE_WCBB()
     {League::WCBB, 2000, "ACU", "Abilene Christian Wildcats", 0},
     {League::WCBB, 2005, "AF", "Air Force Falcons", 0},
     {League::WCBB, 2006, "AKR", "Akron Zips", 0},
@@ -1055,6 +1220,8 @@ inline constexpr Team kTeams[] = {
     {League::WCBB, 2752, "XAV", "Xavier Musketeers", 0},
     {League::WCBB, 43, "YALE", "Yale Bulldogs", 0},
     {League::WCBB, 2754, "YSU", "Youngstown State Penguins", 0},
+#endif
+#if LEAGUE_NHL()
     {League::NHL, 25, "ANA", "Anaheim Ducks", 0},
     {League::NHL, 1, "BOS", "Boston Bruins", 0},
     {League::NHL, 2, "BUF", "Buffalo Sabres", 0},
@@ -1087,6 +1254,8 @@ inline constexpr Team kTeams[] = {
     {League::NHL, 37, "VGK", "Vegas Golden Knights", 0},
     {League::NHL, 23, "WSH", "Washington Capitals", 0},
     {League::NHL, 28, "WPG", "Winnipeg Jets", 0},
+#endif
+#if LEAGUE_WCVB()
     {League::WCVB, 2000, "ACU", "Abilene Christian Wildcats", 0},
     {League::WCVB, 2005, "AF", "Air Force Falcons", 0},
     {League::WCVB, 2006, "AKR", "Akron Zips", 0},
@@ -1435,6 +1604,8 @@ inline constexpr Team kTeams[] = {
     {League::WCVB, 2752, "XAV", "Xavier Musketeers", 0},
     {League::WCVB, 43, "YALE", "Yale Bulldogs", 0},
     {League::WCVB, 2754, "YSU", "Youngstown State Penguins", 0},
+#endif
+#if LEAGUE_MCHK()
     {League::MCHK, 2005, "AF", "Air Force Falcons", 0},
     {League::MCHK, 1, "UAA", "Alaska Anchorage Seawolves", 0},
     {League::MCHK, 298, "AKFB", "Alaska Nanooks", 0},
@@ -1497,6 +1668,7 @@ inline constexpr Team kTeams[] = {
     {League::MCHK, 2711, "WMU", "Western Michigan Broncos", 0},
     {League::MCHK, 275, "WIS", "Wisconsin Badgers", 0},
     {League::MCHK, 43, "YALE", "Yale Bulldogs", 0},
+#endif
 };
 
 inline constexpr size_t kTeamCount = sizeof(kTeams) / sizeof(kTeams[0]);

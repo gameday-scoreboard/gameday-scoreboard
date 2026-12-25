@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The rules a pull request has to meet, in one place.
 
-CI's "Branch rules", "Docs updated", "Changelog ready to release" and "Says
-what wasn't tested" jobs run the rules below by name, and the same command
+CI's "Branch rules", "Docs updated", "Changelog ready to release", "Says
+what wasn't tested" and "Says what to test on beta" jobs run the rules below by name, and the same command
 runs them all before a PR is opened, so what passes here passes there:
 
     python3 scripts/pr_check.py --body-file pr.md            every rule, into dev
@@ -29,8 +29,10 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import beta_tests  # noqa: E402
 import changelog_check  # noqa: E402
 import docs_coverage  # noqa: E402
+import memory_lint  # noqa: E402
 import not_tested_check  # noqa: E402
 import showing_check  # noqa: E402
 
@@ -52,7 +54,7 @@ PIN = re.compile(r'^  ESPHOME_VERSION: "(.*)"$', re.M)
 FINAL = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 
 # A PR into dev that changes nothing else skips the firmware builds.
-DOCS_ONLY = re.compile(r"^docs/|^[^/]+\.md$")
+DOCS_ONLY = re.compile(r"^(docs|beta-tests)/|^[^/]+\.md$")
 
 # What counts as a firmware change. The generated web bundles don't.
 FIRMWARE = re.compile(r"^(firmware|components)/")
@@ -69,6 +71,7 @@ def reason_line(words):
 
 NO_DOCS = reason_line("no owner-visible change, no docs")
 NO_CHANGELOG = reason_line("no owner-visible change, no docs|no changelog line")
+NO_BETA_TEST = reason_line("no beta test")
 
 
 class CantRun(Exception):
@@ -269,6 +272,46 @@ def not_tested(pr):
     raise Bad(*(f"Not an answer yet: {n.strip()}" for n in near), nt.ERROR)
 
 
+def beta_test(pr):
+    pr.into_dev()
+    bt = beta_tests
+    here = pr.read([p for p in pr.files(bt.FOLDER) if bt.FILE.match(p) and p in pr.changed])
+    unread = [p for p in pr.files(bt.FOLDER) if p in pr.changed and p not in here and p != f"{bt.FOLDER}/README.md"]
+    problems = bt.problems(here) + [f"{p} is never read: put one .md file in {bt.FOLDER}/ itself, with a dash for "
+                                    "a slash in the branch name." for p in unread]
+    if problems:
+        raise Bad(*problems, f"{bt.FOLDER}/README.md has the format.")
+    before = pr.read([p for p in here if p in pr.files(bt.FOLDER, ref=pr.base)], pr.base)
+    if bt.added(here, before):
+        return f"{', '.join(here)} says what to test."
+    if not pr.firmware:
+        return "No firmware or component change."
+    if bt.predates(pr.opened):
+        return f"Opened {pr.opened}, before the rule began."
+    pr.need_body("It changes the firmware and adds nothing to test on beta.")
+    line = NO_BETA_TEST.search(pr.body)
+    if line:
+        return f"The description says: {line.group(0).strip()}"
+    raise Bad(f"This PR changes the firmware but doesn't say what to test on the beta. Add {bt.FOLDER}/<branch>.md "
+              "with a line like '- try: <what to do and what should happen>', or '- bench: ...' for what only our "
+              f"test panels can check ({bt.FOLDER}/README.md). If the beta can't show it, add a line to the PR "
+              "description: 'No beta test: <why>'.")
+
+
+def memory(pr):
+    pr.into_dev()
+    ml = memory_lint
+
+    def sources(ref):
+        return pr.read([p for p in pr.files(*ml.FOLDERS, ref=ref) if p.endswith(ml.SUFFIXES)], ref=ref)
+
+    problems = ml.problems(sources(pr.tree), sources(pr.base))
+    if problems:
+        raise Bad(*problems, "AGENTS.md, Memory in C++, has the rules. A line that needs one of these says why in a "
+                  "comment at its end or above it: '// memory-ok: <why>'.")
+    return "None of the patterns AGENTS.md rules out, and no more sscanf than before."
+
+
 RULES = {
     "branch-name": ("Branch names say what the change is", branch_name),
     "promotion": ("PRs into beta come from dev, PRs into main from beta", promotion),
@@ -279,6 +322,8 @@ RULES = {
     "docs": ("Docs updated with the firmware", docs),
     "changelog": ("Changelog ready to release", changelog),
     "not-tested": ("Says what wasn't tested", not_tested),
+    "beta-test": ("Says what to test on beta", beta_test),
+    "memory": ("Memory rules for C++", memory),
 }
 
 
@@ -346,6 +391,7 @@ def run(names, make_pr):
 # --- Selftest ----------------------------------------------------------------
 
 def selftest():
+    import promote
     for b in ("card-123-ha-log-noise", "fix/card-7", "Card-12", "fix/CARD-7-gzip"):
         assert TICKET.search(b), b
     for b in ("dev", "espn-gzip", "scorecard-2x", "power-cut-boot", "Scorecard-2x"):
@@ -360,7 +406,7 @@ def selftest():
         assert FINAL.fullmatch(v), v
     for v in ("2026.10.0b3", "2026.10.0-dev", "beta", "latest", ""):
         assert not FINAL.fullmatch(v), v
-    for f in ("docs/wiki/x.md", "docs/site/index.html", "README.md", "CHANGELOG.md"):
+    for f in ("docs/wiki/x.md", "docs/site/index.html", "beta-tests/x.md", "README.md", "CHANGELOG.md"):
         assert DOCS_ONLY.search(f), f
     for f in ("firmware/gameday.yaml", "components/gameday/x.h", WORKFLOW, "scripts/x.py", "firmware/README.md"):
         assert not DOCS_ONLY.search(f), f
@@ -383,7 +429,9 @@ def selftest():
     dc = docs_coverage
     log = "# Changelog\n\n## Unreleased\n\nHockey.\n\n### ✨ New\n\n- 🏒 Hat tricks\n\n## v2026.12.0\n\nOld.\n"
     page = 'lvgl_page_manager:\n  pages:\n    - page: gd_x\n      friendly_name: "Clock"\n'
+    OLD_TEST = "- try: Pick a team. Its next game shows.\n"
     start = {
+        "beta-tests/old.md": OLD_TEST,
         WORKFLOW: 'env:\n  ESPHOME_VERSION: "2026.12.0b1"\n',
         "CHANGELOG.md": log,
         "firmware/pages/clock.yaml": page,
@@ -393,7 +441,8 @@ def selftest():
         dc.ALLOW: '{"rows": {}, "keys": {}}\n',
         dc.PAGES + "/page.md": "The **Night schedule**, or `night`.\n",
     }
-    fw = {"components/gameday/a.cpp": "int a = 1;\n"}
+    code = {"components/gameday/a.cpp": "int a = 1;\n"}
+    fw = {**code, "beta-tests/espn-gzip.md": "- bench: Free memory holds steady through a night of games.\n"}
     line = {"CHANGELOG.md": log.replace("Hat tricks\n", "Hat tricks\n- ⛳ Golf\n")}
     doc = {dc.PAGES + "/page.md": start[dc.PAGES + "/page.md"] + "More.\n"}
     ok = "- Not tested: the Waveshare board\n"
@@ -410,6 +459,19 @@ def selftest():
         ("no changelog line", {**fw, **doc}, ok + "No changelog line: too small\n", {}, []),
         ("docs label", {**fw, **line}, ok, {"labels": ["docs: not needed"]}, []),
         ("opened before the Not tested rule", fw, none.replace(ok, ""), {"opened": "2026-11-20T08:00:00Z"}, []),
+        ("no beta test", code, none, {}, ["beta-test"]),
+        ("no beta test, said why", code, none + "- No beta test: a comment\n", {}, []),
+        ("no beta test, left as the template", code, none + "No beta test: <why>\n", {}, ["beta-test"]),
+        ("no beta test, opened before the rule", code, none, {"opened": "2026-12-20T08:00:00Z"}, []),
+        ("beta test out of shape", {**code, "beta-tests/x.md": "Try it.\n"}, none + "No beta test: a comment\n", {},
+         ["beta-test"]),
+        ("beta test out of shape, opened before the rule", {**code, "beta-tests/x.md": "Try it.\n"}, none,
+         {"opened": "2026-12-20T08:00:00Z"}, ["beta-test"]),
+        ("beta test in a folder of its own", {**code, "beta-tests/fix/x.md": fw["beta-tests/espn-gzip.md"]}, none,
+         {"opened": "2026-12-20T08:00:00Z"}, ["beta-test"]),
+        ("another PR's beta test touched, no new line", {**code, "beta-tests/old.md": OLD_TEST + "\n"}, none, {},
+         ["beta-test"]),
+        ("the release prep", {"firmware/gameday-common.yaml": "x\n"}, promote.prep_body("2026.12.3"), {}, []),
         ("docs only", doc, "", {}, []),
         ("web bundle only", {"firmware/web/bundle.js": "x\n"}, "", {}, []),
         ("next release note", {dc.PAGES + "/page.md": start[dc.PAGES + "/page.md"] + NEXT_RELEASE}, "", {}, ["docs"]),
@@ -418,9 +480,16 @@ def selftest():
         ("allowlist deleted", {dc.ALLOW: None}, ok, {}, []),
         ("private note", {"plans/x.md": "x\n"}, "", {}, ["private-notes"]),
         ("ticket branch", doc, "", {"head_name": "card-12-x"}, ["branch-name"]),
-        ("Showing option", {"firmware/pages/f1.yaml": page.replace("Clock", "F1")}, none, {}, ["showing"]),
-        ("Showing option, OK'd", {"firmware/pages/f1.yaml": page.replace("Clock", "F1")}, none,
+        ("Showing option", {**fw, "firmware/pages/f1.yaml": page.replace("Clock", "F1")}, none, {}, ["showing"]),
+        ("Showing option, OK'd", {**fw, "firmware/pages/f1.yaml": page.replace("Clock", "F1")}, none,
          {"labels": ["showing-ok"]}, []),
+        ("a map", {**fw, "components/gameday/a.cpp": "std::map<int, int> a;\n"}, none, {}, ["memory"]),
+        ("a map in a page's lambda", {**fw, "firmware/pages/clock.yaml": page + "# x\n- lambda: 'std::map<int, int> a;'\n"},
+         none, {}, ["memory"]),
+        ("a map, with its reason", {**fw, "components/gameday/a.cpp": "std::map<int, int> a;  // memory-ok: a test\n"},
+         none, {}, []),
+        ("one more sscanf", {**fw, "components/gameday/a.cpp": 'int a = sscanf(s, "%d", &n);\n'}, none, {}, ["memory"]),
+        ("a map in a test", {"tests/a.cpp": "std::map<int, int> a;\n"}, ok, {}, []),
         ("conflict", {"base.txt": "branch\n"}, "", {}, ["conflict"]),
         ("dev into beta", fw, "", {"base_name": "beta", "head_name": "dev"}, []),
         ("feature into beta", fw, "", {"base_name": "beta"}, ["promotion"]),
@@ -491,15 +560,15 @@ def selftest():
                 assert branch_of(ref) == want, (ref, branch_of(ref), want)
             # No description yet: what it needs one for is skipped, unless asked for by name.
             git("checkout", "-q", "--detach", fork)
-            head = commit(fw)
+            head = commit(code)
             quiet, sys.stdout = sys.stdout, open(os.devnull, "w", encoding="utf-8")
             try:
                 codes = [run(names, lambda: PR(base, head, "dev", "espn-gzip"))
-                         for names in ([], ["docs"], ["changelog"], ["not-tested"], ["private-notes"])]
+                         for names in ([], ["docs"], ["changelog"], ["not-tested"], ["beta-test"], ["private-notes"])]
             finally:
                 sys.stdout.close()
                 sys.stdout = quiet
-            assert codes == [0, 2, 2, 2, 0], codes
+            assert codes == [0, 2, 2, 2, 2, 0], codes
         finally:
             os.chdir(here)
     print("pr_check selftest ok")
