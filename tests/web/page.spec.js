@@ -558,7 +558,8 @@ test("the team search ignores periods, accents, apostrophes and hyphens", async 
   }
   // Only the teams meant: every St. Louis team and no other.
   await page.locator("#q").fill("st louis");
-  await expect(names).toHaveText(["St. Louis Cardinals", "St. Louis CITY SC", "St. Louis Blues"]);
+  const battlehawks = (await gameLeagues(request)).some((l) => l.key === "ufl") ? ["St. Louis Battlehawks"] : [];
+  await expect(names).toHaveText([...battlehawks, "St. Louis Cardinals", "St. Louis CITY SC", "St. Louis Blues"]);
   await page.locator("#q").fill("st zzzz");
   await expect(page.locator("#tiles .none")).toHaveText("No team matches");
   // The filter over today's games reads names the same way.
@@ -1387,20 +1388,26 @@ test("the Remote card sets each button: a favorite, a sport, a playlist, all, Li
   // Grouped by sport, every league: each league's live games, the sport
   // row with two favorites in it, the favorites, then another team of each
   // league; the pages under Showing last.
-  await expect(b1.locator("optgroup")).toHaveCount(8);
+  // Lacrosse is there only in a build with one of its leagues.
+  const lacrosse = (await gameLeagues(request)).some((l) => l.sport === "lacrosse") ? ["Lacrosse"] : [];
+  await expect(b1.locator("optgroup")).toHaveCount(8 + lacrosse.length);
   expect(await b1.locator("optgroup").evaluateAll((gs) => gs.map((g) => g.label))).toEqual(
-    ["Your playlists", "Football", "Basketball", "Baseball", "Hockey", "Soccer", "Volleyball", "Showing"]);
-  await expect(b1.locator("optgroup[label=Football] option")).toHaveText(["All NFL live games", "All college football live games",
-    "My football teams", "Dallas Cowboys", "Texas Longhorns", "Another NFL team...", "Another college football team..."]);
+    ["Your playlists", "Football", "Basketball", "Baseball", "Hockey", "Soccer", "Volleyball", ...lacrosse, "Showing"]);
+  // A sport's rows with the leagues this build has, those in had among them, and the favorites' rows between.
+  const all = await gameLeagues(request);
+  const sportRows = (sport, had, favs = []) => {
+    const names = all.filter((l) => l.sport === sport)
+      .map((l) => (/^[A-Z][a-z]/.test(l.name) ? l.name[0].toLowerCase() + l.name.slice(1) : l.name));
+    expect(names).toEqual(expect.arrayContaining(had));
+    return [...names.map((n) => `All ${n} live games`), ...favs, ...names.map((n) => `Another ${n} team...`)];
+  };
+  await expect(b1.locator("optgroup[label=Football] option")).toHaveText(
+    sportRows("football", ["NFL", "college football"], ["My football teams", "Dallas Cowboys", "Texas Longhorns"]));
   // One basketball favorite: no row of its own.
-  await expect(b1.locator("optgroup[label=Basketball] option")).toHaveText(["All NBA live games", "All WNBA live games",
-    "All men's college basketball live games", "All women's college basketball live games", "Dallas Mavericks",
-    "Another NBA team...", "Another WNBA team...", "Another men's college basketball team...",
-    "Another women's college basketball team..."]);
-  await expect(b1.locator("optgroup[label=Hockey] option")).toHaveText(["All NHL live games", "All men's college hockey live games",
-    "Another NHL team...", "Another men's college hockey team..."]);
-  await expect(b1.locator("optgroup[label=Volleyball] option")).toHaveText(["All women's college volleyball live games",
-    "Another women's college volleyball team..."]);
+  await expect(b1.locator("optgroup[label=Basketball] option")).toHaveText(
+    sportRows("basketball", ["NBA", "WNBA", "men's college basketball", "women's college basketball"], ["Dallas Mavericks"]));
+  await expect(b1.locator("optgroup[label=Hockey] option")).toHaveText(sportRows("hockey", ["NHL", "men's college hockey"]));
+  await expect(b1.locator("optgroup[label=Volleyball] option")).toHaveText(sportRows("volleyball", ["women's college volleyball"]));
   await expect(b1.locator("optgroup[label=Showing] option")).toHaveText(["Scoreboard", "Clock", "Smart board", "Effects"]);
   await expect(b1.locator(":scope > option")).toHaveText(["Its own favorite", "All favorites", "Live games", "Nothing"]);
   await expect(b1).toHaveValue("fav");
@@ -2110,14 +2117,44 @@ test("a team tapped in the chooser while the panel starts up doesn't replace the
   expect(await sets(request)).toEqual([]);
 });
 
-// Two phones: the page keeps the lists it read when it opened (the mock tells it
-// of no change, and its own read is 15 seconds away) while the other phone saves
+// Two phones: the page still shows the list it read before the other phone saved
 // its own. Each list expected here is worked out by hand: the other phone's
 // list with the one tap made to it.
 const otherPhone = async (request, params) => {
   const r = "favs" in params ? await request.post("/gameday/set?favs=" + params.favs)
     : await request.post("/gameday/settings", { data: { schema: 1, ...params } });
   expect(r.ok()).toBe(true);
+};
+// The page reads the panel again by itself after each save. On a busy machine that
+// read can land after the other phone's save and before the tap, which then means
+// the new list. behind(save, tap) holds the page's reads from before the save until
+// the tap is made. Call twoPhones before the page loads, so it sees every read.
+const twoPhones = async (page) => {
+  const reads = new Set();
+  held.set(page, reads);
+  let gate = null;
+  await page.route("**/gameday/state*", async (route) => {
+    while (gate) await gate;
+    const read = (async () => route.fulfill({ response: await route.fetch() }))();
+    reads.add(read);
+    try {
+      await read;
+    } finally {
+      reads.delete(read);
+    }
+  });
+  return async (save, tap) => {
+    let open;
+    gate = new Promise((r) => { open = r; });
+    try {
+      while (reads.size) await Promise.all(reads);
+      await save();
+      await tap();
+    } finally {
+      gate = null;
+      open();
+    }
+  };
 };
 const favsNow = async (request) => (await deviceState(request)).favs.filter((f) => f.id).map((f) => f.l + ":" + f.id).join(",");
 const listsNow = async (request) => {
@@ -2135,40 +2172,57 @@ const openTeams = async (page, request, state) => {
 const THREE = { favs: [{ l: "nfl", id: 6 }, { l: "nfl", id: 34 }, { l: "ncaa", id: 145 }] };
 
 test("a favorite added on another phone stays when this one moves, removes or adds one", async ({ page, request }) => {
+  const behind = await twoPhones(page);
   await openTeams(page, request, THREE);
-  await otherPhone(request, { favs: "nfl:6,nfl:34,ncaa:145,mlb:10" });
-  await favTap(page, "Houston Texans", "Move up");
+  await behind(
+    () => otherPhone(request, { favs: "nfl:6,nfl:34,ncaa:145,mlb:10" }),
+    () => favTap(page, "Houston Texans", "Move up"),
+  );
   await expect.poll(() => favsNow(request)).toBe("nfl:34,nfl:6,ncaa:145,mlb:10");
   // The page shows the other phone's team from the same read.
   await expect(favRow(page, "New York Yankees")).toBeVisible();
 
-  await otherPhone(request, { favs: "nfl:34,nfl:6,ncaa:145,mlb:10,nba:6" });
-  await favTap(page, "Dallas Cowboys", "Remove");
+  await behind(
+    () => otherPhone(request, { favs: "nfl:34,nfl:6,ncaa:145,mlb:10,nba:6" }),
+    () => favTap(page, "Dallas Cowboys", "Remove"),
+  );
   await expect.poll(() => favsNow(request)).toBe("nfl:34,ncaa:145,mlb:10,nba:6");
 
-  await otherPhone(request, { favs: "nfl:34,ncaa:145,mlb:10,nba:6,nhl:9" });
   await page.locator("#favAdd").click();
-  await page.locator('#tiles [data-key="nfl:12"]').click();
+  await behind(
+    () => otherPhone(request, { favs: "nfl:34,ncaa:145,mlb:10,nba:6,nhl:9" }),
+    () => page.locator('#tiles [data-key="nfl:12"]').click(),
+  );
   await expect.poll(() => favsNow(request)).toBe("nfl:34,ncaa:145,mlb:10,nba:6,nhl:9,nfl:12");
 });
 
 test("a favorite another phone took out doesn't come back, and a move past it goes one place", async ({ page, request }) => {
+  const behind = await twoPhones(page);
   await openTeams(page, request, { favs: [...THREE.favs, { l: "mlb", id: 10 }] });
   // The Yankees move up past Ole Miss, which is gone: up one place, past the Texans.
-  await otherPhone(request, { favs: "nfl:6,nfl:34,mlb:10" });
-  await favTap(page, "New York Yankees", "Move up");
+  await behind(
+    () => otherPhone(request, { favs: "nfl:6,nfl:34,mlb:10" }),
+    () => favTap(page, "New York Yankees", "Move up"),
+  );
   await expect.poll(() => favsNow(request)).toBe("nfl:6,mlb:10,nfl:34");
   await expect(favRow(page, "Ole Miss")).toHaveCount(0);
 
   // Moving one that is gone itself saves nothing and says so.
-  await otherPhone(request, { favs: "nfl:6,mlb:10" });
-  const before = (await sets(request)).length;
-  await favTap(page, "Houston Texans", "Move up");
+  let before;
+  await behind(
+    async () => {
+      await otherPhone(request, { favs: "nfl:6,mlb:10" });
+      before = (await sets(request)).length;
+    },
+    () => favTap(page, "Houston Texans", "Move up"),
+  );
   await expect(page.locator("#toast")).toHaveText("That one isn't in your favorites anymore");
   await expect(favRow(page, "Houston Texans")).toHaveCount(0);
   // Removing one that is gone has nothing to save.
-  await otherPhone(request, { favs: "nfl:6" });
-  await favTap(page, "New York Yankees", "Remove");
+  await behind(
+    () => otherPhone(request, { favs: "nfl:6" }),
+    () => favTap(page, "New York Yankees", "Remove"),
+  );
   await expect(favRow(page, "New York Yankees")).toHaveCount(0);
   await settled(page);
   expect((await sets(request)).length).toBe(before + 1);  // the other phone's own
@@ -2176,22 +2230,29 @@ test("a favorite another phone took out doesn't come back, and a move past it go
 });
 
 test("a favorite both phones add is there once, and a list the other phone filled takes no more", async ({ page, request }) => {
+  const behind = await twoPhones(page);
   await openTeams(page, request, THREE);
   await page.locator("#favAdd").click();
-  await otherPhone(request, { favs: "nfl:12,nfl:6,nfl:34,ncaa:145" });
-  await page.locator('#tiles [data-key="nfl:12"]').click();
+  await behind(
+    () => otherPhone(request, { favs: "nfl:12,nfl:6,nfl:34,ncaa:145" }),
+    () => page.locator('#tiles [data-key="nfl:12"]').click(),
+  );
   await expect(page.locator("#toast")).toHaveText("Added the Kansas City Chiefs");
   expect(await favsNow(request)).toBe("nfl:12,nfl:6,nfl:34,ncaa:145");
 
   const mlb = Array.from({ length: 16 }, (_, i) => "mlb:" + (i + 1)).join(",");
-  await otherPhone(request, { favs: mlb });
-  await page.locator('#tiles [data-key="nfl:9"]').click();
+  await behind(
+    () => otherPhone(request, { favs: mlb }),
+    () => page.locator('#tiles [data-key="nfl:9"]').click(),
+  );
   await expect(page.locator("#toast")).toHaveText("That's the most favorites the panel holds");
   expect(await favsNow(request)).toBe(mlb);
   // Full on this page, but the other phone has made room.
   await expect(page.locator("#favCount")).toHaveText("16 of 16 favorites");
-  await otherPhone(request, { favs: "mlb:1" });
-  await page.locator('#tiles [data-key="nfl:9"]').click();
+  await behind(
+    () => otherPhone(request, { favs: "mlb:1" }),
+    () => page.locator('#tiles [data-key="nfl:9"]').click(),
+  );
   await expect.poll(() => favsNow(request)).toBe("mlb:1,nfl:9");
 });
 
@@ -2350,48 +2411,65 @@ test("a favorite tapped as the panel restarts doesn't become the whole list", as
 });
 
 test("a playlist change keeps the one another phone just made", async ({ page, request }) => {
+  const behind = await twoPhones(page);
   await openTeams(page, request, { ...THREE, lists: [{ n: "Football", f: [0] }, { n: "Rebels", f: [2] }] });
   const box = (name) => page.locator("#listCtls .plist").filter({ has: page.getByRole("button", { name: "Remove " + name }) });
   // The other phone puts a playlist first and a team in Football; this one adds the Texans to it.
-  await otherPhone(request, { lists: [{ n: "Kids", t: ["nfl:34"] }, { n: "Football", t: ["nfl:6", "ncaa:145"] }, { n: "Rebels", t: ["ncaa:145"] }] });
-  await box("Football").locator(".pteams .chip", { hasText: "HOU" }).click();
+  await behind(
+    () => otherPhone(request, { lists: [{ n: "Kids", t: ["nfl:34"] }, { n: "Football", t: ["nfl:6", "ncaa:145"] }, { n: "Rebels", t: ["ncaa:145"] }] }),
+    () => box("Football").locator(".pteams .chip", { hasText: "HOU" }).click(),
+  );
   await expect.poll(() => listsNow(request)).toEqual(["Kids=nfl:34", "Football=nfl:6,nfl:34,ncaa:145", "Rebels=ncaa:145"]);
   await expect(box("Kids")).toBeVisible();
 
   // The favorites moved on the other phone: the team goes in by name, not by its old place.
-  await otherPhone(request, { favs: "ncaa:145,nfl:34,nfl:6" });
-  await box("Rebels").locator(".pteams .chip", { hasText: "DAL" }).click();
+  await behind(
+    () => otherPhone(request, { favs: "ncaa:145,nfl:34,nfl:6" }),
+    () => box("Rebels").locator(".pteams .chip", { hasText: "DAL" }).click(),
+  );
   await expect.poll(async () => (await listsNow(request))[2]).toBe("Rebels=ncaa:145,nfl:6");
 
-  await otherPhone(request, { lists: [{ n: "Football", t: ["nfl:6"] }, { n: "Kids", t: [] }, { n: "Rebels", t: [] }, { n: "New", t: [] }] });
-  await box("Rebels").getByRole("button", { name: "Remove Rebels" }).click();
+  await behind(
+    () => otherPhone(request, { lists: [{ n: "Football", t: ["nfl:6"] }, { n: "Kids", t: [] }, { n: "Rebels", t: [] }, { n: "New", t: [] }] }),
+    () => box("Rebels").getByRole("button", { name: "Remove Rebels" }).click(),
+  );
   await expect.poll(() => listsNow(request)).toEqual(["Football=nfl:6", "Kids=", "New="]);
   await expect(box("New")).toBeVisible();
 
-  await otherPhone(request, { lists: [{ n: "Football", t: ["nfl:6"] }, { n: "Kids", t: [] }, { n: "New", t: [] }, { n: "Playlist 4", t: ["nfl:34"] }] });
-  await page.locator("#listAdd").click();
+  await behind(
+    () => otherPhone(request, { lists: [{ n: "Football", t: ["nfl:6"] }, { n: "Kids", t: [] }, { n: "New", t: [] }, { n: "Playlist 4", t: ["nfl:34"] }] }),
+    () => page.locator("#listAdd").click(),
+  );
   await expect.poll(() => listsNow(request)).toEqual(["Football=nfl:6", "Kids=", "New=", "Playlist 4=nfl:34", "Playlist 5="]);
 
   // One that is gone isn't made again by a change to it.
-  await otherPhone(request, { lists: [{ n: "Football", t: ["nfl:6"] }, { n: "New", t: [] }] });
-  await box("Kids").locator(".pteams .chip", { hasText: "HOU" }).click();
+  await behind(
+    () => otherPhone(request, { lists: [{ n: "Football", t: ["nfl:6"] }, { n: "New", t: [] }] }),
+    () => box("Kids").locator(".pteams .chip", { hasText: "HOU" }).click(),
+  );
   await expect(page.locator("#toast")).toHaveText("The playlist Kids isn't on the panel anymore");
   expect(await listsNow(request)).toEqual(["Football=nfl:6", "New="]);
   await expect(box("Kids")).toHaveCount(0);
 });
 
 test("a playlist renamed while another phone moves it stays the one playing", async ({ page, request }) => {
+  const behind = await twoPhones(page);
   await openTeams(page, request, { ...THREE, mode: 4, lists: [{ n: "Football", f: [0] }, { n: "Rebels", f: [2] }], list: 1 });
-  await otherPhone(request, { lists: [{ n: "Rebels", t: ["ncaa:145"] }, { n: "Football", t: ["nfl:6", "nfl:34"] }] });
   const name = page.locator("#listCtls .pname").nth(0);
-  await name.fill("Sundays");
-  await name.press("Enter");
+  await behind(
+    () => otherPhone(request, { lists: [{ n: "Rebels", t: ["ncaa:145"] }, { n: "Football", t: ["nfl:6", "nfl:34"] }] }),
+    async () => {
+      await name.fill("Sundays");
+      await name.press("Enter");
+    },
+  );
   await expect.poll(() => listsNow(request)).toEqual(["Rebels=ncaa:145", "Sundays=nfl:6,nfl:34"]);
   expect((await deviceState(request)).list).toBe(2);
 });
 
 test("an effect playlist change keeps the one another phone just made", async ({ page, request }) => {
   const fx = (e, s = 128) => ({ e, p: "Default", s, i: 128, w: 15 });
+  const behind = await twoPhones(page);
   await reset(request, { fxlists: [{ n: "Party", shuffle: false, fx: [fx("Matrix"), fx("Drift")] }] });
   await page.goto("/#display");
   const party = page.locator("#fxCard .fxlist").filter({ has: page.getByRole("button", { name: "Delete Party" }) });
@@ -2399,13 +2477,17 @@ test("an effect playlist change keeps the one another phone just made", async ({
   const now = async () => (await deviceState(request)).fxlists.map((l) => l.n + (l.shuffle ? "*" : "") + "=" + l.fx.map((e) => e.e + e.s).join(","));
   const EXPORT = (lists) => ({ fxlists: lists });
   // The other phone adds a playlist and slows Drift; this one turns Shuffle on.
-  await otherPhone(request, EXPORT([{ n: "Calm", fx: [fx("DNA")] }, { n: "Party", fx: [fx("Matrix"), fx("Drift", 40)] }]));
-  await party.getByRole("switch", { name: "Shuffle Party" }).click();
+  await behind(
+    () => otherPhone(request, EXPORT([{ n: "Calm", fx: [fx("DNA")] }, { n: "Party", fx: [fx("Matrix"), fx("Drift", 40)] }])),
+    () => party.getByRole("switch", { name: "Shuffle Party" }).click(),
+  );
   await expect.poll(now).toEqual(["Calm=DNA128", "Party*=Matrix128,Drift40"]);
   // The other phone takes Matrix out; this one removes Drift, second on its page and first by now.
   await expect(party.getByLabel("Speed 2 in Party")).toHaveValue("40");
-  await otherPhone(request, EXPORT([{ n: "Calm", fx: [fx("DNA")] }, { n: "Party", shuffle: true, fx: [fx("Drift", 40), fx("DNA")] }]));
-  await party.getByRole("button", { name: "Remove effect 2 in Party" }).click();
+  await behind(
+    () => otherPhone(request, EXPORT([{ n: "Calm", fx: [fx("DNA")] }, { n: "Party", shuffle: true, fx: [fx("Drift", 40), fx("DNA")] }])),
+    () => party.getByRole("button", { name: "Remove effect 2 in Party" }).click(),
+  );
   await expect.poll(now).toEqual(["Calm=DNA128", "Party*=DNA128"]);
 });
 
@@ -8620,10 +8702,13 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
   await expect(wizTitle(page)).toHaveText("What you watch");
   await expect(page.locator("#wizStep")).toHaveText("Make it yours · 2 of 7");
   await page.getByRole("radio", { name: "College" }).click();
-  await expectSet(request, { live: "ncaa,mcbb,wcbb,wcvb,mchk" });
+  const colleges = (await gameLeagues(request)).filter((l) => l.college);
+  const college = colleges.map((l) => l.key);
+  expect(college).toEqual(expect.arrayContaining(["ncaa", "mcbb", "wcbb", "wcvb", "mchk"]));
+  await expectSet(request, { live: college.join(",") });
   await page.locator(".wizlg .xbtn", { hasText: "Volleyball" }).click();
   await page.locator('.wizlg .chip[data-lg="wcvb"]').click();
-  await expectSet(request, { live: "ncaa,mcbb,wcbb,mchk" });
+  await expectSet(request, { live: college.filter((k) => k !== "wcvb").join(",") });
   await expect(page.locator('.wizlg .chip[data-lg="wcvb"]')).toHaveAttribute("aria-pressed", "false");
 
   // Where's home, skipped: nothing sent.
@@ -8669,8 +8754,10 @@ test("Make it yours: what you watch, brightness and the night, between games, bi
 
   await page.locator("#wizNext").click();
   await expect(wizTitle(page)).toHaveText("You're all set");
+  const said = colleges.filter((l) => l.key !== "wcvb").map((l) => l.name[0].toLowerCase() + l.name.slice(1));
+  expect(said).toEqual(expect.arrayContaining(["college football", "men's college basketball", "women's college basketball", "men's college hockey"]));
   await expect(page.locator("#wizSays")).toHaveText(
-    "Showing live college football, men's college basketball, women's college basketball and men's college hockey games. Dark from 10 PM to 7 AM.");
+    `Showing live ${said.slice(0, -1).join(", ")} and ${said.at(-1)} games. Dark from 10 PM to 7 AM.`);
   await expect(page.locator("#wizWeekBox")).toBeHidden();
   await expect(page.locator("#wizMore")).toHaveCount(0);
   const st = await deviceState(request);
@@ -8866,10 +8953,16 @@ test("Where's home offers the city's pro teams in one tap, in-season leagues fir
   await page.locator("#wizFind").click();
   // The mock's geocoder puts any town at Coppell's point, in Texas.
   await expect(page.locator(".wizpro .sub")).toHaveText("Home teams, " + COPPELL.metro);
-  const pro = page.locator(".wizpro .wizlogo");
-  expect((await pro.evaluateAll((bs) => bs.map((b) => b.dataset.key))).sort()).toEqual(COPPELL.teams.slice().sort());
-  await expect(page.locator('.wizpro .wizlogo[aria-pressed="true"]')).toHaveCount(6);
-  await expect(page.locator("#wizAddAll")).toHaveText("Add all 6");
+  const pro = await page.locator(".wizpro .wizlogo").evaluateAll((bs) => bs.map((b) => b.dataset.key));
+  // A build with a league home_cases.json doesn't name offers its teams too: unticked here, one at a time.
+  const more = pro.filter((k) => !COPPELL.teams.some((c) => c.split(":")[0] === k.split(":")[0]));
+  expect(pro.filter((k) => !more.includes(k)).sort()).toEqual(COPPELL.teams.slice().sort());
+  await expect(page.locator('.wizpro .wizlogo[aria-pressed="true"]')).toHaveCount(6 + more.length);
+  await expect(page.locator("#wizAddAll")).toHaveText("Add all " + (6 + more.length));
+  for (const [i, k] of more.entries()) {
+    await page.locator(`.wizpro .wizlogo[data-key="${k}"]`).click();
+    await expect(page.locator("#wizAddAll")).toHaveText("Add all " + (5 + more.length - i));
+  }
   // The panel's Where's home says the same number as the button.
   await expectSet(request, { hometeams: "6" });
   // Untick one first.
@@ -8883,7 +8976,7 @@ test("Where's home offers the city's pro teams in one tap, in-season leagues fir
   await expect(page.locator("#wizAddAll")).toBeDisabled();
   await expect(page.locator('.wizpro .wizlogo[data-key="nfl:6"]')).toBeDisabled();
   // Added, the button offers none: the panel keeps its count (it shows the team row now).
-  expect((await sets(request)).filter((q) => "hometeams" in q).map((q) => q.hometeams)).toEqual(["6", "5"]);
+  expect((await sets(request)).filter((q) => "hometeams" in q).map((q) => q.hometeams).slice(-2)).toEqual(["6", "5"]);
 
   // Texas's colleges: the football schools, then More for the rest.
   const col = page.locator(".wizcol .wizlogo");

@@ -189,6 +189,18 @@ upcoming games:
 | `schedule_ligamx_caz_2026.json` | `.../soccer/mex.1/teams/218/schedule?season=2026`, after the Apertura: 17 games (10-2-5) and three rounds of two legs, the final won on penalties; the links ESPN puts with each score left out (recorded 2026-12-24) |
 | `schedule_ligamx_gdl_2026.json` | `.../soccer/mex.1/teams/219/schedule?season=2026`, the same from the side that lost the final (recorded 2026-12-24) |
 | `schedule_ligamx_caz_2025.json` | `.../soccer/mex.1/teams/218/schedule?season=2025`: a whole season, the Apertura and then the Clausura, each with its own playoffs (recorded 2026-12-24) |
+| `event_ucl_pre.json`, `event_uel_pre.json` | `soccer/uefa.champions` 401915278 SLP @ FCP, 1/19/2027, and `soccer/uefa.europa` 401915475 OLM @ CEL, 1/21/2027 (recorded 2026-12-24) |
+| `event_ucl_final.json` | `soccer/uefa.champions` 401915369 FCP @ LIV, FT 1-2, the league phase (12/9, recorded 2026-12-24) |
+| `event_uel_final.json` | `soccer/uefa.europa` 401915498 CEL @ OMON, FT 2-3, the league phase (12/10, recorded 2026-12-24) |
+| `event_ucl_live.json` | `soccer/uefa.champions` 401862578 ARS @ B04, a round of 16 first leg, 21', 0-0, cut from the web.archive.org copy of `.../soccer/uefa.champions/scoreboard` taken 2026-03-11 18:06 UTC |
+| `day_uel_live.json`, `event_uel_live.json` | the web.archive.org copy of `.../soccer/uefa.europa/scoreboard` taken 2025-09-24 19:47 UTC, seven games on and two over, and one of them, 757805 NFO @ BET, 45', 2-1 |
+| `event_ucl_leg2_final.json` | `soccer/uefa.champions` 401862895 PSG @ MUN, a semifinal's second leg, FT 1-1 and 6-5 to PSG over both (5/6/2026, recorded 2026-12-24) |
+| `event_uel_leg2_final.json` | `soccer/uefa.europa` 401858779 CEL @ VFB, a playoff's second leg: CEL win 0-1 and go out 4-2 (2/26/2026, recorded 2026-12-24) |
+| `event_ucl_cup_final.json` | `soccer/uefa.champions` 401862897 ARS @ PSG, the 2026 final, 1-1 and 4-3 on penalties (5/30/2026, recorded 2026-12-24) |
+| `day_ucl_20261209.json` | `.../soccer/uefa.champions/scoreboard?dates=20261209`, nine finals of one night, seven with the same kickoff (recorded 2026-12-24) |
+| `team_ucl_fcp.json`, `team_uel_cel.json` | `.../soccer/uefa.champions/teams/437` and `.../soccer/uefa.europa/teams/256` (recorded 2026-12-24) |
+| `schedule_ucl_psg_2025.json` | `.../soccer/uefa.champions/teams/160/schedule?season=2025`: the league phase (4-2-2) and five rounds, the final won on penalties; the links ESPN puts with each score left out (recorded 2026-12-24) |
+| `schedule_uel_cel_2025.json` | `.../soccer/uefa.europa/teams/256/schedule?season=2025`: the league phase (3-2-3) and a playoff lost over two legs; the links left out (recorded 2026-12-24) |
 | `event_eflc_pre.json` | `soccer/eng.2` 401880073 SOU @ CHA, 12/26 (recorded 2026-12-24) |
 | `event_eflc_final.json` | `soccer/eng.2` 401880081 BLK @ SOU, FT 3-2, a penalty and a red card (12/19, recorded 2026-12-24) |
 | `event_eflc_live.json` | `soccer/eng.2` 401872576 MID @ HUL, the 2026 promotion final, 73', 0-0, cut from the web.archive.org copy of `.../soccer/eng.2/scoreboard` taken 2026-05-23 16:04 UTC, while it was played |
@@ -222,6 +234,46 @@ NBA (preseason) and WNBA (semifinals), recorded 2026-10-07 from
 | `event_wnba_final.json` | 401918297, Final/OT 101-98 (series line not yet updated) |
 | `team_nba_ind.json` | `.../basketball/nba/teams/11` (next event is the game in progress) |
 | `team_wnba_ny.json` | `.../basketball/wnba/teams/9` (next event is the game in progress) |
+
+The G League, recorded 2026-12-24 from `.../basketball/nba-development/`, with
+no game live that day:
+
+| File | Source |
+| --- | --- |
+| `event_gleague_pre.json` | `scoreboard/401914719`, MCC @ NOB on 12/27, whose logo has an address of its own (`/guid/`) |
+| `event_gleague_ot_final.json` | `scoreboard/401914690` RCITY @ SAN, Final/OT 123-119 (12/12): tied at 115, so the first to 122 won; Rip City has no color |
+| `event_gleague_finals.json` | `scoreboard/401867657` GBO @ STO, "G League Finals - Game 2" (4/10/26), series 2-0 |
+| `day_gleague_20261213.json` | `scoreboard?dates=20261213`, seven finals, two "Final/OT" |
+| `team_gleague_val.json` | `teams/129713`, Valley, no color; its next game is 12/27 at MXC |
+| `schedule_gleague_gbo_2026_post.json` | `teams/9/schedule?season=2026&seasontype=3`: Greensboro's five playoff wins, "East 1st Round" to "G League Finals - Game 2" |
+| `summary_gleague_ot.json` | `summary?event=401914690`, its leaders and box score |
+
+The UFL, recorded 2026-12-24 from `.../football/ufl/`, between seasons: ESPN's
+2026 documents hold scores and no plays, drives or leaders, and no game under
+way has been recorded yet:
+
+| File | Source |
+| --- | --- |
+| `event_ufl_ot.json` | `scoreboard/401857550` DAL @ BHAM, 17-21 (5/9/26), Final/OT: tied at 17, two good tries to none |
+| `event_ufl_bowl.json` | `scoreboard/401857566` DC @ LOU, "United Bowl" (6/13/26), 20-27 on a neutral field |
+| `day_ufl_20260509.json` | `scoreboard?dates=20260509`, two finals |
+| `team_ufl_bham.json` | `teams/126073`, Birmingham, 4-6 with no next game |
+| `schedule_ufl_bham.json` | `teams/126073/schedule`, its ten 2026 games |
+| `summary_ufl_ot.json` | `summary?event=401857550`, with no leaders in it |
+
+Men's college volleyball, recorded 2026-12-24 from
+`.../volleyball/mens-college-volleyball/`, before its season: no match under
+way has been recorded yet:
+
+| File | Source |
+| --- | --- |
+| `event_mcvb_pre.json` | `scoreboard/401938179` RWC @ PSU, the season's first match (1/6/27); Roberts Wesleyan has no logo and no color |
+| `event_mcvb_final5.json` | `scoreboard/401833864` UCI @ LBSU, Final 3-2 (4/17/26) |
+| `event_mcvb_title.json` | `scoreboard/401870476` UCI vs HAW, "NC Men's Volleyball Tournament - Final", 1-3 (5/11/26) |
+| `day_mcvb_20260424.json` | `scoreboard?dates=20260424`, five finals and an event with nothing in it (`{}`) |
+| `team_mcvb_uci.json` | `teams/300`, UC Irvine; its next match is 1/7/27 against NJIT |
+| `schedule_mcvb_uci.json` | `teams/300/schedule`, 27 matches to come |
+| `schedule_mcvb_uci_2026.json` | `teams/300/schedule?season=2026`, 21-9 with four NCAA tournament matches, all season type 2 |
 
 Men's college basketball, recorded 2026-10-07 between seasons from
 `.../basketball/mens-college-basketball/scoreboard/<event id>`. ESPN serves a
@@ -339,6 +391,59 @@ game in them is a final:
 | `day_epl_20261031.json` | `.../soccer/eng.1/scoreboard?dates=20261031`, eight finals, two draws, BHA winning 1-0 at MNC, and Sunderland's color in capitals (`EB172B`) |
 | `day_nwsl_20261108.json` | `.../soccer/usa.nwsl/scoreboard?dates=20261108`, the two playoff semifinals: SEA @ GFC 0-1 and POR @ WAS 1-4, with no records and both of the second game's colors `000000` |
 | `day_mchk_20261205.json` | `.../hockey/mens-college-hockey/scoreboard?dates=20261205`, 27 finals, six "Final/OT" (#1 WISC 5-4 at #2 MICH among them), 14 with a ranked side, no team colors except Augustana's `"NULL"` |
+| `event_pwhl_pre.json` | DET at OTT (401935397) out of `.../hockey/pwhl/scoreboard?dates=20261223`, recorded 2026-12-23 at 16:47 UTC, seven hours before it started. The PWHL's games have no plays, shots or leaders, no team colors, and records with overtime wins and losses ("0-2-1-2") |
+| `event_pwhl_live_2nd.json` | The same game live at 12:29 of the 2nd, 0-2. The day's scoreboard was saved once a minute, and these are its row for the game |
+| `event_pwhl_live_end2.json` | The same at "End of 2nd", 1-2: the goal was counted a minute after the period ended |
+| `event_pwhl_live_end3.json` | The same at "End of 3rd", 3-3: two goals counted in one read |
+| `event_pwhl_live_ot.json` | The same at 1:40 of overtime, 3-3 |
+| `event_pwhl_live_level.json` | The same at 02:51 UTC, over in overtime: "Final/OT", `completed`, still 3-3 with no winner. ESPN counted the goal within the next quarter hour |
+| `event_pwhl_live_final.json` | The same at 03:06 UTC, settled: OTT 4-3. The records still leave the game out |
+| `event_pwhl_final_so.json` | BOS 2, TOR 1 on 2026-12-12 (401935370), out of `.../hockey/pwhl/scoreboard?dates=20261212`: "Final/SO", the shootout's extra goal in the score |
+| `event_pwhl_final_3ot.json` | MIN 0, MTL 1 on 2026-05-05 (401935214), out of `.../hockey/pwhl/scoreboard?dates=20260505`: a playoff game (season type 3) won in a third overtime, period 6 |
+| `day_pwhl_20261223_level.json` | `.../hockey/pwhl/scoreboard?dates=20261223` recorded at 02:51 UTC: DET at OTT "Final/OT" 3-3, BOS at SEA not started |
+| `day_pwhl_20261223.json` | The same day recorded at 05:59 UTC: both games final, records brought up to date |
+| `team_pwhl_ott.json` | `.../hockey/pwhl/teams/135280` recorded 2026-12-24: the next game, and a record that counts regulation wins and losses only ("0-2") |
+| `schedule_pwhl_ott_2026.json` | `.../hockey/pwhl/teams/135280/schedule?season=2026`, season types 2 and 3: 30 games, 9-8-1-12, then the playoffs to the final Ottawa lost |
+| `event_wchk_pre.json` | BST at BC on 2026-12-31 (401903853), out of `.../hockey/womens-college-hockey/scoreboard?dates=20261231` a week before: no team colors, like the PWHL |
+| `event_wchk_so.json` | BU 4, UNH 4 on 2026-10-09 (401903982), out of `.../hockey/womens-college-hockey/scoreboard?dates=20261009`: "Final/SO" at period 5: a conference shootout, which leaves the score and the result level |
+| `event_wchk_conf2ot.json` | BU 1, NE 2 on 2026-02-28 (401862335), out of `.../hockey/womens-college-hockey/scoreboard?dates=20260228`: "Final/2OT": a conference quarterfinal, still season type 2, so period 5 is an overtime |
+| `event_wchk_title.json` | The 2026 title game (401862338), out of `.../hockey/womens-college-hockey/scoreboard?dates=20260322`: WIS 3, OSU 2, season type 3 |
+| `event_wchk_noscore.json` | UNNY at RPI on 2026-01-24 (401814041), out of `.../hockey/womens-college-hockey/scoreboard?dates=20260124`: closed without a score: "Final", 0-0, period 0 |
+| `day_wchk_20261009.json` | `.../hockey/womens-college-hockey/scoreboard?dates=20261009`: 16 finals, a "Final/SO" among them |
+| `team_wchk_msu.json` | `.../hockey/womens-college-hockey/teams/24059` recorded 2026-12-24: Minnesota State, whose women have their own ESPN id |
+| `schedule_wchk_wis_2026_post.json` | `.../hockey/womens-college-hockey/teams/275/schedule?season=2026&seasontype=3`, cut to the three NCAA tournament games, the title won |
+| `schedule_wchk_rpi_2026.json` | `.../hockey/womens-college-hockey/teams/2528/schedule?season=2026`: 35 games, two of them closed without a score |
+
+College baseball and college softball (`test_college_diamond.cpp`), recorded
+2026-12-24 from `.../baseball/college-baseball` and
+`.../baseball/college-softball`, neither in season. The four marked *set
+back* are a recorded final put back to one of the plays of its own recorded
+play list, in the shape MLB's games have while they are on. ESPN's own
+document for a college game in progress hasn't been recorded yet.
+
+| File | Source |
+| --- | --- |
+| `event_cbase_final.json` | 401874453, OU 13 at UNC 2, the last game of the 2026 Men's College World Series, "OU wins series 2-1" |
+| `event_cbase_extra14.json` | 401847285, UGA 9 at MISS 7, "Final/14", the second game of a doubleheader |
+| `event_cbase_regional.json` | 401873840, ALA 9 at OKST 7, "Final/11", its note "NCAA Baseball Championship - Tuscaloosa Regional - Alabama advances to Super Regional" |
+| `event_cbase_tenrun.json` | 401847894, UNC 13, DUKE 0, "Final/7" on the ten-run rule: DUKE has seven innings and UNC six |
+| `event_cbase_tie.json` | 401848140, ECU 3 at UNC 3, "Final/5", called and left a tie, no innings listed |
+| `event_cbase_noletters.json` | 401854255, Kentucky State (no `abbreviation`, no color, a logo by number) at EKU, "Final/7", no innings listed |
+| `event_cbase_smallschool.json` | 401856340, Chaminade (no `abbreviation`, no color) at HAW, "Final/7" |
+| `event_cbase_pre.json` | 401948108, M-OH at ECU on 2027-02-19, the first game of a doubleheader |
+| `event_cbase_pre_tbd.json` | 401950822, DSU at TNTC on 2027-02-20, "TBD" with `timeValid` false |
+| `event_cbase_hr_before.json`, `event_cbase_hr.json` | 401874453 *set back* to the pitch before K. Branch's three-run home run in the top of the 8th, and to the home run |
+| `day_cbase_20260531.json` | `/scoreboard?dates=20260531`, trimmed to three regional finals, two after ten innings and one after eleven |
+| `day_cbase_20270219.json` | `/scoreboard?dates=20270219`, trimmed to three games to come: M-OH at ECU twice, and CLEM and TEX in the "Shriners Children's College Showdown" |
+| `team_cbase_tex.json` | `/teams/126`, its next game 401939632 |
+| `event_csoft_final.json` | 401873593, TEX 4 at TTU 1, the last game of the 2026 Women's College World Series, "TEX wins series 2-0" |
+| `event_csoft_final10.json`, `summary_csoft_final10.json` | 401873585, NEB 5, ARK 3, "Final/10", and its game summary |
+| `event_csoft_final5.json` | 401873582, TTU 8, MSST 0, "Final/5" on the eight-run rule |
+| `event_csoft_tie.json` | 401846192, UTAH 2 at UCF 2, "Final/9", left a tie, no innings listed |
+| `event_csoft_pre.json` | 401948373, TXST and ALA on 2027-02-11, softball's opening day |
+| `event_csoft_walkoff_before.json`, `event_csoft_walkoff.json` | 401873585 *set back* to the pitch before A. Kuszak's two-run home run in the bottom of the 10th, and to the home run |
+| `day_csoft_20260528.json` | `/scoreboard?dates=20260528`, the four games of the Women's College World Series' first day |
+| `team_csoft_tex.json` | `/teams/538`, its next game 401948397 |
 
 Golf leaderboards (`test_golf_leaderboard.cpp`), recorded 2026-12-03 from
 `site.web.api.espn.com/apis/site/v2/sports/golf/leaderboard?league=<tour>&event=<id>`.

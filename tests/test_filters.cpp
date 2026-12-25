@@ -127,6 +127,20 @@ int main(int argc, char **argv) {
   JsonDocument want;
   DeserializationError err = deserializeJson(want, ss.str(), DeserializationOption::NestingLimit(40));
   CHECK_MSG(!err, "fixtures/filters.json: %s", err.c_str());
+#if LEAGUE_GLEAGUE()
+  // Read only while the G League is on, so not in the file: which of ESPN's leagues a game is in,
+  // and which part of the season a day's games are.
+  want["event basketball"]["uid"] = true;
+  for (const char *scan : {"scan", "scan finals", "scan pending"})
+    want[scan]["events"][0]["season"]["type"] = true;
+#endif
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  // College baseball and softball, in no build an owner installs: which of
+  // the two a game is, and the school's name for one sent with no letters.
+  want["event baseball"]["uid"] = true;
+  want["event baseball"]["competitions"][0]["competitors"][0]["team"]["location"] = true;
+  want["team"]["team"]["nextEvent"][0]["competitions"][0]["competitors"][0]["team"]["location"] = true;
+#endif
 
 #if SOCCER_TWO_LEGS()
   // Read only while a league with two-leg ties is on, so not in the file.
@@ -146,6 +160,13 @@ int main(int argc, char **argv) {
     JsonDocument got;
     f.second(got);
     seen.insert(f.first);
+#if LEAGUE_PWHL()
+    // With the PWHL on, a scan also keeps what tells its level finals (pwhl_level_final).
+    if (strncmp(f.first, "scan", 4) == 0) {
+      want[f.first]["events"][0]["uid"] = true;
+      want[f.first]["events"][0]["status"]["type"]["completed"] = true;
+    }
+#endif
     JsonVariantConst w = want[f.first];
     CHECK_MSG(w.is<JsonObjectConst>(), "\"%s\" isn't in fixtures/filters.json", f.first);
     // Compared as JSON: the same fields, in any order.

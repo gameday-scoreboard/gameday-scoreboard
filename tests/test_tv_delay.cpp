@@ -657,6 +657,23 @@ static void test_lines() {
   CHECK(is(b.hold.pick_at(1), "score", td, 3, 13, "DAL") && is(b.hold.pick_at(2), "play", td, 3, 7));
   // Turned on right after a touchdown: the try isn't that touchdown either.
   CHECK(line_of(play(13, 3, 3, td, 6), play(14, 3, 3, td, 6)) == "score|DAL extra point|8:42 2nd||DAL");
+#if LEAGUE_UFL()
+  // The UFL's try from the 8, and a field goal from 60 yards
+  const auto ufl = [](GameSnapshot g) {
+    g.ufl = true;
+    return g;
+  };
+  Board u(0);
+  u.read(ufl(play(7, 3, 2, "")));
+  u.read(ufl(play(13, 3, 3, td, 6)));
+  u.wait(5000);
+  u.read(ufl(play(16, 3, 3, td, 6)));
+  u.hold.press(u.now);
+  u.hold.reject(u.now);
+  CHECK(is(u.hold.pick_at(0), "score", "DAL 3-point try", 3, 16, "DAL"));
+  CHECK(line_of(ufl(play(7, 3, 1, "Timeout")), ufl(play(11, 3, 1, "Timeout"))) ==
+        "score|DAL field goal|8:42 2nd||DAL");
+#endif
   // Both sides between two reads; a score taken back; a play with no points
   // beside a score that is late.
   CHECK(line_of(play(7, 3, 1, "Timeout"), play(14, 10, 1, "Timeout")) == "score|New score|8:42 2nd||");
