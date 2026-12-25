@@ -1241,6 +1241,28 @@ test("a playlist the panel leaves out shows a message", async ({ page, request }
   await expect(page.locator("#listCtls .plist")).toHaveCount(16);
 });
 
+test("a playlist the panel keeps without one of its teams isn't called gone", async ({ page, request }) => {
+  await reset(request, { lists: [{ n: "Football", f: [0] }, { n: "Hoops", f: [1] }] });
+  await page.goto("/");
+  await tab(page, "teams");
+  // The panel's own words for each, settings_doc.h.
+  let skipped = [];
+  await page.route("**/gameday/settings", (route) => route.fulfill({ json: { ok: true, restart: false, skipped } }));
+  const name = page.locator("#listCtls .pname").first();
+  for (const [left, says] of [
+    [["lists=Football:nfl:99"], "The panel didn't keep part of the playlist Football"],
+    [["lists=NFL: Sundays"], "The panel didn't keep the playlist NFL: Sundays"],
+    [["lists="], "The panel didn't keep a playlist"],
+    [["msgurl=https://example.com/a", "tz"], "The panel didn't keep a setting (msgurl) and 1 more"],
+  ]) {
+    skipped = left;
+    await name.fill("Sundays");
+    await name.press("Enter");
+    await expect(page.locator("#toast")).toHaveText(says);
+    await expect(name).toHaveValue("Football");
+  }
+});
+
 // Safari leaves the focus in the box when a button is tapped. click() from
 // script does the same here.
 test("Remove taken twice while a time box keeps the focus removes the two playlists tapped", async ({ page, request }) => {
@@ -5557,7 +5579,8 @@ test("a nickname of emoji alone is refused and the old one stays; emoji beside w
   await tab(page, "device");
   const nick = page.locator("#nick");
   await expect(nick).toHaveValue("Garage");
-  for (const typed of ["🏈", "★★★"]) {
+  // The last has a non-breaking space, as pasted text can.
+  for (const typed of ["🏈", "★★★", "\u00a0🏈"]) {
     await nick.fill(typed);
     await nick.press("Enter");
     await expect(page.locator("#toast")).toHaveText(NO_EMOJI);
@@ -8789,6 +8812,45 @@ test("the Settings nickname box keeps to the panel's 32 bytes too", async ({ pag
   await expect(page.locator("#nick")).toHaveValue("ü".repeat(16));
   await page.locator("#nick").press("Enter");
   await expectSet(request, { nick: "ü".repeat(16) });
+});
+
+test("a name box that refused an emoji, renamed elsewhere while it was typed in, follows the next rename too", async ({ page, request }) => {
+  await reset(request, { nick: "Garage", cdname: "Christmas" });
+  await page.clock.install();
+  await page.goto("/");
+  for (const [on, id, key, was] of [["device", "#nick", "nick", "Garage"], ["display", "#cdname", "cdname", "Christmas"]]) {
+    await tab(page, on);
+    const box = page.locator(id);
+    await expect(box).toHaveValue(was);
+    // Another device's rename, and the page's next read of the panel.
+    const rename = async (to) => {
+      await request.post(`/gameday/set?${key}=${to}`);
+      const read = page.waitForResponse(async (r) => r.url().includes("/gameday/state") && (await r.json())[key] === to);
+      await page.clock.fastForward(15000);
+      await read;
+    };
+    await box.focus();
+    await box.fill("🏈");
+    await rename("Den");
+    await expect(box).toHaveValue("🏈");
+    await box.blur();
+    await expect(page.locator("#toast")).toHaveText(NO_EMOJI);
+    await expect(box).toHaveValue("Den");
+    await rename("Attic");
+    await expect(box).toHaveValue("Attic");
+  }
+});
+
+test("a letter typed in the middle of a full name is refused, and the cursor stays there", async ({ page, request }) => {
+  await reset(request, { nick: "The big bar beside the back door" });
+  await page.goto("/");
+  await tab(page, "device");
+  const nick = page.locator("#nick");
+  await expect(nick).toHaveValue("The big bar beside the back door");
+  await nick.evaluate((b) => { b.focus(); b.setSelectionRange(3, 3); });
+  await page.keyboard.type("x");
+  await expect(nick).toHaveValue("The big bar beside the back door");
+  expect(await nick.evaluate((b) => b.selectionStart)).toBe(3);
 });
 
 // Coppell's home teams and Texas's college football schools, from

@@ -1,0 +1,2 @@
+- try: On your phone, rename a playlist to a single emoji. The page says the panel can't show emoji, and the playlist keeps its name and its teams.
+- try: Give the panel a nickname with an emoji next to a word, like Garage and a football. It saves as Garage.
