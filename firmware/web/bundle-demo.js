@@ -552,6 +552,11 @@ const homeColleges = (state) => {
       <div class="cur"><div><div class="name" id="guardName"></div><div class="lg" id="guardText"></div></div></div>
     </div>
 
+    <div class="teambar guardbar" id="trust" role="status" hidden>
+      <div class="cur"><div><div class="name" id="trustName"></div><div class="lg"><span id="trustText"></span>
+        <a href="https://docs.gameday-scoreboard.com/help/troubleshooting/#the-device-page-says-it-couldnt-verify-a-server" target="_blank" rel="noopener">What to do</a></div></div></div>
+    </div>
+
     <div class="teambar nightbar" id="nightbar" role="status" hidden>
       <div class="cur"><div><div class="name" id="nightName"></div><div class="lg" id="nightText"></div></div></div>
       <button class="btn" id="nightBtn" hidden></button>
@@ -929,7 +934,7 @@ const homeColleges = (state) => {
       <div class="card" id="wakeCtls" hidden>
         <h2>Game-day wake</h2>
         <div class="cbody">
-            <div class="ctl"><label>Game-day wake<small>Turns the panel on before your team plays.</small></label><button class="sw" data-set="wake" aria-label="Game-day wake"></button></div>
+            <div class="ctl"><label>Game-day wake<small>Turns the panel on before your team plays, and for a race, golf round or bout you follow.</small></label><button class="sw" data-set="wake" aria-label="Game-day wake"></button></div>
             <div class="ctl" id="wakeLeadRow" hidden><label for="wakeLead">Turns on</label><select id="wakeLead">
               <option value="5">5 minutes before</option><option value="10">10 minutes before</option><option value="15">15 minutes before</option>
               <option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option>
@@ -1217,6 +1222,14 @@ const homeColleges = (state) => {
         <p class="ideamsg" id="reportMsg" role="status"></p>
         <div class="actions"><button type="button" class="btn" id="reportCancel">Close</button><button type="submit" class="btn primary" id="reportSend">Send</button></div>
       </form>
+    </div>
+  </div>
+  <div class="modal" id="betaModal" role="dialog" aria-modal="true" aria-labelledby="betaTitle">
+    <div class="sheet ideas-sheet beta-sheet">
+      <h2 id="betaTitle"></h2>
+      <p class="hint">Your panel just updated. Thanks for testing.</p>
+      <div id="betaBody"></div>
+      <div class="actions"><button type="button" class="btn primary" id="betaDone">Got it</button><button type="button" class="linkbtn" id="betaBroken">Something's broken</button></div>
     </div>
   </div>
   <div class="wiz" id="wiz" role="dialog" aria-modal="true" aria-labelledby="wizTitle" hidden>
@@ -4466,11 +4479,13 @@ const homeColleges = (state) => {
     $("#autoupdRow").hidden = S.autoupd === undefined;
     // Older firmware and the demo build have no beta to follow.
     $("#betaRow").hidden = S.beta === undefined;
+    betaNews();
     // The rollback line and the important mark in the firmware box read this
     // document, which can land after the update entity does.
     if (((S.update_failed || "") !== fwFailed || !!S.update_important !== fwImportant ||
-        (S.update_check === "failed") !== fwUnreached || (S.version || "") !== fwStateVer) && ents[byName["Firmware"]])
+        (S.update_check === "failed") !== fwUnreached || unverified("updates") !== fwUnverified || (S.version || "") !== fwStateVer) && ents[byName["Firmware"]])
       renderUpdate(ents[byName["Firmware"]]);
+    renderTrust();
     $("#ticker").textContent = S.status || "";
     $("#play").textContent = game && game.lp ? "Last play: " + game.lp : "";
     renderMsg();
@@ -6717,6 +6732,21 @@ const homeColleges = (state) => {
       $("#guardText").textContent = "The panel is running hot. Keep it out of direct sun and give it some air behind it.";
     }
   };
+  // What the panel read in the last day from a server it couldn't verify, and
+  // "updates" when it refused the update server for that
+  // (components/gameday/cert_trust.h).
+  const unverified = (what) => !!S && (S.unverified || []).includes(what);
+  const renderTrust = () => {
+    const read = ["scores", "logos", "forecast"].filter(unverified);
+    const refused = unverified("updates");
+    $("#trust").hidden = !read.length && !refused;
+    if (!read.length && !refused) return;
+    const list = read.length > 2 ? "scores, logos and forecast" : read.join(" and ");
+    $("#trustName").textContent = read.length ? "Couldn't verify where the " + list + (read.join() === "forecast" ? " comes from" : " come from")
+      : "Couldn't verify the update server";
+    $("#trustText").textContent = (read.length ? "They still show, but the panel can't be sure they're real. " : "")
+      + (refused ? "It won't install an update from a server it can't verify." : "");
+  };
   // The history across the full width (a day at most), newest at the right,
   // gaps where the panel was off Wi-Fi (a red tick along the bottom). -95 to
   // -35 dBm bottom to top.
@@ -6909,12 +6939,22 @@ const homeColleges = (state) => {
   // check went comes from the state: update_check is "checking", then "failed"
   // or gone. The panel gives up on one after a minute (auto_update.h).
   const UNREACHED = "Could not reach the update server. Try again in a minute.";
+  const UNVERIFIED = "Couldn't verify the update server, so nothing was installed.";
+  const checkFailed = () => (unverified("updates") ? UNVERIFIED : UNREACHED);
   const updateCheck = async () => {
     const until = Date.now() + 70000;
     for (let wait = 4000; ; wait = 2000) {
       await new Promise((r) => setTimeout(r, wait));
       const how = await fetchIn("/gameday/state?_=" + Date.now(), { cache: "no-store" },
-        async (r) => (r.ok ? (await r.json()).update_check : "checking"));
+        async (r) => {
+          if (!r.ok) return "checking";
+          const j = await r.json();
+          if (S) {
+            S.unverified = D.unverified = j.unverified;
+            renderTrust();
+          }
+          return j.update_check;
+        });
       if (how !== "checking") return how;
       if (Date.now() > until) return "failed";
     }
@@ -6949,10 +6989,10 @@ const homeColleges = (state) => {
         // The firmware row shows the result; only shout when there is something to do
         // A panel ahead of the release (a beta, or a build of its own) is offered
         // the older version too; the firmware row says it's ahead.
-        if (how === "failed") toast(UNREACHED);
+        if (how === "failed") toast(checkFailed());
         else if (st.includes("AVAILABLE") && isNewer(j.value, j.current_version) !== false) toast("Update available: v" + j.value);
         else if (st.includes("INSTALLING")) { /* the install is running; nothing to say */ }
-        else if (!st.includes("NO UPDATE")) toast(UNREACHED);
+        else if (!st.includes("NO UPDATE")) toast(checkFailed());
       } else if (uid) {
         renderUpdate(ents[uid]);
         toast("Could not read the update status");
@@ -7032,6 +7072,7 @@ const homeColleges = (state) => {
   let installing = false;
   let checking = false;  // Check for updates was tapped here and has no result yet
   let fwUnreached = false;  // the box as last drawn knew the last check failed
+  let fwUnverified = false;  // and that it was the server it couldn't verify
   let fwFailed = "";     // S.update_failed as the firmware box last drew it
   let fwImportant = false;  // S.update_important as it last drew it
   let fwWaiting = false;    // the box offers Install: a newer release is out
@@ -7061,6 +7102,7 @@ const homeColleges = (state) => {
     fwFailed = (S && S.update_failed) || "";
     fwImportant = !!(S && S.update_important);
     fwUnreached = !!S && S.update_check === "failed";
+    fwUnverified = unverified("updates");
     if (checking && !installing) {
       $("#fwText").textContent = "Checking for updates";
       sub.textContent = "";
@@ -7107,9 +7149,9 @@ const homeColleges = (state) => {
         }
         waitForReboot(curVer, "Installing " + latest + ". This page reloads when the panel is back.");
       };
-    } else if (fwUnreached) {
+    } else if (fwUnreached || fwUnverified) {
       $("#fwText").textContent = "Firmware " + cur;
-      sub.textContent = UNREACHED;
+      sub.textContent = checkFailed();
     } else if (st.includes("NO UPDATE")) {
       $("#fwText").textContent = "You're up to date, " + cur;
       sub.textContent = "";
@@ -8697,6 +8739,74 @@ const homeColleges = (state) => {
     if ($("#reportEmail").value) $("#reportText").focus(); else $("#reportEmail").focus();
     readReport();
   };
+  // ---- a new beta: what changed and what to try ----------------------------
+  // scripts/beta_notes.py writes the file for each beta. Shown once per beta
+  // in this browser, on a panel with Follow beta on that runs that beta.
+  const BETA_NOTES = "https://install.gameday-scoreboard.com/firmware/waveshare-beta/beta-notes.json";
+  let betaAsked = "";  // the version whose notes were read, or found missing
+  let betaDoc = null;  // notes waiting to be shown
+  let betaShown = "";  // the version whose notes are on the page now
+  const betaSeen = (v) => {
+    try {
+      if (v === undefined) return localStorage.getItem("betaSeen") || "";
+      localStorage.setItem("betaSeen", v);
+    } catch (_) {}
+    return "";
+  };
+  const betaList = (host, title, rows, more, draw) => {
+    if (!rows.length) return;
+    host.appendChild(el("h3", null, title));
+    const list = host.appendChild(el("ul"));
+    rows.slice(0, 3).forEach((r) => list.appendChild(draw(r)));
+    if (!more.length) return;
+    const btn = host.appendChild(el("button", "linkbtn", "Show all " + more.length));
+    btn.type = "button";
+    btn.onclick = () => {
+      list.replaceChildren(...more.map(draw));
+      btn.remove();
+    };
+  };
+  function betaNews() {
+    const version = String((S && S.version) || "").replace(/^v/, "");
+    if (!S || !S.beta || !version.includes("-beta.") || betaSeen() === version) return;
+    if (betaAsked !== version) {
+      betaAsked = version;
+      betaDoc = null;
+      fetch(BETA_NOTES, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+        // The site has the newest beta's notes only.
+        if (!d || d.v !== 1 || d.version !== version || betaAsked !== version) return;
+        betaDoc = d;
+        betaNews();
+      }).catch(() => {});
+      return;
+    }
+    // Setup and an open box or sheet go first; the next state brings this back.
+    if (!betaDoc || S.setup === false || !$("#wiz").hidden || document.querySelector(".modal.open, .lsheet:not([hidden])")) return;
+    const news = betaDoc.new || [], all = betaDoc.changes || [], tries = betaDoc.try || [];
+    const body = $("#betaBody");
+    body.replaceChildren();
+    $("#betaTitle").textContent = "New beta: v" + version;
+    betaList(body, "What's new", news.length ? news : all, news.length || all.length > 3 ? all : [], (t) => el("li", null, t));
+    betaList(body, "Try these", tries, tries.length > 3 ? tries : [], (t) => {
+      const li = el("li", "try");
+      li.appendChild(el("b", null, t.do));
+      if (t.see) li.appendChild(el("span", null, t.see));
+      return li;
+    });
+    betaShown = version;
+    betaDoc = null;
+    $("#betaModal").classList.add("open");
+    $("#betaDone").focus();
+  }
+  const closeBeta = () => {
+    betaSeen(betaShown);
+    $("#betaModal").classList.remove("open");
+  };
+  $("#betaDone").onclick = closeBeta;
+  $("#betaBroken").onclick = () => { closeBeta(); $("#reportOpen").click(); };
+  $("#betaModal").onclick = (ev) => { if (ev.target.id === "betaModal") closeBeta(); };
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && $("#betaModal").classList.contains("open")) closeBeta(); });
+
   $("#reportCancel").onclick = closeReport;
   $("#reportModal").onclick = (ev) => { if (ev.target.id === "reportModal") closeReport(); };
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && $("#reportModal").classList.contains("open")) closeReport(); });
