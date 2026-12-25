@@ -1409,6 +1409,15 @@ static void test_new_panel_two_networks_typed() {
   t.run(SavedNetworks::PENDING_MS);
   CHECK(t.live_pw() == "Home:pw-home");
   CHECK(t.saved() == "Home");
+  // Forgetting the only network: the panel stays on it and saves it again at
+  // the next start, not the typo.
+  t.join();
+  CHECK(t.nets->forget("Home") == Forgot::STAYS);
+  t.run(0);
+  CHECK(t.live() == "Home");
+  t.boot();
+  CHECK(t.live_pw() == "Home:pw-home");
+  CHECK(t.saved() == "Home");
 }
 
 // A new panel, and a network typed on its hotspot page while the app's own
@@ -1474,6 +1483,31 @@ static void test_new_panel_hotspot_save_during_the_apps_try() {
   b.app.succeeded();
   CHECK(b.wifi.slot.get_ssid().str() == "Hotel");
   CHECK(b.saved() == "Hotel");
+
+  // Typed before the app's try, which fails, with ESPHome between two scans
+  // when the app sent: nothing selected to go back to. Back to the typed one.
+  Panel r;
+  r.boot();
+  r.hotspot_save("Cabin", "pw-cabin");
+  r.wifi.set_sta(wifi::WiFiAP{});
+  r.app.send("Hotel", "pw-wrong");
+  r.run(30000);
+  r.app.give_up();
+  CHECK(r.live_pw() == "Cabin:pw-cabin");
+  r.join();
+  CHECK(r.saved() == "Cabin");
+  CHECK(r.wifi.slot.get_ssid().str() == "Cabin");
+
+  // Its minute was up before the app sent: setup again, as on any new panel.
+  Panel u;
+  u.boot();
+  u.hotspot_save("Cabin", "typo");
+  u.run(SavedNetworks::PENDING_MS);
+  u.wifi.set_sta(wifi::WiFiAP{});
+  u.app.send("Hotel", "pw-wrong");
+  u.run(30000);
+  u.app.give_up();
+  CHECK(u.wifi.live.size() == 1 && u.live().empty());
 }
 
 // The network from the hotspot page joined during the app's try, and that link

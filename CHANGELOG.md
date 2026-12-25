@@ -164,8 +164,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - ⛳ **Golf** films play only for what just happened: when the screen was off or on another page for more than 15 minutes of a round, eagles and lead changes from then no longer play as new. One that lands while your team's game has the screen plays when Golf is back up, where it was lost
 - 🏈 **Season recap** names a college team's bowl behind a long sponsor, like **won Gasparilla Bowl**, where it said **won Union Home Mortgage**
 - 🌍 **Later today**, **Today's** and **Yesterday's** over games and final scores go by your own time zone, and games after your midnight come under **Tomorrow**, where they went by the time in New York
-- 🔌 A new panel that got a wrong password on its **Game Day** hotspot page and was then unplugged shows **Scan to set up** again. It used to wait for your router, then say **Lost Wi-Fi**
-- 📶 A network typed on a new panel's **Game Day** hotspot page is no longer lost when the app is trying another one or you typed a different one just before. The page says **Joining**, and to keep the panel plugged in until it shows **Connected**
+- 🔌 On a new panel, a wrong password on the **Game Day** hotspot page and an unplug bring back **Scan to set up**, where the panel waited for your router and then said **Lost Wi-Fi**. After **Save** the page says **Joining**, and a network typed there is kept when the app's own try fails
 - 🏈 A blocked field goal run back for a touchdown says **blocked FG return** in the ticker's list of scores, not a field goal
 - 💾 Restoring a settings backup brings every favorite back, where a team that was a favorite in the backup but only on a remote button on the panel went missing, or stayed on the button only
 - ⛳ **Golf**: when five or more golfers share the lead and one drops back, the **New leader** film no longer plays for a golfer who was already tied for it
