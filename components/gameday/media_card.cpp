@@ -7,10 +7,10 @@
 // the one PictureCard, so only one picture is decoded at a time: Show now
 // takes it from the card. In a file of its own so gameday.cpp's literal
 // pool stays in range.
-#include "esphome/core/defines.h"  // USE_STORAGE
+#include "esphome/core/defines.h"  // USE_STORAGE_AREA
 #include "gameday.h"
 
-#ifdef USE_STORAGE
+#ifdef USE_STORAGE_AREA
 
 #include <cstring>
 #include <new>
@@ -276,8 +276,10 @@ void GamedayComponent::library_load_tick_() {
   }
   if (v->load_now)
     this->library_now_in_();
-  else
+  else if (this->card_between_(millis()))
     this->library_show_in_();
+  // Else another page has the screen since the last check: library_tick_
+  // drops the turn, and the picture keeps its place.
 }
 
 // The picture in PictureCard over the whole screen, whatever its shape,
@@ -446,4 +448,4 @@ void GamedayComponent::library_tick_() {
 
 }  // namespace esphome::gameday
 
-#endif  // USE_STORAGE
+#endif  // USE_STORAGE_AREA

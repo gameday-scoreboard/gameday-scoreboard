@@ -40,8 +40,7 @@ struct Text : ByteSource {
   std::string s;
   size_t at{0};
   explicit Text(std::string str) : s(std::move(str)) {}
-  int read() override { return this->at < this->s.size() ? (unsigned char) this->s[this->at++] : -1; }
-  size_t readBytes(char *dst, size_t n) override {
+  size_t next_block(char *dst, size_t n) override {
     const size_t k = std::min(n, this->s.size() - this->at);
     memcpy(dst, this->s.data() + this->at, k);
     this->at += k;
@@ -152,6 +151,16 @@ static void test_win_words() {
   win.text = "SEA WINS!";
   p = decide_celebration(lost_before, lost, win, CelebLevel::FULL, false);
   CHECK(p.kind == CelebKind::MUTED && p.text == "SEA WINS!");
+  // With no favorite in the game, or one on both sides, it says who won, at
+  // full size, whichever side the board reads the game for
+  p = decide_celebration(lost_before, lost, win, CelebLevel::FULL, true);
+  CHECK(p.kind == CelebKind::WIN && p.text == "SEA WINS!" && p.line2 == "29-13");
+  p = decide_celebration(lost_before, lost, win, CelebLevel::SUBTLE, true);
+  CHECK(p.kind == CelebKind::FLASH && p.text == "SEA WINS!");
+  win.text = "IU WINS!";
+  p = decide_celebration(before, g, win, CelebLevel::FULL, true);
+  CHECK(p.kind == CelebKind::WIN && p.text == "IU WINS!" && p.line2 == "27-21");
+  CHECK(p.alt != celeb_bright(0x0044ff));  // one color's confetti, as any other win
   g.game_name = "Peach Bowl";
   win.text = "IU WINS!";
   p = decide_celebration(before, g, win, CelebLevel::FULL, false);
