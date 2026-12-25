@@ -7,6 +7,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <string>
@@ -94,6 +95,94 @@ struct GameLeaders {
 // three times, then it lets that stage go.
 static constexpr uint8_t kLeadersTries = 3;
 static constexpr uint32_t kLeadersRetryMs = 60 * 1000;
+
+// How many games' leaders are kept: one for each favorite there can be
+// (FAV_MAX in gameday.h), so finals that take turns on the board
+// are each read once.
+static constexpr size_t kLeadersGames = 16;
+
+// The leaders of the board's games: what each read brought, and the tries for
+// the stage each game is at. Main loop only. It is about 6 KB, so the
+// component keeps it in PSRAM.
+struct LeadersBook {
+  struct Entry {
+    GameLeaders leaders;       // valid once this stage was read
+    std::string event_id;      // "" for a free place
+    LeadersStage stage{LeadersStage::NONE};
+    uint8_t tries{0};          // reads started for the stage
+    bool half_shown{false};    // the halftime card has had its one turn
+    uint32_t tried_ms{0};      // when the last one started
+    uint32_t our_id{0};        // the team it was read for: leaders.team is this one's
+    uint32_t order{0};         // which game was tried last, for the place to give up
+  };
+  std::array<Entry, kLeadersGames> games;
+  uint32_t order{0};
+
+  Entry *find(const std::string &event_id) {
+    if (event_id.empty())
+      return nullptr;
+    for (Entry &e : this->games)
+      if (e.event_id == event_id)
+        return &e;
+    return nullptr;
+  }
+  const Entry *find(const std::string &event_id) const { return const_cast<LeadersBook *>(this)->find(event_id); }
+
+  // This game's leaders as read at this stage, nullptr when they weren't.
+  const GameLeaders *read_at(const std::string &event_id, LeadersStage stage) const {
+    const Entry *e = this->find(event_id);
+    return e != nullptr && e->stage == stage && e->leaders.valid ? &e->leaders : nullptr;
+  }
+
+  // Is a read for the game at this stage due? Not once it was read, with or
+  // without leaders in it, nor after kLeadersTries that failed.
+  bool due(const std::string &event_id, LeadersStage stage, uint32_t now) const {
+    const Entry *e = this->find(event_id);
+    if (e == nullptr || e->stage != stage)
+      return true;
+    return !e->leaders.valid && e->tries < kLeadersTries && now - e->tried_ms >= kLeadersRetryMs;
+  }
+
+  // A read starts. A game not in the book takes a free place, else the place
+  // of the one tried longest ago.
+  // our_id: the board's own side, which the leaders' sides go by.
+  void start(const std::string &event_id, LeadersStage stage, uint32_t our_id, uint32_t now) {
+    Entry *e = this->find(event_id);
+    if (e == nullptr) {
+      e = &this->games[0];
+      for (Entry &g : this->games)
+        if (g.order < e->order)
+          e = &g;
+      *e = Entry{};
+      e->event_id = event_id;
+    }
+    if (e->stage != stage) {
+      e->stage = stage;
+      e->tries = 0;
+      e->leaders = GameLeaders{};
+      e->half_shown = false;
+    }
+    e->our_id = our_id;
+    e->tries++;
+    e->tried_ms = now;
+    e->order = ++this->order;
+  }
+
+  // The game is on the board from the other side than it was read for (two
+  // favorites that played each other have a card each): its lines change
+  // sides, with no second read.
+  bool other_side(const std::string &event_id, uint32_t our_id) const {
+    const Entry *e = this->find(event_id);
+    return e != nullptr && e->our_id != our_id;
+  }
+
+  // The read brought the leaders.
+  void done(const GameLeaders &l) {
+    Entry *e = this->find(l.event_id);
+    if (e != nullptr && e->stage == l.stage)
+      e->leaders = l;
+  }
+};
 
 namespace detail {
 
@@ -303,10 +392,13 @@ static constexpr int kLeaderLogoBlock = 26;
 // both sides have at most two lines that fit it, so basketball and hockey
 // read from across the room; football's three lines a side and baseball's
 // pitching line take the small one.
-inline LeadersCardText leaders_card_text(const GameLeaders &l, int width_px, int height_px = 55) {
+// other_side: the board has the game from the other side than l (LeadersBook).
+inline LeadersCardText leaders_card_text(const GameLeaders &l, int width_px, int height_px = 55,
+                                         bool other_side = false) {
   LeadersCardText out;
   if (!l.valid || !l.any())
     return out;
+  const LeaderSide &team = other_side ? l.opp : l.team, &opp = other_side ? l.team : l.opp;
   const uint8_t lines = std::max(l.team.count, l.opp.count);
   auto body = [](const LeaderSide &s, size_t max_chars, uint8_t take) {
     std::string b;
@@ -324,8 +416,8 @@ inline LeadersCardText leaders_card_text(const GameLeaders &l, int width_px, int
     out.block_h = 18;
     out.text_x = 0;
     size_t chars = (size_t) width_px / 5;
-    out.team_body = body(l.team, chars, 1);
-    out.opp_body = body(l.opp, chars, 1);
+    out.team_body = body(team, chars, 1);
+    out.opp_body = body(opp, chars, 1);
     return out;
   }
   out.logos = true;
@@ -346,8 +438,8 @@ inline LeadersCardText leaders_card_text(const GameLeaders &l, int width_px, int
   // however few lines it has.
   out.block_h = (uint8_t) std::min(std::max((int) lines * out.pitch, kLeaderLogoBlock), avail);
   size_t chars = (size_t) (width_px - out.text_x) / (out.font == 12 ? 6 : 5);
-  out.team_body = body(l.team, chars, kLeaderLines);
-  out.opp_body = body(l.opp, chars, kLeaderLines);
+  out.team_body = body(team, chars, kLeaderLines);
+  out.opp_body = body(opp, chars, kLeaderLines);
   return out;
 }
 

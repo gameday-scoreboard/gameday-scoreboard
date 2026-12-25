@@ -4074,17 +4074,7 @@ bool GamedayComponent::leaders_due_() const {
   if (!this->game_leaders_on() || this->demo_playing_() || this->recap_on_ || this->game_.event_id.empty())
     return false;
   ::espn::LeadersStage st = ::espn::leaders_stage(this->game_);
-  if (st == ::espn::LeadersStage::NONE)
-    return false;
-  if (this->leaders_.valid && this->leaders_.event_id == this->game_.event_id && this->leaders_.stage == st)
-    return false;  // read already (with or without leaders in it)
-  if (this->leaders_try_event_ == this->game_.event_id && this->leaders_try_stage_ == st) {
-    if (this->leaders_tries_ >= ::espn::kLeadersTries)
-      return false;
-    if (this->leaders_tries_ > 0 && millis() - this->leaders_tried_ms_ < ::espn::kLeadersRetryMs)
-      return false;
-  }
-  return true;
+  return st != ::espn::LeadersStage::NONE && this->leaders_.due(this->game_.event_id, st, millis());
 }
 
 // Live games on Switch every's plain timer: the read and the card's turn fit
@@ -4112,25 +4102,31 @@ League GamedayComponent::board_league_() const {
   return league;
 }
 
-bool GamedayComponent::leaders_card_due() const {
-  if (!this->game_leaders_on() || !this->leaders_.valid || !this->leaders_.any() ||
-      this->leaders_.event_id != this->game_.event_id)
-    return false;
-  ::espn::LeadersStage st = ::espn::leaders_stage(this->game_);
-  if (st != this->leaders_.stage)
-    return false;
-  return st == ::espn::LeadersStage::FINAL || !this->leaders_half_shown_;
+// The board's game's leaders when their card is due a turn, else nullptr.
+const ::espn::GameLeaders *GamedayComponent::leaders_card_() const {
+  if (!this->game_leaders_on())
+    return nullptr;
+  const ::espn::LeadersStage st = ::espn::leaders_stage(this->game_);
+  const ::espn::GameLeaders *l = this->leaders_.read_at(this->game_.event_id, st);
+  if (l == nullptr || !l->any())
+    return nullptr;
+  return st == ::espn::LeadersStage::FINAL || !this->leaders_.find(this->game_.event_id)->half_shown ? l : nullptr;
 }
 
+bool GamedayComponent::leaders_card_due() const { return this->leaders_card_() != nullptr; }
+
 ::espn::LeadersCardText GamedayComponent::leaders_card(int width_px) const {
-  if (!this->leaders_card_due())
+  const ::espn::GameLeaders *l = this->leaders_card_();
+  if (l == nullptr)
     return ::espn::LeadersCardText{};
-  return ::espn::leaders_card_text(this->leaders_, width_px);
+  return ::espn::leaders_card_text(*l, width_px, 55,
+                                   this->leaders_.other_side(this->game_.event_id, this->game_.team_id));
 }
 
 void GamedayComponent::leaders_turn_taken() {
-  if (this->leaders_.stage == ::espn::LeadersStage::HALF)
-    this->leaders_half_shown_ = true;
+  ::espn::LeadersBook::Entry *e = this->leaders_.find(this->game_.event_id);
+  if (e != nullptr && e->stage == ::espn::LeadersStage::HALF)
+    e->half_shown = true;
 }
 
 ::espn::WinPlot GamedayComponent::win_chart(int w, int h) const {
@@ -6172,13 +6168,7 @@ void GamedayComponent::start_job_() {
     j.leaders_event = this->game_.event_id;
     j.leaders_our_id = this->game_.team_id;
     j.leaders_stage = ::espn::leaders_stage(this->game_);
-    if (j.leaders_event != this->leaders_try_event_ || j.leaders_stage != this->leaders_try_stage_) {
-      this->leaders_try_event_ = j.leaders_event;
-      this->leaders_try_stage_ = j.leaders_stage;
-      this->leaders_tries_ = 0;
-    }
-    this->leaders_tries_++;
-    this->leaders_tried_ms_ = now == 0 ? 1 : now;
+    this->leaders_.start(j.leaders_event, j.leaders_stage, j.leaders_our_id, now);
     this->start_worker_();
     return;
   }
@@ -6971,12 +6961,13 @@ void GamedayComponent::apply_job_() {
   uint32_t now = millis();
   if (j.need_leaders) {
     if (j.leaders_ok) {
-      this->leaders_ = j.leaders;
-      this->leaders_half_shown_ = false;
+      this->leaders_.done(j.leaders);
       this->emit_({});  // the page lays the card out
-    } else if (this->leaders_tries_ >= ::espn::kLeadersTries) {
-      ESP_LOGW(TAG, "Game leaders at the %s: giving up after %u reads", ::espn::leaders_stage_name(j.leaders_stage),
-               (unsigned) this->leaders_tries_);
+    } else {
+      const ::espn::LeadersBook::Entry *e = this->leaders_.find(j.leaders_event);
+      if (e != nullptr && e->tries >= ::espn::kLeadersTries)
+        ESP_LOGW(TAG, "Game leaders at the %s: giving up after %u reads", ::espn::leaders_stage_name(j.leaders_stage),
+                 (unsigned) e->tries);
     }
     this->schedule_next_(0);  // whatever the mode was about to read
     return;
@@ -11123,7 +11114,8 @@ void GamedayComponent::rebuild_state_(const UpdateFields *f) {
   game["id"] = g.event_id;
   // The panel holds this game's leaders (game_leaders.h), from its last
   // summary read at halftime or the final.
-  game["leaders"] = this->leaders_.valid && this->leaders_.any() && this->leaders_.event_id == g.event_id;
+  const ::espn::LeadersBook::Entry *led = this->leaders_.find(g.event_id);
+  game["leaders"] = led != nullptr && led->leaders.valid && led->leaders.any();
   if (g.sport != ::espn::Sport::FOOTBALL) {
     game["sport"] = (int) g.sport;
     if (f != nullptr) {
