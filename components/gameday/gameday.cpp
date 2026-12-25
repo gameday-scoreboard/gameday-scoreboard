@@ -3074,6 +3074,7 @@ void GamedayComponent::take_fav_read_(int index, GameSnapshot &g, bool team_read
   // one for the comparisons below instead of a 1.2 KB copy on the stack.
   std::swap(e.game, g);
   const GameSnapshot &old = g;
+  ::espn::read_try(old, e.game);
   const bool old_news = ::espn::fav_old_news(old, e.read_ms, now);
   if (old_news) {
     ESP_LOGI(TAG, "%s's game was last read %u min ago: no celebration or game events for what changed since",
@@ -5953,7 +5954,13 @@ bool GamedayComponent::fetch_live_games_(League league, ::espn::LiveList &out, i
   // reads the FCS (group 81) too, after the FBS games every scan reads.
   // Another league, read for a favorite's game, scans as for any playlist.
   const ::espn::TourneyInfo *ti = ::espn::tourney_info(this->job_.tourney);
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  const uint8_t tourney = league == League::CBASE || league == League::CSOFT ? ::espn::kDiamondNames
+                          : ti != nullptr && ti->league == league            ? this->job_.tourney
+                                                                             : 0;
+#else
   const uint8_t tourney = ti != nullptr && ti->league == league ? this->job_.tourney : 0;
+#endif
   std::string url =
       ::espn::scan_url(league, epoch != 0 ? epoch : (int64_t) this->time_->timestamp_now(), top25, fcs_group);
   ESP_LOGD(TAG, "Scanning for live games: %s", url.c_str());

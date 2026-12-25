@@ -221,6 +221,15 @@ std::string scan_url(League league, int64_t now_epoch, bool top25, uint32_t grou
 std::string dark_logo(const char *url) {
   if (url == nullptr)
     return "";
+#if LEAGUE_GLEAGUE() || LEAGUE_MCVB()
+  // ".../guid/<id>/logos/default.png", where ESPN keeps a few teams' logos.
+  const char *guid = strstr(url, "/guid/");
+  const char *file = guid != nullptr ? strstr(guid, "/default.png") : nullptr;
+  if (file != nullptr)
+    return std::string("https://a.espncdn.com/combiner/i?img=")
+        .append(guid, file - guid)
+        .append("/default-dark.png&w=64&h=64");
+#endif
   // "/500/" becomes "/500-dark/", and a team logo goes through the resizer.
   const char *dark = strstr(url, "/500/");
   const char *path = strstr(url, "/i/teamlogos/");
@@ -249,9 +258,37 @@ std::string team_logo_url(League league, uint32_t espn_id, const char *abbr) {
   const LeagueInfo *l = league_info(league);
   if (l == nullptr)
     return "";
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  // ESPN gives a school a team id of its own in these two, but its logo
+  // files go by the number every other college league has it under.
+  if (league == League::CBASE || league == League::CSOFT) {
+    const Team *t = std::find_if(std::begin(kTeams), std::end(kTeams),
+                                 [&](const Team &x) { return x.league == league && x.espn_id == espn_id; });
+    if (t == std::end(kTeams))
+      return "";
+    char png[64];
+    snprintf(png, sizeof(png), "https://a.espncdn.com/i/teamlogos/%s/500/%u.png", l->logo_dir, (unsigned) t->group);
+    return dark_logo(png);
+  }
+#endif
   std::string file = l->logo_by_id ? std::to_string(espn_id) : a;
   bool scoreboard = league == League::NFL || league == League::MLB || league == League::NBA || league == League::NHL ||
                     (LEAGUE_PWHL() != 0 && league == League::PWHL);
+#if LEAGUE_UFL()
+  scoreboard = scoreboard || league == League::UFL;
+#endif
+#if LEAGUE_GLEAGUE()
+  if (league == League::GLEAGUE) {
+    const char *guid = espn_id == 22  ? "ed81f2d5-eaa5-343d-5b76-c685a731f733"   // Coachella Valley
+                       : espn_id == 7 ? "373d77e0-4edd-aaeb-ec83-eefc2ca511cb"  // Noblesville
+                                      : nullptr;
+    if (guid != nullptr)
+      return dark_logo((std::string("https://a.espncdn.com/guid/") + guid + "/logos/default.png").c_str());
+    // Two go by ESPN's longer names, and Rip City's is with the plain ones.
+    scoreboard = espn_id != 128019;
+    file = espn_id == 128019 ? "rcity" : espn_id == 129713 ? "valley" : file;
+  }
+#endif
   return dark_logo((std::string("https://a.espncdn.com/i/teamlogos/") + l->logo_dir +
                     (scoreboard ? "/500/scoreboard/" : "/500/") + file + ".png").c_str());
 }
@@ -527,12 +564,18 @@ Splash decide_splash(const GameSnapshot &prev, const GameSnapshot &cur, bool opp
   }
   if (prev.state != GameState::IN || cur.state != GameState::IN)
     return none;
-  int delta = cur.team_score - prev.team_score;
+  int delta = football_points(cur, cur.team_score - prev.team_score);
+#if LEAGUE_UFL()
+  if (cur.three_try && delta > 0)
+    return Splash{neutral ? cur.team_abbr + " 3-POINT" : "3-POINT!", parse_color(cur.team_color)};
+  if (cur.three_try)
+    return opponent_splashes ? Splash{cur.opp_abbr + " 3-POINT", parse_color(cur.opp_color)} : none;
+#endif
   if (delta > 0 && neutral)
     return Splash{cur.team_abbr + " " + score_word(delta, false), parse_color(cur.team_color)};
   if (delta > 0)
     return Splash{score_word(delta, true), parse_color(cur.team_color)};
-  int odelta = cur.opp_score - prev.opp_score;
+  int odelta = football_points(cur, cur.opp_score - prev.opp_score);
   if (odelta > 0 && opponent_splashes)
     return Splash{cur.opp_abbr + " " + score_word(odelta, false), parse_color(cur.opp_color)};
   return none;
@@ -755,6 +798,11 @@ std::string status_text(const GameSnapshot &s, const TickerOptions &o, const std
   }
   if (o.odds && !o.row_win && o.win_due)
     add_part(out, win_chance(s));
+#if LEAGUE_UFL()
+  // ESPN sends no plays for it: the network, not the clock a second time
+  if (out.empty() && s.ufl)
+    out = s.tv;
+#endif
   if (out.empty())
     out = s.short_detail.empty() ? "In Progress" : s.short_detail;
   return out;
@@ -868,6 +916,10 @@ std::string short_game_name(const std::string &headline) {
   size_t n = sizeof(kPlayoffs) - 1;
   if (s.size() > n && s.compare(s.size() - n, n, kPlayoffs) == 0)
     s.resize(s.size() - n);
+#if LEAGUE_MCVB()
+  // The NCAA's: "NC" is National Collegiate, one title for every division.
+  replace_first(s, "NC Men's Volleyball Tournament", "NCAA Tournament");
+#endif
   for (const char *bowl : kBowls) {
     // "<bowl> Bowl" at the start or after a space: the first time it is there
     const size_t len = strlen(bowl);
