@@ -97,6 +97,9 @@ inline constexpr LeagueInfo kLeagues[] = {
     LEAGUE_ROW(NFL, "nfl", "football/nfl", "NFL", "nfl", Sport::FOOTBALL, true, false, 30)
     LEAGUE_ROW(NCAA, "ncaa", "football/college-football", "NCAAF", "ncaa", Sport::FOOTBALL, true, true, 30,
                "college football")
+    // The UFL, spring pro football with scoring rules of its own (read_try,
+    // espn_parse.h). A team's season schedule is ~100 KB.
+    LEAGUE_ROW(UFL, "ufl", "football/ufl", "UFL", "ufl", Sport::FOOTBALL, true, false, 30)
     // A regular-season team schedule is ~2.7 MB, so no Up next list. Game 2
     // of a doubleheader can start half an hour after game 1: short linger.
     LEAGUE_ROW(MLB, "mlb", "baseball/mlb", "MLB", "mlb", Sport::BASEBALL, false, false, 10)
@@ -130,17 +133,41 @@ inline constexpr LeagueInfo kLeagues[] = {
     // runs to a few hundred KB, so no Up next list either.
     LEAGUE_ROW(WCBB, "wcbb", "basketball/womens-college-basketball", "NCAAW", "ncaa", Sport::BASKETBALL, false, true, 30,
                "women's college basketball")
+    // The NBA's G League, on the NBA's board. A team's season schedule is
+    // ~570 KB, so no Up next list.
+    LEAGUE_ROW(GLEAGUE, "gleague", "basketball/nba-development", "G League", "nba-development", Sport::BASKETBALL,
+               false, false, 30)
     // A team's season schedule is ~1.1 MB, so no Up next list
     LEAGUE_ROW(NHL, "nhl", "hockey/nhl", "NHL", "nhl", Sport::HOCKEY, false, false, 30)
+    // The PWHL, women's pro hockey, on the NHL's board with its own points
+    // (Hockey, espn_parse.h). A team's season schedule is ~110 KB.
+    LEAGUE_ROW(PWHL, "pwhl", "hockey/pwhl", "PWHL", "pwhl", Sport::HOCKEY, true, true, 30)
     // Women's college volleyball. A team's season schedule is ~300 KB, the
     // size of football's.
     LEAGUE_ROW(WCVB, "wcvb", "volleyball/womens-college-volleyball", "NCAAVB", "ncaa", Sport::VOLLEYBALL, true, true, 30,
                "women's college volleyball")
+    // Men's college volleyball, on the same board. Its season runs January
+    // to May, and a team's schedule is up to ~280 KB.
+    LEAGUE_ROW(MCVB, "mcvb", "volleyball/mens-college-volleyball", "NCAAMVB", "ncaa", Sport::VOLLEYBALL, true, true, 30,
+               "men's college volleyball")
     // Men's college hockey, on the NHL's board with college rules (Hockey,
     // espn_parse.h). A team's season schedule is ~285 KB, the size of
     // football's.
     LEAGUE_ROW(MCHK, "mchk", "hockey/mens-college-hockey", "NCAAH", "ncaa", Sport::HOCKEY, true, true, 30,
                "men's college hockey")
+    // Women's college hockey, on the men's rules but for a shootout. A
+    // team's season schedule is ~320 KB.
+    LEAGUE_ROW(WCHK, "wchk", "hockey/womens-college-hockey", "NCAAWH", "ncaa", Sport::HOCKEY, true, true, 30,
+               "women's college hockey")
+    // College baseball and softball, on MLB's board with college rules
+    // (Baseball, espn_parse.h). A team's season schedule is ~550 KB, so no Up
+    // next list. Game 2 of a doubleheader starts 20 minutes after game 1:
+    // short linger. Logo files go by the school's number, in the team's group
+    // (teams.h).
+    LEAGUE_ROW(CBASE, "cbase", "baseball/college-baseball", "NCAABSB", "ncaa", Sport::BASEBALL, false, true, 10,
+               "college baseball")
+    LEAGUE_ROW(CSOFT, "csoft", "baseball/college-softball", "NCAASB", "ncaa", Sport::BASEBALL, false, true, 10,
+               "college softball")
     // Golf has no teams: a favorite in one of these leagues is a golfer, by
     // ESPN athlete id, and the board is the tour's leaderboard (golf.h). The
     // logo dir names no team logo; a golfer has none on the panel.
@@ -193,6 +220,12 @@ constexpr bool leaderboard_sport(Sport s) { return s == Sport::GOLF; }
 inline bool leaderboard_league(League league) {
   const LeagueInfo *l = league_info(league);
   return l != nullptr && leaderboard_sport(l->sport);
+}
+
+// Hockey by college rules: a game can end tied, and a record is wins, losses
+// and ties.
+constexpr bool college_hockey(League league) {
+  return league == League::MCHK || (LEAGUE_WCHK() != 0 && league == League::WCHK);
 }
 
 // The leagues with games between two teams, for arrays only those use.
