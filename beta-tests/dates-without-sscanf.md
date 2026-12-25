@@ -1,0 +1,2 @@
+- try: Look at the next game of each team you follow. The day, the time and the record are right.
+- try: Pair a WiZmote, restart the panel and press a button on it. The panel still does what the button says.
