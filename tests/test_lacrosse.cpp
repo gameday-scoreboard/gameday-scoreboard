@@ -249,6 +249,13 @@ static void test_grid() {
   CHECK_EQ(five.substr(0, 20), std::string("###.###.###..#..###."));
   q.opp[2] = 10;
   CHECK(!lacrosse_grid_fits(q));
+
+  // Two rows that would look alike: their second color, then white, then gray.
+  const uint32_t navy = 0x3981FF, blue = 0x5A69FF, gold = 0xD8A020, orange = 0xFF6518;
+  CHECK_EQ(lacrosse_grid_opp_rgb(navy, orange, gold), orange);
+  CHECK_EQ(lacrosse_grid_opp_rgb(navy, blue, gold), gold);
+  CHECK_EQ(lacrosse_grid_opp_rgb(navy, blue, navy), 0xFFFFFFu);
+  CHECK_EQ(lacrosse_grid_opp_rgb(0xFFFFFF, 0xF0F0F0, 0xFFFFFF), 0x909090u);
 }
 
 #endif  // SPORT_LACROSSE()

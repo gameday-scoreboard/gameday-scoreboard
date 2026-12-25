@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 
 #include "espn_parse.h"
@@ -90,6 +91,23 @@ inline bool lacrosse_grid_fits(const LacrosseQuarters &q) {
     if (q.team[i] > 9 || q.opp[i] > 9)
       return false;
   return true;
+}
+
+// The color of their row: their own, their second one when that looks like
+// ours (half of college wears navy), and white when both do, or gray when ours
+// is white.
+inline uint32_t lacrosse_grid_opp_rgb(uint32_t ours, uint32_t theirs, uint32_t second) {
+  const auto alike = [ours](uint32_t c) {
+    int apart = 0;
+    for (int s = 16; s >= 0; s -= 8)
+      apart += std::abs((int) (ours >> s & 255) - (int) (c >> s & 255));
+    return apart < 120;
+  };
+  if (!alike(theirs))
+    return theirs;
+  if (!alike(second))
+    return second;
+  return alike(0xFFFFFF) ? 0x909090 : 0xFFFFFF;
 }
 
 inline void lacrosse_grid_draw(uint16_t *px, const LacrosseQuarters &q, uint16_t team_rgb, uint16_t opp_rgb) {
