@@ -319,6 +319,12 @@ static void test_win_keeps_board() {
 
 // A golf film that starts 4 seconds before Golf's turn ends plays to its end,
 // and one found by the read that says the round is over plays too.
+static GolfPagePick golf_shown(League l = League::PGA) {
+  GolfPagePick p;
+  p.show = GolfPageShow::BOARD;
+  p.slot = golf_slot(l);
+  return p;
+}
 static void test_film_ends_turn() {
   for (const bool round_over : {false, true}) {
     SportTurn t;
@@ -336,7 +342,8 @@ static void test_film_ends_turn() {
         golf_film_push(ps, q);
       const bool over = round_over && now >= q.at_ms;
       if (now % kTick == 0 &&
-          sport_step(t, over ? SportUp::NONE : SportUp::GOLF, true, now, kEvery, golf_film_on(ps, now)))
+          sport_step(t, over ? SportUp::NONE : SportUp::GOLF, true, now, kEvery,
+                     golf_film_on(ps, now, golf_shown())))
         down_ms = now;
       in.now_ms = now;
       if (down_ms == 0 && espn::detail::golf_film_direct(ps, in))
@@ -345,6 +352,130 @@ static void test_film_ends_turn() {
     CHECK(played == 9000);
     CHECK(down_ms == 65000);
   }
+}
+
+// The Golf page as the panel runs it (sport_tick_): the board read before
+// over_ms has the followed golfer on 18, the one at over_ms has the round
+// over, with these films found in it.
+struct GolfNight {
+  uint32_t over_ms{20000};
+  uint32_t every{kEvery};
+  uint32_t game_until{0};       // a team's game is live until then
+  uint32_t bout_from{UINT32_MAX};  // a followed fighter's bout is on from then
+  bool chip{false};             // Live games' Golf chip, not a followed golfer
+  bool was_on{true};            // the round had Golf on before the read
+  GolfPagePick pick{golf_shown()};
+  SportTurn t;
+  uint32_t up_ms{0}, down_ms{0}, bout_ms{0};       // the page's last changes
+  uint32_t played[(int) ::golf::Film::kCount]{};  // ms of each film drawn
+
+  void run(std::initializer_list<::golf::Film> films, uint32_t until_ms = 600000) {
+    GolfPageState ps;
+    GolfPageIn in;
+    in.moments = true;
+    bool golf_on = false;
+    for (uint32_t now = kFrame; now <= until_ms; now += kFrame) {
+      const bool over = now >= over_ms;
+      if (now == over_ms)
+        for (const ::golf::Film f : films) {
+          GolfFilmCue q;
+          q.film = f;
+          q.dur = ::golf::film_duration(f);
+          q.at_ms = now;
+          golf_film_push(ps, q);
+        }
+      if (now % kTick == 0) {
+        const GolfBoard b = golf_board(!over && was_on, !chip, over ? 18 : 17, GolfGone::NO);
+        const bool bout = now >= bout_from;
+        golf_on = golf_stays(chip ? golf_round_on(b) : golf_on_for(b), golf_on, golf_film_on(ps, now, pick), bout);
+        const SportUp was = t.up;
+        const bool busy = t.up == SportUp::GOLF && golf_film_on(ps, now, pick);
+        if (sport_step(t, sport_want(t.up, false, golf_on, bout), now < game_until, now, every, busy)) {
+          if (t.up == SportUp::GOLF)
+            up_ms = now;
+          if (was == SportUp::GOLF)
+            down_ms = now;
+          if (t.up == SportUp::UFC)
+            bout_ms = now;
+        }
+      }
+      in.now_ms = now;
+      if (t.up == SportUp::GOLF && espn::detail::golf_film_direct(ps, in))
+        played[(int) ps.film.film] += kFrame;
+    }
+  }
+  uint32_t of(::golf::Film f) const { return played[(int) f]; }
+};
+
+// The read that ends a round is the one that finds the cut line, a playoff's
+// winner and a birdie on 18: each plays to its end (golf_films.h: the cut line
+// 7.5 s, the winner 12, a birdie 8.6, an eagle 7, a new leader 7), then the
+// board comes back within a tick.
+static void test_films_after_round() {
+  using ::golf::Film;
+  for (const bool chip : {false, true}) {
+    // Friday: 23.1 seconds of films, more than a switch waits (15)
+    GolfNight cut;
+    cut.chip = chip;
+    cut.run({Film::kBirdiePutt, Film::kEagle, Film::kCutLine});
+    CHECK(cut.of(Film::kBirdiePutt) == 8600);
+    CHECK(cut.of(Film::kEagle) == 7000);
+    CHECK(cut.of(Film::kCutLine) == 7500);
+    CHECK(cut.t.up == SportUp::NONE && cut.down_ms == 43500);
+
+    // Sunday: the winner's trophy is 7.5 seconds into the second film
+    GolfNight win;
+    win.chip = chip;
+    win.run({Film::kNewLeader, Film::kPlayoff});
+    CHECK(win.of(Film::kNewLeader) == 7000);
+    CHECK(win.of(Film::kPlayoff) == 12000);
+    CHECK(win.t.up == SportUp::NONE && win.down_ms == 39000);
+
+    // Found 20 seconds into a team's turn: it waits for Golf's, a minute in
+    GolfNight turn;
+    turn.chip = chip;
+    turn.game_until = UINT32_MAX;
+    turn.run({Film::kCutLine});
+    CHECK(turn.of(Film::kCutLine) == 7500);
+    CHECK(turn.up_ms == 60000);
+    CHECK(turn.t.up == SportUp::NONE && turn.down_ms == 67500);
+  }
+
+  // The team's game ends at 0:40, still in its turn: the film goes up then
+  GolfNight end;
+  end.game_until = 40000;
+  end.run({Film::kPlayoff});
+  CHECK(end.up_ms == 40000 && end.of(Film::kPlayoff) == 12000);
+  CHECK(end.t.up == SportUp::NONE && end.down_ms == 52000);
+
+  // A 5 minute turn: the film is over 3 minutes old by then and is dropped,
+  // and the page stays down
+  GolfNight late;
+  late.every = 300000;
+  late.game_until = UINT32_MAX;
+  late.run({Film::kCutLine});
+  CHECK(late.up_ms == 0 && late.of(Film::kCutLine) == 0);
+
+  // Golf wasn't on when the read came: nothing brings the page up
+  GolfNight off;
+  off.was_on = false;
+  off.run({Film::kCutLine});
+  CHECK(off.up_ms == 0 && off.of(Film::kCutLine) == 0);
+
+  // Nor does a film from a tour the page doesn't show
+  GolfNight other;
+  other.game_until = UINT32_MAX;
+  other.pick = golf_shown(League::LPGA);
+  other.run({Film::kCutLine});
+  CHECK(other.up_ms == 0);
+
+  // A followed fighter walks out as the round ends: the bout waits the 15
+  // seconds a switch does, not for every film
+  GolfNight bout;
+  bout.bout_from = 20000;
+  bout.run({Film::kBirdiePutt, Film::kEagle, Film::kCutLine}, 60000);
+  CHECK(bout.bout_ms == 35000 && bout.t.up == SportUp::UFC);
+  CHECK(bout.of(Film::kBirdiePutt) == 8600);
 }
 
 // The chequered flag read in F1's last seconds: the podium has its 14
@@ -697,6 +828,7 @@ int main() {
   test_step();
   test_win_keeps_board();
   test_film_ends_turn();
+  test_films_after_round();
   test_podium_ends_turn();
   test_result_waits_for_page();
   test_reads();
