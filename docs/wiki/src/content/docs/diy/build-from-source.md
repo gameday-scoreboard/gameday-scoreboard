@@ -34,13 +34,17 @@ The components in `components/` are:
 
 ## Install ESPHome
 
-Use the ESPHome version CI builds with. It's `ESPHOME_VERSION` at the top of `.github/workflows/build.yml`, 2026.12.2 on the `dev` branch. Install it in a Python virtual environment.
+Use the ESPHome version CI builds with. It's `ESPHOME_VERSION` at the top of `.github/workflows/build.yml`, 2026.12.2 on the `dev` branch. It needs Python 3.12 or newer. The Python that comes with macOS is older, so on a Mac install one from [python.org](https://www.python.org/downloads/) or with Homebrew first, then open a new Terminal window. Debian and Ubuntu also need the `python3-venv` package.
+
+Install ESPHome in a Python virtual environment. On macOS or Linux, check the version, then make the environment and turn it on:
 
 ```sh
-python -m venv esphome-venv
+python3 --version
 ```
 
-On macOS or Linux:
+```sh
+python3 -m venv esphome-venv
+```
 
 ```sh
 source esphome-venv/bin/activate
@@ -49,10 +53,26 @@ source esphome-venv/bin/activate
 On Windows:
 
 ```powershell
+py --version
+```
+
+```powershell
+py -m venv esphome-venv
+```
+
+```powershell
 esphome-venv\Scripts\activate
 ```
 
-Then install the pinned version:
+If PowerShell says that running scripts is disabled, run this in the same window and activate it again:
+
+```powershell
+Set-ExecutionPolicy -Scope Process RemoteSigned
+```
+
+With the environment on, `python` and `pip` are its own on every system.
+
+Install the pinned version:
 
 ```sh
 pip install esphome==2026.12.2
@@ -74,23 +94,35 @@ cd gameday-scoreboard
 
 ## Compile
 
+For the Waveshare ESP32-S3-RGB-Matrix:
+
+```sh
+esphome compile firmware/gameday-waveshare.yaml
+```
+
+For the MoonHub75 pinout:
+
 ```sh
 esphome compile firmware/gameday.yaml
 ```
-
-That's the MoonHub75 build. For the Waveshare ESP32-S3-RGB-Matrix, compile `firmware/gameday-waveshare.yaml` instead.
 
 Use `compile` to check a change, not `config`. `config` doesn't catch C++ errors. Both builds drive every panel size; setup on the device page asks which one.
 
 ## Flash over USB
 
-Plug the board in and run:
+Plug the board in and run the file for your board. The wrong one gives the panel the other board's pins and updates. For the Waveshare board:
+
+```sh
+esphome run firmware/gameday-waveshare.yaml
+```
+
+For the MoonHub75 pinout:
 
 ```sh
 esphome run firmware/gameday.yaml
 ```
 
-On the Waveshare board, run `firmware/gameday-waveshare.yaml`. ESPHome builds the firmware and asks which port to flash. Pick the USB port. Joining Wi-Fi and picking a team then work the same as after the [browser installer](/diy/install/).
+ESPHome builds the firmware and asks which port to flash. Pick the USB port. Joining Wi-Fi and picking a team then work the same as after the [browser installer](/diy/install/).
 
 :::caution
 A build that keeps the variant `moonhub75` (or `waveshare`) reads that board's release feed. When the next release comes out, the device page offers it, and installing it replaces your build. For a board with its own pins, give your copy its own `variant` name. See [Other boards](/diy/boards/#other-boards).
@@ -132,7 +164,7 @@ npm test
 
 ## Edit the device page
 
-The device page is plain HTML and JavaScript in `firmware/web`. The firmware embeds a generated bundle, so after you edit `app.js` or `app.css`, rebuild it:
+The device page is plain HTML and JavaScript in `firmware/web`. The firmware embeds a generated bundle, so after you edit `app.js`, `panels.js` or `app.css`, rebuild it from the top of the repository, not from `tests/web`:
 
 ```sh
 python scripts/build_web.py

@@ -41,7 +41,7 @@ The MoonHub75 pinout, under the names ESPHome uses (that board's README calls th
 2. Click Next when the install finishes and enter your WiFi details when the dialog asks. If you skip it, the panel shows a QR code for the Game Day app and starts a hotspot named Game Day plus six letters and numbers, like Game Day 2f6a70; join it and a setup page opens.
 3. Once it's on WiFi the panel shows "Scan to pick a team" with a QR code for its own page. Scan it and add your teams there as favorites, or pick them in the Game Day app. Until you pick a team or a mode, from that page, the app or Home Assistant, the ticker asks you to. Holding the controller's boot button for 1.5 seconds shows the QR code, the panel's `gameday-xxxxxx.local` name and its IP address any time.
 
-Team changes take effect immediately and survive reboots. Wrong panel size? On the device page's Device tab, open Panel size and click the matching picture: 128x64 or 64x64. For 256x64 or 128x128, click Run setup under Setup on the same tab and pick the size on its first screen. Nothing needs reflashing to change teams or layouts.
+Team changes take effect immediately and survive reboots. Wrong panel size? On the device page's Device tab, open Panel size and click the matching picture: 128x64, 64x64, 256x64 or 128x128. Nothing needs reflashing to change teams or layouts.
 
 ## The device page
 
@@ -57,10 +57,10 @@ The device serves its own page: a live board that mirrors the panel (logos, scor
 | Big plays | On Full celebrations, each sport's big plays, like a pick-six, a grand slam, a dunk or a hat trick, get their own pixel-art scenes; turn it off to keep only the score and win splashes |
 | Favorites | Up to 16 teams in priority order. "Only today's games" keeps the playlist to the favorites playing today. The first four are the numbered buttons on a WizMote remote |
 | Remote | Pair a WizMote: tap Add a remote, then press any button on it within 30 seconds. ON/OFF, brightness and NIGHT buttons control the panel |
-| Panel size | 128x64 (one 128x64 panel, or two 64x64 side by side) or 64x64 (one 64x64 panel). A 256x64 or 128x128 screen shows its size here, and Run setup picks between those two. Changing it restarts the device |
+| Panel size | 128x64 (one 128x64 panel, or two 64x64 side by side), 64x64 (one 64x64 panel), 256x64 (four 64x64 in a row, or two 128x64) or 128x128 (the same panels in two rows). Changing it restarts the device |
 | Firmware / Check for updates | The device checks this project's releases every 6 hours; an Install button appears on the page when a newer version exists and updates over WiFi |
 | Install updates automatically | Off unless you turn it on. Installs a new release between 3 and 5 AM, never during a game the panel follows |
-| Brightness, Panel on, Ticker speed, Showing | Panel brightness, panel on or off, ticker speed, and the page that's up: the scoreboard, the clock, Effects, the Smart board, Flights, Weather, F1, Golf or UFC |
+| Brightness, Panel on, Ticker speed, Showing | Panel brightness, panel on or off, ticker speed, and the page that's up: the scoreboard, the clock, Effects, the Smart board, Flights or Weather |
 | Refresh scores, Reboot | Re-fetch right away, restart |
 
 ## Home Assistant is optional
@@ -89,13 +89,28 @@ The [Home Assistant page](https://docs.gameday-scoreboard.com/using/home-assista
 
 ## Build it yourself
 
+You need the ESPHome version CI builds with, `ESPHOME_VERSION` at the top of `.github/workflows/build.yml`, and Python 3.12 or newer. [Build it yourself](https://docs.gameday-scoreboard.com/diy/build-from-source/) shows how to install them. Then:
+
 ```
 git clone https://github.com/gameday-scoreboard/gameday-scoreboard
-cd gameday-scoreboard/firmware
-esphome run gameday.yaml
+cd gameday-scoreboard
 ```
 
-`gameday.yaml` only names the build and picks the controller pin map from `firmware/controllers/`; everything else lives in `gameday-common.yaml`. The panel count is a saved preference applied at boot by `components/panel_layout`, so one binary serves both layouts. The scoreboard page is in `pages/gameday-live.yaml`, the ESPN logic in `components/gameday`, and the device web page in `firmware/web` (edit `app.js` or `app.css`, then run `python scripts/build_web.py` to refresh the embedded bundle). The theme and clock packages come from [hub75-studio](https://github.com/pavlov-net/hub75-studio), pinned to a commit.
+Build and flash the file for your board. For the Waveshare ESP32-S3-RGB-Matrix:
+
+```
+esphome run firmware/gameday-waveshare.yaml
+```
+
+For the MoonHub75 pinout:
+
+```
+esphome run firmware/gameday.yaml
+```
+
+The wrong file gives the panel the other board's pins and updates.
+
+Each file names the build, picks the controller pin map from `firmware/controllers/` and sets a few defaults for the board; everything else lives in `gameday-common.yaml`. The panel count is a saved preference applied at boot by `components/panel_layout`, so one binary serves every size. The scoreboard page is in `pages/gameday-live.yaml`, the ESPN logic in `components/gameday`, and the device web page in `firmware/web` (edit `app.js`, `panels.js` or `app.css`, then run `python3 scripts/build_web.py` from the top of the repo to refresh the embedded bundle). The theme and clock packages come from [hub75-studio](https://github.com/pavlov-net/hub75-studio), pinned to a commit.
 
 ## How it works
 
