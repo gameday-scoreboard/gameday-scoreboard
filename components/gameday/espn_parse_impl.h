@@ -683,6 +683,32 @@ template<typename TInput> bool parse_team(TInput &input, Schedule &out) {
   return true;
 }
 
+namespace detail {
+
+inline void fill_strip_filter(JsonDocument &f, uint8_t league) {
+  JsonObject ev = keep_each(f.to<JsonObject>(), "events");
+  keep(ev, {"id", "date"});
+  JsonObject st = keep_in(ev, "status");
+  keep(st, {"period", "clock"});
+  keep(keep_in(st, "type"), {"state", "completed", "shortDetail"});
+#if LEAGUE_PWHL()
+  keep(ev, {"uid"});  // pwhl_level_final
+#endif
+  JsonObject comp = keep_each(ev, "competitions");
+  keep(comp, {"timeValid", "neutralSite"});
+  JsonObject c = keep_each(comp, "competitors");
+  keep(c, {"id", "homeAway", "score"});
+  JsonObject team = keep_in(c, "team");
+  keep(team, {"abbreviation", "color"});
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+  if (league == (uint8_t) League::CBASE || league == (uint8_t) League::CSOFT)
+    keep(team, {"location"});
+#endif
+  keep(keep_in(c, "curatedRank"), {"current"});
+}
+
+}  // namespace detail
+
 // Every game of a day scoreboard for the ticker's other games
 // (score_strip.h), appended to out with league set: live, final and later
 // today. A postponed or canceled game is left out. A game later today gets
@@ -696,31 +722,7 @@ bool parse_strip_day(TInput &input, uint8_t league, StripList &out
 #endif
 ) {
   JsonDocument filter(detail::json_allocator());
-  JsonObject ev = filter["events"].add<JsonObject>();
-  ev["id"] = true;
-  ev["date"] = true;
-  ev["status"]["period"] = true;
-  ev["status"]["clock"] = true;
-  ev["status"]["type"]["state"] = true;
-  ev["status"]["type"]["completed"] = true;
-  ev["status"]["type"]["shortDetail"] = true;
-#if LEAGUE_PWHL()
-  ev["uid"] = true;  // pwhl_level_final
-#endif
-  JsonObject co = ev["competitions"].add<JsonObject>();
-  co["timeValid"] = true;
-  co["neutralSite"] = true;
-  JsonObject c = co["competitors"].add<JsonObject>();
-  c["id"] = true;
-  c["homeAway"] = true;
-  c["team"]["abbreviation"] = true;
-  c["team"]["color"] = true;
-  c["score"] = true;
-  c["curatedRank"]["current"] = true;
-#if LEAGUE_CBASE() || LEAGUE_CSOFT()
-  if (league == (uint8_t) League::CBASE || league == (uint8_t) League::CSOFT)
-    c["team"]["location"] = true;
-#endif
+  detail::fill_strip_filter(filter, league);
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                               DeserializationOption::NestingLimit(20));
@@ -799,20 +801,27 @@ bool parse_strip_day(TInput &input, uint8_t league, StripList &out
   return true;
 }
 
+namespace detail {
+
+inline void fill_rankings_filter(JsonDocument &f) {
+  JsonObject root = f.to<JsonObject>();
+  keep(root, {"date"});
+  keep(keep_in(root, "occurrence"), {"displayValue", "last"});
+  JsonObject rank = keep_each(root, "ranks");
+  keep(rank, {"current", "previous"});
+  keep(keep_in(rank, "record"), {"summary"});
+  keep(keep_in(rank, "team"), {"$ref"});
+}
+
+}  // namespace detail
+
 // Parses an AP poll from ESPN's core API (rankings.h): the ranks to
 // kTop25Max, every team of a tie at the last one, at most kTop25RowsMax
 // rows. The rest of the document (the season's types and weeks, the teams
 // that got votes) is skipped as it streams.
 template<typename TInput> bool parse_rankings(TInput &input, Poll &out) {
   JsonDocument filter(detail::json_allocator());
-  filter["date"] = true;
-  filter["occurrence"]["displayValue"] = true;
-  filter["occurrence"]["last"] = true;
-  JsonObject rank = filter["ranks"][0].to<JsonObject>();
-  rank["current"] = true;
-  rank["previous"] = true;
-  rank["record"]["summary"] = true;
-  rank["team"]["$ref"] = true;
+  detail::fill_rankings_filter(filter);
   JsonDocument doc(detail::json_allocator());
   DeserializationError err = deserializeJson(doc, input, DeserializationOption::Filter(filter),
                                               DeserializationOption::NestingLimit(20));
