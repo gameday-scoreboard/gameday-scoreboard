@@ -1032,7 +1032,8 @@ script:
           const lv_font_t *f = ls.font == 12 ? id(spleen_12)->get_lv_font() : id(spleen_8)->get_lv_font();
           const int cw = ls.font == 12 ? 6 : 5;
           lv_obj_t *team = id(tt_line_team_lbl), *opp = id(tt_line_opp_lbl), *body = id(tt_line_body_lbl);
-          lv_obj_set_size(id(tt_line), W, 55);
+          // The bar in lacrosse's quarter row under it reaches one row further down.
+          lv_obj_set_size(id(tt_line), W, ::espn::is_lacrosse((::espn::Sport) sport) ? 56 : 55);
           for (lv_obj_t *l : {id(tt_line_head_lbl), team, opp, body})
             lv_obj_set_style_text_font(l, f, 0);
           lv_obj_set_style_text_color(team, bright((uint32_t) team_color), 0);
