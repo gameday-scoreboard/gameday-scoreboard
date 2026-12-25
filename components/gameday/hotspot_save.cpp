@@ -74,7 +74,12 @@ static bool is_hotspot_fix(AsyncWebServerRequest *request) {
     return false;
   httpd_req_t *req = *request;
   const char *uri = req->uri;
-  if (path_is(uri, "/config.json") || strcmp(uri, "/wifi?list") == 0 || path_is(uri, "/events") ||
+  if (strcmp(uri, "/wifi?list") == 0) {
+    // The portal answers it, and it is part of fixing the Wi-Fi too.
+    nets->note_hotspot_list();
+    return false;
+  }
+  if (path_is(uri, "/config.json") || path_is(uri, "/events") ||
       strncmp(uri, "/0.", 3) == 0)
     return false;
   const char *slash = uri[0] == '/' ? strchr(uri + 1, '/') : uri;
@@ -155,6 +160,10 @@ void GamedayComponent::handle_hotspot_fix_(AsyncWebServerRequest *request) {
     } else if (fix.reason == wifi_list::LostReason::JOIN_FAILS) {
       why = ::espn::FixReason::JOIN_FAILS;
     }
+    // With the router off the page says the panel rejoins by itself, so it
+    // keeps looking.
+    if (why != ::espn::FixReason::NOT_SEEN)
+      nets->note_hotspot_page();
     ::espn::hotspot_fix_form(page, fix.ssid, why);
   }
   httpd_resp_set_hdr(*request, "Cache-Control", "no-store");
