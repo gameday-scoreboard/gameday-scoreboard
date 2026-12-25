@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
-// NASCAR on the F1 page (racing_board.h): the driver followed, the points and
-// what the board says. Its races and rounds are read by F1's own code
-// (gameday.cpp), and sport_up.cpp puts the page up for it.
+// NASCAR and IndyCar on the F1 page (racing_board.h): the driver followed, the
+// points, whose turn it is and what the board says. Their races and rounds are
+// read by F1's own code (gameday.cpp), and sport_up.cpp puts the page up.
 #include "gameday.h"
 
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
 
 #include <algorithm>
 #include <ctime>
@@ -14,6 +14,7 @@
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
 #include "esphome/core/preferences.h"
+#include "racing_show.h"
 
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC push_options
@@ -23,33 +24,79 @@
 namespace esphome {
 namespace gameday {
 
-static const char *const TAG = "gameday.nascar";
+static const char *const TAG = "gameday.racing";
 
-void GamedayComponent::load_nascar_() {
-  BoardData &d = this->nascar_;
-  d.week.series = &::espn::kNascarSeries;
-  d.driver_pref = global_preferences->make_preference<::espn::BoardDriver>(fnv1_hash("gameday_nascar_v1"));
-  if (!d.driver_pref.load(&d.driver))
-    d.driver = ::espn::BoardDriver{};
-  d.driver.name[sizeof(d.driver.name) - 1] = '\0';
+void GamedayComponent::load_boards_() {
+  for (uint8_t i = 0; i < ::espn::kBoards; i++) {
+    BoardData &d = this->boards_.of[i];
+    d.week.series = ::espn::kBoardSeries[i];
+    char pref[24];
+    snprintf(pref, sizeof(pref), "gameday_%s_v1", d.series().key);
+    d.driver_pref = global_preferences->make_preference<::espn::BoardDriver>(fnv1_hash(pref));
+    if (!d.driver_pref.load(&d.driver))
+      d.driver = ::espn::BoardDriver{};
+    d.driver.name[sizeof(d.driver.name) - 1] = '\0';
+  }
 }
 
-void GamedayComponent::set_nascar_driver_(const ::espn::BoardDriver &driver) {
-  BoardData &d = this->nascar_;
+void GamedayComponent::set_board_driver_(BoardData &d, const ::espn::BoardDriver &driver) {
   if (driver.id == d.driver.id && strcmp(driver.name, d.driver.name) == 0)
     return;
   d.driver = driver;
   d.driver_pref.save(&d.driver);
-  ESP_LOGI(TAG, "Following %s", driver.id != 0 ? driver.name : "nobody");
+  ESP_LOGI(TAG, "%s: following %s", d.week.series->title, driver.id != 0 ? driver.name : "nobody");
   this->sync_prefs_();
   this->rebuild_state_(&this->last_fields_);
 }
 
-bool GamedayComponent::nascar_follows_() const {
-  return this->sport_live_() ? (this->live_sports() & ::espn::kLiveNascar) != 0 : this->nascar_.driver.id != 0;
+bool GamedayComponent::board_follows_(const BoardData &d) const {
+  return this->sport_live_() ? (this->live_sports() & d.series().chip) != 0 : d.driver.id != 0;
 }
 
-bool GamedayComponent::nascar_watch_() { return this->nascar_follows_() && this->sport_board_(); }
+bool GamedayComponent::board_watch_(const BoardData &d) {
+  return this->board_follows_(d) && (d.driver.id != 0 || this->sport_lit_()) && this->sport_look_();
+}
+
+const GamedayComponent::BoardData *GamedayComponent::board_on_() const {
+  for (const BoardData &d : this->boards_.of)
+    if (d.on)
+      return &d;
+  return nullptr;
+}
+
+static_assert(::espn::kBoardRunMs >= 4 * ::espn::kBoardViewMs, "a result needs time for its four screens");
+
+::espn::SportUp GamedayComponent::board_up_next_(::espn::SportUp cur, int64_t tnow) {
+  ::espn::BoardOn on[::espn::kBoards];
+  uint32_t away[::espn::kBoards], run[::espn::kBoards];
+  const uint32_t now = millis();
+  for (uint8_t i = 0; i < ::espn::kBoards; i++) {
+    const BoardData &d = this->boards_.of[i];
+    on[i] = ::espn::board_on_for(d.week, d.clock.shown, tnow, this->board_follows_(d));
+    away[i] = d.clock.drawn_ms == 0 ? UINT32_MAX : now - d.clock.drawn_ms;
+    run[i] = d.clock.run_ms;
+  }
+  const int at = ::espn::board_at(cur);
+  const int next = ::espn::board_turn(on, away, run, ::espn::kBoards, at);
+  if (next < 0)
+    return ::espn::SportUp::NONE;
+  BoardData &d = this->boards_.of[next];
+  if (next != at)
+    d.clock.pick();
+  return d.series().up;
+}
+
+// The boards' next read, when one is due: true once it has started.
+bool GamedayComponent::start_board_job_() {
+  for (BoardData &d : this->boards_.of) {
+    const uint8_t due = d.on || this->board_watch_(d) ? this->f1_due_(d) : 0;
+    if (due != 0) {
+      this->start_f1_job_(d, due);
+      return true;
+    }
+  }
+  return false;
+}
 
 // The points once the race is over, for the page that takes turns with its
 // result, and again now and then: ESPN adds the race to them later.
@@ -91,6 +138,7 @@ void GamedayComponent::apply_board_points_(BoardData &d) {
   const bool fresh = ::espn::f1_fresh(over, d.round_ok_ms, now, *d.week.series);
   ::espn::F1PageIn in;
   ::espn::BoardIn b;
+  b.series = &d.series();
   in.race = &d.race;
   in.weekend = &d.week;
   in.dir = &d.dir;
@@ -122,14 +170,19 @@ void GamedayComponent::apply_board_points_(BoardData &d) {
     strftime(raw, sizeof(raw), timed && next.start - tnow < 6 * 86400 ? "%a %l:%M %p" : "%a %b %e", &lt);
     ::espn::f1_when_text(when, sizeof(when), raw);
     in.next_title = next.name;
-    in.next_what = "NASCAR CUP";
+    in.next_what = d.series().next_what;
     in.next_when = when;
     in.next_in_s = timed ? next.start - tnow : -1;
   } else if (!in.live && (b.points == nullptr || b.points->n == 0) && in.msg_title[0] == '\0') {
     in.msg_title = d.week.series->title;
     in.msg_sub = "No race on the calendar";
   }
-  return ::espn::board_page_draw(f, in, b, d.driver.id, d.ps);
+  if (d.show == nullptr)
+    d.show = new (::espn::psram_alloc(sizeof(::espn::ShowState)))::espn::ShowState();
+  const uint32_t turn_ms = d.clock.tick(now, in.live && d.race.n > 0, over && b.points != nullptr, d.race);
+  const ::espn::F1Screen screen = ::espn::board_page_draw(f, in, b, d.driver.id, d.ps, *d.show, turn_ms);
+  d.moving = screen == ::espn::F1Screen::SCENE;
+  return screen;
 }
 
 }  // namespace gameday
@@ -139,4 +192,4 @@ void GamedayComponent::apply_board_points_(BoardData &d) {
 #pragma GCC pop_options
 #endif
 
-#endif  // LEAGUE_NASCAR()
+#endif  // RACING_BOARDS()

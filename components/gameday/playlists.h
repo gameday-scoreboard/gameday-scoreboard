@@ -510,7 +510,14 @@ inline bool list_has(uint16_t mask, bool chosen, size_t i) {
 // are leagues.h's kSportKeys). "All ..." beside All favorites, so an owner's
 // own playlist named Football never shares a name with one.
 constexpr const char *kSportRowNames[kSportCount] = {"All football", "All baseball", "All basketball", "All hockey",
-                                                     "All soccer",   "All volleyball", "All golf"};
+                                                     "All soccer",   "All volleyball", "All golf",
+#if SPORT_LACROSSE()
+                                                     "All lacrosse"
+#endif
+};
+// A list that is short ends in nullptr, which the comparisons below would read.
+static_assert(kSportRowNames[kSportCount - 1] != nullptr, "a name per Sport");
+static_assert(kSportCount <= 8, "sport_bit and sport_rows have a bit per Sport in a uint8_t");
 
 // The bit of a favorite's sport (bit s = Sport s), 0 for a league byte this
 // firmware doesn't know and for a leaderboard sport, which has no games to

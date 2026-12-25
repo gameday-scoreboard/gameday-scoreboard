@@ -202,9 +202,13 @@ void GamedayComponent::keep_tick_() {
     // doesn't turn it on in the morning. wake_off clears both flags.
     const bool night = k.night;
     if (k.lit && !this->wake_inputs_().owner_live) {
+      // Nobody turned the panel off: a race, round or bout that came due
+      // during the game still wakes it, at the wake's next look.
       const bool asleep = k.asleep;
+      const uint8_t sport_woke = this->wake_state_.sport_woke;
       this->fire_action_("wake_off");
       this->wake_state_.asleep = asleep;
+      this->wake_state_.sport_woke = sport_woke;
       this->save_wake_state_();
     }
     if (night)

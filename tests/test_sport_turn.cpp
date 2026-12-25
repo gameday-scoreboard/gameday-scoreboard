@@ -12,8 +12,10 @@
 #include <cstring>
 
 #include "golf_page.h"
+#include "live_sports.h"
 #include "message.h"
 #include "picture.h"
+#include "racing_board.h"
 #include "sport_turn.h"
 #include "ufc_moment.h"
 
@@ -59,6 +61,14 @@ static void test_f1() {
   // for the podium (f1_active keeps a finished session up to two hours past
   // its start plus the after time)
   CHECK(f1_on_for(weekend(F1Kind::RACE, F1State::POST, kNow - 6000), kNow, true));
+  // but its result alone doesn't hold off After the game: only a session
+  // running, or about to start
+  CHECK(!f1_holds(weekend(F1Kind::RACE, F1State::POST, kNow - 6000), kNow, true));
+  CHECK(f1_holds(weekend(F1Kind::RACE, F1State::IN, kNow - 6000), kNow, true));
+  CHECK(f1_holds(weekend(F1Kind::RACE, F1State::PRE, kNow + 60), kNow, true));
+  CHECK(!f1_holds(weekend(F1Kind::RACE, F1State::IN, kNow - 6000), kNow, false));
+  CHECK(!f1_holds(weekend(F1Kind::PRACTICE, F1State::IN, kNow - 600), kNow, true));
+  CHECK(!f1_holds(F1Weekend{}, kNow, true));
   // A day later it's over
   CHECK(!f1_on_for(weekend(F1Kind::RACE, F1State::POST, kNow - 86400), kNow, true));
 }
@@ -183,6 +193,148 @@ static void test_want() {
   CHECK(sport_want(SportUp::GOLF, true, true, true) == SportUp::GOLF);
   CHECK(sport_want(SportUp::F1, false, true, true) == SportUp::UFC);
 }
+
+// Two racing series with a race on one day.
+static void test_boards() {
+  constexpr BoardOn NO = BoardOn::NO, OVER = BoardOn::OVER, RACE = BoardOn::RACE;
+  constexpr uint32_t DONE = kBoardRunMs, MID = kBoardRunMs - 1;
+  auto turn = [](BoardOn a, BoardOn b, uint32_t away_a, uint32_t away_b, uint32_t run_a, uint32_t run_b, int cur) {
+    const BoardOn on[2] = {a, b};
+    const uint32_t away[2] = {away_a, away_b}, run[2] = {run_a, run_b};
+    return board_turn(on, away, run, 2, cur);
+  };
+  CHECK(turn(NO, NO, 0, 0, 0, 0, -1) == -1);
+  CHECK(turn(NO, NO, 0, 0, 0, MID, 1) == -1);  // the one up has ended
+  CHECK(turn(NO, RACE, UINT32_MAX, 0, 0, 0, -1) == 1);
+  // A race goes before a result that has been shown, once that one's run is out
+  CHECK(turn(OVER, RACE, UINT32_MAX, 0, 0, 0, -1) == 1);
+  CHECK(turn(RACE, OVER, 5000, 0, DONE, MID, 1) == 1);
+  CHECK(turn(RACE, OVER, 5000, 0, DONE, DONE, 1) == 0);
+  for (BoardOn on : {OVER, RACE}) {
+    // Two alike: the one up keeps the page for its run, then the other
+    CHECK(turn(on, on, 0, UINT32_MAX, 0, 0, 0) == 0);
+    CHECK(turn(on, on, 0, UINT32_MAX, MID, 0, 0) == 0);
+    CHECK(turn(on, on, 0, UINT32_MAX, DONE, 0, 0) == 1);
+    CHECK(turn(on, on, 45000, 0, DONE, DONE, 1) == 0);
+    // After a game's turn: the one it cut short, else the one away longer
+    CHECK(turn(on, on, 60000, 75000, MID, DONE, -1) == 0);
+    CHECK(turn(on, on, 75000, 60000, DONE, 1, -1) == 1);
+    CHECK(turn(on, on, 60000, 15000, DONE, DONE, -1) == 0);
+    CHECK(turn(on, on, 15000, 60000, DONE, DONE, -1) == 1);
+  }
+  CHECK(turn(NO, RACE, 0, 60000, MID, DONE, -1) == 1);          // cut short, but over now
+  CHECK(turn(RACE, NO, 0, UINT32_MAX, 10 * DONE, 0, 0) == 0);  // alone, it stays
+  CHECK(board_turn(nullptr, nullptr, nullptr, 0, -1) == -1);
+
+  // What each has on: a result counts as over once it has had its run
+  F1Weekend w = weekend(F1Kind::RACE, F1State::PRE, kNow + 60);
+  CHECK(board_on_for(w, 0, kNow, false) == NO);
+  CHECK(board_on_for(w, 0, kNow, true) == RACE);
+  w = weekend(F1Kind::RACE, F1State::POST, kNow - 6000);
+  CHECK(board_on_for(w, 0, kNow, true) == RACE);
+  CHECK(board_on_for(w, 2, kNow, true) == RACE);  // the race before was shown
+  CHECK(board_on_for(w, 1, kNow, true) == OVER);
+  CHECK(board_on_for(w, 1, kNow + 86400, true) == NO);
+}
+
+#if RACING_BOARDS()
+// Two races under way from the start, `first` ending `end` in and the other an
+// hour later, a frame at a time as the panel goes: a round is read only with
+// the page up, a minute after the last and `read_ms` in the reading. The
+// scoreboard, read apart from it, has a race over `late` after it is. Then the
+// points are read, with the page up, and the first `miss` reads fail. With
+// game, a live game of the owner's takes turns with them, Switch every sw_s.
+static void test_result_shown(int first, uint32_t end, uint32_t read_ms, uint32_t late, int miss, bool game,
+                              int sw_s) {
+  // The second is whichever series comes next: a build has only as many as are on
+  constexpr SportUp kUp[2] = {SportUp::NASCAR, (SportUp) ((int) SportUp::NASCAR + 1)};
+  constexpr uint32_t kFrame = 100, kHour = 3600000, kRetry = 30000;
+  F1Weekend w[2] = {weekend(F1Kind::RACE, F1State::IN, kNow - 3600), weekend(F1Kind::RACE, F1State::IN, kNow - 3600)};
+  w[0].series = w[1].series = kBoardSeries[0];
+  static F1Race r[2];
+  r[0] = r[1] = {};
+  BoardClock clock[2];
+  SportTurn turn;
+  uint32_t asked[2] = {}, got[2] = {}, raced[2] = {}, result[2] = {}, full[2] = {}, early = 0;
+  RacingId points_race[2] = {};
+  uint32_t points_asked[2] = {}, points_wait[2] = {}, points_drawn[2] = {};
+  int missed[2] = {};
+  int was = -1;
+  for (uint32_t t = kFrame; t < end + 2 * kHour; t += kFrame) {
+    const F1State really[2] = {t >= end + (first == 0 ? 0 : kHour) ? F1State::POST : F1State::IN,
+                               t >= end + (first == 1 ? 0 : kHour) ? F1State::POST : F1State::IN};
+    if (t == end + late)
+      w[first].s[0].state = F1State::POST;
+    if (t == end + kHour + late)
+      w[1 - first].s[0].state = F1State::POST;
+    const auto at = [&turn, &kUp] { return turn.up == kUp[0] ? 0 : turn.up == kUp[1] ? 1 : -1; };
+    if (t % 500 == 0) {
+      BoardOn on[2];
+      uint32_t away[2], run[2];
+      for (int i = 0; i < 2; i++) {
+        on[i] = board_on_for(w[i], clock[i].shown, kNow + t / 1000, true);
+        away[i] = clock[i].drawn_ms == 0 ? UINT32_MAX : t - clock[i].drawn_ms;
+        run[i] = clock[i].run_ms;
+      }
+      const int next = board_turn(on, away, run, 2, at());
+      CHECK(next >= 0);
+      if (next < 0)
+        return;
+      if (next != at())
+        clock[next].pick();
+      sport_step(turn, sport_want(turn.up, false, false, false, kUp[next]), game, t, sport_turn_ms(sw_s));
+    }
+    const int up = at();
+    for (int i = 0; i < 2; i++)
+      if (asked[i] != 0 && t - asked[i] == read_ms) {
+        got[i] = t;
+        r[i].comp = 1;
+        r[i].state = really[i];
+      }
+    for (int i = 0; i < 2; i++)
+      if (points_asked[i] != 0 && t - points_asked[i] == read_ms) {
+        points_asked[i] = 0;
+        if (missed[i] < miss) {
+          missed[i]++;
+          points_wait[i] = t + kRetry;
+        } else {
+          points_race[i] = board_last_over(w[i]);
+        }
+      }
+    if (up >= 0) {
+      // Up again: at once, unless it was up a moment ago
+      if (asked[up] == 0 || t - asked[up] >= 60000 || (up != was && t - got[up] >= 120000))
+        asked[up] = t;
+      const bool over = f1_over(w[up], 0, r[up], got[up]);
+      if (over && board_points_old(w[up], points_race[up]) && points_asked[up] == 0 && t >= points_wait[up])
+        points_asked[up] = t;
+      const bool live = got[up] != 0, points = board_points_shown(w[up], points_race[up], live, over);
+      const bool before = clock[up].shown == 0;
+      const uint32_t turn_ms = clock[up].tick(t, live, over && points, r[up]);
+      if (board_view(live, r[up].state, points, true, turn_ms) == BoardView::POINTS)
+        points_drawn[up] += kFrame;
+      // A turn cut short by a game goes on to the next once half of it was seen
+      if (before && clock[up].shown != 0)
+        CHECK(points_drawn[up] >= (game ? kBoardViewMs / 2 : kBoardViewMs));
+      full[up] += over && t < end + kHour ? kFrame : 0;
+      (r[up].state == F1State::POST ? result : raced)[up] += t < end + kHour ? kFrame : 0;
+      if (t < end)
+        early = std::max(early, raced[0] > raced[1] ? raced[0] - raced[1] : raced[1] - raced[0]);
+    }
+    was = up;
+    // The result has gone by, all of it and the points with it, soon after the race
+    if (t == end + late + 10 * 60000)
+      CHECK(full[first] >= kBoardRunMs);
+  }
+  // Until then the two had the page alike, and the result had it once its points were in
+  const uint32_t reading = read_ms + miss * (kRetry + read_ms);
+  CHECK(early <= 2 * kBoardRunMs);
+  CHECK(full[first] >= kBoardRunMs && full[first] <= reading + kBoardRunMs + 1000);
+  CHECK(result[first] <= reading + (late > 0 ? 2 : 1) * kBoardRunMs + 1000);
+  CHECK(result[1 - first] == 0 && raced[1 - first] > raced[first]);
+  CHECK(clock[first].shown == 1 && clock[1 - first].shown == 1);  // and later the other's
+}
+#endif
 
 static void test_step() {
   const uint32_t sw = 60000;  // Switch every: one minute
@@ -554,6 +706,242 @@ static void test_reads() {
   CHECK(ufc_up_clears_fail(false, 0xFFFFF000u, 60000, 40000));
 }
 
+// How long before a sport Game-day wake turns the panel on.
+static void test_wake_near() {
+  // A race in 15 minutes with a lead of 15, not in 16. The same start, as a
+  // team's kickoff is.
+  const F1Weekend soon = weekend(F1Kind::RACE, F1State::PRE, kNow + 15 * 60);
+  CHECK(f1_near(soon, kNow, 15, true));
+  CHECK(!f1_near(soon, kNow - 60, 15, true));
+  CHECK(!f1_near(soon, kNow, 15, false));
+  CHECK(f1_near(weekend(F1Kind::QUALI, F1State::PRE, kNow + 600), kNow, 15, true));
+  CHECK(!f1_near(weekend(F1Kind::PRACTICE, F1State::PRE, kNow + 600), kNow, 15, true));
+  // From its start on it is f1_holds's, a late start too
+  CHECK(!f1_near(weekend(F1Kind::RACE, F1State::PRE, kNow - 60), kNow, 15, true));
+  CHECK(f1_holds(weekend(F1Kind::RACE, F1State::PRE, kNow - 60), kNow, true));
+  CHECK(!f1_near(F1Weekend{}, kNow, 15, true));
+
+  UfcFollow f;
+  memset(&f, 0, sizeof f);
+  f.fighter[0].id = 21;
+  // The bout before theirs is over: theirs is next
+  UfcCard c = ufc_card(UfcState::SCHEDULED, 21);
+  c.bout[0].start = c.bout[1].start = kNow - 3600;
+  CHECK(ufc_near(c, f, kNow, 15));
+  // Still being fought: not yet. Somebody else's bout next: no.
+  c.bout[0].state = UfcState::LIVE;
+  CHECK(!ufc_near(c, f, kNow, 15));
+  c.bout[0].state = UfcState::FINAL;
+  c.bout[1].red.id = 23;
+  CHECK(!ufc_near(c, f, kNow, 15));
+  // The first bout of the night goes by the card's start
+  c = ufc_card(UfcState::SCHEDULED, 21);
+  c.bout[0].state = UfcState::CANCELED;
+  c.bout[1].start = kNow + 15 * 60;
+  CHECK(ufc_near(c, f, kNow, 15));
+  CHECK(!ufc_near(c, f, kNow - 60, 15));
+  // Left on the card unfought, six hours on
+  c.bout[1].start = kNow - 6 * 3600;
+  CHECK(!ufc_near(c, f, kNow, 15));
+  CHECK(!ufc_near(UfcCard{}, f, kNow, 15));
+
+  // On a dark screen only a recent read tells
+  CHECK(sport_read_known(true, true, 1000, 1000 + kSportFreshMs));
+  CHECK(!sport_read_known(true, true, 1000, 1001 + kSportFreshMs));
+  CHECK(!sport_read_known(true, true, 0, 1000));
+  CHECK(sport_read_known(false, true, 0, 1000));
+  CHECK(!sport_read_known(false, false, 1000, 1000));
+}
+
+// One look at the sports, then one at the wake, as sport_tick_ and wake_tick_
+// run them.
+static WakeStep look(uint8_t bit, uint64_t due, bool power_on, WakeState &s, SportEvents &seen) {
+  WakePrefs p = wake_defaults();
+  p.on = 1;
+  WakeInputs in;
+  in.clock_valid = true;
+  in.now = kNow;
+  in.power_on = power_on;
+  in.sport.look = true;
+  sport_note(in.sport, bit, true, true, due != 0, due);
+  wake_next_event(s, seen, in.sport);
+  return wake_step(p, s, in);
+}
+
+// Two that follow each other with no gap: a panel turned off by hand in the
+// first stays off for the rest of it and comes on for the second.
+static void test_back_to_back() {
+  // Both fighters are followed, in bouts 501 and 502
+  UfcFollow f;
+  memset(&f, 0, sizeof f);
+  f.fighter[0].id = 11;
+  f.fighter[1].id = 21;
+  UfcCard c = ufc_card(UfcState::SCHEDULED, 21);
+  c.bout[0].start = c.bout[1].start = kNow - 3600;
+  WakeState s;
+  SportEvents seen;
+  auto ufc = [&](uint32_t held, bool power_on) {
+    return look(kLiveUfc, ufc_due(c, f, held, kNow, 15), power_on, s, seen);
+  };
+  c.bout[0].state = UfcState::SCHEDULED;
+  CHECK(ufc(0, false) == WakeStep::WAKE);
+  for (UfcState st : {UfcState::WALKOUT, UfcState::LIVE, UfcState::BREAK, UfcState::LIVE}) {
+    c.bout[0].state = st;
+    CHECK(ufc_due(c, f, 0, kNow, 15) == 501);
+    CHECK(ufc(0, false) == WakeStep::NONE);
+  }
+  // Its result is still held when the next one is due
+  c.bout[0].state = UfcState::FINAL;
+  CHECK(ufc_due(c, f, 501, kNow, 15) == 502);
+  CHECK(ufc(501, false) == WakeStep::WAKE);
+  for (UfcState st : {UfcState::SCHEDULED, UfcState::WALKOUT, UfcState::LIVE, UfcState::FINAL}) {
+    c.bout[1].state = st;
+    CHECK(ufc(st == UfcState::FINAL ? 502 : 501, false) == WakeStep::NONE);
+  }
+  CHECK(ufc_due(c, f, 0, kNow, 15) == 0);
+
+  // A sprint, and qualifying 90 minutes after it with Turns on at 2 hours
+  F1Weekend w = weekend(F1Kind::SPRINT, F1State::PRE, kNow + 600);
+  w.ns = 2;
+  w.s[1].comp = 2;
+  w.s[1].kind = F1Kind::QUALI;
+  w.s[1].start = kNow + 90 * 60;
+  for (uint8_t bit : {kLiveF1, kLiveNascar, kLiveIndycar}) {
+    if ((kLiveSportsAll & bit) == 0)
+      continue;  // switched off in this build
+    s = WakeState{};
+    seen = SportEvents{};
+    auto race = [&]() { return look(bit, f1_due(w, kNow, 120, true), false, s, seen); };
+    w.s[0].state = F1State::PRE;
+    w.s[0].start = kNow + 600;
+    CHECK(race() == WakeStep::WAKE);
+    w.s[0].state = F1State::IN;
+    w.s[0].start = kNow - 600;
+    CHECK(f1_due(w, kNow, 120, true) == 1 && race() == WakeStep::NONE);
+    w.s[0].state = F1State::POST;
+    CHECK(f1_due(w, kNow, 120, true) == 2 && race() == WakeStep::WAKE);
+    CHECK(race() == WakeStep::NONE);
+  }
+  CHECK(f1_due(w, kNow, 120, false) == 0);
+}
+
+// One sport's facts, on or over, as sport_up.cpp fills them in. shown: the
+// Scoreboard puts it up, by a pick or a Live games chip. picked: a driver,
+// golfer or fighter is followed. False for a sport this table doesn't know.
+static bool sport_facts(uint8_t bit, bool on, bool shown, bool picked, SportsOn &s) {
+  switch (bit) {
+    case kLiveF1:
+    case kLiveNascar:
+    case kLiveIndycar:
+    {
+      const F1Weekend w = weekend(F1Kind::RACE, on ? F1State::IN : F1State::POST, kNow - 6000);
+      sport_note(s, bit, shown, true, f1_holds(w, kNow, shown), f1_holds(w, kNow, picked));
+      return true;
+    }
+    case kLiveGolf: {
+      const GolfBoard b = golf_board(on, picked, 5, GolfGone::NO);
+      sport_note(s, bit, shown, true, picked ? golf_on_for(b) : golf_round_on(b), golf_on_for(b));
+      return true;
+    }
+    case kLiveUfc: {
+      const UfcCard c = ufc_card(on ? UfcState::LIVE : UfcState::FINAL, 21);
+      UfcFollow f;
+      memset(&f, 0, sizeof f);
+      f.fighter[0].id = picked ? 21 : 0;
+      sport_note(s, bit, shown, true, picked ? ufc_on_for(c, f, 0) : ufc_any_on(c, 0), ufc_on_for(c, f, 0));
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
+// The pages After the game puts up. A choice added to After has to say here
+// what it does.
+static bool page_up(uint8_t after, const WakePrefs &p, const WakeState &s, const WakeInputs &in, bool &has_page) {
+  has_page = true;
+  switch ((After) after) {
+    case After::CLOCK:
+      return wake_clock(p, s, in);
+    case After::SMART:
+      return wake_smart(p, s, in);
+    case After::EFFECTS:
+      return wake_effects(p, s, in);
+    case After::FLIGHTS:
+      return wake_flights(p, s, in);
+    case After::WEATHER:
+      return wake_weather(p, s, in);
+    case After::SCOREBOARD:
+    case After::OFF:
+      has_page = false;
+      return false;
+  }
+  CHECK(!"an After the game choice with no row here");
+  return false;
+}
+
+// Every After the game choice, with every sport the Scoreboard puts up, in
+// Favorite teams and Live games: a sport on past the final keeps the panel as
+// it is, and one that starts later takes the page down, or wakes a panel that
+// is off with Game-day wake on.
+static void test_every_sport_and_page() {
+  for (uint8_t bit = 1; bit != 0; bit <<= 1) {
+    if ((kLiveSportsAll & bit) == 0)
+      continue;
+    for (bool live : {false, true}) {
+      // Favorite teams goes by the pick. Live games by the chip, with a pick
+      // (it wakes the panel) or without one (it doesn't).
+      for (bool picked : {true, false}) {
+        if (!live && !picked)
+          continue;
+        for (uint8_t after = 0; after < kAfterCount; after++) {
+          SportsOn on, over;
+          on.look = over.look = true;
+          CHECK(sport_facts(bit, true, true, picked, on));
+          CHECK(sport_facts(bit, false, true, picked, over));
+          CHECK(on.on == bit && over.on == 0 && over.due == 0 && over.read == bit);
+          CHECK(on.due == (picked ? bit : 0));
+
+          for (bool wake : {false, true}) {
+            WakePrefs p = wake_defaults();
+            p.on = wake;
+            p.after = after;
+            WakeState s;
+            WakeInputs in;
+            in.clock_valid = in.has_team = true;
+            in.now = kNow;
+            in.linger_s = 1800;
+            in.owner_live = true;
+            in.sport = on;
+            wake_step(p, s, in);
+            // The final, and an hour later with the sport still on
+            in.owner_live = false;
+            bool slept = false, has_page = false;
+            for (int m = 0; m < 60; m++, in.now += 60)
+              slept = slept || wake_step(p, s, in) == WakeStep::SLEEP;
+            CHECK(!slept);
+            CHECK(!page_up(after, p, s, in, has_page));
+            // Over: the page comes up, or the panel goes off
+            in.sport = over;
+            for (int m = 0; m < 6; m++, in.now += 60)
+              slept = slept || wake_step(p, s, in) == WakeStep::SLEEP;
+            CHECK(slept == (after == (uint8_t) After::OFF));
+            CHECK(page_up(after, p, s, in, has_page) == has_page);
+            // Another one starts later
+            in.power_on = !slept;
+            in.sport = on;
+            if (slept && !wake)
+              in.sport = SportsOn{};  // dark with Game-day wake off, nothing is looked for
+            const WakeStep step = wake_step(p, s, in);
+            CHECK(step == (slept && wake && picked ? WakeStep::WAKE : WakeStep::NONE));
+            CHECK(slept || !page_up(after, p, s, in, has_page));
+          }
+        }
+      }
+    }
+  }
+}
+
 static void test_card_turns() {
   // The Scoreboard's own page up: every card has its turns
   CHECK(card_turns(Showing::BOARD, SportUp::NONE, false) == CardTurns::ALL);
@@ -691,6 +1079,9 @@ static void test_cards_wait() {
 }
 
 int main() {
+  test_wake_near();
+  test_back_to_back();
+  test_every_sport_and_page();
   test_turn_length();
   test_f1();
   test_golf();
@@ -698,6 +1089,18 @@ int main() {
   test_live_chips();
   test_by_chips();
   test_want();
+  test_boards();
+#if RACING_BOARDS()
+  for (int first : {0, 1})
+    for (uint32_t end = 1200000; end < 1320000; end += 7100)
+      for (uint32_t read_ms : {100u, 4000u, 12000u})
+        for (uint32_t late : {0u, 30000u, 50000u}) {
+          for (int miss : {0, 1})
+            test_result_shown(first, end, read_ms, late, miss, false, 60);
+          for (int sw_s : {10, 30, 45, 60, 120})
+            test_result_shown(first, end, read_ms, late, 1, true, sw_s);
+        }
+#endif
   test_step();
   test_win_keeps_board();
   test_film_ends_turn();

@@ -305,7 +305,8 @@ class GamedaySelect : public select::Select, public Component {
 //                                    beta=0/1 (follow the beta channel; release builds only)
 //                                    lists=Name=nfl:6,nba:6;Name2=... (every playlist, playlists.h)
 //                                    list=0-16 (the playlist Favorite teams plays, 0 = every favorite)
-//                                    sport=football|baseball|basketball|hockey|soccer|volleyball|none (a sport row)
+//                                    sport=football|baseball|basketball|hockey|soccer|volleyball|lacrosse|none
+//                                    (a sport row; lacrosse in a build with its leagues)
 //                                    a playlist's teams may carry its options as @ tokens (playlists.h ListOpt)
 //                                    fxlists=Name=Matrix|Party|128|128|15,...,@shuffle;Name2=... (every
 //                                    effect playlist, fx_playlists.h) fxlist=0-4 (play one, 0 stops)
@@ -800,8 +801,13 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   }
   // The F1 page is up on a lit screen, picked or put up by the Scoreboard
   // (pages/f1.yaml draws it only then).
-#if LEAGUE_NASCAR()
-  bool f1_up() const { return this->f1_data_.on || this->nascar_.on; }
+#if RACING_BOARDS()
+  bool f1_up() const { return this->f1_data_.on || this->board_on_() != nullptr; }
+  // How long until the page's next frame: a racing board's scene moves, the rest holds still or glides
+  uint32_t f1_frame_ms() const {
+    const BoardData *d = this->board_on_();
+    return d != nullptr && d->moving ? ::espn::kBoardFrameMs : 200;
+  }
 #else
   bool f1_up() const { return this->f1_data_.on; }
 #endif
@@ -859,10 +865,18 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // display width_px wide (line_score.h); font 0 the rest of the time. Read by
   // gd_update in firmware/pages/gameday-live.yaml.
   ::espn::LineScoreText line_score(int width_px) const { return ::espn::line_score_text(this->game_, width_px); }
+  // Lacrosse's goals by quarter on a single panel, drawn on the field strip's
+  // canvas (lacrosse_board.cpp). For gd_update in firmware/pages/gameday-live.yaml.
+#if SPORT_LACROSSE()
+  void lacrosse_grid(lv_obj_t *canvas);
+#else
+  void lacrosse_grid(lv_obj_t *) {}
+#endif
   // The board game's field strip for a strip width_px wide (game_viz.h),
   // valid only while football is on. Read by gd_update in
   // firmware/pages/gameday-live.yaml.
   ::espn::FieldStrip field_strip(int width_px) const { return ::espn::field_strip(this->game_, width_px); }
+  bool timeouts_known() const { return ::espn::timeouts_known(this->game_); }
   void set_msg_roll_ms(uint32_t ms) { this->msg_roll_ms_ = ms; }
   // The Top 25 card's page (gd_top25_card in firmware/pages/gameday-live.yaml):
   // its header, "" while the card is down, and up to two columns of rows.
@@ -1973,10 +1987,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   std::atomic<uint64_t> f1_bytes_{0};
   // Each works on one series' data; which one is its weekend's `series`.
   void f1_tick_(F1Data &d, ::espn::SportUp page);  // from loop(): whether the page is up, and Director
-#if LEAGUE_NASCAR()
-  // NASCAR on the same page as a board (racing_board.h, racing_board.cpp):
-  // its race is an F1Data like F1's, with what the board adds.
+#if RACING_BOARDS()
+  // NASCAR and IndyCar on the same page as a board (racing_board.h,
+  // racing_board.cpp): a race is an F1Data like F1's, with what the board adds.
   struct BoardData : F1Data {
+    const ::espn::BoardSeries &series() const { return *static_cast<const ::espn::BoardSeries *>(this->week.series); }
     ::espn::BoardDriver driver;  // followed, saved
     ESPPreferenceObject driver_pref;
     uint32_t since_ms{0};  // board_since
@@ -1986,18 +2001,27 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t points_ms{0};   // millis() of the last points read's start, 0 = none
     uint32_t points_for{0};  // and the driver followed then
     Fail points_fail;
+    ::espn::ShowState *show{nullptr};  // the scenes' own (racing_show.h), made the first time the page is up
+    ::espn::BoardClock clock;          // and how long the page's turns have run
+    bool moving{false};                // that frame was a scene's
   };
   static_assert(sizeof(::espn::BoardDriver) == 28,
                 "BoardDriver is saved: a new size needs a new preference key or a migration, not a new number");
-  BoardData &nascar_{psram_object<BoardData>()};
-  void load_nascar_();
-  void set_nascar_driver_(const ::espn::BoardDriver &d);
-  bool nascar_follows_() const;  // NASCAR is followed in this mode
-  bool nascar_watch_();          // and its races are read with the page down
+  struct Boards {
+    BoardData of[::espn::kBoards];  // in kBoardSeries' order
+  };
+  Boards &boards_{psram_object<Boards>()};
+  void load_boards_();
+  void set_board_driver_(BoardData &d, const ::espn::BoardDriver &driver);
+  bool board_follows_(const BoardData &d) const;  // the series is followed in this mode
+  bool board_watch_(const BoardData &d);          // and its races are read with the page down
+  const BoardData *board_on_() const;             // the one on the page, nullptr for none
+  ::espn::SportUp board_up_next_(::espn::SportUp cur, int64_t tnow);  // board_turn's pick
   bool board_points_due_(const BoardData &d, int s) const;
   void apply_board_points_(BoardData &d);
   ::espn::F1Screen board_draw_(BoardData &d, ::espn::F1Frame &f);
-  void nascar_state_(JsonDocument &doc) const;
+  void board_state_(const BoardData &d, JsonDocument &doc) const;
+  bool start_board_job_();
 #endif
   uint8_t f1_due_(const F1Data &d);  // the Job's need_f1 for a read due now, 0 for none
   void start_f1_job_(F1Data &d, uint8_t kind);
@@ -2119,6 +2143,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     bool (*board_shown)(){nullptr};
     ::espn::PrefsLiveSports live{};  // the chips in Live games, saved
     ESPPreferenceObject live_pref;
+    ::espn::SportsOn on;  // for After the game and Game-day wake (wake.h). Main loop only.
+    ::espn::SportEvents seen;  // what the wake last saw due there. Main loop only.
     // Two or four games on the board's turn (games_page.cpp). Main loop only.
     struct Games {
       ::espn::GamesFeed feed;
@@ -2133,12 +2159,14 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   SportPick &sport_{psram_object<SportPick>()};
   void sport_tick_();          // from loop()
   void load_sport_();
+  bool sport_lit_();           // the panel's screen is lit
+  bool sport_look_();          // a sport is looked for: sport_board_, a page After the game put up, or dark with Wake on
   bool sport_board_();         // the Scoreboard is up on a lit screen and can put a sport up (guard_brightness isn't const)
   bool sport_up_(::espn::SportUp s) const;  // the Scoreboard has this one up now
   bool f1_watch_();      // a driver followed: the weekend is read with the page down
   bool ufc_watch_();     // a fighter followed: the card is read with the page down
   uint8_t golf_fav_slots_() const;  // the tours of the golfers followed
-  uint8_t golf_watch_slots_() const;  // the tours read to find a round on (sport_up.cpp)
+  uint8_t golf_watch_slots_();  // the tours read to find a round on (sport_up.cpp)
   bool sport_live_() const;    // Live games: the chips decide, not the followed driver, golfers and fighters
   bool sport_busy_(uint32_t now) const;  // the page up is playing something a switch waits for
   bool f1_follows_() const;    // F1 is followed in this mode
@@ -2778,7 +2806,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
     uint32_t f1_ms{0};                 // how long the round's reads took
     uint8_t f1_conns{0};               // connections the round opened (1 when every read rode the first)
     uint32_t f1_cut{0};                // the driver whose statistics reply was cut off, 0 = none
-#if LEAGUE_NASCAR()
+#if RACING_BOARDS()
     uint32_t board_follow{0};  // the followed driver, read past the points' first twelve
     ::espn::BoardPoints board_points;
     bool board_points_ok{false};
@@ -3269,6 +3297,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t update_auto_ms_{0};          // millis() of the last one, 0 = none yet this boot
   bool update_auto_no_clock_{false};    // the first one ran before the clock was set
   void update_schedule_tick_();
+  // Every look for an update goes through here: it forgets how the last one went.
+  void look_for_update_();
 #endif
   void auto_update_tick_();
   bool followed_game_live_() const;

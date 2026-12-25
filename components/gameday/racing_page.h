@@ -72,7 +72,7 @@ struct F1Frame {
 // A bigger screen than one or two modules: two rows of two, or four in a row.
 inline bool f1_big(const F1Frame &f) { return f.w >= 256 || f.h >= 128; }
 
-inline uint16_t f1_565(uint32_t rgb) {
+constexpr uint16_t f1_565(uint32_t rgb) {
   return (uint16_t) (((rgb >> 8) & 0xF800) | ((rgb >> 5) & 0x07E0) | ((rgb >> 3) & 0x001F));
 }
 

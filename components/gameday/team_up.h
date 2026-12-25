@@ -137,7 +137,7 @@ struct GameClaim {
     return c;
   }
   bool same_game(const GameClaim &o) const {
-    return this->on() && o.on() && this->league == o.league && this->event == o.event;
+    return this->on() && o.on() && same_clubs(this->league, o.league) && this->event == o.event;
   }
   bool operator==(const GameClaim &o) const {
     return this->rank == o.rank && this->league == o.league && this->event == o.event && this->since == o.since &&
@@ -184,8 +184,8 @@ struct TeamScore {
   // in one panel's read and not in the other's.
   bool same_score(const TeamScore &o) const {
     const int apart = this->us > o.us ? this->us - o.us : o.us - this->us;
-    return this->kind == o.kind && this->league == o.league && this->event == o.event && this->team == o.team &&
-           this->them == o.them && apart <= (this->kind == CelebKind::TOUCHDOWN ? 2 : 0);
+    return this->kind == o.kind && same_clubs(this->league, o.league) && this->event == o.event &&
+           this->team == o.team && this->them == o.them && apart <= (this->kind == CelebKind::TOUCHDOWN ? 2 : 0);
   }
 };
 

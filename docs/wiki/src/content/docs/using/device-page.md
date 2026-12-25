@@ -238,7 +238,7 @@ For two or more panels on the same Wi-Fi, off to start. **Together, they** picks
 
 ### Before a game
 
-**Turn on for the game** is off to start. It turns a panel you switched off back on before a game of your team or a favorite. **Turns on** sets how early, 5 minutes to 2 hours before (15 to start). See [Turn on for the game](/using/brightness-and-clock/#turn-on-for-the-game).
+**Turn on for the game** is off to start. It turns a panel you switched off back on before a game of your team or a favorite, and for a race, a golf round or a bout you follow. **Turns on** sets how early, 5 minutes to 2 hours before (15 to start). See [Turn on for the game](/using/brightness-and-clock/#turn-on-for-the-game).
 
 ### During a game
 
@@ -388,6 +388,10 @@ The settings for the screens you pick under **Showing** on Home. Each change sho
 #### Is everything working?
 
 What the panel can reach right now, one line each: **Wi-Fi**, **Internet**, **Scores from ESPN** and, once you've set a town, **Weather**. Each says **OK** or **Problem** and a few words on what to do, so you can tell a router problem from ESPN being down. **Not read yet** means the panel has just started and nothing has come back so far. When the page can't reach the panel at all, there's one line, **The panel**, instead.
+
+When the panel couldn't verify the server its scores, logos or forecast come from, a notice on the page says which. They still show. See [The device page says it couldn't verify a server](/help/troubleshooting/#the-device-page-says-it-couldnt-verify-a-server).
+
+While a new release waits, **Diagnostics** also shows **Update ready on the ticker**: when the ticker last started saying so. See [Update ready on the ticker](/using/updates/#update-ready-on-the-ticker).
 
 #### Report a problem
 

@@ -1,112 +1,29 @@
 // The board for a racing series whose feed has the order alone
 // (racing_board.h), on NASCAR documents recorded in October to December 2026
 // (fixtures/nascar/README.md), the Talladega race replayed from them.
-#include <algorithm>
-#include <cstdio>
-#include <cstring>
-#include <fstream>
-#include <map>
-#include <sstream>
-#include <string>
-#include <vector>
-
+#include "race_board_test.h"
 #include "health.h"
-#include "league_switches.h"
-#include "miniz.h"
-#include "racing_board.h"
 #include "set_request.h"
 #include "settings_doc.h"
 #include "sport_turn.h"
 
 #if LEAGUE_NASCAR()
 
-using namespace espn;
-
-static int failures = 0;
-static int checks = 0;
-
-#define CHECK(cond)                                          \
-  do {                                                       \
-    checks++;                                                \
-    if (!(cond)) {                                           \
-      failures++;                                            \
-      printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
-    }                                                        \
-  } while (0)
-
-#define CHECK_EQ(a, b)                                                          \
-  do {                                                                          \
-    checks++;                                                                   \
-    auto va = (a);                                                              \
-    auto vb = (b);                                                              \
-    if (!(va == vb)) {                                                          \
-      failures++;                                                               \
-      std::ostringstream os;                                                    \
-      os << va << " != " << vb;                                                 \
-      printf("FAIL %s:%d: %s: %s\n", __FILE__, __LINE__, #a, os.str().c_str()); \
-    }                                                                           \
-  } while (0)
-
-#define CHECK_STR(a, b) CHECK_EQ(std::string(a), std::string(b))
-
-static std::string slurp(const char *path) {
-  std::ifstream f(path, std::ios::binary);
-  std::stringstream ss;
-  ss << f.rdbuf();
-  return ss.str();
-}
-
-struct StrSource : ByteSource {
-  explicit StrSource(const std::string &s) : s(s) {}
-  size_t next_block(char *dst, size_t n) override {
-    const size_t k = std::min(n, s.size() - i);
-    memcpy(dst, s.data() + i, k);
-    i += k;
-    return k;
-  }
-  const std::string &s;
-  size_t i{0};
-};
-
-static int64_t utc(const char *iso) { return espn::detail::f1_time(iso); }
-
-static F1Weekend races(const std::string &doc, int64_t now) {
-  StrSource s(doc);
-  F1Weekend w;
-  CHECK(parse_board_races_from(s, now, w, kNascarSeries));
-  return w;
-}
-
-static F1Order order(const std::string &doc) {
-  StrSource s(doc);
-  F1Order o;
-  CHECK(parse_f1_order_from(s, o));
-  board_drop_unplaced(o);
-  return o;
-}
-
-static const char *name_of(const F1Weekend &w, uint32_t id) {
-  for (uint8_t i = 0; i < w.nn; i++)
-    if (w.names[i].id == id)
-      return w.names[i].code;
-  return "";
-}
+static F1Weekend races(const std::string &doc, int64_t now) { return races(doc, now, kNascarSeries); }
 
 static void test_urls() {
   char u[160];
   board_races_url(u, sizeof(u), kNascarSeries, utc("2026-12-23T18:00Z"));
   CHECK_STR(u, "https://site.api.espn.com/apis/site/v2/sports/racing/nascar-premier/scoreboard"
-               "?dates=20261221-20270412&limit=3");
+               "?dates=20261219-20270412&limit=4");
   // A night race is still in it hours after midnight UTC
   board_races_url(u, sizeof(u), kNascarSeries, utc("2027-02-19T04:30Z"));
-  CHECK(strstr(u, "dates=20270217-") != nullptr);
-  // So is one that rain stopped, the evening after: ESPN has it under the
-  // day it was due in New York, Sunday the 21st, or Saturday the 13th for a
-  // start on Saturday night
-  board_races_url(u, sizeof(u), kNascarSeries, utc("2027-02-22T23:30Z"));
-  CHECK(strstr(u, "dates=20270220-") != nullptr);
-  board_races_url(u, sizeof(u), kNascarSeries, utc("2027-02-15T23:30Z"));
-  CHECK(strstr(u, "dates=20270213-") != nullptr);
+  CHECK(strstr(u, "dates=20270215-") != nullptr);
+  // So is one that rain stopped, days later: ESPN has it under the day it was
+  // due in New York, as Texas 2020, begun on Sunday, October 25 and ended on
+  // the Wednesday night
+  board_races_url(u, sizeof(u), kNascarSeries, utc("2020-10-29T01:00Z"));
+  CHECK(strstr(u, "dates=20201025-") != nullptr);
   board_points_url(u, sizeof(u), kNascarSeries);
   CHECK_STR(u, "https://site.api.espn.com/apis/v2/sports/racing/nascar-premier/standings");
   f1_url(u, sizeof(u), 1, 202702210001ULL, 202702210001ULL, 0, kNascarSeries);
@@ -181,10 +98,11 @@ static void test_names() {
       {"NASCAR Cup Series at World Wide Technology Raceway", "WWT RACEWAY"},
       {"NASCAR Cup Series All Star Race", "ALL STAR RACE"},
       {"Wheatley Vodka Clash", "CLASH"},
+      {"Cook Out Clash at Bowman Gray", "BOWMAN GRAY"},
       {"Duel #1", "DUEL 1"},
       {"", ""}};
   for (const auto &x : say) {
-    board_race_name(n, sizeof(n), x.first.c_str());
+    board_race_name(n, sizeof(n), x.first.c_str(), kNascarSeries);
     CHECK_STR(n, x.second);
   }
 }
@@ -265,8 +183,9 @@ static void test_races() {
   }
 
   // The Daytona 500 rained out before its start. The page goes down four hours
-  // after it, and the scoreboard is still read every ten minutes for two days,
-  // so Monday's start isn't missed; then only for the race a week off.
+  // after it, and the scoreboard is still read every ten minutes for four days,
+  // so a start on Monday or Wednesday isn't missed; then only for the race a
+  // week off.
   const int64_t start = w.s[0].start;
   F1Weekend wet = races(doc, day);
   for (int64_t t = start + 5 * 3600; t < start + kBoardRaceS; t += 3600) {
@@ -315,6 +234,32 @@ static void test_races() {
   grid.state = F1State::POST;
   CHECK(!board_put_off(wet.s[0], grid));
 
+  // One that began on Sunday and ends on Wednesday is on until then, and its
+  // result an hour more
+  was = now = races(doc, day);
+  was.s[0].state = F1State::IN;
+  now.s[0].state = F1State::POST;
+  const int64_t wed = start + 78 * 3600;
+  CHECK_EQ(f1_active(was, wed), 0);
+  board_keep_ended(was, now, wed, 60000);
+  CHECK_EQ(f1_active(now, wed + kF1AfterS - 60), 0);
+  CHECK_EQ(f1_active(now, wed + kF1AfterS), -1);
+
+  // A list with no race while one is on, near, late or just over is a bad
+  // read; with the next one weeks off, or nothing read yet, it is the answer
+  const F1Weekend none = races("{\"events\":[]}", day);
+  F1Weekend held = races(doc, day);
+  for (int64_t t : {start - 20 * 3600, start, start + 30 * 3600})
+    CHECK(board_lost_races(held, none, t));
+  CHECK(!board_lost_races(held, races(doc, day), start));
+  CHECK(!board_lost_races(held, none, start - 9 * 86400));
+  CHECK(!board_lost_races(F1Weekend{}, none, start));
+  held.s[0].state = F1State::IN;
+  CHECK(board_lost_races(held, none, wed));
+  held.s[0].state = F1State::POST;
+  CHECK(board_lost_races(held, none, start + 4 * 3600));
+  CHECK(!board_lost_races(held, none, start + 6 * 3600));
+
   // Not a scoreboard, and one with no race
   for (const char *bad : {"", "{}", "[]", "{\"events\":5}", "{\"events\":[{\"id\":\"1\""}) {
     const std::string b = bad;
@@ -326,6 +271,35 @@ static void test_races() {
   CHECK(w.valid && w.ns == 0 && w.nn == 0 && w.series == &kNascarSeries);
   w = races("{\"events\":[{\"name\":\"X\"},{\"name\":\"Y\",\"competitions\":[{\"id\":\"7\"}]}]}", day);
   CHECK_EQ((int) w.ns, 0);
+}
+
+// A race stopped at lap 100, over in its own status before the scoreboard has
+// it so: no winner until ESPN calls it final.
+static void test_stopped() {
+  auto status = [](const char *doc) {
+    const std::string d = doc;
+    StrSource s(d);
+    F1Status st;
+    CHECK(parse_f1_status_from(s, st));
+    board_stopped(st);
+    return st;
+  };
+  auto lap = [&](const F1Status &st) {
+    F1Race r;
+    f1_begin(r, 202602150001ULL, F1Kind::RACE);
+    f1_apply_round(r, st, order(slurp("fixtures/nascar/order_daytona_2026.json")), nullptr, 1000, 0);
+    F1PageIn in;
+    in.race = &r;
+    char text[12], age[16];
+    espn::detail::board_lap_text(text, age, in, BoardIn{});
+    return std::string(text);
+  };
+  CHECK_STR(lap(status(R"({"period":100,"type":{"state":"post","name":"STATUS_SUSPENDED"}})")).c_str(), "LAP 100");
+  CHECK_STR(lap(status(R"({"period":100,"type":{"state":"post","name":"STATUS_FINAL"}})")).c_str(), "FINISH");
+  CHECK_STR(lap(status(R"({"period":100,"type":{"state":"post"}})")).c_str(), "FINISH");
+  CHECK_STR(lap(status(R"({"period":100,"type":{"state":"in","name":"STATUS_IN_PROGRESS"}})")).c_str(), "LAP 100");
+  // One put off before its start stays over, so its grid isn't drawn as a race
+  CHECK(status(R"({"period":0,"type":{"state":"post","name":"STATUS_POSTPONED"}})").state == F1State::POST);
 }
 
 static void test_order() {
@@ -449,14 +423,14 @@ static void test_follow() {
 
   char keys[kLiveSportsText];
   live_sports_keys(kLiveSportsAll, keys);
-  CHECK_STR(keys, "f1,golf,ufc,nascar");
+  CHECK_STR(keys, LEAGUE_INDYCAR() ? "f1,golf,ufc,nascar,indycar" : "f1,golf,ufc,nascar");
   CHECK_EQ((int) live_sports_from_keys("nascar, f1"), kLiveNascar | kLiveF1);
 
   // NASCAR after a bout and F1, before a golf round; it is drawn on F1's page
-  CHECK(sport_want(SportUp::NONE, false, true, false, true) == SportUp::NASCAR);
-  CHECK(sport_want(SportUp::NONE, true, true, false, true) == SportUp::F1);
-  CHECK(sport_want(SportUp::NASCAR, true, true, true, true) == SportUp::NASCAR);
-  CHECK(sport_want(SportUp::NASCAR, true, false, false, false) == SportUp::F1);
+  CHECK(sport_want(SportUp::NONE, false, true, false, SportUp::NASCAR) == SportUp::NASCAR);
+  CHECK(sport_want(SportUp::NONE, true, true, false, SportUp::NASCAR) == SportUp::F1);
+  CHECK(sport_want(SportUp::NASCAR, true, true, true, SportUp::NASCAR) == SportUp::NASCAR);
+  CHECK(sport_want(SportUp::NASCAR, true, false, false) == SportUp::F1);
   CHECK_EQ((int) sport_page_of(SportUp::NASCAR), 1);
   CHECK_EQ((int) sport_page_of(SportUp::GAMES), 4);
   const F1Weekend w = races(slurp("fixtures/nascar/races_daytona_day.json"), utc("2027-02-21T19:00Z"));
@@ -538,263 +512,72 @@ static void test_age() {
 
   // What takes turns
   for (uint32_t ms = 0; ms < 200000; ms += 500) {
-    CHECK(board_view(true, false, true, true, ms) == BoardView::ORDER);
-    CHECK(board_view(true, true, false, false, ms) == BoardView::ORDER);
-    CHECK(board_view(false, false, false, true, ms) == BoardView::NEXT);
-    CHECK(board_view(false, false, true, false, ms) == BoardView::POINTS);
+    CHECK(board_view(true, F1State::IN, true, true, ms) == BoardView::SCENE);
+    CHECK(board_view(false, F1State::PRE, false, true, ms) == BoardView::NEXT);
+    CHECK(board_view(false, F1State::PRE, true, false, ms) == BoardView::POINTS);
+    CHECK(board_view(false, F1State::PRE, false, false, ms) == BoardView::NEXT);
+    CHECK(board_view(true, F1State::PRE, true, true, ms) ==
+          (ms % 25000 < 15000 ? BoardView::SCENE : BoardView::ORDER));
+    CHECK(board_view(true, F1State::POST, false, false, ms) ==
+          (ms / 10000 % 2 == 0 ? BoardView::SCENE : BoardView::ORDER));
   }
-  int n[3] = {};
+  int n[4] = {};
   for (uint32_t ms = 0; ms < 40000; ms += 1000)
-    n[(int) board_view(true, true, true, true, ms)]++;
-  CHECK(n[0] == 20 && n[1] == 10 && n[2] == 10);
+    n[(int) board_view(true, F1State::POST, true, true, ms)]++;
+  CHECK(n[0] == 10 && n[1] == 10 && n[2] == 10 && n[3] == 10);
+  uint32_t into = 0;
+  CHECK(show_scene(0, into) == ShowScene::FIELD && into == 0);
+  CHECK(show_scene(15000, into) == ShowScene::SPEEDWAY && into == 0);
+  CHECK(show_scene(44999, into) == ShowScene::CAR && into == 14999);
+  CHECK(show_scene(45000, into) == ShowScene::FIELD);
 }
 
-struct Size {
-  int w, h, rows;
-};
-static const Size kSizes[] = {{64, 64, 6}, {128, 64, 6}, {192, 64, 12}, {256, 64, 12}, {128, 128, 12}};
-
-// Every label inside the screen, none over another, none left off for want of
-// a label.
-static void check_frame(const F1Frame &f, const char *what) {
-  CHECK(f.nt < kF1Texts);
-  for (uint8_t i = 0; i < f.nt; i++) {
-    const F1Text &a = f.t[i];
-    // A letter's last column is blank
-    const int ar = a.x + f1_text_w(a.s, a.font) - 1, ab = a.y + f1_cell_h(a.font);
-    if (a.x < 0 || a.y < 0 || ar > f.w || ab > f.h) {
-      failures++;
-      printf("FAIL %s %dx%d: \"%s\" at %d,%d runs off\n", what, f.w, f.h, a.s, a.x, a.y);
-    }
-    for (uint8_t k = 0; k < i; k++) {
-      const F1Text &b = f.t[k];
-      const int br = b.x + f1_text_w(b.s, b.font) - 1, bb = b.y + f1_cell_h(b.font);
-      if (a.x < br && b.x < ar && a.y < bb && b.y < ab) {
-        failures++;
-        printf("FAIL %s %dx%d: \"%s\" over \"%s\"\n", what, f.w, f.h, a.s, b.s);
-      }
-    }
-    checks++;
-  }
-}
-
-static bool shows(const F1Frame &f, const char *s) {
-  for (uint8_t i = 0; i < f.nt; i++)
-    if (!strcmp(f.t[i].s, s))
-      return true;
-  return false;
-}
-static uint32_t ink_of(const F1Frame &f, const char *s) {
-  for (uint8_t i = 0; i < f.nt; i++)
-    if (!strcmp(f.t[i].s, s))
-      return f.t[i].rgb;
-  return 0;
-}
-
-// The whole Talladega race as a panel reads it: the races every minute, a
-// round a minute, the board drawn at every size.
-static void test_replay() {
-  struct Rec {
-    double t;
-    std::string k, d;
+// A car not in the list wears its maker's colors, and "05" isn't the 5.
+static void test_paint() {
+  auto body = [](const char *num, RaceMake make) {
+    return car_paint(kNascarSeries.paint, kNascarSeries.paints, num, make).body;
   };
-  std::vector<Rec> tape;
-  {
-    const std::string z = slurp("fixtures/nascar/talladega_race_tape.jsonl.z");
-    size_t n = 0;
-    void *p = tinfl_decompress_mem_to_heap(z.data(), z.size(), &n, TINFL_FLAG_PARSE_ZLIB_HEADER);
-    CHECK(p != nullptr);
-    std::istringstream lines(std::string((const char *) p, n));
-    free(p);
-    for (std::string line; std::getline(lines, line);) {
-      JsonDocument doc;
-      CHECK(!deserializeJson(doc, line));
-      Rec x;
-      x.t = doc["t"];
-      x.k = doc["k"] | "";
-      serializeJson(doc["d"], x.d);
-      tape.push_back(x);
-    }
-  }
-  CHECK_EQ(tape.size(), (size_t) 52);
-  const int64_t t0 = utc("2026-10-25T10:01Z") + 18;
-  const uint32_t kBoot = 5000;
-  F1Weekend w;
-  F1Race r;
-  F1PageState ps;
-  BoardPoints pts;
-  {
-    const std::string doc = slurp("fixtures/nascar/points_2026.json");
-    StrSource s(doc);
-    CHECK(parse_board_points_from(s, 4351, pts));
-  }
-  uint32_t ok_ms = 0, since = 0;
-  uint16_t top_lap = 0;
-  double moved_at = -1;  // when the recorder last saw the order or the lap move
-  int laps = 0, aged = 0, finished = 0, frames = 0;
-  std::string last_lap;
-  static uint16_t px[256 * 128];
-  // From five minutes before the green flag until the page lets go
-  for (double t = 28400; t < 43200 + 3900; t += 60) {
-    const int64_t now = t0 + (int64_t) t;
-    const uint32_t ms = kBoot + (uint32_t) ((t - 28400) * 1000);
-    std::map<std::string, const Rec *> doc;
-    for (const Rec &x : tape)
-      if (x.t <= t)
-        doc[x.k] = &x;
-    for (const Rec &x : tape)
-      if (x.t <= t && x.k == "status")
-        moved_at = x.t;
-    F1Weekend next = races(doc["races"]->d, now);
-    board_keep_ended(w, next, now, 60000);
-    w = next;
-    const int s = f1_active(w, now);
-    if (s < 0 || doc["order"] == nullptr)
-      continue;
-    f1_begin(r, w.s[s].comp, w.s[s].kind);
-    const uint32_t sum = board_sum(r);
-    const uint8_t had = r.n;
-    StrSource src(doc["status"]->d);
-    F1Status st;
-    CHECK(parse_f1_status_from(src, st));
-    f1_apply_round(r, st, order(doc["order"]->d), &w, ms, ok_ms);
-    since = board_since(since, top_lap, had, r.lap, board_sum(r) != sum, ok_ms, ms);
-    ok_ms = ms;
-    CHECK_EQ((int) r.n, 40);
-    char lap[12];
-    snprintf(lap, sizeof(lap), "LAP %u", (unsigned) r.lap);
-    if (r.state == F1State::IN && last_lap != lap) {
-      last_lap = lap;
-      laps++;
-    }
-    const int follow = 4351;  // Stenhouse, who runs all over the field
-    F1PageIn in;
-    in.race = &r;
-    in.weekend = &w;
-    in.live = true;
-    in.next_title = "LAS VEGAS";
-    in.next_what = "NASCAR CUP";
-    in.next_when = "SUN 3:30 PM";
-    for (uint8_t i = 0; i < r.n; i++)
-      if (r.car[i].id == (uint32_t) follow)
-        in.follow = i;
-    BoardIn b;
-    b.race = w.s[s].name;
-    b.points = &pts;
-    b.since_ms = since;
-    for (const Size &z : kSizes)
-      for (uint32_t k = 0; k < 4; k++) {
-        F1Frame f;
-        f.w = z.w;
-        f.h = z.h;
-        f.px = px;
-        in.now_ms = ms + k * 4000;
-        board_page_draw(f, in, b, follow, ps);
-        frames++;
-        check_frame(f, "race");
-        if (r.state == F1State::IN) {
-          CHECK(!shows(f, "FINISH") && !shows(f, "GRID"));
-          CHECK(shows(f, "47"));  // the followed car is always on it
-          // On one module past ninth, a letter short at either end
-          CHECK(ink_of(f, "STENHOUSE") == kF1Yellow || ink_of(f, "STENHOUS") == kF1Yellow ||
-                ink_of(f, "TENHOUSE") == kF1Yellow);
-        }
-        // No age shown is less than the order's own
-        for (uint8_t i = 0; i < f.nt; i++) {
-          const char *ago = strstr(f.t[i].s, " MIN AGO");
-          if (ago == nullptr)
-            continue;
-          const char *d = ago;
-          while (d > f.t[i].s && d[-1] >= '0' && d[-1] <= '9')
-            d--;
-          CHECK(r.state == F1State::IN);
-          CHECK(atoi(d) * 60.0 >= t + k * 4 - moved_at);
-          CHECK(atoi(d) * 60.0 <= t + k * 4 - moved_at + 180);
-          aged++;
-        }
-        finished += shows(f, "FINISH");
-      }
-  }
-  CHECK_EQ(laps, 16);
-  CHECK(aged > 1000 && finished > 100);
-  CHECK_STR(r.car[0].code, "LARSON");
-  printf("replay: %d laps shown, %d frames, %d ages\n", laps, frames, aged);
+  CHECK(body("199", RaceMake::FORD) != body("199", RaceMake::TOYOTA));
+  CHECK(body("05", RaceMake::FORD) == body("199", RaceMake::FORD));
 }
 
-// The rest of the page at every size: the grid, two-digit rows, the points,
-// the next race and the messages.
-static void test_screens() {
-  const F1Weekend w = races(slurp("fixtures/nascar/races_daytona_2026.json"), utc("2026-02-15T18:28Z"));
-  static F1Race r;
-  f1_begin(r, 1, F1Kind::RACE);
-  f1_apply_order(r, order(slurp("fixtures/nascar/order_daytona_2026.json")), &w, 1000);
-  BoardPoints pts;
-  const std::string doc = slurp("fixtures/nascar/points_2026.json");
-  StrSource s(doc);
-  CHECK(parse_board_points_from(s, 4351, pts));
-  F1PageState ps;
-  for (const Size &z : kSizes) {
-    F1Frame f;
-    f.w = z.w;
-    f.h = z.h;
-    F1PageIn in;
-    in.race = &r;
-    in.live = true;
-    in.now_ms = 0;
-    BoardIn b;
-    b.race = "INDIANAPOLIS";
-    b.points = &pts;
-    // Every driver followed in turn, on the longest race name and header
-    for (int i = -1; i < r.n; i++)
-      for (uint16_t lap : {0, 9, 367})
-        for (uint32_t t = 0; t < 12000; t += 4000) {
-          in.follow = i;
-          r.state = lap == 0 ? F1State::PRE : F1State::IN;
-          r.lap = lap;
-          in.now_ms = 98 * 60000 + t;
-          b.since_ms = 1000;
-          CHECK(board_page_draw(f, in, b, 0, ps) == F1Screen::ORDER);
-          check_frame(f, "order");
-          int rows = 0;
-          for (uint8_t k = 0; k < f.nt; k++)
-            for (uint8_t c = 0; c < r.n; c++)
-              rows += !strcmp(f.t[k].s, r.car[c].num) && f.t[k].rgb != kF1Grey;
-          CHECK_EQ(rows, z.rows);
-          CHECK(lap != 0 || !shows(f, "LAP 0"));
-        }
-    in.live = false;
-    in.next_title = "";
-    for (uint32_t id : {0u, 4351u, 4539u}) {
-      board_page_draw(f, in, b, id, ps);
-      check_frame(f, "points");
-      CHECK(shows(f, "2026 POINTS") && shows(f, "LARSON") && shows(f, "2501"));
-      CHECK_EQ(shows(f, "28"), id == 4351u);
-    }
-    b.points = nullptr;
-    in.next_title = "DAYTONA 500";
-    in.next_what = "NASCAR CUP";
-    in.next_when = "SUN 1:30 PM";
-    in.next_in_s = 5 * 86400;
-    CHECK(board_page_draw(f, in, b, 0, ps) == F1Screen::NEXT);
-    CHECK(shows(f, "DAYTONA 500") && shows(f, "NASCAR CUP"));
-    check_frame(f, "next");
-    in.live = true;
-    in.msg_title = "RACE";
-    in.msg_sub = "Waiting for timing";
-    CHECK(board_page_draw(f, in, b, 0, ps) == F1Screen::MESSAGE);
-  }
-}
+// The Talladega race, Stenhouse running all over the field.
+static const RaceCase kTalladega{kNascarSeries,
+                                 "fixtures/nascar/talladega_race_tape.jsonl.z",
+                                 52,
+                                 utc("2026-10-25T10:01Z") + 18,
+                                 28400,
+                                 43200 + 3900,
+                                 40,
+                                 16,
+                                 4351,
+                                 "STENHOUSE",
+                                 "LARSON",
+                                 "fixtures/nascar/points_2026.json",
+                                 "fixtures/nascar/races_daytona_2026.json",
+                                 "fixtures/nascar/order_daytona_2026.json",
+                                 utc("2026-02-15T18:28Z"),
+                                 "INDIANAPOLIS",
+                                 "LARSON",
+                                 "2501",
+                                 4539,
+                                 4351,
+                                 "28"};
 
 int main() {
   test_urls();
   test_names();
   test_races();
+  test_stopped();
   test_order();
   test_points();
   test_age();
   test_follow();
-  test_replay();
-  test_screens();
+  test_clock();
+  test_paint();
+  test_replay(kTalladega);
+  test_screens(kTalladega);
+  test_show(kTalladega);
   printf("test_nascar: %d checks, %d failures\n", checks, failures);
   return failures != 0;
 }

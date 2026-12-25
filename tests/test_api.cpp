@@ -24,6 +24,7 @@
 #include <sstream>
 #include <string>
 
+#include "cert_trust.h"
 #include "fx_names_stub.h"
 #include "guard.h"
 #include "health.h"
@@ -270,6 +271,13 @@ std::string full_preview_json() {
   return buf;
 }
 
+// The unverified list, spliced only when there is something in it (cert_trust.h).
+std::string full_unverified_json() {
+  char buf[espn::kUnverifiedJsonMax];
+  espn::unverified_json(buf, {true, true, true, true});
+  return buf;
+}
+
 std::string full_wifi_json() {
   static int8_t rssi[espn::kWifiMinutes];
   static espn::WifiDrop drops[espn::kWifiDrops];
@@ -329,7 +337,7 @@ void test_state() {
   for (const auto &k : appended)
     firmware.insert(k);
   // Their contents, from the headers that write them
-  const std::pair<const char *, std::string> parts[] = {{"health", full_health_json()}, {"wifi", full_wifi_json()}, {"ages", full_ages_json()}, {"preview", full_preview_json()}, {"keep", espn::keep_state_json(true)}};
+  const std::pair<const char *, std::string> parts[] = {{"health", full_health_json()}, {"wifi", full_wifi_json()}, {"ages", full_ages_json()}, {"preview", full_preview_json()}, {"keep", espn::keep_state_json(true)}, {"unverified", full_unverified_json()}};
   for (const auto &p : parts) {
     JsonDocument doc;
     DeserializationError err = deserializeJson(doc, p.second);
@@ -502,7 +510,7 @@ void test_types() {
   if (deserializeJson(lib, library_json()) == DeserializationError::Ok)
     check_types("the firmware's library list", lib.as<JsonVariantConst>(), types["library"], "");
   JsonObjectConst state = types["state"];
-  const std::pair<const char *, std::string> parts[] = {{"health", full_health_json()}, {"wifi", full_wifi_json()}, {"ages", full_ages_json()}, {"preview", full_preview_json()}, {"keep", espn::keep_state_json(true)}};
+  const std::pair<const char *, std::string> parts[] = {{"health", full_health_json()}, {"wifi", full_wifi_json()}, {"ages", full_ages_json()}, {"preview", full_preview_json()}, {"keep", espn::keep_state_json(true)}, {"unverified", full_unverified_json()}};
   for (const auto &p : parts) {
     JsonDocument doc;
     if (deserializeJson(doc, p.second) == DeserializationError::Ok)

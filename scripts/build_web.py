@@ -136,9 +136,16 @@ def main():
     check_leagues(league_rows(off=True), app_js)
     app_js = without_off(app_js, switches())
     keys = {r["league"]: r["key"] for r in league_rows()}
+    table = TEAM_RE.findall(TEAMS_H.read_text(encoding="utf-8"))
+    basketball = {tid: [abbr, name] for league, tid, abbr, name, _g in table if league == "MCBB" and league in keys}
     rows = []
-    for league, tid, abbr, name, _group in TEAM_RE.findall(TEAMS_H.read_text(encoding="utf-8")):
-        if league in keys:
+    for league, tid, abbr, name, group in table:
+        if league in ("CBASE", "CSOFT") and league in keys:
+            # The school's number too, and only that where men's basketball
+            # has the same letters and name: app.js fills them in.
+            named = [] if basketball.get(group) == [abbr, name] else [abbr, name]
+            rows.append([keys[league], int(tid), *named, int(group)])
+        elif league in keys:
             rows.append([keys[league], int(tid), abbr, name])
     if len(rows) < 100:
         raise SystemExit("teams.h looks truncated")

@@ -17,11 +17,11 @@ endif
 # parsers read (fixtures/espn_fields.json, scripts/espn_fixture_trim.py).
 PYTHON ?= python3
 
-TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_smart_board build/test_wake_day build/test_schedule_walk build/test_flights build/test_flights_radar build/test_flights_sky build/test_flights_board build/test_flights_trip build/test_flights_rare build/test_flights_empty build/test_frame_bands build/test_weather_page build/test_nws build/test_weather_sky build/test_weather_big build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_racing_big build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_typed_join build/test_boot_button build/test_boot_screen build/test_offline_restart build/test_score_strip build/test_sport_turn build/test_win_chart build/test_panel_shape build/test_frame_rows build/test_frame_guard build/test_screen_answer build/test_board_text build/test_read_pace
+TEST_PROGRAMS = build/test_parse build/test_networks build/test_saved_networks build/test_api build/test_settings build/test_logo_cache build/test_logo_cache_asan build/test_picture build/test_celebrate build/test_celeb_football build/test_celeb_hockey build/test_celeb_baseball build/test_celeb_soccer build/test_volleyball build/test_college_hockey build/test_college_diamond build/test_smart_board build/test_wake_day build/test_schedule_walk build/test_flights build/test_flights_radar build/test_flights_sky build/test_flights_board build/test_flights_trip build/test_flights_rare build/test_flights_empty build/test_frame_bands build/test_weather_page build/test_nws build/test_weather_sky build/test_weather_big build/test_other_scores build/test_clock build/test_racing build/test_f1_circuits build/test_racing_big build/test_ufc build/test_golf_scores build/test_golf_leaderboard build/test_preview build/test_golf_race build/test_golf_scorecard build/test_report build/test_golf_page build/test_golf_holes build/test_golf_coursemap build/test_golf_holecam build/test_golf_moments build/test_golf_films build/test_scroll_speed build/test_hotspot_page build/test_typed_join build/test_boot_button build/test_boot_screen build/test_offline_restart build/test_score_strip build/test_sport_turn build/test_win_chart build/test_panel_shape build/test_frame_rows build/test_frame_guard build/test_screen_answer build/test_board_text build/test_read_pace
 # The media library's store (media_store.cpp).
 TEST_PROGRAMS += build/test_media_store build/test_media_store_asan
 # The board for a racing series with the order alone (racing_board.h).
-TEST_PROGRAMS += build/test_nascar
+TEST_PROGRAMS += build/test_nascar build/test_indycar
 # Two or four games on one screen
 TEST_PROGRAMS += build/test_game_tiles build/test_games_view build/test_games_board build/test_games_feed
 # Shared storage (components/storage_area) and the Waveshare flash map.
@@ -52,12 +52,20 @@ TEST_PROGRAMS += build/test_panels_near
 TEST_PROGRAMS += build/test_site_guard
 # The end of a reply on a kept ESPN connection (reply_end.h).
 TEST_PROGRAMS += build/test_reply_end
+# A server the panel can't verify (cert_trust.h).
+TEST_PROGRAMS += build/test_cert_trust
 # The weather now from airport weather stations (weather_station.h).
 TEST_PROGRAMS += build/test_weather_station
 # More than 16 leagues, and the saved picks across firmware versions.
 TEST_PROGRAMS += build/test_many_leagues
+# Lacrosse: the NLL, the PLL and college (sport_lacrosse.cpp, lacrosse.h).
+TEST_PROGRAMS += build/test_lacrosse
 # The fields each read keeps (the fill_*_filter functions).
 TEST_PROGRAMS += build/test_filters
+# The PWHL and women's college hockey.
+TEST_PROGRAMS += build/test_womens_hockey
+# The soccer leagues past MLS, the Premier League and the NWSL.
+TEST_PROGRAMS += build/test_soccer_leagues
 
 # The tests run one at a time, after every program is built, even under
 # `make -j`. `make programs` builds them without running anything.
@@ -82,8 +90,11 @@ all: $(TEST_PROGRAMS)
 	./build/test_celeb_hockey
 	./build/test_celeb_baseball
 	./build/test_celeb_soccer
+	./build/test_soccer_leagues
 	./build/test_volleyball
 	./build/test_college_hockey
+	./build/test_womens_hockey
+	./build/test_college_diamond
 	./build/test_smart_board
 	./build/test_keep_score
 	./build/test_wake_day
@@ -119,6 +130,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_frame_guard
 	./build/test_read_pace
 	./build/test_reply_end
+	./build/test_cert_trust
 	./build/test_screen_answer
 	./build/test_panels_near
 	./build/test_site_guard
@@ -129,6 +141,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_f1_circuits
 	./build/test_racing_big
 	./build/test_nascar
+	./build/test_indycar
 	./build/test_ufc
 	./build/test_golf_scores
 	./build/test_golf_leaderboard
@@ -150,6 +163,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_boot_screen
 	./build/test_offline_restart
 	./build/test_many_leagues
+	./build/test_lacrosse
 
 programs: $(TEST_PROGRAMS)
 
@@ -170,8 +184,8 @@ sanitize:
 	$(MAKE) all CXXFLAGS="$(SANITIZE_CXXFLAGS)"
 	$(MAKE) clean
 
-SRCS = test_parse.cpp golden_football.cpp test_set.cpp test_fx_playlists.cpp test_fx_theme.cpp ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
-PARSER_ONLY = ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp
+SRCS = test_parse.cpp golden_football.cpp test_set.cpp test_fx_playlists.cpp test_fx_theme.cpp ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp ../components/gameday/sport_lacrosse.cpp
+PARSER_ONLY = ../components/gameday/espn_parse.cpp ../components/gameday/sport_baseball.cpp ../components/gameday/sport_soccer.cpp ../components/gameday/sport_basketball.cpp ../components/gameday/sport_hockey.cpp ../components/gameday/sport_volleyball.cpp ../components/gameday/sport_lacrosse.cpp
 
 # Each source compiles once into build/obj/ and the programs link the objects,
 # so `make -j` spreads test_parse's sources over the cores and the parser
@@ -234,10 +248,31 @@ build/test_volleyball: test_volleyball.cpp $(PARSER_OBJS) $(wildcard ../componen
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_volleyball.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
+# Lacrosse (sport_lacrosse.cpp, lacrosse.h) on recorded ESPN documents.
+build/test_lacrosse: test_lacrosse.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_lacrosse.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
 # Men's college hockey on the NHL's board (sport_hockey.cpp) on recorded ESPN documents.
 build/test_college_hockey: test_college_hockey.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_college_hockey.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The PWHL and women's college hockey on the NHL's board, on recorded ESPN documents.
+build/test_womens_hockey: test_womens_hockey.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_womens_hockey.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# College baseball and softball on MLB's board (sport_baseball.cpp) on recorded ESPN documents.
+build/test_college_diamond: test_college_diamond.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_college_diamond.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
+
+# The soccer leagues past MLS, the Premier League and the NWSL, on recorded
+# ESPN documents, and two-leg ties.
+build/test_soccer_leagues: test_soccer_leagues.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_soccer_leagues.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # Not part of `all`: renders every celebration to raw RGB565 frames for
 # render_celebrations.py, which turns them into GIFs. `make celebrate-gifs`.
@@ -300,11 +335,11 @@ build/test_racing: test_racing.cpp build/miniz.o $(PARSER_OBJS) $(wildcard ../co
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_racing.cpp $(PARSER_OBJS) build/miniz.o -o $@ $(LDFLAGS)
 
-# The board for a series with the order alone (racing_board.h), empty while
-# NASCAR is off (league_switches.h).
-build/test_nascar: test_nascar.cpp build/miniz.o $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+# The board for a series with the order alone (racing_board.h), each empty
+# while its league is off (league_switches.h).
+build/test_nascar build/test_indycar: build/%: %.cpp race_board_test.h build/miniz.o $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) test_nascar.cpp $(PARSER_OBJS) build/miniz.o -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) $< $(PARSER_OBJS) build/miniz.o -o $@ $(LDFLAGS)
 
 # Each Grand Prix's own outline on the track map (f1_circuits.h): picked by
 # the weekend's circuit id, one closed loop in its box at both widths.
@@ -508,6 +543,11 @@ build/test_reply_end: test_reply_end.cpp ../components/gameday/reply_end.h $(wil
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -Ireply_stubs test_reply_end.cpp -o $@ $(LDFLAGS)
 
+# Which servers the panel reads from when it can't verify them (cert_trust.h).
+build/test_cert_trust: test_cert_trust.cpp ../components/gameday/cert_trust.h ../components/gameday/gameday.cpp ../components/gameday/logo_cache.cpp
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_cert_trust.cpp -o $@ $(LDFLAGS)
+
 # What the live screen answers in place of a picture: dark or Effects (screen_answer.h).
 build/test_screen_answer: test_screen_answer.cpp ../components/gameday/screen_answer.h
 	@mkdir -p build
@@ -625,13 +665,13 @@ build/test_scroll_speed: test_scroll_speed.cpp ../components/gameday/scroll_spee
 
 # The logo cache's state machine, with FreeRTOS, http_request and RuntimeImage
 # replaced by the stand-ins in logo_stubs/.
-build/test_logo_cache: test_logo_cache.cpp ../components/gameday/logo_cache.cpp ../components/gameday/logo_cache.h ../components/gameday/logo_lru.h $(wildcard logo_stubs/*.h logo_stubs/*/*.h logo_stubs/*/*/*.h logo_stubs/*/*/*/*.h)
+build/test_logo_cache: test_logo_cache.cpp ../components/gameday/logo_cache.cpp ../components/gameday/logo_cache.h ../components/gameday/cert_trust.h ../components/gameday/logo_lru.h $(wildcard logo_stubs/*.h logo_stubs/*/*.h logo_stubs/*/*/*.h logo_stubs/*/*/*/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -Ilogo_stubs test_logo_cache.cpp ../components/gameday/logo_cache.cpp -o $@ $(LDFLAGS)
 
 # The same with the address sanitizer, which stops on a logo freed while the
 # logo task still writes to it (test_full_cache_keeps_busy_logos).
-build/test_logo_cache_asan: test_logo_cache.cpp ../components/gameday/logo_cache.cpp ../components/gameday/logo_cache.h ../components/gameday/logo_lru.h $(wildcard logo_stubs/*.h logo_stubs/*/*.h logo_stubs/*/*/*.h logo_stubs/*/*/*/*.h)
+build/test_logo_cache_asan: test_logo_cache.cpp ../components/gameday/logo_cache.cpp ../components/gameday/logo_cache.h ../components/gameday/cert_trust.h ../components/gameday/logo_lru.h $(wildcard logo_stubs/*.h logo_stubs/*/*.h logo_stubs/*/*/*.h logo_stubs/*/*/*/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -Ilogo_stubs test_logo_cache.cpp ../components/gameday/logo_cache.cpp -o $@
 
@@ -742,14 +782,14 @@ PARSER_SRCS = $(filter-out test_parse.cpp golden_football.cpp test_set.cpp,$(SRC
 FUZZ_RUN = -max_total_time=$(FUZZ_TIME) -timeout=10 -rss_limit_mb=2048 -artifact_prefix=build/ -print_final_stats=1
 # The longest input each target tries. libFuzzer's own default is its
 # largest seed (at least 4 KB), short of what the panel takes: a settings
-# backup up to kSettingsMaxBytes (16 KB), a picture up to kPicMaxBytes
+# backup up to kSettingsMaxBytes (20 KB), a picture up to kPicMaxBytes
 # (64 KB). A set request has no cap of its own; 8 KB is more than the
 # page's longest (every favorite and playlist in one save). The ESPN
 # documents are far longer on the wire; 16 KB holds a filtered few-game
 # document, the most the fuzzer gets through quickly.
 FUZZ_MAX_ESPN = 16384
 FUZZ_MAX_SET = 8192
-FUZZ_MAX_SETTINGS = 16384
+FUZZ_MAX_SETTINGS = 20480
 FUZZ_MAX_PICTURE = 65536
 # The report's log is 16 KB on the panel; the fuzz target's ring is 512 bytes,
 # so 4 KB of lines wraps it several times.
@@ -805,7 +845,7 @@ build/fuzz_seeds: fuzz_seeds.cpp build/miniz.o $(PARSER_SRCS_OBJS) $(wildcard ..
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) fuzz_seeds.cpp $(PARSER_SRCS_OBJS) build/miniz.o -o $@ $(LDFLAGS)
 
-build/seeds/.done: build/fuzz_seeds $(wildcard fixtures/*.json) $(wildcard fixtures/f1/*) $(wildcard fixtures/nascar/*) $(wildcard fixtures/ufc/*) fixtures/api/settings.json
+build/seeds/.done: build/fuzz_seeds $(wildcard fixtures/*.json) $(wildcard fixtures/f1/*) $(wildcard fixtures/nascar/*) $(wildcard fixtures/indycar/*) $(wildcard fixtures/ufc/*) fixtures/api/settings.json
 	rm -rf build/seeds
 	./build/fuzz_seeds fixtures build/seeds/espn build/seeds/set build/seeds/feeds
 	@mkdir -p build/seeds/settings

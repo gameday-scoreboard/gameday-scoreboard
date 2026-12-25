@@ -781,7 +781,9 @@ http_request:
   watchdog_timeout: 30s
   # Every fetch, firmware included, is checked against ESP-IDF's list of trusted
   # certificates plus Let's Encrypt's two new roots (esp32: above), which
-  # ESPN's scores and logos and the update site use.
+  # ESPN's scores and logos and the update site use. A server that isn't on it
+  # is refused, except for public scores, logos and forecasts, which are read
+  # and marked unverified (cert_trust.h).
   verify_ssl: true
   buffer_size_rx: 2048
 

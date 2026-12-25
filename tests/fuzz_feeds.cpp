@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -29,6 +30,7 @@
 #include "racing_big.h"
 #include "racing_board.h"
 #include "racing_page.h"
+#include "racing_show.h"
 #include "ufc.h"
 #include "ufc_column.h"
 #include "ufc_page.h"
@@ -692,29 +694,33 @@ size_t ufc_week_run(const UfcCard &card, const UfcBoutInfo *info, const UfcTape 
   return n;
 }
 
-#if LEAGUE_NASCAR()
-// The board at every size: with the race the scoreboard has on, or one made
-// of the order alone, and each thing that takes turns once it is over.
-size_t board_run(const F1Weekend &w, bool week_ok, F1Order o, const F1Status &st, const BoardPoints &pts,
-                 uint8_t knobs, int64_t now) {
+#if RACING_BOARDS()
+// The page at every size: with the race the scoreboard has on, or one made of
+// the order alone, partway through every scene of a race and each thing that
+// takes turns once it is over.
+size_t board_run(const BoardSeries &series, const F1Weekend &w, bool week_ok, F1Order o, F1Status st,
+                 const BoardPoints &pts, uint8_t knobs, int64_t now) {
   static const int kSizes[5][2] = {{64, 64}, {128, 64}, {256, 64}, {128, 128}, {192, 64}};
   size_t n = (size_t) board_last_over(w) + (size_t) board_points_old(w, 1);
   check_text(w.name, "the race's name");
   for (uint8_t i = 0; i < w.nn; i++)
-    check_text(w.names[i].code, "a NASCAR driver's name");
+    check_text(w.names[i].code, "a driver's name");
   for (const BoardPoint &p : pts.row)
     check_text(p.name, "a name in the points");
   F1Weekend later = w;
   for (F1Session &x : later.s)
     x.state = F1State::POST;
   board_keep_ended(w, later, now, knobs * 10000u);
+  n += board_lost_races(w, F1Weekend{}, now);
   const int s = f1_active(w, now);
   F1Race r;
   f1_begin(r, s >= 0 ? w.s[s].comp : 1, F1Kind::RACE);
   board_drop_unplaced(o);
+  board_stopped(st);
   f1_apply_round(r, st, o, week_ok ? &w : nullptr, 1000, 0);
   uint16_t top = 0;
   BoardIn b;
+  b.series = &series;
   b.race = s >= 0 ? w.s[s].name : "";
   b.points = &pts;
   b.since_ms = board_since(1000, top, knobs & 1, r.lap, true, 1000, knobs * 100000u);
@@ -728,13 +734,14 @@ size_t board_run(const F1Weekend &w, bool week_ok, F1Order o, const F1Status &st
     in.next_in_s = w.s[next].start - now;
   }
   F1PageState ps;
+  const auto show = std::make_unique<ShowState>();  // one for every size, on the heap, where a write past it shows
   for (const auto &size : kSizes) {
     Canvas c(size[0], size[1]);
     for (bool live : {true, false})
-      for (uint32_t ms = 1000; ms < 41000; ms += 10000) {
+      for (uint32_t ms = 100u * (knobs % 90); ms < 45000; ms += 9000) {
         in.live = live;
         in.now_ms = ms;
-        board_page_draw(c.f, in, b, r.n > 0 ? r.car[0].id : 0, ps);
+        board_page_draw(c.f, in, b, r.n > 0 ? r.car[0].id : 0, ps, *show, ms);
         n += f1_frame_sum(c.f);
       }
   }
@@ -780,16 +787,16 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   if (week_ok || order_ok || status_ok || stat_ok)
     sink = sink + f1_run(week, week_ok, order, status, status_ok, stat, knobs, now);
 
-#if LEAGUE_NASCAR()
-  // NASCAR, on the afternoon of a race the seeds have
-  {
-    const int64_t then = 1803238080;
+#if RACING_BOARDS()
+  // Each series, on the afternoon of a race the seeds have
+  for (const BoardSeries *series : kBoardSeries) {
+    const int64_t then = series->up == SportUp::NASCAR ? 1803238080 : 1779645600;
     F1Weekend races;
     BoardPoints points;
     ChunkSource a(data, size, chunk), b(data, size, chunk);
-    const bool races_ok = parse_board_races_from(a, then, races, kNascarSeries);
+    const bool races_ok = parse_board_races_from(a, then, races, *series);
     if (parse_board_points_from(b, 4351, points) || races_ok || order_ok || status_ok)
-      sink = sink + board_run(races, races_ok, order, status, points, knobs, then);
+      sink = sink + board_run(*series, races, races_ok, order, status, points, knobs, then);
   }
 #endif
 

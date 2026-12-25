@@ -333,6 +333,10 @@ def learn():
         # The tests also read the device page, the fonts and a script beside tests/.
         for part in ("components", "firmware", "scripts", "tests"):
             shutil.copytree(REPO / part, root / part, ignore=shutil.ignore_patterns("build", "__pycache__"))
+        # Every league on: a field only a switched-off league reads stays listed.
+        subprocess.run([sys.executable, str(root / "scripts" / "switch_leagues.py"), "all"], check=True)
+        # test_many_leagues's headers, which PYTHON=true below leaves unwritten.
+        subprocess.run([sys.executable, "made_up_league.py", "build/league40"], cwd=root / "tests", check=True)
         header = root / "tests" / "ArduinoJson.h"
         header.write_text(patch_arduinojson(header.read_text()))
         patch_sites(root)
@@ -340,12 +344,14 @@ def learn():
         logs.mkdir()
         env = dict(os.environ, FILTER_LOG=str(logs))
         jobs = str(os.cpu_count() or 2)
-        for target in ("all", "heap"):
+        for target in ("all", "build/heap_budget"):
             # PYTHON=true: the tests' own Python checks, this script's
             # `check` among them, don't run against the copy.
             r = subprocess.run(["make", "-C", str(root / "tests"), "-j", jobs, target, "PYTHON=true"], env=env)
             if r.returncode != 0:
                 raise SystemExit(f"make {target} failed ({r.returncode}); the fields file is unchanged")
+        # Run for its log only: writing that takes blocks its limits would count.
+        subprocess.run(["./build/heap_budget"], cwd=root / "tests", env=env, stdout=subprocess.DEVNULL)
         lines = [line for f in sorted(logs.iterdir()) for line in f.read_text().splitlines()]
         # Kept for a look when the merge fails: tests/build is the tests' own scratch.
         (REPO / "tests" / "build").mkdir(exist_ok=True)

@@ -43,6 +43,10 @@ inline bool celeb_three_play(const GameSnapshot &cur, bool ours) {
 // Who won, the way each sport's splash decides it: more points, or in soccer
 // a shootout (shootout_decides).
 inline bool celeb_team_won(const GameSnapshot &cur) {
+#if SOCCER_TWO_LEGS()
+  if (tie_decides(cur))
+    return cur.soc.through > 0;
+#endif
   if (shootout_decides(cur))
     return cur.soc.team_shootout > cur.soc.opp_shootout;
   return cur.team_score > cur.opp_score;
@@ -52,6 +56,15 @@ inline bool celeb_team_won(const GameSnapshot &cur) {
 // brackets after the score, "1-1 (4-3)", or "1-2 (4-3)" after a second leg.
 inline std::string celeb_final_line(const GameSnapshot &cur, bool team_won) {
   int a = team_won ? cur.team_score : cur.opp_score, b = team_won ? cur.opp_score : cur.team_score;
+#if SOCCER_TWO_LEGS()
+  // A second leg's win is the tie's: "AGG 7-5", or "3-3 (5-4)" on penalties.
+  if (tie_decides(cur)) {
+    a = team_won ? cur.soc.team_total : cur.soc.opp_total;
+    b = team_won ? cur.soc.opp_total : cur.soc.team_total;
+    if (!shootout_decides(cur))
+      return "AGG " + std::to_string(a) + "-" + std::to_string(b);
+  }
+#endif
   std::string line = std::to_string(a) + "-" + std::to_string(b);
   if (shootout_decides(cur)) {
     int sa = team_won ? cur.soc.team_shootout : cur.soc.opp_shootout;
@@ -177,7 +190,7 @@ inline CelebPlan decide_celebration(const GameSnapshot &prev, const GameSnapshot
     p.duration_ms = kCelebWinMs;
     return p;
   }
-  const int pts = ours ? delta : odelta;
+  const int pts = football_points(cur, ours ? delta : odelta);
   switch (cur.sport) {
     case Sport::FOOTBALL:
       if (pts >= 6 && pts <= 8) {
@@ -209,6 +222,12 @@ inline CelebPlan decide_celebration(const GameSnapshot &prev, const GameSnapshot
       p.kind = CelebKind::WAVE;
       p.duration_ms = kCelebWaveMs;
       return p;
+#if SPORT_LACROSSE()
+    case Sport::LACROSSE:
+      p.kind = CelebKind::LAX_GOAL;
+      p.duration_ms = kCelebLaxGoalMs;
+      return p;
+#endif
     case Sport::BASKETBALL:
     default:
       // Nothing but the win splashes here; a stray text gets the flash.
@@ -256,7 +275,8 @@ struct CelebScoreHold {
   };
   Held team, opp, over;
 
-  void read(GameSnapshot &prev, const GameSnapshot &cur, uint32_t now) {
+  void read(GameSnapshot &prev, GameSnapshot &cur, uint32_t now) {
+    read_try(prev, cur);
     if (!celeb_same_game(prev, cur) || prev.team_id != cur.team_id) {
       *this = CelebScoreHold{};
       return;
@@ -363,6 +383,11 @@ inline CelebTextPlace celeb_text_place(CelebKind kind, int w, int h, int font = 
       case CelebKind::THREE:
         t.y = h - block - 14;  // the ball flies over it to the hoop
         break;
+#if SPORT_LACROSSE()
+      case CelebKind::LAX_GOAL:
+        t.y = (h * 5 / 16 - block) / 2;  // over the goal
+        break;
+#endif
       default:
         if (celeb_is_art(kind))
           t.y = h + 4;  // the art draws its own title; the words sit off the board
@@ -389,6 +414,11 @@ inline CelebTextPlace celeb_text_place(CelebKind kind, int w, int h, int font = 
     case CelebKind::THREE:
       t.y = h - lh - (wide ? 14 : 10);  // the ball flies over it to the hoop
       break;
+#if SPORT_LACROSSE()
+    case CelebKind::LAX_GOAL:
+      t.y = wide ? 2 : 5;  // over the goal
+      break;
+#endif
     default:
       if (celeb_is_art(kind)) {
         t.y = h + 4;  // the art draws its own title; the words sit off the board

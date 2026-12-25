@@ -34,7 +34,7 @@ struct FavGame {
   // The team is in the playlist being played (playlists.h). One that isn't
   // still locks on near its kickoff, but stays out of the idle playlist.
   bool in_list{true};
-  // The game's league and ESPN id in one number, 0 for none: two favorites
+  // The game's league (club_group) and ESPN id in one number, 0 for none: two favorites
   // playing each other have the same.
   uint64_t event{0};
 };
@@ -292,13 +292,17 @@ inline uint32_t alternate_flip_in_ms(const FavRules &r, bool pinned_locked, bool
 constexpr int64_t kActionHoldS = 60;
 // How far behind a side can be for the last two minutes to count, in
 // points: one score in football, two possessions in basketball, a goal in
-// hockey and soccer.
+// hockey and soccer, two in lacrosse, which has four times as many.
 inline int action_margin(Sport sport) {
   switch (sport) {
     case Sport::FOOTBALL:
       return 8;
     case Sport::BASKETBALL:
       return 6;
+#if SPORT_LACROSSE()
+    case Sport::LACROSSE:
+      return 2;
+#endif
     default:
       return 1;
   }
@@ -318,10 +322,18 @@ inline bool in_action(const GameSnapshot &g, League league) {
   }
   if (sport == Sport::VOLLEYBALL)
     return g.period >= 5 || volleyball_match_point(g);
-  if (sport == Sport::FOOTBALL && g.is_red_zone)
+  if (sport == Sport::FOOTBALL && (g.is_red_zone || football_shootout(g)))
     return true;
+#if LEAGUE_UFL()
+  if (league == League::UFL && abs(g.team_score - g.opp_score) == 9)
+    return g.period >= 4 && clock_seconds(g.display_clock) >= 0 && clock_seconds(g.display_clock) <= 120;
+#endif
   if (abs(g.team_score - g.opp_score) > action_margin(sport))
     return false;
+#if LEAGUE_GLEAGUE()
+  if (g.nba.ot_played >= 0)
+    return true;  // an overtime with no clock
+#endif
   int clock = clock_seconds(g.display_clock);
   if (clock < 0)
     return false;
@@ -372,6 +384,12 @@ inline void read_other_side(const GameSnapshot &read, GameSnapshot &card) {
   card.opp_score = read.team_score;
   card.soc.team_shootout = read.soc.opp_shootout;
   card.soc.opp_shootout = read.soc.team_shootout;
+#if SOCCER_TWO_LEGS()
+  card.soc.leg = read.soc.leg;
+  card.soc.team_total = read.soc.opp_total;
+  card.soc.opp_total = read.soc.team_total;
+  card.soc.through = (int8_t) -read.soc.through;
+#endif
 }
 
 // The banner when another favorite scores: "KC TD, 21-17", the favorite's
@@ -393,6 +411,10 @@ inline std::string fav_score_banner(const GameSnapshot &prev, const GameSnapshot
   std::string word;
   switch (cur.sport) {
     case Sport::FOOTBALL:
+#if LEAGUE_UFL()
+      if (cur.three_try)
+        break;
+#endif
       if (delta >= 6)
         word = "TD";
       else if (delta >= 3)
@@ -404,6 +426,10 @@ inline std::string fav_score_banner(const GameSnapshot &prev, const GameSnapshot
     case Sport::HOCKEY:
     case Sport::SOCCER:
       word = "GOAL";
+      break;
+    case Sport::LACROSSE:
+      if (is_lacrosse(cur.sport))  // no bytes in a build without it
+        word = "GOAL";
       break;
     case Sport::VOLLEYBALL:
       word = "SET";
@@ -444,7 +470,7 @@ inline int followed_favorite(const std::vector<FavGame> &games) {
 // board while it is live. Two favorites live at once follow Favorites' own
 // rule: stick with the one higher in the list, or alternate on the rotate timer.
 
-// One favorite team. ESPN team ids are per league.
+// One favorite team. ESPN team ids are per league, soccer's for them all (same_clubs).
 struct FavRef {
   uint8_t league{0};
   uint32_t id{0};
@@ -454,7 +480,7 @@ struct FavRef {
 // when no favorite is.
 inline int live_fav_rank(const LiveGame &g, const std::vector<FavRef> &favs) {
   for (int i = 0; i < (int) favs.size(); i++)
-    if (favs[i].league == g.league && favs[i].id != 0 && (favs[i].id == g.away_id || favs[i].id == g.home_id))
+    if (same_clubs(favs[i].league, g.league) && favs[i].id != 0 && (favs[i].id == g.away_id || favs[i].id == g.home_id))
       return i;
   return -1;
 }

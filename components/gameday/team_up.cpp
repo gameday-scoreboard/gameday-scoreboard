@@ -280,7 +280,7 @@ bool GamedayComponent::team_can_play_(uint32_t now) {
 
 bool GamedayComponent::team_follows_(uint8_t league, uint32_t id) const {
   for (const auto &e : this->fav_)
-    if (!e.solo && (uint8_t) e.team->league == league && e.team->espn_id == id)
+    if (!e.solo && ::espn::same_clubs((uint8_t) e.team->league, league) && e.team->espn_id == id)
       return true;
   return false;
 }
