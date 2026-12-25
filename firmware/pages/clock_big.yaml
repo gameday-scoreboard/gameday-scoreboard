@@ -1,10 +1,9 @@
 # The Clock page's looks (components/gameday/clock_looks.h; the clklook setting):
 # digital, nixie tubes, two dials, flip cards, an old scoreboard's bulbs, the
-# ballpark's sky. Each is drawn whole, whatever the
-# screen's size, into the screen's picture in PSRAM
-# (components/gameday/screen_picture.h), which Weather and Flights share, on a
-# canvas made the first time the Clock is up. Each says when it wants its next
-# frame, and only the rows that changed go to the screen.
+# ballpark's sky. Each fills the screen, whatever its size, in the screen's
+# picture in PSRAM (components/gameday/screen_picture.h), which Weather, Flights
+# and F1 share, on a canvas made the first time the Clock is up. Each says when
+# it wants its next frame, and only the rows that changed go to the screen.
 #
 # The page itself comes from hub75-studio (packages/pages/clock.yaml): two 8 px
 # lines in the middle of the screen, which show until the clock is set.
@@ -38,7 +37,7 @@ interval:
           // is held for a fresh read (page_change.h).
           lv_obj_t *page = id(page_time_date)->obj;
           if (!gameday::PageChanger::get().shows(page) || id(page_time_date)->get_parent()->is_paused()) {
-            if (keep->up && !lv_obj_has_flag(keep->canvas, LV_OBJ_FLAG_HIDDEN))
+            if (keep->up && !lv_obj_is_hidden(keep->canvas))
               lv_obj_set_hidden(keep->canvas, true);
             return;
           }
@@ -53,8 +52,8 @@ interval:
               lv_draw_buf_t *buf = gameday::screen_picture();
               keep->canvas = lv_canvas_create(page);
               lv_canvas_set_draw_buf(keep->canvas, buf);
-              lv_obj_add_flag(keep->canvas, LV_OBJ_FLAG_IGNORE_LAYOUT);
-              lv_obj_add_flag(keep->canvas, LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_ignore_layout(keep->canvas, true);
+              lv_obj_set_hidden(keep->canvas, true);
               lv_obj_set_pos(keep->canvas, 0, 0);
               keep->frame.px = (uint16_t *) buf->data;
               keep->frame.stride = (int) (buf->header.stride / 2);
@@ -65,7 +64,10 @@ interval:
             lv_obj_set_hidden(id(lbl_time), true);
             lv_obj_set_hidden(id(lbl_date), true);
           }
-          const bool shown = !lv_obj_has_flag(keep->canvas, LV_OBJ_FLAG_HIDDEN);
+          // Not another page's picture either: Showing can go to Weather and
+          // back before this runs again
+          const bool shown = !lv_obj_is_hidden(keep->canvas) &&
+                             gameday::screen_picture_by() == keep->canvas;
           if (!shown)
             keep->look.fresh = true;
           const bool turned = !shown || t.second != second;
