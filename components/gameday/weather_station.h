@@ -256,7 +256,7 @@ bool parse_stations(TInput &input, float lat, float lon, int64_t now, WxStation 
       out = nearest.s[i];
   return true;
 }
-bool parse_stations_from(WxSource &input, float lat, float lon, int64_t now, WxStation &out);
+bool parse_stations_from(ByteSource &input, float lat, float lon, int64_t now, WxStation &out);
 
 // The panel's reads of the stations: the report in use, and when the next
 // read is due. A failed read waits as long as a good one, or longer, so a
