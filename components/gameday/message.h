@@ -218,7 +218,7 @@ template<class S> uint32_t msg_count(const S &list) {
 // type is the answer's Content-Type, head the file's first characters
 // (MsgReader::head). A page says so at its top. An answer sent as text/html is
 // one only when it starts with a tag: a script on a home server that prints
-// plain names is sent as text/html too.
+// plain names is sent as text/html too, and "<3 Grandma" is one of those.
 inline bool msg_web_page(const std::string &type, const char *head) {
   auto starts = [](const char *s, const char *word) {
     for (; *word != '\0'; s++, word++)
@@ -226,8 +226,12 @@ inline bool msg_web_page(const std::string &type, const char *head) {
         return false;
     return true;
   };
-  return starts(head, "<!doctype html") || starts(head, "<html") ||
-         (head[0] == '<' && starts(type.c_str(), "text/html"));
+  if (starts(head, "<!doctype html") || starts(head, "<html"))
+    return true;
+  if (head[0] != '<' || !starts(type.c_str(), "text/html"))
+    return false;
+  const char c = head[1];
+  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '!' || c == '?' || c == '/';
 }
 
 // Reads a plain text list as it streams in and keeps entries [from, from +

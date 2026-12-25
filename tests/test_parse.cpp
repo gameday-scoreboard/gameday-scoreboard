@@ -11576,6 +11576,13 @@ static void test_message() {
     CHECK(!page("text/plain", "Kids < 5 eat free\n<html> class at 7\n"));
     // Plain names a home server's script sends as text/html.
     CHECK(!page("text/html; charset=UTF-8", "Sam\nAva <3\nLeo\n"));
+    // One whose first entry starts with a '<' that opens no tag.
+    CHECK(!page("text/html", "<3 Grandma\nSam\n"));
+    CHECK(!page("text/html", "< 5 free\nSam\n"));
+    CHECK(!page("text/html", "<"));
+    CHECK(page("text/html", "<div>Sign in</div>"));
+    CHECK(page("text/html", "<?xml version=\"1.0\"?><html>"));
+    CHECK(page("text/html", "</div><p>Sign in"));
     CHECK(!page("text/html", ""));
     CHECK(!page("text/html", "\xC3\x89lodie\nSam\n"));
     // The entries themselves read as they did.
