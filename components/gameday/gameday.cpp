@@ -20,6 +20,7 @@
 #include <strings.h>
 #include <vector>
 
+#include "cert_trust.h"
 #include "f1_circuits.h"
 #include "gzip_stream.h"
 #include "logo_lru.h"
@@ -4818,12 +4819,19 @@ void GamedayComponent::set_follow_beta(bool on) {
   this->channel_switched_ = true;
   // Read the new manifest now, so the page shows what this channel offers.
   if (this->beta_update_ != nullptr)
-    this->beta_update_->update();
+    this->look_for_update_();
   this->rebuild_state_(&this->last_fields_);
 #else
   (void) on;  // no beta channel in this build
 #endif
 }
+
+#ifdef GAMEDAY_BETA_CHANNEL
+void GamedayComponent::look_for_update_() {
+  ::espn::update_look_starts();
+  this->beta_update_->update();
+}
+#endif
 
 void GamedayComponent::check_for_update() {
 #ifdef GAMEDAY_BETA_CHANNEL
@@ -4833,7 +4841,7 @@ void GamedayComponent::check_for_update() {
   this->update_check_ms_ = millis();
   this->set_update_check_(::espn::UpdateCheck::RUNNING);
   this->drop_kept_conns_();
-  this->beta_update_->update();
+  this->look_for_update_();
 #elif defined(USE_UPDATE)
   for (auto *u : App.get_updates())
     u->check();
@@ -4883,7 +4891,7 @@ void GamedayComponent::update_schedule_tick_() {
   if (this->beta_update_->state == update::UPDATE_STATE_INSTALLING)
     return;
   this->drop_kept_conns_();
-  this->beta_update_->update();
+  this->look_for_update_();
 }
 
 void GamedayComponent::set_update_check_(::espn::UpdateCheck c) {
@@ -4936,7 +4944,7 @@ void GamedayComponent::check_channel_result_() {
   ESP_LOGI(TAG, "Follow beta: dropped %s, read from the other channel before the switch",
            u->update_info.latest_version.c_str());
   this->forget_update_();
-  this->defer([this]() { this->beta_update_->update(); });
+  this->defer([this]() { this->look_for_update_(); });
 }
 #endif
 
@@ -5572,6 +5580,7 @@ std::shared_ptr<http_request::HttpContainer> GamedayComponent::open_(const std::
     kept->close();
   const uint32_t had = conn != nullptr ? conn->connects() : 0;
   std::shared_ptr<http_request::HttpContainer> container;
+  ::espn::UnverifiedOk unverified_ok(::espn::Source::SCORES);
   if (conn != nullptr) {
     // A kept connection sets its headers from constants (EspnConn::get), so
     // the reads of a live game build no header lists.
@@ -8399,6 +8408,10 @@ void GamedayComponent::run_wx_job_() {
   // which the device page streams to the network and the problem report
   // keeps.
   ESP_LOGD(TAG, "Weather: reading the %s", stations ? "stations" : "forecast");
+  // Not the guess at the panel's own town (5): nobody asked for it, and the
+  // forecast would follow a wrong answer. A town the owner typed is looked up,
+  // or a panel with an old list could never be given one.
+  ::espn::UnverifiedOk unverified_ok(j.need_wx == 5 ? ::espn::Source::NONE : ::espn::Source::FORECAST);
   auto container = this->http_->get(j.wx_url, headers, {"retry-after"});
   if (container == nullptr) {
     ESP_LOGW(TAG, "Weather: no answer from %s", who);
@@ -13486,8 +13499,8 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
     if (body.size() >= 2 && body.back() == '}') {
       body.pop_back();
       // Grown once: the health object is under 480 bytes, and the ages, the
-      // preview and the keys under 280.
-      body.reserve(body.size() + ::espn::kWifiJsonMax + 760);
+      // preview, the unverified list and the keys under 340.
+      body.reserve(body.size() + ::espn::kWifiJsonMax + 820);
       body += ",\"health\":";
       this->health_json_(body);
       body += ",\"wifi\":";
@@ -13501,6 +13514,13 @@ void GamedayComponent::handleRequest(AsyncWebServerRequest *request) {
         ::espn::preview_json(preview, sizeof(preview), ::espn::preview_left_s(preview_end, millis()));
         body += ",\"preview\":";
         body += preview;
+      }
+      // Other tasks set these and a day clears them, with no rebuild for either.
+      char unverified[::espn::kUnverifiedJsonMax];
+      ::espn::unverified_json(unverified, ::espn::unverified_now());
+      if (unverified[0] != '\0') {
+        body += ",\"unverified\":";
+        body += unverified;
       }
       body += '}';
     }
