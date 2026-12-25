@@ -144,8 +144,12 @@ bool GamedayComponent::ufc_due_() {
   if (d.fail.waiting(now))
     return false;
   const int64_t tnow = this->clock_set_() ? (int64_t) this->time_->timestamp_now() : 0;
-  const uint32_t every =
+  uint32_t every =
       ::espn::ufc_read_every(d.card, tnow, this->ufc_held_() != 0, d.info_missed, d.info_wait.waiting(now));
+  // Dark, only a walkout or the bout before it ending matters: once a minute,
+  // as a dark panel reads a team's game near its start (standby_every_ms)
+  if (this->standby_)
+    every = std::max(every, ::espn::kUfcNearMs);
   return d.read_ms == 0 || now - d.read_ms >= every || ::espn::ufc_clock_came(d.no_clock, tnow);
 }
 

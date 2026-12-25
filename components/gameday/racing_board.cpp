@@ -53,7 +53,9 @@ bool GamedayComponent::board_follows_(const BoardData &d) const {
   return this->sport_live_() ? (this->live_sports() & d.series().chip) != 0 : d.driver.id != 0;
 }
 
-bool GamedayComponent::board_watch_(const BoardData &d) { return this->board_follows_(d) && this->sport_board_(); }
+bool GamedayComponent::board_watch_(const BoardData &d) {
+  return this->board_follows_(d) && (d.driver.id != 0 || this->sport_lit_()) && this->sport_look_();
+}
 
 const GamedayComponent::BoardData *GamedayComponent::board_on_() const {
   for (const BoardData &d : this->boards_.of)
