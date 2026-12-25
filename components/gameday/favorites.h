@@ -395,8 +395,11 @@ inline std::string fav_score_banner(const GameSnapshot &prev, const GameSnapshot
       break;
     case Sport::HOCKEY:
     case Sport::SOCCER:
-    case Sport::LACROSSE:
       word = "GOAL";
+      break;
+    case Sport::LACROSSE:
+      if (is_lacrosse(cur.sport))  // no bytes in a build without it
+        word = "GOAL";
       break;
     case Sport::VOLLEYBALL:
       word = "SET";
