@@ -45,6 +45,8 @@ Each turn shows up to four entries. With more than that, the next turn picks up 
 
 The card never covers a live game or a score celebration.
 
+It also waits while a [golf round](/using/golf/#the-golf-page), a [race](/using/f1/), a [bout](/using/ufc/) or [two or four games](/using/games-on-screen/) have the screen, and while **After the final** has Flights, Weather or the Smart board up. Your list keeps its place: the next turn picks up where the last one stopped.
+
 The card makes way for the panel's own trouble line. When three reads from ESPN in a row fail, when the Wi-Fi wants a sign-in, or when the panel has no internet, the board says so in place of your message, on **Whenever no game is on** too. Your message comes back by itself once the trouble clears: right away on **Whenever no game is on**, at its next turn otherwise. See [Panel messages](/help/panel-messages/) for what each line means.
 
 **Clear** empties the text and the address, and the card stops.
