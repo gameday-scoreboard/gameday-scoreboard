@@ -17,7 +17,8 @@
 namespace espn {
 
 // The game counts as late from here (per mille of regulation): the fourth
-// quarter, the last ten minutes of a college basketball game, the 7th inning.
+// quarter, the last ten minutes of a college basketball game, the 7th inning
+// (softball's 6th).
 constexpr int kLateProgress = 750;
 // What a game already on the board gets on top of its own interest, so the
 // pick moves only for a clearly better game, not a field goal's worth.
@@ -32,28 +33,31 @@ struct Regulation {
 };
 
 inline Regulation regulation(League league) {
-  switch (league) {
-    case League::NFL:
-    case League::NCAA:
-      return {4, 900};
-    case League::NBA:
+  if (league == League::WNBA || league == League::WCBB)
+    return {4, 600};
+  if (league == League::MCBB)
+    return {2, 1200};
+  if (league == League::PLL)
+    return {4, 720};
+#if LEAGUE_CSOFT()
+  if (league == League::CSOFT)
+    return {7, 0};
+#endif
+  switch (league_sport(league)) {
+    case Sport::BASKETBALL:
       return {4, 720};
-    case League::WNBA:
-    case League::WCBB:
-      return {4, 600};
-    case League::MCBB:
-      return {2, 1200};
-    case League::NHL:
-    case League::MCHK:
+    case Sport::HOCKEY:
       return {3, 1200};
-    case League::MLB:
+    case Sport::BASEBALL:
       return {9, 0};
-    case League::MLS:
-    case League::EPL:
-    case League::NWSL:
+    case Sport::SOCCER:
       return {2, 2700};
-    case League::WCVB:
+    case Sport::VOLLEYBALL:
       return {5, 0};
+    case Sport::FOOTBALL:
+    case Sport::LACROSSE:
+    case Sport::GOLF:  // no head to head games
+      break;
   }
   return {4, 900};
 }
@@ -130,6 +134,10 @@ inline int live_interest(const LiveGame &g) {
   switch (league_sport(league)) {
     case Sport::FOOTBALL:
       units = (margin + 7) / 8;
+#if LEAGUE_UFL()
+      if (league == League::UFL)
+        units = (margin + 8) / 9;  // a touchdown and its try from the 8
+#endif
       break;
     case Sport::BASKETBALL:
       units = (margin + 2) / 3;
@@ -137,6 +145,11 @@ inline int live_interest(const LiveGame &g) {
     case Sport::VOLLEYBALL:
       units = margin * 2;  // sets: two behind is nearly over
       break;
+#if SPORT_LACROSSE()
+    case Sport::LACROSSE:
+      units = (margin + 1) / 2;
+      break;
+#endif
     default:
       units = margin;
       break;

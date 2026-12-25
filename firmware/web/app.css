@@ -270,6 +270,7 @@ button { font: inherit; color: inherit; }
   padding: 9px 14px; cursor: pointer; font-weight: 600; white-space: nowrap;
 }
 .btn:hover { border-color: var(--hover); }
+#favAdd:disabled, #listAdd:disabled { opacity: .5; cursor: default; border-color: var(--line); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn.danger { color: var(--danger-ink); }
 
@@ -307,6 +308,8 @@ button { font: inherit; color: inherit; }
 .dangercard { margin-top: 14px; }
 .dangercard > .cbody { border: 1px solid rgba(255,59,59,.45); padding-top: 12px; padding-bottom: 14px; }
 .card p.hint { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+.card p.textleft { margin: 4px 0 8px; }
+.card p.textleft.over { color: var(--warn); }
 #fxCtls p.hint { margin-top: 6px; }
 .ctl { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--rule); }
 .ctl:first-of-type { border-top: 0; }
@@ -421,6 +424,15 @@ button { font: inherit; color: inherit; }
 .ideas-sheet .icheck input { accent-color: var(--accent); width: 18px; height: 18px; }
 .ideas-sheet .ideadetails { margin: 4px 0 0 26px; }
 .ideas-sheet .ideamsg { min-height: 1.2em; margin: 12px 0; font-size: 14px; }
+.beta-sheet h3 { margin: 14px 0 4px; font-size: 15px; }
+.beta-sheet ul { margin: 0; padding-left: 20px; line-height: 1.4; }
+.beta-sheet li { margin: 6px 0; }
+.beta-sheet li.try { margin-left: -20px; padding: 8px 0; list-style: none; border-top: 1px solid var(--line); }
+.beta-sheet li.try:first-child { border-top: 0; }
+.beta-sheet li.try span { display: block; color: var(--muted); font-size: 14px; }
+.beta-sheet .linkbtn { font-size: 14px; }
+.beta-sheet .actions { margin-top: 16px; align-items: center; }
+.beta-sheet .actions .linkbtn { margin: 0 8px; }
 /* Report a problem: what gets sent, in words, and the raw report */
 .rsent { margin: 14px 0 0; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
 .rsent summary { cursor: pointer; font-size: 14px; font-weight: 600; }
@@ -463,6 +475,17 @@ button { font: inherit; color: inherit; }
   width: min(760px, 94vw); max-height: 92vh; overflow: auto;
   background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px;
 }
+/* Team up's offer on Home: small pictures of the panels, then who joins */
+.teamoffer { background: var(--panel); border: 1px solid var(--accent); border-radius: var(--radius); padding: 16px; margin: 14px 0; }
+.teamoffer h2 { font-size: 19px; line-height: 1.25; margin: 0 0 4px; }
+.teamoffer > .hint { color: var(--ink2); font-size: 14px; margin: 0 0 8px; }
+.teamoffer .actions { margin-top: 12px; }
+.teamoffer .actions:empty, .toshots:empty { display: none; }
+.toshots { display: flex; gap: 10px; margin-bottom: 12px; max-width: 640px; }
+.toshots > div { flex: 1; min-width: 0; text-align: center; }
+.toshots .panshot { border-radius: 6px; overflow: hidden; font-size: 11px; }
+.toshots small { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#pansTeam { margin-top: 12px; }
 /* Your panels: a card each, picture on top on a computer, beside the name on a phone */
 .pans-sheet { width: min(1000px, 94vw); padding: 18px; }
 .panshead { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
@@ -510,10 +533,10 @@ button { font: inherit; color: inherit; }
   .panmeta { padding: 6px 10px 0 0; }
   .pansfoot { flex-direction: column; align-items: stretch; text-align: center; }
 }
-/* Search and Done on one row, the league tabs under them in a row of their
-   own that scrolls sideways: ten tabs never fit beside the search box. */
+/* Search and Done on one row, the tabs under them on as many as they need. An
+   owner of many leagues scrolls the tabs, so the teams keep most of the screen. */
 .sheet .head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; position: sticky; top: -14px; background: var(--panel); padding: 6px 0 10px; z-index: 1; }
-.sheet .head .tabs { order: 1; flex-basis: 100%; overflow-x: auto; padding-bottom: 2px; }
+.sheet .head .tabs { order: 1; flex-basis: 100%; flex-wrap: wrap; max-height: 30vh; overflow-y: auto; }
 .sheet .head .tabs button { flex: none; white-space: nowrap; }
 .sheet input[type=search] {
   flex: 1; min-width: 0; background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
@@ -523,6 +546,7 @@ button { font: inherit; color: inherit; }
 .tabs { display: flex; gap: 6px; }
 .tabs button { background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
 .tabs button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
+.tabs button[data-lg="more"]:not(.on) { background: none; border: 1px dashed var(--accent); color: var(--accent); }
 .favcount { color: var(--muted); font-size: 13px; padding: 0 2px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; margin-top: 10px; }
 .tiles > .hint { grid-column: 1 / -1; margin: 0; }
@@ -553,6 +577,8 @@ button { font: inherit; color: inherit; }
 .games { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 /* The Teams grid under an On now search: the column's gap spaces it. */
 .games .tiles { margin-top: 0; }
+.gwhich { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 2px 2px 0; color: var(--muted); font-size: 13px; }
+.gwhich .linkbtn { margin: 0; padding: 4px 0; font-size: 13px; }
 .gh { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 8px 2px 0; }
 /* A league tab: its games sit in the same column as the team grid under them. */
 .gslot { display: contents; }
@@ -603,7 +629,7 @@ button { font: inherit; color: inherit; }
 .modes button.on { background: var(--accent-soft); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .modes button.on small { color: var(--text); opacity: .8; }
 .modes + .teambar { margin-top: 10px; }
-#liveChips::before { content: "Leagues"; align-self: center; margin-right: 4px; font-size: 12px; color: var(--muted); }
+#liveChips::before { content: "Yours"; align-self: center; margin-right: 4px; font-size: 12px; color: var(--muted); }
 .guardbar { border-color: #c96a00; }
 .guardbar .name { color: var(--guard-ink); white-space: normal; }
 .guardbar.power { border-color: #b02a2a; }
@@ -651,7 +677,8 @@ button { font: inherit; color: inherit; }
 .plist .psports { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 0; }
 .plist .psports .plabel, .plist .psports .phint { color: var(--muted); font-size: 12px; }
 .plist .psports .chips { margin-top: 0; }
-.plist .psports .phint { flex-basis: 100%; }
+.plist .psports .phint, .plist .psports .leaguefold { flex-basis: 100%; }
+.plist .psports .leaguefold { margin-top: 0; }
 .popts .chip.look { display: inline-flex; align-items: center; min-height: 30px; padding: 3px 6px; }
 .popts .chip.look .pmark { width: 20px; height: 20px; }
 .popts .chip.look .pmark.dot { width: 14px; height: 14px; margin: 0 3px; }
@@ -715,12 +742,13 @@ button { font: inherit; color: inherit; }
 .ctl.fav img { width: 28px; height: 28px; object-fit: contain; flex: none; }
 #favAdd { margin-top: 10px; }
 
-/* Live mode league chips */
+/* League chips */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .chip { background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 12px; padding: 4px 10px; cursor: pointer; }
 .chip.on { color: var(--text); border-color: var(--accent); }
 /* Automatic leagues are the device's suggestion, not a pick */
-.chips.auto .chip.on { border-style: dashed; }
+.livebar.auto .chip.on { border-style: dashed; }
+.livebar .cur, .livebar .cur > div { flex: 1; min-width: 0; }
 .livebar .name { white-space: normal; }
 .linkbtn { background: none; border: 0; padding: 0; margin-top: 8px; color: var(--accent); font-size: 12px; cursor: pointer; }
 
@@ -795,8 +823,17 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .xname { flex: 1; min-width: 0; }
 .xname small { display: block; font-size: 12px; margin-top: 1px; }
 .chev { width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2; transition: transform .15s; flex: none; margin-right: 4px; }
-.xrow.open .chev { transform: rotate(90deg); }
+.xbtn[aria-expanded="true"] .chev { transform: rotate(90deg); }
 .xbody { padding: 0 0 12px 32px; }
+/* The list of sports: the team chooser, setup, and More leagues under Live games and in a playlist */
+.sports, .leaguefold { margin-top: 8px; }
+.sports .xbtn, .leaguefold .xbtn { width: 100%; padding: 9px 0; gap: 10px; font-size: 15px; }
+.sports .xname small, .leaguefold .xname small { color: var(--muted); line-height: 1.35; }
+.sports .xbtn[aria-expanded="true"] small { display: none; }
+.sports .xbody, .leaguefold .xbody { margin-top: 0; padding: 0 0 12px; }
+.sports .chip { font-size: 13px; padding: 6px 12px; }
+.sports .emoji { flex: none; width: 28px; font-size: 21px; line-height: 1; text-align: center; }
+.leaguefold .sports { margin-top: 0; }
 .xbody .ctl:first-of-type { border-top: 1px solid var(--rule); }
 .xrow.waiting .xname > span { color: var(--muted); }
 .xrow.waiting .card-hint, .cardsw .card-hint { color: var(--warn); }

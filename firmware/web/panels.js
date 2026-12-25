@@ -1,5 +1,5 @@
 // The other Game Day panels on this network: how the page finds them, keeps
-// up with them and switches them on or off. No page elements in here; the
+// up with them, switches them on or off and teams them up. No page elements in here; the
 // list itself is drawn by app.js ("your panels"), which can change its looks
 // without touching this. Bundled ahead of app.js by scripts/build_web.py.
 //
@@ -23,6 +23,7 @@ const makePanelFinder = (changed) => {
   const MAX = 24;
   const SCAN_AT_ONCE = 32;
   const SCAN_MS = 1500;
+  const READS_MS = 30000;    // an opening read that never answers holds the list this long
   const KEY = "panels";
   // The panels all serve on the page's own port: 80, or the test server's.
   const base = (ip) => "http://" + ip + (location.port ? ":" + location.port : "");
@@ -37,6 +38,7 @@ const makePanelFinder = (changed) => {
   let watching = false;
   let looking = true;
   let timer = 0;
+  let begun = false;        // a round has run, or is running
   let stopped = false;
   let scanning = null;      // {done, total, found, stop}
 
@@ -114,6 +116,7 @@ const makePanelFinder = (changed) => {
   const round = async (everyone) => {
     clearTimeout(timer);
     if (stopped) return;
+    begun = true;
     if (!document.hidden) {
       const mine = rows.get(self);
       if (!got("", await ask("/gameday/panels")) && mine) mine.misses++;
@@ -138,11 +141,16 @@ const makePanelFinder = (changed) => {
   const label = (r) => r.nick || (/^gameday-[0-9a-f]{6}$/.test(r.name) ? "Game Day " + r.name.slice(8) : r.name);
 
   return {
-    // from: the addresses a link from another panel's page carried
-    start(from) {
+    // from: the addresses a link from another panel's page carried.
+    // reads: the page's own opening reads, as promises. The panel answers one
+    // request at a time, so asking before they're in would stand in line ahead
+    // of them, and of a save made as the page opens.
+    start(from, reads) {
       load();
       for (const ip of from) if (okIp(ip) && maybe.size < MAX) maybe.add(ip);
-      timer = setTimeout(() => round(true), 1200);  // after the page's own first reads
+      const begin = () => { if (!begun) round(true); };  // opening the list may have come first
+      timer = setTimeout(begin, READS_MS);
+      Promise.allSettled(reads).then(begin);
     },
     // The panel is going into setup, so this page asks nobody any more.
     stop() {
@@ -182,6 +190,16 @@ const makePanelFinder = (changed) => {
       const url = (r.self ? "" : base(r.ip)) + "/gameday/panels?on=" + (on ? 1 : 0);
       const ok = await ask(url, 8000, { method: "POST" });
       if (!ok) r.me = was;
+      changed();
+      return !!ok;
+    },
+    // Team up there: "off", "split" or "same", or nothing for Not now, which
+    // only ends its offer.
+    async team(name, teamup) {
+      const r = rows.get(name);
+      if (!r || !r.me) return false;
+      const ok = await ask((r.self ? "" : base(r.ip)) + "/gameday/panels?" + (teamup ? "teamup=" + teamup : "teamask=0"), 8000, { method: "POST" });
+      if (ok) r.me = Object.assign({}, r.me, { teamask: false }, teamup ? { teamup } : {});
       changed();
       return !!ok;
     },

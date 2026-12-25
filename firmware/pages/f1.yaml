@@ -121,12 +121,22 @@ interval:
   # followed, on a lit screen: the dots glide between reads and Director
   # takes its turns. Only while the page is on the screen: f1_up() can stay
   # true for a tick after the owner picks Weather or Flights, and a frame
-  # drawn then would go into the picture their page is showing.
-  - interval: 200ms
+  # drawn then would go into the picture their page is showing. NASCAR's
+  # and IndyCar's scenes move, so 15 a second while one is up (racing_show.h).
+  - id: gd_f1_tick
+    interval: 200ms
     then:
       - lambda: |-
-          if (id(gameday_ctl).f1_up() && lv_screen_active() == id(gd_f1_page)->obj)
+          const bool up = id(gameday_ctl).f1_up() && lv_screen_active() == id(gd_f1_page)->obj;
+          if (up)
             id(gd_f1_draw).execute();
+          #if RACING_BOARDS()
+          const uint32_t every = up ? id(gameday_ctl).f1_frame_ms() : 200;
+          if (every != id(gd_f1_tick)->get_update_interval()) {
+            id(gd_f1_tick)->set_update_interval(every);
+            id(gd_f1_tick)->start_poller();
+          }
+          #endif
 
 lvgl:
   pages:

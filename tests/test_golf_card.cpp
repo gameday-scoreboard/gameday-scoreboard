@@ -155,6 +155,83 @@ static void test_changed() {
                        row(3, "Smalley", 3, false, "-13", 12, 1)});
   golf_card_rows(c, 0, true, nullptr, 0, rb, nx);
   CHECK(golf_card_changed(ra, rb));
+  // Fourth catches third: Smalley is T3 and nothing else moved. A single
+  // panel shows no T in that row, so there is nothing to move there.
+  const GolfBoard d = board({row(1, "Greyserman", 1, false, "-16", 14, 1), row(2, "Li", 2, false, "-15", 15, 1),
+                             row(3, "Smalley", 3, true, "-13", 12, 1), row(4, "Penge", 3, true, "-13", 11, 1)});
+  golf_card_rows(d, 0, true, nullptr, 0, rb, nx);
+  CHECK(golf_card_changed(ra, rb));
+  golf_card_rows(a, 0, false, nullptr, 0, ra, nx);
+  golf_card_rows(d, 0, false, nullptr, 0, rb, nx);
+  CHECK(!golf_card_changed(ra, rb));
+  // The leader caught shows on both: the strip has the T
+  const GolfBoard e = board({row(1, "Greyserman", 1, true, "-16", 14, 1), row(2, "Li", 2, false, "-15", 15, 1),
+                             row(3, "Smalley", 3, false, "-13", 12, 1)});
+  golf_card_rows(e, 0, false, nullptr, 0, rb, nx);
+  CHECK(golf_card_changed(ra, rb));
+}
+
+// Third is T3 now that fourth caught them: the turn opens on the 3, the row
+// rolls, and T3 is in after it. The T is drawn in the gold or dim place colour
+// at x 0 to 4, left of where a plain 3 sits.
+static void test_third_tied() {
+  const std::vector<GolfRow> top = {row(1, "Greyserman", 1, false, "-16", 14, 1), row(2, "Li", 2, false, "-15", 15, 1)};
+  std::vector<GolfRow> a = top, b = top;
+  a.push_back(row(3, "Smalley", 3, false, "-13", 12, 1));
+  b.push_back(row(3, "Smalley", 3, true, "-13", 12, 1));
+  b.push_back(row(4, "Penge", 3, true, "-13", 11, 1));
+  const GolfBoard was = board(a), now = board(b);
+  const GolfCardTurn t = turn_of(now, &was, true);
+  CHECK(t.changed);
+  Pic p(128, 64), still(128, 64);
+  golf_card_draw(p.c, t, 300, 300, true);  // the old board
+  golf_card_draw(still.c, turn_of(was, nullptr, true), 300, 300, true);
+  CHECK(p.count(0, 51, 128, 64, kGolfDim) == still.count(0, 51, 128, 64, kGolfDim));
+  golf_card_draw(p.c, t, 1100, 1100, true);  // half way: on the move
+  golf_card_draw(still.c, turn_of(now, nullptr, true), 1100, 1100, true);
+  int differ = 0;
+  for (int y = 51; y < 64; y++)
+    for (int x = 0; x < 128; x++)
+      differ += p.c.get(x, y) != still.c.get(x, y);
+  CHECK(differ > 50);
+  golf_card_draw(p.c, t, 3000, 3000, true);
+  golf_card_draw(still.c, turn_of(now, nullptr, true), 3000, 3000, true);
+  differ = 0;
+  for (int y = 35; y < 64; y++)
+    for (int x = 0; x < 128; x++)
+      differ += p.c.get(x, y) != still.c.get(x, y);
+  CHECK(differ == 0);
+}
+
+// A turn cut off in its first 0.7 s never left the last turn's board, so the
+// next one moves from that again.
+static void test_left() {
+  const GolfBoard was = board({row(1, "Greyserman", 1, false, "-16", 14, 1), row(2, "Li", 2, false, "-15", 15, 1)});
+  const GolfBoard now = board({row(2, "Li", 1, false, "-17", 16, 1), row(1, "Greyserman", 2, false, "-16", 14, 1)});
+  const GolfCardTurn t = turn_of(now, &was, true);
+  CHECK(golf_card_left(t, 400)[0].id == 1u);
+  CHECK(golf_card_left(t, 700)[0].id == 2u);
+  CHECK(golf_card_left(t, 6000)[0].id == 2u);
+  // A turn with nothing to move opens on its own board
+  CHECK(golf_card_left(turn_of(now, nullptr, true), 0)[0].id == 2u);
+}
+
+// +1 to +2 is blue already: it flashes white. E to +1 is blue only now, so
+// that one flashes white too, and -2 to -1 blue.
+static void test_flash_over_par() {
+  const char *was_score[] = {"+1", "E", "-2"}, *now_score[] = {"+2", "+1", "-1"};
+  const uint32_t flash[] = {kGolfWhite, kGolfWhite, kGolfBlue}, still[] = {kGolfBlue, kGolfBlue, kGolfRed};
+  for (int i = 0; i < 3; i++) {
+    const GolfBoard was = board({row(1, "Li", 1, false, "-9", 14, 1), row(2, "Penge", 2, false, was_score[i], 15, 1)});
+    const GolfBoard now = board({row(1, "Li", 1, false, "-9", 14, 1), row(2, "Penge", 2, false, now_score[i], 16, 1)});
+    const GolfCardTurn t = turn_of(now, &was, true);
+    Pic p(128, 64);
+    golf_card_draw(p.c, t, 1600, 1600, true);
+    CHECK(p.count(100, 37, 128, 50, flash[i]) > 10);
+    CHECK(p.count(100, 37, 128, 50, still[i]) == 0);
+    golf_card_draw(p.c, t, 1900, 1900, true);
+    CHECK(p.count(100, 37, 128, 50, still[i]) > 10);
+  }
 }
 
 static void test_frames_wide() {
@@ -279,6 +356,9 @@ static void test_place_past_100() {
 int main() {
   test_hole();
   test_changed();
+  test_third_tied();
+  test_left();
+  test_flash_over_par();
   test_frames_wide();
   test_frames_change();
   test_frames_narrow_and_third();

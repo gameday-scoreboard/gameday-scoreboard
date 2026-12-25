@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 
 #include "esphome/core/hal.h"
 #include "esphome/core/helpers.h"
@@ -51,7 +52,7 @@ int GamedayComponent::games_fav_(uint8_t league, uint32_t away_id, uint32_t home
   int best = ::espn::kTileNotFav;
   for (uint8_t i = 0; i < FAV_MAX; i++) {
     const uint32_t id = this->fav_id_(i);
-    if (!this->fav_counts_(i) || (uint8_t) this->fav_league_(i) != league || (id != away_id && id != home_id))
+    if (!this->fav_counts_(i) || !::espn::same_clubs(this->fav_league_(i), league) || (id != away_id && id != home_id))
       continue;
     const int at = this->fav_in_list_(i) ? i : i + kGamesOutside;
     best = at < best ? at : best;
@@ -230,7 +231,12 @@ void GamedayComponent::games_frame_() {
       ::espn::games_board_draw(c, in);
       break;
   }
-  this->ufc_send_(buf, c.w, c.h);
+  // Three panels in a row draw two of them. Clear the third, where the UFC
+  // page leaves its column in this picture.
+  const int full = (int) buf->header.w;
+  for (int y = 0; full > c.w && y < c.h; y++)
+    memset(c.px + (size_t) y * c.stride + c.w, 0, sizeof(uint16_t) * (size_t) (full - c.w));
+  this->ufc_send_(buf, full, c.h);
 }
 
 void GamedayComponent::start_games_job_(const ::espn::GamesRead &r) {

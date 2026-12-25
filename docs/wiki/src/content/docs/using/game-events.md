@@ -43,7 +43,7 @@ Every event has these fields. Every value is text, so match `"true"` and `"7"` i
 | `sport` | `football`, `baseball`, `basketball`, `hockey`, `soccer` or `volleyball`. |
 | `team`, `opponent` | The two sides, like `DAL` and `PHI`. `team` is the side the event is about: the side that scored, the side that leads now, or for the rest, the side on the left of the board. |
 | `team_score`, `opponent_score` | The score now, `team`'s first. In volleyball, the sets won. |
-| `my_team` | `true` when `team` is your team. Always `false` in Live games, where neither side is yours. |
+| `my_team` | `true` when `team` is your team. When two of your favorites play each other, either one is. Always `false` in Live games, where neither side is yours. |
 | `team_color`, `opponent_color` | ESPN's color for each side, like `#002A5C`. |
 | `team_rgb`, `opponent_rgb` | The same colors as `0,42,92`, ready for a light's `rgb_color`. |
 | `game_id` | ESPN's id for the game. |
@@ -135,6 +135,7 @@ data:
 - The events of one moment come together and in order: a touchdown that takes the lead is a `score`, then a `lead_change`. A score on the last play arrives with the final.
 - Each one comes once. When the board takes turns between games, in Live games or with two favorites playing at once, a score in the game that's off the board arrives when the board comes back to that game.
 - Events come only while **Showing** is on the Scoreboard and the panel is lit. On any other page, with **Panel on** off, or with the screen off for the night, the panel sends none. Back on the Scoreboard the first event is the next thing that happens: a score from while it was away never fires.
+- A favorite's game in progress that the panel didn't read for over an hour, because it was in Live games, on a playlist without that team or without internet, is picked up as it stands. Game Status and the scores update, and what happened in between sends no events, the final included.
 - After the panel restarts, or starts following a game already under way, the first event is the next thing that happens, not the ones before it. A panel turned on inside the heads-up window sends no heads-up for that game.
 - ESPN sometimes serves an older copy of a game for a moment. The panel ignores a score that goes down and comes back, so nothing repeats. A score ESPN takes back for good, like a touchdown overturned on review, counts after a minute and a half, without an event. If the next score or the final comes during that time, its event goes out when the minute and a half is up. That includes a field goal that arrives in the same update that takes a touchdown off, and in football a new touchdown that brings the score back to where it was, once ESPN has shown a play after the overturned one.
 - A period ends at the break after it, or when the next one is under way if the panel missed the break. The final ends the last period itself.
@@ -169,8 +170,8 @@ Each event is a `POST` with a small JSON body, the same fields as above with `ev
 
 - The address starts with `http://`. The panel doesn't post over `https://`: it is meant for something on your home network, and a second secure connection beside ESPN's would cost the panel memory it needs for the board.
 - The address is plain letters, numbers and symbols, with no spaces. The device page says so when it has an accented letter or a curly quote; copy it from the browser's address bar, which writes those out in a form the panel takes.
-- Each event gets one try, with a few seconds to answer. A listener that is down misses the event; the panel never holds up the board waiting for it, and never retries. Events wait while the panel's Wi-Fi is down, up to the last six. Posting leaves no memory behind, so a webhook can stay on through weeks of game days without a restart.
-- The card says how the last post went: delivered, an error code from your listener, or no answer.
+- Each event gets one try, with about 8 seconds to connect and answer. A listener that is down misses the event; the panel never holds up the board waiting for it, and never retries. Events wait while the panel's Wi-Fi is down, up to the last six. Posting leaves no memory behind, so a webhook can stay on through weeks of game days without a restart.
+- The card says how the last post went: delivered, an error code from your listener, or no answer. Only the status code of the answer matters; the panel ignores the rest.
 - Home Assistant has webhooks of its own: an automation with a **Webhook** trigger gives you an address like `http://homeassistant.local:8123/api/webhook/<id>` that works here too. A name ending in `.local` is looked up on your network the way your phone does it; if the card says the last post got no answer, use the IP address instead.
 
 ## Entities for the game

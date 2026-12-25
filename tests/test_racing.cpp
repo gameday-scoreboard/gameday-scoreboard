@@ -20,6 +20,7 @@
 #include "racing.h"
 #include "racing_big.h"
 #include "racing_page.h"
+#include "read_pace.h"
 
 using namespace espn;
 
@@ -109,10 +110,9 @@ static void test_names() {
   CHECK(f1_flag("WHATEVER") == F1Flag::NONE);
 }
 
-struct StrSource : WxSource {
+struct StrSource : ByteSource {
   explicit StrSource(const std::string &s) : s(s) {}
-  int read() override { return i < s.size() ? (unsigned char) s[i++] : -1; }
-  size_t readBytes(char *dst, size_t n) override {
+  size_t next_block(char *dst, size_t n) override {
     size_t k = std::min(n, s.size() - i);
     memcpy(dst, s.data() + i, k);
     i += k;
@@ -691,6 +691,16 @@ static void test_reads() {
   CHECK_EQ(ids[0], 102u);
   CHECK_EQ(ids[18], 100u);
   CHECK_EQ(ids[19], 101u);
+  // The same for one stopped at the round's time limit, whose link still
+  // trickled: 102's reply is too slow to finish in 90 s
+  ReadPace pace(0);
+  pace.set_limit(0, 90 * 1000);
+  CHECK(pace.ask(90 * 1000, 1024) == 0);
+  CHECK(f1_round_stops(false, 200, pace.cut()));
+  n = f1_pick_reads(r, kF1AllScenes, -1, 1000, ids, 20, pace.cut() ? 102 : 0);
+  CHECK_EQ(ids[0], 101u);
+  CHECK_EQ(ids[1], 103u);
+  CHECK_EQ(ids[19], 102u);
   // Your driver only: just the driver and the cars either side
   n = f1_pick_reads(r, 1 << (uint8_t) F1Scene::DRIVER, 8, 1000, ids, kF1StatReads);
   CHECK_EQ((int) n, 3);
@@ -793,6 +803,126 @@ static void test_urls() {
   f1_url(url, sizeof(url), 2, 4294967295u, 4294967295u, 4294967295u);
   CHECK(strlen(url) < sizeof(url) - 1);
   CHECK(strstr(url, "/statistics") != nullptr);
+}
+
+// Orders at random, with cars that join, drop out and share a place: each
+// car keeps what was read for it, and ties go by the document's order.
+static void test_order_in_place() {
+  uint32_t seed = 7;
+  auto rnd = [&seed](uint32_t n) { return (seed = seed * 1103515245u + 12345u) / 65536u % n; };
+  static F1Race r;
+  f1_begin(r, 5, F1Kind::RACE);
+  std::vector<uint32_t> field;
+  for (int round = 0; round < 2000; round++) {
+    F1Order o;
+    std::vector<std::pair<int, uint32_t>> want;
+    for (uint32_t id = 1; id <= 30 && o.n < kF1Cars; id++) {
+      const uint32_t car = 1 + (id * 7 + (uint32_t) round / 50) % 30;
+      if (rnd(8) == 0)
+        continue;
+      F1Entry &e = o.e[o.n++];
+      e.id = car;
+      e.order = (uint8_t) (round % 5 == 0 ? 0 : rnd(20));
+      e.grid = (uint8_t) rnd(20);
+      snprintf(e.num, sizeof(e.num), "%u", (unsigned) car);
+      want.push_back({e.order != 0 ? e.order : 100 + (e.grid != 0 ? e.grid : 99), car});
+    }
+    std::stable_sort(want.begin(), want.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    std::vector<uint32_t> now;
+    for (const auto &x : want)
+      now.push_back(x.second);
+    const bool moved = f1_apply_order(r, o, nullptr, 1000);
+    CHECK_EQ(moved, now != field);
+    CHECK_EQ((size_t) r.n, now.size());
+    for (size_t i = 0; i < now.size(); i++) {
+      F1Car &c = r.car[i];
+      CHECK_EQ(c.id, now[i]);
+      const bool had = std::find(field.begin(), field.end(), c.id) != field.end();
+      CHECK_EQ(c.stat_ms, had ? c.id * 10 : 0u);  // what its own read left, or a new car's nothing
+      c.stat_ms = c.id * 10;
+      CHECK_STR(c.code, c.num);
+    }
+    for (size_t i = r.n; i < kF1Cars; i++)
+      CHECK_EQ(r.car[i].id, 0u);
+    field = now;
+  }
+}
+
+// Another series is read at its own address, with ids too long for 32 bits,
+// and one that sends no session types has a race, not a session it skips.
+static void test_second_series() {
+  static const RacingSeries kOther{"other-cup", "OTHER", false, false, 60000, 300000, 5 * 3600};
+  char url[160];
+  f1_weekend_url(url, sizeof(url), kOther);
+  CHECK_STR(url, "https://site.api.espn.com/apis/site/v2/sports/racing/other-cup/scoreboard");
+  f1_url(url, sizeof(url), 1, 202602150001ull, 202602150002ull, 0, kOther);
+  CHECK_STR(url, "https://sports.core.api.espn.com/v2/sports/racing/leagues/other-cup/events/202602150001/competitions/"
+                 "202602150002/status");
+
+  const std::string doc =
+      "{\"events\":[{\"id\":\"202602150001\",\"name\":\"Daytona 500\",\"competitions\":[{\"id\":\"202602150002\","
+      "\"date\":\"2026-02-15T18:30Z\",\"status\":{\"type\":{\"state\":\"post\"}}}]}]}";
+  const int64_t start = 1771180200;
+  StrSource src(doc), f1(doc);
+  F1Weekend w;
+  CHECK(parse_f1_weekend_from(src, start, w, kOther));
+  CHECK(w.series == &kOther);
+  CHECK(w.event == 202602150001ull);
+  CHECK(w.ns == 1 && w.s[0].comp == 202602150002ull && w.s[0].kind == F1Kind::RACE);
+  CHECK_STR(w.name, "DAYTONA 500");
+  // Its result stays up as long as the series says
+  CHECK(f1_active(w, start + 5 * 3600 - 1) == 0);
+  CHECK(f1_active(w, start + 5 * 3600) == -1);
+  // F1 rules on the same document: no type is no race, and three hours
+  F1Weekend v;
+  CHECK(parse_f1_weekend_from(f1, start, v));
+  CHECK(v.series == &kF1Series && v.s[0].kind == F1Kind::OTHER);
+  CHECK(f1_active(v, start + 3 * 3600 - 1) == 0);
+  CHECK(f1_active(v, start + 3 * 3600) == -1);
+  // Its rounds and how old one may get
+  CHECK_EQ(f1_round_every(false, kOther), 60000u);
+  CHECK_EQ(f1_round_every(true, kOther), 60000u);  // its order can move after the finish
+  CHECK(f1_fresh(false, 1000, 1000 + 299999, kOther) && !f1_fresh(false, 1000, 1000 + 300000, kOther));
+  // A race of 267 laps
+  const std::string late = "{\"period\":267,\"type\":{\"state\":\"in\"}}";
+  StrSource ls(late);
+  F1Status st;
+  CHECK(parse_f1_status_from(ls, st) && st.lap == 267);
+  // Its cars count laps past 250, and a car that stops there is out
+  const std::string laps =
+      "{\"splits\":{\"categories\":[{\"stats\":[{\"name\":\"lapsCompleted\",\"value\":266.0}]}]}}";
+  StrSource lp(laps);
+  F1Stat x;
+  CHECK(parse_f1_stat_from(lp, x) && x.laps == 266);
+  F1Race r;
+  f1_begin(r, 1, F1Kind::RACE);
+  F1Order o;
+  o.n = 2;
+  for (uint8_t i = 0; i < 2; i++) {
+    o.e[i].id = i + 1;
+    o.e[i].order = i + 1;
+  }
+  f1_apply_order(r, o, nullptr, 1000);
+  r.state = F1State::IN;
+  r.lap = 267;
+  CHECK_EQ((int) f1_leader_laps(r), 266);
+  f1_apply_stat(r, 1, x, 1000);
+  f1_apply_stat(r, 2, x, 1000);
+  CHECK_EQ((int) f1_leader_laps(r), 266);
+  CHECK(!r.car[0].out && !r.car[1].out && r.car[1].down == 0);
+  r.lap = 267 + kF1OutLaps;
+  F1Stat lead = x;
+  lead.laps = 266 + kF1OutLaps;
+  f1_apply_stat(r, 1, lead, 2000);
+  f1_apply_stat(r, 2, x, 2000);
+  CHECK(!r.car[0].out && r.car[1].out && r.car[1].down == kF1OutLaps);
+  // An id sent as a number keeps all twelve digits
+  const std::string num = "{\"events\":[{\"id\":202602150001,\"name\":\"Daytona 500\",\"competitions\":[{\"id\":202602150002,"
+                          "\"date\":\"2026-02-15T18:30Z\",\"status\":{\"type\":{\"state\":\"post\"}}}]}]}";
+  StrSource ns(num);
+  F1Weekend u;
+  CHECK(parse_f1_weekend_from(ns, start, u, kOther));
+  CHECK(u.event == 202602150001ull && u.s[0].comp == 202602150002ull);
 }
 
 // A round's 22 statistics reads each keep their own bit, so every one that
@@ -1333,6 +1463,11 @@ static void test_overtake_rules() {
   std::swap(o.e[2].order, o.e[3].order);
   CHECK_EQ((int) f1_apply_round(late, st, o, &w, 2310000 + kF1StaleMs, 2310000), 0);
   CHECK_EQ((int) late.nm, 1);
+  f1_pop_moment(late);
+  // A series with slower rounds says how long that is
+  std::swap(o.e[2].order, o.e[3].order);
+  CHECK_EQ((int) f1_apply_round(late, st, o, &w, 5000000 + kF1StaleMs * 2, 5000000, 0, kF1StaleMs * 2), 0);
+  CHECK_EQ((int) late.nm, 1);
   // On before the start, the page sees the lights go out
   F1Race early;
   f1_begin(early, 11, F1Kind::RACE);
@@ -1764,6 +1899,8 @@ int main() {
   test_replay();
   test_reads();
   test_urls();
+  test_order_in_place();
+  test_second_series();
   test_stat_mask();
   test_round_rules();
   test_gap_rules();
