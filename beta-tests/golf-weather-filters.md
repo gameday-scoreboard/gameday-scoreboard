@@ -1,0 +1,3 @@
+- try: Follow a golfer during a tournament. The leaderboard, holes and scores match ESPN's.
+- try: Open Weather and Flights under Showing. The forecast is for your town and the planes have their routes.
+- try [live-game]: After a basketball, football, baseball or hockey game, the Game leaders card has the right names and numbers.

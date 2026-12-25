@@ -22,16 +22,22 @@ __attribute__((noinline)) inline void keep(JsonObject o, std::initializer_list<c
     o[JsonString(key, true)] = true;
 }
 
-// The object at o[key], made when it isn't there.
+// The object at o[key], made when it isn't there. Not for a key already kept
+// whole (`true`): it would keep only the fields added next.
 __attribute__((noinline)) inline JsonObject keep_in(JsonObject o, const char *key) {
   JsonVariant v = o[JsonString(key, true)];
   return v.is<JsonObject>() ? v.as<JsonObject>() : o[JsonString(key, true)].to<JsonObject>();
 }
 
 // What to keep of every element of the list o[key], made when it isn't there.
-// ArduinoJson filters a whole list by the filter's first element.
+// ArduinoJson filters a whole list by the filter's first element. A list or
+// element already kept whole (`true`) stays whole: the object returned is null
+// and takes no keys.
 __attribute__((noinline)) inline JsonObject keep_each(JsonObject o, const char *key) {
-  JsonArray list = o[JsonString(key, true)];
+  JsonVariant v = o[JsonString(key, true)];
+  if (v == true)
+    return JsonObject();
+  JsonArray list = v;
   if (list.isNull())
     list = o[JsonString(key, true)].to<JsonArray>();
   return list.size() == 0 ? list.add<JsonObject>() : list[0].as<JsonObject>();
