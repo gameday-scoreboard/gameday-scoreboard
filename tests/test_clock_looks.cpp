@@ -489,7 +489,7 @@ static void test_bulbs() {
 static void test_sun() {
   static const struct {
     int rise, set, want_rise, want_set;
-  } kSuns[] = {{445, 1045, 445, 1045}, {177, -1, 177, 1439}, {-1, -1, 390, 1110}, {-1, 47, 390, 1110}, {0, 0, 390, 1110}};
+  } kSuns[] = {{445, 1045, 445, 1045}, {177, -1, 177, 1440}, {1439, -1, 1439, 1440}, {-1, -1, 390, 1110}, {-1, 47, 390, 1110}, {0, 0, 390, 1110}};
   for (const auto &z : kSuns) {
     ClkNow t;
     t.sun(z.rise, z.set);

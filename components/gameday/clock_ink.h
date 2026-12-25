@@ -274,7 +274,7 @@ struct ClkNow {
   void sun(int rise, int set) {
     const bool up = rise >= 0 && (set < 0 || set > rise);
     this->sunrise = up ? rise : 390;
-    this->sunset = !up ? 1110 : set < 0 ? 1439 : set;
+    this->sunset = !up ? 1110 : set < 0 ? 1440 : set;
   }
   // The date and AM or PM as one number, for a look to see that they changed
   int day() const { return ((this->month * 32 + this->mday) * 7 + this->wday) * 2 + (this->hour >= 12); }

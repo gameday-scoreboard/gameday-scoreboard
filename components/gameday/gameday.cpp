@@ -8266,8 +8266,10 @@ bool GamedayComponent::wx_wanted_() const {
 }
 
 bool GamedayComponent::clock_wants_wx_() const {
-  // A valid forecast's first day is today (wx_day_tick_)
-  if (this->standby_ || this->wake_.clock_look != (uint8_t) ::espn::ClkLook::SKY || this->wx_forecast_.valid)
+  // A valid forecast's first day is today (wx_day_tick_). After a change of
+  // time zone its sunrise and sunset are the old zone's until it is read again.
+  if (this->standby_ || this->wake_.clock_look != (uint8_t) ::espn::ClkLook::SKY ||
+      (this->wx_forecast_.valid && !this->wx_reread_))
     return false;
   const FxState *f = this->fx_state_;
   if (f == nullptr || f->page == nullptr)
