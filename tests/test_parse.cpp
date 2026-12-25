@@ -6024,28 +6024,16 @@ static void test_demo() {
     total_ms += kDemoSteps[i].hold_ms;
   CHECK(total_ms == 52500);
 
-  // The built-in colors are in teams.h's order, so a table one row off shows
-  // here: every team in these recorded games has the color ESPN sent with it.
-  const std::pair<League, const char *> recorded[] = {
-      {League::NFL, "scoreboard_nfl"},      {League::NCAA, "scoreboard_ncaa_live"}, {League::MLB, "day_mlb_20261012"},
-      {League::MLS, "day_mls_20261028"},    {League::EPL, "day_epl_20261031"},      {League::NWSL, "day_nwsl_20261108"},
-      {League::NBA, "day_nba_20261015"},    {League::WNBA, "day_wnba_20260830"},    {League::MCBB, "day_mcbb_20261106"},
-      {League::WCBB, "day_wcbb_20261106"},  {League::NHL, "day_nhl_20261009"},      {League::WCVB, "day_wcvb_20261203"},
-  };
-  for (const auto &rec : recorded) {
-    JsonDocument doc;
-    CHECK(!deserializeJson(doc, slurp((std::string("fixtures/") + rec.second + ".json").c_str())));
-    int seen = 0;
-    for (JsonObject ev : doc["events"].as<JsonArray>())
-      for (JsonObject side : ev["competitions"][0]["competitors"].as<JsonArray>()) {
-        const Team *team = find_team(rec.first, (uint32_t) atoi(side["team"]["id"] | "0"));
-        if (team == nullptr || !side["team"]["color"].is<const char *>())
-          continue;
-        CHECK_EQ(team_rgb(team), parse_color(side["team"]["color"].as<const char *>()));
-        seen++;
-      }
-    CHECK(seen >= 4);
-  }
+  // Every football team has its color (the demo is football only), and the
+  // color table matches teams.h, where football comes first.
+  size_t football = 0;
+  while (football < kTeamCount && league_sport(kTeams[football].league) == Sport::FOOTBALL)
+    football++;
+  CHECK(kTeamColorCount == football);
+  for (size_t t = 0; t < football && t < kTeamColorCount; t++)
+    CHECK(kTeamColors[t].league == kTeams[t].league && kTeamColors[t].espn_id == kTeams[t].espn_id);
+  CHECK(team_rgb(League::NFL, 6) == 0x002A5C);
+  CHECK(team_rgb(League::NFL, 999999) == 0xFFFFFF);
 
   // The script: starts before kickoff, ends final with the home side ahead,
   // scores never go down, and the splashes fire along the way.

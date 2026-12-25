@@ -12,7 +12,6 @@
 #include "clock_look.h"
 #include "clock_nixie.h"
 #include "clock_sky.h"
-#include "clock_team.h"
 
 namespace espn {
 
@@ -41,9 +40,6 @@ inline uint32_t clk_draw(ClkFrame &f, ClkKeep &k, uint8_t look, const ClkNow &t)
       break;
     case ClkLook::FLIP:
       next = clk_flip(f, k, t);
-      break;
-    case ClkLook::TEAM:
-      next = clk_team(f, k, t);
       break;
     case ClkLook::BULBS:
       next = clk_bulbs(f, k, t);

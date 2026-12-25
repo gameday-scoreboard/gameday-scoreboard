@@ -178,9 +178,9 @@ void GamedayComponent::demo_show_step_(bool splash) {
     g.opp_abbr = m.away->abbr;
     g.opp_id = m.away->espn_id;
     g.opp_logo = ::espn::team_logo_url(m.away->league, m.away->espn_id, m.away->abbr);
-    snprintf(color, sizeof(color), "%06X", (unsigned) ::espn::team_rgb(m.home));
+    snprintf(color, sizeof(color), "%06X", (unsigned) ::espn::team_rgb(m.home->league, m.home->espn_id));
     g.team_color = color;
-    snprintf(color, sizeof(color), "%06X", (unsigned) ::espn::team_rgb(m.away));
+    snprintf(color, sizeof(color), "%06X", (unsigned) ::espn::team_rgb(m.away->league, m.away->espn_id));
     g.opp_color = color;
   }
   g.valid = true;

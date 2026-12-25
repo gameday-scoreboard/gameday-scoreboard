@@ -1,6 +1,6 @@
 # The Clock page's looks (components/gameday/clock_looks.h; the clklook setting):
-# digital, nixie tubes, two dials, flip cards, the team's color, an old
-# scoreboard's bulbs, the ballpark's sky. Each is drawn whole, whatever the
+# digital, nixie tubes, two dials, flip cards, an old scoreboard's bulbs, the
+# ballpark's sky. Each is drawn whole, whatever the
 # screen's size, into the screen's picture in PSRAM
 # (components/gameday/screen_picture.h), which Weather and Flights share, on a
 # canvas made the first time the Clock is up. Each says when it wants its next

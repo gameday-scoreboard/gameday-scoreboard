@@ -262,7 +262,6 @@ struct ClkNow {
   uint32_t ms{0};      // since boot, for what moves
   uint32_t sec_ms{0};  // ms when this second began
   int wday{0}, month{1}, mday{1};  // 0 Sunday, 1 January
-  uint32_t team{0};                // the favorite team's color as the panel draws it (clock_team.h), 0 none
   int sunrise{390}, sunset{1110};  // minutes into the day
   bool date{true};                 // Digital's Show date (WakePrefs::clock_nodate == 0)
 

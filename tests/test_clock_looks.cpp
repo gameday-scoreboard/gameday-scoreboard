@@ -6,7 +6,6 @@
 // size and the clock. Build with `make` in tests/.
 #include "clock_looks.h"
 
-#include <algorithm>
 #include <cstdio>
 #include <vector>
 
@@ -25,7 +24,7 @@ static int failed = 0, checked = 0;
   } while (0)
 
 static const int kSizes[5][2] = {{64, 64}, {128, 64}, {128, 128}, {192, 64}, {256, 64}};
-static const char *const kNames[kClkLooks] = {"digital", "nixie", "wall", "night", "flip", "team", "bulbs", "sky"};
+static const char *const kNames[kClkLooks] = {"digital", "nixie", "wall", "night", "flip", "bulbs", "sky"};
 
 // A picture with a margin of marked pixels all round, so a write outside it
 // shows, and rows longer than the picture, as LVGL's buffers can have.
@@ -98,12 +97,11 @@ static int hms(int h, int m, int s) { return h * 3600 + m * 60 + s; }
 
 // Draws as the page does: when a look asked for its next frame, or when the
 // second turned, on a 50 ms tick.
-static void run(Screen &s, uint8_t look, int from, int ms, uint32_t team = 0) {
+static void run(Screen &s, uint8_t look, int from, int ms) {
   uint32_t due = 0;
   int second = -1;
   for (int i = 0; i <= ms; i += 50) {
     ClkNow t = when(from + i / 1000, i % 1000);
-    t.team = team;
     if (t.second == second && (int32_t) (t.ms - due) < 0)
       continue;
     second = t.second;
@@ -124,7 +122,6 @@ static void test_bounds() {
         t.wday = i % 7;
         t.month = i % 12 + 1;
         t.mday = i % 31 + 1;
-        t.team = i % 3 == 0 ? 0 : 0x00338D * (uint32_t) (i % 5 + 1) & 0xFFFFFF;
         a.fill(0x0000);
         b.fill(0xFFFF);
         a.k.fresh = b.k.fresh = true;
@@ -154,9 +151,8 @@ static void test_nothing_left() {
     for (uint8_t look = 0; look < kClkLooks; look++)
       for (const auto &turn : kTurns) {
         Screen s(z[0], z[1], 0x1234), fresh(z[0], z[1], 0x4321);
-        run(s, look, turn.from, 7900, 0xFFB612);
-        ClkNow t = when(turn.from + 7, 900);
-        t.team = 0xFFB612;
+        run(s, look, turn.from, 7900);
+        const ClkNow t = when(turn.from + 7, 900);
         clk_draw(s.f, s.k, look, t);
         clk_draw(fresh.f, fresh.k, look, t);
         int x = 0, y = 0;
@@ -396,72 +392,6 @@ static void test_bulbs() {
   CHECK(marks == 0, "%d pixels of unlit bulbs show on the board", marks);
 }
 
-// Team jersey's hem: at 29 s, half of the 128 pixels along the bottom are the
-// number's color and the rest dim. A dark cloth has white numbers and a light
-// one dark numbers, and the cloth is the team's color.
-static void test_team() {
-  Screen s(128, 64, 0);
-  ClkNow t = when(hms(10, 10, 29), 900);
-  t.team = 0xC8102E;
-  clk_draw(s.f, s.k, (uint8_t) ClkLook::TEAM, t);
-  CHECK(s.at(0, 63) == 0xFFFF && s.at(63, 63) == 0xFFFF, "a red jersey's stripe is not white: %04x", s.at(0, 63));
-  CHECK(red(s.at(64, 63)) < 90 && blue(s.at(64, 63)) < 40, "the stripe is past half at 30 s: %04x", s.at(64, 63));
-  CHECK(red(s.at(1, 1)) > 90 && green(s.at(1, 1)) < 40 && blue(s.at(1, 1)) < 60, "the cloth is not red: %04x", s.at(1, 1));
-  Screen g(128, 64, 0);
-  t.team = 0xFFB612;
-  clk_draw(g.f, g.k, (uint8_t) ClkLook::TEAM, t);
-  CHECK(red(g.at(1, 1)) > 150 && green(g.at(1, 1)) > 90 && blue(g.at(1, 1)) < 40, "the cloth is not gold: %04x", g.at(1, 1));
-  CHECK(red(g.at(0, 63)) < 30, "a gold jersey's stripe is not dark: %04x", g.at(0, 63));
-  // Nobody's favorite yet: blue
-  t.team = 0;
-  clk_draw(s.f, s.k, (uint8_t) ClkLook::TEAM, t);
-  CHECK(blue(s.at(1, 1)) > 100 && red(s.at(1, 1)) < 50, "no team is not blue: %04x", s.at(1, 1));
-  // The digits are what the time says: 11:11 has no ink where a 1 has none,
-  // and a 1's stem runs down the middle of its box (27 wide from x 5)
-  Screen one(128, 64, 0);
-  t = when(hms(11, 11, 14), 900);
-  t.team = 0xC8102E;
-  clk_draw(one.f, one.k, (uint8_t) ClkLook::TEAM, t);
-  for (int i = 0; i < 4; i++) {
-    const int x = 5 + i * 27 + (i / 2) * 10;
-    CHECK(one.at(x + 13, 30) == 0xFFFF, "digit %d of 11:11 has no stem: %04x", i, one.at(x + 13, 30));
-    CHECK(green(one.at(x + 2, 30)) < 60, "digit %d of 11:11 has ink at its left: %04x", i, one.at(x + 2, 30));
-  }
-}
-
-// A black team's jersey: very dark gray cloth that no pixel leaves off, with
-// white numbers and a white stripe, on every size.
-static void test_black_team() {
-  // ESPN's colors: the Steelers, Iowa, the Kings, the Reign
-  for (const uint32_t rgb : {0x000000u, 0x231F20u, 0x121212u, 0x292431u})
-    CHECK(clk_black_team(rgb), "%06x is not a black team", (unsigned) rgb);
-  // A dark color is still a color: the Texans, Bears, Kraken, Padres, Athletics
-  for (const uint32_t rgb : {0x021018u, 0x0B1C3Au, 0x000D33u, 0x2F241Du, 0x003831u, 0xFFFFFFu})
-    CHECK(!clk_black_team(rgb), "%06x is a black team", (unsigned) rgb);
-  for (const auto &z : kSizes) {
-    Screen s(z[0], z[1], 0);
-    ClkNow t = when(hms(10, 10, 29), 900);
-    t.team = kClkBlackCloth;
-    clk_draw(s.f, s.k, (uint8_t) ClkLook::TEAM, t);
-    // The cloth down the left edge, clear of the digits, the text and the hem
-    int off = 0, wrong = 0;
-    for (int y = 0; y < z[1] * 3 / 4; y++) {
-      const uint16_t p = s.at(0, y);
-      const int r = red(p), g = green(p), b = blue(p), hi = std::max({r, g, b}), lo = std::min({r, g, b});
-      off += lo == 0;
-      wrong += hi > 70 || hi - lo > 16;
-    }
-    CHECK(off == 0, "%dx%d: %d pixels of a black team's cloth have an LED off", z[0], z[1], off);
-    CHECK(wrong == 0, "%dx%d: %d pixels of a black team's cloth aren't dark gray", z[0], z[1], wrong);
-    int white = 0;
-    for (int y = 0; y < z[1]; y++)
-      for (int x = 0; x < z[0]; x++)
-        white += s.at(x, y) == 0xFFFF;
-    CHECK(white > z[0] * z[1] / 10, "%dx%d: only %d white pixels on a black team's jersey", z[0], z[1], white);
-    CHECK(s.at(0, z[1] - 1) == 0xFFFF, "%dx%d: a black team's stripe is %04x", z[0], z[1], s.at(0, z[1] - 1));
-  }
-}
-
 // Ballpark sky: bright at noon, dark at midnight, warm at sunset. The corner
 // above the digits is sky on every size.
 static void test_sky() {
@@ -547,8 +477,6 @@ int main() {
   test_digital_middle(false);
   test_bulbs();
   test_bulbs_edge();
-  test_team();
-  test_black_team();
   test_sky();
   test_nixie_empty();
   test_nixie_hour();

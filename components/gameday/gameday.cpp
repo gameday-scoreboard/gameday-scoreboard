@@ -8267,9 +8267,8 @@ void GamedayComponent::weather_view(::espn::WxPageView &v, int w, int h) const {
   ::espn::wx_page_compose(in, this->wx_now_(), v);
 }
 
-// The time for the Clock page's looks (clock_looks.h), with what three of them
-// follow: the first favorite's color, when the sun rises and sets, and
-// Digital's Show date.
+// The time for the Clock page's looks (clock_looks.h), with what two of them
+// follow: when the sun rises and sets, and Digital's Show date.
 // False until the clock is set.
 bool GamedayComponent::clock_now(::espn::ClkNow &t) const {
   const ESPTime now = this->time_->now();
@@ -8282,13 +8281,6 @@ bool GamedayComponent::clock_now(::espn::ClkNow &t) const {
   t.month = now.month;
   t.mday = now.day_of_month;
   t.date = this->wake_.clock_nodate == 0;
-  // Built in (team_colors.h): Live games never reads favorite #1's schedule
-  // while other teams' games are on.
-  const ::espn::Team *team = this->fallback_team_();
-  const uint32_t rgb = team == nullptr ? 0 : ::espn::team_rgb(team);
-  t.team = team == nullptr                ? 0
-           : ::espn::clk_black_team(rgb) ? ::espn::kClkBlackCloth
-                                         : ::espn::clock_color(true, rgb);
   const ::espn::ClkNow usual;  // the sun's times without a forecast
   t.sunrise = usual.sunrise;
   t.sunset = usual.sunset;

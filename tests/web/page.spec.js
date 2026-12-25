@@ -6725,14 +6725,14 @@ test("clock page: Look picks how the time is drawn", async ({ page, request }) =
   await pickPage(page, "Clock");
   const looks = page.locator("#clkLookChips .chip");
   await expect(page.locator("#clkCtls")).toBeVisible();
-  await expect(looks).toHaveText(["Digital", "Nixie tubes", "Wall clock", "Night dial", "Flip cards", "Team jersey", "Old scoreboard", "Ballpark sky"]);
+  await expect(looks).toHaveText(["Digital", "Nixie tubes", "Wall clock", "Night dial", "Flip cards", "Old scoreboard", "Ballpark sky"]);
   await expect(page.locator("#clkLookChips .chip.on")).toHaveText("Digital");
   await looks.nth(1).click();
   await expectSet(request, { clklook: "1" });
   await expect.poll(async () => (await deviceState(request)).clklook).toBe(1);
   await expect(page.locator("#clkLookChips .chip.on")).toHaveText("Nixie tubes");
-  await looks.nth(7).click();
-  await expectSet(request, { clklook: "7" });
+  await looks.nth(6).click();
+  await expectSet(request, { clklook: "6" });
   await pickPage(page, "Scoreboard");
   await expect(page.locator("#clkCtls")).toBeHidden();
 });

@@ -2553,7 +2553,7 @@ const homeColleges = (state) => {
     () => S.fllook || 0, (v) => setGD({ fllook: v }));
   // The live picture above shows each one as it's picked (clock_look.h's numbers)
   const clkLook = chipRow($("#clkLookChips"),
-    [[0, "Digital"], [1, "Nixie tubes"], [2, "Wall clock"], [3, "Night dial"], [4, "Flip cards"], [5, "Team jersey"], [6, "Old scoreboard"], [7, "Ballpark sky"]],
+    [[0, "Digital"], [1, "Nixie tubes"], [2, "Wall clock"], [3, "Night dial"], [4, "Flip cards"], [5, "Old scoreboard"], [6, "Ballpark sky"]],
     () => S.clklook || 0, (v) => setGD({ clklook: v }));
   const flEmptyHome = chipRow($("#flEmptyChips"), [[0, "Look farther out"], [1, "Show the weather"], [2, "Show the clock"]],
     () => S.flempty || 0, (v) => setGD({ flempty: v }));

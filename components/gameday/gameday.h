@@ -809,7 +809,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // What the Weather page draws now (weather_page.h), for a w x h screen.
   // Main loop only.
   void weather_view(::espn::WxPageView &v, int w, int h) const;
-  // The Clock page's look, 0 the page's own lines of text, and the time for it
+  // The Clock page's look (clock_look.h), and the time for it
   // (firmware/pages/clock_big.yaml); false until the clock is set.
   uint8_t clock_look() const { return this->wake_.clock_look; }
   bool clock_now(::espn::ClkNow &t) const;
