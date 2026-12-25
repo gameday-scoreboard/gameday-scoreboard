@@ -25,8 +25,11 @@ void GamedayComponent::lacrosse_grid(lv_obj_t *canvas) {
     lv_obj_set_size(canvas, w, h);
     lv_obj_set_pos(canvas, (card_w() - w) / 2, 42);
   }
-  ::espn::lacrosse_grid_draw(px, q, ::espn::rgb565(::espn::row_name_rgb(::espn::parse_color(this->game_.team_color))),
-                             ::espn::rgb565(::espn::row_name_rgb(::espn::parse_color(this->game_.opp_color))));
+  const uint32_t ours = ::espn::row_name_rgb(::espn::parse_color(this->game_.team_color));
+  const uint32_t theirs =
+      ::espn::lacrosse_grid_opp_rgb(ours, ::espn::row_name_rgb(::espn::parse_color(this->game_.opp_color)),
+                                    ::espn::row_name_rgb(this->game_.opp_alt));
+  ::espn::lacrosse_grid_draw(px, q, ::espn::rgb565(ours), ::espn::rgb565(theirs));
   lv_obj_invalidate(canvas);
 }
 
