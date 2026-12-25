@@ -64,3 +64,7 @@ The panel never holds the whole list. It reads 100 entries at a time and fetches
 The address can be up to 160 characters, and it saves together with a message that fills its box. When there is an address, the card shows the list, not the text box. Under the address, the device page says how the last read went: how many entries the list has, or that the address couldn't be reached and the panel will try again in a few minutes.
 
 The panel reads the file from your network like any other device, with no password. Don't point it at anything private.
+
+:::note[Coming in the next app update]
+When the list address opens a web page, like a share link in place of the file's own link, the iPhone and Android apps say so under the address, as the device page does: "That address opens a web page, not a text file." Until then they say the panel couldn't reach that address, and the fix is the same: use the link to the file itself.
+:::
