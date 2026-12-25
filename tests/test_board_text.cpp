@@ -60,6 +60,12 @@ static void test_stub_wraps_like_lvgl() {
   CHECK(drawn(l) == "Trivia night 7:|30");
   l.text = "Dinner is at 6:30";
   CHECK(drawn(l) == "Dinner is at 6:|30");
+  l.text = "Boston won 110-98";
+  CHECK(drawn(l) == "Boston won 110-|98");
+  l.text = "Wing night, $5.50";
+  CHECK(drawn(l) == "Wing night, $5.|50");
+  l.text = "All wings at $5.50";  // "$5" is letters 14 and 15, with no room for the "."
+  CHECK(drawn(l) == "All wings at|$5.50");
   l.w = 62;
   l.text = "Happy hour 5:30";
   CHECK(drawn(l) == "Happy|hour 5:|30");
@@ -206,8 +212,8 @@ static void test_numbers_stay_whole() {
   CHECK(l.label.font == &f16 && l.label.y == 8 && l.roll_ms == 0);
   // The message and news cards too, which don't ask for whole words.
   for (bool whole_words : {false, true}) {
-    CHECK(drawn(lay("Wings tonight $5.50", kCard, 64, 128, whole_words).label) == "Wings tonight|$5.50");
-    CHECK(drawn(lay("Celtics win 110-98", kCard, 64, 128, whole_words).label) == "Celtics win|110-98");
+    CHECK(drawn(lay("Wing night, $5.50", kCard, 64, 128, whole_words).label) == "Wing night,|$5.50");
+    CHECK(drawn(lay("Boston won 110-98", kCard, 64, 128, whole_words).label) == "Boston won|110-98");
     CHECK(drawn(lay("We raised $1,250.00", kCard, 64, 128, whole_words).label) == "We raised|$1,250.00");
     CHECK(drawn(lay("Batting over .300", kCard, 64, 128, whole_words).label) == "Batting over|.300");
     CHECK(drawn(lay("Low tonight is -5", kCard, 64, 128, whole_words).label) == "Low tonight is|-5");

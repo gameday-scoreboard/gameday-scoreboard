@@ -26,11 +26,12 @@ static constexpr uint32_t kBoardRollHoldMs = 2000;
 
 inline void board_roll_y_(void *label, int32_t v) { lv_obj_set_y((lv_obj_t *) label, v); }
 
-// LVGL may wrap at a space and on either side of one of LV_TXT_BREAK_CHARS
-// ("-", ",", ".", ":"), so on its own it makes "7:" and "30" of 7:30. True
-// when the letter at p is one of those inside a number, where no line may end:
-// a digit follows, and before it is a digit (7:30, 110-98, 1,250), a "$"
-// ($.50) or nothing (-5, .300). After a letter it ends a word ("Sat,7:30").
+// LVGL may wrap at a space, or after one of LV_TXT_BREAK_CHARS ("-", ",", ".",
+// ":"), which stays on its word's line, so by itself it makes "7:" and "30" of
+// 7:30. True when the letter at p is one of those inside a number, where no
+// line may end: a digit follows, and before it is a digit (7:30, 110-98,
+// 1,250), a "$" ($.50) or nothing (-5, .300). After a letter it ends a word
+// ("Sat,7:30").
 inline bool board_in_number(const char *text, const char *p) {
   if (*p == '\0' || strchr(":.,-", *p) == nullptr || p[1] < '0' || p[1] > '9')
     return false;

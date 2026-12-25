@@ -2,8 +2,8 @@
 // An object keeps what it was given, so a test can read it back. A font is a
 // fixed cell, as the Spleen fonts are, and text wraps by the rules LVGL 9.6's
 // lv_text.c has: a line may be exactly as wide as it is given, the space at
-// its end counts for nothing, it may end on either side of a break letter, and
-// a word wider than a whole line is cut.
+// its end counts for nothing, it may end after a break letter that fits on it
+// too, and a word wider than a whole line is cut.
 #pragma once
 
 #include <cstdint>
@@ -53,8 +53,10 @@ inline size_t stub_line_end(const std::string &t, size_t i, size_t cols, size_t 
       i++;
       continue;
     }
-    size_t n = t.find_first_of(LV_TXT_BREAK_CHARS "\n", i);  // a break letter is a word of its own
-    n = n == std::string::npos ? t.size() - i : n == i ? 1 : n - i;
+    size_t n = t.find_first_of(LV_TXT_BREAK_CHARS "\n", i);
+    n = n == std::string::npos ? t.size() - i : n - i;
+    if (i + n < t.size() && t[i + n] != ' ' && t[i + n] != '\n')
+      n++;  // the break letter stays with its word
     if (used + spaces + n > cols) {
       if (i == start)
         i += cols;
