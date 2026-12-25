@@ -78,6 +78,7 @@ struct Panel {
   // then, and on_connect reports get_sta() as always.
   void land() {
     this->wifi.on_air = this->wifi.radio.get_ssid().str();
+    this->app.joined();
     this->nets->note_connected(this->wifi.get_sta());
   }
   // The hotspot page's Save, as components/gameday/hotspot_save.cpp does it.
@@ -756,6 +757,79 @@ static void test_app_setup_fails_with_nothing_saved() {
   b.app.give_up();
   CHECK(b.live_pw() == "Cabin:pw-cabin");
   CHECK(b.wifi.radio.get_ssid().str() == "Cabin");
+}
+
+// The app sends a network that doesn't join, and one saved on the hotspot
+// page meanwhile does. The app's 30 seconds then run out on a working panel,
+// which stays on the network it joined: in an outage, in setup after "Reset
+// Wi-Fi" and on a new panel.
+static void test_hotspot_join_outlives_the_app_setup() {
+  Panel p;
+  p.wifi.save_wifi_sta("Home", "pw-home");
+  p.boot();
+  p.join();
+  p.wifi.on_air.clear();  // the router goes down
+  p.app.send("Hotel", "pw-wrong");
+  p.run(10000);
+  p.hotspot_save("Cabin", "pw-cabin");
+  p.join();
+  p.run(20000);
+  const std::string live = p.live_pw();
+  p.app.give_up();
+  CHECK(p.wifi.radio.get_ssid().str() == "Cabin");  // no join of Home on the working link
+  CHECK(p.wifi.on_air == "Cabin");
+  CHECK(p.wifi.disconnects == 0);
+  CHECK(p.live_pw() == live);
+  CHECK(p.wifi.get_sta().get_ssid().str() == "Cabin");
+  CHECK(p.saved() == "Cabin,Home");
+  // Over, so nothing goes on waiting for it.
+  CHECK(p.app.get_improv_state() == improv::STATE_PROVISIONED);
+
+  // In setup after "Reset Wi-Fi", and on a new panel: not back to the setup
+  // network, with no name, which is all the next drop would then try.
+  for (const bool reset : {true, false}) {
+    Panel s;
+    if (reset)
+      s.reset_from_home();
+    else
+      s.boot();
+    s.app.send("Hotel", "pw-wrong");
+    s.run(10000);
+    s.hotspot_save("Cabin", "pw-cabin");
+    s.join();
+    s.run(20000);
+    s.app.give_up();
+    CHECK(s.wifi.on_air == "Cabin");
+    CHECK(s.wifi.get_sta().get_ssid().str() == "Cabin");
+    CHECK(s.wifi.get_sta().get_password().str() == "pw-cabin");
+    CHECK(s.saved() == (reset ? "Cabin,Home" : "Cabin"));
+  }
+
+  // The link from before the send can still read as connected: no join since,
+  // so the app's try did fail and the panel goes back.
+  Panel o;
+  o.wifi.save_wifi_sta("Home", "pw-home");
+  o.boot();
+  o.join();
+  o.app.send("Hotel", "pw-wrong");
+  CHECK(o.wifi.is_connected());
+  o.app.give_up();
+  CHECK(o.wifi.radio.get_ssid().str() == "Home");
+  CHECK(o.app.get_improv_state() == improv::STATE_AUTHORIZED);
+
+  // Joined, then lost again before the 30 seconds ran out: off Wi-Fi, so
+  // every saved network is tried.
+  Panel l;
+  l.wifi.save_wifi_sta("Home", "pw-home");
+  l.boot();
+  l.join();
+  l.wifi.on_air.clear();
+  l.app.send("Hotel", "pw-wrong");
+  l.hotspot_save("Cabin", "pw-cabin");
+  l.join();
+  l.wifi.on_air.clear();
+  l.app.give_up();
+  CHECK(l.live() == "Cabin,Home");
 }
 
 // Save on the hotspot page with no network picked, or with more than a
@@ -2112,6 +2186,7 @@ int main() {
   test_hotspot_try_kept_out_of_the_advert();
   test_hotspot_typo_not_tried_after_its_try();
   test_app_setup_fails_with_nothing_saved();
+  test_hotspot_join_outlives_the_app_setup();
   test_hotspot_save_needs_a_network();
   test_failed_switch_goes_home();
   test_old_scan_at_the_wrap();

@@ -23,6 +23,7 @@
 #endif
 // GAMEDAY: begin
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
+#include "esphome/components/saved_networks/app_handover.h"
 #include "esphome/components/saved_networks/saved_networks.h"
 #include "esphome/components/saved_networks/setup_network.h"
 #endif
@@ -636,6 +637,22 @@ void ImprovBLEComponent::process_incoming_data_() {
 void ImprovBLEComponent::on_wifi_connect_timeout_() {
   // GAMEDAY: begin
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
+  // Before anything below, which is for a panel still off Wi-Fi.
+  std::array<char, wifi::SSID_BUFFER_SIZE> now{};
+  wifi::global_wifi_component->wifi_ssid_to(now);
+  if (wifi_list::on_another_network(this->joined_since_handover_, wifi::global_wifi_component->is_connected(),
+                                    now.data(), this->connecting_sta_.get_ssid().c_str())) {
+    ESP_LOGI(TAG, "On another network since the app sent one; staying on it");
+    this->connecting_sta_ = {};
+    this->restore_sta_ = {};
+    // Bluetooth is off by now (gd_ble_off), unless a phone held its link.
+    // Left in PROVISIONING, saved_networks goes on waiting for this setup.
+    if (this->state_ == improv::STATE_PROVISIONING) {
+      this->set_state_(improv::STATE_PROVISIONED);
+      this->stop();
+    }
+    return;
+  }
   // The failed joins were the app's network. Back to the saved ones, with
   // nothing known about them yet, and the app's last try kept out a moment.
   this->lost_quiet_until_ = std::max<uint32_t>(millis() + wifi_list::HANDOVER_QUIET_MS, 1);
