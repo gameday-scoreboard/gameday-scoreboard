@@ -257,7 +257,9 @@ std::string team_logo_url(League league, uint32_t espn_id, const char *abbr) {
                                  [&](const Team &x) { return x.league == league && x.espn_id == espn_id; });
     if (t == std::end(kTeams))
       return "";
-    espn_id = t->group;
+    char png[64];
+    snprintf(png, sizeof(png), "https://a.espncdn.com/i/teamlogos/%s/500/%u.png", l->logo_dir, (unsigned) t->group);
+    return dark_logo(png);
   }
 #endif
   std::string file = l->logo_by_id ? std::to_string(espn_id) : a;
