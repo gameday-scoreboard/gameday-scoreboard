@@ -2248,16 +2248,25 @@ test("a favorite another phone took out doesn't come back, and a move past it go
   await openTeams(page, request, { favs: [...THREE.favs, { l: "mlb", id: 10 }] });
   // The Yankees move up past Ole Miss, which is gone: up one place, past the Texans.
   await otherPhone(request, { favs: "nfl:6,nfl:34,mlb:10" });
+  // The page reads the panel again a moment after each tap. Until it has, that
+  // read could bring the other phone's next change and take a row away before
+  // its tap. nth: the tap's own read can have the same list.
+  const readBack = (favs, nth) => page.waitForResponse(async (r) => new URL(r.url()).pathname === "/gameday/state"
+    && (await r.json()).favs.filter((f) => f.id).map((f) => f.l + ":" + f.id).join(",") === favs && --nth === 0);
+  let read = readBack("nfl:6,mlb:10,nfl:34", 1);
   await favTap(page, "New York Yankees", "Move up");
   await expect.poll(() => favsNow(request)).toBe("nfl:6,mlb:10,nfl:34");
+  await read;
   await expect(favRow(page, "Ole Miss")).toHaveCount(0);
 
   // Moving one that is gone itself saves nothing and says so.
   await otherPhone(request, { favs: "nfl:6,mlb:10" });
   const before = (await sets(request)).length;
+  read = readBack("nfl:6,mlb:10", 2);
   await favTap(page, "Houston Texans", "Move up");
   await expect(page.locator("#toast")).toHaveText("That one isn't in your favorites anymore");
   await expect(favRow(page, "Houston Texans")).toHaveCount(0);
+  await read;
   // Removing one that is gone has nothing to save.
   await otherPhone(request, { favs: "nfl:6" });
   await favTap(page, "New York Yankees", "Remove");
