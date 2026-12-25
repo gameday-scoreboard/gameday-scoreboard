@@ -7620,20 +7620,17 @@ std::string GamedayComponent::no_game_why_() const {
   // empty as a favorite's card does.
   const bool live = this->live_mode_() && !this->live_fallback_;
   // The finals rotation is on the board, so the ticker's end says it instead.
-  const uint32_t misses = live && this->recap_on_ ? 0 : this->misses_now_();
+  const uint32_t misses = live && this->recap_on_ ? 0 : this->misses_;
   return ::espn::no_game_text(this->clock_set_(), live,
                               live ? this->live_none_ : ::espn::no_game_said(favs, read, this->no_game_confirmed_),
                               misses, this->captive_, this->since_join_ms_(), this->net_.net());
 }
 
-uint32_t GamedayComponent::misses_now_() const {
-  return ::espn::misses_now(this->misses_, this->reads_paused_(), this->net_.net());
-}
-
 ::espn::Trouble GamedayComponent::score_trouble_() const {
   if (this->captive_ || this->demo_playing_())
     return ::espn::Trouble::NONE;
-  return ::espn::score_trouble(::espn::clock_late(this->clock_set_(), this->since_join_ms_()), this->misses_now_(),
+  return ::espn::score_trouble(::espn::clock_late(this->clock_set_(), this->since_join_ms_()),
+                               ::espn::misses_now(this->misses_, this->reads_paused_(), this->net_.net()),
                                this->net_.net());
 }
 

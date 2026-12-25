@@ -3651,7 +3651,6 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t trouble_shown_{0};
   ::espn::NetWatch net_;
   void net_failed_(bool enough);  // an ESPN read failed (NetWatch::failed)
-  uint32_t misses_now_() const;   // misses_, for saying whose problem it is
   bool net_no_clock_{false};  // checked for having no clock since Wi-Fi came up
   uint32_t busy_since_ms_{0};  // millis() when the worker task was started
   uint32_t gave_up_ms_{0};     // millis() when the loop last wrote a worker off, 0 = never
