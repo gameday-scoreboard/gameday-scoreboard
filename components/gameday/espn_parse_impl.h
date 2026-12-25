@@ -129,49 +129,38 @@ inline void fill_event_filter(JsonObject ev, bool board_extras = true) {
 // The venue's city, for a forecast of the panel's own (weather.h). Only in
 // the sports played outside: an arena's would only cost memory.
 inline void fill_venue_place_filter(JsonObject ev) {
-  for (const char *k : {"city", "state", "country"})
-    ev["competitions"][0]["venue"]["address"][k] = true;
+  keep(keep_in(keep_in(keep_each(ev, "competitions"), "venue"), "address"), {"city", "state", "country"});
 }
 
-inline void fill_scoreboard_filter(JsonDocument &f) { fill_event_filter(f["events"].add<JsonObject>(), false); }
+inline void fill_scoreboard_filter(JsonDocument &f) { fill_event_filter(keep_each(f.to<JsonObject>(), "events"), false); }
 
 inline void fill_baseball_filter(JsonObject ev) {
-  JsonObject comp = ev["competitions"][0];
-  JsonObject sit = comp["situation"];
-  sit["balls"] = true;
-  sit["strikes"] = true;
-  sit["outs"] = true;
-  sit["onFirst"] = true;
-  sit["onSecond"] = true;
-  sit["onThird"] = true;
-  sit["batter"]["athlete"]["shortName"] = true;
-  sit["pitcher"]["athlete"]["shortName"] = true;
-  sit["lastPlay"]["type"]["text"] = true;
-  JsonObject c = comp["competitors"][0];
-  c["hits"] = true;
-  c["errors"] = true;
-  c["probables"][0]["athlete"]["shortName"] = true;
-  comp["series"]["summary"] = true;
+  JsonObject comp = keep_each(ev, "competitions");
+  JsonObject sit = keep_in(comp, "situation");
+  keep(sit, {"balls", "strikes", "outs", "onFirst", "onSecond", "onThird"});
+  for (const char *who : {"batter", "pitcher"})
+    keep(keep_in(keep_in(sit, who), "athlete"), {"shortName"});
+  keep(keep_in(keep_in(sit, "lastPlay"), "type"), {"text"});
+  JsonObject c = keep_each(comp, "competitors");
+  keep(c, {"hits", "errors"});
+  keep(keep_in(keep_each(c, "probables"), "athlete"), {"shortName"});
+  keep(keep_in(comp, "series"), {"summary"});
 #if LEAGUE_CBASE() || LEAGUE_CSOFT()
-  ev["uid"] = true;
-  c["team"]["location"] = true;
+  keep(ev, {"uid"});
+  keep(keep_in(c, "team"), {"location"});
 #endif
 }
 
 inline void fill_upcoming_filter(JsonDocument &f) {
-  JsonObject ev = f["events"].add<JsonObject>();
-  ev["id"] = true;
-  ev["date"] = true;
-  JsonObject comp = ev["competitions"].add<JsonObject>();
-  comp["timeValid"] = true;
-  comp["neutralSite"] = true;
-  comp["status"]["type"]["state"] = true;
-  JsonObject c = comp["competitors"].add<JsonObject>();
-  c["homeAway"] = true;
-  c["team"]["id"] = true;
-  c["team"]["abbreviation"] = true;
-  c["team"]["shortDisplayName"] = true;
-  comp["broadcasts"].add<JsonObject>()["media"]["shortName"] = true;
+  JsonObject ev = keep_each(f.to<JsonObject>(), "events");
+  keep(ev, {"id", "date"});
+  JsonObject comp = keep_each(ev, "competitions");
+  keep(comp, {"timeValid", "neutralSite"});
+  keep(keep_in(keep_in(comp, "status"), "type"), {"state"});
+  JsonObject c = keep_each(comp, "competitors");
+  keep(c, {"homeAway"});
+  keep(keep_in(c, "team"), {"id", "abbreviation", "shortDisplayName"});
+  keep(keep_in(keep_each(comp, "broadcasts"), "media"), {"shortName"});
 }
 
 #if LEAGUE_PWHL()
@@ -196,76 +185,68 @@ inline bool pwhl_level_final(JsonObjectConst ev, int64_t now) {
 // tourney: a tournament row playing (tourney.h) also keeps what says which
 // games count and what each is called, a few dozen bytes a game.
 inline void fill_scan_filter(JsonDocument &f, bool finals = false, bool pending = false, bool tourney = false) {
-  JsonObject ev = f["events"].add<JsonObject>();
-  // The G League's records depend on it too (snapshot_from_event).
-  if (tourney || LEAGUE_GLEAGUE()) {
-    ev["season"]["type"] = true;
-  }
-  ev["id"] = true;
-  ev["date"] = true;
-  ev["status"]["type"]["state"] = true;
-#if LEAGUE_PWHL()
-  ev["uid"] = true;  // pwhl_level_final
-  ev["status"]["type"]["completed"] = true;
-#endif
-  JsonObject comp = ev["competitions"].add<JsonObject>();
-  comp["timeValid"] = true;
-  if (tourney)
-    comp["notes"].add<JsonObject>()["headline"] = true;
-  JsonObject c = comp["competitors"].add<JsonObject>();
-  c["id"] = true;
-  c["homeAway"] = true;
-  c["team"]["abbreviation"] = true;
-  c["team"]["conferenceId"] = true;
+  JsonObject ev = keep_each(f.to<JsonObject>(), "events");
+  keep(ev, {"id", "date"});
+  JsonObject st = keep_in(ev, "status");
   // Where each live game stands, for the best-game pick.
-  ev["status"]["period"] = true;
-  ev["status"]["clock"] = true;
-  c["score"] = true;
-  c["curatedRank"]["current"] = true;
+  keep(st, {"period", "clock"});
+  JsonObject type = keep_in(st, "type");
+  keep(type, {"state"});
+#if LEAGUE_PWHL()
+  keep(ev, {"uid"});  // pwhl_level_final
+  keep(type, {"completed"});
+#endif
+  JsonObject comp = keep_each(ev, "competitions");
+  keep(comp, {"timeValid"});
+  // The G League's records depend on it too (snapshot_from_event).
+  if (tourney || LEAGUE_GLEAGUE())
+    keep(keep_in(ev, "season"), {"type"});
+  if (tourney)
+    keep(keep_each(comp, "notes"), {"headline"});
+  JsonObject c = keep_each(comp, "competitors");
+  keep(c, {"id", "homeAway", "score"});
+  JsonObject team = keep_in(c, "team");
+  keep(team, {"abbreviation", "conferenceId"});
+  keep(keep_in(c, "curatedRank"), {"current"});
   if (!finals && !pending)
     return;
-  c["records"].add<JsonObject>()["summary"] = true;
-  c["team"]["color"] = true;
+  keep(keep_each(c, "records"), {"summary"});
+  keep(team, {"color"});
   if (pending) {
-    comp["broadcasts"].add<JsonObject>()["names"] = true;
-    comp["neutralSite"] = true;
+    keep(keep_each(comp, "broadcasts"), {"names"});
+    keep(comp, {"neutralSite"});
   }
   if (!finals)
     return;
-  ev["status"]["type"]["completed"] = true;
-  ev["status"]["type"]["shortDetail"] = true;
-  c["winner"] = true;
+  keep(type, {"completed", "shortDetail"});
+  keep(c, {"winner"});
 }
 
 inline void fill_team_filter(JsonDocument &f) {
-  f["team"]["id"] = true;
-  f["team"]["color"] = true;
-  f["team"]["record"]["items"].add<JsonObject>()["summary"] = true;
-  f["team"]["groups"]["id"] = true;
-  JsonObject ne = f["team"]["nextEvent"].add<JsonObject>();
-  ne["id"] = true;
-  ne["date"] = true;
-  JsonObject comp = ne["competitions"].add<JsonObject>();
-  comp["timeValid"] = true;
-  comp["neutralSite"] = true;
-  comp["status"]["type"]["state"] = true;
-  JsonObject c = comp["competitors"].add<JsonObject>();
-  c["id"] = true;
-  c["homeAway"] = true;
-  c["team"]["abbreviation"] = true;
+  JsonObject team = keep_in(f.to<JsonObject>(), "team");
+  keep(team, {"id", "color"});
+  keep(keep_each(keep_in(team, "record"), "items"), {"summary"});
+  keep(keep_in(team, "groups"), {"id"});
+  JsonObject ne = keep_each(team, "nextEvent");
+  keep(ne, {"id", "date"});
+  JsonObject comp = keep_each(ne, "competitions");
+  keep(comp, {"timeValid", "neutralSite"});
+  keep(keep_in(keep_in(comp, "status"), "type"), {"state"});
+  JsonObject c = keep_each(comp, "competitors");
+  keep(c, {"id", "homeAway"});
+  keep(keep_in(c, "team"), {"abbreviation"});
 #if LEAGUE_CBASE() || LEAGUE_CSOFT()
-  c["team"]["location"] = true;
+  keep(keep_in(c, "team"), {"location"});
 #endif
 }
 
 inline void fill_team_game_filter(JsonDocument &f) {
-  JsonObject ev = f["events"].add<JsonObject>();
-  ev["id"] = true;
-  ev["date"] = true;
-  ev["status"]["type"]["state"] = true;
-  JsonObject comp = ev["competitions"].add<JsonObject>();
-  comp["timeValid"] = true;
-  comp["competitors"].add<JsonObject>()["id"] = true;
+  JsonObject ev = keep_each(f.to<JsonObject>(), "events");
+  keep(ev, {"id", "date"});
+  keep(keep_in(keep_in(ev, "status"), "type"), {"state"});
+  JsonObject comp = keep_each(ev, "competitions");
+  keep(comp, {"timeValid"});
+  keep(keep_each(comp, "competitors"), {"id"});
 }
 
 inline std::string format_over_under(JsonVariantConst v) {
@@ -515,12 +496,11 @@ inline Half half_from_detail(const std::string &detail) {
 // pre-game ticker. Before the start ESPN lists season leaders; once the game
 // is on they are the game's.
 inline void fill_leaders_filter(JsonObject ev) {
-  JsonObject c = ev["competitions"][0]["competitors"][0];
-  JsonObject l = c["leaders"].add<JsonObject>();
-  l["name"] = true;
-  JsonObject top = l["leaders"].add<JsonObject>();
-  top["displayValue"] = true;
-  top["athlete"]["shortName"] = true;
+  JsonObject l = keep_each(keep_each(keep_each(ev, "competitions"), "competitors"), "leaders");
+  keep(l, {"name"});
+  JsonObject top = keep_each(l, "leaders");
+  keep(top, {"displayValue"});
+  keep(keep_in(top, "athlete"), {"shortName"});
 }
 
 // One side's top entry in ESPN's leader list `name`, null when it has none.
@@ -1635,31 +1615,26 @@ bool parse_upcoming(TInput &input, uint32_t our_team_id, size_t max, std::vector
 // needs for the recap.
 namespace detail {
 inline void fill_season_filter(JsonDocument &f) {
-  f["requestedSeason"]["year"] = true;
-  f["requestedSeason"]["type"] = true;
-  f["season"]["year"] = true;
-  JsonObject ev = f["events"].add<JsonObject>();
-  ev["date"] = true;
-  ev["seasonType"]["type"] = true;
-  ev["seasonType"]["name"] = true;
-  JsonObject comp = ev["competitions"].add<JsonObject>();
-  comp["timeValid"] = true;
-  comp["neutralSite"] = true;
-  comp["status"]["type"]["state"] = true;
-  comp["status"]["type"]["completed"] = true;
-  comp["status"]["period"] = true;
-  comp["notes"].add<JsonObject>()["headline"] = true;
-  JsonObject c = comp["competitors"].add<JsonObject>();
-  c["homeAway"] = true;
-  c["winner"] = true;
-  c["team"]["id"] = true;
-  c["team"]["abbreviation"] = true;
+  JsonObject root = f.to<JsonObject>();
+  keep(keep_in(root, "requestedSeason"), {"year", "type"});
+  keep(keep_in(root, "season"), {"year"});
+  JsonObject ev = keep_each(root, "events");
+  keep(ev, {"date"});
+  keep(keep_in(ev, "seasonType"), {"type", "name"});
+  JsonObject comp = keep_each(ev, "competitions");
+  keep(comp, {"timeValid", "neutralSite"});
+  JsonObject st = keep_in(comp, "status");
+  keep(st, {"period"});
+  keep(keep_in(st, "type"), {"state", "completed"});
+  keep(keep_each(comp, "notes"), {"headline"});
+  JsonObject c = keep_each(comp, "competitors");
+  keep(c, {"homeAway", "winner"});
+  keep(keep_in(c, "team"), {"id", "abbreviation"});
 #if SOCCER_TWO_LEGS()
-  comp["leg"]["value"] = true;
-  c["score"]["aggregateScore"] = true;
-  c["score"]["shootoutScore"] = true;
+  keep(keep_in(comp, "leg"), {"value"});
+  keep(keep_in(c, "score"), {"aggregateScore", "shootoutScore"});
 #endif
-  comp["broadcasts"].add<JsonObject>()["media"]["shortName"] = true;
+  keep(keep_in(keep_each(comp, "broadcasts"), "media"), {"shortName"});
 }
 
 #if SOCCER_TWO_LEGS()
