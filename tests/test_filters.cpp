@@ -128,6 +128,19 @@ int main(int argc, char **argv) {
   DeserializationError err = deserializeJson(want, ss.str(), DeserializationOption::NestingLimit(40));
   CHECK_MSG(!err, "fixtures/filters.json: %s", err.c_str());
 
+#if SOCCER_TWO_LEGS()
+  // Read only while a league with two-leg ties is on, so not in the file.
+  JsonObject soccer = want["event soccer"], season = want["season"]["events"][0]["competitions"][0];
+  soccer["competitions"][0]["leg"]["value"] = true;
+  soccer["competitions"][0]["competitors"][0]["aggregateScore"] = true;
+#if LEAGUE_LIGAMX()
+  soccer["uid"] = true;
+#endif
+  season["leg"]["value"] = true;
+  season["competitors"][0]["score"]["aggregateScore"] = true;
+  season["competitors"][0]["score"]["shootoutScore"] = true;
+#endif
+
   std::set<std::string> seen;
   for (const auto &f : kFilters) {
     JsonDocument got;
