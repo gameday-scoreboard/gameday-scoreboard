@@ -41,6 +41,7 @@ TEST_PROGRAMS += build/test_saved_networks_slots
 TEST_PROGRAMS += build/test_saved_networks_asan
 # The golf card between games (golf_card_look.h).
 TEST_PROGRAMS += build/test_golf_card
+TEST_PROGRAMS += build/test_champ_card
 # A league switched off below one that is on (league_gap.h).
 TEST_PROGRAMS += build/test_league_gap
 # The other panels on the network (panels_near.h).
@@ -138,6 +139,7 @@ all: $(TEST_PROGRAMS)
 	./build/test_golf_moments
 	./build/test_golf_films
 	./build/test_golf_card
+	./build/test_champ_card
 	./build/test_scroll_speed
 	./build/test_hotspot_page
 	./build/test_typed_join
@@ -347,6 +349,12 @@ build/test_golf_leaderboard: test_golf_leaderboard.cpp $(PARSER_OBJS) $(wildcard
 build/test_golf_card: test_golf_card.cpp $(wildcard ../components/gameday/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) test_golf_card.cpp -o $@ $(LDFLAGS)
+
+# The Champions card (champ_card.h): which finals make a champion, the road
+# from recorded schedules, and frames at each screen size.
+build/test_champ_card: test_champ_card.cpp $(PARSER_OBJS) $(wildcard ../components/gameday/*.h)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) test_champ_card.cpp $(PARSER_OBJS) -o $@ $(LDFLAGS)
 
 # The golf leaderboard made big: the race layout, the 23 s loop, country
 # flags and the painted race, climb chart and movers

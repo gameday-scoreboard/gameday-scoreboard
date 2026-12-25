@@ -23,6 +23,9 @@
     }
   },
   "host": {
+    "champ_road": {
+      "heap": 1261
+    },
     "f1_order": {
       "heap": 1024
     },
