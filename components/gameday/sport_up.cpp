@@ -163,7 +163,7 @@ bool GamedayComponent::sport_busy_(uint32_t now) const {
     case ::espn::SportUp::F1:
       return ::espn::f1_moment_on(this->f1_data_.dir, this->f1_data_.race, this->f1_data_.prefs.moments != 0, now);
     case ::espn::SportUp::GOLF:
-      return ::espn::golf_film_on(this->golf_page_.ps, now);
+      return ::espn::golf_film_on(this->golf_page_.ps, now, this->golf_page_pick_());
     case ::espn::SportUp::UFC:
       return this->ufc_busy_(now);
     default:
@@ -182,13 +182,15 @@ void GamedayComponent::sport_tick_() {
   p.tick_ms = now;
   ::espn::SportUp want = ::espn::SportUp::NONE;
   const bool board = this->sport_board_();
+  const bool golf_was_on = p.golf_on;
+  p.golf_on = false;
   if (board) {
     const int64_t t = (int64_t) this->time_->timestamp_now();
     const bool live = this->sport_live_();
     const bool f1 = ::espn::f1_on_for(this->f1_data_.week, t, this->f1_follows_());
     bool golf = false;
+    const uint8_t slots = this->golf_watch_slots_();
     if (this->golf_ != nullptr) {
-      const uint8_t slots = this->golf_watch_slots_();
       for (uint8_t s = 0; s < ::espn::kGolfSlots && !golf; s++)
         golf = (slots & (1u << s)) != 0 && (live ? ::espn::golf_round_on(this->golf_->board[s])
                                                  : ::espn::golf_on_for(this->golf_->board[s]));
@@ -201,7 +203,10 @@ void GamedayComponent::sport_tick_() {
 #else
     constexpr bool nascar = false;
 #endif
-    want = ::espn::sport_want(p.turn.up, f1, golf, ufc, nascar);
+    const bool film = !golf && golf_was_on && slots != 0 &&
+                      ::espn::golf_film_on(this->golf_page_.ps, now, this->golf_page_pick_());
+    p.golf_on = ::espn::golf_stays(golf, golf_was_on, film, f1 || ufc || nascar);
+    want = ::espn::sport_want(p.turn.up, f1, p.golf_on, ufc, nascar);
   }
   const ::espn::SportUp was = this->sport_page_();
   const bool games = this->games_step_(now);

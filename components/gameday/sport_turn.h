@@ -107,6 +107,15 @@ inline uint32_t sport_turn_ms(int switch_s) {
 // is out there.
 inline bool golf_round_on(const GolfBoard &b) { return b.valid && b.round_live; }
 
+// Golf stays on past its round, or past the followed golfer's 18th, until the
+// films found while it was on have played: the read that ends the round is the
+// one that finds the cut line and a playoff's winner. on: by golf_on_for or
+// golf_round_on. was_on: this answer at the last look, so a film found with
+// Golf off doesn't bring the page up. film: golf_film_on. other: a race or a
+// bout is on, which doesn't wait for more than the film on the screen
+// (kSportBusyMaxMs).
+inline bool golf_stays(bool on, bool was_on, bool film, bool other) { return on || (was_on && film && !other); }
+
 // Live games with the UFC chip: any bout walking out, fought, or just ended
 // (held), whoever is in it.
 inline bool ufc_any_on(const UfcCard &c, uint32_t held) {

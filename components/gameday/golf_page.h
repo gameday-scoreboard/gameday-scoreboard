@@ -664,11 +664,19 @@ inline void golf_film_push(GolfPageState &ps, const GolfFilmCue &q) {
   ps.film_q[ps.nfilm - 1] = q;
 }
 
-// A film is on the page or about to be: a switch away from it would cut it
-// off (sport_turn.h).
-inline bool golf_film_on(const GolfPageState &ps, uint32_t now_ms) {
-  return ps.nfilm > 0 ||
-         (ps.film.film != ::golf::Film::kCount && (float) (now_ms - ps.film_ms) / 1000.0f < ps.film.dur);
+// A film is on the page, or waits and will play once the page is up: a switch
+// away would cut it off, and golf_stays keeps Golf on for it (sport_turn.h).
+// One golf_film_direct would drop doesn't count: too old, or from a tour other
+// than the one the page shows (pick).
+inline bool golf_film_on(const GolfPageState &ps, uint32_t now_ms, const GolfPagePick &pick) {
+  if (ps.film.film != ::golf::Film::kCount && (float) (now_ms - ps.film_ms) / 1000.0f < ps.film.dur)
+    return true;
+  if (pick.show != GolfPageShow::BOARD)
+    return false;
+  for (uint8_t i = 0; i < ps.nfilm; i++)
+    if (now_ms - ps.film_q[i].at_ms <= kFilmStaleMs && golf_slot(ps.film_q[i].league) == pick.slot)
+      return true;
+  return false;
 }
 
 // Whether a moment found in a read of tour `slot` is queued: not while
