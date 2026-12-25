@@ -20,6 +20,7 @@
 #include "racing.h"
 #include "racing_big.h"
 #include "racing_page.h"
+#include "read_pace.h"
 
 using namespace espn;
 
@@ -690,6 +691,16 @@ static void test_reads() {
   CHECK_EQ(ids[0], 102u);
   CHECK_EQ(ids[18], 100u);
   CHECK_EQ(ids[19], 101u);
+  // The same for one stopped at the round's time limit, whose link still
+  // trickled: 102's reply is too slow to finish in 90 s
+  ReadPace pace(0);
+  pace.set_limit(0, 90 * 1000);
+  CHECK(pace.ask(90 * 1000, 1024) == 0);
+  CHECK(f1_round_stops(false, 200, pace.cut()));
+  n = f1_pick_reads(r, kF1AllScenes, -1, 1000, ids, 20, pace.cut() ? 102 : 0);
+  CHECK_EQ(ids[0], 101u);
+  CHECK_EQ(ids[1], 103u);
+  CHECK_EQ(ids[19], 102u);
   // Your driver only: just the driver and the cars either side
   n = f1_pick_reads(r, 1 << (uint8_t) F1Scene::DRIVER, 8, 1000, ids, kF1StatReads);
   CHECK_EQ((int) n, 3);

@@ -51,6 +51,7 @@ These use the whole screen:
 - **Celebrations** on 128x128, like a touchdown or the panel's own **GAME DAY!**: the show fills the whole screen, over the game or the card under it, with the words in bigger letters, on two lines when they don't fit one. The big plays, like a dunk or a pick six, draw their 64x64 pictures at twice the size.
 - **The scoreboard's messages between games**, like **Today's NFL scores** or **No upcoming game**, with **One game, full screen**: the words fill the whole screen in the biggest letters that fit, without breaking a word across two lines.
 - **[Two or four games at once](/using/games-on-screen/)**: two games are the same size, side by side on 256x64 and one over the other on 128x128. Four are one big game and three in rows, or all the same size with the **Color wall** or **Every field** look.
+- **The [Champions card](/using/favorites/#the-champions-card)** on 128x128: the champion's logo at 64 pixels, with each playoff game under the other team's logo.
 - **Weather**, **Golf**, **F1** and **UFC** have their own bigger-screen layouts: see [Weather](/using/weather/#bigger-screens), [Golf](/using/golf/#on-a-256x64-or-128x128-screen), [F1](/using/f1/#on-a-256x64-or-128x128-screen) and [UFC](/using/ufc/#on-a-256x64-or-128x128-screen).
 
 These keep the 128x64 picture:

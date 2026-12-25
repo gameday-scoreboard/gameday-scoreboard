@@ -72,8 +72,11 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/preferences.h"
 
+#include <esp_wifi.h>
+
 #include "hotspot_key.h"
 #include "hotspot_try.h"
+#include "hotspot_use.h"
 #include "lost_reason.h"
 #include "network_list.h"
 #include "setup_network.h"
@@ -98,6 +101,21 @@ struct Nearby {
   char ssid[wifi_list::SSID_SIZE];
   int8_t rssi;  // the strongest access point with that name
   bool open;    // no password
+};
+
+// Networks kept beside the saved list while one of them is tried. ssid[0] is
+// 0 when there is none.
+struct Spares {
+  // A new password for a saved network, tried first this boot and stored
+  // only once it connects. Main loop only.
+  wifi_list::Network pending{};
+  // The network being switched to, the one the panel left for it, the one
+  // that would not join, and the one a failed switch is going back to; all
+  // four under SavedNetworks::mutex_.
+  wifi_list::Network switch_to{};
+  wifi_list::Network switch_from{};
+  wifi_list::Network switch_failed{};
+  wifi_list::Network fallback_to{};
 };
 
 // What forget() did.
@@ -227,6 +245,29 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // then. Main loop only (hotspot_hold.cpp).
   bool hold_hotspot();
   bool hotspot_held() const { return this->hotspot_held_; }
+  // Phones on the hotspot. Called on the event task (hotspot_hold.cpp).
+  void note_hotspot_phones(uint8_t phones);
+  // The hotspot page was opened. Safe from the HTTP task.
+  void note_hotspot_page();
+  // The hotspot's list of networks was opened. Loading the same list again
+  // doesn't count, or it would put off the scan that brings a newer one. Safe
+  // from the HTTP task.
+  void note_hotspot_list();
+  // The button press that puts the hotspot's password on the screen. Main
+  // loop only.
+  void note_hotspot_press();
+  // The hotspot started. Called on the event task (hotspot_hold.cpp).
+  void note_hotspot_up();
+  // True while the panel's own tries wait for a phone on the hotspot. A
+  // network typed there or sent by the app is tried at once. Main loop only
+  // (hotspot_hold.cpp).
+  bool tries_held();
+  // Holds a join of the network typed on the hotspot page to one access
+  // point, on the hotspot's channel where the network has one there. Main
+  // loop only (hotspot_hold.cpp).
+  void pin_hotspot_try(wifi_sta_config_t *sta);
+  // A join ended without a connection. Called on the event task.
+  void note_join_failed();
   // The setup hotspot's password (hotspot_key.h) for this outage, or for the
   // next one while the panel is on Wi-Fi. Blank on a new panel and one in
   // setup after "Reset Wi-Fi", whose hotspot is open. The Lost Wi-Fi screen
@@ -265,7 +306,12 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   void pending_timeout_();
   void leave_(const std::string &ssid);  // main loop only
   void end_scan_();  // a scan of scan()'s is over; main loop only
-  void forget_scan_later_();  // scanned_ms_ back to 0 SEEN_MS from now; main loop only
+  void forget_scan_later_();  // drop_scan_() SEEN_MS from now; main loop only
+  // Whether a scan's networks are kept for the Add network form and the app:
+  // one scan() asked for, or any while the panel is off Wi-Fi, which is when
+  // someone may be setting it up from its hotspot. Main loop only.
+  bool keeps_scan_() const;
+  void drop_scan_();  // frees scanned_; main loop only, under mutex_
   // Puts a scan's networks in scanned_; under mutex_.
   void fill_scanned_(const wifi::wifi_scan_vector_t<wifi::WiFiScanResult> &results);
   // The network the panel is on, read from the driver; blank when on none.
@@ -273,15 +319,14 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   std::array<char, wifi::SSID_BUFFER_SIZE> connected_ssid_() const;
   void switch_timeout_();
   void fallback_timeout_();
-  wifi::WiFiAP fallback_ap_();  // fallback_to_ for set_sta(); main loop only
+  wifi::WiFiAP fallback_ap_();  // spare_.fallback_to for set_sta(); main loop only
   void hotspot_timeout_();
   void hotspot_try_again_();
   void end_hotspot_hold_();  // main loop only
+  void stop_own_try_();      // main loop only
+  void watch_hotspot_();     // hotspot_hold.cpp: note_hotspot_phones() from the driver's events
 
   NetworkList list_{};
-  // A new password for a saved network, tried first this boot and stored
-  // only once it connects. ssid[0] is 0 when there is none.
-  wifi_list::Network pending_{};
   std::mutex mutex_;
   ESPPreferenceObject pref_;
   ESPPreferenceObject setup_pref_;
@@ -310,29 +355,33 @@ class SavedNetworks : public Component, public wifi::WiFiScanResultsListener {
   // The hotspot is up past its join. Written on the main loop, read on the
   // HTTP task.
   std::atomic<bool> hotspot_held_{false};
+  wifi_list::HotspotUse hotspot_use_{};
+  // The list from the last scan has been opened. Set on the HTTP task,
+  // cleared on the main loop by a scan.
+  std::atomic<bool> list_opened_{false};
+  // The join under way is pinned. Set on the main loop, cleared on the event
+  // task.
+  std::atomic<bool> pinned_{false};
   // list_'s order differs from flash and a save is due within
   // ORDER_SAVE_MS. Main loop only.
   bool order_unsaved_{false};
-  // What the last scan found, one entry per name, strongest first, under
-  // mutex_, and millis() when it finished. Fixed, so a scan never allocates,
-  // and in PSRAM, made once: 840 bytes.
-  std::array<Nearby, MAX_SCANNED> &scanned_;
+  // What the last scan found, one entry per name, strongest first, and
+  // millis() when it finished. Made for a scan that keeps_scan_(), in PSRAM,
+  // and freed SEEN_MS after the last one; null in between. The main loop
+  // makes, fills and frees it and the HTTP task reads it, all under mutex_,
+  // so a list being read is never freed.
+  Nearby *scanned_{nullptr};  // MAX_SCANNED of them
   size_t scanned_n_{0};
   uint32_t scanned_ms_{0};
   std::atomic<bool> scanning_{false};
   std::atomic<bool> switching_{false};
   std::atomic<bool> switch_grace_{false};  // switch_timeout_() gave the extra time
-  // A failed switch has narrowed the live list to switch_from_ until the
-  // panel rejoins it or FALLBACK_MS pass. Set and cleared on the main loop;
-  // add() reads it on the HTTP task.
+  // A failed switch has narrowed the live list to spare_.fallback_to until
+  // the panel rejoins it or FALLBACK_MS pass. Set and cleared on the main
+  // loop; add() reads it on the HTTP task.
   std::atomic<bool> falling_back_{false};
-  // The network being switched to, the one the panel left for it, the one
-  // that would not join, and the one a failed switch is going back to; all
-  // four under mutex_.
-  wifi_list::Network switch_to_{};
-  wifi_list::Network switch_from_{};
-  wifi_list::Network switch_failed_{};
-  wifi_list::Network fallback_to_{};
+  // In PSRAM, made once.
+  Spares &spare_;
   std::atomic<uint32_t> switch_failed_ms_{0};
 };
 
