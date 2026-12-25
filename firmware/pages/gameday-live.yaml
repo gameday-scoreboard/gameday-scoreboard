@@ -613,14 +613,14 @@ script:
       - lambda: |-
           // Toggle between the game layout and the "no game" layout
           const int W = gameday::card_w();
+          // The component's words for this screen (the finals rotation's
+          // headers and next kickoff, "No live games"), else the default.
+          const char *msg = message.empty() ? "No upcoming game" : message.c_str();
           if (clock_card || countdown_card || weather_card || game_state == "NOT_FOUND" || game_state == "BYE" ||
               game_state == "") {
-            // The component's words for this screen (the finals rotation's
-            // headers and next kickoff, "No live games"), else the default.
-            const char *msg = message.empty() ? "No upcoming game" : message.c_str();
             const char *cur = lv_label_get_text(id(tt_no_game_msg_lbl));
-            if (cur == nullptr || strcmp(cur, msg) != 0)
-              lv_label_set_text(id(tt_no_game_msg_lbl), msg);
+            if (cur == nullptr || !gameday::board_same_text(cur, msg))
+              gameday::board_label_text(id(tt_no_game_msg_lbl), msg, W);
             lv_obj_set_hidden(id(tt_game_container), true);
             lv_obj_set_hidden(id(tt_no_game_container), false);
           } else {
@@ -709,20 +709,20 @@ script:
                                 lv_obj_get_style_height(box, LV_PART_MAIN) == sh;
             const bool fill = !lv_obj_is_hidden(box) && !clock_card && !countdown_card && !weather_card;
             static char filled_text[96];
-            const char *text = lv_label_get_text(lbl);
-            if (fill && (!filled || strncmp(filled_text, text, sizeof(filled_text)) != 0)) {
+            if (fill && (!filled || strncmp(filled_text, msg, sizeof(filled_text) - 1) != 0)) {
               const lv_font_t *fonts[3] = {id(spleen_32)->get_lv_font(), id(spleen_16)->get_lv_font(),
                                            id(spleen_12)->get_lv_font()};
               lv_obj_set_pos(box, 0, 0);
               lv_obj_set_align(lbl, LV_ALIGN_TOP_LEFT);
-              gameday::board_text(box, lbl, text, fonts, 3, sh, sw, true);
-              snprintf(filled_text, sizeof(filled_text), "%s", lv_label_get_text(lbl));
+              gameday::board_text(box, lbl, msg, fonts, 3, sh, sw, true);
+              snprintf(filled_text, sizeof(filled_text), "%s", msg);
             } else if (!fill && filled) {
               lv_anim_delete(lbl, gameday::board_roll_y_);
               lv_obj_set_pos(box, sh >= 128 ? 0 : 64, sh >= 128 ? 32 : 0);
               lv_obj_set_size(box, W, 64);
               lv_obj_set_width(lbl, W);
               lv_obj_set_style_text_font(lbl, id(spleen_12), 0);
+              gameday::board_label_text(lbl, msg, W);
               lv_obj_align(lbl, LV_ALIGN_CENTER, 0, 0);
             }
           }

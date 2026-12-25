@@ -2,7 +2,8 @@
 // An object keeps what it was given, so a test can read it back. A font is a
 // fixed cell, as the Spleen fonts are, and text wraps by the rules LVGL 9.6's
 // lv_text.c has: a line may be exactly as wide as it is given, the space at
-// its end counts for nothing, and a word wider than a whole line is cut.
+// its end counts for nothing, it may end on either side of a break letter, and
+// a word wider than a whole line is cut.
 #pragma once
 
 #include <cstdint>
@@ -31,6 +32,7 @@ using lv_anim_exec_xcb_t = void (*)(void *, int32_t);
 
 static constexpr int32_t LV_COORD_MAX = (1 << 29) - 1;
 static constexpr int LV_TEXT_FLAG_NONE = 0;
+static constexpr int LV_PART_MAIN = 0;
 #define LV_TXT_BREAK_CHARS " ,.;:-_)]}"  // LVGL's default, which the build keeps
 static constexpr uint32_t LV_ANIM_REPEAT_INFINITE = 0xFFFFFFFF;
 
@@ -39,27 +41,50 @@ inline lv_display_t *lv_display_get_default() { return &stub_display; }
 inline int32_t lv_display_get_horizontal_resolution(const lv_display_t *d) { return d->w; }
 inline int32_t lv_display_get_vertical_resolution(const lv_display_t *d) { return d->h; }
 
+// Where the line that starts at i ends, and in next where the one after it
+// starts (lv_text_get_next_line).
+inline size_t stub_line_end(const std::string &t, size_t i, size_t cols, size_t *next) {
+  const size_t start = i;
+  size_t used = 0, spaces = 0;  // spaces count once a word follows them
+  bool cut = false;
+  while (!cut && i < t.size() && t[i] != '\n') {
+    if (t[i] == ' ') {
+      spaces++;
+      i++;
+      continue;
+    }
+    size_t n = t.find_first_of(LV_TXT_BREAK_CHARS "\n", i);  // a break letter is a word of its own
+    n = n == std::string::npos ? t.size() - i : n == i ? 1 : n - i;
+    if (used + spaces + n > cols) {
+      if (i == start)
+        i += cols;
+      cut = true;
+    } else {
+      used += spaces + n;
+      spaces = 0;
+      i += n;
+    }
+  }
+  *next = !cut && i < t.size() ? i + 1 : i;
+  while (i > start && t[i - 1] == ' ')
+    i--;
+  return i;
+}
+
 inline void lv_text_get_size(lv_point_t *out, const char *text, const lv_font_t *font, int32_t, int32_t,
                              int32_t max_w, int) {
   const size_t cols = (size_t) (max_w / font->cell_w);
   const std::string t = text;
-  size_t i = 0, lines = 0, widest = 0;
-  do {
-    size_t end = t.find('\n', i);  // this line's hard end
-    if (end == std::string::npos)
-      end = t.size();
-    size_t stop = end, next = end + 1;
-    if (end - i > cols) {
-      // The last space the line reaches, the one just past its edge included.
-      const size_t sp = t.rfind(' ', i + cols);
-      const bool cut = sp == std::string::npos || sp <= i;
-      stop = cut ? i + cols : sp;
-      next = cut ? stop : sp + 1;
-    }
-    widest = stop - i > widest ? stop - i : widest;
+  size_t lines = 0, widest = 0;
+  for (size_t i = 0; i < t.size();) {
+    size_t next;
+    const size_t end = stub_line_end(t, i, cols, &next);
+    widest = end - i > widest ? end - i : widest;
     lines++;
     i = next;
-  } while (i < t.size());
+  }
+  if (t.empty() || t.back() == '\n')
+    lines++;
   out->x = (int32_t) widest * font->cell_w;
   out->y = (int32_t) lines * font->line_h;
 }
@@ -72,6 +97,7 @@ inline void lv_obj_set_width(lv_obj_t *o, int32_t w) { o->w = w; }
 inline void lv_obj_set_x(lv_obj_t *o, int32_t x) { o->x = x; }
 inline void lv_obj_set_y(lv_obj_t *o, int32_t y) { o->y = y; }
 inline void lv_obj_set_style_text_font(lv_obj_t *o, const lv_font_t *f, int) { o->font = f; }
+inline const lv_font_t *lv_obj_get_style_text_font(const lv_obj_t *o, int) { return o->font; }
 inline void lv_label_set_text(lv_obj_t *o, const char *text) { o->text = text; }
 
 inline void lv_anim_delete(lv_obj_t *o, lv_anim_exec_xcb_t) { o->rolls = false; }
