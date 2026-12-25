@@ -131,7 +131,7 @@ Put two or four live games on screen at once, team up two or more panels, and se
 - 📋 Renaming the playlist you picked during another playlist's **Plays on** hours keeps it on, where the scheduled playlist came back within a minute
 - 🌧️ With **Stick with the higher team**, a favorite's game whose start is delayed no longer holds the panel on its countdown while another favorite's game is on. It gets the panel back when it starts
 - 📋 A playlist's **Plays on** hours still start, and still end on what played before, when the power goes out right as they switch, where the panel could skip that night's hours or stay on the playlist every night after
-- 🌙 **Night schedule** in **Favorite teams**: picking the clock or another page during a favorite's late game keeps the panel bright until the final, where it dimmed or went dark at once
+- 🌙 **Night schedule** in **Favorite teams**: on a dimmed night, picking the clock or another page during a favorite's late game keeps the panel bright until the final, where it dimmed at once
 - 📋 On the device page, a playlist change made right after moving or removing a favorite keeps the playlist's teams, where it could save the team that moved into another's place
 - 🏈 The **Schedule** card shows a team's bowl, College Football Playoff or playoff game once its regular season is over, where it showed nothing until ESPN moved the team's whole schedule to the postseason
 - 🕑 **Weather** page the evening before the clocks change: the next hours, **Rain after**, the day ahead's hours and the next sunrise follow the clock past 2 AM, where they were an hour off until the next read, and the night they spring forward shows no **2AM --** column for the hour the clock skips
