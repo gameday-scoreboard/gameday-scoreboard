@@ -63,7 +63,7 @@ The checks behind Jump to the action and Score banner no longer affect the game 
 A playlist is a group of your favorites with a name, like your football teams or your basketball teams. It can hold whole sports too, like all NFL games. Favorite teams can play one playlist instead of every favorite.
 
 - **Playlists** on the device page's Teams tab makes them. **New playlist** adds one; tap the teams to put in it, and type over its name to rename it. A team can be in more than one playlist. Each row moves up or down, or comes out. Moving a favorite up or down under **Favorites** keeps it in its playlists, and removing one takes it out of them.
-- Up to 16 playlists. A name is up to 16 characters, fewer with accented letters.
+- Up to 16 playlists. A name is up to 16 characters, fewer with accented letters. Emoji are left out, and a name of emoji alone isn't saved.
 - **Playing**, under the mode cards on the device page's Home tab, picks the playlist. **All favorites** plays every favorite, as before. Picking a playlist switches the panel to Favorite teams.
 
 ### Sports in a playlist
@@ -105,10 +105,13 @@ While a tournament is on, **Playing** has a **Tournaments** group with a row for
 - Picking one switches the panel to Favorite teams playing that row, as a sport row does.
 - It plays like a playlist with whole sports in it: the tournament's live games, and every favorite still takes the panel near its kickoff and while its game is on, even a game that isn't part of the tournament.
 - Between games the panel shows the tournament's games later today, its recent finals and the next game, with your favorites' games among them, as a playlist's teams are. The ticker on a final and on the games later today carries the bowl or the round, like "Rose Bowl", "CFP First Round", "FCS Quarterfinals", "NFC Wild Card", "Semifinal" or "National Championship". When no tournament game is left today, the next game's card has the bowl or the round on its first line, then the teams and the time, like "National Championship", "LOU vs PITT", "Sun 2:30 PM".
+- After the College Football Playoff title game or the Super Bowl, the winner gets a [Champions card](#the-champions-card).
 - When the row's time is over, at the end of its dates or two days after the title game is final, a panel playing it says so ("Bowl season is over") and goes back to **All favorites** by itself, after a restart too. A panel you've moved to another mode, or to a remote button, stays where it is.
 - You don't make or edit these rows, and they aren't on the remote's buttons. Home Assistant's Playlist select lists the ones on offer by name; see [Home Assistant](/using/home-assistant/).
 
 The Game Day app shows the tournament rows in **Playing** too.
+
+### While a playlist plays
 
 While a playlist plays, the cards between games are its teams only, with the same rules as above. A favorite outside the playlist still takes the panel near its kickoff, so a playlist never makes you miss a game. The Up next list dims the favorites outside it.
 
@@ -133,6 +136,16 @@ Picking a playlist or a sport row in **Playing** now shows its name on the panel
 The remote's buttons don't follow the playlists' order: set a button to a playlist under **Remote** on the Device tab. See below.
 
 A favorite you take out of your list leaves every playlist it was in. Adding it back doesn't put it back in them.
+
+### The Champions card
+
+When the College Football Playoff title game or the Super Bowl is final, a card for the winner takes turns on the scoreboard between games: the logo, **NATIONAL CHAMPIONS** or **SUPER BOWL CHAMPIONS**, the final score and the team's road there, each playoff game with its round, its score and who they beat. It has a turn every 2 minutes, for about 20 seconds, until two days after the title game kicked off.
+
+- It shows on a panel with the champion in its favorites, and on one playing the **Bowl season** or **NFL playoffs** row. A panel with the losing team in its favorites, and not the champion, never shows it.
+- While a playlist plays, the champion has to be one of its teams, as with the other cards between games.
+- There is nothing to turn on. It follows **Celebrations** on the device page's Display tab: **Full** opens it with **CHAMPIONS** on the team's color and drops confetti in the team's colors, **Subtle** shows the card with neither, and **Off** leaves it out.
+- On a 128x64 panel the road is up to three rows. A team that played four playoff games has the first three there, with the title game's score above them. A single 64x64 panel opens with **CHAMPS**, says **CHAMPIONS** (**SB CHAMPIONS** for the Super Bowl) and scrolls the road along the bottom. A 128x128 screen shows each game under the other team's logo.
+- If ESPN is slow with the winner's earlier games, the card shows without them until they come.
 
 ## Using the remote
 

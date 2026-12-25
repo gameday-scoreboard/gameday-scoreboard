@@ -11446,6 +11446,12 @@ static void test_message() {
   CHECK_EQ(message_clean("Jos\xC3\xA9\xE2\x80\x99s", kMsgTextMax, true), std::string("Jos\xC3\xA9\xE2\x80\x99s"));
   // Cut at the cap, never inside a character, and no trailing space.
   CHECK_EQ(message_clean("abc\xC3\xA9", 4, true), std::string("abc"));
+  // 200 accented letters from Home Assistant are 400 bytes: the banner keeps
+  // the first 100, none cut in half.
+  std::string accents, kept;
+  for (int i = 0; i < 200; i++)
+    (i < 100 ? kept : accents) += "\xC3\xA9";
+  CHECK_EQ(message_clean(kept + accents, kMsgTextMax, true), kept);
   CHECK_EQ(message_clean("ab cd", 3, true), std::string("ab"));
   CHECK_EQ(message_clean(std::string(300, 'x'), kMsgTextMax, true).size(), kMsgTextMax);
   // A byte that isn't UTF-8 is left out: the state document carries the
