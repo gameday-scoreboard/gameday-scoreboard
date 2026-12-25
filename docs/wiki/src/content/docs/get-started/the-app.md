@@ -252,6 +252,10 @@ On iPhone, **Check for updates** says when it can't reach the update server too,
 On iPhone, if an update starts but doesn't install, for example because the download broke, the app says **The update didn't install**, with the version the panel is still on, within about 10 seconds, and you can tap **Install** again. A panel that does restart for the update shows **Restarting** until it's back.
 :::
 
+:::note[Coming in the next app update]
+On iPhone, **Display** gets **Games on screen**, first under **During a game**. **How many games** is **One game**, **Two games** or **Four games**, and with two or four a **Look** shows under it: **Hot seat**, **Color wall** or **Every field**, as on the device page. It shows once the panel runs firmware with it. A single 64x64 panel has no room for a second game, so it isn't there on one. The demo panel has both settings, so you can look at them before your panel arrives. See [Two or four games at once](/using/games-on-screen/).
+:::
+
 On Android, **Ticker** has an **Other games' scores** switch after **Pre-game season leaders**. After the game's own line, the ticker runs the scores of other games today in the leagues the panel follows, three at a time, in each team's colors (see [The ticker](/using/ticker/)). It's off until you turn it on, and the switch shows once the panel runs firmware with it.
 
 :::note[Coming in the next app update]
