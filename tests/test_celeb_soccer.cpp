@@ -360,6 +360,41 @@ static int lit(const std::vector<uint16_t> &buf) {
   return n;
 }
 
+// Every letter comes out as firmware/fonts/spleen-5x8.bdf draws it, a
+// character at a time, read here from the font file itself.
+static void test_caption_font() {
+  std::ifstream bdf("../firmware/fonts/spleen-5x8.bdf");
+  CHECK(bdf.good());
+  std::string line;
+  int code = -1, row = -1, letters = 0, wrong = 0;
+  std::vector<uint16_t> buf;
+  while (std::getline(bdf, line)) {
+    if (line.rfind("ENCODING ", 0) == 0) {
+      code = std::stoi(line.substr(9));
+    } else if (line.rfind("BITMAP", 0) == 0) {
+      row = 0;
+      buf.assign(16 * 16, 0);
+      if (code >= 32 && code <= 126)
+        celeb_caption_draw(buf.data(), 16, 16, 16, CelebCaption{4, 0, 1, false}, std::string(1, (char) code), 0, 0, 0,
+                           0, 1.0f);
+    } else if (line.rfind("ENDCHAR", 0) == 0) {
+      if (code >= 32 && code <= 126) {
+        CHECK_EQ(row, 8);
+        letters++;
+      }
+      row = -1;
+    } else if (row >= 0 && code >= 32 && code <= 126) {
+      // A caption 4 wide starts at (16 - 4) / 2; the outline's team color is black here
+      const int bits = std::stoi(line, nullptr, 16);
+      for (int x = 0; x < 5; x++)
+        wrong += (buf[(size_t) (4 + row) * 16 + 6 + x] == 0xFFFF) != ((bits & (0x80 >> x)) != 0);
+      row++;
+    }
+  }
+  CHECK_EQ(letters, 95);
+  CHECK_EQ(wrong, 0);
+}
+
 // The caption: it fits the board, waits for its frame, blinks, and stays
 // in its own rows.
 static void test_caption() {
@@ -477,6 +512,7 @@ static void test_shows() {
 int main() {
   test_levels();
   test_latch();
+  test_caption_font();
   test_caption();
   test_shows();
   test_minutes();
