@@ -243,7 +243,8 @@ static void test_boards() {
 // the page up, a minute after the last and `read_ms` in the reading. With
 // game, a live game of the owner's takes turns with them, Switch every sw_s.
 static void test_result_shown(int first, uint32_t end, uint32_t read_ms, bool game, int sw_s) {
-  constexpr SportUp kUp[2] = {SportUp::NASCAR, SportUp::INDYCAR};
+  // The second is whichever series comes next: a build has only as many as are on
+  constexpr SportUp kUp[2] = {SportUp::NASCAR, (SportUp) ((int) SportUp::NASCAR + 1)};
   constexpr uint32_t kFrame = 100, kHour = 3600000;
   F1Weekend w[2] = {weekend(F1Kind::RACE, F1State::IN, kNow - 3600), weekend(F1Kind::RACE, F1State::IN, kNow - 3600)};
   w[0].series = w[1].series = kBoardSeries[0];

@@ -24,17 +24,14 @@ namespace espn {
 
 // What the Scoreboard has up of the three: 0 the board itself. GAMES, two or
 // four games at once (games_feed.h), goes up in the board's place, so it
-// takes the board's turns and is never in SportTurn.
+// takes the board's turns and is never in SportTurn. NASCAR and each one
+// after it is a race board (racing_board.h), on F1's page.
 enum class SportUp : uint8_t { NONE = 0, F1 = 1, GOLF = 2, UFC = 3, GAMES = 4, NASCAR = 5, INDYCAR = 6 };
 
+inline bool sport_is_race_board(SportUp s) { return kRacingBoards && s >= SportUp::NASCAR; }
+
 // The page a sport is drawn on, as gameday-common.yaml counts them.
-inline uint8_t sport_page_of(SportUp s) {
-#if RACING_BOARDS()
-  if (s == SportUp::NASCAR || s == SportUp::INDYCAR)
-    s = SportUp::F1;
-#endif
-  return (uint8_t) s;
-}
+inline uint8_t sport_page_of(SportUp s) { return (uint8_t) (sport_is_race_board(s) ? SportUp::F1 : s); }
 
 RACING_SHARED inline const char *sport_up_word(SportUp s) {
   switch (s) {
@@ -180,7 +177,7 @@ inline int board_turn(const BoardOn *on, const uint32_t *away_ms, const uint32_t
 inline SportUp sport_want(SportUp cur, bool f1, bool golf, bool ufc, SportUp board = SportUp::NONE) {
   if ((cur == SportUp::F1 && f1) || (cur == SportUp::GOLF && golf) || (cur == SportUp::UFC && ufc))
     return cur;
-  if (kRacingBoards && board != SportUp::NONE && (cur == SportUp::NASCAR || cur == SportUp::INDYCAR))
+  if (board != SportUp::NONE && sport_is_race_board(cur))
     return board;
   if (ufc)
     return SportUp::UFC;
