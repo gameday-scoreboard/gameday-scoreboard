@@ -286,6 +286,12 @@ inline std::string venue_place(const std::string &city, const std::string &state
   return message_clean(utf8_only(out), kVenuePlaceMax, false);
 }
 
+#if LEAGUE_CBASE() || LEAGUE_CSOFT()
+// College baseball and softball (sport_baseball.cpp).
+void college_diamond(JsonObjectConst ev, GameSnapshot &s);
+std::string school_letters(std::string name);
+#endif
+
 inline bool snapshot_from_event(JsonObjectConst ev, uint32_t our_team_id, GameSnapshot &out) {
   GameSnapshot s;
   s.event_id = str_or_empty(ev["id"]);
@@ -507,11 +513,6 @@ inline void leaders_from_event(JsonObjectConst ev, GameSnapshot &s) {
     }
   }
 }
-
-#if LEAGUE_CBASE() || LEAGUE_CSOFT()
-void college_diamond(JsonObjectConst ev, GameSnapshot &s);
-std::string school_letters(std::string name);
-#endif
 
 // Fills s.mlb from an event already read into s by snapshot_from_event.
 inline void baseball_from_event(JsonObjectConst ev, GameSnapshot &s) {
