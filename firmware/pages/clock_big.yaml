@@ -59,13 +59,23 @@ interval:
               keep->frame.stride = (int) (buf->header.stride / 2);
               keep->frame.w = (int) W;
               keep->frame.h = (int) H;
+              // Showing can go to Weather and back before this runs again,
+              // with Weather's picture then in the canvas: hide it as the
+              // page loads, before the screen is drawn.
+              lv_obj_add_event_cb(
+                  page,
+                  [](lv_event_t *e) {
+                    auto *canvas = (lv_obj_t *) lv_event_get_user_data(e);
+                    if (gameday::screen_picture_by() != canvas)
+                      lv_obj_set_hidden(canvas, true);
+                  },
+                  LV_EVENT_SCREEN_LOAD_START, keep->canvas);
             }
             keep->up = true;
             lv_obj_set_hidden(id(lbl_time), true);
             lv_obj_set_hidden(id(lbl_date), true);
           }
-          // Not another page's picture either: Showing can go to Weather and
-          // back before this runs again
+          // Not another page's picture either
           const bool shown = !lv_obj_is_hidden(keep->canvas) &&
                              gameday::screen_picture_by() == keep->canvas;
           if (!shown)
