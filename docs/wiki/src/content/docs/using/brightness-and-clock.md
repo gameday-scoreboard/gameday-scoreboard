@@ -106,15 +106,15 @@ The app and the settings backup have the same settings.
 
 ### The Clock page
 
-The Clock page shows the time and the date in the panel's timezone, the one under **Time** in Setup on the [device page](/using/device-page/#the-folded-sections). Pick how it looks under **Look**, right under **Showing** while the Clock is up:
+The Clock page shows the time, and in most looks the date, in the panel's timezone, the one under **Time** in Setup on the [device page](/using/device-page/#the-folded-sections). Pick how it looks under **Look** on the device page, right under **Showing** while the Clock is up:
 
 - **Digital:** the time in big white digits, like **7:05**, and one small line under it with the date and AM or PM, like **FRI DEC 5 PM**. Nothing on it moves. A new panel starts on it. Turn off **Show date**, under the looks while Digital is picked, and the small line goes away and the numbers get as big as the screen allows. It starts on, and stays as you left it when you try another look.
-- **Nixie tubes:** orange digits glowing in glass tubes, like a clock from the 1960s. On the hour the tubes run through all ten digits.
-- **Wall clock:** a cream dial with a red second hand, and a calendar page beside it where there's room.
-- **Night dial:** a black dial with green glowing hands and marks, for a dark room.
+- **Nixie tubes:** orange digits glowing in glass tubes, like a clock from the 1960s. On the hour the tubes run through all ten digits. On 128x64 and 192x64 there's room for AM or PM but not the date.
+- **Wall clock:** a cream dial with a red second hand, and a calendar page beside it where there's room. A 64x64 panel has the day of the month in a small window on the dial. 64x64 and 128x64 don't show AM or PM.
+- **Night dial:** a black dial with green glowing hands and marks, for a dark room. Wider screens have the time in figures and the date beside it, and 128x128 has the date in the corners. A 64x64 panel shows only the dial.
 - **Flip cards:** white digits on split cards that flip over as the time changes.
 - **Old scoreboard:** digits made of light bulbs on a green board. A bulb lights along the bottom each second, or round the edge on 128x128.
-- **Ballpark sky:** the time in the sky over a ballpark. The sun and moon cross it, and it turns to sunset and night with the time of day, by your town's sunrise and sunset when you've set a town for the weather.
+- **Ballpark sky:** the time in the sky over a ballpark. The sun and moon cross it, and it turns to sunset and night with the time of day, by your town's sunrise and sunset when you've set a [town for the weather](/using/weather/#set-your-town), or 6:30 AM and 6:30 PM when you haven't. The panel reads those times with the town's forecast, even with the Weather card off.
 
 Every look fills the screen on each panel size. On 192x64 and 256x64, Nixie tubes and Flip cards show the seconds too. The looks follow **Brightness** and the night schedule like any other page. Your pick stays through restarts and is in the settings backup.
 
