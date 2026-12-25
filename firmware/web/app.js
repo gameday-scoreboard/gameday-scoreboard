@@ -4278,13 +4278,13 @@ const homeColleges = (state) => {
     const hours = "between " + clock12(S.nightstart) + " and " + clock12(S.nightend);
     $("#nightLevelRow").hidden = !S.nightscreen;
     $("#nightLevelHint").textContent = "How bright the panel is " + hours + ".";
-    $("#nightScreenHint").textContent = S.nightscreen ? "On at the night brightness below." : "Off: the screen goes dark " + hours + ".";
+    $("#nightScreenHint").textContent = S.nightscreen ? "On at the night brightness below." : "Off: the screen stays dark " + hours + ", during a live game too.";
     // A dark or dim panel that doesn't look broken
     const until = clock12(S.nightend, true);
     const skipped = S.night_now === "skipped";
     $("#nightName").textContent = S.night_now === "game" ? "Night mode paused for a live game"
       : skipped ? "Night mode off until " + clock12(S.nightstart, true) : "Night mode until " + until;
-    $("#nightText").textContent = S.night_now === "off" ? "The screen is off for the night. A live game of your team or a favorite turns it back on."
+    $("#nightText").textContent = S.night_now === "off" ? "The screen is off for the night, during a live game too. Turn on for tonight brings it back."
       : S.night_now === "dim" ? "The panel is dimmed for the night. A live game of your team or a favorite brings it back to normal brightness."
         : skipped ? "The panel is at normal brightness for the rest of tonight. Night mode starts again at " + clock12(S.nightstart, true) + "."
           : "Your game keeps the panel at normal brightness. Night mode comes back when it ends, until " + until + ".";
@@ -7513,6 +7513,8 @@ const homeColleges = (state) => {
     if (scr === "Y2") {
       $("#wizNightSet").hidden = !S.night;
       $("#wizNightLevelRow").hidden = !S.nightscreen;
+      $("#wizNightLate").textContent = S.nightscreen ? "A game of yours that runs late stays at full brightness until it ends."
+        : "The panel stays dark for those hours, during a game of yours too.";
     }
     if (scr === "P") {
       $("#wizSays").textContent = wizSentence();
@@ -7978,7 +7980,9 @@ const homeColleges = (state) => {
         level.id = "wizNightLevelRow";
         set.appendChild(level);
         body.appendChild(set);
-        body.appendChild(el("p", "hint", "A game of yours that runs late stays at full brightness until it ends."));
+        const late = el("p", "hint");
+        late.id = "wizNightLate";
+        body.appendChild(late);
       },
     },
     Y3: {

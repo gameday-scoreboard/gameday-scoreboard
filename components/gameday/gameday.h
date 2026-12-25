@@ -2424,7 +2424,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // kAwayWatchMs): away_ms_ is millis() it went away, 0 while it is on the
   // Scoreboard; away_read_ms_ the last read while away. job_away_ marks the
   // job in flight as only that watch, which doesn't count as a game read for
-  // night mode or the automatic update (game_read_ms_). All main loop only.
+  // night mode or the automatic update (game_read_ms_), unless the night
+  // schedule has the light off. All main loop only.
   uint32_t away_ms_{0};
   uint32_t away_read_ms_{0};
   bool job_away_{false};

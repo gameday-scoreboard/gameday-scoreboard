@@ -3715,7 +3715,9 @@ void GamedayComponent::loop() {
     this->standby_ms_ = millis();
   if (away)
     this->away_read_ms_ = millis();
-  this->job_away_ = keep && !due;
+  // Off for the night, it is the only read that can say the game is over (for
+  // After the game), so there it counts as a game read.
+  this->job_away_ = keep && !due && !this->night_light_.off;
   this->start_job_();
 }
 
@@ -4680,7 +4682,7 @@ void GamedayComponent::wake_tick_() {
     case ::espn::WakeStep::WAKE:
       if (light == ::espn::WakeLight::NONE) {
         ESP_LOGD(TAG, "Game-day wake: a game or a sport you follow is near and the panel is %s",
-                 this->night_light_.off ? "dark for the night until a game is live" : "already on");
+                 this->night_light_.off ? "dark for the night" : "already on");
       } else {
         if ((this->wake_state_.sport_woke & ~sports_had) != 0)
           ESP_LOGI(TAG, "Game-day wake: a race, round or bout you follow is on or about to start, turning the panel on");
@@ -5478,7 +5480,7 @@ bool GamedayComponent::standby_read_due_() const {
   // Lit, this is the picked Weather or Flights page's watch on the owner's games.
   const bool watch = !this->standby_ && this->games_watch_();
   const bool night_dark = this->night_light_.off;
-  if (!watch && !night_dark && !this->wake_.on)
+  if (!watch && (night_dark || !this->wake_.on))
     return false;
   if (!this->clock_set_() || this->time_ == nullptr)
     return true;
