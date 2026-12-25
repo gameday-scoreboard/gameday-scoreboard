@@ -3,8 +3,8 @@
 // What the Clock page's looks (clock_looks.h) are drawn with: smooth edged
 // shapes, and digits of any size. A digit is a few strokes (kClkDigits), so
 // one small table makes the nixie's thin wires, the flip cards' numbers and
-// the big team colored ones at every screen size, with no font for each. For
-// a size in use each digit is kept as a picture of how far every pixel is
+// the big plain ones at every screen size, with no font for each. For a size
+// in use each digit is kept as a picture of how far every pixel is
 // from its stroke (ClkDigits, in PSRAM), which gives an edge, an outline and
 // a glow alike.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
@@ -267,6 +267,17 @@ struct ClkNow {
 
   int hour12() const { return this->hour % 12 == 0 ? 12 : this->hour % 12; }
   const char *ampm() const { return this->hour < 12 ? "AM" : "PM"; }
+  // The forecast's sunrise and sunset for today, under 0 for none
+  // (kWxNoSun). A far north summer's sun sets after midnight, so its day has
+  // a sunrise alone: the sun stays up to the end of it. 6:30 and 6:30 for a
+  // day with no sunrise.
+  void sun(int rise, int set) {
+    const bool up = rise >= 0 && (set < 0 || set > rise);
+    this->sunrise = up ? rise : 390;
+    this->sunset = !up ? 1110 : set < 0 ? 1439 : set;
+  }
+  // The date and AM or PM as one number, for a look to see that they changed
+  int day() const { return ((this->month * 32 + this->mday) * 7 + this->wday) * 2 + (this->hour >= 12); }
 };
 
 inline const char *clk_day(int wday) {
@@ -298,16 +309,13 @@ struct ClkKeep {
   bool settled[6]{};
   ClkDigits digits{}, small{};
   uint16_t *back{nullptr};  // the parts that don't move, the screen's size
-  int back_px{0};
   int back_key{-1};  // what `back` was drawn for
   uint32_t lut[256]{};  // a color for each distance (the nixie's light)
 };
 
 inline void clk_back_save(ClkFrame &f, ClkKeep &k) {
-  if (k.back == nullptr) {
-    k.back_px = f.w * f.h;
-    k.back = (uint16_t *) psram_alloc((size_t) k.back_px * 2);
-  }
+  if (k.back == nullptr)
+    k.back = (uint16_t *) psram_alloc((size_t) (f.w * f.h) * 2);
   for (int y = 0; y < f.h; y++)
     memcpy(k.back + y * f.w, f.px + y * f.stride, (size_t) f.w * 2);
 }

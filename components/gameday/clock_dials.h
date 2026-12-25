@@ -285,7 +285,7 @@ inline void clk_night_time(ClkFrame &f, const ClkKeep &k, const ClkNow &t, const
 
 inline uint32_t clk_analog(ClkFrame &f, ClkKeep &k, const ClkNow &t, bool night) {
   const ClkDial d = clk_dial(f);
-  const int key = night ? t.hour * 60 + t.minute : t.mday * 2 + (t.hour >= 12);
+  const int key = night ? t.day() * 1440 + t.hour * 60 + t.minute : t.day();
   if (k.fresh) {
     if (night)
       clk_digits_make(k.small, f.w < 192 ? 13 : f.w < 256 ? 22 : 26, f.w < 192 ? 26 : 40, f.w < 192 ? 2 : 3, f.w < 192 ? 2 : 3);

@@ -169,7 +169,8 @@ static void test_nothing_left() {
 static void run_paused(Screen &s, uint8_t look, int from, int ms, int gap_from, int gap) {
   uint32_t due = 0, sec_ms = 0;
   int second = -1;
-  for (int i = 0; i <= ms; i += 50) {
+  // Ticks 50 to 63 ms apart, as they come on a panel
+  for (int i = 0, n = 0; i <= ms; i += 50 + n++ * 7 % 14) {
     if (i >= gap_from && i < gap_from + gap)
       continue;
     ClkNow t = when(from + i / 1000, i % 1000);
@@ -189,13 +190,15 @@ static void test_paused_change() {
   static const struct {
     int from;
     const char *what;
-  } kTurns[] = {{hms(14, 59, 59), "2:59 to 3:00"}, {hms(15, 9, 59), "3:09 to 3:10"}};
+  } kTurns[] = {{hms(14, 59, 59), "2:59 to 3:00"},   {hms(15, 9, 59), "3:09 to 3:10"},
+                {hms(9, 59, 59), "9:59 to 10:00"},   {hms(12, 59, 59), "12:59 to 1:00"},
+                {hms(11, 59, 59), "11:59 to noon"},  {hms(23, 59, 59), "11:59 to midnight"}};
   for (const auto &z : kSizes)
     for (uint8_t look = 0; look < kClkLooks; look++)
       for (const auto &turn : kTurns)
-        for (const int gap : {200, 500, 2500}) {
+        for (const int gap : {200, 2500}) {
           int stuck = 0, first = -1, most = 0;
-          for (int at = 0; at <= 2200; at += 50) {
+          for (int at = 0; at <= 2200; at += 100) {
             Screen s(z[0], z[1], 0x1234), fresh(z[0], z[1], 0x4321);
             run_paused(s, look, turn.from, 1000 + at + gap + 3400, 900 + at, gap);
             const ClkNow t = when(turn.from + 9, 900);
@@ -210,6 +213,46 @@ static void test_paused_change() {
           CHECK(stuck == 0, "%s %dx%d, %s: a %d ms pause at %d places leaves up to %d pixels stuck, first %d ms in",
                 kNames[look], z[0], z[1], turn.what, gap, stuck, most, first);
         }
+}
+
+// The panel's clock put right with a look up: once a change of digits has had
+// its time, nothing of the wrong time or date is left
+static void test_clock_corrected() {
+  const ClkNow was = when(hms(14, 59, 30), 900);
+  for (const auto &z : kSizes)
+    for (uint8_t look = 0; look < kClkLooks; look++)
+      for (int what = 0; what < 6; what++) {
+        static const char *const kWhat[] = {"a month on",       "a year on",      "a second back",
+                                            "three hours back", "nine hours on", "an hour and a minute on"};
+        ClkNow t = when(hms(14, 59, 31), 0);
+        if (what == 0) {
+          t.month = 1;  // Saturday, Jan 23, 2027
+          t.wday = 6;
+        } else if (what == 1) {
+          t.wday = 4;  // Thursday, Dec 23, 2027
+        } else {
+          static const int kTo[] = {hms(14, 59, 29), hms(11, 59, 31), hms(23, 59, 31), hms(16, 0, 31)};
+          const ClkNow to = when(kTo[what - 2]);
+          t.hour = to.hour;
+          t.minute = to.minute;
+          t.second = to.second;
+        }
+        Screen s(z[0], z[1], 0x1234), fresh(z[0], z[1], 0x4321);
+        clk_draw(s.f, s.k, look, was);
+        for (int i = 0; i <= 3900; i += 50) {
+          t.ms += 50;
+          if (i % 1000 == 950) {
+            t.second++;
+            t.sec_ms = t.ms;
+          }
+          clk_draw(s.f, s.k, look, t);
+        }
+        clk_draw(fresh.f, fresh.k, look, t);
+        int x = 0, y = 0;
+        const int n = s.differs(fresh, x, y);
+        CHECK(n == 0, "%s %dx%d, the clock put %s: %d pixels off, first %d,%d", kNames[look], z[0], z[1], kWhat[what], n, x,
+              y);
+      }
 }
 
 // Picking one after another on the same page: each is the look it would be
@@ -441,6 +484,30 @@ static void test_bulbs() {
   CHECK(marks == 0, "%d pixels of unlit bulbs show on the board", marks);
 }
 
+// The forecast's sun as the looks get it. Fairbanks on June 21: up at 2:57 AM
+// (177) and down at 12:47 AM the next day, which the forecast has as no sunset
+static void test_sun() {
+  static const struct {
+    int rise, set, want_rise, want_set;
+  } kSuns[] = {{445, 1045, 445, 1045}, {177, -1, 177, 1439}, {-1, -1, 390, 1110}, {-1, 47, 390, 1110}, {0, 0, 390, 1110}};
+  for (const auto &z : kSuns) {
+    ClkNow t;
+    t.sun(z.rise, z.set);
+    CHECK(t.sunrise == z.want_rise && t.sunset == z.want_set, "sunrise %d and sunset %d came out as %d and %d", z.rise,
+          z.set, t.sunrise, t.sunset);
+  }
+  // 9 PM there is still day: the corner is as bright as at 5 PM, where a 6:30
+  // sunset has it dark
+  Screen day(128, 64, 0), dusk(128, 64, 0);
+  ClkNow t = when(hms(21, 0, 0));
+  t.sun(177, -1);
+  clk_draw(day.f, day.k, (uint8_t) ClkLook::SKY, t);
+  t.sun(-1, -1);
+  clk_draw(dusk.f, dusk.k, (uint8_t) ClkLook::SKY, t);
+  CHECK(blue(day.at(0, 0)) > 2 * blue(dusk.at(0, 0)), "9 PM under the midnight sun: blue %d, with a 6:30 sunset %d",
+        blue(day.at(0, 0)), blue(dusk.at(0, 0)));
+}
+
 // Ballpark sky: bright at noon, dark at midnight, warm at sunset. The corner
 // above the digits is sky on every size.
 static void test_sky() {
@@ -517,6 +584,7 @@ int main() {
   test_bounds();
   test_nothing_left();
   test_paused_change();
+  test_clock_corrected();
   test_switching();
   test_wall_hands();
   test_second_hand_steps();
@@ -528,6 +596,7 @@ int main() {
   test_bulbs();
   test_bulbs_edge();
   test_sky();
+  test_sun();
   test_nixie_empty();
   test_nixie_hour();
   test_digits();

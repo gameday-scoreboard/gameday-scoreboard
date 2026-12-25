@@ -98,7 +98,7 @@ inline void clk_flip_card(ClkFrame &f, const ClkKeep &k, const ClkFlipLay &l, in
 
 inline uint32_t clk_flip(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
   const ClkFlipLay l = clk_flip_lay(f);
-  const int now[3] = {t.hour12(), t.minute, t.second}, day = t.mday * 2 + (t.hour >= 12);
+  const int now[3] = {t.hour12(), t.minute, t.second}, day = t.day();
   const bool fresh = k.fresh;
   if (fresh)
     clk_digits_make(k.digits, l.dw - 1, l.h - (f.w < 128 ? 8 : f.h >= 128 ? 18 : 8), l.r + 0.8f, l.r + 0.8f);

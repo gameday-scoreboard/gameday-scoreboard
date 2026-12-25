@@ -157,7 +157,7 @@ inline void clk_sky_park(ClkFrame &f, const ClkSkyLay &l, const ClkNow &t) {
 
 inline uint32_t clk_sky(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
   const ClkSkyLay l = clk_sky_lay(f);
-  const int key = t.hour * 60 + t.minute;
+  const int key = t.day() * 1440 + t.hour * 60 + t.minute;
   if (k.fresh)
     clk_digits_make(k.digits, l.dw - 1, l.dh, l.r + 1.6f, l.r + 1.6f);
   if (!k.fresh && k.back_key == key)

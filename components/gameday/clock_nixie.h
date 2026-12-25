@@ -156,7 +156,7 @@ constexpr uint32_t kClkNixieRun = 1800;   // the run through the digits on the h
 
 inline uint32_t clk_nixie(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
   const ClkNixieLay l = clk_nixie_lay(f);
-  const int glass = l.th - l.base, day = t.mday * 2 + (t.hour >= 12);
+  const int glass = l.th - l.base, day = t.day();
   const bool fresh = k.fresh;
   if (fresh) {
     const float r = (float) l.tw * 0.036f;

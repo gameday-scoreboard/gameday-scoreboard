@@ -3645,8 +3645,9 @@ void GamedayComponent::loop() {
   // Weather page does, or a picked page's forecast runs out of date; it also
   // reads it until it has the town's height, which one reply gives.
   const bool wx_new = this->wx_new_town_due_();
-  const bool fl_wx = this->fl_wants_wx_();
-  if ((!paused || wx_new || this->wxp_on_ || fl_wx) && network::is_connected() &&
+  // The Clock's Ballpark sky reads it for the sunrise and sunset.
+  const bool page_wx = this->fl_wants_wx_() || this->clock_wants_wx_();
+  if ((!paused || wx_new || this->wxp_on_ || page_wx) && network::is_connected() &&
       (this->gave_up_ms_ == 0 || millis() - this->gave_up_ms_ >= RETRY_INTERVAL)) {
     const bool gap = paused || (!side_wait && ::espn::wx_gap_ok(this->espn_quiet_ms_()));
     const uint8_t nws = gap ? this->nws_due_() : 0;
@@ -8256,10 +8257,24 @@ bool GamedayComponent::wx_wanted_() const {
   // live game (its bottom row has the score; the read is one small one each
   // half hour, and waits for a gap between ESPN's). A new town's first
   // forecast goes during a live game too (weather.h wx_live_holds).
-  // Flights reads it too (fl_wants_wx_).
-  return (this->weather_on() || this->wxp_on_ || this->fl_wants_wx_() || this->walk_home_up_()) &&
+  // Flights and the Clock's Ballpark sky read it too (fl_wants_wx_,
+  // clock_wants_wx_).
+  return (this->weather_on() || this->wxp_on_ || this->fl_wants_wx_() || this->clock_wants_wx_() ||
+          this->walk_home_up_()) &&
          this->wx_place_known_() && this->clock_set_() && !this->demo_playing_() &&
          !::espn::wx_live_holds(this->followed_game_live_(), this->wxp_on_, this->wx_read_ms_ == 0);
+}
+
+bool GamedayComponent::clock_wants_wx_() const {
+  // A valid forecast's first day is today (wx_day_tick_)
+  if (this->standby_ || this->wake_.clock_look != (uint8_t) ::espn::ClkLook::SKY || this->wx_forecast_.valid)
+    return false;
+  const FxState *f = this->fx_state_;
+  if (f == nullptr || f->page == nullptr)
+    return false;
+  auto at = f->page->active_index();
+  const char *page = at.has_value() ? f->page->option_at(*at) : nullptr;
+  return page != nullptr && strcmp(page, "Clock") == 0;
 }
 
 bool GamedayComponent::wx_waiting_() const {
@@ -8356,16 +8371,10 @@ bool GamedayComponent::clock_now(::espn::ClkNow &t) const {
   t.month = now.month;
   t.mday = now.day_of_month;
   t.date = this->wake_.clock_nodate == 0;
-  const ::espn::ClkNow usual;  // the sun's times without a forecast
-  t.sunrise = usual.sunrise;
-  t.sunset = usual.sunset;
   const ::espn::WxForecast &f = this->wx_forecast_;
   const int32_t day = ::espn::wx_days_from_civil(now.year, now.month, now.day_of_month) - f.day0;
-  if (f.valid && day >= 0 && day < (int32_t) ::espn::kWxSunDays && f.sunrise[day] != ::espn::kWxNoSun &&
-      f.sunset[day] > f.sunrise[day]) {
-    t.sunrise = f.sunrise[day];
-    t.sunset = f.sunset[day];
-  }
+  const bool known = f.valid && day >= 0 && day < (int32_t) ::espn::kWxSunDays;
+  t.sun(known ? f.sunrise[day] : ::espn::kWxNoSun, known ? f.sunset[day] : ::espn::kWxNoSun);
   return true;
 }
 

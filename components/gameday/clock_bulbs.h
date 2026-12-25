@@ -76,7 +76,7 @@ constexpr uint32_t kClkCoolMs = 350;
 
 inline uint32_t clk_bulbs(ClkFrame &f, ClkKeep &k, const ClkNow &t) {
   const ClkBulbLay l = clk_bulb_lay(f);
-  const int key = t.mday * 2 + (t.hour >= 12);
+  const int key = t.day();
   const bool redo = k.fresh || k.back_key != key;
   clk_turn(k, t);
   if (redo) {
