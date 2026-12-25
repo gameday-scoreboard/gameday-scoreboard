@@ -14,6 +14,7 @@
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
 #include "esphome/core/preferences.h"
+#include "racing_show.h"
 
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC push_options
@@ -49,7 +50,9 @@ bool GamedayComponent::nascar_follows_() const {
   return this->sport_live_() ? (this->live_sports() & ::espn::kLiveNascar) != 0 : this->nascar_.driver.id != 0;
 }
 
-bool GamedayComponent::nascar_watch_() { return this->nascar_follows_() && this->sport_board_(); }
+bool GamedayComponent::nascar_watch_() {
+  return this->nascar_follows_() && (this->nascar_.driver.id != 0 || this->sport_lit_()) && this->sport_look_();
+}
 
 // The points once the race is over, for the page that takes turns with its
 // result, and again now and then: ESPN adds the race to them later.
@@ -129,7 +132,12 @@ void GamedayComponent::apply_board_points_(BoardData &d) {
     in.msg_title = d.week.series->title;
     in.msg_sub = "No race on the calendar";
   }
-  return ::espn::board_page_draw(f, in, b, d.driver.id, d.ps);
+  if (d.show == nullptr)
+    d.show = new (::espn::psram_alloc(sizeof(::espn::ShowState)))::espn::ShowState();
+  const uint32_t turn_ms = d.clock.tick(now, in.live && d.race.n > 0, d.race);
+  const ::espn::F1Screen screen = ::espn::board_page_draw(f, in, b, d.driver.id, d.ps, *d.show, turn_ms);
+  d.moving = screen == ::espn::F1Screen::SCENE;
+  return screen;
 }
 
 }  // namespace gameday

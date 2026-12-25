@@ -707,6 +707,12 @@ class HaTracker {
       us = cur.soc.team_shootout;
       them = cur.soc.opp_shootout;
     }
+#if SOCCER_TWO_LEGS()
+    if (tie_decides(cur)) {
+      us = cur.soc.through;
+      them = 0;
+    }
+#endif
     e.result = us > them ? "win" : us < them ? "loss" : "draw";
     e.winner = us > them ? cur.team_abbr : us < them ? cur.opp_abbr : "";
     return e;
