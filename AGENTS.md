@@ -60,6 +60,9 @@ people; this file is the short version.
   `tests/web/mock_device.py`, which checks the device page's mock against
   `tests/fixtures/set_cases.json`, the same table the host tests run
   through `components/gameday/set_request.h`.
+- `make -C tests sanitize` builds and runs every host test under the address,
+  undefined behavior and leak sanitizers, as CI's "Parser tests, memory
+  checked" job does. It empties `tests/build` first.
 - The companion apps keep copies of `tests/fixtures/api/`. `make -C tests`
   fails when the firmware's `/gameday/*` API differs from it (`test_api`),
   and when `firmware/web/app.js` uses an ESPHome entity or select option
