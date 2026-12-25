@@ -5759,7 +5759,7 @@ void GamedayComponent::start_probe_() {
   // 12/16 with ESPHome 2026.11.3): a redirect with a 1,500-character link,
   // with 40 long headers, a failed DNS lookup, a connect timeout, a 4 KB page
   // and a slow body all ran. With check_internet() after it, both addresses
-  // timing out and names that don't look up, it was 3,244 on 12/24 with
+  // timing out and names that don't look up, it was 3,168 on 12/24 with
   // ESPHome 2026.12.2. The new task makes this first probe at once.
   if (!this->probe_task_.create(&GamedayComponent::probe_task_fn_, "gameday_probe", 6144, this, 1, true)) {
     ESP_LOGW(TAG, "Could not start the Wi-Fi check (largest free PSRAM block %u bytes)",
@@ -5808,6 +5808,18 @@ bool GamedayComponent::dead_link_blocked_() const {
 
 void GamedayComponent::captive_tick_() {
   const uint32_t now = millis();
+  const bool off = !network::is_connected() || this->demo_playing_();
+  if (off) {
+    // Before the wait for a check that is out: one that ends after a quick
+    // rejoin was of the connection before, and says nothing of this one.
+    this->probe_join_ms_ = 0;
+    this->probe_join_done_ = false;
+    this->captive_suspect_ = false;
+    this->dead_link_.link_down();
+    this->net_.reset();
+    this->net_no_clock_ = false;
+    this->set_captive_(false);
+  }
   if (this->probe_running_) {
     if (!this->probe_done_.load())
       return;
@@ -5837,7 +5849,10 @@ void GamedayComponent::captive_tick_() {
       this->captive_suspect_ = false;
       this->set_captive_(false);
     } else if (r == ::espn::Probe::CAPTIVE && network::is_connected() && !this->demo_playing_()) {
-      if (this->clock_set_() && this->fail_run_.streak == 0 && !this->captive_) {
+      // With another page up ESPN isn't read, so there a forecast that failed
+      // too is what says so.
+      const bool wx_agrees = this->reads_paused_() && this->wx_fail_ms_ != 0;
+      if (this->clock_set_() && this->fail_run_.streak == 0 && !this->captive_ && !wx_agrees) {
         // Nothing says ESPN is out of reach yet (a DNS block page can look
         // like a portal to the probe): ask ESPN now and say so only if that
         // read fails too. With no clock nothing can be read to check.
@@ -5852,25 +5867,18 @@ void GamedayComponent::captive_tick_() {
       }
     }
   }
-  if (!network::is_connected() || this->demo_playing_()) {
-    this->probe_join_ms_ = 0;
-    this->probe_join_done_ = false;
-    this->captive_suspect_ = false;
-    this->dead_link_.link_down();
-    this->net_.reset();
-    this->net_no_clock_ = false;
-    this->set_captive_(false);
+  if (off)
     return;
-  }
   if (this->probe_join_ms_ == 0) {
     this->probe_join_ms_ = now == 0 ? 1 : now;
     this->net_.joined(this->misses_ >= ::espn::kNetMisses || this->wx_fail_ms_ != 0);
   }
   // Any good ESPN read, whichever job made it.
-  if (this->espn_ok_reads_.load() != this->net_ok_mark_) {
-    this->net_ok_mark_ = this->espn_ok_reads_.load();
-    this->net_.worked();
-  }
+  this->net_.good_reads(this->espn_ok_reads_.load());
+  // The internet is back: the forecast is read now, not after the wait its
+  // failed reads built up.
+  if (this->net_.take_back())
+    this->wx_backoff_ms_ = 0;
   // With no clock the only read is ESPN's Date header, and one that hangs
   // would end after the board has to say why.
   if (!this->net_no_clock_ && !this->clock_set_() && now - this->probe_join_ms_ >= ::espn::kNetNoClockMs) {
@@ -5892,7 +5900,9 @@ void GamedayComponent::captive_tick_() {
   // Nothing is due inside the shortest recheck wait.
   if (this->probe_join_done_ && now - this->probe_ms_ < ::espn::kProbeCaptiveRecheckMs)
     return;
-  const bool failing = this->reads_failing_(now);
+  // ESPN isn't read with the Weather page up, so there it's the forecast that
+  // keeps the Wi-Fi check looking for the internet to come back.
+  const bool failing = this->reads_failing_(now) || this->wx_trouble_() == ::espn::Trouble::OFFLINE;
   if (::espn::probe_due(this->probe_join_done_, this->captive_, failing, now - this->probe_ms_))
     this->start_probe_();
 }
@@ -5900,6 +5910,7 @@ void GamedayComponent::captive_tick_() {
 void GamedayComponent::net_failed_(bool enough) {
   // A 200 whose body was cut short proves nothing about the internet now.
   const int status = this->espn_status_.job();
+  this->net_.good_before_failure(this->espn_ok_reads_.load());
   this->net_.failed(status > 0 && status != 200, enough);
 }
 
@@ -7587,16 +7598,20 @@ std::string GamedayComponent::no_game_why_() const {
   // empty as a favorite's card does.
   const bool live = this->live_mode_() && !this->live_fallback_;
   // The finals rotation is on the board, so the ticker's end says it instead.
-  const uint32_t misses = live && this->recap_on_ ? 0 : this->misses_;
+  const uint32_t misses = live && this->recap_on_ ? 0 : this->misses_now_();
   return ::espn::no_game_text(this->clock_set_(), live,
                               live ? this->live_none_ : ::espn::no_game_said(favs, read, this->no_game_confirmed_),
                               misses, this->captive_, this->since_join_ms_(), this->net_.net());
 }
 
+uint32_t GamedayComponent::misses_now_() const {
+  return ::espn::misses_now(this->misses_, this->reads_paused_(), this->net_.net());
+}
+
 ::espn::Trouble GamedayComponent::score_trouble_() const {
   if (this->captive_ || this->demo_playing_())
     return ::espn::Trouble::NONE;
-  return ::espn::score_trouble(::espn::clock_late(this->clock_set_(), this->since_join_ms_()), this->misses_,
+  return ::espn::score_trouble(::espn::clock_late(this->clock_set_(), this->since_join_ms_()), this->misses_now_(),
                                this->net_.net());
 }
 
@@ -7605,14 +7620,16 @@ bool GamedayComponent::wx_fresh_() const {
 }
 
 ::espn::Trouble GamedayComponent::wx_trouble_() const {
-  if (this->wx_fresh_())
+  // A sign-in page in ESPN's place, or a hint of one still being looked into:
+  // the weather service isn't to blame.
+  if (this->wx_fresh_() || this->captive_ || this->captive_suspect_)
     return ::espn::Trouble::NONE;
   // The same tests as the loop's before a weather read, but for the clock and
   // the waits. A town still to be looked up is read whatever is on screen.
   const bool reading =
       !this->wx_place_known_() ||
       (this->wx_shown_() && (!this->reads_paused_() || this->wx_read_ms_ == 0 || this->wxp_on_ || this->fl_wants_wx_()));
-  return ::espn::wx_trouble(reading, !this->captive_ && ::espn::clock_late(this->clock_set_(), this->since_join_ms_()),
+  return ::espn::wx_trouble(reading, ::espn::clock_late(this->clock_set_(), this->since_join_ms_()),
                             this->wx_fail_ms_ != 0, this->net_.net());
 }
 
@@ -8395,6 +8412,7 @@ void GamedayComponent::wx_failed_(uint32_t at, int status, uint32_t retry_after_
   this->wx_backoff_ms_ = this->wx_fail_.fail(::espn::is_throttle_status(status), retry_after_ms, random_uint32());
   // Checked after the first miss: the next read can be minutes away, and the
   // Weather page already says something is wrong.
+  this->net_.good_before_failure(this->espn_ok_reads_.load());
   this->net_.failed(::espn::wx_failed_status(status) > 0, true);
 }
 
@@ -8637,6 +8655,9 @@ void GamedayComponent::apply_wx_job_() {
   this->wx_fail_ms_ = 0;
   this->wx_fail_.clear();
   this->net_.worked();
+  // With no failed ESPN read, only the forecast's said this Wi-Fi needs a sign-in.
+  if (this->fail_run_.streak == 0)
+    this->set_captive_(false);
   if (j.need_wx == 1) {
     this->wx_lookup_status_ = 200;
     memset(this->wx_.place, 0, sizeof(this->wx_.place));

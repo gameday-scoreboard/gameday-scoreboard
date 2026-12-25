@@ -5003,6 +5003,19 @@ test("weather page: no forecast says whose problem it is, under the board and in
   await tab(page, "display");
   await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
   await expect(page.locator("#wxRead")).toContainText("high 70, low 50. " + NO_NET.head + ". " + NO_NET.text);
+  // Not read once since the panel started, for want of the internet
+  await reset(request, { town: "75019", wxon: true, wx: { ...wx, read: -1, wait_s: 0, trouble: NO_NET } });
+  await page.goto("/");
+  await page.reload();
+  await tab(page, "display");
+  await page.locator('#cardList .xrow[data-card="weather"] .xbtn').click();
+  await expect(page.locator("#wxRead")).toHaveText(NO_NET.head + ". " + NO_NET.text);
+  // A Wi-Fi with a sign-in page isn't the weather service's trouble
+  await reset(request, { town: "75019", wxon: true, captive: true, wx });
+  await page.goto("/");
+  await page.reload();
+  await pickPage(page, "Weather");
+  await expect(page.locator("#pageStatus")).toHaveText("Wi-Fi needs a sign-inUse a home network or a hotspot.");
   // The town's own lookup, before there is a place
   await reset(request, { town: "Dallas", wx: { place: "", lat: 0, lon: 0, lookup: 0, read: -1, trouble: NO_WX } });
   await page.goto("/");

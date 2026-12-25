@@ -2523,7 +2523,7 @@ const homeColleges = (state) => {
       else if (w.read !== 200 && w.read !== -1) read.textContent += ` The last read failed${retry}.`;
     } else if (w.held) {
       read.textContent = "Not read yet: waiting for the game to end.";
-    } else if (w.read !== -1) {
+    } else if (w.read !== -1 || w.trouble) {
       read.textContent = w.trouble ? troubleLine(w.trouble) : `Couldn't reach Open-Meteo${retry}.`;
     } else {
       read.textContent = "Not read yet.";
@@ -2778,7 +2778,8 @@ const homeColleges = (state) => {
     const status = $("#pageStatus");
     // Flights only borrows the weather's town, so of the weather's troubles it has just the internet.
     const wt = (S.wx || {}).trouble;
-    const trouble = wt && (wx || (fl && !S.wx.place && wt.s === "offline")) ? wt : null;
+    const trouble = S.captive && (wx || fl) ? { head: "Wi-Fi needs a sign-in", text: "Use a home network or a hotspot." }
+      : wt && (wx || (fl && !S.wx.place && wt.s === "offline")) ? wt : null;
     const words = trouble ? trouble.text || "" : pageStatusText(page);
     status.hidden = !words && !trouble;
     status.classList.toggle("bad", !!trouble);

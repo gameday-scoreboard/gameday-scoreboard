@@ -104,6 +104,67 @@ static void test_watch() {
   n.started();
   n.checked(Net::OFFLINE);
   CHECK(n.net() == Net::OFFLINE);
+  // A check still out over a quick drop was of the connection before
+  n.failed(false, true);
+  n.started();
+  n.reset();
+  n.joined(true);
+  n.checked(Net::OFFLINE);
+  CHECK(n.net() == Net::UNKNOWN && n.due());
+}
+
+static void test_good_reads() {
+  // A good answer seen only after the next read failed doesn't cancel its check
+  NetWatch n;
+  n.good_before_failure(1);
+  n.failed(false, true);
+  n.good_reads(1);
+  CHECK(n.net() == Net::UNKNOWN && n.due());
+  // A new one does, and the drop in between doesn't make an old one new
+  n.good_reads(2);
+  CHECK(n.net() == Net::ONLINE && !n.due());
+  n.reset();
+  n.good_reads(2);
+  CHECK(n.net() == Net::UNKNOWN);
+}
+
+static void test_back() {
+  // Said once, when the internet is back after there was none
+  NetWatch n;
+  n.failed(false, true);
+  n.started();
+  n.checked(Net::ONLINE);
+  CHECK(!n.take_back());
+  n.failed(false, true);
+  n.started();
+  n.checked(Net::OFFLINE);
+  CHECK(!n.take_back());
+  n.started();
+  n.checked(Net::ONLINE);
+  CHECK(n.take_back() && !n.take_back());
+  // A read that worked says so too, and the next outage takes it back
+  n.failed(false, true);
+  n.started();
+  n.checked(Net::OFFLINE);
+  n.worked();
+  CHECK(n.take_back());
+  n.failed(false, true);
+  n.started();
+  n.checked(Net::OFFLINE);
+  n.started();
+  n.checked(Net::ONLINE);
+  n.started();
+  n.checked(Net::OFFLINE);
+  CHECK(!n.take_back());
+}
+
+static void test_misses_now() {
+  CHECK(misses_now(4, false, Net::ONLINE) == 4);
+  CHECK(misses_now(4, false, Net::UNKNOWN) == 4);
+  // A dark screen: no read is coming soon, so no scores are promised
+  CHECK(misses_now(4, true, Net::ONLINE) == 0);
+  CHECK(misses_now(4, true, Net::UNKNOWN) == 0);
+  CHECK(misses_now(4, true, Net::OFFLINE) == 4);
 }
 
 static void test_wx_trouble() {
@@ -183,6 +244,9 @@ int main() {
   test_after_probe();
   test_score_trouble();
   test_watch();
+  test_good_reads();
+  test_back();
+  test_misses_now();
   printf("trouble: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

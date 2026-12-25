@@ -70,6 +70,14 @@ inline Trouble score_trouble(bool no_clock, uint32_t misses, Net net) {
   return net == Net::OFFLINE ? Trouble::OFFLINE : Trouble::ESPN;
 }
 
+// The failed ESPN reads in a row that say something of now. paused: the screen
+// is dark or another page is up, and the next score read can be hours away, so
+// an old miss doesn't blame ESPN. No internet still counts: the Wi-Fi check
+// keeps looking for it.
+inline uint32_t misses_now(uint32_t misses, bool paused, Net net) {
+  return paused && net != Net::OFFLINE ? 0 : misses;
+}
+
 // What stands in the way of the forecast, while there is none to show.
 // reading: the panel reads the weather now, so a retry is coming; with the
 // screen dark none is, and an old failure says nothing. failed: the last read
@@ -157,6 +165,23 @@ class NetWatch {
     this->online();
     this->failing_ = false;
   }
+  // ESPN's good reads so far, counted as each answer comes in. A new one
+  // means the internet works.
+  void good_reads(uint32_t n) {
+    if (n == this->good_)
+      return;
+    this->good_ = n;
+    this->worked();
+  }
+  // The same count as a read fails: a good one before the failure says
+  // nothing of the internet after it.
+  void good_before_failure(uint32_t n) { this->good_ = n; }
+  // True once when the internet came back after there was none.
+  bool take_back() {
+    const bool back = this->back_;
+    this->back_ = false;
+    return back;
+  }
   void started() {
     this->due_ = false;
     this->out_ = true;
@@ -164,11 +189,15 @@ class NetWatch {
   // The check's answer; UNKNOWN keeps what was known. One a read overtook is dropped.
   void checked(Net r) {
     if (this->out_ && r != Net::UNKNOWN)
-      this->net_ = r;
+      this->set(r);
     this->out_ = false;
   }
   // Off Wi-Fi: nothing known holds for the next network.
-  void reset() { *this = NetWatch{}; }
+  void reset() {
+    const uint32_t good = this->good_;
+    *this = NetWatch{};
+    this->good_ = good;
+  }
   // Joined. failing: reads were failing before the drop, and the next one can
   // be minutes away, so the check doesn't wait for it to fail too.
   void joined(bool failing) {
@@ -177,8 +206,12 @@ class NetWatch {
   }
 
  private:
+  void set(Net r) {
+    this->back_ = r == Net::ONLINE && (this->back_ || this->net_ == Net::OFFLINE);
+    this->net_ = r;
+  }
   void online() {
-    this->net_ = Net::ONLINE;
+    this->set(Net::ONLINE);
     this->due_ = false;
     this->out_ = false;
   }
@@ -186,6 +219,8 @@ class NetWatch {
   bool due_{false};
   bool failing_{false};
   bool out_{false};  // a check is running and nothing has answered since it started
+  bool back_{false};
+  uint32_t good_{0};
 };
 
 }  // namespace espn
