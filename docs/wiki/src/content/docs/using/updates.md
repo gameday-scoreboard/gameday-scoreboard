@@ -22,6 +22,8 @@ The **Firmware** line under it says what it found:
 
 If the check can't reach the update server, the page says **Could not reach the update server. Try again in a minute.** The **Firmware** line says it too, until a check gets through. A check on a slow connection can take up to a minute, and the button says **Checking** until it ends.
 
+In the Game Day app on Android, tap **Updates** on the **Device** tab. The row shows the version the panel runs, with **automatic** after it while **Install updates automatically** is on. The page has **Check for updates**, the line with what the panel found, **Install updates automatically** and **Follow beta**.
+
 ## Update ready on the ticker
 
 When a new release is out, the panel says so on its ticker: **Update ready: open the Game Day app**, in front of the usual line.
