@@ -344,6 +344,33 @@ inline RotDo rot_go_on(const RotList &l, RotPlay &p, const RotIn &in, bool kept)
   return kept ? rot_put(l, p, (uint8_t) (in.keep - 1)) : rot_next(l, p, in);
 }
 
+// Whether what is up is the row that is kept up: not while that one can't go
+// up and the others have their turns. held is RotStore::held.
+inline bool rot_kept_up(const RotPlay &p, uint8_t held) {
+  return held != 0 && (!p.up || p.row + 1 == held);
+}
+
+// A picture row that didn't come up is passed over this long. A bit and a time
+// for each row: with one memory for all of them, two that never load would
+// bring each other back, and the Scoreboard would never go up. Rows change
+// places in an edit, so an edit forgets them.
+constexpr uint32_t kRotBadMs = 60u * 1000u;
+struct RotBad {
+  uint16_t rows{0};
+  uint32_t ms[kRotRows]{};
+};
+
+inline void rot_bad_set(RotBad &b, uint8_t row, uint32_t now) {
+  if (row >= kRotRows)
+    return;
+  b.rows |= (uint16_t) (1u << row);
+  b.ms[row] = now;
+}
+
+inline bool rot_bad(const RotBad &b, uint8_t row, uint32_t now) {
+  return row < kRotRows && ((b.rows >> row) & 1u) && now - b.ms[row] < kRotBadMs;
+}
+
 // One step, a few times a second.
 inline RotDo rot_step(const RotList &l, RotPlay &p, const RotIn &in) {
   const uint32_t dt = in.now - p.tick_ms;

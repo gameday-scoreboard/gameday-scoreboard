@@ -9922,6 +9922,57 @@ test("the list: with one thing in it, a tap has it up over a game and play gives
   await expect.poll(async () => (await deviceState(request)).rothold).toBe(false);
 });
 
+test("the list: another phone's change stays when this one adds or moves, and a tap the panel ignored doesn't say it stays up", async ({ page, request }) => {
+  const behind = await twoPhones(page);
+  const other = async (q) => expect((await request.post("/gameday/set?" + q)).ok()).toBe(true);
+  const rots = (v) => "rots=" + encodeURIComponent("Mine=" + v);
+  const now = async () => (await deviceState(request)).rots;
+  await reset(request, { rot: true, rots: "Mine=weather|60,clock|30" });
+  await page.goto("/");
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Clock/30");
+  // Added on the other phone, then one here: both are in
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await behind(() => other(rots("weather|60,clock|30,flights|45")),
+    () => page.getByRole("dialog").getByRole("button", { name: "Add Effects", exact: true }).click());
+  await expect.poll(now).toBe("Mine=weather|60,clock|30,flights|45,effects|60");
+  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Clock/30 Flights/45 Effects/60");
+  await settled(page);
+  // Taken out there, moved here: nothing is saved, and this page says so
+  await behind(() => other(rots("weather|60,flights|45,effects|60")),
+    () => page.getByRole("button", { name: "Move up Effects" }).click());
+  await expect(page.locator("#toast")).toHaveText("Your list just changed, so nothing was saved. Try again.");
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Flights/45 Effects/60");
+  expect(await now()).toBe("Mine=weather|60,flights|45,effects|60");
+  await settled(page);
+  // Two taps in a row are both done
+  await page.getByRole("button", { name: "Move up Effects" }).click();
+  await page.getByRole("button", { name: "Move up Effects" }).click();
+  await expect.poll(now).toBe("Mine=effects|60,weather|60,flights|45");
+  await expect.poll(() => rotRows(page)).toBe("Effects/60 Weather/60* Flights/45");
+  await settled(page);
+  // The list stopped somewhere else: the tap does nothing there
+  await behind(() => other("rot=0"), () => page.getByRole("button", { name: "Keep Flights up" }).click());
+  await expect(page.locator("#toast")).toHaveText("Your list just changed, so Flights isn't kept up. Try again.");
+  await expect.poll(async () => (await deviceState(request)).rothold).toBe(false);
+  // And one it did
+  await expect(page.locator("#rotNext")).toHaveText("Your list isn't playing. Press play to start it.");
+  await page.getByRole("button", { name: "Keep Flights up" }).click();
+  await expect(page.locator("#toast")).toHaveText("Flights stays up until you press play");
+});
+
+test("the list: a picture added while it plays without the Scoreboard isn't promised a turn between games", async ({ page, request }) => {
+  const add = async (rots, note) => {
+    await reset(request, { rot: true, rots });
+    await page.goto("/");
+    await open(page, "display/pictures");
+    await page.locator("#picFile").setInputFiles(require("path").join(__dirname, "../fixtures/pictures/blue.png"));
+    await expect(page.locator("#picNote")).toHaveText(note);
+  };
+  await add("Mine=weather|60,clock|30", "Added. Put it in your list on Home to show it.");
+  await add("Mine=weather|60,scoreboard|30", "Added. It's up next between games.");
+});
+
 test("the list: a game has the panel, a deleted picture, the library's, a dark screen, another phone, a full one, and firmware without it", async ({ page, request }) => {
   await reset(request, { rot: true, rots: "Mine=weather|60,pic:5|20,clock|45", rotgame: true });
   await page.goto("/");

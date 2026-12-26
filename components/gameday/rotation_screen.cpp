@@ -33,8 +33,6 @@ static const uint32_t kRotTickMs = 250;
 // After a restart the rotation waits for the first scores, so a game on now
 // has the panel first, but no longer than this.
 static const uint32_t kRotBootMs = 60u * 1000u;
-// A picture that wouldn't come up is skipped this long.
-static const uint32_t kRotBadMs = 60u * 1000u;
 // Tries, a tick apart, to start a picture while the web server task saves
 // the library's list.
 static const uint8_t kRotTries = 40;
@@ -51,8 +49,7 @@ struct GamedayComponent::RotState {
   bool game{false};      // a game of the owner's has the panel (wake_tick_)
   bool tapped{false};    // a picture somebody tapped Show now on is up
   uint8_t tries{0};      // left to start the library picture whose row is up
-  uint32_t bad_id{0};    // the picture that wouldn't come up last
-  uint32_t bad_ms{0};
+  ::espn::RotBad bad;    // the picture rows that wouldn't come up
   uint32_t tick_ms{0};
 };
 
@@ -96,11 +93,12 @@ void GamedayComponent::rot_state_(char *text, size_t cap, int &row, bool &game, 
   const bool on = this->rotating();
   row = on && r->play.up ? r->play.row + 1 : 0;
   game = on && r->play.game;
-  held = on && r->store.held != 0;
+  held = on && ::espn::rot_kept_up(r->play, r->store.held);
 }
 
 void GamedayComponent::rot_save_() {
-  this->rotation_->pref.save(&this->rotation_->store);
+  if (!this->rotation_->pref.save(&this->rotation_->store))
+    ESP_LOGW(TAG, "The rotation wasn't saved: it is as it was before after a restart");
   this->sync_prefs_();
 }
 
@@ -114,6 +112,7 @@ void GamedayComponent::set_rotations_(const std::string &text) {
     return;
   const bool was_on = this->rotating();
   std::swap(r->store, r->edit);  // edit has the old rows now
+  r->bad = ::espn::RotBad{};
   if (was_on && !this->rotating()) {
     this->rot_store_off_("nothing but the Scoreboard is left", true);
     return;
@@ -150,7 +149,7 @@ void GamedayComponent::set_rotation_(bool on) {
   r->store.playing = 1;
   r->store.held = 0;
   r->play = ::espn::RotPlay{};
-  r->bad_id = 0;
+  r->bad = ::espn::RotBad{};
   this->rot_save_();
   // After the game's page comes down now, and a game on now has the panel
   // before the first row would.
@@ -183,10 +182,12 @@ void GamedayComponent::rot_moving_(bool on) {
 }
 
 // Somebody picked a page: under Showing, in Home Assistant, on the remote.
-void GamedayComponent::rot_hand_pick_(const char *who, bool board) {
+void GamedayComponent::rot_hand_pick_(const char *who, bool board, bool page_change) {
+  if (!this->rotating() || this->rotation_->moving)
+    return;
   // In the first seconds, before a row is up, a page going up can be one from
-  // before the restart.
-  if (!this->rotating() || this->rotation_->moving || (!this->rotation_->play.started && millis() <= 10000))
+  // before the restart. A remote button or an effect playlist is a pick then too.
+  if (page_change && !this->rotation_->play.started && millis() <= 10000)
     return;
   // After the game's page would go up over the Scoreboard they picked. The
   // Clock there is part of the Scoreboard, so it can.
@@ -227,7 +228,7 @@ void GamedayComponent::rot_show_now_(int place, const std::string &what, bool ke
     this->rebuild_state_(&this->last_fields_);
     return;
   }
-  r->bad_id = 0;  // asked for: try it again
+  r->bad.rows &= (uint16_t) ~(1u << row);  // asked for: try it again
 #ifdef USE_STORAGE_AREA
   this->library_untap_();  // the last tap wins, over a picture's own Show now too
 #endif
@@ -286,9 +287,9 @@ void GamedayComponent::rot_picture_down_() {
 #endif
 }
 
+// The row up, a picture, didn't come up.
 void GamedayComponent::rot_bad_(uint32_t id) {
-  this->rotation_->bad_id = id;
-  this->rotation_->bad_ms = millis();
+  ::espn::rot_bad_set(this->rotation_->bad, this->rotation_->play.row, millis());
   ESP_LOGW(TAG, "Picture %u didn't come up, so the next row", (unsigned) id);
 }
 
@@ -349,9 +350,10 @@ int GamedayComponent::rot_slot_(uint32_t id) const {
 // Whether a row can go up now. A picture that was deleted, and Effects while
 // something keeps the page off (pages/effects.yaml gd_fx_yield), are skipped:
 // an effect draws over everything, so what the panel has to say would be lost.
-bool GamedayComponent::rot_can_(const RotRow &row, uint32_t now) {
+bool GamedayComponent::rot_can_(uint8_t at, uint32_t now) {
   const RotState *r = this->rotation_;
-  if (::espn::rot_is_picture(row) && r->bad_id == row.id && now - r->bad_ms < kRotBadMs)
+  const RotRow &row = r->store.list[r->store.playing - 1].row[at];
+  if (::espn::rot_bad(r->bad, at, now))
     return false;
   switch ((RotKind) row.kind) {
     case RotKind::EFFECTS:
@@ -435,7 +437,7 @@ void GamedayComponent::rotation_tick_() {
 #endif
   }
   for (uint8_t k = 0; k < l.count; k++)
-    if (this->rot_can_(l.row[k], now))
+    if (this->rot_can_(k, now))
       in.can |= (uint16_t) (1u << k);
   this->rot_do_(::espn::rot_step(l, p, in));
 }

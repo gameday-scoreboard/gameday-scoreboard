@@ -2174,15 +2174,15 @@ const homeColleges = (state) => {
     const a = document.activeElement;
     return a && a.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") ? a : null;
   };
-  // Favorites, playlists, effect playlists and Live games' leagues post whole,
-  // and another phone, the app or Home Assistant may have changed them since
-  // this page's last read. So a tap on one is a function, change(doc): the
+  // Favorites, playlists, effect playlists, Live games' leagues and the list
+  // under Showing post whole, and another phone, the app or Home Assistant may
+  // have changed them since this page's last read. So a tap on one is a function, change(doc): the
   // params with that one change made to the state document it gets, null when
   // the document has it already, or a text that says why it can't be made.
   // changeNow reads the panel right before the save, and again before a
   // second try, and makes the change to that.
-  const WHOLE = ["favs", "lists", "fxlists", "live", "livesp"];
-  const WHOLE_READ = WHOLE.concat(["list", "fxlist", "live_auto"]);
+  const WHOLE = ["favs", "lists", "fxlists", "live", "livesp", "rots"];
+  const WHOLE_READ = WHOLE.concat(["list", "fxlist", "live_auto", "rot", "rotrow", "rothold", "rotgame"]);
   let lastWhole = null;  // the last such save: {k, was: the panel's list before it}
   const favRefs = (doc) => (doc.favs || []).map(refKey);
   const pause = (ms) => new Promise((res) => setTimeout(res, ms));
@@ -2209,8 +2209,8 @@ const homeColleges = (state) => {
     await pause(500);
     return panelNow(1);
   };
-  // tried: what the first try posted, on the second.
-  const changeNow = async (change, mine, tried) => {
+  // tried: what the first try posted, on the second. also: as in setGD.
+  const changeNow = async (change, mine, also, tried) => {
     const doc = await panelNow();
     if (!doc) {
       toast("Couldn't read the panel's list, so nothing was saved. Try again.");
@@ -2224,7 +2224,7 @@ const homeColleges = (state) => {
     const params = landed ? null : change(doc);
     const go = !!params && typeof params === "object";
     let twice = false;
-    const again = tried ? null : () => { twice = true; return changeNow(change, mine, params); };
+    const again = tried ? null : () => { twice = true; return changeNow(change, mine, also, params); };
     const sent = go && postSet(params, again);  // before the drawing, so nothing sits between the read and the save
     for (const k of WHOLE_READ) if (doc[k] !== undefined) D[k] = doc[k];
     // The tap was drawn on the page's older list, so draw it on this one. A
@@ -2237,6 +2237,8 @@ const homeColleges = (state) => {
       if (k === "lists") held[k].slots = favRefs(doc);
       if (k === "live") mine.live_auto = held.live_auto = { v: false, ack: 0 };  // picked by hand (setGD)
     }
+    const more = go && typeof also === "function" ? also(doc) : {};
+    for (const k of Object.keys(more)) if (!held[k]) mine[k] = held[k] = { v: stateForm[k](String(more[k])), ack: 0 };
     redraw();
     if (!go) {
       if (params) toast(params);
@@ -2249,7 +2251,8 @@ const homeColleges = (state) => {
   };
   const stillReading = () => toast("Still reading the panel's settings. Try again in a moment.");
   // also: settings the panel changes by itself for this post, held the same
-  // way but not posted. params can be a change(doc), above.
+  // way but not posted; a function(doc) with a change that made one. params can
+  // be a change(doc), above.
   const setGD = (params, also) => {
     // The page has no settings yet: nothing to draw the tap on.
     if (!settingsRead()) {
@@ -2269,7 +2272,7 @@ const homeColleges = (state) => {
       if (!params || typeof params === "string") params = {};
     }
     const mine = {};
-    const hold = Object.assign({}, also, params);
+    const hold = Object.assign({}, typeof also === "function" ? (Object.keys(params).length ? also(S) : {}) : also, params);
     for (const k of Object.keys(hold)) {
       if (!stateForm[k]) continue;
       mine[k] = held[k] = { v: stateForm[k](String(hold[k])), ack: 0 };
@@ -2285,7 +2288,7 @@ const homeColleges = (state) => {
     // The post is queued before the redraw, so a drawing bug can't stop a save.
     // Nor can one in changeNow stop the saves queued after it.
     const oops = (e) => { setTimeout(() => { throw e; }); return false; };
-    const run = setQueue.then(() => (change ? changeNow(change, mine).catch(oops) : postSet(params))).then((ok) => {
+    const run = setQueue.then(() => (change ? changeNow(change, mine, also).catch(oops) : postSet(params))).then((ok) => {
       for (const k of Object.keys(mine)) {
         if (held[k] !== mine[k]) continue;  // a later tap posted this key again
         if (ok) held[k].ack = Date.now();
@@ -3687,16 +3690,16 @@ const homeColleges = (state) => {
   const ROT_WORDS = { scoreboard: "Scoreboard", clock: "Clock", weather: "Weather", flights: "Flights", effects: "Effects", smartboard: "Smart board" };
   const ROT_SECS = [5, 10, 15, 20, 30, 45, 60, 120, 300, 600, 900, 1800, 3600];
   const rotOn = () => !!(S && S.rot);
-  const rotSaved = () => {
-    const t = (S && S.rots) || "";
+  const rotSaved = (doc = S) => {
+    const t = (doc && doc.rots) || "";
     return t.slice(t.indexOf("=") + 1).split(",").filter(Boolean).map((r) => {
       const [k, s] = r.split("|");
       return { k, s: Number(s) || 30 };
     });
   };
   // Nothing saved yet: the page the panel is on is the whole list.
-  const rotRows = () => {
-    const rows = rotSaved();
+  const rotRows = (doc = S) => {
+    const rows = rotSaved(doc);
     if (rows.length) return rows;
     const page = entValue("Select Page");
     return [{ k: Object.keys(ROT_WORDS).find((k) => ROT_WORDS[k] === page) || "scoreboard", s: 60 }];
@@ -3704,8 +3707,8 @@ const homeColleges = (state) => {
   // One thing in the list and the panel is on it. The Scoreboard alone never
   // plays (rotation.h rot_plays): it is the panel as it is without a list.
   const rotAlone = (rows) => rows.length === 1 && (rotOn() || ROT_WORDS[rows[0].k] === entValue("Select Page"));
-  const rotText = (rows) => {
-    const t = (S && S.rots) || "";
+  const rotText = (rows, doc = S) => {
+    const t = (doc && doc.rots) || "";
     return (t.slice(0, t.indexOf("=")) || "My rotation") + "=" + rows.map((r) => r.k + "|" + r.s).join(",");
   };
   // The panel's own pictures: the library's, or the four slots without one.
@@ -3725,20 +3728,24 @@ const homeColleges = (state) => {
     if (!up || ROT_WORDS[up.k]) return "";
     return (rotPic(up.k) || { n: "a picture" }).n;
   };
-  // Pictures have their turns in the list, so none come up between games.
-  const rotHasPic = () => rotOn() && rotRows().some((r) => !ROT_WORDS[r.k]);
+  // No picture comes up between games: the list has its own, or never has the
+  // Scoreboard up.
+  const rotNoCard = () => rotOn() && (rotRows().some((r) => !ROT_WORDS[r.k]) || !rotRows().some((r) => r.k === "scoreboard"));
   const rotMax = () => (S && S.rotrows) || 16;
-  const rotPut = (rows, also) => setGD(Object.assign({ rots: rotText(rows) }, also));
   let rotSig = "";
   let rotGoes = null;  // the place a pressed arrow moves its row to
   let rotTimer = null;
   let rotSeen = 0;   // the row up at the last read, 0 before the first
   let rotEnd = 0;    // when its time is over, 0 when this page didn't see it go up
   const rotAdd = (k) => {
-    const rows = rotRows();
-    if (rows.length >= rotMax()) return toast("Your list is full. Take one out first.");
-    // The first one added starts it (a list already playing stays as it is).
-    return rotPut(rows.concat([{ k, s: ROT_WORDS[k] ? 60 : 20 }]), rotSaved().length > 1 ? {} : { rot: 1 });
+    const full = "Your list is full. Take one out first.";
+    if (rotRows().length >= rotMax()) return toast(full);
+    return setGD((doc) => {
+      const rows = rotRows(doc);
+      if (rows.length >= rotMax()) return full;
+      // The first one added starts it (a list already playing stays as it is).
+      return Object.assign({ rots: rotText(rows.concat([{ k, s: ROT_WORDS[k] ? 60 : 20 }]), doc) }, rotSaved(doc).length > 1 ? {} : { rot: 1 });
+    });
   };
   // A row up at once, until play.
   const rotKeep = async (i, k) => {
@@ -3746,7 +3753,18 @@ const homeColleges = (state) => {
     if (rotRows().length < 2 && !(rotOn() && S.rotgame && !S.rotrow)) return rotSaved().length && !rotOn() ? setGD({ rot: 1 }, { rotrow: 1 }) : undefined;
     rotSeen = 0;
     const ok = await setGD(Object.assign(rotOn() ? {} : { rot: 1 }, { rothold: i + 1 + ":" + k }), { rotrow: i + 1 });
-    if (ok) toast(rotName(k) + " stays up until you press play");
+    if (!ok) return;
+    // The panel answers before it does it, and leaves it undone when the row
+    // was taken out, or the list stopped, since this page's last read.
+    const kept = (doc) => doc.rothold && (rotSaved(doc)[doc.rotrow - 1] || {}).k === k;
+    let doc = await panelNow();
+    if (doc && !kept(doc)) {  // a busy panel gets a second look
+      await pause(1500);
+      doc = await panelNow();
+    }
+    if (!doc) return;
+    toast(kept(doc) ? rotName(k) + " stays up until you press play"
+      : "Your list just changed, so " + rotName(k) + " isn't kept up. Try again.");
   };
   $("#rotPlay").onclick = () => {
     if (!rotOn()) return setGD({ rot: 1 }, { rotrow: 1 });
@@ -3904,17 +3922,19 @@ const homeColleges = (state) => {
     const edit = (fn, to) => {
       const box = document.activeElement;
       if (box && host.contains(box) && box.tagName === "SELECT") box.blur();
-      if (rotText(rotRows()) === drawn) {
-        const at = rotOn() && S.rotrow && to ? to(S.rotrow - 1) : null;
-        const all = fn(rotRows());
-        const also = at === null ? {} : at >= 0 ? { rotrow: at + 1 } : { rotrow: S.rotrow > all.length ? 1 : S.rotrow, rothold: 0 };
-        if (rotSeen > 0 && also.rotrow && at >= 0) rotSeen = also.rotrow;  // the same one, moved
+      const upAt = (doc) => (doc.rot && doc.rotrow && to ? to(doc.rotrow - 1) : null);
+      const at = upAt(S);
+      if (rotSeen > 0 && at !== null && at >= 0) rotSeen = at + 1;  // the same one, moved
+      rotSig = "";  // a box here shows the choice, taken or not
+      return setGD((doc) => {
+        if (rotText(rotRows(doc), doc) !== drawn) return "Your list just changed, so nothing was saved. Try again.";
         // The one kept up taken out: play on, also when it is in the list twice.
-        return setGD(Object.assign({ rots: rotText(all) }, at === -1 && S.rothold ? { rothold: 0 } : {}), also);
-      }
-      rotSig = "";
-      renderRotation();
-      toast("Your list just changed, so nothing was saved. Try again.");
+        return Object.assign({ rots: rotText(fn(rotRows(doc)), doc) }, upAt(doc) === -1 && doc.rothold ? { rothold: 0 } : {});
+      }, (doc) => {
+        const now = upAt(doc);
+        const left = fn(rotRows(doc)).length;
+        return now === null ? {} : now >= 0 ? { rotrow: now + 1 } : { rotrow: doc.rotrow > left ? 1 : doc.rotrow, rothold: 0 };
+      });
     };
     rows.forEach((r, i) => {
       const pic = pics.find((p) => p.k === r.k);
@@ -6082,7 +6102,7 @@ const homeColleges = (state) => {
     return read.status === undefined || read.status === 200;
   };
   const picAddedNote = () => {
-    picNote(rotHasPic() ? "Added. Put it in your list on Home to show it." : msgHolds()
+    picNote(rotNoCard() ? "Added. Put it in your list on Home to show it." : msgHolds()
       ? "Added, but your message holds the board between games, so the picture won't come up. Under Message between games, change Show it from Whenever no game is on to a time, like Every 2 minutes, to give pictures a turn."
       : "Added. It's up next between games.");
     picAdded = true;
@@ -6523,7 +6543,7 @@ const homeColleges = (state) => {
     note("");
     // S is null until the panel's state first reads.
     const card = ((S && S.cards) || []).find((c) => c.id === "picture");
-    toast(S && rotHasPic()
+    toast(S && rotNoCard()
       ? "Added " + name + ". Put it in your list on Home to show it."
       : S && msgHolds()
       ? "Added " + name + ", but the message card holds the board between games, so it won't come up yet."

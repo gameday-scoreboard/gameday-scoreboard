@@ -2138,8 +2138,8 @@ const focusedBox = () => {
 const a = document.activeElement;
 return a && a.matches("select, input[type=number], input[type=range], input[type=time], input[type=date]") ? a : null;
 };
-const WHOLE = ["favs", "lists", "fxlists", "live", "livesp"];
-const WHOLE_READ = WHOLE.concat(["list", "fxlist", "live_auto"]);
+const WHOLE = ["favs", "lists", "fxlists", "live", "livesp", "rots"];
+const WHOLE_READ = WHOLE.concat(["list", "fxlist", "live_auto", "rot", "rotrow", "rothold", "rotgame"]);
 let lastWhole = null;  // the last such save: {k, was: the panel's list before it}
 const favRefs = (doc) => (doc.favs || []).map(refKey);
 const pause = (ms) => new Promise((res) => setTimeout(res, ms));
@@ -2160,7 +2160,7 @@ if (attempt || doc === undefined) return null;
 await pause(500);
 return panelNow(1);
 };
-const changeNow = async (change, mine, tried) => {
+const changeNow = async (change, mine, also, tried) => {
 const doc = await panelNow();
 if (!doc) {
 toast("Couldn't read the panel's list, so nothing was saved. Try again.");
@@ -2172,7 +2172,7 @@ const landed = t && same(t, doc[t], stateForm[t](String(tried[t]), favRefs(doc))
 const params = landed ? null : change(doc);
 const go = !!params && typeof params === "object";
 let twice = false;
-const again = tried ? null : () => { twice = true; return changeNow(change, mine, params); };
+const again = tried ? null : () => { twice = true; return changeNow(change, mine, also, params); };
 const sent = go && postSet(params, again);  // before the drawing, so nothing sits between the read and the save
 for (const k of WHOLE_READ) if (doc[k] !== undefined) D[k] = doc[k];
 for (const k of Object.keys(mine)) if (held[k] === mine[k]) delete held[k];
@@ -2183,6 +2183,8 @@ mine[k] = held[k] = { v: stateForm[k](String(params[k]), favRefs(doc)), ack: 0 }
 if (k === "lists") held[k].slots = favRefs(doc);
 if (k === "live") mine.live_auto = held.live_auto = { v: false, ack: 0 };  // picked by hand (setGD)
 }
+const more = go && typeof also === "function" ? also(doc) : {};
+for (const k of Object.keys(more)) if (!held[k]) mine[k] = held[k] = { v: stateForm[k](String(more[k])), ack: 0 };
 redraw();
 if (!go) {
 if (params) toast(params);
@@ -2209,7 +2211,7 @@ params = change(S);
 if (!params || typeof params === "string") params = {};
 }
 const mine = {};
-const hold = Object.assign({}, also, params);
+const hold = Object.assign({}, typeof also === "function" ? (Object.keys(params).length ? also(S) : {}) : also, params);
 for (const k of Object.keys(hold)) {
 if (!stateForm[k]) continue;
 mine[k] = held[k] = { v: stateForm[k](String(hold[k])), ack: 0 };
@@ -2220,7 +2222,7 @@ mine.live_auto = held.live_auto = { v: !mine.live.v.length, ack: 0 };
 if (!mine.live.v.length) { delete mine.live; delete held.live; }
 }
 const oops = (e) => { setTimeout(() => { throw e; }); return false; };
-const run = setQueue.then(() => (change ? changeNow(change, mine).catch(oops) : postSet(params))).then((ok) => {
+const run = setQueue.then(() => (change ? changeNow(change, mine, also).catch(oops) : postSet(params))).then((ok) => {
 for (const k of Object.keys(mine)) {
 if (held[k] !== mine[k]) continue;  // a later tap posted this key again
 if (ok) held[k].ack = Date.now();
@@ -3408,22 +3410,22 @@ flEmptyHome();
 const ROT_WORDS = { scoreboard: "Scoreboard", clock: "Clock", weather: "Weather", flights: "Flights", effects: "Effects", smartboard: "Smart board" };
 const ROT_SECS = [5, 10, 15, 20, 30, 45, 60, 120, 300, 600, 900, 1800, 3600];
 const rotOn = () => !!(S && S.rot);
-const rotSaved = () => {
-const t = (S && S.rots) || "";
+const rotSaved = (doc = S) => {
+const t = (doc && doc.rots) || "";
 return t.slice(t.indexOf("=") + 1).split(",").filter(Boolean).map((r) => {
 const [k, s] = r.split("|");
 return { k, s: Number(s) || 30 };
 });
 };
-const rotRows = () => {
-const rows = rotSaved();
+const rotRows = (doc = S) => {
+const rows = rotSaved(doc);
 if (rows.length) return rows;
 const page = entValue("Select Page");
 return [{ k: Object.keys(ROT_WORDS).find((k) => ROT_WORDS[k] === page) || "scoreboard", s: 60 }];
 };
 const rotAlone = (rows) => rows.length === 1 && (rotOn() || ROT_WORDS[rows[0].k] === entValue("Select Page"));
-const rotText = (rows) => {
-const t = (S && S.rots) || "";
+const rotText = (rows, doc = S) => {
+const t = (doc && doc.rots) || "";
 return (t.slice(0, t.indexOf("=")) || "My rotation") + "=" + rows.map((r) => r.k + "|" + r.s).join(",");
 };
 const rotPics = () => {
@@ -3440,24 +3442,36 @@ const up = rotOn() && S.rotrow ? rotRows()[S.rotrow - 1] : null;
 if (!up || ROT_WORDS[up.k]) return "";
 return (rotPic(up.k) || { n: "a picture" }).n;
 };
-const rotHasPic = () => rotOn() && rotRows().some((r) => !ROT_WORDS[r.k]);
+const rotNoCard = () => rotOn() && (rotRows().some((r) => !ROT_WORDS[r.k]) || !rotRows().some((r) => r.k === "scoreboard"));
 const rotMax = () => (S && S.rotrows) || 16;
-const rotPut = (rows, also) => setGD(Object.assign({ rots: rotText(rows) }, also));
 let rotSig = "";
 let rotGoes = null;  // the place a pressed arrow moves its row to
 let rotTimer = null;
 let rotSeen = 0;   // the row up at the last read, 0 before the first
 let rotEnd = 0;    // when its time is over, 0 when this page didn't see it go up
 const rotAdd = (k) => {
-const rows = rotRows();
-if (rows.length >= rotMax()) return toast("Your list is full. Take one out first.");
-return rotPut(rows.concat([{ k, s: ROT_WORDS[k] ? 60 : 20 }]), rotSaved().length > 1 ? {} : { rot: 1 });
+const full = "Your list is full. Take one out first.";
+if (rotRows().length >= rotMax()) return toast(full);
+return setGD((doc) => {
+const rows = rotRows(doc);
+if (rows.length >= rotMax()) return full;
+return Object.assign({ rots: rotText(rows.concat([{ k, s: ROT_WORDS[k] ? 60 : 20 }]), doc) }, rotSaved(doc).length > 1 ? {} : { rot: 1 });
+});
 };
 const rotKeep = async (i, k) => {
 if (rotRows().length < 2 && !(rotOn() && S.rotgame && !S.rotrow)) return rotSaved().length && !rotOn() ? setGD({ rot: 1 }, { rotrow: 1 }) : undefined;
 rotSeen = 0;
 const ok = await setGD(Object.assign(rotOn() ? {} : { rot: 1 }, { rothold: i + 1 + ":" + k }), { rotrow: i + 1 });
-if (ok) toast(rotName(k) + " stays up until you press play");
+if (!ok) return;
+const kept = (doc) => doc.rothold && (rotSaved(doc)[doc.rotrow - 1] || {}).k === k;
+let doc = await panelNow();
+if (doc && !kept(doc)) {  // a busy panel gets a second look
+await pause(1500);
+doc = await panelNow();
+}
+if (!doc) return;
+toast(kept(doc) ? rotName(k) + " stays up until you press play"
+: "Your list just changed, so " + rotName(k) + " isn't kept up. Try again.");
 };
 $("#rotPlay").onclick = () => {
 if (!rotOn()) return setGD({ rot: 1 }, { rotrow: 1 });
@@ -3598,16 +3612,18 @@ const drawn = rotText(rows);
 const edit = (fn, to) => {
 const box = document.activeElement;
 if (box && host.contains(box) && box.tagName === "SELECT") box.blur();
-if (rotText(rotRows()) === drawn) {
-const at = rotOn() && S.rotrow && to ? to(S.rotrow - 1) : null;
-const all = fn(rotRows());
-const also = at === null ? {} : at >= 0 ? { rotrow: at + 1 } : { rotrow: S.rotrow > all.length ? 1 : S.rotrow, rothold: 0 };
-if (rotSeen > 0 && also.rotrow && at >= 0) rotSeen = also.rotrow;  // the same one, moved
-return setGD(Object.assign({ rots: rotText(all) }, at === -1 && S.rothold ? { rothold: 0 } : {}), also);
-}
-rotSig = "";
-renderRotation();
-toast("Your list just changed, so nothing was saved. Try again.");
+const upAt = (doc) => (doc.rot && doc.rotrow && to ? to(doc.rotrow - 1) : null);
+const at = upAt(S);
+if (rotSeen > 0 && at !== null && at >= 0) rotSeen = at + 1;  // the same one, moved
+rotSig = "";  // a box here shows the choice, taken or not
+return setGD((doc) => {
+if (rotText(rotRows(doc), doc) !== drawn) return "Your list just changed, so nothing was saved. Try again.";
+return Object.assign({ rots: rotText(fn(rotRows(doc)), doc) }, upAt(doc) === -1 && doc.rothold ? { rothold: 0 } : {});
+}, (doc) => {
+const now = upAt(doc);
+const left = fn(rotRows(doc)).length;
+return now === null ? {} : now >= 0 ? { rotrow: now + 1 } : { rotrow: doc.rotrow > left ? 1 : doc.rotrow, rothold: 0 };
+});
 };
 rows.forEach((r, i) => {
 const pic = pics.find((p) => p.k === r.k);
@@ -5514,7 +5530,7 @@ if (read.entries !== undefined) return read.entries > 0;
 return read.status === undefined || read.status === 200;
 };
 const picAddedNote = () => {
-picNote(rotHasPic() ? "Added. Put it in your list on Home to show it." : msgHolds()
+picNote(rotNoCard() ? "Added. Put it in your list on Home to show it." : msgHolds()
 ? "Added, but your message holds the board between games, so the picture won't come up. Under Message between games, change Show it from Whenever no game is on to a time, like Every 2 minutes, to give pictures a turn."
 : "Added. It's up next between games.");
 picAdded = true;
@@ -5906,7 +5922,7 @@ if (j.late) { note(LATE); libLoad(2); return false; }
 if (j.error) { note("Not added: " + j.error); return false; }
 note("");
 const card = ((S && S.cards) || []).find((c) => c.id === "picture");
-toast(S && rotHasPic()
+toast(S && rotNoCard()
 ? "Added " + name + ". Put it in your list on Home to show it."
 : S && msgHolds()
 ? "Added " + name + ", but the message card holds the board between games, so it won't come up yet."

@@ -1102,6 +1102,7 @@ void GamedayComponent::write_prefs_() {
     this->leagues_changed_ = this->leagues_mark_ = false;
     return;
   }
+  ESP_LOGW(TAG, "A setting wasn't saved, so a restart may bring back the one before");
   if (!this->leagues_changed_)
     return;
   // sync() doesn't say which write failed. If it was an old copy, the next
@@ -1579,7 +1580,7 @@ void GamedayComponent::set_fx_controls(select::Select *effect, select::Select *p
     if (this->fx_own_change_)
       return;
     if (!this->fx_yielding_)
-      this->rot_hand_pick_("a page was picked under Showing", this->fx_page_is_("Scoreboard"));
+      this->rot_hand_pick_("a page was picked under Showing", this->fx_page_is_("Scoreboard"), true);
     this->fx_ours_ = false;
     if (this->fx_yielding_ || !this->wake_fx_ || this->wake_state_.held)
       return;

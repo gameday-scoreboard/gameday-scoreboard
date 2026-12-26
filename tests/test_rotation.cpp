@@ -194,6 +194,40 @@ static void test_order() {
   CHECK(twice.on == 2);
 }
 
+// Two pictures, and neither file loads: each is tried once, then the
+// Scoreboard is up and stays up until they can be tried again.
+static void test_bad() {
+  Panel a("A=lib:1|20,lib:2|20");
+  RotBad bad;
+  int boards = 0, tries = 0;
+  auto run = [&](int ticks) {
+    for (int i = 0; i < ticks; i++) {
+      a.in.now += 250;
+      a.in.can = 0;
+      for (uint8_t k = 0; k < 2; k++)
+        if (!rot_bad(bad, k, a.in.now))
+          a.in.can |= (uint16_t) (1u << k);
+      const RotDo d = rot_step(a.l(), a.p, a.in);
+      a.act(d);
+      boards += d == RotDo::BOARD;
+      if (d == RotDo::SHOW) {
+        tries++;
+        rot_bad_set(bad, a.p.row, a.in.now);
+        a.in.lost = true;
+      }
+    }
+  };
+  run(4);
+  CHECK(tries == 2 && boards == 1 && a.on == -1);
+  run(59 * 4 - 4);
+  CHECK(tries == 2 && boards == 1 && a.on == -1);
+  run(3 * 4);
+  CHECK(tries == 4 && boards == 2 && a.on == -1);
+  CHECK(!rot_bad(RotBad{}, 0, 5));  // nothing failed in the first minute
+  rot_bad_set(bad, kRotRows, 0);    // no such row
+  CHECK(!rot_bad(bad, kRotRows, 0));
+}
+
 static void test_hold() {
   Panel a("A=weather|60,clock|60");
   a.run(30);
@@ -389,14 +423,19 @@ static void test_keep() {
   // Its picture deleted: the others take turns, and it has the panel again if it's back
   Panel c("A=lib:3|20,weather|10,clock|10");
   c.keep(0);
+  CHECK(rot_kept_up(c.p, c.in.keep));
   c.in.can = 0b110;
   c.run(1);
   CHECK(c.on == 1);
+  CHECK(!rot_kept_up(c.p, c.in.keep));  // what is up now is having its turn
   c.run(10);
   CHECK(c.on == 2);
   c.in.can = 0b111;
   c.run(1);
   CHECK(c.on == 0);
+  CHECK(rot_kept_up(c.p, c.in.keep));
+  CHECK(!rot_kept_up(c.p, 0));
+  CHECK(rot_kept_up(RotPlay{}, 2));  // before the first row, or under a game
   // Moved: still kept. Taken out: the row in its place, in turn
   c.edit("A=weather|10,clock|10,lib:3|20");
   CHECK(c.in.keep == 3);
@@ -604,6 +643,7 @@ int main() {
   test_text();
   test_saved();
   test_order();
+  test_bad();
   test_hold();
   test_game();
   test_show_now();

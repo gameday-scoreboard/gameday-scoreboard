@@ -41,7 +41,8 @@ With **Games take over** on (it's on to start), a game of your own teams, the te
 
 - Picking a page somewhere else stops the list and leaves the panel on that page: **Select Page** in [Home Assistant](/using/home-assistant/), **Showing** in the app, or a [remote](/using/remote/) button that picks a page or a team. The list is kept: press play to start it again.
 - With more than the Scoreboard in it, the list takes the place of [**After the final**](/using/between-games/#a-page-that-takes-over-after-the-final), except **Turn off**, which still turns the panel off after the final.
-- With a picture in your list, pictures don't also take turns on the Scoreboard between games. The other cards still do.
+- With a picture in your list, or no Scoreboard in it, pictures don't also take turns on the Scoreboard between games. The other cards still do.
+- A big GIF takes a second or two to load. What was up stays until it's ready, so there's no black gap.
 - A picture you deleted is passed over, and so is Effects while the panel has something to tell you, like a message or a lost Wi-Fi.
 - A [message](/using/messages/) or the heat mark shows over a picture.
 - [Keep score](/using/keep-score/) covers the list while you play. The list waits, and goes on where it was once your game is over.

@@ -2462,7 +2462,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_rotation_(bool on);
   void rot_show_now_(int place, const std::string &what, bool keep);  // set_request.h ROT_GO, ROT_HOLD
   void rot_play_on_();
-  void rot_hand_pick_(const char *who, bool board = false);  // board: they picked the Scoreboard
+  // board: they picked the Scoreboard. page_change: from the page select's callback.
+  void rot_hand_pick_(const char *who, bool board = false, bool page_change = false);
   void rot_moving_(bool on);
   void rot_game_(bool game);
   void rot_state_(char *text, size_t cap, int &row, bool &game, bool &held) const;
@@ -2476,7 +2477,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void rot_bad_(uint32_t id);
   void rot_do_(::espn::RotDo what);
   int rot_slot_(uint32_t id) const;
-  bool rot_can_(const ::espn::RotRow &row, uint32_t now);
+  bool rot_can_(uint8_t at, uint32_t now);  // at: a row of the one playing, from 0
   FxState &fx_();
   void load_fx_();
   // Plays effect playlist n (1..count) from the top, putting the panel on
