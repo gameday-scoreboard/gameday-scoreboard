@@ -307,7 +307,10 @@ static void test_kickoff_hour() {
   // Epochs from the calendar (date -d), not from the parser
   CHECK_EQ(nws_epoch("2026-12-22T21:00:00-06:00"), (int64_t) 1797994800);
   CHECK_EQ(nws_epoch("2026-12-23T14:00:00+10:00"), (int64_t) 1797998400);
-  for (const char *bad : {"", "2026-12-22T21:00", "2026-12-22T21:00:00Z", "2026-12-22T21:00:00-99:00", "tonight"})
+  CHECK_EQ(nws_epoch("2026-12-22T21:00:00-14:59"), (int64_t) 1797973200 + (14 * 60 + 59) * 60);
+  for (const char *bad : {"", "2026-12-22T21:00", "2026-12-22T21:00:00Z", "2026-12-22T21:00:00-99:00", "tonight",
+                          "2026-12-22T21:00:00-06:0", "2026-12-22T21:00:00-15:00", "2026-12-22T21:00:00-06:60",
+                          "2026-12-22T21:00:00 06:00", "2026-12-22T21:00:00-06.00"})
     CHECK_EQ(nws_epoch(bad), (int64_t) 0);
   CHECK_EQ(nws_epoch(nullptr), (int64_t) 0);
 

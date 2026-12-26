@@ -240,9 +240,11 @@ constexpr int kWxYearMax = 2999;
 
 // "2026-11-05" as days since 1970-01-01; 0 when it isn't a date.
 inline int32_t wx_days_from_date(const char *date) {
-  int y = 0, m = 0, d = 0;
-  if (date == nullptr || sscanf(date, "%4d-%2d-%2d", &y, &m, &d) != 3 || y < kWxYearMin || y > kWxYearMax || m < 1 ||
-      m > 12 || d < 1 || d > 31)
+  int t[3];
+  if (date == nullptr || scan_counts(date, "422", "--", t) != 3)
+    return 0;
+  const int y = t[0], m = t[1], d = t[2];
+  if (y < kWxYearMin || y > kWxYearMax || m < 1 || m > 12 || d < 1 || d > 31)
     return 0;
   return wx_days_from_civil(y, (unsigned) m, (unsigned) d);
 }
@@ -250,9 +252,11 @@ inline int32_t wx_days_from_date(const char *date) {
 // "2026-11-23T17:22" as local minutes since 1970-01-01 (the reply's times
 // are the panel's own, its time zone asked for); 0 when it isn't one.
 inline int32_t wx_local_minutes(const char *t) {
-  int y = 0, m = 0, d = 0, hh = 0, mm = 0;
-  if (t == nullptr || sscanf(t, "%4d-%2d-%2dT%2d:%2d", &y, &m, &d, &hh, &mm) != 5 || y < kWxYearMin ||
-      y > kWxYearMax || m < 1 || m > 12 || d < 1 || d > 31 || hh < 0 || hh > 23 || mm < 0 || mm > 59)
+  int v[5];
+  if (t == nullptr || scan_counts(t, "42222", "--T:", v) != 5)
+    return 0;
+  const int y = v[0], m = v[1], d = v[2], hh = v[3], mm = v[4];
+  if (y < kWxYearMin || y > kWxYearMax || m < 1 || m > 12 || d < 1 || d > 31 || hh > 23 || mm > 59)
     return 0;
   return wx_days_from_civil(y, (unsigned) m, (unsigned) d) * 1440 + hh * 60 + mm;
 }
@@ -279,10 +283,12 @@ inline int32_t wx_panel_minutes(int32_t label, int32_t reply_s, WxUtcOffset offs
 
 // The day of the week of "2026-10-29", 0 Sunday. 0 for a date that doesn't read.
 inline uint8_t weekday_of(const char *date) {
-  if (date == nullptr)
+  int v[3];
+  if (date == nullptr || scan_counts(date, "422", "--", v) != 3)
     return 0;
-  int y = 0, m = 0, d = 0;
-  if (sscanf(date, "%4d-%2d-%2d", &y, &m, &d) != 3 || m < 1 || m > 12 || d < 1 || d > 31)
+  int y = v[0];
+  const int m = v[1], d = v[2];
+  if (m < 1 || m > 12 || d < 1 || d > 31)
     return 0;
   // Sakamoto's method
   static const int t[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
