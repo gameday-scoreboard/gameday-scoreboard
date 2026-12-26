@@ -3686,10 +3686,12 @@ const homeColleges = (state) => {
     const ls = lists();
     ls.forEach((l, i) => {
       // The playlist as it is now: the card isn't redrawn while a field in it
-      // has focus, so this row can be behind the last post.
-      const cur = () => lists()[listAt(lists(), i, l.n)] || l;
+      // has focus, so this row can be behind the last post. named: what it's
+      // called since a rename from here.
+      let named = l.n;
+      const cur = () => lists()[listAt(lists(), i, named)] || l;
       // fn(o, slots) gives the fields to set from the panel's own playlist.
-      const put = (fn) => postLists((ls, slots) => listEdit(ls, i, l.n, (o) => fn(o, slots)));
+      const put = (fn) => postLists((ls, slots) => listEdit(ls, i, named, (o) => fn(o, slots)));
       const box = el("div", "plist");
       const row = el("div", "ctl");
       const name = el("input", "field pname");
@@ -3704,13 +3706,15 @@ const homeColleges = (state) => {
         if (lists().some((o, k) => k !== i && o.n === n)) { name.value = cur().n; return toast("Another playlist has that name"); }
         // Done typing: let the card redraw under its new name.
         name.blur();
+        const was = named;
         postLists((ls, slots, doc) => {
           if (ls.some((o) => o.n === n)) return "Another playlist has that name";
-          const next = listEdit(ls, i, l.n, () => ({ n }));
+          const next = listEdit(ls, i, was, () => ({ n }));
           // set_lists_ keeps the playing playlist by name, so a rename of it says again which one it is.
-          const at = listAt(ls, i, l.n) + 1;
+          const at = listAt(ls, i, was) + 1;
           return Array.isArray(next) && doc.list === at ? { lists: listsParam(next, slots), list: at } : next;
-        });
+        }).then((ok) => { if (!ok) named = was; });
+        named = n;
       };
       row.appendChild(name);
       const btns = remotePaired ? remoteTargets().map((r, b) => (r.v === "list:" + l.n ? b + 1 : 0)).filter(Boolean) : [];
@@ -3725,12 +3729,12 @@ const homeColleges = (state) => {
       };
       const swap = (j) => {
         leaveField();
-        const past = lists()[j];
-        if (past) postLists((ls) => listMove(ls, i, l.n, j, past.n));
+        const past = ls[j];  // as drawn, like i
+        if (past) postLists((now) => listMove(now, i, named, j, past.n));
       };
       mk("\u25B2", "Move up", () => swap(i - 1));
       mk("\u25BC", "Move down", () => swap(i + 1));
-      mk("\u2715", "Remove", () => { leaveField(); listKept.clear(); postLists((ls) => listDrop(ls, i, l.n)); });
+      mk("\u2715", "Remove", () => { leaveField(); listKept.clear(); postLists((ls) => listDrop(ls, i, named)); });
       row.appendChild(ctl);
       box.appendChild(row);
       const chips = el("div", "chips pteams");
@@ -3973,8 +3977,9 @@ const homeColleges = (state) => {
     const effects = fxOptions("Effect"), palettes = fxOptions("Effect Palette");
     ls.forEach((l, i) => {
       // As for a playlist: this one now, and fn(o) with the fields to set in the panel's.
-      const cur = () => fxLists()[listAt(fxLists(), i, l.n)] || l;
-      const put = (fn) => postFx((ls) => listEdit(ls, i, l.n, fn));
+      let named = l.n;
+      const cur = () => fxLists()[listAt(fxLists(), i, named)] || l;
+      const put = (fn) => postFx((ls) => listEdit(ls, i, named, fn));
       const box = el("div", "plist fxlist");
       const row = el("div", "ctl");
       const name = el("input", "field pname");
@@ -3990,7 +3995,10 @@ const homeColleges = (state) => {
         if (n === "None") { name.value = cur().n; return toast("That name is taken"); }
         // Done typing: let the card redraw under its new name.
         name.blur();
-        postFx((ls) => (ls.some((o) => o.n === n) ? "Another effect playlist has that name" : listEdit(ls, i, l.n, () => ({ n }))));
+        const was = named;
+        postFx((ls) => (ls.some((o) => o.n === n) ? "Another effect playlist has that name" : listEdit(ls, i, was, () => ({ n }))))
+          .then((ok) => { if (!ok) named = was; });
+        named = n;
       };
       row.appendChild(name);
       const btns = remotePaired ? remoteTargets().map((r, b) => (r.v === "fxlist:" + l.n ? b + 1 : 0)).filter(Boolean) : [];
@@ -3999,7 +4007,11 @@ const homeColleges = (state) => {
       const play = el("button", "btn" + (playing ? "" : " primary"), playing ? "Stop" : "Play");
       play.setAttribute("aria-label", (playing ? "Stop " : "Play ") + l.n);
       play.disabled = !l.fx.length;
-      play.onclick = () => setGD({ fxlist: playing ? 0 : i + 1 });
+      play.onclick = () => {
+        const at = listAt(fxLists(), i, named);
+        if (at < 0 && !playing) return toast(listGone(named));
+        setGD({ fxlist: playing ? 0 : at + 1 });
+      };
       row.appendChild(play);
       const ctl = el("span", "favmove");
       const mk = (label, title, fn) => {
@@ -4011,15 +4023,15 @@ const homeColleges = (state) => {
       };
       const swap = (j) => {
         leaveField();
-        const past = fxLists()[j];
-        if (past) postFx((ls) => listMove(ls, i, l.n, j, past.n));
+        const past = ls[j];
+        if (past) postFx((now) => listMove(now, i, named, j, past.n));
       };
       mk("▲", "Move up", () => swap(i - 1));
       mk("▼", "Move down", () => swap(i + 1));
       mk("✕", "Delete", () => {
         if (!confirm("Delete the effect playlist " + cur().n + "?")) return;
         leaveField();
-        postFx((ls) => listDrop(ls, i, l.n));
+        postFx((ls) => listDrop(ls, i, named));
       });
       row.appendChild(ctl);
       box.appendChild(row);
@@ -4029,13 +4041,14 @@ const homeColleges = (state) => {
       const list = el("div", "fxentries");
       list.setAttribute("role", "group");
       list.setAttribute("aria-label", "Effects in " + l.n);
+      let shown = l.fx;  // the effects as the rows show them, with what was set here since
       l.fx.forEach((e, j) => {
-        // fn(fx, at) gives the effects from the panel's own, this one at place at.
+        // fn(fx, at, seen) gives the effects from the panel's own, this one at place at.
         const putFx = (fn) => {
-          const shown = cur().fx;
+          const seen = shown;
           put((o) => {
-            const at = fxAt(o.fx, shown, j);
-            return at < 0 ? "That effect isn't in " + l.n + " anymore" : { fx: fn(o.fx, at) || o.fx };
+            const at = fxAt(o.fx, seen, j);
+            return at < 0 ? "That effect isn't in " + named + " anymore" : { fx: fn(o.fx, at, seen) || o.fx };
           });
         };
         const r = el("div", "fxentry");
@@ -4048,7 +4061,10 @@ const homeColleges = (state) => {
           s.onchange = () => onSet(s.value);
           return s;
         };
-        const set = (patch) => putFx((fx, at) => fx.map((x, k) => (k === at ? Object.assign({}, x, patch) : x)));
+        const set = (patch) => {
+          putFx((fx, at) => fx.map((x, k) => (k === at ? Object.assign({}, x, patch) : x)));
+          shown = shown.map((x, k) => (k === j ? Object.assign({}, x, patch) : x));
+        };
         const top = el("div", "fxrow");
         top.appendChild(el("span", "fxnum", String(j + 1)));
         top.appendChild(sel("Effect", effects, e.e, (v) => set({ e: v })));
@@ -4091,12 +4107,11 @@ const homeColleges = (state) => {
           const b = el("button", null, label);
           b.title = title;
           b.setAttribute("aria-label", title + " effect " + (j + 1) + " in " + l.n);
-          b.onclick = fn;
+          b.onclick = () => { leaveField(); fn(); };
           mv.appendChild(b);
         };
         const swapFx = (k) => {
-          const shown = cur().fx;
-          if (shown[k]) putFx((fx, at) => moved(fx, at, fxAt(fx, shown, k), k - j));
+          if (shown[k]) putFx((fx, at, seen) => moved(fx, at, fxAt(fx, seen, k), k - j));
         };
         mkFx("▲", "Move up", () => swapFx(j - 1));
         mkFx("▼", "Move down", () => swapFx(j + 1));
@@ -4113,6 +4128,7 @@ const homeColleges = (state) => {
       add.setAttribute("aria-label", "Add an effect to " + l.n);
       add.hidden = l.fx.length >= ((S && S.fxmax) || 8) || !effects.length;
       add.onclick = () => {
+        leaveField();
         const now = (name, dflt) => { const v = entValue(name); return v === "" ? dflt : v; };
         const e = now("Effect", effects[0]);
         const one = {

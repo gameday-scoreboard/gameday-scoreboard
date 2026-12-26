@@ -95,6 +95,11 @@ const choose = async (sel, option) => {
   await sel.focus();
   await sel.selectOption(option);
 };
+// For what the page does after a fresh read or two of the panel: on a busy
+// machine that can pass the usual 5 seconds.
+const patient = expect.configure({ timeout: 30000 });
+// A tap that leaves the focus in the box or dropdown that has it, as Safari does.
+const tapHeld = (host, name) => host.getByRole("button", { name, exact: true }).evaluate((b) => b.click());
 // Showing's page tiles: the group, a tap on one, and the one marked.
 const pageTiles = (page) => page.getByRole("group", { name: "Showing" });
 const pickPage = (page, name) => pageTiles(page).getByRole("button", { name, exact: true }).click();
@@ -989,6 +994,101 @@ test("effect playlists: an effect just changed stays through Move and Delete", a
   await expect.poll(last).toEqual(["B Matrix 15", "A Drift 60"]);
 });
 
+// The focus stays in the dropdown, as Safari leaves it when a button is tapped.
+test.describe("effect playlists: a card that hasn't redrawn acts on what it shows", () => {
+  const fx = (e) => ({ e, p: "Default", s: 128, i: 128, w: 15 });
+  const text = (...es) => es.map((e) => e + "|Default|128|128|15").join(",");
+  const card = (page) => page.locator("#fxCard");
+  const last = (request) => async () => ((await lastFx(request)) || []).map((l) => l.n + ": " + l.fx.map((e) => e.e).join());
+  const open = async (page, request, fxlists) => {
+    await reset(request, { fxlists });
+    await page.goto("/#display");
+    await patient(card(page).locator(".fxlist")).toHaveCount(fxlists.length);
+  };
+  // Party's effect n gets another palette, and the panel has it: a save from
+  // elsewhere sent before that would be overwritten by it.
+  const sunset = async (page, request, n) => {
+    await choose(card(page).getByRole("combobox", { name: "Palette " + n + " in Party" }), "Sunset");
+    await patient.poll(async () => (await deviceState(request)).fxlists[0].fx[n - 1].p).toBe("Sunset");
+  };
+  // Saved on another phone; the Home tab's picker isn't held back, so its
+  // names say when the page has read it.
+  const elsewhere = async (page, request, fxlists, picker) => {
+    await request.post("/gameday/set?fxlists=" + encodeURIComponent(fxlists));
+    await push(request);
+    await patient(page.locator("#fxPick option")).toHaveText(["None"].concat(picker));
+  };
+
+  test("Move up twice moves an effect up two places", async ({ page, request }) => {
+    await open(page, request, [{ n: "Party", shuffle: false, fx: [fx("Matrix"), fx("Drift"), fx("DNA")] }]);
+    await sunset(page, request, 2);
+    // Move up on the row that shows DNA, wherever the card has it.
+    const up = () => card(page).locator(".fxentry").evaluateAll((rows) =>
+      rows.find((r) => r.querySelector("select").value === "DNA").querySelector('[title="Move up"]').click());
+    await up();
+    await patient.poll(last(request)).toEqual(["Party: Matrix,DNA,Drift"]);
+    await up();
+    await patient.poll(last(request)).toEqual(["Party: DNA,Matrix,Drift"]);
+  });
+
+  test("Remove takes the effect on that row", async ({ page, request }) => {
+    await open(page, request, [{ n: "Party", shuffle: false, fx: [fx("Matrix"), fx("Drift"), fx("DNA")] }]);
+    await sunset(page, request, 2);
+    await elsewhere(page, request, "Party=Drift|Sunset|128|128|15," + text("DNA") + ";New=", ["Party", "New"]);
+    await patient(card(page).getByRole("combobox", { name: "Effect 3 in Party" })).toHaveValue("DNA");
+    await tapHeld(card(page), "Remove effect 2 in Party");
+    await patient.poll(last(request)).toEqual(["Party: DNA", "New: "]);
+  });
+
+  test("an effect changed on another phone is left alone, and the card shows it", async ({ page, request }) => {
+    await open(page, request, [{ n: "Party", shuffle: false, fx: [fx("Matrix"), fx("Drift")] }]);
+    await sunset(page, request, 1);
+    await elsewhere(page, request, "Party=" + text("Matrix", "Fireworks") + ";New=", ["Party", "New"]);
+    await tapHeld(card(page), "Remove effect 2 in Party");
+    await patient(page.locator("#toast")).toHaveText("That effect isn't in Party anymore");
+    await patient(card(page).getByRole("combobox", { name: "Effect 2 in Party" })).toHaveValue("Fireworks");
+    expect((await deviceState(request)).fxlists[0].fx.map((e) => e.e)).toEqual(["Matrix", "Fireworks"]);
+  });
+
+  // A deleted on another phone, B and C still drawn second and third. One page
+  // load per test.
+  const behind = async (page, request) => {
+    await open(page, request, ["A", "B", "C"].map((n) => ({ n, shuffle: false, fx: [fx("Matrix")] })));
+    await choose(card(page).getByRole("combobox", { name: "Effect 1 in B" }), "Drift");
+    await patient.poll(last(request)).toEqual(["A: Matrix", "B: Drift", "C: Matrix"]);
+    await elsewhere(page, request, "B=" + text("Drift") + ";C=" + text("Matrix"), ["B", "C"]);
+    await patient(card(page).locator(".fxlist")).toHaveCount(3);
+  };
+
+  test("Play after another phone deleted one", async ({ page, request }) => {
+    await behind(page, request);
+    await tapHeld(card(page), "Play B");
+    await patient.poll(() => sets(request)).toContainEqual({ fxlist: "1" });
+  });
+
+  test("Move down after another phone deleted one", async ({ page, request }) => {
+    await behind(page, request);
+    await tapHeld(card(page), "Move down B");
+    await patient.poll(last(request)).toEqual(["C: Matrix", "B: Drift"]);
+  });
+
+  test("Delete after another phone deleted one", async ({ page, request }) => {
+    await behind(page, request);
+    let asked = "";
+    page.once("dialog", (d) => { asked = d.message(); d.accept(); });
+    await tapHeld(card(page), "Delete B");
+    await patient.poll(last(request)).toEqual(["C: Matrix"]);
+    expect(asked).toBe("Delete the effect playlist B?");
+  });
+
+  test("Play on the one another phone deleted starts nothing and says so", async ({ page, request }) => {
+    await behind(page, request);
+    await tapHeld(card(page), "Play A");
+    await patient(page.locator("#toast")).toHaveText("The playlist A isn't on the panel anymore");
+    expect((await sets(request)).filter((q) => q.fxlist !== undefined)).toEqual([]);
+  });
+});
+
 test("effect playlists: four at most, eight effects each, and none on older firmware", async ({ page, request }) => {
   const fx = (e) => ({ e, p: "Default", s: 128, i: 128, w: 15 });
   const eight = Array.from({ length: 8 }, () => fx("Matrix"));
@@ -1277,6 +1377,81 @@ test("Remove taken twice while a time box keeps the focus removes the two playli
   await expectLists(request, "Hoops=nfl:34;Rebels=ncaa:145");
   await tap("Remove Hoops");
   await expectLists(request, "Rebels=ncaa:145");
+});
+
+// Another phone or computer changes the playlists while a box on this page has
+// the focus, so the card stays as it was drawn.
+test.describe("a playlist card behind another phone's change acts on the playlist it shows", () => {
+  const list = (page) => page.locator("#listCtls .plist");
+  const names = (page) => page.locator("#listCtls .pname").evaluateAll((ns) => ns.map((n) => n.value));
+  // Football, Kids and Weekend drawn, the focus in Kids' "from", then `lists` saved elsewhere.
+  const behind = async (page, request, lists, picker) => {
+    await reset(request, { lists: [{ n: "Football", f: [0] }, { n: "Kids", f: [1], days: "0" }, { n: "Weekend", f: [2] }] });
+    await page.goto("/");
+    await tab(page, "teams");
+    await page.getByLabel("from Kids").fill("11:00");
+    await expectLists(request, "Football=nfl:6;Kids=nfl:34,@d:0,@t:11:00-00:00;Weekend=ncaa:145");
+    await request.post("/gameday/set?lists=" + encodeURIComponent(lists));
+    await push(request);
+    // The Playing picker isn't held back, so it says when the page has read them.
+    await patient(page.locator("#favList option:not([value^='s:'])")).toHaveText(["All favorites"].concat(picker));
+    expect(await names(page)).toEqual(["Football", "Kids", "Weekend"]);
+  };
+  const KIDS = "Kids=nfl:34,@d:0,@t:11:00-00:00";
+  const left = KIDS + ";Weekend=ncaa:145";
+
+  test("Remove", async ({ page, request }) => {
+    await behind(page, request, left, ["Kids", "Weekend"]);
+    await tapHeld(list(page).nth(1), "Remove Kids");
+    await expectLists(request, "Weekend=ncaa:145");
+    await patient.poll(() => names(page)).toEqual(["Weekend"]);
+  });
+
+  test("rename", async ({ page, request }) => {
+    await behind(page, request, left, ["Kids", "Weekend"]);
+    // Set from script, so the focus never leaves the time box and the card stays behind.
+    await list(page).nth(1).locator(".pname").evaluate((n) => { n.value = "Children"; n.dispatchEvent(new Event("change")); });
+    await expectLists(request, "Children=nfl:34,@d:0,@t:11:00-00:00;Weekend=ncaa:145");
+  });
+
+  test("Move down", async ({ page, request }) => {
+    await behind(page, request, left, ["Kids", "Weekend"]);
+    await tapHeld(list(page).nth(1), "Move down Kids");
+    await expectLists(request, "Weekend=ncaa:145;" + KIDS);
+    await patient.poll(() => names(page)).toEqual(["Weekend", "Kids"]);
+  });
+
+  test("Move down on a playlist deleted there changes nothing and says so", async ({ page, request }) => {
+    await behind(page, request, "Football=nfl:6;Weekend=ncaa:145", ["Football", "Weekend"]);
+    const before = (await sets(request)).length;
+    await tapHeld(list(page).nth(1), "Move down Kids");
+    await patient(page.locator("#toast")).toHaveText("The playlist Kids isn't on the panel anymore");
+    expect(await names(page)).toEqual(["Football", "Weekend"]);
+    expect((await sets(request)).length).toBe(before);
+  });
+});
+
+// Typing a name and then tapping Remove ends the typing first in Safari: the
+// rename goes out, and Remove still takes that playlist.
+test("Remove tapped while a new name is still in the box removes that playlist", async ({ page, request }) => {
+  await reset(request, { lists: [{ n: "Sundays", f: [0] }, { n: "Hoops", f: [1] }] });
+  await page.goto("/");
+  await tab(page, "teams");
+  await page.locator("#listCtls .pname").nth(0).focus();
+  await page.keyboard.type("X");
+  await tapHeld(page.locator("#listCtls .plist").nth(0), "Remove Sundays");
+  await expectLists(request, "Hoops=nfl:34");
+});
+
+test("Move up tapped while an effect playlist's new name is still in the box moves that one", async ({ page, request }) => {
+  const fx = [{ e: "Matrix", p: "Default", s: 128, i: 128, w: 15 }];
+  await reset(request, { fxlists: [{ n: "Calm", shuffle: false, fx }, { n: "Party", shuffle: false, fx }] });
+  await page.goto("/#display");
+  await page.locator("#fxCard .pname").nth(1).focus();
+  await page.keyboard.press("End");
+  await page.keyboard.type("X");
+  await tapHeld(page.locator("#fxCard .fxlist").nth(1), "Move up Party");
+  await patient.poll(async () => ((await lastFx(request)) || []).map((l) => l.n)).toEqual(["PartyX", "Calm"]);
 });
 
 test("the playlists card has no One per sport button", async ({ page, request }) => {
