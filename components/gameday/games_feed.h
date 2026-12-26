@@ -69,11 +69,11 @@ struct GamesRead {
   char logo[2][160]{};     // the two logos' addresses, made at the first read
 };
 
-// Whether the board's last read of its own game can stand for the feed's: it
-// worked, and a live score from it isn't an old one.
-inline bool games_board_read_counts(bool failed, uint8_t misses, bool live, uint32_t age_ms) {
-  return !failed && misses == 0 && (!live || age_ms < kGamesStaleMs);
-}
+// Whether the board's copy of its own game can stand for the feed's read: a
+// live score isn't an old one. age_ms: since that game was read, not since the
+// board's last read of any. Alternate puts a favorite's game up as it was last
+// read, which can be long ago when only that game's reads fail.
+inline bool games_board_read_counts(bool live, uint32_t age_ms) { return !live || age_ms < kGamesStaleMs; }
 
 struct GamesFeed {
   std::array<GamesCand, kGamesCandMax> cand;
@@ -192,10 +192,11 @@ struct GamesFeed {
     return best;
   }
 
-  void read_ok(uint32_t event, const Spot &spot, uint32_t now) {
+  // age_ms: how long ago it was read, for the board's copy.
+  void read_ok(uint32_t event, const Spot &spot, uint32_t now, uint32_t age_ms = 0) {
     GamesRead *r = this->find(event);
-    if (r == nullptr)
-      return;
+    if (r == nullptr || (r->ok && age_ms > now - r->good_ms))
+      return;  // not wanted any more, or it has a newer one
     now = now == 0 ? 1 : now;
     const Spot before = r->spot;
     const bool fresh = r->ok && now - r->read_ms < kGamesFreshMs;
@@ -230,7 +231,8 @@ struct GamesFeed {
       r->final_ms = now;
     r->ok = true;
     r->fails = 0;
-    r->read_ms = r->good_ms = now;
+    r->read_ms = now;
+    r->good_ms = now - age_ms == 0 ? 1 : now - age_ms;
   }
 
   void read_failed(uint32_t event, uint32_t now) {

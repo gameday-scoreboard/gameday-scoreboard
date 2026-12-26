@@ -140,25 +140,29 @@ void GamedayComponent::games_list_() {
 // as the feed's.
 void GamedayComponent::games_take_board_(uint32_t now) {
   SportPick::Games &p = this->sport_.games;
-  if (!this->game_.valid ||
-      !::espn::games_board_read_counts(this->game_read_failed_, this->misses_, this->game_.state == GameState::IN,
-                                       now - this->game_read_ms_))
+  // When the game on the board was read. Each favorite keeps its own time: the
+  // board can have switched to one whose reads fail while another's work.
+  const uint32_t read_ms = this->favorites_mode_() && this->fav_shown_ >= 0
+                               ? this->fav_[this->fav_shown_].read_ms
+                               : this->last_good_ms_;
+  const uint32_t age_ms = now - read_ms;
+  if (!this->game_.valid || !::espn::games_board_read_counts(this->game_.state == GameState::IN, age_ms))
     return;
   ::espn::GamesRead *r = p.feed.find(::espn::spot_event(this->game_.event_id));
-  if (r == nullptr || (r->ok && this->game_read_ms_ == p.board_ms))
+  if (r == nullptr || (r->ok && read_ms == p.board_ms))
     return;
-  p.board_ms = this->game_read_ms_;
-  this->games_took_(*r, this->game_, now);
+  p.board_ms = read_ms;
+  this->games_took_(*r, this->game_, now, age_ms);
 }
 
 // A read of a game on the screen, or about to be.
-void GamedayComponent::games_took_(::espn::GamesRead &r, const GameSnapshot &g, uint32_t now) {
+void GamedayComponent::games_took_(::espn::GamesRead &r, const GameSnapshot &g, uint32_t now, uint32_t age_ms) {
   const int us = g.team_home ? 1 : 0;
   snprintf(r.logo[us], sizeof(r.logo[us]), "%s", g.team_logo.c_str());
   snprintf(r.logo[1 - us], sizeof(r.logo[1 - us]), "%s", g.opp_logo.c_str());
   const int64_t tnow = (int64_t) this->time_->timestamp_now();
   this->sport_.games.feed.read_ok(r.c.t.event, ::espn::spot_from(g, games_local(g.kickoff_epoch), games_local(tnow)),
-                                  now);
+                                  now, age_ms);
 }
 
 // Twice a second, from sport_tick_: which games are up. True when the page

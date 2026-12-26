@@ -365,11 +365,37 @@ static void test_boards_own_stops() {
   s.tick();
   CHECK(s.feed->n == 4 && s.feed->shown(103));
 
-  CHECK(games_board_read_counts(false, 0, true, 10 * 1000));
-  CHECK(!games_board_read_counts(true, 0, true, 10 * 1000));
-  CHECK(!games_board_read_counts(false, 1, true, 10 * 1000));  // another favorite's read worked, not this one's
-  CHECK(!games_board_read_counts(false, 0, true, 10 * 60 * 1000));
-  CHECK(games_board_read_counts(false, 0, false, 10 * 60 * 1000));  // one to come is read every 15 minutes
+  CHECK(games_board_read_counts(true, 10 * 1000));
+  CHECK(games_board_read_counts(true, 179 * 1000));
+  CHECK(!games_board_read_counts(true, 180 * 1000));
+  CHECK(!games_board_read_counts(true, 10 * 60 * 1000));
+  CHECK(games_board_read_counts(false, 10 * 60 * 1000));  // one to come is read every 15 minutes
+}
+
+// The board's copy of a game is as old as its own read (Alternate puts a
+// favorite's game up as it was last read): taking it doesn't start the three
+// minutes over, and it never goes over a newer read.
+static void test_boards_old_copy() {
+  Sunday s;
+  s.own = 103;
+  s.tick();
+  s.feed->read_ok(103, Sunday::spot(s.at(103)), s.now, 150 * 1000);
+  s.run(5);
+  CHECK(s.feed->up && s.feed->shown(103));
+  s.run(23);
+  CHECK(s.feed->shown(103));  // 2:58 old
+  s.run(4);
+  CHECK(!s.feed->shown(103) && s.feed->n == 3);  // 3:02
+
+  s.feed->read_ok(103, Sunday::spot(s.at(103)), s.now);
+  s.run(20);
+  CHECK(s.feed->shown(103));
+  Game old = s.at(103);
+  old.home = 3;
+  s.feed->read_ok(103, Sunday::spot(old), s.now, 60 * 1000);
+  CHECK(s.feed->find(103)->spot.side[1].score == 10);  // read 20 s ago, that one 60
+  s.run(155);
+  CHECK(s.feed->shown(103));  // 2:55 after its own read
 }
 
 // Every quarter hour of an afternoon with scores, endings and starts at odd
@@ -513,6 +539,7 @@ int main() {
   test_no_flicker();
   test_one_stops_answering();
   test_boards_own_stops();
+  test_boards_old_copy();
   test_afternoon();
   test_list();
   test_more_than_it_keeps();
