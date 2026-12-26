@@ -1006,7 +1006,39 @@ static void test_light_waits() {
   CHECK(!keep_light_due(asked, g));
 }
 
+// How a game found the panel, over a restart in the middle of it. The words are
+// written out, so a change to their layout is a change here too.
+static void test_found_over_restart() {
+  // Dark for the night, off by hand in the night, off by hand in the day, and
+  // off after the final.
+  CHECK(keep_found_word({true, false, false}) == 0x4B464431);
+  CHECK(keep_found_word({true, true, false}) == 0x4B464433);
+  CHECK(keep_found_word({false, true, false}) == 0x4B464432);
+  CHECK(keep_found_word({false, true, true}) == 0x4B464436);
+  KeepFound f = keep_found(0x4B464431, true);
+  CHECK(f.night && !f.lit && !f.asleep);
+  f = keep_found(0x4B464433, true);
+  CHECK(f.night && f.lit && !f.asleep);
+  f = keep_found(0x4B464436, true);
+  CHECK(!f.night && f.lit && f.asleep);
+
+  // A panel that was on, or one somebody turned off and on during the game,
+  // which leaves nothing found: it stays on after a restart.
+  CHECK(keep_found_word({}) == 0);
+  f = keep_found(0, true);
+  CHECK(!f.night && !f.lit && !f.asleep);
+
+  // The game didn't come back, or the memory is what a power cut left.
+  f = keep_found(0x4B464433, false);
+  CHECK(!f.night && !f.lit && !f.asleep);
+  for (uint32_t word : {0xFFFFFFFFu, 0x00000007u, 0x4B46443Bu, 0xCB464433u, 0x4E534B31u}) {
+    f = keep_found(word, true);
+    CHECK(!f.night && !f.lit && !f.asleep);
+  }
+}
+
 int main() {
+  test_found_over_restart();
   test_cornhole();
   test_horseshoes();
   test_pingpong();

@@ -6037,9 +6037,12 @@ const homeColleges = (state) => {
     return read.status === undefined || read.status === 200;
   };
   const picAddedNote = () => {
+    const card = (S.cards || []).find((c) => c.id === "picture");
     picNote(msgHolds()
       ? "Added, but your message holds the board between games, so the picture won't come up. Under Message between games, change Show it from Whenever no game is on to a time, like Every 2 minutes, to give pictures a turn."
-      : "Added. It's up next between games.");
+      : card && !card.on
+        ? "Added. Turn on Show between games to give it a turn."
+        : "Added. It's up next between games.");
     picAdded = true;
   };
   // Display's What plays when, on a panel with a picture library: when the

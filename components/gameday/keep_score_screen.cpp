@@ -150,7 +150,9 @@ void GamedayComponent::keep_end_() {
     return;
   ::espn::keep_clock_stop(this->keep_.g, this->keep_.run, millis());
   this->keep_.g.on = 0;
-  this->keep_.lit = false;  // what ended it needs the panel on
+  ::espn::KeepFound found = this->keep_.found;
+  found.lit = false;  // what ended it needs the panel on
+  this->keep_found_set_(found);
   this->keep_changed_();
 }
 
@@ -186,10 +188,9 @@ void GamedayComponent::keep_tick_() {
   // (set_power): the panel is theirs from then on.
   if (::espn::keep_light_due(k.light, g) && !this->display_on()) {
     const ::espn::NightBorrow b = this->night_borrow();
-    k.asleep = this->wake_state_.asleep;
+    const bool asleep = this->wake_state_.asleep;
     this->fire_action_("wake_on");  // gameday-common.yaml lights the panel
-    k.night = b.skips;
-    k.lit = b.theirs;
+    this->keep_found_set_({b.skips, b.theirs, asleep});
   }
   k.running = r.running;
   if (g.on != 0 && !k.up.exchange(true)) {
@@ -199,21 +200,20 @@ void GamedayComponent::keep_tick_() {
              (unsigned) g.score[1]);
     this->keep_down_();
     // Off before the night is back, so the schedule finds the panel off and
-    // doesn't turn it on in the morning. wake_off clears both flags.
-    const bool night = k.night;
-    if (k.lit && !this->wake_inputs_().owner_live) {
+    // doesn't turn it on in the morning. wake_off clears k.found.
+    const ::espn::KeepFound found = k.found;
+    if (found.lit && !this->wake_inputs_().owner_live) {
       // Nobody turned the panel off: a race, round or bout that came due
       // during the game still wakes it, at the wake's next look.
-      const bool asleep = k.asleep;
       const uint8_t sport_woke = this->wake_state_.sport_woke;
       this->fire_action_("wake_off");
-      this->wake_state_.asleep = asleep;
+      this->wake_state_.asleep = found.asleep;
       this->wake_state_.sport_woke = sport_woke;
       this->save_wake_state_();
     }
-    if (night)
+    if (found.night)
       this->night_resume();
-    k.night = k.lit = false;
+    this->keep_found_set_({});
     if (!this->show_now_up())
       this->fire_action_("show_now_done");
     return;
