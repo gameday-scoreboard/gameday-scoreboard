@@ -327,6 +327,9 @@ void GamedayComponent::rot_do_(RotDo what) {
     // A library picture: what is up stays until its file is read.
     ESP_LOGI(TAG, "Row %u: library picture %u, %u s", (unsigned) (r->play.row + 1), (unsigned) row.id,
              (unsigned) row.secs);
+#ifdef USE_STORAGE_AREA
+    this->library_rot_only_(row.id);
+#endif
     r->tries = kRotTries;
   }
   this->rebuild_state_(&this->last_fields_);

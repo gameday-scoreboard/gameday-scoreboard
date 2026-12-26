@@ -478,6 +478,14 @@ void GamedayComponent::library_untap_() {
     this->library_now_end_();
 }
 
+// The rotation moved to the library picture id. Another of its rows still
+// loading is dropped, or it would come up over this one when it was in.
+void GamedayComponent::library_rot_only_(uint32_t id) {
+  LibView *v = this->lib_view_;
+  if (v != nullptr && v->load.active() && v->load_now && v->load_rot && v->load.it.id != id)
+    v->load.clear();
+}
+
 void GamedayComponent::library_rot_end_() {
   LibView *v = this->lib_view_;
   if (v == nullptr)

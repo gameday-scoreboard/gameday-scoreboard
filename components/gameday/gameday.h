@@ -1526,6 +1526,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool library_rot_loading_(uint32_t id) const;
   bool library_tapped_() const;  // one somebody tapped Show now on has the screen, or will
   void library_untap_();
+  void library_rot_only_(uint32_t id);  // drops a row's load that isn't this picture's
   void library_rot_end_();
 #endif
   void library_setup_();
