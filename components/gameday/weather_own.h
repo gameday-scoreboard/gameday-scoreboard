@@ -89,6 +89,13 @@ inline const char *wx_src_name(uint8_t src) {
 }
 inline const char *wx_src_key(uint8_t src) { return src == kWxSrcTomorrow ? "tomorrow" : "pirate"; }
 
+// Whether to ask Open-Meteo for the height of the town alone: Flights is up and
+// doesn't know it, and the owner's source has the forecast but sent no height
+// (Tomorrow.io never does). `asked`: an answer came for this town already.
+inline bool wx_height_due(const WxForecast &f, bool flights_up, bool home_known, bool asked, bool waiting) {
+  return flights_up && !home_known && !asked && !waiting && f.valid && f.own != 0 && f.elev_m == kWxNoFact;
+}
+
 // How the owner's source is doing. In PSRAM, main loop only.
 struct WxOwnReads {
   int status{-1};        // the last read's HTTP status, 0 no answer, -1 none yet

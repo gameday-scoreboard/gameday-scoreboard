@@ -1727,6 +1727,11 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   uint32_t wx_wait_s_() const;  // left on the weather's wait, 0 for none
   bool wx_due_() const;      // a lookup, a forecast read or a station read is due now
   bool wx_wanted_() const;   // something shows the town's forecast, and it may be read now
+  bool wx_height_asked_{false};  // Open-Meteo answered for the town's height alone (weather_own.h)
+  bool wx_height_due_() const {
+    return ::espn::wx_height_due(this->wx_forecast_, this->fl_on_, this->fl_home_known_(), this->wx_height_asked_,
+                                 this->wx_waiting_());
+  }
   bool wx_waiting_() const;  // a failed lookup or forecast read waits to try again
   bool wx_forecast_due_() const;
   // The weather stations' reports (weather_station.h), read between

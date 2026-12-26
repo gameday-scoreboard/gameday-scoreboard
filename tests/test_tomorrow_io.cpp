@@ -188,6 +188,26 @@ static void test_url() {
   CHECK(url.find("apikey") == std::string::npos);
 }
 
+// Flights needs the town's height, which this source never sends: Open-Meteo
+// is asked for it once.
+static void test_height() {
+  WxForecast f;
+  CHECK(read(slurp("fixtures/tomorrow_florida.json"), f, edt));
+  CHECK_EQ(f.elev_m, kWxNoFact);
+  CHECK(wx_height_due(f, true, false, false, false));
+  CHECK(!wx_height_due(f, false, false, false, false));  // Flights isn't up
+  CHECK(!wx_height_due(f, true, true, false, false));    // known
+  CHECK(!wx_height_due(f, true, false, true, false));    // answered already
+  CHECK(!wx_height_due(f, true, false, false, true));    // a failed read waits
+  WxForecast g = f;
+  g.elev_m = 0;  // a source that sent one, at the sea
+  CHECK(!wx_height_due(g, true, false, false, false));
+  g = f;
+  g.own = 0;  // the usual sources' read has it, or there is none to be had
+  CHECK(!wx_height_due(g, true, false, false, false));
+  CHECK(!wx_height_due(WxForecast{}, true, false, false, false));  // no forecast yet
+}
+
 int main() {
   test_recorded();
   test_before_six();
@@ -195,6 +215,7 @@ int main() {
   test_codes();
   test_not_a_forecast();
   test_url();
+  test_height();
   printf("%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;
 }

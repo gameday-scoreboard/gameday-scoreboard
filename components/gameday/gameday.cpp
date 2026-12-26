@@ -8346,8 +8346,8 @@ bool GamedayComponent::wx_forecast_due_() const {
   if (!own && this->wx_waiting_())
     return false;
   const uint32_t now = millis();
-  return this->wx_reread_ || this->wx_read_ms_ == 0 || (own && this->wx_forecast_.own == 0) ||
-         now - this->wx_read_ms_ >= ::espn::kWxReadMs;
+  return this->wx_reread_ || this->wx_read_ms_ == 0 || this->wx_height_due_() ||
+         (own && this->wx_forecast_.own == 0) || now - this->wx_read_ms_ >= ::espn::kWxReadMs;
 }
 
 // Whether the Weather page is up on a lit screen: only then is the forecast
@@ -8474,7 +8474,7 @@ void GamedayComponent::start_wx_job_() {
     this->job_.wx_lon = this->wx_.lon;
     this->job_.wx_at = (int64_t) this->time_->timestamp_now();
     this->job_.wx_url = ::espn::stations_url(this->wx_.lat, this->wx_.lon, this->wx_station_.wide);
-  } else if (this->wx_own_ready_()) {
+  } else if (this->wx_own_ready_() && !this->wx_height_due_()) {
     this->job_.need_wx = 11;
     this->job_.wx_lat = this->wx_.lat;
     this->job_.wx_lon = this->wx_.lon;
@@ -8631,10 +8631,17 @@ void GamedayComponent::apply_wx_job_() {
     return;
   }
   this->wx_status_ = 200;
+  if (j.need_wx == 2 && this->wx_height_due_() && this->wx_own_ready_()) {
+    // Read for the height: the owner's source keeps the forecast
+    this->wx_height_asked_ = true;
+    this->keep_home_(j.wx_forecast.elev_m);
+    this->rebuild_state_(&this->last_fields_);
+    return;
+  }
   this->wx_forecast_ = j.wx_forecast;
   this->wx_read_ms_ = now == 0 ? 1 : now;
   this->wx_reread_ = false;
-  // Pirate Weather's height only for a town that has none: its map and
+  // The owner's source's height only for a town that has none: its map and
   // Open-Meteo's can differ, and each change is a write to flash.
   if (this->wx_forecast_.own == 0 || !this->fl_home_known_())
     this->keep_home_(this->wx_forecast_.elev_m);
@@ -9227,6 +9234,7 @@ void GamedayComponent::set_fl_(const PrefsFl &p) {
 // The last read was the old town's sky: forget it and read the new one's
 // now. A wait after a limit or a failure still runs.
 void GamedayComponent::fl_new_home_() {
+  this->wx_height_asked_ = false;
   this->fl_data_.far = false;
   this->fl_read_ms_ = 0;
   this->fl_rx_ms_ = 0;
