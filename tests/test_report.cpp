@@ -10,7 +10,9 @@
 #include <string>
 #include <vector>
 
+#include "hook.h"
 #include "log_ring.h"
+#include "message.h"
 #include "report.h"
 
 static int checks = 0;
@@ -203,6 +205,33 @@ static void scrub_tests() {
            "logo https://a.espncdn.com/i/teamlogos/nfl/500/dal.png", "ESPN CDN kept");
   check_eq(scrub("bad http://notespn.com/x and https://espn.com.evil.io/y"), "bad <url> and <url>",
            "lookalike hosts scrubbed");
+  // An address can hold a quote or < >, and what follows it is as private.
+  for (const char *address : {"https://lists.example.com/bob's-list.txt?key=SECRET", "http://lists.example.com/a\"b?key=SECRET",
+                              "http://lists.example.com/a<b?key=SECRET", "http://lists.example.com/a>b?key=SECRET",
+                              "http://o'brien.local:8123/api/webhook/SECRET"}) {
+    check(espn::msg_url_ok(address), "the panel takes this list address");
+    check_eq(scrub("HTTP Request failed; URL: " + std::string(address) + "; Code: 403"), "HTTP Request failed; URL: <url> Code: 403",
+             "a list address with a mark in it goes whole");
+    if (espn::hook_url_ok(address))
+      check_eq(scrub("Webhook: no answer from " + std::string(address) + " (12 bytes)"), "Webhook: no answer from <url> (12 bytes)",
+               "a webhook address with a mark in it goes whole");
+  }
+  check(espn::hook_url_ok("http://o'brien.local:8123/api/webhook/SECRET"), "the panel takes this webhook address");
+  // A network's name in the address is replaced first, and leaves < > there.
+  const char *const home[] = {"smithhome"};
+  check_eq(scrub("no answer from http://smithhome.example.net/list?key=SECRET now", home, 1), "no answer from <url> now",
+           "an address that holds the network's name goes whole");
+  for (const char *network : {"http", "https", "ttp", "://", "from http"}) {
+    const char *const near[] = {network};
+    check_eq(scrub("no answer from https://lists.example.com/a?key=SECRET now", near, 1), "no answer from <url> now",
+             "a network named like the start of a link");
+  }
+  check_eq(scrub("http://espn.com:pw@lists.example.com/a?key=SECRET"), "<url>", "a login that looks like ESPN");
+  check_eq(scrub("http://lists.example.com\\.espn.com/a?key=SECRET"), "<url>", "a host that only ends like ESPN");
+  check_eq(scrub("https://site.api.espn.com/x?user=a@b"), "https://site.api.espn.com/x?user=a@b", "an @ after the host");
+  check_eq(scrub("logo 'https://a.espncdn.com/i/dal.png' then \"http://10.0.0.7/x\" end"),
+           "logo 'https://a.espncdn.com/i/dal.png' then \"<url> end", "an ESPN link in quotes, then another link");
+  check_eq(scrub("https://espn.com/x'http://lists.example.com/k"), "https://espn.com/x'<url>", "a link stuck to an ESPN one");
   check_eq(scrub("version 2026.11.7 on 1.2.3.4.5 at 300.1.1.1"), "version 2026.11.7 on 1.2.3.4.5 at 300.1.1.1",
            "versions and non-addresses kept");
   check_eq(scrub("at 10.0.0.7:6053."), "at x.x.x.x:6053.", "address with a port, sentence end");
