@@ -422,3 +422,34 @@ test("the checks and the panel list don't claim what the panel hasn't read yet",
   await page.reload();
   await expect(weather.locator(".val")).toHaveText("OK");
 });
+
+// On a computer a list keeps its first page beside it. That page can be the
+// one last opened from another tab, and its way back there is over by then.
+test("on a computer no page beside a list has a way back that goes nowhere", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await reset(request);
+  for (const name of ["teams", "display", "device"]) {
+    await page.goto("/");
+    await tab(page, name);
+    const open = page.locator(`#pane-${name} .rowpage:visible`);
+    await expect(open).toHaveCount(1);
+    const title = await open.locator(".rowtitle").textContent();
+    // Open that same page from Home, by the search.
+    await tab(page, "board");
+    await page.getByRole("button", { name: "Find a setting" }).click();
+    await page.getByRole("searchbox", { name: "Find a setting" }).fill(title);
+    await page.locator("#findList .row").filter({ has: page.locator(".rn > span").getByText(title, { exact: true }) }).first().click();
+    await expect(open.locator(".back"), name).toHaveText("Home");
+    await open.locator(".back").click();
+    await expect(page.locator("#home"), name).toBeVisible();
+    await page.goForward();
+    await expect(open.locator(".back"), name).toBeVisible();
+    // Its tab, from there and by way of another one.
+    await tab(page, name);
+    await expect(open.locator(".rowtitle"), name).toHaveText(title);
+    await expect(open.locator(".back"), name).toBeHidden();
+    await tab(page, "board");
+    await tab(page, name);
+    await expect(open.locator(".back"), name).toBeHidden();
+  }
+});

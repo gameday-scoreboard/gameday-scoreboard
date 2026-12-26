@@ -1469,6 +1469,8 @@ const homeColleges = (state) => {
     }
   };
   const paintBack = () => {
+    // A tab's first page can still have the way back of when it was opened.
+    for (const b of document.querySelectorAll(".back.must")) b.classList.remove("must");
     const x = curRow && ROWS[curPane + "/" + curRow];
     if (!x) return;
     const b = x.page.querySelector(".back");

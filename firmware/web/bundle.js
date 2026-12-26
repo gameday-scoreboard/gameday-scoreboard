@@ -1573,6 +1573,7 @@ b.tabIndex = on ? 0 : -1;
 }
 };
 const paintBack = () => {
+for (const b of document.querySelectorAll(".back.must")) b.classList.remove("must");
 const x = curRow && ROWS[curPane + "/" + curRow];
 if (!x) return;
 const b = x.page.querySelector(".back");
