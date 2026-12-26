@@ -67,7 +67,7 @@ On iPhone, until a team or a mode is picked, the panel's Board shows **Make it y
 
 If the panel can't join, it says **Can't join**, the network's name and **Check the name and password in the app** for 30 seconds, and the app asks for them again.
 
-On Wi-Fi that's slow to let the panel in, the panel, a brand new one too, can still finish joining a few seconds after it says **Can't join**. It keeps that network and its password, and tries it first after a drop or a restart, like any network it joins.
+On slow Wi-Fi, even a brand new panel can still finish joining a few seconds after it says **Can't join**. It keeps that network and its password, and tries it first after a drop or a restart, like any network it joins.
 
 When that happens, the Android app sees the panel join and moves on to it by itself, so you don't type the password again.
 
@@ -107,7 +107,7 @@ While it shows **Scan to set up**, the panel also starts its own Wi-Fi network, 
 
 If the setup page doesn't open by itself, which is common on laptops and on phones with a VPN on, stay on the **Game Day** network, open a browser and go to `http://192.168.4.1`. It's the same page: the networks the panel can see, then **SSID** and **Password** boxes and **Save**.
 
-The page says **Saved**, names the network the panel is joining and what the panel shows once it's on, **Connected**, and ends with a big **Open my scoreboard** button. As the panel joins your Wi-Fi it turns its hotspot off, and your phone goes back to your own Wi-Fi. Once the panel shows **Connected**, tap **Open my scoreboard**: it opens the panel's device page, where you [pick your team](/get-started/pick-your-team/). Nothing to type.
+The page says **Joining**, names the network, and ends with a big **Open my scoreboard** button. Keep the panel plugged in until it shows **Connected**: a new panel keeps the network only once it has joined it. As the panel joins your Wi-Fi it turns its hotspot off, and your phone goes back to your own Wi-Fi. Once the panel shows **Connected**, tap **Open my scoreboard**: it opens the panel's device page, where you [pick your team](/get-started/pick-your-team/). Nothing to type.
 
 While it joins, the panel shows **Joining** and the network's name. If it can't join within 30 seconds, it says **Can't join**, the name and **Check the name and password** for another 30 seconds. Join the panel's **Game Day** network again and type them again.
 

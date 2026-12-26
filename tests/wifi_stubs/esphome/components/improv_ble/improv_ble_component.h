@@ -72,8 +72,10 @@ class ImprovBLEComponent {
       return;
     }
     if (this->restore_.get_ssid().empty()) {
-      // A new panel: the setup network, and the join under way goes on.
-      w->set_sta(saved_networks::setup_network());
+      // A new panel: the setup network, unless the hotspot page got one
+      // during the try, and the join under way goes on.
+      if (!this->restore_networks_ || !this->restore_networks_())
+        w->set_sta(saved_networks::setup_network());
       this->state_ = improv::STATE_AUTHORIZED;
       return;
     }

@@ -722,8 +722,12 @@ void ImprovBLEComponent::on_wifi_connect_timeout_() {
     // (WiFiComponent::loop(), has_sta()). On Wi-Fi that takes over 30 seconds
     // to let the panel in, the radio then got on unnoticed: nothing was saved
     // and the panel stayed in setup, on every try.
+    // Not over a network typed on the hotspot page during this try, which is
+    // in memory and nowhere else until it joins: restore_networks_() is true
+    // for that one. In step with give_up() in the host stub, as above.
 #ifdef USE_GAMEDAY_SAVED_NETWORKS
-    wifi::global_wifi_component->set_sta(saved_networks::setup_network());
+    if (!this->restore_networks_ || !this->restore_networks_())
+      wifi::global_wifi_component->set_sta(saved_networks::setup_network());
 #else
     wifi::global_wifi_component->clear_sta();
 #endif
