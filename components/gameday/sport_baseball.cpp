@@ -84,13 +84,8 @@ void college_diamond(JsonObjectConst ev, GameSnapshot &s) {
     std::string &logo = ours ? s.team_logo : s.opp_logo;
     // The event's logo is the same picture 500 px wide under a name of its
     // own: a school in the table takes the file its cards use, and any other
-    // school's goes through ESPN's resizer.
+    // school keeps the event's, resized by dark_logo.
     std::string url = team_logo_url(softball ? League::CSOFT : League::CBASE, ours ? s.team_id : s.opp_id, "");
-    if (url.empty()) {
-      const size_t guid = logo.find("/guid/"), file = logo.rfind("/default.png");
-      if (guid != std::string::npos && file != std::string::npos)
-        url = "https://a.espncdn.com/combiner/i?img=" + logo.substr(guid, file - guid) + "/default-dark.png&w=64&h=64";
-    }
     if (!url.empty())
       logo = std::move(url);
   }

@@ -70,12 +70,14 @@ inline bool logo_hold_over(bool team_waiting, bool opp_waiting, uint32_t since_m
 // The plain logo for a dark one (espn::dark_logo), or "" for any other URL.
 // A few teams have no dark variant: Fenerbahce's answers 404 (2026-10-14).
 inline std::string plain_logo_url(const std::string &url) {
-  size_t pos = url.find("/500-dark/");
-  if (pos == std::string::npos)
-    return "";
   std::string out = url;
-  out.replace(pos, 10, "/500/");
-  return out;
+  size_t pos = url.find("/500-dark/");
+  if (pos != std::string::npos)
+    return out.replace(pos, 10, "/500/");
+  pos = url.find("/default-dark.png");
+  if (pos != std::string::npos)
+    return out.replace(pos, 17, "/default.png");
+  return "";
 }
 
 }  // namespace espn
