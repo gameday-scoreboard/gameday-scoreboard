@@ -7815,6 +7815,11 @@ void GamedayComponent::emit_(const ::espn::Splash &splash) {
     if (ours || this->sport_.wins.on)
       celeb = ::espn::CelebPlan{};
   }
+  // A loss has no show, so the plain final gets its ten seconds from a sport
+  if (::espn::plain_final(this->prev_, g, !neutral, rival, this->celebrations() == ::espn::CelebLevel::OFF)) {
+    this->sport_.wins.add_plain(::espn::spot_event(g.event_id), this->sport_.turn.up, this->sport_.games.page,
+                                millis());
+  }
   f.splash_text = celeb.kind == ::espn::CelebKind::NONE ? std::string() : celeb.text;
   f.splash_color = celeb.color;
   f.celeb_kind = (uint8_t) celeb.kind;

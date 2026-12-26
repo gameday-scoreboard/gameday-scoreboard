@@ -489,8 +489,9 @@ struct WinRun {
   void tick(uint32_t now, SportUp want, bool team_live, bool busy = false, bool board = true) {
     CelebPlan win;
     if (this->wins.step(board, busy, now, win))
-      this->playing = win.text;
-    sport_step(this->t, want, team_live, now, kEvery, board && (busy || this->wins.on));
+      this->playing = win.kind == CelebKind::NONE ? "plain" : win.text;
+    const bool held = this->page() == SportUp::NONE && this->wins.holds(now);
+    sport_step(this->t, want, team_live, now, kEvery, board && (busy || held || this->wins.on));
   }
 };
 
@@ -544,6 +545,89 @@ static void test_win_in_sports_turn() {
   for (uint32_t now = 1000; now <= 12000; now += kTick)
     done.tick(now, now < 5000 ? SportUp::GOLF : SportUp::NONE, false);
   CHECK(done.page() == SportUp::NONE && done.t.up == SportUp::NONE && !done.wins.on);
+}
+
+static GameSnapshot a_game(GameState state, int us, int them) {
+  GameSnapshot g;
+  g.valid = true;
+  g.event_id = "401910011";
+  g.sport = Sport::FOOTBALL;
+  g.state = state;
+  g.completed = state == GameState::POST;
+  g.team_score = us;
+  g.opp_score = them;
+  return g;
+}
+
+// Which finals have nothing to celebrate, and so are shown plain.
+static void test_plain_final() {
+  const GameSnapshot live = a_game(GameState::IN, 7, 7);
+  const auto plain = [&](int us, int them, bool followed = true, bool rival = false, bool off = false) {
+    return plain_final(live, a_game(GameState::POST, us, them), followed, rival, off);
+  };
+  CHECK(plain(7, 14));
+  CHECK(plain(7, 7));
+  CHECK(!plain(14, 7));                       // a win has its own screen
+  CHECK(plain(14, 7, true, false, true));     // but none with Celebrations off
+  CHECK(!plain(7, 14, false));                // nobody's team on the board
+  CHECK(!plain(7, 14, true, true));           // the other favorite won, and is celebrated
+  CHECK(plain(7, 7, true, true));
+  const GameSnapshot lost = a_game(GameState::POST, 7, 14);
+  CHECK(!plain_final(lost, lost, true, false, false));  // it was over already
+  CHECK(!plain_final(GameSnapshot{}, lost, true, false, false));
+  CHECK(!plain_final(live, a_game(GameState::IN, 7, 14), true, false, false));
+  GameSnapshot other = lost;
+  other.event_id = "401910012";
+  CHECK(!plain_final(live, other, true, false, false));
+  GameSnapshot off = lost;
+  off.completed = false;  // suspended
+  CHECK(!plain_final(live, off, true, false, false));
+}
+
+// The team loses: the plain final has the board for ten seconds, whether the
+// sport is up already or waits for the game to end.
+static void test_loss_and_a_sport() {
+  for (const SportUp sport : {SportUp::GOLF, SportUp::F1, SportUp::UFC}) {
+    for (const uint32_t final_ms : {80000u, 30000u}) {  // in the sport's turn, in the board's
+      WinRun r;
+      uint32_t back_ms = 0;
+      for (uint32_t now = 0; now <= 200000; now += kTick) {
+        if (now >= final_ms) {  // the final is drawn again and again, and counts once
+          if (now == final_ms)
+            CHECK(r.page() == (final_ms == 80000 ? sport : SportUp::NONE));
+          r.wins.add_plain(11, r.t.up, false, now);
+        }
+        r.tick(now, sport, now < final_ms);
+        if (now >= final_ms && now < final_ms + 10000)
+          CHECK(r.page() == SportUp::NONE);
+        if (now >= final_ms + 10000 && back_ms == 0 && r.page() == sport)
+          back_ms = now;
+        if (back_ms != 0)
+          CHECK(r.page() == sport);
+      }
+      CHECK(back_ms == final_ms + 10000);
+      CHECK(r.playing == (final_ms == 80000 ? "plain" : ""));  // no celebration either way
+    }
+  }
+
+  // With two or four games up and no sport's turn it stays in its own spot
+  WinRun games;
+  games.games = true;
+  games.wins.add_plain(11, games.t.up, true, 1000);
+  games.tick(1000, SportUp::NONE, true);
+  CHECK(games.page() == SportUp::GAMES && !games.wins.holds(1000));
+
+  // Another page picked on the panel ends the hold
+  WinRun off;
+  off.wins.add_plain(11, SportUp::NONE, false, 1000);
+  CHECK(off.wins.holds(1000));
+  off.tick(1500, SportUp::NONE, false, false, false);
+  CHECK(!off.wins.holds(1500));
+
+  // Over the wrap of millis()
+  WinTurns wrap;
+  wrap.add_plain(11, SportUp::NONE, false, 0xFFFFFFFFu - 4999);
+  CHECK(wrap.holds(4999) && !wrap.holds(5000));
 }
 
 // A favorite wins with two or four games up, and a second one right after it.
@@ -1238,6 +1322,8 @@ int main() {
   test_board_page_up();
   test_win_in_sports_turn();
   test_win_over_games();
+  test_plain_final();
+  test_loss_and_a_sport();
   test_golf_gate();
   test_card_turns();
   test_fx_has_screen();

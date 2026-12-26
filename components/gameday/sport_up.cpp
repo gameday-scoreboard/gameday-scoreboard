@@ -188,7 +188,8 @@ bool GamedayComponent::sport_busy_(uint32_t now) const {
     return true;
   switch (this->sport_page_()) {
     case ::espn::SportUp::NONE:
-      return this->walk_off_win_ms_ != 0 || (this->splash_ms_ != 0 && now - this->splash_ms_ < this->splash_play_ms_);
+      return this->sport_.wins.holds(now) || this->walk_off_win_ms_ != 0 ||
+             (this->splash_ms_ != 0 && now - this->splash_ms_ < this->splash_play_ms_);
     case ::espn::SportUp::F1:
       return ::espn::f1_moment_on(this->f1_data_.dir, this->f1_data_.race, this->f1_data_.prefs.moments != 0, now);
     case ::espn::SportUp::GOLF:
@@ -287,8 +288,11 @@ void GamedayComponent::sport_tick_() {
   }
   this->sport_put_(was);
   if (won) {
-    ESP_LOGI(TAG, "Scoreboard: %s takes the screen for %u ms", win.text.c_str(), (unsigned) win.duration_ms);
-    this->play_plan_(win);
+    const bool plain = win.kind == ::espn::CelebKind::NONE;
+    ESP_LOGI(TAG, "Scoreboard: %s takes the screen for %u ms", plain ? "the final" : win.text.c_str(),
+             (unsigned) win.duration_ms);
+    if (!plain)
+      this->play_plan_(win);
   }
 }
 
