@@ -209,6 +209,8 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `wxunit` | `0` auto, `1` °F, `2` °C | **Degrees**. |
 | `wxline` | `0` to `5` | **Bottom line** on the Weather page: `0` takes turns, then high and low, rain and wind, the next hours, humidity and sunset. |
 | `wxlook` | `0` to `3` | **Look** on Weather: `0` takes turns, `1` sky, `2` big picture, `3` day ahead. |
+| `clklook` | `0` to `6` | **Look** on the Clock: `0` digital, `1` nixie tubes, `2` wall clock, `3` night dial, `4` flip cards, `5` old scoreboard, `6` ballpark sky. Anything else is refused. |
+| `clkdate` | `1` or `0` | **Show date** on the Clock's Digital look: `1` the date and AM or PM under the time, `0` the time alone, as big as the screen allows. |
 
 ### Pages: Flights, F1, Golf, UFC
 
@@ -315,7 +317,7 @@ An action the panel doesn't have answers `404` with `unknown action`, and a requ
 | --- | --- |
 | `start` | Starts `game`: `score`, `cornhole`, `pingpong`, `pickleball`, `horseshoes`, `volleyball`, `hoops` or `timed`. `to` (0 to 99), `by` (1 or 2) and `mins` (0 to 99) replace that game's own rules. It clears a game that is on, with its Undo; add `idle=1` and it answers `400` instead, and leaves that game alone. |
 | `bag` | A bag for `side`, in the hole with `hole=1` or on the board with `hole=0`. `n=1` adds it, `n=-1` takes it off. Cornhole and horseshoes only. |
-| `add` | `n` points, 1 to 9, to `side` 0 (left) or 1 (right). -1 to -9 takes them back. |
+| `add` | `n` points, 1 to 9, to `side` 0 (left) or 1 (right). -1 to -9 takes them back. Once a game is won, adding points answers `400`, unless the clock ended it: a shot at the buzzer still counts. |
 | `round` | Ends the round in cornhole and horseshoes. With `at`, only if that is the round being played, so a request sent twice ends one round. |
 | `fix` | Changes round `at` after it ended. `l` and `r` are what the left and the right side made: `5,1` is 5 points with 1 bag in the hole. |
 | `undo` | Takes back the last change to the score, up to 24 of them. |

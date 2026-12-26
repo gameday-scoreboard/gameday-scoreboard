@@ -37,7 +37,7 @@ If the panel is off, or the night schedule has it dark, starting a game lights i
 | **Horseshoes** | 21 | In rounds, like cornhole. |
 | **Volleyball** | 25, win by 2 | A point on every serve. |
 | **Basketball** | 21 | 1, 2 or 3 at a time from the phone. |
-| **Timed game** | The clock, 10 minutes | Most points when the clock runs out wins. A tie plays on, and the next point wins. |
+| **Timed game** | The clock, 10 minutes | Most points when the clock runs out wins. A tie plays on, and the next point wins. A shot at the buzzer [can still be added](#from-a-phone). |
 
 ## Cornhole and horseshoes
 
@@ -62,6 +62,8 @@ The arrow at the top left goes back to the device page and leaves the game on. *
 
 After a win the panel plays its confetti, or whatever **Celebrations** is set to, then keeps the final score up. A small gold square marks each game a side has won. **Play again** clears the points and keeps the games, and the other side serves first. If the last point or round was wrong, **That's not right, go back** puts the game back on. **Done playing** goes back to what the panel was showing.
 
+When the clock ends the game, **Add points at the buzzer** is there too, for a shot that beat it. Pick the side and the points, and the panel works out who won. A tie plays on, and the next point wins.
+
 ## From the WiZmote
 
 The remote's buttons already do other things, so Keep score gets one of the four numbered buttons, the one you pick: on the device page's Device tab, open **Remote** and set a button to **Keep score**. Press it to start a new game, of the kind you last played, with the same names.
@@ -81,6 +83,7 @@ After a win, **1** or **2** starts the next game, and **3** or **4** takes the l
 ## Good to know
 
 - A game stays on until you end it. If nobody touches it for 3 hours, or for 10 minutes after a win, the panel goes back to what it was showing.
+- The [button on top of the panel](/using/buttons-and-resets/) still shows the panel's address, for 20 seconds over the game. The game and its clock go on, and the score comes back after it.
 - If the Wi-Fi drops, the game and its clock stay on the screen, and phones can score again once the panel is back on it. If nobody has touched the game for 10 minutes and its clock isn't running, the panel may restart to get back on, and the score comes back with it.
 - The score survives a power cut, once it has stood for about 4 seconds. The clock comes back stopped, less than a minute from where it was, and Undo can only take back the last round, or the point that won.
 - Your teams' games don't take the panel over while you keep score, and the panel doesn't install an update. With [Team up](/using/team-up/) on **Split the games**, another panel may show the game this one had.

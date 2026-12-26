@@ -336,12 +336,16 @@ inline void keep_bags_fit(KeepGame &g, uint8_t side) {
     g.hole[side] = (uint8_t) most;
 }
 
+// The clock ended this game, not a score, so a shot that beat it still counts.
+// A game in rounds has its bags opened again with Undo instead.
+inline bool keep_late(const KeepGame &g, const KeepRun &r) { return g.over && !g.rounds() && keep_buzzer(g, r); }
+
 // n points to a side, or taken back when n is negative. In a game played in
 // rounds they go to the round, and a take back with nothing in the round
 // opens the last one again. Taking back the winning point puts the game back on.
 inline void keep_add(KeepGame &g, KeepRun &r, uint8_t side, int n, uint32_t now) {
   side &= 1;
-  if (g.over && n >= 0)
+  if (g.over && n >= 0 && !keep_late(g, r))
     return;  // the next game starts with keep_new, not a stray point
   if (g.rounds()) {
     if (n < 0 && g.round[side] == 0) {
@@ -785,7 +789,7 @@ inline const char *keep_request(KeepGame &g, KeepRun &r, KeepUndo &u, const Keep
     if (is("add")) {
       if (!keep_int(a.n, -9, 9, n) || n == 0)
         return "n is 1 to 9, or -1 to -9 to take points back.";
-      if (g.over && n > 0)
+      if (g.over && n > 0 && !keep_late(g, r))
         return "This game is over. Start the next one, or take the last point back.";
       keep_add(g, r, (uint8_t) side, n, now);
       did = KeepDid::POINT;

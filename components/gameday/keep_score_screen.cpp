@@ -262,7 +262,7 @@ void GamedayComponent::keep_draw_(const KeepGame &g, const KeepRun &r, uint32_t 
     lv_obj_remove_flag(k.box, LV_OBJ_FLAG_SCROLLABLE);
     k.canvas = lv_canvas_create(k.box);
     lv_canvas_set_buffer(k.canvas, k.px, w, h, LV_COLOR_FORMAT_RGB565);
-    k.was_over = g.over != 0;  // a game restored already won has had its confetti
+    k.was_won = g.over ? g.winner + 1 : 0;  // a game restored already won has had its confetti
     k.drawn = 0;
     // Over the Effects page the effect draws with LVGL paused, so it pauses,
     // as it does for a Show now picture (pages/effects.yaml gd_fx_hold).
@@ -285,7 +285,9 @@ void GamedayComponent::keep_draw_(const KeepGame &g, const KeepRun &r, uint32_t 
     return;
   }
 
-  if (g.over && !k.was_over) {
+  // Points at the buzzer can hand a won game to the other side: its confetti then.
+  const uint8_t won = g.over ? g.winner + 1 : 0;
+  if (won != 0 && won != k.was_won) {
     const ::espn::CelebPlan plan = ::espn::keep_win_plan(g, this->celebrations());
     if (::espn::celeb_animated(plan.kind)) {
       if (k.show == nullptr) {
@@ -301,7 +303,7 @@ void GamedayComponent::keep_draw_(const KeepGame &g, const KeepRun &r, uint32_t 
   } else if (!g.over && k.show != nullptr) {
     this->keep_show_end_();  // the winning point was taken back, or the next game started
   }
-  k.was_over = g.over != 0;
+  k.was_won = won;
 
   ::espn::CelebFrame f;
   f.px = k.px;

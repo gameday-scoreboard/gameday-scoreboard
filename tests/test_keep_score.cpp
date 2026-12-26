@@ -808,6 +808,9 @@ static void test_cases() {
       steps++;
       // A form body: + for a space, %23 the only escape used
       const std::string post = step[0].as<const char *>();
+      const bool wait = post.compare(0, 5, "wait=") == 0;
+      if (wait)
+        p.wait((uint32_t) atoi(post.c_str() + 5) * 1000);
       std::string v[kKeepArgCount];
       const char *a[kKeepArgCount]{};
       for (size_t at = 0; at < post.size();) {
@@ -823,7 +826,7 @@ static void test_cases() {
           }
         at = end + 1;
       }
-      const char *why = p.ask(keep_args(a));
+      const char *why = wait ? nullptr : p.ask(keep_args(a));
       JsonDocument doc;
       CHECK(!deserializeJson(doc, p.json()));
       JsonObjectConst want = step[1];
@@ -844,7 +847,7 @@ static void test_cases() {
       CHECK(ok);
     }
   }
-  CHECK(steps == 123);
+  CHECK(steps == 146);
 }
 
 // A game read from flash that a build never wrote is refused.

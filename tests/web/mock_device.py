@@ -83,7 +83,8 @@ network list; null stands for firmware without the list, whose /gameday/wifi
 answers 404. "wizmote" sets the WizMote Status line ("No remote paired");
 the panel starts paired. POST /_sportup?s=f1|golf|ufc has the Scoreboard put
 that sport's page up, as a followed driver, golfer or fighter would (s= for
-none; /_reset clears it). POST /_wizmote {"press": "<mac>"} is a WiZmote
+none; /_reset clears it). POST /_keep?wait=60 has Keep score's running clock
+60 seconds further on. POST /_wizmote {"press": "<mac>"} is a WiZmote
 button: it pairs that remote while WizMote Auto-Discovery is on and does
 nothing otherwise; {"timeout": true} is the panel's pairing window running
 out (pages/wizmote.yaml). Both send the switch and the status as the panel
@@ -382,7 +383,7 @@ INITIAL = {
     "hook": "", "pregame": 15,
     # The weather card (weather.h): the town, the switch and the degrees (0
     # auto, 1 F, 2 C); wx once a town is set.
-    "town": "", "wxon": False, "wxunit": 0, "wxline": 0, "wxlook": 1,
+    "town": "", "wxon": False, "wxunit": 0, "wxline": 0, "wxlook": 1, "clklook": 0, "clkdate": True,
     # The Weather page (weather_page.h) is up on a lit screen: rebuilt by
     # state_doc().
     "wxpage": False,
@@ -971,6 +972,13 @@ def keep_tick():
         keep_check()
 
 
+def keep_wait(secs):
+    """A running clock, that much later."""
+    if KEEP["since"] is not None:
+        KEEP["since"] -= secs
+    keep_tick()
+
+
 def keep_doc():
     k = KEEP
     keep_tick()
@@ -1126,7 +1134,7 @@ def keep_request(q):
         if act == "add":
             if not n:
                 return "n is 1 to 9, or -1 to -9 to take points back."
-            if k["over"] and n > 0:
+            if k["over"] and n > 0 and (k["game"][3] or not keep_buzzer()):
                 return "This game is over. Start the next one, or take the last point back."
             keep_add(side, n)
             did = "point"
@@ -2154,6 +2162,11 @@ def apply_set(kv):
         elif k == "wxlook":
             if whole_int(v) and 0 <= int(v) <= 3:
                 STATE["wxlook"] = int(v)
+        elif k == "clklook":
+            if whole_int(v) and 0 <= int(v) <= 6:
+                STATE["clklook"] = int(v)
+        elif k == "clkdate":
+            STATE["clkdate"] = v == "1"
         elif k == "flrad":
             if whole_int(v) and 0 <= int(v) < len(FL_RADIUS_MI):
                 STATE["flrad"] = int(v)
@@ -2642,7 +2655,7 @@ def import_settings(doc):
                 return fail(k + " should be a whole number.")
             lo, hi = {"mode": (0, LIMITS["kModeCount"] - 1), "collide": (0, 1),
                       "msgevery": (0, LIMITS["kMsgEveryMax"]), "nightlevel": (1, 255), "celebrate": (0, 2),
-                      "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2), "wxline": (0, 5), "wxlook": (0, 3),
+                      "pregame": (0, LIMITS["kPregameMax"]), "wxunit": (0, 2), "wxline": (0, 5), "wxlook": (0, 3), "clklook": (0, 6),
                       "flrad": (0, len(FL_RADIUS_MI) - 1), "flface": (0, 8), "fllook": (0, 4), "flrare": (0, 2 if "watch" in STATE.get("fl", {}) else 1), "flkind": (0, 1), "flempty": (0, 2), "f1look": (0, 2), "gameslook": (0, 2),
                       "list": (0, LIMITS["kListMax"]), "fxlist": (0, LIMITS["kFxListMax"])}.get(k, (None, None))
             if k in ranges:
@@ -2872,7 +2885,10 @@ def selftest():
     for case in games:
         reset_state({})
         for i, (post, want) in enumerate(case["steps"]):
-            why = keep_request({a: v[0] for a, v in parse_qs(post, keep_blank_values=True).items()})
+            if post.startswith("wait="):
+                why = keep_wait(int(post[5:]))
+            else:
+                why = keep_request({a: v[0] for a, v in parse_qs(post, keep_blank_values=True).items()})
             doc = keep_doc()
             have = {"refused": True} if why else {}
             # "points" is each side's points in the round; "round" is which round it is
@@ -3448,6 +3464,9 @@ class Handler(BaseHTTPRequestHandler):
             s = pairs.get("s", [""])[0]
             SPORT_UP[0] = s if s in SPORTS_UP else ""
             return self._json(200, {"ok": True, "up": SPORT_UP[0]})
+        if u.path == "/_keep":
+            keep_wait(int(pairs.get("wait", ["0"])[0]))
+            return self._json(200, {"ok": True})
         if u.path == "/_wizmote":
             n = int(self.headers.get("Content-Length") or 0)
             body = json.loads(self.rfile.read(n) or b"{}")

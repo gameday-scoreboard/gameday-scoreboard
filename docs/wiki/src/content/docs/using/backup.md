@@ -43,6 +43,7 @@ A backup from another panel leaves this panel's nickname and panel size as they 
 - The timezone, and whether it follows your browser
 - The night schedule: its times, whether the panel dims or goes dark, and the night brightness
 - **Turn on for the game**, its **Turns on** time, **After the final**, **Holiday effects** and **Games take over**
+- The Clock's **Look** and **Show date**
 - Your message between games: its text, list address and timing
 - **Panel size**, **Brightness** and the ticker's **Speed**. The size includes the rows, so a 128x128 screen comes back as two rows. On a [bigger screen](/using/panel-sizes/#bigger-screen-256x64-and-128x128) the file also keeps the Scoreboard's bigger-screen layout and how the two rows are cabled; another panel's backup leaves the cabling as it is, like the size.
 - **Show how to connect when the panel starts**, **Install updates automatically** and **Follow beta**

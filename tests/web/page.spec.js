@@ -1402,7 +1402,6 @@ test("a playlist the panel leaves out shows a message", async ({ page, request }
 test("a playlist the panel keeps without one of its teams isn't called gone", async ({ page, request }) => {
   await reset(request, { lists: [{ n: "Football", f: [0] }, { n: "Hoops", f: [1] }] });
   await page.goto("/");
-  await tab(page, "teams");
   await open(page, "teams/playlists");
   // The panel's own words for each, settings_doc.h.
   let skipped = [];
@@ -1447,7 +1446,6 @@ test.describe("a playlist card behind another phone's change acts on the playlis
   const behind = async (page, request, lists, picker) => {
     await reset(request, { lists: [{ n: "Football", f: [0] }, { n: "Kids", f: [1], days: "0" }, { n: "Weekend", f: [2] }] });
     await page.goto("/");
-    await tab(page, "teams");
     await open(page, "teams/playlists");
     await page.getByLabel("from Kids").fill("11:00");
     await expectLists(request, "Football=nfl:6;Kids=nfl:34,@d:0,@t:11:00-00:00;Weekend=ncaa:145");
@@ -1496,7 +1494,6 @@ test.describe("a playlist card behind another phone's change acts on the playlis
 test("Remove tapped while a new name is still in the box removes that playlist", async ({ page, request }) => {
   await reset(request, { lists: [{ n: "Sundays", f: [0] }, { n: "Hoops", f: [1] }] });
   await page.goto("/");
-  await tab(page, "teams");
   await open(page, "teams/playlists");
   await page.locator("#listCtls .pname").nth(0).focus();
   await page.keyboard.type("X");
@@ -4704,7 +4701,7 @@ test("Display is one short list in the order of a game day, and the banner is on
   await expect(list.locator(".row:visible .rn")).toHaveText(["Turn on for the game",
     "Games at once", "Line at the bottom", "Field and win chance", "Team records", "Celebrations",
     "After the final", "What takes turns", "Message between games", "Pictures", "Countdown to a day",
-    "Night schedule", "Weather", "Flights", "Effects", "Smart board"]);
+    "Night schedule", "Clock", "Weather", "Flights", "Effects", "Smart board"]);
   await open(page, "display/line");
   await expect(page.getByRole("slider", { name: "Speed", exact: true })).toBeVisible();
   // When the pictures play is only for a panel with a picture library.
@@ -7630,6 +7627,7 @@ const SWITCHES = {
   wake: { at: "display/wake" },
   holidayfx: { at: "display/after", state: { after: "effects" } },
   takeover: { at: "teams/play", state: { town: "Coppell" } },
+  clkdate: { at: "display/clock" },
   fliss: { at: "display/flights", state: { town: "75019", wxon: true, wx: { place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read: 0, wait_s: 0 } } },
   down: { at: "display/line" },
   count: { at: "display/line", state: ALL_SPORTS },
@@ -7766,6 +7764,80 @@ test("weather page: picked with no town, Home asks for one right there", async (
   await expect(page.locator("#wxpCtls")).toBeHidden();
   await expect(page.locator("#pageTown")).toBeHidden();
   await expect(page.locator("#pageStatus")).toBeHidden();
+});
+
+test("clock page: Look picks how the time is drawn", async ({ page, request }) => {
+  await reset(request, { clklook: 0 });
+  await page.goto("/");
+  // The line under the tiles opens the Clock's own page
+  const line = page.locator("#showMore").getByRole("button", { name: /Clock settings/ });
+  await expect(line).toBeHidden();
+  await pickPage(page, "Clock");
+  await line.click();
+  await expect(page).toHaveURL(/#display\/clock$/);
+  const looks = page.locator("#clkLookChips .chip");
+  await expect(page.locator("#clkCtls")).toBeVisible();
+  await expect(looks).toHaveText(["Digital", "Nixie tubes", "Wall clock", "Night dial", "Flip cards", "Old scoreboard", "Ballpark sky"]);
+  await expect(page.locator("#clkLookChips .chip.on")).toHaveText("Digital");
+  await looks.nth(1).click();
+  await expectSet(request, { clklook: "1" });
+  await expect.poll(async () => (await deviceState(request)).clklook).toBe(1);
+  await expect(page.locator("#clkLookChips .chip.on")).toHaveText("Nixie tubes");
+  await looks.nth(6).click();
+  await expectSet(request, { clklook: "6" });
+  // The Display tab has it whatever the panel shows, with the look by its name
+  await tab(page, "board");
+  await pickPage(page, "Scoreboard");
+  await expect(line).toBeHidden();
+  await tab(page, "display");
+  await expect(page.getByRole("button", { name: /^Clock\b/ })).toContainText("Ballpark sky");
+});
+
+test("clock page: Show date is Digital's own switch", async ({ page, request }) => {
+  await reset(request, { clklook: 0 });
+  await page.goto("/");
+  await open(page, "display/clock");
+  const row = page.locator("#clkDateRow"), looks = page.locator("#clkLookChips .chip");
+  await expect(row).toBeVisible();
+  await expect(row.locator("label")).toContainText("Show date");
+  await expect(row.locator(".sw")).toHaveAttribute("aria-checked", "true");
+  await row.locator(".sw").click();
+  await expectSet(request, { clkdate: "0" });
+  // Another look hides it, and Digital finds it as it was left
+  await looks.nth(1).click();
+  await expect(row).toBeHidden();
+  await expect.poll(async () => (await deviceState(request)).clklook).toBe(1);
+  await looks.nth(0).click();
+  await expect(row).toBeVisible();
+  await expect(row.locator(".sw")).toHaveAttribute("aria-checked", "false");
+  expect((await deviceState(request)).clkdate).toBe(false);
+  // Firmware with the looks and not the switch
+  await reset(request, { clklook: 0, clkdate: null });
+  await page.reload();
+  await expect(page.locator("#clkCtls")).toBeVisible();
+  await expect(row).toBeHidden();
+});
+
+test("clock page: Look shows when the page opens on it before the settings are read", async ({ page, request }) => {
+  await reset(request, { clklook: 3 });
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route("**/gameday/state*", async (route) => { await held; await route.continue(); });
+  await page.goto("/#display/clock");
+  await expect(page.locator("#clkCtls")).toBeHidden();
+  release();
+  await expect(page.locator("#clkCtls")).toBeVisible();
+  await expect(page.locator("#clkLookChips .chip.on")).toHaveText("Night dial");
+});
+
+test("clock page: firmware from before the looks has no Look", async ({ page, request }) => {
+  await reset(request, { clklook: null });
+  await page.goto("/");
+  await pickPage(page, "Clock");
+  await expect(page.locator("#showMore").getByRole("button", { name: /Clock settings/ })).toBeHidden();
+  await tab(page, "display");
+  await expect(page.getByRole("button", { name: /^Weather\b/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Clock\b/ })).toBeHidden();
 });
 
 test("weather page: a town Open-Meteo doesn't know is asked for again", async ({ page, request }) => {
@@ -7993,11 +8065,10 @@ test("flights: Within posts in the weather's units, and the page says where home
 test("flights: with no town the card points to Weather", async ({ page, request }) => {
   await reset(request);
   await page.goto("/");
-  await tab(page, "display");
-  await expect(page.locator("#flHome")).toBeHidden();
   const go = page.getByRole("button", { name: "Set your town in Weather first" });
   await open(page, "display/flights");
   await expect(go).toBeVisible();
+  await expect(page.locator("#flHome")).toBeHidden();
   await go.click();
   await expect(page.locator("#town")).toBeFocused();
 });
@@ -8307,7 +8378,6 @@ test("f1: a panel that follows nobody and has read nothing lists the grid to pic
   expect(s.f1driver).toBe("");
   expect(s.f1.gp).toBe("");
   await page.goto("/");
-  await tab(page, "teams");
   await open(page, "teams/f1");
   const follow = page.locator("#f1Driver");
   await expect(follow).toHaveValue("");
@@ -10254,6 +10324,41 @@ test("Keep score: a second tap on it, answered late, leaves the setup alone", as
   await (await late).finished();
   await page.evaluate(() => new Promise((done) => setTimeout(done, 0)));
   await expect(page.locator("#kn0")).toHaveValue("Sam");
+});
+
+test("Keep score: points at the buzzer go on a game the clock ended", async ({ page, request }) => {
+  await reset(request, {});
+  await request.post("/gameday/keep", { form: { do: "start", game: "timed", mins: "1", left: "Sam", right: "Alex" } });
+  await request.post("/gameday/keep", { form: { do: "add", side: "0", n: "3" } });
+  await request.post("/gameday/keep", { form: { do: "add", side: "1", n: "2" } });
+  await request.post("/gameday/keep", { form: { do: "clock", on: "1" } });
+  await page.goto("/#keep");
+  await expect(keeper(page).getByRole("button", { name: "Stop the clock" })).toBeVisible();
+  await request.post("/_keep?wait=60");
+  await expect(page.locator(".kwin h2")).toHaveText("Sam wins");
+  // The shot that beat it: Alex was a point behind, and wins by one
+  await keepTap(page, "Add points at the buzzer");
+  await expect(keeper(page)).toContainText("For a shot that beat the clock.");
+  await keepTap(page, "2 points for Alex");
+  await expect(page.locator(".kwin h2")).toHaveText("Alex wins");
+  await expect(page.locator(".kfinal")).toHaveText("4 to 3");
+  await expect(page.locator("#kSheet")).toBeHidden();
+  await expect(page.locator(".kwin p")).toHaveText("Games: Sam 0, Alex 1");
+  // Not theirs after all. One point instead ties it, and it plays on
+  await keepTap(page, "That's not right, go back");
+  await expect(page.locator(".kwin h2")).toHaveText("Sam wins");
+  await keepTap(page, "That's not right, go back");
+  await expect(page.locator(".kclock span")).toHaveText("Time's up.");
+  await keepTap(page, "A point for Alex, now 0");
+  await expect(page.locator(".kwin h2")).toHaveText("Sam wins");
+  await keepTap(page, "Add points at the buzzer");
+  await keepTap(page, "2 points for Alex");
+  await expect(page.locator(".kclock span")).toHaveText("Time's up. Next point wins.");
+  // Won by its points, clock or not: over
+  await request.post("/gameday/keep", { form: { do: "start", game: "hoops", to: "2", mins: "1" } });
+  await request.post("/gameday/keep", { form: { do: "add", side: "0", n: "2" } });
+  await expect(page.locator(".kwin h2")).toHaveText("Sam wins");
+  await expect(keeper(page).getByRole("button", { name: "Add points at the buzzer" })).toHaveCount(0);
 });
 
 test("Keep score says why the panel refused, and a remote button can start it", async ({ page, request }) => {

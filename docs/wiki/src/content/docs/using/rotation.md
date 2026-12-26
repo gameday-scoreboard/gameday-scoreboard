@@ -27,7 +27,7 @@ Tap a picture in the list, yours or a screen's, to put it on the panel and keep 
 
 A list with one thing in it keeps that one up too.
 
-While Weather, Flights, Effects or the Smart board stays up, a line under the list opens its settings, like **Weather settings**: the look, which effect, the rows. Weather and Flights have the town there too, and a list with either in it asks for the town if the panel has none. The same settings are on the Display tab at any time.
+While any screen but the Scoreboard stays up, a line under the list opens its settings, like **Weather settings**: the look, which effect, the rows. Weather and Flights have the town there too, and a list with either in it asks for the town if the panel has none. The same settings are on the Display tab at any time.
 
 ## When your team plays
 

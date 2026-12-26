@@ -221,12 +221,34 @@ test("Home says which part of the connection broke, and the check lists each par
   await page.goto("/");
   await expect(page.locator("#board")).toBeVisible();
   await expect(page.locator("#trouble")).toBeHidden();
-  for (const [link, name] of [["wifi", "Wi-Fi needs a look"], ["internet", "No internet"], ["espn", "ESPN isn't answering"], ["weather", "The weather isn't answering"]]) {
-    await reset(request, { town: "75019", link });
+  // What the panel sends in each case (gameday.cpp build_state_). health.espn is
+  // the last ESPN read's HTTP status and wx.read the forecast's, 0 for no answer.
+  const wx = (read, more) => ({ town: "75019", wxon: true, wx: Object.assign({ place: "Coppell, Texas", lat: 32.95, lon: -97.02, lookup: 200, read }, more) });
+  const none = { misses: 3, health: { espn: 0, espn_ago: 5 } };
+  const NONE = { s: "NOT_FOUND", why: "No internet" };
+  const Internet = page.locator("#checkList .checkrow").nth(1);
+  for (const [what, state, name, says] of [
+    ["a sign-in page", { captive: true }, "Wi-Fi needs a look", "Waiting for Wi-Fi."],
+    ["no clock since it joined", { misses: 0, espn_kb: 0, game: NONE, health: {} }, "No internet", "Check your router."],
+    ["ESPN and the weather both silent", { ...none, ...wx(0, { wait_s: 40 }) }, "No internet", "Check your router."],
+    ["ESPN silent, the weather read a minute ago", { ...none, ...wx(200, { read_s: 60 }) }, "ESPN isn't answering", "Working."],
+    ["ESPN refusing", { misses: 3, health: { espn: 503, espn_ago: 5 } }, "ESPN isn't answering", "Working."],
+    ["ESPN silent, nothing to compare", none, "No scores right now", "Can't tell yet."],
+    ["ESPN silent, a forecast from before the weather was turned off", { ...none, ...wx(0), wxon: false }, "No scores right now", "Can't tell yet."],
+  ]) {
+    await reset(request, state);
     await page.reload();
-    await expect(page.locator("#troubleName")).toHaveText(name);
+    await expect(page.locator("#troubleName"), what).toHaveText(name);
+    await expect(Internet, what).toContainText(says);
   }
-  await reset(request, { link: "espn" });
+  // The forecast alone is worth a line only while the Weather page is up
+  await reset(request, wx(0, { wait_s: 40 }));
+  await page.reload();
+  await expect(page.locator("#checkList .checkrow.bad")).toContainText("Weather");
+  await expect(page.locator("#trouble")).toBeHidden();
+  await page.getByRole("group", { name: "Showing" }).getByRole("button", { name: "Weather", exact: true }).click();
+  await expect(page.locator("#troubleName")).toHaveText("The weather isn't answering");
+  await reset(request, { misses: 3, health: { espn: 503, espn_ago: 5 } });
   await page.reload();
   await page.getByRole("button", { name: "Check the connection" }).click();
   await expect(panel(page, "device/check")).toBeVisible();

@@ -200,6 +200,7 @@ button { font: inherit; color: inherit; }
 .pagetiles { grid-template-columns: repeat(5, 1fr); margin-bottom: 6px; }
 @media (max-width: 560px) { .pagetiles { grid-template-columns: repeat(3, 1fr); } }
 .pgchips .chip { font-size: 13px; padding: 6px 12px; }
+.pgchips + .ctl { margin-top: 12px; }
 /* The rotation (rotation.h): what is up with one play button, then the list */
 .rotdeck { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 58px; margin: 6px 0 12px; }
 .rotdeck[hidden] { display: none; }
@@ -425,6 +426,9 @@ body.keeping .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)); 
 .ksheet .btn { display: block; width: 100%; margin-top: 8px; text-align: left; }
 .ksheet .btn small { color: var(--muted); }
 .ksheet .kmid { text-align: center; }
+.klate { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.klate b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ksheet .klate .btn { flex: none; width: 56px; margin: 0; padding-left: 0; padding-right: 0; }
 .ksheet .kaddr { color: var(--text); font-size: 18px; font-weight: 700; overflow-wrap: anywhere; user-select: all; }
 @media (min-width: 900px) { .ksheet { align-items: center; } .ksheet > div { border-radius: 20px; } }
 @media (max-width: 560px) { .grid { columns: 1; } .team img { width: 64px; height: 64px; } .score { font-size: 42px; } .mid { min-width: 120px; } }
