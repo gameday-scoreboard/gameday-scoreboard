@@ -10284,10 +10284,14 @@ static void test_wake() {
     bad.on = 4;
     bad.lead = 200;
     bad.after = 7;
+    bad.clock_look = 7;
+    bad.clock_nodate = 4;
     wake_sanitize(bad);
     CHECK_EQ((int) bad.on, 1);
     CHECK_EQ((int) bad.lead, 15);
     CHECK_EQ((int) bad.after, 0);
+    CHECK_EQ((int) bad.clock_look, 0);
+    CHECK_EQ((int) bad.clock_nodate, 1);
   }
 
   const int64_t kick = 1792000000;
