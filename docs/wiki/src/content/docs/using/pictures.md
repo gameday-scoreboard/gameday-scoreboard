@@ -49,7 +49,7 @@ Your pictures work like your [message between games](/using/messages/#a-message-
 - They wait while a golf round, a race, a bout or two or four games have the screen, while you're [keeping score](/using/keep-score/), and while a page or an effect from [After the final](/using/between-games/#a-page-that-takes-over-after-the-final) is up. The next picture in line, or one you just added, comes up once the board is back.
 - They take turns with your message, the [news](/using/news/) and the [College Top 25](/using/top-25/): only one is on the screen at a time. A message on **Whenever no game is on** keeps the board, so the pictures wait. If you add one then, the device page says so; to give pictures a turn, change **Show it** under **Message between games** to a time, like **Every 2 minutes**.
 
-The Game Day app says so too: "Added, but the message card holds the board between games, so the picture won't come up." Once you change **Show it** to a time, the note changes back to "It's up next".
+The Game Day app says so too: "Added, but the message card holds the board between games, so the picture won't come up." The iPhone app's next update says "your message" in place of "the message card". Once you change **Show it** to a time, the note changes back to "It's up next".
 
 ## Delete a picture
 
@@ -122,7 +122,7 @@ With every rule off, the tile says **Not playing**, and the picture comes up onl
 Every rule plays in the picture card's turns, so **Show between games** has to be on, and a message on **Whenever no game is on** holds them back as it does every picture. A panel on firmware from before **When it plays** shows no switches, and every picture in its library takes turns between games.
 
 :::note[Coming in the next app update]
-The iPhone app sets the same rules. On the **Pictures** tab, tap a picture and find **When it plays**. The line under each tile says its rules, in place of PNG or GIF. **What plays when** is on the **Display** tab after **Between games**, read only: tap a row to open its picture, and if several pictures share the rule, pick one from the list. **Edit fit** keeps the picture's rules.
+The iPhone app sets the same rules. On the **Pictures** tab, tap a picture and find **When it plays**. The line under each tile says its rules, in place of PNG or GIF. **When they play** is on the **Display** tab after **Between games**, read only: tap a row to open its picture, and if several pictures share the rule, pick one from the list. **Edit fit** keeps the picture's rules.
 :::
 
 While the library has pictures, any you added under **Pictures** on the Display tab before sit out. They stay saved, and come back once the library is empty. Until then the panel takes no new ones there, from the device page or the phone app.

@@ -9,7 +9,7 @@ When none of your teams is playing, the panel doesn't have to sit on a scoreboar
 
 ## A page that takes over after the final
 
-**After the final**, under **Between games** on the device page's Display tab, picks a page the panel switches to once your game's final has been up a while. It stays there until a set time before your next game, then the scoreboard comes back by itself. The Game Day app calls it **After the game**. See [After the final](/using/brightness-and-clock/#after-the-final).
+**After the final**, under **Between games** on the device page's Display tab, picks a page the panel switches to once your game's final has been up a while. It stays there until a set time before your next game, then the scoreboard comes back by itself. The Game Day app on Android calls it **After the game**, and so does the iPhone app until its next update. See [After the final](/using/brightness-and-clock/#after-the-final).
 
 - [Flights](/using/flights/): the planes flying near your home, with the nearest one's airline, route, altitude and distance. No account needed.
 - [Weather](/using/weather/#the-weather-page): the sky outside, moving, with the temperature, what it feels like and the next few hours.
