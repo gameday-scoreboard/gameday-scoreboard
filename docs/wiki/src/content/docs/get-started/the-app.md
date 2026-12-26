@@ -293,7 +293,7 @@ On iPhone, a town you type and leave without tapping **Look up** isn't sent, and
 :::
 
 :::note[Coming in the next app update]
-On iPhone, the line that says when the forecast was last read also says whose forecast it is, like **Forecast from the National Weather Service** for a town in the US (see [Where the forecast comes from](/using/weather/#where-the-forecast-comes-from)). It shows once the panel runs firmware that reads the National Weather Service.
+The line that says when the forecast was last read also says whose forecast it is, like **Forecast from the National Weather Service** for a town in the US (see [Where the forecast comes from](/using/weather/#where-the-forecast-comes-from)). It shows once the panel runs firmware that reads the National Weather Service.
 :::
 
 **Weather** also has the device page's **Degrees**: **Auto**, **Fahrenheit (°F)** or **Celsius (°C)** (see [Fahrenheit or Celsius](/using/weather/#fahrenheit-or-celsius)). Before an outdoor game, the game on **Home** also shows the forecast for kickoff under its start time, like "Forecast 57°F, Partly Cloudy", when the panel has one. Both show once the panel runs firmware with them.
