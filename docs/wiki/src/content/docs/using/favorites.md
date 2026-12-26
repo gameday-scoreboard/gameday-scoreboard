@@ -49,6 +49,10 @@ The device page's Teams tab has these settings, under **Before and after a game*
 
 The Game Day app calls these **Take over**, **After the final** and **Two games at once**.
 
+:::note[Coming in the next app update]
+On Android, the app uses the names in the table above. **After the final** is then a different setting: what the panel does once the final has been up a while. See [After the final](/using/brightness-and-clock/#after-the-final).
+:::
+
 With **Stay with the higher team**, a start held up by weather doesn't keep the panel on a countdown: 15 minutes past the set time, another favorite's game that's on takes over until the delayed one starts. If ESPN posts a new start time, the delayed game takes the panel back as many minutes before that as **Game comes up before the start** says.
 
 The time for **Take turns** is the same setting as **Switch every** in Live games, so changing one changes the other.
