@@ -6668,6 +6668,33 @@ test("a webhook or heads-up the panel couldn't write to flash isn't called saved
   await expect(page.locator("#evHookRead")).toHaveText(LOST);
 });
 
+test("a webhook saved again that the panel takes a moment to apply isn't called unsaved", async ({ page, request }) => {
+  await reset(request, { hook: "http://192.168.1.20:1880/gameday", hooksaved: false }, ["late_hook"]);
+  await page.goto("/");
+  await tab(page, "device");
+  await open(page, "device/events");
+  await toastLog(page);
+  await page.locator("#evSave").click();
+  await expect.poll(() => page.evaluate(() => window.toastLog)).toEqual(["Events go to that address too"]);
+  await expect(page.locator("#evHookRead")).toHaveText("Nothing posted yet. The next event goes there.");
+});
+
+test("a webhook the panel answers for but never takes isn't called saved, and an address with no host isn't sent", async ({ page, request }) => {
+  await reset(request, {}, ["lost_hook"]);
+  await page.goto("/");
+  await tab(page, "device");
+  await open(page, "device/events");
+  await toastLog(page);
+  const said = () => page.evaluate(() => window.toastLog);
+  await page.locator("#evHook").fill("http://:1880/gameday");
+  await page.locator("#evSave").click();
+  await expect.poll(said).toEqual(["Put a name or IP address after http://"]);
+  expect(await sets(request)).toEqual([]);
+  await page.locator("#evHook").fill("http://192.168.1.20:1880/gameday");
+  await page.locator("#evSave").click();
+  await expect.poll(said).toEqual(["Put a name or IP address after http://", "The panel hasn't confirmed this. Check it and save again."]);
+});
+
 test("the game events card says how the last post went, and hides on firmware without it", async ({ page, request }) => {
   await reset(request, { hook: "http://192.168.1.20/a", hookpost: { status: 200, sent: 3, dropped: 0 } });
   await page.goto("/");

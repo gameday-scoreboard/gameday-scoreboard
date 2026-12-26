@@ -6772,8 +6772,16 @@ const homeColleges = (state) => {
     return null;
   };
   const evSaved = async (params, words) => {
-    const doc = await evAfter((d) => Object.keys(params).every((k) => String(d[k]) === params[k]));
-    toast(doc && doc.hooksaved === false ? "The panel couldn't save this" : words);
+    // The same address saved again matches before the panel has tried it, so
+    // a failed save counts only once it's still there at the last read.
+    let took = false, lost = false;
+    await evAfter((d) => {
+      took = Object.keys(params).every((k) => String(d[k]) === params[k]);
+      lost = took && d.hooksaved === false;
+      return took && !lost;
+    });
+    scheduleState(0);  // the line under the address
+    toast(lost ? "The panel couldn't save this" : took ? words : "The panel hasn't confirmed this. Check it and save again.");
   };
   const renderEvents = () => {
     // Older firmware sends no events of its own.
@@ -6808,7 +6816,7 @@ const homeColleges = (state) => {
   };
   $("#evSave").onclick = () => {
     const url = $("#evHook").value.trim();
-    if (url && !/^http:\/\/[^\s/?#]+\S*$/.test(url)) return toast(/^https:/.test(url) ? "Use plain http://, the panel posts on your home network" : "The address starts with http://");
+    if (url && !/^http:\/\/[^\s/?#:]+\S*$/.test(url)) return toast(/^https:/.test(url) ? "Use plain http://, the panel posts on your home network" : /^http:\/\//.test(url) ? "Put a name or IP address after http://" : "The address starts with http://");
     if (!asciiUrl(url)) return toast(ASCII_URL);
     $("#evHook").value = url;
     saveBoxes([$("#evHook")], { hook: url }).then((ok) => { if (ok) evSaved({ hook: url }, url ? "Events go to that address too" : "Webhook off"); });

@@ -105,7 +105,9 @@ screen shows and Serpentine: the request is answered and nothing changes;
 "nosave_restart" is the same save failing with the panel restarting anyway
 (4 seconds of no answers, then back as it was).
 "nosave_hook" is the same for the game events' webhook and heads-up, which
-work until a restart ("hooksaved" false in the state), and "noha" a panel no
+work until a restart ("hooksaved" false in the state), "late_hook" a webhook
+saved 600 ms after the panel answers, "lost_hook" one it answers for and
+never takes, and "noha" a panel no
 Home Assistant is connected to, for the test event.
 "serial" in the reset body is the panel's web server, which answers one
 request at a time on 7 sockets: true, or the milliseconds each answer takes
@@ -1242,7 +1244,7 @@ def hook_url_ok(v):
     """hook_url_ok() in components/gameday/hook.h: plain http only."""
     if not v:
         return True
-    if len(v) > LIMITS["kHookUrlMax"] or not v.startswith("http://") or len(v) == 7 or v[7] in "/?#":
+    if len(v) > LIMITS["kHookUrlMax"] or not v.startswith("http://") or len(v) == 7 or v[7] in ":/?#":
         return False
     return all(0x20 < ord(c) < 0x7F for c in v)
 
@@ -2271,7 +2273,11 @@ def apply_set(kv):
                 if t and (t["l"], t["id"]) == ref:
                     t.pop("btn", None)
         elif k == "hook":
-            if hook_url_ok(v):
+            if hook_url_ok(v) and "lost_hook" not in FAIL:
+                # fail "late_hook": the panel answers, then takes 600 ms to apply it
+                if "late_hook" in FAIL:
+                    threading.Timer(0.6, STATE.update, kwargs={"hook": v, "hooksaved": True}).start()
+                    continue
                 if v != STATE["hook"]:
                     STATE.pop("hookpost", None)
                 STATE["hook"] = v
