@@ -1,4 +1,4 @@
-- try: Get a free key at pirateweather.net. On Display, open Weather under Between games, set Weather from to Pirate Weather, paste the key and press Save. Within a few minutes the line under your town says Forecast from Pirate Weather, and the weather matches what it is like outside.
+- try: Get a free key at pirateweather.net. Under Weather on Display, set Weather from to Pirate Weather and save the key. In a few minutes the page says Forecast from Pirate Weather, and it matches the weather outside.
 - try: With Pirate Weather picked, press Clear, type a made-up key and press Save. The page says Pirate Weather didn't take the key, and the weather stays up from the usual sources.
 - try: If you live outside the US, pick Pirate Weather with your own key. The temperature, the highs and lows and the hours are right for your town.
 - bench: A key whose free calls are used up (HTTP 429). The page says so, the usual sources fill in, and the panel tries again no more than once an hour after the first few tries.
