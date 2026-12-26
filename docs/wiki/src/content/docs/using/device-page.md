@@ -53,6 +53,8 @@ The list has a card for every Game Day panel on your network, this one first wit
 
 The **Team up** switch under the list has them all [split the live games and celebrate together](/using/team-up/), or each work alone again.
 
+A neighbor's panel on the same Wi-Fi shows up here too. Switch it off when Home asks to team up, and the list says **Not yours** on its card: the **Team up** switch, **Turn all off** and the count leave it alone. **It's mine** on the card brings it back in. Each browser remembers this for each panel's page, and a card you tap takes it along to that panel's page.
+
 Tap a card to open that panel's page, on the tab you were on. **Turn all off** at the top turns every panel off at once, and **Turn all on** turns them back on.
 
 A panel that stops answering stays at the end of the list, with **Not answering** and when it was last seen, so you can tell an unplugged one from a missing one. **Remove** takes it off the list; it comes back by itself if it answers again.

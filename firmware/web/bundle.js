@@ -2612,8 +2612,11 @@ const postTeamWord = () => {
 const v = teamWordBox.value.trim();
 if (!v) return;
 if (!/^[ -~]*$/.test(v)) return toast("The team word can only have plain letters, numbers and signs.");
-teamWordBox.value = "";
-setGD({ teamword: v }).then((ok) => { if (ok) toast("Team word saved"); });
+setGD({ teamword: v }).then((ok) => {
+if (!ok) return;  // the word stays in its box to try again
+if (teamWordBox.value.trim() === v) teamWordBox.value = "";
+toast("Team word saved");
+});
 };
 $("#teamWordSave").onclick = postTeamWord;
 teamWordBox.onkeydown = (e) => { if (e.key === "Enter") postTeamWord(); };
@@ -9347,6 +9350,33 @@ reportSend.textContent = "Try again";
 const PANS_SHOT_MS = 3000;
 const pans = makePanelFinder(() => renderPans());
 const pansCards = new Map();  // name -> {n: the card, seq, shot: its last picture's size, busy}
+const WHOSE = "whosepanels";
+const WHOSE_MAX = 24;    // as many panels as the list keeps
+const whose = new Map();  // name -> when it was said not to be theirs, or minus when it was said to be
+const notMine = (name) => whose.get(name) > 0;
+const heardWhose = (name, at) => {
+at = Math.sign(at) * Math.min(Math.abs(at), Date.now());
+if (!/^[A-Za-z0-9-]{1,31}$/.test(name) || !at || Math.abs(at) <= Math.abs(whose.get(name) || 0)) return;
+if (whose.has(name) || whose.size < WHOSE_MAX) whose.set(name, at);
+};
+const saveWhose = () => { try { localStorage.setItem(WHOSE, JSON.stringify([...whose])); } catch (_) {} };
+const setMine = (name, mine) => {
+whose.delete(name);
+while (whose.size >= WHOSE_MAX) whose.delete(whose.keys().next().value);
+whose.set(name, mine ? -Date.now() : Date.now());
+saveWhose();
+};
+try { for (const [n, at] of JSON.parse(localStorage.getItem(WHOSE)) || []) heardWhose(n, at); } catch (_) {}
+for (const word of (askedPans || "").split(",")) {
+const [, not, name, at] = /^(not|own):([A-Za-z0-9-]+):([0-9a-z]{1,9})$/.exec(word) || [];
+if (name) heardWhose(name, (not === "not" ? 1 : -1) * parseInt(at, 36));
+}
+if (whose.size) saveWhose();
+const panLink = (p) => {
+const url = pans.link(p, here());
+if (!whose.size) return url;
+return url + (url.includes(";p=") ? "," : ";p=") + [...whose].map(([n, at]) => (at > 0 ? "not:" : "own:") + n + ":" + Math.abs(at).toString(36)).join();
+};
 const pansModal = $("#pansModal");
 const pansIsOpen = () => pansModal.classList.contains("open");
 let pansShotTimer = 0;
@@ -9388,7 +9418,7 @@ n.innerHTML = `
 </div>
 <button class="sw round panpower"><svg class="cico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v8"/><path d="M6.8 7.2a7.5 7.5 0 1 0 10.4 0"/></svg></button>
 <button class="btn panforget" hidden>Remove</button>
-<div class="panmeta"><button class="panaddr"></button><button class="panaddr"></button><span class="panabout"><span class="pansize"></span><span class="panver"></span></span></div>`;
+<div class="panmeta"><button class="panaddr"></button><button class="panaddr"></button><button class="panmine" hidden>It's mine</button><span class="panabout"><span class="pansize"></span><span class="panver"></span></span></div>`;
 const card = { n, seq: "", busy: false, drawn: "" };
 n.querySelector(".panpower").onclick = async () => {
 const p = pans.list().find((x) => x.name === name);
@@ -9397,6 +9427,7 @@ if (!(await pans.power(name, !p.me.on))) toast(p.label + " did not respond. Try 
 else if (p.self) scheduleState(300);
 };
 n.querySelector(".panforget").onclick = () => pans.forget(name);
+n.querySelector(".panmine").onclick = () => { setMine(name, true); renderPans(); };
 for (const b of n.querySelectorAll(".panaddr")) b.onclick = () => copyText(b.textContent);
 return card;
 };
@@ -9409,8 +9440,13 @@ n.classList.toggle("gone", p.state === "gone");
 const a = q("a");
 set(a, p.label);
 if (p.self) a.removeAttribute("href");
-else a.href = pans.link(p, here());
-q(".pantag").hidden = !p.self;
+else a.href = panLink(p);
+const other = !p.self && notMine(p.name);
+q(".pantag").hidden = !p.self && !other;
+q(".pantag").classList.toggle("other", other);
+set(q(".pantag"), other ? "Not yours" : "You're here");
+q(".panmine").hidden = !other;
+q(".panmine").setAttribute("aria-label", p.label + " is mine");
 set(q(".panline"), panLine(p));
 const on = !!(p.me && p.me.on);
 const power = q(".panpower");
@@ -9475,7 +9511,8 @@ const renderPans = () => {
 renderOffer();
 const list = pans.list();
 const others = list.filter((p) => !p.self && p.state !== "wait");
-const live = list.filter((p) => p.state === "ok");
+const heard = list.filter((p) => p.state === "ok");
+const live = heard.filter((p) => !notMine(p.name));
 const count = plural(Math.max(1, live.length), "panel");
 $("#pansPill").hidden = !others.length;
 $("#pansPill span").textContent = count;
@@ -9485,7 +9522,7 @@ $("#pansHint").dataset.n = others.length ? count : pans.looking() ? "Looking" : 
 rowsSoon();
 $("#pansHint").textContent = others.length ? count + " on this network." : pans.looking() ? "Looking for other panels." : "Just this one on this network. Another Game Day panel shows up here by itself.";
 if (!pansIsOpen()) return;
-$("#pansSub").textContent = Math.max(1, live.length) + " on this network";
+$("#pansSub").textContent = Math.max(1, live.length) + " on this network" + (heard.length > live.length ? ", and " + (heard.length - live.length) + " not yours" : "");
 const can = teamCan();
 $("#pansTeam").hidden = !can.length;
 setOn($("#pansTeamSw"), S && S.teamup !== "off" && can.every((p) => p.me.teamup !== "off"), "aria-pressed");
@@ -9533,7 +9570,7 @@ $("#pansClose").onclick = pansClose;
 pansModal.onclick = (ev) => { if (ev.target === pansModal) pansClose(); };
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") pansClose(); });
 $("#pansAll").onclick = async () => {
-const live = pans.list().filter((p) => p.state === "ok");
+const live = pans.list().filter((p) => p.state === "ok" && !notMine(p.name));
 const on = !live.some((p) => p.me.on);
 const missed = (await Promise.all(live.map(async (p) => ((await pans.power(p.name, on)) ? "" : p.label)))).filter(Boolean);
 if (missed.length) toast(missed.join(", ") + " did not respond. Try again.");
@@ -9541,15 +9578,18 @@ scheduleState(300);
 };
 const offer = {
 said: "",         // "on" or "off" once answered here, until another tab opens
-skip: new Set(),  // panels switched off on the card, by name
 turned: [],       // the ones it turned on, for Undo
+missed: [],       // the ones that didn't answer Team them up, or Undo
+undo: false,      // Undo was pressed, and missed are the ones still on the team
 at: 0,            // when they were
+picking: false,   // a switch on the card was tapped, so it stays with every panel off
 busy: false,
 shots: new Map(), // name -> a small picture of its screen (panShot)
 };
 const TEAM_WAIT_MS = 15000;  // by then the panels have heard each other, or the Wi-Fi keeps them apart
 const COUNTS = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
-const teamCan = () => (S && S.teamup !== undefined ? pans.list().filter((p) => !p.self && p.state === "ok" && p.me.teamup !== undefined) : []);
+const teamAll = () => (S && S.teamup !== undefined ? pans.list().filter((p) => !p.self && p.state === "ok" && p.me.teamup !== undefined) : []);
+const teamCan = () => teamAll().filter((p) => !notMine(p.name));
 const teamSet = async (list, mode) => {
 const took = await Promise.all(list.map(async (p) => ((await pans.team(p.name, mode)) ? p : null)));
 const missed = list.filter((p) => !took.includes(p));
@@ -9605,19 +9645,19 @@ const box = $("#teamOffer");
 if (!S || offer.busy) return;
 const list = pans.list();
 const self = list.find((p) => p.self);
-const can = teamCan();
-const on = can.filter((p) => p.me.teamup !== "off");
-const ask = S.setup !== false && S.teamup === "off" && S.teamask === true && can.length > 0
-&& (on.length > 0 || can.every((p) => p.me.teamask !== false));
+const can = teamAll(), mine = can.filter((p) => !notMine(p.name));
+const on = mine.filter((p) => p.me.teamup !== "off");
+const ask = S.setup !== false && S.teamup === "off" && S.teamask === true && can.length > 0 && (mine.length > 0 || offer.picking)
+&& (on.length > 0 || mine.every((p) => p.me.teamask !== false));
 box.hidden = !self || !(offer.said || ask);
 if (box.hidden) return;
 const old = list.filter((p) => !p.self && p.state === "ok" && p.me.teamup === undefined);
-const off = can.filter((p) => p.me.teamup === "off");
+const off = can.filter((p) => !on.includes(p));
 const heard = (S.team || []).length > 0;
 const late = Date.now() - offer.at > TEAM_WAIT_MS;
 const show = teamShow();
 offerShots([self].concat(can).slice(0, 3));
-const sig = JSON.stringify([offer.said, heard, late, show, on.map((p) => p.label), off.map((p) => [p.label, offer.skip.has(p.name)]), old.map((p) => p.label)]);
+const sig = JSON.stringify([offer.said, offer.undo, offer.missed.map((p) => p.label), heard, late, show, on.map((p) => p.label), off.map((p) => [p.label, notMine(p.name)]), old.map((p) => p.label)]);
 if (sig === offer.sig) return;
 offer.sig = sig;
 const picks = $("#toPicks"), acts = $("#toActs");
@@ -9629,19 +9669,32 @@ $("#toText").textContent = "Team up is in the panel list and on the Teams tab if
 return;
 }
 if (offer.said === "on") {
-$("#toTitle").textContent = "Your panels are a team now";
-$("#toText").textContent = heard ? "Change it any time on the Teams tab."
+const missed = offer.missed, who = missed.map((p) => p.label).join(", ");
+const are = missed.length > 1 ? " are" : " is", they = missed.length > 1 ? "They" : "It";
+$("#toTitle").textContent = !missed.length ? "Your panels are a team now" : who + are + (offer.undo ? " still on the team" : " not on the team yet");
+$("#toText").textContent = missed.length ? they + " didn't answer. " + (offer.undo ? "Undo asks again." : "The others are a team now.")
+: heard ? "Change it any time on the Teams tab."
 : late ? "They haven't heard each other yet. If the others have a Team word, set the same one on the Teams tab. If not, your Wi-Fi may keep devices apart."
 : "They find each other in a few seconds.";
-if (show && heard) {
+if (missed.length && !offer.undo) {
+acts.append(offerBtn("Try again", "primary", async () => {
+const took = await teamSet(missed, S.teamup);
+offer.turned = offer.turned.concat(took);
+offer.missed = missed.filter((p) => !took.includes(p));
+offer.at = Date.now();
+}));
+} else if (show && heard && !missed.length) {
 acts.append(offerBtn("Show me " + show.what, "primary", async () => {
 await setGD({ celebnow: show.key });
 }));
 }
 acts.append(offerBtn("Undo", "", async () => {
-await teamSet(offer.turned, "off");
-await setGD({ teamup: "off" });
-offer.said = "off";
+const took = await teamSet(offer.turned, "off");
+offer.turned = offer.turned.filter((p) => !took.includes(p));
+const mineOff = S.teamup === "off" || await setGD({ teamup: "off" });
+offer.undo = true;
+offer.missed = offer.turned.concat(mineOff ? [] : [self]);
+if (!offer.missed.length) offer.said = "off";
 }));
 return;
 }
@@ -9661,22 +9714,24 @@ for (const p of off) {
 const sw = el("button", "sw");
 sw.dataset.name = p.name;
 sw.setAttribute("aria-label", "Team up " + p.label);
-setOn(sw, !offer.skip.has(p.name), "aria-pressed");
+setOn(sw, !notMine(p.name), "aria-pressed");
 sw.onclick = () => {
-if (!offer.skip.delete(p.name)) offer.skip.add(p.name);
-renderOffer();
+offer.picking = true;
+setMine(p.name, notMine(p.name));
+renderPans();
 };
 line(p.label, "Not yours? Switch it off.").append(sw);
 if (p.name === focused) sw.focus();
 }
 for (const p of old) line(p.label, "Needs an update first. It can join later.");
-const picked = () => off.filter((p) => !offer.skip.has(p.name));
+const picked = () => off.filter((p) => !notMine(p.name));
 const yes = offerBtn(on.length ? "Add it" : "Team them up", "primary", async () => {
 const mode = on.length ? on[0].me.teamup : "split";
-const took = await teamSet(picked(), mode);
+const asked = picked();
+const took = await teamSet(asked, mode);
 if (!took.length && !on.length) return;
 if (!(await setGD({ teamup: mode }))) return;
-Object.assign(offer, { said: "on", turned: took, at: Date.now(), shotKey: "" });
+Object.assign(offer, { said: "on", undo: false, turned: took, missed: asked.filter((p) => !took.includes(p)), at: Date.now(), shotKey: "" });
 for (const ms of [3000, 6000, TEAM_WAIT_MS + 500]) setTimeout(() => { offer.shotKey = ""; fetchState(); }, ms);
 });
 yes.disabled = !on.length && !picked().length;
@@ -9704,7 +9759,7 @@ const found = await pans.startScan();
 pansScanned = found === null ? "" : found ? "Found " + plural(found, "more panel") : "No more panels found on this network.";
 renderPans();
 };
-offerLeft = () => { offer.said = ""; renderOffer(); };
+offerLeft = () => { offer.said = ""; offer.picking = false; renderOffer(); };
 
 let streamOpened = false;  // the event stream has opened once this page load
 const connect = () => {
