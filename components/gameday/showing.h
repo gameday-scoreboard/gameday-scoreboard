@@ -109,6 +109,14 @@ inline bool night_dark_read_due(bool owner_live, bool board_live, uint32_t waite
   return owner_live && !board_live && waited_ms >= kStandbyOwedMs;
 }
 
+// Whether a dark screen or a picked page may read more than the board's live
+// game. A picked page never does, unless it reads the owner's games while lit
+// (watches: Weather, or Flights with Games take over on). Dark, that one reads
+// only in a screen-off night, for the scan above.
+inline bool away_may_read(bool picked, bool dark, bool night_off, bool watches) {
+  return picked ? watches && (!dark || night_off) : dark;
+}
+
 // Live games, dark: a scan that found only other teams' games leaves the
 // board on the owner's team, whose card has the start that lights the screen.
 // board_live: the board follows a game that is still on, which stays.

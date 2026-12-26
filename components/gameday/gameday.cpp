@@ -3688,8 +3688,8 @@ void GamedayComponent::loop() {
   // start that takes the panel (take_tick_()).
   const bool watch = picked && this->games_watch_() && !this->standby_;
   const bool away = picked || this->standby_;
-  // A picked page other than Weather reads nothing for night mode or Wake.
-  const bool due = !(picked && !watch) && (this->standby_ || watch) && this->standby_read_due_();
+  const bool due = ::espn::away_may_read(picked, this->standby_, this->night_light_.off, this->games_watch_()) &&
+                   this->standby_read_due_();
   // Away with the board's game live: that game once a minute, so the
   // Scoreboard is current when it is back (showing.h, kAwayWatchMs). The
   // Weather page's own reads already cover its games.
