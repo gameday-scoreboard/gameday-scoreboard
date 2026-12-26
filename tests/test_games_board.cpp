@@ -299,6 +299,28 @@ static void test_colors() {
   CHECK(games_colors(g, 200).side[0] != games_colors(g, 200).side[1]);
   CHECK(games_colors(g, 200).side[1] == 0xFFD520);
   CHECK(games_dark_ink(0xFFD520) && !games_dark_ink(0x0C2340));
+
+  // Pairs of teams and what each side ends up in, the first five with ESPN's
+  // colors. The right one's second color comes first, then the left one's.
+  struct Pair {
+    uint32_t rgb[2], alt[2], shown[2];
+  };
+  static const Pair kPairs[] = {
+      {{0xE31837, 0x00338D}, {0xFFB612, 0xD50A0A}, {0xE31837, 0x00338D}},  // Kansas City at Buffalo: both their own
+      {{0xCE0E2D, 0xC8102E}, {0x000000, 0xFDB927}, {0xCE0E2D, 0xFDB927}},  // Houston (its second is black) at Atlanta
+      {{0xC8102E, 0xCE0E2D}, {0xFDB927, 0x000000}, {0xFDB927, 0xCE0E2D}},  // Atlanta at Houston: Atlanta is gold here too
+      {{0xE31837, 0xA71930}, {0xFFB612, 0x000000}, {0xFFB612, 0xA71930}},  // Kansas City at Atlanta
+      {{0xCE1141, 0xCE0E2D}, {0x000000, 0x000000}, {0xCE1141, 0xCE0E2D}},  // Chicago at Houston: nothing else to show
+      {{0x003B75, 0x005A8A}, {0xFFFFFF, 0x000000}, {0x003B75, 0x005A8A}},  // two blues, not a white score on white
+      {{0xC8102E, 0xD91244}, {0xFDB927, 0xCE1141}, {0xFDB927, 0xD91244}},  // the right one's second is alike too
+  };
+  for (const Pair &p : kPairs) {
+    g = spot(1, p.rgb[0], p.rgb[1]);
+    g.side[0].alt = p.alt[0], g.side[1].alt = p.alt[1];
+    const GamesColors c = games_colors(g, 1);  // as they are, no brighter
+    CHECK(c.side[0] == p.shown[0]);
+    CHECK(c.side[1] == p.shown[1]);
+  }
 }
 
 // No two digits look alike at any size the boards use.
