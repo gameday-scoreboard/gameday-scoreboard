@@ -192,7 +192,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `opp` | `1` or `0` | **Opponent scores too**. |
 | `celebrate` | `0` off, `1` subtle, `2` full | **Celebrations**. |
 | `bigplays` | `1` or `0` | **Big plays**. |
-| `celebnow` | A team, like `nfl:6`, or `panel` | Plays that team's score celebration now, like **Try it**. `panel` plays the panel's own. While the panel can't play one (Celebrations off, the screen dark, a live game up, or another page up in place of the Scoreboard), it answers `409` with the reason. |
+| `celebnow` | A team, like `nfl:6`, or `panel` | Plays that team's score celebration now, like **Try it**. `panel` plays the panel's own. While the panel can't play one (Celebrations off, the screen dark, a live game up, or another page, a golf round, race or fight, or two or four games up in place of the board), it answers `409` with the reason. |
 
 ### Between games
 
@@ -209,6 +209,8 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 | `wxunit` | `0` auto, `1` °F, `2` °C | **Degrees**. |
 | `wxline` | `0` to `5` | **Bottom line** on the Weather page: `0` takes turns, then high and low, rain and wind, the next hours, humidity and sunset. |
 | `wxlook` | `0` to `3` | **Weather look**: `0` takes turns, `1` sky, `2` big picture, `3` day ahead. |
+| `clklook` | `0` to `6` | **Look** on the Clock: `0` digital, `1` nixie tubes, `2` wall clock, `3` night dial, `4` flip cards, `5` old scoreboard, `6` ballpark sky. Anything else is refused. |
+| `clkdate` | `1` or `0` | **Show date** on the Clock's Digital look: `1` the date and AM or PM under the time, `0` the time alone, as big as the screen allows. |
 
 ### Pages: Flights, F1, Golf, UFC
 
@@ -273,7 +275,7 @@ Beside `result`, `away` and `home` are the two teams, `tap` is when you sent `tv
 
 These still work so older apps keep working, but each has a newer way:
 
-- `fav1`, `fav2`, `fav3` and `fav4` set a remote button to a team. Use `remote1` to `remote4`.
+- `fav1`, `fav2`, `fav3` and `fav4` replace favorite 1 to 4. Use `favs`.
 - `countdown`, `top25`, `news` and `gameleaders` turn one between-games card on or off. Use `cards`.
 - `spark` and `flface` are accepted and do nothing.
 

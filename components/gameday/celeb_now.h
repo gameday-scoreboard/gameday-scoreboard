@@ -18,8 +18,9 @@ namespace espn {
 // owner turned Celebrations off, the screen is dark (Power off or the night
 // schedule's screen-off), a game is live on the board (a real score could
 // come any second, and the owner is watching it), or another page is up
-// (Clock, Effects, a Smart board, Flights, Weather), where the splash
-// wouldn't be seen.
+// (Clock, Effects, a Smart board, Flights, Weather, or F1, Golf, UFC or two
+// or four games in the board's place), where the splash wouldn't be seen.
+// board_up is board_page_up() (sport_turn.h).
 enum class CelebNowBlock : uint8_t { NONE = 0, OFF, DARK, LIVE, PAGE };
 
 inline CelebNowBlock celeb_now_block(CelebLevel level, bool dark, bool live, bool board_up) {
@@ -114,6 +115,13 @@ inline CelebPlan celeb_now_plan(CelebLevel level, bool has_team, Sport sport, ui
         p.text = "GOAL!";
         p.duration_ms = kCelebGoalMs;
         break;
+#if SPORT_LACROSSE()
+      case Sport::LACROSSE:
+        p.kind = CelebKind::LAX_GOAL;
+        p.text = "GOAL!";
+        p.duration_ms = kCelebLaxGoalMs;
+        break;
+#endif
       case Sport::VOLLEYBALL:
       default:
         p.kind = CelebKind::WAVE;

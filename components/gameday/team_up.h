@@ -26,8 +26,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "celeb_plan.h"
+#include "favorites.h"
 #include "leagues.h"
 #include "message.h"
 #include "teams.h"
@@ -135,7 +137,7 @@ struct GameClaim {
     return c;
   }
   bool same_game(const GameClaim &o) const {
-    return this->on() && o.on() && this->league == o.league && this->event == o.event;
+    return this->on() && o.on() && same_clubs(this->league, o.league) && this->event == o.event;
   }
   bool operator==(const GameClaim &o) const {
     return this->rank == o.rank && this->league == o.league && this->event == o.event && this->since == o.since &&
@@ -182,8 +184,8 @@ struct TeamScore {
   // in one panel's read and not in the other's.
   bool same_score(const TeamScore &o) const {
     const int apart = this->us > o.us ? this->us - o.us : o.us - this->us;
-    return this->kind == o.kind && this->league == o.league && this->event == o.event && this->team == o.team &&
-           this->them == o.them && apart <= (this->kind == CelebKind::TOUCHDOWN ? 2 : 0);
+    return this->kind == o.kind && same_clubs(this->league, o.league) && this->event == o.event &&
+           this->team == o.team && this->them == o.them && apart <= (this->kind == CelebKind::TOUCHDOWN ? 2 : 0);
   }
 };
 
@@ -599,6 +601,21 @@ class Teammates {
   size_t n_{0};
 };
 
+// Split the games in Favorite teams: a favorite's game another panel keeps
+// (taken, by slot) counts as one with no card, while another favorite's game
+// has the board here (pick_favorite's locked). With none, the panel keeps them
+// all, so a panel never gives up its last game for a card days ahead.
+template<typename F>
+inline void team_split_favorites(std::vector<FavGame> &games, int64_t now, const FavRules &r, F taken) {
+  auto gone = [&](size_t i) { return games[i].valid && games[i].state != GameState::POST && taken(i); };
+  bool left = false;
+  for (size_t i = 0; i < games.size() && !left; i++)
+    left = (!r.only_list || games[i].in_list) && fav_locked(games[i], now, r) && !gone(i);
+  for (size_t i = 0; i < games.size() && left; i++)
+    if (gone(i))
+      games[i].valid = false;
+}
+
 // The finals card up on a panel with no live game: every panel turns to its
 // next one on the same second, each a card on from the panel before it, so a
 // row of them shows different finals and each final moves along the row.
@@ -625,6 +642,16 @@ inline bool team_sample(const TeamScore &s) { return (s.event & kTeamSampleEvent
 // limit on what other panels can set off.
 class TeamScores {
  public:
+  // The score this panel's board has, on every draw (CelebKind::NONE for
+  // none). A redraw compares the same two reads again, also long after them
+  // (ESPN not answering, another page up), so a score is news only on the
+  // first one. A read with no score in it makes the next one news again.
+  bool news(const TeamScore &s) {
+    const bool big = team_celeb_kind(s.kind);
+    const bool fresh = big && !this->board_.same_score(s);
+    this->board_ = big ? s : TeamScore{};
+    return fresh;
+  }
   // Whether this score was celebrated here already.
   bool seen(const TeamScore &s, uint32_t now_ms) const {
     for (const auto &e : this->last_)
@@ -656,7 +683,17 @@ class TeamScores {
   Entry last_[kKeep];
   size_t next_{0};
   uint32_t heard_ms_{0};
+  TeamScore board_;  // what the last draw said to news()
 };
+
+constexpr uint32_t kTeamSplashMs = 5000;  // a celebration of this panel's own isn't cut short
+
+// Whether another panel's score would show here: not over a celebration of
+// this panel's own (splash_ms, 0 for none yet), on a dark screen or with the
+// board's page down (board_page_up(), sport_turn.h).
+inline bool team_can_play(bool dark, bool board_up, uint32_t splash_ms, uint32_t now_ms) {
+  return !dark && board_up && (splash_ms == 0 || now_ms - splash_ms >= kTeamSplashMs);
+}
 
 inline const Team *team_up_team(uint8_t league, uint32_t id) {
   for (size_t i = 0; i < kTeamCount; i++)

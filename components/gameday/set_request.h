@@ -20,12 +20,15 @@
 #include "flights.h"
 #include "hook.h"
 #include "leaderboards.h"
+#include "league_mask.h"
+#include "league_switches.h"
 #include "leagues.h"
 #include "live_sports.h"
 #include "message.h"
 #include "night.h"
 #include "../panel_layout/panel_shape.h"
 #include "golf_settings.h"
+#include "racing_board.h"
 #include "racing_settings.h"
 #include "records.h"
 #include "team_up.h"
@@ -49,14 +52,21 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
                                     "msgevery", "best",   "jump",   "banner",  "leaders", "night",
                                     "nightstart", "nightend", "nightscreen", "nightlevel", "favtake",
                                     "nick",   "lists",    "list",   "sport",   "tourney", "hook",    "pregame",
-                                    "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "flrad",   "flface",  "fllook",  "flrare", "flkind", "flempty", "fliss", "flrx",
+                                    "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "clklook", "clkdate", "flrad",   "flface",  "fllook",  "flrare", "flkind", "flempty", "fliss", "flrx",
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
                                     "after",   "holidayfx", "takeover", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
                                      "f1scenes", "f1moments", "f1driver", "f1look", "celebnow", "golfscenes", "walk",
                                      "golfmoments", "hometeams", "offer", "big", "scores", "serpentine",
                                      "ufccards", "ufcfighters", "teamword", "teamup", "teamask",
-                                     "tv_delay", "tv_sync", "tv_pick", "tv_reject"};
+                                     "tv_delay", "tv_sync", "tv_pick", "tv_reject",
+#if LEAGUE_NASCAR()
+                                     "nascardriver",
+#endif
+#if LEAGUE_INDYCAR()
+                                     "indycardriver",
+#endif
+                                    };
 
 // Set keys that do something once rather than hold a setting, so the
 // settings backup (settings_doc.h) has nothing of theirs to write or restore:
@@ -132,6 +142,20 @@ inline int clamp_tv_delay(int seconds) {
   return seconds < kTvDelayMinSeconds ? kTvDelayMinSeconds : seconds > kTvDelayMaxSeconds ? kTvDelayMaxSeconds : seconds;
 }
 
+#if LEAGUE_UCL() || LEAGUE_UEL()
+// A club picked in the Champions League or the Europa League is followed in
+// its own league when this firmware has that: every game it plays, the cup's
+// too, and never the same club twice.
+inline uint8_t own_league(uint8_t league, uint32_t id) {
+  if (league != (uint8_t) League::UCL && league != (uint8_t) League::UEL)
+    return league;
+  for (const Team &t : kTeams)
+    if (t.espn_id == id && t.league != League::UCL && t.league != League::UEL && same_clubs((uint8_t) t.league, league))
+      return (uint8_t) t.league;
+  return league;
+}
+#endif
+
 // "nfl:6" -> league + id. False for "none"/"" (id 0) or garbage.
 inline bool parse_team_ref(const std::string &v, uint8_t &league, uint32_t &id) {
   league = 0;
@@ -145,6 +169,9 @@ inline bool parse_team_ref(const std::string &v, uint8_t &league, uint32_t &id) 
   if (info == nullptr)
     return false;
   league = (uint8_t) info->league;
+#if LEAGUE_UCL() || LEAGUE_UEL()
+  league = own_league(league, id);
+#endif
   return id != 0;
 }
 
@@ -161,14 +188,10 @@ inline bool known_team(uint8_t league, uint32_t id) {
   return false;
 }
 
-// A 17th league needs every 16-bit league mask widened. The saved ones
-// (gameday.h Prefs7 live_mask and Prefs13) must move to a new preference key
-static_assert(kLeagueCount <= 16, "the Live games mask holds a bit per League value in 16 bits");
-
 // "mlb,nhl" -> a bit per league. Unknown keys and leaderboard leagues are
 // skipped, so a list of only those, like "" or "pga", is 0: back to auto.
-inline uint16_t live_mask_from_keys(const std::string &keys) {
-  uint16_t mask = 0;
+inline LeagueMask live_mask_from_keys(const std::string &keys) {
+  LeagueMask mask = 0;
   size_t start = 0;
   while (start < keys.size()) {
     size_t comma = keys.find(',', start);
@@ -176,18 +199,19 @@ inline uint16_t live_mask_from_keys(const std::string &keys) {
     start = comma == std::string::npos ? keys.size() : comma + 1;
     const LeagueInfo *info = league_by_key(key.c_str());
     if (info != nullptr && !leaderboard_sport(info->sport))
-      mask |= (uint16_t) (1u << (uint8_t) info->league);
+      mask |= league_bit(info->league);
   }
   return mask;
 }
 
 // A Live games mask without its leaderboard leagues, for one saved before
 // they were left out.
-inline uint16_t live_mask_games(uint16_t mask) {
-  for (const auto &l : kLeagues)
-    if (leaderboard_sport(l.sport))
-      mask &= (uint16_t) ~(1u << (uint8_t) l.league);
-  return mask;
+inline LeagueMask live_mask_games(LeagueMask mask) { return game_leagues(mask) | missing_leagues(mask); }
+
+// Live games' mask once the owner picked `picked` here, 0 for auto: a league
+// only other firmware has stays picked, until auto clears them all.
+inline LeagueMask live_mask_after(LeagueMask before, LeagueMask picked) {
+  return picked == 0 ? 0 : picked | missing_leagues(before);
 }
 
 // No team picked: Favorites with no favorite set. Any Live mode counts as a
@@ -197,29 +221,32 @@ inline bool no_team_default(uint8_t mode, bool have_favorite) {
   return mode == (uint8_t) Mode::FAVORITES && !have_favorite;
 }
 
-// The leagues a panel with no team picked scans: every game league, in
-// kLeagues order. Men's college basketball is read as ESPN's Top 25 slate
-// there (scan_url's top25), not all of Division I.
+// The leagues a panel with no team picked scans, in kLeagues order: a set of
+// its own, so a league added to kLeagues costs such a panel no read. Men's
+// college basketball is read as ESPN's Top 25 slate there (scan_url's
+// top25), not all of Division I.
+constexpr League kNoTeamLeagues[] = {League::NFL,  League::NCAA, League::MLB,  League::MLS,  League::EPL,
+                                     League::NWSL, League::NBA,  League::WNBA, League::MCBB, League::WCBB,
+                                     League::NHL,  League::WCVB, League::MCHK};
 inline std::vector<League> no_team_leagues() {
   std::vector<League> out;
-  for (const auto &l : kLeagues)
-    if (!leaderboard_sport(l.sport))
-      out.push_back(l.league);
+  for (League l : kNoTeamLeagues)
+    if (league_info(l) != nullptr)
+      out.push_back(l);
   return out;
 }
 
-// The game leagues mask names, in kLeagues order. A mask of 0 is auto: each
-// favorite's league. Leaderboard leagues are left out, so a panel that
-// follows only a golfer names none.
-inline std::vector<League> live_mask_leagues(uint16_t mask, const std::vector<uint8_t> &fav_leagues) {
-  if (mask == 0) {
+// The game leagues mask names, in kLeagues order. A mask that names none of
+// this firmware's is auto: each favorite's league. Leaderboard leagues are
+// left out, so a panel that follows only a golfer names none.
+inline std::vector<League> live_mask_leagues(LeagueMask mask, const std::vector<uint8_t> &fav_leagues) {
+  mask = game_leagues(mask);
+  if (mask == 0)
     for (uint8_t l : fav_leagues)
-      if (l < 16)
-        mask |= (uint16_t) (1u << l);
-  }
+      mask |= game_leagues(league_bit(l));
   std::vector<League> out;
   for (const auto &l : kLeagues)
-    if ((mask & (1u << (uint8_t) l.league)) && !leaderboard_sport(l.sport))
+    if (mask & league_bit(l.league))
       out.push_back(l.league);
   return out;
 }
@@ -229,17 +256,11 @@ inline std::vector<League> live_mask_leagues(uint16_t mask, const std::vector<ui
 // so tapping Live games on a new panel keeps what it was already showing.
 // fav_mask is a bit per favorite's league. Allocates nothing: the Top 25
 // card asks it every 250 ms (top25_slots_).
-inline bool live_every_league(uint16_t mask, uint16_t fav_mask) {
-  const uint16_t m = mask != 0 ? mask : fav_mask;
-  for (const auto &l : kLeagues)
-    if ((m & (1u << (uint8_t) l.league)) && !leaderboard_sport(l.sport))
-      return false;
-  return true;
-}
+inline bool live_every_league(LeagueMask mask, LeagueMask fav_mask) { return game_leagues(mask | fav_mask) == 0; }
 
 // The leagues Live mode scans, in kLeagues order: live_mask_leagues, or
-// every league when that names none (live_every_league).
-inline std::vector<League> live_leagues(uint16_t mask, const std::vector<uint8_t> &fav_leagues) {
+// no_team_leagues when that names none (live_every_league).
+inline std::vector<League> live_leagues(LeagueMask mask, const std::vector<uint8_t> &fav_leagues) {
   std::vector<League> out = live_mask_leagues(mask, fav_leagues);
   return out.empty() ? no_team_leagues() : out;
 }
@@ -267,6 +288,24 @@ inline std::vector<League> scan_leagues(uint8_t mode, const std::vector<League> 
     }
     default:
       return {};
+  }
+}
+
+// scan_leagues() as a bit per League, from Live games' own leagues as bits.
+// Allocates nothing.
+inline LeagueMask scan_league_bits(uint8_t mode, LeagueMask live) {
+  const LeagueMask nfl = league_bit(League::NFL), ncaa = league_bit(League::NCAA);
+  switch ((Mode) mode) {
+    case Mode::LIVE_NFL:
+      return nfl;
+    case Mode::LIVE_NCAA:
+      return ncaa;
+    case Mode::LIVE_ANY:
+      return nfl | ncaa;
+    case Mode::LIVE:
+      return live_mask_games(live);
+    default:
+      return 0;
   }
 }
 
@@ -599,6 +638,8 @@ enum class SetKind : uint8_t {
   WXUNIT,       // value, the weather's degrees: kWxUnitAuto, kWxUnitF or kWxUnitC (weather.h)
   WXLINE,       // value, the Weather page's bottom line: a WxHold (weather.h), 0 the facts take turns
   WXLOOK,       // value, the Weather page's look: 0 they take turns, 1 sky, 2 big picture, 3 day ahead (weather.h, kWxLookPicks)
+  CLOCK_LOOK,   // value, the Clock page's look: a ClkLook (clock_look.h), 0 digital
+  CLOCK_DATE,   // on, Digital's small line with the date and AM or PM (clock_digital.h)
   LEADERBOARDS, // value, the leaderboard leagues picked, a bit per League; named, the leagues the request sets (leaderboards.h)
   FL_RADIUS,    // value, the Flights page's distance step, 0 to kFlRadiusSteps - 1 (flights.h)
   FL_FACE,      // value, kept and ignored: the window's way (0 any, 1 to 8 for N to NW); the card's plane is the highest now (flights.h pick_card)
@@ -639,6 +680,12 @@ enum class SetKind : uint8_t {
   TV_SYNC,       // on, My TV just showed it; off cancels
   TV_PICK,       // value, which of the plays it was, -1 for one not here yet
   TV_REJECT,     // Wrong play?: not the one it was set by
+#if LEAGUE_NASCAR()
+  NASCAR_DRIVER,  // text, the driver NASCAR's board follows, "4480:Chris Buescher"; "" for none
+#endif
+#if LEAGUE_INDYCAR()
+  INDYCAR_DRIVER,  // and IndyCar's
+#endif
 };
 
 struct TeamRef {
@@ -652,8 +699,8 @@ struct SetOp {
   int value{0};
   bool on{false};
   uint8_t slot{0};
-  uint16_t mask{0};
-  uint32_t named{0};  // LEADERBOARDS
+  LeagueMask mask{0};  // LIVE: a bit per League; other kinds keep their own few bits here
+  uint32_t named{0};   // LEADERBOARDS
   TeamRef team;
   std::vector<TeamRef> teams;
   // FAVS: each team's athlete name (fav_names.h), "" for none. Parallel to
@@ -954,6 +1001,22 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     UfcFollow f{};
     return ufc_fighters_from(v, f);
   }
+#if LEAGUE_NASCAR()
+  if (k == "nascardriver") {
+    op.kind = SetKind::NASCAR_DRIVER;
+    op.text = v;
+    BoardDriver d;
+    return board_driver_from(v, d);
+  }
+#endif
+#if LEAGUE_INDYCAR()
+  if (k == "indycardriver") {
+    op.kind = SetKind::INDYCAR_DRIVER;
+    op.text = v;
+    BoardDriver d;
+    return board_driver_from(v, d);
+  }
+#endif
   if (k == "f1driver") {
     // The driver's code, "nor" read as "NOR"; "" for none
     op.kind = SetKind::F1_DRIVER;
@@ -1099,6 +1162,12 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.kind = SetKind::WXLOOK;
     return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kWxLookPicks;
   }
+  if (k == "clklook") {
+    op.kind = SetKind::CLOCK_LOOK;
+    return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kClkLooks;
+  }
+  if (k == "clkdate")
+    return on(SetKind::CLOCK_DATE);
   if (k == "flrad") {
     op.kind = SetKind::FL_RADIUS;
     return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kFlRadiusSteps;

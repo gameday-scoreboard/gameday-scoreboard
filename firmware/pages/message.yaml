@@ -71,10 +71,27 @@ text:
     id: gd_message_text
     icon: "mdi:message-text"
     mode: text
-    max_length: 200
-    optimistic: true
+    # Raised at boot, below.
+    max_length: 255
     set_action:
-      - lambda: 'id(gameday_ctl).say(x, 0);'
+      - lambda: |-
+          id(gameday_ctl).say(x, 0);
+          // Home Assistant takes no state over 255 characters.
+          size_t n = std::min<size_t>(x.size(), 255);
+          while (n > 0 && n < x.size() && ((uint8_t) x[n] & 0xC0) == 0x80)
+            n--;
+          id(gd_message_text).publish_state(x.substr(0, n));
+
+# ESPHome (2026.12.2) counts this limit in bytes and Home Assistant in
+# characters, so text with accents passed there and was dropped here with only
+# a log line. Home Assistant sends at most 255 characters, up to 4 bytes each,
+# which is past what the YAML takes. say() keeps what fits the banner
+# (kMsgTextMax).
+esphome:
+  on_boot:
+    - priority: 600
+      then:
+        - lambda: 'id(gd_message_text).traits.set_max_length(255 * 4);'
 
 lvgl:
   top_layer:

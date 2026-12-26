@@ -332,6 +332,67 @@ static void test_list() {
   delete &f;
 }
 
+// A college Saturday with more games on than the feed keeps, in ESPN's order:
+// the owner's team and the closest games get their places wherever they are in
+// the list, and a game that is up stays up.
+static void test_more_than_it_keeps() {
+  constexpr uint32_t kOn = 60;
+  for (uint32_t mine : {1u, 47u, 48u, 49u, 55u, 60u}) {
+    std::unique_ptr<GamesFeed> f(new GamesFeed());
+    uint32_t now = 1000000;
+    int close = 900;  // the closest game's interest, the last but one of the list
+    auto run = [&](int ticks) {
+      for (int i = 0; i < ticks; i++, now += 500) {
+        f->clear();
+        for (uint32_t k = 1; k <= kOn; k++) {
+          GamesCand c;
+          c.t.event = 1000 + k;
+          c.t.state = TileState::LIVE;
+          c.t.start = kNoon;
+          c.t.fav = k == mine ? 0 : kTileNotFav;
+          c.t.interest = k == 59 ? close : k == 58 ? 800 : k == 57 ? 700 : 50;
+          f->add(c);
+        }
+        CHECK(f->cands == kGamesCandMax);
+        f->step(4, true, now);
+        if (GamesRead *r = f->due(0, now, kNoon)) {
+          Spot spot;
+          spot.event = r->c.t.event;
+          spot.state = TileState::LIVE;
+          f->read_ok(spot.event, spot, now);
+        }
+      }
+    };
+    run(20);
+    CHECK(f->up && f->n == 4);
+    for (uint32_t k : {mine, 57u, 58u, 59u})
+      CHECK(f->shown(1000 + k));
+    // It turns into a blowout: it is up, so it stays
+    close = 0;
+    run(20);
+    CHECK(f->shown(1059));
+  }
+}
+
+#if LEAGUE_UFL()
+static void test_ufl_try() {
+  Sunday s;
+  s.run(2);
+  s.feed->find(102)->c.league = (uint8_t) League::UFL;
+  const auto read = [&s](int away, const char *clock) {
+    Spot x = Sunday::spot(s.at(102));
+    x.side[0].score = (int16_t) away;
+    snprintf(x.clock, sizeof(x.clock), "%s", clock);
+    s.feed->read_ok(102, x, s.now += 10000);
+    return std::string(s.feed->find(102)->spot.word);
+  };
+  read(0, "7:05");
+  CHECK(read(6, "7:05") == "TOUCHDOWN" && read(9, "7:05") == "3-POINT");
+  CHECK(read(13, "2:00") == "FIELD GOAL" && read(16, "1:00") == "FIELD GOAL");  // the first from 60 yards
+  CHECK(read(25, "0:40") == "TOUCHDOWN" && read(28, "0:10") == "FIELD GOAL");
+}
+#endif
+
 int main() {
   test_goes_up();
   test_one_game_is_the_boards();
@@ -343,6 +404,10 @@ int main() {
   test_replaced();
   test_afternoon();
   test_list();
+  test_more_than_it_keeps();
+#if LEAGUE_UFL()
+  test_ufl_try();
+#endif
   printf("games feed: %d checks, %d failures (%u B in PSRAM)\n", checks, failures, (unsigned) sizeof(GamesFeed));
   return failures ? 1 : 0;
 }

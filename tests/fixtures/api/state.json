@@ -235,6 +235,8 @@
   "wxunit": 0,
   "wxline": 0,
   "wxlook": 1,
+  "clklook": 0,
+  "clkdate": true,
   "leaderboards": "golf:pga",
   "lbleagues": [
     {"key": "pga", "name": "PGA Tour", "sport": "golf"},
@@ -351,11 +353,16 @@
   "update_failed": "2026.10.2",
   "update_important": true,
   "update_shown": 1793142120,
+  "unverified": [
+    "scores",
+    "updates"
+  ],
   "msg": "",
   "msgurl": "http://homeassistant.local:8123/local/gameday.txt",
   "msgevery": 2,
   "msgread": {
-    "status": 200,
+    "status": 0,
+    "page": true,
     "entries": 3
   },
   "hook": "http://192.168.1.20:1880/gameday",

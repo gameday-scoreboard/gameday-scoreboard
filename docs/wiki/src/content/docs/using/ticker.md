@@ -30,7 +30,7 @@ Baseball, basketball and hockey get season leaders too, after the odds: the home
 
 On a single 64x64 panel, which has no room for the records on the board, the ticker shows both teams' records before the game, in football, baseball, basketball, hockey and volleyball. They come after the kickoff time, or after the playoff series in baseball, basketball and hockey when there is one.
 
-At halftime and the final, with **Last play** on, the ticker also runs the scoring plays the panel saw in football, baseball and hockey, like "Q1 7:12 Lamb 12 yd pass, DAL 7-0", and at the final ESPN's headline for the game when it has one. The board takes turns with the line score at the same time, whatever the switches say.
+At halftime and the final, with **Last play** on, the ticker also runs the scoring plays the panel saw in football, baseball and hockey, like "Q1 7:12 Lamb 12 yd pass, DAL 7-0", and at the final ESPN's headline for the game when it has one. A field goal that is blocked and run back for a touchdown reads "Q4 blocked FG return, PHI 33-26", with the player and the yards when ESPN's short summary of the play names him. A score taken back on review drops off the list after a minute and a half. The board takes turns with the line score at the same time, whatever the switches say.
 
 Each sport's page has the details: [Football](/using/football/), [Baseball](/using/baseball/), [Basketball](/using/basketball/), [Hockey](/using/hockey/), [Soccer](/using/soccer/) and [Volleyball](/using/volleyball/).
 
@@ -45,7 +45,7 @@ Accented letters in names, like the é in Atlético or the ñ in Peña, show in 
 | **Down and distance** | Football: the down, yards to go and where the ball is, like "3rd & 4 at FIU 31". |
 | **Count and at-bat** | Baseball: the count, outs, pitcher and batter. |
 | **Match stats** | Soccer: goals, cards, possession and shots. |
-| **Last play** | ESPN's latest play in every sport. In soccer, the latest goal or card. A very long play is cut short. |
+| **Last play** | ESPN's latest play in every sport. In soccer, the latest goal or card. A very long play is cut short and ends in "...". |
 | **Odds, TV and win chance** | The line, over/under and TV channel before the start, in every league, when ESPN has them. In football, the win chance during the game. |
 
 In football, **Last play** also adds how the drive went after a touchdown or field goal, like "Drive: 4 plays, 58 yards, 1:36", once, with the scoring play. **Odds, TV and win chance** shows ESPN's win chance during the game, like "KC 72% to win", for the side it favors, when ESPN has one.
@@ -79,7 +79,7 @@ Each time the line comes around, the next three games take their place, so a bus
 - The game on the board is left out, since its score is already there. Its own line reads the same as with the switch off, a college team's rank included: `#8 ORE, #19 ILL | PHI 7 ARI 14 1st 6:43`.
 - The leagues are the board's own and your favorites' leagues, up to four. As Live games moves from one league to another, the scores change with it. Golf, F1 and UFC have no games to list.
 
-The panel reads each league's day of games every 2 minutes while one of its games is on or about to start, and every 15 minutes otherwise. It reads them only between its own score reads, and drops a day read when the game's next score read comes due, so the score on the board updates as quickly as with the switch off.
+The panel reads each league's day of games every 2 minutes while one of its games is on or about to start, and every 15 minutes otherwise. It reads them only between its own score reads, and drops a day read when the game's next score read comes due, so the score on the board updates as quickly as with the switch off. With two of your favorites on at once, the other scores keep coming, whether **Score banner** and **Jump to the action** are on or off.
 
 When a league's day can't be read, its scores stay up for 6 minutes from its last good read while one of its games is on, and 30 minutes otherwise, then leave the ticker until a read gets through, so an old score never shows as live. The panel tries that league again after a minute, then less and less often, until it tries about every 5 to 10 minutes. When ESPN turns the panel away it waits longer: a few minutes at first, then longer each time up to about an hour, or as long as ESPN asks when that is longer, up to about an hour.
 
@@ -92,11 +92,11 @@ The scores show while the board has a game up, before, during and after it. They
 The ticker also says when something needs your attention:
 
 - **Pick a team in the Game Day app, or hold the button for a code to scan**: the panel has never had a team, mode or favorite picked. It goes away once you pick one, from the app, the device page or Home Assistant. Holding the button shows a QR code that opens the device page. See [Pick your team](/get-started/pick-your-team/).
-- **no update for** and a number of minutes, or **no update yet**: the panel has missed three reads from ESPN in a row. The score may be old. It clears by itself when a read comes through.
+- **no update for** and a number of minutes, or **no update yet**: the panel has missed three reads from ESPN in a row. The score may be old. It clears by itself when a read comes through. In Favorite teams with no game near, that can take up to 15 minutes after the internet is back.
 - **Favorites: add teams in the app or on the page**: the panel is in Favorite teams with no favorites.
 - **No live games, showing** and a team, like "No live NFL games, showing DAL": Live games found nothing on, so it shows your first favorite until a game starts. See [Show: Favorite teams, Live games](/using/modes/#when-nothing-is-live).
 
-- **Update ready: open the Game Day app**: a new firmware release is out. It shows for an hour a day, starting at 5 PM or the first time after that the panel isn't showing a live game, and never during one. It goes away once you install the update. A release that fixes something broken says **Important update ready** instead. A panel with **Install updates automatically** on doesn't show it, since it installs the update overnight. See [Firmware updates](/using/updates/#update-ready-on-the-ticker).
+- **Update ready: open the Game Day app**: a new firmware release is out. It shows for an hour a day, starting at 5 PM or the first time after that the ticker is on screen with no live game, and never during one. It goes away once you install the update. A release that fixes something broken says **Important update ready** instead. A panel with **Install updates automatically** on doesn't show it, since it installs the update overnight. See [Firmware updates](/using/updates/#update-ready-on-the-ticker).
 
 For the messages that take over the whole board, see [Panel messages](/help/panel-messages/).
 

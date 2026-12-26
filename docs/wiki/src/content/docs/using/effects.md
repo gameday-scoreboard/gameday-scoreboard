@@ -41,6 +41,7 @@ The panel can play an effect by itself whenever no game of yours is on, and go b
 From then on, once your game's final has been up a while (30 minutes, 10 for baseball), the panel switches **Showing** to **Effects** and plays that effect. It does the same whenever no game of your team or your favorites is on and the next one isn't close, so a panel with no game coming up for months plays it instead of the off-season clock and "No upcoming game". It goes back to the scoreboard by itself:
 
 - at the **Turns on** time before your next game starts (it shows above **After the game**, 15 minutes to start), or when a game of yours goes live, and stays there through the game and its final.
+- while [F1](/using/f1/), [Golf](/using/golf/#the-golf-page) or [UFC](/using/ufc/) comes up by itself for a race, a round or a bout. The effect comes back after it.
 - when you pick a team, a mode or your favorites, press a [remote](/using/remote/) button that follows something or picks a page, or pick another page under **Showing**. The panel stays on what you picked, and the effect comes back after your next game's final.
 
 While it's between games, the effect steps aside for a few seconds, then comes back, for the cards you turned on under **Between games** that keep their turns: your own [countdown](/using/countdowns/), the [weather](/using/weather/) and the [message card](/using/messages/). A message card on **Whenever no game is on** keeps the board, so the effect doesn't come up. The countdown to your next game waits until the scoreboard is back.
@@ -67,7 +68,7 @@ An effect playlist is a list of effects the panel steps through on its own, each
 
 To make one, open the device page's **Display** tab and find **Effect playlists** under **Pages**:
 
-1. Tap **New effect playlist** and give it a name of up to 16 characters. Any name works except one another effect playlist has and **None**, which is the choice that stops a playlist.
+1. Tap **New effect playlist** and give it a name of up to 16 characters. Any name works except one another effect playlist has and **None**, which is the choice that stops a playlist. Emoji are left out of the name.
 2. Tap **Add an effect**. The new effect starts as whatever the panel is showing now, so you can try an effect, palette, speed and intensity on the Home tab first and then add it. Change any of them in the row after: the effect and palette from their lists, the speed and intensity with their sliders.
 3. Pick how long it stays up from **For**, from 1 second to 1 hour. A new effect stays up for 15 seconds.
 4. Use the arrows to put the effects in order, and the **✕** to take one out.
@@ -82,6 +83,8 @@ The playlist stops, and the panel stays on the effect it was showing, when:
 - you delete the playlist or take out all its effects.
 
 Editing the one that's playing doesn't start it over. It carries on from the effect that's up: change that effect and the change shows at once, take it out and the next one comes up, and changing, adding or moving the others leaves it playing. Renaming the playlist or moving it in the list doesn't interrupt it either.
+
+If someone takes an effect out of the list on another phone or computer while you have the page open, moving or removing it changes nothing, and the page says so, like **That effect isn't in Party anymore**.
 
 A playlist that was playing when the panel restarted, or lost power, carries on when it's back. The effect playlists themselves are kept, and a [settings backup](/using/backup/) saves them.
 

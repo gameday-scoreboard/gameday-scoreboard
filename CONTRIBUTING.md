@@ -60,8 +60,8 @@ email, which answers faster than an issue.
    https://github.com/gameday-scoreboard/gameday-scoreboard.git`, then
    `git fetch --tags upstream dev`) and run
    `python3 scripts/pr_check.py --base upstream/dev --body-file <file>`. It
-   checks the branch, docs, changelog and description by the same rules as
-   CI, on the merge with the `dev` you fetched.
+   checks the branch, the C++ memory rules, docs, changelog and description
+   by the same rules as CI, on the merge with the `dev` you fetched.
 4. Open a pull request against `dev`. `beta` and `main` only take
    promotion PRs from the maintainers, and CI fails anything else.
 
@@ -164,11 +164,17 @@ league, hardware. The PR template has the line; CI fails the PR while
 it's empty. If everything was covered, say what covered it:
 `Not tested: nothing, <what covered it>`.
 
+Then say what to try on the beta. A PR into `dev` that changes `firmware/`
+or `components/` adds one small file, `beta-tests/<branch>.md`, with a line
+for each thing worth trying and what should happen
+([the format](beta-tests/README.md)). If the beta can't show the change,
+write `No beta test: <why>` in the description instead.
+
 ### Docs
 
 The docs at [docs.gameday-scoreboard.com](https://docs.gameday-scoreboard.com/)
 are built from `docs/wiki` (Astro + Starlight). GitHub Pages publishes
-this repo's `main`, so they always describe what customers run. If your change alters what
+this repo's `main`, plus a few early docs fixes, so they always describe what customers run. If your change alters what
 the panel shows, a setting, a button hold or anything else an owner or
 DIY builder would notice, update or add the page for it under
 `docs/wiki/src/content/docs/` in the same pull request. CI fails a PR

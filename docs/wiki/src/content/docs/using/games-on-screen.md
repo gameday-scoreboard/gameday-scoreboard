@@ -21,7 +21,7 @@ A single 64x64 panel has no room for a second game, so the setting isn't on its 
 
 ## Which games it shows
 
-- **Your favorites come first**, in the order of your list.
+- **Your favorites come first**, in the order of your list, however many games are on that day.
 - **Then the closest games with the least time left.** In Favorite teams they come from the leagues of your favorites; in Live games, from the leagues you follow.
 - **With four places and fewer live games**, the rest go to your favorites' next games, then the next ones to start.
 - **A final stays up** for two minutes, or 30 seconds when another live game is waiting for its place.
@@ -66,4 +66,4 @@ Where Every field has no room for both, the clock and the quarter take turns eve
 
 A quarter of a 128x64 panel is too small for a field, so with three or four games on, **Every field** gives each one a plain line across the whole panel: the teams' letters on their colors at the ends, big scores, and the quarter and the clock in the middle. An arrow beside the quarter points to the team with the ball or at bat, and both turn red in the red zone or with a runner on second or third. A touchdown or a goal takes its game's line for a moment.
 
-The ticker, the full-screen [celebrations](/using/football/#scoring-splashes) and the cards between games wait while more than one game is up.
+The ticker and the cards between games wait while more than one game is up. The full-screen [celebrations](/using/football/#scoring-splashes), your team's win included, don't show then or after.

@@ -53,7 +53,7 @@ inline int race_mod(int a, int b) { return a - race_floordiv(a, b) * b; }
 inline void draw_race_lanes(RaceCanvas &c, const RaceLayout &l, float t) {
   int shift = static_cast<int>(t * 4.0f);
   const int end = l.track_end != 0 ? l.track_end : l.cup_x + 6;
-  for (int i = 0; i < l.lanes; i++) {
+  for (int i = 0; i < kRaceLanes; i++) {
     int y = l.lane_top + i * l.lane_h + l.track_y;
     for (int x = l.track_x; x < end; x++) {
       int band = race_mod(race_floordiv(x - shift, 5), 2);
@@ -89,7 +89,7 @@ inline size_t draw_race(RaceCanvas &c, const RaceRow *rows, const Flag *const *f
     const LaneFrame &lf = f[i];
     if (!lf.visible) continue;
     int y = lf.y;
-    if (!l.top_three) draw_race_flag(c, l.flag_x, y + l.flag_y, flags ? flags[i] : nullptr);
+    draw_race_flag(c, l.flag_x, y + l.flag_y, flags ? flags[i] : nullptr);
     int x = static_cast<int>(std::floor(lf.ball_x));
     // The ball in the middle of its mowed lane, the trail along its bottom row
     const int by0 = y + l.track_y + (l.track_h - l.ball) / 2, low = by0 + l.ball - 1;

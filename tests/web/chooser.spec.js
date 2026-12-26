@@ -39,6 +39,12 @@ const sets = async (request) => (await (await request.get("/_log")).json()).filt
 const expectSet = (request, q) => expect.poll(() => sets(request)).toContainEqual(q);
 // {key, tab, name, sport, games, college} of every league in the build.
 const leagues = async (request) => (await request.get("/_leagues")).json();
+// What Live games says with nothing picked: every league, or how many of them the panel reads.
+const noTeamText = async (request, of) => {
+  const all = of || (await (await request.get("/_leagues")).json()).filter((l) => l.games).length;
+  const n = (await (await request.get("/gameday/state")).json()).live.length;
+  return (n < all ? `${n} of ${all} leagues` : "Every league") + " until you add a team. Pick one under More leagues to follow only that league.";
+};
 const sportsOf = (list) => [...new Set(list.map((l) => l.sport))].sort();
 
 const openChooser = async (page) => {
@@ -257,18 +263,15 @@ test("with teams picked the chooser still moves to On now when a game is live, u
   let release;
   const held = new Promise((r) => { release = r; });
   await liveNow(page);
-  await page.route("https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard*", (route) => {
+  await page.route("https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard*", async (route) => {
+    await held;
     const side = (homeAway, id, abbr, name) => ({ homeAway, team: { id, abbreviation: abbr, shortDisplayName: name } });
     return route.fulfill({ json: { events: [{
       id: "401802001", date: "2026-10-11T23:00Z", status: { type: { state: "pre", shortDetail: "7:00 PM" } },
       competitions: [{ competitors: [side("home", "9", "DAL", "Stars"), side("away", "4", "CHI", "Blackhawks")] }],
     }] } });
   });
-  await page.route("https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard*", async (route) => {
-    await held;
-    await route.fulfill({ json: { events: [] } });
-  });
-  await reset(request, { favs: [DAL, {}, {}, {}] });
+  await reset(request, { favs: [DAL, { l: "nhl", id: 9, abbr: "DAL", name: "Dallas Stars" }, {}, {}] });
   await openChooser(page);
   await expect(page.locator(".tabs button.on")).toHaveText("NFL");
   const tiles = page.locator("#tiles");
@@ -278,7 +281,7 @@ test("with teams picked the chooser still moves to On now when a game is live, u
   await expect(tiles.locator(".tile").first()).toBeVisible();
   await expect(tiles.locator(".game")).toHaveCount(0);
   release();
-  // The NHL tab asked for the games after the chooser did, so it hears second:
+  // The NHL tab asked for its games after the chooser did, so it hears second:
   // with its game up, the chooser has had its chance to move to On now.
   await expect(tiles.locator(".game")).toHaveCount(1);
   await expect(page.locator(".tabs button.on")).toHaveText("NHL");
@@ -436,7 +439,7 @@ test("Live games on automatic: the favorites' leagues on top, or none of them wi
   // No favorite: every league is on, so none is singled out on top, and the first tap picks that one.
   await reset(request, { mode: 5, favs: NONE, livesp: "ufc" });
   await page.reload();
-  await expect(page.locator("#liveLg")).toHaveText("Every league until you add a team. Pick one under More leagues to follow only that league.");
+  await expect(page.locator("#liveLg")).toHaveText(await noTeamText(request));
   await expect(top).toHaveText(["UFC"]);
   await openMore(page);
   await openRow(more, "Baseball");
@@ -450,7 +453,7 @@ test("a golfer is no league to follow: every league, none singled out on top, an
   await reset(request, { mode: 5, favs: [{ l: "pga", id: 9478, name: "Scottie Scheffler", abbr: "Scheffler" }, {}, {}, {}] });
   await page.goto("/");
   const more = page.locator("#liveMore");
-  await expect(page.locator("#liveLg")).toHaveText("Every league until you add a team. Pick one under More leagues to follow only that league.");
+  await expect(page.locator("#liveLg")).toHaveText(await noTeamText(request));
   await expect(page.locator("#liveChips")).toBeHidden();
   await openMore(page);
   await openRow(more, "Hockey");
@@ -477,6 +480,79 @@ test("firmware without F1, golf and the UFC in Live games has no row for them", 
   await openMore(page);
   await expect(page.locator("#liveMore .xname span").first()).toHaveText("More leagues");
   expect(Object.keys(await listed(page.locator("#liveMore"))).filter((t) => ["Racing", "Golf", "Fighting"].includes(t))).toEqual([]);
+});
+
+// Two phones: the page keeps the lists it read when it opened (the mock tells
+// it of no change) while the other phone saves its own. What is expected is
+// the other phone's list with the one tap made to it, worked out by hand.
+const otherPhone = (request, q) => request.post("/gameday/set?" + new URLSearchParams(q));
+const deviceState = async (request) => (await request.get("/gameday/state")).json();
+const favsNow = async (request) => (await deviceState(request)).favs.filter((f) => f.id).map((f) => f.l + ":" + f.id).join(",");
+
+test("a team or golfer tapped in the chooser keeps the favorites another phone just changed", async ({ page, request }) => {
+  await reset(request, { favs: [DAL, TEX, {}, {}] });
+  await liveNow(page);
+  await openChooser(page);
+  // From More leagues: a sport, a league, a team.
+  await tabOf(page, "more").click();
+  await openRow(page.locator("#tiles"), "Baseball");
+  await page.locator('#tiles .chip[data-lg="mlb"]').click();
+  await otherPhone(request, { favs: "nfl:6,ncaa:251,nhl:9" });
+  await page.locator('#tiles [data-key="mlb:10"]').click();
+  await expect.poll(() => favsNow(request)).toBe("nfl:6,ncaa:251,nhl:9,mlb:10");
+  // From the search box, on any screen.
+  await otherPhone(request, { favs: "nfl:6,nhl:9,mlb:10" });
+  await page.locator("#q").fill("green bay");
+  await page.locator('#tiles [data-key="nfl:9"]').click();
+  await expect.poll(() => favsNow(request)).toBe("nfl:6,nhl:9,mlb:10,nfl:9");
+  // From a game on On now, and out again.
+  await otherPhone(request, { favs: "nba:6,nfl:6,nhl:9,mlb:10,nfl:9" });
+  await tabOf(page, "now").click();
+  await page.locator("#tiles .side", { hasText: "PHI" }).click();
+  await expect.poll(() => favsNow(request)).toBe("nba:6,nfl:6,nhl:9,mlb:10,nfl:9,nfl:21");
+  await otherPhone(request, { favs: "nfl:21,nfl:6,mlb:10" });
+  await page.locator("#tiles .side", { hasText: "DAL" }).click();
+  await expect.poll(() => favsNow(request)).toBe("nfl:21,mlb:10");
+});
+
+test("a league tapped in Live games keeps the ones another phone just picked", async ({ page, request }) => {
+  await reset(request, { mode: 5, live_auto: false, live: ["nfl", "nba"], livesp: "" });
+  await page.goto("/");
+  const top = page.locator("#liveChips");
+  const more = page.locator("#liveMore");
+  await openMore(page);
+  await openRow(more, "Baseball");
+  const live = async () => (await deviceState(request)).live;
+  await otherPhone(request, { live: ["nfl", "nba", "nhl"] });
+  await more.locator('.chip[data-lg="mlb"]').click();
+  await expect.poll(live).toEqual(expect.arrayContaining(["nfl", "nba", "nhl", "mlb"]));
+  expect(await live()).toHaveLength(4);
+  await expect(top.locator('.chip[data-lg="nhl"]')).toBeVisible();
+
+  await otherPhone(request, { live: "nfl,nba,nhl,mlb,mls" });
+  await top.locator('.chip[data-lg="nba"]').click();
+  await expect.poll(async () => (await live()).slice().sort()).toEqual(["mlb", "mls", "nfl", "nhl"]);
+  // The last one on is what the panel says, not this page.
+  await otherPhone(request, { live: "nfl" });
+  await top.locator('.chip[data-lg="nfl"]').click();
+  await expect(page.locator("#toast")).toHaveText("Pick at least one league");
+  expect(await live()).toEqual(["nfl"]);
+
+  await otherPhone(request, { livesp: "f1" });
+  await openRow(more, "Fighting");
+  await more.locator('.chip[data-sp="ufc"]').click();
+  await expect.poll(async () => (await deviceState(request)).livesp).toBe("f1,ufc");
+});
+
+test("the first league picked out of every one doesn't replace leagues another phone picked meanwhile", async ({ page, request }) => {
+  await reset(request, { mode: 5, favs: NONE, live_auto: true });
+  await page.goto("/");
+  await openMore(page);
+  await openRow(page.locator("#liveMore"), "Hockey");
+  await otherPhone(request, { live: "nfl" });
+  await page.locator('#liveMore .chip[data-lg="nhl"]').click();
+  await expect.poll(async () => (await deviceState(request)).live.slice().sort()).toEqual(["nfl", "nhl"]);
+  await expect(page.locator("#liveAuto")).toBeVisible();
 });
 
 test("the chooser and Live games by keyboard: arrows over the tabs on show, focus kept, names for a screen reader", async ({ page, request }) => {
@@ -679,5 +755,271 @@ for (const planned of [false, true]) for (const [width, height] of [[390, 844], 
     await expect(more.locator(".chip:visible")).toHaveCount(Object.values(live).flat().length);
     await fits(page, "#livebar");
     expect(await contrast(more.locator("small").first())).toBeGreaterThan(4.5);
+  });
+}
+
+const chooserNote = (page) => page.locator("#tiles .none");
+
+test("the chooser says when this device couldn't reach ESPN, and asks again at the next look", async ({ page, request }) => {
+  await reset(request, { favs: [DAL, {}, {}, {}] });
+  let down = true, reads = 0;
+  await page.route("https://site.api.espn.com/**", (route) => {
+    reads++;
+    return down ? route.abort() : route.fulfill({ json: { events: [] } });
+  });
+  await openChooser(page);
+  await page.locator('.tabs [data-lg="now"]').click();
+  await expect(chooserNote(page)).toHaveText("This device couldn't reach ESPN. Try again in a moment.");
+  // A league's own tab says it over its teams
+  await page.locator('.tabs [data-lg="nfl"]').click();
+  await expect(chooserNote(page)).toHaveText("This device couldn't reach ESPN. Try again in a moment.");
+  await expect(page.locator('#tiles [data-key="nfl:6"]')).toBeVisible();
+  // Typing on On now finds teams without asking ESPN again at each letter
+  await page.locator('.tabs [data-lg="now"]').click();
+  await expect(chooserNote(page)).toHaveText("This device couldn't reach ESPN. Try again in a moment.");
+  let before = reads;
+  await page.locator("#q").pressSequentially("cowb");
+  await expect(page.locator('#tiles [data-key="nfl:6"]')).toBeVisible();
+  expect(reads).toBe(before);
+  await page.locator("#q").fill("");
+  // Nothing read, so nothing kept: ESPN is back at the next look
+  down = false;
+  before = reads;
+  await page.locator('.tabs [data-lg="nfl"]').click();
+  await expect(page.locator('#tiles [data-key="nfl:6"]')).toBeVisible();
+  await page.locator('.tabs [data-lg="now"]').click();
+  await expect(chooserNote(page)).toHaveText("No games today");
+  expect(reads).toBeGreaterThan(before);
+});
+
+test("the chooser names the leagues ESPN gave no games for, on their own tabs and on a reopen too", async ({ page, request }) => {
+  await reset(request, { favs: [DAL, {}, {}, {}], live: ["nfl", "nba", "nhl"], live_auto: false });
+  await liveNow(page);
+  let reads = 0;
+  for (const lg of ["basketball/nba", "hockey/nhl"]) {
+    await page.route(`https://site.api.espn.com/apis/site/v2/sports/${lg}/scoreboard*`, (route) => {
+      reads++;
+      return route.fulfill({ status: 503, body: "" });
+    });
+  }
+  const line = "Couldn't load NBA, NHL. Try again in a moment.";
+  await openChooser(page);
+  await page.locator('.tabs [data-lg="now"]').click();
+  await expect(chooserNote(page)).toHaveText(line);
+  await expect(page.locator("#tiles .game")).not.toHaveCount(0);
+  // Closed and opened inside the minute the list is kept: the names are kept with it
+  await page.locator("#close").click();
+  await page.locator("#favAdd").click();
+  await page.locator('.tabs [data-lg="now"]').click();
+  await expect(chooserNote(page)).toHaveText(line);
+  expect(reads).toBe(2);
+  // A league that loaded says nothing; one that didn't names itself
+  await page.locator('.tabs [data-lg="nfl"]').click();
+  await expect(page.locator("#tiles .game")).not.toHaveCount(0);
+  await expect(chooserNote(page)).toHaveCount(0);
+  await page.locator('.tabs [data-lg="more"]').click();
+  await page.locator("#tiles").getByRole("button", { name: /Hockey/ }).click();
+  await page.locator('#tiles [data-lg="nhl"]').click();
+  await expect(chooserNote(page)).toHaveText("Couldn't load NHL. Try again in a moment.");
+});
+
+// Setup, playlists and On now go by sport too. Each with this build's leagues and with every planned one.
+const gamesListed = (planned, all) => (planned ? Object.entries(PLANNED).filter(([k]) => k !== "Golf").flatMap(([, names]) => names)
+  : all.filter((l) => l.games).map((l) => l.name));
+for (const planned of [false, true]) {
+  const which = planned ? "41 leagues" : "this build's leagues";
+
+  test(`setup's What you watch is the list of sports, with the leagues that are on named, ${which}`, async ({ page, request }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    if (planned) await serveBuild(page, { planned });
+    await reset(request, { setup: false, favs: NONE, next: [] });
+    await page.goto("/");
+    await page.getByRole("button", { name: /^Make it yours/ }).click();
+    await page.locator("#wizSkip").click();
+    await expect(page.locator("#wizTitle")).toHaveText("What you watch");
+    const body = page.locator("#wizBody");
+    const names = gamesListed(planned, await leagues(request));
+    // Before an answer: the chooser's sports in its order, all shut, no league a button of its own.
+    expect(Object.values(await listed(body)).flat().sort()).toEqual([...names].sort());
+    await expect(body.locator(".xname span").first()).toHaveText("Football");
+    await expect(sportRow(body, "Football").locator(".emoji")).toHaveText("🏈");
+    await expect(body.locator(".chip:visible")).toHaveCount(0);
+    // What the panel shows now is named: with nothing picked, not a league it doesn't read.
+    await expect(sportRow(body, "Football").locator("small")).toHaveText(planned ? "NFL, College football" : /^NFL, College football/);
+    if (planned) await expect(sportRow(body, "Lacrosse").locator("small")).toHaveText("Off");
+
+    // Pro: only its leagues, all on, no row for a sport with none.
+    await page.getByRole("radio", { name: "Pro", exact: true }).click();
+    const pro = await listed(body);
+    // serveBuild's made-up leagues all count as pro.
+    if (!planned) expect(Object.keys(pro)).not.toContain("Volleyball");
+    expect(pro.Basketball).toEqual(expect.arrayContaining(["NBA", "WNBA"]));
+    expect(pro.Basketball).not.toContain("Men's college basketball");
+    await expect(body.locator('.chip[aria-pressed="false"]')).toHaveCount(0);
+    await expect.poll(async () => ((await sets(request)).pop().live || "").split(",").length).toBe(Object.values(pro).flat().length);
+
+    // Leaving one out: the row stays open with the focus on it, then names what's left.
+    await openRow(body, "Basketball");
+    const wnba = body.locator('[data-lg="wnba"]');
+    await wnba.click();
+    await expect.poll(async () => (await sets(request)).pop().live.split(",").includes("wnba")).toBe(false);
+    await expect(wnba).toHaveAttribute("aria-pressed", "false");
+    await expect(wnba).toBeFocused();
+    await expect(wnba).toBeVisible();
+    await openRow(body, "Basketball");
+    await expect(sportRow(body, "Basketball").locator("small")).toContainText("NBA");
+    await expect(sportRow(body, "Basketball").locator("small")).not.toContainText("WNBA");
+    await openRow(body, "Hockey");
+    for (const chip of await sportRow(body, "Hockey").locator(".chip").all()) await chip.click();
+    await openRow(body, "Hockey");
+    await expect(sportRow(body, "Hockey").locator("small")).toHaveText("Off");
+    await fits(page, "#wizBody");
+  });
+
+  test(`a league tapped before setup's Pro, College or Both answers Both, ${which}`, async ({ page, request }) => {
+    if (planned) await serveBuild(page, { planned });
+    await reset(request, { setup: false, favs: NONE, next: [] });
+    const on = (await (await request.get("/gameday/state")).json()).live;
+    await page.goto("/");
+    await page.getByRole("button", { name: /^Make it yours/ }).click();
+    await page.locator("#wizSkip").click();
+    const body = page.locator("#wizBody");
+    await openRow(body, "Hockey");
+    await body.locator('[data-lg="nhl"]').click();
+    await expect(page.getByRole("radio", { name: "Both" })).toHaveAttribute("aria-checked", "true");
+    await expect(body.locator('[data-lg="nhl"]')).toHaveAttribute("aria-pressed", "false");
+    // The leagues that were on, without that one.
+    await expect.poll(async () => ((await sets(request)).pop().live || "").split(",").sort()).toEqual(on.filter((k) => k !== "nhl").sort());
+  });
+
+  test(`a playlist shows its leagues on top and the sports under More leagues, ${which}`, async ({ page, request }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    if (planned) await serveBuild(page, { planned });
+    await reset(request, { favs: [DAL, {}, {}, {}], lists: [{ n: "Sunday", f: [0], lg: ["nfl"] }, { n: "Winter", f: [] }] });
+    await page.goto("/#teams");
+    const sunday = page.getByRole("group", { name: "Sports in Sunday" });
+    const winter = page.getByRole("group", { name: "Sports in Winter" });
+    await expect(sunday.locator(".chip:visible")).toHaveText(["NFL"]);
+    await expect(winter.locator(".chip:visible")).toHaveCount(0);
+    const names = gamesListed(planned, await leagues(request));
+    expect(Object.values(await listed(sunday)).flat().sort()).toEqual([...names].sort());
+    const more = sunday.getByRole("button", { name: /^More leagues/ });
+    await expect(more.locator("small")).toHaveText("All " + names.length + ", by sport");
+    await more.click();
+    await expect(sportRow(sunday, "Football").locator("small")).toHaveText("NFL");
+    await expect(sportRow(sunday, "Hockey").locator("small")).toHaveText("Off");
+
+    // Each tap redraws the card: what was open stays open, the focus stays on the league.
+    await openRow(sunday, "Hockey");
+    const nhl = sunday.locator('.sports [data-lg="nhl"]');
+    await nhl.click();
+    const saved = async () => (await (await request.get("/gameday/state")).json()).lists.map((l) => (l.lg || []).join());
+    await expect.poll(saved).toEqual(["nfl,nhl", ""]);
+    await expect(sunday.locator(".ptop .chip")).toHaveText(["NFL", "NHL"]);
+    await expect(nhl).toBeVisible();
+    await expect(nhl).toBeFocused();
+    await expect(winter.getByRole("button", { name: /^More leagues/ })).toHaveAttribute("aria-expanded", "false");
+    // Turned off on top, it stays there for a second tap.
+    const nfl = sunday.locator('.ptop [data-lg="nfl"]');
+    await nfl.click();
+    await expect.poll(saved).toEqual(["nhl", ""]);
+    await expect(nfl).toHaveAttribute("aria-pressed", "false");
+    await expect(nfl).toBeFocused();
+    await nfl.click();
+    await expect(nfl).toHaveAttribute("aria-pressed", "true");
+    // Turned off in the list, it leaves the top.
+    await nhl.click();
+    await expect(sunday.locator(".ptop .chip")).toHaveText(["NFL"]);
+    await fits(page, "#listCtls");
+    // Turned off on top, it goes with a visit to another tab.
+    await nfl.click();
+    await expect(nfl).toHaveAttribute("aria-pressed", "false");
+    await page.locator('.tabbar [data-tab="board"]').click();
+    await page.locator('.tabbar [data-tab="teams"]').click();
+    await expect(sunday.locator(".ptop .chip")).toHaveCount(0);
+    await expect.poll(saved).toEqual(["", ""]);
+  });
+
+  test(`On now reads the leagues followed, and the rest when asked, ${which}`, async ({ page, request }) => {
+    if (planned) await serveBuild(page, { planned });
+    const reads = [];
+    page.on("request", (r) => {
+      const m = r.url().match(/\/sports\/(.+)\/scoreboard\?/);
+      if (m) reads.push(m[1]);
+    });
+    await liveNow(page);
+    await page.route("https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard*", (route) => {
+      const side = (homeAway, id, abbr, name) => ({ homeAway, team: { id, abbreviation: abbr, shortDisplayName: name } });
+      return route.fulfill({ json: { events: [{
+        id: "401802001", date: "2026-10-11T23:00Z", status: { type: { state: "pre", shortDetail: "7:00 PM" } },
+        competitions: [{ competitors: [side("home", "9", "DAL", "Stars"), side("away", "4", "CHI", "Blackhawks")] }],
+      }] } });
+    });
+    const all = gamesListed(planned, await leagues(request)).length;
+    await reset(request, { favs: [DAL, TEX, {}, {}] });
+    await openChooser(page);
+    const tiles = page.locator("#tiles");
+    await expect(page.locator(".tabs button.on")).toHaveText("On now");
+    await expect(tiles.locator(".gwhich span")).toHaveText("Games in NFL and college football");
+    await expect(tiles.locator(".side .n")).toHaveText(["Eagles", "Cowboys"]);
+    expect([...reads].sort()).toEqual(["football/college-football", "football/nfl"]);
+    // A league's own tab reads that league, and no other.
+    await tabOf(page, "more").click();
+    await openRow(tiles, "Hockey");
+    await tiles.locator('[data-lg="nhl"]').click();
+    await expect(tiles.locator(".game")).toContainText("Blackhawks");
+    expect(reads.slice(2)).toEqual(["hockey/nhl"]);
+    // Asked for: each of the others once, and nothing read twice.
+    await tabOf(page, "now").click();
+    await tiles.getByRole("button", { name: "Show every league" }).click();
+    await expect(tiles.locator(".side .n")).toHaveText(["Eagles", "Cowboys", "Blackhawks", "Stars"]);
+    await expect(tiles.locator(".gwhich")).toHaveCount(0);
+    await expect(tabOf(page, "now")).toBeFocused();
+    expect(reads).toHaveLength(all);
+    expect(new Set(reads).size).toBe(all);
+    test.info().annotations.push({ type: "reads", description: `2 on opening, ${all} for every league` });
+    // The next opening is back to the leagues followed.
+    await page.locator("#close").click();
+    await page.locator("#favAdd").click();
+    await expect(tiles.locator(".side .n")).toHaveText(["Eagles", "Cowboys"]);
+    await expect(tiles.locator(".gwhich")).toBeVisible();
+    expect(reads).toHaveLength(all);
+  });
+
+  test(`with nothing picked On now reads, and Live games names, only what the panel reads, ${which}`, async ({ page, request }) => {
+    if (planned) await serveBuild(page, { planned });
+    const reads = new Set();
+    page.on("request", (r) => { if (/\/scoreboard\?/.test(r.url())) reads.add(r.url()); });
+    const all = gamesListed(planned, await leagues(request)).length;
+    // A panel that reads 13 leagues with nothing picked, however many this build has.
+    const thirteen = ["nfl", "ncaa", "mlb", "mls", "epl", "nwsl", "nba", "wnba", "mcbb", "wcbb", "nhl", "wcvb", "mchk"];
+    await page.route("**/gameday/state*", async (route) => {
+      const doc = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...doc, live: thirteen } });
+    });
+    await reset(request, { mode: 5, favs: NONE });
+    await page.goto("/");
+    const some = all > 13;
+    await expect(page.locator("#liveLg")).toHaveText((some ? "13 of " + all + " leagues" : "Every league") +
+      " until you add a team. Pick one under More leagues to follow only that league.");
+    await openChooser(page);
+    expect(reads.size).toBe(0);
+    await tabOf(page, "now").click();
+    const tiles = page.locator("#tiles");
+    await expect(tiles.locator(".none")).toHaveText("No games today");
+    expect(reads.size).toBe(13);
+    if (some) await expect(tiles.locator(".gwhich span")).toHaveText("Games in 13 of " + all + " leagues");
+    else await expect(tiles.locator(".gwhich")).toHaveCount(0);
+    // Setup's last screen counts them the same way.
+    await reset(request, { setup: false, mode: 5, favs: NONE, next: [] });
+    await page.goto("about:blank");
+    await page.goto("/");
+    await page.getByRole("button", { name: /^Make it yours/ }).click();
+    const title = page.locator("#wizTitle");
+    for (const at of ["Where is this scoreboard?", "What you watch", "Where's home?", "Brightness", "Between games", "Big moments"]) {
+      await expect(title).toHaveText(at);
+      await page.locator("#wizSkip").click();
+    }
+    await expect(page.locator("#wizSays")).toContainText("Showing live games from " + (some ? "13 of " + all + " leagues." : "every league."));
   });
 }

@@ -35,9 +35,10 @@ inline const char *leaders_stage_name(LeadersStage s) {
 
 // The stage the board's game is at, NONE between them. Soccer never: the
 // summary's leaders there are shots and passes, and the goal scorers are
-// already on the ticker. Nor volleyball: ESPN's summary has no players' stats.
+// already on the ticker. Nor volleyball or lacrosse: ESPN's summary has no
+// players' stats.
 inline LeadersStage leaders_stage(const GameSnapshot &g) {
-  if (!g.valid || g.sport == Sport::SOCCER || g.sport == Sport::VOLLEYBALL)
+  if (!g.valid || g.sport == Sport::SOCCER || g.sport == Sport::VOLLEYBALL || is_lacrosse(g.sport))
     return LeadersStage::NONE;
   if (g.state == GameState::POST)
     return g.completed ? LeadersStage::FINAL : LeadersStage::NONE;
@@ -54,8 +55,10 @@ inline LeadersStage leaders_stage(const GameSnapshot &g) {
                  ? LeadersStage::HALF
                  : LeadersStage::NONE;
     case Sport::BASEBALL:
-      return g.period == 5 && (g.mlb.half == Half::MID || g.mlb.half == Half::END) ? LeadersStage::HALF
-                                                                                    : LeadersStage::NONE;
+      // Halfway: after the 5th, softball's 4th
+      return g.period == (g.mlb.innings + 1) / 2 && (g.mlb.half == Half::MID || g.mlb.half == Half::END)
+                 ? LeadersStage::HALF
+                 : LeadersStage::NONE;
     default:
       return LeadersStage::NONE;
   }

@@ -37,9 +37,7 @@ You can always get past the schedule. During its hours, any of these turns night
 
 The device page then says **Night mode off until 11:00 PM**, the next start time. To go back to the schedule before then, press **Back to night mode** there, or **NIGHT** on the remote. The next night the schedule runs as usual. On the night the clocks go back, night mode stays off until the end time, through the repeated hour too. An automation in Home Assistant that turns the panel's light on during the night counts too: the panel comes on and stays on until the next night. Turn it off again and it stays off, in the morning too.
 
-:::note[Coming in the next app update]
-The Android app gets these too: **Turn on for tonight** under **Night mode until** on its Board, and **Panel on** in the app, turn night mode off for the rest of the night. The Board then says **Night mode off until 11:00 PM**, with **Back to night mode**. See [The Game Day app](/get-started/the-app/#board).
-:::
+The Game Day app has these too: **Turn on for tonight** and **Panel on**, on **Home** (the **Board** on iPhone), turn night mode off for the rest of the night. **Turn on for tonight** is under **Night mode until**, or on Android under **Panel on** while the screen is off for the night. The app then says **Night mode off until 11:00 PM**, with **Back to night mode**. See [The Game Day app](/get-started/the-app/#home).
 
 The schedule runs on the panel's own clock, set from the internet, in the timezone under Setup. Until the panel has the time after it starts, it stays at its normal brightness, or off if it was off for the night before a restart ([Turning the panel off and on](#turning-the-panel-off-and-on)).
 
@@ -47,7 +45,7 @@ A running [effect](/using/effects/) dims with the night brightness like the boar
 
 ## Turning the panel off and on
 
-**Panel on** turns the panel's lights off and on. While it's off, the panel rests: it draws nothing, turns no cards and sends Home Assistant nothing about games, but it still takes the [Smart board](/using/smart-board/) rows Home Assistant sends. With **Game-day wake** on, it watches for your next game so it can turn on before it; with it off, it reads nothing from ESPN until you turn it back on. Either way, a game it was showing when you turned it off gets its score checked once a minute while that game is live. Back on, the board is on the same game, with the score current, and no celebration plays for a score that came while it was off. Off for an hour or more with no game on, it starts over instead and says **Loading scores** and your team, or the live games it follows, for the second or two it takes to catch up. In Live games, a restart during a game also comes back to that game while it's still on.
+**Panel on** turns the panel's lights off and on. While it's off, the panel rests: it draws nothing, turns no cards and sends Home Assistant nothing about games, but it still takes the [Smart board](/using/smart-board/) rows Home Assistant sends. With **Game-day wake** on, it watches for your next game, and for a race, a golf round or a bout you follow, so it can turn on for it; with it off, it reads nothing from ESPN until you turn it back on. Either way, a game it was showing when you turned it off gets its score checked once a minute while that game is live. Back on, the board is on the same game, with the score current, and no celebration plays for a score that came while it was off. Off for an hour or more with no game on, it starts over instead and says **Loading scores** and your team, or the live games it follows, for the second or two it takes to catch up. In Live games, a restart during a game also comes back to that game while it's still on.
 
 You can also turn it off and on with:
 
@@ -71,6 +69,14 @@ The panel can turn itself on before your games and decide what it does once they
 
 **Game-day wake** turns a panel you switched off back on before a game of your team or one of your favorites starts. Pick how long before under **Turns on**: 5 minutes to 2 hours, 15 minutes to start. It wakes the panel once per game, so if you turn it off again before the start, it stays off for that game. In Live games it wakes for your first favorite's games, and with **Favorites take over** on, for any favorite's. If you turn the panel off in Live games while another team's game is on, it looks up your first favorite's next game once that one is over. During the night schedule's hours it still turns the panel on, but the night setting holds until the game is live: dimmed, or off with **Screen at night** off.
 
+It also turns the panel on for a race, a golf round or a bout you follow, with or without a favorite team picked, while **Showing** is on the Scoreboard:
+
+- **[F1](/using/f1/)**, for the driver you follow: the **Turns on** time before a race, a sprint or qualifying. Practice doesn't count.
+- **[UFC](/using/ufc/)**, for a fighter you follow: when the bout before theirs is over. ESPN gives no time for each bout, only for the card, so the **Turns on** time counts only for the first bout of the night.
+- **[Golf](/using/golf/#the-golf-page)**, for a golfer you follow: once they've finished their first hole, usually within five minutes. The leaderboard doesn't say when they tee off.
+
+In Live games the sport's chip has to be on too, and a chip with nobody followed doesn't turn the panel on. Like a game, each one turns the panel on once: turn it off again and it stays off until the next session or bout, even one that follows right after. For golf it stays off while any golfer you follow is still out. While the night schedule has the screen off, the panel stays dark for all three, and comes on in the morning if one is still on. On a dimmed night it comes on dimmed.
+
 **After the game** picks what the panel does once the final has been up a while (30 minutes, 10 for baseball, so the second game of a doubleheader isn't missed):
 
 - **Stay on the scoreboard**: the final, then your next game's card, as before.
@@ -81,6 +87,13 @@ The panel can turn itself on before your games and decide what it does once they
 - **Show flights**: the planes near your town until the **Turns on** time before your next game, then the scoreboard. It only takes over while **Showing** is on the Scoreboard. See [Flights](/using/flights/).
 - **Show the weather**: the Weather page, with the weather now, the next few hours and the chance of rain for your town, until the **Turns on** time before your next game, then the scoreboard. It only takes over while **Showing** is on the Scoreboard. See [The Weather page](/using/weather/#the-weather-page).
 
+A race, a golf round or a bout the Scoreboard puts up by itself ([F1](/using/f1/), [Golf](/using/golf/#the-golf-page) or [UFC](/using/ufc/)) isn't cut off by any of these, in Favorite teams and Live games alike. It stays up until it's over, and then:
+
+- **Turn off** turns the panel off about five minutes later, if your game's final has been up its time too. With no game of your team that day, it turns the panel off only if **Game-day wake** turned it on for the race, the round or the bout; one that was on already stays on. A panel **Game-day wake** turned on in Live games, with a team picked, also waits until no other live game is on. Pick another page in the middle of it and the panel no longer waits: once the final has had its time, it goes off about five minutes after you pick.
+- The clock, the Smart board, the effect, Flights or the Weather page goes up, if you have a favorite team picked. With none, the panel stays on the Scoreboard.
+
+One that starts while that page is up gets the screen, and the page comes back after it. One that starts after **Turn off** has turned the panel off turns it back on with **Game-day wake** on, and the panel goes off again as above. With **Game-day wake** off it stays dark: turn the panel on yourself to see it. For F1, over is when the session ends, a while after the flag, and not when its result leaves the Scoreboard.
+
 A [remote](/using/remote/#the-numbered-buttons) button set to a team, a playlist, a sport or Live games, or to the **Scoreboard** page, ends the clock, the Smart board, the effect, Flights or Weather between games: the panel shows what you pressed and stays there, and that page comes back after your next game's final.
 
 Anything that turns the panel on still does: **Panel on**, the remote, picking a team, or Home Assistant. With **Game-day wake** on, a panel that **Turn off** put to sleep also comes back on by itself when a game of yours goes live without a start time to wake for, like one ESPN lists as TBD.
@@ -89,18 +102,23 @@ The app and the settings backup have the same settings.
 
 ## Showing: the scoreboard or the clock
 
-**Showing** picks the page the panel shows: the **Scoreboard**, a **Clock** page, [Effects](/using/effects/), the [Smart board](/using/smart-board/), [Flights](/using/flights/) or [Weather](/using/weather/#the-weather-page). F1, Golf and UFC are sports you follow, which the Scoreboard puts up itself (see [F1](/using/f1/)). The scoreboard is the page that follows your games; the clock page is a plain clock for when you want one (see [The Clock page](#the-clock-page)). Home Assistant has the same choice as **Select Page**. The page you pick stays up through restarts and power cuts, until somebody picks another. Effects is the one exception: after a crash or a freeze the panel starts on the Scoreboard, in case the effect caused it. On any page but the Scoreboard, the panel stops reading scores from ESPN and sends Home Assistant nothing about games, since nothing on the screen needs them. It only checks the score of the game it was showing, once a minute while that game is live. Weather also checks your games now and then for its bottom line, and every minute while one is live, and still sends Home Assistant nothing about them. Back on the Scoreboard the same game is up, with the score current: the page you left stays on the panel for a moment, usually under a second, while the panel reads the score, so the score from when you left never shows. If that read takes longer than a few seconds, on weak Wi-Fi or while ESPN is slow, the board comes up as it was and updates when the read lands. After an hour or more on another page with no game on, it starts over instead and says **Loading scores** and your team, or the live games it follows, until the scores are in, usually a second or two. Turned off, or dark at night, the panel rests the same way on any page (see **Panel on** and night mode above).
+**Showing** picks the page the panel shows: the **Scoreboard**, a **Clock** page, [Effects](/using/effects/), the [Smart board](/using/smart-board/), [Flights](/using/flights/) or [Weather](/using/weather/#the-weather-page). F1, Golf and UFC are sports you follow, which the Scoreboard puts up itself (see [F1](/using/f1/)). The scoreboard is the page that follows your games; the clock page is a clock for when you want one (see [The Clock page](#the-clock-page)). Home Assistant has the same choice as **Select Page**. The page you pick stays up through restarts and power cuts, until somebody picks another. Effects is the one exception: after a crash or a freeze the panel starts on the Scoreboard, in case the effect caused it. On any page but the Scoreboard, the panel stops reading scores from ESPN and sends Home Assistant nothing about games, since nothing on the screen needs them. It only checks the score of the game it was showing, once a minute while that game is live. Weather also checks your games now and then for its bottom line, and every minute while one is live, and still sends Home Assistant nothing about them. Back on the Scoreboard the same game is up, with the score current: the page you left stays on the panel for a moment, usually under a second, while the panel reads the score, so the score from when you left never shows. If that read takes longer than a few seconds, on weak Wi-Fi or while ESPN is slow, the board comes up as it was and updates when the read lands. After an hour or more on another page with no game on, it starts over instead and says **Loading scores** and your team, or the live games it follows, until the scores are in, usually a second or two. Turned off, or dark at night, the panel rests the same way on any page (see **Panel on** and night mode above).
 
 ### The Clock page
 
-The Clock page shows the time and the date in the panel's timezone, the one under **Time** in Setup on the [device page](/using/device-page/#the-folded-sections). How it looks depends on the size of the screen:
+The Clock page shows the time, and in most looks the date, in the panel's timezone, the one under **Time** in Setup on the [device page](/using/device-page/#the-folded-sections). Pick how it looks under **Look** on the device page, right under **Showing** while the Clock is up:
 
-- **64x64 and 128x64:** two lines in the middle, the time with AM or PM, like **07:05 PM**, and the date under it, like **Fri, Dec 05**.
-- **128x128:** the day on top, like **Friday**, then the time in big digits with a small AM or PM beside it, then the date, like **December 5**.
-- **256x64:** the time in big digits across most of the screen, like **7:05**, with a column to its right holding AM or PM, the day and the date, like **Dec 5**.
-- **192x64:** the same as 256x64 with a narrower column of three short lines: AM or PM, the day (**Fri**) and the day of the month (**5**).
+- **Digital:** the time in big white digits, like **7:05**, and one small line under it with the date and AM or PM, like **FRI DEC 5 PM**. Nothing on it moves. A new panel starts on it. Turn off **Show date**, under the looks while Digital is picked, and the small line goes away and the numbers get as big as the screen allows. It starts on, and stays as you left it when you try another look.
+- **Nixie tubes:** orange digits glowing in glass tubes, like a clock from the 1960s. On the hour the tubes run through all ten digits. On 128x64 and 192x64 there's room for AM or PM but not the date.
+- **Wall clock:** a cream dial with a red second hand, and a calendar page beside it where there's room. A 64x64 panel has the day of the month in a small window on the dial. 64x64 and 128x64 don't show AM or PM.
+- **Night dial:** a black dial with green glowing hands and marks, for a dark room. Wider screens have the time in figures and the date beside it, and 128x128 has the date in the corners. A 64x64 panel shows only the dial.
+- **Flip cards:** white digits on split cards that flip over as the time changes.
+- **Old scoreboard:** digits made of light bulbs on a green board. A bulb lights along the bottom each second, or round the edge on 128x128.
+- **Ballpark sky:** the time in the sky over a ballpark. The sun and moon cross it, and it turns to sunset and night with the time of day, by your town's sunrise and sunset when you've set a [town for the weather](/using/weather/#set-your-town), or 6:30 AM and 6:30 PM when you haven't. The panel reads those times with the town's forecast, even with the Weather card off.
 
-The time changes on the minute. Every time on the panel, on this page and everywhere else, is 12-hour. There's no 24-hour setting, whichever timezone you pick.
+Every look is laid out for each panel size. On 192x64 and 256x64, Digital, Wall clock and Night dial have some black at the sides. On 192x64 and 256x64, Nixie tubes and Flip cards show the seconds too. The looks follow **Brightness** and the night schedule like any other page. Your pick stays through restarts and is in the settings backup.
+
+Every time on the panel, on this page and everywhere else, is 12-hour. There's no 24-hour setting, whichever timezone you pick.
 
 ### The off-season clock
 

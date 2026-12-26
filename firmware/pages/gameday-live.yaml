@@ -348,7 +348,7 @@ script:
             const bool strip = !lv_obj_is_hidden(id(tt_viz_canvas));
             for (int i = 0; i < 3; i++) {
               // Timeout pips are football's.
-              if (id(gd_sport) == 0) {
+              if (id(gd_sport) == 0 && id(gameday_ctl).timeouts_known()) {
                 lv_obj_set_hidden(abars[i], false);
                 lv_obj_set_hidden(hbars[i], false);
               } else {
@@ -775,7 +775,7 @@ script:
             lv_obj_t *pips[6] = {id(tt_away_to1), id(tt_away_to2), id(tt_away_to3),
                                  id(tt_home_to1), id(tt_home_to2), id(tt_home_to3)};
             for (int i = 0; i < 6; i++) {
-              if (sport == 0)
+              if (sport == 0 && id(gameday_ctl).timeouts_known())
                 lv_obj_set_hidden(pips[i], false);
               else
                 lv_obj_set_hidden(pips[i], true);
@@ -898,7 +898,7 @@ script:
               for (int i = 0; i < 6; i++) {
                 lv_obj_set_pos(pips[i], (i < 3 ? 18 : W - 18) - 9 + (i % 3) * 7, 46);
                 lv_obj_set_height(pips[i], 1);
-                lv_obj_set_hidden(pips[i], false);
+                lv_obj_set_hidden(pips[i], !id(gameday_ctl).timeouts_known());
               }
               // "3rd & 4" in the clear part of the strip, between an end
               // zone and the nearest marker, never across one.
@@ -911,12 +911,14 @@ script:
           }
           if (!drawn)
             lv_obj_set_hidden(cv, true);
+          if (!wide)
+            id(gameday_ctl).lacrosse_grid(cv);
           if (!drawn && wide) {
             // The row between the logos' columns, where football's timeout
-            // pips and soccer's red cards sit; basketball, hockey and
-            // volleyball have nothing under the logos, so their text gets the
-            // full width.
-            const bool full = sport == 2 || sport == 3 || sport == 5;
+            // pips and soccer's red cards sit; basketball, hockey,
+            // volleyball and lacrosse have nothing under the logos, so their
+            // text gets the full width.
+            const bool full = sport == 2 || sport == 3 || sport == 5 || ::espn::is_lacrosse((::espn::Sport) sport);
             lv_obj_set_style_text_align(id(tt_down_lbl), LV_TEXT_ALIGN_CENTER, 0);
             lv_obj_set_pos(id(tt_down_lbl), full ? 0 : 32, 48);
             lv_obj_set_width(id(tt_down_lbl), full ? W : W - 64);
@@ -1030,7 +1032,8 @@ script:
           const lv_font_t *f = ls.font == 12 ? id(spleen_12)->get_lv_font() : id(spleen_8)->get_lv_font();
           const int cw = ls.font == 12 ? 6 : 5;
           lv_obj_t *team = id(tt_line_team_lbl), *opp = id(tt_line_opp_lbl), *body = id(tt_line_body_lbl);
-          lv_obj_set_size(id(tt_line), W, 55);
+          // The bar in lacrosse's quarter row under it reaches one row further down.
+          lv_obj_set_size(id(tt_line), W, ::espn::is_lacrosse((::espn::Sport) sport) ? 56 : 55);
           for (lv_obj_t *l : {id(tt_line_head_lbl), team, opp, body})
             lv_obj_set_style_text_font(l, f, 0);
           lv_obj_set_style_text_color(team, bright((uint32_t) team_color), 0);
@@ -1687,7 +1690,9 @@ script:
           // One big game takes the whole screen (panel_shape.h).
           if (id(gameday_ctl).big_game() || !gameday::second_area(&x, &y, &w))
             return;
-          static ::espn::OtherView was;  // what the labels show
+          // What the labels show. In PSRAM, taken on the first pass that gets
+          // here, so a screen with no second area never takes it.
+          static auto &was = gameday::psram_object<::espn::OtherView>();
           static bool placed = false;
           lv_obj_t *const away[::espn::kOtherRows] = {id(tt_more_a1), id(tt_more_a2), id(tt_more_a3),
                                                       id(tt_more_a4), id(tt_more_a5), id(tt_more_a6)};

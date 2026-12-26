@@ -32,7 +32,7 @@ Use your panel's own name or address. Leaving `text` empty takes the banner down
 
 ## A message card
 
-On the same tab, under **Message card**, type your message and press **Save**. Each line is its own entry, so a list of specials can go one per line. The card holds 200 characters, counted the same way as a banner, and **Save** asks you to shorten a longer one so its end is never cut off. Emoji, and anything that isn't text, like a stray byte from a file saved in an old encoding, are left out.
+On the **Display** tab, under **Between games**, find **Message card**. Type your message and press **Save**. Each line is its own entry, so a list of specials can go one per line. The card holds 200 characters, counted the same way as a banner, and **Save** asks you to shorten a longer one so its end is never cut off. Emoji, and anything that isn't text, like a stray byte from a file saved in an old encoding, are left out.
 
 **Show it** sets how often the card takes the board between games:
 
@@ -44,6 +44,8 @@ On the same tab, under **Message card**, type your message and press **Save**. E
 Each turn shows up to four entries. With more than that, the next turn picks up where the last one stopped, and after the last entry it starts again at the top.
 
 The card never covers a live game or a score celebration.
+
+It also waits while a [golf round](/using/golf/#the-golf-page), a [race](/using/f1/), a [bout](/using/ufc/) or [two or four games](/using/games-on-screen/) have the screen, and while **After the game** has Flights, Weather or the Smart board up. Your list keeps its place: the next turn picks up where the last one stopped.
 
 The card makes way for the panel's own trouble line. When three reads from ESPN in a row fail, when the Wi-Fi wants a sign-in, or when the panel has no internet, the board says so in place of your message, on **Whenever no game is on** too. Your message comes back by itself once the trouble clears: right away on **Whenever no game is on**, at its next turn otherwise. See [Panel messages](/help/panel-messages/) for what each line means.
 
@@ -57,8 +59,10 @@ For a long list, like every member of a club, put a plain text file somewhere th
 
 The address starts with `http://` or `https://`, and has no spaces, accented letters or curly quotes (the device page says so when it does; copying it from the browser's address bar gives a form the panel takes). A file on a computer at home works over `http://`, and so does a file on the web, like a "raw" link to a GitHub Gist or a shared text file. An `https://` address needs a certificate from a public authority, as web hosts have; a home server with its own certificate can't be read, and the device page says "The panel couldn't reach that address".
 
+Use the link to the file itself, not a page that shows it. Share links often open a web page with the file inside: on GitHub, press **Raw** and copy that address. An address that opens nothing but your lines of text in a browser is the right one. When the address opens a web page instead, none of that page goes on the panel, and the device page says "That address opens a web page, not a text file."
+
 The panel never holds the whole list. It reads 100 entries at a time and fetches the next 100 when it gets to them, so the list can be as long as you like, up to about 128 KB of text (several thousand names). It reads the file again from the top every so often, so a name you add shows up the same day.
 
-The address can be up to 160 characters, and it saves together with a message that fills its box. When there is an address, the card shows the list, not the text box. Under the address, the device page says how the last read went: how many entries the list has, or that the address couldn't be reached and the panel will try again in a few minutes.
+The address can be up to 160 characters, and it saves together with a message that fills its box. When there is an address, the card shows the list, not the text box. Under the address, the device page says how the last read went: how many entries the list has, or that the address couldn't be reached or opened a web page and the panel will try again in a few minutes. Until a read works, the card keeps showing the entries it has, so a guest Wi-Fi's sign-in page or a website's error page doesn't replace your list.
 
 The panel reads the file from your network like any other device, with no password. Don't point it at anything private.
