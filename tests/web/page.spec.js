@@ -9893,6 +9893,96 @@ test("the list: it waits under a game you're keeping score of, and says what hap
     "When one of your teams plays, the game takes the panel near its start, and your list goes on after the final.");
 });
 
+test("the list: it asks for the town while it plays, with the Weather in it and no town, or one the panel guessed", async ({ page, request }) => {
+  await reset(request, { rot: true, rots: "Mine=clock|60,weather|60", town: "" });
+  await page.goto("/");
+  await expect(page.locator("#ptAsk")).toBeVisible();
+  await page.locator("#ptTown").fill("75019");
+  await page.getByRole("button", { name: "Save town" }).click();
+  await expectSet(request, { town: "75019" });
+  await expect(page.locator("#pageTown")).toBeHidden();
+  await reset(request, { rot: true, rots: "Mine=clock|60,flights|60", town: "Dallas", townguess: true });
+  await page.reload();
+  await expect(page.locator("#ptGuess")).toBeVisible();
+  // Nothing in the list needs one
+  await reset(request, { rot: true, rots: "Mine=clock|60,effects|60", town: "" });
+  await page.reload();
+  await rotDeck(page, "Clock", /hen Effects$/);
+  await expect(page.locator("#pageTown")).toBeHidden();
+});
+
+test("the list: a library that didn't answer isn't a deleted picture", async ({ page, request }) => {
+  const state = { rot: true, rots: "Mine=weather|60,lib:7|20,clock|30" };
+  const library = { present: true, items: [{ id: 7, n: "Buddy", k: "gif", w: 128, h: 64, f: 4, b: 900 }] };
+  await request.post("/_reset", { data: { state, library } });
+  let fail = true;
+  await page.route(/\/gameday\/library\?_=/, (r) => (fail ? r.fulfill({ status: 503, body: "busy" }) : r.fallback()));
+  await page.goto("/");
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* A picture/20 Clock/30");
+  await rotDeck(page, "Weather", /hen A picture$/);
+  await expect(page.getByRole("button", { name: "Keep A picture up" })).toBeEnabled();
+  fail = false;
+  await page.reload();
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Buddy/20 Clock/30");
+});
+
+test("the list: the old tiles stay away until the panel's settings are read", async ({ page, request }) => {
+  await reset(request, { rot: true, rots: "Mine=weather|60,clock|30" });
+  let go;
+  const held = new Promise((r) => { go = r; });
+  await page.route(/\/gameday\/state/, async (r) => { await held; await r.fallback(); });
+  await page.goto("/");
+  // The panel's controls are in, from its own stream
+  await expect(page.locator("#quickCtls").getByRole("switch")).toHaveCount(1);
+  await expect(page.locator("#showCtls button")).not.toHaveCount(0);
+  await expect(page.locator("#showCtls")).toBeHidden();
+  go();
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Clock/30");
+  await expect(page.locator("#showCtls")).toBeHidden();
+});
+
+test("the list: with the screen dark it says it waits, and Keep score over one screen says whose the panel is", async ({ page, request }) => {
+  await reset(request, { rot: true, rots: "Mine=weather|60,clock|30", night_now: "off" });
+  await page.goto("/");
+  await rotDeck(page, "Weather", "Goes on when the screen is back on");
+  await reset(request, {});
+  await request.post("/gameday/keep", { form: { do: "start", game: "hoops" } });
+  await page.reload();
+  await rotDeck(page, "Scoreboard", "The game you're keeping score of has the panel");
+});
+
+test("the list: an add the panel didn't take is out of the sheet again", async ({ page, request }) => {
+  await reset(request, { rot: true, rots: "Mine=weather|60,effects|30" });
+  await page.goto("/");
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Effects/30");
+  await page.route(/\/gameday\/set/, (r) => r.abort());
+  await page.getByRole("button", { name: "+ Add" }).click();
+  const clock = page.getByRole("dialog").getByRole("button", { name: "Add Clock" });
+  await clock.click();
+  await expect.poll(() => rotRows(page)).toBe("Weather/60* Effects/30");
+  await expect(clock).toHaveAttribute("aria-label", "Add Clock");
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Add Weather, in your list" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "+ Add" })).toBeFocused();
+});
+
+test("the list: an arrow keeps the focus on the row it moved, also with the same screen twice", async ({ page, request }) => {
+  await reset(request, { rot: true, rots: "Mine=clock|60,weather|60,clock|30,effects|30" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Move up Clock, 3 of 4" }).focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => rotRows(page)).toBe("Clock/60* Clock/30 Weather/60 Effects/30");
+  await expect(page.getByRole("button", { name: "Move up Clock, 2 of 4" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => rotRows(page)).toBe("Clock/30 Clock/60* Weather/60 Effects/30");
+  // At the top there is no further up
+  await expect(page.getByRole("button", { name: "Move down Clock, 1 of 4" })).toBeFocused();
+  await page.getByRole("button", { name: "Take out Effects" }).focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => rotRows(page)).toBe("Clock/30 Clock/60* Weather/60");
+  await expect(page.getByRole("button", { name: "Take out Weather" })).toBeFocused();
+});
+
 // Keep score posts to its own route, which answers with the game.
 const keeps = async (request) =>
   (await (await request.get("/_log")).json()).filter((p) => p.path === "/gameday/keep").map((p) => p.q);

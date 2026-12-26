@@ -499,6 +499,7 @@ find: [
 ["Show the weather", "forecast put on screen", "board #showCard"],
 ["Show the clock", "time put on screen", "board #showCard"],
 ["Show flights, effects or the Smart board", "planes screen put on", "board #showCard"],
+["Your list of screens and pictures", "rotation rotate slideshow cycle order turns add how long each", "board #rotDeck"],
 ["Keep score", "cornhole darts pool ping pong scorekeeper own game", "board #keepOpen"],
 ["Favorite teams or Live games", "mode scoreboard follows", "board #followCard"],
 ["Reset Wi-Fi", "forget network", "device/reset #resetActions"],
@@ -719,7 +720,7 @@ document.body.innerHTML = `
 <div id="rotRows" role="list" aria-label="Your list"></div>
 <button class="rotadd" id="rotAdd">+ Add</button>
 </div>
-<div id="showCtls"></div>
+<div id="showCtls" hidden></div>
 <div class="pgask" id="takeBack" hidden><div><b>Your game has the panel</b><small></small></div>
 <div class="pgbtns"><button class="btn" id="takeBackNow"></button></div></div>
 <div id="pageTown" hidden>
@@ -3318,8 +3319,10 @@ $("#takeBack small").textContent = back + " comes back after the final.";
 $("#takeBackNow").textContent = "Back to " + back + " now";
 $("#takeBackNow").onclick = () => post(byName["Select Page"] || "select/Select Page", "set", { option: back });
 }
+const turns = $(".showcard").classList.contains("turns");
 const box = $("#pageTown");
-box.hidden = S.town === undefined || !(wx || fl);  // firmware from before the town
+const uses = turns ? rotSaved().some((r) => r.k === "weather" || (r.k === "flights" && !!S.fl)) : wx || fl;
+box.hidden = S.town === undefined || !uses;  // firmware from before the town
 if (box.hidden) return;
 const w = S.wx || {};
 const guess = !!S.townguess && S.town !== townSaidYes;
@@ -3329,7 +3332,8 @@ const ask = townEdit || !S.town || notFound;
 $("#ptAsk").hidden = !ask;
 $("#ptGuess").hidden = ask || !guess;
 $("#ptPlace").hidden = ask || guess;
-$("#ptGo").textContent = fl ? "Show planes" : "Show weather";
+if (turns && !ask && !guess) return void (box.hidden = true);
+$("#ptGo").textContent = turns ? "Save town" : fl ? "Show planes" : "Show weather";
 if (ask) {
 $("#ptAsk b").textContent = S.town && !notFound ? "Your town" : "Where's the panel?";
 $("#ptAsk small").textContent = notFound
@@ -3408,22 +3412,26 @@ return ((S && S.pics) || []).map((p) => ({ k: "pic:" + p.id, n: "Picture " + p.s
 };
 const rotTime = (s) => (s < 60 ? s + " sec" : s < 3600 ? Math.floor(s / 60) + " min" + (s % 60 ? " " + (s % 60) + " sec" : "") : Math.floor(s / 3600) + " h" + (s % 3600 ? " " + rotTime(s % 3600) : ""));
 const rotPic = (k) => rotPics().find((p) => p.k === k);
-const rotName = (k) => ROT_WORDS[k] || (rotPic(k) || { n: "A picture that was deleted" }).n;
+const rotUnread = (k) => k.startsWith("lib:") && !libKnown;
+const rotGone = (k) => !ROT_WORDS[k] && !rotPic(k) && !rotUnread(k);
+const rotName = (k) => ROT_WORDS[k] || (rotPic(k) || { n: rotUnread(k) ? "A picture" : "A picture that was deleted" }).n;
 const rotPicUp = () => {
 const up = rotOn() && S.rotrow ? rotRows()[S.rotrow - 1] : null;
 if (!up || ROT_WORDS[up.k]) return "";
 return (rotPic(up.k) || { n: "a picture" }).n;
 };
+const rotHasPic = () => rotOn() && rotRows().some((r) => !ROT_WORDS[r.k]);
 const rotMax = () => (S && S.rotrows) || 16;
 const rotPut = (rows, also) => setGD(Object.assign({ rots: rotText(rows) }, also));
 let rotSig = "";
+let rotGoes = null;  // the place a pressed arrow moves its row to
 let rotTimer = null;
 let rotSeen = 0;   // the row up at the last read, 0 before the first
 let rotEnd = 0;    // when its time is over, 0 when this page didn't see it go up
 const rotAdd = (k) => {
 const rows = rotRows();
 if (rows.length >= rotMax()) return toast("Your list is full. Take one out first.");
-rotPut(rows.concat([{ k, s: ROT_WORDS[k] ? 60 : 20 }]), rotSaved().length > 1 ? {} : { rot: 1 });
+return rotPut(rows.concat([{ k, s: ROT_WORDS[k] ? 60 : 20 }]), rotSaved().length > 1 ? {} : { rot: 1 });
 };
 const rotKeep = async (i, k) => {
 if (rotRows().length < 2 && !(rotOn() && S.rotgame && !S.rotrow)) return rotSaved().length && !rotOn() ? setGD({ rot: 1 }, { rotrow: 1 }) : undefined;
@@ -3443,13 +3451,14 @@ return up && setGD({ rothold: S.rotrow + ":" + up.k });
 $("#rotAdd").onclick = () => {
 const [, close, q] = libLayer("Add to your list", `<div class="lhead"><h3>Add to your list</h3><button class="btn primary" data-x>Done</button></div>
 <div data-pics><div class="sub">Your pictures</div><div class="libgrid" data-pgrid></div></div>
-<div class="sub">Screens</div><div class="libgrid" data-sgrid></div>`);
+<div class="sub">Screens</div><div class="libgrid" data-sgrid></div>`, () => $("#rotAdd").focus());
 q("pgrid").style.setProperty("--ar", $("#libGrid").style.getPropertyValue("--ar"));
 const marks = [];
-const mark = () => marks.forEach(([k, t, m]) => {
+const mark = () => marks.forEach(([k, t, m, name]) => {
 const n = rotRows().filter((r) => r.k === k).length;
 t.classList.toggle("on", n > 0);
 m.textContent = n > 1 ? n + "× ✓" : n ? "✓" : "+";
+t.setAttribute("aria-label", "Add " + name + (n > 1 ? ", in your list " + n + " times" : n ? ", in your list" : ""));
 });
 const tile = (grid, k, name, src) => {
 const t = el("button", "libtile rotpick");
@@ -3463,36 +3472,48 @@ const line = el("span", "rotline");
 const m = el("i");
 line.append(el("span", "libname", name), m);
 t.append(pic, line);
-t.setAttribute("aria-label", "Add " + name);
-t.onclick = () => { rotAdd(k); mark(); };
+t.onclick = async () => {
+const sent = rotAdd(k);
+mark();
+await sent;
+mark();  // one the panel didn't take is out again
+};
 grid.appendChild(t);
-marks.push([k, t, m]);
+marks.push([k, t, m, name]);
 };
 const pics = rotPics();
 q("pics").hidden = !pics.length;
 pics.forEach((p) => tile(q("pgrid"), p.k, p.n, p.src));
 Object.keys(ROT_WORDS).forEach((k) => tile(q("sgrid"), k, ROT_WORDS[k], pagePic(ROT_WORDS[k])));
 mark();
-q("x").onclick = () => { close(); $("#rotAdd").focus(); };
+q("x").onclick = close;
 q("x").focus();
 };
+const rotDark = () => $("#board").classList.contains("asleep") || mirror.dark || S.night_now === "off";
+let rotWasDark = false;
 const rotNext = () => {
 const rows = rotRows();
+if (S.keep && S.keep.on) return rotOn() && rows.length > 1 ? "Waits until the game you're keeping score of is over" : "The game you're keeping score of has the panel";
 if (rotAlone(rows) && !S.rothold && !(S.rotgame && !S.rotrow)) return "The only one in your list, so it stays up";
 if (!rotOn()) return "Your list isn't playing. Press play to start it.";
-if (S.keep && S.keep.on) return "Waits until the game you're keeping score of is over";
 if (S.rotgame && !S.rotrow) return "Your list goes on after the final";
 if (!S.rotrow) return "Your list starts in a moment";
 if (S.rothold) return "Stays up until you press play";
+if (rotDark()) return "Goes on when the screen is back on";
 let n = S.rotrow % rows.length;
-while (n !== S.rotrow - 1 && !ROT_WORDS[rows[n].k] && !rotPic(rows[n].k)) n = (n + 1) % rows.length;
+while (n !== S.rotrow - 1 && rotGone(rows[n].k)) n = (n + 1) % rows.length;
 const left = rotEnd ? Math.ceil((rotEnd - Date.now()) / 1000) : 0;
 if (S.rotgame) return "Your game comes back after this";
 return (left > 0 ? rotTime(left) + " left, then " : "Then ") + rotName(rows[n].k);
 };
-setInterval(() => { if (S && !document.hidden && !$("#rotDeck").hidden) $("#rotNext").textContent = rotNext(); }, 1000);
+setInterval(() => {
+if (!settingsRead() || document.hidden || $("#rotDeck").hidden) return;
+if (rotDark() !== rotWasDark) return renderRotation();
+$("#rotNext").textContent = rotNext();
+}, 1000);
 const renderRotation = () => {
-const has = !!S && S.rots !== undefined;  // firmware from before the rotation
+if (!settingsRead()) return;
+const has = S.rots !== undefined;  // firmware from before the rotation
 $("#rotDeck").hidden = $("#rotBox").hidden = !has;
 $("#showCtls").hidden = has;
 if (!has) return $(".showcard").classList.remove("turns");
@@ -3501,8 +3522,13 @@ const rows = rotRows();
 const turns = on && rows.length > 1 && !S.rothold;
 $(".showcard").classList.toggle("turns", turns);
 const up = on ? S.rotrow : rotAlone(rows) ? 1 : 0;
+rotWasDark = rotDark();
 if (!turns || !up) {
 rotSeen = rotEnd = 0;
+clearTimeout(rotTimer);
+} else if (rotWasDark) {
+rotSeen = up;
+rotEnd = 0;
 clearTimeout(rotTimer);
 } else {
 const most = rows[up - 1] ? Date.now() + rows[up - 1].s * 1000 : 0;
@@ -3527,7 +3553,7 @@ play.title = go ? "Play the list" : "Keep this one up";
 }
 $("#rotAdd").disabled = rows.length >= rotMax();
 const pics = rotPics();
-const sig = JSON.stringify([rows, pics.map((p) => [p.k, p.n]), S.panels, S.rows]);
+const sig = JSON.stringify([rows, pics.map((p) => [p.k, p.n]), libKnown, S.panels, S.rows]);
 const host = $("#rotRows");
 const mark = () => host.querySelectorAll(".rotrow").forEach((r, i) => {
 const mine = i + 1 === up;
@@ -3543,7 +3569,9 @@ void bar.offsetWidth;
 bar.style.animation = run ? `rotbar ${rows[i].s}s linear ${(rotEnd - Date.now()) / 1000 - rows[i].s}s both` : "";
 });
 if (sig === rotSig || (document.activeElement && document.activeElement.tagName === "SELECT" && host.contains(document.activeElement))) return mark();
-const had = host.contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : "";
+const had = host.contains(document.activeElement) && document.activeElement.closest(".rotrow");
+const at = had ? [rotGoes !== null ? rotGoes : [...host.children].indexOf(had), [...had.querySelectorAll("button")].indexOf(document.activeElement)] : null;
+rotGoes = null;
 rotSig = sig;
 host.textContent = "";
 const drawn = rotText(rows);
@@ -3564,23 +3592,24 @@ toast("Your list just changed, so nothing was saved. Try again.");
 rows.forEach((r, i) => {
 const pic = pics.find((p) => p.k === r.k);
 const name = rotName(r.k);
-const gone = !pic && !ROT_WORDS[r.k];
+const gone = rotGone(r.k);
+const said = name + (rows.filter((x) => x.k === r.k).length > 1 ? ", " + (i + 1) + " of " + rows.length : "");
 const row = el("div", "rotrow");
 row.setAttribute("role", "listitem");
 const shot = el("button", "rotshot");
-shot.setAttribute("aria-label", "Keep " + name + " up");
+shot.setAttribute("aria-label", "Keep " + name + " up" + said.slice(name.length));
 shot.title = "Keep it up";
 shot.disabled = gone;
 const img = el("img");
 img.alt = "";
-if (pic) { img.loading = "lazy"; img.src = pic.src; } else if (!gone) img.src = pagePic(ROT_WORDS[r.k]);
+if (pic) { img.loading = "lazy"; img.src = pic.src; } else if (ROT_WORDS[r.k]) img.src = pagePic(ROT_WORDS[r.k]);
 shot.appendChild(img);
 shot.onclick = () => rotKeep(i, r.k);
 const what = el("div", "rotwhat");
 what.append(el("b", null, name));
 if (gone) what.append(el("small", null, "Passed over"));
 const time = el("select");
-time.setAttribute("aria-label", "How long " + name + " stays up");
+time.setAttribute("aria-label", "How long " + name + " stays up" + said.slice(name.length));
 ROT_SECS.concat(ROT_SECS.includes(r.s) ? [] : [r.s]).sort((a, b) => a - b).forEach((s) => {
 const o = el("option", null, rotTime(s));
 o.value = s;
@@ -3596,13 +3625,14 @@ const mv = el("span", "rotmove");
 const mk = (label, title, fn, off) => {
 const b = el("button", null, label);
 b.title = title;
-b.setAttribute("aria-label", title + " " + name);
+b.setAttribute("aria-label", title + " " + said);
 b.disabled = off;
 b.onclick = fn;
 mv.appendChild(b);
 };
 const swap = (j) => edit((all) => {
 [all[i], all[j]] = [all[j], all[i]];
+rotGoes = j;
 return all;
 }, (at) => (at === i ? j : at === j ? i : at));
 mk("▲", "Move up", () => swap(i - 1), i === 0);
@@ -3612,9 +3642,10 @@ row.append(shot, what, mv, el("u"));
 host.appendChild(row);
 });
 mark();
-if (had) {
-const again = [...host.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === had);
-if (again && !again.disabled) again.focus({ preventScroll: true });
+if (at) {
+const bs = [...host.children[Math.min(at[0], rows.length - 1)].querySelectorAll("button")];
+const again = [bs[at[1]], bs[at[1] === 1 ? 2 : 1], $("#rotAdd")].find((b) => b && !b.disabled);
+if (again) again.focus({ preventScroll: true });
 }
 };
 const flAgo = (s) => (s < 60 ? s + " s ago" : mins(s) + " min ago");
@@ -5430,7 +5461,7 @@ $("#afterHint").textContent = S.after === "off"
 : S.after === "flights" ? "Once the final has been up a while, the panel shows the planes near your town until your next game is close."
 : S.after === "weather" ? "Once the final has been up a while, the panel shows the weather for your town until your next game is close."
 : "The final score, then your next game.";
-if (rotOn() && S.after !== "off") $("#afterHint").textContent = "Your rotation is on, so it plays between games in place of this.";
+if (rotOn() && S.after !== "off") $("#afterHint").textContent = "Your list is playing, so it goes on between games in place of this.";
 };
 $("#wakeLead").onchange = () => {
 wakeSeen.lead = null;
@@ -5454,7 +5485,7 @@ if (read.entries !== undefined) return read.entries > 0;
 return read.status === undefined || read.status === 200;
 };
 const picAddedNote = () => {
-picNote(msgHolds()
+picNote(rotHasPic() ? "Added. Put it in your list on Home to show it." : msgHolds()
 ? "Added, but your message holds the board between games, so the picture won't come up. Under Message between games, change Show it from Whenever no game is on to a time, like Every 2 minutes, to give pictures a turn."
 : "Added. It's up next between games.");
 picAdded = true;
@@ -5599,6 +5630,7 @@ let L = null;          // the library as the panel last answered, null when it h
 let libPick = null;    // Select mode: the ids picked, null outside it
 let libGridKey = "";   // what the grid's tiles show, so the same list isn't built again
 const libOn = () => !!(L && L.present);
+let libKnown = false;   // the panel answered for it, with a library or that it has none
 const LIB_RULES = [
 { bit: 1, name: "Between games", hint: "Takes turns with your cards between games." },
 { bit: 4, name: "Game day morning", hint: "Takes turns from 6 AM to noon on a day one of your favorites plays, until kickoff." },
@@ -5630,6 +5662,7 @@ try {
 const r = await fetch("/gameday/library?_=" + Date.now(), { cache: "no-store" });
 const j = r.ok ? await r.json() : null;
 L = j && j.present ? j : null;
+libKnown = r.ok || r.status === 404;
 } catch (_) {
 if (tries > 0) { setTimeout(() => libLoad(tries - 1), 5000); return; }
 if (L) { if ($("#libNote").textContent !== LATE) libNote(LIB_STALE); libRender(); }
@@ -5844,7 +5877,9 @@ if (j.late) { note(LATE); libLoad(2); return false; }
 if (j.error) { note("Not added: " + j.error); return false; }
 note("");
 const card = ((S && S.cards) || []).find((c) => c.id === "picture");
-toast(S && msgHolds()
+toast(S && rotHasPic()
+? "Added " + name + ". Put it in your list on Home to show it."
+: S && msgHolds()
 ? "Added " + name + ", but the message card holds the board between games, so it won't come up yet."
 : card && !card.on
 ? "Added " + name + ". Turn on Show between games to give it a turn."

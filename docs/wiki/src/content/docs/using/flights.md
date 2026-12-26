@@ -29,7 +29,7 @@ The status line says what the panel is doing, like **8 planes nearby, from adsb.
 
 ### When your team plays
 
-With **Games take over** on (it's on to start), a game of your own teams, the team the panel is set to or one of your favorites, takes the panel from Flights when its start is near: the scoreboard comes up at the **Turns on** time before the start (15 minutes to start), and Flights comes back once the final has been up a while. Another team's game never takes it. While your game has the panel, Home says **Your game has the panel** and which page comes back, with a button to go back to it now. A page you pick once the game is near or on stays up for that game. Turn **Games take over** off to keep Flights up through your games: it's under **Before and after a game** on the Teams tab, and **When your team plays** under **Showing** on Home opens it.
+With **Games take over** on (it's on to start), a game of your own teams, the team the panel is set to or one of your favorites, takes the panel from Flights when its start is near: the scoreboard comes up at the **Turns on** time before the start (15 minutes to start), and Flights comes back once the final has been up a while. Another team's game never takes it. While your game has the panel, Home says **Your game has the panel** and which page comes back, with a button to go back to it now. With Flights in [your list](/using/rotation/), tap its picture there instead. A page you pick once the game is near or on stays up for that game. Turn **Games take over** off to keep Flights up through your games: it's under **Before and after a game** on the Teams tab, and **When your team plays** under **Showing** on Home opens it.
 
 ## What the panel shows
 
