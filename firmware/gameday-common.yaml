@@ -141,7 +141,10 @@ esp32:
       # update site still work because their servers also send a copy of the
       # new root signed by an old one that is in the list. If they stop, a
       # panel without the new roots loses them, and no update can add the
-      # roots. The path is in the build folder, where esphome: includes: puts
+      # roots. Pirate Weather needs YR now: api.pirateweather.net sends its
+      # chain out of order (seen 2026-12-23), so mbedTLS never gets to the old
+      # root, and without YR the panel refuses the site.
+      # The path is in the build folder, where esphome: includes: puts
       # the file. scripts/trusted_roots_check.py checks the image.
       CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE: y
       CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE_PATH: '"src/certs/trusted-roots.pem"'
