@@ -702,6 +702,7 @@ document.body.innerHTML = `
 <div class="mirrortag" id="mirrorTag" hidden><i></i><span>Live from your panel</span></div>
 <div class="gname" id="gname" hidden></div>
 <div class="msg" id="msg" hidden></div>
+<div class="msgtext" id="msgWhy" hidden></div>
 <div class="ticker" id="ticker">Waiting for the device</div>
 <div class="gone" id="gone" hidden></div>
 <div class="offtag" id="offTag" hidden>The panel's screen is off</div>
@@ -2557,6 +2558,8 @@ any = any || !!segs;
 $("#sbView .sbhint").hidden = any;
 };
 
+const troubleLine = (t) => t.head + "." + (t.text ? " " + t.text : "");
+
 const renderBoard = () => {
 const b = $("#board");
 renderPage();
@@ -2564,9 +2567,14 @@ const g = game;
 const st = $("#gstate");
 const msg = $("#msg");
 const captive = !!(S && S.captive);
+const trouble = (S && S.trouble) || null;
+const said = !!(trouble && g && g.s === "NOT_FOUND" && g.why === trouble.head);  // in the middle, not the corner
 const stale = $("#stale");
-stale.textContent = captive ? "Wi-Fi needs a sign-in" : "data stale";
-stale.classList.toggle("on", captive || ((S && S.misses) || 0) >= 3);
+stale.textContent = captive ? "Wi-Fi needs a sign-in" : trouble ? trouble.head : "data stale";
+stale.classList.toggle("on", captive || (((S && S.misses) || 0) >= 3 && !said));
+msg.classList.toggle("trouble", said);
+$("#msgWhy").textContent = (said && trouble.text) || "";
+$("#msgWhy").hidden = !$("#msgWhy").textContent;
 const gname = $("#gname");
 gname.textContent = (g && g.s !== "NOT_FOUND" && g.gn) || "";
 gname.hidden = !gname.textContent;
@@ -3131,17 +3139,18 @@ if (!w) return;
 if (w.place) place.textContent = `Found: ${w.place}`;
 else if (w.lookup === -1) place.textContent = "Looking up...";
 else if (w.lookup === 200) place.textContent = `No place found for "${S.town}". Try the town and state, or a ZIP code.`;
-else place.textContent = `Couldn't reach Open-Meteo${retry}.`;
+else place.textContent = w.trouble ? troubleLine(w.trouble) : `Couldn't reach Open-Meteo${retry}.`;
 if (!w.place) return;
 read.hidden = false;
 if (w.read_s !== undefined) {
 read.textContent = `Read ${ago(w.read_s)}: ${w.temp}°${w.unit || "F"}, ${w.cond ? w.cond.toLowerCase() + ", " : ""}high ${w.hi}, low ${w.lo}.${wxFrom(w)}`;
 if (w.held) read.textContent += " The next read waits for the game to end.";
+else if (w.trouble) read.textContent += " " + troubleLine(w.trouble);
 else if (w.read !== 200 && w.read !== -1) read.textContent += ` The last read failed${retry}.`;
 } else if (w.held) {
 read.textContent = "Not read yet: waiting for the game to end.";
-} else if (w.read !== -1) {
-read.textContent = `Couldn't reach Open-Meteo${retry}.`;
+} else if (w.read !== -1 || w.trouble) {
+read.textContent = w.trouble ? troubleLine(w.trouble) : `Couldn't reach Open-Meteo${retry}.`;
 } else {
 read.textContent = "Not read yet.";
 }
@@ -3348,7 +3357,10 @@ if (!S) return;
 const page = entValue("Select Page");
 const wx = page === "Weather", fl = page === "Flights" && !!S.fl;
 const status = $("#pageStatus");
-const words = pageStatusText(page);
+const wt = (S.wx || {}).trouble;
+const trouble = S.captive && (wx || fl) ? { head: "Wi-Fi needs a sign-in", text: "Use a home network or a hotspot." }
+: wt && (wx || (fl && !S.wx.place && wt.s === "offline")) ? wt : null;
+const words = trouble ? "" : pageStatusText(page);
 status.hidden = !words;
 if (words) {
 const span = status.querySelector("span");
@@ -3391,9 +3403,10 @@ $("#ptGuess b").textContent = "Is this your town? " + (w.place || S.town);
 } else {
 const retry = w.wait_s > 0 ? `, tries again in ${mins(w.wait_s)} min` : "";
 $("#ptPlace b").textContent = w.place ? (fl ? "Planes near " : "Weather for ") + w.place
-: w.lookup === -1 ? "Looking up " + S.town + "..." : "Couldn't reach Open-Meteo" + retry;
-$("#ptPlace small").textContent = w.place ? "The same town as " + (fl ? "Weather" : "Flights") + " and your home teams." : "";
-$("#ptPlace small").hidden = !w.place;
+: w.lookup === -1 ? "Looking up " + S.town + "..." : trouble ? trouble.head : "Couldn't reach Open-Meteo" + retry;
+$("#ptPlace small").textContent = w.place ? "The same town as " + (fl ? "Weather" : "Flights") + " and your home teams."
+: (trouble && trouble.text) || "";
+$("#ptPlace small").hidden = !$("#ptPlace small").textContent;
 }
 };
 const renderLooks = () => {
@@ -7217,40 +7230,31 @@ let ideaRefresh = () => {};
 const noneYet = () => !!S && S.espn_kb === 0;
 const checks = () => {
 const w = (S && S.wx) || {};
-const espnBad = !!S && ((S.misses || 0) >= 3 || (!!game && game.why === "Can't reach ESPN"));
-const wxBad = !!w.place && w.read !== undefined && w.read !== 200 && w.read !== -1 && !w.held;
-const out = S && S.health ? S.health.espn_out : undefined;
-const wxGood = w.read === 200 && w.read_s < 1800 && (out ? w.read_s < out : noneYet());
-const heard = !!S && !!S.health && S.health.espn > 0;
-const wxSilent = wxBad && w.read === 0 && (S.wxon || S.wxpage);
-const link = !S ? "" : S.captive ? "wifi" : game && game.why === "No internet" ? "internet"
-: espnBad ? (wxGood || heard ? "espn" : wxSilent ? "internet" : "unsure") : "";
+const t = S && S.trouble, wt = w.trouble;
+const wxBad = !!wt || (!!w.place && w.read !== undefined && w.read !== 200 && w.read !== -1 && !w.held);
+const wxGood = w.read === 200 && w.read_s < 1800;
+const offline = [t, wt].find((x) => x && x.s === "offline");
+const link = !S ? "" : S.captive ? "wifi" : offline ? "internet" : t ? (t.text ? "espn" : "unsure") : "";
 const up = connected && !downSince;
 const past = link === "wifi" || link === "internet";
 const unread = !link && noneYet();
 const list = [
 { name: "Wi-Fi", ok: link !== "wifi", text: link === "wifi" ? "This Wi-Fi needs a sign-in. Use a home network or a hotspot." : S && S.wifi && S.wifi.weak ? "Connected, but the signal is weak." : "Connected." },
-{ name: "Internet", ok: link === "wifi" || link === "unsure" || (unread && !wxGood) ? null : link !== "internet", text: link === "wifi" ? "Waiting for Wi-Fi." : link === "internet" ? "Your Wi-Fi works, but the internet doesn't. Check your router." : link === "unsure" || (unread && !wxGood) ? "Can't tell yet." : "Working." },
+{ name: "Internet", ok: link === "wifi" || link === "unsure" || (unread && !wxGood) ? null : link !== "internet", text: link === "wifi" ? "Waiting for Wi-Fi." : link === "internet" ? offline.text || "The panel can't get online. Check your router." : link === "unsure" || (unread && !wxGood) ? "Can't tell yet." : "Working." },
 { name: "Scores from ESPN", say: unread ? "Not read yet" : "", ok: past || unread ? null : link !== "espn" && link !== "unsure", text: past ? "Waiting for the internet." : link === "espn" || link === "unsure" ? "ESPN isn't answering. The panel keeps trying." : unread ? "Waiting for the first answer." : S && S.stale_s !== undefined && game && game.s !== "NOT_FOUND" ? "Read " + ago(S.stale_s) + "." : "Working." },
 ];
 if (S && S.town) list.push({ name: "Weather", ok: past || (w.read_s === undefined && !wxBad) ? null : !wxBad, say: past ? "" : "Not read yet", text: past ? "Waiting for the internet." : wxBad ? "The weather service isn't answering. The panel keeps trying." : w.read_s !== undefined ? "Read " + ago(w.read_s) + "." : "Read when it's on screen." });
 if (!up) return [{ name: "The panel", ok: false, text: "It isn't answering. Check that it's plugged in and on the same Wi-Fi as you." }];
 return list;
 };
-const TROUBLE = {
-wifi: ["Wi-Fi needs a look", "The panel can't get online with this Wi-Fi."],
-internet: ["No internet", "Your Wi-Fi works, but the internet doesn't. Check your router."],
-espn: ["ESPN isn't answering", "Your internet works. Scores come back by themselves."],
-unsure: ["No scores right now", "The panel can't reach ESPN. It keeps trying."],
-weather: ["The weather isn't answering", "The panel keeps trying."],
-};
 const renderTrouble = () => {
 const list = checks();
-const bad = list.find((c) => c.ok === false);
-const unsure = list.some((c) => c.name === "Internet" && c.ok === null && c.text === "Can't tell yet.");
-const key = !bad || bad.name === "The panel" ? "" : bad.name === "Wi-Fi" ? "wifi" : bad.name === "Internet" ? "internet" : bad.name === "Weather" ? (entValue("Select Page") === "Weather" ? "weather" : "") : unsure ? "unsure" : "espn";
-$("#trouble").hidden = !key;
-if (key) { $("#troubleName").textContent = TROUBLE[key][0]; $("#troubleText").textContent = TROUBLE[key][1]; }
+const wt = S && S.wx && S.wx.trouble;
+const t = !S || !connected || downSince ? null
+: S.captive ? { head: "Wi-Fi needs a sign-in", text: "Use a home network or a hotspot." }
+: S.trouble || (wt && (wt.s === "offline" || entValue("Select Page") === "Weather") ? wt : null);
+$("#trouble").hidden = !t;
+if (t) { $("#troubleName").textContent = t.head; $("#troubleText").textContent = t.text || "The panel keeps trying."; }
 const host = $("#checkList");
 const sig = JSON.stringify(list);
 if (host.dataset.sig === sig) return;
@@ -8366,7 +8370,7 @@ if (!keys.length) box.appendChild(el("span", "hint", "None yet"));
 const wx = S.wx;
 const place = $("#wizPlace");
 place.textContent = !S.town ? "" : !wx || wx.lookup === undefined || wx.lookup < 0 ? "Looking up " + S.town + "..."
-: wx.place ? "Found " + wx.place + "." : "Couldn't find " + S.town + ". Try the city and state, or a ZIP code.";
+: wx.place ? "Found " + wx.place + "." : wx.trouble ? troubleLine(wx.trouble) : "Couldn't find " + S.town + ". Try the city and state, or a ZIP code.";
 renderHome();
 }
 if (scr === "Y2") {

@@ -163,12 +163,14 @@ button { font: inherit; color: inherit; }
 .board.empty .row { opacity: .35; }
 /* The panel isn't answering, or is restarting: what's left on the board is old */
 .gone { margin-top: 10px; font-size: 13px; color: var(--gold); }
-.board.dim .row, .board.dim .state, .board.dim .stale, .board.dim .gname, .board.dim .msg,
+.board.dim .row, .board.dim .state, .board.dim .stale, .board.dim .gname, .board.dim .msg, .board.dim .msgtext,
 .board.dim .ticker, .board.dim .play { opacity: .35; filter: grayscale(1); }
 .board .msg { text-align: center; color: var(--muted); padding: 22px 0 8px; }
+.board .msg.trouble { color: #e8edf3; font-size: 17px; font-weight: 700; padding-bottom: 4px; }
+.board .msgtext { text-align: center; color: var(--muted); font-size: 13px; padding-bottom: 8px; }
 /* The panel is showing another page: the Smart board's rows, or the page's
    name, in place of the game */
-.board.away .row, .board.away .state, .board.away .stale, .board.away .gname, .board.away .msg,
+.board.away .row, .board.away .state, .board.away .stale, .board.away .gname, .board.away .msg, .board.away .msgtext,
 .board.away .ticker, .board.away .play, .board.away .splash { display: none; }
 .board.away { padding-top: 18px; }
 .sbview { display: flex; flex-direction: column; justify-content: center; gap: 6px; min-height: 150px; }
@@ -1223,7 +1225,7 @@ body.wizopen { overflow: hidden; }
 .board.away .offtag { display: none; }
 /* The live picture is the whole board: the page's own words for it step back */
 .board.mirrored { padding: 8px 8px 6px; background: #000; }
-.board.mirrored .row, .board.mirrored .state, .board.mirrored .gname, .board.mirrored .msg,
+.board.mirrored .row, .board.mirrored .state, .board.mirrored .gname, .board.mirrored .msg, .board.mirrored .msgtext,
 .board.mirrored .ticker, .board.mirrored .play, .board.mirrored .splash, .board.mirrored .stale { display: none; }
 .board.mirrored .mirrortag { position: static; margin-top: 6px; text-align: center; font-size: 12px; letter-spacing: .02em; text-transform: none; }
 .mirrortag.old i { background: var(--gold); }

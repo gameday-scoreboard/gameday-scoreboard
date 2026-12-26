@@ -215,8 +215,9 @@ class ReadStatus {
   uint32_t silent_ms() const { return this->silent_ms_.load(); }
 
  private:
-  // Written by the fetch task that runs the job. job_ is read there too, the
-  // others by the web server task.
+  // Written by the fetch task that runs the job. job_ is read there too, and
+  // by the main loop once the job is done; the others by the web server
+  // task.
   std::atomic<int> job_{0};
   std::atomic<int> shown_{0};
   std::atomic<uint32_t> shown_ms_{0};

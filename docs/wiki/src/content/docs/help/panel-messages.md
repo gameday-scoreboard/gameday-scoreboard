@@ -93,11 +93,11 @@ These show on the board or in the ticker.
 | --- | --- | --- |
 | **Pick a team in the Game Day app, or hold the button for a code to scan** | Nobody has picked a team or a mode yet. | Pick one in the app, or hold the top button for about 1.5 seconds and scan the QR code to open the device page. See [Pick your team](/get-started/pick-your-team/). |
 | **Getting ready** | The panel is on Wi-Fi but hasn't set its clock yet. It can't read scores before it has. It shows for at most the first 30 seconds after the panel joins Wi-Fi. | Wait a few seconds. If it lasts, see [Troubleshooting](/help/troubleshooting/#the-panel-says-getting-ready-for-a-long-time). |
-| **No internet** | The panel joined Wi-Fi, but 30 seconds later neither a time server nor ESPN had answered. | Check that other devices on the network can get online. See [Troubleshooting](/help/troubleshooting/#the-panel-says-no-internet). |
-| **Can't reach ESPN** | The panel is on Wi-Fi but gets no answer from ESPN, where the scores come from. | Check the internet connection. The panel keeps trying. |
+| **Can't get online** | The panel is on your Wi-Fi, but there's no internet: neither ESPN nor two other addresses answered. | Restart the router if your other devices can't get online either. See [Troubleshooting](/help/troubleshooting/#the-panel-says-cant-get-online). |
+| **Waiting on ESPN** | ESPN, where the scores come from, isn't answering. If it stays up, your internet works. | Wait. The panel keeps trying. If it lasts for hours, see [Troubleshooting](/help/troubleshooting/#the-panel-says-waiting-on-espn). |
 | **Update ready: open the Game Day app** at the start of the ticker, or **Important update ready** | A new release is waiting and **Install updates automatically** is off. It shows for an hour a day, from 5 PM or the first time after that the ticker is on screen, never during a live game the panel follows. **Important** marks a release that fixes something broken, like scores that stopped. | Install it from the app, or with **Install** on the device page. See [Updates](/using/updates/). |
-| **no update yet** at the end of the ticker | Three reads from ESPN in a row failed, and none has worked since the panel started. | Check the internet connection. |
-| **no update for 12 min** at the end of the ticker | Three reads in a row failed. The score on the board is from that many minutes ago. | Check the internet connection. The board catches up once a read works. |
+| **no update yet** at the end of the ticker | Three reads from ESPN in a row failed, and none has worked since the panel started. The line ends with why: **waiting on ESPN** or **can't get online**. | As for those two, above. |
+| **no update for 12 min** at the end of the ticker | Three reads in a row failed. The score on the board is from that many minutes ago. The line ends with why: **waiting on ESPN** or **can't get online**. | As for those two, above. The board catches up once a read works. |
 | **Good night**, **Screen off until 7:00 AM**, **Press the top button to turn it on** (**Good night**, **Off until** and the time on a 64x64 panel) | The [night schedule](/using/brightness-and-clock/#night-schedule) is about to turn the screen off. It shows for 8 seconds. | Nothing. The panel comes back on at that time. To keep it on tonight, press the top button. |
 | **No upcoming game** | ESPN lists no next game for your team. | Nothing. Between seasons the panel shows a clock instead, below. |
 | **Looking for a live game** | In Live games, the panel is checking what's on. With one league picked, it names it, like **Looking for a live NHL game**. With favorites, your first favorite's card usually shows instead while it checks. | Wait. |
@@ -113,11 +113,11 @@ These show on the board or in the ticker.
 | **Postponed**, **Canceled** or **Suspended** | The game stopped without being played out. | Nothing. If it goes on later the same evening, the panel [picks it up again](/using/modes/#how-a-teams-game-is-shown). |
 | **Sat TBD** | ESPN hasn't set the game's start time yet. | Nothing. The time shows once ESPN has it. |
 
-Your own [message](/using/messages/) also steps aside while three reads from ESPN in a row have failed (**no update** in the ticker), while the Wi-Fi wants a sign-in, and while the panel says **No internet**.
+Your own [message](/using/messages/) also steps aside while three reads from ESPN in a row have failed (**no update** in the ticker), while the Wi-Fi wants a sign-in, and while the panel says **Can't get online**.
 
-A running [effect](/using/effects/) gives the screen back for **Lost Wi-Fi**, **Wi-Fi needs sign-in**, **No internet**, the heat and power marks, a banner, the button's address and a firmware install: the panel puts **Showing** back to the Scoreboard, the board shows the line, and the device page and Home Assistant show the page change.
+A running [effect](/using/effects/) gives the screen back for **Lost Wi-Fi**, **Wi-Fi needs sign-in**, the heat and power marks, a banner, the button's address and a firmware install: the panel puts **Showing** back to the Scoreboard, the board shows the line, and the device page and Home Assistant show the page change. It does the same when it can't set its clock after joining Wi-Fi, which the board shows as **Can't get online** or **Waiting on ESPN**. If the internet drops later, the effect stays up.
 
-**Can't reach ESPN** also shows in Favorite teams until ESPN has answered for every favorite, not only the first, and after **No live NFL games, showing CHI** when your team's card can't be read. The panel says **No upcoming game** only once ESPN itself has answered that there is none, so a panel that can't reach ESPN for days keeps saying **Can't reach ESPN**.
+**Waiting on ESPN** also shows in Live games when its look for games on fails, in Favorite teams until ESPN has answered for every favorite, not only the first, and after **No live NFL games, showing CHI** when your team's card can't be read. The panel says **No upcoming game** only once ESPN itself has answered that there is none, so a panel that can't reach ESPN for days keeps saying **Waiting on ESPN**, or **Can't get online** with no internet.
 
 ## On the Golf, F1, UFC, Weather and Flights pages
 
@@ -134,7 +134,8 @@ These show in place of the page, under its name, like **GOLF**, **UFC**, **Weath
 | **Pick your town at** and an address, like **Pick your town at gameday-74de74.local** | The Weather or Flights page has no town to work from, and the panel couldn't find one by itself. Flights uses the town you set for Weather. | Open that address in a browser on the same Wi-Fi and type your town or ZIP code under **Showing** on Home. See [Set your town](/using/weather/#set-your-town). |
 | **Town not found** | The Weather page couldn't find the town you set. The device page says **No place found**. | Type the town and state, or a ZIP code. See [Set your town](/using/weather/#set-your-town). |
 | **Getting the forecast** | The Weather page is reading the forecast. | Wait. |
-| **Can't reach the weather** | The Weather page can't read the forecast. | Check the internet connection. See [Weather page messages](/using/weather/#messages). |
+| **Waiting on the forecast** | The weather service isn't answering. | Wait. The panel keeps trying. See [Weather page messages](/using/weather/#messages). |
+| **Can't get online** | There's no internet, so the Weather page can't read the forecast. | Restart the router if your other devices can't get online either. |
 | **Looking for planes** | The Flights page's first read hasn't come back yet, or you just changed your town and the panel is reading the sky there. | Wait. |
 | **No planes within 10 mi**, or your own distance | Nothing is flying that close to home right now. | Nothing. To see the nearest plane farther out, or the weather or the clock instead, see [When the sky is empty](/using/flights/#when-the-sky-is-empty). |
 | **Quiet sky**, **Looking out 50 mi** | No plane is within your distance, so the next read, within a minute, looks out to 50 miles. | Nothing. |

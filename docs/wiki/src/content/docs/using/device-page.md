@@ -102,7 +102,7 @@ The picture isn't always live:
 - **The panel's screen is off** shows while **Panel on** is off or the night schedule has the screen dark.
 - Effects can't be copied, so the page names the one that's playing, like **Playing the Matrix effect**, and the next one as soon as an effect playlist moves on.
 
-Until the first picture arrives, the page draws the score itself: both logos, the score, the clock and the bottom line, with **UPCOMING**, **LIVE**, **FINAL** or **NO GAME** above it. A panel on older firmware that can't send its picture keeps that drawn score, and on other screens the page names what's up, like **Showing flights**. The drawn score says **data stale** when it may be old. With no game it says why, like **No live games right now** or **Can't reach ESPN**, in the panel's own words. See [Panel messages](/help/panel-messages/).
+Until the first picture arrives, the page draws the score itself: both logos, the score, the clock and the bottom line, with **UPCOMING**, **LIVE**, **FINAL** or **NO GAME** above it. A panel on older firmware that can't send its picture keeps that drawn score, and on other screens the page names what's up, like **Showing flights**. When the score may be old, its corner says why: **Waiting on ESPN** or **Can't get online**. With no game it says why, like **No live games right now** or **Waiting on ESPN**, in the panel's own words, and what to do under it. See [Panel messages](/help/panel-messages/).
 
 ### Under the picture
 
@@ -114,7 +114,7 @@ A line by the picture says **Running warm** or **Power dipped** while the panel 
 
 During the [night schedule](/using/brightness-and-clock/#night-schedule)'s hours, a line says **Night mode until** and the time it ends, with what the panel is doing now: dimmed, off, or at normal brightness for a live game, race, round or bout. With the screen off, the line under **Panel on** says **Screen off for the night, until** that time. **Turn on for tonight** turns night mode off until the next start time, and the line then says **Night mode off until** that time, with **Back to night mode** to go back to the schedule.
 
-When something is wrong, a line above the picture says what, like **No internet** or **ESPN isn't answering**. **Check the connection** opens [Is everything working?](#is-everything-working).
+When something is wrong, a line above the picture says what, like **Can't get online** or **Waiting on ESPN**, the same words the panel shows, and what to do. **Your internet is fine** shows only once the panel has checked that it is. **Check the connection** opens [Is everything working?](#is-everything-working).
 
 ### Showing
 
@@ -394,7 +394,7 @@ The Game Day app gets the Clock's **Look** and **Show date** too. Until then, se
 
 #### Is everything working?
 
-What the panel can reach right now, one line each: **Wi-Fi**, **Internet**, **Scores from ESPN** and, once you've set a town, **Weather**. Each says **OK** or **Problem** and a few words on what to do, so you can tell a router problem from ESPN being down. The panel tells those two apart by the weather: when neither ESPN nor the weather service answers, it's the internet. It reads the weather every half hour, but not while your team plays, so until the next read **Internet** may say **Can't tell yet**, and Home **No scores right now**. With no town set, or the weather turned off, it stays that way. **Not read yet** means the panel has just started and nothing has come back so far. When the page can't reach the panel at all, there's one line, **The panel**, instead.
+What the panel can reach right now, one line each: **Wi-Fi**, **Internet**, **Scores from ESPN** and, once you've set a town, **Weather**. Each says **OK** or **Problem** and a few words on what to do, so you can tell a router problem from ESPN being down. When reads fail, the panel tells those two apart by checking whether anything else on the internet answers. Until it has, **Internet** says **Can't tell yet**. **Not read yet** means the panel has just started and nothing has come back so far. When the page can't reach the panel at all, there's one line, **The panel**, instead.
 
 When the panel couldn't verify the server its scores, logos or forecast come from, a notice on the page says which. They still show. The page also says when the panel has no time because it couldn't verify the server it would take it from, and then no scores show until its clock is set. See [The device page says it couldn't verify a server](/help/troubleshooting/#the-device-page-says-it-couldnt-verify-a-server).
 
