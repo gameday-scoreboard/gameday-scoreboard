@@ -5,6 +5,7 @@
 // Build with `make` in tests/.
 #include <cstdio>
 #include <cstring>
+#include <utility>
 #include <vector>
 
 #include "games_field.h"
@@ -344,6 +345,116 @@ static void test_bold_digits() {
   CHECK(open);
 }
 
+// How many pixels of `word` the screen lacks where it shows it best, in any of
+// the panel's fonts, white.
+static int word_missing(const Screen &a, const char *word) {
+  int best = 999;
+  for (GamesFont f : {GamesFont::F8, GamesFont::F12, GamesFont::F16}) {
+    Screen b(48, 16);
+    GamesCanvas c = b.canvas();
+    c.fill(0, 0, b.w, b.h, 0);
+    int at = 0;
+    for (const char *p = word; *p != '\0'; at += games_letter_w(*p, f, GAMES_PLAIN), p++)
+      games_letter(c, at, 0, *p, 0xFFFFFF, f, false);
+    std::vector<std::pair<int, int>> lit;
+    for (int y = 0; y < b.h; y++)
+      for (int x = 0; x < b.w; x++)
+        if (b.at(x, y) != 0)
+          lit.push_back({x, y});
+    for (int y = -4; y < a.h; y++)
+      for (int x = 0; x < a.w; x++) {
+        int missing = 0;
+        for (size_t i = 0; i < lit.size() && missing < best; i++) {
+          const int px = x + lit[i].first, py = y + lit[i].second;
+          missing += px < a.w && py >= 0 && py < a.h && a.at(px, py) == 0xF7BE ? 0 : 1;
+        }
+        best = missing < best ? missing : best;
+      }
+  }
+  return best;
+}
+
+// A team with no logo keeps every pixel of its letters, four of them too,
+// beside any score and before the start: "SEMO" read "SEM" with a score over
+// its O. The score blinks gold, so only the letters are the white looked for.
+static void test_letters_whole() {
+  std::vector<uint8_t> logo(64 * 64 * 3, 0x40);
+  struct Say {
+    TileState state;
+    const char *when, *clock;
+  };
+  static const Say kSay[] = {{TileState::LIVE, "Q4", "12:00"}, {TileState::PRE, "SUN", "12:30"}, {TileState::FINAL, "OT", "FINAL"}};
+  for (const Size &z : kSizes)
+    for (int look = 0; look < 3; look++)
+      for (int n : {2, 4})
+        for (const char *word : {"SEMO", "MTSU", "WUUT", "WSH"})
+          for (int side = 0; side < 2; side++)
+            for (const Say &say : kSay)
+              for (int16_t score : {7, 24, 108}) {
+                if (say.state == TileState::PRE && score != 7)
+                  continue;
+                Spot s[kTilesMax];
+                for (int i = 0; i < (int) kTilesMax; i++) {
+                  s[i] = spot(i + 1, 0x600000, 0x000060);
+                  s[i].sport = Sport::BASKETBALL;
+                  for (SpotSide &d : s[i].side) {
+                    d.abbr[0] = '\0';
+                    d.pic = SpotPic{logo.data(), 64, 64};
+                  }
+                }
+                Spot &g = s[0];
+                g.state = say.state;
+                snprintf(g.when, sizeof(g.when), "%s", say.when);
+                snprintf(g.clock, sizeof(g.clock), "%s", say.clock);
+                snprintf(g.side[side].abbr, sizeof(g.side[side].abbr), "%s", word);
+                g.side[side].pic = SpotPic{};
+                g.side[side].score = score, g.side[1 - side].score = (int16_t) (score - 1);
+                g.hit = (int8_t) side, g.hit_ms = 5000;
+                GamesIn in;
+                in.spot = s;
+                in.n = (uint8_t) n;
+                Screen a(z.w, z.h);
+                GamesCanvas c = a.canvas();
+                kLooks[look](c, in);
+                const int missing = word_missing(a, word);
+                CHECK(missing == 0);
+                if (missing != 0)
+                  printf("  look %d, %dx%d, %d games: %s on the %s, %s %s, score %d, lacks %d pixels\n", look, z.w, z.h, n,
+                         word, side == 0 ? "left" : "right", say.when, say.clock, score, missing);
+              }
+}
+
+// Color wall's bases cover none of the visitors' score, whatever it is. The
+// score blinks gold and there's no runner, so it is all the gold there is.
+static void test_wall_score_whole() {
+  for (const Size &z : {Size{256, 64}, Size{128, 128}})
+    for (int16_t score = 0; score <= 29; score++) {
+      int gold[2] = {};
+      for (int on = 0; on < 2; on++) {
+        Spot s[kTilesMax];
+        for (int i = 0; i < 2; i++) {
+          s[i] = spot(i + 1, 0x600000, 0x000060);
+          s[i].sport = Sport::BASEBALL;
+          s[i].outs = on != 0 ? 1 : -1;
+          s[i].side[0].score = score;
+          s[i].hit = 0, s[i].hit_ms = 5000;
+        }
+        GamesIn in;
+        in.spot = s;
+        in.n = 2;
+        Screen a(z.w, z.h);
+        GamesCanvas c = a.canvas();
+        games_wall_draw(c, in);
+        for (int y = 0; y < z.h; y++)
+          for (int x = 0; x < z.w; x++)
+            gold[on] += gold_px(a.at(x, y)) ? 1 : 0;
+      }
+      CHECK(gold[0] > 100 && gold[1] == gold[0]);
+      if (gold[1] != gold[0])
+        printf("  %dx%d: a score of %d loses %d of %d pixels\n", z.w, z.h, score, gold[0] - gold[1], gold[0]);
+    }
+}
+
 // Hot seat's rows say who has the ball: gold on that side of the clock, and
 // none with nobody on it.
 static void test_row_ball() {
@@ -589,6 +700,8 @@ static void test_two_point_fits() {
 int main() {
   test_every_board();
   test_bold_digits();
+  test_letters_whole();
+  test_wall_score_whole();
   test_row_ball();
   test_field_clock_clear();
   test_places();

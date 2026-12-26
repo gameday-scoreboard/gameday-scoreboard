@@ -224,17 +224,32 @@ inline bool games_digit_on(int d, int x, int y, const GamesNum &n) {
   return (y < m1 && ((tl && x < tx) || (tr && x >= w - tx))) || (y >= m0 && ((bl && x < tx) || (br && x >= w - tx)));
 }
 
+inline GamesNum games_num_narrow(GamesNum n) {
+  return {n.w - (n.w > 9 ? 4 : n.w > 6 ? 2 : 0), n.h, n.tx > 2 ? n.tx - 1 : n.tx, n.ty, 1};
+}
+
+// The columns a score centered on cx fills with its outline, the last one too.
+// Digits all count as wide, so that letters beside it don't jump at each 1;
+// three of them start with one.
+struct GamesSpan {
+  int from{0}, to{-1};
+};
+inline GamesSpan games_number_span(int cx, int v, GamesNum n) {
+  const int len = v > 99 ? 3 : v > 9 ? 2 : 1;
+  if (len > 2)
+    n = games_num_narrow(n);
+  const int wide = len * n.w + (len - 1) * n.gap - (len > 2 ? n.w / 4 : 0), from = cx - wide / 2;
+  return {from - 1, from + wide};
+}
+
 // A score centered on cx with its top at y, outlined in black. Three digits
 // are set narrower.
 inline void games_number(GamesCanvas &c, int cx, int y, int v, GamesNum n, uint32_t rgb, bool outline = true) {
   char s[8];
   snprintf(s, sizeof(s), "%d", v < 0 ? 0 : v > 999 ? 999 : v);
   const int len = (int) strlen(s);
-  if (len > 2) {
-    n.w -= n.w > 9 ? 4 : n.w > 6 ? 2 : 0;
-    n.tx = n.tx > 2 ? n.tx - 1 : n.tx;
-    n.gap = 1;
-  }
+  if (len > 2)
+    n = games_num_narrow(n);
   int wide = len * n.w + (len - 1) * n.gap;
   for (const char *p = s; *p != '\0'; p++)
     wide -= *p == '1' ? n.w / 4 : 0;
@@ -281,14 +296,26 @@ inline int games_pic_at(const SpotPic &p, int side, int i, int j, uint32_t &rgb)
 
 // A side's logo `size` pixels a side at (x, y), k of 256 bright, on a soft
 // dark edge so it stands off its own team's color. Its letters until the
-// logo is here.
-inline void games_logo(GamesCanvas &c, int x, int y, const SpotSide &s, int size, int k = 256) {
+// logo is here, clear of the columns in `keep`, which are filled next: letters
+// that would reach them go down to `under`, or are smaller without one.
+inline void games_logo(GamesCanvas &c, int x, int y, const SpotSide &s, int size, int k = 256, GamesSpan keep = {},
+                       int under = -1) {
   if (s.pic.px == nullptr || s.pic.w <= 0 || s.pic.h <= 0) {
-    const GamesFont f = size >= 38 ? GamesFont::F16 : size >= 28 ? GamesFont::F12 : GamesFont::F8;
-    const int half = f == GamesFont::F16 ? 8 : f == GamesFont::F12 ? 6 : 4, tw = games_text_w(s.abbr, f);
-    int cx = x + size / 2;  // kept inside a tile the logo would run off
-    cx = cx - tw / 2 < 1 ? 1 + tw / 2 : cx + tw / 2 > c.w - 2 ? c.w - 2 - tw / 2 : cx;
-    games_text(c, cx, y + size / 2 - half, s.abbr, games_dim(kGamesWhite, k), f, GAMES_SHADOW);
+    GamesFont f = size >= 38 ? GamesFont::F16 : size >= 28 ? GamesFont::F12 : GamesFont::F8;
+    int cx, top;
+    while (true) {
+      const int half = f == GamesFont::F16 ? 8 : f == GamesFont::F12 ? 6 : 4, tw = games_text_w(s.abbr, f);
+      cx = x + size / 2;  // kept inside a tile the logo would run off
+      cx = cx - tw / 2 < 1 ? 1 + tw / 2 : cx + tw / 2 > c.w - 2 ? c.w - 2 - tw / 2 : cx;
+      top = y + size / 2 - half;
+      const bool clear = cx - tw / 2 > keep.to || cx - tw / 2 + tw <= keep.from;
+      if (!clear && under >= 0)
+        top = under;
+      if (clear || under >= 0 || f == GamesFont::F8)
+        break;
+      f = f == GamesFont::F16 ? GamesFont::F12 : GamesFont::F8;
+    }
+    games_text(c, cx, top, s.abbr, games_dim(kGamesWhite, k), f, GAMES_SHADOW);
     return;
   }
   uint32_t rgb = 0;

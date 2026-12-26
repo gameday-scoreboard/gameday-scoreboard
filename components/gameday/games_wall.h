@@ -104,8 +104,13 @@ inline void games_wall_card(GamesCanvas &c, const Spot &g, const GamesColors &co
   const bool live = g.state == TileState::LIVE, field = live && g.sport == Sport::FOOTBALL && g.ball >= 0;
   const int h = c.h - (field ? 9 : 0), m = c.w / 2;
   games_halves(c, g, col, c.h, 6);
-  games_logo(c, -13, 0, g.side[0], 54, games_lost(g, 0) ? 120 : 256);
-  games_logo(c, c.w - 41, 0, g.side[1], 54, games_lost(g, 1) ? 120 : 256);
+  const int at[2] = {46, 88};
+  const GamesNum num{12, 25, 4, 4, 1}, narrow{8, 25, 3, 4, 1};
+  for (int i = 0; i < 2; i++) {
+    const int score = g.side[i].score;
+    games_logo(c, i == 0 ? -13 : c.w - 41, 0, g.side[i], 54, games_lost(g, i) ? 120 : 256,
+               g.state == TileState::PRE ? GamesSpan{} : games_number_span(at[i], score, score > 99 ? narrow : num));
+  }
   for (int y = 0; y < h - 16; y++) {
     const int x = m + (c.h / 2 - y) * 6 / 16;
     c.fill(x - 1, y, 3, 1, 0);
@@ -123,12 +128,12 @@ inline void games_wall_card(GamesCanvas &c, const Spot &g, const GamesColors &co
     games_text(c, m, top + 14, g.clock, kGamesWhite, GamesFont::F16);
     return;
   }
-  games_wall_scores(c, g, 46, 88, field ? 7 : 10, {12, 25, 4, 4, 1}, {8, 25, 3, 4, 1}, t);
+  if (live && g.outs >= 0)
+    games_bases(c, m, h - 32, g);  // under the scores: from 10 on the left one reaches its box
+  games_wall_scores(c, g, at[0], at[1], field ? 7 : 10, num, narrow, t);
   char s[20];
   games_line(s, sizeof(s), g);
   games_text(c, m, h - 14, s, kGamesWhite, GamesFont::F12, GAMES_BOLD);
-  if (live && g.outs >= 0)
-    games_bases(c, m, h - 32, g);
   if (live && g.poss >= 0)
     games_arrow(c, g.poss == 0 ? 30 : c.w - 31, h - 7, g.poss == 0 ? -1 : 1, 5, kGamesGold);
   if (field) {
