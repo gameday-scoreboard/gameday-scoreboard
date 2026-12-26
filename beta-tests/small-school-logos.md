@@ -1,0 +1,1 @@
+- try: Follow a college basketball team whose next game is against a small school, like Grand Canyon before it plays Justice on December 29. The next-game card shows both logos, or letters if ESPN has no logo for the small school.
