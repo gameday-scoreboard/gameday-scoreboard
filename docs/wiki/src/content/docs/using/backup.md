@@ -34,6 +34,7 @@ A backup from another panel leaves this panel's nickname and panel size as they 
 - **Only today's games**, **Jump to the action**, **Score banner** and **Favorites take over**
 - The Live games leagues, **Switch every** and **Pick the best game**. A backup saved on v2026.11.2 or older brings **Pick the best game** back only when it was off. The switch started on in those releases, so a saved on may not be your choice, and the panel keeps its own setting instead.
 - **Take over**, **After the final** and **Two games at once**
+- The [Sync with my TV](/using/modes/#sync-with-my-tv) delay
 - **How many games** and **Look** under **Games on screen**
 - Every ticker switch and **Opponent scores too**
 - **Team records during games** and **Game leaders**
@@ -42,6 +43,7 @@ A backup from another panel leaves this panel's nickname and panel size as they 
 - The timezone, and whether it follows your browser
 - The night schedule: its times, the screen and the night brightness
 - Game-day wake, its **Turns on** time, **After the game**, **Holiday effects** and **Games take over**
+- The Clock page's **Look** and **Show date**
 - The message card's text, list address and timing
 - **Panel size**, **Brightness** and **Ticker speed**. The size includes the rows, so a 128x128 screen comes back as two rows. On a [bigger screen](/using/panel-sizes/#bigger-screen-256x64-and-128x128) the file also keeps the Scoreboard's bigger-screen layout and how the two rows are cabled; another panel's backup leaves the cabling as it is, like the size.
 - **Show how to connect when the panel starts**, **Install updates automatically** and **Follow beta**
@@ -63,7 +65,7 @@ The panel checks the whole file before it changes anything. If a setting in it h
 
 **That file isn't a settings backup** means the file isn't one the panel saved.
 
-**That backup is too big for the panel to take** means the file is bigger than the panel takes, about 16 KB. A backup the panel saved always fits, even with every favorite, playlist and effect playlist slot full, so this usually means the file was edited or wasn't saved by a panel.
+**That backup is too big for the panel to take** means the file is bigger than the panel takes, about 20 KB. A backup the panel saved always fits, even with every favorite, playlist and effect playlist slot full, so this usually means the file was edited or wasn't saved by a panel.
 
 **This backup is from newer firmware** means the file came from a panel on a release that saves backups differently. [Update the panel](/using/updates/), then restore it.
 

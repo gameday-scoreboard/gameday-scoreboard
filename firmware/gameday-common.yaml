@@ -91,6 +91,12 @@ esp32:
       loop_task_stack_size: 16384
     sdkconfig_options:
       CONFIG_BT_ALLOCATION_FROM_SPIRAM_FIRST: y
+      # ESPHome asks for ring buffer code in flash, but ESP-IDF 6 has a second
+      # option for the half that interrupts call: about 1.3 KB of internal RAM.
+      CONFIG_RINGBUF_PLACE_ISR_FUNCTIONS_INTO_FLASH: y
+      # The mDNS task's 4 KB stack in PSRAM, as the fetch tasks' are. The task
+      # answers name lookups and never reads or writes flash.
+      CONFIG_MDNS_TASK_CREATE_FROM_SPIRAM: y
       CONFIG_BT_BLE_DYNAMIC_ENV_MEMORY: y
       # Bluedroid's BTU and HCI task stacks (4,352 and 2,048 B) in PSRAM, made
       # each time Bluetooth comes on: setup, and a Wi-Fi drop over 30 s. The
@@ -129,6 +135,16 @@ esp32:
       # is the biggest download.
       CONFIG_ESP_WIFI_IRAM_OPT: n
       CONFIG_ESP_WIFI_RX_IRAM_OPT: n
+      # Two more roots for ESP-IDF's list of trusted certificates. Let's
+      # Encrypt now issues from its new roots, YR and YE, which the list
+      # (ESP-IDF 6.1.1) lacks. ESPN's scores and logos, the forecast and the
+      # update site still work because their servers also send a copy of the
+      # new root signed by an old one that is in the list. If they stop, a
+      # panel without the new roots loses them, and no update can add the
+      # roots. The path is in the build folder, where esphome: includes: puts
+      # the file. scripts/trusted_roots_check.py checks the image.
+      CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE: y
+      CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE_PATH: '"src/certs/trusted-roots.pem"'
 
 esphome:
   name: "${name}"
@@ -136,6 +152,9 @@ esphome:
   name_add_mac_suffix: true
   comment: "v${version}"
   build_path: build/gameday-${variant}
+  # Copied to src/certs/ in the build folder, for the certificate option above.
+  includes:
+    - certs
   project:
     name: Game Day.Scoreboard
     version: "${version}"
@@ -286,9 +305,9 @@ external_components:
     # Wi-Fi networks can you see" request and going back to the saved network
     # when a handover fails (components/improv_ble). saved_networks keeps up
     # to five Wi-Fi networks where ESPHome keeps one. crash_report keeps the
-    # last crash's backtrace in flash. storage mounts the Waveshare map's
+    # last crash's backtrace in flash. storage_area mounts the Waveshare map's
     # storage area (controllers/waveshare.yaml).
-    components: [gameday, panel_layout, improv_ble, saved_networks, crash_report, storage]
+    components: [gameday, panel_layout, improv_ble, saved_networks, crash_report, storage_area]
   # v0.3.0. Pinned to a commit, like hub75_studio_ref above: a tag can be
   # moved, and ESPHome builds whatever it then points at.
   - source: github://pavlov-net/lvgl-page-manager@2f202e6069ba0fb8f9acf0ab6885492e7c3096d8
@@ -305,7 +324,7 @@ packages:
       - path: packages/pages/clock.yaml
         vars:
           page_friendly_name: "Clock"
-  # The Clock page's big time on a screen bigger than 128x64
+  # The Clock page's looks
   clock_big: !include pages/clock_big.yaml
   boot: !include pages/boot.yaml
   scoreboard: !include pages/gameday-live.yaml
@@ -463,7 +482,7 @@ wifi:
   use_psram: true
   # Named per panel in on_boot.
   ap: {}
-  # The restarts are the panel's own: once a minute into an outage
+  # The restarts are the panel's own: once, 90 seconds into an outage
   # (gd_offline_count) and at the end of setup after "Reset Wi-Fi"
   # (gd_setup_window). ESPHome up to 2026.10 skipped its own 15-minute
   # restart when an ap: block was present; from 2026.11 it holds only while
@@ -626,12 +645,14 @@ script:
 
   # A panel that has a saved network but cannot get back on it is stuck in a
   # way nothing else recovers from. ESPHome's own reboot_timeout is off
-  # (wifi: above), so restart from here one minute into an outage. When that
+  # (wifi: above), so restart from here 90 seconds into an outage. When that
   # holds off (no saved network, not on it yet this boot, a network switch, the
-  # app over Bluetooth) is in components/gameday/offline_restart.h, with its
-  # table test in tests/test_offline_restart.cpp.
+  # app over Bluetooth, a press of the top button with setup open, a phone on
+  # the panel's hotspot) is in
+  # components/gameday/offline_restart.h, with its table test in
+  # tests/test_offline_restart.cpp.
   #
-  # on_disconnect starts this and on_connect stops it, so the minute is
+  # on_disconnect starts this and on_connect stops it, so the 90 seconds are
   # counted from the moment of the drop.
   - id: gd_offline_count
     mode: restart
@@ -658,14 +679,21 @@ script:
                          improv::STATE_PROVISIONING) ||
                     (esp32_ble_server::global_ble_server != nullptr &&
                      esp32_ble_server::global_ble_server->get_connected_client_count() > 0);
+                facts.pressed = improv_ble::global_improv_component != nullptr &&
+                                improv_ble::global_improv_component->press_open(millis());
+                wifi_sta_list_t hotspot{};
+                facts.hotspot = esp_wifi_ap_get_sta_list(&hotspot) == ESP_OK && hotspot.num > 0;
                 const espn::OfflineTick tick = espn::offline_tick(facts, id(gd_offline_seconds));
-                if (tick.step == espn::OfflineStep::APP_HOLD && id(gd_offline_seconds) > 0)
-                  ESP_LOGI("wifi", "App connected, holding the offline restart");
+                if (tick.step == espn::OfflineStep::SETUP_HOLD && id(gd_offline_seconds) > 0)
+                  ESP_LOGI("wifi", "%s, holding the offline restart",
+                           facts.app       ? "App connected"
+                           : facts.hotspot ? "A phone is on the hotspot"
+                                           : "Top button pressed, setup open");
                 if (tick.step == espn::OfflineStep::COUNT || tick.step == espn::OfflineStep::RESTART)
                   ESP_LOGW("wifi", "Offline for %d s", tick.counted);
                 id(gd_offline_seconds) = tick.kept();
                 if (tick.step == espn::OfflineStep::RESTART) {
-                  ESP_LOGW("wifi", "A minute with no Wi-Fi, restarting");
+                  ESP_LOGW("wifi", "%d s with no Wi-Fi, restarting", tick.counted);
                   App.safe_reboot();
                 }
 
@@ -748,8 +776,11 @@ http_request:
   # out, ESPHome would use 3 x timeout + 1 s, and each request ending would
   # cut that back to 30 s.
   watchdog_timeout: 30s
-  # ESPN, its logo CDN and GitHub Pages all use Let's Encrypt, which is in the
-  # ESP-IDF certificate bundle, so every fetch (including firmware) is verified.
+  # Every fetch, firmware included, is checked against ESP-IDF's list of trusted
+  # certificates plus Let's Encrypt's two new roots (esp32: above), which
+  # ESPN's scores and logos and the update site use. A server that isn't on it
+  # is refused, except for public scores, logos and forecasts, which are read
+  # and marked unverified (cert_trust.h).
   verify_ssl: true
   buffer_size_rx: 2048
 
@@ -871,6 +902,9 @@ gameday:
           id(gameday_ctl).walk_draw(logo, id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(),
                                     id(spleen_16)->get_lv_font(), id(spleen_32)->get_lv_font(),
                                     id(gd_logo_blank), id(qc_active));
+        // Sync with my TV's delay, for Home Assistant's number (tv_delay.cpp)
+        if (x == "tv_delay")
+          id(gd_tv_delay).publish_state(id(gameday_ctl).tv_delay());
         // Good night, before the night schedule turns the screen off (night_screen.cpp)
         if (x == "night_bye")
           id(gameday_ctl).night_bye_draw(id(spleen_8)->get_lv_font(), id(spleen_12)->get_lv_font(), id(spleen_16)->get_lv_font(),
@@ -924,6 +958,13 @@ gameday:
           lambda: 'return x == "golf";'
         then:
           - script.execute: gd_golf_card
+    # The Champions card, drawn by the component where the golf card's box is
+    # (components/gameday/champ_card.cpp), which also takes it down
+    - if:
+        condition:
+          lambda: 'return x == "champ";'
+        then:
+          - lambda: 'id(gameday_ctl).champ_card_up(id(tt_golf));'
     # The news card (pages/gameday-live.yaml)
     - if:
         condition:
@@ -1266,8 +1307,29 @@ number:
     entity_category: config
     set_action:
       - lambda: 'id(gameday_ctl).sync_soon();'
+  # Sync with my TV (components/gameday/tv_delay.h): the board's game this
+  # many seconds late, for a stream that runs behind. The component keeps it
+  # and publishes it from on_action above.
+  - platform: template
+    name: "TV delay"
+    id: gd_tv_delay
+    icon: "mdi:television-play"
+    min_value: 0
+    max_value: 90
+    step: 1
+    unit_of_measurement: "s"
+    entity_category: config
+    update_interval: never
+    set_action:
+      - lambda: 'id(gameday_ctl).set_tv_delay((int) x);'
 
 button:
+  - platform: template
+    name: "My TV just showed it"
+    id: gd_tv_sync
+    icon: "mdi:television-shimmer"
+    on_press:
+      - lambda: 'id(gameday_ctl).tv_sync();'
   - platform: template
     name: "Check for Updates"
     id: gd_check_update
@@ -1301,7 +1363,7 @@ button:
           gameday::GamedayComponent::forget_dark();
           App.safe_reboot();
   # ESPHome's factory_reset button, plus the storage area's files, the
-  # picture library, which aren't in NVS (components/storage). It keeps one
+  # picture library, which aren't in NVS (components/storage_area). It keeps one
   # thing: the size a ready-made unit was built as at the bench, so it comes
   # back laid out for its panels (components/panel_layout). Same name, icon
   # and class as ESPHome's, so Home Assistant, the apps and the device page

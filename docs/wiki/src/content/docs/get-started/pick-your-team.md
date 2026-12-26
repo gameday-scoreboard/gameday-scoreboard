@@ -11,7 +11,11 @@ Favorites are the only way to pick a team.
 
 ## From the Game Day app
 
-Once the app has put the panel on your Wi-Fi, it opens the panel so you can add your teams. Later, open the **Teams** tab and tap **Add a favorite** to add more. The app's team chooser has a tab for each league, with the same search and **On now** tab as the device page's. See [The Game Day app](/get-started/the-app/).
+Once the app has put the panel on your Wi-Fi, it opens the panel so you can add your teams. Later, open the **Teams** tab and tap **Add a favorite** to add more. The app's team chooser has a tab for each league, with the same search, and an **On now** tab for today's games. See [The Game Day app](/get-started/the-app/).
+
+:::note[Coming in the next app update]
+The iPhone app's team chooser opens on a list of sports, as the device page's does: tap a sport, then a league, then your team. Once you have teams, it has tabs for their leagues and **More leagues** for the rest.
+:::
 
 ## From the device page
 
@@ -63,17 +67,15 @@ The search box looks through every league, whichever of these you're on.
 
 The first tab in the team chooser, **On now**, lists today's games across the leagues, straight from ESPN. They're grouped as **Live now**, **Later today**, **Final** and **Postponed or canceled**. Tap the side you want to follow to add that team.
 
-Your browser reads this list from ESPN, so the tab needs your phone or computer to be online, not only the panel.
+On the device page, **On now** starts with the leagues you follow, your favorites' and the ones on in **Live games**, and says which. **Show every league** adds the rest of today's games.
+
+Your browser reads this list from ESPN, so the tab needs your phone or computer to be online, not only the panel. On the device page, **This device couldn't reach ESPN** means that phone or computer got no answer, and **Couldn't load** names the leagues missing from the list. Open the tab again in a moment and it tries again.
 
 On the device page, search on **On now** finds a team that isn't playing today. Today's games that match come first, then the other teams that match under a **Teams** heading, with their league, and a tap adds one.
 
 On the device page, each league tab starts with that league's games today, the same way **On now** shows them, with all of its teams under them. **Final** and **Postponed or canceled** start folded; tap the heading to open one. A league with no games today shows just its teams.
 
-The iPhone app's league tabs do the same.
-
-:::note[Coming in the next app update]
-The Android app's league tabs do the same.
-:::
+The league tabs in the Game Day app do the same.
 
 ## Changes take effect right away
 
