@@ -6677,6 +6677,9 @@ test("the game events card says how the last post went, and hides on firmware wi
   await reset(request, { hook: "http://192.168.1.20/a", hookpost: { status: 0, sent: 0, dropped: 0 } });
   await page.reload();
   await expect(page.locator("#evHookRead")).toHaveText("The last post got no answer. Check the address and that the listener is running.");
+  await reset(request, { hook: "http://192.168.1.20/a", hookpost: { status: 200, sent: 1, dropped: 2, started: true } });
+  await page.reload();
+  await expect(page.locator("#evHookRead")).toHaveText("Posting fine: 1 event delivered, 2 never went out.");
   // No memory for the task that posts: status 0 too, but nothing was sent.
   await reset(request, { hook: "http://192.168.1.20/a", hookpost: { status: 0, sent: 0, dropped: 1, started: false } });
   await page.reload();

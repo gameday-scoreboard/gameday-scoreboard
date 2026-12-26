@@ -6798,7 +6798,7 @@ const homeColleges = (state) => {
     else if (!post || post.status === undefined) line.textContent = "Nothing posted yet. The next event goes there.";
     else if (post.status === 0) line.textContent = "The last post got no answer. Check the address and that the listener is running.";
     else if (post.status < 200 || post.status >= 300) line.textContent = "The last post got an error (HTTP " + post.status + ").";
-    else line.textContent = "Posting fine: " + post.sent + (post.sent === 1 ? " event" : " events") + " delivered" + (post.dropped ? ", " + post.dropped + " dropped while the listener was slow." : ".");
+    else line.textContent = "Posting fine: " + post.sent + (post.sent === 1 ? " event" : " events") + " delivered" + (post.dropped ? ", " + post.dropped + " never went out." : ".");
   };
   $("#evPregame").onchange = () => {
     const v = $("#evPregame").value;
