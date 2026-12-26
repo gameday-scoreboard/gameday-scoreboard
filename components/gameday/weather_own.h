@@ -10,6 +10,7 @@
 #include "poll_timing.h"
 #include "weather.h"
 
+#include <cstdlib>
 #include <cstring>
 
 namespace espn {
@@ -27,9 +28,18 @@ inline int32_t own_minutes(int64_t at, WxUtcOffset offset) {
 inline int64_t own_epoch(const char *t) {
   const int32_t local = wx_local_minutes(t);
   const char *zone = local == 0 ? nullptr : strpbrk(t + 16, "Z+-");
-  int h = 0, m = 0;
-  if (zone == nullptr || (*zone != 'Z' && (sscanf(zone + 1, "%2d:%2d", &h, &m) != 2 || h < 0 || h > 14 || m < 0 || m > 59)))
+  if (zone == nullptr)
     return 0;
+  int h = 0, m = 0;
+  if (*zone != 'Z') {
+    char *end = nullptr;
+    h = (int) strtol(zone + 1, &end, 10);
+    if (end != zone + 3 || *end != ':')
+      return 0;
+    m = (int) strtol(zone + 4, &end, 10);
+    if (end != zone + 6 || h < 0 || h > 14 || m < 0 || m > 59)
+      return 0;
+  }
   return ((int64_t) local - (*zone == '-' ? -1 : 1) * (h * 60 + m)) * 60;
 }
 
