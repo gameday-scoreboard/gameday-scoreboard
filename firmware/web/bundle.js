@@ -4930,7 +4930,7 @@ $("#nightLevelVal").textContent = S.nightlevel;
 $("#nightLevelRow").hidden = !S.nightscreen;
 const pick = !S.night ? 0 : S.nightscreen ? 1 : 2;
 [...$("#nightPick").children].forEach((b, i) => setOn(b, i === pick, "aria-pressed"));
-$("#nightHint").textContent = ["", "A live game brings it back to full brightness.", "A live game turns it back on."][pick];
+$("#nightHint").textContent = ["", "A live game brings it back to full brightness.", "The screen stays dark, during a live game too."][pick];
 const until = clock12(S.nightend, true);
 const skipped = S.night_now === "skipped";
 $("#nightName").textContent = S.night_now === "game" ? "Night mode paused for a live game"
@@ -4942,7 +4942,7 @@ const btn = $("#nightBtn");
 btn.hidden = S.night_now === "game" || S.night_now === "off";
 btn.textContent = skipped ? "Back to night mode" : "Turn on for tonight";
 $("#nightOff").hidden = S.night_now !== "off";
-$("#nightOffText").textContent = "Screen off for the night, until " + until + ". A live game of your team turns it back on.";
+$("#nightOffText").textContent = "Screen off for the night, until " + until + ", during a live game too.";
 };
 $("#nightBtn").onclick = $("#nightOn").onclick = async () => {
 await doAction(S.night_now === "skipped" ? "night_resume" : "night_skip");
@@ -8370,6 +8370,8 @@ renderHome();
 if (scr === "Y2") {
 $("#wizNightSet").hidden = !S.night;
 $("#wizNightLevelRow").hidden = !S.nightscreen;
+$("#wizNightLate").textContent = S.nightscreen ? "A game of yours that runs late stays at full brightness until it ends."
+: "The panel stays dark for those hours, during a game of yours too.";
 }
 if (scr === "P") {
 $("#wizSays").textContent = wizSentence();
@@ -8797,8 +8799,10 @@ set.appendChild(wizSeg("Overnight, the panel should", [["1", "Dim"], ["0", "Go d
 const level = wizSlider("Night brightness", "wizNightLevel", S.nightlevel || 16, (v) => setGD({ nightlevel: v }));
 level.id = "wizNightLevelRow";
 set.appendChild(level);
+const late = el("p", "hint");
+late.id = "wizNightLate";
+set.appendChild(late);
 body.appendChild(set);
-body.appendChild(el("p", "hint", "A game of yours that runs late stays at full brightness until it ends."));
 },
 },
 Y3: {

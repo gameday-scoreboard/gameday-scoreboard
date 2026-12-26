@@ -345,7 +345,7 @@ Every card is on to start except News headlines, the Game Day card and Weather (
 
 ### At night
 
-**Night schedule** is off to start. **Overnight, the panel should** has three choices: **Stay on**, **Dim** or **Go dark**. With Dim or Go dark, set **Starts at** and **Ends at**, and for Dim the **Night brightness**. A live game of your team or a favorite brings the panel to normal brightness. The remote, a team pick or **Panel on** turns the schedule off for the rest of the night. See [Night schedule](/using/brightness-and-clock/#night-schedule).
+**Night schedule** is off to start. **Overnight, the panel should** has three choices: **Stay on**, **Dim** or **Go dark**. With Dim or Go dark, set **Starts at** and **Ends at**, and for Dim the **Night brightness**. On Dim, a live game of your team or a favorite brings the panel to normal brightness. On Go dark, the panel stays dark during a live game too. The remote, a team pick or **Panel on** turns the schedule off for the rest of the night. See [Night schedule](/using/brightness-and-clock/#night-schedule).
 
 ### The other screens
 

@@ -1,0 +1,4 @@
+- try: With Night schedule on and Screen at night off, let a game of your team run past Starts at. The panel says Good night and goes dark during the game, and stays dark until Ends at.
+- try: With After the game on Stay on the scoreboard, press the top button during that game. The panel comes on at the game with its score current, and stays on for the rest of the night.
+- try: Let a game of your team start while the panel is dark for the night. It stays dark, and comes on at Ends at.
+- try: With Screen at night on, a late game of your team still keeps the panel at its normal brightness until the final.
