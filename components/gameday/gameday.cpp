@@ -1579,7 +1579,7 @@ void GamedayComponent::set_fx_controls(select::Select *effect, select::Select *p
     if (this->fx_own_change_)
       return;
     if (!this->fx_yielding_)
-      this->rot_hand_pick_("a page was picked under Showing");
+      this->rot_hand_pick_("a page was picked under Showing", this->fx_page_is_("Scoreboard"));
     this->fx_ours_ = false;
     if (this->fx_yielding_ || !this->wake_fx_ || this->wake_state_.held)
       return;
@@ -2183,10 +2183,12 @@ void GamedayComponent::keep_favorite_(uint8_t league, uint32_t id) {
 }
 
 void GamedayComponent::remote_show_(::espn::RemoteKind page, const ::espn::RemoteTarget &fx) {
+  const ::espn::WakeInputs in = this->wake_inputs_();
+  const bool due = this->rotating() && ::espn::wake_page_due(this->wake_, this->wake_state_, in);
   this->rot_hand_pick_("the remote picked a page");
   if (page == ::espn::RemoteKind::SCOREBOARD && !this->wake_state_.held &&
-      (this->wake_clock_ || this->wake_smart_ || this->wake_fx_ || this->wake_fl_ || this->wake_wxp_ ||
-       ::espn::wake_page_waits(this->wake_, this->wake_state_, this->wake_inputs_()))) {
+      (due || this->wake_clock_ || this->wake_smart_ || this->wake_fx_ || this->wake_fl_ || this->wake_wxp_ ||
+       ::espn::wake_page_waits(this->wake_, this->wake_state_, in))) {
     ESP_LOGI(TAG, "After the game: the remote asked for the scoreboard, so no %s until the next game's final",
              ::espn::after_word(this->wake_.after));
     this->wake_state_.held = true;
@@ -4678,6 +4680,11 @@ void GamedayComponent::wake_tick_() {
   ::espn::wake_next_event(this->wake_state_, this->sport_.seen, in.sport);
   const uint8_t sports_had = this->wake_state_.sport_woke;
   const ::espn::WakeStep step = ::espn::wake_step(this->wake_, this->wake_state_, in);
+  // A game of the owner's takes the panel from their rotation (rotation.h) as
+  // from a picked page. Known under a kept score too, for when that ends.
+  const bool rotating = this->rotating();
+  this->rot_game_(rotating && this->wake_.notake == 0 &&
+                  ::espn::take_game_time(this->wake_, this->wake_state_, in));
   if (this->keep_up() && this->display_on()) {
     this->save_wake_state_();
     return;  // the page under a kept score stays as it is
@@ -4718,12 +4725,8 @@ void GamedayComponent::wake_tick_() {
     this->rebuild_state_(&this->last_fields_);
   }
   this->save_wake_state_();
-  // The owner's rotation (rotation.h) has the time between games: After the
-  // game puts no page of its own up, though it can still turn the panel off.
-  // A game of the owner's takes the panel from it as from a picked page.
-  const bool rotating = this->rotating();
-  this->rot_game_(rotating && this->wake_.notake == 0 &&
-                  ::espn::take_game_time(this->wake_, this->wake_state_, in));
+  // The rotation has the time between games: After the game puts no page of
+  // its own up, though it can still turn the panel off.
   // A Live games board on another game, anyone's, keeps that game: the
   // clock is only for its own team's card.
   const bool no_page = rotating || (this->live_mode_() && !this->live_fallback_);
@@ -4735,7 +4738,9 @@ void GamedayComponent::wake_tick_() {
   const bool changed = clock != this->wake_clock_ || smart != this->wake_smart_ || fx != this->wake_fx_ ||
                        flights != this->wake_fl_ || weather != this->wake_wxp_ || was_asleep != this->wake_state_.asleep;
   // Games take over first, so a page it took comes back at the final before
-  // After the game looks (wake_page_moves).
+  // After the game looks (wake_page_moves). With the rotation on, a page from
+  // before it coming down is nobody's pick.
+  this->rot_moving_(rotating);
   ::espn::wake_page_moves([&]() { this->take_tick_(in); }, [&]() {
     if (fx != this->wake_fx_) {
       // fx_between_tick_ puts the page up or takes it down on its next check.
@@ -4772,6 +4777,7 @@ void GamedayComponent::wake_tick_() {
         this->emit_({});
     }
   });
+  this->rot_moving_(false);
   if (changed)
     this->rebuild_state_(&this->last_fields_);
 }

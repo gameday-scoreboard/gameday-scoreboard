@@ -170,11 +170,18 @@ gameday:
               // current_option() is empty, with a null c_str(), before the first page
               const auto cur = id(page_manager).current_option();
               if (!cur.empty() && strcmp(cur.c_str(), page) == 0) {
-                // After the game's Smart board is up, and the button picks
-                // it: it stays until somebody picks something else.
+                // Up from After the game or the owner's rotation, and the
+                // button picks it: it stays until somebody picks something
+                // else, through a restart too.
                 if (want == K::SMART && !id(gd_sb_pinned)) {
                   id(gd_sb_pinned) = true;
                   id(gd_sb_pin_sync).execute();
+                } else if (want == K::CLOCK && !id(gd_clock_pinned)) {
+                  id(gd_clock_pinned) = true;
+                  id(gd_clock_pin_sync).execute();
+                } else if (want == K::EFFECTS && !id(gd_fx_pinned) && !id(gameday_ctl).fx_between_up()) {
+                  id(gd_fx_pinned) = true;
+                  id(gd_fx_pin_sync).execute();
                 }
                 return;
               }

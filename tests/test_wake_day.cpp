@@ -539,6 +539,23 @@ static void test_after_game_sport() {
   in.now = at_minute(over);
   CHECK(!take_game_time(w, s, in));
   CHECK(!wake_weather(w, s, in) && wake_page_waits(w, s, in));
+  // Picking the Scoreboard while the owner's rotation plays ends that page
+  // too, whether it waits for the race or would go up now
+  CHECK(wake_page_due(w, s, in));
+  in.sport.on = 0;
+  CHECK(wake_page_due(w, s, in));
+  s.held = true;
+  CHECK(!wake_page_due(w, s, in) && !wake_weather(w, s, in));
+  s.held = false;
+  in.owner_live = true;
+  CHECK(!wake_page_due(w, s, in));
+  in.owner_live = false;
+  for (After none : {After::SCOREBOARD, After::OFF}) {
+    w.after = (uint8_t) none;
+    CHECK(!wake_page_due(w, s, in));
+  }
+  w.after = (uint8_t) After::WEATHER;
+  in.sport.on = kF1;
   // Somebody else's live game keeps that page away already
   in.others = true;
   CHECK(!wake_page_waits(w, s, in));

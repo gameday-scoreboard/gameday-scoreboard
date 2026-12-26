@@ -482,6 +482,14 @@ inline bool wake_page_waits(const WakePrefs &p, const WakeState &s, const WakeIn
          p.after != (uint8_t) After::OFF && wake_between(p, s, in);
 }
 
+// After the game has a page of its own to put over the Scoreboard now, or
+// once a race, round or bout is over. While the owner's rotation plays none of
+// its pages are up, so this says whether a pick has one to end.
+inline bool wake_page_due(const WakePrefs &p, const WakeState &s, const WakeInputs &in) {
+  return p.after != (uint8_t) After::SCOREBOARD && p.after != (uint8_t) After::OFF &&
+         (wake_page_between(p, s, in) || wake_page_waits(p, s, in));
+}
+
 // After the game is Clock and it is between games.
 inline bool wake_clock(const WakePrefs &p, const WakeState &s, const WakeInputs &in) {
   return p.after == (uint8_t) After::CLOCK && wake_page_between(p, s, in);

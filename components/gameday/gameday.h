@@ -843,6 +843,9 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   // in this: the panel taking the screen back is not the owner picking a
   // page, so the effect between games comes back when the reason ends.
   void set_fx_yielding(bool on) { this->fx_yielding_ = on; }
+  // Whether a screen an effect would cover is up: the address and the reset
+  // countdown, the QC screen, the FCC information (pages/effects.yaml).
+  void set_fx_covers(bool (*covers)()) { this->fx_covers_ = covers; }
   // Show now over the Effects page (media_card.cpp, pages/effects.yaml): a
   // Show now picture is on the screen, and the effect is paused under it.
   // While held, LVGL draws the picture, the effect's loop is parked, Showing
@@ -2439,7 +2442,8 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   void set_rotation_(bool on);
   void rot_show_now_(int place, const std::string &what, bool keep);  // set_request.h ROT_GO, ROT_HOLD
   void rot_play_on_();
-  void rot_hand_pick_(const char *who);
+  void rot_hand_pick_(const char *who, bool board = false);  // board: they picked the Scoreboard
+  void rot_moving_(bool on);
   void rot_game_(bool game);
   void rot_state_(char *text, size_t cap, int &row, bool &game, bool &held) const;
   bool rot_pictures_() const;  // on, with a picture in it
@@ -2474,6 +2478,7 @@ class GamedayComponent : public Component, public AsyncWebHandler {
   bool fx_want_{false};
   bool fx_ours_{false};
   bool fx_own_change_{false};
+  bool (*fx_covers_)(){nullptr};
   bool fx_yielding_{false};
   uint32_t fx_between_ms_{0};
   void fx_between_tick_();  // from loop(), four times a second

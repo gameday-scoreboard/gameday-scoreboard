@@ -152,11 +152,9 @@ void GamedayComponent::set_rotation_(bool on) {
   r->play = ::espn::RotPlay{};
   r->bad_id = 0;
   this->rot_save_();
-  // After the game's page comes down now, which is no pick of the owner's,
-  // and a game on now has the panel before the first row would.
-  r->moving = true;
+  // After the game's page comes down now, and a game on now has the panel
+  // before the first row would.
   this->wake_tick_();
-  r->moving = false;
   r->tick_ms = millis();
   this->rebuild_state_(&this->last_fields_);
 }
@@ -179,12 +177,27 @@ void GamedayComponent::rot_store_off_(const char *why, bool board) {
   });
 }
 
+void GamedayComponent::rot_moving_(bool on) {
+  if (this->rotation_ != nullptr)
+    this->rotation_->moving = on;
+}
+
 // Somebody picked a page: under Showing, in Home Assistant, on the remote.
-void GamedayComponent::rot_hand_pick_(const char *who) {
+void GamedayComponent::rot_hand_pick_(const char *who, bool board) {
   // In the first seconds, before a row is up, a page going up can be one from
   // before the restart.
-  if (this->rotating() && !this->rotation_->moving && (this->rotation_->play.started || millis() > 10000))
-    this->rot_store_off_(who, false);
+  if (!this->rotating() || this->rotation_->moving || (!this->rotation_->play.started && millis() <= 10000))
+    return;
+  // After the game's page would go up over the Scoreboard they picked. The
+  // Clock there is part of the Scoreboard, so it can.
+  if (board && this->wake_.after != (uint8_t)::espn::After::CLOCK &&
+      ::espn::wake_page_due(this->wake_, this->wake_state_, this->wake_inputs_())) {
+    ESP_LOGI(TAG, "After the game: the Scoreboard was picked, so no %s until the next game's final",
+             ::espn::after_word(this->wake_.after));
+    this->wake_state_.held = true;
+  }
+  this->fx_ours_ = false;  // an effect up now is theirs
+  this->rot_store_off_(who, false);
 }
 
 // With keep the row stays up until play is pressed (rot_play_on_).
@@ -334,15 +347,18 @@ int GamedayComponent::rot_slot_(uint32_t id) const {
 }
 
 // Whether a row can go up now. A picture that was deleted, and Effects while
-// something keeps the page off (pages/effects.yaml gd_fx_yield), are skipped.
+// something keeps the page off (pages/effects.yaml gd_fx_yield), are skipped:
+// an effect draws over everything, so what the panel has to say would be lost.
 bool GamedayComponent::rot_can_(const RotRow &row, uint32_t now) {
   const RotState *r = this->rotation_;
   if (::espn::rot_is_picture(row) && r->bad_id == row.id && now - r->bad_ms < kRotBadMs)
     return false;
   switch ((RotKind) row.kind) {
     case RotKind::EFFECTS:
-      return this->guard_mark() == 0 && !this->captive_ && network::is_connected() && !this->say_up_(now) &&
-             !this->night_bye_up();
+      return this->guard_mark() == 0 && network::is_connected() && !this->say_up_(now) && !this->night_bye_up() &&
+             !::espn::msg_trouble(this->misses_, this->captive_,
+                                  ::espn::clock_late(this->clock_set_(), this->since_join_ms_())) &&
+             (this->fx_covers_ == nullptr || !this->fx_covers_());
     case RotKind::PIC:
       return this->rot_slot_(row.id) >= 0;
     case RotKind::LIB:

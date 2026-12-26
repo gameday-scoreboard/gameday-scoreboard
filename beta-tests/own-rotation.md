@@ -9,3 +9,4 @@
 - bench [memory]: Free memory holds steady through a night of a list with GIFs, Weather and Effects in it.
 - bench: Two or four games at once on the Scoreboard's turn, and a picture's turn over them, on a 256x64 and a 128x128 screen.
 - bench: Two panels on Split the games, one with a list playing: it gives its game up while another screen has its turn.
+- bench: With Effects kept up, hold the panel's button until the address shows. The effect gives way, and it comes back about 20 seconds after you let go.
