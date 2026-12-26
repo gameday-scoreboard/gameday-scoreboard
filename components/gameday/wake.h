@@ -7,7 +7,8 @@
 // game's final has been up for the league's linger: stay on the scoreboard
 // (as before), turn off, or show the clock until the next game is near. The night schedule
 // (night.h) still has the last word on brightness, so a panel woken inside
-// its hours stays dim or dark until the game is live. Off out of the box.
+// its hours stays dim until the game is live, or dark until they end. Off out
+// of the box.
 // Pure, with no ESPHome includes, so the host tests compile it directly.
 #pragma once
 
@@ -300,11 +301,13 @@ inline WakeInputs wake_inputs(const WakeFacts &f) {
 
 // The night schedule's state now. A game of the owner's is only asked about
 // inside the hours, where it matters. A game people keep score of on the
-// panel holds the night off as the owner's does.
+// panel holds the night off until they are done, a screen-off night too: they
+// are using the panel.
 inline Night night_now(const NightPrefs &n, const WakeFacts &f, bool skipped) {
   const bool owner_live = n.on && f.clock_valid && night_window(n.start, n.end, f.minute) &&
-                          (f.keep || owner_live_night(owner_games(f)));
-  return night_state(n, f.clock_valid, f.minute, owner_live, skipped);
+                          owner_live_night(owner_games(f));
+  const Night night = night_state(n, f.clock_valid, f.minute, owner_live, skipped);
+  return f.keep && night_holding(night) ? Night::GAME : night;
 }
 
 enum class WakeStep : uint8_t { NONE, WAKE, SLEEP };
@@ -449,7 +452,7 @@ inline WakeStep wake_step(const WakePrefs &p, WakeState &s, const WakeInputs &in
 
 // What a step does to the panel's light, on or off now. A light the night
 // schedule switched off (NightLight) counts as on for the wake: the schedule
-// lights it once the game is live. Off for another reason inside a screen-off
+// lights it at the end of the night. Off for another reason inside a screen-off
 // night (night_dark), a wake hands it to the schedule, still dark. SLEEP takes
 // it from the schedule, so the morning leaves it off.
 enum class WakeLight : uint8_t { NONE, ON, OFF };
