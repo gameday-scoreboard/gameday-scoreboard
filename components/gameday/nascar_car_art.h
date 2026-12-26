@@ -1,20 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Brandon Harvey. Game Day Scoreboard firmware; see NOTICE.md.
 // The stock car on the NASCAR page and the digits on its door, made by
-// tools/nascar_art/pack.py; do not edit. racing_cars.h draws them.
+// tools/race_art/pack.py; do not edit. racing_cars.h draws them.
 #pragma once
 
-#include "league_switches.h"
+#include "race_art.h"
 
 #if LEAGUE_NASCAR()
 
-#include <cstdint>
-
 namespace espn {
 
-// The light whatever the paint is (red, green, blue), then how much of the
-// body's color and of the trim's, all (v / 255)^2 * 6 in linear light, and how
-// solid the pixel is.
 inline constexpr uint8_t kNascarCarTable[255][6] = {
     {30,31,32,2,93,255}, {25,26,27,109,2,255}, {27,27,27,129,2,255}, {124,123,113,2,48,243}, {32,32,33,129,3,255},
     {36,37,40,73,1,255}, {0,0,0,0,0,194}, {27,27,27,1,135,255}, {136,138,133,8,80,255}, {10,10,10,1,1,226},
@@ -69,15 +64,6 @@ inline constexpr uint8_t kNascarCarTable[255][6] = {
     {31,32,33,106,68,255}, {33,33,34,104,1,255}, {27,27,27,137,0,255}, {13,13,13,1,17,255}, {25,25,25,2,13,255},
 };
 
-struct NascarSprite {
-  uint8_t w, h;
-  const uint8_t (*row)[2];  // each row's first pixel and how many
-  const uint8_t *px;        // those pixels, row by row: an entry in kNascarCarTable
-  uint8_t dw, dh;           // a door digit's size
-  const uint8_t *digit;     // ten of them, two pixels a byte, each row a whole number of bytes
-  int8_t at[3][2];          // the top left of one digit, then of two
-};
-
 inline constexpr uint8_t kNascarRowSide62[][2] = {{22,12},{20,17},{6,33},{3,38},{3,40},{3,48},{4,51},{3,53},{3,54},{3,55},{3,55},{3,56},{3,56},{3,56},{4,55},{7,53},{6,54},{6,54},{18,31}};
 inline constexpr uint8_t kNascarPxSide62[] = {
     119,119,119,119,119,119,119,119,161,161,161,161,246,241,106,106,106,106,106,106,106,115,59,18,69,227,227,134,156,152,
@@ -128,7 +114,7 @@ inline constexpr uint8_t kNascarDigitSide62[] = {
     47,160,6,245,0,63,235,190,226,0,6,204,219,32,0,0,43,220,198,0,1,238,187,239,48,5,247,0,175,32,
     8,244,0,222,0,7,255,238,251,0,0,121,172,248,0,0,0,7,245,0,43,187,174,225,0,76,205,219,32,0,
 };
-inline constexpr NascarSprite kNascarSide62{62, 19, kNascarRowSide62, kNascarPxSide62, 9, 9, kNascarDigitSide62, {{26, 7}, {22, 7}, {29, 7}}};
+inline constexpr CarSprite kNascarSide62{62, 19, kNascarRowSide62, kNascarPxSide62, 9, 9, kNascarDigitSide62, {{26, 7}, {22, 7}, {29, 7}}};
 
 inline constexpr uint8_t kNascarRowSide56[][2] = {{19,14},{6,29},{3,34},{2,37},{3,44},{3,47},{3,48},{3,49},{3,50},{3,50},{3,50},{3,50},{3,51},{6,48},{5,49},{5,48}};
 inline constexpr uint8_t kNascarPxSide56[] = {
@@ -171,7 +157,7 @@ inline constexpr uint8_t kNascarDigitSide56[] = {
     11,227,56,242,14,255,255,224,47,131,78,176,95,80,47,128,62,255,253,32,3,103,97,0,0,22,118,48,2,223,
     255,227,7,242,5,245,10,224,7,242,10,253,222,224,1,120,143,176,0,0,47,128,111,255,253,32,38,119,97,0,
 };
-inline constexpr NascarSprite kNascarSide56{56, 16, kNascarRowSide56, kNascarPxSide56, 8, 9, kNascarDigitSide56, {{23, 5}, {20, 5}, {26, 5}}};
+inline constexpr CarSprite kNascarSide56{56, 16, kNascarRowSide56, kNascarPxSide56, 8, 9, kNascarDigitSide56, {{23, 5}, {20, 5}, {26, 5}}};
 
 inline constexpr uint8_t kNascarRowSide50[][2] = {{18,9},{16,14},{4,28},{2,32},{2,38},{3,41},{3,43},{3,44},{3,44},{3,44},{3,44},{3,45},{4,44},{5,44},{5,43}};
 inline constexpr uint8_t kNascarPxSide50[] = {
@@ -208,7 +194,7 @@ inline constexpr uint8_t kNascarDigitSide50[] = {
     175,48,63,169,207,0,111,16,156,0,111,203,247,0,6,136,80,0,0,72,134,0,7,251,207,96,12,144,31,96,
     14,181,127,48,7,238,255,0,0,0,156,0,108,187,247,0,72,136,80,0,
 };
-inline constexpr NascarSprite kNascarSide50{50, 15, kNascarRowSide50, kNascarPxSide50, 7, 8, kNascarDigitSide50, {{21, 5}, {18, 5}, {24, 5}}};
+inline constexpr CarSprite kNascarSide50{50, 15, kNascarRowSide50, kNascarPxSide50, 7, 8, kNascarDigitSide50, {{21, 5}, {18, 5}, {24, 5}}};
 
 inline constexpr uint8_t kNascarRowHero104[][2] = {{33,30},{30,35},{17,49},{15,53},{16,54},{16,56},{17,57},{16,60},{16,60},{16,66},{16,71},{15,75},{15,78},{15,80},{15,82},{16,82},{16,82},{17,82},{18,81},{20,79},{20,79},{17,82},{16,83},{20,79},{23,76},{26,73},{30,68},{33,67},{37,64},{40,61},{44,55},{47,52},{50,49},{54,42},{56,38},{60,30},{64,23},{69,7}};
 inline constexpr uint8_t kNascarPxHero104[] = {
@@ -323,7 +309,7 @@ inline constexpr uint8_t kNascarDigitHero104[] = {
     5,255,64,0,127,242,6,255,147,16,175,224,0,191,255,253,239,176,0,26,223,255,255,128,0,0,1,73,255,80,
     3,32,0,6,255,32,111,254,184,108,254,0,78,255,255,255,250,0,0,53,139,222,96,0,0,0,0,0,0,0,
 };
-inline constexpr NascarSprite kNascarHero104{104, 38, kNascarRowHero104, kNascarPxHero104, 12, 15, kNascarDigitHero104, {{31, 9}, {26, 8}, {36, 10}}};
+inline constexpr CarSprite kNascarHero104{104, 38, kNascarRowHero104, kNascarPxHero104, 12, 15, kNascarDigitHero104, {{31, 9}, {26, 8}, {36, 10}}};
 
 inline constexpr uint8_t kNascarRowHero66[][2] = {{22,15},{19,22},{10,33},{10,35},{10,37},{10,38},{10,42},{10,46},{10,49},{10,51},{10,52},{10,53},{11,52},{12,51},{11,52},{13,50},{16,47},{19,44},{23,41},{26,38},{29,34},{33,29},{36,24},{39,17},{44,4}};
 inline constexpr uint8_t kNascarPxHero66[] = {
@@ -376,7 +362,9 @@ inline constexpr uint8_t kNascarDigitHero66[] = {
     0,1,0,0,2,191,219,80,8,247,140,243,10,224,5,244,10,231,73,241,1,190,255,224,0,0,46,176,93,184,
     127,128,40,190,252,32,0,0,16,0,
 };
-inline constexpr NascarSprite kNascarHero66{66, 25, kNascarRowHero66, kNascarPxHero66, 8, 10, kNascarDigitHero66, {{20, 6}, {16, 6}, {23, 7}}};
+inline constexpr CarSprite kNascarHero66{66, 25, kNascarRowHero66, kNascarPxHero66, 8, 10, kNascarDigitHero66, {{20, 6}, {16, 6}, {23, 7}}};
+
+inline constexpr CarArt kNascarCar{kNascarCarTable, 255, &kNascarSide56, &kNascarSide62, &kNascarSide50, &kNascarHero104, &kNascarHero66};
 
 }  // namespace espn
 

@@ -52,7 +52,7 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
                                     "msgevery", "best",   "jump",   "banner",  "leaders", "night",
                                     "nightstart", "nightend", "nightscreen", "nightlevel", "favtake",
                                     "nick",   "lists",    "list",   "sport",   "tourney", "hook",    "pregame",
-                                    "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "flrad",   "flface",  "fllook",  "flrare", "flkind", "flempty", "fliss", "flrx",
+                                    "news",   "town",     "wxon",     "wxunit",   "wxline",   "wxlook",   "clklook", "clkdate", "flrad",   "flface",  "fllook",  "flrare", "flkind", "flempty", "fliss", "flrx",
                                     "flkey",  "cards",    "leaderboards", "wake",     "wakelead",
                                     "after",   "holidayfx", "takeover", "remote1", "remote2", "remote3", "remote4", "celebrate",
                                     "field",   "winbar",  "spark",   "records", "bigplays", "keepfav", "fxlists", "fxlist",
@@ -62,6 +62,9 @@ constexpr const char *kSetKeys[] = {"mode",   "rotate",   "rotsec",   "fav1",   
                                      "tv_delay", "tv_sync", "tv_pick", "tv_reject",
 #if LEAGUE_NASCAR()
                                      "nascardriver",
+#endif
+#if LEAGUE_INDYCAR()
+                                     "indycardriver",
 #endif
                                     };
 
@@ -139,6 +142,20 @@ inline int clamp_tv_delay(int seconds) {
   return seconds < kTvDelayMinSeconds ? kTvDelayMinSeconds : seconds > kTvDelayMaxSeconds ? kTvDelayMaxSeconds : seconds;
 }
 
+#if LEAGUE_UCL() || LEAGUE_UEL()
+// A club picked in the Champions League or the Europa League is followed in
+// its own league when this firmware has that: every game it plays, the cup's
+// too, and never the same club twice.
+inline uint8_t own_league(uint8_t league, uint32_t id) {
+  if (league != (uint8_t) League::UCL && league != (uint8_t) League::UEL)
+    return league;
+  for (const Team &t : kTeams)
+    if (t.espn_id == id && t.league != League::UCL && t.league != League::UEL && same_clubs((uint8_t) t.league, league))
+      return (uint8_t) t.league;
+  return league;
+}
+#endif
+
 // "nfl:6" -> league + id. False for "none"/"" (id 0) or garbage.
 inline bool parse_team_ref(const std::string &v, uint8_t &league, uint32_t &id) {
   league = 0;
@@ -152,6 +169,9 @@ inline bool parse_team_ref(const std::string &v, uint8_t &league, uint32_t &id) 
   if (info == nullptr)
     return false;
   league = (uint8_t) info->league;
+#if LEAGUE_UCL() || LEAGUE_UEL()
+  league = own_league(league, id);
+#endif
   return id != 0;
 }
 
@@ -320,6 +340,8 @@ inline bool live_scan_changed(uint8_t mode, const std::vector<League> &before, c
 //                    defaults to Default, speed and intensity to 128.
 //   fxlist:<name>    Showing: Effects, playing one of the effect playlists
 //                    (fx_playlists.h) by name from its start
+//   keep             Keep score (keep_score.h): a new game of the kind last
+//                    played, over whatever is showing
 // The pages (scoreboard to fxlist:) pick what Showing shows; the rest pick
 // what the panel follows. A button whose team, playlist, sport row, effect
 // or effect playlist is gone does what its default does, and the state says
@@ -338,10 +360,11 @@ enum class RemoteKind : uint8_t {
   EFFECTS = 10,
   LEAGUE = 11,
   FXLIST = 12,
+  KEEP = 13,
 };
 // The highest kind this firmware knows; a saved button past it (flash from a
 // newer build) goes back to its own favorite at boot.
-constexpr uint8_t kRemoteKindLast = (uint8_t) RemoteKind::FXLIST;
+constexpr uint8_t kRemoteKindLast = (uint8_t) RemoteKind::KEEP;
 constexpr size_t kRemoteNameMax = 16;  // a playlist's or effect playlist's name (playlists.h kListNameMax)
 // EFFECTS keeps its setup in the fields the other kinds use, so a saved
 // button stays the same size: name is the effect (the panel's spelling; the
@@ -459,7 +482,8 @@ inline bool remote_parse(const std::string &v, RemoteTarget &t) {
                 {"live", RemoteKind::LIVE},
                 {"scoreboard", RemoteKind::SCOREBOARD},
                 {"clock", RemoteKind::CLOCK},
-                {"smartboard", RemoteKind::SMART}};
+                {"smartboard", RemoteKind::SMART},
+                {"keep", RemoteKind::KEEP}};
   for (const auto &w : kWords)
     if (v == w.word) {
       t.kind = (uint8_t) w.kind;
@@ -541,6 +565,8 @@ inline std::string remote_text(const RemoteTarget &t) {
       return "clock";
     case RemoteKind::SMART:
       return "smartboard";
+    case RemoteKind::KEEP:
+      return "keep";
     case RemoteKind::EFFECTS:
       return "fx:" + remote_name(t) + "," + remote_fx_palette(t) + "," + std::to_string((unsigned) t.sport) + "," +
              std::to_string((unsigned) (t.id & 0xFF));
@@ -618,6 +644,8 @@ enum class SetKind : uint8_t {
   WXUNIT,       // value, the weather's degrees: kWxUnitAuto, kWxUnitF or kWxUnitC (weather.h)
   WXLINE,       // value, the Weather page's bottom line: a WxHold (weather.h), 0 the facts take turns
   WXLOOK,       // value, the Weather page's look: 0 they take turns, 1 sky, 2 big picture, 3 day ahead (weather.h, kWxLookPicks)
+  CLOCK_LOOK,   // value, the Clock page's look: a ClkLook (clock_look.h), 0 digital
+  CLOCK_DATE,   // on, Digital's small line with the date and AM or PM (clock_digital.h)
   LEADERBOARDS, // value, the leaderboard leagues picked, a bit per League; named, the leagues the request sets (leaderboards.h)
   FL_RADIUS,    // value, the Flights page's distance step, 0 to kFlRadiusSteps - 1 (flights.h)
   FL_FACE,      // value, kept and ignored: the window's way (0 any, 1 to 8 for N to NW); the card's plane is the highest now (flights.h pick_card)
@@ -660,6 +688,9 @@ enum class SetKind : uint8_t {
   TV_REJECT,     // Wrong play?: not the one it was set by
 #if LEAGUE_NASCAR()
   NASCAR_DRIVER,  // text, the driver NASCAR's board follows, "4480:Chris Buescher"; "" for none
+#endif
+#if LEAGUE_INDYCAR()
+  INDYCAR_DRIVER,  // and IndyCar's
 #endif
 };
 
@@ -984,6 +1015,14 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     return board_driver_from(v, d);
   }
 #endif
+#if LEAGUE_INDYCAR()
+  if (k == "indycardriver") {
+    op.kind = SetKind::INDYCAR_DRIVER;
+    op.text = v;
+    BoardDriver d;
+    return board_driver_from(v, d);
+  }
+#endif
   if (k == "f1driver") {
     // The driver's code, "nor" read as "NOR"; "" for none
     op.kind = SetKind::F1_DRIVER;
@@ -1129,6 +1168,12 @@ inline bool parse_set(const std::string &k, const std::string &v, SetOp &op, siz
     op.kind = SetKind::WXLOOK;
     return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kWxLookPicks;
   }
+  if (k == "clklook") {
+    op.kind = SetKind::CLOCK_LOOK;
+    return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kClkLooks;
+  }
+  if (k == "clkdate")
+    return on(SetKind::CLOCK_DATE);
   if (k == "flrad") {
     op.kind = SetKind::FL_RADIUS;
     return parse_whole_int(v, op.value) && op.value >= 0 && op.value < (int) kFlRadiusSteps;

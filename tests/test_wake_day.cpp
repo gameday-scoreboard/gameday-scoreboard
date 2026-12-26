@@ -220,8 +220,7 @@ static void test_favorites_day() {
       {22 * 60 + 15, kAsleep},
       {22 * 60 + 30, kNear},
       {23 * 60, kGame},
-      {24 * 60 + 65, kNightGame},     // a game of yours keeps the night hours lit
-      {24 * 60 + 95, kDark},          // the final is up, but the night setting is back
+      {24 * 60 + 95, kDark},          // the night goes dark mid-game, through the final
       {26 * 60, kAsleep},             // then Turn off, and nothing until the end of the walk
   }};
 
@@ -254,14 +253,14 @@ static void test_favorites_day() {
                              {24 * 60 + 95, WakeStep::SLEEP}}));
 }
 
-// Live games through the night hours, with favorite #1 an NHL team and
+// Live games through a dimmed night's hours, with favorite #1 an NHL team and
 // Favorites take over knowing its next start from the scan. After the game
-// on Turn off, the night schedule dark from 11 PM to 7 AM.
+// on Turn off, the night schedule from 11 PM to 7 AM.
 //  8 PM  somebody else's game on the board, to 9 PM, when the owner turns
 //        the panel off
 // 10:45  another game of somebody else's starts
-// 11:15  the wake turns the panel on for the owner's 11:30 game: dark, since
-//        the night hours have it and nothing of the owner's is on
+// 11:15  the wake turns the panel on for the owner's 11:30 game: dimmed, since
+//        nothing of the owner's is on
 // 11:30  the owner's game starts; the scan has it while the board stays on
 //        the other game
 // 11:50  the other game ends and Live games moves to the owner's
@@ -279,14 +278,13 @@ static void test_live_games_night() {
   p.wake.on = 1;
   p.wake.after = (uint8_t) After::OFF;
   p.night.on = 1;
-  p.night.screen_off = 1;
 
-  Expect e{"Live games night", {
+  Expect e{"Live games, dimmed night", {
       {21 * 60, kOther},
       {23 * 60 + 15, kOff},
-      {23 * 60 + 30, kDark},       // woken in the night hours: dark until the game is on
+      {23 * 60 + 30, kNear},       // woken in the night hours: dimmed until the game is on
       {25 * 60, kNightGame},       // the scan's game, then the board's, then the Clock picked
-      {25 * 60 + 30, kDark},       // the final with the Clock up: the night setting is back
+      {25 * 60 + 30, kFinal},      // the final with the Clock up: the night setting is back
       {27 * 60, kAsleep},
   }};
 
@@ -319,38 +317,154 @@ static void test_live_games_night() {
   CHECK(same_steps(p.steps, {{23 * 60 + 15, WakeStep::WAKE}, {25 * 60 + 30, WakeStep::SLEEP}}));
 }
 
-// Favorite teams through the night hours, the night schedule dark from 11 PM
-// to 7 AM and After the game on Turn off. The panel starts off and the wake
-// turns it on for a 10:30 PM NHL game; the owner picks the Clock at 12:15 AM,
-// and the final is read at 1:05 AM. Like Live games, the Clock keeps the panel
-// lit until the final, and the night setting comes back with the Clock up.
-static void test_favorites_night_clock() {
-  const int start = 22 * 60;
-  const int kick = 22 * 60 + 30, final = 25 * 60 + 5;
-  const int clock_from = 24 * 60 + 15;
+// People keep score of their own game on a lit panel from before a 1 PM NFL
+// kickoff until 45 minutes after its 4 PM final. After the game's Turn off
+// waits for them, then for the time a final stays up. A game kept while no
+// game of the owner's is on turns nothing off.
+static void test_keep_score_over_a_game() {
+  const int kick = 13 * 60, final = 16 * 60, kept_from = 12 * 60, kept_until = 16 * 60 + 45;
+  for (bool game : {true, false}) {
+    Panel p;
+    p.wake.on = 1;
+    p.wake.after = (uint8_t) After::OFF;
+    for (int m = 11 * 60; m < 20 * 60; m++) {
+      WakeFacts f;
+      f.favorites = true;
+      f.keep = m >= kept_from && m < kept_until;
+      if (game) {
+        f.board_in = f.board_owner = m >= kick && m < final;
+        if (m < kick)
+          f.kick = at_minute(kick);
+      }
+      p.tick(m, f, League::NFL, League::NFL);
+      if (m < kept_until + 30)
+        CHECK(p.power_on);
+    }
+    CHECK(p.power_on != game);
+    if (game)
+      CHECK(same_steps(p.steps, {{kept_until + 30, WakeStep::SLEEP}}));
+    else
+      CHECK(p.steps.empty());
+  }
+}
 
+// People keep score of their own game from 10 PM to 12:30 AM, with a screen-off
+// night from 11 PM to 7 AM: the panel stays lit until they are done, then goes
+// dark for the rest of the night.
+static void test_keep_score_dark_night() {
+  Panel p;
+  p.night.on = 1;
+  p.night.screen_off = 1;
+  for (int m = 21 * 60; m < 32 * 60; m++) {
+    WakeFacts f;
+    f.favorites = true;
+    f.keep = p.power_on && m >= 22 * 60 && m < 24 * 60 + 30;
+    p.tick(m, f, League::NFL, League::NFL);
+    CHECK(p.power_on == (m < 24 * 60 + 30 || m >= 31 * 60));
+  }
+}
+
+// Live games in a screen-off night, 11 PM to 7 AM, with After the game on Turn
+// off: once dark, the panel reads only what showing.h allows. The board starts
+// on `other` (somebody else's game, until minute other_final, 0 for none) or on
+// the owner's game, 10:30 PM to 1:05 AM, which the last scan had on either way.
+// Returns the minutes of the dark scans.
+static std::vector<int> live_games_dark(int other_final, Expect e, bool &lit_at_8) {
+  const int kick = 22 * 60 + 30, final = 25 * 60 + 5;
+  Panel p;
+  p.wake.after = (uint8_t) After::OFF;
+  p.night.on = 1;
+  p.night.screen_off = 1;
+  std::vector<int> scans;
+  bool on_other = other_final > 0, fallback = false, scan_owner = false;
+  bool board_in = true;  // the board's game at its last read
+  int read = 0;          // the last read that wasn't the live game's own
+  for (int m = 22 * 60; m <= 32 * 60; m++) {
+    const bool owner_on = m >= kick && m < final;
+    const bool dark = !p.power_on;
+    if (!dark)
+      read = m;
+    // The board's game, once a minute while it was live at the last read
+    if (board_in)
+      board_in = on_other ? m < other_final : owner_on || m < kick;
+    else if (dark && night_dark_read_due(p.state.was_live, board_in, (uint32_t) (m - read) * 60000)) {
+      read = m;
+      if (!on_other && owner_on) {
+        board_in = true;  // the game the scan moved to
+      } else {
+        scans.push_back(m);
+        scan_owner = owner_on;
+        fallback = !owner_on;
+        on_other = false;
+      }
+    }
+    if (m == kick)
+      scan_owner = true;
+    WakeFacts f;
+    f.live = true;
+    f.live_fallback = fallback;
+    f.board_in = board_in;
+    f.board_owner = !on_other;
+    f.scan_board = scan_owner && !on_other;
+    f.scan_other = scan_owner && on_other;
+    e.check(m, p.tick(m, f, League::NHL, League::NHL));
+  }
+  lit_at_8 = p.power_on;
+  return scans;
+}
+
+static void test_live_games_dark_night() {
+  bool lit = true;
+  // The owner's game on the board: one scan after its final is read, Turn off
+  // half an hour later, and the panel stays off at 7 AM.
+  std::vector<int> scans = live_games_dark(0, {"Live games, screen-off night", {
+      {23 * 60, kGame},
+      {25 * 60 + 36, kDark},
+      {33 * 60, kAsleep},
+  }}, lit);
+  CHECK((scans == std::vector<int>{25 * 60 + 6}));
+  CHECK(!lit);
+  // Somebody else's on the board to 12:30 AM: that scan moves to the owner's
+  // game, and one after its final finds nothing.
+  scans = live_games_dark(24 * 60 + 30, {"Live games, screen-off night, another game first", {
+      {22 * 60 + 30, kOther},
+      {23 * 60, kGame},
+      {25 * 60 + 36, kDark},
+      {33 * 60, kAsleep},
+  }}, lit);
+  CHECK((scans == std::vector<int>{24 * 60 + 31, 25 * 60 + 6}));
+  CHECK(!lit);
+  // Somebody else's outlasts the owner's: the scan comes when it ends.
+  scans = live_games_dark(26 * 60, {"Live games, screen-off night, another game last", {
+      {22 * 60 + 30, kOther},
+      {23 * 60, kGame},
+      {26 * 60 + 31, kDark},
+      {33 * 60, kAsleep},
+  }}, lit);
+  CHECK((scans == std::vector<int>{26 * 60 + 1}));
+  CHECK(!lit);
+}
+
+// A 10:30 PM NHL game of a favorite's, read final at 1:05 AM, with the night
+// schedule from 11 PM to 7 AM and After the game on Turn off. The panel starts
+// off and the wake turns it on. clock_from: when the owner picks the Clock,
+// on_at: when they turn the dark panel on, -1 for never.
+static Panel late_game(bool screen_off, int clock_from, int on_at, Expect e) {
+  const int kick = 22 * 60 + 30, final = 25 * 60 + 5;
   Panel p;
   p.wake.on = 1;
   p.wake.after = (uint8_t) After::OFF;
   p.night.on = 1;
-  p.night.screen_off = 1;
+  p.night.screen_off = screen_off;
   p.power(false);
-
-  Expect e{"Favorite teams night, Clock picked", {
-      {22 * 60 + 15, kOff},
-      {22 * 60 + 30, kNear},
-      {23 * 60, kGame},
-      {25 * 60 + 5, kNightGame},   // the Clock picked at 12:15 AM: still the game
-      {25 * 60 + 35, kDark},       // the final with the Clock up: the night setting is back
-      {27 * 60, kAsleep},
-  }};
-
-  for (int m = start; m < 27 * 60; m++) {
+  for (int m = 22 * 60; m < 27 * 60; m++) {
+    if (m == on_at)
+      p.power(true);
     WakeFacts f;
     f.favorites = true;
-    f.showing = m >= clock_from ? Showing::PICKED : Showing::BOARD;
+    f.showing = clock_from >= 0 && m >= clock_from ? Showing::PICKED : Showing::BOARD;
     if (m >= kick && m < final) {
-      // The board shows the live favorite, read once a minute on the Clock
+      // The board's live favorite, read once a minute on the Clock and dark too
       f.fav_in = true;
       f.board_in = true;
     }
@@ -358,7 +472,81 @@ static void test_favorites_night_clock() {
       f.kick = at_minute(kick);
     e.check(m, p.tick(m, f, League::NHL, League::NHL));
   }
-  CHECK(same_steps(p.steps, {{22 * 60 + 15, WakeStep::WAKE}, {25 * 60 + 35, WakeStep::SLEEP}}));
+  return p;
+}
+
+static void test_late_game() {
+  using Turns = std::vector<std::pair<int, NightLightDo>>;
+  using Steps = std::vector<std::pair<int, WakeStep>>;
+  const Steps steps{{22 * 60 + 15, WakeStep::WAKE}, {25 * 60 + 35, WakeStep::SLEEP}};
+  // Dimmed: like Live games, the Clock picked at 12:15 AM keeps the normal
+  // brightness until the final, and the night setting comes back with it up.
+  Panel p = late_game(false, 24 * 60 + 15, -1, {"late game, dimmed night, Clock picked", {
+      {22 * 60 + 15, kOff},
+      {22 * 60 + 30, kNear},
+      {23 * 60, kGame},
+      {25 * 60 + 5, kNightGame},
+      {25 * 60 + 35, kFinal},
+      {27 * 60, kAsleep},
+  }});
+  CHECK(same_steps(p.steps, steps));
+  CHECK(p.turns.empty());
+  // Screen off: dark from 11 PM with the game on, and Turn off after the final
+  // has the light, so the morning leaves it off.
+  p = late_game(true, -1, -1, {"late game, screen-off night", {
+      {22 * 60 + 15, kOff},
+      {22 * 60 + 30, kNear},
+      {23 * 60, kGame},
+      {25 * 60 + 35, kDark},
+      {27 * 60, kAsleep},
+  }});
+  CHECK(same_steps(p.steps, steps));
+  CHECK((p.turns == Turns{{23 * 60, NightLightDo::BYE}, {23 * 60, NightLightDo::OFF}}));
+  // Turned on at midnight: the rest of the game, then Turn off as in the day
+  p = late_game(true, -1, 24 * 60, {"late game, screen-off night, turned on", {
+      {22 * 60 + 15, kOff},
+      {22 * 60 + 30, kNear},
+      {23 * 60, kGame},
+      {24 * 60, kDark},
+      {25 * 60 + 5, kGame},
+      {25 * 60 + 35, kFinal},
+      {27 * 60, kAsleep},
+  }});
+  CHECK(same_steps(p.steps, steps));
+}
+
+// A screen-off night from 11 PM to 7 AM and a 2 h 30 min game of the owner's
+// starting at any quarter hour from 8 PM to 8 AM: never lit inside the hours,
+// and lit at 7 AM unless After the game turned it off. Both with the game read
+// all night and with nothing read after the panel went dark.
+static void test_dark_night_any_game() {
+  for (bool wake : {false, true})
+    for (After after : {After::SCOREBOARD, After::OFF})
+      for (bool read : {false, true})
+        for (int kick = 20 * 60; kick <= 32 * 60; kick += 15) {
+          Panel p;
+          p.wake.on = wake;
+          p.wake.after = (uint8_t) after;
+          p.night.on = 1;
+          p.night.screen_off = 1;
+          int lit = 0, dark = 0;
+          for (int m = 19 * 60; m <= 31 * 60; m++) {
+            WakeFacts f;
+            f.favorites = true;
+            const bool known = read || p.power_on || kick < 23 * 60;
+            f.fav_in = f.board_in = known && m >= kick && m < kick + 150;
+            if (m < kick || (!known && m < kick + 180))
+              f.kick = at_minute(kick);
+            p.tick(m, f, League::NHL, League::NHL);
+            if (m >= 23 * 60 && m < 31 * 60)
+              (p.power_on ? lit : dark)++;
+          }
+          CHECK(lit == 0);
+          CHECK(dark == 8 * 60);
+          CHECK(p.power_on != p.state.asleep);
+          if (after == After::SCOREBOARD)
+            CHECK(p.power_on);
+        }
 }
 
 // What sport_up.cpp tells the wake about one sport the owner follows. It
@@ -521,6 +709,7 @@ struct RaceDay {
   int off_at{-1};   // the owner turns the panel off by hand
   int page_at{-1};  // and has another page up for ten minutes
   int to{15 * 60};
+  int keep_from{-1}, keep_to{-1};  // people keep score of a game of their own
   NightPrefs night = night_defaults();
 };
 static Panel race_day(const RaceDay &d) {
@@ -540,6 +729,13 @@ static Panel race_day(const RaceDay &d) {
     const bool picked = d.page_at >= 0 && m >= d.page_at && m < d.page_at + 10;
     if (picked)
       f.showing = Showing::PICKED;
+    // Keep score lights a dark panel, and turns it off again after the game
+    // (keep_tick_), which isn't somebody turning it off.
+    if (m == d.keep_from)
+      p.power_on = true;
+    if (m == d.keep_to && !d.lit)
+      p.power_on = false;
+    f.keep = m >= d.keep_from && m < d.keep_to;
     f.sport = sport_at(p, m >= 13 * 60 && m < d.to, false, picked);
     p.tick(m, f, League::NFL, League::NFL);
   }
@@ -582,6 +778,19 @@ static void test_sport_wake() {
     d.lit = false;
     d.page_at = 14 * 60;
     CHECK(race_day(d).power_on);
+    d.page_at = -1;
+    // Score kept from before it starts until 2 PM, on a panel that was off:
+    // the race still wakes it then, and it goes off after the race
+    d.keep_from = 12 * 60 + 30;
+    d.keep_to = 14 * 60;
+    CHECK(same_steps(race_day(d).steps, Steps{{14 * 60, WakeStep::WAKE}, {over + 4, WakeStep::SLEEP}}));
+    // On a panel that was on, nothing to turn on or off
+    d.lit = true;
+    CHECK(race_day(d).steps.empty() && race_day(d).power_on);
+    // Kept past the race's end: the panel stays as Keep score left it
+    d.lit = false;
+    d.keep_to = 16 * 60;
+    CHECK(race_day(d).steps.empty() && !race_day(d).power_on);
   }
 
   // Turned off during one, on again for the next
@@ -718,6 +927,27 @@ static void test_facts() {
   CHECK(night_now(night, n, false) == Night::DAY);
   n.clock_valid = true;
   CHECK(night_now(night, n, false) == Night::DIM);
+  // People keeping score on the panel hold the night off, inside its hours only
+  n.keep = true;
+  CHECK(night_now(night, n, false) == Night::GAME);
+  n.minute = 12 * 60;
+  CHECK(night_now(night, n, false) == Night::DAY);
+  n.minute = 2 * 60;
+  // A screen-off one too, unless somebody skipped it
+  night.screen_off = 1;
+  CHECK(night_now(night, n, false) == Night::GAME);
+  CHECK(night_now(night, n, true) == Night::SKIPPED);
+  night.screen_off = 0;
+  n.keep = false;
+  CHECK(night_now(night, n, false) == Night::DIM);
+  // A game of the owner's lights a dimmed night, never a screen-off one
+  WakeFacts g = n;
+  g.favorites = g.fav_in = true;
+  CHECK(night_now(night, g, false) == Night::GAME);
+  night.screen_off = 1;
+  CHECK(night_now(night, g, false) == Night::DARK);
+  CHECK(night_now(night, g, true) == Night::SKIPPED);
+  night.screen_off = 0;
   // Any page picked counts as away for the wake, the Weather page too
   n.showing = Showing::PICKED;
   n.weather = true;
@@ -1069,6 +1299,36 @@ static void test_night_light() {
   CHECK(night_light_step(h, Night::SKIPPED, true, true, t) == Do::NONE && !h.off);
 }
 
+// Keep score on a dark panel in the night hours (night_borrow): the game lights
+// it, and it is left as it was, that night and in the morning.
+static void test_night_borrow() {
+  using Do = NightLightDo;
+  const uint32_t t = 5000;
+  // Off by hand, or by After the final, on a night that only dims: back off.
+  NightLight dim;
+  CHECK(night_borrow(dim, Night::DIM).theirs && night_borrow(dim, Night::DIM).skips);
+
+  // The same on a night that goes dark. It is off again by the time the night
+  // is back, so the schedule doesn't take it for its own in the morning.
+  NightLight off;
+  CHECK(night_light_step(off, Night::DARK, false, true, t) == Do::NONE);
+  CHECK(night_borrow(off, Night::DARK).theirs && night_borrow(off, Night::DARK).skips);
+  CHECK(night_light_step(off, Night::SKIPPED, true, true, t) == Do::NONE);  // the game
+  CHECK(night_light_step(off, Night::DARK, false, true, t) == Do::NONE);    // it ended
+  CHECK(night_light_step(off, Night::DAY, false, true, t) == Do::NONE);
+
+  // Off by the schedule: the schedule turns it off again, and on in the morning.
+  NightLight ours;
+  CHECK(night_light_step(ours, Night::DARK, true, false, t) == Do::OFF);
+  CHECK(!night_borrow(ours, Night::DARK).theirs && night_borrow(ours, Night::DARK).skips);
+  CHECK(night_light_step(ours, Night::SKIPPED, true, true, t) == Do::NONE);
+  CHECK(night_light_step(ours, Night::DARK, true, false, t) == Do::OFF);
+  CHECK(night_light_step(ours, Night::DAY, false, true, t) == Do::ON);
+
+  // Off in the day: back off, with no night to take back.
+  CHECK(night_borrow(dim, Night::DAY).theirs && !night_borrow(dim, Night::DAY).skips);
+}
+
 // The wake and After the game on a panel the schedule has off.
 // A restart in the night that lost the clock: the light stays as it was until
 // the time is back, but not for good, and never in setup.
@@ -1378,6 +1638,7 @@ static void test_reset_lights_setup() {
 
 int main() {
   test_night_light();
+  test_night_borrow();
   test_wake_light();
   test_night_wait_clock();
   test_night_late_clock();
@@ -1391,7 +1652,11 @@ int main() {
   test_facts();
   test_favorites_day();
   test_live_games_night();
-  test_favorites_night_clock();
+  test_keep_score_over_a_game();
+  test_keep_score_dark_night();
+  test_live_games_dark_night();
+  test_late_game();
+  test_dark_night_any_game();
   test_reset_lights_setup();
   printf("%d checks, %d failures\n", checks, failures);
   return failures ? 1 : 0;

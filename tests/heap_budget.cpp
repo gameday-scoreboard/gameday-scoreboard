@@ -448,6 +448,30 @@ int main() {
     });
   }
 #endif
+#if LEAGUE_INDYCAR()
+  // And IndyCar's: the Indianapolis 500 and the next two.
+  {
+    std::string json = slurp("fixtures/indycar/races_indy_500_2026.json");
+    measure("indycar_races", [&] {
+      F1Weekend w;
+      return parse_board_races(json, 1779638400, w, kIndycarSeries) && w.valid;  // 2026-05-24 16:00 UTC
+    });
+  }
+  {
+    std::string json = slurp("fixtures/indycar/order_indy_500_2026.json");
+    measure("indycar_order", [&] {
+      F1Order o;
+      return parse_f1_order(json, o) && o.n == 33;
+    });
+  }
+  {
+    std::string json = slurp("fixtures/indycar/points_2026.json");
+    measure("indycar_points", [&] {
+      BoardPoints p;
+      return parse_board_points(json, 0, p) && p.n > 0;
+    });
+  }
+#endif
   // The UFC page's reads (ufc.h): the card during the 12/5/2026 main event
   // (fixtures/ufc/README.md), every 20 s while a bout is on, and the bout on
   // the board's own document, once per bout.

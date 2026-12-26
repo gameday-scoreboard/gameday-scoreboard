@@ -19,6 +19,7 @@
 #include "row_text.h"
 #include "season.h"
 #include "set_request.h"
+#include "team_up.h"
 
 using namespace espn;
 
@@ -122,6 +123,24 @@ static const std::vector<Case> kCases = {
      "W-D-L LEO 7-5-5, SAN 8-1-8",
      218, "CAZ 1 TIJ 1 52'"},
 #endif
+#if LEAGUE_UCL()
+    {League::UCL, 21, "ucl", "soccer/uefa.champions", "Champions League", 36, "",
+     437, "Champions League: FC Porto", "team_ucl_fcp.json", "401915278", "2027-01-19T20:00Z",
+     437, "FCP SLP",
+     437, "FCP 2 LIV 1",
+     "Full time | UEFA Champions League, League Phase | Goals FCP 80' Pepe, 89' Sainz; LIV 60' Wirtz | "
+     "W-D-L FCP 3-0-3, LIV 4-0-2",
+     359, "ARS 0 B04 0 21'"},
+#endif
+#if LEAGUE_UEL()
+    {League::UEL, 22, "uel", "soccer/uefa.europa", "Europa League", 36, "",
+     256, "Europa League: Celtic", "team_uel_cel.json", "401915475", "2027-01-21T20:00Z",
+     256, "CEL OLM",
+     256, "CEL 3 OMON 2",
+     "Full time | UEFA Europa League, League Phase | Goals CEL 23' Duran, 48' Hyun-Jun, 89' Hogh (P); "
+     "OMON 11' Tankovic, 34' Ewandro | W-D-L CEL 3-0-3, OMON 2-0-4",
+     244, "BET 1 NFO 2 45'"},
+#endif
 #if LEAGUE_EFLC()
     {League::EFLC, 23, "eflc", "soccer/eng.2", "Championship", 24, "",
      376, "Championship: Southampton", "team_eflc_sou.json", "401880073", "2026-12-26T15:00Z",
@@ -209,7 +228,9 @@ static void test_games(const Case &c) {
   const GameSnapshot pre = event("event_" + key + "_pre.json", c.pre_home);
   CHECK(pre.valid && pre.state == GameState::PRE && pre.team_home);
   CHECK_EQ(pre.team_abbr + " " + pre.opp_abbr, std::string(c.pre));
-  CHECK_EQ(status_text(pre, TickerOptions(), "Sat 9:00 AM").substr(0, 18), std::string("Sat 9:00 AM | Form"));
+  const bool cup = c.league == League::UCL || c.league == League::UEL;  // a cup's stage comes first
+  CHECK_EQ(status_text(pre, TickerOptions(), "Sat 9:00 AM").substr(0, 18),
+           std::string(cup ? "Sat 9:00 AM | UEFA" : "Sat 9:00 AM | Form"));
 
   // A club's next game, from its team document.
   Schedule next;
@@ -421,6 +442,163 @@ static void test_championship_playoffs() {
 }
 #endif
 
+#if LEAGUE_UCL() || LEAGUE_UEL()
+static std::string pick(const std::string &ref) {
+  uint8_t league = 0;
+  uint32_t id = 0;
+  CHECK(parse_team_ref(ref, league, id));
+  return std::string(league_key((League) league)) + ":" + std::to_string(id);
+}
+
+static int picks(const std::string &favs) {
+  SetOp op;
+  CHECK(parse_set("favs", favs, op, 16));
+  return (int) op.teams.size();
+}
+#endif
+
+#if LEAGUE_UCL()
+// Arsenal in the Premier League and in the Champions League is one club: one
+// pick, one game, one goal, one next game.
+static void test_one_club() {
+  CHECK_EQ(pick("ucl:359"), std::string("epl:359"));
+  CHECK_EQ(pick("epl:359"), std::string("epl:359"));
+  CHECK_EQ(pick("ucl:437"), std::string("ucl:437"));  // FC Porto plays in no other league here
+  CHECK_EQ(pick("ucl:86"), std::string(LEAGUE_LALIGA() ? "laliga:86" : "ucl:86"));
+  CHECK_EQ(pick("nfl:6"), std::string("nfl:6"));
+  CHECK_EQ(picks("epl:359,ucl:359"), 1);
+  CHECK_EQ(picks("ucl:359,ucl:437,epl:359"), 2);
+
+  CHECK(same_clubs((uint8_t) League::EPL, (uint8_t) League::UCL));
+  CHECK(!same_clubs((uint8_t) League::UCL, (uint8_t) League::NFL));
+  CHECK(!same_clubs((uint8_t) League::NBA, (uint8_t) League::NFL));
+
+  // RMA @ ARS, found by the Champions League's scan: the Arsenal pick's game.
+  LiveGame g;
+  g.league = (uint8_t) League::UCL;
+  g.event_id = "401915367";
+  g.away_id = 86;
+  g.home_id = 359;
+  CHECK_EQ(live_fav_rank(g, {{(uint8_t) League::NFL, 86}, {(uint8_t) League::EPL, 359}}), 1);
+  CHECK_EQ(live_fav_rank(g, {{(uint8_t) League::NFL, 359}, {(uint8_t) League::EPL, 360}}), -1);
+
+  // Two panels, one with the pick and one with Live games: one game, one goal.
+  GameClaim fav, scan;
+  fav.rank = ClaimRank::FAVORITE;
+  scan.rank = ClaimRank::PICK;
+  fav.event = scan.event = 401915367;
+  fav.league = (uint8_t) League::EPL;
+  scan.league = (uint8_t) League::UCL;
+  CHECK(fav.same_game(scan));
+  TeamScore a, b;
+  a.kind = b.kind = CelebKind::GOAL_NET;
+  a.event = b.event = 401915367;
+  a.team = b.team = 359;
+  a.us = b.us = 1;
+  a.league = (uint8_t) League::EPL;
+  b.league = (uint8_t) League::UCL;
+  CHECK(a.same_score(b));
+  b.league = (uint8_t) League::NFL;
+  CHECK(!a.same_score(b));
+
+  // Its next game: the league's or a cup's, whichever is sooner, each once.
+  std::vector<Schedule> comps(2);
+  CHECK(parse_team_str(slurp("team_epl_ars.json"), comps[0]));
+  CHECK(parse_team_str(slurp("team_ucl_ars.json"), comps[1]));
+  adopt_comp(comps[1], league_cup(League::EPL, 0));
+  const int64_t league_ko = parse_iso8601_z("2026-10-10T11:30Z");
+  CHECK_EQ(comps[pick_schedule(comps, league_ko - 86400, "")].event_id, std::string("401879268"));
+  CHECK_EQ(comps[pick_schedule(comps, league_ko + 5 * 3600, "")].event_id, std::string("401915417"));
+}
+
+// Nine games on 12/9/26, read as one night: ARS 2, RMA 4 once, with its colors.
+static void test_cup_night() {
+  LiveList live;
+  FinalList finals;
+  PendingList later;
+  int64_t next = -1;
+  std::string day = slurp("day_ucl_20261209.json");
+  CHECK(parse_live_games(day, live, &next, &finals, &later));
+  CHECK_EQ((int) finals.size(), 9);
+  int arsenal = 0;
+  for (const Final &f : finals)
+    if (f.home_id == 359 || f.away_id == 359) {
+      arsenal++;
+      CHECK_EQ(f.away_abbr + " " + std::to_string(f.away_score) + " " + f.home_abbr + " " +
+                   std::to_string(f.home_score),
+               std::string("RMA 4 ARS 2"));
+    }
+  CHECK_EQ(arsenal, 1);
+}
+
+// PSG 1, MUN 1 in the semifinal's second leg, 6-5 over both, and then the
+// final, one game, 1-1 and 4-3 on penalties.
+static void test_ucl_knockouts() {
+  const GameSnapshot g = event("event_ucl_leg2_final.json", 160);
+  CHECK_EQ(score_line(g), std::string("PSG 1 MUN 1"));
+  CHECK_EQ((int) g.soc.through, 1);
+  CHECK_EQ(soccer_total(g), std::string("PSG 6-5 agg"));
+  CHECK_EQ(status_text(g, TickerOptions(), "").substr(0, 38), std::string("Full time | PSG win 6-5 on aggregate |"));
+  CHECK_EQ(decide_splash(playing(g, 1, 1, "90'+5'"), g, true).text, std::string("PSG WINS!"));
+  CHECK_EQ(celeb_final_line(g, true), std::string("AGG 6-5"));
+  CHECK_EQ((int) event("event_ucl_leg2_final.json", 132).soc.through, -1);
+
+  const GameSnapshot f = event("event_ucl_cup_final.json", 160);
+  CHECK_EQ((int) f.soc.leg, 0);
+  CHECK_EQ(status_text(f, TickerOptions(), "").substr(0, 56),
+           std::string("PSG win 4-3 on penalties | UEFA Champions League, Final "));
+  CHECK_EQ(celeb_final_line(f, true), std::string("1-1 (4-3)"));
+
+  // The recap counts the league phase, not the rounds after it.
+  SeasonRead r;
+  CHECK(parse_season_str(slurp("schedule_ucl_psg_2025.json"), 160, r));
+  CHECK_EQ(recap_body(r, Sport::SOCCER, ""), std::string("4-2-2\nwon Final"));
+}
+#endif
+
+#if LEAGUE_UEL()
+// 9/24/25 as ESPN sent it at 7:47 PM UTC: seven games on and two over, each
+// listed once, and the Betis pick's game found in its cup.
+static void test_cup_night_live() {
+  LiveList live;
+  FinalList finals;
+  PendingList later;
+  int64_t next = -1;
+  std::string day = slurp("day_uel_live.json");
+  CHECK(parse_live_games(day, live, &next, &finals, &later));
+  CHECK_EQ((int) live.size(), 7);
+  CHECK_EQ((int) finals.size(), 2);
+  int betis = 0;
+  for (LiveGame &g : live) {
+    g.league = (uint8_t) League::UEL;
+    if (live_fav_rank(g, {{(uint8_t) (LEAGUE_LALIGA() ? League::LALIGA : League::UEL), 244}}) != 0)
+      continue;
+    betis++;
+    CHECK_EQ(g.away_abbr + " " + std::to_string(g.away_score) + " " + g.home_abbr + " " + std::to_string(g.home_score),
+             std::string("NFO 2 BET 1"));
+  }
+  CHECK_EQ(betis, 1);
+}
+
+// CEL win 1-0 at VFB and are out, 4-2 over both.
+static void test_uel_knockouts() {
+  const GameSnapshot g = event("event_uel_leg2_final.json", 256);
+  CHECK_EQ(score_line(g), std::string("CEL 1 VFB 0"));
+  CHECK_EQ((int) g.soc.through, -1);
+  CHECK_EQ(status_text(g, TickerOptions(), "").substr(0, 38), std::string("Full time | VFB win 4-2 on aggregate |"));
+  CHECK_EQ(decide_splash(playing(g, 1, 0, "90'+5'"), g, true).text, std::string(""));
+  CHECK(!celeb_team_won(g));
+  SeasonRead r;
+  CHECK(parse_season_str(slurp("schedule_uel_cel_2025.json"), 256, r));
+  CHECK_EQ(recap_body(r, Sport::SOCCER, ""), std::string("3-2-3\nlost Knockout Round"));
+
+  // Celtic and Celta Vigo are both CEL: the team list and a pick go by id.
+  CHECK_EQ(pick("uel:256"), std::string("uel:256"));
+  CHECK_EQ(pick("uel:85"), std::string(LEAGUE_LALIGA() ? "laliga:85" : "uel:85"));
+  CHECK_EQ(picks("uel:256,uel:85"), 2);
+}
+#endif
+
 int main() {
   for (const Case &c : kCases) {
     test_league(c);
@@ -431,6 +609,8 @@ int main() {
   test_off(League::SERIEA, "seriea");
   test_off(League::LIGUE1, "ligue1");
   test_off(League::LIGAMX, "ligamx");
+  test_off(League::UCL, "ucl");
+  test_off(League::UEL, "uel");
   test_off(League::EFLC, "eflc");
   test_off(League::WSL, "wsl");
 #if SOCCER_TWO_LEGS()
@@ -441,6 +621,15 @@ int main() {
   test_liga_mx_final();
   test_liga_mx_seed();
   test_liga_mx_recap();
+#endif
+#if LEAGUE_UCL()
+  test_one_club();
+  test_cup_night();
+  test_ucl_knockouts();
+#endif
+#if LEAGUE_UEL()
+  test_cup_night_live();
+  test_uel_knockouts();
 #endif
 #if LEAGUE_EFLC()
   test_championship_playoffs();

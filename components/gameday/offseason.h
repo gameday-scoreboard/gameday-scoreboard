@@ -21,7 +21,14 @@ namespace espn {
 // so a bye week never looks like the off season.
 static const int64_t kSeasonHorizon = 10 * 24 * 3600;
 
-inline int64_t season_horizon(Sport sport) { return sport == Sport::FOOTBALL ? 0 : kSeasonHorizon; }
+inline int64_t season_horizon(Sport sport) {
+#if SPORT_LACROSSE()
+  // NLL clubs go up to three weeks between games and the PLL's a month.
+  if (is_lacrosse(sport))
+    return 31 * 24 * 3600;
+#endif
+  return sport == Sport::FOOTBALL ? 0 : kSeasonHorizon;
+}
 
 // The team's card is between seasons. NOT_FOUND means the team endpoint named
 // no next game; the caller passes it only once a read has said so, not while

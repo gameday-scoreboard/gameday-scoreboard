@@ -82,6 +82,9 @@ inline const char *tv_score_word(Sport sport, int points) {
       return "basket";
     case Sport::HOCKEY:
     case Sport::SOCCER:
+#if SPORT_LACROSSE()
+    case Sport::LACROSSE:
+#endif
       return "goal";
     default:
       return "score";
@@ -331,12 +334,17 @@ class TvHold {
   bool final_waits(const GameSnapshot &board) const {
     return this->count_ != 0 && this->state_ == GameState::POST && board.state != GameState::POST;
   }
-  // A Live games scan no longer lists the board's game: true to stay on it
-  // and read it, so a game that ended since its last read still gets its
-  // waiting scores and its final up. Once a game: one that reads as still on
-  // is left out of the list for another reason, and Switch every may leave it.
-  bool stay_for_end(const GameSnapshot &board) {
-    if (this->delay_ == 0 || board.state != GameState::IN || !this->follows(board))
+  // A Live games scan is back. listed: the board's game is among the live
+  // ones. True to stay on a game that isn't and read it, so one that ended
+  // since its last read still gets its waiting scores, its final and its win
+  // up. With a delay for any game, without one for a favorite's (fav), which
+  // Favorites take over keeps up until it ends. Once until it is listed
+  // again: a game that reads as still on is left out of the list for another
+  // reason, and Switch every may leave it.
+  bool stay_for_end(const GameSnapshot &board, bool fav, bool listed) {
+    if (listed)
+      this->end_asked_ = false;
+    if (listed || (this->delay_ == 0 && !fav) || board.state != GameState::IN || !this->follows(board))
       return false;
     if (this->final_waits(board))
       return true;
@@ -442,8 +450,16 @@ class TvHold {
         text = tv_play_text(g);
         this->score_play_ = key;
       }
+#if LEAGUE_UFL()
+      const std::string at = g.ufl ? clock_text(g) : std::string();
+      if (text.empty() && ours + theirs == 3 && !at.empty() && at == this->td_at_)
+        text = (ours > 0 ? g.team_abbr : g.opp_abbr) + " 3-point try";
+      snprintf(this->td_at_, sizeof(this->td_at_), "%s", ours + theirs == 6 ? at.c_str() : "");
+#endif
       if (text.empty())
-        text = both ? "New score" : (ours > 0 ? g.team_abbr : g.opp_abbr) + " " + tv_score_word(g.sport, ours > 0 ? ours : theirs);
+        text = both ? "New score"
+                    : (ours > 0 ? g.team_abbr : g.opp_abbr) + " " +
+                          tv_score_word(g.sport, football_points(g, ours > 0 ? ours : theirs));
     } else if (over || (ha_at_break(g) && !this->break_)) {
       kind = "period";
       text = ha_period_text(g);
@@ -517,6 +533,9 @@ class TvHold {
   bool break_{false};
   int64_t play_{0};
   int64_t score_play_{0};  // the play the latest score took its words from
+#if LEAGUE_UFL()
+  char td_at_[16]{};  // the clock at a touchdown that was the latest score, for its try (read_try)
+#endif
   char away_[8]{}, home_[8]{};
   TvPlay log_[kTvPlayMax];  // its plays, oldest first
   size_t log_n_{0};
@@ -526,7 +545,7 @@ class TvHold {
   uint32_t tap_ms_{0};    // the press
   uint32_t asked_ms_{0};  // Wrong play?, which can come long after it
   bool tap_here_{false};  // it was for the game the reads are of
-  bool end_asked_{false};  // stay_for_end() was true for this game
+  bool end_asked_{false};  // stay_for_end() was true since a scan last listed this game
   char tap_away_[8]{}, tap_home_[8]{};
   uint8_t before_{0};  // the delay before the press
   uint32_t steps_{0};

@@ -807,16 +807,22 @@ inline float golf_board_loop(const GolfPageIn &in, const GolfPageState &ps) {
   return golf_climb_ready(in, ps) ? ::golf::kBoardLoop : kBoardShortLoop;
 }
 
-// The followed golfer your golfer shows: the first one on the board
+// The followed golfer your golfer shows: the first one with a score who is
+// still in the tournament. When they're all out, the first of those.
 inline const GolfRow *golf_your_golfer(const GolfPageIn &in) {
   if (in.board == nullptr)
     return nullptr;
+  const GolfRow *out = nullptr;
   for (uint8_t i = 0; in.follow != nullptr && i < in.nfollow; i++) {
     const GolfRow *r = golf_row_of(*in.board, in.follow[i]);
-    if (r != nullptr && r->score[0] != '\0')
+    if (r == nullptr || r->score[0] == '\0')
+      continue;
+    if (r->gone == GolfGone::NO)
       return r;
+    if (out == nullptr)
+      out = r;
   }
-  return nullptr;
+  return out;
 }
 
 inline bool golf_course_fits(const GolfPageIn &in);

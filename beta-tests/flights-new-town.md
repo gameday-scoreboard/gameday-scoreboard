@@ -1,0 +1,1 @@
+- try: With Flights under Showing, change your town to one far away. The page says Looking for planes, then shows the planes near the new town within a few seconds.

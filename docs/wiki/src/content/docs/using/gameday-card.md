@@ -9,7 +9,7 @@ The Game Day card puts a QR code for [gameday-scoreboard.com](https://gameday-sc
 
 ## Turn it on
 
-The card is off to start. Under **Between games** on the [device page](/using/device-page/#between-games)'s Display tab, tap **Add a card**, then **Add** next to **Game Day card**, or turn it on in the app. The **✕** beside it in the list turns it off again.
+The card is off to start. Under **What takes turns** on the [device page](/using/device-page/#what-takes-turns)'s Display tab, tap **Add a card**, then **Add** next to **Game Day card**, or turn it on in the app. The **✕** beside it in the list turns it off again.
 
 ## What it shows
 
@@ -20,4 +20,4 @@ Every 20 minutes between games the card takes the screen for 10 seconds, then th
 
 ## When it steps aside
 
-The card works like the [message card](/using/messages/#a-message-card): it never covers a live game, a celebration or the panel's own trouble messages, like **No internet**. It doesn't come up while another between-games card is showing, and it waits 10 seconds after the message card, the news card or a picture goes down. A message card on **Whenever no game is on** keeps it off.
+The card works like your [message between games](/using/messages/#a-message-between-games): it never covers a live game, a celebration or the panel's own trouble messages, like **No internet**. It doesn't come up while another between-games card is showing, and it waits 10 seconds after your message, the news card or a picture goes down. A message on **Whenever no game is on** keeps it off.

@@ -1,0 +1,2 @@
+- try [wifi-outage]: Turn off your router. When the panel says Lost Wi-Fi, press its top button, open the Game Day app and connect to the panel, then turn the router back on. The panel is back on your Wi-Fi without restarting.
+- bench: Eighty short Wi-Fi outages with a phone linked over Bluetooth, no crash report after any of them.

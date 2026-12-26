@@ -123,6 +123,7 @@ struct Settings {
   int wxunit{0};
   int wxline{0};
   int wxlook{kWxLookDefault};
+  int clklook{0};
   uint32_t leaderboards{0};  // the leaderboards blob, a bit per League (leaderboards.h)
   // The Flights page (flights.h): its distance step, facing, receiver and
   // adsb.lol key, which the state gives back only as flkey_set.
@@ -135,8 +136,8 @@ struct Settings {
   bool f1moments{true};
   std::string f1driver;
   int f1look{0};
-#if LEAGUE_NASCAR()
-  BoardDriver nascar;
+#if RACING_BOARDS()
+  BoardDriver racer[kBoards];  // in kBoardSeries' order
 #endif
   // The golf page (golf_settings.h): its scenes as bits.
   int golfscenes{kGolfAllScenes};
@@ -291,6 +292,7 @@ void load(Settings &s, JsonObjectConst o) {
   num("wxunit", s.wxunit);
   num("wxline", s.wxline);
   num("wxlook", s.wxlook);
+  num("clklook", s.clklook);
   num("flrad", s.flrad);
   num("flface", s.flface);
   num("fllook", s.fllook);
@@ -318,9 +320,9 @@ void load(Settings &s, JsonObjectConst o) {
     s.f1moments = o["f1moments"].as<bool>();
   if (o["f1driver"].is<const char *>())
     s.f1driver = o["f1driver"].as<const char *>();
-#if LEAGUE_NASCAR()
-  if (o["nascardriver"].is<const char *>())
-    board_driver_from(o["nascardriver"].as<const char *>(), s.nascar);
+#if RACING_BOARDS()
+  for (uint8_t i = 0; i < kBoards; i++)
+    board_driver_from(o[kBoardSeries[i]->driver] | "", s.racer[i]);
 #endif
   // A case starts with a key set by its own value; the state has only flkey_set.
   if (o["flkey"].is<const char *>())
@@ -413,6 +415,9 @@ void load(Settings &s, JsonObjectConst o) {
   bool holidayfx = s.wake.noholiday == 0;
   flag("holidayfx", holidayfx);
   s.wake.noholiday = holidayfx ? 0 : 1;
+  bool clkdate = s.wake.clock_nodate == 0;
+  flag("clkdate", clkdate);
+  s.wake.clock_nodate = clkdate ? 0 : 1;
   bool takeover = s.wake.notake == 0;
   flag("takeover", takeover);
   s.wake.notake = takeover ? 0 : 1;
@@ -681,6 +686,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::WXUNIT: s.wxunit = op.value; break;
     case SetKind::WXLINE: s.wxline = op.value; break;
     case SetKind::WXLOOK: s.wxlook = op.value; break;
+    case SetKind::CLOCK_LOOK: s.clklook = op.value; break;
     case SetKind::LEADERBOARDS: {
       LeaderboardsText t;
       t.on = (uint32_t) op.value;
@@ -702,7 +708,10 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::F1_DRIVER: s.f1driver = op.text; break;
     case SetKind::F1_LOOK: s.f1look = op.value; break;
 #if LEAGUE_NASCAR()
-    case SetKind::NASCAR_DRIVER: board_driver_from(op.text, s.nascar); break;
+    case SetKind::NASCAR_DRIVER: board_driver_from(op.text, s.racer[board_at(SportUp::NASCAR)]); break;
+#endif
+#if LEAGUE_INDYCAR()
+    case SetKind::INDYCAR_DRIVER: board_driver_from(op.text, s.racer[board_at(SportUp::INDYCAR)]); break;
 #endif
     case SetKind::GOLF_SCENES: s.golfscenes = op.mask; break;
     case SetKind::GOLF_MOMENTS: s.golfmoments = op.on; break;
@@ -725,6 +734,7 @@ void apply(Settings &s, const SetOp &op, bool with_lists, int keep_list, bool sp
     case SetKind::TEAM_WORD: s.teamword = op.text; break;
     case SetKind::BIG: s.big = op.value; break;
     case SetKind::HOLIDAYFX: s.wake.noholiday = op.on ? 0 : 1; break;
+    case SetKind::CLOCK_DATE: s.wake.clock_nodate = op.on ? 0 : 1; break;
     case SetKind::TAKEOVER: s.wake.notake = op.on ? 0 : 1; break;
     case SetKind::CELEB_NOW: break;  // a show on the panel, no setting
     case SetKind::WALK: s.walk = op.on; break;
@@ -902,6 +912,8 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["wxunit"] = s.wxunit;
   doc["wxline"] = s.wxline;
   doc["wxlook"] = s.wxlook;
+  doc["clklook"] = s.clklook;
+  doc["clkdate"] = s.wake.clock_nodate == 0;
   doc["leaderboards"] = boards_text(s.leaderboards);
   doc["flrad"] = s.flrad;
   doc["flface"] = s.flface;
@@ -920,11 +932,11 @@ void state_doc(const Settings &s, JsonDocument &doc) {
   doc["f1moments"] = s.f1moments;
   doc["f1driver"] = s.f1driver;
   doc["f1look"] = s.f1look;
-#if LEAGUE_NASCAR()
-  {
+#if RACING_BOARDS()
+  for (uint8_t i = 0; i < kBoards; i++) {
     char driver[40];
-    board_driver_text(s.nascar, driver, sizeof(driver));
-    doc["nascardriver"] = driver;
+    board_driver_text(s.racer[i], driver, sizeof(driver));
+    doc[kBoardSeries[i]->driver] = driver;
   }
 #endif
   {
@@ -952,8 +964,12 @@ void state_doc(const Settings &s, JsonDocument &doc) {
 // A case with "if" is for a build with that league on.
 bool case_on(JsonObjectConst c) {
   const std::string league = c["if"] | "";
-  SCHECK(league.empty() || league == "NASCAR", "%s: no such league as %s", c["name"] | "?", league.c_str());
-  return league != "NASCAR" || LEAGUE_NASCAR();
+  if (league == "NASCAR")
+    return LEAGUE_NASCAR();
+  if (league == "INDYCAR")
+    return LEAGUE_INDYCAR();
+  SCHECK(league.empty(), "%s: no such league as %s", c["name"] | "?", league.c_str());
+  return true;
 }
 
 // Read from the switches' own text, so a league that is on and has lost its
@@ -1673,7 +1689,7 @@ void test_playlists() {
   SCHECK(sport_rows(football | hoops) == (football | hoops), "two sports: a row each");
   SCHECK(sport_row_has(football | hoops, 1) && sport_row_has(football | hoops, 3) &&
              !sport_row_has(football | hoops, 2) && !sport_row_has(0xff, 0) && sport_row_has(0xff, 7) &&
-             !sport_row_has(0xff, 8),
+             !sport_row_has(0xff, kSportCount + 1),
          "rows by number");
   for (int s = 0; s < kSportCount; s++)
     SCHECK(std::string(kSportRowNames[s]).size() <= kListNameMax, "%s is longer than a playlist name", kSportRowNames[s]);
@@ -2137,7 +2153,15 @@ void test_remote() {
          "a saved favorite from a league this firmware doesn't know: the default");
   a = remote_resolve(1, future, kept, names, 1u << 1);
   SCHECK(a.kind == RemoteKind::FAVORITE && !a.solo && a.gone, "a button-only one too");
-  SCHECK(kRemoteKindLast == (uint8_t) RemoteKind::FXLIST, "FXLIST is the last kind a saved button can hold");
+
+  // keep, a game people keep score of themselves.
+  SCHECK(remote_parse("keep", t) && t.kind == 13 && remote_text(t) == "keep", "keep both ways");
+  SCHECK(!remote_parse("Keep", t) && !remote_parse("keep:", t) && !remote_parse("keepscore", t), "only the word itself");
+  remote_parse("keep", t);
+  a = remote_resolve(4, t, {}, {});
+  SCHECK(a.kind == RemoteKind::KEEP && !a.gone && !remote_is_page((uint8_t) a.kind),
+         "Keep score needs no favorites, and Showing stays as it is");
+  SCHECK(kRemoteKindLast == (uint8_t) RemoteKind::KEEP, "KEEP is the last kind a saved button can hold");
 
   // Button-only teams: the solo mask marks them among the favorites.
   const uint16_t solo = 1u << 3;  // favs[3], NHL 25

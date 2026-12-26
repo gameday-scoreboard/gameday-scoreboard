@@ -9,7 +9,7 @@ Between games the panel can show the latest sports headlines from ESPN, one at a
 
 ## Turn it on
 
-The news card is off to start. Under **Between games** on the [device page](/using/device-page/#between-games)'s Display tab, tap **Add a card**, then **Add** next to **News headlines**. The **✕** beside it in the list turns it off again.
+The news card is off to start. Under **What takes turns** on the [device page](/using/device-page/#what-takes-turns)'s Display tab, tap **Add a card**, then **Add** next to **News headlines**. The **✕** beside it in the list turns it off again.
 
 ## What it shows
 
@@ -24,10 +24,10 @@ The panel reads ESPN's news about once an hour, and only while the card is on. I
 
 ## When it steps aside
 
-The news card works like the [message card](/using/messages/#a-message-card):
+The news card works like your [message between games](/using/messages/#a-message-between-games):
 
 - It never covers a live game, a celebration, or the panel's own trouble messages, like **No internet**. It comes back on its own once they're gone.
-- It and the message card take turns. Neither one comes up while the other is on the screen, and each waits 10 seconds after the other goes down. A message card on **Whenever no game is on** keeps the board, so the news waits.
+- It and your message take turns. Neither one comes up while the other is on the screen, and each waits 10 seconds after the other goes down. A message on **Whenever no game is on** keeps the board, so the news waits.
 - It doesn't come up over the [College Top 25](/using/top-25/) either, and the Top 25 waits while a headline is up.
 
 Headlines are in English, as ESPN writes them. Emoji are left out, since the panel can't draw them.

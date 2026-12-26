@@ -199,6 +199,10 @@ class ReadStatus {
     this->job_ = status;
     this->shown_ = status;
     this->shown_ms_ = now == 0 ? 1 : now;
+    if (status != 0)
+      this->silent_ms_ = 0;
+    else if (this->silent_ms_ == 0)
+      this->silent_ms_ = now == 0 ? 1 : now;
   }
   // The job's time was up before this read was sent. For the job that is no
   // answer; the page keeps the last read that was sent.
@@ -207,13 +211,16 @@ class ReadStatus {
   int job() const { return this->job_.load(); }
   int shown() const { return this->shown_.load(); }
   uint32_t shown_ms() const { return this->shown_ms_.load(); }  // millis(), 0 before the first
+  // millis() of the first read with no answer since the last answer, 0 while ESPN answers.
+  uint32_t silent_ms() const { return this->silent_ms_.load(); }
 
  private:
   // Written by the fetch task that runs the job. job_ is read there too, the
-  // other two by the web server task.
+  // others by the web server task.
   std::atomic<int> job_{0};
   std::atomic<int> shown_{0};
   std::atomic<uint32_t> shown_ms_{0};
+  std::atomic<uint32_t> silent_ms_{0};
 };
 
 }  // namespace espn
